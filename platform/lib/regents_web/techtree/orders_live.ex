@@ -173,7 +173,10 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       actor ->
         case socket.assigns.live_action do
           :index ->
-            {:noreply, assign(socket, orders: orders(socket, actor))}
+            {:noreply,
+             socket
+             |> assign(orders: orders(socket, actor))
+             |> RegentsWeb.TabBadge.notify(reason: "order_updated")}
 
           :show
           when is_struct(socket.assigns.order, Order) and socket.assigns.order.id == updated_id ->
@@ -182,10 +185,11 @@ defmodule RegentsWeb.Techtree.OrdersLive do
             {:noreply,
              socket
              |> assign(order: updated)
-             |> reconcile_adoption_forms(updated, actor)}
+             |> reconcile_adoption_forms(updated, actor)
+             |> RegentsWeb.TabBadge.notify(reason: "order_updated")}
 
           _ ->
-            {:noreply, socket}
+            {:noreply, RegentsWeb.TabBadge.notify(socket, reason: "order_updated")}
         end
     end
   end

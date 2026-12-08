@@ -74,6 +74,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   def mount(_params, session, socket) do
     {:ok,
      socket
+     |> LiveListings.subscribe()
      |> assign(PublicDocuments.page("/autolaunch/app"))
      |> assign(
        structured_data: PublicDocuments.structured_data(),
@@ -176,6 +177,9 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
 
   defp row({:ok, auctions}), do: auctions
   defp row({:error, _}), do: :unknown
+
+  def handle_info({:autolaunch_listings_changed, _id}, socket),
+    do: {:noreply, RegentsWeb.TabBadge.notify(socket, reason: "auction_listing_changed")}
 
   def handle_info(:expire_earn_leader, socket),
     do:

@@ -59,7 +59,10 @@ defmodule RegentsWeb.Patchbay.PostListLive do
     %{list: list, ids: ids} = socket.assigns
 
     if fits?(list, row) and row.id not in ids do
-      {:noreply, insert_or_refresh_posted(socket, list, ids, row)}
+      {:noreply,
+       socket
+       |> insert_or_refresh_posted(list, ids, row)
+       |> RegentsWeb.TabBadge.notify(reason: "thread_posted")}
     else
       {:noreply, socket}
     end

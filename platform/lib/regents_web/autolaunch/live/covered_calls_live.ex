@@ -105,7 +105,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
 
   def handle_info({:covered_calls_changed, sym, press}, s) do
     CoveredCallComponent.broadcast_changed(sym, press)
-    {:noreply, s}
+    {:noreply, RegentsWeb.TabBadge.notify(s, reason: "covered_calls_changed")}
   end
 
   def handle_info({:covered_call_pressed, _}, s), do: {:noreply, read_book(s)}

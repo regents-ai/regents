@@ -190,9 +190,16 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
   def handle_info(:reread_listings, s), do: {:noreply, s |> LiveListings.taken() |> reload_base()}
 
   def handle_info({:bid_settlement_changed, _}, s),
-    do: {:noreply, s |> assign_positions() |> load_receipts()}
+    do:
+      {:noreply,
+       s
+       |> assign_positions()
+       |> load_receipts()
+       |> RegentsWeb.TabBadge.notify(reason: "bid_settlement")}
 
-  def handle_info({:robinhood_outbid, o}, s), do: {:noreply, assign(s, :outbid, o)}
+  def handle_info({:robinhood_outbid, o}, s),
+    do: {:noreply, s |> assign(:outbid, o) |> RegentsWeb.TabBadge.notify(reason: "outbid")}
+
   def handle_info({:bid_draft_price, p}, s), do: {:noreply, assign(s, :draft_price, p)}
 
   defp reload_base(s),

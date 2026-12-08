@@ -66,7 +66,7 @@ defmodule RegentsWeb.Techtree.ServiceLive do
       if service.id == :skills do
         socket
         |> assign(
-          page_title: @skills_title,
+          page_title: service.name,
           skills_title: @skills_title,
           skills_line: @skills_line,
           skills_promo: @skills_promo,

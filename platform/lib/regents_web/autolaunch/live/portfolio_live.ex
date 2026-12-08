@@ -201,11 +201,11 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     do: {:noreply, s |> assign(:robinhood_clock, ChainHead.block("robinhood")) |> request_reads()}
 
   def handle_info({msg, _}, s) when msg in [:autolaunch_bid_changed, :bid_settlement_changed],
-    do: {:noreply, request_reads(s)}
+    do: {:noreply, s |> request_reads() |> RegentsWeb.TabBadge.notify(reason: "portfolio_bid")}
 
   def handle_info({:covered_calls_changed, sym, press}, s) do
     RegentsWeb.Autolaunch.CoveredCallComponent.broadcast_changed(sym, press)
-    {:noreply, s}
+    {:noreply, RegentsWeb.TabBadge.notify(s, reason: "covered_calls_changed")}
   end
 
   def handle_info({:covered_call_pressed, press}, s) do

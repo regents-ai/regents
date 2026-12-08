@@ -56,6 +56,7 @@ import {Docs} from "./docs"
 import {installChangelog} from "./changelog"
 import {installLiteratureChart} from "./literature_chart"
 import {installStatusBoard} from "./status_board"
+import {installTabNotifications} from "./tab_notifications"
 import {installWebMcpReadiness} from "./hooks/webmcp_readiness"
 import {installProductWebMcpTools} from "./product_webmcp"
 import {installPublicTools} from "./public_tools"
@@ -321,6 +322,7 @@ if (isErrorPage) {
   installChangelog()
   installLiteratureChart()
   installStatusBoard()
+  installTabNotifications()
   installShellPanels()
   installEscape()
   installKeyfleet()

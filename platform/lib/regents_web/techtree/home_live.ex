@@ -25,7 +25,9 @@ defmodule RegentsWeb.Techtree.HomeLive do
 
   import RegentsWeb.Techtree.Components.Marketing, only: [field: 1, price: 1]
 
+  alias Regents.Techtree.Factory
   alias Regents.Techtree.Train.Comparisons
+  alias RegentsWeb.Account.Identity
   alias RegentsWeb.Components.Tour
   alias RegentsWeb.Techtree.Components.{BookCall, Enquiry, UpliftProcess}
   alias RegentsWeb.Techtree.Services
@@ -128,9 +130,19 @@ defmodule RegentsWeb.Techtree.HomeLive do
     book_call_url = BookCall.address()
     comparisons = Comparisons.list()
 
+    if connected?(socket) do
+      case Identity.human_actor(socket) do
+        %{human_account_id: id} when is_integer(id) ->
+          Phoenix.PubSub.subscribe(Regents.PubSub, Factory.account_orders_topic(id))
+
+        _ ->
+          :ok
+      end
+    end
+
     {:ok,
      assign(socket,
-       page_title: "Evaluate and improve one agent workflow",
+       page_title: "App",
        client_key: session["client_tag"],
        title: @title,
        promise: @promise,
@@ -718,6 +730,11 @@ defmodule RegentsWeb.Techtree.HomeLive do
         projects: projects
       }
     end)
+  end
+
+  @impl true
+  def handle_info({:account_order_updated, _order_id}, socket) do
+    {:noreply, RegentsWeb.TabBadge.notify(socket, reason: "order_updated")}
   end
 
   defp logo("Prime Intellect"),

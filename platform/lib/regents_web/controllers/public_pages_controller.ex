@@ -22,7 +22,7 @@ defmodule RegentsWeb.PublicPagesController do
         if conn.request_path == Changelog.path(slug) do
           render(conn, :changelog,
             product: slug,
-            page_title: "#{label} changelog",
+            page_title: if(slug == "ios", do: "iOS Changelog", else: "Changelog"),
             page_description: "Release notes, improvements, and fixes for #{label}."
           )
         else

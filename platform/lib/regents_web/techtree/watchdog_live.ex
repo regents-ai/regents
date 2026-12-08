@@ -29,7 +29,7 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
     {:ok,
      socket
      |> assign(
-       page_title: "Your sites",
+       page_title: "Watchdog",
        notice: nil,
        field_errors: %{},
        subscribed_topic: topic,
@@ -144,7 +144,10 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
 
   @impl true
   def handle_info(:removed, socket), do: {:noreply, load_list(socket)}
-  def handle_info(%{__struct__: Host}, socket), do: {:noreply, load_list(socket)}
+
+  def handle_info(%{__struct__: Host}, socket),
+    do: {:noreply, socket |> load_list() |> RegentsWeb.TabBadge.notify(reason: "watchdog_update")}
+
   def handle_info(_message, socket), do: {:noreply, socket}
 
   defp update_host(socket, id, fun, message, tone) do

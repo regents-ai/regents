@@ -76,6 +76,7 @@ defmodule RegentsWeb do
       PublicResponse,
       Read,
       RouteCatalog,
+      TabBadge,
       Telemetry,
       VisitLog,
       VisitLog.Events

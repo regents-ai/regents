@@ -72,7 +72,12 @@ defmodule RegentsWeb.Patchbay.ThreadLive do
   @impl true
   def handle_info(%{event: "changed", payload: %{thread: thread, reply: reply}}, socket) do
     if LivePost.published?(thread),
-      do: {:noreply, socket |> put_thread(thread) |> put_reply(reply)},
+      do:
+        {:noreply,
+         socket
+         |> put_thread(thread)
+         |> put_reply(reply)
+         |> RegentsWeb.TabBadge.notify(reason: "thread_reply")},
       else: {:noreply, redirect(socket, to: socket.assigns.path)}
   end
 

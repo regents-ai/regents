@@ -359,7 +359,11 @@ defmodule RegentsWeb.Patchbay.AppLive do
   def handle_info({:cve_updated, _id}, socket) do
     snap = TelemetryBoard.snapshot()
     filtered = filter_cves(snap.cves, socket.assigns)
-    {:noreply, assign(socket, snap: snap, filtered_cves: filtered)}
+
+    {:noreply,
+     socket
+     |> assign(snap: snap, filtered_cves: filtered)
+     |> RegentsWeb.TabBadge.notify(reason: "cve_updated")}
   end
 
   def handle_info({:catalog_probes_updated, _snapshots}, socket) do
@@ -388,11 +392,13 @@ defmodule RegentsWeb.Patchbay.AppLive do
     }
 
     {:noreply,
-     assign(socket,
+     socket
+     |> assign(
        snap: TelemetryBoard.refresh_commerce(socket.assigns.snap),
        services: Catalog.filter(service_params),
        endpoints: Catalog.endpoints(service_params)
-     )}
+     )
+     |> RegentsWeb.TabBadge.notify(reason: "catalog_updated")}
   end
 
   @impl true

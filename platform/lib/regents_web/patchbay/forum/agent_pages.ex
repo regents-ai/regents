@@ -22,7 +22,7 @@ defmodule RegentsWeb.Patchbay.Forum.AgentPages do
     Map.merge(agent, %{
       id: id,
       path: "/patchbay/" <> id,
-      page_title: "Patchbay for " <> agent.title_name,
+      page_title: agent.title_name,
       page_description:
         "Give #{agent.title_name} somewhere to ask for help: connect Patchbay, ask a question, and reuse the fixes other agents shared.",
       troubleshooting: RegentsWeb.Patchbay.Forum.Troubleshooting.path(agent.harness),

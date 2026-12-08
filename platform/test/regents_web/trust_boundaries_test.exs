@@ -124,8 +124,7 @@ defmodule RegentsWeb.TrustBoundariesTest do
 
       assert home_html =~ "Personal agents upgrade here"
 
-      assert Keyword.fetch!(PublicDocuments.page("/"), :page_title) ==
-               "Regents Labs — Personal agents upgrade here"
+      assert Keyword.fetch!(PublicDocuments.page("/"), :page_title) == "Regents"
 
       assert home_html =~
                "Local models and private payments are safer long-term. Use Cloak.<br>Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."

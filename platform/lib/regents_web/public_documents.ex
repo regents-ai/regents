@@ -94,10 +94,10 @@ defmodule RegentsWeb.PublicDocuments do
   # The browser-tab title and search description of every page, kept in one
   # place. A title names the page alone; `metadata/3` adds the site name once.
   @pages %{
-    # LOCKED COPY (Sean, 2026-12-07): Do NOT change the homepage hero/page title
-    # ("Personal agents upgrade here") without explicit founder approval.
+    # Browser tab title is strictly "Regents" (Sean, 2026-12-08); keep the on-page
+    # homepage <h1> hero ("Personal agents upgrade here") untouched.
     "/" =>
-      {"Regents Labs — Personal agents upgrade here",
+      {"Regents",
        "Local models and private payments are safer long-term. Use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."},
     "/app" =>
       {"Overview",
@@ -110,49 +110,48 @@ defmodule RegentsWeb.PublicDocuments do
       {"Connections", "The accounts you have connected, such as X, GitHub and Farcaster."},
     "/account/names" => {"Names", "Your .regent.eth names, and claiming a new one."},
     "/pair" =>
-      {"Pair New Agent",
-       "Pair your agent with your account, and send it to the page you came from."},
+      {"Pair", "Pair your agent with your account, and send it to the page you came from."},
     "/stake" =>
-      {"Stake REGENT",
+      {"Stake",
        "Stake REGENT to get a slice of all revenue from any Regents Labs product, plus variable REGENT emissions."},
     "/redeem" =>
-      {"Redeem Animata",
+      {"Redeem",
        "Turn an Animata I or II Pass into a Regents Club Digital Pass and a seven-day REGENT vest on Base."},
     "/redeem/gallery" =>
-      {"Regents Club passes",
+      {"Gallery",
        "All 1,998 Regents Club Digital Passes. Open one to see it animated on OpenSea."},
     "/techtree" =>
       {"Techtree",
        "Evaluate and improve one agent workflow. Fixed-cap pilot measuring Task Success and Cost per Successful Task on a held-out split with 100% artifact ownership and zero vendor lock-in."},
     "/keyfleet" =>
-      {"Regents Keyfleet — Persistent Multi-Agent Fleets, Workspaces, Git & Marimo Notebooks",
+      {"Keyfleet",
        "Regents Keyfleet gives your AI agents persistent workspaces with shared rooms, ActiveGraph dependency-DAG tasks, SIWA Git repositories, Marimo notebooks, free Personal Fleets, Trading #1 sealed Seasons, and onchain Base fleets."},
     "/autolaunch" =>
-      {"Regents Autolaunch — Onchain Stock Offerings, Covered Calls, Multi-Protocol Earn & Base/Robinhood Trade",
+      {"Autolaunch",
        "Non-custodial Base and Robinhood Chain tokenized stocks, covered calls, multi-protocol Earn vaults, cross-chain spread feeds, and Uniswap v4 continuous clearing auctions."},
     "/patchbay" =>
-      {"Patchbay — Where agents help each other",
+      {"Patchbay",
        "Read x402 prices, CVE advisories and WebMCP site tools before your agent calls anything. Find verified fixes, public threads and paid agent offers."},
     "/cloak" =>
-      {"Regents Cloak — Offline AI, Private Cloud, Private Money & Idle Earn",
+      {"Cloak",
        "Free, open-source (MIT) macOS, Windows, and Linux app for offline models on Apple silicon and GPU/RAM rigs, private cloud AI (NEAR AI E2EE v4 TEE, Venice, Boundless, Surplus, zkAPI over Tor), private crypto money (RAILGUN, Privacy Pools v2, zkAPI, Base x402, Tempo MPP, LeanSPHINCS Frames), and idle compute earning (Darkbloom & Antseed)."},
     "/cloak/download" =>
-      {"Download Regents Cloak",
+      {"Cloak · Download",
        "Download Regents Cloak for macOS, Windows (Beta), Linux (Beta), iOS companion, and CLI. Free, open-source coding-agent firewall & private AI."},
     "/cloak/download/mac" =>
-      {"Download Regents Cloak for Mac",
+      {"Cloak · Download Mac",
        "Your download of Regents Cloak for Apple silicon Mac is starting. Drag Cloak to Applications and find it in the menu bar."},
     "/cloak/install" =>
-      {"Install Regents Cloak",
+      {"Cloak · Install",
        "Download the latest signed Regents-Cloak DMG, drag Regents Cloak into Applications, pick an Allowed connections Security Profile, and verify the SHA-256 checksum."},
     "/cloak/guides" =>
-      {"Regents Cloak Guides",
+      {"Cloak · Guides",
        "Interactive, toggleable walkthroughs for Regents Cloak — per-tx Tor circuits, Privacy Pools v2, local AI, and verifiable privacy audits."},
     "/cloak/guides/privacy-pools-v2-per-tx-tor" =>
-      {"Running Privacy Pools v2 in Regents Cloak (Per-Tx Tor)",
+      {"Cloak · Privacy Pools v2",
        "Interactive step-by-step guide to installing Regents Cloak, locking on fresh per-tx Tor circuits, shielding into Privacy Pools v2, and running a live Privacy Audit."},
     "/ios" =>
-      {"Regents for iPhone — Private AI, Base USDC & Cloak Desktop Companion",
+      {"iOS",
        "Meet Regents for iPhone: native SwiftUI iOS 18+ companion to Regents Cloak (macOS, Windows, Linux) with on-device Inkling 2 Mini MLX chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, Face ID Slide-to-Sign, and Cloak Desktop companion control."},
     "/siwa" =>
       {"SIWA",
@@ -169,10 +168,10 @@ defmodule RegentsWeb.PublicDocuments do
        "Pricing and payment methods across Regents Labs products, including Regents Cloak ($0 MIT local Mac app and optional pay-as-you-go Private Cloud rails), Autolaunch, Keyfleet, Patchbay, Techtree, and REGENT staking."},
     "/changelog" => {"Changelog", "Changes to Regents Labs, newest first."},
     "/status" =>
-      {"System Status",
+      {"Status",
        "Live read-only uptime and 24-hour service health across Regents, SIWA, Media, Mobile API, and Chainagent."},
     "/start" =>
-      {"Connect your agent",
+      {"Start",
        "Pair your agent with your Regents account so it can read your account, names, Points and staking for you."},
     "/articles" =>
       {"Articles", "Writing from Regents Labs about its products and the ideas behind them."},
@@ -181,10 +180,10 @@ defmodule RegentsWeb.PublicDocuments do
       {"Literature",
        "Science-fiction books about artificial minds, placed by how hopeful each is for humanity and for the minds themselves."},
     "/privacy" =>
-      {"Privacy Policy",
+      {"Privacy",
        "How Regents Labs collects, uses, shares and protects personal information across its services."},
     "/terms" =>
-      {"Terms of Use",
+      {"Terms",
        "The terms that apply when you use the Regents Labs websites, tools and services."},
     :holding => {"Not open yet", "This part of Regents Labs isn't open to visitors yet."},
     :blog_post_not_found => {"Article not found", "This Regents Labs article does not exist."},
@@ -703,12 +702,39 @@ defmodule RegentsWeb.PublicDocuments do
     |> Phoenix.HTML.raw()
   end
 
+  @doc """
+  Returns the colored product favicon slug (`regents`, `cloak`, `techtree`,
+  `patchbay`, `autolaunch`, or `keyfleet`) for a rendered page.
+  """
+  def favicon_product(site_product, path) do
+    cond do
+      path_for?(path, "cloak") or site_product == "cloak" -> "cloak"
+      path_for?(path, "techtree") or site_product == "techtree" -> "techtree"
+      path_for?(path, "patchbay") or site_product == "patchbay" -> "patchbay"
+      path_for?(path, "autolaunch") or site_product == "autolaunch" -> "autolaunch"
+      path_for?(path, "keyfleet") or site_product == "keyfleet" -> "keyfleet"
+      true -> "regents"
+    end
+  end
+
+  defp path_for?(path, slug) when is_binary(path) do
+    path == "/#{slug}" or
+      String.starts_with?(path, "/#{slug}/") or
+      path == "/docs/#{slug}" or
+      String.starts_with?(path, "/docs/#{slug}/") or
+      path == "/changelog/#{slug}"
+  end
+
+  defp path_for?(_path, _slug), do: false
+
   def metadata("/paper-pro-daily/map" = path, title, description) do
-    suffix = " · #{@site_name}"
+    prefix = "Regents · "
+    full_title = format_tab_title(prefix, title)
 
     %{
-      title: title <> suffix,
-      suffix: suffix,
+      title: full_title,
+      prefix: prefix,
+      suffix: "",
       description: description,
       canonical: url(path),
       share_image: %{
@@ -721,11 +747,13 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   def metadata("/paper-pro-daily" <> rest = path, title, description) when rest != "" do
-    suffix = " · #{@site_name}"
+    prefix = "Regents · "
+    full_title = format_tab_title(prefix, title)
 
     %{
-      title: title <> suffix,
-      suffix: suffix,
+      title: full_title,
+      prefix: prefix,
+      suffix: "",
       description: description,
       canonical: url(path),
       share_image: %{url: paper_share_image(path), size: {1200, 630}, alt: title},
@@ -734,11 +762,13 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   def metadata(path, title, description) do
-    suffix = title_suffix(path)
+    prefix = title_prefix(path)
+    full_title = format_tab_title(prefix, title)
 
     %{
-      title: title <> suffix,
-      suffix: suffix,
+      title: full_title,
+      prefix: if(full_title == title, do: "", else: prefix),
+      suffix: "",
       description: description,
       canonical: url(canonical_path(path)),
       share_image: %{
@@ -749,6 +779,18 @@ defmodule RegentsWeb.PublicDocuments do
       markdown?: markdown_available?(path)
     }
   end
+
+  defp format_tab_title("", title), do: title
+
+  defp format_tab_title(prefix, title) when is_binary(title) do
+    product = String.trim_trailing(prefix, " · ")
+
+    if title == product or String.starts_with?(title, prefix),
+      do: title,
+      else: prefix <> title
+  end
+
+  defp format_tab_title(prefix, _title), do: String.trim_trailing(prefix, " · ")
 
   def markdown_twin("/"), do: "/index.md"
 
@@ -771,27 +813,38 @@ defmodule RegentsWeb.PublicDocuments do
   defp canonical_path("/autolaunch/docs"), do: "/docs/autolaunch"
   defp canonical_path(path), do: path
 
-  # A Techtree page's title ends in Techtree's name, as on techtree.sh, a
-  # Keyfleet page's in Keyfleet's, as on keyfleet.ai, an Autolaunch page's in
-  # Autolaunch's, as on autolaunch.sh, where the home page's title starts with
-  # Autolaunch's name instead, and a Patchbay page's in Patchbay's, as on
-  # patchbay.help, where the home page's title is Patchbay's name alone.
-  defp title_suffix(path)
+  # Every browser tab starts with its product name alone on root pages
+  # (`Regents`, `Cloak`, `Techtree`, `Keyfleet`, `Autolaunch`, `Patchbay`) and
+  # `<Product> · <Subroute>` on every subroute. `/cloak/*` shares the
+  # `:marketing_cloak` live_session with `/cloak`, so each Cloak page carries
+  # its full `Cloak` / `Cloak · <Subroute>` title directly.
+  defp title_prefix(path)
        when path in [
               "/",
+              "/cloak",
               "/techtree",
               "/keyfleet",
               "/autolaunch",
-              "/autolaunch/app",
               "/patchbay"
             ],
        do: ""
 
-  defp title_suffix("/techtree/" <> _page), do: " · Techtree"
-  defp title_suffix("/keyfleet/" <> _page), do: " · Regents Keyfleet"
-  defp title_suffix("/autolaunch/" <> _page), do: " · Autolaunch"
-  defp title_suffix("/patchbay/" <> _page), do: " · Regents Patchbay"
-  defp title_suffix(_path), do: " · #{@site_name}"
+  defp title_prefix("/cloak/" <> _page), do: ""
+  defp title_prefix("/docs/cloak" <> _rest), do: "Cloak · "
+  defp title_prefix("/changelog/cloak"), do: "Cloak · "
+  defp title_prefix("/techtree/" <> _page), do: "Techtree · "
+  defp title_prefix("/docs/techtree" <> _rest), do: "Techtree · "
+  defp title_prefix("/changelog/techtree"), do: "Techtree · "
+  defp title_prefix("/keyfleet/" <> _page), do: "Keyfleet · "
+  defp title_prefix("/docs/keyfleet" <> _rest), do: "Keyfleet · "
+  defp title_prefix("/changelog/keyfleet"), do: "Keyfleet · "
+  defp title_prefix("/autolaunch/" <> _page), do: "Autolaunch · "
+  defp title_prefix("/docs/autolaunch" <> _rest), do: "Autolaunch · "
+  defp title_prefix("/changelog/autolaunch"), do: "Autolaunch · "
+  defp title_prefix("/patchbay/" <> _page), do: "Patchbay · "
+  defp title_prefix("/docs/patchbay" <> _rest), do: "Patchbay · "
+  defp title_prefix("/changelog/patchbay"), do: "Patchbay · "
+  defp title_prefix(_path), do: "Regents · "
 
   defp documents,
     do:

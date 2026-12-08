@@ -437,8 +437,7 @@ defmodule RegentsWeb.CloakHardeningTest do
                "offline models on Apple silicon"
              )
 
-      assert Keyword.fetch!(meta, :page_title) ==
-               "Regents Cloak — Offline AI, Private Cloud, Private Money & Idle Earn"
+      assert Keyword.fetch!(meta, :page_title) == "Cloak"
 
       # Canonical Security Profiles only; zero legacy profile drift
       for text <- [page_html, Cloak.markdown(), ref_md, about_md, llms_md] do

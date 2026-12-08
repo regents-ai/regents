@@ -180,7 +180,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
 
     socket
     |> assign(
-      page_title: "#{guide.short_title} — Cloak Guides",
+      page_title: "Cloak · #{guide.short_title}",
       page_description: guide.subtitle,
       guide: guide,
       options: options,

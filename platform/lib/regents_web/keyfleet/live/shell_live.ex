@@ -501,7 +501,11 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
        )
        when seq > last_seq do
     socket = RoomsLive.show_new_posts(socket)
-    {:noreply, FleetLive.refresh_activity_soon(socket, fleet_on_show(socket))}
+
+    {:noreply,
+     socket
+     |> FleetLive.refresh_activity_soon(fleet_on_show(socket))
+     |> RegentsWeb.TabBadge.notify(reason: "room_message")}
   end
 
   # The page only hears about the rooms of the fleet it shows. The hall marks
@@ -509,7 +513,11 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
   # member's hall reads its feed again.
   defp notice(%Broadcast{event: "room_head", payload: head}, socket) do
     socket = socket |> RoomsLive.note_head(head) |> WorldlineLive.heard(:posts)
-    {:noreply, FleetLive.refresh_activity_soon(socket, fleet_on_show(socket))}
+
+    {:noreply,
+     socket
+     |> FleetLive.refresh_activity_soon(fleet_on_show(socket))
+     |> RegentsWeb.TabBadge.notify(reason: "room_message")}
   end
 
   # The person's agents changed on any Regent site: paired, checked in,
@@ -522,11 +530,16 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
        |> prompts_changed()
        |> FleetLive.agents_changed()
        |> agent_setup_changed()
-       |> KeysLive.agents_changed()}
+       |> KeysLive.agents_changed()
+       |> RegentsWeb.TabBadge.notify(reason: "agents_changed")}
 
-  defp notice(%Broadcast{event: event} = notice, socket)
-       when event in ["dm_head", "dm_deleted"],
-       do: DmsLive.handle_info(notice, socket)
+  defp notice(%Broadcast{event: "dm_head"} = notice, socket) do
+    {:noreply, socket} = DmsLive.handle_info(notice, socket)
+    {:noreply, RegentsWeb.TabBadge.notify(socket, reason: "dm_message")}
+  end
+
+  defp notice(%Broadcast{event: "dm_deleted"} = notice, socket),
+    do: DmsLive.handle_info(notice, socket)
 
   defp notice(%Broadcast{event: event} = notice, socket)
        when event in ["key_activity", "wall_removed"],
@@ -639,7 +652,11 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
          %Broadcast{topic: "keyfleet:flight:" <> fleet_id},
          %{assigns: %{workspace: %{fleet_id: fleet_id}}} = socket
        ),
-       do: {:noreply, WorkspaceLive.refresh_later(socket)}
+       do:
+         {:noreply,
+          socket
+          |> WorkspaceLive.refresh_later()
+          |> RegentsWeb.TabBadge.notify(reason: "flight_update")}
 
   defp notice(%Broadcast{topic: "keyfleet:flight:" <> _}, socket), do: {:noreply, socket}
 
@@ -648,10 +665,18 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
          {:code_pushed, fleet_id},
          %{assigns: %{workspace: %{fleet_id: fleet_id}}} = socket
        ),
-       do: {:noreply, WorkspaceLive.refresh_later(socket)}
+       do:
+         {:noreply,
+          socket
+          |> WorkspaceLive.refresh_later()
+          |> RegentsWeb.TabBadge.notify(reason: "code_pushed")}
 
   defp notice({:code_pushed, _fleet_id}, socket),
-    do: {:noreply, WorldlineLive.heard(socket, :pushes)}
+    do:
+      {:noreply,
+       socket
+       |> WorldlineLive.heard(:pushes)
+       |> RegentsWeb.TabBadge.notify(reason: "code_pushed")}
 
   # A notice that the open fleet's proposal records or balances changed is a
   # nudge to read its page again, once, a moment later, like the workspace's.

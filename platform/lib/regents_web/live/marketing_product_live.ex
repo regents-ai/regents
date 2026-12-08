@@ -16,6 +16,7 @@ defmodule RegentsWeb.MarketingProductLive do
   alias RegentsWeb.Ios
   alias RegentsWeb.Ios.IosLive
   alias RegentsWeb.Keyfleet.Journey, as: KeyfleetJourney
+  alias RegentsWeb.Live.Session
   alias RegentsWeb.Patchbay.Journey, as: PatchbayJourney
   alias RegentsWeb.PublicDocuments
   alias RegentsWeb.Techtree.Journey, as: TechtreeJourney
@@ -31,6 +32,7 @@ defmodule RegentsWeb.MarketingProductLive do
       socket
       |> assign(
         product: product,
+        account_control: Session.account_control(session),
         book_call_url: book_call_url(),
         client_tag: Map.get(session, "client_tag", "anon"),
         subscribe_status: :idle,
@@ -370,6 +372,40 @@ defmodule RegentsWeb.MarketingProductLive do
                 >
                   <svg class="icon" aria-hidden="true"><use href="#icon-github" /></svg>
                 </a>
+              </li>
+              <li
+                id="account-control"
+                class="subbar__account-item"
+                data-account-wallet={@account_control.wallet}
+              >
+                <button
+                  :if={@account_control.kind == :sign_in}
+                  id="techtree-account-login"
+                  type="button"
+                  class="subbar__account"
+                  data-account-target="sign-in"
+                >
+                  Account Login
+                </button>
+                <a
+                  :if={@account_control.kind == :signed_in}
+                  id="techtree-account-orders"
+                  href="/techtree/account/orders"
+                  class="subbar__account subbar__account--signed-in"
+                  data-account-target="profile"
+                >
+                  {@account_control.label}
+                </a>
+                <p
+                  id="account-auth-status"
+                  class="account-auth-status"
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  phx-update="ignore"
+                  hidden
+                >
+                </p>
               </li>
             </ul>
           </div>

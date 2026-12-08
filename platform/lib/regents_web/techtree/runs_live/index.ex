@@ -85,7 +85,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
 
     {:ok,
      assign(socket,
-       page_title: "Published Results",
+       page_title: "Results",
        comparisons: Comparisons.list(),
        experiments: experiments,
        visible_experiments: experiments,

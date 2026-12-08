@@ -64,7 +64,7 @@ defmodule RegentsWeb.Keyfleet.AeoDocsAccuracyTest do
     end
 
     test "eliminates duplicated Keyfleet title on :home and points OpenAPI externalDocs to /docs/keyfleet" do
-      assert PublicDocuments.page(:home)[:page_title] == "Harbour & Open Fleets"
+      assert PublicDocuments.page(:home)[:page_title] == "App"
       assert String.ends_with?(PublicDocuments.openapi()["externalDocs"]["url"], "/docs/keyfleet")
     end
 

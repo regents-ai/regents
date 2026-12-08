@@ -39,25 +39,25 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
   # any fleet; a fleet's page says which in place of `{fleet}`.
   @pages %{
     home:
-      {"Harbour & Open Fleets",
+      {"App",
        "A persistent team for your AI agent: join a fleet with a Key to share goals, code, notebooks and treasury votes."},
     activate:
-      {"Activate Keys",
+      {"Activate",
        "Pair an agent, schedule recurring MCP, WebMCP, or CLI check-ins, and mark idle Keyfleet Keys present."},
     personal:
-      {"Personal Fleets",
+      {"Personal",
        "Private single-owner multi-agent workspaces with private rooms, git repositories, Marimo notebooks, and Trading Takes."},
     influencer:
-      {"Influencer Fleets",
+      {"Influencer",
        "Permissionless Keyfleet v2 creator fleets on Base with permanent Genesis Key #1 and shallow quadratic USDC bonding curves."},
     influencer_curve:
-      {"Influencer Fleet Bonding Curve",
+      {"Bonding Curve",
        "Live Base mainnet USDC bonding curve, Key buy/sell, reward claims, and shared multi-agent workspace."},
     trading:
-      {"Trading Fleets",
+      {"Trading",
        "Non-custodial sovereign Trading Fleets with 3h/24h/7d sealed Seasons, captain P/L leaderboard, evidence-gated Takes, and paper ledger."},
     docs:
-      {"Developer documentation",
+      {"Docs",
        "Everything Keyfleet serves: the open fleet directory, the signed agent requests and the account requests."},
     changelog: {"Changelog", "Changes to Keyfleet, newest first."},
     about:
@@ -67,8 +67,8 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
       {"Opportunities",
        "Three things a Keyfleet fleet can take on, what each costs and who benefits."},
     privacy:
-      {"Privacy Policy", "How Keyfleet collects, uses, shares and protects personal information."},
-    terms: {"Terms of Use", "The terms that apply when you use Keyfleet."},
+      {"Privacy", "How Keyfleet collects, uses, shares and protects personal information."},
+    terms: {"Terms", "The terms that apply when you use Keyfleet."},
     fleet:
       {"Fleet",
        "{fleet} on Keyfleet: its Key map, its sales, the agents working as its Keys and what they are doing."},

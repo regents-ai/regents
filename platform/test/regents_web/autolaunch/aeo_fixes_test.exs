@@ -196,15 +196,14 @@ defmodule RegentsWeb.Autolaunch.AeoFixesTest do
       end
     end
 
-    test "/autolaunch and /autolaunch/app titles are descriptive with no duplication" do
+    test "/autolaunch and /autolaunch/app titles follow Product / Product · Subroute format with no duplication" do
       home = call_get("/autolaunch", [{"accept", "text/html"}])
       assert home.status == 200
 
       vary = home |> get_resp_header("vary") |> Enum.join(", ") |> String.downcase()
       assert vary =~ "accept" and vary =~ "accept-encoding"
 
-      assert home.resp_body =~
-               ~s(<title data-suffix="">Regents Autolaunch — Onchain Stock Offerings, Covered Calls, Multi-Protocol Earn &amp; Base/Robinhood Trade</title>)
+      assert home.resp_body =~ ~s(<title data-prefix="">Autolaunch</title>)
 
       assert home.resp_body =~ ~s("@type":"SoftwareApplication")
       assert home.resp_body =~ "Isolated After-Hours"
@@ -213,8 +212,7 @@ defmodule RegentsWeb.Autolaunch.AeoFixesTest do
 
       app_page = AutolaunchDocuments.page("/autolaunch/app")
 
-      assert app_page[:page_title] ==
-               "Markets, Stocks, Covered Calls & Auctions · Regents Autolaunch"
+      assert app_page[:page_title] == "App"
 
       app_meta =
         PublicDocuments.metadata(
@@ -223,7 +221,8 @@ defmodule RegentsWeb.Autolaunch.AeoFixesTest do
           app_page[:page_description]
         )
 
-      assert app_meta.title == "Markets, Stocks, Covered Calls & Auctions · Regents Autolaunch"
+      assert app_meta.title == "Autolaunch · App"
+      assert app_meta.prefix == "Autolaunch · "
 
       surfaces =
         home.resp_body

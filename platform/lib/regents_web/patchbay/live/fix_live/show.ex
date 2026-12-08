@@ -38,7 +38,7 @@ defmodule RegentsWeb.Patchbay.FixLive.Show do
   def handle_info({:assist_run_changed, id}, %{assigns: %{run: %Run{id: id}}} = socket) do
     case reread(socket, id) do
       {:ok, run} ->
-        {:noreply, show(socket, run)}
+        {:noreply, socket |> show(run) |> RegentsWeb.TabBadge.notify(reason: "fix_updated")}
 
       :none ->
         {:noreply,

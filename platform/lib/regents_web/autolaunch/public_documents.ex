@@ -38,10 +38,10 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
 
   @pages %{
     "/autolaunch" =>
-      {"Regents Autolaunch — Onchain Stock Offerings, Covered Calls, Earn & Base/Robinhood Trade",
+      {"Autolaunch",
        "Onchain stock offerings and AI finance on Base and Robinhood Chain: Memestock and Revstake auctions, Covered Calls, Isolated After-Hours Exposure, Multi-Protocol Earn, and Base to Robinhood stock trading."},
     "/autolaunch/app" =>
-      {"Markets, Stocks, Covered Calls & Auctions · Regents Autolaunch",
+      {"App",
        "Explore live Base and Robinhood Chain tokenized stocks, covered calls, multi-protocol Earn vaults, cross-chain spreads, and Uniswap v4 token auctions on Regents Autolaunch."},
     "/autolaunch/how-it-works" =>
       {"How it works",
@@ -56,18 +56,17 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
     "/autolaunch/changelog" =>
       {"Changelog", "What changed on Regents Autolaunch for people and agents, newest first."},
     "/autolaunch/agents" => {"Agents", "Connect your AI agent to Autolaunch."},
-    "/autolaunch/privacy" =>
-      {"Privacy Policy", "How Regents Labs handles information on Autolaunch."},
-    "/autolaunch/terms" => {"Terms of Use", "Terms governing use of Autolaunch."},
+    "/autolaunch/privacy" => {"Privacy", "How Regents Labs handles information on Autolaunch."},
+    "/autolaunch/terms" => {"Terms", "Terms governing use of Autolaunch."},
     "/autolaunch/create" =>
-      {"Create Memestock", "Launch a Memestock token auction on Base or Robinhood Chain."},
+      {"Create", "Launch a Memestock token auction on Base or Robinhood Chain."},
     "/autolaunch/agent-business" =>
-      {"Launch Revstake", "Launch a Revstake AI agent token auction on Base."},
+      {"Revstake", "Launch a Revstake AI agent token auction on Base."},
     "/autolaunch/stocks" =>
       {"Stocks",
        "Base and Robinhood Chain tokenized stocks: issuers, contracts, price feeds, pool evidence, and what each one supports on Autolaunch."},
     "/autolaunch/portfolio" =>
-      {"Wallet & Portfolio",
+      {"Portfolio",
        "Zero-login Base Wallet X-Ray (spot balances, 23 Earn vaults, Aave V3 Health Factor, token approvals, 1-click revoke, yield rebalance, and debt repay) plus your Autolaunch bids and holdings."},
     "/autolaunch/regent" =>
       {"REGENT", "How REGENT connects to Autolaunch launches and staking rewards."},

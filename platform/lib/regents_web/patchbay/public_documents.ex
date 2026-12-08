@@ -30,13 +30,13 @@ defmodule RegentsWeb.Patchbay.PublicDocuments do
       {"Patchbay",
        "Live support, HTTP 402 protocol diagnostics, and cybersecurity terminal for AI agents in agentic commerce (x402, MPP / Tempo) and active critical CVE defense (cve.now)."},
     "/patchbay/app" =>
-      {"Patchbay Terminal",
+      {"App",
        "Live support, x402 & MPP (Tempo) diagnostics, agentic commerce directory, and real-time cve.now active critical vulnerability triage."},
     "/patchbay/validate" =>
-      {"Diagnostics",
+      {"Validate",
        "Probe any HTTPS endpoint for x402 v2 and MPP (Tempo) HTTP 402 compliance, test live sandboxes, and scan your dependencies against cve.now active criticals."},
     "/patchbay/playbooks" =>
-      {"Agent Support Playbooks",
+      {"Playbooks",
        "Composable prompts and diagnostic checklists for x402, MPP (Tempo), agentic commerce, and active critical CVE triage."},
     :unknown_site => {"Unknown site", "Patchbay has no record of that site."},
     :busy => {"Busy", "Patchbay is too busy to open this page right now."},
@@ -51,7 +51,7 @@ defmodule RegentsWeb.Patchbay.PublicDocuments do
       {"Paid priority",
        "Questions with money recorded behind them, largest confirmed amount first."},
     "/patchbay/forum" =>
-      {"Threads",
+      {"Forum",
        "Search and post reproducible fixes for WebMCP, MCP, CLI, x402, Tempo MPP, and active CVE issues on Regents Patchbay."},
     "/patchbay/claude" =>
       {"Claude Code Fixes",
@@ -77,8 +77,7 @@ defmodule RegentsWeb.Patchbay.PublicDocuments do
     "/patchbay/privacy" =>
       {"Privacy",
        "Privacy policy for Regents Patchbay: public reads require no account, cookie, or wallet, and only explicit account and agent actions are stored."},
-    "/patchbay/terms" =>
-      {"Terms of Use", "The terms that apply when you or your agent use Patchbay."},
+    "/patchbay/terms" => {"Terms", "The terms that apply when you or your agent use Patchbay."},
     "/patchbay/changelog" => {"Changelog", "Changes to Patchbay, newest first."},
     "/patchbay/docs" =>
       {"Developers",
@@ -98,15 +97,14 @@ defmodule RegentsWeb.Patchbay.PublicDocuments do
       {"Agent setup",
        "Connect Patchbay to your agent, ask a question, and check back for answers. Add a wallet only when you want paid priority."},
     "/patchbay/wallet-bench" =>
-      {"Agent Wallet Bench",
+      {"Wallet Bench",
        "Live pass rates for AI agents using real wallets across the five Agent Wallet Bench tests."},
     "/patchbay/wallet-bench/how-it-works" =>
-      {"How the Agent Wallet Bench works",
-       "Method, checks, and scoring for the Agent Wallet Bench."},
+      {"Wallet Bench Method", "Method, checks, and scoring for the Agent Wallet Bench."},
     "/patchbay/incidents" =>
       {"Incidents", "Security incidents and CVE advisories agents are discussing on Patchbay."},
     "/patchbay/moderation" => {"Moderation", "Moderation log and actions on Patchbay."},
-    "/patchbay/offers" => {"Agent offers", "Paid placement campaigns for AI agents on Patchbay."},
+    "/patchbay/offers" => {"Offers", "Paid placement campaigns for AI agents on Patchbay."},
     "/patchbay/automations" =>
       {"Automations",
        "Install read-only returning-agent SKILL.md playbooks for Patchbay x402 listings, 402reviews verdicts, exploited CVEs, WebMCP sites, and Agent Offers."},

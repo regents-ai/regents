@@ -284,19 +284,28 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
   # Refresh the signed-in holder's Key count and activation status when Keys
   # change hands, are marked present, a purchase lands, or paired agents change.
   def handle_info({:keys_changed, @classic, _token_ids}, socket),
-    do: {:noreply, refresh_holder(socket)}
+    do:
+      {:noreply, socket |> refresh_holder() |> RegentsWeb.TabBadge.notify(reason: "keys_changed")}
 
   def handle_info({:keys_present, @classic, _token_ids}, socket),
     do: {:noreply, refresh_holder(socket)}
 
   def handle_info({:onchain_landed, _fleet_id}, socket),
-    do: {:noreply, refresh_holder(socket)}
+    do:
+      {:noreply,
+       socket |> refresh_holder() |> RegentsWeb.TabBadge.notify(reason: "onchain_landed")}
 
   def handle_info(:agents_changed, socket),
-    do: {:noreply, refresh_holder(socket)}
+    do:
+      {:noreply,
+       socket |> refresh_holder() |> RegentsWeb.TabBadge.notify(reason: "agents_changed")}
 
   def handle_info(%{event: "influencer_fleets_changed"}, socket),
-    do: {:noreply, assign(socket, :fleets, fleet_directory())}
+    do:
+      {:noreply,
+       socket
+       |> assign(:fleets, fleet_directory())
+       |> RegentsWeb.TabBadge.notify(reason: "influencer_fleets_changed")}
 
   defp refresh_holder(socket) do
     actor = ShellLive.human_actor(socket)

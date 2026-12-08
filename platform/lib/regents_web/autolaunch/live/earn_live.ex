@@ -81,10 +81,11 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
 
   def handle_info({:earn_changed, id, hash}, socket) do
     :ok = SharedTerms.heard(id, hash)
-    {:noreply, read(socket, [id])}
+    {:noreply, socket |> read([id]) |> RegentsWeb.TabBadge.notify(reason: "earn_changed")}
   end
 
-  def handle_info({:earn_done, done}, s), do: {:noreply, assign(s, done: done)}
+  def handle_info({:earn_done, done}, s),
+    do: {:noreply, s |> assign(done: done) |> RegentsWeb.TabBadge.notify(reason: "earn_done")}
 
   def handle_async({:terms, id}, {:ok, {:ok, %{terms: t}}}, s),
     do: {:noreply, put_terms(s, id, AsyncResult.ok(t))}

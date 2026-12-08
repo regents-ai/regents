@@ -105,12 +105,15 @@ defmodule RegentsWeb.Patchbay.OffersLive do
   defp choose(socket, _params), do: assign(socket, chosen: nil)
 
   @impl true
-  def handle_info(:offers_changed, socket), do: {:noreply, read_board(socket)}
+  def handle_info(:offers_changed, socket),
+    do: {:noreply, socket |> read_board() |> RegentsWeb.TabBadge.notify(reason: "offers_changed")}
+
   def handle_info(:tick, socket), do: {:noreply, read_board(socket)}
 
   def handle_info({:offer_review_changed, campaign_id}, socket) do
     if Enum.any?(socket.assigns.campaigns, &(&1.campaign_id == campaign_id)) do
-      {:noreply, read_campaigns(socket)}
+      {:noreply,
+       socket |> read_campaigns() |> RegentsWeb.TabBadge.notify(reason: "offer_review_changed")}
     else
       {:noreply, socket}
     end

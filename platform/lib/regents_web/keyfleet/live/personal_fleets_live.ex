@@ -227,10 +227,17 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     do: {:noreply, assign(socket, :yukon_scoreboard, board)}
 
   def handle_info(%{event: "personal_fleets_changed"}, socket),
-    do: {:noreply, load_fleets(socket)}
+    do:
+      {:noreply,
+       socket
+       |> load_fleets()
+       |> RegentsWeb.TabBadge.notify(reason: "personal_fleets_changed")}
 
   def handle_info(:agents_changed, socket) do
-    socket = load_paired_agents(socket)
+    socket =
+      socket
+      |> load_paired_agents()
+      |> RegentsWeb.TabBadge.notify(reason: "agents_changed")
 
     if connected?(socket) && socket.assigns[:account] && socket.assigns[:session_lease] do
       box_id =

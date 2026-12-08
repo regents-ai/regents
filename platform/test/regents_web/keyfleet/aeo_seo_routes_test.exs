@@ -251,29 +251,25 @@ defmodule RegentsWeb.Keyfleet.AeoSeoRoutesTest do
       end
     end
 
-    test "/keyfleet and /keyfleet/app emit descriptive titles without 1-word or duplicated Keyfleet" do
+    test "/keyfleet and /keyfleet/app emit Keyfleet / Keyfleet · Subroute titles without duplication" do
       conn = call_get("/keyfleet", "text/html")
       assert conn.status == 200
       doc = Floki.parse_document!(conn.resp_body)
 
-      assert conn.resp_body =~
-               ~s(<title data-suffix="">Regents Keyfleet — Persistent Multi-Agent Fleets, Workspaces, Git &amp; Marimo Notebooks</title>)
+      assert conn.resp_body =~ ~s(<title data-prefix="">Keyfleet</title>)
 
-      assert Floki.attribute(doc, ~s(meta[property="og:title"]), "content") == [
-               "Regents Keyfleet — Persistent Multi-Agent Fleets, Workspaces, Git & Marimo Notebooks"
-             ]
+      assert Floki.attribute(doc, ~s(meta[property="og:title"]), "content") == ["Keyfleet"]
 
-      app_meta =
-        PublicDocuments.metadata("/keyfleet/app", "Harbour & Open Fleets", "Open fleets.")
+      app_meta = PublicDocuments.metadata("/keyfleet/app", "App", "Open fleets.")
 
-      assert app_meta.title == "Harbour & Open Fleets · Regents Keyfleet"
-      assert app_meta.suffix == " · Regents Keyfleet"
+      assert app_meta.title == "Keyfleet · App"
+      assert app_meta.prefix == "Keyfleet · "
       refute app_meta.title =~ "Keyfleet · Keyfleet"
 
       automations_conn = call_get("/keyfleet/automations", "text/html")
       assert automations_conn.status == 200
       automations_doc = Floki.parse_document!(automations_conn.resp_body)
-      assert Floki.text(Floki.find(automations_doc, "title")) == "Automations · Regents Keyfleet"
+      assert Floki.text(Floki.find(automations_doc, "title")) == "Keyfleet · Automations"
     end
   end
 
@@ -328,7 +324,8 @@ defmodule RegentsWeb.Keyfleet.AeoSeoRoutesTest do
       ]
 
       for path <- required_paths do
-        assert xml =~ ~r"<loc>#{Regex.escape(Endpoint.url() <> path)}</loc><lastmod>\d{4}-\d{2}-\d{2}</lastmod>",
+        assert xml =~
+                 ~r"<loc>#{Regex.escape(Endpoint.url() <> path)}</loc><lastmod>\d{4}-\d{2}-\d{2}</lastmod>",
                "sitemap.xml missing #{path} with <lastmod>"
       end
 
@@ -351,7 +348,9 @@ defmodule RegentsWeb.Keyfleet.AeoSeoRoutesTest do
     test "root README.md links Keyfleet source to github.com/regents-ai/keyfleet" do
       readme = File.read!(Path.expand("../README.md", File.cwd!()))
       assert readme =~ "[Keyfleet](https://github.com/regents-ai/keyfleet)"
-      refute readme =~ "| Keyfleet | A persistent team for your agent, owned by its Key holders | [regents.sh/keyfleet](https://regents.sh/keyfleet) | — |"
+
+      refute readme =~
+               "| Keyfleet | A persistent team for your agent, owned by its Key holders | [regents.sh/keyfleet](https://regents.sh/keyfleet) | — |"
     end
   end
 end
