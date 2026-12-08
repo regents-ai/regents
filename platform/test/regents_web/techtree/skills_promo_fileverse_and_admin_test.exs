@@ -625,7 +625,8 @@ defmodule RegentsWeb.Techtree.SkillsPromoFileverseAndAdminTest do
         # 1. Non-admin user cannot access /admin/techtree/pilots at all (404 NoRouteError)
         assert get(user_a_conn, "/admin/techtree/pilots").status == 404
 
-        # 2. Founder SSR HTTP GET on /admin/techtree/pilots sees BOTH User A and User B jobs, rails, models, and Fileverse links
+        # 2. Founder SSR HTTP GET on /admin/techtree/pilots sees BOTH User A and User B jobs,
+        # rails, models, and Fileverse links
         admin_index_resp = get(admin_conn, "/admin/techtree/pilots")
         assert admin_index_resp.status == 200
         index_html = admin_index_resp.resp_body
@@ -747,6 +748,29 @@ defmodule RegentsWeb.Techtree.SkillsPromoFileverseAndAdminTest do
         assert ub_show_resp.resp_body =~ "qwen4-35b-a3b"
         assert ub_show_resp.resp_body =~ "Open initial input on Fileverse.io"
       end)
+    end
+
+    test "Fileverse.HTTPClient enables inet6 automatically for private Fly .flycast and .internal hosts" do
+      flycast_opts =
+        Regents.Techtree.Factory.Fileverse.HTTPClient.req_opts(
+          "http://regent-fileverse-api.flycast",
+          json: %{"title" => "t"}
+        )
+
+      assert Keyword.get(flycast_opts, :connect_options) == [transport_opts: [inet6: true]]
+      assert Keyword.get(flycast_opts, :json) == %{"title" => "t"}
+
+      internal_opts =
+        Regents.Techtree.Factory.Fileverse.HTTPClient.req_opts(
+          "http://regent-fileverse-api.internal:8001"
+        )
+
+      assert Keyword.get(internal_opts, :connect_options) == [transport_opts: [inet6: true]]
+
+      public_opts =
+        Regents.Techtree.Factory.Fileverse.HTTPClient.req_opts("https://fileverse.example.com")
+
+      refute Keyword.has_key?(public_opts, :connect_options)
     end
   end
 

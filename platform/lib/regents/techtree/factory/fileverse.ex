@@ -17,23 +17,48 @@ defmodule Regents.Techtree.Factory.Fileverse do
   @max_doc_bytes 6_000_000
   @max_collateral_preview_bytes 100_000
   @default_timeout_ms 12_000
-  @default_sync_poll_attempts 6
+  @default_sync_poll_attempts 10
   @default_sync_poll_delay_ms 1_500
 
   defmodule HTTPClient do
     @moduledoc false
+
+    @spec req_opts(String.t(), keyword()) :: keyword()
+    def req_opts(api_url, extra \\ []) do
+      base = [
+        receive_timeout: 12_000,
+        retry: false,
+        redirect: false
+      ]
+
+      base =
+        if private_ipv6_host?(api_url) do
+          Keyword.put(base, :connect_options, transport_opts: [inet6: true])
+        else
+          base
+        end
+
+      Keyword.merge(base, extra)
+    end
+
+    defp private_ipv6_host?(api_url) when is_binary(api_url) do
+      case URI.parse(api_url) do
+        %URI{host: host} when is_binary(host) ->
+          String.ends_with?(host, ".flycast") or String.ends_with?(host, ".internal")
+
+        _ ->
+          false
+      end
+    end
+
+    defp private_ipv6_host?(_), do: false
 
     @spec post_ddoc(String.t(), String.t(), map()) :: {:ok, map()} | {:error, term()}
     def post_ddoc(api_url, api_key, payload) do
       url =
         String.trim_trailing(api_url, "/") <> "/api/ddocs?apiKey=" <> URI.encode_www_form(api_key)
 
-      case Req.post(url,
-             json: payload,
-             receive_timeout: 12_000,
-             retry: false,
-             redirect: false
-           ) do
+      case Req.post(url, req_opts(api_url, json: payload)) do
         {:ok, %{status: status, body: %{} = body}} when status in 200..299 ->
           {:ok, body}
 
@@ -54,11 +79,7 @@ defmodule Regents.Techtree.Factory.Fileverse do
           "/api/ddocs/" <>
           URI.encode_www_form(ddoc_id) <> "?apiKey=" <> URI.encode_www_form(api_key)
 
-      case Req.get(url,
-             receive_timeout: 12_000,
-             retry: false,
-             redirect: false
-           ) do
+      case Req.get(url, req_opts(api_url)) do
         {:ok, %{status: status, body: %{} = body}} when status in 200..299 ->
           {:ok, body}
 
