@@ -9,9 +9,9 @@
           "date": "2026-12-08",
           "version": "Web v622",
           "title": "BigKey Lab interactive cryptanalysis workbench at /math",
-          "summary": "Published the BigKey Lab interactive 1 GiB obfuscation and cryptanalysis workbench at /math, including browser-based subspace-intersection key recovery, self-feeding Barak roofline simulation, orthogonal SO3 tangent-bundle lab, WebCrypto SHA-256 commitment verification, and downloadable PDFs for Papers A, B, C, and the Master Ledger.",
+          "summary": "Published the BigKey Lab interactive 1 GiB obfuscation and cryptanalysis workbench at /math, including browser-based subspace-intersection key recovery, self-feeding Barak roofline simulation, orthogonal SO3 tangent-bundle lab, WebCrypto SHA-256 commitment verification, revised Papers A, B, and C (with the full L=34 dummy-expanded GJK18 k=3 break), and a downloadable offline reproducibility artifact bundle.",
           "improvements": [
-            "Added the interactive BigKey Lab research workbench at /math with same-origin assets, local Geist typography, strict Content-Security-Policy compatibility, and direct PDF downloads for Paper A, Paper B, Paper C, and the Master Ledger."
+            "Added the interactive BigKey Lab research workbench at /math with same-origin assets, local Geist typography, strict Content-Security-Policy compatibility, revised Paper A/B/C PDFs, and a self-contained reproducibility bundle (/math/assets/bigkey_artifacts.tar.gz) containing all verifiers, counterexample checkers, and machine-readable JSON certificates."
           ],
           "fixes": []
         },

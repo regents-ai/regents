@@ -36,6 +36,7 @@
           <a href="/math/assets/paper_b.pdf" target="_blank" rel="noopener" class="btn hide-sm">Paper B</a>
           <a href="/math/assets/paper_c.pdf" target="_blank" rel="noopener" class="btn hide-sm">Paper C</a>
           <a href="/math/assets/paper.pdf" target="_blank" rel="noopener" class="btn ghost hide-sm">Ledger</a>
+          <a href="/math/assets/bigkey_artifacts.tar.gz" download class="btn ghost hide-sm">Artifacts</a>
           <button type="button" class="btn menu-btn" id="menu-open-btn" aria-label="Open navigation menu">Menu</button>
         </div>
       </div>
@@ -53,10 +54,11 @@
       <a href="#so3" class="mobile-nav-link" data-view-link="so3">SO3 tangent-bundle lab</a>
       <a href="#ledger" class="mobile-nav-link" data-view-link="ledger">Commitments &amp; 1 GiB ledger</a>
       <div style="margin-top:auto; display:grid; gap:8px; padding-top:12px; border-top:1px solid var(--border);">
-        <a href="/math/assets/paper_a.pdf" target="_blank" rel="noopener" class="btn primary">Open Paper A PDF (15p)</a>
-        <a href="/math/assets/paper_b.pdf" target="_blank" rel="noopener" class="btn primary">Open Paper B PDF (13p)</a>
-        <a href="/math/assets/paper_c.pdf" target="_blank" rel="noopener" class="btn primary">Open Paper C PDF (14p)</a>
+        <a href="/math/assets/paper_a.pdf" target="_blank" rel="noopener" class="btn primary">Open Paper A PDF (17p)</a>
+        <a href="/math/assets/paper_b.pdf" target="_blank" rel="noopener" class="btn primary">Open Paper B PDF (14p)</a>
+        <a href="/math/assets/paper_c.pdf" target="_blank" rel="noopener" class="btn primary">Open Paper C PDF (15p)</a>
         <a href="/math/assets/paper.pdf" target="_blank" rel="noopener" class="btn">Open Master Ledger PDF (26p)</a>
+        <a href="/math/assets/bigkey_artifacts.tar.gz" download class="btn">Download Artifacts (.tar.gz)</a>
       </div>
     </div>
   </div>
@@ -220,7 +222,14 @@
                 <td class="n">0.00001</td>
               </tr>
               <tr>
-                <td>Upstream 6-stage Rust AFF_ID vs SPN_ID (matched gate mix 36/28 both)</td>
+                <td>Upstream 6-stage Rust AFF_ID vs SPN_ID (matched gate mix, same size rule)</td>
+                <td>Output gate count |Y| &gt; 72,634</td>
+                <td class="n">13 / 32 (40.6%)</td>
+                <td class="n">0.4023</td>
+                <td class="n">0.8923</td>
+              </tr>
+              <tr>
+                <td>Upstream 6-stage Rust AFF_ID vs SPN_ID (matched gate mix, re-calibrated)</td>
                 <td>Bidirectional valley &Delta;_valley &lt; 0.0269</td>
                 <td class="n">15 / 32 (46.9%)</td>
                 <td class="n">0.4492</td>
@@ -345,7 +354,7 @@
             <h2>Live F_65537 modular tangent solver &amp; Lemma 6.6 norm-1 hybrid forging</h2>
             <p class="panel-sub">Left: computes fresh mod-65537 Segre ideals, pairwise tangent intersections, and Tonelli–Shanks &radic;q_norm forging residuals. Right: global Lie dimension across 5 regimes.</p>
           </div>
-          <span class="meta">Feb 21, 2019 GJK18 audited (Thm 5 · 0/32 res.)</span>
+          <span class="meta">Feb 21, 2019 GJK18 audited (L=34 faithful break · 0/2,394 res.)</span>
         </header>
 
         <div class="split-equal">
