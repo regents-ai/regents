@@ -19,9 +19,9 @@ primary_region = "iad"
   internal_port = 4000
   force_https = true
 
-# BEAM release + migrations OOM at Fly's 256MB default.
+# BEAM release + migrations + writing_models staging workload need 2 GB.
 [[vm]]
-  memory_mb = 1024
+  memory_mb = 2048
 
 [[http_service.checks]]
   grace_period = "30s"
