@@ -66,7 +66,7 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
   @season_events ~w(season_pick season_lock season_more)
   @seasons_events ~w(seasons_more seasons_open)
   @sign_in_events ~w(open_notebooks get_code_password)
-  @workspace_events ~w(pin unpin project_start project_archive project_take_over project_delete project_show project_describe publish_posts publish_item publish_page publish_commit withdraw_publication notebook_lock notebook_restore flight_set_ui_mode flight_filter_mode flight_toggle_ephemeral flight_answer_decision flight_spawn_unit flight_steer_unit flight_promote_unit flight_collapse_unit flight_approve_ship)
+  @workspace_events ~w(pin unpin project_start project_archive project_take_over project_delete project_show project_describe publish_posts publish_item publish_page publish_commit withdraw_publication notebook_lock notebook_restore flight_set_ui_mode flight_filter_mode flight_filter_stage flight_search flight_set_view flight_select_unit flight_toggle_ephemeral flight_answer_decision flight_spawn_unit flight_spawn_fanout flight_steer_unit flight_promote_unit flight_collapse_unit flight_approve_ship flight_update_gate_policy flight_mark_dead_end flight_sync_graph)
 
   # The routes that show a fleet's workspace and its votes.
   @workspace_routes [:workspace, :workspace_item, :code_commit, :code_history, :code_files]
@@ -135,6 +135,10 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
        flight_notice: nil,
        flight_ui_mode_override: nil,
        flight_mode_filter: "all",
+       flight_stage_filter: "all",
+       flight_search: "",
+       flight_view: "radar",
+       flight_selected_unit_id: nil,
        flight_hide_ephemeral: false,
        project_page: nil,
        agents_topic: nil,
@@ -807,6 +811,10 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
             flight_notice={@flight_notice}
             flight_ui_mode_override={@flight_ui_mode_override}
             flight_mode_filter={@flight_mode_filter}
+            flight_stage_filter={@flight_stage_filter}
+            flight_search={@flight_search}
+            flight_view={@flight_view}
+            flight_selected_unit_id={@flight_selected_unit_id}
             flight_hide_ephemeral={@flight_hide_ephemeral}
             signed_out?={is_nil(actor(@access_context))}
           />

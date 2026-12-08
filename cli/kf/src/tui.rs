@@ -1,6 +1,8 @@
 use crate::client::{DeadEnd, Decision, DecisionOption, FlightClient, RadarCounts, RadarSnapshot, WorkUnit};
 use std::io::{self, Read, Write};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const MODES: [&str; 6] = ["all", "probe", "spec", "build", "verify", "ops"];
@@ -177,6 +179,33 @@ pub fn run_live_tui(
     let _guard = RawTerminalGuard::enter();
     let _ = write!(io::stdout(), "\x1b[?25l");
 
+    // Live BEAM PubSub SSE push listener: sets dirty flag immediately on any
+    // flight_changed/relay_event frame so `kf top` updates in milliseconds.
+    let sse_dirty = Arc::new(AtomicBool::new(false));
+    let sse_stop = Arc::new(AtomicBool::new(false));
+    if !demo {
+        if let Some(c) = client {
+            let sse_client = c.clone();
+            let sse_fleet = fleet_id.to_string();
+            let dirty_ref = Arc::clone(&sse_dirty);
+            let stop_ref = Arc::clone(&sse_stop);
+            std::thread::spawn(move || {
+                while !stop_ref.load(Ordering::Relaxed) {
+                    let _ = sse_client.stream_sse(&sse_fleet, None, |event, _| {
+                        if event != "snapshot" {
+                            dirty_ref.store(true, Ordering::Relaxed);
+                        }
+                        !stop_ref.load(Ordering::Relaxed)
+                    });
+                    if stop_ref.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_secs(3));
+                }
+            });
+        }
+    }
+
     let mut last_refresh = Instant::now();
     let refresh_every = Duration::from_millis(interval_ms.max(400));
     let mut stdin = io::stdin();
@@ -253,7 +282,8 @@ pub fn run_live_tui(
             }
         }
 
-        if !demo && last_refresh.elapsed() >= refresh_every {
+        let pushed = sse_dirty.swap(false, Ordering::Relaxed);
+        if !demo && (pushed || last_refresh.elapsed() >= refresh_every) {
             if let Ok(fresh) = fetch_or_demo(client, fleet_id, false) {
                 snap = fresh;
             }
@@ -261,6 +291,7 @@ pub fn run_live_tui(
         }
     }
 
+    sse_stop.store(true, Ordering::Relaxed);
     Ok(())
 }
 

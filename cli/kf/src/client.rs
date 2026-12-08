@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::io::{BufRead, BufReader};
+use std::path::PathBuf;
 use std::time::Duration;
 
 #[derive(Debug, Clone)]
@@ -130,10 +132,11 @@ impl FlightClient {
         siwa_receipt: Option<String>,
         timeout_ms: u64,
     ) -> Self {
+        let resolved_receipt = siwa_receipt.or_else(load_siwa_receipt_from_env);
         Self {
             base_url: base_url.trim_end_matches('/').to_string(),
             bearer_token,
-            siwa_receipt,
+            siwa_receipt: resolved_receipt,
             timeout: Duration::from_millis(timeout_ms),
         }
     }
@@ -304,10 +307,126 @@ impl FlightClient {
         self.get_json(&path)
     }
 
+    pub fn board_channels(&self, fleet_id: &str) -> Result<Value, String> {
+        let path = format!("/api/v1/keyfleet/agent/fleets/{}/bridges/board/channels", fleet_id);
+        self.get_json(&path)
+    }
+
     pub fn buzz_events(&self, fleet_id: &str) -> Result<Value, String> {
         let path = format!("/api/v1/keyfleet/agent/fleets/{}/bridges/buzz/events", fleet_id);
         self.get_json(&path)
     }
+
+    pub fn fanout(&self, fleet_id: &str, body: &Value) -> Result<Value, String> {
+        let path = format!("/api/v1/keyfleet/agent/fleets/{}/flight/fanout", fleet_id);
+        self.post_json(&path, body)
+    }
+
+    pub fn set_gate_policy(&self, fleet_id: &str, unit_id: &str, body: &Value) -> Result<Value, String> {
+        let path = format!(
+            "/api/v1/keyfleet/agent/fleets/{}/flight/units/{}/gate_policy",
+            fleet_id, unit_id
+        );
+        self.post_json(&path, body)
+    }
+
+    pub fn sync_graph(&self, fleet_id: &str, unit_id: &str) -> Result<Value, String> {
+        let path = format!(
+            "/api/v1/keyfleet/agent/fleets/{}/flight/units/{}/sync_graph",
+            fleet_id, unit_id
+        );
+        self.post_json(&path, &json!({}))
+    }
+
+    /// Streams live Server-Sent Events (SSE) from `/flight/stream` and invokes
+    /// `on_event(event_name, data_json)` on every pushed frame.
+    pub fn stream_sse<F>(&self, fleet_id: &str, max_events: Option<usize>, mut on_event: F) -> Result<(), String>
+    where
+        F: FnMut(&str, &str) -> bool,
+    {
+        let mut url = format!(
+            "{}/api/v1/keyfleet/agent/fleets/{}/flight/stream",
+            self.base_url, fleet_id
+        );
+        if let Some(max) = max_events {
+            url.push_str(&format!("?max_events={}", max));
+        }
+
+        let config = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .build();
+        let agent = ureq::Agent::new_with_config(config);
+        let mut req = agent.get(&url).header("Accept", "text/event-stream");
+        if let Some(ref token) = self.bearer_token {
+            req = req.header("Authorization", format!("Bearer {}", token));
+        }
+        if let Some(ref receipt) = self.siwa_receipt {
+            req = req.header("X-SIWA-Receipt", receipt);
+        }
+
+        let mut resp = req.call().map_err(|e| format!("SSE connect error: {}", e))?;
+        let status = resp.status().as_u16();
+        if !(200..300).contains(&status) {
+            return Err(format!("SSE HTTP {}", status));
+        }
+
+        let reader = BufReader::new(resp.body_mut().as_reader());
+        let mut current_event = "message".to_string();
+        let mut data_lines: Vec<String> = Vec::new();
+        let mut seen = 0usize;
+
+        for line_res in reader.lines() {
+            let line = match line_res {
+                Ok(l) => l,
+                Err(_) => break,
+            };
+            if line.starts_with(':') {
+                continue;
+            }
+            if let Some(ev) = line.strip_prefix("event:") {
+                current_event = ev.trim().to_string();
+            } else if let Some(d) = line.strip_prefix("data:") {
+                data_lines.push(d.trim().to_string());
+            } else if line.is_empty() && !data_lines.is_empty() {
+                let payload = data_lines.join("\n");
+                data_lines.clear();
+                seen += 1;
+                if !on_event(&current_event, &payload) {
+                    break;
+                }
+                if let Some(limit) = max_events {
+                    if seen >= limit {
+                        break;
+                    }
+                }
+                current_event = "message".to_string();
+            }
+        }
+
+        Ok(())
+    }
+}
+
+fn load_siwa_receipt_from_env() -> Option<String> {
+    let base = std::env::var("SIWA_AGENT_HOME")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var("HOME")
+                .ok()
+                .map(|h| PathBuf::from(h).join(".siwa-agent"))
+        })?;
+    let receipt_path = base.join("receipt.json");
+    let raw = std::fs::read_to_string(receipt_path).ok()?;
+    let val: Value = serde_json::from_str(&raw).ok()?;
+    val.get("receipt")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
+        .or_else(|| {
+            let trimmed = raw.trim();
+            if trimmed.starts_with('{') { None } else { Some(trimmed.to_string()) }
+        })
 }
 
 fn parse_response(resp: &mut ureq::http::Response<ureq::Body>) -> Result<Value, String> {

@@ -1,11 +1,14 @@
 mod client;
 mod hooks;
+mod init;
 mod tui;
+mod watch;
 
 use clap::{Parser, Subcommand};
 use client::FlightClient;
 use serde_json::json;
 use std::io::Read;
+use std::path::PathBuf;
 use std::process;
 
 #[derive(Parser, Debug)]
@@ -194,12 +197,89 @@ enum Commands {
         unit_id: String,
     },
 
-    /// Inspect Vercel Board threads or Block Buzz signed Nostr event streams
+    /// Inspect Vercel Board channels/threads or Block Buzz signed Nostr event streams
     Bridge {
-        /// Bridge kind: board or buzz
+        /// Bridge kind: board, channels, or buzz
         kind: String,
         #[arg(long, env = "KF_FLEET_ID")]
         fleet: String,
+    },
+
+    /// Idempotently install zero-latency Claude Code & git hooks into this repo
+    Init {
+        #[arg(long, env = "KF_FLEET_ID")]
+        fleet: String,
+        /// Target repository directory (defaults to current directory)
+        #[arg(long, default_value = ".")]
+        dir: PathBuf,
+        /// Install Claude Code PostToolUse & Stop hooks into .claude/settings.local.json
+        #[arg(long, default_value_t = true)]
+        claude_code: bool,
+        /// Also install non-blocking .git/hooks/post-commit async hook
+        #[arg(long)]
+        git_hook: bool,
+    },
+
+    /// Spawn a coordinated swarm fan-out (parent + parallel branches + verifier barrier)
+    Fanout {
+        #[arg(long, env = "KF_FLEET_ID")]
+        fleet: String,
+        /// Built-in template: anti_basin_4lens, probe_spec_build, pr_hardening
+        #[arg(long, default_value = "anti_basin_4lens")]
+        template: String,
+        #[arg(long)]
+        title: String,
+        #[arg(long, default_value = "general")]
+        project: String,
+    },
+
+    /// Update live per-stage autonomy gates (plan/execute/review/ship) on a work unit
+    Gate {
+        #[arg(long, env = "KF_FLEET_ID")]
+        fleet: String,
+        unit_id: String,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long)]
+        execute: Option<String>,
+        #[arg(long)]
+        review: Option<String>,
+        #[arg(long)]
+        ship: Option<String>,
+    },
+
+    /// Mirror a durable or dead-end work unit into the fleet's ActiveGraph ledger
+    SyncGraph {
+        #[arg(long, env = "KF_FLEET_ID")]
+        fleet: String,
+        unit_id: String,
+    },
+
+    /// Stream real-time BEAM PubSub Server-Sent Events (SSE) from Flight Control
+    Stream {
+        #[arg(long, env = "KF_FLEET_ID")]
+        fleet: String,
+        /// Stop cleanly after receiving N SSE events
+        #[arg(long)]
+        max_events: Option<usize>,
+    },
+
+    /// Local worker loop: claim matching open units, run --exec, and submit receipt
+    Watch {
+        #[arg(long, env = "KF_FLEET_ID")]
+        fleet: String,
+        /// Shell command or coding agent invocation to run for each claimed unit
+        #[arg(long)]
+        exec: String,
+        #[arg(long)]
+        mode: Option<String>,
+        #[arg(long, default_value_t = 300)]
+        ttl: u64,
+        /// Run at most one claim cycle and exit
+        #[arg(long)]
+        once: bool,
+        #[arg(long, default_value_t = 3000)]
+        poll_ms: u64,
     },
 }
 
@@ -410,9 +490,83 @@ fn main() {
         },
         Commands::Bridge { kind, fleet } => match kind.as_str() {
             "board" => print_json(client.board_threads(&fleet)),
+            "channels" => print_json(client.board_channels(&fleet)),
             "buzz" => print_json(client.buzz_events(&fleet)),
-            other => Err(format!("Unknown bridge '{}'. Expected 'board' or 'buzz'.", other)),
+            other => Err(format!(
+                "Unknown bridge '{}'. Expected 'board', 'channels', or 'buzz'.",
+                other
+            )),
         },
+        Commands::Init {
+            fleet,
+            dir,
+            claude_code,
+            git_hook,
+        } => match init::install_hooks(&dir, &fleet, claude_code, git_hook) {
+            Ok(report) => {
+                if let Some(p) = report.claude_settings_path {
+                    println!("Installed Claude Code zero-latency hooks -> {}", p.display());
+                }
+                if let Some(p) = report.git_hook_path {
+                    println!("Installed git post-commit async hook    -> {}", p.display());
+                }
+                Ok(())
+            }
+            Err(err) => Err(err),
+        },
+        Commands::Fanout {
+            fleet,
+            template,
+            title,
+            project,
+        } => print_json(client.fanout(
+            &fleet,
+            &json!({
+                "template": template,
+                "title": title,
+                "project": project
+            }),
+        )),
+        Commands::Gate {
+            fleet,
+            unit_id,
+            plan,
+            execute,
+            review,
+            ship,
+        } => {
+            let mut policy = serde_json::Map::new();
+            if let Some(v) = plan {
+                policy.insert("plan".to_string(), json!(v));
+            }
+            if let Some(v) = execute {
+                policy.insert("execute".to_string(), json!(v));
+            }
+            if let Some(v) = review {
+                policy.insert("review".to_string(), json!(v));
+            }
+            if let Some(v) = ship {
+                policy.insert("ship".to_string(), json!(v));
+            }
+            print_json(client.set_gate_policy(
+                &fleet,
+                &unit_id,
+                &json!({ "gate_policy": policy }),
+            ))
+        }
+        Commands::SyncGraph { fleet, unit_id } => print_json(client.sync_graph(&fleet, &unit_id)),
+        Commands::Stream { fleet, max_events } => client.stream_sse(&fleet, max_events, |ev, data| {
+            println!("{}", json!({ "event": ev, "data": serde_json::from_str::<serde_json::Value>(data).unwrap_or_else(|_| json!(data)) }));
+            true
+        }),
+        Commands::Watch {
+            fleet,
+            exec,
+            mode,
+            ttl,
+            once,
+            poll_ms,
+        } => watch::run_watch(&client, &fleet, mode.as_deref(), &exec, ttl, once, poll_ms),
     };
 
     if let Err(err) = result {

@@ -1,11 +1,11 @@
-# `kf` — Keyfleet Flight Control CLI & `kf top` Radar
+# `kf` — Keyfleet Flight Control CLI, SSE Stream & `kf top` Radar
 
-Zero-latency developer CLI, async harness hook emitter, and interactive `htop`-style terminal radar for Personal Keyfleet Developer Mode.
+Zero-latency developer CLI, idempotent async harness hook installer, local worker daemon, live BEAM SSE stream consumer, and interactive `htop`-style terminal radar for Personal Keyfleet Developer Mode.
 
 - **0ms LLM latency:** Agents continue calling Anthropic/OpenAI directly — no inline proxy required.
-- **Board-style expiring leases:** `kf post`, `kf claim --ttl 300`, `kf renew`, `kf dead-end`, `kf wait`.
-- **Buzz & Board bridges:** `kf bridge board`, `kf bridge buzz`, and `kf pr-bundle`.
-- **Interactive terminal triage:** `kf top --fleet <fleet_id>` (`1-4` answers open Decision Queue items, `j/k` navigates, `m` cycles mode filters, `e` folds ephemeral quick runs).
+- **One-command setup:** `kf init --fleet <fleet_id> --claude-code --git-hook` merges hooks cleanly into `.claude/settings.local.json` and `.git/hooks/post-commit` without clobbering existing settings, and automatically picks up `$SIWA_AGENT_HOME/receipt.json`.
+- **Real-time BEAM push:** `kf top` and `kf stream` subscribe to `GET /api/v1/keyfleet/agent/fleets/:fleet_id/flight/stream` (`text/event-stream`) for instant redraws.
+- **Swarm orchestration:** `kf fanout`, `kf watch --exec "<cmd>"`, `kf gate`, `kf sync-graph`, `kf bridge channels|board|buzz`, and `kf pr-bundle`.
 
 ## Install
 
@@ -20,33 +20,14 @@ cargo install --path cli/kf
 kf top --demo --once
 kf top --demo
 
-# Watch your Personal Fleet live in tmux
-export KF_BASE_URL=https://regents.sh
-export KF_FLEET_ID=pf_your_fleet_id
-kf top
+# Wire zero-latency Claude Code + git hooks into any repo
+kf init --fleet pf_your_fleet_id --claude-code --git-hook
+
+# Launch a 4-lens anti-basin sprint & watch live over SSE
+kf fanout --fleet pf_your_fleet_id --template anti_basin_4lens --title "Cut decode latency"
+kf top --fleet pf_your_fleet_id
+kf stream --fleet pf_your_fleet_id
+
+# Run a local claim -> execute -> submit worker loop
+kf watch --fleet pf_your_fleet_id --mode build --exec "mix test"
 ```
-
-## Zero-Latency Claude Code Async Hook (`.claude/settings.json`)
-
-```json
-{
-  "hooks": {
-    "PostToolUse": [
-      {
-        "hooks": [
-          { "type": "command", "command": "kf hook claude-code --fleet pf_your_fleet_id" }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          { "type": "command", "command": "kf hook claude-code --fleet pf_your_fleet_id" }
-        ]
-      }
-    ]
-  }
-}
-```
-
-When a human adds a live steer note in Keyfleet Flight Control (web or `kf top`), `kf hook` prints it to stdout so Claude Code injects the correction into its next turn without adding any proxy latency.

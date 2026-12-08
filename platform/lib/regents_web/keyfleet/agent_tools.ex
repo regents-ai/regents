@@ -206,7 +206,8 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
     flight_submit: {@flight, :submit, "Keyfleet Flight submit work", :once},
     flight_review: {@flight, :review, "Keyfleet Flight peer review", :once},
     flight_dead_end: {@flight, :dead_end, "Keyfleet Flight log dead end", :once},
-    flight_wait: {@flight, :wait, "Keyfleet Flight event wait", :read}
+    flight_wait: {@flight, :wait, "Keyfleet Flight event wait", :read},
+    flight_fanout: {@flight, :fanout, "Keyfleet Flight swarm fan-out", :once}
   ]
 
   @mcp_tool_names @tools
@@ -238,12 +239,15 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
     flight_dead_end:
       "Logs a ruled-out approach as a first-class dead_end so sibling agents receive it automatically on claim and never repeat the same basin.",
     flight_wait:
-      "Event-driven zero-polling wait (Board-style) until a decision is answered, a steer note arrives, or a work unit transitions (max 25s per call)."
+      "Event-driven zero-polling wait (Board-style) until a decision is answered, a steer note arrives, or a work unit transitions (max 25s per call).",
+    flight_fanout:
+      "Spawns a coordinated parent spec, N parallel orthogonal child branch units (or built-in templates probe_spec_build, anti_basin_4lens, pr_hardening), and an optional dependent verifier barrier."
   }
 
   tools do
     for {name, {resource, action, title, kind}} <- @tools do
-      raw_desc = @browser_tools[Atom.to_string(name)]["description"] || @flight_descriptions[name] || ""
+      raw_desc =
+        @browser_tools[Atom.to_string(name)]["description"] || @flight_descriptions[name] || ""
 
       mcp_desc =
         raw_desc

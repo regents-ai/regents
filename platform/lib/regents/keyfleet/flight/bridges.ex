@@ -48,15 +48,84 @@ defmodule Regents.Keyfleet.Flight.Bridges do
         _other -> System.system_time(:second)
       end
 
+    content_json = Jason.encode!(event.content || %{})
+    tags = [["fleet", event.fleet_id], ["t", event.event_type] | event.tags || []]
+
     %{
       id: event.event_hash,
+      nip01_id: nip01_event_id(event.pubkey, created_at, event.kind, tags, content_json),
       pubkey: event.pubkey,
       created_at: created_at,
       kind: event.kind,
-      tags: [["fleet", event.fleet_id], ["t", event.event_type] | event.tags || []],
-      content: Jason.encode!(event.content || %{}),
+      tags: tags,
+      content: content_json,
       sig: event.signature || "",
       source: Atom.to_string(event.source)
+    }
+  end
+
+  @doc """
+  Computes the canonical Nostr NIP-01 SHA-256 event digest:
+  `sha256(json([0, pubkey, created_at, kind, tags, content]))`.
+  """
+  @spec nip01_event_id(String.t(), integer(), non_neg_integer(), list(), String.t()) :: String.t()
+  def nip01_event_id(pubkey, created_at, kind, tags, content_json)
+      when is_binary(pubkey) and is_integer(created_at) and is_integer(kind) and is_list(tags) and
+             is_binary(content_json) do
+    canonical = Jason.encode!([0, pubkey, created_at, kind, tags, content_json])
+    :crypto.hash(:sha256, canonical) |> Base.encode16(case: :lower)
+  end
+
+  @doc "Projects a fleet's work units into Vercel Board-style channel summaries."
+  @spec board_channels(String.t(), [WorkUnit.t()]) :: [map()]
+  def board_channels(fleet_id, work_units) when is_binary(fleet_id) and is_list(work_units) do
+    work_units
+    |> Enum.group_by(&(&1.project || "general"))
+    |> Enum.map(fn {channel, units} ->
+      %{
+        fleet_id: fleet_id,
+        channel: channel,
+        total: length(units),
+        open: Enum.count(units, &(&1.stage == :plan and is_nil(&1.lease_holder_id))),
+        claimed: Enum.count(units, &(&1.stage == :execute)),
+        in_review: Enum.count(units, &(&1.stage in [:review, :approve])),
+        done: Enum.count(units, &(&1.stage == :shipped)),
+        dead_ends: Enum.count(units, &(&1.stage == :dead_end))
+      }
+    end)
+    |> Enum.sort_by(& &1.channel)
+  end
+
+  @doc """
+  Builds a causal execution DAG projection (`roots`, `children_by_parent`,
+  `dependents_by_id`, `units_by_id`) for Developer Mode's interactive DAG lens.
+  """
+  @spec causal_dag([WorkUnit.t()]) :: map()
+  def causal_dag(work_units) when is_list(work_units) do
+    by_id = Map.new(work_units, &{&1.id, &1})
+
+    children_by_parent =
+      work_units
+      |> Enum.filter(&(not is_nil(&1.parent_id) and Map.has_key?(by_id, &1.parent_id)))
+      |> Enum.group_by(& &1.parent_id)
+
+    dependents_by_id =
+      Enum.reduce(work_units, %{}, fn unit, acc ->
+        Enum.reduce(unit.depends_on_ids || [], acc, fn dep_id, inner ->
+          Map.update(inner, dep_id, [unit.id], &[unit.id | &1])
+        end)
+      end)
+
+    roots =
+      Enum.filter(work_units, fn u ->
+        is_nil(u.parent_id) or not Map.has_key?(by_id, u.parent_id)
+      end)
+
+    %{
+      units_by_id: by_id,
+      roots: roots,
+      children_by_parent: children_by_parent,
+      dependents_by_id: dependents_by_id
     }
   end
 

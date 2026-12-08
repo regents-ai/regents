@@ -425,5 +425,194 @@
       border-radius: var(--radius-md);
       background: var(--color-bg);
     }
+
+    .kf-flight__telemetry {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+      gap: var(--space-2);
+      min-width: 0;
+    }
+
+    .kf-flight__kpi {
+      display: grid;
+      gap: 0.15rem;
+      padding: var(--space-2) var(--space-3);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-md);
+      background: var(--color-surface);
+      min-width: 0;
+    }
+
+    .kf-flight__kpi-label {
+      font-size: 0.75rem;
+      color: var(--color-fg-muted);
+    }
+
+    .kf-flight__kpi-val {
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: var(--color-fg);
+    }
+
+    .kf-flight__shortcuts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.75rem;
+      color: var(--color-fg-muted);
+    }
+
+    .kf-flight__decision-card[data-focused="true"] {
+      border-color: var(--color-accent);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kf-flight__search-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
+    }
+
+    .kf-flight__search-form {
+      flex: 1 1 14rem;
+      min-width: 0;
+    }
+
+    .kf-flight__search-form input {
+      width: 100%;
+      min-width: 0;
+      padding: 0.45rem 0.75rem;
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-sm);
+      background: var(--color-bg);
+      color: var(--color-fg);
+      font-size: 0.8125rem;
+    }
+
+    .kf-flight__unit-select {
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .kf-flight__radar tr[data-selected="true"] {
+      background: var(--color-accent-tint);
+    }
+
+    .kf-flight__dag {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3);
+      min-width: 0;
+    }
+
+    .kf-flight__dag-group {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2);
+      min-width: 0;
+    }
+
+    .kf-flight__dag-children {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2);
+      padding-inline-start: var(--space-4);
+      border-inline-start: 2px solid var(--hairline);
+      min-width: 0;
+    }
+
+    .kf-flight__dag-node {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-1);
+      padding: var(--space-3);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-md);
+      background: var(--color-bg);
+      color: var(--color-fg);
+      text-align: left;
+      cursor: pointer;
+      min-width: 0;
+    }
+
+    .kf-flight__dag-node[data-selected="true"] {
+      border-color: var(--color-accent);
+      background: var(--color-accent-tint);
+    }
+
+    .kf-flight__dag-node-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .kf-flight__dag-tags,
+    .kf-flight__dag-deps {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
+    .kf-flight__dag-deps .kf-flight__tag {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      max-width: 100%;
+      text-align: left;
+    }
+
+    .kf-flight__inspector {
+      border-color: var(--color-accent);
+    }
+
+    .kf-flight__inspector-col {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3);
+      align-content: start;
+      min-width: 0;
+    }
+
+    .kf-flight__inspector-col h4 {
+      margin: 0;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--color-fg);
+    }
+
+    .kf-flight__gate-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+      gap: var(--space-2);
+      align-items: end;
+      min-width: 0;
+    }
+
+    .kf-flight__gate-field {
+      display: grid;
+      gap: 0.2rem;
+      font-size: 0.75rem;
+      color: var(--color-fg-muted);
+    }
+
+    .kf-flight__gate-field select {
+      width: 100%;
+      padding: 0.35rem 0.5rem;
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-sm);
+      background: var(--color-bg);
+      color: var(--color-fg);
+      font-size: 0.8125rem;
+    }
   }
 }

@@ -457,6 +457,94 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Flight.Answer do
     end
   end
 
+  def answer(:fanout, %{"fleet_id" => fleet_id} = params, actor) do
+    fanout_params = %{
+      fleet_id: fleet_id,
+      project: non_empty(params["project"]) || "general",
+      template: non_empty(params["template"]),
+      title: non_empty(params["title"]),
+      summary: non_empty(params["summary"]),
+      branches: if(is_list(params["branches"]), do: params["branches"], else: nil),
+      verifier_title: non_empty(params["verifier_title"]),
+      verifier_mode: non_empty(params["verifier_mode"])
+    }
+
+    with {:ok, _fleet} <- ensure_member_fleet(fleet_id, actor),
+         {:ok, %{parent: parent, branches: branches, verifier: verifier}} <-
+           Flight.spawn_fanout(fanout_params, actor: actor) do
+      {201,
+       %{
+         fleet_id: fleet_id,
+         parent: Bridges.serialize_work_unit(parent),
+         branches: Enum.map(branches, &Bridges.serialize_work_unit/1),
+         verifier: verifier && Bridges.serialize_work_unit(verifier)
+       }}
+    else
+      {:error, error} -> error_response(error)
+    end
+  end
+
+  def answer(:gate_policy, %{"fleet_id" => fleet_id, "work_unit_id" => unit_id} = params, actor) do
+    policy =
+      if is_map(params["gate_policy"]),
+        do: params["gate_policy"],
+        else: Map.take(params, ~w(plan execute review ship))
+
+    with {:ok, _fleet} <- ensure_member_fleet(fleet_id, actor),
+         {:ok, unit} <- fetch_unit(fleet_id, unit_id, actor),
+         {:ok, updated} <- Flight.set_gate_policy(unit, policy, actor: actor) do
+      {200, %{fleet_id: fleet_id, work_unit: Bridges.serialize_work_unit(updated)}}
+    else
+      {:error, error} -> error_response(error)
+    end
+  end
+
+  def answer(:sync_graph, %{"fleet_id" => fleet_id, "work_unit_id" => unit_id}, actor) do
+    with {:ok, _fleet} <- ensure_member_fleet(fleet_id, actor),
+         {:ok, unit} <- fetch_unit(fleet_id, unit_id, actor),
+         {:ok, synced} <- Flight.sync_unit_to_graph(unit, actor: actor) do
+      case synced do
+        :graph_offline ->
+          {200,
+           %{
+             fleet_id: fleet_id,
+             synced: false,
+             status: "graph_offline",
+             work_unit: Bridges.serialize_work_unit(unit)
+           }}
+
+        updated ->
+          {200,
+           %{
+             fleet_id: fleet_id,
+             synced: true,
+             graph_item_id: updated.graph_item_id,
+             work_unit: Bridges.serialize_work_unit(updated)
+           }}
+      end
+    else
+      {:error, error} -> error_response(error)
+    end
+  end
+
+  def answer(:board_channels, %{"fleet_id" => fleet_id}, actor) do
+    with {:ok, _fleet} <- ensure_member_fleet(fleet_id, actor),
+         {:ok, units} <-
+           Flight.list_work_units(fleet_id, %{include_ephemeral: true}, actor: actor) do
+      {200, %{fleet_id: fleet_id, channels: Bridges.board_channels(fleet_id, units)}}
+    else
+      {:error, error} -> error_response(error)
+    end
+  end
+
+  @doc "Authorizes an SSE Flight Control stream and returns the initial radar payload."
+  def authorize_stream(fleet_id, actor) do
+    case answer(:radar, %{"fleet_id" => fleet_id}, actor) do
+      {200, payload} -> {:ok, payload}
+      {status, body} -> {:error, status, body}
+    end
+  end
+
   defp wait_response(fleet_id, topic, timeout_ms) do
     case WaitBroker.wait(fleet_id, topic, timeout_ms) do
       {:ok, payload} ->

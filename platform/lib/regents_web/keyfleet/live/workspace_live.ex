@@ -58,6 +58,10 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
   attr :flight_notice, :string, default: nil
   attr :flight_ui_mode_override, :atom, default: nil
   attr :flight_mode_filter, :string, default: "all"
+  attr :flight_stage_filter, :string, default: "all"
+  attr :flight_search, :string, default: ""
+  attr :flight_view, :string, default: "radar"
+  attr :flight_selected_unit_id, :string, default: nil
   attr :flight_hide_ephemeral, :boolean, default: false
 
   attr :signed_out?, :boolean,
@@ -111,6 +115,10 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
           ui_mode={@effective_ui_mode}
           notice={@flight_notice}
           mode_filter={@flight_mode_filter}
+          stage_filter={@flight_stage_filter}
+          search={@flight_search}
+          view={@flight_view}
+          selected_unit_id={@flight_selected_unit_id}
           hide_ephemeral={@flight_hide_ephemeral}
         />
         <DocsTab.docs :if={@board.place == :docs} board={@board} notice={@notebooks_notice} />
@@ -558,6 +566,24 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
     {:noreply, assign(socket, :flight_mode_filter, mode)}
   end
 
+  def handle_event("flight_filter_stage", %{"stage" => stage}, socket)
+      when stage in ["all", "active", "review", "approve", "stuck", "shipped", "dead_end"] do
+    {:noreply, assign(socket, :flight_stage_filter, stage)}
+  end
+
+  def handle_event("flight_search", %{"q" => q}, socket) do
+    {:noreply, assign(socket, :flight_search, String.slice(to_string(q || ""), 0, 120))}
+  end
+
+  def handle_event("flight_set_view", %{"view" => view}, socket) when view in ["radar", "dag"] do
+    {:noreply, assign(socket, :flight_view, view)}
+  end
+
+  def handle_event("flight_select_unit", %{"id" => unit_id}, socket) do
+    id = String.trim(to_string(unit_id || ""))
+    {:noreply, assign(socket, :flight_selected_unit_id, if(id == "", do: nil, else: id))}
+  end
+
   def handle_event("flight_toggle_ephemeral", _params, socket) do
     {:noreply, assign(socket, :flight_hide_ephemeral, not socket.assigns.flight_hide_ephemeral)}
   end
@@ -651,7 +677,84 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
     flight_unit_action(socket, unit_id, &Flight.approve_ship_work_unit/2, "Approved and shipped.")
   end
 
+  def handle_event("flight_update_gate_policy", %{"work_unit_id" => unit_id} = params, socket) do
+    policy = Map.take(params, ~w(plan execute review ship))
+
+    flight_unit_action(
+      socket,
+      unit_id,
+      &Flight.set_gate_policy(&1, policy, &2),
+      "Updated live gate policy."
+    )
+  end
+
+  def handle_event(
+        "flight_mark_dead_end",
+        %{"work_unit_id" => unit_id, "reason" => raw_reason},
+        socket
+      ) do
+    reason = String.trim(raw_reason || "")
+
+    flight_unit_action(
+      socket,
+      unit_id,
+      &Flight.mark_work_unit_dead_end(&1, %{dead_end_reason: reason}, &2),
+      "Logged dead end into fleet memory."
+    )
+  end
+
+  def handle_event("flight_sync_graph", %{"id" => unit_id}, socket) do
+    actor = ShellLive.human_actor(socket)
+    fleet_id = socket.assigns.workspace.fleet_id
+
+    notice =
+      with %Human{} <- actor,
+           {:ok, unit} when not is_nil(unit) <-
+             Flight.get_work_unit(fleet_id, unit_id, actor: actor),
+           {:ok, synced} <- Flight.sync_unit_to_graph(unit, actor: actor) do
+        sync_graph_notice(synced)
+      else
+        nil -> "Sign in to sync work units."
+        {:error, error} -> Exception.message(error)
+        _other -> "Could not sync to ActiveGraph right now."
+      end
+
+    {:noreply, socket |> assign(:flight_notice, notice) |> read_workspace()}
+  end
+
+  def handle_event("flight_spawn_fanout", %{"title" => raw_title} = params, socket) do
+    actor = ShellLive.human_actor(socket)
+    fleet_id = socket.assigns.workspace.fleet_id
+
+    fanout = %{
+      fleet_id: fleet_id,
+      project: socket.assigns.workspace.project || "general",
+      template: params["template"],
+      title: String.trim(raw_title || "")
+    }
+
+    notice =
+      with %Human{} <- actor,
+           {:ok, %{branches: branches}} <- Flight.spawn_fanout(fanout, actor: actor) do
+        "Launched swarm fan-out (#{length(branches)} parallel branches + verifier barrier)."
+      else
+        nil -> "Sign in to launch swarm fan-outs."
+        {:error, error} -> Exception.message(error)
+      end
+
+    {:noreply,
+     socket
+     |> assign(flight_notice: notice, flight_view: "dag")
+     |> read_workspace()}
+  end
+
   def handle_event(_press, _params, socket), do: {:noreply, socket}
+
+  defp sync_graph_notice(:graph_offline),
+    do: "ActiveGraph listener is offline locally; unit stays tracked in Flight Control."
+
+  defp sync_graph_notice(%{graph_item_id: item_id}),
+    do: "Synced to ActiveGraph as #{item_id}."
 
   defp build_spawn_attrs(workspace, raw_title, params) do
     summary = params["summary"] |> to_string() |> String.trim()

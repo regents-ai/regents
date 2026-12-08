@@ -12,7 +12,7 @@ defmodule Regents.Keyfleet.Flight do
   use Ash.Domain
 
   alias Regents.Account.Actors.System, as: SystemActor
-  alias Regents.Keyfleet.Flight.{DecisionRequest, RelayEvent, WaitBroker, WorkUnit}
+  alias Regents.Keyfleet.Flight.{DecisionRequest, GraphSync, RelayEvent, WaitBroker, WorkUnit}
   alias Regents.Keyfleet.Flight.Errors.DependenciesUnmetError
 
   import Regents.AshDomain
@@ -65,7 +65,9 @@ defmodule Regents.Keyfleet.Flight do
           end),
         shipped: Enum.count(units, &(&1.stage == :shipped)),
         dead_ends: length(dead_ends),
-        ephemeral: Enum.count(units, &(&1.scale == :ephemeral))
+        ephemeral: Enum.count(units, &(&1.scale == :ephemeral)),
+        total_cost_micro_usdc: Enum.sum(Enum.map(units, &(&1.estimated_cost_micro_usdc || 0))),
+        oldest_decision_seconds: oldest_decision_age(decisions, now)
       }
 
       {:ok,
@@ -266,6 +268,209 @@ defmodule Regents.Keyfleet.Flight do
       })
 
       {:ok, steered}
+    end
+  end
+
+  @doc """
+  Updates the per-stage autonomy gate contract (`plan/execute/review/ship`) on a
+  live `WorkUnit`, logging a `RelayEvent` and notifying `WaitBroker`.
+  """
+  def set_gate_policy(%WorkUnit{} = unit, policy, opts \\ []) when is_map(policy) do
+    actor = Keyword.get(opts, :actor)
+
+    with {:ok, updated} <-
+           update_work_unit_gate_policy(unit, %{gate_policy: policy}, actor: actor) do
+      record_event(updated.fleet_id, "work.gate_policy_updated", actor,
+        work_unit_id: updated.id,
+        content: %{work_unit_id: updated.id, gate_policy: updated.gate_policy}
+      )
+
+      WaitBroker.notify(updated.fleet_id, updated.id, %{
+        event: "work.gate_policy_updated",
+        work_unit_id: updated.id,
+        gate_policy: updated.gate_policy
+      })
+
+      {:ok, updated}
+    end
+  end
+
+  @doc "Mirrors a durable or dead-end `WorkUnit` into the fleet's ActiveGraph ledger."
+  def sync_unit_to_graph(%WorkUnit{} = unit, opts \\ []) do
+    GraphSync.sync(unit, Keyword.get(opts, :actor))
+  end
+
+  @doc "Built-in multi-agent swarm fan-out templates for Developer Mode & MCP."
+  def fanout_templates do
+    %{
+      "probe_spec_build" => %{
+        label: "Parallel Probe → Spec",
+        description: "3 orthogonal research probes feeding a single synthesis spec unit.",
+        branches: [
+          %{title: "Probe A: Measure baseline & reproduce", mode: :probe},
+          %{title: "Probe B: Survey architecture & prior art", mode: :probe},
+          %{title: "Probe C: Identify edge cases & failure modes", mode: :probe}
+        ],
+        verifier_title: "Synthesize findings into concrete spec",
+        verifier_mode: :spec
+      },
+      "anti_basin_4lens" => %{
+        label: "Anti-Basin 4-Lens Sprint",
+        description: "4 orthogonal performance lenses + independent verification barrier.",
+        branches: [
+          %{title: "Lens A: Hardware-counter profiler (measure before editing)", mode: :probe},
+          %{title: "Lens B: Algorithmic / paper transfer (no micro-tweaks)", mode: :build},
+          %{title: "Lens C: Hot-path systems & runtime overhead audit", mode: :build},
+          %{title: "Lens D: Adversarial falsifier (invert incumbent assumption)", mode: :probe}
+        ],
+        verifier_title: "Independent paired benchmark verification & ship gate",
+        verifier_mode: :verify
+      },
+      "pr_hardening" => %{
+        label: "PR Hardening Triad",
+        description: "Implementation build + independent security/test review barrier.",
+        branches: [
+          %{title: "Implement core change & unit tests", mode: :build},
+          %{title: "Audit edge cases, authz, and failure paths", mode: :probe}
+        ],
+        verifier_title: "Independent peer verification & PR proof bundle",
+        verifier_mode: :verify
+      }
+    }
+  end
+
+  @doc """
+  Spawns a coordinated parent `WorkUnit`, `N` parallel child branch units, and an
+  optional dependent verifier/synthesis barrier unit whose `depends_on_ids`
+  wait on all spawned branches.
+  """
+  def spawn_fanout(params, opts \\ []) when is_map(params) do
+    actor = Keyword.get(opts, :actor)
+    source = Keyword.get(opts, :source, :keyfleet)
+    fleet_id = Map.fetch!(params, :fleet_id)
+    project = Map.get(params, :project, "general")
+    template = Map.get(fanout_templates(), Map.get(params, :template))
+
+    parent_title = Map.get(params, :title) || (template && template.label) || "Swarm fan-out"
+    branches_spec = resolve_fanout_branches(params, template)
+
+    with {:ok, parent} <-
+           spawn_unit(
+             %{
+               fleet_id: fleet_id,
+               project: project,
+               title: parent_title,
+               summary: Map.get(params, :summary) || (template && template.description),
+               mode: :spec,
+               scale: :durable
+             },
+             actor: actor,
+             source: source
+           ),
+         {:ok, branches} <-
+           spawn_fanout_branches(fleet_id, project, parent.id, branches_spec, actor, source),
+         {:ok, verifier} <-
+           maybe_spawn_barrier(
+             fleet_id,
+             project,
+             parent.id,
+             branches,
+             params,
+             template,
+             actor,
+             source
+           ) do
+      record_event(fleet_id, "work.fanout", actor,
+        source: source,
+        work_unit_id: parent.id,
+        content: %{
+          parent_id: parent.id,
+          branch_ids: Enum.map(branches, & &1.id),
+          verifier_id: verifier && verifier.id
+        }
+      )
+
+      {:ok, %{parent: parent, branches: branches, verifier: verifier}}
+    end
+  end
+
+  defp resolve_fanout_branches(params, template) do
+    case Map.get(params, :branches) do
+      [_ | _] = custom -> Enum.take(custom, 12)
+      _other when is_map(template) -> template.branches
+      _other -> [%{title: "Branch 1", mode: :build}, %{title: "Branch 2", mode: :probe}]
+    end
+  end
+
+  defp spawn_fanout_branches(fleet_id, project, parent_id, specs, actor, source) do
+    Enum.reduce_while(specs, {:ok, []}, fn spec, {:ok, acc} ->
+      norm = Map.new(spec, fn {key, value} -> {to_string(key), value} end)
+
+      attrs = %{
+        fleet_id: fleet_id,
+        project: project,
+        parent_id: parent_id,
+        title: to_string(norm["title"] || "Branch"),
+        summary: norm["summary"],
+        mode: parse_mode(norm["mode"]),
+        scale: :durable
+      }
+
+      case spawn_unit(attrs, actor: actor, source: source) do
+        {:ok, child} -> {:cont, {:ok, acc ++ [child]}}
+        {:error, error} -> {:halt, {:error, error}}
+      end
+    end)
+  end
+
+  defp maybe_spawn_barrier(
+         fleet_id,
+         project,
+         parent_id,
+         branches,
+         params,
+         template,
+         actor,
+         source
+       ) do
+    title = Map.get(params, :verifier_title) || (template && template.verifier_title)
+
+    if is_binary(title) and String.trim(title) != "" and branches != [] do
+      mode =
+        parse_mode(
+          Map.get(params, :verifier_mode) || (template && template.verifier_mode) || :verify
+        )
+
+      spawn_unit(
+        %{
+          fleet_id: fleet_id,
+          project: project,
+          parent_id: parent_id,
+          depends_on_ids: Enum.map(branches, & &1.id),
+          title: String.trim(title),
+          mode: mode,
+          scale: :durable
+        },
+        actor: actor,
+        source: source
+      )
+    else
+      {:ok, nil}
+    end
+  end
+
+  defp oldest_decision_age([], _now), do: 0
+
+  defp oldest_decision_age(decisions, now) do
+    decisions
+    |> Enum.map(& &1.inserted_at)
+    |> Enum.filter(&match?(%DateTime{}, &1))
+    |> case do
+      [] ->
+        0
+
+      times ->
+        times |> Enum.min(DateTime) |> then(&Kernel.max(0, DateTime.diff(now, &1, :second)))
     end
   end
 
@@ -692,7 +897,11 @@ defmodule Regents.Keyfleet.Flight do
     {:mark_work_unit_dead_end, 2},
     {:mark_work_unit_dead_end, 3},
     {:cancel_work_unit, 2},
-    {:cancel_work_unit, 3}
+    {:cancel_work_unit, 3},
+    {:update_work_unit_gate_policy, 2},
+    {:update_work_unit_gate_policy, 3},
+    {:link_work_unit_graph_item, 2},
+    {:link_work_unit_graph_item, 3}
   ])
 
   delegate_interface(DecisionRequest, [

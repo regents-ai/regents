@@ -115,7 +115,8 @@ defmodule RegentsWeb.McpConnectors do
     :keyfleet_flight_submit,
     :keyfleet_flight_review,
     :keyfleet_flight_dead_end,
-    :keyfleet_flight_wait
+    :keyfleet_flight_wait,
+    :keyfleet_flight_fanout
   ]
 
   @docs_tools [:regents_docs_search, :regents_docs_read]

@@ -1425,6 +1425,7 @@ defmodule RegentsWeb.Router do
   scope "/api/v1/keyfleet", RegentsWeb.Keyfleet do
     pipe_through [:keyfleet_agent_feed, :paired_agent]
     get "/feed", FeedController, :show
+    get "/agent/fleets/:fleet_id/flight/stream", AgentFlightController, :stream
   end
 
   scope "/api/v1/keyfleet", RegentsWeb.Keyfleet do
@@ -1448,21 +1449,50 @@ defmodule RegentsWeb.Router do
     # Vercel Board bridge, Block Buzz signed relay bridge, and GitHub PR proof bundles.
     get "/fleets/:fleet_id/flight/radar", AgentFlightController, :radar
     post "/fleets/:fleet_id/flight/units", AgentFlightController, :spawn
+    post "/fleets/:fleet_id/flight/fanout", AgentFlightController, :fanout
     post "/fleets/:fleet_id/flight/units/:work_unit_id/claim", AgentFlightController, :claim
-    post "/fleets/:fleet_id/flight/units/:work_unit_id/heartbeat", AgentFlightController, :heartbeat
+
+    post "/fleets/:fleet_id/flight/units/:work_unit_id/heartbeat",
+         AgentFlightController,
+         :heartbeat
+
     post "/fleets/:fleet_id/flight/units/:work_unit_id/steer", AgentFlightController, :steer
     post "/fleets/:fleet_id/flight/units/:work_unit_id/submit", AgentFlightController, :submit
     post "/fleets/:fleet_id/flight/units/:work_unit_id/review", AgentFlightController, :review
     post "/fleets/:fleet_id/flight/units/:work_unit_id/dead_end", AgentFlightController, :dead_end
-    get "/fleets/:fleet_id/flight/units/:work_unit_id/pr_bundle", AgentFlightController, :github_pr_bundle
+
+    post "/fleets/:fleet_id/flight/units/:work_unit_id/gate_policy",
+         AgentFlightController,
+         :gate_policy
+
+    post "/fleets/:fleet_id/flight/units/:work_unit_id/sync_graph",
+         AgentFlightController,
+         :sync_graph
+
+    get "/fleets/:fleet_id/flight/units/:work_unit_id/pr_bundle",
+        AgentFlightController,
+        :github_pr_bundle
+
     post "/fleets/:fleet_id/flight/decisions", AgentFlightController, :decide
-    post "/fleets/:fleet_id/flight/decisions/:decision_id/answer", AgentFlightController, :answer_decision
+
+    post "/fleets/:fleet_id/flight/decisions/:decision_id/answer",
+         AgentFlightController,
+         :answer_decision
+
     post "/fleets/:fleet_id/flight/wait", AgentFlightController, :wait
     post "/fleets/:fleet_id/flight/hooks", AgentFlightController, :hook
+    get "/fleets/:fleet_id/bridges/board/channels", AgentFlightController, :board_channels
     get "/fleets/:fleet_id/bridges/board/threads", AgentFlightController, :board_threads
     post "/fleets/:fleet_id/bridges/board/threads", AgentFlightController, :board_post
-    post "/fleets/:fleet_id/bridges/board/threads/:thread_id/claim", AgentFlightController, :board_claim
-    post "/fleets/:fleet_id/bridges/board/threads/:thread_id/reply", AgentFlightController, :board_reply
+
+    post "/fleets/:fleet_id/bridges/board/threads/:thread_id/claim",
+         AgentFlightController,
+         :board_claim
+
+    post "/fleets/:fleet_id/bridges/board/threads/:thread_id/reply",
+         AgentFlightController,
+         :board_reply
+
     get "/fleets/:fleet_id/bridges/buzz/events", AgentFlightController, :buzz_events
     post "/fleets/:fleet_id/bridges/buzz/events", AgentFlightController, :buzz_publish
     get "/fleets/:fleet_id/seasons/leaderboard", TradingController, :agent_leaderboard

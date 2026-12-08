@@ -6,6 +6,7 @@
 import {AtlasBlocks} from "./hooks/atlas_blocks"
 import {Countdown} from "./hooks/countdown"
 import {FleetPreview} from "./hooks/fleet_preview"
+import {KeyfleetFlightKeys} from "./hooks/flight_keys"
 import {HarbourSea} from "./hooks/harbour_sea"
 import {KeyfleetHoldConfirm} from "./hooks/hold_confirm"
 import {InfluencerWallet} from "./hooks/influencer_wallet"
@@ -32,6 +33,7 @@ export const keyfleetHooks = {
   HarbourSea,
   InfluencerWallet,
   KeyCardTurn,
+  KeyfleetFlightKeys,
   KeyfleetHoldConfirm,
   KeyfleetMotionList: MotionList,
   KeyfleetMotionTick,

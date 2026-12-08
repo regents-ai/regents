@@ -218,7 +218,8 @@ defmodule RegentsWeb.Keyfleet.FlightControlTest do
       assert {:error, %Ash.Error.Forbidden{errors: [%Flight.Errors.SelfReviewError{}]} = self_err} =
                Flight.review_work(submitted, "approved", %{}, actor: agent_a)
 
-      assert Exception.message(self_err) =~ "Independent peer verification requires a different agent identity"
+      assert Exception.message(self_err) =~
+               "Independent peer verification requires a different agent identity"
 
       # Sibling Agent B (different wallet, same Personal Fleet!) succeeds -> enters :approve + opens :ship_approval
       {:ok, %{work_unit: reviewed, decision: ship_decision}} =
@@ -274,9 +275,10 @@ defmodule RegentsWeb.Keyfleet.FlightControlTest do
         |> AshAi.Info.tools()
         |> Enum.filter(&String.starts_with?(Atom.to_string(&1.name), "keyfleet_flight_"))
 
-      assert length(flight_tools) == 10
+      assert length(flight_tools) == 11
       assert Enum.all?(flight_tools, &(is_binary(&1.description) and &1.description != ""))
       assert McpConnectors.auth_required_tool?(:workspace, "keyfleet_flight_radar")
+      assert McpConnectors.auth_required_tool?(:workspace, "keyfleet_flight_fanout")
       assert McpConnectors.auth_required_tool?(:keyfleet, "keyfleet_flight_claim")
 
       # 0. AgentRequest plug admits Flight Control, Board, and Buzz POST routes
@@ -468,7 +470,7 @@ defmodule RegentsWeb.Keyfleet.FlightControlTest do
       assert std_html =~ "What your agents are working on"
       assert std_html =~ "Fix Stripe webhook race"
       refute std_html =~ "kf-radar-table"
-      refute std_html =~ "Board · Buzz · Zero-latency hooks"
+      refute std_html =~ "Board · Buzz · SSE · Zero-latency hooks"
 
       # Developer Mode lens
       dev_html =
@@ -480,7 +482,7 @@ defmodule RegentsWeb.Keyfleet.FlightControlTest do
       assert dev_html =~ "kf-radar-table"
       assert dev_html =~ "3x"
       assert dev_html =~ "Dead-end memory (auto-injected on claim)"
-      assert dev_html =~ "Board · Buzz · Zero-latency hooks"
+      assert dev_html =~ "Board · Buzz · SSE · Zero-latency hooks"
     end
 
     test "PersonalFleetsLive renders Standard | Developer mode toggle and direct Inbox / Flight Control links",
@@ -532,6 +534,179 @@ defmodule RegentsWeb.Keyfleet.FlightControlTest do
       assert html =~ "personal-mode-#{fleet.id}-developer"
       assert html =~ "Developer mode: zero-latency hooks, Board/Buzz bridges"
       assert html =~ "kf top --fleet #{fleet.id}"
+    end
+  end
+
+  describe "Phases 4-6: Fan-out, gates, NIP-01, SSE & DAG UI" do
+    test "spawns fan-out with barrier, updates gates, syncs graph, serves channels & DAG UI",
+         %{fleet: fleet, owner: owner, agent_a: agent_a, agent_b: agent_b} do
+      # 1. Swarm fan-out via controller + MCP
+      fanout_conn =
+        controller_call(
+          :fanout,
+          %{
+            "fleet_id" => fleet.id,
+            "template" => "anti_basin_4lens",
+            "title" => "Cut Inkling2 Metal decode latency"
+          },
+          agent_a
+        )
+
+      assert fanout_conn.status == 201
+      fanout = Jason.decode!(fanout_conn.resp_body)
+      assert fanout["parent"]["title"] == "Cut Inkling2 Metal decode latency"
+      assert length(fanout["branches"]) == 4
+      assert length(fanout["verifier"]["depends_on_ids"]) == 4
+
+      # Verifier barrier cannot be claimed until all 4 branches ship
+      verifier_claim =
+        controller_call(
+          :claim,
+          %{"fleet_id" => fleet.id, "work_unit_id" => fanout["verifier"]["id"]},
+          agent_b
+        )
+
+      assert verifier_claim.status == 409
+      assert Jason.decode!(verifier_claim.resp_body)["error"]["code"] == "dependencies_unmet"
+
+      # 2. Live gate policy update sanitizes valid keys/values
+      first_branch_id = hd(fanout["branches"])["id"]
+
+      gate_conn =
+        controller_call(
+          :gate_policy,
+          %{
+            "fleet_id" => fleet.id,
+            "work_unit_id" => first_branch_id,
+            "gate_policy" => %{"ship" => "auto", "review" => "peer_gate", "bogus" => "evil"}
+          },
+          agent_a
+        )
+
+      assert gate_conn.status == 200
+      updated_policy = Jason.decode!(gate_conn.resp_body)["work_unit"]["gate_policy"]
+      assert updated_policy["ship"] == "auto"
+      assert updated_policy["review"] == "peer_gate"
+      refute Map.has_key?(updated_policy, "bogus")
+
+      # 3. ActiveGraph bi-directional sync degrades cleanly when graph listener is offline
+      sync_conn =
+        controller_call(
+          :sync_graph,
+          %{"fleet_id" => fleet.id, "work_unit_id" => first_branch_id},
+          agent_a
+        )
+
+      assert sync_conn.status == 200
+      sync_body = Jason.decode!(sync_conn.resp_body)
+      assert sync_body["fleet_id"] == fleet.id
+
+      # 4. Vercel Board channels discovery rollup
+      channels_conn = controller_call(:board_channels, %{"fleet_id" => fleet.id}, agent_a)
+      assert channels_conn.status == 200
+      [general_channel] = Jason.decode!(channels_conn.resp_body)["channels"]
+      assert general_channel["channel"] == "general"
+      assert general_channel["total"] == 6
+
+      # 5. Canonical Nostr NIP-01 SHA-256 event digest verification
+      buzz_conn = controller_call(:buzz_events, %{"fleet_id" => fleet.id}, agent_a)
+      assert buzz_conn.status == 200
+      [latest_ev | _] = Jason.decode!(buzz_conn.resp_body)["events"]
+
+      expected_nip01 =
+        Flight.Bridges.nip01_event_id(
+          latest_ev["pubkey"],
+          latest_ev["created_at"],
+          latest_ev["kind"],
+          latest_ev["tags"],
+          latest_ev["content"]
+        )
+
+      assert latest_ev["nip01_id"] == expected_nip01
+      assert byte_size(expected_nip01) == 64
+
+      # 6. Developer Mode UI: Causal DAG view + Work Unit Inspector + Fan-Out launcher
+      {:ok, snap} = Flight.radar(fleet.id, actor: owner, include_ephemeral: true)
+
+      board = %{
+        fleet_id: fleet.id,
+        fleet_name: fleet.name,
+        ui_mode: :developer,
+        personal_owner?: true,
+        open_decisions_count: snap.counts.open_decisions,
+        place: :flight,
+        project: nil,
+        active?: true,
+        projects: [],
+        you: nil,
+        ready?: true,
+        flight: snap
+      }
+
+      dag_html =
+        render_component(&WorkspaceLive.board/1,
+          board: board,
+          flight_view: "dag",
+          flight_selected_unit_id: fanout["verifier"]["id"]
+        )
+
+      assert dag_html =~ "KeyfleetFlightKeys"
+      assert dag_html =~ "kf-flight-telemetry"
+      assert dag_html =~ "kf-causal-dag"
+      assert dag_html =~ "Waits on:"
+      assert dag_html =~ "kf-unit-inspector"
+      assert dag_html =~ "Copy GitHub PR proof bundle"
+      assert dag_html =~ "Gate contract (live autonomy dials)"
+      assert dag_html =~ "Swarm fan-out launcher"
+
+      # Standard Mode hides developer telemetry, DAG, inspector, and fan-out launcher
+      std_html =
+        render_component(&WorkspaceLive.board/1,
+          board: %{board | ui_mode: :standard},
+          flight_view: "dag",
+          flight_selected_unit_id: fanout["verifier"]["id"]
+        )
+
+      refute std_html =~ "kf-flight-telemetry"
+      refute std_html =~ "kf-causal-dag"
+      refute std_html =~ "kf-unit-inspector"
+      refute std_html =~ "kf-fanout-panel"
+    end
+
+    test "SSE /flight/stream pushes snapshot + live events and blocks outsiders with 404",
+         %{fleet: fleet, agent_a: agent_a, agent_b: agent_b, outsider_agent: outsider} do
+      # Outsider receives anti-oracle 404 fleet_unknown
+      outsider_conn =
+        conn(:get, "/api/v1/keyfleet/agent/fleets/#{fleet.id}/flight/stream")
+        |> put_req_header("accept", "text/event-stream")
+        |> assign(:actor, outsider)
+        |> AgentFlightController.stream(%{"fleet_id" => fleet.id, "max_events" => "1"})
+
+      assert outsider_conn.status == 404
+      assert Jason.decode!(outsider_conn.resp_body)["error"]["code"] == "fleet_unknown"
+
+      # Member receives 200 text/event-stream with initial snapshot + live BEAM PubSub push
+      stream_task =
+        Task.async(fn ->
+          conn(:get, "/api/v1/keyfleet/agent/fleets/#{fleet.id}/flight/stream")
+          |> put_req_header("accept", "text/event-stream")
+          |> assign(:actor, agent_a)
+          |> AgentFlightController.stream(%{"fleet_id" => fleet.id, "max_events" => "2"})
+        end)
+
+      Process.sleep(50)
+
+      {:ok, _spawned} =
+        Flight.spawn_unit(
+          %{fleet_id: fleet.id, title: "Live SSE push check", mode: :probe},
+          actor: agent_b
+        )
+
+      sse_conn = Task.await(stream_task, 5_000)
+      assert sse_conn.status == 200
+      assert get_resp_header(sse_conn, "content-type") |> hd() =~ "text/event-stream"
+      assert sse_conn.resp_body =~ "event: snapshot"
+      assert sse_conn.resp_body =~ "event: flight_changed"
     end
   end
 

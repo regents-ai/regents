@@ -66,6 +66,7 @@ defmodule Regents.Keyfleet do
       Flight.Errors.LeaseMismatchError,
       Flight.Errors.SelfReviewError,
       Flight.Errors.TaskClaimedError,
+      Flight.GraphSync,
       Flight.LeaseReaper,
       Flight.RelayEvent,
       Flight.WaitBroker,

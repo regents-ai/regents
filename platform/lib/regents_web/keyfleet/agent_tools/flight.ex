@@ -124,6 +124,19 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Flight do
       argument :timeout_ms, :integer, default: 10_000
       run fn input, context -> Answer.mcp(:wait, input.arguments, context.actor) end
     end
+
+    action :fanout, :map do
+      description "Spawns a coordinated parent spec, N parallel orthogonal child branch units (or a built-in template: probe_spec_build, anti_basin_4lens, pr_hardening), and an optional dependent verifier barrier."
+      argument :fleet_id, :string, allow_nil?: false, constraints: @fleet
+      argument :project, :string, default: "general", constraints: [max_length: 32]
+      argument :template, :string, constraints: [max_length: 32]
+      argument :title, :string, constraints: [max_length: 180]
+      argument :summary, :string, constraints: [max_length: 4_000]
+      argument :branches, {:array, :map}
+      argument :verifier_title, :string, constraints: [max_length: 180]
+      argument :verifier_mode, :string, constraints: [max_length: 16]
+      run fn input, context -> Answer.mcp(:fanout, input.arguments, context.actor) end
+    end
   end
 
   policies do

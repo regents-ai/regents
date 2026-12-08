@@ -522,6 +522,24 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
         |> AshStateMachine.transition_state(:canceled)
       end
     end
+
+    update :update_gate_policy do
+      require_atomic? false
+      accept [:gate_policy]
+
+      change fn changeset, _context ->
+        incoming = Ash.Changeset.get_attribute(changeset, :gate_policy) || %{}
+        existing = changeset.data.gate_policy || @default_gate_policy
+        merged = sanitize_gate_policy(existing, incoming)
+        Ash.Changeset.force_change_attribute(changeset, :gate_policy, merged)
+      end
+    end
+
+    update :link_graph_item do
+      require_atomic? false
+      accept [:graph_item_id]
+      validate present(:graph_item_id)
+    end
   end
 
   policies do
@@ -542,7 +560,9 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
              :review,
              :approve_ship,
              :mark_dead_end,
-             :cancel
+             :cancel,
+             :update_gate_policy,
+             :link_graph_item
            ]) do
       authorize_if {Regents.Keyfleet.Access.Check, write: :workspace, scope: :fleet_id}
       authorize_if actor_attribute_equals(:role, :system)
@@ -660,5 +680,26 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
     define :approve_ship_work_unit, action: :approve_ship
     define :mark_work_unit_dead_end, action: :mark_dead_end
     define :cancel_work_unit, action: :cancel
+    define :update_work_unit_gate_policy, action: :update_gate_policy
+    define :link_work_unit_graph_item, action: :link_graph_item
   end
+
+  @gate_stages ~w(plan execute review ship)
+  @gate_values ~w(auto verifier_gate peer_gate human_gate)
+
+  defp sanitize_gate_policy(existing, incoming) when is_map(incoming) do
+    base = Map.merge(@default_gate_policy, existing || %{})
+
+    Enum.reduce(incoming, base, fn {k, v}, acc ->
+      key = to_string(k)
+      val = to_string(v)
+
+      if key in @gate_stages and val in @gate_values,
+        do: Map.put(acc, key, val),
+        else: acc
+    end)
+  end
+
+  defp sanitize_gate_policy(existing, _incoming),
+    do: Map.merge(@default_gate_policy, existing || %{})
 end
