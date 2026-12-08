@@ -38,6 +38,51 @@ defmodule RegentsWeb.Autolaunch.UsdValue do
     }
   end
 
+  @doc """
+  Non-blocking rate lookup for synchronous HTTP API endpoints. Serves warm or
+  stale cached prices immediately (<1 ms, triggering background SWR refresh
+  when stale) and bounds any cold-boot wait across all sources to `wait_ms`
+  total while background tasks finish warming the cache.
+  """
+  def cached_rates(wait_ms \\ 1_000) do
+    entries = [
+      {:regent, if(Lab.test_chain?(), do: {:hit, nil}, else: MarketData.regent_price_async())},
+      {:base, if(Lab.test_chain?(), do: {:hit, nil}, else: MarketData.prices_async(:base))},
+      {:robinhood,
+       if(RobinhoodLab.test_chain?(), do: {:hit, nil}, else: MarketData.prices_async(:robinhood))}
+    ]
+
+    {result, pending} =
+      Enum.reduce(entries, {%{}, %{}}, fn
+        {k, {:hit, v}}, {acc, pend} ->
+          {Map.put(acc, k, v), pend}
+
+        {k, {:warming, ref, empty}}, {acc, pend} ->
+          {Map.put(acc, k, empty), Map.put(pend, ref, k)}
+      end)
+
+    if map_size(pending) == 0 do
+      result
+    else
+      deadline = System.monotonic_time(:millisecond) + wait_ms
+      collect_warming(result, pending, deadline)
+    end
+  end
+
+  defp collect_warming(result, pending, _deadline) when map_size(pending) == 0, do: result
+
+  defp collect_warming(result, pending, deadline) do
+    remaining = max(deadline - System.monotonic_time(:millisecond), 0)
+
+    receive do
+      {ref, value} when is_map_key(pending, ref) ->
+        {key, rest} = Map.pop!(pending, ref)
+        collect_warming(Map.put(result, key, value), rest, deadline)
+    after
+      remaining -> result
+    end
+  end
+
   def auction_rate(rates, auction) do
     cond do
       RobinhoodLab.chain?(auction.chain_id) ->

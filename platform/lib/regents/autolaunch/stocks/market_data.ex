@@ -7,8 +7,11 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   alias Regents.Autolaunch.Stocks.{Assets, Stock}
 
   @cache :autolaunch_stock_market_data
+  @tasks Regents.Autolaunch.TaskSupervisor
   @spread_topic "autolaunch:trade:spreads"
   @ttl_ms 600_000
+  @stale_ttl_ms 3_600_000
+  @refresh_lock_ms 30_000
   @first_retry_ms 1_000
   @latest_round_data "0xfeaf968c"
   @feed_decimals 8
@@ -25,17 +28,25 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   def overview(ch, stk), do: %{prices: prices(ch), venues: venues(ch, stk)}
 
   def prices(ch) do
-    feeds =
-      for %{symbol: s, feed: f} <- Enum.sort_by(Assets.known(ch), & &1.admitted),
-          f,
-          into: %{},
-          do: {Assets.ticker(s), f}
-
+    feeds = feeds_for(ch)
     cached({:prices, ch, feeds}, fn -> read_prices(ch, feeds) end, %{})
+  end
+
+  def prices_async(ch) do
+    feeds = feeds_for(ch)
+    cached_or_warm({:prices, ch, feeds}, fn -> read_prices(ch, feeds) end, %{})
   end
 
   def stock_price(ch, sym), do: prices(ch)[Assets.ticker(sym)]
   def regent_price, do: cached(:regent_price, &read_regent_price/0, nil)
+  def regent_price_async, do: cached_or_warm(:regent_price, &read_regent_price/0, nil)
+
+  defp feeds_for(ch) do
+    for %{symbol: s, feed: f} <- Enum.sort_by(Assets.known(ch), & &1.admitted),
+        f,
+        into: %{},
+        do: {Assets.ticker(s), f}
+  end
 
   def reset do
     Cachex.clear!(@cache)
@@ -62,9 +73,25 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   defp venues(ch, stk), do: cached({:venues, ch, stk.address}, fn -> read_venues(ch, stk) end, [])
 
   defp cached(key, read, empty) do
-    case Cachex.fetch(@cache, key, fn -> read_once(key, read, empty) end) do
-      {st, {:kept, v}} when st in [:ok, :commit] ->
+    now = System.monotonic_time(:millisecond)
+
+    case safe_cache_get(key) do
+      {:ok, {:kept, v, refresh_at}} when now < refresh_at ->
         v
+
+      {:ok, {:kept, v, _refresh_at}} ->
+        if Regents.Runtime.process_started?(@tasks) do
+          refresh_async(key, read, empty, v)
+          v
+        else
+          refresh_sync(key, read, empty, v)
+        end
+
+      {:ok, {:kept, v}} ->
+        v
+
+      {:ok, nil} ->
+        fetch_cold(key, read, empty)
 
       {:error, r} ->
         Logger.warning("stock market data not read: #{inspect(r)}")
@@ -72,26 +99,148 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
     end
   end
 
-  defp read_once(key, read, empty) do
-    case read.() do
-      {:ok, v} ->
-        {:ok, _} = Cachex.del(@cache, {:misses, key})
-        {:commit, {:kept, v}, expire: @ttl_ms}
+  # Non-blocking read for synchronous HTTP endpoints (`/api/v1/autolaunch/tokens`):
+  # serves fresh or stale cache hits in <1 ms (triggering async SWR refresh when
+  # stale), and on cold boot starts a supervised background warm so the HTTP
+  # caller can bound its wait without killing cache population.
+  defp cached_or_warm(key, read, empty) do
+    now = System.monotonic_time(:millisecond)
 
-      {:partial, v} ->
-        missed(key, v)
+    case safe_cache_get(key) do
+      {:ok, {:kept, v, refresh_at}} when now < refresh_at ->
+        {:hit, v}
 
-      {:cooldown, wait_ms} ->
-        {:commit, {:kept, empty}, expire: min(max(wait_ms, @first_retry_ms), @ttl_ms)}
+      {:ok, {:kept, v, _refresh_at}} ->
+        if Regents.Runtime.process_started?(@tasks) do
+          refresh_async(key, read, empty, v)
+          {:hit, v}
+        else
+          {:hit, refresh_sync(key, read, empty, v)}
+        end
 
-      :error ->
-        missed(key, empty)
+      {:ok, {:kept, v}} ->
+        {:hit, v}
+
+      {:ok, nil} ->
+        if Regents.Runtime.process_started?(@tasks) do
+          caller = self()
+          ref = make_ref()
+
+          case Task.Supervisor.start_child(@tasks, fn ->
+                 v = fetch_cold(key, read, empty)
+                 send(caller, {ref, v})
+               end) do
+            {:ok, _pid} -> {:warming, ref, empty}
+            _ -> {:hit, empty}
+          end
+        else
+          {:hit, fetch_cold(key, read, empty)}
+        end
+
+      {:error, r} ->
+        Logger.warning("stock market data not read: #{inspect(r)}")
+        {:hit, empty}
     end
   end
 
-  defp missed(key, v) do
+  defp safe_cache_get(key) do
+    Cachex.get(@cache, key)
+  rescue
+    e -> {:error, e}
+  catch
+    :exit, r -> {:error, r}
+  end
+
+  defp fetch_cold(key, read, empty) do
+    case Cachex.fetch(@cache, key, fn -> read_once(key, read, empty, empty) end) do
+      {st, {:kept, v, _refresh_at}} when st in [:ok, :commit] ->
+        v
+
+      {st, {:kept, v}} when st in [:ok, :commit] ->
+        v
+
+      {:error, r} ->
+        Logger.warning("stock market data not read: #{inspect(r)}")
+        empty
+    end
+  rescue
+    e ->
+      Logger.warning("stock market data not read: #{inspect(e)}")
+      empty
+  catch
+    :exit, r ->
+      Logger.warning("stock market data not read: #{inspect(r)}")
+      empty
+  end
+
+  defp refresh_sync(key, read, empty, previous) do
+    {:commit, {:kept, v, _} = entry, opts} = read_once(key, read, empty, previous)
+    _ = Cachex.put(@cache, key, entry, opts)
+    v
+  end
+
+  defp refresh_async(key, read, empty, previous) do
+    lock_key = {:refreshing, key}
+
+    claimed? =
+      case Cachex.transaction(@cache, [lock_key], fn cache ->
+             case Cachex.get(cache, lock_key) do
+               {:ok, nil} ->
+                 _ = Cachex.put(cache, lock_key, true, expire: @refresh_lock_ms)
+                 :claimed
+
+               _ ->
+                 :busy
+             end
+           end) do
+        {:ok, :claimed} -> true
+        _ -> false
+      end
+
+    if claimed? do
+      case Task.Supervisor.start_child(@tasks, fn ->
+             try do
+               {:commit, entry, opts} = read_once(key, read, empty, previous)
+               Cachex.put(@cache, key, entry, opts)
+             after
+               Cachex.del(@cache, lock_key)
+             end
+           end) do
+        {:ok, _pid} -> :ok
+        _ -> Cachex.del(@cache, lock_key)
+      end
+    end
+  end
+
+  defp read_once(key, read, empty, previous) do
+    now = System.monotonic_time(:millisecond)
+
+    case read.() do
+      {:ok, v} ->
+        {:ok, _} = Cachex.del(@cache, {:misses, key})
+        {:commit, {:kept, v, now + @ttl_ms}, expire: @stale_ttl_ms}
+
+      {:partial, v} ->
+        merged = if is_map(previous) and is_map(v), do: Map.merge(previous, v), else: v
+        missed(key, merged, now)
+
+      {:cooldown, wait_ms} ->
+        kept = keep_previous(previous, empty)
+        fresh_ms = min(max(wait_ms, @first_retry_ms), @ttl_ms)
+        {:commit, {:kept, kept, now + fresh_ms}, expire: max(@stale_ttl_ms, fresh_ms)}
+
+      :error ->
+        missed(key, keep_previous(previous, empty), now)
+    end
+  end
+
+  defp keep_previous(previous, empty) when previous in [nil, %{}, []], do: empty
+  defp keep_previous(previous, _empty), do: previous
+
+  defp missed(key, v, now) do
     {:ok, m} = Cachex.incr(@cache, {:misses, key})
-    {:commit, {:kept, v}, expire: min(@first_retry_ms * Integer.pow(2, m - 1), @ttl_ms)}
+    fresh_ms = min(@first_retry_ms * Integer.pow(2, m - 1), @ttl_ms)
+    {:commit, {:kept, v, now + fresh_ms}, expire: @stale_ttl_ms}
   end
 
   defp read_prices(ch, feeds) do

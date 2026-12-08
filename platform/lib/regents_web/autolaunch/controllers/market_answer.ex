@@ -135,7 +135,7 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
   def tokens(params) do
     case read_page(params, "tokens") do
       {:ok, p} ->
-        rates = UsdValue.rates()
+        rates = UsdValue.cached_rates()
         {:ok, page_body(p, &public_token(&1, rates))}
 
       {:error, :invalid_query} ->
@@ -158,7 +158,7 @@ defmodule RegentsWeb.Autolaunch.MarketAnswer do
   defp listed_token(uuid) do
     case read_token(uuid) do
       {:ok, nil} -> refuse(:not_found, "not_found", "That token is not publicly listed.")
-      {:ok, {tok, history}} -> {:ok, %{data: token_detail(tok, UsdValue.rates(), history)}}
+      {:ok, {tok, history}} -> {:ok, %{data: token_detail(tok, UsdValue.cached_rates(), history)}}
       {:error, error} -> failed("public token read", error)
     end
   end
