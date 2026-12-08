@@ -211,6 +211,9 @@ defmodule RegentsWeb.Techtree.TrainCopy do
 
   @doc "A concise name for the held-out exact-match eval tested by this comparison."
   @spec eval_name(Comparisons.t()) :: String.t()
+  def eval_name(%{slug: "cloudflare-agents-sdk-qwen4-35b-a3b"}),
+    do: "Cloudflare Agents SDK rule diagnosis (5-choice exact match)"
+
   def eval_name(%{slug: "react-best-practices-v2-nemotron-3-nano-4b"}),
     do: "React / Next.js rule diagnosis (5-choice exact match)"
 

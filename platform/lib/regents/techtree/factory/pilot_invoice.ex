@@ -47,7 +47,7 @@ defmodule Regents.Techtree.Factory.PilotInvoice do
 
   def details(order) do
     if Order.pilot?(order) and not Order.skills_promo?(order) do
-      terms(
+      rail_for_direction(
         order,
         :charge,
         order.payer_wallet,
@@ -66,46 +66,49 @@ defmodule Regents.Techtree.Factory.PilotInvoice do
       when state in [:delivered, :failed, :cancelled] and not is_nil(paid_at) and
              is_integer(cents) and cents > 0 do
     if Order.pilot?(order) and not Order.skills_promo?(order) do
-      status = if(order.refunded_at, do: "refunded", else: "due")
-
-      case PaymentRails.parse_rail_from_reference(Map.get(order, :payment_reference)) do
-        {:tempo, rail_meta} ->
-          rail_refund_terms(order, cents, status, rail_meta, nil)
-
-        {:arc, rail_meta} ->
-          rail_refund_terms(
-            order,
-            cents,
-            status,
-            rail_meta,
-            PaymentRails.arc_signing_domain()
-          )
-
-        :base ->
-          terms(
-            order,
-            :refund,
-            order.treasury_wallet,
-            order.payer_wallet,
-            cents,
-            status
-          )
-      end
+      rail_for_direction(
+        order,
+        :refund,
+        order.treasury_wallet,
+        order.payer_wallet,
+        cents,
+        if(order.refunded_at, do: "refunded", else: "due")
+      )
     end
   end
 
   def refund(_), do: nil
 
-  defp rail_refund_terms(order, cents, status, rail_meta, signing_domain) do
+  defp rail_for_direction(order, direction, from, to, cents, status) do
+    case PaymentRails.parse_rail_from_reference(Map.get(order, :payment_reference)) do
+      {:tempo, rail_meta} ->
+        rail_terms(order, direction, from, to, cents, status, rail_meta, nil)
+
+      {:arc, rail_meta} ->
+        rail_terms(
+          order,
+          direction,
+          from,
+          to,
+          cents,
+          status,
+          rail_meta,
+          PaymentRails.arc_signing_domain()
+        )
+
+      :base ->
+        terms(order, direction, from, to, cents, status)
+    end
+  end
+
+  defp rail_terms(order, direction, from, to, cents, status, rail_meta, signing_domain) do
     nonce =
       "0x" <>
-        Base.encode16(:crypto.hash(:sha256, "#{order.offer}:#{order.id}:refund"),
+        Base.encode16(:crypto.hash(:sha256, "#{order.offer}:#{order.id}:#{direction}"),
           case: :lower
         )
 
     amount = cents * 10_000
-    from = order.treasury_wallet
-    to = order.payer_wallet
 
     typed =
       if is_map(signing_domain) do

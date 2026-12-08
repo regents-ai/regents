@@ -222,11 +222,13 @@
 }
 .exp-stat-badge {
   display: inline-block;
+  max-width: 100%;
   padding: .125rem .5rem;
   border-radius: var(--radius-full);
   background: var(--color-surface-sunken);
   font: .75rem/1.5 var(--font-family-mono);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 /* Horizontal arm comparison bars (consistent with train.css) */
@@ -479,7 +481,8 @@
   .exp-choice, .exp-action-btn, .exp-copy-btn { min-height: 2.75rem; }
   .exp-action-btn, .exp-copy-btn { justify-content: center; width: 100%; white-space: normal; }
   .exp-card__head { grid-template-columns: minmax(0, 1fr); }
-  .exp-card__status { justify-items: start; text-align: left; }
+  .exp-card__status { justify-items: start; min-width: 0; text-align: left; white-space: normal; }
+  .exp-stat-badge { white-space: normal; }
   .exp-card__foot { flex-direction: column; align-items: stretch; }
   .exp-card__actions { flex-direction: column; align-items: stretch; }
   /* On a phone each arm stacks: its name, its bar, the score and count on one line, then its note. */

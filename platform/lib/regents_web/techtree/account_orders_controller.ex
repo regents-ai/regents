@@ -267,6 +267,10 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
       accepted_max_cents: order.accepted_max_cents,
       amount_due_cents: order.amount_due_cents,
       payment_transaction_hash: order.payment_transaction_hash,
+      preferred_model: order.preferred_model,
+      collateral_urls: order.collateral_urls || [],
+      live_progress: order.live_progress || %{},
+      fileverse: serialize_fileverse(order),
       quote: serialize_quote(order),
       materials: serialize_materials(order),
       requested_at: order.requested_at,
@@ -309,6 +313,21 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
 
   defp serialize_materials(_order), do: nil
 
+  defp serialize_fileverse(order) do
+    %{
+      initial: %{
+        ddoc_id: order.input_fileverse_ddoc_id,
+        url: order.input_fileverse_url,
+        sync_status: order.input_fileverse_sync_status
+      },
+      final: %{
+        ddoc_id: order.output_fileverse_ddoc_id,
+        url: order.output_fileverse_url,
+        sync_status: order.output_fileverse_sync_status
+      }
+    }
+  end
+
   defp trace_url(%{id: id, state: :delivered, include_trace: true}),
     do: url(~p"/api/v1/techtree/account/orders/#{id}/trace")
 
@@ -331,6 +350,15 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
     do: url(~p"/api/v1/techtree/account/projects/#{id}")
 
   defp delivered_project_api_url(_), do: nil
+
+  defp order_next_step(%Order{
+         state: :delivered,
+         delivered_project_id: id,
+         include_trace: true
+       })
+       when is_binary(id) do
+    "Call techtree_account_project and techtree_account_project_package with id #{id} to inspect the measured verdict, report, ADOPTION.md, and download the verified .tar.gz archive, or call techtree_orders_trace to inspect the released run trace."
+  end
 
   defp order_next_step(%Order{state: :delivered, delivered_project_id: id}) when is_binary(id) do
     "Call techtree_account_project and techtree_account_project_package with id #{id} to inspect the measured verdict, report, ADOPTION.md, and download the verified .tar.gz archive."

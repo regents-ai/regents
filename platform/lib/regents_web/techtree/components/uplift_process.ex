@@ -445,7 +445,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
           "Success bar locked: #{truncate(order.success || "Measured Task Success & Cost per Successful Task", 96)}",
         status: "Confirmed",
         chain_role: :source_a,
-        deliverable_ref: "regents techtree orders show #{String.slice(order.id, 0, 8)}…",
+        deliverable_ref: "regents call techtree_orders_show (#{String.slice(order.id, 0, 8)}…)",
         deliverable_href: "#order-cli-title",
         external: false
       },

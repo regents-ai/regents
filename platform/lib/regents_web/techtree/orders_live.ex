@@ -177,7 +177,12 @@ defmodule RegentsWeb.Techtree.OrdersLive do
 
           :show
           when is_struct(socket.assigns.order, Order) and socket.assigns.order.id == updated_id ->
-            {:noreply, assign(socket, order: refresh_order(socket.assigns.order, actor))}
+            updated = refresh_order(socket.assigns.order, actor)
+
+            {:noreply,
+             socket
+             |> assign(order: updated)
+             |> reconcile_adoption_forms(updated, actor)}
 
           _ ->
             {:noreply, socket}
@@ -221,6 +226,40 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   end
 
   defp adoption_forms(_order, _actor), do: [plan_form: nil, report_form: nil]
+
+  # Keep in-progress user input intact across live progress updates while
+  # immediately clearing plan_form once the order closes and opening
+  # report_form as soon as a live delivery arrives.
+  defp reconcile_adoption_forms(socket, %Order{} = order, actor) do
+    writable? = not Regents.read_only?()
+    supported? = Order.adoption_supported?(order)
+
+    plan_form =
+      reconcile_form(
+        socket.assigns[:plan_form],
+        writable? and supported? and not Order.closed?(order),
+        fn ->
+          order |> Factory.form_to_plan_adoption(actor: actor, as: "adoption") |> to_form()
+        end
+      )
+
+    report_form =
+      reconcile_form(
+        socket.assigns[:report_form],
+        writable? and supported? and order.state == :delivered,
+        fn ->
+          order |> Factory.form_to_report_adoption(actor: actor, as: "report") |> to_form()
+        end
+      )
+
+    assign(socket, plan_form: plan_form, report_form: report_form)
+  end
+
+  defp reconcile_adoption_forms(socket, _order, _actor), do: socket
+
+  defp reconcile_form(_existing, false, _builder), do: nil
+  defp reconcile_form(%Phoenix.HTML.Form{} = existing, true, _builder), do: existing
+  defp reconcile_form(_existing, true, builder), do: builder.()
 
   defp orders(socket, actor) do
     with :ok <- admit(socket),
@@ -511,8 +550,10 @@ defmodule RegentsWeb.Techtree.OrdersLive do
     end
   end
 
-  defp apply_cancel_result(socket, {:ok, cancelled}, _order, _actor) do
-    assign(socket, order: cancelled, action_notice: {"info", "Order cancelled."})
+  defp apply_cancel_result(socket, {:ok, cancelled}, _order, actor) do
+    socket
+    |> assign(order: cancelled, action_notice: {"info", "Order cancelled."})
+    |> reconcile_adoption_forms(cancelled, actor)
   end
 
   defp apply_cancel_result(socket, {:error, _error}, order, actor) do
@@ -673,11 +714,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
     cancellable? =
       is_nil(order.paid_at) and order.state in @cancellable_states and not Regents.read_only?()
 
-    show_cli = "regents techtree orders show #{order.id}"
-
-    package_cli =
-      if order.delivered_project_id,
-        do: "regents techtree account project-package #{order.delivered_project_id}"
+    {show_cli, package_cli, trace_cli} = cli_commands(order)
 
     assigns =
       assign(assigns,
@@ -690,16 +727,11 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         cancellable?: cancellable?,
         show_cli: show_cli,
         package_cli: package_cli,
+        trace_cli: trace_cli,
         milestones: milestones(order),
         plan_fields: plan_fields(order.lane),
-        plan_saved?:
-          Order.adoption_supported?(order) and order.state == :delivered and
-            is_binary(order.adoption_workflow),
-        status_errors:
-          if(assigns.report_form,
-            do: FormErrors.messages(assigns.report_form[:adoption_status]),
-            else: []
-          )
+        plan_saved?: plan_saved?(order),
+        status_errors: report_status_errors(assigns.report_form)
       )
 
     ~H"""
@@ -872,7 +904,9 @@ defmodule RegentsWeb.Techtree.OrdersLive do
     <section :if={@invoice} id="pilot-invoice" class="account-panel" aria-labelledby="invoice-heading">
       <h2 id="invoice-heading">{Services.fetch!(@order.lane).name} invoice</h2>
       <p>
-        Maximum charge {format_quote(@invoice.amount_usdc_micro)} · {invoice_status(@invoice.status)}
+        Maximum charge {format_quote(@invoice.amount_usdc_micro)} · {invoice_status(@invoice.status)} · {invoice_rail_label(
+          @invoice
+        )}
       </p>
       <p>Paying wallet <code>{@invoice.from}</code>. Treasury <code>{@invoice.to}</code>.</p>
       <div
@@ -1165,6 +1199,17 @@ defmodule RegentsWeb.Techtree.OrdersLive do
             />
           </dd>
         </div>
+        <div :if={@trace_cli}>
+          <dt>Read released run trace</dt>
+          <dd class="project-checksum">
+            <code id="order-cli-trace">{@trace_cli}</code>
+            <Primitives.copy_icon
+              id="order-cli-trace-copy"
+              text={@trace_cli}
+              label="Copy the CLI run trace command"
+            />
+          </dd>
+        </div>
       </dl>
     </section>
     """
@@ -1304,6 +1349,34 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   defp invoice_status("paid"), do: "Payment received"
   defp invoice_status("cancelled"), do: "Cancelled"
   defp invoice_status("awaiting_payment"), do: "Prepayment required"
+
+  defp invoice_rail_label(%{rail: "tempo_mpp"}), do: "Tempo Mainnet (USDC.e)"
+  defp invoice_rail_label(%{rail: "arc_x402"}), do: "Circle Arc Mainnet (USDC)"
+  defp invoice_rail_label(%{rail: "arc_usdc"}), do: "Circle Arc Mainnet (USDC)"
+  defp invoice_rail_label(_invoice), do: "Base Mainnet (USDC)"
+
+  defp cli_commands(order) do
+    show_cli = "regents call techtree_orders_show --scope techtree -a id=#{order.id} --json"
+
+    package_cli =
+      if order.delivered_project_id,
+        do:
+          "regents call techtree_account_project_package --scope techtree -a id=#{order.delivered_project_id} --json"
+
+    trace_cli =
+      if order.state == :delivered and order.include_trace,
+        do: "regents call techtree_orders_trace --scope techtree -a id=#{order.id} --json"
+
+    {show_cli, package_cli, trace_cli}
+  end
+
+  defp plan_saved?(order) do
+    Order.adoption_supported?(order) and order.state == :delivered and
+      is_binary(order.adoption_workflow)
+  end
+
+  defp report_status_errors(nil), do: []
+  defp report_status_errors(form), do: FormErrors.messages(form[:adoption_status])
 
   defp format_quote(usdc_micro) when is_integer(usdc_micro) and usdc_micro > 0 do
     cents = Order.quote_cents(usdc_micro)

@@ -259,7 +259,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           401,
           :recipient_account_required,
           "A verified Regents recipient account is required before payment can be challenged or settled.",
-          "Sign in on regents.sh or sign this request with a paired SIWA agent so Techtree can bind and deliver your Skill Uplift package before any $#{SkillsX402Promo.price_usdc()} USDC payment is settled."
+          "Sign in on regents.sh (include the x-csrf-token header when POSTing from a browser session) or sign this request with a paired SIWA agent so Techtree can bind and deliver your Skill Uplift package before any $#{SkillsX402Promo.price_usdc()} USDC payment is settled."
         )
 
       {:promo_sold_out, promo} ->

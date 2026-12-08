@@ -37,8 +37,8 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   alias Regents.Limits
   alias Regents.Techtree.{Factory, Projects}
   alias RegentsWeb.Account.Identity
-  alias RegentsWeb.Techtree.Components.UpliftProcess
   alias RegentsWeb.Techtree.{AdoptionCard, Layouts, Outage, Services}
+  alias RegentsWeb.Techtree.Components.UpliftProcess
 
   @impl true
   def mount(_params, session, socket) do
@@ -1075,7 +1075,9 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   attr :prompt_mode, :string, default: nil
 
   defp serve_panel(assigns) do
-    cli_command = "regents techtree account project-package #{assigns.project_id}"
+    cli_command =
+      "regents call techtree_account_project_package --scope techtree -a id=#{assigns.project_id} --json"
+
     assigns = assign(assigns, cli_command: cli_command)
 
     ~H"""
