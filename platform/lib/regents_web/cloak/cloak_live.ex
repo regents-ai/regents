@@ -616,6 +616,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         checksums: checksums,
         windows_beta: Cloak.windows_beta_release(),
         linux_beta: Cloak.linux_beta_release(),
+        android_beta: Cloak.android_beta_release(),
         ios_beta_qr_path: @ios_beta_qr_path
       )
 
@@ -857,7 +858,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
               </div>
               <div class="cloak-hub__meta">
                 <h3>iPhone &amp; iPad</h3>
-                <p>Regents iOS · LAN &amp; QR companion</p>
+                <p>iPhone 13+, 16 GB+ Memory Recommended</p>
               </div>
               <div class="cloak-hub__actions">
                 <.link
@@ -929,20 +930,38 @@ defmodule RegentsWeb.Cloak.CloakLive do
               <div class="cloak-hub__meta">
                 <h3>
                   <span>Android</span>
-                  <span class="cloak-hub__pill">Coming soon</span>
+                  <span class="cloak-hub__pill cloak-hub__pill--filled">Beta</span>
                 </h3>
-                <p>In development</p>
+                <p>Android 9+ (ARM64), 8 GB+ Memory Recommended</p>
               </div>
               <div class="cloak-hub__actions">
+                <a
+                  id="cloak-hub-download-android"
+                  href={@android_beta.apk_url}
+                  rel="noopener noreferrer"
+                  class="cloak-hub__action cloak-hub__action--primary"
+                >
+                  <span>Download .apk</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--down" aria-hidden="true">↓</span>
+                </a>
+                <a
+                  href={@android_beta.release_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="cloak-hub__action"
+                >
+                  <span>Notes</span>
+                  <span class="cloak-hub__arrow cloak-hub__arrow--up-right" aria-hidden="true">↗</span>
+                </a>
                 <button
                   id="cloak-hub-updates-android"
                   type="button"
-                  class="cloak-hub__action cloak-hub__action--primary"
+                  class="cloak-hub__action"
                   phx-click="open_cloak_hub_modal"
                   phx-value-modal="updates"
                   phx-value-platform="Android"
                 >
-                  <span>Get updates</span>
+                  <span>Google Play updates</span>
                   <span class="cloak-hub__arrow cloak-hub__arrow--right" aria-hidden="true">→</span>
                 </button>
               </div>

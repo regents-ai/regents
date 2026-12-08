@@ -140,6 +140,14 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, lin.deb_arm64_url)
       assert String.contains?(hub_md, lin.rpm_arm64_url)
 
+      android = Cloak.android_beta_release()
+      assert android.tag == "v3.0.0-beta.2"
+      assert Regex.match?(~r/\A[0-9a-f]{64}\z/, android.apk_sha256)
+      assert String.contains?(hub_md, android.tag)
+      assert String.contains?(hub_md, android.apk_url)
+      assert String.contains?(hub_md, android.apk_sha256)
+      assert String.contains?(hub_md, "iPhone 13+, 16 GB+ Memory Recommended")
+
       hub_html = render_component(&CloakLive.download_hub/1, checksums: rel)
       assert hub_html =~ "Download Cloak"
       assert hub_html =~ "macOS"
@@ -153,7 +161,12 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert hub_html =~ lin.appimage_x64_url
       assert hub_html =~ lin.release_url
       assert hub_html =~ "iPhone &amp; iPad"
+      assert hub_html =~ "iPhone 13+, 16 GB+ Memory Recommended"
+      refute hub_html =~ "Regents iOS · LAN &amp; QR companion"
       assert hub_html =~ "Android"
+      assert hub_html =~ android.apk_url
+      assert hub_html =~ android.release_url
+      refute hub_html =~ "In development"
       assert hub_html =~ "Homebrew"
       assert hub_html =~ "Verify &amp; Proofs"
       assert hub_html =~ "/cloak/download/mac"

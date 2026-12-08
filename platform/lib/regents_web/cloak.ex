@@ -105,6 +105,17 @@ defmodule RegentsWeb.Cloak do
       "https://github.com/regents-ai/cloak/releases/download/linux-0.9.1-beta.1/SHA256SUMS.txt",
     release_url: "https://github.com/regents-ai/cloak/releases/tag/linux-0.9.1-beta.1"
   }
+  @android_beta_release %{
+    version: "3.0.0-beta.2",
+    tag: "v3.0.0-beta.2",
+    apk_filename: "regents-mobile-3.0.0-beta.2-arm64-release.apk",
+    apk_url:
+      "https://github.com/regents-ai/android/releases/download/v3.0.0-beta.2/regents-mobile-3.0.0-beta.2-arm64-release.apk",
+    apk_sha256: "019c542b4b2bbcb0ff116493ebc75026a60697446ef46423d9769fdae62400cb",
+    sums_url:
+      "https://github.com/regents-ai/android/releases/download/v3.0.0-beta.2/SHA256SUMS.txt",
+    release_url: "https://github.com/regents-ai/android/releases/tag/v3.0.0-beta.2"
+  }
   @source_url "https://github.com/regents-ai/cloak"
   @docs_path "/docs/cloak/reference"
   @claude_code_docs_path "/docs/cloak/claude-code"
@@ -948,6 +959,7 @@ defmodule RegentsWeb.Cloak do
   def download_hub_path, do: @download_hub_path
   def windows_beta_release, do: @windows_beta_release
   def linux_beta_release, do: @linux_beta_release
+  def android_beta_release, do: @android_beta_release
   def install_heading, do: @install_heading
   def install_intro, do: @install_intro
   def install_steps, do: @install_steps
@@ -1275,6 +1287,7 @@ defmodule RegentsWeb.Cloak do
     dl_url = download_url(checksums)
     win = @windows_beta_release
     lin = @linux_beta_release
+    android = @android_beta_release
 
     """
     # Download Regents Cloak
@@ -1289,8 +1302,8 @@ defmodule RegentsWeb.Cloak do
 
     ## Mobile
 
-    - **iPhone & iPad (Regents iOS · QR pairing):** [iPhone beta guide](#{RegentsWeb.PublicDocuments.url("/docs/iphone")})
-    - **Android:** Coming soon
+    - **iPhone & iPad (iPhone 13+, 16 GB+ Memory Recommended):** [iPhone beta guide](#{RegentsWeb.PublicDocuments.url("/docs/iphone")})
+    - **Android (Beta #{android.version} · Android 9+ ARM64, 8 GB+ Memory Recommended):** [Download #{android.apk_filename}](#{android.apk_url}) (SHA-256 `#{android.apk_sha256}`) · [SHA256SUMS.txt](#{android.sums_url}) · [Release notes](#{android.release_url})
 
     ## CLI & Verification
 
