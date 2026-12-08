@@ -328,7 +328,6 @@ defmodule RegentsWeb.Techtree.HomeLive do
       <section id="hero" class="mk-hero mk-dark" aria-labelledby="hero-title">
         <.field id="hero-field" scene="glow" class="mk-hero__field" />
         <div class="mk-hero__copy">
-          <p class="mk-eyebrow">Workflow Uplift Pilot · 5 Founding Pilot Slots</p>
           <h1 id="hero-title" class="mk-hero__display">
             {@title}
           </h1>
@@ -342,7 +341,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
               <h2 id="pilot-offer-title" class="mk-pilot__title">
                 One Focused Pilot · Fixed Cap Quoted Upfront
               </h2>
-              <span class="mk-pilot__badge">Quote-only · 100% artifact ownership</span>
+              <span class="mk-pilot__badge">5 Founding Pilot Slots · Quote-Only</span>
             </div>
             <dl class="mk-pilot__grid">
               <div :for={{label, detail} <- @pilot_highlights}>

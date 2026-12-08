@@ -70,22 +70,51 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
         </p>
       </div>
 
-      <form class="ttj-picks" phx-change="choose" phx-submit="choose" phx-target={@myself}>
-        <fieldset class="ttj-picks__set">
-          <legend class="visually-hidden">Skill</legend>
+      <div class="ttj-picks">
+        <div id={"#{@id}-picks-nav"} class="ttj-picks__bar" data-picks-nav phx-update="ignore">
+          <span class="ttj-picks__count label">
+            {length(@comparisons)} public Skill demonstrations — scroll to compare
+          </span>
+          <div class="ttj-picks__arrows">
+            <button
+              type="button"
+              class="ttj-picks__nav"
+              data-picks-dir="-1"
+              aria-label="Scroll demonstrations left"
+            >
+              <Regent.Icons.icon name="chevron-left" class="icon" />
+            </button>
+            <button
+              type="button"
+              class="ttj-picks__nav"
+              data-picks-dir="1"
+              aria-label="Scroll demonstrations right"
+            >
+              <Regent.Icons.icon name="chevron-right" class="icon" />
+            </button>
+          </div>
+        </div>
+        <div
+          id={"#{@id}-picks-rail"}
+          class="ttj-picks__set"
+          role="radiogroup"
+          aria-label="Skill demonstrations"
+          data-picks-rail
+        >
           <div
             :for={comparison <- @comparisons}
             class="ttj-pick"
             data-chosen={comparison.slug == @chosen.slug}
           >
-            <label class="ttj-pick__select">
-              <input
-                class="visually-hidden"
-                type="radio"
-                name="slug"
-                value={comparison.slug}
-                checked={comparison.slug == @chosen.slug}
-              />
+            <button
+              type="button"
+              class="ttj-pick__select"
+              role="radio"
+              aria-checked={to_string(comparison.slug == @chosen.slug)}
+              phx-click="choose"
+              phx-value-slug={comparison.slug}
+              phx-target={@myself}
+            >
               <span class="ttj-pick__name">{comparison.skill.name}</span>
               <span class="ttj-pick__eval">
                 {TrainCopy.model_name(comparison)} · {TrainCopy.eval_name(comparison)}
@@ -101,7 +130,7 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
                 </span>
               </span>
               <span class="chip chip--on">{TrainCopy.verdict_name(comparison)}</span>
-            </label>
+            </button>
             <div class="ttj-pick__actions">
               <a class="ttj-pick__results" href={"/techtree/train/#{comparison.slug}"}>
                 Results <Regent.Icons.icon name="arrow-right" class="icon" />
@@ -128,8 +157,8 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
               </a>
             </div>
           </div>
-        </fieldset>
-      </form>
+        </div>
+      </div>
 
       <div
         id={"#{@id}-board"}

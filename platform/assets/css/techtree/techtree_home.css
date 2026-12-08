@@ -96,9 +96,11 @@
 
 /* Single quote-only Workflow Uplift Pilot offer above the fold. */
 .mk-pilot {
-  display: grid; gap: var(--space-3); box-sizing: border-box; width: 100%; max-width: 48rem; min-width: 0; margin-top: var(--space-5);
-  padding: var(--space-4) 0 0; text-align: start;
-  border-top: 1px solid var(--hairline);
+  display: grid; gap: var(--space-3); box-sizing: border-box; width: 100%; max-width: 50rem; min-width: 0; margin-top: var(--space-5);
+  padding: var(--space-4) var(--space-5); text-align: start;
+  border: 1px solid var(--hairline-strong); border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--color-surface) 94%, var(--color-bg));
+  box-shadow: var(--shadow-md);
 }
 .mk-pilot__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); min-width: 0; }
 .mk-pilot__title { font-family: var(--font-family-title); font-size: clamp(1.125rem, 1.8vw, 1.375rem); line-height: 1.25; }
@@ -114,6 +116,7 @@
 .mk-pilot .mk-hero__actions { justify-content: flex-start; margin-top: 0; }
 .mk-pilot__trust { margin: 0; font-size: .875rem; }
 @media (max-width: 47.99rem) {
+  .mk-pilot { padding: var(--space-3); }
   .mk-pilot__grid { grid-template-columns: minmax(0, 1fr); }
 }
 

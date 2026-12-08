@@ -415,9 +415,6 @@ defmodule RegentsWeb.MarketingProductLive do
           <section class="phero section" aria-labelledby="techtree-title">
             <Marketing.motif product="techtree" id_prefix="hero-motif" />
             <div class="phero__words">
-              <p class="phero__kicker label">
-                regents.sh/techtree · Workflow Uplift Pilot · 5 Founding Pilot Slots
-              </p>
               <h1 class="phero__title" id="techtree-title">
                 Evaluate and improve one agent workflow.
               </h1>
@@ -913,18 +910,20 @@ defmodule RegentsWeb.MarketingProductLive do
 
           <section class="band band--motif" aria-labelledby="band-title">
             <Marketing.motif product="techtree" id_prefix="band-motif" />
-            <h2 class="band__line" id="band-title">
-              Tell us about the workflow you want to improve.
-            </h2>
-            <div class="actions">
-              <Marketing.cta_button label="Book Call" href={@book_call_url} external brand />
-              <a class="btn btn--secondary" href="mailto:build@regents.sh">
-                Email us
-                <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
-                  <path class="btn__shaft" d="M3 8h10" />
-                  <path class="btn__head" d="m7 4 4 4-4 4" />
-                </svg>
-              </a>
+            <div class="band__panel">
+              <h2 class="band__line" id="band-title">
+                Tell us about the workflow you want to improve.
+              </h2>
+              <div class="actions">
+                <Marketing.cta_button label="Book Call" href={@book_call_url} external brand />
+                <a class="btn btn--secondary" href="mailto:build@regents.sh">
+                  Email us
+                  <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
+                    <path class="btn__shaft" d="M3 8h10" />
+                    <path class="btn__head" d="m7 4 4 4-4 4" />
+                  </svg>
+                </a>
+              </div>
             </div>
           </section>
 
@@ -988,34 +987,35 @@ defmodule RegentsWeb.MarketingProductLive do
           <section class="phero section" aria-labelledby="keyfleet-title">
             <Marketing.motif product="keyfleet" id_prefix="hero-motif" />
             <div class="phero__words">
-              <p class="phero__kicker label">regents.sh/keyfleet · Personal · Trading · Classic #1</p>
               <h1 class="phero__title" id="keyfleet-title">Keyfleet</h1>
-              <p class="phero__lead">
-                Attach your personal agent to a fleet that runs itself. No boss. No job queue.
-              </p>
-              <div class="actions">
-                <Marketing.cta_button label="Explore Classic #1" href="/keyfleet/classic/1" brand />
-                <a class="btn btn--secondary" href="/keyfleet/personal">
-                  Start free Personal Fleet
-                  <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
-                    <path class="btn__shaft" d="M3 8h10" />
-                    <path class="btn__head" d="m7 4 4 4-4 4" />
-                  </svg>
-                </a>
-                <a class="btn btn--secondary" href="/keyfleet/app">
-                  All fleets
-                  <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
-                    <path class="btn__shaft" d="M3 8h10" />
-                    <path class="btn__head" d="m7 4 4 4-4 4" />
-                  </svg>
-                </a>
-              </div>
-              <div class="shead__links">
-                <a class="go" href="#fleet-loop">
-                  See how a fleet runs <span aria-hidden="true">↓</span>
-                </a>
-                <a class="go" href="#modes">Compare modes</a>
-                <a class="go" href="/keyfleet/automations">Automations</a>
+              <div class="phero__panel">
+                <p class="phero__lead">
+                  Attach your personal agent to a fleet that runs itself. No boss. No job queue.
+                </p>
+                <div class="actions">
+                  <Marketing.cta_button label="Explore Classic #1" href="/keyfleet/classic/1" brand />
+                  <a class="btn btn--secondary" href="/keyfleet/personal">
+                    Start free Personal Fleet
+                    <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
+                      <path class="btn__shaft" d="M3 8h10" />
+                      <path class="btn__head" d="m7 4 4 4-4 4" />
+                    </svg>
+                  </a>
+                  <a class="btn btn--secondary" href="/keyfleet/app">
+                    All fleets
+                    <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
+                      <path class="btn__shaft" d="M3 8h10" />
+                      <path class="btn__head" d="m7 4 4 4-4 4" />
+                    </svg>
+                  </a>
+                </div>
+                <div class="shead__links">
+                  <a class="go" href="#fleet-loop">
+                    See how a fleet runs <span aria-hidden="true">↓</span>
+                  </a>
+                  <a class="go" href="#modes">Compare modes</a>
+                  <a class="go" href="/keyfleet/automations">Automations</a>
+                </div>
               </div>
             </div>
           </section>
@@ -1432,20 +1432,21 @@ defmodule RegentsWeb.MarketingProductLive do
 
           <section class="band band--motif" aria-labelledby="band-title">
             <Marketing.motif product="keyfleet" id_prefix="band-motif" />
-            <p class="band__label label">regents.sh/keyfleet</p>
-            <h2 class="band__line" id="band-title">Classic #1</h2>
-            <p class="band__sentence">
-              Classic #1 sells its 1,024 Keys in USDC, from 10 USDC for the first to 100 USDC for the last. Regents Club Keys are given, one per Regents Club Pass.
-            </p>
-            <div class="actions">
-              <Marketing.cta_button label="Open Keyfleet" href="/keyfleet/app" brand />
-              <a class="btn btn--secondary" href="/keyfleet/classic/1">
-                Open Classic
-                <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
-                  <path class="btn__shaft" d="M3 8h10" />
-                  <path class="btn__head" d="m7 4 4 4-4 4" />
-                </svg>
-              </a>
+            <div class="band__panel">
+              <h2 class="band__line" id="band-title">Classic #1</h2>
+              <p class="band__sentence">
+                Classic #1 sells its 1,024 Keys in USDC, from 10 USDC for the first to 100 USDC for the last. Regents Club Keys are given, one per Regents Club Pass.
+              </p>
+              <div class="actions">
+                <Marketing.cta_button label="Open Keyfleet" href="/keyfleet/app" brand />
+                <a class="btn btn--secondary" href="/keyfleet/classic/1">
+                  Open Classic
+                  <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
+                    <path class="btn__shaft" d="M3 8h10" />
+                    <path class="btn__head" d="m7 4 4 4-4 4" />
+                  </svg>
+                </a>
+              </div>
             </div>
           </section>
 
@@ -1516,33 +1517,35 @@ defmodule RegentsWeb.MarketingProductLive do
             <Marketing.motif product="autolaunch" id_prefix="hero-motif" />
             <div class="phero__words">
               <h1 class="phero__title" id="autolaunch-title">Autolaunch</h1>
-              <p class="phero__lead">
-                Explore tokenized US stocks and token auctions.
-              </p>
-              <div class="actions" id="autolaunch-hero-actions">
-                <Marketing.cta_button label="Browse stocks" href="/autolaunch/stocks" brand />
-                <a :if={@earn_enabled?} class="btn btn--secondary" href="/autolaunch/earn">
-                  Compare yield
-                  <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
-                    <path class="btn__shaft" d="M3 8h10" />
-                    <path class="btn__head" d="m7 4 4 4-4 4" />
-                  </svg>
-                </a>
-                <a class="btn btn--secondary" href="/autolaunch/auctions">
-                  Browse auctions
-                  <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
-                    <path class="btn__shaft" d="M3 8h10" />
-                    <path class="btn__head" d="m7 4 4 4-4 4" />
-                  </svg>
-                </a>
-              </div>
-              <div class="shead__links">
-                <a class="go" href="#clearing">
-                  Follow how it clears <span aria-hidden="true">↓</span>
-                </a>
-                <a class="go" href="/autolaunch/how-it-works">How it works</a>
-                <a class="go" href="/autolaunch/how-it-works#how-it-works-fees">Fees</a>
-                <a class="go" href="#risks">Risks</a>
+              <div class="phero__panel">
+                <p class="phero__lead">
+                  Explore tokenized US stocks and token auctions.
+                </p>
+                <div class="actions" id="autolaunch-hero-actions">
+                  <Marketing.cta_button label="Browse stocks" href="/autolaunch/stocks" brand />
+                  <a :if={@earn_enabled?} class="btn btn--secondary" href="/autolaunch/earn">
+                    Compare yield
+                    <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
+                      <path class="btn__shaft" d="M3 8h10" />
+                      <path class="btn__head" d="m7 4 4 4-4 4" />
+                    </svg>
+                  </a>
+                  <a class="btn btn--secondary" href="/autolaunch/auctions">
+                    Browse auctions
+                    <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
+                      <path class="btn__shaft" d="M3 8h10" />
+                      <path class="btn__head" d="m7 4 4 4-4 4" />
+                    </svg>
+                  </a>
+                </div>
+                <div class="shead__links">
+                  <a class="go" href="#clearing">
+                    Follow how it clears <span aria-hidden="true">↓</span>
+                  </a>
+                  <a class="go" href="/autolaunch/how-it-works">How it works</a>
+                  <a class="go" href="/autolaunch/how-it-works#how-it-works-fees">Fees</a>
+                  <a class="go" href="#risks">Risks</a>
+                </div>
               </div>
             </div>
           </section>
@@ -1940,16 +1943,18 @@ defmodule RegentsWeb.MarketingProductLive do
 
           <section class="band band--motif" aria-labelledby="band-title">
             <Marketing.motif product="autolaunch" id_prefix="band-motif" />
-            <h2 class="band__line" id="band-title">Explore Autolaunch</h2>
-            <div class="actions">
-              <Marketing.cta_button label="Browse stocks" href="/autolaunch/stocks" brand />
-              <a class="btn btn--secondary" href="/autolaunch/how-it-works">
-                How it works
-                <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
-                  <path class="btn__shaft" d="M3 8h10" />
-                  <path class="btn__head" d="m7 4 4 4-4 4" />
-                </svg>
-              </a>
+            <div class="band__panel">
+              <h2 class="band__line" id="band-title">Explore Autolaunch</h2>
+              <div class="actions">
+                <Marketing.cta_button label="Browse stocks" href="/autolaunch/stocks" brand />
+                <a class="btn btn--secondary" href="/autolaunch/how-it-works">
+                  How it works
+                  <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
+                    <path class="btn__shaft" d="M3 8h10" />
+                    <path class="btn__head" d="m7 4 4 4-4 4" />
+                  </svg>
+                </a>
+              </div>
             </div>
           </section>
 

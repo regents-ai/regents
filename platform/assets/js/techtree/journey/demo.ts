@@ -34,8 +34,43 @@ export const TechtreeDemo = {
         if (byPointer(event) && (event.target as Element).closest("[data-replay]")) scope.methods.replay()
       }
       board.addEventListener("click", press)
+
+      // Horizontal carousel navigation for the demonstration cards above the board.
+      // Strictly scrolls horizontally (`scrollBy`) and never moves vertical page scroll.
+      const demoRoot = board.closest(".ttj-demo")
+      const rail = demoRoot?.querySelector<HTMLElement>("[data-picks-rail]") ?? null
+      const nav = demoRoot?.querySelector<HTMLElement>("[data-picks-nav]") ?? null
+      const prevBtn = nav?.querySelector<HTMLButtonElement>("[data-picks-dir='-1']") ?? null
+      const nextBtn = nav?.querySelector<HTMLButtonElement>("[data-picks-dir='1']") ?? null
+
+      const syncNav = () => {
+        if (!rail) return
+        const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth)
+        if (prevBtn) prevBtn.disabled = rail.scrollLeft <= 2
+        if (nextBtn) nextBtn.disabled = rail.scrollLeft >= maxScroll - 2
+      }
+      const onNavClick = (event: MouseEvent) => {
+        const btn = (event.target as Element).closest<HTMLButtonElement>("[data-picks-dir]")
+        if (!btn || !rail) return
+        const dir = Number(btn.dataset.picksDir || "0")
+        if (!dir) return
+        const step = Math.max(260, Math.round(rail.clientWidth * 0.72))
+        rail.scrollBy({left: dir * step, behavior: still(board) ? "auto" : "smooth"})
+      }
+      if (nav && rail) {
+        nav.addEventListener("click", onNavClick)
+        rail.addEventListener("scroll", syncNav, {passive: true})
+        window.addEventListener("resize", syncNav, {passive: true})
+        syncNav()
+      }
+
       return () => {
         board.removeEventListener("click", press)
+        if (nav && rail) {
+          nav.removeEventListener("click", onNavClick)
+          rail.removeEventListener("scroll", syncNav)
+          window.removeEventListener("resize", syncNav)
+        }
         stop()
       }
     })
