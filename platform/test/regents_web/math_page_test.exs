@@ -52,7 +52,12 @@ defmodule RegentsWeb.MathPageTest do
       assert body =~ ~s(href="#{href}")
     end
 
-    assert body =~
+    paper_titles =
+      doc
+      |> Floki.find(".math-papers__list .math-paper-row__title")
+      |> Enum.map(&String.trim(Floki.text(&1)))
+
+    assert List.last(paper_titles) ==
              "Role-Dependent Causal Transfer Across Language Models Under Disjoint Calibration"
 
     assert body =~ "Exposed-Cut Subspace Extraction and Controlled Gate-Mix Auditing"
@@ -100,5 +105,14 @@ defmodule RegentsWeb.MathPageTest do
       conn = Endpoint.call(conn(:get, path), Endpoint.init([]))
       assert conn.status == 200, "expected 200 for #{path}, got #{conn.status}"
     end
+
+    md_conn =
+      Endpoint.call(
+        conn(:get, "/math/assets/role_dependent_causal_transfer.md"),
+        Endpoint.init([])
+      )
+
+    assert md_conn.status == 200
+    assert md_conn.resp_body =~ "Sean Brennan"
   end
 end

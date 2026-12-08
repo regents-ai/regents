@@ -12,18 +12,6 @@ defmodule RegentsWeb.MathPage do
 
   @papers [
     %{
-      label: "Alignment",
-      title: "Role-Dependent Causal Transfer Across Language Models Under Disjoint Calibration",
-      summary:
-        "Pre-registered 6-family, 30-pair activation-transfer study and Stage 5 matched calibration-coverage intervention: role-matched R1 entity alignment beats pooled maps on 29/30 pairs (33.73% vs 24.87%, p = 0.0036), while Stage 5 splits negative endpoints into span exclusion for unseen R3 tasks (-40.5% residual, 12.1% vs 2.5% placebo) versus readout prompt-format shift plus inside-span alignment for R2 (52.8%) and R4 (34.4%).",
-      pages: "15 pages",
-      size: "586 KB",
-      pdf: "/math/assets/role_dependent_causal_transfer.pdf",
-      markdown: "/math/assets/role_dependent_causal_transfer.md",
-      bundle: "/math/assets/role_dependent_causal_transfer_release.zip",
-      bundle_label: "Release (3.5 MB)"
-    },
-    %{
       label: "Paper A",
       title:
         "Exposed-Cut Subspace Extraction and Controlled Gate-Mix Auditing of Reversible-Circuit Local Mixing",
@@ -70,6 +58,18 @@ defmodule RegentsWeb.MathPage do
       pdf: "/math/assets/paper.pdf",
       view: "ledger",
       lab_label: "Ledger"
+    },
+    %{
+      label: "Alignment",
+      title: "Role-Dependent Causal Transfer Across Language Models Under Disjoint Calibration",
+      summary:
+        "Pre-registered 6-family, 30-pair activation-transfer study and Stage 5 matched calibration-coverage intervention: role-matched R1 entity alignment beats pooled maps on 29/30 pairs (33.73% vs 24.87%, p = 0.0036), while Stage 5 splits negative endpoints into span exclusion for unseen R3 tasks (-40.5% residual, 12.1% vs 2.5% placebo) versus readout prompt-format shift plus inside-span alignment for R2 (52.8%) and R4 (34.4%).",
+      pages: "15 pages",
+      size: "587 KB",
+      pdf: "/math/assets/role_dependent_causal_transfer.pdf",
+      markdown: "/math/assets/role_dependent_causal_transfer.md",
+      bundle: "/math/assets/role_dependent_causal_transfer_release.zip",
+      bundle_label: "Release (3.5 MB)"
     }
   ]
 

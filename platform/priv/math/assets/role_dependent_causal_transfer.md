@@ -1,6 +1,6 @@
 # Role-dependent causal transfer across language models under disjoint calibration
 
-**Author:** Sean (Regents Labs Research)  
+**Author:** Sean Brennan (Regents Labs Research)  
 **Pre-registered protocol:** Manifest SHA-256 `b3c8cda20e67938f09b256b4a8653d594ff59d3fc234dd2caac79da61e861dfc` (Stage 0-1, sealed `2026-12-02T16:09:59Z`); Stage 5 coverage seal SHA-256 `87748e2fcf8a1b6f415b8e06dabdfafefb527eca6404aada22ce151e296822bf` (sealed `2026-12-08T16:13:54Z`)  
 **Compiled LaTeX PDF:** [main.pdf](/math/assets/role_dependent_causal_transfer.pdf) | **Reproducibility release:** [release.zip](/math/assets/role_dependent_causal_transfer_release.zip)
 
