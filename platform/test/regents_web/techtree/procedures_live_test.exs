@@ -7,19 +7,23 @@ defmodule RegentsWeb.Techtree.ProceduresLiveTest do
   alias RegentsWeb.Techtree.{HomeLive, Layouts, ProceduresLive, ProceduresPaper}
 
   describe "ProceduresPaper compiled artifacts and discovery registration" do
-    test "exposes verified 4-page PDF, canonical LaTeX source, and full Markdown edition" do
+    test "exposes verified 6-page PDF, canonical LaTeX source, and full Markdown edition" do
       meta = ProceduresPaper.metadata()
 
-      assert meta.pages == 4
+      assert meta.pages == 6
       assert meta.pdf_bytes > 50_000
       assert byte_size(meta.pdf_sha256) == 64
       assert String.starts_with?(ProceduresPaper.pdf_binary(), "%PDF-")
       assert ProceduresPaper.latex() =~ "\\documentclass"
       assert ProceduresPaper.latex() =~ "Vercel Racing League"
-      assert ProceduresPaper.latex() =~ "f557cbd5"
-      assert ProceduresPaper.markdown() =~ "# Techtree & Uplift Factory"
+      assert ProceduresPaper.latex() =~ "1.742528"
+
+      assert ProceduresPaper.markdown() =~
+               "# Techtree + Uplift Factory: Measuring and Shipping AI Improvements"
+
       assert ProceduresPaper.markdown() =~ "Vercel Racing League (VRC)"
       assert ProceduresPaper.markdown() =~ "Yukon `mlx.fast`"
+      assert ProceduresPaper.markdown() =~ "139.07 CU"
       assert ProceduresPaper.rendered_html() =~ "<h2 id=\"blog-section-"
       assert ProceduresPaper.rendered_html() =~ "<table>"
     end
@@ -118,7 +122,7 @@ defmodule RegentsWeb.Techtree.ProceduresLiveTest do
       assert md_conn.status == 200
       assert {:ok, md_doc} = Floki.parse_document(md_conn.resp_body)
       assert Floki.find(md_doc, "#procedures-markdown-article") != []
-      assert Floki.text(md_doc) =~ "Six-Pillar RL Standard"
+      assert Floki.text(md_doc) =~ "Six-Pillar Evaluation & Adoption Standard"
 
       tex_conn =
         Plug.Test.conn(:get, "/techtree/procedures?view=latex")
@@ -163,7 +167,10 @@ defmodule RegentsWeb.Techtree.ProceduresLiveTest do
 
       assert conn.status == 200
       assert Plug.Conn.get_resp_header(conn, "content-type") |> List.first() =~ "text/markdown"
-      assert conn.resp_body =~ "# Techtree & Uplift Factory"
+
+      assert conn.resp_body =~
+               "# Techtree + Uplift Factory: Measuring and Shipping AI Improvements"
+
       assert conn.resp_body =~ "Vercel Racing League (VRC)"
       assert conn.resp_body =~ "Every Techtree page answers as Markdown"
     end

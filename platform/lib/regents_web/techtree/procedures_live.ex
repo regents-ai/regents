@@ -2,11 +2,13 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
   @moduledoc """
   Experimental Procedures Paper viewer at `/techtree/procedures`.
 
-  Publishes the 4-page Techtree + Uplift Factory technical whitepaper (overview,
-  Campaigns 1–12 inventory, Vercel Racing League and Yukon `mlx.fast` learnings,
-  and noteworthy / near-#1 / unpublished results) with an inline PDF viewer,
-  direct PDF download, one-click Copy as Markdown, one-click Copy as LaTeX,
-  and readable Markdown / raw LaTeX tabs.
+  Publishes the 6-page Techtree + Uplift Factory technical whitepaper (v2:
+  Experiment Contract, worked prompt-compatibility case, reconciled Campaigns
+  1–6 and 8–12 inventory, Vercel Racing League and official M5 Max Yukon
+  `mlx.fast` results, and audit register of convincing, rejected, and
+  inconclusive runs) with an inline PDF viewer, direct PDF download, one-click
+  Copy as Markdown, one-click Copy as LaTeX, and readable Markdown / raw LaTeX
+  tabs.
   """
 
   use RegentsWeb, :live_view
@@ -19,7 +21,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
   @views ~w(pdf markdown latex)
 
   @tabs [
-    %{id: "pdf", label: "PDF Viewer (4 pages)"},
+    %{id: "pdf", label: "PDF Viewer (6 pages)"},
     %{id: "markdown", label: "Read as Markdown"},
     %{id: "latex", label: "LaTeX Source"}
   ]
@@ -75,10 +77,10 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
     <Layouts.page wide flush>
       <.opening
         id="procedures-opening"
-        eyebrow="Technical Whitepaper · 4 Pages · December 2026"
+        eyebrow="Technical Whitepaper · 6 Pages · Revision v2 · December 2026"
         title="Experimental Procedures Paper"
         line={@meta.subtitle}
-        more="Covers Techtree and Uplift Factory architecture, all verified experiments across Campaigns 1–12, Vercel Racing League (VRC) and Yukon mlx.fast learnings, negative ablations, and near-#1 / unpublished results."
+        more="Covers Techtree + Uplift Factory's Experiment Contract, verification boundaries, worked payment-terms case, eleven reconciled campaigns (C1–C6, C8–C12), Vercel Racing League (VRC), official M5 Max Yukon mlx.fast submissions, and rejected or inconclusive outcomes."
         shape={1}
         icon="file-text"
         book_call={false}
@@ -132,7 +134,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
           </div>
           <div class="proc-meta__item">
             <dt>Empirical Coverage</dt>
-            <dd>Campaigns 1–12 · VRC · Yukon <code>mlx.fast</code></dd>
+            <dd>11 Campaigns (C1–C6, C8–C12) · VRC · Yukon <code>mlx.fast</code></dd>
           </div>
           <div class="proc-meta__item">
             <dt>PDF SHA-256</dt>
@@ -208,11 +210,11 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
           <iframe
             id="procedures-pdf-frame"
             src="/techtree/procedures.pdf#view=FitH"
-            title="Techtree & Uplift Factory Experimental Procedures Paper (PDF)"
+            title="Techtree + Uplift Factory Experimental Procedures Paper (PDF)"
             class="proc-pdf__frame"
           ></iframe>
           <p class="proc-pdf__fallback">
-            Viewing the 4-page PDF inline. If your browser does not render embedded PDFs, <a
+            Viewing the {@meta.pages}-page PDF inline. If your browser does not render embedded PDFs, <a
               href="/techtree/procedures.pdf"
               target="_blank"
               rel="noopener"
@@ -281,7 +283,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
             <p class="proc-panel__meta">
               Canonical LaTeX source ({@meta.latex_lines} lines) · compiles cleanly with
               <code>pdflatex</code>
-              to 4 pages (0 warnings, 0 overfull boxes)
+              to {@meta.pages} pages (0 warnings, 0 overfull boxes)
             </p>
             <div class="proc-panel__controls">
               <Regent.Primitives.copy_button

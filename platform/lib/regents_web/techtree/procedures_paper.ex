@@ -1,12 +1,13 @@
 defmodule RegentsWeb.Techtree.ProceduresPaper do
   @moduledoc """
-  Committed source artifacts for the Techtree & Uplift Factory Experimental
+  Committed source artifacts for the Techtree + Uplift Factory Experimental
   Procedures Paper served at `/techtree/procedures` (`.pdf`, `.tex`, `.md`).
 
-  Tracks the compiled 4-page PDF, canonical LaTeX source, and faithful Markdown
-  edition under `priv/techtree/procedures/` via `Application.app_dir(:regents, ...)`.
-  Large payloads are read from `priv/` on demand (or streamed via `send_file/3`)
-  rather than embedded in the BEAM literal pool.
+  Tracks the compiled 6-page PDF (v2), canonical LaTeX source, and faithful
+  Markdown edition under `priv/techtree/procedures/` via
+  `Application.app_dir(:regents, ...)`. Large payloads are read from `priv/` on
+  demand (or streamed via `send_file/3`) rather than embedded in the BEAM
+  literal pool.
   """
 
   @rel_dir "priv/techtree/procedures"
@@ -28,11 +29,11 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
   @latex_lines @compile_tex_path |> File.read!() |> String.split("\n") |> length()
   @markdown_lines @compile_md_path |> File.read!() |> String.split("\n") |> length()
 
-  @title "Techtree & Uplift Factory: Experimental Procedures Paper"
-  @subtitle "Verifier-Gated, Closed-Loop Uplift Across Skills, Evaluations, Environments, Models, Forecasting, and Kernels"
-  @description "Four-page technical whitepaper covering Techtree and Uplift Factory architecture, Campaigns 1–12, Vercel Racing League (VRC), Yukon mlx.fast learnings, and near-#1 / unpublished results — viewable as PDF or copied as Markdown or LaTeX."
+  @title "Techtree + Uplift Factory: Measuring and Shipping AI Improvements"
+  @subtitle "Experimental Procedures, Fail-Closed Adoption Gates, and Empirical Results Across Eleven Campaigns, Vercel Racing League, and Yukon mlx.fast"
+  @description "Six-page technical whitepaper (v2) covering Techtree and Uplift Factory's Experiment Contract, adoption gates, worked prompt-compatibility case, eleven reconciled campaigns (C1–C6, C8–C12), Vercel Racing League (VRC), and official M5 Max Yukon mlx.fast results — viewable as PDF or copied as Markdown or LaTeX."
 
-  @doc "Runtime filesystem path to the compiled 4-page PDF under `priv/`."
+  @doc "Runtime filesystem path to the compiled 6-page PDF under `priv/`."
   @spec pdf_path() :: String.t()
   def pdf_path, do: Application.app_dir(:regents, Path.join(@rel_dir, @pdf_file))
 
@@ -44,7 +45,7 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
   @spec md_path() :: String.t()
   def md_path, do: Application.app_dir(:regents, Path.join(@rel_dir, @md_file))
 
-  @doc "Exact bytes of the compiled 4-page PDF."
+  @doc "Exact bytes of the compiled 6-page PDF."
   # Path is fixed to the committed priv/techtree/procedures/ asset; no request input reaches File.read!/1.
   # sobelow_skip ["Traversal.FileModule"]
   @spec pdf_binary() :: binary()
@@ -77,7 +78,7 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
     %{
       title: @title,
       subtitle: @subtitle,
-      pages: 4,
+      pages: 6,
       published_on: ~D[2026-12-08],
       pdf_bytes: @pdf_bytes,
       pdf_kb: round(@pdf_bytes / 1024),
