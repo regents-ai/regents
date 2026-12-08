@@ -30,7 +30,7 @@ defmodule RegentsWeb.MathPage do
       summary:
         "Separates SCP, iO, UCSD, and WB-KR; 5D subspace matching extracts all five 32-bit subkeys from the blinded 3,886-gate SPN challenge while 4n nonlinear masking leaves 0 exposed cuts, backed by a 2×2 upstream Rust ablation (embedded-masking 32w & three-mask 144w), ratio-matched padding (AUC 0.500), and head-to-head SI-WBKA vs. LDA/HO-LDA/WBLPN benchmarks.",
       pages: "19 pages",
-      size: "748 KB",
+      size: "749 KB",
       pdf: "/math/assets/paper_a.pdf",
       view: "si-wbka",
       lab_label: "Key recovery"
@@ -42,7 +42,7 @@ defmodule RegentsWeb.MathPage do
       summary:
         "Quantitative 1 GiB self-feeding costs against the 2^132 bit-ops ceiling, explicit-address b_gate(W) active-wire capacity past B = 1,024, finite BK-VGB ⇔ BK-SIO duality, and the repaired Sahai–Waters selective SNARG verifier.",
       pages: "14 pages",
-      size: "618 KB",
+      size: "619 KB",
       pdf: "/math/assets/paper_b.pdf",
       view: "budget",
       lab_label: "Security budget"
@@ -65,8 +65,8 @@ defmodule RegentsWeb.MathPage do
         "Time-Bounded Full-Access Big-Key Obfuscation: Impossibility Thresholds, Conditional Applications, and Candidate Cryptanalysis",
       summary:
         "Unified technical report and 12-attack bit-normalized 1 GiB (N = 2^33 bits, N^4 = 2^132 bit-ops) verification ledger across circuits, tensors, groups, and self-feeding.",
-      pages: "27 pages",
-      size: "874 KB",
+      pages: "28 pages",
+      size: "875 KB",
       pdf: "/math/assets/paper.pdf",
       view: "ledger",
       lab_label: "Ledger"
@@ -137,7 +137,7 @@ defmodule RegentsWeb.MathPage do
             class="rg-button rg-button--secondary math-artifacts-btn"
           >
             <Regent.Icons.icon name="download" />
-            <span>Download artifacts (441 KB)</span>
+            <span>Download artifacts (443 KB)</span>
           </a>
         </header>
 
@@ -199,7 +199,7 @@ defmodule RegentsWeb.MathPage do
             <strong>Offline reproducibility bundles</strong>
             — BigKey Rust/Python verifiers and JSON certificates in
             <code>bigkey_artifacts.tar.gz</code>
-            (441 KB), and the 30-pair Stage 1 + Stage 5 alignment protocol, per-item CSV (204,660
+            (443 KB), and the 30-pair Stage 1 + Stage 5 alignment protocol, per-item CSV (204,660
             rows), and raw outputs in <code>role_dependent_causal_transfer_release.zip</code>
             (3.5 MB).
           </p>
