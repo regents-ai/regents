@@ -754,6 +754,10 @@
     }
   }
 
+  .math-page .btn[hidden] {
+    display: none;
+  }
+
   .math-page .btn:active {
     transform: translateY(1px);
   }
@@ -805,14 +809,38 @@
   }
 
   .math-page .input-compact {
-    block-size: 2rem;
+    min-block-size: 2.125rem;
+    block-size: 2.125rem;
     max-inline-size: 100%;
     padding: 0 0.625rem;
     border: 1px solid var(--hairline-strong);
     border-radius: var(--radius-sm);
-    background: var(--color-surface);
+    background-color: var(--color-surface);
     color: var(--color-fg);
     font-size: 0.8125rem;
+    line-height: 1.25;
+  }
+
+  .math-page select.input-compact {
+    --rg-base-chevron-inset: 10px;
+    padding-inline-end: 2rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background-image:
+      linear-gradient(45deg, transparent 42%, currentColor 42%, currentColor 58%, transparent 58%),
+      linear-gradient(135deg, transparent 42%, currentColor 42%, currentColor 58%, transparent 58%);
+    background-position:
+      right calc(var(--rg-base-chevron-inset) + 5px) center,
+      right var(--rg-base-chevron-inset) center;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .math-page select.input-compact:hover {
+      background-color: var(--color-surface-hover);
+    }
   }
 
   .math-page .input-compact--grow {
@@ -862,12 +890,17 @@
   }
 
   .math-page .cut-btn {
-    block-size: 1.75rem;
-    padding: 0 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 1.875rem;
+    block-size: auto;
+    padding: 0.25rem 0.5rem;
     border: 1px solid var(--hairline-strong);
     border-radius: var(--radius-sm);
-    background: var(--color-surface);
+    background-color: var(--color-surface);
     font-size: 0.75rem;
+    line-height: 1.2;
     font-variant-numeric: tabular-nums;
     color: var(--color-fg-muted);
     cursor: pointer;
@@ -878,14 +911,14 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .math-page .cut-btn:hover {
-      background: var(--color-surface-sunken);
+    .math-page .cut-btn:not([aria-pressed="true"]):hover {
+      background-color: var(--color-surface-sunken);
       color: var(--color-fg);
     }
   }
 
   .math-page .cut-btn[aria-pressed="true"] {
-    background: var(--color-button);
+    background-color: var(--color-button);
     border-color: var(--color-button);
     color: var(--color-fg-on-button);
   }
@@ -1188,14 +1221,24 @@
   .math-page .preimage-line input {
     flex: 1;
     min-inline-size: 13rem;
-    block-size: 2rem;
-    padding: 0 0.5rem;
+    min-block-size: 2.125rem;
+    block-size: 2.125rem;
+    padding: 0 0.625rem;
     border: 1px solid var(--hairline-strong);
     border-radius: var(--radius-sm);
     font-family: var(--font-family-mono);
     font-size: 0.75rem;
-    background: var(--color-surface);
+    background-color: var(--color-surface);
     color: var(--color-fg);
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    .math-page .input-compact,
+    .math-page .cut-btn,
+    .math-page .preimage-line input {
+      min-block-size: 2.5rem;
+      block-size: auto;
+    }
   }
 
   .math-page .digest-pair {

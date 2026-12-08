@@ -28,7 +28,7 @@ defmodule RegentsWeb.MathPage do
       title:
         "Exposed-Cut Subspace Extraction and Controlled Gate-Mix Auditing of Reversible-Circuit Local Mixing",
       summary:
-        "Separates SCP, iO, UCSD, and WB-KR; 5D subspace matching extracts all five 32-bit subkeys from the blinded 3,886-gate SPN challenge while 4n nonlinear masking leaves 0 exposed cuts.",
+        "Separates SCP, iO, UCSD, and WB-KR; 5D subspace matching extracts all five 32-bit subkeys from the blinded 3,886-gate SPN challenge while 4n nonlinear masking leaves 0 exposed cuts, backed by a 2×2 upstream Rust ablation (embedded-masking 32w & three-mask 144w), ratio-matched padding (AUC 0.500), and head-to-head SI-WBKA vs. LDA/HO-LDA/WBLPN benchmarks.",
       pages: "19 pages",
       size: "748 KB",
       pdf: "/math/assets/paper_a.pdf",
@@ -40,7 +40,7 @@ defmodule RegentsWeb.MathPage do
       title:
         "Finite-Parameter BK-VGB ⇔ BK-SIO Duality, Active-Wire Reversible Self-Feeding, and Conditional Non-Lattice Application Templates",
       summary:
-        "Quantitative 1 GiB self-feeding costs against the 2^132 bit-ops ceiling, the active-wire barrier past B = 1,024, and the repaired Sahai–Waters selective SNARG verifier.",
+        "Quantitative 1 GiB self-feeding costs against the 2^132 bit-ops ceiling, explicit-address b_gate(W) active-wire capacity past B = 1,024, finite BK-VGB ⇔ BK-SIO duality, and the repaired Sahai–Waters selective SNARG verifier.",
       pages: "14 pages",
       size: "618 KB",
       pdf: "/math/assets/paper_b.pdf",
@@ -52,7 +52,7 @@ defmodule RegentsWeb.MathPage do
       title:
         "Global Tangent-Bundle Cryptanalysis of Orthogonal Tensor-Product Obfuscation (GJK18)",
       summary:
-        "Specification-faithful polynomial-time break of the Feb 21, 2019 GJK18 CO_k / SO_3 tensor-product scheme (L = 34 dummy-expanded k = 3 break, 0 / 2,394 residuals).",
+        "Specification-faithful polynomial-time break of the Feb 21, 2019 GJK18 CO_k / SO_3 tensor-product scheme: L = 34 dummy-expanded k = 3 break (0 / 2,394 residuals), dense 81×1,225×1,225 internal+root Theorem 5 break (0 / 1,800 residuals), and end-to-end k = 4 split-spinor break (84/84 CSO_4 audits).",
       pages: "15 pages",
       size: "677 KB",
       pdf: "/math/assets/paper_c.pdf",
@@ -663,10 +663,10 @@ defmodule RegentsWeb.MathPage do
               <div class="calc-field">
                 <label for="b-model">Evaluator / encoding model</label>
                 <select id="b-model" class="input-compact">
-                  <option value="actrev" selected>Active-Wire Reversible (Thm 3.6)</option>
+                  <option value="actrev" selected>Active-Wire Rev (Thm 3.6)</option>
                   <option value="dag64">64-bit Fan-in-2 DAG (Thm 3.2)</option>
-                  <option value="tm">Multi-Tape TM (Pippenger&ndash;Fischer)</option>
-                  <option value="ram">Word-RAM Multiplexer (Eq. 1)</option>
+                  <option value="tm">Multi-Tape TM (Pippenger)</option>
+                  <option value="ram">Word-RAM Mux (Eq. 1)</option>
                   <option value="fhe">2-Call Circuit-FHE (Thm 3.5)</option>
                 </select>
               </div>
