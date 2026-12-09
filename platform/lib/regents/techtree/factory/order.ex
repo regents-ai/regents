@@ -232,6 +232,8 @@ defmodule Regents.Techtree.Factory.Order do
       transition(:send_pilot_invoice, from: :intake, to: :awaiting_payment)
       transition(:quote_skills_promo, from: :intake, to: :awaiting_payment)
       transition(:start_pilot, from: [:awaiting_payment, :paid], to: :paid)
+      transition(:complete_x402_skills_order, from: :awaiting_payment, to: :paid)
+      transition(:cancel_unsettled_x402_order, from: :awaiting_payment, to: :cancelled)
       transition(:end_prepaid_pilot, from: [:awaiting_payment, :paid], to: :cancelled)
       transition(:stage_pilot, from: [:running, :awaiting_decision], to: :review)
       transition(:release_pilot, from: :review, to: :delivered)
@@ -367,8 +369,6 @@ defmodule Regents.Techtree.Factory.Order do
       change fn changeset, _context ->
         now = DateTime.utc_now()
         now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-        payer = changeset |> Ash.Changeset.get_argument(:payer_wallet) |> String.downcase()
-        treasury = changeset |> Ash.Changeset.get_argument(:treasury_wallet) |> String.downcase()
 
         tx_hash =
           changeset |> Ash.Changeset.get_argument(:payment_transaction_hash) |> String.downcase()
@@ -384,51 +384,7 @@ defmodule Regents.Techtree.Factory.Order do
         price_cents =
           Ash.Changeset.get_argument(changeset, :price_cents) || SkillsX402Promo.price_cents()
 
-        diag_cents =
-          case Ash.Changeset.get_argument(changeset, :diagnostic_fee_cents) do
-            fee when is_integer(fee) and fee >= 0 -> min(fee, price_cents)
-            _ -> min(SkillsX402Promo.diagnostic_fee_cents(), price_cents)
-          end
-
-        cogs_cap = SkillsX402Promo.cogs_cap_cents()
         price_usdc = SkillsX402Promo.price_usdc(price_cents)
-        quote_atomic = SkillsX402Promo.price_atomic_int(price_cents)
-
-        agent_wallet =
-          case Ash.Changeset.get_attribute(changeset, :agent_wallet) do
-            w when is_binary(w) and w != "" -> String.downcase(String.trim(w))
-            _ -> payer
-          end
-
-        bytes = Ash.Changeset.get_argument(changeset, :material_archive)
-        sha = Ash.Changeset.get_argument(changeset, :material_sha256)
-        size = Ash.Changeset.get_argument(changeset, :material_size)
-
-        title =
-          case Ash.Changeset.get_attribute(changeset, :title) do
-            value when is_binary(value) ->
-              trimmed = String.trim(value)
-              if trimmed == "", do: "Improve a Skill (Promo)", else: trimmed
-
-            _ ->
-              "Improve a Skill (Promo)"
-          end
-
-        success =
-          case Ash.Changeset.get_attribute(changeset, :success) do
-            value when is_binary(value) ->
-              trimmed = String.trim(value)
-
-              if trimmed == "",
-                do: "A verified improvement on held-out Skill examples.",
-                else: trimmed
-
-            _ ->
-              "A verified improvement on held-out Skill examples."
-          end
-
-        project_name =
-          "x402-skills-" <> (:crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower))
 
         initial_progress = %{
           "stage" => "paid",
@@ -444,53 +400,185 @@ defmodule Regents.Techtree.Factory.Order do
         }
 
         changeset
-        |> Ash.Changeset.force_change_attribute(:offer, @skills_x402)
-        |> Ash.Changeset.force_change_attribute(:lane, :skills)
-        |> Ash.Changeset.force_change_attribute(:title, title)
-        |> Ash.Changeset.force_change_attribute(:success, success)
-        |> Ash.Changeset.force_change_attribute(:project_name, project_name)
-        |> Ash.Changeset.force_change_attribute(:accepted_max_cents, price_cents)
-        |> Ash.Changeset.force_change_attribute(:diagnostic_fee_cents, diag_cents)
-        |> Ash.Changeset.force_change_attribute(:cogs_cap_cents, cogs_cap)
-        |> Ash.Changeset.force_change_attribute(:cogs_limit_cents, @cogs_max_cents)
-        |> Ash.Changeset.force_change_attribute(:runbook, %Runbook{
-          mode: :auto,
-          auto_deliver: false,
-          max_gpu_cents: cogs_cap,
-          default_gpu: :auto,
-          default_learning_rate: 0.0002,
-          default_training_mode: :sft
-        })
-        |> Ash.Changeset.force_change_attribute(:payer_wallet, payer)
-        |> Ash.Changeset.force_change_attribute(:agent_wallet, agent_wallet)
-        |> Ash.Changeset.force_change_attribute(:treasury_wallet, treasury)
+        |> apply_x402_skills_base_attributes(now, payment_ref, initial_progress)
         |> Ash.Changeset.force_change_attribute(:payment_transaction_hash, tx_hash)
         |> Ash.Changeset.force_change_attribute(:payment_log_index, log_index)
-        |> Ash.Changeset.force_change_attribute(:quote_amount, quote_atomic)
-        |> Ash.Changeset.force_change_attribute(
-          :quote_scope,
-          "Call-less Skill Uplift Promo ($#{price_usdc} USDC)"
-        )
-        |> Ash.Changeset.force_change_attribute(
-          :quote_expires_at,
-          DateTime.add(now, 300, :second)
-        )
+        |> Ash.Changeset.force_change_attribute(:paid_at, now)
+        |> Ash.Changeset.force_change_attribute(:started_at, now)
+        |> Ash.Changeset.force_change_attribute(:payment_approved_at, now)
+        |> Ash.Changeset.force_change_attribute(:materials_approved_at, now)
+      end
+
+      change transition_state(:paid)
+    end
+
+    create :prepare_x402_skills_order do
+      accept [
+        :title,
+        :success,
+        :customer_company,
+        :customer_contact_name,
+        :customer_contact_email,
+        :adoption_workflow,
+        :adoption_setup,
+        :adoption_owner,
+        :adoption_target,
+        :adoption_failure_cost,
+        :adoption_blocker,
+        :preferred_model,
+        :collateral_urls,
+        :agent_wallet,
+        :input_fileverse_ddoc_id,
+        :input_fileverse_url,
+        :input_fileverse_sync_status,
+        :request_id,
+        :human_account_id
+      ]
+
+      argument :payer_wallet, :string, allow_nil?: false
+      argument :treasury_wallet, :string, allow_nil?: false
+      argument :payment_reference, :string, allow_nil?: false, constraints: [max_length: 120]
+      argument :material_archive, :binary, allow_nil?: false, sensitive?: true
+      argument :material_sha256, :string, allow_nil?: false
+      argument :material_size, :integer, allow_nil?: false
+      argument :price_cents, :integer, constraints: [min: 1]
+      argument :diagnostic_fee_cents, :integer, constraints: [min: 0]
+
+      change fn changeset, _context ->
+        now = DateTime.utc_now()
+        now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+        payment_ref = Ash.Changeset.get_argument(changeset, :payment_reference)
+
+        price_cents =
+          Ash.Changeset.get_argument(changeset, :price_cents) || SkillsX402Promo.price_cents()
+
+        price_usdc = SkillsX402Promo.price_usdc(price_cents)
+
+        initial_progress = %{
+          "stage" => "awaiting_payment",
+          "message" => "Order reserved; awaiting x402 settlement ($#{price_usdc} USDC).",
+          "updated_at" => now_iso,
+          "events" => [
+            %{
+              "stage" => "awaiting_payment",
+              "message" => "Order reserved before x402 settlement ($#{price_usdc} USDC).",
+              "at" => now_iso
+            }
+          ]
+        }
+
+        apply_x402_skills_base_attributes(changeset, now, payment_ref, initial_progress)
+      end
+
+      change transition_state(:awaiting_payment)
+    end
+
+    update :complete_x402_skills_order do
+      accept []
+      require_atomic? false
+
+      argument :payment_transaction_hash, :string, allow_nil?: false
+      argument :payment_log_index, :integer, default: 0, constraints: [min: 0]
+      argument :payment_reference, :string, constraints: [max_length: 120]
+
+      validate attribute_equals(:offer, @skills_x402)
+      validate attribute_equals(:state, :awaiting_payment)
+      validate absent(:paid_at)
+
+      change fn changeset, _context ->
+        now = DateTime.utc_now()
+        now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+        order = changeset.data
+
+        tx_hash =
+          changeset |> Ash.Changeset.get_argument(:payment_transaction_hash) |> String.downcase()
+
+        log_index = Ash.Changeset.get_argument(changeset, :payment_log_index) || 0
+
+        payment_ref =
+          case Ash.Changeset.get_argument(changeset, :payment_reference) do
+            ref when is_binary(ref) and ref != "" -> ref
+            _ -> "base:x402:usdc:" <> tx_hash
+          end
+
+        price_cents = order.accepted_max_cents || SkillsX402Promo.price_cents()
+        price_usdc = SkillsX402Promo.price_usdc(price_cents)
+
+        existing_events =
+          case order.live_progress do
+            %{"events" => events} when is_list(events) -> events
+            _ -> []
+          end
+
+        paid_event = %{
+          "stage" => "paid",
+          "message" => "Payment settled ($#{price_usdc} USDC).",
+          "at" => now_iso
+        }
+
+        updated_progress =
+          (order.live_progress || %{})
+          |> Map.put("stage", "paid")
+          |> Map.put(
+            "message",
+            "Payment settled ($#{price_usdc} USDC). Queued for Uplift Factory pickup."
+          )
+          |> Map.put("updated_at", now_iso)
+          |> Map.put("events", Enum.take(existing_events ++ [paid_event], -25))
+
+        changeset
+        |> Ash.Changeset.force_change_attribute(:payment_transaction_hash, tx_hash)
+        |> Ash.Changeset.force_change_attribute(:payment_log_index, log_index)
         |> Ash.Changeset.force_change_attribute(:payment_reference, payment_ref)
         |> Ash.Changeset.force_change_attribute(:paid_at, now)
         |> Ash.Changeset.force_change_attribute(:started_at, now)
         |> Ash.Changeset.force_change_attribute(:payment_approved_at, now)
         |> Ash.Changeset.force_change_attribute(:materials_approved_at, now)
-        |> Ash.Changeset.force_change_attribute(:material_archive, bytes)
-        |> Ash.Changeset.force_change_attribute(:material_sha256, sha)
-        |> Ash.Changeset.force_change_attribute(:material_size, size)
-        |> Ash.Changeset.force_change_attribute(:live_progress, initial_progress)
-        |> Ash.Changeset.force_change_attribute(
-          :commercial_terms,
-          SkillsX402Promo.terms(price_cents, diag_cents)
-        )
+        |> Ash.Changeset.force_change_attribute(:live_progress, updated_progress)
       end
 
       change transition_state(:paid)
+    end
+
+    update :cancel_unsettled_x402_order do
+      accept []
+      require_atomic? false
+
+      validate attribute_equals(:offer, @skills_x402)
+      validate attribute_equals(:state, :awaiting_payment)
+      validate absent(:paid_at)
+
+      change fn changeset, _context ->
+        now = DateTime.utc_now()
+        now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+        order = changeset.data
+
+        existing_events =
+          case order.live_progress do
+            %{"events" => events} when is_list(events) -> events
+            _ -> []
+          end
+
+        cancelled_event = %{
+          "stage" => "cancelled",
+          "message" => "Payment settlement rejected before charge; order cancelled.",
+          "at" => now_iso
+        }
+
+        updated_progress =
+          (order.live_progress || %{})
+          |> Map.put("stage", "cancelled")
+          |> Map.put("message", "Payment settlement rejected before charge; order cancelled.")
+          |> Map.put("updated_at", now_iso)
+          |> Map.put("events", Enum.take(existing_events ++ [cancelled_event], -25))
+
+        changeset
+        |> Ash.Changeset.force_change_attribute(:request_id, nil)
+        |> Ash.Changeset.force_change_attribute(:cancelled_at, now)
+        |> Ash.Changeset.force_change_attribute(:live_progress, updated_progress)
+      end
+
+      change transition_state(:cancelled)
     end
 
     update :adopt_pilot do
@@ -883,6 +971,12 @@ defmodule Regents.Techtree.Factory.Order do
     read :x402_skills_order_by_tx do
       get? true
       argument :payment_log_index, :integer, default: 0
+      filter expr(offer == ^@skills_x402)
+      prepare build(select: @public_fields)
+    end
+
+    read :x402_skills_order_by_payment_reference do
+      get? true
       filter expr(offer == ^@skills_x402)
       prepare build(select: @public_fields)
     end
@@ -1298,9 +1392,13 @@ defmodule Regents.Techtree.Factory.Order do
   policies do
     policy action([
              :create_x402_skills_order,
+             :prepare_x402_skills_order,
+             :complete_x402_skills_order,
+             :cancel_unsettled_x402_order,
              :x402_skills_order,
              :x402_delivered_package,
              :x402_skills_order_by_tx,
+             :x402_skills_order_by_payment_reference,
              :x402_promo_slots,
              :record_progress,
              :bridge_list,
@@ -1707,6 +1805,100 @@ defmodule Regents.Techtree.Factory.Order do
   def format_error(message, _fallback) when is_binary(message), do: message
   def format_error(_error, fallback), do: fallback
 
+  defp apply_x402_skills_base_attributes(changeset, now, payment_ref, initial_progress) do
+    payer = changeset |> Ash.Changeset.get_argument(:payer_wallet) |> String.downcase()
+    treasury = changeset |> Ash.Changeset.get_argument(:treasury_wallet) |> String.downcase()
+
+    price_cents =
+      Ash.Changeset.get_argument(changeset, :price_cents) || SkillsX402Promo.price_cents()
+
+    diag_cents =
+      case Ash.Changeset.get_argument(changeset, :diagnostic_fee_cents) do
+        fee when is_integer(fee) and fee >= 0 -> min(fee, price_cents)
+        _ -> min(SkillsX402Promo.diagnostic_fee_cents(), price_cents)
+      end
+
+    cogs_cap = SkillsX402Promo.cogs_cap_cents()
+    price_usdc = SkillsX402Promo.price_usdc(price_cents)
+    quote_atomic = SkillsX402Promo.price_atomic_int(price_cents)
+
+    agent_wallet =
+      case Ash.Changeset.get_attribute(changeset, :agent_wallet) do
+        w when is_binary(w) and w != "" -> String.downcase(String.trim(w))
+        _ -> payer
+      end
+
+    bytes = Ash.Changeset.get_argument(changeset, :material_archive)
+    sha = Ash.Changeset.get_argument(changeset, :material_sha256)
+    size = Ash.Changeset.get_argument(changeset, :material_size)
+
+    title =
+      case Ash.Changeset.get_attribute(changeset, :title) do
+        value when is_binary(value) ->
+          trimmed = String.trim(value)
+          if trimmed == "", do: "Improve a Skill (Promo)", else: trimmed
+
+        _ ->
+          "Improve a Skill (Promo)"
+      end
+
+    success =
+      case Ash.Changeset.get_attribute(changeset, :success) do
+        value when is_binary(value) ->
+          trimmed = String.trim(value)
+
+          if trimmed == "",
+            do: "A verified improvement on held-out Skill examples.",
+            else: trimmed
+
+        _ ->
+          "A verified improvement on held-out Skill examples."
+      end
+
+    project_name =
+      "x402-skills-" <> (:crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower))
+
+    changeset
+    |> Ash.Changeset.force_change_attribute(:offer, @skills_x402)
+    |> Ash.Changeset.force_change_attribute(:lane, :skills)
+    |> Ash.Changeset.force_change_attribute(:title, title)
+    |> Ash.Changeset.force_change_attribute(:success, success)
+    |> Ash.Changeset.force_change_attribute(:project_name, project_name)
+    |> Ash.Changeset.force_change_attribute(:accepted_max_cents, price_cents)
+    |> Ash.Changeset.force_change_attribute(:diagnostic_fee_cents, diag_cents)
+    |> Ash.Changeset.force_change_attribute(:cogs_cap_cents, cogs_cap)
+    |> Ash.Changeset.force_change_attribute(:cogs_limit_cents, @cogs_max_cents)
+    |> Ash.Changeset.force_change_attribute(:runbook, %Runbook{
+      mode: :auto,
+      auto_deliver: false,
+      max_gpu_cents: cogs_cap,
+      default_gpu: :auto,
+      default_learning_rate: 0.0002,
+      default_training_mode: :sft
+    })
+    |> Ash.Changeset.force_change_attribute(:payer_wallet, payer)
+    |> Ash.Changeset.force_change_attribute(:agent_wallet, agent_wallet)
+    |> Ash.Changeset.force_change_attribute(:treasury_wallet, treasury)
+    |> Ash.Changeset.force_change_attribute(:quote_amount, quote_atomic)
+    |> Ash.Changeset.force_change_attribute(
+      :quote_scope,
+      "Call-less Skill Uplift Promo ($#{price_usdc} USDC)"
+    )
+    |> Ash.Changeset.force_change_attribute(
+      :quote_expires_at,
+      DateTime.add(now, 300, :second)
+    )
+    |> Ash.Changeset.force_change_attribute(:payment_reference, payment_ref)
+    |> Ash.Changeset.force_change_attribute(:material_archive, bytes)
+    |> Ash.Changeset.force_change_attribute(:material_sha256, sha)
+    |> Ash.Changeset.force_change_attribute(:material_size, size)
+    |> Ash.Changeset.force_change_attribute(:live_progress, initial_progress)
+    |> Ash.Changeset.force_change_attribute(
+      :commercial_terms,
+      SkillsX402Promo.terms(price_cents, diag_cents)
+    )
+  end
+
   code_interface do
     define :save_legacy_payment,
       action: :record_legacy_payment,
@@ -1726,6 +1918,18 @@ defmodule Regents.Techtree.Factory.Order do
       action: :create_x402_skills_order,
       functions: [:subject, :can, :can?, :action, :action!]
 
+    define :prepare_x402_skills_order,
+      action: :prepare_x402_skills_order,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :complete_x402_skills_order,
+      action: :complete_x402_skills_order,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :cancel_unsettled_x402_order,
+      action: :cancel_unsettled_x402_order,
+      functions: [:subject, :can, :can?, :action, :action!]
+
     define :read_x402_skills_order,
       action: :x402_skills_order,
       get_by: [:id],
@@ -1743,6 +1947,13 @@ defmodule Regents.Techtree.Factory.Order do
     define :read_x402_skills_order_by_tx,
       action: :x402_skills_order_by_tx,
       get_by: [:payment_transaction_hash],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_x402_skills_order_by_payment_reference,
+      action: :x402_skills_order_by_payment_reference,
+      get_by: [:payment_reference],
       get?: true,
       not_found_error?: false,
       functions: [:subject, :can, :can?, :action, :action!]

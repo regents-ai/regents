@@ -112,6 +112,64 @@ defmodule Regents.Techtree.Factory do
     end
   end
 
+  @doc """
+  Persists an `:awaiting_payment` `skills-pilot-x402-v1` order row BEFORE calling
+  the x402 facilitator's `/settle` endpoint so DB outages, duplicate `request_id`
+  submissions, or cross-machine retries fail cleanly before any USDC moves.
+  """
+  @spec prepare_x402_skills_order(map()) ::
+          {:ok, Order.t()}
+          | {:already_paid, Order.t()}
+          | {:error, :duplicate_request_id | :settlement_pending | :payment_conflict | term()}
+  def prepare_x402_skills_order(attrs) when is_map(attrs) do
+    payer = downcase_field(attrs, :payer_wallet)
+    sha = field(attrs, :material_sha256)
+    payment_ref = field(attrs, :payment_reference)
+    attrs = maybe_resolve_wallet_account(attrs, payer)
+
+    case Order.prepare_x402_skills_order(attrs, actor: %SystemActor{}) do
+      {:ok, order} ->
+        {:ok, order}
+
+      {:error, error} ->
+        classify_prepare_x402_error(payment_ref, payer, sha, error)
+    end
+  end
+
+  @doc """
+  Transitions a reserved `:awaiting_payment` x402 order to `:paid` once the
+  facilitator confirms on-chain settlement, and broadcasts live updates.
+  """
+  @spec complete_x402_skills_order(Order.t(), map()) :: {:ok, Order.t()} | {:error, term()}
+  def complete_x402_skills_order(%Order{} = order, attrs) when is_map(attrs) do
+    tx_hash = downcase_field(attrs, :payment_transaction_hash)
+    log_index = field(attrs, :payment_log_index) || 0
+
+    case Order.complete_x402_skills_order(order, attrs, actor: %SystemActor{}) do
+      {:ok, paid_order} ->
+        broadcast_order_update(paid_order)
+        {:ok, paid_order}
+
+      {:error, _} = error ->
+        recover_existing_x402_order(
+          tx_hash,
+          log_index,
+          order.payer_wallet,
+          order.material_sha256,
+          error
+        )
+    end
+  end
+
+  @doc """
+  Cancels a reserved `:awaiting_payment` x402 order after an explicit pre-charge
+  facilitator refusal, clearing `request_id` so the buyer can retry cleanly.
+  """
+  @spec cancel_unsettled_x402_order(Order.t()) :: {:ok, Order.t()} | {:error, term()}
+  def cancel_unsettled_x402_order(%Order{} = order) do
+    Order.cancel_unsettled_x402_order(order, %{}, actor: %SystemActor{})
+  end
+
   @doc "Reads a delivered x402/MPP order's verified staged package bytes for status-token download."
   @spec get_x402_delivered_package(Ecto.UUID.t()) :: {:ok, Order.t() | nil} | {:error, term()}
   def get_x402_delivered_package(id) when is_binary(id) do
@@ -158,6 +216,58 @@ defmodule Regents.Techtree.Factory do
       _ -> error
     end
   end
+
+  defp classify_prepare_x402_error(payment_ref, payer, sha, error) do
+    case find_existing_x402_by_payment_ref(payment_ref) do
+      {:ok, %Order{paid_at: %DateTime{}} = existing} ->
+        if existing.payer_wallet == payer and existing.material_sha256 == sha,
+          do: {:already_paid, existing},
+          else: {:error, :payment_conflict}
+
+      {:ok, %Order{state: :awaiting_payment}} ->
+        {:error, :settlement_pending}
+
+      {:ok, %Order{}} ->
+        {:error, :payment_conflict}
+
+      :none ->
+        if duplicate_request_id_error?(error),
+          do: {:error, :duplicate_request_id},
+          else: {:error, error}
+    end
+  end
+
+  defp find_existing_x402_by_payment_ref(ref) when is_binary(ref) and ref != "" do
+    case Order.read_x402_skills_order_by_payment_reference(ref, actor: %SystemActor{}) do
+      {:ok, %Order{} = existing} -> {:ok, existing}
+      _ -> :none
+    end
+  end
+
+  defp find_existing_x402_by_payment_ref(_), do: :none
+
+  defp duplicate_request_id_error?(%{errors: errors}) when is_list(errors) do
+    Enum.any?(errors, &duplicate_request_id_error?/1)
+  end
+
+  defp duplicate_request_id_error?(%{field: field, message: msg})
+       when field in [:request_id, :human_account_id] and is_binary(msg) do
+    String.contains?(String.downcase(msg), "already been taken") or
+      String.contains?(String.downcase(msg), "unique_pilot_request")
+  end
+
+  defp duplicate_request_id_error?(%{fields: fields, message: msg})
+       when is_list(fields) and is_binary(msg) do
+    :request_id in fields and
+      (String.contains?(String.downcase(msg), "already been taken") or
+         String.contains?(String.downcase(msg), "unique_pilot_request"))
+  end
+
+  defp duplicate_request_id_error?(%{message: msg}) when is_binary(msg) do
+    String.contains?(String.downcase(msg), "unique_pilot_request")
+  end
+
+  defp duplicate_request_id_error?(_), do: false
 
   @doc """
   Publishes an order's initial Skill bundle to Fileverse.io (when configured)

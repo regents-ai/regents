@@ -2203,6 +2203,175 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
     end
   end
 
+  describe "12. Pre-settlement order reservation (record before settle)" do
+    test "rejects duplicate request_id with 409 before calling facilitator settle and lets the buyer retry with a fresh request_id" do
+      GoldenPathDB.in_rollback(fn ->
+        tgz = valid_skills_pilot_tgz("dup-request-id")
+        request_id = Ecto.UUID.generate()
+        first_sig = build_payment_header(unique_nonce())
+
+        conn1 =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{"material_archive_base64" => Base.encode64(tgz), "request_id" => request_id},
+            [{"payment-signature", first_sig}]
+          )
+
+        assert conn1.status == 201
+        assert FakeFacilitator.counts() == %{verify: 1, settle: 1}
+
+        # Reuse the same request_id with a brand-new EIP-3009 authorization -> must fail
+        # with 409 duplicate_request_id BEFORE calling facilitator_settle!
+        second_nonce = unique_nonce()
+        second_sig = build_payment_header(second_nonce)
+
+        conn_dup =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{"material_archive_base64" => Base.encode64(tgz), "request_id" => request_id},
+            [{"payment-signature", second_sig}]
+          )
+
+        assert conn_dup.status == 409
+        assert Jason.decode!(conn_dup.resp_body)["error"]["code"] == "duplicate_request_id"
+        assert FakeFacilitator.counts() == %{verify: 2, settle: 1}
+
+        # Because settlement never ran and the replay claim was released, the buyer can
+        # reuse that exact authorization with a new request_id and succeed!
+        conn_retry =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{
+              "material_archive_base64" => Base.encode64(tgz),
+              "request_id" => Ecto.UUID.generate()
+            },
+            [{"payment-signature", second_sig}]
+          )
+
+        assert conn_retry.status == 201
+        assert FakeFacilitator.counts() == %{verify: 3, settle: 2}
+      end)
+    end
+
+    test "cancels reserved order on explicit facilitator refusal so request_id can be reused without consuming a promo slot" do
+      GoldenPathDB.in_rollback(fn ->
+        tgz = valid_skills_pilot_tgz("refused-settle")
+        request_id = Ecto.UUID.generate()
+        {:ok, before_slots} = Factory.x402_promo_slot_status()
+
+        FakeFacilitator.set_results(%{
+          settle_result:
+            {:ok,
+             %{status: 200, body: %{"success" => false, "errorReason" => "insufficient_funds"}}}
+        })
+
+        conn_refused =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{"material_archive_base64" => Base.encode64(tgz), "request_id" => request_id},
+            [{"payment-signature", build_payment_header(unique_nonce())}]
+          )
+
+        assert conn_refused.status == 402
+        assert FakeFacilitator.counts() == %{verify: 1, settle: 1}
+
+        {:ok, after_refusal_slots} = Factory.x402_promo_slot_status()
+        assert after_refusal_slots.slots_used == before_slots.slots_used
+
+        # Retry with a fresh EIP-3009 nonce and the SAME request_id succeeds because
+        # the unsettled order was cancelled and its request_id cleared.
+        FakeFacilitator.set_results(%{settle_result: nil})
+
+        conn_ok =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{"material_archive_base64" => Base.encode64(tgz), "request_id" => request_id},
+            [{"payment-signature", build_payment_header(unique_nonce())}]
+          )
+
+        assert conn_ok.status == 201
+        assert FakeFacilitator.counts() == %{verify: 2, settle: 2}
+      end)
+    end
+
+    test "preserves an awaiting_payment order on settlement_pending and blocks cross-machine duplicate settle via Postgres" do
+      GoldenPathDB.in_rollback(fn ->
+        tgz = valid_skills_pilot_tgz("pending-settle")
+        sha = Package.sha256(tgz)
+        nonce = unique_nonce()
+        sig = build_payment_header(nonce)
+        {:ok, before_slots} = Factory.x402_promo_slot_status()
+
+        FakeFacilitator.set_results(%{
+          settle_result:
+            {:ok,
+             %{status: 200, body: %{"success" => false, "errorReason" => "settlement_pending"}}}
+        })
+
+        conn_pending =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{"material_archive_base64" => Base.encode64(tgz)},
+            [{"payment-signature", sig}]
+          )
+
+        assert conn_pending.status == 409
+        assert Jason.decode!(conn_pending.resp_body)["error"]["code"] == "settlement_pending"
+        assert FakeFacilitator.counts() == %{verify: 1, settle: 1}
+
+        # The reserved order is durably stored in Postgres as :awaiting_payment
+        pending_ref =
+          "pending:x402:" <>
+            Base.encode16(
+              :crypto.hash(:sha256, "#{USDC.network()}:#{@payer}:#{nonce}"),
+              case: :lower
+            )
+
+        {:ok, persisted} =
+          Order.read_x402_skills_order_by_payment_reference(pending_ref, actor: %SystemActor{})
+
+        assert persisted != nil
+        assert persisted.state == :awaiting_payment
+        assert persisted.paid_at == nil
+        assert persisted.payer_wallet == @payer
+        assert persisted.material_sha256 == sha
+
+        # Does not consume a paid promo slot yet
+        {:ok, after_pending_slots} = Factory.x402_promo_slot_status()
+        assert after_pending_slots.slots_used == before_slots.slots_used
+
+        # Simulate a second machine (fresh local ETS replay cache): Postgres unique
+        # payment_reference still stops a second facilitator_settle call!
+        :ok =
+          ETSCache.delete(
+            SkillsX402Controller.replay_cache_name(),
+            "x402:#{USDC.network()}:#{@payer}:#{nonce}"
+          )
+
+        conn_cross_machine =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{"material_archive_base64" => Base.encode64(tgz)},
+            [{"payment-signature", sig}]
+          )
+
+        assert conn_cross_machine.status == 409
+
+        assert Jason.decode!(conn_cross_machine.resp_body)["error"]["code"] ==
+                 "settlement_pending"
+
+        assert FakeFacilitator.counts() == %{verify: 2, settle: 1}
+      end)
+    end
+  end
+
   defp erc20_memo_receipt(tx_hash, token, from, to, amount, memo, log_index) do
     %{
       "status" => "0x1",

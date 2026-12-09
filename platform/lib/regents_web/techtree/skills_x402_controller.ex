@@ -29,6 +29,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   use RegentsWeb, :controller
 
+  require Logger
+
   alias RegentPayments.{USDC, WalletProof}
   alias Regents.Account.Actors.{Agent, Human}
   alias Regents.Chain.Address
@@ -498,6 +500,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         payment: payment,
         rail: rail,
         payer: payer,
+        nonce: nonce,
         treasury: treasury,
         requirement: requirement,
         payment_required: payment_required,
@@ -602,10 +605,89 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  # Once settlement is attempted, NEVER release the replay claim: on success,
-  # refusal after dispatch, or ambiguous timeout, the claim stays held so
-  # retries cannot double-settle the same authorization.
+  # Reserve the `:awaiting_payment` order row BEFORE calling the facilitator so
+  # database errors, duplicate `request_id` submissions, and cross-machine retries
+  # fail cleanly before any USDC moves. Once settlement is attempted, NEVER release
+  # the replay claim so retries cannot double-settle the same authorization.
   defp settle_and_create_x402_order(conn, ctx) do
+    %{
+      payer: payer,
+      nonce: nonce,
+      treasury: treasury,
+      requirement: requirement,
+      replay_keys: replay_keys,
+      material: material,
+      buyer_attrs: buyer_attrs
+    } = ctx
+
+    pending_ref = pending_x402_payment_reference(requirement["network"], payer, nonce)
+
+    prepare_attrs =
+      buyer_attrs
+      |> Map.merge(%{
+        payer_wallet: payer,
+        treasury_wallet: treasury,
+        payment_reference: pending_ref,
+        material_archive: material.bytes,
+        material_sha256: material.sha256,
+        material_size: material.size,
+        price_cents: SkillsX402Promo.price_cents(),
+        diagnostic_fee_cents: SkillsX402Promo.diagnostic_fee_cents()
+      })
+      |> maybe_put_signed_in_human(conn)
+
+    case Outage.read(fn -> Factory.prepare_x402_skills_order(prepare_attrs) end) do
+      {:ok, {:ok, prepared_order}} ->
+        dispatch_x402_settlement(conn, prepared_order, ctx)
+
+      {:ok, {:already_paid, existing_order}} ->
+        send_already_paid_x402_order(conn, existing_order, ctx)
+
+      {:ok, {:error, :duplicate_request_id}} ->
+        release_replay_keys(replay_keys)
+
+        ExactResponse.send_error(
+          conn,
+          409,
+          :duplicate_request_id,
+          "An order with this request_id already exists for this account.",
+          "No payment was settled. Use a fresh UUID for request_id or omit it."
+        )
+
+      {:ok, {:error, :settlement_pending}} ->
+        ExactResponse.send_error(
+          conn,
+          409,
+          :settlement_pending,
+          "Payment settlement is already pending for this authorization.",
+          "Do not submit another payment until on-chain status settles."
+        )
+
+      {:ok, {:error, :payment_conflict}} ->
+        send_replay_conflict(
+          conn,
+          "This x402 payment authorization has already been recorded.",
+          "Do not resubmit the same signed authorization. Sign a new EIP-3009 nonce for a new order."
+        )
+
+      {:ok, {:error, reason}} ->
+        release_replay_keys(replay_keys)
+
+        ExactResponse.send_error(
+          conn,
+          422,
+          :order_preparation_failed,
+          Factory.format_error(reason, "Order could not be prepared before settlement."),
+          "No payment was settled. Fix the order fields and retry."
+        )
+
+      :database_down ->
+        release_replay_keys(replay_keys)
+        unavailable(conn)
+    end
+  end
+
+  defp dispatch_x402_settlement(conn, prepared_order, ctx) do
     %{
       mode: mode,
       payment: payment,
@@ -615,8 +697,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       requirement: requirement,
       payment_required: payment_required,
       mpp_challenges: mpp_challenges,
-      material: material,
-      buyer_attrs: buyer_attrs
+      material: material
     } = ctx
 
     case facilitator_settle(rail, payment, requirement) do
@@ -635,8 +716,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         # be replayed across rails (e.g. Arc x402 tx replayed via X-Arc-Tx-Hash or Arc MPP).
         _ = claim_replay_keys([tx_replay_key(requirement["network"], tx_hash)], material.sha256)
 
-        create_settled_order(
+        complete_settled_x402_order(
           conn,
+          prepared_order,
           %{
             payer: payer,
             treasury: treasury,
@@ -648,8 +730,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
             asset: requirement["asset"],
             receipt_header: {"payment-response", encoded_response}
           },
-          material,
-          buyer_attrs
+          material
         )
 
       {:ok, %{status: status, body: %{"success" => false, "errorReason" => "settlement_pending"}}}
@@ -678,6 +759,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         )
 
       {:ok, %{status: status, body: %{"success" => false} = body}} when status in 200..299 ->
+        cancel_prepared_x402_order(prepared_order)
         reason = refusal_message(body["errorReason"], "Payment settlement was rejected.")
 
         send_payment_rejected(
@@ -697,6 +779,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          body: %{"success" => false} = body
        }}
       when status in 400..499 ->
+        cancel_prepared_x402_order(prepared_order)
         reason = refusal_message(body["errorReason"], "Payment settlement was rejected.")
 
         send_payment_rejected(
@@ -716,6 +799,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          body: %{"errorReason" => error_reason}
        }}
       when status in 400..499 and is_binary(error_reason) ->
+        cancel_prepared_x402_order(prepared_order)
         reason = refusal_message(error_reason, "Payment settlement was rejected.")
 
         send_payment_rejected(
@@ -736,6 +820,76 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "The x402 facilitator did not return a clear settlement receipt.",
           "Do not pay again before checking on-chain settlement for this authorization."
         )
+    end
+  end
+
+  defp pending_x402_payment_reference(network, payer, nonce) do
+    digest =
+      :crypto.hash(:sha256, "#{network}:#{String.downcase(payer)}:#{String.downcase(nonce)}")
+      |> Base.encode16(case: :lower)
+
+    "pending:x402:" <> digest
+  end
+
+  defp cancel_prepared_x402_order(prepared_order) do
+    _ = Outage.read(fn -> Factory.cancel_unsettled_x402_order(prepared_order) end)
+    :ok
+  end
+
+  defp send_already_paid_x402_order(conn, existing_order, ctx) do
+    tx_hash = existing_order.payment_transaction_hash || ""
+
+    {:ok, encoded_response} =
+      PaymentResponse.encode(%{
+        "success" => true,
+        "transaction" => tx_hash,
+        "network" => ctx.requirement["network"],
+        "payer" => existing_order.payer_wallet
+      })
+
+    send_order_created(
+      conn,
+      existing_order,
+      %{
+        rail: Atom.to_string(ctx.rail),
+        network: ctx.requirement["network"],
+        asset: ctx.requirement["asset"],
+        receipt_header: {"payment-response", encoded_response}
+      },
+      ctx.material
+    )
+  end
+
+  defp complete_settled_x402_order(conn, prepared_order, settlement, material) do
+    complete_attrs = %{
+      payment_transaction_hash: String.downcase(settlement.tx_hash),
+      payment_log_index: settlement.log_index,
+      payment_reference: settlement.payment_reference
+    }
+
+    case Outage.read(fn -> Factory.complete_x402_skills_order(prepared_order, complete_attrs) end) do
+      {:ok, {:ok, order}} ->
+        send_order_created(conn, order, settlement, material)
+
+      {:ok, {:error, reason}} ->
+        Logger.error(
+          "x402 settled order finalization failed order_id=#{prepared_order.id} tx_hash=#{settlement.tx_hash} reason=#{inspect(reason)}"
+        )
+
+        ExactResponse.send_error(
+          conn,
+          409,
+          :order_creation_failed,
+          Factory.format_error(reason, "Settled payment could not finalize the reserved order."),
+          "Your order (#{prepared_order.id}) is saved in awaiting_payment state. Contact build@regents.sh with order_id #{prepared_order.id} and payment_transaction_hash #{settlement.tx_hash}."
+        )
+
+      :database_down ->
+        Logger.error(
+          "x402 settled order finalization hit database outage order_id=#{prepared_order.id} tx_hash=#{settlement.tx_hash}"
+        )
+
+        unavailable(conn)
     end
   end
 
@@ -1395,62 +1549,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
     case Outage.read(fn -> Factory.open_x402_skills_order(order_attrs) end) do
       {:ok, {:ok, order}} ->
-        :telemetry.execute(
-          [:regents, :techtree, :x402_mpp_settled],
-          %{amount_atomic: SkillsX402Promo.price_atomic_int()},
-          %{
-            order_id: order.id,
-            lane: order.lane,
-            payment_reference: order.payment_reference,
-            payer_wallet: order.payer_wallet,
-            transaction_hash: order.payment_transaction_hash,
-            paid_at: order.paid_at || DateTime.utc_now()
-          }
-        )
-
-        order = maybe_publish_initial_fileverse(order, material)
-
-        status_token =
-          Phoenix.Token.sign(RegentsWeb.Endpoint, @status_token_salt, %{
-            order_id: order.id,
-            payer_wallet: order.payer_wallet
-          })
-
-        {receipt_header_name, receipt_header_value} = settlement.receipt_header
-
-        conn
-        |> put_resp_header(receipt_header_name, receipt_header_value)
-        |> maybe_put_legacy_x402_response(receipt_header_name, receipt_header_value)
-        |> put_resp_header("cache-control", "no-store")
-        |> put_resp_header("vary", "Authorization")
-        |> put_status(201)
-        |> json(%{
-          order_id: order.id,
-          offer: order.offer,
-          state: order.state,
-          preferred_model: order.preferred_model,
-          collateral_urls: order.collateral_urls || [],
-          payment_rail: settlement.rail,
-          payment_network: settlement.network,
-          payment_asset: settlement.asset,
-          payment_reference: order.payment_reference,
-          payer_wallet: order.payer_wallet,
-          agent_wallet: order.agent_wallet,
-          treasury_wallet: order.treasury_wallet,
-          payment_transaction_hash: order.payment_transaction_hash,
-          material_sha256: order.material_sha256,
-          material_size: order.material_size,
-          initial_output_url: order.input_fileverse_url,
-          input_fileverse_ddoc_id: order.input_fileverse_ddoc_id,
-          input_fileverse_url: order.input_fileverse_url,
-          input_fileverse_sync_status: order.input_fileverse_sync_status,
-          paid_at: order.paid_at,
-          status_url: status_url(conn, order.id),
-          status_token: status_token,
-          package_download_url: package_url(conn, order.id),
-          promo: current_slot_summary(),
-          refund_policy: refund_policy()
-        })
+        send_order_created(conn, order, settlement, material)
 
       {:ok, {:error, reason}} ->
         ExactResponse.send_error(
@@ -1464,6 +1563,65 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       :database_down ->
         unavailable(conn)
     end
+  end
+
+  defp send_order_created(conn, order, settlement, material) do
+    :telemetry.execute(
+      [:regents, :techtree, :x402_mpp_settled],
+      %{amount_atomic: SkillsX402Promo.price_atomic_int()},
+      %{
+        order_id: order.id,
+        lane: order.lane,
+        payment_reference: order.payment_reference,
+        payer_wallet: order.payer_wallet,
+        transaction_hash: order.payment_transaction_hash,
+        paid_at: order.paid_at || DateTime.utc_now()
+      }
+    )
+
+    order = maybe_publish_initial_fileverse(order, material)
+
+    status_token =
+      Phoenix.Token.sign(RegentsWeb.Endpoint, @status_token_salt, %{
+        order_id: order.id,
+        payer_wallet: order.payer_wallet
+      })
+
+    {receipt_header_name, receipt_header_value} = settlement.receipt_header
+
+    conn
+    |> put_resp_header(receipt_header_name, receipt_header_value)
+    |> maybe_put_legacy_x402_response(receipt_header_name, receipt_header_value)
+    |> put_resp_header("cache-control", "no-store")
+    |> put_resp_header("vary", "Authorization")
+    |> put_status(201)
+    |> json(%{
+      order_id: order.id,
+      offer: order.offer,
+      state: order.state,
+      preferred_model: order.preferred_model,
+      collateral_urls: order.collateral_urls || [],
+      payment_rail: settlement.rail,
+      payment_network: settlement.network,
+      payment_asset: settlement.asset,
+      payment_reference: order.payment_reference,
+      payer_wallet: order.payer_wallet,
+      agent_wallet: order.agent_wallet,
+      treasury_wallet: order.treasury_wallet,
+      payment_transaction_hash: order.payment_transaction_hash,
+      material_sha256: order.material_sha256,
+      material_size: order.material_size,
+      initial_output_url: order.input_fileverse_url,
+      input_fileverse_ddoc_id: order.input_fileverse_ddoc_id,
+      input_fileverse_url: order.input_fileverse_url,
+      input_fileverse_sync_status: order.input_fileverse_sync_status,
+      paid_at: order.paid_at,
+      status_url: status_url(conn, order.id),
+      status_token: status_token,
+      package_download_url: package_url(conn, order.id),
+      promo: current_slot_summary(),
+      refund_policy: refund_policy()
+    })
   end
 
   # --- Payment extraction & validation helpers ---
