@@ -152,6 +152,10 @@ defmodule RegentsWeb.Router do
     plug RegentsWeb.Plugs.LaunchGate
   end
 
+  pipeline :public_sse do
+    plug RegentsWeb.Plugs.LaunchGate
+  end
+
   # Where the site only reads, no agent is paired here, so a signed request is
   # refused plainly before the sign-in service is asked.
   pipeline :paired_agent do
@@ -706,11 +710,15 @@ defmodule RegentsWeb.Router do
   end
 
   scope "/api/v1" do
+    pipe_through :public_sse
+    get "/status/payments/stream", RegentsWeb.PublicPagesController, :payments_stream
+  end
+
+  scope "/api/v1" do
     pipe_through :api
     get "/health", RegentsWeb.HealthController, :status
     get "/status/product-metrics", RegentsWeb.PublicPagesController, :product_metrics
     get "/status/payments", RegentsWeb.PublicPagesController, :payments_feed
-    get "/status/payments/stream", RegentsWeb.PublicPagesController, :payments_stream
     get "/staking/summary", RegentsWeb.AgentCapabilityController, :stake_summary
     get "/docs", RegentsWeb.PublicPagesController, :document, assigns: %{document: "/docs"}
     get "/docs/search", RegentsWeb.AgentCapabilityController, :docs_search

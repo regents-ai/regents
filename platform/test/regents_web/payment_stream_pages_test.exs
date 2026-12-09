@@ -104,4 +104,18 @@ defmodule RegentsWeb.PaymentStreamPagesTest do
     assert html =~ "https://explore.tempo.xyz/tx/"
     assert html =~ "https://basescan.org/tx/"
   end
+
+  test "payments SSE stream route uses :public_sse pipeline (never rejects Accept: text/event-stream with 406)" do
+    info =
+      Phoenix.Router.route_info(
+        RegentsWeb.Router,
+        "GET",
+        "/api/v1/status/payments/stream",
+        "regents.sh"
+      )
+
+    assert info.plug == RegentsWeb.PublicPagesController
+    assert info.plug_opts == :payments_stream
+    assert info.pipe_through == [:public_sse]
+  end
 end
