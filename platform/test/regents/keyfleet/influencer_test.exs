@@ -484,5 +484,106 @@ defmodule Regents.Keyfleet.InfluencerTest do
         assert disambiguated.slug == "my-desk-45"
       end)
     end
+
+    test "assigns unique persistent subscriber Key numbers even for wallets colliding under phash2" do
+      {wallet_a, wallet_b} = find_phash2_colliding_wallets()
+
+      assert 2 + rem(:erlang.phash2(wallet_a), 999_998) ==
+               2 + rem(:erlang.phash2(wallet_b), 999_998)
+
+      verifier = fn
+        @fleet_addr ->
+          {:ok,
+           %{
+             influencer_address: @fleet_addr,
+             influencer_factory_address: Influencer.base_influencer_factory(),
+             influencer_id: 99,
+             creator_address: @creator_addr,
+             base_price: 1_000_000,
+             quad_slope: 10_000,
+             name: "Unique Keys Desk",
+             personal_fleet_slug: ""
+           }}
+      end
+
+      Application.put_env(:regents, :influencer_keys_reader, fn
+        @fleet_addr, w when w in [@creator_addr, wallet_a, wallet_b] -> {:ok, 1}
+        _, _ -> {:ok, 0}
+      end)
+
+      in_rollback(fn ->
+        assert {:ok, fleet} =
+                 Influencer.register_verified_fleet(@fleet_addr, verifier: verifier)
+
+        sub_a = %Human{human_account_id: 301, wallet_addresses: [wallet_a]}
+        sub_b = %Human{human_account_id: 302, wallet_addresses: [wallet_b]}
+
+        assert %{token_id: 2, wallet: ^wallet_a} = Keys.identity(sub_a, fleet.id)
+        assert %{token_id: 3, wallet: ^wallet_b} = Keys.identity(sub_b, fleet.id)
+
+        # Stable across repeated reads
+        assert %{token_id: 2, wallet: ^wallet_a} = Keys.identity(sub_a, fleet.id)
+        assert %{token_id: 3, wallet: ^wallet_b} = Keys.identity(sub_b, fleet.id)
+        assert [%{token_id: 2, wallet: ^wallet_a}] = Keys.held_keys(sub_a, fleet.id)
+        assert [%{token_id: 3, wallet: ^wallet_b}] = Keys.held_keys(sub_b, fleet.id)
+
+        # IssuedKey permits Genesis Key #1 and allocated subscriber Keys #2, #3, and rejects unissued #4
+        for tid <- [1, 2, 3] do
+          cs =
+            Ash.Changeset.for_create(
+              Regents.Keyfleet.Rooms.Mute,
+              :mute,
+              %{fleet_id: fleet.id, token_id: tid},
+              actor: sub_a
+            )
+
+          assert :ok == Regents.Keyfleet.Rooms.Validations.IssuedKey.validate(cs, [], %{})
+        end
+
+        unissued =
+          Ash.Changeset.for_create(
+            Regents.Keyfleet.Rooms.Mute,
+            :mute,
+            %{fleet_id: fleet.id, token_id: 4},
+            actor: sub_a
+          )
+
+        assert {:error, _} =
+                 Regents.Keyfleet.Rooms.Validations.IssuedKey.validate(unissued, [], %{})
+
+        # Database unique index forbids assigning Key #2 to another wallet
+        Regents.Repo.query!("SAVEPOINT dup_token")
+
+        dup_res =
+          Regents.Repo.query(
+            "INSERT INTO keyfleet_app.influencer_subscriber_keys (fleet_id, wallet, token_id) VALUES ($1, $2, $3)",
+            [fleet.id, @outsider_addr, 2]
+          )
+
+        Regents.Repo.query!("ROLLBACK TO SAVEPOINT dup_token")
+
+        assert {:error,
+                %Postgrex.Error{
+                  postgres: %{
+                    code: :unique_violation,
+                    constraint: "influencer_subscriber_keys_unique_token_index"
+                  }
+                }} = dup_res
+      end)
+    end
+  end
+
+  defp find_phash2_colliding_wallets do
+    Enum.reduce_while(1..20_000, %{}, fn i, seen ->
+      wallet =
+        "0x" <> (i |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(40, "0"))
+
+      bucket = rem(:erlang.phash2(wallet), 999_998)
+
+      case Map.fetch(seen, bucket) do
+        {:ok, prior} -> {:halt, {prior, wallet}}
+        :error -> {:cont, Map.put(seen, bucket, wallet)}
+      end
+    end)
   end
 end

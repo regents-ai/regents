@@ -11,9 +11,11 @@ defmodule Regents.Keyfleet.Keys do
 
   alias Regents.Account.Actors.Agent
   alias Regents.Account.Actors.Human
+  alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Keyfleet.Decks
   alias Regents.Keyfleet.Fleets.Fleet
   alias Regents.Keyfleet.Keys.AgentKey
+  alias Regents.Keyfleet.Keys.InfluencerSubscriberKey
   alias Regents.Keyfleet.Keys.ReadModel
   import Regents.AshDomain
 
@@ -37,6 +39,8 @@ defmodule Regents.Keyfleet.Keys do
     register_resource(Regents.Keyfleet.Keys.AgentKey)
 
     register_resource(Regents.Keyfleet.Keys.EditsRestriction)
+
+    register_resource(Regents.Keyfleet.Keys.InfluencerSubscriberKey)
   end
 
   @doc """
@@ -224,49 +228,51 @@ defmodule Regents.Keyfleet.Keys do
   end
 
   # Public v2 Influencer Fleets grant Genesis Key #1 standing to the creator
-  # wallet and subscriber Key standing to any wallet with `keysOf(wallet) > 0`
-  # (and to agents paired with those holders).
+  # wallet and unique persisted subscriber Key standing (>= 2) to any wallet
+  # with `keysOf(wallet) > 0` (and to agents paired with those holders).
   defp influencer_identity(actor, fleet_id) do
     case Regents.Keyfleet.Fleets.get_fleet_record(fleet_id) do
       %{kind: :influencer, influencer_address: contract, creator_address: creator}
       when is_binary(contract) and is_binary(creator) ->
-        {:influencer, match_influencer_actor(actor, contract, creator)}
+        {:influencer, match_influencer_actor(actor, fleet_id, contract, creator)}
 
       _other ->
         :not_influencer
     end
   end
 
-  defp match_influencer_actor(%Human{wallet_addresses: wallets}, contract, creator)
+  defp match_influencer_actor(%Human{wallet_addresses: wallets}, fleet_id, contract, creator)
        when is_list(wallets) and wallets != [] do
-    influencer_wallet_identity(wallets, contract, creator)
+    influencer_wallet_identity(wallets, fleet_id, contract, creator)
   end
 
   defp match_influencer_actor(
          %Agent{wallet_address: agent_wallet, pairing: pairing},
+         fleet_id,
          contract,
          creator
        ) do
-    influencer_wallet_identity([agent_wallet], contract, creator) ||
-      paired_influencer_identity(pairing, contract, creator)
+    influencer_wallet_identity([agent_wallet], fleet_id, contract, creator) ||
+      paired_influencer_identity(pairing, fleet_id, contract, creator)
   end
 
-  defp match_influencer_actor(_actor, _contract, _creator), do: nil
+  defp match_influencer_actor(_actor, _fleet_id, _contract, _creator), do: nil
 
   defp paired_influencer_identity(
          %Human{wallet_addresses: [_ | _] = wallets},
+         fleet_id,
          contract,
          creator
        ) do
-    case influencer_wallet_identity(wallets, contract, creator) do
+    case influencer_wallet_identity(wallets, fleet_id, contract, creator) do
       %{} = holder -> Map.put(holder, :for_person, true)
       nil -> nil
     end
   end
 
-  defp paired_influencer_identity(_unpaired, _contract, _creator), do: nil
+  defp paired_influencer_identity(_unpaired, _fleet_id, _contract, _creator), do: nil
 
-  defp influencer_wallet_identity(wallets, contract, creator) do
+  defp influencer_wallet_identity(wallets, fleet_id, contract, creator) do
     normalized_creator = String.downcase(creator)
 
     normalized_wallets =
@@ -283,7 +289,7 @@ defmodule Regents.Keyfleet.Keys do
     else
       Enum.find_value(
         normalized_wallets,
-        &influencer_holder_identity(&1, contract, normalized_creator)
+        &influencer_holder_identity(&1, fleet_id, contract, normalized_creator)
       )
     end
   end
@@ -297,15 +303,126 @@ defmodule Regents.Keyfleet.Keys do
     )
   end
 
-  defp influencer_holder_identity(wallet, contract, normalized_creator) do
+  defp influencer_holder_identity(wallet, fleet_id, contract, normalized_creator) do
     if influencer_keys?(contract, wallet, normalized_creator) do
-      %{token_id: influencer_subscriber_token_id(wallet), wallet: wallet}
+      case influencer_subscriber_token_id(fleet_id, wallet) do
+        token_id when is_integer(token_id) and token_id >= 2 ->
+          %{token_id: token_id, wallet: wallet}
+
+        _ ->
+          nil
+      end
     end
   end
 
-  defp influencer_subscriber_token_id(wallet) do
-    # Deterministic positive Key number >= 2 so Genesis Key #1 stays unique to creator.
-    2 + rem(:erlang.phash2(wallet), 999_998)
+  @doc """
+  Whether `token_id` is an issued Key number in Influencer (Leader) fleet
+  `fleet_id`: Genesis Key #1 or a persisted subscriber Key (`>= 2`).
+  """
+  @spec influencer_token_issued?(String.t(), integer()) :: boolean()
+  def influencer_token_issued?("inf_" <> _, 1), do: true
+
+  def influencer_token_issued?("inf_" <> _ = fleet_id, token_id)
+      when is_integer(token_id) and token_id >= 2 do
+    case InfluencerSubscriberKey.influencer_subscriber_key_by_token(
+           fleet_id,
+           token_id,
+           actor: %SystemActor{}
+         ) do
+      {:ok, %InfluencerSubscriberKey{}} -> true
+      _ -> false
+    end
+  end
+
+  def influencer_token_issued?(_fleet_id, _token_id), do: false
+
+  defp influencer_subscriber_token_id(fleet_id, wallet) do
+    case InfluencerSubscriberKey.influencer_subscriber_key_by_wallet(
+           fleet_id,
+           wallet,
+           actor: %SystemActor{}
+         ) do
+      {:ok, %InfluencerSubscriberKey{token_id: token_id}} ->
+        token_id
+
+      {:ok, nil} ->
+        if Regents.read_only?() do
+          nil
+        else
+          allocate_influencer_subscriber_token_id(fleet_id, wallet)
+        end
+
+      _ ->
+        nil
+    end
+  end
+
+  defp allocate_influencer_subscriber_token_id(fleet_id, wallet) do
+    if read_only_transaction?() do
+      # Inside a READ ONLY snapshot transaction (e.g. Graph.in_snapshot/1),
+      # perform the one-time immutable assignment on a separate pooled connection
+      # so the caller's read-only transaction is never aborted.
+      Task.async(fn -> do_allocate_influencer_subscriber_token_id(fleet_id, wallet) end)
+      |> Task.await(5_000)
+      |> unwrap_allocated_token_id()
+    else
+      do_allocate_influencer_subscriber_token_id(fleet_id, wallet)
+      |> unwrap_allocated_token_id()
+    end
+  end
+
+  defp unwrap_allocated_token_id({:ok, token_id}) when is_integer(token_id) and token_id >= 2,
+    do: token_id
+
+  defp unwrap_allocated_token_id(_), do: nil
+
+  defp read_only_transaction? do
+    if Regents.Repo.in_transaction?() do
+      case Regents.Repo.query("SELECT current_setting('transaction_read_only')", []) do
+        {:ok, %{rows: [["on"]]}} -> true
+        _ -> false
+      end
+    else
+      false
+    end
+  end
+
+  defp do_allocate_influencer_subscriber_token_id(fleet_id, wallet) do
+    Regents.Repo.transaction(fn ->
+      <<lock_key::signed-64, _::binary>> =
+        :crypto.hash(:sha256, "keyfleet:inf_sub_key:" <> fleet_id)
+
+      Regents.Repo.query!("SELECT pg_advisory_xact_lock($1::bigint)", [lock_key])
+
+      case InfluencerSubscriberKey.influencer_subscriber_key_by_wallet(
+             fleet_id,
+             wallet,
+             actor: %SystemActor{}
+           ) do
+        {:ok, %InfluencerSubscriberKey{token_id: existing}} ->
+          existing
+
+        {:ok, nil} ->
+          %{rows: [[max_id]]} =
+            Regents.Repo.query!(
+              "SELECT COALESCE(MAX(token_id), 1)::bigint FROM keyfleet_app.influencer_subscriber_keys WHERE fleet_id = $1",
+              [fleet_id]
+            )
+
+          next_id = Kernel.max(max_id + 1, 2)
+
+          case InfluencerSubscriberKey.assign_influencer_subscriber_key(
+                 %{fleet_id: fleet_id, wallet: wallet, token_id: next_id},
+                 actor: %SystemActor{}
+               ) do
+            {:ok, %InfluencerSubscriberKey{token_id: assigned}} -> assigned
+            {:error, reason} -> Regents.Repo.rollback(reason)
+          end
+
+        {:error, reason} ->
+          Regents.Repo.rollback(reason)
+      end
+    end)
   end
 
   # Its own Key, then the Key its person put it on, then a shard, then its

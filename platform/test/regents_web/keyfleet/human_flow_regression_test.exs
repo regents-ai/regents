@@ -23,8 +23,8 @@ defmodule RegentsWeb.Keyfleet.HumanFlowRegressionTest do
     end
   end
 
-  test "IssuedKey validation permits Key 1 on Personal Fleets and Keys 1..999_999 on Influencer Fleets" do
-    for {fleet_id, token_id} <- [{"pf_demo", 1}, {"inf_creator", 1}, {"inf_creator", 42_000}] do
+  test "IssuedKey validation permits Key 1 on Personal and Influencer Fleets and refuses unissued Keys" do
+    for {fleet_id, token_id} <- [{"pf_demo", 1}, {"inf_creator", 1}] do
       changeset =
         Ash.Changeset.for_create(
           Regents.Keyfleet.Rooms.Mute,
@@ -36,15 +36,17 @@ defmodule RegentsWeb.Keyfleet.HumanFlowRegressionTest do
       assert :ok == IssuedKey.validate(changeset, [], %{})
     end
 
-    bad_personal =
-      Ash.Changeset.for_create(
-        Regents.Keyfleet.Rooms.Mute,
-        :mute,
-        %{fleet_id: "pf_demo", token_id: 2},
-        actor: %Human{human_account_id: 10, wallet_addresses: []}
-      )
+    for {fleet_id, token_id} <- [{"pf_demo", 2}, {"inf_creator", 42_000}] do
+      bad =
+        Ash.Changeset.for_create(
+          Regents.Keyfleet.Rooms.Mute,
+          :mute,
+          %{fleet_id: fleet_id, token_id: token_id},
+          actor: %Human{human_account_id: 10, wallet_addresses: []}
+        )
 
-    assert {:error, _} = IssuedKey.validate(bad_personal, [], %{})
+      assert {:error, _} = IssuedKey.validate(bad, [], %{})
+    end
   end
 
   test "Keys.held_summary/3 recognizes Personal Fleet owners even without a linked wallet" do
