@@ -59,30 +59,48 @@ defmodule RegentsWeb.MarketingGithubLinksTest do
 
   test "every regents.sh/* marketing page includes the proper top-bar and footer GitHub link" do
     cases = [
-      {"/", "https://github.com/regents-ai/regents", ".bar__gh", 10},
-      {"/keyfleet", "https://github.com/regents-ai/regents", ".bar__gh", 11},
-      {"/patchbay", "https://github.com/regents-ai/regents", ".bar__gh", 12},
-      {"/autolaunch", "https://github.com/regents-ai/regents", ".bar__gh", 13},
-      {"/ios", "https://github.com/regents-ai/regents", ".bar__gh", 14},
-      {"/techtree", "https://github.com/regents-ai/uplift-factory", ".bar__gh", 15},
-      {"/cloak", "https://github.com/regents-ai/cloak", ".cloak-bar-gh", 16},
-      {"/cloak/download", "https://github.com/regents-ai/cloak", ".cloak-bar-gh", 17},
-      {"/cloak/download/mac", "https://github.com/regents-ai/cloak", ".cloak-bar-gh", 18},
-      {"/cloak/install", "https://github.com/regents-ai/cloak", ".cloak-bar-gh", 19}
+      {"/", "https://github.com/regents-ai", "https://github.com/regents-ai/regents", ".bar__gh",
+       10},
+      {"/keyfleet", "https://github.com/regents-ai", "https://github.com/regents-ai/regents",
+       ".bar__gh", 11},
+      {"/patchbay", "https://github.com/regents-ai", "https://github.com/regents-ai/regents",
+       ".bar__gh", 12},
+      {"/autolaunch", "https://github.com/regents-ai", "https://github.com/regents-ai/regents",
+       ".bar__gh", 13},
+      {"/ios", "https://github.com/regents-ai", "https://github.com/regents-ai/regents",
+       ".bar__gh", 14},
+      {"/techtree", "https://github.com/regents-ai",
+       "https://github.com/regents-ai/uplift-factory", ".bar__gh", 15},
+      {"/cloak", "https://github.com/regents-ai/cloak", "https://github.com/regents-ai/cloak",
+       ".cloak-bar-gh", 16},
+      {"/cloak/download", "https://github.com/regents-ai/cloak",
+       "https://github.com/regents-ai/cloak", ".cloak-bar-gh", 17},
+      {"/cloak/download/mac", "https://github.com/regents-ai/cloak",
+       "https://github.com/regents-ai/cloak", ".cloak-bar-gh", 18},
+      {"/cloak/install", "https://github.com/regents-ai/cloak",
+       "https://github.com/regents-ai/cloak", ".cloak-bar-gh", 19}
     ]
 
-    for {path, expected_url, bar_selector, octet} <- cases do
+    for {path, expected_bar_url, expected_footer_url, bar_selector, octet} <- cases do
       html = get_html(path, octet)
       {:ok, doc} = Floki.parse_document(html)
 
       bar_links = Floki.find(doc, "header.bar #{bar_selector}")
-      assert Floki.attribute(bar_links, "href") == [expected_url],
-             "expected #{bar_selector} on #{path} to link to #{expected_url}"
+
+      assert Floki.attribute(bar_links, "href") == [expected_bar_url],
+             "expected #{bar_selector} on #{path} to link to #{expected_bar_url}"
 
       footer_links = Floki.find(doc, "footer.footer .footer__icons a")
-      assert expected_url in Floki.attribute(footer_links, "href"),
-             "expected footer on #{path} to link to #{expected_url}"
+
+      assert expected_footer_url in Floki.attribute(footer_links, "href"),
+             "expected footer on #{path} to link to #{expected_footer_url}"
     end
+
+    home_html = get_html("/", 23)
+    {:ok, home_doc} = Floki.parse_document(home_html)
+    github_symbol = Floki.find(home_doc, "symbol#icon-github")
+    assert Floki.attribute(github_symbol, "fill") == ["currentColor"]
+    assert Floki.attribute(github_symbol, "stroke") == []
   end
 
   test "/autolaunch and /patchbay marketing pages link Source on GitHub to /regents" do
