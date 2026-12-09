@@ -28,8 +28,8 @@ defmodule Regents.Patchbay.Security.AuthorityInventory do
   @safe_threshold_selector "0xe75235b8"
   @safe_modules_selector "0xcc2f8452"
   @ownable_owner_selector "0x8da5cb5b"
-  @safe_guard_slot "0x4a204f620c8c5ccdca3fd54d003badd85ba500436a431f0cbda4f558c93c34c7"
-  @safe_fallback_slot "0x6c9a6c4a39284e37ed1cf53d337577d14212a4870fb976a4366c693b939918d4"
+  @safe_guard_slot "0x4a204f620c8c5ccdca3fd54d003badd85ba500436a431f0cbda4f558c93c34c8"
+  @safe_fallback_slot "0x6c9a6c4a39284e37ed1cf53d337577d14212a4870fb976a4366c693b939918d5"
   @eip1967_admin_slot "0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103"
   @eip1967_impl_slot "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc"
 
@@ -616,10 +616,12 @@ defmodule Regents.Patchbay.Security.AuthorityInventory do
 
   defp decode_modules_array(_bytes), do: :error
 
+  defp decode_n_addresses(_tail, 0), do: {:ok, []}
+
   defp decode_n_addresses(tail, count)
-       when count >= 0 and count <= 128 and byte_size(tail) >= count * 32 do
+       when count > 0 and count <= 128 and byte_size(tail) >= count * 32 do
     addresses =
-      for i <- 0..(count - 1), count > 0 do
+      for i <- 0..(count - 1)//1 do
         raw = :binary.part(tail, i * 32 + 12, 20)
         "0x" <> Base.encode16(raw, case: :lower)
       end

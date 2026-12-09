@@ -52,6 +52,9 @@ defmodule Regents.Autolaunch.TreasurySecurity do
     unsupported: "unsupported"
   }
 
+  @doc false
+  def storage_slots, do: %{guard: @guard_slot, fallback_handler: @fallback_slot}
+
   def observe(addr, evidence, actor) do
     with :ok <- authorized_actor(actor),
          {:ok, addr} <- Address.normalize(addr),
