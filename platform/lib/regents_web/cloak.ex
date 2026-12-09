@@ -7,8 +7,19 @@ defmodule RegentsWeb.Cloak do
   this single source of truth.
   """
   use Boundary,
-    deps: [Regents.Cloak, RegentsWeb],
-    exports: [CloakLive, Guides, GuidesLive, GuidesController]
+    deps: [Regents, Regents.Cloak, RegentsWeb],
+    exports: [
+      AccountController,
+      Auth,
+      CloakLive,
+      DeviceLinkController,
+      DeviceLinkLive,
+      DirectoryController,
+      Guides,
+      GuidesController,
+      GuidesLive,
+      InboxController
+    ]
 
   # The heading's two lines (the second is set smaller) and the subtitle: change their words here.
   # The subtitle's first sentence is also the page's description in `RegentsWeb.PublicDocuments`;

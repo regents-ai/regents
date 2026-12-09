@@ -156,6 +156,12 @@ defmodule RegentsWeb.Router do
     plug RegentsWeb.Plugs.LaunchGate
   end
 
+  pipeline :cloak_api do
+    plug :accepts, ["json"]
+    plug RegentsWeb.Plugs.LaunchGate
+    plug RegentsWeb.Plugs.ReadOnly
+  end
+
   pipeline :public_sse do
     plug RegentsWeb.Plugs.LaunchGate
   end
@@ -759,6 +765,24 @@ defmodule RegentsWeb.Router do
     post "/mobile/qr-auth/confirm", RegentsWeb.Account.MobileAccountController, :confirm_challenge
   end
 
+  # Cloak Trio identity, device-link, directory, presence, and unified inbox endpoints.
+  scope "/api/v1/cloak", RegentsWeb.Cloak do
+    pipe_through :cloak_api
+
+    post "/device-link/start", DeviceLinkController, :start
+    post "/device-link/poll", DeviceLinkController, :poll
+    post "/device-link/revoke", DeviceLinkController, :revoke
+    get "/device-link/:link_id", DeviceLinkController, :show
+    post "/device-link/:link_id/decision", DeviceLinkController, :decision
+    get "/account/summary", AccountController, :summary
+    post "/presence", AccountController, :presence
+    get "/directory", DirectoryController, :index
+    post "/directory/machines/:machine_id/pass", DirectoryController, :mint_pass
+    get "/inbox", InboxController, :index
+    post "/inbox", InboxController, :create
+    post "/inbox/:id/ack", InboxController, :ack
+  end
+
   # The person's own shared profile (RegentIdentity.HTTP), for its owner.
   scope "/api/v1" do
     pipe_through [:api, :read_only, :profile_owner]
@@ -1187,6 +1211,16 @@ defmodule RegentsWeb.Router do
       live "/redeem/gallery", ShellLive, :redeem_gallery
       live "/siwa", ShellLive, :siwa
       live "/admin/articles", ShellLive, :articles_admin
+    end
+
+    live_session :cloak_device_link,
+      session: {RegentsWeb.Live.Session, :render_context, []},
+      on_mount: [
+        RegentsWeb.Live.LaunchGateHook,
+        {RegentsWeb.Live.Session, :load_human},
+        {RegentsWeb.Layouts, :page}
+      ] do
+      live "/device-link/:link_id", Cloak.DeviceLinkLive, :show
     end
   end
 

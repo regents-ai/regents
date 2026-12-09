@@ -739,7 +739,10 @@ config :regents, :limits,
   # Permissionless Post-Math formal proof submissions across HTTP, LiveView and MCP.
   techtree_formal_proof_submits: [limit: 30, window_seconds: 60],
   # Call-less x402 v2 Skill Uplift order submissions per client address.
-  techtree_skills_x402: [limit: 30, window_seconds: 60]
+  techtree_skills_x402: [limit: 30, window_seconds: 60],
+  # Unauthenticated Cloak desktop device-link start & poll budgets per client address.
+  cloak_device_link_start: [limit: 30, window_seconds: 60],
+  cloak_device_link_poll: [limit: 120, window_seconds: 60]
 
 # Patchbay domain configuration (OpenRouter, AnswerWatch, Offers, Incidents, WalletBench, Assist).
 config :regents, :openrouter,

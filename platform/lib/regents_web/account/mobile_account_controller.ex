@@ -13,6 +13,8 @@ defmodule RegentsWeb.Account.MobileAccountController do
   alias Regents.Account.Accounts
   alias Regents.Account.Accounts.MobileQrChallenge
   alias Regents.Account.Actors.{Human, System}
+  alias Regents.Cloak
+  alias Regents.Cloak.LinkedDevice
   alias Regents.Keyfleet.{Fleets, Keys}
   alias RegentsWeb.Account.PrivyPair
 
@@ -27,12 +29,17 @@ defmodule RegentsWeb.Account.MobileAccountController do
   }
 
   def show(conn, _params) do
-    with_verified_human(conn, fn conn, human ->
+    with_verified_human(conn, fn conn, human, session ->
       keyfleet_key = read_primary_keyfleet_key(human)
 
       case Accounts.read_mobile_account_summary(keyfleet_key, actor: human) do
         {:ok, summary} ->
-          json(conn, %{account: summary})
+          enriched =
+            summary
+            |> tag_embedded_wallet(session)
+            |> Map.put(:pairedDevices, read_paired_devices(human))
+
+          json(conn, %{account: enriched})
 
         {:error, %{class: :forbidden}} ->
           error(conn, "forbidden")
@@ -44,7 +51,7 @@ defmodule RegentsWeb.Account.MobileAccountController do
   end
 
   def create_challenge(conn, params) do
-    with_verified_human(conn, fn conn, human ->
+    with_verified_human(conn, fn conn, human, _session ->
       with {:ok, target} <- parse_target(params["target"]),
            {:ok, origin} <- parse_origin(params["origin"]),
            {:ok, extra_attrs} <- parse_issue_attrs(params) do
@@ -74,7 +81,7 @@ defmodule RegentsWeb.Account.MobileAccountController do
   end
 
   def show_challenge(conn, %{"challenge_id" => challenge_id}) do
-    with_verified_human(conn, fn conn, human ->
+    with_verified_human(conn, fn conn, human, _session ->
       case Accounts.get_mobile_qr_challenge(challenge_id, actor: human) do
         {:ok, %MobileQrChallenge{} = challenge} ->
           json(conn, %{challenge: MobileQrChallenge.present(challenge)})
@@ -92,7 +99,7 @@ defmodule RegentsWeb.Account.MobileAccountController do
   end
 
   def confirm_challenge(conn, params) do
-    with_verified_human(conn, fn conn, human ->
+    with_verified_human(conn, fn conn, human, _session ->
       with {:ok, challenge_id} <- parse_challenge_id(params["challengeId"]),
            {:ok, decision} <- parse_decision(params["decision"]),
            {:ok, biometric_verified} <- parse_boolean(params["biometricVerified"]),
@@ -189,8 +196,8 @@ defmodule RegentsWeb.Account.MobileAccountController do
 
     case PrivyPair.verify(conn) do
       {:ok, session} ->
-        case resolve_human(session.privy_user_id) do
-          {:ok, %Human{} = human} -> fun.(conn, human)
+        case resolve_human(session) do
+          {:ok, %Human{} = human} -> fun.(conn, human, session)
           {:error, :not_found} -> error(conn, "account_not_found")
           {:error, :unavailable} -> error(conn, "account_unavailable")
         end
@@ -203,15 +210,61 @@ defmodule RegentsWeb.Account.MobileAccountController do
     end
   end
 
-  defp resolve_human(privy_user_id) do
-    case Accounts.get_by_privy_did(privy_user_id, actor: %System{}) do
-      {:ok, %{} = account} -> {:ok, Human.for_account(account)}
-      {:ok, nil} -> {:error, :not_found}
-      {:error, _reason} -> {:error, :unavailable}
+  defp resolve_human(%{privy_user_id: privy_user_id} = session) do
+    sys = %System{}
+
+    case Accounts.get_by_privy_did(privy_user_id, actor: sys) do
+      {:ok, %{} = account} ->
+        {:ok, Human.for_account(account)}
+
+      {:ok, nil} ->
+        resolve_human_by_wallets(Map.get(session, :wallet_addresses, []), sys)
+
+      {:error, _reason} ->
+        {:error, :unavailable}
     end
-  rescue
-    _ -> {:error, :unavailable}
   end
+
+  defp resolve_human_by_wallets(wallets, sys) when is_list(wallets) do
+    cleaned = Enum.filter(wallets, &(is_binary(&1) and &1 != ""))
+
+    if cleaned == [] do
+      {:error, :not_found}
+    else
+      case Accounts.accounts_holding_wallets(cleaned, actor: sys) do
+        {:ok, [account]} -> {:ok, Human.for_account(account)}
+        {:ok, _none_or_many} -> {:error, :not_found}
+        {:error, _reason} -> {:error, :unavailable}
+      end
+    end
+  end
+
+  defp resolve_human_by_wallets(_wallets, _sys), do: {:error, :not_found}
+
+  defp read_paired_devices(%Human{} = human) do
+    case Cloak.list_linked_devices_for_human(actor: human) do
+      {:ok, devices} -> Enum.map(devices, &LinkedDevice.present_mobile_paired/1)
+      {:error, _reason} -> []
+    end
+  end
+
+  defp tag_embedded_wallet(summary, %{embedded_wallet_address: embedded})
+       when is_binary(embedded) and embedded != "" do
+    downcased = String.downcase(embedded)
+
+    wallets =
+      Enum.map(summary.linkedWallets, fn wallet ->
+        if String.downcase(wallet.address) == downcased and not wallet.isPrimary do
+          %{wallet | kind: "embedded", label: "Embedded Wallet"}
+        else
+          wallet
+        end
+      end)
+
+    %{summary | linkedWallets: wallets}
+  end
+
+  defp tag_embedded_wallet(summary, _session), do: summary
 
   defp read_primary_keyfleet_key(%Human{wallet_addresses: []}), do: nil
 
