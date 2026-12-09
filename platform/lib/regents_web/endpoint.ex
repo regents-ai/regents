@@ -248,10 +248,8 @@ defmodule RegentsWeb.Endpoint do
   defp limit_rate(
          %Plug.Conn{method: "POST", path_info: ["api", "agents", "v1", "pair"]} = conn,
          _opts
-       ) do
-    conn = RegentAgentAccess.RateLimit.call(conn, rate_limit("default", 120))
-    if conn.halted, do: conn, else: RegentsWeb.Plugs.McpAgent.limit_pair(conn)
-  end
+       ),
+       do: RegentAgentAccess.RateLimit.call(conn, rate_limit("default", 120))
 
   defp limit_rate(%Plug.Conn{method: "POST", path_info: [path]} = conn, _opts)
        when path in ["visit-log", "ask"],

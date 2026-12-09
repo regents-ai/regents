@@ -127,7 +127,29 @@ defmodule RegentsWeb.McpInputCheck do
     invalid("The Techtree tool received invalid input.", detail)
   end
 
-  defp refusal(%{domain: domain, action: %{name: action}}, args) do
+  defp refusal(
+         %{
+           resource: RegentsWeb.AgentTools.Account,
+           action: %{name: :pair, arguments: fields}
+         } = tool,
+         %{"input" => %{"code" => code, "name" => name, "harness" => harness} = input} = args
+       )
+       when map_size(args) == 1 and is_binary(code) and is_binary(name) and is_binary(harness) do
+    if valid_fields?(input, fields, false) and
+         match?({:error, :harness_unknown}, RegentAgents.HTTP.pair_harness(harness)) do
+      {_status, message, hint} = RegentAgents.HTTP.error_details("harness_unknown")
+      Jason.encode!(%{error: %{code: "harness_unknown", message: message, hint: hint}})
+    else
+      default_refusal(tool, args)
+    end
+  end
+
+  defp refusal(%{domain: domain, action: %{name: action}} = tool, args) do
+    _ = {domain, action}
+    default_refusal(tool, args)
+  end
+
+  defp default_refusal(%{domain: domain, action: %{name: action}}, args) do
     product =
       case domain do
         Patchbay.AgentTools -> "Patchbay"

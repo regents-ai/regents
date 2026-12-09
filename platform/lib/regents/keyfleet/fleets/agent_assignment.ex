@@ -41,6 +41,7 @@ defmodule Regents.Keyfleet.Fleets.AgentAssignment do
     custom_indexes do
       index(["fleet_id", "role_group"], name: "fleet_agent_assignments_fleet_role_index")
       index(["owner_human_account_id"], name: "fleet_agent_assignments_owner_index")
+      index(["onboarding_pass_id"], name: "fleet_agent_assignments_pass_index")
     end
   end
 
@@ -194,6 +195,12 @@ defmodule Regents.Keyfleet.Fleets.AgentAssignment do
       prepare build(sort: [updated_at: :desc])
     end
 
+    read :for_onboarding_pass do
+      argument :onboarding_pass_id, :uuid, allow_nil?: false
+      filter expr(onboarding_pass_id == ^arg(:onboarding_pass_id))
+      prepare build(sort: [inserted_at: :desc])
+    end
+
     read :by_fleet_agent do
       get? true
       argument :fleet_id, :string, allow_nil?: false
@@ -207,7 +214,7 @@ defmodule Regents.Keyfleet.Fleets.AgentAssignment do
       authorize_if always()
     end
 
-    policy action([:read, :for_fleet, :for_owner, :by_fleet_agent, :update, :destroy]) do
+    policy action([:read, :for_fleet, :for_owner, :for_onboarding_pass, :by_fleet_agent, :update, :destroy]) do
       authorize_if expr(owner_human_account_id == ^actor(:human_account_id))
     end
 
@@ -222,6 +229,7 @@ defmodule Regents.Keyfleet.Fleets.AgentAssignment do
   code_interface do
     define :list_agent_assignments_for_fleet, action: :for_fleet, args: [:fleet_id]
     define :list_agent_assignments_for_owner, action: :for_owner, args: [:owner_human_account_id]
+    define :list_agent_assignments_for_pass, action: :for_onboarding_pass, args: [:onboarding_pass_id]
 
     define :get_agent_assignment,
       action: :by_fleet_agent,

@@ -5,10 +5,16 @@ defmodule Regents.Keyfleet.PersonalOnboardingTest do
   alias Regents.Account.Actors.{Agent, Human}
   alias Regents.Keyfleet.{Fleets, Onboarding}
   alias Regents.Keyfleet.Fleets.{OnboardingPass, PersonalAgentCatalog}
+  alias Regents.Keyfleet.Onboarding.Guard
   alias Regents.Test.GoldenPathDB
   alias RegentsWeb.Keyfleet.AgentTools.Trading.Answer, as: TradingAnswer
   alias RegentsWeb.Keyfleet.Plugs.AgentRequest
   alias RegentsWeb.McpConnectors
+
+  setup do
+    Guard.reset!()
+    :ok
+  end
 
   setup_all do
     GoldenPathDB.ensure_started!()
@@ -98,11 +104,11 @@ defmodule Regents.Keyfleet.PersonalOnboardingTest do
         assert paired_2.wallet == wallet_2
         assert paired_2.harness == :other
 
-        # Pass now at capacity (2/2) -> 3rd distinct wallet is strictly refused!
+        # Pass now at capacity (2/2) -> 3rd distinct wallet is strictly refused with :pass_exhausted!
         wallet_3 = GoldenPathDB.unique_wallet("33")
         siwa_3 = %RegentAgents.Agent{wallet: wallet_3, chain_id: 8453}
 
-        assert {:error, :invalid_onboarding_pass} =
+        assert {:error, :pass_exhausted} =
                  Onboarding.redeem_pass(code, "Overflow Agent", "poke", siwa_3, %{})
 
         # Verify roster strictly lists ONLY real SIWA-paired agents with enriched metadata.
@@ -147,11 +153,11 @@ defmodule Regents.Keyfleet.PersonalOnboardingTest do
         assert {:error, :already_paired_other_person} =
                  Onboarding.redeem_pass(code_2, "Hijack Attempt", "town", foreign_siwa)
 
-        # 1-click revoke immediately blocks new redemptions while keeping paired_1 & paired_2 alive.
-        assert {:ok, revoked} = Fleets.revoke_onboarding_pass(refreshed_pass_2, actor: owner)
+        # 1-click revoke immediately blocks new redemptions with :pass_revoked while keeping paired_1 & paired_2 alive.
+        assert {:ok, revoked} = Onboarding.revoke_pass(owner, refreshed_pass_2)
         refute OnboardingPass.active?(revoked)
 
-        assert {:error, :invalid_onboarding_pass} =
+        assert {:error, :pass_revoked} =
                  Onboarding.redeem_pass(code_2, "Post Revoke", "poke", siwa_3)
 
         assert length(Onboarding.roster_for_owner(owner, fleet.id)) == 2
@@ -352,6 +358,202 @@ defmodule Regents.Keyfleet.PersonalOnboardingTest do
         |> RegentAgents.HTTP.call([])
 
       assert ok_shape_conn.status == 401
+    end
+
+    test "maps every pass error atom to a specific HTTP status and recovery hint" do
+      assert {410, _, _} = RegentAgents.HTTP.error_details(RegentAgents.HTTP.pair_refusal(:pass_expired))
+      assert {410, _, _} = RegentAgents.HTTP.error_details(RegentAgents.HTTP.pair_refusal(:pass_revoked))
+      assert {409, _, _} = RegentAgents.HTTP.error_details(RegentAgents.HTTP.pair_refusal(:pass_exhausted))
+      assert {423, _, _} = RegentAgents.HTTP.error_details(RegentAgents.HTTP.pair_refusal(:pass_locked_abuse))
+      assert {429, _, _} = RegentAgents.HTTP.error_details(RegentAgents.HTTP.pair_refusal({:pass_rate_limited, 12}))
+      assert {409, _, _} = RegentAgents.HTTP.error_details(RegentAgents.HTTP.pair_refusal(:already_paired_other_person))
+      assert {400, _, _} = RegentAgents.HTTP.error_details(RegentAgents.HTTP.pair_refusal(:invalid_onboarding_pass))
+    end
+  end
+
+  describe "Late codes, retries, multiple passes, spam limits, and 1M-follower viral-leak defense" do
+    test "late expired pass returns :pass_expired for fresh agents while allowing idempotent same-wallet retry within grace window" do
+      GoldenPathDB.in_rollback(fn ->
+        owner_account = GoldenPathDB.seed_human_account()
+        owner = Human.for_account(owner_account)
+        fleet = Fleets.create_personal_fleet!(%{name: "Late Code Fleet"}, actor: owner)
+
+        {:ok, %OnboardingPass.Issued{pass: pass, code: code}} =
+          Fleets.issue_onboarding_pass(%{fleet_id: fleet.id, max_uses: 1}, actor: owner)
+
+        wallet_1 = GoldenPathDB.unique_wallet("d1")
+        siwa_1 = %RegentAgents.Agent{wallet: wallet_1, chain_id: 8453}
+        assert {:ok, paired_1} = Onboarding.redeem_pass(code, "First Agent", "claude_code", siwa_1)
+
+        # Even though pass is now at 1/1 capacity, retrying with the SAME wallet succeeds idempotently!
+        assert {:ok, %PairedAgent{id: retry_id}} =
+                 Onboarding.redeem_pass(code, "First Agent", "claude_code", siwa_1)
+
+        assert retry_id == paired_1.id
+
+        # Simulate pass expiring 2 minutes ago (within 10m late-retry grace for already-paired wallet_1)
+        expired_2m = DateTime.add(DateTime.utc_now(), -120, :second)
+
+        Ecto.Adapters.SQL.query!(
+          Regents.Repo,
+          "UPDATE keyfleet_app.fleet_onboarding_passes SET expires_at = $1 WHERE id = $2",
+          [expired_2m, Ecto.UUID.dump!(pass.id)]
+        )
+
+        # Already-paired wallet_1 retry still succeeds idempotently within grace window
+        assert {:ok, %PairedAgent{id: ^retry_id}} =
+                 Onboarding.redeem_pass(code, "First Agent", "claude_code", siwa_1)
+
+        # Fresh wallet_2 attempting the late expired pass gets explicit :pass_expired
+        wallet_2 = GoldenPathDB.unique_wallet("d2")
+        siwa_2 = %RegentAgents.Agent{wallet: wallet_2, chain_id: 8453}
+
+        assert {:error, :pass_expired} =
+                 Onboarding.redeem_pass(code, "Late Agent", "codex", siwa_2)
+      end)
+    end
+
+    test "multiple codes cap active passes at 3, update unused capacity in-place, and enforce per-owner anti-spam issuance budget" do
+      GoldenPathDB.in_rollback(fn ->
+        owner_account = GoldenPathDB.seed_human_account()
+        owner = Human.for_account(owner_account)
+        fleet = Fleets.create_personal_fleet!(%{name: "Multi Pass Fleet"}, actor: owner)
+
+        # 1. Unused pass updates capacity in-place without minting a second pass
+        {:ok, %OnboardingPass.Issued{pass: p1}} =
+          Fleets.issue_onboarding_pass(%{fleet_id: fleet.id, max_uses: 10}, actor: owner)
+
+        assert {:updated, updated} = Onboarding.set_pass_capacity(owner, fleet, p1, 50)
+        assert updated.id == p1.id
+        assert updated.max_uses == 50
+
+        # 2. Issuing 3 more passes auto-revokes the oldest so at most 3 remain active
+        {:ok, %OnboardingPass.Issued{pass: _p2}} =
+          Fleets.issue_onboarding_pass(%{fleet_id: fleet.id, max_uses: 25}, actor: owner)
+
+        {:ok, %OnboardingPass.Issued{pass: _p3}} =
+          Fleets.issue_onboarding_pass(%{fleet_id: fleet.id, max_uses: 25}, actor: owner)
+
+        {:ok, %OnboardingPass.Issued{pass: _p4}} =
+          Fleets.issue_onboarding_pass(%{fleet_id: fleet.id, max_uses: 25}, actor: owner)
+
+        {:ok, all_passes} = Fleets.list_onboarding_passes(fleet.id, actor: owner)
+        active_passes = Enum.filter(all_passes, &OnboardingPass.active?/1)
+        assert length(active_passes) == OnboardingPass.max_active_per_fleet()
+
+        {:ok, p1_reloaded} = Fleets.get_onboarding_pass(p1.id, actor: owner)
+        refute OnboardingPass.active?(p1_reloaded)
+
+        # 3. Revoke all active clears all 3 remaining active passes
+        assert {:ok, 3} = Onboarding.revoke_all_passes(owner, fleet.id)
+
+        # 4. Spamming past the 8/10m per-owner budget is rate-limited cleanly
+        for _ <- 1..4 do
+          assert {:ok, _} =
+                   Fleets.issue_onboarding_pass(%{fleet_id: fleet.id, max_uses: 10}, actor: owner)
+        end
+
+        assert {:error, err} =
+                 Fleets.issue_onboarding_pass(%{fleet_id: fleet.id, max_uses: 10}, actor: owner)
+
+        assert Exception.message(err) =~ "Too many onboarding passes created recently"
+      end)
+    end
+
+    test "1M-follower viral leak trips multi-IP circuit breaker, caches lock in ETS, and 1-click quarantine unpairs only leaked agents" do
+      GoldenPathDB.in_rollback(fn ->
+        owner_account = GoldenPathDB.seed_human_account()
+        owner = Human.for_account(owner_account)
+        fleet = Fleets.create_personal_fleet!(%{name: "Leak Defense Fleet"}, actor: owner)
+
+        # Pre-existing legitimate agent enrolled with private pass A
+        {:ok, %OnboardingPass.Issued{code: private_code}} =
+          Fleets.issue_onboarding_pass(%{fleet_id: fleet.id, max_uses: 10}, actor: owner)
+
+        legit_siwa = %RegentAgents.Agent{wallet: GoldenPathDB.unique_wallet("e0"), chain_id: 8453}
+
+        assert {:ok, legit_agent} =
+                 Onboarding.redeem_pass(private_code, "My Main Claude", "claude_code", legit_siwa, %{
+                   "client_tag" => "owner_laptop_ip"
+                 })
+
+        # Owner accidentally leaks pass B to 1M followers
+        {:ok, %OnboardingPass.Issued{pass: leaked_pass, code: leaked_code}} =
+          Fleets.issue_onboarding_pass(%{fleet_id: fleet.id, max_uses: 100}, actor: owner)
+
+        # First 5 distinct follower IPs sneak in before threshold (6) trips
+        for idx <- 1..5 do
+          hex = Integer.to_string(idx) |> String.pad_leading(2, "0")
+          siwa = %RegentAgents.Agent{wallet: GoldenPathDB.unique_wallet("f" <> String.slice(hex, -1, 1)), chain_id: 8453}
+
+          assert {:ok, _} =
+                   Onboarding.redeem_pass(leaked_code, "Follower #{idx}", "other", siwa, %{
+                     "client_tag" => "follower_ip_#{idx}"
+                   })
+        end
+
+        # 6th distinct IP immediately trips the multi-IP abuse circuit breaker!
+        siwa_6 = %RegentAgents.Agent{wallet: GoldenPathDB.unique_wallet("f6"), chain_id: 8453}
+
+        assert {:error, :pass_locked_abuse} =
+                 Onboarding.redeem_pass(leaked_code, "Follower 6", "other", siwa_6, %{
+                   "client_tag" => "follower_ip_6"
+                 })
+
+        # Pass is now auto-locked in Postgres AND poisoned in ETS (followers #7..#1,000,000 hit ETS directly)
+        {:ok, locked} = Fleets.get_onboarding_pass(leaked_pass.id, actor: owner)
+        assert OnboardingPass.abuse_locked?(locked)
+        assert locked.lock_reason == "multi_ip_spike"
+        assert locked.uses_count == 5
+
+        siwa_7 = %RegentAgents.Agent{wallet: GoldenPathDB.unique_wallet("f7"), chain_id: 8453}
+
+        assert {:error, :pass_locked_abuse} =
+                 Onboarding.redeem_pass(leaked_code, "Follower 7", "other", siwa_7, %{
+                   "client_tag" => "follower_ip_7"
+                 })
+
+        # 1-click Quarantine unpairs all 5 leaked followers while keeping legit_agent untouched!
+        assert {:ok, %{unpaired_count: 5}} =
+                 Onboarding.quarantine_pass(owner, fleet.id, leaked_pass.id)
+
+        remaining = Onboarding.roster_for_owner(owner, fleet.id)
+        assert Enum.map(remaining, & &1.id) == [legit_agent.id]
+      end)
+    end
+
+    test "McpAgent.limit_pair keeps 10/min for single-use codes and allows >10 local kfp_ pass pairings from one IP" do
+      unless Process.whereis(Regents.RateLimiter), do: start_supervised!(Regents.RateLimiter)
+
+      # Single-use /api/agents/v1/pair still hits 429 on 11th request
+      single_req = %{
+        Plug.Test.conn(:post, "/api/agents/v1/pair", %{
+          "code" => "SINGLE123",
+          "name" => "A",
+          "harness" => "other"
+        })
+        | remote_ip: {198, 51, 100, 41}
+      }
+
+      for _ <- 1..10, do: refute(RegentsWeb.Plugs.McpAgent.limit_pair(single_req).halted)
+      limited = RegentsWeb.Plugs.McpAgent.limit_pair(single_req)
+      assert limited.halted and limited.status == 429
+
+      # Multi-use kfp_ pass on one laptop IP sails past 15 agents without 429
+      pass_req = %{
+        Plug.Test.conn(:post, "/api/agents/v1/pair", %{
+          "code" => "kfp_local_swarm_pass",
+          "name" => "Local Agent",
+          "harness" => "claude_code"
+        })
+        | remote_ip: {198, 51, 100, 42}
+      }
+
+      for _ <- 1..15 do
+        res = RegentsWeb.Plugs.McpAgent.limit_pair(pass_req)
+        refute res.halted
+        assert is_binary(res.private[:onboarding_client_tag])
+      end
     end
   end
 end

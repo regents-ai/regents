@@ -142,12 +142,26 @@ defmodule RegentsWeb.Plugs.McpAgent do
 
   defp admit_call(conn, spec), do: caller(conn, spec)
 
-  @doc "Shares the pairing code budget between HTTP and hosted MCP."
+  @doc """
+  Shares the pairing code budget between HTTP and hosted MCP.
+
+  Single-use codes keep the strict 10/60s per-IP budget (`"pair"`). Multi-use
+  Personal Fleet Onboarding Passes (`kfp_...`) use a dedicated 60/60s per-IP
+  budget (`"pair_pass"`) so one laptop can enroll 10–50 local agents smoothly,
+  while `Regents.Keyfleet.Onboarding.Guard` enforces 10 failures/60s per IP,
+  30 attempts/60s global per pass, ETS negative caching, and multi-IP viral-leak
+  auto-locking.
+  """
   def limit_pair(conn) do
+    conn = put_private(conn, :onboarding_client_tag, ClientAddress.tag(conn))
+
+    {policy, limit} =
+      if onboarding_pass_request?(conn), do: {"pair_pass", 60}, else: {"pair", 10}
+
     opts =
       RateLimit.init(
-        policy: "pair",
-        limit: 10,
+        policy: policy,
+        limit: limit,
         window: 60,
         admit: &RateLimiter.admit/3,
         key: &ClientAddress.key/1
@@ -155,6 +169,17 @@ defmodule RegentsWeb.Plugs.McpAgent do
 
     RateLimit.call(conn, opts)
   end
+
+  defp onboarding_pass_request?(%{body_params: params}) when is_map(params) do
+    code =
+      params["code"] ||
+        get_in(params, ["params", "arguments", "input", "code"]) ||
+        get_in(params, ["params", "arguments", "code"])
+
+    is_binary(code) and String.starts_with?(String.trim(code), "kfp_")
+  end
+
+  defp onboarding_pass_request?(_conn), do: false
 
   @doc false
   def address_key(conn) do
@@ -196,7 +221,7 @@ defmodule RegentsWeb.Plugs.McpAgent do
   defp proof_mode(:unified, %{"method" => method})
        when method in ["initialize", "notifications/initialized", "tools/list"], do: :identity
 
-  defp proof_mode(:unified, %{"method" => "tools/call", "params" => %{"name" => tool}})
+  defp proof_mode(_connector, %{"method" => "tools/call", "params" => %{"name" => tool}})
        when tool in ["regents_agent_pair", "regents_agent_whoami"], do: :identity
 
   defp proof_mode(_connector, _params), do: []

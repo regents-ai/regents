@@ -159,7 +159,10 @@ defmodule RegentsWeb.Keyfleet.Components.FleetRoster do
           <span :if={@summary.needs_attention > 0}>
             <strong>{@summary.needs_attention}</strong> needing attention
           </span>
-          <span><strong>{length(@active_surfaces)}</strong> surfaces</span>
+          <span>
+            <strong>{length(@active_surfaces)}</strong>
+            {if length(@active_surfaces) == 1, do: "surface", else: "surfaces"}
+          </span>
         </div>
         <div :if={@has_fleet and @can_manage} class="kf-activate__actions">
           <button
@@ -305,9 +308,14 @@ defmodule RegentsWeb.Keyfleet.Components.FleetRoster do
             <div class="kf-roster__identity">
               <span class="kf-roster__monogram" aria-hidden="true">{monogram(agent)}</span>
               <div class="kf-roster__name-block">
-                <h3 class="kf-roster__name"><bdi>{agent.name}</bdi></h3>
-                <p class="kf-roster__runtime">
-                  {agent.runtime_label} · {agent.surface_label}
+                <h3 class="kf-roster__name" title={display_name(agent)}>
+                  <bdi dir="auto">{display_name(agent)}</bdi>
+                </h3>
+                <p
+                  class="kf-roster__runtime"
+                  title={"#{display_runtime(agent)} · #{agent.surface_label}"}
+                >
+                  <bdi dir="auto">{display_runtime(agent)}</bdi> · {agent.surface_label}
                 </p>
               </div>
             </div>
@@ -323,7 +331,13 @@ defmodule RegentsWeb.Keyfleet.Components.FleetRoster do
             <span :if={is_nil(agent.wallet)}>Pending wallet</span>
           </p>
 
-          <p :if={agent.notes} class="kf-activate__note"><bdi>{agent.notes}</bdi></p>
+          <p
+            :if={present_text?(agent.notes)}
+            class="kf-activate__note kf-roster__notes-clamp"
+            title={agent.notes}
+          >
+            <bdi dir="auto">{agent.notes}</bdi>
+          </p>
 
           <div class="kf-roster__card-foot">
             <span class="kf-activate__badge">{agent.role_group_label}</span>
@@ -420,18 +434,28 @@ defmodule RegentsWeb.Keyfleet.Components.FleetRoster do
                     >
                       <span class="kf-roster__monogram" aria-hidden="true">{monogram(agent)}</span>
                       <span class="kf-roster__name-block">
-                        <span class="kf-roster__name"><bdi>{agent.name}</bdi></span>
-                        <span class="kf-roster__runtime">
-                          {agent.runtime_label}<span class="kf-roster__mobile-meta"> · {agent.surface_label} · {agent.role_group_label}</span>
+                        <span class="kf-roster__name" title={display_name(agent)}>
+                          <bdi dir="auto">{display_name(agent)}</bdi>
+                        </span>
+                        <span
+                          class="kf-roster__runtime"
+                          title={"#{display_runtime(agent)} · #{agent.surface_label} · #{agent.role_group_label}"}
+                        >
+                          <bdi dir="auto">{display_runtime(agent)}</bdi><span class="kf-roster__mobile-meta"> · {agent.surface_label} · {agent.role_group_label}</span>
                         </span>
                       </span>
                     </button>
                     <div :if={not @can_manage} class="kf-roster__identity">
                       <span class="kf-roster__monogram" aria-hidden="true">{monogram(agent)}</span>
                       <div class="kf-roster__name-block">
-                        <span class="kf-roster__name"><bdi>{agent.name}</bdi></span>
-                        <span class="kf-roster__runtime">
-                          {agent.runtime_label}<span class="kf-roster__mobile-meta"> · {agent.surface_label} · {agent.role_group_label}</span>
+                        <span class="kf-roster__name" title={display_name(agent)}>
+                          <bdi dir="auto">{display_name(agent)}</bdi>
+                        </span>
+                        <span
+                          class="kf-roster__runtime"
+                          title={"#{display_runtime(agent)} · #{agent.surface_label} · #{agent.role_group_label}"}
+                        >
+                          <bdi dir="auto">{display_runtime(agent)}</bdi><span class="kf-roster__mobile-meta"> · {agent.surface_label} · {agent.role_group_label}</span>
                         </span>
                       </div>
                     </div>
@@ -532,7 +556,7 @@ defmodule RegentsWeb.Keyfleet.Components.FleetRoster do
             id="fleet-roster-bulk-unpair"
             class="rg-button rg-button--quiet"
             phx-click="roster_bulk_unpair"
-            data-confirm={"Unpair #{@selected_count} selected agent(s)? They will need a new pass or code to join again."}
+            data-confirm={"Unpair #{@selected_count} selected #{if @selected_count == 1, do: "agent", else: "agents"}? They will need a new pass or code to join again."}
             data-confirm-action="Unpair selected"
           >
             <span class="rg-button__label">Unpair</span>
@@ -565,11 +589,13 @@ defmodule RegentsWeb.Keyfleet.Components.FleetRoster do
         </div>
         <aside id="fleet-roster-inspector" class="kf-roster__inspector">
           <div class="kf-roster__inspector-head">
-            <div>
+            <div class="kf-roster__inspector-title-col">
               <p class="kf-activate__kicker">
-                {@inspecting.runtime_label} · {@inspecting.surface_label}
+                <bdi dir="auto">{display_runtime(@inspecting)}</bdi> · {@inspecting.surface_label}
               </p>
-              <h3 id="fleet-roster-inspector-title"><bdi>{@inspecting.name}</bdi></h3>
+              <h3 id="fleet-roster-inspector-title">
+                <bdi dir="auto">{display_name(@inspecting)}</bdi>
+              </h3>
             </div>
             <button
               type="button"
@@ -612,7 +638,7 @@ defmodule RegentsWeb.Keyfleet.Components.FleetRoster do
             </dl>
 
             <form
-              id="fleet-roster-inspector-form"
+              id={"fleet-roster-inspector-form-#{@inspecting.id}"}
               phx-submit="roster_save_inspector"
               class="kf-form"
             >
@@ -712,7 +738,7 @@ defmodule RegentsWeb.Keyfleet.Components.FleetRoster do
                 class="rg-button rg-button--quiet"
                 phx-click="roster_unpair_agent"
                 phx-value-id={@inspecting.id}
-                data-confirm={"Unpair #{@inspecting.name}? It will need a new pass or code to pair again."}
+                data-confirm={"Unpair #{display_name(@inspecting)}? It will need a new pass or code to pair again."}
                 data-confirm-action="Unpair"
               >
                 <span class="rg-button__label">Unpair agent</span>
@@ -777,30 +803,104 @@ defmodule RegentsWeb.Keyfleet.Components.FleetRoster do
 
   defp group_agents(agents, _other), do: [{"all", "All agents", agents}]
 
+  defp display_name(agent) do
+    case String.trim(to_string(agent.name || "")) do
+      "" -> "Unnamed agent"
+      trimmed -> trimmed
+    end
+  end
+
+  defp display_runtime(agent) do
+    case String.trim(to_string(agent.runtime_label || "")) do
+      "" -> "Personal Agent"
+      trimmed -> trimmed
+    end
+  end
+
+  defp present_text?(val) when is_binary(val), do: String.trim(val) != ""
+  defp present_text?(_other), do: false
+
+  @honorific_suffixes MapSet.new(["jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v", "phd", "md"])
+
   defp monogram(agent) do
     source =
       case String.trim(to_string(agent.name || "")) do
-        "" -> to_string(agent.runtime_label || "AG")
+        "" -> display_runtime(agent)
         name -> name
       end
 
-    parts = String.split(source, ~r/[\s_-]+/, trim: true)
-
-    case parts do
-      [a, b | _] -> String.upcase(String.first(a) <> String.first(b))
-      [single] -> String.upcase(String.slice(single, 0, 2))
-      _ -> "AG"
+    case first_grapheme_emoji(source) do
+      {:emoji, grapheme} -> grapheme
+      :none -> text_initials(source)
     end
+  end
+
+  defp first_grapheme_emoji(str) do
+    case String.next_grapheme(str) do
+      {grapheme, _rest} ->
+        if Regex.match?(~r/\p{Extended_Pictographic}/u, grapheme),
+          do: {:emoji, grapheme},
+          else: :none
+
+      nil ->
+        :none
+    end
+  end
+
+  defp text_initials(source) do
+    words =
+      source
+      |> String.split(~r/[\s_-]+/u, trim: true)
+      |> Enum.map(&String.replace(&1, ~r/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/u, ""))
+      |> Enum.reject(&(&1 == ""))
+      |> drop_trailing_suffix()
+
+    case words do
+      [first, second | _] ->
+        String.upcase(String.first(first) <> String.first(second))
+
+      [single] ->
+        single |> String.graphemes() |> Enum.take(2) |> Enum.join() |> String.upcase()
+
+      [] ->
+        "AG"
+    end
+  end
+
+  defp drop_trailing_suffix([_only] = words), do: words
+
+  defp drop_trailing_suffix(words) do
+    last = words |> List.last() |> String.downcase()
+    if MapSet.member?(@honorific_suffixes, last), do: Enum.drop(words, -1), else: words
   end
 
   defp short_wallet("0x" <> rest = addr) when byte_size(rest) == 40 do
     String.slice(addr, 0, 6) <> "…" <> String.slice(addr, -4, 4)
   end
 
-  defp short_wallet(other), do: to_string(other || "—")
+  defp short_wallet(other) when is_binary(other) do
+    case String.trim(other) do
+      "" -> "—"
+      trimmed -> trimmed
+    end
+  end
+
+  defp short_wallet(_other), do: "—"
+
+  @min_sane_year 2020
+
+  defp format_last_seen(%DateTime{year: year}) when year < @min_sane_year, do: "—"
 
   defp format_last_seen(%DateTime{} = dt) do
-    RegentFormat.relative_time(dt, DateTime.utc_now())
+    now = DateTime.utc_now()
+    diff = DateTime.diff(now, dt, :second)
+
+    cond do
+      # Clamp small future clock skew instead of showing "in 2 days" for last check-in
+      diff < 60 -> "just now"
+      diff > 7 * 86_400 -> Calendar.strftime(dt, "%b %-d, %Y")
+      true -> RegentFormat.relative_time(dt, now)
+    end
   end
 
   defp format_last_seen(_other), do: "Just paired"

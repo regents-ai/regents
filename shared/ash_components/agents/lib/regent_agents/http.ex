@@ -67,6 +67,27 @@ defmodule RegentAgents.HTTP do
     "pairing_failed" =>
       {400, "The pairing code could not be used.",
        "Ask your person for a new code from Pair New Agent on their Agents page on this site. Each code works once and expires ten minutes after it was made."},
+    "invalid_onboarding_pass" =>
+      {400, "That Personal Fleet Onboarding Pass is not valid.",
+       "Check for truncation or extra whitespace in the kfp_... pass, or ask your person to click New pass on /keyfleet/personal."},
+    "pass_expired" =>
+      {410, "This Personal Fleet Onboarding Pass has expired.",
+       "Check GET /api/agents/v1/whoami first — if an earlier attempt already paired you, you are ready to go. Otherwise ask your person to click New pass on /keyfleet/personal."},
+    "pass_revoked" =>
+      {410, "This Personal Fleet Onboarding Pass was revoked.",
+       "Ask your person to issue a new pass on /keyfleet/personal if they still want to add this agent."},
+    "pass_exhausted" =>
+      {409, "This Personal Fleet Onboarding Pass has reached its agent limit.",
+       "Ask your person to increase capacity or click New pass on /keyfleet/personal."},
+    "pass_locked_abuse" =>
+      {423, "This Onboarding Pass was automatically locked after unusual traffic from multiple addresses.",
+       "Ask your person to review /keyfleet/personal, revoke or quarantine unexpected agents, and issue a fresh private pass."},
+    "pass_rate_limited" =>
+      {429, "Too many pairing attempts right now.",
+       "Wait for the Retry-After interval before retrying with backoff. Do not spam parallel retries."},
+    "already_paired_other_person" =>
+      {409, "This agent wallet is already paired with another Regents account.",
+       "Create a dedicated SIWA keypair in its own SIWA_AGENT_HOME for this agent, or ask the previous owner to unpair it first."},
     "agent_limit" =>
       {409, "This account already has 100 paired agents.",
        "Ask your person to unpair an agent on their Agents page on this site, then pair again. The same code works until it expires."},
@@ -126,15 +147,27 @@ defmodule RegentAgents.HTTP do
       {mod, fun} ->
         if valid_pass_pair_params?(params) do
           meta =
-            Map.take(params, ["surface", "role_group", "runtime_label", "capabilities", "notes"])
+            params
+            |> Map.take(["surface", "role_group", "runtime_label", "capabilities", "notes"])
+            |> maybe_put_client_tag(conn.private[:onboarding_client_tag])
 
           with {:ok, agent, conn} <- verify(conn),
                {:ok, paired} <- apply(mod, fun, [code, name, harness, agent, meta]) do
             conn |> put_status(:created) |> answer(%{data: present(paired, agent)})
           else
-            {:refused, conn} -> conn
-            {:error, :harness_unknown} -> error(conn, "harness_unknown")
-            {:error, error} -> error(conn, pair_refusal(error))
+            {:refused, conn} ->
+              conn
+
+            {:error, :harness_unknown} ->
+              error(conn, "harness_unknown")
+
+            {:error, {:pass_rate_limited, retry_after}} when is_integer(retry_after) ->
+              conn
+              |> put_resp_header("retry-after", Integer.to_string(max(retry_after, 1)))
+              |> error("pass_rate_limited")
+
+            {:error, error} ->
+              error(conn, pair_refusal(error))
           end
         else
           error(conn, "pairing_failed")
@@ -178,6 +211,11 @@ defmodule RegentAgents.HTTP do
     end)
   end
 
+  defp maybe_put_client_tag(meta, tag) when is_binary(tag) and tag != "",
+    do: Map.put(meta, "client_tag", tag)
+
+  defp maybe_put_client_tag(meta, _tag), do: meta
+
   @doc "Stable refusal code for a failed pairing action."
   def pair_refusal(%Ash.Error.Invalid{errors: [%AgentLimit{}]}), do: "agent_limit"
 
@@ -187,6 +225,14 @@ defmodule RegentAgents.HTTP do
       else: "pairing_failed"
   end
 
+  def pair_refusal(:invalid_onboarding_pass), do: "invalid_onboarding_pass"
+  def pair_refusal(:pass_expired), do: "pass_expired"
+  def pair_refusal(:pass_revoked), do: "pass_revoked"
+  def pair_refusal(:pass_exhausted), do: "pass_exhausted"
+  def pair_refusal(:pass_locked_abuse), do: "pass_locked_abuse"
+  def pair_refusal(:pass_rate_limited), do: "pass_rate_limited"
+  def pair_refusal({:pass_rate_limited, _retry_after}), do: "pass_rate_limited"
+  def pair_refusal(:already_paired_other_person), do: "already_paired_other_person"
   def pair_refusal(_error), do: "pairing_failed"
 
   # The proof is checked first; the shared plug refuses a query string. The

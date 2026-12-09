@@ -893,12 +893,16 @@ defmodule Regents.Keyfleet.Fleets do
     {:issue_onboarding_pass!, 0..2},
     {:list_onboarding_passes, 1..3},
     {:list_onboarding_passes!, 1..3},
+    {:lock_onboarding_pass_abuse, 1..3},
+    {:lock_onboarding_pass_abuse!, 1..3},
     {:record_onboarding_pass_use, 1..3},
     {:record_onboarding_pass_use!, 1..3},
     {:revoke_onboarding_pass, 1..3},
     {:revoke_onboarding_pass!, 1..3},
     {:store_onboarding_pass, 0..2},
-    {:store_onboarding_pass!, 0..2}
+    {:store_onboarding_pass!, 0..2},
+    {:update_onboarding_pass_capacity, 1..3},
+    {:update_onboarding_pass_capacity!, 1..3}
   ])
 
   delegate_interface(Regents.Keyfleet.Fleets.AgentAssignment, [
@@ -910,6 +914,8 @@ defmodule Regents.Keyfleet.Fleets do
     {:list_agent_assignments_for_fleet!, 1..3},
     {:list_agent_assignments_for_owner, 1..3},
     {:list_agent_assignments_for_owner!, 1..3},
+    {:list_agent_assignments_for_pass, 1..3},
+    {:list_agent_assignments_for_pass!, 1..3},
     {:update_agent_assignment, 1..3},
     {:update_agent_assignment!, 1..3},
     {:upsert_agent_assignment, 0..2},

@@ -70,10 +70,12 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         assembly_fleet_id: nil,
         assembly_pass: nil,
         assembly_pass_record: nil,
+        assembly_passes: [],
         assembly_transport: :auto,
         assembly_max_uses: OnboardingPass.default_max_uses(),
         assembly_show_code: false,
         assembly_baseline_ids: MapSet.new(),
+        assembly_tick_ref: nil,
         playbook_fleet_id: nil,
         seeded_sprints: %{},
         seeding_fleet_id: nil,
@@ -88,6 +90,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
       )
       |> load_fleets()
       |> load_paired_agents()
+      |> restore_pass_alerts()
 
     {:ok, assign(socket, :influencer_sim, build_influencer_sim(%{}))}
   end
@@ -145,10 +148,13 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
 
   def handle_event("close_assembly", _params, socket) do
     {:noreply,
-     assign(socket,
+     socket
+     |> cancel_assembly_tick()
+     |> assign(
        assembly_fleet_id: nil,
        assembly_pass: nil,
        assembly_pass_record: nil,
+       assembly_passes: [],
        assembly_show_code: false
      )}
   end
@@ -166,21 +172,14 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   end
 
   def handle_event("assembly_set_capacity", %{"max_uses" => raw}, socket) do
-    max_uses =
-      case Integer.parse(to_string(raw)) do
-        {val, ""} when val in [10, 25, 50, 100] -> val
-        _ -> OnboardingPass.default_max_uses()
-      end
+    max_uses = parse_pass_capacity(raw)
 
-    case assembly_fleet(socket.assigns) do
-      nil ->
+    case {ShellLive.human_actor(socket), assembly_fleet(socket.assigns)} do
+      {%Human{} = actor, %{id: _} = fleet} ->
+        {:noreply, apply_assembly_capacity(socket, actor, fleet, max_uses)}
+
+      _other ->
         {:noreply, assign(socket, :assembly_max_uses, max_uses)}
-
-      fleet ->
-        {:noreply,
-         socket
-         |> assign(:assembly_max_uses, max_uses)
-         |> issue_fresh_assembly_pass(fleet, max_uses)}
     end
   end
 
@@ -194,24 +193,93 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     end
   end
 
-  def handle_event("assembly_revoke_pass", _params, socket) do
+  def handle_event("assembly_revoke_pass", params, socket) do
     actor = ShellLive.human_actor(socket)
-    pass_record = socket.assigns.assembly_pass_record
+    pass_id = params["pass_id"] || (socket.assigns.assembly_pass_record && socket.assigns.assembly_pass_record.id)
 
     with %Human{} <- actor,
-         %OnboardingPass{} <- pass_record,
-         {:ok, revoked} <- Fleets.revoke_onboarding_pass(pass_record, actor: actor) do
+         true <- is_binary(pass_id),
+         {:ok, %OnboardingPass{} = target} <- Fleets.get_onboarding_pass(pass_id, actor: actor),
+         {:ok, revoked} <- Onboarding.revoke_pass(actor, target) do
+      current_matches? =
+        socket.assigns.assembly_pass_record && socket.assigns.assembly_pass_record.id == revoked.id
+
+      socket =
+        if current_matches? do
+          assign(socket,
+            assembly_pass_record: revoked,
+            assembly_pass: nil,
+            assembly_show_code: false
+          )
+        else
+          socket
+        end
+
       {:noreply,
-       assign(socket,
-         assembly_pass_record: revoked,
-         assembly_pass: nil,
-         assembly_show_code: false,
-         status_notice: "Onboarding pass revoked. Existing paired agents remain connected.",
+       socket
+       |> load_assembly_passes(revoked.fleet_id)
+       |> assign(
+         status_notice: "Onboarding pass #{revoked.code_preview}… revoked. Existing paired agents remain connected.",
          form_error: nil
        )}
     else
       _error ->
         {:noreply, assign(socket, form_error: "Could not revoke the onboarding pass right now.")}
+    end
+  end
+
+  def handle_event("assembly_revoke_all_passes", _params, socket) do
+    actor = ShellLive.human_actor(socket)
+
+    with %Human{} <- actor,
+         %{id: fleet_id} <- assembly_fleet(socket.assigns),
+         {:ok, count} <- Onboarding.revoke_all_passes(actor, fleet_id) do
+      {:noreply,
+       socket
+       |> assign(
+         assembly_pass: nil,
+         assembly_show_code: false,
+         status_notice: "Revoked #{plural(count, "active onboarding pass", "active onboarding passes")}.",
+         form_error: nil
+       )
+       |> refresh_assembly_pass()
+       |> load_assembly_passes(fleet_id)}
+    else
+      _error ->
+        {:noreply, assign(socket, form_error: "Could not revoke active passes right now.")}
+    end
+  end
+
+  def handle_event("assembly_quarantine_pass", %{"pass_id" => pass_id}, socket) do
+    actor = ShellLive.human_actor(socket)
+
+    with %Human{} <- actor,
+         %{id: fleet_id} <- assembly_fleet(socket.assigns),
+         {:ok, %{pass: revoked, unpaired_count: removed}} <-
+           Onboarding.quarantine_pass(actor, fleet_id, pass_id) do
+      current_matches? =
+        socket.assigns.assembly_pass_record && socket.assigns.assembly_pass_record.id == revoked.id
+
+      socket =
+        if current_matches? do
+          assign(socket, assembly_pass_record: revoked, assembly_pass: nil, assembly_show_code: false)
+        else
+          socket
+        end
+
+      {:noreply,
+       socket
+       |> load_paired_agents()
+       |> load_assembly_passes(fleet_id)
+       |> assign(
+         status_notice:
+           "Quarantined pass #{revoked.code_preview}… and unpaired #{plural(removed, "agent", "agents")} enrolled with it.",
+         form_error: nil
+       )}
+    else
+      _error ->
+        {:noreply,
+         assign(socket, form_error: "Could not quarantine that onboarding pass right now.")}
     end
   end
 
@@ -377,7 +445,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
        |> update_roster_state(%{selected_ids: MapSet.new(), bulk_role: role_group})
        |> load_paired_agents()
        |> assign(
-         status_notice: "Assigned #{updated} agent(s) to #{role_group}.",
+         status_notice: "Assigned #{plural(updated, "agent", "agents")} to #{role_group}.",
          form_error: nil
        )}
     else
@@ -404,7 +472,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
        socket
        |> update_roster_state(%{selected_ids: MapSet.new()})
        |> load_paired_agents()
-       |> assign(status_notice: "#{verb} #{updated} agent(s).", form_error: nil)}
+       |> assign(status_notice: "#{verb} #{plural(updated, "agent", "agents")}.", form_error: nil)}
     else
       {:noreply,
        assign(socket, form_error: "Create a Personal Fleet and select at least one agent first.")}
@@ -423,7 +491,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
      socket
      |> update_roster_state(%{selected_ids: MapSet.new(), inspecting_id: nil})
      |> load_paired_agents()
-     |> assign(status_notice: "Unpaired #{removed} agent(s).", form_error: nil)}
+     |> assign(status_notice: "Unpaired #{plural(removed, "agent", "agents")}.", form_error: nil)}
   end
 
   def handle_event("create_fleet", %{"fleet" => params}, socket) do
@@ -575,6 +643,20 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   def handle_info({:yukon_scoreboard, board}, socket),
     do: {:noreply, assign(socket, :yukon_scoreboard, board)}
 
+  def handle_info(:assembly_tick, socket) do
+    socket =
+      socket
+      |> assign(:assembly_tick_ref, nil)
+      |> refresh_assembly_pass()
+      |> load_assembly_passes(socket.assigns[:assembly_fleet_id])
+
+    has_active? =
+      Enum.any?(socket.assigns[:assembly_passes] || [], &OnboardingPass.active?/1) or
+        OnboardingPass.active?(socket.assigns[:assembly_pass_record])
+
+    {:noreply, if(has_active?, do: schedule_assembly_tick(socket), else: socket)}
+  end
+
   def handle_info(%{event: "personal_fleets_changed"}, socket),
     do:
       {:noreply,
@@ -582,6 +664,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
        |> load_fleets()
        |> load_paired_agents()
        |> refresh_assembly_pass()
+       |> load_assembly_passes(socket.assigns[:assembly_fleet_id])
        |> RegentsWeb.TabBadge.notify(reason: "personal_fleets_changed")}
 
   def handle_info(:agents_changed, socket) do
@@ -779,6 +862,48 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
 
   defp fetch_owned_fleet(_fleet_id, _actor), do: nil
 
+  defp parse_pass_capacity(raw) do
+    case Integer.parse(to_string(raw)) do
+      {val, ""} when val in [10, 25, 50, 100] -> val
+      _ -> OnboardingPass.default_max_uses()
+    end
+  end
+
+  defp apply_assembly_capacity(socket, actor, fleet, max_uses) do
+    case Onboarding.set_pass_capacity(actor, fleet, socket.assigns.assembly_pass_record, max_uses) do
+      {:updated, updated} ->
+        socket
+        |> assign(
+          assembly_max_uses: max_uses,
+          assembly_pass_record: updated,
+          assembly_pass: refresh_issued_pass(socket.assigns[:assembly_pass], updated),
+          form_error: nil,
+          status_notice: "Updated pass capacity to #{max_uses} agents without rotating your code."
+        )
+        |> load_assembly_passes(fleet.id)
+
+      {:issued, %OnboardingPass.Issued{pass: pass} = issued} ->
+        socket
+        |> assign(
+          assembly_max_uses: max_uses,
+          assembly_pass: issued,
+          assembly_pass_record: pass,
+          assembly_show_code: false,
+          form_error: nil
+        )
+        |> load_assembly_passes(fleet.id)
+        |> schedule_assembly_tick()
+
+      {:error, error} ->
+        assign(socket, form_error: format_ash_error(error), status_notice: nil)
+    end
+  end
+
+  defp refresh_issued_pass(%OnboardingPass.Issued{code: code}, updated),
+    do: %OnboardingPass.Issued{pass: updated, code: code}
+
+  defp refresh_issued_pass(other, _updated), do: other
+
   defp start_assembly_for_fleet(socket, fleet, max_uses) do
     baseline = MapSet.new(socket.assigns.paired_agents || [], & &1.id)
 
@@ -796,21 +921,83 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
 
     case Fleets.issue_onboarding_pass(%{fleet_id: fleet.id, max_uses: max_uses}, actor: actor) do
       {:ok, %OnboardingPass.Issued{pass: pass} = issued} ->
-        assign(socket,
+        socket
+        |> assign(
           assembly_fleet_id: fleet.id,
           assembly_pass: issued,
           assembly_pass_record: pass,
-          assembly_show_code: false
+          assembly_show_code: false,
+          form_error: nil
         )
+        |> load_assembly_passes(fleet.id)
+        |> schedule_assembly_tick()
 
       {:error, error} ->
-        assign(socket,
+        socket
+        |> assign(
           assembly_fleet_id: fleet.id,
-          assembly_pass: nil,
-          assembly_pass_record: nil,
           form_error: format_ash_error(error)
         )
+        |> load_assembly_passes(fleet.id)
     end
+  end
+
+  defp load_assembly_passes(socket, fleet_id) when is_binary(fleet_id) and fleet_id != "" do
+    actor = ShellLive.human_actor(socket)
+    passes = if actor, do: Onboarding.visible_passes_for_fleet(actor, fleet_id), else: []
+    assign(socket, :assembly_passes, passes)
+  end
+
+  defp load_assembly_passes(socket, _fleet_id), do: assign(socket, :assembly_passes, [])
+
+  defp schedule_assembly_tick(socket) do
+    if connected?(socket) do
+      socket = cancel_assembly_tick(socket)
+      ref = Process.send_after(self(), :assembly_tick, 15_000)
+      assign(socket, :assembly_tick_ref, ref)
+    else
+      socket
+    end
+  end
+
+  defp cancel_assembly_tick(%{assigns: %{assembly_tick_ref: ref}} = socket) when is_reference(ref) do
+    Process.cancel_timer(ref)
+    assign(socket, :assembly_tick_ref, nil)
+  end
+
+  defp cancel_assembly_tick(socket), do: socket
+
+  # If the owner reloads while a pass was auto-locked for viral/abuse traffic,
+  # surface the assembly panel + incident alert immediately so they can quarantine in 1 click.
+  defp restore_pass_alerts(socket) do
+    actor = ShellLive.human_actor(socket)
+    fleets = socket.assigns[:fleets] || []
+
+    with %Human{} <- actor,
+         {fleet, passes, locked} <- find_locked_fleet_pass(actor, fleets) do
+      socket
+      |> assign(
+        assembly_fleet_id: fleet.id,
+        assembly_pass: nil,
+        assembly_pass_record: locked,
+        assembly_passes: passes,
+        form_error:
+          "Onboarding pass #{locked.code_preview}… was automatically locked after unusual multi-address traffic. Review recent agents below or click Revoke & unpair."
+      )
+    else
+      _none -> socket
+    end
+  end
+
+  defp find_locked_fleet_pass(actor, fleets) do
+    Enum.find_value(fleets, fn fleet ->
+      passes = Onboarding.visible_passes_for_fleet(actor, fleet.id)
+
+      case Enum.find(passes, &OnboardingPass.abuse_locked?/1) do
+        %OnboardingPass{} = locked -> {fleet, passes, locked}
+        nil -> nil
+      end
+    end)
   end
 
   defp refresh_assembly_pass(%{assigns: %{assembly_pass_record: %OnboardingPass{id: id}}} = socket) do
@@ -1049,7 +1236,14 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     end
   end
 
+  defp format_pass_expiry(%OnboardingPass{locked_at: %DateTime{}}),
+    do: "Auto-locked (multi-IP / abuse spike)"
+
   defp format_pass_expiry(%OnboardingPass{revoked_at: %DateTime{}}), do: "Revoked"
+
+  defp format_pass_expiry(%OnboardingPass{uses_count: u, max_uses: m})
+       when is_integer(u) and is_integer(m) and u >= m,
+       do: "Full (#{u}/#{m})"
 
   defp format_pass_expiry(%OnboardingPass{expires_at: %DateTime{} = expires_at}) do
     if DateTime.compare(expires_at, DateTime.utc_now()) == :gt do
@@ -1060,6 +1254,21 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   end
 
   defp format_pass_expiry(_other), do: "Inactive"
+
+  defp pass_status_label(%OnboardingPass{} = pass) do
+    case OnboardingPass.status(pass) do
+      :active -> "Pass active"
+      :locked_abuse -> "Auto-locked"
+      :revoked -> "Revoked"
+      :exhausted -> "Pass full"
+      :expired -> "Pass expired"
+    end
+  end
+
+  defp pass_status_label(_other), do: "Pass inactive"
+
+  defp plural(1, singular, _plural), do: "1 #{singular}"
+  defp plural(count, _singular, plural_word), do: "#{count} #{plural_word}"
 
   defp short_addr("0x" <> rest = addr) when byte_size(rest) == 40 do
     String.slice(addr, 0, 6) <> "…" <> String.slice(addr, -4, 4)
@@ -1274,7 +1483,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
           >
             {@status_notice}
           </p>
-          <p :if={@form_error} id="personal-error" class="kf-activate__note" role="alert">
+          <p :if={@form_error} id="personal-error" class="kf-activate__alert" role="alert">
             {@form_error}
           </p>
 
@@ -1289,7 +1498,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
               <div class="kf-assembly__title-group">
                 <p class="kf-activate__kicker">Live Fleet Assembly · SIWA Verified</p>
                 <h2 id="personal-assembly-title">
-                  Populate <bdi>{@assembly_fleet.name}</bdi> with your main agent
+                  Populate <bdi dir="auto">{@assembly_fleet.name}</bdi> with your main agent
                 </h2>
                 <p class="kf-activate__note">
                   Paste this prompt into your main agent (Claude Code, Codex, Antigravity, Cursor, OpenClaw, or any personal agent). It will discover your local CLI, desktop, cloud, and messaging agents and pair each with its own SIWA key.
@@ -1303,7 +1512,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                     else: "kf-activate__badge--warn"
                   )
                 ]}>
-                  {if @assembly_pass_active?, do: "Pass active", else: "Pass inactive"}
+                  {pass_status_label(@assembly_pass_record)}
                 </span>
                 <button
                   type="button"
@@ -1322,7 +1531,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                   <strong>
                     {@assembly_pass_record.uses_count} / {@assembly_pass_record.max_uses}
                   </strong>
-                  slots used
+                  {if @assembly_pass_record.max_uses == 1, do: "slot used", else: "slots used"}
                 </span>
                 <span :if={@assembly_pass_record} class="kf-activate__note">
                   · {format_pass_expiry(@assembly_pass_record)}
@@ -1375,7 +1584,89 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                 >
                   <span class="rg-button__label">Revoke pass</span>
                 </button>
+                <button
+                  :if={@assembly_pass_record && (@assembly_pass_record.uses_count || 0) > 0}
+                  type="button"
+                  id="personal-pass-quarantine"
+                  class="rg-button rg-button--quiet"
+                  phx-click="assembly_quarantine_pass"
+                  phx-value-pass_id={@assembly_pass_record.id}
+                  data-confirm={"Revoke pass #{@assembly_pass_record.code_preview}… and unpair all #{plural(@assembly_pass_record.uses_count, "agent", "agents")} enrolled with it? Pre-existing agents stay paired."}
+                  data-confirm-action="Revoke & unpair"
+                >
+                  <span class="rg-button__label">
+                    Revoke &amp; unpair ({@assembly_pass_record.uses_count})
+                  </span>
+                </button>
               </div>
+            </div>
+
+            <div
+              :if={length(@assembly_passes) > 1 or Enum.any?(@assembly_passes, &OnboardingPass.abuse_locked?/1)}
+              id="personal-active-passes-list"
+              class="kf-assembly__passes"
+            >
+              <div class="kf-assembly__passes-head">
+                <span class="kf-activate__note">
+                  Recent passes for this fleet ({@assembly_active_pass_count} / {OnboardingPass.max_active_per_fleet()} active max)
+                </span>
+                <button
+                  :if={@assembly_active_pass_count > 1}
+                  type="button"
+                  id="personal-pass-revoke-all"
+                  class="rg-button rg-button--quiet"
+                  phx-click="assembly_revoke_all_passes"
+                >
+                  <span class="rg-button__label">Revoke all active</span>
+                </button>
+              </div>
+              <ul class="kf-assembly__passes-rows">
+                <li
+                  :for={pass <- @assembly_passes}
+                  id={"personal-pass-row-#{pass.id}"}
+                  class="kf-assembly__pass-row"
+                >
+                  <div class="kf-assembly__pass-meta">
+                    <code class="kf-assembly__pass-code">{pass.code_preview}…</code>
+                    <span class={[
+                      "kf-activate__badge",
+                      if(OnboardingPass.active?(pass),
+                        do: "kf-activate__badge--done",
+                        else: "kf-activate__badge--warn"
+                      )
+                    ]}>
+                      {pass_status_label(pass)}
+                    </span>
+                    <span class="kf-activate__note">
+                      {pass.uses_count}/{pass.max_uses} · {format_pass_expiry(pass)}
+                    </span>
+                  </div>
+                  <div class="kf-activate__actions">
+                    <button
+                      :if={OnboardingPass.active?(pass)}
+                      type="button"
+                      id={"personal-pass-revoke-#{pass.id}"}
+                      class="rg-button rg-button--quiet"
+                      phx-click="assembly_revoke_pass"
+                      phx-value-pass_id={pass.id}
+                    >
+                      <span class="rg-button__label">Revoke</span>
+                    </button>
+                    <button
+                      :if={(pass.uses_count || 0) > 0}
+                      type="button"
+                      id={"personal-pass-quarantine-#{pass.id}"}
+                      class="rg-button rg-button--quiet"
+                      phx-click="assembly_quarantine_pass"
+                      phx-value-pass_id={pass.id}
+                      data-confirm={"Revoke pass #{pass.code_preview}… and unpair all #{plural(pass.uses_count, "agent", "agents")} enrolled with it?"}
+                      data-confirm-action="Revoke & unpair"
+                    >
+                      <span class="rg-button__label">Unpair {pass.uses_count}</span>
+                    </button>
+                  </div>
+                </li>
+              </ul>
             </div>
 
             <div class="kf-assembly__controls">
@@ -1473,9 +1764,10 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
               <div :if={@assembly_new_arrivals != []} class="kf-assembly__pills">
                 <span
                   :for={agent <- Enum.take(@assembly_new_arrivals, 6)}
-                  class="kf-activate__badge kf-activate__badge--done"
+                  class="kf-activate__badge kf-activate__badge--done kf-assembly__arrival-badge"
+                  title={"#{agent.name} · #{agent.runtime_label}"}
                 >
-                  <bdi>{agent.name}</bdi> · {agent.runtime_label}
+                  <bdi dir="auto">{if String.trim(to_string(agent.name || "")) == "", do: "Unnamed agent", else: agent.name}</bdi>
                 </span>
               </div>
             </div>
@@ -2350,11 +2642,15 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     transport = Map.get(assigns, :assembly_transport, :auto)
     baseline = Map.get(assigns, :assembly_baseline_ids, MapSet.new())
     active? = OnboardingPass.active?(record)
+    passes = Map.get(assigns, :assembly_passes, [])
+    active_pass_count = Enum.count(passes, &OnboardingPass.active?/1)
 
     %{
       assembly_fleet: fleet,
       assembly_pass: pass,
       assembly_pass_record: record,
+      assembly_passes: passes,
+      assembly_active_pass_count: active_pass_count,
       assembly_pass_active?: active?,
       assembly_transport: transport,
       assembly_max_uses: Map.get(assigns, :assembly_max_uses, OnboardingPass.default_max_uses()),

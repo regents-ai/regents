@@ -450,6 +450,7 @@
   .kf-activate__badge {
     display: inline-flex;
     align-items: center;
+    flex-shrink: 0;
     padding: 0.2rem 0.625rem;
     border-radius: var(--radius-full);
     background: var(--color-surface-sunken);
@@ -459,6 +460,20 @@
     font-weight: 500;
     letter-spacing: normal;
     text-transform: none;
+    white-space: nowrap;
+  }
+
+  .kf-activate__alert {
+    margin: 0;
+    padding: 0.75rem var(--space-2);
+    border: 1px solid color-mix(in oklab, var(--color-warning) 45%, transparent);
+    border-radius: var(--radius-md);
+    background: var(--color-warning-tint);
+    color: var(--color-fg);
+    font-size: 0.9rem;
+    font-weight: 400;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
   }
 
   .kf-activate__badge--done {
@@ -789,7 +804,7 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;
     min-width: 0;
-    flex: 1 1 20rem;
+    flex: 1 1 14rem;
   }
 
   .kf-personal__features {
@@ -828,6 +843,7 @@
     font-family: var(--font-family-title);
     font-size: 1.15rem;
     font-weight: 400;
+    overflow-wrap: anywhere;
   }
 
   .kf-form {
@@ -1077,7 +1093,7 @@
     display: grid;
     gap: 0.25rem;
     min-width: 0;
-    flex: 1 1 18rem;
+    flex: 1 1 14rem;
   }
 
   .kf-assembly__title-group h2 {
@@ -1086,6 +1102,59 @@
     font-size: 1.35rem;
     font-weight: 400;
     line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .kf-assembly__passes {
+    display: grid;
+    gap: 0.5rem;
+    padding: var(--space-2);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+    min-width: 0;
+  }
+
+  .kf-assembly__passes-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .kf-assembly__passes-rows {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .kf-assembly__pass-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-block-start: 0.5rem;
+    border-block-start: 1px solid var(--hairline);
+    min-width: 0;
+  }
+
+  .kf-assembly__arrival-badge {
+    max-width: min(100%, 15rem);
+    min-width: 0;
+    flex-shrink: 1;
+    overflow: hidden;
+  }
+
+  .kf-assembly__arrival-badge > bdi {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .kf-assembly__pass-bar {
@@ -1133,6 +1202,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .kf-assembly__pill {
@@ -1182,6 +1253,8 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
+    min-width: 0;
+    max-width: 100%;
     padding-block-start: var(--space-2);
     border-block-start: 1px solid var(--hairline);
   }
@@ -1379,10 +1452,12 @@
   }
 
   .kf-roster__name {
+    display: block;
     margin: 0;
     font-family: var(--font-family-ui);
     font-size: 0.95rem;
     font-weight: 500;
+    line-height: 1.35;
     color: var(--color-fg);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1390,12 +1465,22 @@
   }
 
   .kf-roster__runtime {
+    display: block;
     margin: 0;
     font-size: 0.78rem;
+    line-height: 1.35;
     color: var(--color-fg-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .kf-roster__notes-clamp {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
   }
 
   .kf-roster__wallet {
@@ -1527,10 +1612,16 @@
     background: var(--color-accent-tint);
   }
 
+  .kf-roster__table .kf-roster__name-block {
+    max-width: clamp(9.5rem, 42vw, 20rem);
+  }
+
   .kf-roster__row-btn {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
+    min-width: 0;
+    max-width: 100%;
     padding: 0;
     border: 0;
     background: transparent;
@@ -1598,7 +1689,7 @@
   .kf-roster__inspector-backdrop {
     position: fixed;
     inset: 0;
-    z-index: var(--rg-layer-shade);
+    z-index: var(--rg-layer-tip);
     background: var(--ash-scrim);
   }
 
@@ -1606,11 +1697,14 @@
     position: fixed;
     inset-block: 0;
     inset-inline-end: 0;
-    z-index: var(--rg-layer-panel);
+    z-index: var(--rg-layer-skip);
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     width: min(100vw, 27rem);
-    max-width: 100%;
+    max-width: 100vw;
+    min-width: 0;
+    box-sizing: border-box;
     border-inline-start: 1px solid var(--hairline);
     background: var(--color-surface-elevated, var(--color-surface));
     color: var(--color-fg);
@@ -1624,6 +1718,16 @@
     gap: var(--space-2);
     padding: var(--space-3);
     border-block-end: 1px solid var(--hairline);
+    min-width: 0;
+  }
+
+  .kf-roster__inspector-title-col {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .kf-roster__inspector-head button {
+    flex-shrink: 0;
   }
 
   .kf-roster__inspector-head h3 {
@@ -1631,14 +1735,19 @@
     font-family: var(--font-family-title);
     font-size: 1.25rem;
     font-weight: 400;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
 
   .kf-roster__inspector-body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: var(--space-3);
+    min-width: 0;
     padding: var(--space-3);
     overflow-y: auto;
+    box-sizing: border-box;
   }
 
   .kf-roster__inspector-facts {

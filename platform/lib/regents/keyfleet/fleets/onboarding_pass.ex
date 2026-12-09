@@ -40,6 +40,7 @@ defmodule Regents.Keyfleet.Fleets.OnboardingPass do
   @max_ttl_seconds 3_600
   @default_max_uses 25
   @max_allowed_uses 100
+  @max_active_per_fleet 3
   @code_prefix "kfp_"
 
   @doc "Prefix identifying a multi-use Keyfleet Onboarding Pass."
@@ -54,6 +55,9 @@ defmodule Regents.Keyfleet.Fleets.OnboardingPass do
   @doc "Maximum allowed agent slots per onboarding pass."
   def max_allowed_uses, do: @max_allowed_uses
 
+  @doc "Maximum concurrent active passes kept per Personal Fleet."
+  def max_active_per_fleet, do: @max_active_per_fleet
+
   @doc "Returns true when `code` looks like a Keyfleet Onboarding Pass."
   def pass_code?(code) when is_binary(code),
     do: code |> String.trim() |> String.starts_with?(@code_prefix)
@@ -64,11 +68,26 @@ defmodule Regents.Keyfleet.Fleets.OnboardingPass do
   def hash(code) when is_binary(code),
     do: :crypto.hash(:sha256, String.trim(code)) |> Base.encode16(case: :lower)
 
-  @doc "Whether `pass` is currently active (not revoked, not expired, and has uses left)."
-  def active?(%__MODULE__{revoked_at: nil, expires_at: expires_at, uses_count: u, max_uses: m}) do
-    u < m and DateTime.compare(expires_at, DateTime.utc_now()) == :gt
+  @doc "Whether `pass` was automatically locked for viral/abuse traffic."
+  def abuse_locked?(%__MODULE__{locked_at: %DateTime{}}), do: true
+  def abuse_locked?(_other), do: false
+
+  @doc "Lifecycle state of `pass`: `:active`, `:locked_abuse`, `:revoked`, `:exhausted`, or `:expired`."
+  def status(%__MODULE__{locked_at: %DateTime{}}), do: :locked_abuse
+  def status(%__MODULE__{revoked_at: %DateTime{}}), do: :revoked
+
+  def status(%__MODULE__{uses_count: u, max_uses: m, expires_at: expires_at}) do
+    cond do
+      u >= m -> :exhausted
+      DateTime.compare(expires_at, DateTime.utc_now()) != :gt -> :expired
+      true -> :active
+    end
   end
 
+  def status(_other), do: :revoked
+
+  @doc "Whether `pass` is currently active (not locked, not revoked, not expired, and has uses left)."
+  def active?(%__MODULE__{} = pass), do: status(pass) == :active
   def active?(_other), do: false
 
   @doc "Remaining slots on `pass` (0 when revoked or expired)."
@@ -111,6 +130,8 @@ defmodule Regents.Keyfleet.Fleets.OnboardingPass do
 
     publish :store, ["fleets", :owner_human_account_id], event: "personal_fleets_changed"
     publish :revoke, ["fleets", :owner_human_account_id], event: "personal_fleets_changed"
+    publish :lock_abuse, ["fleets", :owner_human_account_id], event: "personal_fleets_changed"
+    publish :update_capacity, ["fleets", :owner_human_account_id], event: "personal_fleets_changed"
     publish :record_use, ["fleets", :owner_human_account_id], event: "personal_fleets_changed"
   end
 
@@ -150,6 +171,13 @@ defmodule Regents.Keyfleet.Fleets.OnboardingPass do
     attribute :issued_at, :utc_datetime_usec, allow_nil?: false, public?: true
     attribute :expires_at, :utc_datetime_usec, allow_nil?: false, public?: true
     attribute :revoked_at, :utc_datetime_usec, public?: true
+    attribute :locked_at, :utc_datetime_usec, public?: true
+
+    attribute :lock_reason, :string do
+      public? true
+      constraints max_length: 64
+    end
+
     attribute :last_used_at, :utc_datetime_usec, public?: true
 
     timestamps()
@@ -223,6 +251,40 @@ defmodule Regents.Keyfleet.Fleets.OnboardingPass do
       end
     end
 
+    update :lock_abuse do
+      public? false
+      require_atomic? false
+      accept [:lock_reason]
+
+      change fn changeset, _context ->
+        now = DateTime.utc_now()
+
+        changeset
+        |> Ash.Changeset.force_change_attribute(:locked_at, now)
+        |> Ash.Changeset.force_change_attribute(:revoked_at, now)
+      end
+    end
+
+    update :update_capacity do
+      require_atomic? false
+      accept [:max_uses]
+
+      validate fn changeset, _context ->
+        pass = changeset.data
+
+        cond do
+          not active?(pass) ->
+            {:error, field: :max_uses, message: "only active passes can change capacity"}
+
+          (pass.uses_count || 0) > 0 ->
+            {:error, field: :max_uses, message: "cannot change capacity after agents have used this pass"}
+
+          true ->
+            :ok
+        end
+      end
+    end
+
     update :record_use do
       public? false
       require_atomic? false
@@ -248,7 +310,7 @@ defmodule Regents.Keyfleet.Fleets.OnboardingPass do
       authorize_if actor_attribute_equals(:role, :human)
     end
 
-    policy action([:read, :for_fleet, :revoke]) do
+    policy action([:read, :for_fleet, :revoke, :update_capacity]) do
       authorize_if expr(owner_human_account_id == ^actor(:human_account_id))
     end
   end
@@ -259,6 +321,8 @@ defmodule Regents.Keyfleet.Fleets.OnboardingPass do
     define :list_onboarding_passes, action: :for_fleet, args: [:fleet_id]
     define :get_onboarding_pass, action: :read, get_by: [:id], not_found_error?: false
     define :revoke_onboarding_pass, action: :revoke
+    define :lock_onboarding_pass_abuse, action: :lock_abuse
+    define :update_onboarding_pass_capacity, action: :update_capacity
     define :record_onboarding_pass_use, action: :record_use
   end
 
@@ -269,15 +333,17 @@ defmodule Regents.Keyfleet.Fleets.OnboardingPass do
        when is_integer(owner_id) do
     sys = %System{}
 
-    with {:ok, privy_user_id} when is_binary(privy_user_id) and privy_user_id != "" <-
+    with :ok <- Regents.Keyfleet.Onboarding.Guard.check_issue_budget(owner_id),
+         {:ok, privy_user_id} when is_binary(privy_user_id) and privy_user_id != "" <-
            Human.privy_id(actor),
          {:ok, %Fleet{kind: :personal, owner_human_account_id: ^owner_id, archived_at: nil}} <-
            Regents.Keyfleet.Fleets.get_fleet(fleet_id, actor: actor),
+         :ok <- enforce_active_pass_cap(fleet_id, sys),
          raw <- :crypto.strong_rand_bytes(24) |> Base.url_encode64(padding: false),
          code <- @code_prefix <> raw,
          now <- DateTime.utc_now(),
          expires_at <- DateTime.add(now, ttl_seconds, :second),
-         {:ok, pass} <-
+         {:ok, pass, notifications} <-
            Regents.Keyfleet.Fleets.store_onboarding_pass(
              %{
                fleet_id: fleet_id,
@@ -289,15 +355,56 @@ defmodule Regents.Keyfleet.Fleets.OnboardingPass do
                issued_at: now,
                expires_at: expires_at
              },
-             actor: sys
+             actor: sys,
+             return_notifications?: true
            ) do
+      if not Regents.Repo.in_transaction?(), do: Ash.Notifier.notify(notifications)
       {:ok, %__MODULE__.Issued{pass: pass, code: code}}
     else
-      :error -> {:error, "account record not found for fleet owner"}
-      {:ok, _not_owned_or_archived} -> {:error, "personal fleet not found"}
-      {:error, error} -> {:error, error}
+      {:error, :issue_rate_limited, retry_after} ->
+        {:error,
+         "Too many onboarding passes created recently. Wait #{retry_after}s or use an active pass below."}
+
+      :error ->
+        {:error, "account record not found for fleet owner"}
+
+      {:ok, _not_owned_or_archived} ->
+        {:error, "personal fleet not found"}
+
+      {:error, error} ->
+        {:error, error}
     end
   end
 
   defp issue_for_actor(_args, _actor), do: {:error, "a signed-in fleet owner is required"}
+
+  # Keep at most `@max_active_per_fleet` active passes per fleet (auto-revoking oldest excess).
+  defp enforce_active_pass_cap(fleet_id, sys) do
+    case Regents.Keyfleet.Fleets.list_onboarding_passes(fleet_id, actor: sys) do
+      {:ok, existing} ->
+        existing
+        |> Enum.filter(&active?/1)
+        |> Enum.drop(@max_active_per_fleet - 1)
+        |> Enum.each(&revoke_excess_pass(&1, sys))
+
+        :ok
+
+      _other ->
+        :ok
+    end
+  end
+
+  defp revoke_excess_pass(stale, sys) do
+    case Regents.Keyfleet.Fleets.revoke_onboarding_pass(stale,
+           actor: sys,
+           return_notifications?: true
+         ) do
+      {:ok, revoked, notes} ->
+        Regents.Keyfleet.Onboarding.Guard.mark_terminal(revoked.pass_hash, :pass_revoked)
+        if not Regents.Repo.in_transaction?(), do: Ash.Notifier.notify(notes)
+
+      _ ->
+        :ok
+    end
+  end
 end

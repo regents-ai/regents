@@ -60,11 +60,12 @@ defmodule RegentsWeb.AgentTools.Account do
         description:
           "Agent runtime harness (pass \"other\" if yours is not listed). Note: OAuth Claude/ChatGPT connectors use pair_identity instead."
 
-      run fn %{arguments: args}, %{actor: actor} ->
+      run fn %{arguments: args}, %{actor: actor} = context ->
         identity = regent_agent(actor)
+        client_tag = context.source_context[:patchbay_limit_key]
 
         with false <- Regents.read_only?(),
-             {:ok, paired} <- pair_with_code(args.code, args.name, args.harness, identity) do
+             {:ok, paired} <- pair_with_code(args.code, args.name, args.harness, identity, client_tag) do
           {:ok, %{data: present_paired(paired, actor)}}
         else
           true -> Refused.error(403, "read_only", "Pairing is paused.", "Use the writable site.")
@@ -426,11 +427,12 @@ defmodule RegentsWeb.AgentTools.Account do
     end
   end
 
-  defp pair_with_code(code, name, harness, identity) do
+  defp pair_with_code(code, name, harness, identity, client_tag) do
     trimmed = String.trim(code)
 
     if String.starts_with?(trimmed, "kfp_") do
-      Regents.Keyfleet.Onboarding.redeem_pass(trimmed, name, to_string(harness), identity, %{})
+      meta = if is_binary(client_tag) and client_tag != "", do: %{"client_tag" => client_tag}, else: %{}
+      Regents.Keyfleet.Onboarding.redeem_pass(trimmed, name, to_string(harness), identity, meta)
     else
       with {:ok, resolved} <- HTTP.pair_harness(to_string(harness)) do
         RegentAgents.pair_agent(code, name, resolved, actor: identity)

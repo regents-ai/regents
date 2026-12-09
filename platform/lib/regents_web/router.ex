@@ -147,6 +147,10 @@ defmodule RegentsWeb.Router do
     plug RegentsWeb.Patchbay.OffersGate
   end
 
+  pipeline :agents_pair_limit do
+    plug :limit_agent_pair
+  end
+
   pipeline :api do
     plug :accepts, ["json"]
     plug RegentsWeb.Plugs.LaunchGate
@@ -917,7 +921,7 @@ defmodule RegentsWeb.Router do
   end
 
   scope "/api/agents/v1" do
-    pipe_through [:api, :read_only]
+    pipe_through [:api, :read_only, :agents_pair_limit]
     forward "/", RegentAgents.HTTP
   end
 
@@ -2342,4 +2346,12 @@ defmodule RegentsWeb.Router do
       live "/keyfleet/inactive", AdminKeyfleetInactiveLive, :index
     end
   end
+
+  defp limit_agent_pair(
+         %Plug.Conn{method: "POST", path_info: ["api", "agents", "v1", "pair"]} = conn,
+         _opts
+       ),
+       do: RegentsWeb.Plugs.McpAgent.limit_pair(conn)
+
+  defp limit_agent_pair(conn, _opts), do: conn
 end

@@ -106,6 +106,7 @@ defmodule Regents.Keyfleet do
       Notebooks.RecordsDownError,
       Notebooks.Runs,
       Onboarding,
+      Onboarding.Guard,
       Outreach,
       Polls,
       Polls.Errors.AgentVotingOffError,

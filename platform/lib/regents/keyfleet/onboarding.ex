@@ -20,64 +20,109 @@ defmodule Regents.Keyfleet.Onboarding do
   alias Regents.Account.Actors.{Human, System}
   alias Regents.Keyfleet.Fleets
   alias Regents.Keyfleet.Fleets.{AgentAssignment, Fleet, OnboardingPass, PersonalAgentCatalog}
+  alias Regents.Keyfleet.Onboarding.Guard
 
   @sys %System{}
+  # Grace window (seconds) for an already-paired wallet to retry an expired pass idempotently
+  # if its first successful HTTP response dropped over the network.
+  @idempotent_late_retry_grace_s 600
 
   @doc """
   Redeems a multi-use `kfp_...` Onboarding Pass for a SIWA-verified `agent`.
 
-  Inside one Postgres transaction:
-    1. Locks the `OnboardingPass` row (`FOR UPDATE`) and checks active/unrevoked/capacity.
-    2. Resolves `raw_harness` (any native harness OR any of the 66+ Personal Agent
-       Bench runtimes) into `{native_harness, runtime_label, surface, role_group}`.
-    3. If `agent.wallet` is already paired to the pass's owner, updates its
-       fleet assignment idempotently without consuming an extra slot.
-    4. Otherwise consumes 1 slot, issues a real internal single-use
-       `RegentAgents.PairingCode`, pairs `agent` via `RegentAgents.pair_agent/4`
-       (enforcing SIWA ownership, 100-agent cap, name validation, and pairing history),
-       and records the `AgentAssignment` linking the agent to `pass.fleet_id`.
+  Protected by `Guard` BEFORE taking any Postgres lock:
+    * Fast-rejects cached revoked/expired/exhausted/locked/unknown passes in ETS
+      (zero DB queries under a 1M-follower leak stampede).
+    * Enforces per-IP failure budgets (`10 / 60s`), per-pass burst budgets
+      (`30 / 60s`), and multi-IP / failure-spike automatic abuse locking.
+    * Serializes multi-pass retries per owner via `RegentAgents.lock/1` so
+      concurrent parallel pairings never hit `unique_violation`.
+    * Handles same-owner retries idempotently without burning extra slots, and
+      broadcasts PubSub updates strictly AFTER the transaction commits.
   """
   @spec redeem_pass(String.t(), String.t(), String.t(), Agent.t(), map()) ::
           {:ok, PairedAgent.t()} | {:error, term()}
   def redeem_pass(code, name, raw_harness, %Agent{} = agent, meta \\ %{})
       when is_binary(code) and is_binary(name) and is_binary(raw_harness) do
     trimmed_code = String.trim(code)
+    normalized_meta = normalize_string_keys(meta)
+    client_tag = non_empty(normalized_meta["client_tag"])
 
     if OnboardingPass.pass_code?(trimmed_code) do
       pass_hash = OnboardingPass.hash(trimmed_code)
-      resolved = PersonalAgentCatalog.resolve(raw_harness)
-
-      result =
-        Regents.Repo.transaction(fn ->
-          do_redeem_tx(pass_hash, name, resolved, agent, meta)
-        end)
-
-      case result do
-        {:ok, {:ok, paired, owner_account_id}} ->
-          broadcast_personal_change(owner_account_id)
-          {:ok, paired}
-
-        {:ok, {:error, reason}} ->
-          {:error, reason}
-
-        {:error, reason} ->
-          {:error, reason}
-      end
+      run_guarded_redemption(pass_hash, name, raw_harness, agent, normalized_meta, client_tag)
     else
+      _ = Guard.record_failure(OnboardingPass.hash(trimmed_code), client_tag, :invalid_onboarding_pass)
       {:error, :invalid_onboarding_pass}
     end
   end
+
+  defp run_guarded_redemption(pass_hash, name, raw_harness, agent, meta, client_tag) do
+    case Guard.precheck(pass_hash, client_tag) do
+      :ok ->
+        resolved = PersonalAgentCatalog.resolve(raw_harness)
+        execute_redemption_tx(pass_hash, name, resolved, agent, meta, client_tag)
+
+      {:trip_abuse_lock, lock_reason} ->
+        _ = trip_abuse_lock(pass_hash, lock_reason)
+        {:error, :pass_locked_abuse}
+
+      {:error, :pass_rate_limited, retry_after} ->
+        {:error, {:pass_rate_limited, retry_after}}
+
+      {:error, terminal_reason} ->
+        {:error, terminal_reason}
+    end
+  end
+
+  defp execute_redemption_tx(pass_hash, name, resolved, agent, meta, client_tag) do
+    result =
+      Regents.Repo.transaction(fn ->
+        do_redeem_tx(pass_hash, name, resolved, agent, meta)
+      end)
+
+    case result do
+      {:ok, {:ok, paired, owner_account_id, privy_user_id}} ->
+        RegentAgents.announce(privy_user_id)
+        broadcast_personal_change(owner_account_id)
+        {:ok, paired}
+
+      {:ok, {:error, reason}} ->
+        handle_redemption_failure(pass_hash, client_tag, reason)
+
+      {:error, reason} ->
+        handle_redemption_failure(pass_hash, client_tag, reason)
+    end
+  end
+
+  defp handle_redemption_failure(pass_hash, client_tag, reason) do
+    atom = failure_atom(reason)
+
+    case Guard.record_failure(pass_hash, client_tag, atom) do
+      {:trip_abuse_lock, lock_reason} ->
+        _ = trip_abuse_lock(pass_hash, lock_reason)
+        {:error, :pass_locked_abuse}
+
+      :ok ->
+        {:error, reason}
+    end
+  end
+
+  defp failure_atom(atom) when is_atom(atom), do: atom
+  defp failure_atom({atom, _detail}) when is_atom(atom), do: atom
+  defp failure_atom(_other), do: :pairing_error
 
   defp do_redeem_tx(pass_hash, name, resolved, agent, meta) do
     now = DateTime.utc_now()
 
     with {:ok, %OnboardingPass{} = pass} <- lock_pass(pass_hash),
-         :ok <- ensure_pass_active(pass, now),
+         :ok <- ensure_not_revoked_or_locked(pass),
+         :ok <- lock_owner_serial(pass.privy_user_id),
          {:ok, existing} <- RegentAgents.current_pairing(actor: agent),
-         {:ok, paired} <-
+         {:ok, paired, reused?} <-
            pair_or_reuse(existing, pass, name, resolved.native_harness, agent, now),
-         {:ok, _assignment} <- upsert_enrollment(pass, paired, resolved, meta) do
-      {:ok, paired, pass.owner_human_account_id}
+         {:ok, _assignment} <- maybe_upsert_enrollment(pass, paired, resolved, meta, reused?, now) do
+      {:ok, paired, pass.owner_human_account_id, pass.privy_user_id}
     else
       {:ok, nil} -> Regents.Repo.rollback(:invalid_onboarding_pass)
       {:error, reason} -> Regents.Repo.rollback(reason)
@@ -91,30 +136,37 @@ defmodule Regents.Keyfleet.Onboarding do
     |> Ash.read_one()
   end
 
-  defp ensure_pass_active(
-         %OnboardingPass{revoked_at: nil, expires_at: expires_at, uses_count: u, max_uses: m},
-         now
-       ) do
-    if u < m and DateTime.compare(expires_at, now) == :gt do
-      :ok
-    else
-      {:error, :invalid_onboarding_pass}
-    end
+  defp lock_owner_serial(privy_user_id) do
+    RegentAgents.lock(privy_user_id)
+    :ok
   end
 
-  defp ensure_pass_active(_pass, _now), do: {:error, :invalid_onboarding_pass}
+  defp ensure_not_revoked_or_locked(%OnboardingPass{locked_at: %DateTime{}}),
+    do: {:error, :pass_locked_abuse}
 
-  # Same wallet already paired to THIS owner: idempotently attach to this fleet
-  # without burning an extra slot.
+  defp ensure_not_revoked_or_locked(%OnboardingPass{revoked_at: %DateTime{}}),
+    do: {:error, :pass_revoked}
+
+  defp ensure_not_revoked_or_locked(%OnboardingPass{}), do: :ok
+
+  # Same wallet already paired to THIS owner: idempotent retry without burning a slot.
+  # Still succeeds if the pass just hit capacity or expired within the retry grace window
+  # (as long as the owner did not revoke or abuse-lock it).
   defp pair_or_reuse(
          %PairedAgent{privy_user_id: owner_privy} = existing,
-         %OnboardingPass{privy_user_id: owner_privy},
+         %OnboardingPass{privy_user_id: owner_privy, expires_at: expires_at},
          _name,
          _native_harness,
          _agent,
-         _now
+         now
        ) do
-    {:ok, existing}
+    grace_deadline = DateTime.add(expires_at, @idempotent_late_retry_grace_s, :second)
+
+    if DateTime.compare(grace_deadline, now) == :gt do
+      {:ok, existing, true}
+    else
+      {:error, :pass_expired}
+    end
   end
 
   # Wallet paired to a different person: strictly refuse.
@@ -122,19 +174,45 @@ defmodule Regents.Keyfleet.Onboarding do
     {:error, :already_paired_other_person}
   end
 
-  # Fresh SIWA wallet: consume 1 pass slot, mint a real single-use RegentAgents
-  # code, and run the canonical `RegentAgents.pair_agent/4` transaction.
+  # Fresh SIWA wallet: verify expiry + capacity, consume 1 pass slot, mint a real
+  # single-use RegentAgents code, and run canonical `RegentAgents.pair_agent/4`.
   defp pair_or_reuse(nil, %OnboardingPass{} = pass, name, native_harness, agent, now) do
-    person = %Person{privy_user_id: pass.privy_user_id}
+    cond do
+      DateTime.compare(pass.expires_at, now) != :gt ->
+        {:error, :pass_expired}
 
-    with {:ok, _updated_pass} <-
-           Fleets.record_onboarding_pass_use(pass, %{last_used_at: now}, actor: @sys),
-         {:ok, %PairingCode.Issued{code: internal_code}} <-
-           RegentAgents.issue_pairing_code(actor: person),
-         {:ok, %PairedAgent{} = paired} <-
-           RegentAgents.pair_agent(internal_code, name, native_harness, actor: agent) do
-      {:ok, paired}
+      pass.uses_count >= pass.max_uses ->
+        {:error, :pass_exhausted}
+
+      true ->
+        person = %Person{privy_user_id: pass.privy_user_id}
+
+        with {:ok, _updated_pass, _notes} <-
+               Fleets.record_onboarding_pass_use(
+                 pass,
+                 %{last_used_at: now},
+                 actor: @sys,
+                 return_notifications?: true
+               ),
+             {:ok, %PairingCode.Issued{code: internal_code}} <-
+               RegentAgents.issue_pairing_code(actor: person),
+             {:ok, %PairedAgent{} = paired} <-
+               RegentAgents.pair_agent(internal_code, name, native_harness, actor: agent) do
+          {:ok, paired, false}
+        end
     end
+  end
+
+  defp maybe_upsert_enrollment(pass, paired, resolved, meta, true, now) do
+    if DateTime.compare(pass.expires_at, now) == :gt do
+      upsert_enrollment(pass, paired, resolved, meta)
+    else
+      {:ok, nil}
+    end
+  end
+
+  defp maybe_upsert_enrollment(pass, paired, resolved, meta, false, _now) do
+    upsert_enrollment(pass, paired, resolved, meta)
   end
 
   defp upsert_enrollment(pass, paired, resolved, meta) do
@@ -152,8 +230,179 @@ defmodule Regents.Keyfleet.Onboarding do
       notes: resolve_notes(normalized, nil)
     }
 
-    Fleets.upsert_agent_assignment(attrs, actor: @sys)
+    case Fleets.upsert_agent_assignment(attrs, actor: @sys, return_notifications?: true) do
+      {:ok, assignment, _notes} -> {:ok, assignment}
+      {:error, error} -> {:error, error}
+    end
   end
+
+  @doc """
+  Automatically locks a leaked pass in Postgres + ETS after multi-IP or failure-spike
+  detection and broadcasts an immediate update to the owner's LiveView.
+  """
+  @spec trip_abuse_lock(String.t(), String.t()) :: :ok
+  def trip_abuse_lock(pass_hash, reason) when is_binary(pass_hash) do
+    Guard.mark_terminal(pass_hash, :pass_locked_abuse)
+
+    case OnboardingPass
+         |> Ash.Query.for_read(:by_pass_hash, %{pass_hash: pass_hash}, actor: @sys)
+         |> Ash.read_one() do
+      {:ok, %OnboardingPass{locked_at: nil} = pass} ->
+        case Fleets.lock_onboarding_pass_abuse(pass, %{lock_reason: reason}, actor: @sys) do
+          {:ok, locked} ->
+            broadcast_personal_change(locked.owner_human_account_id)
+            :ok
+
+          _ ->
+            :ok
+        end
+
+      _other ->
+        :ok
+    end
+  end
+
+  @doc """
+  Revokes a single Onboarding Pass owned by `actor` and immediately poisons its
+  ETS cache entry so further redemptions stop without touching Postgres.
+  """
+  @spec revoke_pass(Human.t(), OnboardingPass.t()) :: {:ok, OnboardingPass.t()} | {:error, term()}
+  def revoke_pass(%Human{} = actor, %OnboardingPass{} = pass) do
+    case Fleets.revoke_onboarding_pass(pass, actor: actor) do
+      {:ok, revoked} ->
+        Guard.mark_terminal(revoked.pass_hash, :pass_revoked)
+        {:ok, revoked}
+
+      {:error, error} ->
+        {:error, error}
+    end
+  end
+
+  @doc "Revokes every currently active Onboarding Pass for `fleet_id` owned by `actor`."
+  @spec revoke_all_passes(Human.t(), String.t()) :: {:ok, non_neg_integer()} | {:error, term()}
+  def revoke_all_passes(%Human{} = actor, fleet_id) when is_binary(fleet_id) do
+    case Fleets.list_onboarding_passes(fleet_id, actor: actor) do
+      {:ok, passes} ->
+        count =
+          passes
+          |> Enum.filter(&OnboardingPass.active?/1)
+          |> Enum.count(fn pass -> match?({:ok, _}, revoke_pass(actor, pass)) end)
+
+        {:ok, count}
+
+      {:error, error} ->
+        {:error, error}
+    end
+  end
+
+  @doc """
+  Updates `max_uses` in-place when `pass` is active and unused (preventing pass spam
+  when clicking capacity buttons), or issues a fresh pass if `pass` was already used.
+  """
+  @spec set_pass_capacity(Human.t(), Fleet.t() | map(), OnboardingPass.t() | nil, pos_integer()) ::
+          {:updated, OnboardingPass.t()}
+          | {:issued, OnboardingPass.Issued.t()}
+          | {:error, term()}
+  def set_pass_capacity(%Human{} = actor, fleet, %OnboardingPass{} = pass, max_uses)
+      when is_integer(max_uses) do
+    if OnboardingPass.active?(pass) and (pass.uses_count || 0) == 0 do
+      case Fleets.update_onboarding_pass_capacity(pass, %{max_uses: max_uses}, actor: actor) do
+        {:ok, updated} ->
+          Guard.clear_terminal(updated.pass_hash)
+          {:updated, updated}
+
+        {:error, _err} ->
+          issue_fresh_capacity_pass(actor, fleet.id, max_uses)
+      end
+    else
+      issue_fresh_capacity_pass(actor, fleet.id, max_uses)
+    end
+  end
+
+  def set_pass_capacity(%Human{} = actor, fleet, _nil_pass, max_uses) do
+    issue_fresh_capacity_pass(actor, fleet.id, max_uses)
+  end
+
+  defp issue_fresh_capacity_pass(actor, fleet_id, max_uses) do
+    case Fleets.issue_onboarding_pass(%{fleet_id: fleet_id, max_uses: max_uses}, actor: actor) do
+      {:ok, %OnboardingPass.Issued{} = issued} -> {:issued, issued}
+      {:error, error} -> {:error, error}
+    end
+  end
+
+  @doc """
+  1-click viral-leak incident recovery: revokes `pass_id` (if still active),
+  poisons its ETS cache, and unpairs every SIWA `PairedAgent` that was enrolled
+  via that pass while leaving pre-existing legitimate agents untouched.
+  """
+  @spec quarantine_pass(Human.t(), String.t(), String.t()) ::
+          {:ok, %{pass: OnboardingPass.t(), unpaired_count: non_neg_integer()}} | {:error, term()}
+  def quarantine_pass(%Human{human_account_id: owner_id} = actor, fleet_id, pass_id)
+      when is_integer(owner_id) and is_binary(fleet_id) and is_binary(pass_id) do
+    with {:ok, privy_user_id} when is_binary(privy_user_id) and privy_user_id != "" <-
+           Human.privy_id(actor),
+         {:ok, %OnboardingPass{fleet_id: ^fleet_id, owner_human_account_id: ^owner_id} = pass} <-
+           Fleets.get_onboarding_pass(pass_id, actor: actor),
+         {:ok, revoked} <- ensure_pass_revoked(actor, pass),
+         {:ok, assignments} <- Fleets.list_agent_assignments_for_pass(revoked.id, actor: actor) do
+      person = %Person{privy_user_id: privy_user_id}
+      unpaired_count = unpair_pass_assignments(assignments, person)
+      broadcast_personal_change(owner_id)
+      {:ok, %{pass: revoked, unpaired_count: unpaired_count}}
+    else
+      {:ok, nil} -> {:error, :pass_not_found}
+      {:ok, _other} -> {:error, :forbidden}
+      :error -> {:error, :forbidden}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp ensure_pass_revoked(_actor, %OnboardingPass{revoked_at: %DateTime{}} = pass) do
+    Guard.mark_terminal(pass.pass_hash, if(pass.locked_at, do: :pass_locked_abuse, else: :pass_revoked))
+    {:ok, pass}
+  end
+
+  defp ensure_pass_revoked(actor, pass), do: revoke_pass(actor, pass)
+
+  defp unpair_pass_assignments(assignments, person) do
+    Enum.reduce(assignments, 0, fn assignment, acc ->
+      unpaired? =
+        case RegentAgents.get_my_agent(assignment.paired_agent_id, actor: person) do
+          {:ok, %PairedAgent{} = agent} ->
+            RegentAgents.unpair_agent(agent, actor: person) == :ok
+
+          _other ->
+            false
+        end
+
+      _ = Fleets.delete_agent_assignment(assignment, actor: @sys)
+      if unpaired?, do: acc + 1, else: acc
+    end)
+  end
+
+  @doc """
+  Lists passes for `fleet_id` that should remain visible to the owner: all active
+  passes (up to 3) plus any recently locked or used passes (last 24h) so viral
+  leaks and active passes are never hidden after a page reload.
+  """
+  @spec visible_passes_for_fleet(Human.t(), String.t()) :: [OnboardingPass.t()]
+  def visible_passes_for_fleet(%Human{} = actor, fleet_id) when is_binary(fleet_id) do
+    cutoff = DateTime.add(DateTime.utc_now(), -86_400, :second)
+
+    case Fleets.list_onboarding_passes(fleet_id, actor: actor) do
+      {:ok, passes} ->
+        Enum.filter(passes, fn pass ->
+          OnboardingPass.active?(pass) or
+            (OnboardingPass.abuse_locked?(pass) and DateTime.compare(pass.issued_at, cutoff) == :gt) or
+            ((pass.uses_count || 0) > 0 and DateTime.compare(pass.issued_at, cutoff) == :gt)
+        end)
+
+      _other ->
+        []
+    end
+  end
+
+  def visible_passes_for_fleet(_actor, _fleet_id), do: []
 
   @doc """
   Builds the enriched SIWA-paired roster for `owner` (optionally scoped to
@@ -406,46 +655,51 @@ defmodule Regents.Keyfleet.Onboarding do
         :cli ->
           """
           Transport: CLI (`regents-cli`, `uv tool install regents-cli`).
-          Pair each local CLI agent in its own isolated home so keys never collide:
-          `printf '{"code":"#{code}","name":"<Agent Name>","harness":"<runtime>"}' | SIWA_AGENT_HOME=~/.siwa-agent-<slug> regents pair --json`
-          Then organize the fleet via `regents call keyfleet_personal_fleet_tag_agent --scope keyfleet --json` and `regents call keyfleet_personal_fleets_update --scope keyfleet --json`.
+          For each local CLI agent, give it an isolated `SIWA_AGENT_HOME` so keys never collide:
+          1. Sign in first (creates its SIWA key & receipt; on macOS confirm the Touch ID prompt if shown):
+             `SIWA_AGENT_HOME=~/.siwa-agent-<slug> regents auth login --site regents --json`
+          2. Pair with one of the 14 canonical harnesses (`antigravity`, `claude_code`, `codex`, `cursor`, `dots`, `gemini_cli`, `grok_bot`, `hermes`, `ironclaw`, `muse`, `nemoclaw`, `openclaw`, `pi`, or `other` for desktop/cloud/messaging runtimes):
+             `printf '{"code":"#{code}","name":"<Agent Name>","harness":"<canonical_harness>"}' | SIWA_AGENT_HOME=~/.siwa-agent-<slug> regents pair --json`
+          3. Tag exact `runtime_label`, `surface`, and `role_group` via `regents call keyfleet_personal_fleet_tag_agent --scope keyfleet --json`, and optionally update fleet settings with `keyfleet_personal_fleets_update`.
           """
 
         :mcp ->
           """
-          Transport: Hosted MCP (`POST #{origin}/mcp/workspace` or `POST #{origin}/mcp/keyfleet`).
-          Pair each agent with `POST #{origin}/api/agents/v1/pair` (or MCP `account_pair` with `code: "#{code}"`), then call `keyfleet_personal_fleet_roster`, `keyfleet_personal_fleet_tag_agent`, and `keyfleet_personal_fleets_update` for `fleet_id: "#{fleet_id}"`.
+          Transport: Hosted MCP (`POST #{origin}/mcp`, `POST #{origin}/mcp/workspace`, or `POST #{origin}/mcp/keyfleet`).
+          Pair each SIWA-signed agent via `POST #{origin}/api/agents/v1/pair` or Hosted MCP tool `regents_agent_pair` (with `{"input": {"code": "#{code}", "name": "<Agent Name>", "harness": "<canonical_harness_or_other>"}}`; OAuth Claude/ChatGPT connectors use `pair_identity`).
+          Then call `keyfleet_personal_fleet_roster`, `keyfleet_personal_fleet_tag_agent`, and `keyfleet_personal_fleets_update` for `fleet_id: "#{fleet_id}"`.
           """
 
         :webmcp ->
           """
           Transport: WebMCP (`document.modelContext` on `#{origin}/keyfleet/personal`).
-          Use `account_pair` / `POST #{origin}/api/agents/v1/pair` with `code: "#{code}"` for each agent, then call `personal_fleet_roster`, `personal_fleet_tag_agent`, and `personal_fleets_update` for `fleet_id: "#{fleet_id}"`.
+          Pair each agent with its own SIWA key via `POST #{origin}/api/agents/v1/pair` or `regents pair --json` (using `code: "#{code}"`), then call WebMCP `personal_fleet_roster`, `personal_fleet_tag_agent`, and `personal_fleets_update` for `fleet_id: "#{fleet_id}"`.
           """
 
         _auto ->
           """
-          Use whichever transport you have (CLI `regents-cli`, Hosted MCP at `#{origin}/mcp/workspace`, or WebMCP on `#{origin}/keyfleet/personal`) plus Computer Use for my desktop, cloud, and messaging agents.
+          Use whichever transport you have (CLI `regents-cli`, Hosted MCP `regents_agent_pair` on `#{origin}/mcp` or `#{origin}/mcp/workspace`, direct `POST #{origin}/api/agents/v1/pair`, or WebMCP on `#{origin}/keyfleet/personal`) plus Computer Use for my desktop, cloud, and messaging agents.
           """
       end
 
     """
     Build my private Keyfleet Personal Fleet "#{fleet_name}" (`fleet_id: #{fleet_id}`) from all of my personal agents.
 
-    Onboarding Pass (multi-use, up to #{max_uses} agents, expires in 30m, revocable on screen):
+    Onboarding Pass (multi-use, up to #{max_uses} agents, expires in 30m, revocable on screen — keep private, never publish):
     #{code}
 
     #{String.trim(transport_block)}
 
     Steps:
-    1. Pair yourself first using the Onboarding Pass (`POST #{origin}/api/agents/v1/pair` with `{"code":"#{code}","name":"<your name>","harness":"<your runtime>"}` signed with SIWA, or `regents pair --json`).
+    1. Pair yourself first using the Onboarding Pass: run `regents auth login --site regents --json` (if not signed in yet), then `printf '{"code":"#{code}","name":"<your name>","harness":"<canonical_harness_or_other>"}' | regents pair --json` (or `POST #{origin}/api/agents/v1/pair` / Hosted MCP `regents_agent_pair`).
     2. Discover all of my personal agents (read-only discovery — NEVER read, copy, or exfiltrate API keys, tokens, `.env` files, or keychain secrets):
        - Local CLI & self-hosted: Claude Code (`~/.claude`), Codex (`~/.codex`), Antigravity, Cursor, Gemini CLI, Hermes (`~/.hermes`), OpenClaw (`~/.openclaw`), ZeroClaw, NanoClaw, Pi, nanobot, Comma, Leon.
        - Desktop apps: Claude Cowork/Dispatch, Town, Perplexity Personal Computer, OpenMausBot, Underdog, Cloak.
        - Cloud, web & messaging assistants (use Computer Use with my supervision to hand each one the Onboarding Pass & pairing endpoint so it pairs its own SIWA key): OpenAI Dot, Meta Muse, Cue (Manus), Claude Duet, Grok Bot, Instinct, Poke, Copilot Tasks, Gemini Spark, Pine, Martin, Lindy, and any other personal agents I run.
-    3. Give each local CLI agent its own `SIWA_AGENT_HOME=~/.siwa-agent-<slug>` and pair it with `#{code}` so every agent joins with its own cryptographic SIWA key.
-    4. Tag each paired agent's `surface` (`cli`, `desktop`, `cloud`, `messaging`, `phone_email`), `runtime_label`, and `role_group` (`coding`, `research`, `comms`, `errands`, `calendar`, `finance`) via `keyfleet_personal_fleet_tag_agent` (`POST #{origin}/api/v1/keyfleet/agent/personal-fleets/#{fleet_id}/roster/tag`), and optionally rename the fleet or switch to `developer` mode via `keyfleet_personal_fleets_update` if I have 10+ coding/local agents.
-    5. Report back with the list of paired agents and any desktop/cloud/messaging agents that need my 1-click confirmation.
+    3. Give each local CLI agent its own `SIWA_AGENT_HOME=~/.siwa-agent-<slug>`, sign in (`regents auth login --site regents --json`), and pair it with `#{code}` using a canonical harness (`antigravity`, `claude_code`, `codex`, `cursor`, `dots`, `gemini_cli`, `grok_bot`, `hermes`, `ironclaw`, `muse`, `nemoclaw`, `openclaw`, `pi`, or `other`).
+    4. Retries & late codes: retrying with the same wallet is idempotent (does not burn an extra slot). If a pass expires, locks, or hits capacity (`410`/`423`/`409`), check `regents whoami --json` first and ask me to click **New pass** instead of looping. Respect `Retry-After` on `429`.
+    5. Tag each paired agent's `surface` (`cli`, `desktop`, `cloud`, `messaging`, `phone_email`), `runtime_label`, and `role_group` (`coding`, `research`, `comms`, `errands`, `calendar`, `finance`) via `keyfleet_personal_fleet_tag_agent` (`POST #{origin}/api/v1/keyfleet/agent/personal-fleets/#{fleet_id}/roster/tag`), and optionally rename the fleet or switch to `developer` mode via `keyfleet_personal_fleets_update` if I have 10+ coding/local agents.
+    6. Report back with the list of paired agents and any desktop/cloud/messaging agents that need my 1-click confirmation.
     """
     |> String.trim()
   end

@@ -58,6 +58,7 @@ defmodule Regents.Keyfleet.Supervisor do
            id: :keyfleet_read_cache
          ),
          Regents.Keyfleet.Fleets.Cache,
+         Regents.Keyfleet.Onboarding.Guard,
          Regents.Keyfleet.Chain.RewardsWaiting,
          if(serving?, do: Regents.Keyfleet.Graph.Client),
          if(serving?, do: Regents.Keyfleet.Agents.Here),

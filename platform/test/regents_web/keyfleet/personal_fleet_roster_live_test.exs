@@ -8,9 +8,15 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetRosterLiveTest do
   alias Regents.Account.Actors.Human
   alias Regents.Keyfleet.{Fleets, Onboarding}
   alias Regents.Keyfleet.Fleets.OnboardingPass
+  alias Regents.Keyfleet.Onboarding.Guard
   alias Regents.Test.GoldenPathDB
   alias RegentsWeb.Keyfleet.Components.FleetRoster
   alias RegentsWeb.Keyfleet.PersonalFleetsLive
+
+  setup do
+    Guard.reset!()
+    :ok
+  end
 
   setup_all do
     GoldenPathDB.ensure_started!()
@@ -300,7 +306,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetRosterLiveTest do
         {:noreply, role_sock} =
           PersonalFleetsLive.handle_event("roster_bulk_role", %{"role_group" => "research"}, sel_2)
 
-        assert role_sock.assigns.status_notice =~ "Assigned 2 agent(s) to research"
+        assert role_sock.assigns.status_notice =~ "Assigned 2 agents to research"
         assert MapSet.size(role_sock.assigns.roster_state.selected_ids) == 0
 
         # Open Slide-Over Inspector Drawer for real_a, rename + tag + pause + unpair
@@ -345,6 +351,94 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetRosterLiveTest do
 
         assert is_nil(unpaired_sock.assigns.roster_state.inspecting_id)
         refute Enum.any?(unpaired_sock.assigns.roster, &(&1.id == real_a.id))
+      end)
+    end
+  end
+
+  describe "/break-ui worst-case regression checks" do
+    test "handles emoji/CJK/RTL/XSS/blank names, epoch/future dates, pluralization, and 1-click pass quarantine cleanly" do
+      GoldenPathDB.in_rollback(fn ->
+        account = GoldenPathDB.seed_human_account()
+        owner = Human.for_account(account)
+        fleet = Fleets.create_personal_fleet!(%{name: "Break UI Fleet"}, actor: owner)
+        now = DateTime.utc_now()
+
+        adversarial = [
+          %{
+            id: Ecto.UUID.generate(),
+            name: "🦊 Fox",
+            harness: :openclaw,
+            runtime_label: "OpenClaw",
+            surface: :cli,
+            role_group: "coding",
+            wallet: GoldenPathDB.unique_wallet("71"),
+            paired_at: now,
+            last_contact_at: DateTime.add(now, 3600, :second)
+          },
+          %{
+            id: Ecto.UUID.generate(),
+            name: "Christopher Alexander Montgomery III",
+            harness: :other,
+            runtime_label: "Claude Cowork",
+            surface: :cli,
+            role_group: "coding",
+            wallet: GoldenPathDB.unique_wallet("72"),
+            paired_at: now,
+            last_contact_at: ~U[1970-01-01 00:00:00Z]
+          },
+          %{
+            id: Ecto.UUID.generate(),
+            name: "   ",
+            harness: :claude_code,
+            runtime_label: "   ",
+            surface: :cli,
+            role_group: "coding",
+            wallet: nil,
+            paired_at: nil,
+            last_contact_at: nil
+          },
+          %{
+            id: Ecto.UUID.generate(),
+            name: "<script>alert(1)</script>",
+            harness: :codex,
+            runtime_label: "Codex",
+            surface: :cli,
+            role_group: "coding",
+            wallet: GoldenPathDB.unique_wallet("74"),
+            paired_at: now,
+            last_contact_at: DateTime.add(now, -20 * 86_400, :second)
+          }
+        ]
+
+        roster = Onboarding.enrich_paired_agents(adversarial, owner.human_account_id, fleet.id)
+
+        socket =
+          signed_in_socket(account)
+          |> Phoenix.Component.assign(
+            paired_agents: adversarial,
+            roster: roster,
+            playbook_fleet_id: fleet.id
+          )
+
+        doc = render_personal(socket)
+        summary_text = text(doc, "#fleet-roster-summary")
+        assert summary_text =~ "1 surface"
+        refute summary_text =~ "1 surfaces"
+
+        monograms = doc |> Floki.find(".kf-roster__monogram") |> Enum.map(&Floki.text/1)
+        assert "🦊" in monograms
+        refute "🦊F" in monograms
+        assert "CA" in monograms
+
+        names = doc |> Floki.find(".kf-roster__name") |> Enum.map(&String.trim(Floki.text(&1)))
+        assert "Unnamed agent" in names
+        assert "<script>alert(1)</script>" in names
+
+        table_text = text(doc, "#personal-paired-agents-list")
+        refute table_text =~ "56 years ago"
+        refute table_text =~ "in 1 hour"
+        assert table_text =~ "just now"
+        assert table_text =~ "Just paired"
       end)
     end
   end

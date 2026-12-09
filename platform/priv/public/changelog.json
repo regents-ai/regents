@@ -7115,6 +7115,22 @@
       "label": "Keyfleet",
       "releases": [
         {
+          "id": "keyfleet-onboarding-pass-hardening-and-break-ui-fixes",
+          "date": "2026-12-09",
+          "version": "Web v625",
+          "title": "Personal Fleet Onboarding Pass hardening (late codes, retries, multi-pass & viral-leak defense) + /break-ui resilience sweep",
+          "summary": "Fixed real-world agent onboarding blockers (per-IP 10/min rate limit on multi-agent pairing, regents-cli auth login & canonical harness prompt, and unpaired SIWA pairing on /mcp/workspace and /mcp/keyfleet), added ETS-backed viral-leak multi-IP auto-locking and 1-click pass quarantine, and resolved every worst-case UI break across 320px, 200% zoom, RTL, and adversarial names/timestamps.",
+          "improvements": [
+            "Raised the per-IP pairing budget for valid kfp_... Onboarding Passes to 60/min (while preserving 10/min for single-use codes and 10 failed attempts/min per IP) and enabled unpaired SIWA regents_agent_pair on /mcp/workspace and /mcp/keyfleet.",
+            "Added ETS-backed Onboarding.Guard with negative caching for revoked/expired/exhausted/locked passes (zero Postgres hits under a viral leak stampede), 30/min per-pass burst capping, automatic multi-IP & failure-spike circuit-breaker locking (423 pass_locked_abuse), and per-owner pass issuance anti-spam budgets.",
+            "Added specific pairing refusal codes (410 pass_expired/pass_revoked, 409 pass_exhausted/already_paired_other_person, 423 pass_locked_abuse, 429 pass_rate_limited with Retry-After), idempotent late-retry grace for already-paired wallets, in-place capacity updates on unused passes, a 3-active-pass cap per fleet, live expiry ticking, and 1-click Revoke & unpair pass quarantine.",
+            "Resolved all /break-ui worst-case layout, monogram, timestamp, RTL z-index, tooltip, and pluralization breaks across PersonalFleetsLive and FleetRoster."
+          ],
+          "fixes": [
+            "Updated the generated CLI/MCP/WebMCP main-agent onboarding prompt with exact `regents auth login --site regents` setup, the 14 canonical `regents-cli` harnesses, and `regents_agent_pair` tool naming."
+          ]
+        },
+        {
           "id": "keyfleet-agent-first-personal-fleet-onboarding",
           "date": "2026-12-09",
           "version": "Web v624",
