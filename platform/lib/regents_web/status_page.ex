@@ -225,13 +225,20 @@ defmodule RegentsWeb.StatusPage do
                 <span class="status-trust__label">SLO Error Budget</span>
                 <strong class={"status-tone--#{trust.slo_burn.status}"}>
                   {if trust.slo_burn.burn_1h != nil or trust.slo_burn.burn_6h != nil,
-                    do: "#{trust.slo_burn.burn_1h || 0}x (1h) · #{trust.slo_burn.burn_6h || 0}x (6h)",
+                    do:
+                      "#{trust.slo_burn.burn_1h || 0.0}x (1h) · #{trust.slo_burn.burn_6h || 0.0}x (6h)",
                     else: "99.9% target"}
                 </strong>
+                <span class="status-slo-gauge" aria-hidden="true">
+                  <i
+                    class={"status-slo-gauge__fill status-slo-gauge__fill--#{trust.slo_burn.status}"}
+                    style={"transform: scaleX(#{slo_burn_ratio(trust.slo_burn)})"}
+                  ></i>
+                </span>
                 <small>
-                  DB p95 {format_ms(trust.db_latency.regents_p95_ms)} · Edge tarpit {format_whole(
-                    trust.tarpit_blocked_24h
-                  )} shed
+                  99.9% SLO · 1h err {format_err_rate(trust.slo_burn.error_rate_1h_percent)} · DB p95 {format_ms(
+                    trust.db_latency.regents_p95_ms
+                  )}
                 </small>
               </div>
               <div class="status-trust__item">
@@ -248,13 +255,81 @@ defmodule RegentsWeb.StatusPage do
                     GitHub Actions fallback
                   <% end %>
                 </strong>
+                <div :if={trust.external_probe.colos != []} class="status-colos">
+                  <span :for={colo <- trust.external_probe.colos} class="status-colo-tag">
+                    {colo}
+                  </span>
+                </div>
                 <small>
                   <%= if trust.external_probe.active do %>
                     p95 {trust.external_probe.p95_latency_ms || trust.external_probe.latency_ms}ms · {trust.external_probe.samples_24h} probes/24h
                   <% else %>
-                    2m Cloudflare Worker ready
+                    2m Cloudflare Worker staged
                   <% end %>
                 </small>
+              </div>
+            </div>
+
+            <div
+              :if={
+                trust.db_latency.pg_stat_top != [] or trust.tarpit_blocked_24h > 0 or
+                  trust.tarpit_by_service != []
+              }
+              class="status-trust__diag"
+            >
+              <div :if={trust.db_latency.pg_stat_top != []} class="status-trust__diag-col">
+                <div class="status-diag-head">
+                  <h3 class="status-subhead">Top Scrubbed SQL Profiles (pg_stat_monitor)</h3>
+                  <span class="status-diag-meta">No literals or PII · cumulative ms</span>
+                </div>
+                <table class="status-sql-table">
+                  <thead>
+                    <tr>
+                      <th>Op &amp; Tables</th>
+                      <th class="is-num">Calls</th>
+                      <th class="is-num">Mean</th>
+                      <th class="is-num">Max</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr :for={q <- trust.db_latency.pg_stat_top}>
+                      <td>
+                        <span class="status-sql-op">{q.op}</span>
+                        <span class="status-sql-rel">{Enum.join(q.tables, ", ")}</span>
+                      </td>
+                      <td class="is-num">{format_whole(q.calls)}</td>
+                      <td class="is-num">{format_ms(q.mean_ms)}</td>
+                      <td class="is-num">{format_ms(q.max_ms)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="status-trust__diag-col">
+                <div class="status-diag-head">
+                  <h3 class="status-subhead">Edge Scanner Tarpit (24h)</h3>
+                  <span class="status-diag-meta">
+                    {format_whole(trust.tarpit_blocked_24h)} requests shed before DB
+                  </span>
+                </div>
+                <div :if={trust.tarpit_by_service != []} class="status-err-counts">
+                  <% max_t = max_tarpit_count(trust.tarpit_by_service) %>
+                  <div :for={row <- trust.tarpit_by_service} class="status-err-row">
+                    <span>{row.service}</span>
+                    <span class="status-meter-track">
+                      <i
+                        class="status-meter-fill status-meter-fill--ok"
+                        style={"transform: scaleX(#{fill(row.count / max_t)})"}
+                      ></i>
+                    </span>
+                    <strong>{format_whole(row.count)}</strong>
+                  </div>
+                </div>
+                <p :if={trust.tarpit_by_service == []} class="status-empty">
+                  Sliding-window ETS tarpit active across edge listeners ({format_whole(
+                    trust.tarpit_blocked_24h
+                  )} shed in 24h).
+                </p>
               </div>
             </div>
 
@@ -960,12 +1035,17 @@ defmodule RegentsWeb.StatusPage do
     summary = assigns.payments["summary"] || %{}
     rows = assigns.payments["payments"] || []
     rails = summary["rails"] || []
+    daily_30d = summary["daily_30d"] || []
+    by_product = summary["by_product"] || []
 
     assigns =
       assigns
       |> assign(:summary, summary)
       |> assign(:rows, Enum.take(rows, 20))
       |> assign(:rails, rails)
+      |> assign(:daily_30d, daily_30d)
+      |> assign(:by_product, by_product)
+      |> assign(:spark_paths, payment_sparkline_paths(daily_30d))
 
     ~H"""
     <section
@@ -1036,6 +1116,91 @@ defmodule RegentsWeb.StatusPage do
         </div>
       </dl>
 
+      <div :if={@daily_30d != [] or @by_product != []} class="status-payments__viz">
+        <div :if={@daily_30d != []} class="status-payments__spark-card">
+          <div class="status-payments__viz-head">
+            <span>30-day USDC settlement curve</span>
+            <div class="status-payments__viz-legend">
+              <span><i class="status-swatch status-swatch--x402"></i>x402 daily</span>
+              <span><i class="status-swatch status-swatch--mpp"></i>MPP daily</span>
+              <span><i class="status-swatch status-swatch--cum"></i>Cumulative</span>
+            </div>
+          </div>
+          <svg
+            class="status-payments__spark-svg"
+            viewBox="0 0 600 96"
+            preserveAspectRatio="none"
+            role="img"
+            aria-label="30-day x402 and MPP USDC settlement chart"
+          >
+            <line
+              x1="0"
+              y1="95"
+              x2="600"
+              y2="95"
+              class="status-grid-line"
+              vector-effect="non-scaling-stroke"
+            />
+            <line
+              x1="0"
+              y1="48"
+              x2="600"
+              y2="48"
+              class="status-grid-line"
+              vector-effect="non-scaling-stroke"
+            />
+            <path
+              :if={@spark_paths.cum_area != ""}
+              d={@spark_paths.cum_area}
+              class="status-payments__cum-area"
+            />
+            <path
+              :if={@spark_paths.cum_line != ""}
+              d={@spark_paths.cum_line}
+              class="status-payments__cum-line"
+              vector-effect="non-scaling-stroke"
+            />
+            <path
+              :if={@spark_paths.x402_line != ""}
+              d={@spark_paths.x402_line}
+              class="status-payments__x402-line"
+              vector-effect="non-scaling-stroke"
+            />
+            <path
+              :if={@spark_paths.mpp_line != ""}
+              d={@spark_paths.mpp_line}
+              class="status-payments__mpp-line"
+              vector-effect="non-scaling-stroke"
+            />
+          </svg>
+          <div class="status-payments__spark-axis">
+            <span>{List.first(@daily_30d)["date"]}</span>
+            <span>Peak day ${@spark_paths.peak_day_usdc}</span>
+            <span>{List.last(@daily_30d)["date"]}</span>
+          </div>
+        </div>
+
+        <div :if={@by_product != []} class="status-payments__products-card">
+          <div class="status-payments__viz-head">
+            <span>Breakdown by product</span>
+            <span>All-time USDC</span>
+          </div>
+          <div class="status-payments__products" data-payments-products>
+            <% max_prod = max_product_atomic(@by_product) %>
+            <div :for={prod <- @by_product} class="status-payments__prod-row">
+              <span class="status-payments__prod-name">{prod["product"]}</span>
+              <span class="status-meter-track">
+                <i
+                  class="status-meter-fill status-meter-fill--ok"
+                  style={"transform: scaleX(#{fill((prod["usdc_atomic"] || 0) / max_prod)})"}
+                ></i>
+              </span>
+              <strong>${prod["usdc"]} <small>({prod["count"]})</small></strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div :if={@rails != []} class="status-payments__rails" data-payments-rails>
         <span :for={rail <- @rails} class="status-payments__rail-summary">
           <strong>{rail["label"]}</strong>
@@ -1088,6 +1253,75 @@ defmodule RegentsWeb.StatusPage do
 
   defp payment_protocol_label("mpp"), do: "MPP"
   defp payment_protocol_label(_), do: "x402"
+
+  defp slo_burn_ratio(%{burn_1h: b1, burn_6h: b6}) do
+    val = max(b1 || 0.0, b6 || 0.0)
+    fill(min(val / 14.4, 1.0))
+  end
+
+  defp slo_burn_ratio(_), do: 0.0
+
+  defp format_err_rate(nil), do: "0.000%"
+
+  defp format_err_rate(v) when is_number(v),
+    do: "#{:erlang.float_to_binary(v * 1.0, decimals: 3)}%"
+
+  defp max_tarpit_count(rows) do
+    rows |> Enum.map(& &1.count) |> Enum.max(fn -> 1 end) |> max(1)
+  end
+
+  defp max_product_atomic(rows) do
+    rows |> Enum.map(&(&1["usdc_atomic"] || 0)) |> Enum.max(fn -> 1 end) |> max(1)
+  end
+
+  defp payment_sparkline_paths([]),
+    do: %{cum_line: "", cum_area: "", x402_line: "", mpp_line: "", peak_day_usdc: "0.00"}
+
+  defp payment_sparkline_paths(days) do
+    n = max(length(days) - 1, 1)
+    peak_day = days |> Enum.map(&(&1["total_usdc_atomic"] || 0)) |> Enum.max(fn -> 0 end)
+    day_max = max(peak_day, 1)
+
+    cum_max =
+      days |> Enum.map(&(&1["cumulative_usdc_atomic"] || 0)) |> Enum.max(fn -> 0 end) |> max(1)
+
+    pts = fn getter, max_v ->
+      days
+      |> Enum.with_index()
+      |> Enum.map(fn {d, idx} ->
+        x_pos = Float.round(idx / n * 600.0, 1)
+        val = getter.(d) || 0
+        y_pos = Float.round(92.0 - min(val / max_v, 1.0) * 82.0, 1)
+        {x_pos, y_pos}
+      end)
+    end
+
+    line_d = fn coords ->
+      case coords do
+        [] ->
+          ""
+
+        [{x0, y0} | rest] ->
+          "M#{x0},#{y0} " <> Enum.map_join(rest, " ", fn {x, y} -> "L#{x},#{y}" end)
+      end
+    end
+
+    cum_pts = pts.(& &1["cumulative_usdc_atomic"], cum_max)
+    x402_pts = pts.(& &1["x402_usdc_atomic"], day_max)
+    mpp_pts = pts.(& &1["mpp_usdc_atomic"], day_max)
+
+    cum_line = line_d.(cum_pts)
+    cum_area = if cum_line == "", do: "", else: cum_line <> " L600,95 L0,95 Z"
+
+    %{
+      cum_line: cum_line,
+      cum_area: cum_area,
+      x402_line: if(peak_day > 0, do: line_d.(x402_pts), else: ""),
+      mpp_line:
+        if(Enum.any?(days, &((&1["mpp_usdc_atomic"] || 0) > 0)), do: line_d.(mpp_pts), else: ""),
+      peak_day_usdc: Regents.PaymentStream.format_usdc(peak_day)
+    }
+  end
 
   defp format_payment_at(iso) when is_binary(iso) do
     case DateTime.from_iso8601(iso) do

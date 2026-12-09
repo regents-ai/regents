@@ -124,6 +124,17 @@ defmodule Regents.PaymentStreamTest do
     assert summary["mpp_usdc"] == "1.00"
     assert summary["count_24h"] == 4
 
+    assert length(summary["daily_30d"]) == 30
+    last_day = List.last(summary["daily_30d"])
+    assert last_day["cumulative_usdc_atomic"] == summary["total_usdc_atomic"]
+    assert last_day["count"] == 4
+
+    by_prod = Map.new(summary["by_product"], &{&1["product"], &1})
+    assert by_prod["Techtree"]["usdc"] == "2.00"
+    assert by_prod["Techtree"]["count"] == 2
+    assert by_prod["Patchbay"]["usdc"] == "0.26"
+    assert by_prod["Patchbay"]["count"] == 2
+
     # Never leaks full 40-char wallet addresses anywhere in JSON payload
     encoded = Jason.encode!(snap)
     refute Regex.match?(~r/0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/, encoded)

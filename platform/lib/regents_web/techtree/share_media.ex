@@ -23,7 +23,8 @@ defmodule RegentsWeb.Techtree.ShareMedia do
   @table __MODULE__.Cache
   @max_bytes 96 * 1024 * 1024
   @ttl_ms 24 * 3600 * 1000
-  @sync_timeout_ms 90_000
+  @sync_timeout_ms 45_000
+  @max_queue_depth 4
 
   @type media_kind :: :mp4 | :gif
 
@@ -110,8 +111,10 @@ defmodule RegentsWeb.Techtree.ShareMedia do
         {:reply, {:ok, bytes}, state}
 
       :miss ->
-        {state, ahead} = ensure_scheduled(state, story)
-        {:reply, {:waiting, ahead}, state}
+        case ensure_scheduled(state, story) do
+          {:ok, next_state, ahead} -> {:reply, {:waiting, ahead}, next_state}
+          {:error, :busy} -> {:reply, {:error, :busy}, state}
+        end
     end
   end
 
@@ -122,9 +125,14 @@ defmodule RegentsWeb.Techtree.ShareMedia do
         {:reply, {:ok, bytes}, state}
 
       :miss ->
-        {state, _ahead} = ensure_scheduled(state, story)
-        waiters = Map.update(state.waiters, key, [{from, kind}], &[{from, kind} | &1])
-        {:noreply, %{state | waiters: waiters}}
+        case ensure_scheduled(state, story) do
+          {:ok, next_state, _ahead} ->
+            waiters = Map.update(next_state.waiters, key, [{from, kind}], &[{from, kind} | &1])
+            {:noreply, %{next_state | waiters: waiters}}
+
+          {:error, :busy} ->
+            {:reply, {:error, :busy}, state}
+        end
     end
   end
 
@@ -156,22 +164,27 @@ defmodule RegentsWeb.Techtree.ShareMedia do
 
   # --- Queue & cache internals ------------------------------------------------
 
-  defp ensure_scheduled(%{active: %{key: key}} = state, %{cache_key: key}), do: {state, 0}
+  defp ensure_scheduled(%{active: %{key: key}} = state, %{cache_key: key}), do: {:ok, state, 0}
 
   defp ensure_scheduled(state, %{cache_key: key} = story) do
-    if MapSet.member?(state.queued_keys, key) do
-      ahead = queue_position(state.queue, key) + if(state.active, do: 1, else: 0)
-      {state, ahead}
-    else
-      ahead = :queue.len(state.queue) + if(state.active, do: 1, else: 0)
+    cond do
+      MapSet.member?(state.queued_keys, key) ->
+        ahead = queue_position(state.queue, key) + if(state.active, do: 1, else: 0)
+        {:ok, state, ahead}
 
-      state = %{
-        state
-        | queue: :queue.in({key, story}, state.queue),
-          queued_keys: MapSet.put(state.queued_keys, key)
-      }
+      :queue.len(state.queue) >= @max_queue_depth ->
+        {:error, :busy}
 
-      {maybe_start_next(state), ahead}
+      true ->
+        ahead = :queue.len(state.queue) + if(state.active, do: 1, else: 0)
+
+        state = %{
+          state
+          | queue: :queue.in({key, story}, state.queue),
+            queued_keys: MapSet.put(state.queued_keys, key)
+        }
+
+        {:ok, maybe_start_next(state), ahead}
     end
   end
 

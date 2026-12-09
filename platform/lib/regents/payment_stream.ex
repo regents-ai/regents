@@ -343,28 +343,45 @@ defmodule Regents.PaymentStream do
     cutoff_24h = DateTime.add(DateTime.utc_now(), -86_400, :second)
 
     base_rails = Map.get(db, :rails, %{})
+    base_products = Map.get(db, :products, %{})
+    base_daily = Map.get(db, :daily, %{})
     base_24h_count = Map.get(db, :count_24h, 0)
     base_24h_atomic = Map.get(db, :usdc_24h_atomic, 0)
 
-    {rails_map, count_24h, atomic_24h} =
-      Enum.reduce(extra_live, {base_rails, base_24h_count, base_24h_atomic}, fn ev,
-                                                                                {rm, c24, a24} ->
-        rail = ev["rail"]
-        amount = ev["amount_atomic"] || 0
+    {rails_map, products_map, daily_map, count_24h, atomic_24h} =
+      Enum.reduce(
+        extra_live,
+        {base_rails, base_products, base_daily, base_24h_count, base_24h_atomic},
+        fn ev, {rm, pm, dm, c24, a24} ->
+          rail = ev["rail"]
+          proto = ev["protocol"] || "x402"
+          product = ev["product"] || "Regents"
+          amount = ev["amount_atomic"] || 0
 
-        rm =
-          Map.update(rm, rail, %{count: 1, atomic: amount}, fn prev ->
-            %{count: prev.count + 1, atomic: prev.atomic + amount}
-          end)
+          rm =
+            Map.update(rm, rail, %{count: 1, atomic: amount}, fn prev ->
+              %{count: prev.count + 1, atomic: prev.atomic + amount}
+            end)
 
-        in_24h? =
-          case DateTime.from_iso8601(ev["settled_at"] || "") do
-            {:ok, dt, _} -> DateTime.compare(dt, cutoff_24h) != :lt
-            _ -> true
-          end
+          pm =
+            Map.update(pm, product, %{count: 1, atomic: amount}, fn prev ->
+              %{count: prev.count + 1, atomic: prev.atomic + amount}
+            end)
 
-        if in_24h?, do: {rm, c24 + 1, a24 + amount}, else: {rm, c24, a24}
-      end)
+          {in_24h?, day_str} =
+            case DateTime.from_iso8601(ev["settled_at"] || "") do
+              {:ok, dt, _} ->
+                {DateTime.compare(dt, cutoff_24h) != :lt, Date.to_iso8601(DateTime.to_date(dt))}
+
+              _ ->
+                {true, Date.to_iso8601(Date.utc_today())}
+            end
+
+          dm = add_daily_bucket(dm, day_str, proto, 1, amount)
+
+          if in_24h?, do: {rm, pm, dm, c24 + 1, a24 + amount}, else: {rm, pm, dm, c24, a24}
+        end
+      )
 
     {x402_count, x402_atomic, mpp_count, mpp_atomic, rail_rows} =
       rails_map
@@ -392,8 +409,21 @@ defmodule Regents.PaymentStream do
     sorted_rails =
       Enum.sort_by(rail_rows, fn r -> {-r["usdc_atomic"], -r["count"], r["id"]} end)
 
+    by_product =
+      products_map
+      |> Enum.map(fn {product, %{count: cnt, atomic: amt}} ->
+        %{
+          "product" => product,
+          "count" => cnt,
+          "usdc_atomic" => amt,
+          "usdc" => format_usdc(amt)
+        }
+      end)
+      |> Enum.sort_by(fn p -> {-p["usdc_atomic"], -p["count"], p["product"]} end)
+
     total_count = x402_count + mpp_count
     total_atomic = x402_atomic + mpp_atomic
+    daily_30d = build_daily_30d(daily_map, total_atomic)
 
     %{
       "total_count" => total_count,
@@ -408,7 +438,9 @@ defmodule Regents.PaymentStream do
       "count_24h" => count_24h,
       "usdc_24h_atomic" => atomic_24h,
       "usdc_24h" => format_usdc(atomic_24h),
-      "rails" => sorted_rails
+      "rails" => sorted_rails,
+      "by_product" => by_product,
+      "daily_30d" => daily_30d
     }
   end
 
@@ -440,7 +472,7 @@ defmodule Regents.PaymentStream do
 
   defp query_all_sources do
     if not repo_ready?() do
-      %{events: [], rails: %{}, count_24h: 0, usdc_24h_atomic: 0}
+      empty_source()
     else
       rp = query_regent_payments()
       pb = query_patchbay_receipts()
@@ -456,9 +488,19 @@ defmodule Regents.PaymentStream do
         [rp.rails, pb.rails, tt.rails]
         |> Enum.reduce(%{}, &merge_rail_counts/2)
 
+      products =
+        [rp.products, pb.products, tt.products]
+        |> Enum.reduce(%{}, &merge_rail_counts/2)
+
+      daily =
+        [rp.daily, pb.daily, tt.daily]
+        |> Enum.reduce(%{}, &merge_daily_maps/2)
+
       %{
         events: events,
         rails: rails,
+        products: products,
+        daily: daily,
         count_24h: rp.count_24h + pb.count_24h + tt.count_24h,
         usdc_24h_atomic: rp.usdc_24h_atomic + pb.usdc_24h_atomic + tt.usdc_24h_atomic
       }
@@ -478,18 +520,33 @@ defmodule Regents.PaymentStream do
 
     agg_sql = """
     SELECT r.network,
+           i.site,
            COUNT(*)::bigint,
            COALESCE(SUM(r.amount_atomic), 0)::bigint,
            COUNT(*) FILTER (WHERE COALESCE(r.settled_at, r.inserted_at) >= NOW() - INTERVAL '24 hours')::bigint,
            COALESCE(SUM(r.amount_atomic) FILTER (WHERE COALESCE(r.settled_at, r.inserted_at) >= NOW() - INTERVAL '24 hours'), 0)::bigint
     FROM regent_payments.payment_receipts r
+    JOIN regent_payments.payment_intents i ON i.id = r.payment_intent_id
     WHERE r.paid_with = 'usdc'
-    GROUP BY r.network
+    GROUP BY r.network, i.site
+    """
+
+    daily_sql = """
+    SELECT to_char(date_trunc('day', COALESCE(r.settled_at, r.inserted_at) AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
+           r.network,
+           COUNT(*)::bigint,
+           COALESCE(SUM(r.amount_atomic), 0)::bigint
+    FROM regent_payments.payment_receipts r
+    WHERE r.paid_with = 'usdc'
+      AND COALESCE(r.settled_at, r.inserted_at) >= (date_trunc('day', NOW() AT TIME ZONE 'UTC') - INTERVAL '29 days') AT TIME ZONE 'UTC'
+    GROUP BY 1, 2
     """
 
     with {:ok, %{rows: rows}} <- Repo.query(rows_sql, [], timeout: @query_timeout_ms, log: false),
          {:ok, %{rows: agg_rows}} <-
-           Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false) do
+           Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false),
+         {:ok, %{rows: daily_rows}} <-
+           Repo.query(daily_sql, [], timeout: @query_timeout_ms, log: false) do
       events =
         Enum.flat_map(rows, fn [id, site, kind, network, _asset, amount, payer, tx, settled_at] ->
           {protocol, rail, network_label, asset_label} = classify_network(network)
@@ -513,19 +570,39 @@ defmodule Regents.PaymentStream do
           end
         end)
 
-      {rails, c24, a24} =
-        Enum.reduce(agg_rows, {%{}, 0, 0}, fn [network, cnt, amt, cnt24, amt24], {rm, c, a} ->
+      {rails, products, c24, a24} =
+        Enum.reduce(agg_rows, {%{}, %{}, 0, 0}, fn [network, site, cnt, amt, cnt24, amt24],
+                                                   {rm, pm, c, a} ->
           {_proto, rail, _nl, _al} = classify_network(network)
+          prod = product_label(site)
 
           rm =
             Map.update(rm, rail, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
               %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
             end)
 
-          {rm, c + to_int(cnt24), a + to_int(amt24)}
+          pm =
+            Map.update(pm, prod, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
+              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
+            end)
+
+          {rm, pm, c + to_int(cnt24), a + to_int(amt24)}
         end)
 
-      %{events: events, rails: rails, count_24h: c24, usdc_24h_atomic: a24}
+      daily =
+        Enum.reduce(daily_rows, %{}, fn [day, network, cnt, amt], dm ->
+          {proto, _rail, _nl, _al} = classify_network(network)
+          add_daily_bucket(dm, day, proto, to_int(cnt), to_int(amt))
+        end)
+
+      %{
+        events: events,
+        rails: rails,
+        products: products,
+        daily: daily,
+        count_24h: c24,
+        usdc_24h_atomic: a24
+      }
     else
       _ -> empty_source()
     end
@@ -557,9 +634,21 @@ defmodule Regents.PaymentStream do
     GROUP BY r.network
     """
 
+    daily_sql = """
+    SELECT to_char(date_trunc('day', COALESCE(r.settled_at, r.inserted_at) AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
+           r.network,
+           COUNT(*)::bigint,
+           COALESCE(SUM(r.amount_atomic), 0)::bigint
+    FROM patchbay_app.payment_receipts r
+    WHERE COALESCE(r.settled_at, r.inserted_at) >= (date_trunc('day', NOW() AT TIME ZONE 'UTC') - INTERVAL '29 days') AT TIME ZONE 'UTC'
+    GROUP BY 1, 2
+    """
+
     with {:ok, %{rows: rows}} <- Repo.query(rows_sql, [], timeout: @query_timeout_ms, log: false),
          {:ok, %{rows: agg_rows}} <-
-           Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false) do
+           Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false),
+         {:ok, %{rows: daily_rows}} <-
+           Repo.query(daily_sql, [], timeout: @query_timeout_ms, log: false) do
       events =
         Enum.flat_map(rows, fn [id, kind, network, amount, payer, tx, settled_at] ->
           {protocol, rail, network_label, asset_label} = classify_network(network)
@@ -583,8 +672,9 @@ defmodule Regents.PaymentStream do
           end
         end)
 
-      {rails, c24, a24} =
-        Enum.reduce(agg_rows, {%{}, 0, 0}, fn [network, cnt, amt, cnt24, amt24], {rm, c, a} ->
+      {rails, products, c24, a24} =
+        Enum.reduce(agg_rows, {%{}, %{}, 0, 0}, fn [network, cnt, amt, cnt24, amt24],
+                                                   {rm, pm, c, a} ->
           {_proto, rail, _nl, _al} = classify_network(network)
 
           rm =
@@ -592,10 +682,28 @@ defmodule Regents.PaymentStream do
               %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
             end)
 
-          {rm, c + to_int(cnt24), a + to_int(amt24)}
+          pm =
+            Map.update(pm, "Patchbay", %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
+              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
+            end)
+
+          {rm, pm, c + to_int(cnt24), a + to_int(amt24)}
         end)
 
-      %{events: events, rails: rails, count_24h: c24, usdc_24h_atomic: a24}
+      daily =
+        Enum.reduce(daily_rows, %{}, fn [day, network, cnt, amt], dm ->
+          {proto, _rail, _nl, _al} = classify_network(network)
+          add_daily_bucket(dm, day, proto, to_int(cnt), to_int(amt))
+        end)
+
+      %{
+        events: events,
+        rails: rails,
+        products: products,
+        daily: daily,
+        count_24h: c24,
+        usdc_24h_atomic: a24
+      }
     else
       _ -> empty_source()
     end
@@ -650,9 +758,25 @@ defmodule Regents.PaymentStream do
     GROUP BY 1
     """
 
+    daily_sql = """
+    SELECT to_char(date_trunc('day', COALESCE(paid_at, requested_at) AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
+      CASE
+        WHEN payment_reference LIKE 'tempo:mpp:%' OR payment_reference LIKE 'arc:mpp:%' THEN 'mpp'
+        ELSE 'x402'
+      END AS proto,
+      COUNT(*)::bigint,
+      COALESCE(SUM(COALESCE(NULLIF(quote_amount, 0), NULLIF(amount_due_cents, 0) * 10000, 1000000)), 0)::bigint
+    FROM techtree_app.job_orders
+    #{where_clause}
+      AND COALESCE(paid_at, requested_at) >= (date_trunc('day', NOW() AT TIME ZONE 'UTC') - INTERVAL '29 days') AT TIME ZONE 'UTC'
+    GROUP BY 1, 2
+    """
+
     with {:ok, %{rows: rows}} <- Repo.query(rows_sql, [], timeout: @query_timeout_ms, log: false),
          {:ok, %{rows: agg_rows}} <-
-           Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false) do
+           Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false),
+         {:ok, %{rows: daily_rows}} <-
+           Repo.query(daily_sql, [], timeout: @query_timeout_ms, log: false) do
       events =
         Enum.flat_map(rows, fn [id, lane, ref, amount, payer, tx, settled_at] ->
           {protocol, rail, network, network_label, asset_label} = classify_techtree_rail(ref)
@@ -676,17 +800,35 @@ defmodule Regents.PaymentStream do
           end
         end)
 
-      {rails, c24, a24} =
-        Enum.reduce(agg_rows, {%{}, 0, 0}, fn [rail, cnt, amt, cnt24, amt24], {rm, c, a} ->
+      {rails, products, c24, a24} =
+        Enum.reduce(agg_rows, {%{}, %{}, 0, 0}, fn [rail, cnt, amt, cnt24, amt24],
+                                                   {rm, pm, c, a} ->
           rm =
             Map.update(rm, rail, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
               %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
             end)
 
-          {rm, c + to_int(cnt24), a + to_int(amt24)}
+          pm =
+            Map.update(pm, "Techtree", %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
+              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
+            end)
+
+          {rm, pm, c + to_int(cnt24), a + to_int(amt24)}
         end)
 
-      %{events: events, rails: rails, count_24h: c24, usdc_24h_atomic: a24}
+      daily =
+        Enum.reduce(daily_rows, %{}, fn [day, proto, cnt, amt], dm ->
+          add_daily_bucket(dm, day, proto, to_int(cnt), to_int(amt))
+        end)
+
+      %{
+        events: events,
+        rails: rails,
+        products: products,
+        daily: daily,
+        count_24h: c24,
+        usdc_24h_atomic: a24
+      }
     else
       _ -> empty_source()
     end
@@ -816,6 +958,69 @@ defmodule Regents.PaymentStream do
     end)
   end
 
+  defp add_daily_bucket(map, day, proto, count, atomic) when is_binary(day) do
+    entry =
+      Map.get(map, day, %{x402_atomic: 0, mpp_atomic: 0, count: 0})
+
+    updated =
+      if proto == "mpp" do
+        %{entry | mpp_atomic: entry.mpp_atomic + atomic, count: entry.count + count}
+      else
+        %{entry | x402_atomic: entry.x402_atomic + atomic, count: entry.count + count}
+      end
+
+    Map.put(map, day, updated)
+  end
+
+  defp add_daily_bucket(map, _day, _proto, _count, _atomic), do: map
+
+  defp merge_daily_maps(a, b) do
+    Map.merge(a, b, fn _day, v1, v2 ->
+      %{
+        x402_atomic: v1.x402_atomic + v2.x402_atomic,
+        mpp_atomic: v1.mpp_atomic + v2.mpp_atomic,
+        count: v1.count + v2.count
+      }
+    end)
+  end
+
+  defp build_daily_30d(daily_map, total_all_time_atomic) do
+    today = Date.utc_today()
+    days = for offset <- 29..0//-1, do: Date.to_iso8601(Date.add(today, -offset))
+
+    window_sum =
+      Enum.reduce(days, 0, fn day, acc ->
+        case Map.get(daily_map, day) do
+          %{x402_atomic: x, mpp_atomic: m} -> acc + x + m
+          _ -> acc
+        end
+      end)
+
+    baseline = max(total_all_time_atomic - window_sum, 0)
+
+    {rows, _cum} =
+      Enum.map_reduce(days, baseline, fn day, cum ->
+        bucket = Map.get(daily_map, day, %{x402_atomic: 0, mpp_atomic: 0, count: 0})
+        day_total = bucket.x402_atomic + bucket.mpp_atomic
+        next_cum = cum + day_total
+
+        row = %{
+          "date" => day,
+          "x402_usdc_atomic" => bucket.x402_atomic,
+          "mpp_usdc_atomic" => bucket.mpp_atomic,
+          "total_usdc_atomic" => day_total,
+          "total_usdc" => format_usdc(day_total),
+          "cumulative_usdc_atomic" => next_cum,
+          "cumulative_usdc" => format_usdc(next_cum),
+          "count" => bucket.count
+        }
+
+        {row, next_cum}
+      end)
+
+    rows
+  end
+
   defp normalize_tx_hash(tx) when is_binary(tx) do
     trimmed = String.trim(tx)
     if Regex.match?(@tx_hash_pattern, trimmed), do: String.downcase(trimmed), else: nil
@@ -859,7 +1064,9 @@ defmodule Regents.PaymentStream do
     |> Enum.map_join(",", &Enum.join/1)
   end
 
-  defp empty_source, do: %{events: [], rails: %{}, count_24h: 0, usdc_24h_atomic: 0}
+  defp empty_source do
+    %{events: [], rails: %{}, products: %{}, daily: %{}, count_24h: 0, usdc_24h_atomic: 0}
+  end
 
   defp to_pos_int(n) when is_integer(n) and n > 0, do: n
   defp to_pos_int(%Decimal{} = d), do: d |> Decimal.to_integer() |> max(0)
@@ -886,7 +1093,7 @@ defmodule Regents.PaymentStream do
   defp read_cached_db do
     case read_cached_db_entry() do
       {:ok, data, _fetched_at} -> data
-      :miss -> %{events: [], rails: %{}, count_24h: 0, usdc_24h_atomic: 0}
+      :miss -> empty_source()
     end
   end
 

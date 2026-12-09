@@ -673,6 +673,44 @@ defmodule RegentsWeb.StatusFeed do
     dbl = if is_map(t["db_latency"]), do: t["db_latency"], else: %{}
     ext = if is_map(t["external_probe"]), do: t["external_probe"], else: %{}
 
+    pg_stat_top =
+      dbl["pg_stat_top"]
+      |> List.wrap()
+      |> Enum.take(8)
+      |> Enum.flat_map(fn
+        %{"calls" => calls} = q when is_integer(calls) and calls >= 0 ->
+          [
+            %{
+              op: sanitize_text(q["op"] || "SQL", 16),
+              tables:
+                q["tables"]
+                |> List.wrap()
+                |> Enum.take(4)
+                |> Enum.map(&sanitize_text(&1, 64))
+                |> Enum.reject(&(&1 == "")),
+              calls: calls,
+              mean_ms: parse_opt_float(q["mean_ms"], 2),
+              max_ms: parse_opt_float(q["max_ms"], 1),
+              total_ms: parse_opt_float(q["total_ms"], 1)
+            }
+          ]
+
+        _ ->
+          []
+      end)
+
+    tarpit_by_service =
+      t["tarpit_by_service"]
+      |> List.wrap()
+      |> Enum.take(8)
+      |> Enum.flat_map(fn
+        %{"service" => svc, "count" => count} when is_binary(svc) and is_integer(count) ->
+          [%{service: sanitize_text(svc, 40), count: max(count, 0)}]
+
+        _ ->
+          []
+      end)
+
     %{
       tls_min_days: parse_opt_int(t["tls_min_days"]),
       tls_ok: t["tls_ok"] == true,
@@ -689,6 +727,7 @@ defmodule RegentsWeb.StatusFeed do
       serious_advisories_open: parse_non_neg_int(t["serious_advisories_open"], 0),
       repos_watched: parse_non_neg_int(t["repos_watched"], 0),
       tarpit_blocked_24h: parse_non_neg_int(t["tarpit_blocked_24h"], 0),
+      tarpit_by_service: tarpit_by_service,
       slo_burn: %{
         status: parse_tone(slo["status"]),
         burn_5m: parse_opt_float(slo["burn_5m"], 2),
@@ -700,7 +739,8 @@ defmodule RegentsWeb.StatusFeed do
       db_latency: %{
         regents_p95_ms: parse_opt_float(dbl["regents_p95_ms"], 1),
         regents_queue_p95_ms: parse_opt_float(dbl["regents_queue_p95_ms"], 1),
-        siwa_p95_ms: parse_opt_float(dbl["siwa_p95_ms"], 1)
+        siwa_p95_ms: parse_opt_float(dbl["siwa_p95_ms"], 1),
+        pg_stat_top: pg_stat_top
       },
       slow_routes: slow_routes,
       external_probe: %{

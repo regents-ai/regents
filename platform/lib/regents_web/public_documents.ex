@@ -1713,7 +1713,14 @@ defmodule RegentsWeb.PublicDocuments do
 
   defp robot_rules do
     Enum.map_join(@private_paths, "\n", &"Disallow: #{&1}$\nDisallow: #{&1}/") <>
-      "\nDisallow: /keyfleet/*?*key=\nDisallow: /techtree/wallet-bench/*/results.zip"
+      "\nDisallow: /keyfleet/*?*key=" <>
+      "\nDisallow: /techtree/wallet-bench/*/results.zip" <>
+      "\nDisallow: /techtree/share/*/*/share.gif" <>
+      "\nDisallow: /techtree/share/*/*/share.mp4" <>
+      "\nDisallow: /techtree/results/*/share.gif" <>
+      "\nDisallow: /techtree/results/*/share.mp4" <>
+      "\nDisallow: /techtree/train/*/share.gif" <>
+      "\nDisallow: /techtree/train/*/share.mp4"
   end
 
   def sitemap do

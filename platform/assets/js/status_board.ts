@@ -967,6 +967,13 @@ interface PaymentRailSummary {
   usdc: string
 }
 
+interface PaymentProductSummary {
+  product: string
+  count: number
+  usdc_atomic?: number
+  usdc: string
+}
+
 interface PaymentSummary {
   total_count: number
   x402_count: number
@@ -977,6 +984,7 @@ interface PaymentSummary {
   count_24h: number
   usdc_24h: string
   rails?: PaymentRailSummary[]
+  by_product?: PaymentProductSummary[]
 }
 
 interface PaymentEvent {
@@ -1032,6 +1040,7 @@ function installPaymentsStream(root: HTMLElement): void {
   const emptyEl = root.querySelector<HTMLElement>("[data-payments-empty]")
   const connEl = root.querySelector<HTMLElement>("[data-payments-conn]")
   const railsEl = root.querySelector<HTMLElement>("[data-payments-rails]")
+  const productsEl = root.querySelector<HTMLElement>("[data-payments-products]")
   const filterBtns = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-payments-filter]"))
 
   if (!raw || !listEl) return
@@ -1076,6 +1085,32 @@ function installPaymentsStream(root: HTMLElement): void {
         stat.textContent = `$${r.usdc} · ${r.count}`
         chip.append(label, stat)
         railsEl.append(chip)
+      }
+    }
+
+    if (productsEl && Array.isArray(s.by_product) && s.by_product.length > 0) {
+      const maxAtomic = Math.max(1, ...s.by_product.map((p) => p.usdc_atomic || 0))
+      productsEl.replaceChildren()
+      for (const p of s.by_product) {
+        const row = document.createElement("div")
+        row.className = "status-payments__prod-row"
+        const name = document.createElement("span")
+        name.className = "status-payments__prod-name"
+        name.textContent = p.product
+        const track = document.createElement("span")
+        track.className = "status-meter-track"
+        const fill = document.createElement("i")
+        fill.className = "status-meter-fill status-meter-fill--ok"
+        const ratio = Math.min(Math.max((p.usdc_atomic || 0) / maxAtomic, 0), 1)
+        fill.style.transform = `scaleX(${ratio.toFixed(3)})`
+        track.append(fill)
+        const val = document.createElement("strong")
+        val.textContent = `$${p.usdc} `
+        const cnt = document.createElement("small")
+        cnt.textContent = `(${p.count})`
+        val.append(cnt)
+        row.append(name, track, val)
+        productsEl.append(row)
       }
     }
   }

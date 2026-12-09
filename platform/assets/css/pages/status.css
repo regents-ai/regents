@@ -1659,3 +1659,242 @@
     animation: none;
   }
 }
+
+/* SLO Burn Gauge, External Colos, SQL Profile & Tarpit Breakdown */
+
+.status-slo-gauge {
+  display: block;
+  inline-size: 100%;
+  block-size: .3rem;
+  margin-block: .15rem;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-fg) 10%, transparent);
+  overflow: hidden;
+}
+
+.status-slo-gauge__fill {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  transform-origin: left center;
+  background: var(--color-success);
+}
+
+.status-slo-gauge__fill--warning { background: var(--color-warning); }
+.status-slo-gauge__fill--critical { background: var(--color-error); }
+
+.status-colos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  margin-block: .1rem;
+}
+
+.status-colo-tag {
+  padding: .05rem .35rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-family-mono);
+  font-size: .6875rem;
+  color: var(--color-fg-muted);
+}
+
+.status-trust__diag {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+  gap: var(--space-3);
+  padding: var(--space-2) clamp(var(--space-2), 2.5vw, var(--space-3)) var(--space-3);
+  border-block-start: 1px solid var(--hairline);
+}
+
+.status-trust__diag-col {
+  display: grid;
+  align-content: start;
+  gap: .5rem;
+  min-inline-size: 0;
+}
+
+.status-diag-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+}
+
+.status-diag-meta {
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: .72rem;
+}
+
+.status-sql-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: .78rem;
+  font-family: var(--font-family-mono);
+}
+
+.status-sql-table th,
+.status-sql-table td {
+  padding: .35rem .35rem;
+  border-block-start: 1px solid var(--hairline);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.status-sql-table th {
+  border-block-start: 0;
+  color: var(--color-fg-muted);
+  font-weight: 500;
+  font-size: .7rem;
+}
+
+.status-sql-table .is-num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.status-sql-op {
+  display: inline-block;
+  margin-inline-end: .35rem;
+  padding: .05rem .3rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-fg) 7%, transparent);
+  color: var(--color-fg);
+  font-weight: 600;
+  font-size: .68rem;
+}
+
+.status-sql-rel {
+  color: var(--color-fg-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Payment 30d Revenue Sparkline & Per-Product Breakdown */
+
+.status-payments__viz {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.status-payments__spark-card,
+.status-payments__products-card {
+  display: grid;
+  align-content: start;
+  gap: .55rem;
+  padding: .7rem .85rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken, var(--color-bg));
+  min-inline-size: 0;
+}
+
+.status-payments__viz-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .3rem .75rem;
+  font-size: .75rem;
+  color: var(--color-fg-muted);
+}
+
+.status-payments__viz-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  font-family: var(--font-family-mono);
+  font-size: .6875rem;
+}
+
+.status-payments__viz-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+}
+
+.status-swatch {
+  display: inline-block;
+  inline-size: .5rem;
+  block-size: .5rem;
+  border-radius: 2px;
+}
+
+.status-swatch--x402 { background: var(--color-link); }
+.status-swatch--mpp { background: var(--brand-accent, var(--color-warning)); }
+.status-swatch--cum { background: color-mix(in srgb, var(--color-fg) 45%, transparent); }
+
+.status-payments__spark-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 5.25rem;
+}
+
+.status-payments__cum-area {
+  fill: color-mix(in srgb, var(--color-fg) 6%, transparent);
+}
+
+.status-payments__cum-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-fg) 42%, transparent);
+  stroke-width: 1.35;
+  stroke-dasharray: 3 2;
+}
+
+.status-payments__x402-line {
+  fill: none;
+  stroke: var(--color-link);
+  stroke-width: 1.75;
+}
+
+.status-payments__mpp-line {
+  fill: none;
+  stroke: var(--brand-accent, var(--color-warning));
+  stroke-width: 1.75;
+}
+
+.status-payments__spark-axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: .6875rem;
+}
+
+.status-payments__products {
+  display: grid;
+  gap: .45rem;
+}
+
+.status-payments__prod-row {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .6rem;
+  font-size: .78rem;
+}
+
+.status-payments__prod-name {
+  color: var(--color-fg);
+  font-weight: 500;
+}
+
+.status-payments__prod-row strong {
+  font-family: var(--font-family-mono);
+  font-size: .75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-payments__prod-row small {
+  color: var(--color-fg-muted);
+  font-weight: 400;
+}
+
+@media (max-width: 52rem) {
+  .status-payments__viz {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -200,6 +200,26 @@ defmodule RegentsWeb.Techtree.ShareCardController do
         |> put_status(:accepted)
         |> json(%{ahead: ahead})
 
+      {:error, :busy} ->
+        conn
+        |> put_resp_header("cache-control", "no-store")
+        |> put_resp_header("retry-after", "10")
+        |> put_status(:too_many_requests)
+        |> json(%{
+          error: "render_queue_busy",
+          message: "The share media renderer is busy right now. Try again in a few seconds."
+        })
+
+      {:error, :render_timeout} ->
+        conn
+        |> put_resp_header("cache-control", "no-store")
+        |> put_resp_header("retry-after", "15")
+        |> put_status(:service_unavailable)
+        |> json(%{
+          error: "render_timeout",
+          message: "Your animated card is still rendering. Try again in a moment."
+        })
+
       {:error, reason} ->
         conn
         |> put_resp_header("cache-control", "no-store")
