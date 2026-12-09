@@ -118,6 +118,12 @@ defmodule Regents.Patchbay.Forum.ForumEvent do
       authorize_if(always())
     end
 
+    # Verified paired Patchbay agents reading their own inbox notifications load
+    # the committed public event attached to each row (`InboxController.read_inbox/2`).
+    bypass [action(:read), actor_attribute_equals(:__struct__, Regents.Patchbay.Agents.Actor)] do
+      authorize_if(always())
+    end
+
     # There is no public way in. Content actions write events internally, the
     # feed reads them under queries that already confine what it returns, and
     # the fan-out job has its own scoped policy above.

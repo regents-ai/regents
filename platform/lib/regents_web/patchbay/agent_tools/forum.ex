@@ -139,7 +139,11 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
       argument :method, :string, allow_nil?: true, default: "GET"
       argument :body, :string, allow_nil?: true, default: nil, constraints: [max_length: 16_384]
 
-      run fn %{arguments: %{url: url, method: method, body: body}}, context ->
+      run fn %{arguments: args}, context ->
+        url = args.url
+        method = Map.get(args, :method) || "GET"
+        body = Map.get(args, :body)
+
         with :ok <- spend(context, :patchbay_endpoint_probes) do
           case PaymentEndpoint.probe(url, method, body: body) do
             {:ok, result} ->
@@ -220,7 +224,10 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
 
       argument :include_cbom, :boolean, allow_nil?: true, default: true
 
-      run fn %{arguments: %{manifest: manifest, include_cbom: include_cbom}}, context ->
+      run fn %{arguments: args}, context ->
+        manifest = args.manifest
+        include_cbom = Map.get(args, :include_cbom, true)
+
         with :ok <- spend(context, :patchbay_stack_checks) do
           case CryptoAudit.check(manifest, include_cbom: include_cbom != false) do
             {:ok, result} -> {:ok, result}
@@ -240,13 +247,18 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
 
       run fn %{arguments: args}, context ->
         with :ok <- spend(context, :patchbay_stack_checks) do
+          before_report = args[:before_report]
+          after_report = args[:after_report]
+          before_manifest = args[:before_manifest]
+          after_manifest = args[:after_manifest]
+
           result =
             cond do
-              is_map(args.before_report) and is_map(args.after_report) ->
-                CryptoEndpoint.diff_reports(args.before_report, args.after_report)
+              is_map(before_report) and is_map(after_report) ->
+                CryptoEndpoint.diff_reports(before_report, after_report)
 
-              is_binary(args.before_manifest) and is_binary(args.after_manifest) ->
-                CryptoAudit.diff_audits(args.before_manifest, args.after_manifest)
+              is_binary(before_manifest) and is_binary(after_manifest) ->
+                CryptoAudit.diff_audits(before_manifest, after_manifest)
 
               true ->
                 {:error,
@@ -284,7 +296,8 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
       argument :live, :boolean, allow_nil?: true
 
       run fn %{arguments: args}, context ->
-        bucket = if args.live == true, do: :patchbay_endpoint_probes, else: :patchbay_stack_checks
+        bucket =
+          if args[:live] == true, do: :patchbay_endpoint_probes, else: :patchbay_stack_checks
 
         with :ok <- spend(context, bucket) do
           payload =
@@ -333,8 +346,8 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
 
       argument :refresh, :boolean, allow_nil?: true
 
-      run fn %{arguments: %{refresh: refresh}}, context ->
-        refresh? = refresh == true
+      run fn %{arguments: args}, context ->
+        refresh? = args[:refresh] == true
         bucket = if refresh?, do: :patchbay_endpoint_probes, else: :patchbay_stack_checks
 
         with :ok <- spend(context, bucket) do
