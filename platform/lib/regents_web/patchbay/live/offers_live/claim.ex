@@ -56,14 +56,16 @@ defmodule RegentsWeb.Patchbay.OffersLive.Claim do
       if String.downcase(address) == socket.assigns.wallet do
         prepare_claim(socket)
       else
-        {:reply, %{}, failed(socket, %{"step" => "claim", "reason" => "wallet_unavailable"})}
+        {:reply, %{reason: "blocked"},
+         failed(socket, %{"step" => "claim", "reason" => "wallet_unavailable"})}
       end
     else
-      {:reply, %{}, socket}
+      {:reply, %{reason: "blocked"}, socket}
     end
   end
 
-  def handle_event("prepare_and_send", _params, socket), do: {:reply, %{}, socket}
+  def handle_event("prepare_and_send", _params, socket),
+    do: {:reply, %{reason: "blocked"}, socket}
 
   # The campaign or claim still names the wallet while the browser selection changes.
   def handle_event("onchain_active_wallet", _params, socket), do: {:noreply, socket}
@@ -90,7 +92,7 @@ defmodule RegentsWeb.Patchbay.OffersLive.Claim do
 
     case Market.claimable(wallet) do
       {:ok, 0} ->
-        {:reply, %{}, assign(socket, claimable: 0, read: :read)}
+        {:reply, %{reason: "blocked"}, assign(socket, claimable: 0, read: :read)}
 
       {:ok, claimable} ->
         review =
@@ -100,7 +102,7 @@ defmodule RegentsWeb.Patchbay.OffersLive.Claim do
          socket |> assign(claimable: claimable, read: :read) |> OnchainSteps.prepared(review)}
 
       {:error, _unread} ->
-        {:reply, %{},
+        {:reply, %{reason: "blocked"},
          assign(socket,
            read: :failed,
            press_note: [
@@ -137,7 +139,7 @@ defmodule RegentsWeb.Patchbay.OffersLive.Claim do
       )
 
     ~H"""
-    <li id={@id} class="pb-claim" phx-hook="OnchainSteps">
+    <li id={@id} class="pb-claim" phx-hook="OnchainSteps" data-onchain-prepare>
       <div class="pb-claim-row">
         <Primitives.address id={"#{@id}-wallet"} address={@wallet} variant="compact" />
         <Primitives.figure

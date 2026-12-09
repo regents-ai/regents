@@ -89,12 +89,16 @@ defmodule RegentsWeb.Patchbay.OnchainSteps do
   belong to.
   """
   def failure_note(reason, signer, _chain_name)
-      when reason in ~w(step_unknown wallet_unavailable),
+      when reason in ~w(step_unknown wallet_unavailable) and is_binary(signer),
       do: [
         "This pays from ",
         {:address, signer},
         ". Open it in your wallet app, then press again. Nothing was sent."
       ]
+
+  def failure_note(reason, _signer, _chain_name)
+      when reason in ~w(step_unknown wallet_unavailable),
+      do: ["Open the paying wallet in your wallet app, then press again. Nothing was sent."]
 
   def failure_note("switch_declined", _signer, chain_name),
     do: ["Your wallet declined the switch to #{chain_name}. Nothing was sent."]

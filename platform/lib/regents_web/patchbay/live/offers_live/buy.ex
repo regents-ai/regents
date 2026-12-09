@@ -91,14 +91,15 @@ defmodule RegentsWeb.Patchbay.OffersLive.Buy do
           {:reply, %{review: review, send: name}, OnchainSteps.prepared(socket, review)}
 
         {:none, socket} ->
-          {:reply, %{}, socket}
+          {:reply, %{reason: "blocked"}, socket}
       end
     else
-      {:reply, %{}, socket}
+      {:reply, %{reason: "blocked"}, socket}
     end
   end
 
-  def handle_event("prepare_and_send", _params, socket), do: {:reply, %{}, socket}
+  def handle_event("prepare_and_send", _params, socket),
+    do: {:reply, %{reason: "blocked"}, socket}
 
   # The campaign still names the wallet while the browser selection changes.
   def handle_event("onchain_active_wallet", _params, socket), do: {:noreply, socket}
@@ -106,7 +107,12 @@ defmodule RegentsWeb.Patchbay.OffersLive.Buy do
   def handle_event("step_sent", params, socket), do: {:noreply, OnchainSteps.sent(socket, params)}
 
   def handle_event("step_failed", params, socket) do
-    socket = choose(socket, params["form"]["campaign"], params["form"]["amount"] || "")
+    socket =
+      case params["form"] do
+        %{} = form -> choose(socket, form["campaign"], form["amount"] || "")
+        _no_form -> socket
+      end
+
     {:noreply, OnchainSteps.failed(socket, params, wallet(socket), Offers.chain().name)}
   end
 
@@ -319,6 +325,7 @@ defmodule RegentsWeb.Patchbay.OffersLive.Buy do
       id={@id}
       class="pb-buy"
       phx-hook="OnchainSteps"
+      data-onchain-prepare
       aria-labelledby={"#{@id}-title"}
     >
       <header class="pb-buy-head">
@@ -410,8 +417,7 @@ defmodule RegentsWeb.Patchbay.OffersLive.Buy do
             aria-label={if @units, do: "Approve #{Words.usdc(@units)} USDC", else: "Approve USDC"}
           >
             <span class="rg-button__label">
-              <Primitives.tick done={@approved?} />
-              Approve USDC
+              <Primitives.tick done={@approved?} /> Approve USDC
             </span>
           </button>
         </div>
