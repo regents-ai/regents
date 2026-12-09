@@ -1,0 +1,310 @@
+defmodule RegentsWeb.Techtree.ShareCardTest do
+  use ExUnit.Case, async: false
+
+  alias Regents.Techtree.{Experiments, Network.Assessment, Train.Comparisons}
+  alias Regents.Test.GoldenPathDB
+  alias RegentsWeb.Endpoint
+  alias RegentsWeb.Techtree.ShareCard.{Film, Poster, Story}
+  alias RegentsWeb.Techtree.ShareMedia
+
+  setup_all do
+    GoldenPathDB.ensure_started!()
+
+    if is_nil(Process.whereis(ShareMedia)) do
+      {:ok, _pid} = ShareMedia.start_link()
+    end
+
+    :ok
+  end
+
+  @improved_exp_id "c5-exp2-cloak-shield-4b"
+  @verified_exp_id "c7-cloak-pi-admission-solpi-z3"
+  @mixed_exp_id "c12-qwen4-envs-httpx-and-fastapi"
+
+  @improved_train_slug "dependabot-nemotron-3-nano-4b"
+  @inconclusive_train_slug "react-best-practices-nemotron-3-nano-4b"
+
+  describe "Story gating for successful Techtree outputs" do
+    test "builds stories for improved and verified experiments and rejects mixed ones" do
+      experiments = Experiments.list()
+
+      improved = Enum.find(experiments, &(&1.id == @improved_exp_id))
+      verified = Enum.find(experiments, &(&1.id == @verified_exp_id))
+      mixed = Enum.find(experiments, &(&1.id == @mixed_exp_id))
+
+      assert {:ok, story} = Story.from_experiment(improved)
+      assert story.kind == :experiment
+      assert story.chart_kind == :bars
+      assert length(story.arms) in 2..4
+      assert story.share_path == "/techtree/share/experiment/#{@improved_exp_id}"
+      assert story.post_text =~ story.share_path
+      assert story.private_link? == false
+
+      assert {:ok, v_story} = Story.from_experiment(verified)
+      assert v_story.verdict == :verified
+
+      assert :error == Story.from_experiment(mixed)
+      assert :error == Story.fetch_public("experiment", @mixed_exp_id)
+    end
+
+    test "builds stories for improved Skill comparisons and rejects inconclusive ones" do
+      {:ok, improved} = Comparisons.fetch(@improved_train_slug)
+      {:ok, inconclusive} = Comparisons.fetch(@inconclusive_train_slug)
+
+      assert {:ok, story} = Story.from_comparison(improved)
+      assert story.kind == :train
+      assert length(story.arms) == 2
+      assert story.delta_pill =~ "+"
+      assert story.share_path == "/techtree/share/train/#{@improved_train_slug}"
+
+      assert :error == Story.from_comparison(inconclusive)
+      assert :error == Story.fetch_public("train", @inconclusive_train_slug)
+    end
+
+    test "builds stories for improved non-withdrawn Results using verified Climb name only" do
+      entry = sample_result_entry(withdrawn_at: nil, reason: :cleared_rule, wins: 8, losses: 1)
+
+      assert {:ok, story} = Story.from_result(entry)
+      assert story.kind == :result
+      assert story.chart_kind == :result_tasks
+      assert story.title == "Verified Climb Benchmark"
+      refute story.title =~ "Unverified Publisher Label"
+      assert story.result_chart.wins == 8
+      assert story.result_chart.losses == 1
+      assert story.kpi_top == {"Mean lift", "+0.25"}
+
+      withdrawn =
+        sample_result_entry(
+          withdrawn_at: DateTime.utc_now(),
+          reason: :cleared_rule,
+          wins: 8,
+          losses: 1
+        )
+
+      assert :error == Story.from_result(withdrawn)
+
+      inconclusive =
+        sample_result_entry(withdrawn_at: nil, reason: :unchanged, wins: 0, losses: 0)
+
+      assert :error == Story.from_result(inconclusive)
+    end
+
+    test "builds stories and signed share tokens only for successful standing Projects" do
+      project = sample_project(:improved)
+      assert {:ok, story} = Story.from_project(project, owner_media: true)
+      assert story.kind == :project
+      assert story.private_link? == true
+      assert story.share_path =~ "/techtree/share/p/"
+      assert story.video_path == "/techtree/account/projects/#{project.id}/share.mp4"
+      assert story.gif_path == "/techtree/account/projects/#{project.id}/share.gif"
+      assert story.pass_bar == 80.0
+
+      assert :error == Story.from_project(sample_project(:not_improved))
+      assert :error == Story.from_project(sample_project(:inconclusive))
+      assert :error == Story.from_project(Map.put(project, :withdrawn_at, DateTime.utc_now()))
+      assert :error == Story.fetch_project_by_token("tampered-token")
+    end
+  end
+
+  describe "Poster PNG and Film MP4/GIF rendering" do
+    test "renders 1200x630 PNG poster, 1080x1350 H.264 MP4, and 480x600 animated GIF" do
+      {:ok, story} = Story.fetch_public("experiment", @improved_exp_id)
+
+      png = Poster.png(story)
+      assert <<137, 80, 78, 71, 13, 10, 26, 10, _::binary>> = png
+      {:ok, img} = Vix.Vips.Image.new_from_buffer(png)
+      assert Vix.Vips.Image.width(img) == 1200
+      assert Vix.Vips.Image.height(img) == 630
+
+      assert {:ok, %{mp4: mp4, gif: gif, metrics: metrics}} = Film.render_both(story)
+      assert byte_size(mp4) > 50_000
+      assert :binary.match(binary_part(mp4, 0, 32), "ftyp") != :nomatch
+      assert <<"GIF89a", _::binary>> = gif
+      assert byte_size(gif) > 20_000
+      assert metrics.mp4_bytes == byte_size(mp4)
+      assert metrics.gif_bytes == byte_size(gif)
+    end
+  end
+
+  describe "HTTP share links, player embed, downloads, and LiveView surfaces" do
+    test "serves special social share link with OG video + X player tags and downloadable MP4/GIF" do
+      ShareMedia.clear()
+
+      conn =
+        Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert conn.status == 200
+      html = conn.resp_body
+      assert html =~ ~s(property="og:type" content="video.other")
+      assert html =~ ~s(property="og:video")
+      assert html =~ ~s(name="twitter:card" content="player")
+      assert html =~ ~s(name="twitter:player")
+      assert html =~ ~s(name="twitter:player:stream")
+      assert html =~ "/techtree/share/experiment/#{@improved_exp_id}/share.mp4?download=1"
+      assert html =~ "/techtree/share/experiment/#{@improved_exp_id}/share.gif?download=1"
+
+      player_conn =
+        Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}/player")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert player_conn.status == 200
+      assert player_conn.resp_body =~ "<video"
+      [csp] = Plug.Conn.get_resp_header(player_conn, "content-security-policy")
+      assert csp =~ "https://x.com"
+      assert csp =~ "https://twitter.com"
+      assert Plug.Conn.get_resp_header(player_conn, "x-frame-options") == []
+
+      png_conn =
+        Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}/share.png")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert png_conn.status == 200
+      assert <<137, 80, 78, 71, _::binary>> = png_conn.resp_body
+
+      mp4_conn =
+        Plug.Test.conn(
+          :get,
+          "/techtree/share/experiment/#{@improved_exp_id}/share.mp4?download=1"
+        )
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert mp4_conn.status == 200
+      [disp] = Plug.Conn.get_resp_header(mp4_conn, "content-disposition")
+      assert disp =~ "attachment;"
+      assert disp =~ ".mp4"
+      assert :binary.match(binary_part(mp4_conn.resp_body, 0, 32), "ftyp") != :nomatch
+
+      gif_conn =
+        Plug.Test.conn(
+          :get,
+          "/techtree/share/experiment/#{@improved_exp_id}/share.gif?download=1"
+        )
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert gif_conn.status == 200
+      [gif_disp] = Plug.Conn.get_resp_header(gif_conn, "content-disposition")
+      assert gif_disp =~ "attachment;"
+      assert gif_disp =~ ".gif"
+      assert <<"GIF89a", _::binary>> = gif_conn.resp_body
+    end
+
+    test "returns 404 for non-successful outputs and tampered project tokens" do
+      for path <- [
+            "/techtree/share/experiment/#{@mixed_exp_id}",
+            "/techtree/share/train/#{@inconclusive_train_slug}",
+            "/techtree/share/p/not-a-valid-token"
+          ] do
+        assert_raise RegentsWeb.NotFoundError, fn ->
+          Plug.Test.conn(:get, path) |> Endpoint.call(Endpoint.init([]))
+        end
+      end
+    end
+
+    test "wires ShareDialog onto /techtree/results and /techtree/train only for successful outputs" do
+      results_conn =
+        Plug.Test.conn(:get, "/techtree/results")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert results_conn.status == 200
+      assert results_conn.resp_body =~ "share-experiment-#{@improved_exp_id}-open"
+      assert results_conn.resp_body =~ "share-experiment-#{@verified_exp_id}-open"
+      refute results_conn.resp_body =~ "share-experiment-#{@mixed_exp_id}-open"
+
+      train_ok =
+        Plug.Test.conn(:get, "/techtree/train/#{@improved_train_slug}")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert train_ok.status == 200
+      assert train_ok.resp_body =~ "share-train-#{@improved_train_slug}-open"
+      assert train_ok.resp_body =~ "/techtree/share/train/#{@improved_train_slug}/share.png"
+
+      train_inc =
+        Plug.Test.conn(:get, "/techtree/train/#{@inconclusive_train_slug}")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert train_inc.status == 200
+      refute train_inc.resp_body =~ "share-train-#{@inconclusive_train_slug}-open"
+    end
+  end
+
+  defp sample_result_entry(opts) do
+    wins = Keyword.fetch!(opts, :wins)
+    losses = Keyword.fetch!(opts, :losses)
+    ties = 10 - wins - losses
+
+    deltas =
+      for i <- 1..10 do
+        {b, c} =
+          cond do
+            i <= wins -> {0.5, 0.8}
+            i <= wins + losses -> {0.7, 0.4}
+            true -> {0.6, 0.6}
+          end
+
+        %{
+          "task_hash" => "sha256:#{String.duplicate(Integer.to_string(rem(i, 10)), 64)}",
+          "baseline_reward" => b,
+          "candidate_reward" => c
+        }
+      end
+
+    %{
+      bundle_digest: "sha256:" <> String.duplicate("a", 64),
+      accepted_at: ~U[2026-12-08 12:00:00Z],
+      withdrawn_at: Keyword.fetch!(opts, :withdrawn_at),
+      campaign_name: "Verified Climb Benchmark",
+      skill_name: "Unverified Publisher Label",
+      climb_reference: "demo@1",
+      subject_harness: "hermes-agent",
+      subject_harness_version: "0.4.0",
+      subject_model: "qwen3-4b",
+      baseline_mean: 0.50,
+      candidate_mean: 0.75,
+      absolute_delta: 0.25,
+      wins: wins,
+      ties: ties,
+      losses: losses,
+      task_count: 10,
+      task_deltas: deltas,
+      assessment: %Assessment{
+        reason: Keyword.fetch!(opts, :reason),
+        baseline_total: Decimal.new("5.0"),
+        candidate_total: Decimal.new("7.5"),
+        task_count: 10,
+        minimum: Decimal.new("0.1"),
+        wins: wins,
+        losses: losses,
+        ties: ties,
+        model_build_unproven: false,
+        rerun_of: nil,
+        skill_changes: []
+      }
+    }
+  end
+
+  defp sample_project(verdict) do
+    %{
+      id: "11111111-2222-3333-4444-555555555555",
+      title: "Support Triage Skill Uplift",
+      line: :skills,
+      verdict: verdict,
+      withdrawn_at: nil,
+      delivered_at: ~U[2026-12-08 12:00:00Z],
+      package_sha256: String.duplicate("9", 64),
+      manifest: %{
+        "schema" => "uplift-package/1",
+        "line" => "skills",
+        "summary" => %{
+          "original" => %{"solved" => 40, "attempts" => 100},
+          "selected" => %{"candidate" => "skillopt", "solved" => 88, "attempts" => 100},
+          "difference" => 48,
+          "p_value" => 0.0001,
+          "pass_bar" => 0.8,
+          "pass_bar_met" => true,
+          "regressions" => 0
+        }
+      }
+    }
+  end
+end

@@ -76,6 +76,7 @@ import {AgentVersions} from "./techtree/agent_versions"
 import {EnquiryForm} from "./techtree/enquiry_form"
 import {TechtreeDemo, TechtreeJourney} from "./techtree/journey"
 import {CopyCommandPage, CopyCommandPageView} from "./techtree/page_copy"
+import {installTechtreeShareDialogs} from "./techtree/share_dialog"
 import {UpliftProcess, UpliftProcessField} from "./techtree/uplift_process"
 // Keyfleet's pages (`RegentsWeb.Keyfleet`): their frame, with its phone menu and the
 // bar while the next page loads, and the hooks their markup names.
@@ -101,11 +102,13 @@ import {claimWalletBenchHistory, mountWalletBench} from "./patchbay/wallet_bench
 import {mountWebMCPStatus} from "./patchbay/webmcp_status"
 
 const isErrorPage = document.documentElement.hasAttribute("data-error-page")
+const isStaticSharePage = document.documentElement.hasAttribute("data-techtree-share-page")
 
-// First, so an error anywhere below is reported too (skipped on static error pages without a CSRF token).
-if (!isErrorPage) installVisitLog()
+// First, so an error anywhere below is reported too (skipped on static error/share pages without a CSRF token).
+if (!isErrorPage && !isStaticSharePage) installVisitLog()
 installAppSidebar()
 installPublicHeader()
+installTechtreeShareDialogs()
 
 type ShellHook = Hook & {
   el: HTMLElement
@@ -280,9 +283,10 @@ const hooks = {
   VerifiedConnections,
   WatchdogSites: MotionList,
 }
-if (isErrorPage) {
+if (isErrorPage || isStaticSharePage) {
   syncTheme()
   installThemeSwitchFallback()
+  if (isStaticSharePage) installCopyButtons()
 } else {
   if (!browserCsrfToken()) throw new Error("Missing CSRF token")
 

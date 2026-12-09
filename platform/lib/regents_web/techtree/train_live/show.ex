@@ -15,14 +15,38 @@ defmodule RegentsWeb.Techtree.TrainLive.Show do
   alias RegentsWeb.Techtree.Layouts
 
   alias Regents.Techtree.Train.Comparisons
-  alias RegentsWeb.Techtree.Components.UpliftProcess
+  alias RegentsWeb.Techtree.Components.{ShareDialog, UpliftProcess}
+  alias RegentsWeb.Techtree.ShareCard.{Poster, Story}
   alias RegentsWeb.Techtree.TrainCopy, as: Copy
 
   @impl true
   def mount(%{"slug" => slug}, _session, socket) do
     case Comparisons.fetch(slug) do
       {:ok, comparison} ->
-        {:ok, assign(socket, page_title: comparison.skill.name, comparison: comparison)}
+        share_story =
+          case Story.from_comparison(comparison) do
+            {:ok, story} -> story
+            :error -> nil
+          end
+
+        assigns = [
+          page_title: comparison.skill.name,
+          comparison: comparison,
+          share_story: share_story
+        ]
+
+        assigns =
+          if share_story do
+            Keyword.put(assigns, :share_image, %{
+              url: Story.absolute_url(share_story.poster_path),
+              size: Poster.size(),
+              alt: share_story.alt
+            })
+          else
+            assigns
+          end
+
+        {:ok, assign(socket, assigns)}
 
       :error ->
         raise RegentsWeb.NotFoundError, "no comparison has that name"
@@ -110,6 +134,13 @@ defmodule RegentsWeb.Techtree.TrainLive.Show do
             </div>
           </dl>
           <p class="train-note">{Copy.verdict(@comparison)} {Copy.chance(@comparison)}</p>
+          <div :if={@share_story} class="actions">
+            <ShareDialog.share_dialog
+              id={"share-train-#{@comparison.slug}"}
+              story={@share_story}
+              label="Share card"
+            />
+          </div>
         </section>
 
         <section id="uplift-process" class="section" aria-labelledby="uplift-process-title">

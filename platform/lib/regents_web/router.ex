@@ -1217,6 +1217,9 @@ defmodule RegentsWeb.Router do
   scope "/techtree", RegentsWeb.Techtree do
     pipe_through :techtree_download
     get "/account/projects/:id/package", ProjectPackageController, :show
+    get "/account/projects/:id/share.png", ShareCardController, :account_project_poster
+    get "/account/projects/:id/share.mp4", ShareCardController, :account_project_video
+    get "/account/projects/:id/share.gif", ShareCardController, :account_project_gif
     get "/account/orders/:id/trace", PilotTraceController, :show
   end
 
@@ -1309,7 +1312,22 @@ defmodule RegentsWeb.Router do
     get "/agents/:agent/skill.md", PublicPagesController, :agent_skill_guide
     match :*, "/oauth/*rest", PublicPagesController, :redirect_oauth
     get "/train/:slug/report.json", TrainController, :report
+    get "/train/:slug/share.png", ShareCardController, :train_poster
+    get "/train/:slug/share.mp4", ShareCardController, :train_video
+    get "/train/:slug/share.gif", ShareCardController, :train_gif
     get "/results/:bundle_digest/share.png", ResultShareCardController, :show
+    get "/results/:bundle_digest/share.mp4", ShareCardController, :result_video
+    get "/results/:bundle_digest/share.gif", ShareCardController, :result_gif
+    get "/share/p/:token", ShareCardController, :project_page
+    get "/share/p/:token/player", ShareCardController, :project_player
+    get "/share/p/:token/share.png", ShareCardController, :project_poster
+    get "/share/p/:token/share.mp4", ShareCardController, :project_video
+    get "/share/p/:token/share.gif", ShareCardController, :project_gif
+    get "/share/:kind/:id", ShareCardController, :page
+    get "/share/:kind/:id/player", ShareCardController, :player
+    get "/share/:kind/:id/share.png", ShareCardController, :poster
+    get "/share/:kind/:id/share.mp4", ShareCardController, :video
+    get "/share/:kind/:id/share.gif", ShareCardController, :gif
     get "/wallet-bench.md", WalletBenchController, :markdown
     get "/wallet-bench/:id/evidence/:turn/:file", WalletBenchEvidenceController, :show
     get "/wallet-bench/:id/results.zip", WalletBenchEvidenceController, :results

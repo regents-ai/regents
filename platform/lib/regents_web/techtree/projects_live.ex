@@ -38,7 +38,8 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   alias Regents.Techtree.{Factory, Projects}
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.Techtree.{AdoptionCard, Layouts, Outage, Services}
-  alias RegentsWeb.Techtree.Components.UpliftProcess
+  alias RegentsWeb.Techtree.Components.{ShareDialog, UpliftProcess}
+  alias RegentsWeb.Techtree.ShareCard.Story
 
   @impl true
   def mount(_params, session, socket) do
@@ -277,6 +278,11 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
         selected: is_map(summary) && summary["selected"],
         adoption: AdoptionCard.rows(assigns.project),
         uplift_model: UpliftProcess.from_project(assigns.project),
+        share_story:
+          case Story.from_project(assigns.project, owner_media: true) do
+            {:ok, story} -> story
+            :error -> nil
+          end,
         report: report_html(assigns.project.report_md)
       )
 
@@ -436,6 +442,12 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
         >
           <span class="rg-button__label">Download</span>
         </a>
+        <ShareDialog.share_dialog
+          :if={@share_story}
+          id={"share-project-#{@project.id}"}
+          story={@share_story}
+          label="Share card"
+        />
         <span class="project-note">{size(@project.package_size)}</span>
       </div>
       <dl class="project-facts">

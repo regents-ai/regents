@@ -56,6 +56,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
   alias Regents.Techtree.Network.Query
   alias RegentsWeb.Techtree.CampaignFacts
   alias RegentsWeb.Techtree.ClimbCopy
+  alias RegentsWeb.Techtree.Components.ShareDialog
   alias RegentsWeb.Techtree.Layouts
   alias RegentsWeb.Techtree.ModelAccess
   alias RegentsWeb.Techtree.Providers
@@ -63,6 +64,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
   alias RegentsWeb.Techtree.ResultAssessment
   alias RegentsWeb.Techtree.ResultNames
   alias RegentsWeb.Techtree.ResultShareCard
+  alias RegentsWeb.Techtree.ShareCard.Story
 
   @impl true
   def mount(%{"bundle_digest" => digest} = params, _session, socket) do
@@ -132,6 +134,12 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
       >
         <:actions>
           <a href="#offline-check" class="rg-button rg-button--primary">Check offline</a>
+          <ShareDialog.share_dialog
+            :if={@share_story}
+            id="share-result-card"
+            story={@share_story}
+            label="Share card"
+          />
         </:actions>
         <p class="mk-links">
           <a href={@results_path}>← Published Results</a>
@@ -612,6 +620,11 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
         size: ResultShareCard.size(),
         alt: ResultShareCard.alt(entry)
       },
+      share_story:
+        case Story.from_result(entry) do
+          {:ok, story} -> story
+          :error -> nil
+        end,
       entry: entry,
       campaign_name: campaign_name,
       skill_name: skill_name(entry, climb),

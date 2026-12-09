@@ -13,7 +13,8 @@ defmodule RegentsWeb.Techtree.Supervisor do
   def init(nil) do
     Supervisor.init(
       [
-        {Registry, keys: :duplicate, name: RegentsWeb.Techtree.ResultsDownloads}
+        {Registry, keys: :duplicate, name: RegentsWeb.Techtree.ResultsDownloads},
+        RegentsWeb.Techtree.ShareMedia
       ],
       strategy: :one_for_one
     )

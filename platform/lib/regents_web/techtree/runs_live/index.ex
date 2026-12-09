@@ -69,11 +69,13 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   alias Regents.Techtree.Network.Verdict
   alias Regents.Techtree.PostMath.Registry
   alias Regents.Techtree.Train.Comparisons
+  alias RegentsWeb.Techtree.Components.ShareDialog
   alias RegentsWeb.Techtree.Layouts
   alias RegentsWeb.Techtree.ModelAccess
   alias RegentsWeb.Techtree.Outage
   alias RegentsWeb.Techtree.ResultAssessment
   alias RegentsWeb.Techtree.ResultNames
+  alias RegentsWeb.Techtree.ShareCard.Story
   alias RegentsWeb.Techtree.TrainCopy
 
   @published_result_params ~w(agent agent_version model challenge route before_sequence limit)
@@ -1033,6 +1035,14 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   end
 
   defp experiment_card(assigns) do
+    share_story =
+      case Story.from_experiment(assigns.experiment) do
+        {:ok, story} -> story
+        :error -> nil
+      end
+
+    assigns = assign(assigns, :share_story, share_story)
+
     ~H"""
     <article
       id={"experiment-#{@experiment.id}"}
@@ -1112,6 +1122,13 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
           <li :for={tag <- @experiment.ecosystem_targets}>{tag}</li>
         </ul>
         <div class="exp-card__actions">
+          <ShareDialog.share_dialog
+            :if={@share_story}
+            id={"share-experiment-#{@experiment.id}"}
+            story={@share_story}
+            label="Share card"
+            button_class="exp-action-btn"
+          />
           <Regent.Primitives.copy_button
             id={"copy-proof-#{@experiment.id}"}
             text={experiment_proof_json(@experiment)}

@@ -157,6 +157,31 @@ defmodule RegentsWeb.ContentSecurityPolicy do
     |> render()
   end
 
+  @doc """
+  Zero-script policy for Techtree's embeddable social share card video player
+  (`/techtree/share/*/player`), permitting X/Twitter and same-origin framing
+  while serving media strictly from this origin.
+  """
+  def share_player do
+    render([
+      {"default-src", ["'none'"]},
+      {"style-src", ["'unsafe-inline'"]},
+      {"img-src", ["'self'"]},
+      {"media-src", ["'self'"]},
+      {"base-uri", ["'none'"]},
+      {"frame-ancestors",
+       [
+         "'self'",
+         "https://x.com",
+         "https://twitter.com",
+         "https://mobile.twitter.com",
+         "https://platform.twitter.com",
+         "https://*.x.com",
+         "https://*.twitter.com"
+       ]}
+    ])
+  end
+
   defp add(directives, additions) do
     Enum.map(directives, fn {directive, sources} ->
       {directive, Enum.uniq(sources ++ Map.get(additions, directive, []))}
