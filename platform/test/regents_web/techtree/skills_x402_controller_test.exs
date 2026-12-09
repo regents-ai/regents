@@ -1619,6 +1619,10 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         assert is_binary(pre_body["material_sha256"])
         assert [challenge] = pre_body["mpp_challenges"]
         assert challenge["request"]["methodDetails"]["feePayer"] == false
+
+        assert challenge["request"]["methodDetails"]["memo"] ==
+                 "0x" <> pre_body["material_sha256"]
+
         assert challenge["request"]["decimals"] == 6
 
         # 2. Retry using wevm/mppx-style credential where challenge.request is a decoded JSON object
@@ -1631,12 +1635,13 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
             block_timestamp: System.system_time(:second) - 30,
             receipts: %{
               tx_hash =>
-                erc20_receipt(
+                erc20_memo_receipt(
                   tx_hash,
                   PaymentRails.tempo_asset(),
                   tempo_payer,
                   @treasury,
                   1_000_000,
+                  challenge["request"]["methodDetails"]["memo"],
                   0
                 )
             }
@@ -2043,6 +2048,190 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
           {:error, :rpc_unavailable}
       end
     end
+  end
+
+  describe "11. On-chain payment ownership binding (anti-front-running)" do
+    test "blocks unsigned treasury watcher from stealing another buyer's Arc tx hash, then allows real payer via EIP-712 WalletProof" do
+      GoldenPathDB.in_rollback(fn ->
+        priv_key =
+          "0x4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318"
+
+        {:ok, [alice_wallet]} = Ethers.Signer.Local.accounts(private_key: priv_key)
+        alice_wallet = String.downcase(alice_wallet)
+
+        alice_tgz = valid_skills_pilot_tgz("alice-real-skill")
+        mallory_tgz = valid_skills_pilot_tgz("mallory-stolen-skill")
+        tx_hash = unique_tx_hash("arc-front-run")
+
+        FakeEvmRpc.set_handler(
+          mock_rpc_handler(%{
+            chain_id: PaymentRails.arc_chain_id(),
+            block_timestamp: System.system_time(:second) - 10,
+            receipts: %{
+              tx_hash =>
+                erc20_receipt(
+                  tx_hash,
+                  PaymentRails.arc_asset(),
+                  alice_wallet,
+                  @treasury,
+                  1_000_000,
+                  0
+                )
+            }
+          })
+        )
+
+        # Mallory (unsigned) tries to claim Alice's tx hash for Mallory's Skill -> 401 payer_proof_required
+        mallory_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(mallory_tgz)},
+            [{"x-arc-tx-hash", tx_hash}],
+            actor: :none
+          )
+
+        assert mallory_conn.status == 401
+        mallory_body = Jason.decode!(mallory_conn.resp_body)
+        assert mallory_body["error"]["code"] == "payer_proof_required"
+        assert is_binary(mallory_body["wallet_proof"]["challenge"])
+
+        # Alice (unsigned) requests challenge for her own Skill, signs EIP-712 with her key, and claims -> 201
+        alice_challenge_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(alice_tgz)},
+            [{"x-arc-tx-hash", tx_hash}],
+            actor: :none
+          )
+
+        assert alice_challenge_conn.status == 401
+
+        %{"wallet_proof" => %{"challenge" => challenge, "typed_data" => typed_data}} =
+          Jason.decode!(alice_challenge_conn.resp_body)
+
+        {:ok, digest} = RegentChain.Typed.digest(typed_data)
+        priv_bytes = Ethers.Utils.hex_decode!(priv_key)
+        {:ok, {r, s, recovery_id}} = Ethers.secp256k1_module().sign(digest, priv_bytes)
+        signature = Ethers.Utils.hex_encode(r <> s <> <<recovery_id + 27>>)
+
+        alice_claim_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(alice_tgz)},
+            [
+              {"x-arc-tx-hash", tx_hash},
+              {"x-payer-challenge", challenge},
+              {"x-payer-signature", signature}
+            ],
+            actor: :none
+          )
+
+        assert alice_claim_conn.status == 201
+        created = Jason.decode!(alice_claim_conn.resp_body)
+        assert created["payer_wallet"] == alice_wallet
+        assert created["material_sha256"] == Package.sha256(alice_tgz)
+      end)
+    end
+
+    test "blocks signed-in stranger and mismatched TransferWithMemo archive without burning replay keys" do
+      GoldenPathDB.in_rollback(fn ->
+        alice_tgz = valid_skills_pilot_tgz("alice-memo-skill")
+        mallory_tgz = valid_skills_pilot_tgz("mallory-memo-skill")
+        alice_sha = Package.sha256(alice_tgz)
+        stranger_account = GoldenPathDB.seed_human_account()
+        stranger_actor = Human.for_account(stranger_account)
+        tx_hash = unique_tx_hash("tempo-memo-theft")
+
+        FakeEvmRpc.set_handler(
+          mock_rpc_handler(%{
+            chain_id: PaymentRails.tempo_chain_id(),
+            block_timestamp: System.system_time(:second) - 10,
+            receipts: %{
+              tx_hash =>
+                erc20_memo_receipt(
+                  tx_hash,
+                  PaymentRails.tempo_asset(),
+                  @payer,
+                  @treasury,
+                  1_000_000,
+                  "0x" <> alice_sha,
+                  0
+                )
+            }
+          })
+        )
+
+        # Signed-in Mallory submits Alice's memo-bound Tempo payment with Mallory's Skill -> 403 payer_mismatch
+        mallory_challenge = fetch_mpp_challenge(mallory_tgz, "tempo")
+
+        mallory_auth =
+          build_mpp_auth_header(mallory_challenge, %{"type" => "hash", "hash" => tx_hash})
+
+        mallory_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(mallory_tgz)},
+            [{"authorization", mallory_auth}],
+            actor: stranger_actor
+          )
+
+        assert mallory_conn.status == 403
+        assert Jason.decode!(mallory_conn.resp_body)["error"]["code"] == "payer_mismatch"
+
+        # Alice (even unsigned!) submits her exact archive matching the on-chain TransferWithMemo -> 201
+        alice_challenge = fetch_mpp_challenge(alice_tgz, "tempo")
+
+        alice_auth =
+          build_mpp_auth_header(alice_challenge, %{"type" => "hash", "hash" => tx_hash})
+
+        alice_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift",
+            %{"material_archive_base64" => Base.encode64(alice_tgz)},
+            [{"authorization", alice_auth}],
+            actor: :none
+          )
+
+        assert alice_conn.status == 201
+        assert Jason.decode!(alice_conn.resp_body)["material_sha256"] == alice_sha
+      end)
+    end
+  end
+
+  defp erc20_memo_receipt(tx_hash, token, from, to, amount, memo, log_index) do
+    %{
+      "status" => "0x1",
+      "transactionHash" => tx_hash,
+      "blockNumber" => "0x100",
+      "logs" => [
+        %{
+          "address" => token,
+          "topics" => [
+            @transfer_topic,
+            pad_topic_address(from),
+            pad_topic_address(to)
+          ],
+          "data" => "0x" <> String.pad_leading(Integer.to_string(amount, 16), 64, "0"),
+          "logIndex" => "0x" <> Integer.to_string(log_index, 16)
+        },
+        %{
+          "address" => token,
+          "topics" => [
+            PaymentRails.transfer_with_memo_topic(),
+            pad_topic_address(from),
+            pad_topic_address(to),
+            memo
+          ],
+          "data" => "0x" <> String.pad_leading(Integer.to_string(amount, 16), 64, "0"),
+          "logIndex" => "0x" <> Integer.to_string(log_index + 1, 16)
+        }
+      ]
+    }
   end
 
   defp erc20_receipt(tx_hash, token, from, to, amount, log_index) do

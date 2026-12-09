@@ -37,8 +37,12 @@ defmodule Regents.Techtree.Factory.PaymentRails do
 
   # keccak256("Transfer(address,address,uint256)")
   @transfer_topic "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+  # keccak256("TransferWithMemo(address,address,uint256,bytes32)") (Tempo TIP-20)
+  @transfer_with_memo_topic "0x57bc7354aa85aed339e000bccffabbc529466af35f0772c8f8ee1145927de7f0"
   @zero_address "0x" <> String.duplicate("0", 40)
   @tx_hash_pattern ~r/\A0x[0-9a-fA-F]{64}\z/
+  @memo_pattern ~r/\A0x[0-9a-fA-F]{64}\z/
+  @sha256_pattern ~r/\A[0-9a-fA-F]{64}\z/
   @raw_tx_pattern ~r/\A0x(?:[0-9a-fA-F]{2})+\z/
   @topic_addr_pattern ~r/\A0x0{24}([0-9a-fA-F]{40})\z/
 
@@ -296,6 +300,19 @@ defmodule Regents.Techtree.Factory.PaymentRails do
 
   # --- MPP Challenge generation & credential verification ---
 
+  @doc "Event topic0 for Tempo TIP-20 TransferWithMemo(address,address,uint256,bytes32)."
+  @spec transfer_with_memo_topic() :: String.t()
+  def transfer_with_memo_topic, do: @transfer_with_memo_topic
+
+  @doc "32-byte hex memo binding an on-chain Tempo or Arc payment to a Skill archive digest."
+  @spec material_memo(String.t() | nil) :: String.t() | nil
+  def material_memo(sha256) when is_binary(sha256) do
+    trimmed = String.downcase(String.trim(sha256))
+    if Regex.match?(@sha256_pattern, trimmed), do: "0x" <> trimmed, else: nil
+  end
+
+  def material_memo(_), do: nil
+
   @spec build_mpp_challenges(String.t(), String.t(), keyword()) :: [map()]
   def build_mpp_challenges(treasury, secret, opts \\ [])
       when is_binary(treasury) and is_binary(secret) do
@@ -304,11 +321,25 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     now = Keyword.get(opts, :now) || DateTime.utc_now()
     ttl = Keyword.get(opts, :ttl_seconds, @default_ttl_seconds)
     description = Keyword.get(opts, :description, SkillsX402Promo.description(cents))
+    memo = material_memo(Keyword.get(opts, :material_sha256))
 
     expires =
       now |> DateTime.add(ttl, :second) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
     methods = Keyword.get(opts, :methods, ["tempo", "arc"])
+
+    tempo_details =
+      %{"chainId" => @tempo_chain_id, "feePayer" => false}
+      |> maybe_put_memo(memo)
+
+    arc_details =
+      %{
+        "chainId" => @arc_chain_id,
+        "feePayer" => false,
+        "nativeDecimals" => 18,
+        "erc20Decimals" => 6
+      }
+      |> maybe_put_memo(memo)
 
     tempo_request = %{
       "amount" => atomic,
@@ -317,7 +348,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
       "recipient" => treasury,
       "network" => @tempo_network,
       "description" => description,
-      "methodDetails" => %{"chainId" => @tempo_chain_id, "feePayer" => false}
+      "methodDetails" => tempo_details
     }
 
     arc_request = %{
@@ -327,12 +358,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
       "recipient" => treasury,
       "network" => @arc_network,
       "description" => description,
-      "methodDetails" => %{
-        "chainId" => @arc_chain_id,
-        "feePayer" => false,
-        "nativeDecimals" => 18,
-        "erc20Decimals" => 6
-      }
+      "methodDetails" => arc_details
     }
 
     []
@@ -399,6 +425,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
        Map.merge(payload, %{
          method: method,
          challenge_id: challenge["id"],
+         challenge_memo: normalize_memo(get_in(req, ["methodDetails", "memo"])),
          network: expected_network,
          asset: expected_currency
        })}
@@ -591,7 +618,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     with {:ok, normalized_hash} <- normalize_tx_hash(tx_hash),
          :ok <- verify_receipt_status(receipt, normalized_hash),
          :ok <- verify_block_recency(rpc, rpc_url, receipt["blockNumber"], now),
-         {:ok, %{payer: payer, log_index: log_index, amount_atomic: amount}} <-
+         {:ok, %{payer: payer, log_index: log_index, amount_atomic: amount, memo: memo}} <-
            find_erc20_transfer(receipt["logs"], @tempo_asset, treasury, min_atomic) do
       {:ok,
        %{
@@ -603,6 +630,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
          log_index: log_index,
          payer: payer,
          amount_atomic: amount,
+         memo: memo,
          payment_reference: payment_reference(:tempo_mpp, normalized_hash)
        }}
     end
@@ -649,6 +677,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
          log_index: transfer.log_index,
          payer: transfer.payer,
          amount_atomic: transfer.amount_atomic,
+         memo: transfer.memo,
          transfer_kind: transfer.transfer_kind,
          payment_reference: payment_reference(:arc_usdc, normalized_hash)
        }}
@@ -659,12 +688,13 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     min_atomic = price_atomic_int(cents)
 
     case find_erc20_transfer(logs, @arc_asset, treasury, min_atomic) do
-      {:ok, %{payer: payer, log_index: log_index, amount_atomic: amount}} ->
+      {:ok, %{payer: payer, log_index: log_index, amount_atomic: amount, memo: memo}} ->
         {:ok,
          %{
            payer: payer,
            log_index: log_index,
            amount_atomic: amount,
+           memo: memo,
            transfer_kind: :erc20
          }}
 
@@ -692,6 +722,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
              payer: from,
              log_index: 0,
              amount_atomic: atomic_int,
+             memo: normalize_memo(tx["input"]),
              transfer_kind: :native
            }}
         else
@@ -860,7 +891,42 @@ defmodule Regents.Techtree.Factory.PaymentRails do
   defp find_erc20_transfer(logs, token_address, treasury, min_amount) when is_list(logs) do
     expected_token = String.downcase(token_address)
 
-    Enum.find_value(logs, {:error, :transfer_not_found}, fn log ->
+    # Prefer TransferWithMemo when both Transfer and TransferWithMemo appear in
+    # the same TIP-20 receipt so on-chain memo binding is preserved.
+    find_matching_transfer_log(logs, expected_token, treasury, min_amount, :with_memo) ||
+      find_matching_transfer_log(logs, expected_token, treasury, min_amount, :plain) ||
+      {:error, :transfer_not_found}
+  end
+
+  defp find_erc20_transfer(_, _, _, _), do: {:error, :transfer_not_found}
+
+  defp find_matching_transfer_log(logs, expected_token, treasury, min_amount, :with_memo) do
+    Enum.find_value(logs, fn log ->
+      with %{
+             "address" => addr,
+             "topics" => [topic0, topic_from, topic_to, topic_memo],
+             "data" => data
+           } <-
+             log,
+           true <- is_binary(addr) and String.downcase(addr) == expected_token,
+           true <- is_binary(topic0) and String.downcase(topic0) == @transfer_with_memo_topic,
+           {:ok, from} <- decode_topic_address(topic_from),
+           {:ok, to} <- decode_topic_address(topic_to),
+           memo when is_binary(memo) <- normalize_memo(topic_memo),
+           true <- to == treasury,
+           true <- from != @zero_address and from != treasury,
+           {:ok, value} <- parse_hex_quantity(data),
+           true <- value >= min_amount,
+           {:ok, log_index} <- parse_hex_quantity(log["logIndex"]) do
+        {:ok, %{payer: from, log_index: log_index, amount_atomic: value, memo: memo}}
+      else
+        _ -> nil
+      end
+    end)
+  end
+
+  defp find_matching_transfer_log(logs, expected_token, treasury, min_amount, :plain) do
+    Enum.find_value(logs, fn log ->
       with %{"address" => addr, "topics" => [topic0, topic_from, topic_to], "data" => data} <-
              log,
            true <- is_binary(addr) and String.downcase(addr) == expected_token,
@@ -872,14 +938,22 @@ defmodule Regents.Techtree.Factory.PaymentRails do
            {:ok, value} <- parse_hex_quantity(data),
            true <- value >= min_amount,
            {:ok, log_index} <- parse_hex_quantity(log["logIndex"]) do
-        {:ok, %{payer: from, log_index: log_index, amount_atomic: value}}
+        {:ok, %{payer: from, log_index: log_index, amount_atomic: value, memo: nil}}
       else
         _ -> nil
       end
     end)
   end
 
-  defp find_erc20_transfer(_, _, _, _), do: {:error, :transfer_not_found}
+  defp maybe_put_memo(details, memo) when is_binary(memo), do: Map.put(details, "memo", memo)
+  defp maybe_put_memo(details, _nil), do: details
+
+  defp normalize_memo(value) when is_binary(value) do
+    trimmed = String.downcase(String.trim(value))
+    if Regex.match?(@memo_pattern, trimmed), do: trimmed, else: nil
+  end
+
+  defp normalize_memo(_), do: nil
 
   defp decode_topic_address(topic) when is_binary(topic) do
     case Regex.run(@topic_addr_pattern, topic) do

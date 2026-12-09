@@ -29,7 +29,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   use RegentsWeb, :controller
 
-  alias RegentPayments.USDC
+  alias RegentPayments.{USDC, WalletProof}
   alias Regents.Account.Actors.{Agent, Human}
   alias Regents.Chain.Address
   alias Regents.Techtree.Factory
@@ -239,7 +239,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          {:ok, buyer_attrs} <- validate_buyer_fields(params, material),
          {:ok, promo} <- check_promo_slots() do
       buyer_attrs = attach_optional_recipient(buyer_attrs, conn)
-      {payment_required, mpp_challenges} = build_mode_challenges(conn, mode, treasury)
+
+      {payment_required, mpp_challenges} =
+        build_mode_challenges(conn, mode, treasury, material_sha256: material.sha256)
+
       all_x402_requirements = PaymentRails.x402_requirements(treasury, @max_timeout_seconds)
 
       case payment_submission do
@@ -276,7 +279,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
             payment_required,
             mpp_challenges,
             material,
-            buyer_attrs
+            buyer_attrs,
+            params
           )
 
         {:arc_tx_hash, raw_hash} ->
@@ -288,7 +292,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
             payment_required,
             mpp_challenges,
             material,
-            buyer_attrs
+            buyer_attrs,
+            params
           )
       end
     else
@@ -744,7 +749,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          payment_required,
          mpp_challenges,
          material,
-         buyer_attrs
+         buyer_attrs,
+         params
        ) do
     case PaymentRails.decode_and_verify_mpp_credential(raw_token, treasury, mpp_secret()) do
       {:error, reason} ->
@@ -758,6 +764,16 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           reason
         )
 
+      {:ok, %{challenge_memo: memo}}
+      when is_binary(memo) and memo != "0x" <> material.sha256 ->
+        ExactResponse.send_error(
+          conn,
+          403,
+          :payer_mismatch,
+          "MPP challenge memo does not match the submitted Skill archive digest.",
+          "Request a fresh 402 challenge for this Skill archive before submitting payment."
+        )
+
       {:ok, %{payload_type: :hash} = cred} ->
         verify_and_record_mpp_hash(
           conn,
@@ -767,7 +783,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           payment_required,
           mpp_challenges,
           material,
-          buyer_attrs
+          buyer_attrs,
+          params
         )
 
       {:ok, %{payload_type: :transaction} = cred} ->
@@ -779,7 +796,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           payment_required,
           mpp_challenges,
           material,
-          buyer_attrs
+          buyer_attrs,
+          params
         )
     end
   end
@@ -792,7 +810,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          payment_required,
          mpp_challenges,
          material,
-         buyer_attrs
+         buyer_attrs,
+         params
        ) do
     verify_result =
       case cred.method do
@@ -808,7 +827,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           treasury,
           cred.challenge_id,
           material,
-          buyer_attrs
+          buyer_attrs,
+          params
         )
 
       {:error, reason} ->
@@ -833,7 +853,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          payment_required,
          mpp_challenges,
          material,
-         buyer_attrs
+         buyer_attrs,
+         params
        ) do
     raw_tx_digest = Base.encode16(:crypto.hash(:sha256, cred.raw_tx), case: :lower)
     raw_tx_key = "mpp:rawtx:#{cred.network}:#{raw_tx_digest}"
@@ -872,7 +893,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
                   treasury,
                   cred.challenge_id,
                   material,
-                  buyer_attrs
+                  buyer_attrs,
+                  params
                 )
 
               {:error, reason} ->
@@ -950,11 +972,12 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          payment_required,
          mpp_challenges,
          material,
-         buyer_attrs
+         buyer_attrs,
+         params
        ) do
     case PaymentRails.verify_arc_hash(raw_hash, treasury) do
       {:ok, verified} ->
-        finalize_onchain_order(conn, verified, treasury, nil, material, buyer_attrs)
+        finalize_onchain_order(conn, verified, treasury, nil, material, buyer_attrs, params)
 
       {:error, reason} ->
         handle_rpc_verification_error(
@@ -970,7 +993,54 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  defp finalize_onchain_order(conn, verified, treasury, challenge_id, material, buyer_attrs) do
+  defp finalize_onchain_order(
+         conn,
+         verified,
+         treasury,
+         challenge_id,
+         material,
+         buyer_attrs,
+         params
+       ) do
+    case verify_onchain_payer_binding(conn, verified, material, params) do
+      :ok ->
+        claim_and_create_onchain_order(
+          conn,
+          verified,
+          treasury,
+          challenge_id,
+          material,
+          buyer_attrs
+        )
+
+      {:error, {:payer_proof_required, proof_challenge}} ->
+        conn
+        |> put_resp_header("cache-control", "no-store")
+        |> put_status(401)
+        |> json(%{
+          error: %{
+            code: "payer_proof_required",
+            message:
+              "Sign the EIP-712 wallet proof with the paying wallet (#{verified.payer}) to claim this on-chain payment.",
+            hint:
+              "Resubmit the same request with X-Payer-Challenge and X-Payer-Signature headers (or payer_challenge / payer_signature JSON fields), or embed the archive memo in a Tempo transferWithMemo / Arc transfer."
+          },
+          wallet_proof: proof_challenge
+        })
+
+      {:error, {:payer_mismatch, message, hint}} ->
+        ExactResponse.send_error(conn, 403, :payer_mismatch, message, hint)
+    end
+  end
+
+  defp claim_and_create_onchain_order(
+         conn,
+         verified,
+         treasury,
+         challenge_id,
+         material,
+         buyer_attrs
+       ) do
     replay_keys = [
       onchain_replay_key(verified),
       tx_replay_key(verified.network, verified.tx_hash)
@@ -1015,6 +1085,145 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       :replay_cache_unavailable ->
         send_replay_cache_unavailable(conn)
     end
+  end
+
+  # Prevents mempool/treasury watchers from front-running another buyer's Arc or
+  # Tempo tx hash. Accepts an on-chain claim only when at least one cryptographic
+  # binding holds:
+  # 1. On-chain memo (Tempo TIP-20 TransferWithMemo or Arc tx input) matches
+  #    this exact Skill archive's SHA-256 digest.
+  # 2. The authenticated caller (Privy human or SIWA agent) owns `verified.payer`.
+  # 3. The caller presents a valid EIP-712 `RegentPayments.WalletProof` signed by
+  #    `verified.payer` over `{txHash, materialSha256}`.
+  defp verify_onchain_payer_binding(conn, verified, material, params) do
+    expected_memo = PaymentRails.material_memo(material.sha256)
+    onchain_memo = verified[:memo]
+
+    cond do
+      is_binary(onchain_memo) and onchain_memo == expected_memo ->
+        :ok
+
+      is_binary(onchain_memo) and onchain_memo != expected_memo ->
+        {:error,
+         {:payer_mismatch, "This on-chain payment is bound to a different Skill archive memo.",
+          "Submit the exact Skill archive whose SHA-256 digest matches the on-chain transfer memo."}}
+
+      caller_owns_wallet?(conn.assigns, verified.payer) ->
+        :ok
+
+      true ->
+        verify_wallet_proof_or_refuse(conn, verified, material, params)
+    end
+  end
+
+  defp verify_wallet_proof_or_refuse(conn, verified, material, params) do
+    action = %{
+      action: "techtree.skills.claim_payment",
+      subjects: [
+        {"txHash", verified.tx_hash},
+        {"materialSha256", material.sha256}
+      ],
+      wallet: verified.payer
+    }
+
+    proof_params = extract_payer_proof_params(conn, params)
+
+    case WalletProof.prove(action, proof_params) do
+      :ok ->
+        :ok
+
+      {:sign, challenge_payload} ->
+        if caller_authenticated?(conn.assigns) do
+          {:error,
+           {:payer_mismatch,
+            "The signed-in account does not own the wallet (#{verified.payer}) that sent this payment.",
+            "Submit from the account holding #{verified.payer}, or include an EIP-712 X-Payer-Signature signed by #{verified.payer}."}}
+        else
+          {:error, {:payer_proof_required, challenge_payload}}
+        end
+
+      {:error, reason} ->
+        {:error,
+         {:payer_mismatch,
+          "Payer ownership proof failed (#{reason}) for wallet #{verified.payer}.",
+          "Request a fresh challenge and sign the EIP-712 typed data with #{verified.payer}."}}
+    end
+  end
+
+  defp extract_payer_proof_params(conn, params) do
+    challenge =
+      first_non_empty_header(conn, ["x-payer-challenge"]) ||
+        non_empty_param(params, "payer_challenge")
+
+    signature =
+      first_non_empty_header(conn, ["x-payer-signature"]) ||
+        non_empty_param(params, "payer_signature")
+
+    %{}
+    |> then(fn map -> if challenge, do: Map.put(map, "challenge", challenge), else: map end)
+    |> then(fn map -> if signature, do: Map.put(map, "signature", signature), else: map end)
+  end
+
+  defp non_empty_param(params, key) when is_map(params) do
+    case params[key] do
+      v when is_binary(v) ->
+        trimmed = String.trim(v)
+        if trimmed != "", do: trimmed
+
+      _ ->
+        nil
+    end
+  end
+
+  defp non_empty_param(_, _), do: nil
+
+  defp caller_authenticated?(assigns) when is_map(assigns) do
+    match?(%{actor: %Human{}}, assigns) or
+      match?(%{actor: %Agent{}}, assigns) or
+      is_map(assigns[:current_human_account]) or
+      is_map(assigns[:current_human])
+  end
+
+  defp caller_owns_wallet?(assigns, payer) when is_map(assigns) and is_binary(payer) do
+    normalized_payer = String.downcase(payer)
+    normalized_payer in authenticated_caller_wallets(assigns)
+  end
+
+  defp caller_owns_wallet?(_, _), do: false
+
+  defp authenticated_caller_wallets(assigns) do
+    actor_wallets =
+      case assigns[:actor] do
+        %Human{wallet_addresses: ws} ->
+          List.wrap(ws)
+
+        %Agent{wallet_address: aw, wallet_addresses: ws, pairing: pairing} ->
+          pairing_wallets =
+            case pairing do
+              %Human{wallet_addresses: pws} -> List.wrap(pws)
+              _ -> []
+            end
+
+          [aw | List.wrap(ws) ++ pairing_wallets]
+
+        _ ->
+          []
+      end
+
+    account_wallets =
+      [assigns[:current_human_account], assigns[:current_human]]
+      |> Enum.flat_map(fn
+        %{} = acct ->
+          [Map.get(acct, :wallet_address) | List.wrap(Map.get(acct, :wallet_addresses))]
+
+        _ ->
+          []
+      end)
+
+    (actor_wallets ++ account_wallets)
+    |> Enum.filter(&is_binary/1)
+    |> Enum.map(&String.downcase/1)
+    |> Enum.uniq()
   end
 
   defp onchain_replay_key(%{
@@ -2009,7 +2218,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp discovery_rails_for_mode(:dual, treasury), do: PaymentRails.discovery_rails(treasury)
 
-  defp build_mode_challenges(conn, :x402, treasury) do
+  defp build_mode_challenges(conn, mode, treasury, opts \\ [])
+
+  defp build_mode_challenges(conn, :x402, treasury, _opts) do
     reqs =
       PaymentRails.x402_requirements(
         treasury,
@@ -2021,25 +2232,27 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     {build_payment_required(conn, reqs), []}
   end
 
-  defp build_mode_challenges(_conn, :mpp, treasury) do
+  defp build_mode_challenges(_conn, :mpp, treasury, opts) do
     mpp =
       PaymentRails.build_mpp_challenges(treasury, mpp_secret(),
         description: SkillsX402Promo.description(),
         ttl_seconds: @max_timeout_seconds,
-        methods: ["tempo"]
+        methods: ["tempo"],
+        material_sha256: Keyword.get(opts, :material_sha256)
       )
 
     {nil, mpp}
   end
 
-  defp build_mode_challenges(conn, :dual, treasury) do
+  defp build_mode_challenges(conn, :dual, treasury, opts) do
     reqs = PaymentRails.x402_requirements(treasury, @max_timeout_seconds)
 
     mpp =
       PaymentRails.build_mpp_challenges(treasury, mpp_secret(),
         description: SkillsX402Promo.description(),
         ttl_seconds: @max_timeout_seconds,
-        methods: ["tempo", "arc"]
+        methods: ["tempo", "arc"],
+        material_sha256: Keyword.get(opts, :material_sha256)
       )
 
     {build_payment_required(conn, reqs), mpp}
