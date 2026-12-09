@@ -18,7 +18,7 @@ defmodule Regents.Patchbay.Escrow.Watch do
   minutes this takes the bounties the board still believes are held, asks
   the contract what it holds for each, and writes down confirmed refunds
   and payouts. It lets a retained payout job retry once when the bounty is
-  still funded and its previous transaction is confirmed reverted. A report
+  still funded and its previous transaction reverted or expired unlanded. A report
   whose bounty has gone back is an ordinary report again and is listed with
   them from then on.
 

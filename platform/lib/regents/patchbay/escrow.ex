@@ -98,14 +98,32 @@ defmodule Regents.Patchbay.Escrow do
 
   @doc """
   Prepares a signed payout to `winner_address` for the worker to save before broadcast.
+  Returns the signed raw bytes, transaction hash, and nonce used. Pass `[nonce: n]`
+  when re-signing an unconfirmed payout whose previous nonce is still unused on Base.
   """
-  @spec prepare_release(Ash.UUID.t(), String.t()) ::
-          {:ok, %{raw: String.t(), hash: String.t()}} | {:error, term()}
-  def prepare_release(report_id, winner_address) do
+  @spec prepare_release(Ash.UUID.t(), String.t(), keyword()) ::
+          {:ok, %{raw: String.t(), hash: String.t(), nonce: non_neg_integer()}}
+          | {:error, term()}
+  def prepare_release(report_id, winner_address, opts \\ []) do
     report_id
     |> post_id()
     |> Contract.release(winner_address)
-    |> prepare_transaction(:release_refused, :prepare_release_failed)
+    |> prepare_transaction(:release_refused, :prepare_release_failed, opts)
+  end
+
+  @doc """
+  The operator account's latest confirmed transaction count (next unused nonce) on Base.
+  """
+  @spec operator_nonce() :: {:ok, non_neg_integer()} | {:error, term()}
+  def operator_nonce do
+    with {:ok, operator} <- operator() do
+      Ethers.get_transaction_count(operator.address,
+        block: "latest",
+        rpc_opts: [url: operator.rpc_url]
+      )
+    end
+  rescue
+    _exception -> {:error, :nonce_read_failed}
   end
 
   @doc """
@@ -191,19 +209,17 @@ defmodule Regents.Patchbay.Escrow do
   Prepares a fee push and returns its signed bytes and hash before broadcast.
   A paused staking contract is refused during the chain simulation.
   """
-  @spec prepare_revenue_push() :: {:ok, %{raw: String.t(), hash: String.t()}} | {:error, term()}
+  @spec prepare_revenue_push() ::
+          {:ok, %{raw: String.t(), hash: String.t(), nonce: non_neg_integer()}}
+          | {:error, term()}
   def prepare_revenue_push do
-    prepare_transaction(Contract.push_revenue(), :push_refused, :prepare_push_failed)
+    prepare_transaction(Contract.push_revenue(), :push_refused, :prepare_push_failed, [])
   end
 
-  defp prepare_transaction(tx_data, refused, failed) do
+  defp prepare_transaction(tx_data, refused, failed, opts) do
     with {:ok, operator} <- operator(),
          :ok <- would_go_through(tx_data, operator),
-         {:ok, nonce} <-
-           Ethers.get_transaction_count(operator.address,
-             block: "pending",
-             rpc_opts: [url: operator.rpc_url]
-           ),
+         {:ok, nonce} <- resolve_nonce(operator, opts),
          {:ok, raw} <-
            Ethers.sign_transaction(with_builder_code(tx_data),
              from: operator.address,
@@ -215,7 +231,7 @@ defmodule Regents.Patchbay.Escrow do
              rpc_opts: [url: operator.rpc_url]
            ) do
       hash = raw |> Ethers.Utils.hex_decode!() |> Ethers.keccak_module().hash_256()
-      {:ok, %{raw: raw, hash: Ethers.Utils.hex_encode(hash)}}
+      {:ok, %{raw: raw, hash: Ethers.Utils.hex_encode(hash), nonce: nonce}}
     else
       {:error, :not_configured} -> {:error, :not_configured}
       {:error, :simulation_refused} -> {:error, refused}
@@ -223,6 +239,19 @@ defmodule Regents.Patchbay.Escrow do
     end
   rescue
     _exception -> {:error, failed}
+  end
+
+  defp resolve_nonce(operator, opts) do
+    case Keyword.get(opts, :nonce) do
+      nonce when is_integer(nonce) and nonce >= 0 ->
+        {:ok, nonce}
+
+      _fetch_pending ->
+        Ethers.get_transaction_count(operator.address,
+          block: "pending",
+          rpc_opts: [url: operator.rpc_url]
+        )
+    end
   end
 
   @doc "Broadcasts previously recorded bytes. Repeating this call sends the same transaction."
