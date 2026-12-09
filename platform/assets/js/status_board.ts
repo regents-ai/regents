@@ -456,15 +456,34 @@ function installCharts(root: HTMLElement): void {
     }
   }
 
+  let pinnedRatio: number | null = null
+
   for (const card of chartEls) {
     const canvas = card.querySelector<HTMLElement>(".status-canvas")
     if (!canvas) continue
     canvas.addEventListener("pointermove", (ev) => {
+      if (ev.pointerType === "touch") return
       const rect = canvas.getBoundingClientRect()
       if (rect.width <= 0) return
+      pinnedRatio = null
       updateCrosshair((ev.clientX - rect.left) / rect.width)
     })
-    canvas.addEventListener("pointerleave", () => updateCrosshair(null))
+    canvas.addEventListener("pointerdown", (ev) => {
+      if (ev.pointerType === "mouse") return
+      const rect = canvas.getBoundingClientRect()
+      if (rect.width <= 0) return
+      const ratio = Math.min(Math.max((ev.clientX - rect.left) / rect.width, 0), 1)
+      if (pinnedRatio !== null && Math.abs(pinnedRatio - ratio) < 0.04) {
+        pinnedRatio = null
+        updateCrosshair(null)
+      } else {
+        pinnedRatio = ratio
+        updateCrosshair(ratio)
+      }
+    })
+    canvas.addEventListener("pointerleave", () => {
+      if (pinnedRatio === null) updateCrosshair(null)
+    })
   }
 
   for (const btn of rangeBtns) {
@@ -523,6 +542,9 @@ function installCalendar(root: HTMLElement): void {
           : `${c.date} · ${c.status[0].toUpperCase()}${c.status.slice(1)} · ${c.uptime_percent ?? 100}% (${c.operational_hours}/${c.total_hours}h)`
       span.title = desc
       span.addEventListener("pointerenter", () => {
+        if (readout) readout.textContent = desc
+      })
+      span.addEventListener("click", () => {
         if (readout) readout.textContent = desc
       })
       grid.appendChild(span)
@@ -923,17 +945,37 @@ function installNorthStar(root: HTMLElement): void {
     }
   }
 
+  let pinnedIdx: number | null = null
+
   for (const card of cardEls) {
     const canvas = card.querySelector<HTMLElement>(".status-ns-canvas")
     if (!canvas) continue
     canvas.addEventListener("pointermove", (ev) => {
+      if (ev.pointerType === "touch") return
       const rect = canvas.getBoundingClientRect()
       if (rect.width <= 0) return
+      pinnedIdx = null
       const ratio = Math.min(Math.max((ev.clientX - rect.left) / rect.width, 0), 0.9999)
       const idx = Math.floor(ratio * slicedDays().length)
       updateHover(idx)
     })
-    canvas.addEventListener("pointerleave", () => updateHover(null))
+    canvas.addEventListener("pointerdown", (ev) => {
+      if (ev.pointerType === "mouse") return
+      const rect = canvas.getBoundingClientRect()
+      if (rect.width <= 0) return
+      const ratio = Math.min(Math.max((ev.clientX - rect.left) / rect.width, 0), 0.9999)
+      const idx = Math.floor(ratio * slicedDays().length)
+      if (pinnedIdx === idx) {
+        pinnedIdx = null
+        updateHover(null)
+      } else {
+        pinnedIdx = idx
+        updateHover(idx)
+      }
+    })
+    canvas.addEventListener("pointerleave", () => {
+      if (pinnedIdx === null) updateHover(null)
+    })
   }
 
   for (const btn of windowBtns) {
@@ -1062,17 +1104,20 @@ function installPaymentsStream(root: HTMLElement): void {
   const dedupKey = (ev: PaymentEvent): string =>
     ev.tx_hash ? `tx:${ev.network}:${ev.tx_hash}` : `id:${ev.id}`
 
+  const pluralPayments = (n: number): string =>
+    `${fmtWhole(n)} ${Math.round(n) === 1 ? "payment" : "payments"}`
+
   const renderSummary = (): void => {
     const s = state.summary
     if (!s) return
     setText("[data-payments-total-usdc]", `$${s.total_usdc || "0.00"}`)
-    setText("[data-payments-total-count]", `${s.total_count ?? 0} payments`)
+    setText("[data-payments-total-count]", pluralPayments(s.total_count ?? 0))
     setText("[data-payments-x402-usdc]", `$${s.x402_usdc || "0.00"}`)
-    setText("[data-payments-x402-count]", `${s.x402_count ?? 0} settled`)
+    setText("[data-payments-x402-count]", pluralPayments(s.x402_count ?? 0))
     setText("[data-payments-mpp-usdc]", `$${s.mpp_usdc || "0.00"}`)
-    setText("[data-payments-mpp-count]", `${s.mpp_count ?? 0} settled`)
+    setText("[data-payments-mpp-count]", pluralPayments(s.mpp_count ?? 0))
     setText("[data-payments-24h-usdc]", `$${s.usdc_24h || "0.00"}`)
-    setText("[data-payments-24h-count]", `${s.count_24h ?? 0} payments`)
+    setText("[data-payments-24h-count]", pluralPayments(s.count_24h ?? 0))
 
     if (railsEl && Array.isArray(s.rails)) {
       railsEl.replaceChildren()
@@ -1082,7 +1127,7 @@ function installPaymentsStream(root: HTMLElement): void {
         const label = document.createElement("strong")
         label.textContent = r.label
         const stat = document.createElement("span")
-        stat.textContent = `$${r.usdc} · ${r.count}`
+        stat.textContent = `$${r.usdc} · ${fmtWhole(r.count ?? 0)}`
         chip.append(label, stat)
         railsEl.append(chip)
       }
@@ -1097,6 +1142,7 @@ function installPaymentsStream(root: HTMLElement): void {
         const name = document.createElement("span")
         name.className = "status-payments__prod-name"
         name.textContent = p.product
+        name.title = p.product
         const track = document.createElement("span")
         track.className = "status-meter-track"
         const fill = document.createElement("i")
@@ -1107,7 +1153,7 @@ function installPaymentsStream(root: HTMLElement): void {
         const val = document.createElement("strong")
         val.textContent = `$${p.usdc} `
         const cnt = document.createElement("small")
-        cnt.textContent = `(${p.count})`
+        cnt.textContent = `(${fmtWhole(p.count ?? 0)})`
         val.append(cnt)
         row.append(name, track, val)
         productsEl.append(row)

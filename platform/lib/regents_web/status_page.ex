@@ -99,7 +99,11 @@ defmodule RegentsWeb.StatusPage do
               <div class="status-kpi">
                 <dt>Apps running</dt>
                 <dd class={
-                  if(fleet.apps_attention > 0, do: "status-tone--warning", else: "status-tone--ok")
+                  cond do
+                    fleet.apps_total == 0 -> "status-tone--unknown"
+                    fleet.apps_attention > 0 -> "status-tone--warning"
+                    true -> "status-tone--ok"
+                  end
                 }>
                   {format_whole(fleet.apps_running)}/{format_whole(fleet.apps_total)}
                 </dd>
@@ -119,7 +123,11 @@ defmodule RegentsWeb.StatusPage do
               <div class="status-kpi">
                 <dt>24h 5xx errors</dt>
                 <dd class={
-                  if(fleet.server_errors_24h > 0, do: "status-tone--warning", else: "status-tone--ok")
+                  cond do
+                    fleet.requests_24h == 0 and fleet.server_errors_24h == 0 -> "status-tone--unknown"
+                    fleet.server_errors_24h > 0 -> "status-tone--warning"
+                    true -> "status-tone--ok"
+                  end
                 }>
                   {format_whole(fleet.server_errors_24h)}
                   <small>({fleet.error_rate_percent}%)</small>
@@ -128,10 +136,11 @@ defmodule RegentsWeb.StatusPage do
               <div class="status-kpi">
                 <dt>Databases</dt>
                 <dd class={
-                  if(fleet.databases_ready == fleet.databases_total,
-                    do: "status-tone--ok",
-                    else: "status-tone--warning"
-                  )
+                  cond do
+                    fleet.databases_total == 0 -> "status-tone--unknown"
+                    fleet.databases_ready == fleet.databases_total -> "status-tone--ok"
+                    true -> "status-tone--warning"
+                  end
                 }>
                   {format_whole(fleet.databases_ready)}/{format_whole(fleet.databases_total)}
                 </dd>
@@ -139,17 +148,26 @@ defmodule RegentsWeb.StatusPage do
               <div class="status-kpi">
                 <dt>Boundary probes</dt>
                 <dd class={
-                  if(fleet.boundary_total > 0 and fleet.boundary_ok == fleet.boundary_total,
-                    do: "status-tone--ok",
-                    else: "status-tone--warning"
-                  )
+                  cond do
+                    fleet.boundary_total == 0 -> "status-tone--unknown"
+                    fleet.boundary_ok == fleet.boundary_total -> "status-tone--ok"
+                    true -> "status-tone--warning"
+                  end
                 }>
                   {format_whole(fleet.boundary_ok)}/{format_whole(fleet.boundary_total)}
                 </dd>
               </div>
               <div :if={fleet.db_guarded_tables} class="status-kpi">
                 <dt>DB trigger guards</dt>
-                <dd class="status-tone--ok">
+                <dd class={
+                  if(
+                    trust &&
+                      ((trust.db_public_create_schemas || 0) > 0 or
+                         (trust.db_listed_unguarded || 0) > 0),
+                    do: "status-tone--critical",
+                    else: "status-tone--ok"
+                  )
+                }>
                   {format_whole(fleet.db_guarded_tables)}
                   <small>({format_whole(fleet.db_guard_triggers)})</small>
                 </dd>
@@ -170,7 +188,13 @@ defmodule RegentsWeb.StatusPage do
             <div class="status-trust__grid">
               <div class="status-trust__item">
                 <span class="status-trust__label">TLS Certificates</span>
-                <strong class={if(trust.tls_ok, do: "status-tone--ok", else: "status-tone--warning")}>
+                <strong class={
+                  cond do
+                    is_nil(trust.tls_min_days) -> "status-tone--unknown"
+                    trust.tls_ok -> "status-tone--ok"
+                    true -> "status-tone--warning"
+                  end
+                }>
                   {if trust.tls_min_days,
                     do: "Min #{format_whole(trust.tls_min_days)}d remaining",
                     else: "Checking"}
@@ -180,10 +204,11 @@ defmodule RegentsWeb.StatusPage do
               <div class="status-trust__item">
                 <span class="status-trust__label">BoundaryWatch v2</span>
                 <strong class={
-                  if(trust.boundary_total > 0 and trust.boundary_ok == trust.boundary_total,
-                    do: "status-tone--ok",
-                    else: "status-tone--critical"
-                  )
+                  cond do
+                    (trust.boundary_total || 0) == 0 -> "status-tone--unknown"
+                    trust.boundary_ok == trust.boundary_total -> "status-tone--ok"
+                    true -> "status-tone--critical"
+                  end
                 }>
                   {format_whole(trust.boundary_ok)}/{pluralize(
                     trust.boundary_total,
@@ -196,7 +221,16 @@ defmodule RegentsWeb.StatusPage do
               <div class="status-trust__item">
                 <span class="status-trust__label">PortWatch Exposure</span>
                 <strong class={
-                  if(trust.port_watch_ok, do: "status-tone--ok", else: "status-tone--critical")
+                  cond do
+                    (trust.port_watch_apps || 0) == 0 and (trust.port_watch_violations || 0) == 0 ->
+                      "status-tone--unknown"
+
+                    trust.port_watch_ok ->
+                      "status-tone--ok"
+
+                    true ->
+                      "status-tone--critical"
+                  end
                 }>
                   {pluralize(trust.port_watch_apps, "app", "apps")} · {pluralize(
                     trust.port_watch_violations,
@@ -214,12 +248,17 @@ defmodule RegentsWeb.StatusPage do
               <div class="status-trust__item">
                 <span class="status-trust__label">DB Immutability</span>
                 <strong class={
-                  if(
+                  cond do
+                    (trust.db_guarded_tables || 0) == 0 and (trust.db_public_create_schemas || 0) == 0 ->
+                      "status-tone--unknown"
+
                     (trust.db_public_create_schemas || 0) == 0 and
-                      (trust.db_listed_unguarded || 0) == 0,
-                    do: "status-tone--ok",
-                    else: "status-tone--critical"
-                  )
+                        (trust.db_listed_unguarded || 0) == 0 ->
+                      "status-tone--ok"
+
+                    true ->
+                      "status-tone--critical"
+                  end
                 }>
                   {pluralize(trust.db_guarded_tables || 0, "table", "tables")} · {pluralize(
                     trust.db_guard_triggers || 0,
@@ -232,10 +271,16 @@ defmodule RegentsWeb.StatusPage do
               <div class="status-trust__item">
                 <span class="status-trust__label">Supply Chain</span>
                 <strong class={
-                  if(trust.serious_advisories_open == 0,
-                    do: "status-tone--ok",
-                    else: "status-tone--critical"
-                  )
+                  cond do
+                    (trust.repos_watched || 0) == 0 and (trust.serious_advisories_open || 0) == 0 ->
+                      "status-tone--unknown"
+
+                    trust.serious_advisories_open == 0 ->
+                      "status-tone--ok"
+
+                    true ->
+                      "status-tone--critical"
+                  end
                 }>
                   {format_whole(trust.serious_advisories_open)} crit/high open
                 </strong>
@@ -308,40 +353,42 @@ defmodule RegentsWeb.StatusPage do
                   <h3 class="status-subhead">Top Scrubbed SQL Profiles (pg_stat_monitor)</h3>
                   <span class="status-diag-meta">No literals or PII · cumulative ms</span>
                 </div>
-                <table class="status-sql-table">
-                  <thead>
-                    <tr>
-                      <th>Op &amp; Tables</th>
-                      <th class="is-num">Calls</th>
-                      <th class="is-num">Mean</th>
-                      <th class="is-num">Max</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr :for={q <- trust.db_latency.pg_stat_top}>
-                      <td>
-                        <span class="status-sql-op">{q.op}</span>
-                        <span class="status-sql-rel">{Enum.join(q.tables, ", ")}</span>
-                      </td>
-                      <td class="is-num">{format_whole(q.calls)}</td>
-                      <td class="is-num">{format_ms(q.mean_ms)}</td>
-                      <td class="is-num">{format_ms(q.max_ms)}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                <div class="status-sql-wrap">
+                  <table class="status-sql-table">
+                    <thead>
+                      <tr>
+                        <th>Op &amp; Tables</th>
+                        <th class="is-num">Calls</th>
+                        <th class="is-num">Mean</th>
+                        <th class="is-num">Max</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr :for={q <- trust.db_latency.pg_stat_top}>
+                        <td>
+                          <span class="status-sql-op">{q.op}</span>
+                          <span class="status-sql-rel">{Enum.join(q.tables, ", ")}</span>
+                        </td>
+                        <td class="is-num">{format_whole(q.calls)}</td>
+                        <td class="is-num">{format_ms(q.mean_ms)}</td>
+                        <td class="is-num">{format_ms(q.max_ms)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               <div class="status-trust__diag-col">
                 <div class="status-diag-head">
                   <h3 class="status-subhead">Edge Scanner Tarpit (24h)</h3>
                   <span class="status-diag-meta">
-                    {format_whole(trust.tarpit_blocked_24h)} requests shed before DB
+                    {pluralize(trust.tarpit_blocked_24h, "request", "requests")} shed before DB
                   </span>
                 </div>
                 <div :if={trust.tarpit_by_service != []} class="status-err-counts">
                   <% max_t = max_tarpit_count(trust.tarpit_by_service) %>
                   <div :for={row <- trust.tarpit_by_service} class="status-err-row">
-                    <span>{row.service}</span>
+                    <span title={row.service}>{row.service}</span>
                     <span class="status-meter-track">
                       <i
                         class="status-meter-fill status-meter-fill--ok"
@@ -374,6 +421,7 @@ defmodule RegentsWeb.StatusPage do
                     <span
                       :for={h <- trust.tls_hosts}
                       class={"status-probe #{if(h.ok, do: "status-probe--ok", else: "status-probe--bad")}"}
+                      title={"#{h.host} · #{h.days_remaining || "—"}d"}
                     >
                       {h.host} · {h.days_remaining || "—"}d
                     </span>
@@ -796,7 +844,7 @@ defmodule RegentsWeb.StatusPage do
                   <div :if={svc.engine}>
                     <dt>BEAM VM</dt>
                     <dd>
-                      {svc.engine.total_mb} MB · {format_whole(svc.engine.process_count)} procs · q {svc.engine.run_queue}
+                      {format_mb(svc.engine.total_mb)} · {format_whole(svc.engine.process_count)} procs · q {svc.engine.run_queue || "—"}
                     </dd>
                   </div>
                 </dl>
@@ -832,7 +880,7 @@ defmodule RegentsWeb.StatusPage do
                     <div :if={svc.engine}>
                       <dt>BEAM breakdown</dt>
                       <dd>
-                        procs {svc.engine.processes_mb} MB · bin {svc.engine.binary_mb} MB · ets {svc.engine.ets_mb} MB
+                        procs {format_mb(svc.engine.processes_mb)} · bin {format_mb(svc.engine.binary_mb)} · ets {format_mb(svc.engine.ets_mb)}
                       </dd>
                     </div>
                     <div :for={sig <- svc.health_signals}>
@@ -888,7 +936,7 @@ defmodule RegentsWeb.StatusPage do
                 <div :if={status.errors.log_counts_24h != []} class="status-err-counts">
                   <% max_c = max_error_count(status.errors.log_counts_24h) %>
                   <div :for={row <- status.errors.log_counts_24h} class="status-err-row">
-                    <span>{row.service}</span>
+                    <span title={row.service}>{row.service}</span>
                     <span class="status-meter-track">
                       <i
                         class="status-meter-fill status-meter-fill--warning"
@@ -908,8 +956,8 @@ defmodule RegentsWeb.StatusPage do
                   </p>
                   <div :for={item <- status.errors.open_items} class="status-event">
                     <time>{format_clock(item.since)}</time>
-                    <span class="status-chip">{item.kind}</span>
-                    <span class="status-event__site">{item.site}</span>
+                    <span class="status-chip" title={item.kind}>{item.kind}</span>
+                    <span class="status-event__site" title={item.site}>{item.site}</span>
                     <span class="status-event__msg">{item.message}</span>
                   </div>
                 </div>
@@ -919,9 +967,9 @@ defmodule RegentsWeb.StatusPage do
                   <p :if={status.errors.crashes == []} class="status-empty">No recent crashes.</p>
                   <div :for={crash <- status.errors.crashes} class="status-event status-event--crash">
                     <time>{format_clock(crash.last_occurrence_at)}</time>
-                    <span class="status-event__site">{crash.site}</span>
+                    <span class="status-event__site" title={crash.site}>{crash.site}</span>
                     <span class="status-event__msg">
-                      <strong>{crash.kind}</strong> · {crash.source_function}
+                      <strong>{crash.kind}</strong>{if present?(crash.source_function), do: " · #{crash.source_function}"}
                     </span>
                     <span class={"status-pill status-pill--#{pill_tone(crash.status)}"}>
                       {crash.status}
@@ -941,7 +989,7 @@ defmodule RegentsWeb.StatusPage do
                   <p :if={status.alerts == []} class="status-empty">No recent alerts.</p>
                   <div :for={a <- status.alerts} class="status-event status-event--crash">
                     <time>{format_clock(a.at)}</time>
-                    <span class="status-event__site">{a.source}</span>
+                    <span class="status-event__site" title={a.source}>{a.source}</span>
                     <span class="status-event__msg">{a.title}</span>
                     <span class={"status-pill status-pill--#{pill_tone(a.severity)}"}>
                       {a.severity}
@@ -998,9 +1046,9 @@ defmodule RegentsWeb.StatusPage do
                   <span
                     :for={p <- status.boundary_probes}
                     class={"status-probe #{if(p.ok, do: "status-probe--ok", else: "status-probe--bad")}"}
-                    title={"HTTP #{p.status} in #{format_whole(p.latency_ms)} ms"}
+                    title={"#{p.id} — HTTP #{p.status} in #{format_ms(p.latency_ms)}"}
                   >
-                    {p.id} · {format_whole(p.latency_ms)}ms
+                    {p.id} · {format_ms(p.latency_ms)}
                   </span>
                 </div>
               </div>
@@ -1141,14 +1189,22 @@ defmodule RegentsWeb.StatusPage do
           <dt>x402 rail</dt>
           <dd>
             <strong data-payments-x402-usdc>${@summary["x402_usdc"] || "0.00"}</strong>
-            <small data-payments-x402-count>{format_whole(@summary["x402_count"] || 0)} settled</small>
+            <small data-payments-x402-count>{pluralize(
+              @summary["x402_count"] || 0,
+              "payment",
+              "payments"
+            )}</small>
           </dd>
         </div>
         <div class="status-payments__kpi">
           <dt>MPP rail</dt>
           <dd>
             <strong data-payments-mpp-usdc>${@summary["mpp_usdc"] || "0.00"}</strong>
-            <small data-payments-mpp-count>{format_whole(@summary["mpp_count"] || 0)} settled</small>
+            <small data-payments-mpp-count>{pluralize(
+              @summary["mpp_count"] || 0,
+              "payment",
+              "payments"
+            )}</small>
           </dd>
         </div>
         <div class="status-payments__kpi">
@@ -1243,7 +1299,7 @@ defmodule RegentsWeb.StatusPage do
                   style={"transform: scaleX(#{fill((prod["usdc_atomic"] || 0) / max_prod)})"}
                 ></i>
               </span>
-              <strong>${prod["usdc"]} <small>({prod["count"]})</small></strong>
+              <strong>${prod["usdc"]} <small>({format_whole(prod["count"])})</small></strong>
             </div>
           </div>
         </div>
@@ -1439,7 +1495,7 @@ defmodule RegentsWeb.StatusPage do
         <div class="status-plot">
           <div class="status-yaxis" aria-hidden="true">
             <span :for={tick <- @ticks} style={"bottom: #{tick / @max_val * 100}%"}>
-              {tick}{@unit}
+              {format_axis_tick(tick, @unit)}
             </span>
           </div>
           <div class="status-canvas">
@@ -1655,7 +1711,7 @@ defmodule RegentsWeb.StatusPage do
               }
               style={"background: var(#{series_var(s.index)})"}
             ></i>
-            <span>{s.label}</span>
+            <span title={s.label}>{s.label}</span>
             <strong data-ns-series-val={s.key}>
               {if s.role == "line",
                 do: "#{format_whole(s.total_all_time)} unique",
@@ -1944,6 +2000,25 @@ defmodule RegentsWeb.StatusPage do
       "#{Float.round((at - first) / span * 120, 1)},#{Float.round(23 - val / top * 22, 1)}"
     end)
   end
+
+  defp format_mb(nil), do: "—"
+  defp format_mb(n) when is_number(n), do: "#{format_whole(n)} MB"
+
+  defp present?(s) when is_binary(s), do: String.trim(s) != ""
+  defp present?(_), do: false
+
+  defp format_axis_tick(tick, "ms") when is_number(tick) and tick >= 1000 do
+    secs = tick / 1000.0
+
+    if secs == trunc(secs),
+      do: "#{trunc(secs)}s",
+      else: "#{:erlang.float_to_binary(secs, decimals: 1)}s"
+  end
+
+  defp format_axis_tick(tick, "") when is_number(tick) and tick >= 1_000,
+    do: format_compact(tick)
+
+  defp format_axis_tick(tick, unit), do: "#{tick}#{unit}"
 
   defp format_checked_at(nil), do: "recently"
 
