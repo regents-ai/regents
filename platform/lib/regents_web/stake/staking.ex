@@ -16,6 +16,7 @@ defmodule RegentsWeb.Stake.Staking do
   alias RegentChain.Address
   alias Regents.Account.Actors.Human
   alias Regents.Chain.Refresh
+  alias Regents.PaymentStream
   alias Regents.Stake
   alias Regents.Stake.Facts, as: StakingFacts
   alias Regents.Stake.SnapshotCache
@@ -39,7 +40,11 @@ defmodule RegentsWeb.Stake.Staking do
       staking_status: :loading,
       staking_generation: 0,
       staking_followed: false,
-      staking_follow: nil
+      staking_follow: nil,
+      payment_stream: nil,
+      payment_stream_filter: "all",
+      payment_stream_expanded: false,
+      payment_stream_followed: false
     )
   end
 
@@ -53,11 +58,21 @@ defmodule RegentsWeb.Stake.Staking do
   # start a chain or per-wallet request there; those remain asynchronous after
   # connection, and no private wallet facts enter this shared projection.
   defp enter(socket, %{route_id: :stake}) do
-    socket = assign(socket, staking_wallet: Identity.position_wallet(socket.assigns))
+    socket =
+      socket
+      |> assign(
+        staking_wallet: Identity.position_wallet(socket.assigns),
+        payment_stream: PaymentStream.snapshot()
+      )
 
     if connected?(socket) do
       maybe_wake_snapshot()
-      socket |> follow_snapshots() |> paint_shared_snapshot() |> start_staking_read()
+
+      socket
+      |> follow_snapshots()
+      |> follow_payment_stream()
+      |> paint_shared_snapshot()
+      |> start_staking_read()
     else
       paint_shared_snapshot(socket, :loading)
     end
@@ -73,23 +88,28 @@ defmodule RegentsWeb.Stake.Staking do
 
       socket
       |> follow_snapshots()
+      |> unfollow_payment_stream()
       |> clear_staking_wallet()
       |> paint_shared_snapshot()
       |> read_account_wallet()
     else
-      paint_shared_snapshot(socket, :loading)
+      socket
+      |> unfollow_payment_stream()
+      |> paint_shared_snapshot(:loading)
     end
   end
 
   defp enter(socket, _route_spec) do
     socket
     |> unfollow_snapshots()
+    |> unfollow_payment_stream()
     |> clear_staking_wallet()
     |> assign(
       staking: nil,
       staking_status: :loading,
       staking_read: nil,
-      staking_shared_reading: false
+      staking_shared_reading: false,
+      payment_stream: nil
     )
   end
 
@@ -105,6 +125,20 @@ defmodule RegentsWeb.Stake.Staking do
   defp unfollow_snapshots(socket) do
     Phoenix.PubSub.unsubscribe(Regents.PubSub, SnapshotCache.topic())
     assign(socket, staking_followed: false)
+  end
+
+  defp follow_payment_stream(%{assigns: %{payment_stream_followed: true}} = socket), do: socket
+
+  defp follow_payment_stream(socket) do
+    _ = PaymentStream.subscribe()
+    assign(socket, payment_stream_followed: true)
+  end
+
+  defp unfollow_payment_stream(%{assigns: %{payment_stream_followed: false}} = socket), do: socket
+
+  defp unfollow_payment_stream(socket) do
+    _ = PaymentStream.unsubscribe()
+    assign(socket, payment_stream_followed: false)
   end
 
   def reading?(%{staking_read: nil}), do: false
@@ -244,7 +278,43 @@ defmodule RegentsWeb.Stake.Staking do
 
   def follow(socket, _token), do: socket
 
-  def handles?(event), do: event in ~w(refresh_shared_snapshot refresh_data)
+  @doc "Prepends a newly settled x402/MPP payment broadcast onto `/stake` in real time."
+  def payment_stream_event(
+        %{assigns: %{route_spec: %{route_id: :stake}}} = socket,
+        event,
+        summary
+      )
+      when is_map(event) and is_map(summary) do
+    current = socket.assigns.payment_stream || %{"payments" => [], "summary" => summary}
+    updated_payments = PaymentStream.prepend_event(current["payments"] || [], event)
+
+    assign(socket,
+      payment_stream: %{
+        "generated_at" => event["settled_at"],
+        "summary" => summary,
+        "payments" => updated_payments
+      }
+    )
+  end
+
+  def payment_stream_event(socket, _event, _summary), do: socket
+
+  def handles?(event),
+    do:
+      event in ~w(refresh_shared_snapshot refresh_data filter_payment_stream toggle_payment_stream_expanded)
+
+  def handle_event("filter_payment_stream", %{"protocol" => protocol}, socket)
+      when protocol in ~w(all x402 mpp) do
+    assign(socket, payment_stream_filter: protocol)
+  end
+
+  def handle_event("filter_payment_stream", _params, socket), do: socket
+
+  def handle_event("toggle_payment_stream_expanded", _params, socket) do
+    assign(socket, payment_stream_expanded: not socket.assigns.payment_stream_expanded)
+  end
+
+  def handle_event(event, _params, socket), do: handle_event(event, socket)
 
   def handle_event(
         "refresh_shared_snapshot",

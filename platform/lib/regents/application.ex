@@ -29,6 +29,7 @@ defmodule Regents.Application do
     :ok = RegentOAuth.configure(Regents.OAuth)
     :ok = RegentMCPAgents.configure!()
     :ok = Regents.Stake.SnapshotRefresh.attach_failure_notice()
+    :ok = Regents.PaymentStream.attach_telemetry()
     :ok = RegentHttp.ErrorSaving.attach()
     :ok = RegentsWeb.VisitLog.Events.attach()
 
@@ -78,6 +79,7 @@ defmodule Regents.Application do
         RegentsWeb.PageMissLog,
         {Regents.RateLimiter, []},
         {RegentsWeb.Plugs.ScannerTarpit, []},
+        {Registry, keys: :duplicate, name: RegentsWeb.PaymentStreamListeners},
         Supervisor.child_spec(
           {X402.Extensions.PaymentIdentifier.ETSCache,
            name: Regents.Techtree.SkillsX402ReplayCache},

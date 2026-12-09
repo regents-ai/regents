@@ -18,6 +18,7 @@ defmodule RegentsWeb.StatusPage do
   @series_vars ~w(--status-s0 --status-s1 --status-s2 --status-s3 --status-s4 --status-s5 --status-s6 --status-s7)
 
   attr :feed, :any, required: true
+  attr :payments, :map, default: nil
 
   def page(assigns) do
     assigns =
@@ -432,6 +433,8 @@ defmodule RegentsWeb.StatusPage do
               />
             </div>
           </section>
+
+          <.payments_stream_section :if={@payments} payments={@payments} />
 
           <section
             :if={charts && charts.until}
@@ -926,6 +929,8 @@ defmodule RegentsWeb.StatusPage do
               </div>
             </div>
           </section>
+
+          <.payments_stream_section :if={@payments} payments={@payments} />
       <% end %>
 
       <footer class="status-page__note">
@@ -948,6 +953,150 @@ defmodule RegentsWeb.StatusPage do
     </main>
     """
   end
+
+  attr :payments, :map, required: true
+
+  defp payments_stream_section(assigns) do
+    summary = assigns.payments["summary"] || %{}
+    rows = assigns.payments["payments"] || []
+    rails = summary["rails"] || []
+
+    assigns =
+      assigns
+      |> assign(:summary, summary)
+      |> assign(:rows, Enum.take(rows, 20))
+      |> assign(:rails, rails)
+
+    ~H"""
+    <section
+      id="status-payments"
+      class="status-panel status-payments"
+      aria-labelledby="status-payments-title"
+      data-payments-stream-url="/api/v1/status/payments/stream"
+      data-payments-payload={Jason.encode!(@payments)}
+    >
+      <header class="status-payments__head">
+        <div class="status-payments__title-wrap">
+          <div class="status-payments__title-row">
+            <span class="status-payments__live-dot" aria-hidden="true"></span>
+            <h2 id="status-payments-title">Live x402 &amp; MPP Payment Stream</h2>
+            <span class="status-payments__live-badge" data-payments-conn>Live stream</span>
+          </div>
+          <p class="status-payments__sub">
+            Settled machine-to-machine payments across Base x402, Tempo MPP, and Arc x402/MPP.
+          </p>
+        </div>
+
+        <div class="status-payments__controls">
+          <div class="status-segmented" role="group" aria-label="Filter payment protocol">
+            <button type="button" data-payments-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-payments-filter="x402" aria-pressed="false">x402</button>
+            <button type="button" data-payments-filter="mpp" aria-pressed="false">MPP</button>
+          </div>
+          <a class="status-payments__link" href="/stake">Staking →</a>
+          <a
+            class="status-payments__link status-payments__link--mono"
+            href="/api/v1/status/payments"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            JSON
+          </a>
+        </div>
+      </header>
+
+      <dl class="status-payments__kpis">
+        <div class="status-payments__kpi">
+          <dt>Total settled</dt>
+          <dd>
+            <strong data-payments-total-usdc>${@summary["total_usdc"] || "0.00"}</strong>
+            <small data-payments-total-count>{@summary["total_count"] || 0} payments</small>
+          </dd>
+        </div>
+        <div class="status-payments__kpi">
+          <dt>x402 rail</dt>
+          <dd>
+            <strong data-payments-x402-usdc>${@summary["x402_usdc"] || "0.00"}</strong>
+            <small data-payments-x402-count>{@summary["x402_count"] || 0} settled</small>
+          </dd>
+        </div>
+        <div class="status-payments__kpi">
+          <dt>MPP rail</dt>
+          <dd>
+            <strong data-payments-mpp-usdc>${@summary["mpp_usdc"] || "0.00"}</strong>
+            <small data-payments-mpp-count>{@summary["mpp_count"] || 0} settled</small>
+          </dd>
+        </div>
+        <div class="status-payments__kpi">
+          <dt>Last 24h</dt>
+          <dd>
+            <strong data-payments-24h-usdc>${@summary["usdc_24h"] || "0.00"}</strong>
+            <small data-payments-24h-count>{@summary["count_24h"] || 0} payments</small>
+          </dd>
+        </div>
+      </dl>
+
+      <div :if={@rails != []} class="status-payments__rails" data-payments-rails>
+        <span :for={rail <- @rails} class="status-payments__rail-summary">
+          <strong>{rail["label"]}</strong>
+          <span>${rail["usdc"]} · {rail["count"]}</span>
+        </span>
+      </div>
+
+      <div class="status-scroll status-scroll--tall">
+        <ol class="status-payments__list" data-payments-list>
+          <li :for={payment <- @rows} class="status-payments__row">
+            <span class="status-payments__amount">
+              <strong>${payment["amount_usdc"]}</strong>
+              <small>{payment["asset"]}</small>
+            </span>
+            <span class={"status-payments__rail status-payments__rail--#{payment["protocol"]}"}>
+              {payment_protocol_label(payment["protocol"])} · {payment["network_label"]}
+            </span>
+            <span class="status-payments__source">
+              <strong>{payment["product"]}</strong>
+              <span>{payment["action"]}</span>
+            </span>
+            <span class="status-payments__payer">{payment["payer"] || "—"}</span>
+            <span class="status-payments__meta">
+              <a
+                :if={payment["explorer_url"] && payment["tx_short"]}
+                class="status-payments__tx"
+                href={payment["explorer_url"]}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {payment["tx_short"]}&nbsp;↗
+              </a>
+              <time class="status-payments__time" datetime={payment["settled_at"]}>
+                {format_payment_at(payment["settled_at"])}
+              </time>
+            </span>
+          </li>
+        </ol>
+        <p
+          class="status-empty"
+          data-payments-empty
+          hidden={@rows != []}
+        >
+          No settled payments match this filter yet. New x402 and MPP settlements appear here live.
+        </p>
+      </div>
+    </section>
+    """
+  end
+
+  defp payment_protocol_label("mpp"), do: "MPP"
+  defp payment_protocol_label(_), do: "x402"
+
+  defp format_payment_at(iso) when is_binary(iso) do
+    case DateTime.from_iso8601(iso) do
+      {:ok, dt, _} -> Calendar.strftime(dt, "%d %b · %H:%MZ")
+      _ -> iso
+    end
+  end
+
+  defp format_payment_at(_), do: "—"
 
   attr :id, :string, required: true
   attr :chart_kind, :string, required: true

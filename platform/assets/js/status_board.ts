@@ -957,12 +957,257 @@ function installNorthStar(root: HTMLElement): void {
   renderAll()
 }
 
+interface PaymentRailSummary {
+  id: string
+  label: string
+  protocol: string
+  network_label: string
+  count: number
+  usdc_atomic?: number
+  usdc: string
+}
+
+interface PaymentSummary {
+  total_count: number
+  x402_count: number
+  mpp_count: number
+  total_usdc: string
+  x402_usdc: string
+  mpp_usdc: string
+  count_24h: number
+  usdc_24h: string
+  rails?: PaymentRailSummary[]
+}
+
+interface PaymentEvent {
+  id: string
+  protocol: string
+  rail: string
+  network: string
+  network_label: string
+  asset: string
+  amount_atomic: number
+  amount_usdc: string
+  product: string
+  action: string
+  payer: string | null
+  tx_hash: string | null
+  tx_short: string | null
+  explorer_url: string | null
+  settled_at: string
+}
+
+interface PaymentStreamPayload {
+  generated_at?: string | null
+  summary: PaymentSummary
+  payments: PaymentEvent[]
+}
+
+const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+function formatPaymentAt(iso: string | null | undefined): string {
+  if (!iso) return "—"
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  const day = String(d.getUTCDate()).padStart(2, "0")
+  const mon = MONTHS_SHORT[d.getUTCMonth()]
+  const hh = String(d.getUTCHours()).padStart(2, "0")
+  const mm = String(d.getUTCMinutes()).padStart(2, "0")
+  return `${day} ${mon} · ${hh}:${mm}Z`
+}
+
+function isSafeExplorerUrl(url: string | null | undefined): url is string {
+  if (!url) return false
+  return (
+    url.startsWith("https://basescan.org/tx/0x") ||
+    url.startsWith("https://explore.tempo.xyz/tx/0x") ||
+    url.startsWith("https://explorer.arc.io/tx/0x")
+  )
+}
+
+function installPaymentsStream(root: HTMLElement): void {
+  const raw = root.dataset.paymentsPayload
+  const streamUrl = root.dataset.paymentsStreamUrl
+  const listEl = root.querySelector<HTMLElement>("[data-payments-list]")
+  const emptyEl = root.querySelector<HTMLElement>("[data-payments-empty]")
+  const connEl = root.querySelector<HTMLElement>("[data-payments-conn]")
+  const railsEl = root.querySelector<HTMLElement>("[data-payments-rails]")
+  const filterBtns = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-payments-filter]"))
+
+  if (!raw || !listEl) return
+
+  let state: PaymentStreamPayload
+  try {
+    state = JSON.parse(raw) as PaymentStreamPayload
+  } catch {
+    return
+  }
+
+  let activeFilter: "all" | "x402" | "mpp" = "all"
+
+  const setText = (sel: string, value: string): void => {
+    const el = root.querySelector<HTMLElement>(sel)
+    if (el) el.textContent = value
+  }
+
+  const dedupKey = (ev: PaymentEvent): string =>
+    ev.tx_hash ? `tx:${ev.network}:${ev.tx_hash}` : `id:${ev.id}`
+
+  const renderSummary = (): void => {
+    const s = state.summary
+    if (!s) return
+    setText("[data-payments-total-usdc]", `$${s.total_usdc || "0.00"}`)
+    setText("[data-payments-total-count]", `${s.total_count ?? 0} payments`)
+    setText("[data-payments-x402-usdc]", `$${s.x402_usdc || "0.00"}`)
+    setText("[data-payments-x402-count]", `${s.x402_count ?? 0} settled`)
+    setText("[data-payments-mpp-usdc]", `$${s.mpp_usdc || "0.00"}`)
+    setText("[data-payments-mpp-count]", `${s.mpp_count ?? 0} settled`)
+    setText("[data-payments-24h-usdc]", `$${s.usdc_24h || "0.00"}`)
+    setText("[data-payments-24h-count]", `${s.count_24h ?? 0} payments`)
+
+    if (railsEl && Array.isArray(s.rails)) {
+      railsEl.replaceChildren()
+      for (const r of s.rails) {
+        const chip = document.createElement("span")
+        chip.className = "status-payments__rail-summary"
+        const label = document.createElement("strong")
+        label.textContent = r.label
+        const stat = document.createElement("span")
+        stat.textContent = `$${r.usdc} · ${r.count}`
+        chip.append(label, stat)
+        railsEl.append(chip)
+      }
+    }
+  }
+
+  const renderRows = (highlightId?: string): void => {
+    const visible = (state.payments || [])
+      .filter((p) => activeFilter === "all" || p.protocol === activeFilter)
+      .slice(0, 25)
+
+    listEl.replaceChildren()
+    for (const p of visible) {
+      const li = document.createElement("li")
+      li.className =
+        highlightId && p.id === highlightId
+          ? "status-payments__row status-payments__row--new"
+          : "status-payments__row"
+
+      const amount = document.createElement("span")
+      amount.className = "status-payments__amount"
+      const amtStrong = document.createElement("strong")
+      amtStrong.textContent = `$${p.amount_usdc}`
+      const amtUnit = document.createElement("small")
+      amtUnit.textContent = p.asset
+      amount.append(amtStrong, amtUnit)
+
+      const rail = document.createElement("span")
+      rail.className = `status-payments__rail status-payments__rail--${p.protocol === "mpp" ? "mpp" : "x402"}`
+      rail.textContent = `${p.protocol === "mpp" ? "MPP" : "x402"} · ${p.network_label}`
+
+      const source = document.createElement("span")
+      source.className = "status-payments__source"
+      const prod = document.createElement("strong")
+      prod.textContent = p.product
+      const act = document.createElement("span")
+      act.textContent = p.action
+      source.append(prod, act)
+
+      const payer = document.createElement("span")
+      payer.className = "status-payments__payer"
+      payer.textContent = p.payer || "—"
+
+      const meta = document.createElement("span")
+      meta.className = "status-payments__meta"
+      if (isSafeExplorerUrl(p.explorer_url) && p.tx_short) {
+        const link = document.createElement("a")
+        link.className = "status-payments__tx"
+        link.href = p.explorer_url
+        link.target = "_blank"
+        link.rel = "noopener noreferrer"
+        link.textContent = `${p.tx_short}\u00a0↗`
+        meta.append(link)
+      }
+      const time = document.createElement("time")
+      time.className = "status-payments__time"
+      time.dateTime = p.settled_at
+      time.textContent = formatPaymentAt(p.settled_at)
+      meta.append(time)
+
+      li.append(amount, rail, source, payer, meta)
+      listEl.append(li)
+    }
+
+    if (emptyEl) emptyEl.hidden = visible.length > 0
+  }
+
+  for (const btn of filterBtns) {
+    btn.addEventListener("click", () => {
+      const f = btn.dataset.paymentsFilter
+      activeFilter = f === "x402" || f === "mpp" ? f : "all"
+      for (const b of filterBtns) b.setAttribute("aria-pressed", String(b === btn))
+      renderRows()
+    })
+  }
+
+  if (streamUrl && typeof EventSource !== "undefined") {
+    const es = new EventSource(streamUrl)
+
+    es.addEventListener("open", () => {
+      if (connEl) connEl.textContent = "Live connected"
+    })
+
+    es.addEventListener("snapshot", (ev: MessageEvent) => {
+      try {
+        const snap = JSON.parse(ev.data) as PaymentStreamPayload
+        if (snap && Array.isArray(snap.payments)) {
+          state = snap
+          renderSummary()
+          renderRows()
+        }
+      } catch {
+        // Ignore malformed SSE frame
+      }
+    })
+
+    es.addEventListener("payment", (ev: MessageEvent) => {
+      try {
+        const msg = JSON.parse(ev.data) as { event?: PaymentEvent; summary?: PaymentSummary }
+        if (!msg.event) return
+        const incomingKey = dedupKey(msg.event)
+        const rest = (state.payments || []).filter((p) => dedupKey(p) !== incomingKey)
+        state.payments = [msg.event, ...rest].slice(0, 40)
+        if (msg.summary) state.summary = msg.summary
+        renderSummary()
+        renderRows(msg.event.id)
+      } catch {
+        // Ignore malformed SSE frame
+      }
+    })
+
+    es.addEventListener("error", () => {
+      if (connEl) connEl.textContent = "Reconnecting…"
+    })
+
+    window.addEventListener(
+      "pagehide",
+      () => {
+        es.close()
+      },
+      { once: true }
+    )
+  }
+}
+
 export function installStatusBoard(): void {
   const page = document.getElementById("system-status")
   if (!page) return
 
   const nsRoot = page.querySelector<HTMLElement>("[data-northstar-payload]")
   if (nsRoot) installNorthStar(nsRoot)
+
+  const payRoot = page.querySelector<HTMLElement>("[data-payments-payload]")
+  if (payRoot) installPaymentsStream(payRoot)
 
   const chartsRoot = page.querySelector<HTMLElement>("[data-chart-payload]")
   if (chartsRoot) installCharts(chartsRoot)

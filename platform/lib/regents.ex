@@ -29,6 +29,7 @@ defmodule Regents do
       PaperProDaily,
       PaperProDaily.PaperFile,
       PaperProDaily.Publication,
+      PaymentStream,
       ProductActivity,
       RateLimiter,
       Repo,

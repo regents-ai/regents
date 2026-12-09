@@ -1362,3 +1362,300 @@
   .status-event__site,
   .status-event .status-chip { display: none; }
 }
+
+/* Live x402 & MPP payment stream section on /status */
+
+.status-payments {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.status-payments__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.status-payments__title-wrap {
+  display: grid;
+  gap: .25rem;
+  min-inline-size: 0;
+}
+
+.status-payments__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.status-payments__title-row h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  letter-spacing: -.015em;
+}
+
+.status-payments__live-dot {
+  inline-size: .5rem;
+  block-size: .5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+  flex: none;
+  animation: status-payment-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes status-payment-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .38; }
+}
+
+.status-payments__live-badge {
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: .72rem;
+}
+
+.status-payments__sub {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: .8125rem;
+}
+
+.status-payments__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+}
+
+.status-payments__link {
+  color: var(--color-fg-muted);
+  font-size: .8125rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 140ms ease-out;
+}
+
+.status-payments__link--mono {
+  font-family: var(--font-family-mono);
+  font-size: .75rem;
+}
+
+.status-payments__kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.status-payments__kpi {
+  display: grid;
+  gap: .25rem;
+  padding: .65rem .8rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken, var(--color-bg));
+}
+
+.status-payments__kpi dt {
+  color: var(--color-fg-muted);
+  font-size: .75rem;
+}
+
+.status-payments__kpi dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .35rem .5rem;
+}
+
+.status-payments__kpi strong {
+  color: var(--color-fg);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -.015em;
+}
+
+.status-payments__kpi small {
+  color: var(--color-fg-muted);
+  font-size: .75rem;
+}
+
+.status-payments__rails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+.status-payments__rail-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .2rem .55rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-family: var(--font-family-mono);
+  font-size: .75rem;
+}
+
+.status-payments__rail-summary strong {
+  color: var(--color-fg);
+  font-weight: 500;
+}
+
+.status-payments__rail-summary span {
+  color: var(--color-fg-muted);
+}
+
+.status-payments__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.status-payments__row {
+  display: grid;
+  grid-template-columns: minmax(6.25rem, auto) minmax(7rem, auto) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .45rem .9rem;
+  padding: .55rem .25rem;
+  border-block-start: 1px solid var(--hairline);
+  font-size: .8125rem;
+}
+
+.status-payments__row:first-child {
+  border-block-start: 0;
+}
+
+.status-payments__row--new {
+  animation: status-payment-enter 180ms cubic-bezier(.23, 1, .32, 1);
+}
+
+@keyframes status-payment-enter {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.status-payments__amount {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .3rem;
+  white-space: nowrap;
+}
+
+.status-payments__amount strong {
+  color: var(--color-fg);
+  font-weight: 600;
+}
+
+.status-payments__amount small {
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: .72rem;
+}
+
+.status-payments__rail {
+  justify-self: start;
+  padding: .12rem .45rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-fg) 4%, var(--color-surface));
+  color: var(--color-fg);
+  font-family: var(--font-family-mono);
+  font-size: .72rem;
+  white-space: nowrap;
+}
+
+.status-payments__rail--mpp {
+  border-color: color-mix(in srgb, var(--brand-accent, var(--color-warning)) 42%, var(--hairline));
+  background: color-mix(in srgb, var(--brand-accent, var(--color-warning)) 12%, var(--color-surface));
+}
+
+.status-payments__source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem .45rem;
+  min-inline-size: 0;
+}
+
+.status-payments__source strong {
+  color: var(--color-fg);
+  font-weight: 500;
+}
+
+.status-payments__source span {
+  color: var(--color-fg-muted);
+}
+
+.status-payments__payer {
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: .75rem;
+  white-space: nowrap;
+}
+
+.status-payments__meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .75rem;
+  white-space: nowrap;
+}
+
+.status-payments__tx {
+  color: var(--color-link);
+  font-family: var(--font-family-mono);
+  font-size: .75rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.status-payments__time {
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: .75rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .status-payments__link:hover {
+    color: var(--color-fg);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .status-payments__row:hover {
+    background: color-mix(in srgb, var(--color-fg) 2.5%, transparent);
+  }
+}
+
+@media (max-width: 52rem) {
+  .status-payments__kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .status-payments__row {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: .35rem .65rem;
+  }
+
+  .status-payments__payer {
+    grid-column: 1 / 2;
+  }
+
+  .status-payments__meta {
+    grid-column: 2 / -1;
+    justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-payments__live-dot,
+  .status-payments__row--new {
+    animation: none;
+  }
+}

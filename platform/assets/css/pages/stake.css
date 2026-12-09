@@ -890,6 +890,304 @@
   @media (max-width: 22.5rem) {
     .stake-token-links { grid-template-columns: minmax(0, 1fr); }
   }
+
+  /* Live x402 & MPP payment stream at top of /stake */
+  .stake-payments {
+    display: grid;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+  }
+
+  .stake-payments__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding: 0.875rem clamp(1rem, 2vw, 1.35rem);
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .stake-payments__title-group {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .stake-payments__title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .stake-payments__title-row h2 {
+    margin: 0;
+    font-family: var(--font-family-ui);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--color-fg);
+  }
+
+  .stake-payments__live-dot {
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border-radius: var(--radius-full);
+    background: var(--color-success);
+    flex: none;
+    animation: stake-payment-pulse 2.4s ease-in-out infinite;
+  }
+
+  @keyframes stake-payment-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.38; }
+  }
+
+  .stake-payments__summary {
+    margin: 0;
+    color: var(--color-fg-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .stake-payments__summary strong {
+    color: var(--color-fg);
+    font-weight: 600;
+  }
+
+  .stake-payments__sep {
+    margin-inline: 0.3rem;
+    opacity: 0.5;
+  }
+
+  .stake-payments__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .stake-payments__filters {
+    display: inline-flex;
+    padding: 0.15rem;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--color-fg) 3%, var(--color-surface));
+  }
+
+  .stake-payments__filter {
+    min-block-size: 1.75rem;
+    padding: 0 0.6rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-fg-muted);
+    font-family: var(--font-family-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 140ms ease-out, color 140ms ease-out;
+  }
+
+  .stake-payments__filter[aria-pressed="true"] {
+    background: var(--color-surface);
+    color: var(--color-fg);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--color-fg) 10%, transparent);
+  }
+
+  .stake-payments__filter:focus-visible,
+  .stake-payments__toggle:focus-visible,
+  .stake-payments__tx:focus-visible,
+  .stake-payments__status-link:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .stake-payments__status-link {
+    color: var(--color-fg-muted);
+    font-size: 0.8125rem;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 140ms ease-out;
+  }
+
+  .stake-payments__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stake-payments__row {
+    display: grid;
+    grid-template-columns: minmax(6.25rem, auto) minmax(6.75rem, auto) minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+    padding: 0.625rem clamp(1rem, 2vw, 1.35rem);
+    border-bottom: 1px solid var(--hairline);
+    font-size: 0.8125rem;
+    animation: stake-payment-enter 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .stake-payments__row:last-child {
+    border-bottom: 0;
+  }
+
+  @keyframes stake-payment-enter {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .stake-payments__amount {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    white-space: nowrap;
+  }
+
+  .stake-payments__amount strong {
+    color: var(--color-fg);
+    font-weight: 600;
+    font-size: 0.875rem;
+  }
+
+  .stake-payments__amount small {
+    color: var(--color-fg-muted);
+    font-family: var(--font-family-mono);
+    font-size: 0.72rem;
+  }
+
+  .stake-payments__rail {
+    justify-self: start;
+    padding: 0.14rem 0.48rem;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-fg) 4%, var(--color-surface));
+    color: var(--color-fg);
+    font-family: var(--font-family-mono);
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  .stake-payments__rail--mpp {
+    border-color: color-mix(in srgb, var(--palette-tangerine-tango) 38%, var(--hairline));
+    background: color-mix(in srgb, var(--palette-tangerine-tango) 11%, var(--color-surface));
+  }
+
+  .stake-payments__source {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.45rem;
+    min-width: 0;
+  }
+
+  .stake-payments__source strong {
+    color: var(--color-fg);
+    font-weight: 500;
+  }
+
+  .stake-payments__source span {
+    color: var(--color-fg-muted);
+  }
+
+  .stake-payments__payer {
+    color: var(--color-fg-muted);
+    font-family: var(--font-family-mono);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .stake-payments__meta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .stake-payments__tx {
+    color: var(--color-link);
+    font-family: var(--font-family-mono);
+    font-size: 0.75rem;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .stake-payments__time {
+    color: var(--color-fg-muted);
+    font-family: var(--font-family-mono);
+    font-size: 0.75rem;
+  }
+
+  .stake-payments__empty {
+    margin: 0;
+    padding: 1rem clamp(1rem, 2vw, 1.35rem);
+    color: var(--color-fg-muted);
+    font-size: 0.85rem;
+  }
+
+  .stake-payments__foot {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.5rem clamp(1rem, 2vw, 1.35rem);
+    border-top: 1px solid var(--hairline);
+  }
+
+  .stake-payments__toggle {
+    min-block-size: 2rem;
+    padding: 0 0.65rem;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-fg-muted);
+    font-size: 0.78rem;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 140ms ease-out, color 140ms ease-out;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .stake-payments__row:hover {
+      background: color-mix(in srgb, var(--color-fg) 2.5%, transparent);
+    }
+
+    .stake-payments__status-link:hover,
+    .stake-payments__toggle:hover {
+      color: var(--color-fg);
+    }
+
+    .stake-payments__toggle:hover {
+      background: color-mix(in srgb, var(--color-fg) 4%, transparent);
+    }
+  }
+
+  @media (max-width: 52rem) {
+    .stake-payments__row {
+      grid-template-columns: auto auto minmax(0, 1fr);
+      gap: 0.35rem 0.65rem;
+    }
+
+    .stake-payments__payer {
+      grid-column: 1 / 2;
+    }
+
+    .stake-payments__meta {
+      grid-column: 2 / -1;
+      justify-content: flex-end;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stake-payments__live-dot,
+    .stake-payments__row {
+      animation: none;
+    }
+  }
 }
 
 /* The shared button and field rules sit outside the page layer, so the trade

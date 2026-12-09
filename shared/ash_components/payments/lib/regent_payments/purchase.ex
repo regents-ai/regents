@@ -466,9 +466,28 @@ defmodule RegentPayments.Purchase do
       end)
 
     case persisted do
-      {:ok, _settled} -> carried_out(actor, found.id, request)
+      {:ok, {settled, receipt}} ->
+        :telemetry.execute(
+          [:regent_payments, :payment, :settled],
+          %{amount_atomic: receipt.amount_atomic},
+          %{
+            id: receipt.id,
+            site: settled.site,
+            kind: settled.kind,
+            network: receipt.network,
+            asset: receipt.asset,
+            payer_address: receipt.payer_address,
+            transaction_hash: receipt.transaction_hash,
+            settled_at: receipt.settled_at,
+            paid_with: Map.get(receipt, :paid_with, "usdc")
+          }
+        )
+
+        carried_out(actor, found.id, request)
+
       # The already-committed pending marker survives. Never redispatch.
-      {:error, _failed_write} -> {:settlement_pending, found}
+      {:error, _failed_write} ->
+        {:settlement_pending, found}
     end
   end
 

@@ -36,16 +36,91 @@ defmodule RegentsWeb.PublicPagesController do
 
   def status(conn, _params) do
     feed = RegentsWeb.StatusFeed.read()
+    payments = Regents.PaymentStream.snapshot()
 
     conn
     |> put_resp_header("cache-control", "public, max-age=15, stale-while-revalidate=60")
-    |> render(:status, [feed: feed] ++ PublicDocuments.page("/status"))
+    |> render(:status, [feed: feed, payments: payments] ++ PublicDocuments.page("/status"))
   end
 
   def product_metrics(conn, _params) do
     conn
     |> put_resp_header("cache-control", "public, max-age=300, stale-while-revalidate=600")
     |> json(Regents.StatusMetrics.snapshot())
+  end
+
+  def payments_feed(conn, _params) do
+    conn
+    |> put_resp_header("cache-control", "public, max-age=10, stale-while-revalidate=30")
+    |> json(Regents.PaymentStream.snapshot())
+  end
+
+  @max_payment_sse_listeners 200
+  @payment_sse_keepalive_ms 25_000
+  @payment_sse_max_duration_ms 300_000
+
+  def payments_stream(conn, _params) do
+    registry = RegentsWeb.PaymentStreamListeners
+
+    if Process.whereis(registry) &&
+         Registry.count(registry) >= @max_payment_sse_listeners do
+      conn
+      |> put_resp_header("retry-after", "15")
+      |> put_status(429)
+      |> json(%{error: %{code: "too_many_streams", message: "Payment stream is at capacity."}})
+    else
+      if Process.whereis(registry) do
+        {:ok, _} = Registry.register(registry, :listener, nil)
+      end
+
+      _ = Regents.PaymentStream.subscribe()
+      deadline = System.monotonic_time(:millisecond) + @payment_sse_max_duration_ms
+      initial = Regents.PaymentStream.snapshot()
+
+      conn =
+        conn
+        |> put_resp_content_type("text/event-stream")
+        |> put_resp_header("cache-control", "no-cache, no-store")
+        |> put_resp_header("x-accel-buffering", "no")
+        |> send_chunked(200)
+
+      try do
+        case chunk(conn, "event: snapshot\ndata: #{Jason.encode!(initial)}\n\n") do
+          {:ok, conn} -> stream_payment_loop(conn, deadline)
+          {:error, _reason} -> conn
+        end
+      after
+        _ = Regents.PaymentStream.unsubscribe()
+        if Process.whereis(registry), do: Registry.unregister(registry, :listener)
+      end
+    end
+  end
+
+  defp stream_payment_loop(conn, deadline) do
+    remaining = deadline - System.monotonic_time(:millisecond)
+
+    if remaining <= 0 do
+      conn
+    else
+      wait_ms = min(@payment_sse_keepalive_ms, remaining)
+
+      receive do
+        {:payment_stream_event, event, summary} ->
+          frame =
+            "event: payment\ndata: #{Jason.encode!(%{"event" => event, "summary" => summary})}\n\n"
+
+          case chunk(conn, frame) do
+            {:ok, conn} -> stream_payment_loop(conn, deadline)
+            {:error, _reason} -> conn
+          end
+      after
+        wait_ms ->
+          case chunk(conn, ": keepalive\n\n") do
+            {:ok, conn} -> stream_payment_loop(conn, deadline)
+            {:error, _reason} -> conn
+          end
+      end
+    end
   end
 
   @static_page_paths %{
@@ -362,7 +437,7 @@ defmodule RegentsWeb.PublicPagesHTML do
   def status(assigns) do
     ~H"""
     <Shell.site_bar product="regents" current_path={@conn.request_path} />
-    <RegentsWeb.StatusPage.page feed={@feed} />
+    <RegentsWeb.StatusPage.page feed={@feed} payments={@payments} />
     """
   end
 

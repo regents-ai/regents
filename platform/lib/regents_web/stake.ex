@@ -3,6 +3,6 @@ defmodule RegentsWeb.Stake do
   The Stake pages, shell feature and controller.
   """
   use Boundary,
-    deps: [RegentsWeb, RegentsWeb.Chain],
+    deps: [Regents, RegentsWeb, RegentsWeb.Chain],
     exports: [StakeLive, Staking, StakingPositionController, TokenLinks]
 end

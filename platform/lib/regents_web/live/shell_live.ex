@@ -120,7 +120,7 @@ defmodule RegentsWeb.ShellLive do
         {:noreply, Redemption.handle_event(event, params, socket)}
 
       Staking.handles?(event) ->
-        {:noreply, Staking.handle_event(event, socket)}
+        {:noreply, Staking.handle_event(event, params, socket)}
 
       PaperProDaily.handles?(event) ->
         {:noreply, PaperProDaily.handle_event(event, params, socket)}
@@ -152,6 +152,9 @@ defmodule RegentsWeb.ShellLive do
 
   def handle_info({:stake_follow, token}, socket),
     do: {:noreply, Staking.follow(socket, token)}
+
+  def handle_info({:payment_stream_event, event, summary}, socket),
+    do: {:noreply, Staking.payment_stream_event(socket, event, summary)}
 
   def handle_info({:redeem_active_wallet, active}, socket),
     do: {:noreply, Redemption.active_wallet(socket, active)}
@@ -295,6 +298,9 @@ defmodule RegentsWeb.ShellLive do
           notice={@staking_notice}
           reading={Staking.reading?(assigns)}
           shared_reading={@staking_shared_reading}
+          payment_stream={@payment_stream}
+          payment_stream_filter={@payment_stream_filter}
+          payment_stream_expanded={@payment_stream_expanded}
         />
 
         <.live_component

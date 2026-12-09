@@ -1186,6 +1186,19 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
     case Outage.read(fn -> Factory.open_x402_skills_order(order_attrs) end) do
       {:ok, {:ok, order}} ->
+        :telemetry.execute(
+          [:regents, :techtree, :x402_mpp_settled],
+          %{amount_atomic: SkillsX402Promo.price_atomic_int()},
+          %{
+            order_id: order.id,
+            lane: order.lane,
+            payment_reference: order.payment_reference,
+            payer_wallet: order.payer_wallet,
+            transaction_hash: order.payment_transaction_hash,
+            paid_at: order.paid_at || DateTime.utc_now()
+          }
+        )
+
         order = maybe_publish_initial_fileverse(order, material)
 
         status_token =

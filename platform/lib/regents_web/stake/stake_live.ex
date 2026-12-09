@@ -36,6 +36,9 @@ defmodule RegentsWeb.Stake.StakeLive do
   attr :notice, :map, default: nil
   attr :reading, :boolean, default: false
   attr :shared_reading, :boolean, default: false
+  attr :payment_stream, :map, default: nil
+  attr :payment_stream_filter, :string, default: "all"
+  attr :payment_stream_expanded, :boolean, default: false
 
   def page(assigns) do
     assigns =
@@ -50,6 +53,13 @@ defmodule RegentsWeb.Stake.StakeLive do
       class="stake-page"
       aria-busy={to_string(@reading)}
     >
+      <.payment_stream_panel
+        :if={@payment_stream}
+        stream={@payment_stream}
+        filter={@payment_stream_filter}
+        expanded={@payment_stream_expanded}
+      />
+
       <header class="stake-heading rg-panel rg-panel--surface rg-panel__body">
         <div class="stake-heading-copy">
           <p class="stake-kicker">REGENT staking · Base</p>
@@ -612,6 +622,142 @@ defmodule RegentsWeb.Stake.StakeLive do
   end
 
   defp atomic(_), do: :error
+
+  attr :stream, :map, required: true
+  attr :filter, :string, default: "all"
+  attr :expanded, :boolean, default: false
+
+  defp payment_stream_panel(assigns) do
+    summary = assigns.stream["summary"] || %{}
+    all_payments = assigns.stream["payments"] || []
+
+    filtered =
+      case assigns.filter do
+        "x402" -> Enum.filter(all_payments, &(&1["protocol"] == "x402"))
+        "mpp" -> Enum.filter(all_payments, &(&1["protocol"] == "mpp"))
+        _ -> all_payments
+      end
+
+    visible = if assigns.expanded, do: Enum.take(filtered, 20), else: Enum.take(filtered, 5)
+
+    assigns =
+      assigns
+      |> assign(:summary, summary)
+      |> assign(:filtered_count, length(filtered))
+      |> assign(:visible, visible)
+
+    ~H"""
+    <section
+      id="stake-payment-stream"
+      class="stake-payments rg-panel rg-panel--surface"
+      aria-labelledby="stake-payment-stream-heading"
+      aria-live="polite"
+    >
+      <div class="stake-payments__head">
+        <div class="stake-payments__title-group">
+          <div class="stake-payments__title-row">
+            <span class="stake-payments__live-dot" aria-hidden="true"></span>
+            <h2 id="stake-payment-stream-heading">Live x402 &amp; MPP payment stream</h2>
+          </div>
+          <p class="stake-payments__summary">
+            <strong>${@summary["total_usdc"] || "0.00"}&nbsp;USDC</strong>
+            settled across <span>{@summary["total_count"] || 0} payments</span>
+            <span class="stake-payments__sep" aria-hidden="true">·</span>
+            <span>{@summary["x402_count"] || 0} x402</span>
+            <span class="stake-payments__sep" aria-hidden="true">·</span>
+            <span>{@summary["mpp_count"] || 0} MPP</span>
+            <span :if={(@summary["count_24h"] || 0) > 0}>
+              <span class="stake-payments__sep" aria-hidden="true">·</span>
+              ${@summary["usdc_24h"] || "0.00"} in 24h
+            </span>
+          </p>
+        </div>
+
+        <div class="stake-payments__controls">
+          <div class="stake-payments__filters" role="group" aria-label="Filter payment protocol">
+            <button
+              :for={{key, label} <- [{"all", "All"}, {"x402", "x402"}, {"mpp", "MPP"}]}
+              type="button"
+              class="stake-payments__filter"
+              aria-pressed={to_string(@filter == key)}
+              phx-click="filter_payment_stream"
+              phx-value-protocol={key}
+            >
+              {label}
+            </button>
+          </div>
+          <a class="stake-payments__status-link" href="/status#status-payments">
+            Status ledger →
+          </a>
+        </div>
+      </div>
+
+      <ol :if={@visible != []} class="stake-payments__list">
+        <li
+          :for={payment <- @visible}
+          id={"stake-pay-#{payment["id"]}"}
+          class="stake-payments__row"
+        >
+          <span class="stake-payments__amount">
+            <strong>${payment["amount_usdc"]}</strong>
+            <small>{payment["asset"]}</small>
+          </span>
+          <span class={"stake-payments__rail stake-payments__rail--#{payment["protocol"]}"}>
+            {protocol_badge(payment["protocol"])} · {payment["network_label"]}
+          </span>
+          <span class="stake-payments__source">
+            <strong>{payment["product"]}</strong>
+            <span>{payment["action"]}</span>
+          </span>
+          <span :if={payment["payer"]} class="stake-payments__payer" title="Payer wallet">
+            {payment["payer"]}
+          </span>
+          <span class="stake-payments__meta">
+            <a
+              :if={payment["explorer_url"] && payment["tx_short"]}
+              class="stake-payments__tx"
+              href={payment["explorer_url"]}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {payment["tx_short"]}<span aria-hidden="true">&nbsp;↗</span>
+            </a>
+            <time class="stake-payments__time" datetime={payment["settled_at"]}>
+              {format_payment_time(payment["settled_at"])}
+            </time>
+          </span>
+        </li>
+      </ol>
+
+      <p :if={@visible == []} class="stake-payments__empty">
+        No settled {if(@filter == "all", do: "x402 or MPP", else: protocol_badge(@filter))} payments recorded yet. New settlements stream here automatically as they land.
+      </p>
+
+      <div :if={@filtered_count > 5} class="stake-payments__foot">
+        <button
+          type="button"
+          class="stake-payments__toggle"
+          phx-click="toggle_payment_stream_expanded"
+          aria-expanded={to_string(@expanded)}
+        >
+          {if(@expanded, do: "Show fewer", else: "Show all #{min(@filtered_count, 20)} recent")}
+        </button>
+      </div>
+    </section>
+    """
+  end
+
+  defp protocol_badge("mpp"), do: "MPP"
+  defp protocol_badge(_), do: "x402"
+
+  defp format_payment_time(iso) when is_binary(iso) do
+    case DateTime.from_iso8601(iso) do
+      {:ok, dt, _} -> Calendar.strftime(dt, "%d %b · %H:%MZ")
+      _ -> iso
+    end
+  end
+
+  defp format_payment_time(_), do: "—"
 
   attr :notice, :map, required: true
 
