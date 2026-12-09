@@ -23,6 +23,9 @@ defmodule RegentsWeb.Techtree.WalletBenchEvidenceController do
   @load [:machine, :turns, :payments, :model_spend_usd, :judge_cost_usd]
   @zip_downloads 4
   @file_downloads 16
+  @zip_fetch_concurrency 8
+  @max_buffered_zip_bytes 16 * 1024 * 1024
+  @zip_fetch_timeout_ms 20_000
 
   # sobelow_skip ["XSS.SendResp"]
   def show(conn, %{"id" => id, "turn" => turn_name, "file" => file}) do
@@ -102,20 +105,109 @@ defmodule RegentsWeb.Techtree.WalletBenchEvidenceController do
     |> send_resp(503, Copy.unreadable() <> "\n")
   end
 
-  defp send_results(conn, attempt, events) do
+  @doc false
+  def send_results(conn, attempt, events) do
     files =
       for turn <- attempt.turns,
           file <- Enum.sort(Map.keys(turn.evidence || %{})),
           do: {turn, file}
 
-    case Enum.find_value(files, &unchecked/1) do
-      nil -> send_zip(conn, attempt, events, files)
-      {:error, reason} -> unread(conn, reason)
+    case buffered_zip_bytes(files) do
+      {:ok, total_bytes} when total_bytes <= @max_buffered_zip_bytes ->
+        case fetch_verified_files(files) do
+          {:ok, verified_files} -> send_buffered_zip(conn, attempt, events, verified_files)
+          {:error, reason} -> unread(conn, reason)
+        end
+
+      _stream ->
+        case check_files(files) do
+          :ok -> send_zip(conn, attempt, events, files)
+          {:error, reason} -> unread(conn, reason)
+        end
     end
   end
 
-  defp unchecked({turn, file}) do
-    with :ok <- Evidence.check(turn, file), do: nil
+  defp buffered_zip_bytes(files) do
+    Enum.reduce_while(files, {:ok, 0}, fn {turn, file}, {:ok, acc} ->
+      case Map.get(turn.evidence || %{}, file) do
+        %{"bytes" => bytes, "sha256" => sha256}
+        when is_integer(bytes) and bytes >= 0 and is_binary(sha256) ->
+          {:cont, {:ok, acc + bytes}}
+
+        _other ->
+          {:halt, :stream}
+      end
+    end)
+  end
+
+  defp fetch_verified_files([]), do: {:ok, []}
+
+  defp fetch_verified_files(files) do
+    files
+    |> Regents.BoundedTask.async_stream(
+      fn {turn, file} ->
+        case Evidence.recorded_verified(turn, file) do
+          {:ok, body} -> {:ok, {turn, file, body}}
+          {:error, reason} -> {:error, reason}
+        end
+      end,
+      max_concurrency: @zip_fetch_concurrency,
+      ordered: true,
+      timeout: @zip_fetch_timeout_ms,
+      on_timeout: :kill_task
+    )
+    |> Enum.reduce_while({:ok, []}, fn
+      {:ok, {:ok, entry}}, {:ok, acc} ->
+        {:cont, {:ok, [entry | acc]}}
+
+      {:ok, {:error, reason}}, _acc ->
+        {:halt, {:error, reason}}
+
+      {:exit, :timeout}, _acc ->
+        {:halt, {:error, %Req.TransportError{reason: :timeout}}}
+
+      {:exit, reason}, _acc ->
+        {:halt, {:error, reason}}
+    end)
+    |> case do
+      {:ok, entries} -> {:ok, Enum.reverse(entries)}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp check_files([]), do: :ok
+
+  defp check_files(files) do
+    files
+    |> Regents.BoundedTask.async_stream(
+      fn {turn, file} -> Evidence.check(turn, file) end,
+      max_concurrency: @zip_fetch_concurrency,
+      ordered: false,
+      timeout: @zip_fetch_timeout_ms,
+      on_timeout: :kill_task
+    )
+    |> Enum.reduce_while(:ok, fn
+      {:ok, :ok}, :ok -> {:cont, :ok}
+      {:ok, {:error, reason}}, _acc -> {:halt, {:error, reason}}
+      {:exit, :timeout}, _acc -> {:halt, {:error, %Req.TransportError{reason: :timeout}}}
+      {:exit, reason}, _acc -> {:halt, {:error, reason}}
+    end)
+  end
+
+  defp send_buffered_zip(conn, attempt, events, verified_files) do
+    folder = "wallet-test-#{String.slice(attempt.id, 0, 8)}"
+    mtime = attempt.inserted_at
+
+    entries =
+      for {turn, file, body} <- verified_files do
+        Zstream.entry(
+          "#{folder}/#{Catalog.turn_name(turn.test)}/#{file}",
+          [body],
+          mtime: mtime
+        )
+      end
+
+    stream_zip_response(conn, attempt, events, folder, mtime, entries)
   end
 
   defp send_zip(conn, attempt, events, files) do
@@ -131,6 +223,10 @@ defmodule RegentsWeb.Techtree.WalletBenchEvidenceController do
         )
       end
 
+    stream_zip_response(conn, attempt, events, folder, mtime, entries)
+  end
+
+  defp stream_zip_response(conn, attempt, events, folder, mtime, entries) do
     results =
       Zstream.entry(
         "#{folder}/results.json",
@@ -139,11 +235,17 @@ defmodule RegentsWeb.Techtree.WalletBenchEvidenceController do
       )
 
     conn
+    |> maybe_cache_results(attempt)
     |> put_resp_header("content-disposition", ~s(attachment; filename="#{folder}.zip"))
     |> put_resp_content_type("application/zip", nil)
     |> send_chunked(200)
     |> send_stream(Zstream.zip([results | entries]))
   end
+
+  defp maybe_cache_results(conn, %{state: state}) when state in [:done, :failed],
+    do: put_resp_header(conn, "cache-control", "public, max-age=3600")
+
+  defp maybe_cache_results(conn, _attempt), do: conn
 
   defp send_stream(conn, stream) do
     Enum.reduce_while(stream, conn, fn data, conn ->

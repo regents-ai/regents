@@ -42,6 +42,33 @@ defmodule Regents.Techtree.WalletBench.Evidence do
     end
   end
 
+  @doc """
+  One file a turn recorded, read back only when both its byte size and sha256
+  still match what the turn recorded.
+  """
+  @spec recorded_verified(struct(), String.t()) :: {:ok, binary()} | {:error, term()}
+  def recorded_verified(%{attempt_id: attempt_id, test: test, evidence: evidence}, file) do
+    turn = Catalog.turn_name(test)
+
+    with %{"bytes" => bytes, "sha256" => sha256} when is_integer(bytes) and bytes >= 0 <-
+           Map.get(evidence || %{}, file, {:error, "#{turn} recorded no #{file}."}),
+         {:ok, body} <- get(turn_key(attempt_id, turn, file)) do
+      cond do
+        byte_size(body) != bytes ->
+          {:error, "The stored #{file} of #{turn} is not the size recorded with it."}
+
+        Base.encode16(:crypto.hash(:sha256, body), case: :lower) != sha256 ->
+          {:error, "The stored #{file} of #{turn} does not match the sha256 recorded with it."}
+
+        true ->
+          {:ok, body}
+      end
+    else
+      {:error, reason} -> {:error, reason}
+      _missing -> {:error, "#{turn} recorded no #{file}."}
+    end
+  end
+
   defp fingerprint(evidence, turn, file) do
     case evidence do
       %{^file => %{"sha256" => sha256}} -> {:ok, sha256}
@@ -119,7 +146,7 @@ defmodule Regents.Techtree.WalletBench.Evidence do
   defp request(key) do
     config = Application.fetch_env!(:regents, __MODULE__)
 
-    Req.new(
+    base_opts = [
       base_url: Keyword.fetch!(config, :endpoint),
       url: "/" <> Keyword.fetch!(config, :bucket) <> "/" <> encode_key(key),
       decode_body: false,
@@ -130,7 +157,11 @@ defmodule Regents.Techtree.WalletBench.Evidence do
         access_key_id: Keyword.fetch!(config, :access_key_id),
         secret_access_key: Keyword.fetch!(config, :secret_access_key)
       ]
-    )
+    ]
+
+    base_opts
+    |> Keyword.merge(Keyword.get(config, :req_options, []))
+    |> Req.new()
   end
 
   defp encode_key(key) do

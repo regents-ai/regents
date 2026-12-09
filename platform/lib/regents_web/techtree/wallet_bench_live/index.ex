@@ -486,6 +486,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
         <a
           href={~p"/techtree/wallet-bench/#{@attempt.id}/results.zip"}
           class="rg-button rg-button--primary"
+          rel="nofollow"
           download
         >
           Download full results
