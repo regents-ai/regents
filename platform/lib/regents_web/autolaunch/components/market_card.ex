@@ -179,8 +179,8 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         <.token_art image={@v.image} name={@v.name} spec={:backed} high={@rank == 1} />
         <span class="home-backed__rank"><span class="visually-hidden">Rank </span>{@rank}</span>
       </span>
-      <span class="home-backed__name"><strong>{@v.name}</strong><small>{@v.symbol}</small></span>
-      <span class="home-backed__figures"><span>{@f.volume} raised</span><span>{@v.status}</span></span>
+      <span class="home-backed__name"><strong title={@v.name}>{@v.name}</strong><small title={@v.symbol}>{@v.symbol}</small></span>
+      <span class="home-backed__figures"><span title={"#{@f.volume} raised"}>{@f.volume} raised</span><span>{@v.status}</span></span>
     </.link>
     """
   end
@@ -204,14 +204,16 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
       decoding="async"
       width={@s.dim}
       height={@s.dim}
+      data-img-fallback="monogram"
     />
     <span
-      :if={!present?(@image)}
+      hidden={present?(@image)}
+      data-img-fallback-target
       class={@s[:fb_class]}
       aria-hidden={!@s[:fb_label] && "true"}
       aria-label={@s[:fb_label]}
     >
-      {String.first(@name || "?")}
+      {AutolaunchHelpers.monogram(@name)}
     </span>
     """
   end
@@ -224,7 +226,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
       phx-click={@b.event}
       phx-value-id={@b.id}
       disabled={@b.unavail != nil}
-      title={@b.unavail}
+      title={@b.unavail || @b.label}
       aria-label={@b.label}
     >
       {@b.word}
@@ -245,7 +247,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         <span class="home-coin__ticker" title={@pair}>{@v.symbol}<span :if={@v.metric.unit}> /<wbr /> {@v.metric.unit}</span></span>
         <.chain_chip chain={@v.chain} label={if @v.chain == "Robinhood", do: "RH", else: "Base"} />
       </p>
-      <h2 class="home-coin__name">{@v.name}</h2>
+      <h2 class="home-coin__name" title={@v.name}>{@v.name}</h2>
     </.link>
     """
   end
@@ -395,8 +397,12 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :settle, :map, default: %{}
 
   def auction_list(assigns) do
+    limit = Map.get(assigns, :limit, 50)
+    total = length(assigns.records)
+    visible_records = Enum.take(assigns.records, limit)
+
     rows =
-      Enum.map(assigns.records, fn r ->
+      Enum.map(visible_records, fn r ->
         rate = figure_rate(assigns.rates, r)
         v = view(:auction, r, connections_for(r, assigns.creators))
 
@@ -409,7 +415,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         }
       end)
 
-    assigns = assign(assigns, :rows, rows)
+    assigns = assign(assigns, rows: rows, total_records: total, shown_records: length(visible_records))
 
     ~H"""
     <div class="market-list__scroll">
@@ -449,6 +455,9 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         </tbody>
       </table>
     </div>
+    <p :if={@total_records > @shown_records} class="market-list__more">
+      Showing {AutolaunchHelpers.grouped_int(@shown_records)} of {AutolaunchHelpers.grouped_int(@total_records)} auctions.
+    </p>
     """
   end
 
@@ -537,8 +546,12 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :trade_event, :string, default: nil
 
   def token_list(assigns) do
+    limit = Map.get(assigns, :limit, 50)
+    total = length(assigns.records)
+    visible_records = Enum.take(assigns.records, limit)
+
     rows =
-      Enum.map(assigns.records, fn t ->
+      Enum.map(visible_records, fn t ->
         rate = figure_rate(assigns.rates, t.auction)
         v = view(:token, t, connections_for(t, assigns.creators))
 
@@ -560,7 +573,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         }
       end)
 
-    assigns = assign(assigns, :rows, rows)
+    assigns = assign(assigns, rows: rows, total_records: total, shown_records: length(visible_records))
 
     ~H"""
     <div class="market-list__scroll">
@@ -589,6 +602,9 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         </tbody>
       </table>
     </div>
+    <p :if={@total_records > @shown_records} class="market-list__more">
+      Showing {AutolaunchHelpers.grouped_int(@shown_records)} of {AutolaunchHelpers.grouped_int(@total_records)} tokens.
+    </p>
     """
   end
 
@@ -622,9 +638,9 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     </span>
     <span class="market-list__label">
       <span class="market-list__name">
-        <strong>{@name}</strong><small><.token_pair symbol={@symbol} unit={@unit} /></small>
+        <strong title={@name}>{@name}</strong><small title={"#{@symbol}#{if @unit, do: " / #{@unit}"}"}><.token_pair symbol={@symbol} unit={@unit} /></small>
       </span>
-      <small :if={present?(@detail)} class="market-list__detail">{@detail}</small>
+      <small :if={present?(@detail)} class="market-list__detail" title={@detail}>{@detail}</small>
     </span>
     """
   end
@@ -726,7 +742,12 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   end
 
   defp time_progress(_), do: nil
-  defp live_field(%{state: :active} = a, key), do: if(match?(%DateTime{}, a[key]), do: a[key])
+  defp live_field(%{state: :active} = a, key) do
+    case Map.get(a, key) do
+      %DateTime{} = dt -> dt
+      _ -> nil
+    end
+  end
   defp live_field(_, _), do: nil
 
   defp figure_status(%{state: :active, estimated_end_at: %DateTime{} = e}),
@@ -739,7 +760,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
 
   defp time_left(s) do
     {days, rest} = {div(s, 86_400), "#{div(rem(s, 86_400), 3600)}h #{div(rem(s, 3600), 60)}m"}
-    if days > 0, do: "#{days}d #{rest}", else: rest
+    if days > 0, do: "#{AutolaunchHelpers.grouped_int(days)}d #{rest}", else: rest
   end
 
   defp ended(label, %{estimated_end_at: %DateTime{} = e}), do: "#{label} #{ended_ago(e)}"
@@ -785,22 +806,51 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     </span>
     <span :if={!@f.ends_at && !@f.outcome} class="auction-state" data-state={@f.state}>{@f.status}</span>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".AuctionTimer">
+      const timers = new Set()
+      let sharedInterval = null
+
+      function renderTimer(el) {
+        if (!el.dataset.endsAt) return
+        const end = Date.parse(el.dataset.endsAt), open = Date.parse(el.dataset.opensAt)
+        const now = Date.now()
+        const mins = Math.max(Math.floor((end - now) / 60000), 0)
+        const d = Math.floor(mins / 1440), rest = `${Math.floor((mins % 1440) / 60)}h ${mins % 60}m`
+        const span = d > 0 ? `${d.toLocaleString()}d ${rest}` : rest
+        if (el.dataset.mode === "bar") {
+          const l = mins === 0 ? "Live, ending" : `Live, ${span} left`
+          el.setAttribute("aria-label", l); el.title = l
+        } else {
+          const small = el.querySelector("small")
+          if (small) small.textContent = mins === 0 ? "Ending" : span
+        }
+        const fill = el.dataset.mode === "bar" ? el.firstElementChild : el.querySelector(".auction-figures__time > span")
+        if (fill && open < end) fill.style.width = `${Math.min(Math.max((now - open) / (end - open), 0), 1) * 100}%`
+      }
+
+      function tickAll() {
+        for (const el of timers) {
+          if (!el.isConnected) { timers.delete(el); continue }
+          renderTimer(el)
+        }
+        if (timers.size === 0 && sharedInterval !== null) {
+          clearInterval(sharedInterval)
+          sharedInterval = null
+        }
+      }
+
       export default {
-        mounted() { this.tick() }, updated() { this.tick() }, destroyed() { clearTimeout(this.timer) },
-        tick() {
-          clearTimeout(this.timer)
-          if (!this.el.dataset.endsAt) return
-          const end = Date.parse(this.el.dataset.endsAt), open = Date.parse(this.el.dataset.opensAt)
-          const mins = Math.max(Math.floor((end - Date.now()) / 60000), 0)
-          const d = Math.floor(mins / 1440), rest = `${Math.floor((mins % 1440) / 60)}h ${mins % 60}m`
-          const span = d > 0 ? `${d}d ${rest}` : rest
-          if (this.el.dataset.mode === "bar") {
-            const l = mins === 0 ? "Live, ending" : `Live, ${span} left`
-            this.el.setAttribute("aria-label", l); this.el.title = l
-          } else { this.el.querySelector("small").textContent = mins === 0 ? "Ending" : span }
-          const fill = this.el.dataset.mode === "bar" ? this.el.firstElementChild : this.el.querySelector(".auction-figures__time > span")
-          if (fill && open < end) fill.style.width = `${Math.min(Math.max((Date.now() - open) / (end - open), 0), 1) * 100}%`
-          this.timer = setTimeout(() => this.tick(), 1000 - (Date.now() % 1000))
+        mounted() {
+          timers.add(this.el)
+          renderTimer(this.el)
+          if (sharedInterval === null) sharedInterval = setInterval(tickAll, 1000)
+        },
+        updated() { renderTimer(this.el) },
+        destroyed() {
+          timers.delete(this.el)
+          if (timers.size === 0 && sharedInterval !== null) {
+            clearInterval(sharedInterval)
+            sharedInterval = null
+          }
         }
       }
     </script>

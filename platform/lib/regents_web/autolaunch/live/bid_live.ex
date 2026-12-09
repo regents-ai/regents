@@ -135,8 +135,9 @@ defmodule RegentsWeb.Autolaunch.BidLive do
           height="40"
           decoding="async"
           alt=""
+          data-img-fallback="monogram"
         />
-        <span :if={!@bid.image}>{String.first(@bid.name)}</span>
+        <span hidden={not is_nil(@bid.image)} data-img-fallback-target>{monogram(@bid.name)}</span>
       </span>
       <div>
         <h1>Your bid on {@bid.name}</h1>
@@ -161,10 +162,11 @@ defmodule RegentsWeb.Autolaunch.BidLive do
       <h2 id="bid-next-title">What may happen next</h2>
       <p class="bid-page__line">{@line}</p>
       <div class="bid-page__slot">
-        <Regent.Primitives.button :if={match?({:press, _}, @slot)} phx-click="open_settlement">{elem(
-          @slot,
-          1
-        )}</Regent.Primitives.button>
+        <Regent.Primitives.button
+          :if={match?({:press, _}, @slot)}
+          phx-click="open_settlement"
+          title={elem(@slot, 1)}
+        >{elem(@slot, 1)}</Regent.Primitives.button>
         <Regent.Primitives.button :if={@slot == :early_dialog} phx-click="open_early">Withdraw</Regent.Primitives.button>
         <.live_component
           :if={@slot == :early_return}
@@ -291,7 +293,10 @@ defmodule RegentsWeb.Autolaunch.BidLive do
     do:
       {"The auction did not reach its minimum.",
        {:press,
-        BidSettlementComponent.refund_label(Decimal.to_string(bid.put_in, :normal), bid.unit)}}
+        BidSettlementComponent.refund_label(
+          RegentsWeb.Autolaunch.Components.AutolaunchHelpers.compact_amount(bid.put_in),
+          bid.unit
+        )}}
 
   defp settle(bid, _, true), do: {"The auction has settled.", {:press, claim(bid)}}
 
@@ -478,6 +483,15 @@ defmodule RegentsWeb.Autolaunch.BidLive do
   end
 
   defp dec(v), do: Decimal.new(v, max_digits: :infinity)
+
+  defp monogram(name) when is_binary(name) do
+    case name |> String.trim() |> String.first() do
+      nil -> "?"
+      ch -> String.upcase(ch)
+    end
+  end
+
+  defp monogram(_), do: "?"
 
   defp build_bid(auction_id, bid_id, attrs) do
     with {:ok, stored} <- stored(auction_id, bid_id), do: {:ok, Map.merge(stored, attrs)}

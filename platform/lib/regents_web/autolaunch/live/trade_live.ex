@@ -1,7 +1,15 @@
 defmodule RegentsWeb.Autolaunch.TradeLive do
   @moduledoc false
   use RegentsWeb, :live_view
-  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [current_human_id: 1]
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
+    only: [
+      current_human_id: 1,
+      monogram: 1,
+      grouped_int: 1,
+      grouped_decimal_str: 1,
+      compact_amount: 1,
+      compact_amount: 2
+    ]
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regent.Primitives, as: P
   alias Regents.Autolaunch.{Automations, MarketIntelligence}
@@ -846,7 +854,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                 type="text"
                 value={@amount}
                 inputmode="decimal"
-                maxlength="64"
+                maxlength="80"
                 autocomplete="off"
                 spellcheck="false"
                 phx-debounce="300"
@@ -944,7 +952,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                 :if={b = best_chain(@quote, @counterpart, @amount, @slippage_bps)}
                 class="trade__cross-chain"
               >
-                <strong>{b.chain} is {b.bps} bps cheaper for ${@amount} {b.ticker}</strong>
+                <strong>{b.chain} is {grouped_int(b.bps)} bps cheaper for ${grouped_decimal_str(@amount)} {b.ticker}</strong>
                 <.link patch={b.url}>Switch to {b.chain} →</.link>
               </aside>
               <p
@@ -958,7 +966,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                 High slippage tolerance · Check the minimum receive.
               </p>
               <div :if={s = savings(@quote.result.quotes)} class="trade__comparison">
-                <strong :if={s.bps > 0}>+{s.bps} bps better than {s.label}</strong>
+                <strong :if={s.bps > 0}>+{grouped_int(s.bps)} bps better than {s.label}</strong>
                 <span :if={s.bps == 0}>{if s.tied?,
                   do: "Same output as",
                   else: "Less than 1 bp better than"} {s.label}</span>
@@ -989,7 +997,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
               </P.disclosure>
               <% ts = DateTime.from_unix!(@quote.result.block.timestamp) %>
               <p class="trade__block">
-                Quoted at block {Integer.to_string(@quote.result.block.number)} (Chain ID {trade_chain_id(
+                Quoted at block {grouped_int(@quote.result.block.number)} (Chain ID {trade_chain_id(
                   @chain
                 )}),
                 <time datetime={DateTime.to_iso8601(ts)}>{Calendar.strftime(
@@ -1077,7 +1085,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         </span>
         <small>{if @venue.amount_out == @best_amount_out,
           do: "Best",
-          else: "#{@venue.bps_vs_best} bps"}</small>
+          else: "#{grouped_int(@venue.bps_vs_best)} bps"}</small>
       </div>
     </div>
     """
@@ -1108,13 +1116,12 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         phx-value-leg={@leg}
       >
         <.asset_mark asset={@asset} />
-        <span class="trade__asset-copy"><strong>{@asset.symbol}</strong><small>{@asset.name}</small></span>
+        <span class="trade__asset-copy"><strong title={@asset.symbol}>{@asset.symbol}</strong><small title={@asset.name}>{@asset.name}</small></span>
         <Regent.Icons.icon name="chevron-down" class="trade__chevron" />
       </button>
-      <small :if={is_integer(@balance)} class="trade__balance">Balance {Rpc.format_units(
-        @balance,
-        @asset.decimals
-      )} {@asset.symbol}</small>
+      <small :if={is_integer(@balance)} class="trade__balance" title={"#{Rpc.format_units(@balance, @asset.decimals)} #{@asset.symbol}"}>
+        Balance {compact_amount(Rpc.format_units(@balance, @asset.decimals), 6)} {@asset.symbol}
+      </small>
     </form>
     """
   end
@@ -1166,7 +1173,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           value={@search}
           aria-label="Search by symbol, name, category or 0x token address"
           placeholder="Search symbol, name, or paste Base 0x… address"
-          maxlength="64"
+          maxlength="80"
           autocomplete="off"
           phx-mounted={JS.focus()}
         />
@@ -1182,7 +1189,8 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         >{l}</button>
       </div>
       <ul id="trade-assets" class="trade__options">
-        <li :for={a <- @matches}>
+        <% shown_matches = Enum.take(@matches, 50) %>
+        <li :for={a <- shown_matches}>
           <button
             type="button"
             class="trade__option"
@@ -1191,7 +1199,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
             phx-value-symbol={a.symbol}
           >
             <.asset_mark asset={a} />
-            <span class="trade__asset-copy"><strong>{a.symbol}</strong><small>{a.name}</small></span>
+            <span class="trade__asset-copy"><strong title={a.symbol}>{a.symbol}</strong><small title={a.name}>{a.name}</small></span>
             <span class="trade__category">{a.category}</span>
           </button>
         </li>
@@ -1211,6 +1219,9 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           </button>
         </li>
       </ul>
+      <p :if={length(@matches) > 50} class="trade__empty" role="status">
+        Showing first 50 of {grouped_int(length(@matches))} matching assets — type to narrow.
+      </p>
       <p :if={@empty?} class="trade__empty" role="status">No matching assets.</p>
     </section>
     """
@@ -1237,14 +1248,19 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   defp coin_mark(s) when s in ~w(ETH WETH cbETH wstETH weETH rETH), do: "Ξ"
   defp coin_mark(s) when s in ~w(cbBTC tBTC), do: "₿"
   defp coin_mark("EURC"), do: "€"
-  defp coin_mark(s), do: String.first(s)
+  defp coin_mark(s), do: monogram(s)
   defp ranked(rows), do: Enum.sort_by(rows, &{-abs(&1.spread_bps), &1.ticker})
 
   defp board_price(text) do
     with %Decimal{} = v <- positive_decimal(text),
          true <- Decimal.gte?(v, 1),
-         do: v |> Decimal.round(2) |> Decimal.normalize() |> Decimal.to_string(:normal),
-         else: (_ -> text)
+         do:
+           v
+           |> Decimal.round(2)
+           |> Decimal.normalize()
+           |> Decimal.to_string(:normal)
+           |> grouped_decimal_str(),
+         else: (_ -> grouped_decimal_str(text))
   end
 
   defp cheaper_trade(row, amt, chains) do
@@ -1285,6 +1301,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
               name="amount"
               value={@board.amount}
               inputmode="decimal"
+              maxlength="32"
               required
             />
           </div>
@@ -1293,6 +1310,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
               id="spread-symbols"
               name="symbols"
               value={assigns[:spread_symbol]}
+              maxlength="160"
               placeholder="All 16, or AAPL,NVDA"
             />
           </div>
@@ -1306,16 +1324,17 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         </p>
         <p :if={@rows != []} class="trade__label">
           <strong>{spread_freshness_label(@scan, @rows)}</strong> ·
-          Reference prices per share for a ${@board.amount} buy (not executable depth — scan or open a live quote before trading). Positive spreads mean Base costs more.
+          Reference prices per share for a ${grouped_decimal_str(@board.amount)} buy (not executable depth — scan or open a live quote before trading). Positive spreads mean Base costs more.
         </p>
         <ol class="trade__board" aria-label="Spreads ranked by size">
-          <li :for={row <- @rows}>
+          <% shown_rows = Enum.take(@rows, 50) %>
+          <li :for={row <- shown_rows}>
             <strong class="trade__ticker"><StockSelect.stock_logo stock={%{symbol: row.ticker}} />{row.ticker}</strong>
             <span title={row.base_price_usd}><small>Base</small>{board_price(row.base_price_usd)} USDC</span>
             <span title={row.robinhood_price_usd}><small>Robinhood</small>{board_price(
               row.robinhood_price_usd
             )} USDG</span>
-            <b class="trade__badge">{if row.spread_bps > 0, do: "+"}{row.spread_bps} bps</b>
+            <b class="trade__badge">{if row.spread_bps > 0, do: "+"}{grouped_int(row.spread_bps)} bps</b>
             <div :if={t = cheaper_trade(row, @board.amount, @chains)} class="trade__route">
               <strong>{t.name}</strong>
               <.link patch={t.url} aria-label={"Trade #{row.ticker} on #{t.name}"}>Trade cheaper chain →</.link>
@@ -1323,6 +1342,9 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
             <span :if={row[:cheaper_chain] == "parity"}>Same price</span>
           </li>
         </ol>
+        <p :if={length(@rows) > 50} class="trade__label">
+          Showing top 50 of {grouped_int(length(@rows))} spreads.
+        </p>
         <p :for={err <- @board.errors} class="trade__label">
           {err.ticker} · {err.chain} · {String.replace(err.reason, "_", " ")}
         </p>
@@ -1412,7 +1434,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
               />
               <%= for {id, name, label, mode, ph} <- @yields do %>
                 <label for={id}>{label}</label>
-                <input id={id} name={name} value={@si[name]} inputmode={mode} placeholder={ph} />
+                <input id={id} name={name} value={@si[name]} inputmode={mode} placeholder={ph} maxlength="64" />
               <% end %>
             </div>
             <div :if={@si["goal"] != "optimize_yield"} class="rg-field">
@@ -1422,6 +1444,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                 name="slippage_bps"
                 value={@si["slippage_bps"] || "50"}
                 inputmode="numeric"
+                maxlength="6"
               />
             </div>
             <P.button type="submit">Preview plan</P.button>
@@ -1429,15 +1452,15 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         </details>
         <p :for={{:error, err} <- [@plan]} role="alert">{err.message}</p>
         <div :for={{:ok, plan} <- [@plan]} aria-live="polite">
-          <p>Conditional plan · {plan.amount} · Owner signs each transaction.</p>
+          <p title={plan.amount}>Conditional plan · {compact_amount(plan.amount)} · Owner signs each transaction.</p>
           <p :if={plan.comparison[:selected]}>Selected destination · {plan.comparison.selected}</p>
           <p :if={plan.comparison[:rule]}>{plan.comparison.rule}</p>
           <ul :if={plan.comparison[:candidates]}>
             <li :for={row <- plan.comparison.candidates}>
               {row.product} · {if row.uplift_bps,
-                do: "#{row.uplift_bps} bps uplift",
+                do: "#{grouped_int(row.uplift_bps)} bps uplift",
                 else: "APY needed"}
-              <span :if={row.gas_breakeven_days}> · {row.gas_breakeven_days} days to recover gas</span>
+              <span :if={row.gas_breakeven_days}> · {row.gas_breakeven_days} {if row.gas_breakeven_days == 1, do: "day", else: "days"} to recover gas</span>
             </li>
           </ul>
           <ol>

@@ -140,6 +140,7 @@
     justify-content: center;
     gap: var(--space-1);
     min-block-size: var(--press);
+    max-inline-size: 100%;
     padding: 0 var(--space-2);
     border: 1px solid transparent;
     border-radius: var(--radius-md);
@@ -147,8 +148,10 @@
     font-family: var(--font-family-ui);
     font-size: 0.9375rem;
     line-height: 1.2;
+    text-align: center;
     text-decoration: none;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition:

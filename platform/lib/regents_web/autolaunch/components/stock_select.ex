@@ -77,7 +77,7 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
         <%= if @selected do %>
           <.stock_logo stock={@selected} />
           <span class="stock-select__symbol">{@selected.symbol}</span>
-          <span class="stock-select__name">{@selected.name}</span>
+          <span class="stock-select__name" title={@selected.name}>{@selected.name}</span>
         <% else %>
           <span class="stock-select__placeholder">Choose a stock</span>
         <% end %>
@@ -128,8 +128,21 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
           </div>
           <fieldset id={"#{@id}-cards"} class="stock-gallery__cards">
             <legend class="visually-hidden">Paired stock</legend>
+            <% total_stocks = length(@stocks) %>
+            <% visible_stocks =
+              if total_stocks > 60 do
+                base = Enum.take(@stocks, 60)
+
+                if @selected && not Enum.any?(base, &Address.equal?(&1.address, @selected.address)) do
+                  [@selected | Enum.take(base, 59)]
+                else
+                  base
+                end
+              else
+                @stocks
+              end %>
             <div
-              :for={s <- @stocks}
+              :for={s <- visible_stocks}
               id={"#{@id}-card-#{String.downcase(s.address)}"}
               class="stock-card"
               data-search={s.search}
@@ -146,7 +159,7 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
                 <.stock_logo stock={s} />
                 <span class="stock-card__names">
                   <span class="stock-select__symbol">{s.symbol}</span>
-                  <span class="stock-select__name">{s.name}</span>
+                  <span class="stock-select__name" title={s.name}>{s.name}</span>
                 </span>
                 <span :if={s.volume} class="stock-card__volume">{volume_line(s.volume)}</span>
               </label>
@@ -157,6 +170,9 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
                 address={s.address}
               />
             </div>
+            <p :if={total_stocks > length(visible_stocks)} class="stock-gallery__empty">
+              Showing {AutolaunchHelpers.grouped_int(length(visible_stocks))} of {AutolaunchHelpers.grouped_int(total_stocks)} stocks.
+            </p>
           </fieldset>
           <p
             :if={@stocks != []}
@@ -261,8 +277,8 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
 
     ~H"""
     <span class="stock-logo" aria-hidden="true">
-      <img :if={@logo} src={@logo} alt="" width="20" height="20" loading="lazy" />
-      <span :if={!@logo}>{String.slice(@ticker, 0, 2)}</span>
+      <img :if={@logo} src={@logo} alt="" width="20" height="20" loading="lazy" data-img-fallback="monogram" />
+      <span hidden={not is_nil(@logo)} data-img-fallback-target>{String.slice(@ticker, 0, 2)}</span>
     </span>
     """
   end

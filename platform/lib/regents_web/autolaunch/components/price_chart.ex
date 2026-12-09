@@ -44,7 +44,7 @@ defmodule RegentsWeb.Autolaunch.Components.PriceChart do
           <dt>High</dt><dd><TokenDisplay.price amount={plain(@history.high)} unit={@unit} /></dd>
         </div>
         <div>
-          <dt>{@count_label}</dt><dd>{@history.trades}</dd>
+          <dt>{@count_label}</dt><dd>{RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(@history.trades)}</dd>
         </div>
       </dl>
     </figure>
@@ -151,6 +151,9 @@ defmodule RegentsWeb.Autolaunch.Components.PriceChart do
     end
   end
 
+  def move([[_, first] | _]) when not is_number(first) or first == 0 or first == 0.0,
+    do: :unchanged
+
   def move([[_, first] | _] = points) do
     [_, last] = List.last(points)
     pct = Float.round((last / first - 1) * 100, 1)
@@ -161,6 +164,8 @@ defmodule RegentsWeb.Autolaunch.Components.PriceChart do
       true -> :unchanged
     end
   end
+
+  def move(_), do: :unchanged
 
   defp steps(points), do: Enum.with_index(points, fn [_, price], step -> [step, price] end)
 

@@ -1,7 +1,8 @@
 defmodule RegentsWeb.Autolaunch.EarnLive do
   @moduledoc false
   use RegentsWeb, :live_view
-  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [current_human_id: 1]
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
+    only: [current_human_id: 1, grouped_int: 1, grouped_decimal_str: 1, compact_amount: 1]
   alias Phoenix.LiveView.AsyncResult
   alias Regent.Primitives, as: P
   alias Regents.Autolaunch.Earn
@@ -12,6 +13,7 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
 
   @chains [{"all", "All chains"}, {"base", "Base"}, {"robinhood", "Robinhood Chain"}]
   @status_words %{open: "Open", frozen: "Frozen", paused: "Paused", inactive: "Closed"}
+  @page_size 25
 
   def mount(_, _, socket) do
     if Catalog.enabled?() do
@@ -30,7 +32,8 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
          chain_filter: "all",
          asset_filter: "all",
          kind: :deposit,
-         done: nil
+         done: nil,
+         visible_limit: @page_size
        )
        |> read(ids)}
     else
@@ -79,6 +82,11 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
 
   def handle_event("dismiss_done", _, s), do: {:noreply, assign(s, done: nil)}
 
+  def handle_event("show_more_markets", _, s) do
+    limit = Map.get(s.assigns, :visible_limit, @page_size)
+    {:noreply, assign(s, :visible_limit, limit + @page_size)}
+  end
+
   def handle_info({:earn_changed, id, hash}, socket) do
     :ok = SharedTerms.heard(id, hash)
     {:noreply, socket |> read([id]) |> RegentsWeb.TabBadge.notify(reason: "earn_changed")}
@@ -126,12 +134,18 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
         &(matches_chain?(&1, assigns.chain_filter) and matches_asset?(&1, assigns.asset_filter))
       )
 
+    limit = Map.get(assigns, :visible_limit, @page_size)
+    shown = Enum.take(visible, limit)
+    total_visible = length(visible)
+
     assigns =
       assign(assigns,
         connected: connected?(assigns.socket),
         chains: @chains,
         human_id: current_human_id(assigns.access_context),
-        visible_products: visible
+        visible_products: shown,
+        total_visible_products: total_visible,
+        has_more_products?: total_visible > length(shown)
       )
 
     ~H"""
@@ -183,18 +197,19 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
           <div class="earn__card-head">
             <h2 id={"earn-#{p.id}-title"}>{p.asset}</h2>
             <span class="earn__market">{p.market}</span>
+            <% term = Map.get(@terms, p.id, AsyncResult.loading()) %>
             <span class="earn__badges">
               <span class="earn__chain">{Catalog.chain_name(p)}</span>
               <span
-                :if={@terms[p.id].ok?}
+                :if={term.ok?}
                 class="earn__status"
-                data-status={@terms[p.id].result.status}
+                data-status={term.result.status}
               >
-                {status_word(@terms[p.id].result.status)}
+                {status_word(term.result.status)}
               </span>
             </span>
           </div>
-          <.terms id={"earn-#{p.id}-terms"} product={p} read={@terms[p.id]} />
+          <.terms id={"earn-#{p.id}-terms"} product={p} read={term} />
         </div>
         <div class="earn__act">
           <nav class="earn__tabs" aria-label="Deposit or withdraw">
@@ -223,8 +238,13 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
             current_human_id={@human_id}
           />
         </div>
-        <.market_details id={"earn-#{p.id}-market-details"} product={p} terms={@terms[p.id].result} />
+        <.market_details id={"earn-#{p.id}-market-details"} product={p} terms={Map.get(@terms, p.id, AsyncResult.loading()).result} />
       </section>
+      <div :if={@has_more_products?} class="market-list__more">
+        <P.button type="button" variant="secondary" phx-click="show_more_markets">
+          Show more markets ({grouped_int(length(@visible_products))} of {grouped_int(@total_visible_products)})
+        </P.button>
+      </div>
     </article>
     """
   end
@@ -237,10 +257,10 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
       <div class="earn__rate">
         <dt>Rate</dt>
         <dd>
-          <strong>{if @terms, do: "#{Answer.yearly_percent(@terms.rate)}%", else: "—"}</strong>
+          <strong>{if @terms, do: "#{grouped_decimal_str(Answer.yearly_percent(@terms.rate))}%", else: "—"}</strong>
           <small :if={@terms && Map.get(@terms, :reward_rate, 0) > 0}>
-            Base {Answer.yearly_percent(Map.get(@terms, :base_rate, @terms.rate))}% + {Answer.yearly_percent(
-              @terms.reward_rate
+            Base {grouped_decimal_str(Answer.yearly_percent(Map.get(@terms, :base_rate, @terms.rate)))}% + {grouped_decimal_str(
+              Answer.yearly_percent(@terms.reward_rate)
             )}% rewards · variable
           </small>
           <small :if={!@terms || Map.get(@terms, :reward_rate, 0) == 0}>
@@ -250,15 +270,17 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
       </div>
       <div>
         <dt>Available to withdraw</dt>
-        <dd>
+        <dd title={if @terms, do: EarnComponent.amount(@terms.available, @product.decimals, @product.asset)}>
           {if @terms,
-            do: EarnComponent.amount(@terms.available, @product.decimals, @product.asset),
+            do: compact_earn_amount(@terms.available, @product.decimals, @product.asset),
             else: "—"}
         </dd>
       </div>
       <div>
         <dt>Deposit capacity</dt>
-        <dd>{if @terms, do: capacity(@terms, @product), else: "—"}</dd>
+        <dd title={if @terms, do: capacity_exact(@terms, @product)}>
+          {if @terms, do: capacity(@terms, @product), else: "—"}
+        </dd>
       </div>
     </dl>
     <p
@@ -279,11 +301,11 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
     <P.disclosure id={@id} summary="Market details" class="earn__details">
       <div class="earn__details-body">
         <p class="earn__line">{protocol_line(@product)}</p>
-        <p :if={@terms} class="earn__line">
-          Total supplied: {EarnComponent.amount(@terms.supplied, @product.decimals, @product.asset)}.
+        <p :if={@terms} class="earn__line" title={EarnComponent.amount(@terms.supplied, @product.decimals, @product.asset)}>
+          Total supplied: {compact_earn_amount(@terms.supplied, @product.decimals, @product.asset)}.
         </p>
         <p :if={@terms} class="earn__line">
-          Read at block {Integer.to_string(@terms.block.number)}, <time datetime={
+          Read at block {grouped_int(@terms.block.number)}, <time datetime={
             DateTime.to_iso8601(DateTime.from_unix!(@terms.block.timestamp))
           }>
             {Calendar.strftime(DateTime.from_unix!(@terms.block.timestamp), "%-d %b %Y, %H:%M:%S UTC")}
@@ -297,9 +319,19 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
   defp capacity(%{capacity: :uncapped}, _), do: "No cap"
 
   defp capacity(%{capacity: {:left, left}}, p),
-    do: EarnComponent.amount(left, p.decimals, p.asset)
+    do: compact_earn_amount(left, p.decimals, p.asset)
 
   defp capacity(%{capacity: :full}, _), do: "Full"
+
+  defp capacity_exact(%{capacity: {:left, left}}, p),
+    do: EarnComponent.amount(left, p.decimals, p.asset)
+
+  defp capacity_exact(_, _), do: nil
+
+  defp compact_earn_amount(units, decimals, asset) do
+    raw = Regents.Autolaunch.Earn.Amount.text(units, decimals)
+    "#{compact_amount(raw)} #{asset}"
+  end
   defp status_word(st), do: Map.fetch!(@status_words, st)
   defp matches_chain?(_, "all"), do: true
   defp matches_chain?(%{chain_id: 4663}, "robinhood"), do: true

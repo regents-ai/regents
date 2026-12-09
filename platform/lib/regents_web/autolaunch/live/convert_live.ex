@@ -108,11 +108,15 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
       >
         Converter wallet unavailable.
       </p>
-      <div :for={row <- @rows.result || []} id={"#{row.id}-row"} class="autolaunch-convert__row">
+      <% all_rows = @rows.result || [] %>
+      <% visible_rows = Enum.take(all_rows, 25) %>
+      <div :for={row <- visible_rows} id={"#{row.id}-row"} class="autolaunch-convert__row">
         <h3 class="autolaunch-convert__name">
           <.link navigate={row.href}>{row.name} · {row.symbol}</.link>
         </h3>
-        <p :if={match?({:ok, _}, row.pool)} class="autolaunch-convert__muted">{waiting(row.pool)}</p>
+        <p :if={match?({:ok, _}, row.pool)} class="autolaunch-convert__muted" title={waiting_exact(row.pool)}>
+          {waiting(row.pool)}
+        </p>
         <p :if={match?({:error, _}, row.pool)} class="autolaunch-convert__muted" role="alert">
           This launch's fees could not be read just now.
         </p>
@@ -126,6 +130,9 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
           {@auth}
         />
       </div>
+      <p :if={length(all_rows) > length(visible_rows)} class="autolaunch-convert__muted">
+        Showing top {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(length(visible_rows))} of {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(length(all_rows))} launches by waiting fees.
+      </p>
     </section>
     """
   end
@@ -201,7 +208,11 @@ defmodule RegentsWeb.Autolaunch.ConvertLive do
 
   defp waiting_amount(%{pool: {:ok, p}}), do: Decimal.new(p.fees.regent.accrued)
   defp waiting_amount(_), do: Decimal.new(-1)
-  defp waiting({:ok, p}), do: "#{p.fees.regent.accrued} #{p.currency.symbol} waiting"
+  defp waiting({:ok, p}),
+    do:
+      "#{RegentsWeb.Autolaunch.Components.AutolaunchHelpers.compact_amount(p.fees.regent.accrued)} #{p.currency.symbol} waiting"
+
+  defp waiting_exact({:ok, p}), do: "#{p.fees.regent.accrued} #{p.currency.symbol} waiting"
 
   defp converter(rows) when is_list(rows) do
     Enum.find_value(rows, fn

@@ -67,7 +67,7 @@ defmodule RegentsWeb.Autolaunch.Journey.Demo do
             phx-target={@myself}
           >
             <span class="alj-tab__port" aria-hidden="true"></span>
-            <span class="alj-tab__name">{rail.name}</span>
+            <span class="alj-tab__name" title={rail.name}>{rail.name}</span>
             <span class="alj-tab__count">{rail.count}</span>
           </button>
         </div>

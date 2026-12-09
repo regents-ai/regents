@@ -380,9 +380,11 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   defp ticket_value(_, _), do: nil
   defp ticket_lead(nil), do: nil
 
-  defp ticket_lead(r),
+  defp ticket_lead(r) when is_number(r.net_premium_yield),
     do:
-      "#{:erlang.float_to_binary(r.net_premium_yield * 100, decimals: 2)}% of the stock's value, if all sells"
+      "#{:erlang.float_to_binary(r.net_premium_yield * 100.0, decimals: 2)}% of the stock's value, if all sells"
+
+  defp ticket_lead(_), do: nil
 
   defp premium(nil, sug), do: {nil, sug}
   defp premium(f, _), do: with(t <- F.parse_usd(f), do: {t, t})
@@ -525,7 +527,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           id="covered-calls-listings-more"
           class="covered-calls__note"
         >
-          The best {length(@open)} of {@reading.listings_total} listings
+          The best {length(@open)} of {@reading.listings_total} {if @reading.listings_total == 1, do: "listing", else: "listings"}
         </p>
         <.ticket_panel :if={@buy_spec} s={@buy_spec} />
         <div
@@ -563,7 +565,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           id="covered-calls-bids-more"
           class="covered-calls__note"
         >
-          The best {length(@bids)} of {@reading.bids_total} bids
+          The best {length(@bids)} of {@reading.bids_total} {if @reading.bids_total == 1, do: "bid", else: "bids"}
         </p>
         <.ticket_panel :if={@sale_spec} s={@sale_spec} />
       </section>
@@ -597,10 +599,14 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     l? = assigns.kind == :listing
     sym = assigns.ctx.market.symbol
 
+    visible_offers = Enum.take(assigns.offers, 50)
+
     assigns =
       assign(assigns,
         sym: sym,
         r: assigns.ctx.reading,
+        visible_offers: visible_offers,
+        total_offers: length(assigns.offers),
         cap: "#{if l?, do: "Calls for sale", else: "Bids for calls"} on #{sym}",
         scol: if(l?, do: "Available", else: "Wanted"),
         act: if(l?, do: "Buy", else: "Sell"),
@@ -618,7 +624,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
             <th scope="col"><span class="visually-hidden">{@act}</span></th>
           </tr>
         </thead>
-        <tbody :for={item <- @offers} id={"#{@pfx}#{item.id}"}>
+        <tbody :for={item <- @visible_offers} id={"#{@pfx}#{item.id}"}>
           <tr class={@selected == item.id && "covered-calls__chosen"}>
             <td data-label="Strike">{F.unit_price(item.strike_per_token)}</td>
             <td data-label="Premium">
@@ -1328,7 +1334,13 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   defp presets([_, _, _] = ps), do: Enum.zip(@presets, ps)
   defp presets(_), do: Enum.map(@presets, &{&1, nil})
   defp above(nil), do: "—"
-  defp above(p), do: "+#{:erlang.float_to_binary(p.above_reference * 100, decimals: 1)}%"
+  defp above(p) when is_number(p.above_reference) do
+    pct = p.above_reference * 100.0
+    prefix = if(pct >= 0, do: "+", else: "")
+    "#{prefix}#{:erlang.float_to_binary(pct, decimals: 1)}%"
+  end
+
+  defp above(_), do: "—"
   defp suggest?(%{edited?: e, typed: t, suggested: s}), do: e and is_integer(s) and t != s
   defp dollars(nil), do: nil
   defp dollars(m), do: m / 1_000_000
@@ -1486,6 +1498,10 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   defp amount_hint(%{amount: a, value: v}, r),
     do: Enum.join(Enum.reject([if(v, do: "≈ #{F.usd(v)}"), shares(a, r)], &is_nil/1), " · ")
 
-  defp shares(raw, %{multiplier: wad, unit: u} = r),
-    do: if(shares?(r), do: "#{F.tokens(Chain.shares(raw, wad), u)} shares")
+  defp shares(raw, %{multiplier: wad, unit: u} = r) do
+    if shares?(r) do
+      shown = F.tokens(Chain.shares(raw, wad), u)
+      "#{shown} #{if shown == "1", do: "share", else: "shares"}"
+    end
+  end
 end

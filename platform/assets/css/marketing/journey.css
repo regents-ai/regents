@@ -122,10 +122,10 @@
   .journey__window {
     position: absolute;
     inset-block-start: var(--journey-stage-pad);
-    inset-inline-start: 50%;
+    inset-inline: 0;
+    margin-inline: auto;
     inline-size: calc(var(--journey-picture-w) * var(--journey-fit));
     block-size: calc(var(--journey-picture-h) * var(--journey-fit));
-    translate: -50% 0;
     overflow: clip;
     border-radius: var(--radius-lg);
     background: var(--journey-ground);

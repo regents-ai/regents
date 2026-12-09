@@ -117,6 +117,7 @@ defmodule RegentsWeb.Autolaunch.AuctionsLive do
     """
   end
 
-  defp stat_count(%{ok?: true, result: c}, key), do: Map.fetch!(c, key)
+  defp stat_count(%{ok?: true, result: c}, key),
+    do: c |> Map.fetch!(key) |> RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int()
   defp stat_count(_, _), do: "…"
 end

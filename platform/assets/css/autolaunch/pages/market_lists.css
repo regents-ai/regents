@@ -1,7 +1,7 @@
 @scope (:root[data-product="autolaunch"]:not([data-marketing])) to (.regents-frame) {
 /* The auctions and tokens lists: Uniswap-style tables of each token and its figures. */
 .market-list-page { display: grid; gap: 16px; }
-.market-list__header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.market-list__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
 .market-list__header h1 { margin: 0; font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); letter-spacing: -.02em; }
 .market-list__tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .market-list__filters { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
@@ -64,8 +64,8 @@
 .market-list__buy { opacity: 0; transition: opacity var(--duration-fast) var(--ease-out); }
 .market-list__row:focus-within .market-list__buy { opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .market-list__row:hover .market-list__buy { opacity: 1; } }
-.market-list__name strong { min-width: 0; max-width: min(100%, 260px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg); }
-.market-list__name small { color: var(--color-fg-muted); font-size: .8125rem; white-space: nowrap; }
+.market-list__name strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; max-width: min(100%, 260px); overflow: hidden; text-overflow: ellipsis; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; color: var(--color-fg); }
+.market-list__name small { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--color-fg-muted); font-size: .8125rem; white-space: nowrap; }
 .market-list__skeleton td { height: 64px; }
 .market-list__skeleton .loading-block { height: 1rem; }
 .market-list__routes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
@@ -94,14 +94,14 @@
   .market-list__table :is(th, td):first-child { padding-left: 12px; }
   .market-list__table :is(th, td):last-child { padding-right: 12px; }
   .market-list__table thead th { white-space: normal; }
-  .market-list__table td { white-space: nowrap; }
+  .market-list__table td { white-space: normal; overflow-wrap: anywhere; }
   /* Give both visible headers their share even while a loading cell spans the hidden market cap. */
   .market-list__table--tokens thead th:is(:first-child, :nth-child(2)) { width: 50%; }
   .market-list__table--tokens td { white-space: normal; }
   .market-list__table--tokens .market-list__name small { white-space: normal; overflow-wrap: anywhere; }
   /* A status such as "Waiting to finish" wraps so the name keeps its room. */
-  .market-list__table .market-list__status { white-space: normal; min-width: 5.5rem; }
-  .market-list__table .auction-outcome small { white-space: normal; }
+  .market-list__table .market-list__status { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+  .market-list__table .auction-outcome small { white-space: normal; overflow-wrap: anywhere; }
   .market-list__art { width: 32px; height: 32px; }
   /* The token cell takes the room left and cuts a long name short. */
   .market-list__table tbody th { width: 100%; max-width: 0; }

@@ -493,7 +493,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
     <.menu id={"#{@form_id}-custody"} label="Treasury type">
       <:current>
         <span class="create-menu__icon"><Regent.Icons.icon name={@path.icon} /></span>
-        <span class="create-menu__value">{@path.name}<small>{@path.sub}</small></span>
+        <span class="create-menu__value" title={"#{@path.name} — #{@path.sub}"}>{@path.name}<small>{@path.sub}</small></span>
       </:current>
       <label :for={option <- @options} class="create-menu__option">
         <input

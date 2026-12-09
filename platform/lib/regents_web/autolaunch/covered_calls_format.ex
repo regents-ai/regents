@@ -24,7 +24,10 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsFormat do
   def usd_due(micro) when is_integer(micro), do: usd(div(micro + 9_999, 10_000) * 10_000)
 
   def tokens(raw, unit) when is_integer(raw) and is_integer(unit),
-    do: Rpc.format_units(raw, decimals(unit))
+    do:
+      raw
+      |> Rpc.format_units(decimals(unit))
+      |> RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_decimal_str()
 
   def parse_tokens(text, unit) when is_binary(text), do: parse(String.trim(text), unit)
   def parse_tokens(_, _), do: nil

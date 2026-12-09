@@ -279,8 +279,10 @@ defmodule RegentsWeb.Autolaunch.StockLive do
   defp spread_label(_, "parity"), do: "0 bps · Same price"
   defp spread_label(0, c), do: "<1 bp · Cheaper on #{String.capitalize(c)}"
 
-  defp spread_label(bps, c),
-    do: "#{if bps > 0, do: "+#{bps}", else: bps} bps · Cheaper on #{String.capitalize(c)}"
+  defp spread_label(bps, c) do
+    grouped = RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(bps)
+    "#{if bps > 0, do: "+#{grouped}", else: grouped} bps · Cheaper on #{String.capitalize(c)}"
+  end
 
   defp pool(assigns) do
     ~H"""
@@ -309,9 +311,7 @@ defmodule RegentsWeb.Autolaunch.StockLive do
           chain={@chain}
         />
         <dt>Observed liquidity</dt><dd>
-          {if @pool["liquidity_usd"],
-            do: @pool["liquidity_usd"] |> Decimal.new() |> UsdValue.dollars(),
-            else: "Unknown"}
+          {format_liquidity(@pool["liquidity_usd"])}
         </dd>
         <dt>Observed</dt>
         <dd>
@@ -352,6 +352,21 @@ defmodule RegentsWeb.Autolaunch.StockLive do
 
   defp external(assigns),
     do: ~H|<a href={@href} target="_blank" rel="noopener noreferrer">{@label}</a>|
+
+  defp format_liquidity(nil), do: "Unknown"
+  defp format_liquidity(""), do: "Unknown"
+
+  defp format_liquidity(val) when is_binary(val) do
+    case Decimal.parse(String.trim(val)) do
+      {d, ""} -> UsdValue.dollars(d)
+      _ -> "Unknown"
+    end
+  end
+
+  defp format_liquidity(%Decimal{} = d), do: UsdValue.dollars(d)
+  defp format_liquidity(val) when is_integer(val), do: val |> Decimal.new() |> UsdValue.dollars()
+  defp format_liquidity(val) when is_float(val), do: val |> Decimal.from_float() |> UsdValue.dollars()
+  defp format_liquidity(_), do: "Unknown"
 
   defp feed_note(%{feed_address: nil}), do: "No verified same-chain feed address is available."
   defp feed_note(%{availability: "available"}), do: "Current price is not checked here."

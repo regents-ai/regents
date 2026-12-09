@@ -91,7 +91,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
             detail:
               if(assigns.spread_leader,
                 do:
-                  "Widest stock spread: #{assigns.spread_leader.ticker} (#{if assigns.spread_leader.spread_bps > 0, do: "+"}#{assigns.spread_leader.spread_bps} bps)",
+                  "Widest stock spread: #{assigns.spread_leader.ticker} (#{if assigns.spread_leader.spread_bps > 0, do: "+"}#{RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(assigns.spread_leader.spread_bps)} bps)",
                 else: "Uniswap V3, Aerodrome Slipstream & V2 in one Multicall3 quote"
               ),
             action: "Open router"
@@ -109,7 +109,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
             title:
               if(assigns.earn_leader,
                 do:
-                  "#{Answer.yearly_percent(assigns.earn_leader.rate)}% APY · #{assigns.earn_leader.protocol}",
+                  "#{RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_decimal_str(Answer.yearly_percent(assigns.earn_leader.rate))}% APY · #{assigns.earn_leader.protocol}",
                 else: "Compare Base lending APYs"
               ),
             detail: "Aave V3, Morpho, Compound III & Spark — direct wallet deposits",
@@ -198,8 +198,8 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
           <span
             :if={@earn_leader}
             class="home-earn-rate"
-            title={"Highest cached rate accepting deposits" <> if(@earn_leader.block, do: " · Block #{@earn_leader.block}", else: "")}
-          >Best Earn rate {Answer.yearly_percent(@earn_leader.rate)}%/yr · {@earn_leader.protocol}</span>
+            title={"Highest cached rate accepting deposits" <> if(@earn_leader.block, do: " · Block #{RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(@earn_leader.block)}", else: "")}
+          >Best Earn rate {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_decimal_str(Answer.yearly_percent(@earn_leader.rate))}%/yr · {@earn_leader.protocol}</span>
           <span :if={!@earn_leader}>Compare Earn rates</span>
         </.link>
         <.link navigate="/autolaunch/stocks">Browse stock pairs</.link>
@@ -257,7 +257,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
           media="(max-width: 42rem)"
           srcset={"/images/autolaunch/home/#{@product.pattern}-strip.webp"}
         />
-        <img src={"/images/autolaunch/home/#{@product.pattern}-#{@product.shape}.webp"} alt="" />
+        <img src={"/images/autolaunch/home/#{@product.pattern}-#{@product.shape}.webp"} alt="" data-img-fallback="hide" />
       </picture>
       <div id={"home-product-cells-#{@product.id}"} class="home-product__cells" phx-update="ignore">
         <canvas data-cells-canvas></canvas>

@@ -763,15 +763,23 @@
   /* --- Closing interactive catalog demo (#markets-demo) --- */
   .alj-demo__box {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: var(--space-4);
-    max-inline-size: 52rem;
+    max-inline-size: min(100%, 52rem);
+    min-inline-size: 0;
   }
   .alj-demo__tabs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-2);
     inline-size: 100%;
+    min-inline-size: 0;
+  }
+  @media (max-width: 30rem) {
+    .alj-demo__tabs {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .alj-tab {
     display: grid;
@@ -779,6 +787,8 @@
     align-content: center;
     align-items: center;
     gap: 4px 8px;
+    min-inline-size: 0;
+    overflow: hidden;
     min-block-size: 4rem;
     padding: 10px 14px;
     border: 1px solid var(--color-border);

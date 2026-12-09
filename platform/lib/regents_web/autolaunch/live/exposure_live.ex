@@ -393,7 +393,8 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
                 </tr>
               </thead>
               <tbody>
-                <tr :for={p <- @series.prints} id={"exposure-print-#{p.index}"}>
+                <% visible_prints = Enum.take(@series.prints, -50) %>
+                <tr :for={p <- visible_prints} id={"exposure-print-#{p.index}"}>
                   <td data-label="Time">{if p.open?, do: "Open", else: "Close"}, {F.moment(p.at)}</td>
                   <td data-label={@series.stock.symbol}>{F.usd(p.price)}</td>
                   <td data-label="After-hours">{F.usd(p.night)}</td>
@@ -407,6 +408,9 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
                 </tr>
               </tbody>
             </table>
+            <p :if={length(@series.prints) > length(visible_prints)} class="exposure__muted">
+              Showing latest {Regents.Autolaunch.Stocks.Amounts.grouped(Integer.to_string(length(visible_prints)))} of {Regents.Autolaunch.Stocks.Amounts.grouped(Integer.to_string(length(@series.prints)))} prints.
+            </p>
           </div>
         </section>
         <section class="exposure__section" aria-labelledby="exposure-terms-title">
@@ -596,6 +600,10 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
     "#{F.tokens(paid, s.decimals)} #{s.symbol}"
   end
 
+  defp claim(%{stock: s, price: price}, _leg) when not is_integer(price) or price <= 0 do
+    "— #{s.symbol}"
+  end
+
   defp claim(%{stock: s, price: price} = series, leg) do
     ledger = if leg == :overnight, do: series.night, else: series.day
     "#{F.tokens(div(ledger * Integer.pow(10, s.decimals), price), s.decimals)} #{s.symbol}"
@@ -616,7 +624,13 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
   end
 
   defp days(s), do: if(div(s, 86_400) == 1, do: "a day", else: "#{div(s, 86_400)} days")
-  defp short_hash("0x" <> h), do: "0x" <> String.slice(h, 0, 8) <> "…" <> String.slice(h, -6, 6)
+  defp short_hash("0x" <> h) when byte_size(h) > 14,
+    do: "0x" <> String.slice(h, 0, 8) <> "…" <> String.slice(h, -6, 6)
+
+  defp short_hash("0x" <> _ = h), do: h
+  defp short_hash(h) when is_binary(h) and byte_size(h) > 14, do: String.slice(h, 0, 8) <> "…" <> String.slice(h, -6, 6)
+  defp short_hash(h) when is_binary(h) and h != "", do: h
+  defp short_hash(_), do: "—"
 
   defp name(%{stock: s, boundaries: [first | _] = bs, status: st}),
     do: "#{s.symbol} · #{F.days(first, List.last(bs))} · #{@stages[st]}"
@@ -626,8 +640,11 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
 
   defp status(%{status: :pending, next: n}), do: "Opens after the close on #{F.moment(n.at)}"
 
-  defp status(%{status: :active, settled: s, boundaries: bs}),
-    do: "Live, #{s} of #{length(bs)} prices applied"
+  defp status(%{status: :active, settled: s, boundaries: bs}) do
+    total = length(bs)
+    unit = if total == 1, do: "price", else: "prices"
+    "Live, #{Regents.Autolaunch.Stocks.Amounts.grouped(Integer.to_string(s))} of #{Regents.Autolaunch.Stocks.Amounts.grouped(Integer.to_string(total))} #{unit} applied"
+  end
 
   defp status(%{status: :ended, end_reason: r}), do: "Ended: " <> @end_reasons[r]
 

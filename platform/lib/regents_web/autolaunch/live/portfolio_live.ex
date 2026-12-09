@@ -3,7 +3,16 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   use RegentsWeb, :live_view
 
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
-    only: [human_actor: 1, wallet_auth: 1, linked_wallets: 1, signed_in_wallet: 1]
+    only: [
+      human_actor: 1,
+      wallet_auth: 1,
+      linked_wallets: 1,
+      signed_in_wallet: 1,
+      monogram: 1,
+      middle_truncate_name: 1,
+      grouped_decimal_str: 1,
+      compact_amount: 1
+    ]
 
   import RegentsWeb.Autolaunch.Components.MarketCard,
     only: [
@@ -426,7 +435,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                 else: "#{length(@launch_drafts)} saved launch drafts"}
             </p>
             <ul class="portfolio__draft-list">
-              <li :for={d <- @launch_drafts} class="portfolio__draft-item">
+              <li :for={d <- Enum.take(@launch_drafts, 25)} class="portfolio__draft-item">
                 <% e = draft_entry(d) %>
                 <span class="portfolio__draft-meta">
                   <span class="market-list__art portfolio__draft-art">
@@ -438,8 +447,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                       decoding="async"
                       width="32"
                       height="32"
+                      data-img-fallback="monogram"
                     />
-                    <span :if={!e.image} aria-hidden="true">{String.first(e.name)}</span>
+                    <span hidden={not is_nil(e.image)} data-img-fallback-target aria-hidden="true">{monogram(e.name)}</span>
                   </span>
                   <span class="portfolio__draft-label"><strong>{e.name}</strong><small>{if e.symbol,
                     do: "#{e.symbol} · #{e.kind}",
@@ -460,10 +470,13 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           <.bid_table
             :if={@cur_rows != [] || unread?(@rh?, @robinhood_positions)}
             caption="Your bids"
-            rows={@cur_rows}
+            rows={Enum.take(@cur_rows, 50)}
             ctx={@bid_ctx}
             skeleton?={@current == [] && unread?(@rh?, @robinhood_positions)}
           />
+          <p :if={length(@cur_rows) > 50} class="portfolio__hint">
+            Showing 50 of {ChainDisplay.count(length(@cur_rows))} open bids.
+          </p>
           <div
             :if={@rh? && (@current != [] || @robinhood_positions.failed)}
             class={["portfolio__hint", @current != [] && "portfolio__additional-bids"]}
@@ -486,9 +499,12 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             :if={@hist_rows != []}
             id="portfolio-history"
             class="portfolio__history"
-            summary={"Past bids · #{length(@hist_rows)}"}
+            summary={"Past bids · #{ChainDisplay.count(length(@hist_rows))}"}
           >
-            <.bid_table caption="Past bids" rows={@hist_rows} ctx={@bid_ctx} skeleton?={false} />
+            <.bid_table caption="Past bids" rows={Enum.take(@hist_rows, 50)} ctx={@bid_ctx} skeleton?={false} />
+            <p :if={length(@hist_rows) > 50} class="portfolio__hint">
+              Showing 50 of {ChainDisplay.count(length(@hist_rows))} past bids.
+            </p>
           </Regent.Primitives.disclosure>
         </section>
         <.live_component
@@ -525,7 +541,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                 </tr>
               </thead>
               <.holding
-                :for={h <- @holdings}
+                :for={h <- Enum.take(@holdings, 50)}
                 id={"portfolio-token-#{h.chain}-#{h.address}"}
                 holding={h}
                 rh_swap?={@robinhood_swap?}
@@ -538,6 +554,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                 </tr>
               </tbody>
             </table>
+            <p :if={length(@holdings) > 50} class="portfolio__hint">
+              Showing 50 of {ChainDisplay.count(length(@holdings))} tokens.
+            </p>
           </div>
           <div
             :if={read?(@token_holdings) && @holdings == []}
@@ -1184,7 +1203,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         class="earn-portfolio__rows"
         aria-busy={to_string(not is_nil(@positions.loading))}
       >
-        <li :for={{p, r} <- @rows} id={"#{@id}-#{p.id}"} class="earn-portfolio__row">
+        <li :for={{p, r} <- Enum.take(@rows, 50)} id={"#{@id}-#{p.id}"} class="earn-portfolio__row">
           <div>
             <strong>{p.asset}</strong><p class="earn-portfolio__muted">
               {p.market} · {Earn.Catalog.chain_name(p)}
@@ -1193,6 +1212,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           <.earn_held id={"#{@id}-#{p.id}"} product={p} read={r} />
         </li>
       </ul>
+      <p :if={length(@rows) > 50} class="portfolio__hint">
+        Showing 50 of {ChainDisplay.count(length(@rows))} Earn markets.
+      </p>
     </section>
     """
   end
@@ -1206,7 +1228,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     ~H"""
     <div class="earn-portfolio__held">
       <strong id={"#{@id}-balance"}>{EarnComponent.amount(@bal, @product.decimals, @product.asset)}</strong>
-      <p class="earn-portfolio__muted">Read at block {Integer.to_string(@blk)}</p>
+      <p class="earn-portfolio__muted">Read at block {ChainDisplay.count(@blk)}</p>
     </div>
     <.link navigate={~p"/autolaunch/earn?tab=withdraw"} class="rg-button rg-button--secondary">Withdraw</.link>
     """
@@ -1381,7 +1403,13 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         <% {primary_spot, dust_spot} = split_dust_balances(data.spot_balances) %>
         <div class="portfolio__xray-identity">
           <div class="portfolio__xray-who">
-            <strong :if={data.input_name} class="portfolio__xray-name">{data.input_name}</strong>
+            <strong
+              :if={data.input_name}
+              class="portfolio__xray-name"
+              title={data.input_name}
+            >
+              {middle_truncate_name(data.input_name)}
+            </strong>
             <code class="portfolio__xray-addr" title={data.address}>{RegentFormat.short_address(
               data.address
             )}</code>
@@ -1448,7 +1476,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                 }
                 class="portfolio__hint"
               >
-                ({data.summary.unlimited_approvals} unlimited)
+                ({ChainDisplay.count(data.summary.unlimited_approvals)} unlimited)
               </span>
             </dd>
           </div>
@@ -1483,16 +1511,19 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         <div :if={data.spot_balances != []} class="portfolio__section">
           <h3 class="portfolio__subtitle">Spot balances</h3>
           <div :if={primary_spot != []} class="market-list__scroll">
-            <.xray_spot_table rows={primary_spot} />
+            <.xray_spot_table rows={Enum.take(primary_spot, 50)} />
+            <p :if={length(primary_spot) > 50} class="portfolio__hint">
+              Showing 50 of {ChainDisplay.count(length(primary_spot))} spot balances.
+            </p>
           </div>
           <Regent.Primitives.disclosure
             :if={dust_spot != []}
             id="wallet-xray-dust"
             class="portfolio__dust"
-            summary={"#{length(dust_spot)} dust #{if length(dust_spot) == 1, do: "balance", else: "balances"} (< $0.01)"}
+            summary={"#{ChainDisplay.count(length(dust_spot))} dust #{if length(dust_spot) == 1, do: "balance", else: "balances"} (< $0.01)"}
           >
             <div class="market-list__scroll">
-              <.xray_spot_table rows={dust_spot} />
+              <.xray_spot_table rows={Enum.take(dust_spot, 50)} />
             </div>
           </Regent.Primitives.disclosure>
         </div>
@@ -1536,12 +1567,12 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                 </tr>
               </thead>
               <tbody>
-                <tr :for={pos <- data.earn_positions} class="market-list__row">
+                <tr :for={pos <- Enum.take(data.earn_positions, 50)} class="market-list__row">
                   <th scope="row"><strong>{pos.market}</strong></th>
                   <td class="portfolio__num" title={pos.balance}>
                     {ChainDisplay.compact_decimal(pos.balance)} {pos.asset}
                     <small :if={pos.apy_percent} class="portfolio__hint">
-                      ({:erlang.float_to_binary(pos.apy_percent, decimals: 2)}% APY)
+                      ({grouped_decimal_str(:erlang.float_to_binary(pos.apy_percent / 1, decimals: 2))}% APY)
                     </small>
                   </td>
                   <td class="portfolio__num">
@@ -1610,6 +1641,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                 </tr>
               </tbody>
             </table>
+            <p :if={length(data.approvals) > 50} class="portfolio__hint">
+              Showing 50 of {ChainDisplay.count(length(data.approvals))} active approvals.
+            </p>
           </div>
         </div>
 
@@ -1650,16 +1684,16 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                 </tr>
               </thead>
               <tbody>
-                <tr :for={row <- data.approvals} class="market-list__row">
+                <tr :for={row <- Enum.take(data.approvals, 50)} class="market-list__row">
                   <th scope="row"><strong>{row.token_symbol}</strong></th>
                   <td class="portfolio__spender">{row.spender_label}</td>
-                  <td class="portfolio__num">
+                  <td class="portfolio__num" title={row.allowance}>
                     <span class={
                       if row.unlimited?,
                         do: "portfolio__tag portfolio__tag--warn",
                         else: "portfolio__tag"
                     }>
-                      {row.allowance}
+                      {if row.unlimited?, do: row.allowance, else: compact_amount(row.allowance)}
                     </span>
                   </td>
                   <td class="portfolio__action">
@@ -1674,6 +1708,9 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                 </tr>
               </tbody>
             </table>
+            <p :if={length(data.approvals) > 50} class="portfolio__hint">
+              Showing 50 of {ChainDisplay.count(length(data.approvals))} active approvals.
+            </p>
           </div>
         </div>
       </div>
@@ -1687,10 +1724,10 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   defp health_factor_label(_), do: "Unknown"
 
   defp approvals_metric_label(%{active_approvals: count}, _approvals) when is_integer(count),
-    do: count
+    do: ChainDisplay.count(count)
 
   defp approvals_metric_label(%{approvals_status: "incomplete"}, approvals) when approvals != [],
-    do: "Incomplete (#{length(approvals)}+)"
+    do: "Incomplete (#{ChainDisplay.count(length(approvals))}+)"
 
   defp approvals_metric_label(_, _), do: "Unknown"
 

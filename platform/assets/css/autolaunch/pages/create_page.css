@@ -10,7 +10,10 @@
 .create-page__form { display: grid; gap: var(--space-4); padding: var(--space-4); min-width: 0; }
 .create-page__fields { display: grid; gap: var(--space-4); min-width: 0; }
 .create-page__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.create-page__label, .create-field > label { display: block; color: var(--color-fg-muted); font-size: .8125rem; }
+.create-page__label, .create-field > label, .create-field__label-row > label { display: block; color: var(--color-fg-muted); font-size: .8125rem; }
+.create-field__label-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; min-width: 0; }
+.create-field__counter { font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--color-fg-muted); }
+.create-field__counter--over { color: var(--color-error); font-weight: 600; }
 .create-field { min-width: 0; align-content: start; }
 .create-field textarea { min-height: 4.5rem; resize: vertical; }
 /* A ticker is saved in capitals, so the box shows it that way as it is typed. */
@@ -26,7 +29,10 @@
 .create-page__section { margin: var(--space-2) 0 calc(var(--space-2) * -1); color: var(--color-fg-muted); font-size: .8125rem; font-weight: 600; letter-spacing: normal; text-transform: none; }
 
 /* The picture beside the name, ticker and chain. */
-.create-page__identity { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.create-page__identity { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: var(--space-4); align-items: start; min-width: 0; }
+@media (max-width: 34rem) {
+  .create-page__identity { grid-template-columns: minmax(0, 1fr); }
+}
 .create-page__stack { display: grid; gap: var(--space-3); min-width: 0; }
 
 /* Folds: one titled row each, opening to its fields. Folds that touch join into
@@ -153,6 +159,12 @@
   .create-page__identity > .image-upload { grid-row: span 2; }
   .create-page__stack { display: contents; }
   .create-page__stack > :last-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 24rem) {
+  .create-page__identity { grid-template-columns: minmax(0, 1fr); }
+  .create-page__identity > .image-upload { grid-row: auto; }
+  .create-page__stack { display: grid; }
 }
 
 }

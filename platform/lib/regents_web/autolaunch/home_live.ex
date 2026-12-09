@@ -464,7 +464,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
           />
           <span :if={@local_lab} class="home-network">{Lab.label()} · test assets</span>
           <p class="home-search-context" hidden={@market_options.q == ""}>
-            <span>Results for “{@market_options.q}”</span>
+            <span title={@market_options.q}>Results for “{@market_options.q}”</span>
             <button
               type="button"
               phx-click={

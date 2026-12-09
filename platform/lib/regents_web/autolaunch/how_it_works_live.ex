@@ -260,6 +260,7 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
     assigns = assign(assigns, c1: c1, c2: c2, c3: c3)
 
     ~H"""
+    <div class="fact-table__scroll">
     <table class="fact-table">
       <thead>
         <tr>
@@ -285,6 +286,7 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
         </tr>
       </tbody>
     </table>
+    </div>
     """
   end
 

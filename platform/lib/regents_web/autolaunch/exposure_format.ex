@@ -15,7 +15,10 @@ defmodule RegentsWeb.Autolaunch.ExposureFormat do
     do: cents(div(micro * 100 + div(@usdc_unit, 2), @usdc_unit))
 
   def tokens(raw, decimals) when is_integer(raw) and is_integer(decimals),
-    do: Rpc.format_units(raw, decimals)
+    do:
+      raw
+      |> Rpc.format_units(decimals)
+      |> RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_decimal_str()
 
   def parse_tokens(text, decimals) when is_binary(text) do
     with {decimal, ""} <- Decimal.parse(String.trim(text)),

@@ -71,8 +71,118 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
     """
   end
 
-  defp present?(v), do: is_binary(v) and String.trim(v) != ""
+  def present?(v), do: is_binary(v) and String.trim(v) != ""
   def same_name?(name, ticker), do: String.downcase(name) == String.downcase(ticker || "")
+
+  def monogram(value) when is_binary(value) do
+    case value |> String.trim() |> String.first() do
+      nil -> "?"
+      ch -> String.upcase(ch)
+    end
+  end
+
+  def monogram(_), do: "?"
+
+  def pluralize(1, singular, _plural), do: singular
+  def pluralize("1", singular, _plural), do: singular
+  def pluralize(_count, _singular, plural), do: plural
+
+  def middle_truncate_name(name, max_len \\ 36)
+
+  def middle_truncate_name(name, max_len) when is_binary(name) and is_integer(max_len) do
+    trimmed = String.trim(name)
+
+    if String.length(trimmed) <= max_len do
+      trimmed
+    else
+      suffix =
+        cond do
+          String.ends_with?(trimmed, ".base.eth") -> ".base.eth"
+          String.ends_with?(trimmed, ".eth") -> ".eth"
+          true -> ""
+        end
+
+      if suffix != "" and String.length(suffix) + 12 < max_len do
+        stem = String.slice(trimmed, 0, String.length(trimmed) - String.length(suffix))
+        avail = max_len - String.length(suffix) - 1
+        head_len = max(div(avail * 2, 3), 6)
+        tail_len = max(avail - head_len, 4)
+        String.slice(stem, 0, head_len) <> "…" <> String.slice(stem, -tail_len, tail_len) <> suffix
+      else
+        head_len = max(div(max_len - 1, 2), 6)
+        tail_len = max(max_len - 1 - head_len, 6)
+        String.slice(trimmed, 0, head_len) <> "…" <> String.slice(trimmed, -tail_len, tail_len)
+      end
+    end
+  end
+
+  def middle_truncate_name(other, _), do: other
+
+  def grouped_int(n) when is_integer(n) and n < 0,
+    do: "-" <> grouped_int(-n)
+
+  def grouped_int(n) when is_integer(n),
+    do: Regents.Autolaunch.Stocks.Amounts.grouped(Integer.to_string(n))
+
+  def grouped_int(s) when is_binary(s) do
+    case Integer.parse(String.trim(s)) do
+      {n, ""} -> grouped_int(n)
+      _ -> s
+    end
+  end
+
+  def grouped_int(other), do: to_string(other)
+
+  def grouped_decimal_str(s) when is_binary(s) do
+    trimmed = String.trim(s)
+    {sign, rest} = if String.starts_with?(trimmed, "-"), do: {"-", String.trim_leading(trimmed, "-")}, else: {"", trimmed}
+
+    case String.split(rest, ".", parts: 2) do
+      [whole] ->
+        if Regex.match?(~r/^\d+$/, whole),
+          do: sign <> Regents.Autolaunch.Stocks.Amounts.grouped(whole),
+          else: trimmed
+
+      [whole, frac] ->
+        if Regex.match?(~r/^\d+$/, whole),
+          do: sign <> Regents.Autolaunch.Stocks.Amounts.grouped(whole) <> "." <> frac,
+          else: trimmed
+    end
+  end
+
+  def grouped_decimal_str(other), do: to_string(other)
+
+  def compact_amount(value, max_frac \\ 4)
+
+  def compact_amount(value, max_frac) when is_binary(value) do
+    trimmed = String.trim(value)
+
+    case Decimal.parse(trimmed) do
+      {d, ""} ->
+        abs_d = Decimal.abs(d)
+        dust = Decimal.new("0.0001")
+
+        cond do
+          Decimal.gt?(abs_d, 0) and Decimal.lt?(abs_d, dust) ->
+            if Decimal.lt?(d, 0), do: "> -0.0001", else: "< 0.0001"
+
+          Decimal.gte?(abs_d, Decimal.new("1000")) ->
+            d |> Decimal.round(min(max_frac, 2)) |> Decimal.to_string(:normal) |> grouped_decimal_str()
+
+          true ->
+            rounded = d |> Decimal.round(max_frac) |> Decimal.normalize() |> Decimal.to_string(:normal)
+            grouped_decimal_str(rounded)
+        end
+
+      _ ->
+        grouped_decimal_str(trimmed)
+    end
+  end
+
+  def compact_amount(%Decimal{} = d, max_frac),
+    do: compact_amount(Decimal.to_string(d, :normal), max_frac)
+
+  def compact_amount(other, _max_frac), do: to_string(other)
 
   def connections_for(%{creator_human_account_id: id}, grouped) when is_integer(id),
     do: Map.get(grouped, id, %{})

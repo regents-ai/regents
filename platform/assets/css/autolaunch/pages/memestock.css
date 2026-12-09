@@ -2,18 +2,18 @@
 /* Create a Memestock token: what only the Memestock form has. */
 
 /* Paired stock: the chain's stocks in one dropdown, with a line on where to buy the one chosen. */
-.memestock__paired { display: grid; gap: var(--space-1); }
+.memestock__paired { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); min-width: 0; }
 
-.stock-select { position: relative; display: grid; min-width: 0; }
-.stock-select__button { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 2.75rem; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-fg); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--duration-fast) var(--ease-out); }
+.stock-select { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
+.stock-select__button { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-width: 0; max-width: 100%; overflow: hidden; min-height: 2.75rem; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-fg); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--duration-fast) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .stock-select__button:hover { border-color: color-mix(in oklab, var(--color-fg) 72%, var(--color-surface)); } }
 .stock-select__button[aria-expanded="true"], .stock-select__button:focus-visible { border-color: var(--color-focus); outline: 3px solid color-mix(in oklch, var(--color-focus) 28%, transparent); outline-offset: 0; }
 .stock-select__placeholder { flex: 1; color: var(--color-fg-muted); }
 /* The stock list couldn't be read: its line and Try again, where the button was. */
 .stock-select__unread { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: 2.75rem; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-sunken); }
 .stock-select__unread p { flex: 1 1 12rem; margin: 0; color: var(--color-fg-muted); }
-.stock-select__symbol { font-family: var(--font-family-ui); font-size: .875rem; }
-.stock-select__name { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font-size: .8125rem; text-overflow: ellipsis; white-space: nowrap; }
+.stock-select__symbol { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-family-ui); font-size: .875rem; }
+.stock-select__name { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font-size: .8125rem; text-overflow: ellipsis; white-space: nowrap; }
 .stock-select__chevron { flex: none; color: var(--color-fg-muted); transition: transform var(--duration-fast) var(--ease-out); }
 .stock-select__button[aria-expanded="true"] .stock-select__chevron { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .stock-select__chevron { transition: none; } }

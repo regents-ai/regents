@@ -549,7 +549,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
             inside each bid
           </dd>
           <dd :if={!@rh?}>
-            <span class="ticker">{@r.quote_token_symbol}</span><span :if={@r.quote_token_decimals}> · {@r.quote_token_decimals} decimal places</span>
+            <span class="ticker">{@r.quote_token_symbol}</span><span :if={@r.quote_token_decimals}> · {@r.quote_token_decimals} decimal {if @r.quote_token_decimals == 1, do: "place", else: "places"}</span>
           </dd>
         </div>
         <.raised_row :if={@rh? && @reading} r={@r} reading={@reading} rate={@v.rate} rh? />

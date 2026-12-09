@@ -3,6 +3,22 @@
   inline-size: 100%;
 }
 
+.rg-blog__entry p {
+  line-height: 1.5;
+}
+
+.rg-blog__prose table {
+  display: block;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.rg-blog__prose :where(th, td) {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .article-editor__form,
 .article-editor__authors,
 .article-editor__cover {

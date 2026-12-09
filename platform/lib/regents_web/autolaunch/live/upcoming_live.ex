@@ -65,6 +65,7 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
             type="search"
             name="q"
             value={@filters.q}
+            maxlength="80"
             placeholder="Name, ticker or address"
           />
         </label>
@@ -96,7 +97,7 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
       <p id="stock-directory-count" role="status">
         {if @count == 0,
           do: "No stocks match these filters.",
-          else: "#{@count} #{if @count == 1, do: "stock", else: "stocks"}"}
+          else: "#{RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(@count)} #{if @count == 1, do: "stock", else: "stocks"}"}
       </p>
 
       <section
@@ -148,11 +149,15 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
   end
 
   defp column(assigns) do
+    limit = Map.get(assigns, :limit, 200)
+    visible = Enum.take(assigns.stocks, limit)
+    assigns = assign(assigns, visible_stocks: visible, total_stocks: length(assigns.stocks))
+
     ~H"""
     <section class={"upcoming-column upcoming-column--#{@chain}"} aria-labelledby={@id}>
-      <h3 id={@id}><span>{@name}</span><span>{length(@stocks)}</span></h3>
+      <h3 id={@id}><span>{@name}</span><span>{RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(@total_stocks)}</span></h3>
       <ul class="upcoming-column__stocks">
-        <li :for={stock <- @stocks}>
+        <li :for={stock <- @visible_stocks}>
           <.link
             navigate={~p"/autolaunch/stocks/#{stock.symbol}?#{@query}"}
             class="upcoming-stock"
@@ -190,6 +195,9 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
           </div>
         </li>
       </ul>
+      <p :if={@total_stocks > length(@visible_stocks)} class="upcoming__more">
+        Showing {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(length(@visible_stocks))} of {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(@total_stocks)} stocks — filter to narrow.
+      </p>
     </section>
     """
   end

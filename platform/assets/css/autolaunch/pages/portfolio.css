@@ -78,12 +78,14 @@
 .portfolio__draft-label { display: grid; gap: .125rem; min-width: 0; }
 .portfolio__draft-label strong { font-size: .875rem; font-weight: 500; overflow-wrap: anywhere; }
 .portfolio__draft-label small { color: var(--color-fg-muted); font-size: .75rem; }
-.portfolio__xray { display: grid; gap: var(--space-3); padding: var(--space-4); }
-.portfolio__xray-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
-.portfolio__xray-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); flex: 1 1 20rem; justify-content: flex-end; }
+.portfolio__xray { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; padding: var(--space-4); }
+.portfolio__xray-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); min-width: 0; }
+.portfolio__xray-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); flex: 1 1 16rem; min-width: 0; max-width: 100%; justify-content: flex-end; }
 .portfolio__xray-form input {
-  flex: 1 1 16rem;
+  flex: 1 1 12rem;
   min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
@@ -92,13 +94,14 @@
   font-family: var(--font-family-mono);
   font-size: .875rem;
 }
-.portfolio__xray-body { display: grid; gap: var(--space-4); }
+.portfolio__xray-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
 .portfolio__xray-identity {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
+  min-width: 0;
 }
 .portfolio__xray-who {
   display: flex;
@@ -106,8 +109,9 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
+  max-width: 100%;
 }
-.portfolio__xray-name { font-size: .9375rem; font-weight: 600; color: var(--color-fg); }
+.portfolio__xray-name { min-width: 0; max-width: 100%; overflow-wrap: anywhere; font-size: .9375rem; font-weight: 600; color: var(--color-fg); }
 .portfolio__xray-addr {
   padding: .15rem .5rem;
   border: 1px solid var(--hairline);
@@ -138,19 +142,21 @@
 .portfolio__xray-metrics > div { display: grid; gap: var(--space-1); min-width: 0; }
 .portfolio__xray-metrics dt { color: var(--color-fg-muted); font-size: .75rem; }
 .portfolio__xray-metrics dd { margin: 0; font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.portfolio__xray-recs { display: grid; gap: var(--space-2); }
+.portfolio__xray-recs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
 .portfolio__rec {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
+  min-width: 0;
   padding: var(--space-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
   background: var(--color-bg);
 }
-.portfolio__rec strong { font-size: .875rem; }
+.portfolio__rec > div { min-width: 0; flex: 1 1 14rem; overflow-wrap: anywhere; }
+.portfolio__rec strong { font-size: .875rem; overflow-wrap: anywhere; }
 .portfolio__rec--high { border-color: var(--color-danger); }
 .portfolio__subtitle { margin: 0; font-size: 1rem; letter-spacing: -.01em; }
 .portfolio__num { font-variant-numeric: tabular-nums; }

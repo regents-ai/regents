@@ -236,8 +236,11 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
           height="64"
           fetchpriority="high"
           decoding="async"
+          data-img-fallback="monogram"
         />
-        <span :if={!@image} aria-hidden="true">{String.first(@symbol)}</span>
+        <span hidden={not is_nil(@image)} data-img-fallback-target aria-hidden="true">
+          {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.monogram(@symbol || @name)}
+        </span>
       </div>
       <div class="token-heading__title">
         <h1>

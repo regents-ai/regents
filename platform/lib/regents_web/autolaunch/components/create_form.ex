@@ -787,27 +787,43 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       |> Enum.filter(&is_binary/1)
       |> Enum.join(" ")
 
+    maxlength = field_maxlength(assigns.param)
+    name_bytes = if assigns.param == "name", do: byte_size(val || ""), else: nil
+
     assigns =
       assign(assigns,
         id: id,
         val: val,
         err: err,
-        common: [
-          id: id,
-          name: "#{f.prefix}[#{assigns.param}]",
-          form: f[:attach?] && f.form_id,
-          placeholder: assigns.placeholder,
-          "aria-invalid": err && "true",
-          "aria-describedby": if(desc != "", do: desc),
-          "phx-debounce": "150",
-          "phx-blur": f.blur,
-          "phx-value-field": assigns.param
-        ]
+        name_bytes: name_bytes,
+        common:
+          [
+            id: id,
+            name: "#{f.prefix}[#{assigns.param}]",
+            form: f[:attach?] && f.form_id,
+            placeholder: assigns.placeholder,
+            maxlength: maxlength,
+            "aria-invalid": err && "true",
+            "aria-describedby": if(desc != "", do: desc),
+            "phx-debounce": "150",
+            "phx-blur": f.blur,
+            "phx-value-field": assigns.param
+          ]
+          |> Enum.reject(&is_nil(elem(&1, 1)))
       )
 
     ~H"""
     <div class="rg-field create-field">
-      <label for={@id}>{@label}<span :if={@optional} class="create-field__optional">optional</span></label>
+      <div class="create-field__label-row">
+        <label for={@id}>{@label}<span :if={@optional} class="create-field__optional">optional</span></label>
+        <span
+          :if={!is_nil(@name_bytes)}
+          class={["create-field__counter", @name_bytes > 64 && "create-field__counter--over"]}
+          aria-live="polite"
+        >
+          {@name_bytes} / 64 bytes
+        </span>
+      </div>
       <textarea :if={@kind == :long_text} rows="3" {@common}>{@val}</textarea>
       <input :if={@kind == :text} type="text" value={@val} autocomplete="off" {@common} />
       {render_slot(@inner_block)}
@@ -891,8 +907,11 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
             width="56"
             height="56"
             decoding="async"
+            data-img-fallback="monogram"
           />
-          <span :if={@c.image in [nil, ""]} aria-hidden="true">{String.first(@name)}</span>
+          <span hidden={@c.image not in [nil, ""]} data-img-fallback-target aria-hidden="true">
+            {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.monogram(@name)}
+          </span>
         </span>
         <div class="create-card__names">
           <strong>{@name}</strong>
@@ -1332,12 +1351,22 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     ]
   end
 
+  defp field_maxlength("symbol"), do: 16
+  defp field_maxlength("description"), do: 2000
+  defp field_maxlength(p) when p in ~w(website telegram discord other_link_1 other_link_2 other_link_3), do: 2048
+  defp field_maxlength("treasury_address"), do: 64
+  defp field_maxlength(_), do: nil
+
   defp after_launch(chain, blocks) do
     m = chain |> LaunchChain.seconds(blocks) |> Kernel./(60) |> round()
 
-    [{div(m, 1440), "day"}, {div(rem(m, 1440), 60), "hour"}, {rem(m, 60), "minute"}]
-    |> Enum.reject(&(elem(&1, 0) == 0))
-    |> Enum.map_join(" ", fn {n, u} -> "#{n} #{u}#{if n != 1, do: "s"}" end)
-    |> Kernel.<>(" after launch")
+    if m <= 0 do
+      "At launch"
+    else
+      [{div(m, 1440), "day"}, {div(rem(m, 1440), 60), "hour"}, {rem(m, 60), "minute"}]
+      |> Enum.reject(&(elem(&1, 0) == 0))
+      |> Enum.map_join(" ", fn {n, u} -> "#{n} #{u}#{if n != 1, do: "s"}" end)
+      |> Kernel.<>(" after launch")
+    end
   end
 end

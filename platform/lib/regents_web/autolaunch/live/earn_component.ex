@@ -389,7 +389,7 @@ defmodule RegentsWeb.Autolaunch.EarnComponent do
                   name="amount"
                   type="text"
                   value={@text}
-                  maxlength="32"
+                  maxlength="50"
                   phx-debounce="300"
                   placeholder="0"
                   aria-describedby={"#{@id}-entry"}

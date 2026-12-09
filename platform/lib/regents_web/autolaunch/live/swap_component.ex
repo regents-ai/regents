@@ -197,6 +197,7 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
                 id={@form_id <> "-output"}
                 for={@form_id <> "-amount"}
                 aria-live="polite"
+                title={output(estimate(@estimate, :received))}
                 data-empty={!is_binary(estimate(@estimate, :received))}
               >{output(estimate(@estimate, :received))}</output>
               <.currency_badge symbol={@buy_sym} image={@buy_img} />

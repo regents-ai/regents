@@ -139,8 +139,9 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         of circulating REGENT is staked.
       </p>
       <div :if={@facts.staked_share_bps != :unavailable} class="regent-share" aria-hidden="true">
-        <span style={"width: #{percent(@facts.staked_share_bps)}"}></span>
+        <span style={"width: #{clamped_percent(@facts.staked_share_bps)}"}></span>
       </div>
+      <div class="fact-table__scroll">
       <table class="fact-table">
         <thead>
           <tr>
@@ -161,6 +162,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
           </tr>
         </tbody>
       </table>
+      </div>
       <p>
         Circulating REGENT is the total less these four. Read at Base block {grouped(
           @facts.block_number
@@ -248,6 +250,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
       <p class="regent-next-lead">
         {if @deposits.count == 1, do: "One deposit", else: "#{grouped(@deposits.count)} deposits"} recorded in the last seven days: blocks {@from} to {@to}.
       </p>
+      <div class="regent-next-table__scroll">
       <table class="regent-next-table">
         <thead>
           <tr>
@@ -273,6 +276,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
           </tr>
         </tfoot>
       </table>
+      </div>
       <.split_bar :if={@parts} id="regent-next-sources" parts={@parts} />
       <p class="regent-next-source">
         Each deposit's split as the staking contract recorded it, added up from its own records at Base block {@to}. The window is counted in blocks, not clock time. A source is named only from the tag its depositor recorded.
@@ -447,14 +451,23 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     """
   end
 
+  attr :label, :string, required: true
+  attr :amounts, :list, required: true
+  attr :none, :string, required: true
+  attr :dollars, :string, default: nil
+
   defp stocks(%{amounts: []} = assigns), do: ~H"{@none}"
 
   defp stocks(assigns) do
+    {shown, rest} = Enum.split(assigns.amounts, 12)
+    assigns = assign(assigns, shown: shown, rest: rest)
+
     ~H"""
     {@label}:
-    <%= for {s, i} <- Enum.with_index(@amounts) do %>
+    <%= for {s, i} <- Enum.with_index(@shown) do %>
       {if i > 0, do: ", "}<TokenDisplay.tokens amount={s.amount} unit={s.symbol} />
     <% end %>
+    {if @rest != [], do: " (+#{grouped(length(@rest))} more)"}
     {if @dollars, do: ", for #{@dollars}"}.
     """
   end
@@ -574,7 +587,21 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
   defp market_cap(%{price_usd: p, circulating_supply: c}),
     do: p |> Decimal.new() |> Decimal.mult(Decimal.new(c)) |> UsdValue.dollars()
 
-  defp percent(bps), do: "#{bps |> Decimal.new() |> Decimal.div(100) |> Decimal.round(2)}%"
+  defp percent(bps),
+    do:
+      "#{bps |> Decimal.new() |> Decimal.div(100) |> Decimal.round(2) |> Decimal.to_string(:normal) |> RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_decimal_str()}%"
+
+  defp clamped_percent(bps) do
+    pct =
+      bps
+      |> Decimal.new()
+      |> Decimal.div(100)
+      |> Decimal.max(Decimal.new(0))
+      |> Decimal.min(Decimal.new(100))
+      |> Decimal.round(2)
+
+    "#{pct}%"
+  end
 
   defp source_received(%{deposits_7d: %{sources: sources}}, src),
     do: sources |> Map.new() |> Map.fetch!(src) |> Map.fetch!(:received)
@@ -589,13 +616,16 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     do:
       "#{f |> Decimal.mult(100) |> Decimal.round(2) |> Decimal.normalize() |> Decimal.to_string(:normal)}%"
 
-  defp width(s),
-    do:
+  defp width(s) do
+    pct =
       s
       |> Decimal.mult(100)
-      |> Decimal.max(Decimal.new("0.5"))
+      |> Decimal.max(Decimal.new(0))
+      |> Decimal.min(Decimal.new(100))
       |> Decimal.round(2)
-      |> Decimal.to_string(:normal)
+
+    pct |> Decimal.to_string(:normal)
+  end
 
   defp grouped(n), do: Amounts.grouped(Integer.to_string(n))
 end

@@ -162,6 +162,7 @@ defmodule RegentsWeb.Components.Shell do
             width="40"
             height="40"
             alt=""
+            data-img-fallback="hide"
           />
         </div>
         <p class="rg-account-menu__name">
@@ -336,8 +337,9 @@ defmodule RegentsWeb.Components.Shell do
       width="36"
       height="36"
       alt=""
+      data-img-fallback="hide"
     />
-    <span class="account-name" data-account-target="profile">{@account_control.label}</span>
+    <span class="account-name" title={@account_control.label} data-account-target="profile">{@account_control.label}</span>
     """
   end
 end

@@ -242,8 +242,11 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
   defp ending(%{clock: c, blocks: %{end: f}}) when c >= f,
     do: "The auction's clock is at block #{grouped(c)}."
 
-  defp ending(%{clock: c, blocks: %{end: f}}),
-    do: "#{grouped(f - c)} blocks away. The time is estimated from block times."
+  defp ending(%{clock: c, blocks: %{end: f}}) do
+    rem_blocks = f - c
+    unit = if rem_blocks == 1, do: "block", else: "blocks"
+    "#{grouped(rem_blocks)} #{unit} away. The time is estimated from block times."
+  end
 
   attr :id, :string, required: true
 
@@ -317,7 +320,10 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
       </header>
       <p class="auction-next-lead">{film_lead(@ended)}</p>
       <div class="auction-next-film__plot">
-        <span class="auction-next-film__axis auction-next-film__axis--top"><TokenDisplay.price
+        <span
+          class="auction-next-film__axis auction-next-film__axis--top"
+          title={"#{per_million(@f.top)} #{@symbol}"}
+        ><TokenDisplay.price
           amount={per_million(@f.top)}
           unit={@symbol}
         /></span>
@@ -429,11 +435,15 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
         )}. No future price is drawn.
       </p>
       <Regent.Primitives.disclosure id={"#{@id}-table"} summary="Table">
+        <% visible_points = Enum.take(@points, -50) %>
+        <p :if={length(@points) > length(visible_points)} class="auction-next-source">
+          Showing latest {grouped(length(visible_points))} of {grouped(length(@points))} recorded prices.
+        </p>
         <.data_table
           caption={"Recorded prices, per 1M #{@token_symbol}"}
           headers={["Block", "Price per 1M", "Sold so far", "Supply released by then"]}
         >
-          <tr :for={p <- @points}>
+          <tr :for={p <- visible_points}>
             <td>{grouped(p.clock_block)}</td>
             <td><TokenDisplay.price amount={per_million(p.clearing_price)} unit={@symbol} /></td>
             <td><TokenDisplay.price amount={plain(p.sold)} unit={@symbol} /></td>
@@ -1136,9 +1146,10 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
         marks:
           Enum.map(
             assigns.bids,
-            &Float.round(min(max(&1.clock_block - s0, 0) * 100 / span, 100), 2)
+            &Float.round(min(max(&1.clock_block - s0, 0) * 100 / span, 100.0), 2)
           ),
-        newest: Enum.reverse(assigns.bids),
+        newest: assigns.bids |> Enum.reverse() |> Enum.take(50),
+        total_bids: length(assigns.bids),
         ended: assigns.block >= assigns.end_block
       )
 
@@ -1148,8 +1159,9 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
         <:tab label="Activity">
           <div :if={@bids != []} class="auction-history__bids">
             <p class="auction-history__note">
-              {if length(@bids) == 1, do: "1 bid", else: "#{length(@bids)} bids"}{if !@ended,
-                do: " so far"}, newest first.
+              {if @total_bids == 1, do: "1 bid", else: "#{grouped(@total_bids)} bids"}{if !@ended,
+                do: " so far"}, newest first{if @total_bids > length(@newest),
+                do: " (showing newest #{grouped(length(@newest))})"}.
             </p>
             <div class="auction-history__table">
               <table>
@@ -1164,10 +1176,10 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
                   </tr>
                 </thead>
                 <tbody>
-                  <tr :for={b <- @newest}>
+                  <tr :for={{b, idx} <- Enum.with_index(@newest)}>
                     <td>
                       <Regent.Primitives.address
-                        id={"#{@id}-bidder-#{b.transaction_hash}"}
+                        id={"#{@id}-bidder-#{Map.get(b, :id, idx)}-#{b.transaction_hash}"}
                         address={b.bidder}
                         chain={if @test_chain, do: "test", else: Atom.to_string(@chain)}
                       />
@@ -1205,7 +1217,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
             <div
               class="auction-history__track"
               role="img"
-              aria-label={"#{@elapsed}% of bidding time has passed; #{length(@bids)} bids so far"}
+              aria-label={"#{@elapsed}% of bidding time has passed; #{length(@bids)} #{if length(@bids) == 1, do: "bid", else: "bids"} so far"}
             >
               <span class="auction-history__elapsed" style={"width: #{@elapsed}%"}></span>
               <span :for={m <- @marks} class="auction-history__mark" style={"left: #{m}%"}></span>

@@ -41,6 +41,7 @@
 .regent-next-legend strong { color: var(--color-fg); }
 
 /* Deposits by source. */
+.regent-next-table__scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .regent-next-table { width: 100%; border-collapse: collapse; font-size: .875rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .regent-next-table :is(th, td) { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .regent-next-table :is(th, td):last-child { padding-right: 0; }

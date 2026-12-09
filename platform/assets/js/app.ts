@@ -24,6 +24,7 @@ import {
   type PinnedSocket,
 } from "./auth_lazy"
 import {installAppSidebar} from "./app_sidebar"
+import {installImageFallbacks, sweepBrokenImages} from "./image_fallbacks"
 import {InfiniteScroll} from "./hooks/infinite_scroll"
 import {
   CloakOsDownload,
@@ -305,6 +306,9 @@ if (isErrorPage || isStaticSharePage) {
           toEl.toggleAttribute("open", fromEl.hasAttribute("open"))
         }
       },
+      onNodeAdded(node: Node) {
+        if (node instanceof HTMLElement) sweepBrokenImages(node)
+      },
     },
   })
 
@@ -331,6 +335,7 @@ if (isErrorPage || isStaticSharePage) {
   installProductWebMcpTools()
   installCrossTabCsrf()
   installCopyButtons()
+  installImageFallbacks()
   installAgentMessage()
   installAgentTools()
   installChangelog()

@@ -11,6 +11,7 @@
 .fact-page__hi { color: var(--orange-ink); }
 .fact-page__subhead { margin-top: var(--space-1); font-size: 1rem; line-height: 1.4; }
 .fact-page__list { display: grid; gap: 6px; max-width: 70ch; padding-left: 1.25rem; font-size: .9375rem; line-height: 1.6; }
+.fact-table__scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .fact-table { width: 100%; border-collapse: collapse; font-size: .9375rem; line-height: 1.55; text-align: left; font-variant-numeric: tabular-nums; }
 .fact-table :is(th, td) { padding: 12px 24px 12px 0; border-bottom: 1px solid var(--hairline); vertical-align: top; }
 .fact-table :is(th, td):last-child { padding-right: 0; }
@@ -46,7 +47,7 @@
 .document-table { overflow-x: auto; }
 .document-page table { border-collapse: collapse; font-size: .875rem; }
 .document-page :is(th, td) { padding: 8px 12px; border-bottom: 1px solid var(--rg-page-rule); text-align: left; vertical-align: top; }
-.document-page :is(p, li, td code) { overflow-wrap: anywhere; }
+.document-page :is(p, li, td code, th code) { overflow-wrap: anywhere; word-break: break-word; }
 /* Each cell starts with its column's name, shown only when the rows stand as cards. */
 .document-page td > span:first-child { display: none; }
 /* Under 768px each table row stands as a card, every column's name above its value. */
@@ -64,7 +65,7 @@
 .agent-setup__card { display: grid; gap: var(--space-2); min-width: 0; padding: var(--space-2); border: 1px solid var(--rg-page-rule); }
 .agent-setup__card h3, .agent-setup__snippet pre { margin: 0; }
 .agent-setup__snippet { min-width: 0; }
-.agent-setup__label { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); line-height: 1.4; font-size: .875rem; }
+.agent-setup__label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1); line-height: 1.4; font-size: .875rem; }
 .agent-setup__label > span:first-child { overflow-wrap: anywhere; }
 .agent-setup__snippet pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 }

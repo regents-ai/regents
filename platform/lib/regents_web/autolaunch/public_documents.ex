@@ -439,11 +439,16 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
     do: %{row | nodes: Enum.zip_with(cells, labels, &%{&1 | nodes: [&2 | &1.nodes]})}
 
   defp cell_label(%MDEx.TableCell{nodes: nodes}) do
-    text = Enum.map_join(nodes, &Map.get(&1, :literal, ""))
+    text = extract_text(nodes) |> String.trim()
 
     %MDEx.Raw{
       literal:
         "<span>#{text |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()}</span>"
     }
   end
+
+  defp extract_text(nodes) when is_list(nodes), do: Enum.map_join(nodes, &extract_text/1)
+  defp extract_text(%{literal: lit}) when is_binary(lit), do: lit
+  defp extract_text(%{nodes: children}) when is_list(children), do: extract_text(children)
+  defp extract_text(_), do: ""
 end

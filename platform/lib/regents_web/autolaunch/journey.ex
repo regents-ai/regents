@@ -94,7 +94,7 @@ defmodule RegentsWeb.Autolaunch.Journey do
           "base",
           "Base",
           length(base_stocks),
-          "routed stocks",
+          if(length(base_stocks) == 1, do: "routed stock", else: "routed stocks"),
           "Browse Base stocks",
           "/autolaunch/stocks?chain=base",
           stock_rows(base_stocks, "Base · 8453", "/autolaunch/stocks?chain=base")
@@ -103,7 +103,7 @@ defmodule RegentsWeb.Autolaunch.Journey do
           "robinhood",
           "Robinhood",
           length(rh_stocks),
-          "24/7 stocks",
+          if(length(rh_stocks) == 1, do: "24/7 stock", else: "24/7 stocks"),
           "Browse Robinhood stocks",
           "/autolaunch/stocks?chain=robinhood",
           stock_rows(rh_stocks, "Robinhood · 4663", "/autolaunch/stocks?chain=robinhood")
@@ -112,7 +112,7 @@ defmodule RegentsWeb.Autolaunch.Journey do
           "auction",
           "Spreads",
           length(pairs),
-          "dual-chain pairs",
+          if(length(pairs) == 1, do: "dual-chain pair", else: "dual-chain pairs"),
           "Open Trade",
           "/autolaunch/trade",
           pair_rows(pairs)
@@ -241,8 +241,9 @@ defmodule RegentsWeb.Autolaunch.Journey do
   attr :reading, :map, required: true
 
   defp picture(assigns) do
-    base_rail = Enum.find(assigns.reading.rails, &(&1.id == "base"))
-    rh_rail = Enum.find(assigns.reading.rails, &(&1.id == "robinhood"))
+    empty_rail = %{count: 0, rows: []}
+    base_rail = Enum.find(assigns.reading.rails, &(&1.id == "base")) || empty_rail
+    rh_rail = Enum.find(assigns.reading.rails, &(&1.id == "robinhood")) || empty_rail
 
     assigns =
       assign(assigns,
@@ -290,13 +291,15 @@ defmodule RegentsWeb.Autolaunch.Journey do
               <span class="alj-tile__flash"></span>
             </span>
           </div>
-          <p class="alj-bank__tickers">
-            {Enum.map_join(Enum.take(@base_rail.rows, 3), " · ", & &1.note)}
+          <% base_tickers = Enum.map_join(Enum.take(@base_rail.rows, 3), " · ", & &1.note) %>
+          <p class="alj-bank__tickers" title={base_tickers}>
+            {base_tickers}
           </p>
         </div>
 
-        <p class="alj-spread-note" data-tone="auction">
-          <strong data-count>{@reading.pairs_count}</strong> pairs · 2 swaps, no bridge
+        <% spread_note = "#{@reading.pairs_count} #{plural(@reading.pairs_count, "pair", "pairs")} · 2 swaps, no bridge" %>
+        <p class="alj-spread-note" data-tone="auction" title={spread_note}>
+          <strong data-count>{@reading.pairs_count}</strong> {plural(@reading.pairs_count, "pair", "pairs")} · 2 swaps, no bridge
         </p>
 
         <div class="alj-bank alj-bank--rh" data-tone="robinhood">
@@ -309,8 +312,9 @@ defmodule RegentsWeb.Autolaunch.Journey do
               <span class="alj-tile__flash"></span>
             </span>
           </div>
-          <p class="alj-bank__tickers">
-            {Enum.map_join(Enum.take(@rh_rail.rows, 3), " · ", & &1.note)}
+          <% rh_tickers = Enum.map_join(Enum.take(@rh_rail.rows, 3), " · ", & &1.note) %>
+          <p class="alj-bank__tickers" title={rh_tickers}>
+            {rh_tickers}
           </p>
         </div>
       </div>
@@ -374,7 +378,7 @@ defmodule RegentsWeb.Autolaunch.Journey do
             <rect class="alj-lock__body" x="4.5" y="11" width="15" height="10" rx="2.5" />
           </svg>
           <strong data-count>{@reading.vaults_count}</strong>
-          <span>vaults</span>
+          <span>{plural(@reading.vaults_count, "vault", "vaults")}</span>
         </span>
         <span class="alj-meter">
           <span class="alj-meter__fill alj-meter__fill--vault"></span>
@@ -393,9 +397,9 @@ defmodule RegentsWeb.Autolaunch.Journey do
           <Journey.cube class="alj-pack__cube" />
           <div class="alj-pack__meta">
             <span class="alj-pack__title">
-              <strong data-count>{@reading.stocks_total}</strong> listed stocks
+              <strong data-count>{@reading.stocks_total}</strong> {plural(@reading.stocks_total, "listed stock", "listed stocks")}
             </span>
-            <span class="alj-pack__sub">27 MCP tools · Unsigned tx · SSE stream</span>
+            <span class="alj-pack__sub" title="27 MCP tools · Unsigned tx · SSE stream">27 MCP tools · Unsigned tx · SSE stream</span>
           </div>
         </div>
       </div>
@@ -410,7 +414,10 @@ defmodule RegentsWeb.Autolaunch.Journey do
             <span class="alj-label">Custody model</span>
             <span class="alj-screen__badge" data-tone="auction">Non-custodial</span>
           </span>
-          <span class="alj-screen__copy">
+          <span
+            class="alj-screen__copy"
+            title="Your wallet or local SIWA agent signs directly — zero pooled custody."
+          >
             Your wallet or local SIWA agent signs directly — zero pooled custody.
           </span>
         </div>
@@ -424,7 +431,7 @@ defmodule RegentsWeb.Autolaunch.Journey do
           <span class="alj-screen__head">
             <span class="alj-label">{rail.name} rail</span>
             <span class="alj-screen__count">
-              <span class="alj-screen__figure" data-count>{rail.count}</span> {rail.unit}
+              <span class="alj-screen__figure" data-count>{rail.count}</span> {rail_unit(rail.count, rail.unit)}
             </span>
           </span>
           <.line row={List.first(rail.rows)} />
@@ -435,11 +442,11 @@ defmodule RegentsWeb.Autolaunch.Journey do
             <span class="alj-label">Locked liquidity</span>
             <span class="alj-screen__count">
               <span class="alj-screen__figure" data-count>{@reading.vaults_count}</span>
-              Earn vaults · v4 LP locked
+              {plural(@reading.vaults_count, "Earn vault", "Earn vaults")} · v4 LP locked
             </span>
           </span>
           <span class="alj-line">
-            <span class="alj-line__title">Graduated pools lock liquidity &amp; route fees to stakers</span>
+            <span class="alj-line__title" title="Graduated pools lock liquidity & route fees to stakers">Graduated pools lock liquidity &amp; route fees to stakers</span>
             <span class="alj-line__note">0% Earn fee</span>
             <span class="alj-chip" data-tone="vault">Locked</span>
           </span>
@@ -468,10 +475,25 @@ defmodule RegentsWeb.Autolaunch.Journey do
   def line(assigns) do
     ~H"""
     <span class="alj-line">
-      <span class="alj-line__title">{@row.title}</span>
-      <span class="alj-line__note">{@row.note}</span>
-      <span :if={@row.meta} class="alj-line__meta">{@row.meta}</span>
+      <span class="alj-line__title" title={@row.title}>{@row.title}</span>
+      <span class="alj-line__note" title={@row.note}>{@row.note}</span>
+      <span :if={@row.meta} class="alj-line__meta" title={@row.meta}>{@row.meta}</span>
     </span>
     """
   end
+
+  defp plural("1", s, _p), do: s
+  defp plural(1, s, _p), do: s
+  defp plural(_, _s, p), do: p
+
+  defp rail_unit(count, unit) when count in [1, "1"] and is_binary(unit) do
+    case unit do
+      "routed stocks" -> "routed stock"
+      "24/7 stocks" -> "24/7 stock"
+      "dual-chain pairs" -> "dual-chain pair"
+      other -> other
+    end
+  end
+
+  defp rail_unit(_count, unit), do: unit
 end

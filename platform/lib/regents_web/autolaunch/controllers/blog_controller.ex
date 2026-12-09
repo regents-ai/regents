@@ -44,14 +44,24 @@ defmodule RegentsWeb.Autolaunch.BlogHTML do
   @moduledoc false
   use RegentsWeb, :html
 
-  def index(assigns), do: page(Map.put(assigns, :view, :index))
+  def index(assigns) do
+    posts = Map.get(assigns, :posts, [])
+    page_posts = Enum.take(posts, 24)
+    page(assigns |> Map.put(:view, :index) |> Map.put(:posts, page_posts) |> Map.put(:total_posts, length(posts)))
+  end
+
   def show(assigns), do: page(Map.put(assigns, :view, :show))
   def not_found(assigns), do: page(Map.put(assigns, :view, :not_found))
 
   defp page(assigns) do
+    assigns = Map.put_new(assigns, :total_posts, length(Map.get(assigns, :posts, [])))
+
     ~H"""
     <div id="blog-content">
       <Regent.Blog.gallery :if={@view == :index} posts={@posts} name="Blog" path="/autolaunch/blog" />
+      <p :if={@view == :index && @total_posts > length(@posts)} class="market-list__more">
+        Showing latest {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(length(@posts))} of {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(@total_posts)} posts.
+      </p>
       <Regent.Blog.article :if={@view == :show} post={@post} name="Blog" path="/autolaunch/blog" />
       <Regent.Blog.not_found :if={@view == :not_found} name="Blog" path="/autolaunch/blog" />
     </div>
