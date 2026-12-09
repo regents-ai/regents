@@ -134,6 +134,23 @@ export function privyHoldsSession(storage: Pick<Storage, "getItem"> | null): boo
   }
 }
 
+/**
+ * Whether the current document was rendered for a signed-in human session,
+ * including public-header pages (such as /articles) that omit #account-control.
+ */
+export function documentHasSignedInAccount(documentRoot: Document = document): boolean {
+  if (documentRoot.querySelector("#account-control [data-account-target='profile']") !== null) {
+    return true
+  }
+  if (documentRoot.querySelector("#account-control [data-account-target='sign-in']") !== null) {
+    return false
+  }
+  return (
+    documentRoot.querySelector("meta[name='account-session'][content='signed-in']") !== null ||
+    documentRoot.querySelector("#account-menu") !== null
+  )
+}
+
 function localStorageOrNull(): Pick<Storage, "getItem"> | null {
   try {
     return window.localStorage
@@ -1031,7 +1048,7 @@ export function installAccountAuthLazyLoader(
   }
   const onWalletFocus = () => {
     if (documentRoot.visibilityState !== "hidden" && walletDisconnected() &&
-        documentRoot.querySelector("#account-control [data-account-target='profile']")) observePeerLogout()
+        documentHasSignedInAccount(documentRoot)) observePeerLogout()
   }
   const onStatusResize = () => {
     const status = documentRoot.querySelector<HTMLElement>("#account-auth-status")
@@ -1173,7 +1190,7 @@ export function installAccountAuthLazyLoader(
       if (anonymous) await loader.request("sign-out").catch(() => undefined)
       loader.finishHandoff()
     })
-  } else if (documentRoot.querySelector("#account-control [data-account-target='profile']")) {
+  } else if (documentHasSignedInAccount(documentRoot)) {
     reconcileSignedInStartup()
   } else if (returnedFromOAuth(documentRoot.location?.search ?? "") || privyHoldsSession(localStorageOrNull())) {
     // Privy finishes a redirect sign-in only once it is running on the page, and

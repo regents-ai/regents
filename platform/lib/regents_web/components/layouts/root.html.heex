@@ -96,6 +96,7 @@
     <meta name="color-scheme" content={@theme || "dark light"} />
     <meta name="agent-request-origin" content={RegentsWeb.Endpoint.url()} />
     <meta name="csrf-token" content={get_csrf_token()} />
+    <meta :if={assigns[:current_human_account]} name="account-session" content="signed-in" />
     <meta :if={assigns[:session_refused]} name="session-refused" content="true" />
     <%!-- Where the site only reads, Sign in says sign-in opens later (app.ts). --%>
     <meta :if={Regents.read_only?()} name="sign-in" content="later" />

@@ -24,6 +24,7 @@ import {
   announceCsrfRotation,
   browserSessionMutations,
   clearLocalSession,
+  documentHasSignedInAccount,
   finishWalletSignOut,
   csrfToken,
   recoverOnce,
@@ -561,8 +562,7 @@ export function createProviderSessionReconciler({
   }
 }
 
-const showsSignedInAccount = () =>
-  document.querySelector("#account-control [data-account-target='profile']") !== null
+const showsSignedInAccount = () => documentHasSignedInAccount(document)
 
 const showsSignIn = () =>
   document.querySelector("#account-control [data-account-target='sign-in']") !== null

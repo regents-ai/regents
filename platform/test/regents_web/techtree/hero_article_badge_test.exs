@@ -65,4 +65,19 @@ defmodule RegentsWeb.Techtree.HeroArticleBadgeTest do
     refute source =~ ~s(patch="/admin/articles")
     refute source =~ "New Article →"
   end
+
+  test "anonymous requests omit the account-session signed-in marker while root layout emits it for authenticated sessions" do
+    conn =
+      Plug.Test.conn(:get, "/techtree")
+      |> Endpoint.call(Endpoint.init([]))
+
+    assert conn.status == 200
+    refute conn.resp_body =~ ~s(name="account-session")
+
+    root_source =
+      File.read!(Path.expand("../../../lib/regents_web/components/layouts/root.html.heex", __DIR__))
+
+    assert root_source =~
+             ~s(<meta :if={assigns[:current_human_account]} name="account-session" content="signed-in" />)
+  end
 end
