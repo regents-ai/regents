@@ -312,6 +312,14 @@ defmodule Regents.Autolaunch.Stocks.ReadWeeklyVolumeTest do
     assert {:error, {:rate_limited, remaining}} = Stock.gecko_get_for_page("/page-blocked")
     assert remaining > 0
     assert :counters.get(hits, 1) == hits_before_page
+
+    # Single-shot background reads (e.g. StockCandidate.ReadMarket) also short-circuit
+    # instead of sleeping through a multi-second 429 cooldown and tripping Oban.TimeoutError.
+    t1 = System.monotonic_time(:millisecond)
+    assert {:error, {:rate_limited, once_remaining}} = Stock.gecko_get_once("/bg-blocked")
+    assert once_remaining > 0
+    assert System.monotonic_time(:millisecond) - t1 < 200
+    assert :counters.get(hits, 1) == hits_before_page
   end
 
   test "MarketData Base venue reads honor shared GeckoTerminal cooldown without hammering" do

@@ -169,7 +169,7 @@ defmodule Regents.Autolaunch.Stocks.StockCandidate do
         max_attempts(1)
         on_error(:mark_tried)
         on_error_fails_job?(true)
-        timeout :timer.seconds(30)
+        timeout :timer.seconds(60)
         worker_module_name(__MODULE__.Workers.ReadMarket)
         scheduler_module_name(__MODULE__.Schedulers.ReadMarket)
       end

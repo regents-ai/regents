@@ -382,7 +382,15 @@ defmodule Regents.Autolaunch.Stocks.Stock do
     )
   end
 
-  def gecko_get_once(path), do: gecko_req(path, retry: false)
+  def gecko_get_once(path) do
+    case gecko_cooldown_remaining_ms() do
+      remaining when remaining > 0 ->
+        {:error, {:rate_limited, remaining}}
+
+      0 ->
+        gecko_req(path, retry: false)
+    end
+  end
 
   @doc """
   Non-blocking single GeckoTerminal read for interactive page caches.
