@@ -225,6 +225,7 @@
   <body class={[
     footer? && "regent-page-frame",
     workspace? && "workspace-page",
+    workspace? && assigns[:sidebar_collapsed] == true && "workspace-collapsed",
     harbour_sea? && "harbour-sea-page",
     showcase? && "sc-page"
   ]}>
@@ -246,6 +247,10 @@
         do: RegentsWeb.Account.MenuLive.for_page(@conn)}
     {RegentsWeb.SearchLive.dialog(@conn)}
     <Regent.Structure.confirm />
+    <RegentsWeb.Components.CookieConsent.banner
+      :if={!showcase?}
+      consent={assigns[:cookie_consent]}
+    />
     <.product_links :if={footer?} />
   </body>
 </html>

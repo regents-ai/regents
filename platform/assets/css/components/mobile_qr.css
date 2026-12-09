@@ -1,0 +1,265 @@
+/* Mobile QR sign-in & device-link panel on /account and the /qr-auth camera landing page.
+   100% design-system token pure; QR plate stays high-contrast white/charcoal in every theme. */
+.account-signed-out-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.mobile-qr {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.mobile-qr__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.mobile-qr__intro {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  flex: 1 1 16rem;
+}
+
+.mobile-qr__badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-link);
+}
+
+.mobile-qr__badge svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.mobile-qr__copy {
+  display: grid;
+  gap: 0.2rem;
+  min-inline-size: 0;
+}
+
+.mobile-qr__title {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+.mobile-qr__subtitle {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.mobile-qr__bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.mobile-qr__body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--hairline);
+}
+
+.mobile-qr__body[hidden] {
+  display: none;
+}
+
+.mobile-qr__stage {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+}
+
+.mobile-qr__plate {
+  display: grid;
+  place-items: center;
+  inline-size: 13.5rem;
+  block-size: 13.5rem;
+  max-inline-size: 100%;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--palette-white);
+  color: var(--palette-charcoal);
+  box-shadow: var(--shadow-sm);
+}
+
+.mobile-qr[data-state="expired"] .mobile-qr__plate,
+.mobile-qr[data-state="denied"] .mobile-qr__plate {
+  opacity: 0.45;
+}
+
+.mobile-qr__svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.mobile-qr__svg-bg {
+  fill: var(--palette-white);
+}
+
+.mobile-qr__svg-modules {
+  fill: var(--palette-charcoal);
+}
+
+.mobile-qr__placeholder {
+  padding: var(--space-2);
+  color: var(--palette-charcoal);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.mobile-qr__meta {
+  display: grid;
+  gap: 0.25rem;
+  text-align: center;
+  max-inline-size: 15rem;
+}
+
+.mobile-qr__status {
+  margin: 0;
+  color: var(--color-fg);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.mobile-qr[data-state="approved"] .mobile-qr__status {
+  color: var(--color-success);
+}
+
+.mobile-qr[data-state="error"] .mobile-qr__status,
+.mobile-qr[data-state="denied"] .mobile-qr__status,
+.mobile-qr[data-state="expired"] .mobile-qr__status {
+  color: var(--color-error);
+}
+
+.mobile-qr__timer {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mobile-qr__instructions {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.mobile-qr__steps {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  color: var(--color-fg);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.mobile-qr__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.mobile-qr__actions .rg-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.mobile-qr__actions .rg-icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.mobile-qr__hint {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: 0.8125rem;
+}
+
+.mobile-qr__hint a {
+  color: var(--color-fg);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* /qr-auth stock-camera fallback page */
+.mobile-qr-landing {
+  display: grid;
+  place-items: center;
+  padding: var(--space-5) var(--space-3);
+}
+
+.mobile-qr-landing__card {
+  display: grid;
+  gap: var(--space-3);
+  inline-size: min(32rem, 100%);
+  padding: var(--space-4);
+}
+
+.mobile-qr-landing__eyebrow {
+  margin: 0;
+  color: var(--color-link);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mobile-qr-landing__card h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  line-height: 1.15;
+}
+
+.mobile-qr-landing__copy {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.mobile-qr-landing__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+@media (max-width: 44rem) {
+  .mobile-qr__body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .mobile-qr__stage {
+    justify-items: start;
+  }
+
+  .mobile-qr__meta {
+    text-align: start;
+  }
+}

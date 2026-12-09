@@ -24,6 +24,7 @@ import {
   type PinnedSocket,
 } from "./auth_lazy"
 import {installAppSidebar} from "./app_sidebar"
+import {installCookieConsent} from "./cookie_consent"
 import {installImageFallbacks, sweepBrokenImages} from "./image_fallbacks"
 import {InfiniteScroll} from "./hooks/infinite_scroll"
 import {
@@ -52,6 +53,7 @@ import {PublicName} from "./hooks/public_name"
 import {SentList} from "./hooks/sent_list"
 import {mountSwarmVerifyPage, SwarmVerifyPlayground} from "./hooks/swarm_verify_playground"
 import {MenuAgents} from "./hooks/menu_agents"
+import {installMobileQr, MobileQrSignIn} from "./hooks/mobile_qr"
 import {ThemeSwitch} from "./hooks/theme_switch"
 import {Tour} from "./hooks/tour"
 import {ValueCard} from "./hooks/value_card"
@@ -109,6 +111,7 @@ const isStaticSharePage = document.documentElement.hasAttribute("data-techtree-s
 // First, so an error anywhere below is reported too (skipped on static error/share pages without a CSRF token).
 if (!isErrorPage && !isStaticSharePage) installVisitLog()
 installAppSidebar()
+installCookieConsent()
 installPublicHeader()
 installTechtreeShareDialogs()
 
@@ -258,6 +261,7 @@ const hooks = {
   MotionThread,
   MotionTravel,
   MenuAgents,
+  MobileQrSignIn,
   OnchainSteps,
   PaperPicks,
   AutolaunchDemo,
@@ -305,6 +309,18 @@ if (isErrorPage || isStaticSharePage) {
         if (fromEl.id === "activate-connection-options" || fromEl.hasAttribute("data-pb-open-kept")) {
           toEl.toggleAttribute("open", fromEl.hasAttribute("open"))
         }
+        // Keep the workspace sidebar's collapse/mobile drawer state across LiveView patches.
+        if (fromEl.id === "workspace-bar") {
+          for (const attr of ["data-collapsed", "data-mobile-open"]) {
+            const val = fromEl.getAttribute(attr)
+            if (val !== null) toEl.setAttribute(attr, val)
+          }
+        } else if (fromEl.id === "workspace-sidebar-toggle") {
+          for (const attr of ["aria-expanded", "aria-label"]) {
+            const val = fromEl.getAttribute(attr)
+            if (val !== null) toEl.setAttribute(attr, val)
+          }
+        }
       },
       onNodeAdded(node: Node) {
         if (node instanceof HTMLElement) sweepBrokenImages(node)
@@ -330,6 +346,7 @@ if (isErrorPage || isStaticSharePage) {
   else installAccountAuthLazyLoader()
   syncTheme()
   installThemeSwitchFallback()
+  installMobileQr()
   installPublicTools()
   installWebMcpReadiness()
   installProductWebMcpTools()

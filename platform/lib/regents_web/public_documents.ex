@@ -1606,7 +1606,7 @@ defmodule RegentsWeb.PublicDocuments do
     }
   end
 
-  @private_paths ~w(/account /auth /admin /oauth /pair /api/agent /api/agents /visit-log /keyfleet/activate /autolaunch/create /autolaunch/agent-business /patchbay/pair /techtree/account /autolaunch/portfolio)
+  @private_paths ~w(/account /auth /qr-auth /cookie-consent /admin /oauth /pair /api/agent /api/agents /visit-log /keyfleet/activate /autolaunch/create /autolaunch/agent-business /patchbay/pair /techtree/account /autolaunch/portfolio)
 
   def private_route?("/keyfleet/personal/" <> _rest), do: true
 

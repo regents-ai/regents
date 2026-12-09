@@ -20,7 +20,13 @@ defmodule RegentsWeb.Plugs.Theme do
   @impl Plug
   def call(conn, _opts) do
     conn = fetch_cookies(conn)
-    assign(conn, :theme, theme(conn.req_cookies[@cookie]))
+
+    theme =
+      if conn.req_cookies["regent_cookie_consent"] == "rejected",
+        do: nil,
+        else: theme(conn.req_cookies[@cookie])
+
+    assign(conn, :theme, theme)
   end
 
   defp theme(value) when value in ["light", "dark"], do: value

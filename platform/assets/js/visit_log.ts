@@ -5,6 +5,8 @@
 // path, which names the product they belong to. Nothing else about the page is
 // sent: an error is named by its page alone, never its message.
 
+import {readCookieConsent} from "./cookie_consent"
+
 export type VisitLine =
   | {name: "page.error"; where: string; outcome: "error" | "unhandledrejection"}
   | {name: "tool.unsent"; where: string; outcome: "unreachable" | "outcome_unknown"}
@@ -22,6 +24,7 @@ export function visitId(): string | undefined {
 }
 
 export function report(line: VisitLine): void {
+  if (readCookieConsent() === "rejected") return
   if (waiting.length >= most) return
   waiting.push(line)
   timer ??= window.setTimeout(send, 5000)
@@ -30,6 +33,10 @@ export function report(line: VisitLine): void {
 function send(): void {
   window.clearTimeout(timer)
   timer = undefined
+  if (readCookieConsent() === "rejected") {
+    waiting.length = 0
+    return
+  }
   if (!waiting.length) return
   const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? ""
   if (!csrf) return

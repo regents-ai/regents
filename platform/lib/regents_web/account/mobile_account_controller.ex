@@ -150,7 +150,10 @@ defmodule RegentsWeb.Account.MobileAccountController do
            actor: human
          ) do
       {:ok, updated} ->
-        json(conn, %{challenge: MobileQrChallenge.present(updated)})
+        json(conn, %{
+          challenge: MobileQrChallenge.present(updated),
+          linkedDevice: linked_device_payload(updated)
+        })
 
       {:error, %Ash.Error.Invalid{errors: errors}} ->
         classify_confirm_error(conn, errors)
@@ -162,6 +165,25 @@ defmodule RegentsWeb.Account.MobileAccountController do
         error(conn, "qr_auth_unavailable")
     end
   end
+
+  defp linked_device_payload(%MobileQrChallenge{status: :approved} = challenge) do
+    now_iso =
+      if challenge.approved_at,
+        do: DateTime.to_iso8601(challenge.approved_at),
+        else: DateTime.to_iso8601(DateTime.utc_now())
+
+    %{
+      id: "dev_" <> challenge.challenge_id,
+      name:
+        challenge.device_name ||
+          if(challenge.target == :cloak_mac, do: "Cloak on Mac", else: "regents.sh Web"),
+      kind: if(challenge.target == :cloak_mac, do: "cloak_mac", else: "web"),
+      lastSeenAt: now_iso,
+      pairedAt: now_iso
+    }
+  end
+
+  defp linked_device_payload(_challenge), do: nil
 
   defp classify_confirm_error(conn, errors) do
     messages = Enum.map(errors, &Map.get(&1, :message))
@@ -187,7 +209,7 @@ defmodule RegentsWeb.Account.MobileAccountController do
       |> put_resp_header("cache-control", "private, no-store")
       |> put_resp_header("vary", "Authorization, Privy-Id-Token")
 
-    case PrivyPair.verify(conn) do
+    case verify_mobile_auth(conn) do
       {:ok, session} ->
         case resolve_human(session.privy_user_id) do
           {:ok, %Human{} = human} -> fun.(conn, human)
@@ -200,6 +222,43 @@ defmodule RegentsWeb.Account.MobileAccountController do
 
       {:error, :unauthenticated} ->
         error(conn, "authentication_required")
+    end
+  end
+
+  # Supports both paired Privy headers (Authorization + Privy-Id-Token) and mobile
+  # Bearer-only Privy access tokens sent by the Regents iOS and Android apps.
+  defp verify_mobile_auth(conn) do
+    case get_req_header(conn, "privy-id-token") do
+      [_ | _] -> PrivyPair.verify(conn)
+      [] -> verify_bearer_access_token(conn)
+    end
+  end
+
+  defp verify_bearer_access_token(conn) do
+    privy_opts = Application.get_env(:regents, :privy, [])
+
+    with ["Bearer " <> access] <- get_req_header(conn, "authorization"),
+         true <- byte_size(access) in 1..32_768,
+         true <-
+           is_binary(privy_opts[:app_id]) and privy_opts[:app_id] != "" and
+             is_binary(privy_opts[:verification_key]) and privy_opts[:verification_key] != "",
+         {:ok, verified} <- RegentPrivy.verify_token(access, privy_opts),
+         true <- get_req_header(conn, "x-privy-user-id") in [[], [verified.privy_user_id]] do
+      {:ok, verified}
+    else
+      false ->
+        if is_binary(privy_opts[:app_id]) and privy_opts[:app_id] != "" and
+             is_binary(privy_opts[:verification_key]) and privy_opts[:verification_key] != "" do
+          {:error, :unauthenticated}
+        else
+          {:error, :unconfigured}
+        end
+
+      {:error, :invalid_verification_key} ->
+        {:error, :unconfigured}
+
+      _ ->
+        {:error, :unauthenticated}
     end
   end
 

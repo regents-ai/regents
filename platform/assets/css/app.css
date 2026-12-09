@@ -6,6 +6,8 @@
 @import "./tokens/root.css";
 @import "./components/shell.css";
 @import "./components/app_sidebar.css";
+@import "./components/cookie_consent.css";
+@import "./components/mobile_qr.css";
 @import "./components/workspace_search.css";
 @import "./components/theme_switch.css";
 @import "./components/page_head.css";
@@ -294,10 +296,21 @@ input:is([type="checkbox"], [type="radio"], [type="range"], [type="color"], [typ
 }
 /* The two legal documents stay together, apart from the rest by a hairline where
    they share its line and on a line of their own on a phone. */
-.regent-footer__legal { display: flex; column-gap: var(--space-3); }
-.regent-footer :is(a, .regent-footer__guide) { transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+.regent-footer__legal { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-3); }
+.regent-footer__cookie-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.regent-footer :is(a, .regent-footer__guide, .regent-footer__cookie-btn) { transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) {
-  :where(.regent-footer :is(a, .regent-footer__guide)):hover { color: var(--color-fg); }
+  :where(.regent-footer :is(a, .regent-footer__guide, .regent-footer__cookie-btn)):hover { color: var(--color-fg); }
   :where(.regent-footer__social > a):hover { background: var(--color-surface-hover); }
 }
 @media (min-width: 48rem) {

@@ -209,19 +209,20 @@ defmodule RegentsWeb.VisitLog do
   def call(conn, _opts) do
     conn = fetch_cookies(conn)
     gpc = gpc?(conn)
+    opted_out = gpc or cookie_rejected?(conn)
     {surface, client} = surface(conn)
-    {conn, visit} = if gpc, do: {forget(conn), nil}, else: visit(conn, surface)
+    {conn, visit} = if opted_out, do: {forget(conn), nil}, else: visit(conn, surface)
     # Only a browser sends Global Privacy Control, so its API calls are its page's own.
-    surface = if surface == "agent_http" and (visit || gpc), do: "page", else: surface
+    surface = if surface == "agent_http" and (visit || opted_out), do: "page", else: surface
     product = Regents.Products.for_path(conn.request_path)
     unless monitor_probe?(conn), do: Regents.ProductActivity.touch_path(conn.request_path)
     Logger.metadata(visit: visit, surface: surface, product: product)
-    Process.put(@gpc, gpc)
+    Process.put(@gpc, opted_out)
 
     conn
     |> assign(:visit, visit)
     |> assign(:product, product)
-    |> assign(:gpc, gpc)
+    |> assign(:gpc, opted_out)
     |> put_private(:visit_log_client, client)
     |> put_private(:visit_log_caller, caller(conn, surface))
   end
@@ -279,6 +280,10 @@ defmodule RegentsWeb.VisitLog do
 
   @doc "Whether the browser sent Global Privacy Control: no visit, cookie, `arrival` or `step` line for it."
   def gpc?(conn), do: get_req_header(conn, "sec-gpc") == ["1"]
+
+  @doc "Whether the visitor rejected optional cookies via the consent prompt."
+  def cookie_rejected?(%Plug.Conn{cookies: %{"regent_cookie_consent" => "rejected"}}), do: true
+  def cookie_rejected?(_conn), do: false
 
   # A browser that now asks not to be tracked loses the visit it was given before.
   defp forget(%Plug.Conn{cookies: %{@cookie => _visit}} = conn),

@@ -15,6 +15,7 @@
     "@solana/kit": "8.6.0",
     "@vgpu/wgsl": "0.6.0",
     "animejs": "5.0.0",
+    "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "vgpu": "0.6.0",

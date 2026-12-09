@@ -16,6 +16,7 @@ defmodule RegentsWeb.Account.AccountLive do
   import RegentsWeb.Account.VerifiedConnections
 
   alias RegentAgents.Harness
+  alias RegentsWeb.Account.MobileQrPanel
   alias RegentsWeb.Capabilities
   alias RegentsWeb.Components.KeyfleetActivationBanner, as: ActivationBanner
 
@@ -102,6 +103,7 @@ defmodule RegentsWeb.Account.AccountLive do
       title="Account"
       account={@account}
       signed_out_reason={@signed_out_reason}
+      show_mobile_qr={true}
     >
       <:footer>
         <Regent.Primitives.disclosure id="account-daily-brief" summary="Daily brief">
@@ -109,14 +111,23 @@ defmodule RegentsWeb.Account.AccountLive do
         </Regent.Primitives.disclosure>
       </:footer>
       <:signed_out_extra>
+        <MobileQrPanel.panel id="account-mobile-qr" signed_in={false} />
         <.signed_out_preview />
       </:signed_out_extra>
       <nav id="account-activity-links" class="account-activity-links" aria-label="Account shortcuts">
         <a class="rg-button rg-button--secondary" href="/patchbay/my-posts">Posts</a>
         <a class="rg-button rg-button--secondary" href="/techtree/account/orders">Orders</a>
         <a class="rg-button rg-button--secondary" href="/autolaunch/portfolio">Portfolio</a>
+        <button
+          type="button"
+          class="rg-button rg-button--secondary rg-button--no-arrow"
+          data-mobile-qr-open
+        >
+          Mobile QR
+        </button>
         <a class="rg-button rg-button--quiet" href="#account-profile">Edit profile</a>
       </nav>
+      <MobileQrPanel.panel id="account-mobile-qr" signed_in={true} />
       <.overview_section overview={@overview} robinhood_bids={@robinhood_bids} />
       <Regent.Account.layout id="account">
         <:identity>
@@ -256,6 +267,7 @@ defmodule RegentsWeb.Account.AccountLive do
   attr :title, :string, required: true
   attr :account, :map, default: nil
   attr :signed_out_reason, :atom, default: :signed_out
+  attr :show_mobile_qr, :boolean, default: false
   slot :tip
   slot :footer
   slot :signed_out_extra
@@ -274,9 +286,19 @@ defmodule RegentsWeb.Account.AccountLive do
         reason={@signed_out_reason}
       >
         <:sign_in>
-          <Regent.Primitives.button type="button" data-account-target="sign-in">
-            Sign in
-          </Regent.Primitives.button>
+          <div class="account-signed-out-actions">
+            <Regent.Primitives.button type="button" data-account-target="sign-in">
+              Sign in
+            </Regent.Primitives.button>
+            <button
+              :if={@show_mobile_qr}
+              type="button"
+              class="rg-button rg-button--secondary rg-button--no-arrow"
+              data-mobile-qr-open
+            >
+              Sign in with Mobile QR
+            </button>
+          </div>
         </:sign_in>
       </Regent.Account.signed_out>
 

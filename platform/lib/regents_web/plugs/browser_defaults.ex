@@ -13,7 +13,7 @@ defmodule RegentsWeb.Plugs.BrowserDefaults do
   import Plug.Conn
 
   alias RegentsWeb.Account.PrivySessionController
-  alias RegentsWeb.Plugs.{LaunchGate, RequireArticleAdmin, Theme}
+  alias RegentsWeb.Plugs.{BrowserPreferences, LaunchGate, RequireArticleAdmin, Theme}
 
   @impl Plug
   def init(opts), do: Keyword.fetch!(opts, :product)
@@ -26,6 +26,7 @@ defmodule RegentsWeb.Plugs.BrowserDefaults do
     |> fetch_live_flash([])
     |> run_if_open(&RequireArticleAdmin.call(&1, []))
     |> run_if_open(&Theme.call(&1, []))
+    |> run_if_open(&BrowserPreferences.call(&1, []))
     |> run_if_open(&put_root_layout(&1, html: {RegentsWeb.Layouts, :root}))
     |> run_if_open(&assign(&1, :site_product, product))
     |> run_if_open(&assign(&1, :current_path, &1.request_path))

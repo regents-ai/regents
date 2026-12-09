@@ -351,17 +351,29 @@ defmodule Regents.Account.Accounts do
   ])
 
   delegate_interface(Regents.Account.Accounts.MobileQrChallenge, [
+    {:can_claim_mobile_qr_challenge, 2..4},
+    {:can_claim_mobile_qr_challenge?, 2..4},
     {:can_confirm_mobile_qr_challenge, 4..6},
     {:can_confirm_mobile_qr_challenge?, 4..6},
     {:can_get_mobile_qr_challenge, 2..4},
     {:can_get_mobile_qr_challenge?, 2..4},
+    {:can_get_mobile_qr_challenge_for_system, 2..4},
+    {:can_get_mobile_qr_challenge_for_system?, 2..4},
     {:can_issue_mobile_qr_challenge, 3..5},
     {:can_issue_mobile_qr_challenge?, 3..5},
+    {:can_issue_web_mobile_qr_challenge, 3..5},
+    {:can_issue_web_mobile_qr_challenge?, 3..5},
+    {:claim_mobile_qr_challenge, 1..3},
+    {:claim_mobile_qr_challenge!, 1..3},
     {:confirm_mobile_qr_challenge, 3..5},
     {:confirm_mobile_qr_challenge!, 3..5},
     {:get_mobile_qr_challenge, 1..3},
     {:get_mobile_qr_challenge!, 1..3},
+    {:get_mobile_qr_challenge_for_system, 1..3},
+    {:get_mobile_qr_challenge_for_system!, 1..3},
     {:issue_mobile_qr_challenge, 2..4},
-    {:issue_mobile_qr_challenge!, 2..4}
+    {:issue_mobile_qr_challenge!, 2..4},
+    {:issue_web_mobile_qr_challenge, 2..4},
+    {:issue_web_mobile_qr_challenge!, 2..4}
   ])
 end

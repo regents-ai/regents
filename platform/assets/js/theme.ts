@@ -9,6 +9,8 @@
  * while nothing is chosen.
  */
 
+import {optionalCookiesAllowed} from "./cookie_consent"
+
 export type Theme = "light" | "dark"
 
 export const THEME_COOKIE = "regent_theme"
@@ -18,6 +20,7 @@ const deviceLight = "(prefers-color-scheme: light)"
 
 /** The theme the visitor chose, from cookie or localStorage; none until they choose. */
 export function chosenTheme(): Theme | undefined {
+  if (!optionalCookiesAllowed()) return undefined
   const prefix = `${THEME_COOKIE}=`
   const cookieValue = document.cookie
     .split("; ")
@@ -44,6 +47,7 @@ export function showingTheme(): Theme {
 }
 
 function writeCookie(theme: Theme): void {
+  if (!optionalCookiesAllowed()) return
   const secure = window.location.protocol === "https:" ? "; Secure" : ""
   document.cookie = `${THEME_COOKIE}=${theme}; Path=/; Max-Age=${themeMaxAge}; SameSite=Lax${secure}`
 }
@@ -82,13 +86,18 @@ export function syncTheme(): void {
 
 /** Saves the visitor's choice for every later page and shows it on this one. */
 export function chooseTheme(theme: Theme): void {
-  writeCookie(theme)
-  try {
-    window.localStorage.setItem(THEME_COOKIE, theme)
-  } catch {
-    // Storage may be unavailable in restricted contexts.
+  if (optionalCookiesAllowed()) {
+    writeCookie(theme)
+    try {
+      window.localStorage.setItem(THEME_COOKIE, theme)
+    } catch {
+      // Storage may be unavailable in restricted contexts.
+    }
+    syncTheme()
+  } else {
+    document.documentElement.dataset.theme = theme
+    document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", theme)
   }
-  syncTheme()
 }
 
 /**

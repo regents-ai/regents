@@ -47,6 +47,9 @@ defmodule RegentsWeb.Components.SiteFooter do
         <span class="regent-footer__legal">
           <a href={@prefix <> "/privacy"}>Privacy policy</a>
           <a href={@prefix <> "/terms"}>Terms of use</a>
+          <button type="button" class="regent-footer__cookie-btn" data-cookie-consent-open>
+            Cookies
+          </button>
         </span>
       </nav>
       <p class="regent-footer__copyright">© 2026 Regents Labs</p>

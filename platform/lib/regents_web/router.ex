@@ -119,6 +119,7 @@ defmodule RegentsWeb.Router do
     plug :fetch_live_flash
     plug RegentsWeb.Plugs.RequireArticleAdmin
     plug RegentsWeb.Plugs.Theme
+    plug RegentsWeb.Plugs.BrowserPreferences
     plug :put_root_layout, html: {RegentsWeb.Layouts, :root}
     plug :put_product, "patchbay"
     plug :put_current_path
@@ -204,6 +205,7 @@ defmodule RegentsWeb.Router do
     # Read only, for the Agent Message form a page may hold (`AgentMessage`).
     plug :enforce_session_authority
     plug RegentsWeb.Plugs.Theme
+    plug RegentsWeb.Plugs.BrowserPreferences
     plug :put_root_layout, html: {RegentsWeb.Layouts, :root}
     plug :put_product, "regents"
     plug :protect_from_forgery
@@ -241,6 +243,7 @@ defmodule RegentsWeb.Router do
   pipeline :admin_page do
     plug :fetch_live_flash
     plug RegentsWeb.Plugs.Theme
+    plug RegentsWeb.Plugs.BrowserPreferences
     plug :put_root_layout, html: {RegentsWeb.Layouts, :root}
     plug :put_product, "regents"
   end
@@ -561,6 +564,7 @@ defmodule RegentsWeb.Router do
       plug :enforce_session_authority
       plug :fetch_live_flash
       plug RegentsWeb.Plugs.Theme
+      plug RegentsWeb.Plugs.BrowserPreferences
       plug :put_root_layout, html: {RegentsWeb.Layouts, :root}
       plug :put_product, "regents"
       plug :protect_from_forgery
@@ -757,6 +761,7 @@ defmodule RegentsWeb.Router do
         :show_challenge
 
     post "/mobile/qr-auth/confirm", RegentsWeb.Account.MobileAccountController, :confirm_challenge
+    post "/mobile/qr-auth/approve", RegentsWeb.Account.MobileAccountController, :confirm_challenge
   end
 
   # The person's own shared profile (RegentIdentity.HTTP), for its owner.
@@ -1148,6 +1153,7 @@ defmodule RegentsWeb.Router do
 
     get "/privacy", LegalController, :privacy
     get "/terms", LegalController, :terms
+    get "/qr-auth", Account.MobileQrController, :landing
     get "/paper-pro-daily/map.md", PaperPageController, :show
 
     post "/visit-log", VisitLogController, :create, log: false
@@ -1190,6 +1196,12 @@ defmodule RegentsWeb.Router do
     end
   end
 
+  scope "/", RegentsWeb do
+    pipe_through [:api, :human_api]
+
+    post "/cookie-consent", CookieConsentController, :create, log: false
+  end
+
   # Sign-in's own addresses. The read-only refusal comes first, so it answers
   # before the forms token is checked.
   scope "/auth", RegentsWeb.Account do
@@ -1200,6 +1212,14 @@ defmodule RegentsWeb.Router do
     post "/privy/session", PrivySessionController, :create
     get "/session", PrivySessionController, :show
     delete "/privy/session", PrivySessionController, :delete
+  end
+
+  scope "/auth/mobile-qr", RegentsWeb.Account do
+    pipe_through [:read_only, :api, :human_api]
+
+    post "/challenges", MobileQrController, :create
+    get "/challenges/:challenge_id", MobileQrController, :show
+    post "/complete", MobileQrController, :complete
   end
 
   # Permanent redirects from retired legacy Techtree paths under `/techtree/*`.

@@ -18,6 +18,18 @@ declare module "phoenix-colocated/regents" {
 
 declare module "*.css"
 
+declare module "qrcode" {
+  export function create(
+    text: string,
+    options?: {errorCorrectionLevel?: "L" | "M" | "Q" | "H"},
+  ): {
+    modules: {
+      size: number
+      get(row: number, col: number): number
+    }
+  }
+}
+
 interface Window {
   liveSocket: import("phoenix_live_view").LiveSocket
 }
