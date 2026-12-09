@@ -15,7 +15,9 @@ defmodule RegentsWeb.SocialShareCardsTest do
       cases = [
         {"/", "/images/share/home", {1200, 630}},
         {"/cloak", "/images/share/cloak", {1200, 630}},
-        {"/cloak/download", "/images/share/cloak", {1200, 630}},
+        {"/cloak/download", "/images/share/cloak-download", {1200, 630}},
+        {"/cloak/download/mac", "/images/share/cloak-download", {1200, 630}},
+        {"/cloak/install", "/images/share/cloak-download", {1200, 630}},
         {"/docs/cloak/reference", "/images/share/cloak", {1200, 630}},
         {"/changelog/cloak", "/images/share/cloak", {1200, 630}},
         {"/ios", "/images/share/ios", {1200, 630}},
@@ -56,6 +58,10 @@ defmodule RegentsWeb.SocialShareCardsTest do
                "route #{path} got #{meta.share_image.url}"
 
         refute meta.share_image.url =~ "/mark", "route #{path} fell back to /mark.png"
+
+        refute meta.share_image.url =~ "?vsn=",
+               "route #{path} should use clean query-free PNG URL"
+
         assert meta.share_image.size == expected_size, "route #{path} wrong size"
         assert is_binary(meta.share_image.alt) and byte_size(meta.share_image.alt) > 10
 
@@ -64,6 +70,8 @@ defmodule RegentsWeb.SocialShareCardsTest do
         assert File.exists?(Path.join(@static_dir, static_rel)),
                "missing static file #{static_rel}"
       end
+
+      assert PublicDocuments.robots_txt() =~ "User-agent: Twitterbot"
     end
 
     test "Paper Pro Daily feed, map, topic-filtered map, and individual paper share cards render valid 1200x630 PNGs" do

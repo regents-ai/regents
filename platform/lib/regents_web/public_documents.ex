@@ -137,7 +137,7 @@ defmodule RegentsWeb.PublicDocuments do
        "Free, open-source (MIT) macOS, Windows, and Linux app for offline models on Apple silicon and GPU/RAM rigs, private cloud AI (NEAR AI E2EE v4 TEE, Venice, Boundless, Surplus, zkAPI over Tor), private crypto money (RAILGUN, Privacy Pools v2, zkAPI, Base x402, Tempo MPP, LeanSPHINCS Frames), and idle compute earning (Darkbloom & Antseed)."},
     "/cloak/download" =>
       {"Cloak · Download",
-       "Download Regents Cloak for macOS, Windows (Beta), Linux (Beta), iOS, Android (Beta), and CLI. Free, open-source coding-agent firewall & private AI."},
+       "Download Regents Cloak for macOS (Apple silicon), Windows, Linux, iOS, Android, and Homebrew. Free, open-source (MIT) offline local AI, secret firewall, and Local Work."},
     "/cloak/download/mac" =>
       {"Cloak · Download Mac",
        "Your download of Regents Cloak for Apple silicon Mac is starting. Drag Cloak to Applications and find it in the menu bar."},
@@ -903,7 +903,21 @@ defmodule RegentsWeb.PublicDocuments do
 
   defp share_image("/paper-pro-daily" = path), do: paper_share_image(path)
   defp share_image("/paper-pro-daily/map" = path), do: paper_share_image(path)
-  defp share_image(path), do: url(RegentsWeb.Endpoint.static_path(static_share_image(path)))
+
+  defp share_image(path) do
+    path
+    |> static_share_image()
+    |> RegentsWeb.Endpoint.static_path()
+    |> strip_vsn_query()
+    |> url()
+  end
+
+  defp strip_vsn_query(path) do
+    case String.split(path, "?", parts: 2) do
+      [clean, "vsn=" <> _] -> clean
+      _ -> path
+    end
+  end
 
   # The address names the build, so a new picture reaches anyone holding the last one.
   defp paper_share_image(path) do
@@ -911,6 +925,8 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   defp static_share_image("/literature"), do: "/images/literature/share.png"
+  defp static_share_image("/cloak/download" <> _), do: "/images/share/cloak-download.png"
+  defp static_share_image("/cloak/install"), do: "/images/share/cloak-download.png"
   defp static_share_image("/cloak" <> _), do: "/images/share/cloak.png"
   defp static_share_image("/docs/cloak" <> _), do: "/images/share/cloak.png"
   defp static_share_image("/changelog/cloak"), do: "/images/share/cloak.png"
@@ -948,6 +964,12 @@ defmodule RegentsWeb.PublicDocuments do
   defp share_image_alt("/literature"),
     do:
       "Hope for people, hope for machines: science-fiction book covers placed on a chart of how hopeful each is for humanity and for AI"
+
+  defp share_image_alt("/cloak/download" <> _),
+    do:
+      "Download Regents Cloak for macOS (Apple silicon), Windows, Linux, iOS, Android, and Homebrew — free, open-source MIT local AI and secret firewall"
+
+  defp share_image_alt("/cloak/install"), do: share_image_alt("/cloak/download")
 
   defp share_image_alt("/cloak" <> _),
     do:
@@ -1595,6 +1617,7 @@ defmodule RegentsWeb.PublicDocuments do
   @doc "Crawler policy for `/robots.txt`, explicitly welcoming search and AI assistants on public pages."
   def robots_txt do
     """
+    User-agent: Twitterbot
     User-agent: OAI-SearchBot
     User-agent: ChatGPT-User
     User-agent: GPTBot

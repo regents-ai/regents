@@ -61,6 +61,18 @@
       service_description={~p"/openapi.json"}
       structured_data={structured_data}
     />
+    <meta property="og:image:secure_url" content={share_image.url} />
+    <meta
+      property="og:image:type"
+      content={
+        cond do
+          String.contains?(share_image.url, [".jpg", ".jpeg"]) -> "image/jpeg"
+          String.contains?(share_image.url, ".webp") -> "image/webp"
+          String.contains?(share_image.url, ".gif") -> "image/gif"
+          true -> "image/png"
+        end
+      }
+    />
     <link
       :if={markdown_href}
       rel="alternate"

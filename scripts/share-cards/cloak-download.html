@@ -1,0 +1,395 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: "Geist"; src: url("../../platform/priv/static/fonts/cloak/Geist-Regular.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Geist"; src: url("../../platform/priv/static/fonts/cloak/Geist-SemiBold.woff2") format("woff2"); font-weight: 600; }
+@font-face { font-family: "Geist Mono"; src: url("../../platform/priv/static/fonts/regent-ui/GeistMono-Regular.woff2") format("woff2"), url("/Users/sean/Documents/regent/repos/regents/platform/priv/static/fonts/regent-ui/GeistMono-Regular.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Geist Mono"; src: url("../../platform/priv/static/fonts/regent-ui/GeistMono-SemiBold.woff2") format("woff2"), url("/Users/sean/Documents/regent/repos/regents/platform/priv/static/fonts/regent-ui/GeistMono-SemiBold.woff2") format("woff2"); font-weight: 600; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1200px; height: 630px; overflow: hidden; }
+body {
+  position: relative;
+  background: #07080B;
+  color: #F4F5F8;
+  font-family: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,0.032) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.glow-left {
+  position: absolute;
+  left: -60px;
+  top: 40px;
+  width: 640px;
+  height: 540px;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.16) 0%, rgba(99, 102, 241, 0.04) 45%, transparent 72%);
+}
+
+.glow-right {
+  position: absolute;
+  right: -30px;
+  top: 40px;
+  width: 660px;
+  height: 560px;
+  background: radial-gradient(circle, rgba(34, 197, 94, 0.13) 0%, rgba(139, 92, 246, 0.09) 42%, transparent 72%);
+}
+
+.frame {
+  position: absolute;
+  inset: 22px;
+  border: 1px solid rgba(255,255,255,0.095);
+  border-radius: 22px;
+}
+
+.layout {
+  position: absolute;
+  inset: 22px;
+  padding: 46px 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 44px;
+}
+
+.left {
+  width: 500px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.logo-wrap {
+  width: 68px;
+  height: 68px;
+  border-radius: 17px;
+  background: #0B0D12;
+  border: 1px solid rgba(255,255,255,0.18);
+  box-shadow: 0 14px 36px rgba(0,0,0,0.65), 0 1px 0 rgba(255,255,255,0.16) inset;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.logo-wrap img {
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+  display: block;
+}
+
+.brand-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.url-hero {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 17px;
+  letter-spacing: -0.015em;
+  color: rgba(255,255,255,0.56);
+  white-space: nowrap;
+}
+.url-hero strong {
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+.pill-oss {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #86EFAC;
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22C55E;
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.75);
+}
+
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.headline {
+  font-size: 66px;
+  font-weight: 600;
+  line-height: 0.98;
+  letter-spacing: -0.042em;
+  color: #FFFFFF;
+}
+
+.subhead {
+  font-size: 19.5px;
+  line-height: 1.42;
+  letter-spacing: -0.01em;
+  color: rgba(244, 245, 248, 0.74);
+  max-width: 472px;
+}
+
+.trust-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 13px;
+  color: rgba(244, 245, 248, 0.68);
+  white-space: nowrap;
+}
+.trust-strip .sep {
+  color: rgba(255,255,255,0.26);
+}
+
+.right {
+  width: 502px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.panel {
+  width: 502px;
+  background: linear-gradient(180deg, rgba(25, 28, 37, 0.96) 0%, rgba(14, 16, 22, 0.98) 100%);
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 22px;
+  padding: 24px 24px 22px;
+  box-shadow: 0 28px 72px rgba(0,0,0,0.75), 0 1px 0 rgba(255,255,255,0.14) inset;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+
+.panel-kicker {
+  font-family: "Geist Mono", "SF Mono", ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(244, 245, 248, 0.56);
+  white-space: nowrap;
+}
+
+.panel-badge {
+  font-family: "Geist Mono", "SF Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #C4B5FD;
+  background: rgba(139, 92, 246, 0.16);
+  border: 1px solid rgba(167, 139, 250, 0.34);
+  padding: 4px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.primary-tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.18) 0%, rgba(34, 197, 94, 0.10) 100%);
+  border: 1px solid rgba(165, 180, 252, 0.30);
+}
+
+.tile-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.tile-sub {
+  margin-top: 4px;
+  font-family: "Geist Mono", "SF Mono", ui-monospace, monospace;
+  font-size: 12px;
+  color: rgba(244, 245, 248, 0.72);
+  white-space: nowrap;
+}
+
+.dl-pill {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #052E16;
+  background: #4ADE80;
+  padding: 7px 13px;
+  border-radius: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.platform-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.plat {
+  padding: 13px 15px;
+  border-radius: 13px;
+  background: rgba(255,255,255,0.038);
+  border: 1px solid rgba(255,255,255,0.09);
+}
+
+.plat-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #FFFFFF;
+  letter-spacing: -0.015em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.plat-tag {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  color: rgba(244, 245, 248, 0.56);
+  background: rgba(255,255,255,0.06);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.plat-detail {
+  margin-top: 4px;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 12px;
+  color: rgba(244, 245, 248, 0.62);
+}
+
+.brew-bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 15px;
+  border-radius: 12px;
+  background: #08090D;
+  border: 1px solid rgba(255,255,255,0.11);
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 13.5px;
+  color: #E2E8F0;
+  white-space: nowrap;
+}
+.brew-bar .prompt {
+  color: #4ADE80;
+  font-weight: 600;
+}
+.brew-bar .cmd {
+  color: #FFFFFF;
+}
+</style>
+</head>
+<body>
+  <div class="grid"></div>
+  <div class="glow-left"></div>
+  <div class="glow-right"></div>
+  <div class="frame"></div>
+
+  <div class="layout">
+    <div class="left">
+      <div class="brand">
+        <div class="logo-wrap">
+          <img id="icon" src="../../platform/priv/static/images/cloak/icon.png" alt="Cloak icon">
+        </div>
+        <div class="brand-meta">
+          <div class="url-hero">regents.sh/<strong>cloak/download</strong></div>
+          <div class="pill-oss"><span class="dot"></span><span>FREE · MIT OPEN SOURCE</span></div>
+        </div>
+      </div>
+
+      <div class="hero-copy">
+        <div class="headline">Download<br>Regents Cloak</div>
+        <div class="subhead">Offline local AI, coding-agent secret firewall, private crypto rails, and Local Work — in one native app.</div>
+      </div>
+
+      <div class="trust-strip">
+        <span class="dot"></span>
+        <span>Apple Notarized</span>
+        <span class="sep">·</span>
+        <span>SHA-256 Verified</span>
+        <span class="sep">·</span>
+        <span>Zero Telemetry</span>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-kicker">All Platforms</span>
+          <span class="panel-badge">Desktop + Mobile</span>
+        </div>
+
+        <div class="primary-tile">
+          <div>
+            <div class="tile-title">macOS · Apple Silicon</div>
+            <div class="tile-sub">Signed DMG · macOS 26+ · Auto-updates</div>
+          </div>
+          <div class="dl-pill">Download DMG</div>
+        </div>
+
+        <div class="platform-grid">
+          <div class="plat">
+            <div class="plat-name"><span>Windows</span><span class="plat-tag">Beta</span></div>
+            <div class="plat-detail">x64 · .exe &amp; .msi</div>
+          </div>
+          <div class="plat">
+            <div class="plat-name"><span>Linux</span><span class="plat-tag">Beta</span></div>
+            <div class="plat-detail">.deb · .rpm · AppImage</div>
+          </div>
+          <div class="plat">
+            <div class="plat-name"><span>iOS</span><span class="plat-tag">TestFlight</span></div>
+            <div class="plat-detail">iPhone 18+ Companion</div>
+          </div>
+          <div class="plat">
+            <div class="plat-name"><span>Android</span><span class="plat-tag">Direct APK</span></div>
+            <div class="plat-detail">Signed arm64 · LiteRT</div>
+          </div>
+        </div>
+
+        <div class="brew-bar">
+          <span class="prompt">$</span>
+          <span class="cmd">brew install --cask regents-ai/tap/regents-cloak</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
