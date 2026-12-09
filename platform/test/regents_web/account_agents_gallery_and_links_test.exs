@@ -176,7 +176,7 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       assert html =~ "Classic #1"
     end
 
-    test "homepage hero uses updated headline, lede without revenue-split text, and links Connect an Agent to /start" do
+    test "homepage hero uses updated headline, lede without revenue-split text, and opens the Context for your Agent modal" do
       {:ok, socket} = HomeLive.mount(%{}, %{}, %Phoenix.LiveView.Socket{})
       html = render_component(&HomeLive.render/1, socket.assigns)
 
@@ -192,7 +192,39 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       assert html =~ ~s(href="/techtree">Explore Techtree</a>)
       refute html =~ "All revenue splits to $REGENT stakers."
       refute html =~ ">Agent-native<"
-      assert html =~ ~s(href="/start">Connect an Agent</a>)
+
+      doc = Floki.parse_fragment!(html)
+
+      hero_note = Floki.find(doc, "#home-hero .hero__note")
+      assert Floki.text(hero_note) |> String.trim() == "Context for your Agent"
+      assert Floki.find(hero_note, "a") == []
+
+      trigger =
+        Floki.find(
+          hero_note,
+          "button.hero__note-link[data-window-open][aria-controls='agent-context']"
+        )
+
+      assert length(trigger) == 1
+
+      dialog = Floki.find(doc, "dialog#agent-context.window")
+      assert length(dialog) == 1
+      assert Floki.find(dialog, "a") == []
+      assert length(Floki.find(dialog, "button[data-copy-from='agent-context-code']")) == 1
+
+      context_text = dialog |> Floki.find("code#agent-context-code") |> Floki.text()
+      assert context_text =~ "/llms.txt"
+      assert context_text =~ "/docs/llms.txt"
+      assert context_text =~ "/mcp/docs"
+      assert context_text =~ "/cloak/download"
+      assert context_text =~ "Privy"
+      assert context_text =~ "/account/agents"
+      assert context_text =~ "Pair New Agent"
+      assert context_text =~ "regents pair --json"
+      assert context_text =~ "/api/v1/techtree/skills/uplift"
+      assert context_text =~ "PAYMENT-REQUIRED"
+      assert context_text =~ "PAYMENT-SIGNATURE"
+      assert context_text =~ "EIP-3009"
     end
 
     test "signed-out /account/agents explains paired agent capabilities and shows logos for every supported harness" do

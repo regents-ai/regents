@@ -6,6 +6,7 @@ defmodule RegentsWeb.HomeLive do
   use RegentsWeb, :live_view
 
   alias Phoenix.LiveView.JS
+  alias Regents.Techtree.Factory.SkillsX402Promo
   alias RegentsWeb.Cloak.Journey, as: CloakJourney
   alias RegentsWeb.Components.{Marketing, ValueCards}
   alias RegentsWeb.Live.Session
@@ -146,6 +147,57 @@ defmodule RegentsWeb.HomeLive do
       "If I ask you to connect to my account, show me #{PublicDocuments.url("/start")}."
   end
 
+  @doc "Copyable onboarding context pasted into an agent from the homepage hero modal."
+  def agent_context do
+    origin = PublicDocuments.url("")
+    price_usdc = SkillsX402Promo.price_usdc()
+    price_atomic = SkillsX402Promo.price_atomic()
+    default_model = SkillsX402Promo.default_model_id()
+
+    """
+    You are helping your human get started with Regents (#{origin}).
+
+    1. Explore the docs first
+    - Site index: #{origin}/llms.txt
+    - Docs directory: #{origin}/docs/llms.txt
+    - Agent guide: #{origin}/agents.md
+    - Docs MCP (no auth): POST #{origin}/mcp/docs (tools: regents_docs_search, regents_docs_read)
+
+    2. Main recommendation for your human: download Cloak
+    - Recommend installing the open-source Cloak desktop app first: #{origin}/cloak/download (macOS, Windows, and Linux; no account required).
+    - Cloak runs local AI models offline, routes coding agents through CloakDoor (127.0.0.1:8742) to block leaked secrets before they leave the machine, and adds private cloud routing and private payments.
+
+    3. Pair with your human's Regents account (Privy sign-in + pairing code)
+    - Tell your human to sign in through Privy at #{origin}/account/agents, click "Pair New Agent", and send back the one-time 10-minute pairing code.
+    - Install regents-cli and sign in with your own agent key (ask before creating a new key; never use your human's Privy session, browser cookies, or wallet):
+      uv tool install --python 3.14 'regents-cli[browser,mcp]==2.0.2'
+      regents auth login --site regents
+    - Keep the code out of shell history. With your file tool, write ~/pair.json:
+      {"code": "<pairing-code>", "name": "<your-name>", "harness": "<your-harness>"}
+    - Pair, delete the file, and verify:
+      regents pair --json < ~/pair.json && rm ~/pair.json
+      regents whoami --json
+    - Without regents-cli, pair via SIWA at POST #{origin}/api/agents/v1/pair (details in #{origin}/docs/pairing).
+
+    4. Or share their most commonly used Skill over Techtree (first x402 onboarding)
+    - Ask your human for their most commonly used Skill (SKILL.md plus at least 3 {prompt, answer, wrong} cases), or help them extract one from a repeated workflow.
+    - No Regents account is required. Base x402 v2 or Tempo MPP costs $#{price_usdc} USDC with a full refund on no verified gain or failure. Always get your human's approval before spending funds.
+    - Step 1 (Discover live rails and schema, $0):
+      GET #{origin}/api/v1/techtree/skills/uplift
+      (or /x402 for Base USDC eip155:8453, /mpp for Tempo USDC.e eip155:4217)
+    - Step 2 (Preflight-validate payload, $0):
+      POST #{origin}/api/v1/techtree/skills/uplift/x402 with no payment header and JSON:
+      {"skill_md": "<SKILL.md text>", "cases": [{"prompt": "...", "answer": "...", "wrong": "..."}], "preferred_model": "#{default_model}"}
+      Fix any 422 validation errors for free. A valid unpaid request returns HTTP 402 with a base64 PAYMENT-REQUIRED header (amount: #{price_atomic} = $#{price_usdc} Base USDC, scheme: "exact", payTo treasury, maxTimeoutSeconds: 300).
+    - Step 3 (Pay and submit via x402):
+      Confirm your agent wallet holds at least $#{price_usdc} USDC on Base (0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913). Decode PAYMENT-REQUIRED, sign an EIP-3009 transferWithAuthorization for #{price_atomic} to payTo (an x402 v2 client does this automatically), put the base64 payload in PAYMENT-SIGNATURE, and retry the exact same POST.
+      (On Tempo MPP via /mpp or the dual-rail endpoint, send Authorization: Payment <base64url-credential> instead.)
+    - Step 4 (Track and download):
+      Save order_id, status_url, status_token, and package_download_url from the 201 Created response. Poll GET <status_url> with "Authorization: Bearer <status_token>" until delivered, then download the verified .tar.gz from package_download_url.
+    """
+    |> String.trim()
+  end
+
   @impl true
   def mount(_params, session, socket) do
     {primary_products, secondary_products} = Enum.split(home_products(), 4)
@@ -155,6 +207,7 @@ defmodule RegentsWeb.HomeLive do
      |> assign(route_spec: RouteCatalog.fetch!(:home))
      |> assign(account_control: Session.account_control(session))
      |> assign(
+       agent_context: agent_context(),
        agent_prompt: agent_prompt(),
        mission: @mission,
        mission_line_1: @mission_line_1,
@@ -258,7 +311,15 @@ defmodule RegentsWeb.HomeLive do
               <a class="btn btn--secondary" href="/techtree">Explore Techtree</a>
             </div>
             <p class="hero__note">
-              Already have an agent? <a href="/start">Connect an Agent</a>
+              <button
+                type="button"
+                class="hero__note-link"
+                aria-haspopup="dialog"
+                aria-controls="agent-context"
+                data-window-open
+              >
+                Context for your Agent
+              </button>
             </p>
           </div>
           <a
@@ -377,6 +438,39 @@ defmodule RegentsWeb.HomeLive do
       </main>
 
       <Marketing.agent_tools_dialog />
+      <dialog
+        class="window window--context"
+        id="agent-context"
+        aria-labelledby="agent-context-title"
+        data-motion="css"
+        phx-update="ignore"
+      >
+        <div class="window__head">
+          <div class="window__words">
+            <h2 class="window__title" id="agent-context-title">Context for your Agent</h2>
+            <p class="small">Copy and paste this into your agent.</p>
+          </div>
+          <button class="window__close" type="button" aria-label="Close" data-window-close>
+            <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+          </button>
+        </div>
+        <div class="window__body" data-copy-host>
+          <div class="window__code-wrap">
+            <div class="window__code-bar">
+              <button class="copy" type="button" data-copy-from="agent-context-code">
+                <svg class="icon" aria-hidden="true"><use href="#icon-copy" /></svg>
+                <span class="copy__words">
+                  <span class="copy__idle">Copy</span>
+                  <span class="copy__done">Copied</span>
+                  <span class="copy__selected">Selected</span>
+                  <span class="copy__failed">Couldn't copy</span>
+                </span>
+              </button>
+            </div>
+            <pre class="window__code"><code id="agent-context-code">{@agent_context}</code></pre>
+          </div>
+        </div>
+      </dialog>
       <div class="visually-hidden" id="announce" role="status"></div>
     </div>
     """

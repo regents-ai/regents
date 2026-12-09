@@ -670,6 +670,46 @@
     font-size: 0.8125rem;
     overflow-wrap: anywhere;
   }
+  .window--context {
+    inline-size: min(46rem, 100% - 2 * var(--gutter));
+  }
+  .window__body {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+  .window__code-wrap {
+    overflow: hidden;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    background: var(--color-bg);
+  }
+  .window__code-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border-block-end: 1px solid var(--hairline);
+    background: var(--color-surface);
+  }
+  .window__code-bar .copy {
+    border-color: var(--hairline);
+  }
+  .window__code {
+    max-block-size: min(60dvh, 34rem);
+    padding: var(--space-3);
+    overflow: auto;
+    color: var(--color-fg);
+    font-family: var(--font-family-mono);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .window__code code {
+    font-size: inherit;
+  }
 
   @media (prefers-reduced-motion: no-preference) {
     .card,
@@ -771,6 +811,13 @@
     }
     .band {
       padding: var(--space-7) var(--space-3);
+    }
+    .window__body {
+      padding: var(--space-2);
+    }
+    .window__code {
+      padding: var(--space-2);
+      font-size: 0.78125rem;
     }
   }
 }

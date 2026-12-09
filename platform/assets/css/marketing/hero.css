@@ -195,14 +195,27 @@
     font-size: 0.875rem;
     line-height: 1.4;
   }
-  .hero__note a {
+  .hero__note :is(a, button) {
     color: var(--color-fg);
     text-decoration: underline;
+    text-decoration-thickness: from-font;
     text-underline-offset: 0.2em;
     transition: opacity var(--duration-fast) var(--ease-out);
   }
+  .hero__note-link {
+    appearance: none;
+    display: inline;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: none;
+    font: inherit;
+    line-height: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
   @media (hover: hover) and (pointer: fine) {
-    .hero__note a:hover {
+    .hero__note :is(a, button):hover {
       opacity: 0.85;
     }
   }
