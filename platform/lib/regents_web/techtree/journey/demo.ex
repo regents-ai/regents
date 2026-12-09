@@ -10,7 +10,7 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
 
   use Phoenix.LiveComponent
 
-  alias RegentsWeb.Components.{Journey, RegentLinks}
+  alias RegentsWeb.Components.{Journey, RegentLinks, TelemetryCard}
   alias RegentsWeb.Techtree.TrainCopy
 
   @impl true
@@ -100,11 +100,15 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
           role="radiogroup"
           aria-label="Skill demonstrations"
           data-picks-rail
+          phx-hook="TelemetryDeck"
         >
           <div
-            :for={comparison <- @comparisons}
+            :for={{comparison, index} <- Enum.with_index(@comparisons)}
             class="ttj-pick"
             data-chosen={comparison.slug == @chosen.slug}
+            data-tcard
+            data-card-tone={TelemetryCard.tone_for(index)}
+            data-card-interactive
           >
             <button
               type="button"
@@ -115,18 +119,25 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
               phx-value-slug={comparison.slug}
               phx-target={@myself}
             >
-              <span class="ttj-pick__name">{comparison.skill.name}</span>
-              <span class="ttj-pick__eval">
-                {TrainCopy.model_name(comparison)} · {TrainCopy.eval_name(comparison)}
+              <span class="rg-tcard__top ttj-pick__top">
+                <span class="ttj-pick__eval">
+                  {TrainCopy.model_name(comparison)} · {TrainCopy.eval_name(comparison)}
+                </span>
+                <TelemetryCard.glyph kind={TelemetryCard.glyph_for(index)} />
               </span>
+              <TelemetryCard.bar_track
+                rows={comparison_bars(comparison)}
+                class="ttj-pick__bars"
+              />
+              <span class="ttj-pick__name">{comparison.skill.name}</span>
               <span class="ttj-pick__figures">
                 <span class="ttj-pick__figure">
                   <span class="label">Original</span>
-                  <strong>{TrainCopy.percent(comparison.final.original)}</strong>
+                  <strong data-telemetry-count>{TrainCopy.percent(comparison.final.original)}</strong>
                 </span>
                 <span class="ttj-pick__figure">
                   <span class="label">Revised</span>
-                  <strong>{TrainCopy.percent(comparison.final.improved)}</strong>
+                  <strong data-telemetry-count>{TrainCopy.percent(comparison.final.improved)}</strong>
                 </span>
               </span>
               <span class="chip chip--on">{TrainCopy.verdict_name(comparison)}</span>
@@ -369,6 +380,28 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
 
   defp improver(%{selected: :rewrite}), do: "The Techtree rewrite"
   defp improver(comparison), do: TrainCopy.revision(comparison)
+
+  defp comparison_bars(%{final: %{original: orig, improved: imp}, verdict: verdict}) do
+    [
+      %{
+        label: "Original",
+        value: TrainCopy.percent(orig),
+        pct: ratio_pct(orig),
+        highlight?: false
+      },
+      %{
+        label: "Revised",
+        value: TrainCopy.percent(imp),
+        pct: ratio_pct(imp),
+        highlight?: verdict == :improved
+      }
+    ]
+  end
+
+  defp ratio_pct(%{solved: solved, attempts: attempts}) when attempts > 0,
+    do: Float.round(solved * 100 / attempts, 1)
+
+  defp ratio_pct(_), do: 0.0
 
   defp case_name(test_case, repeats),
     do:

@@ -7,6 +7,8 @@ defmodule RegentsWeb.Keyfleet.Components.YukonScoreboard do
 
   use RegentsWeb, :html
 
+  alias RegentsWeb.Components.TelemetryCard
+
   attr :id, :string, required: true
   attr :board, :map, required: true
   attr :fleet_counts, :map, default: nil
@@ -19,20 +21,35 @@ defmodule RegentsWeb.Keyfleet.Components.YukonScoreboard do
       |> Map.get(:leaders, [])
       |> Enum.take(if(assigns.compact, do: 3, else: 5))
 
-    assigns = assign(assigns, :leaders, leaders)
+    assigns =
+      assign(assigns,
+        leaders: leaders,
+        frontier_bars: frontier_bars(assigns.board)
+      )
 
     ~H"""
     <section
       id={@id}
       class={if(@compact, do: "fleet-panel", else: "kf-influencer__quote")}
+      data-card-tone="2"
+      phx-hook="TelemetryDeck"
       aria-labelledby={"#{@id}-title"}
     >
       <div class="kf-activate__step-head">
         <h3 id={"#{@id}-title"}>Yukon Scoreboard · {@board.label}</h3>
-        <span class="kf-activate__badge">
-          {frontier_badge(@board)}
-        </span>
+        <div class="rg-tcard__top">
+          <span class="kf-activate__badge" data-telemetry-count>
+            {frontier_badge(@board)}
+          </span>
+          <TelemetryCard.glyph kind={:triad} />
+        </div>
       </div>
+
+      <TelemetryCard.bar_track
+        :if={@frontier_bars}
+        rows={@frontier_bars}
+        label={"Yukon frontier speedup for #{@board.label}"}
+      />
 
       <p class="kf-activate__note">
         <code>{@board.benchmark}</code>
@@ -104,6 +121,28 @@ defmodule RegentsWeb.Keyfleet.Components.YukonScoreboard do
     </section>
     """
   end
+
+  defp frontier_bars(%{status: :live, frontier_score: score, baseline_score: base})
+       when is_number(score) and is_number(base) and score > 0 and base > 0 do
+    ceiling = max(score, base) * 1.0
+
+    [
+      %{
+        label: "Baseline",
+        value: format_x(base),
+        pct: Float.round(base / ceiling * 100, 1),
+        highlight?: false
+      },
+      %{
+        label: "Frontier",
+        value: format_x(score),
+        pct: Float.round(score / ceiling * 100, 1),
+        highlight?: true
+      }
+    ]
+  end
+
+  defp frontier_bars(_board), do: nil
 
   defp frontier_badge(%{status: :live, frontier_score: score, frontier_gain_bps: bps})
        when is_number(score) and is_integer(bps) do

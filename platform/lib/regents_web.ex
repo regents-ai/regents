@@ -54,6 +54,7 @@ defmodule RegentsWeb do
       # The account control and theme switch a product's own header draws.
       Components.Shell,
       Components.SiteFooter,
+      Components.TelemetryCard,
       Components.Tour,
       Components.ValueCards,
       ContentSecurityPolicy,

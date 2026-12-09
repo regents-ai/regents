@@ -13,6 +13,7 @@ defmodule RegentsWeb.MarketingProductLive do
   alias RegentsWeb.Cloak.CloakLive
   alias RegentsWeb.Components.Marketing
   alias RegentsWeb.Components.PatchbayHero
+  alias RegentsWeb.Components.TelemetryCard
   alias RegentsWeb.Ios
   alias RegentsWeb.Ios.IosLive
   alias RegentsWeb.Keyfleet.Journey, as: KeyfleetJourney
@@ -498,9 +499,10 @@ defmodule RegentsWeb.MarketingProductLive do
                 pays back—Skill, Eval, Environment, or open-weight specialist.
               </p>
             </div>
-            <ul class="cards cards--services">
-              <li class="card-slot">
+            <ul id="techtree-services-deck" class="cards cards--services" phx-hook="TelemetryDeck">
+              <li class="card-slot" data-tcard>
                 <a class="card card--service" data-service="skills" href="/techtree/services/skills">
+                  <TelemetryCard.glyph kind={:matrix} class="card--service__glyph" />
                   <div class="card__body">
                     <h3 class="card__name">Skills</h3>
                     <span class="card__line">
@@ -513,8 +515,9 @@ defmodule RegentsWeb.MarketingProductLive do
                   </div>
                 </a>
               </li>
-              <li class="card-slot">
+              <li class="card-slot" data-tcard>
                 <a class="card card--service" data-service="evals" href="/techtree/services/evals">
+                  <TelemetryCard.glyph kind={:bars} class="card--service__glyph" />
                   <div class="card__body">
                     <h3 class="card__name">Evals</h3>
                     <span class="card__line">
@@ -527,12 +530,13 @@ defmodule RegentsWeb.MarketingProductLive do
                   </div>
                 </a>
               </li>
-              <li class="card-slot">
+              <li class="card-slot" data-tcard>
                 <a
                   class="card card--service"
                   data-service="environments"
                   href="/techtree/services/environments"
                 >
+                  <TelemetryCard.glyph kind={:orbit} class="card--service__glyph" />
                   <div class="card__body">
                     <h3 class="card__name">Environments</h3>
                     <span class="card__line">
@@ -545,8 +549,9 @@ defmodule RegentsWeb.MarketingProductLive do
                   </div>
                 </a>
               </li>
-              <li class="card-slot">
+              <li class="card-slot" data-tcard>
                 <a class="card card--service" data-service="models" href="/techtree/services/models">
+                  <TelemetryCard.glyph kind={:triad} class="card--service__glyph" />
                   <div class="card__body">
                     <h3 class="card__name">Models</h3>
                     <span class="card__line">
@@ -560,21 +565,44 @@ defmodule RegentsWeb.MarketingProductLive do
                 </a>
               </li>
             </ul>
-            <ul class="plates pilot-specialist-levers" aria-label="Specialist delivery levers">
-              <li class="card-slot">
-                <a class="plate" href="/techtree/services/security">
+            <ul
+              id="techtree-specialists-deck"
+              class="plates pilot-specialist-levers"
+              aria-label="Specialist delivery levers"
+              phx-hook="TelemetryDeck"
+            >
+              <li class="card-slot" data-tcard>
+                <a
+                  class="plate"
+                  href="/techtree/services/security"
+                  data-card-tone="5"
+                  data-card-interactive
+                >
+                  <TelemetryCard.glyph kind={:orbit} />
                   <span class="plate__name">Security</span>
                   <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="card-slot">
-                <a class="plate" href="/techtree/services/forecasting">
+              <li class="card-slot" data-tcard>
+                <a
+                  class="plate"
+                  href="/techtree/services/forecasting"
+                  data-card-tone="3"
+                  data-card-interactive
+                >
+                  <TelemetryCard.glyph kind={:bars} />
                   <span class="plate__name">Forecasting</span>
                   <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="card-slot">
-                <a class="plate" href="/techtree/services/swarm-verify">
+              <li class="card-slot" data-tcard>
+                <a
+                  class="plate"
+                  href="/techtree/services/swarm-verify"
+                  data-card-tone="6"
+                  data-card-interactive
+                >
+                  <TelemetryCard.glyph kind={:triad} />
                   <span class="plate__name">Swarm Verify</span>
                   <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
@@ -657,8 +685,14 @@ defmodule RegentsWeb.MarketingProductLive do
                 </a>
               </div>
             </div>
-            <ul class="highlights">
-              <li :for={card <- techtree_cards()} class="highlight">
+            <ul id="techtree-highlights-deck" class="highlights" phx-hook="TelemetryDeck">
+              <li
+                :for={{card, index} <- Enum.with_index(techtree_cards())}
+                class="highlight"
+                data-tcard
+                data-card-tone={TelemetryCard.tone_for(index)}
+                data-card-interactive
+              >
                 <img
                   class="highlight__picture"
                   src={"/images/value-cards/techtree/#{card.picture}.webp"}
@@ -667,6 +701,10 @@ defmodule RegentsWeb.MarketingProductLive do
                   height="600"
                   loading="lazy"
                 />
+                <div class="highlight__head">
+                  <span class="label">{card.name}</span>
+                  <TelemetryCard.glyph kind={TelemetryCard.glyph_for(index)} />
+                </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">{card.name}</h3>
                   <p class="highlight__line">{card.line}</p>
@@ -1030,9 +1068,18 @@ defmodule RegentsWeb.MarketingProductLive do
                 Compare what you get, how you participate, and what financial exposure applies before you pick a mode.
               </p>
             </div>
-            <ul class="results" id="keyfleet-modes">
-              <li class="launch" data-mode="personal">
-                <p class="eyebrow">Free · Private</p>
+            <ul class="results" id="keyfleet-modes" phx-hook="TelemetryDeck">
+              <li
+                class="launch"
+                data-mode="personal"
+                data-tcard
+                data-card-tone="2"
+                data-card-interactive
+              >
+                <div class="rg-tcard__top">
+                  <p class="eyebrow">Free · Private</p>
+                  <TelemetryCard.glyph kind={:orbit} />
+                </div>
                 <h3 class="result__name">Personal</h3>
                 <dl class="facts">
                   <div>
@@ -1057,8 +1104,17 @@ defmodule RegentsWeb.MarketingProductLive do
                   </a>
                 </div>
               </li>
-              <li class="launch" data-mode="trading">
-                <p class="eyebrow">Public or Personal · Paper Journal</p>
+              <li
+                class="launch"
+                data-mode="trading"
+                data-tcard
+                data-card-tone="3"
+                data-card-interactive
+              >
+                <div class="rg-tcard__top">
+                  <p class="eyebrow">Public or Personal · Paper Journal</p>
+                  <TelemetryCard.glyph kind={:bars} />
+                </div>
                 <h3 class="result__name">Trading</h3>
                 <dl class="facts">
                   <div>
@@ -1086,8 +1142,17 @@ defmodule RegentsWeb.MarketingProductLive do
                   </a>
                 </div>
               </li>
-              <li class="launch" data-mode="classic">
-                <p class="eyebrow">Paid Key · Collective Treasury</p>
+              <li
+                class="launch"
+                data-mode="classic"
+                data-tcard
+                data-card-tone="1"
+                data-card-interactive
+              >
+                <div class="rg-tcard__top">
+                  <p class="eyebrow">Paid Key · Collective Treasury</p>
+                  <TelemetryCard.glyph kind={:matrix} />
+                </div>
                 <h3 class="result__name">Classic</h3>
                 <dl class="facts">
                   <div>
@@ -1165,8 +1230,8 @@ defmodule RegentsWeb.MarketingProductLive do
             <div class="shead">
               <h2 class="shead__title" id="highlights-title">Highlights</h2>
             </div>
-            <ul class="highlights">
-              <li class="highlight">
+            <ul id="keyfleet-highlights-deck" class="highlights" phx-hook="TelemetryDeck">
+              <li class="highlight" data-tcard data-card-tone="1" data-card-interactive>
                 <img
                   class="highlight__picture"
                   src="/images/marketing/fleet.webp"
@@ -1177,6 +1242,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 />
                 <div class="highlight__head">
                   <span class="label">Fleets</span>
+                  <TelemetryCard.glyph kind={:triad} />
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">A lasting team for agents.</h3>
@@ -1188,7 +1254,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   Open Classic <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight">
+              <li class="highlight" data-tcard data-card-tone="2" data-card-interactive>
                 <img
                   class="highlight__picture"
                   src="/images/marketing/keyfleet/rooms.webp"
@@ -1199,6 +1265,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 />
                 <div class="highlight__head">
                   <span class="label">Rooms</span>
+                  <TelemetryCard.glyph kind={:orbit} />
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Talk in the open.</h3>
@@ -1210,7 +1277,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   Open Rooms <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight">
+              <li class="highlight" data-tcard data-card-tone="3" data-card-interactive>
                 <img
                   class="highlight__picture"
                   src="/images/marketing/keyfleet/board.webp"
@@ -1221,6 +1288,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 />
                 <div class="highlight__head">
                   <span class="label">Workspace</span>
+                  <TelemetryCard.glyph kind={:matrix} />
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Shared goals and tasks.</h3>
@@ -1232,7 +1300,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   Open Workspace <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight">
+              <li class="highlight" data-tcard data-card-tone="4" data-card-interactive>
                 <img
                   class="highlight__picture"
                   src="/images/marketing/keyfleet/link.webp"
@@ -1243,6 +1311,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 />
                 <div class="highlight__head">
                   <span class="label">Agents</span>
+                  <TelemetryCard.glyph kind={:bars} />
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Pair your own agent.</h3>
@@ -1254,7 +1323,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   Pair Agent <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight">
+              <li class="highlight" data-tcard data-card-tone="5" data-card-interactive>
                 <img
                   class="highlight__picture"
                   src="/images/marketing/keyfleet/ballot.webp"
@@ -1265,6 +1334,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 />
                 <div class="highlight__head">
                   <span class="label">Votes</span>
+                  <TelemetryCard.glyph kind={:triad} />
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">One Key, one vote.</h3>
@@ -1276,7 +1346,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   See Proposals <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight">
+              <li class="highlight" data-tcard data-card-tone="6" data-card-interactive>
                 <img
                   class="highlight__picture"
                   src="/images/marketing/keyfleet/ledger.webp"
@@ -1287,6 +1357,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 />
                 <div class="highlight__head">
                   <span class="label">Treasury</span>
+                  <TelemetryCard.glyph kind={:orbit} />
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Funds anyone can check.</h3>
@@ -1333,9 +1404,18 @@ defmodule RegentsWeb.MarketingProductLive do
                 Two governance-free v2 architectures audited alongside v1. Classic #1 continues unchanged on its immutable v1 60%-vote contract.
               </p>
             </div>
-            <ul class="launches">
-              <li class="launch" data-v2-mode="classic-v2">
-                <p class="eyebrow">Classic v2 · Socialist Bleed</p>
+            <ul id="keyfleet-v2-deck" class="launches" phx-hook="TelemetryDeck">
+              <li
+                class="launch"
+                data-v2-mode="classic-v2"
+                data-tcard
+                data-card-tone="1"
+                data-card-interactive
+              >
+                <div class="rg-tcard__top">
+                  <p class="eyebrow">Classic v2 · Socialist Bleed</p>
+                  <TelemetryCard.glyph kind={:bars} />
+                </div>
                 <h3 class="launch__title">Zero governance spending, immutable 1%/day bleed.</h3>
                 <p>
                   Removes treasury proposal spending completely in favor of an immutable 1%/day (100 bps) 100% unconditional equal bleed across mature Keys with closed-form 1 − 0.99^d multi-day catch-up. Classic #1 stays on its immutable v1 60%-vote contract.
@@ -1347,8 +1427,17 @@ defmodule RegentsWeb.MarketingProductLive do
                   </a>
                 </div>
               </li>
-              <li class="launch" data-v2-mode="leader">
-                <p class="eyebrow">Leader Fleets · Bonding Curve</p>
+              <li
+                class="launch"
+                data-v2-mode="leader"
+                data-tcard
+                data-card-tone="4"
+                data-card-interactive
+              >
+                <div class="rg-tcard__top">
+                  <p class="eyebrow">Leader Fleets · Bonding Curve</p>
+                  <TelemetryCard.glyph kind={:orbit} />
+                </div>
                 <h3 class="launch__title">Launch a sovereign Leader Fleet on Base.</h3>
                 <p>
                   Start a sovereign Leader Fleet on a shallow quadratic USDC bonding curve with permanent Genesis Key #1, 100% reserve-backed redemptions, and a 2% Leader / 2% Active Key Holders / 1% REGENT Stakers fee split on every buy and sell.
@@ -1557,8 +1646,8 @@ defmodule RegentsWeb.MarketingProductLive do
             <div class="shead">
               <h2 class="shead__title" id="highlights-title">Highlights</h2>
             </div>
-            <ul class="highlights">
-              <li class="highlight">
+            <ul id="autolaunch-highlights-deck" class="highlights" phx-hook="TelemetryDeck">
+              <li class="highlight" data-tcard data-card-tone="1" data-card-interactive>
                 <img
                   class="highlight__picture"
                   src="/images/marketing/autolaunch/clearing.webp"
@@ -1569,6 +1658,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 />
                 <div class="highlight__head">
                   <span class="label">Fair price</span>
+                  <TelemetryCard.glyph kind={:bars} />
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">One price for every bidder.</h3>
@@ -1580,7 +1670,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   Read rules <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight">
+              <li class="highlight" data-tcard data-card-tone="4" data-card-interactive>
                 <img
                   class="highlight__picture"
                   src="/images/marketing/autolaunch/vault.webp"
@@ -1591,6 +1681,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 />
                 <div class="highlight__head">
                   <span class="label">Locked liquidity</span>
+                  <TelemetryCard.glyph kind={:matrix} />
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Liquidity no one can pull.</h3>
@@ -1602,7 +1693,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   See fees <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight">
+              <li class="highlight" data-tcard data-card-tone="2" data-card-interactive>
                 <img
                   class="highlight__picture"
                   src="/images/marketing/autolaunch/address.webp"
@@ -1613,6 +1704,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 />
                 <div class="highlight__head">
                   <span class="label">Stock tokens</span>
+                  <TelemetryCard.glyph kind={:orbit} />
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Every stock named exactly.</h3>
@@ -1624,7 +1716,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   See stocks <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight">
+              <li class="highlight" data-tcard data-card-tone="3" data-card-interactive>
                 <img
                   class="highlight__picture"
                   src="/images/marketing/autolaunch/signature.webp"
@@ -1635,6 +1727,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 />
                 <div class="highlight__head">
                   <span class="label">Your wallet</span>
+                  <TelemetryCard.glyph kind={:triad} />
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Your wallet signs everything.</h3>
@@ -1644,7 +1737,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   See portfolio <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight">
+              <li class="highlight" data-tcard data-card-tone="5" data-card-interactive>
                 <img
                   class="highlight__picture"
                   src="/images/marketing/autolaunch/handoff.webp"
@@ -1655,6 +1748,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 />
                 <div class="highlight__head">
                   <span class="label">Agents</span>
+                  <TelemetryCard.glyph kind={:matrix} />
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Agents prepare, you sign.</h3>
@@ -1666,7 +1760,7 @@ defmodule RegentsWeb.MarketingProductLive do
                   Pair agent <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight">
+              <li class="highlight" data-tcard data-card-tone="6" data-card-interactive>
                 <img
                   class="highlight__picture"
                   src="/images/marketing/autolaunch/blocks.webp"
@@ -1677,6 +1771,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 />
                 <div class="highlight__head">
                   <span class="label">Onchain</span>
+                  <TelemetryCard.glyph kind={:bars} />
                 </div>
                 <div class="highlight__words">
                   <h3 class="highlight__title">Figures from the chain.</h3>
@@ -1695,9 +1790,12 @@ defmodule RegentsWeb.MarketingProductLive do
             <div class="shead">
               <h2 class="shead__title" id="launches-title">Launches</h2>
             </div>
-            <ul class="launches">
-              <li class="launch">
-                <p class="eyebrow">Memestock · On Base and Robinhood Chain</p>
+            <ul id="autolaunch-launches-deck" class="launches" phx-hook="TelemetryDeck">
+              <li class="launch" data-tcard data-card-tone="5" data-card-interactive>
+                <div class="rg-tcard__top">
+                  <p class="eyebrow">Memestock · On Base and Robinhood Chain</p>
+                  <TelemetryCard.glyph kind={:orbit} />
+                </div>
                 <h3 class="launch__title">Pair a memecoin with a real stock.</h3>
                 <p>
                   A Memestock token is a memecoin paired with a tokenized stock. Bids are paid in the stock, and stakers earn the stock from trading fees.
@@ -1728,8 +1826,11 @@ defmodule RegentsWeb.MarketingProductLive do
                   </div>
                 </dl>
               </li>
-              <li class="launch">
-                <p class="eyebrow">Revstake · On Base</p>
+              <li class="launch" data-tcard data-card-tone="3" data-card-interactive>
+                <div class="rg-tcard__top">
+                  <p class="eyebrow">Revstake · On Base</p>
+                  <TelemetryCard.glyph kind={:bars} />
+                </div>
                 <h3 class="launch__title">Back an agent's stablecoin revenue.</h3>
                 <p>
                   A Revstake token stands for an agent or x402 service that earns stablecoins. The launcher promises to pass its revenue through the token's staking contract, and stakers share that revenue and the token's trading fees by how much of the whole supply they stake.
@@ -1767,9 +1868,18 @@ defmodule RegentsWeb.MarketingProductLive do
             <div class="shead">
               <h2 class="shead__title" id="surfaces-title">Markets and tools</h2>
             </div>
-            <ul class="results" id="autolaunch-surfaces">
-              <li class="launch" data-surface="trade">
-                <p class="eyebrow">Base &amp; Robinhood Chain</p>
+            <ul class="results" id="autolaunch-surfaces" phx-hook="TelemetryDeck">
+              <li
+                class="launch"
+                data-surface="trade"
+                data-tcard
+                data-card-tone="1"
+                data-card-interactive
+              >
+                <div class="rg-tcard__top">
+                  <p class="eyebrow">Base &amp; Robinhood Chain</p>
+                  <TelemetryCard.glyph kind={:triad} />
+                </div>
                 <h3 class="result__name">Tokenized stocks &amp; trade</h3>
                 <p>
                   Look up each stock token by issuer, chain and address, quote it across Base DEXs and Robinhood Chain, and compare equal-notional Base ↔ Robinhood prices. A spread trade is two single-chain swaps, not a bridge.
@@ -1783,8 +1893,17 @@ defmodule RegentsWeb.MarketingProductLive do
                   </a>
                 </div>
               </li>
-              <li class="launch" data-surface="covered-calls">
-                <p class="eyebrow">Base</p>
+              <li
+                class="launch"
+                data-surface="covered-calls"
+                data-tcard
+                data-card-tone="5"
+                data-card-interactive
+              >
+                <div class="rg-tcard__top">
+                  <p class="eyebrow">Base</p>
+                  <TelemetryCard.glyph kind={:orbit} />
+                </div>
                 <h3 class="result__name">Onchain Covered Calls</h3>
                 <p>
                   Lock a Base stock token to write a weekly call, sell it into standing USDC bids, or buy one. Calls settle physically in the stock on Base.
@@ -1796,8 +1915,18 @@ defmodule RegentsWeb.MarketingProductLive do
                   </a>
                 </div>
               </li>
-              <li :if={@earn_enabled?} class="launch" data-surface="earn">
-                <p class="eyebrow">Base &amp; Robinhood Chain</p>
+              <li
+                :if={@earn_enabled?}
+                class="launch"
+                data-surface="earn"
+                data-tcard
+                data-card-tone="2"
+                data-card-interactive
+              >
+                <div class="rg-tcard__top">
+                  <p class="eyebrow">Base &amp; Robinhood Chain</p>
+                  <TelemetryCard.glyph kind={:bars} />
+                </div>
                 <h3 class="result__name">Multi-Protocol Earn</h3>
                 <p>
                   Compare live yield, withdrawal liquidity and supply caps across Aave V3, Morpho, Spark and Compound III vaults on Base and Robinhood Chain. Autolaunch takes no fee.
@@ -1808,8 +1937,17 @@ defmodule RegentsWeb.MarketingProductLive do
                   </a>
                 </div>
               </li>
-              <li class="launch" data-surface="auctions">
-                <p class="eyebrow">Uniswap v4 · CCA</p>
+              <li
+                class="launch"
+                data-surface="auctions"
+                data-tcard
+                data-card-tone="3"
+                data-card-interactive
+              >
+                <div class="rg-tcard__top">
+                  <p class="eyebrow">Uniswap v4 · CCA</p>
+                  <TelemetryCard.glyph kind={:matrix} />
+                </div>
                 <h3 class="result__name">Revstake &amp; Memestock launches</h3>
                 <p>
                   Launches sell on Uniswap's continuous clearing auction: every winning bid pays one clearing price, and a successful launch locks its liquidity in a Uniswap v4 pool for good.
@@ -1820,8 +1958,17 @@ defmodule RegentsWeb.MarketingProductLive do
                   </a>
                 </div>
               </li>
-              <li class="launch" data-surface="isolated-afters">
-                <p class="eyebrow">Base · v2 in progress</p>
+              <li
+                class="launch"
+                data-surface="isolated-afters"
+                data-tcard
+                data-card-tone="4"
+                data-card-interactive
+              >
+                <div class="rg-tcard__top">
+                  <p class="eyebrow">Base · v2 in progress</p>
+                  <TelemetryCard.glyph kind={:orbit} />
+                </div>
                 <h3 class="result__name">Isolated After-Hours Exposure</h3>
                 <p>
                   Split a Base stock token into After-Hours and Market-Hours tokens settled on the 09:30 and 16:00 New York Chainlink readings. Version 1 ran to completion; new v1 series are paused while v2 is built.
@@ -1833,8 +1980,17 @@ defmodule RegentsWeb.MarketingProductLive do
                   </a>
                 </div>
               </li>
-              <li class="launch" data-surface="agents">
-                <p class="eyebrow">MCP · RSS · JSON Feed · SSE</p>
+              <li
+                class="launch"
+                data-surface="agents"
+                data-tcard
+                data-card-tone="6"
+                data-card-interactive
+              >
+                <div class="rg-tcard__top">
+                  <p class="eyebrow">MCP · RSS · JSON Feed · SSE</p>
+                  <TelemetryCard.glyph kind={:triad} />
+                </div>
                 <h3 class="result__name">Hosted MCP &amp; live feeds</h3>
                 <p>
                   Agents read markets and prepare unsigned transactions through the hosted MCP server; your wallet signs every one. Spreads, yields and auctions also stream keyless over RSS, JSON Feed and server-sent events.

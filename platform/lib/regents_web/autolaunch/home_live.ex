@@ -342,9 +342,14 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
     ~H"""
     <section class="home-next" aria-labelledby="home-next-title">
       <h2 id="home-next-title">Coming next</h2>
-      <ol :if={@coming != []} id="home-next-auctions" class="home-next__row">
-        <li :for={a <- @coming} id={"home-next-card-#{a.id}"}>
-          <.link navigate={Paths.auction(a)} class="home-next__card">
+      <ol :if={@coming != []} id="home-next-auctions" class="home-next__row" phx-hook="TelemetryDeck">
+        <li :for={{a, idx} <- Enum.with_index(@coming)} id={"home-next-card-#{a.id}"} data-tcard>
+          <.link
+            navigate={Paths.auction(a)}
+            class="home-next__card"
+            data-card-tone={rem(idx, 6) + 1}
+            data-card-interactive
+          >
             <strong>{a.title}</strong><small>{a.token_symbol}</small>
             <.auction_status id={"home-next-#{a.id}"} auction={a} />
           </.link>
@@ -375,8 +380,10 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
     ~H"""
     <section class="home-backed" aria-labelledby="home-backed-title">
       <h2 id="home-backed-title">Bid volume</h2>
-      <ol class="home-backed__row">
-        <li :for={{a, r} <- Enum.with_index(@backed, 1)}><.backed_card auction={a} rank={r} /></li>
+      <ol id="home-backed-row" class="home-backed__row" phx-hook="TelemetryDeck">
+        <li :for={{a, r} <- Enum.with_index(@backed, 1)} data-tcard>
+          <.backed_card auction={a} rank={r} />
+        </li>
       </ol>
     </section>
     """
@@ -601,11 +608,13 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
           :if={@records != [] && @market_options.display == "grid"}
           id="home-coin-grid"
           class="home-coin-grid"
+          phx-hook="TelemetryDeck"
         >
           <.explore_card
             :for={{rec, i} <- Enum.with_index(@records)}
             kind={@records_kind}
             record={rec}
+            index={i}
             lead={i == 0 and not match?([_ | _], @backed)}
             creator_connections={connections_for(rec, @creators)}
             rate={figure_rate(@rates, if(@records_kind == :auction, do: rec, else: rec.auction))}

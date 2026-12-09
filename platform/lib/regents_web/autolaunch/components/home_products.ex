@@ -3,6 +3,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
   use Phoenix.Component
   alias Regents.Autolaunch.Earn.{Answer, Catalog, SharedTerms}
   alias Regents.Autolaunch.MarketIntelligence
+  alias RegentsWeb.Components.TelemetryCard
 
   def cached_earn_leader do
     if Catalog.enabled?(), do: cached_shared_earn_leader() || cached_intelligence_earn_leader()
@@ -80,6 +81,9 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
           %{
             id: "trade",
             primary?: true,
+            tone: 1,
+            glyph: :triad,
+            countable?: false,
             navigate: "/autolaunch/trade",
             icon: "arrow-left-right",
             kicker: "DEX router",
@@ -96,6 +100,9 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
           %{
             id: "earn",
             primary?: false,
+            tone: 2,
+            glyph: :bars,
+            countable?: assigns.earn_leader != nil,
             navigate: "/autolaunch/earn",
             icon: "trending-up",
             kicker: "Lending yield",
@@ -111,6 +118,9 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
         %{
           id: "wallet",
           primary?: false,
+          tone: 3,
+          glyph: :matrix,
+          countable?: false,
           navigate: "/autolaunch/portfolio",
           icon: "wallet",
           kicker: "Wallet scanner",
@@ -126,20 +136,29 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
 
     ~H"""
     <section class="home-command" aria-label="Base DeFi command bar">
-      <div class="home-command__cards" data-count={length(@cards)}>
+      <div
+        id="autolaunch-command-deck"
+        class="home-command__cards"
+        data-count={length(@cards)}
+        phx-hook="TelemetryDeck"
+      >
         <.link
           :for={card <- @cards}
           id={"autolaunch-card-#{card.id}"}
           navigate={card.navigate}
           class={["home-command__card", card.primary? && "home-command__card--primary"]}
+          data-tcard
+          data-card-tone={card.tone}
+          data-card-interactive
         >
           <div class="home-command__head">
             <span class="home-command__icon" aria-hidden="true">
               <Regent.Icons.icon name={card.icon} />
             </span>
             <span class="home-command__kicker">{card.kicker}</span>
+            <TelemetryCard.glyph kind={card.glyph} class="home-command__glyph" />
           </div>
-          <strong>{card.title}</strong>
+          <strong data-telemetry-count={card.countable?}>{card.title}</strong>
           <small>{card.detail}</small>
           <span class="home-command__foot">
             {card.action}<Regent.Icons.icon name="arrow-right" class="home-command__arrow" />

@@ -260,7 +260,7 @@
     overflow: hidden;
     border: 1px solid var(--hairline);
     border-radius: var(--radius-lg);
-    background: var(--color-surface);
+    background-color: var(--color-surface);
     box-shadow: var(--shadow-sm);
   }
   .highlight__picture {
@@ -284,8 +284,8 @@
     min-block-size: 1.5rem;
     padding-inline: 10px;
     border-radius: var(--radius-full);
-    background: var(--color-accent-tint);
-    color: var(--color-link);
+    background: color-mix(in oklab, var(--tc-accent, var(--color-link)) 14%, var(--color-surface));
+    color: var(--tc-accent, var(--color-link));
   }
   .highlight__words {
     display: grid;
@@ -369,6 +369,35 @@
     grid-row: span 5;
     grid-template-rows: subgrid;
     min-block-size: 0;
+    background: linear-gradient(
+      155deg in oklab,
+      color-mix(in oklab, var(--id-mark) 10%, var(--id-tile)) 0%,
+      var(--id-tile) 68%,
+      color-mix(in oklab, var(--palette-canopy-bg) 14%, var(--id-tile)) 100%
+    );
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--id-mark) 18%, transparent), var(--shadow-sm);
+    transition:
+      transform var(--duration-base) var(--ease-out),
+      box-shadow var(--duration-base) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
+  }
+  .card--service__glyph {
+    position: absolute;
+    inset-block-start: var(--space-3);
+    inset-inline-end: var(--space-3);
+    color: color-mix(in srgb, var(--id-mark) 45%, transparent);
+    --tc-accent: var(--id-mark);
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .card--service:hover {
+      transform: translateY(-2px);
+      box-shadow: inset 0 1px 0 color-mix(in srgb, var(--id-mark) 24%, transparent), var(--shadow-md);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .card--service:active {
+      transform: scale(0.988);
+    }
   }
   .card--service .card__body {
     grid-row: 2 / span 3;
@@ -505,8 +534,11 @@
     padding: var(--space-4);
     border: 1px solid var(--hairline);
     border-radius: var(--radius-lg);
-    background: var(--color-surface);
+    background-color: var(--color-surface);
     box-shadow: var(--shadow-sm);
+  }
+  .launch .rg-tcard__top {
+    inline-size: 100%;
   }
   .launch__title {
     font-size: clamp(1.5rem, 2.4vw, 2rem);

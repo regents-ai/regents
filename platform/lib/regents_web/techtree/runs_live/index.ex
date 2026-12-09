@@ -63,6 +63,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   alias Regents.Techtree.Catalog.Query, as: Catalog
   alias Regents.Techtree.Catalog.Route
   alias Regents.Techtree.Experiments
+  alias RegentsWeb.Components.TelemetryCard
   alias Regents.Techtree.Network.AgentVersions
   alias Regents.Techtree.Network.Query
   alias Regents.Techtree.Network.ResultFilters
@@ -920,26 +921,49 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         </p>
       </header>
 
-      <div class="exp-kpi-strip" role="region" aria-label="Filtered experiment metrics">
-        <div class="exp-kpi">
-          <span class="exp-kpi__label">Verified runs</span>
-          <span id="exp-kpi-count" class="exp-kpi__value">{@exp_summary.count}</span>
+      <div
+        id="exp-kpi-strip"
+        class="exp-kpi-strip"
+        role="region"
+        aria-label="Filtered experiment metrics"
+        phx-hook="TelemetryDeck"
+      >
+        <div class="exp-kpi" data-tcard data-card-tone="1">
+          <div class="rg-tcard__top">
+            <span class="exp-kpi__label">Verified runs</span>
+            <TelemetryCard.glyph kind={:bars} />
+          </div>
+          <span id="exp-kpi-count" class="exp-kpi__value" data-telemetry-count>
+            {@exp_summary.count}
+          </span>
           <span class="exp-kpi__sub">
             {@exp_summary.post_crypto_count} post-crypto · {@exp_summary.core_factory_count} core factory
           </span>
         </div>
-        <div class="exp-kpi">
-          <span class="exp-kpi__label">Held-out trials</span>
-          <span id="exp-kpi-trials" class="exp-kpi__value">
+        <div class="exp-kpi" data-tcard data-card-tone="3">
+          <div class="rg-tcard__top">
+            <span class="exp-kpi__label">Held-out trials</span>
+            <TelemetryCard.glyph kind={:orbit} />
+          </div>
+          <span id="exp-kpi-trials" class="exp-kpi__value" data-telemetry-count>
             {format_integer(@exp_summary.held_out_trials)}
           </span>
           <span class="exp-kpi__sub">Disjoint final splits &amp; soundness checks</span>
         </div>
-        <.link navigate={~p"/techtree/formal"} class="exp-kpi exp-kpi--link">
-          <span class="exp-kpi__label">
-            Signed PQ proofs <span aria-hidden="true">→</span>
-          </span>
-          <span id="exp-kpi-pq-proofs" class="exp-kpi__value">
+        <.link
+          navigate={~p"/techtree/formal"}
+          class="exp-kpi exp-kpi--link"
+          data-tcard
+          data-card-tone="4"
+          data-card-interactive
+        >
+          <div class="rg-tcard__top">
+            <span class="exp-kpi__label">
+              Signed PQ proofs <span aria-hidden="true">→</span>
+            </span>
+            <TelemetryCard.glyph kind={:triad} />
+          </div>
+          <span id="exp-kpi-pq-proofs" class="exp-kpi__value" data-telemetry-count>
             {@formal_summary.post_quantum_signed_count}
           </span>
           <span class="exp-kpi__sub">
@@ -1023,10 +1047,11 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         </button>
       </p>
 
-      <div :if={@visible_experiments != []} class="exp-list">
+      <div :if={@visible_experiments != []} id="exp-list" class="exp-list" phx-hook="TelemetryDeck">
         <.experiment_card
-          :for={exp <- @visible_experiments}
+          :for={{exp, index} <- Enum.with_index(@visible_experiments)}
           experiment={exp}
+          index={index}
           expanded?={MapSet.member?(@expanded_experiments, exp.id)}
         />
       </div>
@@ -1041,13 +1066,18 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         :error -> nil
       end
 
-    assigns = assign(assigns, :share_story, share_story)
+    assigns =
+      assigns
+      |> assign(:share_story, share_story)
+      |> assign_new(:index, fn -> 0 end)
 
     ~H"""
     <article
       id={"experiment-#{@experiment.id}"}
       class="exp-card"
       data-track={@experiment.track}
+      data-tcard
+      data-card-tone={track_tone(@experiment.track, @index)}
     >
       <header class="exp-card__head">
         <div>
@@ -1088,7 +1118,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         >
           <span class="exp-bar__label">{arm.label}</span>
           <span class="exp-bar__track" aria-hidden="true">
-            <span class="exp-bar__fill" style={"width: #{bar_width(arm.percent)}%"}></span>
+            <span class="exp-bar__fill" data-telemetry-bar style={"width: #{bar_width(arm.percent)}%"}></span>
           </span>
           <span class="exp-bar__figure">
             <span class="exp-bar__pct">{format_percent(arm.percent)}</span>
@@ -1245,6 +1275,12 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   defp lane_count(experiments, active_track, slug) do
     experiments |> Experiments.filter(active_track, slug) |> length()
   end
+
+  defp track_tone("post_crypto", _index), do: 3
+  defp track_tone("security", _index), do: 5
+  defp track_tone("models", _index), do: 4
+  defp track_tone("core_factory", index), do: if(rem(index, 2) == 0, do: 1, else: 2)
+  defp track_tone(_track, index), do: TelemetryCard.tone_for(index)
 
   defp track_meta_class("post_crypto"), do: "exp-card__track--post-crypto"
   defp track_meta_class(_track), do: nil

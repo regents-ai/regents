@@ -41,40 +41,61 @@
   gap: 0.45rem;
   min-width: 0;
   padding: 1rem 1.15rem;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--tc-edge, var(--hairline));
   border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  background-color: var(--color-surface);
+  background-image: linear-gradient(
+    155deg in oklab,
+    var(--tc-surface-wash, var(--color-surface)) 0%,
+    color-mix(in oklab, var(--tc-accent, var(--product-autolaunch)) 3%, var(--color-surface)) 54%,
+    var(--color-surface) 100%
+  );
+  box-shadow: inset 0 1px 0 var(--tc-top-sheen), var(--shadow-sm);
   color: var(--color-fg);
   text-decoration: none;
-  transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
 }
 #home-explore .home-command__card--primary {
-  border-color: color-mix(in srgb, var(--product-autolaunch) 32%, var(--hairline));
-  background: linear-gradient(180deg in oklch, color-mix(in srgb, var(--product-autolaunch) 5%, var(--color-surface)), var(--color-surface));
+  border-color: color-mix(in oklab, var(--product-autolaunch) 34%, var(--hairline));
 }
 @media (hover: hover) and (pointer: fine) {
-  #home-explore .home-command__card:hover { border-color: var(--hairline-strong); background: var(--color-surface-hover); }
-  #home-explore .home-command__card--primary:hover { border-color: color-mix(in srgb, var(--product-autolaunch) 56%, var(--hairline)); }
+  #home-explore .home-command__card:hover {
+    border-color: color-mix(in oklab, var(--tc-accent, var(--product-autolaunch)) 46%, var(--hairline-strong));
+    box-shadow: inset 0 1px 0 var(--tc-top-sheen), var(--shadow-md);
+  }
+  #home-explore .home-command__card--primary:hover {
+    border-color: color-mix(in oklab, var(--product-autolaunch) 56%, var(--hairline));
+  }
   #home-explore .home-command__card:hover .home-command__foot { color: var(--color-fg); }
+  #home-explore .home-command__card:hover .home-command__arrow { transform: translateX(3px); }
 }
-#home-explore .home-command__card:active { scale: var(--active-scale); }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  #home-explore .home-command__card:hover { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #home-explore .home-command__card:active { transform: scale(var(--active-scale)); }
+}
 #home-explore .home-command__head { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
+#home-explore .home-command__glyph { margin-inline-start: auto; }
 #home-explore .home-command__icon {
   display: inline-grid;
   place-items: center;
   width: 1.75rem;
   height: 1.75rem;
   flex: none;
-  border: 1px solid var(--hairline);
+  border: 1px solid color-mix(in oklab, var(--tc-accent, var(--color-fg)) 28%, var(--hairline));
   border-radius: var(--radius-sm);
-  background: var(--color-surface-sunken);
-  color: var(--color-fg-muted);
+  background: color-mix(in oklab, var(--tc-accent, var(--color-fg)) 11%, var(--color-surface-sunken));
+  color: var(--tc-accent, var(--color-fg-muted));
 }
 #home-explore .home-command__icon svg { width: 0.95rem; height: 0.95rem; }
 #home-explore .home-command__card--primary .home-command__icon {
-  border-color: color-mix(in srgb, var(--product-autolaunch) 35%, var(--hairline));
-  background: color-mix(in srgb, var(--product-autolaunch) 12%, var(--color-surface-sunken));
+  border-color: color-mix(in oklab, var(--product-autolaunch) 35%, var(--hairline));
+  background: color-mix(in oklab, var(--product-autolaunch) 14%, var(--color-surface-sunken));
   color: var(--product-autolaunch);
 }
 #home-explore .home-command__kicker { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg-muted); font-family: var(--font-family-ui); font-size: 0.75rem; font-weight: 500; }
@@ -93,7 +114,7 @@
   font-weight: 500;
   transition: color var(--duration-fast) var(--ease-out);
 }
-#home-explore .home-command__arrow { width: 0.85rem; height: 0.85rem; }
+#home-explore .home-command__arrow { width: 0.85rem; height: 0.85rem; transition: transform var(--duration-fast) var(--ease-out); }
 #home-explore .home-command__mcp {
   display: flex;
   flex-wrap: wrap;
@@ -141,16 +162,30 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: 10px 10px 12px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--tc-edge, var(--hairline));
   border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  background-color: var(--color-surface);
+  background-image: linear-gradient(
+    155deg in oklab,
+    var(--tc-surface-wash, var(--color-surface)) 0%,
+    var(--color-surface) 76%
+  );
+  box-shadow: inset 0 1px 0 var(--tc-top-sheen), var(--shadow-sm);
   color: inherit;
   text-decoration: none;
-  transition: border-color var(--duration-fast) var(--ease-out);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
-  #home-explore .home-backed__card:hover { border-color: var(--hairline-strong); }
+  #home-explore .home-backed__card:hover {
+    border-color: color-mix(in oklab, var(--tc-accent, var(--product-autolaunch)) 44%, var(--hairline-strong));
+    box-shadow: inset 0 1px 0 var(--tc-top-sheen), var(--shadow-md);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  #home-explore .home-backed__card:hover { transform: translateY(-2px); }
 }
 #home-explore .home-backed__art { position: relative; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--color-surface-sunken); color: var(--color-fg-muted); font-size: 2.5rem; }
 #home-explore .home-backed__art::after {
@@ -176,8 +211,7 @@
 #home-explore .home-backed__figures span:first-child { color: var(--color-fg); }
 #home-explore .home-backed__card:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) {
-  #home-explore .home-backed__card { transition: border-color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out); }
-  #home-explore .home-backed__card:active { transform: scale(.97); }
+  #home-explore .home-backed__card:active { transform: scale(.985); }
 }
 /* The choices on the left; Filter and the list or grid switch on the right. */
 #home-explore .home-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
@@ -279,7 +313,7 @@
 #home-explore .home-coin__action { min-height: 44px; padding: 4px; font-size: .8125rem; white-space: nowrap; overflow-wrap: normal; transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out); }
 /* An auction's bar at the foot of its card: how much of the auction's time has passed, in its chain's colour a little brighter than the chain's box. */
 #home-explore .home-coin__time { height: 4px; margin-top: 10px; overflow: hidden; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-fg) 10%, transparent); }
-#home-explore .home-coin__time span { display: block; height: 100%; background: var(--time-color); }
+#home-explore .home-coin__time span { display: block; height: 100%; background: var(--time-color); transform-origin: left center; }
 #home-explore .home-coin__time--base { --time-color: var(--palette-chain-base-bright); }
 #home-explore .home-coin__time--robinhood { --time-color: var(--palette-chain-robinhood-bright); }
 /* Phone cards sit a little tighter; on a touch phone the raise figures never show, so their

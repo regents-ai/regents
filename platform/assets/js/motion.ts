@@ -18,6 +18,7 @@ import {deny, nope, squish} from "./hooks/motion/press"
 import {CASCADE, GRIDS, HEADLINES, onFirstSight} from "./hooks/motion/reveals"
 import {CLIPPED_WORD, byPointer, lastInputByPointer, still, watchInput} from "./hooks/motion/shared"
 import {backdrop, drawer, list, menu, settle, sheet, unlist} from "./hooks/motion/slides"
+import {attachTelemetryDeck} from "./hooks/motion/telemetry_deck"
 
 // Shared `.rg-button` CTAs handle hover/active press in pure compositor-only CSS
 // (`regent_ui/primitives.css`), so JS press squish skips them.
@@ -52,6 +53,9 @@ export function mountMotion(doc: Document) {
 
   for (const list of main.querySelectorAll<HTMLElement>("[data-cascade]"))
     onFirstSight(list, () => GRIDS.cascade([...list.children].slice(0, CASCADE)))
+
+  for (const deck of main.querySelectorAll<HTMLElement>("[data-telemetry-deck]"))
+    attachTelemetryDeck(deck)
 
   // A form the server sent back refused says why, and the reason shakes once.
   for (const reason of main.querySelectorAll("[role='alert']")) deny(reason)

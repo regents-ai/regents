@@ -267,6 +267,7 @@
   block-size: 100%;
   border-radius: inherit;
   background: var(--exp-bar-base);
+  transform-origin: left center;
 }
 .exp-bar--reference .exp-bar__fill { background: var(--exp-bar-ref); }
 .exp-bar--winner .exp-bar__fill { background: var(--exp-bar-win); }

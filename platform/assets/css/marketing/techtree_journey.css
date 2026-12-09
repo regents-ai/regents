@@ -767,7 +767,7 @@
     position: relative;
     display: grid;
     align-content: start;
-    justify-items: start;
+    justify-items: stretch;
     gap: var(--space-2);
     inline-size: 100%;
     padding: 0;
@@ -781,6 +781,15 @@
   }
   .ttj-pick__select:focus-visible {
     outline: none;
+  }
+  .ttj-pick__select > .chip {
+    justify-self: start;
+  }
+  .ttj-pick__top {
+    inline-size: 100%;
+  }
+  .ttj-pick__bars {
+    inline-size: 100%;
   }
   .ttj-pick[data-chosen] {
     border-color: var(--journey-accent);

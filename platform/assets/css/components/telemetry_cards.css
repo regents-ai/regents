@@ -1,0 +1,414 @@
+/* Telemetry Cards & Tonal Variance System
+   ---------------------------------------------------------------------------
+   Inspired by Yukon's live frontier telemetry deck while staying 100% loyal to
+   each Regents product's existing canonical color palette (Techtree Canopy,
+   Keyfleet Platform + Tangerine/Powder Blue, Autolaunch Tangerine/Base/Robinhood).
+
+   Rules:
+   - Zero raw hex/rgb/hsl literals; every tone derives via color-mix() from
+     canonical design_system_tokens.css primitives.
+   - Subtle 6-tone per-product surface variance (`data-card-tone="1..6"`) breaks
+     grid monotony without sacrificing text contrast (>= 4.5:1 light & dark).
+   - Optional deep contrast spotlight (`data-card-variant="spotlight"`).
+   - All hover lifts gated in `@media (hover: hover) and (pointer: fine)`.
+   - All spatial motion gated in `@media (prefers-reduced-motion: no-preference)`. */
+
+:root {
+  /* Default platform fallback tones */
+  --tc-tone-1: var(--color-accent-secondary, var(--palette-tangerine-tango));
+  --tc-tone-2: var(--palette-powder-blue);
+  --tc-tone-3: var(--color-success);
+  --tc-tone-4: var(--palette-cornflower);
+  --tc-tone-5: var(--color-warning);
+  --tc-tone-6: var(--color-category-6);
+
+  --tc-top-sheen: light-dark(
+    color-mix(in srgb, var(--palette-white) 72%, transparent),
+    color-mix(in srgb, var(--palette-white) 10%, transparent)
+  );
+  --tc-spot-bg: var(--palette-obsidian-card);
+  --tc-spot-surface: var(--palette-obsidian-surface);
+  --tc-spot-ink: var(--palette-paper-ink-bright);
+  --tc-spot-muted: var(--palette-ash-muted-dark);
+}
+
+/* Techtree: Canopy lime, emerald, forest, lattice teal, cobalt, ochre, violet */
+:is(:root[data-product="techtree"], :root[data-brand="techtree"]) {
+  --tc-tone-1: light-dark(var(--palette-canopy-forest), var(--palette-canopy-lime));
+  --tc-tone-2: var(--palette-canopy-emerald);
+  --tc-tone-3: var(--color-category-7);
+  --tc-tone-4: var(--color-category-8);
+  --tc-tone-5: var(--color-category-3);
+  --tc-tone-6: var(--color-category-5);
+  --tc-spot-bg: var(--palette-canopy-bg);
+  --tc-spot-surface: var(--palette-canopy-surface);
+  --tc-spot-ink: var(--palette-canopy-fg);
+  --tc-spot-muted: var(--palette-canopy-muted);
+}
+
+/* Keyfleet: Tangerine warm, Powder Blue, Sea Emerald, Cornflower, Amber, Platinum */
+:root[data-product="keyfleet"] {
+  --tc-tone-1: light-dark(var(--palette-tangerine-deep), var(--palette-tangerine-tango));
+  --tc-tone-2: light-dark(var(--color-info), var(--palette-powder-blue));
+  --tc-tone-3: var(--color-success);
+  --tc-tone-4: var(--palette-cornflower);
+  --tc-tone-5: var(--color-warning);
+  --tc-tone-6: light-dark(var(--palette-charcoal), var(--palette-platinum));
+  --tc-spot-bg: var(--palette-charcoal);
+  --tc-spot-surface: var(--palette-obsidian-surface);
+  --tc-spot-ink: var(--palette-platinum);
+  --tc-spot-muted: var(--palette-ash-muted-dark);
+}
+
+/* Autolaunch: Tangerine, Robinhood Emerald, Base Cobalt, Powder Seam, Peach, Rise */
+:is(:root[data-product="autolaunch"], :root[data-brand="autolaunch"]) {
+  --tc-tone-1: light-dark(var(--palette-tangerine-deep), var(--palette-tangerine-tango));
+  --tc-tone-2: light-dark(var(--color-success), var(--palette-chain-robinhood));
+  --tc-tone-3: light-dark(var(--palette-chain-base), var(--palette-cell-rise));
+  --tc-tone-4: light-dark(var(--color-info), var(--palette-cell-seam));
+  --tc-tone-5: light-dark(var(--palette-tangerine-peach-ink), var(--palette-tangerine-peach));
+  --tc-tone-6: light-dark(var(--color-category-3), var(--color-warning));
+  --tc-spot-bg: var(--palette-obsidian-deep);
+  --tc-spot-surface: var(--palette-obsidian-card);
+  --tc-spot-ink: var(--palette-paper-ink-bright);
+  --tc-spot-muted: var(--palette-ash-muted-dark);
+}
+
+/* Tone mapping for any card opting into `data-card-tone` */
+[data-card-tone="1"] { --tc-accent: var(--tc-tone-1); }
+[data-card-tone="2"] { --tc-accent: var(--tc-tone-2); }
+[data-card-tone="3"] { --tc-accent: var(--tc-tone-3); }
+[data-card-tone="4"] { --tc-accent: var(--tc-tone-4); }
+[data-card-tone="5"] { --tc-accent: var(--tc-tone-5); }
+[data-card-tone="6"] { --tc-accent: var(--tc-tone-6); }
+
+/* Opt-in tonal card skin (`data-card-tone` + `.rg-tcard` or product card classes).
+   Unlayered and imported after product stylesheets so `data-card-tone` adds
+   subtle tonal wash & depth without needing `!important`. */
+.rg-tcard,
+[data-card-tone]:not([data-card-variant="spotlight"]) {
+  --tc-surface-wash: light-dark(
+    color-mix(in oklab, var(--tc-accent, var(--color-link)) 7%, var(--color-surface)),
+    color-mix(in oklab, var(--tc-accent, var(--color-link)) 12%, var(--color-surface))
+  );
+  --tc-surface-mid: light-dark(
+    color-mix(in oklab, var(--tc-accent, var(--color-link)) 3%, var(--color-surface)),
+    color-mix(in oklab, var(--tc-accent, var(--color-link)) 5%, var(--color-surface))
+  );
+  --tc-edge: light-dark(
+    color-mix(in oklab, var(--tc-accent, var(--color-link)) 24%, var(--hairline)),
+    color-mix(in oklab, var(--tc-accent, var(--color-link)) 30%, var(--hairline))
+  );
+  --tc-edge-hover: light-dark(
+    color-mix(in oklab, var(--tc-accent, var(--color-link)) 44%, var(--hairline-strong)),
+    color-mix(in oklab, var(--tc-accent, var(--color-link)) 52%, var(--hairline-strong))
+  );
+  border-color: var(--tc-edge);
+  background-image: linear-gradient(
+    155deg in oklab,
+    var(--tc-surface-wash) 0%,
+    var(--tc-surface-mid) 54%,
+    var(--color-surface) 100%
+  );
+  box-shadow: inset 0 1px 0 var(--tc-top-sheen), var(--shadow-sm);
+}
+
+/* Deep inverted spotlight card variant for deliberate visual rhythm breaks */
+[data-card-variant="spotlight"] {
+  --tc-spot-wash: color-mix(in oklab, var(--tc-accent, var(--color-accent)) 16%, var(--tc-spot-bg));
+  --tc-spot-edge: color-mix(in oklab, var(--tc-accent, var(--color-accent)) 34%, color-mix(in srgb, var(--tc-spot-ink) 14%, transparent));
+  border-color: var(--tc-spot-edge);
+  background: linear-gradient(155deg in oklab, var(--tc-spot-wash) 0%, var(--tc-spot-bg) 82%);
+  color: var(--tc-spot-ink);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--palette-white) 12%, transparent), var(--shadow-md);
+}
+
+/* Physical hover & press motion on interactive tonal cards */
+[data-card-tone][data-card-interactive],
+a[data-card-tone],
+.rg-tcard--interactive {
+  transition:
+    transform var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-card-tone][data-card-interactive]:hover,
+  a[data-card-tone]:hover,
+  .rg-tcard--interactive:hover {
+    border-color: var(--tc-edge-hover);
+    box-shadow: inset 0 1px 0 var(--tc-top-sheen), var(--shadow-md);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  [data-card-tone][data-card-interactive]:hover,
+  a[data-card-tone]:hover,
+  .rg-tcard--interactive:hover {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-card-tone][data-card-interactive]:active,
+  a[data-card-tone]:active,
+  .rg-tcard--interactive:active {
+    transform: scale(0.988);
+  }
+}
+
+/* ==========================================================================
+   Micro-Telemetry Header, Geometric Glyphs, Sparklines & Track Bars
+   ========================================================================== */
+
+.rg-tcard__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.rg-tcard__caption {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-ui);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.005em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Crisp 24x24 geometric glyph family (bars, matrix, orbit, triad) */
+.rg-tglyph {
+  display: inline-block;
+  flex: none;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  color: color-mix(in srgb, var(--color-fg) 42%, transparent);
+  overflow: visible;
+}
+
+.rg-tglyph__hot {
+  fill: var(--tc-accent, var(--color-link));
+  stroke: none;
+}
+
+.rg-tglyph__hot-stroke {
+  fill: none;
+  stroke: var(--tc-accent, var(--color-link));
+}
+
+.rg-tglyph__muted {
+  fill: currentColor;
+}
+
+.rg-tglyph__line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rg-tglyph__orbit-dot,
+.rg-tglyph__bar,
+.rg-tglyph__node {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--duration-base) var(--ease-out), opacity var(--duration-fast) var(--ease-out);
+}
+
+.rg-tglyph__bar {
+  transform-origin: bottom center;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is([data-card-tone], .rg-tcard):hover .rg-tglyph--orbit .rg-tglyph__orbit-group {
+    transform: rotate(28deg);
+  }
+  .rg-tglyph__orbit-group {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform var(--duration-slow) var(--ease-out);
+  }
+  :is([data-card-tone], .rg-tcard):hover .rg-tglyph--bars .rg-tglyph__bar--1 {
+    transform: scaleY(1.12);
+  }
+  :is([data-card-tone], .rg-tcard):hover .rg-tglyph--bars .rg-tglyph__bar--2 {
+    transform: scaleY(0.92);
+  }
+  :is([data-card-tone], .rg-tcard):hover .rg-tglyph--bars .rg-tglyph__bar--3 {
+    transform: scaleY(1.18);
+  }
+  :is([data-card-tone], .rg-tcard):hover .rg-tglyph--triad .rg-tglyph__node {
+    transform: scale(1.22);
+  }
+  :is([data-card-tone], .rg-tcard):hover .rg-tglyph--matrix .rg-tglyph__node {
+    transform: scale(1.16);
+  }
+}
+
+/* Inline SVG step-curve / sparkline with leading frontier marker */
+.rg-tspark {
+  display: block;
+  inline-size: 100%;
+  block-size: 2.75rem;
+  overflow: visible;
+}
+
+.rg-tspark__grid {
+  stroke: color-mix(in srgb, var(--color-fg) 10%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.rg-tspark__area {
+  fill: color-mix(in srgb, var(--tc-accent, var(--color-link)) 14%, transparent);
+}
+
+.rg-tspark__line {
+  fill: none;
+  stroke: var(--tc-accent, var(--color-link));
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.rg-tspark__dot-ring {
+  fill: var(--color-surface);
+  stroke: var(--tc-accent, var(--color-link));
+  stroke-width: 1.5;
+}
+
+.rg-tspark__dot-core {
+  fill: var(--tc-accent, var(--color-link));
+}
+
+/* Yukon-style horizontal progress / comparison bars inside cards */
+.rg-tbars {
+  display: grid;
+  gap: 0.4rem;
+  min-inline-size: 0;
+}
+
+.rg-tbar {
+  display: grid;
+  grid-template-columns: minmax(4.25rem, auto) minmax(0, 1fr) minmax(3rem, auto);
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.rg-tbar__label {
+  color: var(--color-fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rg-tbar--highlight .rg-tbar__label {
+  color: var(--color-fg);
+  font-weight: 500;
+}
+
+.rg-tbar__track {
+  position: relative;
+  display: block;
+  block-size: 0.375rem;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-fg) 11%, transparent);
+}
+
+.rg-tbar__fill {
+  display: block;
+  inline-size: var(--tc-fill, 0%);
+  block-size: 100%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--color-fg) 36%, transparent);
+  transform-origin: left center;
+}
+
+.rg-tbar--highlight .rg-tbar__fill {
+  background: var(--tc-accent, var(--color-link));
+}
+
+.rg-tbar__value {
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.rg-tbar--highlight .rg-tbar__value {
+  color: var(--color-fg);
+  font-weight: 500;
+}
+
+/* Compact headline KPI + anchor rail */
+.rg-tcard__kpi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem var(--space-2);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid color-mix(in oklab, var(--tc-accent, var(--color-link)) 16%, var(--hairline));
+}
+
+.rg-tcard__figure {
+  font-family: var(--font-family-ui);
+  font-size: clamp(1.375rem, 2.2vw, 1.875rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-fg);
+}
+
+.rg-tcard__unit {
+  color: var(--color-fg-muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+
+/* Reduced motion: strip all transform/path animations, keep crisp tonal contrast */
+@media (prefers-reduced-motion: reduce) {
+  [data-card-tone][data-card-interactive],
+  a[data-card-tone],
+  .rg-tcard--interactive {
+    transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+  }
+  .rg-tglyph__orbit-group,
+  .rg-tglyph__bar,
+  .rg-tglyph__node {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-card-tone],
+  [data-card-variant="spotlight"] {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .rg-tbar__track {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+  .rg-tbar__fill {
+    background: Highlight;
+  }
+}

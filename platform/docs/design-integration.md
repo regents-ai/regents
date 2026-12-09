@@ -25,6 +25,16 @@ Regents consumes the current `design-system/STYLE.md` and top-level contract in
   is the datascape, filling the window behind the glass panel that holds the page.
 - The approved local showcase remains intact.
 
+## Telemetry cards, tonal variance, and motion
+
+Techtree, Keyfleet, and Autolaunch keep their established product palettes while applying
+subtle per-card tonal variance (`data-card-tone="1..6"`, optional
+`data-card-variant="spotlight"`), geometric telemetry glyphs and real-data tracks
+(`RegentsWeb.Components.TelemetryCard`), and first-sight staggered reveals (`TelemetryDeck`
+hook). See [docs/design/telemetry-cards-and-motion.md](design/telemetry-cards-and-motion.md)
+for the exact palette-mixing contract, 3-zone card anatomy, motion timings, and anti-slop
+guardrails.
+
 ## Staking ratio data
 
 `StakeLive.supply_basis_points/1` reads `total_staked_raw` over

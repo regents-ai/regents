@@ -28,7 +28,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
   alias Regents.Techtree.Factory
   alias Regents.Techtree.Train.Comparisons
   alias RegentsWeb.Account.Identity
-  alias RegentsWeb.Components.Tour
+  alias RegentsWeb.Components.{TelemetryCard, Tour}
   alias RegentsWeb.Techtree.Components.{BookCall, Enquiry, UpliftProcess}
   alias RegentsWeb.Techtree.Services
   alias RegentsWeb.Techtree.TrainCopy, as: Copy
@@ -391,8 +391,16 @@ defmodule RegentsWeb.Techtree.HomeLive do
           <h2 id="demonstration-title">Held-out Skill diagnostics</h2>
           <p>{@demonstrations_line}</p>
         </header>
-        <div id="demonstration-list" class="mk-offer mk-offer--three mk-demos">
-          <.demonstration :for={comparison <- @comparisons} comparison={comparison} />
+        <div
+          id="demonstration-list"
+          class="mk-offer mk-offer--three mk-demos"
+          phx-hook="TelemetryDeck"
+        >
+          <.demonstration
+            :for={{comparison, index} <- Enum.with_index(@comparisons)}
+            comparison={comparison}
+            index={index}
+          />
         </div>
         <aside
           id="demonstration-cost-ledger"
@@ -475,15 +483,21 @@ defmodule RegentsWeb.Techtree.HomeLive do
           </h2>
           <p>{@services_line}</p>
         </header>
-        <ul class="mk-services" id="services-list">
+        <ul class="mk-services" id="services-list" phx-hook="TelemetryDeck">
           <li
-            :for={service <- @services}
+            :for={{service, index} <- Enum.with_index(@services)}
             id={"service-#{service.id}"}
             class={"mk-service mk-service--#{service.id}"}
+            data-tcard
+            data-card-tone={service_tone(service.id, index)}
+            data-card-interactive
           >
-            <div class="mk-service__mark">
-              <.field id={"service-#{service.id}-field"} scene="backdrop" class="mk-service__field" />
-              <Regent.Icons.icon name={service.icon} class="mk-service__icon" />
+            <div class="mk-service__top">
+              <div class="mk-service__mark">
+                <.field id={"service-#{service.id}-field"} scene="backdrop" class="mk-service__field" />
+                <Regent.Icons.icon name={service.icon} class="mk-service__icon" />
+              </div>
+              <TelemetryCard.glyph kind={TelemetryCard.glyph_for(index)} />
             </div>
             <div class="mk-service__words">
               <h3>
@@ -513,15 +527,22 @@ defmodule RegentsWeb.Techtree.HomeLive do
           :if={@other_services != []}
           class="mk-services mk-services--others"
           id="services-other-list"
+          phx-hook="TelemetryDeck"
         >
           <li
-            :for={service <- @other_services}
+            :for={{service, index} <- Enum.with_index(@other_services)}
             id={"service-#{service.id}"}
             class={"mk-service mk-service--#{service.id}"}
+            data-tcard
+            data-card-tone={service_tone(service.id, index + 4)}
+            data-card-interactive
           >
-            <div class="mk-service__mark">
-              <.field id={"service-#{service.id}-field"} scene="backdrop" class="mk-service__field" />
-              <Regent.Icons.icon name={service.icon} class="mk-service__icon" />
+            <div class="mk-service__top">
+              <div class="mk-service__mark">
+                <.field id={"service-#{service.id}-field"} scene="backdrop" class="mk-service__field" />
+                <Regent.Icons.icon name={service.icon} class="mk-service__icon" />
+              </div>
+              <TelemetryCard.glyph kind={TelemetryCard.glyph_for(index + 1)} />
             </div>
             <div class="mk-service__words">
               <h3>
@@ -588,8 +609,14 @@ defmodule RegentsWeb.Techtree.HomeLive do
           <h2 id="stack-title">Built on</h2>
           <p>{@stack_line} {@status_line}</p>
         </header>
-        <ul id="stack-list" class="mk-stack__list">
-          <li :for={maker <- @makers} id={"maker-#{maker.id}"} class="mk-maker">
+        <ul id="stack-list" class="mk-stack__list" phx-hook="TelemetryDeck">
+          <li
+            :for={{maker, index} <- Enum.with_index(@makers)}
+            id={"maker-#{maker.id}"}
+            class="mk-maker"
+            data-tcard
+            data-card-tone={TelemetryCard.tone_for(index)}
+          >
             <h3 :if={maker.logo} class="mk-maker__plate" aria-label={maker.name}>
               <span class="offscreen">{maker.name}</span>
               <img
@@ -643,20 +670,48 @@ defmodule RegentsWeb.Techtree.HomeLive do
   end
 
   attr :comparison, :map, required: true
+  attr :index, :integer, default: 0
 
   # One demonstration in its one measure: each version's share of attempts
   # solved on the final test, the verdict those figures earn, and its links.
   defp demonstration(assigns) do
-    assigns = assign(assigns, about: about(assigns.comparison))
+    %{final: %{original: orig, improved: imp}} = assigns.comparison
+    orig_pct = side_pct(orig)
+    imp_pct = side_pct(imp)
+
+    assigns =
+      assign(assigns,
+        about: about(assigns.comparison),
+        bar_rows: [
+          %{label: "Original", value: Copy.percent(orig), pct: orig_pct, highlight?: false},
+          %{
+            label: "Revised",
+            value: Copy.percent(imp),
+            pct: imp_pct,
+            highlight?: assigns.comparison.verdict == :improved
+          }
+        ]
+      )
 
     ~H"""
     <section
       id={"demonstration-#{@comparison.slug}"}
       aria-labelledby={"demonstration-#{@comparison.slug}-title"}
       data-verdict={@comparison.verdict}
+      data-tcard
+      data-card-tone={TelemetryCard.tone_for(@index)}
+      data-card-interactive
     >
+      <div class="rg-tcard__top">
+        <p class="rg-tcard__caption">{Copy.model_name(@comparison)}</p>
+        <TelemetryCard.glyph kind={TelemetryCard.glyph_for(@index)} />
+      </div>
+      <TelemetryCard.bar_track
+        rows={@bar_rows}
+        class="mk-demos__bars"
+        label={"Held-out pass rate comparison for #{@comparison.skill.name}"}
+      />
       <h3 id={"demonstration-#{@comparison.slug}-title"}>{@comparison.skill.name}</h3>
-      <p class="mk-eyebrow">{Copy.model_name(@comparison)}</p>
       <p>{@about}</p>
       <dl
         id={"demonstration-#{@comparison.slug}-figures"}
@@ -664,11 +719,11 @@ defmodule RegentsWeb.Techtree.HomeLive do
       >
         <div>
           <dt>Original</dt>
-          <dd>{Copy.percent(@comparison.final.original)}</dd>
+          <dd data-telemetry-count>{Copy.percent(@comparison.final.original)}</dd>
         </div>
         <div>
           <dt>Revised</dt>
-          <dd>{Copy.percent(@comparison.final.improved)}</dd>
+          <dd data-telemetry-count>{Copy.percent(@comparison.final.improved)}</dd>
         </div>
       </dl>
       <p class="mk-demos__verdict">
@@ -753,4 +808,18 @@ defmodule RegentsWeb.Techtree.HomeLive do
     do: %{src: ~p"/images/techtree/built-on/nous-research.svg", width: 200, height: 280}
 
   defp logo(_maker), do: nil
+
+  defp side_pct(%{solved: solved, attempts: attempts}) when attempts > 0,
+    do: Float.round(solved * 100 / attempts, 1)
+
+  defp side_pct(_), do: 0.0
+
+  defp service_tone(:skills, _idx), do: 1
+  defp service_tone(:evals, _idx), do: 4
+  defp service_tone(:environments, _idx), do: 3
+  defp service_tone(:models, _idx), do: 6
+  defp service_tone(:security, _idx), do: 5
+  defp service_tone(:swarm_verify, _idx), do: 2
+  defp service_tone(:forecasting, _idx), do: 3
+  defp service_tone(_other, idx), do: TelemetryCard.tone_for(idx)
 end

@@ -30,7 +30,24 @@
 @media (max-width: 75rem) {
   #home-products .home-products__row[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-#home-products .home-product { display: grid; min-width: 0; overflow: hidden; border: 1px solid var(--home-card-edge); border-radius: var(--radius-lg); background: var(--home-card-ground); box-shadow: var(--shadow-sm); color: var(--home-card-ink); transition: border-color var(--duration-fast) var(--ease-out); }
+#home-products .home-product {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--home-card-tint, var(--home-card-ink)) 22%, var(--home-card-edge));
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    160deg in oklab,
+    color-mix(in oklab, var(--home-card-tint, var(--home-card-ground)) 10%, var(--home-card-ground)) 0%,
+    var(--home-card-ground) 72%
+  );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--palette-white) 10%, transparent), var(--shadow-sm);
+  color: var(--home-card-ink);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
 #home-products .home-product__face { display: grid; grid-template-rows: auto 1fr; min-width: 0; color: inherit; text-decoration: none; }
 /* The press gives inside the link, so the link itself never shrinks out from under the pointer. */
 #home-products .home-product__face > * { transition: transform var(--duration-fast) var(--ease-out); }
@@ -59,9 +76,15 @@
   #home-products .home-product__headline { min-height: 2.4em; }
 }
 @media (hover: hover) and (pointer: fine) {
-  #home-products .home-product:has(a.home-product__face:hover) { border-color: color-mix(in srgb, var(--home-card-ink) 34%, var(--home-card-ground)); }
+  #home-products .home-product:has(a.home-product__face:hover) {
+    border-color: color-mix(in oklab, var(--home-card-tint, var(--home-card-ink)) 48%, var(--home-card-ground));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--palette-white) 14%, transparent), var(--shadow-md);
+  }
   #home-products a.home-product__face:hover .home-product__action { color: var(--home-card-ink); }
   #home-products a.home-product__face:hover .home-product__arrow { transform: translateX(3px); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  #home-products .home-product:has(a.home-product__face:hover) { transform: translateY(-2px); }
 }
 @media (prefers-reduced-motion: reduce) {
   #home-products .home-product__face > *, #home-products .home-product__arrow { transition: none; }

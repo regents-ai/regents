@@ -11,6 +11,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
 
   alias RegentsWeb.Autolaunch.{BidComponent, BidSettlementComponent, HomeMarket, Paths}
   alias RegentsWeb.Autolaunch.{SwapComponent, TokenDisplay, UsdValue}
+  alias RegentsWeb.Components.TelemetryCard
 
   require Phoenix.LiveView
 
@@ -75,13 +76,20 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :settle, :string, default: nil
   attr :rate, :any, default: nil
   attr :lead, :boolean, default: false
+  attr :index, :integer, default: 0
 
   def explore_card(%{kind: kind, record: rec, rate: rate} = assigns) do
     v = view(kind, rec, assigns.creator_connections)
     assigns = assign(assigns, explore_assigns(kind, rec, v, rate, assigns.trade_event))
 
     ~H"""
-    <article class={["home-coin", @v.color && "home-coin--tinted"]} style={tint(@v.color)}>
+    <article
+      class={["home-coin", @v.color && "home-coin--tinted"]}
+      style={tint(@v.color)}
+      data-tcard
+      data-card-tone={if !@v.color, do: TelemetryCard.tone_for(@index)}
+      data-card-interactive
+    >
       <.card_head v={@v} lead={@lead} />
       <div class="home-coin__metric">
         <TokenDisplay.price :if={@kind == :auction} amount={@v.metric.amount} unit={@v.metric.unit} />
@@ -146,7 +154,7 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         data-opens-at={iso(@bar.opens_at)}
         data-ends-at={iso(@f.ends_at)}
       >
-        <span :if={@bar.progress} style={"width: #{@bar.progress}%"}></span>
+        <span :if={@bar.progress} data-telemetry-bar style={"width: #{@bar.progress}%"}></span>
       </div>
     </article>
     """
@@ -161,7 +169,12 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     assigns = assign(assigns, v: v, f: figures(assigns.auction, assigns.rate))
 
     ~H"""
-    <.link navigate={@v.path} class="home-backed__card">
+    <.link
+      navigate={@v.path}
+      class="home-backed__card"
+      data-card-tone={TelemetryCard.tone_for(max(@rank - 1, 0))}
+      data-card-interactive
+    >
       <span class="home-backed__art">
         <.token_art image={@v.image} name={@v.name} spec={:backed} high={@rank == 1} />
         <span class="home-backed__rank"><span class="visually-hidden">Rank </span>{@rank}</span>

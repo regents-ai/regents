@@ -210,11 +210,26 @@
     justify-items: start;
     gap: var(--space-2);
     padding: var(--space-3);
-    border: 1px solid var(--rl-line);
+    border: 1px solid var(--tc-edge, var(--rl-line));
     border-radius: var(--radius-lg);
-    background: var(--rl-panel);
+    background-color: var(--rl-panel);
     box-shadow: var(--shadow-sm);
-    transition: border-color var(--duration-fast) var(--ease-out);
+    transition:
+      transform var(--duration-base) var(--ease-out),
+      box-shadow var(--duration-base) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
+  }
+
+  .rl-fleet-card__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    inline-size: 100%;
+  }
+
+  .rl-fleet-card__track {
+    inline-size: 100%;
   }
 
   .rl-fleet-card[data-live="true"] {
@@ -272,8 +287,8 @@
   }
 
   .rl-fleet-card[data-live="true"] .rl-fleet-card__status {
-    background: color-mix(in oklab, var(--ash-accent-warm) 14%, transparent);
-    color: var(--ash-accent-warm);
+    background: color-mix(in oklab, var(--tc-accent, var(--ash-accent-warm)) 14%, transparent);
+    color: var(--tc-accent, var(--ash-accent-warm));
   }
 
   .rl-fleet-card__desc {

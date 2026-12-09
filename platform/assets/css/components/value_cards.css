@@ -31,12 +31,19 @@
   display: grid;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--value-card-edge);
+  border: 1px solid color-mix(in oklab, var(--value-card-tint, var(--value-card-ink)) 22%, var(--value-card-edge));
   border-radius: var(--radius-lg);
-  background: var(--value-card-ground);
+  background: linear-gradient(
+    160deg in oklab,
+    color-mix(in oklab, var(--value-card-tint, var(--value-card-ground)) 10%, var(--value-card-ground)) 0%,
+    var(--value-card-ground) 72%
+  );
   color: var(--value-card-ink);
-  box-shadow: var(--shadow-sm);
-  transition: border-color var(--duration-fast) var(--ease-out);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--palette-white) 10%, transparent), var(--shadow-sm);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
 }
 
 .value-card .value-card__face {
@@ -152,7 +159,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .value-card:has(a.value-card__face:hover) {
-    border-color: color-mix(in srgb, var(--value-card-ink) 34%, var(--value-card-ground));
+    border-color: color-mix(in oklab, var(--value-card-tint, var(--value-card-ink)) 48%, var(--value-card-ground));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--palette-white) 14%, transparent), var(--shadow-md);
   }
 
   .value-card a.value-card__face:hover .value-card__action {
@@ -161,6 +169,12 @@
 
   .value-card a.value-card__face:hover .value-card__arrow {
     transform: translateX(3px);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .value-card:has(a.value-card__face:hover) {
+    transform: translateY(-2px);
   }
 }
 

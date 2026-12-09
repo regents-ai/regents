@@ -39,6 +39,7 @@ import {installPublicHeader, MarketingPage} from "./hooks/marketing_page"
 import {MotionCount, MotionList, MotionNote, MotionRefusal, MotionStep, MotionTick} from "./hooks/motion/moments"
 import {MotionCascade, MotionTabs, ShellViews} from "./hooks/motion/reveals"
 import {MotionPanels} from "./hooks/motion/slides"
+import {TelemetryDeck} from "./hooks/motion/telemetry_deck"
 import {MotionTravel} from "./hooks/motion/travel"
 import {WorkspaceSearch} from "./hooks/workspace_search"
 import {InfoDialog} from "./hooks/info_dialog"
@@ -272,6 +273,7 @@ const hooks = {
   ResearchScrollCue,
   SentList,
   SwarmVerifyPlayground,
+  TelemetryDeck,
   TechtreeDemo,
   TechtreeJourney,
   ShellBehavior: composeHooks(shellBehavior, ShellViews),

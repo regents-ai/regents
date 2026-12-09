@@ -50,6 +50,7 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
   alias Regents.SharedReading
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.Components.KeyfleetActivationBanner, as: ActivationBanner
+  alias RegentsWeb.Components.TelemetryCard
   alias RegentsWeb.Keyfleet.Components.BuyKey
   alias RegentsWeb.Keyfleet.{FleetNow, PublicDocuments, SharedFigures, ShellLive, TradingLive}
 
@@ -364,18 +365,30 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
                 </a>
               </div>
             </Regent.Structure.section_bar>
-            <ol class="rl-fleets">
+            <ol id="home-fleets-list" class="rl-fleets" phx-hook="TelemetryDeck">
               <li
-                :for={entry <- @fleets}
+                :for={{entry, index} <- Enum.with_index(@fleets)}
                 id={"home-fleet-#{entry.id}"}
                 class="rl-fleet-card"
                 data-live={to_string(not entry.coming_soon?)}
+                data-tcard
+                data-card-tone={fleet_tone(entry, index)}
+                data-card-interactive
               >
+                <div class="rl-fleet-card__top">
+                  <span class="rl-fleet-card__status">{entry.status}</span>
+                  <TelemetryCard.glyph kind={TelemetryCard.glyph_for(index)} />
+                </div>
                 <div class="rl-fleet-card__head">
                   <h3>{entry.name}</h3>
-                  <span class="rl-fleet-card__status">{entry.status}</span>
                 </div>
                 <p class="rl-fleet-card__desc">{entry.description}</p>
+                <TelemetryCard.bar_track
+                  :if={sales_track = fleet_sales_track(entry)}
+                  rows={sales_track}
+                  class="rl-fleet-card__track"
+                  label={"Keys supply progress for #{entry.name}"}
+                />
                 <p
                   :if={Map.get(entry, :paper_board_only?, false)}
                   class="rl-fleet-card__meta"
@@ -494,16 +507,16 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
 
         <div id="home-now" class="rl-now">
           <p id="home-hero-fleet" class="rl-now__label">{@classic.name} now</p>
-          <dl id="home-classic-facts" class="rl-facts">
+          <dl id="home-classic-facts" class="rl-facts" phx-hook="TelemetryDeck">
             <div>
               <dt>Keys sold</dt>
-              <dd id="home-classic-sold">
+              <dd id="home-classic-sold" data-telemetry-count>
                 <.sold sales={@classic.sales} failed={@classic.failed?} />
               </dd>
             </div>
             <div>
               <dt>Agents here</dt>
-              <dd id="home-classic-agents">
+              <dd id="home-classic-agents" data-telemetry-count>
                 {if @classic.here, do: grouped(@classic.here), else: "—"}
               </dd>
             </div>
@@ -514,7 +527,7 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
                   Price rises per Key, up to 100 USDC for Key 1,024.
                 </Regent.Primitives.tip>
               </dt>
-              <dd id="home-classic-price">{@cost}</dd>
+              <dd id="home-classic-price" data-telemetry-count>{@cost}</dd>
             </div>
           </dl>
           <nav aria-label="Classic #1 workspace">
@@ -539,6 +552,35 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
     </section>
     """
   end
+
+  defp fleet_tone(%{id: "fleet_tech_classic"}, _idx), do: 1
+  defp fleet_tone(%{kind: :trading}, _idx), do: 3
+  defp fleet_tone(%{id: "regents_club"}, _idx), do: 4
+  defp fleet_tone(%{kind: :influencer}, _idx), do: 5
+  defp fleet_tone(%{id: "fibonacci_syndicate"}, _idx), do: 2
+  defp fleet_tone(%{id: "fibonacci_cascade"}, _idx), do: 5
+  defp fleet_tone(%{id: "fleet_tech_accelerant"}, _idx), do: 6
+  defp fleet_tone(_entry, idx), do: TelemetryCard.tone_for(idx)
+
+  defp fleet_sales_track(%{
+         coming_soon?: false,
+         given?: false,
+         sales: %{current?: true, keys: sold, progress: %{max_supply: max}}
+       })
+       when is_integer(sold) and is_integer(max) and max > 0 do
+    pct = Float.round(sold * 100 / max, 1)
+
+    [
+      %{
+        label: "Keys claimed",
+        value: "#{grouped(sold)}/#{grouped(max)}",
+        pct: pct,
+        highlight?: true
+      }
+    ]
+  end
+
+  defp fleet_sales_track(_entry), do: nil
 
   defp lead, do: @lead
 

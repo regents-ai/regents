@@ -56,6 +56,7 @@
 @import "./pages/cloak.css";
 @import "./pages/cloak_guides.css";
 @import "./pages/ios.css";
+@import "./components/telemetry_cards.css";
 @import "./components/interactions.css";
 
 /* The page itself and its height are regents.sh's only on its own pages

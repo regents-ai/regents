@@ -153,6 +153,12 @@
 .mk-service--security { --mk-service-colour: var(--color-category-6); }
 .mk-service--swarm_verify { --mk-service-colour: var(--color-category-2); }
 .mk-service--forecasting { --mk-service-colour: var(--color-category-3); }
+.mk-service__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
 .mk-service__mark { position: relative; width: 3rem; height: 3rem; }
 .mk-service__field {
   --field-ground: var(--mk-service-colour); --field-ink: var(--color-surface); --field-glow: var(--color-surface);
@@ -240,6 +246,7 @@
 .mk-offer.mk-offer--three { grid-template-columns: minmax(0, 1fr); }
 @container (min-width: 60rem) { .mk-offer.mk-offer--three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .mk-demos > section > p { text-wrap: pretty; }
+.mk-demos__bars { margin-block: var(--space-1) var(--space-1); }
 .mk-demos .mk-tallies { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--space-2); }
 .mk-demos .mk-tallies dd { font-size: clamp(2rem, 3vw, 2.75rem); }
 .mk-demos__verdict { display: grid; justify-items: start; gap: var(--space-1); margin-top: var(--space-2); text-wrap: pretty; }
@@ -392,7 +399,7 @@
    hover changes the fill, never the place. */
 @media (hover: hover) and (pointer: fine) {
   .mk-service__link:hover { color: inherit; text-decoration: none; }
-  .mk-service:hover, .mk-tile:hover, .mk-news__card:hover { border-color: var(--hairline-strong); background: var(--color-surface-hover); color: inherit; text-decoration: none; }
+  .mk-service:hover, .mk-tile:hover, .mk-news__card:hover { border-color: var(--hairline-strong); background-color: var(--color-surface-hover); color: inherit; text-decoration: none; }
   .mk-service:hover .mk-service__arrow, .mk-tile:hover .mk-tile__arrow { color: var(--color-link); transform: translateX(3px); }
   .mk-news__card:hover .mk-news__more { text-decoration: underline; text-underline-offset: .2em; }
 }
