@@ -10,6 +10,8 @@ primary_region = "iad"
 [env]
   PORT = "4000"
   REGENTS_DEPLOYMENT_ROLE = "staging"
+  SIWA_SERVER_URL = "https://siwa.regents.sh"
+  SIWA_AUDIENCE = "regents"
 
 [metrics]
   port = 9091
