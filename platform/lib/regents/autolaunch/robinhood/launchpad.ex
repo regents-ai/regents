@@ -1,10 +1,14 @@
 defmodule Regents.Autolaunch.Robinhood.Launchpad do
   @moduledoc false
+  require Logger
+
   alias Regents.Autolaunch.Auction.MarketState
   alias Regents.Autolaunch.{AuctionFigures, LabAbi}
   alias Regents.Autolaunch.Chain.{Abi, DefiCodec, Rpc}
   alias Regents.Autolaunch.Robinhood.{BlockClock, Lab}
   alias Regents.Autolaunch.Stocks.Assets
+
+  @transient [:chain_unavailable, :invalid_block_header, :wrong_chain]
 
   def head do
     with {:ok, cfg} <- Lab.current(),
@@ -82,8 +86,15 @@ defmodule Regents.Autolaunch.Robinhood.Launchpad do
   defp reduce_auctions(h, c, next_id) do
     Enum.reduce_while(1..(next_id - 1)//1, {:ok, []}, fn id, {:ok, acc} ->
       case auction(h, c, id) do
-        {:ok, a} -> {:cont, {:ok, [a | acc]}}
-        err -> {:halt, err}
+        {:ok, a} ->
+          {:cont, {:ok, [a | acc]}}
+
+        {:error, reason} when reason in @transient ->
+          {:halt, {:error, reason}}
+
+        {:error, reason} ->
+          Logger.warning("Skipping unreadable Robinhood launch #{id}: #{inspect(reason)}")
+          {:cont, {:ok, acc}}
       end
     end)
   end
@@ -121,9 +132,9 @@ defmodule Regents.Autolaunch.Robinhood.Launchpad do
          stock: stock,
          name: name,
          symbol: sym,
-         description: meta["description"],
-         website: meta["website"],
-         image: meta["image"],
+         description: clean_meta_string(meta["description"]),
+         website: clean_meta_string(meta["website"]),
+         image: clean_meta_string(meta["image"]),
          start_block: rec.start_block,
          end_block: rec.end_block,
          lifecycle: rec.lifecycle
@@ -135,17 +146,40 @@ defmodule Regents.Autolaunch.Robinhood.Launchpad do
   end
 
   defp metadata(h, token) do
-    with {:ok, "data:application/json;base64," <> enc} <- token_string(h, token, "tokenURI()"),
-         {:ok, json} <- Base.decode64(enc),
-         {:ok, %{} = meta} <- Jason.decode(json) do
-      {:ok, meta}
-    else
-      {:error, r} when is_atom(r) -> {:error, r}
-      _ -> {:error, :invalid_chain_response}
+    case token_string(h, token, "tokenURI()") do
+      {:ok, "data:application/json;base64," <> enc} ->
+        case decode_metadata_json(enc) do
+          {:ok, %{} = meta} -> {:ok, meta}
+          _ -> {:ok, %{}}
+        end
+
+      {:ok, _other} ->
+        {:ok, %{}}
+
+      {:error, r} when r in @transient ->
+        {:error, r}
+
+      {:error, _malformed} ->
+        {:ok, %{}}
     end
   end
 
-  defp token_string(h, tok, sig), do: Rpc.call_string(tok, LabAbi.selector(sig), h.block, h.opts)
+  defp decode_metadata_json(enc) do
+    with {:ok, json} <- Base.decode64(enc),
+         {:ok, %{} = meta} <- json |> String.replace_invalid("") |> Jason.decode() do
+      {:ok, meta}
+    end
+  end
+
+  defp token_string(h, tok, sig) do
+    case Rpc.call_bytes(tok, LabAbi.selector(sig), h.block, h.opts) do
+      {:ok, bytes} -> {:ok, String.replace_invalid(bytes, "")}
+      {:error, _} = err -> err
+    end
+  end
+
+  defp clean_meta_string(v) when is_binary(v), do: String.replace_invalid(v, "")
+  defp clean_meta_string(_), do: nil
   defp auction_call(h, sig), do: LabAbi.encode(Lab.abi!(h.config, :auction), sig, [])
 
   defp current(h) do
