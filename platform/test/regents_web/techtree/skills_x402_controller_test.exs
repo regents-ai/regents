@@ -207,8 +207,9 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       body = Jason.decode!(conn.resp_body)
       assert body["available"] == true
       assert body["offer"] == "skills-pilot-x402-v1"
-      assert body["recipient_account_required"] == true
-      assert body["authentication"]["required"] == true
+      assert body["recipient_account_required"] == false
+      assert body["authentication"]["required"] == false
+      assert body["authentication"]["optional"] == true
       assert body["price_usdc"] == "1.00"
       assert body["price_atomic"] == @price_atomic
       assert body["network"] == USDC.network()
@@ -216,14 +217,11 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       assert body["pay_to"] == @treasury
       assert body["x402_version"] == 2
       assert body["scheme"] == "exact"
+      assert body["endpoints"]["base_x402"] =~ "/api/v1/techtree/skills/uplift/x402"
+      assert body["endpoints"]["tempo_mpp"] =~ "/api/v1/techtree/skills/uplift/mpp"
       assert is_list(body["rails"])
       rail_ids = Enum.map(body["rails"], & &1["id"])
-      assert rail_ids == ["base_x402", "tempo_mpp", "arc_usdc"]
-
-      tempo_rail = Enum.find(body["rails"], &(&1["id"] == "tempo_mpp"))
-      assert tempo_rail["network"] == "eip155:4217"
-      assert tempo_rail["asset"] == PaymentRails.tempo_asset()
-      assert tempo_rail["price_atomic"] == @price_atomic
+      assert rail_ids == ["base_x402", "arc_usdc"]
 
       arc_rail = Enum.find(body["rails"], &(&1["id"] == "arc_usdc"))
       assert arc_rail["network"] == "eip155:5042"
@@ -248,17 +246,32 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       assert_no_internal_cost_keys(body)
     end
 
-    test "clean alias GET /api/v1/techtree/skills/uplift returns identical multi-rail discovery with zero COGS keys" do
+    test "clean alias GET /api/v1/techtree/skills/uplift and GET /mpp return rail-scoped discovery with zero COGS keys" do
       conn = call_endpoint(:get, "/api/v1/techtree/skills/uplift")
 
       assert conn.status == 200
       body = Jason.decode!(conn.resp_body)
       assert body["available"] == true
       assert body["offer"] == "skills-pilot-x402-v1"
+      assert body["recipient_account_required"] == false
       assert body["endpoint"] =~ "/api/v1/techtree/skills/uplift"
       refute body["endpoint"] =~ "/uplift/x402"
       assert Enum.map(body["rails"], & &1["id"]) == ["base_x402", "tempo_mpp", "arc_usdc"]
+
+      tempo_rail = Enum.find(body["rails"], &(&1["id"] == "tempo_mpp"))
+      assert tempo_rail["network"] == "eip155:4217"
+      assert tempo_rail["asset"] == PaymentRails.tempo_asset()
+      assert tempo_rail["price_atomic"] == @price_atomic
       assert_no_internal_cost_keys(body)
+
+      mpp_conn = call_endpoint(:get, "/api/v1/techtree/skills/uplift/mpp")
+      assert mpp_conn.status == 200
+      mpp_body = Jason.decode!(mpp_conn.resp_body)
+      assert mpp_body["mode"] == "mpp"
+      assert mpp_body["network"] == "eip155:4217"
+      assert mpp_body["asset"] == PaymentRails.tempo_asset()
+      assert Enum.map(mpp_body["rails"], & &1["id"]) == ["tempo_mpp", "arc_usdc"]
+      assert_no_internal_cost_keys(mpp_body)
     end
 
     test "reports available: false when treasury is unconfigured" do
@@ -274,10 +287,21 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
   end
 
   describe "2. POST invalid archive -> 422 at $0 cost" do
-    test "rejects missing, malformed, incomplete, and digest-mismatched archives before 402 or facilitator" do
-      # Missing archive
-      conn1 = call_json(:post, "/api/v1/techtree/skills/uplift/x402", %{})
+    test "rejects paid-missing, malformed, incomplete, and digest-mismatched archives before facilitator or RPC" do
+      # Missing archive WITH a payment header -> 422 at $0 cost (never settles empty submission)
+      sig_header = build_payment_header(unique_nonce())
+
+      conn1 =
+        call_json(
+          :post,
+          "/api/v1/techtree/skills/uplift/x402",
+          %{},
+          [{"payment-signature", sig_header}],
+          actor: :none
+        )
+
       assert conn1.status == 422
+      assert Jason.decode!(conn1.resp_body)["error"]["code"] == "missing_materials"
       assert get_resp_header(conn1, "payment-required") == []
 
       # Bad base64
@@ -320,7 +344,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       sha = Package.sha256(tgz)
 
       conn =
-        call_json(:post, "/api/v1/techtree/skills/uplift/x402", %{
+        call_json(:post, "/api/v1/techtree/skills/uplift", %{
           "material_archive_base64" => Base.encode64(tgz),
           "material_sha256" => sha,
           "title" => "Triage Skill Uplift"
@@ -1418,84 +1442,245 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
     end
   end
 
-  describe "10. Recipient account release gate & end-to-end package delivery" do
-    test "rejects unauthenticated / wallet-only POST before 402 or settlement across all rails with zero facilitator and RPC calls" do
-      tgz = valid_skills_pilot_tgz("no-account-gate")
-      sha = Package.sha256(tgz)
-      payload = %{"material_archive_base64" => Base.encode64(tgz), "material_sha256" => sha}
+  describe "10. Permissionless /x402 & /mpp endpoints" do
+    test "empty unpaid probes return HTTP 402 and satisfy PaymentEndpoint.analyze_wire/1" do
+      for {path, expected_protocols} <- [
+            {"/api/v1/techtree/skills/uplift", ["x402", "mpp"]},
+            {"/api/v1/techtree/skills/uplift/x402", ["x402"]},
+            {"/api/v1/techtree/skills/uplift/mpp", ["mpp"]}
+          ] do
+        conn = call_json(:post, path, %{}, [], actor: :none)
+        assert conn.status == 402
 
-      # 1. Unpaid request without a verified recipient account -> 401 (no 402 challenge headers)
-      conn_unpaid = call_json(:post, "/api/v1/techtree/skills/uplift", payload, [], actor: :none)
-      assert conn_unpaid.status == 401
-      assert Jason.decode!(conn_unpaid.resp_body)["error"]["code"] == "recipient_account_required"
-      assert get_resp_header(conn_unpaid, "payment-required") == []
-      assert get_resp_header(conn_unpaid, "www-authenticate") == []
+        pf_conn = call_endpoint(:options, path)
+        assert pf_conn.status == 204
 
-      # 2. Signed Base x402 PAYMENT-SIGNATURE without a recipient account -> 401 + 0 facilitator calls
-      sig_header = build_payment_header(unique_nonce())
+        analysis =
+          PaymentEndpoint.analyze_wire(%{
+            url: "https://regents.sh" <> path,
+            method: "POST",
+            status: conn.status,
+            headers: conn.resp_headers,
+            body: conn.resp_body,
+            preflight: %{status: pf_conn.status, headers: pf_conn.resp_headers}
+          })
 
-      conn_x402 =
-        call_json(
-          :post,
-          "/api/v1/techtree/skills/uplift/x402",
-          payload,
-          [{"payment-signature", sig_header}],
-          actor: :none
-        )
+        assert analysis.verdict == :pass,
+               "expected :pass for #{path}, got #{inspect(analysis.checks)}"
 
-      assert conn_x402.status == 401
-      assert Jason.decode!(conn_x402.resp_body)["error"]["code"] == "recipient_account_required"
-
-      # 3. Tempo MPP Authorization: Payment without a recipient account -> 401 + 0 RPC calls
-      challenge = fetch_mpp_challenge(tgz, "tempo")
-
-      mpp_header =
-        build_mpp_auth_header(challenge, %{
-          "type" => "hash",
-          "hash" => unique_tx_hash("no-acct-tempo")
-        })
-
-      conn_mpp =
-        call_json(
-          :post,
-          "/api/v1/techtree/skills/uplift",
-          payload,
-          [{"authorization", mpp_header}],
-          actor: :none
-        )
-
-      assert conn_mpp.status == 401
-      assert Jason.decode!(conn_mpp.resp_body)["error"]["code"] == "recipient_account_required"
-
-      # 4. Direct X-Arc-Tx-Hash without a recipient account -> 401 + 0 RPC calls
-      conn_arc =
-        call_json(
-          :post,
-          "/api/v1/techtree/skills/uplift",
-          payload,
-          [{"x-arc-tx-hash", unique_tx_hash("no-acct-arc")}],
-          actor: :none
-        )
-
-      assert conn_arc.status == 401
-      assert Jason.decode!(conn_arc.resp_body)["error"]["code"] == "recipient_account_required"
+        assert Enum.sort(analysis.detected_protocols) == Enum.sort(expected_protocols)
+      end
 
       assert FakeFacilitator.counts() == %{verify: 0, settle: 0}
       assert FakeEvmRpc.calls() == []
+    end
 
-      # 5. Ash domain defense-in-depth: cannot create an x402 skills order without human_account_id
+    test "wallet-only Base x402 settles, delivers, and downloads verified .tar.gz" do
       GoldenPathDB.in_rollback(fn ->
-        assert {:error, _} =
-                 Factory.open_x402_skills_order(%{
-                   payer_wallet: @payer,
-                   treasury_wallet: @treasury,
-                   payment_transaction_hash: unique_tx_hash("no-acct-domain"),
-                   payment_log_index: 0,
-                   payment_reference: "base:x402:usdc:" <> unique_tx_hash("no-acct-ref"),
-                   material_archive: tgz,
-                   material_sha256: sha,
-                   material_size: byte_size(tgz)
-                 })
+        founder = %Admin{privy_user_id: @founder_did}
+        anon_payer = "0x4444444444444444444444444444444444444444"
+        tgz = valid_skills_pilot_tgz("permissionless-x402")
+        sha = Package.sha256(tgz)
+        sig_header = build_payment_header(unique_nonce(), from: anon_payer)
+
+        create_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{
+              "material_archive_base64" => Base.encode64(tgz),
+              "material_sha256" => sha,
+              "title" => "Permissionless Base x402 Skill"
+            },
+            [{"payment-signature", sig_header}],
+            actor: :none,
+            raw_body: true
+          )
+
+        assert create_conn.status == 201
+        assert [pr] = get_resp_header(create_conn, "payment-response")
+        assert get_resp_header(create_conn, "x-payment-response") == [pr]
+
+        created = Jason.decode!(create_conn.resp_body)
+        order_id = created["order_id"]
+        status_token = created["status_token"]
+        assert created["payer_wallet"] == anon_payer
+        assert created["preferred_model"] == "qwen3-4b"
+
+        assert created["package_download_url"] =~
+                 "/api/v1/techtree/skills/uplift/x402/#{order_id}/package"
+
+        {:ok, db_order} = Factory.get_x402_skills_order(order_id)
+        assert is_nil(db_order.human_account_id)
+
+        # Claim -> Stage -> Deliver via founder handoff without requiring human_account_id
+        {:ok, bridge_order} = Factory.get_bridge_order(order_id, actor: %SystemActor{})
+        assert is_nil(bridge_order.human_account_id)
+
+        {:ok, claimed} = Factory.claim_order(bridge_order, actor: %SystemActor{})
+        job_id = Ecto.UUID.generate()
+        pkg_bytes = build_skills_delivery_package(order_id, job_id)
+        pkg_sha = Package.sha256(pkg_bytes)
+
+        {:ok, staged_order} =
+          Factory.stage_pilot(
+            claimed,
+            %{
+              job_id: job_id,
+              sha256: pkg_sha,
+              bytes: pkg_bytes,
+              run_status: %{
+                "cap_cents" => 500,
+                "reserved_cents" => 300,
+                "accounted_cents" => 210,
+                "stop_reason" => "completed",
+                "restarts" => 0,
+                "sessions" => [
+                  %{
+                    "index" => 0,
+                    "reserved_cents" => 300,
+                    "accounted_cents" => 210,
+                    "seconds" => 180,
+                    "stop_confirmed" => true
+                  }
+                ]
+              }
+            },
+            actor: %SystemActor{}
+          )
+
+        assert staged_order.state == :review
+
+        assert {:ok, delivered_order} =
+                 Factory.handoff_pilot(
+                   staged_order,
+                   %{
+                     handoff_explanation: "Verified uplift ready for permissionless download.",
+                     include_trace: false
+                   },
+                   actor: founder
+                 )
+
+        assert delivered_order.state == :delivered
+        assert is_nil(delivered_order.delivered_project_id)
+
+        # Status exposes package_download_url and package endpoint streams exact verified bytes
+        status_conn =
+          call_endpoint(
+            :get,
+            "/api/v1/techtree/skills/uplift/x402/#{order_id}",
+            [{"authorization", "Bearer #{status_token}"}]
+          )
+
+        assert status_conn.status == 200
+        status_body = Jason.decode!(status_conn.resp_body)
+        assert status_body["state"] == "delivered"
+
+        assert status_body["delivery"]["package_download_url"] =~
+                 "/api/v1/techtree/skills/uplift/x402/#{order_id}/package"
+
+        dl_conn =
+          call_endpoint(
+            :get,
+            "/api/v1/techtree/skills/uplift/x402/#{order_id}/package",
+            [{"authorization", "Bearer #{status_token}"}]
+          )
+
+        assert dl_conn.status == 200
+        assert get_resp_header(dl_conn, "x-package-sha256") == [pkg_sha]
+        assert dl_conn.resp_body == pkg_bytes
+      end)
+    end
+
+    test "Tempo MPP (/mpp) accepts inline JSON and mppx object challenge.request" do
+      GoldenPathDB.in_rollback(fn ->
+        inline_payload = %{
+          "title" => "Inline Tempo Skill",
+          "skill_md" => "# Inline Skill\nAlways return the exact verified token.\n",
+          "cases" => [
+            %{"id" => "c1", "prompt" => "What is 2+2?", "answer" => "4", "wrong" => "5"},
+            %{"id" => "c2", "prompt" => "What is 3+3?", "answer" => "6", "wrong" => "7"},
+            %{"id" => "c3", "prompt" => "What is 4+4?", "answer" => "8", "wrong" => "9"}
+          ],
+          "references" => %{"notes.md" => "# Reference\nCheck arithmetic carefully.\n"}
+        }
+
+        # 1. Unpaid preflight on /mpp validates inline JSON and returns single Tempo MPP challenge
+        pre_conn =
+          call_json(:post, "/api/v1/techtree/skills/uplift/mpp", inline_payload, [], actor: :none)
+
+        assert pre_conn.status == 402
+        assert get_resp_header(pre_conn, "payment-required") == []
+        assert [www_auth] = get_resp_header(pre_conn, "www-authenticate")
+        assert www_auth =~ ~s(method="tempo")
+        assert www_auth =~ ~s(intent="charge")
+
+        pre_body = Jason.decode!(pre_conn.resp_body)
+        assert is_binary(pre_body["material_sha256"])
+        assert [challenge] = pre_body["mpp_challenges"]
+        assert challenge["request"]["methodDetails"]["feePayer"] == false
+        assert challenge["request"]["decimals"] == 6
+
+        # 2. Retry using wevm/mppx-style credential where challenge.request is a decoded JSON object
+        tx_hash = unique_tx_hash("tempo-inline-mppx")
+        tempo_payer = "0x5555555555555555555555555555555555555555"
+
+        FakeEvmRpc.set_handler(
+          mock_rpc_handler(%{
+            chain_id: PaymentRails.tempo_chain_id(),
+            block_timestamp: System.system_time(:second) - 30,
+            receipts: %{
+              tx_hash =>
+                erc20_receipt(
+                  tx_hash,
+                  PaymentRails.tempo_asset(),
+                  tempo_payer,
+                  @treasury,
+                  1_000_000,
+                  0
+                )
+            }
+          })
+        )
+
+        mppx_cred = %{
+          "challenge" => %{
+            "id" => challenge["id"],
+            "realm" => challenge["realm"],
+            "method" => challenge["method"],
+            "intent" => challenge["intent"],
+            "expires" => challenge["expires"],
+            "request" => challenge["request"]
+          },
+          "payload" => %{"type" => "hash", "hash" => tx_hash}
+        }
+
+        auth_header =
+          "Payment " <> (mppx_cred |> Jason.encode!() |> Base.url_encode64(padding: false))
+
+        paid_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/mpp",
+            inline_payload,
+            [{"authorization", auth_header}],
+            actor: :none
+          )
+
+        assert paid_conn.status == 201
+        assert [receipt_b64] = get_resp_header(paid_conn, "payment-receipt")
+        receipt = decode_b64url_json!(receipt_b64)
+        assert receipt["status"] == "success"
+        assert receipt["method"] == "tempo"
+        assert receipt["reference"] == tx_hash
+
+        created = Jason.decode!(paid_conn.resp_body)
+        assert created["payment_rail"] == "tempo_mpp"
+        assert created["payer_wallet"] == tempo_payer
+        assert created["preferred_model"] == "qwen3-4b"
+
+        assert created["status_url"] =~
+                 "/api/v1/techtree/skills/uplift/mpp/#{created["order_id"]}"
       end)
     end
 
@@ -1678,7 +1863,8 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
 
   defp call_json(method, path, body, headers \\ [], opts \\ []) do
     body =
-      if is_map(body) and Map.has_key?(body, "material_archive_base64") do
+      if not Keyword.get(opts, :raw_body, false) and is_map(body) and
+           Map.has_key?(body, "material_archive_base64") do
         body
         |> Map.put_new("preferred_model", "qwen3-8b")
         |> Map.put_new("collateral_urls", "none")

@@ -37,6 +37,47 @@
       ]
     },
     {
+      "slug": "techtree-skills-uplift",
+      "name": "Techtree Agent Skill Uplift",
+      "domain": "regents.sh",
+      "category": "ai",
+      "verified": true,
+      "featured_rank": 2,
+      "protocols": ["x402", "mpp"],
+      "rails": ["base:usdc", "tempo:usdc_e"],
+      "avg_price": "$1.00",
+      "summary": "Permissionless $1.00 USDC held-out Agent Skill uplift via Base x402 v2 or Tempo MPP—submit SKILL.md + eval cases and receive a verified upgraded Skill, Fileverse report, and rerun package.",
+      "probe_url": "https://regents.sh/api/v1/techtree/skills/uplift",
+      "probe_method": "POST",
+      "probe_mode": "payment_402",
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/v1/techtree/skills/uplift/x402",
+          "protocol": "x402",
+          "price": "$1.00 USDC",
+          "network": "eip155:8453",
+          "description": "Permissionless Base Mainnet x402 v2 endpoint for Agent Skill uplift ($1.00 USDC)."
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/techtree/skills/uplift/mpp",
+          "protocol": "mpp",
+          "price": "$1.00 USDC.e",
+          "network": "eip155:4217",
+          "description": "Permissionless Tempo Mainnet MPP charge endpoint for Agent Skill uplift ($1.00 USDC.e)."
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/techtree/skills/uplift",
+          "protocol": "x402",
+          "price": "$1.00 USDC",
+          "network": "eip155:8453",
+          "description": "Dual-rail Base x402 v2 + Tempo MPP + Arc USDC Agent Skill uplift endpoint."
+        }
+      ]
+    },
+    {
       "slug": "patchbay-sandboxes",
       "name": "Patchbay Payment Sandboxes",
       "domain": "regents.sh",

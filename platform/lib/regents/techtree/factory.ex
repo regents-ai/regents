@@ -98,6 +98,7 @@ defmodule Regents.Techtree.Factory do
     payer = downcase_field(attrs, :payer_wallet)
     sha = field(attrs, :material_sha256)
     log_index = field(attrs, :payment_log_index) || 0
+    attrs = maybe_resolve_wallet_account(attrs, payer)
 
     case find_existing_x402_order(tx_hash, log_index, payer, sha) do
       {:ok, existing} ->
@@ -110,6 +111,28 @@ defmodule Regents.Techtree.Factory do
         create_or_recover_x402_order(attrs, tx_hash, log_index, payer, sha)
     end
   end
+
+  @doc "Reads a delivered x402/MPP order's verified staged package bytes for status-token download."
+  @spec get_x402_delivered_package(Ecto.UUID.t()) :: {:ok, Order.t() | nil} | {:error, term()}
+  def get_x402_delivered_package(id) when is_binary(id) do
+    Order.read_x402_delivered_package(id, actor: %SystemActor{})
+  end
+
+  defp maybe_resolve_wallet_account(attrs, payer) when is_binary(payer) and payer != "" do
+    if is_integer(field(attrs, :human_account_id)) do
+      attrs
+    else
+      case Regents.Account.Accounts.accounts_holding_wallets([payer], actor: %SystemActor{}) do
+        {:ok, [%{id: account_id}]} when is_integer(account_id) ->
+          Map.put(attrs, :human_account_id, account_id)
+
+        _ ->
+          attrs
+      end
+    end
+  end
+
+  defp maybe_resolve_wallet_account(attrs, _payer), do: attrs
 
   defp downcase_field(attrs, key) do
     case field(attrs, key) do

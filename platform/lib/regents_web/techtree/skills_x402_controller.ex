@@ -1,22 +1,30 @@
 defmodule RegentsWeb.Techtree.SkillsX402Controller do
   @moduledoc """
-  Call-less multi-rail Skill Uplift endpoints (`skills-pilot-x402-v1`):
+  Permissionless, call-less multi-rail Agent Skill Uplift endpoints (`skills-pilot-x402-v1`):
 
-  - `GET  /api/v1/techtree/skills/uplift` (and `/api/v1/techtree/skills/uplift/x402`) —
-    Public discovery metadata advertising all three `$149.00` settlement rails
-    (Base Mainnet `x402` v2 USDC, Tempo Mainnet `MPP` USDC.e, and Circle Arc
-    Mainnet USDC via `x402` v2 or `MPP` / direct on-chain proof), Bazaar
-    metadata, archive requirements, and refund policy.
-  - `POST /api/v1/techtree/skills/uplift` (and `/api/v1/techtree/skills/uplift/x402`) —
-    Validates the Skill archive FIRST (`422` at `$0` cost), issues an HTTP `402`
-    carrying BOTH `PAYMENT-REQUIRED` (Base + Arc `accepts[]`) and HMAC-bound
-    `WWW-Authenticate: Payment` challenges (Tempo + Arc) when unpaid, or
-    verifies/settles on the chosen rail with atomic ETS replay protection and
-    creates an immediately `:paid` `"skills-pilot-x402-v1"` order ready for
-    `OrderBridge` pickup.
-  - `GET  /api/v1/techtree/skills/uplift/:id` (and `/api/v1/techtree/skills/uplift/x402/:id`) —
-    Private order status read authenticated by the signed `status_token`
-    returned on `201 Created`.
+  - `GET  /api/v1/techtree/skills/uplift` (dual-rail),
+    `GET  /api/v1/techtree/skills/uplift/x402` (Base Mainnet x402 v2), and
+    `GET  /api/v1/techtree/skills/uplift/mpp` (Tempo Mainnet MPP) —
+    Public discovery metadata advertising `$1.00 USDC` settlement across Base
+    Mainnet `x402` v2 USDC, Tempo Mainnet `MPP` USDC.e, and Circle Arc Mainnet
+    USDC, Bazaar v2 metadata, both inline JSON (`skill_md` + `cases`) and
+    `.tar.gz` intake requirements, and refund policy.
+  - `POST /api/v1/techtree/skills/uplift` (plus `/x402` and `/mpp` aliases) —
+    * Unpaid probe (`{}` with no payment headers): answers `HTTP 402 Payment Required`
+      with rail-appropriate `PAYMENT-REQUIRED` (Base x402 v2) and/or HMAC-bound
+      `WWW-Authenticate: Payment` (Tempo MPP) headers for x402/MPP clients and validators.
+    * Unpaid preflight (payload present, no payment headers): validates `skill_md` +
+      `cases` or `material_archive_base64` at `$0` cost (`422` if malformed, `402` if valid).
+    * Paid request: ALWAYS validates input FIRST (`422` at `$0` cost before touching
+      facilitator or RPC), verifies/settles on the chosen rail with atomic replay
+      protection, optionally binds a signed-in/SIWA/wallet-matched account without
+      blocking anonymous wallets, and creates an immediately `:paid` order with
+      `status_url`, signed `status_token`, `package_download_url`, and Fileverse link.
+  - `GET  /api/v1/techtree/skills/uplift/:id` (plus `/x402/:id` and `/mpp/:id`) —
+    Private order status read authenticated by the signed `status_token` returned on `201`.
+  - `GET  /api/v1/techtree/skills/uplift/:id/package` (plus `/x402/:id/package` and `/mpp/:id/package`) —
+    Downloads the verified delivered `.tar.gz` package for both account-bound and
+    permissionless wallet-only orders authenticated by `status_token`.
   """
 
   use RegentsWeb, :controller
@@ -49,6 +57,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   @max_timeout_seconds 300
   @max_intake_bytes 5_242_880
   @max_intake_base64 4 * div(@max_intake_bytes + 2, 3) + 64
+  @max_inline_skill_md_bytes 524_288
+  @max_inline_cases 150
+  @max_inline_references 25
+  @max_inline_reference_bytes 262_144
   @status_token_salt "techtree_x402_order_status"
   @status_token_max_age 90 * 86_400
   @replay_cache Regents.Techtree.SkillsX402ReplayCache
@@ -94,46 +106,73 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   def discovery(conn, _params) do
     treasury = PilotInvoice.treasury()
+    mode = endpoint_mode(conn)
     endpoint = resource_url(conn)
     promo = current_slot_summary()
     price_usdc = SkillsX402Promo.price_usdc()
     price_atomic = SkillsX402Promo.price_atomic()
+    dual_url = url(~p"/api/v1/techtree/skills/uplift")
+    x402_url = url(~p"/api/v1/techtree/skills/uplift/x402")
+    mpp_url = url(~p"/api/v1/techtree/skills/uplift/mpp")
 
     body = %{
       available: not is_nil(treasury) and promo.open,
       offer: @offer,
       lane: "skills",
+      mode: Atom.to_string(mode),
       x402_version: 2,
       scheme: "exact",
       price_usdc: price_usdc,
       price_atomic: price_atomic,
       promo: promo,
       fileverse_enabled: Fileverse.configured?(),
-      network: USDC.network(),
-      asset: USDC.asset(),
+      network: if(mode == :mpp, do: PaymentRails.tempo_network(), else: USDC.network()),
+      asset: if(mode == :mpp, do: PaymentRails.tempo_asset(), else: USDC.asset()),
       pay_to: treasury,
       signing_domain: USDC.signing_domain(),
       max_timeout_seconds: @max_timeout_seconds,
       endpoint: endpoint,
-      recipient_account_required: true,
+      endpoints: %{
+        dual: dual_url,
+        base_x402: x402_url,
+        tempo_mpp: mpp_url
+      },
+      recipient_account_required: false,
       authentication: %{
-        required: true,
+        required: false,
+        optional: true,
         reason:
-          "Verified recipient account is required before HTTP 402 or payment settlement so delivered packages bind to an account and are guaranteed downloadable.",
-        methods: ["paired_siwa_agent", "signed_in_session"]
+          "Permissionless pay-per-call via Base x402 or Tempo MPP. No Regents account is required—the 201 Created response returns a signed status_token for status polling, Fileverse links, and verified .tar.gz package downloads. Signed-in accounts or paired SIWA agents are optionally linked automatically.",
+        methods: ["none_wallet_only", "paired_siwa_agent", "signed_in_session"]
+      },
+      input_modes: %{
+        json_inline: %{
+          description:
+            "Simplest option: POST JSON with skill_md (markdown string) and cases (array of >= 3 {prompt, answer, wrong} objects). Techtree deterministically packs and verifies the .tar.gz server-side.",
+          required: ["skill_md", "cases"],
+          optional: ["preferred_model", "collateral_urls", "references", "title", "success"]
+        },
+        tar_gz_base64: %{
+          description:
+            "Archive option: POST material_archive_base64 (<= 5 MiB .tar.gz containing SKILL.md, >= 3 cases/*.json, and optional references/ or collateral/).",
+          required: ["material_archive_base64"],
+          optional: ["material_sha256", "preferred_model", "collateral_urls", "title", "success"]
+        }
       },
       required_fields: %{
-        material_archive_base64:
-          "Base64-encoded <= 5 MiB .tar.gz containing SKILL.md, >= 3 cases/*.json, and optional references/ or collateral/ files",
+        skill_md_or_archive:
+          "Provide either inline JSON (skill_md + cases array of >= 3 {prompt, answer, wrong} objects) OR material_archive_base64 (<= 5 MiB .tar.gz containing SKILL.md and >= 3 cases/*.json).",
         preferred_model: %{
-          description: "Target production model ID for this Skill",
+          description:
+            "Optional target production model ID for this Skill (defaults to #{SkillsX402Promo.default_model_id()}).",
+          default: SkillsX402Promo.default_model_id(),
           allowed_values: SkillsX402Promo.supported_model_ids(),
           catalog: SkillsX402Promo.supported_models()
         },
         collateral_urls:
-          "Array of public https:// collateral URLs (up to 10), \"none\", or [] when references/ or collateral/ files are packed inside the archive"
+          "Optional array of public https:// collateral URLs (up to 10) or \"none\" (defaults to [])."
       },
-      rails: PaymentRails.discovery_rails(treasury),
+      rails: discovery_rails_for_mode(mode, treasury),
       archive_requirements: archive_requirements(),
       refund_policy: refund_policy(),
       bazaar: bazaar_extension(),
@@ -142,19 +181,19 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           method: "POST",
           url: endpoint,
           description:
-            "Authenticate as a paired SIWA agent (or signed-in Regents account) and send JSON with material_archive_base64, preferred_model, and collateral_urls (or references/ / collateral/ files inside the archive) without payment headers to validate at $0 cost and receive HTTP 402 with PAYMENT-REQUIRED (Base & Arc x402 v2) and WWW-Authenticate: Payment (Tempo & Arc MPP) challenges."
+            "Send an empty POST {} to inspect HTTP 402 payment challenges, or POST your Skill JSON ({skill_md, cases} or {material_archive_base64}) without payment headers to validate at $0 cost and receive HTTP 402 with PAYMENT-REQUIRED (Base x402 v2) and/or WWW-Authenticate: Payment (Tempo MPP) headers."
         },
         step_2: %{
           method: "POST",
           url: endpoint,
           description:
-            "Retry the same authenticated POST with either: (a) PAYMENT-SIGNATURE / X-PAYMENT for Base USDC (eip155:8453) or Arc USDC (eip155:5042) x402 v2; (b) Authorization: Payment <base64url-credential> for Tempo USDC.e (eip155:4217) or Arc USDC (eip155:5042) MPP charge (type: hash or transaction); or (c) X-Arc-Tx-Hash / JSON arc_tx_hash for direct Arc Mainnet USDC transfers. Returns HTTP 201 with PAYMENT-RESPONSE or Payment-Receipt, order_id, status_url, status_token, and Fileverse.io input link."
+            "Retry the same POST with either: (a) PAYMENT-SIGNATURE / X-PAYMENT for Base USDC (eip155:8453, #{price_usdc} USDC) x402 v2; (b) Authorization: Payment <base64url-credential> for Tempo USDC.e (eip155:4217, #{price_usdc} USDC.e) MPP charge (type: hash or transaction, compatible with wevm/mppx); or (c) Arc USDC x402 / MPP / X-Arc-Tx-Hash. Returns HTTP 201 with PAYMENT-RESPONSE or Payment-Receipt, order_id, status_url, status_token, package_download_url, and Fileverse.io input link."
         },
         step_3: %{
           method: "GET",
           url: "#{endpoint}/:id/package",
           description:
-            "Poll status_url with Authorization: Bearer <status_token> (or x-order-status-token) for live state, Fileverse.io input/output links, and delivery status. Once state is delivered, download the verified .tar.gz package from delivery.package_download_url or open the hosted Fileverse.io final output link."
+            "Poll status_url with Authorization: Bearer <status_token> (or x-order-status-token) for live progress, Fileverse.io input/output links, and delivery state. Once delivered, download the verified .tar.gz package from delivery.package_download_url or open final_output_url on Fileverse.io."
         }
       }
     }
@@ -172,36 +211,56 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       |> ExactResponse.put_api_headers()
       |> put_cors_headers()
 
+    mode = endpoint_mode(conn)
+    payment_submission = extract_payment(conn, params)
+
+    if payment_submission == :none and not has_submission_input?(params) do
+      handle_unpaid_probe(conn, mode)
+    else
+      handle_submission(conn, params, mode, payment_submission)
+    end
+  end
+
+  defp handle_unpaid_probe(conn, mode) do
+    with :ok <- admit_rate_limit(conn),
+         {:ok, treasury} <- fetch_treasury(),
+         {:ok, promo} <- check_promo_slots() do
+      {payment_required, mpp_challenges} = build_mode_challenges(conn, mode, treasury)
+      send_payment_required(conn, mode, payment_required, mpp_challenges, treasury, nil, promo)
+    else
+      error -> send_create_error(conn, error)
+    end
+  end
+
+  defp handle_submission(conn, params, mode, payment_submission) do
     with :ok <- admit_rate_limit(conn),
          {:ok, treasury} <- fetch_treasury(),
          {:ok, material} <- validate_archive(params),
          {:ok, buyer_attrs} <- validate_buyer_fields(params, material),
-         {:ok, conn, human_account_id, agent_wallet} <- resolve_recipient_account(conn),
          {:ok, promo} <- check_promo_slots() do
-      buyer_attrs =
-        buyer_attrs
-        |> Map.put(:human_account_id, human_account_id)
-        |> maybe_put_agent_wallet(agent_wallet)
+      buyer_attrs = attach_optional_recipient(buyer_attrs, conn)
+      {payment_required, mpp_challenges} = build_mode_challenges(conn, mode, treasury)
+      all_x402_requirements = PaymentRails.x402_requirements(treasury, @max_timeout_seconds)
 
-      x402_requirements = PaymentRails.x402_requirements(treasury, @max_timeout_seconds)
-      payment_required = build_payment_required(conn, x402_requirements)
-
-      mpp_challenges =
-        PaymentRails.build_mpp_challenges(treasury, mpp_secret(),
-          description: SkillsX402Promo.description(),
-          ttl_seconds: @max_timeout_seconds
-        )
-
-      case extract_payment(conn, params) do
+      case payment_submission do
         :none ->
-          send_payment_required(conn, payment_required, mpp_challenges, treasury, material, promo)
+          send_payment_required(
+            conn,
+            mode,
+            payment_required,
+            mpp_challenges,
+            treasury,
+            material,
+            promo
+          )
 
         {:x402, raw_payment} ->
           handle_x402_submission(
             conn,
+            mode,
             raw_payment,
             treasury,
-            x402_requirements,
+            all_x402_requirements,
             payment_required,
             mpp_challenges,
             material,
@@ -211,6 +270,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         {:mpp, raw_token} ->
           handle_mpp_submission(
             conn,
+            mode,
             raw_token,
             treasury,
             payment_required,
@@ -222,6 +282,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         {:arc_tx_hash, raw_hash} ->
           handle_arc_tx_submission(
             conn,
+            mode,
             raw_hash,
             treasury,
             payment_required,
@@ -231,56 +292,52 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           )
       end
     else
-      {tag, retry_after} when tag in [:limited, :rate_limited] ->
-        conn
-        |> put_resp_header("retry-after", Integer.to_string(retry_after))
-        |> ExactResponse.send_error(
-          429,
-          :rate_limited,
-          "Too many Skill Uplift requests from this address.",
-          "Wait #{retry_after} seconds and try again."
-        )
-
-      :treasury_unconfigured ->
-        ExactResponse.send_error(
-          conn,
-          503,
-          :x402_not_configured,
-          "Call-less Skill Uplift payments are not configured on this host.",
-          "Configure TECHTREE_SKILLS_PILOT_TREASURY or use GET /api/v1/techtree/skills/uplift to check availability."
-        )
-
-      {:unprocessable, code, message, hint} ->
-        ExactResponse.send_error(conn, 422, code, message, hint)
-
-      :recipient_account_required ->
-        ExactResponse.send_error(
-          conn,
-          401,
-          :recipient_account_required,
-          "A verified Regents recipient account is required before payment can be challenged or settled.",
-          "Sign in on regents.sh (include the x-csrf-token header when POSTing from a browser session) or sign this request with a paired SIWA agent so Techtree can bind and deliver your Skill Uplift package before any $#{SkillsX402Promo.price_usdc()} USDC payment is settled."
-        )
-
-      {:promo_sold_out, promo} ->
-        conn
-        |> put_resp_header("cache-control", "no-store")
-        |> put_status(410)
-        |> json(%{
-          error: %{
-            code: "promo_sold_out",
-            message:
-              "All #{promo.max_slots} promotional $#{promo.price_usdc} Skill Uplift slots are currently filled.",
-            hint:
-              "No payment was charged. Check GET /api/v1/techtree/skills/uplift later or contact build@regents.sh."
-          },
-          promo: promo
-        })
-
-      :database_down ->
-        unavailable(conn)
+      error -> send_create_error(conn, error)
     end
   end
+
+  defp send_create_error(conn, {tag, retry_after}) when tag in [:limited, :rate_limited] do
+    conn
+    |> put_resp_header("retry-after", Integer.to_string(retry_after))
+    |> ExactResponse.send_error(
+      429,
+      :rate_limited,
+      "Too many Skill Uplift requests from this address.",
+      "Wait #{retry_after} seconds and try again."
+    )
+  end
+
+  defp send_create_error(conn, :treasury_unconfigured) do
+    ExactResponse.send_error(
+      conn,
+      503,
+      :x402_not_configured,
+      "Call-less Skill Uplift payments are not configured on this host.",
+      "Configure TECHTREE_SKILLS_PILOT_TREASURY or use GET /api/v1/techtree/skills/uplift to check availability."
+    )
+  end
+
+  defp send_create_error(conn, {:unprocessable, code, message, hint}) do
+    ExactResponse.send_error(conn, 422, code, message, hint)
+  end
+
+  defp send_create_error(conn, {:promo_sold_out, promo}) do
+    conn
+    |> put_resp_header("cache-control", "no-store")
+    |> put_status(410)
+    |> json(%{
+      error: %{
+        code: "promo_sold_out",
+        message:
+          "All #{promo.max_slots} promotional $#{promo.price_usdc} Skill Uplift slots are currently filled.",
+        hint:
+          "No payment was charged. Check GET /api/v1/techtree/skills/uplift later or contact build@regents.sh."
+      },
+      promo: promo
+    })
+  end
+
+  defp send_create_error(conn, :database_down), do: unavailable(conn)
 
   def show(conn, %{"id" => id}) do
     conn =
@@ -306,16 +363,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       |> put_cors_headers()
 
     with {:ok, order} <- authorize_status_order(conn, id),
-         {:ok, project_id, owner_id} <- deliverable_project_owner(order),
-         {:ok, %{} = project} <-
-           Outage.read(fn ->
-             ProjectPackageController.read_package(project_id,
-               actor: %Human{human_account_id: owner_id}
-             )
-           end) do
+         {:ok, deliverable} <- load_deliverable_package(order) do
       conn
-      |> put_resp_header("x-package-sha256", project.package_sha256)
-      |> ProjectPackageController.send_package(project)
+      |> put_resp_header("x-package-sha256", deliverable.package_sha256)
+      |> ProjectPackageController.send_package(deliverable)
     else
       {:not_delivered, state} ->
         ExactResponse.send_error(
@@ -326,19 +377,53 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "Poll status_url until state is delivered, then retry GET #{package_url(conn, id)}."
         )
 
-      {:ok, nil} ->
+      :package_not_found ->
         ExactResponse.send_error(
           conn,
           404,
           :package_not_found,
           "The delivered package for this order could not be found.",
-          "Check your account Projects page or contact build@regents.sh with your order_id."
+          "Check your status_url Fileverse links or contact build@regents.sh with your order_id."
         )
 
       error ->
         send_status_auth_error(conn, error)
     end
   end
+
+  defp load_deliverable_package(%{
+         state: :delivered,
+         delivered_project_id: project_id,
+         human_account_id: owner_id
+       })
+       when is_binary(project_id) and is_integer(owner_id) do
+    case Outage.read(fn ->
+           ProjectPackageController.read_package(project_id,
+             actor: %Human{human_account_id: owner_id}
+           )
+         end) do
+      {:ok, %{} = project} -> {:ok, project}
+      {:ok, nil} -> :package_not_found
+      :database_down -> :database_down
+    end
+  end
+
+  defp load_deliverable_package(%{state: :delivered, id: order_id, title: title}) do
+    case Outage.read(fn -> Factory.get_x402_delivered_package(order_id) end) do
+      {:ok, {:ok, %{staged_archive: bytes, staged_sha256: sha}}}
+      when is_binary(bytes) and is_binary(sha) ->
+        {:ok,
+         %{id: order_id, title: title || "skill-uplift", package: bytes, package_sha256: sha}}
+
+      {:ok, _} ->
+        :package_not_found
+
+      :database_down ->
+        :database_down
+    end
+  end
+
+  defp load_deliverable_package(%{state: state}), do: {:not_delivered, state}
 
   defp authorize_status_order(conn, id) do
     with {:ok, token} <- extract_status_token(conn),
@@ -353,16 +438,6 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       {:ok, order}
     end
   end
-
-  defp deliverable_project_owner(%{
-         state: :delivered,
-         delivered_project_id: project_id,
-         human_account_id: owner_id
-       })
-       when is_binary(project_id) and is_integer(owner_id),
-       do: {:ok, project_id, owner_id}
-
-  defp deliverable_project_owner(%{state: state}), do: {:not_delivered, state}
 
   defp send_status_auth_error(conn, :unauthorized) do
     ExactResponse.send_error(
@@ -400,6 +475,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp handle_x402_submission(
          conn,
+         mode,
          raw_payment,
          treasury,
          requirements,
@@ -413,6 +489,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          replay_keys = build_x402_replay_keys(requirement["network"], payer, nonce, payment),
          :ok <- claim_replay_keys(replay_keys, material.sha256) do
       verify_and_settle_x402(conn, %{
+        mode: mode,
         payment: payment,
         rail: rail,
         payer: payer,
@@ -426,7 +503,15 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       })
     else
       {:payment_invalid, reason} ->
-        send_payment_rejected(conn, payment_required, mpp_challenges, treasury, material, reason)
+        send_payment_rejected(
+          conn,
+          mode,
+          payment_required,
+          mpp_challenges,
+          treasury,
+          material,
+          reason
+        )
 
       :payment_replayed ->
         send_replay_conflict(
@@ -451,6 +536,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
         send_payment_rejected(
           conn,
+          ctx.mode,
           ctx.payment_required,
           ctx.mpp_challenges,
           ctx.treasury,
@@ -476,6 +562,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   # retries cannot double-settle the same authorization.
   defp settle_and_create_x402_order(conn, ctx) do
     %{
+      mode: mode,
       payment: payment,
       rail: rail,
       payer: payer,
@@ -532,7 +619,16 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
       {:ok, %{status: status, body: %{"success" => false} = body}} when status in 200..299 ->
         reason = refusal_message(body["errorReason"], "Payment settlement was rejected.")
-        send_payment_rejected(conn, payment_required, mpp_challenges, treasury, material, reason)
+
+        send_payment_rejected(
+          conn,
+          mode,
+          payment_required,
+          mpp_challenges,
+          treasury,
+          material,
+          reason
+        )
 
       _unclear ->
         ExactResponse.send_error(
@@ -549,6 +645,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp handle_mpp_submission(
          conn,
+         mode,
          raw_token,
          treasury,
          payment_required,
@@ -558,11 +655,20 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
        ) do
     case PaymentRails.decode_and_verify_mpp_credential(raw_token, treasury, mpp_secret()) do
       {:error, reason} ->
-        send_payment_rejected(conn, payment_required, mpp_challenges, treasury, material, reason)
+        send_payment_rejected(
+          conn,
+          mode,
+          payment_required,
+          mpp_challenges,
+          treasury,
+          material,
+          reason
+        )
 
       {:ok, %{payload_type: :hash} = cred} ->
         verify_and_record_mpp_hash(
           conn,
+          mode,
           cred,
           treasury,
           payment_required,
@@ -574,6 +680,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       {:ok, %{payload_type: :transaction} = cred} ->
         broadcast_and_record_mpp_tx(
           conn,
+          mode,
           cred,
           treasury,
           payment_required,
@@ -586,6 +693,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp verify_and_record_mpp_hash(
          conn,
+         mode,
          cred,
          treasury,
          payment_required,
@@ -613,6 +721,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       {:error, reason} ->
         handle_rpc_verification_error(
           conn,
+          mode,
           cred.method,
           reason,
           payment_required,
@@ -625,6 +734,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp broadcast_and_record_mpp_tx(
          conn,
+         mode,
          cred,
          treasury,
          payment_required,
@@ -675,6 +785,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
               {:error, reason} ->
                 handle_rpc_verification_error(
                   conn,
+                  mode,
                   cred.method,
                   reason,
                   payment_required,
@@ -689,6 +800,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
             handle_rpc_verification_error(
               conn,
+              mode,
               cred.method,
               elem(err, 1),
               payment_required,
@@ -702,6 +814,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
             send_payment_rejected(
               conn,
+              mode,
               payment_required,
               mpp_challenges,
               treasury,
@@ -722,6 +835,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           {:error, reason} ->
             handle_rpc_verification_error(
               conn,
+              mode,
               cred.method,
               reason,
               payment_required,
@@ -737,6 +851,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp handle_arc_tx_submission(
          conn,
+         mode,
          raw_hash,
          treasury,
          payment_required,
@@ -751,6 +866,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       {:error, reason} ->
         handle_rpc_verification_error(
           conn,
+          mode,
           "arc",
           reason,
           payment_required,
@@ -824,6 +940,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp handle_rpc_verification_error(
          conn,
+         mode,
          method,
          reason,
          payment_required,
@@ -864,6 +981,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       :wrong_chain_id ->
         send_payment_rejected(
           conn,
+          mode,
           payment_required,
           mpp_challenges,
           treasury,
@@ -874,6 +992,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       :invalid_tx_hash ->
         send_payment_rejected(
           conn,
+          mode,
           payment_required,
           mpp_challenges,
           treasury,
@@ -884,6 +1003,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       :tx_not_found ->
         send_payment_rejected(
           conn,
+          mode,
           payment_required,
           mpp_challenges,
           treasury,
@@ -894,6 +1014,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       :tx_reverted ->
         send_payment_rejected(
           conn,
+          mode,
           payment_required,
           mpp_challenges,
           treasury,
@@ -904,6 +1025,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       :block_too_old ->
         send_payment_rejected(
           conn,
+          mode,
           payment_required,
           mpp_challenges,
           treasury,
@@ -914,6 +1036,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       :invalid_block_timestamp ->
         send_payment_rejected(
           conn,
+          mode,
           payment_required,
           mpp_challenges,
           treasury,
@@ -924,6 +1047,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       :transfer_not_found ->
         send_payment_rejected(
           conn,
+          mode,
           payment_required,
           mpp_challenges,
           treasury,
@@ -934,6 +1058,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       _other ->
         send_payment_rejected(
           conn,
+          mode,
           payment_required,
           mpp_challenges,
           treasury,
@@ -980,6 +1105,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
         conn
         |> put_resp_header(receipt_header_name, receipt_header_value)
+        |> maybe_put_legacy_x402_response(receipt_header_name, receipt_header_value)
         |> put_resp_header("cache-control", "no-store")
         |> put_resp_header("vary", "Authorization")
         |> put_status(201)
@@ -1006,6 +1132,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           paid_at: order.paid_at,
           status_url: status_url(conn, order.id),
           status_token: status_token,
+          package_download_url: package_url(conn, order.id),
           promo: current_slot_summary(),
           refund_policy: refund_policy()
         })
@@ -1297,27 +1424,254 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     Application.get_env(:regents, :techtree_x402_facilitator, RegentPayments.Facilitator)
   end
 
-  # --- Archive & buyer input validation (runs BEFORE 402, facilitator, or RPC) ---
+  # --- Archive & buyer input validation (runs BEFORE facilitator or RPC) ---
+
+  defp has_submission_input?(params) when is_map(params) do
+    Enum.any?(
+      ["material_archive_base64", "skill_md", "cases", "preferred_model", "collateral_urls"],
+      &Map.has_key?(params, &1)
+    )
+  end
+
+  defp has_submission_input?(_), do: false
 
   defp validate_archive(params) do
     encoded = params["material_archive_base64"]
 
     cond do
-      not is_binary(encoded) or encoded == "" ->
-        {:unprocessable, :missing_materials, "material_archive_base64 is required.",
-         "Pack SKILL.md beside cases/ (at least 3 JSON cases) and optional references/ or collateral/ into a <= 5 MiB .tar.gz and base64-encode it."}
+      is_binary(encoded) and encoded != "" ->
+        validate_base64_archive(encoded, params["material_sha256"])
 
-      byte_size(encoded) > @max_intake_base64 ->
-        {:unprocessable, :materials_too_large, "The material archive is over 5 MB.",
-         "Reduce the .tar.gz archive to 5 MiB or less before base64-encoding."}
+      Map.has_key?(params, "skill_md") or Map.has_key?(params, "cases") ->
+        build_inline_json_archive(params)
 
       true ->
-        with {:ok, bytes} <- decode_base64_archive(encoded),
-             {:ok, inspection} <- check_skills_archive(bytes),
-             :ok <- check_optional_sha256(params["material_sha256"], inspection.sha256) do
-          {:ok, Map.put(inspection, :bytes, bytes)}
+        {:unprocessable, :missing_materials,
+         "Provide either inline JSON (skill_md + cases) or material_archive_base64.",
+         "Send JSON with skill_md and >= 3 cases ([{\"prompt\":\"...\",\"answer\":\"...\",\"wrong\":\"...\"}]), OR base64-encode a <= 5 MiB .tar.gz containing SKILL.md beside cases/*.json."}
+    end
+  end
+
+  defp validate_base64_archive(encoded, declared_sha256) do
+    if byte_size(encoded) > @max_intake_base64 do
+      {:unprocessable, :materials_too_large, "The material archive is over 5 MB.",
+       "Reduce the .tar.gz archive to 5 MiB or less before base64-encoding."}
+    else
+      with {:ok, bytes} <- decode_base64_archive(encoded),
+           {:ok, inspection} <- check_skills_archive(bytes),
+           :ok <- check_optional_sha256(declared_sha256, inspection.sha256) do
+        {:ok, Map.put(inspection, :bytes, bytes)}
+      end
+    end
+  end
+
+  defp build_inline_json_archive(params) do
+    with {:ok, skill_md} <- validate_inline_skill_md(params["skill_md"]),
+         {:ok, case_entries} <- validate_inline_cases(params["cases"]),
+         {:ok, ref_entries} <-
+           validate_inline_references(params["references"] || params["collateral"]),
+         bytes = pack_ustar_gzip([{"SKILL.md", skill_md} | case_entries ++ ref_entries]),
+         true <- byte_size(bytes) <= @max_intake_bytes,
+         {:ok, inspection} <- check_skills_archive(bytes),
+         :ok <- check_optional_sha256(params["material_sha256"], inspection.sha256) do
+      {:ok, Map.put(inspection, :bytes, bytes)}
+    else
+      false ->
+        {:unprocessable, :materials_too_large, "The generated Skill archive is over 5 MB.",
+         "Trim skill_md, cases, or references so the compressed archive stays under 5 MiB."}
+
+      {:unprocessable, _code, _msg, _hint} = err ->
+        err
+    end
+  end
+
+  defp validate_inline_skill_md(value) when is_binary(value) do
+    trimmed = String.trim(value)
+
+    cond do
+      trimmed == "" ->
+        {:unprocessable, :missing_materials, "skill_md cannot be empty.",
+         "Pass your SKILL.md markdown instructions as a non-empty UTF-8 string."}
+
+      not String.valid?(value) ->
+        {:unprocessable, :invalid_materials, "skill_md must be valid UTF-8 text.",
+         "Send UTF-8 markdown text in skill_md."}
+
+      byte_size(value) > @max_inline_skill_md_bytes ->
+        {:unprocessable, :materials_too_large, "skill_md exceeds the 512 KiB inline limit.",
+         "Shorten skill_md or upload a compressed .tar.gz via material_archive_base64."}
+
+      true ->
+        {:ok, value}
+    end
+  end
+
+  defp validate_inline_skill_md(_) do
+    {:unprocessable, :missing_materials,
+     "skill_md is required when submitting inline JSON cases.",
+     "Send skill_md (string) alongside cases (array of >= 3 {prompt, answer, wrong} objects), or use material_archive_base64."}
+  end
+
+  defp validate_inline_cases(cases) when is_list(cases) do
+    cond do
+      length(cases) < 3 ->
+        {:unprocessable, :invalid_materials,
+         "At least 3 distinct evaluation cases are required in cases.",
+         "Send cases as an array of >= 3 objects: [{\"prompt\":\"...\",\"answer\":\"...\",\"wrong\":\"...\"}]."}
+
+      length(cases) > @max_inline_cases ->
+        {:unprocessable, :invalid_materials,
+         "At most #{@max_inline_cases} inline cases may be submitted in JSON.",
+         "Trim cases to #{@max_inline_cases} or fewer entries."}
+
+      true ->
+        cases
+        |> Enum.with_index(1)
+        |> Enum.reduce_while({:ok, []}, fn {item, idx}, {:ok, acc} ->
+          case normalize_inline_case(item, idx) do
+            {:ok, entry} ->
+              {:cont, {:ok, [entry | acc]}}
+
+            {:error, msg} ->
+              {:halt, {:unprocessable, :invalid_materials, msg, Order.pilot_intake()}}
+          end
+        end)
+        |> case do
+          {:ok, entries} -> {:ok, Enum.reverse(entries)}
+          err -> err
         end
     end
+  end
+
+  defp validate_inline_cases(_) do
+    {:unprocessable, :invalid_materials,
+     "cases must be a JSON array of at least 3 {prompt, answer, wrong} objects.",
+     "Send cases as [{\"prompt\":\"...\",\"answer\":\"...\",\"wrong\":\"...\"}, ...] with at least 3 distinct prompts."}
+  end
+
+  defp normalize_inline_case(
+         %{"prompt" => prompt, "answer" => answer, "wrong" => wrong} = item,
+         idx
+       )
+       when is_binary(prompt) and is_binary(answer) and is_binary(wrong) do
+    base_name =
+      case item["id"] do
+        id when is_binary(id) ->
+          cleaned =
+            id
+            |> String.downcase()
+            |> String.replace(~r/[^a-z0-9_-]+/, "-")
+            |> String.trim("-")
+            |> String.slice(0, 48)
+
+          if cleaned == "",
+            do: "case-#{String.pad_leading(Integer.to_string(idx), 3, "0")}",
+            else: "#{String.pad_leading(Integer.to_string(idx), 3, "0")}-#{cleaned}"
+
+        _ ->
+          "case-#{String.pad_leading(Integer.to_string(idx), 3, "0")}"
+      end
+
+    payload = Jason.encode!(%{"prompt" => prompt, "answer" => answer, "wrong" => wrong})
+    {:ok, {"cases/#{base_name}.json", payload}}
+  end
+
+  defp normalize_inline_case(_item, idx) do
+    {:error,
+     "cases[#{idx - 1}] must be a JSON object with string fields \"prompt\", \"answer\", and \"wrong\"."}
+  end
+
+  defp validate_inline_references(nil), do: {:ok, []}
+  defp validate_inline_references(%{} = refs) when map_size(refs) == 0, do: {:ok, []}
+
+  defp validate_inline_references(%{} = refs) when map_size(refs) > @max_inline_references do
+    {:unprocessable, :invalid_materials,
+     "At most #{@max_inline_references} inline reference files may be submitted.",
+     "Reduce references to #{@max_inline_references} files or pack a .tar.gz via material_archive_base64."}
+  end
+
+  defp validate_inline_references(%{} = refs) do
+    refs
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.reduce_while({:ok, []}, fn {name, content}, {:ok, acc} ->
+      with true <- is_binary(name) and is_binary(content) and String.valid?(content),
+           true <- byte_size(content) <= @max_inline_reference_bytes,
+           {:ok, safe_name} <- sanitize_inline_ref_name(name) do
+        {:cont, {:ok, [{"references/" <> safe_name, content} | acc]}}
+      else
+        _ ->
+          {:halt,
+           {:unprocessable, :invalid_materials,
+            "Each inline references entry must map a safe filename (e.g. guide.md) to <= 256 KiB of UTF-8 text.",
+            "Use plain filenames without slashes or '..' in references, or upload a .tar.gz via material_archive_base64."}}
+      end
+    end)
+    |> case do
+      {:ok, entries} -> {:ok, Enum.reverse(entries)}
+      err -> err
+    end
+  end
+
+  defp validate_inline_references(_) do
+    {:unprocessable, :invalid_materials,
+     "references must be a JSON object mapping filenames to UTF-8 text.",
+     "Send references as {\"guide.md\": \"...\"} or omit it."}
+  end
+
+  defp sanitize_inline_ref_name(name) do
+    trimmed = String.trim(name)
+
+    if Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9._-]{0,79}\z/, trimmed) and
+         not String.contains?(trimmed, "..") do
+      {:ok, trimmed}
+    else
+      :error
+    end
+  end
+
+  defp pack_ustar_gzip(entries) do
+    blocks =
+      Enum.map(entries, fn {name, content} ->
+        ustar_header(name, byte_size(content)) <> pad_tar_block(content)
+      end)
+
+    [blocks, :binary.copy(<<0>>, 1024)]
+    |> IO.iodata_to_binary()
+    |> :zlib.gzip()
+  end
+
+  defp ustar_header(name, size) do
+    name_bin = pad_tar_right(String.slice(name, 0, 100), 100)
+    mode = "0000644\0"
+    uid = "0000000\0"
+    gid = "0000000\0"
+    size_oct = (size |> Integer.to_string(8) |> String.pad_leading(11, "0")) <> "\0"
+    mtime = "00000000000\0"
+    chksum_placeholder = "        "
+    linkname = :binary.copy(<<0>>, 100)
+    magic = "ustar\0"
+    version = "00"
+    rest = :binary.copy(<<0>>, 247)
+
+    raw =
+      <<name_bin::binary, mode::binary, uid::binary, gid::binary, size_oct::binary, mtime::binary,
+        chksum_placeholder::binary, ?0, linkname::binary, magic::binary, version::binary,
+        rest::binary>>
+
+    sum = raw |> :binary.bin_to_list() |> Enum.sum()
+    chk = (sum |> Integer.to_string(8) |> String.pad_leading(6, "0")) <> "\0 "
+
+    <<binary_part(raw, 0, 148)::binary, chk::binary, binary_part(raw, 156, 356)::binary>>
+  end
+
+  defp pad_tar_right(bin, len) when byte_size(bin) >= len, do: binary_part(bin, 0, len)
+  defp pad_tar_right(bin, len), do: bin <> :binary.copy(<<0>>, len - byte_size(bin))
+
+  defp pad_tar_block(<<>>), do: <<>>
+
+  defp pad_tar_block(bin) do
+    rem_bytes = rem(byte_size(bin), 512)
+    if rem_bytes == 0, do: bin, else: bin <> :binary.copy(<<0>>, 512 - rem_bytes)
   end
 
   defp decode_base64_archive(encoded) do
@@ -1450,12 +1804,21 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
      "Pass a valid UUID string or omit request_id."}
   end
 
-  defp resolve_recipient_account(conn) do
-    case {recipient_human_account_id(conn.assigns), recipient_agent_wallet(conn.assigns)} do
-      {id, wallet} when is_integer(id) -> {:ok, conn, id, wallet}
-      {nil, _} -> :recipient_account_required
-    end
+  defp attach_optional_recipient(buyer_attrs, conn) do
+    buyer_attrs
+    |> maybe_put_human_account_id(recipient_human_account_id(conn.assigns))
+    |> maybe_put_agent_wallet(recipient_agent_wallet(conn.assigns))
   end
+
+  defp maybe_put_human_account_id(attrs, id) when is_integer(id),
+    do: Map.put(attrs, :human_account_id, id)
+
+  defp maybe_put_human_account_id(attrs, _), do: attrs
+
+  defp maybe_put_legacy_x402_response(conn, "payment-response", value),
+    do: put_resp_header(conn, "x-payment-response", value)
+
+  defp maybe_put_legacy_x402_response(conn, _name, _value), do: conn
 
   defp recipient_human_account_id(assigns) do
     case assigns do
@@ -1520,6 +1883,62 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   # --- Challenge, response & serialization helpers ---
 
+  defp endpoint_mode(conn) do
+    path = conn.request_path || ""
+
+    cond do
+      String.contains?(path, "/uplift/x402") -> :x402
+      String.contains?(path, "/uplift/mpp") -> :mpp
+      true -> :dual
+    end
+  end
+
+  defp discovery_rails_for_mode(:x402, treasury) do
+    PaymentRails.discovery_rails(treasury) |> Enum.filter(&(&1.id in ["base_x402", "arc_usdc"]))
+  end
+
+  defp discovery_rails_for_mode(:mpp, treasury) do
+    PaymentRails.discovery_rails(treasury) |> Enum.filter(&(&1.id in ["tempo_mpp", "arc_usdc"]))
+  end
+
+  defp discovery_rails_for_mode(:dual, treasury), do: PaymentRails.discovery_rails(treasury)
+
+  defp build_mode_challenges(conn, :x402, treasury) do
+    reqs =
+      PaymentRails.x402_requirements(
+        treasury,
+        @max_timeout_seconds,
+        SkillsX402Promo.price_cents(),
+        networks: [:base]
+      )
+
+    {build_payment_required(conn, reqs), []}
+  end
+
+  defp build_mode_challenges(_conn, :mpp, treasury) do
+    mpp =
+      PaymentRails.build_mpp_challenges(treasury, mpp_secret(),
+        description: SkillsX402Promo.description(),
+        ttl_seconds: @max_timeout_seconds,
+        methods: ["tempo"]
+      )
+
+    {nil, mpp}
+  end
+
+  defp build_mode_challenges(conn, :dual, treasury) do
+    reqs = PaymentRails.x402_requirements(treasury, @max_timeout_seconds)
+
+    mpp =
+      PaymentRails.build_mpp_challenges(treasury, mpp_secret(),
+        description: SkillsX402Promo.description(),
+        ttl_seconds: @max_timeout_seconds,
+        methods: ["tempo", "arc"]
+      )
+
+    {build_payment_required(conn, reqs), mpp}
+  end
+
   defp build_payment_required(conn, requirements) do
     %{
       "x402Version" => 2,
@@ -1541,16 +1960,33 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       method: :post,
       body_type: "json",
       input: %{
-        "material_archive_base64" =>
-          "<base64-encoded <=5 MiB .tar.gz with SKILL.md, cases/, and optional references/ or collateral/>",
+        "skill_md" => "# My Agent Skill\nAlways validate inputs before calling external tools.",
+        "cases" => [
+          %{"prompt" => "Example prompt 1", "answer" => "expected-1", "wrong" => "wrong-1"},
+          %{"prompt" => "Example prompt 2", "answer" => "expected-2", "wrong" => "wrong-2"},
+          %{"prompt" => "Example prompt 3", "answer" => "expected-3", "wrong" => "wrong-3"}
+        ],
         "preferred_model" => "qwen3-4b",
-        "collateral_urls" => ["https://docs.example.com/skill-guide"],
-        "title" => "Improve a Skill (Promo)"
+        "title" => "Improve a Skill"
       },
       input_schema: %{
         "type" => "object",
-        "required" => ["material_archive_base64", "preferred_model"],
         "properties" => %{
+          "skill_md" => %{"type" => "string"},
+          "cases" => %{
+            "type" => "array",
+            "minItems" => 3,
+            "items" => %{
+              "type" => "object",
+              "required" => ["prompt", "answer", "wrong"],
+              "properties" => %{
+                "id" => %{"type" => "string"},
+                "prompt" => %{"type" => "string"},
+                "answer" => %{"type" => "string"},
+                "wrong" => %{"type" => "string"}
+              }
+            }
+          },
           "material_archive_base64" => %{"type" => "string"},
           "material_sha256" => %{"type" => "string"},
           "preferred_model" => %{
@@ -1564,10 +2000,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
             ]
           },
           "title" => %{"type" => "string"},
-          "success" => %{"type" => "string"},
-          "customer_company" => %{"type" => "string"},
-          "customer_contact_name" => %{"type" => "string"},
-          "customer_contact_email" => %{"type" => "string"}
+          "success" => %{"type" => "string"}
         }
       },
       output: [
@@ -1579,66 +2012,105 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "preferred_model" => "qwen3-4b",
           "initial_output_url" => "https://ddocs.new/...",
           "status_url" => "https://regents.sh/api/v1/techtree/skills/uplift/...",
+          "package_download_url" =>
+            "https://regents.sh/api/v1/techtree/skills/uplift/.../package",
           "status_token" => "<signed-token>"
         }
       ]
     )
   end
 
-  defp send_payment_required(conn, payment_required, mpp_challenges, treasury, material, promo) do
+  defp send_payment_required(
+         conn,
+         mode,
+         payment_required,
+         mpp_challenges,
+         treasury,
+         material,
+         promo
+       ) do
+    body =
+      %{
+        status: "payment_required",
+        mode: Atom.to_string(mode),
+        offer: @offer,
+        price_usdc: SkillsX402Promo.price_usdc(),
+        price_atomic: SkillsX402Promo.price_atomic(),
+        promo: promo,
+        payment_required: payment_required,
+        mpp_challenges: serialize_mpp_challenges(mpp_challenges),
+        rails: discovery_rails_for_mode(mode, treasury),
+        refund_policy: refund_policy()
+      }
+      |> maybe_put_material_digest(material)
+
+    conn
+    |> maybe_put_x402_header(payment_required)
+    |> put_mpp_challenge_headers(mpp_challenges)
+    |> put_resp_header("cache-control", "no-store")
+    |> put_resp_header("vary", "Authorization")
+    |> put_status(402)
+    |> json(body)
+  end
+
+  defp send_payment_rejected(
+         conn,
+         mode,
+         payment_required,
+         mpp_challenges,
+         treasury,
+         material,
+         reason
+       ) do
+    rejected_terms =
+      if is_map(payment_required), do: Map.put(payment_required, "error", reason), else: nil
+
+    body =
+      %{
+        status: "payment_required",
+        mode: Atom.to_string(mode),
+        error: %{
+          code: "payment_rejected",
+          message: reason,
+          hint:
+            "Retry with PAYMENT-SIGNATURE (Base x402 v2), Authorization: Payment (Tempo MPP), or X-Arc-Tx-Hash (Arc Mainnet USDC)."
+        },
+        offer: @offer,
+        price_usdc: SkillsX402Promo.price_usdc(),
+        price_atomic: SkillsX402Promo.price_atomic(),
+        promo: current_slot_summary(),
+        payment_required: rejected_terms,
+        mpp_challenges: serialize_mpp_challenges(mpp_challenges),
+        rails: discovery_rails_for_mode(mode, treasury),
+        refund_policy: refund_policy()
+      }
+      |> maybe_put_material_digest(material)
+
+    conn
+    |> maybe_put_x402_header(rejected_terms)
+    |> put_mpp_challenge_headers(mpp_challenges)
+    |> put_resp_header("cache-control", "no-store")
+    |> put_resp_header("vary", "Authorization")
+    |> put_status(402)
+    |> json(body)
+  end
+
+  defp maybe_put_x402_header(conn, nil), do: conn
+
+  defp maybe_put_x402_header(conn, %{} = payment_required) do
     {:ok, encoded} = PaymentRequired.encode(payment_required)
-
-    conn
-    |> put_resp_header("payment-required", encoded)
-    |> put_mpp_challenge_headers(mpp_challenges)
-    |> put_resp_header("cache-control", "no-store")
-    |> put_resp_header("vary", "Authorization")
-    |> put_status(402)
-    |> json(%{
-      status: "payment_required",
-      offer: @offer,
-      price_usdc: SkillsX402Promo.price_usdc(),
-      price_atomic: SkillsX402Promo.price_atomic(),
-      promo: promo,
-      material_sha256: material.sha256,
-      material_size: material.size,
-      payment_required: payment_required,
-      mpp_challenges: serialize_mpp_challenges(mpp_challenges),
-      rails: PaymentRails.discovery_rails(treasury),
-      refund_policy: refund_policy()
-    })
+    put_resp_header(conn, "payment-required", encoded)
   end
 
-  defp send_payment_rejected(conn, payment_required, mpp_challenges, treasury, material, reason) do
-    rejected_terms = Map.put(payment_required, "error", reason)
-    {:ok, encoded} = PaymentRequired.encode(rejected_terms)
+  defp maybe_put_material_digest(body, nil), do: body
 
-    conn
-    |> put_resp_header("payment-required", encoded)
-    |> put_mpp_challenge_headers(mpp_challenges)
-    |> put_resp_header("cache-control", "no-store")
-    |> put_resp_header("vary", "Authorization")
-    |> put_status(402)
-    |> json(%{
-      status: "payment_required",
-      error: %{
-        code: "payment_rejected",
-        message: reason,
-        hint:
-          "Retry with PAYMENT-SIGNATURE (Base or Arc x402 v2), Authorization: Payment (Tempo or Arc MPP), or X-Arc-Tx-Hash (Arc Mainnet USDC)."
-      },
-      offer: @offer,
-      price_usdc: SkillsX402Promo.price_usdc(),
-      price_atomic: SkillsX402Promo.price_atomic(),
-      promo: current_slot_summary(),
-      material_sha256: material.sha256,
-      material_size: material.size,
-      payment_required: rejected_terms,
-      mpp_challenges: serialize_mpp_challenges(mpp_challenges),
-      rails: PaymentRails.discovery_rails(treasury),
-      refund_policy: refund_policy()
-    })
+  defp maybe_put_material_digest(body, %{sha256: sha, size: size}) do
+    body
+    |> Map.put(:material_sha256, sha)
+    |> Map.put(:material_size, size)
   end
+
+  defp put_mpp_challenge_headers(conn, []), do: conn
 
   defp put_mpp_challenge_headers(conn, mpp_challenges) do
     headers = Enum.map(mpp_challenges, fn ch -> {"www-authenticate", ch.header} end)
@@ -1745,7 +2217,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp build_delivery_status_map(order, conn) do
-    delivered? = order.state == :delivered and is_binary(order.delivered_project_id)
+    has_project? = order.state == :delivered and is_binary(order.delivered_project_id)
+    delivered? = order.state == :delivered
 
     %{
       verdict: customer_verdict(order),
@@ -1754,12 +2227,12 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       delivered_at: order.delivered_at,
       package_download_url: if(delivered?, do: package_url(conn, order.id)),
       account_package_url:
-        if(delivered?,
+        if(has_project?,
           do:
             "#{RegentsWeb.Endpoint.url()}/api/v1/techtree/account/projects/#{order.delivered_project_id}/package"
         ),
       browser_download_url:
-        if(delivered?,
+        if(has_project?,
           do:
             "#{RegentsWeb.Endpoint.url()}/techtree/account/projects/#{order.delivered_project_id}/package"
         )
@@ -1837,27 +2310,26 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp resource_url(conn) do
-    if String.ends_with?(conn.request_path || "", "/uplift") do
-      url(~p"/api/v1/techtree/skills/uplift")
-    else
-      url(~p"/api/v1/techtree/skills/uplift/x402")
+    case endpoint_mode(conn) do
+      :x402 -> url(~p"/api/v1/techtree/skills/uplift/x402")
+      :mpp -> url(~p"/api/v1/techtree/skills/uplift/mpp")
+      :dual -> url(~p"/api/v1/techtree/skills/uplift")
     end
   end
 
   defp status_url(conn, order_id) do
-    if String.ends_with?(conn.request_path || "", "/uplift") or
-         String.contains?(conn.request_path || "", "/uplift/#{order_id}") do
-      url(~p"/api/v1/techtree/skills/uplift/#{order_id}")
-    else
-      url(~p"/api/v1/techtree/skills/uplift/x402/#{order_id}")
+    case endpoint_mode(conn) do
+      :x402 -> url(~p"/api/v1/techtree/skills/uplift/x402/#{order_id}")
+      :mpp -> url(~p"/api/v1/techtree/skills/uplift/mpp/#{order_id}")
+      :dual -> url(~p"/api/v1/techtree/skills/uplift/#{order_id}")
     end
   end
 
   defp package_url(conn, order_id) do
-    if String.contains?(conn.request_path || "", "/uplift/x402") do
-      url(~p"/api/v1/techtree/skills/uplift/x402/#{order_id}/package")
-    else
-      url(~p"/api/v1/techtree/skills/uplift/#{order_id}/package")
+    case endpoint_mode(conn) do
+      :x402 -> url(~p"/api/v1/techtree/skills/uplift/x402/#{order_id}/package")
+      :mpp -> url(~p"/api/v1/techtree/skills/uplift/mpp/#{order_id}/package")
+      :dual -> url(~p"/api/v1/techtree/skills/uplift/#{order_id}/package")
     end
   end
 

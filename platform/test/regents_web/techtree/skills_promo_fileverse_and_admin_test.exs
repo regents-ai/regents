@@ -199,7 +199,7 @@ defmodule RegentsWeb.Techtree.SkillsPromoFileverseAndAdminTest do
       tgz = valid_skills_tgz("gate-1", with_collateral?: false)
       b64 = Base.encode64(tgz)
 
-      # Missing preferred_model -> 422
+      # Missing preferred_model defaults cleanly to qwen3-4b -> 402
       c1 =
         post_uplift(
           %{"material_archive_base64" => b64, "collateral_urls" => ["https://docs.example.com"]},
@@ -207,8 +207,7 @@ defmodule RegentsWeb.Techtree.SkillsPromoFileverseAndAdminTest do
           actor
         )
 
-      assert c1.status == 422
-      assert Jason.decode!(c1.resp_body)["error"]["code"] == "missing_preferred_model"
+      assert c1.status == 402
 
       # Invalid preferred_model -> 422
       c2 =
@@ -225,7 +224,7 @@ defmodule RegentsWeb.Techtree.SkillsPromoFileverseAndAdminTest do
       assert c2.status == 422
       assert Jason.decode!(c2.resp_body)["error"]["code"] == "invalid_preferred_model"
 
-      # Missing both collateral_urls and archive references/ -> 422
+      # Missing collateral_urls defaults cleanly to [] -> 402
       c3 =
         post_uplift(
           %{"material_archive_base64" => b64, "preferred_model" => "qwen3-8b"},
@@ -233,8 +232,7 @@ defmodule RegentsWeb.Techtree.SkillsPromoFileverseAndAdminTest do
           actor
         )
 
-      assert c3.status == 422
-      assert Jason.decode!(c3.resp_body)["error"]["code"] == "missing_collateral"
+      assert c3.status == 402
 
       # Private/non-HTTPS collateral URL -> 422
       for bad_url <- [

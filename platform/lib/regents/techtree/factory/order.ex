@@ -364,10 +364,6 @@ defmodule Regents.Techtree.Factory.Order do
       argument :price_cents, :integer, constraints: [min: 1]
       argument :diagnostic_fee_cents, :integer, constraints: [min: 0]
 
-      validate present(:human_account_id),
-        message:
-          "a verified recipient account is required before creating a paid Skill Uplift order"
-
       change fn changeset, _context ->
         now = DateTime.utc_now()
         now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
@@ -867,6 +863,23 @@ defmodule Regents.Techtree.Factory.Order do
       prepare build(select: @public_fields)
     end
 
+    read :x402_delivered_package do
+      get? true
+      filter expr(offer == ^@skills_x402 and state == :delivered)
+
+      prepare build(
+                select: [
+                  :id,
+                  :title,
+                  :payer_wallet,
+                  :staged_archive,
+                  :staged_sha256,
+                  :delivered_project_id,
+                  :human_account_id
+                ]
+              )
+    end
+
     read :x402_skills_order_by_tx do
       get? true
       argument :payment_log_index, :integer, default: 0
@@ -1286,6 +1299,7 @@ defmodule Regents.Techtree.Factory.Order do
     policy action([
              :create_x402_skills_order,
              :x402_skills_order,
+             :x402_delivered_package,
              :x402_skills_order_by_tx,
              :x402_promo_slots,
              :record_progress,
@@ -1714,6 +1728,13 @@ defmodule Regents.Techtree.Factory.Order do
 
     define :read_x402_skills_order,
       action: :x402_skills_order,
+      get_by: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_x402_delivered_package,
+      action: :x402_delivered_package,
       get_by: [:id],
       get?: true,
       not_found_error?: false,

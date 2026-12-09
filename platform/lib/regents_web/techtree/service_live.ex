@@ -184,9 +184,15 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
     [Upload a Skill](/techtree/services/skills#service-enquiry-skills)
 
-    ## Call-less API (x402 & MPP)
+    ## Call-less API (Base x402 & Tempo MPP)
 
-    Developers and agents with a signed-in Regents account or paired SIWA agent can submit directly without a sales call via `POST /api/v1/techtree/skills/uplift` (or `POST /api/v1/techtree/skills/uplift/x402`) paying **$#{SkillsX402Promo.price_usdc()} USDC** (#{SkillsX402Promo.max_slots()} promo slots) over **Base USDC (x402)**, **Tempo USDC.e (MPP)**, or **Arc USDC (x402 / MPP)** — include your `SKILL.md`, `cases/*.json`, collateral files or HTTPS URLs, and `preferred_model`. Inputs and final outputs are hosted on Fileverse.io with live job tracking and founder-approved $#{SkillsX402Promo.price_usdc()} refunds. Recipient account verification runs before payment settlement so delivered packages are guaranteed downloadable. Read rails, terms, and schema at [GET /api/v1/techtree/skills/uplift](/api/v1/techtree/skills/uplift).
+    Any developer or AI agent with a Base USDC or Tempo wallet can submit directly without an account or sales call for **$#{SkillsX402Promo.price_usdc()} USDC** (#{SkillsX402Promo.max_slots()} promo slots):
+
+    - **Base x402 v2:** `POST /api/v1/techtree/skills/uplift/x402` (`1.00 USDC` on Base `eip155:8453`)
+    - **Tempo MPP:** `POST /api/v1/techtree/skills/uplift/mpp` (`1.00 USDC.e` on Tempo `eip155:4217`)
+    - **Dual-rail:** `POST /api/v1/techtree/skills/uplift` (Base x402, Tempo MPP, and Arc USDC)
+
+    Send plain JSON (`skill_md` + at least 3 `{prompt, answer, wrong}` `cases`) or `material_archive_base64` (`.tar.gz`), plus optional `preferred_model` (defaults to `qwen3-4b`) and `collateral_urls`. Inputs and final outputs are hosted on Fileverse.io with live status tracking, signed `status_token` package downloads, and full $#{SkillsX402Promo.price_usdc()} refund support. Read rails, terms, and schema at [GET /api/v1/techtree/skills/uplift](/api/v1/techtree/skills/uplift).
 
     ## Past experiments
 
@@ -706,18 +712,37 @@ defmodule RegentsWeb.Techtree.ServiceLive do
         </form>
 
         <div id="skills-x402-callout" class="skills-promo__upload">
-          <h3>Call-less API (Base x402, Tempo MPP, Arc USDC)</h3>
+          <h3>Permissionless 1 USDC API (Base x402 &amp; Tempo MPP)</h3>
           <p>
-            Buying directly from a developer CLI or paired AI agent? Authenticate with your
-            Regents account or paired SIWA signer and submit over HTTP at
-            <code>POST /api/v1/techtree/skills/uplift</code>
-            (or <code>/api/v1/techtree/skills/uplift/x402</code>) using <strong>Base USDC (x402)</strong>, <strong>Tempo USDC.e (MPP)</strong>, or
-            <strong>Arc USDC (x402 / MPP)</strong>
-            — <strong>${SkillsX402Promo.price_usdc()} USDC</strong>
-            ({SkillsX402Promo.max_slots()} promo slots). Include your <code>SKILL.md</code>, <code>cases/*.json</code>, collateral files or HTTPS URLs, and <code>preferred_model</code>; inputs and outputs are hosted on Fileverse.io with
-            live status tracking and full ${SkillsX402Promo.price_usdc()} refund support. Account
-            ownership is verified before payment settles so delivered packages stay attached to
-            your account.
+            Submit directly from any CLI, <code>x402</code>
+            client, or <code>mppx</code>
+            agent — no
+            Regents account required — for <strong>${SkillsX402Promo.price_usdc()} USDC</strong>
+            ({SkillsX402Promo.max_slots()} promo slots):
+          </p>
+          <ul>
+            <li>
+              <strong>Base x402 v2:</strong>
+              <code>POST /api/v1/techtree/skills/uplift/x402</code>
+            </li>
+            <li>
+              <strong>Tempo MPP:</strong>
+              <code>POST /api/v1/techtree/skills/uplift/mpp</code>
+            </li>
+            <li>
+              <strong>Dual-rail (Base x402 + Tempo MPP + Arc):</strong>
+              <code>POST /api/v1/techtree/skills/uplift</code>
+            </li>
+          </ul>
+          <p>
+            Send inline JSON (<code>skill_md</code>
+            + at least 3 <code>cases</code>) or a
+            <code>material_archive_base64</code> <code>.tar.gz</code>, with optional
+            <code>preferred_model</code>
+            (defaults to <code>qwen3-4b</code>) and <code>collateral_urls</code>. Inputs and final outputs are hosted on Fileverse.io with
+            live status polling, signed <code>status_token</code>
+            package downloads, and full
+            ${SkillsX402Promo.price_usdc()} refund support.
           </p>
           <p>
             <a class="text-link" href="/api/v1/techtree/skills/uplift">

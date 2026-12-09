@@ -862,7 +862,10 @@ defmodule RegentsWeb.Router do
     options "/skills/uplift", SkillsX402Controller, :preflight
     get "/skills/uplift/x402", SkillsX402Controller, :discovery
     options "/skills/uplift/x402", SkillsX402Controller, :preflight
+    get "/skills/uplift/mpp", SkillsX402Controller, :discovery
+    options "/skills/uplift/mpp", SkillsX402Controller, :preflight
     get "/skills/uplift/x402/:id", SkillsX402Controller, :show
+    get "/skills/uplift/mpp/:id", SkillsX402Controller, :show
     get "/skills/uplift/:id", SkillsX402Controller, :show
     get "/skills/:root_digest", PublishedSkillController, :show
     get "/formal-proofs", FormalProofsController, :index
@@ -875,6 +878,7 @@ defmodule RegentsWeb.Router do
   scope "/api/v1/techtree", RegentsWeb.Techtree do
     pipe_through :techtree_api_download
     get "/skills/uplift/x402/:id/package", SkillsX402Controller, :package
+    get "/skills/uplift/mpp/:id/package", SkillsX402Controller, :package
     get "/skills/uplift/:id/package", SkillsX402Controller, :package
   end
 
@@ -885,12 +889,14 @@ defmodule RegentsWeb.Router do
     post "/formal-proofs", FormalProofsController, :create
   end
 
-  # Call-less x402 / MPP / Arc Skill Uplift: resolves paired SIWA agent or
-  # signed-in human session before the controller issues 402 or settles funds.
+  # Call-less x402 / MPP / Arc Skill Uplift: optionally resolves paired SIWA
+  # agent or signed-in human session, while allowing permissionless wallet-only
+  # x402 (Base USDC) and MPP (Tempo USDC.e) callers to pay and receive packages.
   scope "/api/v1/techtree", RegentsWeb.Techtree do
     pipe_through [:api, :techtree_skills_x402_auth]
     post "/skills/uplift", SkillsX402Controller, :create
     post "/skills/uplift/x402", SkillsX402Controller, :create
+    post "/skills/uplift/mpp", SkillsX402Controller, :create
   end
 
   # Techtree's signed publication and withdrawal endpoint: paired agent only,

@@ -11,7 +11,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
      direct on-chain proof / MPP `method="arc"`.
   """
 
-  alias RegentPayments.USDC
+  alias RegentPayments.{CanonicalJSON, USDC}
   alias Regents.Chain.Address
   alias Regents.Techtree.Factory.SkillsX402Promo
 
@@ -195,16 +195,26 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     ]
   end
 
-  @spec x402_requirements(String.t(), pos_integer(), pos_integer()) :: [map()]
+  @spec x402_requirements(String.t(), pos_integer(), pos_integer(), keyword()) :: [map()]
   def x402_requirements(
         treasury,
         max_timeout_seconds \\ @default_ttl_seconds,
-        cents \\ price_cents()
+        cents \\ price_cents(),
+        opts \\ []
       ) do
-    [
-      base_x402_requirement(treasury, max_timeout_seconds, cents),
-      arc_x402_requirement(treasury, max_timeout_seconds, cents)
-    ]
+    networks = Keyword.get(opts, :networks, [:base, :arc])
+
+    []
+    |> then(fn acc ->
+      if :base in networks,
+        do: acc ++ [base_x402_requirement(treasury, max_timeout_seconds, cents)],
+        else: acc
+    end)
+    |> then(fn acc ->
+      if :arc in networks,
+        do: acc ++ [arc_x402_requirement(treasury, max_timeout_seconds, cents)],
+        else: acc
+    end)
   end
 
   @spec base_x402_requirement(String.t(), pos_integer(), pos_integer()) :: map()
@@ -298,36 +308,48 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     expires =
       now |> DateTime.add(ttl, :second) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
+    methods = Keyword.get(opts, :methods, ["tempo", "arc"])
+
     tempo_request = %{
       "amount" => atomic,
       "currency" => @tempo_asset,
+      "decimals" => 6,
       "recipient" => treasury,
       "network" => @tempo_network,
       "description" => description,
-      "methodDetails" => %{"chainId" => @tempo_chain_id}
+      "methodDetails" => %{"chainId" => @tempo_chain_id, "feePayer" => false}
     }
 
     arc_request = %{
       "amount" => atomic,
       "currency" => @arc_asset,
+      "decimals" => 6,
       "recipient" => treasury,
       "network" => @arc_network,
       "description" => description,
       "methodDetails" => %{
         "chainId" => @arc_chain_id,
+        "feePayer" => false,
         "nativeDecimals" => 18,
         "erc20Decimals" => 6
       }
     }
 
-    [
-      sign_mpp_challenge("tempo", "charge", expires, tempo_request, secret),
-      sign_mpp_challenge("arc", "charge", expires, arc_request, secret)
-    ]
+    []
+    |> then(fn acc ->
+      if "tempo" in methods,
+        do: acc ++ [sign_mpp_challenge("tempo", "charge", expires, tempo_request, secret)],
+        else: acc
+    end)
+    |> then(fn acc ->
+      if "arc" in methods,
+        do: acc ++ [sign_mpp_challenge("arc", "charge", expires, arc_request, secret)],
+        else: acc
+    end)
   end
 
   defp sign_mpp_challenge(method, intent, expires, request_map, secret) do
-    request_b64 = request_map |> Jason.encode!() |> Base.url_encode64(padding: false)
+    request_b64 = request_map |> CanonicalJSON.encode() |> Base.url_encode64(padding: false)
     id = compute_challenge_id(secret, method, intent, expires, request_b64)
 
     header =
@@ -391,13 +413,26 @@ defmodule Regents.Techtree.Factory.PaymentRails do
 
   defp extract_mpp_challenge(decoded) when is_map(decoded) do
     ch = if is_map(decoded["challenge"]), do: decoded["challenge"], else: %{}
+    raw_request = ch["request"] || decoded["request"]
+
+    request_b64 =
+      cond do
+        is_binary(raw_request) and raw_request != "" ->
+          raw_request
+
+        is_map(raw_request) and map_size(raw_request) > 0 ->
+          raw_request |> CanonicalJSON.encode() |> Base.url_encode64(padding: false)
+
+        true ->
+          nil
+      end
 
     merged = %{
       "id" => ch["id"] || decoded["id"],
       "method" => ch["method"] || decoded["method"],
       "intent" => ch["intent"] || decoded["intent"],
       "expires" => ch["expires"] || decoded["expires"],
-      "request" => ch["request"] || decoded["request"]
+      "request" => request_b64
     }
 
     if Enum.all?(~w(id method intent expires request), fn k ->
@@ -455,12 +490,19 @@ defmodule Regents.Techtree.Factory.PaymentRails do
        when is_map(req) do
     expected_atomic = price_atomic(cents)
 
+    expected_chain_id =
+      if expected_network == @tempo_network, do: @tempo_chain_id, else: @arc_chain_id
+
+    network_ok? =
+      req["network"] == expected_network or
+        (is_nil(req["network"]) and get_in(req, ["methodDetails", "chainId"]) == expected_chain_id)
+
     with true <- req["amount"] == expected_atomic,
          currency when is_binary(currency) <- req["currency"],
          true <- String.downcase(String.trim(currency)) == expected_currency,
          {:ok, recipient} <- Address.normalize(req["recipient"]),
          true <- recipient == treasury,
-         true <- req["network"] == expected_network do
+         true <- network_ok? do
       :ok
     else
       _ ->
@@ -477,7 +519,9 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     end
   end
 
-  defp validate_mpp_payload(%{"type" => "transaction", "signature" => raw_tx}) do
+  defp validate_mpp_payload(%{"type" => "transaction"} = payload) do
+    raw_tx = payload["signature"] || payload["transaction"]
+
     if valid_raw_tx?(raw_tx) do
       {:ok, %{payload_type: :transaction, raw_tx: raw_tx}}
     else
@@ -726,10 +770,30 @@ defmodule Regents.Techtree.Factory.PaymentRails do
           {:error, _} -> {:error, :invalid_rpc_response}
         end
 
+      {:error, {:rpc_error, %{"message" => msg}}} = err when is_binary(msg) ->
+        lower = String.downcase(msg)
+
+        if String.contains?(lower, ["already known", "known transaction"]) do
+          derive_raw_tx_hash(raw_tx, err)
+        else
+          err
+        end
+
       {:error, reason} ->
         {:error, reason}
     end
   end
+
+  defp derive_raw_tx_hash("0x" <> hex, fallback_err) do
+    with true <- Code.ensure_loaded?(ExKeccak),
+         {:ok, bytes} <- Base.decode16(hex, case: :mixed) do
+      {:ok, "0x" <> Base.encode16(ExKeccak.hash_256(bytes), case: :lower)}
+    else
+      _ -> fallback_err
+    end
+  end
+
+  defp derive_raw_tx_hash(_raw_tx, fallback_err), do: fallback_err
 
   defp poll_receipt(rpc, rpc_url, tx_hash, attempts, interval_ms) when attempts >= 1 do
     case rpc.call(rpc_url, "eth_getTransactionReceipt", [tx_hash]) do

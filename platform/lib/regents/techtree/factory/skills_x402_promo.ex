@@ -101,7 +101,12 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     }
   ]
 
+  @default_model_id "qwen3-4b"
   @models_by_id Map.new(@supported_models, &{&1.id, &1})
+
+  @doc "Default preferred model ID when omitted by call-less x402/MPP callers."
+  @spec default_model_id() :: String.t()
+  def default_model_id, do: @default_model_id
 
   @doc "Configured promo price in USD cents (default: `100` = `$1.00`)."
   @spec price_cents() :: pos_integer()
@@ -217,16 +222,17 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
   def model_metadata(id) when is_binary(id), do: Map.get(@models_by_id, normalize_model_id(id))
   def model_metadata(_), do: nil
 
-  @doc "Validates and normalizes `preferred_model` against the supported catalog."
+  @doc "Validates and normalizes `preferred_model` against the supported catalog (defaults to `qwen3-4b` when omitted)."
   @spec validate_preferred_model(term()) ::
           {:ok, String.t()} | {:error, atom(), String.t(), String.t()}
+  def validate_preferred_model(nil), do: {:ok, @default_model_id}
+
   def validate_preferred_model(value) when is_binary(value) do
     normalized = normalize_model_id(value)
 
     cond do
       normalized == "" ->
-        {:error, :missing_preferred_model, "preferred_model is required.",
-         "Pass preferred_model set to one of: #{Enum.join(supported_model_ids(), ", ")}."}
+        {:ok, @default_model_id}
 
       Map.has_key?(@models_by_id, normalized) ->
         {:ok, normalized}
@@ -239,28 +245,21 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
   end
 
   def validate_preferred_model(_) do
-    {:error, :missing_preferred_model, "preferred_model is required.",
-     "Pass preferred_model set to one of: #{Enum.join(supported_model_ids(), ", ")}."}
+    {:error, :invalid_preferred_model, "preferred_model must be a supported model ID string.",
+     "Choose one of: #{Enum.join(supported_model_ids(), ", ")} (or omit to default to #{@default_model_id})."}
   end
 
   @doc """
-  Validates `collateral_urls` together with whether the uploaded `.tar.gz`
-  contains `references/` or `collateral/` files.
+  Validates optional `collateral_urls` together with whether the uploaded
+  archive contains `references/` or `collateral/` files.
 
   Accepted forms:
-  - A non-empty list of valid `https://` URLs (max 10, no private/local hosts)
-  - `"none"` (explicit declaration that no external collateral URLs exist)
-  - `[]` when the archive itself already includes `references/` or `collateral/` files
+  - `nil`, `""`, `[]`, or `"none"` (self-contained Skill)
+  - A list of valid public `https://` URLs (max 10, no private/local hosts)
   """
   @spec validate_collateral_urls(term(), boolean()) ::
           {:ok, [String.t()]} | {:error, atom(), String.t(), String.t()}
-  def validate_collateral_urls(nil, true), do: {:ok, []}
-
-  def validate_collateral_urls(nil, false) do
-    {:error, :missing_collateral,
-     "Provide collateral_urls or include references/ or collateral/ files in your Skill archive.",
-     "Send collateral_urls as a list of https:// URLs (or \"none\" if self-contained), or include references/ or collateral/ inside material_archive_base64."}
-  end
+  def validate_collateral_urls(nil, _has_archive_collateral?), do: {:ok, []}
 
   def validate_collateral_urls("none", _has_archive_collateral?), do: {:ok, []}
 
@@ -268,13 +267,7 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     validate_collateral_string(String.trim(value), has_archive_collateral?)
   end
 
-  def validate_collateral_urls([], true), do: {:ok, []}
-
-  def validate_collateral_urls([], false) do
-    {:error, :missing_collateral,
-     "collateral_urls is empty and the archive includes no references/ or collateral/ files.",
-     "Include at least one https:// collateral URL, pass \"none\" explicitly, or pack references/ or collateral/ inside the .tar.gz."}
-  end
+  def validate_collateral_urls([], _has_archive_collateral?), do: {:ok, []}
 
   def validate_collateral_urls(urls, _has_archive_collateral?)
       when is_list(urls) and length(urls) > @max_collateral_urls do
@@ -293,13 +286,7 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
      "Pass collateral_urls as [\"https://...\"] or \"none\"."}
   end
 
-  defp validate_collateral_string("", true), do: {:ok, []}
-
-  defp validate_collateral_string("", false) do
-    {:error, :missing_collateral,
-     "collateral_urls cannot be empty unless references/ or collateral/ files are in the archive.",
-     "Send collateral_urls as an array of https:// URLs or \"none\"."}
-  end
+  defp validate_collateral_string("", _has_archive_collateral?), do: {:ok, []}
 
   defp validate_collateral_string(trimmed, _has_archive_collateral?) do
     if String.downcase(trimmed) == "none",

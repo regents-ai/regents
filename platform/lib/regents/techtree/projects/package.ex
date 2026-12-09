@@ -180,7 +180,7 @@ defmodule Regents.Techtree.Projects.Package do
               not String.starts_with?(Path.basename(path), "."),
             {:ok, parsed} <- [Jason.decode(raw)] do
           %{
-            path: String.trim_leading(path, root),
+            path: strip_root(path, root),
             prompt: String.trim(parsed["prompt"]),
             answer: parsed["answer"],
             wrong: parsed["wrong"]
@@ -189,7 +189,7 @@ defmodule Regents.Techtree.Projects.Package do
 
       collateral_files =
         for {path, raw} <- Enum.sort_by(files, &elem(&1, 0)),
-            rel = String.trim_leading(path, root),
+            rel = strip_root(path, root),
             String.starts_with?(rel, "references/") or String.starts_with?(rel, "collateral/") do
           %{
             path: rel,
@@ -211,7 +211,7 @@ defmodule Regents.Techtree.Projects.Package do
          collateral_files: collateral_files,
          has_collateral_files?: collateral_files != [],
          file_count: map_size(files),
-         paths: files |> Map.keys() |> Enum.map(&String.trim_leading(&1, root)) |> Enum.sort()
+         paths: files |> Map.keys() |> Enum.map(&strip_root(&1, root)) |> Enum.sort()
        }}
     else
       false ->
@@ -221,6 +221,9 @@ defmodule Regents.Techtree.Projects.Package do
         error
     end
   end
+
+  defp strip_root(path, ""), do: path
+  defp strip_root(path, root), do: String.replace_prefix(path, root, "")
 
   defp check_pilot_files(:intake, _files), do: :ok
 

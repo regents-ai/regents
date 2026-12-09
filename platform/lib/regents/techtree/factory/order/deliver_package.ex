@@ -56,12 +56,12 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
              changeset.data.id,
              verified.line
            ),
-         {:ok, project} <- deliver_project(locked, verified) do
+         {:ok, delivered_project_id, verdict} <- deliver_or_keep_wallet_package(locked, verified) do
       changeset
-      |> record_pilot_amount(locked, project)
+      |> record_pilot_amount(locked, verdict)
       |> Ash.Changeset.force_change_attribute(:delivered_at, DateTime.utc_now())
       |> Ash.Changeset.force_change_attribute(:external_job_id, job_id)
-      |> Ash.Changeset.force_change_attribute(:delivered_project_id, project.id)
+      |> maybe_put_delivered_project_id(delivered_project_id)
     else
       {:conflict, field, message} ->
         Ash.Changeset.add_error(changeset, field: field, message: message)
@@ -74,9 +74,15 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
     end
   end
 
-  defp record_pilot_amount(changeset, order, project) do
+  defp maybe_put_delivered_project_id(changeset, nil), do: changeset
+
+  defp maybe_put_delivered_project_id(changeset, project_id) do
+    Ash.Changeset.force_change_attribute(changeset, :delivered_project_id, project_id)
+  end
+
+  defp record_pilot_amount(changeset, order, verdict) do
     if Order.pilot?(order) do
-      price = min(final_price(changeset, order, project.verdict), order.accepted_max_cents)
+      price = min(final_price(changeset, order, verdict), order.accepted_max_cents)
 
       changeset
       |> Ash.Changeset.force_change_attribute(:amount_due_cents, price)
@@ -122,8 +128,36 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
 
   defp require_owner(%{human_account_id: id}) when is_integer(id), do: :ok
 
-  defp require_owner(_order),
-    do: {:error, "This order has no linked human_account_id to deliver a project to."}
+  defp require_owner(order) do
+    if Order.skills_x402?(order),
+      do: :ok,
+      else: {:error, "This order has no linked human_account_id to deliver a project to."}
+  end
+
+  defp deliver_or_keep_wallet_package(%{human_account_id: id} = order, verified)
+       when is_integer(id) do
+    with {:ok, project} <- deliver_project(order, verified) do
+      {:ok, project.id, project.verdict}
+    end
+  end
+
+  defp deliver_or_keep_wallet_package(order, verified) do
+    if Order.skills_x402?(order) do
+      verdict = parse_verdict_atom(verified.manifest["verdict"])
+      {:ok, nil, verdict}
+    else
+      {:error, "This order has no linked human_account_id to deliver a project to."}
+    end
+  end
+
+  defp parse_verdict_atom("improved"), do: :improved
+  defp parse_verdict_atom("inconclusive"), do: :inconclusive
+  defp parse_verdict_atom("not_improved"), do: :not_improved
+  defp parse_verdict_atom("pass_bar_met"), do: :pass_bar_met
+  defp parse_verdict_atom("pass_bar_not_met"), do: :pass_bar_not_met
+  defp parse_verdict_atom("completed"), do: :completed
+  defp parse_verdict_atom("insufficient_tasks"), do: :insufficient_tasks
+  defp parse_verdict_atom(_), do: :inconclusive
 
   defp deliver_project(order, verified) do
     customer_name =
