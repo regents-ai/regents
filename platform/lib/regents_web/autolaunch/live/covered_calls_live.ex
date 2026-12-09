@@ -134,7 +134,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
 
   def handle_info({:covered_call_done, done}, s) do
     s =
-      case done.kind do
+      case Map.get(done, :kind) do
         :list -> put_field(s, :sell, "amount", "")
         :bid -> put_field(s, :bid, "amount", "")
         :fill -> assign(s, buy: nil)
@@ -527,7 +527,9 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           id="covered-calls-listings-more"
           class="covered-calls__note"
         >
-          The best {length(@open)} of {@reading.listings_total} {if @reading.listings_total == 1, do: "listing", else: "listings"}
+          The best {length(@open)} of {@reading.listings_total} {if @reading.listings_total == 1,
+            do: "listing",
+            else: "listings"}
         </p>
         <.ticket_panel :if={@buy_spec} s={@buy_spec} />
         <div
@@ -565,7 +567,9 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           id="covered-calls-bids-more"
           class="covered-calls__note"
         >
-          The best {length(@bids)} of {@reading.bids_total} {if @reading.bids_total == 1, do: "bid", else: "bids"}
+          The best {length(@bids)} of {@reading.bids_total} {if @reading.bids_total == 1,
+            do: "bid",
+            else: "bids"}
         </p>
         <.ticket_panel :if={@sale_spec} s={@sale_spec} />
       </section>
@@ -1334,6 +1338,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   defp presets([_, _, _] = ps), do: Enum.zip(@presets, ps)
   defp presets(_), do: Enum.map(@presets, &{&1, nil})
   defp above(nil), do: "—"
+
   defp above(p) when is_number(p.above_reference) do
     pct = p.above_reference * 100.0
     prefix = if(pct >= 0, do: "+", else: "")

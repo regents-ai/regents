@@ -282,7 +282,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallComponent do
     send(
       self(),
       {:covered_call_done,
-       %{title: Map.fetch!(@done_titles, k), lines: done_lines(k, p.facts, s.assigns)}}
+       %{kind: k, title: Map.fetch!(@done_titles, k), lines: done_lines(k, p.facts, s.assigns)}}
     )
 
     OnchainSteps.close_review(s, cleared(k, s.assigns))
