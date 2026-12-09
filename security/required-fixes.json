@@ -26,6 +26,27 @@
   ],
   "fixes": [
     {
+      "id": "EEF-CVE-2026-144442",
+      "summary": "phoenix_live_view 1.2.0 through 1.2.15 allowed XSS via attribute injection in Phoenix.Component.dynamic_tag/1 tag names; 1.2.16 fixes it.",
+      "kind": "hex",
+      "package": "phoenix_live_view",
+      "requirement": ">= 1.2.16"
+    },
+    {
+      "id": "EEF-CVE-2026-118894",
+      "summary": "Ash 3.37.0 through 3.40.0 bypassed authorize? true calculations on read relationships loaded through embedded or struct values; 3.40.1 fixes it.",
+      "kind": "hex",
+      "package": "ash",
+      "requirement": ">= 3.40.1"
+    },
+    {
+      "id": "EEF-CVE-2026-141127",
+      "summary": "Ash before 3.40.0 skipped read policies when bulk updates fell back from atomic to stream execution; 3.40.0 fixes it.",
+      "kind": "hex",
+      "package": "ash",
+      "requirement": ">= 3.40.0"
+    },
+    {
       "id": "EEF-CVE-2026-140867",
       "summary": "Ash before 3.39.1 skipped the read policies of the records an aggregate reads on several query paths, disclosing counts and values of hidden records; 3.39.1 fixes it.",
       "kind": "hex",
