@@ -39,6 +39,7 @@ defmodule RegentsWeb.Redeem.Gallery do
         gallery_mine: false,
         gallery_owned: idle(),
         gallery_page: 1,
+        gallery_my_page: 1,
         gallery_found: nil
       )
 
@@ -87,11 +88,22 @@ defmodule RegentsWeb.Redeem.Gallery do
       ) do
     case Identity.current_account(socket.assigns.access_context) do
       nil -> socket
-      account -> socket |> assign(gallery_mine: true) |> start_lookup(account)
+      account -> socket |> assign(gallery_mine: true, gallery_my_page: 1) |> start_lookup(account)
     end
   end
 
   def toggle(socket), do: assign(socket, gallery_mine: false)
+
+  def my_page(%{assigns: %{gallery_owned: %{status: :ready, ids: ids}}} = socket, %{"page" => raw}) do
+    total_pages = max(div(length(ids) + @page_size - 1, @page_size), 1)
+
+    case parse_int(raw, 1..total_pages) do
+      {:ok, page} -> assign(socket, gallery_my_page: page)
+      :error -> socket
+    end
+  end
+
+  def my_page(socket, _params), do: socket
 
   @doc """
   A lookup answers only for the account it was made for. Signing out or

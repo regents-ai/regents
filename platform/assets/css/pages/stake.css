@@ -132,7 +132,7 @@
    stack in reading order. */
 .stake-layout {
   display: grid;
-  grid-template-columns: minmax(21rem, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
   grid-template-rows: auto 1fr;
   grid-template-areas:
     "trade figures"
@@ -201,10 +201,12 @@
 .stake-figure-list dd {
   display: grid;
   justify-items: end;
+  min-width: 0;
+  max-width: 100%;
   margin: 0 0 0 auto;
   font-variant-numeric: tabular-nums;
   text-align: end;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .stake-figure-note {
@@ -252,13 +254,17 @@
 .stake-switch__ink {
   position: absolute;
   inset-block: 3px;
-  left: 0;
+  inset-inline-start: 0;
   width: calc((100% - 6px) / 2);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
   transform-origin: 0 50%;
   pointer-events: none;
+}
+
+:dir(rtl) .stake-switch__ink {
+  transform-origin: 100% 50%;
 }
 
 .stake-switch [role="tab"] {
@@ -890,10 +896,13 @@
   @media (max-width: 22.5rem) {
     .stake-token-links { grid-template-columns: minmax(0, 1fr); }
   }
+}
 
+@layer regents-product {
   /* Live x402 & MPP payment stream at top of /stake */
   .stake-payments {
     display: grid;
+    min-width: 0;
     border: 1px solid var(--hairline);
     border-radius: var(--radius-lg);
     background: var(--color-surface);
@@ -908,6 +917,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem 1rem;
+    min-width: 0;
     padding: 0.875rem clamp(1rem, 2vw, 1.35rem);
     border-bottom: 1px solid var(--hairline);
   }
@@ -922,6 +932,7 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    min-width: 0;
   }
 
   .stake-payments__title-row h2 {
@@ -931,6 +942,7 @@
     font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--color-fg);
+    overflow-wrap: anywhere;
   }
 
   .stake-payments__live-dot {
@@ -952,6 +964,7 @@
     color: var(--color-fg-muted);
     font-size: 0.8125rem;
     line-height: 1.4;
+    overflow-wrap: anywhere;
   }
 
   .stake-payments__summary strong {
@@ -969,10 +982,13 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.65rem;
+    min-width: 0;
   }
 
   .stake-payments__filters {
     display: inline-flex;
+    flex-wrap: wrap;
+    max-inline-size: 100%;
     padding: 0.15rem;
     border: 1px solid var(--hairline);
     border-radius: var(--radius-md);
@@ -1020,13 +1036,15 @@
     margin: 0;
     padding: 0;
     list-style: none;
+    min-width: 0;
   }
 
   .stake-payments__row {
     display: grid;
-    grid-template-columns: minmax(6.25rem, auto) minmax(6.75rem, auto) minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(6.25rem, auto) minmax(6.75rem, auto) minmax(0, 1fr) minmax(0, auto) auto;
     align-items: center;
     gap: 0.5rem 0.9rem;
+    min-width: 0;
     padding: 0.625rem clamp(1rem, 2vw, 1.35rem);
     border-bottom: 1px solid var(--hairline);
     font-size: 0.8125rem;
@@ -1044,9 +1062,11 @@
 
   .stake-payments__amount {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: 0.3rem;
-    white-space: nowrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .stake-payments__amount strong {
@@ -1063,6 +1083,7 @@
 
   .stake-payments__rail {
     justify-self: start;
+    max-inline-size: 100%;
     padding: 0.14rem 0.48rem;
     border: 1px solid var(--hairline);
     border-radius: var(--radius-sm);
@@ -1070,7 +1091,7 @@
     color: var(--color-fg);
     font-family: var(--font-family-mono);
     font-size: 0.72rem;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .stake-payments__rail--mpp {
@@ -1084,30 +1105,40 @@
     align-items: baseline;
     gap: 0.25rem 0.45rem;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .stake-payments__source strong {
     color: var(--color-fg);
     font-weight: 500;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .stake-payments__source span {
     color: var(--color-fg-muted);
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .stake-payments__payer {
     color: var(--color-fg-muted);
     font-family: var(--font-family-mono);
     font-size: 0.75rem;
+    min-width: 0;
+    max-inline-size: 18ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .stake-payments__meta {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.75rem;
-    white-space: nowrap;
+    gap: 0.35rem 0.75rem;
+    min-width: 0;
   }
 
   .stake-payments__tx {
@@ -1116,12 +1147,14 @@
     font-size: 0.75rem;
     text-decoration: underline;
     text-underline-offset: 2px;
+    overflow-wrap: anywhere;
   }
 
   .stake-payments__time {
     color: var(--color-fg-muted);
     font-family: var(--font-family-mono);
     font-size: 0.75rem;
+    white-space: nowrap;
   }
 
   .stake-payments__empty {
@@ -1168,17 +1201,33 @@
 
   @media (max-width: 52rem) {
     .stake-payments__row {
-      grid-template-columns: auto auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+      align-items: start;
       gap: 0.35rem 0.65rem;
     }
 
+    .stake-payments__source,
+    .stake-payments__payer,
+    .stake-payments__meta {
+      grid-column: 1 / -1;
+    }
+
     .stake-payments__payer {
-      grid-column: 1 / 2;
+      max-inline-size: none;
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      overflow-wrap: anywhere;
     }
 
     .stake-payments__meta {
-      grid-column: 2 / -1;
-      justify-content: flex-end;
+      justify-content: flex-start;
+    }
+  }
+
+  @media (max-width: 30rem) {
+    .stake-payments__row {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 

@@ -9,6 +9,7 @@ defmodule RegentsWeb.Account.PointsLive do
   import RegentsWeb.Components.PageHead, only: [page_head: 1]
   alias RegentPoints.{Amount, Rules}
   alias RegentsWeb.Account.PointsEntries
+  alias RegentsWeb.Chain.TokenDisplay
 
   attr :account, :map, default: nil
   attr :signed_out_reason, :atom, default: :signed_out
@@ -73,7 +74,7 @@ defmodule RegentsWeb.Account.PointsLive do
             total={@summary && Amount.format(@summary.balance_micro)}
             today={@summary && Amount.format(@summary.earned_today_micro)}
             yesterday={@summary && Amount.format(@summary.earned_yesterday_micro)}
-            rank={@places && @places.rank && to_string(@places.rank)}
+            rank={@places && @places.rank && TokenDisplay.count(@places.rank)}
             pending={if @summary, do: @summary.pending, else: 0}
             state={state(@points)}
           >
@@ -111,14 +112,13 @@ defmodule RegentsWeb.Account.PointsLive do
           >
             <:face :let={row}>
               <%!-- ENS picture hosts must not learn which page the visitor is on. --%>
-              <img
-                :if={row.picture || row.squares}
-                id={"points-board-face-#{row.line}"}
+              <RegentsWeb.Components.Avatar.avatar
+                img_id={"points-board-face-#{row.line}"}
                 src={row.picture || row.squares}
-                referrerpolicy="no-referrer"
-                width="28"
-                height="28"
-                alt=""
+                name={Map.get(row, :name) || Map.get(row, :label) || "##{row.rank}"}
+                class="rg-avatar--square"
+                width={28}
+                height={28}
               />
             </:face>
           </Regent.Points.board>
@@ -172,7 +172,7 @@ defmodule RegentsWeb.Account.PointsLive do
       id: entry.id,
       label: Rules.label(entry.rule_id),
       by: PointsEntries.agent_name(entry, agent_names) || "You",
-      at: Calendar.strftime(entry.earned_at, "%-d %b, %H:%M UTC"),
+      at: format_moment(entry.earned_at),
       points: signed(entry.points_micro_delta),
       status: if(status != :counted, do: PointsEntries.status_label(status)),
       note: if(entry.cap_reduction_micro > 0, do: cut(entry))
@@ -195,8 +195,7 @@ defmodule RegentsWeb.Account.PointsLive do
           [
             %{
               label: "Period #{number}",
-              value:
-                "#{Amount.format(earned)} earned, ends #{Calendar.strftime(ends_at, "%-d %b")}"
+              value: "#{Amount.format(earned)} earned, ends #{format_short_date(ends_at)}"
             }
           ]
 
@@ -206,13 +205,41 @@ defmodule RegentsWeb.Account.PointsLive do
 
     current ++
       Enum.map(summary.period_bonuses, fn period ->
+        nft_label =
+          if period.nft_count == 1,
+            do: "1 NFT",
+            else: "#{TokenDisplay.count(period.nft_count)} NFTs"
+
         %{
           label: "Period #{period.period}",
-          value:
-            "+#{Amount.format(period.bonus_micro)} (#{period.nft_count} NFTs, +#{period.bonus_percent}%)"
+          value: "+#{Amount.format(period.bonus_micro)} (#{nft_label}, +#{period.bonus_percent}%)"
         }
       end)
   end
+
+  defp format_moment(%DateTime{year: year}) when year <= 1970, do: "—"
+
+  defp format_moment(%DateTime{} = dt) do
+    if dt.year == Date.utc_today().year do
+      Calendar.strftime(dt, "%-d %b, %H:%M UTC")
+    else
+      Calendar.strftime(dt, "%-d %b %Y, %H:%M UTC")
+    end
+  end
+
+  defp format_moment(_), do: "—"
+
+  defp format_short_date(%DateTime{year: year}) when year <= 1970, do: "—"
+
+  defp format_short_date(%DateTime{} = dt) do
+    if dt.year == Date.utc_today().year do
+      Calendar.strftime(dt, "%-d %b")
+    else
+      Calendar.strftime(dt, "%-d %b %Y")
+    end
+  end
+
+  defp format_short_date(_), do: "—"
 
   # Ascending tiers, each running up to the next one's minimum.
   defp tiers(held) do

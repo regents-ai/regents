@@ -24,6 +24,7 @@ import {
   type PinnedSocket,
 } from "./auth_lazy"
 import {installAppSidebar} from "./app_sidebar"
+import {installAvatarFallback, preserveAvatarFallbackState} from "./avatar_fallback"
 import {installCookieConsent} from "./cookie_consent"
 import {installImageFallbacks, sweepBrokenImages} from "./image_fallbacks"
 import {InfiniteScroll} from "./hooks/infinite_scroll"
@@ -111,6 +112,7 @@ const isStaticSharePage = document.documentElement.hasAttribute("data-techtree-s
 // First, so an error anywhere below is reported too (skipped on static error/share pages without a CSRF token).
 if (!isErrorPage && !isStaticSharePage) installVisitLog()
 installAppSidebar()
+installAvatarFallback()
 installCookieConsent()
 installPublicHeader()
 installTechtreeShareDialogs()
@@ -321,6 +323,7 @@ if (isErrorPage || isStaticSharePage) {
             if (val !== null) toEl.setAttribute(attr, val)
           }
         }
+        preserveAvatarFallbackState(fromEl, toEl)
       },
       onNodeAdded(node: Node) {
         if (node instanceof HTMLElement) sweepBrokenImages(node)

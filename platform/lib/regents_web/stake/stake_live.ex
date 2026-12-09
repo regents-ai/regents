@@ -408,7 +408,11 @@ defmodule RegentsWeb.Stake.StakeLive do
                  is_integer(@staking.treasury_threshold) and
                  is_integer(@staking.treasury_signer_count) -> %>
               REGENT rewards come from a reward pool, {TokenDisplay.compact(@staking.reward_inventory)} today. The Regent Safe
-              ({@staking.treasury_threshold} of {@staking.treasury_signer_count} signers) sets the
+              ({TokenDisplay.count(@staking.treasury_threshold)} of {pluralize(
+                @staking.treasury_signer_count,
+                "signer",
+                "signers"
+              )}) sets the
               rate.
             <% true -> %>
               REGENT rewards come from the staking reward pool, with the rate set by the Regent
@@ -473,6 +477,7 @@ defmodule RegentsWeb.Stake.StakeLive do
 
   # A clock time with its day, so a price kept from an earlier fetch reads as
   # exactly as old as it is.
+  defp read_time(%DateTime{year: year}) when year <= 1970, do: "—"
   defp read_time(%DateTime{} = at), do: Calendar.strftime(at, "%-d %b %Y at %H:%M UTC")
 
   def token_amount(value),
@@ -661,11 +666,12 @@ defmodule RegentsWeb.Stake.StakeLive do
           </div>
           <p class="stake-payments__summary">
             <strong>${@summary["total_usdc"] || "0.00"}&nbsp;USDC</strong>
-            settled across <span>{@summary["total_count"] || 0} payments</span>
+            settled across
+            <span>{pluralize(@summary["total_count"] || 0, "payment", "payments")}</span>
             <span class="stake-payments__sep" aria-hidden="true">·</span>
-            <span>{@summary["x402_count"] || 0} x402</span>
+            <span>{TokenDisplay.count(@summary["x402_count"] || 0)} x402</span>
             <span class="stake-payments__sep" aria-hidden="true">·</span>
-            <span>{@summary["mpp_count"] || 0} MPP</span>
+            <span>{TokenDisplay.count(@summary["mpp_count"] || 0)} MPP</span>
             <span :if={(@summary["count_24h"] || 0) > 0}>
               <span class="stake-payments__sep" aria-hidden="true">·</span>
               ${@summary["usdc_24h"] || "0.00"} in 24h
@@ -752,12 +758,25 @@ defmodule RegentsWeb.Stake.StakeLive do
 
   defp format_payment_time(iso) when is_binary(iso) do
     case DateTime.from_iso8601(iso) do
-      {:ok, dt, _} -> Calendar.strftime(dt, "%d %b · %H:%MZ")
-      _ -> iso
+      {:ok, %DateTime{year: year}, _} when year <= 1970 ->
+        "—"
+
+      {:ok, dt, _} ->
+        if dt.year == Date.utc_today().year do
+          Calendar.strftime(dt, "%d %b · %H:%MZ")
+        else
+          Calendar.strftime(dt, "%d %b %Y · %H:%MZ")
+        end
+
+      _ ->
+        iso
     end
   end
 
   defp format_payment_time(_), do: "—"
+
+  defp pluralize(1, singular, _plural), do: "1 #{singular}"
+  defp pluralize(n, _singular, plural), do: "#{TokenDisplay.count(n)} #{plural}"
 
   attr :notice, :map, required: true
 

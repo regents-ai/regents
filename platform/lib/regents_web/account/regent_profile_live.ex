@@ -23,17 +23,16 @@ defmodule RegentsWeb.Account.RegentProfileLive do
         class="regent-profile-record rg-panel rg-panel--surface rg-panel__body"
       >
         <p class="regent-profile-kicker">Public Regent</p>
-        <img
-          :if={@regent.avatar_url}
+        <RegentsWeb.Components.Avatar.avatar
           src={@regent.avatar_url}
-          alt={"#{@regent.display_name} avatar"}
-          width="160"
-          height="160"
+          name={@regent.display_name || @regent.slug}
+          alt={"#{@regent.display_name || @regent.slug} avatar"}
+          class="regent-profile-avatar"
+          width={160}
+          height={160}
           loading="eager"
-          decoding="async"
-          referrerpolicy="no-referrer"
         />
-        <h1>{@regent.display_name}</h1>
+        <h1>{@regent.display_name || @regent.slug}</h1>
         <p class="regent-profile-slug">regents.sh/regents/{@regent.slug}</p>
         <p>{@regent.summary || "This Regent has not added a public summary yet."}</p>
 

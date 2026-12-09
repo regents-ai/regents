@@ -141,6 +141,10 @@
   transform: translate(1rem, -50%);
 }
 
+:dir(rtl) .gallery-toggle[aria-pressed="true"] .gallery-toggle__switch::after {
+  transform: translate(-1rem, -50%);
+}
+
 .gallery-status {
   margin: 0;
   color: var(--color-fg-muted);

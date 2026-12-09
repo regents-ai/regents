@@ -214,8 +214,10 @@
   }
 
   .account-agents .check-in-status {
+    min-width: 0;
     color: var(--color-fg-muted);
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .account-agents .check-in-status[data-light]::before {

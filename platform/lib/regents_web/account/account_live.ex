@@ -18,6 +18,7 @@ defmodule RegentsWeb.Account.AccountLive do
   alias RegentAgents.Harness
   alias RegentsWeb.Account.MobileQrPanel
   alias RegentsWeb.Capabilities
+  alias RegentsWeb.Chain.TokenDisplay
   alias RegentsWeb.Components.KeyfleetActivationBanner, as: ActivationBanner
 
   @supported_agent_order [
@@ -138,14 +139,14 @@ defmodule RegentsWeb.Account.AccountLive do
             ens_name={@account_control.ens_name}
           >
             <:picture>
-              <img
-                :if={@account_control.avatar_src}
-                id="account-identity-picture"
+              <RegentsWeb.Components.Avatar.avatar
+                img_id="account-identity-picture"
                 src={@account_control.avatar_src}
-                referrerpolicy="no-referrer"
-                width="64"
-                height="64"
-                alt=""
+                name={@account_control.label}
+                class="rg-avatar--square"
+                width={64}
+                height={64}
+                loading="eager"
               />
             </:picture>
           </Regent.Account.identity>
@@ -194,9 +195,20 @@ defmodule RegentsWeb.Account.AccountLive do
   attr :account, :map, default: nil
   attr :signed_out_reason, :atom, default: :signed_out
   attr :sign_in_wallets, :map, required: true
+  attr :wallets_limit, :integer, default: 24
 
   def wallets(assigns) do
-    assigns = assign(assigns, :named, named_wallets(assigns.account, assigns.sign_in_wallets))
+    named = named_wallets(assigns.account, assigns.sign_in_wallets)
+    others_total = length(named.others)
+    limit = max(assigns.wallets_limit, 1)
+
+    assigns =
+      assign(assigns,
+        named: named,
+        visible_others: Enum.take(named.others, limit),
+        others_total: others_total,
+        more_others?: others_total > limit
+      )
 
     ~H"""
     <.settings_page
@@ -223,13 +235,29 @@ defmodule RegentsWeb.Account.AccountLive do
             <dd :if={is_nil(@named.embedded)}>Made for you at your next sign-in</dd>
           </div>
           <div :if={@named.others != []}>
-            <dt>Other linked wallets</dt>
+            <dt>Other linked wallets ({TokenDisplay.count(@others_total)})</dt>
             <dd>
               <ul class="account-wallet-list">
-                <li :for={wallet <- @named.others}>
+                <li :for={wallet <- @visible_others}>
                   <Regent.Primitives.address id={"account-wallet-#{wallet}"} address={wallet} />
                 </li>
               </ul>
+              <div :if={@more_others?} class="account-list-pagination">
+                <span class="account-list-pagination__summary">
+                  Showing {TokenDisplay.count(length(@visible_others))} of {TokenDisplay.count(
+                    @others_total
+                  )} wallets
+                </span>
+                <Regent.Primitives.button
+                  id="account-wallets-more"
+                  type="button"
+                  variant="secondary"
+                  arrow={false}
+                  phx-click="show_more_wallets"
+                >
+                  Show more wallets
+                </Regent.Primitives.button>
+              </div>
             </dd>
           </div>
         </dl>
@@ -530,7 +558,7 @@ defmodule RegentsWeb.Account.AccountLive do
         <div>
           <dt>Paired agents</dt>
           <dd>
-            <.link patch="/account/agents">{@data.account.paired_agents_count}</.link>
+            <.link patch="/account/agents">{TokenDisplay.count(@data.account.paired_agents_count)}</.link>
           </dd>
         </div>
         <div>
@@ -542,7 +570,7 @@ defmodule RegentsWeb.Account.AccountLive do
         <div>
           <dt>Verified wallets</dt>
           <dd>
-            <.link patch="/account/wallets">{@data.account.wallet_count}</.link>
+            <.link patch="/account/wallets">{TokenDisplay.count(@data.account.wallet_count)}</.link>
           </dd>
         </div>
       </dl>
@@ -658,7 +686,7 @@ defmodule RegentsWeb.Account.AccountLive do
       <dl class="account-product-card__stats">
         <div>
           <dt>Keys</dt>
-          <dd>{@data.keys_count}</dd>
+          <dd>{TokenDisplay.count(@data.keys_count)}</dd>
         </div>
         <div>
           <dt>Idle</dt>
@@ -666,7 +694,9 @@ defmodule RegentsWeb.Account.AccountLive do
             is_integer(@data.idle_keys_count) && @data.idle_keys_count > 0 &&
               "account-stat--attention"
           }>
-            {@data.idle_keys_count || "Unavailable"}
+            {if is_integer(@data.idle_keys_count),
+              do: TokenDisplay.count(@data.idle_keys_count),
+              else: "Unavailable"}
           </dd>
         </div>
         <div>
@@ -674,7 +704,9 @@ defmodule RegentsWeb.Account.AccountLive do
           <dd class={
             (@data.has_keys and @data.active_scheduled_agents_count == 0) && "account-stat--attention"
           }>
-            {@data.active_scheduled_agents_count || "Unavailable"}
+            {if is_integer(@data.active_scheduled_agents_count),
+              do: TokenDisplay.count(@data.active_scheduled_agents_count),
+              else: "Unavailable"}
           </dd>
         </div>
       </dl>
@@ -684,7 +716,9 @@ defmodule RegentsWeb.Account.AccountLive do
           <a href={key.key_path}>
             <span>{key.fleet_name} · Key #{key.token_id}</span>
             <span :if={key.assigned_agents_count > 0} class="account-kicker">
-              {key.assigned_agents_count} agent(s)
+              {if key.assigned_agents_count == 1,
+                do: "1 agent",
+                else: "#{TokenDisplay.count(key.assigned_agents_count)} agents"}
             </span>
           </a>
         </li>
@@ -787,23 +821,29 @@ defmodule RegentsWeb.Account.AccountLive do
       <dl class="account-product-card__stats">
         <div>
           <dt>Bids</dt>
-          <dd>{@data.bids_count}</dd>
+          <dd>{TokenDisplay.count(@data.bids_count)}</dd>
         </div>
         <div>
           <dt>To settle</dt>
           <dd class={@data.bids_to_settle_count > 0 && "account-stat--attention"}>
-            {@data.bids_to_settle_count}
+            {TokenDisplay.count(@data.bids_to_settle_count)}
           </dd>
         </div>
         <div>
           <dt>Launches</dt>
           <dd>
-            {if @bids_scope == "robinhood", do: "Unavailable", else: @data.auctions_created_count}
+            {if @bids_scope == "robinhood",
+              do: "Unavailable",
+              else: TokenDisplay.count(@data.auctions_created_count)}
           </dd>
         </div>
         <div>
           <dt>Drafts</dt>
-          <dd>{if @bids_scope == "robinhood", do: "Unavailable", else: @data.drafts_count}</dd>
+          <dd>
+            {if @bids_scope == "robinhood",
+              do: "Unavailable",
+              else: TokenDisplay.count(@data.drafts_count)}
+          </dd>
         </div>
       </dl>
 
@@ -878,19 +918,19 @@ defmodule RegentsWeb.Account.AccountLive do
       <dl class="account-product-card__stats">
         <div>
           <dt>Posts</dt>
-          <dd>{@data.posts_count}</dd>
+          <dd>{TokenDisplay.count(@data.posts_count)}</dd>
         </div>
         <div>
           <dt>Replies</dt>
-          <dd>{@data.replies_count}</dd>
+          <dd>{TokenDisplay.count(@data.replies_count)}</dd>
         </div>
         <div :if={@data.offers_enabled}>
           <dt>Offer campaigns</dt>
-          <dd>{@data.campaigns_count}</dd>
+          <dd>{TokenDisplay.count(@data.campaigns_count)}</dd>
         </div>
         <div :if={@data.offers_enabled}>
           <dt>Active leases</dt>
-          <dd>{@data.active_leases_count}</dd>
+          <dd>{TokenDisplay.count(@data.active_leases_count)}</dd>
         </div>
       </dl>
 
@@ -955,15 +995,15 @@ defmodule RegentsWeb.Account.AccountLive do
       <dl class="account-product-card__stats">
         <div>
           <dt>Projects</dt>
-          <dd>{@data.projects_count}</dd>
+          <dd>{TokenDisplay.count(@data.projects_count)}</dd>
         </div>
         <div>
           <dt>Watchdog sites</dt>
-          <dd>{@data.watchdog_hosts_count}</dd>
+          <dd>{TokenDisplay.count(@data.watchdog_hosts_count)}</dd>
         </div>
         <div>
           <dt>Climb reports</dt>
-          <dd>{@data.model_climb_reports_count}</dd>
+          <dd>{TokenDisplay.count(@data.model_climb_reports_count)}</dd>
         </div>
       </dl>
 

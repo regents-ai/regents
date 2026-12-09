@@ -120,6 +120,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  min-width: 0;
   padding: 0.75rem var(--space-2);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
@@ -129,18 +130,29 @@
 .verified-connections__list li > div {
   display: grid;
   gap: var(--space-1);
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+.verified-connections__list li > button {
+  flex-shrink: 0;
 }
 
 /* Only the text cell is muted; the row's button keeps the shared button's ink. */
 .verified-connections__list li > div span {
+  min-width: 0;
   color: var(--color-fg-muted);
+  overflow-wrap: anywhere;
 }
 
 .verified-connections__notice {
+  min-width: 0;
   padding: 0.75rem var(--space-2);
   border: 1px solid color-mix(in oklab, var(--color-info) 30%, transparent);
   border-radius: var(--radius-md);
   background: var(--color-info-tint);
+  overflow-wrap: anywhere;
 }
 
 .verified-connections__notice--error {
@@ -284,6 +296,7 @@
 .account-names__list li {
   display: grid;
   gap: var(--space-1);
+  min-width: 0;
   padding: 0.75rem var(--space-2);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
@@ -298,7 +311,9 @@
 }
 
 .account-names__list span {
+  min-width: 0;
   color: var(--color-fg-muted);
+  overflow-wrap: anywhere;
 }
 
 .account-names__list strong {
@@ -619,7 +634,7 @@
 .account-agent-card__head {
   display: grid;
   grid-template-columns: 3.5rem minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: var(--space-2);
   min-width: 0;
 }
@@ -672,9 +687,11 @@
 }
 
 .account-agent-card__harness {
+  min-width: 0;
   color: var(--color-fg-muted);
   font-size: var(--type-label-size);
   line-height: var(--type-label-line);
+  overflow-wrap: anywhere;
 }
 
 .account-agent-card__body {
@@ -717,12 +734,15 @@
 }
 
 .account-agent-card__facts dd {
+  min-width: 0;
+  max-width: 100%;
   margin: 0;
   color: var(--color-fg);
   font-size: var(--type-label-size);
   font-variant-numeric: tabular-nums;
   line-height: var(--type-label-line);
   text-align: end;
+  overflow-wrap: anywhere;
 }
 
 .account-agent-card__facts > .account-agent-card__schedule-row {
@@ -730,16 +750,31 @@
 }
 
 .account-agent-card__schedule-cell {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 0.4rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .account-agent-card__schedule-active {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.account-agent-card__schedule-active .check-in-status {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .account-agent-card__calendar-btn,
@@ -1238,4 +1273,65 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
+}
+
+/* Unlayered overrides for shared regent_ui identity, address, and mark rules
+   so long handles/ENS wrap inside 320px and 200% zoom without pushing panels. */
+.account-page .rg-account-identity__who {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  min-inline-size: 0;
+}
+
+.account-page .rg-account-identity__name {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.account-page .rg-account-identity__name h2,
+.account-page .rg-account-identity__name p {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.account-page .rg-address {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.account-page .rg-address .rg-address__label {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.rg-account__mark {
+  min-block-size: 2rem;
+  overflow: hidden;
+}
+
+.rg-account__mark > svg,
+.rg-account__mark > img {
+  max-inline-size: 100%;
+  max-block-size: 100%;
+}
+
+.account-list-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+
+.account-list-pagination__summary {
+  color: var(--color-fg-muted);
+  font-size: var(--type-label-size);
+  font-variant-numeric: tabular-nums;
 }

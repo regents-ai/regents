@@ -84,11 +84,35 @@ defmodule RegentsWeb.SiwaLive do
       <div class="product-sections">
         <section :for={section <- @sections} class="rg-panel rg-panel--surface rg-panel__body">
           <h2>{section.title}</h2>
-          <p :for={paragraph <- section.paragraphs}>{paragraph}</p>
+          <p :for={paragraph <- section.paragraphs}>
+            <%= for segment <- inline_code_segments(paragraph) do %>
+              <%= case segment do %>
+                <% {:code, text} -> %>
+                  <code>{text}</code>
+                <% {:text, text} -> %>
+                  {text}
+              <% end %>
+            <% end %>
+          </p>
         </section>
       </div>
     </section>
     """
+  end
+
+  defp inline_code_segments(paragraph) when is_binary(paragraph) do
+    Regex.split(~r/`([^`]+)`/, paragraph, include_captures: true, trim: true)
+    |> Enum.map(fn
+      <<"`", rest::binary>> ->
+        if String.ends_with?(rest, "`") and byte_size(rest) > 1 do
+          {:code, binary_part(rest, 0, byte_size(rest) - 1)}
+        else
+          {:text, "`" <> rest}
+        end
+
+      text ->
+        {:text, text}
+    end)
   end
 
   @doc "The page as Markdown, what `/siwa` and `/docs/siwa` render."

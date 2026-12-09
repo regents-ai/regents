@@ -147,7 +147,7 @@
   anchor-name: --docs-ask;
 }
 
-/* The menu hangs from Ask AI, its right edge lined up with the button's. */
+/* The menu hangs from Ask AI, its trailing edge lined up with the button's. */
 .docs-menu {
   position: fixed;
   position-anchor: --docs-ask;
@@ -161,6 +161,11 @@
   color: var(--color-fg);
   box-shadow: var(--shadow-md);
   transform-origin: top right;
+}
+
+:dir(rtl) .docs-menu {
+  inset: anchor(bottom) auto auto anchor(left);
+  transform-origin: top left;
 }
 
 .docs-menu:popover-open {
@@ -272,6 +277,7 @@
   margin: var(--space-2) 0 var(--space-1);
   font-size: clamp(2rem, 1.4rem + 2vw, 2.75rem);
   line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 
 .docs-lede {
@@ -279,6 +285,7 @@
   color: var(--color-fg-muted);
   font-size: 1.125rem;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .docs-actions {
@@ -303,6 +310,7 @@
   display: grid;
   gap: 0.45rem;
   align-content: start;
+  min-inline-size: 0;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
@@ -310,6 +318,7 @@
   color: var(--color-fg);
   box-shadow: var(--shadow-sm);
   text-decoration: none;
+  overflow-wrap: anywhere;
   transition: border-color var(--duration-fast) var(--ease-out);
 }
 
@@ -321,17 +330,21 @@
 
 .docs-hub__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-1);
+  gap: 0.25rem var(--space-1);
+  min-inline-size: 0;
 }
 
 .docs-hub__name {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  min-inline-size: 0;
   font-size: 1.0625rem;
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .docs-hub__count {
@@ -343,9 +356,11 @@
 }
 
 .docs-hub__tagline {
+  min-inline-size: 0;
   color: var(--color-fg-muted);
   font-size: 0.875rem;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .docs-toc-phone {
@@ -377,10 +392,13 @@
 
 .docs-toc__list a {
   display: block;
-  padding: 0.3rem 0 0.3rem calc(var(--space-1) + 2px);
+  min-inline-size: 0;
+  padding-block: 0.3rem;
+  padding-inline: calc(var(--space-1) + 2px) 0;
   border-inline-start: 2px solid var(--docs-rule);
   color: var(--color-fg-muted);
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .docs-toc__sub a {
@@ -401,9 +419,10 @@
 /* Prose */
 
 .docs-prose {
+  min-inline-size: 0;
   font-size: 1rem;
   line-height: 1.65;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .docs-prose h2,
@@ -468,7 +487,8 @@
 
 .docs-code pre {
   margin: 0;
-  padding: var(--space-2) 3rem var(--space-2) var(--space-2);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-2) 3rem;
   overflow-x: auto;
   border: 1px solid var(--docs-rule);
   border-radius: var(--radius-md);
@@ -479,8 +499,8 @@
 
 .docs-code .rg-copy--icon {
   position: absolute;
-  top: var(--space-1);
-  right: var(--space-1);
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
   background: var(--color-surface-sunken);
 }
 
@@ -525,7 +545,7 @@
 
 .docs-table td code {
   font-size: 0.8125em;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   word-break: normal;
 }
 
@@ -533,16 +553,21 @@
    column's name, and the header row hidden from sight but not from a reader. */
 @media (max-width: 47.99rem) {
   .docs-table {
+    min-inline-size: 0;
+    max-inline-size: 100%;
     overflow-x: visible;
     border: 0;
   }
 
   .docs-table :is(table, thead, tbody, tr, th, td) {
     display: block;
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   .docs-table tbody {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
   }
 
@@ -557,7 +582,9 @@
 
   .docs-table tbody tr {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
+    min-inline-size: 0;
     padding: var(--space-2);
     border: 1px solid var(--docs-rule);
     border-radius: var(--radius-md);
@@ -566,6 +593,7 @@
 
   .docs-table td,
   .docs-table td:first-child {
+    min-inline-size: 0;
     padding: 0;
     border: 0;
     white-space: normal;

@@ -91,7 +91,7 @@
 
 @media (min-width: 64rem) {
   .regent-ops-top {
-    grid-template-columns: minmax(15rem, 5fr) minmax(0, 7fr);
+    grid-template-columns: minmax(min(100%, 15rem), 5fr) minmax(0, 7fr);
     grid-template-areas:
       "intro map"
       "guide guide";
@@ -187,7 +187,7 @@
    Row 1 (Cloak, Techtree, Keyfleet, Patchbay) + Row 2 (Autolaunch, Chainagent, Protocol, SIWA). */
 .regent-ops-products-grid .value-cards,
 .regent-ops-ecosystem-grid .value-cards {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
 }
 
 .regent-ops-products-grid .value-card__headline,
@@ -414,8 +414,9 @@
 
 .regent-ops-layout {
   display: grid;
-  grid-template-columns: minmax(13rem, 0.65fr) minmax(18rem, 1.35fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 1.5rem;
+  min-width: 0;
 }
 
 .regent-ops-summary,

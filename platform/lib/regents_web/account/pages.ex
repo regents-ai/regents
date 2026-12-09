@@ -27,7 +27,7 @@ defmodule RegentsWeb.Account.Pages do
     message: "That connection couldn’t be updated. Refresh the page and try again."
   }
 
-  @events ~w(request_verified_connection verified_connection_state public_name_saved)
+  @events ~w(request_verified_connection verified_connection_state public_name_saved show_more_wallets)
 
   def handles?(event), do: event in @events
 
@@ -39,7 +39,8 @@ defmodule RegentsWeb.Account.Pages do
       keyfleet_activation: %Read{},
       verified_connections: %Read{},
       verified_connections_notice: nil,
-      connection_outcome: nil
+      connection_outcome: nil,
+      wallets_limit: 24
     )
     |> follow_agents()
     |> follow_linked_identities()
@@ -118,6 +119,11 @@ defmodule RegentsWeb.Account.Pages do
   # reads the account again first (`RegentsWeb.Live.Session`), so the page
   # already shows the new name everywhere it appears.
   def handle_event("public_name_saved", _params, socket), do: socket
+
+  def handle_event("show_more_wallets", _params, socket) do
+    next_limit = (socket.assigns[:wallets_limit] || 24) + 24
+    assign(socket, wallets_limit: next_limit)
+  end
 
   def handle_event(_event, _params, socket), do: socket
 

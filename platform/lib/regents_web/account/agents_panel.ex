@@ -31,8 +31,11 @@ defmodule RegentsWeb.Account.AgentsPanel do
   alias Regents.Keyfleet.Agents.Upkeep
   alias RegentsWeb.Account.{AccountSite, AgentPictureController}
   alias RegentsWeb.Capabilities
+  alias RegentsWeb.Chain.TokenDisplay
   alias RegentsWeb.Components.KeyfleetActivationBanner, as: ActivationBanner
   alias RegentsWeb.Live.Session
+
+  @page_size 24
 
   @world_id_words "Human-backed"
 
@@ -57,7 +60,13 @@ defmodule RegentsWeb.Account.AgentsPanel do
       {:ok,
        socket
        |> Session.check_component_lease(&take_account/2)
-       |> assign(detail: nil, schedule_modal: nil, notice: nil, name_error: nil)}
+       |> assign(
+         detail: nil,
+         schedule_modal: nil,
+         notice: nil,
+         name_error: nil,
+         visible_limit: @page_size
+       )}
 
   @impl true
   def update(%{agents_changed: true}, socket), do: {:ok, read_agents(socket)}
@@ -96,6 +105,11 @@ defmodule RegentsWeb.Account.AgentsPanel do
 
   def handle_event("close_schedule", _params, socket),
     do: {:noreply, assign(socket, schedule_modal: nil)}
+
+  def handle_event("show_more_agents", _params, socket) do
+    next_limit = (socket.assigns[:visible_limit] || @page_size) + @page_size
+    {:noreply, assign(socket, visible_limit: next_limit)}
+  end
 
   def handle_event("select_schedule_option", params, socket) do
     case socket.assigns[:schedule_modal] do
@@ -186,10 +200,21 @@ defmodule RegentsWeb.Account.AgentsPanel do
   def render(assigns) do
     rows = rows(assigns.agents, assigns.now, assigns.schedule_by_wallet)
     schedule_modal = Map.get(assigns, :schedule_modal)
+    limit = Map.get(assigns, :visible_limit, @page_size)
+
+    {visible_rows, total_rows} =
+      if is_list(rows) do
+        {Enum.take(rows, limit), length(rows)}
+      else
+        {rows, 0}
+      end
 
     assigns =
       assign(assigns,
         rows: rows,
+        visible_rows: visible_rows,
+        total_rows: total_rows,
+        more_agents?: is_list(rows) and total_rows > limit,
         schedule_modal: schedule_modal,
         cadence_options: @cadence_options,
         transport_options: @transport_options,
@@ -230,7 +255,7 @@ defmodule RegentsWeb.Account.AgentsPanel do
               </P.tip>
             </h2>
             <span :if={@paired_count > 0} class="account-agents__count">
-              {@paired_count} {if @paired_count == 1, do: "agent", else: "agents"}
+              {TokenDisplay.count(@paired_count)} {if @paired_count == 1, do: "agent", else: "agents"}
             </span>
           </div>
           <P.button
@@ -268,17 +293,16 @@ defmodule RegentsWeb.Account.AgentsPanel do
         </div>
 
         <ul :if={is_list(@rows) and @rows != []} class="account-agents__gallery">
-          <li :for={agent <- @rows} id={"#{@id}-agent-#{agent.id}"} class="account-agent-card">
+          <li :for={agent <- @visible_rows} id={"#{@id}-agent-#{agent.id}"} class="account-agent-card">
             <div class="account-agent-card__head">
               <div class="account-agent-card__media">
-                <img
+                <RegentsWeb.Components.Avatar.avatar
                   :if={agent.picture_path}
                   src={agent.picture_path}
-                  alt=""
-                  width="56"
-                  height="56"
-                  loading="lazy"
-                  decoding="async"
+                  name={agent.name}
+                  class="rg-avatar--square"
+                  width={56}
+                  height={56}
                 />
                 <Regent.Account.agent_mark :if={is_nil(agent.picture_path)} kind={agent.kind} />
               </div>
@@ -393,6 +417,22 @@ defmodule RegentsWeb.Account.AgentsPanel do
             </div>
           </li>
         </ul>
+
+        <div :if={@more_agents?} class="account-list-pagination">
+          <span class="account-list-pagination__summary">
+            Showing {TokenDisplay.count(length(@visible_rows))} of {TokenDisplay.count(@total_rows)} agents
+          </span>
+          <P.button
+            id={"#{@id}-more"}
+            type="button"
+            variant="secondary"
+            arrow={false}
+            phx-click="show_more_agents"
+            phx-target={@myself}
+          >
+            Show more agents
+          </P.button>
+        </div>
 
         <Regent.Account.agent_detail
           :if={@detail}

@@ -81,7 +81,13 @@ export const tabsHook = (moves: Record<string, TabMove>): Hook => ({
       const tab = (name: string) => tabs.find(el => el.dataset.tab === name)
       const spot = (name: string, base: number): Spot => {
         const target = tab(name)
-        const position: Spot = {x: target?.offsetLeft ?? 0, scaleX: (target?.offsetWidth ?? 0) / base}
+        const parent = ink?.offsetParent as HTMLElement | null
+        const rtl = parent ? getComputedStyle(parent).direction === "rtl" : false
+        const x =
+          target && parent && rtl
+            ? -(parent.clientWidth - (target.offsetLeft + target.offsetWidth))
+            : (target?.offsetLeft ?? 0)
+        const position: Spot = {x, scaleX: (target?.offsetWidth ?? 0) / base}
         // An underline starts below the last row. Follow the selected row when the tabs wrap.
         if (target && ink?.dataset.ink === "underline") {
           position.y = target.offsetTop - Math.max(...tabs.map(el => el.offsetTop))

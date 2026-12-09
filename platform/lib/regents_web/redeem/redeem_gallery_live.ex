@@ -2,6 +2,7 @@ defmodule RegentsWeb.Redeem.RedeemGalleryLive do
   @moduledoc false
   use Phoenix.Component
 
+  alias RegentsWeb.Chain.TokenDisplay
   alias RegentsWeb.Redeem.Gallery
 
   @media "https://media.regents.sh/images/regents-club-pass"
@@ -11,6 +12,7 @@ defmodule RegentsWeb.Redeem.RedeemGalleryLive do
   attr :mine, :boolean, required: true
   attr :owned, :map, required: true
   attr :page, :integer, default: 1
+  attr :my_page, :integer, default: 1
   attr :found, :integer, default: nil
 
   # Every pass is drawn as its still: the first frame of the GIF the
@@ -21,6 +23,15 @@ defmodule RegentsWeb.Redeem.RedeemGalleryLive do
   def page(assigns) do
     range = Gallery.page_range(assigns.page)
     total_pages = Gallery.total_pages()
+    page_size = Gallery.page_size()
+    owned_ids = if assigns.owned.status == :ready, do: assigns.owned.ids, else: []
+    owned_total = length(owned_ids)
+    my_total_pages = max(div(owned_total + page_size - 1, page_size), 1)
+    my_page = assigns.my_page |> max(1) |> min(my_total_pages)
+    my_offset = (my_page - 1) * page_size
+    my_passes = Enum.slice(owned_ids, my_offset, page_size)
+    my_first = if my_passes == [], do: 0, else: my_offset + 1
+    my_last = my_offset + length(my_passes)
 
     assigns =
       assign(assigns,
@@ -29,6 +40,13 @@ defmodule RegentsWeb.Redeem.RedeemGalleryLive do
         last_id: range.last,
         total_pages: total_pages,
         page_numbers: page_numbers(assigns.page, total_pages),
+        my_passes: my_passes,
+        my_page: my_page,
+        my_total_pages: my_total_pages,
+        my_page_numbers: page_numbers(my_page, my_total_pages),
+        my_first: my_first,
+        my_last: my_last,
+        owned_total: owned_total,
         status: status(assigns)
       )
 
@@ -99,13 +117,35 @@ defmodule RegentsWeb.Redeem.RedeemGalleryLive do
         </form>
       </header>
 
+      <.my_pagination
+        :if={@mine and @owned.status == :ready and @my_total_pages > 1}
+        page={@my_page}
+        total_pages={@my_total_pages}
+        first={@my_first}
+        last={@my_last}
+        total={@owned_total}
+        page_numbers={@my_page_numbers}
+        position="top"
+      />
+
       <ul
-        :if={@mine and @owned.status == :ready and @owned.ids != []}
+        :if={@mine and @owned.status == :ready and @my_passes != []}
         class="gallery-grid"
         aria-label="Your Regents Club passes"
       >
-        <.pass :for={id <- @owned.ids} id={id} dom_id={"my-pass-#{id}"} found={false} />
+        <.pass :for={id <- @my_passes} id={id} dom_id={"my-pass-#{id}"} found={false} />
       </ul>
+
+      <.my_pagination
+        :if={@mine and @owned.status == :ready and @my_total_pages > 1}
+        page={@my_page}
+        total_pages={@my_total_pages}
+        first={@my_first}
+        last={@my_last}
+        total={@owned_total}
+        page_numbers={@my_page_numbers}
+        position="bottom"
+      />
 
       <.pagination
         page={@page}
@@ -213,6 +253,63 @@ defmodule RegentsWeb.Redeem.RedeemGalleryLive do
     """
   end
 
+  attr :page, :integer, required: true
+  attr :total_pages, :integer, required: true
+  attr :first, :integer, required: true
+  attr :last, :integer, required: true
+  attr :total, :integer, required: true
+  attr :page_numbers, :list, required: true
+  attr :position, :string, required: true
+
+  defp my_pagination(assigns) do
+    ~H"""
+    <nav class="gallery-pagination" aria-label={"Your passes pages (#{@position})"}>
+      <p class="gallery-pagination__summary">
+        Page {TokenDisplay.count(@page)} of {TokenDisplay.count(@total_pages)} · Showing {TokenDisplay.count(
+          @first
+        )}–{TokenDisplay.count(@last)} of {TokenDisplay.count(@total)}
+      </p>
+      <div class="gallery-pagination__controls">
+        <button
+          :if={@page > 1}
+          type="button"
+          phx-click="my_passes_page"
+          phx-value-page={@page - 1}
+          class="rg-button rg-button--secondary"
+        >
+          <span class="rg-button__label">Previous</span>
+        </button>
+        <div class="gallery-pagination__pages">
+          <%= for item <- @page_numbers do %>
+            <%= if item == :gap do %>
+              <span class="gallery-pagination__gap" aria-hidden="true">…</span>
+            <% else %>
+              <button
+                type="button"
+                phx-click="my_passes_page"
+                phx-value-page={item}
+                class="gallery-pagination__page"
+                aria-current={if(item == @page, do: "page")}
+              >
+                {item}
+              </button>
+            <% end %>
+          <% end %>
+        </div>
+        <button
+          :if={@page < @total_pages}
+          type="button"
+          phx-click="my_passes_page"
+          phx-value-page={@page + 1}
+          class="rg-button rg-button--secondary"
+        >
+          <span class="rg-button__label">Next</span>
+        </button>
+      </div>
+    </nav>
+    """
+  end
+
   defp page_numbers(current, total) do
     wanted =
       ([1, total] ++ Enum.to_list(max(1, current - 2)..min(total, current + 2)))
@@ -264,5 +361,7 @@ defmodule RegentsWeb.Redeem.RedeemGalleryLive do
     do: "None of your wallets holds a Regents Club pass yet."
 
   defp status(%{owned: %{status: :ready, ids: [_]}}), do: "You hold 1 pass."
-  defp status(%{owned: %{status: :ready, ids: ids}}), do: "You hold #{length(ids)} passes."
+
+  defp status(%{owned: %{status: :ready, ids: ids}}),
+    do: "You hold #{TokenDisplay.count(length(ids))} passes."
 end

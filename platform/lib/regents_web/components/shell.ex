@@ -155,14 +155,13 @@ defmodule RegentsWeb.Components.Shell do
     <section id="account-menu" class="rg-account-menu" popover aria-label={@account_control.label}>
       <div class="rg-account-menu__who">
         <div class="rg-account-menu__picture">
-          <img
-            :if={@account_control.avatar_src}
+          <RegentsWeb.Components.Avatar.avatar
             src={@account_control.avatar_src}
-            referrerpolicy="no-referrer"
-            width="40"
-            height="40"
-            alt=""
-            data-img-fallback="hide"
+            name={@account_control.label}
+            class="rg-avatar--menu"
+            width={40}
+            height={40}
+            loading="eager"
           />
         </div>
         <p class="rg-account-menu__name">
@@ -329,15 +328,14 @@ defmodule RegentsWeb.Components.Shell do
   defp account_name(assigns) do
     ~H"""
     <%!-- ENS avatar hosts must not learn which page the visitor is on. --%>
-    <img
-      :if={@account_control.avatar_src}
-      class="account-avatar"
+    <RegentsWeb.Components.Avatar.avatar
       src={@account_control.avatar_src}
-      referrerpolicy="no-referrer"
-      width="36"
-      height="36"
-      alt=""
-      data-img-fallback="hide"
+      name={@account_control.label}
+      class="rg-avatar--chip"
+      img_class="account-avatar"
+      width={36}
+      height={36}
+      loading="eager"
     />
     <span class="account-name" title={@account_control.label} data-account-target="profile">{@account_control.label}</span>
     """

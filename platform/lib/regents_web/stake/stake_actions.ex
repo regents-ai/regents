@@ -741,7 +741,7 @@ defmodule RegentsWeb.Stake.StakeActions do
                     autocomplete="off"
                     spellcheck="false"
                     autocapitalize="none"
-                    placeholder="0x… or name.base.eth"
+                    placeholder="0x… address"
                     phx-debounce="200"
                     data-onchain-input="receiver"
                     aria-describedby="staking-recipient-error"

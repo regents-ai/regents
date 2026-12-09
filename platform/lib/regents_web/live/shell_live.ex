@@ -128,6 +128,9 @@ defmodule RegentsWeb.ShellLive do
       event == "toggle_my_passes" ->
         {:noreply, Gallery.toggle(socket)}
 
+      event == "my_passes_page" ->
+        {:noreply, Gallery.my_page(socket, params)}
+
       event == "jump_to_pass" ->
         {:noreply, Gallery.jump(socket, params)}
 
@@ -268,6 +271,7 @@ defmodule RegentsWeb.ShellLive do
           signed_out_reason={@signed_out_reason}
           account={current_account(@access_context)}
           sign_in_wallets={@sign_in_wallets}
+          wallets_limit={@wallets_limit}
         />
 
         <AccountLive.connections
@@ -328,6 +332,7 @@ defmodule RegentsWeb.ShellLive do
           mine={@gallery_mine}
           owned={@gallery_owned}
           page={@gallery_page}
+          my_page={@gallery_my_page}
           found={@gallery_found}
         />
 

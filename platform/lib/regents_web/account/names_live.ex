@@ -10,6 +10,8 @@ defmodule RegentsWeb.Account.NamesLive do
 
   import RegentsWeb.Components.PageHead, only: [page_head: 1]
 
+  alias RegentsWeb.Chain.TokenDisplay
+
   attr :account, :map, default: nil
   attr :signed_out_reason, :atom, default: :signed_out
   attr :names, :any, default: nil
@@ -64,6 +66,7 @@ defmodule RegentsWeb.Account.NamesLive do
                   id={field.id}
                   name="name"
                   value={@claim_name.value}
+                  maxlength="14"
                   autocomplete="off"
                   autocapitalize="none"
                   spellcheck="false"
@@ -232,7 +235,11 @@ defmodule RegentsWeb.Account.NamesLive do
   defp claimable?(_claims, _claim_name), do: false
 
   defp count(1, singular, _plural), do: "1 #{singular}"
-  defp count(n, _singular, plural), do: "#{n} #{plural}"
+  defp count(n, _singular, plural), do: "#{TokenDisplay.count(n)} #{plural}"
 
-  defp date(datetime), do: Calendar.strftime(datetime, "%-d %B %Y")
+  defp date(%DateTime{year: year}) when year <= 1970, do: "—"
+  defp date(%DateTime{} = datetime), do: Calendar.strftime(datetime, "%-d %B %Y")
+  defp date(%NaiveDateTime{year: year}) when year <= 1970, do: "—"
+  defp date(%NaiveDateTime{} = datetime), do: Calendar.strftime(datetime, "%-d %B %Y")
+  defp date(_), do: "—"
 end

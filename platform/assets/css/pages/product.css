@@ -15,10 +15,39 @@
   margin: 0;
   font-family: var(--font-family-title);
   font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
 .product-page p {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.product-page :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-sunken);
+  font-family: var(--font-family-mono);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+.product-sections {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.product-sections > section {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.product-sections p {
+  line-height: 1.6;
 }
 
 .product-kicker {
@@ -149,7 +178,9 @@
 .product-audience li,
 .product-family p {
   max-width: 56ch;
+  min-width: 0;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .product-column h2,
