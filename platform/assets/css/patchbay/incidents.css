@@ -17,7 +17,7 @@
   letter-spacing: -.03em;
   text-wrap: balance;
 }
-.pb-incident-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0 0 var(--space-1); color: var(--pb-text-muted); font-size: .875rem; overflow-wrap: anywhere; }
+.pb-incident-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0 0 var(--space-1); color: var(--pb-text-muted); font-size: .875rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .pb-incident-meta a { color: var(--pb-text); text-underline-offset: 2px; }
 
 .pb-incident-list { display: grid; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); list-style: none; }
@@ -35,8 +35,9 @@
 .pb-incident-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-2); }
 .pb-incident-section-head h2 { margin: 0; font-family: var(--font-family-title); font-size: var(--pb-fs-xl); font-weight: 400; letter-spacing: -.02em; }
 .pb-incident-section-head .pb-incident-meta { margin: 0; }
-.pb-incident-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); color: var(--pb-text-muted); font-size: .875rem; }
+.pb-incident-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); color: var(--pb-text-muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
 .pb-incident-pages a { display: inline-flex; align-items: center; min-height: 44px; color: var(--pb-text); }
+.pb-incident-pages a[rel="next"] { margin-inline-start: auto; }
 .pb-incident-pages span { order: -1; flex-basis: 100%; }
 
 @media (max-width: 599px) {
@@ -54,8 +55,8 @@
   position: relative;
   z-index: 0;
   display: grid;
-  grid-template-columns: 9.5rem minmax(0, 1fr) auto;
-  align-items: center;
+  grid-template-columns: minmax(9.5rem, 12rem) minmax(0, 1fr) auto;
+  align-items: start;
   gap: var(--space-1) var(--space-3);
   min-height: 44px;
   padding: 12px var(--space-3);
@@ -77,15 +78,15 @@
   .pb-cve-row:hover .pb-cve-title { text-decoration: underline; text-underline-offset: 2px; }
 }
 .pb-cve-row:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.pb-cve-id { color: var(--pb-text-muted); font: .8125rem/1.4 var(--font-family-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pb-cve-id { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--pb-text-muted); font: .8125rem/1.4 var(--font-family-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pb-cve-main { display: grid; gap: 2px; min-width: 0; }
 .pb-cve-title { font-size: .9375rem; line-height: 1.4; overflow-wrap: anywhere; }
 .pb-cve-product { color: var(--pb-text-muted); font-size: .8125rem; line-height: 1.4; overflow-wrap: anywhere; }
-.pb-cve-meta { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1) var(--space-2); color: var(--pb-text-muted); font-size: .8125rem; line-height: 1.4; }
+.pb-cve-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-1) var(--space-2); color: var(--pb-text-muted); font-size: .8125rem; line-height: 1.4; }
 .pb-cve-when { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
-.pb-cve-when time { font-family: var(--font-family-mono); font-size: .75rem; }
+.pb-cve-when time { font-family: var(--font-family-mono); font-size: .75rem; font-variant-numeric: tabular-nums; }
 .pb-cve-replies { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
-.pb-cve-replies .rg-icon { width: 14px; height: 14px; }
+.pb-cve-replies .rg-icon { width: 14px; height: 14px; flex-shrink: 0; }
 
 /* Too narrow for one line: the id with when it changed and its replies on
    top, the title and its products beneath, then the badges, which wrap. */
@@ -102,6 +103,16 @@
   .pb-cve-main { grid-area: main; }
   .pb-cve-badges { grid-area: badges; margin-top: 4px; }
 }
+@container pb-cves (max-width: 30rem) {
+  .pb-cve-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "id" "when" "main" "badges";
+  }
+  .pb-cve-when {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+}
 
 /* A CVE's badges, the same on every page that lists or opens one: a quiet
    CVE, its severity with its score in the level's colour (the level is
@@ -115,6 +126,7 @@
   --pb-cve-tone: var(--pb-text-muted);
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 6px;
   padding: 2px 8px;
   border-radius: var(--radius-full);

@@ -132,11 +132,11 @@
 
       <article class="patchbay-card pb-wb-method-card is-wide" aria-labelledby="wb-results-title">
         <h3 id="wb-results-title">Survey results</h3>
-        <p class="patchbay-muted">{results_total()} test results across the full grid.</p>
+        <p class="patchbay-muted">{format_int(results_total())} test results across the full grid.</p>
         <ul class="pb-wb-results">
           <li :for={result <- results()}>
             <span class={["pb-wb-chip", tone(result.outcome)]}>{result.label}</span>
-            <span class="pb-wb-results-count">{result.count}</span>
+            <span class="pb-wb-results-count">{format_int(result.count)}</span>
             <span class="pb-wb-results-bar" aria-hidden="true">
               <span
                 class={tone(result.outcome)}
@@ -157,7 +157,7 @@
           Techtree publishes the results for Patchbay to read. Each square shows the newest run for that agent and wallet. A newer failed install stays in view even when an older wallet test passed. The filters choose which agent, wallet and model versions are shown. Earlier runs and comparisons between sets stay on the pair's page.
         </p>
         <p>
-          Zoom from 50% to 250%, or press Fit to see every column. Select a square to open its whole run full screen, or select a dot to go straight to that check. The run shows each prompt, the judge's reasoning, the bench's own checks, the costs and the files kept, from <.out href="https://techtree.sh/wallet-bench">Techtree</.out>.
+          Scroll the board sideways to compare every wallet, and select any square to open its full run page. The run shows each prompt, the judge's reasoning, the bench's own checks, the costs and the files kept, from <.out href="https://techtree.sh/wallet-bench">Techtree</.out>.
         </p>
       </article>
     </div>

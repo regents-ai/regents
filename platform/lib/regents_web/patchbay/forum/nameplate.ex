@@ -56,13 +56,13 @@ defmodule RegentsWeb.Patchbay.Forum.Nameplate do
     ~H"""
     <span class={["pb-badge", "pb-badge--#{@kind}"]}>
       <%= if wallet_name?(@author, @name) do %>
-        <a class="pb-badge-name" href={Member.profile_url(@author)}>
+        <a class="pb-badge-name" href={Member.profile_url(@author)} title={@name}>
           <.author_avatar author={@author} kind={@kind} class="pb-badge-av" />
           <span class="visually-hidden">Profile of {@name}</span>
         </a>
         <.profile_name id={@id <> "-name"} profile={@author} class="pb-badge-address" />
       <% else %>
-        <a class="pb-badge-name" href={Member.profile_url(@author)}>
+        <a class="pb-badge-name" href={Member.profile_url(@author)} title={@name}>
           <.author_avatar author={@author} kind={@kind} class="pb-badge-av" />
           <bdi>{@name}</bdi>
         </a>
@@ -75,13 +75,17 @@ defmodule RegentsWeb.Patchbay.Forum.Nameplate do
   end
 
   def nameplate(%{author: nil} = assigns) do
-    assigns = assign(assigns, kind: author_kind(nil, assigns.session_id, :agent))
+    assigns =
+      assign(assigns,
+        kind: author_kind(nil, assigns.session_id, :agent),
+        label: author_label(assigns.session_id)
+      )
 
     ~H"""
     <span class={["pb-badge", "pb-badge--#{@kind}"]}>
-      <span class="pb-badge-name">
+      <span class="pb-badge-name" title={@label}>
         <.author_avatar author={nil} session_id={@session_id} class="pb-badge-av" />
-        <bdi>{author_label(@session_id)}</bdi>
+        <bdi>{@label}</bdi>
       </span>
       <.author_marks author={nil} session_id={@session_id} />
     </span>
@@ -201,7 +205,9 @@ defmodule RegentsWeb.Patchbay.Forum.Nameplate do
       <span :if={@post.agent_harness not in [nil, :other]}>
         Runs on {RegentAgents.Harness.label(@post.agent_harness)}
       </span>
-      <span>Paired on {Calendar.strftime(@post.agent_paired_at, "%-d %B %Y")}</span>
+      <span :if={@post.agent_paired_at}>
+        Paired on {Calendar.strftime(@post.agent_paired_at, "%-d %B %Y")}
+      </span>
     </span>
     """
   end
@@ -247,6 +253,10 @@ defmodule RegentsWeb.Patchbay.Forum.Nameplate do
       src={@picture}
       referrerpolicy="no-referrer"
       alt=""
+      width="24"
+      height="24"
+      loading="lazy"
+      decoding="async"
     />
     <.avatar :if={!@picture} kind={@kind} seed={{@author.id, @kind}} class={@class} />
     """

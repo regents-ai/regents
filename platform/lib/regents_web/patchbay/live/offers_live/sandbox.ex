@@ -106,7 +106,7 @@ defmodule RegentsWeb.Patchbay.OffersLive.Sandbox do
       title: params["title"],
       body: params["body"],
       link: params["link"],
-      advertiser: String.downcase(params["advertiser"]),
+      advertiser: params["advertiser"] |> String.trim() |> String.downcase(),
       audience: params["audience"],
       sites: String.split(params["sites"], ~r/[\s,]+/, trim: true),
       tags: String.split(params["tags"], ~r/[\s,]+/, trim: true),
@@ -128,6 +128,38 @@ defmodule RegentsWeb.Patchbay.OffersLive.Sandbox do
 
   defp field_errors(draft, field),
     do: for(%{field: ^field, detail: message} <- draft.safety_reasons, do: message)
+
+  defp format_reason(%{field: field, detail: detail}) do
+    case field_label(field) do
+      nil -> detail
+      label -> "#{label}: #{detail}"
+    end
+  end
+
+  defp field_label(:title), do: "Title"
+  defp field_label(:body), do: "Offer text"
+  defp field_label(:link), do: "Offer link"
+  defp field_label(:advertiser), do: "Sample advertiser wallet"
+  defp field_label(:audience), do: "Audience"
+  defp field_label(:sites), do: "Sites"
+  defp field_label(:tags), do: "Topic tags"
+  defp field_label(:notes), do: "Review notes"
+  defp field_label(_other), do: nil
+
+  defp preview_audience("all", _sites), do: {"All sites", nil}
+
+  defp preview_audience(_audience, sites) when is_list(sites) do
+    case Enum.split(sites, 3) do
+      {shown, []} ->
+        {Enum.join(shown, ", "), nil}
+
+      {shown, rest} ->
+        count = rest |> length() |> Integer.to_string() |> RegentFormat.add_delimiters()
+        {"#{Enum.join(shown, ", ")} +#{count} more", Enum.join(sites, ", ")}
+    end
+  end
+
+  defp preview_audience(_audience, _sites), do: {"", nil}
 
   attr(:sandbox, :map, required: true)
 
@@ -197,15 +229,15 @@ defmodule RegentsWeb.Patchbay.OffersLive.Sandbox do
             <div :if={!@sandbox.safe?} class="pb-draft-error" role="status">
               <strong>Check your draft</strong>
               <ul>
-                <li :for={reason <- @sandbox.safety_reasons}>{reason.detail}</li>
+                <li :for={reason <- @sandbox.safety_reasons}>{format_reason(reason)}</li>
               </ul>
             </div>
           </div>
+          <% {audience_text, audience_title} =
+            preview_audience(@sandbox.params["audience"], @sandbox.audience) %>
           <p class="pb-preview-target">
             <span>Audience</span>
-            <strong>{if @sandbox.params["audience"] == "all",
-              do: "All sites",
-              else: Enum.join(@sandbox.audience, ", ")}</strong>
+            <strong title={audience_title}>{audience_text}</strong>
           </p>
           <p :if={@sandbox.safe?} class="pb-draft-ready" role="status">
             <Regent.Icons.icon name="check" /> Ready to preview

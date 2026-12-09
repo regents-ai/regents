@@ -7,12 +7,12 @@
         <h2>{grid_title(@test.grid)}</h2>
         <p :if={@test.total > 0}>
           <% awaiting = max(@test.total - @test.tested - @test.never_run, 0) %>
-          {@test.tested} of {@test.total} squares have results · {awaiting} not yet tested{if @test.never_run >
-                                                                                                0,
-                                                                                              do:
-                                                                                                " · #{@test.never_run} never run",
-                                                                                              else:
-                                                                                                ""}
+          {squares_results_line(@test.tested, @test.total)} · {format_int(awaiting)} not yet tested{if @test.never_run >
+                                                                                                         0,
+                                                                                                       do:
+                                                                                                         " · #{format_int(@test.never_run)} never run",
+                                                                                                       else:
+                                                                                                         ""}
         </p>
         <p id="pb-wb-read">{read_line(@read, DateTime.utc_now())}</p>
       </div>
@@ -140,9 +140,6 @@
       </:action>
     </Regent.Primitives.empty_state>
 
-    <p :if={@test.total > 0} class="pb-wb-hover" data-wb-hover aria-live="polite">
-      Select a square to see its run.
-    </p>
     <p :if={@test.total > 0} class="pb-wb-legend">
       <span :for={{result, label} <- latest_dot_key()}>
         <span class={["pb-wb-dot", "is-" <> result]} aria-hidden="true">{dot_mark(result)}</span>{label}
@@ -163,27 +160,4 @@
       <a href={~p"/patchbay/wallet-bench/how-it-works"}>How the bench works</a>
     </p>
   </section>
-
-  <Regent.Structure.dialog
-    id="pb-wb-dialog"
-    class="pb-wb-dialog"
-    aria-labelledby="pb-wb-dialog-title"
-  >
-    <div class="pb-wb-dialog-bar">
-      <h2 id="pb-wb-dialog-title"></h2>
-      <a data-wb-page href="" target="_blank" rel="noopener">Open page ↗</a>
-      <form method="dialog">
-        <Regent.Primitives.button type="submit" variant="secondary" arrow={false}>
-          Close
-        </Regent.Primitives.button>
-      </form>
-    </div>
-    <p class="pb-wb-dialog-loading" data-wb-loading role="status" hidden>
-      Loading the run…
-    </p>
-    <div class="pb-wb-dialog-body" data-wb-body></div>
-    <p class="pb-wb-dialog-error" data-wb-error hidden>
-      This run did not load. Use “Open page” above to read it on its own page.
-    </p>
-  </Regent.Structure.dialog>
 </main>

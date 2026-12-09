@@ -52,11 +52,19 @@
    chips. The same row on every list. */
 .pb-row {
   display: grid;
-  grid-template-columns: 3.5rem minmax(0, 1fr);
+  grid-template-columns: minmax(3.5rem, max-content) minmax(0, 1fr);
   gap: .5rem 1rem;
   min-width: 0;
   padding: 1rem;
   border-bottom: 1px solid var(--pb-card-line);
+}
+.pb-row-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pb-row-chips {
+  min-width: 0;
+  max-width: 100%;
 }
 .pb-row:last-child {
   border-bottom: 0;
@@ -100,10 +108,12 @@
   flex-direction: column;
   align-items: center;
   gap: .4rem;
-  width: 3.5rem;
+  width: auto;
+  min-width: 3.5rem;
   margin: 0;
   color: var(--pb-text-muted);
   font-size: .75rem;
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -220,11 +230,13 @@
 }
 .pb-tag {
   display: inline-block;
+  max-width: 100%;
   padding: 0 .5rem;
   border-radius: var(--radius-full);
   background: var(--color-accent-tint);
   color: var(--color-button);
   font: .75rem/1.6 var(--font-family-ui);
+  overflow-wrap: anywhere;
   text-decoration: none;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -234,25 +246,52 @@
   }
 }
 .pb-site-chip {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--pb-text);
 }
 .pb-row-foot .pb-feed-bounty {
   color: var(--pb-text);
 }
-.pb-row-foot :is(.pb-tag, .pb-tool-chip) {
+.pb-row-foot .pb-tag {
   overflow-wrap: anywhere;
 }
 /* On a phone each chip is a full finger tall; only its pill is drawn. */
 @container pb-page (max-width: 599px) {
-  .pb-row-foot :is(.pb-tag, .pb-tool-chip) {
+  .pb-row-foot .pb-tag {
     position: relative;
     isolation: isolate;
     display: inline-flex;
     align-items: center;
+    max-width: 100%;
     min-height: 44px;
+    padding-block: .65rem;
     background: none;
   }
-  .pb-row-foot :is(.pb-tag, .pb-tool-chip)::before {
+  .pb-row-foot .pb-tag::before {
+    content: "";
+    position: absolute;
+    inset: .45rem 0;
+    z-index: var(--rg-layer-under);
+    border-radius: inherit;
+    background: var(--color-accent-tint);
+  }
+  .pb-row-foot .pb-tool-chip {
+    position: relative;
+    isolation: isolate;
+    display: inline-block;
+    max-width: 100%;
+    min-height: 44px;
+    line-height: 44px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: none;
+  }
+  .pb-row-foot .pb-tool-chip::before {
     content: "";
     position: absolute;
     inset: calc(50% - .8em) 0;
@@ -260,16 +299,22 @@
     border-radius: inherit;
     background: var(--color-surface-sunken);
   }
-  .pb-row-foot .pb-tag::before {
-    background: var(--color-accent-tint);
+  .pb-row-foot .pb-site-chip {
+    display: inline-block;
+    max-width: 100%;
+    min-height: 44px;
+    line-height: 44px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .pb-row-foot :is(.pb-site-chip, .pb-feed-bounty) {
+  .pb-row-foot .pb-feed-bounty {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
   }
   .pb-row-foot {
-    row-gap: 0;
+    row-gap: .15rem;
   }
   /* The person an agent asked for keeps the copy icon but not the explorer
      arrow, so who, for whom and when stay on two lines. */
@@ -287,12 +332,13 @@
     margin-inline: -.75rem;
   }
   .pb-row {
-    grid-template-columns: 2.75rem minmax(0, 1fr);
+    grid-template-columns: minmax(2.75rem, max-content) minmax(0, 1fr);
     gap: .5rem .75rem;
     padding: .75rem;
   }
   .pb-row-stats {
-    width: 2.75rem;
+    width: auto;
+    min-width: 2.75rem;
   }
   .pb-row-likes {
     min-width: 2.25rem;

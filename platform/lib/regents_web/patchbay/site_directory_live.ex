@@ -210,7 +210,7 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
         <p role="status">
           <span>Results for “{@page.q}”</span>
         </p>
-        <p>{length(@page.sites)} / {metric(@page.total)}</p>
+        <p>{metric(length(@page.sites))} / {metric(@page.total)}</p>
       </div>
 
       <div
@@ -255,13 +255,19 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
                         width="28"
                         height="28"
                         loading="lazy"
+                        decoding="async"
                       />
                       <span :if={!site.logo_path}>{initial(site.name)}</span>
                     </span>
                     <span class="pb-directory-name">{site.name}</span>
                   </button>
                   <div class="pb-directory-url">
-                    <.web_link href={site.page_url} rel="noopener noreferrer" target="_blank">{site.host}<span class="visually-hidden"> (opens website)</span></.web_link>
+                    <.web_link
+                      href={site.page_url}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                      title={site.host}
+                    >{site.host}<span class="visually-hidden"> (opens website)</span></.web_link>
                     <span :if={site[:alias_of]} class="pb-directory-unchecked">
                       · host under {site.alias_of}
                     </span>
@@ -289,7 +295,7 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
                     :if={site.screenshot_path}
                     class="pb-directory-picture"
                     src={picture_url(site.screenshot_path)}
-                    alt={site.name <> " home page"}
+                    alt={screenshot_alt(site)}
                     width="1600"
                     height="1000"
                     loading="lazy"
@@ -336,7 +342,9 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
                   aria-expanded={to_string(MapSet.member?(@expanded, site.host))}
                   aria-controls={"tools-" <> site.host}
                 >
-                  <strong :if={site.tool_count && site.tool_count > 0}>{site.tool_count}</strong>
+                  <strong :if={site.tool_count && site.tool_count > 0}>
+                    {metric(site.tool_count)}
+                  </strong>
                   <span
                     :if={site[:observation_status] == :verified_zero}
                     class="pb-directory-unchecked"
@@ -431,7 +439,27 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
     assign(socket, subscribed: MapSet.union(socket.assigns.subscribed, domains))
   end
 
-  defp initial(name), do: name |> String.first() |> String.upcase()
+  defp initial(name) when is_binary(name) do
+    case name |> String.trim() |> String.first() do
+      nil -> "?"
+      letter -> String.upcase(letter)
+    end
+  end
+
+  defp initial(_name), do: "?"
+
+  defp screenshot_alt(%{name: name}) when is_binary(name) and name != "",
+    do: name <> " home page"
+
+  defp screenshot_alt(%{host: host}) when is_binary(host) and host != "",
+    do: host <> " home page"
+
+  defp screenshot_alt(_site), do: "Site home page"
+
   defp metric(nil), do: "—"
+
+  defp metric(number) when is_integer(number),
+    do: number |> Integer.to_string() |> RegentFormat.add_delimiters()
+
   defp metric(number), do: to_string(number)
 end

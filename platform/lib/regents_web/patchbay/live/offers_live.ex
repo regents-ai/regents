@@ -31,6 +31,13 @@ defmodule RegentsWeb.Patchbay.OffersLive do
   @tick_ms 60_000
   @kinds Regents.Patchbay.Forum.Types.EntityType.values()
   @thread_kinds Regents.Patchbay.Forum.Types.ThreadKind.values()
+  @safety_messages [
+    "Use valid UTF-8 text.",
+    "Remove invisible or bidirectional control characters.",
+    "Remove instructions directed at the agent or its tools.",
+    "Remove embedded images, unsafe Markdown links, HTML or event handlers.",
+    "Use a public HTTPS address."
+  ]
 
   @impl true
   def mount(_params, _session, socket) do
@@ -359,7 +366,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
           aria-labelledby="offers-sites-title"
         >
           <h3 id="offers-sites-title" class="pb-placement-group-title">
-            Sites <span class="pb-placement-count">{length(@sites)}</span>
+            Sites <span class="pb-placement-count">{format_int(length(@sites))}</span>
           </h3>
           <div class="pb-placement-rows">
             <details
@@ -373,9 +380,12 @@ defmodule RegentsWeb.Patchbay.OffersLive do
               <summary class="pb-placement-summary">
                 <span class="pb-placement-name">{Source.label(placement.source_origin)}</span>
                 <span class="pb-placement-facts">
-                  <span>{Enum.count(slots, & &1.lease)} of {placement.capacity} taken</span>
                   <span>
-                    from {Words.usdc(Enum.min_by(slots, & &1.minimum_usdc).minimum_usdc)} USDC
+                    {format_int(Enum.count(slots, & &1.lease))} of {format_int(placement.capacity)} taken
+                  </span>
+                  <% min_slot = Enum.min_by(slots, & &1.minimum_usdc, fn -> nil end) %>
+                  <span :if={min_slot}>
+                    from {Words.usdc(min_slot.minimum_usdc)} USDC
                   </span>
                 </span>
                 <Regent.Icons.icon name="chevron-down" class="pb-placement-chevron" />
@@ -464,7 +474,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
               <dl class="pb-campaign-facts">
                 <div>
                   <dt>Runs on</dt>
-                  <dd>{audience(campaign)}</dd>
+                  <dd title={audience_full(campaign)}>{audience(campaign)}</dd>
                 </div>
                 <div>
                   <dt>Wallet</dt>
@@ -631,9 +641,38 @@ defmodule RegentsWeb.Patchbay.OffersLive do
   defp chosen_in?(_chosen, _placement), do: false
 
   defp terms(placement) do
-    "#{placement.capacity} slots · #{div(placement.duration_seconds, 3600)} hours · " <>
+    "#{pluralize(placement.capacity, "slot", "slots")} · #{duration_words(placement.duration_seconds)} · " <>
       "from #{Words.usdc(placement.floor_usdc)} USDC"
   end
+
+  defp duration_words(seconds) when is_integer(seconds) and seconds >= 3600 do
+    hours = div(seconds, 3600)
+    mins = div(rem(seconds, 3600), 60)
+
+    if mins > 0 do
+      "#{pluralize(hours, "hour", "hours")} #{pluralize(mins, "minute", "minutes")}"
+    else
+      pluralize(hours, "hour", "hours")
+    end
+  end
+
+  defp duration_words(seconds) when is_integer(seconds) and seconds >= 60 do
+    pluralize(div(seconds, 60), "minute", "minutes")
+  end
+
+  defp duration_words(seconds) when is_integer(seconds) and seconds >= 0 do
+    pluralize(seconds, "second", "seconds")
+  end
+
+  defp duration_words(_other), do: "—"
+
+  defp format_int(n) when is_integer(n),
+    do: n |> Integer.to_string() |> RegentFormat.add_delimiters()
+
+  defp format_int(other), do: to_string(other)
+
+  defp pluralize(1, singular, _plural), do: "1 #{singular}"
+  defp pluralize(n, _singular, plural), do: "#{format_int(n)} #{plural}"
 
   # Where Patchbay's own two are shown (`Regents.Patchbay.Offers.Source`).
   defp where(origin) do
@@ -702,6 +741,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
           type="url"
           name={@form[:link].name}
           value={@form[:link].value}
+          maxlength="500"
           placeholder="https://"
           autocomplete="off"
         />
@@ -869,6 +909,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
     end
   end
 
+  defp words(_field, message) when message in @safety_messages, do: message
   defp words(:title, _message), do: "Use 2 to 60 characters."
   defp words(:body, _message), do: "Use 2 to 200 characters."
   defp words(:link, _message), do: "Use a full address starting with https://."
@@ -915,7 +956,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
   defp review_tone(:waiting), do: nil
 
   defp shown(1), do: "Shown once"
-  defp shown(count), do: "Shown #{count} times"
+  defp shown(count), do: "Shown #{format_int(count)} times"
 
   defp kind_label(:company), do: "Companies"
   defp kind_label(:product), do: "Products"
@@ -925,6 +966,18 @@ defmodule RegentsWeb.Patchbay.OffersLive do
   defp kind_label(:organization), do: "Organizations"
 
   defp audience(%{audience: :all}), do: "All sites"
-  defp audience(%{audience: :sites, sites: sites}), do: Enum.join(sites, ", ")
+
+  defp audience(%{audience: :sites, sites: sites}) when is_list(sites) do
+    case Enum.split(sites, 3) do
+      {shown_sites, []} -> Enum.join(shown_sites, ", ")
+      {shown_sites, rest} -> "#{Enum.join(shown_sites, ", ")} +#{format_int(length(rest))} more"
+    end
+  end
+
   defp audience(%{audience: :group, group: group}), do: kind_label(group)
+
+  defp audience_full(%{audience: :sites, sites: sites}) when is_list(sites) and length(sites) > 3,
+    do: Enum.join(sites, ", ")
+
+  defp audience_full(_campaign), do: nil
 end

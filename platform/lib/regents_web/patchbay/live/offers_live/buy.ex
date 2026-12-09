@@ -395,6 +395,10 @@ defmodule RegentsWeb.Patchbay.OffersLive.Buy do
         <OnchainSteps.note :if={@refusal} id={"#{@id}-refusal"} parts={@refusal} />
       </p>
 
+      <p :if={@campaign && !@refusal && @units} class="pb-buy-approval-summary">
+        Approval amount: <strong>{Words.usdc(@units)} USDC</strong>
+      </p>
+
       <div :if={@campaign && !@refusal} class="pb-buy-steps">
         <div class="pb-step">
           <button
@@ -402,10 +406,12 @@ defmodule RegentsWeb.Patchbay.OffersLive.Buy do
             class={["rg-button", "rg-button--secondary", "pb-step-button"]}
             data-onchain-step="approve"
             data-done={@approved?}
+            title={if @units, do: "Approve #{Words.usdc(@units)} USDC", else: "Approve USDC"}
+            aria-label={if @units, do: "Approve #{Words.usdc(@units)} USDC", else: "Approve USDC"}
           >
             <span class="rg-button__label">
               <Primitives.tick done={@approved?} />
-              {if @units, do: "Approve #{Words.usdc(@units)} USDC", else: "Approve"}
+              Approve USDC
             </span>
           </button>
         </div>

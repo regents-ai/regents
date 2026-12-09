@@ -29,6 +29,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
             type="url"
             name="url"
             value={@url}
+            maxlength="512"
             placeholder="https://api.example.com/v1/search"
             required
           />
@@ -51,6 +52,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
             id="pb-probe-body"
             name="body"
             rows="2"
+            maxlength="16384"
             placeholder='{"query": "x402"}'
           >{@req_body}</textarea>
         </div>
@@ -115,7 +117,9 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
             {String.upcase(to_string(@probe_result.verdict))}
           </span>
           <span class="pbt-mono">
-            {@probe_result.method} {@probe_result.url} → HTTP {@probe_result.status} ({@probe_result.latency_ms}ms)
+            {@probe_result.method} {@probe_result.url} → HTTP {@probe_result.status} ({format_int(
+              @probe_result.latency_ms
+            )}ms)
           </span>
           <div class="pbt-pill-group">
             <span
@@ -247,8 +251,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
           flows, plus structural validation of <code>Authorization: Payment</code>
           credentials.
         </p>
-        <pre class="pbt-code-snippet"><code>curl -i {@origin}/patchbay/bench/mpp-test
-    curl -i "{@origin}/patchbay/bench/mpp-test?intent=session"</code></pre>
+        <pre class="pbt-code-snippet"><code>{"curl -i #{@origin}/patchbay/bench/mpp-test\ncurl -i \"#{@origin}/patchbay/bench/mpp-test?intent=session\""}</code></pre>
         <div class="pbt-pill-group">
           <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/playbooks/debug-mpp-tempo-sessions"}>
             MPP Tempo Playbook
@@ -358,22 +361,42 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
           ]}>
             {if @stack_result.match_count == 0,
               do: "NO ACTIVE CRITICAL MATCHES",
-              else: "#{@stack_result.match_count} MATCH(ES)"}
+              else:
+                "#{format_int(@stack_result.match_count)} #{if @stack_result.match_count == 1, do: "MATCH", else: "MATCHES"}"}
           </span>
           <span class="pbt-mono">
-            Checked {@stack_result.package_count} package(s) ({@stack_result.versioned_package_count} version-pinned) against {@stack_result.cves_scanned} mirrored cve.now criticals
-            · {@stack_result.kev_match_count} KEV · {@stack_result.unfixed_match_count} unfixed
-            · {@stack_result.cleared_count} patched pin(s) cleared
+            Checked {pluralize(@stack_result.package_count, "package", "packages")} ({format_int(
+              @stack_result.versioned_package_count
+            )} version-pinned) against {pluralize(
+              @stack_result.cves_scanned,
+              "mirrored cve.now critical",
+              "mirrored cve.now criticals"
+            )}
+            · {format_int(@stack_result.kev_match_count)} KEV · {format_int(
+              @stack_result.unfixed_match_count
+            )} unfixed
+            · {pluralize(@stack_result.cleared_count, "patched pin", "patched pins")} cleared
           </span>
         </div>
 
         <div :if={@stack_result.cleared_count > 0} class="pbt-related-fixes">
-          <h3>Cleared as Patched ({@stack_result.cleared_count})</h3>
+          <h3>Cleared as Patched ({format_int(@stack_result.cleared_count)})</h3>
+          <% {visible_cleared, extra_cleared} = Enum.split(@stack_result.cleared_packages, 12) %>
           <div class="pbt-pill-group">
-            <span :for={c <- @stack_result.cleared_packages} class="pbt-badge pbt-badge--good">
+            <span :for={c <- visible_cleared} class="pbt-badge pbt-badge--good">
               {c.package}@{c.installed_version} safe vs {c.cve_id}
             </span>
           </div>
+          <details :if={extra_cleared != []} class="pbt-related-fixes">
+            <summary>
+              +{pluralize(length(extra_cleared), "more cleared package", "more cleared packages")}
+            </summary>
+            <div class="pbt-pill-group">
+              <span :for={c <- extra_cleared} class="pbt-badge pbt-badge--good">
+                {c.package}@{c.installed_version} safe vs {c.cve_id}
+              </span>
+            </div>
+          </details>
         </div>
 
         <div :if={@stack_result.matches != []} class="pbt-table-wrap">
@@ -427,7 +450,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
                 </td>
                 <td>
                   <a href={m.patchbay_path} class="pbt-row-link">
-                    Open mitigations ({m.reply_count}) →
+                    Open mitigations ({format_int(m.reply_count)}) →
                   </a>
                 </td>
               </tr>
@@ -455,7 +478,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
       [
         %{
           label: "#{prefix} Price",
-          value: p.amount_display || to_string(p.raw_amount),
+          value: pricing_amount(p),
           sub: p.rail_label
         },
         %{
@@ -476,15 +499,55 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
 
   defp maybe_add_cors_card(cards, _cors), do: cards
 
+  defp pricing_amount(p) do
+    cond do
+      is_binary(p.amount_display) and String.trim(p.amount_display) != "" -> p.amount_display
+      not is_nil(p.raw_amount) -> to_string(p.raw_amount)
+      true -> "Not specified"
+    end
+  end
+
   defp short_recipient(addr) when is_binary(addr) and byte_size(addr) > 16,
     do: String.slice(addr, 0, 8) <> "…" <> String.slice(addr, -6, 6)
 
   defp short_recipient(addr) when is_binary(addr) and addr != "", do: addr
   defp short_recipient(_other), do: "Not specified"
 
-  defp format_timeout(%{timeout_seconds: s}) when is_integer(s), do: "maxTimeout #{s}s"
-  defp format_timeout(%{ttl_seconds: s}) when is_integer(s), do: "expires in #{s}s"
+  defp format_timeout(%{timeout_seconds: s}) when is_integer(s) and s >= 0,
+    do: "maxTimeout #{format_duration_seconds(s)}"
+
+  defp format_timeout(%{ttl_seconds: s}) when is_integer(s) and s >= 0,
+    do: "expires in #{format_duration_seconds(s)}"
+
   defp format_timeout(_other), do: nil
+
+  defp format_duration_seconds(s) when s >= 86_400 do
+    days = div(s, 86_400)
+    hours = div(rem(s, 86_400), 3_600)
+    if hours > 0, do: "#{format_int(days)}d #{hours}h", else: "#{format_int(days)}d"
+  end
+
+  defp format_duration_seconds(s) when s >= 3_600 do
+    hours = div(s, 3_600)
+    mins = div(rem(s, 3_600), 60)
+    if mins > 0, do: "#{format_int(hours)}h #{mins}m", else: "#{format_int(hours)}h"
+  end
+
+  defp format_duration_seconds(s) when s >= 60 do
+    mins = div(s, 60)
+    secs = rem(s, 60)
+    if secs > 0, do: "#{format_int(mins)}m #{secs}s", else: "#{format_int(mins)}m"
+  end
+
+  defp format_duration_seconds(s), do: "#{format_int(s)}s"
+
+  defp format_int(n) when is_integer(n),
+    do: n |> Integer.to_string() |> RegentFormat.add_delimiters()
+
+  defp format_int(other), do: to_string(other)
+
+  defp pluralize(1, singular, _plural), do: "1 #{singular}"
+  defp pluralize(n, _singular, plural), do: "#{format_int(n)} #{plural}"
 
   defp validate_cli_snippet(url, method, body) do
     base = "regents call patchbay_validate_endpoint --scope patchbay -a url=#{url}"

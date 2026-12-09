@@ -7,7 +7,7 @@ defmodule RegentsWeb.Patchbay.WalletBenchRunHTML do
   import RegentsWeb.Patchbay.Forum.BoardHTML, only: [moment: 1]
 
   import RegentsWeb.Patchbay.WalletBenchHTML,
-    only: [dollars: 1, dot_answer: 1, dot_mark: 1, duration: 1]
+    only: [dollars: 1, dot_answer: 1, dot_mark: 1, duration: 1, format_int: 1]
 
   attr(:report, :map, required: true)
   attr(:selected_check, :string, default: nil)
@@ -129,7 +129,7 @@ defmodule RegentsWeb.Patchbay.WalletBenchRunHTML do
         </Regent.Primitives.disclosure>
         <Regent.Primitives.disclosure
           id={"wb-evidence-" <> step["folder"]}
-          summary={"Files · #{map_size(step["files"])}"}
+          summary={"Files · #{format_int(map_size(step["files"]))}"}
         >
           <p :if={step["files"] == %{}}>No files were kept for this step.</p>
           <div :if={step["files"] != %{}} class="pb-wb-report-table-wrap">
@@ -148,7 +148,9 @@ defmodule RegentsWeb.Patchbay.WalletBenchRunHTML do
                       rel="noopener"
                     >{name} ↗</a>
                   </td>
-                  <td>{file["bytes"]}</td>
+                  <td>
+                    {if is_integer(file["bytes"]), do: format_int(file["bytes"]), else: file["bytes"]}
+                  </td>
                   <td><code class="pb-wb-artifact-hash">{file["sha256"]}</code></td>
                 </tr>
               </tbody>
@@ -173,7 +175,7 @@ defmodule RegentsWeb.Patchbay.WalletBenchRunHTML do
         <p :if={@report["timeline"] == []}>No history was kept for this run.</p>
         <ol :if={@report["timeline"] != []} class="pb-wb-report-timeline">
           <li :for={event <- @report["timeline"]}>
-            <time datetime={event["at"]}>{utc(event["at"])}</time>{event["label"]}
+            <time datetime={event["at"]}>{utc(event["at"])}</time>{" "}<span>{event["label"]}</span>
             <span :if={present?(event["failure"])}> — {event["failure"]}</span>
           </li>
         </ol>

@@ -117,14 +117,26 @@ defmodule Regents.Patchbay.WalletBench.Sets do
   defp short(value), do: display(value)
 
   def label(set) do
-    runs = Enum.map_join(set.runs, ", ", & &1.run)
-    count = if match?([_], set.runs), do: "run", else: "runs"
+    runs_label = runs_label(set.runs)
     current = if set.summary.current, do: "current"
 
     Enum.join(
-      Enum.reject([headline(set), set.apart, "#{count} #{runs}", current], &is_nil/1),
+      Enum.reject([headline(set), set.apart, runs_label, current], &is_nil/1),
       " · "
     )
+  end
+
+  defp runs_label([single]), do: "run #{single.run}"
+
+  defp runs_label(runs) when length(runs) > 6 do
+    first = hd(runs).run
+    last = List.last(runs).run
+    count = runs |> length() |> Integer.to_string() |> RegentFormat.add_delimiters()
+    "#{count} runs (#{first}–#{last})"
+  end
+
+  defp runs_label(runs) do
+    "runs #{Enum.map_join(runs, ", ", & &1.run)}"
   end
 
   def compare(sets, baseline_id, compared_id, checks) do

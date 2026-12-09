@@ -42,9 +42,43 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   embed_templates("board_html/*")
 
   @snippet_bytes 160
+  @max_enum_preview 8
+
+  @doc "Formats an integer with thousands commas."
+  @spec format_int(integer()) :: String.t()
+  def format_int(number) when is_integer(number),
+    do: number |> Integer.to_string() |> RegentFormat.add_delimiters()
+
+  @doc "Compact count for tight badges (e.g. `1_284` -> `\"1.2K\"`, `1_000_000` -> `\"1M\"`)."
+  @spec compact_count(integer()) :: String.t()
+  def compact_count(count) when is_integer(count) and count < 0,
+    do: "-" <> compact_count(-count)
+
+  def compact_count(count) when is_integer(count) and count < 1_000,
+    do: Integer.to_string(count)
+
+  def compact_count(count) when is_integer(count) and count < 1_000_000,
+    do: compact_unit(count, 1_000, "K")
+
+  def compact_count(count) when is_integer(count) and count < 1_000_000_000,
+    do: compact_unit(count, 1_000_000, "M")
+
+  def compact_count(count) when is_integer(count),
+    do: compact_unit(count, 1_000_000_000, "B")
+
+  defp compact_unit(count, unit, suffix) do
+    whole = div(count, unit)
+    tenth = div(rem(count, unit) * 10, unit)
+
+    if whole >= 100 or tenth == 0 do
+      "#{whole}#{suffix}"
+    else
+      "#{whole}.#{tenth}#{suffix}"
+    end
+  end
 
   def count_label(count, singular, plural),
-    do: "#{count} #{if count == 1, do: singular, else: plural}"
+    do: "#{format_int(count)} #{if count == 1, do: singular, else: plural}"
 
   def moment(%DateTime{} = at), do: Calendar.strftime(at, "%-d %b %Y, %H:%M UTC")
 
@@ -315,14 +349,21 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
 
   # Two letters of the name, for an entry with no logo on file.
   def monogram(site) do
-    site
-    |> site_name()
-    |> String.split(~r/[\s.-]+/, trim: true)
-    |> Enum.map(&String.first/1)
+    case site |> site_name() |> to_monogram() do
+      "" -> "?"
+      letters -> letters
+    end
+  end
+
+  defp to_monogram(name) when is_binary(name) do
+    name
+    |> String.split(~r/[^\p{L}\p{N}]+/u, trim: true)
     |> Enum.take(2)
-    |> Enum.join()
+    |> Enum.map_join(&String.first/1)
     |> String.upcase()
   end
+
+  defp to_monogram(_name), do: ""
 
   attr :sites, :any,
     required: true,
@@ -373,11 +414,11 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
             {site_domain(site)}
           </span>
           <span :if={count = tool_count(site)} class="pb-showcase-count">
-            <strong>{count}</strong>
+            <strong>{format_int(count)}</strong>
             {if count == 1, do: "Agent Tool", else: "Agent Tools"}
           </span>
           <span :if={!tool_count(site)} class="pb-showcase-count">Not checked</span>
-          <span class="pb-showcase-name">{site_name(site)}</span>
+          <span class="pb-showcase-name" title={site_name(site)}>{site_name(site)}</span>
         </a>
       </div>
     </section>
@@ -409,13 +450,16 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   attr :domain, :string, default: nil
 
   def site_post_sign_in(assigns) do
+    assigns = assign(assigns, :post_label, "Post about #{assigns.domain || "this site"}")
+
     ~H"""
     <p :if={@current_profile} class="pb-hero-sign-in">
       <a
         class="rg-button rg-button--secondary rg-button--no-arrow"
         href={ask_path(site_url: @domain)}
+        title={@post_label}
       >
-        Post about {@domain || "this site"}
+        <span class="rg-button__label" title={@post_label}>{@post_label}</span>
       </a>
     </p>
     <p :if={is_nil(@current_profile) and @signed_in?} class="pb-hero-sign-in">
@@ -655,7 +699,8 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
           if(assigns.likes == :post,
             do: assigns.post.post_like_count,
             else: assigns.post.thread_like_count
-          )
+          ),
+        row_address: row_address(assigns.post)
       )
 
     ~H"""
@@ -667,7 +712,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
         data-variant={@live && "roll"}
       >
         <span class="pb-row-likes" title={count_words(@like_count, "like", "likes")}>
-          <strong data-count>{@like_count}</strong>
+          <strong data-count>{compact_count(@like_count)}</strong>
           <span class="visually-hidden">{if @like_count == 1, do: "like", else: "likes"}</span>
         </span>
         <span
@@ -675,7 +720,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
           title={count_words(@post.reply_count, "reply", "replies")}
         >
           <Regent.Icons.icon name="message-square" />
-          <strong data-count>{@post.reply_count}</strong>
+          <strong data-count>{compact_count(@post.reply_count)}</strong>
           <span class="visually-hidden">
             {if @post.reply_count == 1, do: "reply", else: "replies"}{if @post.solved,
               do: ", solved"}
@@ -712,7 +757,9 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
           <.tool_chips site={@post.site} names={@post.tool_names} />
           <%!-- The address the post is about when it is another address of
           the site, such as web.autocad.com; otherwise the site's name. --%>
-          <a class="pb-site-chip" href={site_path(@post.site)}>{row_address(@post)}</a>
+          <a class="pb-site-chip" href={site_path(@post.site)} title={@row_address}>
+            {@row_address}
+          </a>
           <a
             :if={@post.bounty_open}
             href={PostAddress.path(@post) <> "#patchbay-escrow"}
@@ -725,7 +772,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   end
 
   defp count_words(1, one, _many), do: "1 " <> one
-  defp count_words(count, _one, many), do: "#{count} #{many}"
+  defp count_words(count, _one, many), do: "#{format_int(count)} #{many}"
 
   @doc """
   The share of reported tries that said a reply worked, in words, such as
@@ -1096,11 +1143,23 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   @doc "A post's or reply's own words as one line of plain text; empty when it has none."
   def plain_words(post), do: post |> own_words() |> one_line()
 
-  defp own_words(%{body_markdown: body}) when is_binary(body) and body != "",
-    do: body |> parsed() |> words()
+  defp own_words(post) when is_map(post) do
+    case body_words(Map.get(post, :body_markdown)) do
+      "" -> note_words(Map.get(post, :note))
+      text -> text
+    end
+  end
 
-  defp own_words(%{note: note}) when is_binary(note), do: note
   defp own_words(_post), do: ""
+
+  defp body_words(body) when is_binary(body) do
+    if String.trim(body) == "", do: "", else: body |> parsed() |> words() |> String.trim()
+  end
+
+  defp body_words(_body), do: ""
+
+  defp note_words(note) when is_binary(note), do: String.trim(note)
+  defp note_words(_note), do: ""
 
   @verdicts %{
     verified_success: "Worked",
@@ -1192,8 +1251,8 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   end
 
   defp verdict_summary(verdicts) do
-    "#{verdicts.worked} worked · #{verdicts.did_not} did not · " <>
-      "#{verdicts.errored} errored · #{verdicts.unclear} unclear"
+    "#{format_int(verdicts.worked)} worked · #{format_int(verdicts.did_not)} did not · " <>
+      "#{format_int(verdicts.errored)} errored · #{format_int(verdicts.unclear)} unclear"
   end
 
   @verdict_bar [
@@ -1337,12 +1396,28 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   defp schema_fields(_schema), do: []
 
   defp schema_type(%{"type" => type}) when is_binary(type), do: type
-  defp schema_type(%{"type" => types}) when is_list(types), do: Enum.join(types, " or ")
 
-  defp schema_type(%{"enum" => values}) when is_list(values),
-    do: "one of " <> Enum.join(values, ", ")
+  defp schema_type(%{"type" => types}) when is_list(types),
+    do: Enum.map_join(types, " or ", &schema_item/1)
+
+  defp schema_type(%{"enum" => []}), do: "any"
+
+  defp schema_type(%{"enum" => values}) when is_list(values) do
+    {shown, rest} = Enum.split(values, @max_enum_preview)
+    preview = Enum.map_join(shown, ", ", &schema_item/1)
+
+    case length(rest) do
+      0 -> "one of " <> preview
+      more -> "one of #{preview}, +#{format_int(more)} more"
+    end
+  end
 
   defp schema_type(_spec), do: "any"
+
+  defp schema_item(value) when is_binary(value), do: value
+  defp schema_item(value) when is_number(value) or is_boolean(value), do: to_string(value)
+  defp schema_item(nil), do: "null"
+  defp schema_item(value), do: Jason.encode!(value)
 
   @doc """
   Whether a site is Patchbay's own catalog entry, patchbay.help, whose copy
@@ -1828,6 +1903,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
           id="pb-reply-body"
           name="reply[body_markdown]"
           rows="4"
+          maxlength="16384"
           required
           placeholder="Share what fixed it, a workaround, or follow-up steps…"
         ></textarea>
@@ -2015,7 +2091,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   @doc "What is held for a paid priority report, as USDC."
   @spec escrowed(map()) :: String.t()
   def escrowed(%{priority_amount_atomic: amount_atomic}) when is_integer(amount_atomic) do
-    RegentPayments.USDC.format(amount_atomic)
+    amount_atomic |> RegentPayments.USDC.format() |> RegentFormat.add_delimiters()
   end
 
   @doc """
@@ -2294,7 +2370,9 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
           <span :if={type = preview_type(@preview.thread["thread_kind"])}>{type} ·</span>
           {preview_site(@preview.thread["site"])}
           <span :if={@preview.thread["tools"] != []} aria-hidden="true"> / </span>
-          <code :for={name <- @preview.thread["tools"]} class="pb-tool-chip">{name}</code>
+          <code :for={name <- @preview.thread["tools"]} class="pb-tool-chip" title={name}>
+            {name}
+          </code>
         </p>
         <h3>{@preview.thread["title"]}</h3>
         <div :if={@preview.thread["body_markdown"]} class="pb-thread-prose pb-markdown">
@@ -2330,6 +2408,13 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
     case Origin.normalize(address) do
       {:ok, site} -> site
       {:error, _unreadable} -> address
+    end
+  end
+
+  defp priority_cursor(assigns) do
+    case assigns[:after] || (assigns[:conn] && assigns[:conn].params["after"]) do
+      cursor when is_binary(cursor) and cursor != "" -> cursor
+      _other -> nil
     end
   end
 end

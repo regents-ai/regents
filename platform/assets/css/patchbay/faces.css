@@ -9,7 +9,14 @@
 }
 /* A person's own ENS picture, in place of their face. */
 .pb-av-picture {
+  display: block;
   border-radius: 50%;
+  object-fit: cover;
+}
+.pb-agent-face img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
 }
 .pb-av-body {

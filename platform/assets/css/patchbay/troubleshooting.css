@@ -46,7 +46,7 @@
   margin: .4rem 0 0; line-height: 1.55;
 }
 .pb-trouble-toc ol {
-  margin: 0; padding-left: 1.5rem; list-style: decimal;
+  margin: 0; padding-inline-start: 1.5rem; list-style: decimal;
 }
 .pb-trouble-toc li::marker {
   color: var(--pb-text-muted);

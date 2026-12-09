@@ -60,10 +60,21 @@ defmodule RegentsWeb.Patchbay.OffersLive.Words do
     minutes = max(DateTime.diff(ends_at, now), 0) |> div(60)
 
     cond do
-      minutes >= 1440 -> "#{div(minutes, 1440)}d #{div(rem(minutes, 1440), 60)}h"
-      minutes >= 60 -> "#{div(minutes, 60)}h #{rem(minutes, 60)}m"
-      minutes > 0 -> "#{minutes}m"
-      true -> "Ending"
+      minutes >= 1440 ->
+        days = div(minutes, 1440) |> Integer.to_string() |> RegentFormat.add_delimiters()
+        hours = div(rem(minutes, 1440), 60)
+        if hours > 0, do: "#{days}d #{hours}h", else: "#{days}d"
+
+      minutes >= 60 ->
+        hours = div(minutes, 60)
+        mins = rem(minutes, 60)
+        if mins > 0, do: "#{hours}h #{mins}m", else: "#{hours}h"
+
+      minutes > 0 ->
+        "#{minutes}m"
+
+      true ->
+        "Ending"
     end
   end
 

@@ -85,6 +85,9 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
 
   defp short_label(recipe), do: Map.get(@recipe_short_labels, recipe.id, recipe.title)
 
+  defp format_int(number) when is_integer(number),
+    do: number |> Integer.to_string() |> RegentFormat.add_delimiters()
+
   @impl true
   def render(assigns) do
     %{recipe: recipe, cadence: cadence, transport: transport, directory: directory} = assigns
@@ -188,7 +191,7 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
               <dt>launchd</dt>
               <dd>
                 Set <code>StartInterval</code>
-                to {@schedule.interval_seconds} seconds. See the
+                to {format_int(@schedule.interval_seconds)} seconds. See the
                 <a href={~p"/patchbay/automations.md"}>scheduler handbook</a>
                 for LaunchAgent setup.
               </dd>

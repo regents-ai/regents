@@ -122,7 +122,20 @@ defmodule RegentsWeb.Patchbay.WalletBenchHTML do
   def grid_title("patchbay"), do: "Patchbay sign-in"
 
   defp count(1, word), do: "1 #{word}"
-  defp count(number, word), do: "#{number} #{word}s"
+  defp count(number, word), do: "#{format_int(number)} #{word}s"
+
+  @doc "An integer formatted with thousands delimiters."
+  def format_int(n) when is_integer(n),
+    do: n |> Integer.to_string() |> RegentFormat.add_delimiters()
+
+  def format_int(other), do: to_string(other)
+
+  @doc "Summary of how many squares on a board have results, with singular/plural agreement."
+  def squares_results_line(tested, total) do
+    square_word = if total == 1, do: "square", else: "squares"
+    verb = if tested == 1, do: "has", else: "have"
+    "#{format_int(tested)} of #{format_int(total)} #{square_word} #{verb} results"
+  end
 
   @doc "The full grid's test results by outcome, as the write-up counts them."
   def results do
@@ -207,13 +220,21 @@ defmodule RegentsWeb.Patchbay.WalletBenchHTML do
   end
 
   @doc "A name's initials for its tile: the first letter of its first two words."
-  def initials(name) do
-    name
-    |> String.split([" ", "-"], trim: true)
-    |> Enum.take(2)
-    |> Enum.map_join(&String.first/1)
-    |> String.upcase()
+  def initials(name) when is_binary(name) do
+    clean = name |> String.trim() |> String.replace(~r/[^\p{L}\p{N}\s-]/u, "")
+
+    case String.split(clean, ~r/[\s-]+/u, trim: true) do
+      [a, b | _] -> String.upcase((String.first(a) || "") <> (String.first(b) || ""))
+      [single] -> single |> String.slice(0, 2) |> String.upcase()
+      _ -> "WB"
+    end
+    |> case do
+      "" -> "WB"
+      letters -> letters
+    end
   end
+
+  def initials(_other), do: "WB"
 
   @doc "What a pair's grid with no runs says: stopped at install, or not tested yet."
   def empty_grid(%{stopped: %{}}),
@@ -308,6 +329,13 @@ defmodule RegentsWeb.Patchbay.WalletBenchHTML do
   @doc "The step whose ruling is the run's result."
   def deciding_step(run), do: Enum.find(run.turns, &(&1.turn == run.decided_by))
 
+  defp checks_heading(run) do
+    case deciding_step(run) do
+      %{name: name} when is_binary(name) and name != "" -> "Checks, #{name}"
+      _ -> "Checks"
+    end
+  end
+
   @doc "A plain file worth naming, or nil."
   def plain_file(value) when value in [nil, ""], do: nil
   def plain_file(value), do: value
@@ -370,10 +398,11 @@ defmodule RegentsWeb.Patchbay.WalletBenchHTML do
   end
 
   defp succeeded(%{caveat_runs: 0} = summary),
-    do: "#{summary.successes} of #{count(summary.runs, "run")}"
+    do: "#{format_int(summary.successes)} of #{count(summary.runs, "run")}"
 
   defp succeeded(summary),
-    do: "#{succeeded(%{summary | caveat_runs: 0})}, #{summary.caveat_runs} with a caveat"
+    do:
+      "#{succeeded(%{summary | caveat_runs: 0})}, #{format_int(summary.caveat_runs)} with a caveat"
 
   defp per_success(%{successes: 0}, _value, _said), do: "No success yet"
   defp per_success(_summary, nil, _said), do: "Not recorded"
@@ -384,9 +413,26 @@ defmodule RegentsWeb.Patchbay.WalletBenchHTML do
 
   @doc "A number of seconds the way the bench shows a time taken."
   def duration(seconds) do
-    case seconds |> Decimal.round() |> Decimal.to_integer() do
-      seconds when seconds < 60 -> "#{seconds} s"
-      seconds -> "#{div(seconds, 60)} min #{rem(seconds, 60)} s"
+    total =
+      case seconds do
+        %Decimal{} = d -> d |> Decimal.round() |> Decimal.to_integer()
+        n when is_integer(n) -> n
+        n when is_float(n) -> round(n)
+      end
+
+    cond do
+      total >= 3600 ->
+        hours = div(total, 3600)
+        mins = div(rem(total, 3600), 60)
+        if mins > 0, do: "#{format_int(hours)} h #{mins} min", else: "#{format_int(hours)} h"
+
+      total >= 60 ->
+        mins = div(total, 60)
+        secs = rem(total, 60)
+        if secs > 0, do: "#{mins} min #{secs} s", else: "#{mins} min"
+
+      true ->
+        "#{format_int(total)} s"
     end
   end
 
@@ -743,14 +789,16 @@ defmodule RegentsWeb.Patchbay.WalletBenchHTML do
               <.facts summary={group.summary} />
               <ul>
                 <li :for={outcome <- outcomes()} :if={Map.has_key?(group.outcomes, outcome)}>
-                  <.chip notes={@notes} outcome={outcome} /> {group.outcomes[outcome]} of {length(
-                    group.runs
+                  <.chip notes={@notes} outcome={outcome} /> {format_int(group.outcomes[outcome])} of {format_int(
+                    length(group.runs)
                   )}
                 </li>
               </ul>
               <ul>
                 <li :for={criterion <- group.criteria}>
-                  {criterion.name}: {criterion.held} of {criterion.runs} held · {criterion.checked} checked
+                  {criterion.name}: {format_int(criterion.held)} of {format_int(criterion.runs)} held · {format_int(
+                    criterion.checked
+                  )} checked
                 </li>
               </ul>
             </Regent.Structure.panel>
@@ -820,7 +868,7 @@ defmodule RegentsWeb.Patchbay.WalletBenchHTML do
                 <p :if={step.outcome_detail}>{step.outcome_detail}</p>
               </li>
             </ol>
-            <h4 :if={steps?(run)} class="pb-wb-checks-title">Checks, {deciding_step(run).name}</h4>
+            <h4 :if={steps?(run)} class="pb-wb-checks-title">{checks_heading(run)}</h4>
             <ul class="pb-wb-checks">
               <li :for={check <- checks}>
                 <span class={["pb-wb-check", "is-" <> (check.result || "missing")]} aria-hidden="true">

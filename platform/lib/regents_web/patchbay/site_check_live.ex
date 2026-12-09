@@ -27,6 +27,7 @@ defmodule RegentsWeb.Patchbay.SiteCheckLive do
     only: [
       count_label: 3,
       domain_path: 1,
+      format_int: 1,
       moment: 1,
       page_label: 1,
       page_nav: 1,
@@ -141,7 +142,9 @@ defmodule RegentsWeb.Patchbay.SiteCheckLive do
 
   # The owner's own words for the count.
   defp tools_count(1), do: "Agents see 1 WebMCP Tool"
-  defp tools_count(count), do: "Agents see #{count} WebMCP Tools"
+  defp tools_count(count), do: "Agents see #{format_int(count)} WebMCP Tools"
+
+  defp tools_label_width(label), do: max(24, String.length(label))
 
   # What "Copy for your agent" puts on the clipboard: short, one fact a line.
   defp assign_copy_text(socket), do: assign(socket, copy_text: copy_text(socket.assigns))
@@ -189,6 +192,9 @@ defmodule RegentsWeb.Patchbay.SiteCheckLive do
   end
 
   def render(assigns) do
+    label = tools_label(assigns.check, assigns.tool_count)
+    assigns = assign(assigns, :tools_label, label)
+
     ~H"""
     <section class="pb-site-agent-panel" id="pb-site-agents" aria-labelledby="pb-site-agents-title">
       <div class="pb-site-agent-copy">
@@ -209,15 +215,15 @@ defmodule RegentsWeb.Patchbay.SiteCheckLive do
         <summary>
           <span class="pb-site-agent-heading">
             <h2 id="pb-site-agents-title" class="pb-site-agent-title">For agents</h2>
-            <%!-- A finished check swaps the words in place. The line keeps the
-            width of the widest, "Agents see 999 WebMCP Tools" (24ch, as the
-            browser measures it in this font), so nothing beside it moves. --%>
+            <%!-- A finished check swaps the words in place. Keeps at least 24ch
+            for normal counts and widens for large comma-formatted counts so text
+            is never clipped (clamped to 100% in CSS on narrow viewports). --%>
             <Regent.Primitives.status_word
               id="pb-site-tool-count"
               class="pb-site-agent-count"
-              word={tools_label(@check, @tool_count)}
-              width={24}
-              title={tools_label(@check, @tool_count)}
+              word={@tools_label}
+              width={tools_label_width(@tools_label)}
+              title={@tools_label}
             />
           </span>
           <span class="pb-site-agent-toggle">

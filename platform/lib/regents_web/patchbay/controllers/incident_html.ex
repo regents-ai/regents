@@ -65,10 +65,18 @@ defmodule RegentsWeb.Patchbay.IncidentHTML do
   def severity_word(:none), do: "None"
 
   @doc "A CVSS score to one decimal place, as cve.now writes it."
-  def score_text(score), do: :erlang.float_to_binary(score, decimals: 1)
+  def score_text(score) when is_number(score),
+    do: :erlang.float_to_binary(score * 1.0, decimals: 1)
+
+  def score_text(_other), do: "—"
 
   @doc "A CVE post's title without the id the list shows in its own column."
-  def cve_title(post), do: String.replace_prefix(post.title, post.cve_now_id <> ": ", "")
+  def cve_title(%{title: title, cve_now_id: id}) when is_binary(title) and is_binary(id),
+    do: String.replace_prefix(title, id <> ": ", "")
+
+  def cve_title(%{title: title}) when is_binary(title), do: title
+  def cve_title(%{cve_now_id: id}) when is_binary(id), do: id
+  def cve_title(_post), do: "Untitled CVE"
 
   @doc "Whether an incident is live or closed, in a word."
   def status_word(%{status: :active}), do: "Live"
@@ -82,5 +90,11 @@ defmodule RegentsWeb.Patchbay.IncidentHTML do
 
   @doc "How many replies a discussion has, in words."
   def replies_label(1), do: "1 reply"
-  def replies_label(count), do: "#{count} replies"
+  def replies_label(count), do: "#{format_int(count)} replies"
+
+  @doc "An integer formatted with thousands delimiters."
+  def format_int(count) when is_integer(count),
+    do: count |> Integer.to_string() |> RegentFormat.add_delimiters()
+
+  def format_int(other), do: to_string(other)
 end

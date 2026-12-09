@@ -63,6 +63,7 @@
     margin-bottom: var(--space-2);
   }
   .pb-home-cards-top .value-cards {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
     gap: var(--space-1);
   }
   .pb-home-cards-top .value-card__panel {
@@ -192,7 +193,7 @@
   margin-bottom: .375rem;
   border: 1px solid var(--pb-line);
   border-radius: var(--radius-md);
-  background: var(--palette-white);
+  background: var(--color-surface);
   cursor: pointer;
   transition: border-color var(--duration-fast) var(--ease-out);
 }
@@ -225,7 +226,10 @@
 .pb-connect-name {
   position: absolute;
   inset-block-start: calc(100% + 6px);
-  inset-inline-start: 50%;
+  inset-inline: 0;
+  width: max-content;
+  margin-inline: auto;
+  justify-self: center;
   z-index: var(--rg-layer-tip);
   padding: 2px 8px;
   border: 1px solid var(--pb-line);
@@ -237,19 +241,20 @@
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
-  transform: translateX(-50%);
   transition: opacity 120ms var(--ease-out);
 }
 .pb-connect-choice:nth-of-type(n + 7) .pb-connect-name {
   inset-block: auto calc(100% + 6px);
 }
 .pb-connect-choice:nth-of-type(6n + 1) .pb-connect-name {
-  inset-inline-start: 0;
-  transform: none;
+  inset-inline: 0 auto;
+  margin-inline: 0;
+  justify-self: start;
 }
 .pb-connect-choice:nth-of-type(6n) .pb-connect-name {
   inset-inline: auto 0;
-  transform: none;
+  margin-inline: 0;
+  justify-self: end;
 }
 .pb-connect-pick:focus-visible + .pb-connect-choice .pb-connect-name {
   opacity: 1;
@@ -274,19 +279,19 @@
 }
 /* The chosen line in a sunken code block, its Copy inside the block. */
 .pb-connect-panel {
-  display: flex;
+  display: none;
   flex-direction: column;
-  grid-row: 4;
+  order: 1;
+  grid-row: auto;
   grid-column: 1 / -1;
   min-width: 0;
   margin-top: var(--space-1);
   padding: .75rem var(--space-2) var(--space-2);
   border-radius: var(--radius-md);
   background: var(--color-surface-sunken);
-  visibility: hidden;
 }
 .pb-connect-pick:checked + .pb-connect-choice + .pb-connect-panel {
-  visibility: visible;
+  display: flex;
 }
 .pb-connect-say {
   display: flex;
@@ -417,6 +422,7 @@
 .pb-top-agents-count {
   color: var(--pb-text-muted);
   font-size: var(--pb-fs-xs);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .pb-activity-empty {
@@ -520,12 +526,18 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
   gap: var(--space-3) var(--space-5);
+  min-width: 0;
   margin-top: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--pb-line);
   border-radius: var(--radius-lg);
   background: var(--pb-surface);
   box-shadow: var(--shadow-sm);
+  overflow-wrap: anywhere;
+}
+.pb-find-answers > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .pb-find-answers ul {
   margin: 0;
@@ -533,12 +545,19 @@
   list-style: none;
   display: grid;
   gap: .35rem;
+  min-width: 0;
 }
 .pb-find-answers li {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 .5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pb-find-answers code {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .pb-find-answers li span {
   color: var(--pb-text-muted);
@@ -549,8 +568,10 @@
 }
 .pb-find-ask {
   grid-column: 1 / -1;
+  min-width: 0;
   margin: 0;
   font-size: .9375rem;
+  overflow-wrap: anywhere;
 }
 @container pb-page (max-width: 899px) {
   .pb-feed-home {
@@ -571,6 +592,19 @@
   .pb-connect-tabs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: .375rem;
+  }
+  .pb-connect-choice:nth-of-type(n + 4) .pb-connect-name {
+    inset-block: auto calc(100% + 6px);
+  }
+  .pb-connect-choice:nth-of-type(3n + 1) .pb-connect-name {
+    inset-inline: 0 auto;
+    margin-inline: 0;
+    justify-self: start;
+  }
+  .pb-connect-choice:nth-of-type(3n) .pb-connect-name {
+    inset-inline: auto 0;
+    margin-inline: 0;
+    justify-self: end;
   }
   .pb-home-crowd {
     gap: .35rem;

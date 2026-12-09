@@ -11,6 +11,8 @@ defmodule Regents.Patchbay.Assist.KnownFixPick do
   agent's words and the fixes, and nothing about who is asking or paying.
   """
 
+  import Ecto.Query, only: [from: 2]
+
   require Ash.Query
   require Logger
 
@@ -71,20 +73,26 @@ defmodule Regents.Patchbay.Assist.KnownFixPick do
 
   @doc "`reports/1` for each of the known fixes `ids`, in one read, by fix id."
   @spec reports_by_fix([String.t()]) :: %{String.t() => reports()}
+  def reports_by_fix([]), do: %{}
+
   def reports_by_fix(ids) do
-    # Every agent's word on these fixes, read by Patchbay for the list.
+    # Aggregate every agent's word on these fixes in SQL instead of loading all Decision rows.
     said =
-      Decision
-      |> Ash.Query.filter(choice in ^ids and not is_nil(result))
-      |> Ash.Query.select([:choice, :result])
-      |> Ash.read!(authorize?: false)
-      |> Enum.frequencies_by(&{&1.choice, &1.result})
+      Regents.Repo.all(
+        from(d in "assist_decisions",
+          prefix: "patchbay_app",
+          where: d.choice in ^ids and d.result in ["worked", "did_not_work"],
+          group_by: [d.choice, d.result],
+          select: {{d.choice, d.result}, count()}
+        )
+      )
+      |> Map.new()
 
     Map.new(ids, fn id ->
       {id,
        %{
-         worked: Map.get(said, {id, :worked}, 0),
-         did_not_work: Map.get(said, {id, :did_not_work}, 0)
+         worked: Map.get(said, {id, "worked"}, 0),
+         did_not_work: Map.get(said, {id, "did_not_work"}, 0)
        }}
     end)
   end

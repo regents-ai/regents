@@ -144,7 +144,7 @@ defmodule RegentsWeb.Patchbay.KnownFixController do
         |> put_layout(html: {Layouts, :app})
         |> render(:show,
           page_title: fix.title,
-          page_description: String.slice(fix.applies_when, 0, 160),
+          page_description: truncate_description(fix.applies_when, 160),
           fix: fix,
           reports: reports,
           related: related
@@ -157,6 +157,18 @@ defmodule RegentsWeb.Patchbay.KnownFixController do
 
   defp clean_param(val, max) when is_binary(val), do: val |> String.trim() |> String.slice(0, max)
   defp clean_param(_val, _max), do: ""
+
+  defp truncate_description(text, max) when is_binary(text) do
+    trimmed = String.trim(text)
+
+    if String.length(trimmed) > max do
+      String.slice(trimmed, 0, max - 1) <> "…"
+    else
+      trimmed
+    end
+  end
+
+  defp truncate_description(_text, _max), do: ""
 
   defp normalize_site_param(site) when is_binary(site) do
     case Origin.normalize(site) do

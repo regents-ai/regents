@@ -734,10 +734,21 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
         <div :if={@scoreboard_result} class="pbt-stack-result">
           <div class="pbt-probe-summary">
             <span class="pbt-badge pbt-badge--post-math">
-              {@scoreboard_result.summary.hybrid_pq_ready_count}/{@scoreboard_result.summary.reachable_hosts} HYBRID PQ ({@scoreboard_result.summary.hybrid_pq_ready_pct}%)
+              {format_int(@scoreboard_result.summary.hybrid_pq_ready_count)}/{format_int(
+                @scoreboard_result.summary.reachable_hosts
+              )} HYBRID PQ ({@scoreboard_result.summary.hybrid_pq_ready_pct}%)
             </span>
             <span class="pbt-mono">
-              {@scoreboard_result.summary.total_hosts} hosts scanned concurrently in {@scoreboard_result.elapsed_ms}ms · {@scoreboard_result.summary.middlebox_clean_count} middlebox-clean · {@scoreboard_result.summary.tls_1_3_enforced_count} TLS 1.3-only · {@scoreboard_result.summary.tls_1_2_accepted_count} accept TLS 1.2
+              {pluralize(@scoreboard_result.summary.total_hosts, "host", "hosts")} scanned concurrently in {format_int(
+                @scoreboard_result.elapsed_ms
+              )}ms · {format_int(@scoreboard_result.summary.middlebox_clean_count)} middlebox-clean · {format_int(
+                @scoreboard_result.summary.tls_1_3_enforced_count
+              )} TLS 1.3-only · {format_int(@scoreboard_result.summary.tls_1_2_accepted_count)} {if @scoreboard_result.summary.tls_1_2_accepted_count ==
+                                                                                                      1,
+                                                                                                    do:
+                                                                                                      "accepts",
+                                                                                                    else:
+                                                                                                      "accept"} TLS 1.2
             </span>
           </div>
 
@@ -773,7 +784,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
                       {row.negotiated_group || "unreachable"}
                     </span>
                   </td>
-                  <td class="pbt-mono">{row.middlebox_status}</td>
+                  <td class="pbt-mono">{humanize_slug(row.middlebox_status)}</td>
                   <td>
                     <span class={[
                       "pbt-badge",
@@ -783,11 +794,13 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
                         _ -> "pbt-badge--critical"
                       end
                     ]}>
-                      {row.downgrade_status}
+                      {humanize_slug(row.downgrade_status)}
                     </span>
                   </td>
                   <td class="pbt-mono">{row.cert_key_type}</td>
-                  <td class="pbt-mono">{if row.latency_ms, do: "#{row.latency_ms}ms", else: "—"}</td>
+                  <td class="pbt-mono">
+                    {if row.latency_ms, do: "#{format_int(row.latency_ms)}ms", else: "—"}
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -881,6 +894,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
             type="url"
             name="url"
             value={@crypto_url}
+            maxlength="512"
             placeholder="https://regents.sh"
             required
           />
@@ -928,7 +942,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
             </span>
             <span class="pbt-mono">
               {@crypto_probe_result.host}:{@crypto_probe_result.port} · {@crypto_probe_result.confidentiality.tls_protocol ||
-                "TLS error"} · {@crypto_probe_result.latency_ms}ms
+                "TLS error"} · {format_int(@crypto_probe_result.latency_ms)}ms
             </span>
             <div class="pbt-pill-group">
               <span class={[
@@ -1091,15 +1105,27 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
                 else: "pbt-badge--amber"
               )
             ]}>
-              {@crypto_audit_result.ecc_exposed_count} ECC/UPGRADE FINDING(S)
+              {format_int(@crypto_audit_result.ecc_exposed_count)} ECC/UPGRADE {if @crypto_audit_result.ecc_exposed_count ==
+                                                                                     1,
+                                                                                   do: "FINDING",
+                                                                                   else:
+                                                                                     "FINDINGS"}
             </span>
             <span class="pbt-mono">
-              Scanned {@crypto_audit_result.package_count} package(s) · {@crypto_audit_result.crypto_dependency_count} crypto dep(s) · {@crypto_audit_result.pqc_ready_count} PQC-ready · {@crypto_audit_result.external_rail_count} external rail(s)
+              Scanned {pluralize(@crypto_audit_result.package_count, "package", "packages")} · {pluralize(
+                @crypto_audit_result.crypto_dependency_count,
+                "crypto dep",
+                "crypto deps"
+              )} · {format_int(@crypto_audit_result.pqc_ready_count)} PQC-ready · {pluralize(
+                @crypto_audit_result.external_rail_count,
+                "external rail",
+                "external rails"
+              )}
             </span>
           </div>
 
           <div :if={@crypto_audit_result.ready_packages != []} class="pbt-related-fixes">
-            <h3>PQC-Capable Dependencies ({@crypto_audit_result.pqc_ready_count})</h3>
+            <h3>PQC-Capable Dependencies ({format_int(@crypto_audit_result.pqc_ready_count)})</h3>
             <div class="pbt-pill-group">
               <span :for={r <- @crypto_audit_result.ready_packages} class="pbt-badge pbt-badge--good">
                 {r.package}{if r.installed_version, do: "@#{r.installed_version}", else: ""} · {Enum.join(
@@ -1126,7 +1152,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
                     <strong class="pbt-mono">
                       {f.package}{if f.installed_version, do: "@#{f.installed_version}", else: ""}
                     </strong>
-                    <div class="pbt-muted">{f.ecosystem} · {f.role}</div>
+                    <div class="pbt-muted">{f.ecosystem} · {humanize_slug(f.role)}</div>
                   </td>
                   <td>
                     <div class="pbt-pill-group">
@@ -1139,9 +1165,9 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
                         "pbt-badge",
                         if(f.severity == "high", do: "pbt-badge--critical", else: "pbt-badge--amber")
                       ]}>
-                        {f.exposure}
+                        {humanize_slug(f.exposure)}
                       </span>
-                      <span class="pbt-badge pbt-badge--cobalt">{f.boundary}</span>
+                      <span class="pbt-badge pbt-badge--cobalt">{humanize_slug(f.boundary)}</span>
                     </div>
                   </td>
                   <td>
@@ -1239,15 +1265,19 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
             ]}>
               {if @diff_result.migration_verified?,
                 do: "MIGRATION VERIFIED",
-                else: String.upcase(@diff_result.status)}
+                else: String.upcase(humanize_slug(@diff_result.status))}
             </span>
             <span class="pbt-mono">
-              ECC findings: {@diff_result.ecc_exposed_before} → {@diff_result.ecc_exposed_after} · PQC-ready: {@diff_result.pqc_ready_before} → {@diff_result.pqc_ready_after}
+              ECC findings: {format_int(@diff_result.ecc_exposed_before)} → {format_int(
+                @diff_result.ecc_exposed_after
+              )} · PQC-ready: {format_int(@diff_result.pqc_ready_before)} → {format_int(
+                @diff_result.pqc_ready_after
+              )}
             </span>
           </div>
 
           <div :if={@diff_result.resolved_findings != []} class="pbt-related-fixes">
-            <h3>Resolved Findings ({length(@diff_result.resolved_findings)})</h3>
+            <h3>Resolved Findings ({format_int(length(@diff_result.resolved_findings))})</h3>
             <div class="pbt-pill-group">
               <span :for={item <- @diff_result.resolved_findings} class="pbt-badge pbt-badge--good">
                 {item.package}{if item.version, do: "@#{item.version}", else: ""} resolved
@@ -1256,7 +1286,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
           </div>
 
           <div :if={@diff_result.newly_pqc_ready != []} class="pbt-related-fixes">
-            <h3>Newly PQC-Capable ({length(@diff_result.newly_pqc_ready)})</h3>
+            <h3>Newly PQC-Capable ({format_int(length(@diff_result.newly_pqc_ready))})</h3>
             <div class="pbt-pill-group">
               <span
                 :for={item <- @diff_result.newly_pqc_ready}
@@ -1271,10 +1301,10 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
           </div>
 
           <div :if={@diff_result.new_findings != []} class="pbt-related-fixes">
-            <h3>New Regressions ({length(@diff_result.new_findings)})</h3>
+            <h3>New Regressions ({format_int(length(@diff_result.new_findings))})</h3>
             <div class="pbt-pill-group">
               <span :for={item <- @diff_result.new_findings} class="pbt-badge pbt-badge--critical">
-                {item.package} ({item.status})
+                {item.package} ({humanize_slug(item.status)})
               </span>
             </div>
           </div>
@@ -1345,6 +1375,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
             type="text"
             name="address"
             value={@authority_live_address}
+            maxlength="42"
             placeholder="Inspect live Safe or EOA address via block-pinned RPC (0x…)"
             autocapitalize="none"
             autocorrect="off"
@@ -1372,6 +1403,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
                 type="text"
                 name="address"
                 value={@authority_address}
+                maxlength="42"
                 placeholder="0x…"
                 autocapitalize="none"
                 autocorrect="off"
@@ -1473,6 +1505,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
                 type="text"
                 name="guard"
                 value={@authority_guard}
+                maxlength="42"
                 placeholder="0x…"
                 autocapitalize="none"
                 autocorrect="off"
@@ -1485,6 +1518,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
                 type="text"
                 name="upgrade_admin"
                 value={@authority_upgrade_admin}
+                maxlength="42"
                 placeholder="0x…"
                 autocapitalize="none"
                 autocorrect="off"
@@ -1520,7 +1554,11 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
               {String.upcase(to_string(@authority_result.verdict))}
             </span>
             <span class="pbt-mono">
-              {@authority_result.label} · chain {@authority_result.chain_id} · {@authority_result.quorum_posture.threshold}-of-{@authority_result.quorum_posture.owner_count} · {@authority_result.quorum_posture.exposed_owner_count} exposed · {@authority_result.quorum_posture.unexposed_owner_count} unexposed
+              {@authority_result.label} · chain {@authority_result.chain_id} · {format_int(
+                @authority_result.quorum_posture.threshold
+              )}-of-{format_int(@authority_result.quorum_posture.owner_count)} · {format_int(
+                @authority_result.quorum_posture.exposed_owner_count
+              )} exposed · {format_int(@authority_result.quorum_posture.unexposed_owner_count)} unexposed
             </span>
           </div>
 
@@ -1556,7 +1594,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
                         else: "pbt-badge--cobalt"
                       )
                     ]}>
-                      {s.boundary}
+                      {humanize_slug(s.boundary)}
                     </span>
                   </td>
                   <td class="pbt-mono">{s.algorithm}</td>
@@ -1580,10 +1618,16 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
             class="pbt-related-fixes"
           >
             <h3>
-              Live Block-Pinned Observation ({@authority_result.onchain_observation.chain_name} · Block #{@authority_result.onchain_observation.block_number})
+              Live Block-Pinned Observation ({@authority_result.onchain_observation.chain_name} · Block #{format_int(
+                @authority_result.onchain_observation.block_number
+              )})
             </h3>
             <p class="pbt-muted pbt-mono">
-              Block hash: {@authority_result.onchain_observation.block_hash} · Runtime bytecode: {@authority_result.onchain_observation.bytecode_bytes} bytes
+              Block hash: {@authority_result.onchain_observation.block_hash} · Runtime bytecode: {pluralize(
+                @authority_result.onchain_observation.bytecode_bytes,
+                "byte",
+                "bytes"
+              )}
               <span :if={@authority_result.onchain_observation.safe_version}>
                 · Safe v{@authority_result.onchain_observation.safe_version}
               </span>
@@ -1608,8 +1652,10 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
                 <tbody>
                   <tr :for={ow <- @authority_result.onchain_observation.owner_exposure}>
                     <td class="pbt-mono">{ow.address}</td>
-                    <td class="pbt-mono">{ow.signer_kind}</td>
-                    <td class="pbt-mono">{if is_nil(ow.nonce), do: "—", else: ow.nonce}</td>
+                    <td class="pbt-mono">{humanize_slug(ow.signer_kind)}</td>
+                    <td class="pbt-mono">
+                      {if is_nil(ow.nonce), do: "—", else: format_int(ow.nonce)}
+                    </td>
                     <td>
                       <span class={[
                         "pbt-badge",
@@ -1731,7 +1777,9 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
           >
             <p class="pbt-mono">
               Theorem: <strong>{@proof_result.summary.theorem_name}</strong>
-              ({@proof_result.summary.prover}) · sorry_count: {@proof_result.summary.sorry_count} · classification:
+              ({@proof_result.summary.prover}) · sorry_count: {format_int(
+                @proof_result.summary.sorry_count
+              )} · classification:
               <span class={[
                 "pbt-badge",
                 if(@proof_result.summary.unconditional?,
@@ -1748,7 +1796,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
                 ", "
               )}
             </p>
-            <p class="pbt-muted pbt-mono">
+            <p :if={(@proof_result.summary.axioms_used || []) != []} class="pbt-muted pbt-mono">
               All axioms: {Enum.join(@proof_result.summary.axioms_used, ", ")}
             </p>
           </div>
@@ -1759,7 +1807,9 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
           >
             <p class="pbt-mono">
               Target: <strong>{@proof_result.summary.target}</strong>
-              · Verdict: {String.upcase(@proof_result.summary.verdict)} · {@proof_result.summary.passed_checks}/{@proof_result.summary.total_checks} checks verified
+              · Verdict: {String.upcase(@proof_result.summary.verdict)} · {format_int(
+                @proof_result.summary.passed_checks
+              )}/{pluralize(@proof_result.summary.total_checks, "check", "checks")} verified
             </p>
           </div>
 
@@ -1818,4 +1868,39 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
   defp urgency_label("prepare_soon"), do: "PREPARE SOON (HNDL)"
   defp urgency_label("track_and_plan"), do: "TRACK & PLAN"
   defp urgency_label(_), do: "VERIFIED"
+
+  defp format_int(n) when is_integer(n),
+    do: n |> Integer.to_string() |> RegentFormat.add_delimiters()
+
+  defp format_int(other), do: to_string(other)
+
+  defp pluralize(1, singular, _plural), do: "1 #{singular}"
+  defp pluralize(n, _singular, plural), do: "#{format_int(n)} #{plural}"
+
+  defp humanize_slug(nil), do: "—"
+  defp humanize_slug("tls_1_3_enforced"), do: "TLS 1.3 enforced"
+  defp humanize_slug("tls_1_2_downgrade_accepted"), do: "TLS 1.2 downgrade accepted"
+  defp humanize_slug("mutable_in_contract"), do: "Mutable in contract"
+
+  defp humanize_slug(slug) when is_binary(slug) or is_atom(slug) do
+    slug
+    |> to_string()
+    |> String.replace("_", " ")
+    |> String.replace(~r/\btls 1 (\d)\b/i, "TLS 1.\\1")
+    |> String.replace(~r/\bl1\b/i, "L1")
+    |> String.replace(~r/\beoa\b/i, "EOA")
+    |> String.replace(~r/\bpqc\b/i, "PQC")
+    |> String.replace(~r/\becc\b/i, "ECC")
+    |> String.replace(~r/\btls\b/i, "TLS")
+    |> capitalize_first()
+  end
+
+  defp humanize_slug(other), do: to_string(other)
+
+  defp capitalize_first(""), do: ""
+
+  defp capitalize_first(str) do
+    {first, rest} = String.split_at(str, 1)
+    String.upcase(first) <> rest
+  end
 end

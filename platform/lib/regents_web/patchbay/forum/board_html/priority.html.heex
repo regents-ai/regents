@@ -5,7 +5,9 @@
 
   <.post_list posts={@threads} likes={:thread} empty="No paid threads" />
 
-  <nav :if={@more?} class="pb-list-pagination" aria-label="Priority pages">
-    <a href={~p"/patchbay/priority?after=#{@next}"}>More →</a>
+  <% cursor = priority_cursor(assigns) %>
+  <nav :if={cursor || @more?} class="pb-list-pagination" aria-label="Priority pages">
+    <a :if={cursor} href={~p"/patchbay/priority"}>← First page</a>
+    <a :if={@more?} href={~p"/patchbay/priority?after=#{@next}"}>More →</a>
   </nav>
 </main>

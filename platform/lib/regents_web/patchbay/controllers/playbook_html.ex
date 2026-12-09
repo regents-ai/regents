@@ -19,7 +19,7 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
         <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/app"}>← Back to Terminal</a>
       </header>
 
-      <div class="pbt-playbook-grid">
+      <div :if={@playbooks != []} class="pbt-playbook-grid">
         <a :for={pb <- @playbooks} href={"/patchbay/playbooks/#{pb.slug}"} class="pbt-playbook-card">
           <div class="pbt-playbook-card__top">
             <span class="pbt-badge pbt-badge--cobalt">{String.upcase(pb.pillar)}</span>
@@ -27,12 +27,13 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
           </div>
           <h2>{pb.title}</h2>
           <p>{pb.summary}</p>
-          <div class="pbt-playbook-card__pills">
-            <span :for={proto <- pb.protocols} class="pbt-mini-pill">{proto}</span>
+          <div :if={(pb.protocols || []) != []} class="pbt-playbook-card__pills">
+            <span :for={proto <- pb.protocols} class="pbt-mini-pill" title={proto}>{proto}</span>
           </div>
           <div class="pbt-playbook-card__foot">Open playbook →</div>
         </a>
       </div>
+      <p :if={@playbooks == []} class="pbt-empty">No playbooks available yet.</p>
     </div>
     """
   end
@@ -62,12 +63,15 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
             <.inline_code text={@playbook.objective} />
           </p>
 
-          <section class="pbt-prompt-box">
+          <section
+            :if={is_binary(@playbook.prompt) and String.trim(@playbook.prompt) != ""}
+            class="pbt-prompt-box"
+          >
             <div class="pbt-prompt-box__head">
-              <div>
+              <div class="pbt-prompt-box__title">
                 <span>AGENT PROMPT</span>
                 <span class="pbt-mono pbt-muted">
-                  · Paste directly into Claude Code, Codex, Hermes, or Cursor
+                  Paste directly into Claude Code, Codex, Hermes, or Cursor
                 </span>
               </div>
               <button
@@ -96,9 +100,8 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
           >
             <h2>{sec.heading}</h2>
             <%= for block <- sec.blocks do %>
-              <p :if={block.kind == "paragraph"}>
-                <.inline_code text={block.text} />
-              </p>
+              <.paragraph_or_code :if={block.kind == "paragraph"} text={block.text} />
+              <pre :if={block.kind == "code"}><code>{block.text}</code></pre>
               <ul :if={block.kind == "list"}>
                 <li :for={item <- block.items}>
                   <.inline_code text={item} />
@@ -120,16 +123,16 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
                 <dt>PILLAR</dt>
                 <dd class="pbt-mono">{String.upcase(@playbook.pillar)}</dd>
               </div>
-              <div>
+              <div :if={(@playbook.protocols || []) != []}>
                 <dt>PROTOCOLS</dt>
                 <dd class="pbt-pill-group">
-                  <span :for={p <- @playbook.protocols} class="pbt-mini-pill">{p}</span>
+                  <span :for={p <- @playbook.protocols} class="pbt-mini-pill" title={p}>{p}</span>
                 </dd>
               </div>
-              <div>
+              <div :if={(@playbook.services || []) != []}>
                 <dt>SERVICES IN PLAYBOOK</dt>
                 <dd class="pbt-pill-group">
-                  <span :for={s <- @playbook.services} class="pbt-mini-pill">{s}</span>
+                  <span :for={s <- @playbook.services} class="pbt-mini-pill" title={s}>{s}</span>
                 </dd>
               </div>
             </dl>
@@ -169,28 +172,95 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
 
   attr :text, :string, required: true
 
-  defp inline_code(assigns) do
-    segments =
-      assigns.text
-      |> String.split(~r/`([^`]+)`/, include_captures: true, trim: true)
-      |> Enum.map(fn seg ->
-        if String.starts_with?(seg, "`") and String.ends_with?(seg, "`") and byte_size(seg) >= 2 do
-          {:code, String.slice(seg, 1..-2//1)}
-        else
-          {:text, seg}
+  defp paragraph_or_code(assigns) do
+    assigns = assign(assigns, :blocks, split_fenced_blocks(assigns.text))
+
+    ~H"""
+    <%= for {kind, value} <- @blocks do %>
+      <pre :if={kind == :code_block}><code>{value}</code></pre>
+      <p :if={kind == :p}><.inline_code text={value} /></p>
+    <% end %>
+    """
+  end
+
+  defp split_fenced_blocks(text) when is_binary(text) do
+    {blocks, open_fence} =
+      text
+      |> String.split("\n")
+      |> Enum.reduce({[], nil}, fn raw_line, {acc, fence} ->
+        trimmed = String.trim(raw_line)
+
+        cond do
+          is_list(fence) and String.starts_with?(trimmed, "```") ->
+            {[{:code_block, fence |> Enum.reverse() |> Enum.join("\n")} | acc], nil}
+
+          is_list(fence) ->
+            {acc, [raw_line | fence]}
+
+          String.starts_with?(trimmed, "```") ->
+            {acc, []}
+
+          trimmed == "" ->
+            {acc, nil}
+
+          true ->
+            case acc do
+              [{:p, prev} | rest] -> {[{:p, prev <> " " <> trimmed} | rest], nil}
+              _ -> {[{:p, trimmed} | acc], nil}
+            end
         end
       end)
 
-    assigns = assign(assigns, :segments, segments)
+    blocks =
+      case open_fence do
+        nil -> blocks
+        lines -> [{:code_block, lines |> Enum.reverse() |> Enum.join("\n")} | blocks]
+      end
+
+    Enum.reverse(blocks)
+  end
+
+  defp split_fenced_blocks(_other), do: []
+
+  attr :text, :string, required: true
+
+  defp inline_code(assigns) do
+    assigns = assign(assigns, :segments, parse_inline(assigns.text))
 
     ~H"""
     <%= for {kind, value} <- @segments do %>
-      <%= if kind == :code do %>
-        <code>{value}</code>
-      <% else %>
-        {value}
+      <%= case kind do %>
+        <% :code -> %><code>{value}</code>
+        <% :strong -> %><strong>{value}</strong>
+        <% :text -> %>{value}
       <% end %>
     <% end %>
     """
+  end
+
+  defp parse_inline(text) when is_binary(text) do
+    text
+    |> String.split(~r/`([^`]+)`/, include_captures: true, trim: true)
+    |> Enum.flat_map(fn seg ->
+      if String.starts_with?(seg, "`") and String.ends_with?(seg, "`") and byte_size(seg) >= 2 do
+        [{:code, String.slice(seg, 1..-2//1)}]
+      else
+        parse_bold(seg)
+      end
+    end)
+  end
+
+  defp parse_inline(_other), do: []
+
+  defp parse_bold(text) do
+    text
+    |> String.split(~r/\*\*([^*]+)\*\*/, include_captures: true, trim: true)
+    |> Enum.map(fn seg ->
+      if String.starts_with?(seg, "**") and String.ends_with?(seg, "**") and byte_size(seg) > 4 do
+        {:strong, String.slice(seg, 2..-3//1)}
+      else
+        {:text, seg}
+      end
+    end)
   end
 end

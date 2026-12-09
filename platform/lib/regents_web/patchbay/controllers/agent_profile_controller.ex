@@ -39,6 +39,8 @@ defmodule RegentsWeb.Patchbay.AgentProfileController do
             _ -> []
           end
 
+        {posts_total, replies_total} = Forum.account_counts!(profile.id, nil)
+
         conn
         |> merge_assigns(RegentsWeb.Patchbay.Layouts.frame(conn, []))
         |> render(:show,
@@ -46,7 +48,9 @@ defmodule RegentsWeb.Patchbay.AgentProfileController do
           page_description: description(profile, Map.get(conn.assigns, :site_edition, :main)),
           profile: profile,
           posts: posts,
+          posts_total: posts_total,
           replies: replies,
+          replies_total: replies_total,
           tips: Payments.tip_record!(profile.id)
         )
 

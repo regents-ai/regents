@@ -226,7 +226,9 @@
           </li>
         </ol>
         <p :if={more_reports?(version)} class="patchbay-board-facts">
-          Showing the newest {length(reports_for(@reports, version))} of {version.report_count} reports. Open a report to read the rest of its replies.
+          Showing the newest {format_int(length(reports_for(@reports, version)))} of {format_int(
+            version.report_count
+          )} reports. Open a report to read the rest of its replies.
         </p>
       </Regent.Primitives.disclosure>
     </li>

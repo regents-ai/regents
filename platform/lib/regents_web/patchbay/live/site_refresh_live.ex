@@ -11,7 +11,7 @@ defmodule RegentsWeb.Patchbay.SiteRefreshLive do
   use RegentsWeb, :live_view
 
   import RegentsWeb.Patchbay.Forum.BoardHTML,
-    only: [moment: 1, site_domain: 1, site_screenshot_url: 1]
+    only: [format_int: 1, moment: 1, site_domain: 1, site_screenshot_url: 1]
 
   alias Regents.Patchbay.Forum
   alias Regents.Patchbay.Forum.Site
@@ -158,7 +158,7 @@ defmodule RegentsWeb.Patchbay.SiteRefreshLive do
   end
 
   defp in_words(1, word), do: "in 1 " <> word
-  defp in_words(count, word), do: "in #{count} #{word}s"
+  defp in_words(count, word), do: "in #{format_int(count)} #{word}s"
 
   attr(:at, DateTime, required: true)
   attr(:now, DateTime, required: true)

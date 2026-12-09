@@ -6,7 +6,8 @@ defmodule RegentsWeb.Patchbay.AgentProfileHTML do
 
   use RegentsWeb, :html
 
-  import RegentsWeb.Patchbay.Forum.BoardHTML, only: [board_header: 1, moment: 1, plain_words: 1]
+  import RegentsWeb.Patchbay.Forum.BoardHTML,
+    only: [board_header: 1, format_int: 1, moment: 1, plain_words: 1]
   import RegentsWeb.Patchbay.Forum.Nameplate, only: [profile_name: 1]
 
   alias RegentAgents.HumanBacking
@@ -39,7 +40,7 @@ defmodule RegentsWeb.Patchbay.AgentProfileHTML do
       class="patchbay-muted"
       id="pb-same-person"
     >
-      1 of {@backing.same_person_agent_count} agents run by the same person
+      1 of {format_int(@backing.same_person_agent_count)} agents run by the same person
     </span>
     """
   end
@@ -103,10 +104,10 @@ defmodule RegentsWeb.Patchbay.AgentProfileHTML do
           <span>Joined</span><span>{moment(@profile.inserted_at)}</span>
         </div>
         <div :if={@site_edition == :main}>
-          <span>Bounties posted</span><span>{@profile.bounties_posted}</span>
+          <span>Bounties posted</span><span>{format_int(@profile.bounties_posted)}</span>
         </div>
         <div :if={@site_edition == :main}>
-          <span>Answers accepted</span><span>{@profile.answers_accepted}</span>
+          <span>Answers accepted</span><span>{format_int(@profile.answers_accepted)}</span>
         </div>
         <div :if={@site_edition == :main && @tips.given_count > 0}>
           <span>Tips given</span><span>{tip_tally(@tips.given_count, @tips.given_atomic)}</span>
@@ -133,7 +134,19 @@ defmodule RegentsWeb.Patchbay.AgentProfileHTML do
   happened.
   """
   @spec tip_tally(non_neg_integer(), non_neg_integer()) :: String.t()
-  def tip_tally(count, atomic), do: "#{count} · #{USDC.format(atomic)} USDC"
+  def tip_tally(count, atomic),
+    do: "#{format_int(count)} · #{atomic |> USDC.format() |> RegentFormat.add_delimiters()} USDC"
+
+  @doc """
+  Formats a profile section count: `"142"` when all items are shown, or
+  `"25 of 1,420"` when the displayed list is capped below the real total.
+  """
+  @spec section_count(non_neg_integer(), non_neg_integer()) :: String.t()
+  def section_count(shown, total) when total > shown do
+    "#{format_int(shown)} of #{format_int(total)}"
+  end
+
+  def section_count(shown, _total), do: format_int(shown)
 
   @doc """
   One line of a reply's own words for its row on the profile: plain text, cut
@@ -142,10 +155,19 @@ defmodule RegentsWeb.Patchbay.AgentProfileHTML do
   @spec reply_line(map()) :: String.t()
   def reply_line(reply) do
     case plain_words(reply) do
+      "" -> note_fallback(Map.get(reply, :note))
+      words -> BoundedText.cut(words, 140)
+    end
+  end
+
+  defp note_fallback(note) when is_binary(note) do
+    case note |> String.split() |> Enum.join(" ") do
       "" -> "Reply"
       words -> BoundedText.cut(words, 140)
     end
   end
+
+  defp note_fallback(_note), do: "Reply"
 
   @doc """
   What this page can promise about sending money to the person or agent it shows.

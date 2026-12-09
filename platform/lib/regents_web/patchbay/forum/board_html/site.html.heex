@@ -88,7 +88,8 @@
       }>
         <h3>
           <a href={~p"/patchbay/forum?#{[site: @domain, scope: scope]}"}>
-            {label} <span class="pb-standing-count">{Map.fetch!(@standing, key).count}</span>
+            {label}
+            <span class="pb-standing-count">{format_int(Map.fetch!(@standing, key).count)}</span>
           </a>
         </h3>
         <ol :if={Map.fetch!(@standing, key).threads != []}>

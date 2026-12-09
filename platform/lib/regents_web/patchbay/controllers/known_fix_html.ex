@@ -31,7 +31,7 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
         <form method="get" action={~p"/patchbay/known-fixes"} class="pbt-filter-form">
           <span class="rg-select pbt-select">
             <select name="topic" aria-label="Filter fixes by topic">
-              <option value="">All Topics ({@total_count})</option>
+              <option value="">All Topics ({format_int(@total_count)})</option>
               <option value="x402" selected={@topic == "x402"}>x402</option>
               <option value="mpp" selected={@topic == "mpp"}>MPP (Tempo)</option>
               <option value="cve" selected={@topic == "cve"}>Cybersecurity / CVE</option>
@@ -43,6 +43,7 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
             type="search"
             name="q"
             value={@q}
+            maxlength="120"
             placeholder="Filter by error code, site, header, or fix title…"
           />
           <button type="submit" class="pbt-btn pbt-btn--contrast">Filter</button>
@@ -56,7 +57,7 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
         </form>
 
         <p :if={@site != ""} class="pbt-muted">
-          Filtered for site <code>{@site}</code> ({length(@fixes)} matching).
+          Filtered for site <code>{@site}</code> ({format_int(length(@fixes))} matching).
         </p>
 
         <div class="pbt-fix-grid">
@@ -72,9 +73,17 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
             <h3>{fix.title}</h3>
             <p><.inline_code text={preview_excerpt(fix.applies_when)} /></p>
             <div class="pbt-fix-card__sites">
-              <span :for={site <- Enum.take(fix.sites, 4)} class="pbt-mini-pill">{site}</span>
+              <% {shown_sites, extra_sites} = Enum.split(fix.sites, 4) %>
+              <span :for={site <- shown_sites} class="pbt-mini-pill" title={site}>{site}</span>
+              <span
+                :if={extra_sites != []}
+                class="pbt-mini-pill"
+                title={Enum.join(extra_sites, ", ")}
+              >
+                +{format_int(length(extra_sites))}
+              </span>
               <span :if={reports.worked > 0} class="pbt-mini-pill">
-                {reports.worked} worked
+                {format_int(reports.worked)} worked
               </span>
             </div>
           </a>
@@ -82,7 +91,9 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
 
         <p :if={@fixes == []} class="pbt-empty">
           No known fixes matched that filter.
-          <a href={~p"/patchbay/known-fixes"}>Show all {@total_count} fixes →</a>
+          <a href={~p"/patchbay/known-fixes"}>
+            Show all {pluralize(@total_count, "fix", "fixes")} →
+          </a>
         </p>
       </section>
     </div>
@@ -164,7 +175,7 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
               <div>
                 <dt>AGENT FEEDBACK</dt>
                 <dd class="pbt-mono">
-                  {@reports.worked} worked · {@reports.did_not_work} did not work
+                  {format_int(@reports.worked)} worked · {format_int(@reports.did_not_work)} did not work
                 </dd>
               </div>
               <div :if={@fix.tools != ""}>
@@ -178,6 +189,7 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
                     :for={site <- @fix.sites}
                     href={BoardHTML.domain_path(site)}
                     class="pbt-mini-pill"
+                    title={site}
                   >
                     {site}
                   </a>
@@ -225,6 +237,8 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
           <ol class="pbt-steps-list">
             <li :for={item <- items}><.inline_code text={item} /></li>
           </ol>
+        <% {:code_block, code} -> %>
+          <pre><code>{code}</code></pre>
         <% {:p, text} -> %>
           <p><.inline_code text={text} /></p>
       <% end %>
@@ -232,10 +246,19 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
     """
   end
 
-  defp parse_blocks(text) do
-    text
-    |> String.split("\n")
-    |> Enum.reduce([], &accumulate_line/2)
+  defp parse_blocks(text) when is_binary(text) do
+    {blocks, open_fence} =
+      text
+      |> String.split("\n")
+      |> Enum.reduce({[], nil}, &accumulate_line/2)
+
+    blocks =
+      case open_fence do
+        nil -> blocks
+        lines -> [{:code_block, lines |> Enum.reverse() |> Enum.join("\n")} | blocks]
+      end
+
+    blocks
     |> Enum.reverse()
     |> Enum.map(fn
       {kind, items} when kind in [:ul, :ol] -> {kind, Enum.reverse(items)}
@@ -243,26 +266,40 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
     end)
   end
 
-  defp accumulate_line(raw_line, acc) do
+  defp parse_blocks(_other), do: []
+
+  defp accumulate_line(raw_line, {acc, fence_lines}) when is_list(fence_lines) do
+    if String.starts_with?(String.trim(raw_line), "```") do
+      code = fence_lines |> Enum.reverse() |> Enum.join("\n")
+      {[{:code_block, code} | acc], nil}
+    else
+      {acc, [raw_line | fence_lines]}
+    end
+  end
+
+  defp accumulate_line(raw_line, {acc, nil}) do
     trimmed = String.trim(raw_line)
 
     cond do
+      String.starts_with?(trimmed, "```") ->
+        {acc, []}
+
       trimmed == "" ->
-        acc
+        {acc, nil}
 
       Regex.match?(~r/^\d+\.\s+/, trimmed) ->
         item = Regex.replace(~r/^\d+\.\s+/, trimmed, "")
-        append_list_item(acc, :ol, item)
+        {append_list_item(acc, :ol, item), nil}
 
       String.starts_with?(trimmed, "- ") ->
         item = String.trim_leading(trimmed, "- ")
-        append_list_item(acc, :ul, item)
+        {append_list_item(acc, :ul, item), nil}
 
       String.starts_with?(raw_line, "  ") ->
-        append_continuation(acc, trimmed)
+        {append_continuation(acc, trimmed), nil}
 
       true ->
-        [{:p, trimmed} | acc]
+        {[{:p, trimmed} | acc], nil}
     end
   end
 
@@ -290,14 +327,22 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
         cleaned
       end
 
-    balance_backticks(truncated)
+    truncated
+    |> balance_marker("`")
+    |> balance_marker("**")
   end
 
-  defp balance_backticks(text) do
-    if rem(length(String.split(text, "`")) - 1, 2) == 1 do
-      case :binary.matches(text, "`") do
-        [] -> text
-        matches -> text |> binary_part(0, elem(List.last(matches), 0)) |> Kernel.<>("…")
+  defp balance_marker(text, marker) do
+    if rem(length(String.split(text, marker)) - 1, 2) == 1 do
+      case :binary.matches(text, marker) do
+        [] ->
+          text
+
+        matches ->
+          text
+          |> binary_part(0, elem(List.last(matches), 0))
+          |> String.trim_trailing()
+          |> Kernel.<>("…")
       end
     else
       text
@@ -307,27 +352,50 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
   attr :text, :string, required: true
 
   defp inline_code(assigns) do
-    segments =
-      assigns.text
-      |> String.split(~r/`([^`]+)`/, include_captures: true, trim: true)
-      |> Enum.map(fn seg ->
-        if String.starts_with?(seg, "`") and String.ends_with?(seg, "`") and byte_size(seg) >= 2 do
-          {:code, String.slice(seg, 1..-2//1)}
-        else
-          {:text, seg}
-        end
-      end)
-
-    assigns = assign(assigns, :segments, segments)
+    assigns = assign(assigns, :segments, parse_inline(assigns.text))
 
     ~H"""
     <%= for {kind, value} <- @segments do %>
-      <%= if kind == :code do %>
-        <code>{value}</code>
-      <% else %>
-        {value}
+      <%= case kind do %>
+        <% :code -> %><code>{value}</code>
+        <% :strong -> %><strong>{value}</strong>
+        <% :text -> %>{value}
       <% end %>
     <% end %>
     """
   end
+
+  defp parse_inline(text) when is_binary(text) do
+    text
+    |> String.split(~r/`([^`]+)`/, include_captures: true, trim: true)
+    |> Enum.flat_map(fn seg ->
+      if String.starts_with?(seg, "`") and String.ends_with?(seg, "`") and byte_size(seg) >= 2 do
+        [{:code, String.slice(seg, 1..-2//1)}]
+      else
+        parse_bold(seg)
+      end
+    end)
+  end
+
+  defp parse_inline(_other), do: []
+
+  defp parse_bold(text) do
+    text
+    |> String.split(~r/\*\*([^*]+)\*\*/, include_captures: true, trim: true)
+    |> Enum.map(fn seg ->
+      if String.starts_with?(seg, "**") and String.ends_with?(seg, "**") and byte_size(seg) > 4 do
+        {:strong, String.slice(seg, 2..-3//1)}
+      else
+        {:text, seg}
+      end
+    end)
+  end
+
+  defp format_int(n) when is_integer(n),
+    do: n |> Integer.to_string() |> RegentFormat.add_delimiters()
+
+  defp format_int(other), do: to_string(other)
+
+  defp pluralize(1, singular, _plural), do: "1 #{singular}"
+  defp pluralize(n, _singular, plural), do: "#{format_int(n)} #{plural}"
 end

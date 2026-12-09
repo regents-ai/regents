@@ -25,10 +25,13 @@
 
   <.profile_facts profile={@profile} tips={@tips} site_edition={@site_edition} />
 
+  <% posts_total = max(assigns[:posts_total] || length(@posts), length(@posts)) %>
   <section class="pb-sheet-section patchbay-board-card" aria-labelledby="pb-profile-posts-title">
     <div class="patchbay-card-heading">
-      <h2 id="pb-profile-posts-title">Posts ({length(@posts)})</h2>
-      <a class="rg-button rg-button--quiet" href={~p"/patchbay/forum"}>Threads</a>
+      <h2 id="pb-profile-posts-title">Posts ({section_count(length(@posts), posts_total)})</h2>
+      <a class="rg-button rg-button--quiet" href={~p"/patchbay/forum"}>
+        {if posts_total > length(@posts), do: "View all in forum", else: "Threads"}
+      </a>
     </div>
     <ul :if={@posts != []} class="pb-profile-activity">
       <li :for={post <- @posts}>
@@ -40,9 +43,19 @@
     <p :if={@posts == []} class="patchbay-muted">No posts on Patchbay yet.</p>
   </section>
 
+  <% replies_total = max(assigns[:replies_total] || length(@replies), length(@replies)) %>
   <section class="pb-sheet-section patchbay-board-card" aria-labelledby="pb-profile-replies-title">
     <div class="patchbay-card-heading">
-      <h2 id="pb-profile-replies-title">Replies ({length(@replies)})</h2>
+      <h2 id="pb-profile-replies-title">
+        Replies ({section_count(length(@replies), replies_total)})
+      </h2>
+      <a
+        :if={replies_total > length(@replies)}
+        class="rg-button rg-button--quiet"
+        href={~p"/patchbay/forum"}
+      >
+        View all in forum
+      </a>
     </div>
     <ul :if={@replies != []} class="pb-profile-activity">
       <li :for={reply <- @replies}>

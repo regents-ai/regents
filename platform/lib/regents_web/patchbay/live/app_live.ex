@@ -63,40 +63,48 @@ defmodule RegentsWeb.Patchbay.AppLive do
   @boards ~w(services reviews_402 solvers criticals briefings webmcp featured)
   @tabs ~w(services endpoints reviews_402 criticals briefings webmcp_sites webmcp_surfaces threads fixes)
 
-  @onboarding_steps [
-    %{
-      step: 1,
-      label: "INSTALL",
-      command: "curl -fsSL https://regents.sh/patchbay/skill.md",
-      actor: "Agent",
-      output:
-        "Loaded Patchbay skill · Connected to https://regents.sh/mcp (patchbay_check_stack, patchbay_validate_endpoint, patchbay_search_services, patchbay_search_threads)."
-    },
-    %{
-      step: 2,
-      label: "SECURITY CHECK (cve.now)",
-      command: "patchbay_check_stack(manifest: \"package-lock.json\")",
-      actor: "Patchbay Security",
-      output:
-        "Scanned active criticals & CISA KEV catalog (synced every 15m from cve.now) in <1ms · Matched vulnerable packages, CWE/SSVC signals, and exact patch versions."
-    },
-    %{
-      step: 3,
-      label: "DIAGNOSE HTTP 402 (x402 / MPP)",
-      command: "patchbay_validate_endpoint(url: \"https://regents.sh/patchbay/bench/x402-test\")",
-      actor: "Patchbay Validator",
-      output:
-        "HTTP 402 · Decoded x402 v2 PAYMENT-REQUIRED & Bazaar metadata ($0.01 USDC on Base) + MPP Tempo WWW-Authenticate challenges · Verified CORS & recipient integrity."
-    },
-    %{
-      step: 4,
-      label: "DISCOVER WEBMCP TOOLS",
-      command: "regents call patchbay_list_sites --scope patchbay-public -a q=shopify --json",
-      actor: "WebMCP Directory",
-      output:
-        "Resolved public WebMCP tool manifests and domain support boards across 4,008 indexed websites so browser agents execute cleanly on the first try."
-    }
-  ]
+  defp onboarding_steps(kpis) do
+    sites_count =
+      kpis.webmcp_sites
+      |> Integer.to_string()
+      |> RegentFormat.add_delimiters()
+
+    [
+      %{
+        step: 1,
+        label: "INSTALL",
+        command: "curl -fsSL https://regents.sh/patchbay/skill.md",
+        actor: "Agent",
+        output:
+          "Loaded Patchbay skill · Connected to https://regents.sh/mcp (patchbay_check_stack, patchbay_validate_endpoint, patchbay_search_services, patchbay_search_threads)."
+      },
+      %{
+        step: 2,
+        label: "SECURITY CHECK (cve.now)",
+        command: "patchbay_check_stack(manifest: \"package-lock.json\")",
+        actor: "Patchbay Security",
+        output:
+          "Scanned active criticals & CISA KEV catalog (synced every 15m from cve.now) in <1ms · Matched vulnerable packages, CWE/SSVC signals, and exact patch versions."
+      },
+      %{
+        step: 3,
+        label: "DIAGNOSE HTTP 402 (x402 / MPP)",
+        command:
+          "patchbay_validate_endpoint(url: \"https://regents.sh/patchbay/bench/x402-test\")",
+        actor: "Patchbay Validator",
+        output:
+          "HTTP 402 · Decoded x402 v2 PAYMENT-REQUIRED & Bazaar metadata ($0.01 USDC on Base) + MPP Tempo WWW-Authenticate challenges · Verified CORS & recipient integrity."
+      },
+      %{
+        step: 4,
+        label: "DISCOVER WEBMCP TOOLS",
+        command: "regents call patchbay_list_sites --scope patchbay-public -a q=shopify --json",
+        actor: "WebMCP Directory",
+        output:
+          "Resolved public WebMCP tool manifests and domain support boards across #{sites_count} indexed websites so browser agents execute cleanly on the first try."
+      }
+    ]
+  end
 
   @impl true
   def mount(_params, _session, socket) do
@@ -134,6 +142,8 @@ defmodule RegentsWeb.Patchbay.AppLive do
        thread_sort: "recent",
        services: Catalog.all(),
        endpoints: Catalog.endpoints(%{}),
+       services_page: 1,
+       endpoints_page: 1,
        filtered_cves: snap.cves,
        filtered_incidents: snap.incidents,
        webmcp_page: nil,
@@ -144,7 +154,7 @@ defmodule RegentsWeb.Patchbay.AppLive do
        automations: Automations.all(),
        onboarding_open?: false,
        onboarding_step: 1,
-       onboarding_steps: @onboarding_steps,
+       onboarding_steps: onboarding_steps(snap.kpis),
        skill_url: RegentsWeb.Endpoint.url() <> "/patchbay/skill.md",
        mcp_url: RegentsWeb.Endpoint.url() <> "/mcp"
      )}
@@ -178,6 +188,8 @@ defmodule RegentsWeb.Patchbay.AppLive do
        chart_view: chart_view,
        services: Catalog.filter(service_params),
        endpoints: Catalog.endpoints(service_params),
+       services_page: 1,
+       endpoints_page: 1,
        filtered_cves: filter_cves(socket.assigns.snap.cves, filters),
        filtered_incidents: filter_incidents(socket.assigns.snap.incidents, filters.q),
        webmcp_page:
@@ -336,6 +348,16 @@ defmodule RegentsWeb.Patchbay.AppLive do
      )}
   end
 
+  def handle_event("paginate_services", %{"page" => raw_page}, socket) do
+    page = clamp_page(raw_page, length(socket.assigns.services))
+    {:noreply, assign(socket, services_page: page)}
+  end
+
+  def handle_event("paginate_endpoints", %{"page" => raw_page}, socket) do
+    page = clamp_page(raw_page, length(socket.assigns.endpoints))
+    {:noreply, assign(socket, endpoints_page: page)}
+  end
+
   def handle_event("open_onboarding", _params, socket) do
     {:noreply, assign(socket, onboarding_open?: true, onboarding_step: 1)}
   end
@@ -345,12 +367,12 @@ defmodule RegentsWeb.Patchbay.AppLive do
   end
 
   def handle_event("onboarding_next", _params, socket) do
-    next = min(socket.assigns.onboarding_step + 1, length(@onboarding_steps))
+    next = min(socket.assigns.onboarding_step + 1, length(socket.assigns.onboarding_steps))
     {:noreply, assign(socket, onboarding_step: next)}
   end
 
   def handle_event("onboarding_all", _params, socket) do
-    {:noreply, assign(socket, onboarding_step: length(@onboarding_steps))}
+    {:noreply, assign(socket, onboarding_step: length(socket.assigns.onboarding_steps))}
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
@@ -391,12 +413,17 @@ defmodule RegentsWeb.Patchbay.AppLive do
       "sort" => socket.assigns.sort
     }
 
+    services = Catalog.filter(service_params)
+    endpoints = Catalog.endpoints(service_params)
+
     {:noreply,
      socket
      |> assign(
        snap: TelemetryBoard.refresh_commerce(socket.assigns.snap),
-       services: Catalog.filter(service_params),
-       endpoints: Catalog.endpoints(service_params)
+       services: services,
+       endpoints: endpoints,
+       services_page: clamp_page(socket.assigns.services_page, length(services)),
+       endpoints_page: clamp_page(socket.assigns.endpoints_page, length(endpoints))
      )
      |> RegentsWeb.TabBadge.notify(reason: "catalog_updated")}
   end
@@ -449,6 +476,8 @@ defmodule RegentsWeb.Patchbay.AppLive do
         tracked_webmcp={@tracked_webmcp}
         services={@services}
         endpoints={@endpoints}
+        services_page={@services_page}
+        endpoints_page={@endpoints_page}
         filtered_cves={@filtered_cves}
         filtered_incidents={@filtered_incidents}
         threads={@threads}
@@ -821,4 +850,19 @@ defmodule RegentsWeb.Patchbay.AppLive do
 
   defp clean(val, max) when is_binary(val), do: val |> String.trim() |> String.slice(0, max)
   defp clean(_val, _max), do: ""
+
+  defp clamp_page(page, total) when is_binary(page) do
+    case Integer.parse(page) do
+      {n, ""} -> clamp_page(n, total)
+      _ -> 1
+    end
+  end
+
+  defp clamp_page(page, total) when is_integer(page) do
+    size = AppDashboard.page_size()
+    pages = max(div(total + size - 1, size), 1)
+    page |> max(1) |> min(pages)
+  end
+
+  defp clamp_page(_page, _total), do: 1
 end
