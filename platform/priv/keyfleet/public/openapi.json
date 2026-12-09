@@ -2201,6 +2201,329 @@
         ]
       }
     },
+    "/api/v1/keyfleet/agent/personal-fleets/{fleet_id}": {
+      "patch": {
+        "x-pairing-required": true,
+        "operationId": "updatePersonalFleet",
+        "description": "Updates a private Personal Fleet's name, description, or workspace ui_mode.",
+        "security": [
+          {
+            "siwaReceipt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 80
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 240
+                  },
+                  "ui_mode": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "developer"
+                    ],
+                    "maxLength": 16
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Personal Fleet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "personal_fleet"
+                  ],
+                  "properties": {
+                    "personal_fleet": {
+                      "$ref": "#/components/schemas/PersonalFleetSummary"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AgentUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AgentNotPaired"
+          },
+          "404": {
+            "$ref": "#/components/responses/AgentFleetNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "default": {
+            "$ref": "#/components/responses/SignInRefusal"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FleetId"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaReceipt"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaKeyId"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaTimestamp"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentWallet"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentChainId"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignatureInput"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignature"
+          },
+          {
+            "$ref": "#/components/parameters/ContentDigest"
+          }
+        ]
+      }
+    },
+    "/api/v1/keyfleet/agent/personal-fleets/{fleet_id}/roster": {
+      "get": {
+        "x-pairing-required": true,
+        "operationId": "showPersonalFleetRoster",
+        "description": "Reads the SIWA-paired agent roster and surface/activity summary for one private Personal Fleet.",
+        "security": [
+          {
+            "siwaReceipt": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SIWA-paired agent roster for the Personal Fleet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "fleet_id",
+                    "summary",
+                    "agents"
+                  ],
+                  "properties": {
+                    "fleet_id": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "object"
+                    },
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AgentUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AgentNotPaired"
+          },
+          "404": {
+            "$ref": "#/components/responses/AgentFleetNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "default": {
+            "$ref": "#/components/responses/SignInRefusal"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FleetId"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaReceipt"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaKeyId"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaTimestamp"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentWallet"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentChainId"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignatureInput"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignature"
+          }
+        ]
+      }
+    },
+    "/api/v1/keyfleet/agent/personal-fleets/{fleet_id}/roster/tag": {
+      "post": {
+        "x-pairing-required": true,
+        "operationId": "tagPersonalFleetAgent",
+        "description": "Tags a SIWA-paired agent inside a private Personal Fleet with its connection surface, runtime_label, role_group, capabilities, paused state, or notes.",
+        "security": [
+          {
+            "siwaReceipt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "agent_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "agent_id": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "cli",
+                      "desktop",
+                      "cloud",
+                      "messaging",
+                      "phone_email",
+                      "other"
+                    ],
+                    "maxLength": 24
+                  },
+                  "runtime_label": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "role_group": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "capabilities": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "paused": {
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 240
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated fleet agent assignment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "fleet_id",
+                    "assignment"
+                  ],
+                  "properties": {
+                    "fleet_id": {
+                      "type": "string"
+                    },
+                    "assignment": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AgentUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AgentNotPaired"
+          },
+          "404": {
+            "$ref": "#/components/responses/AgentFleetNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "default": {
+            "$ref": "#/components/responses/SignInRefusal"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FleetId"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaReceipt"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaKeyId"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaTimestamp"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentWallet"
+          },
+          {
+            "$ref": "#/components/parameters/SiwaAgentChainId"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignatureInput"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignature"
+          },
+          {
+            "$ref": "#/components/parameters/ContentDigest"
+          }
+        ]
+      }
+    },
     "/api/v1/keyfleet/agent/fleets/{fleet_id}/seasons/leaderboard/read": {
       "post": {
         "operationId": "showSeasonsLeaderboard",

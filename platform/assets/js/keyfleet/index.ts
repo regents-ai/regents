@@ -18,6 +18,7 @@ import {KeyfleetMotionTick, MotionList, MotionStamp} from "../hooks/motion/momen
 import {watchInput} from "../hooks/motion/shared"
 import {RoomPosts} from "./hooks/room_posts"
 import {RoomThread} from "./hooks/room_thread"
+import {KeyfleetRosterKeys} from "./hooks/roster_keys"
 import {ScheduleCard} from "./hooks/schedule_card"
 import {ScrollRow} from "./hooks/scroll_row"
 import {KeyfleetToast} from "./hooks/toast"
@@ -37,6 +38,7 @@ export const keyfleetHooks = {
   KeyfleetHoldConfirm,
   KeyfleetMotionList: MotionList,
   KeyfleetMotionTick,
+  KeyfleetRosterKeys,
   KeyfleetToast,
   KeyfleetTour: Tour,
   KeyMap,

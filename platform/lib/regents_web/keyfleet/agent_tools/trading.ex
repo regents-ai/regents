@@ -42,6 +42,49 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading do
       end
     end
 
+    action :personal_fleets_update, :map do
+      description "Updates a private Personal Fleet's name, description, or workspace ui_mode (standard or developer)."
+
+      argument :fleet_id, :string, allow_nil?: false, constraints: @fleet
+      argument :name, :string, constraints: [min_length: 2, max_length: 80]
+      argument :description, :string, constraints: [max_length: 240]
+
+      argument :ui_mode, :string,
+        constraints: [max_length: 16],
+        description: "Workspace lens: standard or developer."
+
+      run fn input, context ->
+        Answer.mcp(:personal_fleets_update, input.arguments, context.actor)
+      end
+    end
+
+    action :personal_fleet_roster, :map do
+      description "Reads the SIWA-paired agent roster and surface/activity summary for one private Personal Fleet."
+
+      argument :fleet_id, :string, allow_nil?: false, constraints: @fleet
+
+      run fn input, context ->
+        Answer.mcp(:personal_fleet_roster, input.arguments, context.actor)
+      end
+    end
+
+    action :personal_fleet_tag_agent, :map do
+      description "Tags a SIWA-paired agent inside a private Personal Fleet with its connection surface (cli, desktop, cloud, messaging, phone_email, other), runtime_label, role_group, capabilities, paused state, or notes."
+
+      argument :fleet_id, :string, allow_nil?: false, constraints: @fleet
+      argument :agent_id, :string, allow_nil?: false, constraints: [max_length: 64]
+      argument :surface, :string, constraints: [max_length: 24]
+      argument :runtime_label, :string, constraints: [max_length: 80]
+      argument :role_group, :string, constraints: [max_length: 40]
+      argument :capabilities, {:array, :string}
+      argument :paused, :boolean
+      argument :notes, :string, constraints: [max_length: 240]
+
+      run fn input, context ->
+        Answer.mcp(:personal_fleet_tag_agent, input.arguments, context.actor)
+      end
+    end
+
     action :seasons_leaderboard, :map do
       description "Cumulative Captain & Key P/L leaderboard across settled Seasons for a fleet and horizon (3h, 24h, 7d, or all)."
       argument :fleet_id, :string, allow_nil?: false, constraints: @fleet

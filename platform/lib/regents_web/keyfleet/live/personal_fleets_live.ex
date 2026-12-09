@@ -11,6 +11,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   """
   use RegentsWeb, :live_view
 
+  alias RegentAgents.{PairedAgent, Person}
   alias Regents.Account.Actors.Human
 
   alias Regents.Keyfleet.{
@@ -19,15 +20,17 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     Influencer,
     InfluencerCurve,
     Notebooks,
+    Onboarding,
     SkillPacks,
     YukonScoreboard,
     YukonSprint
   }
 
   alias Regents.Keyfleet.Fleets.Changes.BuildPersonalFleet
-  alias Regents.Keyfleet.Fleets.{Quotas, Validations.PersonalFleetLimit}
+  alias Regents.Keyfleet.Fleets.{OnboardingPass, Quotas, Validations.PersonalFleetLimit}
   alias RegentsWeb.Account.{Identity, PairingBox}
   alias RegentsWeb.Components.AgentReturnKit
+  alias RegentsWeb.Keyfleet.Components.FleetRoster
   alias RegentsWeb.Keyfleet.Components.YukonScoreboard, as: YukonScoreboardPanel
   alias RegentsWeb.Keyfleet.{PublicDocuments, ShellLive}
 
@@ -61,6 +64,16 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         account: account,
         fleets: [],
         paired_agents: [],
+        roster: [],
+        roster_state: FleetRoster.initial_state(),
+        create_flow_open: false,
+        assembly_fleet_id: nil,
+        assembly_pass: nil,
+        assembly_pass_record: nil,
+        assembly_transport: :auto,
+        assembly_max_uses: OnboardingPass.default_max_uses(),
+        assembly_show_code: false,
+        assembly_baseline_ids: MapSet.new(),
         playbook_fleet_id: nil,
         seeded_sprints: %{},
         seeding_fleet_id: nil,
@@ -80,6 +93,339 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   end
 
   @impl true
+  def handle_event("open_create_flow", _params, socket) do
+    {:noreply, assign(socket, create_flow_open: true, form_error: nil)}
+  end
+
+  def handle_event("quick_create_fleet", _params, socket) do
+    actor = ShellLive.human_actor(socket)
+
+    if is_nil(actor) do
+      {:noreply, assign(socket, form_error: "Sign in to create a Personal Fleet.")}
+    else
+      name = next_personal_fleet_name(socket.assigns.fleets)
+
+      case Fleets.create_personal_fleet(%{name: name, ui_mode: :standard}, actor: actor) do
+        {:ok, fleet} ->
+          socket =
+            socket
+            |> load_fleets()
+            |> start_assembly_for_fleet(fleet, OnboardingPass.default_max_uses())
+            |> assign(
+              create_flow_open: false,
+              playbook_fleet_id: fleet.id,
+              form_error: nil,
+              status_notice:
+                "Created #{fleet.name}. Copy the prompt below into your main agent to enroll all of your local agents."
+            )
+
+          {:noreply, socket}
+
+        {:error, error} ->
+          {:noreply, assign(socket, form_error: format_ash_error(error), status_notice: nil)}
+      end
+    end
+  end
+
+  def handle_event("open_assembly", %{"id" => fleet_id}, socket) do
+    actor = ShellLive.human_actor(socket)
+
+    case Enum.find(socket.assigns.fleets, &(&1.id == fleet_id)) ||
+           fetch_owned_fleet(fleet_id, actor) do
+      nil ->
+        {:noreply, assign(socket, form_error: "That personal fleet could not be found.")}
+
+      fleet ->
+        {:noreply,
+         socket
+         |> start_assembly_for_fleet(fleet, socket.assigns.assembly_max_uses)
+         |> assign(form_error: nil)}
+    end
+  end
+
+  def handle_event("close_assembly", _params, socket) do
+    {:noreply,
+     assign(socket,
+       assembly_fleet_id: nil,
+       assembly_pass: nil,
+       assembly_pass_record: nil,
+       assembly_show_code: false
+     )}
+  end
+
+  def handle_event("assembly_set_transport", %{"transport" => transport}, socket) do
+    parsed =
+      case transport do
+        "cli" -> :cli
+        "mcp" -> :mcp
+        "webmcp" -> :webmcp
+        _ -> :auto
+      end
+
+    {:noreply, assign(socket, :assembly_transport, parsed)}
+  end
+
+  def handle_event("assembly_set_capacity", %{"max_uses" => raw}, socket) do
+    max_uses =
+      case Integer.parse(to_string(raw)) do
+        {val, ""} when val in [10, 25, 50, 100] -> val
+        _ -> OnboardingPass.default_max_uses()
+      end
+
+    case assembly_fleet(socket.assigns) do
+      nil ->
+        {:noreply, assign(socket, :assembly_max_uses, max_uses)}
+
+      fleet ->
+        {:noreply,
+         socket
+         |> assign(:assembly_max_uses, max_uses)
+         |> issue_fresh_assembly_pass(fleet, max_uses)}
+    end
+  end
+
+  def handle_event("assembly_new_pass", _params, socket) do
+    case assembly_fleet(socket.assigns) do
+      nil ->
+        {:noreply, socket}
+
+      fleet ->
+        {:noreply, issue_fresh_assembly_pass(socket, fleet, socket.assigns.assembly_max_uses)}
+    end
+  end
+
+  def handle_event("assembly_revoke_pass", _params, socket) do
+    actor = ShellLive.human_actor(socket)
+    pass_record = socket.assigns.assembly_pass_record
+
+    with %Human{} <- actor,
+         %OnboardingPass{} <- pass_record,
+         {:ok, revoked} <- Fleets.revoke_onboarding_pass(pass_record, actor: actor) do
+      {:noreply,
+       assign(socket,
+         assembly_pass_record: revoked,
+         assembly_pass: nil,
+         assembly_show_code: false,
+         status_notice: "Onboarding pass revoked. Existing paired agents remain connected.",
+         form_error: nil
+       )}
+    else
+      _error ->
+        {:noreply, assign(socket, form_error: "Could not revoke the onboarding pass right now.")}
+    end
+  end
+
+  def handle_event("assembly_toggle_code", _params, socket) do
+    {:noreply, assign(socket, :assembly_show_code, not socket.assigns.assembly_show_code)}
+  end
+
+  def handle_event("roster_search", %{"q" => q}, socket) do
+    {:noreply, update_roster_state(socket, %{search: to_string(q)})}
+  end
+
+  def handle_event("roster_filter_surface", %{"surface" => surface}, socket) do
+    {:noreply, update_roster_state(socket, %{surface: surface, attention_only: false})}
+  end
+
+  def handle_event("roster_toggle_attention", _params, socket) do
+    current = socket.assigns.roster_state.attention_only
+    {:noreply, update_roster_state(socket, %{attention_only: not current})}
+  end
+
+  def handle_event("roster_clear_filters", _params, socket) do
+    {:noreply, update_roster_state(socket, %{search: "", surface: "all", attention_only: false})}
+  end
+
+  def handle_event("roster_group_by", %{"group_by" => group_by}, socket) do
+    {:noreply, update_roster_state(socket, %{group_by: group_by, collapsed_groups: MapSet.new()})}
+  end
+
+  def handle_event("roster_set_view", %{"view" => view}, socket) do
+    {:noreply, update_roster_state(socket, %{view: view})}
+  end
+
+  def handle_event("roster_toggle_group", %{"group" => group}, socket) do
+    collapsed = socket.assigns.roster_state.collapsed_groups
+
+    next =
+      if MapSet.member?(collapsed, group),
+        do: MapSet.delete(collapsed, group),
+        else: MapSet.put(collapsed, group)
+
+    {:noreply, update_roster_state(socket, %{collapsed_groups: next})}
+  end
+
+  def handle_event("roster_toggle_select", %{"id" => id}, socket) do
+    selected = socket.assigns.roster_state.selected_ids
+
+    next =
+      if MapSet.member?(selected, id),
+        do: MapSet.delete(selected, id),
+        else: MapSet.put(selected, id)
+
+    {:noreply, update_roster_state(socket, %{selected_ids: next})}
+  end
+
+  def handle_event("roster_toggle_select_all", _params, socket) do
+    visible =
+      socket.assigns
+      |> resolved_roster()
+      |> FleetRoster.filter_roster(socket.assigns.roster_state)
+      |> MapSet.new(& &1.id)
+
+    selected = socket.assigns.roster_state.selected_ids
+
+    next =
+      if visible != MapSet.new() and MapSet.subset?(visible, selected),
+        do: MapSet.difference(selected, visible),
+        else: MapSet.union(selected, visible)
+
+    {:noreply, update_roster_state(socket, %{selected_ids: next})}
+  end
+
+  def handle_event("roster_clear_selection", _params, socket) do
+    {:noreply, update_roster_state(socket, %{selected_ids: MapSet.new()})}
+  end
+
+  def handle_event("roster_inspect", %{"id" => id}, socket) do
+    {:noreply, update_roster_state(socket, %{inspecting_id: id})}
+  end
+
+  def handle_event("roster_close_inspector", _params, socket) do
+    {:noreply, update_roster_state(socket, %{inspecting_id: nil})}
+  end
+
+  def handle_event("roster_save_inspector", %{"agent" => params}, socket) do
+    actor = ShellLive.human_actor(socket)
+    agent_id = params["id"]
+    fleet_id = primary_fleet_id(socket.assigns)
+
+    with %Human{} <- actor,
+         true <- is_binary(agent_id),
+         :ok <- maybe_rename_paired_agent(socket.assigns.account, agent_id, params["name"]),
+         :ok <- maybe_tag_agent_in_fleet(actor, fleet_id, agent_id, params) do
+      {:noreply,
+       socket
+       |> load_paired_agents()
+       |> assign(status_notice: "Saved changes to agent.", form_error: nil)}
+    else
+      {:error, msg} when is_binary(msg) ->
+        {:noreply, assign(socket, form_error: msg, status_notice: nil)}
+
+      _other ->
+        {:noreply, assign(socket, form_error: "Could not save agent changes.", status_notice: nil)}
+    end
+  end
+
+  def handle_event("roster_toggle_pause", %{"id" => agent_id}, socket) do
+    actor = ShellLive.human_actor(socket)
+    fleet_id = primary_fleet_id(socket.assigns)
+    current = Enum.find(resolved_roster(socket.assigns), &(&1.id == agent_id))
+    next_paused = not (current != nil and current.paused == true)
+
+    with %Human{} <- actor,
+         true <- is_binary(fleet_id),
+         {:ok, _assignment} <-
+           Onboarding.tag_agent(actor, fleet_id, agent_id, %{paused: next_paused}) do
+      verb = if next_paused, do: "Paused", else: "Resumed"
+
+      {:noreply,
+       socket
+       |> load_paired_agents()
+       |> assign(status_notice: "#{verb} agent in this fleet.", form_error: nil)}
+    else
+      _other ->
+        {:noreply,
+         assign(socket,
+           form_error: "Create a Personal Fleet first to pause or tag agents inside it."
+         )}
+    end
+  end
+
+  def handle_event("roster_unpair_agent", %{"id" => agent_id}, socket) do
+    case unpair_owned_agent(socket.assigns.account, agent_id) do
+      {:ok, name} ->
+        selected = MapSet.delete(socket.assigns.roster_state.selected_ids, agent_id)
+
+        {:noreply,
+         socket
+         |> update_roster_state(%{inspecting_id: nil, selected_ids: selected})
+         |> load_paired_agents()
+         |> assign(
+           status_notice: "#{name} was unpaired. It will need a new pass or code to join again.",
+           form_error: nil
+         )}
+
+      {:error, msg} ->
+        {:noreply, assign(socket, form_error: msg, status_notice: nil)}
+    end
+  end
+
+  def handle_event("roster_bulk_role", %{"role_group" => role_group}, socket) do
+    actor = ShellLive.human_actor(socket)
+    fleet_id = primary_fleet_id(socket.assigns)
+    ids = MapSet.to_list(socket.assigns.roster_state.selected_ids)
+
+    if is_struct(actor, Human) and is_binary(fleet_id) and ids != [] do
+      updated =
+        Enum.count(ids, fn id ->
+          match?({:ok, _}, Onboarding.tag_agent(actor, fleet_id, id, %{role_group: role_group}))
+        end)
+
+      {:noreply,
+       socket
+       |> update_roster_state(%{selected_ids: MapSet.new(), bulk_role: role_group})
+       |> load_paired_agents()
+       |> assign(
+         status_notice: "Assigned #{updated} agent(s) to #{role_group}.",
+         form_error: nil
+       )}
+    else
+      {:noreply,
+       assign(socket, form_error: "Create a Personal Fleet and select at least one agent first.")}
+    end
+  end
+
+  def handle_event("roster_bulk_pause", %{"paused" => paused_str}, socket) do
+    actor = ShellLive.human_actor(socket)
+    fleet_id = primary_fleet_id(socket.assigns)
+    paused = paused_str == "true"
+    ids = MapSet.to_list(socket.assigns.roster_state.selected_ids)
+
+    if is_struct(actor, Human) and is_binary(fleet_id) and ids != [] do
+      updated =
+        Enum.count(ids, fn id ->
+          match?({:ok, _}, Onboarding.tag_agent(actor, fleet_id, id, %{paused: paused}))
+        end)
+
+      verb = if paused, do: "Paused", else: "Resumed"
+
+      {:noreply,
+       socket
+       |> update_roster_state(%{selected_ids: MapSet.new()})
+       |> load_paired_agents()
+       |> assign(status_notice: "#{verb} #{updated} agent(s).", form_error: nil)}
+    else
+      {:noreply,
+       assign(socket, form_error: "Create a Personal Fleet and select at least one agent first.")}
+    end
+  end
+
+  def handle_event("roster_bulk_unpair", _params, socket) do
+    ids = MapSet.to_list(socket.assigns.roster_state.selected_ids)
+
+    removed =
+      Enum.count(ids, fn id ->
+        match?({:ok, _}, unpair_owned_agent(socket.assigns.account, id))
+      end)
+
+    {:noreply,
+     socket
+     |> update_roster_state(%{selected_ids: MapSet.new(), inspecting_id: nil})
+     |> load_paired_agents()
+     |> assign(status_notice: "Unpaired #{removed} agent(s).", form_error: nil)}
+  end
+
   def handle_event("create_fleet", %{"fleet" => params}, socket) do
     actor = ShellLive.human_actor(socket)
 
@@ -103,9 +449,11 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
             form_ui_mode: "standard",
             form_error: nil,
             playbook_fleet_id: fleet.id,
+            create_flow_open: false,
             status_notice: "Created private personal fleet #{fleet.name}."
           )
           |> load_fleets()
+          |> start_assembly_for_fleet(fleet, socket.assigns.assembly_max_uses)
 
         {:noreply, socket}
 
@@ -232,12 +580,15 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
       {:noreply,
        socket
        |> load_fleets()
+       |> load_paired_agents()
+       |> refresh_assembly_pass()
        |> RegentsWeb.TabBadge.notify(reason: "personal_fleets_changed")}
 
   def handle_info(:agents_changed, socket) do
     socket =
       socket
       |> load_paired_agents()
+      |> refresh_assembly_pass()
       |> RegentsWeb.TabBadge.notify(reason: "agents_changed")
 
     if connected?(socket) && socket.assigns[:account] && socket.assigns[:session_lease] do
@@ -386,6 +737,8 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
   defp format_inner_ash_error(_other), do: nil
 
   defp load_paired_agents(socket) do
+    actor = ShellLive.human_actor(socket)
+
     agents =
       case socket.assigns[:account] do
         %{privy_user_id: privy_id} when is_binary(privy_id) and privy_id != "" ->
@@ -395,8 +748,176 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
           []
       end
 
-    assign(socket, :paired_agents, agents)
+    owner_id = actor && actor.human_account_id
+    fleet_id = primary_fleet_id(socket.assigns)
+    roster = Onboarding.enrich_paired_agents(agents, owner_id, fleet_id)
+
+    assign(socket, paired_agents: agents, roster: roster)
   end
+
+  defp update_roster_state(socket, changes) do
+    current = Map.get(socket.assigns, :roster_state) || FleetRoster.initial_state()
+    assign(socket, :roster_state, Map.merge(current, changes))
+  end
+
+  defp next_personal_fleet_name(fleets) do
+    existing = MapSet.new(fleets, &String.downcase(String.trim(&1.name || "")))
+
+    Enum.find(
+      ["Personal Fleet", "Personal Fleet 2", "Personal Fleet 3"],
+      "Personal Fleet",
+      fn candidate -> not MapSet.member?(existing, String.downcase(candidate)) end
+    )
+  end
+
+  defp fetch_owned_fleet(fleet_id, %Human{} = actor) when is_binary(fleet_id) do
+    case Fleets.get_fleet(fleet_id, actor: actor) do
+      {:ok, fleet} -> fleet
+      _ -> nil
+    end
+  end
+
+  defp fetch_owned_fleet(_fleet_id, _actor), do: nil
+
+  defp start_assembly_for_fleet(socket, fleet, max_uses) do
+    baseline = MapSet.new(socket.assigns.paired_agents || [], & &1.id)
+
+    socket
+    |> assign(
+      assembly_fleet_id: fleet.id,
+      assembly_show_code: false,
+      assembly_baseline_ids: baseline
+    )
+    |> issue_fresh_assembly_pass(fleet, max_uses)
+  end
+
+  defp issue_fresh_assembly_pass(socket, fleet, max_uses) do
+    actor = ShellLive.human_actor(socket)
+
+    case Fleets.issue_onboarding_pass(%{fleet_id: fleet.id, max_uses: max_uses}, actor: actor) do
+      {:ok, %OnboardingPass.Issued{pass: pass} = issued} ->
+        assign(socket,
+          assembly_fleet_id: fleet.id,
+          assembly_pass: issued,
+          assembly_pass_record: pass,
+          assembly_show_code: false
+        )
+
+      {:error, error} ->
+        assign(socket,
+          assembly_fleet_id: fleet.id,
+          assembly_pass: nil,
+          assembly_pass_record: nil,
+          form_error: format_ash_error(error)
+        )
+    end
+  end
+
+  defp refresh_assembly_pass(%{assigns: %{assembly_pass_record: %OnboardingPass{id: id}}} = socket) do
+    actor = ShellLive.human_actor(socket)
+
+    case actor && Fleets.get_onboarding_pass(id, actor: actor) do
+      {:ok, %OnboardingPass{} = fresh} ->
+        issued =
+          case socket.assigns[:assembly_pass] do
+            %OnboardingPass.Issued{code: code} -> %OnboardingPass.Issued{pass: fresh, code: code}
+            other -> other
+          end
+
+        assign(socket, assembly_pass_record: fresh, assembly_pass: issued)
+
+      _other ->
+        socket
+    end
+  end
+
+  defp refresh_assembly_pass(socket), do: socket
+
+  defp assembly_fleet(assigns) do
+    case Map.get(assigns, :assembly_fleet_id) do
+      id when is_binary(id) and id != "" ->
+        Enum.find(Map.get(assigns, :fleets, []), &(&1.id == id))
+
+      _ ->
+        nil
+    end
+  end
+
+  defp primary_fleet_id(assigns) do
+    Map.get(assigns, :assembly_fleet_id) ||
+      Map.get(assigns, :playbook_fleet_id) ||
+      case Map.get(assigns, :fleets, []) do
+        [%{id: id} | _] -> id
+        _ -> nil
+      end
+  end
+
+  defp resolved_roster(assigns) do
+    case Map.get(assigns, :roster) do
+      [_ | _] = list ->
+        list
+
+      _ ->
+        paired = Map.get(assigns, :paired_agents, [])
+        actor = ShellLive.human_actor(%{assigns: assigns})
+        Onboarding.enrich_paired_agents(paired, actor && actor.human_account_id, primary_fleet_id(assigns))
+    end
+  end
+
+  defp maybe_rename_paired_agent(%{privy_user_id: privy_id}, agent_id, new_name)
+       when is_binary(privy_id) and is_binary(new_name) do
+    person = %Person{privy_user_id: privy_id}
+
+    with {:ok, uuid} <- Ecto.UUID.cast(agent_id),
+         {:ok, %PairedAgent{} = agent} <- RegentAgents.get_my_agent(uuid, actor: person) do
+      apply_agent_rename(agent, String.trim(new_name), person)
+    else
+      _other -> {:error, "That paired agent could not be found."}
+    end
+  end
+
+  defp maybe_rename_paired_agent(_account, _agent_id, _new_name), do: :ok
+
+  defp apply_agent_rename(_agent, "", _person), do: :ok
+  defp apply_agent_rename(%PairedAgent{name: same}, same, _person), do: :ok
+
+  defp apply_agent_rename(agent, trimmed, person) do
+    case RegentAgents.rename_agent(agent, trimmed, actor: person) do
+      {:ok, _renamed} -> :ok
+      {:error, _err} -> {:error, "That name can't be used. Use 1 to 80 visible characters."}
+    end
+  end
+
+  defp maybe_tag_agent_in_fleet(_actor, nil, _agent_id, _params), do: :ok
+
+  defp maybe_tag_agent_in_fleet(actor, fleet_id, agent_id, params) do
+    attrs = %{
+      runtime_label: params["runtime_label"],
+      surface: params["surface"],
+      role_group: params["role_group"],
+      notes: params["notes"]
+    }
+
+    case Onboarding.tag_agent(actor, fleet_id, agent_id, attrs) do
+      {:ok, _assignment} -> :ok
+      {:error, _reason} -> {:error, "Could not update fleet metadata for this agent."}
+    end
+  end
+
+  defp unpair_owned_agent(%{privy_user_id: privy_id}, agent_id)
+       when is_binary(privy_id) and is_binary(agent_id) do
+    person = %Person{privy_user_id: privy_id}
+
+    with {:ok, uuid} <- Ecto.UUID.cast(agent_id),
+         {:ok, %PairedAgent{} = agent} <- RegentAgents.get_my_agent(uuid, actor: person),
+         :ok <- RegentAgents.unpair_agent(agent, actor: person) do
+      {:ok, agent.name}
+    else
+      _other -> {:error, "This agent is no longer paired with your account."}
+    end
+  end
+
+  defp unpair_owned_agent(_account, _agent_id), do: {:error, "Sign in to manage paired agents."}
 
   defp fetch_paired_agents(privy_id) do
     if Regents.Runtime.repo_started?() do
@@ -528,16 +1049,17 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     end
   end
 
-  defp agent_wallet(agent) do
-    Map.get(agent, :wallet) || Map.get(agent, :wallet_address)
-  end
+  defp format_pass_expiry(%OnboardingPass{revoked_at: %DateTime{}}), do: "Revoked"
 
-  defp agent_harness_label(agent) do
-    case Map.get(agent, :harness) do
-      nil -> "agent"
-      harness -> RegentAgents.Harness.label(harness)
+  defp format_pass_expiry(%OnboardingPass{expires_at: %DateTime{} = expires_at}) do
+    if DateTime.compare(expires_at, DateTime.utc_now()) == :gt do
+      "Expires #{Calendar.strftime(expires_at, "%H:%M UTC")}"
+    else
+      "Expired"
     end
   end
+
+  defp format_pass_expiry(_other), do: "Inactive"
 
   defp short_addr("0x" <> rest = addr) when byte_size(rest) == 40 do
     String.slice(addr, 0, 6) <> "…" <> String.slice(addr, -4, 4)
@@ -690,46 +1212,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
 
   @impl true
   def render(assigns) do
-    actor = ShellLive.human_actor(%{assigns: assigns})
-    fleets = Map.get(assigns, :fleets, [])
-    paired_agents = Map.get(assigns, :paired_agents, [])
-    influencer_sim = Map.get(assigns, :influencer_sim) || build_influencer_sim(%{})
-    deploy_config = Map.get(assigns, :deploy_config) || Influencer.deployment_config()
-    playbook_fleet = active_playbook_fleet(fleets, Map.get(assigns, :playbook_fleet_id))
-    seeded_sprints = Map.get(assigns, :seeded_sprints, %{})
-    yukon_pack = SkillPacks.get("yukon")
-    yukon_scoreboard = Map.get(assigns, :yukon_scoreboard) || YukonScoreboard.baseline_snapshot()
-
-    yukon_fleet_counts =
-      Map.get(assigns, :yukon_fleet_counts) ||
-        if(playbook_fleet.sample?,
-          do: nil,
-          else: YukonScoreboard.fleet_counts(playbook_fleet.id, actor)
-        )
-
-    origin = RegentsWeb.Endpoint.url()
-
-    assigns =
-      assign(assigns,
-        actor: actor,
-        fleets: fleets,
-        paired_agents: paired_agents,
-        influencer_sim: influencer_sim,
-        deploy_config: deploy_config,
-        playbook_fleet: playbook_fleet,
-        seeded_sprints: seeded_sprints,
-        seeding_fleet_id: Map.get(assigns, :seeding_fleet_id),
-        yukon_scoreboard: yukon_scoreboard,
-        yukon_fleet_counts: yukon_fleet_counts,
-        yukon_install_cmd: SkillPacks.installer(yukon_pack, "~/.agents/skills"),
-        yukon_seed_script: YukonSprint.cli_seed_script(playbook_fleet.id),
-        yukon_dead_end_script: YukonSprint.dead_end_template(playbook_fleet.id, "task#1"),
-        session_lease: Map.get(assigns, :session_lease),
-        form_ui_mode: Map.get(assigns, :form_ui_mode, "standard"),
-        origin: origin,
-        default_quotas: BuildPersonalFleet.default_quotas(),
-        max_fleets: PersonalFleetLimit.max_personal_fleets()
-      )
+    assigns = assign(assigns, build_render_assigns(assigns))
 
     ~H"""
     <RegentsWeb.Keyfleet.Layouts.page_frame
@@ -756,7 +1239,10 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
               Sign in to create a fleet
             </Regent.Primitives.button>
           </div>
-          <div :if={@actor != nil} class="kf-activate__actions">
+          <div
+            :if={@actor != nil and (@fleets != [] or not (@create_flow_open and is_nil(@assembly_fleet)))}
+            class="kf-activate__actions"
+          >
             <a
               :if={@fleets != []}
               href="#personal-fleets-list"
@@ -764,17 +1250,18 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
             >
               <span class="rg-button__label">View your fleets</span>
             </a>
-            <a
-              :if={length(@fleets) < @max_fleets}
+            <button
+              :if={length(@fleets) < @max_fleets and not (@create_flow_open and is_nil(@assembly_fleet))}
+              type="button"
               id="personal-create-link"
-              href="#personal-create-section"
+              phx-click="open_create_flow"
               class={[
                 "rg-button",
                 if(@fleets == [], do: "rg-button--primary", else: "rg-button--secondary")
               ]}
             >
               <span class="rg-button__label">Create a fleet</span>
-            </a>
+            </button>
           </div>
         </header>
 
@@ -791,7 +1278,221 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
             {@form_error}
           </p>
 
+          <%!-- Live Assembly Panel: appears right after clicking Create or "Add agents" --%>
           <section
+            :if={@assembly_fleet != nil}
+            id="personal-assembly-panel"
+            class="kf-assembly"
+            aria-labelledby="personal-assembly-title"
+          >
+            <div class="kf-assembly__head">
+              <div class="kf-assembly__title-group">
+                <p class="kf-activate__kicker">Live Fleet Assembly · SIWA Verified</p>
+                <h2 id="personal-assembly-title">
+                  Populate <bdi>{@assembly_fleet.name}</bdi> with your main agent
+                </h2>
+                <p class="kf-activate__note">
+                  Paste this prompt into your main agent (Claude Code, Codex, Antigravity, Cursor, OpenClaw, or any personal agent). It will discover your local CLI, desktop, cloud, and messaging agents and pair each with its own SIWA key.
+                </p>
+              </div>
+              <div class="kf-activate__actions">
+                <span class={[
+                  "kf-activate__badge",
+                  if(@assembly_pass_active?,
+                    do: "kf-activate__badge--done",
+                    else: "kf-activate__badge--warn"
+                  )
+                ]}>
+                  {if @assembly_pass_active?, do: "Pass active", else: "Pass inactive"}
+                </span>
+                <button
+                  type="button"
+                  id="personal-assembly-close"
+                  class="rg-button rg-button--quiet"
+                  phx-click="close_assembly"
+                >
+                  <span class="rg-button__label">Close</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="personal-pass-bar" class="kf-assembly__pass-bar">
+              <div class="kf-assembly__pass-meta">
+                <span :if={@assembly_pass_record}>
+                  <strong>
+                    {@assembly_pass_record.uses_count} / {@assembly_pass_record.max_uses}
+                  </strong>
+                  slots used
+                </span>
+                <span :if={@assembly_pass_record} class="kf-activate__note">
+                  · {format_pass_expiry(@assembly_pass_record)}
+                </span>
+                <code
+                  :if={@assembly_pass && @assembly_pass_active?}
+                  id="personal-pass-code-preview"
+                  class="kf-assembly__pass-code"
+                >
+                  {if @assembly_show_code,
+                    do: @assembly_pass.code,
+                    else: @assembly_pass_record.code_preview <> "…"}
+                </code>
+                <button
+                  :if={@assembly_pass && @assembly_pass_active?}
+                  type="button"
+                  id="personal-pass-toggle-code"
+                  class="rg-button rg-button--quiet"
+                  phx-click="assembly_toggle_code"
+                >
+                  <span class="rg-button__label">
+                    {if @assembly_show_code, do: "Hide pass", else: "Show pass"}
+                  </span>
+                </button>
+              </div>
+
+              <div class="kf-activate__actions">
+                <Regent.Primitives.copy_button
+                  :if={@assembly_pass && @assembly_pass_active?}
+                  id="personal-copy-pass-code"
+                  text={@assembly_pass.code}
+                  variant="secondary"
+                >
+                  Copy pass
+                </Regent.Primitives.copy_button>
+                <button
+                  type="button"
+                  id="personal-pass-new"
+                  class="rg-button rg-button--secondary"
+                  phx-click="assembly_new_pass"
+                >
+                  <span class="rg-button__label">New pass</span>
+                </button>
+                <button
+                  :if={@assembly_pass_active?}
+                  type="button"
+                  id="personal-pass-revoke"
+                  class="rg-button rg-button--quiet"
+                  phx-click="assembly_revoke_pass"
+                >
+                  <span class="rg-button__label">Revoke pass</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="kf-assembly__controls">
+              <div
+                id="personal-transport-tabs"
+                class="kf-assembly__pills"
+                role="group"
+                aria-label="Agent transport"
+              >
+                <button
+                  :for={
+                    {slug, atom, label} <- [
+                      {"auto", :auto, "All (Auto)"},
+                      {"cli", :cli, "CLI"},
+                      {"mcp", :mcp, "MCP"},
+                      {"webmcp", :webmcp, "WebMCP"}
+                    ]
+                  }
+                  type="button"
+                  id={"personal-transport-#{slug}"}
+                  class="kf-assembly__pill"
+                  aria-pressed={to_string(@assembly_transport == atom)}
+                  phx-click="assembly_set_transport"
+                  phx-value-transport={slug}
+                >
+                  {label}
+                </button>
+              </div>
+
+              <div class="kf-assembly__pills" role="group" aria-label="Pass agent capacity">
+                <span class="kf-activate__note">Capacity:</span>
+                <button
+                  :for={cap <- [10, 25, 50, 100]}
+                  type="button"
+                  id={"personal-pass-cap-#{cap}"}
+                  class="kf-assembly__pill"
+                  aria-pressed={to_string(@assembly_max_uses == cap)}
+                  phx-click="assembly_set_capacity"
+                  phx-value-max_uses={cap}
+                >
+                  {cap}
+                </button>
+              </div>
+            </div>
+
+            <div :if={@assembly_prompt} class="kf-activate__body">
+              <pre id="personal-assembly-prompt" class="kf-assembly__prompt-box" tabindex="0"><code>{@assembly_prompt}</code></pre>
+              <div class="kf-activate__actions">
+                <Regent.Primitives.copy_button
+                  id="personal-copy-assembly-prompt"
+                  target="personal-assembly-prompt"
+                  variant="primary"
+                >
+                  Copy prompt for main agent
+                </Regent.Primitives.copy_button>
+                <a
+                  :if={Map.get(@assembly_fleet, :path)}
+                  id="personal-assembly-open-fleet"
+                  href={"#{@assembly_fleet.path}/workspace?place=flight"}
+                  class="rg-button rg-button--secondary"
+                >
+                  <span class="rg-button__label">Open Fleet →</span>
+                </a>
+              </div>
+              <p class="kf-activate__note">
+                Read-only discovery · Never discloses API keys, tokens, or `.env` secrets · Every agent joins with its own verified SIWA wallet.
+              </p>
+            </div>
+
+            <p :if={is_nil(@assembly_prompt)} id="personal-pass-revoked-note" class="kf-activate__note">
+              This onboarding pass is no longer active. Click <strong>New pass</strong> above if you want to pair more agents.
+            </p>
+
+            <div id="personal-assembly-arrivals" class="kf-assembly__arrivals">
+              <div class="kf-assembly__pulse">
+                <span
+                  class={[
+                    "kf-roster__dot",
+                    if(@assembly_new_arrivals != [],
+                      do: "kf-roster__dot--active",
+                      else: "kf-roster__dot--recent"
+                    )
+                  ]}
+                  aria-hidden="true"
+                >
+                </span>
+                <span :if={@assembly_new_arrivals == []}>
+                  Listening for your main agent… ({@roster_summary.total} paired total)
+                </span>
+                <span :if={@assembly_new_arrivals != []}>
+                  <strong>{length(@assembly_new_arrivals)}</strong>
+                  joined in this session · {@roster_summary.total} paired total
+                </span>
+              </div>
+              <div :if={@assembly_new_arrivals != []} class="kf-assembly__pills">
+                <span
+                  :for={agent <- Enum.take(@assembly_new_arrivals, 6)}
+                  class="kf-activate__badge kf-activate__badge--done"
+                >
+                  <bdi>{agent.name}</bdi> · {agent.runtime_label}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <%!-- Agent-First Create Hero (hoisted to top when new user or Create clicked) --%>
+          <.create_hero
+            :if={length(@fleets) < @max_fleets and @create_flow_open and is_nil(@assembly_fleet)}
+            default_quotas={@default_quotas}
+            form_name={@form_name}
+            form_slug={@form_slug}
+            form_description={@form_description}
+            form_ui_mode={@form_ui_mode}
+          />
+
+          <section
+            :if={@fleets != [] or not @create_flow_open}
             id="personal-fleets-list"
             class="kf-activate__card"
             aria-labelledby="personal-list-title"
@@ -881,6 +1582,15 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                       {if ui_mode == :developer, do: "Flight Control", else: "Agent Inbox"}
                     </span>
                   </a>
+                  <button
+                    type="button"
+                    id={"personal-add-agents-#{fleet.id}"}
+                    class="rg-button rg-button--secondary"
+                    phx-click="open_assembly"
+                    phx-value-id={fleet.id}
+                  >
+                    <span class="rg-button__label">Add agents</span>
+                  </button>
                   <a :if={path} href={"#{path}/workspace"} class="rg-button rg-button--secondary">
                     <span class="rg-button__label">Open workspace</span>
                   </a>
@@ -943,84 +1653,14 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
             </ul>
           </section>
 
-          <section
-            :if={length(@fleets) < @max_fleets}
-            id="personal-create-section"
-            class="kf-activate__card"
-            aria-labelledby="personal-create-title"
-          >
-            <div class="kf-activate__step-head">
-              <h2 id="personal-create-title">Create a fleet</h2>
-              <span class="kf-activate__badge">Free</span>
-            </div>
-            <p class="kf-activate__note">Only you and your paired agents can access this fleet.</p>
-            <p class="kf-activate__note">
-              {@default_quotas.max_code_repositories} repositories, {@default_quotas.max_notebook_spaces} notebook spaces, and {@default_quotas.max_notebook_runs_per_day} notebook runs per day.
-            </p>
-
-            <form id="personal-create-form" phx-submit="create_fleet" class="kf-form">
-              <label class="kf-form__field">
-                <span>Name</span>
-                <input
-                  type="text"
-                  name="fleet[name]"
-                  value={@form_name}
-                  required
-                  minlength="2"
-                  maxlength="80"
-                  placeholder="Research team"
-                />
-              </label>
-
-              <label class="kf-form__field">
-                <span>Workspace mode</span>
-                <select id="personal-create-ui-mode" name="fleet[ui_mode]">
-                  <option value="standard" selected={@form_ui_mode != "developer"}>
-                    Standard — calm agent inbox and plain-language progress
-                  </option>
-                  <option value="developer" selected={@form_ui_mode == "developer"}>
-                    Developer mode — Flight Control radar (10–100 agents), claim leases, Board/Buzz bridges &amp; zero-latency hooks
-                  </option>
-                </select>
-              </label>
-
-              <Regent.Primitives.disclosure
-                id="personal-create-options"
-                class="kf-personal__disclosure"
-                summary="Optional details"
-                open={@form_slug != "" or @form_description != ""}
-                phx-mounted={JS.ignore_attributes(["open"])}
-              >
-                <label class="kf-form__field">
-                  <span>URL name (optional)</span>
-                  <input
-                    type="text"
-                    name="fleet[slug]"
-                    value={@form_slug}
-                    maxlength="42"
-                    placeholder="research-team"
-                  />
-                </label>
-
-                <label class="kf-form__field">
-                  <span>Description (optional)</span>
-                  <input
-                    type="text"
-                    name="fleet[description]"
-                    value={@form_description}
-                    maxlength="240"
-                    placeholder="A workspace for our research agents."
-                  />
-                </label>
-              </Regent.Primitives.disclosure>
-
-              <div class="kf-activate__actions">
-                <Regent.Primitives.button id="personal-create-submit" type="submit" variant="primary">
-                  Create fleet
-                </Regent.Primitives.button>
-              </div>
-            </form>
-          </section>
+          <.create_hero
+            :if={length(@fleets) < @max_fleets and not @create_flow_open and is_nil(@assembly_fleet)}
+            default_quotas={@default_quotas}
+            form_name={@form_name}
+            form_slug={@form_slug}
+            form_description={@form_description}
+            form_ui_mode={@form_ui_mode}
+          />
         </div>
 
         <Regent.Primitives.disclosure
@@ -1055,51 +1695,30 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         <Regent.Primitives.disclosure
           id="personal-paired-agents-details"
           class="kf-personal__disclosure"
-          summary="Paired agents"
+          summary={
+            if(@roster_summary.total > 0,
+              do: "Paired agents (#{@roster_summary.total})",
+              else: "Paired agents"
+            )
+          }
           open={@actor != nil}
           phx-mounted={JS.ignore_attributes(["open"])}
         >
           <div id="personal-paired-agents" class="kf-personal__detail-content">
             <p class="kf-activate__note">
-              Your paired agents can access your Personal Fleets as soon as you create one.
+              Every agent here is cryptographically SIWA-paired to your account and can access your Personal Fleets immediately.
             </p>
 
             <div :if={@actor != nil}>
-              <Regent.Primitives.empty_state
-                :if={@paired_agents == []}
-                title="No paired agents yet"
-              >
-                Use a one-time code to connect your first agent.
-              </Regent.Primitives.empty_state>
-
-              <ul
-                :if={@paired_agents != []}
-                id="personal-paired-agents-list"
-                class="kf-activate__list"
-              >
-                <li
-                  :for={agent <- @paired_agents}
-                  id={"personal-paired-agent-#{agent.id}"}
-                  class="kf-personal__row"
-                >
-                  <div class="kf-personal__meta">
-                    <p class="kf-activate__kicker">
-                      {agent_harness_label(agent)} · {agent.id}
-                    </p>
-                    <h3><bdi>{agent.name}</bdi></h3>
-                    <p class="kf-activate__note">
-                      Agent key: <code :if={agent_wallet(agent)}>{agent_wallet(agent)}</code>
-                      <span :if={is_nil(agent_wallet(agent))}>Pending wallet</span>
-                    </p>
-                  </div>
-                  <div class="kf-activate__actions">
-                    <span class="kf-activate__badge kf-activate__badge--done">Active · Paired</span>
-                    <a href="/account/agents" class="rg-button rg-button--quiet">
-                      <span class="rg-button__label">Manage</span>
-                    </a>
-                  </div>
-                </li>
-              </ul>
+              <FleetRoster.panel
+                id="personal-fleet-roster"
+                roster={@roster}
+                summary={@roster_summary}
+                state={@roster_state}
+                can_manage={@account != nil}
+                has_fleet={@fleets != []}
+                fleet_id={@primary_fleet_id}
+              />
             </div>
 
             <p :if={is_nil(@actor)} class="kf-activate__note">
@@ -1679,6 +2298,203 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         </Regent.Primitives.disclosure>
       </main>
     </RegentsWeb.Keyfleet.Layouts.page_frame>
+    """
+  end
+
+  defp build_render_assigns(assigns) do
+    actor = ShellLive.human_actor(%{assigns: assigns})
+    fleets = Map.get(assigns, :fleets, [])
+    playbook_fleet = active_playbook_fleet(fleets, Map.get(assigns, :playbook_fleet_id))
+    origin = RegentsWeb.Endpoint.url()
+    roster = resolved_roster(assigns)
+    assembly = build_assembly_view(assigns, roster, origin)
+
+    Map.merge(assembly, %{
+      actor: actor,
+      fleets: fleets,
+      paired_agents: Map.get(assigns, :paired_agents, []),
+      roster: roster,
+      roster_summary: Onboarding.roster_summary(roster),
+      roster_state: Map.get(assigns, :roster_state) || FleetRoster.initial_state(),
+      create_flow_open:
+        Map.get(assigns, :create_flow_open, false) || (actor != nil and fleets == []),
+      primary_fleet_id: primary_fleet_id(assigns),
+      influencer_sim: Map.get(assigns, :influencer_sim) || build_influencer_sim(%{}),
+      deploy_config: Map.get(assigns, :deploy_config) || Influencer.deployment_config(),
+      playbook_fleet: playbook_fleet,
+      seeded_sprints: Map.get(assigns, :seeded_sprints, %{}),
+      seeding_fleet_id: Map.get(assigns, :seeding_fleet_id),
+      yukon_scoreboard:
+        Map.get(assigns, :yukon_scoreboard) || YukonScoreboard.baseline_snapshot(),
+      yukon_fleet_counts: resolve_yukon_fleet_counts(assigns, playbook_fleet, actor),
+      yukon_install_cmd: SkillPacks.installer(SkillPacks.get("yukon"), "~/.agents/skills"),
+      yukon_seed_script: YukonSprint.cli_seed_script(playbook_fleet.id),
+      yukon_dead_end_script: YukonSprint.dead_end_template(playbook_fleet.id, "task#1"),
+      session_lease: Map.get(assigns, :session_lease),
+      form_ui_mode: Map.get(assigns, :form_ui_mode, "standard"),
+      origin: origin,
+      default_quotas: BuildPersonalFleet.default_quotas(),
+      max_fleets: PersonalFleetLimit.max_personal_fleets()
+    })
+  end
+
+  defp resolve_yukon_fleet_counts(assigns, playbook_fleet, actor) do
+    Map.get(assigns, :yukon_fleet_counts) ||
+      unless(playbook_fleet.sample?, do: YukonScoreboard.fleet_counts(playbook_fleet.id, actor))
+  end
+
+  defp build_assembly_view(assigns, roster, origin) do
+    fleet = assembly_fleet(assigns)
+    pass = Map.get(assigns, :assembly_pass)
+    record = Map.get(assigns, :assembly_pass_record)
+    transport = Map.get(assigns, :assembly_transport, :auto)
+    baseline = Map.get(assigns, :assembly_baseline_ids, MapSet.new())
+    active? = OnboardingPass.active?(record)
+
+    %{
+      assembly_fleet: fleet,
+      assembly_pass: pass,
+      assembly_pass_record: record,
+      assembly_pass_active?: active?,
+      assembly_transport: transport,
+      assembly_max_uses: Map.get(assigns, :assembly_max_uses, OnboardingPass.default_max_uses()),
+      assembly_show_code: Map.get(assigns, :assembly_show_code, false),
+      assembly_prompt: assembly_prompt_for(fleet, pass, active?, transport, origin),
+      assembly_new_arrivals: assembly_arrivals_for(fleet, roster, baseline)
+    }
+  end
+
+  defp assembly_prompt_for(fleet, pass, true, transport, origin)
+       when not is_nil(fleet) and not is_nil(pass) do
+    Onboarding.build_agent_prompt(fleet, pass, transport, origin)
+  end
+
+  defp assembly_prompt_for(_fleet, _pass, _active?, _transport, _origin), do: nil
+
+  defp assembly_arrivals_for(nil, _roster, _baseline), do: []
+
+  defp assembly_arrivals_for(_fleet, roster, baseline) do
+    Enum.reject(roster, &MapSet.member?(baseline, &1.id))
+  end
+
+  attr :default_quotas, :map, required: true
+  attr :form_name, :string, required: true
+  attr :form_slug, :string, required: true
+  attr :form_description, :string, required: true
+  attr :form_ui_mode, :string, required: true
+
+  defp create_hero(assigns) do
+    ~H"""
+    <section
+      id="personal-create-section"
+      class="kf-onboard-hero"
+      aria-labelledby="personal-create-title"
+    >
+      <div class="kf-onboard-hero__copy">
+        <p class="kf-activate__kicker">Free · Private · SIWA-Verified Fleet</p>
+        <h2 id="personal-create-title" class="kf-onboard-hero__headline">
+          Your agent can make your fleet based on all of your local agents
+        </h2>
+        <p class="kf-activate__note">
+          Click <strong>Create</strong> to open your private Personal Fleet with a short-lived, revocable multi-use Onboarding Pass. Hand the prompt to your main agent over CLI, MCP, or WebMCP + Computer Use to enroll 1, 10, or 50+ personal agents with their own SIWA keys.
+        </p>
+      </div>
+
+      <ul class="kf-onboard-hero__surfaces" aria-label="Supported personal agent surfaces">
+        <li class="kf-onboard-hero__surface-pill">Local CLI</li>
+        <li class="kf-onboard-hero__surface-pill">Desktop Apps</li>
+        <li class="kf-onboard-hero__surface-pill">Cloud &amp; Web VMs</li>
+        <li class="kf-onboard-hero__surface-pill">Messaging</li>
+        <li class="kf-onboard-hero__surface-pill">Phone &amp; Email</li>
+      </ul>
+
+      <div class="kf-onboard-hero__cta-row">
+        <button
+          type="button"
+          id="personal-quick-create-cta"
+          class="rg-button rg-button--primary"
+          phx-click="quick_create_fleet"
+        >
+          <span class="rg-button__label">Create</span>
+        </button>
+        <span class="kf-activate__note">
+          Includes {@default_quotas.max_code_repositories} Git repos, {@default_quotas.max_notebook_spaces} Marimo spaces, and {@default_quotas.max_notebook_runs_per_day} runs/day.
+        </span>
+      </div>
+
+      <div class="kf-onboard-hero__manual">
+        <Regent.Primitives.disclosure
+          id="personal-manual-create-disclosure"
+          class="kf-personal__disclosure"
+          summary="Or set up manually"
+          open={@form_name != "" or @form_slug != "" or @form_description != ""}
+          phx-mounted={JS.ignore_attributes(["open"])}
+        >
+          <form id="personal-create-form" phx-submit="create_fleet" class="kf-form">
+            <label class="kf-form__field">
+              <span>Name</span>
+              <input
+                type="text"
+                name="fleet[name]"
+                value={@form_name}
+                required
+                minlength="2"
+                maxlength="80"
+                placeholder="Research team"
+              />
+            </label>
+
+            <label class="kf-form__field">
+              <span>Workspace mode</span>
+              <select id="personal-create-ui-mode" name="fleet[ui_mode]">
+                <option value="standard" selected={@form_ui_mode != "developer"}>
+                  Standard — calm agent inbox and plain-language progress
+                </option>
+                <option value="developer" selected={@form_ui_mode == "developer"}>
+                  Developer mode — Flight Control radar (10–100 agents), claim leases, Board/Buzz bridges &amp; zero-latency hooks
+                </option>
+              </select>
+            </label>
+
+            <Regent.Primitives.disclosure
+              id="personal-create-options"
+              class="kf-personal__disclosure"
+              summary="Optional details"
+              open={@form_slug != "" or @form_description != ""}
+              phx-mounted={JS.ignore_attributes(["open"])}
+            >
+              <label class="kf-form__field">
+                <span>URL name (optional)</span>
+                <input
+                  type="text"
+                  name="fleet[slug]"
+                  value={@form_slug}
+                  maxlength="42"
+                  placeholder="research-team"
+                />
+              </label>
+
+              <label class="kf-form__field">
+                <span>Description (optional)</span>
+                <input
+                  type="text"
+                  name="fleet[description]"
+                  value={@form_description}
+                  maxlength="240"
+                  placeholder="A workspace for our research agents."
+                />
+              </label>
+            </Regent.Primitives.disclosure>
+
+            <div class="kf-activate__actions">
+              <Regent.Primitives.button id="personal-create-submit" type="submit" variant="primary">
+                Create fleet
+              </Regent.Primitives.button>
+            </div>
+          </form>
+        </Regent.Primitives.disclosure>
+      </div>
+    </section>
     """
   end
 end

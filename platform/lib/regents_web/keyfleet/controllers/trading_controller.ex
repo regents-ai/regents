@@ -33,6 +33,18 @@ defmodule RegentsWeb.Keyfleet.TradingController do
     respond(conn, Answer.answer(:personal_fleets_create, params, conn.assigns.actor))
   end
 
+  def personal_fleets_update(conn, params) do
+    respond(conn, Answer.answer(:personal_fleets_update, params, conn.assigns.actor))
+  end
+
+  def personal_fleet_roster(conn, params) do
+    respond(conn, Answer.answer(:personal_fleet_roster, params, conn.assigns.actor))
+  end
+
+  def personal_fleet_tag_agent(conn, params) do
+    respond(conn, Answer.answer(:personal_fleet_tag_agent, params, conn.assigns.actor))
+  end
+
   def takes_index(conn, %{"fleet_id" => fleet}), do: filtered_takes(conn, %{"fleet_id" => fleet})
 
   def filtered_takes(conn, params) do

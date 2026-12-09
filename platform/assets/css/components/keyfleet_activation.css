@@ -989,4 +989,720 @@
   .kf-influencer__table td {
     font-family: var(--font-family-mono);
   }
+
+  /* Agent-first Personal Fleet Create hero & Live Assembly onboarding panel. */
+  .kf-onboard-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .kf-onboard-hero__copy {
+    display: grid;
+    gap: var(--space-1);
+    max-width: 44rem;
+    min-width: 0;
+  }
+
+  .kf-onboard-hero__headline {
+    margin: 0;
+    font-family: var(--font-family-title);
+    font-size: clamp(1.5rem, 2.8vw, 2.05rem);
+    font-weight: 400;
+    line-height: 1.18;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  .kf-onboard-hero__surfaces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .kf-onboard-hero__surface-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.22rem 0.65rem;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-full);
+    background: var(--color-surface-sunken);
+    color: var(--color-fg-muted);
+    font-family: var(--font-family-ui);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  .kf-onboard-hero__cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .kf-onboard-hero__manual {
+    margin-block-start: var(--space-1);
+    padding-block-start: var(--space-2);
+    border-block-start: 1px solid var(--hairline);
+  }
+
+  .kf-assembly {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid color-mix(in oklab, var(--color-link) 32%, var(--hairline));
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .kf-assembly__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .kf-assembly__title-group {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+    flex: 1 1 18rem;
+  }
+
+  .kf-assembly__title-group h2 {
+    margin: 0;
+    font-family: var(--font-family-title);
+    font-size: 1.35rem;
+    font-weight: 400;
+    line-height: 1.2;
+  }
+
+  .kf-assembly__pass-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+  }
+
+  .kf-assembly__pass-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem var(--space-2);
+    font-size: 0.85rem;
+    min-width: 0;
+  }
+
+  .kf-assembly__pass-code {
+    font-family: var(--font-family-mono);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    padding: 0.15rem 0.45rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    border: 1px solid var(--hairline);
+    overflow-wrap: anywhere;
+  }
+
+  .kf-assembly__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .kf-assembly__pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .kf-assembly__pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    padding: 0 0.7rem;
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-fg-muted);
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .kf-assembly__pill[aria-pressed="true"] {
+    border-color: color-mix(in oklab, var(--color-link) 45%, transparent);
+    background: var(--color-accent-tint);
+    color: var(--color-link);
+  }
+
+  .kf-assembly__prompt-box {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+    color: var(--color-fg);
+    font-family: var(--font-family-mono);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 15rem;
+    overflow-y: auto;
+  }
+
+  .kf-assembly__arrivals {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding-block-start: var(--space-2);
+    border-block-start: 1px solid var(--hairline);
+  }
+
+  .kf-assembly__pulse {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--color-fg-muted);
+    font-size: 0.875rem;
+  }
+
+  /* Adaptive Personal Fleet Roster (scales smoothly across 1-2, ~10, and 50+ agents). */
+  .kf-roster {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  .kf-roster__summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+  }
+
+  .kf-roster__metrics {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem var(--space-3);
+    font-family: var(--font-family-mono);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-fg-muted);
+  }
+
+  .kf-roster__metrics strong {
+    color: var(--color-fg);
+    font-weight: 500;
+  }
+
+  .kf-roster__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .kf-roster__search-wrap {
+    flex: 1 1 14rem;
+    min-width: 0;
+    max-width: 26rem;
+  }
+
+  .kf-roster__search-wrap input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .kf-roster__toolbar-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .kf-roster__select {
+    min-height: 2.25rem;
+    padding: 0 0.65rem;
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-fg);
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+  }
+
+  .kf-roster__chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .kf-roster__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2rem;
+    padding: 0 0.7rem;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    color: var(--color-fg-muted);
+    font-family: var(--font-family-ui);
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .kf-roster__chip-count {
+    font-family: var(--font-family-mono);
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.8;
+  }
+
+  .kf-roster__chip[aria-pressed="true"] {
+    border-color: color-mix(in oklab, var(--color-link) 45%, transparent);
+    background: var(--color-accent-tint);
+    color: var(--color-link);
+  }
+
+  .kf-roster__chip--warn[aria-pressed="true"] {
+    border-color: color-mix(in oklab, var(--color-warning) 50%, transparent);
+    background: var(--color-warning-tint);
+    color: var(--color-warning);
+  }
+
+  /* 1-3 agent spacious card layout */
+  .kf-roster__cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .kf-roster__card {
+    display: grid;
+    align-content: space-between;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .kf-roster__card--selected {
+    border-color: color-mix(in oklab, var(--color-link) 50%, transparent);
+  }
+
+  .kf-roster__card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .kf-roster__identity {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+  }
+
+  .kf-roster__monogram {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--hairline);
+    background: var(--color-surface-sunken);
+    color: var(--color-fg);
+    font-family: var(--font-family-mono);
+    font-size: 0.78rem;
+    font-weight: 500;
+  }
+
+  .kf-roster__name-block {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+
+  .kf-roster__name {
+    margin: 0;
+    font-family: var(--font-family-ui);
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--color-fg);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .kf-roster__runtime {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--color-fg-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .kf-roster__wallet {
+    margin: 0;
+    font-family: var(--font-family-mono);
+    font-size: 0.75rem;
+    color: var(--color-fg-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .kf-roster__card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-block-start: var(--space-2);
+    border-block-start: 1px solid var(--hairline);
+  }
+
+  /* Live status indicator dot (7px) */
+  .kf-roster__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.78rem;
+    color: var(--color-fg-muted);
+    white-space: nowrap;
+  }
+
+  .kf-roster__dot {
+    display: inline-block;
+    flex: 0 0 auto;
+    inline-size: 0.45rem;
+    block-size: 0.45rem;
+    border-radius: var(--radius-full);
+    background: var(--color-fg-muted);
+  }
+
+  .kf-roster__dot--active {
+    background: var(--color-success);
+  }
+
+  .kf-roster__dot--recent {
+    background: var(--color-info);
+  }
+
+  .kf-roster__dot--idle {
+    background: var(--color-fg-muted);
+  }
+
+  .kf-roster__dot--stale,
+  .kf-roster__dot--paused {
+    background: var(--color-warning);
+  }
+
+  /* Scannable dense table & grouped scale layout (~10 and 50+ agents) */
+  .kf-roster__groups {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .kf-roster__group {
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .kf-roster__group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    width: 100%;
+    padding: 0.6rem var(--space-3);
+    border: 0;
+    border-block-end: 1px solid var(--hairline);
+    background: var(--color-surface-sunken);
+    color: var(--color-fg);
+    font-family: var(--font-family-ui);
+    font-size: 0.84rem;
+    font-weight: 500;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .kf-roster__group-head[aria-expanded="false"] {
+    border-block-end: 0;
+  }
+
+  .kf-roster__table-wrap {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  .kf-roster__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    text-align: start;
+  }
+
+  .kf-roster__table th,
+  .kf-roster__table td {
+    padding: 0.55rem 0.75rem;
+    border-block-end: 1px solid var(--hairline);
+    vertical-align: middle;
+    font-weight: 400;
+  }
+
+  .kf-roster__table tbody tr:last-child > * {
+    border-block-end: 0;
+  }
+
+  .kf-roster__table th {
+    color: var(--color-fg-muted);
+    font-family: var(--font-family-ui);
+    font-size: 0.75rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .kf-roster__row--selected {
+    background: var(--color-accent-tint);
+  }
+
+  .kf-roster__row-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-fg);
+    font: inherit;
+    font-weight: 500;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .kf-roster__row-btn:hover {
+      color: var(--color-link);
+    }
+  }
+
+  .kf-roster__mono-cell {
+    font-family: var(--font-family-mono);
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-fg-muted);
+    white-space: nowrap;
+  }
+
+  .kf-roster__nowrap-cell {
+    white-space: nowrap;
+  }
+
+  .kf-roster__mobile-meta {
+    display: none;
+  }
+
+  /* Sticky bulk action bar (appears when 1+ rows selected) */
+  .kf-roster__bulk-bar {
+    position: sticky;
+    inset-block-end: var(--space-2);
+    z-index: var(--rg-layer-lift);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: 0.65rem var(--space-3);
+    border: 1px solid color-mix(in oklab, var(--color-link) 45%, var(--hairline));
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-elevated, var(--color-surface));
+    box-shadow: var(--rg-layer-panel-shadow);
+  }
+
+  .kf-roster__bulk-count {
+    font-family: var(--font-family-mono);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-fg);
+  }
+
+  .kf-roster__bulk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  /* Slide-over Agent Inspector drawer (inline management without losing table scroll) */
+  .kf-roster__inspector-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--rg-layer-shade);
+    background: var(--ash-scrim);
+  }
+
+  .kf-roster__inspector {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-end: 0;
+    z-index: var(--rg-layer-panel);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    width: min(100vw, 27rem);
+    max-width: 100%;
+    border-inline-start: 1px solid var(--hairline);
+    background: var(--color-surface-elevated, var(--color-surface));
+    color: var(--color-fg);
+    box-shadow: var(--rg-layer-panel-shadow);
+  }
+
+  .kf-roster__inspector-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-block-end: 1px solid var(--hairline);
+  }
+
+  .kf-roster__inspector-head h3 {
+    margin: 0;
+    font-family: var(--font-family-title);
+    font-size: 1.25rem;
+    font-weight: 400;
+  }
+
+  .kf-roster__inspector-body {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    overflow-y: auto;
+  }
+
+  .kf-roster__inspector-facts {
+    display: grid;
+    gap: 0.45rem;
+    margin: 0;
+    padding: var(--space-2);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+    font-size: 0.82rem;
+  }
+
+  .kf-roster__inspector-facts > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .kf-roster__inspector-facts dt {
+    color: var(--color-fg-muted);
+  }
+
+  .kf-roster__inspector-facts dd {
+    margin: 0;
+    font-family: var(--font-family-mono);
+    overflow-wrap: anywhere;
+  }
+
+  .kf-roster__danger-zone {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding-block-start: var(--space-2);
+    border-block-start: 1px solid var(--hairline);
+  }
+
+  @media (max-width: 48rem) {
+    .kf-roster__col-hide-md {
+      display: none;
+    }
+
+    .kf-roster__mobile-meta {
+      display: inline;
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .kf-onboard-hero,
+    .kf-assembly {
+      padding: var(--space-3);
+    }
+
+    .kf-roster__col-hide-sm,
+    .kf-roster__table .kf-roster__monogram {
+      display: none;
+    }
+
+    .kf-roster__table th,
+    .kf-roster__table td {
+      padding: 0.55rem 0.5rem;
+    }
+  }
 }

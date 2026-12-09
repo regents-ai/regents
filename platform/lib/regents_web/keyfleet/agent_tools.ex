@@ -96,6 +96,12 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
     personal_fleets_list: {@trading, :personal_fleets, "Keyfleet personal fleets", :read},
     personal_fleets_create:
       {@trading, :personal_fleets_create, "Keyfleet new personal fleet", :once},
+    personal_fleets_update:
+      {@trading, :personal_fleets_update, "Keyfleet update personal fleet", :repeatable},
+    personal_fleet_roster:
+      {@trading, :personal_fleet_roster, "Keyfleet personal fleet roster", :read},
+    personal_fleet_tag_agent:
+      {@trading, :personal_fleet_tag_agent, "Keyfleet tag personal fleet agent", :repeatable},
     leader_fleets_list: {@influencer, :fleets_list, "Keyfleet leader fleets", :read},
     leader_fleet_show: {@influencer, :fleet_show, "Keyfleet leader fleet", :read},
     leader_quote: {@influencer, :quote, "Keyfleet leader quote", :read},

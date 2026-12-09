@@ -1490,6 +1490,9 @@ defmodule RegentsWeb.Router do
     get "/shards", AgentShardController, :index
     get "/personal-fleets", TradingController, :personal_fleets
     post "/personal-fleets", TradingController, :personal_fleets_create
+    patch "/personal-fleets/:fleet_id", TradingController, :personal_fleets_update
+    get "/personal-fleets/:fleet_id/roster", TradingController, :personal_fleet_roster
+    post "/personal-fleets/:fleet_id/roster/tag", TradingController, :personal_fleet_tag_agent
 
     # Keyfleet Flight Control: leases, causal work units, Decision Queue, async hooks,
     # Vercel Board bridge, Block Buzz signed relay bridge, and GitHub PR proof bundles.

@@ -1016,6 +1016,7 @@ function allowKeyfleetSigned(scope: KeyfleetScope, name: string): boolean {
     case "personal":
       return (
         name.startsWith("personal_fleets_") ||
+        name.startsWith("personal_fleet_") ||
         name.startsWith("rooms_") ||
         name.startsWith("workspace_") ||
         name.startsWith("notebooks_") ||

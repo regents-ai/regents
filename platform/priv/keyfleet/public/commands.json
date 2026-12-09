@@ -5897,6 +5897,138 @@
       ]
     },
     {
+      "command": "personal-fleets update <fleet>",
+      "description": "Update a private Personal Fleet's display name, description, or workspace ui_mode (standard or developer).",
+      "operation_id": "updatePersonalFleet",
+      "method": "PATCH",
+      "path": "/api/v1/keyfleet/agent/personal-fleets/{fleet_id}",
+      "webmcp": "personal_fleets_update",
+      "authority": "paired_agent",
+      "effect": "write",
+      "arguments": [
+        {
+          "name": "fleet",
+          "type": "string",
+          "in": "path",
+          "field": "fleet_id",
+          "description": "Personal Fleet id from personal-fleets list."
+        }
+      ],
+      "flags": [
+        {
+          "name": "name",
+          "type": "string",
+          "in": "body",
+          "field": "name",
+          "required": false,
+          "description": "Updated display name (2-80 characters)."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "in": "body",
+          "field": "description",
+          "required": false,
+          "description": "Updated short description (max 240 characters)."
+        },
+        {
+          "name": "ui-mode",
+          "type": "string",
+          "in": "body",
+          "field": "ui_mode",
+          "required": false,
+          "description": "Workspace lens: standard or developer."
+        }
+      ]
+    },
+    {
+      "command": "personal-fleets roster <fleet>",
+      "description": "Read the SIWA-paired agent roster and surface/activity summary for one private Personal Fleet.",
+      "operation_id": "showPersonalFleetRoster",
+      "method": "GET",
+      "path": "/api/v1/keyfleet/agent/personal-fleets/{fleet_id}/roster",
+      "webmcp": "personal_fleet_roster",
+      "authority": "paired_agent",
+      "effect": "read",
+      "arguments": [
+        {
+          "name": "fleet",
+          "type": "string",
+          "in": "path",
+          "field": "fleet_id",
+          "description": "Personal Fleet id from personal-fleets list."
+        }
+      ]
+    },
+    {
+      "command": "personal-fleets tag <fleet> <agent>",
+      "description": "Tag a SIWA-paired agent in a Personal Fleet with its surface, runtime_label, role_group, paused state, or notes.",
+      "operation_id": "tagPersonalFleetAgent",
+      "method": "POST",
+      "path": "/api/v1/keyfleet/agent/personal-fleets/{fleet_id}/roster/tag",
+      "webmcp": "personal_fleet_tag_agent",
+      "authority": "paired_agent",
+      "effect": "write",
+      "arguments": [
+        {
+          "name": "fleet",
+          "type": "string",
+          "in": "path",
+          "field": "fleet_id",
+          "description": "Personal Fleet id from personal-fleets list."
+        },
+        {
+          "name": "agent",
+          "type": "string",
+          "in": "body",
+          "field": "agent_id",
+          "description": "UUID of the SIWA-paired agent."
+        }
+      ],
+      "flags": [
+        {
+          "name": "surface",
+          "type": "string",
+          "in": "body",
+          "field": "surface",
+          "required": false,
+          "description": "Connection surface: cli, desktop, cloud, messaging, phone_email, or other."
+        },
+        {
+          "name": "runtime-label",
+          "type": "string",
+          "in": "body",
+          "field": "runtime_label",
+          "required": false,
+          "description": "Human-readable runtime label."
+        },
+        {
+          "name": "role-group",
+          "type": "string",
+          "in": "body",
+          "field": "role_group",
+          "required": false,
+          "description": "Role group slug (coding, research, comms, errands, calendar, finance, general)."
+        },
+        {
+          "name": "paused",
+          "type": "boolean",
+          "in": "body",
+          "field": "paused",
+          "required": false,
+          "description": "Pause or resume this agent in this fleet."
+        },
+        {
+          "name": "notes",
+          "type": "string",
+          "in": "body",
+          "field": "notes",
+          "required": false,
+          "description": "Optional note (max 240 characters)."
+        }
+      ]
+    },
+    {
       "command": "leader list",
       "description": "List pinned Base (8453) KeyfleetInfluencerFactory metadata and all verified Leader Fleets with bonding-curve parameters and paths. Needs no sign-in.",
       "operation_id": "listLeaderFleets",

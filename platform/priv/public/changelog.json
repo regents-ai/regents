@@ -7100,6 +7100,20 @@
       "label": "Keyfleet",
       "releases": [
         {
+          "id": "keyfleet-agent-first-personal-fleet-onboarding",
+          "date": "2026-12-09",
+          "version": "Web v624",
+          "title": "Agent-first Personal Fleet onboarding, multi-use SIWA Onboarding Passes, and adaptive 1-100+ agent roster",
+          "summary": "Creating a Personal Fleet now opens directly into an agent-first Create screen ('Your agent can make your fleet based on all of your local agents') backed by short-lived, bounded, 1-click revocable Onboarding Passes (kfp_...) so your main agent can discover and cryptographically SIWA-pair all of your CLI, desktop, cloud, messaging, and phone/email personal agents over CLI, MCP, or WebMCP + Computer Use, paired with an adaptive roster built for 1-2, ~10, and 50+ agents.",
+          "improvements": [
+            "Added Ash-backed multi-use OnboardingPass (kfp_...) issuance and atomic FOR UPDATE pass redemption on POST /api/agents/v1/pair and MCP/WebMCP account_pair, strictly enforcing cryptographic SIWA wallet pairing for every enrolled agent with capacity caps (10/25/50/100) and instant 1-click revocation.",
+            "Added AgentAssignment per-fleet metadata and a 66+ Personal Agent Bench runtime catalog spanning Local CLI, Desktop, Cloud & Web, Messaging, and Phone & Email surfaces, exposed across HTTP, Hosted MCP, WebMCP, and regents-cli (personal_fleets_update, personal_fleet_roster, personal_fleet_tag_agent).",
+            "Built the Live Fleet Assembly console with transport switcher (Auto, CLI, MCP, WebMCP), non-secret-disclosure agent prompt copy, and real-time PubSub agent arrival tracking.",
+            "Built the adaptive FleetRoster UI scaling seamlessly across 1-3 agents (spacious cards), 4-19 agents (summary strip, / search, surface filter chips, Cards/Table toggle), and 20-100+ agents (auto-grouped collapsible sections, Needs Attention triage, multi-select sticky Bulk Action Bar, and slide-over Agent Inspector drawer)."
+          ],
+          "fixes": []
+        },
+        {
           "id": "keyfleet-motion-polish-and-atlas-resilience",
           "date": "2026-12-07",
           "version": "Web v599\u2013v600",

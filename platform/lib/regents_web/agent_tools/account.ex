@@ -46,7 +46,8 @@ defmodule RegentsWeb.AgentTools.Account do
         allow_nil?: false,
         sensitive?: true,
         constraints: [max_length: 128, trim?: false, allow_empty?: true],
-        description: "One-use pairing code from /account/agents (Pair New Agent)."
+        description:
+          "One-use pairing code from /account/agents (Pair New Agent) or multi-use Personal Fleet Onboarding Pass (kfp_...)."
 
       argument :name, :string,
         allow_nil?: false,
@@ -63,9 +64,7 @@ defmodule RegentsWeb.AgentTools.Account do
         identity = regent_agent(actor)
 
         with false <- Regents.read_only?(),
-             {:ok, harness} <- HTTP.pair_harness(to_string(args.harness)),
-             {:ok, paired} <-
-               RegentAgents.pair_agent(args.code, args.name, harness, actor: identity) do
+             {:ok, paired} <- pair_with_code(args.code, args.name, args.harness, identity) do
           {:ok, %{data: present_paired(paired, actor)}}
         else
           true -> Refused.error(403, "read_only", "Pairing is paused.", "Use the writable site.")
@@ -424,6 +423,18 @@ defmodule RegentsWeb.AgentTools.Account do
              :redeem_prepare_steps
            ]) do
       authorize_if {RegentAgents.Checks.Paired, repo: Regents.Repo}
+    end
+  end
+
+  defp pair_with_code(code, name, harness, identity) do
+    trimmed = String.trim(code)
+
+    if String.starts_with?(trimmed, "kfp_") do
+      Regents.Keyfleet.Onboarding.redeem_pass(trimmed, name, to_string(harness), identity, %{})
+    else
+      with {:ok, resolved} <- HTTP.pair_harness(to_string(harness)) do
+        RegentAgents.pair_agent(code, name, resolved, actor: identity)
+      end
     end
   end
 

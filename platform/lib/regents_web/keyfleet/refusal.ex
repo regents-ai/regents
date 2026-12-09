@@ -594,6 +594,9 @@ defmodule RegentsWeb.Keyfleet.Refusal do
     "take_not_found" =>
       {"This fleet has no trading take with this id.",
        "List the fleet's takes with takes_list first."},
+    "agent_not_found" =>
+      {"This account has no paired agent with this id.",
+       "Read your paired agents with personal_fleet_roster first."},
     "validation_failed" =>
       {"The request doesn't fit this trading operation.", "Check the parameters and try again."}
   }

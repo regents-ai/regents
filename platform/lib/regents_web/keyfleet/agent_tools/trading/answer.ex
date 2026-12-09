@@ -7,8 +7,8 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
   """
 
   alias Regents.Account.Actors.{Agent, Human}
-  alias Regents.Keyfleet.{Access, Fleets, Seasons, SkillPacks, Trading}
-  alias Regents.Keyfleet.Fleets.Quotas
+  alias Regents.Keyfleet.{Access, Fleets, Onboarding, Seasons, SkillPacks, Trading}
+  alias Regents.Keyfleet.Fleets.{PersonalAgentCatalog, Quotas}
   alias Regents.Keyfleet.Graph.Errors.UnknownFleetError
   alias Regents.Keyfleet.Trading.Take
   alias RegentsWeb.Keyfleet.Refusal
@@ -63,6 +63,135 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
        [:error, :message],
        "Paired agent or signed-in owner required."
      )}
+  end
+
+  def answer(:personal_fleets_update, %{"fleet_id" => fleet_id} = params, actor) do
+    with {:ok, owner} <- owner_human(actor),
+         {:ok, fleet} <- fetch_owned_personal_fleet(fleet_id, owner),
+         {:ok, ui_mode} <- parse_optional_ui_mode(params["ui_mode"]),
+         attrs <- build_personal_update_attrs(params, ui_mode),
+         true <- map_size(attrs) > 0,
+         {:ok, updated} <- Fleets.update_personal_fleet(fleet, attrs, actor: owner) do
+      {200, %{personal_fleet: serialize_personal_fleet(updated, Quotas.usage_summary(updated))}}
+    else
+      :forbidden ->
+        {403,
+         put_in(
+           Refusal.body("agent_not_paired"),
+           [:error, :message],
+           "Paired agent or signed-in owner required."
+         )}
+
+      false ->
+        {422,
+         put_in(
+           Refusal.body("validation_failed"),
+           [:error, :message],
+           "Provide at least one of name, description, or ui_mode."
+         )}
+
+      {:error, msg} when is_binary(msg) ->
+        {422, put_in(Refusal.body("validation_failed"), [:error, :message], msg)}
+
+      {:error, error} ->
+        error_response(error)
+    end
+  end
+
+  def answer(:personal_fleet_roster, %{"fleet_id" => fleet_id}, actor) do
+    with {:ok, owner} <- owner_human(actor),
+         {:ok, fleet} <- fetch_owned_personal_fleet(fleet_id, owner) do
+      roster = Onboarding.roster_for_owner(owner, fleet.id)
+      summary = Onboarding.roster_summary(roster)
+
+      {200,
+       %{
+         fleet_id: fleet.id,
+         summary: %{
+           total: summary.total,
+           active: summary.active,
+           recent: summary.recent,
+           idle: summary.idle,
+           stale: summary.stale,
+           paused: summary.paused,
+           needs_attention: summary.needs_attention,
+           by_surface: Map.new(summary.by_surface, fn {k, v} -> {Atom.to_string(k), v} end),
+           by_role: summary.by_role
+         },
+         agents: Enum.map(roster, &serialize_roster_agent/1)
+       }}
+    else
+      :forbidden ->
+        {403,
+         put_in(
+           Refusal.body("agent_not_paired"),
+           [:error, :message],
+           "Paired agent or signed-in owner required."
+         )}
+
+      {:error, error} ->
+        error_response(error)
+    end
+  end
+
+  def answer(
+        :personal_fleet_tag_agent,
+        %{"fleet_id" => fleet_id, "agent_id" => agent_id} = params,
+        actor
+      ) do
+    with {:ok, owner} <- owner_human(actor),
+         :ok <- validate_optional_surface(params["surface"]),
+         {:ok, assignment} <-
+           Onboarding.tag_agent(
+             owner,
+             fleet_id,
+             agent_id,
+             Map.take(params, [
+               "surface",
+               "runtime_label",
+               "role_group",
+               "capabilities",
+               "paused",
+               "notes"
+             ])
+           ) do
+      {200,
+       %{
+         fleet_id: fleet_id,
+         assignment: %{
+           id: assignment.id,
+           paired_agent_id: assignment.paired_agent_id,
+           runtime_label: assignment.runtime_label,
+           surface: Atom.to_string(assignment.surface),
+           role_group: assignment.role_group,
+           capabilities: assignment.capabilities,
+           paused: assignment.paused,
+           notes: assignment.notes
+         }
+       }}
+    else
+      :forbidden ->
+        {403,
+         put_in(
+           Refusal.body("agent_not_paired"),
+           [:error, :message],
+           "Paired agent or signed-in owner required."
+         )}
+
+      {:error, :agent_not_found} ->
+        {404,
+         put_in(
+           Refusal.body("agent_not_found"),
+           [:error, :message],
+           "Paired agent not found for this account."
+         )}
+
+      {:error, msg} when is_binary(msg) ->
+        {422, put_in(Refusal.body("validation_failed"), [:error, :message], msg)}
+
+      {:error, error} ->
+        error_response(error)
+    end
   end
 
   def answer(:seasons_leaderboard, %{"fleet_id" => fleet_id} = params, actor) do
@@ -272,6 +401,71 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
 
   defp parse_optional_ui_mode(_other),
     do: {:error, "ui_mode must be \"standard\" or \"developer\"."}
+
+  defp owner_human(%Agent{pairing: %Human{} = owner}), do: {:ok, owner}
+  defp owner_human(%Human{} = owner), do: {:ok, owner}
+  defp owner_human(_other), do: :forbidden
+
+  defp fetch_owned_personal_fleet(fleet_id, %Human{human_account_id: owner_id} = owner) do
+    case Fleets.get_fleet(fleet_id, actor: owner) do
+      {:ok, %{kind: :personal, owner_human_account_id: ^owner_id, archived_at: nil} = fleet} ->
+        {:ok, fleet}
+
+      _other ->
+        {:error, :fleet_unknown}
+    end
+  end
+
+  defp build_personal_update_attrs(params, ui_mode) do
+    %{}
+    |> maybe_put(:name, non_empty(params["name"]))
+    |> maybe_put_description(params)
+    |> maybe_put(:ui_mode, ui_mode)
+  end
+
+  defp maybe_put_description(attrs, params) do
+    if Map.has_key?(params, "description") and not is_nil(params["description"]) do
+      Map.put(attrs, :description, non_empty(params["description"]))
+    else
+      attrs
+    end
+  end
+
+  defp validate_optional_surface(nil), do: :ok
+  defp validate_optional_surface(""), do: :ok
+
+  defp validate_optional_surface(surface) do
+    case PersonalAgentCatalog.parse_surface(surface) do
+      {:ok, _atom} ->
+        :ok
+
+      :error ->
+        {:error,
+         "surface must be one of cli, desktop, cloud, messaging, phone_email, or other."}
+    end
+  end
+
+  defp serialize_roster_agent(a) do
+    %{
+      id: a.id,
+      name: a.name,
+      wallet: a.wallet,
+      harness: Atom.to_string(a.harness),
+      runtime_label: a.runtime_label,
+      surface: Atom.to_string(a.surface),
+      surface_label: a.surface_label,
+      role_group: a.role_group,
+      role_group_label: a.role_group_label,
+      capabilities: a.capabilities,
+      notes: a.notes,
+      paused: a.paused,
+      activity: Atom.to_string(a.activity),
+      activity_label: a.activity_label,
+      needs_attention: a.needs_attention?,
+      paired_at: a.paired_at && DateTime.to_iso8601(a.paired_at),
+      last_contact_at: a.last_contact_at && DateTime.to_iso8601(a.last_contact_at)
+    }
+  end
 
   defp serialize_personal_fleet(f, quotas) do
     %{

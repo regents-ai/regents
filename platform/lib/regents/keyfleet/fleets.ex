@@ -156,6 +156,8 @@ defmodule Regents.Keyfleet.Fleets do
 
   resources do
     register_resource(Regents.Keyfleet.Fleets.Fleet)
+    register_resource(Regents.Keyfleet.Fleets.OnboardingPass)
+    register_resource(Regents.Keyfleet.Fleets.AgentAssignment)
   end
 
   @doc "The canonical compile-time seed entries (public & trading fleets)."
@@ -882,5 +884,35 @@ defmodule Regents.Keyfleet.Fleets do
     {:update_personal_fleet!, 1},
     {:update_personal_fleet!, 2},
     {:update_personal_fleet!, 3}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Fleets.OnboardingPass, [
+    {:get_onboarding_pass, 1..3},
+    {:get_onboarding_pass!, 1..3},
+    {:issue_onboarding_pass, 0..2},
+    {:issue_onboarding_pass!, 0..2},
+    {:list_onboarding_passes, 1..3},
+    {:list_onboarding_passes!, 1..3},
+    {:record_onboarding_pass_use, 1..3},
+    {:record_onboarding_pass_use!, 1..3},
+    {:revoke_onboarding_pass, 1..3},
+    {:revoke_onboarding_pass!, 1..3},
+    {:store_onboarding_pass, 0..2},
+    {:store_onboarding_pass!, 0..2}
+  ])
+
+  delegate_interface(Regents.Keyfleet.Fleets.AgentAssignment, [
+    {:delete_agent_assignment, 1..2},
+    {:delete_agent_assignment!, 1..2},
+    {:get_agent_assignment, 2..4},
+    {:get_agent_assignment!, 2..4},
+    {:list_agent_assignments_for_fleet, 1..3},
+    {:list_agent_assignments_for_fleet!, 1..3},
+    {:list_agent_assignments_for_owner, 1..3},
+    {:list_agent_assignments_for_owner!, 1..3},
+    {:update_agent_assignment, 1..3},
+    {:update_agent_assignment!, 1..3},
+    {:upsert_agent_assignment, 0..2},
+    {:upsert_agent_assignment!, 0..2}
   ])
 end

@@ -128,6 +128,18 @@ defmodule RegentsWeb.Keyfleet.Plugs.AgentRequest do
     {~r"\A#{@prefix}/personal-fleets\z",
      {%{"name" => {:text, 80}},
       %{"description" => {:text, 240}, "slug" => {:text, 63}, "ui_mode" => {:text, 16}}}},
+    {~r"\A#{@prefix}/personal-fleets/#{@fleet}\z",
+     {%{}, %{"name" => {:text, 80}, "description" => {:text, 240}, "ui_mode" => {:text, 16}}}},
+    {~r"\A#{@prefix}/personal-fleets/#{@fleet}/roster/tag\z",
+     {%{"agent_id" => {:text, 64}},
+      %{
+        "surface" => {:one_of, ~w(cli desktop cloud messaging phone_email other)},
+        "runtime_label" => {:text, 80},
+        "role_group" => {:text, 40},
+        "capabilities" => :texts,
+        "paused" => :flag,
+        "notes" => {:text, 240}
+      }}},
     {~r"\A#{@prefix}/fleets/#{@fleet}/seasons/show\z", {%{}, %{"horizon" => :season_horizon}}},
     {~r"\A#{@prefix}/fleets/#{@fleet}/seasons/pick\z",
      {%{"product" => {:text, 32}}, %{"reason" => :text, "horizon" => :season_horizon}}},
@@ -204,7 +216,8 @@ defmodule RegentsWeb.Keyfleet.Plugs.AgentRequest do
     @poll_path,
     @seasons_path,
     @season_coins_path,
-    @dm_inbox_path
+    @dm_inbox_path,
+    ~r"\A#{@prefix}/personal-fleets/#{@fleet}/roster\z"
   ]
 
   @body_fields [

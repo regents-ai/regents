@@ -113,6 +113,38 @@ defmodule RegentAgents.HTTP do
   def call(%Plug.Conn{method: "POST", path_info: ["pairing"]} = conn, _opts), do: pairing(conn)
   def call(conn, _opts), do: error(conn, "not_found")
 
+  @pass_pair_keys ~w(code name harness surface role_group runtime_label capabilities notes)
+
+  defp pair(
+         %{
+           body_params:
+             %{"code" => "kfp_" <> _rest = code, "name" => name, "harness" => harness} = params
+         } = conn
+       )
+       when is_binary(name) and is_binary(harness) do
+    case Application.get_env(:regent_agents, :pass_redeemer) do
+      {mod, fun} ->
+        if valid_pass_pair_params?(params) do
+          meta =
+            Map.take(params, ["surface", "role_group", "runtime_label", "capabilities", "notes"])
+
+          with {:ok, agent, conn} <- verify(conn),
+               {:ok, paired} <- apply(mod, fun, [code, name, harness, agent, meta]) do
+            conn |> put_status(:created) |> answer(%{data: present(paired, agent)})
+          else
+            {:refused, conn} -> conn
+            {:error, :harness_unknown} -> error(conn, "harness_unknown")
+            {:error, error} -> error(conn, pair_refusal(error))
+          end
+        else
+          error(conn, "pairing_failed")
+        end
+
+      _unconfigured ->
+        error(conn, "pairing_failed")
+    end
+  end
+
   defp pair(
          %{body_params: %{"code" => code, "name" => name, "harness" => harness} = params} = conn
        )
@@ -129,6 +161,22 @@ defmodule RegentAgents.HTTP do
   end
 
   defp pair(conn), do: error(conn, "pairing_failed")
+
+  defp valid_pass_pair_params?(params) do
+    Enum.all?(params, fn
+      {key, val} when key in ~w(code name harness) ->
+        is_binary(val)
+
+      {key, val} when key in ~w(surface role_group runtime_label notes) ->
+        is_nil(val) or is_binary(val)
+
+      {"capabilities", val} ->
+        is_nil(val) or (is_list(val) and Enum.all?(val, &is_binary/1))
+
+      {key, _val} ->
+        key in @pass_pair_keys and false
+    end)
+  end
 
   @doc "Stable refusal code for a failed pairing action."
   def pair_refusal(%Ash.Error.Invalid{errors: [%AgentLimit{}]}), do: "agent_limit"

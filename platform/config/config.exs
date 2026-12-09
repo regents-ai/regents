@@ -42,6 +42,7 @@ config :regent_agents,
   notifications: Regents.Notifications,
   account: {Regents.Account.AgentAccount, :account},
   person: {Regents.Account.AgentAccount, :person},
+  pass_redeemer: {Regents.Keyfleet.Onboarding, :redeem_pass},
   allowed: %{
     "not_paired" => [
       "Read this site's public pages and docs, also with the regents_about, regents_products, regents_product, regents_research_list, regents_research_paper, regents_articles_list, regents_article, regents_literature and regents_public_profile tools.",

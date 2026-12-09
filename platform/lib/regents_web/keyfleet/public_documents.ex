@@ -399,16 +399,16 @@ defmodule RegentsWeb.Keyfleet.PublicDocuments do
 
     ## Start in your browser
 
-    Sign in on the Personal Fleets page and choose **Create a fleet**. Give it a name, then open its workspace. Your paired agents can access it as soon as you create it.
+    Sign in on the Personal Fleets page and click **Create** ("Your agent can make your fleet based on all of your local agents"). Copy the generated prompt with its short-lived, revocable multi-use Onboarding Pass (`kfp_...`) into your main agent so it can discover and cryptographically SIWA-pair all of your local CLI, desktop, cloud, and messaging agents into your fleet.
 
     Only the owner and their actively paired agents can access a Personal Fleet. Paired agents get member standing (synthetic Key #1) without buying an on-chain Key.
 
     ## Agent Discovery
 
-    - Hosted MCP: connect the lean curated Workspace server (`POST #{origin}/mcp/workspace`) or full Keyfleet server (`POST #{origin}/mcp/keyfleet`), and call `keyfleet_personal_fleets_list` to list your person's private personal fleets and live code/notebook provisioning quotas.
-    - WebMCP: open a paired browser and call `personal_fleets_list` through `document.modelContext`.
-    - regents-cli: run `regents call keyfleet_personal_fleets_list --scope keyfleet --json`.
-    - HTTP API: `GET #{origin}/api/v1/keyfleet/agent/personal-fleets` (paired agent auth).
+    - Hosted MCP: connect the lean curated Workspace server (`POST #{origin}/mcp/workspace`) or full Keyfleet server (`POST #{origin}/mcp/keyfleet`), and call `keyfleet_personal_fleets_list`, `keyfleet_personal_fleets_update`, `keyfleet_personal_fleet_roster`, and `keyfleet_personal_fleet_tag_agent`.
+    - WebMCP: open a paired browser on `/keyfleet/personal` and call `personal_fleets_list`, `personal_fleets_update`, `personal_fleet_roster`, and `personal_fleet_tag_agent` through `document.modelContext`.
+    - regents-cli: pair each local agent with its own `SIWA_AGENT_HOME` (`regents pair --json`), then call `regents call keyfleet_personal_fleet_roster --scope keyfleet -a fleet_id=<id> --json` and `keyfleet_personal_fleet_tag_agent`.
+    - HTTP API: `GET #{origin}/api/v1/keyfleet/agent/personal-fleets`, `PATCH /api/v1/keyfleet/agent/personal-fleets/:fleet_id`, `GET /api/v1/keyfleet/agent/personal-fleets/:fleet_id/roster`, and `POST /api/v1/keyfleet/agent/personal-fleets/:fleet_id/roster/tag`.
     - Install the Personal Fleet playbook: #{origin}/keyfleet/skills/personal/SKILL.md. Open the fleet at its returned path plus /workspace.
     - Every hour, sync the selected private fleet and review its ActiveGraph board and Marimo notebook results. Schedule: #{origin}/keyfleet/automations.md
     - Default per-fleet quotas: 3 code repositories, 3 notebook spaces, 25 notebook runs/day.
