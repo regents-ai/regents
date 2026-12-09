@@ -17,18 +17,24 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
   def page(assigns) do
     checksums = Cloak.release_checksums()
+    visitor_os = Map.get(assigns, :visitor_os, "mac")
+    download_cta = Cloak.download_cta(visitor_os, checksums)
+    download_ctas = Cloak.download_ctas(checksums)
 
     assigns =
       assign(assigns,
         ecosystem: Cloak.ecosystem(),
         window: Cloak.window(),
-        menubar_callouts: Cloak.menubar_callouts(),
-        menubar_modes: Cloak.menubar_modes(),
+        stage_areas: Cloak.stage_areas(),
+        stage_tour_video: Cloak.stage_tour_video(),
+        stage_tour_duration: Cloak.stage_tour_duration(),
+        download_cta: download_cta,
+        download_ctas_json: Jason.encode!(download_ctas),
         boundaries: Cloak.boundaries(),
         mode_cards: Cloak.mode_cards(),
         cost_rows: Cloak.cost_rows(),
         checksums: checksums,
-        facts: Cloak.facts(checksums)
+        facts: download_cta.facts
       )
 
     ~H"""
@@ -52,15 +58,47 @@ defmodule RegentsWeb.Cloak.CloakLive do
           </span>
         </h1>
         <p class="cloak-hero__subtitle"><.inline_parts parts={Cloak.hero_compact()} /></p>
-        <div class="cloak-hero__actions">
-          <.link
-            id="cloak-download"
-            class="cloak-button cloak-button--main"
-            navigate={~p"/cloak/download/mac"}
-          >
-            <.apple_mark />
-            <span>Download for Mac</span>
-          </.link>
+        <div
+          id="cloak-hero-actions"
+          class="cloak-hero__actions"
+          phx-hook="CloakOsDownload"
+          data-os-initial={@download_cta.os}
+          data-os-targets={@download_ctas_json}
+        >
+          <div class="cloak-hero__download-col">
+            <a
+              id="cloak-download"
+              class="cloak-button cloak-button--main"
+              href={@download_cta.href}
+              rel={if(@download_cta.external, do: "noopener noreferrer")}
+              data-os-cta
+            >
+              <span class="cloak-os-icon" data-os-icon="apple" hidden={@download_cta.icon != "apple"}>
+                <.apple_mark />
+              </span>
+              <span
+                class="cloak-os-icon"
+                data-os-icon="windows"
+                hidden={@download_cta.icon != "windows"}
+              >
+                <.windows_mark />
+              </span>
+              <span class="cloak-os-icon" data-os-icon="linux" hidden={@download_cta.icon != "linux"}>
+                <.linux_mark />
+              </span>
+              <span
+                class="cloak-os-icon"
+                data-os-icon="android"
+                hidden={@download_cta.icon != "android"}
+              >
+                <.android_mark />
+              </span>
+              <span data-os-label>{@download_cta.label}</span>
+            </a>
+            <.link id="cloak-other-os" class="cloak-hero__alt-os" navigate={~p"/cloak/download"}>
+              Other OS Versions
+            </.link>
+          </div>
           <button
             id="cloak-watch"
             class="cloak-button"
@@ -83,92 +121,125 @@ defmodule RegentsWeb.Cloak.CloakLive do
             <span class="cloak-button__time">{Cloak.watch_time()}</span>
           </button>
         </div>
-        <p class="cloak-hero__facts">{@facts}</p>
+        <p id="cloak-hero-facts" class="cloak-hero__facts">{@facts}</p>
       </header>
 
-      <%!-- Menu-bar app callout card (top sits visibly above the fold under the hero) --%>
-      <section class="cloak-stage" aria-label="Cloak in the menu bar">
-        <div class="cloak-stage__panel">
-          <ol class="cloak-callouts">
-            <li :for={item <- @menubar_callouts} class="cloak-callouts__item">
-              <span class="cloak-num" aria-hidden="true">{item.n}</span>
-              <div>
-                <h2>{item.title}</h2>
-                <p>{item.body}</p>
-              </div>
-            </li>
-          </ol>
-
-          <div class="cloak-menubar" aria-hidden="true">
-            <div class="cloak-menubar__strip">
-              <span class="cloak-menubar__app-pill">
-                <img src={~p"/images/cloak/icon.png"} width="14" height="14" alt="" />
-              </span>
-              <span class="cloak-menubar__sys">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
-                  <path
-                    d="M2.5 6.2a8 8 0 0 1 11 0M4.8 8.8a4.8 4.8 0 0 1 6.4 0M7.2 11.4a1.3 1.3 0 0 1 1.6 0"
-                    stroke-linecap="round"
-                  />
-                </svg>
-                <svg viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="1.4">
-                  <rect x="1" y="2.5" width="15" height="9" rx="2" />
-                  <rect
-                    x="3"
-                    y="4.5"
-                    width="10"
-                    height="5"
-                    rx="0.8"
-                    fill="currentColor"
-                    stroke="none"
-                  />
-                  <path d="M18 5.2v3.6" stroke-linecap="round" />
-                </svg>
-                <span>10:24</span>
-              </span>
-            </div>
-
-            <div class="cloak-popover">
-              <div class="cloak-popover__head">
-                <div class="cloak-popover__title-row">
-                  <span class="cloak-popover__name">Cloak</span>
-                  <span class="cloak-popover__chat-wrap">
-                    <span class="cloak-popover__link">Open chat</span>
-                    <span class="cloak-num cloak-num--pin cloak-num--right">1</span>
-                  </span>
-                </div>
-                <div class="cloak-popover__api-row">
-                  <span class="cloak-num cloak-num--pin cloak-num--left">2</span>
-                  <code>127.0.0.1:8742</code>
-                  <span class="cloak-popover__route">Tor · Active</span>
-                </div>
-              </div>
-
-              <div class="cloak-popover__section">
-                <div class="cloak-popover__label-row">
-                  <span class="cloak-num cloak-num--pin cloak-num--left">3</span>
-                  <span class="cloak-popover__label">4 pillars</span>
-                </div>
-                <div :for={mode <- @menubar_modes} class="cloak-popover__row">
-                  <div class="cloak-popover__row-main">
-                    <span class="cloak-popover__row-title">
-                      {mode.name}
-                      <span class="cloak-mini-tag">{mode.tag}</span>
-                    </span>
-                    <span class="cloak-popover__row-sub">{mode.meta}</span>
-                  </div>
-                  <span class="cloak-popover__row-meta">{mode.badge}</span>
-                </div>
-              </div>
-
-              <div class="cloak-popover__foot">
-                <span class="cloak-popover__ver">Cloak {@checksums.tag}</span>
-                <span class="cloak-popover__btns">
-                  <span>Settings</span>
-                  <span>Quit</span>
+      <%!-- Real-app showcase: Local + Cloud + Work looping video & interactive chapter switcher --%>
+      <section class="cloak-stage" aria-label="Regents Cloak desktop app tour">
+        <div
+          id="cloak-app-stage"
+          class="cloak-stage__panel"
+          phx-hook="CloakStage"
+          data-duration={@stage_tour_duration}
+        >
+          <div class="cloak-showcase__bar">
+            <div class="cloak-showcase__tabs" role="tablist" aria-label="Cloak workspace areas">
+              <button
+                :for={{area, idx} <- Enum.with_index(@stage_areas)}
+                id={"cloak-stage-tab-#{area.id}"}
+                type="button"
+                role="tab"
+                class="cloak-showcase__tab"
+                aria-selected={to_string(idx == 0)}
+                data-stage-tab={area.id}
+                data-start={area.start}
+                data-finish={area.finish}
+                data-still={area.still}
+                data-alt={area.alt}
+                data-active={if(idx == 0, do: "true", else: "false")}
+              >
+                <span class="cloak-showcase__tab-icon" aria-hidden="true">
+                  <.stage_area_icon id={area.id} />
                 </span>
-              </div>
+                <span class="cloak-showcase__tab-label">{area.label}</span>
+                <span class="cloak-showcase__tab-bar" aria-hidden="true"></span>
+              </button>
             </div>
+
+            <div class="cloak-showcase__meta">
+              <span class="cloak-showcase__badge">
+                <span class="cloak-showcase__dot" aria-hidden="true"></span>
+                <span>Cloak {@checksums.tag}</span>
+                <span aria-hidden="true">·</span>
+                <code>127.0.0.1:8742</code>
+              </span>
+              <button
+                id="cloak-stage-toggle"
+                type="button"
+                class="cloak-showcase__toggle"
+                data-stage-toggle
+                aria-label="Pause app tour"
+                aria-pressed="false"
+              >
+                <svg
+                  data-icon-pause
+                  viewBox="0 0 16 16"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <rect x="3.5" y="2.5" width="3.2" height="11" rx="0.9" />
+                  <rect x="9.3" y="2.5" width="3.2" height="11" rx="0.9" />
+                </svg>
+                <svg
+                  data-icon-play
+                  viewBox="0 0 16 16"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  hidden
+                >
+                  <path d="M4.2 2.8a.75.75 0 0 1 1.13-.65l8.1 4.7a.75.75 0 0 1 0 1.3l-8.1 4.7A.75.75 0 0 1 4.2 12.2V2.8Z" />
+                </svg>
+                <span data-toggle-label>Pause</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="cloak-showcase__viewport" data-stage-viewport>
+            <video
+              id="cloak-stage-video"
+              class="cloak-showcase__video"
+              data-stage-video
+              src={@stage_tour_video}
+              poster={hd(@stage_areas).still}
+              width="1600"
+              height="1000"
+              autoplay
+              muted
+              loop
+              playsinline
+              preload="metadata"
+              aria-label="Tour of Regents Cloak showing the Local, Cloud, and Work workspaces"
+            ></video>
+            <img
+              id="cloak-stage-still"
+              class="cloak-showcase__still"
+              data-stage-still
+              src={hd(@stage_areas).still}
+              alt={hd(@stage_areas).alt}
+              width="1600"
+              height="1000"
+              decoding="async"
+              hidden
+            />
+          </div>
+
+          <div class="cloak-showcase__areas">
+            <button
+              :for={{area, idx} <- Enum.with_index(@stage_areas)}
+              id={"cloak-stage-card-#{area.id}"}
+              type="button"
+              class="cloak-showcase__card"
+              data-stage-card={area.id}
+              data-start={area.start}
+              data-active={if(idx == 0, do: "true", else: "false")}
+            >
+              <span class="cloak-showcase__card-head">
+                <span class="cloak-showcase__card-num" aria-hidden="true">{area.n}</span>
+                <span class="cloak-showcase__card-area">{area.label}</span>
+                <span class="cloak-showcase__card-title">{area.title}</span>
+              </span>
+              <span class="cloak-showcase__card-body">{area.summary}</span>
+            </button>
           </div>
         </div>
         <nav class="cloak-hero__links cloak-stage__links" aria-label="Cloak resources">
@@ -1819,6 +1890,79 @@ defmodule RegentsWeb.Cloak.CloakLive do
     ~H"""
     <svg class="cloak-ecosystem__mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <circle cx="12" cy="12" r="7" fill="currentColor" opacity="0.7" />
+    </svg>
+    """
+  end
+
+  defp windows_mark(assigns) do
+    ~H"""
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
+      <path d="M1.5 2.5h5.8v5.8H1.5zm7.2 0h5.8v5.8H8.7zM1.5 9.7h5.8v5.8H1.5zm7.2 0h5.8v5.8H8.7z" />
+    </svg>
+    """
+  end
+
+  defp linux_mark(assigns) do
+    ~H"""
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
+      <path d="M8 1.4c-1.7 0-2.7 1.3-2.7 3.1 0 .8.1 1.4-.3 2.1-.6 1.1-1.5 2.4-1.6 4.1-.1 1 .3 1.9 1.1 2.4-.4.3-.7.7-.7 1.1 0 .4.4.7 1.3.7.8 0 1.4-.3 1.8-.7.3.1.7.1 1.1.1s.8 0 1.1-.1c.4.4 1 .7 1.8.7.9 0 1.3-.3 1.3-.7 0-.4-.3-.8-.7-1.1.8-.5 1.2-1.4 1.1-2.4-.1-1.7-1-3-1.6-4.1-.4-.7-.3-1.3-.3-2.1 0-1.8-1-3.1-2.7-3.1Zm-.9 2.7a.55.55 0 1 1 0 1.1.55.55 0 0 1 0-1.1Zm1.8 0a.55.55 0 1 1 0 1.1.55.55 0 0 1 0-1.1ZM8 5.5c.6 0 1.1.3 1.1.6 0 .4-.5.7-1.1.7s-1.1-.3-1.1-.7c0-.3.5-.6 1.1-.6Zm0 2.2c1.2 0 2.2 1.3 2.2 3.1 0 1.4-.9 2.3-2.2 2.3s-2.2-.9-2.2-2.3c0-1.8 1-3.1 2.2-3.1Z" />
+    </svg>
+    """
+  end
+
+  defp android_mark(assigns) do
+    ~H"""
+    <svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true" focusable="false">
+      <path d="M12.9 5.5 14 3.6a.45.45 0 1 0-.78-.45l-1.14 1.97a6.6 6.6 0 0 0-6.16 0L4.78 3.15A.45.45 0 1 0 4 3.6l1.1 1.9A6.35 6.35 0 0 0 2.2 10.7h13.6a6.35 6.35 0 0 0-2.9-5.2ZM6.4 8.7a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Zm5.2 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Z" />
+      <rect x="2.2" y="11.8" width="13.6" height="3.2" rx="1.6" />
+    </svg>
+    """
+  end
+
+  defp stage_area_icon(%{id: "local"} = assigns) do
+    ~H"""
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <rect x="3" y="4" width="14" height="9.5" rx="1.6" />
+      <path d="M1.5 16h17" />
+    </svg>
+    """
+  end
+
+  defp stage_area_icon(%{id: "cloud"} = assigns) do
+    ~H"""
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M5.75 15.25h8.75a3.25 3.25 0 0 0 .48-6.46A4.75 4.75 0 0 0 5.9 7.6a3.5 3.5 0 0 0-.15 7.65Z" />
+    </svg>
+    """
+  end
+
+  defp stage_area_icon(assigns) do
+    ~H"""
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <rect x="2.75" y="6.25" width="14.5" height="9.5" rx="2" />
+      <path d="M7.25 6.25V4.75A1.5 1.5 0 0 1 8.75 3.25h2.5a1.5 1.5 0 0 1 1.5 1.5v1.5" />
+      <path d="M2.75 10.5h14.5" />
     </svg>
     """
   end

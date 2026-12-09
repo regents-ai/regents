@@ -645,5 +645,42 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert Enum.any?(body["remotes"], &(&1["url"] =~ "/mcp/autolaunch"))
       assert Enum.any?(body["remotes"], &(&1["url"] =~ "/mcp/docs"))
     end
+
+    test "GET /cloak adapts the primary Download CTA by OS profile, shows Other OS Versions, and renders the real-app Local/Cloud/Work video showcase" do
+      cases = [
+        {"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)", nil, "Download for Mac",
+         "/cloak/download/mac"},
+        {"Mozilla/5.0 (Windows NT 10.0; Win64; x64)", ~s("Windows"), "Download for Windows",
+         Cloak.windows_beta_release().exe_url},
+        {"Mozilla/5.0 (X11; Linux x86_64)", ~s("Linux"), "Download for Linux", "/cloak/download"},
+        {"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", nil, "Download for iPhone",
+         "/ios"},
+        {"Mozilla/5.0 (Linux; Android 15; Pixel 9)", ~s("Android"), "Download for Android",
+         Cloak.android_beta_release().apk_url}
+      ]
+
+      for {ua, ch_platform, expected_label, expected_href} <- cases do
+        req =
+          conn(:get, "/cloak")
+          |> put_req_header("accept", "text/html")
+          |> put_req_header("user-agent", ua)
+
+        req =
+          if ch_platform,
+            do: put_req_header(req, "sec-ch-ua-platform", ch_platform),
+            else: req
+
+        resp = Endpoint.call(req, Endpoint.init([]))
+        assert resp.status == 200
+        assert resp.resp_body =~ expected_label
+        assert resp.resp_body =~ expected_href
+        assert resp.resp_body =~ "Other OS Versions"
+        assert resp.resp_body =~ "/images/cloak/cloak-app-tour.mp4"
+        assert resp.resp_body =~ "/images/cloak/cloak-app-local.jpg"
+        assert resp.resp_body =~ "cloak-stage-tab-local"
+        assert resp.resp_body =~ "cloak-stage-tab-cloud"
+        assert resp.resp_body =~ "cloak-stage-tab-work"
+      end
+    end
   end
 end

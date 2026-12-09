@@ -25,6 +25,12 @@ import {
 } from "./auth_lazy"
 import {installAppSidebar} from "./app_sidebar"
 import {InfiniteScroll} from "./hooks/infinite_scroll"
+import {
+  CloakOsDownload,
+  CloakStage,
+  installCloakOsDownload,
+  installCloakStage,
+} from "./hooks/cloak_stage"
 import {CopyCommand} from "./hooks/copy_command"
 import {DatascapeHero} from "./hooks/datascape_hero"
 import {PaperMap} from "./hooks/paper_map"
@@ -217,6 +223,8 @@ const hooks = {
   WorkspaceSearch,
   AgentVersions,
   CopyCommand,
+  CloakOsDownload,
+  CloakStage,
   CopyCommandPage,
   CopyCommandPageView,
   DatascapeHero,
@@ -322,6 +330,8 @@ if (isErrorPage) {
   installChangelog()
   installLiteratureChart()
   installStatusBoard()
+  installCloakOsDownload()
+  installCloakStage()
   installTabNotifications()
   installShellPanels()
   installEscape()

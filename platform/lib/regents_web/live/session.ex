@@ -38,6 +38,58 @@ defmodule RegentsWeb.Live.Session do
     |> Map.put("arrival", conn.assigns[:arrival])
     |> Map.put("gpc", conn.assigns.gpc)
     |> Map.put("session_refused", conn.assigns[:session_refused] == true)
+    |> Map.put("visitor_os", detect_visitor_os(conn))
+  end
+
+  defp detect_visitor_os(conn) do
+    platform =
+      conn
+      |> Plug.Conn.get_req_header("sec-ch-ua-platform")
+      |> List.first()
+      |> to_string()
+      |> String.trim()
+      |> String.trim("\"")
+      |> String.downcase()
+
+    ua =
+      conn
+      |> Plug.Conn.get_req_header("user-agent")
+      |> List.first()
+      |> to_string()
+      |> String.downcase()
+
+    cond do
+      platform == "windows" ->
+        "windows"
+
+      platform == "android" ->
+        "android"
+
+      platform in ["ios", "ipados"] ->
+        "ios"
+
+      platform == "linux" ->
+        "linux"
+
+      platform == "macos" ->
+        "mac"
+
+      String.contains?(ua, "iphone") or String.contains?(ua, "ipad") or
+          String.contains?(ua, "ipod") ->
+        "ios"
+
+      String.contains?(ua, "android") ->
+        "android"
+
+      String.contains?(ua, "windows") ->
+        "windows"
+
+      String.contains?(ua, "linux") or String.contains?(ua, "x11") or String.contains?(ua, "cros") ->
+        "linux"
+
+      true ->
+        "mac"
+    end
   end
 
   @doc """

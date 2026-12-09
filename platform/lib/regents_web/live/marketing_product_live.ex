@@ -43,6 +43,7 @@ defmodule RegentsWeb.MarketingProductLive do
         cloak_github_stars: if(cloak_route?, do: Cloak.github_stars(), else: 0),
         cloak_checksums: cloak_checksums,
         cloak_release_tag: cloak_checksums && cloak_checksums.tag,
+        cloak_visitor_os: Map.get(session, "visitor_os", "mac"),
         ios_testflight_url: if(ios_route?, do: Ios.testflight_url(), else: nil),
         ios_direct_testflight?: if(ios_route?, do: Ios.direct_testflight_invite?(), else: false),
         ios_latest_release: if(ios_route?, do: Ios.latest_release(), else: nil)
@@ -2095,6 +2096,13 @@ defmodule RegentsWeb.MarketingProductLive do
   end
 
   def render(%{product: :cloak} = assigns) do
+    assigns =
+      assign(
+        assigns,
+        :cloak_cta,
+        Cloak.download_cta(assigns.cloak_visitor_os, assigns.cloak_checksums)
+      )
+
     ~H"""
     <div id="marketing-cloak" data-marketing-page phx-hook="MarketingPage">
       <Marketing.symbols />
@@ -2102,8 +2110,8 @@ defmodule RegentsWeb.MarketingProductLive do
 
       <Marketing.bar
         current="cloak"
-        cta_label="Download for Mac"
-        cta_href={Cloak.download_page_path()}
+        cta_label={@cloak_cta.label}
+        cta_href={@cloak_cta.href}
         cta_brand
       >
         <:actions>
@@ -2111,13 +2119,16 @@ defmodule RegentsWeb.MarketingProductLive do
         </:actions>
       </Marketing.bar>
       <Marketing.sheet
-        cta_label="Download for Mac"
-        cta_href={Cloak.download_page_path()}
+        cta_label={@cloak_cta.label}
+        cta_href={@cloak_cta.href}
         cta_brand
       />
 
       <main id="main" class="product-main cloak-marketing-main">
-        <CloakLive.page release_tag={@cloak_release_tag} />
+        <CloakLive.page
+          release_tag={@cloak_release_tag}
+          visitor_os={@cloak_visitor_os}
+        />
         <div class="frame cloak-marketing-footer">
           <Marketing.footer current="cloak" huge="Cloak" />
         </div>

@@ -58,6 +58,49 @@ defmodule RegentsWeb.Cloak do
   @forum_label "Cloak Forum"
   @forum_path "/patchbay/cloak"
   @film "/images/cloak/intro.mp4"
+  @stage_tour_video "/images/cloak/cloak-app-tour.mp4"
+  @stage_tour_duration 18.0
+  @stage_areas [
+    %{
+      id: "local",
+      n: "01",
+      label: "Local",
+      title: "Offline models & archives",
+      summary:
+        "Hardware-matched MLX and GGUF models (Inkling 2 Mini, Qwen 3.5 / 3.8) plus offline Kiwix, DevDocs, legal and medical packs with 0 bytes leaving your computer.",
+      start: 0.0,
+      finish: 5.5,
+      still: "/images/cloak/cloak-app-local.jpg",
+      alt:
+        "Regents Cloak macOS Local workspace showing hardware-matched Inkling 2 Mini, Qwen 3.5 4B, and Qwen 3.8 27B models alongside Offline Packs"
+    },
+    %{
+      id: "cloud",
+      n: "02",
+      label: "Cloud",
+      title: "Private cloud & CloakDoor",
+      summary:
+        "Switch per thread across NEAR AI hardware TEE, Venice, Boundless, Surplus (:zdr), and zkAPI — or route coding agents through 127.0.0.1:8742 with fail-closed secret blocking.",
+      start: 5.5,
+      finish: 11.0,
+      still: "/images/cloak/cloak-app-cloud.jpg",
+      alt:
+        "Regents Cloak macOS Cloud workspace showing AI Credits across Arc, Base, Tempo, and Ethereum alongside NEAR AI TEE, Venice, Boundless, Surplus, and Anon Inference"
+    },
+    %{
+      id: "work",
+      n: "03",
+      label: "Work",
+      title: "Earn on idle compute",
+      summary:
+        "Set exact In-Use and Idle compute and RAM limits for Darkbloom and Singularity Layer (SGL Node), or run local-only Taskmarket jobs behind a vault wallet and Touch ID.",
+      start: 11.0,
+      finish: 18.0,
+      still: "/images/cloak/cloak-app-work.jpg",
+      alt:
+        "Regents Cloak macOS Work workspace showing Darkbloom In-Use and Idle compute limits, Singularity Layer SGL Node, and Taskmarket with vault wallet and Touch ID guardrails"
+    }
+  ]
   @releases_url "https://github.com/regents-ai/cloak/releases"
   @download_hub_path "/cloak/download"
   @download_page_path "/cloak/download/mac"
@@ -928,6 +971,68 @@ defmodule RegentsWeb.Cloak do
   def cost_rows, do: @cost_rows
   def menubar_callouts, do: @menubar_callouts
   def menubar_modes, do: @menubar_modes
+  def stage_areas, do: @stage_areas
+  def stage_tour_video, do: @stage_tour_video
+  def stage_tour_duration, do: @stage_tour_duration
+
+  @doc "Resolves the OS-matched primary Cloak download button metadata."
+  def download_cta(os, rel \\ nil) do
+    checksums = rel || release_checksums()
+    ctas = download_ctas(checksums)
+    Map.get(ctas, normalize_os(os), ctas["mac"])
+  end
+
+  @doc "All supported OS download targets for progressive client-side OS matching."
+  def download_ctas(rel \\ nil) do
+    checksums = rel || release_checksums()
+
+    %{
+      "mac" => %{
+        os: "mac",
+        label: "Download for Mac",
+        href: @download_page_path,
+        external: false,
+        icon: "apple",
+        facts: facts(checksums)
+      },
+      "windows" => %{
+        os: "windows",
+        label: "Download for Windows",
+        href: @windows_beta_release.exe_url,
+        external: true,
+        icon: "windows",
+        facts: "v#{@windows_beta_release.version} Beta · Windows 10/11 · x64 · Open-source (MIT)"
+      },
+      "linux" => %{
+        os: "linux",
+        label: "Download for Linux",
+        href: @download_hub_path,
+        external: false,
+        icon: "linux",
+        facts:
+          "v#{@linux_beta_release.version} Beta · Ubuntu, Debian, Fedora, Arch · x64 & ARM64 · MIT"
+      },
+      "ios" => %{
+        os: "ios",
+        label: "Download for iPhone",
+        href: "/ios",
+        external: false,
+        icon: "apple",
+        facts: "iOS 2.0.0 Public TestFlight · iPhone 13+ · Open-source (MIT)"
+      },
+      "android" => %{
+        os: "android",
+        label: "Download for Android",
+        href: @android_beta_release.apk_url,
+        external: true,
+        icon: "android",
+        facts: "Android v#{@android_beta_release.version} · ARM64 APK · Open-source (MIT)"
+      }
+    }
+  end
+
+  defp normalize_os(os) when os in ["mac", "windows", "linux", "ios", "android"], do: os
+  defp normalize_os(_), do: "mac"
   def boundaries, do: @boundaries
   def privacy_layers, do: @privacy_layers
   def mode_cards, do: @mode_cards

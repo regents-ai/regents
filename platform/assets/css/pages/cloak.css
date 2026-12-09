@@ -309,8 +309,46 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  align-items: flex-start;
   gap: 12px;
   margin-block-start: var(--space-5);
+}
+
+.cloak-hero__download-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.cloak-hero__alt-os {
+  color: var(--color-fg-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--color-fg-muted) 45%, transparent);
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    text-decoration-color var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cloak-hero__alt-os:hover {
+    color: var(--color-fg);
+    text-decoration-color: var(--color-fg);
+  }
+}
+
+.cloak-os-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cloak-os-icon[hidden] {
+  display: none;
 }
 
 .cloak-button {
@@ -662,14 +700,256 @@
 
 .cloak-stage__panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 21.5rem;
-  align-items: center;
-  gap: 48px;
-  padding: 48px 56px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding: 24px 28px 28px;
   border: 1px solid var(--cloak-card-border);
   border-radius: calc(var(--radius-lg) + 4px);
   background: var(--cloak-stage-bg);
   color: var(--cloak-stage-fg);
+}
+
+.cloak-showcase__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cloak-showcase__tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--cloak-stage-fg) 12%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--cloak-stage-fg) 5%, transparent);
+}
+
+.cloak-showcase__tab {
+  --cloak-tab-progress: 0%;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--cloak-stage-muted);
+  font-family: var(--cloak-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.cloak-showcase__tab[data-active="true"] {
+  border-color: color-mix(in srgb, var(--cloak-stage-fg) 18%, transparent);
+  background: color-mix(in srgb, var(--cloak-stage-fg) 11%, transparent);
+  color: var(--cloak-stage-fg);
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cloak-showcase__tab:hover:not([data-active="true"]) {
+    background: color-mix(in srgb, var(--cloak-stage-fg) 7%, transparent);
+    color: var(--cloak-stage-fg);
+  }
+}
+
+.cloak-showcase__tab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cloak-showcase__tab-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.cloak-showcase__tab-bar {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-end: 0;
+  height: 2px;
+  width: var(--cloak-tab-progress);
+  background: var(--cloak-highlight);
+  opacity: 0;
+  transition: width 160ms linear;
+}
+
+.cloak-showcase__tab[data-active="true"] .cloak-showcase__tab-bar {
+  opacity: 0.92;
+}
+
+.cloak-showcase__meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.cloak-showcase__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--cloak-stage-fg) 12%, transparent);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--cloak-stage-fg) 5%, transparent);
+  color: var(--cloak-stage-muted);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.cloak-showcase__badge code {
+  font-family: var(--cloak-mono);
+  font-size: 0.75rem;
+  color: var(--cloak-stage-fg);
+}
+
+.cloak-showcase__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--cloak-highlight);
+}
+
+.cloak-showcase__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--cloak-stage-fg) 16%, transparent);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--cloak-stage-fg) 7%, transparent);
+  color: var(--cloak-stage-fg);
+  font-family: var(--cloak-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.cloak-showcase__toggle svg {
+  width: 12px;
+  height: 12px;
+}
+
+.cloak-showcase__toggle svg[hidden] {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cloak-showcase__toggle:hover {
+    background: color-mix(in srgb, var(--cloak-stage-fg) 14%, transparent);
+  }
+}
+
+.cloak-showcase__viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border: 1px solid color-mix(in srgb, var(--palette-white) 14%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--cloak-window);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.cloak-showcase__video,
+.cloak-showcase__still {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cloak-showcase__video[hidden],
+.cloak-showcase__still[hidden] {
+  display: none;
+}
+
+.cloak-showcase__areas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cloak-showcase__card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--cloak-stage-fg) 10%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--cloak-stage-fg) 4%, transparent);
+  color: var(--cloak-stage-fg);
+  font-family: var(--cloak-sans);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.cloak-showcase__card[data-active="true"] {
+  border-color: color-mix(in srgb, var(--cloak-stage-fg) 26%, transparent);
+  background: color-mix(in srgb, var(--cloak-stage-fg) 10%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cloak-showcase__card:hover:not([data-active="true"]) {
+    border-color: color-mix(in srgb, var(--cloak-stage-fg) 18%, transparent);
+    background: color-mix(in srgb, var(--cloak-stage-fg) 7%, transparent);
+  }
+}
+
+.cloak-showcase__card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.cloak-showcase__card-num {
+  font-family: var(--cloak-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--cloak-stage-muted);
+}
+
+.cloak-showcase__card-area {
+  color: var(--cloak-stage-fg);
+}
+
+.cloak-showcase__card-title {
+  color: var(--cloak-stage-muted);
+  font-weight: 500;
+  font-size: 0.84375rem;
+}
+
+.cloak-showcase__card-body {
+  color: var(--cloak-stage-muted);
+  font-size: 0.84375rem;
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .cloak-callouts {
@@ -2743,9 +3023,48 @@
 
 @media (max-width: 56.25rem) {
   .cloak-stage__panel {
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .cloak-showcase__areas {
     grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
-    padding: 28px 20px;
+  }
+
+  .cloak-showcase__bar {
+    align-items: stretch;
+  }
+
+  .cloak-showcase__tabs {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .cloak-showcase__tab {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 10px;
+  }
+
+  .cloak-showcase__meta {
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .cloak-showcase__badge {
+    min-width: 0;
+    padding: 6px 10px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cloak-showcase__toggle {
+    flex: none;
+    padding: 0 10px;
   }
 
   .cloak-num--left {
