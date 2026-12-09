@@ -64,6 +64,18 @@
   grid-template-rows: auto auto minmax(20rem, 1fr);
 }
 
+.fleet-view:has(> .agent-return) {
+  grid-template-rows: auto auto auto minmax(20rem, 1fr);
+}
+
+/* Direct agent-access panels inside the full-bleed bordered .fleet-view card
+   must share the same horizontal panel gutter as .fleet-bar and .fleet-prompts. */
+.fleet-view > .agent-return {
+  padding: 1.25rem var(--rg-panel-padding);
+  border-block-start: 0;
+  border-block-end: 1px solid var(--hairline);
+}
+
 /* The bar, Pair and Mark present when they show
    (`KeyfleetWeb.Components.FleetPrompts`), then the stage in the last row,
    which takes the rest of the view. */
@@ -1211,6 +1223,10 @@
      its notes. */
   .fleet-view[data-view="map"] {
     grid-template-rows: auto auto minmax(34rem, 1fr);
+  }
+
+  .fleet-view[data-view="map"]:has(> .agent-return) {
+    grid-template-rows: auto auto auto minmax(34rem, 1fr);
   }
 
   /* On a phone the tools are one compact row that scrolls sideways, and

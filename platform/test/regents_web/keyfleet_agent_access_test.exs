@@ -156,4 +156,15 @@ defmodule RegentsWeb.KeyfleetAgentAccessTest do
 
     refute result.resp_body =~ "{{origin}}"
   end
+
+  test "AgentReturnKit keeps horizontal panel padding inside full-bleed bordered containers" do
+    fleet_css = File.read!("assets/css/keyfleet/pages/fleet.css")
+    kit_css = File.read!("assets/css/components/agent_return_kit.css")
+    techtree_docs = File.read!("lib/regents_web/techtree/docs_live.ex")
+
+    assert fleet_css =~ ~r/\.fleet-view\s*>\s*\.agent-return\s*\{[^}]*var\(--rg-panel-padding\)/s
+    assert fleet_css =~ ".fleet-view:has(> .agent-return)"
+    assert kit_css =~ "> .agent-return:first-child"
+    assert techtree_docs =~ ~r/<section class="mk-section">\s*<RegentsWeb\.Components\.AgentReturnKit\.access/s
+  end
 end

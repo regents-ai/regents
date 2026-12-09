@@ -8,6 +8,13 @@
     font-weight: 400;
   }
 
+  /* When AgentReturnKit opens a padded card, disclosure, or prose surface,
+     suppress its redundant top divider and extra top inset. */
+  :is(.mk-section, .pb-sheet-section, .rg-disclosure, .rg-disclosure__body, .public-document) > .agent-return:first-child {
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+
   .agent-return :is(h2, p, dl, dd) {
     margin: 0;
   }
