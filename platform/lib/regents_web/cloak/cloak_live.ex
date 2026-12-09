@@ -14,6 +14,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
   alias Phoenix.LiveView.JS
   alias RegentsWeb.Cloak
+  alias RegentsWeb.Cloak.Journey, as: CloakJourney
 
   def page(assigns) do
     checksums = Cloak.release_checksums()
@@ -264,6 +265,14 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <a href={Cloak.source_url()} target="_blank" rel="noopener noreferrer">GitHub</a>
         </nav>
       </section>
+
+      <%!-- 4-mode scroll journey --%>
+      <CloakJourney.story
+        id="cloak-journey"
+        title="How Cloak works"
+        lede="Four private modes — Local AI, Private Cloud, P2P Work to Earn, and Private Payments."
+        on_cloak_page={true}
+      />
 
       <%!-- Four pillars --%>
       <section id="modes" class="cloak-section" aria-labelledby="cloak-modes-heading">

@@ -69,6 +69,7 @@ defmodule RegentsWeb.Cloak.Journey do
   attr :id, :string, default: "cloak-journey"
   attr :title, :string, default: "Cloak"
   attr :lede, :string, default: "Four private modes in one open-source desktop app."
+  attr :on_cloak_page, :boolean, default: false
 
   @doc "The Cloak 4-mode scroll journey section."
   def story(assigns) do
@@ -86,8 +87,9 @@ defmodule RegentsWeb.Cloak.Journey do
           Qwen 3.5/3.8, Inkling 2 Mini, and offline knowledge packs.
         </p>
         <div class="ckj-links">
-          <a class="go" href="/cloak">
-            Try Cloak <Regent.Icons.icon name="arrow-right" class="icon" />
+          <a class="go" href={if(@on_cloak_page, do: "/cloak/download", else: "/cloak")}>
+            {if(@on_cloak_page, do: "Download Cloak", else: "Try Cloak")}
+            <Regent.Icons.icon name="arrow-right" class="icon" />
           </a>
         </div>
       </:chapter>
@@ -109,8 +111,11 @@ defmodule RegentsWeb.Cloak.Journey do
           strict In-Use and Idle compute caps — 0% Regents cut, settled peer-to-peer in USDC.
         </p>
         <div class="ckj-links">
-          <a class="go" href="/cloak#download">
-            Download for Mac, Windows &amp; Linux
+          <a class="go" href={if(@on_cloak_page, do: "/cloak/install", else: "/cloak/download")}>
+            {if(@on_cloak_page,
+              do: "Install & checksums",
+              else: "Download for Mac, Windows & Linux"
+            )}
             <Regent.Icons.icon name="arrow-right" class="icon" />
           </a>
         </div>

@@ -101,4 +101,34 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     assert Floki.attribute(process, "phx-hook") == ["TechtreeJourney"]
     assert Floki.text(Floki.find(process, "#process-title")) |> String.trim() == "Process"
   end
+
+  test "/cloak renders the Cloak 4-mode scroll journey above the Four pillars section" do
+    html = get_html("/cloak", 12)
+    {:ok, doc} = Floki.parse_document(html)
+
+    {journey_pos, _} = :binary.match(html, ~s(id="cloak-journey"))
+    {modes_pos, _} = :binary.match(html, ~s(id="modes"))
+    assert journey_pos < modes_pos
+
+    cloak = Floki.find(doc, "section#cloak-journey")
+    assert Floki.attribute(cloak, "phx-hook") == ["CloakJourney"]
+
+    assert Floki.attribute(Floki.find(cloak, "[data-journey-gpu]"), "data-journey-gpu") == [
+             "cloak"
+           ]
+
+    cloak_titles =
+      cloak
+      |> Floki.find(".journey__title")
+      |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
+
+    assert cloak_titles == ["Local AI", "Private Cloud", "P2P Work to Earn", "Private Payments"]
+
+    chapter_one_hrefs =
+      cloak
+      |> Floki.find("#cloak-journey-1 a.go")
+      |> Floki.attribute("href")
+
+    assert chapter_one_hrefs == ["/cloak/download"]
+  end
 end

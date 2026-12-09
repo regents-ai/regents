@@ -103,6 +103,15 @@
     column-gap: var(--space-3);
   }
 
+  .cloak .ckj {
+    max-inline-size: var(--cloak-max);
+    margin-inline: auto;
+  }
+  .cloak .ckj :is(.shead__title, .journey__title) {
+    font-family: var(--cloak-sans);
+    font-weight: 600;
+  }
+
   .ckj-pic {
     position: relative;
     inline-size: 100%;
