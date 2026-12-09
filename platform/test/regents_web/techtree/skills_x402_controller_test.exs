@@ -1684,6 +1684,40 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       end)
     end
 
+    test "CDP HTTP 400 X402.Facilitator.Error returns 402 payment_rejected" do
+      FakeFacilitator.set_results(%{
+        verify_result:
+          {:error,
+           %X402.Facilitator.Error{
+             type: :http_error,
+             status: 400,
+             body: %{
+               "isValid" => false,
+               "invalidReason" => "invalid_exact_evm_payload_signature",
+               "invalidMessage" => "invalid signature"
+             }
+           }}
+      })
+
+      tgz = valid_skills_pilot_tgz("cdp-400")
+      sig_header = build_payment_header(unique_nonce(), from: @payer)
+
+      conn =
+        call_json(
+          :post,
+          "/api/v1/techtree/skills/uplift/x402",
+          %{"material_archive_base64" => Base.encode64(tgz)},
+          [{"payment-signature", sig_header}],
+          actor: :none
+        )
+
+      assert conn.status == 402
+      body = Jason.decode!(conn.resp_body)
+      assert body["error"]["code"] == "payment_rejected"
+      assert body["error"]["message"] =~ "signature could not be verified"
+      assert FakeFacilitator.counts() == %{verify: 1, settle: 0}
+    end
+
     test "linked account settles once, completes DeliverPackage handoff, and downloads verified package with matching SHA-256" do
       GoldenPathDB.in_rollback(fn ->
         recipient = GoldenPathDB.seed_human_account(wallet_address: @payer)

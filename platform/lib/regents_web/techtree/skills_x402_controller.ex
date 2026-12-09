@@ -544,6 +544,46 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           reason
         )
 
+      {:error,
+       %X402.Facilitator.Error{
+         type: :http_error,
+         status: status,
+         body: %{"isValid" => false} = body
+       }}
+      when status in 400..499 ->
+        release_replay_keys(ctx.replay_keys)
+        reason = refusal_message(body["invalidReason"], "Payment verification was rejected.")
+
+        send_payment_rejected(
+          conn,
+          ctx.mode,
+          ctx.payment_required,
+          ctx.mpp_challenges,
+          ctx.treasury,
+          ctx.material,
+          reason
+        )
+
+      {:error,
+       %X402.Facilitator.Error{
+         type: :http_error,
+         status: status,
+         body: %{"invalidReason" => invalid_reason}
+       }}
+      when status in 400..499 and is_binary(invalid_reason) ->
+        release_replay_keys(ctx.replay_keys)
+        reason = refusal_message(invalid_reason, "Payment verification was rejected.")
+
+        send_payment_rejected(
+          conn,
+          ctx.mode,
+          ctx.payment_required,
+          ctx.mpp_challenges,
+          ctx.treasury,
+          ctx.material,
+          reason
+        )
+
       _error ->
         release_replay_keys(ctx.replay_keys)
 
@@ -617,8 +657,61 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "Do not submit another payment until on-chain status settles."
         )
 
+      {:error,
+       %X402.Facilitator.Error{
+         type: :http_error,
+         status: status,
+         body: %{"success" => false, "errorReason" => "settlement_pending"}
+       }}
+      when status in 400..499 ->
+        ExactResponse.send_error(
+          conn,
+          409,
+          :settlement_pending,
+          "Payment settlement is still pending with the facilitator.",
+          "Do not submit another payment until on-chain status settles."
+        )
+
       {:ok, %{status: status, body: %{"success" => false} = body}} when status in 200..299 ->
         reason = refusal_message(body["errorReason"], "Payment settlement was rejected.")
+
+        send_payment_rejected(
+          conn,
+          mode,
+          payment_required,
+          mpp_challenges,
+          treasury,
+          material,
+          reason
+        )
+
+      {:error,
+       %X402.Facilitator.Error{
+         type: :http_error,
+         status: status,
+         body: %{"success" => false} = body
+       }}
+      when status in 400..499 ->
+        reason = refusal_message(body["errorReason"], "Payment settlement was rejected.")
+
+        send_payment_rejected(
+          conn,
+          mode,
+          payment_required,
+          mpp_challenges,
+          treasury,
+          material,
+          reason
+        )
+
+      {:error,
+       %X402.Facilitator.Error{
+         type: :http_error,
+         status: status,
+         body: %{"errorReason" => error_reason}
+       }}
+      when status in 400..499 and is_binary(error_reason) ->
+        reason = refusal_message(error_reason, "Payment settlement was rejected.")
 
         send_payment_rejected(
           conn,
@@ -2415,8 +2508,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   defp refusal_message("invalid_exact_evm_nonce_already_used", _fallback),
     do: "That payment authorization nonce has already been used. Sign a new one."
 
-  defp refusal_message("invalid_exact_evm_signature", _fallback),
-    do: "That payment signature could not be verified."
+  defp refusal_message(reason, _fallback)
+       when reason in ["invalid_exact_evm_signature", "invalid_exact_evm_payload_signature"],
+       do: "That payment signature could not be verified."
 
   defp refusal_message(_reason, fallback), do: fallback
 
