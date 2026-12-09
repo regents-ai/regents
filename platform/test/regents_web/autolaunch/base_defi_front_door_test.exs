@@ -8,7 +8,7 @@ defmodule RegentsWeb.Autolaunch.BaseDefiFrontDoorTest do
   alias Regents.Autolaunch.CoveredCalls.Signer
   alias Regents.Autolaunch.Earn
   alias RegentsWeb.Autolaunch.AgentTools.Account
-  alias RegentsWeb.Autolaunch.HomeLive
+  alias RegentsWeb.Autolaunch.{ApiError, HomeLive, OpenApi, Prelaunch, ToolManifest}
   alias RegentsWeb.Components.AppSidebar
   alias RegentsWeb.{Endpoint, McpConnectors}
   alias RegentsWeb.Plugs.McpAgent
@@ -123,7 +123,7 @@ defmodule RegentsWeb.Autolaunch.BaseDefiFrontDoorTest do
       Application.put_env(
         :regents,
         :autolaunch_base_deployment,
-        Path.expand("../../../priv/autolaunch/deployment/base.json", __DIR__)
+        Application.app_dir(:regents, "priv/autolaunch/deployment/base.json")
       )
 
       assert Ash.can?({Account, :trade_prepare}, %{role: :public}, maybe_is: false)
@@ -134,6 +134,52 @@ defmodule RegentsWeb.Autolaunch.BaseDefiFrontDoorTest do
       refute Ash.can?({Earn.Product, :prepare_answer}, nil, maybe_is: false)
       refute Ash.can?({Earn.Product, :positions_answer}, %{role: :public}, maybe_is: false)
     end
+
+    test "WebMCP manifest, OpenAPI, Prelaunch plug, and ApiError hints match zero-auth Base DeFi parity" do
+      Application.put_env(:regents, :earn, :on)
+      Application.put_env(:regents, :prelaunch_read_only, true)
+
+      Application.put_env(
+        :regents,
+        :autolaunch_base_deployment,
+        Application.app_dir(:regents, "priv/autolaunch/deployment/base.json")
+      )
+
+      catalog = Map.new(ToolManifest.catalog()["tools"], &{&1["name"], &1})
+      openapi = OpenApi.document()
+
+      for {tool, path} <- [
+            {"autolaunch_trade_prepare", "/api/v1/autolaunch/trade/steps"},
+            {"autolaunch_earn_quote", "/api/v1/autolaunch/earn/quote"},
+            {"autolaunch_earn_prepare", "/api/v1/autolaunch/earn/steps"},
+            {"autolaunch_earn_rebalance", "/api/v1/autolaunch/earn/rebalance/steps"},
+            {"autolaunch_aave_repay", "/api/v1/autolaunch/earn/aave-repay/steps"},
+            {"autolaunch_prepare_revoke", "/api/v1/autolaunch/wallet/revoke/steps"}
+          ] do
+        entry = Map.fetch!(catalog, tool)
+        assert entry["authentication"] == "public", "#{tool} should be public for WebMCP"
+        assert entry["requires"] == "none"
+        assert entry["pairing_required"] == false
+        assert entry["http"]["method"] == "POST"
+        assert entry["http"]["path"] == path
+        assert entry["description"] =~ ".base.eth"
+        assert entry["input_schema"]["properties"]["signer"]["description"] =~ ".base.eth"
+
+        op = get_in(openapi, ["paths", path, "post"])
+        assert op["operationId"] == tool
+        assert op["security"] == []
+
+        segments = String.split(path, "/", trim: true)
+        assert Prelaunch.open?("POST", segments), "Prelaunch must admit POST #{path}"
+      end
+
+      wrong_signer_body = ApiError.body("wrong_signer", "Not your wallet.")
+      assert wrong_signer_body.error.hint =~ "Omit signer"
+      assert wrong_signer_body.error.hint =~ "account_wallets"
+
+      wallet_req_body = ApiError.body("wallet_required", "No wallet.")
+      assert wallet_req_body.error.hint =~ ".base.eth"
+    end
   end
 
   describe "DeFi-first sidebar and /autolaunch/app command center" do
@@ -143,7 +189,7 @@ defmodule RegentsWeb.Autolaunch.BaseDefiFrontDoorTest do
       Application.put_env(
         :regents,
         :autolaunch_base_deployment,
-        Path.expand("../../../priv/autolaunch/deployment/base.json", __DIR__)
+        Application.app_dir(:regents, "priv/autolaunch/deployment/base.json")
       )
 
       {"autolaunch", _, _, links} =
@@ -193,7 +239,10 @@ defmodule RegentsWeb.Autolaunch.BaseDefiFrontDoorTest do
         })
 
       assert html =~ "Base swaps, lending yield, and wallet X-Ray"
-      assert html =~ "claude mcp add --transport http autolaunch https://regents.sh/mcp/autolaunch"
+
+      assert html =~
+               "claude mcp add --transport http autolaunch https://regents.sh/mcp/autolaunch"
+
       assert html =~ ~s(id="home-launches-quiet")
       refute html =~ ~s(id="home-filters")
     end

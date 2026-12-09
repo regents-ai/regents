@@ -1770,6 +1770,8 @@ defmodule RegentsWeb.Router do
     get "/after-hour-stocks", MarketApiController, :exposure_index
     get "/after-hour-stocks/:series", MarketApiController, :exposure_show
     get "/earn/products", MarketApiController, :earn_products
+    post "/earn/quote", MarketApiController, :earn_quote
+    post "/earn/steps", MarketApiController, :earn_prepare
     post "/earn/rebalance/steps", MarketApiController, :earn_rebalance
     post "/earn/aave-repay/steps", MarketApiController, :aave_repay
     get "/stocks", DiscoveryController, :stocks
@@ -1780,6 +1782,7 @@ defmodule RegentsWeb.Router do
     get "/strategies/plan", MarketApiController, :trade_plan
     get "/trade/assets", MarketApiController, :trade_assets
     get "/trade/quote", MarketApiController, :trade_quote
+    post "/trade/steps", MarketApiController, :trade_prepare
     get "/wallet/:address", WalletController, :show
     post "/wallet/revoke/steps", WalletController, :revoke_steps
     get "/covered-calls/:symbol", MarketApiController, :covered_calls_book

@@ -5,6 +5,20 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "autolaunch-webmcp-zero-auth-parity-and-hints",
+          "date": "2026-12-09",
+          "version": "Web v624",
+          "title": "Zero-auth WebMCP parity for Autolaunch Trade & Earn prepare/quote tools, Basename docs, and actionable signer hints",
+          "summary": "Aligned WebMCP and public HTTP endpoints with Hosted MCP so autolaunch_trade_prepare, autolaunch_earn_quote, and autolaunch_earn_prepare work zero-auth in browsers with an explicit 0x, .base.eth, or .eth signer (while keeping existing SIWA /api/agent/v1 routes intact), updated Basename copy across manifests/OpenAPI, and added actionable wrong_signer and wallet_required hints.",
+          "improvements": [
+            "Added zero-auth public POST routes (/api/v1/autolaunch/trade/steps, /api/v1/autolaunch/earn/quote, /api/v1/autolaunch/earn/steps) and updated Autolaunch WebMCP manifests and OpenAPI contracts so all 6 Base DeFi prepare/quote tools work seamlessly across WebMCP, Hosted MCP, and Regents CLI.",
+            "Updated Autolaunch WebMCP/OpenAPI descriptions for Trade, Earn, Rebalance, Aave Repay, and Revoke to document .base.eth Basename and .eth ENS signer support and added x-regent-client: webmcp/<tool> attribution plus safe-integer amount normalization on public WebMCP calls."
+          ],
+          "fixes": [
+            "Added an actionable wrong_signer error hint guiding paired agents to omit signer (to use the paired primary wallet) or check account_wallets, and updated the wallet_required hint to explain zero-auth 0x / .base.eth / .eth signer usage."
+          ]
+        },
+        {
           "id": "math-role-dependent-causal-transfer-paper",
           "date": "2026-12-08",
           "version": "Web v623",

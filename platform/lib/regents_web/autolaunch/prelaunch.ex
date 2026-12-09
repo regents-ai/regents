@@ -53,11 +53,18 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
        when step in ["quote", "steps"],
        do: Regents.Autolaunch.Earn.Catalog.enabled?()
 
+  defp public_quote?("POST", ["api", "v1", "autolaunch", "earn", step])
+       when step in ["quote", "steps"],
+       do: Regents.Autolaunch.Earn.Catalog.enabled?()
+
   defp public_quote?("POST", ["api", "v1", "autolaunch", "earn", step, "steps"])
        when step in ["rebalance", "aave-repay"],
        do: Regents.Autolaunch.Earn.Catalog.enabled?()
 
   defp public_quote?("POST", ["api", "agent", "v1", "autolaunch", "trade", "steps"]),
+    do: Regents.Autolaunch.Trade.Catalog.enabled?()
+
+  defp public_quote?("POST", ["api", "v1", "autolaunch", "trade", "steps"]),
     do: Regents.Autolaunch.Trade.Catalog.enabled?()
 
   defp public_quote?("POST", ["api", "v1", "autolaunch", "wallet", "revoke", "steps"]),

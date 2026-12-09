@@ -897,16 +897,27 @@ export async function runSpec(
     }
   }
   const accept = spec.accept ?? "application/json"
-  const visit = visitId()
   const method = spec.method ?? "GET"
   const headers: Record<string, string> = {
     Accept: accept,
-    ...(visit && {"x-regent-visit": visit}),
+    ...clientHeaders(spec.name),
   }
   let body: string | undefined
   if (method === "POST") {
     headers["Content-Type"] = "application/json"
-    body = JSON.stringify(spec.body ? spec.body(input) : input)
+    const payload = {...(spec.body ? spec.body(input) : input)}
+    if (
+      (spec.name === "autolaunch_earn_quote" ||
+        spec.name === "autolaunch_earn_prepare" ||
+        spec.name === "autolaunch_earn_rebalance" ||
+        spec.name === "autolaunch_aave_repay") &&
+      typeof payload.amount === "number" &&
+      Number.isSafeInteger(payload.amount) &&
+      payload.amount > 0
+    ) {
+      payload.amount = String(payload.amount)
+    }
+    body = JSON.stringify(payload)
   }
   try {
     const response = await fetchImpl(spec.path(input), {

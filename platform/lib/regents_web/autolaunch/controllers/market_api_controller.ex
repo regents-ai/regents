@@ -50,11 +50,17 @@ defmodule RegentsWeb.Autolaunch.MarketApiController do
   def trade_plan(conn, params), do: TradeAnswer.send(conn, TradeAnswer.plan(params))
   def trade_quote(conn, params), do: TradeAnswer.send(conn, TradeAnswer.quote(params))
 
+  def trade_prepare(conn, _),
+    do: TradeAnswer.send(conn, TradeAnswer.prepare(conn.body_params, public_or_actor(conn)))
+
   def earn_products(conn, params),
     do: only_keys(conn, params, 0, EarnAnswer, [], fn -> Earn.earn_products(actor: nil) end)
 
+  def earn_quote(conn, _), do: run_public_earn(conn, &Earn.earn_quote/4)
+  def earn_prepare(conn, _), do: run_public_earn(conn, &Earn.prepare_earn/4)
+
   def earn_rebalance(conn, _) do
-    actor = conn.assigns[:agent] || conn.assigns[:human] || %{role: :public}
+    actor = public_or_actor(conn)
 
     case EarnAnswer.rebalance_input(conn.body_params) do
       {:ok, from_id, to_id, input} ->
@@ -66,7 +72,7 @@ defmodule RegentsWeb.Autolaunch.MarketApiController do
   end
 
   def aave_repay(conn, _) do
-    actor = conn.assigns[:agent] || conn.assigns[:human] || %{role: :public}
+    actor = public_or_actor(conn)
 
     case EarnAnswer.aave_repay_input(conn.body_params) do
       {:ok, asset, amount, input} ->
@@ -76,6 +82,21 @@ defmodule RegentsWeb.Autolaunch.MarketApiController do
         EarnAnswer.refuse(conn, :invalid_request)
     end
   end
+
+  defp run_public_earn(conn, op) do
+    actor = public_or_actor(conn)
+
+    case EarnAnswer.input(conn.body_params) do
+      {:ok, prod, kind, input} ->
+        EarnAnswer.send(conn, op.(prod, kind, input, actor: actor))
+
+      :error ->
+        EarnAnswer.refuse(conn, :invalid_request)
+    end
+  end
+
+  defp public_or_actor(conn),
+    do: conn.assigns[:agent] || conn.assigns[:human] || %{role: :public}
 
   def earn_mine(conn, _),
     do: with_human(conn, EarnAnswer, [], &Earn.earn_positions(actor: &1))

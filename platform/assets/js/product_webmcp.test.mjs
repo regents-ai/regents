@@ -284,12 +284,15 @@ test("Patchbay registers commerce tools and sends their exact inputs", async t =
   assert.ok(registered.has("patchbay_services"))
 })
 
-test("Autolaunch WebMCP suppresses write/prepare tools during prelaunch and supports 18-decimal WETH earn amounts", async t => {
+test("Autolaunch WebMCP exposes zero-auth Base DeFi prepare/quote tools without a host signer, suppresses signed writes in prelaunch, and supports 18-decimal WETH amounts", async t => {
   const earnManifest = JSON.parse(
     readFileSync(new URL("../../priv/autolaunch/earn_tools.json", import.meta.url), "utf8"),
   )
   const tradeManifest = JSON.parse(
     readFileSync(new URL("../../priv/autolaunch/trade_tools.json", import.meta.url), "utf8"),
+  )
+  const bidsManifest = JSON.parse(
+    readFileSync(new URL("../../priv/autolaunch/agent_bids_tools.json", import.meta.url), "utf8"),
   )
 
   const basePayload = {
@@ -304,16 +307,23 @@ test("Autolaunch WebMCP suppresses write/prepare tools during prelaunch and supp
       "x-agent-chain-id",
       "content-digest",
     ],
-    tools: [...earnManifest.tools, ...tradeManifest.tools],
+    tools: [...earnManifest.tools, ...tradeManifest.tools, ...bidsManifest.tools],
   }
 
-  // 1) prelaunch_read_only: true hides prepare/write signed tools while keeping public & signed reads
+  // 1) prelaunch_read_only: true hides signed write/prepare tools (e.g. bid prepare) while exposing zero-auth Base DeFi prepare/quote tools without regentsSign
   const preRegistered = new Map()
-  t.mock.method(globalThis, "fetch", async path => {
+  const publicRequests = []
+  t.mock.method(globalThis, "fetch", async (path, options) => {
     if (path === "/api/v1/autolaunch/capabilities") {
       return Response.json({...basePayload, prelaunch_read_only: true})
     }
-    return Response.json({ok: true})
+    publicRequests.push({
+      path,
+      method: options?.method,
+      headers: options?.headers,
+      body: options?.body ? JSON.parse(options.body) : null,
+    })
+    return Response.json({data: {ok: true}})
   })
   globalThis.window = Object.assign(new EventTarget(), {location: {origin: "https://regents.sh"}})
   t.after(() => {
@@ -327,29 +337,68 @@ test("Autolaunch WebMCP suppresses write/prepare tools during prelaunch and supp
   })
   await new Promise(resolve => setImmediate(resolve))
 
-  assert.equal(preRegistered.has("autolaunch_trade_prepare"), false)
-  assert.equal(preRegistered.has("autolaunch_earn_prepare"), false)
+  assert.equal(preRegistered.has("autolaunch_bid_prepare"), false)
   assert.equal(preRegistered.has("autolaunch_earn_positions"), true)
+  assert.equal(preRegistered.has("autolaunch_trade_prepare"), true)
   assert.equal(preRegistered.has("autolaunch_earn_quote"), true)
+  assert.equal(preRegistered.has("autolaunch_earn_prepare"), true)
 
-  // 2) prelaunch_read_only: false registers earn_prepare and handles both 18-decimal WETH strings & legacy safe integers
-  const openRegistered = new Map()
-  const signedBodies = []
-  globalThis.regentsSign = async prepared => {
-    signedBodies.push(JSON.parse(prepared.body))
-    return {
-      headers: {
-        "x-siwa-signature": "sig1=:abc:",
-        "x-siwa-signature-input": "sig1=(\"@method\" \"@path\")",
-        "x-siwa-receipt": "rcpt",
-        "x-key-id": "kid",
-        "x-timestamp": "1700000000",
-        "x-agent-wallet-address": "0x2222222222222222222222222222222222222222",
-        "x-agent-chain-id": "8453",
-        "content-digest": "sha-256=:xyz:",
+  // Execute all 3 zero-auth WebMCP tools with NO window.regentsSign host signer (including 18-decimal WETH strings & integer amounts)
+  assert.equal(
+    (await preRegistered.get("autolaunch_trade_prepare").execute({
+      chain: "base",
+      sell: "USDC",
+      buy: "WETH",
+      amount: "100",
+      signer: "jesse.base.eth",
+    })).ok,
+    true,
+  )
+  assert.equal(
+    (await preRegistered.get("autolaunch_earn_quote").execute({
+      product: "aave-usdc",
+      kind: "deposit",
+      amount: 1000000,
+      signer: "jesse.base.eth",
+    })).ok,
+    true,
+  )
+  assert.equal(
+    (await preRegistered.get("autolaunch_earn_prepare").execute({
+      product: "aave-weth",
+      kind: "deposit",
+      amount: "1000000000000000000",
+      signer: "jesse.base.eth",
+    })).ok,
+    true,
+  )
+
+  assert.deepEqual(
+    publicRequests.map(r => ({path: r.path, method: r.method, client: r.headers?.["x-regent-client"], body: r.body})),
+    [
+      {
+        path: "/api/v1/autolaunch/trade/steps",
+        method: "POST",
+        client: "webmcp/autolaunch_trade_prepare",
+        body: {chain: "base", sell: "USDC", buy: "WETH", amount: "100", signer: "jesse.base.eth"},
       },
-    }
-  }
+      {
+        path: "/api/v1/autolaunch/earn/quote",
+        method: "POST",
+        client: "webmcp/autolaunch_earn_quote",
+        body: {product: "aave-usdc", kind: "deposit", amount: "1000000", signer: "jesse.base.eth"},
+      },
+      {
+        path: "/api/v1/autolaunch/earn/steps",
+        method: "POST",
+        client: "webmcp/autolaunch_earn_prepare",
+        body: {product: "aave-weth", kind: "deposit", amount: "1000000000000000000", signer: "jesse.base.eth"},
+      },
+    ],
+  )
+
+  // 2) prelaunch_read_only: false also registers signed prepare tools (e.g. autolaunch_bid_prepare)
+  const openRegistered = new Map()
   t.mock.method(globalThis, "fetch", async path => {
     if (path === "/api/v1/autolaunch/capabilities") {
       return Response.json({...basePayload, prelaunch_read_only: false})
@@ -363,28 +412,9 @@ test("Autolaunch WebMCP suppresses write/prepare tools during prelaunch and supp
   })
   await new Promise(resolve => setImmediate(resolve))
 
+  assert.equal(openRegistered.has("autolaunch_bid_prepare"), true)
   assert.equal(openRegistered.has("autolaunch_trade_prepare"), true)
   assert.equal(openRegistered.has("autolaunch_earn_prepare"), true)
-
-  const earnPrepare = openRegistered.get("autolaunch_earn_prepare")
-  const wethRes = await earnPrepare.execute({
-    product: "aave-weth",
-    kind: "deposit",
-    amount: "1000000000000000000",
-  })
-  assert.equal(wethRes.ok, true)
-
-  const usdcRes = await earnPrepare.execute({
-    product: "aave-usdc",
-    kind: "deposit",
-    amount: 1000000,
-  })
-  assert.equal(usdcRes.ok, true)
-
-  assert.deepEqual(signedBodies, [
-    {product: "aave-weth", kind: "deposit", amount: "1000000000000000000"},
-    {product: "aave-usdc", kind: "deposit", amount: "1000000"},
-  ])
 })
 
 test("Keyfleet registers and executes public and signed tools from its capabilities", async t => {

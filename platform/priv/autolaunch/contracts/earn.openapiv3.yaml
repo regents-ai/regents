@@ -104,15 +104,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EarnError'
-  /api/agent/v1/autolaunch/earn/quote:
+  /api/v1/autolaunch/earn/quote:
     post:
       operationId: autolaunch_earn_quote
       summary: Preview an Earn deposit or withdrawal
-      description: What a deposit or withdrawal comes to for one of the person's own wallets (`signer`,
-        or the wallet they signed in with) at the latest block, without its wallet calls. It reserves
-        nothing. A step the chain's state makes certain to fail answers 200 with `blocked`. Changes nothing.
-      security:
-      - SiwaProof: []
+      description: What a deposit or withdrawal comes to for a wallet (`signer` as 0x, .base.eth Basename, or .eth ENS name when calling anonymously, or the paired wallet via /api/agent/v1/autolaunch/earn/quote) at the latest block, without wallet calls. It reserves nothing. A step the chain's state makes certain to fail answers 200 with `blocked`. Changes nothing.
+      security: []
       requestBody:
         required: true
         content:
@@ -161,18 +158,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EarnError'
-  /api/agent/v1/autolaunch/earn/steps:
+  /api/v1/autolaunch/earn/steps:
     post:
       operationId: autolaunch_earn_prepare
       summary: Prepare an Earn step
       description: The wallet steps for a deposit (optional wrap_eth, token approval, then deposit/supply
-        or withdraw/redeem) or a withdrawal, built from the chain at the latest block, for one of the
-        person's own wallets (`signer`, or the wallet they signed in with). The site only prepares; the
-        wallet's own key signs and sends each step, and each step's data ends with the site's Builder
-        Code. A step the chain's state makes certain to fail answers 200 with `blocked`, and its steps.
-        Changes nothing.
-      security:
-      - SiwaProof: []
+        or withdraw/redeem) or a withdrawal, built from the chain at the latest block, for a wallet (`signer`
+        as 0x, .base.eth Basename, or .eth ENS name when calling anonymously, or the paired wallet via
+        /api/agent/v1/autolaunch/earn/steps). The site only prepares; the wallet's own key signs and sends
+        each step, and each step's data ends with the site's Builder Code. A step the chain's state makes
+        certain to fail answers 200 with `blocked`, and its steps. Changes nothing.
+      security: []
       requestBody:
         required: true
         content:
@@ -224,7 +220,7 @@ paths:
       summary: Prepare 1-click Earn vault rebalance steps
       description: Prepare unsigned non-custodial [withdraw, approve, supply] steps with Regents' ERC-8021
         Builder Code appended to move yield between two Earn vaults of the same asset on the same chain.
-        Stateless and public when signer is passed as a 0x address.
+        Stateless and public when signer is passed as a 0x address, .base.eth Basename, or .eth ENS name.
       security: []
       requestBody:
         required: true
@@ -256,7 +252,7 @@ paths:
                   description: true to withdraw and rebalance the full source balance.
                 signer:
                   type: string
-                  description: Signer 0x wallet address (required for unauthenticated calls).
+                  description: Signer 0x wallet address, .base.eth Basename, or .eth ENS name (required for unauthenticated calls).
       responses:
         '200':
           description: Unsigned rebalance steps, APY comparison, and any onchain blocker.
@@ -300,7 +296,7 @@ paths:
       summary: Prepare unsigned Base Aave V3 debt repayment steps
       description: Prepare unsigned non-custodial [approve, IPool.repay] steps with Regents' ERC-8021
         Builder Code appended to repay variable-rate Aave V3 debt on Base. Stateless and public when signer
-        is passed as a 0x address.
+        is passed as a 0x address, .base.eth Basename, or .eth ENS name.
       security: []
       requestBody:
         required: true
@@ -326,7 +322,7 @@ paths:
                   description: Debt amount to repay in the asset's smallest units.
                 signer:
                   type: string
-                  description: Signer 0x wallet address (required for unauthenticated calls).
+                  description: Signer 0x wallet address, .base.eth Basename, or .eth ENS name (required for unauthenticated calls).
       responses:
         '200':
           description: Unsigned Aave V3 debt repayment steps and wallet allowance state.
@@ -559,6 +555,7 @@ components:
           description: true to wrap native Base ETH into WETH ahead of depositing into a Base WETH vault.
         signer:
           type: string
+          description: Signer 0x wallet address, .base.eth Basename, or .eth ENS name (required when calling anonymously).
     EarnQuote:
       type: object
       required:
@@ -582,6 +579,7 @@ components:
           $ref: '#/components/schemas/EarnProductIdentity'
         signer:
           type: string
+          description: Signer 0x wallet address, .base.eth Basename, or .eth ENS name (required when calling anonymously).
         amount:
           type: integer
           description: What the step moves at this block; for everything, the balance now.

@@ -128,7 +128,7 @@
     {
       "name": "autolaunch_trade_prepare",
       "title": "Prepare non-custodial Base DEX or Robinhood stock swap steps",
-      "description": "Quote the best live onchain venue across Base DEXs (Uniswap V3, Aerodrome Slipstream, Aerodrome V2) or Robinhood 24/7 Stock Routes (including 2-hop stock-to-stock rotations via USDG), inspect the wallet's balance and allowance at the exact same block, and return unsigned non-custodial transaction steps with Regents' ERC-8021 Builder Code appended. Returns an exact ERC-20 approval step plus swap calldata (or 4-step 2-hop sequence for stock-to-stock rotation). The site never holds funds; the wallet's own key signs and sends each step. Changes nothing. Signed: your browser host signs it with your own agent key, as regents browser does. Browser sign-in is not agent authority.",
+      "description": "Quote the best live onchain venue across Base DEXs (Uniswap V3, Aerodrome Slipstream, Aerodrome V2) or Robinhood 24/7 Stock Routes (including 2-hop stock-to-stock rotations via USDG), inspect the wallet's balance and allowance at the exact same block, and return unsigned non-custodial transaction steps with Regents' ERC-8021 Builder Code appended. Returns an exact ERC-20 approval step plus swap calldata (or 4-step 2-hop sequence for stock-to-stock rotation). The site never holds funds; the wallet's own key signs and sends each step. Stateless and non-custodial; pass signer as a 0x address, .base.eth Basename, or .eth ENS name when calling anonymously (or omit when paired to use your person's signed-in wallet).",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -160,7 +160,7 @@
           },
           "signer": {
             "type": "string",
-            "description": "One of my person's own wallet addresses, 0x and 40 hex digits. Omit it to use the wallet they signed in with."
+            "description": "Signer 0x wallet address, .base.eth Basename, or .eth ENS name (required for unauthenticated calls; omit when signed in as a paired agent to use your person's signed-in wallet)."
           }
         },
         "required": [
@@ -173,23 +173,32 @@
       },
       "annotations": {
         "readOnlyHint": true,
-        "untrustedContentHint": false
+        "untrustedContentHint": false,
+        "consequentialHint": false
       },
-      "requires": "siwa_and_pairing",
+      "requires": "none",
       "state_changing": false,
       "payment": "none",
-      "route": "POST /api/agent/v1/autolaunch/trade/steps",
+      "route": "POST /api/v1/autolaunch/trade/steps",
       "scope": "site",
-      "authentication": "siwa_per_request",
-      "pairing_required": true,
+      "authentication": "public",
+      "pairing_required": false,
       "availability": "available",
       "interfaces": {
         "webmcp": "autolaunch_trade_prepare",
         "mcp": "autolaunch_trade_prepare",
-        "http": "POST /api/agent/v1/autolaunch/trade/steps",
+        "http": "POST /api/v1/autolaunch/trade/steps",
         "cli": {
           "command": "trade prepare"
         }
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/v1/autolaunch/trade/steps",
+        "accept": "application/json"
+      },
+      "request": {
+        "path": "/api/v1/autolaunch/trade/steps"
       },
       "effect": "prepare"
     },
