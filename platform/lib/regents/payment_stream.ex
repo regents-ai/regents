@@ -45,6 +45,53 @@ defmodule Regents.PaymentStream do
 
   @tx_hash_pattern ~r/\A0x[0-9a-fA-F]{64}\z/
 
+  @allowed_public_visibilities MapSet.new([
+                                 "public",
+                                 "public_stream_allowed",
+                                 "publicstreamallowed"
+                               ])
+
+  @private_rail_tokens [
+    "privacy_pools",
+    "privacypools",
+    "ppv2",
+    "railgun",
+    "zcash",
+    "lean_pcs",
+    "leanpcs",
+    "shielded",
+    "private_pay",
+    "privatepay",
+    "0zk"
+  ]
+
+  @doc """
+  Fail-closed boundary ensuring private/shielded settlements (Privacy Pools v2,
+  RAILGUN, Zcash, leanPCS, or receipts marked with private visibility) NEVER
+  enter the public `Regents.PaymentStream`.
+
+  Address truncation alone does not preserve unlinkability when amount,
+  timestamp, product/action, and transaction hash are broadcast publicly.
+  """
+  @spec public_stream_eligible?(map()) :: boolean()
+  def public_stream_eligible?(attrs) when is_map(attrs) do
+    cond do
+      truthy_private_flag?(attrs) ->
+        false
+
+      private_visibility?(attrs) ->
+        false
+
+      private_rail_or_reference?(attrs) ->
+        false
+
+      true ->
+        true
+    end
+  end
+
+  def public_stream_eligible?(_), do: false
+
   @doc "PubSub topic carrying `{:payment_stream_event, event, summary}` broadcasts."
   @spec topic() :: String.t()
   def topic, do: @topic
@@ -95,7 +142,7 @@ defmodule Regents.PaymentStream do
       ) do
     paid_with = to_string(Map.get(metadata, :paid_with, "usdc"))
 
-    if paid_with == "usdc" do
+    if paid_with == "usdc" and public_stream_eligible?(metadata) do
       network = Map.get(metadata, :network) || "eip155:8453"
       {protocol, rail, network_label, asset} = classify_network(network)
       tx_hash = normalize_tx_hash(Map.get(metadata, :transaction_hash))
@@ -112,6 +159,7 @@ defmodule Regents.PaymentStream do
         action: action_label(Map.get(metadata, :kind)),
         payer: truncate_address(Map.get(metadata, :payer_address)),
         tx_hash: tx_hash,
+        visibility: Map.get(metadata, :receipt_visibility) || Map.get(metadata, :visibility),
         settled_at: Map.get(metadata, :settled_at) || DateTime.utc_now()
       })
     end
@@ -127,24 +175,28 @@ defmodule Regents.PaymentStream do
         metadata,
         _config
       ) do
-    reference = Map.get(metadata, :payment_reference)
-    {protocol, rail, network, network_label, asset} = classify_techtree_rail(reference)
-    tx_hash = normalize_tx_hash(Map.get(metadata, :transaction_hash))
+    if public_stream_eligible?(metadata) do
+      reference = Map.get(metadata, :payment_reference)
+      {protocol, rail, network, network_label, asset} = classify_techtree_rail(reference)
+      tx_hash = normalize_tx_hash(Map.get(metadata, :transaction_hash))
 
-    record_live(%{
-      id: "tt:" <> to_string(Map.get(metadata, :order_id) || unique_id()),
-      protocol: protocol,
-      rail: rail,
-      network: network,
-      network_label: network_label,
-      asset: asset,
-      amount_atomic: to_pos_int(Map.get(measurements, :amount_atomic, 1_000_000)),
-      product: "Techtree",
-      action: techtree_action_label(Map.get(metadata, :lane)),
-      payer: truncate_address(Map.get(metadata, :payer_wallet)),
-      tx_hash: tx_hash,
-      settled_at: Map.get(metadata, :paid_at) || DateTime.utc_now()
-    })
+      record_live(%{
+        id: "tt:" <> to_string(Map.get(metadata, :order_id) || unique_id()),
+        protocol: protocol,
+        rail: rail,
+        network: network,
+        network_label: network_label,
+        asset: asset,
+        amount_atomic: to_pos_int(Map.get(measurements, :amount_atomic, 1_000_000)),
+        product: "Techtree",
+        action: techtree_action_label(Map.get(metadata, :lane)),
+        payer: truncate_address(Map.get(metadata, :payer_wallet)),
+        tx_hash: tx_hash,
+        visibility: Map.get(metadata, :receipt_visibility) || Map.get(metadata, :visibility),
+        payment_reference: reference,
+        settled_at: Map.get(metadata, :paid_at) || DateTime.utc_now()
+      })
+    end
 
     :ok
   rescue
@@ -157,24 +209,27 @@ defmodule Regents.PaymentStream do
         metadata,
         _config
       ) do
-    network = Map.get(metadata, :network) || "eip155:8453"
-    {protocol, rail, network_label, asset} = classify_network(network)
-    tx_hash = normalize_tx_hash(Map.get(metadata, :transaction_hash))
+    if public_stream_eligible?(metadata) do
+      network = Map.get(metadata, :network) || "eip155:8453"
+      {protocol, rail, network_label, asset} = classify_network(network)
+      tx_hash = normalize_tx_hash(Map.get(metadata, :transaction_hash))
 
-    record_live(%{
-      id: "x402t:" <> (tx_hash || unique_id()),
-      protocol: protocol,
-      rail: rail,
-      network: network,
-      network_label: network_label,
-      asset: asset,
-      amount_atomic: to_pos_int(Map.get(measurements, :amount_atomic, 10_000)),
-      product: "Patchbay",
-      action: "x402 Sandbox",
-      payer: truncate_address(Map.get(metadata, :payer_address)),
-      tx_hash: tx_hash,
-      settled_at: Map.get(metadata, :settled_at) || DateTime.utc_now()
-    })
+      record_live(%{
+        id: "x402t:" <> (tx_hash || unique_id()),
+        protocol: protocol,
+        rail: rail,
+        network: network,
+        network_label: network_label,
+        asset: asset,
+        amount_atomic: to_pos_int(Map.get(measurements, :amount_atomic, 10_000)),
+        product: "Patchbay",
+        action: "x402 Sandbox",
+        payer: truncate_address(Map.get(metadata, :payer_address)),
+        tx_hash: tx_hash,
+        visibility: Map.get(metadata, :receipt_visibility) || Map.get(metadata, :visibility),
+        settled_at: Map.get(metadata, :settled_at) || DateTime.utc_now()
+      })
+    end
 
     :ok
   rescue
@@ -846,7 +901,7 @@ defmodule Regents.PaymentStream do
     amount = to_pos_int(Map.get(attrs, :amount_atomic))
     protocol = Map.get(attrs, :protocol)
 
-    if amount <= 0 or protocol not in ["x402", "mpp"] do
+    if amount <= 0 or protocol not in ["x402", "mpp"] or not public_stream_eligible?(attrs) do
       nil
     else
       network = Map.get(attrs, :network) || "eip155:8453"
@@ -887,6 +942,51 @@ defmodule Regents.PaymentStream do
 
   defp classify_techtree_rail(_),
     do: {"x402", "base_x402", "eip155:8453", "Base", "USDC"}
+
+  defp truthy_private_flag?(attrs) do
+    Enum.any?([:private, "private", :shielded, "shielded", :is_private, "is_private"], fn k ->
+      Map.get(attrs, k) == true
+    end)
+  end
+
+  defp private_visibility?(attrs) do
+    vis =
+      Map.get(attrs, :receipt_visibility) ||
+        Map.get(attrs, "receipt_visibility") ||
+        Map.get(attrs, :visibility) ||
+        Map.get(attrs, "visibility")
+
+    case vis do
+      nil ->
+        false
+
+      val ->
+        normalized = val |> to_string() |> String.trim() |> String.downcase()
+        normalized != "" and not MapSet.member?(@allowed_public_visibilities, normalized)
+    end
+  end
+
+  defp private_rail_or_reference?(attrs) do
+    candidates = [
+      Map.get(attrs, :rail),
+      Map.get(attrs, "rail"),
+      Map.get(attrs, :protocol),
+      Map.get(attrs, "protocol"),
+      Map.get(attrs, :paid_with),
+      Map.get(attrs, "paid_with"),
+      Map.get(attrs, :payment_reference),
+      Map.get(attrs, "payment_reference")
+    ]
+
+    Enum.any?(candidates, fn
+      nil ->
+        false
+
+      val ->
+        lower = val |> to_string() |> String.downcase()
+        Enum.any?(@private_rail_tokens, &String.contains?(lower, &1))
+    end)
+  end
 
   defp classify_network("eip155:4217"), do: {"mpp", "tempo_mpp", "Tempo", "USDC.e"}
   defp classify_network("eip155:5042"), do: {"x402", "arc_x402", "Arc", "USDC"}

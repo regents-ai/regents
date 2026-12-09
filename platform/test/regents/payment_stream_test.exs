@@ -172,4 +172,84 @@ defmodule Regents.PaymentStreamTest do
     assert event["payer"] == "0xaaaa…1234"
     assert summary["mpp_count"] == 1
   end
+
+  test "excludes private-rail and non-public receipt visibility events from public stream and PubSub" do
+    unless Process.whereis(Regents.PubSub) do
+      start_supervised!({Phoenix.PubSub, name: Regents.PubSub})
+    end
+
+    :ok = PaymentStream.subscribe()
+    tx = "0x" <> String.duplicate("cc", 32)
+    now = DateTime.utc_now()
+
+    assert PaymentStream.public_stream_eligible?(%{protocol: "x402", rail: "base_x402"})
+    assert PaymentStream.public_stream_eligible?(%{visibility: "public_stream_allowed"})
+
+    refute PaymentStream.public_stream_eligible?(%{
+             receipt_visibility: :private_local_encrypted_only
+           })
+
+    refute PaymentStream.public_stream_eligible?(%{
+             receipt_visibility: "merchant_scoped_redacted"
+           })
+
+    refute PaymentStream.public_stream_eligible?(%{rail: "privacy_pools_v2"})
+    refute PaymentStream.public_stream_eligible?(%{rail: "railgun"})
+    refute PaymentStream.public_stream_eligible?(%{rail: "zcash"})
+    refute PaymentStream.public_stream_eligible?(%{rail: "lean_pcs"})
+    refute PaymentStream.public_stream_eligible?(%{shielded: true})
+
+    assert :ignored ==
+             PaymentStream.record_live(%{
+               id: "priv-1",
+               protocol: "x402",
+               rail: "privacy_pools_v2",
+               amount_atomic: 1_000_000,
+               tx_hash: tx,
+               settled_at: now
+             })
+
+    assert :ignored ==
+             PaymentStream.record_live(%{
+               id: "priv-2",
+               protocol: "x402",
+               rail: "base_x402",
+               receipt_visibility: "private_local_encrypted_only",
+               amount_atomic: 1_000_000,
+               tx_hash: tx,
+               settled_at: now
+             })
+
+    :telemetry.execute(
+      [:regent_payments, :payment, :settled],
+      %{amount_atomic: 500_000},
+      %{
+        id: "rp-private",
+        site: "cloak",
+        kind: :agent_tip,
+        network: "eip155:8453",
+        receipt_visibility: "merchant_scoped_redacted",
+        transaction_hash: tx,
+        settled_at: now,
+        paid_with: "usdc"
+      }
+    )
+
+    :telemetry.execute(
+      [:regents, :techtree, :x402_mpp_settled],
+      %{amount_atomic: 500_000},
+      %{
+        order_id: "ord-ppv2",
+        lane: :skills,
+        payment_reference: "privacy_pools_v2:eth:" <> tx,
+        transaction_hash: tx,
+        paid_at: now
+      }
+    )
+
+    refute_receive {:payment_stream_event, _, _}, 100
+    snap = PaymentStream.snapshot()
+    assert snap["payments"] == []
+    assert snap["summary"]["total_count"] == 0
+  end
 end
