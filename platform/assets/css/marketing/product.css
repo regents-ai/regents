@@ -104,6 +104,82 @@
     white-space: normal;
     text-wrap: balance;
   }
+  .phero__announcement {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem 0.5rem;
+    box-sizing: border-box;
+    max-inline-size: min(100%, 44rem);
+    min-inline-size: 0;
+    padding-block: 0.3125rem;
+    padding-inline: 0.375rem 0.875rem;
+    border: 1px solid color-mix(in oklab, var(--color-link) 32%, var(--hairline-strong));
+    border-radius: 1.5rem;
+    background: color-mix(in oklab, var(--color-surface) 92%, var(--color-bg));
+    box-shadow: var(--shadow-sm);
+    color: var(--color-fg);
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    text-align: center;
+    text-decoration: none;
+    transition:
+      border-color 160ms var(--ease-out, ease-out),
+      background-color 160ms var(--ease-out, ease-out);
+  }
+  .phero__announcement:hover {
+    border-color: color-mix(in oklab, var(--color-link) 62%, var(--hairline-strong));
+    background: color-mix(in oklab, var(--color-link) 8%, var(--color-surface));
+  }
+  .phero__announcement:focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 2px;
+  }
+  .phero__announcement-badge {
+    display: inline-flex;
+    align-items: center;
+    padding-block: 0.125rem;
+    padding-inline: 0.5rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--color-link) 16%, var(--color-surface));
+    color: var(--color-link);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .phero__announcement-text {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    font-weight: 500;
+  }
+  .phero__announcement-arrow {
+    color: var(--color-link);
+    font-weight: 600;
+    transition: transform 160ms var(--ease-out, ease-out);
+  }
+  .phero__announcement:hover .phero__announcement-arrow {
+    transform: translateX(2px);
+  }
+  :dir(rtl) .phero__announcement-arrow {
+    display: inline-block;
+    transform: scaleX(-1);
+  }
+  :dir(rtl) .phero__announcement:hover .phero__announcement-arrow {
+    transform: scaleX(-1) translateX(2px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .phero__announcement,
+    .phero__announcement-arrow {
+      transition: none;
+    }
+    .phero__announcement:hover .phero__announcement-arrow {
+      transform: none;
+    }
+  }
   .phero__title {
     font-size: clamp(2.5rem, 7.4vw, 6.25rem);
     font-weight: 400;

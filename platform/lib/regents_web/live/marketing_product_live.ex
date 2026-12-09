@@ -417,6 +417,19 @@ defmodule RegentsWeb.MarketingProductLive do
           <section class="phero section" aria-labelledby="techtree-title">
             <Marketing.motif product="techtree" id_prefix="hero-motif" />
             <div class="phero__words">
+              <a
+                id="techtree-new-article-badge"
+                class="phero__announcement"
+                href="/articles/three-days-inside-techtree-and-uplift-factory"
+              >
+                <span class="phero__announcement-badge">
+                  New Article<span class="visually-hidden">:</span>
+                </span>
+                <span class="phero__announcement-text">
+                  Three Days of Epistemic Search, $1 Uplift, and What Blind Review Broke
+                </span>
+                <span class="phero__announcement-arrow" aria-hidden="true">→</span>
+              </a>
               <h1 class="phero__title" id="techtree-title">
                 Evaluate and improve one agent workflow.
               </h1>

@@ -228,7 +228,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
 
     #{pilot_md}
 
-    - [Scope a Pilot (15 min)](#{BookCall.address() || "/techtree/app#begin"}) · [Experimental Procedures Paper](/techtree/procedures) · [See Reproducible Before/After Proof](/techtree#demonstrations) · [Trust boundaries](/docs/trust-boundaries)
+    - [New Article: Three Days of Epistemic Search, $1 Uplift, and What Blind Review Broke](/articles/three-days-inside-techtree-and-uplift-factory) · [Scope a Pilot (15 min)](#{BookCall.address() || "/techtree/app#begin"}) · [Experimental Procedures Paper](/techtree/procedures) · [See Reproducible Before/After Proof](/techtree#demonstrations) · [Trust boundaries](/docs/trust-boundaries)
     #{demonstrations_markdown(Comparisons.list())}
     ## Process
 
@@ -328,6 +328,19 @@ defmodule RegentsWeb.Techtree.HomeLive do
       <section id="hero" class="mk-hero mk-dark" aria-labelledby="hero-title">
         <.field id="hero-field" scene="glow" class="mk-hero__field" />
         <div class="mk-hero__copy">
+          <a
+            id="techtree-app-new-article-badge"
+            class="mk-hero__announcement"
+            href="/articles/three-days-inside-techtree-and-uplift-factory"
+          >
+            <span class="mk-hero__announcement-badge">
+              New Article<span class="visually-hidden">:</span>
+            </span>
+            <span class="mk-hero__announcement-text">
+              Three Days of Epistemic Search, $1 Uplift, and What Blind Review Broke
+            </span>
+            <span class="mk-hero__announcement-arrow" aria-hidden="true">→</span>
+          </a>
           <h1 id="hero-title" class="mk-hero__display">
             {@title}
           </h1>

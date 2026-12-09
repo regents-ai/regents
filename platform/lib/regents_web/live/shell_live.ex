@@ -194,11 +194,6 @@ defmodule RegentsWeb.ShellLive do
       shell_instance={@shell_instance}
     >
       <:content>
-        <.link
-          :if={@route_spec.route_id == :blog && Regents.Blog.admin?(current_account(@access_context))}
-          class="rg-button"
-          patch="/admin/articles"
-        >New Article →</.link>
         <Regent.Blog.gallery
           :if={@route_spec.route_id == :blog}
           posts={@blog_posts}
