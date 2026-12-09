@@ -44,7 +44,11 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsAnswer do
 
   def prepare_input(body), do: ApiError.prepare_input(body, &prepare_field?/1)
 
-  defp amount_hint(r) when r in [:invalid_amount, :invalid_request],
+  defp amount_hint(:invalid_request),
+    do:
+      "Pass symbol (e.g. AMZNc) and expiry from covered_call_book (WebMCP: autolaunch_covered_call_listings). Use raw stock units for size and micro-USDC (6 decimals) for strike and premium."
+
+  defp amount_hint(:invalid_amount),
     do: "Use raw stock units for size and micro-USDC (6 decimals) for strike and premium."
 
   defp amount_hint(_), do: nil

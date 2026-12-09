@@ -15,6 +15,6 @@ Live, ended and graduated Uniswap Continuous Clearing Auctions (CCA): Revstake o
 - Counts by chain and kind: `GET {{origin}}/api/v1/autolaunch/auction-counts`
 - Bid estimate (Base auctions): `POST {{origin}}/api/v1/autolaunch/auctions/{id}/bid-quote`
 - Hosted MCP and WebMCP tools: `autolaunch_auctions`, `autolaunch_auction`, `autolaunch_auction_counts`, `autolaunch_bid_quote`
-- CLI: `regents autolaunch auctions list --json`
+- CLI: `regents call autolaunch_auctions --scope autolaunch --json`
 - Feeds: `GET {{origin}}/api/v1/autolaunch/stream?topics=auctions`, {{origin}}/autolaunch/feed.xml, {{origin}}/api/v1/autolaunch/feed.json
 - Rules in full: {{origin}}/autolaunch/how-it-works

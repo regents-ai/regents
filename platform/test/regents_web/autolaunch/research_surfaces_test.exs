@@ -240,7 +240,7 @@ defmodule RegentsWeb.Autolaunch.ResearchSurfacesTest do
       schema = get_in(openapi, ["paths", path, "get"])
       assert command["method"] == "GET"
       assert schema["operationId"] == command["operation_id"]
-      assert browser["interfaces"]["cli"]["command"] == command["command"]
+      assert browser["interfaces"]["cli"]["command"] == "regents call #{tool} --scope autolaunch"
       assert browser["interfaces"]["http"] == "GET " <> path
       assert browser["interfaces"]["mcp"] == tool
       assert tool in Enum.map(McpConnectors.allowed_tools(:autolaunch), &to_string/1)

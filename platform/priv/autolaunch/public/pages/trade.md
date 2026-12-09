@@ -11,12 +11,14 @@ Compare live swap quotes on Base (`8453`) and Robinhood Chain (`4663`), and comp
 
 ## Agent and API access
 
-| Action | HTTP route | Hosted MCP and WebMCP tool | CLI (`regents autolaunch`) |
+| Action | HTTP route | Hosted MCP and WebMCP tool | CLI (`regents call --scope autolaunch`) |
 | --- | --- | --- | --- |
-| List tradeable assets | `GET /api/v1/autolaunch/trade/assets` | `autolaunch_trade_assets` | `trade assets --chain robinhood` |
-| Quote a swap | `GET /api/v1/autolaunch/trade/quote` | `autolaunch_trade_quote` | `trade quote --chain base --sell USDC --buy NVDAc --amount 100` |
-| Scan Base ↔ Robinhood spreads | `GET /api/v1/autolaunch/trade/spreads` | `autolaunch_trade_spreads` | `trade spreads --symbols NVDA,AAPL --amount 100` |
-| Plan a strategy | `GET /api/v1/autolaunch/strategies/plan` | `autolaunch_strategy_plan` | `strategies plan --goal best_stock_execution --symbol NVDA --amount 100` |
-| Prepare unsigned swap steps (`signer` or paired agent) | `POST /api/agent/v1/autolaunch/trade/steps` | `autolaunch_trade_prepare` | `trade prepare --chain base --sell USDC --buy NVDAc --amount 100` |
+| List tradeable assets | `GET /api/v1/autolaunch/trade/assets` | `autolaunch_trade_assets` | `regents call autolaunch_trade_assets --scope autolaunch -a chain=robinhood` |
+| Quote a swap | `GET /api/v1/autolaunch/trade/quote` | `autolaunch_trade_quote` | `regents call autolaunch_trade_quote --scope autolaunch -a chain=base -a sell=USDC -a buy=NVDAc -a amount=100` |
+| Scan Base ↔ Robinhood spreads | `GET /api/v1/autolaunch/trade/spreads` | `autolaunch_trade_spreads` | `regents call autolaunch_trade_spreads --scope autolaunch -a symbols=NVDA,AAPL -a amount=100` |
+| Plan a strategy | `GET /api/v1/autolaunch/strategies/plan` | `autolaunch_strategy_plan` | `regents call autolaunch_strategy_plan --scope autolaunch -a goal=best_stock_execution -a symbol=NVDA -a amount=100` |
+| Prepare unsigned swap steps (`0x`/`.base.eth`/`.eth` `signer` or paired agent) | `POST /api/v1/autolaunch/trade/steps` | `autolaunch_trade_prepare` | `regents call autolaunch_trade_prepare --scope autolaunch -a chain=base -a sell=USDC -a buy=WETH -a amount=100` |
+| Scan a Base wallet (X-Ray) | `GET /api/v1/autolaunch/wallet/{address}` | `autolaunch_wallet_xray` | `regents call autolaunch_wallet_xray --scope autolaunch -a address=jesse.base.eth` |
+| Prepare ERC-20 approval revoke (`0x`/`.base.eth`/`.eth` `signer` or paired agent) | `POST /api/v1/autolaunch/wallet/revoke/steps` | `autolaunch_prepare_revoke` | `regents call autolaunch_prepare_revoke --scope autolaunch -a token=USDC -a spender=0x000000000022d473030f116ddee9f6b43ac78ba3` |
 
 Input schemas for each tool: {{origin}}/docs/autolaunch/agents. Spread changes stream on `GET {{origin}}/api/v1/autolaunch/stream?topics=spreads`, and the recurring spread watch playbook is at {{origin}}/autolaunch/automations/cross-chain-stock-spread-watch.md.

@@ -8,7 +8,17 @@ defmodule RegentsWeb.Autolaunch.BaseDefiFrontDoorTest do
   alias Regents.Autolaunch.CoveredCalls.Signer
   alias Regents.Autolaunch.Earn
   alias RegentsWeb.Autolaunch.AgentTools.Account
-  alias RegentsWeb.Autolaunch.{ApiError, HomeLive, OpenApi, Prelaunch, ToolManifest}
+
+  alias RegentsWeb.Autolaunch.{
+    ApiError,
+    CoveredCallsAnswer,
+    HomeLive,
+    OpenApi,
+    Prelaunch,
+    ToolManifest,
+    TradeAnswer
+  }
+
   alias RegentsWeb.Components.AppSidebar
   alias RegentsWeb.{Endpoint, McpConnectors}
   alias RegentsWeb.Plugs.McpAgent
@@ -179,6 +189,17 @@ defmodule RegentsWeb.Autolaunch.BaseDefiFrontDoorTest do
 
       wallet_req_body = ApiError.body("wallet_required", "No wallet.")
       assert wallet_req_body.error.hint =~ ".base.eth"
+
+      cc_body = CoveredCallsAnswer.body(:invalid_request)
+      assert cc_body.error.hint =~ "covered_call_book"
+      assert cc_body.error.hint =~ "expiry"
+
+      {:error, plan_refusal} = TradeAnswer.plan(%{"goal" => "bogus", "amount" => "100"})
+      assert plan_refusal.hint =~ "optimize_yield"
+      assert plan_refusal.hint =~ "best_stock_execution"
+
+      {:error, invalid_plan} = TradeAnswer.invalid_strategy_plan()
+      assert invalid_plan.hint =~ "stock_rotation"
     end
   end
 

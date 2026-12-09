@@ -37,12 +37,22 @@ defmodule Regents.GoldenPaths.AgentOnboardingPairingFuzzTest do
 
   describe "A2AController, A2A.Protocol, and A2A.Executor fuzzing" do
     property "A2AController.rpc/2 and Protocol reject non-map params, bad contextId, oversized skillId, and malformed envelopes" do
-      non_map_gen = one_of([constant(nil), constant([]), constant(["a"]), string(:alphanumeric), integer(), boolean()])
+      non_map_gen =
+        one_of([
+          constant(nil),
+          constant([]),
+          constant(["a"]),
+          string(:alphanumeric),
+          integer(),
+          boolean()
+        ])
 
       check all(
               bad_params <- non_map_gen,
-              method <- member_of(["SendMessage", "GetTask", "ListTasks", "CancelTask", "message/send"]),
-              rpc_id <- one_of([integer(1..999), string(:alphanumeric, min_length: 1, max_length: 12)]),
+              method <-
+                member_of(["SendMessage", "GetTask", "ListTasks", "CancelTask", "message/send"]),
+              rpc_id <-
+                one_of([integer(1..999), string(:alphanumeric, min_length: 1, max_length: 12)]),
               max_runs: 150
             ) do
         caller = public_caller()
@@ -61,6 +71,7 @@ defmodule Regents.GoldenPaths.AgentOnboardingPairingFuzzTest do
           })
 
         assert res.status == 200
+
         assert %{"jsonrpc" => "2.0", "id" => ^rpc_id, "error" => %{"code" => -32_602}} =
                  Jason.decode!(res.resp_body)
       end
@@ -153,7 +164,8 @@ defmodule Regents.GoldenPaths.AgentOnboardingPairingFuzzTest do
               bad_url <- non_string_val_gen,
               bad_query <- non_string_val_gen,
               bad_limit <- non_string_val_gen,
-              skill_id <- member_of(["cloak-local-private-ai", "keyfleet-bridge", "patchbay-triage"]),
+              skill_id <-
+                member_of(["cloak-local-private-ai", "keyfleet-bridge", "patchbay-triage"]),
               max_runs: 120
             ) do
         caller = public_caller()
@@ -176,6 +188,7 @@ defmodule Regents.GoldenPaths.AgentOnboardingPairingFuzzTest do
         }
 
         result = Executor.run(skill_id, message, caller)
+
         assert match?({:ok, %{skill_id: _, summary: _, artifact_name: _, data: _}}, result) or
                  match?({:error, msg} when is_binary(msg), result)
       end
@@ -299,7 +312,12 @@ defmodule Regents.GoldenPaths.AgentOnboardingPairingFuzzTest do
 
           assert get_res.status == 200
 
-          assert %{"result" => %{"id" => ^completed_id, "status" => %{"state" => "TASK_STATE_COMPLETED"}}} =
+          assert %{
+                   "result" => %{
+                     "id" => ^completed_id,
+                     "status" => %{"state" => "TASK_STATE_COMPLETED"}
+                   }
+                 } =
                    Jason.decode!(get_res.resp_body)
 
           # Completed tasks refuse CancelTask with -32002 (:task_not_cancelable).
@@ -421,7 +439,8 @@ defmodule Regents.GoldenPaths.AgentOnboardingPairingFuzzTest do
 
       # Valid inputs succeed cleanly.
       check all(
-              action <- member_of(~w(stake unstake claim_usdc claim_regent claim_and_restake_regent)),
+              action <-
+                member_of(~w(stake unstake claim_usdc claim_regent claim_and_restake_regent)),
               whole <- integer(0..999_999),
               include_amount? <- boolean(),
               max_runs: 120
@@ -441,7 +460,9 @@ defmodule Regents.GoldenPaths.AgentOnboardingPairingFuzzTest do
             ) do
         wrapped = %{"input" => %{"lane" => lane, "q" => q}}
         assert {:ok, ^wrapped} = McpInputCheck.check(techtree_tool, wrapped, %{})
-        assert {:ok, ^wrapped} = McpInputCheck.check(techtree_tool, %{"lane" => lane, "q" => q}, %{})
+
+        assert {:ok, ^wrapped} =
+                 McpInputCheck.check(techtree_tool, %{"lane" => lane, "q" => q}, %{})
       end
 
       # Prototype-pollution, unknown keys, wrong JSON types, and oversized args fail closed with sanitized hints.
@@ -472,12 +493,17 @@ defmodule Regents.GoldenPaths.AgentOnboardingPairingFuzzTest do
           %{"input" => %{"action" => "stake", "amount" => wrong_val}},
           %{"input" => %{"action" => raw_val}},
           %{oversized_key => raw_val, proto_key => raw_val},
-          Map.new(1..14, fn i -> {"extra_key_#{i}_" <> String.duplicate("y", 60) <> raw_tail, raw_val} end)
+          Map.new(1..14, fn i ->
+            {"extra_key_#{i}_" <> String.duplicate("y", 60) <> raw_tail, raw_val}
+          end)
         ]
 
         for payload <- hostile_cases do
           assert {:error, json} = McpInputCheck.check(stake_tool, payload, %{})
-          assert %{"error" => %{"code" => "invalid_request", "hint" => hint}} = Jason.decode!(json)
+
+          assert %{"error" => %{"code" => "invalid_request", "hint" => hint}} =
+                   Jason.decode!(json)
+
           refute hint =~ raw_tail
           refute hint =~ "SECRET_UNREFLECTED_VALUE"
           refute Regex.match?(~r/[\x00-\x1f\x7f]/, hint)
@@ -485,7 +511,10 @@ defmodule Regents.GoldenPaths.AgentOnboardingPairingFuzzTest do
 
         techtree_hostile = %{"input" => %{oversized_key => raw_val, proto_key => wrong_val}}
         assert {:error, tt_json} = McpInputCheck.check(techtree_tool, techtree_hostile, %{})
-        assert %{"error" => %{"code" => "invalid_request", "hint" => tt_hint}} = Jason.decode!(tt_json)
+
+        assert %{"error" => %{"code" => "invalid_request", "hint" => tt_hint}} =
+                 Jason.decode!(tt_json)
+
         refute tt_hint =~ raw_tail
         refute tt_hint =~ "SECRET_UNREFLECTED_VALUE"
         refute Regex.match?(~r/[\x00-\x1f\x7f]/, tt_hint)
@@ -510,7 +539,10 @@ defmodule Regents.GoldenPaths.AgentOnboardingPairingFuzzTest do
         assert brief.recommended_cadence == "every_6h"
         fleet_action = Enum.find(brief.next_actions, &(&1.mcp.tool == "keyfleet_fleets_doctor"))
         assert fleet_action != nil
-        assert fleet_action.cli == "regents keyfleet fleets doctor #{slug} --json"
+
+        assert fleet_action.cli ==
+                 "regents call keyfleet_fleets_doctor --scope keyfleet -a fleet_id=#{slug} --json"
+
         assert fleet_action.mcp.arguments == %{input: %{fleet_id: slug}}
         assert fleet_action.webmcp.arguments == %{fleet_id: slug}
       end
@@ -542,7 +574,8 @@ defmodule Regents.GoldenPaths.AgentOnboardingPairingFuzzTest do
           ]),
           gen all(
                 prefix <- string(:alphanumeric, min_length: 1, max_length: 10),
-                meta <- member_of(["; rm -rf /", "`id`", "$(whoami)", " ", "\t", "|", "&", "'", "\""]),
+                meta <-
+                  member_of(["; rm -rf /", "`id`", "$(whoami)", " ", "\t", "|", "&", "'", "\""]),
                 suffix <- string(:alphanumeric, min_length: 0, max_length: 10)
               ) do
             String.downcase(prefix) <> meta <> suffix

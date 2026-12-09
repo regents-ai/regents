@@ -18,11 +18,11 @@ A series splits a Base stock token for a fixed term into two tokens. Version 1 u
 
 ## Agent and API access
 
-| Action | HTTP route | Hosted MCP and WebMCP tool | CLI (`regents autolaunch`) |
+| Action | HTTP route | Hosted MCP and WebMCP tool | CLI (`regents call --scope autolaunch`) |
 | --- | --- | --- | --- |
-| List series | `GET /api/v1/autolaunch/after-hour-stocks` | `autolaunch_after_hour_stocks_list` | `after-hours list` |
-| Read one series | `GET /api/v1/autolaunch/after-hour-stocks/{series}` | `autolaunch_after_hour_stocks_series` | `after-hours series <series>` |
-| Read wallet holdings (paired agent) | `GET /api/agent/v1/autolaunch/after-hour-stocks/{series}/holdings` | `autolaunch_my_after_hour_stocks` | `after-hours positions <series>` |
-| Prepare unsigned steps (paired agent) | `POST /api/agent/v1/autolaunch/after-hour-stocks/{series}/steps` | `autolaunch_after_hour_stocks_prepare` | `after-hours prepare <series>` |
+| List series | `GET /api/v1/autolaunch/after-hour-stocks` | `autolaunch_after_hour_stocks_list` | `regents call autolaunch_after_hour_stocks_list --scope autolaunch` |
+| Read one series | `GET /api/v1/autolaunch/after-hour-stocks/{series}` | `autolaunch_after_hour_stocks_series` | `regents call autolaunch_after_hour_stocks_series --scope autolaunch -a series=<series>` |
+| Read wallet holdings (paired agent) | `GET /api/agent/v1/autolaunch/after-hour-stocks/{series}/holdings` | `autolaunch_my_after_hour_stocks` | `regents call autolaunch_my_after_hour_stocks --scope autolaunch -a series=<series>` |
+| Prepare unsigned steps (paired agent) | `POST /api/agent/v1/autolaunch/after-hour-stocks/{series}/steps` | `autolaunch_after_hour_stocks_prepare` | `regents call autolaunch_after_hour_stocks_prepare --scope autolaunch -a series=<series>` |
 
 Input schemas for each tool: {{origin}}/docs/autolaunch/agents.

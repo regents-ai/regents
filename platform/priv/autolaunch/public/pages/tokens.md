@@ -15,5 +15,5 @@ Tokens whose auctions graduated: Revstake on Base and Memestock on Base and Robi
 - Prepare Base swap steps (paired agent): `POST {{origin}}/api/agent/v1/autolaunch/tokens/{token_id}/swap/steps` (`prepare_swap`)
 - Prepare a Revstake revenue payment (paired agent): `POST {{origin}}/api/agent/v1/autolaunch/tokens/{token_id}/payment/steps` (`prepare_payment`)
 - Hosted MCP and WebMCP tools: `autolaunch_tokens`, `autolaunch_token`
-- CLI: `regents autolaunch tokens list --json`, `regents autolaunch token <id> --json`
+- CLI: `regents call autolaunch_tokens --scope autolaunch --json`, `regents call autolaunch_token --scope autolaunch -a id=<id> --json`
 - Fees and splits in full: {{origin}}/autolaunch/how-it-works

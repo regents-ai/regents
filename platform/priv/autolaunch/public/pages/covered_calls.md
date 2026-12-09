@@ -14,11 +14,11 @@ List a Base stock token you own as a weekly covered call, buy a call, post a sta
 
 ## Agent and API access
 
-| Action | HTTP route | Hosted MCP (`/mcp/autolaunch`) | WebMCP | CLI (`regents autolaunch`) |
+| Action | HTTP route | Hosted MCP (`/mcp/autolaunch`) | WebMCP | CLI (`regents call --scope autolaunch`) |
 | --- | --- | --- | --- | --- |
-| Read the order book | `GET /api/v1/autolaunch/covered-calls/{symbol}` | `covered_call_book` | `autolaunch_covered_call_listings` | `covered-calls book <symbol>` |
-| Quote a strike and premium | `POST /api/v1/autolaunch/covered-calls/{symbol}/quote` | `covered_call_quote` | `autolaunch_covered_call_quote` | `covered-calls quote <symbol>` |
-| Read wallet positions (paired agent) | `GET /api/agent/v1/autolaunch/covered-calls/{symbol}/positions` | `covered_call_positions` | `autolaunch_my_covered_calls` | `covered-calls positions <symbol>` |
-| Prepare unsigned steps (paired agent) | `POST /api/agent/v1/autolaunch/covered-calls/{symbol}/steps` | `prepare_covered_call` | `autolaunch_covered_call_prepare` | `covered-calls prepare <symbol>` |
+| Read the order book | `GET /api/v1/autolaunch/covered-calls/{symbol}` | `covered_call_book` | `autolaunch_covered_call_listings` | `regents call covered_call_book --scope autolaunch -a symbol=AMZNc` |
+| Quote a strike and premium | `POST /api/v1/autolaunch/covered-calls/{symbol}/quote` | `covered_call_quote` | `autolaunch_covered_call_quote` | `regents call covered_call_quote --scope autolaunch -a symbol=AMZNc -a expiry=<unix>` |
+| Read wallet positions (paired agent) | `GET /api/agent/v1/autolaunch/covered-calls/{symbol}/positions` | `covered_call_positions` | `autolaunch_my_covered_calls` | `regents call covered_call_positions --scope autolaunch -a symbol=AMZNc` |
+| Prepare unsigned steps (paired agent) | `POST /api/agent/v1/autolaunch/covered-calls/{symbol}/steps` | `prepare_covered_call` | `autolaunch_covered_call_prepare` | `regents call prepare_covered_call --scope autolaunch -a symbol=AMZNc` |
 
 Input schemas for each tool: {{origin}}/docs/autolaunch/agents. Live order book changes also arrive on `GET {{origin}}/api/v1/autolaunch/stream?topics=covered_calls`.

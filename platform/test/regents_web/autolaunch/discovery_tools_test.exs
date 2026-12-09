@@ -8,11 +8,22 @@ defmodule RegentsWeb.Autolaunch.DiscoveryToolsTest do
   @cli_file Path.expand("../../../../cli/autolaunch/commands.json", __DIR__)
   @commands File.read!(@cli_file) |> Jason.decode!() |> Map.fetch!("commands")
 
+  defp disabled_tools do
+    for {env_key, tool_name} <- [
+          agent_finish: "autolaunch_finish_prepare",
+          agent_staking: "autolaunch_stake_prepare"
+        ],
+        Application.get_env(:regents, env_key, :off) != :on,
+        into: MapSet.new(),
+        do: tool_name
+  end
+
   test "the scoped server includes the hosted counterpart of every Autolaunch browser tool" do
     {:ok, %{"tools" => tools}} = Regents.SiteTools.manifest("autolaunch")
     allowed = McpConnectors.allowed_tools(:autolaunch) |> MapSet.new(&Atom.to_string/1)
+    disabled = disabled_tools()
 
-    for tool <- tools do
+    for tool <- tools, not MapSet.member?(disabled, tool["name"]) do
       assert MapSet.member?(allowed, tool["interfaces"]["mcp"]), tool["name"]
     end
   end
@@ -33,6 +44,7 @@ defmodule RegentsWeb.Autolaunch.DiscoveryToolsTest do
   test "each CLI command shares its HTTP route and inputs with its browser and hosted tools" do
     {:ok, %{"tools" => tools}} = Regents.SiteTools.manifest("autolaunch")
     commands = Map.new(@commands, &{&1["webmcp"], &1})
+    disabled = disabled_tools()
 
     hosted =
       :regents
@@ -41,9 +53,18 @@ defmodule RegentsWeb.Autolaunch.DiscoveryToolsTest do
       |> Enum.flat_map(&AshAi.Info.tools/1)
       |> Map.new(&{to_string(&1.name), &1})
 
-    for tool <- tools do
+    core_cli = %{
+      "regents_agent_whoami" => "regents whoami",
+      "regents_agent_pair" => "regents pair",
+      "regents_return_brief" => "regents brief",
+      "regents_account_overview" => "regents overview"
+    }
+
+    for tool <- tools, not MapSet.member?(disabled, tool["name"]) do
       cli = Map.fetch!(commands, tool["name"])
-      assert tool["interfaces"]["cli"]["command"] == cli["command"]
+      mcp = tool["interfaces"]["mcp"]
+      expected_cli = Map.get(core_cli, mcp, "regents call #{mcp} --scope autolaunch")
+      assert tool["interfaces"]["cli"]["command"] == expected_cli
       assert tool["route"] == cli["method"] <> " " <> cli["path"]
 
       fields =
@@ -157,8 +178,8 @@ defmodule RegentsWeb.Autolaunch.DiscoveryToolsTest do
       assert tool["interfaces"]["mcp"] == playbook.mcp.name
       assert tool["requires"] == "none"
       assert playbook.mcp.arguments == playbook.webmcp.arguments
-      command = String.replace(tool["interfaces"]["cli"]["command"], ~r/ <[^>]+>/, "")
-      assert String.starts_with?(playbook.cli, "regents autolaunch " <> command)
+      command = tool["interfaces"]["cli"]["command"]
+      assert String.starts_with?(playbook.cli, command)
     end
   end
 

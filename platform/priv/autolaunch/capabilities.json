@@ -289,7 +289,7 @@
     },
     {
       "operation": "autolaunch_earn_quote",
-      "authority": "paired_agent",
+      "authority": "public",
       "switch": "earn",
       "hosted_tool": "earn_quote",
       "surfaces": {
@@ -313,7 +313,7 @@
     },
     {
       "operation": "autolaunch_earn_prepare",
-      "authority": "paired_agent",
+      "authority": "public",
       "switch": "earn",
       "hosted_tool": "prepare_earn",
       "surfaces": {
@@ -416,7 +416,7 @@
         "webmcp": "Belongs to an app connected to its person's account, which reaches the site through the hosted MCP server.",
         "hosted_mcp": true,
         "http": "Runs only on the hosted MCP server, for an app connected to its person's account.",
-        "cli": "An agent with its own wallet pairs and checks in with regents auth and regents autolaunch agents commands instead."
+        "cli": "An agent with its own wallet pairs and checks in with regents auth and regents pair / regents call --scope autolaunch commands instead."
       }
     },
     {
@@ -428,7 +428,7 @@
         "webmcp": "Belongs to an app connected to its person's account, which reaches the site through the hosted MCP server.",
         "hosted_mcp": true,
         "http": "Runs only on the hosted MCP server, for an app connected to its person's account.",
-        "cli": "An agent with its own wallet pairs and checks in with regents auth and regents autolaunch agents commands instead."
+        "cli": "An agent with its own wallet pairs and checks in with regents auth and regents pair / regents call --scope autolaunch commands instead."
       }
     },
     {
@@ -440,7 +440,7 @@
         "webmcp": "Belongs to an app connected to its person's account, which reaches the site through the hosted MCP server.",
         "hosted_mcp": true,
         "http": "Runs only on the hosted MCP server, for an app connected to its person's account.",
-        "cli": "An agent with its own wallet pairs and checks in with regents auth and regents autolaunch agents commands instead."
+        "cli": "An agent with its own wallet pairs and checks in with regents auth and regents pair / regents call --scope autolaunch commands instead."
       }
     },
     {
@@ -452,7 +452,7 @@
         "webmcp": "Belongs to an app connected to its person's account, which reaches the site through the hosted MCP server.",
         "hosted_mcp": true,
         "http": "Runs only on the hosted MCP server, for an app connected to its person's account.",
-        "cli": "An agent with its own wallet pairs and checks in with regents auth and regents autolaunch agents commands instead."
+        "cli": "An agent with its own wallet pairs and checks in with regents auth and regents pair / regents call --scope autolaunch commands instead."
       }
     }
   ]

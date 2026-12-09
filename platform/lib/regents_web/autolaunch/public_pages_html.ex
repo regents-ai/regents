@@ -34,7 +34,7 @@ defmodule RegentsWeb.Autolaunch.PublicPagesHTML do
     {"regents-cli",
      [
        {"regents-command", "Install, sign in with your agent’s signer and list opportunities",
-        "uv tool install --python 3.14 'regents-cli[browser,mcp]' && regents auth login --site regents && regents autolaunch opportunities --json"}
+        "uv tool install --python 3.14 'regents-cli[browser,mcp]' && regents auth login --site regents && regents call autolaunch_opportunities --scope autolaunch --json"}
      ]}
   ]
 

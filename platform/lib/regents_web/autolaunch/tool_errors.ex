@@ -77,8 +77,10 @@ defmodule RegentsWeb.Autolaunch.ToolErrors do
   defp refused(Regents.Autolaunch.Exposure.Series, _),
     do: text(ExposureAnswer.refusal(:invalid_request))
 
+  defp refused(Market, :strategy_plan), do: text(TradeAnswer.invalid_strategy_plan())
+
   defp refused(Market, a)
-       when a in [:trade_assets, :trade_quote, :trade_spreads, :strategy_plan, :wallet_xray],
+       when a in [:trade_assets, :trade_quote, :trade_spreads, :wallet_xray],
        do: text(TradeAnswer.invalid_request())
 
   defp refused(Account, a) when a in [:trade_prepare, :prepare_revoke],

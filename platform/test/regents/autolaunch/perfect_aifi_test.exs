@@ -248,15 +248,22 @@ defmodule Regents.Autolaunch.PerfectAifiTest do
     assert "[mcp_servers.autolaunch]\nurl = \"#{url}\"" in snippets
     assert "curl -fsSL #{@origin}/autolaunch/skill.md" in snippets
 
-    assert get("/autolaunch/automations/cross-chain-stock-spread-watch.md") =~
-             "`15 */4 * * *` (UTC)"
+    bundle = get("/autolaunch/automations/cross-chain-stock-spread-watch.md")
+    assert bundle =~ "`15 */4 * * *` (UTC)"
+    refute bundle =~ "--json --json"
 
     assert Enum.any?(
              snippets,
              &String.ends_with?(&1, "/automations/cross-chain-stock-spread-watch.md")
            )
 
-    assert Enum.any?(snippets, &String.ends_with?(&1, "regents autolaunch opportunities --json"))
+    assert Enum.any?(
+             snippets,
+             &String.ends_with?(
+               &1,
+               "regents call autolaunch_opportunities --scope autolaunch --json"
+             )
+           )
   end
 
   test "only non-admitted verified pools qualify, ordered by observed dollar liquidity" do

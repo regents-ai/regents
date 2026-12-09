@@ -13,13 +13,13 @@ Rates show Base supply APY and Merkl/Morpho incentive reward APR separately (`ba
 
 ## Agent and API access
 
-| Action | HTTP route | Hosted MCP (`/mcp/autolaunch`) | WebMCP | CLI (`regents autolaunch`) |
+| Action | HTTP route | Hosted MCP (`/mcp/autolaunch`) | WebMCP | CLI (`regents call --scope autolaunch`) |
 | --- | --- | --- | --- | --- |
-| List and rank products | `GET /api/v1/autolaunch/earn/products` | `earn_products` | `autolaunch_earn_products` | `earn list` |
-| Preview a deposit or withdrawal | `POST /api/agent/v1/autolaunch/earn/quote` | `earn_quote` | `autolaunch_earn_quote` | `earn quote` |
-| Read wallet balances (paired agent) | `GET /api/agent/v1/autolaunch/earn/positions` | `earn_positions` | `autolaunch_earn_positions` | `earn positions` |
-| Prepare unsigned deposit/withdraw steps | `POST /api/agent/v1/autolaunch/earn/steps` | `prepare_earn` | `autolaunch_earn_prepare` | `earn prepare` |
-| Prepare 1-click vault rebalance (`[withdraw, approve, supply]`) | `POST /api/v1/autolaunch/earn/rebalance/steps` | `prepare_earn_rebalance` | `autolaunch_earn_rebalance` | `earn rebalance` |
-| Prepare Base Aave V3 debt repayment (`[approve, repay]`) | `POST /api/v1/autolaunch/earn/aave-repay/steps` | `prepare_aave_repay` | `autolaunch_aave_repay` | `earn aave-repay` |
+| List and rank products | `GET /api/v1/autolaunch/earn/products` | `earn_products` | `autolaunch_earn_products` | `regents call earn_products --scope autolaunch` |
+| Preview a deposit or withdrawal (`0x`/`.base.eth`/`.eth` `signer` or paired agent) | `POST /api/v1/autolaunch/earn/quote` | `earn_quote` | `autolaunch_earn_quote` | `regents call earn_quote --scope autolaunch` |
+| Read wallet balances (paired agent) | `GET /api/agent/v1/autolaunch/earn/positions` | `earn_positions` | `autolaunch_earn_positions` | `regents call earn_positions --scope autolaunch` |
+| Prepare unsigned deposit/withdraw steps (`0x`/`.base.eth`/`.eth` `signer` or paired agent) | `POST /api/v1/autolaunch/earn/steps` | `prepare_earn` | `autolaunch_earn_prepare` | `regents call prepare_earn --scope autolaunch` |
+| Prepare 1-click vault rebalance (`[withdraw, approve, supply]`) | `POST /api/v1/autolaunch/earn/rebalance/steps` | `prepare_earn_rebalance` | `autolaunch_earn_rebalance` | `regents call prepare_earn_rebalance --scope autolaunch` |
+| Prepare Base Aave V3 debt repayment (`[approve, repay]`) | `POST /api/v1/autolaunch/earn/aave-repay/steps` | `prepare_aave_repay` | `autolaunch_aave_repay` | `regents call prepare_aave_repay --scope autolaunch` |
 
 Input schemas for each tool: {{origin}}/docs/autolaunch/agents. Yield leader changes stream on `GET {{origin}}/api/v1/autolaunch/stream?topics=earn`.

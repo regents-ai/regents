@@ -959,12 +959,12 @@
     },
     {
       "command": "earn quote",
-      "description": "Preview an Earn deposit or withdrawal from the paired account. Give the asset's smallest units, or use --everything alone to withdraw the full balance.",
+      "description": "Preview an Earn deposit or withdrawal for a wallet (explicit 0x, .base.eth, or .eth signer, or the paired account). Give the asset's smallest units, or use --everything alone to withdraw the full balance.",
       "operation_id": "autolaunch_earn_quote",
       "webmcp": "autolaunch_earn_quote",
       "method": "POST",
-      "path": "/api/agent/v1/autolaunch/earn/quote",
-      "authority": "paired_agent",
+      "path": "/api/v1/autolaunch/earn/quote",
+      "authority": "public",
       "effect": "quote",
       "flags": [
         {
@@ -1013,18 +1013,18 @@
           "type": "address",
           "in": "body",
           "field": "signer",
-          "description": "One of the person's wallets. Omit to use their sign-in wallet."
+          "description": "Signer 0x wallet address, .base.eth Basename, or .eth ENS name. Required when calling anonymously without SIWA sign-in; optional when signed in as a paired agent."
         }
       ]
     },
     {
       "command": "earn prepare",
-      "description": "Prepare an unsigned Earn deposit or withdrawal for the paired account. Give the asset's smallest units, or use --everything alone to withdraw the full balance.",
+      "description": "Prepare an unsigned Earn deposit or withdrawal for a wallet (explicit 0x, .base.eth, or .eth signer, or the paired account). Give the asset's smallest units, or use --everything alone to withdraw the full balance.",
       "operation_id": "autolaunch_earn_prepare",
       "webmcp": "autolaunch_earn_prepare",
       "method": "POST",
-      "path": "/api/agent/v1/autolaunch/earn/steps",
-      "authority": "paired_agent",
+      "path": "/api/v1/autolaunch/earn/steps",
+      "authority": "public",
       "effect": "prepare",
       "flags": [
         {
@@ -1073,7 +1073,7 @@
           "type": "address",
           "in": "body",
           "field": "signer",
-          "description": "One of the person's wallets. Omit to use their sign-in wallet."
+          "description": "Signer 0x wallet address, .base.eth Basename, or .eth ENS name. Required when calling anonymously without SIWA sign-in; optional when signed in as a paired agent."
         }
       ],
       "next_steps": [
@@ -1128,7 +1128,7 @@
           "type": "address",
           "in": "body",
           "field": "signer",
-          "description": "Signer Base 0x wallet address (40 hex digits). Required when calling anonymously without SIWA sign-in; optional when signed in as a paired agent."
+          "description": "Signer Base 0x wallet address, .base.eth Basename, or .eth ENS name. Required when calling anonymously without SIWA sign-in; optional when signed in as a paired agent."
         }
       ],
       "next_steps": [
@@ -1169,7 +1169,7 @@
           "type": "address",
           "in": "body",
           "field": "signer",
-          "description": "Signer Base 0x wallet address (40 hex digits). Required when calling anonymously without SIWA sign-in; optional when signed in as a paired agent."
+          "description": "Signer Base 0x wallet address, .base.eth Basename, or .eth ENS name. Required when calling anonymously without SIWA sign-in; optional when signed in as a paired agent."
         }
       ],
       "next_steps": [
@@ -1649,8 +1649,8 @@
       "operation_id": "autolaunch_trade_prepare",
       "webmcp": "autolaunch_trade_prepare",
       "method": "POST",
-      "path": "/api/agent/v1/autolaunch/trade/steps",
-      "authority": "paired_agent",
+      "path": "/api/v1/autolaunch/trade/steps",
+      "authority": "public",
       "effect": "prepare",
       "flags": [
         {
@@ -1703,7 +1703,7 @@
           "type": "address",
           "in": "body",
           "field": "signer",
-          "description": "One of the person's wallets. Omit to use their sign-in wallet."
+          "description": "Signer 0x wallet address, .base.eth Basename, or .eth ENS name. Required when calling anonymously without SIWA sign-in; optional when signed in as a paired agent."
         }
       ]
     },
@@ -2007,7 +2007,7 @@
           "in": "body",
           "type": "address",
           "required": true,
-          "description": "Base ERC-20 token contract address (0x...)."
+          "description": "Base ERC-20 token symbol (e.g. USDC, WETH, cbBTC, EURC, AERO) or contract address (0x...)."
         },
         {
           "name": "spender",
@@ -2022,7 +2022,7 @@
           "field": "signer",
           "in": "body",
           "type": "address",
-          "description": "Signer Base 0x wallet address (40 hex digits). Required when calling anonymously without SIWA sign-in; optional when signed in as a paired agent."
+          "description": "Signer Base 0x wallet address, .base.eth Basename, or .eth ENS name. Required when calling anonymously without SIWA sign-in; optional when signed in as a paired agent."
         }
       ],
       "next_steps": [

@@ -1216,15 +1216,6 @@ export function installProductWebMcpTools(documentRoot: Document = document): vo
               input && typeof input === "object" && !Array.isArray(input)
                 ? {...(input as Record<string, unknown>)}
                 : {}
-            if (
-              (operation.name === "autolaunch_earn_quote" ||
-                operation.name === "autolaunch_earn_prepare") &&
-              typeof payload.amount === "number" &&
-              Number.isSafeInteger(payload.amount) &&
-              payload.amount > 0
-            ) {
-              payload.amount = String(payload.amount)
-            }
             const response = await makeTransport().execute(operation.name, payload, signal)
             const contentType = response.headers.get("content-type") ?? ""
             const body = /(?:\/|\+)json(?:;|$)/i.test(contentType)

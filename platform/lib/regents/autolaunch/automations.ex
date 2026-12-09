@@ -192,7 +192,7 @@ defmodule Regents.Autolaunch.Automations do
     Save this file as `.agents/skills/#{item.slug}/SKILL.md` or in your host’s skills directory.
 
     ```sh
-    #{item.cli} --json
+    #{item.cli}
     ```
 
     ```sh

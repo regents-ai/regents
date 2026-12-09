@@ -31,12 +31,13 @@ defmodule RegentsWeb.Autolaunch.TradeAnswer do
   def plan(params) when is_map(params),
     do:
       if(Enum.all?(params, &valid_plan_param?/1),
-        do: research(Strategy.plan(params)),
-        else: invalid_request()
+        do: research(Strategy.plan(params), :strategy_plan),
+        else: invalid_strategy_plan()
       )
 
-  def plan(_), do: invalid_request()
+  def plan(_), do: invalid_strategy_plan()
   def invalid_request, do: research({:error, :invalid_request})
+  def invalid_strategy_plan, do: research({:error, :invalid_request}, :strategy_plan)
 
   defp run(params, keys, fun) do
     case parse_params(params, keys) do
@@ -63,18 +64,26 @@ defmodule RegentsWeb.Autolaunch.TradeAnswer do
        do: is_binary(v) or is_integer(v)
 
   defp valid_plan_param?({_, v}), do: is_binary(v)
-  defp research({:ok, data}), do: {:ok, data}
+  defp research(result, scope \\ :generic)
+  defp research({:ok, data}, _scope), do: {:ok, data}
 
-  defp research({:error, reason}) do
+  defp research({:error, reason}, scope) do
     name = Atom.to_string(reason)
 
     {:error,
      Refusal.new(
        :unprocessable_entity,
        name,
-       (name |> String.replace("_", " ") |> String.capitalize()) <> "."
+       (name |> String.replace("_", " ") |> String.capitalize()) <> ".",
+       research_hint(scope, reason)
      )}
   end
+
+  defp research_hint(:strategy_plan, reason) when reason in [:invalid_request, :unknown_goal],
+    do:
+      "Pass goal as one of optimize_yield, idle_cash_to_tbill_sgov, stock_rotation, or best_stock_execution, plus amount as a positive decimal string (e.g. \"1000\")."
+
+  defp research_hint(_scope, _reason), do: nil
 
   defp wrap({:ok, data}), do: {:ok, data}
   defp wrap({:error, reason}) when is_atom(reason), do: refusal(reason)

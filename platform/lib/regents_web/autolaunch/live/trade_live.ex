@@ -1044,7 +1044,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           on <code>/mcp/autolaunch</code>
           and browser WebMCP.
         </p>
-        <pre><code>regents autolaunch trade quote --chain {@chain} --sell {@sell} --buy {@buy} --amount {@amount} --slippage-bps {@slippage_bps}</code></pre>
+        <pre><code>regents call autolaunch_trade_quote --scope autolaunch -a chain={@chain} -a sell={@sell} -a buy={@buy} -a amount={@amount} -a slippage_bps={@slippage_bps} --json</code></pre>
       </section>
     </article>
     """

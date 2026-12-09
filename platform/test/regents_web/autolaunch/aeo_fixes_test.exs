@@ -300,7 +300,7 @@ defmodule RegentsWeb.Autolaunch.AeoFixesTest do
         assert body =~ "claude mcp add --transport http autolaunch",
                "Missing claude mcp add in #{label}"
 
-        assert body =~ "regents protocol agents pair", "Missing pairing command in #{label}"
+        assert body =~ "regents pair --json", "Missing pairing command in #{label}"
         assert body =~ "/api/v1/autolaunch/stream", "Missing SSE stream in #{label}"
         assert body =~ "covered_call_book", "Missing covered_call_book in #{label}"
         assert body =~ "covered_call_quote", "Missing covered_call_quote in #{label}"
