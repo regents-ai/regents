@@ -6,10 +6,11 @@ defmodule RegentsWeb.HomeLive do
   use RegentsWeb, :live_view
 
   alias Phoenix.LiveView.JS
-  alias RegentsWeb.Account.AgentStart
+  alias RegentsWeb.Cloak.Journey, as: CloakJourney
   alias RegentsWeb.Components.{Marketing, ValueCards}
   alias RegentsWeb.Live.Session
   alias RegentsWeb.{PublicDocuments, RegentOpsLive, RouteCatalog}
+  alias RegentsWeb.Techtree.Journey, as: TechtreeJourney
 
   @mission_line_1 "Local models and private payments are safer long-term. Use Cloak."
   @mission_line_2 "Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
@@ -66,11 +67,22 @@ defmodule RegentsWeb.HomeLive do
 
     [Try Cloak](#{PublicDocuments.url("/cloak")}) · [Explore Techtree](#{PublicDocuments.url("/techtree")}) · [Connect an Agent](#{PublicDocuments.url("/start")})
 
-    ## Get started
+    ## Cloak
 
-    #{AgentStart.public_starts_markdown()}
+    Four private modes in one open-source desktop app:
 
-    [Explore the product map](#{PublicDocuments.url("/app")})
+    1. **Local AI** — Run hardware-matched MLX and GGUF models offline with zero bytes leaving your computer.
+    2. **Private Cloud** — Route coding agents through CloakDoor (`127.0.0.1:8742`) with fail-closed secret blocking, PII masking, and NEAR AI TEE, Venice, Boundless, Surplus, or zkAPI over Tor.
+    3. **P2P Work to Earn** — Put idle compute to work on Darkbloom, Antseed, and SGL Node behind strict In-Use and Idle caps with 0% Regents cut in P2P USDC.
+    4. **Private Payments** — Shield balances and pay APIs or agents privately across RAILGUN, Privacy Pools v2, zkAPI credentials, Base x402, and Tempo MPP with Touch ID guardrails.
+
+    [Try Cloak](#{PublicDocuments.url("/cloak")})
+
+    ## Techtree
+
+    Every workflow uplift runs in the same six steps: Intake, Success, Baseline, Improve, Final test, and Handover.
+
+    [Explore Techtree](#{PublicDocuments.url("/techtree")}) · [Explore the product map](#{PublicDocuments.url("/app")})
 
     ## Products
 
@@ -150,7 +162,8 @@ defmodule RegentsWeb.HomeLive do
        mission_note: @mission_note,
        reading_links: @reading_links,
        primary_products: primary_products,
-       secondary_products: secondary_products
+       secondary_products: secondary_products,
+       techtree_journey: TechtreeJourney.reading()
      )
      |> assign(PublicDocuments.page("/"))}
   end
@@ -250,9 +263,9 @@ defmodule RegentsWeb.HomeLive do
           </div>
           <a
             id="hero-scroll-cue"
-            href="#get-started"
+            href="#cloak-journey"
             class="hero__scroll"
-            aria-label="Scroll to first steps"
+            aria-label="Scroll to Cloak"
             phx-hook="HeroChevron"
             phx-mounted={JS.ignore_attributes(["data-hero-chevron-ready"])}
           >
@@ -266,20 +279,18 @@ defmodule RegentsWeb.HomeLive do
         </section>
 
         <div class="frame">
-          <section class="section" id="get-started" aria-labelledby="get-started-title">
-            <div class="shead">
-              <h2 class="shead__title" id="get-started-title">Get started</h2>
-            </div>
-            <ul class="steps">
-              <li :for={{label, path, detail} <- AgentStart.public_starts()} class="step">
-                <h3 class="step__title"><a class="go" href={path}>{label}</a></h3>
-                <p class="step__line">{detail}</p>
-              </li>
-            </ul>
-            <div class="actions actions--after">
-              <a class="go" href="/app">Explore the product map</a>
-            </div>
-          </section>
+          <CloakJourney.story
+            id="cloak-journey"
+            title="Cloak"
+            lede="Four private modes in one open-source desktop app."
+          />
+
+          <TechtreeJourney.story
+            reading={@techtree_journey}
+            id="home-techtree"
+            title="Techtree"
+            lede="Every workflow uplift runs in the same six steps."
+          />
 
           <section class="section" id="products" aria-labelledby="products-title">
             <div class="shead">

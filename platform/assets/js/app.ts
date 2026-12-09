@@ -75,6 +75,8 @@ import {arriveAt, installShellPanels} from "./shell_panels"
 import {VerifiedConnections} from "./hooks/verified_connections"
 import {installVisitLog} from "./visit_log"
 import {installThemeSwitchFallback, syncTheme} from "./theme"
+// Cloak's 4-mode scroll journey (`RegentsWeb.Cloak.Journey`).
+import {CloakJourney} from "./cloak/journey"
 // Techtree's pages (`RegentsWeb.Techtree`): the Docs' Copy page control, the
 // Results page's agent-version strip, enquiry focus management, and journey demo.
 import {AgentVersions} from "./techtree/agent_versions"
@@ -268,6 +270,7 @@ const hooks = {
   PaperPicks,
   AutolaunchDemo,
   AutolaunchJourney,
+  CloakJourney,
   KeyfleetDemo,
   KeyfleetJourney,
   PatchbayFileLoader,

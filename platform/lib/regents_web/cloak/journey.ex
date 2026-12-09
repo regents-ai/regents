@@ -1,0 +1,293 @@
+defmodule RegentsWeb.Cloak.Journey do
+  @moduledoc """
+  Cloak's 4-mode scroll journey (`#cloak-journey`): Local AI, Private Cloud,
+  P2P Work to Earn, and Private Payments.
+
+  Built on Regent's shared `RegentsWeb.Components.Journey` studio bench grammar
+  with `assets/js/cloak/journey.ts` (Anime.js 5.0.0 scrubbed timeline),
+  `assets/js/cloak/journey/shader.ts` (vgpu 0.6.0 demand-rendered studio
+  lighting), and `assets/css/marketing/cloak_journey.css` (light/dark token
+  palette + reduced-motion and no-JS stills). Zero database calls on mount.
+  """
+
+  use Phoenix.Component
+
+  alias RegentsWeb.Components.Journey
+
+  @wires [
+    wide: %{
+      view: "0 0 768 576",
+      airgap: "M132 138 A 50 50 0 1 1 131.9 138 Z",
+      to_gate: "M228 178 L294 178",
+      to_cloud: "M378 178 L454 178",
+      to_earn: "M228 274 C264 274, 266 334, 306 334",
+      earn_p1: "M388 334 C412 334, 412 301, 444 301",
+      earn_p2: "M388 334 L444 334",
+      earn_p3: "M388 334 C412 334, 412 369, 444 369",
+      earn_pay: "M556 334 L604 334",
+      to_vault: "M132 312 L132 422",
+      earn_to_vault: "M666 382 C666 406, 610 406, 560 422"
+    },
+    narrow: %{
+      view: "0 0 360 356",
+      airgap: "M84 62 A 28 28 0 1 1 83.9 62 Z",
+      to_gate: "M152 88 L170 88",
+      to_cloud: "M226 88 L242 88",
+      to_earn: "M84 156 L84 184",
+      earn_p1: "M106 202 L126 184",
+      earn_p2: "M106 202 L126 202",
+      earn_p3: "M106 202 L126 222",
+      earn_pay: "M234 202 L248 202",
+      to_vault: "M62 220 L62 256",
+      earn_to_vault: "M296 234 L296 256"
+    }
+  ]
+
+  @local_models ["Qwen 3.8", "Inkling 2", "Offline Packs"]
+
+  @cloud_providers [
+    %{name: "NEAR AI", detail: "Intel TDX TEE"},
+    %{name: "Venice · Surplus", detail: "Zero retention"},
+    %{name: "Boundless · zkAPI", detail: "Tor · E2EE"}
+  ]
+
+  @earn_peers [
+    %{name: "Darkbloom", tag: "MLX"},
+    %{name: "Antseed", tag: "P2P"},
+    %{name: "SGL Node", tag: "Idle"}
+  ]
+
+  @payment_rails ["RAILGUN", "Privacy Pools v2", "Base x402", "Tempo MPP"]
+
+  @screens [
+    %{n: 1, tone: "local", code: "LOCAL ONLY", detail: "0 BYTES OUT"},
+    %{n: 2, tone: "cloud", code: "CLOAKDOOR", detail: "127.0.0.1:8742"},
+    %{n: 3, tone: "earn", code: "IDLE EARN", detail: "0% CUT · USDC"},
+    %{n: 4, tone: "pay", code: "PRIVATE MONEY", detail: "TLA+ · PQ GUARD"}
+  ]
+
+  attr :id, :string, default: "cloak-journey"
+  attr :title, :string, default: "Cloak"
+  attr :lede, :string, default: "Four private modes in one open-source desktop app."
+
+  @doc "The Cloak 4-mode scroll journey section."
+  def story(assigns) do
+    ~H"""
+    <Journey.story
+      id={@id}
+      hook="CloakJourney"
+      title={@title}
+      lede={@lede}
+      class="ckj"
+    >
+      <:chapter index="01" title="Local AI">
+        <p>
+          Run hardware-matched MLX and GGUF models offline with zero bytes leaving your computer —
+          Qwen 3.5/3.8, Inkling 2 Mini, and offline knowledge packs.
+        </p>
+        <div class="ckj-links">
+          <a class="go" href="/cloak">
+            Try Cloak <Regent.Icons.icon name="arrow-right" class="icon" />
+          </a>
+        </div>
+      </:chapter>
+      <:chapter index="02" title="Private Cloud">
+        <p>
+          Route coding agents through CloakDoor (<code>127.0.0.1:8742</code>) with fail-closed
+          secret blocking, PII masking, and per-thread NEAR AI TEE, Venice, Boundless, Surplus,
+          or zkAPI over Tor.
+        </p>
+        <div class="ckj-links">
+          <a class="go" href="/docs/cloak/claude-code">
+            Connect coding agents <Regent.Icons.icon name="arrow-right" class="icon" />
+          </a>
+        </div>
+      </:chapter>
+      <:chapter index="03" title="P2P Work to Earn">
+        <p>
+          Put idle Apple Silicon or GPU cycles to work on Darkbloom, Antseed, and SGL Node behind
+          strict In-Use and Idle compute caps — 0% Regents cut, settled peer-to-peer in USDC.
+        </p>
+        <div class="ckj-links">
+          <a class="go" href="/cloak#download">
+            Download for Mac, Windows &amp; Linux
+            <Regent.Icons.icon name="arrow-right" class="icon" />
+          </a>
+        </div>
+      </:chapter>
+      <:chapter index="04" title="Private Payments">
+        <p>
+          Shield balances and pay APIs or agents privately across RAILGUN, Privacy Pools v2, zkAPI
+          credentials, Base x402, and Tempo MPP with Touch ID and formal spend guardrails.
+        </p>
+        <div class="ckj-links">
+          <a class="go" href="/docs/trust-boundaries">
+            Read trust boundaries <Regent.Icons.icon name="arrow-right" class="icon" />
+          </a>
+        </div>
+      </:chapter>
+      <:stage><.bench /></:stage>
+    </Journey.story>
+    """
+  end
+
+  defp bench(assigns) do
+    assigns =
+      assign(assigns,
+        wires: @wires,
+        local_models: @local_models,
+        cloud_providers: @cloud_providers,
+        earn_peers: @earn_peers,
+        payment_rails: @payment_rails,
+        screens: @screens
+      )
+
+    ~H"""
+    <div class="ckj-pic">
+      <Journey.gpu_stage id="cloak-journey-gpu" scene="cloak" class="ckj-gpu" />
+
+      <svg
+        :for={{layout, w} <- @wires}
+        class={"ckj-wires ckj-wires--#{layout}"}
+        viewBox={w.view}
+        aria-hidden="true"
+      >
+        <g class="ckj-w-local" data-tone="local">
+          <Journey.wire name="airgap" d={w.airgap} comet />
+        </g>
+        <g class="ckj-w-cloud" data-tone="cloud">
+          <Journey.wire name="to-gate" d={w.to_gate} comet />
+          <Journey.wire name="to-cloud" d={w.to_cloud} comet />
+        </g>
+        <g class="ckj-w-earn" data-tone="earn">
+          <Journey.wire name="to-earn" d={w.to_earn} comet />
+          <Journey.wire name="earn-p1" d={w.earn_p1} comet />
+          <Journey.wire name="earn-p2" d={w.earn_p2} comet />
+          <Journey.wire name="earn-p3" d={w.earn_p3} comet />
+          <Journey.wire name="earn-pay" d={w.earn_pay} comet />
+        </g>
+        <g class="ckj-w-pay" data-tone="pay">
+          <Journey.wire name="to-vault" d={w.to_vault} comet />
+          <Journey.wire name="earn-to-vault" d={w.earn_to_vault} comet />
+        </g>
+      </svg>
+
+      <header class="ckj-head">
+        <span class="ckj-label">Cloak</span>
+        <div class="ckj-screens">
+          <span
+            :for={s <- @screens}
+            class={"ckj-screen ckj-screen--#{s.n}"}
+            data-tone={s.tone}
+          >
+            <span class="ckj-screen__dot" aria-hidden="true"></span>
+            <strong class="ckj-screen__code">{s.code}</strong>
+            <span class="ckj-screen__detail">{s.detail}</span>
+          </span>
+        </div>
+      </header>
+
+      <%!-- Mode 01: Local AI airgapped chamber --%>
+      <div class="ckj-local" data-tone="local">
+        <Journey.lit />
+        <div class="ckj-self">
+          <Journey.cube class="ckj-self__cube" />
+          <span class="ckj-self__tag">Local Machine</span>
+        </div>
+        <div class="ckj-models">
+          <span :for={model <- @local_models} class="ckj-model">{model}</span>
+        </div>
+        <span class="ckj-local__badge">0 bytes out</span>
+      </div>
+      <div class="ckj-cart ckj-cart--local" data-tone="local">
+        <Journey.lit />
+        <span class="ckj-cart__label">MLX · GGUF</span>
+      </div>
+
+      <%!-- Mode 02: Private Cloud & CloakDoor Tripwire Gate --%>
+      <span class="ckj-block" data-tone="block">400 secret blocked</span>
+      <div class="ckj-gate" data-tone="cloud">
+        <Journey.lit />
+        <span class="ckj-gate__kicker">Gate</span>
+        <span class="ckj-pips">
+          <span :for={_ <- 1..3} class="ckj-pip">
+            <span class="ckj-pip__on"></span>
+          </span>
+        </span>
+      </div>
+      <p class="ckj-gate-name">127.0.0.1:8742</p>
+
+      <div class="ckj-cloud" data-tone="cloud">
+        <Journey.lit />
+        <div class="ckj-cloud__head">
+          <span class="ckj-label">Private Cloud</span>
+          <span class="ckj-pill">TEE · Tor</span>
+        </div>
+        <ul class="ckj-providers">
+          <li :for={p <- @cloud_providers} class="ckj-provider">
+            <span class="ckj-provider__name">{p.name}</span>
+            <span class="ckj-provider__detail">{p.detail}</span>
+          </li>
+        </ul>
+      </div>
+
+      <%!-- Mode 03: P2P Work to Earn --%>
+      <div class="ckj-cap" data-tone="earn">
+        <Journey.lit />
+        <span class="ckj-cap__label">Idle Cap</span>
+      </div>
+
+      <div
+        :for={{peer, idx} <- Enum.with_index(@earn_peers, 1)}
+        class={"ckj-peer ckj-peer--#{idx}"}
+        data-tone="earn"
+      >
+        <span class="ckj-peer__name">{peer.name}</span>
+        <span class="ckj-peer__tag">{peer.tag}</span>
+      </div>
+
+      <div class="ckj-gauge ckj-gauge--earn" data-tone="earn">
+        <span class="ckj-label">P2P Earn</span>
+        <strong class="ckj-gauge__figure">
+          <span data-count>0</span>% cut
+        </strong>
+        <span class="ckj-gauge__sub">Direct USDC</span>
+        <span class="ckj-meter">
+          <span class="ckj-meter__fill ckj-meter__fill--earn"></span>
+        </span>
+      </div>
+
+      <%!-- Mode 04: Private Payments Shielded Vault Pack --%>
+      <div class="ckj-vault" data-tone="pay">
+        <Journey.lit />
+        <div class="ckj-shield" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <circle cx="24" cy="24" r="21" class="ckj-shield__outer" />
+            <circle cx="24" cy="24" r="14" class="ckj-shield__mid" />
+            <path
+              d="M24 14 L32 18 V24.5 C32 29.4 28.6 33.4 24 35 C19.4 33.4 16 29.4 16 24.5 V18 Z"
+              class="ckj-shield__core"
+            />
+          </svg>
+        </div>
+        <div class="ckj-vault__body">
+          <div class="ckj-vault__head">
+            <span class="ckj-label">Private Payments</span>
+            <span class="ckj-vault__status">TLA+ · PQ Guarded</span>
+          </div>
+          <div class="ckj-rails">
+            <span :for={rail <- @payment_rails} class="ckj-rail">{rail}</span>
+          </div>
+          <span class="ckj-meter ckj-meter--pay">
+            <span class="ckj-meter__fill ckj-meter__fill--pay"></span>
+          </span>
+        </div>
+      </div>
+
+      <span class="ckj-key" data-tone="pay">
+        <Regent.Icons.icon name="shield-check" class="icon" />Touch ID
+      </span>
+    </div>
+    """
+  end
+end

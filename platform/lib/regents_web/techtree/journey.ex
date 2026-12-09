@@ -30,15 +30,18 @@ defmodule RegentsWeb.Techtree.Journey do
   end
 
   attr :reading, :map, required: true
+  attr :id, :string, default: "process"
+  attr :title, :string, default: "Process"
+  attr :lede, :string, default: "Every project runs in the same six steps."
 
   @doc "The Process section: six chapters beside the bench."
   def story(assigns) do
     ~H"""
     <Journey.story
-      id="process"
+      id={@id}
       hook="TechtreeJourney"
-      title="Process"
-      lede="Every project runs in the same six steps."
+      title={@title}
+      lede={@lede}
       class="ttj-palette ttj-journey"
     >
       <:chapter index="01" title="Intake">

@@ -10,10 +10,11 @@ import {effect, frame, surface} from "vgpu"
 import type {IslandRenderer} from "../canvas_island"
 import {pageDevice} from "../value_cards/shared_device"
 import {autolaunchJourneyWgsl} from "../autolaunch/journey/shader"
+import {cloakJourneyWgsl} from "../cloak/journey/shader"
 import {keyfleetJourneyWgsl} from "../keyfleet/journey/shader"
 import {patchbayJourneyWgsl} from "../patchbay/journey/shader"
 
-export type JourneyGpuScene = "patchbay" | "autolaunch" | "keyfleet"
+export type JourneyGpuScene = "patchbay" | "autolaunch" | "keyfleet" | "cloak"
 
 export type JourneyGpuPalette = {
   ground: [number, number, number, number]
@@ -34,6 +35,7 @@ const SHADERS: Record<JourneyGpuScene, {source: string; name: string}> = {
   patchbay: {source: patchbayJourneyWgsl, name: "patchbay_journey.wgsl"},
   autolaunch: {source: autolaunchJourneyWgsl, name: "autolaunch_journey.wgsl"},
   keyfleet: {source: keyfleetJourneyWgsl, name: "keyfleet_journey.wgsl"},
+  cloak: {source: cloakJourneyWgsl, name: "cloak_journey.wgsl"},
 }
 
 const EASE = 0.24
