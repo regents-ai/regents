@@ -5,6 +5,7 @@
 // so no key, signature or receipt passes through the page.
 import manifest from "../../priv/tool_manifest.json" with {type: "json"}
 import {Refused, signedTools, type SignedOperation} from "../vendor/regent_agent_access/signed_tools.ts"
+import {resolveModelContext} from "./hooks/webmcp_readiness.ts"
 import {report, visitId} from "./visit_log.ts"
 
 type Json = null | boolean | number | string | Json[] | {[key: string]: Json}
@@ -291,8 +292,8 @@ function tool(entry: Entry, lifetime: AbortSignal): Tool {
 // public read catalog so staking preparation and paired-account writes are not
 // advertised to visitors who cannot sign them.
 export function installPublicTools(documentRoot: Document = document): void {
-  if (!("modelContext" in documentRoot)) return
-  const context = (documentRoot as Document & {modelContext: ModelContext}).modelContext
+  const context = resolveModelContext(documentRoot) as ModelContext | undefined
+  if (!context) return
   const status = (value: string) => { documentRoot.documentElement.dataset.webmcpStatus = value }
   const allEntries = manifest.tools as unknown as Entry[]
   let group: AbortController | undefined

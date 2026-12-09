@@ -565,6 +565,36 @@ test("WebMCP readiness requires a callable registration interface", async () => 
     assert.equal(supportsWebMcp({modelContext}), false)
   }
   assert.equal(supportsWebMcp({modelContext: {registerTool() {}}}), true)
+  assert.equal(
+    supportsWebMcp({
+      modelContext: undefined,
+      defaultView: {navigator: {modelContext: {registerTool() {}}}},
+    }),
+    true,
+  )
+})
+
+test("patchbay_get_thread WebMCP tool accepts both id and thread_id", async () => {
+  const {PRODUCT_TOOLS, runSpec} = await import("./product_webmcp.ts")
+  const spec = PRODUCT_TOOLS.patchbay.find(item => item.name === "patchbay_get_thread")
+  assert.ok(spec)
+  const urls = []
+  const fakeFetch = async url => {
+    urls.push(url)
+    return Response.json({ok: true})
+  }
+  const missing = await runSpec(spec, {}, new AbortController().signal, fakeFetch)
+  assert.equal(missing.ok, false)
+  assert.equal(missing.error.code, "invalid_input")
+
+  const byId = await runSpec(spec, {id: "thr-1"}, new AbortController().signal, fakeFetch)
+  assert.equal(byId.ok, true)
+  const byThreadId = await runSpec(spec, {thread_id: "thr-2"}, new AbortController().signal, fakeFetch)
+  assert.equal(byThreadId.ok, true)
+  assert.deepEqual(urls, [
+    "/api/v1/patchbay/forum/threads/thr-1",
+    "/api/v1/patchbay/forum/threads/thr-2",
+  ])
 })
 
 test("Keyfleet scopes WebMCP tools per route, keeps signed-out catalogs small, and labels pairing up front", async t => {

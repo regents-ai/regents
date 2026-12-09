@@ -3,9 +3,34 @@
 const eventName = "regents:product-tools"
 const tagName = "regents-webmcp-readiness"
 
+export type WebMcpModelContext = {
+  registerTool: (tool: unknown, options: {signal: AbortSignal}) => Promise<void> | void
+}
+
+export function resolveModelContext(doc: Document): WebMcpModelContext | undefined {
+  const docContext = (doc as Document & {modelContext?: {registerTool?: unknown}}).modelContext
+  if (typeof docContext?.registerTool === "function") return docContext as WebMcpModelContext
+
+  const viewNav = (
+    doc.defaultView as (Window & {navigator?: {modelContext?: {registerTool?: unknown}}}) | null
+  )?.navigator?.modelContext
+  if (typeof viewNav?.registerTool === "function") return viewNav as WebMcpModelContext
+
+  if (
+    typeof document !== "undefined" &&
+    doc === document &&
+    typeof navigator !== "undefined"
+  ) {
+    const navContext = (navigator as Navigator & {modelContext?: {registerTool?: unknown}})
+      .modelContext
+    if (typeof navContext?.registerTool === "function") return navContext as WebMcpModelContext
+  }
+
+  return undefined
+}
+
 export function supportsWebMcp(doc: Document): boolean {
-  const context = (doc as Document & {modelContext?: {registerTool?: unknown}}).modelContext
-  return typeof context?.registerTool === "function"
+  return resolveModelContext(doc) !== undefined
 }
 
 export function reportRegistration(doc: Document, message: string): void {

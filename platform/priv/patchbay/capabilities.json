@@ -1,7 +1,8 @@
 {
   "cli": {
     "package": "regents-cli",
-    "release": "1.16.0",
+    "release": "2.0.2",
+    "scope": "patchbay",
     "namespace": "patchbay",
     "source": "c12d8563c46e8b5229e32db76c1a104fb469b7b7",
     "wheel_sha256": "ceb6e1abc197da4517dfcfa6c9fee0681e4d775c0f07a2b9c5562087797a89a2"
@@ -752,7 +753,7 @@
       "conditions": [],
       "person_page": null,
       "switch": null,
-      "cli_release": "1.16.0"
+      "cli_release": "2.0.2"
     },
     {
       "operation": "getOfferCampaign",
@@ -761,7 +762,7 @@
       "conditions": [],
       "person_page": null,
       "switch": null,
-      "cli_release": "1.16.0"
+      "cli_release": "2.0.2"
     }
   ]
 }

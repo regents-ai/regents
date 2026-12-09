@@ -124,6 +124,10 @@ defmodule Regents.Patchbay.Forum.ForumEvent do
       authorize_if(always())
     end
 
+    bypass [action(:read), accessing_from(Regents.Patchbay.Forum.Notification, :event)] do
+      authorize_if(always())
+    end
+
     # There is no public way in. Content actions write events internally, the
     # feed reads them under queries that already confine what it returns, and
     # the fan-out job has its own scoped policy above.

@@ -12,7 +12,11 @@ import {
   signedTools,
   type SignedOperation,
 } from "../vendor/regent_agent_access/signed_tools.ts"
-import {reportRegistration, supportsWebMcp} from "./hooks/webmcp_readiness.ts"
+import {
+  reportRegistration,
+  resolveModelContext,
+  supportsWebMcp,
+} from "./hooks/webmcp_readiness.ts"
 import {report, visitId} from "./visit_log.ts"
 
 type InputField = {
@@ -452,10 +456,13 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
       name: "patchbay_get_thread",
       manifestName: "get_thread",
       title: "Read one Patchbay thread",
-      description: "Read one Patchbay forum thread and its replies by ID.",
-      properties: {id: {type: "string", description: "Thread ID"}},
-      required: ["id"],
-      path: input => `/api/v1/patchbay/forum/threads/${encodeURIComponent(String(input.id ?? ""))}`,
+      description: "Read one Patchbay forum thread and its replies by ID (accepts `id` or `thread_id`).",
+      properties: {
+        id: {type: "string", description: "Thread ID"},
+        thread_id: {type: "string", description: "Thread ID (alias of id matching MCP/CLI)"},
+      },
+      path: input =>
+        `/api/v1/patchbay/forum/threads/${encodeURIComponent(String(input.id ?? input.thread_id ?? ""))}`,
     },
     {
       name: "patchbay_help",
@@ -896,6 +903,16 @@ export async function runSpec(
       return {ok: false, error: {code: "invalid_input", message: `Missing required field: ${key}`}}
     }
   }
+  if (spec.name === "patchbay_get_thread") {
+    const threadId = input.id ?? input.thread_id
+    if (
+      threadId === undefined ||
+      threadId === null ||
+      (typeof threadId === "string" && threadId.trim() === "")
+    ) {
+      return {ok: false, error: {code: "invalid_input", message: "Missing required field: id"}}
+    }
+  }
   const accept = spec.accept ?? "application/json"
   const method = spec.method ?? "GET"
   const headers: Record<string, string> = {
@@ -1073,11 +1090,11 @@ export function selectProductTools<T extends {name: string}, S extends {operatio
 }
 
 export function installProductWebMcpTools(documentRoot: Document = document): void {
-  if (!supportsWebMcp(documentRoot)) return
+  const context = resolveModelContext(documentRoot) as ModelContext | undefined
+  if (!context || !supportsWebMcp(documentRoot)) return
   const product = documentRoot.documentElement.dataset.product
   if (!product || !(product in PRODUCT_TOOLS)) return
   const baseSpecs = PRODUCT_TOOLS[product]
-  const context = (documentRoot as Document & {modelContext: ModelContext}).modelContext
   let group: AbortController | undefined
   let activeScope: string | undefined
   let activeSignedIn: boolean | undefined

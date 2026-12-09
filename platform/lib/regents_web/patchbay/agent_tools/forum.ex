@@ -246,6 +246,11 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
       argument :after_report, :map, allow_nil?: true
 
       run fn %{arguments: args}, context ->
+        before_report = Map.get(args, :before_report)
+        after_report = Map.get(args, :after_report)
+        before_manifest = Map.get(args, :before_manifest)
+        after_manifest = Map.get(args, :after_manifest)
+
         with :ok <- spend(context, :patchbay_stack_checks) do
           before_report = args[:before_report]
           after_report = args[:after_report]
@@ -344,7 +349,7 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
     action :crypto_scoreboard, :map do
       description "Return the live concurrent Post-Math Readiness Scoreboard across Patchbay's agentic commerce catalog and anchor hosts."
 
-      argument :refresh, :boolean, allow_nil?: true
+      argument :refresh, :boolean, allow_nil?: true, default: false
 
       run fn %{arguments: args}, context ->
         refresh? = args[:refresh] == true
@@ -385,8 +390,8 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
         description:
           "Optional keyword filter across fix id, title, applies_when, and tools (omit or pass \"\" to list up to 15 fixes)."
 
-      run fn %{arguments: %{query: query}}, _context ->
-        needle = String.downcase(String.trim(query || ""))
+      run fn %{arguments: args}, _context ->
+        needle = String.downcase(String.trim(Map.get(args, :query) || ""))
 
         fixes =
           KnownFixes.all()
@@ -705,10 +710,10 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
       run fn %{arguments: args}, _context ->
         list =
           Catalog.endpoints(%{
-            "protocol" => args.protocol,
-            "rail" => args.rail,
-            "category" => args.category,
-            "q" => args.q
+            "protocol" => Map.get(args, :protocol, ""),
+            "rail" => Map.get(args, :rail, ""),
+            "category" => Map.get(args, :category, ""),
+            "q" => Map.get(args, :q, "")
           })
 
         {:ok, %{count: length(list), endpoints: list}}
@@ -720,9 +725,9 @@ defmodule RegentsWeb.Patchbay.AgentTools.Forum do
 
       argument :q, :string, allow_nil?: true, default: ""
 
-      run fn %{arguments: %{q: query}}, _context ->
+      run fn %{arguments: args}, _context ->
         list =
-          Playbooks.search(query || "")
+          Playbooks.search(Map.get(args, :q) || "")
           |> Enum.map(&Map.drop(&1, [:raw_markdown]))
 
         {:ok, %{count: length(list), playbooks: list}}

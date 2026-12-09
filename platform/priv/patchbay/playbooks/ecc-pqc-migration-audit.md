@@ -28,7 +28,7 @@ Classical 256-bit ECC (`P-256`, `secp256k1`, `X25519`, `Ed25519`) is not broken 
 
 ## Local Remediation with regents defend
 
-Install `regents-cli >= 1.16.0` (`uv tool install --python 3.14 'regents-cli[browser,mcp]==1.16.0'`) to apply deterministic local fixes in an authorized git repository and emit clean-environment Repair Records (`regents.repair-record.v1`):
+Install `regents-cli >= 2.0.2` (`uv tool install --python 3.14 'regents-cli[browser,mcp]'`) to apply deterministic local fixes in an authorized git repository and emit clean-environment Repair Records (`regents.repair-record.v1`):
 
 - `regents defend recipes --json`: List all available defense recipes and whether each supports `--apply`.
 - `regents defend run --target . --recipe cbom-p0-broken-primitives --file <source-file>`: Scan source code for P0 broken primitives (`MD5`, `SHA-1`, `RC4`, `AES-ECB`, `3DES`, `RSA-1024`) and emit a reproducible Repair Record.
