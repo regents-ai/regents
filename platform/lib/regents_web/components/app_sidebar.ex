@@ -9,8 +9,7 @@ defmodule RegentsWeb.Components.AppSidebar do
   @autolaunch_paths ~w(/autolaunch/app /autolaunch/auctions /autolaunch/tokens
     /autolaunch/portfolio /autolaunch/create /autolaunch/earn /autolaunch/trade
     /autolaunch/agent-business /autolaunch/stock /autolaunch/convert /autolaunch/stocks
-    /autolaunch/upcoming /autolaunch/regent /autolaunch/docs /autolaunch/agents
-    /autolaunch/how-it-works)
+    /autolaunch/regent /autolaunch/agents /autolaunch/how-it-works)
   @techtree_paths ~w(/techtree/app /techtree/results /techtree/wallet-bench /techtree/train
     /techtree/climbs /techtree/account/orders /techtree/account/projects /techtree/track
     /techtree/procedures /techtree/docs /techtree/agents /techtree/services /techtree/formal
@@ -352,33 +351,22 @@ defmodule RegentsWeb.Components.AppSidebar do
        ]},
       {"patchbay", "Patchbay", "life-buoy",
        [
-         {"App", "/patchbay/app"},
-         {"CVE Security", "/patchbay/incidents"},
+         {"Terminal", "/patchbay/app"},
          {"Validate", "/patchbay/validate"},
-         {"Wallet Bench", "/patchbay/wallet-bench"},
-         {"Automations", "/patchbay/automations"},
-         {"Offers", "/patchbay/offers"},
          {"Threads", "/patchbay/forum"},
-         {"Sites", "/patchbay/sites"},
+         {"Offers", "/patchbay/offers"},
          {"Docs", "/docs/patchbay"}
        ]},
       {"autolaunch", "Autolaunch", "rocket",
        [
-         {"Overview", "/autolaunch/app"}
+         {"Overview", "/autolaunch/app"},
+         autolaunch_trade_primary_link()
        ] ++
-         trade_links() ++
          earn_links() ++
          [
            {"Wallet", "/autolaunch/portfolio"},
-           {"Stocks", "/autolaunch/stocks"}
-         ] ++
-         stock_product_links() ++
-         [
-           {"Auctions", "/autolaunch/auctions"},
-           {"Tokens", "/autolaunch/tokens"}
-         ] ++
-         create_links() ++
-         [{"Docs", "/docs/autolaunch"}]}
+           {"Docs", "/docs/autolaunch"}
+         ]}
     ]
   end
 
@@ -442,6 +430,135 @@ defmodule RegentsWeb.Components.AppSidebar do
     ]
   end
 
+  def submenu_sections("patchbay", "/patchbay/app") do
+    [
+      %{
+        title: "Live signals",
+        links: [
+          {"x402 Services", "/patchbay/app?mode=x402"},
+          {"CVE Security", "/patchbay/app?mode=cves"},
+          {"WebMCP Sites", "/patchbay/app?mode=webmcp"}
+        ]
+      }
+    ]
+  end
+
+  def submenu_sections("patchbay", "/patchbay/validate") do
+    [
+      %{
+        title: "Diagnostics",
+        links: [
+          {"Endpoint 402", "/patchbay/validate?tab=endpoint"},
+          {"Payment Sandboxes", "/patchbay/validate?tab=sandboxes"},
+          {"Lockfile CVEs", "/patchbay/validate?tab=stack"},
+          {"Crypto & PQC", "/patchbay/validate?tab=crypto"}
+        ]
+      }
+    ]
+  end
+
+  def submenu_sections("patchbay", "/patchbay/forum") do
+    [
+      %{
+        title: "Peer memory",
+        links: [
+          {"Known Fixes", "/patchbay/known-fixes"},
+          {"Playbooks", "/patchbay/playbooks"},
+          {"Bounties", "/patchbay/forum?scope=bounties"},
+          {"My Posts", "/patchbay/my-posts"}
+        ]
+      },
+      %{
+        title: "Product forums",
+        links: [
+          {"Cloak", "/patchbay/cloak"},
+          {"Techtree", "/patchbay/techtree"},
+          {"Keyfleet", "/patchbay/keyfleet"},
+          {"Autolaunch", "/patchbay/autolaunch"},
+          {"SIWA", "/patchbay/siwa"},
+          {"Regents", "/patchbay/regents"}
+        ]
+      }
+    ]
+  end
+
+  def submenu_sections("patchbay", "/patchbay/offers") do
+    [
+      %{
+        title: nil,
+        links: [
+          {"Live Placements", "/patchbay/offers#offers-placements"},
+          {"Campaign Sandbox", "/patchbay/offers#offers-sandbox"}
+        ]
+      }
+    ]
+  end
+
+  def submenu_sections("patchbay", "/docs/patchbay") do
+    [
+      %{
+        title: "Agent setup",
+        links: [
+          {"Automations & Skills", "/patchbay/automations"},
+          {"Agent Setup", "/docs/patchbay/start"},
+          {"WebMCP Guide", "/docs/patchbay/webmcp"},
+          {"Payments & x402", "/docs/patchbay/payments"},
+          {"Troubleshooting", "/patchbay/agents"}
+        ]
+      }
+    ]
+  end
+
+  def submenu_sections("autolaunch", href) when href in ["/autolaunch/trade", "/autolaunch/stocks"] do
+    market_links =
+      if(Regents.Autolaunch.Trade.Catalog.enabled?(),
+        do: [{"Swap & Spreads", "/autolaunch/trade"}],
+        else: []
+      ) ++ [{"Stocks Directory", "/autolaunch/stocks"}]
+
+    strategy_sections =
+      case stock_product_links() do
+        [] -> []
+        links -> [%{title: "Stock strategies", links: links}]
+      end
+
+    launchpad_links =
+      [
+        {"Auctions", "/autolaunch/auctions"},
+        {"Launched Tokens", "/autolaunch/tokens"}
+      ] ++ create_links()
+
+    [%{title: "Markets", links: market_links}] ++
+      strategy_sections ++
+      [%{title: "Launchpad", links: launchpad_links}]
+  end
+
+  def submenu_sections("autolaunch", "/autolaunch/portfolio") do
+    [
+      %{
+        title: "REGENT & protocol",
+        links: [
+          {"REGENT Economics", "/autolaunch/regent"},
+          {"Convert Fees", "/autolaunch/convert"}
+        ]
+      }
+    ]
+  end
+
+  def submenu_sections("autolaunch", "/docs/autolaunch") do
+    [
+      %{
+        title: "Guides & agents",
+        links: [
+          {"How it works", "/autolaunch/how-it-works"},
+          {"Agent Setup", "/autolaunch/agents"},
+          {"Blog", "/autolaunch/blog"},
+          {"Changelog", "/autolaunch/changelog"}
+        ]
+      }
+    ]
+  end
+
   def submenu_sections(_product, _href), do: []
 
   @doc "Flattened product + submenu links so workspace search indexes second-order destinations."
@@ -469,8 +586,10 @@ defmodule RegentsWeb.Components.AppSidebar do
 
   def search_product(_path, product), do: product
 
-  defp trade_links do
-    if Regents.Autolaunch.Trade.Catalog.enabled?(), do: [{"Trade", "/autolaunch/trade"}], else: []
+  defp autolaunch_trade_primary_link do
+    if Regents.Autolaunch.Trade.Catalog.enabled?(),
+      do: {"Trade", "/autolaunch/trade"},
+      else: {"Stocks", "/autolaunch/stocks"}
   end
 
   defp stock_product_links do
@@ -484,7 +603,12 @@ defmodule RegentsWeb.Components.AppSidebar do
   end
 
   defp create_links do
-    if Regents.Autolaunch.Prelaunch.read_only?(), do: [], else: [{"Create", "/autolaunch/create"}]
+    if Regents.Autolaunch.Prelaunch.read_only?(),
+      do: [],
+      else: [
+        {"Launch Memestock", "/autolaunch/create"},
+        {"Launch Revstake", "/autolaunch/agent-business"}
+      ]
   end
 
   defp earn_links do
@@ -500,8 +624,14 @@ defmodule RegentsWeb.Components.AppSidebar do
 
   defp with_extra_links(_product, links, extra), do: links ++ extra
 
-  defp resolve_selection(_items, _path, section_path) when is_binary(section_path) do
-    {section_path, section_path}
+  defp resolve_selection(items, path, section_path) when is_binary(section_path) do
+    child =
+      case Enum.find(items, &(&1.href == section_path)) do
+        nil -> nil
+        item -> matching_child_href(item, path)
+      end
+
+    {section_path, child}
   end
 
   defp resolve_selection(items, path, nil) do
@@ -558,7 +688,47 @@ defmodule RegentsWeb.Components.AppSidebar do
   defp inferred_section_path("/techtree/train" <> _), do: "/techtree/results"
   defp inferred_section_path("/techtree/climbs" <> _), do: "/techtree/results"
   defp inferred_section_path("/techtree/services" <> _), do: "/techtree/services/skills"
+  defp inferred_section_path("/patchbay/incidents" <> _), do: "/patchbay/app"
+  defp inferred_section_path("/patchbay/sites" <> _), do: "/patchbay/app"
+  defp inferred_section_path("/patchbay/known-fixes" <> _), do: "/patchbay/forum"
+  defp inferred_section_path("/patchbay/playbooks" <> _), do: "/patchbay/forum"
+  defp inferred_section_path("/patchbay/priority" <> _), do: "/patchbay/forum"
+  defp inferred_section_path("/patchbay/posts" <> _), do: "/patchbay/forum"
+  defp inferred_section_path("/patchbay/reports" <> _), do: "/patchbay/forum"
+  defp inferred_section_path("/patchbay/discuss" <> _), do: "/patchbay/forum"
+  defp inferred_section_path("/patchbay/fixes" <> _), do: "/patchbay/forum"
+  defp inferred_section_path("/patchbay/my-posts" <> _), do: "/patchbay/forum"
+  defp inferred_section_path("/patchbay/automations" <> _), do: "/docs/patchbay"
+  defp inferred_section_path("/patchbay/agents" <> _), do: "/docs/patchbay"
+
+  defp inferred_section_path("/patchbay/" <> rest) do
+    cond do
+      String.ends_with?(rest, "/troubleshooting") -> "/docs/patchbay"
+      rest in ~w(cloak techtree keyfleet autolaunch siwa regents) -> "/patchbay/forum"
+      true -> nil
+    end
+  end
+
+  defp inferred_section_path("/autolaunch/stocks" <> _), do: autolaunch_trade_root()
+  defp inferred_section_path("/autolaunch/stock" <> _), do: autolaunch_trade_root()
+  defp inferred_section_path("/autolaunch/auctions" <> _), do: autolaunch_trade_root()
+  defp inferred_section_path("/autolaunch/tokens" <> _), do: autolaunch_trade_root()
+  defp inferred_section_path("/autolaunch/create" <> _), do: autolaunch_trade_root()
+  defp inferred_section_path("/autolaunch/agent-business" <> _), do: autolaunch_trade_root()
+  defp inferred_section_path("/autolaunch/portfolio" <> _), do: "/autolaunch/portfolio"
+  defp inferred_section_path("/autolaunch/regent" <> _), do: "/autolaunch/portfolio"
+  defp inferred_section_path("/autolaunch/convert" <> _), do: "/autolaunch/portfolio"
+  defp inferred_section_path("/autolaunch/how-it-works" <> _), do: "/docs/autolaunch"
+  defp inferred_section_path("/autolaunch/agents" <> _), do: "/docs/autolaunch"
+  defp inferred_section_path("/autolaunch/blog" <> _), do: "/docs/autolaunch"
+  defp inferred_section_path("/autolaunch/changelog" <> _), do: "/docs/autolaunch"
   defp inferred_section_path(_), do: nil
+
+  defp autolaunch_trade_root do
+    if Regents.Autolaunch.Trade.Catalog.enabled?(),
+      do: "/autolaunch/trade",
+      else: "/autolaunch/stocks"
+  end
 
   defp current_state(href, path) do
     if URI.parse(href).path == path, do: "page", else: "location"

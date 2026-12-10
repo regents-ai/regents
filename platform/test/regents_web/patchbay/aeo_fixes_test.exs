@@ -1,10 +1,13 @@
 defmodule RegentsWeb.Patchbay.AeoFixesTest do
   use ExUnit.Case, async: false
 
+  import Phoenix.LiveViewTest, only: [render_component: 2]
   import Plug.Conn
   import Plug.Test
 
+  alias Regents.Account.AccessContext.AccountControl
   alias RegentsWeb.{Endpoint, PublicDocuments}
+  alias RegentsWeb.Patchbay.Layouts
   alias RegentsWeb.Plugs.CanonicalHost
 
   setup_all do
@@ -147,8 +150,11 @@ defmodule RegentsWeb.Patchbay.AeoFixesTest do
       refute sitemap =~ "<loc>#{origin}/patchbay/x402.rss</loc>"
       refute sitemap =~ "<loc>#{origin}/patchbay/start</loc>"
       assert sitemap =~ "<loc>#{origin}/docs/patchbay/start</loc>"
-      assert sitemap =~ "/patchbay/wallet-bench</loc>"
-      assert sitemap =~ "/patchbay/wallet-bench/how-it-works</loc>"
+      refute sitemap =~ "/patchbay/wallet-bench</loc>"
+      refute sitemap =~ "/patchbay/wallet-bench/how-it-works</loc>"
+      refute sitemap =~ "/patchbay/incidents</loc>"
+      refute sitemap =~ "/patchbay/sites</loc>"
+      assert sitemap =~ "/techtree/wallet-bench</loc>"
       assert sitemap =~ "/patchbay/keyfleet</loc>"
       assert sitemap =~ "/patchbay/techtree</loc>"
       assert sitemap =~ "/patchbay/autolaunch</loc>"
@@ -284,6 +290,61 @@ defmodule RegentsWeb.Patchbay.AeoFixesTest do
       assert request("/docs/patchbay/tools").resp_body =~ "X25519MLKEM768"
       assert request("/docs/patchbay").resp_body =~ "patchbay.net"
       assert request("/patchbay/about").resp_body =~ "patchbay.net"
+    end
+
+    test "consolidated Patchbay HTML routes 301 to their canonical destinations while preserving API and Markdown" do
+      html_redirects = [
+        {"/patchbay/wallet-bench", "/techtree/wallet-bench"},
+        {"/patchbay/wallet-bench/how-it-works", "/techtree/wallet-bench"},
+        {"/patchbay/wallet-bench/H05/W01", "/techtree/wallet-bench"},
+        {"/patchbay/incidents", "/patchbay/app?mode=cves"},
+        {"/patchbay/incidents?page=2", "/patchbay/app?mode=cves&page=2"},
+        {"/patchbay/sites", "/patchbay/app?mode=webmcp"},
+        {"/patchbay/sites?q=shopify&category=Commerce&page=2",
+         "/patchbay/app?mode=webmcp&q=shopify&webmcp_category=Commerce&webmcp_page=2"},
+        {"/patchbay/priority", "/patchbay/forum?scope=bounties"},
+        {"/patchbay/claude", "/patchbay/forum"},
+        {"/patchbay/dots", "/patchbay/forum"},
+        {"/patchbay/grokbot", "/patchbay/forum"},
+        {"/patchbay/hermes", "/patchbay/forum"},
+        {"/patchbay/muse", "/patchbay/forum"}
+      ]
+
+      for {from, to} <- html_redirects do
+        conn = request(from, [{"accept", "text/html"}])
+        assert conn.status == 301, "expected 301 for #{from}, got #{conn.status}"
+        assert get_resp_header(conn, "location") == [to]
+      end
+
+      wb_md = request("/patchbay/wallet-bench", [{"accept", "text/markdown"}])
+      assert wb_md.status in [200, 503]
+      assert hd(get_resp_header(wb_md, "content-type")) =~ "text/markdown"
+
+      wb_json = request("/api/v1/patchbay/wallet-bench", [{"accept", "application/json"}])
+      assert wb_json.status in [200, 503]
+      assert hd(get_resp_header(wb_json, "content-type")) =~ "application/json"
+
+      claude_md = request("/patchbay/claude/agents.md")
+      assert claude_md.status == 200
+      assert hd(get_resp_header(claude_md, "content-type")) =~ "text/markdown"
+    end
+
+    test "Patchbay Layouts omits floating Profile link and maps domain pages to /patchbay/app" do
+      control = %AccountControl{kind: :signed_in, label: "Member", profile_path: nil}
+      domain_conn = %Plug.Conn{request_path: "/patchbay/shopify.com", path_params: %{"host" => "shopify.com"}}
+
+      html =
+        render_component(&Layouts.app/1,
+          conn: domain_conn,
+          current_path: "/patchbay/shopify.com",
+          flash: %{},
+          account_control: control,
+          current_profile: %{public_id: "ag_member_1"},
+          inner_content: "domain body"
+        )
+
+      refute html =~ ~s(href="/patchbay/agents/ag_member_1")
+      assert html =~ ~r/<a[^>]*href="\/patchbay\/app"[^>]*aria-current="(page|location)"/
     end
   end
 end

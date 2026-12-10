@@ -34,7 +34,8 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
 
     case socket.assigns.directory do
       :unavailable ->
-        {:ok, assign(socket, retry: ~p"/patchbay/sites?#{filters}"), layout: false}
+        {:ok, assign(socket, retry: ~p"/patchbay/app?#{Map.put(filters, "mode", "webmcp")}"),
+         layout: false}
 
       page ->
         {:ok,
@@ -169,12 +170,13 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
 
       <form
         id="directory-search-form"
-        action={~p"/patchbay/sites"}
+        action={~p"/patchbay/app"}
         method="get"
         class="pb-directory-search"
         role="search"
         phx-hook=".DirectorySearch"
       >
+        <input type="hidden" name="mode" value="webmcp" />
         <label class="pb-directory-search-field">
           <span class="visually-hidden">Search sites</span>
           <input type="search" name="q" value={@page.q} maxlength="100" placeholder="Search websites" />
@@ -397,7 +399,7 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
           >
             <span class="rg-button__label">Search forum for “{@page.q}”</span>
           </a>
-          <a class="rg-button rg-button--secondary" href={~p"/patchbay/sites"}>
+          <a class="rg-button rg-button--secondary" href={~p"/patchbay/app?#{[mode: "webmcp"]}"}>
             <span class="rg-button__label">All sites</span>
           </a>
         </:action>

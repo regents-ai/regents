@@ -1570,7 +1570,13 @@ defmodule RegentsWeb.MarketingProductLive do
   end
 
   def render(%{product: :autolaunch} = assigns) do
-    assigns = assign(assigns, :earn_enabled?, Regents.Autolaunch.Earn.Catalog.enabled?())
+    assigns =
+      assign(assigns,
+        earn_enabled?: Regents.Autolaunch.Earn.Catalog.enabled?(),
+        covered_calls_enabled?: Regents.Autolaunch.CoveredCalls.Deployment.enabled?(),
+        exposure_enabled?: Regents.Autolaunch.Exposure.Deployment.enabled?(),
+        principles: RegentsWeb.Autolaunch.Components.HomeProducts.principles()
+      )
 
     ~H"""
     <div id="marketing-autolaunch" data-marketing-page phx-hook="MarketingPage">
@@ -1579,13 +1585,13 @@ defmodule RegentsWeb.MarketingProductLive do
 
       <Marketing.bar
         current="autolaunch"
-        cta_label="Browse stocks"
-        cta_href="/autolaunch/stocks"
+        cta_label="Open Autolaunch"
+        cta_href="/autolaunch/app"
         cta_brand
       />
       <Marketing.sheet
-        cta_label="Browse stocks"
-        cta_href="/autolaunch/stocks"
+        cta_label="Open Autolaunch"
+        cta_href="/autolaunch/app"
         cta_brand
       />
 
@@ -1599,14 +1605,10 @@ defmodule RegentsWeb.MarketingProductLive do
               Autolaunch
             </a>
             <ul class="subbar__links">
-              <li><a href="/autolaunch/stocks">Stocks</a></li>
-              <li :if={@earn_enabled?}><a href="/autolaunch/earn">Earn</a></li>
-              <li><a href="/autolaunch/auctions">Auctions</a></li>
-              <li><a href="/autolaunch/trade">Trade</a></li>
-              <li><a href="/autolaunch/stock/covered-call">Covered Calls</a></li>
-              <li><a href="/autolaunch/stock/isolated-afters">After-Hours</a></li>
-              <li><a href="/autolaunch/tokens">Tokens</a></li>
               <li><a href="/autolaunch/app">App</a></li>
+              <li><a href="/autolaunch/trade">Trade</a></li>
+              <li :if={@earn_enabled?}><a href="/autolaunch/earn">Earn</a></li>
+              <li><a href="/autolaunch/portfolio">Wallet</a></li>
               <li><a href="/docs/autolaunch">Docs</a></li>
               <li>
                 <a
@@ -1630,10 +1632,17 @@ defmodule RegentsWeb.MarketingProductLive do
               <h1 class="phero__title" id="autolaunch-title">Autolaunch</h1>
               <div class="phero__panel">
                 <p class="phero__lead">
-                  Explore tokenized US stocks and token auctions.
+                  Base DeFi swaps, lending yields, zero-login Wallet X-Ray, tokenized US stocks, and fair-price token auctions.
                 </p>
                 <div class="actions" id="autolaunch-hero-actions">
-                  <Marketing.cta_button label="Browse stocks" href="/autolaunch/stocks" brand />
+                  <Marketing.cta_button label="Open Autolaunch" href="/autolaunch/app" brand />
+                  <a class="btn btn--secondary" href="/autolaunch/trade">
+                    Trade on Base
+                    <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
+                      <path class="btn__shaft" d="M3 8h10" />
+                      <path class="btn__head" d="m7 4 4 4-4 4" />
+                    </svg>
+                  </a>
                   <a :if={@earn_enabled?} class="btn btn--secondary" href="/autolaunch/earn">
                     Compare yield
                     <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
@@ -1641,8 +1650,8 @@ defmodule RegentsWeb.MarketingProductLive do
                       <path class="btn__head" d="m7 4 4 4-4 4" />
                     </svg>
                   </a>
-                  <a class="btn btn--secondary" href="/autolaunch/auctions">
-                    Browse auctions
+                  <a class="btn btn--secondary" href="/autolaunch/portfolio">
+                    Wallet X-Ray
                     <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
                       <path class="btn__shaft" d="M3 8h10" />
                       <path class="btn__head" d="m7 4 4 4-4 4" />
@@ -1668,140 +1677,31 @@ defmodule RegentsWeb.MarketingProductLive do
               <h2 class="shead__title" id="highlights-title">Highlights</h2>
             </div>
             <ul id="autolaunch-highlights-deck" class="highlights" phx-hook="TelemetryDeck">
-              <li class="highlight" data-tcard data-card-tone="1" data-card-interactive>
+              <li
+                :for={card <- @principles}
+                class="highlight"
+                data-tcard
+                data-card-tone={card.tone}
+                data-card-interactive
+              >
                 <img
                   class="highlight__picture"
-                  src="/images/marketing/autolaunch/clearing.webp"
+                  src={"/images/marketing/autolaunch/#{card.slug}.webp"}
                   alt=""
                   width="600"
                   height="600"
                   loading="lazy"
                 />
                 <div class="highlight__head">
-                  <span class="label">Fair price</span>
-                  <TelemetryCard.glyph kind={:bars} />
+                  <span class="label">{card.name}</span>
+                  <TelemetryCard.glyph kind={card.glyph} />
                 </div>
                 <div class="highlight__words">
-                  <h3 class="highlight__title">One price for every bidder.</h3>
-                  <p class="highlight__line">
-                    Bids above the clearing price all pay that price, not their own limit.
-                  </p>
+                  <h3 class="highlight__title">{card.headline}</h3>
+                  <p class="highlight__line">{card.line}</p>
                 </div>
-                <a class="go" href="/autolaunch/how-it-works#how-it-works-auction">
-                  Read rules <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
-                </a>
-              </li>
-              <li class="highlight" data-tcard data-card-tone="4" data-card-interactive>
-                <img
-                  class="highlight__picture"
-                  src="/images/marketing/autolaunch/vault.webp"
-                  alt=""
-                  width="600"
-                  height="600"
-                  loading="lazy"
-                />
-                <div class="highlight__head">
-                  <span class="label">Locked liquidity</span>
-                  <TelemetryCard.glyph kind={:matrix} />
-                </div>
-                <div class="highlight__words">
-                  <h3 class="highlight__title">Liquidity no one can pull.</h3>
-                  <p class="highlight__line">
-                    It sits in a contract that can only collect trading fees.
-                  </p>
-                </div>
-                <a class="go" href="/autolaunch/how-it-works#how-it-works-fees">
-                  See fees <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
-                </a>
-              </li>
-              <li class="highlight" data-tcard data-card-tone="2" data-card-interactive>
-                <img
-                  class="highlight__picture"
-                  src="/images/marketing/autolaunch/address.webp"
-                  alt=""
-                  width="600"
-                  height="600"
-                  loading="lazy"
-                />
-                <div class="highlight__head">
-                  <span class="label">Stock tokens</span>
-                  <TelemetryCard.glyph kind={:orbit} />
-                </div>
-                <div class="highlight__words">
-                  <h3 class="highlight__title">Every stock named exactly.</h3>
-                  <p class="highlight__line">
-                    Each stock shows its issuer and chain, and its exact address before you sign.
-                  </p>
-                </div>
-                <a class="go" href="/autolaunch/stocks">
-                  See stocks <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
-                </a>
-              </li>
-              <li class="highlight" data-tcard data-card-tone="3" data-card-interactive>
-                <img
-                  class="highlight__picture"
-                  src="/images/marketing/autolaunch/signature.webp"
-                  alt=""
-                  width="600"
-                  height="600"
-                  loading="lazy"
-                />
-                <div class="highlight__head">
-                  <span class="label">Your wallet</span>
-                  <TelemetryCard.glyph kind={:triad} />
-                </div>
-                <div class="highlight__words">
-                  <h3 class="highlight__title">Your wallet signs everything.</h3>
-                  <p class="highlight__line">Autolaunch never holds your keys or your money.</p>
-                </div>
-                <a class="go" href="/autolaunch/portfolio">
-                  See portfolio <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
-                </a>
-              </li>
-              <li class="highlight" data-tcard data-card-tone="5" data-card-interactive>
-                <img
-                  class="highlight__picture"
-                  src="/images/marketing/autolaunch/handoff.webp"
-                  alt=""
-                  width="600"
-                  height="600"
-                  loading="lazy"
-                />
-                <div class="highlight__head">
-                  <span class="label">Agents</span>
-                  <TelemetryCard.glyph kind={:matrix} />
-                </div>
-                <div class="highlight__words">
-                  <h3 class="highlight__title">Agents prepare, you sign.</h3>
-                  <p class="highlight__line">
-                    A paired agent can fill in your launch for you to check and sign.
-                  </p>
-                </div>
-                <a class="go" href="/account/agents">
-                  Pair agent <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
-                </a>
-              </li>
-              <li class="highlight" data-tcard data-card-tone="6" data-card-interactive>
-                <img
-                  class="highlight__picture"
-                  src="/images/marketing/autolaunch/blocks.webp"
-                  alt=""
-                  width="600"
-                  height="600"
-                  loading="lazy"
-                />
-                <div class="highlight__head">
-                  <span class="label">Onchain</span>
-                  <TelemetryCard.glyph kind={:bars} />
-                </div>
-                <div class="highlight__words">
-                  <h3 class="highlight__title">Figures from the chain.</h3>
-                  <p class="highlight__line">
-                    Auction prices, bids and amounts raised come from the auction contracts.
-                  </p>
-                </div>
-                <a class="go" href="/autolaunch/auctions">
-                  See auctions <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
+                <a class="go" href={card.href}>
+                  {card.action} <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
             </ul>
@@ -1915,6 +1815,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 </div>
               </li>
               <li
+                :if={@covered_calls_enabled?}
                 class="launch"
                 data-surface="covered-calls"
                 data-tcard
@@ -1980,6 +1881,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 </div>
               </li>
               <li
+                :if={@exposure_enabled?}
                 class="launch"
                 data-surface="isolated-afters"
                 data-tcard
@@ -2141,7 +2043,7 @@ defmodule RegentsWeb.MarketingProductLive do
             <div class="band__panel">
               <h2 class="band__line" id="band-title">Explore Autolaunch</h2>
               <div class="actions">
-                <Marketing.cta_button label="Browse stocks" href="/autolaunch/stocks" brand />
+                <Marketing.cta_button label="Open Autolaunch" href="/autolaunch/app" brand />
                 <a class="btn btn--secondary" href="/autolaunch/how-it-works">
                   How it works
                   <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">

@@ -89,6 +89,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
      |> assign(PublicDocuments.page("/autolaunch/trade"))
      |> assign(pair_from_params(params, chains))
      |> assign(
+       active_tab: normalize_tab(params["tab"]),
        chains: chains,
        wallet: nil,
        balances: @empty_balances,
@@ -125,10 +126,21 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
 
     {:noreply,
      socket
-     |> assign(spread_symbol: ticker, picker: nil)
+     |> assign(active_tab: normalize_tab(params["tab"]), spread_symbol: ticker, picker: nil)
      |> assign_metadata(pair, params)
      |> apply_pair(pair)
      |> schedule_refresh()}
+  end
+
+  def handle_event("switch_tab", %{"tab" => tab}, s) do
+    target = normalize_tab(tab)
+
+    if connected?(s) do
+      params = trade_query_params(s.assigns, target)
+      {:noreply, push_patch(s, to: "/autolaunch/trade?" <> URI.encode_query(params))}
+    else
+      {:noreply, assign(s, active_tab: target)}
+    end
   end
 
   def handle_event("select_chain", %{"chain" => req}, s) do
@@ -729,6 +741,22 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         else: Enum.sort([{bps, Rpc.format_units(bps, 2) <> "%"} | @slippage_options])
       )
 
+  defp normalize_tab("spreads"), do: :spreads
+  defp normalize_tab("automations"), do: :automations
+  defp normalize_tab(_), do: :swap
+
+  defp trade_query_params(a, tab) do
+    params = %{
+      "chain" => Atom.to_string(a.chain),
+      "sell" => asset_param(a.sell_asset),
+      "buy" => asset_param(a.buy_asset),
+      "amount" => normalized_amount(a.amount, a.sell_asset.decimals),
+      "slippage" => Integer.to_string(a.slippage_bps)
+    }
+
+    if tab == :swap, do: params, else: Map.put(params, "tab", Atom.to_string(tab))
+  end
+
   def render(assigns) do
     wallet_c = %{
       module: WalletPanel,
@@ -745,13 +773,14 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
 
     assigns =
       assign(assigns,
+        active_tab: assigns[:active_tab] || :swap,
         stable_symbol: @stable[assigns.chain],
         slippage_options: slippage_options(assigns.slippage_bps),
         wallet_c: wallet_c
       )
 
     ~H"""
-    <article class="trade">
+    <article id="trade-workspace" class="trade" phx-hook=".TradeHashTabs">
       <SwapForm.toast :if={@done} id="trade-done" title={@done.title} lines={[@done.line]} />
       <header class="trade__header">
         <div class="trade__intro">
@@ -768,19 +797,47 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           label="Refresh live quotes"
         />
       </header>
-      <div class="trade__chains" role="group" aria-label="Network">
+      <div id="trade-tabs" class="autolaunch-tabs" role="tablist" aria-label="Trade views">
         <button
-          :for={c <- @chains}
+          :for={
+            {key, label} <- [
+              {:swap, "Swap"},
+              {:spreads, "Spreads & Planner"},
+              {:automations, "Automations & MCP"}
+            ]
+          }
           type="button"
-          class="trade__pill"
-          aria-pressed={to_string(@chain == c)}
-          phx-click="select_chain"
-          phx-value-chain={Atom.to_string(c)}
+          role="tab"
+          id={"trade-tab-#{key}"}
+          data-trade-tab={key}
+          aria-selected={to_string(@active_tab == key)}
+          aria-controls={"trade-panel-#{key}"}
+          phx-click="switch_tab"
+          phx-value-tab={key}
         >
-          {Catalog.chain_name(c)}
+          {label}
         </button>
       </div>
-      <section class="trade__grid">
+      <div
+        :if={@active_tab == :swap}
+        id="trade-panel-swap"
+        class="autolaunch-tab-panel"
+        role="tabpanel"
+        aria-labelledby="trade-tab-swap"
+      >
+        <div class="trade__chains" role="group" aria-label="Network">
+          <button
+            :for={c <- @chains}
+            type="button"
+            class="trade__pill"
+            aria-pressed={to_string(@chain == c)}
+            phx-click="select_chain"
+            phx-value-chain={Atom.to_string(c)}
+          >
+            {Catalog.chain_name(c)}
+          </button>
+        </div>
+        <section class="trade__grid">
         <div class="trade__card">
           <nav class="trade__popular" aria-label="Popular pairs">
             <span class="trade__label">Popular pairs</span>
@@ -1023,37 +1080,79 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
             </div>
           </section>
         </div>
-      </section>
-      <.research
-        spread_symbol={@spread_symbol}
-        scan={@scan}
-        last_scan={@last_scan}
-        chains={@chains}
-        plan={@plan}
-        strategy_inputs={@strategy_inputs}
-      />
-      <section id="automations" class="trade__agent" aria-label="Recurring agent reads">
-        <h2>Automations</h2>
-        <ul>
-          <li :for={i <- @automations}>
-            <a href={i.bundle_url}>{i.title}</a> · <code>{i.cron}</code> UTC
-          </li>
-        </ul>
-        <p>
-          Subscribe via <a href="/autolaunch/feed.xml">RSS</a>
-          or <a href="/api/v1/autolaunch/feed.json">JSON Feed</a>.
-        </p>
-      </section>
-      <section class="trade__agent" aria-label="Agent and CLI access">
-        <h2>Automate via MCP, WebMCP, or CLI</h2>
-        <p>
-          Every quote and non-custodial Builder-Code step on this page is exposed identically via <code>autolaunch_trade_assets</code>, <code>autolaunch_trade_quote</code>, and
-          <code>autolaunch_trade_prepare</code>
-          on <code>/mcp/autolaunch</code>
-          and browser WebMCP.
-        </p>
-        <pre><code>regents call autolaunch_trade_quote --scope autolaunch -a chain={@chain} -a sell={@sell} -a buy={@buy} -a amount={@amount} -a slippage_bps={@slippage_bps} --json</code></pre>
-      </section>
+        </section>
+      </div>
+      <div
+        :if={@active_tab == :spreads}
+        id="trade-panel-spreads"
+        class="autolaunch-tab-panel"
+        role="tabpanel"
+        aria-labelledby="trade-tab-spreads"
+      >
+        <.research
+          spread_symbol={@spread_symbol}
+          scan={@scan}
+          last_scan={@last_scan}
+          chains={@chains}
+          plan={@plan}
+          strategy_inputs={@strategy_inputs}
+        />
+      </div>
+      <div
+        :if={@active_tab == :automations}
+        id="trade-panel-automations"
+        class="autolaunch-tab-panel"
+        role="tabpanel"
+        aria-labelledby="trade-tab-automations"
+      >
+        <section id="automations" class="trade__agent" aria-label="Recurring agent reads">
+          <h2>Automations</h2>
+          <ul>
+            <li :for={i <- @automations}>
+              <a href={i.bundle_url}>{i.title}</a> · <code>{i.cron}</code> UTC
+            </li>
+          </ul>
+          <p>
+            Subscribe via <a href="/autolaunch/feed.xml">RSS</a>
+            or <a href="/api/v1/autolaunch/feed.json">JSON Feed</a>.
+          </p>
+        </section>
+        <section class="trade__agent" aria-label="Agent and CLI access">
+          <h2>Automate via MCP, WebMCP, or CLI</h2>
+          <p>
+            Every quote and non-custodial Builder-Code step on this page is exposed identically via <code>autolaunch_trade_assets</code>, <code>autolaunch_trade_quote</code>, and
+            <code>autolaunch_trade_prepare</code>
+            on <code>/mcp/autolaunch</code>
+            and browser WebMCP.
+          </p>
+          <pre><code>regents call autolaunch_trade_quote --scope autolaunch -a chain={@chain} -a sell={@sell} -a buy={@buy} -a amount={@amount} -a slippage_bps={@slippage_bps} --json</code></pre>
+        </section>
+      </div>
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".TradeHashTabs">
+        export default {
+          mounted() {
+            this.syncHash = () => {
+              const hash = (window.location.hash || "").slice(1)
+              const tabMap = { spreads: "spreads", strategy: "spreads", automations: "automations" }
+              const target = tabMap[hash]
+              if (!target) return
+              const btn = this.el.querySelector(`button[data-trade-tab="${target}"]`)
+              if (btn && btn.getAttribute("aria-selected") !== "true") {
+                this.pushEvent("switch_tab", { tab: target }, () => {
+                  requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView())
+                })
+              } else {
+                document.getElementById(hash)?.scrollIntoView()
+              }
+            }
+            this.syncHash()
+            window.addEventListener("hashchange", this.syncHash)
+          },
+          destroyed() {
+            window.removeEventListener("hashchange", this.syncHash)
+          }
+        }
+      </script>
     </article>
     """
   end

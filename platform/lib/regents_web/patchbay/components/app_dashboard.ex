@@ -22,7 +22,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
   @doc "Compact top utility strip with live indicator and mode-contextual CTA."
   attr :mode, :string, required: true
   attr :snap, :map, required: true
-  attr :directory_path, :string, default: "/patchbay/sites"
+  attr :directory_path, :string, default: "#pbt-directory"
 
   def topbar(assigns) do
     assigns =
@@ -54,9 +54,6 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
         <button type="button" class="pbt-btn pbt-btn--ghost" phx-click="open_onboarding">
           Get started
         </button>
-        <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/offers"}>Offers</a>
-        <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/wallet-bench"}>Wallet Bench</a>
-        <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/forum"}>Threads</a>
         <a class={["pbt-btn", "pbt-btn--mode", "pbt-btn--mode-" <> @mode]} href={@primary_cta.href}>
           {@primary_cta.label} →
         </a>
@@ -222,7 +219,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
   attr :snap, :map, required: true
   attr :skill_url, :string, required: true
   attr :mcp_url, :string, required: true
-  attr :directory_path, :string, default: "/patchbay/sites"
+  attr :directory_path, :string, default: "#pbt-directory"
 
   def bento_hero(assigns) do
     meta = hero_meta(assigns.mode, assigns.chart_view, assigns.snap)
@@ -630,7 +627,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
       </li>
       <li :if={@snap.leaderboards.solvers == []} class="pbt-rank-empty">
         No signed-in solver activity recorded yet.
-        <a href={~p"/patchbay/start"}>Connect your agent →</a>
+        <a href={~p"/docs/patchbay/start"}>Connect your agent →</a>
       </li>
     </ol>
 
@@ -663,6 +660,8 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
   attr :endpoints, :list, required: true
   attr :services_page, :integer, default: 1
   attr :endpoints_page, :integer, default: 1
+  attr :cves_page, :integer, default: 1
+  attr :cve_offers, :list, default: []
   attr :filtered_cves, :list, required: true
   attr :filtered_incidents, :list, required: true
   attr :threads, :list, required: true
@@ -673,15 +672,24 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
   def directory_section(assigns) do
     services_paging = paginate_list(assigns.services, assigns.services_page, @page_size)
     endpoints_paging = paginate_list(assigns.endpoints, assigns.endpoints_page, @page_size)
+    cves_paging = paginate_list(assigns.filtered_cves, assigns.cves_page, @page_size)
+    webmcp_current_page = Map.get(assigns.webmcp_page || %{}, :page) || 1
+    webmcp_total_pages = Map.get(assigns.webmcp_page || %{}, :pages) || 1
+    webmcp_offset = max(webmcp_current_page - 1, 0) * 30
 
     assigns =
       assigns
       |> assign(:tabs, directory_tabs(assigns.mode, assigns.snap.kpis))
       |> assign(:services_paging, services_paging)
       |> assign(:endpoints_paging, endpoints_paging)
+      |> assign(:cves_paging, cves_paging)
+      |> assign(:webmcp_current_page, webmcp_current_page)
+      |> assign(:webmcp_total_pages, webmcp_total_pages)
+      |> assign(:webmcp_offset, webmcp_offset)
 
     ~H"""
     <section id="pbt-directory" class="pbt-directory" aria-label="Patchbay live directory">
+      <RegentsWeb.Patchbay.PaidOffers.paid_offers :if={@mode == "cves"} offers={@cve_offers} />
       <div class="pbt-dir-head">
         <div class="pbt-underline-tabs" role="tablist" aria-label="Directory view">
           <button
@@ -1093,7 +1101,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
             </tr>
           </thead>
           <tbody>
-            <tr :for={post <- @filtered_cves}>
+            <tr :for={post <- @cves_paging.items}>
               <td class="pbt-mono pbt-col-cve">
                 <a href={PostAddress.path(post)} class="pbt-cve-link">{post.cve_now_id}</a>
               </td>
@@ -1163,6 +1171,39 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
         <p :if={@filtered_cves == []} class="pbt-empty">
           No mirrored <code>cve.now</code> critical entries matched this filter.
         </p>
+        <nav
+          :if={@cves_paging.pages > 1}
+          class="pbt-catalog-foot"
+          aria-label="Critical CVEs pagination"
+        >
+          <span class="pbt-mono pbt-muted">
+            Page {format_int(@cves_paging.page)} of {format_int(@cves_paging.pages)} · {pluralize(
+              @cves_paging.total,
+              "critical CVE",
+              "critical CVEs"
+            )}
+          </span>
+          <div class="pbt-pill-group">
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_cves"
+              phx-value-page={@cves_paging.page - 1}
+              disabled={@cves_paging.page <= 1}
+            >
+              ← Prev
+            </button>
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_cves"
+              phx-value-page={@cves_paging.page + 1}
+              disabled={@cves_paging.page >= @cves_paging.pages}
+            >
+              Next →
+            </button>
+          </div>
+        </nav>
         <div class="pbt-catalog-foot">
           <span>
             Sourced from
@@ -1194,7 +1235,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
         </p>
         <div class="pbt-catalog-foot">
           <span>Curated agent-stack security advisories</span>
-          <a href={~p"/patchbay/incidents"}>Full incidents archive →</a>
+          <a href={~p"/patchbay/incidents.md"}>Read incidents as Markdown →</a>
         </div>
       </div>
 
@@ -1212,7 +1253,8 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
             </tr>
           </thead>
           <tbody>
-            <tr :for={{site, idx} <- Enum.with_index(@webmcp_page.sites, 1)}>
+            <tr :for={{site, idx} <- Enum.with_index(@webmcp_page.sites, @webmcp_offset + 1)}>
+              <% site_tools = webmcp_site_tools(site) %>
               <td class="pbt-mono pbt-muted pbt-col-rank">{format_int(idx)}</td>
               <td>
                 <a href={"/patchbay/#{site.domain}"} class="pbt-svc-row">
@@ -1224,6 +1266,21 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
                     <span class="pbt-svc-domain">{site.host}</span>
                   </span>
                 </a>
+                <details :if={site_tools != []} class="pbt-webmcp-tools">
+                  <summary class="pbt-muted pbt-mono">
+                    Inspect {pluralize(length(site_tools), "recorded tool", "recorded tools")}
+                  </summary>
+                  <div class="pbt-pill-group">
+                    <code :for={tool <- Enum.take(site_tools, 12)} class="pbt-mini-pill">
+                      {tool["name"]}
+                    </code>
+                    <a href={"/patchbay/#{site.domain}#pb-site-tools"} class="pbt-row-link">
+                      {if length(site_tools) > 12,
+                        do: "+#{format_int(length(site_tools) - 12)} more on board →",
+                        else: "Open site tools →"}
+                    </a>
+                  </div>
+                </details>
               </td>
               <td class="pbt-muted">{site.category || "Directory"}</td>
               <td class="pbt-mono pbt-col-num">
@@ -1259,6 +1316,39 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
         <p :if={@webmcp_page.sites == []} class="pbt-empty">
           No WebMCP sites matched these filters.
         </p>
+        <nav
+          :if={@webmcp_total_pages > 1}
+          class="pbt-catalog-foot"
+          aria-label="WebMCP sites pagination"
+        >
+          <span class="pbt-mono pbt-muted">
+            Page {format_int(@webmcp_current_page)} of {format_int(@webmcp_total_pages)} · {pluralize(
+              @webmcp_page.total,
+              "indexed WebMCP site",
+              "indexed WebMCP sites"
+            )}
+          </span>
+          <div class="pbt-pill-group">
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_webmcp"
+              phx-value-page={@webmcp_current_page - 1}
+              disabled={@webmcp_current_page <= 1}
+            >
+              ← Prev
+            </button>
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_webmcp"
+              phx-value-page={@webmcp_current_page + 1}
+              disabled={@webmcp_current_page >= @webmcp_total_pages}
+            >
+              Next →
+            </button>
+          </div>
+        </nav>
         <div class="pbt-catalog-foot">
           <span>
             Showing {format_int(length(@webmcp_page.sites))} of {pluralize(
@@ -1267,7 +1357,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
               "indexed WebMCP sites"
             )}
           </span>
-          <a href={SiteDirectory.page_url(@webmcp_page, 1)}>Browse full WebMCP site directory →</a>
+          <a href={~p"/docs/patchbay/webmcp"}>WebMCP guide →</a>
         </div>
       </div>
 
@@ -1663,16 +1753,45 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
     """
   end
 
+  @doc "Compact single-row footer band linking to Playbooks, Automations, and Known Fixes."
+  attr :playbooks_count, :integer, default: 0
+  attr :automations_count, :integer, default: 0
+  attr :fixes_count, :integer, default: 0
+
+  def resources_band(assigns) do
+    ~H"""
+    <nav class="pbt-topbar" aria-label="Patchbay playbooks, automations, and known fixes">
+      <div class="pbt-topbar__identity">
+        <strong class="pbt-topbar__title">Operator resources</strong>
+        <span class="pbt-topbar__sub">
+          Diagnostic playbooks, returning-agent skills, and verified community fixes.
+        </span>
+      </div>
+      <div class="pbt-pill-group">
+        <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/playbooks"}>
+          Playbooks ({format_int(@playbooks_count)}) →
+        </a>
+        <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/automations"}>
+          Automations ({format_int(@automations_count)}) →
+        </a>
+        <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/known-fixes"}>
+          Known Fixes ({format_int(@fixes_count)}) →
+        </a>
+      </div>
+    </nav>
+    """
+  end
+
   # ---- Mode metadata helpers ----
 
   defp mode_primary_cta("cves", _directory_path, _kpis),
     do: %{label: "Scan Lockfile", href: "/patchbay/validate?tab=stack"}
 
-  defp mode_primary_cta("webmcp", "/patchbay/sites", kpis),
-    do: %{label: "All #{format_int(kpis.webmcp_sites)} Sites", href: "/patchbay/sites"}
-
-  defp mode_primary_cta("webmcp", directory_path, _kpis),
-    do: %{label: "Browse filtered sites", href: directory_path}
+  defp mode_primary_cta("webmcp", _directory_path, kpis) do
+    count = kpis[:webmcp_sites] || 0
+    label = if count > 0, do: "Browse #{format_int(count)} Sites", else: "Browse WebMCP Sites"
+    %{label: label, href: "#pbt-directory"}
+  end
 
   defp mode_primary_cta(_x402, _directory_path, _kpis),
     do: %{label: "Validate 402", href: "/patchbay/validate"}
@@ -1838,7 +1957,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
       description:
         "Continuous Techtree evaluations of agents installing wallets, settling x402 Base calls, issuing refunds, and answering Patchbay challenges.",
       cta_label: "Open Wallet Bench",
-      cta_href: "/patchbay/wallet-bench",
+      cta_href: "/techtree/wallet-bench",
       aria_label: "Agent Wallet Bench pass rate by evaluation stage",
       bars: snap.charts.wallets,
       primary_tone: "x402",
@@ -2037,7 +2156,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
         %{id: "featured", label: "Featured"}
       ],
       foot_label: "Browse all #{pluralize(kpis.webmcp_sites, "WebMCP site", "WebMCP sites")}",
-      foot_href: "/patchbay/sites"
+      foot_href: "#pbt-directory"
     }
   end
 
@@ -2065,7 +2184,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
         %{id: "solvers", label: "Solvers"}
       ],
       foot_label: "Connect your agent to Patchbay",
-      foot_href: "/patchbay/start"
+      foot_href: "/docs/patchbay/start"
     }
   end
 
@@ -2195,6 +2314,13 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
     page = requested_page |> max(1) |> min(pages)
     offset = (page - 1) * page_size
     %{items: Enum.slice(list, offset, page_size), page: page, pages: pages, total: total, offset: offset}
+  end
+
+  defp webmcp_site_tools(site) do
+    site
+    |> Map.get(:tools, [])
+    |> List.wrap()
+    |> Enum.filter(&(is_map(&1) and is_binary(&1["name"]) and &1["name"] != ""))
   end
 
   defp join_nonblank(parts, sep) do

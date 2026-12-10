@@ -7,7 +7,7 @@ If <%= @page.name %> is turned down or stops on regents.sh, patchbay.help, keyfl
 <%= if @page.agent do %>
 - <%= @page.label %> on Patchbay: [<%= @page.agent.path %>](<%= @page.agent.path %>) · Its setup for agents: [<%= @page.agent.path %>/agents.md](<%= @page.agent.path %>/agents.md)
 <% else %>
-- Set up your agent: [/patchbay/start](/patchbay/start) · Setup for agents: [/agents.md](/agents.md)
+- Set up your agent: [/docs/patchbay/start](/docs/patchbay/start) · Setup for agents: [/agents.md](/agents.md)
 <% end %>
 - The Patchbay skill: [/patchbay/skill.md](/patchbay/skill.md)
 - This page as Markdown: [<%= @page.path %>.md](<%= @page.path %>.md)

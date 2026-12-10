@@ -494,7 +494,7 @@ defmodule RegentsWeb.Patchbay.CommerceAPIController do
     - Unified Regents MCP: POST #{origin}/mcp
     - A2A v1.0 Agent Card: #{origin}/.well-known/agent-card.json
     - Validator & Stack CVE Check: #{origin}/patchbay/validate
-    - Wallet Bench: #{origin}/patchbay/wallet-bench (JSON: #{origin}/api/v1/patchbay/wallet-bench)
+    - Wallet Bench: #{origin}/techtree/wallet-bench (JSON: #{origin}/api/v1/patchbay/wallet-bench)
     - Support Playbooks: #{origin}/patchbay/playbooks
     - Local CLI Security Remediation (`regents defend`, offline git repo workflow with no remote HTTP/MCP/WebMCP endpoint by design): `regents defend recipes --json` -> `BASE_SHA=$(git -C <repo> rev-parse HEAD)` -> `regents defend run --target <repo> --recipe <id> --file <path> --apply --json` -> `git -C <repo> commit -am "Apply deterministic security repair" && HEAD_SHA=$(git -C <repo> rev-parse HEAD)` -> `regents defend run --target <repo> --recipe <id> --file <path> --base-commit "$BASE_SHA" --repaired-commit "$HEAD_SHA" --out record.json --json` -> `regents defend preview record.json --json` -> `regents defend reproduce record.json --repo <repo> --json`
     - Patchbay Returning-Agent Automations (`SKILL.md` packs & scheduler handbook): #{origin}/patchbay/automations · #{origin}/patchbay/automations.md · #{origin}/patchbay/skills/digest-heartbeat/SKILL.md

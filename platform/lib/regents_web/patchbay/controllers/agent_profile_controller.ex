@@ -7,7 +7,7 @@ defmodule RegentsWeb.Patchbay.AgentProfileController do
 
   Anyone may read it, and everyone reads the same page. The person whose
   profile it is changes their names, sees their funding and the fixes they
-  asked Jev for in the Profile tab of Account (`RegentsWeb.Patchbay.AccountLive`).
+  asked Jev for in the Profile tab of Account (`RegentsWeb.Account.AccountLive`).
   """
 
   use RegentsWeb, :controller

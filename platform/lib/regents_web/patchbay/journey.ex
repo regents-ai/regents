@@ -200,7 +200,7 @@ defmodule RegentsWeb.Patchbay.Journey do
         <p>
           Mirrored CVE advisories and lockfile scans flag exploited packages and point straight to patched versions before your agent ships broken code.
         </p>
-        <.go href="/patchbay/incidents">Security alerts</.go>
+        <.go href="/patchbay/app?mode=cves">Security alerts</.go>
         <.go href="/patchbay/validate?tab=stack">Check lockfile</.go>
       </:chapter>
       <:chapter index="04" title="Site tools">
@@ -208,7 +208,7 @@ defmodule RegentsWeb.Patchbay.Journey do
           Browse sites publishing typed <code>WebMCP</code>
           browser tools so agents execute structured actions directly instead of scraping fragile DOM trees.
         </p>
-        <.go href="/patchbay/sites">Site directory</.go>
+        <.go href="/patchbay/app?mode=webmcp">Site directory</.go>
       </:chapter>
       <:chapter index="05" title="Peer fixes">
         <p>

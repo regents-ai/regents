@@ -4,9 +4,10 @@ defmodule RegentsWeb.Autolaunch.DiscoveryPagesTest do
   alias Phoenix.LiveView.Socket
 
   alias RegentsWeb.Autolaunch.{
-    AuctionsLive,
     HowItWorksLive,
+    LaunchesLive,
     PublicDocuments,
+    RegentLive,
     StockLive,
     TradeLive,
     UpcomingLive
@@ -60,7 +61,7 @@ defmodule RegentsWeb.Autolaunch.DiscoveryPagesTest do
              "/autolaunch/trade?chain=robinhood&buy=NVDA"
            ]
 
-    assert Floki.find(page, "section[aria-labelledby=upcoming-available] ~ #home-products") != []
+    assert Floki.find(page, "#home-products") == []
   end
 
   test "empty search keeps reset available and removes stock actions" do
@@ -123,14 +124,16 @@ defmodule RegentsWeb.Autolaunch.DiscoveryPagesTest do
     jumps = Floki.attribute(page, "nav[aria-label='On this page'] a", "href")
     assert length(jumps) == 6
     for jump <- jumps, do: assert([{"h2", _, _}] = Floki.find(page, jump))
+    assert Floki.text(Floki.find(page, "#how-it-works-defi")) =~ "Base DeFi"
   end
 
-  test "an empty live auction list offers a launch when open and the guide during prelaunch" do
+  test "LaunchesLive switches between Auctions and Launched Tokens and handles empty states" do
     options =
       RegentsWeb.Autolaunch.HomeMarket.options(%{"view" => "auctions", "state" => "active"})
 
     assigns = %{
       __changed__: nil,
+      live_action: :auctions,
       options: options,
       all: %{},
       loading: false,
@@ -146,11 +149,62 @@ defmodule RegentsWeb.Autolaunch.DiscoveryPagesTest do
           {false, "/autolaunch/create"}
         ] do
       Application.put_env(:regents, :prelaunch_read_only, read_only)
-      page = parse(AuctionsLive.render(assigns))
+      page = parse(LaunchesLive.render(assigns))
+      assert Floki.find(page, "#launches-tabs a[href='/autolaunch/auctions'][aria-current=page]") != []
+      assert Floki.find(page, "#launches-tabs a[href='/autolaunch/tokens']") != []
       assert Floki.text(Floki.find(page, ".market-list__empty h2")) == "No live auctions"
       assert Floki.find(page, ".market-list__empty a[href='#{destination}']") != []
       assert [_single_status_control] = Floki.find(page, "select[name=state]")
     end
+
+    token_options = RegentsWeb.Autolaunch.HomeMarket.options(%{"view" => "tokens"})
+
+    tokens_page =
+      parse(LaunchesLive.render(%{assigns | live_action: :tokens, options: token_options}))
+
+    assert Floki.find(tokens_page, "#launches-tabs a[href='/autolaunch/tokens'][aria-current=page]") != []
+    assert Floki.text(Floki.find(tokens_page, ".market-list__empty h2")) == "No tokens yet"
+    assert Floki.find(tokens_page, ".market-list__empty a[href='/autolaunch/auctions']") != []
+    assert Floki.find(tokens_page, "#auction-stats") == []
+  end
+
+  test "RegentLive renders Overview and Fee Converter tabs cleanly" do
+    base_assigns = %{
+      __changed__: %{},
+      live_action: :regent,
+      active_tab: :regent,
+      local_lab?: false,
+      revenue_sources: [],
+      facts: %Phoenix.LiveView.AsyncResult{},
+      base_lane: %Phoenix.LiveView.AsyncResult{},
+      robinhood_lane: %Phoenix.LiveView.AsyncResult{},
+      convert_base: %Phoenix.LiveView.AsyncResult{},
+      convert_robinhood: %Phoenix.LiveView.AsyncResult{},
+      convert_base_names: [],
+      convert_robinhood_names: [],
+      account_control: %{kind: :signed_out},
+      access_context: nil,
+      session_lease: nil
+    }
+
+    overview_page = parse(RegentLive.render(base_assigns))
+    assert Floki.find(overview_page, "#regent-tabs a[href='/autolaunch/regent'][aria-current=page]") != []
+    assert Floki.find(overview_page, "#regent-tabs a[href='/autolaunch/convert']") != []
+    assert Floki.text(Floki.find(overview_page, "h1")) =~ "REGENT"
+
+    fee_page = parse(RegentLive.render(%{base_assigns | live_action: :convert, active_tab: :convert}))
+    assert Floki.find(fee_page, "#regent-tabs a[href='/autolaunch/convert'][aria-current=page]") != []
+    assert Floki.find(fee_page, "#autolaunch-convert") != []
+    assert Floki.text(Floki.find(fee_page, "h1")) =~ "REGENT Fees"
+
+    socket = %Socket{
+      endpoint: RegentsWeb.Endpoint,
+      assigns: Map.merge(base_assigns, %{overview_loaded?: true, convert_loaded?: true})
+    }
+
+    {:noreply, switched} = RegentLive.handle_event("switch_tab", %{"tab" => "convert"}, socket)
+    assert switched.assigns.active_tab == :convert
+    assert switched.assigns.page_title == "Convert fees"
   end
 
   test "agents and developer guides advertise Earn and Trade independently" do

@@ -191,4 +191,39 @@ defmodule RegentsWeb.Patchbay.SignedInHumanAndPrefillE2ETest do
     assert payment_src =~ ~s(forum_url: "/patchbay/forum?" <> query <> "#pb-compose")
     assert crypto_src =~ ~s(forum_url: "/patchbay/forum?\#{query}#pb-compose")
   end
+
+  test "consolidated forum bounties scope and Markdown endpoints stay intact" do
+    GoldenPathDB.in_rollback(fn ->
+      forum_conn =
+        :get
+        |> conn("/patchbay/forum?scope=bounties")
+        |> Map.put(:host, "regents.sh")
+        |> put_req_header("accept", "text/html")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert forum_conn.status == 200
+      assert forum_conn.resp_body =~ "Bounties"
+      assert forum_conn.resp_body =~ ~s(href="/docs/patchbay/start")
+      assert forum_conn.resp_body =~ ~s(href="/patchbay/automations")
+      refute forum_conn.resp_body =~ "pb-home-cards-top"
+      refute forum_conn.resp_body =~ "pb-home-cards"
+      refute forum_conn.resp_body =~ "pb-connect-tabs"
+
+      for {path, headers} <- [
+            {"/patchbay/incidents.md", []},
+            {"/patchbay/incidents", [{"accept", "text/markdown"}]},
+            {"/patchbay/sites", [{"accept", "text/markdown"}]},
+            {"/patchbay/priority", [{"accept", "text/markdown"}]}
+          ] do
+        md_conn =
+          Enum.reduce(headers, conn(:get, path) |> Map.put(:host, "regents.sh"), fn {k, v}, acc ->
+            put_req_header(acc, k, v)
+          end)
+          |> Endpoint.call(Endpoint.init([]))
+
+        assert md_conn.status == 200, "expected 200 markdown for #{path}, got #{md_conn.status}"
+        assert hd(get_resp_header(md_conn, "content-type")) =~ "text/markdown"
+      end
+    end)
+  end
 end

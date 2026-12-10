@@ -3,7 +3,6 @@ defmodule RegentsWeb.Autolaunch.Layouts do
   use RegentsWeb, :html
   alias Regents.Account.AccessContext.AccountControl
   alias Regents.Account.Accounts
-  alias RegentsWeb.Autolaunch.Components.LearnNavigation
   alias RegentsWeb.Components.Shell
 
   attr :current_path, :string, required: true
@@ -22,7 +21,6 @@ defmodule RegentsWeb.Autolaunch.Layouts do
       <Regent.Structure.row class="shell-body" rail={false}>
         <div class="shell-main">
           <main id="shell-content" class="shell-content" tabindex="-1">
-            <LearnNavigation.navigation current_path={@current_path} />
             {@inner_content}
           </main>
           <.product_links id="shell-footer" />
@@ -94,47 +92,4 @@ defmodule RegentsWeb.Autolaunch.Layouts do
     </RegentsWeb.Components.SiteFooter.footer>
     """
   end
-end
-
-defmodule RegentsWeb.Autolaunch.Components.LearnNavigation do
-  @moduledoc false
-  use RegentsWeb, :html
-
-  @pages [
-    {"How it works", "/autolaunch/how-it-works"},
-    {"REGENT", "/autolaunch/regent"},
-    {"Fees", "/autolaunch/convert"},
-    {"Docs", "/autolaunch/docs"},
-    {"About", "/autolaunch/about"},
-    {"Blog", "/autolaunch/blog"},
-    {"Changelog", "/autolaunch/changelog"},
-    {"Privacy", "/autolaunch/privacy"},
-    {"Terms", "/autolaunch/terms"}
-  ]
-
-  def paths, do: Enum.map(@pages, &elem(&1, 1))
-
-  attr :current_path, :string, required: true
-
-  def navigation(assigns) do
-    assigns = assign(assigns, :pages, @pages)
-
-    ~H"""
-    <header :if={learn?(@current_path)} class="learn-navigation">
-      <p class="learn-navigation__title">Learn</p>
-      <nav aria-label="Learn pages">
-        <.link
-          :for={{label, path} <- @pages}
-          href={path}
-          aria-current={if current?(@current_path, path), do: "page"}
-        >
-          {label}
-        </.link>
-      </nav>
-    </header>
-    """
-  end
-
-  defp learn?(path), do: Enum.any?(@pages, fn {_, page} -> current?(path, page) end)
-  defp current?(path, page), do: path == page or String.starts_with?(path, page <> "/")
 end

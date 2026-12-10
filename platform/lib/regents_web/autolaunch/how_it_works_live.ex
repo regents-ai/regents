@@ -140,6 +140,36 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
         />
       </section>
 
+      <section class="fact-page__section" aria-labelledby="how-it-works-defi">
+        <h2 id="how-it-works-defi">Base DeFi &amp; Wallet X-Ray</h2>
+        <p>
+          Autolaunch combines non-custodial Base DeFi tools with fair-price token auctions — your
+          wallet signs every transaction, and AI agents can read live markets and prepare unsigned
+          steps over zero-auth MCP.
+        </p>
+        <ul class="fact-page__list">
+          <li>
+            <strong><.link navigate="/autolaunch/trade">Trade</.link></strong> — compare live Base
+            DEX quotes (Uniswap V3, Aerodrome Slipstream &amp; V2) and 24/7 tokenized US stocks on
+            Base and Robinhood Chain, plus cross-chain spreads and conditional strategy plans.
+          </li>
+          <li>
+            <strong>
+              <.link :if={Regents.Autolaunch.Earn.Catalog.enabled?()} navigate="/autolaunch/earn">Earn</.link>
+              <span :if={!Regents.Autolaunch.Earn.Catalog.enabled?()}>Earn</span>
+            </strong>
+            — compare live base and reward yields across Aave V3, Morpho, Spark, Compound III, and
+            Fluid lending vaults with direct wallet deposits and withdrawals.
+          </li>
+          <li>
+            <strong><.link navigate="/autolaunch/portfolio">Wallet X-Ray</.link></strong> — paste
+            any <code>0x</code>, <code>.base.eth</code>, or <code>.eth</code> address without
+            signing in to inspect spot balances, active Earn positions, Aave V3 Health Factor, and
+            ERC-20 approvals with 1-click revoke, yield rebalance, and debt repay.
+          </li>
+        </ul>
+      </section>
+
       <section class="fact-page__section" aria-labelledby="how-it-works-auction">
         <h2 id="how-it-works-auction">How the auction works</h2>
         <p>

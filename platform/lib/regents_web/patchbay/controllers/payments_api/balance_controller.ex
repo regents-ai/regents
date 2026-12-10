@@ -44,7 +44,7 @@ defmodule RegentsWeb.Patchbay.PaymentsAPI.BalanceController do
             "not_configured",
             "Reading balances is not set up on this Regents.Patchbay.",
             "Use the free Patchbay tools. Payments are not enabled on this deployment.",
-            %{payment_help_url: url(~p"/patchbay/agent-setup") <> "#x402"}
+            %{payment_help_url: url(~p"/docs/patchbay/payments") <> "#x402-payments"}
           )
         )
 

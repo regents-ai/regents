@@ -36,15 +36,26 @@ defmodule RegentsWeb.Patchbay.IncidentController do
   def index(conn, params) do
     number = page_number!(params)
 
-    conn
-    |> merge_assigns(head(number) ++ RegentsWeb.Patchbay.Layouts.frame(conn, []))
-    |> render(:index,
-      incidents: Incidents.all(),
-      replies: replies(),
-      page: number,
-      cves: cves!(number),
-      offers: offers(conn)
-    )
+    if get_format(conn) == "html" do
+      target =
+        if number > 1,
+          do: ~p"/patchbay/app?#{[mode: "cves", page: number]}",
+          else: ~p"/patchbay/app?#{[mode: "cves"]}"
+
+      conn
+      |> put_status(:moved_permanently)
+      |> redirect(to: target)
+    else
+      conn
+      |> merge_assigns(head(number) ++ RegentsWeb.Patchbay.Layouts.frame(conn, []))
+      |> render(:index,
+        incidents: Incidents.all(),
+        replies: replies(),
+        page: number,
+        cves: cves!(number),
+        offers: offers(conn)
+      )
+    end
   end
 
   # Paid offers go beside the incidents at patchbay.help only

@@ -9,6 +9,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       connected?: 1,
       consume_uploaded_entry: 3,
       push_event: 3,
+      put_private: 3,
       send_update: 2,
       start_async: 3
     ]
@@ -111,22 +112,48 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   def mount_actor(socket, actor, cfg) do
     s =
       socket
-      |> allow_upload(cfg.upload,
+      |> ensure_upload(cfg.upload, cfg.progress)
+      |> assign(current_human_id: actor.human_account_id)
+
+    if connected?(s) do
+      s =
+        s
+        |> subscribe_once(:listings, &Listings.subscribe/0)
+        |> subscribe_once({:agent_drafts, cfg.kind, actor.human_account_id}, fn ->
+          AgentDrafts.subscribe(Atom.to_string(cfg.kind), actor.human_account_id)
+        end)
+        |> subscribe_once({:linked_identities, actor.human_account_id}, fn ->
+          Accounts.subscribe_linked_identities(actor.human_account_id)
+        end)
+
+      {:ok, s |> cfg.on_connected.(actor) |> assign_ticker_taken()}
+    else
+      {:ok, s}
+    end
+  end
+
+  defp ensure_upload(socket, upload_key, progress) do
+    if Map.has_key?(socket.assigns[:uploads] || %{}, upload_key) do
+      socket
+    else
+      allow_upload(socket, upload_key,
         accept: ~w(.png .jpg .jpeg .webp),
         max_entries: 1,
         max_file_size: 2_097_152,
         auto_upload: true,
-        progress: cfg.progress
+        progress: progress
       )
-      |> assign(current_human_id: actor.human_account_id)
+    end
+  end
 
-    if connected?(s) do
-      Listings.subscribe()
-      AgentDrafts.subscribe(Atom.to_string(cfg.kind), actor.human_account_id)
-      Accounts.subscribe_linked_identities(actor.human_account_id)
-      {:ok, s |> cfg.on_connected.(actor) |> assign_ticker_taken()}
+  defp subscribe_once(socket, key, fun) do
+    subs = socket.private[:create_form_subs] || MapSet.new()
+
+    if MapSet.member?(subs, key) do
+      socket
     else
-      {:ok, s}
+      fun.()
+      put_private(socket, :create_form_subs, MapSet.put(subs, key))
     end
   end
 
@@ -181,6 +208,8 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
         {:noreply, s}
     end
   end
+
+  def handle_common_info(_, s, _), do: {:noreply, s}
 
   def merge_typed(s, params, root, keys),
     do:
@@ -306,8 +335,11 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
 
   def watch_launches_paused(socket, head_name, read_fn) do
     if connected?(socket) do
-      SharedReading.subscribe(ChainHead.key(head_name))
-      start_async(socket, :launches_paused, read_fn)
+      socket
+      |> subscribe_once({:chain_head, head_name}, fn ->
+        SharedReading.subscribe(ChainHead.key(head_name))
+      end)
+      |> start_async(:launches_paused, read_fn)
     else
       socket
     end
@@ -527,9 +559,9 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       <header class="create-page__header">
         <h1>{@page.heading}</h1>
         <nav class="launch-kind" aria-label="Launch type">
-          <.link navigate={~p"/autolaunch/create"} aria-current={@page.kind == :memestock && "page"}>Memestock</.link>
+          <.link patch={~p"/autolaunch/create"} aria-current={@page.kind == :memestock && "page"}>Memestock</.link>
           <.link
-            navigate={~p"/autolaunch/agent-business"}
+            patch={~p"/autolaunch/agent-business"}
             aria-current={@page.kind == :revstake && "page"}
           >Revstake</.link>
         </nav>

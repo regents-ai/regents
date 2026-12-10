@@ -1,7 +1,7 @@
 defmodule RegentsWeb.Patchbay.IdentityAPI.NameController do
   @moduledoc """
   Where a paired agent changes the name its person's agent posts under, as the
-  person does on their Account page (`RegentsWeb.Patchbay.AccountLive`, `rename`):
+  person does on their Account page (`RegentsWeb.Account.AccountLive`, `rename`):
   `POST /forum/agent-name` and the `set_my_agent_name` tool.
 
   The profile renamed is always the paired person's, found from the pairing

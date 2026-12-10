@@ -7,14 +7,13 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
   @opens_soon "Autolaunch opens soon."
 
   @read_events %{
-    RegentsWeb.Autolaunch.HomeLive => ~w(filter retry retry_calls load-more),
-    RegentsWeb.Autolaunch.AuctionsLive => ~w(filter load-more retry),
-    RegentsWeb.Autolaunch.TokensLive => ~w(filter load-more retry),
+    RegentsWeb.Autolaunch.HomeLive => ~w(),
+    RegentsWeb.Autolaunch.LaunchesLive => ~w(filter load-more retry),
     RegentsWeb.Autolaunch.MarketPageLive =>
       ~w(retry retry_history scrub scrub_now price_handle check_bid trade reload_pool refresh_balances retry_snapshot),
-    RegentsWeb.Autolaunch.ConvertLive => ~w(reload),
+    RegentsWeb.Autolaunch.RegentLive => ~w(reload switch_tab),
     RegentsWeb.Autolaunch.PortfolioLive =>
-      ~w(refresh scan_wallet open_revoke close_revoke open_rebalance close_rebalance open_repay close_repay dismiss_done),
+      ~w(refresh switch_tab scan_wallet open_revoke close_revoke open_rebalance close_rebalance open_repay close_repay dismiss_done),
     RegentsWeb.Autolaunch.CoveredCallsLive =>
       ~w(refresh sell sell_expiry sell_strike sell_suggested bid bid_expiry bid_strike bid_suggested buy sale mode dismiss_done),
     RegentsWeb.Autolaunch.ExposureLive => ~w(refresh tab leg dismiss_done),
@@ -98,8 +97,7 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
   end
 
   def on_mount(:default, _params, _session, socket) do
-    if Prelaunch.read_only?() and
-         socket.view in [RegentsWeb.Autolaunch.StocksCreateLive, RegentsWeb.Autolaunch.CreateLive] do
+    if Prelaunch.read_only?() and socket.view == RegentsWeb.Autolaunch.LaunchBuilderLive do
       {:halt, Phoenix.LiveView.redirect(socket, to: "/autolaunch/app")}
     else
       {:cont,

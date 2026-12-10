@@ -49,7 +49,6 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     AaveRepayComponent,
     BidComponent,
     BidSettlementComponent,
-    EarnComponent,
     LabMarket,
     Paths,
     RebalanceComponent,
@@ -77,6 +76,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
      socket
      |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/portfolio"))
      |> assign(
+       active_tab: normalize_tab(params["tab"]),
        robinhood_swap?: RobinhoodLab.swap_configured?(),
        robinhood_clock: ChainHead.block("robinhood"),
        xray_query: initial_wallet || "",
@@ -93,23 +93,38 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
      |> clear_wallet_state()
      |> assign_figure_rates()
      |> read_holdings()
-     |> read_earn()
      |> maybe_scan_xray(initial_wallet)}
   end
 
-  def handle_params(%{"wallet" => w}, _uri, socket) when is_binary(w) and w != "" do
-    trimmed = String.trim(w)
+  def handle_params(params, _uri, socket) do
+    socket = assign(socket, active_tab: normalize_tab(params["tab"]))
 
-    if trimmed == socket.assigns[:xray_query] and
-         (socket.assigns.xray.loading != nil or
-            (socket.assigns.xray.ok? and not is_nil(socket.assigns.xray.result))) do
-      {:noreply, socket}
-    else
-      {:noreply, socket |> assign(xray_query: trimmed) |> maybe_scan_xray(trimmed)}
+    case params["wallet"] do
+      w when is_binary(w) and w != "" ->
+        trimmed = String.trim(w)
+
+        if trimmed == socket.assigns[:xray_query] and
+             (socket.assigns.xray.loading != nil or
+                (socket.assigns.xray.ok? and not is_nil(socket.assigns.xray.result))) do
+          {:noreply, socket}
+        else
+          {:noreply, socket |> assign(xray_query: trimmed) |> maybe_scan_xray(trimmed)}
+        end
+
+      _ ->
+        {:noreply, socket}
     end
   end
 
-  def handle_params(_, _, socket), do: {:noreply, socket}
+  def handle_event("switch_tab", %{"tab" => tab}, socket) do
+    target_tab = normalize_tab(tab)
+
+    if connected?(socket) do
+      {:noreply, push_patch(socket, to: portfolio_path(target_tab, socket.assigns[:xray_query]))}
+    else
+      {:noreply, assign(socket, active_tab: target_tab)}
+    end
+  end
 
   def handle_event("scan_wallet", %{"wallet" => w}, socket) when is_binary(w) do
     trimmed = String.slice(String.trim(w), 0, 128)
@@ -117,6 +132,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     socket =
       socket
       |> assign(
+        active_tab: :xray,
         xray_query: trimmed,
         revoke_target: nil,
         rebalance_target: nil,
@@ -126,12 +142,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
 
     socket =
       if connected?(socket) do
-        target =
-          if trimmed == "",
-            do: "/autolaunch/portfolio",
-            else: "/autolaunch/portfolio?" <> URI.encode_query(wallet: trimmed)
-
-        push_patch(socket, to: target)
+        push_patch(socket, to: portfolio_path(:xray, trimmed))
       else
         socket
       end
@@ -185,7 +196,6 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     {:noreply,
      socket
      |> request_reads()
-     |> read_earn()
      |> maybe_scan_xray(socket.assigns.xray_query, true)}
   end
 
@@ -311,6 +321,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
 
     assigns =
       assigns
+      |> assign_new(:active_tab, fn -> :xray end)
       |> assign_new(:earn_positions, fn -> %AsyncResult{} end)
       |> assign_new(:xray_query, fn -> "" end)
       |> assign_new(:xray, fn -> AsyncResult.ok(nil) end)
@@ -363,211 +374,245 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           </p>
         </div>
       </header>
-      <.wallet_xray_panel
-        query={@xray_query}
-        xray={@xray}
-        error={@xray_error}
-        revoke_target={@revoke_target}
-        rebalance_target={@rebalance_target}
-        repay_open?={@repay_open?}
-        auth={@auth}
+      <.summary
+        :if={@account_control.kind != :sign_in}
+        holdings={@token_holdings}
+        rates={@rates}
+        earn={@earn_positions}
       />
-      <%= if @account_control.kind == :sign_in do %>
-        <section class="rg-panel rg-panel--surface portfolio__sign-in">
-          <h2>Sign in to see your portfolio</h2>
-          <p class="portfolio__hint">
-            Track your wallet’s auction bids, token holdings and available claims. When enabled, this page also shows Earn positions, covered calls and after-hours exposure.
-          </p>
-          <Regent.Primitives.button
-            type="button"
-            class="account-control__sign-in"
-            data-account-target="sign-in"
-          >Sign in</Regent.Primitives.button>
-          <.link navigate="/autolaunch/app" class="standalone-link">Keep exploring</.link>
-        </section>
-      <% else %>
-        <.summary holdings={@token_holdings} rates={@rates} earn={@earn_positions} />
-        <section
-          :if={
-            @launch_rows != [] or @launch_drafts != [] or @launches_unavailable? or @launches_stale?
-          }
-          id="autolaunch-launches"
-          class="portfolio__section"
-          aria-labelledby="portfolio-launches-title"
+      <div id="portfolio-tabs" class="autolaunch-tabs" role="tablist" aria-label="Wallet views">
+        <button
+          type="button"
+          role="tab"
+          id="portfolio-tab-xray"
+          aria-selected={to_string(@active_tab == :xray)}
+          aria-controls="portfolio-panel-xray"
+          phx-click="switch_tab"
+          phx-value-tab="xray"
         >
-          <h2 id="portfolio-launches-title" class="portfolio__title">Your launches &amp; drafts</h2>
-          <p :if={@launches_unavailable?} class="portfolio__hint" role="alert">
-            Some saved launches or drafts are unavailable right now.
-          </p>
-          <p :if={@launches_stale?} class="portfolio__hint" role="alert">
-            Some launches or drafts could not be updated. The last successful reads are shown.
-          </p>
-          <div :if={@launch_rows != []} class="market-list__scroll">
-            <table class="market-list__table portfolio__table portfolio__table--launches">
-              <caption class="visually-hidden">Your launches</caption>
-              <thead>
-                <tr>
-                  <th :for={h <- ~w(Launch Kind Status)} scope="col">{h}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr :for={a <- @launch_rows} class="market-list__row">
-                  <.list_token
-                    name={
-                      present_or_nil(a.title) || present_or_nil(a.token_symbol) || "Untitled launch"
-                    }
-                    symbol={present_or_nil(a.token_symbol) || ""}
-                    unit={present_or_nil(a.quote_token_symbol)}
-                    image={a.image}
-                    chain={if RobinhoodLab.chain?(a.chain_id), do: "Robinhood", else: "Base"}
-                    path={if a.state == :graduated, do: Paths.token(a), else: Paths.auction(a)}
-                  />
-                  <td>{launch_kind_label(a.kind)}</td>
-                  <td><.auction_status id={"portfolio-launch-status-#{a.id}"} auction={a} /></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div :if={@launch_drafts != []} class="portfolio__drafts">
-            <p class="portfolio__hint">
-              {if length(@launch_drafts) == 1,
-                do: "1 saved launch draft",
-                else: "#{length(@launch_drafts)} saved launch drafts"}
+          Wallet X-Ray
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="portfolio-tab-positions"
+          aria-selected={to_string(@active_tab == :positions)}
+          aria-controls="portfolio-panel-positions"
+          phx-click="switch_tab"
+          phx-value-tab="positions"
+        >
+          Positions &amp; Launches
+        </button>
+      </div>
+      <div
+        :if={@active_tab == :xray}
+        id="portfolio-panel-xray"
+        class="portfolio__section"
+        role="tabpanel"
+        aria-labelledby="portfolio-tab-xray"
+      >
+        <.wallet_xray_panel
+          query={@xray_query}
+          xray={@xray}
+          error={@xray_error}
+          revoke_target={@revoke_target}
+          rebalance_target={@rebalance_target}
+          repay_open?={@repay_open?}
+          auth={@auth}
+        />
+        <.sign_in_prompt :if={@account_control.kind == :sign_in} />
+      </div>
+      <div
+        :if={@active_tab == :positions}
+        id="portfolio-panel-positions"
+        class="portfolio__section"
+        role="tabpanel"
+        aria-labelledby="portfolio-tab-positions"
+      >
+        <%= if @account_control.kind == :sign_in do %>
+          <.sign_in_prompt />
+        <% else %>
+          <section
+            :if={
+              @launch_rows != [] or @launch_drafts != [] or @launches_unavailable? or @launches_stale?
+            }
+            id="autolaunch-launches"
+            class="portfolio__section"
+            aria-labelledby="portfolio-launches-title"
+          >
+            <h2 id="portfolio-launches-title" class="portfolio__title">Your launches &amp; drafts</h2>
+            <p :if={@launches_unavailable?} class="portfolio__hint" role="alert">
+              Some saved launches or drafts are unavailable right now.
             </p>
-            <ul class="portfolio__draft-list">
-              <li :for={d <- Enum.take(@launch_drafts, 25)} class="portfolio__draft-item">
-                <% e = draft_entry(d) %>
-                <span class="portfolio__draft-meta">
-                  <span class="market-list__art portfolio__draft-art">
-                    <img
-                      :if={e.image}
-                      src={StoredImage.sized(e.image, 96)}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      width="32"
-                      height="32"
-                      data-img-fallback="monogram"
+            <p :if={@launches_stale?} class="portfolio__hint" role="alert">
+              Some launches or drafts could not be updated. The last successful reads are shown.
+            </p>
+            <div :if={@launch_rows != []} class="market-list__scroll">
+              <table class="market-list__table portfolio__table portfolio__table--launches">
+                <caption class="visually-hidden">Your launches</caption>
+                <thead>
+                  <tr>
+                    <th :for={h <- ~w(Launch Kind Status)} scope="col">{h}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr :for={a <- @launch_rows} class="market-list__row">
+                    <.list_token
+                      name={
+                        present_or_nil(a.title) || present_or_nil(a.token_symbol) || "Untitled launch"
+                      }
+                      symbol={present_or_nil(a.token_symbol) || ""}
+                      unit={present_or_nil(a.quote_token_symbol)}
+                      image={a.image}
+                      chain={if RobinhoodLab.chain?(a.chain_id), do: "Robinhood", else: "Base"}
+                      path={if a.state == :graduated, do: Paths.token(a), else: Paths.auction(a)}
                     />
-                    <span hidden={not is_nil(e.image)} data-img-fallback-target aria-hidden="true">{monogram(e.name)}</span>
+                    <td>{launch_kind_label(a.kind)}</td>
+                    <td><.auction_status id={"portfolio-launch-status-#{a.id}"} auction={a} /></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div :if={@launch_drafts != []} class="portfolio__drafts">
+              <p class="portfolio__hint">
+                {if length(@launch_drafts) == 1,
+                  do: "1 saved launch draft",
+                  else: "#{length(@launch_drafts)} saved launch drafts"}
+              </p>
+              <ul class="portfolio__draft-list">
+                <li :for={d <- Enum.take(@launch_drafts, 25)} class="portfolio__draft-item">
+                  <% e = draft_entry(d) %>
+                  <span class="portfolio__draft-meta">
+                    <span class="market-list__art portfolio__draft-art">
+                      <img
+                        :if={e.image}
+                        src={StoredImage.sized(e.image, 96)}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        width="32"
+                        height="32"
+                        data-img-fallback="monogram"
+                      />
+                      <span hidden={not is_nil(e.image)} data-img-fallback-target aria-hidden="true">{monogram(e.name)}</span>
+                    </span>
+                    <span class="portfolio__draft-label"><strong>{e.name}</strong><small>{if e.symbol,
+                      do: "#{e.symbol} · #{e.kind}",
+                      else: e.kind}</small></span>
                   </span>
-                  <span class="portfolio__draft-label"><strong>{e.name}</strong><small>{if e.symbol,
-                    do: "#{e.symbol} · #{e.kind}",
-                    else: e.kind}</small></span>
-                </span>
-                <.link navigate={e.path} class="rg-button rg-button--quiet">Continue creating</.link>
-              </li>
-            </ul>
-          </div>
-        </section>
-        <section
-          id="autolaunch-bid-positions"
-          class="portfolio__section"
-          aria-labelledby="portfolio-bids-title"
-        >
-          <h2 id="portfolio-bids-title" class="portfolio__title">Your bids</h2>
-          <.read_note read={@bids} read_at={@read_at[:bids]} subject="Your bids" />
-          <.bid_table
-            :if={@cur_rows != [] || unread?(@rh?, @robinhood_positions)}
-            caption="Your bids"
-            rows={Enum.take(@cur_rows, 50)}
-            ctx={@bid_ctx}
-            skeleton?={@current == [] && unread?(@rh?, @robinhood_positions)}
-          />
-          <p :if={length(@cur_rows) > 50} class="portfolio__hint">
-            Showing 50 of {ChainDisplay.count(length(@cur_rows))} open bids.
-          </p>
-          <div
-            :if={@rh? && (@current != [] || @robinhood_positions.failed)}
-            class={["portfolio__hint", @current != [] && "portfolio__additional-bids"]}
+                  <.link navigate={e.path} class="rg-button rg-button--quiet">Continue creating</.link>
+                </li>
+              </ul>
+            </div>
+          </section>
+          <section
+            id="autolaunch-bid-positions"
+            class="portfolio__section"
+            aria-labelledby="portfolio-bids-title"
           >
-            <span :if={@current != [] && unread?(true, @robinhood_positions)}>Reading your Robinhood bids…</span>
-            <.read_note
-              read={@robinhood_positions}
-              read_at={@read_at[:robinhood_positions]}
-              subject="Your Robinhood bids"
+            <h2 id="portfolio-bids-title" class="portfolio__title">Your bids</h2>
+            <.read_note read={@bids} read_at={@read_at[:bids]} subject="Your bids" />
+            <.bid_table
+              :if={@cur_rows != [] || unread?(@rh?, @robinhood_positions)}
+              caption="Your bids"
+              rows={Enum.take(@cur_rows, 50)}
+              ctx={@bid_ctx}
+              skeleton?={@current == [] && unread?(@rh?, @robinhood_positions)}
             />
-          </div>
-          <div
-            :if={read?(@bids) && @cur_rows == [] && (!@rh? || read?(@robinhood_positions))}
-            class="market-list__scroll market-list__empty"
-          >
-            <h2>No open bids</h2><p>Your bids will appear here.</p>
-            <.link navigate="/autolaunch/auctions" class="rg-button rg-button--secondary">Explore auctions</.link>
-          </div>
-          <Regent.Primitives.disclosure
-            :if={@hist_rows != []}
-            id="portfolio-history"
-            class="portfolio__history"
-            summary={"Past bids · #{ChainDisplay.count(length(@hist_rows))}"}
-          >
-            <.bid_table caption="Past bids" rows={Enum.take(@hist_rows, 50)} ctx={@bid_ctx} skeleton?={false} />
-            <p :if={length(@hist_rows) > 50} class="portfolio__hint">
-              Showing 50 of {ChainDisplay.count(length(@hist_rows))} past bids.
+            <p :if={length(@cur_rows) > 50} class="portfolio__hint">
+              Showing 50 of {ChainDisplay.count(length(@cur_rows))} open bids.
             </p>
-          </Regent.Primitives.disclosure>
-        </section>
-        <.live_component
-          :if={Regents.Autolaunch.CoveredCalls.Deployment.enabled?()}
-          module={RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent}
-          id="portfolio-covered-calls"
-          session_lease={@session_lease}
-          current_human_id={@human_id}
-        />
-        <.live_component
-          :if={Regents.Autolaunch.Exposure.Deployment.enabled?()}
-          module={RegentsWeb.Autolaunch.ExposurePortfolioComponent}
-          id="portfolio-exposure"
-          current_human_id={@human_id}
-        />
-        <.earn_section :if={Earn.Catalog.enabled?()} id="portfolio-earn" positions={@earn_positions} />
-        <section
-          id="autolaunch-held-tokens"
-          class="portfolio__section"
-          aria-labelledby="portfolio-tokens-title"
-        >
-          <h2 id="portfolio-tokens-title" class="portfolio__title">Your tokens</h2>
-          <.read_note
-            read={@token_holdings}
-            read_at={@read_at[:token_holdings]}
-            subject="Your token balances"
-          />
-          <div :if={@holdings != [] || unread?(true, @token_holdings)} class="market-list__scroll">
-            <table class="market-list__table portfolio__table portfolio__table--tokens">
-              <caption class="visually-hidden">Your tokens</caption>
-              <thead>
-                <tr>
-                  <th :for={h <- ~w(Token Held Staked Rewards)} scope="col">{h}</th>
-                </tr>
-              </thead>
-              <.holding
-                :for={h <- Enum.take(@holdings, 50)}
-                id={"portfolio-token-#{h.chain}-#{h.address}"}
-                holding={h}
-                rh_swap?={@robinhood_swap?}
-                opens={@opens}
-                account_control={@account_control}
+            <div
+              :if={@rh? && (@current != [] || @robinhood_positions.failed)}
+              class={["portfolio__hint", @current != [] && "portfolio__additional-bids"]}
+            >
+              <span :if={@current != [] && unread?(true, @robinhood_positions)}>Reading your Robinhood bids…</span>
+              <.read_note
+                read={@robinhood_positions}
+                read_at={@read_at[:robinhood_positions]}
+                subject="Your Robinhood bids"
               />
-              <tbody :if={unread?(true, @token_holdings)}>
-                <tr class="market-list__skeleton" aria-hidden="true">
-                  <td colspan="4"><span class="loading-block"></span></td>
-                </tr>
-              </tbody>
-            </table>
-            <p :if={length(@holdings) > 50} class="portfolio__hint">
-              Showing 50 of {ChainDisplay.count(length(@holdings))} tokens.
-            </p>
-          </div>
-          <div
-            :if={read?(@token_holdings) && @holdings == []}
-            class="market-list__scroll market-list__empty"
+            </div>
+            <div
+              :if={read?(@bids) && @cur_rows == [] && (!@rh? || read?(@robinhood_positions))}
+              class="market-list__scroll market-list__empty"
+            >
+              <h2>No open bids</h2><p>Your bids will appear here.</p>
+              <.link navigate="/autolaunch/auctions" class="rg-button rg-button--secondary">Explore auctions</.link>
+            </div>
+            <Regent.Primitives.disclosure
+              :if={@hist_rows != []}
+              id="portfolio-history"
+              class="portfolio__history"
+              summary={"Past bids · #{ChainDisplay.count(length(@hist_rows))}"}
+            >
+              <.bid_table caption="Past bids" rows={Enum.take(@hist_rows, 50)} ctx={@bid_ctx} skeleton?={false} />
+              <p :if={length(@hist_rows) > 50} class="portfolio__hint">
+                Showing 50 of {ChainDisplay.count(length(@hist_rows))} past bids.
+              </p>
+            </Regent.Primitives.disclosure>
+          </section>
+          <.live_component
+            :if={Regents.Autolaunch.CoveredCalls.Deployment.enabled?()}
+            module={RegentsWeb.Autolaunch.CoveredCallsPortfolioComponent}
+            id="portfolio-covered-calls"
+            session_lease={@session_lease}
+            current_human_id={@human_id}
+          />
+          <.live_component
+            :if={Regents.Autolaunch.Exposure.Deployment.enabled?()}
+            module={RegentsWeb.Autolaunch.ExposurePortfolioComponent}
+            id="portfolio-exposure"
+            current_human_id={@human_id}
+          />
+          <section
+            id="autolaunch-held-tokens"
+            class="portfolio__section"
+            aria-labelledby="portfolio-tokens-title"
           >
-            <h2>No tokens yet</h2>
-            <p>Tokens held or staked by the wallet you signed in with will appear here.</p>
-            <.link navigate="/autolaunch/tokens" class="rg-button rg-button--secondary">Explore tokens</.link>
-          </div>
-        </section>
-      <% end %>
+            <h2 id="portfolio-tokens-title" class="portfolio__title">Your tokens</h2>
+            <.read_note
+              read={@token_holdings}
+              read_at={@read_at[:token_holdings]}
+              subject="Your token balances"
+            />
+            <div :if={@holdings != [] || unread?(true, @token_holdings)} class="market-list__scroll">
+              <table class="market-list__table portfolio__table portfolio__table--tokens">
+                <caption class="visually-hidden">Your tokens</caption>
+                <thead>
+                  <tr>
+                    <th :for={h <- ~w(Token Held Staked Rewards)} scope="col">{h}</th>
+                  </tr>
+                </thead>
+                <.holding
+                  :for={h <- Enum.take(@holdings, 50)}
+                  id={"portfolio-token-#{h.chain}-#{h.address}"}
+                  holding={h}
+                  rh_swap?={@robinhood_swap?}
+                  opens={@opens}
+                  account_control={@account_control}
+                />
+                <tbody :if={unread?(true, @token_holdings)}>
+                  <tr class="market-list__skeleton" aria-hidden="true">
+                    <td colspan="4"><span class="loading-block"></span></td>
+                  </tr>
+                </tbody>
+              </table>
+              <p :if={length(@holdings) > 50} class="portfolio__hint">
+                Showing 50 of {ChainDisplay.count(length(@holdings))} tokens.
+              </p>
+            </div>
+            <div
+              :if={read?(@token_holdings) && @holdings == []}
+              class="market-list__scroll market-list__empty"
+            >
+              <h2>No tokens yet</h2>
+              <p>Tokens held or staked by the wallet you signed in with will appear here.</p>
+              <.link navigate="/autolaunch/tokens" class="rg-button rg-button--secondary">Explore tokens</.link>
+            </div>
+          </section>
+        <% end %>
+      </div>
       <.dialog
         dialog={@dialog}
         positions={@positions}
@@ -576,6 +621,23 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
         observed={@robinhood_clock}
         auth={@auth}
       />
+    </section>
+    """
+  end
+
+  defp sign_in_prompt(assigns) do
+    ~H"""
+    <section class="rg-panel rg-panel--surface portfolio__sign-in">
+      <h2>Sign in to see your portfolio</h2>
+      <p class="portfolio__hint">
+        Track your wallet’s auction bids, token holdings, launch drafts, and available claims. Live Base Earn and borrow positions appear directly inside Wallet X-Ray.
+      </p>
+      <Regent.Primitives.button
+        type="button"
+        class="account-control__sign-in"
+        data-account-target="sign-in"
+      >Sign in</Regent.Primitives.button>
+      <.link navigate="/autolaunch/app" class="standalone-link">Keep exploring</.link>
     </section>
     """
   end
@@ -966,7 +1028,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   defp unread?(shown?, r), do: shown? and r.loading != nil and is_nil(r.result)
 
   defp clear_wallet_state(socket) do
-    [[:earn_positions] | @chain_reads]
+    @chain_reads
     |> Enum.reduce(socket, &cancel_async(&2, &1))
     |> assign(
       bids: %AsyncResult{},
@@ -1153,97 +1215,26 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     end
   end
 
-  defp read_earn(socket) do
-    actor = human_actor(socket.assigns.access_context)
+  defp normalize_tab("positions"), do: :positions
+  defp normalize_tab(_), do: :xray
 
-    if actor && socket.assigns.account_control.kind != :sign_in && Earn.Catalog.enabled?() &&
-         !socket.redirected do
-      socket
-      |> cancel_async([:earn_positions])
-      |> assign_async(
-        :earn_positions,
-        fn ->
-          ps = Earn.Catalog.available_products()
+  defp portfolio_path(tab, wallet) do
+    params =
+      []
+      |> then(&if(tab == :positions, do: [{"tab", "positions"} | &1], else: &1))
+      |> then(fn acc ->
+        case String.trim(to_string(wallet || "")) do
+          "" -> acc
+          w -> [{"wallet", w} | acc]
+        end
+      end)
+      |> Enum.reverse()
 
-          {:ok,
-           %{
-             earn_positions:
-               Enum.zip(
-                 ps,
-                 Earn.Product.read_concurrently(
-                   ps,
-                   &Earn.read_earn_position(&1.id, %{}, actor: actor)
-                 )
-               )
-           }}
-        end,
-        reset: true
-      )
-    else
-      socket
+    case params do
+      [] -> "/autolaunch/portfolio"
+      list -> "/autolaunch/portfolio?" <> URI.encode_query(list)
     end
   end
-
-  defp earn_section(assigns) do
-    rows =
-      if assigns.positions.loading,
-        do: Enum.map(Earn.Catalog.available_products(), &{&1, :loading}),
-        else: assigns.positions.result || []
-
-    assigns = assign(assigns, :rows, rows)
-
-    ~H"""
-    <section id={@id} class="portfolio__section" aria-labelledby={"#{@id}-title"}>
-      <h2 id={"#{@id}-title"} class="portfolio__title">Earn</h2>
-      <p :if={@positions.failed} class="portfolio__hint" role="alert">
-        Your Earn balances couldn't be read just now.
-      </p>
-      <ul
-        :if={@rows != []}
-        class="earn-portfolio__rows"
-        aria-busy={to_string(not is_nil(@positions.loading))}
-      >
-        <li :for={{p, r} <- Enum.take(@rows, 50)} id={"#{@id}-#{p.id}"} class="earn-portfolio__row">
-          <div>
-            <strong>{p.asset}</strong><p class="earn-portfolio__muted">
-              {p.market} · {Earn.Catalog.chain_name(p)}
-            </p>
-          </div>
-          <.earn_held id={"#{@id}-#{p.id}"} product={p} read={r} />
-        </li>
-      </ul>
-      <p :if={length(@rows) > 50} class="portfolio__hint">
-        Showing 50 of {ChainDisplay.count(length(@rows))} Earn markets.
-      </p>
-    </section>
-    """
-  end
-
-  defp earn_held(%{read: :loading} = assigns),
-    do: ~H'<span class="earn-portfolio__muted">Reading balance…</span>'
-
-  defp earn_held(%{read: {:ok, %{holding: %{position: {:held, bal}}, terms: t}}} = assigns) do
-    assigns = assign(assigns, bal: bal, blk: t.block.number)
-
-    ~H"""
-    <div class="earn-portfolio__held">
-      <strong id={"#{@id}-balance"}>{EarnComponent.amount(@bal, @product.decimals, @product.asset)}</strong>
-      <p class="earn-portfolio__muted">Read at block {ChainDisplay.count(@blk)}</p>
-    </div>
-    <.link navigate={~p"/autolaunch/earn?tab=withdraw"} class="rg-button rg-button--secondary">Withdraw</.link>
-    """
-  end
-
-  defp earn_held(%{read: {:ok, %{holding: %{position: :none}}}} = assigns) do
-    ~H"""
-    <p id={"#{@id}-balance"} class="earn-portfolio__muted">Nothing lent yet.</p>
-    <.link navigate={~p"/autolaunch/earn"} class="rg-button rg-button--secondary">Deposit</.link>
-    """
-  end
-
-  defp earn_held(%{read: {:error, _}} = assigns),
-    do:
-      ~H|<p id={"#{@id}-balance"} class="earn-portfolio__muted" role="alert">Couldn't be read just now.</p>|
 
   attr :holdings, :any, required: true
   attr :rates, :any, required: true
@@ -1536,7 +1527,12 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           }
           class="portfolio__section"
         >
-          <h3 class="portfolio__subtitle">Earn &amp; borrow positions</h3>
+          <div class="portfolio__xray-identity">
+            <h3 class="portfolio__subtitle">Earn &amp; borrow positions</h3>
+            <.link :if={Earn.Catalog.enabled?()} navigate="/autolaunch/earn" class="standalone-link">
+              Explore all Earn vaults
+            </.link>
+          </div>
           <.live_component
             :if={@rebalance_target}
             module={RebalanceComponent}
@@ -1641,11 +1637,23 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
                 </tr>
               </tbody>
             </table>
-            <p :if={length(data.approvals) > 50} class="portfolio__hint">
-              Showing 50 of {ChainDisplay.count(length(data.approvals))} active approvals.
+            <p :if={length(data.earn_positions) > 50} class="portfolio__hint">
+              Showing 50 of {ChainDisplay.count(length(data.earn_positions))} Earn positions.
             </p>
           </div>
         </div>
+        <p
+          :if={
+            Earn.Catalog.enabled?() and data.earn_positions == [] and
+              data.borrow_positions.aave_v3.status == "no_debt" and
+              data.borrow_positions.compound_v3 == [] and
+              "compound_v3" not in data.summary.incomplete_reads
+          }
+          class="portfolio__hint"
+        >
+          No active Base Earn or borrow positions found for this wallet.
+          <.link navigate="/autolaunch/earn" class="standalone-link">Compare live Earn vaults</.link>
+        </p>
 
         <div id="wallet-xray-approvals" class="portfolio__section">
           <h3 class="portfolio__subtitle">Base token approvals</h3>

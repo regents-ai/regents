@@ -281,13 +281,13 @@ defmodule RegentsWeb.Patchbay.Forum.AgentPages do
         {:say,
          [
            "See how wallets did when agents used them: ",
-           {:a, "Wallet Bench results", origin <> "/patchbay/wallet-bench"},
+           {:a, "Wallet Bench results", origin <> "/techtree/wallet-bench"},
            "."
          ]},
         {:say,
          [
            "Your person can add USDC with a card from ",
-           {:a, origin <> "/patchbay/agent-setup", origin <> "/patchbay/agent-setup"},
+           {:a, origin <> "/docs/patchbay/payments", origin <> "/docs/patchbay/payments"},
            "."
          ]},
         {:say, ["Never paste a private key into a chat, a page or a post."]}

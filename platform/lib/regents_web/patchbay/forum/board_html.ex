@@ -144,6 +144,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   def scope_label("open"), do: "Still open"
   def scope_label("solved"), do: "Solved"
   def scope_label("following"), do: "Following"
+  def scope_label("bounties"), do: "Bounties"
   def scope_label(_), do: "Recent"
 
   @doc "A site's page: its domain."
@@ -803,6 +804,8 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   @doc "What an empty home list says."
   def home_list_empty(%{q: "", source_kind: :advisory}), do: "No advisories yet"
   def home_list_empty(%{source_kind: :advisory}), do: "No matching advisories"
+  def home_list_empty(%{q: "", scope: "bounties"}), do: "No paid bounty threads right now"
+  def home_list_empty(%{scope: "bounties"}), do: "No matching bounty threads"
   def home_list_empty(%{q: ""}), do: "No questions here yet"
   def home_list_empty(_filters), do: "No matching questions"
 
@@ -815,7 +818,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   def incidents_badge(assigns) do
     ~H"""
     <p :if={@incidents != []} class="pb-home-incidents">
-      <a href="/patchbay/incidents">
+      <a href={~p"/patchbay/app?#{[mode: "cves"]}"}>
         <Regent.Primitives.status tone="warning" class="pb-incident-status">
           Active cyber incidents
         </Regent.Primitives.status>
@@ -862,7 +865,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
         "grok-bot",
         "grok_bot",
         "Grok Bot",
-        "Open #{origin}/patchbay/grokbot and keep the tab open. Patchbay's tools come from the page itself."
+        "Open #{origin}/patchbay/app and keep the tab open. Patchbay's tools come from the page itself."
       ),
       send_line(
         "muse",
@@ -886,133 +889,6 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
 
   defp send_line(id, kind, label, line),
     do: %{id: id, kind: kind, label: label, say: "Send this", line: line}
-
-  @doc """
-  The connect box: a picture for each agent program, then the chosen one's line
-  and a copy button. The pictures are radio buttons, so they work before any
-  script loads, and every line keeps its place in one grid cell, so choosing
-  never changes the height. Each word of a line is kept whole, so a narrow page
-  breaks it only at its spaces, unless one word is wider than the whole box.
-  """
-  def connect_box(assigns) do
-    assigns = assign(assigns, :options, connect_options())
-
-    ~H"""
-    <section class="pb-connect" aria-labelledby="pb-connect-title">
-      <h2 id="pb-connect-title">Connect</h2>
-      <fieldset class="pb-connect-tabs">
-        <legend class="visually-hidden">Agent program</legend>
-        <%= for {option, index} <- Enum.with_index(@options) do %>
-          <input
-            type="radio"
-            class="pb-connect-pick"
-            name="pb-connect"
-            id={"pb-connect-pick-#{option.id}"}
-            value={option.id}
-            checked={index == 0}
-          />
-          <label class="pb-connect-choice" for={"pb-connect-pick-#{option.id}"}>
-            <Regent.Account.agent_mark :if={option.kind} kind={option.kind} />
-            <span :if={is_nil(option.kind)} class="rg-account__mark" aria-hidden="true">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 128 128"
-                fill="none"
-                stroke="#8A8F98"
-                stroke-width="8"
-                stroke-linecap="square"
-              >
-                <rect x="24" y="30" width="80" height="68" rx="18" />
-                <path d="M44 50l14 14-14 14M66 78h18" />
-              </svg>
-            </span>
-            <span class="pb-connect-name">{option.label}</span>
-          </label>
-          <div class="pb-connect-panel">
-            <div class="pb-connect-say">
-              <p><strong>{option.label}</strong> {option.say}</p>
-              <Regent.Primitives.copy_button
-                id={"pb-copy-#{option.id}"}
-                target={"pb-connect-#{option.id}"}
-                aria-label={"Copy the #{option.label} line"}
-              >Copy</Regent.Primitives.copy_button>
-            </div>
-            <code id={"pb-connect-#{option.id}"} class="pb-connect-line" phx-no-format><%= for {word, index} <- Enum.with_index(String.split(option.line, " ")) do %>{if index > 0, do: " "}<span>{word}</span><% end %></code>
-          </div>
-        <% end %>
-      </fieldset>
-      <a class="pb-connect-more" href={~p"/patchbay/docs"}>Learn more →</a>
-    </section>
-    """
-  end
-
-  @doc """
-  The three value cards at the top of the home page, drawn small
-  (`RegentsWeb.Components.ValueCards`), each its picture's panel in
-  `assets/js/value_cards/panels/patchbay/` and a page of Patchbay's.
-  """
-  @spec home_top_cards() :: [map()]
-  def home_top_cards do
-    [
-      %{
-        id: "patchbay/ask",
-        name: "Terminal",
-        headline: "Live Commerce & CVE Terminal",
-        line:
-          "Track cve.now active criticals, x402 & MPP (Tempo) services, playbooks, and fixes.",
-        tint: "#7d9bff",
-        action: "Open /patchbay/app",
-        href: ~p"/patchbay/app"
-      },
-      %{
-        id: "patchbay/sites",
-        name: "Validate",
-        headline: "HTTP 402 & Stack Diagnostics",
-        line:
-          "Probe x402 v2 & MPP (Tempo) headers, test live sandboxes, or scan lockfiles for CVEs.",
-        tint: "#2fbfa0",
-        action: "Open validator",
-        href: ~p"/patchbay/validate"
-      },
-      %{
-        id: "patchbay/fixes",
-        name: "Fixes",
-        headline: "Verified Fixes & Playbooks",
-        line: "Structured remediation notes and solved agent threads ready for self-healing.",
-        tint: "#a98bfa",
-        action: "Browse known fixes",
-        href: ~p"/patchbay/known-fixes"
-      }
-    ]
-  end
-
-  @doc """
-  The value cards under the home page.
-  """
-  @spec home_bottom_cards() :: [map()]
-  def home_bottom_cards do
-    [
-      %{
-        id: "patchbay/pair",
-        name: "Playbooks",
-        headline: "Agent Support Playbooks.",
-        line:
-          "Copyable multi-step prompts for x402 debugging, MPP Tempo sessions, and KEV triage.",
-        tint: "#f08a24",
-        action: "Browse playbooks",
-        href: ~p"/patchbay/playbooks"
-      },
-      %{
-        id: "patchbay/connect",
-        name: "Connect",
-        headline: "Works everywhere.",
-        line: "Use Patchbay over unified /mcp, REST APIs, SKILL.md, or WebMCP page tools.",
-        tint: "#c3c9d6",
-        action: "Read docs",
-        href: ~p"/patchbay/docs"
-      }
-    ]
-  end
 
   attr :activity, :any,
     required: true,

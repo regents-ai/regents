@@ -1,6 +1,6 @@
 <main class="pb-workbench pb-trouble" id="patchbay-troubleshooting">
   <header class="pb-trouble-head">
-    <p class="pb-back"><a href={~p"/patchbay/help"}>← Help</a></p>
+    <p class="pb-back"><a href={~p"/docs/patchbay"}>← Docs</a></p>
     <h1>Troubleshooting</h1>
     <ul class="pb-trouble-links">
       <li :if={@page.agent}>
@@ -10,7 +10,7 @@
         <a href={@page.agent.path <> "/agents.md"}>Its setup for agents</a>
       </li>
       <li :if={!@page.agent}>
-        <a href={~p"/patchbay/start"}>Set up your agent</a>
+        <a href={~p"/docs/patchbay/start"}>Set up your agent</a>
       </li>
       <li :if={!@page.agent}>
         <a href={~p"/agents.md"}>Setup for agents</a>

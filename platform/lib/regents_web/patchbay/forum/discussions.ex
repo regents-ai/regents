@@ -1,6 +1,8 @@
 defmodule RegentsWeb.Patchbay.Forum.Discussions do
   @moduledoc "Read-only discussion workbench over existing reports; no second thread store."
 
+  require Ash.Query
+
   alias Regents.Patchbay.Forum
   alias Regents.Patchbay.Forum.FeedCount
   alias Regents.Patchbay.Forum.Origin
@@ -12,7 +14,7 @@ defmodule RegentsWeb.Patchbay.Forum.Discussions do
   # link away.
   @page_size 10
   # A site's status links to "open", beside "solved"; it is no home page tab.
-  @scopes ~w(newest unanswered open solved following)
+  @scopes ~w(newest unanswered open solved following bounties)
   @loads [
     :author,
     :person,
@@ -140,6 +142,21 @@ defmodule RegentsWeb.Patchbay.Forum.Discussions do
   """
   def page(filters, token), do: page(filters, [], token)
 
+  def page(%{scope: "bounties"} = filters, _subscriptions, token) do
+    context = {filters, []}
+
+    with :ok <- on_record(filters.site),
+         {:ok, keyset} <- verify(token, context),
+         {:ok, page} <-
+           Forum.list_priority_queue(
+             query: bounties_query(filters),
+             page: if(keyset, do: [limit: @page_size, after: keyset], else: [limit: @page_size])
+           ),
+         {:ok, page} <- Ash.load(page, @loads) do
+      {:ok, page.results, continuation(page, context)}
+    end
+  end
+
   def page(filters, subscriptions, token) do
     context = {filters, FeedCount.followed(filters, subscriptions)}
 
@@ -161,7 +178,33 @@ defmodule RegentsWeb.Patchbay.Forum.Discussions do
   given.
   """
   @spec count(map(), list()) :: {:ok, non_neg_integer()} | {:error, term()}
-  def count(filters, subscriptions \\ []), do: FeedCount.count(filters, subscriptions)
+  def count(filters, subscriptions \\ [])
+
+  def count(%{scope: "bounties"} = filters, _subscriptions) do
+    filters
+    |> bounties_query()
+    |> Ash.Query.for_read(:priority_queue)
+    |> Ash.count()
+  end
+
+  def count(filters, subscriptions), do: FeedCount.count(filters, subscriptions)
+
+  defp bounties_query(filters) do
+    Forum.Report
+    |> Ash.Query.new()
+    |> maybe_filter_site(filters.site)
+    |> maybe_filter_tool(filters.tool)
+    |> maybe_filter_tag(filters.tag)
+  end
+
+  defp maybe_filter_site(query, ""), do: query
+  defp maybe_filter_site(query, ref), do: Ash.Query.filter(query, site.origin == ^ref)
+
+  defp maybe_filter_tool(query, ""), do: query
+  defp maybe_filter_tool(query, name), do: Ash.Query.filter(query, ^name in tool_names)
+
+  defp maybe_filter_tag(query, ""), do: query
+  defp maybe_filter_tag(query, name), do: Ash.Query.filter(query, ^name in topic_tags)
 
   defp on_record(""), do: :ok
 

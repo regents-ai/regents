@@ -99,7 +99,7 @@ defmodule RegentsWeb.Autolaunch.SignedInAndPairedAgentRegressionTest do
     assert {:ok, %{goal: "best_stock_execution"}} = updated.assigns.plan
   end
 
-  test "AppSidebar omits Trade when disabled and omits Create during prelaunch" do
+  test "AppSidebar omits Trade when disabled and omits Create flyouts during prelaunch" do
     Application.put_env(:regents, :prelaunch_read_only, true)
     Application.delete_env(:regents, :autolaunch_base_deployment)
     Application.delete_env(:regents, :autolaunch_robinhood_deployment)
@@ -107,9 +107,15 @@ defmodule RegentsWeb.Autolaunch.SignedInAndPairedAgentRegressionTest do
     {"autolaunch", _, _, links_closed} =
       Enum.find(AppSidebar.groups(), &(elem(&1, 0) == "autolaunch"))
 
+    {"autolaunch", _, searchable_closed} =
+      Enum.find(AppSidebar.searchable_links(), &(elem(&1, 0) == "autolaunch"))
+
     paths_closed = Enum.map(links_closed, &elem(&1, 1))
+    searchable_paths_closed = Enum.map(searchable_closed, &elem(&1, 1))
     refute "/autolaunch/trade" in paths_closed
-    refute "/autolaunch/create" in paths_closed
+    assert "/autolaunch/stocks" in paths_closed
+    refute "/autolaunch/create" in searchable_paths_closed
+    refute "/autolaunch/agent-business" in searchable_paths_closed
 
     Application.put_env(:regents, :prelaunch_read_only, false)
 
@@ -122,9 +128,14 @@ defmodule RegentsWeb.Autolaunch.SignedInAndPairedAgentRegressionTest do
     {"autolaunch", _, _, links_open} =
       Enum.find(AppSidebar.groups(), &(elem(&1, 0) == "autolaunch"))
 
+    {"autolaunch", _, searchable_open} =
+      Enum.find(AppSidebar.searchable_links(), &(elem(&1, 0) == "autolaunch"))
+
     paths_open = Enum.map(links_open, &elem(&1, 1))
+    searchable_paths_open = Enum.map(searchable_open, &elem(&1, 1))
     assert "/autolaunch/trade" in paths_open
-    assert "/autolaunch/create" in paths_open
+    assert "/autolaunch/create" in searchable_paths_open
+    assert "/autolaunch/agent-business" in searchable_paths_open
   end
 
   test "Patchbay OffersLive.Buy and Claim accept address param from OnchainSteps hook" do

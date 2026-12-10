@@ -5,7 +5,7 @@ defmodule RegentsWeb.Autolaunch.UiAuditRegressionTest do
 
   alias Phoenix.LiveView.AsyncResult
   alias Regents.Autolaunch.Stocks.UpcomingCatalog
-  alias RegentsWeb.Autolaunch.Components.{LearnNavigation, StockSelect}
+  alias RegentsWeb.Autolaunch.Components.StockSelect
   alias RegentsWeb.Autolaunch.{PortfolioLive, StakeComponent}
   alias RegentsWeb.Read
 
@@ -102,6 +102,7 @@ defmodule RegentsWeb.Autolaunch.UiAuditRegressionTest do
 
     assigns = %{
       __changed__: %{},
+      active_tab: :positions,
       access_context: nil,
       account_control: %{kind: :signed_in, label: "AG-Test"},
       created_auctions: %Read{state: :ready, value: [graduated, failed], read_at: now},
@@ -144,22 +145,21 @@ defmodule RegentsWeb.Autolaunch.UiAuditRegressionTest do
     refute html =~ "<td>graduated</td>"
     refute html =~ "draft(s)"
 
+    assert html =~ ~s(id="portfolio-tabs")
+    assert html =~ "Wallet X-Ray"
+    assert html =~ "Positions &amp; Launches"
+    refute html =~ ~s(id="portfolio-earn")
+
     assert html =~ "2 saved launch drafts"
     assert html =~ "Bite Coin"
     assert html =~ "Alpha Agent"
     assert html =~ ~s(href="/autolaunch/create")
     assert html =~ ~s(href="/autolaunch/agent-business")
-  end
 
-  test "LearnNavigation matches /autolaunch/* learn pages and renders active state" do
-    assert Enum.all?(LearnNavigation.paths(), &String.starts_with?(&1, "/autolaunch/"))
-
-    assigns = %{current_path: "/autolaunch/docs"}
-    html = render_html(~H"<LearnNavigation.navigation current_path={@current_path} />")
-
-    assert html =~ "learn-navigation"
-    assert html =~ ~s(href="/autolaunch/how-it-works")
-    assert html =~ ~s(href="/autolaunch/docs" aria-current="page")
+    xray_html = render_html(PortfolioLive.render(%{assigns | active_tab: :xray}))
+    assert xray_html =~ ~s(id="wallet-xray")
+    refute xray_html =~ "portfolio__table--launches"
+    refute xray_html =~ ~s(id="portfolio-earn")
   end
 
   test "StakeComponent claim card distinguishes signed-in without wallet from signed-out" do

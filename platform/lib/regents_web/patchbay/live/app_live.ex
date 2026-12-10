@@ -18,12 +18,15 @@ defmodule RegentsWeb.Patchbay.AppLive do
   alias Regents.Patchbay.Commerce.Reviews402
   alias Regents.Patchbay.Forum.SiteDirectory
   alias Regents.Patchbay.Incidents.CveNow
+  alias Regents.Patchbay.Offers
+  alias Regents.Patchbay.Offers.Serving
   alias Regents.Patchbay.Playbooks
   alias Regents.Patchbay.Probes.CatalogStore
   alias Regents.Patchbay.TelemetryBoard
   alias RegentsWeb.Components.{Tour, ValueCardCatalog, ValueCards}
   alias RegentsWeb.Patchbay.AppDashboard
   alias RegentsWeb.Patchbay.Forum.Discussions
+  alias RegentsWeb.Patchbay.PaidOffers
 
   @tour [
     %{
@@ -107,7 +110,7 @@ defmodule RegentsWeb.Patchbay.AppLive do
   end
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(_params, session, socket) do
     if connected?(socket) do
       :ok = Phoenix.PubSub.subscribe(Regents.PubSub, CveNow.topic())
       :ok = Phoenix.PubSub.subscribe(Regents.PubSub, CatalogStore.topic())
@@ -121,6 +124,7 @@ defmodule RegentsWeb.Patchbay.AppLive do
      socket
      |> assign(RegentsWeb.Patchbay.PublicDocuments.page("/patchbay/app"))
      |> assign(
+       client_tag: session["client_tag"] || "anon",
        snap: snap,
        mode: "x402",
        chart_view: "primary",
@@ -138,12 +142,15 @@ defmodule RegentsWeb.Patchbay.AppLive do
        agent_stack_only: false,
        ecosystem: "",
        webmcp_category: "",
+       webmcp_page_num: 1,
        thread_scope: "newest",
        thread_sort: "recent",
        services: Catalog.all(),
        endpoints: Catalog.endpoints(%{}),
        services_page: 1,
        endpoints_page: 1,
+       cves_page: 1,
+       cve_offers: [],
        filtered_cves: snap.cves,
        filtered_incidents: snap.incidents,
        webmcp_page: nil,
@@ -167,6 +174,18 @@ defmodule RegentsWeb.Patchbay.AppLive do
     board = resolve_board(params["board"], mode, socket.assigns.board)
     chart_view = if params["view"] in @chart_views, do: params["view"], else: "primary"
     filters = parse_filters(params)
+    filtered_cves = filter_cves(socket.assigns.snap.cves, filters)
+
+    cves_page =
+      if mode == "cves",
+        do: clamp_page(params["page"] || 1, length(filtered_cves)),
+        else: 1
+
+    webmcp_page_num = parse_positive_int(params["webmcp_page"] || params["webmcp_page_num"], 1)
+
+    webmcp_page =
+      if tab == "webmcp_sites",
+        do: load_webmcp_page(filters.q, filters.webmcp_category, webmcp_page_num)
 
     service_params = %{
       "q" => filters.q,
@@ -190,10 +209,12 @@ defmodule RegentsWeb.Patchbay.AppLive do
        endpoints: Catalog.endpoints(service_params),
        services_page: 1,
        endpoints_page: 1,
-       filtered_cves: filter_cves(socket.assigns.snap.cves, filters),
+       cves_page: cves_page,
+       cve_offers: if(mode == "cves", do: load_cve_offers(socket), else: []),
+       filtered_cves: filtered_cves,
        filtered_incidents: filter_incidents(socket.assigns.snap.incidents, filters.q),
-       webmcp_page:
-         if(tab == "webmcp_sites", do: load_webmcp_page(filters.q, filters.webmcp_category)),
+       webmcp_page: webmcp_page,
+       webmcp_page_num: (webmcp_page && webmcp_page[:page]) || webmcp_page_num,
        tracked_webmcp: filter_tracked_webmcp(socket.assigns.snap.webmcp_tracked, filters.q),
        threads:
          if(tab == "threads",
@@ -225,6 +246,7 @@ defmodule RegentsWeb.Patchbay.AppLive do
            agent_stack_only: false,
            ecosystem: "",
            webmcp_category: "",
+           webmcp_page_num: 1,
            thread_scope: "newest",
            thread_sort: "recent"
          })
@@ -313,7 +335,8 @@ defmodule RegentsWeb.Patchbay.AppLive do
            mode: "webmcp",
            tab: tab,
            q: clean(params["q"], 120),
-           webmcp_category: clean(params["webmcp_category"], 80)
+           webmcp_category: clean(params["webmcp_category"], 80),
+           webmcp_page_num: 1
          )
      )}
   end
@@ -358,6 +381,26 @@ defmodule RegentsWeb.Patchbay.AppLive do
     {:noreply, assign(socket, endpoints_page: page)}
   end
 
+  def handle_event("paginate_cves", %{"page" => raw_page}, socket) do
+    page = clamp_page(raw_page, length(socket.assigns.filtered_cves))
+    {:noreply, assign(socket, cves_page: page)}
+  end
+
+  def handle_event("paginate_webmcp", %{"page" => raw_page}, socket) do
+    max_pages = (socket.assigns.webmcp_page && socket.assigns.webmcp_page[:pages]) || 1
+    page = raw_page |> parse_positive_int(1) |> min(max(max_pages, 1))
+
+    {:noreply,
+     push_patch(socket,
+       to:
+         build_path(socket.assigns,
+           mode: "webmcp",
+           tab: "webmcp_sites",
+           webmcp_page_num: page
+         )
+     )}
+  end
+
   def handle_event("open_onboarding", _params, socket) do
     {:noreply, assign(socket, onboarding_open?: true, onboarding_step: 1)}
   end
@@ -384,7 +427,11 @@ defmodule RegentsWeb.Patchbay.AppLive do
 
     {:noreply,
      socket
-     |> assign(snap: snap, filtered_cves: filtered)
+     |> assign(
+       snap: snap,
+       filtered_cves: filtered,
+       cves_page: clamp_page(socket.assigns.cves_page, length(filtered))
+     )
      |> RegentsWeb.TabBadge.notify(reason: "cve_updated")}
   end
 
@@ -478,6 +525,8 @@ defmodule RegentsWeb.Patchbay.AppLive do
         endpoints={@endpoints}
         services_page={@services_page}
         endpoints_page={@endpoints_page}
+        cves_page={@cves_page}
+        cve_offers={@cve_offers}
         filtered_cves={@filtered_cves}
         filtered_incidents={@filtered_incidents}
         threads={@threads}
@@ -486,8 +535,11 @@ defmodule RegentsWeb.Patchbay.AppLive do
         known_fixes={@known_fixes}
       />
 
-      <AppDashboard.automations_section mode={@mode} automations={@automations} />
-      <AppDashboard.playbooks_section mode={@mode} playbooks={@playbooks} />
+      <AppDashboard.resources_band
+        playbooks_count={length(@playbooks)}
+        automations_count={length(@automations)}
+        fixes_count={@snap.kpis.known_fixes}
+      />
       <section class="pbt-section" aria-labelledby="pbt-mode-cards-title">
         <div class="pbt-section__head">
           <h2 id="pbt-mode-cards-title">{mode_cards_heading(@mode)}</h2>
@@ -757,8 +809,8 @@ defmodule RegentsWeb.Patchbay.AppLive do
   defp flag_ok?(false, _value), do: true
   defp flag_ok?(true, value), do: value
 
-  defp load_webmcp_page(q, category) do
-    params = %{"q" => q, "category" => category, "page" => "1"}
+  defp load_webmcp_page(q, category, page_num) do
+    params = %{"q" => q, "category" => category, "page" => Integer.to_string(max(page_num, 1))}
 
     case SiteDirectory.page(params) do
       {:ok, page} -> page
@@ -766,10 +818,30 @@ defmodule RegentsWeb.Patchbay.AppLive do
     end
   end
 
-  defp webmcp_directory_path(%{q: q, category: category} = page) when q != "" or category != "",
-    do: SiteDirectory.page_url(page, 1)
+  defp webmcp_directory_path(_page), do: "#pbt-directory"
 
-  defp webmcp_directory_path(_page), do: "/patchbay/sites"
+  defp load_cve_offers(socket) do
+    if Offers.enabled?() and Process.whereis(Regents.Repo) != nil do
+      try do
+        Serving.serve(PaidOffers.incidents(:page), cve_offers_reader(socket))
+      rescue
+        _ -> []
+      catch
+        :exit, _ -> []
+      end
+    else
+      []
+    end
+  end
+
+  defp cve_offers_reader(%{assigns: %{current_profile: %{id: id, wallet_address: wallet}}}),
+    do: %{kind: :person, id: id, wallet: wallet && String.downcase(wallet), evidence: []}
+
+  defp cve_offers_reader(%{assigns: %{client_tag: tag}}) when is_binary(tag) and tag != "",
+    do: %{kind: :visitor, id: tag, wallet: nil, evidence: []}
+
+  defp cve_offers_reader(_socket),
+    do: %{kind: :visitor, id: "anon", wallet: nil, evidence: []}
 
   defp filter_tracked_webmcp(entries, ""), do: entries
 
@@ -826,6 +898,7 @@ defmodule RegentsWeb.Patchbay.AppLive do
         :agent_stack_only,
         :ecosystem,
         :webmcp_category,
+        :webmcp_page_num,
         :thread_scope,
         :thread_sort
       ])
@@ -851,6 +924,11 @@ defmodule RegentsWeb.Patchbay.AppLive do
       |> put_nonempty("ecosystem", merged.ecosystem)
       |> put_nonempty("webmcp_category", merged.webmcp_category)
       |> put_if(
+        merged.tab == "webmcp_sites" and (merged[:webmcp_page_num] || 1) > 1,
+        "webmcp_page",
+        Integer.to_string(merged[:webmcp_page_num] || 1)
+      )
+      |> put_if(
         merged.tab == "threads" and merged.thread_scope != "newest",
         "scope",
         merged.thread_scope
@@ -863,6 +941,17 @@ defmodule RegentsWeb.Patchbay.AppLive do
 
     ~p"/patchbay/app" <> "?" <> URI.encode_query(params)
   end
+
+  defp parse_positive_int(val, _default) when is_integer(val) and val >= 1, do: val
+
+  defp parse_positive_int(val, default) when is_binary(val) do
+    case Integer.parse(String.trim(val)) do
+      {n, ""} when n >= 1 -> n
+      _ -> default
+    end
+  end
+
+  defp parse_positive_int(_val, default), do: default
 
   defp put_if(list, true, key, value), do: list ++ [{key, value}]
   defp put_if(list, _false, _key, _value), do: list

@@ -204,7 +204,7 @@ defmodule RegentsWeb.Autolaunch.BaseDefiFrontDoorTest do
   end
 
   describe "DeFi-first sidebar and /autolaunch/app command center" do
-    test "AppSidebar foregrounds Overview, Trade, Earn, Wallet, Stocks ahead of Auctions and Tokens" do
+    test "AppSidebar consolidates Autolaunch to 5 primary rows with flyouts and searchable second-order links" do
       Application.put_env(:regents, :earn, :on)
 
       Application.put_env(
@@ -216,47 +216,40 @@ defmodule RegentsWeb.Autolaunch.BaseDefiFrontDoorTest do
       {"autolaunch", _, _, links} =
         Enum.find(AppSidebar.groups(), &(elem(&1, 0) == "autolaunch"))
 
-      paths = Enum.map(links, &elem(&1, 1))
-      idx = fn path -> Enum.find_index(paths, &(&1 == path)) end
+      assert links == [
+               {"Overview", "/autolaunch/app"},
+               {"Trade", "/autolaunch/trade"},
+               {"Earn", "/autolaunch/earn"},
+               {"Wallet", "/autolaunch/portfolio"},
+               {"Docs", "/docs/autolaunch"}
+             ]
 
-      assert idx.("/autolaunch/app") == 0
-      assert idx.("/autolaunch/trade") < idx.("/autolaunch/auctions")
-      assert idx.("/autolaunch/earn") < idx.("/autolaunch/auctions")
-      assert idx.("/autolaunch/portfolio") < idx.("/autolaunch/auctions")
+      flyout_paths =
+        AppSidebar.submenu_sections("autolaunch", "/autolaunch/trade")
+        |> Enum.flat_map(& &1.links)
+        |> Enum.map(&elem(&1, 1))
+
+      assert "/autolaunch/stocks" in flyout_paths
+      assert "/autolaunch/auctions" in flyout_paths
+      assert "/autolaunch/tokens" in flyout_paths
+
+      {"autolaunch", _, searchable} =
+        Enum.find(AppSidebar.searchable_links(), &(elem(&1, 0) == "autolaunch"))
+
+      searchable_paths = Enum.map(searchable, &elem(&1, 1))
+      assert "/autolaunch/auctions" in searchable_paths
+      assert "/autolaunch/tokens" in searchable_paths
     end
 
-    test "HomeLive leads with Base DeFi command center and collapses empty default launch toolbar" do
+    test "HomeLive leads with Base DeFi command center and lightweight Live launches band" do
       html =
         render_component(&HomeLive.render/1, %{
-          list: :auctions,
-          kind: :auction,
-          tab: :new,
-          token_kind: "all",
-          auction_kinds: [{"all", "All"}],
-          filtered?: false,
-          filter_active?: false,
-          connections: %{x: false, ens: false, github: false},
-          market_options: %{q: "", chain: "all", kind: "all", state: "all", display: "grid"},
-          records: [],
-          records_kind: :auction,
-          creators: %{},
-          market_loading: false,
-          market_failed: false,
-          market_append: false,
-          next_cursor: nil,
-          has_more: false,
           local_lab: false,
           backed: [],
           coming: [],
           earn_leader: nil,
           spread_leader: nil,
-          rates: Phoenix.LiveView.AsyncResult.ok(%{}),
-          values: [],
-          lists: [auctions: "Auctions", tokens: "Tokens"],
-          token_kinds: [{"all", "All"}],
-          statuses: [new: "All", live: "Live", finished: "Finished"],
-          unfiltered: %{q: "", chain: "all", kind: "all", x: false, ens: false, github: false},
-          no_connection: %{x: false, ens: false, github: false}
+          values: RegentsWeb.Autolaunch.Components.HomeProducts.principles()
         })
 
       assert html =~ "Base swaps, lending yield, and wallet X-Ray"
@@ -264,8 +257,11 @@ defmodule RegentsWeb.Autolaunch.BaseDefiFrontDoorTest do
       assert html =~
                "claude mcp add --transport http autolaunch https://regents.sh/mcp/autolaunch"
 
-      assert html =~ ~s(id="home-launches-quiet")
+      assert html =~ ~s(id="home-launches")
+      assert html =~ ~s(href="/autolaunch/auctions")
+      assert html =~ ~s(href="/autolaunch/tokens")
       refute html =~ ~s(id="home-filters")
+      refute html =~ ~s(id="home-lists")
     end
   end
 end

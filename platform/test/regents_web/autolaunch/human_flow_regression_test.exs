@@ -111,13 +111,16 @@ defmodule RegentsWeb.Autolaunch.HumanFlowRegressionTest do
     assert rows.explained_at == "/autolaunch/how-it-works"
   end
 
-  test "Prelaunch allows legitimate read events on MarketPageLive and ConvertLive" do
+  test "Prelaunch allows legitimate read events on MarketPageLive, RegentLive, LaunchesLive, PortfolioLive and gates LaunchBuilderLive" do
     src =
       File.read!(Path.expand("../../../lib/regents_web/autolaunch/prelaunch.ex", __DIR__))
 
     assert Code.ensure_loaded?(Prelaunch)
     assert src =~ "trade reload_pool refresh_balances retry_snapshot"
-    assert src =~ "RegentsWeb.Autolaunch.ConvertLive => ~w(reload)"
+    assert src =~ "RegentsWeb.Autolaunch.RegentLive => ~w(reload switch_tab)"
+    assert src =~ "RegentsWeb.Autolaunch.LaunchesLive => ~w(filter load-more retry)"
+    assert src =~ "refresh switch_tab scan_wallet"
+    assert src =~ "socket.view == RegentsWeb.Autolaunch.LaunchBuilderLive"
   end
 
   test "Autolaunch JS registers autolaunch:fill, phx:autolaunch:focus, and guards prepare_and_send" do

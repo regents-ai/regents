@@ -230,7 +230,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
           <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/playbooks/debug-x402-http-402"}>
             x402 Debug Playbook
           </a>
-          <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/wallet-bench"}>
+          <a class="pbt-btn pbt-btn--ghost" href={~p"/techtree/wallet-bench"}>
             See Wallet Bench
           </a>
         </div>
@@ -270,7 +270,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
         </p>
         <pre class="pbt-code-snippet"><code>curl -i {@origin}/patchbay/siwa-test</code></pre>
         <div class="pbt-pill-group">
-          <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/start"}>Pair Agent Guide</a>
+          <a class="pbt-btn pbt-btn--ghost" href={~p"/docs/patchbay/start"}>Pair Agent Guide</a>
         </div>
       </article>
     </section>

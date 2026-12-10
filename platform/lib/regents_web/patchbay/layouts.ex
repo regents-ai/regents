@@ -23,13 +23,11 @@ defmodule RegentsWeb.Patchbay.Layouts do
   def app(assigns) do
     path = active_path(assigns)
 
-    profile_path = profile_path(assigns[:current_profile])
-
     assigns =
       Map.merge(assigns, %{
         active_path: path,
         sidebar_section: sidebar_section(path, assigns[:conn]),
-        sidebar_links: if(profile_path, do: [{"Profile", profile_path}], else: [])
+        sidebar_links: []
       })
 
     ~H"""
@@ -73,7 +71,7 @@ defmodule RegentsWeb.Patchbay.Layouts do
         ~p"/patchbay/forum"
 
       match?(%Plug.Conn{path_params: %{"host" => _host}}, conn) ->
-        ~p"/patchbay/sites"
+        ~p"/patchbay/app"
 
       true ->
         nil
@@ -81,14 +79,9 @@ defmodule RegentsWeb.Patchbay.Layouts do
   end
 
   defp sidebar_section(_path, %Plug.Conn{path_params: %{"host" => _host}}),
-    do: ~p"/patchbay/sites"
+    do: ~p"/patchbay/app"
 
   defp sidebar_section(_path, _conn), do: nil
-
-  defp profile_path(%{public_id: public_id}) when is_binary(public_id) and public_id != "",
-    do: ~p"/patchbay/agents/#{public_id}"
-
-  defp profile_path(_), do: nil
 
   @doc """
   What every Patchbay page's frame and head read beside its title: the account

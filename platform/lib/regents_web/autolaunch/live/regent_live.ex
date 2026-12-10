@@ -1,10 +1,21 @@
 defmodule RegentsWeb.Autolaunch.RegentLive do
   @moduledoc false
   use RegentsWeb, :live_view
-  alias Regents.Autolaunch.{Lab, MemestockLanes, RegentFacts}
+
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
+    only: [spend_page_read: 1, wallet_auth: 1]
+
+  alias Phoenix.LiveView.AsyncResult
+  alias Regents.Autolaunch.{Lab, MemestockLanes, Pool, RegentFacts}
+  alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Stocks.{Amounts, FeeSchedule}
+  alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
   alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
-  alias RegentsWeb.Autolaunch.{TokenDisplay, UsdValue}
+  alias RegentsWeb.Autolaunch.{Paths, PublicDocuments, TokenDisplay, UsdValue}
+
+  @shown [filter: [auction: [hidden: false]]]
+  @concurrency 4
+  @read_timeout Application.compile_env!(:regents, :convert_read_timeout)
 
   @sources %{
     memestock_base: {"Memestock trades on Base", "The stock-side share, swapped to USDC."},
@@ -27,25 +38,106 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     {"Patchbay", ["10% of priority question payments"]}
   ]
 
-  def mount(_, _, socket) do
+  def mount(_params, _session, socket) do
+    tab = tab_from_socket(socket)
+
     {:ok,
      socket
-     |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/regent"))
-     |> assign(local_lab?: Lab.test_chain?(), revenue_sources: @revenue_sources)
-     |> assign_ok(:facts, &RegentFacts.read/0)
-     |> assign_ok(:base_lane, &MemestockLanes.base/0)
-     |> assign_ok(:robinhood_lane, &MemestockLanes.robinhood/0)}
+     |> assign(PublicDocuments.page(path_for(tab)))
+     |> assign(
+       active_tab: tab,
+       local_lab?: Lab.test_chain?(),
+       revenue_sources: @revenue_sources,
+       facts: %AsyncResult{},
+       base_lane: %AsyncResult{},
+       robinhood_lane: %AsyncResult{},
+       overview_loaded?: false,
+       convert_base: %AsyncResult{},
+       convert_robinhood: %AsyncResult{},
+       convert_base_names: nil,
+       convert_robinhood_names: nil,
+       convert_loaded?: false
+     )
+     |> ensure_tab_loaded(tab)}
   end
+
+  def handle_params(_params, _uri, socket) do
+    tab = tab_from_socket(socket)
+
+    {:noreply,
+     socket
+     |> assign(active_tab: tab)
+     |> assign(PublicDocuments.page(path_for(tab)))
+     |> ensure_tab_loaded(tab)}
+  end
+
+  def handle_event("switch_tab", %{"tab" => tab}, socket) do
+    target = if tab == "convert", do: :convert, else: :regent
+
+    if connected?(socket) do
+      {:noreply, push_patch(socket, to: path_for(target))}
+    else
+      {:noreply,
+       socket
+       |> assign(active_tab: target)
+       |> assign(PublicDocuments.page(path_for(target)))
+       |> ensure_tab_loaded(target)}
+    end
+  end
+
+  def handle_event("reload", _, socket) do
+    if spend_page_read(socket) == :ok,
+      do: {:noreply, load_converter(socket, false)},
+      else: {:noreply, socket}
+  end
+
+  def handle_event(_, _, socket), do: {:noreply, socket}
+
+  def handle_info(:reload_pool, socket), do: {:noreply, load_converter(socket, false)}
+  def handle_info(_, socket), do: {:noreply, socket}
+
+  defp ensure_tab_loaded(%{assigns: %{overview_loaded?: false}} = socket, :regent) do
+    socket
+    |> assign(overview_loaded?: true)
+    |> assign_ok(:facts, &RegentFacts.read/0)
+    |> assign_ok(:base_lane, &MemestockLanes.base/0)
+    |> assign_ok(:robinhood_lane, &MemestockLanes.robinhood/0)
+  end
+
+  defp ensure_tab_loaded(%{assigns: %{convert_loaded?: false}} = socket, :convert) do
+    socket
+    |> assign(convert_loaded?: true)
+    |> load_converter(true)
+  end
+
+  defp ensure_tab_loaded(socket, _tab), do: socket
+
+  defp tab_from_socket(%{assigns: %{live_action: :convert}}), do: :convert
+  defp tab_from_socket(_), do: :regent
+
+  defp path_for(:convert), do: "/autolaunch/convert"
+  defp path_for(:regent), do: "/autolaunch/regent"
 
   defp assign_ok(s, k, fun),
     do: assign_async(s, k, fn -> with {:ok, v} <- fun.(), do: {:ok, %{k => v}} end)
 
   def render(assigns) do
+    active_tab = assigns[:active_tab] || if(assigns[:live_action] == :convert, do: :convert, else: :regent)
+
+    if active_tab == :convert do
+      render_convert(assign(assigns, active_tab: :convert))
+    else
+      render_overview(assign(assigns, active_tab: :regent))
+    end
+  end
+
+  defp render_overview(assigns) do
     ~H"""
     <div class="fact-page regent-next">
       <header class="autolaunch-heading">
         <h1>REGENT</h1>
       </header>
+      <.regent_tabs active={:regent} />
       <p :if={@local_lab?} id="regent-next-scope" class="regent-scope" role="note">
         Public Base mainnet data and links. The test REGENT on this fork is separate and is not bought, staked or redeemed here.
       </p>
@@ -628,4 +720,217 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
   end
 
   defp grouped(n), do: Amounts.grouped(Integer.to_string(n))
+
+  attr :active, :atom, required: true
+
+  defp regent_tabs(assigns) do
+    ~H"""
+    <nav id="regent-tabs" class="autolaunch-tabs autolaunch-tabs--bar" aria-label="REGENT views">
+      <.link patch={~p"/autolaunch/regent"} aria-current={@active == :regent && "page"}>Overview</.link>
+      <.link patch={~p"/autolaunch/convert"} aria-current={@active == :convert && "page"}>Fee Converter</.link>
+    </nav>
+    """
+  end
+
+  defp render_convert(assigns) do
+    auth_assigns =
+      Map.update(assigns, :account_control, %{kind: :signed_out}, &(&1 || %{kind: :signed_out}))
+
+    assigns =
+      assign(assigns,
+        auth: wallet_auth(auth_assigns),
+        chains: [
+          {"convert-base",
+           if(Lab.test_chain?(), do: "Base test network", else: "Base"),
+           if(Lab.test_chain?(), do: "test", else: "base"),
+           assigns[:convert_base] || %AsyncResult{},
+           assigns[:convert_base_names], StocksLab.configured?()},
+          {"convert-robinhood",
+           if(RobinhoodLab.test_chain?(), do: "Robinhood test network", else: "Robinhood Chain"),
+           if(RobinhoodLab.test_chain?(), do: "test", else: "robinhood"),
+           assigns[:convert_robinhood] || %AsyncResult{},
+           assigns[:convert_robinhood_names], RobinhoodLab.configured?()}
+        ]
+      )
+
+    ~H"""
+    <article id="autolaunch-convert" class="autolaunch-page">
+      <header class="autolaunch-heading">
+        <Regent.Structure.section_bar>
+          <h1 class="rg-section-bar__label">REGENT Fees</h1>
+        </Regent.Structure.section_bar>
+        <div>
+          <Regent.Primitives.button phx-click="reload" variant="secondary">Refresh</Regent.Primitives.button>
+        </div>
+      </header>
+      <.regent_tabs active={:convert} />
+      <.convert_chain
+        :for={{id, title, ac, rows, names, open?} <- @chains}
+        id={id}
+        title={title}
+        address_chain={ac}
+        rows={rows}
+        pending_names={names}
+        open?={open?}
+        auth={@auth}
+      />
+    </article>
+    """
+  end
+
+  defp convert_chain(assigns) do
+    ~H"""
+    <section id={@id} class="autolaunch-convert" aria-label={@title}>
+      <h2 class="autolaunch-convert__title">{@title}</h2>
+      <p :if={!@open?}>Memestock launches are not open on this network yet.</p>
+      <%= if @open? && @rows.loading && is_nil(@rows.result) && is_list(@pending_names) && @pending_names != [] do %>
+        <p class="autolaunch-convert__muted autolaunch-convert__wallet" role="status">
+          Reading converter wallet…
+        </p>
+        <div :for={name <- @pending_names} class="autolaunch-convert__row" aria-hidden="true">
+          <h3 class="autolaunch-convert__name">
+            <span class="autolaunch-convert__pending-name">{name}</span>
+          </h3>
+          <p class="autolaunch-convert__muted">Reading fees…</p>
+        </div>
+      <% end %>
+      <p :if={@open? && (@rows.failed || is_nil(@pending_names)) && is_nil(@rows.result)} role="alert">
+        The launches could not be read just now.
+      </p>
+      <p :if={
+        @open? &&
+          (@rows.result == [] || (@rows.loading && @pending_names == [] && is_nil(@rows.result)))
+      }>
+        No Memestock token has graduated yet.
+      </p>
+      <p :if={converter(@rows.result)} class="autolaunch-convert__muted autolaunch-convert__wallet">
+        Converter wallet
+        <Regent.Primitives.address
+          id={"#{@id}-converter"}
+          address={converter(@rows.result)}
+          chain={@address_chain}
+        />
+      </p>
+      <p
+        :if={is_list(@rows.result) && @rows.result != [] && !converter(@rows.result)}
+        class="autolaunch-convert__muted autolaunch-convert__wallet"
+      >
+        Converter wallet unavailable.
+      </p>
+      <% all_rows = @rows.result || [] %>
+      <% visible_rows = Enum.take(all_rows, 25) %>
+      <div :for={row <- visible_rows} id={"#{row.id}-row"} class="autolaunch-convert__row">
+        <h3 class="autolaunch-convert__name">
+          <.link navigate={row.href}>{row.name} · {row.symbol}</.link>
+        </h3>
+        <p :if={match?({:ok, _}, row.pool)} class="autolaunch-convert__muted" title={waiting_exact(row.pool)}>
+          {waiting(row.pool)}
+        </p>
+        <p :if={match?({:error, _}, row.pool)} class="autolaunch-convert__muted" role="alert">
+          This launch's fees could not be read just now.
+        </p>
+        <.live_component
+          :if={match?({:ok, _}, row.pool)}
+          module={RegentsWeb.Autolaunch.ConvertComponent}
+          id={row.id}
+          title={"REGENT's share of #{row.symbol}"}
+          launch={row.launch}
+          pool={elem(row.pool, 1)}
+          {@auth}
+        />
+      </div>
+      <p :if={length(all_rows) > length(visible_rows)} class="autolaunch-convert__muted">
+        Showing top {AutolaunchHelpers.grouped_int(length(visible_rows))} of {AutolaunchHelpers.grouped_int(length(all_rows))} launches by waiting fees.
+      </p>
+    </section>
+    """
+  end
+
+  defp load_converter(socket, reset?),
+    do: Enum.reduce([:base, :robinhood], socket, &load_convert_chain(&2, &1, reset?))
+
+  defp load_convert_chain(s, chain, reset?) do
+    tokens = chain_tokens(chain)
+    async_key = if chain == :base, do: :convert_base, else: :convert_robinhood
+    names_key = if chain == :base, do: :convert_base_names, else: :convert_robinhood_names
+
+    s
+    |> assign(names_key, convert_names(tokens))
+    |> assign_async(
+      async_key,
+      fn -> with {:ok, t} <- tokens, do: {:ok, %{async_key => chain_rows(chain, t)}} end,
+      reset: reset?
+    )
+  end
+
+  defp convert_names({:ok, tokens}), do: Enum.map(tokens, &"#{&1.name} · #{&1.symbol}")
+  defp convert_names({:error, _}), do: nil
+
+  defp chain_tokens(:base) do
+    if StocksLab.configured?() do
+      with {:ok, tokens} <- Regents.Autolaunch.list_tokens(actor: nil, query: @shown),
+           do:
+             {:ok,
+              Enum.filter(tokens, &match?(%{auction: %{kind: :stocks, state: :graduated}}, &1))}
+    else
+      {:ok, []}
+    end
+  end
+
+  defp chain_tokens(:robinhood) do
+    if RobinhoodLab.configured?() do
+      with {:ok, tokens} <- Regents.Autolaunch.list_listed_tokens(actor: nil, query: @shown),
+           do: {:ok, Enum.filter(tokens, &RobinhoodLab.chain?(&1.auction.chain_id))}
+    else
+      {:ok, []}
+    end
+  end
+
+  defp chain_rows(chain, tokens) do
+    {reader, key_fn} =
+      if chain == :base,
+        do: {&Pool.read(&1.auction, history?: false), &"convert-base-#{&1.auction.id}"},
+        else:
+          {&Pool.read_robinhood(&1.auction, history?: false),
+           &"convert-robinhood-#{&1.auction.auction_address}"}
+
+    tokens
+    |> Task.async_stream(reader,
+      max_concurrency: @concurrency,
+      timeout: @read_timeout,
+      on_timeout: :kill_task
+    )
+    |> Enum.zip_with(tokens, fn
+      {:ok, pool}, t -> build_convert_row(chain, key_fn.(t), t, pool)
+      {:exit, :timeout}, t -> build_convert_row(chain, key_fn.(t), t, {:error, :timeout})
+    end)
+    |> Enum.sort_by(&waiting_amount/1, {:desc, Decimal})
+  end
+
+  defp build_convert_row(chain, id, t, pool),
+    do: %{
+      id: id,
+      name: t.name,
+      symbol: t.symbol,
+      href: Paths.token(t.auction),
+      launch: %{chain: chain, auction: t.auction},
+      pool: pool
+    }
+
+  defp waiting_amount(%{pool: {:ok, p}}), do: Decimal.new(p.fees.regent.accrued)
+  defp waiting_amount(_), do: Decimal.new(-1)
+
+  defp waiting({:ok, p}),
+    do: "#{AutolaunchHelpers.compact_amount(p.fees.regent.accrued)} #{p.currency.symbol} waiting"
+
+  defp waiting_exact({:ok, p}), do: "#{p.fees.regent.accrued} #{p.currency.symbol} waiting"
+
+  defp converter(rows) when is_list(rows) do
+    Enum.find_value(rows, fn
+      %{pool: {:ok, p}} -> p.fees.regent.converter
+      _ -> nil
+    end)
+  end
+
+  defp converter(_), do: nil
 end

@@ -153,6 +153,6 @@ if (typeof document.modelContext?.registerTool === "function") {
 - Answer failures with a sentence the agent can act on, such as "Search for flights first", never a bare error.
 - Keep the ordinary interface working. WebMCP is an addition, and a hosted MCP server pairs well with it for agents that are not in a browser.
 
-Sources: the [WebMCP specification](https://webmachinelearning.github.io/webmcp/), [Chrome's WebMCP documentation](https://developer.chrome.com/docs/ai/webmcp) and [ChatGPT's site tools documentation](https://learn.chatgpt.com/docs/webmcp). To see how real sites' tools behave, browse [/patchbay/sites](/patchbay/sites).
+Sources: the [WebMCP specification](https://webmachinelearning.github.io/webmcp/), [Chrome's WebMCP documentation](https://developer.chrome.com/docs/ai/webmcp) and [ChatGPT's site tools documentation](https://learn.chatgpt.com/docs/webmcp). To see how real sites' tools behave, browse [/patchbay/app?mode=webmcp](/patchbay/app?mode=webmcp).
 
 <%= trailer() %>

@@ -1,13 +1,12 @@
-defmodule RegentsWeb.Autolaunch.CreateLive do
+defmodule RegentsWeb.Autolaunch.LaunchBuilder.Revstake do
   @moduledoc false
-  use RegentsWeb, :live_view
+  use RegentsWeb, :html
+  import Phoenix.LiveView, only: [start_async: 3]
   import RegentsWeb.Autolaunch.Components.CreateForm
 
   alias RegentChain.Address
-
   alias Regents.Autolaunch.{Lab, LaunchActions, LaunchDraft, LaunchDraftImageStorage}
   alias Regents.Autolaunch.TreasurySecurity
-
   alias RegentsWeb.Autolaunch.Components.{CreateForm, MarketCard}
   alias RegentsWeb.Autolaunch.UsdValue
   alias RegentsWeb.Live.Session
@@ -58,7 +57,7 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
   @no_connections_ack "I realize my Revstake auction may not appear in the gallery or list, because reputation and social proof are important for raising initial funds for an agent"
   @eoa_ack "This auction will be owned by my EOA private key, and significant harm and token value will happen if it is lost or compromised. I was warned to create a Gnosis Safe or 0xSplits smart account as the owner, and I realize auction bidders and token owners will see that it is EOA-owned and more risky. I accept these problems, and wish to continue with EOA ownership of the token."
 
-  def mount(_, _, socket) do
+  def init(_params, socket) do
     actor = CreateForm.human_actor(socket)
 
     socket =
@@ -81,13 +80,11 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
       kind: :revstake,
       blank: %LaunchDraft{},
       upload: :launch_image,
-      progress: &handle_image_progress/3,
+      progress: &__MODULE__.handle_image_progress/3,
       assign_sketch: &assign_sketch/2,
       on_connected: &load_create/2
     })
   end
-
-  def handle_params(_, _, socket), do: {:noreply, socket}
 
   def handle_event(event, params, socket) when event in @autosave_events,
     do:
@@ -155,6 +152,40 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
          no_connections_typed: t,
          connections_waived: String.trim(t) == @no_connections_ack
        )}
+
+  def handle_event(_, _, s), do: {:noreply, s}
+
+  def handle_info(msg, socket) do
+    CreateForm.handle_common_info(msg, socket, %{
+      kind: "revstake",
+      head: "base",
+      paused: &LaunchActions.launches_paused/0,
+      reload_view: &load_create/2,
+      reload_draft: &CreateForm.reload_draft(:revstake, &1),
+      assign_loaded: &assign_loaded_draft/3,
+      assign_connections: &assign_connections/1,
+      after_agent: &check_treasury/1,
+      on_launched: &assign(&1, connections_waived: false, no_connections_typed: "")
+    })
+  end
+
+  def handle_async(:treasury_check, res, s),
+    do: {:noreply, assign(s, treasury_check: checked(s.assigns.treasury_check, res))}
+
+  def handle_image_progress(:launch_image, %{done?: true} = entry, socket) do
+    CreateForm.finish_image(:revstake, entry, socket, fn s, stored, actor ->
+      s
+      |> assign_loaded_draft(stored.draft, actor)
+      |> assign_draft_values(
+        stored.draft
+        |> CreateForm.draft_values(@stored_params)
+        |> Map.put("image", LaunchDraftImageStorage.public_url(stored.image))
+      )
+      |> assign(draft_errors: %{}, image_notice: nil)
+    end)
+  end
+
+  def handle_image_progress(:launch_image, _, s), do: {:noreply, s}
 
   def render(assigns) do
     draft = List.first(assigns.launch_drafts)
@@ -308,25 +339,6 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
         })
   end
 
-  def handle_info(msg, socket) do
-    CreateForm.handle_common_info(msg, socket, %{
-      kind: "revstake",
-      head: "base",
-      paused: &LaunchActions.launches_paused/0,
-      reload_view: &load_create/2,
-      reload_draft: &CreateForm.reload_draft(:revstake, &1),
-      assign_loaded: &assign_loaded_draft/3,
-      assign_connections: &assign_connections/1,
-      after_agent: &check_treasury/1,
-      on_launched: &assign(&1, connections_waived: false, no_connections_typed: "")
-    })
-  end
-
-  def handle_async(:treasury_check, res, s),
-    do: {:noreply, assign(s, treasury_check: checked(s.assigns.treasury_check, res))}
-
-  def handle_async(:launches_paused, res, s), do: CreateForm.handle_paused_async(res, s)
-
   defp autosaved(socket, event, values) do
     socket
     |> CreateForm.apply_autosave(values, save_section(socket, event, values),
@@ -380,21 +392,6 @@ defmodule RegentsWeb.Autolaunch.CreateLive do
 
   defp autosave_draft("autosave_launch_treasury", d, v, a),
     do: Regents.Autolaunch.autosave_launch_treasury(d, v, actor: a)
-
-  defp handle_image_progress(:launch_image, %{done?: true} = entry, socket) do
-    CreateForm.finish_image(:revstake, entry, socket, fn s, stored, actor ->
-      s
-      |> assign_loaded_draft(stored.draft, actor)
-      |> assign_draft_values(
-        stored.draft
-        |> CreateForm.draft_values(@stored_params)
-        |> Map.put("image", LaunchDraftImageStorage.public_url(stored.image))
-      )
-      |> assign(draft_errors: %{}, image_notice: nil)
-    end)
-  end
-
-  defp handle_image_progress(:launch_image, _, s), do: {:noreply, s}
 
   defp load_create(socket, actor) do
     case CreateForm.current_or_new_draft(socket, actor, :revstake) do

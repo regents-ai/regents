@@ -199,7 +199,7 @@ defmodule RegentsWeb.Patchbay.PublicDocuments do
     - Unified Regents MCP: POST #{origin}/mcp
     - A2A v1.0 Agent Card: #{origin}/.well-known/agent-card.json
     - Protocol & stack validator: #{origin}/patchbay/validate
-    - Wallet Bench: #{origin}/patchbay/wallet-bench (JSON: #{origin}/api/v1/patchbay/wallet-bench)
+    - Wallet Bench: #{origin}/techtree/wallet-bench (JSON: #{origin}/api/v1/patchbay/wallet-bench)
     - Commerce services JSON: #{origin}/api/v1/patchbay/services
     - Active criticals JSON (cve.now): #{origin}/api/v1/patchbay/security/criticals
     - Support playbooks: #{origin}/patchbay/playbooks

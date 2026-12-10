@@ -283,7 +283,7 @@ defmodule RegentsWeb.Autolaunch.TradeFlagshipTest do
     on_exit(fn -> Cachex.del(@cache, :snapshot) end)
     rows = [row("AAPL", 10, "robinhood"), row("PLTR", 0, "parity"), row("NVDA", -87, "base")]
     {:ok, true} = Cachex.put(@cache, :snapshot, %{spreads: rows})
-    socket = trade(%{})
+    socket = trade(%{"tab" => "spreads"})
     assert Enum.map(socket.assigns.last_scan.spreads, & &1.ticker) == ~w(NVDA AAPL PLTR)
     assert text(socket, "#spreads h2") == "Cross-chain spreads"
     assert [base, rh] = attr(socket, ".trade__board a", "href") |> Enum.map(&query/1)
@@ -296,7 +296,7 @@ defmodule RegentsWeb.Autolaunch.TradeFlagshipTest do
   test "live scans replace cached rows at the scanned notional and a failed rescan keeps them visible" do
     rows = [row("NVDA", 50, "robinhood")]
     result = {:ok, %{amount: "275.5", spreads: rows, errors: []}}
-    {:noreply, scanned} = TradeLive.handle_async(:scan, {:ok, result}, trade(%{}))
+    {:noreply, scanned} = TradeLive.handle_async(:scan, {:ok, result}, trade(%{"tab" => "spreads"}))
     assert [url] = attr(scanned, "#spreads a", "href")
     assert query(url)["amount"] == "275.5"
     {:noreply, failed} = TradeLive.handle_async(:scan, {:exit, :timeout}, scanned)
@@ -305,7 +305,7 @@ defmodule RegentsWeb.Autolaunch.TradeFlagshipTest do
   end
 
   test "each strategy card builds its named plan in one press and exposes matching manual inputs" do
-    socket = trade(%{})
+    socket = trade(%{"tab" => "spreads"})
     presets = attr(socket, "#strategy [phx-click=select_preset]", "phx-value-preset")
 
     assert presets ==
@@ -332,6 +332,25 @@ defmodule RegentsWeb.Autolaunch.TradeFlagshipTest do
     for params <- [%{}, %{"preset" => "other"}, %{"preset" => %{"goal" => "stock_rotation"}}] do
       assert event(selected, "select_preset", params) == selected
     end
+  end
+
+  test "TradeLive switches cleanly across Swap, Spreads & Planner, and Automations & MCP tabs" do
+    swap = trade(%{})
+    assert swap.assigns.active_tab == :swap
+    assert Floki.find(page(swap), "#trade-panel-swap") != []
+    assert Floki.find(page(swap), "#spreads") == []
+    assert Floki.find(page(swap), "#automations") == []
+
+    spreads = event(swap, "switch_tab", %{"tab" => "spreads"})
+    assert spreads.assigns.active_tab == :spreads
+    assert Floki.find(page(spreads), "#spreads") != []
+    assert Floki.find(page(spreads), "#strategy") != []
+    assert Floki.find(page(spreads), "#trade-panel-swap") == []
+
+    automations = event(spreads, "switch_tab", %{"tab" => "automations"})
+    assert automations.assigns.active_tab == :automations
+    assert Floki.find(page(automations), "#automations") != []
+    assert Floki.find(page(automations), "#spreads") == []
   end
 
   defp row(ticker, bps, cheaper),

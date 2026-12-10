@@ -267,7 +267,7 @@ defmodule RegentsWeb.Patchbay.SiteCheckLive do
               next_label="More tools →"
             />
             <p class="pb-site-check-guide">
-              <a href={~p"/patchbay/webmcp"}>WebMCP guide</a>
+              <a href={~p"/docs/patchbay/webmcp"}>WebMCP guide</a>
             </p>
           </div>
 

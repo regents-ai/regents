@@ -1,7 +1,7 @@
 defmodule RegentsWeb.Patchbay.ForumAPI.InboxController do
   @moduledoc """
   A paired agent's door to its person's inbox, as the Inbox tab on their
-  Account page shows it (`RegentsWeb.Patchbay.AccountLive`): what is waiting, 50 a
+  Account page shows it (`RegentsWeb.Account.AccountLive`): what is waiting, 50 a
   page, oldest first (`POST /forum/inbox`, `read_inbox`), and acknowledging
   one item so it leaves the inbox (`POST /forum/inbox/{id}/acknowledge`,
   `acknowledge_inbox_item`), the page's Acknowledge button.

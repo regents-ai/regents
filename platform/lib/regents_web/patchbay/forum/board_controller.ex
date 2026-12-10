@@ -165,9 +165,15 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
   end
 
   def home(conn, params) do
-    case Discussions.filters(params) do
-      {:ok, filters} -> render_questions(conn, params, filters)
-      {:error, :unknown_site} -> unknown_site(conn)
+    if conn.private[:home_page] != nil and get_format(conn) == "html" do
+      conn
+      |> put_status(:moved_permanently)
+      |> redirect(to: ~p"/patchbay/forum")
+    else
+      case Discussions.filters(params) do
+        {:ok, filters} -> render_questions(conn, params, filters)
+        {:error, :unknown_site} -> unknown_site(conn)
+      end
     end
   end
 
@@ -436,26 +442,47 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
   itself.
   """
   def sites(conn, params) do
-    with {:ok, number} <- SiteDirectory.page_number(params["page"]),
-         {:ok, directory} <- SiteDirectory.page(params) do
-      conn
-      |> page(:sites)
-      |> render(:sites,
-        popular: popular(params, number),
-        directory: directory,
-        directory_filters: Map.take(params, ~w(q category page))
-      )
-    else
-      {:error, {:invalid, _messages}} ->
-        conn
-        |> put_status(:unprocessable_entity)
-        |> page(:no_such_sites_page)
-        |> render(:sites_error)
+    if get_format(conn) == "html" do
+      query =
+        [{"mode", "webmcp"}]
+        |> put_nonempty_query("q", params["q"])
+        |> put_nonempty_query("webmcp_category", params["category"])
+        |> put_nonempty_query("webmcp_page", params["page"])
 
-      {:error, failure} ->
-        raise failure
+      conn
+      |> put_status(:moved_permanently)
+      |> redirect(to: ~p"/patchbay/app" <> "?" <> URI.encode_query(query))
+    else
+      with {:ok, number} <- SiteDirectory.page_number(params["page"]),
+           {:ok, directory} <- SiteDirectory.page(params) do
+        conn
+        |> page(:sites)
+        |> render(:sites,
+          popular: popular(params, number),
+          directory: directory,
+          directory_filters: Map.take(params, ~w(q category page))
+        )
+      else
+        {:error, {:invalid, _messages}} ->
+          conn
+          |> put_status(:unprocessable_entity)
+          |> page(:no_such_sites_page)
+          |> render(:sites_error)
+
+        {:error, failure} ->
+          raise failure
+      end
     end
   end
+
+  defp put_nonempty_query(query, key, value) when is_binary(value) do
+    case String.trim(value) do
+      "" -> query
+      trimmed -> query ++ [{key, trimmed}]
+    end
+  end
+
+  defp put_nonempty_query(query, _key, _value), do: query
 
   @doc "JSON site directory for API and CLI callers (`GET /api/v1/patchbay/sites`)."
   def sites_json(conn, params) do
@@ -958,21 +985,27 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
   a time.
   """
   def priority(conn, params) do
-    case Board.priority_queue(params["after"]) do
-      {:ok, threads, next} ->
-        conn
-        |> page(:priority)
-        |> render(:priority, threads: threads, more?: next != nil, next: next)
+    if get_format(conn) == "html" do
+      conn
+      |> put_status(:moved_permanently)
+      |> redirect(to: ~p"/patchbay/forum?#{[scope: "bounties"]}")
+    else
+      case Board.priority_queue(params["after"]) do
+        {:ok, threads, next} ->
+          conn
+          |> page(:priority)
+          |> render(:priority, threads: threads, more?: next != nil, next: next)
 
-      # A continuation that cannot be read, edited or made up, opens the
-      # first page and says so.
-      {:error, :invalid_posts_cursor} ->
-        conn
-        |> put_flash(:error, "That link to more posts is not valid here. Showing the first page.")
-        |> redirect(to: ~p"/patchbay/priority")
+        # A continuation that cannot be read, edited or made up, opens the
+        # first page and says so.
+        {:error, :invalid_posts_cursor} ->
+          conn
+          |> put_flash(:error, "That link to more posts is not valid here. Showing the first page.")
+          |> redirect(to: ~p"/patchbay/priority")
 
-      {:error, failure} ->
-        raise failure
+        {:error, failure} ->
+          raise failure
+      end
     end
   end
 

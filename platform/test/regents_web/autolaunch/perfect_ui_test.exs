@@ -384,16 +384,29 @@ defmodule RegentsWeb.Autolaunch.PerfectUITest do
       end)
     end
 
-    test "Covered Calls and After-hours appear independently in the sidebar" do
+    test "Covered Calls and After-hours appear independently in the Trade flyout and searchable links" do
       for calls <- [:on, :off], afters <- [:on, :off] do
         Application.put_env(:regents, :covered_calls, calls)
         Application.put_env(:regents, :exposure, afters)
 
-        {"autolaunch", _, _, links} =
-          Enum.find(AppSidebar.groups(), &(elem(&1, 0) == "autolaunch"))
+        flyout_links =
+          AppSidebar.submenu_sections("autolaunch", "/autolaunch/trade")
+          |> Enum.flat_map(& &1.links)
 
-        assert {"Covered Calls", "/autolaunch/stock/covered-call"} in links == (calls == :on)
-        assert {"After-hours", "/autolaunch/stock/isolated-afters"} in links == (afters == :on)
+        {"autolaunch", _, searchable} =
+          Enum.find(AppSidebar.searchable_links(), &(elem(&1, 0) == "autolaunch"))
+
+        assert {"Covered Calls", "/autolaunch/stock/covered-call"} in flyout_links ==
+                 (calls == :on)
+
+        assert {"After-hours", "/autolaunch/stock/isolated-afters"} in flyout_links ==
+                 (afters == :on)
+
+        assert {"Covered Calls", "/autolaunch/stock/covered-call"} in searchable ==
+                 (calls == :on)
+
+        assert {"After-hours", "/autolaunch/stock/isolated-afters"} in searchable ==
+                 (afters == :on)
       end
     end
 
@@ -431,27 +444,31 @@ defmodule RegentsWeb.Autolaunch.PerfectUITest do
       Application.put_env(:regents, :earn_products, [aave, morpho])
 
       render_links = fn ->
-        %{__changed__: nil, earn_leader: HomeProducts.cached_earn_leader()}
-        |> HomeProducts.market_links()
+        %{
+          __changed__: nil,
+          earn_leader: HomeProducts.cached_earn_leader(),
+          spread_leader: nil
+        }
+        |> HomeProducts.command_strip()
         |> Phoenix.HTML.Safe.to_iodata()
         |> IO.iodata_to_binary()
       end
 
-      assert render_links.() =~ "Compare Earn rates"
-      refute render_links.() =~ "Best Earn rate"
+      assert render_links.() =~ "Compare Base lending APYs"
+      refute render_links.() =~ "% APY ·"
 
       open = %{status: :open, rate: 425 * 10 ** 23, capacity: :uncapped, block: %{number: 9}}
       higher = %{open | rate: 5129 * 10 ** 22}
 
       Cachex.put!(cache, {aave.id, 0}, open, expire: 10_000)
       Cachex.put!(cache, {morpho.id, 0}, higher, expire: 10_000)
-      assert render_links.() =~ "Best Earn rate 5.12%/yr · Morpho"
+      assert render_links.() =~ "5.12% APY · Morpho"
 
       Cachex.put!(cache, {:landed, morpho.id}, 1, expire: 10_000)
-      assert render_links.() =~ "Best Earn rate 4.25%/yr · Aave V3"
+      assert render_links.() =~ "4.25% APY · Aave V3"
 
       Cachex.put!(cache, {morpho.id, 1}, %{higher | status: :paused}, expire: 10_000)
-      assert render_links.() =~ "Best Earn rate 4.25%/yr · Aave V3"
+      assert render_links.() =~ "4.25% APY · Aave V3"
 
       # When SharedTerms is cold, fall back to MarketIntelligence's warm snapshot with an integer deadline.
       Cachex.clear!(cache)
@@ -484,7 +501,7 @@ defmodule RegentsWeb.Autolaunch.PerfectUITest do
       leader = HomeProducts.cached_earn_leader()
       assert is_integer(leader.expires_at)
       assert leader.expires_at > System.monotonic_time(:millisecond)
-      assert render_links.() =~ "Best Earn rate 4.97%/yr · Morpho"
+      assert render_links.() =~ "4.97% APY · Morpho"
 
       {:noreply, assigned} =
         RegentsWeb.Autolaunch.HomeLive.handle_async(

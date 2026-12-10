@@ -328,4 +328,176 @@ defmodule RegentsWeb.WorkspaceChromeTest do
              "aria-current"
            ) == ["location"]
   end
+
+  test "Patchbay workspace sidebar consolidates to 5 primary items with right-side flyouts and active inheritance" do
+    {"patchbay", "Patchbay", "life-buoy", top_links} =
+      Enum.find(AppSidebar.groups(), &(elem(&1, 0) == "patchbay"))
+
+    assert top_links == [
+             {"Terminal", "/patchbay/app"},
+             {"Validate", "/patchbay/validate"},
+             {"Threads", "/patchbay/forum"},
+             {"Offers", "/patchbay/offers"},
+             {"Docs", "/docs/patchbay"}
+           ]
+
+    {"patchbay", "Patchbay", searchable} =
+      Enum.find(AppSidebar.searchable_links(), &(elem(&1, 0) == "patchbay"))
+
+    searchable_paths = Enum.map(searchable, &elem(&1, 1))
+    assert "/patchbay/app?mode=cves" in searchable_paths
+    assert "/patchbay/app?mode=webmcp" in searchable_paths
+    assert "/patchbay/known-fixes" in searchable_paths
+    assert "/patchbay/playbooks" in searchable_paths
+    assert "/patchbay/automations" in searchable_paths
+    assert "/patchbay/cloak" in searchable_paths
+    refute "/patchbay/wallet-bench" in searchable_paths
+
+    # Visiting Known Fixes highlights Threads as location and Known Fixes as page inside flyout.
+    fixes_doc =
+      render_component(&AppSidebar.bar/1,
+        path: "/patchbay/known-fixes",
+        product: "patchbay",
+        controls: []
+      )
+      |> Floki.parse_fragment!()
+
+    assert length(Floki.find(fixes_doc, "#workspace-product-patchbay > ul > li")) == 5
+
+    assert Floki.attribute(
+             Floki.find(
+               fixes_doc,
+               ~s(#workspace-product-patchbay .workspace-nav-link[href="/patchbay/forum"])
+             ),
+             "aria-current"
+           ) == ["location"]
+
+    assert Floki.attribute(
+             Floki.find(
+               fixes_doc,
+               ~s(#workspace-product-patchbay [data-flyout-panel] a[href="/patchbay/known-fixes"])
+             ),
+             "aria-current"
+           ) == ["page"]
+
+    # Visiting a product board with section_path still highlights exact child inside Threads flyout.
+    cloak_doc =
+      render_component(&AppSidebar.bar/1,
+        path: "/patchbay/cloak",
+        product: "patchbay",
+        section_path: "/patchbay/forum",
+        controls: []
+      )
+      |> Floki.parse_fragment!()
+
+    assert Floki.attribute(
+             Floki.find(
+               cloak_doc,
+               ~s(#workspace-product-patchbay .workspace-nav-link[href="/patchbay/forum"])
+             ),
+             "aria-current"
+           ) == ["location"]
+
+    assert Floki.attribute(
+             Floki.find(
+               cloak_doc,
+               ~s(#workspace-product-patchbay [data-flyout-panel] a[href="/patchbay/cloak"])
+             ),
+             "aria-current"
+           ) == ["page"]
+
+    # Automations inherits Docs.
+    auto_doc =
+      render_component(&AppSidebar.bar/1,
+        path: "/patchbay/automations",
+        product: "patchbay",
+        controls: []
+      )
+      |> Floki.parse_fragment!()
+
+    assert Floki.attribute(
+             Floki.find(
+               auto_doc,
+               ~s(#workspace-product-patchbay .workspace-nav-link[href="/docs/patchbay"])
+             ),
+             "aria-current"
+           ) == ["location"]
+  end
+
+  test "Autolaunch workspace sidebar consolidates to 5 primary items with right-side flyouts and active inheritance" do
+    {"autolaunch", "Autolaunch", "rocket", top_links} =
+      Enum.find(AppSidebar.groups(), &(elem(&1, 0) == "autolaunch"))
+
+    assert length(top_links) in [4, 5]
+    assert hd(top_links) == {"Overview", "/autolaunch/app"}
+    assert {"Wallet", "/autolaunch/portfolio"} in top_links
+    assert {"Docs", "/docs/autolaunch"} in top_links
+    refute Enum.any?(top_links, fn {_, href} -> href in ["/autolaunch/auctions", "/autolaunch/tokens", "/autolaunch/create"] end)
+
+    {"autolaunch", "Autolaunch", searchable} =
+      Enum.find(AppSidebar.searchable_links(), &(elem(&1, 0) == "autolaunch"))
+
+    searchable_paths = Enum.map(searchable, &elem(&1, 1))
+    assert "/autolaunch/stocks" in searchable_paths
+    assert "/autolaunch/auctions" in searchable_paths
+    assert "/autolaunch/tokens" in searchable_paths
+    assert "/autolaunch/regent" in searchable_paths
+    assert "/autolaunch/convert" in searchable_paths
+    assert "/autolaunch/how-it-works" in searchable_paths
+
+    # Visiting Auctions highlights Trade (or Stocks fallback) as location and Auctions as page.
+    trade_href =
+      if Regents.Autolaunch.Trade.Catalog.enabled?(),
+        do: "/autolaunch/trade",
+        else: "/autolaunch/stocks"
+
+    auctions_doc =
+      render_component(&AppSidebar.bar/1,
+        path: "/autolaunch/auctions",
+        product: "autolaunch",
+        controls: []
+      )
+      |> Floki.parse_fragment!()
+
+    assert Floki.attribute(
+             Floki.find(
+               auctions_doc,
+               ~s(#workspace-product-autolaunch .workspace-nav-link[href="#{trade_href}"])
+             ),
+             "aria-current"
+           ) == ["location"]
+
+    assert Floki.attribute(
+             Floki.find(
+               auctions_doc,
+               ~s(#workspace-product-autolaunch [data-flyout-panel] a[href="/autolaunch/auctions"])
+             ),
+             "aria-current"
+           ) == ["page"]
+
+    # Visiting /autolaunch/convert highlights Wallet as location and Convert Fees as page.
+    convert_doc =
+      render_component(&AppSidebar.bar/1,
+        path: "/autolaunch/convert",
+        product: "autolaunch",
+        controls: []
+      )
+      |> Floki.parse_fragment!()
+
+    assert Floki.attribute(
+             Floki.find(
+               convert_doc,
+               ~s(#workspace-product-autolaunch .workspace-nav-link[href="/autolaunch/portfolio"])
+             ),
+             "aria-current"
+           ) == ["location"]
+
+    assert Floki.attribute(
+             Floki.find(
+               convert_doc,
+               ~s(#workspace-product-autolaunch [data-flyout-panel] a[href="/autolaunch/convert"])
+             ),
+             "aria-current"
+           ) == ["page"]
+  end
 end

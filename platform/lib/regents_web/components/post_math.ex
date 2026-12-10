@@ -48,7 +48,7 @@ defmodule RegentsWeb.Components.PostMath do
       label: "Post-Math · Verifier",
       detail:
         "Offline Lean 4 axiom & crypto conformance proof bundle verifier (Ed25519 / ML-DSA-65)",
-      href: "/patchbay/validate?tab=crypto#post-math-proof-verifier"
+      href: "/techtree/formal"
     }
   }
 

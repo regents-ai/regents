@@ -21,27 +21,31 @@ defmodule RegentsWeb.Patchbay.WalletBenchController do
   alias RegentsWeb.Patchbay.WalletBenchJSON
   alias RegentsWeb.Patchbay.WalletBenchMD
 
-  plug :put_view, html: WalletBenchHTML, md: WalletBenchMD, json: WalletBenchJSON
+  plug :put_view, md: WalletBenchMD, json: WalletBenchJSON
 
   def index(conn, params) do
-    case WalletBench.board_page(params, get_format(conn) == "md") do
-      {:ok, assigns} ->
-        if get_format(conn) == "json" do
-          render(conn, :index, assigns)
-        else
-          conn
-          |> merge_assigns(
-            RegentsWeb.Patchbay.PublicDocuments.page("/patchbay/wallet-bench") ++
-              RegentsWeb.Patchbay.Layouts.frame(conn, [])
-          )
-          |> render(:index, assigns ++ [page_data: [WalletBenchHTML.dataset(assigns[:matrix])]])
-        end
+    if get_format(conn) == "html" do
+      redirect_to_techtree(conn)
+    else
+      case WalletBench.board_page(params, get_format(conn) == "md") do
+        {:ok, assigns} ->
+          if get_format(conn) == "json" do
+            render(conn, :index, assigns)
+          else
+            conn
+            |> merge_assigns(
+              RegentsWeb.Patchbay.PublicDocuments.page("/patchbay/wallet-bench") ++
+                RegentsWeb.Patchbay.Layouts.frame(conn, [])
+            )
+            |> render(:index, assigns ++ [page_data: [WalletBenchHTML.dataset(assigns[:matrix])]])
+          end
 
-      :not_found ->
-        raise NotFoundError
+        :not_found ->
+          raise NotFoundError
 
-      why when why in [:unread, :busy] ->
-        unavailable(conn, why)
+        why when why in [:unread, :busy] ->
+          unavailable(conn, why)
+      end
     end
   end
 
@@ -124,48 +128,62 @@ defmodule RegentsWeb.Patchbay.WalletBenchController do
   defp not_found, do: {:not_found, RegentsWeb.ErrorJSON.render("404.json", %{})}
 
   def method(conn, _params) do
-    case Board.method() do
-      {:ok, key, _read} ->
-        render(
-          conn,
-          :method,
-          [key: key] ++
-            RegentsWeb.Patchbay.PublicDocuments.page("/patchbay/wallet-bench/how-it-works") ++
-            RegentsWeb.Patchbay.Layouts.frame(conn, [])
-        )
+    if get_format(conn) == "html" do
+      redirect_to_techtree(conn)
+    else
+      case Board.method() do
+        {:ok, key, _read} ->
+          render(
+            conn,
+            :method,
+            [key: key] ++
+              RegentsWeb.Patchbay.PublicDocuments.page("/patchbay/wallet-bench/how-it-works") ++
+              RegentsWeb.Patchbay.Layouts.frame(conn, [])
+          )
 
-      :unread ->
-        unavailable(conn, :unread)
+        :unread ->
+          unavailable(conn, :unread)
+      end
     end
   end
 
   def show(conn, params) do
-    case WalletBench.pair_page(params) do
-      {:ok, assigns} ->
-        %{name: agent} = assigns[:harness]
-        %{name: wallet} = assigns[:wallet]
+    if get_format(conn) == "html" do
+      redirect_to_techtree(conn)
+    else
+      case WalletBench.pair_page(params) do
+        {:ok, assigns} ->
+          %{name: agent} = assigns[:harness]
+          %{name: wallet} = assigns[:wallet]
 
-        if get_format(conn) == "json" do
-          render(conn, :show, assigns)
-        else
-          render(
-            conn,
-            :show,
-            assigns ++
-              RegentsWeb.Patchbay.Layouts.frame(conn, []) ++
-              [
-                page_title: "Can #{agent} use a #{wallet} wallet?",
-                page_description:
-                  "How #{agent} did with #{wallet} on the Agent Wallet Bench: test by test, each run on a fresh machine."
-              ]
-          )
-        end
+          if get_format(conn) == "json" do
+            render(conn, :show, assigns)
+          else
+            render(
+              conn,
+              :show,
+              assigns ++
+                RegentsWeb.Patchbay.Layouts.frame(conn, []) ++
+                [
+                  page_title: "Can #{agent} use a #{wallet} wallet?",
+                  page_description:
+                    "How #{agent} did with #{wallet} on the Agent Wallet Bench: test by test, each run on a fresh machine."
+                ]
+            )
+          end
 
-      :not_found ->
-        raise NotFoundError
+        :not_found ->
+          raise NotFoundError
 
-      :unread ->
-        unavailable(conn, :unread)
+        :unread ->
+          unavailable(conn, :unread)
+      end
     end
+  end
+
+  defp redirect_to_techtree(conn) do
+    conn
+    |> put_status(:moved_permanently)
+    |> redirect(to: "/techtree/wallet-bench")
   end
 end

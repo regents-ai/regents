@@ -161,7 +161,8 @@ defmodule RegentsWeb.SearchLive do
   defp product_tagline("cloak"), do: "Private AI for macOS · Local AI, Private Cloud & Serving"
   defp product_tagline("techtree"), do: "Skills, evaluations, training environments & models"
   defp product_tagline("keyfleet"), do: "Long-lived agent fleets & shared treasuries"
-  defp product_tagline("autolaunch"), do: "Onchain stock offerings & fair token auctions"
+  defp product_tagline("autolaunch"),
+    do: "Base DeFi swaps, lending yield, Wallet X-Ray & onchain stocks"
   defp product_tagline("patchbay"), do: "Agent support, HTTP 402 diagnostics & CVE terminal"
   defp product_tagline(_), do: "Regents Labs workspace"
 

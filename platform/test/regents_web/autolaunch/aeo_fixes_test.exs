@@ -251,6 +251,41 @@ defmodule RegentsWeb.Autolaunch.AeoFixesTest do
       assert about =~ "Isolated After-Hours"
       assert about =~ "Multi-Protocol Earn"
       assert about =~ "Base ↔ Robinhood"
+
+      doc = Floki.parse_document!(home.resp_body)
+
+      subbar_hrefs =
+        doc
+        |> Floki.find(".subbar__links a:not(.subbar__icon)")
+        |> Floki.attribute("href")
+
+      assert subbar_hrefs == [
+               "/autolaunch/app",
+               "/autolaunch/trade",
+               "/autolaunch/earn",
+               "/autolaunch/portfolio",
+               "/docs/autolaunch"
+             ]
+
+      assert Floki.attribute(Floki.find(doc, "#autolaunch-hero-actions a.btn--brand"), "href") == [
+               "/autolaunch/app"
+             ]
+
+      # Gated Covered Calls and After-Hours cards hide cleanly when disabled so visitors never hit 404s.
+      Application.put_env(:regents, :covered_calls, :off)
+      Application.put_env(:regents, :exposure, :off)
+
+      gated = call_get("/autolaunch", [{"accept", "text/html"}])
+      assert gated.status == 200
+
+      gated_surfaces =
+        gated.resp_body
+        |> Floki.parse_document!()
+        |> Floki.find("#surfaces a.go")
+        |> Floki.attribute("href")
+
+      refute "/autolaunch/stock/covered-call" in gated_surfaces
+      refute "/autolaunch/stock/isolated-afters" in gated_surfaces
     end
   end
 

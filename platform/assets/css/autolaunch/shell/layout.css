@@ -64,14 +64,46 @@
 /* Copy to Agent matches the regents.sh App button: a charcoal fill. */
 .rg-button.copy-agent-guide { --rg-p-accent: var(--palette-charcoal); --rg-p-on-accent: var(--palette-platinum); }
 
-/* Real routes retain one section heading and sibling navigation. No tab or entrance motion. */
-.learn-navigation { max-width: 1040px; margin-block-end: var(--space-4); border-bottom: 1px solid var(--rg-page-rule); }
-.learn-navigation__title { margin: 0 0 var(--space-1); font-family: var(--font-family-title); font-size: 1.25rem; }
-.learn-navigation nav { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
-/* A link is as wide as its words, so every wrapped row starts on the same edge and the
-   gaps are even. The press reaches 8px past the words on each side. */
-.learn-navigation a { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: var(--space-1); margin-inline: calc(-1 * var(--space-1)); color: var(--color-fg-muted); text-decoration: none; }
-.learn-navigation a[aria-current="page"] { color: var(--color-fg); text-decoration: underline; text-underline-offset: .4em; }
-.learn-navigation a:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 3px; }
-.shell-content:has(> .learn-navigation) > :not(.learn-navigation) { max-width: 1040px; }
+/* Shared segmented tab switcher for consolidated Autolaunch workspaces. */
+.autolaunch-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.autolaunch-tabs :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 2.5rem;
+  padding: 0 clamp(var(--space-2), 3vw, var(--space-4));
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-fg-muted);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .autolaunch-tabs :is(a, button):hover { color: var(--color-fg); }
+}
+.autolaunch-tabs :is(a, button):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.autolaunch-tabs :is(a[aria-current="page"], button[aria-selected="true"], button[aria-pressed="true"]) {
+  border-color: var(--hairline);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-fg);
+}
+.autolaunch-tabs--bar { margin-block-end: var(--space-3); }
+.autolaunch-tab-panel { display: grid; gap: var(--space-3); min-width: 0; }
 }

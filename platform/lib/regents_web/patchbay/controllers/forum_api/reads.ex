@@ -326,7 +326,7 @@ defmodule RegentsWeb.Patchbay.ForumAPI.Reads do
       true ->
         {:error,
          {404, "not_found", "Site not found.",
-          "Check the origin against the directory at /patchbay/sites."}}
+          "Check the origin against the directory at /patchbay/app?mode=webmcp (or GET /api/v1/patchbay/sites)."}}
 
       false ->
         {:error,

@@ -1969,19 +1969,19 @@ defmodule RegentsWeb.Router do
         {RegentsWeb.Layouts, :page},
         {RegentsWeb.Autolaunch.Layouts, :account}
       ] do
-      live "/create", StocksCreateLive, :create
-      live "/agent-business", CreateLive, :create
+      live "/create", LaunchBuilderLive, :memestock
+      live "/agent-business", LaunchBuilderLive, :revstake
       live "/how-it-works", HowItWorksLive, :show
-      live "/auctions", AuctionsLive, :index
+      live "/auctions", LaunchesLive, :auctions
       live "/auctions/:symbol/:tail", MarketPageLive, :auction
-      live "/tokens", TokensLive, :index
+      live "/tokens", LaunchesLive, :tokens
       live "/tokens/:symbol/:tail", MarketPageLive, :token
       live "/stocks", UpcomingLive, :show
       live "/stocks/:symbol", StockLive, :show
       live "/portfolio", PortfolioLive, :portfolio
       live "/portfolio/bids/:id", BidLive, :bid
       live "/regent", RegentLive, :regent
-      live "/convert", ConvertLive, :index
+      live "/convert", RegentLive, :convert
       live "/stock/covered-call", CoveredCallsLive, :index
       live "/stock/isolated-afters", ExposureLive, :show
       live "/earn", EarnLive, :index

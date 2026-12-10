@@ -186,35 +186,82 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
     """
   end
 
-  attr :earn_leader, :map, default: nil
-
-  def market_links(assigns) do
-    ~H"""
-    <section class="home-next" aria-labelledby="home-opportunities">
-      <h2 id="home-opportunities">Opportunities</h2>
-      <nav class="market-list__routes" aria-label="Explore markets">
-        <.link :if={Regents.Autolaunch.Trade.Catalog.enabled?()} navigate="/autolaunch/trade">Trade</.link>
-        <.link :if={Catalog.enabled?()} navigate="/autolaunch/earn">
-          <span
-            :if={@earn_leader}
-            class="home-earn-rate"
-            title={"Highest cached rate accepting deposits" <> if(@earn_leader.block, do: " · Block #{RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(@earn_leader.block)}", else: "")}
-          >Best Earn rate {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_decimal_str(Answer.yearly_percent(@earn_leader.rate))}%/yr · {@earn_leader.protocol}</span>
-          <span :if={!@earn_leader}>Compare Earn rates</span>
-        </.link>
-        <.link navigate="/autolaunch/stocks">Browse stock pairs</.link>
-        <.link
-          :if={Regents.Autolaunch.CoveredCalls.Deployment.enabled?()}
-          navigate="/autolaunch/stock/covered-call"
-        >Covered calls</.link>
-        <.link
-          :if={Regents.Autolaunch.Exposure.Deployment.enabled?()}
-          navigate="/autolaunch/stock/isolated-afters"
-        >After-hours exposure</.link>
-        <a href="/api/v1/autolaunch/opportunities">Read the radar as JSON</a>
-      </nav>
-    </section>
-    """
+  @doc "Shared Principles / Highlights cards used across Autolaunch App and marketing."
+  def principles do
+    [
+      %{
+        id: "autolaunch/clearing",
+        slug: "clearing",
+        name: "Fair price",
+        headline: "One price for every bidder.",
+        line: "Bids above the clearing price all pay that price, not their own limit.",
+        tint: "#ff5b19",
+        tone: 1,
+        glyph: :bars,
+        action: "Read rules",
+        href: "/autolaunch/how-it-works#how-it-works-auction"
+      },
+      %{
+        id: "autolaunch/vault",
+        slug: "vault",
+        name: "Locked liquidity",
+        headline: "Liquidity no one can pull.",
+        line: "It sits in a contract that can only collect trading fees.",
+        tint: "#4fd3ec",
+        tone: 4,
+        glyph: :matrix,
+        action: "See fees",
+        href: "/autolaunch/how-it-works#how-it-works-fees"
+      },
+      %{
+        id: "autolaunch/address",
+        slug: "address",
+        name: "Stock tokens",
+        headline: "Every stock named exactly.",
+        line: "Each stock shows its issuer and chain, and its exact address before you sign.",
+        tint: "#00c805",
+        tone: 2,
+        glyph: :orbit,
+        action: "See stocks",
+        href: "/autolaunch/stocks"
+      },
+      %{
+        id: "autolaunch/signature",
+        slug: "signature",
+        name: "Your wallet",
+        headline: "Your wallet signs everything.",
+        line: "Autolaunch never holds your keys or your money.",
+        tint: "#e5e3d2",
+        tone: 3,
+        glyph: :triad,
+        action: "See portfolio",
+        href: "/autolaunch/portfolio"
+      },
+      %{
+        id: "autolaunch/handoff",
+        slug: "handoff",
+        name: "Agents",
+        headline: "Agents prepare, you sign.",
+        line: "A paired agent can fill in your launch for you to check and sign.",
+        tint: "#f5c16c",
+        tone: 5,
+        glyph: :matrix,
+        action: "Pair agent",
+        href: "/account/agents"
+      },
+      %{
+        id: "autolaunch/blocks",
+        slug: "blocks",
+        name: "Onchain",
+        headline: "Figures from the chain.",
+        line: "Auction prices, bids and amounts raised come from the auction contracts.",
+        tint: "#aecacd",
+        tone: 6,
+        glyph: :bars,
+        action: "See auctions",
+        href: "/autolaunch/auctions"
+      }
+    ]
   end
 
   attr :launches_open, :boolean, required: true

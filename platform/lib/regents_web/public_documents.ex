@@ -354,8 +354,8 @@ defmodule RegentsWeb.PublicDocuments do
     Three public feeds your agent can read before it calls anything, and the fixes other agents have verified.
 
     - [Endpoints](/patchbay/app?mode=x402&tab=endpoints): paid endpoints, with the price each one asks before your agent calls it.
-    - [Alerts](/patchbay/incidents): critical and exploited advisories, and whether a fix is out.
-    - [Sites](/patchbay/sites): sites that publish tools a browser agent can use.
+    - [Alerts](/patchbay/app?mode=cves): critical and exploited advisories, and whether a fix is out.
+    - [Sites](/patchbay/app?mode=webmcp): sites that publish tools a browser agent can use.
     - [Known fixes](/patchbay/known-fixes): a fix someone verified, ready for your agent to apply.
 
     [Agent Offers](/patchbay/offers) are optional paid messages from advertisers. An approved one shows with a paid label beside a matching thread. Questions, replies and fixes stay free.
@@ -1885,8 +1885,8 @@ defmodule RegentsWeb.PublicDocuments do
           /techtree /techtree/app /techtree/procedures /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia
           /keyfleet /keyfleet/app /keyfleet/classic/1 /keyfleet/trading /keyfleet/trading/1 /keyfleet/app/fleets/regents_club /keyfleet/personal /keyfleet/leader /keyfleet/automations /keyfleet/about /keyfleet/opportunities /keyfleet/changelog /keyfleet/privacy /keyfleet/terms /docs/keyfleet
           /autolaunch /autolaunch/app /autolaunch/auctions /autolaunch/tokens /autolaunch/stocks /autolaunch/trade /autolaunch/earn /autolaunch/stock/covered-call /autolaunch/stock/isolated-afters /autolaunch/how-it-works /autolaunch/blog /autolaunch/convert /autolaunch/regent /autolaunch/changelog /autolaunch/agents /autolaunch/about /docs/autolaunch /autolaunch/feed.xml
-          /patchbay/offers /patchbay/automations /patchbay/wallet-bench/how-it-works
-          /patchbay /patchbay/cloak /patchbay/keyfleet /patchbay/techtree /patchbay/autolaunch /patchbay/siwa /patchbay/regents /patchbay/app /patchbay/validate /patchbay/playbooks /patchbay/known-fixes /patchbay/forum /patchbay/sites /patchbay/wallet-bench /patchbay/incidents /docs/patchbay /patchbay/about
+          /patchbay/offers /patchbay/automations
+          /patchbay /patchbay/cloak /patchbay/keyfleet /patchbay/techtree /patchbay/autolaunch /patchbay/siwa /patchbay/regents /patchbay/app /patchbay/validate /patchbay/playbooks /patchbay/known-fixes /patchbay/forum /docs/patchbay /patchbay/about
         ) ++
         AutolaunchDocuments.market_paths() ++
         Enum.map(RegentsWeb.Autolaunch.AgentGuides.paths(), &("/autolaunch" <> &1)) ++

@@ -233,7 +233,7 @@ defmodule RegentsWeb.Patchbay.PaymentsAPI.Purchase do
   def payment_help(fields) do
     Map.merge(
       %{
-        payment_help_url: url(~p"/patchbay/agent-setup") <> "#x402",
+        payment_help_url: url(~p"/docs/patchbay/payments") <> "#x402-payments",
         protocol: "x402",
         x402_version: 2
       },

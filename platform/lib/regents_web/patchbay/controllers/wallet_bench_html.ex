@@ -21,8 +21,6 @@ defmodule RegentsWeb.Patchbay.WalletBenchHTML do
   alias Regents.Patchbay.WalletBench.Matrix
   alias Regents.Patchbay.WalletBench.Sets
 
-  embed_templates("wallet_bench_html/*")
-
   @doc """
   The board as a table of data, for search engines and AI answers: what it
   is, the newest run its squares show, and the same results as JSON.

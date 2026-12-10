@@ -53,10 +53,15 @@ defmodule Regents.Patchbay.AppDashboardTest do
     for {mode, board, tab, expected_board, expected_cta} <- [
           {"x402", "services", "services", "Services Leaderboard", "Validate 402"},
           {"cves", "criticals", "criticals", "Active Criticals Watchlist", "Scan Lockfile"},
-          {"webmcp", "webmcp", "webmcp_sites", "Top WebMCP Surfaces", "All 4,008 Sites"}
+          {"webmcp", "webmcp", "webmcp_sites", "Top WebMCP Surfaces", "Browse 4,008 Sites"}
         ] do
       topbar = render_component(&AppDashboard.topbar/1, mode: mode, snap: snap)
       assert topbar =~ expected_cta
+
+      if mode == "webmcp" do
+        assert topbar =~ ~s(href="#pbt-directory")
+        refute topbar =~ ~s(href="/patchbay/sites")
+      end
 
       switcher = render_component(&AppDashboard.mode_switcher/1, mode: mode, kpis: snap.kpis)
       assert switcher =~ "id=\"pbt-mode-x402\""
@@ -131,12 +136,28 @@ defmodule Regents.Patchbay.AppDashboardTest do
     assert is_list(snap.charts.cves_status)
   end
 
-  test "AppDashboard renders Solvers heading, Offers CTA, muted 0-tool badges, and clean fix truncation" do
+  test "AppDashboard renders Solvers heading, clean topbar, muted 0-tool badges, pagination, and resources band" do
     snap = TelemetryBoard.snapshot()
 
     topbar = render_component(&AppDashboard.topbar/1, mode: "x402", snap: snap)
-    assert topbar =~ ~s(href="/patchbay/offers")
+    assert topbar =~ "Tour"
+    assert topbar =~ "Get started"
+    assert topbar =~ "Validate 402"
+    refute topbar =~ ~s(href="/patchbay/offers")
+    refute topbar =~ ~s(href="/patchbay/wallet-bench")
+    refute topbar =~ ~s(href="/patchbay/forum")
     refute topbar =~ "#pb-hero"
+
+    band =
+      render_component(&AppDashboard.resources_band/1,
+        playbooks_count: length(Playbooks.all()),
+        automations_count: 5,
+        fixes_count: snap.kpis.known_fixes
+      )
+
+    assert band =~ ~s(href="/patchbay/playbooks")
+    assert band =~ ~s(href="/patchbay/automations")
+    assert band =~ ~s(href="/patchbay/known-fixes")
 
     solvers_hero =
       render_component(&AppDashboard.bento_hero/1,
@@ -165,7 +186,9 @@ defmodule Regents.Patchbay.AppDashboardTest do
     assert cves_hero =~ "Status"
 
     webmcp_page = %{
-      total: 2,
+      total: 60,
+      page: 1,
+      pages: 2,
       sites: [
         %{
           name: "ZeroTools",
@@ -173,6 +196,7 @@ defmodule Regents.Patchbay.AppDashboardTest do
           domain: "zero.example",
           category: "AI",
           tool_count: 0,
+          tools: [],
           forum_posts: 0,
           page_url: nil
         },
@@ -182,6 +206,7 @@ defmodule Regents.Patchbay.AppDashboardTest do
           domain: "active.example",
           category: "AI",
           tool_count: 5,
+          tools: [%{"name" => "search_products"}, %{"name" => "checkout"}],
           forum_posts: 1,
           page_url: nil
         }
@@ -219,6 +244,116 @@ defmodule Regents.Patchbay.AppDashboardTest do
 
     assert webmcp_dir =~ ~r/pbt-badge--muted[^>]*>\s*0 tools/
     assert webmcp_dir =~ ~r/pbt-badge--good[^>]*>\s*5 tools/
+    assert webmcp_dir =~ "paginate_webmcp"
+    assert webmcp_dir =~ "Page 1 of 2"
+    assert webmcp_dir =~ "search_products"
+    assert webmcp_dir =~ ~s(href="/patchbay/active.example#pb-site-tools")
+    refute webmcp_dir =~ ~s(href="/patchbay/sites")
+
+    cve_posts =
+      for i <- 1..55 do
+        %{
+          id: "cve-#{i}",
+          title: "CVE-2026-#{1000 + i}: Sample critical #{i}",
+          thread_kind: :discussion,
+          note: nil,
+          body_markdown: nil,
+          failure_code: nil,
+          cve_now_id: "CVE-2026-#{1000 + i}",
+          cve_now_modified_at: ~U[2026-12-09 00:00:00Z],
+          cve_facts: %{
+            product: "SamplePkg",
+            severity: :critical,
+            score: 9.8,
+            epss_score: 0.9,
+            exploited: true,
+            fix_available: true,
+            cwe: ["CWE-79"]
+          },
+          reply_count: 0,
+          inserted_at: ~U[2026-12-09 00:00:00Z]
+        }
+      end
+
+    cve_offer = %{
+      delivery_id: "del-1",
+      campaign: %{
+        campaign_id: "0xabc",
+        title: "CVE Defense Scanner",
+        body: "Automated remediation.",
+        link: "https://example.com/defense",
+        advertiser: "0x1111111111111111111111111111111111111111"
+      }
+    }
+
+    cves_dir =
+      render_component(&AppDashboard.directory_section/1,
+        mode: "cves",
+        tab: "criticals",
+        snap: snap,
+        q: "",
+        protocol: "",
+        rail: "",
+        category: "",
+        verified: false,
+        sort: "featured",
+        kev_only: false,
+        unfixed_only: false,
+        agent_stack_only: false,
+        ecosystem: "",
+        ecosystems: [],
+        webmcp_category: "",
+        webmcp_page: nil,
+        tracked_webmcp: [],
+        services: [],
+        endpoints: [],
+        cves_page: 2,
+        cve_offers: [cve_offer],
+        filtered_cves: cve_posts,
+        filtered_incidents: [],
+        threads: [],
+        thread_scope: "newest",
+        thread_sort: "recent",
+        known_fixes: []
+      )
+
+    assert cves_dir =~ "paginate_cves"
+    assert cves_dir =~ "Page 2 of 2"
+    assert cves_dir =~ "CVE-2026-1055"
+    refute cves_dir =~ "CVE-2026-1001"
+    assert cves_dir =~ "CVE Defense Scanner"
+
+    briefings_dir =
+      render_component(&AppDashboard.directory_section/1,
+        mode: "cves",
+        tab: "briefings",
+        snap: snap,
+        q: "",
+        protocol: "",
+        rail: "",
+        category: "",
+        verified: false,
+        sort: "featured",
+        kev_only: false,
+        unfixed_only: false,
+        agent_stack_only: false,
+        ecosystem: "",
+        ecosystems: [],
+        webmcp_category: "",
+        webmcp_page: nil,
+        tracked_webmcp: [],
+        services: [],
+        endpoints: [],
+        filtered_cves: [],
+        filtered_incidents: [],
+        threads: [],
+        thread_scope: "newest",
+        thread_sort: "recent",
+        known_fixes: []
+      )
+
+    assert briefings_dir =~ ~s(href="/patchbay/incidents.md")
+    refute briefings_dir =~ ~s(href="/patchbay/incidents")
 
     fixes = Regents.Patchbay.Assist.KnownFixes.fixes()
     assert Enum.all?(fixes, &(&1.kind == :fix))

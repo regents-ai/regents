@@ -1,6 +1,7 @@
-defmodule RegentsWeb.Autolaunch.StocksCreateLive do
+defmodule RegentsWeb.Autolaunch.LaunchBuilder.Memestock do
   @moduledoc false
-  use RegentsWeb, :live_view
+  use RegentsWeb, :html
+  import Phoenix.LiveView, only: [push_patch: 2, start_async: 3]
   import RegentsWeb.Autolaunch.Components.CreateForm
   import RegentsWeb.Autolaunch.Components.StockSelect, only: [stock_select: 1]
 
@@ -27,7 +28,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   @chains %{"base" => :base, "robinhood" => :robinhood}
   @empty_market %{prices: %{}, venues: []}
 
-  def mount(params, _, socket) do
+  def init(params, socket) do
     socket =
       socket
       |> CreateForm.base_assigns("/autolaunch/create", @stored_params,
@@ -47,7 +48,7 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
       kind: :memestock,
       blank: %LaunchDraft{},
       upload: :stocks_image,
-      progress: &handle_image_progress/3,
+      progress: &__MODULE__.handle_image_progress/3,
       assign_sketch: &assign_sketch/2,
       on_guest: &(&1 |> choose_linked_stock() |> assign_market()),
       on_connected:
@@ -58,8 +59,6 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
           |> assign_market())
     })
   end
-
-  def handle_params(_, _, s), do: {:noreply, s}
 
   def handle_event(event, params, socket) when event in @autosave_events,
     do:
@@ -125,7 +124,13 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
   def handle_async(:market, _, s),
     do: {:noreply, assign(s, market: @empty_market, market_loading?: false)}
 
-  def handle_async(:launches_paused, res, s), do: CreateForm.handle_paused_async(res, s)
+  def handle_image_progress(:stocks_image, %{done?: true} = entry, socket) do
+    CreateForm.finish_image(:memestock, entry, socket, fn s, stored, _ ->
+      s |> assign_draft(stored.draft) |> assign(draft_errors: %{}, image_notice: nil)
+    end)
+  end
+
+  def handle_image_progress(:stocks_image, _, s), do: {:noreply, s}
 
   def render(assigns) do
     assigns = assign(assigns, render_assigns(assigns))
@@ -528,14 +533,6 @@ defmodule RegentsWeb.Autolaunch.StocksCreateLive do
 
   defp autosave("autosave_stocks_terms", d, v, a),
     do: Regents.Autolaunch.autosave_stocks_terms(d, v, actor: a)
-
-  defp handle_image_progress(:stocks_image, %{done?: true} = entry, socket) do
-    CreateForm.finish_image(:memestock, entry, socket, fn s, stored, _ ->
-      s |> assign_draft(stored.draft) |> assign(draft_errors: %{}, image_notice: nil)
-    end)
-  end
-
-  defp handle_image_progress(:stocks_image, _, s), do: {:noreply, s}
 
   defp load_draft(socket, %Human{} = actor) do
     case CreateForm.current_or_new_draft(socket, actor, :memestock) do

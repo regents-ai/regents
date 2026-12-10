@@ -8,11 +8,13 @@ defmodule RegentsWeb.Patchbay.BreakUIRegressionTest do
   alias RegentsWeb.Patchbay.AgentProfileHTML
   alias RegentsWeb.Patchbay.AppDashboard
   alias RegentsWeb.Patchbay.Forum.BoardHTML
+  alias RegentsWeb.Patchbay.Forum.Discussions
   alias RegentsWeb.Patchbay.Forum.Nameplate
   alias RegentsWeb.Patchbay.IncidentHTML
   alias RegentsWeb.Patchbay.KnownFixHTML
   alias RegentsWeb.Patchbay.OffersLive.Words
   alias RegentsWeb.Patchbay.PlaybookHTML
+  alias RegentsWeb.Patchbay.ValidateCryptoTab
   alias RegentsWeb.Patchbay.WalletBenchHTML
   alias RegentsWeb.Patchbay.WalletBenchRunHTML
 
@@ -239,14 +241,6 @@ defmodule RegentsWeb.Patchbay.BreakUIRegressionTest do
     offers = File.read!(Path.join(css_root, "patchbay/offers.css"))
     return_kit = File.read!(Path.join(css_root, "components/agent_return_kit.css"))
 
-    wb_index =
-      File.read!(
-        Path.expand(
-          "../../../lib/regents_web/patchbay/controllers/wallet_bench_html/index.html.heex",
-          __DIR__
-        )
-      )
-
     assert terminal =~ "--pbt-good: var(--color-success);"
     assert terminal =~ "--pbt-mpp: #0369a1;"
     assert terminal =~ ~s(.pbt-stack-form input[type="text"])
@@ -256,6 +250,54 @@ defmodule RegentsWeb.Patchbay.BreakUIRegressionTest do
     assert faces =~ "object-fit: cover;"
     refute app =~ "filter: grayscale(1) invert(1)"
     refute offers =~ "border-left:"
-    refute wb_index =~ ~s(id="pb-wb-dialog")
+  end
+
+  test "ValidateCryptoTab renders Techtree Formal handoff card and Discussions supports bounties scope" do
+    html =
+      render_component(&ValidateCryptoTab.crypto_tab/1,
+        scoreboard_running?: false,
+        scoreboard_error: nil,
+        scoreboard_result: nil,
+        crypto_urgency_rubric: [],
+        crypto_stack_solutions: [],
+        crypto_url: "",
+        crypto_probe_running?: false,
+        crypto_probe_error: nil,
+        crypto_probe_result: nil,
+        crypto_input: "",
+        crypto_audit_error: nil,
+        crypto_audit_result: nil,
+        diff_before: "",
+        diff_after: "",
+        diff_error: nil,
+        diff_result: nil,
+        authority_label: "Safe",
+        authority_address: "",
+        authority_chain_id: "8453",
+        authority_classification: "supported_safe",
+        authority_threshold: "3",
+        authority_owners: "",
+        authority_exposed_owners: "",
+        authority_modules: "",
+        authority_guard: "",
+        authority_upgrade_admin: "",
+        authority_recovery_mode: "human_multisig",
+        authority_app_auth_coupled?: false,
+        authority_live_address: "",
+        authority_live_chain_id: "8453",
+        authority_probe_running?: false,
+        authority_error: nil,
+        authority_result: nil
+      )
+
+    assert html =~ ~s(id="post-math-proof-verifier")
+    assert html =~ ~s(href="/techtree/formal")
+    assert html =~ "Verify Lean 4 &amp; Post-Math proof bundles on Techtree Formal"
+    refute html =~ "run_proof_verify"
+    refute html =~ "load_sample_proof"
+
+    assert {:ok, %{scope: "bounties"}} = Discussions.filters(%{"scope" => "bounties"})
+    assert BoardHTML.scope_label("bounties") == "Bounties"
+    assert BoardHTML.home_list_label(%{scope: "bounties", source_kind: nil}) == "Bounties"
   end
 end

@@ -42,7 +42,7 @@ _No WebMCP tools found on <%= @domain %> yet._
 <% end %>
 <%= if @next_tools, do: "\nMore tools: [next page](" <> domain_path(@domain) <> "?tools_after=" <> URI.encode_www_form(@next_tools) <> "#pb-site-tools)\n" %>
 <% end %>
-WebMCP guide: [/patchbay/webmcp](/patchbay/webmcp)
+WebMCP guide: [/docs/patchbay/webmcp](/docs/patchbay/webmcp)
 <%= if @site do %>
 ## Discussions
 

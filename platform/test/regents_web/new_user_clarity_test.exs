@@ -95,10 +95,20 @@ defmodule RegentsWeb.NewUserClarityTest do
            ]
 
     {_, _, _, patchbay_links} = Enum.find(AppSidebar.groups(), &(elem(&1, 0) == "patchbay"))
-    assert {"CVE Security", "/patchbay/incidents"} in patchbay_links
-    assert {"Wallet Bench", "/patchbay/wallet-bench"} in patchbay_links
-    assert {"Threads", "/patchbay/forum"} in patchbay_links
 
+    assert patchbay_links == [
+             {"Terminal", "/patchbay/app"},
+             {"Validate", "/patchbay/validate"},
+             {"Threads", "/patchbay/forum"},
+             {"Offers", "/patchbay/offers"},
+             {"Docs", "/docs/patchbay"}
+           ]
+
+    {"patchbay", "Patchbay", patchbay_searchable} =
+      Enum.find(AppSidebar.searchable_links(), &(elem(&1, 0) == "patchbay"))
+
+    assert {"CVE Security", "/patchbay/app?mode=cves"} in patchbay_searchable
+    assert {"Known Fixes", "/patchbay/known-fixes"} in patchbay_searchable
     refute Enum.any?(patchbay_links, fn {label, _path} -> label == "Ask" end)
   end
 
