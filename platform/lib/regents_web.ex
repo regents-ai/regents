@@ -79,6 +79,7 @@ defmodule RegentsWeb do
       PublicResponse,
       Read,
       RouteCatalog,
+      Showcase.BreakUi,
       TabBadge,
       Telemetry,
       VisitLog,

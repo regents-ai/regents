@@ -34,6 +34,7 @@
 <% showcase? = @conn.request_path in ["/showcase", "/showcase/privy"] %>
 <html
   lang="en"
+  dir={if RegentsWeb.Showcase.BreakUi.rtl?(@conn), do: "rtl"}
   class={showcase? && "sc-page"}
   data-marketing={marketing_page && ""}
   data-page={marketing_page}
@@ -276,5 +277,6 @@
       consent={assigns[:cookie_consent]}
     />
     <.product_links :if={footer?} />
+    <RegentsWeb.Showcase.BreakUi.toggle_bar conn={@conn} />
   </body>
 </html>

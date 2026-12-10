@@ -8,7 +8,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   import RegentsWeb.Components.ValueCards
   alias Regents.Autolaunch.Lab
   alias RegentsWeb.Autolaunch.Components.HomeProducts
-  alias RegentsWeb.Autolaunch.{LiveListings, Paths, PublicDocuments}
+  alias RegentsWeb.Autolaunch.{BreakUiFixtures, LiveListings, Paths, PublicDocuments}
   alias RegentsWeb.Components.Tour
 
   @tour [
@@ -43,44 +43,76 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
 
   @earn_leader_refresh_ms :timer.minutes(1)
 
-  def mount(_params, session, socket) do
-    socket =
-      socket
-      |> LiveListings.subscribe()
-      |> assign(PublicDocuments.page("/autolaunch/app"))
-      |> assign(
-        structured_data: PublicDocuments.structured_data(),
-        client_tag: Map.fetch!(session, "client_tag"),
-        local_lab: Lab.test_chain?(),
-        backed: :unknown,
-        coming: :unknown,
-        earn_leader: nil,
-        spread_leader: HomeProducts.cached_spread_leader(),
-        values: HomeProducts.principles()
-      )
-      |> start_async(:earn_leader, &HomeProducts.cached_earn_leader/0)
+  def mount(params, session, socket) do
+    break_mode = BreakUiFixtures.resolve_mode(params)
 
-    socket =
-      if LiveListings.admit(socket) == :ok do
-        assign(socket, backed: row(read_backed()), coming: row(read_coming()))
-      else
+    if BreakUiFixtures.active?(break_mode) do
+      {:ok,
+       socket
+       |> assign(PublicDocuments.page("/autolaunch/app"))
+       |> assign(
+         structured_data: PublicDocuments.structured_data(),
+         client_tag: Map.fetch!(session, "client_tag"),
+         local_lab: Lab.test_chain?(),
+         values: HomeProducts.principles(),
+         break_ui_mode: break_mode
+       )
+       |> assign(BreakUiFixtures.home(break_mode))}
+    else
+      socket =
         socket
-      end
+        |> LiveListings.subscribe()
+        |> assign(PublicDocuments.page("/autolaunch/app"))
+        |> assign(
+          structured_data: PublicDocuments.structured_data(),
+          client_tag: Map.fetch!(session, "client_tag"),
+          local_lab: Lab.test_chain?(),
+          backed: :unknown,
+          coming: :unknown,
+          earn_leader: nil,
+          spread_leader: HomeProducts.cached_spread_leader(),
+          values: HomeProducts.principles(),
+          break_ui_mode: :demo
+        )
+        |> start_async(:earn_leader, &HomeProducts.cached_earn_leader/0)
 
-    {:ok, socket}
+      socket =
+        if LiveListings.admit(socket) == :ok do
+          assign(socket, backed: row(read_backed()), coming: row(read_coming()))
+        else
+          socket
+        end
+
+      {:ok, socket}
+    end
   end
 
-  def handle_params(_params, _uri, socket), do: {:noreply, socket}
+  def handle_params(params, _uri, socket) do
+    break_mode = BreakUiFixtures.resolve_mode(params, socket.assigns)
+
+    if BreakUiFixtures.active?(break_mode) do
+      {:noreply,
+       socket
+       |> assign(break_ui_mode: break_mode)
+       |> assign(BreakUiFixtures.home(break_mode))}
+    else
+      {:noreply, socket}
+    end
+  end
 
   def handle_info({:autolaunch_listings_changed, _id}, socket),
     do: {:noreply, RegentsWeb.TabBadge.notify(socket, reason: "auction_listing_changed")}
 
-  def handle_info(:expire_earn_leader, socket),
-    do:
+  def handle_info(:expire_earn_leader, socket) do
+    if BreakUiFixtures.active?(socket.assigns[:break_ui_mode]) do
+      {:noreply, socket}
+    else
       {:noreply,
        socket
        |> assign(:earn_leader, nil)
        |> start_async(:earn_leader, &HomeProducts.cached_earn_leader/0)}
+    end
+  end
 
   def handle_info(_, socket), do: {:noreply, socket}
 

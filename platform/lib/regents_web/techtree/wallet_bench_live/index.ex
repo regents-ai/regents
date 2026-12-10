@@ -25,6 +25,8 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
   import RegentsWeb.Techtree.Components.Marketing, only: [opening: 1]
 
   alias Regents.Techtree.WalletBench.{Judge, Reading}
+  alias RegentsWeb.Showcase.BreakUi
+  alias RegentsWeb.Techtree.BreakUiFixtures
   alias RegentsWeb.Techtree.Layouts
   alias RegentsWeb.Techtree.Outage
   alias RegentsWeb.Techtree.WalletBenchCopy, as: Copy
@@ -32,14 +34,44 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
   import RegentsWeb.Techtree.WalletBenchLive.Turn, only: [turn: 1, verdict: 1]
 
   @impl true
-  def mount(_params, _session, socket) do
-    {:ok, socket |> assign(page_title: "Wallet Bench", judge: Judge.model()) |> load()}
+  def mount(params, _session, socket) do
+    mode = if BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo
+
+    socket =
+      socket
+      |> assign(page_title: "Wallet Bench", judge: Judge.model(), break_ui_mode: mode)
+      |> then(fn s ->
+        if BreakUi.enabled?() and mode != :demo do
+          assign(s, BreakUiFixtures.wallet_bench_assigns(mode))
+        else
+          load(s)
+        end
+      end)
+
+    {:ok, socket}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
     test = test!(Map.get(params, "test", "wallet"))
     view = view!(Map.get(params, "view", "grid"))
+
+    socket =
+      if BreakUi.enabled?() and Map.has_key?(params, "data") do
+        mode = BreakUi.mode(params)
+
+        if mode != socket.assigns[:break_ui_mode] do
+          socket = assign(socket, :break_ui_mode, mode)
+
+          if mode == :demo,
+            do: load(socket),
+            else: assign(socket, BreakUiFixtures.wallet_bench_assigns(mode))
+        else
+          socket
+        end
+      else
+        socket
+      end
 
     {:noreply,
      socket

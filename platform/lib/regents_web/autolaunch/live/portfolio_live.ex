@@ -49,6 +49,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
     AaveRepayComponent,
     BidComponent,
     BidSettlementComponent,
+    BreakUiFixtures,
     LabMarket,
     Paths,
     RebalanceComponent,
@@ -66,53 +67,87 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   @launch_reads [:created_auctions, :agent_drafts, :stocks_draft]
 
   def mount(params, _session, socket) do
-    initial_wallet =
-      case params["wallet"] do
-        w when is_binary(w) and w != "" -> String.trim(w)
-        _ -> signed_in_wallet(socket.assigns.access_context)
-      end
+    break_mode = BreakUiFixtures.resolve_mode(params)
 
-    {:ok,
-     socket
-     |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/portfolio"))
-     |> assign(
-       active_tab: normalize_tab(params["tab"]),
-       robinhood_swap?: RobinhoodLab.swap_configured?(),
-       robinhood_clock: ChainHead.block("robinhood"),
-       xray_query: initial_wallet || "",
-       xray: AsyncResult.ok(nil),
-       xray_error: nil,
-       revoke_target: nil,
-       rebalance_target: nil,
-       repay_open?: false,
-       revoke_done: nil
-     )
-     |> LabMarket.subscribe_heads()
-     |> LabMarket.subscribe_wallet_bids()
-     |> subscribe_covered_calls()
-     |> clear_wallet_state()
-     |> assign_figure_rates()
-     |> read_holdings()
-     |> maybe_scan_xray(initial_wallet)}
+    if BreakUiFixtures.active?(break_mode) do
+      {:ok,
+       socket
+       |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/portfolio"))
+       |> assign(
+         active_tab: normalize_tab(params["tab"]),
+         robinhood_swap?: RobinhoodLab.swap_configured?(),
+         robinhood_clock: ChainHead.block("robinhood"),
+         revoke_target: nil,
+         rebalance_target: nil,
+         repay_open?: false,
+         queued?: false,
+         dialog: nil,
+         break_ui_mode: break_mode
+       )
+       |> assign(BreakUiFixtures.portfolio(break_mode))}
+    else
+      initial_wallet =
+        case params["wallet"] do
+          w when is_binary(w) and w != "" -> String.trim(w)
+          _ -> signed_in_wallet(socket.assigns.access_context)
+        end
+
+      {:ok,
+       socket
+       |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/portfolio"))
+       |> assign(
+         active_tab: normalize_tab(params["tab"]),
+         robinhood_swap?: RobinhoodLab.swap_configured?(),
+         robinhood_clock: ChainHead.block("robinhood"),
+         xray_query: initial_wallet || "",
+         xray: AsyncResult.ok(nil),
+         xray_error: nil,
+         revoke_target: nil,
+         rebalance_target: nil,
+         repay_open?: false,
+         revoke_done: nil,
+         break_ui_mode: :demo
+       )
+       |> LabMarket.subscribe_heads()
+       |> LabMarket.subscribe_wallet_bids()
+       |> subscribe_covered_calls()
+       |> clear_wallet_state()
+       |> assign_figure_rates()
+       |> read_holdings()
+       |> maybe_scan_xray(initial_wallet)}
+    end
   end
 
   def handle_params(params, _uri, socket) do
+    break_mode = BreakUiFixtures.resolve_mode(params, socket.assigns)
     socket = assign(socket, active_tab: normalize_tab(params["tab"]))
 
-    case params["wallet"] do
-      w when is_binary(w) and w != "" ->
-        trimmed = String.trim(w)
+    if BreakUiFixtures.active?(break_mode) do
+      socket =
+        if break_mode != socket.assigns[:break_ui_mode],
+          do:
+            socket
+            |> assign(break_ui_mode: break_mode)
+            |> assign(BreakUiFixtures.portfolio(break_mode)),
+          else: socket
 
-        if trimmed == socket.assigns[:xray_query] and
-             (socket.assigns.xray.loading != nil or
-                (socket.assigns.xray.ok? and not is_nil(socket.assigns.xray.result))) do
+      {:noreply, socket}
+    else
+      case params["wallet"] do
+        w when is_binary(w) and w != "" ->
+          trimmed = String.trim(w)
+
+          if trimmed == socket.assigns[:xray_query] and
+               (socket.assigns.xray.loading != nil or
+                  (socket.assigns.xray.ok? and not is_nil(socket.assigns.xray.result))) do
+            {:noreply, socket}
+          else
+            {:noreply, socket |> assign(xray_query: trimmed) |> maybe_scan_xray(trimmed)}
+          end
+
+        _ ->
           {:noreply, socket}
-        else
-          {:noreply, socket |> assign(xray_query: trimmed) |> maybe_scan_xray(trimmed)}
-        end
-
-      _ ->
-        {:noreply, socket}
+      end
     end
   end
 
@@ -190,13 +225,17 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
   def handle_event("dismiss_done", _, socket), do: {:noreply, assign(socket, revoke_done: nil)}
 
   def handle_event("refresh", _, socket) do
-    read_covered_calls(socket, [])
-    read_exposure(socket)
+    if BreakUiFixtures.active?(socket.assigns[:break_ui_mode]) do
+      {:noreply, socket}
+    else
+      read_covered_calls(socket, [])
+      read_exposure(socket)
 
-    {:noreply,
-     socket
-     |> request_reads()
-     |> maybe_scan_xray(socket.assigns.xray_query, true)}
+      {:noreply,
+       socket
+       |> request_reads()
+       |> maybe_scan_xray(socket.assigns.xray_query, true)}
+    end
   end
 
   def handle_event("open_bid", %{"id" => id}, s),

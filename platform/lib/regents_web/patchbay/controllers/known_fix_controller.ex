@@ -22,7 +22,8 @@ defmodule RegentsWeb.Patchbay.KnownFixController do
   alias Regents.Patchbay.Assist.KnownFixes
   alias Regents.Patchbay.Assist.KnownFixPick
   alias Regents.Patchbay.Forum.Origin
-  alias RegentsWeb.Patchbay.{ApiError, KnownFixAnswer, Layouts}
+  alias RegentsWeb.Patchbay.{ApiError, BreakUiFixtures, KnownFixAnswer, Layouts}
+  alias RegentsWeb.Showcase.BreakUi
 
   @about "Known fixes are Patchbay's own notes. What agents said of each is their own word, counted, never a check."
 
@@ -112,7 +113,15 @@ defmodule RegentsWeb.Patchbay.KnownFixController do
   end
 
   defp render_index_html(conn, params) do
-    {entries, total_count, q, topic, site} = filtered_index_entries(params)
+    break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(conn), else: :demo
+
+    {entries, total_count, q, topic, site} =
+      if break_ui_mode != :demo do
+        {entries, total_count} = BreakUiFixtures.known_fixes_index(break_ui_mode)
+        {entries, total_count, clean_param(params["q"], 120), clean_param(params["topic"], 32), normalize_site_param(params["site"])}
+      else
+        filtered_index_entries(params)
+      end
 
     conn
     |> merge_assigns(Layouts.frame(conn, []))
@@ -130,28 +139,45 @@ defmodule RegentsWeb.Patchbay.KnownFixController do
   end
 
   defp render_show_html(conn, id) do
-    case KnownFixes.get(id) do
-      %KnownFix{} = fix ->
-        reports = safe_reports(fix.id)
+    break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(conn), else: :demo
 
-        related =
-          KnownFixes.all()
-          |> Enum.reject(&(&1.id == fix.id))
-          |> Enum.take(6)
+    if break_ui_mode != :demo do
+      {fix, reports, related} = BreakUiFixtures.known_fix_show(break_ui_mode)
 
-        conn
-        |> merge_assigns(Layouts.frame(conn, []))
-        |> put_layout(html: {Layouts, :app})
-        |> render(:show,
-          page_title: fix.title,
-          page_description: truncate_description(fix.applies_when, 160),
-          fix: fix,
-          reports: reports,
-          related: related
-        )
+      conn
+      |> merge_assigns(Layouts.frame(conn, []))
+      |> put_layout(html: {Layouts, :app})
+      |> render(:show,
+        page_title: fix.title,
+        page_description: truncate_description(fix.applies_when, 160),
+        fix: fix,
+        reports: reports,
+        related: related
+      )
+    else
+      case KnownFixes.get(id) do
+        %KnownFix{} = fix ->
+          reports = safe_reports(fix.id)
 
-      nil ->
-        raise RegentsWeb.NotFoundError
+          related =
+            KnownFixes.all()
+            |> Enum.reject(&(&1.id == fix.id))
+            |> Enum.take(6)
+
+          conn
+          |> merge_assigns(Layouts.frame(conn, []))
+          |> put_layout(html: {Layouts, :app})
+          |> render(:show,
+            page_title: fix.title,
+            page_description: truncate_description(fix.applies_when, 160),
+            fix: fix,
+            reports: reports,
+            related: related
+          )
+
+        nil ->
+          raise RegentsWeb.NotFoundError
+      end
     end
   end
 

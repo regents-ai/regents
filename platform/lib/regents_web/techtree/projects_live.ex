@@ -39,17 +39,21 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   alias Regents.Techtree.Factory.{SkillDiff, SkillPreflight}
   alias Regents.Techtree.Projects.Package
   alias RegentsWeb.Account.Identity
-  alias RegentsWeb.Techtree.{AdoptionCard, Layouts, Outage, Services}
+  alias RegentsWeb.Showcase.BreakUi
+  alias RegentsWeb.Techtree.{AdoptionCard, BreakUiFixtures, Layouts, Outage, Services}
   alias RegentsWeb.Techtree.Components.{ShareDialog, SkillInsights, UpliftProcess}
   alias RegentsWeb.Techtree.ShareCard.Story
 
   @impl true
-  def mount(_params, session, socket) do
-    {:ok, assign(socket, client_tag: Map.fetch!(session, "client_tag"))}
+  def mount(params, session, socket) do
+    break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo
+    {:ok, assign(socket, client_tag: Map.fetch!(session, "client_tag"), break_ui_mode: break_ui_mode)}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
+    mode = BreakUiFixtures.resolve_mode(params, socket)
+
     socket =
       assign(socket,
         page_title: "Projects",
@@ -65,9 +69,25 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
         selected_case: nil
       )
 
-    case Identity.human_actor(socket) do
-      nil -> {:noreply, socket}
-      actor -> {:noreply, load(socket, socket.assigns.live_action, actor, params)}
+    if BreakUi.enabled?() and mode != :demo do
+      fixture_assigns =
+        case socket.assigns.live_action do
+          :index -> BreakUiFixtures.projects_index_assigns(mode)
+          :show -> BreakUiFixtures.projects_show_assigns(mode, params["id"] || "")
+        end
+
+      {:noreply,
+       socket
+       |> assign(
+         access_context: BreakUiFixtures.dev_access_context(socket),
+         break_ui_mode: mode
+       )
+       |> assign(fixture_assigns)}
+    else
+      case Identity.human_actor(socket) do
+        nil -> {:noreply, socket}
+        actor -> {:noreply, load(socket, socket.assigns.live_action, actor, params)}
+      end
     end
   end
 

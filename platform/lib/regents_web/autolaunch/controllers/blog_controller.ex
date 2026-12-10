@@ -6,16 +6,23 @@ end
 defmodule RegentsWeb.Autolaunch.BlogController do
   @moduledoc false
   use RegentsWeb, :controller
-  alias RegentsWeb.Autolaunch.{Blog, PublicDocuments}
+  alias RegentsWeb.Autolaunch.{Blog, BreakUiFixtures, PublicDocuments}
   alias RegentsWeb.Live.Session
 
-  def index(conn, _),
-    do:
-      render(
-        conn,
-        :index,
-        [posts: Blog.all()] ++ frame(conn) ++ PublicDocuments.page("/autolaunch/blog")
-      )
+  def index(conn, params) do
+    break_mode = BreakUiFixtures.resolve_mode(params)
+
+    posts =
+      if BreakUiFixtures.active?(break_mode),
+        do: BreakUiFixtures.blog_posts(break_mode),
+        else: Blog.all()
+
+    render(
+      conn,
+      :index,
+      [posts: posts] ++ frame(conn) ++ PublicDocuments.page("/autolaunch/blog")
+    )
+  end
 
   def show(conn, %{"slug" => slug}) do
     case Blog.get(slug) do

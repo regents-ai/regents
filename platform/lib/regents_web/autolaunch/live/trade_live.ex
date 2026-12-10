@@ -18,7 +18,14 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   alias Regents.Autolaunch.Stocks.MarketData
   alias Regents.Autolaunch.Trade.{Answer, Catalog, Quote, Spreads}
   alias RegentsWeb.Autolaunch.Components.{StockSelect, SwapForm}
-  alias RegentsWeb.Autolaunch.{PublicDocuments, StockLive, TradeAnswer, TradeComponent, UsdValue}
+  alias RegentsWeb.Autolaunch.{
+    BreakUiFixtures,
+    PublicDocuments,
+    StockLive,
+    TradeAnswer,
+    TradeComponent,
+    UsdValue
+  }
   alias RegentsWeb.Chain.TokenDisplay
   alias RegentsWeb.NotFoundError
 
@@ -78,58 +85,98 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   @empty_balances %{sell: nil, buy: nil}
 
   def mount(params, _session, socket) do
-    if !Catalog.enabled?(), do: raise(NotFoundError)
-    {:ok, %{automations: automations}} = Automations.list()
-    chains = Catalog.active_chains()
+    break_mode = BreakUiFixtures.resolve_mode(params)
 
-    {:ok,
-     socket
-     |> assign_new(:quote_reader, fn -> &Quote.quote/1 end)
-     |> assign_new(:session_lease, fn -> nil end)
-     |> assign(PublicDocuments.page("/autolaunch/trade"))
-     |> assign(pair_from_params(params, chains))
-     |> assign(
-       active_tab: normalize_tab(params["tab"]),
-       chains: chains,
-       wallet: nil,
-       balances: @empty_balances,
-       picker: nil,
-       search: "",
-       category: "all",
-       spread_symbol: nil,
-       rate: AsyncResult.loading(),
-       asset_pair: nil,
-       quote: AsyncResult.loading(),
-       quote_error: nil,
-       scan: nil,
-       last_scan: %{
-         amount: "100",
-         spreads: ranked(MarketIntelligence.snapshot(live?: false).spreads),
-         errors: []
-       },
-       rate_flipped?: false,
-       counterpart: nil,
-       prepare_open?: false,
-       refresh_timer: nil,
-       refresh_at: nil,
-       plan: nil,
-       strategy_inputs: %{"goal" => "best_stock_execution", "amount" => "100", "symbol" => "NVDA"},
-       automations: automations,
-       done: nil
-     )
-     |> schedule_refresh()}
+    if BreakUiFixtures.active?(break_mode) do
+      {:ok,
+       socket
+       |> assign_new(:quote_reader, fn -> &Quote.quote/1 end)
+       |> assign_new(:session_lease, fn -> nil end)
+       |> assign(PublicDocuments.page("/autolaunch/trade"))
+       |> assign(
+         active_tab: normalize_tab(params["tab"]),
+         wallet: nil,
+         picker: nil,
+         search: "",
+         category: "all",
+         spread_symbol: nil,
+         rate_flipped?: false,
+         prepare_open?: false,
+         strategy_inputs: %{"goal" => "optimize_yield", "amount" => "100"},
+         done: nil,
+         break_ui_mode: break_mode
+       )
+       |> assign(BreakUiFixtures.trade(break_mode))}
+    else
+      if !Catalog.enabled?(), do: raise(NotFoundError)
+      {:ok, %{automations: automations}} = Automations.list()
+      chains = Catalog.active_chains()
+
+      {:ok,
+       socket
+       |> assign_new(:quote_reader, fn -> &Quote.quote/1 end)
+       |> assign_new(:session_lease, fn -> nil end)
+       |> assign(PublicDocuments.page("/autolaunch/trade"))
+       |> assign(pair_from_params(params, chains))
+       |> assign(
+         active_tab: normalize_tab(params["tab"]),
+         chains: chains,
+         wallet: nil,
+         balances: @empty_balances,
+         picker: nil,
+         search: "",
+         category: "all",
+         spread_symbol: nil,
+         rate: AsyncResult.loading(),
+         asset_pair: nil,
+         quote: AsyncResult.loading(),
+         quote_error: nil,
+         scan: nil,
+         last_scan: %{
+           amount: "100",
+           spreads: ranked(MarketIntelligence.snapshot(live?: false).spreads),
+           errors: []
+         },
+         rate_flipped?: false,
+         counterpart: nil,
+         prepare_open?: false,
+         refresh_timer: nil,
+         refresh_at: nil,
+         plan: nil,
+         strategy_inputs: %{"goal" => "best_stock_execution", "amount" => "100", "symbol" => "NVDA"},
+         automations: automations,
+         done: nil,
+         break_ui_mode: :demo
+       )
+       |> schedule_refresh()}
+    end
   end
 
   def handle_params(params, _uri, socket) do
-    pair = pair_from_params(params, socket.assigns.chains)
-    ticker = if params["buy"] && !params["sell"], do: dual_ticker(pair.chain, pair.buy)
+    break_mode = BreakUiFixtures.resolve_mode(params, socket.assigns)
 
-    {:noreply,
-     socket
-     |> assign(active_tab: normalize_tab(params["tab"]), spread_symbol: ticker, picker: nil)
-     |> assign_metadata(pair, params)
-     |> apply_pair(pair)
-     |> schedule_refresh()}
+    if BreakUiFixtures.active?(break_mode) do
+      socket =
+        socket
+        |> assign(active_tab: normalize_tab(params["tab"]), picker: nil)
+        |> then(fn s ->
+          if break_mode != s.assigns[:break_ui_mode],
+            do: s |> assign(break_ui_mode: break_mode) |> assign(BreakUiFixtures.trade(break_mode)),
+            else: s
+        end)
+
+      {:noreply, socket}
+    else
+      pair = pair_from_params(params, socket.assigns.chains)
+      ticker = if params["buy"] && !params["sell"], do: dual_ticker(pair.chain, pair.buy)
+
+      {:noreply,
+       socket
+       |> assign(active_tab: normalize_tab(params["tab"]), spread_symbol: ticker, picker: nil)
+       |> assign_metadata(pair, params)
+       |> apply_pair(pair)
+       |> schedule_refresh()}
+    end
   end
 
   def handle_event("switch_tab", %{"tab" => tab}, s) do
@@ -233,17 +280,26 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   def handle_event("refresh", %{"amount" => amt}, s) when amt != s.assigns.amount,
     do: handle_event("change_amount", %{"amount" => amt}, s)
 
-  def handle_event("refresh", _, s), do: {:noreply, s |> fetch_quote() |> fetch_balances()}
+  def handle_event("refresh", _, s) do
+    if BreakUiFixtures.active?(s.assigns[:break_ui_mode]),
+      do: {:noreply, s},
+      else: {:noreply, s |> fetch_quote() |> fetch_balances()}
+  end
+
   def handle_event("dismiss_done", _, s), do: {:noreply, assign(s, done: nil)}
   def handle_event(_, _, s), do: {:noreply, s}
 
   def handle_info(:auto_refresh_quote, s) do
-    s =
-      if connected?(s) and not paused?(s.assigns) and is_nil(s.assigns.quote.loading),
-        do: fetch_quote(s, :background),
-        else: s
+    if BreakUiFixtures.active?(s.assigns[:break_ui_mode]) do
+      {:noreply, s}
+    else
+      s =
+        if connected?(s) and not paused?(s.assigns) and is_nil(s.assigns.quote.loading),
+          do: fetch_quote(s, :background),
+          else: s
 
-    {:noreply, schedule_refresh(s)}
+      {:noreply, schedule_refresh(s)}
+    end
   end
 
   def handle_info({:trade_review, open?}, s) when is_boolean(open?),

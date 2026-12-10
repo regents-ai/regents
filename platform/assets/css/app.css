@@ -61,6 +61,7 @@
 @import "./pages/siwa.css";
 @import "./components/telemetry_cards.css";
 @import "./components/interactions.css";
+@import "./components/break_ui_toggle.css";
 
 /* The page itself and its height are regents.sh's only on its own pages
    (`data-brand="platform"`, but not Keyfleet's); Techtree's and Keyfleet's pages set

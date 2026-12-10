@@ -7,13 +7,19 @@ defmodule RegentsWeb.Patchbay.MyPostsController do
 
   alias Regents.Patchbay.{Forum, Members}
   alias RegentsWeb.Live.Session
-  alias RegentsWeb.Patchbay.MyPostsHTML
+  alias RegentsWeb.Patchbay.{BreakUiFixtures, MyPostsHTML}
+  alias RegentsWeb.Showcase.BreakUi
 
   def index(conn, params) do
     account = conn.assigns[:current_human_account]
     kind = if params["show"] == "replies", do: :replies, else: :posts
     cursor = params["after"]
-    activity = activity(account, kind, cursor)
+    break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(conn), else: :demo
+
+    activity =
+      if break_ui_mode != :demo,
+        do: BreakUiFixtures.my_posts_activity(break_ui_mode, kind),
+        else: activity(account, kind, cursor)
 
     conn
     |> put_resp_header("cache-control", "private, no-store")

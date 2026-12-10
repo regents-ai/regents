@@ -25,8 +25,10 @@ defmodule RegentsWeb.Patchbay.AppLive do
   alias Regents.Patchbay.TelemetryBoard
   alias RegentsWeb.Components.{Tour, ValueCardCatalog, ValueCards}
   alias RegentsWeb.Patchbay.AppDashboard
+  alias RegentsWeb.Patchbay.BreakUiFixtures
   alias RegentsWeb.Patchbay.Forum.Discussions
   alias RegentsWeb.Patchbay.PaidOffers
+  alias RegentsWeb.Showcase.BreakUi
 
   @tour [
     %{
@@ -163,66 +165,121 @@ defmodule RegentsWeb.Patchbay.AppLive do
        onboarding_step: 1,
        onboarding_steps: onboarding_steps(snap.kpis),
        skill_url: RegentsWeb.Endpoint.url() <> "/patchbay/skill.md",
-       mcp_url: RegentsWeb.Endpoint.url() <> "/mcp"
+       mcp_url: RegentsWeb.Endpoint.url() <> "/mcp",
+       break_ui_mode: :demo,
+       break_ui_dir: nil
      )}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
+    break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo
+    break_ui_dir = if BreakUi.enabled?() and BreakUi.rtl?(params), do: "rtl", else: nil
     mode = resolve_mode(params)
     tab = resolve_tab(params, mode)
     board = resolve_board(params["board"], mode, socket.assigns.board)
     chart_view = if params["view"] in @chart_views, do: params["view"], else: "primary"
     filters = parse_filters(params)
-    filtered_cves = filter_cves(socket.assigns.snap.cves, filters)
-
-    cves_page =
-      if mode == "cves",
-        do: clamp_page(params["page"] || 1, length(filtered_cves)),
-        else: 1
-
     webmcp_page_num = parse_positive_int(params["webmcp_page"] || params["webmcp_page_num"], 1)
 
-    webmcp_page =
-      if tab == "webmcp_sites",
-        do: load_webmcp_page(filters.q, filters.webmcp_category, webmcp_page_num)
+    if break_ui_mode != :demo do
+      fx =
+        BreakUiFixtures.app_assigns(break_ui_mode, %{
+          mode: mode,
+          tab: tab,
+          filters: filters,
+          webmcp_page_num: webmcp_page_num,
+          cves_page: params["page"] || 1
+        })
 
-    service_params = %{
-      "q" => filters.q,
-      "protocol" => filters.protocol,
-      "rail" => filters.rail,
-      "category" => filters.category,
-      "source" => filters.source,
-      "verified" => filters.verified,
-      "sort" => filters.sort
-    }
+      filtered_cves = filter_cves(fx.snap.cves, filters)
 
-    {:noreply,
-     socket
-     |> assign(filters)
-     |> assign(
-       mode: mode,
-       tab: tab,
-       board: board,
-       chart_view: chart_view,
-       services: Catalog.filter(service_params),
-       endpoints: Catalog.endpoints(service_params),
-       services_page: 1,
-       endpoints_page: 1,
-       cves_page: cves_page,
-       cve_offers: if(mode == "cves", do: load_cve_offers(socket), else: []),
-       filtered_cves: filtered_cves,
-       filtered_incidents: filter_incidents(socket.assigns.snap.incidents, filters.q),
-       webmcp_page: webmcp_page,
-       webmcp_page_num: (webmcp_page && webmcp_page[:page]) || webmcp_page_num,
-       tracked_webmcp: filter_tracked_webmcp(socket.assigns.snap.webmcp_tracked, filters.q),
-       threads:
-         if(tab == "threads",
-           do: load_threads(filters.thread_scope, filters.thread_sort, filters.q),
-           else: socket.assigns.threads
-         ),
-       known_fixes: filter_known_fixes(KnownFixes.fixes(), filters.q, filters.protocol)
-     )}
+      cves_page =
+        if mode == "cves",
+          do: clamp_page(params["page"] || 1, length(filtered_cves)),
+          else: 1
+
+      {:noreply,
+       socket
+       |> assign(filters)
+       |> assign(fx)
+       |> assign(
+         break_ui_mode: break_ui_mode,
+         break_ui_dir: break_ui_dir,
+         mode: mode,
+         tab: tab,
+         board: board,
+         chart_view: chart_view,
+         filtered_cves: filtered_cves,
+         cves_page: cves_page,
+         filtered_incidents: filter_incidents(fx.snap.incidents, filters.q),
+         tracked_webmcp: filter_tracked_webmcp(fx.snap.webmcp_tracked, filters.q)
+       )}
+    else
+      socket =
+        if socket.assigns[:break_ui_mode] != :demo do
+          snap = TelemetryBoard.snapshot()
+
+          assign(socket,
+            snap: snap,
+            playbooks: Playbooks.all(),
+            automations: Automations.all(),
+            onboarding_steps: onboarding_steps(snap.kpis)
+          )
+        else
+          socket
+        end
+
+      filtered_cves = filter_cves(socket.assigns.snap.cves, filters)
+
+      cves_page =
+        if mode == "cves",
+          do: clamp_page(params["page"] || 1, length(filtered_cves)),
+          else: 1
+
+      webmcp_page =
+        if tab == "webmcp_sites",
+          do: load_webmcp_page(filters.q, filters.webmcp_category, webmcp_page_num)
+
+      service_params = %{
+        "q" => filters.q,
+        "protocol" => filters.protocol,
+        "rail" => filters.rail,
+        "category" => filters.category,
+        "source" => filters.source,
+        "verified" => filters.verified,
+        "sort" => filters.sort
+      }
+
+      {:noreply,
+       socket
+       |> assign(filters)
+       |> assign(
+         break_ui_mode: :demo,
+         break_ui_dir: break_ui_dir,
+         mode: mode,
+         tab: tab,
+         board: board,
+         chart_view: chart_view,
+         services: Catalog.filter(service_params),
+         endpoints: Catalog.endpoints(service_params),
+         services_page: 1,
+         endpoints_page: 1,
+         cves_page: cves_page,
+         cve_offers: if(mode == "cves", do: load_cve_offers(socket), else: []),
+         filtered_cves: filtered_cves,
+         filtered_incidents: filter_incidents(socket.assigns.snap.incidents, filters.q),
+         webmcp_page: webmcp_page,
+         webmcp_page_num: (webmcp_page && webmcp_page[:page]) || webmcp_page_num,
+         tracked_webmcp: filter_tracked_webmcp(socket.assigns.snap.webmcp_tracked, filters.q),
+         threads:
+           if(tab == "threads",
+             do: load_threads(filters.thread_scope, filters.thread_sort, filters.q),
+             else: socket.assigns.threads
+           ),
+         known_fixes: filter_known_fixes(KnownFixes.fixes(), filters.q, filters.protocol)
+       )}
+    end
   end
 
   @impl true
@@ -248,7 +305,9 @@ defmodule RegentsWeb.Patchbay.AppLive do
            webmcp_category: "",
            webmcp_page_num: 1,
            thread_scope: "newest",
-           thread_sort: "recent"
+           thread_sort: "recent",
+           break_ui_mode: socket.assigns[:break_ui_mode],
+           break_ui_dir: socket.assigns[:break_ui_dir]
          })
      )}
   end
@@ -421,6 +480,10 @@ defmodule RegentsWeb.Patchbay.AppLive do
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   @impl true
+  def handle_info(_message, %{assigns: %{break_ui_mode: mode}} = socket) when mode != :demo do
+    {:noreply, socket}
+  end
+
   def handle_info({:cve_updated, _id}, socket) do
     snap = TelemetryBoard.snapshot()
     filtered = filter_cves(snap.cves, socket.assigns)
@@ -900,12 +963,24 @@ defmodule RegentsWeb.Patchbay.AppLive do
         :webmcp_category,
         :webmcp_page_num,
         :thread_scope,
-        :thread_sort
+        :thread_sort,
+        :break_ui_mode,
+        :break_ui_dir
       ])
       |> Map.merge(Map.new(overrides))
 
     params =
       [{"mode", merged.mode}]
+      |> put_if(
+        BreakUi.enabled?() and merged[:break_ui_mode] not in [nil, :demo],
+        "data",
+        Atom.to_string(merged[:break_ui_mode] || :demo)
+      )
+      |> put_if(
+        BreakUi.enabled?() and merged[:break_ui_dir] == "rtl",
+        "dir",
+        "rtl"
+      )
       |> put_if(merged.tab != default_tab_for_mode(merged.mode), "tab", merged.tab)
       |> put_nonempty("q", merged.q)
       |> put_nonempty("protocol", merged.protocol)

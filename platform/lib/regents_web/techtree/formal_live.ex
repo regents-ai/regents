@@ -12,6 +12,8 @@ defmodule RegentsWeb.Techtree.FormalLive do
   alias Regents.Limits
   alias Regents.Techtree.PostMath.{Proof, Registry}
   alias RegentsWeb.Components.PostMath
+  alias RegentsWeb.Showcase.BreakUi
+  alias RegentsWeb.Techtree.BreakUiFixtures
   alias RegentsWeb.Techtree.Components.BookCall
   alias RegentsWeb.Techtree.Layouts
 
@@ -102,12 +104,14 @@ defmodule RegentsWeb.Techtree.FormalLive do
   @body ["Company:", "Code:", "Property to prove:", "Where it runs:"]
 
   @impl true
-  def mount(_params, session, socket) do
+  def mount(params, session, socket) do
     all_proofs = Registry.list()
+    break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo
 
     {:ok,
      assign(socket,
        page_title: "Formal",
+       break_ui_mode: break_ui_mode,
        frontier: @frontier,
        mailto: mailto(),
        filter_prover: nil,
@@ -124,19 +128,29 @@ defmodule RegentsWeb.Techtree.FormalLive do
 
   @impl true
   def handle_params(params, _uri, socket) do
-    prover = allowed_filter(params["prover"], @allowed_provers)
-    kind = allowed_filter(params["kind"], @allowed_kinds)
-    pq_only = params["post_quantum_only"] in ["true", "1"]
-    all_proofs = Registry.list()
+    mode = BreakUiFixtures.resolve_mode(params, socket)
 
-    {:noreply,
-     assign(socket,
-       filter_prover: prover,
-       filter_kind: kind,
-       filter_pq_only: pq_only,
-       registry_summary: Registry.summary(all_proofs),
-       proofs: Registry.filter(all_proofs, prover: prover, kind: kind, post_quantum_only: pq_only)
-     )}
+    if BreakUi.enabled?() and mode != :demo do
+      {:noreply,
+       socket
+       |> assign(:break_ui_mode, mode)
+       |> assign(BreakUiFixtures.formal_assigns(mode, params))}
+    else
+      prover = allowed_filter(params["prover"], @allowed_provers)
+      kind = allowed_filter(params["kind"], @allowed_kinds)
+      pq_only = params["post_quantum_only"] in ["true", "1"]
+      all_proofs = Registry.list()
+
+      {:noreply,
+       assign(socket,
+         filter_prover: prover,
+         filter_kind: kind,
+         filter_pq_only: pq_only,
+         registry_summary: Registry.summary(all_proofs),
+         proofs:
+           Registry.filter(all_proofs, prover: prover, kind: kind, post_quantum_only: pq_only)
+       )}
+    end
   end
 
   defp allowed_filter(value, allowed) when is_binary(value) do

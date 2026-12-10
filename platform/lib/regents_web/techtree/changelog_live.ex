@@ -4,7 +4,8 @@ defmodule RegentsWeb.Techtree.ChangelogLive do
 
   import Phoenix.HTML, only: [raw: 1]
 
-  alias RegentsWeb.Techtree.Layouts
+  alias RegentsWeb.Showcase.BreakUi
+  alias RegentsWeb.Techtree.{BreakUiFixtures, Layouts}
 
   import RegentsWeb.Techtree.Components.Marketing, only: [opening: 1]
 
@@ -16,8 +17,18 @@ defmodule RegentsWeb.Techtree.ChangelogLive do
         |> elem(0)
 
   @impl true
-  def mount(_params, _session, socket) do
-    {:ok, assign(socket, page_title: "Changelog", changelog_html: @html)}
+  def mount(params, _session, socket) do
+    html =
+      if BreakUi.enabled?() do
+        case BreakUi.mode(params) do
+          :demo -> @html
+          mode -> BreakUiFixtures.changelog_assigns(mode).changelog_html
+        end
+      else
+        @html
+      end
+
+    {:ok, assign(socket, page_title: "Changelog", changelog_html: html)}
   end
 
   # The page takes no presses; one sent by hand changes nothing.

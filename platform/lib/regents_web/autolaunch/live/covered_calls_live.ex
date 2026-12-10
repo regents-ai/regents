@@ -8,7 +8,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   alias Regents.Autolaunch.CoveredCalls.{Book, Chain, Deployment, PriceLine, Quote, Terms}
   alias Regents.SharedReading
   alias RegentsWeb.Autolaunch.Components.{BidPlaced, PriceChart, ShareDialog, SwapForm}
-  alias RegentsWeb.Autolaunch.CoveredCallComponent
+  alias RegentsWeb.Autolaunch.{BreakUiFixtures, CoveredCallComponent}
   alias RegentsWeb.Autolaunch.CoveredCallsFormat, as: F
   alias RegentsWeb.{NotFoundError, Read}
 
@@ -32,26 +32,15 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     unlisted: nil
   }
 
-  def mount(_params, _session, socket) do
-    with true <- Deployment.enabled?(),
-         {:ok, %{chain_id: cid, markets: [m | _]}} <- Deployment.current() do
-      if connected?(socket) do
-        Phoenix.PubSub.subscribe(Regents.PubSub, "covered_calls:" <> m.symbol)
-        SharedReading.subscribe(PriceLine.key(m.symbol))
-      end
+  def mount(params, _session, socket) do
+    break_mode = BreakUiFixtures.resolve_mode(params)
 
+    if BreakUiFixtures.active?(break_mode) do
       {:ok,
        socket
        |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/stock/covered-call"))
        |> assign(
-         share:
-           if(!connected?(socket),
-             do: RegentsWeb.Autolaunch.ShareCard.market_meta(:covered_calls, m.symbol)
-           ),
-         market: m,
-         chain_id: cid,
-         book: AsyncResult.loading(),
-         quote: %Read{},
+         share: nil,
          tab: :sell,
          selected: nil,
          bid: nil,
@@ -63,35 +52,93 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
          exercise_by: nil,
          buy: nil,
          sale: "",
-         line: PriceLine.line(m.symbol)
+         break_ui_mode: break_mode
        )
-       |> read_book()}
+       |> assign(BreakUiFixtures.covered_calls(break_mode))}
     else
-      _ -> raise NotFoundError
+      with true <- Deployment.enabled?(),
+           {:ok, %{chain_id: cid, markets: [m | _]}} <- Deployment.current() do
+        if connected?(socket) do
+          Phoenix.PubSub.subscribe(Regents.PubSub, "covered_calls:" <> m.symbol)
+          SharedReading.subscribe(PriceLine.key(m.symbol))
+        end
+
+        {:ok,
+         socket
+         |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/stock/covered-call"))
+         |> assign(
+           share:
+             if(!connected?(socket),
+               do: RegentsWeb.Autolaunch.ShareCard.market_meta(:covered_calls, m.symbol)
+             ),
+           market: m,
+           chain_id: cid,
+           book: AsyncResult.loading(),
+           quote: %Read{},
+           tab: :sell,
+           selected: nil,
+           bid: nil,
+           linked: nil,
+           done: nil,
+           due: nil,
+           fields: %{sell: @ticket, bid: @ticket},
+           balance: nil,
+           exercise_by: nil,
+           buy: nil,
+           sale: "",
+           line: PriceLine.line(m.symbol),
+           break_ui_mode: :demo
+         )
+         |> read_book()}
+      else
+        _ -> raise NotFoundError
+      end
     end
   end
 
   def handle_params(params, _uri, socket) do
     sel = chosen(params["listing"])
+    break_mode = BreakUiFixtures.resolve_mode(params, socket.assigns)
 
-    {:noreply,
-     socket
-     |> assign(tab: tab(params["tab"], sel), selected: sel, bid: chosen(params["bid"]))
-     |> opened(socket.assigns)
-     |> forget_balance()
-     |> read_quote()
-     |> reread()}
+    if BreakUiFixtures.active?(break_mode) do
+      socket =
+        if break_mode != socket.assigns[:break_ui_mode] do
+          socket
+          |> assign(fields: %{sell: @ticket, bid: @ticket}, break_ui_mode: break_mode)
+          |> assign(BreakUiFixtures.covered_calls(break_mode))
+        else
+          socket
+        end
+
+      {:noreply,
+       socket
+       |> assign(tab: tab(params["tab"], sel), selected: sel, bid: chosen(params["bid"]))
+       |> opened(socket.assigns)
+       |> forget_balance()}
+    else
+      {:noreply,
+       socket
+       |> assign(tab: tab(params["tab"], sel), selected: sel, bid: chosen(params["bid"]))
+       |> opened(socket.assigns)
+       |> forget_balance()
+       |> read_quote()
+       |> reread()}
+    end
   end
 
   def handle_event("refresh", _, s) do
-    Regents.Chain.Refresh.request(:autolaunch, s.assigns.chain_id)
+    if BreakUiFixtures.active?(s.assigns[:break_ui_mode]) do
+      {:noreply, s}
+    else
+      Regents.Chain.Refresh.request(:autolaunch, s.assigns.chain_id)
 
-    s =
-      if match?(%{result: {:error, r}} when r in @chain_unreadable, s.assigns.linked),
-        do: assign(s, linked: nil),
-        else: s
+      s =
+        if match?(%{result: {:error, r}} when r in @chain_unreadable, s.assigns.linked),
+          do: assign(s, linked: nil),
+          else: s
 
-    {:noreply, read_book(s)}
+      {:noreply, read_book(s)}
+    end
   end
 
   def handle_event("dismiss_done", _, s), do: {:noreply, assign(s, done: nil)}

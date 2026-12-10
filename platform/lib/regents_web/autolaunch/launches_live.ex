@@ -4,19 +4,21 @@ defmodule RegentsWeb.Autolaunch.LaunchesLive do
   alias Phoenix.LiveView.AsyncResult
   alias Regents.Autolaunch.{AuctionStats, Prelaunch}
   alias Regents.Autolaunch.Stocks.UpcomingCatalog
-  alias RegentsWeb.Autolaunch.{HomeMarket, LiveListings, PublicDocuments}
+  alias RegentsWeb.Autolaunch.{BreakUiFixtures, HomeMarket, LiveListings, PublicDocuments}
 
   @auctions_all %{state: "all", sort: "newest", x: false, ens: false, github: false}
   @auctions_filter_keys ~w(chain state x ens github)
   @tokens_filter_keys ~w(chain x ens github)
 
-  def mount(_params, session, socket) do
+  def mount(params, session, socket) do
     action = action_from_socket(socket)
+    break_mode = BreakUiFixtures.resolve_mode(params)
 
     LiveListings.mount_list(socket, path_for(action), session,
       all: @auctions_all,
       revstake_stats: %AsyncResult{},
-      memestock_stats: %AsyncResult{}
+      memestock_stats: %AsyncResult{},
+      break_ui_mode: break_mode
     )
   end
 
@@ -25,25 +27,33 @@ defmodule RegentsWeb.Autolaunch.LaunchesLive do
     path = path_for(action)
     options = params |> Map.put("view", view_for(action)) |> HomeMarket.options()
     socket = assign(socket, PublicDocuments.page(path))
+    break_mode = BreakUiFixtures.resolve_mode(params, socket.assigns)
 
-    socket =
-      case {action, socket.assigns.options} do
-        {:auctions, nil} ->
-          LiveListings.filtered(socket, options,
-            revstake_stats: &AuctionStats.revstake/0,
-            memestock_stats: &AuctionStats.memestock/0
-          )
+    if BreakUiFixtures.active?(break_mode) do
+      {:noreply,
+       socket
+       |> assign(options: options, break_ui_mode: break_mode)
+       |> assign(BreakUiFixtures.launches(action, break_mode))}
+    else
+      socket =
+        case {action, socket.assigns.options} do
+          {:auctions, nil} ->
+            LiveListings.filtered(socket, options,
+              revstake_stats: &AuctionStats.revstake/0,
+              memestock_stats: &AuctionStats.memestock/0
+            )
 
-        {:auctions, _} ->
-          socket
-          |> maybe_load_auction_stats()
-          |> LiveListings.filtered(options)
+          {:auctions, _} ->
+            socket
+            |> maybe_load_auction_stats()
+            |> LiveListings.filtered(options)
 
-        {:tokens, _} ->
-          LiveListings.filtered(socket, options)
-      end
+          {:tokens, _} ->
+            LiveListings.filtered(socket, options)
+        end
 
-    {:noreply, socket}
+      {:noreply, socket}
+    end
   end
 
   def handle_event(ev, params, socket) do

@@ -591,6 +591,7 @@ defmodule RegentsWeb.Router do
         live "/", ShowcaseLive, :index
         live "/preview", ShowcaseLive, :preview
         live "/privy", PrivyShowcaseLive, :index
+        live "/break-ui", Showcase.BreakUiLive, :index
       end
     end
 

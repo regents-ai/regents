@@ -25,8 +25,9 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   alias Regents.Techtree.Projects.Package
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.FormErrors
+  alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Techtree.Components.{SkillInsights, UpliftProcess}
-  alias RegentsWeb.Techtree.{Layouts, Outage, Services}
+  alias RegentsWeb.Techtree.{BreakUiFixtures, Layouts, Outage, Services}
 
   @cancellable_states [:requested, :checking, :quoted, :accepted, :awaiting_payment]
 
@@ -119,11 +120,14 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   end
 
   @impl true
-  def mount(_params, session, socket) do
+  def mount(params, session, socket) do
+    break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo
+
     {:ok,
      socket
      |> assign(
        client_tag: Map.fetch!(session, "client_tag"),
+       break_ui_mode: break_ui_mode,
        action_notice: nil,
        pilot_review: nil
      )
@@ -132,26 +136,44 @@ defmodule RegentsWeb.Techtree.OrdersLive do
 
   @impl true
   def handle_params(params, _uri, socket) do
-    socket =
-      assign(socket,
-        page_title: "Orders",
-        orders: nil,
-        orders_scope: "all",
-        agent_names: %{},
-        order: nil,
-        order_preflight: nil,
-        action_notice: nil,
-        plan_form: nil,
-        report_form: nil
-      )
+    mode = BreakUiFixtures.resolve_mode(params, socket)
 
-    case Identity.human_actor(socket) do
-      nil ->
-        {:noreply, socket}
+    if BreakUi.enabled?() and mode != :demo do
+      fixture_assigns =
+        case socket.assigns.live_action do
+          :index -> BreakUiFixtures.orders_index_assigns(mode, params)
+          :show -> BreakUiFixtures.orders_show_assigns(mode, params["id"] || "")
+        end
 
-      actor ->
-        socket = maybe_subscribe_account_orders(socket, actor)
-        {:noreply, load(socket, socket.assigns.live_action, actor, params)}
+      {:noreply,
+       socket
+       |> assign(
+         access_context: BreakUiFixtures.dev_access_context(socket),
+         break_ui_mode: mode
+       )
+       |> assign(fixture_assigns)}
+    else
+      socket =
+        assign(socket,
+          page_title: "Orders",
+          orders: nil,
+          orders_scope: "all",
+          agent_names: %{},
+          order: nil,
+          order_preflight: nil,
+          action_notice: nil,
+          plan_form: nil,
+          report_form: nil
+        )
+
+      case Identity.human_actor(socket) do
+        nil ->
+          {:noreply, socket}
+
+        actor ->
+          socket = maybe_subscribe_account_orders(socket, actor)
+          {:noreply, load(socket, socket.assigns.live_action, actor, params)}
+      end
     end
   end
 

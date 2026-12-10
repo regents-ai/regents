@@ -4,29 +4,69 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [stock_identity: 1]
   import RegentsWeb.Autolaunch.Components.StockSelect, only: [stock_logo: 1]
   alias Regents.Autolaunch.Stocks.{Directory, UpcomingCatalog}
-  alias RegentsWeb.Autolaunch.StockLive
+  alias RegentsWeb.Autolaunch.{BreakUiFixtures, StockLive}
 
   @impl true
-  def mount(_params, _session, socket) do
-    {:ok,
-     socket
-     |> StockLive.subscribe_spreads()
-     |> StockLive.assign_spreads()
-     |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/stocks"))}
+  def mount(params, _session, socket) do
+    break_mode = BreakUiFixtures.resolve_mode(params)
+
+    if BreakUiFixtures.active?(break_mode) do
+      {:ok,
+       socket
+       |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/stocks"))
+       |> assign(break_ui_mode: break_mode, spreads: %{})}
+    else
+      {:ok,
+       socket
+       |> StockLive.subscribe_spreads()
+       |> StockLive.assign_spreads()
+       |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/stocks"))
+       |> assign(break_ui_mode: :demo)}
+    end
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
     query = UpcomingCatalog.filters(params)
-    {:ok, %{stocks: stocks, count: count}} = Directory.list_all(query)
+    break_mode = BreakUiFixtures.resolve_mode(params, socket.assigns)
 
-    {:noreply,
-     assign(socket,
-       filters: Map.merge(%{q: "", chain: "", availability: ""}, query),
-       query: query,
-       groups: Enum.group_by(stocks, &{&1.availability, &1.chain}),
-       count: count
-     )}
+    if BreakUiFixtures.active?(break_mode) do
+      %{stocks: raw_stocks, spreads: spreads} = BreakUiFixtures.upcoming(break_mode)
+      filters = Map.merge(%{q: "", chain: "", availability: ""}, query)
+
+      stocks =
+        Enum.filter(raw_stocks, fn s ->
+          q = String.downcase(filters.q)
+
+          (q == "" or
+             String.contains?(
+               String.downcase("#{s.symbol} #{s.name} #{s.token_address}"),
+               q
+             )) and
+            (filters.chain == "" or s.chain == filters.chain) and
+            (filters.availability == "" or s.availability == filters.availability)
+        end)
+
+      {:noreply,
+       assign(socket,
+         break_ui_mode: break_mode,
+         spreads: spreads,
+         filters: filters,
+         query: query,
+         groups: Enum.group_by(stocks, &{&1.availability, &1.chain}),
+         count: length(stocks)
+       )}
+    else
+      {:ok, %{stocks: stocks, count: count}} = Directory.list_all(query)
+
+      {:noreply,
+       assign(socket,
+         filters: Map.merge(%{q: "", chain: "", availability: ""}, query),
+         query: query,
+         groups: Enum.group_by(stocks, &{&1.availability, &1.chain}),
+         count: count
+       )}
+    end
   end
 
   @impl true
@@ -36,8 +76,11 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
        push_patch(socket, to: ~p"/autolaunch/stocks?#{UpcomingCatalog.filters(params)}")}
 
   @impl true
-  def handle_info(:stock_spreads_updated, socket),
-    do: {:noreply, StockLive.assign_spreads(socket)}
+  def handle_info(:stock_spreads_updated, socket) do
+    if BreakUiFixtures.active?(socket.assigns[:break_ui_mode]),
+      do: {:noreply, socket},
+      else: {:noreply, StockLive.assign_spreads(socket)}
+  end
 
   def handle_info(_, socket), do: {:noreply, socket}
 

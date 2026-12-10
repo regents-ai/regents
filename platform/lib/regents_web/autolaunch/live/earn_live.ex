@@ -8,40 +8,68 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
   alias Regents.Autolaunch.Earn
   alias Regents.Autolaunch.Earn.{Answer, Catalog, SharedTerms}
   alias RegentsWeb.Autolaunch.Components.SwapForm
-  alias RegentsWeb.Autolaunch.EarnComponent
+  alias RegentsWeb.Autolaunch.{BreakUiFixtures, EarnComponent}
   alias RegentsWeb.NotFoundError
 
   @chains [{"all", "All chains"}, {"base", "Base"}, {"robinhood", "Robinhood Chain"}]
   @status_words %{open: "Open", frozen: "Frozen", paused: "Paused", inactive: "Closed"}
   @page_size 25
 
-  def mount(_, _, socket) do
-    if Catalog.enabled?() do
-      products = Catalog.available_products()
-      ids = Enum.map(products, & &1.id)
-      if connected?(socket), do: Enum.each(ids, &SharedTerms.subscribe/1)
+  def mount(params, _, socket) do
+    break_mode = BreakUiFixtures.resolve_mode(params)
 
-      {:ok,
-       socket
-       |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/earn"))
-       |> assign(
-         products: products,
-         assets: products |> Enum.map(& &1.asset) |> Enum.uniq(),
-         terms: Map.new(ids, &{&1, AsyncResult.loading()}),
-         reads: Map.new(ids, &{&1, 0}),
-         chain_filter: "all",
-         asset_filter: "all",
-         kind: :deposit,
-         done: nil,
-         visible_limit: @page_size
-       )
-       |> read(ids)}
-    else
-      raise NotFoundError
+    cond do
+      BreakUiFixtures.active?(break_mode) ->
+        {:ok,
+         socket
+         |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/earn"))
+         |> assign(
+           chain_filter: "all",
+           asset_filter: "all",
+           kind: :deposit,
+           break_ui_mode: break_mode
+         )
+         |> assign(BreakUiFixtures.earn(break_mode))}
+
+      Catalog.enabled?() ->
+        products = Catalog.available_products()
+        ids = Enum.map(products, & &1.id)
+        if connected?(socket), do: Enum.each(ids, &SharedTerms.subscribe/1)
+
+        {:ok,
+         socket
+         |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/earn"))
+         |> assign(
+           products: products,
+           assets: products |> Enum.map(& &1.asset) |> Enum.uniq(),
+           terms: Map.new(ids, &{&1, AsyncResult.loading()}),
+           reads: Map.new(ids, &{&1, 0}),
+           chain_filter: "all",
+           asset_filter: "all",
+           kind: :deposit,
+           done: nil,
+           visible_limit: @page_size,
+           break_ui_mode: :demo
+         )
+         |> read(ids)}
+
+      true ->
+        raise NotFoundError
     end
   end
 
   def handle_params(params, _, socket) do
+    break_mode = BreakUiFixtures.resolve_mode(params, socket.assigns)
+
+    socket =
+      if BreakUiFixtures.active?(break_mode) and break_mode != socket.assigns[:break_ui_mode] do
+        socket
+        |> assign(break_ui_mode: break_mode)
+        |> assign(BreakUiFixtures.earn(break_mode))
+      else
+        socket
+      end
+
     product_asset =
       case Enum.find(socket.assigns.products, &(&1.id == params["product"])) do
         %{asset: asset} -> asset
@@ -65,8 +93,12 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
   end
 
   def handle_event("refresh", _, socket) do
-    idle = for %{id: id} <- socket.assigns.products, !socket.assigns.terms[id].loading, do: id
-    {:noreply, read(socket, idle)}
+    if BreakUiFixtures.active?(socket.assigns[:break_ui_mode]) do
+      {:noreply, socket}
+    else
+      idle = for %{id: id} <- socket.assigns.products, !socket.assigns.terms[id].loading, do: id
+      {:noreply, read(socket, idle)}
+    end
   end
 
   def handle_event("sort_apy", _, socket) do

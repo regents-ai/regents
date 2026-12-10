@@ -28,48 +28,64 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
   alias Regents.Techtree.Projects.Package
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.PublicDocuments
+  alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Techtree.Components.{SkillInsights, UpliftProcess}
-  alias RegentsWeb.Techtree.{Layouts, Outage, Services, SkillsX402Controller}
+  alias RegentsWeb.Techtree.{BreakUiFixtures, Layouts, Outage, Services, SkillsX402Controller}
 
   @impl true
-  def mount(%{"id" => id}, _session, socket) do
-    socket =
-      socket
-      |> assign(
-        page_title: "Live Uplift Tracker — Techtree",
-        order_id: id,
-        auth_mode: :locked,
-        signed_in_human?: safe_human_actor(socket) != nil,
-        token_error: nil,
-        status_token: nil,
-        claim_notice: nil,
-        order: nil,
-        preflight: nil,
-        skill_diff: nil,
-        intake_cases: %{},
-        delivered_manifest: nil,
-        delivered_report_html: nil,
-        delivered_sha256: nil,
-        delivered_size: nil,
-        agent_name: nil,
-        diff_mode: "side_by_side",
-        case_filter: "all",
-        selected_case: nil,
-        subscribed_order_id: nil
-      )
+  def mount(%{"id" => id} = params, _session, socket) do
+    mode = if BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo
 
-    socket =
-      case Ecto.UUID.cast(id) do
-        {:ok, uuid} ->
-          socket
-          |> assign(:order_id, uuid)
-          |> maybe_unlock_for_signed_in_owner(uuid)
+    if BreakUi.enabled?() and mode != :demo do
+      {:ok,
+       socket
+       |> assign(
+         diff_mode: "side_by_side",
+         case_filter: "all",
+         selected_case: nil,
+         subscribed_order_id: nil,
+         break_ui_mode: mode
+       )
+       |> assign(BreakUiFixtures.order_track_assigns(mode, id))}
+    else
+      socket =
+        socket
+        |> assign(
+          page_title: "Live Uplift Tracker — Techtree",
+          order_id: id,
+          auth_mode: :locked,
+          signed_in_human?: safe_human_actor(socket) != nil,
+          token_error: nil,
+          status_token: nil,
+          claim_notice: nil,
+          order: nil,
+          preflight: nil,
+          skill_diff: nil,
+          intake_cases: %{},
+          delivered_manifest: nil,
+          delivered_report_html: nil,
+          delivered_sha256: nil,
+          delivered_size: nil,
+          agent_name: nil,
+          diff_mode: "side_by_side",
+          case_filter: "all",
+          selected_case: nil,
+          subscribed_order_id: nil
+        )
 
-        :error ->
-          assign(socket, :token_error, "That order ID is not a valid UUID.")
-      end
+      socket =
+        case Ecto.UUID.cast(id) do
+          {:ok, uuid} ->
+            socket
+            |> assign(:order_id, uuid)
+            |> maybe_unlock_for_signed_in_owner(uuid)
 
-    {:ok, socket}
+          :error ->
+            assign(socket, :token_error, "That order ID is not a valid UUID.")
+        end
+
+      {:ok, socket}
+    end
   end
 
   @impl true

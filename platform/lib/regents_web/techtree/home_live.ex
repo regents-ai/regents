@@ -29,6 +29,8 @@ defmodule RegentsWeb.Techtree.HomeLive do
   alias Regents.Techtree.Train.Comparisons
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.Components.{TelemetryCard, Tour, ValueCardCatalog, ValueCards}
+  alias RegentsWeb.Showcase.BreakUi
+  alias RegentsWeb.Techtree.BreakUiFixtures
   alias RegentsWeb.Techtree.Components.{BookCall, Enquiry, UpliftProcess}
   alias RegentsWeb.Techtree.Services
   alias RegentsWeb.Techtree.TrainCopy, as: Copy
@@ -126,7 +128,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
   @mailto "mailto:build@regents.sh"
 
   @impl true
-  def mount(_params, session, socket) do
+  def mount(params, session, socket) do
     book_call_url = BookCall.address()
     comparisons = Comparisons.list()
 
@@ -140,36 +142,48 @@ defmodule RegentsWeb.Techtree.HomeLive do
       end
     end
 
-    {:ok,
-     assign(socket,
-       page_title: "App",
-       client_key: session["client_tag"],
-       title: @title,
-       promise: @promise,
-       pilot_highlights: @pilot_highlights,
-       pilot_cta_href: book_call_url || "#begin",
-       pilot_cta_external: is_binary(book_call_url),
-       services_line: @services_line,
-       services: Services.all(),
-       other_services: Services.others(),
-       factory_line: @factory_line,
-       factory: factory(),
-       factory_after: @factory_after,
-       factory_note: @factory_note,
-       model_factory: @model_factory,
-       comparisons: comparisons,
-       uplift_targets: UpliftProcess.home_targets(comparisons),
-       uplift_model: UpliftProcess.resolve_home_model(nil, comparisons),
-       demonstrations_line: @demonstrations_line,
-       process_line: @process_line,
-       process: @process,
-       stack_line: @stack_line,
-       status_line: Services.status_line(),
-       makers: makers(),
-       closing: @closing,
-       mailto: @mailto,
-       tour: @tour
-     )}
+    socket =
+      assign(socket,
+        page_title: "App",
+        client_key: session["client_tag"],
+        title: @title,
+        promise: @promise,
+        pilot_highlights: @pilot_highlights,
+        pilot_cta_href: book_call_url || "#begin",
+        pilot_cta_external: is_binary(book_call_url),
+        services_line: @services_line,
+        services: Services.all(),
+        other_services: Services.others(),
+        factory_line: @factory_line,
+        factory: factory(),
+        factory_after: @factory_after,
+        factory_note: @factory_note,
+        model_factory: @model_factory,
+        comparisons: comparisons,
+        uplift_targets: UpliftProcess.home_targets(comparisons),
+        uplift_model: UpliftProcess.resolve_home_model(nil, comparisons),
+        demonstrations_line: @demonstrations_line,
+        process_line: @process_line,
+        process: @process,
+        stack_line: @stack_line,
+        status_line: Services.status_line(),
+        makers: makers(),
+        closing: @closing,
+        mailto: @mailto,
+        tour: @tour
+      )
+
+    socket =
+      if BreakUi.enabled?() do
+        case BreakUi.mode(params) do
+          :demo -> socket
+          mode -> assign(socket, BreakUiFixtures.home_assigns(mode))
+        end
+      else
+        socket
+      end
+
+    {:ok, socket}
   end
 
   # One demonstration's label: whose public Skill, and the final test's size.

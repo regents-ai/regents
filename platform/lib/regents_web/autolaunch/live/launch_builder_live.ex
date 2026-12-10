@@ -1,19 +1,37 @@
 defmodule RegentsWeb.Autolaunch.LaunchBuilderLive do
   @moduledoc false
   use RegentsWeb, :live_view
+  alias RegentsWeb.Autolaunch.BreakUiFixtures
   alias RegentsWeb.Autolaunch.Components.CreateForm
   alias RegentsWeb.Autolaunch.LaunchBuilder.{Memestock, Revstake}
 
   def mount(params, _session, socket) do
     mode = mode_from_socket(socket)
+    break_mode = BreakUiFixtures.resolve_mode(params)
     {:ok, socket} = init_mode(mode, params, socket)
-    {:ok, assign(socket, :launch_mode, mode)}
+
+    socket =
+      socket
+      |> assign(launch_mode: mode, break_ui_mode: break_mode)
+      |> maybe_apply_break_ui(mode, break_mode)
+
+    {:ok, socket}
   end
 
   def handle_params(params, _uri, socket) do
     mode = mode_from_socket(socket)
+    break_mode = BreakUiFixtures.resolve_mode(params, socket.assigns)
 
     if socket.assigns[:launch_mode] == mode do
+      socket =
+        if BreakUiFixtures.active?(break_mode) and break_mode != socket.assigns[:break_ui_mode] do
+          socket
+          |> assign(:break_ui_mode, break_mode)
+          |> maybe_apply_break_ui(mode, break_mode)
+        else
+          socket
+        end
+
       {:noreply, socket}
     else
       socket =
@@ -24,7 +42,22 @@ defmodule RegentsWeb.Autolaunch.LaunchBuilderLive do
         |> cancel_async(:regent_rate)
 
       {:ok, socket} = init_mode(mode, params, socket)
-      {:noreply, assign(socket, :launch_mode, mode)}
+
+      {:noreply,
+       socket
+       |> assign(launch_mode: mode, break_ui_mode: break_mode)
+       |> maybe_apply_break_ui(mode, break_mode)}
+    end
+  end
+
+  defp maybe_apply_break_ui(socket, mode, break_mode) do
+    if BreakUiFixtures.active?(break_mode) do
+      socket
+      |> cancel_async(:market)
+      |> cancel_async(:treasury_check)
+      |> assign(BreakUiFixtures.launch_builder(mode, break_mode))
+    else
+      socket
     end
   end
 

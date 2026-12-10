@@ -15,7 +15,8 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
   alias Regents.Techtree.Watchdog.{Host, Limits, Ownership}
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.Read
-  alias RegentsWeb.Techtree.Layouts
+  alias RegentsWeb.Showcase.BreakUi
+  alias RegentsWeb.Techtree.{BreakUiFixtures, Layouts}
 
   # How long a removed site stays, hidden, before the list drops it: until the
   # list's spring (LAYOUTS.bounce in hooks/motion/moments.ts) has settled, which
@@ -23,26 +24,46 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
   @leave_ms 920
 
   @impl true
-  def mount(_params, _session, socket) do
-    topic = subscribe(socket)
+  def mount(params, _session, socket) do
+    mode = if BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo
 
-    {:ok,
-     socket
-     |> assign(
-       page_title: "Watchdog",
-       notice: nil,
-       field_errors: %{},
-       subscribed_topic: topic,
-       hosts_read: %Read{},
-       routes_read: %Read{},
-       leaving: []
-     )
-     |> attach_hook(:watchdog_unheard, :after_render, &unheard/1)
-     |> load_initial_list()}
+    if BreakUi.enabled?() and mode != :demo do
+      {:ok,
+       socket
+       |> assign(
+         page_title: "Watchdog",
+         access_context: BreakUiFixtures.dev_access_context(socket),
+         break_ui_mode: mode,
+         subscribed_topic: nil
+       )
+       |> assign(BreakUiFixtures.watchdog_assigns(mode))}
+    else
+      topic = subscribe(socket)
+
+      {:ok,
+       socket
+       |> assign(
+         page_title: "Watchdog",
+         notice: nil,
+         field_errors: %{},
+         subscribed_topic: topic,
+         hosts_read: %Read{},
+         routes_read: %Read{},
+         leaving: []
+       )
+       |> attach_hook(:watchdog_unheard, :after_render, &unheard/1)
+       |> load_initial_list()}
+    end
   end
 
   @impl true
-  def handle_event("refresh_sites", _params, socket), do: {:noreply, load_list(socket)}
+  def handle_event("refresh_sites", _params, socket) do
+    if BreakUi.enabled?() and socket.assigns[:break_ui_mode] not in [nil, :demo] do
+      {:noreply, assign(socket, BreakUiFixtures.watchdog_assigns(socket.assigns.break_ui_mode))}
+    else
+      {:noreply, load_list(socket)}
+    end
+  end
 
   def handle_event(event, params, socket) do
     if Regents.read_only?() do

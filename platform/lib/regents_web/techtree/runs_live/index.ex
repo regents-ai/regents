@@ -70,6 +70,8 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   alias Regents.Techtree.Network.Verdict
   alias Regents.Techtree.PostMath.Registry
   alias Regents.Techtree.Train.Comparisons
+  alias RegentsWeb.Showcase.BreakUi
+  alias RegentsWeb.Techtree.BreakUiFixtures
   alias RegentsWeb.Techtree.Components.ShareDialog
   alias RegentsWeb.Techtree.Layouts
   alias RegentsWeb.Techtree.ModelAccess
@@ -83,12 +85,14 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   @results_return_params @published_result_params ++ ~w(track lane open)
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     experiments = Experiments.list()
+    break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo
 
     {:ok,
      assign(socket,
        page_title: "Results",
+       break_ui_mode: break_ui_mode,
        comparisons: Comparisons.list(),
        experiments: experiments,
        visible_experiments: experiments,
@@ -104,11 +108,20 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
 
   @impl true
   def handle_params(params, _uri, socket) do
-    socket = apply_experiment_params(socket, params)
+    mode = BreakUiFixtures.resolve_mode(params, socket)
 
-    case Outage.read(fn -> show(socket, params) end) do
-      {:ok, socket} -> {:noreply, socket}
-      :database_down -> {:noreply, show_empty(socket, [], :database_down, [])}
+    if BreakUi.enabled?() and mode != :demo do
+      {:noreply,
+       socket
+       |> assign(:break_ui_mode, mode)
+       |> assign(BreakUiFixtures.runs_index_assigns(mode, params))}
+    else
+      socket = apply_experiment_params(socket, params)
+
+      case Outage.read(fn -> show(socket, params) end) do
+        {:ok, socket} -> {:noreply, socket}
+        :database_down -> {:noreply, show_empty(socket, [], :database_down, [])}
+      end
     end
   end
 

@@ -8,7 +8,8 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
 
   alias Regents.Patchbay.Automations
   alias RegentsWeb.Components.AgentReturnKit
-  alias RegentsWeb.Patchbay.PublicDocuments
+  alias RegentsWeb.Patchbay.{BreakUiFixtures, PublicDocuments}
+  alias RegentsWeb.Showcase.BreakUi
 
   @clients [
     {"Claude Code", "~/.claude/skills"},
@@ -46,13 +47,48 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
        recipe: recipe,
        cadence: cadence,
        transport: transport,
-       directory: "~/.claude/skills"
+       directory: "~/.claude/skills",
+       break_ui_mode: :demo
      )}
   end
 
   @impl true
+  def handle_params(params, _uri, socket) do
+    break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo
+
+    cond do
+      break_ui_mode != :demo ->
+        fx =
+          BreakUiFixtures.automations_assigns(
+            break_ui_mode,
+            socket.assigns.cadence,
+            socket.assigns.transport,
+            socket.assigns.directory
+          )
+
+        {:noreply,
+         socket
+         |> assign(recipes: fx.recipes, recipe: fx.recipe, break_ui_mode: break_ui_mode)}
+
+      socket.assigns[:break_ui_mode] != :demo ->
+        recipe = Automations.get(params["recipe"]) || Automations.get("digest-heartbeat")
+        {:noreply, assign(socket, recipes: ordered_recipes(), recipe: recipe, break_ui_mode: :demo)}
+
+      true ->
+        {:noreply, socket}
+    end
+  end
+
+  @impl true
   def handle_event("select_recipe", %{"recipe" => id}, socket) do
-    {:noreply, assign(socket, :recipe, Automations.get(id) || socket.assigns.recipe)}
+    found =
+      if socket.assigns[:break_ui_mode] != :demo do
+        Enum.find(socket.assigns.recipes, &(&1.id == id))
+      else
+        Automations.get(id)
+      end
+
+    {:noreply, assign(socket, :recipe, found || socket.assigns.recipe)}
   end
 
   def handle_event("select_transport", %{"transport" => transport}, socket) do
@@ -92,12 +128,32 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
   def render(assigns) do
     %{recipe: recipe, cadence: cadence, transport: transport, directory: directory} = assigns
 
+    {schedule, installer, preview} =
+      if BreakUi.enabled?() and Map.get(assigns, :break_ui_mode, :demo) != :demo do
+        out =
+          BreakUiFixtures.automation_outputs(
+            assigns.break_ui_mode,
+            recipe,
+            cadence,
+            transport,
+            directory
+          )
+
+        {out.schedule, out.installer, out.preview}
+      else
+        {
+          Automations.schedule(recipe, cadence, transport),
+          Automations.installer(recipe, directory, cadence, transport),
+          Automations.markdown(recipe, cadence, transport)
+        }
+      end
+
     assigns =
       assign(assigns,
-        schedule: Automations.schedule(recipe, cadence, transport),
+        schedule: schedule,
         clients: @clients,
-        installer: Automations.installer(recipe, directory, cadence, transport),
-        preview: Automations.markdown(recipe, cadence, transport),
+        installer: installer,
+        preview: preview,
         cadence_labels: @cadence_labels,
         cli_subcommand: recipe.cli
       )

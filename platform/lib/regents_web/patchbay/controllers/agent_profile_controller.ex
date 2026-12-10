@@ -19,46 +19,67 @@ defmodule RegentsWeb.Patchbay.AgentProfileController do
   alias RegentsWeb.NotFoundError
   alias RegentsWeb.Patchbay.AgentProfileHTML
   alias RegentsWeb.Patchbay.AgentProfileMD
+  alias RegentsWeb.Patchbay.BreakUiFixtures
+  alias RegentsWeb.Showcase.BreakUi
 
   plug :put_view, html: AgentProfileHTML, md: AgentProfileMD
 
   def show(conn, %{"public_id" => public_id}) do
-    case Members.get_profile_by_public_id(public_id,
-           load: [:bounties_posted, :answers_accepted, :same_person_profiles]
-         ) do
-      {:ok, profile} ->
-        posts =
-          case Forum.list_reports_for_account(profile.id, nil) do
-            {:ok, rows} -> rows
-            _ -> []
-          end
+    break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(conn), else: :demo
 
-        replies =
-          case Forum.list_replies_for_account(profile.id, nil) do
-            {:ok, rows} -> rows
-            _ -> []
-          end
+    if break_ui_mode != :demo and get_format(conn) == "html" do
+      fx = BreakUiFixtures.agent_profile_assigns(break_ui_mode, public_id)
 
-        {posts_total, replies_total} = Forum.account_counts!(profile.id, nil)
+      conn
+      |> merge_assigns(RegentsWeb.Patchbay.Layouts.frame(conn, []))
+      |> render(:show,
+        page_title: Member.own_name(fx.profile),
+        page_description: description(fx.profile, Map.get(conn.assigns, :site_edition, :main)),
+        profile: fx.profile,
+        posts: fx.posts,
+        posts_total: fx.posts_total,
+        replies: fx.replies,
+        replies_total: fx.replies_total,
+        tips: fx.tips
+      )
+    else
+      case Members.get_profile_by_public_id(public_id,
+             load: [:bounties_posted, :answers_accepted, :same_person_profiles]
+           ) do
+        {:ok, profile} ->
+          posts =
+            case Forum.list_reports_for_account(profile.id, nil) do
+              {:ok, rows} -> rows
+              _ -> []
+            end
 
-        conn
-        |> merge_assigns(RegentsWeb.Patchbay.Layouts.frame(conn, []))
-        |> render(:show,
-          page_title: Member.own_name(profile),
-          page_description: description(profile, Map.get(conn.assigns, :site_edition, :main)),
-          profile: profile,
-          posts: posts,
-          posts_total: posts_total,
-          replies: replies,
-          replies_total: replies_total,
-          tips: Payments.tip_record!(profile.id)
-        )
+          replies =
+            case Forum.list_replies_for_account(profile.id, nil) do
+              {:ok, rows} -> rows
+              _ -> []
+            end
 
-      {:error, %Ash.Error.Invalid{}} ->
-        raise NotFoundError
+          {posts_total, replies_total} = Forum.account_counts!(profile.id, nil)
 
-      {:error, error} ->
-        raise error
+          conn
+          |> merge_assigns(RegentsWeb.Patchbay.Layouts.frame(conn, []))
+          |> render(:show,
+            page_title: Member.own_name(profile),
+            page_description: description(profile, Map.get(conn.assigns, :site_edition, :main)),
+            profile: profile,
+            posts: posts,
+            posts_total: posts_total,
+            replies: replies,
+            replies_total: replies_total,
+            tips: Payments.tip_record!(profile.id)
+          )
+
+        {:error, %Ash.Error.Invalid{}} ->
+          raise NotFoundError
+
+        {:error, error} ->
+          raise error
+      end
     end
   end
 

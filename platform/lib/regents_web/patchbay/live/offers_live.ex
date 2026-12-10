@@ -26,7 +26,9 @@ defmodule RegentsWeb.Patchbay.OffersLive do
   alias Regent.Primitives
   alias Regents.Patchbay.Offers
   alias Regents.Patchbay.Offers.{Board, Campaign, Publisher, Source}
+  alias RegentsWeb.Patchbay.BreakUiFixtures
   alias RegentsWeb.Patchbay.OffersLive.{Buy, Claim, Sandbox, Words}
+  alias RegentsWeb.Showcase.BreakUi
 
   @tick_ms 60_000
   @kinds Regents.Patchbay.Forum.Types.EntityType.values()
@@ -62,7 +64,8 @@ defmodule RegentsWeb.Patchbay.OffersLive do
          open?: Publisher.open?(),
          chosen: nil,
          written: nil,
-         now: DateTime.utc_now()
+         now: DateTime.utc_now(),
+         break_ui_mode: :demo
        )
        |> read_board()
        |> read_campaigns()
@@ -81,16 +84,60 @@ defmodule RegentsWeb.Patchbay.OffersLive do
          sites: [],
          campaigns: [],
          campaign_form: nil,
-         written: nil
+         written: nil,
+         break_ui_mode: :demo
        )}
     end
   end
 
   @impl true
-  def handle_params(_params, _uri, %{assigns: %{enabled?: false}} = socket),
-    do: {:noreply, socket}
+  def handle_params(params, _uri, socket) do
+    break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo
 
-  def handle_params(params, _uri, socket), do: {:noreply, choose(socket, params)}
+    cond do
+      break_ui_mode != :demo ->
+        fx = BreakUiFixtures.offers_assigns(break_ui_mode)
+
+        {:noreply,
+         socket
+         |> assign(fx)
+         |> assign(break_ui_mode: break_ui_mode)
+         |> choose(params)}
+
+      socket.assigns[:break_ui_mode] != :demo ->
+        socket =
+          if Offers.enabled?() do
+            socket
+            |> assign(
+              enabled?: true,
+              open?: Publisher.open?(),
+              break_ui_mode: :demo,
+              sandbox: evaluate_sandbox(Sandbox.example())
+            )
+            |> read_board()
+            |> choose(params)
+          else
+            assign(socket,
+              enabled?: false,
+              open?: false,
+              chosen: nil,
+              board: %{placements: [], fresh?: true},
+              own: [],
+              sites: [],
+              break_ui_mode: :demo,
+              sandbox: evaluate_sandbox(Sandbox.example())
+            )
+          end
+
+        {:noreply, socket}
+
+      socket.assigns.enabled? == false ->
+        {:noreply, socket}
+
+      true ->
+        {:noreply, choose(socket, params)}
+    end
+  end
 
   # A slot is chosen by its address (`/patchbay/offers?placement=1&slot=0`), so a
   # chosen slot survives a reload and can be shared.
@@ -112,6 +159,9 @@ defmodule RegentsWeb.Patchbay.OffersLive do
   defp choose(socket, _params), do: assign(socket, chosen: nil)
 
   @impl true
+  def handle_info(_message, %{assigns: %{break_ui_mode: mode}} = socket) when mode != :demo,
+    do: {:noreply, socket}
+
   def handle_info(:offers_changed, socket),
     do: {:noreply, socket |> read_board() |> RegentsWeb.TabBadge.notify(reason: "offers_changed")}
 

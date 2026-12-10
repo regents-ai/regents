@@ -11,7 +11,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
   alias Regents.Autolaunch.Stocks.{Amounts, FeeSchedule}
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
   alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
-  alias RegentsWeb.Autolaunch.{Paths, PublicDocuments, TokenDisplay, UsdValue}
+  alias RegentsWeb.Autolaunch.{BreakUiFixtures, Paths, PublicDocuments, TokenDisplay, UsdValue}
 
   @shown [filter: [auction: [hidden: false]]]
   @concurrency 4
@@ -38,37 +38,67 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     {"Patchbay", ["10% of priority question payments"]}
   ]
 
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     tab = tab_from_socket(socket)
+    break_mode = BreakUiFixtures.resolve_mode(params)
 
-    {:ok,
-     socket
-     |> assign(PublicDocuments.page(path_for(tab)))
-     |> assign(
-       active_tab: tab,
-       local_lab?: Lab.test_chain?(),
-       revenue_sources: @revenue_sources,
-       facts: %AsyncResult{},
-       base_lane: %AsyncResult{},
-       robinhood_lane: %AsyncResult{},
-       overview_loaded?: false,
-       convert_base: %AsyncResult{},
-       convert_robinhood: %AsyncResult{},
-       convert_base_names: nil,
-       convert_robinhood_names: nil,
-       convert_loaded?: false
-     )
-     |> ensure_tab_loaded(tab)}
+    if BreakUiFixtures.active?(break_mode) do
+      {:ok,
+       socket
+       |> assign(PublicDocuments.page(path_for(tab)))
+       |> assign(
+         active_tab: tab,
+         local_lab?: Lab.test_chain?(),
+         revenue_sources: @revenue_sources,
+         break_ui_mode: break_mode
+       )
+       |> assign(BreakUiFixtures.regent(break_mode))}
+    else
+      {:ok,
+       socket
+       |> assign(PublicDocuments.page(path_for(tab)))
+       |> assign(
+         active_tab: tab,
+         local_lab?: Lab.test_chain?(),
+         revenue_sources: @revenue_sources,
+         facts: %AsyncResult{},
+         base_lane: %AsyncResult{},
+         robinhood_lane: %AsyncResult{},
+         overview_loaded?: false,
+         convert_base: %AsyncResult{},
+         convert_robinhood: %AsyncResult{},
+         convert_base_names: nil,
+         convert_robinhood_names: nil,
+         convert_loaded?: false,
+         break_ui_mode: :demo
+       )
+       |> ensure_tab_loaded(tab)}
+    end
   end
 
-  def handle_params(_params, _uri, socket) do
+  def handle_params(params, _uri, socket) do
     tab = tab_from_socket(socket)
+    break_mode = BreakUiFixtures.resolve_mode(params, socket.assigns)
 
-    {:noreply,
-     socket
-     |> assign(active_tab: tab)
-     |> assign(PublicDocuments.page(path_for(tab)))
-     |> ensure_tab_loaded(tab)}
+    if BreakUiFixtures.active?(break_mode) do
+      socket =
+        socket
+        |> assign(active_tab: tab)
+        |> assign(PublicDocuments.page(path_for(tab)))
+        |> then(fn s ->
+          if break_mode != s.assigns[:break_ui_mode],
+            do: s |> assign(break_ui_mode: break_mode) |> assign(BreakUiFixtures.regent(break_mode)),
+            else: s
+        end)
+
+      {:noreply, socket}
+    else
+      {:noreply,
+       socket
+       |> assign(active_tab: tab)
+       |> assign(PublicDocuments.page(path_for(tab)))
+       |> ensure_tab_loaded(tab)}
+    end
   end
 
   def handle_event("switch_tab", %{"tab" => tab}, socket) do
@@ -86,9 +116,13 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
   end
 
   def handle_event("reload", _, socket) do
-    if spend_page_read(socket) == :ok,
-      do: {:noreply, load_converter(socket, false)},
-      else: {:noreply, socket}
+    if BreakUiFixtures.active?(socket.assigns[:break_ui_mode]) do
+      {:noreply, socket}
+    else
+      if spend_page_read(socket) == :ok,
+        do: {:noreply, load_converter(socket, false)},
+        else: {:noreply, socket}
+    end
   end
 
   def handle_event(_, _, socket), do: {:noreply, socket}
@@ -736,6 +770,8 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     auth_assigns =
       Map.update(assigns, :account_control, %{kind: :signed_out}, &(&1 || %{kind: :signed_out}))
 
+    break_active? = BreakUiFixtures.active?(assigns[:break_ui_mode])
+
     assigns =
       assign(assigns,
         auth: wallet_auth(auth_assigns),
@@ -744,12 +780,12 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
            if(Lab.test_chain?(), do: "Base test network", else: "Base"),
            if(Lab.test_chain?(), do: "test", else: "base"),
            assigns[:convert_base] || %AsyncResult{},
-           assigns[:convert_base_names], StocksLab.configured?()},
+           assigns[:convert_base_names], StocksLab.configured?() or break_active?},
           {"convert-robinhood",
            if(RobinhoodLab.test_chain?(), do: "Robinhood test network", else: "Robinhood Chain"),
            if(RobinhoodLab.test_chain?(), do: "test", else: "robinhood"),
            assigns[:convert_robinhood] || %AsyncResult{},
-           assigns[:convert_robinhood_names], RobinhoodLab.configured?()}
+           assigns[:convert_robinhood_names], RobinhoodLab.configured?() or break_active?}
         ]
       )
 

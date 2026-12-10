@@ -84,9 +84,16 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
 
   @doc "A filtered question list's address; thread links keep their own addresses."
   def discussion_path(filters, extra \\ %{}) do
+    break_ui_mode = Map.get(filters, :break_ui_mode, :demo)
+
     params =
       filters
-      |> Map.drop([:product_board])
+      |> Map.drop([:product_board, :break_ui_mode])
+      |> then(fn map ->
+        if RegentsWeb.Showcase.BreakUi.enabled?() and break_ui_mode != :demo,
+          do: Map.put(map, :data, Atom.to_string(break_ui_mode)),
+          else: map
+      end)
       |> Map.merge(extra)
       |> Map.reject(fn {_key, value} -> value in [nil, ""] end)
 
@@ -791,7 +798,8 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   (`RegentsWeb.Patchbay.PostListLive`).
   """
   def live_list?(filters, current_page, reports) do
-    is_list(reports) and is_nil(current_page) and filters.scope == "newest" and
+    Map.get(filters, :break_ui_mode, :demo) == :demo and
+      is_list(reports) and is_nil(current_page) and filters.scope == "newest" and
       filters.sort == "recent" and filters.q == "" and filters.site == "" and
       filters.tool == "" and filters.tag == "" and is_nil(filters.source_kind)
   end

@@ -9,7 +9,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
   alias Regents.Autolaunch.Exposure
   alias Regents.Autolaunch.Exposure.{Chain, Deployment}
   alias RegentsWeb.Autolaunch.Components.SwapForm
-  alias RegentsWeb.Autolaunch.{ExposureComponent, ShareCard}
+  alias RegentsWeb.Autolaunch.{BreakUiFixtures, ExposureComponent, ShareCard}
   alias RegentsWeb.Autolaunch.ExposureFormat, as: F
   alias RegentsWeb.NotFoundError
 
@@ -34,39 +34,71 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
   }
 
   def mount(params, _session, socket) do
-    with true <- Deployment.enabled?(),
-         {:ok, config} <- Deployment.current() do
-      address = shown(params, config.series)
-      share = if address && !connected?(socket), do: ShareCard.market_meta(:exposure, address)
+    break_mode = BreakUiFixtures.resolve_mode(params)
 
+    if BreakUiFixtures.active?(break_mode) do
       {:ok,
        socket
        |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/stock/isolated-afters"))
        |> assign(
-         share: share,
-         catalog: %{},
+         share: nil,
          next_read: nil,
          done: nil,
-         all: config.series,
-         address: nil,
-         reading: AsyncResult.loading(),
          tab: nil,
-         leg: nil
-       )}
+         leg: nil,
+         break_ui_mode: break_mode
+       )
+       |> assign(BreakUiFixtures.exposure(break_mode))}
     else
-      _ -> raise NotFoundError
+      with true <- Deployment.enabled?(),
+           {:ok, config} <- Deployment.current() do
+        address = shown(params, config.series)
+        share = if address && !connected?(socket), do: ShareCard.market_meta(:exposure, address)
+
+        {:ok,
+         socket
+         |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/stock/isolated-afters"))
+         |> assign(
+           share: share,
+           catalog: %{},
+           next_read: nil,
+           done: nil,
+           all: config.series,
+           address: nil,
+           reading: AsyncResult.loading(),
+           tab: nil,
+           leg: nil,
+           break_ui_mode: :demo
+         )}
+      else
+        _ -> raise NotFoundError
+      end
     end
   end
 
   def handle_params(params, _uri, socket) do
-    address = shown(params, socket.assigns.all)
+    break_mode = BreakUiFixtures.resolve_mode(params, socket.assigns)
 
     socket =
       assign(socket, tab: Map.get(@tabs, params["tab"]), leg: Map.get(@legs, params["leg"]))
 
-    if address == socket.assigns.address,
-      do: {:noreply, socket},
-      else: {:noreply, follow(socket, address)}
+    if BreakUiFixtures.active?(break_mode) do
+      socket =
+        if break_mode != socket.assigns[:break_ui_mode],
+          do:
+            socket
+            |> assign(break_ui_mode: break_mode)
+            |> assign(BreakUiFixtures.exposure(break_mode)),
+          else: socket
+
+      {:noreply, socket}
+    else
+      address = shown(params, socket.assigns.all)
+
+      if address == socket.assigns.address,
+        do: {:noreply, socket},
+        else: {:noreply, follow(socket, address)}
+    end
   end
 
   defp shown(%{"series" => addr}, all), do: Enum.find(all, &Address.equal?(&1, addr))
@@ -86,7 +118,11 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
     |> read_series()
   end
 
-  def handle_event("refresh", _, socket), do: {:noreply, read_series(socket)}
+  def handle_event("refresh", _, socket) do
+    if BreakUiFixtures.active?(socket.assigns[:break_ui_mode]),
+      do: {:noreply, socket},
+      else: {:noreply, read_series(socket)}
+  end
   def handle_event("dismiss_done", _, socket), do: {:noreply, assign(socket, done: nil)}
 
   def handle_event("tab", %{"tab" => tab}, %{assigns: %{address: addr}} = socket)

@@ -19,7 +19,8 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
   alias Regents.Patchbay.Probes.{CryptoEndpoint, CryptoScoreboard, PaymentEndpoint}
   alias Regents.Patchbay.Security.{AuthorityInventory, CryptoAudit, CryptoGuidance, StackCheck}
   alias RegentsWeb.Components.PostMath
-  alias RegentsWeb.Patchbay.{ValidateCryptoTab, ValidateTabs}
+  alias RegentsWeb.Patchbay.{BreakUiFixtures, ValidateCryptoTab, ValidateTabs}
+  alias RegentsWeb.Showcase.BreakUi
 
   @tabs ~w(endpoint sandboxes stack crypto)
 
@@ -104,24 +105,77 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
        scoreboard_error: nil,
        scoreboard_result: nil,
        crypto_urgency_rubric: CryptoGuidance.urgency_rubric(),
-       crypto_stack_solutions: CryptoGuidance.stack_solutions()
+       crypto_stack_solutions: CryptoGuidance.stack_solutions(),
+       break_ui_mode: :demo,
+       break_ui_dir: nil
      )}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
+    break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo
+    break_ui_dir = if BreakUi.enabled?() and BreakUi.rtl?(params), do: "rtl", else: nil
     tab = if params["tab"] in @tabs, do: params["tab"], else: "endpoint"
-    url = if is_binary(params["url"]), do: String.trim(params["url"]), else: socket.assigns.url
 
-    method =
-      if params["method"] in ~w(GET POST HEAD), do: params["method"], else: socket.assigns.method
+    if break_ui_mode != :demo do
+      fx = BreakUiFixtures.validate_assigns(break_ui_mode)
 
-    {:noreply, assign(socket, tab: tab, url: url, method: method)}
+      url =
+        if is_binary(params["url"]) and String.trim(params["url"]) != "",
+          do: String.trim(params["url"]),
+          else: fx.url
+
+      method =
+        if params["method"] in ~w(GET POST HEAD), do: params["method"], else: fx.method
+
+      {:noreply,
+       socket
+       |> assign(fx)
+       |> assign(
+         tab: tab,
+         url: url,
+         method: method,
+         break_ui_mode: break_ui_mode,
+         break_ui_dir: break_ui_dir
+       )}
+    else
+      socket =
+        if socket.assigns[:break_ui_mode] != :demo,
+          do: assign(socket, BreakUiFixtures.validate_assigns(:empty)),
+          else: socket
+
+      url = if is_binary(params["url"]), do: String.trim(params["url"]), else: socket.assigns.url
+
+      method =
+        if params["method"] in ~w(GET POST HEAD), do: params["method"], else: socket.assigns.method
+
+      {:noreply,
+       assign(socket,
+         tab: tab,
+         url: url,
+         method: method,
+         break_ui_mode: :demo,
+         break_ui_dir: break_ui_dir
+       )}
+    end
   end
 
   @impl true
   def handle_event("select_tab", %{"tab" => tab}, socket) when tab in @tabs do
-    {:noreply, push_patch(socket, to: ~p"/patchbay/validate?#{[tab: tab]}")}
+    query =
+      [tab: tab]
+      |> then(fn q ->
+        if BreakUi.enabled?() and socket.assigns[:break_ui_mode] not in [nil, :demo],
+          do: q ++ [data: Atom.to_string(socket.assigns.break_ui_mode)],
+          else: q
+      end)
+      |> then(fn q ->
+        if BreakUi.enabled?() and socket.assigns[:break_ui_dir] == "rtl",
+          do: q ++ [dir: "rtl"],
+          else: q
+      end)
+
+    {:noreply, push_patch(socket, to: ~p"/patchbay/validate?#{query}")}
   end
 
   def handle_event("set_probe_form", params, socket) do

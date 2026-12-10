@@ -5,7 +5,7 @@ defmodule RegentsWeb.Autolaunch.StockLive do
   import RegentsWeb.Autolaunch.Components.StockSelect, only: [stock_logo: 1]
   alias Regents.Autolaunch.Stocks.{Directory, MarketData, UpcomingCatalog}
   alias Regents.Autolaunch.Trade.Catalog
-  alias RegentsWeb.Autolaunch.{PublicDocuments, UsdValue}
+  alias RegentsWeb.Autolaunch.{BreakUiFixtures, PublicDocuments, UsdValue}
   alias RegentsWeb.NotFoundError
 
   @stock_cache :autolaunch_stock_market_data
@@ -13,25 +13,47 @@ defmodule RegentsWeb.Autolaunch.StockLive do
   @spread_topic "autolaunch:trade:spreads"
 
   def mount(%{"symbol" => symbol} = params, _, socket) do
-    case Directory.show(symbol) do
-      {:error, :stock_not_found} ->
-        raise NotFoundError
+    break_mode = BreakUiFixtures.resolve_mode(params)
 
-      {:ok, stock} ->
-        {:ok,
-         socket
-         |> subscribe_spreads()
-         |> assign_spreads()
-         |> assign(PublicDocuments.stock_page(stock))
-         |> assign(
-           stock: stock,
-           chain: String.to_existing_atom(stock.chain),
-           directory_query: UpcomingCatalog.filters(params)
-         )}
+    if BreakUiFixtures.active?(break_mode) do
+      %{stock: stock, chain: chain, spreads: spreads} = BreakUiFixtures.stock(symbol, break_mode)
+
+      {:ok,
+       socket
+       |> assign(PublicDocuments.stock_page(stock))
+       |> assign(
+         break_ui_mode: break_mode,
+         spreads: spreads,
+         stock: stock,
+         chain: chain,
+         directory_query: UpcomingCatalog.filters(params)
+       )}
+    else
+      case Directory.show(symbol) do
+        {:error, :stock_not_found} ->
+          raise NotFoundError
+
+        {:ok, stock} ->
+          {:ok,
+           socket
+           |> subscribe_spreads()
+           |> assign_spreads()
+           |> assign(PublicDocuments.stock_page(stock))
+           |> assign(
+             break_ui_mode: :demo,
+             stock: stock,
+             chain: String.to_existing_atom(stock.chain),
+             directory_query: UpcomingCatalog.filters(params)
+           )}
+      end
     end
   end
 
-  def handle_info(:stock_spreads_updated, s), do: {:noreply, assign_spreads(s)}
+  def handle_info(:stock_spreads_updated, s) do
+    if BreakUiFixtures.active?(s.assigns[:break_ui_mode]),
+      do: {:noreply, s},
+      else: {:noreply, assign_spreads(s)}
+  end
   def handle_info(_, s), do: {:noreply, s}
 
   def render(assigns) do
