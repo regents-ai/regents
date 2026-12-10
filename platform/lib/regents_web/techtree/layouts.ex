@@ -21,8 +21,6 @@ defmodule RegentsWeb.Techtree.Layouts do
   The skip link, shared navigation and Techtree page.
   """
   def app(assigns) do
-    assigns = assign(assigns, :guide_navigation, guide_navigation(assigns.current_path))
-
     ~H"""
     <a class="skip-link" href="#main-content">
       Skip to main content
@@ -34,7 +32,7 @@ defmodule RegentsWeb.Techtree.Layouts do
       sidebar_section={
         if String.starts_with?(@current_path, "/techtree/train/"), do: "/techtree/results"
       }
-      sidebar_guides={@guide_navigation}
+      sidebar_guides={guide_navigation(@current_path)}
     >
       <:workspace_actions><BookCall.book_call /></:workspace_actions>
     </Shell.site_bar>
