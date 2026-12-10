@@ -129,6 +129,10 @@
   padding-block-start: var(--space-2);
 }
 
+.cloak-marketing-main .cloak:has(> .cloak-hero--editorial) {
+  padding-block-start: 0;
+}
+
 .cloak-hub-main .cloak.cloak-hub {
   padding-block-start: 0;
 }
@@ -230,8 +234,11 @@
 }
 
 .cloak-hero--editorial {
+  box-sizing: border-box;
   justify-items: start;
-  padding-block: 0 22px;
+  align-content: center;
+  min-block-size: clamp(21rem, calc(64svh - var(--bar-h, 4rem) - var(--space-2)), 46rem);
+  padding-block: clamp(var(--space-5), 5.5svh, 4.75rem) clamp(var(--space-6), 8svh, 6.25rem);
   border-bottom: 1px solid var(--hairline);
   text-align: left;
 }
@@ -263,8 +270,8 @@
 }
 
 .cloak-hero--editorial .cloak-hero__icon {
-  width: 52px;
-  height: 52px;
+  width: 56px;
+  height: 56px;
   border-radius: var(--radius-lg);
 }
 
@@ -294,7 +301,7 @@
 
 .cloak-hero--editorial h1 {
   margin: 0;
-  font-size: clamp(2.25rem, 4.3vw, 3.65rem);
+  font-size: clamp(2.4rem, 4.5vw, 3.85rem);
   line-height: 1.04;
   letter-spacing: -0.045em;
 }
@@ -304,14 +311,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: 16px 32px;
-  margin-block-start: 14px;
+  gap: 20px 36px;
+  margin-block-start: var(--space-3);
 }
 
 .cloak-hero__copy {
   display: grid;
   justify-items: start;
-  gap: 10px;
+  gap: 14px;
   min-inline-size: 0;
 }
 
@@ -405,14 +412,14 @@
 .cloak-hero--editorial .cloak-hero__subtitle {
   max-width: 39rem;
   margin: 0;
-  font-size: clamp(0.98rem, 1.25vw, 1.125rem);
-  line-height: 1.48;
+  font-size: clamp(1rem, 1.28vw, 1.15rem);
+  line-height: 1.5;
 }
 
 .cloak-hero--editorial .cloak-hero__facts {
   margin: 0;
   min-block-size: 1.4em;
-  font-size: 0.8125rem;
+  font-size: 0.84375rem;
 }
 
 .cloak-hero--editorial .cloak-hero__actions {
@@ -764,10 +771,10 @@
   margin-block-start: 16px;
 }
 
-/* Compact hero & integrations rhythm on 14"–15" laptop screens so the top of
-   the blue menu-bar showcase card is clearly visible above the fold. */
+/* Compact hero & integrations rhythm on 14"–15" laptop screens for non-editorial
+   Cloak routes; keep `.cloak-hero--editorial` spacious (~2/3 above the fold). */
 @media (max-width: 96rem), (max-height: 58rem) {
-  .cloak-marketing-main .cloak {
+  .cloak-marketing-main .cloak:not(:has(> .cloak-hero--editorial)) {
     padding-block-start: 4px;
   }
 
@@ -786,8 +793,8 @@
   }
 
   .cloak-hero--editorial .cloak-hero__icon {
-    width: 48px;
-    height: 48px;
+    width: 56px;
+    height: 56px;
     border-radius: var(--radius-lg);
   }
 
@@ -802,7 +809,7 @@
 
   .cloak-hero--editorial h1 {
     margin-block-start: 0;
-    font-size: clamp(2.15rem, 4.1vw, 3.5rem);
+    font-size: clamp(2.4rem, 4.5vw, 3.85rem);
   }
 
   .cloak-hero__second {
@@ -817,8 +824,8 @@
 
   .cloak-hero--editorial .cloak-hero__subtitle {
     margin-block-start: 0;
-    font-size: clamp(0.975rem, 1.25vw, 1.075rem);
-    line-height: 1.46;
+    font-size: clamp(1rem, 1.28vw, 1.15rem);
+    line-height: 1.5;
   }
 
   .cloak-hero__actions {
@@ -835,6 +842,12 @@
     font-size: 0.9375rem;
   }
 
+  .cloak-hero--editorial .cloak-button {
+    min-height: 48px;
+    padding: 0 22px;
+    font-size: 0.96875rem;
+  }
+
   .cloak-hero__facts {
     margin-block-start: 12px;
     font-size: 0.84375rem;
@@ -842,7 +855,7 @@
 
   .cloak-hero--editorial .cloak-hero__facts {
     margin-block-start: 0;
-    font-size: 0.8125rem;
+    font-size: 0.84375rem;
   }
 
   .cloak-integrations {
@@ -3194,6 +3207,13 @@
   }
 }
 
+@media (max-width: 64rem) and (orientation: portrait) {
+  .cloak-hero--editorial {
+    min-block-size: auto;
+    padding-block: var(--space-6) var(--space-5);
+  }
+}
+
 @media (max-width: 56.25rem) {
   .cloak-stage__panel {
     gap: 16px;
@@ -3305,7 +3325,12 @@
   }
 
   .cloak-hero--editorial {
-    padding-block: 0 18px;
+    min-block-size: auto;
+    padding-block: var(--space-5) var(--space-4);
+  }
+
+  .cloak-hero__row {
+    margin-block-start: var(--space-2);
   }
 
   .cloak-hero--editorial .cloak-hero__icon-wrap {

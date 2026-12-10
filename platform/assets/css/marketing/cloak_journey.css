@@ -106,7 +106,7 @@
   .cloak .ckj {
     max-inline-size: var(--cloak-max);
     margin-inline: auto;
-    padding-block: 20px var(--space-5);
+    padding-block: var(--space-3) var(--space-5);
   }
   .cloak .ckj :is(.shead__title, .journey__title) {
     font-family: var(--cloak-sans);
