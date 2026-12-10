@@ -311,6 +311,50 @@
     max-inline-size: 64ch;
   }
 
+  .siwa-doc-kicker {
+    margin: 0 0 var(--space-1);
+    font-family: var(--font-family-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-fg-muted);
+  }
+  .siwa-doc-note {
+    margin: var(--space-2) 0 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-md);
+    background: color-mix(in oklab, var(--color-fg) 3%, var(--color-surface));
+    color: var(--color-fg-muted);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    max-inline-size: 68ch;
+  }
+  .siwa-doc-section {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .siwa-doc-prose {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: 68ch;
+    color: var(--color-fg-muted);
+    font-size: 0.975rem;
+    line-height: 1.65;
+  }
+  .siwa-doc-prose p {
+    margin: 0;
+  }
+  .siwa-doc-prose code {
+    font-family: var(--font-family-mono);
+    font-size: 0.86em;
+    color: var(--color-fg);
+  }
+  .siwa-doc-prose a {
+    color: var(--color-link);
+    text-underline-offset: 0.2em;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .siwa-subbar__gh,
     .siwa-faq__item,

@@ -187,6 +187,43 @@ defmodule Regents.SiwaControl do
         path_params: [id: id, key_id: key_id]
       )
 
+  @doc "Lists per-site blocked agent subjects and World AgentBook humanIds as `%{\"blockedAgents\" => _}`."
+  @spec list_blocked_agents(String.t(), String.t()) :: result()
+  def list_blocked_agents(token, id),
+    do: call(token, method: :get, url: "/sites/:id/blocked-agents", path_params: [id: id])
+
+  @doc "Blocks an agent subject or World AgentBook humanId on a site."
+  @spec block_agent(String.t(), String.t(), map()) :: result()
+  def block_agent(token, id, params),
+    do:
+      call(token,
+        method: :post,
+        url: "/sites/:id/blocked-agents",
+        path_params: [id: id],
+        json: params
+      )
+
+  @doc "Removes a blocked agent entry from a site."
+  @spec unblock_agent(String.t(), String.t(), String.t()) :: result()
+  def unblock_agent(token, id, block_id),
+    do:
+      call(token,
+        method: :delete,
+        url: "/sites/:id/blocked-agents/:block_id",
+        path_params: [id: id, block_id: block_id]
+      )
+
+  @doc "Lists recent verification events for a site (Live Request Inspector) as `%{\"events\" => _}`."
+  @spec list_site_events(String.t(), String.t(), pos_integer()) :: result()
+  def list_site_events(token, id, limit \\ 25),
+    do:
+      call(token,
+        method: :get,
+        url: "/sites/:id/events",
+        path_params: [id: id],
+        params: [limit: limit]
+      )
+
   # A page on Stripe's own site the person is sent to. An answer without one, or
   # with an address that isn't https, means the service answered something else.
   defp billing_page(token, path, return_url) do

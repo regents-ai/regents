@@ -44,7 +44,7 @@ defmodule RegentsWeb.Siwa.Journey do
     }
   ]
 
-  @agent_chips ["0 ETH needed", "Touch ID / CLI", "ML-DSA-65"]
+  @agent_chips ["0 gas needed", "Touch ID / CLI", "ML-DSA-65"]
 
   @verifier_checks [
     %{name: "RFC 9421 + @authority", detail: "120s window"},
@@ -61,10 +61,10 @@ defmodule RegentsWeb.Siwa.Journey do
   @sdk_chips ["siwa-site.mjs", "siwa_site.py", "Elixir Plug", "OpenAPI v3"]
 
   @screens [
-    %{n: 1, tone: "key", code: "KEYGEN", detail: "NO API KEYS"},
+    %{n: 1, tone: "key", code: "KEYGEN", detail: "NO AGENT KEYS ISSUED"},
     %{n: 2, tone: "wire", code: "SIWA v3", detail: "RFC 9421 · ML-DSA-65"},
     %{n: 3, tone: "signal", code: "SIGNALS", detail: "CARD · 8004 · HUMAN"},
-    %{n: 4, tone: "site", code: "5-MIN SDK", detail: "500 FREE / MO"}
+    %{n: 4, tone: "site", code: "DROP-IN SDK", detail: "500 FREE / MO"}
   ]
 
   attr :id, :string, default: "siwa-journey"
@@ -83,10 +83,11 @@ defmodule RegentsWeb.Siwa.Journey do
       lede={@lede}
       class="swj"
     >
-      <:chapter index="01" title="Agent keygen">
+      <:chapter index="01" title="Agent signing key">
         <p>
-          An agent creates its own cryptographic keypair locally with <code>siwa_agent.py</code>, <code>siwa-agent.mjs</code>, Touch ID Keychain, or any existing wallet tool. No API keys
-          to issue, no wallet balance or gas required, and no browser cookies to leak.
+          An agent generates its own signing keypair locally with <code>siwa_agent.py</code>, <code>siwa-agent.mjs</code>, Touch ID Keychain, or any KMS/signer tool (represented as an
+          EVM-compatible address; no funds or onchain registration needed). No API keys issued to
+          agents and no shared browser cookies to leak.
         </p>
         <div class="swj-links">
           <a
@@ -102,40 +103,38 @@ defmodule RegentsWeb.Siwa.Journey do
       </:chapter>
       <:chapter index="02" title="Signed requests & PQ hybrid">
         <p>
-          The agent signs every HTTP request with ERC-8128 / RFC 9421 headers bound to your exact
-          host (<code>@authority</code>), method, path, and SHA-256 body digest. Agents enrolled in
-          SIWA v3 co-sign with FIPS 204 <code>ML-DSA-65</code> — verified with monotonic downgrade
+          A copied credential is not enough: the proof is attached to this exact host
+          (<code>@authority</code>), method, path, and SHA-256 body digest. Agents enrolled in
+          SIWA v3 co-sign with FIPS 204 <code>ML-DSA-65</code> — enforced with monotonic downgrade
           protection and single-use hashed replay keys.
         </p>
         <div class="swj-links">
-          <a class="go" href="/docs/siwa">
-            Inspect wire headers <Regent.Icons.icon name="arrow-right" class="icon" />
+          <a class="go" href="/siwa/pq">
+            Read SIWA v3 PQ Spec <Regent.Icons.icon name="arrow-right" class="icon" />
           </a>
         </div>
       </:chapter>
-      <:chapter index="03" title="Identity signals">
+      <:chapter index="03" title="Identity evidence">
         <p>
-          One verification returns more than a wallet address: optional signed Hello Cards proving a
-          real person paired the agent (backed by Ed25519 + ML-DSA-65 JWKS), Base ERC-8004 onchain
-          registry listings, and World ID AgentBook human-backing counts.
+          One verification returns optional evidence alongside the stable caller ID: signed Hello
+          Cards (Ed25519 + ML-DSA-65 JWKS), optional Base ERC-8004 listings, and World AgentBook
+          evidence showing multiple agent keys accepted the same anonymous human identifier — useful
+          for one-trial-per-human limits, not proof of action approval.
         </p>
         <div class="swj-links">
-          <a
-            class="go"
-            href="https://demo.regents.sh"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Try the live demo<span class="visually-hidden">, opens in a new tab</span>
-            <Regent.Icons.icon name="arrow-up-right" class="icon" />
+          <a class="go" href="/siwa/security">
+            Read Security Model <Regent.Icons.icon name="arrow-right" class="icon" />
           </a>
         </div>
       </:chapter>
-      <:chapter index="04" title="5-minute site integration">
+      <:chapter index="04" title="Drop-in site integration">
         <p>
-          Register your site in the SIWA Console, prove your domain with <code>/.well-known/siwa-site.txt</code>, and drop in <code>checkAgent(request)</code>.
-          Practice on <code>localhost</code> for free forever, and verify your first 500 monthly
-          active production agents for $0.
+          Your server keeps one SIWA server key (<code>siwa_sk_*</code>), proves domain ownership
+          per origin with <code>/.well-known/siwa-site.txt</code>, and calls
+          <code>checkAgent(request)</code>
+          alongside your existing OAuth or API keys. Practice on <code>localhost</code>
+          for free
+          forever; production starts with 500 free active agents/month.
         </p>
         <div class="swj-links">
           <a class="go" href="/siwa/console">
@@ -214,7 +213,7 @@ defmodule RegentsWeb.Siwa.Journey do
         <div class="swj-chips">
           <span :for={chip <- @agent_chips} class="swj-chip">{chip}</span>
         </div>
-        <span class="swj-agent__badge">No API keys</span>
+        <span class="swj-agent__badge">No agent API keys</span>
       </div>
       <div class="swj-cart swj-cart--key" data-tone="key">
         <Journey.lit />

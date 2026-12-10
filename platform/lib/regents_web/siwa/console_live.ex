@@ -68,11 +68,12 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   alias RegentsWeb.{Motion, Read}
 
   @reads [:company, :sites, :site, :agents, :more_agents, :invoices, :more_invoices]
-  @forms ~w(company site details cap)
+  @forms ~w(company site details cap block)
   @fields %{
     "company" => ~w(name),
     "site" => ~w(name audience origins),
-    "details" => ~w(name origins)
+    "details" => ~w(name origins),
+    "block" => ~w(kind value reason)
   }
 
   # The service's bounds for a cap, in cents: $0 caps at the free tier, up to
@@ -94,7 +95,14 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   @chains %{"1" => {"ethereum", "Ethereum"}, "8453" => {"base", "Base"}}
   # The page's word for each field the service names in a refusal. The service
   # gives its reasons for origins as for a list, so they read after "Addresses".
-  @labels %{"name" => "Name", "audience" => "Handle", "origins" => "Addresses"}
+  @labels %{
+    "name" => "Name",
+    "audience" => "Handle",
+    "origins" => "Addresses",
+    "kind" => "Type",
+    "value" => "Identifier",
+    "reason" => "Reason"
+  }
 
   # The site's own words for the refusals a person can meet here; any other is
   # shown in the service's words.
@@ -102,6 +110,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     "site_not_found" => "This site doesn't exist, or it was archived.",
     "site_key_not_found" => "This key doesn't exist. Reload the page to see the site's keys.",
     "site_key_limit" => "A site can have 5 keys in use. Revoke one, then make another.",
+    "blocked_agent_not_found" => "That block entry was already removed.",
     "customer_not_found" => "Your company isn't set up yet. Reload the page to name it.",
     "rate_limited" => "Too many tries in a short time. Wait a moment, then try again.",
     "subscription_exists" => "Your company already subscribes. Reload the page to manage it.",
@@ -266,6 +275,47 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   def handle_event("check_proof", _params, socket),
     do: {:noreply, act(socket, {:check_proof, socket.assigns.site_id})}
+
+  def handle_event("toggle_policy", %{"policy" => policy_key}, socket)
+      when policy_key in ~w(requirePqHybrid requireAgentBook requireErc8004) do
+    current =
+      case socket.assigns.site do
+        %Read{value: %{site: %{"policies" => %{} = policies}}} -> policies
+        _ -> %{}
+      end
+
+    updated = Map.put(current, policy_key, !Map.get(current, policy_key, false))
+    {:noreply, act(socket, {:update_policies, socket.assigns.site_id, updated})}
+  end
+
+  def handle_event("block_agent", %{"block" => params}, socket) do
+    kind = if params["kind"] == "human_id", do: "human_id", else: "subject"
+    value = params["value"] |> to_string() |> String.trim()
+    reason = params["reason"] |> to_string() |> String.trim()
+
+    payload =
+      %{"kind" => kind, "value" => value}
+      |> then(&if(reason == "", do: &1, else: Map.put(&1, "reason", reason)))
+
+    {:noreply, submit(socket, "block", params, {:block_agent, socket.assigns.site_id, payload})}
+  end
+
+  def handle_event("quick_block_subject", %{"subject" => subject}, socket)
+      when is_binary(subject) and subject != "" do
+    payload = %{
+      "kind" => "subject",
+      "value" => String.trim(subject),
+      "reason" => "Blocked from Request Inspector"
+    }
+
+    {:noreply, act(socket, {:block_agent, socket.assigns.site_id, payload})}
+  end
+
+  def handle_event("unblock_agent", %{"id" => block_id}, socket),
+    do: {:noreply, act(socket, {:unblock_agent, socket.assigns.site_id, block_id})}
+
+  def handle_event("refresh_events", _params, socket),
+    do: {:noreply, act(socket, {:refresh_events, socket.assigns.site_id})}
 
   def handle_event("add_site", _params, socket), do: {:noreply, assign(socket, adding: true)}
 
@@ -485,10 +535,31 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     ctx
     |> call(fn token ->
       with {:ok, site} <- SiwaControl.get_site(token, id),
-           {:ok, %{"keys" => keys}} <- SiwaControl.list_site_keys(token, id),
-           do: {:ok, %{site: site, keys: keys}}
+           {:ok, %{"keys" => keys}} <- SiwaControl.list_site_keys(token, id) do
+        {:ok,
+         %{
+           site: site,
+           keys: keys,
+           blocked: fetch_blocked_agents(token, id),
+           events: fetch_site_events(token, id)
+         }}
+      end
     end)
     |> shown()
+  end
+
+  defp fetch_blocked_agents(token, id) do
+    case SiwaControl.list_blocked_agents(token, id) do
+      {:ok, %{"blockedAgents" => entries}} when is_list(entries) -> entries
+      _ -> []
+    end
+  end
+
+  defp fetch_site_events(token, id) do
+    case SiwaControl.list_site_events(token, id, 25) do
+      {:ok, %{"events" => entries}} when is_list(entries) -> entries
+      _ -> []
+    end
   end
 
   # Billing off at SIWA is an answer to show, too.
@@ -563,6 +634,16 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   defp write({:update_company, params}, token), do: SiwaControl.update_customer(token, params)
   defp write({:create_site, params}, token), do: SiwaControl.create_site(token, params)
   defp write({:update_site, id, params}, token), do: SiwaControl.update_site(token, id, params)
+
+  defp write({:update_policies, id, policies}, token),
+    do: SiwaControl.update_site(token, id, %{"policies" => policies})
+
+  defp write({:block_agent, id, params}, token), do: SiwaControl.block_agent(token, id, params)
+
+  defp write({:unblock_agent, id, block_id}, token),
+    do: SiwaControl.unblock_agent(token, id, block_id)
+
+  defp write({:refresh_events, id}, token), do: SiwaControl.list_site_events(token, id, 25)
   defp write({:make_key, id}, token), do: SiwaControl.create_site_key(token, id)
   defp write({:revoke_key, id, key_id}, token), do: SiwaControl.revoke_site_key(token, id, key_id)
   defp write({:archive, id}, token), do: SiwaControl.archive_site(token, id)
@@ -756,6 +837,38 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     |> notice("details", :success, "Saved.")
   end
 
+  defp done(socket, {:update_policies, id, _policies}, site) do
+    socket
+    |> put_site(id, &%{&1 | site: site})
+    |> notice("policies", :success, "Trust policies saved.")
+  end
+
+  defp done(socket, {:block_agent, id, _params}, entry) do
+    socket
+    |> update(:drafts, &Map.delete(&1, "block"))
+    |> update(:errors, &Map.delete(&1, "block"))
+    |> put_site(id, fn shown ->
+      rest = Enum.reject(shown.blocked, &(&1["id"] == entry["id"]))
+      %{shown | blocked: [entry | rest]}
+    end)
+    |> notice("block", :success, "Added to site denylist.")
+  end
+
+  defp done(socket, {:unblock_agent, id, block_id}, _removed) do
+    socket
+    |> put_site(id, fn shown ->
+      %{shown | blocked: Enum.reject(shown.blocked, &(&1["id"] == block_id))}
+    end)
+    |> notice("block", :success, "Removed from site denylist.")
+  end
+
+  defp done(socket, {:refresh_events, id}, %{"events" => events}) when is_list(events) do
+    socket
+    |> put_site(id, &%{&1 | events: events})
+  end
+
+  defp done(socket, {:refresh_events, _id}, _other), do: socket
+
   # The key itself goes to the browser and nowhere else.
   defp done(socket, {:make_key, id}, %{"key" => %Secret{value: secret}} = made) do
     key = Map.delete(made, "key")
@@ -850,6 +963,10 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   defp section({:update_company, _params}), do: "company"
   defp section({:create_site, _params}), do: "site"
   defp section({:update_site, _id, _params}), do: "details"
+  defp section({:update_policies, _id, _policies}), do: "policies"
+  defp section({:block_agent, _id, _params}), do: "block"
+  defp section({:unblock_agent, _id, _block_id}), do: "block"
+  defp section({:refresh_events, _id}), do: "events"
   defp section({:make_key, _id}), do: "keys"
   defp section({:revoke_key, _id, _key_id}), do: "keys"
   defp section({:archive, _id}), do: "archive"
@@ -867,7 +984,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     ~H"""
     <article id="siwa-page" class="account-page siwa-page rg-utility" phx-hook="SiwaControl">
       <P.breadcrumb
-        :if={match?({:site, _site, _keys}, @screen)}
+        :if={match?({:site, _site, _keys, _blocked, _events}, @screen)}
         id="siwa-crumbs"
         crumbs={[
           %{label: "Sites", icon: "key-round", patch: ~p"/siwa/sites"},
@@ -987,10 +1104,12 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
             pending={@pending}
             myself={@myself}
           />
-        <% {:site, site, keys} -> %>
+        <% {:site, site, keys, blocked, events} -> %>
           <.site
             site={site}
             keys={keys}
+            blocked={blocked}
+            events={events}
             revealed={@revealed}
             drafts={@drafts}
             errors={@errors}
@@ -1034,8 +1153,11 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   defp page_screen(%{page: :siwa_site, site: site}, _customer) do
     case view(site) do
-      {:ready, %{site: site, keys: keys}} -> {:site, site, keys}
-      other -> other
+      {:ready, %{site: site, keys: keys, blocked: blocked, events: events}} ->
+        {:site, site, keys, blocked, events}
+
+      other ->
+        other
     end
   end
 
@@ -1049,7 +1171,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   defp title(:siwa_sites, _screen), do: "Sites"
   defp title(:siwa_settings, _screen), do: "Settings"
   defp title(:siwa_billing, _screen), do: "Billing"
-  defp title(:siwa_site, {:site, site, _keys}), do: site["name"]
+  defp title(:siwa_site, {:site, site, _keys, _blocked, _events}), do: site["name"]
   defp title(:siwa_site, _screen), do: "Site"
 
   defp tip(:siwa_overview),
@@ -1678,13 +1800,36 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
       data-kind={if @practice, do: "practice", else: "live"}
     >
       <h2 id="siwa-new-site-title">{if @practice, do: "Practice site", else: "New site"}</h2>
+      <div :if={@sites == []} class="siwa-mode-tabs" role="group" aria-label="Site environment">
+        <P.button
+          id="siwa-start-practice"
+          type="button"
+          variant={if @practice, do: "primary", else: "secondary"}
+          arrow={false}
+          phx-click="practice_site"
+          phx-target={@myself}
+        >
+          Start free on localhost
+        </P.button>
+        <P.button
+          id="siwa-start-live"
+          type="button"
+          variant={if !@practice, do: "primary", else: "secondary"}
+          arrow={false}
+          phx-click="live_site"
+          phx-target={@myself}
+        >
+          Production https:// site
+        </P.button>
+      </div>
       <p class="rg-muted">
         <%= cond do %>
           <% @practice -> %>
-            For trying SIWA on your own computer, where your agent reaches it by its handle. It
-            needs no proof and is never counted or billed.
+            Test SIWA locally on <code>http://localhost</code> in two minutes — instant test server
+            key, no domain proof file, and no card needed.
           <% @sites == [] -> %>
-            Add your first site. Agents sign in to it with SIWA.
+            Add your first production site (first 500 active agents/month free with a card on file),
+            or switch to a localhost Practice site to test immediately without a card.
           <% true -> %>
             Agents sign in to it with SIWA.
         <% end %>
@@ -1807,6 +1952,8 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   attr :site, :map, required: true
   attr :keys, :list, required: true
+  attr :blocked, :list, default: []
+  attr :events, :list, default: []
   attr :revealed, :map, default: nil
   attr :drafts, :map, required: true
   attr :errors, :map, required: true
@@ -1815,6 +1962,15 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   attr :myself, :any, required: true
 
   defp site(assigns) do
+    assigns =
+      assign(assigns,
+        policies: assigns.site["policies"] || %{},
+        blocked_subjects:
+          assigns.blocked
+          |> Enum.filter(&(&1["kind"] == "subject"))
+          |> MapSet.new(& &1["value"])
+      )
+
     ~H"""
     <section class="account-panel account-details" aria-labelledby="siwa-summary-title">
       <div class="siwa-head">
@@ -1854,6 +2010,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     <.origin_proof
       :if={@site["originProof"]}
       proof={@site["originProof"]}
+      origins={@site["origins"]}
       notice={@notices["proof"]}
       busy={pending?(@pending, :check_proof)}
       myself={@myself}
@@ -1907,8 +2064,9 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
           </:hint>
           <:hint :if={!practice?(@site)}>One a line, up to 10, each starting with https://.</:hint>
         </P.field>
-        <P.notice :if={!practice?(@site)} id="siwa-proof-warning" tone="warning">
-          Changing this site's addresses sets its proof back to Not proven.
+        <P.notice :if={!practice?(@site)} id="siwa-proof-warning" tone="info">
+          Already-proven addresses stay live when you add, remove, or reorder addresses. Only newly
+          added addresses require a proof check.
         </P.notice>
         <div class="siwa-actions">
           <P.button
@@ -1921,6 +2079,224 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
         </div>
         <.notice id="siwa-details-notice" notice={@notices["details"]} />
       </.form>
+    </section>
+
+    <section id="siwa-policies" class="account-panel" aria-labelledby="siwa-policies-title">
+      <h2 id="siwa-policies-title">Trust policies</h2>
+      <p class="rg-muted">
+        Server-enforced gates checked before replay or billing counts. Requests failing an active
+        policy receive <code>403</code> with an explicit policy error code.
+      </p>
+      <ul class="siwa-policies">
+        <li
+          :for={item <- policy_rows(@policies)}
+          id={"siwa-policy-#{item.key}"}
+          class="siwa-policies__row"
+        >
+          <div class="siwa-policies__copy">
+            <div class="siwa-policies__title">
+              <strong>{item.title}</strong>
+              <P.status :if={item.enabled} tone="success">Required</P.status>
+              <P.status :if={!item.enabled}>Optional</P.status>
+            </div>
+            <p class="rg-muted">{item.desc}</p>
+          </div>
+          <P.button
+            id={"siwa-policy-toggle-#{item.key}"}
+            type="button"
+            variant={if item.enabled, do: "quiet", else: "secondary"}
+            arrow={false}
+            disabled={pending?(@pending, :update_policies)}
+            phx-click="toggle_policy"
+            phx-value-policy={item.key}
+            phx-target={@myself}
+          >
+            {if item.enabled, do: "Disable", else: "Require"}
+          </P.button>
+        </li>
+      </ul>
+      <.notice id="siwa-policies-notice" notice={@notices["policies"]} />
+    </section>
+
+    <section id="siwa-denylist" class="account-panel" aria-labelledby="siwa-denylist-title">
+      <h2 id="siwa-denylist-title">Blocked agents &amp; humans</h2>
+      <p class="rg-muted">
+        Block a specific agent signing key (<code>eip155:&lt;chain&gt;:&lt;0x…&gt;</code>) or a
+        World AgentBook <code>humanId</code>. Blocked callers receive <code>403 agent_blocked</code>
+        before replay or monthly active-agent counting.
+      </p>
+      <.form
+        :let={blk}
+        for={form(@drafts, "block", %{"kind" => "subject", "value" => "", "reason" => ""})}
+        id="siwa-block-form"
+        class="siwa-form"
+        phx-change="draft"
+        phx-submit="block_agent"
+        phx-target={@myself}
+      >
+        <div class="siwa-block-grid">
+          <P.field
+            :let={field}
+            id="siwa-block-kind"
+            label="Type"
+            errors={field_errors(@errors["block"], "kind")}
+          >
+            <select
+              id={field.id}
+              name={blk[:kind].name}
+              aria-invalid={field.aria_invalid}
+              aria-describedby={field.described_by}
+            >
+              <option value="subject" selected={blk[:kind].value != "human_id"}>
+                Agent subject (eip155:…)
+              </option>
+              <option value="human_id" selected={blk[:kind].value == "human_id"}>
+                World AgentBook humanId
+              </option>
+            </select>
+          </P.field>
+          <P.field
+            :let={field}
+            id="siwa-block-value"
+            label="Identifier"
+            errors={field_errors(@errors["block"], "value")}
+          >
+            <input
+              id={field.id}
+              name={blk[:value].name}
+              value={blk[:value].value}
+              placeholder="eip155:8453:0x…"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-invalid={field.aria_invalid}
+              aria-describedby={field.described_by}
+            />
+          </P.field>
+        </div>
+        <P.field
+          :let={field}
+          id="siwa-block-reason"
+          label="Reason (optional)"
+          errors={field_errors(@errors["block"], "reason")}
+        >
+          <input
+            id={field.id}
+            name={blk[:reason].name}
+            value={blk[:reason].value}
+            placeholder="Abusive scraping, compromised key, etc."
+            autocomplete="off"
+            aria-invalid={field.aria_invalid}
+            aria-describedby={field.described_by}
+          />
+        </P.field>
+        <div class="siwa-actions">
+          <P.button
+            id="siwa-block-submit"
+            type="submit"
+            variant="secondary"
+            arrow={false}
+            disabled={pending?(@pending, :block_agent)}
+            phx-disable-with="Blocking…"
+          >
+            Block
+          </P.button>
+        </div>
+        <.notice id="siwa-block-notice" notice={@notices["block"]} />
+      </.form>
+
+      <ul :if={@blocked != []} id="siwa-blocked-list" class="siwa-keys">
+        <li :for={entry <- @blocked} id={"siwa-blocked-#{entry["id"]}"} class="siwa-keys__row">
+          <P.status tone="warning">
+            {if entry["kind"] == "human_id", do: "Human ID", else: "Agent"}
+          </P.status>
+          <code class="siwa-blocked__value">{entry["value"]}</code>
+          <span class="siwa-keys__dates rg-muted">
+            <span :if={entry["reason"]}>{entry["reason"]} · </span>Added {day(entry["createdAt"])}
+          </span>
+          <P.button
+            id={"siwa-unblock-#{entry["id"]}"}
+            type="button"
+            variant="quiet"
+            arrow={false}
+            disabled={{:unblock_agent, @site["id"], entry["id"]} in @pending}
+            phx-click="unblock_agent"
+            phx-value-id={entry["id"]}
+            phx-target={@myself}
+          >
+            Unblock
+          </P.button>
+        </li>
+      </ul>
+      <p :if={@blocked == []} class="rg-muted">No blocked agents or human IDs on this site.</p>
+    </section>
+
+    <section id="siwa-events" class="account-panel" aria-labelledby="siwa-events-title">
+      <div class="siwa-head">
+        <h2 id="siwa-events-title">Live Request Inspector</h2>
+        <P.button
+          id="siwa-events-refresh"
+          type="button"
+          variant="secondary"
+          arrow={false}
+          disabled={pending?(@pending, :refresh_events)}
+          phx-click="refresh_events"
+          phx-target={@myself}
+        >
+          Refresh
+        </P.button>
+      </div>
+      <p class="rg-muted">
+        Recent verification attempts for this site (last 25; metadata only — query strings, bodies,
+        and raw signatures are never stored; auto-pruned after 7 days).
+      </p>
+      <ul :if={@events != []} id="siwa-events-list" class="siwa-events">
+        <li :for={ev <- @events} id={"siwa-event-#{ev["id"]}"} class="siwa-events__row">
+          <div class="siwa-events__top">
+            <P.status tone={event_tone(ev)}>
+              {ev["httpStatus"]} {event_label(ev)}
+            </P.status>
+            <code class="siwa-events__req">
+              {ev["method"]} {ev["path"]}
+            </code>
+            <span :if={ev["errorCode"]} class="siwa-events__code">
+              <code>{ev["errorCode"]}</code>
+            </span>
+            <span class="siwa-events__meta rg-muted">
+              <span :if={ev["latencyMs"]}>{ev["latencyMs"]} ms · </span>
+              {short_time(ev["recordedAt"])}
+            </span>
+          </div>
+          <div class="siwa-events__sub">
+            <code :if={ev["subject"]} class="siwa-events__subject">{ev["subject"]}</code>
+            <span :if={is_nil(ev["subject"])} class="rg-muted">Unauthenticated caller</span>
+            <span class="siwa-events__tags">
+              <P.status :if={ev["effectivePolicy"] in ["hybrid_both", "pq_only"]} tone="info">
+                {if ev["effectivePolicy"] == "pq_only", do: "PQ-only", else: "PQ hybrid"}
+              </P.status>
+              <P.status :if={ev["hasAgentBook"]} tone="success">AgentBook</P.status>
+              <P.status :if={ev["hasErc8004"]} tone="info">ERC-8004</P.status>
+            </span>
+            <P.button
+              :if={is_binary(ev["subject"]) and not MapSet.member?(@blocked_subjects, ev["subject"])}
+              id={"siwa-event-block-#{ev["id"]}"}
+              type="button"
+              variant="quiet"
+              arrow={false}
+              disabled={pending?(@pending, :block_agent)}
+              phx-click="quick_block_subject"
+              phx-value-subject={ev["subject"]}
+              phx-target={@myself}
+            >
+              Block agent
+            </P.button>
+          </div>
+        </li>
+      </ul>
+      <p :if={@events == []} class="rg-muted">
+        No verification events recorded yet. Send a signed request to this site and press Refresh.
+      </p>
+      <.notice id="siwa-events-notice" notice={@notices["events"]} />
     </section>
 
     <section class="account-panel" aria-labelledby="siwa-keys-title">
@@ -2004,8 +2380,10 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
           target="_blank"
           rel="noopener"
         >
-          Guide
+          Website guide
         </a>
+        <a class="siwa-link" href="/siwa/security">Security model</a>
+        <a class="siwa-link" href="/siwa/pq">PQ spec</a>
       </div>
     </section>
 
@@ -2037,10 +2415,25 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   attr :site, :map, required: true
 
   defp proof(assigns) do
+    verified =
+      case assigns.site["originProof"] do
+        %{"verifiedOrigins" => list} when is_list(list) -> list
+        %{"state" => "verified"} -> assigns.site["origins"] || []
+        _ -> []
+      end
+
+    assigns =
+      assign(assigns,
+        verified_count: length(verified),
+        total_count: length(assigns.site["origins"] || [])
+      )
+
     ~H"""
     <%= case @site["originProof"] do %>
       <% %{"state" => "verified"} -> %>
         <P.status tone="success">Proven</P.status>
+      <% %{"state" => "unverified"} when @verified_count > 0 -> %>
+        <P.status tone="info">Partial ({@verified_count}/{@total_count})</P.status>
       <% %{"state" => "unverified"} -> %>
         <P.status tone="warning">Not proven</P.status>
       <% nil -> %>
@@ -2050,11 +2443,14 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   end
 
   attr :proof, :map, required: true, doc: "a production site's `originProof`"
+  attr :origins, :list, default: []
   attr :notice, :any, default: nil
   attr :busy, :boolean, required: true
   attr :myself, :any, required: true
 
   defp origin_proof(assigns) do
+    assigns = assign(assigns, origin_rows: origin_proof_rows(assigns.proof, assigns.origins))
+
     ~H"""
     <section
       id="siwa-proof"
@@ -2077,8 +2473,8 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
         </P.button>
       </div>
       <p class="rg-muted">
-        Agents can sign in to this site only once it's proven. Publish a file at each address below
-        that holds exactly the token and nothing else.
+        Proof is tracked per address: already-proven addresses keep serving live agent traffic while
+        you add or verify new ones. Publish a file at each address below containing only the token.
       </p>
       <dl>
         <div>
@@ -2093,14 +2489,17 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
           <dd>
             <ul id="siwa-proof-files" class="siwa-proof-files">
               <li
-                :for={{url, index} <- Enum.with_index(@proof["fileUrls"])}
-                id={"siwa-proof-file-#{index}"}
+                :for={row <- @origin_rows}
+                id={"siwa-proof-file-#{row.index}"}
                 class="siwa-proof-value"
               >
-                <code>{url}</code>
+                <P.status :if={row.status == :verified} tone="success">Proven</P.status>
+                <P.status :if={row.status == :pending}>Pending</P.status>
+                <P.status :if={match?({:failed, _}, row.status)} tone="warning">Failed</P.status>
+                <code>{row.url}</code>
                 <P.copy_icon
-                  id={"siwa-proof-file-#{index}-copy"}
-                  text={url}
+                  id={"siwa-proof-file-#{row.index}-copy"}
+                  text={row.url}
                   label="Copy the file address"
                 />
               </li>
@@ -2158,6 +2557,83 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   defp failure("wrong_token", origin),
     do:
       "The file on #{origin} doesn't hold this site's token, so replace what it holds with the token above."
+
+  defp failure(other, origin), do: "#{origin} failed origin proof (#{other})."
+
+  defp origin_proof_rows(proof, origins) do
+    verified_set = verified_origin_set(proof, origins)
+    results = Map.get(proof, "results") || %{}
+
+    Enum.zip(origins, proof["fileUrls"] || [])
+    |> Enum.with_index()
+    |> Enum.map(fn {{origin, url}, index} ->
+      %{
+        index: index,
+        origin: origin,
+        url: url,
+        status: origin_row_status(origin, verified_set, results)
+      }
+    end)
+  end
+
+  defp verified_origin_set(%{"verifiedOrigins" => list}, _origins) when is_list(list),
+    do: MapSet.new(list)
+
+  defp verified_origin_set(%{"state" => "verified"}, origins), do: MapSet.new(origins)
+  defp verified_origin_set(_proof, _origins), do: MapSet.new()
+
+  defp origin_row_status(origin, verified_set, results) do
+    cond do
+      MapSet.member?(verified_set, origin) -> :verified
+      is_binary(results[origin]) and results[origin] != "ok" -> {:failed, results[origin]}
+      true -> :pending
+    end
+  end
+
+  defp policy_rows(policies) do
+    [
+      %{
+        key: "requirePqHybrid",
+        title: "Require SIWA v3 Post-Quantum (ML-DSA-65)",
+        desc: "Refuse classical-only SIWA v2 callers unless FIPS 204 ML-DSA-65 is enrolled.",
+        enabled: Map.get(policies, "requirePqHybrid", false) == true
+      },
+      %{
+        key: "requireAgentBook",
+        title: "Require World AgentBook human backing",
+        desc: "Refuse agents without a verified World ID AgentBook link at check time.",
+        enabled: Map.get(policies, "requireAgentBook", false) == true
+      },
+      %{
+        key: "requireErc8004",
+        title: "Require Base ERC-8004 registry listing",
+        desc: "Refuse agents without an active Base ERC-8004 identity registration.",
+        enabled: Map.get(policies, "requireErc8004", false) == true
+      }
+    ]
+  end
+
+  defp event_tone(%{"outcome" => "verified"}), do: "success"
+
+  defp event_tone(%{"outcome" => outcome}) when outcome in ["blocked", "policy_refused"],
+    do: "warning"
+
+  defp event_tone(_event), do: "error"
+
+  defp event_label(%{"outcome" => "verified"}), do: "Verified"
+  defp event_label(%{"outcome" => "blocked"}), do: "Blocked"
+  defp event_label(%{"outcome" => "policy_refused"}), do: "Policy"
+  defp event_label(%{"outcome" => "billing_refused"}), do: "Billing"
+  defp event_label(_event), do: "Refused"
+
+  defp short_time(nil), do: ""
+
+  defp short_time(iso) when is_binary(iso) do
+    case DateTime.from_iso8601(iso) do
+      {:ok, at, _offset} -> Calendar.strftime(at, "%-d %b %H:%M:%S UTC")
+      _ -> iso
+    end
+  end
 
   attr :id, :string, required: true
   attr :notice, :any, default: nil
@@ -2289,7 +2765,8 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
         "x-key-id": "…",
         "x-timestamp": "…",
         "x-agent-wallet-address": "…",
-        "x-agent-chain-id": "…"
+        "x-agent-chain-id": "…",
+        "x-siwa-pq-key-id": "… (forward if present)"
       }
     }\
     """

@@ -4,12 +4,14 @@ Most public surfaces on Regents Labs are free to use with no account, API key, o
 
 - **Website, documentation, and reading:** Free (`{{origin}}/docs`, `/llms.txt`, `/articles`, `/paper-pro-daily`, `/literature`).
 - **Public REST APIs, OpenAPI, and WebMCP read tools:** Free within published per-client rate limits (`{{origin}}/docs/limits`).
-- **Official CLI (`regents-cli`) and SIWA agent identity:** Free and open source ([PyPI](https://pypi.org/project/regents-cli/) · [GitHub](https://github.com/regents-ai/regents-cli)).
+- **Official CLI (`regents-cli`) and SIWA agent identity tooling:** Free and open source ([PyPI](https://pypi.org/project/regents-cli/) · [GitHub](https://github.com/regents-ai/regents-cli) · [siwa-server](https://github.com/regents-ai/siwa-server)). Agents never pay SIWA to generate keys or sign requests.
 - **Hosted MCP server (`{{origin}}/mcp`):** Free to connect for paired agents and authorized OAuth clients within published rate limits.
 
 ## Product fees and onchain costs
 
 When a human explicitly signs a wallet transaction or uses a paid product flow, network gas fees and product-specific protocol terms apply:
+
+- **SIWA Hosted Verification (`{{origin}}/siwa`):** Unlimited `http://localhost` practice sites are always free (no card required). Production verification for external websites includes the first **500 unique active agents per company per monthly billing period free (`$0`, card on file)**, then **`$0.049` per additional active agent** billed monthly in arrears, with a `$0.00+` hard spend cap. Separate **Trust Signals enforcement** (World AgentBook human-grouping gates, Base ERC-8004 verification gates, SIWA v3 ML-DSA-65 policy enforcement, and per-site denylists) and **Enterprise Control Plane** (multi-region/dedicated verifiers, contractual SLA, team RBAC, audit export, and commercial self-hosting support) are scoped separately (`build@regents.sh`).
 
 - **Regents Cloak (`{{origin}}/cloak`, flagship):** Free, open-source (MIT) desktop app for macOS (`0.9.6 Beta`), Windows (`0.9.4 Beta`), and Linux (`0.9.4 Beta`) (`$0` forever). See the full Cloak cost and payment breakdown below.
 - **Techtree (`{{origin}}/techtree`, flagship):** Public Skills, catalog reads, benchmarks, and open local `uplift-factory` tooling are free. Custom team engagements are scoped directly with the Regents team.

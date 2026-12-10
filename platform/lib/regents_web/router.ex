@@ -1169,6 +1169,8 @@ defmodule RegentsWeb.Router do
 
     live_session :marketing_siwa, session: {RegentsWeb.Live.Session, :render_context, []} do
       live "/siwa", MarketingProductLive, :siwa
+      live "/siwa/security", MarketingProductLive, :siwa_security
+      live "/siwa/pq", MarketingProductLive, :siwa_pq
     end
   end
 

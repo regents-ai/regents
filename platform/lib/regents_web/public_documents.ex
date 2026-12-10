@@ -78,7 +78,7 @@ defmodule RegentsWeb.PublicDocuments do
   | --- | --- | --- |
   #{Enum.map_join(@tools, "\n", &"| `#{&1["name"]}` | #{Map.fetch!(@needs, &1["requires"])} | #{&1["description"]} |")}\
   """
-  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/taskmarket /cloak/guides/taskmarket-advanced /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /ios /techtree /autolaunch /keyfleet /patchbay /siwa /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
+  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/taskmarket /cloak/guides/taskmarket-advanced /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /ios /techtree /autolaunch /keyfleet /patchbay /siwa /siwa/security /siwa/pq /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
                RegentsWeb.Docs.Pages.paths()
   alias RegentsWeb.{AgentGuides, Changelog}
   alias RegentsWeb.Autolaunch.PublicDocuments, as: AutolaunchDocuments
@@ -178,6 +178,12 @@ defmodule RegentsWeb.PublicDocuments do
     "/siwa" =>
       {"SIWA",
        "Sign-in with Agent (SIWA): cryptographic RFC 9421 + ML-DSA-65 post-quantum agent identity for any website. First 500 active agents/month free, $0.049/agent above, with Hello Cards, ERC-8004, and World AgentBook."},
+    "/siwa/security" =>
+      {"SIWA · Security & Trust Model",
+       "What SIWA proves and does not prove: RFC 9421 request binding, atomic replay protection, backup-restore quarantine invariant, key custody, verifier timeout budgets, read-only leases, and per-site trust policies."},
+    "/siwa/pq" =>
+      {"SIWA · v3 Post-Quantum Specification",
+       "Canonical SIWA v3 FIPS 204 ML-DSA-65 hybrid specification: dual-PoP enrollment, RFC 9421 sig1+sig2 verification, monotonic policy lattice, zero-downtime key rotation, downgrade-safe revocation, and test vectors."},
     "/siwa/console" =>
       {"SIWA Console",
        "Manage your SIWA company, active agent usage, spend cap, sites, keys, and billing on Regents."},
@@ -278,6 +284,8 @@ defmodule RegentsWeb.PublicDocuments do
 
   def document("/ios"), do: %{markdown: RegentsWeb.Ios.markdown()}
   def document("/siwa"), do: %{markdown: RegentsWeb.SiwaLive.markdown()}
+  def document("/siwa/security"), do: %{markdown: RegentsWeb.Siwa.Security.markdown()}
+  def document("/siwa/pq"), do: %{markdown: RegentsWeb.Siwa.Pq.markdown()}
   def document("/articles"), do: %{markdown: articles_markdown()}
   def document("/articles/" <> slug), do: article_document(slug)
   def document("/paper-pro-daily"), do: %{markdown: paper_pro_daily_markdown()}
@@ -854,6 +862,13 @@ defmodule RegentsWeb.PublicDocuments do
 
   defp social_title("/autolaunch", _full_title), do: "Autolaunch — Onchain markets for agents."
   defp social_title("/siwa", _full_title), do: "SIWA — Sign in with your agent."
+
+  defp social_title("/siwa/security", _full_title),
+    do: "SIWA Security — Trust boundaries, replay invariants, and policies."
+
+  defp social_title("/siwa/pq", _full_title),
+    do: "SIWA v3 Post-Quantum — FIPS 204 ML-DSA-65 hybrid specification."
+
   defp social_title("/ios", _full_title), do: "Regents for iPhone — Private AI in your pocket."
   defp social_title(_path, full_title), do: full_title
 
@@ -1866,7 +1881,7 @@ defmodule RegentsWeb.PublicDocuments do
     paths =
       ~w(
           / /about /contact /pricing /status /privacy /terms /start /math /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
-          /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /cloak/guides /ios /siwa
+          /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /cloak/guides /ios /siwa /siwa/security /siwa/pq
           /techtree /techtree/app /techtree/procedures /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia
           /keyfleet /keyfleet/app /keyfleet/classic/1 /keyfleet/trading /keyfleet/trading/1 /keyfleet/app/fleets/regents_club /keyfleet/personal /keyfleet/leader /keyfleet/automations /keyfleet/about /keyfleet/opportunities /keyfleet/changelog /keyfleet/privacy /keyfleet/terms /docs/keyfleet
           /autolaunch /autolaunch/app /autolaunch/auctions /autolaunch/tokens /autolaunch/stocks /autolaunch/trade /autolaunch/earn /autolaunch/stock/covered-call /autolaunch/stock/isolated-afters /autolaunch/how-it-works /autolaunch/blog /autolaunch/convert /autolaunch/regent /autolaunch/changelog /autolaunch/agents /autolaunch/about /docs/autolaunch /autolaunch/feed.xml
@@ -1915,7 +1930,7 @@ defmodule RegentsWeb.PublicDocuments do
     "/patchbay" => ~D[2026-12-05],
     "/patchbay/wallet-bench" => ~D[2026-12-05],
     "/patchbay/wallet-bench/how-it-works" => ~D[2026-12-05],
-    "/pricing" => ~D[2026-12-01],
+    "/pricing" => ~D[2026-12-10],
     "/status" => ~D[2026-12-07],
     "/privacy" => ~D[2026-11-03],
     "/terms" => ~D[2026-11-03],
@@ -1927,6 +1942,8 @@ defmodule RegentsWeb.PublicDocuments do
     "/redeem" => ~D[2026-11-14],
     "/redeem/gallery" => ~D[2026-11-14],
     "/siwa" => ~D[2026-12-10],
+    "/siwa/security" => ~D[2026-12-10],
+    "/siwa/pq" => ~D[2026-12-10],
     "/cloak" => ~D[2026-12-07],
     "/cloak/download" => ~D[2026-12-07],
     "/cloak/download/mac" => ~D[2026-12-07],

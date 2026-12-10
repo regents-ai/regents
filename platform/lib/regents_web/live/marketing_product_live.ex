@@ -23,6 +23,8 @@ defmodule RegentsWeb.MarketingProductLive do
   alias RegentsWeb.Patchbay.Journey, as: PatchbayJourney
   alias RegentsWeb.PublicDocuments
   alias RegentsWeb.Siwa.Marketing, as: SiwaMarketing
+  alias RegentsWeb.Siwa.Pq, as: SiwaPq
+  alias RegentsWeb.Siwa.Security, as: SiwaSecurity
   alias RegentsWeb.Techtree.Journey, as: TechtreeJourney
 
   @impl true
@@ -150,6 +152,8 @@ defmodule RegentsWeb.MarketingProductLive do
   defp product_path(:cloak_download_hub), do: "/cloak/download"
   defp product_path(:cloak_download), do: "/cloak/download/mac"
   defp product_path(:cloak_install), do: "/cloak/install"
+  defp product_path(:siwa_security), do: "/siwa/security"
+  defp product_path(:siwa_pq), do: "/siwa/pq"
   defp product_path(other), do: "/#{other}"
 
   defp maybe_refresh_cloak_stars(socket, false), do: socket
@@ -2487,6 +2491,18 @@ defmodule RegentsWeb.MarketingProductLive do
   def render(%{product: :siwa} = assigns) do
     ~H"""
     <SiwaMarketing.page account_control={@account_control} />
+    """
+  end
+
+  def render(%{product: :siwa_security} = assigns) do
+    ~H"""
+    <SiwaSecurity.page account_control={@account_control} />
+    """
+  end
+
+  def render(%{product: :siwa_pq} = assigns) do
+    ~H"""
+    <SiwaPq.page account_control={@account_control} />
     """
   end
 

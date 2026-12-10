@@ -54,6 +54,8 @@ defmodule RegentsWeb.Plugs.LaunchGate do
   defp public_read?(["cloak", "install"]), do: true
   defp public_read?(["cloak", "download"]), do: true
   defp public_read?(["cloak", "download", "mac"]), do: true
+  defp public_read?(["siwa", "security"]), do: true
+  defp public_read?(["siwa", "pq"]), do: true
   defp public_read?(["auth", "csrf"]), do: true
   defp public_read?(["api", "v1", resource]) when resource in ~w(health docs site-tools), do: true
   defp public_read?(["api", "v1", "site-tools", _site]), do: true

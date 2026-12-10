@@ -192,6 +192,120 @@
   min-width: 0;
 }
 
+.siwa-mode-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* Trust policies list on site detail. */
+.siwa-policies {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.siwa-policies__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.siwa-policies__row + .siwa-policies__row {
+  border-block-start: 1px solid var(--hairline);
+}
+
+.siwa-policies__copy {
+  display: grid;
+  gap: 0.25rem;
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.siwa-policies__copy p {
+  margin: 0;
+}
+
+.siwa-policies__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Denylist add grid. */
+.siwa-block-grid {
+  display: grid;
+  gap: var(--space-2);
+}
+
+@media (min-width: 36rem) {
+  .siwa-block-grid {
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  }
+}
+
+.siwa-blocked__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Live Request Inspector list. */
+.siwa-events {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.siwa-events__row {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+}
+
+.siwa-events__row + .siwa-events__row {
+  border-block-start: 1px solid var(--hairline);
+}
+
+.siwa-events__top,
+.siwa-events__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.siwa-events__req {
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  min-width: 0;
+}
+
+.siwa-events__meta {
+  margin-inline-start: auto;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.siwa-events__subject {
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.siwa-events__tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 /* A section's heading with its one button beside it. */
 .siwa-head {
   display: flex;

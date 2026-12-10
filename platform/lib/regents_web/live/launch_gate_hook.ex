@@ -35,6 +35,8 @@ defmodule RegentsWeb.Live.LaunchGateHook do
     :cloak_download_hub,
     :cloak_install,
     :siwa,
+    :siwa_security,
+    :siwa_pq,
     :siwa_overview,
     :siwa_sites,
     :siwa_site,
