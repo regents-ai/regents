@@ -7,7 +7,10 @@ defmodule RegentsWeb.SiwaLive do
   """
   use RegentsWeb, :html
 
+  alias RegentsWeb.Components.RegentLinks
+
   @heading "SIWA"
+  @github_url "https://github.com/regents-ai/siwa-server"
 
   @lede "Sign-in with Agent (SIWA) lets an agent prove its identity with its own key across every Regents Labs product — no API keys, no wallet balance, and no shared browser cookies."
 
@@ -62,12 +65,32 @@ defmodule RegentsWeb.SiwaLive do
   ]
 
   def page(assigns) do
-    assigns = assign(assigns, heading: @heading, lede: @lede, sections: @sections, links: @links)
+    assigns =
+      assign(assigns,
+        heading: @heading,
+        github_url: @github_url,
+        lede: @lede,
+        sections: @sections,
+        links: @links
+      )
 
     ~H"""
     <section id="siwa-page" class="product-page" aria-labelledby="product-heading">
       <header class="product-heading rg-panel rg-panel--surface rg-panel__body">
-        <h1 id="product-heading" tabindex="-1">{@heading}</h1>
+        <div class="product-heading__top">
+          <h1 id="product-heading" tabindex="-1">{@heading}</h1>
+          <a
+            id="siwa-github-link"
+            class="docs-github"
+            href={@github_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="siwa-server on GitHub, opens in a new tab"
+          >
+            <RegentLinks.source_icon kind={:github} />
+            <span>regents-ai/siwa-server</span>
+          </a>
+        </div>
         <p class="product-lede">{@lede}</p>
         <div class="product-actions">
           <a
@@ -123,9 +146,11 @@ defmodule RegentsWeb.SiwaLive do
       end)
 
     refs =
-      Enum.map_join(@links, "\n", fn link ->
-        "- [#{link.label}](#{link.href})"
-      end)
+      [
+        "- [GitHub (regents-ai/siwa-server)](#{@github_url})"
+        | Enum.map(@links, fn link -> "- [#{link.label}](#{link.href})" end)
+      ]
+      |> Enum.join("\n")
 
     """
     # #{@heading}

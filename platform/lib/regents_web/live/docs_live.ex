@@ -61,9 +61,17 @@ defmodule RegentsWeb.DocsLive do
       previous: previous,
       next: next,
       github_url:
-        if(page.path == "/docs", do: "https://github.com/regents-ai", else: product.github_url),
+        case page.path do
+          "/docs" -> "https://github.com/regents-ai"
+          "/docs/siwa" -> "https://github.com/regents-ai/siwa-server"
+          _other -> product.github_url
+        end,
       github_label:
-        if(page.path == "/docs", do: "Regents Labs on GitHub", else: "#{product.name} on GitHub"),
+        case page.path do
+          "/docs" -> "Regents Labs on GitHub"
+          "/docs/siwa" -> "siwa-server on GitHub"
+          _other -> "#{product.name} on GitHub"
+        end,
       claude: "https://claude.ai/new?" <> URI.encode_query(q: ask),
       chatgpt: "https://chatgpt.com/?" <> URI.encode_query(q: ask)
     }

@@ -67,6 +67,14 @@
   padding: var(--rg-panel-padding);
 }
 
+.product-heading__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+}
+
 .product-heading h1 {
   max-width: 18ch;
   font-size: clamp(2rem, 5vw, 3.75rem);

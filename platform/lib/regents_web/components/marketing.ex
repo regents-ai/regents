@@ -192,6 +192,7 @@ defmodule RegentsWeb.Components.Marketing do
   @doc "Canonical GitHub repository URL for a `regents.sh/*` marketing surface."
   def github_url("cloak"), do: "https://github.com/regents-ai/cloak"
   def github_url("techtree"), do: "https://github.com/regents-ai/uplift-factory"
+  def github_url("siwa"), do: "https://github.com/regents-ai/siwa-server"
   def github_url(_current), do: "https://github.com/regents-ai/regents"
 
   @doc false
