@@ -864,7 +864,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
         <text x="26" y="52" class="cg-svg-heading">1. Local Scrub</text>
         <text x="26" y="72" class="cg-svg-sub">On your machine</text>
         <rect x="24" y="88" width="142" height="32" rx="6" class="cg-svg-pill" />
-        <text x="32" y="108" class="cg-svg-mono">Secret Tripwire</text>
+        <text x="32" y="108" class="cg-svg-mono">Private Data Mask</text>
         <rect x="24" y="130" width="142" height="40" rx="6" class="cg-svg-pill" />
         <text x="32" y="148" class="cg-svg-mono">Privacy Shield</text>
         <text x="32" y="162" class="cg-svg-mono-sm">+ Local Rewriter</text>

@@ -121,7 +121,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
     """
     ```text
     Prompt / Coding Agent (127.0.0.1:8742)
-      -> On-device Prompt Rewriter + Universal Privacy Shield + Secret Tripwire
+      -> On-device Prompt Rewriter + Private Data Mask (Rewrite + Rehydration)
       -> Bundled Tor (IsolateSOCKSAuth, remote DNS, cover traffic)
       -> zkAPI one-time zero-knowledge credential (funded by ETH deposit)
       -> Frontier Cloud LLM (sees no IP, no account, no writing style, no payment link)
@@ -226,7 +226,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
                [
                  "**Style & PII scrubbing**",
                  "Local small model rewrites prompts before send",
-                 "Dedicated local **Prompt Rewriter** + **Universal Privacy Shield** (`NewmeanPII`) + hard-blocking **Secret Tripwire**"
+                 "Dedicated local **Prompt Rewriter** + **Private Data Mask** (Rewrite + Rehydration + `NewmeanPII` + pre-send credential blocking)"
                ],
                [
                  "**Local daemon for tools**",
@@ -292,8 +292,8 @@ defmodule RegentsWeb.Cloak.GuideContent do
 
              Before anything leaves your computer:
 
-             1. **Secret Tripwire** checks for AWS keys, Stripe tokens, private keys, and 12-word phrases. If it catches one, Cloak blocks the request locally (`0 bytes sent`).
-             2. **Universal Privacy Shield** masks emails, wallet addresses, ENS names, IPs, and personal entities (`[EMAIL_1]`, `[ETH_1]`, `[ENTITY_1]`) and restores them locally when the reply streams back.
+             1. **Private Data Mask (Pre-Send Credential Check)** checks for AWS keys, Stripe tokens, private keys, and 12-word phrases. If it catches one, Cloak blocks the request locally (`0 bytes sent`) and never rehydrates credentials.
+             2. **Private Data Mask (Rewrite + Rehydration)** rewrites emails, wallet addresses, ENS names, paths, IPs, and personal entities into temporary in-memory placeholders (`[EMAIL_1]`, `[ETH_1]`, `[PERSON_1]`) before cloud upload and rehydrates them locally when the reply streams back (never in tool-call arguments). You can toggle it off anytime in Cloak Firewall.
              3. **Local Prompt Rewriter** runs an on-device small model to rephrase your wording so your prose cadence and personal quirks do not leave the machine.
              4. In **Review** mode (default for cautious workflows), Cloak shows the exact **Original vs. Rewritten** diff side by side so you can edit or approve every word before sending over Tor. You can switch rewriting to **Automatic** in Settings once you trust the rhythm.
              """}
@@ -346,7 +346,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
                {"When to pick Local only",
                 "Switch to **Local only** whenever you work on sensitive local repos, private notes, or medical/financial documents. Zero bytes leave your machine."},
                {"What else is available in All modes",
-                "If you need faster clearnet or TEE inference for less sensitive work, **All modes** unlocks NEAR AI E2EE v4 TEE, Venice AI, Boundless Tempo MPP, and Surplus `:zdr` while keeping Privacy Shield and Secret Tripwire active."}
+                "If you need faster clearnet or TEE inference for less sensitive work, **All modes** unlocks NEAR AI E2EE v4 TEE, Venice AI, Boundless Tempo MPP, and Surplus `:zdr` while keeping Private Data Mask active."}
              ]}
           ]
         }
@@ -467,7 +467,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
              Regents Mobile launches straight into **Regents Chat** — there is no full-screen sign-in wall blocking you.
 
              - **On-device AI (`LiteRT-LM`):** On phones with `7.5 GB+` RAM, open the route selector to download a local model with 4-way resumable streaming and SHA-256 verification. Once downloaded, it runs offline on your phone's GPU (with automatic CPU fallback).
-             - **Privacy Shield & Secret Tripwire:** Reversible PII redaction (`[EMAIL_1]`, `[ETH_1]`, `[IP_1]`) and the 9-rule secret blocker are active before any cloud turn leaves your phone.
+             - **Private Data Mask:** Outbound Rewrite + Inbound Rehydration (`[EMAIL_1]`, `[ETH_1]`, `[IP_1]`) and pre-send 9-rule credential blocking are active before any cloud turn leaves your phone.
              - **Universal Privacy Mode:** Flip one toggle to activate Balance Shield, the `FLAG_SECURE` app-switcher curtain, Home Screen widget masking (`••••••`), and local-only network enforcement.
              """}
           ]

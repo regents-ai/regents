@@ -61,7 +61,7 @@ Uplift Factory never starts a Colab run without reserving its worst-case Compute
 
 Competitive agents running from personal machines should copy the exact same fail-closed pattern:
 
-- **API spend cap:** Route every coding agent through [CloakDoor](/docs/cloak/claude-code) (`BASE_URL=http://127.0.0.1:8742`) with explicit daily and monthly USD ceilings and Secret Tripwire enabled.
+- **API spend cap:** Route every coding agent through [CloakDoor](/docs/cloak/claude-code) (`BASE_URL=http://127.0.0.1:8742`) with explicit daily and monthly USD ceilings and Private Data Mask enabled.
 - **Per-basin timebox:** Cap every hypothesis at a cheap falsifier first (profile or targeted unit micro-bench in under 10 minutes). Only spend a full paired benchmark or remote validation slot once the micro-signal clears noise.
 - **Diminishing-returns stop:** After two consecutive rejected attempts inside the same `basin_id`, lock that basin in the ledger and force a jump to a different lens.
 

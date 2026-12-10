@@ -212,7 +212,7 @@ defmodule RegentsWeb.Docs.Pages do
              name: "Claude Code & CloakDoor quickstart",
              title: "Claude Code & CloakDoor Quickstart · Regents Cloak · Docs",
              description:
-               "Step-by-step quickstart to connect Claude Code, Codex, Grok Build, OpenCode, Goose, Hermes, and any OpenAI/Anthropic coding agent to Regents Cloak's localhost gateway (127.0.0.1:8742) with Secret Tripwire, reversible PII masking, per-app rail selection, Claude model alias mapping, limits, curl verification, and cloak CLI.",
+               "Step-by-step quickstart to connect Claude Code, Codex, Grok Build, OpenCode, Goose, Hermes, and any OpenAI/Anthropic coding agent to Regents Cloak's localhost gateway (127.0.0.1:8742) with Private Data Mask (Rewrite + Rehydration & credential catching), per-app rail selection, Claude model alias mapping, limits, curl verification, and cloak CLI.",
              source: {:regents_file, "cloak-claude-code"}
            },
            %{

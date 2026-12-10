@@ -1,6 +1,6 @@
 ## Overview
 
-Regents Cloak includes **CloakDoor**, a localhost-only Anthropic Messages and OpenAI Chat Completions gateway at `http://127.0.0.1:8742` (`acceptLocalOnly = true`, cross-site browser `Origin` headers rejected). Use it to run **Claude Code**, **Codex**, **Grok Build**, **OpenCode**, **Goose**, **Hermes**, **Cline**, **Aider**, or any Anthropic/OpenAI SDK through Cloak's **Universal Privacy Shield** (Secret Tripwire + reversible alias masking + opt-in on-device `NewmeanPII`), per-app **Spend Guardrails**, and all **5 routing rails** (`Local ($0)`, `NEAR TEE`, `Venice`, `Boundless / Tempo`, and `zkAPI Anon`).
+Regents Cloak includes **CloakDoor**, a localhost-only Anthropic Messages and OpenAI Chat Completions gateway at `http://127.0.0.1:8742` (`acceptLocalOnly = true`, cross-site browser `Origin` headers rejected). Use it to run **Claude Code**, **Codex**, **Grok Build**, **OpenCode**, **Goose**, **Hermes**, **Cline**, **Aider**, or any Anthropic/OpenAI SDK through Cloak's **Private Data Mask** (pre-send credential check + Rewrite + Rehydration placeholder masking + opt-in on-device `NewmeanPII`, easy to toggle off anytime), per-app **Spend Guardrails**, and all **5 routing rails** (`Local ($0)`, `NEAR TEE`, `Venice`, `Boundless / Tempo`, and `zkAPI Anon`).
 
 > **Terminology map:** **Local AI** is Cloak's offline chat mode (`⌘1`), **Local ($0)** is the zero-cost `CloakDoor` rail, and **`Local Mac only`** is the master Security Profile (**Settings → General → Allowed connections**) that hard-blocks all cloud chat modes, cloud `CloakDoor` rails, wallets, and network serving.
 
@@ -9,7 +9,7 @@ Regents Cloak includes **CloakDoor**, a localhost-only Anthropic Messages and Op
 Verify CloakDoor end-to-end before routing real repositories — no wallet, Linux VM, or cloud account required:
 
 1. **01 Connect (`BASE_URL=http://127.0.0.1:8742`):** Copy the 3-line environment snippet (or click **Connect** in **Settings → Connected Apps**) for Claude Code, Codex, OpenCode, Grok Build, or Goose.
-2. **02 Intercept (`400 secret_blocked · 0 bytes sent`):** Trigger a synthetic Stripe, AWS, or PEM private key leak and watch Cloak hard-block it pre-send with the interactive **Privacy Tripwire HUD**.
+2. **02 Intercept (`400 secret_blocked · 0 bytes sent`):** Trigger a synthetic Stripe, AWS, or PEM private key leak and watch Cloak hard-block it pre-send with the interactive **Private Data Mask** alert.
 3. **03 Inspect (`Original vs. Sent · audit receipt`):** Open **Live Traffic** (`CloudRequestInspectorSheet`) to compare the exact masked outbound prompt (with local PII redaction) against the locally restored reply and exported redacted audit receipt.
 
 Read [Trust Boundaries & Verification]({{origin}}/docs/trust-boundaries) for the full threat-model matrix and evidence taxonomy.
@@ -19,7 +19,7 @@ Read [Trust Boundaries & Verification]({{origin}}/docs/trust-boundaries) for the
 - **App running & unlocked:** Regents Cloak (`0.9.6 Beta` on macOS; `0.9.4 Beta` on Windows and Linux) must be running with your device keychain unlocked for `http://127.0.0.1:8742` to listen (you can customize the port under **Settings → Advanced**).
 - **When you do NOT need to press Start:** `Local ($0)`, direct `NEAR TEE`, and direct `Venice` HTTPS (Tor toggled off) work immediately without starting Tor or the Sealed Linux MicroVM.
 - **When you DO need to press Start:** Tor-routed `Venice`, `Boundless (Tempo USDC.e)`, and `zkAPI Anon` require pressing **Start** in the menu bar (or running `cloak start`) to launch bundled Tor (`0.4.9.16`), the NIC-less Sealed Linux MicroVM (`2048 MiB` boot RAM reclaiming to a `512 MiB` idle balloon floor), and the local `Qwen 3.5 9B` prompt rewriter.
-- **Compete on Yukon tile:** Open **Settings → Connected Apps → Compete on Yukon** to run idle-Mac `mlx.fast` benchmark sweeps fail-closed through CloakDoor with Daily spend caps, Secret Tripwire, battery/thermal throttling, overnight windows, atomic `regents-yukon/SKILL.md` install, and Keyfleet Personal Fleet ActiveGraph logging.
+- **Compete on Yukon tile:** Open **Settings → Connected Apps → Compete on Yukon** to run idle-Mac `mlx.fast` benchmark sweeps fail-closed through CloakDoor with Daily spend caps, Private Data Mask, battery/thermal throttling, overnight windows, atomic `regents-yukon/SKILL.md` install, and Keyfleet Personal Fleet ActiveGraph logging.
 - **Security Profile changes need no restart:** Switching **Settings → General → Allowed connections** (`Local Mac only`, `zkAPI only`, or `Cloud allowed`) takes effect immediately inside `Supervisor` and `CloakDoor` on the very next request—no app restart required.
 
 ## 2. Generate, Copy, Rotate, or Revoke an App Key
@@ -107,8 +107,8 @@ All Privacy Shield controls live under **Settings → Connected Apps → Privacy
 
 | Control | Where to configure | Behavior on `Local ($0)` | Behavior on Cloud rails |
 | --- | --- | --- | --- |
-| **Secret Tripwire** | **Settings → Connected Apps → Privacy Shield** | Scans outbound request JSON when enabled (except requests explicitly rerouted locally via Tripwire); traffic never leaves your Mac | Scans pre-send for PEM keys, API tokens, JWTs, wallet keys, BIP-39 seeds, PGP blocks, Bearer headers, and `.env` secrets. Pops the interactive **Privacy Tripwire HUD** to **Block** (`HTTP 400 secret_blocked`), **Scrub & Send**, or **Reroute Local ($0)** |
-| **Reversible alias masking & Private Terms** | **Settings → Connected Apps → Privacy Shield** (+ per-project terms in **Settings → Local Models → Projects**) | Applies deterministic masking & alias restoration when enabled | Masks emails, paths, ETH addresses, ENS names, non-loopback IPs, and custom Private/Project Terms; restores aliases in human-facing reply prose, **never** in `tool_calls` arguments or blocked secrets |
+| **Private Data Mask (Pre-Send Credential Check)** | **Settings → Connected Apps → Cloak Firewall** (easy 1-click toggle off) | Scans outbound request JSON when enabled (except requests explicitly rerouted locally via the alert); traffic never leaves your Mac | Scans pre-send for PEM keys, API tokens, JWTs, wallet keys, BIP-39 seeds, PGP blocks, Bearer headers, and `.env` secrets. Pops the interactive **Private Data Mask** alert to **Block** (`HTTP 400 secret_blocked`), **Scrub & Send**, or **Reroute Local ($0)**. Raw credentials are never rehydrated |
+| **Private Data Mask (Rewrite + Rehydration & Private words)** | **Settings → Connected Apps → Cloak Firewall** (+ per-project terms in **Settings → Local Models → Projects**) | Applies deterministic Rewrite + Rehydration when enabled | Outbound **Rewrite** replaces emails, paths, ETH addresses, ENS names, non-loopback IPs, and custom Private/Project words with temporary in-memory placeholders (`[PATH_1]`, `[EMAIL_1]`); inbound **Rehydration** restores them locally in human-facing reply prose, **never** in `tool_calls` arguments or blocked credentials |
 | **On-device Neural PII (`NewmeanPII`, 12.1 MB)** | **Settings → Connected Apps → Privacy Shield → On-device Neural PII Detector** (off by default; click **Download Model**) | **Automatically skipped on `Local ($0)`** so local inference never blocks on cloud PII availability | Runs pure-C arm64 NEON NER locally (~10–15 ms). **On inspection error** defaults to **Block cloud sends** (`HTTP 503 neural_pii_unavailable`). Switching **On inspection error** to **Degraded (regex-only)** falls back to deterministic regex + Private Terms and emits the HTTP **response** header `X-Cloak-Privacy-Mode: degraded-regex-only` |
 | **Local Prompt Rewriter (`Qwen 3.5 9B`)** | **Settings → Connected Apps → Privacy Shield → Rewrite wording** | **Skipped on `Local ($0)`** | Paraphrases `role == "user"` text on Tor cloud rails (`Venice`, `Boundless`, `zkAPI`); skipped on `NEAR TEE`. System/tool/assistant blocks pass unchanged |
 | **Local Access** (approved folders, PDFs, OCR, Voice, Calendar/Reminders/Contacts) | **Settings → Local Access** | **Not available to `CloakDoor`** (Local AI Chat only) | **Not available to `CloakDoor`** (zero code path outside Local AI Chat) |
@@ -146,7 +146,7 @@ When an app sends a model ID to `CloakDoor`, Cloak resolves it in strict order:
 | **SSE streaming (`stream: true`)** | Accepted on `/v1/messages` and `/v1/chat/completions`. **Buffered SSE:** Cloak waits for the full completion so reversible alias restoration and `SpendLedger` settlement complete atomically, then returns a valid Anthropic SSE sequence (`message_start` → `content_block_*` → `message_delta` → `message_stop`) or OpenAI SSE chunk + `[DONE]` |
 | **Activity log retention** | Latest 20 requests kept **in memory only** (`Original` vs. `Sent` user text + **What Cloak sent** cloud receipts); never written to disk |
 
-## 8. Bundled `cloak` CLI Install & Verification (`curl` + Secret Tripwire)
+## 8. Bundled `cloak` CLI Install & Verification (`curl` + Private Data Mask)
 
 ### Put the bundled `cloak` CLI on your `PATH`
 
@@ -203,9 +203,9 @@ curl -fsS http://127.0.0.1:8742/v1/chat/completions \
   }'
 ```
 
-### Test the Secret Tripwire with a fake token
+### Test Private Data Mask with a fake token
 
-Send an obviously synthetic private key block to confirm Privacy Shield blocks it pre-send (you should see `HTTP 400` with `secret_blocked`, or the interactive **Privacy Tripwire HUD** on cloud rails, plus an entry in **Settings → Connected Apps → Recent Activity**):
+Send an obviously synthetic private key block to confirm Private Data Mask blocks it pre-send (you should see `HTTP 400` with `secret_blocked`, or the interactive **Private Data Mask** alert on cloud rails, plus an entry in **Settings → Connected Apps → Recent Activity**):
 
 ```bash
 curl -i http://127.0.0.1:8742/v1/messages \

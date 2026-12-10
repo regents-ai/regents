@@ -118,7 +118,7 @@ defmodule Regents.Keyfleet.YukonSprint do
         - Skill file: #{yukon_url}
         - Full playbook: #{@origin}/docs/keyfleet/yukon
         - Hybrid Colab + Mac reference: #{@origin}/techtree/blog/uplift-factory-competitive-loops
-        - Cloak spend/thermal guardrails: route local Mac coding agents through CloakDoor (BASE_URL=http://127.0.0.1:8742) so daily caps, Secret Tripwire, and thermal gates stay enforced.
+        - Cloak spend/thermal guardrails: route local Mac coding agents through CloakDoor (BASE_URL=http://127.0.0.1:8742) so daily caps, Private Data Mask, and thermal gates stay enforced.
 
         Shared Dead-End Basin Ledger (native ActiveGraph):
         1. Before proposing edits, read existing dead ends with `keyfleet_workspace_graph` (`type: "dead_end"`). Never re-run a saturated basin unless you name a distinct physical or algorithmic falsifier.

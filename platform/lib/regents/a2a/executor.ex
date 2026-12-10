@@ -826,8 +826,8 @@ defmodule Regents.A2A.Executor do
        artifact_name: "cloak-cloakdoor-guide",
        summary:
          "CloakDoor exposes a local Anthropic (/v1/messages) and OpenAI (/v1/chat/completions) " <>
-           "gateway at http://127.0.0.1:8742 with fail-closed Secret Tripwire, reversible PII " <>
-           "masking, and Spend Guardrails.",
+           "gateway at http://127.0.0.1:8742 with fail-closed Private Data Mask (Rewrite + Rehydration " <>
+           "& credential catching) and Spend Guardrails.",
        data: %{
          endpoint: "http://127.0.0.1:8742",
          apis: ["/v1/messages", "/v1/chat/completions"],
@@ -840,7 +840,7 @@ defmodule Regents.A2A.Executor do
            "zkAPI Anon (local rewrite + Tor + one-time ETH keys)"
          ],
          protections: [
-           "Pre-send Secret Tripwire (hard-blocks keys, tokens, JWTs, .env secrets)",
+           "Private Data Mask (catches keys, tokens, JWTs, .env secrets pre-send; Rewrite + Rehydration for personal details)",
            "Reversible in-memory PII alias masking & optional NewmeanPII",
            "Enforced 3-tier Security Profiles (Local Mac only, zkAPI only, Cloud allowed)",
            "Daily & monthly fail-closed Spend Guardrails"

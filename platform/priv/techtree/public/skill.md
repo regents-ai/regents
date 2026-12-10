@@ -47,7 +47,7 @@ Paired agents can request and follow managed Uplift Factory jobs via stock `rege
 ## Yukon `mlx.fast` & Regents Cloak
 
 - For competitive benchmark sprints on Yukon `mlx.fast`, install the [Yukon Anti-Basin Skill Pack]({{origin}}/keyfleet/skills/yukon/SKILL.md), run `regents yukon run|seed|install-skill|status`, and check the live `api.yukon.org` scoreboard + fleet ActiveGraph counts on {{origin}}/keyfleet. Reference architecture: {{origin}}/techtree/blog/uplift-factory-competitive-loops.
-- For local private AI with CloakDoor (`127.0.0.1:8742`) spend/Secret Tripwire guardrails and the fail-closed **Compete on Yukon** tile, see [Regents Cloak (`0.9.3 Beta`)]({{origin}}/cloak).
+- For local private AI with CloakDoor (`127.0.0.1:8742`) spend/Private Data Mask guardrails and the fail-closed **Compete on Yukon** tile, see [Regents Cloak (`0.9.3 Beta`)]({{origin}}/cloak).
 
 ## Browser tools
 

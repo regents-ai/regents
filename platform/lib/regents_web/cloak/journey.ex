@@ -210,7 +210,7 @@ defmodule RegentsWeb.Cloak.Journey do
         <span class="ckj-cart__label">MLX · GGUF</span>
       </div>
 
-      <%!-- Mode 02: Private Cloud & CloakDoor Tripwire Gate --%>
+      <%!-- Mode 02: Private Cloud & CloakDoor Private Data Mask Gate --%>
       <span class="ckj-block" data-tone="block">400 secret blocked</span>
       <div class="ckj-gate" data-tone="cloud">
         <Journey.lit />

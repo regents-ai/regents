@@ -42,7 +42,7 @@ defmodule RegentsWeb.Cloak do
       step: "02",
       title: "Intercept",
       detail:
-        "Trigger a synthetic Stripe/AWS credential leak and watch Cloak hard-block it pre-send with the Privacy Tripwire HUD.",
+        "Trigger a synthetic Stripe/AWS credential leak and watch Cloak hard-block it pre-send with the Private Data Mask alert.",
       code: "400 secret_blocked · 0 bytes sent"
     },
     %{
@@ -215,9 +215,9 @@ defmodule RegentsWeb.Cloak do
   @boundaries [
     %{
       icon: "tee",
-      title: "Universal Privacy Shield",
+      title: "Private Data Mask",
       detail:
-        "Pre-send secret tripwire + reversible aliases + opt-in fail-closed NewmeanPII (12.1 MB on-device) across Chat, CloakDoor, and Agent Box",
+        "Pre-send credential catching + Rewrite + Rehydration placeholders + opt-in fail-closed NewmeanPII (12.1 MB on-device) across Chat, CloakDoor, and Agent Box",
       status: "Fail-closed"
     },
     %{
@@ -359,7 +359,7 @@ defmodule RegentsWeb.Cloak do
     "Localhost-only http://127.0.0.1:8742 with per-app bearer keys, 1-click Test Connection, and setup presets for Claude Code, Codex, Grok Build, OpenCode, and Goose",
     "Speaks both Anthropic Messages (/v1/messages, streaming, tools, Claude aliases) and OpenAI (/v1/chat/completions, /v1/models)",
     "Routes across all 5 rails—Local ($0), NEAR TEE, Venice (Base USDC), Boundless (Tempo USDC.e), and zkAPI Anon—with opt-in Smart Private Cloud failover",
-    "Universal Privacy Shield: pre-send Secret Tripwire, reversible alias masking, and opt-in fail-closed Neural PII (NewmeanPII) with explicit Degraded (regex-only) mode",
+    "Private Data Mask: pre-send credential catching, Rewrite + Rehydration placeholder masking, and opt-in fail-closed Neural PII (NewmeanPII) with explicit Degraded (regex-only) mode",
     "Fail-closed Spend Guardrails: per-request, daily & monthly USD caps plus corrupt-ledger quarantine (503 spend_ledger_corrupted, never resets allowance)",
     "Built-in Pi coding agent inside an ephemeral, NIC-less Linux microVM (no Local Access or macOS files), native cloak CLI, Trust & Proofs receipts, and progressive Offline Data packs"
   ]
@@ -452,7 +452,7 @@ defmodule RegentsWeb.Cloak do
       "Run Cloak's Pi coding agent inside a throwaway Linux microVM with no Mac file access, or connect Claude Code, Codex, Grok Build, OpenCode, Goose, Hermes, Cline, Aider, and any OpenAI/Anthropic SDK through CloakDoor at http://127.0.0.1:8742 across all 5 rails.",
     bullets: [
       "Anthropic & OpenAI parity: serves /v1/messages (streaming, tool calling, Claude aliases) and /v1/chat/completions across Local ($0), NEAR TEE, Venice (Base USDC), Boundless (Tempo USDC.e), and zkAPI Anon.",
-      "Universal Privacy Shield & Spend Guardrails: pre-send Secret Tripwire, reversible alias masking, opt-in fail-closed Neural PII (NewmeanPII) with explicit Degraded (regex-only) opt-in, plus per-request/daily USD caps and corrupt-ledger quarantine.",
+      "Private Data Mask & Spend Guardrails: pre-send credential catching, Rewrite + Rehydration placeholder masking, opt-in fail-closed Neural PII (NewmeanPII) with explicit Degraded (regex-only) opt-in, plus per-request/daily USD caps and corrupt-ledger quarantine.",
       "Isolated VM + Tor egress: built-in Pi shell and file tools stay inside an ephemeral arm64 Linux microVM (never touching macOS or Local Access); agent web calls route over Tor and user prompts paraphrase locally."
     ],
     docs_label: "Read the docs",
@@ -592,9 +592,9 @@ defmodule RegentsWeb.Cloak do
     },
     %{
       id: "privacy-boundaries",
-      summary: "Privacy boundaries: Local Rewriter, Universal Privacy Shield, and Local Access",
+      summary: "Privacy boundaries: Local Rewriter, Private Data Mask, and Local Access",
       body:
-        "Each protection layer has a strict scope: 1) Local Rewriter (Qwen 3.5 9B) paraphrases user writing style only and preserves identifiers, names, paths, URLs, and code verbatim (fails closed on error). 2) Universal Privacy Shield runs across all 4 Chat cloud rails, CloakDoor, and the Guest Agent Box: a pre-send Secret Tripwire hard-blocks PEM keys, API tokens, JWTs, wallet keys, and .env secrets, reversible in-memory aliases mask deterministic patterns and Project/Private Terms, and opt-in on-device Neural PII (NewmeanPII, 12.1 MB, SHA-256 verified) fails closed by default (503 neural_pii_unavailable) unless you explicitly select Degraded (regex-only) in Settings → Connected Apps → Privacy Shield (responses include header X-Cloak-Privacy-Mode: degraded-regex-only). Aliases restore only in reply prose, never in tool-call arguments. 3) Local Access (Saved Project Profile folders, PDFs, OCR, Local Voice, memory, Calendar/Reminders/Contacts) is strictly Local Mode only with zero code path into cloud modes, the Pi VM, or Connected Apps."
+        "Each protection layer has a strict scope: 1) Local Rewriter (Qwen 3.5 9B) paraphrases user writing style only and preserves identifiers, names, paths, URLs, and code verbatim (fails closed on error). 2) Private Data Mask (Universal Privacy Shield) runs across all 4 Chat cloud rails, CloakDoor, and the Guest Agent Box (and can be toggled off anytime): pre-send credential checks catch PEM keys, API tokens, JWTs, wallet keys, and .env secrets before upload (never rehydrated), while Rewrite + Rehydration masks emails, paths, wallets, and Project/Private Terms into temporary in-memory placeholders before cloud upload and rehydrates them locally in reply prose (never in tool-call arguments). Opt-in on-device Neural PII (NewmeanPII, 12.1 MB, SHA-256 verified) fails closed by default (503 neural_pii_unavailable) unless you explicitly select Degraded (regex-only) in Settings → Connected Apps → Cloak Firewall (responses include header X-Cloak-Privacy-Mode: degraded-regex-only). 3) Local Access (Saved Project Profile folders, PDFs, OCR, Local Voice, memory, Calendar/Reminders/Contacts) is strictly Local Mode only with zero code path into cloud modes, the Pi VM, or Connected Apps."
     },
     %{
       id: "requirements-and-install",
@@ -1187,7 +1187,7 @@ defmodule RegentsWeb.Cloak do
       about: [
         "#{facts(rel)}. #{@subtitle}",
         "Latest published release: #{rel.tag} (#{rel.dmg_filename}, SHA-256 #{rel.dmg_sha256}, pinned at #{rel.sums_url}).",
-        "Privacy boundaries are kept strictly separate: Local Rewriter paraphrases user writing style only, Universal Privacy Shield runs a pre-send secret tripwire + reversible alias masking + opt-in fail-closed NewmeanPII (12.1 MB on-device; explicit degraded-regex-only opt-in) across Chat, CloakDoor, and Agent Box, and Local Access is strictly Local Mode only."
+        "Privacy boundaries are kept strictly separate: Local Rewriter paraphrases user writing style only, Private Data Mask runs pre-send credential catching + Rewrite + Rehydration placeholder masking + opt-in fail-closed NewmeanPII (12.1 MB on-device; explicit degraded-regex-only opt-in) across Chat, CloakDoor, and Agent Box, and Local Access is strictly Local Mode only."
       ],
       audience: [
         "Mac users who want fast offline Local AI (Qwen 3.5 4B, Inkling 2 Mini, Qwen 3.8 27B, Qwen 3.8 Flash Next) or loopback local server discovery with Saved Project Profiles, Local Voice, and offline Local Access that never touches a cloud provider.",

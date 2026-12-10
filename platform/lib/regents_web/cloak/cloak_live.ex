@@ -438,8 +438,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
                 <span class="cloak-app-row__right">Claude Code, Codex, Grok Build, OpenCode + any SDK</span>
               </div>
               <div class="cloak-app-row">
-                <span class="cloak-app-row__left">Universal Privacy Shield</span>
-                <span class="cloak-app-row__right">Tripwire + opt-in fail-closed Neural PII</span>
+                <span class="cloak-app-row__left">Private Data Mask</span>
+                <span class="cloak-app-row__right">Rewrite + Rehydration + opt-in fail-closed Neural PII</span>
               </div>
               <div class="cloak-app-row">
                 <span class="cloak-app-row__left">Spend Guardrails &amp; 5 rails</span>

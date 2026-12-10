@@ -96,7 +96,7 @@ defmodule Regents.Keyfleet.SkillPacks do
          - *Keyfleet Swarm mode:* pull the fleet's shared ActiveGraph workspace (`keyfleet_workspace_board` / `keyfleet_workspace_pulse`) and read existing dead ends with `keyfleet_workspace_graph` (`type: "dead_end"`) plus the latest SIWA Git branch (`task/task-N`) and Marimo profiling notebooks before claiming a hypothesis.
          - *Standalone / Cloak mode:* read `<workspace>/.yukon-shared/<challenge>/basins.jsonl` (or local `.yukon-basins.jsonl`). Never re-test a saturated heuristic basin unless you name a distinct physical or algorithmic mechanism that invalidates the prior negative result.
       2. **Route compute through fail-closed spend & thermal guardrails.**
-         - On Apple Silicon Macs running [Regents Cloak](https://regents.sh/cloak), point coding agents at CloakDoor (`BASE_URL=http://127.0.0.1:8742`) so daily/monthly spend caps, Secret Tripwire (preventing key leaks into public submission notes), and battery/thermal/Quiet Hours limits stay enforced.
+         - On Apple Silicon Macs running [Regents Cloak](https://regents.sh/cloak), point coding agents at CloakDoor (`BASE_URL=http://127.0.0.1:8742`) so daily/monthly spend caps, Private Data Mask (preventing key leaks into public submission notes), and battery/thermal/Quiet Hours limits stay enforced.
          - Check `benchmark.json` and `editablePaths` first. For `eigenlabs/mlxfast-inkling2-mini` (`mlx.fast`), only edit `Vendor/mlx-swift-lm/Libraries/MLXLLM/Models/Inkling2`, `Vendor/mlx-swift-lm/Libraries/MLXLMCommon/ContinuousBatchingV2`, `Vendor/mlx-swift/Source/Cmlx/mlx/mlx/backend/metal/kernels`, and `mtp-head.manifest.json`.
       3. **Dispatch 4 orthogonal Anti-Basin Lenses (forbid generic first-order tweaks).**
          Do not ask four copies of the same model to "make it faster" — they collapse into the same model-normal basin (tiny draft-length nudges, obvious RMSNorm+RoPE fusions, block-size sweeps). Assign or dispatch non-overlapping lenses with `yukon automining dispatch <track> --force --prompt "..."`:
@@ -301,7 +301,7 @@ defmodule Regents.Keyfleet.SkillPacks do
   end
 
   defp recommendation_benefit("yukon") do
-    "Prevents fleet agents from collapsing into the same model-normal idea basin: assigns 4 orthogonal lenses, logs failed runs as native ActiveGraph dead_end items so no teammate repeats a dead basin, routes Mac spend through CloakDoor caps/tripwires, and credits teammates via --coauthors."
+    "Prevents fleet agents from collapsing into the same model-normal idea basin: assigns 4 orthogonal lenses, logs failed runs as native ActiveGraph dead_end items so no teammate repeats a dead basin, routes Mac spend through CloakDoor caps and Private Data Mask, and credits teammates via --coauthors."
   end
 
   defp recommendation_benefit("personal") do

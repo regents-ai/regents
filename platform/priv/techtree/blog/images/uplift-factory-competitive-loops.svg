@@ -21,7 +21,7 @@
   <text x="608" y="302" fill="#2FA866" font-family="monospace" font-size="18" letter-spacing="2">02 · CLOAK APPLE SILICON</text>
   <text x="608" y="344" fill="#E4EEE6" font-family="sans-serif" font-size="22" font-weight="600">Local Hardware &amp; Spend</text>
   <text x="608" y="384" fill="#8FA595" font-family="sans-serif" font-size="18">• CloakDoor 127.0.0.1:8742 caps</text>
-  <text x="608" y="418" fill="#8FA595" font-family="sans-serif" font-size="18">• Secret Tripwire pre-publish</text>
+  <text x="608" y="418" fill="#8FA595" font-family="sans-serif" font-size="18">• Private Data Mask pre-publish</text>
   <text x="608" y="452" fill="#8FA595" font-family="sans-serif" font-size="18">• Swift / Metal kernel profiling</text>
   <text x="608" y="486" fill="#8FA595" font-family="sans-serif" font-size="18">• Paired cool + quiescence gates</text>
   <rect x="608" y="514" width="384" height="36" rx="6" fill="#1E2F25"/>

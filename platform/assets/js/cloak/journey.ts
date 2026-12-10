@@ -100,7 +100,7 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
     if (toGate) tl.add(toGate, {draw: ["0 0", "0 1"], duration: l * 0.12, ease: EASE_IN_OUT}, c2.start + l * 0.03)
     const gateHit = sendComet(tl, cometOf(pic, "to-gate"), c2.start + l * 0.05, l * 0.14, l * 0.06)
 
-    // Privacy Tripwire catches synthetic leaked secret pre-send, then clears 3 guard pips.
+    // Private Data Mask catches synthetic leaked secret pre-send, then clears 3 guard pips.
     tl.add(blockBadge, {opacity: [0, 1], y: [6, 0], duration: l * 0.1, ease: EASE_OUT}, gateHit)
     all(gate, ".ckj-pip__on").forEach((pip, i) => {
       tl.add(pip, {opacity: [0, 1], scale: [0.92, 1], duration: l * 0.08, ease: EASE_OUT}, gateHit + i * l * 0.035)
