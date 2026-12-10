@@ -326,19 +326,24 @@
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
 }
 
 .cloak-hero__platform {
   appearance: none;
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 32px;
-  block-size: 32px;
+  inline-size: 44px;
+  block-size: 44px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  min-height: 44px;
+  aspect-ratio: 1;
   padding: 0;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-fg) 3.5%, transparent);
   color: var(--color-fg-muted);
   font: inherit;
@@ -355,8 +360,8 @@
 }
 
 .cloak-hero__platform svg {
-  inline-size: 16px;
-  block-size: 16px;
+  inline-size: 22px;
+  block-size: 22px;
   display: block;
 }
 
