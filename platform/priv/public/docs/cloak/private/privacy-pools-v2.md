@@ -45,7 +45,7 @@ Cloak adds heavy defense-in-depth protections around 0xbow's core contracts:
 
 1. Set **Security Profile** to **`All modes`** and enable **Tor** for private RPC isolation.
 2. Open **Private (`⌘⌥5`) → Privacy Pools v2** and review + accept **Beta Terms** (and let Cloak verify + install the `91 MB` `anon_funds_ppv2` pack on first enable).
-3. Select network (**Base Mainnet**, **Ethereum**, or **Sepolia** testnet to practice first) and pick a **clean round deposit amount** (`100 USDC`, `0.1 ETH`, etc.).
+3. Select network (**Base Mainnet**, **Ethereum**, or **Sepolia** testnet to practice first) and pick a **clean round deposit amount** (`100 USDC`, `0.1 ETH`, etc.). When depositing from Work or Cloud wallets, always complete **both steps** (**Step 1 of 2: Public transfer** to staging → **Step 2 of 2: Shield into pool**, required for privacy) before treating funds as shielded.
 4. **Wait for ASP inclusion & healthy crowd activity** (`15+` deposits, `24h+` suggested before exiting back out).
 5. Use **Withdraw → Cloud AI / Work Funding** (or **Private Send**) to deliver unwrapped `USDC` or `ETH` straight into a brand-new isolated wallet for Venice, Surplus, OpenGradient, zkAPI, or Taskmarket Requester.
 

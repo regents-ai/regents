@@ -587,13 +587,20 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert body["private_write_available"] == true
     end
 
-    test "GET /changelog/cloak serves Mac 0.9.6 Beta (594), Mac 0.9.5 Beta (584), Windows 0.9.4 Beta, Linux 0.9.4 Beta, Mac 0.9.4 Beta (570), Linux 0.9.1 Beta, Windows 0.9.1 Beta, Mac 0.9.3 Beta (553), Mac 0.9.2 Beta (548), Mac 0.9.1 Beta (535), Mac 0.9.0 Beta (517), Mac 0.8.0 Beta (502), Windows 0.7.3 Beta 1, and Mac 0.7.2 Beta (451) in HTML and Markdown" do
+    test "GET /changelog/cloak serves Desktop 0.10.4 Beta (710) through 0.10.0 Beta (636) and legacy 0.9.x/0.8.x/0.7.x releases in HTML and Markdown" do
       html_conn =
         conn(:get, "/changelog/cloak")
         |> put_req_header("accept", "text/html")
         |> Endpoint.call(Endpoint.init([]))
 
       assert html_conn.status == 200
+      assert html_conn.resp_body =~ "Desktop 0.10.4 Beta (710)"
+      assert html_conn.resp_body =~ "Desktop 0.10.3 Beta (683)"
+      assert html_conn.resp_body =~ "Desktop 0.10.2 Beta (678)"
+      assert html_conn.resp_body =~ "Mac 0.10.1 Beta (660)"
+      assert html_conn.resp_body =~ "Mac 0.10.0 Beta (636)"
+      assert html_conn.resp_body =~ "Qwen4-35B-A3B"
+      assert html_conn.resp_body =~ "Private Data Mask"
       assert html_conn.resp_body =~ "Mac 0.9.6 Beta (594)"
       assert html_conn.resp_body =~ "Mac 0.9.5 Beta (584)"
       assert html_conn.resp_body =~ "Windows 0.9.4 Beta"
@@ -616,6 +623,11 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert md_conn.status == 200
+      assert md_conn.resp_body =~ "Desktop 0.10.4 Beta (710)"
+      assert md_conn.resp_body =~ "Desktop 0.10.3 Beta (683)"
+      assert md_conn.resp_body =~ "Desktop 0.10.2 Beta (678)"
+      assert md_conn.resp_body =~ "Mac 0.10.1 Beta (660)"
+      assert md_conn.resp_body =~ "Mac 0.10.0 Beta (636)"
       assert md_conn.resp_body =~ "Mac 0.9.6 Beta (594)"
       assert md_conn.resp_body =~ "Mac 0.9.5 Beta (584)"
       assert md_conn.resp_body =~ "Windows 0.9.4 Beta"

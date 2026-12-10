@@ -6,7 +6,7 @@ Every privacy feature inside Cloak is only as trustworthy as the master switchbo
 
 ## 1. The Three Master Security Profiles
 
-Switch profiles anytime from the **left-rail Security Pill**, the **menu bar / tray popover**, or **Settings → General → Allowed connections**:
+Switch profiles anytime from the clickable labeled **left-rail Security Pill** (`● Local` / `● Anon` / `● All`), the **menu bar / tray popover**, or **Settings → General → Allowed connections**:
 
 | Profile (`SecurityProfile`) | What is permitted | What is hard-blocked (`Supervisor` + `CloakDoor`) |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ Every desktop platform enforces strict containment tailored cleanly to its kerne
 - **`vsock`-Only Egress (`cloak-sender`, `cloak-pay`, Guest `Pi`):** All outbound network bytes travel strictly over `vsock:9050` into Cloak's host Tor socket. Guest workspace memory wipes on exit/restart, and shell/file tools inside the guest `Pi` box never touch macOS files or **Local Access**.
 - **`1 GiB` Guest LUKS2 Payment Disk (`pay/disk.img`):** Holds Ethereum Mainnet `ETH` wallet + `zkAPI` deposits under an unprivileged guest `cloak-pay` user.
 
-> **Windows Note:** **Windows 10/11 (x64)** uses Windows **Job Objects** + restricted worker separation for local `llama.cpp` inference and `cloak-door`, seals keys inside **Windows DPAPI**, and provides **Hyper-V `amd64` Sealed VM** isolation on Windows editions with Hyper-V enabled—routing guest egress strictly into the host's bundled `tor` proxy.
+> **Windows Note:** **Windows 10/11 (x64)** uses Windows **Job Objects** + restricted worker separation for local `llama.cpp` inference and `cloak-door`, seals keys inside **Windows DPAPI**, and provides the dedicated **Windows Sealed VM panel** for **Hyper-V `amd64` Sealed VM** isolation on Windows editions with Hyper-V enabled—routing guest egress strictly into the host's bundled `tor` proxy.
 
 > **Linux Note:** **Linux (`x64` & `ARM64`)** wraps spawned local workers and tools cleanly with **`bubblewrap` (`bwrap`) + Landlock LSM** filesystem sandboxing (preventing Ubuntu 24.04 unprivileged userns footguns cleanly via packaged AppArmor helpers and non-HTTP IPC), protects secrets inside **Freedesktop Secret Service (`oo7` / GNOME Keyring / KWallet)**, and ships a hardened **Firecracker/KVM sealed microVM** execution path where `/dev/kvm` is available.
 

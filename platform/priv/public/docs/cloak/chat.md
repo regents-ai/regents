@@ -20,7 +20,7 @@ Open the **Local** mode picker to choose any downloaded MLX or `llama.cpp` GGUF 
 
 ### 2. Two-Part Cloud Provider + Model Selector
 Switch to a **Cloud AI** mode to choose:
-1. **Left pill — Provider:** Choose **Anon Inference (`zkAPI`)**, **NEAR AI**, **Boundless**, **Venice**, **Surplus**, **Orbio** (`Incognito` vs `Gateway`), **OpenGradient** (`OHTTP` vs `$OPG x402`), **Chutes** (macOS/Linux), **Prime Intellect**, **OpenRouter**, **Engy**, **DeepInfra**, or **AkashML** (each clearly showing TEE / ZDR / Tor / retention posture).
+1. **Left pill — Provider:** Choose **Anon Inference (`zkAPI`)** (circle-framed Ethereum mark), **NEAR AI**, **Boundless**, **Venice**, **Surplus**, **Orbio** (`Incognito` vs `Gateway`), **OpenGradient** (`OHTTP` vs `$OPG x402`), **Chutes** (macOS/Linux), **Prime Intellect**, **OpenRouter**, **Engy**, **DeepInfra**, or **AkashML**—rendered with real company marks (`ProviderMarks` / `ProviderLogos`) and clear TEE / ZDR / Tor / retention posture.
 2. **Right pill — Model:** Pick from the provider's live `/v1/models` catalog (or signed overlay) with context length, reasoning/tool tags, and per-million-token pricing shown upfront.
 
 If your active **Security Profile** is **`Local only`**, cloud providers show as locked with a clear explanation; under **`Anon only`**, only **`Local`** and **`Anon Inference (zkAPI)`** are unlocked.

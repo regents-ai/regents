@@ -2980,16 +2980,81 @@
           "id": "desktop-0-10-4",
           "date": "2026-12-10",
           "version": "Desktop 0.10.4 Beta (710)",
-          "title": "20 Rex-style Settings upgrades, 4-column Cloud Providers gallery, Secrets & SSH Broker (op-broker), Private Funds guardrails & Taskmarket Margin Guard",
-          "summary": "Published Regents Cloak 0.10.4 Beta across macOS (0.10.4-710, commit f94260c5), Windows 11 (windows-0.10.4-beta.1), and Linux x64/ARM64 (linux-0.10.4-beta.1), adding 20 Rex-inspired Settings and theming upgrades, a 4-column Cloud Providers gallery with multi-type notch filters across all 13 providers, native Secrets & SSH Broker (nearai/op-broker MIT) with Touch ID/Windows Hello/Polkit approval, Best Local Models hardware-matched onboarding, Private Funds anti-footgun guardrails (SM-1 through SM-7, 43 TLA+ models / 199 configs), and Taskmarket Wave 1 Margin Guard with a 3-layer Disclosure Firewall.",
+          "title": "20 Rex-style Settings upgrades, 4-column Cloud Providers gallery, Secrets & SSH Broker (op-broker), Qwen4-35B-A3B, Private Data Mask, Taskmarket Mainnet & Private Funds guardrails",
+          "summary": "Published Regents Cloak 0.10.4 Beta across macOS (0.10.4-710, commit f94260c5), Windows 11 (windows-0.10.4-beta.1), and Linux x64/ARM64 (linux-0.10.4-beta.1), adding 20 Rex-inspired Settings and theming upgrades, a 4-column Cloud Providers gallery with multi-type notch filters across all 13 providers, native Secrets & SSH Broker (nearai/op-broker MIT) with Touch ID/Windows Hello/Polkit approval, Qwen4-35B-A3B Everyday model + Best Local Models onboarding, unified Connected Apps containers with live-only grant badges and Rex-style menu bar/tray, Private Data Mask rename, Taskmarket Base Mainnet default with First-Time Tour + offline combined 4-policy ToS + Margin Guard + Disclosure Firewall, and Private Funds anti-footgun guardrails (SM-1 through SM-7, 43 TLA+ models / 199 configs).",
           "improvements": [
-            "Redesigned Settings with 20 Rex-style upgrades (Search Settings, back/forward history, visual color-scheme and Classic/Glass pickers, Light/Dark theme galleries + Ghostty/iTerm2 import, Shortcuts editor, Notifications, live inline Updates in General, Dock/Menu-Bar icon visibility, Remote Hosts, and Feedback modal) plus a responsive 4-column Cloud Providers gallery with multi-type filter badges (Private Cloud, ZK, Direct, Gateway) and a 2-part Chat Provider + Model picker.",
+            "Redesigned Settings with 20 Rex-style upgrades (Search Settings, back/forward history, visual color-scheme and Classic/Glass pickers, Light/Dark theme galleries + Ghostty/iTerm2 import, Shortcuts editor, Notifications, live inline Updates in General, Dock/Menu-Bar icon visibility, Remote Hosts, and Feedback modal), a responsive 4-column Cloud Providers gallery with multi-type filter badges (Private Cloud, ZK, Direct, Gateway), a 2-part Chat Provider + Model picker, and unified Private Funds Wallet naming.",
             "Added native Secrets & SSH Broker (built on nearai/op-broker, MIT) across macOS (Touch ID), Windows (Windows Hello), and Linux (SO_PEERCRED + Polkit/PAM) for 1Password secrets (op-remote), Git commit signing (git-ssh-sign), OpenSSH 8.9+ hostbound timed SSH approvals, and hardened reverse SSH tunnels to cloud VMs.",
-            "Shipped Private Funds anti-footgun guardrails (SM-1 through SM-7) backed by 43 TLA+ formal models (199 configs), Taskmarket Wave 1 Margin Guard and 3-layer Disclosure Firewall, Best Local Models onboarding, and updated 0.10.4 documentation covering all 38 pages."
+            "Added Qwen4-35B-A3B Everyday local model, Best Local Models hardware-matched onboarding, inline Start/Stop Tor controls, update/refresh spinners with NEW badges, unified Connected Apps containers with automatic non-polluting health checks and live-only grant badges, Rex-style menu bar/tray panel, and renamed Secret Tripwire to Private Data Mask.",
+            "Upgraded Taskmarket to Base Mainnet (8453) default with a Settings toggle for Base Sepolia (84532) testing, a single-modal First-Time Setup Tour, an offline-cached combined 4-policy SHA-256 Legal ToS reader, harness-agnostic local/cloud agent MCP bridge (13 cloak_tm_* tools) with default harness launcher and submission quarantine, Wave 1 Margin Guard, 3-layer Disclosure Firewall, and gasless Tor Work-to-Private Funds deposit flow.",
+            "Shipped Private Funds anti-footgun guardrails (SM-1 through SM-7) backed by 43 TLA+ formal models (199 configs) + 13 Lean 4 CloakPPv2 theorems + 6 Z3 checks, and updated the full 0.10.4 documentation site across all 38 pages."
           ],
           "fixes": [
-            "Resolved all 23 /break-ui Cloud Providers gallery, accessibility, formatting, and responsive layout stress cases, plus offline Surplus wallet create/import, diverse Chat Suggestions, and hover Local model Download controls with free-disk readouts.",
-            "Fixed Windows/Linux Welcome Tour, download progress, and Secrets & SSH Broker parity alongside Privacy Pools v2 cluster hardening, Orbio Suite, OpenGradient dual-track OHTTP/x402, and Hermes 1.0 Phases 1-2."
+            "Resolved all 23 /break-ui Cloud Providers gallery, accessibility, formatting, and responsive layout stress cases, plus offline Surplus wallet create/import, diverse Chat Suggestions, hover Local model Download controls with free-disk readouts, click-to-focus API key fields, and narrow/pop-out Chat header fixes.",
+            "Fixed Orbio sealed PKCE and Direct vs. Tor OAuth transport handling, Windows/Linux Welcome Tour, paused parallel download progress, model picker typography, and Secrets & SSH Broker cross-platform parity."
+          ]
+        },
+        {
+          "id": "desktop-0-10-3",
+          "date": "2026-12-09",
+          "version": "Desktop 0.10.3 Beta (683)",
+          "title": "Real Cloud provider marks, zkAPI ETH circle mark, clickable Security Profile rail pill, macOS 26 chrome polish & Windows Sealed VM panel restoration",
+          "summary": "Published Regents Cloak 0.10.3 Beta across macOS (0.10.3-683, commit 5c479cdf), Windows 11 (windows-0.10.3-beta.1, commit 318d8965), and Linux x64/ARM64 (linux-0.10.3-beta.1, commit e6ad4547), replacing placeholder icons with real Cloud provider marks and a circle-framed ETH mark for Anon Inference (zkAPI), adding a clickable labeled Security Profile pill in the left rail, polishing macOS 26 toolbar bezels and Tor sigil glass, and restoring the Windows Sealed VM panel.",
+          "improvements": [
+            "Replaced placeholder SF Symbols across macOS Chat pickers, empty states, toolbars, and Cloud activity rows with real company marks (ProviderMarks, synced with Windows/Linux ProviderLogos.tsx) and rendered Anon Inference (zkAPI) with a circle-framed Ethereum mark.",
+            "Replaced the unlabeled Security Profile dot above Settings in the left rail with a clickable labeled pill (Local / Anon / All) and shipped aligned Windows 11 and Linux 0.10.3 Beta installers."
+          ],
+          "fixes": [
+            "Reverted the sidebar Chat button in Settings, moved .buttonStyle(.cloakPush) off NavigationSplitView onto tab content panes so macOS 26 toolbar controls never inherit double rectangular bezels, and hid the mismatched Liquid Glass toolbar capsule around the Settings Tor/network traffic pill.",
+            "Restored the Windows Sealed VM panel, bound Local form labels for accessibility, derived Hash on HardwareTransport, cleared Linux Tauri dead_code lints, and hardened Windows Server 2022 QA automation."
+          ]
+        },
+        {
+          "id": "desktop-0-10-2",
+          "date": "2026-12-09",
+          "version": "Desktop 0.10.2 Beta (678)",
+          "title": "Cross-OS 0.10.2 parity, Cloud-mode blue update badge, ML-DSA-65 verification, State-Machine Audit Waves 1-4 (41 TLA+ models), Taskmarket MCP/Companion API & Privacy Pools Tor rotation",
+          "summary": "Published Regents Cloak 0.10.2 Beta across macOS (0.10.2-678, commit 7cbfc3de), Windows 11, and Linux x64/ARM64 (linux-0.10.2-beta.1), adding a Cloud-mode blue update dot in the menu bar popover, SparklePQVerifier FIPS 204 ML-DSA-65 release verification, 8 new formal TLA+ models from State-Machine Audit Waves 1-4 (41 models / 190 configs), end-to-end Taskmarket MCP tools and Mobile Companion API, unified Prime Agent auto-wiring, and automatic Privacy Pools v2 Tor-circuit rotation.",
+          "improvements": [
+            "Added a blue availability dot beside Updates in the macOS menu bar popover checked silently only in All modes (zero update traffic under Local only or Anon only), added the ? local rewriter tooltip with model name and disk size in Cloud AI overview, and integrated SparklePQVerifier FIPS 204 ML-DSA-65 verification.",
+            "Merged State-Machine Audit Waves 1-4 adding 8 new Everystate TLA+ models (41 total, 190 configs) and StateMachineAuditRegressionTests across spend guardrails, permissions, wallet sessions, model downloads, and Zcash/Privacy Pools reducers.",
+            "Shipped end-to-end Taskmarket MCP tools (cloak_tm_*), Mobile Companion Taskmarket API with P-256 approval signing, unified prime-agent auto-wiring with qualification tests, and Regents Account directory/inbox wire parity."
+          ],
+          "fixes": [
+            "Resolved all 20 Unsloth Local AI /break-ui layout and UX issues and cleared Windows/Linux CI clippy and AppArmor userns test failures.",
+            "Added automatic IsolateSOCKSAuth Tor-circuit rotation in PrivacyPoolsBroker when edge WAFs return HTML 403/429/503 on Tor exits (verified live over bundled Tor against Base Mainnet RPC, 0xbow ASP, and 0xbow Relayer v1.2.0)."
+          ]
+        },
+        {
+          "id": "mac-0-10-1",
+          "date": "2026-12-09",
+          "version": "Mac 0.10.1 Beta (660)",
+          "title": "Hermes Agent 1.0.0 Phases 1-2, Local AI Studio Milestones 0-3, in-process NetworkStatistics & Audit Waves 1-2 hardening",
+          "summary": "Published Regents Cloak 0.10.1 Beta for Mac (0.10.1-660, commit 33ef6ff3) shipping 1-click Hermes Agent 1.0.0 privacy wiring (Phases 1-2), Local AI Studio Milestones 0-3 with 5 Unsloth-surpassing local features, an in-process NetworkStatistics watcher replacing nettop, Audit Waves 1-2 hardening across all desktop and worker crates, and Privacy Pools v2 / Orbio / OpenGradient post-0.10.0 polish.",
+          "improvements": [
+            "Shipped 1-click Hermes Agent 1.0.0 privacy wiring across macOS, Windows, and Linux (session affinity preserving cache_control, cached-token receipts, scrubbed local-to-cloud bundle export, and permissioned Remote MCP bridge).",
+            "Shipped Local AI Studio Milestones 0-3 (bounded HTTP Range GGUF/MLX inspection, pinning, loopback smoke/extended evals, offline readiness, staged workspaces, and Mobile/Web/Taskmarket bridges) plus @skill/AGENTS.md grounding, lossless compaction planner, security-gated tool-call healing, Lean Local Mode, and scrubbed Data Recipes + Pareto GGUF ranking + MLX LoRA planner.",
+            "Replaced the macOS nettop subprocess with an in-process NetworkStatistics watcher and shipped Privacy Pools v2 bulk inbound/seed-restore note discovery (scanNotesForAccount), smallest-sufficient note selection, and orthogonal VerificationEvidence + Lean 4.36 / 0xbow compatibility study."
+          ],
+          "fixes": [
+            "Landed Audit Waves 1-2 high/medium hardening and spend-guard crash-recovery reopen & clock-rollback fixes across cloak-core, cloak-door, cloak-ffi, cloak-wallet, guest/sender, handoff, workers, macOS, Windows, and Linux.",
+            "Fixed Orbio Unix Tor & Windows sandbox/spend-cap/failover edges and OpenGradient Track 2 spend/x402, CLI-Auth loopback/CORS, macOS Tor/Keychain, and CloakDoor parity issues."
+          ]
+        },
+        {
+          "id": "mac-0-10-0",
+          "date": "2026-12-09",
+          "version": "Mac 0.10.0 Beta (636)",
+          "title": "Privacy Pools v2 cluster repair, Full Orbio Suite + notarized runtime pack, dual-track OpenGradient (OHTTP + $OPG x402), Taskmarket hardening & exact-target routing evidence",
+          "summary": "Published Regents Cloak 0.10.0 Beta for Mac (0.10.0-636, commit 7c0d3b51) completing a full Privacy Pools v2 cluster repair verified on a live Base mainnet Anvil fork, launching the Full Orbio Suite (orbio_incognito Apple-notarized on-demand runtime pack + 737-model Gateway) and pure-Rust dual-track OpenGradient (OHTTP + Base $OPG Permit2 x402), shipping Taskmarket and cross-OS security hardening, Cloud AI gallery and Welcome 3-step tours, exact-target capability evidence, and moving Singularity Layer (SGL Node) out to its own feature branch.",
+          "improvements": [
+            "Shipped Full Orbio Suite (OAuth 2.1 PKCE with single-authority serialized refresh, fail-closed Phala/NEAR/Orbio-Private attestation verification, sandboxed zero-network orbio_incognito Apple-notarized on-demand runtime pack, 737-model Gateway, and Tools & Infra).",
+            "Shipped pure-Rust dual-track OpenGradient (RFC 9180 HPKE / chunked-OHTTP-08 confidential inference and direct TEERegistry-pinned Base $OPG Permit2 x402 with local RSA-PSS verification and isolated WalletKind::OpenGradient).",
+            "Added Cloud AI gallery with real marks and external-link confirmation modals, 3-step Welcome tours, topbar Work navigation, exact-target TargetEvidence capability probes (Ollama / LM Studio / llama-server loopback reads), 7-variant RoutingOutcomeKind failover taxonomy, and non-transitive ApprovedDeviceScope + RFC 2104 HMAC-SHA256 verification on CloakMeshClient."
+          ],
+          "fixes": [
+            "Fixed all 15 audited Privacy Pools v2 bugs plus 7 live-protocol defects (spentNullifiers uint256 ABI decode, /withdrawal relay endpoint, PPRouter validation, spender-pinned ERC-20 approve, decryptNoteData, and TOCTOU-guarded dropped-tx reconciliation), proven end-to-end on a live Base mainnet Anvil fork (8453).",
+            "Landed Taskmarket and cross-OS critical security fixes (PEM/multiline seed scrubbing, fail-closed JSONC agent config backups, Permission Center gate on cloak_tm_stage_and_check, macOS Keychain wallet migration, .cloakvault Taskmarket inclusion, 402 asset-contract validation, and verify_prod_exclusion.py gating) and moved Singularity Layer (SGL Node) out of desktop builds to feat/sgl-network-node-macos."
           ]
         },
         {

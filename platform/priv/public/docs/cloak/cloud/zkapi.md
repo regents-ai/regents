@@ -19,7 +19,7 @@ Even when an API claims "no logs," traditional cloud billing ties every prompt t
 ## Step-by-Step Setup & Critical 30-Day Rule
 
 ### 1. Start Helpers & Fund Your zkAPI Wallet
-1. Ensure **Connections** is set to **`Anon only`** or **`All modes`**, accept the **Beta Wallet Terms**, and open **Cloud AI → Anon Inference (`zkAPI`)** (or `⌘4` in Chat).
+1. Ensure **Connections** is set to **`Anon only`** or **`All modes`**, accept the **Beta Wallet Terms**, and open **Cloud AI → Anon Inference (`zkAPI`)** (identified across Chat pickers and Cloud surfaces by its circle-framed Ethereum mark, or press `⌘4` in Chat).
 2. Click **Start Tor** (or run `cloak start`). Notice `zkAPI` requires Tor (`0.4.9.16`), the Sealed Linux MicroVM (`vsock`), and the **`Qwen 3.5 9B`** local prompt rewriter (`5.69 GB`) on 16 GB+ machines.
 3. Fund your local zkAPI Ethereum Mainnet wallet via **ETH Mainnet transfer**, **Card / Apple Pay**, or **Cross-Rail Bridge** (e.g., Base `USDC` → `zkAPI ETH`).
 4. Review the 30-second quote (including Mainnet gas fees), then click **Confirm Deposit**. Only **one deposit** can be active at a time (to add more ETH later, withdraw first and make a new deposit).

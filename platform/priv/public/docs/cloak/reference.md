@@ -36,7 +36,7 @@ Regents Cloak isolates heavy inference, hardware attestation, Tor networking, ZK
   - **macOS:** Ephemeral NIC-less `Virtualization.framework` `arm64` Linux microVM (`2048 MiB` boot demand-paged RAM reclaiming via `virtio-balloon` to `512 MiB` idle floor, zero virtual NICs, `vsock:9050` egress to host Tor, `1 GiB` LUKS2 `pay/disk.img`, embedded `Pi` sandbox over `vsock:8030`).
   - **Windows (`10/11 x64`):** Tauri v2 + Windows Job Objects + DPAPI + Hyper-V `amd64` Sealed VM isolation (where enabled).
   - **Linux (`x64` & `ARM64`):** `bubblewrap` (`bwrap`) + **Landlock LSM** worker sandboxing + Freedesktop Secret Service (`oo7`) + `systemd --user` expiry timers + Firecracker/KVM sealed microVM architecture.
-- **Slim App + Verified On-Demand Runtime Packs:** Heavy runtimes stay outside the slim Apple-notarized installer (`{{cloak_dmg_filename}}`, SHA-256-pinned): **`vmlx`**, **`linux-vm`**, and **`91 MB` `anon_funds_ppv2`** (`@0xbow/privacy-pools-v2-sdk@1.1.0`, `PROD_EXCLUSION_OK` keeps JS, Node, and ZK binaries cleanly out of `Cloak.app`).
+- **Slim App + Verified On-Demand Runtime Packs:** Heavy runtimes stay outside the slim Apple-notarized installer (`{{cloak_dmg_filename}}`, SHA-256-pinned): **`vmlx`**, **`linux_vm`**, **`91 MB` `anon_funds_ppv2`** (`@0xbow/privacy-pools-v2-sdk@1.1.0`, `PROD_EXCLUSION_OK` keeps JS, Node, and ZK binaries cleanly out of `Cloak.app`), and **`orbio_incognito`** (Apple-notarized sandboxed zero-network Orbio Incognito E2EE worker), plus optional **`anon_funds_zcash`** for Zcash Testnet Beta.
 
 ## Security Profiles (Master Switchboard)
 

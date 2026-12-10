@@ -1,6 +1,6 @@
 > **Updated for the latest release {{cloak_docs_release}}**
 
-In Cloak **0.10.4**, Settings (`⌘,` on macOS, `Ctrl+,` on Windows/Linux) uses a clean **Rex-style unified settings window** with back/forward navigation (`⌘[` / `⌘]`) and **ten focused General panes** plus quick jump links to Local Models, Cloud AI, Private Funds, and Connected Apps. You can customize everything from your App Icon style, Liquid Glass translucency, custom color themes, and global keyboard shortcuts to cryptographic hardware proofs, Cover Traffic, KV cache shredding, and redacted bug reports.
+In Cloak **0.10.4**, Settings (`⌘,` on macOS, `Ctrl+,` on Windows/Linux) uses a clean **Rex-style unified settings window** with **Search Settings**, back/forward navigation (`⌘[` / `⌘]`), and **ten focused General panes** plus quick jump links to Local Models, Cloud AI, Private Funds, and Connected Apps. You can customize everything from your App Icon style, Liquid Glass translucency, custom color themes, and global keyboard shortcuts to cryptographic hardware proofs, Cover Traffic, KV cache shredding, and redacted bug reports.
 
 > **How Settings connects Cloak's five pillars:** **Settings** is the control deck for the whole app: **General** anchors your **Allowed connections Security Profile**, **Firewall** presets, **Connections** (`CloakDoor`), **Voice**, and live **Updates** (with the optional menu bar **Blue Update Dot**); **Remote Hosts** bridges **Local AI** across LAN/SSH workstations and mobile companions; **Status & Proofs** inspects **Private Cloud AI** TLS/TEE proofs, **Private Payments** expiry alerts, and formal verification models; and **Developer** surfaces live `CloakDoor` diagnostics (`127.0.0.1:8742`).
 
@@ -34,7 +34,7 @@ Tailor window chrome, density, and navigation to how you work:
 - **Pane Style:** Adjust panel contrast and separation cleanly across narrow or full-screen layouts.
 
 ### 4. Themes
-Pick distinct curated **Light** and **Dark** theme palettes—allowing independent day/night aesthetics across Chat bubbles, code blocks, and sidebar accents while maintaining readable contrast.
+Pick distinct curated **Light** and **Dark** theme palettes—or import existing **Ghostty** and **iTerm2** color schemes—allowing independent day/night aesthetics across Chat bubbles, code blocks, and sidebar accents while maintaining readable contrast.
 
 ### 5. Shortcuts
 Bind Cloak smoothly into muscle memory using native `ShortcutRecorder` controls (no intrusive Accessibility permissions needed for the default Carbon hotkey!):

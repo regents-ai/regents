@@ -9,7 +9,7 @@
 Open the **Apps** workspace (`⌘⌥4` on macOS, `Ctrl+Alt+4` on Windows/Linux) to see every tool detected on your computer and every custom key in one unified layout:
 
 - **14 Auto-Detected Tools (`LocalToolDetector`):** Automatically discovers installed configs and launches 1-click reversible setup for **Claude Code**, **Antigravity**, **OpenCode**, **Goose**, **Grok Build** (Cursor-compatible), **ChatGPT (`codex`)**, **Pi**, **Prime Agent**, **fx** (Vercel Labs), **Hermes**, **Aider**, **Cline**, **Continue**, and **Zed**.
-- **Unified App Cards & Automatic Non-Polluting Health Checks:** Connected tools appear inside expandable unified cards with live status pills, active route labels, `Copy` / `Test` buttons, **Pin to Menu Bar** toggles, and automatic non-polluting health probes that verify loopback auth (`200 OK`, latency in milliseconds, model list) without spending cloud inference tokens.
+- **Unified App Cards, Auto Health Checks & Live-Only Grant Badge:** Connected tools appear inside expandable unified cards with live status pills, active route labels, `Copy` / `Test` buttons, **Pin to Menu Bar** toggles, a **live-only grant badge** (counting only active unrevoked Context/MCP grants, never stale expired entries), and automatic non-polluting health probes that verify loopback auth (`200 OK`, latency in milliseconds, model list) without spending cloud inference tokens.
 - **Reversible 1-Click Wiring:** Clicking **Connect** backs up your original config (such as `~/.claude/settings.json`), scopes a fresh `cloak-<64 hex>` bearer key (storing only its SHA-256 fingerprint on disk), and patches only the required base URL and auth entries—so **Disconnect** restores your exact prior config cleanly.
 
 ## Per-App Routing, Failover & Pinning
@@ -52,6 +52,7 @@ Issue a time-limited **`cloak-rmcp-…`** Remote MCP lease scoped strictly to `c
 
 - [Claude Code, Hermes 1.0 & Coding Agent Quickstart](/docs/cloak/claude-code) — copy working CLI snippets, run `curl` smoke tests, and wire Hermes or Yukon in 5 minutes.
 - [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — inspect all 3 layers protecting every CloakDoor turn.
+- [Secrets & SSH Broker (`nearai/op-broker`)](/docs/cloak/local/secrets-broker) — broker 1Password secrets and hostbound SSH sessions with biometric approval instead of storing `.env` keys on disk.
 - [Projects](/docs/cloak/local/projects) — bind client-specific Private Words directly to specific Connected Apps.
 
 <details class="docs-agent-details">

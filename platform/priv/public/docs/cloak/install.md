@@ -27,7 +27,7 @@ sudo ln -sf /Applications/Cloak.app/Contents/MacOS/cloak /usr/local/bin/cloak
 cloak crypto-status
 ```
 
-3. Launch **Cloak.app** from `/Applications`. Cloak ships as a slim installer (~26–73 MB depending on release pack layout) and downloads three optional **on-demand runtime packs** (`vmlx` Apple MLX engine, `linux-vm` Sealed Linux MicroVM, and `anon_funds_ppv2` for Privacy Pools v2) only when you first enable a feature that needs them—each SHA-256 checked against Cloak's embedded manifest.
+3. Launch **Cloak.app** from `/Applications`. Cloak ships as a slim installer (~26–73 MB depending on release pack layout) and downloads four SHA-256-pinned **on-demand runtime packs** (`vmlx` Apple MLX engine, `linux_vm` Sealed Linux MicroVM, `anon_funds_ppv2` for Privacy Pools v2, and `orbio_incognito` for sandboxed Orbio Incognito E2EE — plus optional `anon_funds_zcash` for Zcash Testnet Beta) only when you first enable a feature that needs them—each SHA-256 checked against Cloak's embedded manifest.
 4. **Automatic Updates (Sparkle 2.8.1):** When **Security Profile** is set to **All modes**, Sparkle checks signed updates silently (displaying a blue dot next to **Updates** in the menu bar popover and inline badges in **Settings → General**). Under **Local only** or **Anon only**, update checks pause automatically so nothing phones out uninvited. When `pq_release_public_key` is enrolled in `app/release.json`, Sparkle enforces dual **EdDSA + ML-DSA-65 (FIPS 204)** pre-download and pre-install verification (`cloak verify-release` supports verifying both signatures).
 
 ### Developing Side-by-Side (`Cloak Dev A`–`Z`)
@@ -133,7 +133,7 @@ Install Cloak on your Mac Studio (or Windows GPU desktop) for heavy local `Qwen4
   - App bundle: `/Applications/Cloak.app` (dev builds: `/Applications/Cloak Dev <Letter>.app`, bundle ID `sh.regents.cloak.dev.<letter>`).
   - CLI symlink target: `/Applications/Cloak.app/Contents/MacOS/cloak`.
   - App data dir: `~/Library/Application Support/Regents Cloak/` (`0o700`, excluded from Spotlight/Time Machine where supported; contains `models/`, `pay/disk.img`, `wallet/`, `taskmarket/`, `rag/`, `control/boot/`).
-  - On-demand runtime packs: `vmlx` (Apple MLX), `linux-vm` (`2048 MiB` demand-paged boot / `512 MiB` idle virtio-balloon Sealed Linux MicroVM), `anon_funds_ppv2` (`~91 MB` Apple-notarized `@0xbow/privacy-pools-v2-sdk@1.1.0` worker, `PROD_EXCLUSION_OK`).
+  - On-demand runtime packs: `vmlx` (Apple MLX), `linux_vm` (`2048 MiB` demand-paged boot / `512 MiB` idle virtio-balloon Sealed Linux MicroVM), `anon_funds_ppv2` (`~91 MB` Apple-notarized `@0xbow/privacy-pools-v2-sdk@1.1.0` worker, `PROD_EXCLUSION_OK`), `orbio_incognito` (Apple-notarized sandboxed zero-network Orbio Incognito E2EE worker), and optional `anon_funds_zcash` (Zcash Testnet Beta).
 - **Windows / Linux differences:**
   - Windows (`Tauri v2`): `.exe` (NSIS) / `.msi`, DPAPI secret storage, Hyper-V `amd64` microVM, `tauri-plugin-updater`.
   - Linux (`Tauri v2`): `.deb`, `.rpm`, `.AppImage` (`x64` & `arm64`, `glibc <= 2.39`), `bubblewrap` (`--unshare-net`) + Landlock LSM worker sandbox, Freedesktop Secret Service (`oo7`), `systemd --user` expiry timers.

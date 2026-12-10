@@ -41,7 +41,7 @@ Zero-knowledge pools do not protect privacy if users make basic behavioral mista
 1. Confirm your **Security Profile** is set to **`All modes`** (or **Start Tor** enabled inside Settings for **Use Tor for Cloak Private Funds**).
 2. Open **Private** (`⌘⌥5`), review and accept the **Beta Terms** modal, and back up your `.cloakvault` file first via **Settings → Wallets**.
 3. Wait for Cloak's on-demand `91 MB` `anon_funds_ppv2` pack to verify via SHA-256 and sync the pool root (bulk-only ASP queries over Tor).
-4. Deposit a clean rounded denomination (or bridge idle **Taskmarket / Darkbloom** Base `USDC` via the **gasless Tor Work → Private** tab).
+4. Deposit a clean rounded denomination (or bridge idle **Taskmarket / Darkbloom** Base `USDC` via the 2-step **gasless Tor Work → Private** flow: **Step 1 of 2: Public transfer** to staging → **Step 2 of 2: Shield into pool**, required for privacy—never stop after Step 1 assuming funds are already shielded).
 5. Respect Cloak's cooldown & crowd-size audit cues, then withdraw to a **fresh isolated ephemeral wallet** earmarked strictly for **Venice**, **Surplus**, **OpenGradient**, **Taskmarket Requester**, or **zkAPI**—never back to your original funding address.
 
 > **Windows & Linux Note:** Cloak **0.10.4** compiles the exact same Rust `wallet/engine`, `privacy_guardrails.rs`, Privacy Pools v2 worker, and `SM-1`–`SM-7` state-machine protections into the Tauri desktop app on **Windows 10/11** (`DPAPI` key storage) and **Linux** (`oo7` / Secret Service key storage). Only macOS-specific HID entitlement flows differ slightly around physical hardware dongle prompts.

@@ -28,7 +28,7 @@ Add incremental OAuth scopes right from **Cloud AI → Orbio → Scopes** when n
 ## Sealed Rotating PKCE OAuth (`OrbioOAuthAndPrivateText.tla`)
 
 Cloak authenticates to Orbio cleanly without burying fragile API secrets inside config files:
-- **Public PKCE Client (`orbio_app_5lT7ZcfV-CrUUIpb8hw2-w`):** Zero embedded app secret; browser auth completes cleanly and hands back rotating OAuth tokens into Cloak's sealed OS store (never written to plaintext logs).
+- **Public Sealed PKCE Client (`orbio_app_5lT7ZcfV-CrUUIpb8hw2-w`):** Zero embedded app secret; browser auth completes cleanly with sealed PKCE verification over either Direct HTTPS or Tor OAuth transport (matching your chosen Orbio transport setting) and hands back rotating OAuth tokens into Cloak's sealed OS store (never written to plaintext logs).
 - **Bearer Partition Guarantee:** OAuth Bearer tokens go **strictly** to Orbio's broker (`api.orbio.so`)—**zero** OAuth credentials ever leak to external Intel DCAP, NVIDIA, or collateral verification hosts.
 - **`RefreshUncertain` & Revocation Safety:** If a rotating refresh token exchange is interrupted mid-flight, Cloak pauses cleanly and surfaces **Reconnect…** rather than replaying invalidated refresh tokens (`Disconnect Locally` and **Revoke Upstream…** remain 1 click away).
 
