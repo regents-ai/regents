@@ -23,6 +23,7 @@ defmodule RegentsWeb.Components.Journey do
   attr :hook, :string, required: true, doc: "The product's hook, made with `journeyHook`."
   attr :title, :string, required: true, doc: "The section's heading, one or two words."
   attr :lede, :string, default: nil, doc: "The sentence under the heading."
+  attr :compact_head, :boolean, default: false, doc: "Render a tight mono kicker header."
 
   attr :class, :string,
     default: nil,
@@ -53,7 +54,7 @@ defmodule RegentsWeb.Components.Journey do
       phx-mounted={JS.ignore_attributes(["data-chapter", "data-scrub"])}
       aria-labelledby={"#{@id}-title"}
     >
-      <div class="shead">
+      <div class={["shead", @compact_head && "shead--compact"]}>
         <h2 class="shead__title" id={"#{@id}-title"}>{@title}</h2>
         <p :if={@lede} class="shead__lede">{@lede}</p>
       </div>

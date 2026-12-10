@@ -370,7 +370,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       page_down = String.downcase(page_html)
 
       for required <- [
-            "Private AI for your computer.",
+            "Your computer is now an AI",
             "Grok Build",
             "Qwen 3.8 Flash Next",
             "Darkbloom Earn",

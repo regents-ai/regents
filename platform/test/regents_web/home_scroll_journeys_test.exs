@@ -102,13 +102,19 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     assert Floki.text(Floki.find(process, "#process-title")) |> String.trim() == "Process"
   end
 
-  test "/cloak renders the Cloak 4-mode scroll journey above the Four pillars section" do
+  test "/cloak renders the Cloak 4-mode scroll journey immediately after the hero and before the blue showcase and Four pillars" do
     html = get_html("/cloak", 12)
     {:ok, doc} = Floki.parse_document(html)
 
+    assert html =~ "Your computer is now an AI"
+
+    {hero_end_pos, _} = :binary.match(html, "</header>")
     {journey_pos, _} = :binary.match(html, ~s(id="cloak-journey"))
+    {stage_pos, _} = :binary.match(html, ~s(class="cloak-stage"))
     {modes_pos, _} = :binary.match(html, ~s(id="modes"))
-    assert journey_pos < modes_pos
+    assert hero_end_pos < journey_pos
+    assert journey_pos < stage_pos
+    assert stage_pos < modes_pos
 
     cloak = Floki.find(doc, "section#cloak-journey")
     assert Floki.attribute(cloak, "phx-hook") == ["CloakJourney"]

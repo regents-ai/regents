@@ -78,7 +78,8 @@ defmodule RegentsWeb.Cloak.Journey do
       id={@id}
       hook="CloakJourney"
       title={@title}
-      lede={@lede}
+      lede={if(@on_cloak_page, do: nil, else: @lede)}
+      compact_head={@on_cloak_page}
       class="ckj"
     >
       <:chapter index="01" title="Local AI">

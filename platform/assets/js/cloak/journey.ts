@@ -80,7 +80,7 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
     runRim(tl, localCart, c1.start + l * 0.12, l * 0.24)
     tl.add(localCart.querySelector(".journey-lit")!, {opacity: [0, 1], duration: l * 0.14}, c1.start + l * 0.14)
     all(pic, ".ckj-model").forEach((pill, i) => {
-      tl.add(pill, {opacity: [0.45, 1], scale: [0.96, 1], duration: l * 0.16, ease: EASE_OUT}, c1.start + l * (0.18 + i * 0.1))
+      tl.add(pill, {opacity: [0.78, 1], scale: [0.97, 1], duration: l * 0.16, ease: EASE_OUT}, c1.start + l * (0.18 + i * 0.1))
     })
     sendComet(tl, cometOf(pic, "airgap"), c1.start + l * 0.3, l * 0.38, l * 0.12)
     runRim(tl, localBox, c1.start + l * 0.42, l * 0.24)

@@ -126,7 +126,7 @@
 }
 
 .cloak-marketing-main .cloak {
-  padding-block-start: var(--space-5);
+  padding-block-start: var(--space-2);
 }
 
 .cloak-hub-main .cloak.cloak-hub {
@@ -222,33 +222,58 @@
 /* ---- First screen ---- */
 
 .cloak-hero {
+  max-width: var(--cloak-max);
+  margin: 0 auto;
   display: grid;
   justify-items: center;
-  padding-block-start: var(--space-1);
   text-align: center;
+}
+
+.cloak-hero--editorial {
+  justify-items: start;
+  padding-block: 0 22px;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+}
+
+.cloak-hero__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .cloak-hero__icon-wrap {
   display: block;
-  margin-block-end: var(--space-3);
+  margin-block-end: 20px;
 }
 
 .cloak-hero__icon {
   display: block;
-  width: 128px;
-  height: 128px;
-  border-radius: calc(var(--radius-xl) + 4px);
+  width: 112px;
+  height: 112px;
+  border-radius: calc(var(--radius-xl) + 2px);
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-fg) 16%, transparent),
-    0 12px 32px color-mix(in srgb, var(--palette-black) 16%, transparent);
+    0 0 0 1px color-mix(in srgb, var(--palette-cloak-violet) 38%, transparent),
+    0 6px 18px color-mix(in srgb, var(--palette-black) 20%, transparent);
+}
+
+.cloak-hero--editorial .cloak-hero__icon-wrap {
+  flex: none;
+  margin-block-end: 0;
+}
+
+.cloak-hero--editorial .cloak-hero__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
 }
 
 .cloak-pill {
   margin: 0;
   color: var(--color-fg-muted);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.35;
   text-wrap: balance;
 }
 
@@ -257,14 +282,37 @@
 }
 
 .cloak-hero h1 {
-  margin: var(--space-4) 0 0;
+  margin: 14px 0 0;
   color: var(--color-fg);
   font-family: var(--cloak-sans);
-  font-size: clamp(2.5rem, 5.1vw, 4.75rem);
+  font-size: clamp(2.25rem, 4.4vw, 3.75rem);
   font-weight: 600;
-  line-height: 0.98;
-  letter-spacing: -0.05em;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
   text-wrap: balance;
+}
+
+.cloak-hero--editorial h1 {
+  margin: 12px 0 0;
+  font-size: clamp(2.35rem, 4.5vw, 3.85rem);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+}
+
+.cloak-hero__row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px 32px;
+  margin-block-start: 12px;
+}
+
+.cloak-hero__copy {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-inline-size: 0;
 }
 
 .cloak-hero__first,
@@ -272,7 +320,7 @@
   display: block;
 }
 
-/* The heading's second line: bold and balanced directly under "Your AI." */
+/* The heading's second line: bold and balanced directly under the primary line */
 .cloak-hero__second {
   margin-block-start: 0.22em;
   font-size: 0.68em;
@@ -281,13 +329,44 @@
 }
 
 .cloak-hero__subtitle {
-  max-width: 34em;
-  margin: var(--space-4) 0 0;
-  color: color-mix(in srgb, var(--color-fg) 90%, transparent);
-  font-size: clamp(1.1875rem, 1.7vw, 1.4375rem);
+  max-width: 46rem;
+  margin: 12px 0 0;
+  color: color-mix(in srgb, var(--color-fg) 84%, transparent);
+  font-size: clamp(1rem, 1.3vw, 1.15rem);
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+
+.cloak-hero--editorial .cloak-hero__subtitle {
+  max-width: 39rem;
+  margin: 0;
+  font-size: clamp(0.98rem, 1.25vw, 1.125rem);
   line-height: 1.48;
-  letter-spacing: -0.012em;
-  text-wrap: balance;
+}
+
+.cloak-hero--editorial .cloak-hero__facts {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.cloak-hero--editorial .cloak-hero__actions {
+  margin: 2px 0 0;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 58rem) {
+  .cloak-hero__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .cloak-hero--editorial .cloak-hero__actions {
+    margin: 0;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
 }
 
 .cloak-hero__subtitle a {
@@ -308,17 +387,17 @@
 .cloak-hero__actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: flex-start;
   gap: 12px;
-  margin-block-start: var(--space-5);
+  margin-block-start: 18px;
 }
 
 .cloak-hero__download-col {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 7px;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 .cloak-hero__alt-os {
@@ -417,11 +496,10 @@
 }
 
 .cloak-hero__facts {
-  margin: 18px 0 0;
+  margin: 10px 0 0;
   color: var(--color-fg-muted);
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  text-wrap: balance;
+  font-size: 0.84375rem;
+  line-height: 1.45;
 }
 
 .cloak-hero__links {
@@ -614,7 +692,7 @@
 
 .cloak-stage {
   max-width: var(--cloak-max);
-  margin: 28px auto 0;
+  margin: 48px auto 0;
 }
 
 .cloak-stage__links {
@@ -625,7 +703,7 @@
    the blue menu-bar showcase card is clearly visible above the fold. */
 @media (max-width: 96rem), (max-height: 58rem) {
   .cloak-marketing-main .cloak {
-    padding-block-start: 18px;
+    padding-block-start: 4px;
   }
 
   .cloak-hero__icon-wrap {
@@ -638,6 +716,16 @@
     border-radius: calc(var(--radius-lg) + 4px);
   }
 
+  .cloak-hero--editorial .cloak-hero__icon-wrap {
+    margin-block-end: 0;
+  }
+
+  .cloak-hero--editorial .cloak-hero__icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+
   .cloak-pill {
     font-size: 0.875rem;
   }
@@ -645,6 +733,11 @@
   .cloak-hero h1 {
     margin-block-start: 14px;
     font-size: clamp(2.15rem, 4.3vw, 3.65rem);
+  }
+
+  .cloak-hero--editorial h1 {
+    margin-block-start: 10px;
+    font-size: clamp(2.2rem, 4.3vw, 3.65rem);
   }
 
   .cloak-hero__second {
@@ -657,8 +750,18 @@
     line-height: 1.44;
   }
 
+  .cloak-hero--editorial .cloak-hero__subtitle {
+    margin-block-start: 0;
+    font-size: clamp(0.975rem, 1.25vw, 1.075rem);
+    line-height: 1.46;
+  }
+
   .cloak-hero__actions {
     margin-block-start: 18px;
+  }
+
+  .cloak-hero--editorial .cloak-hero__actions {
+    margin-block-start: 2px;
   }
 
   .cloak-button {
@@ -670,6 +773,11 @@
   .cloak-hero__facts {
     margin-block-start: 12px;
     font-size: 0.84375rem;
+  }
+
+  .cloak-hero--editorial .cloak-hero__facts {
+    margin-block-start: 0;
+    font-size: 0.8125rem;
   }
 
   .cloak-integrations {
@@ -3131,6 +3239,20 @@
     border-radius: calc(var(--radius-xl) - 2px);
   }
 
+  .cloak-hero--editorial {
+    padding-block: 0 18px;
+  }
+
+  .cloak-hero--editorial .cloak-hero__icon-wrap {
+    margin-block-end: 0;
+  }
+
+  .cloak-hero--editorial .cloak-hero__icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+
   .cloak-pill {
     font-size: 0.875rem;
   }
@@ -3139,13 +3261,25 @@
     margin-block-start: var(--space-3);
   }
 
+  .cloak-hero--editorial h1 {
+    margin-block-start: 12px;
+  }
+
   .cloak-hero__subtitle {
     margin-block-start: 20px;
+  }
+
+  .cloak-hero--editorial .cloak-hero__subtitle {
+    margin-block-start: 0;
   }
 
   .cloak-hero__actions {
     gap: 12px;
     margin-block-start: var(--space-3);
+  }
+
+  .cloak-hero--editorial .cloak-hero__actions {
+    margin-block-start: 0;
   }
 
   .cloak-button {
@@ -3154,9 +3288,20 @@
     font-size: 1.125rem;
   }
 
+  .cloak-hero--editorial .cloak-button {
+    min-height: 44px;
+    padding: 0 18px;
+    font-size: 0.9375rem;
+  }
+
   .cloak-hero__facts {
     margin-block-start: 20px;
     font-size: 0.875rem;
+  }
+
+  .cloak-hero--editorial .cloak-hero__facts {
+    margin-block-start: 0;
+    font-size: 0.8125rem;
   }
 
   .cloak-ecosystem {

@@ -49,16 +49,17 @@ defmodule RegentsWeb.TrustBoundariesTest do
     |> Endpoint.call(Endpoint.init([]))
   end
 
-  describe "/cloak download-focused hero, above-the-fold showcase, and Docs handoff" do
-    test "leads with Private AI for your computer, keeps blue showcase directly after hero, and moves verbose firewall/boundary specs to Docs" do
+  describe "/cloak hero, scroll journey, and Docs handoff" do
+    test "leads with Your computer is now an AI and places scroll journey before blue showcase" do
       resp = call_get("/cloak", "text/html", 10)
       assert resp.status == 200
       html = resp.resp_body
 
       for required <- [
-            "Private AI for your computer.",
+            "Your computer is now an AI",
             "Download for Mac",
             "Watch the intro",
+            ~s(id="cloak-journey"),
             ~s(class="cloak-stage"),
             "127.0.0.1:8742",
             ~s(href="/docs/cloak/claude-code"),
@@ -82,11 +83,13 @@ defmodule RegentsWeb.TrustBoundariesTest do
       end
 
       {hero_end_pos, _} = :binary.match(html, "</header>")
+      {journey_pos, _} = :binary.match(html, ~s(id="cloak-journey"))
       {stage_pos, _} = :binary.match(html, ~s(class="cloak-stage"))
       {modes_pos, _} = :binary.match(html, ~s(id="modes"))
       {pricing_pos, _} = :binary.match(html, ~s(id="pricing"))
 
-      assert hero_end_pos < stage_pos
+      assert hero_end_pos < journey_pos
+      assert journey_pos < stage_pos
       assert stage_pos < modes_pos
       assert modes_pos < pricing_pos
 
@@ -111,7 +114,7 @@ defmodule RegentsWeb.TrustBoundariesTest do
       assert ref_docs_md =~ "Local Rewriter"
 
       md = Cloak.markdown()
-      assert md =~ "Private AI for your computer."
+      assert md =~ "Your computer is now an AI"
       assert md =~ "## Your first 5 minutes"
       assert md =~ "/docs/trust-boundaries"
     end

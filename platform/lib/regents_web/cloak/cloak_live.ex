@@ -22,11 +22,15 @@ defmodule RegentsWeb.Cloak.CloakLive do
     download_cta = Cloak.download_cta(visitor_os, checksums)
     download_ctas = Cloak.download_ctas(checksums)
 
+    stage_areas = Cloak.stage_areas()
+    first_stage_area = List.first(stage_areas)
+
     assigns =
       assign(assigns,
         ecosystem: Cloak.ecosystem(),
         window: Cloak.window(),
-        stage_areas: Cloak.stage_areas(),
+        stage_areas: stage_areas,
+        first_stage_area: first_stage_area,
         stage_tour_video: Cloak.stage_tour_video(),
         stage_tour_duration: Cloak.stage_tour_duration(),
         download_cta: download_cta,
@@ -40,90 +44,111 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
     ~H"""
     <section id="cloak-page" class="cloak" aria-labelledby="cloak-heading">
-      <header class="cloak-hero">
-        <picture class="cloak-hero__icon-wrap">
-          <source srcset={~p"/images/cloak/icon.png"} media="(prefers-reduced-motion: reduce)" />
-          <img
-            class="cloak-hero__icon"
-            src={~p"/images/cloak/icon-loop.gif"}
-            width="128"
-            height="128"
-            alt=""
-          />
-        </picture>
-        <p class="cloak-pill">{Cloak.pill()}</p>
+      <header class="cloak-hero cloak-hero--editorial">
+        <div class="cloak-hero__brand">
+          <picture class="cloak-hero__icon-wrap">
+            <source srcset={~p"/images/cloak/icon.png"} media="(prefers-reduced-motion: reduce)" />
+            <img
+              class="cloak-hero__icon"
+              src={~p"/images/cloak/icon-loop.gif"}
+              width="44"
+              height="44"
+              alt=""
+            />
+          </picture>
+          <p class="cloak-pill">{Cloak.pill()}</p>
+        </div>
         <h1 id="cloak-heading" tabindex="-1">
           <span class="cloak-hero__first">{List.first(Cloak.heading())}</span>
           <span :if={length(Cloak.heading()) > 1} class="cloak-hero__second">
             {List.last(Cloak.heading())}
           </span>
         </h1>
-        <p class="cloak-hero__subtitle"><.inline_parts parts={Cloak.hero_compact()} /></p>
-        <div
-          id="cloak-hero-actions"
-          class="cloak-hero__actions"
-          phx-hook="CloakOsDownload"
-          data-os-initial={@download_cta.os}
-          data-os-targets={@download_ctas_json}
-        >
-          <div class="cloak-hero__download-col">
-            <a
-              id="cloak-download"
-              class="cloak-button cloak-button--main"
-              href={@download_cta.href}
-              rel={if(@download_cta.external, do: "noopener noreferrer")}
-              data-os-cta
-            >
-              <span class="cloak-os-icon" data-os-icon="apple" hidden={@download_cta.icon != "apple"}>
-                <.apple_mark />
-              </span>
-              <span
-                class="cloak-os-icon"
-                data-os-icon="windows"
-                hidden={@download_cta.icon != "windows"}
-              >
-                <.windows_mark />
-              </span>
-              <span class="cloak-os-icon" data-os-icon="linux" hidden={@download_cta.icon != "linux"}>
-                <.linux_mark />
-              </span>
-              <span
-                class="cloak-os-icon"
-                data-os-icon="android"
-                hidden={@download_cta.icon != "android"}
-              >
-                <.android_mark />
-              </span>
-              <span data-os-label>{@download_cta.label}</span>
-            </a>
-            <.link id="cloak-other-os" class="cloak-hero__alt-os" navigate={~p"/cloak/download"}>
-              Other OS Versions
-            </.link>
+        <div class="cloak-hero__row">
+          <div class="cloak-hero__copy">
+            <p class="cloak-hero__subtitle"><.inline_parts parts={Cloak.hero_compact()} /></p>
+            <p id="cloak-hero-facts" class="cloak-hero__facts">{@facts}</p>
           </div>
-          <button
-            id="cloak-watch"
-            class="cloak-button"
-            type="button"
-            aria-haspopup="dialog"
-            aria-controls="cloak-intro"
+          <div
+            id="cloak-hero-actions"
+            class="cloak-hero__actions"
+            phx-hook="CloakOsDownload"
+            data-os-initial={@download_cta.os}
+            data-os-targets={@download_ctas_json}
           >
-            <svg
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linejoin="round"
+            <div class="cloak-hero__download-col">
+              <a
+                id="cloak-download"
+                class="cloak-button cloak-button--main"
+                href={@download_cta.href}
+                rel={if(@download_cta.external, do: "noopener noreferrer")}
+                data-os-cta
+              >
+                <span
+                  class="cloak-os-icon"
+                  data-os-icon="apple"
+                  hidden={@download_cta.icon != "apple"}
+                >
+                  <.apple_mark />
+                </span>
+                <span
+                  class="cloak-os-icon"
+                  data-os-icon="windows"
+                  hidden={@download_cta.icon != "windows"}
+                >
+                  <.windows_mark />
+                </span>
+                <span
+                  class="cloak-os-icon"
+                  data-os-icon="linux"
+                  hidden={@download_cta.icon != "linux"}
+                >
+                  <.linux_mark />
+                </span>
+                <span
+                  class="cloak-os-icon"
+                  data-os-icon="android"
+                  hidden={@download_cta.icon != "android"}
+                >
+                  <.android_mark />
+                </span>
+                <span data-os-label>{@download_cta.label}</span>
+              </a>
+              <.link id="cloak-other-os" class="cloak-hero__alt-os" navigate={~p"/cloak/download"}>
+                Other OS Versions
+              </.link>
+            </div>
+            <button
+              id="cloak-watch"
+              class="cloak-button"
+              type="button"
+              aria-haspopup="dialog"
+              aria-controls="cloak-intro"
             >
-              <path d="M7 4.5v15l12-7.5z" />
-            </svg>
-            <span>{Cloak.watch_label()}</span>
-            <span class="cloak-button__time">{Cloak.watch_time()}</span>
-          </button>
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linejoin="round"
+              >
+                <path d="M7 4.5v15l12-7.5z" />
+              </svg>
+              <span>{Cloak.watch_label()}</span>
+              <span class="cloak-button__time">{Cloak.watch_time()}</span>
+            </button>
+          </div>
         </div>
-        <p id="cloak-hero-facts" class="cloak-hero__facts">{@facts}</p>
       </header>
+
+      <%!-- 4-mode scroll journey (starts immediately above the fold) --%>
+      <CloakJourney.story
+        id="cloak-journey"
+        title="Four modes · scroll to explore"
+        on_cloak_page={true}
+      />
 
       <%!-- Real-app showcase: Local + Cloud + Work looping video & interactive chapter switcher --%>
       <section class="cloak-stage" aria-label="Regents Cloak desktop app tour">
@@ -201,7 +226,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
               class="cloak-showcase__video"
               data-stage-video
               src={@stage_tour_video}
-              poster={hd(@stage_areas).still}
+              poster={@first_stage_area && @first_stage_area.still}
               width="1600"
               height="1000"
               autoplay
@@ -215,8 +240,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
               id="cloak-stage-still"
               class="cloak-showcase__still"
               data-stage-still
-              src={hd(@stage_areas).still}
-              alt={hd(@stage_areas).alt}
+              src={@first_stage_area && @first_stage_area.still}
+              alt={@first_stage_area && @first_stage_area.alt}
               width="1600"
               height="1000"
               decoding="async"
@@ -265,14 +290,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <a href={Cloak.source_url()} target="_blank" rel="noopener noreferrer">GitHub</a>
         </nav>
       </section>
-
-      <%!-- 4-mode scroll journey --%>
-      <CloakJourney.story
-        id="cloak-journey"
-        title="How Cloak works"
-        lede="Four private modes — Local AI, Private Cloud, P2P Work to Earn, and Private Payments."
-        on_cloak_page={true}
-      />
 
       <%!-- Four pillars --%>
       <section id="modes" class="cloak-section" aria-labelledby="cloak-modes-heading">

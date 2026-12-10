@@ -13,8 +13,9 @@ defmodule RegentsWeb.Cloak do
   # The heading's two lines (the second is set smaller) and the subtitle: change their words here.
   # The subtitle's first sentence is also the page's description in `RegentsWeb.PublicDocuments`;
   # change it there too.
+  # LOCKED COPY (Sean, 2026-12-09): Do NOT change this hero headline without explicit founder approval.
   @heading [
-    "Private AI for your computer."
+    "Your computer is now an AI"
   ]
   @subtitle "Free, open-source (MIT) macOS, Windows, and Linux app uniting four pillars: offline local AI matched to your RAM and GPU, a private cloud AI aggregator (NEAR AI E2EE v4 TEE, Venice AI, Boundless Tempo MPP, Surplus :zdr, zkAPI over Tor) + CloakDoor (127.0.0.1:8742), private money for you and your agents (RAILGUN, Privacy Pools v2, zkAPI credentials, Base x402, Tempo MPP, LeanSPHINCS Frames), and idle compute earning (Darkbloom & Antseed)."
 
