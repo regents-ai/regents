@@ -370,7 +370,8 @@ defmodule RegentsWeb.CloakHardeningTest do
       page_down = String.downcase(page_html)
 
       for required <- [
-            "Your computer is now an AI",
+            "Your computer can be your AI.",
+            "Privacy-focused app for different modes: offline local AI. anon cloud AI. private money. put your CPU to work.",
             "Grok Build",
             "Qwen 3.8 Flash Next",
             "Darkbloom Earn",
@@ -646,20 +647,21 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert Enum.any?(body["remotes"], &(&1["url"] =~ "/mcp/docs"))
     end
 
-    test "GET /cloak adapts the primary Download CTA by OS profile, shows Other OS Versions, and renders the real-app Local/Cloud/Work video showcase" do
+    test "GET /cloak adapts the primary Download CTA and build facts line by OS profile, omits topbar CTA, and renders 5 platform logos + video showcase" do
       cases = [
         {"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)", nil, "Download for Mac",
-         "/cloak/download/mac"},
+         "/cloak/download/mac", "Apple silicon · macOS 26+"},
         {"Mozilla/5.0 (Windows NT 10.0; Win64; x64)", ~s("Windows"), "Download for Windows",
-         Cloak.windows_beta_release().exe_url},
-        {"Mozilla/5.0 (X11; Linux x86_64)", ~s("Linux"), "Download for Linux", "/cloak/download"},
+         Cloak.windows_beta_release().exe_url, "Windows 10/11 · x64"},
+        {"Mozilla/5.0 (X11; Linux x86_64)", ~s("Linux"), "Download for Linux", "/cloak/download",
+         "Ubuntu, Debian, Fedora, Arch · x64 &amp; ARM64"},
         {"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", nil, "Download for iPhone",
-         "/ios"},
+         "/ios", "iOS 2.0.0 Public TestFlight · iPhone 13+"},
         {"Mozilla/5.0 (Linux; Android 15; Pixel 9)", ~s("Android"), "Download for Android",
-         Cloak.android_beta_release().apk_url}
+         Cloak.android_beta_release().apk_url, "ARM64 APK"}
       ]
 
-      for {ua, ch_platform, expected_label, expected_href} <- cases do
+      for {ua, ch_platform, expected_label, expected_href, expected_facts} <- cases do
         req =
           conn(:get, "/cloak")
           |> put_req_header("accept", "text/html")
@@ -674,7 +676,10 @@ defmodule RegentsWeb.CloakHardeningTest do
         assert resp.status == 200
         assert resp.resp_body =~ expected_label
         assert resp.resp_body =~ expected_href
+        assert resp.resp_body =~ expected_facts
         assert resp.resp_body =~ "Other OS Versions"
+        refute resp.resp_body =~ "Free macOS, Windows &amp; Linux app · MIT open source"
+        assert resp.resp_body =~ ~s(id="cloak-hero-platforms")
         assert resp.resp_body =~ "/images/cloak/cloak-app-tour.mp4"
         assert resp.resp_body =~ "/images/cloak/cloak-app-local.jpg"
         assert resp.resp_body =~ "cloak-stage-tab-local"

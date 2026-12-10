@@ -45,28 +45,85 @@ defmodule RegentsWeb.Cloak.CloakLive do
     ~H"""
     <section id="cloak-page" class="cloak" aria-labelledby="cloak-heading">
       <header class="cloak-hero cloak-hero--editorial">
-        <div class="cloak-hero__brand">
+        <div class="cloak-hero__headline">
           <picture class="cloak-hero__icon-wrap">
             <source srcset={~p"/images/cloak/icon.png"} media="(prefers-reduced-motion: reduce)" />
             <img
               class="cloak-hero__icon"
               src={~p"/images/cloak/icon-loop.gif"}
-              width="44"
-              height="44"
+              width="52"
+              height="52"
               alt=""
             />
           </picture>
-          <p class="cloak-pill">{Cloak.pill()}</p>
+          <h1 id="cloak-heading" tabindex="-1">
+            <span class="cloak-hero__first">{List.first(Cloak.heading())}</span>
+            <span :if={length(Cloak.heading()) > 1} class="cloak-hero__second">
+              {List.last(Cloak.heading())}
+            </span>
+          </h1>
         </div>
-        <h1 id="cloak-heading" tabindex="-1">
-          <span class="cloak-hero__first">{List.first(Cloak.heading())}</span>
-          <span :if={length(Cloak.heading()) > 1} class="cloak-hero__second">
-            {List.last(Cloak.heading())}
-          </span>
-        </h1>
         <div class="cloak-hero__row">
           <div class="cloak-hero__copy">
             <p class="cloak-hero__subtitle"><.inline_parts parts={Cloak.hero_compact()} /></p>
+            <nav
+              id="cloak-hero-platforms"
+              class="cloak-hero__platforms"
+              aria-label="Supported platforms"
+            >
+              <.link
+                class="cloak-hero__platform"
+                navigate={~p"/cloak/download/mac"}
+                data-os-badge="mac"
+                data-active={to_string(@download_cta.os == "mac")}
+                aria-label="macOS"
+                title="macOS"
+              >
+                <.apple_mark />
+              </.link>
+              <a
+                class="cloak-hero__platform"
+                href={Cloak.windows_beta_release().exe_url}
+                rel="noopener noreferrer"
+                data-os-badge="windows"
+                data-active={to_string(@download_cta.os == "windows")}
+                aria-label="Windows"
+                title="Windows"
+              >
+                <.windows_mark />
+              </a>
+              <.link
+                class="cloak-hero__platform"
+                navigate={~p"/cloak/download"}
+                data-os-badge="linux"
+                data-active={to_string(@download_cta.os == "linux")}
+                aria-label="Linux"
+                title="Linux"
+              >
+                <.linux_mark />
+              </.link>
+              <.link
+                class="cloak-hero__platform"
+                navigate={~p"/ios"}
+                data-os-badge="ios"
+                data-active={to_string(@download_cta.os == "ios")}
+                aria-label="iPhone"
+                title="iPhone"
+              >
+                <.iphone_mark />
+              </.link>
+              <a
+                class="cloak-hero__platform"
+                href={Cloak.android_beta_release().apk_url}
+                rel="noopener noreferrer"
+                data-os-badge="android"
+                data-active={to_string(@download_cta.os == "android")}
+                aria-label="Android"
+                title="Android"
+              >
+                <.android_mark />
+              </a>
+            </nav>
             <p id="cloak-hero-facts" class="cloak-hero__facts">{@facts}</p>
           </div>
           <div
@@ -1932,6 +1989,23 @@ defmodule RegentsWeb.Cloak.CloakLive do
     ~H"""
     <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
       <path d="M8 1.4c-1.7 0-2.7 1.3-2.7 3.1 0 .8.1 1.4-.3 2.1-.6 1.1-1.5 2.4-1.6 4.1-.1 1 .3 1.9 1.1 2.4-.4.3-.7.7-.7 1.1 0 .4.4.7 1.3.7.8 0 1.4-.3 1.8-.7.3.1.7.1 1.1.1s.8 0 1.1-.1c.4.4 1 .7 1.8.7.9 0 1.3-.3 1.3-.7 0-.4-.3-.8-.7-1.1.8-.5 1.2-1.4 1.1-2.4-.1-1.7-1-3-1.6-4.1-.4-.7-.3-1.3-.3-2.1 0-1.8-1-3.1-2.7-3.1Zm-.9 2.7a.55.55 0 1 1 0 1.1.55.55 0 0 1 0-1.1Zm1.8 0a.55.55 0 1 1 0 1.1.55.55 0 0 1 0-1.1ZM8 5.5c.6 0 1.1.3 1.1.6 0 .4-.5.7-1.1.7s-1.1-.3-1.1-.7c0-.3.5-.6 1.1-.6Zm0 2.2c1.2 0 2.2 1.3 2.2 3.1 0 1.4-.9 2.3-2.2 2.3s-2.2-.9-2.2-2.3c0-1.8 1-3.1 2.2-3.1Z" />
+    </svg>
+    """
+  end
+
+  defp iphone_mark(assigns) do
+    ~H"""
+    <svg
+      viewBox="0 0 18 18"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.45"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="4.75" y="1.5" width="8.5" height="15" rx="2.1" />
+      <rect x="7.4" y="3.1" width="3.2" height="1" rx="0.5" fill="currentColor" stroke="none" />
+      <line x1="7.3" y1="14.6" x2="10.7" y2="14.6" stroke-width="1.25" stroke-linecap="round" />
     </svg>
     """
   end

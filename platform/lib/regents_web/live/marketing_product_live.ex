@@ -2277,12 +2277,7 @@ defmodule RegentsWeb.MarketingProductLive do
       <Marketing.symbols />
       <a class="skip" href="#main">Skip to content</a>
 
-      <Marketing.bar
-        current="cloak"
-        cta_label={@cloak_cta.label}
-        cta_href={@cloak_cta.href}
-        cta_brand
-      >
+      <Marketing.bar current="cloak" show_cta={false}>
         <:actions>
           <CloakLive.github_stars_link stars={@cloak_github_stars} />
         </:actions>

@@ -50,13 +50,13 @@ defmodule RegentsWeb.TrustBoundariesTest do
   end
 
   describe "/cloak hero, scroll journey, and Docs handoff" do
-    test "leads with Your computer is now an AI and places scroll journey before blue showcase" do
+    test "leads with Your computer can be your AI. and places scroll journey before blue showcase" do
       resp = call_get("/cloak", "text/html", 10)
       assert resp.status == 200
       html = resp.resp_body
 
       for required <- [
-            "Your computer is now an AI",
+            "Your computer can be your AI.",
             "Download for Mac",
             "Watch the intro",
             ~s(id="cloak-journey"),
@@ -114,7 +114,7 @@ defmodule RegentsWeb.TrustBoundariesTest do
       assert ref_docs_md =~ "Local Rewriter"
 
       md = Cloak.markdown()
-      assert md =~ "Your computer is now an AI"
+      assert md =~ "Your computer can be your AI."
       assert md =~ "## Your first 5 minutes"
       assert md =~ "/docs/trust-boundaries"
     end

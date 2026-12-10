@@ -15,13 +15,13 @@ defmodule RegentsWeb.Cloak do
   # change it there too.
   # LOCKED COPY (Sean, 2026-12-09): Do NOT change this hero headline without explicit founder approval.
   @heading [
-    "Your computer is now an AI"
+    "Your computer can be your AI."
   ]
   @subtitle "Free, open-source (MIT) macOS, Windows, and Linux app uniting four pillars: offline local AI matched to your RAM and GPU, a private cloud AI aggregator (NEAR AI E2EE v4 TEE, Venice AI, Boundless Tempo MPP, Surplus :zdr, zkAPI over Tor) + CloakDoor (127.0.0.1:8742), private money for you and your agents (RAILGUN, Privacy Pools v2, zkAPI credentials, Base x402, Tempo MPP, LeanSPHINCS Frames), and idle compute earning (Darkbloom & Antseed)."
 
   @hero_compact [
     {:text,
-     "Offline local AI, private cloud, private crypto money, and idle earn on macOS, Windows, and Linux. Inspired by Vitalik's "},
+     "Privacy-focused app for different modes: offline local AI. anon cloud AI. private money. put your CPU to work. Inspired by Vitalik's "},
     {:link, "'paranoid mode'", "https://x.com/VitalikButerin/status/2111046730959433793"},
     {:text, "."}
   ]
@@ -1011,7 +1011,7 @@ defmodule RegentsWeb.Cloak do
         external: false,
         icon: "linux",
         facts:
-          "v#{@linux_beta_release.version} Beta · Ubuntu, Debian, Fedora, Arch · x64 & ARM64 · MIT"
+          "v#{@linux_beta_release.version} Beta · Ubuntu, Debian, Fedora, Arch · x64 & ARM64 · Open-source (MIT)"
       },
       "ios" => %{
         os: "ios",

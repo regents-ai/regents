@@ -106,7 +106,20 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     html = get_html("/cloak", 12)
     {:ok, doc} = Floki.parse_document(html)
 
-    assert html =~ "Your computer is now an AI"
+    assert html =~ "Your computer can be your AI."
+    refute html =~ "Regents Cloak · Free macOS, Windows &amp; Linux app · MIT open source"
+
+    assert html =~
+             "Privacy-focused app for different modes: offline local AI. anon cloud AI. private money. put your CPU to work."
+
+    assert Floki.find(doc, "header.bar .btn--primary") == []
+
+    platform_badges =
+      doc
+      |> Floki.find("#cloak-hero-platforms [data-os-badge]")
+      |> Floki.attribute("data-os-badge")
+
+    assert platform_badges == ["mac", "windows", "linux", "ios", "android"]
 
     {hero_end_pos, _} = :binary.match(html, "</header>")
     {journey_pos, _} = :binary.match(html, ~s(id="cloak-journey"))

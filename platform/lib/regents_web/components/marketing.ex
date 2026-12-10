@@ -232,6 +232,7 @@ defmodule RegentsWeb.Components.Marketing do
 
   attr :current, :string, default: "regents"
   attr :over_hero, :boolean, default: false
+  attr :show_cta, :boolean, default: true
   attr :cta_label, :string, default: "Enter App"
   attr :cta_href, :string, default: "/app"
   attr :cta_external, :boolean, default: false
@@ -574,6 +575,7 @@ defmodule RegentsWeb.Components.Marketing do
               <.github_link />
             <% end %>
             <.cta_button
+              :if={@show_cta}
               label={@cta_label}
               href={@cta_href}
               external={@cta_external}
@@ -598,6 +600,7 @@ defmodule RegentsWeb.Components.Marketing do
     """
   end
 
+  attr :show_cta, :boolean, default: true
   attr :cta_label, :string, default: "Enter App"
   attr :cta_href, :string, default: "/app"
   attr :cta_external, :boolean, default: false
@@ -615,6 +618,7 @@ defmodule RegentsWeb.Components.Marketing do
       <nav class="sheet__inner" aria-label="Main">
         <div class="sheet__top">
           <.cta_button
+            :if={@show_cta}
             label={@cta_label}
             href={@cta_href}
             external={@cta_external}

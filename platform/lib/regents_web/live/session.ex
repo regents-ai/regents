@@ -51,6 +51,17 @@ defmodule RegentsWeb.Live.Session do
       |> String.trim("\"")
       |> String.downcase()
 
+    os_from_platform(platform) || os_from_user_agent(conn)
+  end
+
+  defp os_from_platform("windows"), do: "windows"
+  defp os_from_platform("android"), do: "android"
+  defp os_from_platform(p) when p in ["ios", "ipados"], do: "ios"
+  defp os_from_platform(p) when p in ["linux", "chrome os", "chromeos"], do: "linux"
+  defp os_from_platform("macos"), do: "mac"
+  defp os_from_platform(_), do: nil
+
+  defp os_from_user_agent(conn) do
     ua =
       conn
       |> Plug.Conn.get_req_header("user-agent")
@@ -59,36 +70,11 @@ defmodule RegentsWeb.Live.Session do
       |> String.downcase()
 
     cond do
-      platform == "windows" ->
-        "windows"
-
-      platform == "android" ->
-        "android"
-
-      platform in ["ios", "ipados"] ->
-        "ios"
-
-      platform == "linux" ->
-        "linux"
-
-      platform == "macos" ->
-        "mac"
-
-      String.contains?(ua, "iphone") or String.contains?(ua, "ipad") or
-          String.contains?(ua, "ipod") ->
-        "ios"
-
-      String.contains?(ua, "android") ->
-        "android"
-
-      String.contains?(ua, "windows") ->
-        "windows"
-
-      String.contains?(ua, "linux") or String.contains?(ua, "x11") or String.contains?(ua, "cros") ->
-        "linux"
-
-      true ->
-        "mac"
+      Enum.any?(["iphone", "ipad", "ipod"], &String.contains?(ua, &1)) -> "ios"
+      String.contains?(ua, "android") -> "android"
+      String.contains?(ua, "windows") -> "windows"
+      Enum.any?(["linux", "x11", "cros"], &String.contains?(ua, &1)) -> "linux"
+      true -> "mac"
     end
   end
 

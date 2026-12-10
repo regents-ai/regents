@@ -26,7 +26,7 @@ function detectBrowserOs(): OsKey {
   if (hint === "windows") return "windows"
   if (hint === "android") return "android"
   if (hint === "ios" || hint === "ipados") return "ios"
-  if (hint === "linux") return "linux"
+  if (hint === "linux" || hint === "chrome os" || hint === "chromeos") return "linux"
   if (hint === "macos") return "mac"
 
   // iPadOS 13+ reports Macintosh + touch points
@@ -79,19 +79,21 @@ function applyOsDownload(el: HTMLElement) {
     factsEl.textContent = target.facts
   }
 
-  const barCta = document.querySelector<HTMLAnchorElement>("#marketing-cloak .rg-bar__cta")
-  if (barCta) {
-    barCta.href = target.href
-    barCta.textContent = target.label
-  }
+  document.querySelectorAll<HTMLElement>("[data-os-badge]").forEach((badgeEl) => {
+    badgeEl.dataset.active = badgeEl.dataset.osBadge === target.os ? "true" : "false"
+  })
 }
 
 /**
- * Matches the `/cloak` primary Download button (and top nav CTA + facts line)
- * to the visitor's browser OS profile while keeping macOS as the SSR default.
+ * Matches the `/cloak` primary Download button, platform badge highlight,
+ * and build facts line to the visitor's browser OS profile while keeping
+ * macOS as the SSR fallback.
  */
 export const CloakOsDownload: Hook = {
   mounted(this: CloakOsDownloadHook) {
+    applyOsDownload(this.el)
+  },
+  updated(this: CloakOsDownloadHook) {
     applyOsDownload(this.el)
   },
 }
