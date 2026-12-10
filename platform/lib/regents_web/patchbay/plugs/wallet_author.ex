@@ -117,6 +117,7 @@ defmodule RegentsWeb.Patchbay.Plugs.WalletAuthor do
             http: __MODULE__,
             base_url: base_url,
             audience: "regents",
+            server_key: config[:server_key] || System.get_env("SIWA_SERVER_KEY"),
             connect_timeout_ms: 3_000,
             receive_timeout_ms: 5_000
           )
@@ -263,16 +264,21 @@ defmodule RegentsWeb.Patchbay.Plugs.WalletAuthor do
     refuse(conn, status, body)
   end
 
+  @site_refusal_codes ~w(
+    billing_required
+    agent_cap_reached
+    verification_unavailable
+    service_unavailable
+    wallet_audience_disabled
+  )
+
   @doc "The status and body `refuse_signed/4` answers with, for a door that answers in its own form."
   @spec signed_refusal(map(), String.t(), String.t()) :: {pos_integer(), %{error: map()}}
-  def signed_refusal(%{reason: :siwa_request_failed}, _message, _hint) do
-    {503,
-     ApiError.body(
-       "siwa_request_failed",
-       "The sign-in service could not be reached.",
-       "Try again in a moment."
-     )}
-  end
+  def signed_refusal(%{reason: :siwa_request_failed}, _message, _hint), do: siwa_unavailable()
+  def signed_refusal(%{siwa_code: "site_" <> _rest}, _message, _hint), do: siwa_unavailable()
+
+  def signed_refusal(%{siwa_code: code}, _message, _hint) when code in @site_refusal_codes,
+    do: siwa_unavailable()
 
   def signed_refusal(failure, message, hint) do
     {refusal_status(failure),
@@ -280,6 +286,15 @@ defmodule RegentsWeb.Patchbay.Plugs.WalletAuthor do
        failure[:siwa_code] || to_string(failure.reason),
        failure[:siwa_message] || message,
        failure[:siwa_hint] || hint
+     )}
+  end
+
+  defp siwa_unavailable do
+    {503,
+     ApiError.body(
+       "siwa_request_failed",
+       "The sign-in service could not be reached.",
+       "Try again in a moment."
      )}
   end
 

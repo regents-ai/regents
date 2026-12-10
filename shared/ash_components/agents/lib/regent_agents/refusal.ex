@@ -26,18 +26,35 @@ defmodule RegentAgents.Refusal do
                   hint: "Try again in a moment."
                 }}
 
+  # Refusals about this site's own key, billing, limits, or SIWA availability
+  # never belong to the calling agent; report them as 503 siwa_request_failed.
+  @site_codes ~w(
+    billing_required
+    agent_cap_reached
+    verification_unavailable
+    service_unavailable
+    wallet_audience_disabled
+  )
+
   @doc """
   The answer for `refusal`, the map `Siwa.AgentAuthPlug` hands a `deny/2` hook.
 
   The SIWA service's own refusal is passed on as the service wrote it: its
-  status, code, message and hint. A service that could not be reached, or that
-  failed without saying why, is `siwa_request_failed` (503). Every other refusal
-  is 401 with `sign_in_hint`, the site's line on how an agent signs in: the
-  shared plug's own under its reason, the rest as `verification_failed`. That
-  includes a service refusal below 500 that came without its own words, whose
-  status is not passed on.
+  status, code, message and hint — except for site-side refusals (`site_*`,
+  `billing_required`, `agent_cap_reached`, `verification_unavailable`,
+  `service_unavailable`, `wallet_audience_disabled`), which are answered as
+  `siwa_request_failed` (503) so site key or billing faults are never blamed on
+  the agent. A service that could not be reached, or that failed without saying
+  why, is also `siwa_request_failed` (503). Every other refusal is 401 with
+  `sign_in_hint`, the site's line on how an agent signs in: the shared plug's own
+  under its reason, the rest as `verification_failed`. That includes a service
+  refusal below 500 that came without its own words, whose status is not passed
+  on.
   """
   @spec describe(map(), String.t()) :: answer()
+  def describe(%{siwa_code: "site_" <> _rest}, _sign_in_hint), do: @unreachable
+  def describe(%{siwa_code: code}, _sign_in_hint) when code in @site_codes, do: @unreachable
+
   def describe(
         %{siwa_status: status, siwa_code: code, siwa_message: message, siwa_hint: hint},
         _sign_in_hint
