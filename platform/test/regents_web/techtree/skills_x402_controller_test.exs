@@ -2964,6 +2964,48 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         assert FakeFacilitator.counts() == %{verify: 1, settle: 1}
       end)
     end
+
+    test "complete_x402_skills_order accepts agent_wallet when finalizing Tempo pull-mode order for a paired SIWA wallet" do
+      GoldenPathDB.in_rollback(fn ->
+        tgz = valid_skills_pilot_tgz("tempo-paired-wallet")
+        sha = Package.sha256(tgz)
+        zero = "0x" <> String.duplicate("0", 40)
+        payer = "0x5ff29c084c64b80672c6e7f3ef6af6b9409ad164"
+        tx = "0x" <> String.duplicate("e", 64)
+
+        {:ok, reserved} =
+          Factory.prepare_x402_skills_order(%{
+            title: "Tempo pull paired-wallet test",
+            material_archive: tgz,
+            material_sha256: sha,
+            material_size: byte_size(tgz),
+            payer_wallet: zero,
+            treasury_wallet: @treasury,
+            payment_reference: "pending:tempo:" <> String.duplicate("a", 64),
+            request_digest: "tempo:" <> String.duplicate("b", 64),
+            preferred_model: "qwen3-4b"
+          })
+
+        assert reserved.state == :awaiting_payment
+
+        assert {:ok, paid} =
+                 Factory.complete_x402_skills_order(
+                   reserved,
+                   %{
+                     payment_transaction_hash: tx,
+                     payment_log_index: 1,
+                     payment_reference: "tempo:mpp:usdc:" <> tx,
+                     payer_wallet: payer,
+                     agent_wallet: payer
+                   }
+                 )
+
+        assert paid.state == :paid
+        assert paid.payer_wallet == payer
+        assert paid.agent_wallet == payer
+        assert paid.payment_transaction_hash == tx
+      end)
+    end
   end
 
   defp erc20_memo_receipt(tx_hash, token, from, to, amount, memo, log_index) do
