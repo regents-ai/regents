@@ -45,7 +45,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
        "/docs/cloak/local/voice-notes",
        "/docs/cloak/local/access",
        "/docs/cloak/local/projects",
-       "/docs/cloak/local/offline-data"
+       "/docs/cloak/local/offline-data",
+       "/docs/cloak/local/secrets-broker"
      ]},
     {"Cloud AI",
      [
@@ -82,13 +83,13 @@ defmodule RegentsWeb.CloakDocsV010Test do
   @all_cloak_paths Enum.flat_map(@expected_groups, &elem(&1, 1))
 
   describe "Cloak 0.10.4 IA, routing, and backwards compatibility" do
-    test "mirrors Cloak 0.10.4 app structure across 8 groups and 37 pages while preserving canonical routes" do
+    test "mirrors Cloak 0.10.4 app structure across 8 groups and 38 pages while preserving canonical routes" do
       groups = Pages.groups_for("cloak")
 
       assert Enum.map(groups, fn g -> {g.name, Enum.map(g.pages, & &1.path)} end) ==
                @expected_groups
 
-      assert Enum.count(@all_cloak_paths) == 37
+      assert Enum.count(@all_cloak_paths) == 38
 
       for legacy <- [
             "/docs/cloak",
@@ -102,7 +103,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
       end
     end
 
-    test "resolves all 37 routes via RouteCatalog, HTML GET, and Markdown .md twin GET" do
+    test "resolves all 38 routes via RouteCatalog, HTML GET, and Markdown .md twin GET" do
       for {path, idx} <- Enum.with_index(@all_cloak_paths) do
         spec =
           case String.split(path, "/", trim: true) do
@@ -245,9 +246,14 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert ref_md =~ "43"
       assert ref_md =~ "199"
       assert ref_md =~ "CloakPPv2"
+
+      broker_md = DocsLive.read("/docs/cloak/local/secrets-broker").markdown
+      assert broker_md =~ "nearai/op-broker"
+      assert broker_md =~ "op-remote"
+      assert broker_md =~ "publickey-hostbound-v00@openssh.com"
     end
 
-    test "contains zero broken internal /docs/ links and zero overstated forbidden phrases across all 37 Cloak docs pages" do
+    test "contains zero broken internal /docs/ links and zero overstated forbidden phrases across all 38 Cloak docs pages" do
       forbidden = [
         "verified hack-free",
         "unlinkable zkapi",

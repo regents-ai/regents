@@ -266,6 +266,13 @@ defmodule RegentsWeb.Docs.Pages do
              description:
                "Download verified Kiwix, DevDocs, CourtListener, PubMed Central, and Tinfoil Kit packs, and export encrypted .cloaklibrary archives and scrubbed datasets.",
              source: {:cloak_file, "local/offline-data"}
+           },
+           %{
+             key: "cloak/local/secrets-broker",
+             name: "Secrets & SSH Broker",
+             description:
+               "Touch ID, Windows Hello, and Polkit approval for 1Password secrets (op-remote) and OpenSSH 8.9+ hostbound SSH keys for local agents and remote Linux cloud VMs (nearai/op-broker).",
+             source: {:cloak_file, "local/secrets-broker"}
            }
          ]},
         {"Cloud AI",

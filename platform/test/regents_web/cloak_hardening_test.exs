@@ -125,7 +125,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, "# Download Regents Cloak")
 
       win = Cloak.windows_beta_release()
-      assert win.tag == "windows-0.9.4-beta.1"
+      assert win.tag == "windows-0.10.4-beta.1"
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, win.exe_sha256)
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, win.msi_sha256)
       assert String.contains?(hub_md, win.tag)
@@ -133,7 +133,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, win.exe_sha256)
 
       lin = Cloak.linux_beta_release()
-      assert lin.tag == "linux-0.9.4-beta.1"
+      assert lin.tag == "linux-0.10.4-beta.1"
       assert String.contains?(hub_md, lin.tag)
       assert String.contains?(hub_md, lin.deb_x64_url)
       assert String.contains?(hub_md, lin.deb_x64_sha256)
@@ -632,12 +632,12 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert md_conn.resp_body =~ "Mac 0.7.2 Beta (451)"
     end
 
-    test "fallback Cloak release pin matches 0.9.6-594 and /server.json links GitHub repository" do
+    test "fallback Cloak release pin matches 0.10.4-710 and /server.json links GitHub repository" do
       rel = Cloak.release_checksums()
-      assert rel.tag == "0.9.6-594"
+      assert rel.tag == "0.10.4-710"
 
       assert rel.dmg_sha256 ==
-               "eb4cb894b802ef6e127672fba82ee2a39eee3183d5487b89eeffc0d4123953c8"
+               "72201000b729a50960c2f4734baed0f4ef54047947d6d05589ce199a1a4217b9"
 
       conn =
         conn(:get, "/server.json")

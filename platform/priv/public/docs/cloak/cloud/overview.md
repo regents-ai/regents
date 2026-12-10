@@ -13,7 +13,7 @@ Cloak intentionally separates **Local AI** from **Private Cloud AI** rather than
 
 ## All 13 Cloud AI Providers Compared Honestly
 
-Inside **Cloud AI**, providers are organized into two clear sections so cryptographic/enclave guarantees are never conflated with standard gateway routes:
+Inside **Cloud AI → Overview**, all 13 providers appear in a responsive **4-column Cloud Providers gallery** with color-coded **inference-type notch badges and multi-select filters** (**`Private Cloud`**, **`ZK`**, **`Direct`**, **`Gateway`**), hover **Configure…** buttons, external-website confirmation prompts, and a quick-access **Remote Cloud Host Credentials** card linking to [Secrets & SSH Broker](/docs/cloak/local/secrets-broker). Providers are separated clearly so cryptographic/enclave guarantees are never conflated with standard gateway routes:
 
 ### Group A: Private Cloud & zkAPI (8 Providers)
 

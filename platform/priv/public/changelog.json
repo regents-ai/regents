@@ -2977,6 +2977,22 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "desktop-0-10-4",
+          "date": "2026-12-10",
+          "version": "Desktop 0.10.4 Beta (710)",
+          "title": "20 Rex-style Settings upgrades, 4-column Cloud Providers gallery, Secrets & SSH Broker (op-broker), Private Funds guardrails & Taskmarket Margin Guard",
+          "summary": "Published Regents Cloak 0.10.4 Beta across macOS (0.10.4-710, commit f94260c5), Windows 11 (windows-0.10.4-beta.1), and Linux x64/ARM64 (linux-0.10.4-beta.1), adding 20 Rex-inspired Settings and theming upgrades, a 4-column Cloud Providers gallery with multi-type notch filters across all 13 providers, native Secrets & SSH Broker (nearai/op-broker MIT) with Touch ID/Windows Hello/Polkit approval, Best Local Models hardware-matched onboarding, Private Funds anti-footgun guardrails (SM-1 through SM-7, 43 TLA+ models / 199 configs), and Taskmarket Wave 1 Margin Guard with a 3-layer Disclosure Firewall.",
+          "improvements": [
+            "Redesigned Settings with 20 Rex-style upgrades (Search Settings, back/forward history, visual color-scheme and Classic/Glass pickers, Light/Dark theme galleries + Ghostty/iTerm2 import, Shortcuts editor, Notifications, live inline Updates in General, Dock/Menu-Bar icon visibility, Remote Hosts, and Feedback modal) plus a responsive 4-column Cloud Providers gallery with multi-type filter badges (Private Cloud, ZK, Direct, Gateway) and a 2-part Chat Provider + Model picker.",
+            "Added native Secrets & SSH Broker (built on nearai/op-broker, MIT) across macOS (Touch ID), Windows (Windows Hello), and Linux (SO_PEERCRED + Polkit/PAM) for 1Password secrets (op-remote), Git commit signing (git-ssh-sign), OpenSSH 8.9+ hostbound timed SSH approvals, and hardened reverse SSH tunnels to cloud VMs.",
+            "Shipped Private Funds anti-footgun guardrails (SM-1 through SM-7) backed by 43 TLA+ formal models (199 configs), Taskmarket Wave 1 Margin Guard and 3-layer Disclosure Firewall, Best Local Models onboarding, and updated 0.10.4 documentation covering all 38 pages."
+          ],
+          "fixes": [
+            "Resolved all 23 /break-ui Cloud Providers gallery, accessibility, formatting, and responsive layout stress cases, plus offline Surplus wallet create/import, diverse Chat Suggestions, and hover Local model Download controls with free-disk readouts.",
+            "Fixed Windows/Linux Welcome Tour, download progress, and Secrets & SSH Broker parity alongside Privacy Pools v2 cluster hardening, Orbio Suite, OpenGradient dual-track OHTTP/x402, and Hermes 1.0 Phases 1-2."
+          ]
+        },
+        {
           "id": "mac-0-9-6",
           "date": "2026-12-08",
           "version": "Mac 0.9.6 Beta (594)",

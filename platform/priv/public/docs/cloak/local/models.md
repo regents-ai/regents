@@ -4,9 +4,9 @@
 
 > **How Local Models powers the rest of Cloak:** A downloaded local model isn't just for offline **Chat**. Once installed, it powers **`Local ($0)`** inside **Connected Apps (`CloakDoor`)** for Claude Code, Codex, and Hermes background compaction (`Keep background tasks on Local AI`), summarizes **Voice Notes** offline, runs **Taskmarket** bounties at `$0` marginal API cost (100% margin), and—via `Qwen 3.5 9B`—anonymizes writing style locally before Tor-routed **Cloud AI** calls leave your machine.
 
-## Hardware-Matched Recommended Catalog
+## Best Local Models Onboarding & Hardware-Matched Catalog
 
-Cloak's model matrix (`provider-catalog` / `model-matrix-recommended`) inspects your computer's exact unified RAM or GPU VRAM and matches models by role (**Everyday**, **Fast / Small**, **Coding & Tools**, and **Specialist**):
+New installations open directly with **Best Local Models** onboarding—measuring your computer's exact unified RAM or GPU VRAM and free disk space so you can install the right local weights in one click instead of guessing quantizations. Cloak's model matrix (`provider-catalog` / `model-matrix-recommended`) matches models by role (**Everyday**, **Fast / Small**, **Coding & Tools**, and **Specialist**):
 
 ### Flagship 0.10.4 Models by Platform
 
