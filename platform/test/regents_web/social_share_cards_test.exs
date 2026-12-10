@@ -65,13 +65,44 @@ defmodule RegentsWeb.SocialShareCardsTest do
         assert meta.share_image.size == expected_size, "route #{path} wrong size"
         assert is_binary(meta.share_image.alt) and byte_size(meta.share_image.alt) > 10
 
-        static_rel = expected_fragment <> ".png"
+        ext =
+          case Path.extname(URI.parse(meta.share_image.url).path || "") do
+            ".jpg" -> ".jpg"
+            _ -> ".png"
+          end
+
+        static_rel = expected_fragment <> ext
 
         assert File.exists?(Path.join(@static_dir, static_rel)),
                "missing static file #{static_rel}"
       end
 
       assert PublicDocuments.robots_txt() =~ "User-agent: Twitterbot"
+    end
+
+    test "homepage serves fast-loading 1200x630 JPEG share card, descriptive og:title, and precomposed touch icon" do
+      meta = PublicDocuments.metadata("/", "Regents", "Description")
+      assert meta.title == "Regents"
+      assert meta.social_title == "Regents Labs — Personal agents upgrade here."
+      assert meta.share_image.url =~ "/images/share/home"
+      assert String.ends_with?(meta.share_image.url, ".jpg")
+
+      jpg_path = Path.join(@static_dir, "images/share/home.jpg")
+      jpg = File.read!(jpg_path)
+      assert <<0xFF, 0xD8, 0xFF, _rest::binary>> = jpg
+      assert byte_size(jpg) < 150_000
+
+      {:ok, img} = Image.new_from_buffer(jpg)
+      assert Image.width(img) == 1200
+      assert Image.height(img) == 630
+
+      conn =
+        conn(:get, "/apple-touch-icon-precomposed.png")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert conn.status == 200
+      assert get_resp_header(conn, "content-type") == ["image/png"]
+      assert hd(get_resp_header(conn, "cache-control")) =~ "max-age="
     end
 
     test "Paper Pro Daily feed, map, topic-filtered map, and individual paper share cards render valid 1200x630 PNGs" do

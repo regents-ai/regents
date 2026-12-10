@@ -87,7 +87,7 @@ defmodule RegentsWeb do
 
   def static_paths,
     do:
-      ~w(assets fonts images api-contract.openapiv3.yaml apple-touch-icon.png favicon.ico favicon-32.png favicon-192.png favicon.svg mark.png)
+      ~w(assets fonts images api-contract.openapiv3.yaml apple-touch-icon.png apple-touch-icon-precomposed.png favicon.ico favicon-32.png favicon-192.png favicon.svg mark.png)
 
   # phx.digest inserts a hash before the extension of root-level files.
   # Keep the prefix allowlist derived from the same declared public assets.

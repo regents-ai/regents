@@ -46,7 +46,7 @@
   <head>
     <meta charset="utf-8" />
     <Regent.AgentMetadata.head
-      title={metadata.title}
+      title={Map.get(metadata, :social_title, metadata.title)}
       description={metadata.description}
       canonical={canonical}
       site_name="Regents Labs"

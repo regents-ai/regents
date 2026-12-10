@@ -779,6 +779,7 @@ defmodule RegentsWeb.PublicDocuments do
 
     %{
       title: full_title,
+      social_title: full_title,
       prefix: prefix,
       suffix: "",
       description: description,
@@ -798,6 +799,7 @@ defmodule RegentsWeb.PublicDocuments do
 
     %{
       title: full_title,
+      social_title: full_title,
       prefix: prefix,
       suffix: "",
       description: description,
@@ -813,6 +815,7 @@ defmodule RegentsWeb.PublicDocuments do
 
     %{
       title: full_title,
+      social_title: social_title(path, full_title),
       prefix: if(full_title == title, do: "", else: prefix),
       suffix: "",
       description: description,
@@ -825,6 +828,9 @@ defmodule RegentsWeb.PublicDocuments do
       markdown?: markdown_available?(path)
     }
   end
+
+  defp social_title("/", _full_title), do: "Regents Labs — Personal agents upgrade here."
+  defp social_title(_path, full_title), do: full_title
 
   defp format_tab_title("", title), do: title
 
@@ -910,7 +916,6 @@ defmodule RegentsWeb.PublicDocuments do
   @agents_share_alt "Connect your agent to Regents Labs with Sign in with Agent (SIWA), scoped MCP connectors, and owner-controlled approvals"
 
   @share_cards %{
-    "/" => "home",
     "/stake" => "stake",
     "/redeem" => "redeem",
     "/pricing" => "pricing",
@@ -946,6 +951,7 @@ defmodule RegentsWeb.PublicDocuments do
     url("#{path}/share.png?v=#{Application.fetch_env!(:regents, :build).commit}")
   end
 
+  defp static_share_image("/"), do: "/images/share/home.jpg"
   defp static_share_image("/literature"), do: "/images/literature/share.png"
   defp static_share_image("/cloak/download" <> _), do: "/images/share/cloak-download.png"
   defp static_share_image("/cloak/install"), do: "/images/share/cloak-download.png"
@@ -978,7 +984,7 @@ defmodule RegentsWeb.PublicDocuments do
   defp static_share_image(path) when is_map_key(@share_cards, path),
     do: "/images/share/#{@share_cards[path]}.png"
 
-  defp static_share_image(_path), do: "/images/share/home.png"
+  defp static_share_image(_path), do: "/images/share/home.jpg"
 
   defp share_image_size("/literature"), do: {2048, 1024}
   defp share_image_size(_path), do: {1200, 630}
