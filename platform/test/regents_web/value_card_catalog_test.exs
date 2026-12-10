@@ -110,17 +110,9 @@ defmodule RegentsWeb.ValueCardCatalogTest do
         end
       end
 
-      wb_template =
-        File.read!(
-          Path.expand(
-            "../../lib/regents_web/patchbay/controllers/wallet_bench_html/index.html.heex",
-            __DIR__
-          )
-        )
-
-      for key <- ~w(:pb_wallet_bench :pb_evidence :pb_repairs) do
-        assert wb_template =~ key
-      end
+      wb_redirect = get_html("/patchbay/wallet-bench", 37)
+      assert wb_redirect.status == 301
+      assert Plug.Conn.get_resp_header(wb_redirect, "location") == ["/techtree/wallet-bench"]
 
       {:ok, socket} =
         RegentsWeb.Autolaunch.HowItWorksLive.mount(
