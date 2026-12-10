@@ -171,22 +171,32 @@ defmodule Mix.Tasks.Regents.CheckLinks do
         if static_asset_exists?(base), do: [], else: [{:unmatched, source, dest}]
 
       %{route: "/docs/:page", path_params: %{"page" => page}} ->
-        page = String.replace_suffix(page, ".md", "")
-
-        if RegentsWeb.Docs.Pages.page("/docs/" <> page) == nil,
-          do: [{:doc_not_found, source, dest}],
-          else: []
+        verify_doc_path(["docs", page], source, dest)
 
       %{route: "/docs/:product/:page", path_params: %{"product" => prod, "page" => page}} ->
-        page = String.replace_suffix(page, ".md", "")
+        verify_doc_path(["docs", prod, page], source, dest)
 
-        if RegentsWeb.Docs.Pages.page("/docs/" <> prod <> "/" <> page) == nil,
-          do: [{:doc_not_found, source, dest}],
-          else: []
+      %{
+        route: "/docs/:product/:section/:page",
+        path_params: %{"product" => prod, "section" => sec, "page" => page}
+      } ->
+        verify_doc_path(["docs", prod, sec, page], source, dest)
 
       _matched ->
         []
     end
+  end
+
+  defp verify_doc_path(segments, source, dest) do
+    doc_path =
+      "/" <>
+        (segments
+         |> List.update_at(-1, &String.replace_suffix(&1, ".md", ""))
+         |> Enum.join("/"))
+
+    if RegentsWeb.Docs.Pages.page(doc_path) == nil,
+      do: [{:doc_not_found, source, dest}],
+      else: []
   end
 
   defp resolve_route(base) do

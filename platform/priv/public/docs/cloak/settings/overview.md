@@ -1,0 +1,104 @@
+> **Updated for the latest release {{cloak_docs_release}}**
+
+In Cloak **0.10.4**, Settings (`⌘,` on macOS, `Ctrl+,` on Windows/Linux) uses a clean **Rex-style unified settings window** with back/forward navigation (`⌘[` / `⌘]`) and **ten focused General panes** plus quick jump links to Local Models, Cloud AI, Private Funds, and Connected Apps. You can customize everything from your App Icon style, Liquid Glass translucency, custom color themes, and global keyboard shortcuts to cryptographic hardware proofs, Cover Traffic, KV cache shredding, and redacted bug reports.
+
+> **How Settings connects Cloak's five pillars:** **Settings** is the control deck for the whole app: **General** anchors your **Allowed connections Security Profile**, **Firewall** presets, **Connections** (`CloakDoor`), **Voice**, and live **Updates** (with the optional menu bar **Blue Update Dot**); **Remote Hosts** bridges **Local AI** across LAN/SSH workstations and mobile companions; **Status & Proofs** inspects **Private Cloud AI** TLS/TEE proofs, **Private Payments** expiry alerts, and formal verification models; and **Developer** surfaces live `CloakDoor` diagnostics (`127.0.0.1:8742`).
+
+## All 10 Settings Panes (`GeneralSubTab` Reference)
+
+Open **Settings** (`⌘,` / `Ctrl+,`) to inspect every pane:
+
+### 1. General
+Your primary workspace preferences and master guardrails:
+- **Updates (Inline Update Row + Blue Update Dot):** Displays live version/build status, lets you click **Check for Updates…** directly in-pane (Sparkle 2.8.1 EdDSA-signed on macOS; signed updater manifest on Windows/Linux), and drives the subtle **blue update indicator dot** inside the menu bar / tray when a newer verified build is ready (always suppressed in **`Local only`** Security Profile).
+- **App Icon (`macOS`):** Switch dynamically between **Dynamic**, **Classic**, **Stealth**, and **Obsidian** app icons right inside General.
+- **Visibility & Startup:** Toggle **Show in Dock**, **Show in Menu Bar**, and **Launch at login** independently.
+- **Device Label & Remote Control:** Name this machine cleanly (displayed in **Phone Handoff**, paired devices, and Remote Hosts) and toggle remote companion control permissions.
+- **Connections & Allowed Connections:** Quick selector for your Security Profile (**`Local only`**, **`Anon only`**, **`All modes`**) and `CloakDoor` status.
+- **Firewall Presets:** 1-click access to **Private Data Mask** toggles (**Standard**, **Strict**, **Custom**) and the **Firewall Test Sheet**.
+- **Regents Account (Optional QR Pairing):** Optional QR / pairing link to connect your Regents Labs identity (`SIWA`)—never required for Local AI, Wallets, or Cloud AI.
+- **Save Chat History & Voice:** Toggle encrypted on-disk chat persistence vs RAM-only ephemeral chats, and configure **Local Voice** (**Apple `SpeechAnalyzer` / Windows Speech + Supertonic 3** neural TTS voices).
+
+### 2. Remote Hosts
+Turn multiple machines into one personal private fleet:
+- **HTTP, HTTPS & SSH-Tunneled Hosts:** Add remote **Cloak**, **Ollama**, **LM Studio**, **Splash**, **mlx-serve**, or **TensorFold** servers across LAN or SSH (`ssh://…`) tunnels. Click **Test** to probe `/v1/models` (`Local only` permits loopback `127.0.0.1` tunnels cleanly while requiring `All modes` for non-loopback LAN/HTTPS endpoints) or copy ready-made `ssh -N -L` tunnel commands.
+- **Install Cloak on Other Devices:** Built-in split launcher to open **Pair / Install…** QR handoff for **iPhone & Android** or open the cross-OS **Installation Guide** (`macOS`, `Windows`, `Linux`).
+- **SSH Agent Configuration:** Choose where `ssh://` hosts resolve local SSH keys cleanly without pasting keys into chat.
+
+### 3. Interface
+Tailor window chrome, density, and navigation to how you work:
+- **Color Scheme:** `System`, `Light`, or `Dark`.
+- **Interface Style:** Choose between **Classic** and native **Liquid Glass** (macOS 26+ translucent chrome) or desktop glass styling.
+- **Tint With Theme:** Harmonize window surfaces subtly with your chosen accent palette.
+- **Sidebar Behavior & Customize Sidebar:** Auto-collapse below narrow window widths (`< 940pt`) and toggle visibility of individual left-rail spheres (`Local`, `Cloud AI`, `Apps`, `Private`, `Work`) to keep only the workflows you use on screen.
+- **Pane Style:** Adjust panel contrast and separation cleanly across narrow or full-screen layouts.
+
+### 4. Themes
+Pick distinct curated **Light** and **Dark** theme palettes—allowing independent day/night aesthetics across Chat bubbles, code blocks, and sidebar accents while maintaining readable contrast.
+
+### 5. Shortcuts
+Bind Cloak smoothly into muscle memory using native `ShortcutRecorder` controls (no intrusive Accessibility permissions needed for the default Carbon hotkey!):
+- **Global Hotkeys:** Record custom triggers for **Quick Bar** (`⌘⌥Space` / configurable) and the **2-Ring Radial Command Wheel** (`⌥⇧Space` on macOS, `Ctrl+Alt` wheel on desktop).
+- **Navigation & Mode Shortcuts:** View/customize mode switches (`⌘1`–`⌘4`), workspace spheres (`⌘⌥1`–`⌘⌥6`), Security toggle (`⌘⌥S`), Pop-Out Window (`⌘⇧P`), Voice Dictation (`⌘⇧D`), and Settings back/forward (`⌘[` / `⌘]`).
+- **OS Services:** Shortcut status for **macOS Services** (`Ask Cloak Privately`, `Scrub Secrets with Cloak`, `Rewrite Privately`).
+
+### 6. Notifications
+Granular local notification routing paired with a 1-click **Send Test Notification** button:
+- Master **Allow Notifications** + sound controls.
+- Independent categories for **Security & Firewall** (blocked secret alerts, corrupt ledger alerts, zkAPI Days 20/25/28/29 expiry alerts), **Model Downloads** (weight verification finished), **Background Chat Replies**, and **Work & Taskmarket** (queued `propose_action` approvals and settlement confirmations).
+
+### 7. Status & Proofs (`TrustProofsSheet`)
+Cloak's live cryptographic verification dashboard—never black-box marketing claims:
+- **Secure Hardware & Runtime Posture:** Live Apple Silicon / GPU / CPU enclave status, OS keystore health, and active Tor daemon checks.
+- **Release Verification:** Inspect live app binary **SHA-256**, Apple Developer ID **`CDHash`** (Team `367G3Z7G3J`), and **`ML-DSA-65` (FIPS 204)** post-quantum release signature verification.
+- **Formal Verification Specs:** Live catalog inspecting Cloak's formal verification suite (**`43` TLA+ models across `199` configs**, **Lean 4 `CloakPPv2` (`13` theorems, `0` `sorryAx`)**, and **`6` Z3 containment checks**—displaying live compiled model counts cleanly alongside model descriptions).
+- **Expiry Alerts & Redacted Audit Receipts:** 1-click **Enable Alerts** / **Test Alert** for `ExpiryGuard`, plus export of `0o600` SHA-256-fingerprinted **Redacted Cloud Audit Receipts** containing **zero** raw PII, secrets, or prompt text.
+
+### 8. Advanced
+Low-level privacy, memory hygiene, and reset controls:
+- **Cover Traffic:** Instant zero-restart ON/OFF toggle + inspect/copy `cover-log.jsonl` + **Clear Last Hour** / **Clear All**.
+- **Free Memory:** Idle worker unload timer (default `2 minutes` for local models, `15 minutes` for prompt rewriter, aggressive eviction for inactive heavy runtimes).
+- **NEAR Hardware Check & Venice Anonymous Preferences:** Inspect/refresh `cloak-near` attestation posture and default privacy tiers.
+- **Persist Encrypted KV Cache + Shred Now:** Optionally store Apple MLX KV prefix caches encrypted on disk for instant cold-boot resume—with a 1-click **Shred Now** button to wipe caches irreversibly whenever desired.
+- **Restore Defaults…:** Safe reset of UI preferences without silently wiping keys or encrypted chats unless confirmed explicitly.
+
+### 9. Developer
+Engineered for power users, contributors, and coding-agent debugging:
+- **Port Configuration (`PortRow`):** Change CloakDoor's loopback listen port cleanly (default **`8742`** on release builds, `8743` on parallel Dev builds; range `1024...65535`).
+- **Spawned Commands & Session Log:** Inspect live spawned sub-processes (`tor`, `vmlx`, `llama.cpp`, `cloak-near`, `anon_funds_ppv2`), exit codes, memory gauges, and rolling session logs.
+- **Diagnostics:** Copy environment and gateway diagnostics directly for local debugging.
+
+### 10. Feedback
+Submit clean, safe bug reports without leaking secrets:
+- **Integrated Bug Form + Screenshots:** Attach screenshots cleanly (up to `25 MB` total) alongside **Redacted Diagnostic Reports** stripped of API keys, wallet seeds, and prompt histories.
+- **Patchbay Agent Prompt (`agentPrompt`) Copy:** 1-click copy of structured issue prompts formatted for [Patchbay](https://regents.sh/patchbay/cloak) or coding-agent triage, plus direct links to `build@regents.sh`, `@regents_sh`, and `github.com/regents-ai/cloak`.
+
+> **Windows & Linux Note:** Cloak **0.10.4** uses the **exact same 10-pane Rex Settings architecture** across the Tauri desktop app on **Windows 10/11** and **Linux**, adapting only OS-native pieces (for example: Windows DPAPI / Linux Secret Service `oo7` status in `General`, Linux `systemd --user` expiry notification timers under `Notifications`, Windows/Linux binary verification in `Status & Proofs`, and macOS-only App Icon / Liquid Glass toggles omitted cleanly where OS frameworks differ).
+
+## Use Cases
+
+### Use Case 1: Connecting Your Mac Studio to Your Travel Laptop via `Remote Hosts`
+Configure your home workstation over `ssh://studio.local` in **Remote Hosts** (`ssh -N -L 11434:127.0.0.1:11434`), keeping your heavy 70B/MoE weights spinning silently at home while driving them inside Cloak's thin laptop shell.
+
+### Use Case 2: Auditing Live Security Posture Before Using Shielded Funds
+Open **Settings → Status & Proofs**, trigger **Send Test Notification** under **Notifications**, verify binary SHA-256 / `CDHash`, and inspect your live **Cover Traffic** and `ExpiryGuard` posture before locking `ETH` or `USDC` inside Private Funds.
+
+### Use Case 3: Safe Ephemeral Research With Instant KV Shredding
+Turn **`Save chat history` Off** in **General**, turn **`Persist encrypted KV cache` Off** (or tap **Shred Now** under **Advanced** right after finishing), and switch themes/profiles without leaving forensic conversation residue behind.
+
+## Try combining with…
+
+- [Security Profiles, Tor & Sandboxing](/docs/cloak/settings/security) — learn what `Allowed connections` enforces beneath the Settings toggles.
+- [Menu Bar, Quick Bar & Radial Command Wheel](/docs/cloak/quick-controls) — trigger global shortcuts (`⌘⌥Space`, `⌥⇧Space`) configured inside **Settings → Shortcuts**.
+- [Architecture, CLI & Formal Proofs](/docs/cloak/reference) — dive deeper into the CLI commands (`cloak doctor`, `cloak crypto-status`) and formal specs powering **Status & Proofs**.
+
+<details class="docs-agent-details">
+<summary>More Details</summary>
+
+**Written for agents:**
+
+- **Exact 10 `GeneralSubTab` panes (`SettingsView.swift`):** `General` (`.preferences`), `Remote Hosts` (`.remoteHosts`), `Interface` (`.interface`), `Themes` (`.themes`), `Shortcuts` (`.shortcuts`), `Notifications` (`.notifications`), `Status & Proofs` (`.status`), `Advanced` (`.advanced`), `Developer` (`.developer`), `Feedback` (`.feedback`). Plus sibling workspace panes: `Local Models` (`.llama`), `Cloud AI` (`.privateCloud`), `Private Funds` (`.anonFunds`), `Connected Apps` (`.connectedApps`).
+- **Key settings knobs:** `defaultDoorPort = 8742` (`8743` in `Cloak Dev`, `1024...65535`), `defaultFreeMemory = 2 min`, Rewriter idle unload `15 min`, Cover Traffic 58-URL pool + `cover-log.jsonl` (`0o600`), `AppIconStyle` (`dynamic`/`classic`/`stealth`/`obsidian`, macOS), `persistEncryptedKVCache` + `Shred Now`, `Updates` inline row + menu bar blue dot (suppressed under `Local only`), max feedback attachments `25 MB`.
+- **4-state status:** Active in `0.10.4` across macOS, Windows, and Linux (macOS-specific UI toggles like `App Icon` and `Liquid Glass` scoped natively to macOS).
+
+</details>

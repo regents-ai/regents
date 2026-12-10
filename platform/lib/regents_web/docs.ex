@@ -199,6 +199,8 @@ defmodule RegentsWeb.Docs do
     end
   end
 
+  defp part({"details", _attrs, _children}, parts), do: parts
+
   defp part({"pre", _attrs, _children}, parts), do: parts
 
   defp part(node, parts),
@@ -410,18 +412,22 @@ defmodule RegentsWeb.Docs do
     rewritten <> fragment
   end
 
-  defp walk(nodes, state, ctx) do
+  defp walk(nodes, state, ctx, in_details? \\ false) do
     Enum.flat_map_reduce(nodes, state, fn
+      {"details", attrs, children}, state ->
+        {children, state} = walk(children, state, ctx, true)
+        {[{"details", attrs, children}], state}
+
       {tag, attrs, children}, {ids, blocks, toc} when tag in ["h2", "h3"] ->
         title = Floki.text(children)
         id = unique_id(slug(title), ids)
         level = if tag == "h2", do: 2, else: 3
+        next_toc = if(in_details?, do: toc, else: [%{id: id, title: title, level: level} | toc])
 
-        {[{tag, [{"id", id} | attrs], children}],
-         {MapSet.put(ids, id), blocks, [%{id: id, title: title, level: level} | toc]}}
+        {[{tag, [{"id", id} | attrs], children}], {MapSet.put(ids, id), blocks, next_toc}}
 
       {"a", attrs, children}, state ->
-        {children, state} = walk(children, state, ctx)
+        {children, state} = walk(children, state, ctx, in_details?)
         {[{"a", rewrite_anchor_attrs(attrs, ctx), children}], state}
 
       {"pre", attrs, children}, {ids, blocks, toc} ->
@@ -430,7 +436,7 @@ defmodule RegentsWeb.Docs do
         {[{"div", [{"class", "docs-code"}], [code | copy_icon(id)]}], {ids, blocks + 1, toc}}
 
       {"table", attrs, children}, state ->
-        {children, state} = walk(children, state, ctx)
+        {children, state} = walk(children, state, ctx, in_details?)
 
         {[
            {"div",
@@ -443,7 +449,7 @@ defmodule RegentsWeb.Docs do
          ], state}
 
       {tag, attrs, children}, state ->
-        {children, state} = walk(children, state, ctx)
+        {children, state} = walk(children, state, ctx, in_details?)
         {[{tag, attrs, children}], state}
 
       node, state ->

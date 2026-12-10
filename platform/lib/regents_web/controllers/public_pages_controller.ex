@@ -130,15 +130,17 @@ defmodule RegentsWeb.PublicPagesController do
     "privacy" => "/privacy",
     "terms" => "/terms"
   }
-  @unadvertised_docs_keys ["iphone", "cloak/claude-code"]
+  @advertised_cloak_keys ~w(cloak cloak/reference cloak/install cloak/wallets)
+  @unadvertised_docs_keys ["iphone"]
 
   @doc "Canonical public page slugs accepted by `/api/v1/pages/:page` and `regents_about`."
   @spec page_names() :: [String.t()]
   def page_names do
     docs_names =
       for page <- Docs.Pages.all(),
-          page.product in ["regents", "cloak"] or page.key == page.product,
-          page.key not in @unadvertised_docs_keys,
+          (page.product == "regents" or page.key == page.product or
+             page.key in @advertised_cloak_keys) and
+            page.key not in @unadvertised_docs_keys,
           do: docs_page_name(page)
 
     (Map.keys(@static_page_paths) ++ docs_names) |> Enum.sort()

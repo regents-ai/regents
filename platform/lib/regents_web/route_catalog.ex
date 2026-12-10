@@ -122,6 +122,13 @@ defmodule RegentsWeb.RouteCatalog do
       route_spec_id: :docs
     },
     %Entry{
+      path_pattern: "/docs/:product/:section/:page",
+      live_action: :docs_section_page,
+      parameter_schema: %{product: :docs_product, section: :docs_section, page: :docs_subpage},
+      reserved_values: %{},
+      route_spec_id: :docs
+    },
+    %Entry{
       path_pattern: "/account",
       live_action: :account,
       parameter_schema: %{},
@@ -378,6 +385,19 @@ defmodule RegentsWeb.RouteCatalog do
   end
 
   defp validate_params!(
+         %Entry{live_action: :docs_section_page},
+         %{"product" => product, "section" => section, "page" => page}
+       )
+       when is_binary(product) and is_binary(section) and is_binary(page) do
+    if RegentsWeb.Docs.Pages.page("/docs/" <> product <> "/" <> section <> "/" <> page) != nil,
+      do: :ok,
+      else: raise(NotFoundError)
+  end
+
+  defp validate_params!(%Entry{live_action: :docs_section_page}, _params),
+    do: raise(NotFoundError)
+
+  defp validate_params!(
          %Entry{live_action: :docs_subpage},
          %{"product" => product, "page" => page}
        )
@@ -531,12 +551,20 @@ defmodule RegentsWeb.RouteCatalog do
   defp handoff_params(:paper_pro_daily_paper), do: %{"paper" => "00000000"}
   defp handoff_params(:docs_page), do: %{"page" => "limits"}
   defp handoff_params(:docs_subpage), do: %{"product" => "cloak", "page" => "install"}
+
+  defp handoff_params(:docs_section_page),
+    do: %{"product" => "cloak", "section" => "cloud", "page" => "zkapi"}
+
   defp handoff_params(:siwa_site), do: %{"site_id" => "00000000-0000-0000-0000-000000000000"}
   defp handoff_params(_), do: %{}
 
   defp destination(:regent_profile, %{"slug" => slug}), do: "/regents/#{slug}"
   defp destination(:blog_post, %{"slug" => slug}), do: "/articles/#{slug}"
   defp destination(:paper_pro_daily, %{"paper" => paper}), do: "/paper-pro-daily/#{paper}"
+
+  defp destination(:docs, %{"product" => product, "section" => section, "page" => page}),
+    do: "/docs/#{product}/#{section}/#{page}"
+
   defp destination(:docs, %{"product" => product, "page" => page}), do: "/docs/#{product}/#{page}"
   defp destination(:docs, %{"page" => page}), do: "/docs/#{page}"
   defp destination(:siwa_sites, %{"site_id" => id}), do: "/siwa/sites/#{id}"

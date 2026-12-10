@@ -1,0 +1,279 @@
+defmodule RegentsWeb.CloakDocsV010Test do
+  use ExUnit.Case, async: false
+  import Plug.Conn
+  import Plug.Test
+
+  alias RegentsWeb.{Docs, DocsLive, Endpoint, PublicDocuments, RouteCatalog}
+  alias RegentsWeb.Docs.Pages
+
+  setup_all do
+    {:ok, _} = Application.ensure_all_started(:phoenix)
+
+    children =
+      if(Process.whereis(Regents.PubSub), do: [], else: [{Phoenix.PubSub, name: Regents.PubSub}]) ++
+        if(Process.whereis(Regents.RateLimiter), do: [], else: [Regents.RateLimiter]) ++
+        if(Process.whereis(RegentsWeb.Endpoint),
+          do: [],
+          else: [{RegentsWeb.Endpoint, server: false}]
+        )
+
+    case children do
+      [] ->
+        :ok
+
+      list ->
+        {:ok, sup} = Supervisor.start_link(list, strategy: :one_for_one)
+
+        on_exit(fn ->
+          try do
+            if Process.alive?(sup), do: Supervisor.stop(sup)
+          catch
+            :exit, _ -> :ok
+          end
+        end)
+
+        :ok
+    end
+  end
+
+  @expected_groups [
+    {"Start", ["/docs/cloak", "/docs/cloak/install", "/docs/cloak/quick-controls"]},
+    {"Chat", ["/docs/cloak/chat"]},
+    {"Local",
+     [
+       "/docs/cloak/local/models",
+       "/docs/cloak/local/voice-notes",
+       "/docs/cloak/local/access",
+       "/docs/cloak/local/projects",
+       "/docs/cloak/local/offline-data"
+     ]},
+    {"Cloud AI",
+     [
+       "/docs/cloak/cloud",
+       "/docs/cloak/cloud/zkapi",
+       "/docs/cloak/cloud/near-ai",
+       "/docs/cloak/cloud/boundless",
+       "/docs/cloak/cloud/venice",
+       "/docs/cloak/cloud/surplus",
+       "/docs/cloak/cloud/orbio",
+       "/docs/cloak/cloud/opengradient",
+       "/docs/cloak/cloud/chutes",
+       "/docs/cloak/cloud/prime",
+       "/docs/cloak/cloud/openrouter",
+       "/docs/cloak/cloud/engy",
+       "/docs/cloak/cloud/deepinfra",
+       "/docs/cloak/cloud/akashml"
+     ]},
+    {"Apps (CloakDoor)", ["/docs/cloak/apps", "/docs/cloak/claude-code", "/docs/cloak/firewall"]},
+    {"Private (Wallet & Money)",
+     [
+       "/docs/cloak/private",
+       "/docs/cloak/private/railgun",
+       "/docs/cloak/private/privacy-pools-v2",
+       "/docs/cloak/private/kohaku-pq-ethereum",
+       "/docs/cloak/wallets"
+     ]},
+    {"Work",
+     ["/docs/cloak/work/darkbloom", "/docs/cloak/work/taskmarket", "/docs/cloak/work/antseed"]},
+    {"Settings & Reference",
+     ["/docs/cloak/settings/security", "/docs/cloak/settings", "/docs/cloak/reference"]}
+  ]
+
+  @all_cloak_paths Enum.flat_map(@expected_groups, &elem(&1, 1))
+
+  describe "Cloak 0.10.4 IA, routing, and backwards compatibility" do
+    test "mirrors Cloak 0.10.4 app structure across 8 groups and 37 pages while preserving canonical routes" do
+      groups = Pages.groups_for("cloak")
+
+      assert Enum.map(groups, fn g -> {g.name, Enum.map(g.pages, & &1.path)} end) ==
+               @expected_groups
+
+      assert Enum.count(@all_cloak_paths) == 37
+
+      for legacy <- [
+            "/docs/cloak",
+            "/docs/cloak/install",
+            "/docs/cloak/reference",
+            "/docs/cloak/claude-code",
+            "/docs/cloak/wallets"
+          ] do
+        assert legacy in @all_cloak_paths
+        assert Pages.page(legacy) != nil
+      end
+    end
+
+    test "resolves all 37 routes via RouteCatalog, HTML GET, and Markdown .md twin GET" do
+      for {path, idx} <- Enum.with_index(@all_cloak_paths) do
+        spec =
+          case String.split(path, "/", trim: true) do
+            ["docs", page] ->
+              RouteCatalog.fetch!(:docs_page, %{"page" => page})
+
+            ["docs", product, page] ->
+              RouteCatalog.fetch!(:docs_subpage, %{"product" => product, "page" => page})
+
+            ["docs", product, section, page] ->
+              RouteCatalog.fetch!(:docs_section_page, %{
+                "product" => product,
+                "section" => section,
+                "page" => page
+              })
+          end
+
+        assert spec.route_id == :docs
+        assert spec.destination == path
+
+        html_conn =
+          %{conn(:get, path) | remote_ip: {10, 241, 88, rem(idx, 200) + 1}}
+          |> put_req_header("accept", "text/html")
+          |> Endpoint.call(Endpoint.init([]))
+
+        assert html_conn.status == 200, "expected HTML 200 for #{path}"
+
+        md_conn =
+          %{conn(:get, path <> ".md") | remote_ip: {10, 241, 89, rem(idx, 200) + 1}}
+          |> put_req_header("accept", "text/markdown")
+          |> Endpoint.call(Endpoint.init([]))
+
+        assert md_conn.status == 200, "expected Markdown 200 for #{path}.md"
+        assert get_resp_header(md_conn, "content-type") |> hd() =~ "text/markdown"
+        assert md_conn.resp_body =~ "Updated for the latest release 0.10.4"
+      end
+    end
+  end
+
+  describe "Interactive <details> dropdown rendering, sanitization, and search/TOC exclusion" do
+    test "renders release 0.10.4 stamp and intact <details class=\"docs-agent-details\"> dropdown on every Cloak page" do
+      for path <- @all_cloak_paths do
+        read = DocsLive.read(path)
+        html = Phoenix.HTML.safe_to_string(read.html)
+
+        assert html =~ "Updated for the latest release 0.10.4",
+               "missing rendered 0.10.4 release stamp on #{path}"
+
+        frag = Floki.parse_fragment!(html)
+        assert [detail] = Floki.find(frag, "details.docs-agent-details")
+
+        summary = Floki.find([detail], "summary") |> Floki.text() |> String.trim()
+        assert summary == "More Details"
+
+        toc_titles = Enum.map(read.toc, & &1.title)
+        refute Enum.any?(toc_titles, &String.contains?(&1, "More Details"))
+      end
+    end
+
+    test "PublicDocuments.html/1 preserves <details>/<summary> while stripping XSS payloads inside details" do
+      md = """
+      <details class="docs-agent-details">
+      <summary>More Details</summary>
+
+      Safe **markdown** inside details.
+
+      <script>alert("xss")</script>
+      <img src="x" onerror="alert(1)">
+      <a href="javascript:alert(2)">bad link</a>
+
+      </details>
+      """
+
+      rendered = md |> PublicDocuments.html() |> Phoenix.HTML.safe_to_string()
+      assert rendered =~ ~s(<details class="docs-agent-details">)
+      assert rendered =~ "<summary>More Details</summary>"
+      assert rendered =~ "<strong>markdown</strong>"
+      refute rendered =~ "<script"
+      refute rendered =~ "onerror="
+      refute rendered =~ "javascript:alert"
+    end
+
+    test "Docs.search_index/0 excludes collapsed agent appendix text while indexing visible headings" do
+      pages = Jason.decode!(Docs.search_index())
+      zkapi = Enum.find(pages, &(&1["path"] == "/docs/cloak/cloud/zkapi"))
+      assert zkapi != nil
+      joined = Jason.encode!(zkapi["parts"])
+      refute String.contains?(joined, "Written for agents:")
+    end
+  end
+
+  describe "Content integrity, 0.10.4 coverage, and internal link hygiene" do
+    test "covers all 10 Settings panes, Work platforms, Private protocols, and strict platform/honesty bounds" do
+      settings_md = DocsLive.read("/docs/cloak/settings").markdown
+
+      for pane <- [
+            "General",
+            "Remote Hosts",
+            "Interface",
+            "Themes",
+            "Shortcuts",
+            "Notifications",
+            "Status & Proofs",
+            "Advanced",
+            "Developer",
+            "Feedback"
+          ] do
+        assert settings_md =~ pane, "missing Settings pane #{pane}"
+      end
+
+      chutes_md = DocsLive.read("/docs/cloak/cloud/chutes").markdown
+      assert chutes_md =~ "macOS and Linux only"
+      assert chutes_md =~ "ML-KEM-768"
+
+      darkbloom_md = DocsLive.read("/docs/cloak/work/darkbloom").markdown
+      assert darkbloom_md =~ "macOS only"
+      assert darkbloom_md =~ "macOS 27"
+
+      taskmarket_md = DocsLive.read("/docs/cloak/work/taskmarket").markdown
+      assert taskmarket_md =~ "Margin Guard"
+      assert taskmarket_md =~ "Submission Quarantine"
+      assert taskmarket_md =~ "cloak_tm_draft_task_request"
+
+      ppv2_md = DocsLive.read("/docs/cloak/private/privacy-pools-v2").markdown
+      assert ppv2_md =~ "Association Set"
+      assert ppv2_md =~ "Ragequit"
+      assert ppv2_md =~ "CloakPPv2"
+
+      railgun_md = DocsLive.read("/docs/cloak/private/railgun").markdown
+      assert railgun_md =~ "0zk"
+      assert railgun_md =~ "Private Proofs of Innocence"
+      assert railgun_md =~ "Broadcasters"
+
+      kohaku_md = DocsLive.read("/docs/cloak/private/kohaku-pq-ethereum").markdown
+      assert kohaku_md =~ "Kohaku"
+      assert kohaku_md =~ "LeanSPHINCS"
+      assert kohaku_md =~ "EIP-8141"
+
+      ref_md = DocsLive.read("/docs/cloak/reference").markdown
+      assert ref_md =~ "43"
+      assert ref_md =~ "199"
+      assert ref_md =~ "CloakPPv2"
+    end
+
+    test "contains zero broken internal /docs/ links and zero overstated forbidden phrases across all 37 Cloak docs pages" do
+      forbidden = [
+        "verified hack-free",
+        "unlinkable zkapi",
+        "source code never leaves your machine",
+        "zero-leakage distillation",
+        "local mode only (100% offline)",
+        "/releases/latest/"
+      ]
+
+      for path <- @all_cloak_paths do
+        read = DocsLive.read(path)
+        down = String.downcase(read.markdown)
+
+        for phrase <- forbidden do
+          refute String.contains?(down, phrase), "found forbidden #{phrase} in #{path}"
+        end
+
+        frag = Floki.parse_fragment!(Phoenix.HTML.safe_to_string(read.html))
+
+        for href <- Floki.attribute(frag, "a[href]", "href") do
+          if String.starts_with?(href, "/docs/") do
+            target = href |> String.split("#") |> hd() |> String.trim_trailing(".md")
+            assert Pages.page(target) != nil, "broken /docs link #{href} found in #{path}"
+          end
+        end
+      end
+    end
+  end
+end

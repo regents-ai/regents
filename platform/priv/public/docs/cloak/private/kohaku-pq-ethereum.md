@@ -1,0 +1,67 @@
+> **Updated for the latest release {{cloak_docs_release}}**
+
+Ethereum is shifting toward **wallet-native privacy** ([Kohaku](https://ethereum.org)) and **post-quantum transaction readiness** (**PQAI devnets**, **LeanSPHINCS**, and **`EIP-8141` Frame Transactions**). At the same time, Regents Cloak is evolving into a new product category: **an agent-native private wallet + local/cloud AI manager in one inspectable application**.
+
+> **Honest Dev-Gated Posture (`0.10.4`):** Cloak's post-quantum **`LeanSPHINCS`**, **`EIP-8141` Frame Transactions (`0x06`)**, and **`LeanPCS` WHIR** code paths targeting Daisugi / PQAI devnets (`701563864`) are **strictly dev-gated** (`-DCLOAK_SHIELDED_WALLET_DEV`, with **0 symbols and 0 artifacts** inside shipped production `Cloak.app`, checked by `scripts/verify_prod_exclusion.py`) and **disabled fail-closed on Ethereum Mainnet (`1`), Base (`8453`), and Sepolia (`11155111`)**. Production Cloak ships live-capable EVM custody, Privacy Pools v2, stealth addresses, and zkAPI today while preparing cleanly alongside Kohaku and Ethereum PQAI upgrades.
+
+> **How this connects Cloak's five pillars:** Kohaku and PQAI security protect the bottom layers (**Private Payments** and **Security Settings**), while putting them inside the exact same desktop shell as **Local AI**, **Private Cloud AI**, and **CloakDoor** enables something browser-extension wallets cannot do alone: **private intelligence deciding *when*, *where*, and *under what firewall/budget policy* your money moves.**
+
+## Part 1: Why Ethereum Built Kohaku & PQAI Devnets
+
+### 1. The Kohaku Privacy Wallet Framework
+Introduced by the **Ethereum Foundation**, **[Kohaku](https://ethereum.org)** (`@kohaku-eth/pq-account` and open modular wallet SDKs) addresses a fundamental weakness in mainstream Ethereum UX: standard wallets leak balances, RPC IP queries, and social graphs by default, while privacy tools (RAILGUN, Privacy Pools, stealth addresses) forced users into fragmented standalone UIs.
+
+Kohaku establishes a shared **"privacy OS" architecture** for wallets:
+- **Bundled Light-Client & Transport Hygiene (Helios / Tor-like isolation):** Prevents public RPC nodes from trivially tying your IP address to every `eth_getBalance` or `eth_call`.
+- **Unified Privacy Protocol Adapters:** Routes value cleanly across compliant Privacy Pools, RAILGUN `0zk` notes, and stealth payments behind one wallet interface.
+- **Post-Quantum Account Adapters (`ethereum/kohaku` PR `#258`):** Experiments natively with modular post-quantum signing schemes and ZK recovery.
+
+### 2. Post-Quantum & AI (`PQAI`) Security & "Harvest Now, Decrypt Later"
+The Ethereum Foundation elevated **Post-Quantum & AI (`PQAI`) security** alongside target upgrades such as **Hegotá**, spinning up public **PQAI / Daisugi devnets** (`daisugi-devnet-0` / `pq-devnet-1`) to test quantum-safe execution and consensus under real network rules.
+
+For privacy wallets specifically, quantum risk isn't distant: adversaries recording today's encrypted on-chain memos or ECDSA signatures could later break discrete-log schemes once large fault-tolerant quantum machines arrive (**"Harvest Now, Decrypt Later"**). Moving transaction authorization off bare `ECDSA` (`secp256k1`) is Layer 1 of defense.
+
+### 3. `LeanSPHINCS` & Versioned `EIP-8141` Frames (`0x06`) Inside Cloak
+Inside Cloak's experimental `wallet/engine/src/pq_frames.rs` (dev-gated):
+- **Stateless Hash-Based Signing (`lean_sphincs` from `leanEthereum/leanVM`):** Selected specifically over stateful `lean_xmss` because stateful schemes carry a catastrophic leaf-index reuse footgun if a user ever restores a wallet snapshot. `LeanSPHINCS` hashes deterministically with Keccak-256 (`N=16`, `7,740`-byte signatures verified in `515` Keccak permutations, `32`-byte `SK.seed`, `2^30` lifetime), cutting signature overhead significantly compared to early draft baselines while keeping mathematical assumptions purely hash-based (no lattice assumptions for signatures) and computer-verified in Lean 4 specs.
+- **`EIP-8141` Frame Transactions (`FRAME_TX_TYPE = 0x06`):** Replaces monolithic EOA signatures with explicit `DEFAULT`, `VERIFY`, `SENDER`, and **`PROOF`** frames (`[chain_id, nonce, sender, frames, fees, blob_versioned_hashes]`), strict 2D gas (`EIP-8037`), and per-frame receipts (`0x0` revert / `0x1` success / `0x2` skipped atomic batch).
+- **Honest Cryptographic Limits:** Upgrading **Layer 1 (`LeanSPHINCS` account authorization)** does **not** magically make **Layer 2** BN254 Groth16 SNARKs (Privacy Pools v2 / RAILGUN), `X25519` note encryption, or underlying L1/L2 consensus post-quantum yet—and Ledger/Trezor USB dongles do not sign `LeanSPHINCS` frames today. Cloak labels those boundaries explicitly (`PqFramesAccountLifecycle.tla`, `ShieldedWalletLeanPcs.tla`).
+
+## Part 2: Why an Agent-Native Private Wallet + AI Manager Is a New Category
+
+Why build a **private payments wallet** directly inside an **AI desktop app** instead of shipping two separate apps?
+
+1. **Money & Intelligence Meet at `HTTP 402` (`x402`, `MPP`, `zkAPI`, `$OPG`, `Taskmarket`):** Agents today don't just chat—they **pay per API turn**, **post USDC bounties**, **claim paid work**, **rebalance credits across chains**, and **subscribe to verified inference**. Doing this safely via a browser MetaMask popup every 30 seconds breaks autonomous work; handing an autonomous AI agent an unguarded seed phrase inside `.env` is reckless!
+2. **A Shared Pre-Send Privacy & Spend Control Plane:** Because Cloak manages **both** the inference firewall (`Private Data Mask`, `CloakDoor`) **and** the wallet (`SpendLedger`, `ShieldedGrantLedger`, `PrivacyAudit`), the *wallet* knows *why* an agent wants funds (`Taskmarket Margin Guard`: is the API bill lower than the bounty payout? `ShieldedGrantLedger`: did this grant come from an untrusted prompt injection?) and the *AI manager* knows *not* to leak private wallet/identity context into cloud requests.
+3. **Persona Separation Without Operational Exhaustion:** In separate tools, users copy `USDC` earned from work straight into AI API wallets using the same `0x…` EOA—erasing privacy instantly. Cloak automates **gasless Tor Work → Private Pools → fresh isolated Cloud AI wallet** in one native desktop loop.
+4. **Local Intelligence Protecting Your Wallet UX:** Instead of trusting a remote SaaS copilot with your balances, **Local AI** (`$0`) helps verify contracts, summarize diffs, and plan multi-step workflows completely offline—while `wallet/engine` asks your **Touch ID / Face ID / Windows Hello** before releasing real signatures.
+
+> **Windows & Linux Note:** Cloak's dev-gated `pq_frames.rs` and `LeanPCS` engines live inside shared cross-platform Rust `wallet/engine` (`macOS`, `Windows`, `Linux`). In all release builds (`0.10.4`) across all three desktop OSes, these experimental PQ-Frames / Daisugi paths are excluded or dev-gated until Kohaku & upstream Hegotá specs freeze cleanly.
+
+## Use Cases
+
+### Use Case 1: Tracking Ethereum's PQ & Kohaku Roadmap Without Unsafe Mainnet Hacks
+Learn how `LeanSPHINCS`, `EIP-8141` `0x06` Frame transactions, and Kohaku's Helios + Pool adapter vision fit together cleanly—and why Cloak isolates `DaisugiDemo` devnets strictly away from Mainnet (`chainId 1`) and Base (`8453`).
+
+### Use Case 2: Understanding "Agent-Native Private Money" in Action Today
+Even before `LeanSPHINCS` reaches Ethereum Mainnet, experience the integrated model today: [Taskmarket](/docs/cloak/work/taskmarket) **Margin Guard** + `ShieldedGrantLedger` + **Private Data Mask** + [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2) + keyless `x402`/`MPP`/`zkAPI` AI payments working under one set of guardrails.
+
+### Use Case 3: Preparing Post-Quantum Operational Habits Early
+Adopt Cloak's Layer 3 network hygiene (`tor 0.4.9.16`, minimal RPC metadata, offline `.cloakvault` rotation, modest working balances) now so future Layer 1 PQ account migrations require switching signing schemes rather than rethinking your whole workflow.
+
+## Try combining with…
+
+- [Privacy Pools v2 Explained](/docs/cloak/private/privacy-pools-v2) — live compliant ZK pools powering Cloak's Work → Private → Cloud loop today.
+- [RAILGUN Explained](/docs/cloak/private/railgun) — the other major Kohaku-aligned privacy protocol inside Cloak's Private hub.
+- [Private Funds Overview & Anti-Footgun Guardrails](/docs/cloak/private) — full `0.10.4` honesty matrix across live vs preview vs dev-gated subsystems.
+
+<details class="docs-agent-details">
+<summary>More Details</summary>
+
+**Written for agents:**
+
+- **Ethereum references:** Kohaku privacy wallet framework (`@kohaku-eth/pq-account`, `ethereum/kohaku` PR `#258`), `leanEthereum/leanVM` (`crates/lean_sphincs`, pinned `PROTOCOL_VERSION = 5`, `KeccakN16W2V64T128H8810F24A10`: `32B` `SK.seed`, `32B` `PK`, `7,740B` sig, `515` Keccak permutations, `2^30` lifetime), `EIP-8141` Frame Tx (`FRAME_TX_TYPE = 0x06`, `DEFAULT/VERIFY/SENDER/PROOF`, 2D gas `EIP-8037`), `DaisugiDemo` (`chainId: 701563864`).
+- **Cloak dev gate & security invariants:** Compiled strictly under `-DCLOAK_SHIELDED_WALLET_DEV`; `0` symbols/artifacts in production `Cloak.app` (`scripts/verify_prod_exclusion.py`). Fails closed (`frames profile_not_activated`) on Mainnet (`1`), Base (`8453`), and Sepolia (`11155111`). `CSW2` AEAD+AAD `0o600` keystore + `PqTxJournal` intent-hash immutability. Formal models: `PqFramesAccountLifecycle.tla`, `ShieldedWalletLeanPcs.tla`.
+- **4-state status:** **Dev-gated / Experimental (`0.10.4`):** implemented behind `-DCLOAK_SHIELDED_WALLET_DEV` for Daisugi / PQAI devnet research; not active in public production binaries.
+
+</details>

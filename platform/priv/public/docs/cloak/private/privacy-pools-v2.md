@@ -1,0 +1,85 @@
+> **Updated for the latest release {{cloak_docs_release}}**
+
+**[Privacy Pools v2](https://docs.privacypools.com)** (pioneered by **[0xbow](https://0xbow.io)** from Ethereum privacy research) resolves an age-old dilemma in on-chain privacy: how do regular users separate their public wallet history from their ongoing payments **without losing self-custody OR sharing pools with illicit actors?** In Cloak **0.10.4**, Privacy Pools v2 is **live-capable** on **Base (`8453`)**, **Ethereum Mainnet (`1`)**, and **Sepolia (`11155111`)**—hardened with per-transaction rotating Tor circuits, best-fit note selection, inbound note discovery, unified ETH recovery, and Lean 4 formal proofs.
+
+> **Beta Terms & On-Demand Runtime:** Privacy Pools v2 activates only after accepting Cloak's offline **Beta Terms** modal and verifying the on-demand `91 MB` **`anon_funds_ppv2`** runtime pack (`@0xbow/privacy-pools-v2-sdk@1.1.0`, SHA-256 + Apple-notarized). Keeping the Groth16 node worker strictly external preserves `Cloak.app`'s clean production posture (`PROD_EXCLUSION_OK`) and isolates `snarkjs` / `circomlibjs` cleanly.
+
+> **How Privacy Pools v2 connects Cloak's five pillars:** This is the central **Private Payments** bridge in Cloak. You can earn Base `USDC` in **Work** ([Darkbloom](/docs/cloak/work/darkbloom) or [Taskmarket](/docs/cloak/work/taskmarket)), move funds through Cloak's **gasless Tor Work → Private** bridge into `ppUSDC`, unshield cleanly into a brand-new isolated **Private Cloud AI** wallet ([Venice](/docs/cloak/cloud/venice), [Surplus](/docs/cloak/cloud/surplus), [OpenGradient](/docs/cloak/cloud/opengradient), or [zkAPI](/docs/cloak/cloud/zkapi)), and govern RPC + Tor isolation under **Security Settings**.
+
+## How Privacy Pools v2 Works (Educational Guide)
+
+Traditional mixers forced users into an all-or-nothing choice: trust a centralized custodian, or share an unfiltered anonymity set with hackers and exploiters. Privacy Pools v2 replaces blind mixing with three cooperative primitives:
+
+### 1. Association Set Providers (`ASP`) & Compliance Without Surveillance
+- **What an ASP does:** An off-chain Association Set Provider (such as 0xbow's ASP service) screens incoming deposits against public illicit/exploit lists and periodically publishes a **Merkle root of approved deposits** on-chain (`ASPRegistry`).
+- **Privacy guarantee:** The ASP decides *which deposit labels belong to the clean set*, **never who owns a withdrawn note or where it moves later**. Even 0xbow's ASP cannot deanonymize valid transfers or withdrawals inside an approved set.
+
+### 2. Zero-Knowledge Inclusion Proofs (`transact_1x1` … `5x5`)
+- When you spend or withdraw shielded funds inside Privacy Pools v2, Cloak runs a **Groth16 zero-knowledge proof** completely on your own computer (checking all 27 pinned circuit `.wasm` / `.zkey` / `vkey` SHA-256 hashes before proving!).
+- That ZK proof guarantees two things simultaneously without revealing *which* deposit belongs to you:
+  1. Your note derives validly from unspent commitments inside the pool.
+  2. Your note's ancestor deposit appears inside the ASP-approved Association Set root.
+
+### 3. `Ragequit` — The Censorship-Resistant Failsafe
+What if an ASP goes offline, delays vetting indefinitely, or removes a root while your funds sit inside the pool?
+- **Your funds can never be frozen or seized by an ASP:** The protocol guarantees every original depositor a permissionless emergency exit circuit called **`Ragequit` (`RagequitProof`)** right on the smart contract.
+- **Critical Privacy Trade-Off (Honest Disclosure):** Using `Ragequit` bypasses ASP permission completely and returns funds safely to your depositor wallet—**but exposes the exact deposit label publicly on-chain**, sacrificing privacy for that note in exchange for 100% self-custodial safety. Never hit `Ragequit` casually when ordinary ASP approval or timing cooldowns resolve cleanly!
+
+## Base `ppUSDC` / `ppETH` Yield-Token Mechanics (Why `0x8335…` Direct Is Disabled)
+
+On **Base Mainnet (`8453`)** and **Ethereum (`1`)**, direct plain `USDC` transfers into `Entrypoint.assets` are intentionally disabled (`enabled: false`):
+- Deposits automatically wrap underlying Base `USDC` into **18-decimal `ppUSDC` Aave yield-bearing shares** via **`PPRouter`** and **`PPYieldTokenZap`**, meaning shielded funds enter and exit transparently as `ppUSDC` / `ppETH` shares (with **0 bps** Base vetting fee on standard enabled assets!).
+- When funding **Private Cloud AI** (**Venice** or **Surplus** Base `USDC` x402, or **OpenGradient `$OPG`**) or **Taskmarket Requester** directly from **Private → Cloud / Work Funding**, Cloak automatically unwraps `ppUSDC → USDC` via `PPRouter.withdrawToUnderlying` straight into a fresh ephemeral target wallet **allocated before broadcast** (`allocated_unfunded`), so you never manage manual zap transactions or lose track of intermediate keys.
+
+## Cloak `0.10.4` Privacy Pools Hardenings
+
+Cloak adds heavy defense-in-depth protections around 0xbow's core contracts:
+
+1. **Per-Transaction Rotating Tor Circuits (`97643144`):** When Tor is active (`Use Tor for Cloak Private Funds`), Cloak rotates Tor exit circuits per relayer/ASP submission and handles Cloudflare/edge HTML challenges cleanly instead of leaking your real IP when an exit node gets rate-limited.
+2. **Bulk-Only ASP Query Firewall (`pp asp bulk-only`):** Cloak downloads full public ASP sets over Tor instead of asking an ASP *"is my specific commitment X approved?"*—preventing timing or membership-query oracle leaks.
+3. **Best-Fit Note Selection & Inbound Note Discovery:** Automatically picks clean change/merge note combinations (`1x1` through `5x5` circuits) to minimize leftover "dust" commitments and scans for incoming private stealth transfers cleanly.
+4. **Unified ETH Recovery & Oracle Sanity Guards:** Surfaces both standard `withdraw` and emergency `ragequit` paths accurately (including unified recovery for stale Base/Ethereum native ETH commitments) and checks **Chainlink oracle heartbeats** (`1h` ETH/USD, `24h` USDC/USD) before executing value-denominated relayer quotes.
+5. **Lean 4 Mathematical Verification (`CloakPPv2`):** Cloak formally verifies spent-nullifier monotonicity across verifier upgrades (`cannot_accept_spent_note`, `spend_then_upgrade_rejects_replay`) and integer BN254 value conservation across 3-output splits (`integer_value_conservation`, `output_label_inheritance`) in **13 Lean 4 theorems with zero `sorryAx`**.
+
+## Step-by-Step Setup & Workflow in Cloak
+
+1. Set **Security Profile** to **`All modes`** and enable **Tor** for private RPC isolation.
+2. Open **Private (`⌘⌥5`) → Privacy Pools v2** and review + accept **Beta Terms** (and let Cloak verify + install the `91 MB` `anon_funds_ppv2` pack on first enable).
+3. Select network (**Base Mainnet**, **Ethereum**, or **Sepolia** testnet to practice first) and pick a **clean round deposit amount** (`100 USDC`, `0.1 ETH`, etc.).
+4. **Wait for ASP inclusion & healthy crowd activity** (`15+` deposits, `24h+` suggested before exiting back out).
+5. Use **Withdraw → Cloud AI / Work Funding** (or **Private Send**) to deliver unwrapped `USDC` or `ETH` straight into a brand-new isolated wallet for Venice, Surplus, OpenGradient, zkAPI, or Taskmarket Requester.
+
+> **Windows & Linux Note:** Privacy Pools v2 runs identically across **macOS, Windows, and Linux** using the shared Rust `PrivacyPoolsBroker` + Groth16 proving worker, Chainlink heartbeat validation, `PPRouter` Base `ppUSDC`/`ppETH` unwrapping, and anti-footgun `PrivacyAudit`. Only the notarized runtime pack artifact matches your desktop OS & architecture cleanly (`arm64` macOS, `x64` Windows, `x64`/`arm64` Linux).
+
+## Use Cases
+
+### Use Case 1: Separating Taskmarket / Darkbloom Work Earnings From Cloud AI Spending
+Collect Base `USDC` rewards in **Work**, send via **gasless Tor Work → Private** into `ppUSDC`, allow normal pool deposits to accumulate, and exit to a completely new isolated **Venice** or **Surplus** wallet so public bounty history never links to your AI queries.
+
+### Use Case 2: Safe Practice on Sepolia Testnet Before Touching Mainnet Capital
+Switch the network dropdown inside **Private → Privacy Pools v2** to **Sepolia** (`chainId: 11155111`) first to experience ASP roots, local Groth16 proving times, best-fit note selection, and fresh destination allocation with `$0` real value at risk.
+
+### Use Case 3: Retaining 100% Exit Sovereignty Under Worst-Case Relayer/ASP Failure
+Verify upfront inside **Privacy Audit** that your deposit commitment and key material allow permissionless **`Ragequit`** recovery directly on-chain even if every third-party ASP or relayer vanishes—while using clean ASP inclusion proofs for private day-to-day transfers.
+
+## Try combining with…
+
+- [Taskmarket: Request & Complete Paid Work](/docs/cloak/work/taskmarket) — route earned USDC directly into `ppUSDC` over gasless Tor.
+- [Darkbloom: Earn When Idle](/docs/cloak/work/darkbloom) — offset AI spend directly from idle Apple Silicon payouts.
+- [Private Funds Overview & Anti-Footgun Guardrails](/docs/cloak/private) — understand denomination rounding, subset-sum warnings, and cross-persona checks.
+- [Cloud AI Overview, Credits & Bridges](/docs/cloak/cloud) — fund Venice, Surplus, OpenGradient, or zkAPI cleanly from unwrapped exits.
+
+<details class="docs-agent-details">
+<summary>More Details</summary>
+
+**Written for agents:**
+
+- **Supported chains & verified `Entrypoint.assets`:**
+  - **Base Mainnet (`8453`):** Plain `USDC` (`0x8335…`) direct `enabled: false`; enters strictly as 18-decimal `ppUSDC` (`0x4a5B…D094`) via `PPRouter` (`0xaaE5…Fa0e`) & `PPYieldTokenZap` (`0x34F9…3251`); `ppETH` (`0x319a…dd49`) & native `ETH` enabled (`vettingFeeBPS: 0`). ASP: `https://api-v2.0xbow.io`, Relayer: `relayer-v2-prod-…` + `RelaySwaps`.
+  - **Ethereum Mainnet (`1`):** `ETH` direct + `ppUSDC` / `ppETH` yield shares.
+  - **Sepolia Testnet (`11155111`):** Phase 1 testing (`ETH`, `USDC`, `USDT` direct; distinct Sepolia `depositVerifier` `0x6b780f56…`).
+- **Package & runtime:** `@0xbow/privacy-pools-v2-sdk@1.1.0` (`snarkjs@0.7.5`, `circomlibjs@0.1.7`), isolated out-of-process worker (`91 MB` `anon_funds_ppv2`, `PROD_EXCLUSION_OK`), 27 SHA-256-pinned circuits (`deposit`, `ragequit`, `transact_1x1`..`5x5`).
+- **Formal guarantees:** TLA+ (`PrivacyPoolsV2Lifecycle.tla`, `PrivacyPoolsWorkerAndReconcile.tla`, `EphemeralAllocationAndAck.tla`) + **Lean 4 `CloakPPv2`** (`13` theorems across `SpentNullifierMonotonicity.lean` and `ValueConservation.lean`, `0` `sorryAx`).
+- **4-state status:** Live-capable in `0.10.4` behind in-app Beta Terms + on-demand `anon_funds_ppv2` pack across macOS, Windows, and Linux.
+
+</details>

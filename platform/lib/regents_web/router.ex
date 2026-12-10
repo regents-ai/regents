@@ -1204,6 +1204,7 @@ defmodule RegentsWeb.Router do
       live "/docs", ShellLive, :docs
       live "/docs/:page", ShellLive, :docs_page
       live "/docs/:product/:page", ShellLive, :docs_subpage
+      live "/docs/:product/:section/:page", ShellLive, :docs_section_page
       live "/account", ShellLive, :account
       live "/account/agents", ShellLive, :account_agents
       live "/account/points", ShellLive, :points

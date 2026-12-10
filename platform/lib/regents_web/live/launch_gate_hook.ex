@@ -30,6 +30,7 @@ defmodule RegentsWeb.Live.LaunchGateHook do
     :docs,
     :docs_page,
     :docs_subpage,
+    :docs_section_page,
     :cloak,
     :cloak_download_hub,
     :cloak_install,

@@ -88,6 +88,7 @@ defmodule RegentsWeb.PublicDocuments do
   alias RegentsWeb.Techtree.PublicDocuments, as: TechtreeDocuments
 
   @paper_share_heading "Daily Research Papers Reviewed by ChatGPT Pro"
+  @cloak_docs_release "0.10.4"
   @site_name "Regents Labs"
   @description "The community-owned agentic product lab behind Patchbay, Autolaunch, Techtree, Keyfleet and Cloak. Explore REGENT staking, redemption and developer documentation."
 
@@ -230,8 +231,9 @@ defmodule RegentsWeb.PublicDocuments do
     "/animations" => {"Motion lab", "Every motion Regents Labs uses, side by side."}
   }
   @sanitize [
-    tags: ~w(h1 h2 h3 p ul ol li strong em a code pre br blockquote table thead tbody tr th td),
-    tag_attributes: %{"a" => ["href"]},
+    tags:
+      ~w(h1 h2 h3 p ul ol li strong em a code pre br blockquote table thead tbody tr th td details summary),
+    tag_attributes: %{"a" => ["href"], "details" => ["class"]},
     generic_attributes: [],
     url_schemes: ~w(http https mailto),
     url_relative: :deny,
@@ -734,7 +736,11 @@ defmodule RegentsWeb.PublicDocuments do
   # sobelow_skip ["XSS.Raw"]
   def html(markdown) do
     markdown
-    |> MDEx.to_html!(extension: [table: true, inline_code_attributes: false], sanitize: @sanitize)
+    |> MDEx.to_html!(
+      extension: [table: true, inline_code_attributes: false],
+      render: [unsafe: true],
+      sanitize: @sanitize
+    )
     |> Phoenix.HTML.raw()
   end
 
@@ -1846,11 +1852,11 @@ defmodule RegentsWeb.PublicDocuments do
     "/docs/agent-reads" => ~D[2026-11-25],
     "/docs/claims" => ~D[2026-10-29],
     "/docs/cli" => ~D[2026-11-30],
-    "/docs/cloak" => ~D[2026-12-01],
-    "/docs/cloak/reference" => ~D[2026-12-01],
-    "/docs/cloak/claude-code" => ~D[2026-12-02],
-    "/docs/cloak/install" => ~D[2026-12-02],
-    "/docs/cloak/wallets" => ~D[2026-12-01],
+    "/docs/cloak" => ~D[2026-12-10],
+    "/docs/cloak/reference" => ~D[2026-12-10],
+    "/docs/cloak/claude-code" => ~D[2026-12-10],
+    "/docs/cloak/install" => ~D[2026-12-10],
+    "/docs/cloak/wallets" => ~D[2026-12-10],
     "/docs/contracts" => ~D[2026-11-23],
     "/docs/cutover" => ~D[2026-11-24],
     "/docs/errors" => ~D[2026-11-20],
@@ -1878,7 +1884,7 @@ defmodule RegentsWeb.PublicDocuments do
     {["/autolaunch/tokens/", "/autolaunch/auctions/"], ~D[2026-12-01]},
     {["/autolaunch"], ~D[2026-12-01]},
     {["/agents"], ~D[2026-11-30]},
-    {["/docs/cloak"], ~D[2026-12-01]}
+    {["/docs/cloak"], ~D[2026-12-10]}
   ]
 
   defp static_entry("/docs/changes" = path), do: {path, @changelog_date}
@@ -2338,6 +2344,7 @@ defmodule RegentsWeb.PublicDocuments do
       markdown
       |> String.replace("{{key_facts}}", @key_facts)
       |> String.replace("{{tools}}", @tool_table)
+      |> String.replace("{{cloak_docs_release}}", @cloak_docs_release)
 
     filled =
       if String.contains?(filled, "{{cloak_") do

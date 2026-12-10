@@ -7,13 +7,18 @@ defmodule RegentsWeb.Docs.Pages do
   `RegentsWeb.PublicDocuments`, `RegentsWeb.Router`, and `RegentsWeb.RouteCatalog`
   read the addresses and metadata while compiling, so this module stays a leaf
   with no runtime calls into the rest of `RegentsWeb`. Static Markdown files in
-  `priv/public/docs` and `priv/techtree/public/docs` are embedded at compile time
-  via `@external_resource`; dynamic product docs (Cloak, SIWA, Keyfleet,
-  Autolaunch, Patchbay) are described by source descriptors resolved by
-  `RegentsWeb.Docs`.
+  `priv/public/docs`, `priv/public/docs/cloak`, `priv/techtree/public/docs`, and
+  `priv/keyfleet/public/docs` are embedded at compile time via `@external_resource`;
+  dynamic product docs (SIWA, Keyfleet, Autolaunch, Patchbay) are described by
+  source descriptors resolved by `RegentsWeb.Docs`.
+
+  Cloak documentation stamps `{{cloak_docs_release}}` at the top of each page;
+  bumping `@cloak_docs_release` in `RegentsWeb.PublicDocuments` updates every
+  Cloak doc release stamp in one edit.
   """
 
   @regents_dir Application.app_dir(:regents, "priv/public/docs")
+  @cloak_dir Application.app_dir(:regents, "priv/public/docs/cloak")
   @techtree_dir Application.app_dir(:regents, "priv/techtree/public/docs")
   @keyfleet_dir Application.app_dir(:regents, "priv/keyfleet/public/docs")
 
@@ -181,7 +186,8 @@ defmodule RegentsWeb.Docs.Pages do
     %{
       id: "cloak",
       name: "Cloak",
-      tagline: "Choose what leaves your Mac: local AI on Apple silicon or private cloud AI.",
+      tagline:
+        "Offline local AI, 13 private cloud AI providers, CloakDoor firewall, private payments, and idle earn across macOS, Windows, Linux, iOS, and Android.",
       home_path: "/docs/cloak",
       app_path: "/cloak",
       app_label: "Open Cloak",
@@ -189,46 +195,291 @@ defmodule RegentsWeb.Docs.Pages do
       product_label: "Open Cloak",
       github_url: "https://github.com/regents-ai/cloak",
       groups: [
-        {"Cloak",
+        {"Start",
          [
            %{
              key: "cloak",
-             name: "Overview & modes",
+             name: "Overview & how it fits",
              title: "Cloak · Docs",
              description:
-               "Three modes — Local AI (Apple MLX / llama.cpp), Private Cloud Inference (NEAR AI TEE, Venice, Boundless, zkAPI over Tor), and Inference Serving (EigenLayer Darkbloom) — with explicit privacy boundaries.",
-             source: {:doc, "/cloak"}
-           },
-           %{
-             key: "cloak/reference",
-             name: "Architecture & reference",
-             title: "Regents Cloak Architecture & Reference · Docs",
-             description:
-               "Regents Cloak architecture, Security Profiles (Local Mac only, zkAPI only, Cloud allowed), Local AI, Private Cloud Inference, Darkbloom Earn, Local Agent Box (Pi), Connected Apps (CloakDoor), Tor & live cover traffic, pricing, and privacy limits.",
-             source: {:regents_file, "cloak"}
-           },
-           %{
-             key: "cloak/claude-code",
-             name: "Claude Code & CloakDoor quickstart",
-             title: "Claude Code & CloakDoor Quickstart · Regents Cloak · Docs",
-             description:
-               "Step-by-step quickstart to connect Claude Code, Codex, Grok Build, OpenCode, Goose, Hermes, and any OpenAI/Anthropic coding agent to Regents Cloak's localhost gateway (127.0.0.1:8742) with Private Data Mask (Rewrite + Rehydration & credential catching), per-app rail selection, Claude model alias mapping, limits, curl verification, and cloak CLI.",
-             source: {:regents_file, "cloak-claude-code"}
+               "Unified guide to Local AI, Private Cloud AI, CloakDoor, Security Settings, Private Payments, and Work across macOS, Windows, Linux, iOS, and Android in Cloak 0.10.4.",
+             source: {:cloak_file, "overview"}
            },
            %{
              key: "cloak/install",
-             name: "Install & requirements",
+             name: "Install & first-time setup",
              description:
-               "Install Regents Cloak on Apple silicon macOS 26+, choose Local, NEAR AI Gateway, or Tor modes, and press Start from the menu bar when needed.",
-             source: {:doc, "/cloak/install"}
+               "Download, verify SHA-256 checksums & signatures, and complete first-run setup on macOS (DMG/Homebrew/Sparkle), Windows, Linux, iOS TestFlight, and Android, plus Cloak Dev A–Z.",
+             source: {:cloak_file, "install"}
+           },
+           %{
+             key: "cloak/quick-controls",
+             name: "Menu bar, Quick Bar & Wheel",
+             description:
+               "Use Cloak's Rex-style menu bar/tray popover, Quick Bar global hotkey, 2-ring Radial Command Wheel, OS Services, and desktop keyboard shortcuts.",
+             source: {:cloak_file, "quick-controls"}
+           }
+         ]},
+        {"Chat",
+         [
+           %{
+             key: "cloak/chat",
+             name: "Private Chat workspace",
+             description:
+               "Encrypted local threads, 2-part Cloud Provider + Model picker, hover local downloads, startup Suggestions, attachments, Voice Dictation, Pop-Out Windows, and Phone Handoff.",
+             source: {:cloak_file, "chat"}
+           }
+         ]},
+        {"Local",
+         [
+           %{
+             key: "cloak/local/models",
+             name: "Models & Studio",
+             description:
+               "Hardware-matched MLX and llama.cpp GGUF models (Qwen4-35B-A3B, Inkling 2 Mini, Qwen 3.8 Flash Next), Local Model Studio, models.user.toml, and loopback server discovery.",
+             source: {:cloak_file, "local/models"}
+           },
+           %{
+             key: "cloak/local/voice-notes",
+             name: "Voice Notes",
+             description:
+               "Offline speech transcription, Supertonic 3 neural TTS playback, and private local audio summarization with zero cloud upload.",
+             source: {:cloak_file, "local/voice-notes"}
+           },
+           %{
+             key: "cloak/local/access",
+             name: "Local Access, Library & Memory",
+             description:
+               "Connect opt-in Library RAG folders, Portable AI Profile, USER.md/MEMORY.md, Private Inbox, and Permission Center strictly inside offline Local AI.",
+             source: {:cloak_file, "local/access"}
+           },
+           %{
+             key: "cloak/local/projects",
+             name: "Projects",
+             description:
+               "Configure per-project folder scoping, Private Words redaction lists, and Connected App project binding.",
+             source: {:cloak_file, "local/projects"}
+           },
+           %{
+             key: "cloak/local/offline-data",
+             name: "Offline Data & backups",
+             description:
+               "Download verified Kiwix, DevDocs, CourtListener, PubMed Central, and Tinfoil Kit packs, and export encrypted .cloaklibrary archives and scrubbed datasets.",
+             source: {:cloak_file, "local/offline-data"}
+           }
+         ]},
+        {"Cloud AI",
+         [
+           %{
+             key: "cloak/cloud",
+             name: "Cloud AI, Credits & Bridges",
+             description:
+               "How Private Cloud AI complements Local AI across 13 providers, Local Rewriter, Tor vs Direct routing, offline EVM wallets, Arc/CCTP bridging, and 30-day spend charts.",
+             source: {:cloak_file, "cloud/overview"}
+           },
+           %{
+             key: "cloak/cloud/zkapi",
+             name: "Anon Inference (zkAPI)",
+             description:
+               "Reusable Ethereum Mainnet ETH deposits with fresh zero-knowledge one-time API keys per turn over per-conversation Tor circuits.",
+             source: {:cloak_file, "cloud/zkapi"}
+           },
+           %{
+             key: "cloak/cloud/near-ai",
+             name: "NEAR AI",
+             description:
+               "Hardware-verified Intel TDX + NVIDIA GPU enclaves (cloak-near), E2EE v4 over hybrid X25519MLKEM768 TLS, and opt-in local Letta trajectory export.",
+             source: {:cloak_file, "cloud/near-ai"}
+           },
+           %{
+             key: "cloak/cloud/boundless",
+             name: "Boundless",
+             description:
+               "Tempo USDC.e HTTP 402 MPP payment channels with cooperative close, unilateral withdraw, and frontier Claude/open-weight models over Tor.",
+             source: {:cloak_file, "cloud/boundless"}
+           },
+           %{
+             key: "cloak/cloud/venice",
+             name: "Venice",
+             description:
+               "Private & TEE tiers via Base USDC HTTP x402 or API key with non-downgrade tier locks and zero silent fallback.",
+             source: {:cloak_file, "cloud/venice"}
+           },
+           %{
+             key: "cloak/cloud/surplus",
+             name: "Surplus",
+             description:
+               "Verified zero-data-retention (:zdr) gateway paid in Base USDC via HTTP x402.",
+             source: {:cloak_file, "cloud/surplus"}
+           },
+           %{
+             key: "cloak/cloud/orbio",
+             name: "Orbio",
+             description:
+               "Public PKCE OAuth suite combining attested E2EE Orbio Incognito (Phala/NEAR/Orbio-Private) with the 737+ model Orbio Gateway.",
+             source: {:cloak_file, "cloud/orbio"}
+           },
+           %{
+             key: "cloak/cloud/opengradient",
+             name: "OpenGradient",
+             description:
+               "Verifiable AI execution over two separated tracks: OpenGradient Private (OHTTP HPKE) and OpenGradient Verified (Base $OPG Permit2 x402 with local RSA-PSS verification).",
+             source: {:cloak_file, "cloud/opengradient"}
+           },
+           %{
+             key: "cloak/cloud/chutes",
+             name: "Chutes",
+             description:
+               "Bittensor SN64 inference with attested ML-KEM-768 E2EE instances and zero HTTPS fallback (macOS & Linux only).",
+             source: {:cloak_file, "cloud/chutes"}
+           },
+           %{
+             key: "cloak/cloud/prime",
+             name: "Prime Intellect",
+             description:
+               "Prime Inference open-intelligence API with team scoping, prompt caching, and honest Prime Hosted vs Prime Gateway provenance.",
+             source: {:cloak_file, "cloud/prime"}
+           },
+           %{
+             key: "cloak/cloud/openrouter",
+             name: "OpenRouter",
+             description:
+               "Hardened OpenRouter integration enforcing allow_fallbacks: false, stripped attribution headers, :zdr filtering, and Safety Retention checks.",
+             source: {:cloak_file, "cloud/openrouter"}
+           },
+           %{
+             key: "cloak/cloud/engy",
+             name: "Engy",
+             description:
+               "Bittensor SN53 verified ZDR inference with per-request region, ZDR, and TOPLOC proof header controls.",
+             source: {:cloak_file, "cloud/engy"}
+           },
+           %{
+             key: "cloak/cloud/deepinfra",
+             name: "DeepInfra",
+             description:
+               "Direct-host serverless open-weight inference with documented in-memory zero retention behind Cloak's Privacy Shield.",
+             source: {:cloak_file, "cloud/deepinfra"}
+           },
+           %{
+             key: "cloak/cloud/akashml",
+             name: "AkashML",
+             description:
+               "Managed Akash decentralized GPU credits with OpenAI-compatible tooling and explicit 30-day error-log exception disclosure.",
+             source: {:cloak_file, "cloud/akashml"}
+           }
+         ]},
+        {"Apps (CloakDoor)",
+         [
+           %{
+             key: "cloak/apps",
+             name: "Connected Apps & CloakDoor",
+             description:
+               "Localhost gateway (127.0.0.1:8742) with unified app cards, 14+ coding tools, Context MCP, Hermes Remote MCP Bridge, Smart Failover, and Shielded Grant Ledger.",
+             source: {:cloak_file, "apps"}
+           },
+           %{
+             key: "cloak/claude-code",
+             name: "Claude Code, Hermes & Quickstart",
+             title: "Claude Code & CloakDoor Quickstart · Regents Cloak · Docs",
+             description:
+               "Step-by-step quickstart to connect Claude Code, Codex, OpenCode, Goose, Hermes 1.0, Prime Agent, and Yukon runs to CloakDoor (127.0.0.1:8742) with curl checks and Private Data Mask.",
+             source: {:cloak_file, "claude-code"}
+           },
+           %{
+             key: "cloak/firewall",
+             name: "Private Data Mask & Guardrails",
+             description:
+               "3-layer Two-Way Disclosure Firewall, pre-send secret blocking (0 bytes sent), reversible PII masking, fail-closed NewmeanPII, Firewall Test Sheet, and Spend Guardrails.",
+             source: {:cloak_file, "firewall"}
+           }
+         ]},
+        {"Private (Wallet & Money)",
+         [
+           %{
+             key: "cloak/private",
+             name: "Private Funds & Guardrails",
+             description:
+               "Multi-protocol private money hub: live vs gated 0.10.4 capabilities, Privacy Audit anti-footgun checks, SM-1..SM-7 protections, Zcash testnet, and Cloud/Work funding.",
+             source: {:cloak_file, "private/overview"}
+           },
+           %{
+             key: "cloak/private/railgun",
+             name: "RAILGUN explained",
+             description:
+               "How RAILGUN 0zk addresses, UTXO shielded notes, Spending vs Viewing Keys, Private Proofs of Innocence, and Broadcasters work in Cloak.",
+             source: {:cloak_file, "private/railgun"}
+           },
+           %{
+             key: "cloak/private/privacy-pools-v2",
+             name: "Privacy Pools v2 explained",
+             description:
+               "0xbow Privacy Pools v2 ASPs, ZK inclusion proofs, ragequit failsafe, Base ppUSDC yield wrapping, per-tx rotating Tor circuits, and Lean 4 CloakPPv2 theorems.",
+             source: {:cloak_file, "private/privacy-pools-v2"}
+           },
+           %{
+             key: "cloak/private/kohaku-pq-ethereum",
+             name: "Kohaku, PQAI & Agent Money",
+             description:
+               "Ethereum Foundation Kohaku privacy wallets, PQAI devnets, LeanSPHINCS & EIP-8141 Frames (dev-gated), and why agent-native private money + AI belongs in one shell.",
+             source: {:cloak_file, "private/kohaku-pq-ethereum"}
            },
            %{
              key: "cloak/wallets",
              name: "Wallet security & recovery",
              title: "Cloak Wallet Security · Docs",
              description:
-               "Beta wallet safety, device-only storage, failure modes without backups, and the 30-day protocol limit on untouched zkAPI deposits.",
-             source: {:regents_file, "cloak-wallets"}
+               "Offline EVM wallet creation/import, device-only Keychain/DPAPI/oo7 custody, .cloakvault encrypted recovery, failure modes, and the 30-day zkAPI deposit limit.",
+             source: {:cloak_file, "wallets"}
+           }
+         ]},
+        {"Work",
+         [
+           %{
+             key: "cloak/work/darkbloom",
+             name: "Darkbloom: Earn when idle",
+             description:
+               "Serve idle Apple silicon memory via EigenLayer Darkbloom (macOS 27+ only, 0% Cloak cut) with --me-first Instant Handoff, Mac QoS, and Tor payout bridging.",
+             source: {:cloak_file, "work/darkbloom"}
+           },
+           %{
+             key: "cloak/work/taskmarket",
+             name: "Taskmarket: Request & Earn",
+             description:
+               "Request paid work or earn USDC on Daydreams Taskmarket with vault-sealed wallets, Margin Guard, Disclosure Firewall, submission quarantine, and 13 cloak_tm_* MCP tools.",
+             source: {:cloak_file, "work/taskmarket"}
+           },
+           %{
+             key: "cloak/work/antseed",
+             name: "Antseed P2P coordination",
+             description:
+               "How Antseed's P2P USDC marketplace sits alongside Darkbloom and Taskmarket in the Work workspace (currently holding for Antseed Colony OSS).",
+             source: {:cloak_file, "work/antseed"}
+           }
+         ]},
+        {"Settings & Reference",
+         [
+           %{
+             key: "cloak/settings/security",
+             name: "Security Profiles & Sandboxing",
+             description:
+               "Enforceable Security Profiles (Local only, Anon only, All modes), Offline Session locks, bundled Tor 0.4.9.16, Cover Traffic, and macOS/Windows/Linux sandboxing.",
+             source: {:cloak_file, "settings/security"}
+           },
+           %{
+             key: "cloak/settings",
+             name: "Complete Settings reference",
+             description:
+               "All 10 Rex-style Settings panes in 0.10.4: General, Remote Hosts, Interface, Themes, Shortcuts, Notifications, Status & Proofs, Advanced, Developer, and Feedback.",
+             source: {:cloak_file, "settings/overview"}
+           },
+           %{
+             key: "cloak/reference",
+             name: "Architecture, CLI & proofs",
+             title: "Regents Cloak Architecture & Reference · Docs",
+             description:
+               "Full 0.10.4 architecture, Direct Cloud AI vs. With Cloak, 43 TLA+ formal models (199 configs), Lean 4 CloakPPv2, 6 Z3 checks, cloak CLI, and release verification.",
+             source: {:cloak_file, "reference"}
            }
          ]}
       ]
@@ -630,6 +881,11 @@ defmodule RegentsWeb.Docs.Pages do
               case entry.source do
                 {:regents_file, name} ->
                   file = Path.join(@regents_dir, name <> ".md")
+                  @external_resource file
+                  {:file, File.read!(file)}
+
+                {:cloak_file, name} ->
+                  file = Path.join(@cloak_dir, name <> ".md")
                   @external_resource file
                   {:file, File.read!(file)}
 

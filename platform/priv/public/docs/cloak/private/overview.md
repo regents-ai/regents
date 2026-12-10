@@ -1,0 +1,79 @@
+> **Updated for the latest release {{cloak_docs_release}}**
+
+The **Private** workspace (`⌘⌥5` on macOS, `Ctrl+Alt+5` on Windows/Linux) is Regents Cloak's multi-protocol private money hub. It unites **Privacy Pools v2** (compliant ZK privacy), **RAILGUN** (`0zk` shielded notes), **ERC-5564** stealth addresses, offline **EVM & Zcash (`ZEC`)** custody, **USB Hardware Wallets** (Ledger & Trezor), **Anti-Footgun Guardrails**, and 1-click **Cloud AI & Work Bridges** inside one isolated desktop Rust engine (`wallet/engine`).
+
+> **Beta & audit honesty:** Regents Cloak (`{{cloak_docs_release}}`) is open-source beta software that has **not** completed an independent third-party cryptographic security audit. Treat Cloak wallets as **modest working balances** (such as `$5–$50`), accept the in-app **Beta Terms** modal before unlocking Private Funds, back up your recovery vault immediately ([`.cloakvault`](/docs/cloak/wallets)), and pay close attention to Cloak's anti-footgun warnings.
+
+> **How Private connects Cloak's five pillars:** **Private** acts as the privacy buffer between **Work** (where you earn `USDC` via [Darkbloom](/docs/cloak/work/darkbloom) or [Taskmarket](/docs/cloak/work/taskmarket)) and **Private Cloud AI** (where you fund [Venice](/docs/cloak/cloud/venice), [Surplus](/docs/cloak/cloud/surplus), [OpenGradient](/docs/cloak/cloud/opengradient), or [Anon Inference `zkAPI`](/docs/cloak/cloud/zkapi)). **Security Settings** determines whether wallet RPCs and Tor isolation may run (`All modes` required for shielded network transfers; locked out under `Local only`), while **Privacy Audit** inspects every move before you sign.
+
+## Why Have a Private Money Hub Inside an AI App?
+
+Traditional wallets and AI accounts leak metadata in opposite directions:
+- Paying an AI API straight from your main hardware wallet, ENS address, or exchange account links every chat top-up and coding-agent spend directly back to your net worth and public identity.
+- Conversely, earning `USDC` from [Darkbloom](/docs/cloak/work/darkbloom) or [Taskmarket](/docs/cloak/work/taskmarket) and immediately spending from that exact same public address tells everyone observing the chain which operator completed which jobs and what AI models they query next.
+
+Cloak's **Private** sphere closes that loop cleanly—giving you shielded custody, strict identity separation, Tor-isolated RPC brokers, and guided anti-footgun guardrails in one place.
+
+## What Lives in the Private Workspace (`0.10.4` Status)
+
+| Subsystem | What it does | Honest `0.10.4` availability |
+| --- | --- | --- |
+| **[Privacy Pools v2](/docs/cloak/private/privacy-pools-v2)** | Compliant ZK deposit/transfer/unshield across **Base**, **Ethereum**, and **Sepolia** (`ppUSDC`, `ppETH`, native `ETH`) via 0xbow's ASP sets & `ragequit` failsafe, with per-tx rotating Tor circuits, best-fit note selection, inbound note discovery, unified ETH recovery, and Lean 4 `CloakPPv2` verification (`13` theorems). | **Live-capable** behind Beta Terms acceptance + on-demand `91 MB` `anon_funds_ppv2` pack (`PROD_EXCLUSION_OK` keeps JS/Node/ZK out of main app). |
+| **[RAILGUN](/docs/cloak/private/railgun)** | `0zk` shielded UTXO note privacy, Spending vs scoped Viewing Keys, Private Proofs of Innocence (`1h` standby + ZK exclusion proofs), and relayer/broadcaster design. | **Preview & Stealth active:** shielded balance/viewing architecture & `ERC-5564` stealth active; mainnet swaps and shielded AI execution remain **quote-preview gated** pending atomic RelayAdapt/broadcaster rails. |
+| **Offline EVM & `ERC-5564` Stealth** | Offline EVM wallet creation/import, stealth address announcements, Chainlink oracle sanity heartbeats (`1h` ETH/USD, `24h` USDC/USD), and `.cloakvault` backup/restore. | **Active** in `0.10.4` across desktop builds. |
+| **Cloud & Work Funding Hub** | Gasless **Tor `EIP-3009` Work → Private** bridge (from Taskmarket / Darkbloom Base `USDC` into Private Funds) and private withdrawal directly into fresh isolated **Venice**, **Surplus**, **OpenGradient (`$OPG`)**, **Taskmarket Requester**, or **zkAPI (`ETH`)** wallets. | **Active** on Base (`8453`), Ethereum (`1`), and Sepolia (`11155111`). |
+| **Zcash (`ZEC`) Isolated Vault** | Dedicated 24-word ZIP-32 mnemonic & SQLCipher shielded sync worker isolated cleanly (`ZcashWalletLifecycle.tla`). | **Testnet Beta:** active on testnet with strict **mainnet gated** until Phase 4 audit completes. |
+| **USB Hardware Wallets** | macOS/Desktop HID derivation path integration for **Ledger** and **Trezor** signing. | **Implemented behind feature/hardware readiness:** code compiles (`ShieldedWalletHardwareHID.swift`); physical USB hardware regression suite awaits **Gate 2** sign-off. |
+| **[Kohaku & PQAI Devnets](/docs/cloak/private/kohaku-pq-ethereum)** | Ethereum Foundation **Kohaku** integration, stateless **`LeanSPHINCS`** Keccak signing, **`EIP-8141` Frame Tx (`0x06`)**, and **`LeanPCS` WHIR** experiments targeting Daisugi / PQAI devnets. | **Strictly dev-gated (`-DCLOAK_SHIELDED_WALLET_DEV`):** `0` symbols/artifacts in production `Cloak.app`, disabled fail-closed on Mainnet/Base/Sepolia. |
+
+## Anti-Footgun Guardrails & Formal State Machines (`SM-1`–`SM-7`)
+
+Zero-knowledge pools do not protect privacy if users make basic behavioral mistakes—like depositing `0.13742 ETH` and withdrawing `0.13742 ETH` four minutes later, or reusing one public wallet across Work earnings and Private AI spending. Cloak builds active **Anti-Footgun Guardrails** (`privacy_guardrails.rs` + `ShieldedWalletAnonymity.swift`) directly into **Prepare → Review → Confirm**:
+
+- **Privacy Audit & Uncommon-Amount Snap:** Warns when your planned amount is uniquely identifiable (`uncommon amount`) and offers 1-click snapping to clean round denominations (`0.1 ETH`, `100 USDC`, etc.).
+- **Timing & Pool-Traffic Checks:** Alerts if a deposit is exited inside risky short windows (`< 6 hours` high risk, `< 24 hours` caution) or before **`15+` intervening pool deposits** have built up crowd cover.
+- **24-Hour Subset-Sum & Split-Exit Detection:** Flags split withdrawals whose sum closely reconstructs an earlier deposit inside 24 hours, plus guides **Offline Multi-Leg Schedule Plans** with jittered cooldown targets.
+- **Cross-Persona Collision Blocking:** Checks whether a chosen destination address matches your Taskmarket Worker, Darkbloom Earner, Cloud AI wallet, or known public identities—blocking accidental doxxing links.
+- **Hardened `SM-1`–`SM-7` State Machines (`EphemeralAllocationAndAck.tla`):** Input-bound risk acknowledgment (no stale checkmarks after editing amount/chain/recipient), ephemeral wallet allocation saved **before** broadcast (`allocated_unfunded` so crashes never lose freshly derived keys), ceremony + async-generation cancellation fencing, and strict `Private` Tor circuit isolation.
+
+## Step-by-Step: Moving Funds Safely Through Private Funds
+
+1. Confirm your **Security Profile** is set to **`All modes`** (or **Start Tor** enabled inside Settings for **Use Tor for Cloak Private Funds**).
+2. Open **Private** (`⌘⌥5`), review and accept the **Beta Terms** modal, and back up your `.cloakvault` file first via **Settings → Wallets**.
+3. Wait for Cloak's on-demand `91 MB` `anon_funds_ppv2` pack to verify via SHA-256 and sync the pool root (bulk-only ASP queries over Tor).
+4. Deposit a clean rounded denomination (or bridge idle **Taskmarket / Darkbloom** Base `USDC` via the **gasless Tor Work → Private** tab).
+5. Respect Cloak's cooldown & crowd-size audit cues, then withdraw to a **fresh isolated ephemeral wallet** earmarked strictly for **Venice**, **Surplus**, **OpenGradient**, **Taskmarket Requester**, or **zkAPI**—never back to your original funding address.
+
+> **Windows & Linux Note:** Cloak **0.10.4** compiles the exact same Rust `wallet/engine`, `privacy_guardrails.rs`, Privacy Pools v2 worker, and `SM-1`–`SM-7` state-machine protections into the Tauri desktop app on **Windows 10/11** (`DPAPI` key storage) and **Linux** (`oo7` / Secret Service key storage). Only macOS-specific HID entitlement flows differ slightly around physical hardware dongle prompts.
+
+## Use Cases
+
+### Use Case 1: Cleanly Funding Cloud AI From Idle Desktop Earnings
+Earn Base `USDC` completing local `$0` tasks on [Taskmarket](/docs/cloak/work/taskmarket) or serving [Darkbloom](/docs/cloak/work/darkbloom). Move earnings over **gasless Tor EIP-3009** into **Privacy Pools v2**, wait across real deposit activity, and withdraw into a fresh dedicated **Venice** or **Surplus** AI wallet.
+
+### Use Case 2: Avoiding Common ZK Pool Timing & Amount Traps
+New privacy users frequently lose anonymity by depositing odd decimal amounts or immediately splitting back to one address. Cloak's **Privacy Audit** catches uncommon decimals, low anonymity sets, and cross-persona collisions *before* a single ZK proof generates.
+
+### Use Case 3: Hardware-Backed Self-Custody & `.cloakvault` Portability
+Isolate shielded balances from browser extension wallets completely while keeping a password-encrypted `.cloakvault` recovery backup (`Argon2id` / `600k PBKDF2` + AEAD, `0o600`) offline in your password manager.
+
+## Try combining with…
+
+- [Privacy Pools v2 Explained](/docs/cloak/private/privacy-pools-v2) — deep walkthrough of ASPs, inclusion proofs, `ragequit`, and Lean 4 formal proofs.
+- [RAILGUN Explained](/docs/cloak/private/railgun) — deep walkthrough of `0zk` addresses, viewing keys, Private Proofs of Innocence, and broadcasters.
+- [Kohaku, PQAI Devnets & Agent-Native Private Money](/docs/cloak/private/kohaku-pq-ethereum) — understand why agent-native private money + local AI inside one shell creates a distinct category.
+- [Wallet Security, Encrypted Backups & Recovery](/docs/cloak/wallets) — master `.cloakvault` recovery, per-chain deposit rules, and the 30-day zkAPI rule.
+
+<details class="docs-agent-details">
+<summary>More Details</summary>
+
+**Written for agents:**
+
+- **Workspace & modules:** `CloakSphere.privateFunds` (`⌘⌥5` / `Ctrl+Alt+5`), Rust core `wallet/engine`, formal models `PrivacyPoolsV2Lifecycle.tla`, `PrivacyPoolsWorkerAndReconcile.tla`, `EphemeralAllocationAndAck.tla`, `ZcashWalletLifecycle.tla`, `PqFramesAccountLifecycle.tla`, `ShieldedWalletLeanPcs.tla`, Lean 4 `CloakPPv2` (`13` theorems, `0` `sorryAx`).
+- **Oracles & packs:** Chainlink heartbeats (`1h` ETH/USD, `24h` USDC/USD); on-demand `91 MB` `anon_funds_ppv2` pack (`@0xbow/privacy-pools-v2-sdk@1.1.0`, `PROD_EXCLUSION_OK`).
+- **Guardrails (`SM-1`–`SM-7`):** Input-bound risk acknowledgement, `allocated_unfunded` persistent key write before broadcast, cross-persona collision blocking, `24h` subset-sum alert, cooldown + `15+` deposit checks, per-tx Tor circuit rotation (`97643144`), bulk-only ASP query policy (`pp asp bulk-only`).
+- **4-state matrix:**
+  - *Live-capable in `0.10.4`:* Privacy Pools v2 (Base/Ethereum/Sepolia), Offline EVM wallet + `.cloakvault`, `ERC-5564` Stealth view, Work→Private gasless Tor bridge.
+  - *Gated / Preview:* RAILGUN swaps/AI-execution (quote-preview gated), Zcash (`testnet` active, `mainnet` gated), USB Ledger/Trezor (physical Gate 2 regression pending), Kohaku/`PQ-Frames`/`LeanPCS` (`-DCLOAK_SHIELDED_WALLET_DEV`, `0` prod symbols).
+
+</details>

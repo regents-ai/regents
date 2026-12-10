@@ -1,0 +1,58 @@
+> **Updated for the latest release {{cloak_docs_release}}**
+
+**[Venice](https://venice.ai)** (`api.venice.ai/api/v1`) is built around permissionless, uncensored open-weight inference with flexible privacy-first billing: pay via **Base `USDC` HTTP `x402` (`EIP-3009`)**, a **Venice API key** / **$DIEM** balance, or a **self-custodial card / Stripe Link / Apple Pay** top-up straight into your Base wallet—all without locking yourself into centralized model filters or surveillance subscriptions.
+
+> **How Venice connects Cloak's five pillars:** Inside Cloak, **Venice** powers private open-weight turns in [Chat](/docs/cloak/chat), streaming tool calls inside [Connected Apps (`CloakDoor`)](/docs/cloak/apps), and **Privacy Pools v2 → Venice AI** funding inside [Private Funds](/docs/cloak/private/privacy-pools-v2) (`ppUSDC → USDC` unwrapped cleanly into an isolated Venice Base wallet over Tor). Every prompt passes **Private Data Mask** and (when Tor is on) **`Qwen 3.5 9B`** local style rephrasing before leaving your machine.
+
+## Key Features & Privacy Safeguards Inside Cloak
+
+1. **Strict `Private` & `TEE` Tier Lock (No Silent Downgrades):** Cloak defaults Venice to its provider-designated **`Private`** and **`TEE`** open-weight model catalog and blocks silent mid-conversation downgrades to third-party routes. (If you ever explicitly want Venice's third-party `Anonymous` catalog, you must opt into **Settings → Advanced → Venice Anonymous**.)
+2. **Wallet-Native HTTP `x402` + `EIP-4361` Auth (`$0` Base ETH Gas Needed on `x402`):** Cloak maintains a dedicated Base `USDC` wallet (`sh.regents.cloak.venice-wallet`) separate from your Tempo, Surplus, and Private Funds wallets, authenticates cleanly via Sign-In With Ethereum (`EIP-4361`), and authorizes `$5+` credit top-ups via gasless **HTTP `x402` (`EIP-3009` `TransferWithAuthorization`)**—or accepts an existing Venice API key / DIEM account key.
+3. **Choice of Tor (`vsock:8020`) or Fast Direct HTTPS:** Keep **Tor** enabled under **Cloud AI → Venice → Connection** to hide your home/office IP behind per-conversation circuits inside the NIC-less Linux microVM, or toggle **Direct HTTPS** when Tor is off for snappy streaming speed without VM boot overhead.
+4. **First-Class Destination for Work Earnings & Privacy Pools v2:** Unshield clean Base `ppUSDC` out of **Privacy Pools v2** directly into a fresh Venice wallet over Tor—or bridge **Taskmarket** / **Darkbloom** Base `USDC` through Private Funds first—so earning and cloud consumption never share an on-chain address.
+
+## Security & Privacy Profile (Honest Boundaries)
+
+- **Strengths:** Venice enforces **Zero Data Retention (`zeroRetentionContract`)** across its Private/TEE infrastructure (`venice.ai/privacy`), supports real-time streaming (`streamAbortBestEffort`), eliminates credit-card identity linkage when funded via Base `USDC` from Privacy Pools, and isolates your Base key in device-only OS storage (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly` / DPAPI / Secret Service) recoverable via **`.cloakvault`**.
+- **Honest Distinction (Mandatory Transparency):** Venice's zero-retention policy and `Private`/`TEE` tier designations are **provider-reported** by Venice (`verificationStatus: "none"` in Cloak's Privacy Matrix)—unlike NEAR AI or Orbio Incognito, **Cloak does not independently cryptographically verify an attestation quote from Venice hardware**. Furthermore, requests paid from the same Base wallet or Venice API key can be linked to one another (`accountLinkage: "singleWallet"`), and when Tor is switched off (`Direct`), Venice sees your network IP.
+
+## Step-by-Step Setup in Cloak
+
+1. Set **Security Profile** to **All modes**, accept the **Beta Wallet Terms**, and open **Cloud AI → Venice**.
+2. **Option A — Wallet / `x402` (`$5+` Base `USDC`):** Copy your dedicated **Base `USDC` address** (or fund with **Apple Pay / Stripe Link**, **Cross-Rail Bridge**, or **Private Funds → Fund AI**). Once `>= $5` `USDC` lands on Base, click **Top Up Venice Credit via `x402`**—Cloak signs `EIP-3009` off-chain without needing Base `ETH` for gas. Back up your Base key immediately using **`.cloakvault`**.
+3. **Option B — Venice API Key / `$DIEM`:** Paste your existing Venice API key directly into the key field (stored locally in OS keychain only).
+4. Toggle **Tor** vs **Direct** inside **Connection**, select a **`Private`** or **`TEE`** model in **Chat** or **Connected Apps (`CloakDoor`)**, and start chatting.
+
+> **Windows & Linux Note:** Venice Base `USDC` `x402` top-ups, SIWE login, API-key mode, `.cloakvault` backup/recovery, Tor/Direct toggle, streaming `CloakDoor` routes, and Privacy Pools `ppUSDC` AI-funding bridges work identically across macOS, Windows, and Linux.
+
+## Use Cases
+
+### Use Case 1: Streaming Coding Agents With Zero Subscriptions & Fast Direct Open Weights
+Point `OpenCode`, `Goose`, or `Claude Code` (`CloakDoor` auto-maps Claude aliases cleanly onto Venice's active Private/TEE model) to **`Venice · Base`**, toggle Tor off for fast direct streaming, keep **Private Data Mask** ON to catch `.env` keys and mask client names, and top up $10 of Base `USDC` via `x402`.
+
+### Use Case 2: Privacy-Preserving Research Funded From Private Pools
+Earn Base `USDC` via [Taskmarket](/docs/cloak/work/taskmarket), shield through [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2), wait across healthy pool cohorts, and unshield `ppUSDC → USDC` into a fresh Venice wallet over Tor—eliminating any direct wallet link between your worker address and your AI prompts.
+
+### Use Case 3: Offline-Funded Open-Weight Drafting Without Censorship Guardrails Blocking Security Research
+Run defensive vulnerability triage, fiction writing, or red-team brainstorming against Venice's open-weight `Private` / `TEE` models without central consumer content-filter lockouts—still bounded locally by Cloak's **Spend Guardrails** and **Firewall**.
+
+## Try combining with…
+
+- [Privacy Pools v2 Explained](/docs/cloak/private/privacy-pools-v2) — fund Venice cleanly via `ppUSDC → USDC` unshielding over per-tx rotating Tor circuits.
+- [Cloud AI Overview, Credits & Bridges](/docs/cloak/cloud) — bridge Arc `USDC`, Tempo `USDC.e`, or ETH into Base `USDC` for Venice.
+- [Connected Apps & CloakDoor](/docs/cloak/apps) — pin a coding tool to `Venice · Base` with daily USD Spend Guardrails.
+- [Wallet Security & Recovery](/docs/cloak/wallets) — back up your Venice Base private key with `.cloakvault` immediately after creation.
+
+<details class="docs-agent-details">
+<summary>More Details</summary>
+
+**Written for agents:**
+
+- **Catalog ID & door route:** `id: "venice"`, `displayName: "Venice"`, `doorRoute: "venice"`, `protocol: "veniceX402"`, `baseUrl: "https://api.venice.ai/api/v1"`.
+- **Supported endpoints:** `/api/v1/models`, `/api/v1/chat/completions`, `/api/v1/api_keys/rate_limits`, `/api/v1/x402/`.
+- **Capabilities:** `streaming: true`, `tools: true`, `structuredOutputs: true`, `cancellationSemantics: "streamAbortBestEffort"`, `torSupport: "testedSupported"`, `requiredProfile: "privateCloud"`.
+- **Auth & custody:** Separate Base wallet (`sh.regents.cloak.venice-wallet`), `EIP-4361` SIWE auth, `EIP-3009` `x402` `$5+` minimum top-up, or Venice API key / `$DIEM`. Default hides third-party `Anonymous` tier unless `settings.veniceAllTiers == true` (**Settings → Advanced → Venice Anonymous**).
+- **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "singleWallet"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "servingHostOnly"`, `verificationStatus: "none"`, `paymentVisibility: "onchainWallet"`.
+- **4-state status:** Active in `0.10.4` across macOS, Windows, and Linux.
+
+</details>
