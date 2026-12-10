@@ -5,6 +5,7 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
   alias Regents.Autolaunch.LaunchChain
   alias Regents.Autolaunch.Stocks.{FeeSchedule, LaunchActions}
   alias RegentsWeb.Autolaunch.PublicDocuments
+  alias RegentsWeb.Components.{ValueCardCatalog, ValueCards}
 
   @nav [
     {"#how-it-works-auction", "Auction rules"},
@@ -119,6 +120,25 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
           <a :for={{href, label} <- @nav} href={href}>{label}</a>
         </nav>
       </header>
+
+      <section class="fact-page__section" aria-labelledby="how-it-works-cards-title">
+        <h2 id="how-it-works-cards-title">At a glance</h2>
+        <ValueCards.value_cards
+          id="autolaunch-how-cards"
+          label="Autolaunch mechanisms"
+          layout="compact"
+          cards={
+            ValueCardCatalog.cards([
+              :al_auctions,
+              :al_revstake,
+              :al_memestock,
+              :al_staking,
+              :al_claim,
+              :rg_token
+            ])
+          }
+        />
+      </section>
 
       <section class="fact-page__section" aria-labelledby="how-it-works-auction">
         <h2 id="how-it-works-auction">How the auction works</h2>
@@ -261,31 +281,31 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
 
     ~H"""
     <div class="fact-table__scroll">
-    <table class="fact-table">
-      <thead>
-        <tr>
-          <th scope="col">{@c1}</th>
-          <th scope="col" class={@amount && "fact-table__amount"}>{@c2}</th>
-          <th scope="col">{@c3}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr :for={{head, mid, tail} <- @rows}>
-          <th scope="row">
-            <%= case head do %>
-              <% {title, note} -> %>
-                {title} <span class="fact-table__note">{note}</span>
-              <% title -> %>
-                {title}
-            <% end %>
-          </th>
-          <td data-label={@c2} class={@amount && "fact-table__amount"}>
-            <strong :if={@amount}>{mid}</strong><span :if={!@amount}>{mid}</span>
-          </td>
-          <td data-label={@c3}><.rich value={tail} /></td>
-        </tr>
-      </tbody>
-    </table>
+      <table class="fact-table">
+        <thead>
+          <tr>
+            <th scope="col">{@c1}</th>
+            <th scope="col" class={@amount && "fact-table__amount"}>{@c2}</th>
+            <th scope="col">{@c3}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr :for={{head, mid, tail} <- @rows}>
+            <th scope="row">
+              <%= case head do %>
+                <% {title, note} -> %>
+                  {title} <span class="fact-table__note">{note}</span>
+                <% title -> %>
+                  {title}
+              <% end %>
+            </th>
+            <td data-label={@c2} class={@amount && "fact-table__amount"}>
+              <strong :if={@amount}>{mid}</strong><span :if={!@amount}>{mid}</span>
+            </td>
+            <td data-label={@c3}><.rich value={tail} /></td>
+          </tr>
+        </tbody>
+      </table>
     </div>
     """
   end

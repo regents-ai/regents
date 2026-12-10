@@ -40,9 +40,20 @@ defmodule RegentsWeb.Components.ValueCards do
   attr :label, :string, required: true, doc: "names the row for screen readers"
   attr :cards, :list, required: true
 
+  attr :layout, :string,
+    default: "grid",
+    values: ~w(grid two four compact compact-two compact-four),
+    doc: "grid column density and panel height variant"
+
+  attr :class, :string, default: nil
+
   def value_cards(assigns) do
     ~H"""
-    <ul id={@id} class="value-cards" aria-label={@label}>
+    <ul
+      id={@id}
+      class={["value-cards", @layout != "grid" && "value-cards--#{@layout}", @class]}
+      aria-label={@label}
+    >
       <li
         :for={card <- @cards}
         id={"#{@id}-#{Path.basename(card.id)}"}

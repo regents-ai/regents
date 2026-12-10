@@ -3,6 +3,7 @@ defmodule RegentsWeb.Account.AgentStartLive do
   use RegentsWeb, :html
 
   alias RegentsWeb.Account.AgentStart
+  alias RegentsWeb.Components.{ValueCardCatalog, ValueCards}
 
   attr :agent, :string, default: nil, doc: "the chosen agent's id from `?agent=`"
 
@@ -139,6 +140,16 @@ defmodule RegentsWeb.Account.AgentStartLive do
             <a href={~p"/docs/webmcp"}>See supported browsers and setup</a>
           </div>
         </details>
+      </section>
+
+      <section class="account-panel" aria-labelledby="agent-start-cards-title">
+        <h2 id="agent-start-cards-title">How agents connect</h2>
+        <ValueCards.value_cards
+          id="agent-start-value-cards"
+          label="Agent pairing and browser tools"
+          layout="compact"
+          cards={ValueCardCatalog.cards([:tt_pairing, :wm_tools, :wm_call])}
+        />
       </section>
 
       <section id="try-an-app" class="account-panel" aria-labelledby="try-an-app-title">

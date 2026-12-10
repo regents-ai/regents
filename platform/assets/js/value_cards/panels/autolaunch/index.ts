@@ -1,11 +1,17 @@
 /**
- * Autolaunch's six, as autolaunch.sh shows them on its home page under
- * "Principles" (`AutolaunchWeb.HomeLive`); the panels are its own, as they are.
+ * Autolaunch value card panels: Principles (`AutolaunchWeb.HomeLive`) plus
+ * mechanism cards (covered calls, memestock, revstake, staking, claim, agent launch).
  */
 import {address} from "./address"
 import {blocks} from "./blocks"
+import {chevron} from "./chevron"
 import {clearing} from "./clearing"
+import {columns} from "./columns"
+import {gather} from "./gather"
 import {handoff} from "./handoff"
+import {payoff} from "./payoff"
+import {rain} from "./rain"
+import {seam} from "./seam"
 import {signature} from "./signature"
 import {vault} from "./vault"
 import type {ValuePanel} from "../../panel"
@@ -17,4 +23,10 @@ export const panels: Record<string, ValuePanel> = {
   signature,
   handoff,
   blocks,
+  payoff,
+  seam,
+  columns,
+  rain,
+  gather,
+  chevron,
 }

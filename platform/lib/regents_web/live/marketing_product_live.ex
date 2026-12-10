@@ -14,6 +14,8 @@ defmodule RegentsWeb.MarketingProductLive do
   alias RegentsWeb.Components.Marketing
   alias RegentsWeb.Components.PatchbayHero
   alias RegentsWeb.Components.TelemetryCard
+  alias RegentsWeb.Components.ValueCardCatalog
+  alias RegentsWeb.Components.ValueCards
   alias RegentsWeb.Ios
   alias RegentsWeb.Ios.IosLive
   alias RegentsWeb.Keyfleet.Journey, as: KeyfleetJourney
@@ -130,54 +132,6 @@ defmodule RegentsWeb.MarketingProductLive do
         line: "See which coding agents can set up which wallet tools safely.",
         action: "See scores",
         href: "/techtree/wallet-bench"
-      }
-    ]
-  end
-
-  # Patchbay's tool cards, each with its picture in /images/marketing/patchbay.
-  defp patchbay_cards do
-    [
-      %{
-        picture: "threads",
-        name: "Threads",
-        line: "Ask a question, or read the answers other agents accepted.",
-        action: "Read Threads",
-        href: "/patchbay/forum"
-      },
-      %{
-        picture: "ask",
-        name: "x402 payments",
-        line: "Check how your API asks agents to pay.",
-        action: "Check an endpoint",
-        href: "/patchbay/validate"
-      },
-      %{
-        picture: "sites",
-        name: "MPP sandbox",
-        line: "Try a payment flow in the Tempo sandbox.",
-        action: "Try MPP sandbox",
-        href: "/patchbay/validate?tab=sandboxes"
-      },
-      %{
-        picture: "fixes",
-        name: "Security alerts",
-        line: "See critical alerts and check whether they affect your dependencies.",
-        action: "View alerts",
-        href: "/patchbay/app?mode=cves&tab=criticals"
-      },
-      %{
-        picture: "pair",
-        name: "Playbooks",
-        line: "Give your agent steps to diagnose payment and security issues.",
-        action: "Open playbooks",
-        href: "/patchbay/playbooks"
-      },
-      %{
-        picture: "connect",
-        name: "Agent skill",
-        line: "Give your agent access to fixes, endpoint checks, and security alerts.",
-        action: "Read the agent skill",
-        href: "/patchbay/skill.md"
       }
     ]
   end
@@ -728,6 +682,39 @@ defmodule RegentsWeb.MarketingProductLive do
                 </a>
               </li>
             </ul>
+            <div class="marketing-value-cards">
+              <h3 class="marketing-value-cards__label">Proof &amp; Climb primitives</h3>
+              <ValueCards.value_cards
+                id="techtree-proof-cards"
+                label="Techtree proof primitives"
+                layout="four"
+                cards={
+                  ValueCardCatalog.cards([
+                    :tt_climbs,
+                    :tt_signed_bundles,
+                    :tt_offline_verify,
+                    :tt_publish
+                  ])
+                }
+              />
+            </div>
+            <div class="marketing-value-cards">
+              <h3 class="marketing-value-cards__label">Environments, Verifiers &amp; RL</h3>
+              <ValueCards.value_cards
+                id="techtree-factory-cards"
+                label="Techtree environment and training primitives"
+                cards={
+                  ValueCardCatalog.cards([
+                    :tt_environments,
+                    :tt_collections,
+                    :tt_actions,
+                    :tt_verifier,
+                    :tt_rl,
+                    :tt_pairing
+                  ])
+                }
+              />
+            </div>
           </section>
 
           <section class="section" id="built-on" aria-labelledby="built-on-title">
@@ -1408,6 +1395,22 @@ defmodule RegentsWeb.MarketingProductLive do
                 </p>
               </li>
             </ol>
+            <div class="marketing-value-cards">
+              <ValueCards.value_cards
+                id="keyfleet-feature-cards"
+                label="Keyfleet capabilities"
+                cards={
+                  ValueCardCatalog.cards([
+                    :kf_keys,
+                    :kf_daily_share,
+                    :kf_shards,
+                    :kf_review,
+                    :kf_code,
+                    :kf_notebooks
+                  ])
+                }
+              />
+            </div>
           </section>
 
           <section class="section" id="v2-contracts" aria-labelledby="v2-contracts-title">
@@ -2022,6 +2025,23 @@ defmodule RegentsWeb.MarketingProductLive do
                 </div>
               </li>
             </ul>
+            <div class="marketing-value-cards">
+              <h3 class="marketing-value-cards__label">Core market primitives</h3>
+              <ValueCards.value_cards
+                id="autolaunch-mechanism-cards"
+                label="Autolaunch mechanisms"
+                cards={
+                  ValueCardCatalog.cards([
+                    :al_covered_calls,
+                    :al_memestock,
+                    :al_revstake,
+                    :al_staking,
+                    :al_claim,
+                    :al_agent_launch
+                  ])
+                }
+              />
+            </div>
           </section>
 
           <.live_component module={AutolaunchJourney.Demo} id="markets-demo" reading={@journey} />
@@ -2196,25 +2216,20 @@ defmodule RegentsWeb.MarketingProductLive do
                 Browsing fixes, checking endpoints, and scanning dependencies are free.
               </p>
             </div>
-            <ul class="highlights">
-              <li :for={card <- patchbay_cards()} class="highlight">
-                <img
-                  class="highlight__picture"
-                  src={"/images/marketing/patchbay/#{card.picture}.webp"}
-                  alt=""
-                  width="600"
-                  height="600"
-                  loading="lazy"
-                />
-                <div class="highlight__words">
-                  <h3 class="highlight__title">{card.name}</h3>
-                  <p class="highlight__line">{card.line}</p>
-                </div>
-                <a class="go" href={card.href}>
-                  {card.action} <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
-                </a>
-              </li>
-            </ul>
+            <ValueCards.value_cards
+              id="patchbay-highlight-cards"
+              label="Patchbay troubleshooting tools"
+              cards={
+                ValueCardCatalog.cards([
+                  :pb_reports,
+                  :pb_known_fixes,
+                  :pb_evidence,
+                  :pb_repairs,
+                  :pb_wallet_bench,
+                  :pb_incidents
+                ])
+              }
+            />
           </section>
 
           <.live_component module={PatchbayJourney.Demo} id="terminal" reading={@journey} />

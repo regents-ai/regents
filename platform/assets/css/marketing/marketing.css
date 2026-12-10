@@ -177,21 +177,37 @@
     block-size: 18px;
   }
 
-  /* Homepage Products section: canonical `ValueCards` (`components/value_cards.css`)
-     as on patchbay.help, autolaunch.sh, and /app. Unlayered resets below preserve
-     ValueCards' link and spacing rules against unlayered `marketing/base.css`. */
+  /* Marketing ValueCards (`components/value_cards.css`) as on patchbay.help,
+     autolaunch.sh, and /app. Unlayered resets below preserve ValueCards' link
+     and spacing rules against unlayered `marketing/base.css`. */
   .value-card .value-card__face {
     color: inherit;
     text-decoration: none;
   }
-  .value-card .value-card__headline {
+  .value-cards:not(.value-cards--compact):not(.value-cards--compact-two):not(.value-cards--compact-four)
+    .value-card__headline {
     margin: 12px 0 0;
   }
-  .value-card .value-card__line {
+  .value-cards:not(.value-cards--compact):not(.value-cards--compact-two):not(.value-cards--compact-four)
+    .value-card__line {
     margin: 8px 0 0;
   }
-  .value-card .value-card__action {
+  .value-cards:not(.value-cards--compact):not(.value-cards--compact-two):not(.value-cards--compact-four)
+    .value-card__action {
     margin: 16px 0 0;
+  }
+
+  .marketing-value-cards {
+    margin-block-start: var(--space-5);
+  }
+  .marketing-value-cards__label {
+    margin: 0 0 var(--space-2);
+    color: var(--color-fg-muted);
+    font-family: var(--font-family-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
   }
 
   #marketing-home #products .value-card .value-card__line {

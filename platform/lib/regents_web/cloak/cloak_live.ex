@@ -15,6 +15,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
   alias Phoenix.LiveView.JS
   alias RegentsWeb.Cloak
   alias RegentsWeb.Cloak.Journey, as: CloakJourney
+  alias RegentsWeb.Components.{ValueCardCatalog, ValueCards}
 
   def page(assigns) do
     checksums = Cloak.release_checksums()
@@ -534,6 +535,29 @@ defmodule RegentsWeb.Cloak.CloakLive do
             </li>
           </ul>
         </div>
+      </section>
+
+      <section class="cloak-section" aria-labelledby="cloak-privacy-rails-heading">
+        <div class="cloak-section__head">
+          <h2 id="cloak-privacy-rails-heading">Four privacy rails under the hood</h2>
+          <p>
+            Every outbound request can be rewritten locally, routed on its own Tor circuit, blended
+            with cover traffic, and confined inside a network-isolated agent sandbox.
+          </p>
+        </div>
+        <ValueCards.value_cards
+          id="cloak-privacy-cards"
+          label="Cloak privacy rails"
+          layout="four"
+          cards={
+            ValueCardCatalog.cards([
+              :ck_rewriting,
+              :ck_tor_circuits,
+              :ck_cover_traffic,
+              :ck_sandbox
+            ])
+          }
+        />
       </section>
 
       <%!-- Built for Apple silicon (3-card bento) --%>

@@ -28,7 +28,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
   alias Regents.Techtree.Factory
   alias Regents.Techtree.Train.Comparisons
   alias RegentsWeb.Account.Identity
-  alias RegentsWeb.Components.{TelemetryCard, Tour}
+  alias RegentsWeb.Components.{TelemetryCard, Tour, ValueCardCatalog, ValueCards}
   alias RegentsWeb.Techtree.Components.{BookCall, Enquiry, UpliftProcess}
   alias RegentsWeb.Techtree.Services
   alias RegentsWeb.Techtree.TrainCopy, as: Copy
@@ -594,6 +594,21 @@ defmodule RegentsWeb.Techtree.HomeLive do
             </.link>
           </li>
         </ol>
+        <ValueCards.value_cards
+          id="techtree-app-factory-cards"
+          label="Techtree factory and proof primitives"
+          layout="compact"
+          cards={
+            ValueCardCatalog.cards([
+              :tt_climbs,
+              :tt_signed_bundles,
+              :tt_offline_verify,
+              :tt_environments,
+              :tt_verifier,
+              :tt_rl
+            ])
+          }
+        />
         <div class="mk-factory__after">
           <p>{@factory_after}</p>
           <p class="mk-factory__note">{@factory_note}</p>

@@ -50,7 +50,7 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
   alias Regents.SharedReading
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.Components.KeyfleetActivationBanner, as: ActivationBanner
-  alias RegentsWeb.Components.TelemetryCard
+  alias RegentsWeb.Components.{TelemetryCard, ValueCardCatalog, ValueCards}
   alias RegentsWeb.Keyfleet.Components.BuyKey
   alias RegentsWeb.Keyfleet.{FleetNow, PublicDocuments, SharedFigures, ShellLive, TradingLive}
 
@@ -424,6 +424,24 @@ defmodule RegentsWeb.Keyfleet.HomeLive do
                 </.link>
               </li>
             </ol>
+          </section>
+          <section class="rl-overview" aria-labelledby="keyfleet-app-cards-title">
+            <h2 id="keyfleet-app-cards-title" class="rl-recent__label">Inside every fleet</h2>
+            <ValueCards.value_cards
+              id="keyfleet-app-cards"
+              label="Keyfleet primitives"
+              layout="compact"
+              cards={
+                ValueCardCatalog.cards([
+                  :kf_keys,
+                  :kf_rooms,
+                  :kf_workspace,
+                  :kf_review,
+                  :kf_code,
+                  :kf_notebooks
+                ])
+              }
+            />
           </section>
         </Regent.Structure.row>
         <BuyKey.window

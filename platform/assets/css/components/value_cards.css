@@ -189,15 +189,111 @@
   }
 }
 
+/* Layout density modifiers for 2-up, 4-up, and compact contextual rows in apps & docs. */
+.value-cards--two,
+.value-cards--compact-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.value-cards--four,
+.value-cards--compact-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.value-cards--four .value-card__headline,
+.value-cards--compact-four .value-card__headline {
+  font-size: 1.1875rem;
+}
+
+:is(.value-cards--compact, .value-cards--compact-two, .value-cards--compact-four) {
+  gap: var(--space-2);
+}
+
+:is(.value-cards--compact, .value-cards--compact-two, .value-cards--compact-four)
+  .value-card__panel {
+  aspect-ratio: 2 / 1;
+}
+
+:is(.value-cards--compact, .value-cards--compact-two, .value-cards--compact-four)
+  :is(.value-card__still, .value-card__stage) {
+  inset: 50% 0 auto;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  translate: 0 -50%;
+}
+
+:is(.value-cards--compact, .value-cards--compact-two, .value-cards--compact-four)
+  .value-card__words {
+  padding: var(--space-2);
+}
+
+:is(.value-cards--compact, .value-cards--compact-two, .value-cards--compact-four)
+  .value-card__headline {
+  margin-top: 8px;
+  min-height: 0;
+  font-size: 1.0625rem;
+  line-height: 1.25;
+}
+
+:is(.value-cards--compact, .value-cards--compact-two, .value-cards--compact-four)
+  .value-card__line {
+  margin-top: 6px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+:is(.value-cards--compact, .value-cards--compact-two, .value-cards--compact-four)
+  .value-card__action {
+  margin-top: 12px;
+  padding-top: 10px;
+  font-size: 0.75rem;
+}
+
+/* Contextual breathing room inside app panels and standalone sections. */
+.stake-how .value-cards,
+.account-panel .value-cards,
+.fact-page__section .value-cards,
+.mk-section .value-cards {
+  margin-block: var(--space-3);
+}
+
+.rl-overview {
+  margin-block-start: var(--space-5);
+}
+
+.rl-overview .value-cards {
+  margin-block-start: var(--space-2);
+}
+
+.pb-wb-cards {
+  margin-block-start: var(--space-5);
+}
+
+.pb-wb-cards__title {
+  margin: 0 0 var(--space-2);
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
 /* Two cards a row on a small screen held sideways or a narrow window, one a row on a phone. */
 @media (max-width: 64rem) {
-  .value-cards {
+  .value-cards,
+  .value-cards--four,
+  .value-cards--compact-four {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 42rem) {
-  .value-cards {
+  .value-cards,
+  .value-cards--two,
+  .value-cards--four,
+  .value-cards--compact-two,
+  .value-cards--compact-four {
     grid-template-columns: minmax(0, 1fr);
   }
 

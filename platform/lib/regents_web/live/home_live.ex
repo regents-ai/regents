@@ -8,7 +8,7 @@ defmodule RegentsWeb.HomeLive do
   alias Phoenix.LiveView.JS
   alias Regents.Techtree.Factory.SkillsX402Promo
   alias RegentsWeb.Cloak.Journey, as: CloakJourney
-  alias RegentsWeb.Components.{Marketing, ValueCards}
+  alias RegentsWeb.Components.{Marketing, ValueCardCatalog, ValueCards}
   alias RegentsWeb.Live.Session
   alias RegentsWeb.{PublicDocuments, RegentOpsLive, RouteCatalog}
   alias RegentsWeb.Techtree.Journey, as: TechtreeJourney
@@ -416,6 +416,14 @@ defmodule RegentsWeb.HomeLive do
                 </div>
                 <p class="prompt__text" id="agent-prompt">{@agent_prompt}</p>
               </div>
+            </div>
+            <div class="marketing-value-cards">
+              <ValueCards.value_cards
+                id="home-webmcp-cards"
+                label="WebMCP browser tools"
+                layout="compact"
+                cards={ValueCardCatalog.cards([:wm_tools, :wm_call, :wm_scope])}
+              />
             </div>
           </section>
 

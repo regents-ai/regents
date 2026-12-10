@@ -3,7 +3,7 @@ defmodule RegentsWeb.Stake.StakeLive do
   use Phoenix.Component
   alias Regents.Stake.Facts
   alias RegentsWeb.Chain.TokenDisplay
-  alias RegentsWeb.Components.{Loading, Tour}
+  alias RegentsWeb.Components.{Loading, Tour, ValueCardCatalog, ValueCards}
   alias RegentsWeb.Stake.TokenLinks
 
   # The tour that plays by itself the first time a browser opens this page, and
@@ -252,6 +252,20 @@ defmodule RegentsWeb.Stake.StakeLive do
           </dl>
         </div>
       </Regent.Primitives.disclosure>
+
+      <section
+        id="staking-value-cards-section"
+        class="stake-how rg-panel rg-panel--surface rg-panel__body"
+        aria-labelledby="staking-value-cards-heading"
+      >
+        <h2 id="staking-value-cards-heading">How $REGENT works</h2>
+        <ValueCards.value_cards
+          id="staking-value-cards"
+          label="REGENT staking"
+          layout="compact"
+          cards={ValueCardCatalog.cards([:rg_staking, :rg_deposits, :rg_token])}
+        />
+      </section>
 
       <RegentsWeb.Components.AgentReturnLoop.return_loop routine={:stake} />
       <Tour.tour id="staking-tour" name="stake" auto={true} steps={@tour} />

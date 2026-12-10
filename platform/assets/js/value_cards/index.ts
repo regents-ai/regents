@@ -20,10 +20,23 @@ const panels: Record<string, ValuePanel> = {
   prorata,
 }
 
-/** The panel a card names, from this site's six or from its product's folder. */
+const productLoaders: Record<string, () => Promise<{panels: Record<string, ValuePanel>}>> = {
+  autolaunch: () => import("./panels/autolaunch/index.ts"),
+  cloak: () => import("./panels/cloak/index.ts"),
+  keyfleet: () => import("./panels/keyfleet/index.ts"),
+  patchbay: () => import("./panels/patchbay/index.ts"),
+  regent: () => import("./panels/regent/index.ts"),
+  siwa: () => import("./panels/siwa/index.ts"),
+  techtree: () => import("./panels/techtree/index.ts"),
+  webmcp: () => import("./panels/webmcp/index.ts"),
+}
+
+/** The panel a card names, from this site's five or from its product's folder. */
 export const panelCalled = async (name: string): Promise<ValuePanel | undefined> => {
   if (!name.includes("/")) return panels[name]
   const [product, panel] = name.split("/")
-  const own: {panels: Record<string, ValuePanel>} = await import(`./panels/${product}/index.ts`)
+  const loader = product ? productLoaders[product] : undefined
+  if (!loader) return undefined
+  const own = await loader()
   return own.panels[panel!]
 }

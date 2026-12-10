@@ -11,7 +11,7 @@ defmodule RegentsWeb.DocsLive do
   use RegentsWeb, :html
 
   alias Phoenix.LiveView.JS
-  alias RegentsWeb.Components.RegentLinks
+  alias RegentsWeb.Components.{RegentLinks, ValueCardCatalog, ValueCards}
   alias RegentsWeb.{Docs, Docs.Pages, PublicDocuments}
 
   # Order of product cards on the `/docs` overview hub (products in canonical
@@ -51,6 +51,7 @@ defmodule RegentsWeb.DocsLive do
       dom_id: "docs-page-" <> String.replace(page.key || "overview", "/", "-"),
       product: product,
       hub_cards: hub_cards,
+      value_cards: ValueCardCatalog.for_docs_page(page.path),
       html: html,
       toc: toc,
       markdown: Docs.markdown(page, body),
@@ -204,6 +205,22 @@ defmodule RegentsWeb.DocsLive do
             <summary>On this page</summary>
             <.toc id="docs-toc-phone-list" toc={@docs.toc} />
           </details>
+
+          <section
+            :if={@docs.value_cards}
+            class="docs-value-cards"
+            aria-labelledby={"#{@docs.dom_id}-cards-title"}
+          >
+            <h2 id={"#{@docs.dom_id}-cards-title"} class="docs-value-cards__title">
+              {@docs.value_cards.heading}
+            </h2>
+            <ValueCards.value_cards
+              id={"#{@docs.dom_id}-cards"}
+              label={@docs.value_cards.heading}
+              layout={@docs.value_cards.layout}
+              cards={@docs.value_cards.cards}
+            />
+          </section>
 
           <div class="docs-prose">{@docs.html}</div>
 

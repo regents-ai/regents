@@ -160,4 +160,19 @@
       <a href={~p"/patchbay/wallet-bench/how-it-works"}>How the bench works</a>
     </p>
   </section>
+  <section class="pb-wb-cards" aria-labelledby="pb-wb-cards-title">
+    <h2 id="pb-wb-cards-title" class="pb-wb-cards__title">How Wallet Bench runs</h2>
+    <RegentsWeb.Components.ValueCards.value_cards
+      id="wallet-bench-value-cards"
+      label="Wallet Bench methodology"
+      layout="compact"
+      cards={
+        RegentsWeb.Components.ValueCardCatalog.cards([
+          :pb_wallet_bench,
+          :pb_evidence,
+          :pb_repairs
+        ])
+      }
+    />
+  </section>
 </main>

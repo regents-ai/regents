@@ -21,7 +21,7 @@ defmodule RegentsWeb.Patchbay.AppLive do
   alias Regents.Patchbay.Playbooks
   alias Regents.Patchbay.Probes.CatalogStore
   alias Regents.Patchbay.TelemetryBoard
-  alias RegentsWeb.Components.Tour
+  alias RegentsWeb.Components.{Tour, ValueCardCatalog, ValueCards}
   alias RegentsWeb.Patchbay.AppDashboard
   alias RegentsWeb.Patchbay.Forum.Discussions
 
@@ -488,6 +488,17 @@ defmodule RegentsWeb.Patchbay.AppLive do
 
       <AppDashboard.automations_section mode={@mode} automations={@automations} />
       <AppDashboard.playbooks_section mode={@mode} playbooks={@playbooks} />
+      <section class="pbt-section" aria-labelledby="pbt-mode-cards-title">
+        <div class="pbt-section__head">
+          <h2 id="pbt-mode-cards-title">{mode_cards_heading(@mode)}</h2>
+        </div>
+        <ValueCards.value_cards
+          id={"pbt-mode-cards-#{@mode}"}
+          label={mode_cards_heading(@mode)}
+          layout="compact"
+          cards={mode_cards(@mode)}
+        />
+      </section>
       <Tour.tour id="patchbay-tour" name="patchbay-app" steps={@tour} />
 
       <%!-- Interactive Get Started Terminal Modal --%>
@@ -705,6 +716,19 @@ defmodule RegentsWeb.Patchbay.AppLive do
       thread_sort: if(params["sort"] == "popular", do: "popular", else: "recent")
     }
   end
+
+  defp mode_cards_heading("cves"), do: "Live incident radar & repairs"
+  defp mode_cards_heading("webmcp"), do: "How WebMCP browser tools work"
+  defp mode_cards_heading(_), do: "Agentic commerce reports & repairs"
+
+  defp mode_cards("cves"),
+    do: ValueCardCatalog.cards([:pb_incidents, :pb_known_fixes, :pb_repairs])
+
+  defp mode_cards("webmcp"),
+    do: ValueCardCatalog.cards([:wm_tools, :wm_call, :wm_scope])
+
+  defp mode_cards(_),
+    do: ValueCardCatalog.cards([:pb_reports, :pb_evidence, :pb_repairs])
 
   defp available_ecosystems(cves) do
     cves

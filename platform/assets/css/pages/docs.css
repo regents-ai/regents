@@ -298,6 +298,20 @@
   border-bottom: 1px solid var(--docs-rule);
 }
 
+.docs-value-cards {
+  margin-block: 0 var(--space-5);
+}
+
+.docs-value-cards__title {
+  margin: 0 0 var(--space-2);
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
 /* All-products directory cards on `/docs` overview */
 .docs-hub {
   display: grid;
