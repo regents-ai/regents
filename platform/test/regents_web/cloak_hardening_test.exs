@@ -432,8 +432,8 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(ref_md, "Direct Cloud AI vs. With Cloak")
 
       assert String.contains?(
-               ref_md,
-               "Inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793)"
+               Docs.markdown(Docs.Pages.page("/docs/cloak")),
+               "inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793)"
              )
 
       llms_conn =

@@ -82,10 +82,10 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     assert peer_names == ["Darkbloom", "Antseed", "Taskmarket"]
     refute Floki.text(cloak) =~ "SGL"
 
-    ref_docs_md = Docs.markdown(Pages.page("/docs/cloak/reference"))
+    overview_docs_md = Docs.markdown(Pages.page("/docs/cloak"))
 
-    assert ref_docs_md =~
-             "Inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793)"
+    assert overview_docs_md =~
+             "inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793)"
 
     assert Cloak.markdown() =~
              "Inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793)"
@@ -199,10 +199,10 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     assert peer_names == ["Darkbloom", "Antseed", "Taskmarket"]
     refute Floki.text(cloak) =~ "SGL"
 
-    ref_docs_md = Docs.markdown(Pages.page("/docs/cloak/reference"))
+    overview_docs_md = Docs.markdown(Pages.page("/docs/cloak"))
 
-    assert ref_docs_md =~
-             "Inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793)"
+    assert overview_docs_md =~
+             "inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793)"
 
     assert Cloak.markdown() =~
              "Inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793)"
