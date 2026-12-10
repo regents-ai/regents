@@ -16,6 +16,8 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
   @default_max_slots 20
   @default_cogs_cap_cents 1_000
   @max_cogs_cap_cents 2_000
+  @default_campaign_cogs_ceiling_cents 20_000
+  @max_campaign_cogs_ceiling_cents 500_000
   @max_collateral_urls 10
   @max_url_length 2048
 
@@ -163,12 +165,40 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
 
   @doc """
   Whether verified `skills-pilot-x402-v1` packages auto-release from `:review`
-  to `:delivered` upon staging (defaults to `true`; toggleable via
-  `TECHTREE_SKILLS_X402_AUTO_RELEASE=false`).
+  to `:delivered` upon staging (defaults to `false` for controlled rollout;
+  enable explicitly via `TECHTREE_SKILLS_X402_AUTO_RELEASE=true`).
   """
   @spec auto_release?() :: boolean()
   def auto_release? do
-    Application.get_env(:regents, :techtree_skills_x402_auto_release, true) != false
+    Application.get_env(:regents, :techtree_skills_x402_auto_release, false) == true
+  end
+
+  @doc """
+  Whether Tempo MPP challenges carrying a server-supplied `methodDetails.memo`
+  advertise `supportedModes: ["pull"]` and reject `type: "hash"` credentials
+  per `draft-tempo-charge-00` (defaults to `true`; toggleable via
+  `TECHTREE_TEMPO_MPP_PULL_ONLY=false`).
+  """
+  @spec tempo_pull_only?() :: boolean()
+  def tempo_pull_only? do
+    Application.get_env(:regents, :techtree_tempo_mpp_pull_only, true) != false
+  end
+
+  @doc """
+  Aggregate internal Colab COGS ceiling in USD cents across active/completed
+  promo orders before closing new promo intake (`410 promo_sold_out`, never
+  exposed in public JSON). Defaults to `20_000` (`$200` initial batch cap).
+  """
+  @spec campaign_cogs_ceiling_cents() :: pos_integer()
+  def campaign_cogs_ceiling_cents do
+    case Application.get_env(
+           :regents,
+           :techtree_skills_promo_campaign_cogs_ceiling_cents,
+           @default_campaign_cogs_ceiling_cents
+         ) do
+      cap when is_integer(cap) and cap >= 1 and cap <= @max_campaign_cogs_ceiling_cents -> cap
+      _ -> @default_campaign_cogs_ceiling_cents
+    end
   end
 
   @doc "Maximum active/completed promo slots allowed before returning HTTP 410 Gone."
@@ -319,18 +349,19 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
 
   def format_cents_usdc(_), do: nil
 
-  @doc "Builds a promo slot availability summary from the current active count."
-  @spec slot_summary(non_neg_integer()) :: map()
-  def slot_summary(used) when is_integer(used) and used >= 0 do
+  @doc "Builds a promo slot availability summary from the current active count and internal budget gate."
+  @spec slot_summary(non_neg_integer(), boolean()) :: map()
+  def slot_summary(used, budget_available? \\ true)
+      when is_integer(used) and used >= 0 and is_boolean(budget_available?) do
     max = max_slots()
-    remaining = max(max - used, 0)
+    remaining = if(budget_available?, do: max(max - used, 0), else: 0)
 
     %{
       price_usdc: price_usdc(),
       max_slots: max,
       slots_used: used,
       slots_remaining: remaining,
-      open: remaining > 0
+      open: remaining > 0 and budget_available?
     }
   end
 

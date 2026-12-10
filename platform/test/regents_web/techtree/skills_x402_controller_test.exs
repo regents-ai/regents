@@ -167,9 +167,12 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       techtree_skills_promo_diagnostic_fee_cents: 0,
       techtree_skills_promo_max_slots: 20,
       techtree_skills_promo_cogs_cap_cents: 500,
+      techtree_skills_promo_campaign_cogs_ceiling_cents: 500_000,
       techtree_skills_x402_auto_release: false,
+      techtree_tempo_mpp_pull_only: false,
       techtree_fileverse_api_url: nil,
       techtree_fileverse_api_key: nil,
+      techtree_fileverse_client: Regents.Techtree.Factory.Fileverse.HTTPClient,
       read_only: false
     ]
 
@@ -1899,6 +1902,10 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
 
         assert SkillsX402Promo.cogs_cap_cents() == 1_000
         assert SkillsX402Promo.max_cogs_cap_cents() == 2_000
+        # Defaults to false for controlled cohort rollout before enabling unattended release
+        assert SkillsX402Promo.auto_release?() == false
+
+        Application.put_env(:regents, :techtree_skills_x402_auto_release, true)
         assert SkillsX402Promo.auto_release?() == true
 
         Application.put_env(:regents, :techtree_skills_promo_cogs_cap_cents, 2_000)
@@ -2090,6 +2097,386 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
                    },
                    actor: %SystemActor{}
                  )
+      end)
+    end
+  end
+
+  defmodule FailingFileverseClient do
+    def post_ddoc(_api_url, _api_key, _payload), do: {:error, {:http_status, 500}}
+    def get_ddoc(_api_url, _api_key, _ddoc_id), do: {:error, {:http_status, 500}}
+  end
+
+  describe "13. v2 protocol compliance, lost-response recovery, COGS ceiling, & failure modes" do
+    test "recovers a dropped 201 Base x402 response across cold ETS restart and full slots, while rejecting changed payload or missing request_id" do
+      GoldenPathDB.in_rollback(fn ->
+        Application.put_env(:regents, :techtree_skills_promo_max_slots, 1)
+
+        tgz = valid_skills_pilot_tgz("x402-lost-201")
+        other_tgz = valid_skills_pilot_tgz("x402-changed-material")
+        req_id = Ecto.UUID.generate()
+        nonce = unique_nonce()
+        sig_header = build_payment_header(nonce)
+
+        payload = %{
+          "material_archive_base64" => Base.encode64(tgz),
+          "preferred_model" => "qwen3-8b",
+          "request_id" => req_id
+        }
+
+        conn1 =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            payload,
+            [{"payment-signature", sig_header}],
+            actor: :none
+          )
+
+        assert conn1.status == 201
+        first_body = Jason.decode!(conn1.resp_body)
+        assert FakeFacilitator.counts() == %{verify: 1, settle: 1}
+
+        # Simulate Fly restart wiping ETS replay cache AND promo slots now 1/1 full
+        ETSCache.delete(
+          SkillsX402Controller.replay_cache_name(),
+          "x402:#{USDC.network()}:#{@payer}:#{nonce}"
+        )
+
+        # Retry exact credential + same request_id + same archive -> 201 recovery with 0 extra facilitator calls
+        conn_recover =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            payload,
+            [{"payment-signature", sig_header}],
+            actor: :none
+          )
+
+        assert conn_recover.status == 201
+        rec_body = Jason.decode!(conn_recover.resp_body)
+        assert rec_body["order_id"] == first_body["order_id"]
+        assert is_binary(rec_body["status_token"])
+        assert FakeFacilitator.counts() == %{verify: 1, settle: 1}
+
+        # Recovered status_token authorizes GET status
+        st_conn =
+          call_endpoint(
+            :get,
+            "/api/v1/techtree/skills/uplift/x402/#{rec_body["order_id"]}",
+            [{"authorization", "Bearer #{rec_body["status_token"]}"}]
+          )
+
+        assert st_conn.status == 200
+
+        # Same request_id + credential with changed archive -> 409 conflict
+        conn_changed =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{
+              "material_archive_base64" => Base.encode64(other_tgz),
+              "preferred_model" => "qwen3-8b",
+              "request_id" => req_id
+            },
+            [{"payment-signature", sig_header}],
+            actor: :none
+          )
+
+        assert conn_changed.status == 409
+        assert Jason.decode!(conn_changed.resp_body)["error"]["code"] == "payment_replayed"
+
+        # Same credential without request_id -> 409 conflict
+        conn_no_id =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{
+              "material_archive_base64" => Base.encode64(tgz),
+              "preferred_model" => "qwen3-8b"
+            },
+            [{"payment-signature", sig_header}],
+            actor: :none
+          )
+
+        assert conn_no_id.status == 409
+        assert FakeFacilitator.counts() == %{verify: 1, settle: 1}
+      end)
+    end
+
+    test "enforces draft-tempo-charge-00 pull-only mode with memo, reconciles receipt_timeout without double-broadcast, and recovers dropped 201" do
+      alias Regents.Techtree.Factory.SkillsX402Promo
+
+      GoldenPathDB.in_rollback(fn ->
+        Application.delete_env(:regents, :techtree_tempo_mpp_pull_only)
+        assert SkillsX402Promo.tempo_pull_only?() == true
+
+        tgz = valid_skills_pilot_tgz("tempo-pull-only")
+        sha = Package.sha256(tgz)
+        memo = "0x" <> sha
+        tx_hash = unique_tx_hash("tempo-pull-reconcile")
+        raw_tx = "0x02f870" <> String.duplicate("ef", 40)
+        req_id = Ecto.UUID.generate()
+        now_ts = System.system_time(:second)
+
+        challenge = fetch_mpp_challenge(tgz, "tempo")
+        assert get_in(challenge, ["request", "methodDetails", "memo"]) == memo
+        assert get_in(challenge, ["request", "methodDetails", "supportedModes"]) == ["pull"]
+
+        # 1. Push/hash credential is rejected with 402 per draft-tempo-charge-00
+        hash_header = build_mpp_auth_header(challenge, %{"type" => "hash", "hash" => tx_hash})
+
+        conn_hash =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/mpp",
+            %{"material_archive_base64" => Base.encode64(tgz), "request_id" => req_id},
+            [{"authorization", hash_header}],
+            actor: :none
+          )
+
+        assert conn_hash.status == 402
+        assert Jason.decode!(conn_hash.resp_body)["error"]["message"] =~ "pull mode"
+        assert FakeEvmRpc.calls() == []
+
+        # 2. First pull submission broadcasts tx, but receipt polling times out -> 502 settlement_uncertain
+        FakeEvmRpc.set_handler(
+          mock_rpc_handler(%{
+            chain_id: 4217,
+            block_timestamp: now_ts - 5,
+            broadcast_tx_hash: tx_hash,
+            receipts: %{}
+          })
+        )
+
+        tx_header =
+          build_mpp_auth_header(challenge, %{"type" => "transaction", "signature" => raw_tx})
+
+        payload = %{
+          "material_archive_base64" => Base.encode64(tgz),
+          "preferred_model" => "qwen3-8b",
+          "request_id" => req_id
+        }
+
+        conn_timeout =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/mpp",
+            payload,
+            [{"authorization", tx_header}],
+            actor: :none
+          )
+
+        assert conn_timeout.status == 502
+        assert Jason.decode!(conn_timeout.resp_body)["error"]["code"] == "settlement_uncertain"
+
+        broadcasts_after_first =
+          Enum.count(FakeEvmRpc.calls(), fn {_u, m, _p} -> m == "eth_sendRawTransaction" end)
+
+        assert broadcasts_after_first == 1
+
+        # 3. Transaction mines with matching TIP-20 TransferWithMemo -> retrying exact pull credential reconciles to 201 WITHOUT re-broadcasting!
+        FakeEvmRpc.set_handler(
+          mock_rpc_handler(%{
+            chain_id: 4217,
+            block_timestamp: now_ts - 5,
+            broadcast_tx_hash: tx_hash,
+            receipts: %{
+              tx_hash =>
+                erc20_memo_receipt(
+                  tx_hash,
+                  PaymentRails.tempo_asset(),
+                  @payer,
+                  @treasury,
+                  1_000_000,
+                  memo,
+                  0
+                )
+            }
+          })
+        )
+
+        conn_reconciled =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/mpp",
+            payload,
+            [{"authorization", tx_header}],
+            actor: :none
+          )
+
+        assert conn_reconciled.status == 201
+        reconciled_body = Jason.decode!(conn_reconciled.resp_body)
+        assert reconciled_body["payment_transaction_hash"] == tx_hash
+        assert reconciled_body["payer_wallet"] == @payer
+
+        broadcasts_after_reconcile =
+          Enum.count(FakeEvmRpc.calls(), fn {_u, m, _p} -> m == "eth_sendRawTransaction" end)
+
+        assert broadcasts_after_reconcile == 1
+
+        # 4. Dropped 201 recovery with exact same pull credential + request_id returns original order_id with 0 extra broadcasts
+        conn_recover =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/mpp",
+            payload,
+            [{"authorization", tx_header}],
+            actor: :none
+          )
+
+        assert conn_recover.status == 201
+        assert Jason.decode!(conn_recover.resp_body)["order_id"] == reconciled_body["order_id"]
+
+        broadcasts_after_recover =
+          Enum.count(FakeEvmRpc.calls(), fn {_u, m, _p} -> m == "eth_sendRawTransaction" end)
+
+        assert broadcasts_after_recover == 1
+      end)
+    end
+
+    test "enforces aggregate campaign COGS ceiling with 410 promo_sold_out and zero internal cost key leaks" do
+      GoldenPathDB.in_rollback(fn ->
+        Application.put_env(:regents, :techtree_skills_promo_max_slots, 50)
+        Application.put_env(:regents, :techtree_skills_promo_cogs_cap_cents, 1_000)
+        Application.put_env(:regents, :techtree_skills_promo_campaign_cogs_ceiling_cents, 1_500)
+
+        # First $1 order reserves 1000c COGS -> succeeds (1000 <= 1500)
+        tgz1 = valid_skills_pilot_tgz("cogs-cap-1")
+
+        conn1 =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{"material_archive_base64" => Base.encode64(tgz1)},
+            [{"payment-signature", build_payment_header(unique_nonce())}],
+            actor: :none
+          )
+
+        assert conn1.status == 201
+
+        # Second order would push aggregate COGS to 2000c > 1500c ceiling -> 410 promo_sold_out at $0!
+        tgz2 = valid_skills_pilot_tgz("cogs-cap-2")
+
+        conn2 =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{"material_archive_base64" => Base.encode64(tgz2)},
+            [{"payment-signature", build_payment_header(unique_nonce())}],
+            actor: :none
+          )
+
+        assert conn2.status == 410
+        body2 = Jason.decode!(conn2.resp_body)
+        assert body2["error"]["code"] == "promo_sold_out"
+        assert body2["promo"]["open"] == false
+        assert body2["promo"]["slots_remaining"] == 0
+        assert_no_internal_cost_keys(body2)
+        assert FakeFacilitator.counts() == %{verify: 1, settle: 1}
+      end)
+    end
+
+    test "keeps :delivered committed on Fileverse HTTP 500, delivers inconclusive with $1 refund due, and passes unpacked .tar.gz privacy audit" do
+      GoldenPathDB.in_rollback(fn ->
+        Application.put_env(:regents, :techtree_skills_x402_auto_release, true)
+        Application.put_env(:regents, :techtree_fileverse_api_url, "https://fileverse.test")
+        Application.put_env(:regents, :techtree_fileverse_api_key, "fv-test-key")
+        Application.put_env(:regents, :techtree_fileverse_client, FailingFileverseClient)
+
+        anon_wallet = "0x5555555555555555555555555555555555555555"
+        tgz = valid_skills_pilot_tgz("inconclusive-fv-500")
+        sig = build_payment_header(unique_nonce(), from: anon_wallet)
+
+        create_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{"material_archive_base64" => Base.encode64(tgz), "preferred_model" => "qwen3-8b"},
+            [{"payment-signature", sig}],
+            actor: :none
+          )
+
+        assert create_conn.status == 201
+
+        %{"order_id" => order_id, "status_token" => status_token} =
+          Jason.decode!(create_conn.resp_body)
+
+        assert call_endpoint(
+                 :post,
+                 "/api/v1/techtree/factory/orders/#{order_id}/claim",
+                 [{"authorization", "Bearer #{@operator_token}"}]
+               ).status == 200
+
+        job_id = Ecto.UUID.generate()
+        pkg_bytes = build_skills_delivery_package(order_id, job_id, verdict: "inconclusive")
+        pkg_sha = Package.sha256(pkg_bytes)
+
+        deliver_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/factory/orders/#{order_id}/deliver",
+            %{
+              "job_id" => job_id,
+              "sha256" => pkg_sha,
+              "size_bytes" => byte_size(pkg_bytes),
+              "filename" => "package.tar.gz",
+              "archive_base64" => Base.encode64(pkg_bytes)
+            },
+            [{"authorization", "Bearer #{@operator_token}"}],
+            actor: :none,
+            raw_body: true
+          )
+
+        assert deliver_conn.status == 200
+        deliver_body = Jason.decode!(deliver_conn.resp_body)
+        # Fileverse returned HTTP 500, yet DB delivery stays committed as :delivered
+        assert deliver_body["order_state"] == "delivered"
+        assert deliver_body["auto_released"] == true
+
+        status_conn =
+          call_endpoint(
+            :get,
+            "/api/v1/techtree/skills/uplift/x402/#{order_id}",
+            [{"authorization", "Bearer #{status_token}"}]
+          )
+
+        assert status_conn.status == 200
+        status_body = Jason.decode!(status_conn.resp_body)
+        assert status_body["state"] == "delivered"
+        assert status_body["amount_due_usdc"] == "0.00"
+        assert status_body["refund"]["status"] == "due"
+        assert status_body["refund"]["refund_usdc"] == "1.00"
+        assert status_body["delivery"]["verdict"] == "diagnostic_only"
+        assert_no_internal_cost_keys(status_body)
+
+        # Buyer downloads complete .tar.gz; unpack EVERY entry and verify zero internal cost/CU keys
+        dl_conn =
+          call_endpoint(
+            :get,
+            "/api/v1/techtree/skills/uplift/x402/#{order_id}/package",
+            [{"authorization", "Bearer #{status_token}"}]
+          )
+
+        assert dl_conn.status == 200
+        assert get_resp_header(dl_conn, "x-package-sha256") == [pkg_sha]
+
+        {:ok, entries} = :erl_tar.extract({:binary, dl_conn.resp_body}, [:compressed, :memory])
+        assert length(entries) >= 7
+
+        for {entry_name, entry_bytes} <- entries do
+          name = to_string(entry_name)
+          refute name =~ "spend_plateau"
+          refute name =~ "improvement.json"
+          refute entry_bytes =~ "cogs_cap_cents"
+          refute entry_bytes =~ "accounted_cents"
+          refute entry_bytes =~ "reserved_cents"
+          refute entry_bytes =~ "provisional_cap_heuristic_cents"
+
+          if String.ends_with?(name, ".json") do
+            decoded = Jason.decode!(entry_bytes)
+            refute PilotTrace.contains_cost_key?(decoded)
+          end
+        end
       end)
     end
   end
@@ -2573,7 +2960,8 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         assert Jason.decode!(conn_cross_machine.resp_body)["error"]["code"] ==
                  "settlement_pending"
 
-        assert FakeFacilitator.counts() == %{verify: 2, settle: 1}
+        # Durable Postgres request_digest check stops cross-machine duplicate before touching facilitator at all!
+        assert FakeFacilitator.counts() == %{verify: 1, settle: 1}
       end)
     end
   end
@@ -2678,7 +3066,12 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
     entries |> make_raw_tar() |> :zlib.gzip()
   end
 
-  defp build_skills_delivery_package(order_id, job_id) do
+  defp build_skills_delivery_package(order_id, job_id, opts \\ []) do
+    verdict = Keyword.get(opts, :verdict, "improved")
+    selected_solved = if(verdict == "improved", do: 8, else: 5)
+    p_value = if(verdict == "improved", do: 0.04, else: 0.5)
+    pass_bar_met = verdict == "improved"
+
     files_map = %{
       "cases/final/c1.json" => ~s({"prompt":"case 1","answer":"alpha","wrong":"beta"}),
       "original/SKILL.md" => "# Triage Skill\nReturn exact JSON.\n",
@@ -2714,16 +3107,16 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       "job_id" => job_id,
       "created_at" => "2026-12-07T21:00:00Z",
       "success" => "Raise held-out exact-match pass rate",
-      "verdict" => "improved",
+      "verdict" => verdict,
       "summary" => %{
         "repeats" => 3,
         "final_cases" => 3,
         "original" => %{"solved" => 5, "attempts" => 9},
-        "selected" => %{"candidate" => "rewrite", "solved" => 8, "attempts" => 9},
-        "difference" => 3,
-        "p_value" => 0.04,
+        "selected" => %{"candidate" => "rewrite", "solved" => selected_solved, "attempts" => 9},
+        "difference" => selected_solved - 5,
+        "p_value" => p_value,
         "pass_bar" => 0.8,
-        "pass_bar_met" => true,
+        "pass_bar_met" => pass_bar_met,
         "regressions" => 0,
         "attempts" => 18,
         "retries" => 0

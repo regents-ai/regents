@@ -158,7 +158,13 @@ defmodule Regents.Techtree.Factory.PaymentRails do
         price_usdc: usdc,
         price_atomic: atomic,
         pay_to: treasury,
-        payload_types: ["hash", "transaction"],
+        payload_types:
+          if(SkillsX402Promo.tempo_pull_only?(),
+            do: ["transaction"],
+            else: ["hash", "transaction"]
+          ),
+        supported_modes:
+          if(SkillsX402Promo.tempo_pull_only?(), do: ["pull"], else: ["pull", "push"]),
         request_headers: ["Authorization: Payment <base64url-credential>"],
         response_headers: ["WWW-Authenticate", "Payment-Receipt"]
       },
@@ -331,6 +337,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     tempo_details =
       %{"chainId" => @tempo_chain_id, "feePayer" => false}
       |> maybe_put_memo(memo)
+      |> maybe_put_tempo_supported_modes(memo)
 
     arc_details =
       %{
@@ -426,6 +433,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
          method: method,
          challenge_id: challenge["id"],
          challenge_memo: normalize_memo(get_in(req, ["methodDetails", "memo"])),
+         supported_modes: get_in(req, ["methodDetails", "supportedModes"]),
          network: expected_network,
          asset: expected_currency
        })}
@@ -580,11 +588,17 @@ defmodule Regents.Techtree.Factory.PaymentRails do
         Application.get_env(:regents, :techtree_rpc_poll_interval_ms, 500)
       )
 
+    on_broadcast = Keyword.get(opts, :on_broadcast)
+
     with :ok <- verify_chain_id(rpc, rpc_url, expected_chain_id),
-         {:ok, tx_hash} <- send_raw_transaction(rpc, rpc_url, raw_tx),
-         {:ok, receipt} <-
-           poll_receipt(rpc, rpc_url, tx_hash, poll_attempts, poll_interval_ms) do
-      {:ok, tx_hash, receipt}
+         {:ok, tx_hash} <- send_raw_transaction(rpc, rpc_url, raw_tx) do
+      if is_function(on_broadcast, 1), do: on_broadcast.(tx_hash)
+
+      case poll_receipt(rpc, rpc_url, tx_hash, poll_attempts, poll_interval_ms) do
+        {:ok, receipt} -> {:ok, tx_hash, receipt}
+        {:error, :receipt_timeout} -> {:error, {:receipt_timeout, tx_hash}}
+        {:error, reason} -> {:error, reason}
+      end
     end
   end
 
@@ -815,6 +829,17 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     end
   end
 
+  @doc "Derives the keccak256 transaction hash from a 0x-prefixed signed raw EVM transaction."
+  @spec raw_tx_hash(String.t()) :: String.t() | nil
+  def raw_tx_hash(raw_tx) when is_binary(raw_tx) do
+    case derive_raw_tx_hash(raw_tx, :error) do
+      {:ok, tx_hash} -> tx_hash
+      _ -> nil
+    end
+  end
+
+  def raw_tx_hash(_), do: nil
+
   defp derive_raw_tx_hash("0x" <> hex, fallback_err) do
     with true <- Code.ensure_loaded?(ExKeccak),
          {:ok, bytes} <- Base.decode16(hex, case: :mixed) do
@@ -947,6 +972,14 @@ defmodule Regents.Techtree.Factory.PaymentRails do
 
   defp maybe_put_memo(details, memo) when is_binary(memo), do: Map.put(details, "memo", memo)
   defp maybe_put_memo(details, _nil), do: details
+
+  defp maybe_put_tempo_supported_modes(details, memo) when is_binary(memo) do
+    if SkillsX402Promo.tempo_pull_only?(),
+      do: Map.put(details, "supportedModes", ["pull"]),
+      else: details
+  end
+
+  defp maybe_put_tempo_supported_modes(details, _nil), do: details
 
   defp normalize_memo(value) when is_binary(value) do
     trimmed = String.downcase(String.trim(value))

@@ -201,6 +201,11 @@ if cogs_cap = parse_non_neg_int.("TECHTREE_SKILLS_PROMO_COGS_CAP_CENTS") do
   if cogs_cap >= 1, do: config(:regents, :techtree_skills_promo_cogs_cap_cents, cogs_cap)
 end
 
+if campaign_ceiling = parse_non_neg_int.("TECHTREE_SKILLS_PROMO_CAMPAIGN_COGS_CEILING_CENTS") do
+  if campaign_ceiling >= 1,
+    do: config(:regents, :techtree_skills_promo_campaign_cogs_ceiling_cents, campaign_ceiling)
+end
+
 if auto_release = System.get_env("TECHTREE_SKILLS_X402_AUTO_RELEASE") do
   case String.downcase(String.trim(auto_release)) do
     v when v in ["false", "0", "no", "off"] ->
@@ -208,6 +213,19 @@ if auto_release = System.get_env("TECHTREE_SKILLS_X402_AUTO_RELEASE") do
 
     v when v in ["true", "1", "yes", "on"] ->
       config(:regents, :techtree_skills_x402_auto_release, true)
+
+    _ ->
+      :ok
+  end
+end
+
+if tempo_pull_only = System.get_env("TECHTREE_TEMPO_MPP_PULL_ONLY") do
+  case String.downcase(String.trim(tempo_pull_only)) do
+    v when v in ["false", "0", "no", "off"] ->
+      config(:regents, :techtree_tempo_mpp_pull_only, false)
+
+    v when v in ["true", "1", "yes", "on"] ->
+      config(:regents, :techtree_tempo_mpp_pull_only, true)
 
     _ ->
       :ok

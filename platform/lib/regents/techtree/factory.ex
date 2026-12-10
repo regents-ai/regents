@@ -53,13 +53,42 @@ defmodule Regents.Techtree.Factory do
 
   def get_x402_skills_order(_id), do: {:ok, nil}
 
-  @doc "Returns live promo slot usage (`max_slots`, `slots_used`, `slots_remaining`, `open`)."
+  @doc "Returns live promo slot usage (`max_slots`, `slots_used`, `slots_remaining`, `open`), gated by both slot count and aggregate internal COGS ceiling."
   @spec x402_promo_slot_status() :: {:ok, map()} | {:error, term()}
   def x402_promo_slot_status do
     case list_x402_promo_slots(actor: %SystemActor{}) do
-      {:ok, orders} -> {:ok, SkillsX402Promo.slot_summary(length(orders))}
-      {:error, reason} -> {:error, reason}
+      {:ok, orders} ->
+        committed_cogs =
+          Enum.reduce(orders, 0, fn o, acc -> acc + (o.cogs_cap_cents || 0) end)
+
+        budget_available? =
+          committed_cogs + SkillsX402Promo.cogs_cap_cents() <=
+            SkillsX402Promo.campaign_cogs_ceiling_cents()
+
+        {:ok, SkillsX402Promo.slot_summary(length(orders), budget_available?)}
+
+      {:error, reason} ->
+        {:error, reason}
     end
+  end
+
+  @doc "Looks up an active or paid x402/MPP order by its durable credential `request_digest`."
+  @spec find_x402_order_by_request_digest(String.t()) :: {:ok, Order.t() | nil} | {:error, term()}
+  def find_x402_order_by_request_digest(digest) when is_binary(digest) and digest != "" do
+    Order.read_x402_skills_order_by_request_digest(digest, actor: %SystemActor{})
+  end
+
+  def find_x402_order_by_request_digest(_), do: {:ok, nil}
+
+  @doc "Records a broadcast transaction hash on a reserved `:awaiting_payment` x402/MPP order for timeout reconciliation."
+  @spec record_pending_x402_tx_hash(Order.t(), String.t()) :: {:ok, Order.t()} | {:error, term()}
+  def record_pending_x402_tx_hash(%Order{} = order, tx_hash)
+      when is_binary(tx_hash) and tx_hash != "" do
+    Order.record_pending_x402_tx_hash(
+      order,
+      %{payment_transaction_hash: tx_hash},
+      actor: %SystemActor{}
+    )
   end
 
   @doc "PubSub topic for founder admin order monitoring updates."
@@ -126,6 +155,7 @@ defmodule Regents.Techtree.Factory do
     payer = downcase_field(attrs, :payer_wallet)
     sha = field(attrs, :material_sha256)
     payment_ref = field(attrs, :payment_reference)
+    req_digest = field(attrs, :request_digest)
     attrs = maybe_resolve_wallet_account(attrs, payer)
 
     case Order.prepare_x402_skills_order(attrs, actor: %SystemActor{}) do
@@ -133,7 +163,7 @@ defmodule Regents.Techtree.Factory do
         {:ok, order}
 
       {:error, error} ->
-        classify_prepare_x402_error(payment_ref, payer, sha, error)
+        classify_prepare_x402_error(payment_ref, req_digest, payer, sha, error)
     end
   end
 
@@ -145,6 +175,15 @@ defmodule Regents.Techtree.Factory do
   def complete_x402_skills_order(%Order{} = order, attrs) when is_map(attrs) do
     tx_hash = downcase_field(attrs, :payment_transaction_hash)
     log_index = field(attrs, :payment_log_index) || 0
+    payer = downcase_field(attrs, :payer_wallet) || order.payer_wallet
+
+    attrs =
+      if is_nil(order.human_account_id) and is_binary(payer) and
+           payer != "0x" <> String.duplicate("0", 40) do
+        maybe_resolve_wallet_account(attrs, payer)
+      else
+        attrs
+      end
 
     case Order.complete_x402_skills_order(order, attrs, actor: %SystemActor{}) do
       {:ok, paid_order} ->
@@ -155,7 +194,7 @@ defmodule Regents.Techtree.Factory do
         recover_existing_x402_order(
           tx_hash,
           log_index,
-          order.payer_wallet,
+          payer,
           order.material_sha256,
           error
         )
@@ -218,8 +257,14 @@ defmodule Regents.Techtree.Factory do
     end
   end
 
-  defp classify_prepare_x402_error(payment_ref, payer, sha, error) do
-    case find_existing_x402_by_payment_ref(payment_ref) do
+  defp classify_prepare_x402_error(payment_ref, req_digest, payer, sha, error) do
+    existing_lookup =
+      case find_existing_x402_by_payment_ref(payment_ref) do
+        {:ok, %Order{}} = found -> found
+        :none -> find_existing_x402_by_request_digest(req_digest)
+      end
+
+    case existing_lookup do
       {:ok, %Order{paid_at: %DateTime{}} = existing} ->
         if existing.payer_wallet == payer and existing.material_sha256 == sha,
           do: {:already_paid, existing},
@@ -237,6 +282,15 @@ defmodule Regents.Techtree.Factory do
           else: {:error, error}
     end
   end
+
+  defp find_existing_x402_by_request_digest(digest) when is_binary(digest) and digest != "" do
+    case Order.read_x402_skills_order_by_request_digest(digest, actor: %SystemActor{}) do
+      {:ok, %Order{} = existing} -> {:ok, existing}
+      _ -> :none
+    end
+  end
+
+  defp find_existing_x402_by_request_digest(_), do: :none
 
   defp find_existing_x402_by_payment_ref(ref) when is_binary(ref) and ref != "" do
     case Order.read_x402_skills_order_by_payment_reference(ref, actor: %SystemActor{}) do

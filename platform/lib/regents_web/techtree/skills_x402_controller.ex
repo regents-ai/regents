@@ -99,7 +99,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     |> put_resp_header("access-control-allow-methods", "GET, POST, OPTIONS")
     |> put_resp_header(
       "access-control-allow-headers",
-      "Payment-Signature, X-Payment, Authorization, X-Arc-Tx-Hash, X-Order-Status-Token, Signature, Signature-Input, X-SIWA-Receipt, X-SIWA-Signature, X-SIWA-Signature-Input, X-Key-Id, X-Timestamp, X-Agent-Wallet-Address, X-Agent-Chain-Id, Content-Digest, X-CSRF-Token, Content-Type"
+      "Payment-Signature, X-Payment, Authorization, X-Arc-Tx-Hash, X-Order-Status-Token, Idempotency-Key, X-Idempotency-Key, Signature, Signature-Input, X-SIWA-Receipt, X-SIWA-Signature, X-SIWA-Signature-Input, X-Key-Id, X-Timestamp, X-Agent-Wallet-Address, X-Agent-Chain-Id, Content-Digest, X-CSRF-Token, Content-Type"
     )
     |> put_resp_header("access-control-max-age", "600")
     |> put_resp_header("vary", "Origin, Access-Control-Request-Headers")
@@ -189,7 +189,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           method: "POST",
           url: endpoint,
           description:
-            "Retry the same POST with either: (a) PAYMENT-SIGNATURE / X-PAYMENT for Base USDC (eip155:8453, #{price_usdc} USDC) x402 v2; (b) Authorization: Payment <base64url-credential> for Tempo USDC.e (eip155:4217, #{price_usdc} USDC.e) MPP charge (type: hash or transaction, compatible with wevm/mppx); or (c) Arc USDC x402 / MPP / X-Arc-Tx-Hash. Returns HTTP 201 with PAYMENT-RESPONSE or Payment-Receipt, order_id, status_url, status_token, package_download_url, and Fileverse.io input link."
+            "Retry the same POST with either: (a) PAYMENT-SIGNATURE / X-PAYMENT for Base USDC (eip155:8453, #{price_usdc} USDC) x402 v2; (b) Authorization: Payment <base64url-credential> for Tempo USDC.e (eip155:4217, #{price_usdc} USDC.e) MPP pull charge (type: transaction for memo-bound challenges per draft-tempo-charge-00, compatible with wevm/mppx); or (c) Arc USDC x402 / MPP / X-Arc-Tx-Hash. Include a client-generated UUID in request_id (or Idempotency-Key) to enable safe lost-response recovery. Returns HTTP 201 with PAYMENT-RESPONSE or Payment-Receipt, order_id, status_url, status_token, package_download_url, and Fileverse.io input link."
         },
         step_3: %{
           method: "GET",
@@ -238,8 +238,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     with :ok <- admit_rate_limit(conn),
          {:ok, treasury} <- fetch_treasury(),
          {:ok, material} <- validate_archive(params),
-         {:ok, buyer_attrs} <- validate_buyer_fields(params, material),
-         {:ok, promo} <- check_promo_slots() do
+         {:ok, buyer_attrs} <- validate_buyer_fields(params, material, conn) do
       buyer_attrs = attach_optional_recipient(buyer_attrs, conn)
 
       {payment_required, mpp_challenges} =
@@ -249,15 +248,21 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
       case payment_submission do
         :none ->
-          send_payment_required(
-            conn,
-            mode,
-            payment_required,
-            mpp_challenges,
-            treasury,
-            material,
-            promo
-          )
+          case check_promo_slots() do
+            {:ok, promo} ->
+              send_payment_required(
+                conn,
+                mode,
+                payment_required,
+                mpp_challenges,
+                treasury,
+                material,
+                promo
+              )
+
+            error ->
+              send_create_error(conn, error)
+          end
 
         {:x402, raw_payment} ->
           handle_x402_submission(
@@ -286,17 +291,23 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           )
 
         {:arc_tx_hash, raw_hash} ->
-          handle_arc_tx_submission(
-            conn,
-            mode,
-            raw_hash,
-            treasury,
-            payment_required,
-            mpp_challenges,
-            material,
-            buyer_attrs,
-            params
-          )
+          case check_promo_slots() do
+            {:ok, _promo} ->
+              handle_arc_tx_submission(
+                conn,
+                mode,
+                raw_hash,
+                treasury,
+                payment_required,
+                mpp_challenges,
+                material,
+                buyer_attrs,
+                params
+              )
+
+            error ->
+              send_create_error(conn, error)
+          end
       end
     else
       error -> send_create_error(conn, error)
@@ -493,6 +504,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
        ) do
     with {:ok, payment, requirement, rail, payer, nonce} <-
            validate_x402_payment(raw_payment, requirements, treasury),
+         cred_digest = x402_request_digest(requirement["network"], payer, nonce, payment),
+         :proceed <- check_existing_x402_attempt(cred_digest, payer, material, buyer_attrs),
+         {:ok, _promo} <- check_promo_slots(),
          replay_keys = build_x402_replay_keys(requirement["network"], payer, nonce, payment),
          :ok <- claim_replay_keys(replay_keys, material.sha256) do
       verify_and_settle_x402(conn, %{
@@ -501,6 +515,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         rail: rail,
         payer: payer,
         nonce: nonce,
+        request_digest: cred_digest,
         treasury: treasury,
         requirement: requirement,
         payment_required: payment_required,
@@ -510,6 +525,25 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         buyer_attrs: buyer_attrs
       })
     else
+      {:recover_paid, existing_order} ->
+        {:ok, _payment, requirement, rail, _payer, _nonce} =
+          validate_x402_payment(raw_payment, requirements, treasury)
+
+        send_already_paid_x402_order(conn, existing_order, %{
+          requirement: requirement,
+          rail: rail,
+          material: material
+        })
+
+      :settlement_pending ->
+        send_settlement_pending(conn)
+
+      {:promo_sold_out, promo} ->
+        send_create_error(conn, {:promo_sold_out, promo})
+
+      :database_down ->
+        unavailable(conn)
+
       {:payment_invalid, reason} ->
         send_payment_rejected(
           conn,
@@ -522,15 +556,95 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         )
 
       :payment_replayed ->
-        send_replay_conflict(
+        handle_x402_replay_or_recovery(
           conn,
-          "This x402 payment authorization has already been submitted.",
-          "Do not resubmit the same signed authorization. Sign a new EIP-3009 nonce for a new order."
+          raw_payment,
+          requirements,
+          treasury,
+          material,
+          buyer_attrs
         )
 
       :replay_cache_unavailable ->
         send_replay_cache_unavailable(conn)
     end
+  end
+
+  defp handle_x402_replay_or_recovery(
+         conn,
+         raw_payment,
+         requirements,
+         treasury,
+         material,
+         buyer_attrs
+       ) do
+    with {:ok, payment, requirement, rail, payer, nonce} <-
+           validate_x402_payment(raw_payment, requirements, treasury),
+         cred_digest = x402_request_digest(requirement["network"], payer, nonce, payment),
+         {:recover_paid, existing_order} <-
+           check_existing_x402_attempt(cred_digest, payer, material, buyer_attrs) do
+      send_already_paid_x402_order(conn, existing_order, %{
+        requirement: requirement,
+        rail: rail,
+        material: material
+      })
+    else
+      :settlement_pending ->
+        send_settlement_pending(conn)
+
+      _ ->
+        send_replay_conflict(
+          conn,
+          "This x402 payment authorization has already been submitted.",
+          "Do not resubmit the same signed authorization. Sign a new EIP-3009 nonce for a new order."
+        )
+    end
+  end
+
+  defp check_existing_x402_attempt(cred_digest, payer, material, buyer_attrs) do
+    case Outage.read(fn -> Factory.find_x402_order_by_request_digest(cred_digest) end) do
+      {:ok, {:ok, nil}} ->
+        :proceed
+
+      {:ok, {:ok, %Order{paid_at: %DateTime{}} = existing}} ->
+        if matching_recovery_request?(existing, buyer_attrs, material, payer) do
+          {:recover_paid, existing}
+        else
+          :payment_replayed
+        end
+
+      {:ok, {:ok, %Order{state: :awaiting_payment}}} ->
+        :settlement_pending
+
+      {:ok, {:ok, %Order{}}} ->
+        :payment_replayed
+
+      _ ->
+        :database_down
+    end
+  end
+
+  defp matching_recovery_request?(existing, buyer_attrs, material, payer) do
+    req_id = buyer_attrs[:request_id]
+    preferred = buyer_attrs[:preferred_model]
+
+    is_binary(req_id) and req_id != "" and
+      existing.request_id == req_id and
+      existing.material_sha256 == material.sha256 and
+      existing.preferred_model == preferred and
+      is_binary(existing.payer_wallet) and
+      is_binary(payer) and
+      String.downcase(existing.payer_wallet) == String.downcase(payer)
+  end
+
+  defp send_settlement_pending(conn) do
+    ExactResponse.send_error(
+      conn,
+      409,
+      :settlement_pending,
+      "Payment settlement is already pending for this authorization.",
+      "Do not submit another payment until on-chain status settles. Retry with the same request_id and credential to reconcile."
+    )
   end
 
   defp verify_and_settle_x402(conn, ctx) do
@@ -628,6 +742,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         payer_wallet: payer,
         treasury_wallet: treasury,
         payment_reference: pending_ref,
+        request_digest: ctx.request_digest,
         material_archive: material.bytes,
         material_sha256: material.sha256,
         material_size: material.size,
@@ -831,6 +946,19 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     "pending:x402:" <> digest
   end
 
+  defp x402_request_digest(network, payer, nonce, payment) do
+    sig = get_in(payment, ["payload", "signature"]) || ""
+
+    digest =
+      :crypto.hash(
+        :sha256,
+        "#{network}:#{String.downcase(payer)}:#{String.downcase(nonce)}:#{String.downcase(sig)}"
+      )
+      |> Base.encode16(case: :lower)
+
+    "x402:" <> digest
+  end
+
   defp cancel_prepared_x402_order(prepared_order) do
     _ = Outage.read(fn -> Factory.cancel_unsettled_x402_order(prepared_order) end)
     :ok
@@ -864,7 +992,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     complete_attrs = %{
       payment_transaction_hash: String.downcase(settlement.tx_hash),
       payment_log_index: settlement.log_index,
-      payment_reference: settlement.payment_reference
+      payment_reference: settlement.payment_reference,
+      payer_wallet: settlement.payer
     }
 
     case Outage.read(fn -> Factory.complete_x402_skills_order(prepared_order, complete_attrs) end) do
@@ -929,17 +1058,35 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         )
 
       {:ok, %{payload_type: :hash} = cred} ->
-        verify_and_record_mpp_hash(
-          conn,
-          mode,
-          cred,
-          treasury,
-          payment_required,
-          mpp_challenges,
-          material,
-          buyer_attrs,
-          params
-        )
+        if tempo_hash_disallowed?(cred) do
+          send_payment_rejected(
+            conn,
+            mode,
+            payment_required,
+            mpp_challenges,
+            treasury,
+            material,
+            "Tempo MPP challenges with a server-supplied memo require pull mode (payload type \"transaction\"); push/hash credentials are rejected per draft-tempo-charge-00."
+          )
+        else
+          case check_promo_slots() do
+            {:ok, _promo} ->
+              verify_and_record_mpp_hash(
+                conn,
+                mode,
+                cred,
+                treasury,
+                payment_required,
+                mpp_challenges,
+                material,
+                buyer_attrs,
+                params
+              )
+
+            error ->
+              send_create_error(conn, error)
+          end
+        end
 
       {:ok, %{payload_type: :transaction} = cred} ->
         broadcast_and_record_mpp_tx(
@@ -955,6 +1102,13 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         )
     end
   end
+
+  defp tempo_hash_disallowed?(%{method: "tempo"} = cred) do
+    cred[:supported_modes] == ["pull"] or
+      (is_binary(cred[:challenge_memo]) and SkillsX402Promo.tempo_pull_only?())
+  end
+
+  defp tempo_hash_disallowed?(_), do: false
 
   defp verify_and_record_mpp_hash(
          conn,
@@ -1011,8 +1165,85 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          params
        ) do
     raw_tx_digest = Base.encode16(:crypto.hash(:sha256, cred.raw_tx), case: :lower)
+    cred_digest = "mpp:" <> cred.network <> ":" <> raw_tx_digest
+    pending_ref = "pending:mpp:" <> raw_tx_digest
     raw_tx_key = "mpp:rawtx:#{cred.network}:#{raw_tx_digest}"
 
+    case Outage.read(fn -> Factory.find_x402_order_by_request_digest(cred_digest) end) do
+      {:ok, {:ok, %Order{paid_at: %DateTime{}} = existing}} ->
+        if matching_recovery_request?(existing, buyer_attrs, material, existing.payer_wallet) do
+          send_already_paid_mpp_order(conn, existing, cred, material)
+        else
+          send_replay_conflict(
+            conn,
+            "This signed payment transaction has already been submitted.",
+            "Do not resubmit the same signed transaction. Sign a new transfer for a new order."
+          )
+        end
+
+      {:ok, {:ok, %Order{state: :awaiting_payment} = pending}} ->
+        reconcile_pending_mpp_order(
+          conn,
+          mode,
+          pending,
+          cred,
+          treasury,
+          payment_required,
+          mpp_challenges,
+          material,
+          buyer_attrs,
+          params,
+          raw_tx_key
+        )
+
+      {:ok, {:ok, %Order{}}} ->
+        send_replay_conflict(
+          conn,
+          "This signed payment transaction has already been submitted.",
+          "Do not resubmit the same signed transaction. Sign a new transfer for a new order."
+        )
+
+      {:ok, {:ok, nil}} ->
+        case check_promo_slots() do
+          {:ok, _promo} ->
+            reserve_and_broadcast_mpp_tx(
+              conn,
+              mode,
+              cred,
+              treasury,
+              payment_required,
+              mpp_challenges,
+              material,
+              buyer_attrs,
+              params,
+              %{
+                cred_digest: cred_digest,
+                pending_ref: pending_ref,
+                raw_tx_key: raw_tx_key
+              }
+            )
+
+          error ->
+            send_create_error(conn, error)
+        end
+
+      _ ->
+        unavailable(conn)
+    end
+  end
+
+  defp reserve_and_broadcast_mpp_tx(
+         conn,
+         mode,
+         cred,
+         treasury,
+         payment_required,
+         mpp_challenges,
+         material,
+         buyer_attrs,
+         params,
+         %{cred_digest: cred_digest, pending_ref: pending_ref, raw_tx_key: raw_tx_key}
+       ) do
     case claim_replay_keys([raw_tx_key], material.sha256) do
       :payment_replayed ->
         send_replay_conflict(
@@ -1025,80 +1256,259 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         send_replay_cache_unavailable(conn)
 
       :ok ->
-        {rpc_url, chain_id} =
+        prepare_attrs =
+          buyer_attrs
+          |> Map.merge(%{
+            payer_wallet: @zero_address,
+            treasury_wallet: treasury,
+            payment_reference: pending_ref,
+            request_digest: cred_digest,
+            material_archive: material.bytes,
+            material_sha256: material.sha256,
+            material_size: material.size,
+            price_cents: SkillsX402Promo.price_cents(),
+            diagnostic_fee_cents: SkillsX402Promo.diagnostic_fee_cents()
+          })
+          |> maybe_put_signed_in_human(conn)
+
+        case Outage.read(fn -> Factory.prepare_x402_skills_order(prepare_attrs) end) do
+          {:ok, {:ok, prepared_order}} ->
+            execute_mpp_broadcast(
+              conn,
+              mode,
+              prepared_order,
+              cred,
+              treasury,
+              payment_required,
+              mpp_challenges,
+              material,
+              params,
+              raw_tx_key
+            )
+
+          {:ok, {:already_paid, existing}} ->
+            if matching_recovery_request?(existing, buyer_attrs, material, existing.payer_wallet),
+              do: send_already_paid_mpp_order(conn, existing, cred, material),
+              else:
+                send_replay_conflict(
+                  conn,
+                  "This signed payment transaction has already been submitted.",
+                  "Do not resubmit the same signed transaction. Sign a new transfer for a new order."
+                )
+
+          {:ok, {:error, :settlement_pending}} ->
+            send_settlement_pending(conn)
+
+          {:ok, {:error, :duplicate_request_id}} ->
+            release_replay_keys([raw_tx_key])
+
+            ExactResponse.send_error(
+              conn,
+              409,
+              :duplicate_request_id,
+              "An order with this request_id already exists for this account.",
+              "No transaction was broadcast. Use a fresh UUID for request_id or omit it."
+            )
+
+          {:ok, {:error, :payment_conflict}} ->
+            send_replay_conflict(
+              conn,
+              "This signed payment transaction has already been recorded.",
+              "Do not resubmit the same signed transaction. Sign a new transfer for a new order."
+            )
+
+          {:ok, {:error, reason}} ->
+            release_replay_keys([raw_tx_key])
+
+            ExactResponse.send_error(
+              conn,
+              422,
+              :order_preparation_failed,
+              Factory.format_error(reason, "Order could not be prepared before broadcast."),
+              "No transaction was broadcast. Fix the order fields and retry."
+            )
+
+          :database_down ->
+            release_replay_keys([raw_tx_key])
+            unavailable(conn)
+        end
+    end
+  end
+
+  defp execute_mpp_broadcast(
+         conn,
+         mode,
+         prepared_order,
+         cred,
+         treasury,
+         payment_required,
+         mpp_challenges,
+         material,
+         params,
+         raw_tx_key
+       ) do
+    {rpc_url, chain_id} =
+      case cred.method do
+        "tempo" -> {PaymentRails.tempo_rpc_url(), PaymentRails.tempo_chain_id()}
+        "arc" -> {PaymentRails.arc_rpc_url(), PaymentRails.arc_chain_id()}
+      end
+
+    on_broadcast = fn tx_hash ->
+      _ = Outage.read(fn -> Factory.record_pending_x402_tx_hash(prepared_order, tx_hash) end)
+      :ok
+    end
+
+    case PaymentRails.broadcast_and_fetch_receipt(
+           rpc_url,
+           chain_id,
+           cred.raw_tx,
+           on_broadcast: on_broadcast
+         ) do
+      {:ok, tx_hash, receipt} ->
+        verify_res =
           case cred.method do
-            "tempo" -> {PaymentRails.tempo_rpc_url(), PaymentRails.tempo_chain_id()}
-            "arc" -> {PaymentRails.arc_rpc_url(), PaymentRails.arc_chain_id()}
+            "tempo" -> PaymentRails.verify_tempo_receipt(tx_hash, receipt, treasury)
+            "arc" -> PaymentRails.verify_arc_receipt(tx_hash, receipt, treasury)
           end
 
-        case PaymentRails.broadcast_and_fetch_receipt(rpc_url, chain_id, cred.raw_tx) do
-          {:ok, tx_hash, receipt} ->
-            verify_res =
-              case cred.method do
-                "tempo" -> PaymentRails.verify_tempo_receipt(tx_hash, receipt, treasury)
-                "arc" -> PaymentRails.verify_arc_receipt(tx_hash, receipt, treasury)
-              end
+        finalize_prepared_mpp_verification(
+          conn,
+          mode,
+          prepared_order,
+          cred,
+          verify_res,
+          treasury,
+          payment_required,
+          mpp_challenges,
+          material,
+          params
+        )
 
-            case verify_res do
-              {:ok, verified} ->
-                finalize_onchain_order(
-                  conn,
-                  verified,
-                  treasury,
-                  cred.challenge_id,
-                  material,
-                  buyer_attrs,
-                  params
-                )
+      {:error, :wrong_chain_id} = err ->
+        cancel_prepared_x402_order(prepared_order)
+        release_replay_keys([raw_tx_key])
 
-              {:error, reason} ->
-                handle_rpc_verification_error(
-                  conn,
-                  mode,
-                  cred.method,
-                  reason,
-                  payment_required,
-                  mpp_challenges,
-                  treasury,
-                  material
-                )
-            end
+        handle_rpc_verification_error(
+          conn,
+          mode,
+          cred.method,
+          elem(err, 1),
+          payment_required,
+          mpp_challenges,
+          treasury,
+          material
+        )
 
-          {:error, :wrong_chain_id} = err ->
+      {:error, {:rpc_error, _}} ->
+        cancel_prepared_x402_order(prepared_order)
+        release_replay_keys([raw_tx_key])
+
+        send_payment_rejected(
+          conn,
+          mode,
+          payment_required,
+          mpp_challenges,
+          treasury,
+          material,
+          "The #{rail_label(cred.method)} RPC node rejected the signed transaction."
+        )
+
+      {:error, {:receipt_timeout, tx_hash}} ->
+        _ = Outage.read(fn -> Factory.record_pending_x402_tx_hash(prepared_order, tx_hash) end)
+        send_mpp_receipt_timeout(conn, cred.method)
+
+      {:error, :receipt_timeout} ->
+        send_mpp_receipt_timeout(conn, cred.method)
+
+      {:error, reason} ->
+        handle_rpc_verification_error(
+          conn,
+          mode,
+          cred.method,
+          reason,
+          payment_required,
+          mpp_challenges,
+          treasury,
+          material
+        )
+    end
+  end
+
+  defp send_mpp_receipt_timeout(conn, method) do
+    ExactResponse.send_error(
+      conn,
+      502,
+      :settlement_uncertain,
+      "The #{rail_label(method)} transaction was broadcast but did not return a confirmed receipt in time.",
+      "Do not sign a new payment. Retry the exact same request_id and original signed transaction credential to reconcile the pending broadcast."
+    )
+  end
+
+  defp reconcile_pending_mpp_order(
+         conn,
+         mode,
+         pending,
+         cred,
+         treasury,
+         payment_required,
+         mpp_challenges,
+         material,
+         buyer_attrs,
+         params,
+         raw_tx_key
+       ) do
+    req_matches? =
+      pending.material_sha256 == material.sha256 and
+        pending.preferred_model == buyer_attrs[:preferred_model] and
+        (is_nil(pending.request_id) or pending.request_id == buyer_attrs[:request_id])
+
+    if not req_matches? do
+      send_replay_conflict(
+        conn,
+        "This signed payment transaction is already reserved for a different Skill request.",
+        "Do not resubmit the same signed transaction for different materials."
+      )
+    else
+      tx_hash = pending.payment_transaction_hash || PaymentRails.raw_tx_hash(cred.raw_tx)
+
+      if is_binary(tx_hash) do
+        verify_res =
+          case cred.method do
+            "tempo" -> PaymentRails.verify_tempo_hash(tx_hash, treasury)
+            "arc" -> PaymentRails.verify_arc_hash(tx_hash, treasury)
+          end
+
+        case verify_res do
+          {:ok, verified} ->
+            finalize_prepared_mpp_verification(
+              conn,
+              mode,
+              pending,
+              cred,
+              {:ok, verified},
+              treasury,
+              payment_required,
+              mpp_challenges,
+              material,
+              params
+            )
+
+          {:error, :tx_not_found} ->
+            send_settlement_pending(conn)
+
+          {:error, :tx_reverted} ->
+            cancel_prepared_x402_order(pending)
             release_replay_keys([raw_tx_key])
 
             handle_rpc_verification_error(
               conn,
               mode,
               cred.method,
-              elem(err, 1),
+              :tx_reverted,
               payment_required,
               mpp_challenges,
               treasury,
               material
-            )
-
-          {:error, {:rpc_error, _}} ->
-            release_replay_keys([raw_tx_key])
-
-            send_payment_rejected(
-              conn,
-              mode,
-              payment_required,
-              mpp_challenges,
-              treasury,
-              material,
-              "The #{rail_label(cred.method)} RPC node rejected the signed transaction."
-            )
-
-          {:error, :receipt_timeout} ->
-            # Keep raw_tx_key held so retries cannot double-broadcast.
-            ExactResponse.send_error(
-              conn,
-              502,
-              :settlement_uncertain,
-              "The #{rail_label(cred.method)} transaction was broadcast but did not return a confirmed receipt in time.",
-              "Do not send another payment. Once confirmed, retry with payload type \"hash\" and the transaction hash."
             )
 
           {:error, reason} ->
@@ -1113,7 +1523,148 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
               material
             )
         end
+      else
+        send_settlement_pending(conn)
+      end
     end
+  end
+
+  defp finalize_prepared_mpp_verification(
+         conn,
+         _mode,
+         prepared_order,
+         cred,
+         {:ok, verified},
+         treasury,
+         _payment_required,
+         _mpp_challenges,
+         material,
+         params
+       ) do
+    case verify_onchain_payer_binding(conn, verified, material, params) do
+      :ok ->
+        replay_keys = [
+          onchain_replay_key(verified),
+          tx_replay_key(verified.network, verified.tx_hash)
+        ]
+
+        case claim_replay_keys(replay_keys, material.sha256) do
+          :ok ->
+            receipt_header_value =
+              PaymentRails.encode_payment_receipt(%{
+                method: verified.method,
+                tx_hash: verified.tx_hash,
+                network: verified.network,
+                asset: verified.asset,
+                payer: verified.payer,
+                challenge_id: cred.challenge_id
+              })
+
+            complete_settled_x402_order(
+              conn,
+              prepared_order,
+              %{
+                payer: verified.payer,
+                treasury: treasury,
+                tx_hash: verified.tx_hash,
+                log_index: verified.log_index,
+                payment_reference: verified.payment_reference,
+                rail: Atom.to_string(verified.rail),
+                network: verified.network,
+                asset: verified.asset,
+                receipt_header: {"payment-receipt", receipt_header_value}
+              },
+              material
+            )
+
+          :payment_replayed ->
+            cancel_prepared_x402_order(prepared_order)
+
+            send_replay_conflict(
+              conn,
+              "This on-chain payment transaction has already been redeemed for an order.",
+              "Do not reuse an already-redeemed transaction hash. Send a fresh $#{SkillsX402Promo.price_usdc()} transfer for a new order."
+            )
+
+          :replay_cache_unavailable ->
+            send_replay_cache_unavailable(conn)
+        end
+
+      {:error, {:payer_proof_required, proof_challenge}} ->
+        cancel_prepared_x402_order(prepared_order)
+
+        conn
+        |> put_resp_header("cache-control", "no-store")
+        |> put_status(401)
+        |> json(%{
+          error: %{
+            code: "payer_proof_required",
+            message:
+              "Sign the EIP-712 wallet proof with the paying wallet (#{verified.payer}) to claim this on-chain payment.",
+            hint:
+              "Resubmit the same request with X-Payer-Challenge and X-Payer-Signature headers (or payer_challenge / payer_signature JSON fields), or embed the archive memo in a Tempo transferWithMemo / Arc transfer."
+          },
+          wallet_proof: proof_challenge
+        })
+
+      {:error, {:payer_mismatch, message, hint}} ->
+        cancel_prepared_x402_order(prepared_order)
+        ExactResponse.send_error(conn, 403, :payer_mismatch, message, hint)
+    end
+  end
+
+  defp finalize_prepared_mpp_verification(
+         conn,
+         mode,
+         prepared_order,
+         cred,
+         {:error, reason},
+         treasury,
+         payment_required,
+         mpp_challenges,
+         material,
+         _params
+       ) do
+    cancel_prepared_x402_order(prepared_order)
+
+    handle_rpc_verification_error(
+      conn,
+      mode,
+      cred.method,
+      reason,
+      payment_required,
+      mpp_challenges,
+      treasury,
+      material
+    )
+  end
+
+  defp send_already_paid_mpp_order(conn, existing_order, cred, material) do
+    tx_hash = existing_order.payment_transaction_hash || ""
+
+    receipt_header_value =
+      PaymentRails.encode_payment_receipt(%{
+        method: cred.method,
+        tx_hash: tx_hash,
+        network: cred.network,
+        asset: cred.asset,
+        payer: existing_order.payer_wallet || "",
+        challenge_id: cred.challenge_id
+      })
+
+    rail = if cred.method == "tempo", do: "tempo_mpp", else: "arc_usdc"
+
+    send_order_created(
+      conn,
+      existing_order,
+      %{
+        rail: rail,
+        network: cred.network,
+        asset: cred.asset,
+        receipt_header: {"payment-receipt", receipt_header_value}
+      },
+      material
+    )
   end
 
   # --- Direct Arc on-chain proof pipeline (X-Arc-Tx-Hash / JSON arc_tx_hash) ---
@@ -2200,9 +2751,13 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
        "material_sha256 must be a 64-character hex string.",
        "Pass a 64-hex SHA-256 string or omit material_sha256."}
 
-  defp validate_buyer_fields(params, material) do
+  defp validate_buyer_fields(params, material, conn) do
+    raw_request_id =
+      params["request_id"] ||
+        first_non_empty_header(conn, ["idempotency-key", "x-idempotency-key"])
+
     with {:ok, attrs} <- collect_optional_text_fields(params),
-         {:ok, attrs} <- validate_optional_request_id(params["request_id"], attrs),
+         {:ok, attrs} <- validate_optional_request_id(raw_request_id, attrs),
          {:ok, preferred_model} <- validate_preferred_model(params["preferred_model"]),
          {:ok, collateral_urls} <-
            validate_collateral_urls(params["collateral_urls"], material.has_collateral_files?) do
@@ -2755,9 +3310,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       max_files: 200,
       min_cases: 3,
       recommended_min_cases: 12,
+      evidence_recommended_cases: 28,
       required_files: [
         "SKILL.md",
-        "cases/<id>.json (at least 3 distinct prompts; >= 12 recommended for statistical power)"
+        "cases/<id>.json (at least 3 for smoke/exploratory mode; 12 for workflow validation; >= 28 recommended for paired binary statistical power)"
       ],
       optional_folders: ["references/", "collateral/"],
       case_schema: %{

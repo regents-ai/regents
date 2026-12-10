@@ -361,6 +361,7 @@ defmodule Regents.Techtree.Factory.Order do
       argument :payment_transaction_hash, :string, allow_nil?: false
       argument :payment_log_index, :integer, default: 0, constraints: [min: 0]
       argument :payment_reference, :string, constraints: [max_length: 120]
+      argument :request_digest, :string, constraints: [max_length: 120]
       argument :material_archive, :binary, allow_nil?: false, sensitive?: true
       argument :material_sha256, :string, allow_nil?: false
       argument :material_size, :integer, allow_nil?: false
@@ -439,6 +440,7 @@ defmodule Regents.Techtree.Factory.Order do
       argument :payer_wallet, :string, allow_nil?: false
       argument :treasury_wallet, :string, allow_nil?: false
       argument :payment_reference, :string, allow_nil?: false, constraints: [max_length: 120]
+      argument :request_digest, :string, constraints: [max_length: 120]
       argument :material_archive, :binary, allow_nil?: false, sensitive?: true
       argument :material_sha256, :string, allow_nil?: false
       argument :material_size, :integer, allow_nil?: false
@@ -481,6 +483,8 @@ defmodule Regents.Techtree.Factory.Order do
       argument :payment_transaction_hash, :string, allow_nil?: false
       argument :payment_log_index, :integer, default: 0, constraints: [min: 0]
       argument :payment_reference, :string, constraints: [max_length: 120]
+      argument :payer_wallet, :string
+      argument :human_account_id, :integer
 
       validate attribute_equals(:offer, @skills_x402)
       validate attribute_equals(:state, :awaiting_payment)
@@ -501,6 +505,14 @@ defmodule Regents.Techtree.Factory.Order do
             ref when is_binary(ref) and ref != "" -> ref
             _ -> "base:x402:usdc:" <> tx_hash
           end
+
+        payer_override =
+          case Ash.Changeset.get_argument(changeset, :payer_wallet) do
+            w when is_binary(w) and w != "" -> String.downcase(String.trim(w))
+            _ -> nil
+          end
+
+        human_account_override = Ash.Changeset.get_argument(changeset, :human_account_id)
 
         price_cents = order.accepted_max_cents || SkillsX402Promo.price_cents()
         price_usdc = SkillsX402Promo.price_usdc(price_cents)
@@ -527,18 +539,61 @@ defmodule Regents.Techtree.Factory.Order do
           |> Map.put("updated_at", now_iso)
           |> Map.put("events", Enum.take(existing_events ++ [paid_event], -25))
 
-        changeset
-        |> Ash.Changeset.force_change_attribute(:payment_transaction_hash, tx_hash)
-        |> Ash.Changeset.force_change_attribute(:payment_log_index, log_index)
-        |> Ash.Changeset.force_change_attribute(:payment_reference, payment_ref)
-        |> Ash.Changeset.force_change_attribute(:paid_at, now)
-        |> Ash.Changeset.force_change_attribute(:started_at, now)
-        |> Ash.Changeset.force_change_attribute(:payment_approved_at, now)
-        |> Ash.Changeset.force_change_attribute(:materials_approved_at, now)
-        |> Ash.Changeset.force_change_attribute(:live_progress, updated_progress)
+        changeset =
+          changeset
+          |> Ash.Changeset.force_change_attribute(:payment_transaction_hash, tx_hash)
+          |> Ash.Changeset.force_change_attribute(:payment_log_index, log_index)
+          |> Ash.Changeset.force_change_attribute(:payment_reference, payment_ref)
+          |> Ash.Changeset.force_change_attribute(:paid_at, now)
+          |> Ash.Changeset.force_change_attribute(:started_at, now)
+          |> Ash.Changeset.force_change_attribute(:payment_approved_at, now)
+          |> Ash.Changeset.force_change_attribute(:materials_approved_at, now)
+          |> Ash.Changeset.force_change_attribute(:live_progress, updated_progress)
+
+        changeset =
+          if is_nil(order.human_account_id) and is_integer(human_account_override),
+            do:
+              Ash.Changeset.force_change_attribute(
+                changeset,
+                :human_account_id,
+                human_account_override
+              ),
+            else: changeset
+
+        if is_binary(payer_override) do
+          changeset =
+            Ash.Changeset.force_change_attribute(changeset, :payer_wallet, payer_override)
+
+          if is_nil(order.agent_wallet) or
+               order.agent_wallet == "0x" <> String.duplicate("0", 40) do
+            Ash.Changeset.force_change_attribute(changeset, :agent_wallet, payer_override)
+          else
+            changeset
+          end
+        else
+          changeset
+        end
       end
 
       change transition_state(:paid)
+    end
+
+    update :record_pending_x402_tx_hash do
+      accept []
+      require_atomic? false
+
+      argument :payment_transaction_hash, :string, allow_nil?: false
+
+      validate attribute_equals(:offer, @skills_x402)
+      validate attribute_equals(:state, :awaiting_payment)
+      validate absent(:paid_at)
+
+      change fn changeset, _context ->
+        tx_hash =
+          changeset |> Ash.Changeset.get_argument(:payment_transaction_hash) |> String.downcase()
+
+        Ash.Changeset.force_change_attribute(changeset, :payment_transaction_hash, tx_hash)
+      end
     end
 
     update :cancel_unsettled_x402_order do
@@ -575,6 +630,7 @@ defmodule Regents.Techtree.Factory.Order do
 
         changeset
         |> Ash.Changeset.force_change_attribute(:request_id, nil)
+        |> Ash.Changeset.force_change_attribute(:request_digest, nil)
         |> Ash.Changeset.force_change_attribute(:cancelled_at, now)
         |> Ash.Changeset.force_change_attribute(:live_progress, updated_progress)
       end
@@ -982,13 +1038,29 @@ defmodule Regents.Techtree.Factory.Order do
       prepare build(select: @public_fields)
     end
 
+    read :x402_skills_order_by_request_digest do
+      get? true
+      argument :request_digest, :string, allow_nil?: false
+
+      filter expr(
+               offer == ^@skills_x402 and request_digest == ^arg(:request_digest) and
+                 state != :cancelled
+             )
+
+      prepare build(
+                select: [:request_digest | @public_fields],
+                sort: [requested_at: :desc],
+                limit: 1
+              )
+    end
+
     read :x402_promo_slots do
       filter expr(
                offer == ^@skills_x402 and not is_nil(paid_at) and state != :cancelled and
                  is_nil(refunded_at)
              )
 
-      prepare build(select: [:id, :accepted_max_cents])
+      prepare build(select: [:id, :accepted_max_cents, :cogs_cap_cents])
     end
 
     read :delivery_order_for_project do
@@ -1395,11 +1467,13 @@ defmodule Regents.Techtree.Factory.Order do
              :create_x402_skills_order,
              :prepare_x402_skills_order,
              :complete_x402_skills_order,
+             :record_pending_x402_tx_hash,
              :cancel_unsettled_x402_order,
              :x402_skills_order,
              :x402_delivered_package,
              :x402_skills_order_by_tx,
              :x402_skills_order_by_payment_reference,
+             :x402_skills_order_by_request_digest,
              :x402_promo_slots,
              :record_progress,
              :bridge_list,
@@ -1864,8 +1938,19 @@ defmodule Regents.Techtree.Factory.Order do
     project_name =
       "x402-skills-" <> (:crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower))
 
+    request_digest =
+      case Ash.Changeset.get_argument(changeset, :request_digest) do
+        d when is_binary(d) and d != "" -> String.trim(d)
+        _ -> nil
+      end
+
     changeset
     |> Ash.Changeset.force_change_attribute(:offer, @skills_x402)
+    |> then(fn cs ->
+      if is_binary(request_digest),
+        do: Ash.Changeset.force_change_attribute(cs, :request_digest, request_digest),
+        else: cs
+    end)
     |> Ash.Changeset.force_change_attribute(:lane, :skills)
     |> Ash.Changeset.force_change_attribute(:title, title)
     |> Ash.Changeset.force_change_attribute(:success, success)
@@ -1932,6 +2017,10 @@ defmodule Regents.Techtree.Factory.Order do
       action: :complete_x402_skills_order,
       functions: [:subject, :can, :can?, :action, :action!]
 
+    define :record_pending_x402_tx_hash,
+      action: :record_pending_x402_tx_hash,
+      functions: [:subject, :can, :can?, :action, :action!]
+
     define :cancel_unsettled_x402_order,
       action: :cancel_unsettled_x402_order,
       functions: [:subject, :can, :can?, :action, :action!]
@@ -1960,6 +2049,13 @@ defmodule Regents.Techtree.Factory.Order do
     define :read_x402_skills_order_by_payment_reference,
       action: :x402_skills_order_by_payment_reference,
       get_by: [:payment_reference],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_x402_skills_order_by_request_digest,
+      action: :x402_skills_order_by_request_digest,
+      args: [:request_digest],
       get?: true,
       not_found_error?: false,
       functions: [:subject, :can, :can?, :action, :action!]
