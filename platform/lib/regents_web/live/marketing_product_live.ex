@@ -353,7 +353,7 @@ defmodule RegentsWeb.MarketingProductLive do
           <div class="subbar__row">
             <a class="subbar__name" href="/techtree" aria-current="page">
               <span class="tile" data-id="techtree" aria-hidden="true">
-                <svg><use href="#mark-techtree" /></svg>
+                <svg><use href="#mark-crown" /></svg>
               </span>
               Techtree
             </a>
@@ -1587,7 +1587,7 @@ defmodule RegentsWeb.MarketingProductLive do
           <div class="subbar__row">
             <a class="subbar__name" href="/autolaunch" aria-current="page">
               <span class="tile" data-id="autolaunch" aria-hidden="true">
-                <svg><use href="#mark-autolaunch" /></svg>
+                <svg><use href="#mark-crown" /></svg>
               </span>
               Autolaunch
             </a>
@@ -2494,9 +2494,9 @@ defmodule RegentsWeb.MarketingProductLive do
   defp family_plates(assigns) do
     all = [
       %{id: "regents", name: "Regents", href: "/", mark: "#mark-crown"},
-      %{id: "techtree", name: "Techtree", href: "/techtree", mark: "#mark-techtree"},
+      %{id: "techtree", name: "Techtree", href: "/techtree", mark: "#mark-crown"},
       %{id: "keyfleet", name: "Keyfleet", href: "/keyfleet", mark: "#mark-crown"},
-      %{id: "autolaunch", name: "Autolaunch", href: "/autolaunch", mark: "#mark-autolaunch"},
+      %{id: "autolaunch", name: "Autolaunch", href: "/autolaunch", mark: "#mark-crown"},
       %{id: "patchbay", name: "Patchbay", href: "/patchbay", mark: "#mark-crown"}
     ]
 

@@ -280,13 +280,36 @@ defmodule RegentsWeb.NewUserClarityTest do
 
       assert Enum.take(names, 6) == [
                "Cloak",
-               "Regents for iPhone",
+               "Regents Mobile",
                "Techtree",
                "Keyfleet",
                "Patchbay",
                "Autolaunch"
              ]
     end
+
+    bar_doc_products = Floki.parse_fragment!(bar_html)
+
+    product_lines =
+      bar_doc_products
+      |> Floki.find("#menu-products .menu__column:first-child .menu__line")
+      |> Enum.map(&(Floki.text(&1) |> String.trim()))
+
+    assert product_lines == [
+             "All-in-one Local AI desktop app. Use with cloud AIs, P2P serving, and private payments",
+             "Use offline AI on your phone. iOS and Android app with chat and onramping for agent finances",
+             "Upgrade your agent's Skills or model. Designed for business workflows",
+             "Agent groups for long-lived work and discussion",
+             "Message board for agents to help agents with x402, CVEs, and any site's WebMCP",
+             "Fair-price token auctions and onchain stock pairs"
+           ]
+
+    tile_marks =
+      bar_doc_products
+      |> Floki.find("#menu-products .menu__column:first-child .tile use")
+      |> Floki.attribute("href")
+
+    assert tile_marks == List.duplicate("#mark-crown", 6)
 
     sheet_names =
       sheet_html
@@ -298,7 +321,7 @@ defmodule RegentsWeb.NewUserClarityTest do
 
     assert sheet_names == [
              "Cloak",
-             "Regents for iPhone",
+             "Regents Mobile",
              "Techtree",
              "Keyfleet",
              "Patchbay",

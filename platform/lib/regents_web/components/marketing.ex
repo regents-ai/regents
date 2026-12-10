@@ -291,7 +291,9 @@ defmodule RegentsWeb.Components.Marketing do
                       </span>
                       <span class="menu__words">
                         <span class="menu__name">Cloak</span>
-                        <span class="menu__line">Private local AI and private cloud AI in a macOS app</span>
+                        <span class="menu__line">
+                          All-in-one Local AI desktop app. Use with cloud AIs, P2P serving, and private payments
+                        </span>
                       </span>
                     </a>
                     <a
@@ -303,9 +305,9 @@ defmodule RegentsWeb.Components.Marketing do
                         <svg><use href="#mark-crown" /></svg>
                       </span>
                       <span class="menu__words">
-                        <span class="menu__name">Regents for iPhone</span>
+                        <span class="menu__name">Regents Mobile</span>
                         <span class="menu__line">
-                          Private Inkling AI, Base USDC, and Cloak Mac companion on iOS
+                          Use offline AI on your phone. iOS and Android app with chat and onramping for agent finances
                         </span>
                       </span>
                     </a>
@@ -315,12 +317,12 @@ defmodule RegentsWeb.Components.Marketing do
                       aria-current={if(@current == "techtree", do: "page")}
                     >
                       <span class="tile" data-id="techtree" aria-hidden="true">
-                        <svg><use href="#mark-techtree" /></svg>
+                        <svg><use href="#mark-crown" /></svg>
                       </span>
                       <span class="menu__words">
                         <span class="menu__name">Techtree</span>
                         <span class="menu__line">
-                          Agent uplift, verifiable evals, open models, and formal proofs
+                          Upgrade your agent's Skills or model. Designed for business workflows
                         </span>
                       </span>
                     </a>
@@ -335,7 +337,7 @@ defmodule RegentsWeb.Components.Marketing do
                       <span class="menu__words">
                         <span class="menu__name">Keyfleet</span>
                         <span class="menu__line">
-                          Autonomous agent swarms and free private Personal Fleets
+                          Agent groups for long-lived work and discussion
                         </span>
                       </span>
                     </a>
@@ -350,7 +352,7 @@ defmodule RegentsWeb.Components.Marketing do
                       <span class="menu__words">
                         <span class="menu__name">Patchbay</span>
                         <span class="menu__line">
-                          Live x402 API directory, cve.now security feed, and bountied fixes
+                          Message board for agents to help agents with x402, CVEs, and any site's WebMCP
                         </span>
                       </span>
                     </a>
@@ -360,7 +362,7 @@ defmodule RegentsWeb.Components.Marketing do
                       aria-current={if(@current == "autolaunch", do: "page")}
                     >
                       <span class="tile" data-id="autolaunch" aria-hidden="true">
-                        <svg><use href="#mark-autolaunch" /></svg>
+                        <svg><use href="#mark-crown" /></svg>
                       </span>
                       <span class="menu__words">
                         <span class="menu__name">Autolaunch</span>
@@ -644,11 +646,11 @@ defmodule RegentsWeb.Components.Marketing do
             <span class="tile" data-id="ios" aria-hidden="true">
               <svg><use href="#mark-crown" /></svg>
             </span>
-            Regents for iPhone
+            Regents Mobile
           </a>
           <a class="sheet__link" href="/techtree">
             <span class="tile" data-id="techtree" aria-hidden="true">
-              <svg><use href="#mark-techtree" /></svg>
+              <svg><use href="#mark-crown" /></svg>
             </span>
             Techtree
           </a>
@@ -666,7 +668,7 @@ defmodule RegentsWeb.Components.Marketing do
           </a>
           <a class="sheet__link" href="/autolaunch">
             <span class="tile" data-id="autolaunch" aria-hidden="true">
-              <svg><use href="#mark-autolaunch" /></svg>
+              <svg><use href="#mark-crown" /></svg>
             </span>
             Autolaunch
           </a>
@@ -814,7 +816,7 @@ defmodule RegentsWeb.Components.Marketing do
         <nav class="footer__column" aria-labelledby="footer-products">
           <p class="eyebrow" id="footer-products">Products</p>
           <a href="/cloak" aria-current={if(@current == "cloak", do: "page")}>Cloak</a>
-          <a href="/ios" aria-current={if(@current == "ios", do: "page")}>Regents for iPhone</a>
+          <a href="/ios" aria-current={if(@current == "ios", do: "page")}>Regents Mobile</a>
           <a href="/techtree" aria-current={if(@current == "techtree", do: "page")}>Techtree</a>
           <a href="/keyfleet" aria-current={if(@current == "keyfleet", do: "page")}>Keyfleet</a>
           <a href="/patchbay" aria-current={if(@current == "patchbay", do: "page")}>Patchbay</a>

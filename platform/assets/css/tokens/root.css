@@ -67,6 +67,10 @@
   /* Behind a dialog the page is dimmed toward Primary in both themes, so the sheet
      in front of it reads the same whichever ground it was opened from. */
   --ash-scrim: color-mix(in oklab, var(--palette-charcoal) 72%, transparent);
+
+  /* Autolaunch product tile: vivid orange background with white crown mark. */
+  --rg-tile-autolaunch: var(--palette-tangerine-tango);
+  --rg-tile-mark-autolaunch: var(--palette-white);
 }
 
 /* The shared pieces (buttons, fields, notices, addresses, Points, the account

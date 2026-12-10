@@ -557,7 +557,7 @@ defmodule RegentsWeb.Siwa.Marketing do
   defp family_plates(assigns) do
     items = [
       %{id: "cloak", name: "Cloak", href: "/cloak", mark: "#mark-crown"},
-      %{id: "techtree", name: "Techtree", href: "/techtree", mark: "#mark-techtree"},
+      %{id: "techtree", name: "Techtree", href: "/techtree", mark: "#mark-crown"},
       %{id: "keyfleet", name: "Keyfleet", href: "/keyfleet", mark: "#mark-crown"},
       %{id: "patchbay", name: "Patchbay", href: "/patchbay", mark: "#mark-crown"}
     ]
