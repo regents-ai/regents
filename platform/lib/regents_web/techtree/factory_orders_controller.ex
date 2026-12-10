@@ -320,11 +320,13 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
 
   defp deliver_or_idempotent(conn, order, payload) do
     case Outage.read(fn -> stage_or_replay(order, payload) end) do
-      {:ok, {:ok, duplicate}} ->
+      {:ok, {:ok, duplicate, final_state}} ->
         private_json(conn, %{
           order_id: order.id,
           sha256: payload.sha256,
           status: "staged",
+          order_state: Atom.to_string(final_state),
+          auto_released: final_state == :delivered,
           idempotent: duplicate
         })
 
@@ -345,8 +347,8 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
   defp stage_or_replay(%{state: state} = order, payload)
        when state in [:running, :awaiting_decision] do
     case Factory.stage_pilot(order, payload, actor: %SystemActor{}) do
-      {:ok, _} ->
-        {:ok, false}
+      {:ok, result_order} ->
+        {:ok, false, result_order.state}
 
       {:error, original} ->
         case Factory.get_bridge_order(order.id, actor: %SystemActor{}) do
@@ -370,7 +372,7 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
              order.trace_unavailable == payload[:trace_unavailable] and
              order.failure_accounting == accounting and
              Regents.Techtree.Projects.Package.sha256(payload.bytes) == payload.sha256 do
-      {:ok, true}
+      {:ok, true, state}
     else
       _ -> {:error, "The staged report or trace differs from this submission."}
     end

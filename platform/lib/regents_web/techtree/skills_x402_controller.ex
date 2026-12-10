@@ -2753,7 +2753,12 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       optional_sha256_field: "material_sha256",
       max_bytes: @max_intake_bytes,
       max_files: 200,
-      required_files: ["SKILL.md", "cases/<id>.json (at least 3 distinct prompts)"],
+      min_cases: 3,
+      recommended_min_cases: 12,
+      required_files: [
+        "SKILL.md",
+        "cases/<id>.json (at least 3 distinct prompts; >= 12 recommended for statistical power)"
+      ],
       optional_folders: ["references/", "collateral/"],
       case_schema: %{
         prompt: "string",

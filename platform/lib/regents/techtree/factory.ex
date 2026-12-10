@@ -10,6 +10,7 @@ defmodule Regents.Techtree.Factory do
 
   use Ash.Domain, otp_app: :regents, extensions: [AshPhoenix]
   import Regents.AshDomain
+  require Logger
 
   alias Regents.Account.Actors.Admin
   alias Regents.Account.Actors.System, as: SystemActor
@@ -894,8 +895,9 @@ defmodule Regents.Techtree.Factory do
            ) do
         {:ok, staged} ->
           staged = maybe_publish_staged_fileverse(staged, verified, sha, actor)
-          broadcast_order_update(staged)
-          {:ok, staged}
+          final = maybe_auto_release_x402(staged, verified, bytes, sha, job, actor)
+          broadcast_order_update(final)
+          {:ok, final}
 
         error ->
           error
@@ -905,6 +907,75 @@ defmodule Regents.Techtree.Factory do
       error -> error
     end
   end
+
+  defp maybe_auto_release_x402(staged, verified, bytes, sha, job, %SystemActor{} = actor) do
+    if Order.skills_x402?(staged) and SkillsX402Promo.auto_release?() do
+      verdict = verified.manifest["verdict"]
+      explanation = auto_release_explanation(verdict)
+
+      input = %{
+        handoff_explanation: explanation,
+        include_trace: false,
+        package_bytes: bytes,
+        expected_sha256: sha,
+        external_job_id: job
+      }
+
+      case release_pilot(staged, input, actor: actor) do
+        {:ok, delivered} ->
+          delivered =
+            delivered
+            |> maybe_publish_delivered_fileverse(bytes, actor)
+            |> maybe_record_delivered_progress(verdict, actor)
+
+          delivered
+
+        {:error, reason} ->
+          Logger.warning(
+            "skills-pilot-x402-v1 auto-release failed for order_id=#{staged.id}; leaving in :review for founder handoff. reason=#{inspect(reason)}"
+          )
+
+          staged
+      end
+    else
+      staged
+    end
+  end
+
+  defp maybe_record_delivered_progress(delivered, verdict, actor) do
+    msg =
+      case verdict do
+        "improved" ->
+          "Verified Skill Uplift package delivered (verdict: improved). Ready for download."
+
+        other when is_binary(other) and other != "" ->
+          "Verified Skill Uplift report delivered (verdict: #{other}). Ready for download."
+
+        _ ->
+          "Verified Skill Uplift package delivered. Ready for download."
+      end
+
+    case push_order_progress(delivered, %{stage: "delivered", message: msg}, actor: actor) do
+      {:ok, updated} -> updated
+      _ -> delivered
+    end
+  end
+
+  defp auto_release_explanation("improved"),
+    do:
+      "Automated verification passed: the revised Skill improved held-out accuracy and passed package integrity checks."
+
+  defp auto_release_explanation("not_improved"),
+    do:
+      "Automated verification complete: the held-out comparison did not confirm an improvement over your original Skill. Full manual refund eligibility applies under the promo terms."
+
+  defp auto_release_explanation("inconclusive"),
+    do:
+      "Automated verification complete: the held-out comparison was statistically inconclusive. Full manual refund eligibility applies under the promo terms."
+
+  defp auto_release_explanation(_),
+    do:
+      "Automated verification complete: your verified Skill Uplift package and report are ready."
 
   def handoff_pilot(order, attrs, actor: %Admin{} = admin) do
     case get_admin_pilot(order.id, actor: admin) do

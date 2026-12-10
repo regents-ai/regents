@@ -167,6 +167,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
       techtree_skills_promo_diagnostic_fee_cents: 0,
       techtree_skills_promo_max_slots: 20,
       techtree_skills_promo_cogs_cap_cents: 500,
+      techtree_skills_x402_auto_release: false,
       techtree_fileverse_api_url: nil,
       techtree_fileverse_api_key: nil,
       read_only: false
@@ -1884,6 +1885,211 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         owned_pkg = Projects.get_my_package!(delivered.delivered_project_id, actor: actor)
         assert owned_pkg.package_sha256 == pkg_sha
         assert owned_pkg.package == pkg_bytes
+      end)
+    end
+  end
+
+  describe "12. Auto-release (:review -> :delivered) and $20 COGS cap for skills-pilot-x402-v1" do
+    test "defaults COGS cap to $10 (1000c), supports up to $20 (2000c), and auto-releases verified x402 packages without founder handoff" do
+      alias Regents.Techtree.Factory.SkillsX402Promo
+
+      GoldenPathDB.in_rollback(fn ->
+        Application.delete_env(:regents, :techtree_skills_promo_cogs_cap_cents)
+        Application.delete_env(:regents, :techtree_skills_x402_auto_release)
+
+        assert SkillsX402Promo.cogs_cap_cents() == 1_000
+        assert SkillsX402Promo.max_cogs_cap_cents() == 2_000
+        assert SkillsX402Promo.auto_release?() == true
+
+        Application.put_env(:regents, :techtree_skills_promo_cogs_cap_cents, 2_000)
+        assert SkillsX402Promo.cogs_cap_cents() == 2_000
+
+        # Permissionless wallet-only buyer pays $1.00 USDC on /x402
+        anon_wallet = "0x3333333333333333333333333333333333333333"
+        tgz = valid_skills_pilot_tgz("auto-release-20usd")
+        nonce = "0x" <> Base.encode16(:crypto.strong_rand_bytes(32), case: :lower)
+        payment_header = build_payment_header(nonce, from: anon_wallet)
+
+        create_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{
+              "material_archive_base64" => Base.encode64(tgz),
+              "preferred_model" => "qwen3-8b",
+              "title" => "Auto-Release E2E Skill"
+            },
+            [{"payment-signature", payment_header}],
+            actor: :none
+          )
+
+        assert create_conn.status == 201
+        receipt = Jason.decode!(create_conn.resp_body)
+        order_id = receipt["order_id"]
+        status_token = receipt["status_token"]
+        assert_no_internal_cost_keys(receipt)
+
+        # Operator bridge sees $20 (2000c) COGS cap and claims immediately
+        list_conn =
+          call_endpoint(
+            :get,
+            "/api/v1/techtree/factory/orders?state=paid",
+            [{"authorization", "Bearer #{@operator_token}"}]
+          )
+
+        assert list_conn.status == 200
+        paid_orders = Jason.decode!(list_conn.resp_body)["orders"]
+        bridged = Enum.find(paid_orders, &(&1["id"] == order_id))
+        assert bridged["cogs_cap_cents"] == 2_000
+        assert bridged["runbook"]["max_gpu_cents"] == 2_000
+        assert bridged["preferred_model"] == "qwen3-8b"
+        assert bridged["eval_hf_model"] == "Qwen/Qwen3-8B"
+        assert bridged["recommended_gpu"] == "L4"
+
+        claim_conn =
+          call_endpoint(
+            :post,
+            "/api/v1/techtree/factory/orders/#{order_id}/claim",
+            [{"authorization", "Bearer #{@operator_token}"}]
+          )
+
+        assert claim_conn.status == 200
+
+        # Factory delivers verified package -> auto-releases directly to :delivered
+        job_id = Ecto.UUID.generate()
+        pkg_bytes = build_skills_delivery_package(order_id, job_id)
+        pkg_sha = Package.sha256(pkg_bytes)
+
+        deliver_payload = %{
+          "job_id" => job_id,
+          "sha256" => pkg_sha,
+          "size_bytes" => byte_size(pkg_bytes),
+          "filename" => "package.tar.gz",
+          "archive_base64" => Base.encode64(pkg_bytes),
+          "run_status" => %{
+            "cap_cents" => 2_000,
+            "reserved_cents" => 400,
+            "accounted_cents" => 320,
+            "stop_reason" => "plateau",
+            "restarts" => 0,
+            "sessions" => [
+              %{
+                "index" => 1,
+                "reserved_cents" => 400,
+                "accounted_cents" => 320,
+                "seconds" => 600,
+                "stop_confirmed" => true
+              }
+            ]
+          }
+        }
+
+        deliver_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/factory/orders/#{order_id}/deliver",
+            deliver_payload,
+            [{"authorization", "Bearer #{@operator_token}"}],
+            actor: :none,
+            raw_body: true
+          )
+
+        assert deliver_conn.status == 200
+        deliver_body = Jason.decode!(deliver_conn.resp_body)
+        assert deliver_body["status"] == "staged"
+        assert deliver_body["order_state"] == "delivered"
+        assert deliver_body["auto_released"] == true
+        assert deliver_body["idempotent"] == false
+
+        # Idempotent replay on already-delivered order remains 200 OK
+        replay_conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/factory/orders/#{order_id}/deliver",
+            deliver_payload,
+            [{"authorization", "Bearer #{@operator_token}"}],
+            actor: :none,
+            raw_body: true
+          )
+
+        assert replay_conn.status == 200
+        replay_body = Jason.decode!(replay_conn.resp_body)
+        assert replay_body["status"] == "staged"
+        assert replay_body["order_state"] == "delivered"
+        assert replay_body["idempotent"] == true
+
+        # Buyer immediately gets 200 OK on status and verified .tar.gz download with zero founder clicks
+        status_conn =
+          call_endpoint(
+            :get,
+            "/api/v1/techtree/skills/uplift/x402/#{order_id}",
+            [{"authorization", "Bearer #{status_token}"}]
+          )
+
+        assert status_conn.status == 200
+        status_body = Jason.decode!(status_conn.resp_body)
+        assert status_body["state"] == "delivered"
+        assert status_body["delivery"]["verdict"] == "improved"
+        assert status_body["delivery"]["package_download_url"] =~ "/package"
+        assert_no_internal_cost_keys(status_body)
+
+        dl_conn =
+          call_endpoint(
+            :get,
+            "/api/v1/techtree/skills/uplift/x402/#{order_id}/package",
+            [{"authorization", "Bearer #{status_token}"}]
+          )
+
+        assert dl_conn.status == 200
+        assert get_resp_header(dl_conn, "x-package-sha256") == [pkg_sha]
+        assert dl_conn.resp_body == pkg_bytes
+      end)
+    end
+
+    test "SystemActor remains forbidden from calling release_pilot on non-x402 offers" do
+      GoldenPathDB.in_rollback(fn ->
+        founder = %Admin{privy_user_id: @founder_did}
+
+        recipient =
+          GoldenPathDB.seed_human_account(
+            wallet_address: "0x4444444444444444444444444444444444444444"
+          )
+
+        {:ok, order} =
+          Factory.open_pilot(
+            %{
+              human_account_id: recipient.id,
+              lane: :skills,
+              title: "Standard v3 Pilot",
+              success: "Improve held-out score"
+            },
+            actor: founder
+          )
+
+        assert order.offer == "skills-pilot-v3"
+        refute Order.can_release_pilot?(%SystemActor{}, order)
+        assert Order.can_release_pilot?(founder, order)
+
+        # Even if a non-x402 order reached :review with matching package bytes, SystemActor is forbidden
+        job_id = Ecto.UUID.generate()
+        pkg_bytes = build_skills_delivery_package(order.id, job_id)
+        pkg_sha = Package.sha256(pkg_bytes)
+
+        staged_v3 =
+          struct!(order, state: :review, staged_sha256: pkg_sha, external_job_id: job_id)
+
+        assert {:error, %Ash.Error.Forbidden{}} =
+                 Order.release_pilot(
+                   staged_v3,
+                   %{
+                     handoff_explanation: "Unauthorized system release attempt",
+                     include_trace: false,
+                     package_bytes: pkg_bytes,
+                     expected_sha256: pkg_sha,
+                     external_job_id: job_id
+                   },
+                   actor: %SystemActor{}
+                 )
       end)
     end
   end

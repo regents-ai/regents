@@ -88,6 +88,7 @@ defmodule Regents.Techtree.Factory.Order do
     ]
   }
   @cogs_max_cents 1000
+  @x402_cogs_max_cents 2000
   @staff_fields [
     :handling_minutes,
     :enquiry_id,
@@ -1441,12 +1442,17 @@ defmodule Regents.Techtree.Factory.Order do
              :approve_pilot_materials,
              :start_pilot,
              :end_prepaid_pilot,
-             :release_pilot,
              :record_handling,
              :issue_manual_refund
            ]) do
       access_type :strict
       authorize_if @founder
+    end
+
+    policy action(:release_pilot) do
+      access_type :strict
+      authorize_if @founder
+      authorize_if Regents.Techtree.Factory.Order.X402AutoRelease
     end
 
     policy action([:bridge_authorization, :record_fileverse_links]) do
@@ -1867,7 +1873,7 @@ defmodule Regents.Techtree.Factory.Order do
     |> Ash.Changeset.force_change_attribute(:accepted_max_cents, price_cents)
     |> Ash.Changeset.force_change_attribute(:diagnostic_fee_cents, diag_cents)
     |> Ash.Changeset.force_change_attribute(:cogs_cap_cents, cogs_cap)
-    |> Ash.Changeset.force_change_attribute(:cogs_limit_cents, @cogs_max_cents)
+    |> Ash.Changeset.force_change_attribute(:cogs_limit_cents, @x402_cogs_max_cents)
     |> Ash.Changeset.force_change_attribute(:runbook, %Runbook{
       mode: :auto,
       auto_deliver: false,

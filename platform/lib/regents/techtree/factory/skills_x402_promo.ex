@@ -14,7 +14,8 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
   @default_price_cents 100
   @default_diagnostic_fee_cents 0
   @default_max_slots 20
-  @default_cogs_cap_cents 500
+  @default_cogs_cap_cents 1_000
+  @max_cogs_cap_cents 2_000
   @max_collateral_urls 10
   @max_url_length 2048
 
@@ -143,7 +144,7 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
   @spec failure_refund_cents() :: pos_integer()
   def failure_refund_cents, do: price_cents()
 
-  @doc "Configured Colab COGS cap in USD cents for promo runs (bounded `1..1000`)."
+  @doc "Configured Colab COGS cap in USD cents for promo runs (default `$10`, bounded `1..2000` = `$20`)."
   @spec cogs_cap_cents() :: pos_integer()
   def cogs_cap_cents do
     case Application.get_env(
@@ -151,9 +152,23 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
            :techtree_skills_promo_cogs_cap_cents,
            @default_cogs_cap_cents
          ) do
-      cap when is_integer(cap) and cap >= 1 and cap <= 1_000 -> cap
+      cap when is_integer(cap) and cap >= 1 and cap <= @max_cogs_cap_cents -> cap
       _ -> @default_cogs_cap_cents
     end
+  end
+
+  @doc "Maximum allowed Colab COGS cap in USD cents for `skills-pilot-x402-v1` (`2_000` = `$20`)."
+  @spec max_cogs_cap_cents() :: pos_integer()
+  def max_cogs_cap_cents, do: @max_cogs_cap_cents
+
+  @doc """
+  Whether verified `skills-pilot-x402-v1` packages auto-release from `:review`
+  to `:delivered` upon staging (defaults to `true`; toggleable via
+  `TECHTREE_SKILLS_X402_AUTO_RELEASE=false`).
+  """
+  @spec auto_release?() :: boolean()
+  def auto_release? do
+    Application.get_env(:regents, :techtree_skills_x402_auto_release, true) != false
   end
 
   @doc "Maximum active/completed promo slots allowed before returning HTTP 410 Gone."
