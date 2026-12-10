@@ -739,12 +739,13 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   @doc """
-  Returns the colored product favicon slug (`regents`, `cloak`, `techtree`,
+  Returns the colored product favicon slug (`regents`, `cloak`, `ios`, `techtree`,
   `patchbay`, `autolaunch`, or `keyfleet`) for a rendered page.
   """
   def favicon_product(site_product, path) do
     cond do
       path_for?(path, "cloak") or site_product == "cloak" -> "cloak"
+      ios_path?(path) or site_product == "ios" -> "ios"
       path_for?(path, "techtree") or site_product == "techtree" -> "techtree"
       path_for?(path, "patchbay") or site_product == "patchbay" -> "patchbay"
       path_for?(path, "autolaunch") or site_product == "autolaunch" -> "autolaunch"
@@ -752,6 +753,15 @@ defmodule RegentsWeb.PublicDocuments do
       true -> "regents"
     end
   end
+
+  defp ios_path?(path) when is_binary(path) do
+    path == "/ios" or
+      String.starts_with?(path, "/ios/") or
+      path == "/docs/iphone" or
+      String.starts_with?(path, "/docs/iphone/")
+  end
+
+  defp ios_path?(_path), do: false
 
   defp path_for?(path, slug) when is_binary(path) do
     path == "/#{slug}" or

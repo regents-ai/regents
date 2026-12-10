@@ -49,18 +49,19 @@ defmodule RegentsWeb.TabsFaviconsTechtreeLoginTest do
   end
 
   describe "colored product favicons" do
-    test "all 6 Regents-hosted products ship unique colored SVG, PNG, and ICO favicons" do
-      expected_colors = %{
-        "regents" => "#E5E3D2",
-        "cloak" => "#A97BF0",
-        "techtree" => "#2FA866",
-        "patchbay" => "#769BFF",
-        "autolaunch" => "#F5C249",
-        "keyfleet" => "#FF5B19"
+    test "all 7 Regents-hosted product favicons ship unique SVG, PNG, and ICO crown tiles matching the Products menu" do
+      expected_tiles = %{
+        "regents" => {"#E5E3D2", "#161616"},
+        "cloak" => {"#A97BF0", "#161616"},
+        "ios" => {"#A97BF0", "#FFFFFF"},
+        "techtree" => {"#2FA866", "#0F1B14"},
+        "patchbay" => {"#9BB4FF", "#142247"},
+        "autolaunch" => {"#FF5B19", "#FFFFFF"},
+        "keyfleet" => {"#FF5B19", "#161616"}
       }
 
-      colors_seen =
-        for {slug, color} <- expected_colors do
+      tiles_seen =
+        for {slug, {bg, mark}} <- expected_tiles do
           svg_path = Path.join(@favicon_dir, "#{slug}.svg")
           png_path = Path.join(@favicon_dir, "#{slug}-32.png")
           ico_path = Path.join(@favicon_dir, "#{slug}.ico")
@@ -72,17 +73,21 @@ defmodule RegentsWeb.TabsFaviconsTechtreeLoginTest do
           assert File.stat!(ico_path).size > 100
 
           svg = File.read!(svg_path)
-          assert svg =~ ~s(fill="#{color}")
-          color
+          assert svg =~ ~s(rx="72" fill="#{bg}")
+          assert svg =~ ~s(<g fill="#{mark}">)
+          assert svg =~ ~s(<rect x="76.8" y="150.4" width="64" height="64"/>)
+          {bg, mark}
         end
 
-      assert length(Enum.uniq(colors_seen)) == 6
+      assert length(Enum.uniq(tiles_seen)) == 7
     end
 
     test "maps routes and site_product to the exact product favicon" do
       assert PublicDocuments.favicon_product("regents", "/") == "regents"
       assert PublicDocuments.favicon_product("regents", "/app") == "regents"
-      assert PublicDocuments.favicon_product("regents", "/ios") == "regents"
+      assert PublicDocuments.favicon_product("regents", "/ios") == "ios"
+      assert PublicDocuments.favicon_product("ios", "/ios") == "ios"
+      assert PublicDocuments.favicon_product("regents", "/docs/iphone") == "ios"
       assert PublicDocuments.favicon_product("cloak", "/cloak") == "cloak"
       assert PublicDocuments.favicon_product("cloak", "/cloak/download") == "cloak"
       assert PublicDocuments.favicon_product("regents", "/docs/cloak") == "cloak"
@@ -101,7 +106,7 @@ defmodule RegentsWeb.TabsFaviconsTechtreeLoginTest do
     @route_expectations [
       {"/", "Regents", "regents"},
       {"/app", "Regents · Overview", "regents"},
-      {"/ios", "Regents · iOS", "regents"},
+      {"/ios", "Regents · iOS", "ios"},
       {"/cloak", "Cloak", "cloak"},
       {"/cloak/download", "Cloak · Download", "cloak"},
       {"/techtree", "Techtree", "techtree"},
