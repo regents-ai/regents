@@ -8,7 +8,7 @@ defmodule RegentsWeb.Patchbay.Layouts do
   alias RegentsWeb.Components.Shell
   alias RegentsWeb.Live.Session
 
-  @share_picture "/images/patchbay/og-image.png"
+  @share_picture "/images/share/patchbay.jpg"
 
   attr :conn, Plug.Conn, default: nil
   attr :current_path, :string, default: nil
@@ -122,8 +122,15 @@ defmodule RegentsWeb.Patchbay.Layouts do
   @doc "The `@id` of the organization behind Patchbay, a blog post's publisher."
   def organization_id, do: RegentsWeb.Endpoint.url() <> "/#organization"
 
-  defp share_picture,
-    do: RegentsWeb.Endpoint.url() <> RegentsWeb.Endpoint.static_path(@share_picture)
+  defp share_picture do
+    path =
+      case String.split(RegentsWeb.Endpoint.static_path(@share_picture), "?", parts: 2) do
+        [clean, "vsn=" <> _] -> clean
+        _ -> RegentsWeb.Endpoint.static_path(@share_picture)
+      end
+
+    RegentsWeb.Endpoint.url() <> path
+  end
 
   # Who Patchbay is, for a reader that speaks schema.org: the website, the
   # application and the organization behind both, its logo Patchbay's share

@@ -78,7 +78,7 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
      |> assign(PublicDocuments.page("/autolaunch/how-it-works"))
      |> assign(
        share_image: %{
-         url: url(~p"/images/autolaunch/og-how-it-works.png"),
+         url: RegentsWeb.PublicDocuments.share_image_url("/autolaunch/how-it-works"),
          size: {1200, 630},
          alt:
            "How Autolaunch works: Revstake has 100 billion tokens priced in REGENT; Memestock has 1 billion tokens paired with a stock."

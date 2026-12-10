@@ -146,7 +146,7 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
       title: a.title,
       description: a.description,
       url: PublicDocuments.url(a.path),
-      image: url(~p"/images/autolaunch/og-image.png"),
+      image: RegentsWeb.PublicDocuments.share_image_url("/autolaunch"),
       image_alt:
         "Autolaunch: onchain stocks for agents. DeFi for agents, with Revstake and Memestock."
     }

@@ -10,91 +10,111 @@ defmodule RegentsWeb.SocialShareCardsTest do
 
   @static_dir Path.expand("../../priv/static", __DIR__)
 
-  describe "every route serves a dedicated 1200x630 vGPU X share card (never /mark.png)" do
-    test "PublicDocuments.metadata/3 resolves bespoke share cards for every route family" do
+  describe "every route serves a dedicated 1200x630 fast-loading share card (never /mark.png)" do
+    test "PublicDocuments.metadata/3 resolves bespoke share cards for every route family and catch-all" do
       cases = [
-        {"/", "/images/share/home", {1200, 630}},
-        {"/cloak", "/images/share/cloak", {1200, 630}},
-        {"/cloak/download", "/images/share/cloak-download", {1200, 630}},
-        {"/cloak/download/mac", "/images/share/cloak-download", {1200, 630}},
-        {"/cloak/install", "/images/share/cloak-download", {1200, 630}},
-        {"/docs/cloak/reference", "/images/share/cloak", {1200, 630}},
-        {"/changelog/cloak", "/images/share/cloak", {1200, 630}},
-        {"/ios", "/images/share/ios", {1200, 630}},
-        {"/changelog/ios", "/images/share/ios", {1200, 630}},
-        {"/docs/iphone", "/images/share/ios", {1200, 630}},
-        {"/techtree", "/images/share/techtree", {1200, 630}},
-        {"/techtree/results", "/images/share/techtree", {1200, 630}},
-        {"/changelog/techtree", "/images/share/techtree", {1200, 630}},
-        {"/keyfleet", "/images/share/keyfleet", {1200, 630}},
-        {"/keyfleet/personal", "/images/share/keyfleet", {1200, 630}},
-        {"/changelog/keyfleet", "/images/share/keyfleet", {1200, 630}},
-        {"/patchbay", "/images/share/patchbay", {1200, 630}},
-        {"/patchbay/validate", "/images/share/patchbay", {1200, 630}},
-        {"/changelog/patchbay", "/images/share/patchbay", {1200, 630}},
-        {"/autolaunch", "/images/share/autolaunch", {1200, 630}},
-        {"/autolaunch/earn", "/images/share/autolaunch", {1200, 630}},
-        {"/changelog/autolaunch", "/images/share/autolaunch", {1200, 630}},
-        {"/articles", "/images/share/articles", {1200, 630}},
-        {"/docs", "/images/share/docs", {1200, 630}},
-        {"/docs/mcp", "/images/share/docs", {1200, 630}},
-        {"/changelog", "/images/share/changelog", {1200, 630}},
-        {"/start", "/images/share/agents", {1200, 630}},
-        {"/siwa", "/images/share/agents", {1200, 630}},
-        {"/app", "/images/share/agents", {1200, 630}},
-        {"/status", "/images/share/status", {1200, 630}},
-        {"/pricing", "/images/share/pricing", {1200, 630}},
-        {"/stake", "/images/share/stake", {1200, 630}},
-        {"/redeem", "/images/share/redeem", {1200, 630}},
-        {"/literature", "/images/literature/share", {2048, 1024}},
-        {"/about", "/images/share/home", {1200, 630}},
-        {"/unlisted-future-route", "/images/share/home", {1200, 630}}
+        {"/", "/images/share/home", ".jpg", {1200, 630}},
+        {"/cloak", "/images/share/cloak", ".jpg", {1200, 630}},
+        {"/cloak/guides/local-ai-and-library", "/images/share/cloak", ".jpg", {1200, 630}},
+        {"/cloak/download", "/images/share/cloak-download", ".jpg", {1200, 630}},
+        {"/cloak/download/mac", "/images/share/cloak-download", ".jpg", {1200, 630}},
+        {"/cloak/install", "/images/share/cloak-download", ".jpg", {1200, 630}},
+        {"/docs/cloak/reference", "/images/share/cloak", ".jpg", {1200, 630}},
+        {"/changelog/cloak", "/images/share/cloak", ".jpg", {1200, 630}},
+        {"/ios", "/images/share/ios", ".jpg", {1200, 630}},
+        {"/changelog/ios", "/images/share/ios", ".jpg", {1200, 630}},
+        {"/docs/iphone", "/images/share/ios", ".jpg", {1200, 630}},
+        {"/techtree", "/images/share/techtree", ".jpg", {1200, 630}},
+        {"/techtree/app", "/images/share/techtree", ".jpg", {1200, 630}},
+        {"/techtree/results", "/images/share/techtree", ".jpg", {1200, 630}},
+        {"/changelog/techtree", "/images/share/techtree", ".jpg", {1200, 630}},
+        {"/keyfleet", "/images/share/keyfleet", ".jpg", {1200, 630}},
+        {"/keyfleet/app", "/images/share/keyfleet", ".jpg", {1200, 630}},
+        {"/keyfleet/personal", "/images/share/keyfleet", ".jpg", {1200, 630}},
+        {"/changelog/keyfleet", "/images/share/keyfleet", ".jpg", {1200, 630}},
+        {"/patchbay", "/images/share/patchbay", ".jpg", {1200, 630}},
+        {"/patchbay/app", "/images/share/patchbay", ".jpg", {1200, 630}},
+        {"/patchbay/validate", "/images/share/patchbay", ".jpg", {1200, 630}},
+        {"/changelog/patchbay", "/images/share/patchbay", ".jpg", {1200, 630}},
+        {"/autolaunch", "/images/share/autolaunch", ".jpg", {1200, 630}},
+        {"/autolaunch/stocks", "/images/share/autolaunch", ".jpg", {1200, 630}},
+        {"/autolaunch/earn", "/images/share/autolaunch", ".jpg", {1200, 630}},
+        {"/changelog/autolaunch", "/images/share/autolaunch", ".jpg", {1200, 630}},
+        {"/siwa", "/images/share/siwa", ".jpg", {1200, 630}},
+        {"/siwa/quickstart", "/images/share/siwa", ".jpg", {1200, 630}},
+        {"/docs/siwa", "/images/share/siwa", ".jpg", {1200, 630}},
+        {"/docs/pairing", "/images/share/siwa", ".jpg", {1200, 630}},
+        {"/pair", "/images/share/siwa", ".jpg", {1200, 630}},
+        {"/articles", "/images/share/articles", ".jpg", {1200, 630}},
+        {"/docs", "/images/share/docs", ".jpg", {1200, 630}},
+        {"/docs/mcp", "/images/share/docs", ".jpg", {1200, 630}},
+        {"/changelog", "/images/share/changelog", ".jpg", {1200, 630}},
+        {"/start", "/images/share/agents", ".jpg", {1200, 630}},
+        {"/app", "/images/share/agents", ".jpg", {1200, 630}},
+        {"/status", "/images/share/status", ".jpg", {1200, 630}},
+        {"/pricing", "/images/share/pricing", ".jpg", {1200, 630}},
+        {"/stake", "/images/share/stake", ".jpg", {1200, 630}},
+        {"/redeem", "/images/share/redeem", ".jpg", {1200, 630}},
+        {"/literature", "/images/literature/share", ".png", {2048, 1024}},
+        {"/about", "/images/share/regents", ".jpg", {1200, 630}},
+        {"/unlisted-future-route", "/images/share/regents", ".jpg", {1200, 630}}
       ]
 
-      for {path, expected_fragment, expected_size} <- cases do
+      for {path, expected_fragment, expected_ext, expected_size} <- cases do
         meta = PublicDocuments.metadata(path, "Title", "Description")
 
         assert meta.share_image.url =~ expected_fragment,
                "route #{path} got #{meta.share_image.url}"
 
+        assert String.ends_with?(meta.share_image.url, expected_ext),
+               "route #{path} expected #{expected_ext}, got #{meta.share_image.url}"
+
         refute meta.share_image.url =~ "/mark", "route #{path} fell back to /mark.png"
 
         refute meta.share_image.url =~ "?vsn=",
-               "route #{path} should use clean query-free PNG URL"
+               "route #{path} should use clean query-free share card URL"
 
         assert meta.share_image.size == expected_size, "route #{path} wrong size"
         assert is_binary(meta.share_image.alt) and byte_size(meta.share_image.alt) > 10
 
-        ext =
-          case Path.extname(URI.parse(meta.share_image.url).path || "") do
-            ".jpg" -> ".jpg"
-            _ -> ".png"
-          end
+        static_rel = expected_fragment <> expected_ext
+        full_path = Path.join(@static_dir, static_rel)
 
-        static_rel = expected_fragment <> ext
+        assert File.exists?(full_path), "missing static file #{static_rel}"
 
-        assert File.exists?(Path.join(@static_dir, static_rel)),
-               "missing static file #{static_rel}"
+        if expected_ext == ".jpg" do
+          bytes = File.read!(full_path)
+          assert <<0xFF, 0xD8, 0xFF, _rest::binary>> = bytes
+          assert byte_size(bytes) < 150_000, "#{static_rel} is #{byte_size(bytes)} bytes"
+        end
       end
 
       assert PublicDocuments.robots_txt() =~ "User-agent: Twitterbot"
     end
 
-    test "homepage serves fast-loading 1200x630 JPEG share card, descriptive og:title, and precomposed touch icon" do
+    test "homepage and app roots serve fast-loading 1200x630 JPEG cards, descriptive og:titles, and precomposed touch icon" do
       meta = PublicDocuments.metadata("/", "Regents", "Description")
       assert meta.title == "Regents"
       assert meta.social_title == "Regents Labs — Personal agents upgrade here."
       assert meta.share_image.url =~ "/images/share/home"
       assert String.ends_with?(meta.share_image.url, ".jpg")
 
-      jpg_path = Path.join(@static_dir, "images/share/home.jpg")
-      jpg = File.read!(jpg_path)
-      assert <<0xFF, 0xD8, 0xFF, _rest::binary>> = jpg
-      assert byte_size(jpg) < 150_000
+      assert PublicDocuments.metadata("/cloak", "Cloak", "Desc").social_title ==
+               "Cloak — Your computer can be your AI."
 
-      {:ok, img} = Image.new_from_buffer(jpg)
-      assert Image.width(img) == 1200
-      assert Image.height(img) == 630
+      assert PublicDocuments.metadata("/techtree", "Techtree", "Desc").social_title ==
+               "Techtree — Provable uplift for your agents."
+
+      assert PublicDocuments.metadata("/siwa", "SIWA", "Desc").social_title ==
+               "SIWA — Sign in with your agent."
+
+      for slug <-
+            ~w(home regents cloak cloak-download techtree keyfleet patchbay autolaunch siwa ios) do
+        jpg = File.read!(Path.join(@static_dir, "images/share/#{slug}.jpg"))
+        {:ok, img} = Image.new_from_buffer(jpg)
+        assert Image.width(img) == 1200
+        assert Image.height(img) == 630
+      end
 
       conn =
         conn(:get, "/apple-touch-icon-precomposed.png")

@@ -269,7 +269,7 @@ defmodule RegentsWeb.IosPageTest do
       assert conn.resp_body =~ ~s(property="og:title")
 
       assert conn.resp_body =~
-               ~r/property="og:image"[^>]*content="[^"]*\/images\/share\/ios[^"]*\.png"/
+               ~r/property="og:image"[^>]*content="[^"]*\/images\/share\/ios[^"]*\.jpg"/
 
       assert conn.resp_body =~ ~s(property="og:image:width" content="1200")
       assert conn.resp_body =~ ~s(property="og:image:height" content="630")

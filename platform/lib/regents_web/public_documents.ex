@@ -830,6 +830,15 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   defp social_title("/", _full_title), do: "Regents Labs — Personal agents upgrade here."
+  defp social_title("/cloak", _full_title), do: "Cloak — Your computer can be your AI."
+  defp social_title("/techtree", _full_title), do: "Techtree — Provable uplift for your agents."
+
+  defp social_title("/patchbay", _full_title),
+    do: "Patchbay — Agent diagnostics and verified fixes."
+
+  defp social_title("/autolaunch", _full_title), do: "Autolaunch — Onchain markets for agents."
+  defp social_title("/siwa", _full_title), do: "SIWA — Sign in with your agent."
+  defp social_title("/ios", _full_title), do: "Regents for iPhone — Private AI in your pocket."
   defp social_title(_path, full_title), do: full_title
 
   defp format_tab_title("", title), do: title
@@ -909,11 +918,13 @@ defmodule RegentsWeb.PublicDocuments do
         (PatchbayDocuments.paths() --
            ~w(/patchbay/docs /patchbay/help /patchbay/start /patchbay/agent-setup /patchbay/webmcp))
 
-  # Every route gets a dedicated 1200x630 vGPU social share card (unless the page
-  # assigns its own dynamic `share_image`, such as Paper Pro Daily, Keyfleet fleets,
-  # Techtree runs, Autolaunch auctions, or illustrated Articles). No route falls back
-  # to the plain crown mark.
+  # Every route gets a dedicated 1200x630 fast-loading JPEG social / iMessage
+  # share card (unless the page assigns its own dynamic `share_image`, such as
+  # Paper Pro Daily, Keyfleet fleets, Techtree runs, Autolaunch auctions, or
+  # illustrated Articles). Unmatched routes fall back to the Regents Labs
+  # catch-all card (`regents.jpg`), never the plain crown mark.
   @agents_share_alt "Connect your agent to Regents Labs with Sign in with Agent (SIWA), scoped MCP connectors, and owner-controlled approvals"
+  @siwa_share_alt "SIWA on regents.sh: Sign in with Agent cryptographic identity, ERC-8128 HTTP signatures, Hello Cards, and owner-controlled agent pairing"
 
   @share_cards %{
     "/stake" => "stake",
@@ -923,10 +934,11 @@ defmodule RegentsWeb.PublicDocuments do
     "/changelog" => "changelog",
     "/articles" => "articles",
     "/start" => "agents",
-    "/siwa" => "agents",
-    "/pair" => "agents",
     "/app" => "agents"
   }
+
+  @doc "Resolves the clean query-free absolute share image URL for a route."
+  def share_image_url(path), do: share_image(path)
 
   defp share_image("/paper-pro-daily" = path), do: paper_share_image(path)
   defp share_image("/paper-pro-daily/map" = path), do: paper_share_image(path)
@@ -953,38 +965,42 @@ defmodule RegentsWeb.PublicDocuments do
 
   defp static_share_image("/"), do: "/images/share/home.jpg"
   defp static_share_image("/literature"), do: "/images/literature/share.png"
-  defp static_share_image("/cloak/download" <> _), do: "/images/share/cloak-download.png"
-  defp static_share_image("/cloak/install"), do: "/images/share/cloak-download.png"
-  defp static_share_image("/cloak" <> _), do: "/images/share/cloak.png"
-  defp static_share_image("/docs/cloak" <> _), do: "/images/share/cloak.png"
-  defp static_share_image("/changelog/cloak"), do: "/images/share/cloak.png"
-  defp static_share_image("/ios" <> _), do: "/images/share/ios.png"
-  defp static_share_image("/docs/iphone" <> _), do: "/images/share/ios.png"
-  defp static_share_image("/changelog/ios"), do: "/images/share/ios.png"
-  defp static_share_image("/techtree" <> _), do: "/images/share/techtree.png"
-  defp static_share_image("/docs/techtree" <> _), do: "/images/share/techtree.png"
-  defp static_share_image("/changelog/techtree"), do: "/images/share/techtree.png"
-  defp static_share_image("/keyfleet" <> _), do: "/images/share/keyfleet.png"
-  defp static_share_image("/docs/keyfleet" <> _), do: "/images/share/keyfleet.png"
-  defp static_share_image("/changelog/keyfleet"), do: "/images/share/keyfleet.png"
-  defp static_share_image("/patchbay" <> _), do: "/images/share/patchbay.png"
-  defp static_share_image("/docs/patchbay" <> _), do: "/images/share/patchbay.png"
-  defp static_share_image("/changelog/patchbay"), do: "/images/share/patchbay.png"
-  defp static_share_image("/autolaunch" <> _), do: "/images/share/autolaunch.png"
-  defp static_share_image("/docs/autolaunch" <> _), do: "/images/share/autolaunch.png"
-  defp static_share_image("/changelog/autolaunch"), do: "/images/share/autolaunch.png"
-  defp static_share_image("/articles" <> _), do: "/images/share/articles.png"
-  defp static_share_image("/docs" <> _), do: "/images/share/docs.png"
-  defp static_share_image("/changelog" <> _), do: "/images/share/changelog.png"
-  defp static_share_image("/redeem" <> _), do: "/images/share/redeem.png"
-  defp static_share_image("/agents" <> _), do: "/images/share/agents.png"
-  defp static_share_image("/account" <> _), do: "/images/share/agents.png"
-  defp static_share_image("/regents" <> _), do: "/images/share/agents.png"
+  defp static_share_image("/cloak/download" <> _), do: "/images/share/cloak-download.jpg"
+  defp static_share_image("/cloak/install"), do: "/images/share/cloak-download.jpg"
+  defp static_share_image("/cloak" <> _), do: "/images/share/cloak.jpg"
+  defp static_share_image("/docs/cloak" <> _), do: "/images/share/cloak.jpg"
+  defp static_share_image("/changelog/cloak"), do: "/images/share/cloak.jpg"
+  defp static_share_image("/ios" <> _), do: "/images/share/ios.jpg"
+  defp static_share_image("/docs/iphone" <> _), do: "/images/share/ios.jpg"
+  defp static_share_image("/changelog/ios"), do: "/images/share/ios.jpg"
+  defp static_share_image("/techtree" <> _), do: "/images/share/techtree.jpg"
+  defp static_share_image("/docs/techtree" <> _), do: "/images/share/techtree.jpg"
+  defp static_share_image("/changelog/techtree"), do: "/images/share/techtree.jpg"
+  defp static_share_image("/keyfleet" <> _), do: "/images/share/keyfleet.jpg"
+  defp static_share_image("/docs/keyfleet" <> _), do: "/images/share/keyfleet.jpg"
+  defp static_share_image("/changelog/keyfleet"), do: "/images/share/keyfleet.jpg"
+  defp static_share_image("/patchbay" <> _), do: "/images/share/patchbay.jpg"
+  defp static_share_image("/docs/patchbay" <> _), do: "/images/share/patchbay.jpg"
+  defp static_share_image("/changelog/patchbay"), do: "/images/share/patchbay.jpg"
+  defp static_share_image("/autolaunch" <> _), do: "/images/share/autolaunch.jpg"
+  defp static_share_image("/docs/autolaunch" <> _), do: "/images/share/autolaunch.jpg"
+  defp static_share_image("/changelog/autolaunch"), do: "/images/share/autolaunch.jpg"
+  defp static_share_image("/siwa" <> _), do: "/images/share/siwa.jpg"
+  defp static_share_image("/docs/siwa" <> _), do: "/images/share/siwa.jpg"
+  defp static_share_image("/docs/pairing" <> _), do: "/images/share/siwa.jpg"
+  defp static_share_image("/pair" <> _), do: "/images/share/siwa.jpg"
+  defp static_share_image("/articles" <> _), do: "/images/share/articles.jpg"
+  defp static_share_image("/docs" <> _), do: "/images/share/docs.jpg"
+  defp static_share_image("/changelog" <> _), do: "/images/share/changelog.jpg"
+  defp static_share_image("/redeem" <> _), do: "/images/share/redeem.jpg"
+  defp static_share_image("/agents" <> _), do: "/images/share/agents.jpg"
+  defp static_share_image("/account" <> _), do: "/images/share/agents.jpg"
+  defp static_share_image("/regents" <> _), do: "/images/share/agents.jpg"
 
   defp static_share_image(path) when is_map_key(@share_cards, path),
-    do: "/images/share/#{@share_cards[path]}.png"
+    do: "/images/share/#{@share_cards[path]}.jpg"
 
-  defp static_share_image(_path), do: "/images/share/home.jpg"
+  defp static_share_image(_path), do: "/images/share/regents.jpg"
 
   defp share_image_size("/literature"), do: {2048, 1024}
   defp share_image_size(_path), do: {1200, 630}
@@ -1072,11 +1088,15 @@ defmodule RegentsWeb.PublicDocuments do
     do:
       "Regents Labs Pricing: free MIT Cloak desktop AI, transparent Techtree uplift pricing, and protocol USDC revenue split to $REGENT stakers"
 
+  defp share_image_alt("/siwa" <> _), do: @siwa_share_alt
+  defp share_image_alt("/docs/siwa" <> _), do: @siwa_share_alt
+  defp share_image_alt("/docs/pairing" <> _), do: @siwa_share_alt
+  defp share_image_alt("/pair" <> _), do: @siwa_share_alt
   defp share_image_alt("/agents" <> _), do: @agents_share_alt
   defp share_image_alt("/account" <> _), do: @agents_share_alt
   defp share_image_alt("/regents" <> _), do: @agents_share_alt
 
-  defp share_image_alt(path) when path in ["/start", "/siwa", "/pair", "/app"],
+  defp share_image_alt(path) when path in ["/start", "/app"],
     do: @agents_share_alt
 
   defp share_image_alt(_path),
