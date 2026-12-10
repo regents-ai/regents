@@ -165,7 +165,9 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
       revealed: nil,
       next: nil,
       names: %{},
-      invoices_next: nil
+      invoices_next: nil,
+      selected_agent: nil,
+      stats_days: 30
     )
     |> Read.clear(:agents)
     |> Read.clear(:more_agents)
@@ -289,7 +291,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   end
 
   def handle_event("block_agent", %{"block" => params}, socket) do
-    kind = if params["kind"] == "human_id", do: "human_id", else: "subject"
+    kind = if params["kind"] in ["human", "human_id"], do: "human", else: "subject"
     value = params["value"] |> to_string() |> String.trim()
     reason = params["reason"] |> to_string() |> String.trim()
 
@@ -305,7 +307,18 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     payload = %{
       "kind" => "subject",
       "value" => String.trim(subject),
-      "reason" => "Blocked from Request Inspector"
+      "reason" => "Blocked from Console"
+    }
+
+    {:noreply, act(socket, {:block_agent, socket.assigns.site_id, payload})}
+  end
+
+  def handle_event("quick_block_human", %{"human" => human_id}, socket)
+      when is_binary(human_id) and human_id != "" do
+    payload = %{
+      "kind" => "human",
+      "value" => String.trim(human_id),
+      "reason" => "Human blocked from Console"
     }
 
     {:noreply, act(socket, {:block_agent, socket.assigns.site_id, payload})}
@@ -316,6 +329,23 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   def handle_event("refresh_events", _params, socket),
     do: {:noreply, act(socket, {:refresh_events, socket.assigns.site_id})}
+
+  def handle_event("refresh_site_agents", _params, socket),
+    do: {:noreply, act(socket, {:refresh_site_agents, socket.assigns.site_id})}
+
+  def handle_event("select_agent", %{"subject" => subject}, socket) do
+    next = if socket.assigns.selected_agent == subject, do: nil, else: subject
+    {:noreply, assign(socket, selected_agent: next)}
+  end
+
+  def handle_event("change_stats_days", %{"days" => days_str}, socket) do
+    days = if days_str == "90", do: 90, else: 30
+
+    {:noreply,
+     socket
+     |> assign(stats_days: days)
+     |> act({:load_site_stats, socket.assigns.site_id, days})}
+  end
 
   def handle_event("add_site", _params, socket), do: {:noreply, assign(socket, adding: true)}
 
@@ -541,7 +571,9 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
            site: site,
            keys: keys,
            blocked: fetch_blocked_agents(token, id),
-           events: fetch_site_events(token, id)
+           events: fetch_site_events(token, id),
+           site_agents: fetch_site_agents(token, id),
+           stats: fetch_site_stats(token, id, 30)
          }}
       end
     end)
@@ -559,6 +591,20 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     case SiwaControl.list_site_events(token, id, 25) do
       {:ok, %{"events" => entries}} when is_list(entries) -> entries
       _ -> []
+    end
+  end
+
+  defp fetch_site_agents(token, id) do
+    case SiwaControl.list_site_agents(token, id, 50) do
+      {:ok, %{"agents" => entries}} when is_list(entries) -> entries
+      _ -> []
+    end
+  end
+
+  defp fetch_site_stats(token, id, days) do
+    case SiwaControl.site_stats(token, id, days) do
+      {:ok, %{"series" => _} = stats} -> stats
+      _ -> nil
     end
   end
 
@@ -611,18 +657,28 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   defp agents(_other, _names), do: {:error, :unavailable}
 
-  defp agent(%{"subject" => subject, "firstVerifiedAt" => at, "firstSiteId" => site_id}, names)
+  defp agent(
+         %{"subject" => subject, "firstVerifiedAt" => at, "firstSiteId" => site_id} = raw,
+         names
+       )
        when is_binary(subject) and is_binary(at) do
     with [chain_id, address] <- Regex.run(@subject, subject, capture: :all_but_first),
          {:ok, at, _offset} <- DateTime.from_iso8601(at) do
       {chain, chain_name} = Map.fetch!(@chains, chain_id)
 
       %{
+        subject: subject,
         chain: chain,
         chain_name: chain_name,
         address: address,
         at: at,
-        site: Map.get(names, site_id)
+        site: Map.get(names, site_id),
+        last_seen_at: raw["lastSeenAt"],
+        verified_requests: raw["verifiedRequests"],
+        effective_policy: raw["effectivePolicy"],
+        agent_book: raw["agentBook"],
+        erc8004: raw["erc8004"],
+        hello_card: raw["helloCard"]
       }
     end
   end
@@ -644,6 +700,8 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     do: SiwaControl.unblock_agent(token, id, block_id)
 
   defp write({:refresh_events, id}, token), do: SiwaControl.list_site_events(token, id, 25)
+  defp write({:refresh_site_agents, id}, token), do: SiwaControl.list_site_agents(token, id, 50)
+  defp write({:load_site_stats, id, days}, token), do: SiwaControl.site_stats(token, id, days)
   defp write({:make_key, id}, token), do: SiwaControl.create_site_key(token, id)
   defp write({:revoke_key, id, key_id}, token), do: SiwaControl.revoke_site_key(token, id, key_id)
   defp write({:archive, id}, token), do: SiwaControl.archive_site(token, id)
@@ -869,6 +927,18 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   defp done(socket, {:refresh_events, _id}, _other), do: socket
 
+  defp done(socket, {:refresh_site_agents, id}, %{"agents" => agents}) when is_list(agents) do
+    put_site(socket, id, &Map.put(&1, :site_agents, agents))
+  end
+
+  defp done(socket, {:refresh_site_agents, _id}, _other), do: socket
+
+  defp done(socket, {:load_site_stats, id, _days}, %{"series" => _} = stats) do
+    put_site(socket, id, &Map.put(&1, :stats, stats))
+  end
+
+  defp done(socket, {:load_site_stats, _id, _days}, _other), do: socket
+
   # The key itself goes to the browser and nowhere else.
   defp done(socket, {:make_key, id}, %{"key" => %Secret{value: secret}} = made) do
     key = Map.delete(made, "key")
@@ -967,6 +1037,8 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   defp section({:block_agent, _id, _params}), do: "block"
   defp section({:unblock_agent, _id, _block_id}), do: "block"
   defp section({:refresh_events, _id}), do: "events"
+  defp section({:refresh_site_agents, _id}), do: "site_agents"
+  defp section({:load_site_stats, _id, _days}), do: "stats"
   defp section({:make_key, _id}), do: "keys"
   defp section({:revoke_key, _id, _key_id}), do: "keys"
   defp section({:archive, _id}), do: "archive"
@@ -984,7 +1056,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     ~H"""
     <article id="siwa-page" class="account-page siwa-page rg-utility" phx-hook="SiwaControl">
       <P.breadcrumb
-        :if={match?({:site, _site, _keys, _blocked, _events}, @screen)}
+        :if={match?({:site, _data}, @screen)}
         id="siwa-crumbs"
         crumbs={[
           %{label: "Sites", icon: "key-round", patch: ~p"/siwa/sites"},
@@ -1104,12 +1176,16 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
             pending={@pending}
             myself={@myself}
           />
-        <% {:site, site, keys, blocked, events} -> %>
+        <% {:site, data} -> %>
           <.site
-            site={site}
-            keys={keys}
-            blocked={blocked}
-            events={events}
+            site={data.site}
+            keys={data.keys}
+            blocked={Map.get(data, :blocked, [])}
+            events={Map.get(data, :events, [])}
+            site_agents={Map.get(data, :site_agents, [])}
+            stats={Map.get(data, :stats)}
+            stats_days={@stats_days}
+            selected_agent={@selected_agent}
             revealed={@revealed}
             drafts={@drafts}
             errors={@errors}
@@ -1153,11 +1229,8 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   defp page_screen(%{page: :siwa_site, site: site}, _customer) do
     case view(site) do
-      {:ready, %{site: site, keys: keys, blocked: blocked, events: events}} ->
-        {:site, site, keys, blocked, events}
-
-      other ->
-        other
+      {:ready, %{site: _, keys: _} = data} -> {:site, data}
+      other -> other
     end
   end
 
@@ -1171,7 +1244,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   defp title(:siwa_sites, _screen), do: "Sites"
   defp title(:siwa_settings, _screen), do: "Settings"
   defp title(:siwa_billing, _screen), do: "Billing"
-  defp title(:siwa_site, {:site, site, _keys, _blocked, _events}), do: site["name"]
+  defp title(:siwa_site, {:site, %{site: site}}), do: site["name"]
   defp title(:siwa_site, _screen), do: "Site"
 
   defp tip(:siwa_overview),
@@ -1462,7 +1535,24 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
           <span class="siwa-agents__cell">
             <span class="visually-hidden">First seen</span>
             <time datetime={DateTime.to_iso8601(agent.at)}>{date(agent.at)}</time>
+            <span :if={agent.verified_requests} class="siwa-agents__meta">
+              · {count(agent.verified_requests)} reqs
+            </span>
           </span>
+          <div :if={agent_signals?(agent)} class="siwa-agents__signals">
+            <P.status :if={agent.effective_policy in ["hybrid_both", "pq_only"]} tone="info">
+              {if agent.effective_policy == "pq_only", do: "PQ-only", else: "PQ hybrid"}
+            </P.status>
+            <P.status :if={agent.agent_book} tone="success">
+              AgentBook · {short_id(agent.agent_book["humanId"])}
+            </P.status>
+            <P.status :if={agent.erc8004} tone="info">
+              ERC-8004 · {agent.erc8004["agentId"]}
+            </P.status>
+            <P.status :if={agent.hello_card} tone="info">
+              Card · {agent.hello_card["pairedOn"]} ({agent.hello_card["name"]})
+            </P.status>
+          </div>
         </li>
       </ul>
       <:retry>
@@ -1954,6 +2044,10 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   attr :keys, :list, required: true
   attr :blocked, :list, default: []
   attr :events, :list, default: []
+  attr :site_agents, :list, default: []
+  attr :stats, :map, default: nil
+  attr :stats_days, :integer, default: 30
+  attr :selected_agent, :string, default: nil
   attr :revealed, :map, default: nil
   attr :drafts, :map, required: true
   attr :errors, :map, required: true
@@ -1965,10 +2059,8 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     assigns =
       assign(assigns,
         policies: assigns.site["policies"] || %{},
-        blocked_subjects:
-          assigns.blocked
-          |> Enum.filter(&(&1["kind"] == "subject"))
-          |> MapSet.new(& &1["value"])
+        blocked_subjects: blocked_set(assigns.blocked, ["subject"]),
+        blocked_humans: blocked_set(assigns.blocked, ["human", "human_id"])
       )
 
     ~H"""
@@ -2006,6 +2098,26 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
         </div>
       </dl>
     </section>
+
+    <.site_stats_panel
+      :if={@stats}
+      stats={@stats}
+      days={@stats_days}
+      notice={@notices["stats"]}
+      busy={pending?(@pending, :load_site_stats)}
+      myself={@myself}
+    />
+
+    <.site_agents_panel
+      agents={@site_agents}
+      selected={@selected_agent}
+      blocked_subjects={@blocked_subjects}
+      blocked_humans={@blocked_humans}
+      notice={@notices["site_agents"]}
+      busy={pending?(@pending, :refresh_site_agents)}
+      block_busy={pending?(@pending, :block_agent)}
+      myself={@myself}
+    />
 
     <.origin_proof
       :if={@site["originProof"]}
@@ -2147,10 +2259,10 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
               aria-invalid={field.aria_invalid}
               aria-describedby={field.described_by}
             >
-              <option value="subject" selected={blk[:kind].value != "human_id"}>
+              <option value="subject" selected={blk[:kind].value not in ["human", "human_id"]}>
                 Agent subject (eip155:…)
               </option>
-              <option value="human_id" selected={blk[:kind].value == "human_id"}>
+              <option value="human" selected={blk[:kind].value in ["human", "human_id"]}>
                 World AgentBook humanId
               </option>
             </select>
@@ -2208,7 +2320,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
       <ul :if={@blocked != []} id="siwa-blocked-list" class="siwa-keys">
         <li :for={entry <- @blocked} id={"siwa-blocked-#{entry["id"]}"} class="siwa-keys__row">
           <P.status tone="warning">
-            {if entry["kind"] == "human_id", do: "Human ID", else: "Agent"}
+            {if entry["kind"] in ["human", "human_id"], do: "Human ID", else: "Agent"}
           </P.status>
           <code class="siwa-blocked__value">{entry["value"]}</code>
           <span class="siwa-keys__dates rg-muted">
@@ -2274,8 +2386,15 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
               <P.status :if={ev["effectivePolicy"] in ["hybrid_both", "pq_only"]} tone="info">
                 {if ev["effectivePolicy"] == "pq_only", do: "PQ-only", else: "PQ hybrid"}
               </P.status>
-              <P.status :if={ev["hasAgentBook"]} tone="success">AgentBook</P.status>
-              <P.status :if={ev["hasErc8004"]} tone="info">ERC-8004</P.status>
+              <P.status :if={ev["hasAgentBook"]} tone="success">
+                AgentBook<span :if={ev["agentBookHumanId"]}> · {short_id(ev["agentBookHumanId"])}</span>
+              </P.status>
+              <P.status :if={ev["hasErc8004"]} tone="info">
+                ERC-8004<span :if={ev["erc8004AgentId"]}> · {ev["erc8004AgentId"]}</span>
+              </P.status>
+              <P.status :if={ev["helloCard"]} tone="info">
+                Card · {ev["helloCard"]["pairedOn"]} ({ev["helloCard"]["name"]})
+              </P.status>
             </span>
             <P.button
               :if={is_binary(ev["subject"]) and not MapSet.member?(@blocked_subjects, ev["subject"])}
@@ -2289,6 +2408,22 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
               phx-target={@myself}
             >
               Block agent
+            </P.button>
+            <P.button
+              :if={
+                is_binary(ev["agentBookHumanId"]) and
+                  not MapSet.member?(@blocked_humans, ev["agentBookHumanId"])
+              }
+              id={"siwa-event-block-human-#{ev["id"]}"}
+              type="button"
+              variant="quiet"
+              arrow={false}
+              disabled={pending?(@pending, :block_agent)}
+              phx-click="quick_block_human"
+              phx-value-human={ev["agentBookHumanId"]}
+              phx-target={@myself}
+            >
+              Block human
             </P.button>
           </div>
         </li>
@@ -2635,6 +2770,330 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     end
   end
 
+  attr :stats, :map, required: true
+  attr :days, :integer, required: true
+  attr :notice, :any, default: nil
+  attr :busy, :boolean, required: true
+  attr :myself, :any, required: true
+
+  defp site_stats_panel(assigns) do
+    totals = assigns.stats["totals"] || %{}
+    bars = chart_bars(assigns.stats["series"] || [])
+    assigns = assign(assigns, totals: totals, bars: bars)
+
+    ~H"""
+    <section id="siwa-site-stats" class="account-panel siwa-usage" aria-labelledby="siwa-stats-title">
+      <div class="siwa-head">
+        <h2 id="siwa-stats-title">Daily activity</h2>
+        <div class="siwa-actions" role="group" aria-label="Activity window">
+          <P.button
+            id="siwa-stats-30d"
+            type="button"
+            variant={if @days == 30, do: "primary", else: "secondary"}
+            arrow={false}
+            disabled={@busy}
+            phx-click="change_stats_days"
+            phx-value-days="30"
+            phx-target={@myself}
+          >
+            30 days
+          </P.button>
+          <P.button
+            id="siwa-stats-90d"
+            type="button"
+            variant={if @days == 90, do: "primary", else: "secondary"}
+            arrow={false}
+            disabled={@busy}
+            phx-click="change_stats_days"
+            phx-value-days="90"
+            phx-target={@myself}
+          >
+            90 days
+          </P.button>
+        </div>
+      </div>
+
+      <dl class="siwa-stats">
+        <div class="siwa-stat">
+          <dt>Verified ({@days}d)</dt>
+          <dd>
+            <span id="siwa-stats-verified" class="siwa-stat__value">
+              {count(@totals["verifiedRequests"] || 0)}
+            </span>
+            <span class="siwa-stat__note">Signed requests accepted</span>
+          </dd>
+        </div>
+        <div class="siwa-stat">
+          <dt>Refused ({@days}d)</dt>
+          <dd>
+            <span id="siwa-stats-refused" class="siwa-stat__value">
+              {count(@totals["refusedRequests"] || 0)}
+            </span>
+            <span class="siwa-stat__note">
+              {count(@totals["policyRefusals"] || 0)} policy · {count(@totals["blockedRefusals"] || 0)} blocked
+            </span>
+          </dd>
+        </div>
+        <div class="siwa-stat">
+          <dt>Unique agents</dt>
+          <dd>
+            <span id="siwa-stats-agents" class="siwa-stat__value">
+              {count(@totals["distinctAgents"] || 0)}
+            </span>
+            <span class="siwa-stat__note">
+              Peak {count(@totals["peakDailyAgents"] || 0)} / day
+            </span>
+          </dd>
+        </div>
+      </dl>
+
+      <div
+        class="siwa-chart"
+        role="img"
+        aria-label={"Daily verified and refused requests over #{@days} days"}
+      >
+        <div class="siwa-chart__bars">
+          <div
+            :for={bar <- @bars}
+            class="siwa-chart__col"
+            title={"#{bar.day}: #{bar.verified} verified, #{bar.refused} refused, #{bar.agents} unique agents"}
+          >
+            <span
+              :if={bar.refused_pct > 0}
+              class="siwa-chart__seg siwa-chart__seg--refused"
+              style={"block-size: #{bar.refused_pct}%"}
+            ></span>
+            <span
+              :if={bar.verified_pct > 0}
+              class="siwa-chart__seg siwa-chart__seg--verified"
+              style={"block-size: #{bar.verified_pct}%"}
+            ></span>
+          </div>
+        </div>
+        <div class="siwa-chart__legend rg-muted">
+          <span>{chart_span(@bars)}</span>
+          <span class="siwa-chart__keys">
+            <span class="siwa-chart__dot siwa-chart__dot--verified"></span>Verified <span class="siwa-chart__dot siwa-chart__dot--refused"></span>Refused
+          </span>
+        </div>
+      </div>
+      <.notice id="siwa-stats-notice" notice={@notice} />
+    </section>
+    """
+  end
+
+  attr :agents, :list, required: true
+  attr :selected, :string, default: nil
+  attr :blocked_subjects, :any, required: true
+  attr :blocked_humans, :any, required: true
+  attr :notice, :any, default: nil
+  attr :busy, :boolean, required: true
+  attr :block_busy, :boolean, required: true
+  attr :myself, :any, required: true
+
+  defp site_agents_panel(assigns) do
+    ~H"""
+    <section id="siwa-site-agents" class="account-panel" aria-labelledby="siwa-site-agents-title">
+      <div class="siwa-head">
+        <h2 id="siwa-site-agents-title">Site agent roster</h2>
+        <P.button
+          id="siwa-site-agents-refresh"
+          type="button"
+          variant="secondary"
+          arrow={false}
+          disabled={@busy}
+          phx-click="refresh_site_agents"
+          phx-target={@myself}
+        >
+          Refresh
+        </P.button>
+      </div>
+      <p class="rg-muted">
+        Every individual agent observed on this site, ordered by most recent request — with lifetime
+        counts, PQ policy, World AgentBook human grouping, Base ERC-8004 listing, and verified Hello Card.
+      </p>
+      <ul :if={@agents != []} id="siwa-site-agents-list" class="siwa-roster">
+        <li :for={ag <- @agents} id={"siwa-roster-#{ag["id"]}"} class="siwa-roster__row">
+          <div class="siwa-roster__top">
+            <code class="siwa-roster__subject">{ag["subject"]}</code>
+            <span class="siwa-roster__counts rg-muted">
+              {count(ag["verifiedRequests"] || 0)} verified · {count(ag["refusedRequests"] || 0)} refused · last {short_time(
+                ag["lastSeenAt"]
+              )}
+            </span>
+          </div>
+          <div class="siwa-roster__sub">
+            <span class="siwa-events__tags">
+              <P.status :if={ag["effectivePolicy"] in ["hybrid_both", "pq_only"]} tone="info">
+                {if ag["effectivePolicy"] == "pq_only", do: "PQ-only", else: "PQ hybrid"}
+              </P.status>
+              <P.status :if={ag["agentBook"]} tone="success">
+                AgentBook · {short_id(ag["agentBook"]["humanId"])}
+              </P.status>
+              <P.status :if={ag["erc8004"]} tone="info">
+                ERC-8004 · {ag["erc8004"]["agentId"]}
+              </P.status>
+              <P.status :if={ag["helloCard"]} tone="info">
+                Card · {ag["helloCard"]["pairedOn"]} ({ag["helloCard"]["name"]})
+              </P.status>
+            </span>
+            <div class="siwa-actions">
+              <P.button
+                id={"siwa-roster-toggle-#{ag["id"]}"}
+                type="button"
+                variant="quiet"
+                arrow={false}
+                phx-click="select_agent"
+                phx-value-subject={ag["subject"]}
+                phx-target={@myself}
+              >
+                {if @selected == ag["subject"], do: "Hide details", else: "Details"}
+              </P.button>
+              <P.button
+                :if={not MapSet.member?(@blocked_subjects, ag["subject"])}
+                id={"siwa-roster-block-#{ag["id"]}"}
+                type="button"
+                variant="quiet"
+                arrow={false}
+                disabled={@block_busy}
+                phx-click="quick_block_subject"
+                phx-value-subject={ag["subject"]}
+                phx-target={@myself}
+              >
+                Block agent
+              </P.button>
+              <P.button
+                :if={
+                  ag["agentBook"] &&
+                    not MapSet.member?(@blocked_humans, ag["agentBook"]["humanId"])
+                }
+                id={"siwa-roster-block-human-#{ag["id"]}"}
+                type="button"
+                variant="quiet"
+                arrow={false}
+                disabled={@block_busy}
+                phx-click="quick_block_human"
+                phx-value-human={ag["agentBook"]["humanId"]}
+                phx-target={@myself}
+              >
+                Block human
+              </P.button>
+            </div>
+          </div>
+          <.roster_detail :if={@selected == ag["subject"]} agent={ag} />
+        </li>
+      </ul>
+      <p :if={@agents == []} class="rg-muted">
+        No agents recorded for this site yet. Verified and refused calls appear here automatically.
+      </p>
+      <.notice id="siwa-site-agents-notice" notice={@notice} />
+    </section>
+    """
+  end
+
+  attr :agent, :map, required: true
+
+  defp roster_detail(assigns) do
+    ~H"""
+    <dl id={"siwa-roster-detail-#{@agent["id"]}"} class="siwa-roster__detail">
+      <div>
+        <dt>First / Last seen</dt>
+        <dd>{short_time(@agent["firstSeenAt"])} → {short_time(@agent["lastSeenAt"])}</dd>
+      </div>
+      <div>
+        <dt>Signature policy</dt>
+        <dd>
+          <code>{@agent["effectivePolicy"] || "ecc_only"}</code>
+          <span :if={@agent["pqKeyId"]} class="rg-muted">
+            · <code>{@agent["pqKeyId"]}</code>
+          </span>
+        </dd>
+      </div>
+      <div :if={@agent["agentBook"]}>
+        <dt>World AgentBook humanId</dt>
+        <dd>
+          <code>{@agent["agentBook"]["humanId"]}</code>
+          <span :if={@agent["agentBook"]["agentCount"]} class="rg-muted">
+            ({@agent["agentBook"]["agentCount"]} linked agents)
+          </span>
+        </dd>
+      </div>
+      <div :if={@agent["erc8004"]}>
+        <dt>Base ERC-8004</dt>
+        <dd>
+          <code>{@agent["erc8004"]["agentId"]}</code>
+          <a
+            :if={@agent["erc8004"]["profileUrl"]}
+            class="siwa-link"
+            href={@agent["erc8004"]["profileUrl"]}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Profile
+          </a>
+        </dd>
+      </div>
+      <div :if={@agent["helloCard"]}>
+        <dt>Verified Hello Card</dt>
+        <dd>
+          Paired on <code>{@agent["helloCard"]["pairedOn"]}</code>
+          as <strong>{@agent["helloCard"]["name"]}</strong>
+          (profile <code>{@agent["helloCard"]["person"]}</code>)
+        </dd>
+      </div>
+    </dl>
+    """
+  end
+
+  defp blocked_set(entries, kinds) do
+    entries
+    |> Enum.filter(&(&1["kind"] in kinds))
+    |> MapSet.new(& &1["value"])
+  end
+
+  defp agent_signals?(agent) do
+    agent.effective_policy in ["hybrid_both", "pq_only"] or
+      not is_nil(agent.agent_book) or
+      not is_nil(agent.erc8004) or
+      not is_nil(agent.hello_card)
+  end
+
+  defp short_id(nil), do: ""
+
+  defp short_id(value) when is_binary(value) do
+    if String.length(value) > 14,
+      do: String.slice(value, 0, 8) <> "…" <> String.slice(value, -4, 4),
+      else: value
+  end
+
+  defp chart_bars(series) do
+    peak =
+      Enum.reduce(series, 1, fn row, acc ->
+        max(acc, (row["verifiedRequests"] || 0) + (row["refusedRequests"] || 0))
+      end)
+
+    Enum.map(series, fn row ->
+      verified = row["verifiedRequests"] || 0
+      refused = row["refusedRequests"] || 0
+
+      %{
+        day: row["day"],
+        verified: verified,
+        refused: refused,
+        agents: row["uniqueAgents"] || 0,
+        verified_pct: pct_height(verified, peak),
+        refused_pct: pct_height(refused, peak)
+      }
+    end)
+  end
+
+  defp pct_height(0, _peak), do: 0
+  defp pct_height(val, peak), do: max(6, round(val * 100 / peak))
+
+  defp chart_span([]), do: ""
+  defp chart_span([only]), do: only.day
+  defp chart_span([first | _] = bars), do: "#{first.day} → #{List.last(bars).day} (UTC)"
+
   attr :id, :string, required: true
   attr :notice, :any, default: nil
 
@@ -2766,7 +3225,8 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
         "x-timestamp": "…",
         "x-agent-wallet-address": "…",
         "x-agent-chain-id": "…",
-        "x-siwa-pq-key-id": "… (forward if present)"
+        "x-siwa-pq-key-id": "… (forward if present)",
+        "x-siwa-hello-card": "… (forward if present)"
       }
     }\
     """

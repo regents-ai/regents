@@ -224,6 +224,28 @@ defmodule Regents.SiwaControl do
         params: [limit: limit]
       )
 
+  @doc "Lists the rich per-agent roster for a site as `%{\"agents\" => _}`."
+  @spec list_site_agents(String.t(), String.t(), pos_integer()) :: result()
+  def list_site_agents(token, id, limit \\ 50),
+    do:
+      call(token,
+        method: :get,
+        url: "/sites/:id/agents",
+        path_params: [id: id],
+        params: [limit: limit]
+      )
+
+  @doc "Reads per-site daily verification and unique-agent time-series statistics."
+  @spec site_stats(String.t(), String.t(), pos_integer()) :: result()
+  def site_stats(token, id, days \\ 30),
+    do:
+      call(token,
+        method: :get,
+        url: "/sites/:id/stats",
+        path_params: [id: id],
+        params: [days: days]
+      )
+
   # A page on Stripe's own site the person is sent to. An answer without one, or
   # with an address that isn't https, means the service answered something else.
   defp billing_page(token, path, return_url) do

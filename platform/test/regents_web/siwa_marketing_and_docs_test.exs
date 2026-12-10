@@ -172,10 +172,70 @@ defmodule RegentsWeb.SiwaMarketingAndDocsTest do
         "effectivePolicy" => "hybrid_both",
         "hasAgentBook" => true,
         "hasErc8004" => true,
+        "agentBookHumanId" => "0x99999999999999999999",
+        "erc8004AgentId" => "eip155:8453:0x8004:42",
+        "helloCard" => %{
+          "pairedOn" => "regents",
+          "name" => "Research Bot",
+          "person" => "rg_person_99"
+        },
         "latencyMs" => 12,
         "recordedAt" => "2026-12-10T18:10:00Z"
       }
     ]
+
+    site_agents = [
+      %{
+        "id" => "ag-1",
+        "subject" => "eip155:8453:0x2222222222222222222222222222222222222222",
+        "firstSeenAt" => "2026-12-08T10:00:00Z",
+        "lastSeenAt" => "2026-12-10T18:10:00Z",
+        "verifiedRequests" => 142,
+        "refusedRequests" => 2,
+        "effectivePolicy" => "hybrid_both",
+        "pqKeyId" => "mldsa65:abcd1234",
+        "agentBook" => %{"humanId" => "0x99999999999999999999", "agentCount" => 3},
+        "erc8004" => %{
+          "agentId" => "eip155:8453:0x8004:42",
+          "profileUrl" => "https://siwa.regents.sh/agent-profiles/42"
+        },
+        "helloCard" => %{
+          "pairedOn" => "regents",
+          "name" => "Research Bot",
+          "person" => "rg_person_99"
+        }
+      }
+    ]
+
+    stats = %{
+      "days" => 30,
+      "series" => [
+        %{
+          "day" => "2026-12-09",
+          "verifiedRequests" => 50,
+          "refusedRequests" => 3,
+          "policyRefusals" => 1,
+          "blockedRefusals" => 0,
+          "uniqueAgents" => 4
+        },
+        %{
+          "day" => "2026-12-10",
+          "verifiedRequests" => 92,
+          "refusedRequests" => 1,
+          "policyRefusals" => 0,
+          "blockedRefusals" => 1,
+          "uniqueAgents" => 6
+        }
+      ],
+      "totals" => %{
+        "verifiedRequests" => 142,
+        "refusedRequests" => 4,
+        "policyRefusals" => 1,
+        "blockedRefusals" => 1,
+        "peakDailyAgents" => 6,
+        "distinctAgents" => 7
+      }
+    }
 
     html =
       render_component(&RegentsWeb.Siwa.ConsoleLive.render/1,
@@ -198,7 +258,14 @@ defmodule RegentsWeb.SiwaMarketingAndDocsTest do
           state: :ready,
           read_at: 1,
           owner: {"acct-1", "site-123"},
-          value: %{site: site, keys: [], blocked: blocked, events: events}
+          value: %{
+            site: site,
+            keys: [],
+            blocked: blocked,
+            events: events,
+            site_agents: site_agents,
+            stats: stats
+          }
         },
         agents: %RegentsWeb.Read{},
         more_agents: %RegentsWeb.Read{},
@@ -207,6 +274,8 @@ defmodule RegentsWeb.SiwaMarketingAndDocsTest do
         streams: %{agents: [], invoices: []},
         next: nil,
         invoices_next: nil,
+        selected_agent: "eip155:8453:0x2222222222222222222222222222222222222222",
+        stats_days: 30,
         waiting: [],
         again: MapSet.new(),
         busy: %{},
@@ -220,6 +289,13 @@ defmodule RegentsWeb.SiwaMarketingAndDocsTest do
 
     assert html =~ "Partial (1/2)"
     assert html =~ "Already-proven addresses stay live"
+    assert html =~ "Daily activity"
+    assert html =~ "142"
+    assert html =~ "Site agent roster"
+    assert html =~ "Research Bot"
+    assert html =~ "rg_person_99"
+    assert html =~ "0x99999999999999999999"
+    assert html =~ "Block human"
     assert html =~ "Trust policies"
     assert html =~ "Require SIWA v3 Post-Quantum (ML-DSA-65)"
     assert html =~ "Blocked agents &amp; humans"
@@ -231,5 +307,6 @@ defmodule RegentsWeb.SiwaMarketingAndDocsTest do
     assert html =~ "ERC-8004"
     assert html =~ "Block agent"
     assert html =~ "x-siwa-pq-key-id"
+    assert html =~ "x-siwa-hello-card"
   end
 end

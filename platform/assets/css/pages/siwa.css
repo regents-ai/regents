@@ -306,6 +306,161 @@
   gap: var(--space-1);
 }
 
+.siwa-agents__meta {
+  color: var(--color-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.siwa-agents__signals {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-block-start: 0.25rem;
+}
+
+/* Per-site daily activity bar chart. */
+.siwa-chart {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.siwa-chart__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  block-size: 7.5rem;
+  padding-block-start: var(--space-1);
+}
+
+.siwa-chart__col {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  block-size: 100%;
+  min-inline-size: 2px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--hairline) 45%, transparent);
+  overflow: hidden;
+}
+
+.siwa-chart__seg {
+  display: block;
+  inline-size: 100%;
+}
+
+.siwa-chart__seg--verified {
+  background: var(--color-button);
+}
+
+.siwa-chart__seg--refused {
+  background: var(--color-warning, #d97706);
+}
+
+.siwa-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.siwa-chart__keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.siwa-chart__dot {
+  display: inline-block;
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  border-radius: 999px;
+}
+
+.siwa-chart__dot--verified {
+  background: var(--color-button);
+}
+
+.siwa-chart__dot--refused {
+  background: var(--color-warning, #d97706);
+}
+
+/* Rich per-site agent roster & inline detail drawer. */
+.siwa-roster {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.siwa-roster__row {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+}
+
+.siwa-roster__row + .siwa-roster__row {
+  border-block-start: 1px solid var(--hairline);
+}
+
+.siwa-roster__top,
+.siwa-roster__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+.siwa-roster__subject {
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.siwa-roster__counts {
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.siwa-roster__detail {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.siwa-roster__detail > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+
+.siwa-roster__detail dt {
+  color: var(--color-fg-muted);
+  min-inline-size: 11rem;
+  font-family: var(--font-family-ui);
+}
+
+.siwa-roster__detail dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* A section's heading with its one button beside it. */
 .siwa-head {
   display: flex;
