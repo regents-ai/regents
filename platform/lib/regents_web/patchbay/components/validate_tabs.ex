@@ -9,7 +9,10 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
   use RegentsWeb, :html
 
   alias Regents.Patchbay.Assist.KnownFixes
+  alias RegentsWeb.Patchbay.Format
   alias RegentsWeb.Patchbay.IncidentHTML
+
+  @page_size 25
 
   attr :method, :string, required: true
   attr :url, :string, required: true
@@ -17,8 +20,17 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
   attr :probe_running?, :boolean, required: true
   attr :probe_error, :string, default: nil
   attr :probe_result, :map, default: nil
+  attr :probe_checks_page, :integer, default: 1
 
   def endpoint_tab(assigns) do
+    probe_checks_paging =
+      Format.paginate_list(
+        (assigns.probe_result && assigns.probe_result[:checks]) || [],
+        assigns.probe_checks_page,
+        @page_size
+      )
+
+    assigns = assign(assigns, :probe_checks_paging, probe_checks_paging)
     ~H"""
     <section class="pbt-panel pbt-diag-body">
       <form phx-submit="run_probe" phx-change="set_probe_form">
@@ -121,16 +133,31 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
               @probe_result.latency_ms
             )}ms)
           </span>
+          <% {shown_protos, extra_protos} = Format.split_tags(@probe_result.detected_protocols, 4) %>
           <div class="pbt-pill-group">
             <span
-              :for={proto <- @probe_result.detected_protocols}
+              :for={proto <- shown_protos}
               class={[
                 "pbt-badge",
                 if(proto == "x402", do: "pbt-badge--amber", else: "pbt-badge--mpp")
               ]}
             >
-              {String.upcase(proto)}
+              {String.upcase(to_string(proto))}
             </span>
+            <details :if={extra_protos != []} class="pbt-more-tags">
+              <summary class="pbt-mini-pill">+{format_int(length(extra_protos))}</summary>
+              <div class="pbt-more-tags__list">
+                <span
+                  :for={proto <- extra_protos}
+                  class={[
+                    "pbt-badge",
+                    if(proto == "x402", do: "pbt-badge--amber", else: "pbt-badge--mpp")
+                  ]}
+                >
+                  {String.upcase(to_string(proto))}
+                </span>
+              </div>
+            </details>
           </div>
         </div>
 
@@ -155,7 +182,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
 
         <ul class="pbt-check-list">
           <li
-            :for={chk <- @probe_result.checks}
+            :for={chk <- @probe_checks_paging.items}
             class={"pbt-check-item pbt-check-item--" <> to_string(chk.level)}
           >
             <span class="pbt-badge">{String.upcase(to_string(chk.level))}</span>
@@ -163,6 +190,39 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
             <span>{chk.message}</span>
           </li>
         </ul>
+        <nav
+          :if={@probe_checks_paging.pages > 1}
+          class="pbt-catalog-foot"
+          aria-label="Endpoint checks pagination"
+        >
+          <span class="pbt-mono pbt-muted">
+            {Format.showing_summary(@probe_checks_paging)} · Page {format_int(
+              @probe_checks_paging.page
+            )} of {format_int(@probe_checks_paging.pages)}
+          </span>
+          <div class="pbt-pill-group">
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_validate"
+              phx-value-section="probe_checks"
+              phx-value-page={@probe_checks_paging.page - 1}
+              disabled={@probe_checks_paging.page <= 1}
+            >
+              ← Prev
+            </button>
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_validate"
+              phx-value-section="probe_checks"
+              phx-value-page={@probe_checks_paging.page + 1}
+              disabled={@probe_checks_paging.page >= @probe_checks_paging.pages}
+            >
+              Next →
+            </button>
+          </div>
+        </nav>
 
         <Regent.Primitives.disclosure
           :if={@probe_result.x402.present? or @probe_result.mpp.present?}
@@ -281,8 +341,17 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
   attr :stack_filename, :string, default: nil
   attr :stack_error, :string, default: nil
   attr :stack_result, :map, default: nil
+  attr :matches_page, :integer, default: 1
 
   def stack_tab(assigns) do
+    matches_paging =
+      Format.paginate_list(
+        (assigns.stack_result && assigns.stack_result[:matches]) || [],
+        assigns.matches_page,
+        @page_size
+      )
+
+    assigns = assign(assigns, :matches_paging, matches_paging)
     ~H"""
     <section class="pbt-panel pbt-diag-body">
       <div class="pbt-stack-head">
@@ -341,6 +410,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
           id="pb-stack-manifest"
           name="manifest"
           rows="6"
+          maxlength="2097152"
           placeholder="Paste package-lock.json, pnpm-lock.yaml, yarn.lock, mix.lock, uv.lock, Cargo.lock, CycloneDX/SPDX SBOM, or pkg@version list…"
         >{@stack_input}</textarea>
         <div class="pbt-stack-form__foot">
@@ -381,25 +451,23 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
 
         <div :if={@stack_result.cleared_count > 0} class="pbt-related-fixes">
           <h3>Cleared as Patched ({format_int(@stack_result.cleared_count)})</h3>
-          <% {visible_cleared, extra_cleared} = Enum.split(@stack_result.cleared_packages, 12) %>
+          <% {visible_cleared, extra_cleared} = Format.split_tags(@stack_result.cleared_packages, 4) %>
           <div class="pbt-pill-group">
             <span :for={c <- visible_cleared} class="pbt-badge pbt-badge--good">
               {c.package}@{c.installed_version} safe vs {c.cve_id}
             </span>
+            <details :if={extra_cleared != []} class="pbt-more-tags">
+              <summary class="pbt-mini-pill">+{format_int(length(extra_cleared))}</summary>
+              <div class="pbt-more-tags__list">
+                <span :for={c <- extra_cleared} class="pbt-badge pbt-badge--good">
+                  {c.package}@{c.installed_version} safe vs {c.cve_id}
+                </span>
+              </div>
+            </details>
           </div>
-          <details :if={extra_cleared != []} class="pbt-related-fixes">
-            <summary>
-              +{pluralize(length(extra_cleared), "more cleared package", "more cleared packages")}
-            </summary>
-            <div class="pbt-pill-group">
-              <span :for={c <- extra_cleared} class="pbt-badge pbt-badge--good">
-                {c.package}@{c.installed_version} safe vs {c.cve_id}
-              </span>
-            </div>
-          </details>
         </div>
 
-        <div :if={@stack_result.matches != []} class="pbt-table-wrap">
+        <div :if={@matches_paging.total > 0} class="pbt-table-wrap pbt-table-scroll">
           <table class="pbt-table">
             <thead>
               <tr>
@@ -411,24 +479,43 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
               </tr>
             </thead>
             <tbody>
-              <tr :for={m <- @stack_result.matches}>
+              <tr :for={m <- @matches_paging.items}>
                 <td>
                   <a href={m.patchbay_path} class="pbt-svc-cell">
-                    <strong class="pbt-mono">{m.id}</strong>
-                    <span>{m.title}</span>
+                    <strong class="pbt-mono" title={m.id}>{m.id}</strong>
+                    <span title={m.title}>{m.title}</span>
                   </a>
                 </td>
                 <td>
+                  <% {shown_details, extra_details} = Format.split_tags(m.matched_details, 4) %>
                   <div class="pbt-pill-group">
-                    <span :for={d <- m.matched_details} class="pbt-upgrade-pill">
+                    <span
+                      :for={d <- shown_details}
+                      class="pbt-upgrade-pill"
+                      title={format_upgrade_pill(d)}
+                    >
                       {format_upgrade_pill(d)}
                     </span>
+                    <details :if={extra_details != []} class="pbt-more-tags">
+                      <summary class="pbt-mini-pill">+{format_int(length(extra_details))}</summary>
+                      <div class="pbt-more-tags__list">
+                        <span
+                          :for={d <- extra_details}
+                          class="pbt-upgrade-pill"
+                          title={format_upgrade_pill(d)}
+                        >
+                          {format_upgrade_pill(d)}
+                        </span>
+                      </div>
+                    </details>
                   </div>
                 </td>
                 <td>
                   <div class="pbt-pill-group">
                     <span :if={m.exploited} class="pbt-badge pbt-badge--critical">
-                      {if m.kev_due_date, do: "KEV due #{m.kev_due_date}", else: "KEV"}
+                      {if Format.valid_iso_date(m.kev_due_date),
+                        do: "KEV due #{Format.valid_iso_date(m.kev_due_date)}",
+                        else: "KEV"}
                     </span>
                     <span :if={m.score} class="pbt-badge pbt-badge--amber">
                       CVSS {IncidentHTML.score_text(m.score)}
@@ -439,7 +526,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
                     >
                       SSVC AUTOMATABLE
                     </span>
-                    <span :for={cwe <- Enum.take(m.cwe || [], 2)} class="pbt-mini-pill">
+                    <span :for={cwe <- Enum.take(m.cwe || [], 2)} class="pbt-mini-pill" title={cwe}>
                       {cwe}
                     </span>
                   </div>
@@ -457,6 +544,39 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
             </tbody>
           </table>
         </div>
+        <nav
+          :if={@matches_paging.pages > 1}
+          class="pbt-catalog-foot"
+          aria-label="Dependency matches pagination"
+        >
+          <span class="pbt-mono pbt-muted">
+            {Format.showing_summary(@matches_paging)} · Page {format_int(@matches_paging.page)} of {format_int(
+              @matches_paging.pages
+            )}
+          </span>
+          <div class="pbt-pill-group">
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_validate"
+              phx-value-section="matches"
+              phx-value-page={@matches_paging.page - 1}
+              disabled={@matches_paging.page <= 1}
+            >
+              ← Prev
+            </button>
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_validate"
+              phx-value-section="matches"
+              phx-value-page={@matches_paging.page + 1}
+              disabled={@matches_paging.page >= @matches_paging.pages}
+            >
+              Next →
+            </button>
+          </div>
+        </nav>
       </div>
     </section>
     """

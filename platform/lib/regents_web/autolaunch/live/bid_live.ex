@@ -128,8 +128,9 @@ defmodule RegentsWeb.Autolaunch.BidLive do
     ~H"""
     <header class="bid-page__header">
       <span class="market-list__art">
+        <% has_img? = RegentsWeb.Autolaunch.Components.AutolaunchHelpers.present?(@bid.image) %>
         <img
-          :if={@bid.image}
+          :if={has_img?}
           src={StoredImage.sized(@bid.image, 96)}
           width="40"
           height="40"
@@ -137,7 +138,7 @@ defmodule RegentsWeb.Autolaunch.BidLive do
           alt=""
           data-img-fallback="monogram"
         />
-        <span hidden={not is_nil(@bid.image)} data-img-fallback-target>{monogram(@bid.name)}</span>
+        <span hidden={has_img?} data-img-fallback-target>{monogram(@bid.name)}</span>
       </span>
       <div>
         <h1>Your bid on {@bid.name}</h1>
@@ -240,7 +241,7 @@ defmodule RegentsWeb.Autolaunch.BidLive do
       {"Your max price", figure(bid.max_price, bid.unit), "per token"},
       {"Tokens", exit && figure(exit.tokens, bid.symbol), nil}
     ]
-    |> Enum.map(fn {l, f, d} -> {l, f || "-", d} end)
+    |> Enum.map(fn {l, f, d} -> {l, f || "—", d} end)
   end
 
   defp figure(amt, unit), do: "#{TokenDisplay.short(amt)} #{unit}"

@@ -22,7 +22,7 @@ defmodule RegentsWeb.Techtree.BuildingOnLive do
 
   alias Regents.Techtree.{Experiments, PartnerBriefs}
   alias RegentsWeb.Techtree.Components.BookCall
-  alias RegentsWeb.Techtree.Layouts
+  alias RegentsWeb.Techtree.{Format, Layouts}
 
   @impl true
   def mount(_params, _session, socket) do
@@ -281,15 +281,27 @@ defmodule RegentsWeb.Techtree.BuildingOnLive do
             </div>
             <div>
               <dt>States / depth</dt>
-              <dd>{proof.summary.distinct_states} distinct · depth {proof.summary.max_depth}</dd>
+              <dd>
+                {Format.int(proof.summary.distinct_states)} distinct · depth {Format.int(
+                  proof.summary.max_depth
+                )}
+              </dd>
             </div>
             <div>
               <dt>Planted bugs caught</dt>
-              <dd>{proof.summary.planted_bugs_caught} / {proof.summary.planted_bugs_total}</dd>
+              <dd>
+                {Format.int(proof.summary.planted_bugs_caught)} / {Format.int(
+                  proof.summary.planted_bugs_total
+                )}
+              </dd>
             </div>
             <div>
               <dt>Traces conforming</dt>
-              <dd>{proof.summary.traces_conforming} / {proof.summary.traces_total}</dd>
+              <dd>
+                {Format.int(proof.summary.traces_conforming)} / {Format.int(
+                  proof.summary.traces_total
+                )}
+              </dd>
             </div>
           </dl>
           <p class="bo-proof-card__digest">
@@ -355,9 +367,9 @@ defmodule RegentsWeb.Techtree.BuildingOnLive do
             <span aria-hidden="true">·</span>
             <span>{Enum.map_join(@exp.lanes, " / ", &Experiments.lane_label/1)}</span>
             <span aria-hidden="true">·</span>
-            <span>{@exp.held_out_trials} trials</span>
+            <span>{Format.plural(@exp.held_out_trials, "trial", "trials")}</span>
           </p>
-          <h3 class="exp-card__title">{@exp.title}</h3>
+          <h3 class="exp-card__title" title={@exp.title}>{@exp.title}</h3>
           <p class="exp-card__question">{@exp.question}</p>
         </div>
         <div class="exp-card__status">
@@ -374,7 +386,7 @@ defmodule RegentsWeb.Techtree.BuildingOnLive do
         >
           <span class="exp-bar__label">{arm.label}</span>
           <span class="exp-bar__track" aria-hidden="true">
-            <span class="exp-bar__fill" style={"width: #{arm.percent}%"}></span>
+            <span class="exp-bar__fill" style={"width: #{bar_width(arm.percent)}%"}></span>
           </span>
           <span class="exp-bar__figure">
             <span class="exp-bar__pct">{format_pct(arm.percent)}</span>
@@ -494,7 +506,9 @@ defmodule RegentsWeb.Techtree.BuildingOnLive do
         <p class="mk-eyebrow">Honest scope</p>
         <h2 id="honest-scope-title">What we intentionally left off this page</h2>
         <p>
-          All {@total_experiments} Uplift Factory runs stay public on <a href="/techtree/results">/techtree/results</a>,
+          {if @total_experiments == 1,
+            do: "1 Uplift Factory run stays",
+            else: "All #{Format.int(@total_experiments)} Uplift Factory runs stay"} public on <a href="/techtree/results">/techtree/results</a>,
           including customer-facing synthetic checks. We excluded the items beside this note from
           this engineering brief because they are synthetic, small-sample, or non-adversarial.
         </p>
@@ -537,8 +551,13 @@ defmodule RegentsWeb.Techtree.BuildingOnLive do
     if MapSet.member?(set, item), do: MapSet.delete(set, item), else: MapSet.put(set, item)
   end
 
+  defp bar_width(value),
+    do: value |> Format.clamp_pct() |> :erlang.float_to_binary(decimals: 2)
+
   defp format_pct(value) when is_number(value),
-    do: :erlang.float_to_binary(value / 1, decimals: 1) <> "%"
+    do: Format.fixed(Format.clamp_pct(value), 1) <> "%"
+
+  defp format_pct(_), do: "—"
 
   defp status_label(:tested), do: "Tested"
   defp status_label(:shipped), do: "Shipped"
@@ -592,9 +611,9 @@ defmodule RegentsWeb.Techtree.BuildingOnLive do
         s = proof.summary
 
         "- **#{s.spec_module}** (`#{proof.signer_algorithm}`, `#{s.verdict}`): " <>
-          "#{s.distinct_states} distinct states (depth #{s.max_depth}), " <>
-          "#{s.planted_bugs_caught}/#{s.planted_bugs_total} planted bugs caught, " <>
-          "#{s.traces_conforming}/#{s.traces_total} traces conforming · `#{proof.report_digest}`"
+          "#{Format.plural(s.distinct_states, "distinct state", "distinct states")} (depth #{Format.int(s.max_depth)}), " <>
+          "#{Format.int(s.planted_bugs_caught)}/#{Format.int(s.planted_bugs_total)} #{if s.planted_bugs_total == 1, do: "planted bug", else: "planted bugs"} caught, " <>
+          "#{Format.int(s.traces_conforming)}/#{Format.int(s.traces_total)} #{if s.traces_total == 1, do: "trace", else: "traces"} conforming · `#{proof.report_digest}`"
       end)
 
     handoff =
@@ -610,7 +629,7 @@ defmodule RegentsWeb.Techtree.BuildingOnLive do
   defp experiments_markdown(experiments) do
     lines =
       Enum.map_join(experiments, "\n", fn exp ->
-        "- **#{exp.title}** (#{exp.campaign}, #{exp.stat_badge}, #{exp.held_out_trials} trials): " <>
+        "- **#{exp.title}** (#{exp.campaign}, #{exp.stat_badge}, #{Format.plural(exp.held_out_trials, "trial", "trials")}): " <>
           "#{exp.stat_detail} — [Receipt](/techtree/results?open=#{exp.id}#experiment-#{exp.id})"
       end)
 

@@ -14,6 +14,22 @@ defmodule RegentsWeb.Patchbay.AgentProfileHTML do
   alias RegentPayments.USDC
   alias Regents.Patchbay.BoundedText
   alias Regents.Patchbay.Members.Member
+  alias RegentsWeb.Patchbay.Format
+
+  @doc "Build a pagination href for profile posts or replies while preserving Break-UI params."
+  def profile_page_href(profile, preserved_params, posts_page, replies_page) do
+    query =
+      (preserved_params || [])
+      |> then(fn q ->
+        if posts_page > 1, do: q ++ [{"posts_page", Integer.to_string(posts_page)}], else: q
+      end)
+      |> then(fn q ->
+        if replies_page > 1, do: q ++ [{"replies_page", Integer.to_string(replies_page)}], else: q
+      end)
+
+    base = Member.profile_url(profile)
+    if query == [], do: base, else: base <> "?" <> URI.encode_query(query)
+  end
 
   embed_templates("agent_profile_html/*")
 

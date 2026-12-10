@@ -11,8 +11,9 @@
 /* The dropdowns are the shared pills (rg-pill-select), at the list's smaller type. */
 .market-list__filters .rg-pill-select > :is(select, summary) { font-size: max(.8125rem, var(--field-text-floor)); }
 .market-list__verified-menu.is-active summary { border-color: var(--color-fg); }
-.market-list__verified-menu fieldset { position: absolute; left: 0; top: calc(100% + 8px); transform-origin: top left; z-index: var(--rg-layer-tip); display: grid; gap: 10px; width: min(240px, calc(100vw - 2rem)); margin: 0; padding: 16px; border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-md); font-size: .8125rem; }
-.market-list__verified-menu legend { float: left; margin-bottom: 2px; color: var(--color-fg-muted); font-size: .75rem; }
+.market-list__verified-menu fieldset { position: absolute; inset-inline-start: 0; inset-block-start: calc(100% + 8px); transform-origin: top left; z-index: var(--rg-layer-tip); display: grid; gap: 10px; width: min(240px, calc(100vw - 2rem)); margin: 0; padding: 16px; border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-md); font-size: .8125rem; }
+:scope[dir="rtl"] .market-list__verified-menu fieldset { transform-origin: top right; }
+.market-list__verified-menu legend { float: inline-start; margin-bottom: 2px; color: var(--color-fg-muted); font-size: .75rem; }
 .market-list__verified-menu label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .market-list__verified-menu small { color: var(--color-fg-muted); font-size: .75rem; line-height: 1.4; }
 .market-list__pills { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -22,7 +23,7 @@
 .market-list { display: grid; gap: 16px; }
 /* Positioned, so the words kept for screen readers stay inside it rather than widening the page. */
 .market-list__scroll { position: relative; overflow-x: auto; }
-.market-list__table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: .875rem; text-align: right; font-variant-numeric: tabular-nums; }
+.market-list__table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: .875rem; text-align: end; font-variant-numeric: tabular-nums; }
 /* Keep the token links and figures in place when dollar quotes replace native prices. */
 .market-list__table--tokens { min-width: 0; table-layout: fixed; }
 .market-list__table--tokens thead th:nth-child(2) { width: 30%; }
@@ -39,7 +40,7 @@
 }
 .market-list__table thead th { padding: 12px 16px; border-bottom: 1px solid var(--hairline); color: var(--color-fg-muted); font-size: .75rem; white-space: nowrap; }
 .market-list__table :is(th, td) { padding: 12px 16px; vertical-align: middle; }
-.market-list__table :is(thead th, tbody th):first-child { text-align: left; }
+.market-list__table :is(thead th, tbody th):first-child { text-align: start; }
 .market-list__row + .market-list__row > * { border-top: 1px solid var(--hairline); }
 @media (hover: hover) and (pointer: fine) { .market-list__row:hover { background: var(--color-surface-hover); } }
 .market-list__row th { font-weight: 400; }
@@ -51,13 +52,13 @@
 .market-list__art { position: relative; display: grid; flex-shrink: 0; place-items: center; width: 40px; height: 40px; border: 1px solid var(--hairline); border-radius: 50%; background: var(--color-surface-sunken); color: var(--color-fg-muted); }
 /* Pinned to the circle's inside edge, so a tall or wide picture is cropped to the circle in every browser. */
 .market-list__art img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-.market-list__art .market-list__chain { position: absolute; right: -4px; bottom: -4px; box-sizing: border-box; inline-size: 18px; block-size: 18px; padding: 2px; border-radius: var(--radius-full); background: var(--color-surface); }
+.market-list__art .market-list__chain { position: absolute; inset-inline-end: -4px; inset-block-end: -4px; box-sizing: border-box; inline-size: 18px; block-size: 18px; padding: 2px; border-radius: var(--radius-full); background: var(--color-surface); }
 /* The name over its ticker, so the figures beside them never squeeze the name to a letter or two; a long name is cut short. */
 .market-list__label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
 .market-list__name { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .market-list__detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg-muted); font-size: .75rem; }
 /* Between a token and its price: Buy shows while the row is pointed at or focused, its room always kept. */
-.market-list__table .market-list__quick { width: 1%; padding-left: 0; white-space: nowrap; }
+.market-list__table .market-list__quick { width: 1%; padding-inline-start: 0; white-space: nowrap; }
 /* A row's one figure on a phone (see the narrow layout below). */
 .market-list__table .market-list__key { display: none; }
 .market-list__quick .rg-button { padding: 4px 18px; font-size: .8125rem; }
@@ -71,9 +72,10 @@
 .market-list__routes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
 /* On a touch screen the links under a page heading take a 44px press without moving. */
 @media (hover: none), (pointer: coarse) { .autolaunch-heading > .market-list__routes a { padding: 10px 4px; margin: -10px -4px; } }
-.market-list__more { display: flex; justify-content: center; }
+.market-list__more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); margin-block-start: var(--space-2); }
+.market-list__more > p { margin: 0; color: var(--color-fg-muted); font-size: .875rem; }
 /* A live auction's time bar, filling from its opening to its end in its chain's colour, over the time left. */
-.auction-figures__time { display: block; width: 112px; height: 4px; margin: 0 0 4px auto; overflow: hidden; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-fg) 10%, transparent); }
+.auction-figures__time { display: block; width: 112px; height: 4px; margin-block: 0 4px; margin-inline: auto 0; overflow: hidden; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-fg) 10%, transparent); }
 .auction-figures__time span { display: block; height: 100%; border-radius: inherit; background: var(--time-color); }
 .auction-figures__time--base { --time-color: var(--palette-chain-base-bright); }
 .auction-figures__time--robinhood { --time-color: var(--palette-chain-robinhood-bright); }
@@ -82,7 +84,7 @@
 .auction-outcome[data-state="failed"] .auction-figures__time { visibility: hidden; }
 .auction-outcome[data-state="failed"] small { color: var(--color-error); }
 .auction-outcome small { white-space: nowrap; }
-.auction-outcome svg { display: inline-block; width: 12px; height: 12px; margin-right: 3px; vertical-align: -1px; color: var(--color-success); }
+.auction-outcome svg { display: inline-block; width: 12px; height: 12px; margin-inline-end: 3px; vertical-align: -1px; color: var(--color-success); }
 @media (max-width: 42rem) {
   /* The Verified menu opens from the filter row's left edge, under the row, so on a
      phone it stays inside the screen wherever the Verified pill falls. */
@@ -91,8 +93,8 @@
   .market-list__table { min-width: 0; }
   /* The token column takes the room the figures leave; the figures never wrap. */
   .market-list__table :is(th, td) { padding: 10px 8px; }
-  .market-list__table :is(th, td):first-child { padding-left: 12px; }
-  .market-list__table :is(th, td):last-child { padding-right: 12px; }
+  .market-list__table :is(th, td):first-child { padding-inline-start: 12px; }
+  .market-list__table :is(th, td):last-child { padding-inline-end: 12px; }
   .market-list__table thead th { white-space: normal; }
   .market-list__table td { white-space: normal; overflow-wrap: anywhere; }
   /* Give both visible headers their share even while a loading cell spans the hidden market cap. */
@@ -121,10 +123,10 @@
   .market-list__table--auctions thead th:is(:nth-child(2), :nth-child(7)) { display: none; }
   .market-list__table--auctions .market-list__row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; }
   .market-list__table--auctions .market-list__row > th { grid-column: 1 / -1; width: auto; max-width: none; padding-bottom: 0; }
-  .market-list__table--auctions .market-list__quick { grid-column: 1; grid-row: 2; width: auto; padding-left: 12px; }
+  .market-list__table--auctions .market-list__quick { grid-column: 1; grid-row: 2; width: auto; padding-inline-start: 12px; }
   .market-list__table--auctions .market-list__status { grid-column: 4; grid-row: 2; justify-self: end; max-width: 7rem; }
   /* One figure a row: what bidders have put in while it runs, its price after. */
-  .market-list__table--auctions tbody .market-list__key { display: block; grid-column: 3; grid-row: 2; align-self: center; min-width: 0; text-align: left; font-variant-numeric: tabular-nums; }
+  .market-list__table--auctions tbody .market-list__key { display: block; grid-column: 3; grid-row: 2; align-self: center; min-width: 0; text-align: start; font-variant-numeric: tabular-nums; }
   .market-list__key > span { display: grid; justify-items: start; gap: 2px; }
   .market-list__key small { color: var(--color-fg-muted); font-size: .75rem; }
   .market-list__table--auctions .market-list__row + .market-list__row { border-top: 1px solid var(--hairline); }

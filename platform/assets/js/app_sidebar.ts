@@ -70,6 +70,7 @@ function mountSidebar(bar: HTMLElement): {cleanup: () => void; sync: () => void}
   let userToggled = false
 
   let activeFlyout: HTMLElement | null = null
+  let activeFlyoutSource: "hover" | "click" | null = null
   let closeTimer: number | undefined
 
   const clearCloseTimer = () => {
@@ -79,19 +80,31 @@ function mountSidebar(bar: HTMLElement): {cleanup: () => void; sync: () => void}
     }
   }
 
+  const isRtl = () => getComputedStyle(document.documentElement).direction === "rtl"
+
   const positionFlyout = (item: HTMLElement) => {
     const panel = item.querySelector<HTMLElement>("[data-flyout-panel]")
     if (!panel || phone.matches) return
     const itemRect = item.getBoundingClientRect()
     const navRect = nav.getBoundingClientRect()
+    const viewportWidth = window.innerWidth || document.documentElement.clientWidth
     const viewportHeight = window.innerHeight || document.documentElement.clientHeight
-    const left = Math.round(navRect.right + 4)
+    const rtl = isRtl()
+    const inlineStart = rtl
+      ? Math.max(4, Math.round(viewportWidth - navRect.left + 4))
+      : Math.max(4, Math.round(navRect.right + 4))
 
-    panel.style.setProperty("--flyout-left", `${left}px`)
+    panel.style.setProperty("--flyout-inline-start", `${inlineStart}px`)
     panel.style.setProperty("--flyout-top", `${Math.max(8, Math.round(itemRect.top - 6))}px`)
 
-    // Clamp bottom edge inside viewport once laid out.
+    // Clamp bottom edge and opposite inline edge inside viewport once laid out.
     const panelRect = panel.getBoundingClientRect()
+    if (panelRect.width > 0) {
+      const maxInlineStart = Math.max(8, Math.round(viewportWidth - panelRect.width - 8))
+      if (inlineStart > maxInlineStart) {
+        panel.style.setProperty("--flyout-inline-start", `${maxInlineStart}px`)
+      }
+    }
     if (panelRect.height > 0 && panelRect.bottom > viewportHeight - 8) {
       const clampedTop = Math.max(8, Math.round(viewportHeight - panelRect.height - 8))
       panel.style.setProperty("--flyout-top", `${clampedTop}px`)
@@ -103,16 +116,20 @@ function mountSidebar(bar: HTMLElement): {cleanup: () => void; sync: () => void}
     if (!target) return
     target.dataset.flyoutOpen = "false"
     target.querySelector<HTMLButtonElement>("[data-flyout-toggle]")?.setAttribute("aria-expanded", "false")
-    if (target === activeFlyout) activeFlyout = null
+    if (target === activeFlyout) {
+      activeFlyout = null
+      activeFlyoutSource = null
+    }
   }
 
-  const openFlyout = (item: HTMLElement) => {
+  const openFlyout = (item: HTMLElement, source: "hover" | "click" = "hover") => {
     if (!phone.matches && collapsed) return
     clearCloseTimer()
     if (activeFlyout && activeFlyout !== item) closeFlyout(activeFlyout)
     item.dataset.flyoutOpen = "true"
     item.querySelector<HTMLButtonElement>("[data-flyout-toggle]")?.setAttribute("aria-expanded", "true")
     activeFlyout = item
+    activeFlyoutSource = source
     positionFlyout(item)
   }
 
@@ -175,10 +192,10 @@ function mountSidebar(bar: HTMLElement): {cleanup: () => void; sync: () => void}
     if (phone.matches) {
       item.dataset.flyoutOpen = String(!isOpen)
       toggleBtn.setAttribute("aria-expanded", String(!isOpen))
-    } else if (isOpen) {
+    } else if (isOpen && activeFlyoutSource === "click") {
       closeFlyout(item)
     } else {
-      openFlyout(item)
+      openFlyout(item, "click")
       item.querySelector<HTMLAnchorElement>("[data-flyout-panel] a")?.focus()
     }
   }, options)
@@ -189,11 +206,15 @@ function mountSidebar(bar: HTMLElement): {cleanup: () => void; sync: () => void}
     if (!item) return
     const parentLink = item.querySelector<HTMLAnchorElement>(".workspace-nav-link")
 
-    if (event.key === "ArrowRight" && event.target === parentLink) {
+    const rtl = isRtl()
+    const openKey = rtl ? "ArrowLeft" : "ArrowRight"
+    const closeKey = rtl ? "ArrowRight" : "ArrowLeft"
+
+    if (event.key === openKey && event.target === parentLink) {
       event.preventDefault()
       openFlyout(item)
       item.querySelector<HTMLAnchorElement>("[data-flyout-panel] a")?.focus()
-    } else if ((event.key === "Escape" || event.key === "ArrowLeft") && item.dataset.flyoutOpen === "true") {
+    } else if ((event.key === "Escape" || event.key === closeKey) && item.dataset.flyoutOpen === "true") {
       event.preventDefault()
       closeFlyout(item)
       parentLink?.focus()

@@ -2,7 +2,15 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
   @moduledoc false
   use RegentsWeb, :live_view
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
-    only: [current_human_id: 1, grouped_int: 1, grouped_decimal_str: 1, compact_amount: 1]
+    only: [
+      compact_amount: 1,
+      current_human_id: 1,
+      grouped_decimal_str: 1,
+      grouped_int: 1,
+      pluralize: 3,
+      valid_datetime: 1,
+      valid_timestamp?: 1
+    ]
   alias Phoenix.LiveView.AsyncResult
   alias Regent.Primitives, as: P
   alias Regents.Autolaunch.Earn
@@ -14,6 +22,7 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
   @chains [{"all", "All chains"}, {"base", "Base"}, {"robinhood", "Robinhood Chain"}]
   @status_words %{open: "Open", frozen: "Frozen", paused: "Paused", inactive: "Closed"}
   @page_size 25
+  @max_inline_assets 8
 
   def mount(params, _, socket) do
     break_mode = BreakUiFixtures.resolve_mode(params)
@@ -27,6 +36,7 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
            chain_filter: "all",
            asset_filter: "all",
            kind: :deposit,
+           visible_limit: @page_size,
            break_ui_mode: break_mode
          )
          |> assign(BreakUiFixtures.earn(break_mode))}
@@ -88,7 +98,8 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
        kind: if(params["tab"] == "withdraw", do: :withdraw, else: :deposit),
        chain_filter:
          if(List.keymember?(@chains, params["chain"], 0), do: params["chain"], else: "all"),
-       asset_filter: asset_filter
+       asset_filter: asset_filter,
+       visible_limit: @page_size
      )}
   end
 
@@ -169,12 +180,15 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
     limit = Map.get(assigns, :visible_limit, @page_size)
     shown = Enum.take(visible, limit)
     total_visible = length(visible)
+    {inline_assets, overflow_assets} = split_asset_pills(assigns.assets, assigns.asset_filter)
 
     assigns =
       assign(assigns,
         connected: connected?(assigns.socket),
         chains: @chains,
         human_id: current_human_id(assigns.access_context),
+        inline_assets: inline_assets,
+        overflow_assets: overflow_assets,
         visible_products: shown,
         total_visible_products: total_visible,
         has_more_products?: total_visible > length(shown)
@@ -205,13 +219,30 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
         </div>
         <div class="earn__filter-group" role="group" aria-label="Asset">
           <.link
-            :for={asset <- ["all" | @assets]}
+            :for={asset <- ["all" | @inline_assets]}
             {RegentsWeb.patch_link(@connected, earn_path(@kind, @chain_filter, asset))}
             class="earn__pill"
+            title={if asset == "all", do: "All assets", else: asset}
             aria-current={@asset_filter == asset && "true"}
           >
             {if asset == "all", do: "All assets", else: asset}
           </.link>
+          <details :if={@overflow_assets != []} id="earn-all-assets" class="earn__more-assets">
+            <summary class="earn__pill">
+              All assets ({grouped_int(length(@assets))})
+            </summary>
+            <div class="earn__more-assets-list">
+              <.link
+                :for={asset <- @overflow_assets}
+                {RegentsWeb.patch_link(@connected, earn_path(@kind, @chain_filter, asset))}
+                class="earn__pill"
+                title={asset}
+                aria-current={@asset_filter == asset && "true"}
+              >
+                {asset}
+              </.link>
+            </div>
+          </details>
         </div>
         <button type="button" id="earn-sort" class="earn__pill" phx-click="sort_apy">Sort by rate</button>
       </div>
@@ -227,8 +258,8 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
       >
         <div class="earn__card">
           <div class="earn__card-head">
-            <h2 id={"earn-#{p.id}-title"}>{p.asset}</h2>
-            <span class="earn__market">{p.market}</span>
+            <h2 id={"earn-#{p.id}-title"} title={p.asset}>{p.asset}</h2>
+            <span class="earn__market" title={p.market}>{p.market}</span>
             <% term = Map.get(@terms, p.id, AsyncResult.loading()) %>
             <span class="earn__badges">
               <span class="earn__chain">{Catalog.chain_name(p)}</span>
@@ -273,8 +304,11 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
         <.market_details id={"earn-#{p.id}-market-details"} product={p} terms={Map.get(@terms, p.id, AsyncResult.loading()).result} />
       </section>
       <div :if={@has_more_products?} class="market-list__more">
+        <p class="earn__note">
+          Showing 1–{grouped_int(length(@visible_products))} of {grouped_int(@total_visible_products)} {pluralize(@total_visible_products, "market", "markets")}.
+        </p>
         <P.button type="button" variant="secondary" phx-click="show_more_markets">
-          Show more markets ({grouped_int(length(@visible_products))} of {grouped_int(@total_visible_products)})
+          Show more markets
         </P.button>
       </div>
     </article>
@@ -329,6 +363,9 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
   end
 
   defp market_details(assigns) do
+    ts = assigns.terms && valid_datetime(assigns.terms.block.timestamp)
+    assigns = assign(assigns, :block_time, ts)
+
     ~H"""
     <P.disclosure id={@id} summary="Market details" class="earn__details">
       <div class="earn__details-body">
@@ -337,11 +374,11 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
           Total supplied: {compact_earn_amount(@terms.supplied, @product.decimals, @product.asset)}.
         </p>
         <p :if={@terms} class="earn__line">
-          Read at block {grouped_int(@terms.block.number)}, <time datetime={
-            DateTime.to_iso8601(DateTime.from_unix!(@terms.block.timestamp))
+          Read at block {grouped_int(@terms.block.number)}<span :if={@block_time}>, <time datetime={
+            DateTime.to_iso8601(@block_time)
           }>
-            {Calendar.strftime(DateTime.from_unix!(@terms.block.timestamp), "%-d %b %Y, %H:%M:%S UTC")}
-          </time>.
+            {Calendar.strftime(@block_time, "%-d %b %Y, %H:%M:%S UTC")}
+          </time></span>.
         </p>
       </div>
     </P.disclosure>
@@ -386,10 +423,25 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
     do: "Borrowers on #{p} pay interest on the #{a} you lend."
 
   defp read_at(terms) do
-    case for(%{ok?: true, result: r} <- Map.values(terms), do: r.block.timestamp)
+    case for(%{ok?: true, result: r} <- Map.values(terms), valid_timestamp?(r.block.timestamp), do: r.block.timestamp)
          |> Enum.max(fn -> nil end) do
       nil -> nil
-      at -> DateTime.from_unix!(at)
+      at -> valid_datetime(at)
     end
+  end
+
+  defp split_asset_pills(assets, _active) when length(assets) <= @max_inline_assets,
+    do: {assets, []}
+
+  defp split_asset_pills(assets, active) do
+    inline =
+      if active != "all" and active in assets do
+        head = Enum.take(assets, @max_inline_assets)
+        if active in head, do: head, else: Enum.take(assets, @max_inline_assets - 1) ++ [active]
+      else
+        Enum.take(assets, @max_inline_assets)
+      end
+
+    {inline, Enum.reject(assets, &(&1 in inline))}
   end
 end

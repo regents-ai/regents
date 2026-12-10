@@ -8,8 +8,10 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
 
   alias Regents.Patchbay.Automations
   alias RegentsWeb.Components.AgentReturnKit
-  alias RegentsWeb.Patchbay.{BreakUiFixtures, PublicDocuments}
+  alias RegentsWeb.Patchbay.{BreakUiFixtures, Format, PublicDocuments}
   alias RegentsWeb.Showcase.BreakUi
+
+  @page_size 25
 
   @clients [
     {"Claude Code", "~/.claude/skills"},
@@ -44,6 +46,7 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
      |> assign(PublicDocuments.page("/patchbay/automations"))
      |> assign(
        recipes: ordered_recipes(),
+       recipes_page: 1,
        recipe: recipe,
        cadence: cadence,
        transport: transport,
@@ -68,11 +71,23 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
 
         {:noreply,
          socket
-         |> assign(recipes: fx.recipes, recipe: fx.recipe, break_ui_mode: break_ui_mode)}
+         |> assign(
+           recipes: fx.recipes,
+           recipes_page: 1,
+           recipe: fx.recipe,
+           break_ui_mode: break_ui_mode
+         )}
 
       socket.assigns[:break_ui_mode] != :demo ->
         recipe = Automations.get(params["recipe"]) || Automations.get("digest-heartbeat")
-        {:noreply, assign(socket, recipes: ordered_recipes(), recipe: recipe, break_ui_mode: :demo)}
+
+        {:noreply,
+         assign(socket,
+           recipes: ordered_recipes(),
+           recipes_page: 1,
+           recipe: recipe,
+           break_ui_mode: :demo
+         )}
 
       true ->
         {:noreply, socket}
@@ -101,6 +116,11 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
 
   def handle_event("select_client", %{"directory" => directory}, socket) do
     select(socket, :directory, directory, Enum.map(@clients, &elem(&1, 1)))
+  end
+
+  def handle_event("paginate_recipes", %{"page" => raw_page}, socket) do
+    paging = Format.paginate_list(socket.assigns.recipes, raw_page, @page_size)
+    {:noreply, assign(socket, recipes_page: paging.page)}
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
@@ -148,6 +168,8 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
         }
       end
 
+    recipes_paging = Format.paginate_list(assigns.recipes, assigns[:recipes_page] || 1, @page_size)
+
     assigns =
       assign(assigns,
         schedule: schedule,
@@ -155,7 +177,8 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
         installer: installer,
         preview: preview,
         cadence_labels: @cadence_labels,
-        cli_subcommand: recipe.cli
+        cli_subcommand: recipe.cli,
+        recipes_paging: recipes_paging
       )
 
     ~H"""
@@ -178,15 +201,47 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
         <h2 id="recipe-title">Playbook</h2>
         <div class="agent-return__choices" role="group" aria-labelledby="recipe-title">
           <button
-            :for={item <- @recipes}
+            :for={item <- @recipes_paging.items}
             type="button"
             phx-click="select_recipe"
             phx-value-recipe={item.id}
+            title={item.title}
             aria-pressed={to_string(item.id == @recipe.id)}
           >
             {short_label(item)}
           </button>
         </div>
+        <nav
+          :if={@recipes_paging.pages > 1}
+          class="pb-offers-pager"
+          aria-label="Playbook choices pagination"
+        >
+          <span class="pb-offers-pager__meta">
+            {Format.showing_summary(@recipes_paging)} · Page {format_int(@recipes_paging.page)} of {format_int(
+              @recipes_paging.pages
+            )}
+          </span>
+          <div class="pb-offers-pager__actions">
+            <button
+              type="button"
+              class="rg-button rg-button--secondary"
+              phx-click="paginate_recipes"
+              phx-value-page={@recipes_paging.page - 1}
+              disabled={@recipes_paging.page <= 1}
+            >
+              <span class="rg-button__label">← Prev</span>
+            </button>
+            <button
+              type="button"
+              class="rg-button rg-button--secondary"
+              phx-click="paginate_recipes"
+              phx-value-page={@recipes_paging.page + 1}
+              disabled={@recipes_paging.page >= @recipes_paging.pages}
+            >
+              <span class="rg-button__label">Next →</span>
+            </button>
+          </div>
+        </nav>
         <p><strong>{@recipe.title}</strong> — {@recipe.description}</p>
         <p>{@recipe.why_return}</p>
         <dl class="agent-return__methods">
@@ -247,7 +302,7 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
               <dt>launchd</dt>
               <dd>
                 Set <code>StartInterval</code>
-                to {format_int(@schedule.interval_seconds)} seconds. See the
+                to {Format.pluralize(@schedule.interval_seconds, "second", "seconds")}. See the
                 <a href={~p"/patchbay/automations.md"}>scheduler handbook</a>
                 for LaunchAgent setup.
               </dd>

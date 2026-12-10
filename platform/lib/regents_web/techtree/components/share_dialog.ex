@@ -69,6 +69,7 @@ defmodule RegentsWeb.Techtree.Components.ShareDialog do
 
           <div class="tt-share__stage">
             <img
+              :if={is_binary(@story.poster_path) and String.trim(@story.poster_path) != ""}
               class="tt-share__poster"
               src={@story.poster_path}
               alt={@story.alt}
@@ -76,6 +77,7 @@ defmodule RegentsWeb.Techtree.Components.ShareDialog do
               height="630"
               loading="lazy"
               data-tt-share-poster
+              data-img-fallback="hide"
             />
             <video
               class="tt-share__video"

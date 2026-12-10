@@ -30,10 +30,11 @@ defmodule RegentsWeb.Techtree.HomeLive do
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.Components.{TelemetryCard, Tour, ValueCardCatalog, ValueCards}
   alias RegentsWeb.Showcase.BreakUi
-  alias RegentsWeb.Techtree.BreakUiFixtures
+  alias RegentsWeb.Techtree.{BreakUiFixtures, CoreComponents, Format, Services}
   alias RegentsWeb.Techtree.Components.{BookCall, Enquiry, UpliftProcess}
-  alias RegentsWeb.Techtree.Services
   alias RegentsWeb.Techtree.TrainCopy, as: Copy
+
+  @demos_page_size 12
 
   @tour [
     %{
@@ -160,6 +161,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
         factory_note: @factory_note,
         model_factory: @model_factory,
         comparisons: comparisons,
+        demos_page: 1,
         uplift_targets: UpliftProcess.home_targets(comparisons),
         uplift_model: UpliftProcess.resolve_home_model(nil, comparisons),
         demonstrations_line: @demonstrations_line,
@@ -189,7 +191,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
   # One demonstration's label: whose public Skill, and the final test's size.
   defp about(%{skill: skill, split: split, repeats: repeats}),
     do:
-      "#{skill.maker}’s public Skill, on #{split.final} final-test cases asked #{repeats} times each."
+      "#{skill.maker}’s public Skill, on #{Format.plural(split.final, "final-test case", "final-test cases")} asked #{Format.plural(repeats, "time", "times")} each."
 
   @doc "Techtree's home page as Markdown: the same parts, in the same order."
   @spec markdown() :: String.t()
@@ -333,10 +335,19 @@ defmodule RegentsWeb.Techtree.HomeLive do
     {:noreply, assign(socket, :uplift_model, model)}
   end
 
+  def handle_event("demos_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :demos_page, Format.parse_page(page))}
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   @impl true
   def render(assigns) do
+    demos_pagination =
+      Format.paginate(assigns.comparisons, Map.get(assigns, :demos_page, 1), @demos_page_size)
+
+    assigns = assign(assigns, :demos_pagination, demos_pagination)
+
     ~H"""
     <Layouts.page wide flush>
       <section id="hero" class="mk-hero mk-dark" aria-labelledby="hero-title">
@@ -424,11 +435,17 @@ defmodule RegentsWeb.Techtree.HomeLive do
           phx-hook="TelemetryDeck"
         >
           <.demonstration
-            :for={{comparison, index} <- Enum.with_index(@comparisons)}
+            :for={{comparison, index} <- Enum.with_index(@demos_pagination.items)}
             comparison={comparison}
             index={index}
           />
         </div>
+        <CoreComponents.pager
+          id="demonstrations-pager"
+          pagination={@demos_pagination}
+          event="demos_page"
+          noun="demonstrations"
+        />
         <aside
           id="demonstration-cost-ledger"
           class="mk-ledger"
@@ -510,7 +527,10 @@ defmodule RegentsWeb.Techtree.HomeLive do
           </h2>
           <p>{@services_line}</p>
         </header>
-        <ul class="mk-services" id="services-list" phx-hook="TelemetryDeck">
+        <p :if={@services == []} class="empty-state" role="status">
+          No delivery levers listed yet.
+        </p>
+        <ul :if={@services != []} class="mk-services" id="services-list" phx-hook="TelemetryDeck">
           <li
             :for={{service, index} <- Enum.with_index(@services)}
             id={"service-#{service.id}"}
@@ -651,7 +671,10 @@ defmodule RegentsWeb.Techtree.HomeLive do
           <h2 id="stack-title">Built on</h2>
           <p>{@stack_line} {@status_line}</p>
         </header>
-        <ul id="stack-list" class="mk-stack__list" phx-hook="TelemetryDeck">
+        <p :if={@makers == []} class="empty-state" role="status">
+          No upstream integrations listed yet.
+        </p>
+        <ul :if={@makers != []} id="stack-list" class="mk-stack__list" phx-hook="TelemetryDeck">
           <li
             :for={{maker, index} <- Enum.with_index(@makers)}
             id={"maker-#{maker.id}"}
@@ -659,18 +682,20 @@ defmodule RegentsWeb.Techtree.HomeLive do
             data-tcard
             data-card-tone={TelemetryCard.tone_for(index)}
           >
-            <h3 :if={maker.logo} class="mk-maker__plate" aria-label={maker.name}>
-              <span class="offscreen">{maker.name}</span>
+            <h3 :if={has_logo?(maker.logo)} class="mk-maker__plate" aria-label={maker.name}>
               <img
                 class={["mk-maker__logo", "mk-maker__logo--#{maker.id}"]}
                 src={maker.logo.src}
-                alt=""
-                aria-hidden="true"
+                alt={maker.name}
                 width={maker.logo.width}
                 height={maker.logo.height}
+                data-img-fallback="nameplate"
               />
+              <span class="mk-maker__fallback" data-img-fallback-target hidden>{maker.name}</span>
             </h3>
-            <h3 :if={!maker.logo} class="mk-maker__plate mk-maker__plate--name">{maker.name}</h3>
+            <h3 :if={!has_logo?(maker.logo)} class="mk-maker__plate mk-maker__plate--name">
+              {maker.name}
+            </h3>
             <ul class="mk-maker__projects">
               <li :for={project <- maker.projects} data-status={project.status}>
                 <span class="mk-maker__name">
@@ -753,7 +778,9 @@ defmodule RegentsWeb.Techtree.HomeLive do
         class="mk-demos__bars"
         label={"Held-out pass rate comparison for #{@comparison.skill.name}"}
       />
-      <h3 id={"demonstration-#{@comparison.slug}-title"}>{@comparison.skill.name}</h3>
+      <h3 id={"demonstration-#{@comparison.slug}-title"} title={@comparison.skill.name}>
+        {@comparison.skill.name}
+      </h3>
       <p>{@about}</p>
       <dl
         id={"demonstration-#{@comparison.slug}-figures"}
@@ -851,8 +878,11 @@ defmodule RegentsWeb.Techtree.HomeLive do
 
   defp logo(_maker), do: nil
 
-  defp side_pct(%{solved: solved, attempts: attempts}) when attempts > 0,
-    do: Float.round(solved * 100 / attempts, 1)
+  defp has_logo?(%{src: src}) when is_binary(src), do: String.trim(src) != ""
+  defp has_logo?(_), do: false
+
+  defp side_pct(%{solved: solved, attempts: attempts}) when is_number(attempts) and attempts > 0,
+    do: Float.round(Format.share_pct(solved, attempts), 1)
 
   defp side_pct(_), do: 0.0
 

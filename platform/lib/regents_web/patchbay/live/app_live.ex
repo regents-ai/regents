@@ -26,6 +26,7 @@ defmodule RegentsWeb.Patchbay.AppLive do
   alias RegentsWeb.Components.{Tour, ValueCardCatalog, ValueCards}
   alias RegentsWeb.Patchbay.AppDashboard
   alias RegentsWeb.Patchbay.BreakUiFixtures
+  alias RegentsWeb.Patchbay.Format
   alias RegentsWeb.Patchbay.Forum.Discussions
   alias RegentsWeb.Patchbay.PaidOffers
   alias RegentsWeb.Showcase.BreakUi
@@ -69,10 +70,7 @@ defmodule RegentsWeb.Patchbay.AppLive do
   @tabs ~w(services endpoints reviews_402 criticals briefings webmcp_sites webmcp_surfaces threads fixes)
 
   defp onboarding_steps(kpis) do
-    sites_count =
-      kpis.webmcp_sites
-      |> Integer.to_string()
-      |> RegentFormat.add_delimiters()
+    sites_label = Format.pluralize(kpis.webmcp_sites, "indexed website", "indexed websites")
 
     [
       %{
@@ -106,7 +104,7 @@ defmodule RegentsWeb.Patchbay.AppLive do
         command: "regents call patchbay_list_sites --scope patchbay-public -a q=shopify --json",
         actor: "WebMCP Directory",
         output:
-          "Resolved public WebMCP tool manifests and domain support boards across #{sites_count} indexed websites so browser agents execute cleanly on the first try."
+          "Resolved public WebMCP tool manifests and domain support boards across #{sites_label} so browser agents execute cleanly on the first try."
       }
     ]
   end
@@ -151,7 +149,12 @@ defmodule RegentsWeb.Patchbay.AppLive do
        endpoints: Catalog.endpoints(%{}),
        services_page: 1,
        endpoints_page: 1,
+       reviews_page: 1,
        cves_page: 1,
+       briefings_page: 1,
+       surfaces_page: 1,
+       threads_page: 1,
+       fixes_page: 1,
        cve_offers: [],
        filtered_cves: snap.cves,
        filtered_incidents: snap.incidents,
@@ -211,7 +214,14 @@ defmodule RegentsWeb.Patchbay.AppLive do
          board: board,
          chart_view: chart_view,
          filtered_cves: filtered_cves,
+         services_page: 1,
+         endpoints_page: 1,
+         reviews_page: 1,
          cves_page: cves_page,
+         briefings_page: 1,
+         surfaces_page: 1,
+         threads_page: 1,
+         fixes_page: 1,
          filtered_incidents: filter_incidents(fx.snap.incidents, filters.q),
          tracked_webmcp: filter_tracked_webmcp(fx.snap.webmcp_tracked, filters.q)
        )}
@@ -265,7 +275,12 @@ defmodule RegentsWeb.Patchbay.AppLive do
          endpoints: Catalog.endpoints(service_params),
          services_page: 1,
          endpoints_page: 1,
+         reviews_page: 1,
          cves_page: cves_page,
+         briefings_page: 1,
+         surfaces_page: 1,
+         threads_page: 1,
+         fixes_page: 1,
          cve_offers: if(mode == "cves", do: load_cve_offers(socket), else: []),
          filtered_cves: filtered_cves,
          filtered_incidents: filter_incidents(socket.assigns.snap.incidents, filters.q),
@@ -445,6 +460,32 @@ defmodule RegentsWeb.Patchbay.AppLive do
     {:noreply, assign(socket, cves_page: page)}
   end
 
+  def handle_event("paginate_reviews", %{"page" => raw_page}, socket) do
+    total = length(socket.assigns.snap[:reviews_402_top] || [])
+    page = clamp_list_page(raw_page, total)
+    {:noreply, assign(socket, reviews_page: page)}
+  end
+
+  def handle_event("paginate_briefings", %{"page" => raw_page}, socket) do
+    page = clamp_list_page(raw_page, length(socket.assigns.filtered_incidents))
+    {:noreply, assign(socket, briefings_page: page)}
+  end
+
+  def handle_event("paginate_surfaces", %{"page" => raw_page}, socket) do
+    page = clamp_list_page(raw_page, length(socket.assigns.tracked_webmcp))
+    {:noreply, assign(socket, surfaces_page: page)}
+  end
+
+  def handle_event("paginate_threads", %{"page" => raw_page}, socket) do
+    page = clamp_list_page(raw_page, length(socket.assigns.threads))
+    {:noreply, assign(socket, threads_page: page)}
+  end
+
+  def handle_event("paginate_fixes", %{"page" => raw_page}, socket) do
+    page = clamp_list_page(raw_page, length(socket.assigns.known_fixes))
+    {:noreply, assign(socket, fixes_page: page)}
+  end
+
   def handle_event("paginate_webmcp", %{"page" => raw_page}, socket) do
     max_pages = (socket.assigns.webmcp_page && socket.assigns.webmcp_page[:pages]) || 1
     page = raw_page |> parse_positive_int(1) |> min(max(max_pages, 1))
@@ -588,7 +629,12 @@ defmodule RegentsWeb.Patchbay.AppLive do
         endpoints={@endpoints}
         services_page={@services_page}
         endpoints_page={@endpoints_page}
+        reviews_page={@reviews_page}
         cves_page={@cves_page}
+        briefings_page={@briefings_page}
+        surfaces_page={@surfaces_page}
+        threads_page={@threads_page}
+        fixes_page={@fixes_page}
         cve_offers={@cve_offers}
         filtered_cves={@filtered_cves}
         filtered_incidents={@filtered_incidents}
@@ -1039,18 +1085,21 @@ defmodule RegentsWeb.Patchbay.AppLive do
   defp clean(val, max) when is_binary(val), do: val |> String.trim() |> String.slice(0, max)
   defp clean(_val, _max), do: ""
 
-  defp clamp_page(page, total) when is_binary(page) do
+  defp clamp_page(page, total, size \\ AppDashboard.page_size())
+
+  defp clamp_page(page, total, size) when is_binary(page) do
     case Integer.parse(page) do
-      {n, ""} -> clamp_page(n, total)
+      {n, ""} -> clamp_page(n, total, size)
       _ -> 1
     end
   end
 
-  defp clamp_page(page, total) when is_integer(page) do
-    size = AppDashboard.page_size()
+  defp clamp_page(page, total, size) when is_integer(page) do
     pages = max(div(total + size - 1, size), 1)
     page |> max(1) |> min(pages)
   end
 
-  defp clamp_page(_page, _total), do: 1
+  defp clamp_page(_page, _total, _size), do: 1
+
+  defp clamp_list_page(page, total), do: clamp_page(page, total, AppDashboard.list_page_size())
 end

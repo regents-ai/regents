@@ -538,6 +538,7 @@ defmodule RegentsWeb.Autolaunch.LaunchBuilder.Revstake do
         id={@id}
         name="launch_draft[eoa_acknowledgement]"
         class={@acknowledged? && "autolaunch-custody-ack--matched"}
+        maxlength={RegentsWeb.Autolaunch.Components.CreateForm.field_maxlength("eoa_acknowledgement")}
         autocomplete="off"
         aria-invalid={@error && "true"}
         aria-describedby={@described_by}

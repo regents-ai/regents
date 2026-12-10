@@ -76,7 +76,13 @@ defmodule RegentsWeb.Components.ThemeSwitch do
       class={["theme-switch" | List.wrap(@class)]}
       phx-hook="ThemeSwitch"
       phx-update="ignore"
-      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["data-theme-switch-ready", "style"])}
+      phx-mounted={
+        Phoenix.LiveView.JS.ignore_attributes([
+          "data-theme-switch-ready",
+          "data-theme-switch-bound",
+          "style"
+        ])
+      }
       data-theme-switch
     >
       <button

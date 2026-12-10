@@ -14,6 +14,11 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
 
   alias Regent.Primitives
   alias Regents.Techtree.Factory.LiveTelemetry
+  alias RegentsWeb.Techtree.{CoreComponents, Format}
+
+  @rounds_preview_limit 25
+  @tags_visible_limit 4
+  @cases_page_size 25
 
   # ---------------------------------------------------------------------------
   # 1. Live Search Telemetry & Score-vs-Round Plateau Curve (#2)
@@ -28,12 +33,18 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
     chart = LiveTelemetry.chart_series(lp)
     rounds = if is_list(lp["rounds"]), do: lp["rounds"], else: []
 
+    progress_percent = round(Format.clamp_pct(summary.progress_percent))
+    {visible_rounds, extra_rounds} = Enum.split(rounds, @rounds_preview_limit)
+
     assigns =
       assign(assigns,
         lp: lp,
         summary: summary,
+        progress_percent: progress_percent,
         chart: chart,
         rounds: rounds,
+        visible_rounds: visible_rounds,
+        extra_rounds: extra_rounds,
         has_telemetry?:
           is_number(summary.baseline_rate) or is_number(summary.best_rate) or
             is_integer(summary.attempt) or chart != nil or
@@ -45,19 +56,19 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
       <div class="skill-telemetry__bar" aria-label="Pipeline progress">
         <div class="skill-telemetry__bar-head">
           <span class="skill-telemetry__stage">{human_stage(@summary.stage)}</span>
-          <span class="skill-telemetry__pct">{@summary.progress_percent}%</span>
+          <span class="skill-telemetry__pct">{@progress_percent}%</span>
         </div>
         <div
           class="skill-telemetry__track"
           role="progressbar"
-          aria-valuenow={@summary.progress_percent}
+          aria-valuenow={@progress_percent}
           aria-valuemin="0"
           aria-valuemax="100"
           aria-label="Uplift pipeline completion"
         >
           <span
             class="skill-telemetry__fill"
-            style={"inline-size: #{@summary.progress_percent}%"}
+            style={"inline-size: #{@progress_percent}%"}
           />
         </div>
       </div>
@@ -96,7 +107,10 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
             <p class="project-note">
               Working-split score across search rounds
               <span :if={@chart.peak_round > 0}>
-                · peak reached on round {@chart.peak_round} ({@chart.peak_pct}%)
+                · peak reached on round {Format.int(@chart.peak_round)} ({Format.fixed(
+                  Format.clamp_pct(@chart.peak_pct),
+                  1
+                )}%)
               </span>
             </p>
           </div>
@@ -109,7 +123,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
           class="skill-chart__svg"
           viewBox={"0 0 #{@chart.width} #{@chart.height}"}
           role="img"
-          aria-label={"Score progression across #{@chart.rounds_count} search rounds, peaking at #{@chart.peak_pct}%"}
+          aria-label={"Score progression across #{Format.plural(@chart.rounds_count, "search round", "search rounds")}, peaking at #{Format.fixed(Format.clamp_pct(@chart.peak_pct), 1)}%"}
         >
           <line
             x1={@chart.pad_x}
@@ -177,7 +191,14 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
         </svg>
 
         <details :if={@rounds != []} class="skill-chart__details">
-          <summary>Round-by-round breakdown ({length(@rounds)})</summary>
+          <summary>Round-by-round breakdown ({Format.int(length(@rounds))})</summary>
+          <p :if={@extra_rounds != []} class="project-note">
+            Showing first {Format.int(length(@visible_rounds))} of {Format.plural(
+              length(@rounds),
+              "round",
+              "rounds"
+            )}.
+          </p>
           <div class="project-table" tabindex="0">
             <table>
               <thead>
@@ -191,17 +212,46 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
                 </tr>
               </thead>
               <tbody>
-                <tr :for={r <- @rounds}>
+                <tr :for={r <- @visible_rounds}>
                   <th scope="row">R{r["round"]}</th>
                   <td>{r["family"] || r["variant"] || "candidate"}</td>
-                  <td>{format_rate(r["working_rate"], r["working_score"])}</td>
-                  <td>{format_rate(r["best_working_rate"], nil)}</td>
-                  <td>{format_signed_pp(r["cumulative_gain_pp"])}</td>
+                  <td class="project-table__num">{format_rate(r["working_rate"], r["working_score"])}</td>
+                  <td class="project-table__num">{format_rate(r["best_working_rate"], nil)}</td>
+                  <td class="project-table__num">{format_signed_pp(r["cumulative_gain_pp"])}</td>
                   <td>{round_outcome(r)}</td>
                 </tr>
               </tbody>
             </table>
           </div>
+          <details :if={@extra_rounds != []} class="skill-chart__details">
+            <summary>
+              Show remaining {Format.plural(length(@extra_rounds), "round", "rounds")}
+            </summary>
+            <div class="project-table" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Round</th>
+                    <th scope="col">Strategy</th>
+                    <th scope="col">Working</th>
+                    <th scope="col">Best</th>
+                    <th scope="col">Lift</th>
+                    <th scope="col">Outcome</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr :for={r <- @extra_rounds}>
+                    <th scope="row">R{r["round"]}</th>
+                    <td>{r["family"] || r["variant"] || "candidate"}</td>
+                    <td class="project-table__num">{format_rate(r["working_rate"], r["working_score"])}</td>
+                    <td class="project-table__num">{format_rate(r["best_working_rate"], nil)}</td>
+                    <td class="project-table__num">{format_signed_pp(r["cumulative_gain_pp"])}</td>
+                    <td>{round_outcome(r)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
         </details>
       </div>
     </div>
@@ -267,8 +317,9 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
         tone="warning"
       >
         <strong>Context length warning:</strong>
-        <code>SKILL.md</code> is ~{@preflight.skill_tokens_est} tokens (over {@preflight.max_safe_skill_tokens}
-        recommended), which risks prompt truncation on smaller context windows.
+        <code>SKILL.md</code> is ~{Format.plural(@preflight.skill_tokens_est, "token", "tokens")} (over {Format.int(
+          @preflight.max_safe_skill_tokens
+        )} recommended), which risks prompt truncation on smaller context windows.
       </Primitives.notice>
 
       <dl class="project-facts project-facts--row">
@@ -297,7 +348,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
         <div :if={is_integer(@preflight.skill_tokens_est)}>
           <dt>SKILL.md size</dt>
           <dd>
-            ~{@preflight.skill_tokens_est} tokens
+            ~{Format.plural(@preflight.skill_tokens_est, "token", "tokens")}
             <span class="project-note">
               {if @preflight.max_length_ok == false, do: "· high", else: "· fits context"}
             </span>
@@ -365,11 +416,18 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
         <div>
           <h2 id={"#{@id}-title"}>SKILL.md diff</h2>
           <p class="project-note">
-            <span class="skill-diff__stat">+{@diff.stats.added_lines}</span>
+            <span class="skill-diff__stat">+{Format.int(@diff.stats.added_lines)}</span>
             /
-            <span class="skill-diff__stat">−{@diff.stats.removed_lines} lines</span>
+            <span class="skill-diff__stat">
+              −{Format.plural(@diff.stats.removed_lines, "line", "lines")}
+            </span>
             <span :if={is_integer(@diff.stats.token_delta)}>
-              · {format_signed_int(@diff.stats.token_delta)} est. tokens ({@diff.stats.original_tokens_est} → {@diff.stats.revised_tokens_est})
+              · {format_signed_int(@diff.stats.token_delta)} est. {if abs(@diff.stats.token_delta) ==
+                                                                        1,
+                do: "token",
+                else: "tokens"} ({Format.int(@diff.stats.original_tokens_est)} → {Format.int(
+                @diff.stats.revised_tokens_est
+              )})
             </span>
           </p>
         </div>
@@ -464,8 +522,11 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
       </div>
 
       <p :if={@diff.truncated?} class="project-note">
-        Showing first {length(@diff.unified_lines)} of {@diff.total_diff_lines} lines. Download the
-        verified package for the full files.
+        Showing first {Format.int(length(@diff.unified_lines))} of {Format.plural(
+          @diff.total_diff_lines,
+          "line",
+          "lines"
+        )}. Download the verified package for the full files.
       </p>
     </section>
     """
@@ -479,6 +540,8 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   attr :cases, :list, required: true
   attr :intake_cases, :map, default: %{}
   attr :filter, :string, default: "all"
+  attr :page, :integer, default: 1
+  attr :page_size, :integer, default: @cases_page_size
   attr :selected_case, :string, default: nil
 
   def case_flip_matrix(assigns) do
@@ -546,11 +609,15 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
         _ -> enriched
       end
 
+    pagination = Format.paginate(filtered, assigns.page, assigns.page_size)
+
     assigns =
       assign(assigns,
         counts: counts,
         filter: filter,
-        filtered: filtered
+        filtered: filtered,
+        pagination: pagination,
+        tags_visible_limit: @tags_visible_limit
       )
 
     ~H"""
@@ -584,7 +651,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
             phx-value-filter={key}
             aria-pressed={to_string(@filter == key)}
           >
-            {label} <span class="skill-filter-btn__count">{count}</span>
+            {label} <span class="skill-filter-btn__count">{Format.int(count)}</span>
           </button>
         </div>
       </div>
@@ -601,17 +668,15 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
             </tr>
           </thead>
           <tbody>
-            <tr :if={@filtered == []}>
+            <tr :if={@pagination.items == []}>
               <td colspan="5" class="project-note">No cases match this filter.</td>
             </tr>
-            <%= for item <- @filtered do %>
+            <%= for item <- @pagination.items do %>
               <tr
                 data-change={item.change}
                 class={["skill-case-row", @selected_case == item.id && "is-selected"]}
-                phx-click="toggle_case"
-                phx-value-case={item.id}
               >
-                <th scope="row">
+                <th scope="row" phx-click="toggle_case" phx-value-case={item.id}>
                   <button
                     type="button"
                     class="skill-case-trigger"
@@ -620,19 +685,19 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
                     <span class="skill-case-chevron" aria-hidden="true">
                       {if @selected_case == item.id, do: "▾", else: "▸"}
                     </span>
-                    <bdi>{item.id}</bdi>
+                    <bdi title={item.id}>{item.id}</bdi>
                   </button>
                 </th>
-                <td>
+                <td class="project-table__num" phx-click="toggle_case" phx-value-case={item.id}>
                   <span class="skill-dots" aria-hidden="true">
                     <span
                       :for={idx <- 1..min(item.repeats, 10)}
                       class={["skill-dot", idx <= item.original_solved && "is-solved"]}
                     />
                   </span>
-                  <span>{item.original_solved} of {item.repeats}</span>
+                  <span>{Format.int(item.original_solved)} of {Format.int(item.repeats)}</span>
                 </td>
-                <td>
+                <td class="project-table__num" phx-click="toggle_case" phx-value-case={item.id}>
                   <span class="skill-dots" aria-hidden="true">
                     <span
                       :for={idx <- 1..min(item.repeats, 10)}
@@ -642,12 +707,24 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
                       ]}
                     />
                   </span>
-                  <span>{item.selected_solved} of {item.repeats}</span>
+                  <span>{Format.int(item.selected_solved)} of {Format.int(item.repeats)}</span>
                 </td>
-                <td>{change_text(item.change, item.selected_solved - item.original_solved)}</td>
+                <td class="project-table__num" phx-click="toggle_case" phx-value-case={item.id}>
+                  {change_text(item.change, item.selected_solved - item.original_solved)}
+                </td>
                 <td>
                   <span :if={item.tags == []} class="project-note">—</span>
-                  <span :for={tag <- item.tags} class="skill-tag">{tag}</span>
+                  <% visible_tags = Enum.take(item.tags, @tags_visible_limit) %>
+                  <% extra_tags = Enum.drop(item.tags, @tags_visible_limit) %>
+                  <div :if={item.tags != []} class="skill-tags">
+                    <span :for={tag <- visible_tags} class="skill-tag" title={tag}>{tag}</span>
+                    <details :if={extra_tags != []} class="skill-tags__more">
+                      <summary>+{Format.int(length(extra_tags))}</summary>
+                      <div class="skill-tags__more-list">
+                        <span :for={tag <- extra_tags} class="skill-tag" title={tag}>{tag}</span>
+                      </div>
+                    </details>
+                  </div>
                 </td>
               </tr>
 
@@ -696,6 +773,12 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
           </tbody>
         </table>
       </div>
+      <CoreComponents.pager
+        id={"#{@id}-pager"}
+        pagination={@pagination}
+        event="cases_page"
+        noun="cases"
+      />
     </section>
     """
   end
@@ -836,19 +919,19 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   end
 
   defp format_rate(rate, _score) when is_number(rate) do
-    pct = if rate <= 1.0, do: rate * 100.0, else: rate * 1.0
-    "#{Float.round(pct, 1)}%"
+    raw_pct = if rate <= 1.0, do: rate * 100.0, else: rate * 1.0
+    "#{Format.fixed(Format.clamp_pct(raw_pct), 1)}%"
   end
 
-  defp format_rate(_rate, score) when is_number(score), do: "#{score}"
+  defp format_rate(_rate, score) when is_number(score), do: Format.number(score, 3)
   defp format_rate(_, _), do: "—"
 
   defp format_pp_delta(delta) when is_number(delta) do
     pp = Float.round(delta * 100.0, 1)
 
     cond do
-      pp > 0 -> "(+#{pp} pp)"
-      pp < 0 -> "(−#{abs(pp)} pp)"
+      pp > 0 -> "(+#{Format.fixed(pp, 1)} pp)"
+      pp < 0 -> "(−#{Format.fixed(abs(pp), 1)} pp)"
       true -> "(0.0 pp)"
     end
   end
@@ -857,29 +940,27 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
     rounded = Float.round(val * 1.0, 1)
 
     cond do
-      rounded > 0 -> "+#{rounded} pp"
-      rounded < 0 -> "−#{abs(rounded)} pp"
+      rounded > 0 -> "+#{Format.fixed(rounded, 1)} pp"
+      rounded < 0 -> "−#{Format.fixed(abs(rounded), 1)} pp"
       true -> "0.0 pp"
     end
   end
 
   defp format_signed_pp(_), do: "—"
 
-  defp format_signed_int(n) when is_integer(n) and n > 0, do: "+#{n}"
-  defp format_signed_int(n) when is_integer(n) and n < 0, do: "−#{abs(n)}"
+  defp format_signed_int(n) when is_integer(n) and n > 0, do: "+#{Format.int(n)}"
+  defp format_signed_int(n) when is_integer(n) and n < 0, do: "−#{Format.int(abs(n))}"
   defp format_signed_int(0), do: "0"
 
-  defp format_rounds(a, m, _completed) when is_integer(a) and is_integer(m), do: "#{a} of #{m}"
-  defp format_rounds(_a, _m, completed) when is_integer(completed) and completed > 0, do: "#{completed} measured"
+  defp format_rounds(a, m, _completed) when is_integer(a) and is_integer(m),
+    do: "#{Format.int(a)} of #{Format.int(m)}"
+
+  defp format_rounds(_a, _m, completed) when is_integer(completed) and completed > 0,
+    do: "#{Format.int(completed)} measured"
+
   defp format_rounds(_, _, _), do: "—"
 
-  defp format_elapsed(sec) when is_number(sec) and sec >= 60 do
-    total = trunc(sec)
-    "#{div(total, 60)}m #{rem(total, 60)}s"
-  end
-
-  defp format_elapsed(sec) when is_number(sec) and sec >= 0, do: "#{trunc(sec)}s"
-  defp format_elapsed(_), do: "—"
+  defp format_elapsed(sec), do: Format.duration_elapsed(sec)
 
   defp round_outcome(%{"kept" => true}), do: "Kept (new best)"
   defp round_outcome(%{"status" => status}) when is_binary(status) and status != "", do: String.replace(status, "_", " ") |> String.capitalize()
@@ -910,9 +991,10 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
 
   defp format_case_count(n, %{"working" => w, "choosing" => c, "final" => f})
        when is_integer(n),
-       do: "#{n} total (#{w} / #{c} / #{f})"
+       do:
+         "#{Format.int(n)} total (#{Format.int(w)} / #{Format.int(c)} / #{Format.int(f)})"
 
-  defp format_case_count(n, _) when is_integer(n), do: "#{n} total"
+  defp format_case_count(n, _) when is_integer(n), do: "#{Format.int(n)} total"
 
   defp split_percentages(%{"working" => w, "choosing" => c, "final" => f})
        when is_integer(w) and is_integer(c) and is_integer(f) and w + c + f > 0 do
@@ -934,7 +1016,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   defp case_change(orig, sel) when sel < orig, do: :worse
   defp case_change(_, _), do: :same
 
-  defp change_text(:better, diff), do: "Better (+#{diff})"
-  defp change_text(:worse, diff), do: "Worse (−#{abs(diff)})"
+  defp change_text(:better, diff), do: "Better (+#{Format.int(diff)})"
+  defp change_text(:worse, diff), do: "Worse (−#{Format.int(abs(diff))})"
   defp change_text(:same, _), do: "Same"
 end

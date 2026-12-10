@@ -141,7 +141,7 @@
             href={PostAddress.path(report)}
             title={moment(report.inserted_at)}
           >
-            {RegentFormat.relative_time(report.inserted_at, DateTime.utc_now())}
+            {RegentsWeb.Patchbay.Format.format_timestamp(report.inserted_at)}
           </a>
         </div>
         <.bounded_text :if={report.note} value={report.note} />
@@ -159,7 +159,7 @@
     >
       <Regent.Primitives.disclosure
         id={"version-#{version.id}"}
-        summary={"#{String.slice(version.contract_sha256, 0, 8)} · First seen #{RegentFormat.relative_time(version.first_seen_at, DateTime.utc_now())}"}
+        summary={"#{String.slice(version.contract_sha256, 0, 8)} · First seen #{RegentsWeb.Patchbay.Format.format_timestamp(version.first_seen_at)}"}
       >
         <div class="pb-version-head">
           <h3>
@@ -167,9 +167,8 @@
           </h3>
           <div class="pb-version-marks">
             <span :if={version.id == @current_tool.id} class="pb-chip is-current">Newest recorded</span>
-            <span class="patchbay-generation">First seen {RegentFormat.relative_time(
-              version.first_seen_at,
-              DateTime.utc_now()
+            <span class="patchbay-generation">First seen {RegentsWeb.Patchbay.Format.format_timestamp(
+              version.first_seen_at
             )}</span>
           </div>
         </div>

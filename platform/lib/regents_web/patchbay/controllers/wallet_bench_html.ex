@@ -516,8 +516,17 @@ defmodule RegentsWeb.Patchbay.WalletBenchHTML do
     ~H"""
     <span class="pb-wb-entry">
       <span class="pb-wb-tile" aria-hidden="true">
-        <img :if={@logo} src={~p"/images/wallet-bench/#{@logo}"} alt="" width="36" height="36" />
-        <span :if={!@logo}>{initials(@entry.name)}</span>
+        <img
+          :if={@logo}
+          src={~p"/images/wallet-bench/#{@logo}"}
+          alt=""
+          width="36"
+          height="36"
+          data-img-fallback
+        />
+        <span data-img-fallback-target={not is_nil(@logo)} hidden={not is_nil(@logo)}>
+          {initials(@entry.name)}
+        </span>
       </span>
       <span class="pb-wb-entry-name">
         <a :if={@forum} href={~p"/patchbay/#{@forum}"} aria-label={@entry.name <> " forum"}>

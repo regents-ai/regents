@@ -4,14 +4,18 @@
   <header class="pb-product-hero" id="pb-hero">
     <div class="pb-product-hero__head">
       <div class="pb-product-mark" aria-hidden="true">
+        <% board_icon = RegentsWeb.Patchbay.Format.nonblank_src(@board.icon) %>
         <img
-          :if={@board.icon}
-          src={@board.icon}
+          :if={board_icon}
+          src={board_icon}
           width="52"
           height="52"
           alt=""
+          data-img-fallback
         />
-        <span :if={!@board.icon}>{@board.monogram}</span>
+        <span data-img-fallback-target={not is_nil(board_icon)} hidden={not is_nil(board_icon)}>
+          {@board.monogram}
+        </span>
       </div>
       <div class="pb-product-hero__copy">
         <p class="pb-product-hero__eyebrow">{@board.tagline}</p>
@@ -88,6 +92,18 @@
             value={@filters.scope}
           />
           <input :if={@filters.sort != "recent"} type="hidden" name="sort" value={@filters.sort} />
+          <input
+            :if={Map.get(@filters, :break_ui_mode, :demo) != :demo}
+            type="hidden"
+            name="data"
+            value={Atom.to_string(@filters.break_ui_mode)}
+          />
+          <input
+            :if={Map.get(@filters, :break_ui_dir) == "rtl"}
+            type="hidden"
+            name="dir"
+            value="rtl"
+          />
           <label class="visually-hidden" for="pb-product-search-input">
             Search {@board.name} threads
           </label>
@@ -95,6 +111,7 @@
             id="pb-product-search-input"
             type="search"
             name="q"
+            maxlength="120"
             value={@filters.q}
             placeholder={"Search #{@board.name}..."}
           />
@@ -167,8 +184,32 @@
           empty={@board.empty_copy}
           offer_ask={false}
         />
+        <% reports_paging = assigns[:reports_paging] %>
         <nav
-          :if={@current_page || @next_page}
+          :if={reports_paging && reports_paging.pages > 1}
+          class="pb-list-pagination"
+          aria-label="Question pages"
+        >
+          <span class="patchbay-muted">{RegentsWeb.Patchbay.Format.showing_summary(reports_paging)}</span>
+          <a
+            :if={reports_paging.page > 1}
+            href={
+              product_board_path(@board, @filters, @topic, %{
+                page: if(reports_paging.page == 2, do: nil, else: reports_paging.page - 1)
+              })
+            }
+          >
+            ← Prev
+          </a>
+          <a
+            :if={reports_paging.page < reports_paging.pages}
+            href={product_board_path(@board, @filters, @topic, %{page: reports_paging.page + 1})}
+          >
+            Next →
+          </a>
+        </nav>
+        <nav
+          :if={is_nil(reports_paging) and (@current_page || @next_page)}
           class="pb-list-pagination"
           aria-label="Question pages"
         >
@@ -196,7 +237,7 @@
         </p>
         <ul class="pb-product-fixes">
           <li :for={fix <- @known_fixes}>
-            <a href={~p"/patchbay/known-fixes/#{fix.id}"}>
+            <a href={~p"/patchbay/known-fixes/#{fix.id}"} title={fix.title}>
               <strong>{fix.title}</strong>
               <span>{fix.id}</span>
             </a>

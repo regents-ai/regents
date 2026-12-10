@@ -26,6 +26,7 @@ defmodule RegentsWeb.Techtree.ResultAssessment do
   alias Regents.Techtree.Network.Assessment
   alias Regents.Techtree.Network.Assessment.SkillChange
   alias Regents.Techtree.Network.Verdict
+  alias RegentsWeb.Techtree.Format
 
   @type outcome :: :better | :worse | :same
 
@@ -79,14 +80,14 @@ defmodule RegentsWeb.Techtree.ResultAssessment do
 
   defp reason(:too_close_to_call, %Assessment{reason: :cleared_rule, wins: wins, losses: losses})
        when wins <= losses do
-    "With the Skill, the agent scored higher overall, but #{wins} #{tasks_word(wins)} " <>
-      "got better and #{losses} got worse."
+    "With the Skill, the agent scored higher overall, but #{Format.int(wins)} #{tasks_word(wins)} " <>
+      "got better and #{Format.int(losses)} got worse."
   end
 
   defp reason(:too_close_to_call, %Assessment{reason: :fell_past_rule, wins: wins, losses: losses})
        when losses <= wins do
-    "With the Skill, the agent scored lower overall, but #{wins} #{tasks_word(wins)} " <>
-      "got better and #{losses} got worse."
+    "With the Skill, the agent scored lower overall, but #{Format.int(wins)} #{tasks_word(wins)} " <>
+      "got better and #{Format.int(losses)} got worse."
   end
 
   defp reason(:too_close_to_call, %Assessment{reason: reason} = assessment)
@@ -116,7 +117,7 @@ defmodule RegentsWeb.Techtree.ResultAssessment do
   end
 
   defp moved_words(%Assessment{wins: wins, losses: losses}) do
-    "only #{wins} #{tasks_word(wins)} got better and #{losses} got worse"
+    "only #{Format.int(wins)} #{tasks_word(wins)} got better and #{Format.int(losses)} got worse"
   end
 
   defp tasks_word(1), do: "task"
@@ -127,7 +128,7 @@ defmodule RegentsWeb.Techtree.ResultAssessment do
   """
   @spec runs_words(pos_integer()) :: String.t()
   def runs_words(1), do: "1 run"
-  def runs_words(runs), do: "#{runs} runs"
+  def runs_words(runs), do: "#{Format.int(runs)} runs"
 
   @doc """
   The change in the mean score, as a signed number on the score's own scale.

@@ -27,6 +27,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
   alias Regents.Patchbay.Incidents
   alias RegentsWeb.Patchbay.BreakUiFixtures
   alias RegentsWeb.Patchbay.BusyPage
+  alias RegentsWeb.Patchbay.Format
   alias RegentsWeb.Patchbay.Forum.Board
   alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Patchbay.Forum.BoardHTML
@@ -72,6 +73,13 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
 
     if break_ui_mode != :demo and get_format(conn) == "html" do
       fx = BreakUiFixtures.product_board_assigns(break_ui_mode, board)
+      reports_paging = Format.paginate_list(fx.reports, params["page"], 25)
+
+      filters =
+        filters
+        |> Map.put(:break_ui_mode, break_ui_mode)
+        |> Map.put(:break_ui_dir, if(BreakUi.rtl?(conn), do: "rtl", else: nil))
+
       prefilled = Hero.prefilled(params)
 
       draft_params = %{
@@ -109,13 +117,14 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
         boards: ProductBoards.all(),
         topic: topic,
         filters: filters,
-        reports: fx.reports,
-        next_page: fx.next_page,
+        reports: reports_paging.items,
+        reports_paging: reports_paging,
+        next_page: nil,
         current_page: params["after"],
         post_count: fx.post_count,
         ask_draft: Hero.draft(draft_params),
         ask_open: Hero.requested?(params),
-        known_fixes: fx.known_fixes,
+        known_fixes: Enum.take(fx.known_fixes, 10),
         ask: ask
       )
     else
@@ -247,15 +256,21 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
 
     if break_ui_mode != :demo and get_format(conn) == "html" do
       fx = BreakUiFixtures.forum_home_assigns(break_ui_mode, filters)
-      filters = Map.put(filters, :break_ui_mode, break_ui_mode)
+      reports_paging = Format.paginate_list(fx.reports, params["page"], 25)
+
+      filters =
+        filters
+        |> Map.put(:break_ui_mode, break_ui_mode)
+        |> Map.put(:break_ui_dir, if(BreakUi.rtl?(conn), do: "rtl", else: nil))
 
       conn
       |> put_status(:ok)
       |> page(home_page_key(conn.private[:home_page]))
       |> render(:home,
         filters: filters,
-        reports: fx.reports,
-        next_page: fx.next_page,
+        reports: reports_paging.items,
+        reports_paging: reports_paging,
+        next_page: nil,
         current_page: params["after"],
         matches: fx.matches,
         post_count: fx.post_count,
@@ -823,13 +838,20 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
       error = presence(params["error"])
       ask = ask_call(domain, Origin.inner_page(params["page"]), goal, error)
       fx = BreakUiFixtures.site_page_assigns(break_ui_mode, domain)
+      posts_paging = Format.paginate_list(fx.posts, params["page"], 25)
+
+      preserved_params =
+        [{"data", Atom.to_string(break_ui_mode)}] ++
+          if(BreakUi.rtl?(conn), do: [{"dir", "rtl"}], else: [])
 
       conn
       |> merge_assigns(Layouts.frame(conn, []))
       |> render(:site, %{
         site: fx.site,
-        posts: fx.posts,
-        next_posts: fx.next_posts,
+        posts: posts_paging.items,
+        posts_paging: posts_paging,
+        preserved_params: preserved_params,
+        next_posts: nil,
         page_title: fx.page_title,
         page_description:
           "#{fx.page_title}: what agents asked about its tools, the fixes that worked, and the tools an agent can use there.",

@@ -25,7 +25,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Story do
   alias Regents.Techtree.Projects
   alias Regents.Techtree.Train.Comparisons
   alias RegentsWeb.Endpoint
-  alias RegentsWeb.Techtree.{ResultAssessment, ResultNames, Services, TrainCopy}
+  alias RegentsWeb.Techtree.{Format, ResultAssessment, ResultNames, Services, TrainCopy}
 
   @card_version "v1"
   @project_token_salt "techtree_project_share_card_v1"
@@ -146,7 +146,12 @@ defmodule RegentsWeb.Techtree.ShareCard.Story do
       title = clean_text(exp.title)
 
       subtitle =
-        compact_subtitle([short_model(exp.model), "#{format_int(exp.held_out_trials)} trials"])
+        compact_subtitle([short_model(exp.model), Format.plural(exp.held_out_trials, "trial", "trials")])
+
+      period =
+        if Format.valid_timestamp?(exp.date),
+          do: "#{exp.campaign} · #{Format.format_date(exp.date, format: "%b %Y")}",
+          else: exp.campaign
 
       {:ok,
        %{
@@ -156,7 +161,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Story do
          verdict: exp.verdict,
          verdict_label: String.upcase(exp.verdict_label),
          eyebrow: "UPLIFT FACTORY · #{String.upcase(lanes)}",
-         period: "#{exp.campaign} · #{Calendar.strftime(exp.date, "%b %Y")}",
+         period: period,
          title: title,
          subtitle: subtitle,
          chart_kind: :bars,
@@ -217,13 +222,13 @@ defmodule RegentsWeb.Techtree.ShareCard.Story do
          verdict: :improved,
          verdict_label: String.upcase(verdict_label),
          eyebrow: "PUBLISHED CLIMB RESULT",
-         period: Calendar.strftime(entry.accepted_at, "%b %-d, %Y"),
+         period: Format.format_date(entry.accepted_at, format: "%b %-d, %Y"),
          title: campaign,
          subtitle:
            compact_subtitle([
              "#{entry.subject_harness} #{entry.subject_harness_version}",
              entry.subject_model,
-             "#{entry.task_count} tasks"
+             Format.plural(entry.task_count, "task", "tasks")
            ]),
          chart_kind: :result_tasks,
          arms: [],
@@ -256,7 +261,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Story do
          post_text:
            "#{campaign} on Techtree: #{verdict_label} (#{delta_text} mean · #{assessment.wins} better / #{assessment.ties} same / #{assessment.losses} worse). #{share_url}",
          alt:
-           "Techtree published Result for #{campaign}: #{verdict_label}, #{delta_text} mean across #{entry.task_count} tasks.",
+           "Techtree published Result for #{campaign}: #{verdict_label}, #{delta_text} mean across #{Format.plural(entry.task_count, "task", "tasks")}.",
          raw_result_entry: entry,
          private_link?: false
        }}
@@ -299,7 +304,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Story do
       subtitle =
         compact_subtitle([
           comp.agent.model,
-          "#{comp.split.final} final cases × #{comp.repeats}"
+          "#{Format.plural(comp.split.final, "final case", "final cases")} × #{Format.int(comp.repeats)}"
         ])
 
       {:ok,
@@ -310,7 +315,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Story do
          verdict: :improved,
          verdict_label: String.upcase(TrainCopy.verdict_name(comp)),
          eyebrow: "SKILL COMPARISON · HELD-OUT TEST",
-         period: Calendar.strftime(comp.date, "%b %-d, %Y"),
+         period: Format.format_date(comp.date, format: "%b %-d, %Y"),
          title: title,
          subtitle: subtitle,
          chart_kind: :bars,
@@ -384,7 +389,11 @@ defmodule RegentsWeb.Techtree.ShareCard.Story do
          verdict: project.verdict,
          verdict_label: String.upcase(verdict_label),
          eyebrow: "TECHTREE UPLIFT · #{String.upcase(line_name)}",
-         period: "Delivered #{Calendar.strftime(project.delivered_at, "%b %-d, %Y")}",
+         period:
+           if(Format.valid_timestamp?(project.delivered_at),
+             do: "Delivered #{Format.format_date(project.delivered_at, format: "%b %-d, %Y")}",
+             else: "Delivered"
+           ),
          title: title,
          subtitle: compact_subtitle([line_name, "SHA-256 #{short_sha}"]),
          chart_kind: chart_kind,

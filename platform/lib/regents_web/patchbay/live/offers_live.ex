@@ -27,10 +27,12 @@ defmodule RegentsWeb.Patchbay.OffersLive do
   alias Regents.Patchbay.Offers
   alias Regents.Patchbay.Offers.{Board, Campaign, Publisher, Source}
   alias RegentsWeb.Patchbay.BreakUiFixtures
+  alias RegentsWeb.Patchbay.Format
   alias RegentsWeb.Patchbay.OffersLive.{Buy, Claim, Sandbox, Words}
   alias RegentsWeb.Showcase.BreakUi
 
   @tick_ms 60_000
+  @page_size 25
   @kinds Regents.Patchbay.Forum.Types.EntityType.values()
   @thread_kinds Regents.Patchbay.Forum.Types.ThreadKind.values()
   @safety_messages [
@@ -64,6 +66,8 @@ defmodule RegentsWeb.Patchbay.OffersLive do
          open?: Publisher.open?(),
          chosen: nil,
          written: nil,
+         sites_page: 1,
+         campaigns_page: 1,
          now: DateTime.utc_now(),
          break_ui_mode: :demo
        )
@@ -83,6 +87,8 @@ defmodule RegentsWeb.Patchbay.OffersLive do
          own: [],
          sites: [],
          campaigns: [],
+         sites_page: 1,
+         campaigns_page: 1,
          campaign_form: nil,
          written: nil,
          break_ui_mode: :demo
@@ -101,7 +107,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
         {:noreply,
          socket
          |> assign(fx)
-         |> assign(break_ui_mode: break_ui_mode)
+         |> assign(break_ui_mode: break_ui_mode, sites_page: 1, campaigns_page: 1)
          |> choose(params)}
 
       socket.assigns[:break_ui_mode] != :demo ->
@@ -223,6 +229,16 @@ defmodule RegentsWeb.Patchbay.OffersLive do
       {:error, form} ->
         {:noreply, assign(socket, campaign_form: form)}
     end
+  end
+
+  def handle_event("paginate_sites", %{"page" => raw_page}, socket) do
+    paging = Format.paginate_list(socket.assigns.sites, raw_page, @page_size)
+    {:noreply, assign(socket, sites_page: paging.page)}
+  end
+
+  def handle_event("paginate_campaigns", %{"page" => raw_page}, socket) do
+    paging = Format.paginate_list(socket.assigns.campaigns, raw_page, @page_size)
+    {:noreply, assign(socket, campaigns_page: paging.page)}
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
@@ -350,6 +366,16 @@ defmodule RegentsWeb.Patchbay.OffersLive do
   end
 
   def render(assigns) do
+    sites_paging = Format.paginate_list(assigns.sites, assigns[:sites_page] || 1, @page_size)
+
+    campaigns_paging =
+      Format.paginate_list(assigns.campaigns, assigns[:campaigns_page] || 1, @page_size)
+
+    assigns =
+      assigns
+      |> assign(:sites_paging, sites_paging)
+      |> assign(:campaigns_paging, campaigns_paging)
+
     ~H"""
     <main id="offers-page" class="patchbay-shell pb-offers">
       <.offers_header enabled?={true} open?={@open?} />
@@ -416,11 +442,12 @@ defmodule RegentsWeb.Patchbay.OffersLive do
           aria-labelledby="offers-sites-title"
         >
           <h3 id="offers-sites-title" class="pb-placement-group-title">
-            Sites <span class="pb-placement-count">{format_int(length(@sites))}</span>
+            {Format.noun(length(@sites), "Site", "Sites")}
+            <span class="pb-placement-count">{format_int(length(@sites))}</span>
           </h3>
           <div class="pb-placement-rows">
             <details
-              :for={%{placement: placement, slots: slots} <- @sites}
+              :for={%{placement: placement, slots: slots} <- @sites_paging.items}
               :key={placement.placement_id}
               id={"placement-#{placement.placement_id}"}
               class="pb-placement pb-placement-row"
@@ -428,7 +455,9 @@ defmodule RegentsWeb.Patchbay.OffersLive do
               phx-mounted={JS.ignore_attributes(["open"])}
             >
               <summary class="pb-placement-summary">
-                <span class="pb-placement-name">{Source.label(placement.source_origin)}</span>
+                <span class="pb-placement-name" title={Source.label(placement.source_origin)}>
+                  {Source.label(placement.source_origin)}
+                </span>
                 <span class="pb-placement-facts">
                   <span>
                     {format_int(Enum.count(slots, & &1.lease))} of {format_int(placement.capacity)} taken
@@ -463,6 +492,37 @@ defmodule RegentsWeb.Patchbay.OffersLive do
               />
             </details>
           </div>
+          <nav
+            :if={@sites_paging.pages > 1}
+            class="pb-offers-pager"
+            aria-label="Site placements pagination"
+          >
+            <span class="pb-offers-pager__meta">
+              {Format.showing_summary(@sites_paging)} · Page {format_int(@sites_paging.page)} of {format_int(
+                @sites_paging.pages
+              )}
+            </span>
+            <div class="pb-offers-pager__actions">
+              <button
+                type="button"
+                class="rg-button rg-button--secondary"
+                phx-click="paginate_sites"
+                phx-value-page={@sites_paging.page - 1}
+                disabled={@sites_paging.page <= 1}
+              >
+                <span class="rg-button__label">← Prev</span>
+              </button>
+              <button
+                type="button"
+                class="rg-button rg-button--secondary"
+                phx-click="paginate_sites"
+                phx-value-page={@sites_paging.page + 1}
+                disabled={@sites_paging.page >= @sites_paging.pages}
+              >
+                <span class="rg-button__label">Next →</span>
+              </button>
+            </div>
+          </nav>
         </section>
       </section>
 
@@ -497,9 +557,9 @@ defmodule RegentsWeb.Patchbay.OffersLive do
         </Regent.Account.signed_out>
 
         <div :if={@current_profile} class="pb-campaigns">
-          <ol :if={@campaigns != []} class="pb-campaign-list">
+          <ol :if={@campaigns_paging.total > 0} class="pb-campaign-list">
             <li
-              :for={campaign <- @campaigns}
+              :for={campaign <- @campaigns_paging.items}
               id={"campaign-#{campaign.id}"}
               class="pb-campaign"
               data-new={@written == campaign.id}
@@ -514,12 +574,20 @@ defmodule RegentsWeb.Patchbay.OffersLive do
                 <a
                   class="pb-campaign-title"
                   href={campaign.link}
+                  title={campaign.title}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
                 >
                   {campaign.title}
                 </a>
-                <p class="pb-campaign-body">{campaign.body}</p>
+                <p class="pb-campaign-body" title={campaign.body}>{campaign.body}</p>
+                <details
+                  :if={is_binary(campaign.body) and String.length(campaign.body) > 180}
+                  class="pb-slot-more"
+                >
+                  <summary>Read full text</summary>
+                  <p>{campaign.body}</p>
+                </details>
               </div>
               <dl class="pb-campaign-facts">
                 <div>
@@ -555,6 +623,37 @@ defmodule RegentsWeb.Patchbay.OffersLive do
               </ul>
             </li>
           </ol>
+          <nav
+            :if={@campaigns_paging.pages > 1}
+            class="pb-offers-pager"
+            aria-label="Campaigns pagination"
+          >
+            <span class="pb-offers-pager__meta">
+              {Format.showing_summary(@campaigns_paging)} · Page {format_int(@campaigns_paging.page)} of {format_int(
+                @campaigns_paging.pages
+              )}
+            </span>
+            <div class="pb-offers-pager__actions">
+              <button
+                type="button"
+                class="rg-button rg-button--secondary"
+                phx-click="paginate_campaigns"
+                phx-value-page={@campaigns_paging.page - 1}
+                disabled={@campaigns_paging.page <= 1}
+              >
+                <span class="rg-button__label">← Prev</span>
+              </button>
+              <button
+                type="button"
+                class="rg-button rg-button--secondary"
+                phx-click="paginate_campaigns"
+                phx-value-page={@campaigns_paging.page + 1}
+                disabled={@campaigns_paging.page >= @campaigns_paging.pages}
+              >
+                <span class="rg-button__label">Next →</span>
+              </button>
+            </div>
+          </nav>
           <Primitives.empty_state
             :if={@campaigns == []}
             id="offers-no-campaigns"
@@ -621,12 +720,20 @@ defmodule RegentsWeb.Patchbay.OffersLive do
               <a
                 class="pb-slot-title"
                 href={slot.offer.link}
+                title={slot.offer.title}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
               >
                 {slot.offer.title}
               </a>
-              <p class="pb-slot-body">{slot.offer.body}</p>
+              <p class="pb-slot-body" title={slot.offer.body}>{slot.offer.body}</p>
+              <details
+                :if={is_binary(slot.offer.body) and String.length(slot.offer.body) > 180}
+                class="pb-slot-more"
+              >
+                <summary>Read more</summary>
+                <p>{slot.offer.body}</p>
+              </details>
             <% slot.lease -> %>
               <p class="pb-slot-title">Not shown</p>
             <% true -> %>
@@ -824,6 +931,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
           type="text"
           name={@form[:sites].name}
           value={sites_text(@form[:sites].value)}
+          maxlength="500"
           placeholder="stripe.com, openai.com"
           autocomplete="off"
         />
@@ -872,6 +980,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
             type="text"
             name={@form[:tags].name}
             value={listed_text(@form[:tags].value)}
+            maxlength="200"
             placeholder="payments, auth"
             autocomplete="off"
           />
@@ -913,6 +1022,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
             id="campaign-excluded"
             name={@form[:excluded_wallets].name}
             rows="2"
+            maxlength="5000"
             placeholder="0x…"
           >{listed_text(@form[:excluded_wallets].value)}</textarea>
         </Primitives.field>

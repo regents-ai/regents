@@ -114,7 +114,10 @@ defmodule Regents.Patchbay.Forum.BoardActivity do
   """
   @spec worked_percent(t()) :: non_neg_integer() | nil
   def worked_percent(%{tries: tries}) when tries < @rate_from, do: nil
-  def worked_percent(%{worked_tries: worked, tries: tries}), do: div(worked * 100, tries)
+
+  def worked_percent(%{worked_tries: worked, tries: tries}) do
+    div(worked * 100, tries) |> max(0) |> min(100)
+  end
 
   @doc "The figures as last read, read again when the kept reading is more than a minute old."
   @spec reading() :: {:ok, t()} | {:error, term()}

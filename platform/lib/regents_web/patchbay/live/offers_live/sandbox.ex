@@ -188,6 +188,7 @@ defmodule RegentsWeb.Patchbay.OffersLive.Sandbox do
             width="640"
             height="320"
             loading="lazy"
+            data-img-fallback
           />
           <span class="pb-sample-caption">
             <span><strong>{sample.name}</strong><small>{sample.site}</small></span>
@@ -374,6 +375,7 @@ defmodule RegentsWeb.Patchbay.OffersLive.Sandbox do
                   aria-describedby={input.described_by}
                   name="sandbox[sites]"
                   value={@sandbox.params["sites"]}
+                  maxlength="500"
                   placeholder="stripe.com, openai.com"
                 />
               </Primitives.field>
@@ -405,6 +407,7 @@ defmodule RegentsWeb.Patchbay.OffersLive.Sandbox do
                   aria-describedby={input.described_by}
                   name="sandbox[tags]"
                   value={@sandbox.params["tags"]}
+                  maxlength="200"
                   placeholder="payments, search"
                 />
               </Primitives.field>

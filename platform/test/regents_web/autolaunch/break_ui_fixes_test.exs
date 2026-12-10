@@ -2,10 +2,11 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixesTest do
   use ExUnit.Case, async: true
 
   import Phoenix.Component, only: [sigil_H: 2]
+  import Phoenix.LiveViewTest, only: [render_component: 2]
 
   alias Regents.Autolaunch.Auction
   alias RegentsWeb.Autolaunch.Components.{AuctionNext, AutolaunchHelpers, CreateForm, MarketCard, PriceChart}
-  alias RegentsWeb.Autolaunch.PublicDocuments
+  alias RegentsWeb.Autolaunch.{CoveredCallsLive, ExposureFormat, ExposureLive, PublicDocuments, RegentLive, StockLive}
 
   defp render_html(rendered) do
     rendered
@@ -183,6 +184,150 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixesTest do
       {:safe, html} = PublicDocuments.html(md)
       assert html =~ ~s(<span aria-hidden="true">Tool</span>)
       assert html =~ ~s(<span aria-hidden="true">Scope</span>)
+    end
+  end
+
+  describe "Phase 6 break-ui math, formatting, timestamp, and identifier regressions" do
+    test "ExposureFormat formats negative cents/USD cleanly and guards epoch timestamps" do
+      assert ExposureFormat.cents(-4_250) == "-$42.50"
+      assert ExposureFormat.cents(-5) == "-$0.05"
+      assert ExposureFormat.cents(0) == "$0.00"
+      assert ExposureFormat.cents(4_250) == "$42.50"
+      refute ExposureFormat.cents(-4_250) =~ "$-"
+
+      assert ExposureFormat.usd(-1_500_000_000_000_000_000) == "-$1.50"
+      assert ExposureFormat.moment(0) == "—"
+      assert ExposureFormat.time(0) == "—"
+    end
+
+    test "AutolaunchHelpers guards sentinel timestamps and rounds IEEE-754 float noise" do
+      refute AutolaunchHelpers.valid_timestamp?(0)
+      refute AutolaunchHelpers.valid_timestamp?(~U[1970-01-01 00:00:00Z])
+      refute AutolaunchHelpers.valid_timestamp?(~D[1970-01-01])
+      assert AutolaunchHelpers.valid_timestamp?(~U[2026-06-15 12:00:00Z])
+      assert AutolaunchHelpers.valid_datetime(0) == nil
+
+      assert AutolaunchHelpers.round_decimal("1423.45000000000004", 2) == "1,423.45"
+      assert AutolaunchHelpers.round_decimal("1.03000000000000004", 2) == "1.03"
+      assert AutolaunchHelpers.round_decimal(0.30000000000000004, 2) == "0.3"
+    end
+
+    test "StockLive handles non-0x Uniswap v4 pool identifiers without FunctionClauseError" do
+      non_0x_pool_id = String.duplicate("ab", 32)
+      evm_addr = "0x1234567890abcdef1234567890abcdef12345678"
+
+      assert StockLive.format_identifier(non_0x_pool_id) == "abababab…ababab"
+      assert StockLive.format_identifier(evm_addr) == "0x1234..5678"
+
+      assigns = %{
+        directory_query: %{},
+        chain: :base,
+        spreads: %{},
+        pools_limit: 25,
+        stock: %{
+          symbol: "NVDAc",
+          name: "NVIDIA Tokenized",
+          status: nil,
+          blocker: nil,
+          tradeable_now: true,
+          trade_url: nil,
+          launch_url: nil,
+          covered_calls_available: false,
+          sibling: nil,
+          token_address: evm_addr,
+          feed_address: evm_addr,
+          company_url: nil,
+          view_url: nil,
+          availability: "available",
+          pools: [
+            %{
+              "kind" => "v4",
+              "venue" => "Uniswap v4",
+              "identifier" => non_0x_pool_id,
+              "manager" => evm_addr,
+              "liquidity_usd" => "12345.67",
+              "observed_at" => "1970-01-01T00:00:00Z",
+              "buy_url" => nil,
+              "historical" => false
+            }
+          ]
+        }
+      }
+
+      html = render_component(&StockLive.render/1, assigns)
+      assert html =~ "abababab…ababab"
+      assert html =~ ~s(title="#{non_0x_pool_id}")
+      assert html =~ "Date not available"
+      refute html =~ "1970-01-01"
+    end
+
+    test "RegentLive clamps staked shares and split bars to 0..100%" do
+      assert RegentLive.format_share_bps(14_200) == "100%"
+      assert RegentLive.format_share_bps(-420) == "0%"
+      assert RegentLive.format_share_bps(4_250) == "42.5%"
+
+      {stakers, treasury} = RegentLive.split_shares(Decimal.new("1.42"))
+      assert Decimal.equal?(stakers, Decimal.new(1))
+      assert Decimal.equal?(treasury, Decimal.new(0))
+      assert RegentLive.share_percent(stakers) == "100%"
+      assert RegentLive.share_percent(treasury) == "0%"
+
+      {stakers_neg, treasury_neg} = RegentLive.split_shares(Decimal.new("-0.42"))
+      assert Decimal.equal?(stakers_neg, Decimal.new(0))
+      assert Decimal.equal?(treasury_neg, Decimal.new(1))
+    end
+
+    test "ExposureLive guards nil and unknown end_reason values" do
+      assert ExposureLive.format_status(%{status: :ended, end_reason: nil}) == "Ended"
+      assert ExposureLive.format_status(%{status: :ended, end_reason: :unexpected}) == "Ended"
+      assert ExposureLive.format_status(%{status: :ended, end_reason: :maturity}) == "Ended: term complete"
+    end
+
+    test "CoveredCallsLive labels future timestamps explicitly and guards epoch 0" do
+      now = 1_760_000_000
+      future = now + 86_400 * 30
+
+      ref_future = CoveredCallsLive.reference_freshness(future, now)
+      assert is_binary(ref_future)
+      assert ref_future =~ "Scheduled"
+      refute ref_future =~ "under 2 hours old"
+
+      price_future = CoveredCallsLive.price_freshness(future, now)
+      assert is_binary(price_future)
+      assert price_future =~ "scheduled for"
+      refute price_future =~ "in the last two hours"
+
+      assert CoveredCallsLive.reference_freshness(0, now) == nil
+      assert CoveredCallsLive.price_freshness(0, now) == nil
+      assert CoveredCallsLive.reference_freshness(now - 3_600, now) == "under 2 hours old"
+    end
+
+    test "CreateForm aligns field_maxlength with backend limits and wires connection image fallbacks" do
+      assert CreateForm.field_maxlength("treasury") == 42
+      assert CreateForm.field_maxlength("name") == 64
+      assert CreateForm.field_maxlength("symbol") == 10
+      assert CreateForm.field_maxlength("description") == 512
+      assert CreateForm.field_maxlength("website") == 256
+      assert CreateForm.field_maxlength("eoa_acknowledgement") == 512
+
+      assigns = %{avatar: "/images/missing-avatar.png"}
+
+      html_with_avatar =
+        render_html(~H"""
+        <CreateForm.connection id="conn-x" label="X" icon={:x} avatar={@avatar} name="Alice" />
+        """)
+
+      assert html_with_avatar =~ ~s(data-img-fallback="monogram")
+      assert html_with_avatar =~ "data-img-fallback-target"
+
+      assigns = %{avatar: "   "}
+
+      html_blank =
+        render_html(~H"""
+        <CreateForm.connection id="conn-x-blank" label="X" icon={:x} avatar={@avatar} name="Alice" />
+        """)
+
+      refute html_blank =~ "<img"
     end
   end
 end

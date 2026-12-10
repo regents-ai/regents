@@ -28,8 +28,8 @@
 .token-swap__gear svg { display: block; width: 22px; height: 22px; }
 .token-swap__popover {
   position: absolute;
-  top: calc(100% + var(--space-1));
-  right: 0;
+  inset-block-start: calc(100% + var(--space-1));
+  inset-inline-end: 0;
   z-index: var(--rg-layer-tip);
   width: min(22rem, 100%);
   transform-origin: top right;
@@ -39,6 +39,7 @@
   background: var(--color-surface-elevated);
   box-shadow: var(--shadow-md);
 }
+:scope[dir="rtl"] .token-swap__popover { transform-origin: top left; }
 .token-swap__popover[hidden] { display: none; }
 .token-swap__slippage { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .token-swap__slippage label { margin: 0; font-size: 1rem; text-transform: none; letter-spacing: normal; }
@@ -65,7 +66,7 @@
   font: inherit;
   font-size: max(1em, var(--field-text-floor));
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: end;
 }
 .token-swap__slippage-field input:focus-visible { outline: none; }
 
@@ -179,7 +180,7 @@
   box-shadow: var(--shadow-sm);
   font-size: 1rem;
 }
-.token-swap__currency:not(:has(img)) { padding-left: .875rem; }
+.token-swap__currency:not(:has(img:not([hidden]))) { padding-inline-start: .875rem; }
 .token-swap__currency img { flex: 0 0 auto; width: 28px; height: 28px; border-radius: var(--radius-full); object-fit: contain; }
 .token-swap__currency > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .token-swap__leg-foot {
@@ -305,8 +306,8 @@ svg.token-swap__review-arrow { width: 20px; height: 20px; color: var(--color-fg-
 
 .token-swap__toast {
   position: fixed;
-  top: calc(var(--shell-top-end) + var(--space-3));
-  right: var(--space-3);
+  inset-block-start: calc(var(--shell-top-end) + var(--space-3));
+  inset-inline-end: var(--space-3);
   z-index: var(--rg-layer-tip);
   transform-origin: top right;
   display: flex;
@@ -314,12 +315,14 @@ svg.token-swap__review-arrow { width: 20px; height: 20px; color: var(--color-fg-
   justify-content: space-between;
   gap: var(--space-3);
   width: min(24rem, calc(100vw - 2 * var(--space-3)));
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3) var(--space-2);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
   background: var(--color-surface-elevated);
   box-shadow: var(--shadow-md);
 }
+:scope[dir="rtl"] .token-swap__toast { transform-origin: top left; }
 .token-swap__toast strong { font-size: 1rem; }
 .token-swap__toast > div > p { margin: .25rem 0 0; color: var(--color-fg-muted); font-size: .9375rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .token-swap__toast > .rg-button { min-width: 44px; min-height: 44px; margin: -.5rem; padding: .5rem; }

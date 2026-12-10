@@ -12,7 +12,7 @@
 /* Pages lay themselves out by the page column's own width (`shell-page`). */
 .shell-main { flex: 1 0 auto; min-width: 0; display: flex; flex-direction: column; container: shell-page / inline-size; }
 .shell-content { min-width: 0; max-width: 100%; flex: 1 0 auto; padding: var(--rg-panel-padding); }
-.shell-skip { position: absolute; top: var(--space-2); left: var(--space-2); z-index: var(--rg-layer-skip); padding: var(--space-2); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-md); color: var(--color-fg); transform: translateY(-180%); }
+.shell-skip { position: absolute; inset-block-start: var(--space-2); inset-inline-start: var(--space-2); z-index: var(--rg-layer-skip); padding: var(--space-2); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-md); color: var(--color-fg); transform: translateY(-180%); }
 .shell-skip:focus { transform: none; }
 /* The footer: its buttons on the first row, then one line of the site's documents,
    the legal pair and the copyright, in muted words that take the full ink and an

@@ -36,12 +36,14 @@ defmodule RegentsWeb.Autolaunch.Components.ShareDialog do
           <h2 id={"#{@id}-title"} class="share-x__title">Share on X</h2>
           {render_slot(@account)}
           <img
+            :if={RegentsWeb.Autolaunch.Components.AutolaunchHelpers.present?(@image)}
             class="share-x__preview"
             src={@image}
             alt="The picture X shows with your post"
             width="1200"
             height="630"
             loading="lazy"
+            data-img-fallback="hide"
           />
           <label for={"#{@id}-message"} class="share-x__label">Your post</label>
           <textarea id={"#{@id}-message"} class="share-x__message" rows="3" data-share-message>{@message}</textarea>

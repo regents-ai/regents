@@ -35,6 +35,12 @@ defmodule Regents.Techtree.Watchdog.Route.Attach do
             message: "That isn't one of your sites."
           )
 
+        {:error, :url_too_long} ->
+          Ash.Changeset.add_error(changeset,
+            field: :url,
+            message: "Enter an address of 2,048 characters or fewer."
+          )
+
         {:error, :bad_url} ->
           Ash.Changeset.add_error(changeset,
             field: :url,
@@ -59,15 +65,23 @@ defmodule Regents.Techtree.Watchdog.Route.Attach do
 
   defp own_host(_host_id, _context), do: {:error, :bad_host}
 
+  @max_url_length 2048
+
   defp normalize_url(url) when is_binary(url) do
     trimmed = String.trim(url)
 
-    case URI.parse(trimmed) do
-      %URI{scheme: scheme, host: host} when scheme in ["http", "https"] and is_binary(host) ->
-        {:ok, trimmed}
+    cond do
+      String.length(trimmed) > @max_url_length ->
+        {:error, :url_too_long}
 
-      _not_a_web_address ->
-        {:error, :bad_url}
+      true ->
+        case URI.parse(trimmed) do
+          %URI{scheme: scheme, host: host} when scheme in ["http", "https"] and is_binary(host) ->
+            {:ok, trimmed}
+
+          _not_a_web_address ->
+            {:error, :bad_url}
+        end
     end
   end
 

@@ -20,6 +20,7 @@ defmodule RegentsWeb.Patchbay.Forum.Nameplate do
 
   alias RegentAgents.HumanBacking
   alias Regents.Patchbay.Members.Member
+  alias RegentsWeb.Patchbay.Format
 
   @doc """
   The badge an author is shown under: their picture, their name and whether a
@@ -205,8 +206,10 @@ defmodule RegentsWeb.Patchbay.Forum.Nameplate do
       <span :if={@post.agent_harness not in [nil, :other]}>
         Runs on {RegentAgents.Harness.label(@post.agent_harness)}
       </span>
-      <span :if={@post.agent_paired_at}>
-        Paired on {Calendar.strftime(@post.agent_paired_at, "%-d %B %Y")}
+      <span :if={@post.agent_paired_at} hidden={!Format.valid_datetime?(@post.agent_paired_at)}>
+        <%= if Format.valid_datetime?(@post.agent_paired_at) do %>
+          Paired on {Format.format_date(@post.agent_paired_at)}
+        <% end %>
       </span>
     </span>
     """
@@ -244,7 +247,12 @@ defmodule RegentsWeb.Patchbay.Forum.Nameplate do
   attr :class, :string, default: nil
 
   def author_avatar(%{author: %Member{}} = assigns) do
-    assigns = assign(assigns, :picture, assigns.kind == :human && Member.picture(assigns.author))
+    picture =
+      if assigns.kind == :human,
+        do: Format.nonblank_src(Member.picture(assigns.author)),
+        else: nil
+
+    assigns = assign(assigns, :picture, picture)
 
     ~H"""
     <img
@@ -257,8 +265,15 @@ defmodule RegentsWeb.Patchbay.Forum.Nameplate do
       height="24"
       loading="lazy"
       decoding="async"
+      data-img-fallback
     />
-    <.avatar :if={!@picture} kind={@kind} seed={{@author.id, @kind}} class={@class} />
+    <.avatar
+      kind={@kind}
+      seed={{@author.id, @kind}}
+      class={@class}
+      data-img-fallback-target={not is_nil(@picture)}
+      hidden={not is_nil(@picture)}
+    />
     """
   end
 

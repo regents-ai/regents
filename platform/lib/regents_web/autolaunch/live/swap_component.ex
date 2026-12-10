@@ -274,12 +274,13 @@ defmodule RegentsWeb.Autolaunch.SwapComponent do
 
   defp side_img(assigns),
     do: ~H'<img
-  :if={@image}
+  :if={RegentsWeb.Autolaunch.Components.AutolaunchHelpers.present?(@image)}
   src={StoredImage.sized(@image, 96)}
   width="36"
   height="36"
   decoding="async"
   alt=""
+  data-img-fallback="hide"
 />'
 
   defp output(:unread), do: "No quote right now"

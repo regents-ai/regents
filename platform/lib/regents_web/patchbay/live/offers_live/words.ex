@@ -6,6 +6,7 @@ defmodule RegentsWeb.Patchbay.OffersLive.Words do
 
   alias RegentPayments.USDC
   alias Regents.Patchbay.Offers.Source
+  alias RegentsWeb.Patchbay.Format
 
   @doc """
   USDC base units as the page shows them: `RegentPayments.USDC.format/1`
@@ -55,26 +56,30 @@ defmodule RegentsWeb.Patchbay.OffersLive.Words do
       iex> RegentsWeb.Patchbay.OffersLive.Words.time_left(~U[2026-11-13 12:45:30Z], now)
       "45m"
   """
-  @spec time_left(DateTime.t(), DateTime.t()) :: String.t()
+  @spec time_left(DateTime.t() | nil, DateTime.t()) :: String.t()
   def time_left(ends_at, now) do
-    minutes = max(DateTime.diff(ends_at, now), 0) |> div(60)
+    if Format.valid_datetime?(ends_at) do
+      minutes = max(DateTime.diff(ends_at, now), 0) |> div(60)
 
-    cond do
-      minutes >= 1440 ->
-        days = div(minutes, 1440) |> Integer.to_string() |> RegentFormat.add_delimiters()
-        hours = div(rem(minutes, 1440), 60)
-        if hours > 0, do: "#{days}d #{hours}h", else: "#{days}d"
+      cond do
+        minutes >= 1440 ->
+          days = div(minutes, 1440) |> Integer.to_string() |> RegentFormat.add_delimiters()
+          hours = div(rem(minutes, 1440), 60)
+          if hours > 0, do: "#{days}d #{hours}h", else: "#{days}d"
 
-      minutes >= 60 ->
-        hours = div(minutes, 60)
-        mins = rem(minutes, 60)
-        if mins > 0, do: "#{hours}h #{mins}m", else: "#{hours}h"
+        minutes >= 60 ->
+          hours = div(minutes, 60)
+          mins = rem(minutes, 60)
+          if mins > 0, do: "#{hours}h #{mins}m", else: "#{hours}h"
 
-      minutes > 0 ->
-        "#{minutes}m"
+        minutes > 0 ->
+          "#{minutes}m"
 
-      true ->
-        "Ending"
+        true ->
+          "Ending"
+      end
+    else
+      "—"
     end
   end
 

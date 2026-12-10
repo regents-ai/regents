@@ -1,7 +1,8 @@
 defmodule RegentsWeb.Autolaunch.BidComponent do
   @moduledoc false
   use RegentsWeb, :live_component
-  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [regent_market_links: 1]
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
+    only: [grouped_int: 1, regent_market_links: 1]
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias RegentChain.Review
   alias Regents.Autolaunch.{AuctionBook, BidActions, BidPrice, Lab, LabProjection}
@@ -874,7 +875,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
   defp step_label(_, _), do: "Place bid"
 
   defp blocked(%{review: %{}, prepared: %{blocked: :auction_not_started, start_block: s}}),
-    do: "Bidding opens at block #{s}."
+    do: "Bidding opens at block #{grouped_int(s)}."
 
   defp blocked(%{review: %{}, prepared: %{blocked: :bidding_ended}}), do: "Bidding has ended."
   defp blocked(_), do: nil
@@ -1024,7 +1025,8 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
     do: "Bidding ended · review your return and token allocation"
 
   defp bid_state(%{"exited_block" => "0"}, _, _), do: "In the auction"
-  defp bid_state(%{"exited_block" => b}, _, _), do: "Exited at block #{b}"
+  defp bid_state(%{"exited_block" => b}, _, _),
+    do: "Exited at block #{grouped_int(b)}"
   defp bidding_over?(%{clock: c, window: %{"end_block" => e}}), do: c >= e
 
   defp rh_rows(%{reading: %{bids: bs} = r, book: b, ended: e}),

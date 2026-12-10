@@ -186,6 +186,7 @@
   gap: var(--space-2) var(--space-3);
   align-items: start;
 }
+.exp-card__head > * { min-width: 0; }
 .exp-card__meta {
   display: flex;
   flex-wrap: wrap;
@@ -199,12 +200,17 @@
   font-weight: 600;
 }
 .exp-card__title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   margin: .375rem 0 0;
   font-family: var(--font-family-title);
   font-size: 1.25rem;
   font-weight: 400;
   line-height: 1.25;
   letter-spacing: -.015em;
+  overflow-wrap: anywhere;
 }
 .exp-card__question {
   max-width: 72ch;
@@ -216,9 +222,11 @@
   display: grid;
   justify-items: end;
   gap: .375rem;
-  text-align: right;
+  min-width: 0;
+  max-inline-size: 100%;
+  text-align: end;
   font-size: .8125rem;
-  white-space: nowrap;
+  white-space: normal;
 }
 .exp-stat-badge {
   display: inline-block;
@@ -269,6 +277,7 @@
   background: var(--exp-bar-base);
   transform-origin: left center;
 }
+:dir(rtl) .exp-bar__fill { transform-origin: right center; }
 .exp-bar--reference .exp-bar__fill { background: var(--exp-bar-ref); }
 .exp-bar--winner .exp-bar__fill { background: var(--exp-bar-win); }
 .exp-bar--winner_secondary .exp-bar__fill { background: var(--exp-bar-win-alt); }
@@ -291,8 +300,12 @@
 }
 .exp-bar__note {
   grid-column: 2 / -1;
+  min-width: 0;
+  max-inline-size: 100%;
   font-size: .75rem;
   color: var(--color-fg-muted);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Telemetry grid */
@@ -344,18 +357,59 @@
 .exp-tags {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: .375rem;
+  max-inline-size: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .exp-tags > li {
+  max-inline-size: 100%;
   padding: .125rem .5rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-full);
   background: var(--color-surface-sunken);
   font: .6875rem/1.3 var(--font-family-mono);
   color: var(--color-fg-muted);
+  overflow-wrap: anywhere;
+}
+.exp-tags > li.exp-tags__more-item {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.exp-tags__more { display: inline-block; max-inline-size: 100%; }
+.exp-tags__more > summary {
+  display: inline-flex;
+  align-items: center;
+  padding: .125rem .5rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font: .6875rem/1.3 var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  list-style: none;
+}
+.exp-tags__more > summary::-webkit-details-marker { display: none; }
+.exp-tags__more[open] > summary { margin-block-end: .375rem; }
+.exp-tags__more-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+  max-inline-size: 100%;
+}
+.exp-tags__more-list > span {
+  max-inline-size: 100%;
+  padding: .125rem .5rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
+  font: .6875rem/1.3 var(--font-family-mono);
+  color: var(--color-fg-muted);
+  overflow-wrap: anywhere;
 }
 
 /* Expandable evidence drawer */
@@ -380,6 +434,7 @@
   color: var(--color-fg-muted);
 }
 .exp-table-frame {
+  position: relative;
   max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--hairline);
@@ -482,7 +537,7 @@
   .exp-choice, .exp-action-btn, .exp-copy-btn { min-height: 2.75rem; }
   .exp-action-btn, .exp-copy-btn { justify-content: center; width: 100%; white-space: normal; }
   .exp-card__head { grid-template-columns: minmax(0, 1fr); }
-  .exp-card__status { justify-items: start; min-width: 0; text-align: left; white-space: normal; }
+  .exp-card__status { justify-items: start; min-width: 0; text-align: start; white-space: normal; }
   .exp-stat-badge { white-space: normal; }
   .exp-card__foot { flex-direction: column; align-items: stretch; }
   .exp-card__actions { flex-direction: column; align-items: stretch; }
@@ -494,11 +549,14 @@
   .exp-facts { grid-template-columns: minmax(0, 1fr); }
 
   /* Stack 4-column breakdown tables into clean labeled cards on mobile (zero horizontal clipping). */
-  .exp-table-frame { overflow: visible; }
+  .exp-table-frame { position: relative; overflow: hidden; max-inline-size: 100%; }
   .exp-table,
   .exp-table tbody { display: block; width: 100%; }
   .exp-table thead {
+    display: block;
     position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
     width: 1px;
     height: 1px;
     overflow: hidden;

@@ -141,6 +141,7 @@
   gap: var(--space-2) var(--space-3);
   align-items: start;
 }
+.bo-finding__head > * { min-width: 0; }
 .bo-finding__meta {
   display: flex;
   flex-wrap: wrap;
@@ -174,6 +175,8 @@
 
 /* Evidence tables */
 .bo-table-wrap {
+  position: relative;
+  max-inline-size: 100%;
   overflow-x: auto;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
@@ -189,7 +192,7 @@
 .bo-table th,
 .bo-table td {
   padding: .625rem .875rem;
-  text-align: left;
+  text-align: start;
   vertical-align: top;
 }
 .bo-table thead th {
@@ -428,7 +431,7 @@
 
   /* Stack 4-column evidence & breakdown tables into labeled cards on mobile (zero clipping). */
   .bo-table-wrap {
-    overflow: visible;
+    overflow: hidden;
   }
   .bo-table,
   .bo-table tbody {
@@ -437,6 +440,8 @@
   }
   .bo-table thead {
     position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
     width: 1px;
     height: 1px;
     overflow: hidden;

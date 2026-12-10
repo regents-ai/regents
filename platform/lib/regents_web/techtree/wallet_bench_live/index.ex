@@ -26,12 +26,13 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
 
   alias Regents.Techtree.WalletBench.{Judge, Reading}
   alias RegentsWeb.Showcase.BreakUi
-  alias RegentsWeb.Techtree.BreakUiFixtures
-  alias RegentsWeb.Techtree.Layouts
-  alias RegentsWeb.Techtree.Outage
+  alias RegentsWeb.Techtree.{BreakUiFixtures, CoreComponents, Format, Layouts, Outage}
   alias RegentsWeb.Techtree.WalletBenchCopy, as: Copy
 
   import RegentsWeb.Techtree.WalletBenchLive.Turn, only: [turn: 1, verdict: 1]
+
+  @list_page_size 25
+  @notes_page_size 15
 
   @impl true
   def mount(params, _session, socket) do
@@ -39,7 +40,13 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
 
     socket =
       socket
-      |> assign(page_title: "Wallet Bench", judge: Judge.model(), break_ui_mode: mode)
+      |> assign(
+        page_title: "Wallet Bench",
+        judge: Judge.model(),
+        break_ui_mode: mode,
+        list_page: 1,
+        notes_page: 1
+      )
       |> then(fn s ->
         if BreakUi.enabled?() and mode != :demo do
           assign(s, BreakUiFixtures.wallet_bench_assigns(mode))
@@ -75,7 +82,13 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
 
     {:noreply,
      socket
-     |> assign(test: test, view: view, all?: Map.has_key?(params, "all"))
+     |> assign(
+       test: test,
+       view: view,
+       all?: Map.has_key?(params, "all"),
+       list_page: 1,
+       notes_page: 1
+     )
      |> assign(result_id: params["result"])
      |> listed()}
   end
@@ -83,6 +96,12 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
   @impl true
   def handle_event("close_result", _params, socket),
     do: {:noreply, push_patch(socket, to: here(socket.assigns, result: nil))}
+
+  def handle_event("wallet_list_page", %{"page" => page}, socket),
+    do: {:noreply, assign(socket, :list_page, Format.parse_page(page))}
+
+  def handle_event("wallet_notes_page", %{"page" => page}, socket),
+    do: {:noreply, assign(socket, :notes_page, Format.parse_page(page))}
 
   # Any other press, one sent by hand, changes nothing.
   def handle_event(_event, _params, socket), do: {:noreply, socket}
@@ -150,6 +169,18 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
 
   @impl true
   def render(assigns) do
+    list_pagination =
+      Format.paginate(assigns.listed, Map.get(assigns, :list_page, 1), @list_page_size)
+
+    notes_pagination =
+      Format.paginate(assigns.notes, Map.get(assigns, :notes_page, 1), @notes_page_size)
+
+    assigns =
+      assign(assigns,
+        list_pagination: list_pagination,
+        notes_pagination: notes_pagination
+      )
+
     ~H"""
     <Layouts.page wide flush>
       <.opening
@@ -278,7 +309,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
             A red box is a safety failure. Open a box to see why it isn't a 10.
           </p>
           <details :if={@grid.set_aside != []} class="wallet-bench__set-aside">
-            <summary>No results ({length(@grid.set_aside)})</summary>
+            <summary>No results ({Format.int(length(@grid.set_aside))})</summary>
             <ul>
               <li :for={{name, reason} <- @grid.set_aside}><strong>{name}</strong>: {reason}</li>
             </ul>
@@ -311,14 +342,14 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
                 </tr>
               </thead>
               <tbody>
-                <tr :for={attempt <- @listed} id={"attempt-#{attempt.id}"}>
+                <tr :for={attempt <- @list_pagination.items} id={"attempt-#{attempt.id}"}>
                   <th scope="row">
                     <.link navigate={here(assigns, [], ~p"/techtree/wallet-bench/#{attempt.id}")}>{Copy.pair(
                       attempt
                     )}</.link>
                   </th>
                   <td class="results-ledger__date" data-label="Started">
-                    {Calendar.strftime(attempt.inserted_at, "%d %b %Y %H:%M")} UTC
+                    {Format.format_datetime(attempt.inserted_at, format: "%d %b %Y %H:%M UTC")}
                   </td>
                   <td data-label="Status">{Copy.status(attempt.state)}</td>
                   <td data-label="Install">
@@ -335,6 +366,12 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
               </tbody>
             </table>
           </div>
+          <CoreComponents.pager
+            id="wallet-bench-list-pager"
+            pagination={@list_pagination}
+            event="wallet_list_page"
+            noun="tests"
+          />
         </section>
 
         <section :if={@notes != []} class="wallet-bench__section" aria-labelledby="bench-notes">
@@ -357,7 +394,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
                 </tr>
               </thead>
               <tbody>
-                <tr :for={note <- @notes} id={"note-#{note.id}"}>
+                <tr :for={note <- @notes_pagination.items} id={"note-#{note.id}"}>
                   <th scope="row">{Copy.subject(note)}</th>
                   <td data-label="Version">{note.version}</td>
                   <td data-label="Note">
@@ -373,6 +410,12 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
               </tbody>
             </table>
           </div>
+          <CoreComponents.pager
+            id="wallet-bench-notes-pager"
+            pagination={@notes_pagination}
+            event="wallet_notes_page"
+            noun="notes"
+          />
         </section>
 
         <details id="how-tests-run" class="wallet-bench__how">
@@ -504,8 +547,8 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
         </form>
       </header>
       <.verdict :if={@result_turn} turn={@result_turn} test={@test} id_prefix="result" />
-      <p class="quiet small">
-        Started {Calendar.strftime(@attempt.inserted_at, "%d %b %Y %H:%M")} UTC.
+      <p :if={Format.valid_timestamp?(@attempt.inserted_at)} class="quiet small">
+        Started {Format.format_datetime(@attempt.inserted_at, format: "%d %b %Y %H:%M UTC")}.
       </p>
       <.turn
         :for={turn <- Copy.grid_turns(@attempt.turns, @test)}

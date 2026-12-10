@@ -86,7 +86,7 @@ defmodule RegentsWeb.Patchbay.IncidentHTML do
   def incident_path(incident), do: "/patchbay/incidents/" <> incident.name
 
   @doc "A day as the pages write it."
-  def day(date), do: Calendar.strftime(date, "%-d %B %Y")
+  def day(date), do: RegentsWeb.Patchbay.Format.format_date(date)
 
   @doc "How many replies a discussion has, in words."
   def replies_label(1), do: "1 reply"

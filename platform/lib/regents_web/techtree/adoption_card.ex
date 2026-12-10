@@ -11,6 +11,8 @@ defmodule RegentsWeb.Techtree.AdoptionCard do
   same rows, derived strictly from the project's verified verdict and manifest.
   """
 
+  alias RegentsWeb.Techtree.Format
+
   # A difference this unlikely to come from chance alone is beyond chance.
   @beyond_chance 0.05
 
@@ -131,7 +133,7 @@ defmodule RegentsWeb.Techtree.AdoptionCard do
     compat =
       cond do
         is_binary(scorer) and is_integer(case_count) ->
-          "Scored with #{scorer} across #{case_count} held-out cases."
+          "Scored with #{scorer} across #{Format.plural(case_count, "held-out case", "held-out cases")}."
 
         is_binary(scorer) ->
           "Scored with #{scorer}."
@@ -163,12 +165,13 @@ defmodule RegentsWeb.Techtree.AdoptionCard do
 
     compat =
       if is_number(bar),
-        do: "Oracle passes and no-op fails at sound bar #{round(bar * 100)}%.",
+        do: "Oracle passes and no-op fails at sound bar #{round(Format.clamp_pct(bar * 100))}%.",
         else: compatibility(manifest["setup"])
 
     changes =
       if is_list(tasks),
-        do: "Adds #{length(tasks)} soundness-verified Harbor task(s) under tasks/.",
+        do:
+          "Adds #{Format.plural(length(tasks), "soundness-verified Harbor task", "soundness-verified Harbor tasks")} under tasks/.",
         else: "Adds soundness-verified Harbor tasks under tasks/."
 
     [
@@ -324,7 +327,7 @@ defmodule RegentsWeb.Techtree.AdoptionCard do
 
   defp worse(0), do: "No test case got worse."
   defp worse(1), do: "1 test case got worse. See Cases."
-  defp worse(cases), do: "#{cases} test cases got worse. See Cases."
+  defp worse(cases), do: "#{Format.int(cases)} test cases got worse. See Cases."
 
   defp chance(p_value),
     do: if(beyond_chance?(p_value), do: "", else: " The gain could be chance.")

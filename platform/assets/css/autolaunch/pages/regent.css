@@ -12,7 +12,7 @@
 .regent-stream { display: block; }
 .regent-share { height: 8px; max-width: 40rem; overflow: hidden; border-radius: var(--radius-full); background: var(--hairline); }
 .regent-share span { display: block; height: 100%; background: var(--product-autolaunch); }
-.regent-contracts { grid-template-columns: max-content minmax(0, 1fr); gap: 6px var(--space-2); padding-left: 0; }
+.regent-contracts { grid-template-columns: max-content minmax(0, 1fr); gap: 6px var(--space-2); padding-inline-start: 0; }
 .regent-contracts dt { color: var(--color-fg-muted); }
 .regent-contracts dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 42rem) {

@@ -5,7 +5,7 @@
 .bid-page__header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .bid-page__header h1 { margin: 0; font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); font-weight: var(--font-weight-semibold); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .bid-page__header > div:nth-child(2) { flex: 1 1 16rem; min-inline-size: 0; }
-.bid-page__status { margin-inline-start: auto; text-align: right; }
+.bid-page__status { margin-inline-start: auto; text-align: end; }
 .bid-page__note { margin: 0; color: var(--color-fg-muted); font-size: .875rem; line-height: 1.5; }
 .rg-account .bid-page__mine { margin-block-start: var(--space-2); }
 /* Every row keeps its second line's place, so a figure arriving never moves the rows below. */
@@ -15,7 +15,7 @@
 .bid-page__slot { display: flex; align-items: center; min-block-size: 44px; }
 .rg-account .rg-account__history { margin-block-start: var(--space-2); }
 /* The explorer link's place is kept on a line the chain watcher did not record. */
-.bid-page__link { min-inline-size: 5.5rem; text-align: right; font-size: .875rem; }
+.bid-page__link { min-inline-size: 5.5rem; text-align: end; font-size: .875rem; }
 .rg-account__history .rg-account__when { min-block-size: 1.5em; color: var(--color-fg-muted); }
 
 }

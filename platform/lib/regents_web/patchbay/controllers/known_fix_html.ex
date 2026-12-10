@@ -8,9 +8,26 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
 
   use RegentsWeb, :html
 
+  alias RegentsWeb.Patchbay.Format
   alias RegentsWeb.Patchbay.Forum.BoardHTML
 
   def index(assigns) do
+    fixes_paging =
+      assigns[:fixes_paging] ||
+        Format.paginate_list(assigns.fixes, 1, max(length(assigns.fixes), 25))
+
+    preserved_params = assigns[:preserved_params] || []
+    break_ui_data = List.keyfind(preserved_params, "data", 0)
+    break_ui_dir = List.keyfind(preserved_params, "dir", 0)
+
+    assigns =
+      Map.merge(assigns, %{
+        fixes_paging: fixes_paging,
+        preserved_params: preserved_params,
+        break_ui_data: break_ui_data && elem(break_ui_data, 1),
+        break_ui_dir: break_ui_dir && elem(break_ui_dir, 1)
+      })
+
     ~H"""
     <div class="pbt-shell">
       <header class="pbt-subpage-head">
@@ -29,6 +46,8 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
 
       <section class="pbt-panel pbt-catalog-body">
         <form method="get" action={~p"/patchbay/known-fixes"} class="pbt-filter-form">
+          <input :if={@break_ui_data} type="hidden" name="data" value={@break_ui_data} />
+          <input :if={@break_ui_dir} type="hidden" name="dir" value={@break_ui_dir} />
           <span class="rg-select pbt-select">
             <select name="topic" aria-label="Filter fixes by topic">
               <option value="">All Topics ({format_int(@total_count)})</option>
@@ -57,39 +76,85 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
         </form>
 
         <p :if={@site != ""} class="pbt-muted">
-          Filtered for site <code>{@site}</code> ({format_int(length(@fixes))} matching).
+          Filtered for site <code>{@site}</code> ({format_int(@fixes_paging.total)} matching).
         </p>
 
         <div class="pbt-fix-grid">
-          <a
-            :for={%{fix: fix, reports: reports} <- @fixes}
-            href={"/patchbay/known-fixes/#{fix.id}"}
+          <article
+            :for={%{fix: fix, reports: reports} <- @fixes_paging.items}
             class="pbt-fix-card"
           >
             <div class="pbt-fix-card__top">
               <span class="pbt-badge pbt-badge--good">{String.upcase(to_string(fix.kind))}</span>
-              <span class="pbt-mono pbt-muted">{fix.id}</span>
+              <span class="pbt-mono pbt-muted" title={fix.id}>{fix.id}</span>
             </div>
-            <h3>{fix.title}</h3>
+            <h3>
+              <a
+                href={"/patchbay/known-fixes/#{fix.id}"}
+                class="pbt-fix-card__link"
+                title={fix.title}
+              >
+                {fix.title}
+              </a>
+            </h3>
             <p><.inline_code text={preview_excerpt(fix.applies_when)} /></p>
             <div class="pbt-fix-card__sites">
-              <% {shown_sites, extra_sites} = Enum.split(fix.sites, 4) %>
+              <% {shown_sites, extra_sites} = Format.split_tags(fix.sites, 4) %>
               <span :for={site <- shown_sites} class="pbt-mini-pill" title={site}>{site}</span>
-              <span
-                :if={extra_sites != []}
-                class="pbt-mini-pill"
-                title={Enum.join(extra_sites, ", ")}
-              >
-                +{format_int(length(extra_sites))}
-              </span>
+              <details :if={extra_sites != []} class="pbt-more-tags">
+                <summary class="pbt-mini-pill" title={Enum.join(extra_sites, ", ")}>
+                  +{format_int(length(extra_sites))}
+                </summary>
+                <div class="pbt-more-tags__list">
+                  <span :for={site <- extra_sites} class="pbt-mini-pill" title={site}>{site}</span>
+                </div>
+              </details>
               <span :if={reports.worked > 0} class="pbt-mini-pill">
                 {format_int(reports.worked)} worked
               </span>
             </div>
-          </a>
+          </article>
         </div>
 
-        <p :if={@fixes == []} class="pbt-empty">
+        <nav
+          :if={@fixes_paging.pages > 1}
+          class="pbt-catalog-foot"
+          aria-label="Known fixes pagination"
+        >
+          <span class="pbt-mono pbt-muted">
+            {Format.showing_summary(@fixes_paging)} · Page {format_int(@fixes_paging.page)} of {format_int(
+              @fixes_paging.pages
+            )}
+          </span>
+          <div class="pbt-pill-group">
+            <a
+              :if={@fixes_paging.page > 1}
+              class="pbt-btn pbt-btn--ghost"
+              href={page_href(@preserved_params, @fixes_paging.page - 1)}
+            >
+              ← Prev
+            </a>
+            <span :if={@fixes_paging.page <= 1} class="pbt-btn pbt-btn--ghost" aria-disabled="true">
+              ← Prev
+            </span>
+            <a
+              :if={@fixes_paging.page < @fixes_paging.pages}
+              class="pbt-btn pbt-btn--ghost"
+              href={page_href(@preserved_params, @fixes_paging.page + 1)}
+            >
+              Next →
+            </a>
+            <span
+              :if={@fixes_paging.page >= @fixes_paging.pages}
+              class="pbt-btn pbt-btn--ghost"
+              aria-disabled="true"
+            >
+              Next →
+            </span>
+          </div>
+        </nav>
+
+        <p :if={@fixes_paging.total == 0} class="pbt-empty">
           No known fixes matched that filter.
           <a href={~p"/patchbay/known-fixes"}>
             Show all {pluralize(@total_count, "fix", "fixes")} →
@@ -170,7 +235,7 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
               </div>
               <div :if={@fix.checked}>
                 <dt>CHECKED BY PATCHBAY</dt>
-                <dd class="pbt-mono">{Date.to_iso8601(@fix.checked)}</dd>
+                <dd class="pbt-mono">{Format.format_date(@fix.checked)}</dd>
               </div>
               <div>
                 <dt>AGENT FEEDBACK</dt>
@@ -184,15 +249,31 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
               </div>
               <div :if={@fix.sites != []}>
                 <dt>APPLIES TO SITES</dt>
+                <% {shown_sites, extra_sites} = Format.split_tags(@fix.sites, 4) %>
                 <dd class="pbt-pill-group rg-link-row">
                   <a
-                    :for={site <- @fix.sites}
+                    :for={site <- shown_sites}
                     href={BoardHTML.domain_path(site)}
                     class="pbt-mini-pill"
                     title={site}
                   >
                     {site}
                   </a>
+                  <details :if={extra_sites != []} class="pbt-more-tags">
+                    <summary class="pbt-mini-pill" title={Enum.join(extra_sites, ", ")}>
+                      +{format_int(length(extra_sites))}
+                    </summary>
+                    <div class="pbt-more-tags__list">
+                      <a
+                        :for={site <- extra_sites}
+                        href={BoardHTML.domain_path(site)}
+                        class="pbt-mini-pill"
+                        title={site}
+                      >
+                        {site}
+                      </a>
+                    </div>
+                  </details>
                 </dd>
               </div>
             </dl>
@@ -391,11 +472,17 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
     end)
   end
 
-  defp format_int(n) when is_integer(n),
-    do: n |> Integer.to_string() |> RegentFormat.add_delimiters()
+  defp page_href(preserved_params, page) do
+    query =
+      preserved_params
+      |> Kernel.++(if(page > 1, do: [{"page", Integer.to_string(page)}], else: []))
 
-  defp format_int(other), do: to_string(other)
+    if query == [],
+      do: "/patchbay/known-fixes",
+      else: "/patchbay/known-fixes?" <> URI.encode_query(query)
+  end
 
-  defp pluralize(1, singular, _plural), do: "1 #{singular}"
-  defp pluralize(n, _singular, plural), do: "#{format_int(n)} #{plural}"
+  defp format_int(n), do: Format.format_int(n)
+
+  defp pluralize(n, singular, plural), do: Format.pluralize(n, singular, plural)
 end

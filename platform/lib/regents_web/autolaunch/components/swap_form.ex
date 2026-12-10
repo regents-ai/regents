@@ -20,12 +20,13 @@ defmodule RegentsWeb.Autolaunch.Components.SwapForm do
     ~H"""
     <span class="token-swap__currency" title={@symbol}>
       <img
-        :if={@image}
+        :if={AutolaunchHelpers.present?(@image)}
         src={StoredImage.sized(@image, 96)}
         width="28"
         height="28"
         decoding="async"
         alt=""
+        data-img-fallback="hide"
       />
       <span>{@symbol}</span>
     </span>

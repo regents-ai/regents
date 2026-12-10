@@ -12,7 +12,7 @@ defmodule RegentsWeb.Techtree.TrainLive.Show do
 
   use RegentsWeb, :live_view
 
-  alias RegentsWeb.Techtree.Layouts
+  alias RegentsWeb.Techtree.{Format, Layouts}
 
   alias Regents.Techtree.Train.Comparisons
   alias RegentsWeb.Techtree.Components.{ShareDialog, UpliftProcess}
@@ -259,7 +259,7 @@ defmodule RegentsWeb.Techtree.TrainLive.Show do
       <span class="train-bar__track" aria-hidden="true">
         <span
           class="train-bar__fill"
-          style={"inline-size: #{@side.solved * 100 / @side.attempts}%"}
+          style={"inline-size: #{Format.share_pct(@side.solved, @side.attempts)}%"}
         ></span>
       </span>
       <span class="train-bar__figure">

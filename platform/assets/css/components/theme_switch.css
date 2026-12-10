@@ -67,6 +67,7 @@
 .theme-switch__track {
   position: relative;
   display: block;
+  direction: ltr;
   width: calc(var(--theme-switch-lens) + var(--theme-switch-travel));
   height: var(--theme-switch-track);
   border: 1px solid var(--color-fg-muted);
@@ -77,7 +78,7 @@
 .theme-switch__knob {
   position: absolute;
   inset-block-start: 50%;
-  inset-inline-start: -1px;
+  left: -1px;
   display: grid;
   place-items: center;
   width: var(--theme-switch-lens);

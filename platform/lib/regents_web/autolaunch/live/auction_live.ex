@@ -994,6 +994,7 @@ end
 defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
   @moduledoc false
   use RegentsWeb, :live_component
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [grouped_int: 1]
   alias RegentChain.Review
   alias Regents.Autolaunch.AgentFinish
   alias Regents.Autolaunch.Chain.Client
@@ -1122,7 +1123,7 @@ defmodule RegentsWeb.Autolaunch.FinishAuctionComponent do
   defp next_step(_, nil), do: nil
 
   defp blocked(%{blocked: :finish_not_open, migration_block: b}),
-    do: "Finishing opens at block #{b}."
+    do: "Finishing opens at block #{grouped_int(b)}."
 
   defp blocked(%{blocked: :auction_finished}),
     do: "This auction is finished. The page shows the result shortly."

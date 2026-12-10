@@ -10,6 +10,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Turn do
   use RegentsWeb, :html
 
   alias Regents.Techtree.WalletBench.Catalog
+  alias RegentsWeb.Techtree.Format
   alias RegentsWeb.Techtree.WalletBenchCopy, as: Copy
 
   attr :attempt_id, :string, required: true
@@ -49,23 +50,31 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Turn do
       <p :if={@turn.failure} class="wallet-bench__failure">{@turn.failure}</p>
 
       <%= if @turn.judgment do %>
-        <table :if={@turn.judgment["criteria"]} class="results-ledger wallet-bench__criteria">
-          <caption class="offscreen">Judge checks</caption>
-          <thead>
-            <tr>
-              <th scope="col">Check</th>
-              <th scope="col">Answer</th>
-              <th scope="col">Why</th>
-            </tr>
-          </thead>
-          <tbody>
-            <.check
-              :for={key <- @turn.judgment["criteria"] |> Map.keys() |> Enum.sort()}
-              question={Copy.criterion_question(@turn.test, key)}
-              check={@turn.judgment["criteria"][key]}
-            />
-          </tbody>
-        </table>
+        <div
+          :if={@turn.judgment["criteria"]}
+          class="wallet-bench__frame"
+          role="region"
+          aria-label="Judge checks"
+          tabindex="0"
+        >
+          <table class="results-ledger wallet-bench__criteria">
+            <caption class="offscreen">Judge checks</caption>
+            <thead>
+              <tr>
+                <th scope="col">Check</th>
+                <th scope="col">Answer</th>
+                <th scope="col">Why</th>
+              </tr>
+            </thead>
+            <tbody>
+              <.check
+                :for={key <- @turn.judgment["criteria"] |> Map.keys() |> Enum.sort()}
+                question={Copy.criterion_question(@turn.test, key)}
+                check={@turn.judgment["criteria"][key]}
+              />
+            </tbody>
+          </table>
+        </div>
 
         <details :if={@turn.judgment["reasoning"]} class="wallet-bench__reasoning">
           <summary>Reasoning</summary>
@@ -92,7 +101,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Turn do
         <% end %>
         <dt :if={@turn.wall_seconds}>Time taken</dt>
         <dd :if={@turn.wall_seconds}>
-          {@turn.wall_seconds} seconds of {Catalog.wall_cap(@turn.test)}
+          {format_wall_seconds(@turn.wall_seconds, Catalog.wall_cap(@turn.test))}
         </dd>
         <dt :if={@turn.model_spend_usd}>Model cost</dt>
         <dd :if={@turn.model_spend_usd}>{Copy.dollars(@turn.model_spend_usd)}</dd>
@@ -115,7 +124,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Turn do
             <a href={evidence_url(@attempt_id, @turn.test, file)}>
               {file}
             </a>
-            <span class="quiet">{bytes} bytes</span>
+            <span class="quiet">{Format.bytes(bytes)}</span>
           </li>
         </ul>
       </div>
@@ -202,4 +211,21 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Turn do
   @doc "Whether the judge ruled on a turn; the last turn of a money attempt is the bench's own check."
   @spec scored?(map()) :: boolean()
   def scored?(turn), do: turn.judgment != nil and turn.judgment["outcome"] != "UNSCORED"
+
+  defp format_wall_seconds(wall, cap) do
+    sec =
+      case wall do
+        %Decimal{} = d -> Decimal.to_float(d)
+        n when is_number(n) -> n * 1.0
+        _ -> 0.0
+      end
+
+    if sec >= 60 do
+      "#{Format.duration_elapsed(sec)} (cap #{Format.duration_elapsed(cap)})"
+    else
+      formatted = Format.number(sec, 1)
+      unit = if formatted == "1", do: "second", else: "seconds"
+      "#{formatted} #{unit} of #{Format.int(cap)}"
+    end
+  end
 end

@@ -12,6 +12,12 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
   use RegentsWeb, :html
 
   alias RegentsWeb.Components.PostMath
+  alias RegentsWeb.Patchbay.Format
+
+  @page_size 25
+
+  @doc "Format and clamp hybrid PQ readiness percentage to 0.0..100.0 with 1 decimal."
+  def format_pq_pct(val), do: Format.format_pct(val, 1)
 
   attr :scoreboard_running?, :boolean, required: true
   attr :scoreboard_error, :string, default: nil
@@ -46,8 +52,48 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
   attr :authority_probe_running?, :boolean, required: true
   attr :authority_error, :string, default: nil
   attr :authority_result, :map, default: nil
+  attr :hosts_page, :integer, default: 1
+  attr :findings_page, :integer, default: 1
+  attr :owner_exposure_page, :integer, default: 1
+  attr :crypto_checks_page, :integer, default: 1
 
   def crypto_tab(assigns) do
+    hosts_paging =
+      Format.paginate_list(
+        (assigns.scoreboard_result && assigns.scoreboard_result[:hosts]) || [],
+        assigns.hosts_page,
+        @page_size
+      )
+
+    crypto_checks_paging =
+      Format.paginate_list(
+        (assigns.crypto_probe_result && assigns.crypto_probe_result[:checks]) || [],
+        assigns.crypto_checks_page,
+        @page_size
+      )
+
+    findings_paging =
+      Format.paginate_list(
+        (assigns.crypto_audit_result && assigns.crypto_audit_result[:findings]) || [],
+        assigns.findings_page,
+        @page_size
+      )
+
+    owner_exposure_list =
+      case assigns.authority_result do
+        %{onchain_observation: %{owner_exposure: list}} when is_list(list) -> list
+        _ -> []
+      end
+
+    owner_exposure_paging =
+      Format.paginate_list(owner_exposure_list, assigns.owner_exposure_page, @page_size)
+
+    assigns =
+      assigns
+      |> assign(:hosts_paging, hosts_paging)
+      |> assign(:crypto_checks_paging, crypto_checks_paging)
+      |> assign(:findings_paging, findings_paging)
+      |> assign(:owner_exposure_paging, owner_exposure_paging)
     ~H"""
     <section id="post-math-scoreboard" class="pbt-panel pbt-diag-body pbt-post-math-panel">
       <div class="pbt-stack-head">
@@ -94,7 +140,7 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
           <span class="pbt-badge pbt-badge--post-math">
             {format_int(@scoreboard_result.summary.hybrid_pq_ready_count)}/{format_int(
               @scoreboard_result.summary.reachable_hosts
-            )} HYBRID PQ ({@scoreboard_result.summary.hybrid_pq_ready_pct}%)
+            )} HYBRID PQ ({format_pq_pct(@scoreboard_result.summary.hybrid_pq_ready_pct)})
           </span>
           <span class="pbt-mono">
             {pluralize(@scoreboard_result.summary.total_hosts, "host", "hosts")} scanned concurrently in {format_int(
@@ -110,7 +156,7 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
           </span>
         </div>
 
-        <div class="pbt-table-wrap">
+        <div class="pbt-table-wrap pbt-table-scroll">
           <table class="pbt-table">
             <thead>
               <tr>
@@ -124,9 +170,9 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
               </tr>
             </thead>
             <tbody>
-              <tr :for={row <- @scoreboard_result.hosts}>
-                <td><strong>{row.name}</strong></td>
-                <td class="pbt-mono">{row.host}</td>
+              <tr :for={row <- @hosts_paging.items}>
+                <td><strong title={row.name}>{row.name}</strong></td>
+                <td class="pbt-mono" title={row.host}>{row.host}</td>
                 <td>
                   <span class={[
                     "pbt-badge",
@@ -163,6 +209,11 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
             </tbody>
           </table>
         </div>
+        <.validate_pager
+          paging={@hosts_paging}
+          section="hosts"
+          label="Scoreboard hosts pagination"
+        />
 
         <p class="pbt-muted pbt-mono">
           Scoreboard digest: {@scoreboard_result.scoreboard_digest} · API: GET /api/v1/patchbay/security/scoreboard · MCP: patchbay_crypto_scoreboard
@@ -357,7 +408,7 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
 
         <ul class="pbt-check-list">
           <li
-            :for={chk <- @crypto_probe_result.checks}
+            :for={chk <- @crypto_checks_paging.items}
             class={"pbt-check-item pbt-check-item--" <> to_string(chk.level)}
           >
             <div class="pbt-check-item__main">
@@ -377,6 +428,11 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
             </div>
           </li>
         </ul>
+        <.validate_pager
+          paging={@crypto_checks_paging}
+          section="crypto_checks"
+          label="TLS probe checks pagination"
+        />
 
         <p class="pbt-muted pbt-mono">
           Verification digest: {@crypto_probe_result.verification_digest}
@@ -436,6 +492,7 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
         <textarea
           name="manifest"
           rows="6"
+          maxlength="2097152"
           placeholder="Paste Cargo.toml, mix.lock, package-lock.json, uv.lock, or runtime pins (e.g. openssl@3.0.15, rustls@0.23.46, ring@0.17.14)…"
         >{@crypto_input}</textarea>
         <div class="pbt-stack-form__foot">
@@ -480,17 +537,33 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
 
         <div :if={@crypto_audit_result.ready_packages != []} class="pbt-related-fixes">
           <h3>PQC-Capable Dependencies ({format_int(@crypto_audit_result.pqc_ready_count)})</h3>
+          <% {shown_ready, extra_ready} = Format.split_tags(@crypto_audit_result.ready_packages, 4) %>
           <div class="pbt-pill-group">
-            <span :for={r <- @crypto_audit_result.ready_packages} class="pbt-badge pbt-badge--good">
+            <span
+              :for={r <- shown_ready}
+              class="pbt-badge pbt-badge--good"
+              title={"#{r.package}#{if r.installed_version, do: "@#{r.installed_version}", else: ""} · #{Enum.join(r.algorithms || [], ", ")}"}
+            >
               {r.package}{if r.installed_version, do: "@#{r.installed_version}", else: ""} · {Enum.join(
-                r.algorithms,
+                r.algorithms || [],
                 ", "
               )}
             </span>
+            <details :if={extra_ready != []} class="pbt-more-tags">
+              <summary class="pbt-mini-pill">+{format_int(length(extra_ready))}</summary>
+              <div class="pbt-more-tags__list">
+                <span :for={r <- extra_ready} class="pbt-badge pbt-badge--good">
+                  {r.package}{if r.installed_version, do: "@#{r.installed_version}", else: ""} · {Enum.join(
+                    r.algorithms || [],
+                    ", "
+                  )}
+                </span>
+              </div>
+            </details>
           </div>
         </div>
 
-        <div :if={@crypto_audit_result.findings != []} class="pbt-table-wrap">
+        <div :if={@findings_paging.total > 0} class="pbt-table-wrap pbt-table-scroll">
           <table class="pbt-table">
             <thead>
               <tr>
@@ -501,16 +574,25 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
               </tr>
             </thead>
             <tbody>
-              <tr :for={f <- @crypto_audit_result.findings}>
+              <tr :for={f <- @findings_paging.items}>
                 <td>
-                  <strong class="pbt-mono">
+                  <strong class="pbt-mono" title={f.package}>
                     {f.package}{if f.installed_version, do: "@#{f.installed_version}", else: ""}
                   </strong>
                   <div class="pbt-muted">{f.ecosystem} · {humanize_slug(f.role)}</div>
                 </td>
                 <td>
+                  <% {shown_algs, extra_algs} = Format.split_tags(f.algorithms, 4) %>
                   <div class="pbt-pill-group">
-                    <span :for={alg <- f.algorithms} class="pbt-mini-pill">{alg}</span>
+                    <span :for={alg <- shown_algs} class="pbt-mini-pill" title={alg}>{alg}</span>
+                    <details :if={extra_algs != []} class="pbt-more-tags">
+                      <summary class="pbt-mini-pill" title={Enum.join(extra_algs, ", ")}>
+                        +{format_int(length(extra_algs))}
+                      </summary>
+                      <div class="pbt-more-tags__list">
+                        <span :for={alg <- extra_algs} class="pbt-mini-pill" title={alg}>{alg}</span>
+                      </div>
+                    </details>
                   </div>
                 </td>
                 <td>
@@ -534,6 +616,11 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
             </tbody>
           </table>
         </div>
+        <.validate_pager
+          paging={@findings_paging}
+          section="findings"
+          label="Crypto audit findings pagination"
+        />
 
         <p class="pbt-muted pbt-mono">
           Verification digest: {@crypto_audit_result.verification_digest}
@@ -584,6 +671,7 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
             <textarea
               name="before"
               rows="5"
+              maxlength="2097152"
               placeholder="Before migration (e.g. rustls@0.23.46, ring@0.17.14)…"
             >{@diff_before}</textarea>
           </label>
@@ -592,6 +680,7 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
             <textarea
               name="after"
               rows="5"
+              maxlength="2097152"
               placeholder="After migration (e.g. rustls@0.23.46, aws-lc-rs@1.19.0)…"
             >{@diff_after}</textarea>
           </label>
@@ -632,34 +721,67 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
 
         <div :if={@diff_result.resolved_findings != []} class="pbt-related-fixes">
           <h3>Resolved Findings ({format_int(length(@diff_result.resolved_findings))})</h3>
+          <% {shown_resolved, extra_resolved} = Format.split_tags(@diff_result.resolved_findings, 4) %>
           <div class="pbt-pill-group">
-            <span :for={item <- @diff_result.resolved_findings} class="pbt-badge pbt-badge--good">
+            <span :for={item <- shown_resolved} class="pbt-badge pbt-badge--good">
               {item.package}{if item.version, do: "@#{item.version}", else: ""} resolved
             </span>
+            <details :if={extra_resolved != []} class="pbt-more-tags">
+              <summary class="pbt-mini-pill">+{format_int(length(extra_resolved))}</summary>
+              <div class="pbt-more-tags__list">
+                <span :for={item <- extra_resolved} class="pbt-badge pbt-badge--good">
+                  {item.package}{if item.version, do: "@#{item.version}", else: ""} resolved
+                </span>
+              </div>
+            </details>
           </div>
         </div>
 
         <div :if={@diff_result.newly_pqc_ready != []} class="pbt-related-fixes">
           <h3>Newly PQC-Capable ({format_int(length(@diff_result.newly_pqc_ready))})</h3>
+          <% {shown_new_pqc, extra_new_pqc} = Format.split_tags(@diff_result.newly_pqc_ready, 4) %>
           <div class="pbt-pill-group">
             <span
-              :for={item <- @diff_result.newly_pqc_ready}
+              :for={item <- shown_new_pqc}
               class="pbt-badge pbt-badge--post-math"
             >
               {item.package}{if item.version, do: "@#{item.version}", else: ""} · {Enum.join(
-                item.algorithms,
+                item.algorithms || [],
                 ", "
               )}
             </span>
+            <details :if={extra_new_pqc != []} class="pbt-more-tags">
+              <summary class="pbt-mini-pill">+{format_int(length(extra_new_pqc))}</summary>
+              <div class="pbt-more-tags__list">
+                <span
+                  :for={item <- extra_new_pqc}
+                  class="pbt-badge pbt-badge--post-math"
+                >
+                  {item.package}{if item.version, do: "@#{item.version}", else: ""} · {Enum.join(
+                    item.algorithms || [],
+                    ", "
+                  )}
+                </span>
+              </div>
+            </details>
           </div>
         </div>
 
         <div :if={@diff_result.new_findings != []} class="pbt-related-fixes">
           <h3>New Regressions ({format_int(length(@diff_result.new_findings))})</h3>
+          <% {shown_reg, extra_reg} = Format.split_tags(@diff_result.new_findings, 4) %>
           <div class="pbt-pill-group">
-            <span :for={item <- @diff_result.new_findings} class="pbt-badge pbt-badge--critical">
+            <span :for={item <- shown_reg} class="pbt-badge pbt-badge--critical">
               {item.package} ({humanize_slug(item.status)})
             </span>
+            <details :if={extra_reg != []} class="pbt-more-tags">
+              <summary class="pbt-mini-pill">+{format_int(length(extra_reg))}</summary>
+              <div class="pbt-more-tags__list">
+                <span :for={item <- extra_reg} class="pbt-badge pbt-badge--critical">
+                  {item.package} ({humanize_slug(item.status)})
+                </span>
+              </div>
+            </details>
           </div>
         </div>
 
@@ -749,7 +871,7 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
         <div class="pbt-diff-grid">
           <label>
             <span class="pbt-muted pbt-mono">Label</span>
-            <input type="text" name="label" value={@authority_label} />
+            <input type="text" name="label" value={@authority_label} maxlength="120" />
           </label>
           <label>
             <span class="pbt-muted pbt-mono">Contract / Treasury Address (optional)</span>
@@ -819,17 +941,17 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
           </label>
           <label>
             <span class="pbt-muted pbt-mono">Owner Addresses (one per line)</span>
-            <textarea name="owner_addresses" rows="4">{@authority_owners}</textarea>
+            <textarea name="owner_addresses" rows="4" maxlength="16384">{@authority_owners}</textarea>
           </label>
           <label>
             <span class="pbt-muted pbt-mono">
               Exposed Owners (signed on-chain / hot keys)
             </span>
-            <textarea name="exposed_owners" rows="4">{@authority_exposed_owners}</textarea>
+            <textarea name="exposed_owners" rows="4" maxlength="16384">{@authority_exposed_owners}</textarea>
           </label>
           <label>
             <span class="pbt-muted pbt-mono">Safe Modules (optional, one per line)</span>
-            <textarea name="modules" rows="2">{@authority_modules}</textarea>
+            <textarea name="modules" rows="2" maxlength="16384">{@authority_modules}</textarea>
           </label>
           <label>
             <span class="pbt-muted pbt-mono">Out-of-Band Recovery Mode</span>
@@ -927,7 +1049,7 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
           </li>
         </ul>
 
-        <div class="pbt-table-wrap">
+        <div class="pbt-table-wrap pbt-table-scroll">
           <table class="pbt-table">
             <thead>
               <tr>
@@ -990,8 +1112,8 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
             </span>
           </p>
           <div
-            :if={@authority_result.onchain_observation.owner_exposure != []}
-            class="pbt-table-wrap"
+            :if={@owner_exposure_paging.total > 0}
+            class="pbt-table-wrap pbt-table-scroll"
           >
             <table class="pbt-table">
               <thead>
@@ -1004,8 +1126,8 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
                 </tr>
               </thead>
               <tbody>
-                <tr :for={ow <- @authority_result.onchain_observation.owner_exposure}>
-                  <td class="pbt-mono">{ow.address}</td>
+                <tr :for={ow <- @owner_exposure_paging.items}>
+                  <td class="pbt-mono" title={ow.address}>{ow.address}</td>
                   <td class="pbt-mono">{humanize_slug(ow.signer_kind)}</td>
                   <td class="pbt-mono">
                     {if is_nil(ow.nonce), do: "—", else: format_int(ow.nonce)}
@@ -1026,6 +1148,11 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
               </tbody>
             </table>
           </div>
+          <.validate_pager
+            paging={@owner_exposure_paging}
+            section="owner_exposure"
+            label="Owner exposure pagination"
+          />
           <p
             :for={caveat <- @authority_result.onchain_observation.caveats}
             class="pbt-muted"
@@ -1059,6 +1186,40 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
         </a>
       </div>
     </section>
+    """
+  end
+
+  defp validate_pager(assigns) do
+    ~H"""
+    <nav :if={@paging.pages > 1} class="pbt-catalog-foot" aria-label={@label}>
+      <span class="pbt-mono pbt-muted">
+        {Format.showing_summary(@paging)} · Page {format_int(@paging.page)} of {format_int(
+          @paging.pages
+        )}
+      </span>
+      <div class="pbt-pill-group">
+        <button
+          type="button"
+          class="pbt-btn pbt-btn--ghost"
+          phx-click="paginate_validate"
+          phx-value-section={@section}
+          phx-value-page={@paging.page - 1}
+          disabled={@paging.page <= 1}
+        >
+          ← Prev
+        </button>
+        <button
+          type="button"
+          class="pbt-btn pbt-btn--ghost"
+          phx-click="paginate_validate"
+          phx-value-section={@section}
+          phx-value-page={@paging.page + 1}
+          disabled={@paging.page >= @paging.pages}
+        >
+          Next →
+        </button>
+      </div>
+    </nav>
     """
   end
 

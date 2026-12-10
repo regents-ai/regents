@@ -27,9 +27,10 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   alias RegentsWeb.FormErrors
   alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Techtree.Components.{SkillInsights, UpliftProcess}
-  alias RegentsWeb.Techtree.{BreakUiFixtures, Layouts, Outage, Services}
+  alias RegentsWeb.Techtree.{BreakUiFixtures, CoreComponents, Format, Layouts, Outage, Services}
 
   @cancellable_states [:requested, :checking, :quoted, :accepted, :awaiting_payment]
+  @orders_page_size 25
 
   # The adoption plan's fields: name, label, hint, longest answer, and required? per lane.
   defp plan_fields(:skills) do
@@ -149,7 +150,8 @@ defmodule RegentsWeb.Techtree.OrdersLive do
        socket
        |> assign(
          access_context: BreakUiFixtures.dev_access_context(socket),
-         break_ui_mode: mode
+         break_ui_mode: mode,
+         orders_page: 1
        )
        |> assign(fixture_assigns)}
     else
@@ -158,6 +160,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
           page_title: "Orders",
           orders: nil,
           orders_scope: "all",
+          orders_page: 1,
           agent_names: %{},
           order: nil,
           order_preflight: nil,
@@ -429,7 +432,11 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   end
 
   def handle_event("filter_orders", %{"scope" => scope}, socket) do
-    {:noreply, assign(socket, :orders_scope, normalize_orders_scope(scope))}
+    {:noreply, assign(socket, orders_scope: normalize_orders_scope(scope), orders_page: 1)}
+  end
+
+  def handle_event("orders_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :orders_page, Format.parse_page(page))}
   end
 
   def handle_event("cancel_order", _params, %{assigns: %{order: %Order{} = order}} = socket) do
@@ -689,6 +696,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
               :if={Identity.authenticated?(@access_context) and @live_action == :index}
               orders={@orders}
               orders_scope={@orders_scope}
+              orders_page={Map.get(assigns, :orders_page, 1)}
               agent_names={@agent_names}
             />
             <.show
@@ -710,6 +718,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
 
   attr :orders, :any, required: true
   attr :orders_scope, :string, default: "all"
+  attr :orders_page, :integer, default: 1
   attr :agent_names, :map, default: %{}
 
   defp list(assigns) do
@@ -730,7 +739,17 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         {%{all: 0, active: 0, past: 0}, assigns.orders}
       end
 
-    assigns = assign(assigns, counts: counts, visible_orders: visible_orders)
+    pagination =
+      if is_list(visible_orders),
+        do: Format.paginate(visible_orders, assigns.orders_page, @orders_page_size),
+        else: nil
+
+    assigns =
+      assign(assigns,
+        counts: counts,
+        visible_orders: visible_orders,
+        orders_pagination: pagination
+      )
 
     ~H"""
     <Primitives.notice :if={@orders == :unreadable} tone="error">
@@ -774,7 +793,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
           phx-value-scope={key}
           aria-pressed={to_string(@orders_scope == key)}
         >
-          {label} <span class="skill-filter-btn__count">{count}</span>
+          {label} <span class="skill-filter-btn__count">{Format.int(count)}</span>
         </button>
       </div>
       <p class="project-note">
@@ -784,13 +803,19 @@ defmodule RegentsWeb.Techtree.OrdersLive do
     <p :if={is_list(@visible_orders) and @visible_orders == [] and is_list(@orders) and @orders != []} class="project-note">
       No orders in this filter.
     </p>
-    <ol :if={is_list(@visible_orders) and @visible_orders != []} id="orders-list" class="project-list">
-      <li :for={order <- @visible_orders} id={"order-#{order.id}"}>
+    <ol
+      :if={@orders_pagination && @orders_pagination.items != []}
+      id="orders-list"
+      class="project-list"
+    >
+      <li :for={order <- @orders_pagination.items} id={"order-#{order.id}"}>
         <.link patch={~p"/techtree/account/orders/#{order.id}"} class="project-list__link">
-          <span class="project-list__title">{order.title}</span>
+          <span class="project-list__title" title={order.title}>{order.title}</span>
           <span class="project-list__meta">
             {Services.fetch!(order.lane).name} · Requested <.day at={order.requested_at} />
-            <span :if={order.agent_wallet}> · via {agent_label(order.agent_wallet, @agent_names)}</span>
+            <span :if={order.agent_wallet} title={order.agent_wallet}>
+              · via {agent_label(order.agent_wallet, @agent_names)}
+            </span>
             <span :if={order.preferred_model}> · {order.preferred_model}</span>
             <span :if={order.quote_amount && !Order.skills_promo?(order)}> · {format_quote(
               order.quote_amount
@@ -802,6 +827,13 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         <.order_state state={customer_state(order)} />
       </li>
     </ol>
+    <CoreComponents.pager
+      :if={@orders_pagination}
+      id="orders-pager"
+      pagination={@orders_pagination}
+      event="orders_page"
+      noun="orders"
+    />
     """
   end
 
@@ -877,7 +909,8 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         {Services.fetch!(@order.lane).name} · Requested <.day at={@order.requested_at} />
         <span :if={@order.project_name}> · <code>{@order.project_name}</code></span>
         <span :if={@order.agent_wallet} id="order-paired-agent-attribution">
-          · Submitted by paired agent <strong>{agent_label(@order.agent_wallet, @agent_names)}</strong>
+          · Submitted by paired agent
+          <strong title={@order.agent_wallet}>{agent_label(@order.agent_wallet, @agent_names)}</strong>
         </span>
       </p>
     </header>
@@ -951,7 +984,9 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         <ul class="project-plain-list">
           <li :for={ev <- live_events(@order)}>
             <strong>{ev["stage"]}</strong>
-            · {ev["message"]} <span class="project-note">({ev["at"]})</span>
+            · {ev["message"]}
+            <% formatted_at = Format.format_iso_at(ev["at"]) %>
+            <span :if={formatted_at} class="project-note">({formatted_at})</span>
           </li>
         </ul>
       </div>
@@ -1077,6 +1112,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       >
         <label>Sponsored payment transaction hash<input
           name="transaction_hash"
+          maxlength="66"
           required
           pattern="0x[0-9a-fA-F]{64}"
           autocapitalize="none"
@@ -1107,7 +1143,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         </div>
         <div :if={@order.quote_expires_at}>
           <dt>Quote expires</dt>
-          <dd><.day at={@order.quote_expires_at} /></dd>
+          <dd><.day at={@order.quote_expires_at} allow_future /></dd>
         </div>
         <div :if={@order.payment_reference}>
           <dt>Payment reference</dt>
@@ -1372,10 +1408,17 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   end
 
   attr :at, DateTime, required: true
+  attr :allow_future, :boolean, default: false
 
   defp day(assigns) do
     ~H"""
-    <time datetime={DateTime.to_iso8601(@at)}>{Calendar.strftime(@at, "%-d %b %Y")}</time>
+    <%= if Format.valid_timestamp?(@at) do %>
+      <time datetime={DateTime.to_iso8601(@at)}>
+        {Format.format_date(@at, allow_future?: @allow_future)}
+      </time>
+    <% else %>
+      <span>—</span>
+    <% end %>
     """
   end
 
@@ -1394,7 +1437,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       {"Refused", order.refused_at},
       {"Expired", order.expired_at}
     ]
-    |> Enum.filter(fn {_label, ts} -> match?(%DateTime{}, ts) end)
+    |> Enum.filter(fn {_label, ts} -> match?(%DateTime{}, ts) and Format.valid_timestamp?(ts) end)
   end
 
   defp state_name(:intake), do: "Preparing invoice"
@@ -1531,20 +1574,10 @@ defmodule RegentsWeb.Techtree.OrdersLive do
 
   defp format_quote(_other), do: "—"
 
-  defp format_cents(cents) when is_integer(cents) and cents >= 0 do
-    dollars = div(cents, 100)
-    rem_cents = rem(cents, 100)
-
-    "$" <>
-      RegentFormat.add_delimiters(Integer.to_string(dollars)) <>
-      "." <> String.pad_leading(Integer.to_string(rem_cents), 2, "0")
-  end
-
+  defp format_cents(cents) when is_integer(cents) and cents >= 0, do: Format.cents(cents)
   defp format_cents(_other), do: "—"
 
-  defp size(bytes) when bytes < 1024, do: "#{bytes} bytes"
-  defp size(bytes) when bytes < 1_048_576, do: "#{Float.round(bytes / 1024, 1)} KB"
-  defp size(bytes), do: "#{Float.round(bytes / 1_048_576, 1)} MB"
+  defp size(bytes), do: Format.bytes(bytes)
 
   defp live_stage_text(%{live_progress: %{"stage" => stage}})
        when is_binary(stage) and stage != "",

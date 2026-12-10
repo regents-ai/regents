@@ -12,14 +12,17 @@ defmodule RegentsWeb.Techtree.TrainCopy do
   """
 
   alias Regents.Techtree.Train.Comparisons
+  alias RegentsWeb.Techtree.Format
 
   @doc "A share of attempts solved as a whole percentage: 40 of 114 is \"35%\"."
   @spec percent(Comparisons.side()) :: String.t()
-  def percent(%{solved: solved, attempts: attempts}), do: "#{round(solved * 100 / attempts)}%"
+  def percent(%{solved: solved, attempts: attempts}),
+    do: "#{round(Format.share_pct(solved, attempts))}%"
 
   @doc "Attempts solved as a count: \"40 of 114\"."
   @spec count(Comparisons.side()) :: String.t()
-  def count(%{solved: solved, attempts: attempts}), do: "#{solved} of #{attempts}"
+  def count(%{solved: solved, attempts: attempts}),
+    do: "#{Format.int(solved)} of #{Format.int(attempts)}"
 
   @doc "Attempts solved in full: \"35%, 40 of 114\"."
   @spec figure(Comparisons.side()) :: String.t()
@@ -27,7 +30,7 @@ defmodule RegentsWeb.Techtree.TrainCopy do
 
   @doc "One case's attempts solved: \"2 of 3\"."
   @spec solved(non_neg_integer(), pos_integer()) :: String.t()
-  def solved(solved, repeats), do: "#{solved} of #{repeats}"
+  def solved(solved, repeats), do: "#{Format.int(solved)} of #{Format.int(repeats)}"
 
   @doc ~s(One case's change in attempts solved, signed: "+2", "0" or "−1".)
   @spec change(Comparisons.final_case()) :: String.t()
@@ -35,13 +38,15 @@ defmodule RegentsWeb.Techtree.TrainCopy do
 
   @doc "How many more attempts the improved version solved: \"+52 attempts\"."
   @spec difference(Comparisons.t()) :: String.t()
-  def difference(%{final: %{original: original, improved: improved}}),
-    do: "#{signed(improved.solved - original.solved)} attempts"
+  def difference(%{final: %{original: original, improved: improved}}) do
+    diff = improved.solved - original.solved
+    "#{signed(diff)} #{attempts(abs(diff))}"
+  end
 
   @doc "The cases by change: \"25 better, 12 the same, 1 worse\"."
   @spec changes(Comparisons.t()) :: String.t()
   def changes(%{changes: %{better: better, same: same, worse: worse}}),
-    do: "#{better} better, #{same} the same, #{worse} worse"
+    do: "#{Format.int(better)} better, #{Format.int(same)} the same, #{Format.int(worse)} worse"
 
   @doc "The cases that did worse, named with their figures, or that none did."
   @spec worse(Comparisons.t()) :: String.t()
@@ -54,7 +59,7 @@ defmodule RegentsWeb.Techtree.TrainCopy do
         "One case did worse with the improved Skill: #{went(one, repeats)}."
 
       worse ->
-        "#{length(worse)} cases did worse with the improved Skill: " <>
+        "#{Format.int(length(worse))} cases did worse with the improved Skill: " <>
           Enum.map_join(worse, "; ", &went(&1, repeats)) <> "."
     end
   end
@@ -132,8 +137,8 @@ defmodule RegentsWeb.Techtree.TrainCopy do
   @doc "The final test in a sentence."
   @spec final_test(Comparisons.t()) :: String.t()
   def final_test(%{split: split, repeats: repeats, final: %{original: side}}) do
-    "The final test: #{split.final} cases nothing had seen, each asked #{repeats} times of each version, " <>
-      "#{side.attempts} attempts per side."
+    "The final test: #{Format.plural(split.final, "case", "cases")} nothing had seen, each asked #{Format.plural(repeats, "time", "times")} of each version, " <>
+      "#{Format.plural(side.attempts, "attempt", "attempts")} per side."
   end
 
   @doc """
@@ -151,18 +156,18 @@ defmodule RegentsWeb.Techtree.TrainCopy do
 
     [
       {"Split",
-       "We wrote #{total} cases for this test and split them once, before anything ran: " <>
-         "#{split.working} to work on the Skill, #{split.choosing} to choose between versions and " <>
-         "#{split.final} kept apart for the final test. Every version was asked each case #{repeats} times.",
+       "We wrote #{Format.plural(total, "case", "cases")} for this test and split them once, before anything ran: " <>
+         "#{Format.int(split.working)} to work on the Skill, #{Format.int(split.choosing)} to choose between versions and " <>
+         "#{Format.int(split.final)} kept apart for the final test. Every version was asked each case #{Format.plural(repeats, "time", "times")}.",
        []},
       {"Improve",
-       "Two revisions were made from the #{split.working} working cases alone: a single plain rewrite " <>
+       "Two revisions were made from the #{Format.plural(split.working, "working case", "working cases")} alone: a single plain rewrite " <>
          "by #{possessive(rewriter)}, and a revision by #{possessive(reviser)}, with " <>
          "#{possessive(proposer)} proposing its changes. On those cases the agent solved " <>
          "#{percent(start.no_skill)} of its attempts with no Skill (#{count(start.no_skill)}) and " <>
          "#{percent(start.original)} with the original (#{count(start.original)}).", []},
       {"Choose",
-       "The original and both revisions were tried on the #{split.choosing} choosing cases. " <>
+       "The original and both revisions were tried on the #{Format.plural(split.choosing, "choosing case", "choosing cases")}. " <>
          "#{sentence_start(revision(comparison))} solved the most and became the improved Skill.",
        [
          {"Original", choosing.original, false},
@@ -170,7 +175,7 @@ defmodule RegentsWeb.Techtree.TrainCopy do
          {reviser.name, choosing.revision, selected == :revision}
        ]},
       {"Final test",
-       "One run on the #{split.final} cases nothing had seen, #{final.original.attempts} attempts per version, " <>
+       "One run on the #{Format.plural(split.final, "case", "cases")} nothing had seen, #{Format.plural(final.original.attempts, "attempt", "attempts")} per version, " <>
          "with the same agent and settings on both sides.", []}
     ]
   end
@@ -236,7 +241,7 @@ defmodule RegentsWeb.Techtree.TrainCopy do
 
   @doc "A day, as the site writes one: \"14 Nov 2026\"."
   @spec date(Date.t()) :: String.t()
-  def date(date), do: Calendar.strftime(date, "%-d %b %Y")
+  def date(date), do: Format.format_date(date)
 
   defp went(%{id: id, original: original, improved: improved}, repeats),
     do: "#{id} went from #{solved(original, repeats)} to #{solved(improved, repeats)}"
@@ -244,9 +249,9 @@ defmodule RegentsWeb.Techtree.TrainCopy do
   defp sentence_start(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
 
   defp more_or_fewer(difference) when difference >= 0,
-    do: "#{difference} more #{attempts(difference)}"
+    do: "#{Format.int(difference)} more #{attempts(difference)}"
 
-  defp more_or_fewer(difference), do: "#{-difference} fewer #{attempts(-difference)}"
+  defp more_or_fewer(difference), do: "#{Format.int(-difference)} fewer #{attempts(-difference)}"
 
   defp attempts(1), do: "attempt"
   defp attempts(_count), do: "attempts"
@@ -254,7 +259,12 @@ defmodule RegentsWeb.Techtree.TrainCopy do
   # How often chance alone would give the difference: rarer than 1 in 1,000,
   # or about so many in 100, to one decimal place.
   defp how_often(p_value) when p_value < 0.001, do: "fewer than 1 time in 1,000"
-  defp how_often(p_value), do: "about #{per_hundred(p_value)} times in 100"
+
+  defp how_often(p_value) do
+    n = per_hundred(p_value)
+    word = if n == "1", do: "time", else: "times"
+    "about #{n} #{word} in 100"
+  end
 
   defp per_hundred(share) do
     case Float.round(share * 100.0, 1) do
@@ -264,6 +274,6 @@ defmodule RegentsWeb.Techtree.TrainCopy do
   end
 
   defp signed(0), do: "0"
-  defp signed(value) when value > 0, do: "+#{value}"
-  defp signed(value), do: "−#{-value}"
+  defp signed(value) when value > 0, do: "+#{Format.int(value)}"
+  defp signed(value), do: "−#{Format.int(-value)}"
 end

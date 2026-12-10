@@ -7,8 +7,10 @@ defmodule RegentsWeb.Patchbay.MyPostsController do
 
   alias Regents.Patchbay.{Forum, Members}
   alias RegentsWeb.Live.Session
-  alias RegentsWeb.Patchbay.{BreakUiFixtures, MyPostsHTML}
+  alias RegentsWeb.Patchbay.{BreakUiFixtures, Format, MyPostsHTML}
   alias RegentsWeb.Showcase.BreakUi
+
+  @page_size 25
 
   def index(conn, params) do
     account = conn.assigns[:current_human_account]
@@ -16,10 +18,22 @@ defmodule RegentsWeb.Patchbay.MyPostsController do
     cursor = params["after"]
     break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(conn), else: :demo
 
-    activity =
+    raw_activity =
       if break_ui_mode != :demo,
         do: BreakUiFixtures.my_posts_activity(break_ui_mode, kind),
         else: activity(account, kind, cursor)
+
+    {activity, activity_paging} =
+      case raw_activity do
+        %{results: rows} = page when is_list(rows) and length(rows) > @page_size ->
+          paging = Format.paginate_list(rows, params["page"], @page_size)
+          {%{page | results: paging.items, more?: false}, paging}
+
+        other ->
+          {other, nil}
+      end
+
+    preserved_params = preserved_my_posts_params(conn, params)
 
     conn
     |> put_resp_header("cache-control", "private, no-store")
@@ -29,7 +43,27 @@ defmodule RegentsWeb.Patchbay.MyPostsController do
     |> assign(:account_control, Session.account_control_for(account))
     |> assign(:page_title, "Your Patchbay posts")
     |> assign(:page_description, "Read the Patchbay posts and replies from your account.")
-    |> render(:index, kind: kind, cursor: cursor, activity: activity)
+    |> render(:index,
+      kind: kind,
+      cursor: cursor,
+      activity: activity,
+      activity_paging: activity_paging,
+      preserved_params: preserved_params
+    )
+  end
+
+  defp preserved_my_posts_params(conn, params) do
+    []
+    |> then(fn list ->
+      if BreakUi.enabled?() and is_binary(params["data"]) and params["data"] != "",
+        do: list ++ [{"data", params["data"]}],
+        else: list
+    end)
+    |> then(fn list ->
+      if BreakUi.enabled?() and BreakUi.rtl?(conn),
+        do: list ++ [{"dir", "rtl"}],
+        else: list
+    end)
   end
 
   defp activity(nil, _kind, _cursor), do: :signed_out

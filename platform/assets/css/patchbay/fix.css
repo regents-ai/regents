@@ -153,6 +153,7 @@
 .pb-fix-site-check, .pb-fix-directory { order: 1; }
 .pb-fix-directory[hidden] { display: none; }
 .pb-fix-directory[data-pb-arrived] { transform-origin: top left; animation: pb-fix-directory-in 200ms var(--ease-out) both; }
+.pb-fix-directory[data-pb-arrived]:dir(rtl) { transform-origin: top right; }
 @media (prefers-reduced-motion: reduce) {
   .pb-fix-directory[data-pb-arrived] { animation: pb-fix-directory-fade 160ms var(--ease-out) both; }
 }

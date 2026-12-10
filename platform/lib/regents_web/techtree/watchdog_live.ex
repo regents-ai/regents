@@ -16,12 +16,14 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.Read
   alias RegentsWeb.Showcase.BreakUi
-  alias RegentsWeb.Techtree.{BreakUiFixtures, Layouts}
+  alias RegentsWeb.Techtree.{BreakUiFixtures, CoreComponents, Format, Layouts}
 
   # How long a removed site stays, hidden, before the list drops it: until the
   # list's spring (LAYOUTS.bounce in hooks/motion/moments.ts) has settled, which
   # anime.js puts at 920ms. Dropping it sooner restarts the spring mid-glide.
   @leave_ms 920
+  @hosts_page_size 15
+  @routes_preview_limit 5
 
   @impl true
   def mount(params, _session, socket) do
@@ -34,7 +36,9 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
          page_title: "Watchdog",
          access_context: BreakUiFixtures.dev_access_context(socket),
          break_ui_mode: mode,
-         subscribed_topic: nil
+         subscribed_topic: nil,
+         hosts_page: 1,
+         expanded_host_routes: MapSet.new()
        )
        |> assign(BreakUiFixtures.watchdog_assigns(mode))}
     else
@@ -49,7 +53,9 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
          subscribed_topic: topic,
          hosts_read: %Read{},
          routes_read: %Read{},
-         leaving: []
+         leaving: [],
+         hosts_page: 1,
+         expanded_host_routes: MapSet.new()
        )
        |> attach_hook(:watchdog_unheard, :after_render, &unheard/1)
        |> load_initial_list()}
@@ -57,6 +63,22 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
   end
 
   @impl true
+  def handle_event("watchdog_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :hosts_page, Format.parse_page(page))}
+  end
+
+  def handle_event("toggle_host_routes", %{"host_id" => host_id}, socket) do
+    key = to_string(host_id)
+    expanded = socket.assigns[:expanded_host_routes] || MapSet.new()
+
+    updated =
+      if MapSet.member?(expanded, key),
+        do: MapSet.delete(expanded, key),
+        else: MapSet.put(expanded, key)
+
+    {:noreply, assign(socket, :expanded_host_routes, updated)}
+  end
+
   def handle_event("refresh_sites", _params, socket) do
     if BreakUi.enabled?() and socket.assigns[:break_ui_mode] not in [nil, :demo] do
       {:noreply, assign(socket, BreakUiFixtures.watchdog_assigns(socket.assigns.break_ui_mode))}
@@ -337,10 +359,18 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
 
   @impl true
   def render(assigns) do
+    hosts = assigns.hosts_read.value || []
+    hosts_page = Map.get(assigns, :hosts_page, 1)
+    hosts_pagination = Format.paginate(hosts, hosts_page, @hosts_page_size)
+
     assigns =
-      assign(assigns,
-        hosts: assigns.hosts_read.value || [],
+      assigns
+      |> assign_new(:expanded_host_routes, fn -> MapSet.new() end)
+      |> assign(
+        hosts: hosts,
+        hosts_pagination: hosts_pagination,
         routes: assigns.routes_read.value || %{},
+        routes_preview_limit: @routes_preview_limit,
         route_actions?: assigns.hosts_read.state == :ready and assigns.routes_read.state == :ready
       )
 
@@ -383,6 +413,7 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
                   name="origin"
                   type="text"
                   inputmode="url"
+                  maxlength="253"
                   placeholder="example.com"
                   aria-describedby={f.described_by}
                   aria-invalid={f.aria_invalid}
@@ -405,7 +436,9 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
                 Add site
               </Regent.Primitives.button>
             </form>
-            <p class="rg-muted">You can keep up to {Limits.max_hosts()} sites.</p>
+            <p class="rg-muted">
+              You can keep up to {Format.plural(Limits.max_hosts(), "site", "sites")}.
+            </p>
             <%!-- Last, so it comes and goes without the page rebuilding the form. --%>
             <Regent.Primitives.notice
               :if={@notice}
@@ -447,6 +480,7 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
           </Regent.Primitives.empty_state>
 
           <ol
+            :if={@hosts_pagination.items != []}
             id="watchdog-sites"
             class="watchdog-sites"
             phx-hook="WatchdogSites"
@@ -455,7 +489,7 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
             data-variant={RegentsWeb.Motion.standard("list")}
           >
             <li
-              :for={host <- @hosts}
+              :for={host <- @hosts_pagination.items}
               id={"watchdog-site-#{host.id}"}
               data-site
               data-layout-id={"watchdog-site-#{host.id}"}
@@ -533,9 +567,16 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
                     Prove the site first; addresses stay off until it's proven.
                   </p>
 
-                  <ul :if={routes_of(@routes, host) != []}>
-                    <li :for={route <- routes_of(@routes, host)}>
-                      <code>{route.url}</code>
+                  <% host_routes = routes_of(@routes, host) %>
+                  <% host_routes_expanded? = MapSet.member?(@expanded_host_routes, to_string(host.id)) %>
+                  <% visible_routes =
+                    if host_routes_expanded?,
+                      do: host_routes,
+                      else: Enum.take(host_routes, @routes_preview_limit) %>
+
+                  <ul :if={visible_routes != []}>
+                    <li :for={route <- visible_routes}>
+                      <code title={route.url}>{route.url}</code>
                       <Regent.Primitives.status tone={route_tone(route.state)}>
                         {route_label(route.state)}
                       </Regent.Primitives.status>
@@ -569,6 +610,29 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
                     </li>
                   </ul>
 
+                  <div
+                    :if={length(host_routes) > @routes_preview_limit}
+                    class="watchdog-routes__more"
+                  >
+                    <span>
+                      Showing {Format.int(length(visible_routes))} of {Format.plural(
+                        length(host_routes),
+                        "address",
+                        "addresses"
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      class="tt-pager__btn"
+                      phx-click="toggle_host_routes"
+                      phx-value-host_id={host.id}
+                    >
+                      {if host_routes_expanded?,
+                        do: "Show fewer addresses",
+                        else: "Show all #{Format.int(length(host_routes))} addresses"}
+                    </button>
+                  </div>
+
                   <form
                     :if={@hosts_read.state == :ready}
                     phx-submit="add_address"
@@ -585,6 +649,7 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
                         id={f.id}
                         name="url"
                         type="url"
+                        maxlength="2048"
                         placeholder={"https://#{host.origin}/path"}
                         aria-describedby={f.described_by}
                         aria-invalid={f.aria_invalid}
@@ -599,6 +664,13 @@ defmodule RegentsWeb.Techtree.WatchdogLive do
               </Regent.Structure.panel>
             </li>
           </ol>
+
+          <CoreComponents.pager
+            id="watchdog-sites-pager"
+            pagination={@hosts_pagination}
+            event="watchdog_page"
+            noun="sites"
+          />
         </div>
       </article>
     </Layouts.page>

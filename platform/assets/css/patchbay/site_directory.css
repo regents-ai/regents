@@ -19,6 +19,7 @@
 @media (hover: hover) and (pointer: fine) {
   .pb-showcase-tile:hover { border-color: var(--hairline-strong); }
   .pb-showcase-count { opacity: 0; transform-origin: top left; transform: translateY(4px); transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out); }
+  .pb-showcase-count:dir(rtl) { transform-origin: top right; }
   .pb-showcase-tile:hover .pb-showcase-count { opacity: 1; transform: translateY(0); }
   .pb-showcase-tile:focus-visible .pb-showcase-count { opacity: 1; transform: none; transition: none; }
 }

@@ -126,7 +126,7 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
       tier: "smoke_test",
       label: "Smoke-test power",
       note:
-        "#{n} cases#{split_txt}: validates pipeline mechanics, but cannot confirm statistical significance. Submit >= #{@recommended_min_cases} cases for a full held-out verdict."
+        "#{cases_label(n)}#{split_txt}: validates pipeline mechanics, but cannot confirm statistical significance. Submit >= #{@recommended_min_cases} cases for a full held-out verdict."
     }
   end
 
@@ -137,7 +137,7 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
       tier: "directional",
       label: "Directional power",
       note:
-        "#{n} cases#{split_txt}: large accuracy lifts can register, while moderate lifts may read inconclusive. >= #{@recommended_min_cases} cases recommended."
+        "#{cases_label(n)}#{split_txt}: large accuracy lifts can register, while moderate lifts may read inconclusive. >= #{@recommended_min_cases} cases recommended."
     }
   end
 
@@ -147,13 +147,17 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
     %{
       tier: "confirmatory",
       label: "Confirmatory power",
-      note: "#{n} cases#{split_txt}: sized for held-out significance testing."
+      note: "#{cases_label(n)}#{split_txt}: sized for held-out significance testing."
     }
   end
 
+  defp cases_label(1), do: "1 case"
+  defp cases_label(n), do: "#{RegentFormat.add_delimiters(Integer.to_string(n))} cases"
+
   defp format_split(%{"working" => w, "choosing" => c, "final" => f})
        when is_integer(w) and is_integer(c) and is_integer(f),
-       do: " (#{w} working / #{c} choosing / #{f} held-out)"
+       do:
+         " (#{RegentFormat.add_delimiters(Integer.to_string(w))} working / #{RegentFormat.add_delimiters(Integer.to_string(c))} choosing / #{RegentFormat.add_delimiters(Integer.to_string(f))} held-out)"
 
   defp format_split(_), do: ""
 

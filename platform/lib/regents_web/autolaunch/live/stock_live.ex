@@ -1,7 +1,8 @@
 defmodule RegentsWeb.Autolaunch.StockLive do
   @moduledoc false
   use RegentsWeb, :live_view
-  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [stock_identity: 1]
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
+    only: [grouped_int: 1, safe_short_address: 1, stock_identity: 1, valid_timestamp?: 1]
   import RegentsWeb.Autolaunch.Components.StockSelect, only: [stock_logo: 1]
   alias Regents.Autolaunch.Stocks.{Directory, MarketData, UpcomingCatalog}
   alias Regents.Autolaunch.Trade.Catalog
@@ -11,6 +12,7 @@ defmodule RegentsWeb.Autolaunch.StockLive do
   @stock_cache :autolaunch_stock_market_data
   @fresh_seconds 120
   @spread_topic "autolaunch:trade:spreads"
+  @pools_page_size 25
 
   def mount(%{"symbol" => symbol} = params, _, socket) do
     break_mode = BreakUiFixtures.resolve_mode(params)
@@ -21,33 +23,42 @@ defmodule RegentsWeb.Autolaunch.StockLive do
       {:ok,
        socket
        |> assign(PublicDocuments.stock_page(stock))
-       |> assign(
-         break_ui_mode: break_mode,
-         spreads: spreads,
-         stock: stock,
-         chain: chain,
-         directory_query: UpcomingCatalog.filters(params)
-       )}
-    else
-      case Directory.show(symbol) do
-        {:error, :stock_not_found} ->
-          raise NotFoundError
+         |> assign(
+           break_ui_mode: break_mode,
+           spreads: spreads,
+           stock: stock,
+           chain: chain,
+           pools_limit: @pools_page_size,
+           directory_query: UpcomingCatalog.filters(params)
+         )}
+      else
+        case Directory.show(symbol) do
+          {:error, :stock_not_found} ->
+            raise NotFoundError
 
-        {:ok, stock} ->
-          {:ok,
-           socket
-           |> subscribe_spreads()
-           |> assign_spreads()
-           |> assign(PublicDocuments.stock_page(stock))
-           |> assign(
-             break_ui_mode: :demo,
-             stock: stock,
-             chain: String.to_existing_atom(stock.chain),
-             directory_query: UpcomingCatalog.filters(params)
-           )}
+          {:ok, stock} ->
+            {:ok,
+             socket
+             |> subscribe_spreads()
+             |> assign_spreads()
+             |> assign(PublicDocuments.stock_page(stock))
+             |> assign(
+               break_ui_mode: :demo,
+               stock: stock,
+               chain: String.to_existing_atom(stock.chain),
+               pools_limit: @pools_page_size,
+               directory_query: UpcomingCatalog.filters(params)
+             )}
+        end
       end
     end
-  end
+
+    def handle_event("show_more_pools", _params, socket) do
+      limit = Map.get(socket.assigns, :pools_limit, @pools_page_size)
+      {:noreply, assign(socket, :pools_limit, limit + @pools_page_size)}
+    end
+
+    def handle_event(_, _, socket), do: {:noreply, socket}
 
   def handle_info(:stock_spreads_updated, s) do
     if BreakUiFixtures.active?(s.assigns[:break_ui_mode]),
@@ -57,6 +68,16 @@ defmodule RegentsWeb.Autolaunch.StockLive do
   def handle_info(_, s), do: {:noreply, s}
 
   def render(assigns) do
+    pools = assigns.stock.pools || []
+    limit = Map.get(assigns, :pools_limit, @pools_page_size)
+    visible_pools = Enum.take(pools, limit)
+
+    assigns =
+      assign(assigns,
+        visible_pools: visible_pools,
+        total_pools: length(pools)
+      )
+
     ~H"""
     <article class="fact-page upcoming-details">
       <header class="autolaunch-heading">
@@ -64,8 +85,8 @@ defmodule RegentsWeb.Autolaunch.StockLive do
         <div class="upcoming-details__heading">
           <.stock_logo stock={%{symbol: @stock.symbol}} />
           <div>
-            <h1>{@stock.symbol} <span>· {Catalog.chain_name(@chain)}</span></h1>
-            <p>{@stock.name}</p>
+            <h1 title={@stock.symbol}>{@stock.symbol} <span>· {Catalog.chain_name(@chain)}</span></h1>
+            <p title={@stock.name}>{@stock.name}</p>
           </div>
         </div>
       </header>
@@ -148,17 +169,34 @@ defmodule RegentsWeb.Autolaunch.StockLive do
         </dd>
       </dl>
       <.pool
-        :for={{pool, idx} <- Enum.with_index(@stock.pools, 1)}
+        :for={{pool, idx} <- Enum.with_index(@visible_pools, 1)}
         pool={pool}
         index={idx}
         chain={@chain}
       />
-      <p :if={@stock.pools == []} class="upcoming-details__note">
+      <div :if={@total_pools > length(@visible_pools)} class="market-list__more">
+        <p class="upcoming-details__note">
+          Showing 1–{grouped_int(length(@visible_pools))} of {grouped_int(@total_pools)} pools.
+        </p>
+        <Regent.Primitives.button type="button" variant="secondary" phx-click="show_more_pools">
+          Show more pools
+        </Regent.Primitives.button>
+      </div>
+      <p :if={@total_pools == 0} class="upcoming-details__note">
         Pool 1: address and liquidity not available.
       </p>
     </article>
     """
   end
+
+  def format_identifier(id), do: safe_short_address(id)
+
+  defp valid_0x_address?(id) when is_binary(id) do
+    trimmed = String.trim(id)
+    String.starts_with?(trimmed, "0x") and byte_size(trimmed) == 42
+  end
+
+  defp valid_0x_address?(_), do: false
 
   def stable(:base), do: "USDC"
   def stable(:robinhood), do: "USDG"
@@ -307,10 +345,14 @@ defmodule RegentsWeb.Autolaunch.StockLive do
   end
 
   defp pool(assigns) do
+    observed_at = assigns.pool["observed_at"]
+    valid_observed? = valid_timestamp?(observed_at)
+    assigns = assign(assigns, observed_at: observed_at, valid_observed?: valid_observed?)
+
     ~H"""
-    <section class="upcoming-details__pool" aria-label={"Pool #{@index}"}>
+    <section class="upcoming-details__pool" aria-label={"Pool #{grouped_int(@index)}"}>
       <header>
-        <h2>Pool {@index}<span :if={@pool["venue"]}> · {@pool["venue"]}</span></h2>
+        <h2>Pool {grouped_int(@index)}<span :if={@pool["venue"]}> · {@pool["venue"]}</span></h2>
         <.external
           :if={@pool["buy_url"] && @pool["identifier"]}
           href={@pool["buy_url"]}
@@ -338,10 +380,10 @@ defmodule RegentsWeb.Autolaunch.StockLive do
         <dt>Observed</dt>
         <dd>
           <time
-            :if={at = @pool["observed_at"]}
-            datetime={at |> String.replace_suffix(" UTC", "Z") |> String.replace(" ", "T")}
-          >{at}</time>
-          <span :if={!@pool["observed_at"]}>Date not available</span>
+            :if={@valid_observed?}
+            datetime={@observed_at |> String.replace_suffix(" UTC", "Z") |> String.replace(" ", "T")}
+          >{@observed_at}</time>
+          <span :if={!@valid_observed?}>Date not available</span>
           <span :if={@pool["historical"]}> · Historical; current depth unknown</span>
         </dd>
       </dl>
@@ -356,6 +398,15 @@ defmodule RegentsWeb.Autolaunch.StockLive do
   attr :kind, :string, default: "address"
 
   defp address(assigns) do
+    is_evm_addr? = valid_0x_address?(assigns.value)
+
+    assigns =
+      assign(assigns,
+        display_label: format_identifier(assigns.value),
+        resolved_kind: if(is_evm_addr?, do: assigns.kind, else: "id"),
+        resolved_variant: if(is_evm_addr?, do: "full", else: "compact")
+      )
+
     ~H"""
     <dt>{@label}</dt>
     <dd class="upcoming-details__address">
@@ -363,9 +414,11 @@ defmodule RegentsWeb.Autolaunch.StockLive do
         :if={@value}
         id={"stock-#{@id}"}
         address={@value}
+        label={@display_label}
+        title={@value}
         chain={Atom.to_string(@chain)}
-        kind={@kind}
-        variant="full"
+        kind={@resolved_kind}
+        variant={@resolved_variant}
       />
       <span :if={!@value}>Not verified</span>
     </dd>
@@ -380,14 +433,25 @@ defmodule RegentsWeb.Autolaunch.StockLive do
 
   defp format_liquidity(val) when is_binary(val) do
     case Decimal.parse(String.trim(val)) do
-      {d, ""} -> UsdValue.dollars(d)
+      {d, ""} -> format_liquidity(d)
       _ -> "Unknown"
     end
   end
 
-  defp format_liquidity(%Decimal{} = d), do: UsdValue.dollars(d)
-  defp format_liquidity(val) when is_integer(val), do: val |> Decimal.new() |> UsdValue.dollars()
-  defp format_liquidity(val) when is_float(val), do: val |> Decimal.from_float() |> UsdValue.dollars()
+  defp format_liquidity(%Decimal{} = d) do
+    rounded =
+      if Decimal.gte?(Decimal.abs(d), Decimal.new("0.01")),
+        do: Decimal.round(d, 2),
+        else: Decimal.round(d, 4)
+
+    UsdValue.dollars(rounded)
+  end
+
+  defp format_liquidity(val) when is_integer(val), do: val |> Decimal.new() |> format_liquidity()
+
+  defp format_liquidity(val) when is_float(val),
+    do: val |> Decimal.from_float() |> format_liquidity()
+
   defp format_liquidity(_), do: "Unknown"
 
   defp feed_note(%{feed_address: nil}), do: "No verified same-chain feed address is available."

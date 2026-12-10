@@ -200,6 +200,11 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
   text-decoration: none;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 @media (hover: hover) and (pointer: fine) {
   .pb-row-title:hover {
@@ -258,6 +263,30 @@
 }
 .pb-row-foot .pb-tag {
   overflow-wrap: anywhere;
+}
+.pb-tags-more {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+  max-width: 100%;
+}
+.pb-tags-more > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.pb-tags-more > summary::-webkit-details-marker {
+  display: none;
+}
+.pb-tags-more__list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  max-width: 100%;
+}
+.pb-tags-more[open] {
+  display: flex;
+  flex-basis: 100%;
 }
 /* On a phone each chip is a full finger tall; only its pill is drawn. */
 @container pb-page (max-width: 599px) {
@@ -329,7 +358,7 @@
 @container pb-page (max-width: 599px) {
   /* The badge column narrows; titles still start in one line. */
   .pb-feed-list {
-    margin-inline: -.75rem;
+    margin-inline: 0;
   }
   .pb-row {
     grid-template-columns: minmax(2.75rem, max-content) minmax(0, 1fr);

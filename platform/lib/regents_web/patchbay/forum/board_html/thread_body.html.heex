@@ -33,8 +33,12 @@ changes ticks once. What is drawn only with the page is kept as drawn
   replies={@report.reply_count}
   views={@report.view_count}
   likes={@report.thread_like_count}
-  last_activity_at={@report.last_activity_at}
-  last_activity={RegentFormat.relative_time(@report.last_activity_at, DateTime.utc_now())}
+  last_activity_at={
+    if RegentsWeb.Patchbay.Format.valid_datetime?(@report.last_activity_at),
+      do: @report.last_activity_at,
+      else: nil
+  }
+  last_activity={RegentsWeb.Patchbay.Format.format_timestamp(@report.last_activity_at)}
   phx-hook="MotionThread"
   data-variant="roll"
   data-arrivals=".rg-discussion__replies > li"
@@ -61,8 +65,12 @@ changes ticks once. What is drawn only with the page is kept as drawn
     opening
     author={author_name(@report.author, @report.browser_session_id, @report.author_kind)}
     author_href={author_href(@report.author)}
-    at={@report.inserted_at}
-    ago={RegentFormat.relative_time(@report.inserted_at, DateTime.utc_now())}
+    at={
+      if RegentsWeb.Patchbay.Format.valid_datetime?(@report.inserted_at),
+        do: @report.inserted_at,
+        else: nil
+    }
+    ago={RegentsWeb.Patchbay.Format.format_timestamp(@report.inserted_at)}
     href={PostAddress.path(@report)}
   >
     <:avatar>

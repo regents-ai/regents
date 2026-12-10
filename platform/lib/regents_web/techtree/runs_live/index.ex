@@ -73,6 +73,8 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Techtree.BreakUiFixtures
   alias RegentsWeb.Techtree.Components.ShareDialog
+  alias RegentsWeb.Techtree.CoreComponents
+  alias RegentsWeb.Techtree.Format
   alias RegentsWeb.Techtree.Layouts
   alias RegentsWeb.Techtree.ModelAccess
   alias RegentsWeb.Techtree.Outage
@@ -83,6 +85,9 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
 
   @published_result_params ~w(agent agent_version model challenge route before_sequence limit)
   @results_return_params @published_result_params ++ ~w(track lane open)
+  @exp_page_size 50
+  @entries_page_size 25
+  @comparisons_page_size 25
 
   @impl true
   def mount(params, _session, socket) do
@@ -100,6 +105,9 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
        formal_summary: Registry.summary(),
        exp_track: "all",
        exp_lane: "all",
+       exp_page: 1,
+       entries_page: 1,
+       comparisons_page: 1,
        expanded_experiments: MapSet.new(),
        results_query_params: %{},
        experiment_query: []
@@ -113,10 +121,18 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
     if BreakUi.enabled?() and mode != :demo do
       {:noreply,
        socket
-       |> assign(:break_ui_mode, mode)
+       |> assign(
+         break_ui_mode: mode,
+         exp_page: 1,
+         entries_page: 1,
+         comparisons_page: 1
+       )
        |> assign(BreakUiFixtures.runs_index_assigns(mode, params))}
     else
-      socket = apply_experiment_params(socket, params)
+      socket =
+        socket
+        |> assign(exp_page: 1, entries_page: 1, comparisons_page: 1)
+        |> apply_experiment_params(params)
 
       case Outage.read(fn -> show(socket, params) end) do
         {:ok, socket} -> {:noreply, socket}
@@ -269,6 +285,18 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
     {:noreply, assign(socket, :expanded_experiments, next)}
   end
 
+  def handle_event("exp_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :exp_page, Format.parse_page(page))}
+  end
+
+  def handle_event("entries_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :entries_page, Format.parse_page(page))}
+  end
+
+  def handle_event("comparisons_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :comparisons_page, Format.parse_page(page))}
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   defp apply_experiment_params(socket, params) do
@@ -283,15 +311,26 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
       |> Map.take(@results_return_params)
       |> then(fn map -> if valid_open, do: map, else: Map.delete(map, "open") end)
 
-    socket
-    |> apply_experiment_filters(track, lane)
-    |> assign(
+    socket = apply_experiment_filters(socket, track, lane)
+    exp_page = page_for_experiment(socket.assigns.visible_experiments, valid_open)
+
+    assign(socket,
+      exp_page: exp_page,
       expanded_experiments: expanded,
       results_query_params: results_query_params,
       experiment_query: exp_query,
       formal_summary: Registry.summary()
     )
   end
+
+  defp page_for_experiment(visible, open_id) when is_binary(open_id) do
+    case Enum.find_index(visible, &(&1.id == open_id)) do
+      nil -> 1
+      idx -> div(idx, @exp_page_size) + 1
+    end
+  end
+
+  defp page_for_experiment(_visible, _open_id), do: 1
 
   defp valid_open_experiment(experiments, open_id) when is_binary(open_id) do
     if Enum.any?(experiments, &(&1.id == open_id)), do: open_id, else: nil
@@ -339,6 +378,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
     assign(socket,
       exp_track: track,
       exp_lane: lane,
+      exp_page: 1,
       visible_experiments: visible,
       exp_summary: Experiments.summarize(visible)
     )
@@ -346,7 +386,22 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
 
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, :connected, connected?(assigns.socket))
+    entries_pagination =
+      Format.paginate(assigns.entries, Map.get(assigns, :entries_page, 1), @entries_page_size)
+
+    comparisons_pagination =
+      Format.paginate(
+        assigns.comparisons,
+        Map.get(assigns, :comparisons_page, 1),
+        @comparisons_page_size
+      )
+
+    assigns =
+      assign(assigns,
+        connected: connected?(assigns.socket),
+        entries_pagination: entries_pagination,
+        comparisons_pagination: comparisons_pagination
+      )
 
     ~H"""
     <Layouts.page wide flush>
@@ -385,6 +440,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         formal_summary={@formal_summary}
         exp_track={@exp_track}
         exp_lane={@exp_lane}
+        exp_page={Map.get(assigns, :exp_page, 1)}
         expanded_experiments={@expanded_experiments}
       />
 
@@ -532,7 +588,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         </section>
 
         <p :if={@entries != []} id="results-count" class="results-context" aria-live="polite">
-          Showing {@matching} of {@total} {results_word(@total)}
+          Showing {Format.int(@matching)} of {Format.int(@total)} {results_word(@total)}
           <span>Signed by the publisher · Files checked · Not rerun by anyone else</span>
         </p>
 
@@ -603,13 +659,15 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
             </thead>
             <tbody id="results-rows">
               <tr
-                :for={entry <- @entries}
+                :for={entry <- @entries_pagination.items}
                 id={"run-entry-#{entry.log_sequence}"}
                 class={["results-ledger__row", entry.withdrawn_at && "is-withdrawn"]}
                 data-result-row
               >
                 <th scope="row" class="results-ledger__skill">
-                  <a href={entry_url(entry, @results_query_params)}>{ResultNames.skill(entry)}</a>
+                  <a href={entry_url(entry, @results_query_params)} title={ResultNames.skill(entry)}>
+                    {ResultNames.skill(entry)}
+                  </a>
                   <small>
                     vs baseline
                     <a
@@ -638,7 +696,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
                 </td>
                 <td class="results-ledger__tasks" data-label="Tasks ↑ / = / ↓">
                   <span aria-label={task_words(entry)} title={task_words(entry)}>
-                    {entry.wins} / {entry.ties} / {entry.losses}
+                    {Format.int(entry.wins)} / {Format.int(entry.ties)} / {Format.int(entry.losses)}
                   </span>
                 </td>
                 <td class="results-ledger__verdict" data-label="Verdict">
@@ -651,7 +709,10 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
                   {ModelAccess.ran_on!(entry.subject_provider)}
                 </td>
                 <td class="results-ledger__date" data-label="Published">
-                  <time datetime={DateTime.to_iso8601(entry.accepted_at)}>
+                  <time datetime={
+                    if Format.valid_timestamp?(entry.accepted_at),
+                      do: DateTime.to_iso8601(entry.accepted_at)
+                  }>
                     {arrived(entry.accepted_at)}
                   </time>
                 </td>
@@ -666,6 +727,12 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
             </tbody>
           </table>
         </div>
+        <CoreComponents.pager
+          id="results-entries-pager"
+          pagination={@entries_pagination}
+          event="entries_page"
+          noun="results"
+        />
 
         <p :if={@next_before_sequence} class="runs-index__pagination">
           <.link
@@ -707,17 +774,23 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         </header>
         <ul class="mk-status">
           <li
-            :for={comparison <- @comparisons}
+            :for={comparison <- @comparisons_pagination.items}
             id={"comparison-#{comparison.slug}"}
             data-verdict={comparison.verdict}
           >
-            <.link navigate={~p"/techtree/train/#{comparison.slug}"}>
+            <.link navigate={~p"/techtree/train/#{comparison.slug}"} title={comparison.skill.name}>
               {comparison.skill.name} · Original {TrainCopy.percent(comparison.final.original)} → Revised {TrainCopy.percent(
                 comparison.final.improved
               )} · {TrainCopy.verdict_name(comparison)}
             </.link>
           </li>
         </ul>
+        <CoreComponents.pager
+          id="results-comparisons-pager"
+          pagination={@comparisons_pagination}
+          event="comparisons_page"
+          noun="comparisons"
+        />
         <p class="mk-links">
           <.link
             navigate={~p"/techtree/docs/verify" <> "#blog-section-skill-comparisons"}
@@ -895,24 +968,32 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   defp results_word(_count), do: "Results"
 
   defp task_words(entry) do
-    "#{entry.wins} better, #{entry.ties} same, #{entry.losses} worse"
+    "#{Format.int(entry.wins)} better, #{Format.int(entry.ties)} same, #{Format.int(entry.losses)} worse"
   end
 
-  defp arrived(at) do
-    at
-    |> DateTime.truncate(:second)
-    |> Calendar.strftime("%Y-%m-%d %H:%M UTC")
-  end
+  defp arrived(at), do: Format.format_datetime(at, format: "%Y-%m-%d %H:%M UTC")
 
   defp withdrawn_words(at) do
-    "Withdrawn by the participant on " <> Calendar.strftime(at, "%-d %B %Y")
+    if Format.valid_timestamp?(at) do
+      "Withdrawn by the participant on " <> Format.format_date(at, format: "%-d %B %Y")
+    else
+      "Withdrawn by the participant"
+    end
   end
 
   defp factory_experiments_section(assigns) do
+    exp_pagination =
+      Format.paginate(
+        assigns.visible_experiments,
+        Map.get(assigns, :exp_page, 1),
+        @exp_page_size
+      )
+
     assigns =
       assign(assigns,
         track_options: Experiments.track_options(),
         lane_options: Experiments.lane_options(),
+        exp_pagination: exp_pagination,
         all_open?: all_visible_open?(assigns.visible_experiments, assigns.expanded_experiments)
       )
 
@@ -947,10 +1028,12 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
             <TelemetryCard.glyph kind={:bars} />
           </div>
           <span id="exp-kpi-count" class="exp-kpi__value" data-telemetry-count>
-            {@exp_summary.count}
+            {Format.int(@exp_summary.count)}
           </span>
           <span class="exp-kpi__sub">
-            {@exp_summary.post_crypto_count} post-crypto · {@exp_summary.core_factory_count} core factory
+            {Format.int(@exp_summary.post_crypto_count)} post-crypto · {Format.int(
+              @exp_summary.core_factory_count
+            )} core factory
           </span>
         </div>
         <div class="exp-kpi" data-tcard data-card-tone="3">
@@ -977,10 +1060,12 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
             <TelemetryCard.glyph kind={:triad} />
           </div>
           <span id="exp-kpi-pq-proofs" class="exp-kpi__value" data-telemetry-count>
-            {@formal_summary.post_quantum_signed_count}
+            {Format.int(@formal_summary.post_quantum_signed_count)}
           </span>
           <span class="exp-kpi__sub">
-            {@formal_summary.state_machine_count} Everystate · {@formal_summary.formal_proof_count} Lean 4 · {@formal_summary.conformance_count} crypto
+            {Format.int(@formal_summary.state_machine_count)} Everystate · {Format.int(
+              @formal_summary.formal_proof_count
+            )} Lean 4 · {Format.int(@formal_summary.conformance_count)} crypto
           </span>
         </.link>
       </div>
@@ -1000,7 +1085,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
             >
               {label}
               <span class="exp-choice__count">
-                {track_count(@experiments, slug, @exp_lane)}
+                {Format.int(track_count(@experiments, slug, @exp_lane))}
               </span>
             </button>
           </div>
@@ -1019,7 +1104,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
             >
               {label}
               <span class="exp-choice__count">
-                {lane_count(@experiments, @exp_track, slug)}
+                {Format.int(lane_count(@experiments, @exp_track, slug))}
               </span>
             </button>
           </div>
@@ -1028,7 +1113,11 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
 
       <div class="exp-toolbar" aria-live="polite">
         <span id="exp-visible-count">
-          Showing {length(@visible_experiments)} of {length(@experiments)} verified experiments ·
+          Showing {Format.int(length(@visible_experiments))} of {Format.plural(
+            length(@experiments),
+            "verified experiment",
+            "verified experiments"
+          )} ·
           Disjoint held-out splits · Zero cherry-picking
         </span>
         <div class="exp-toolbar__actions">
@@ -1060,14 +1149,25 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         </button>
       </p>
 
-      <div :if={@visible_experiments != []} id="exp-list" class="exp-list" phx-hook="TelemetryDeck">
+      <div
+        :if={@exp_pagination.items != []}
+        id="exp-list"
+        class="exp-list"
+        phx-hook="TelemetryDeck"
+      >
         <.experiment_card
-          :for={{exp, index} <- Enum.with_index(@visible_experiments)}
+          :for={{exp, index} <- Enum.with_index(@exp_pagination.items)}
           experiment={exp}
           index={index}
           expanded?={MapSet.member?(@expanded_experiments, exp.id)}
         />
       </div>
+      <CoreComponents.pager
+        id="exp-pager"
+        pagination={@exp_pagination}
+        event="exp_page"
+        noun="experiments"
+      />
     </section>
     """
   end
@@ -1101,11 +1201,13 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
             <span aria-hidden="true">·</span>
             <span>{Enum.map_join(@experiment.lanes, " + ", &Experiments.lane_label/1)}</span>
             <span aria-hidden="true">·</span>
-            <time datetime={Date.to_iso8601(@experiment.date)}>
-              {Calendar.strftime(@experiment.date, "%d %b %Y")}
+            <time datetime={
+              if Format.valid_timestamp?(@experiment.date), do: Date.to_iso8601(@experiment.date)
+            }>
+              {Format.format_date(@experiment.date, format: "%d %b %Y")}
             </time>
           </div>
-          <h3 class="exp-card__title">{@experiment.title}</h3>
+          <h3 class="exp-card__title" title={@experiment.title}>{@experiment.title}</h3>
           <p class="exp-card__question">{@experiment.question}</p>
         </div>
         <div class="exp-card__status">
@@ -1161,8 +1263,18 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
       </dl>
 
       <footer class="exp-card__foot">
+        <% {visible_targets, extra_targets} =
+          Enum.split(@experiment.ecosystem_targets || [], 4) %>
         <ul class="exp-tags" aria-label="Target surfaces">
-          <li :for={tag <- @experiment.ecosystem_targets}>{tag}</li>
+          <li :for={tag <- visible_targets} title={tag}>{tag}</li>
+          <li :if={extra_targets != []} class="exp-tags__more-item">
+            <details class="exp-tags__more">
+              <summary>+{Format.int(length(extra_targets))}</summary>
+              <div class="exp-tags__more-list">
+                <span :for={tag <- extra_targets} title={tag}>{tag}</span>
+              </div>
+            </details>
+          </li>
         </ul>
         <div class="exp-card__actions">
           <ShareDialog.share_dialog
@@ -1299,20 +1411,14 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   defp track_meta_class(_track), do: nil
 
   defp bar_width(percent) do
-    percent |> max(0.0) |> min(100.0) |> :erlang.float_to_binary(decimals: 2)
+    percent |> Format.clamp_pct() |> :erlang.float_to_binary(decimals: 2)
   end
 
   defp format_percent(percent) do
-    :erlang.float_to_binary(percent / 1, decimals: 1) <> "%"
+    Format.fixed(Format.clamp_pct(percent), 1) <> "%"
   end
 
-  defp format_integer(n) when is_integer(n) do
-    n
-    |> Integer.to_string()
-    |> String.reverse()
-    |> String.replace(~r/(\d{3})(?=\d)/, "\\1,")
-    |> String.reverse()
-  end
+  defp format_integer(n), do: Format.int(n)
 
   defp sampling_mismatch_note(experiment) do
     arm_temps =

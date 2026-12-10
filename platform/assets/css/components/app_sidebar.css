@@ -38,7 +38,9 @@ body.workspace-page:has(#workspace-guides) {
 
 .workspace-sidebar {
   position: fixed;
-  inset: 0 auto 0 0;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
   inline-size: var(--workspace-sidebar-size);
   overflow: auto;
   overscroll-behavior: contain;
@@ -200,7 +202,8 @@ body.workspace-page:has(#workspace-guides) {
 .workspace-sidebar .workspace-product__links {
   display: grid;
   gap: 2px;
-  margin: 2px 0 .375rem 1.8rem;
+  margin-block: 2px .375rem;
+  margin-inline: 1.8rem 0;
   padding: 0;
   list-style: none;
 }
@@ -286,6 +289,10 @@ body.workspace-page:has(#workspace-guides) {
   opacity: 0.65;
 }
 
+[dir="rtl"] .workspace-flyout-toggle__icon {
+  scale: -1 1;
+}
+
 .workspace-nav-item[data-flyout-open="true"] .workspace-flyout-toggle__icon,
 .workspace-nav-item--has-flyout:hover .workspace-flyout-toggle__icon {
   opacity: 1;
@@ -299,7 +306,8 @@ body.workspace-page:has(#workspace-guides) {
   .workspace-flyout {
     position: fixed;
     inset-block-start: var(--flyout-top, 0px);
-    inset-inline-start: var(--flyout-left, var(--workspace-sidebar-size));
+    inset-inline-start: var(--flyout-inline-start, var(--workspace-sidebar-size));
+    inset-inline-end: auto;
     z-index: var(--rg-layer-tip);
     min-inline-size: 12.25rem;
     max-inline-size: 15.5rem;
@@ -332,6 +340,10 @@ body.workspace-page:has(#workspace-guides) {
     .workspace-nav-item[data-flyout-open="true"] > .workspace-flyout {
       animation: workspace-flyout-in var(--duration-fast) var(--ease-out);
     }
+
+    [dir="rtl"] .workspace-nav-item[data-flyout-open="true"] > .workspace-flyout {
+      animation: workspace-flyout-in-rtl var(--duration-fast) var(--ease-out);
+    }
   }
 }
 
@@ -339,6 +351,17 @@ body.workspace-page:has(#workspace-guides) {
   from {
     opacity: 0;
     translate: -4px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes workspace-flyout-in-rtl {
+  from {
+    opacity: 0;
+    translate: 4px 0;
   }
   to {
     opacity: 1;
@@ -453,7 +476,9 @@ body.workspace-page:has(#workspace-guides) {
 .workspace-toggle {
   --workspace-toggle-travel: -.2rem;
   position: fixed;
-  inset: 50% auto auto var(--workspace-sidebar-size);
+  inset-block-start: 50%;
+  inset-inline-start: var(--workspace-sidebar-size);
+  inset-inline-end: auto;
   translate: 0 -50%;
   display: grid;
   place-items: center;
@@ -464,6 +489,18 @@ body.workspace-page:has(#workspace-guides) {
   background: transparent;
   color: var(--color-fg-muted);
   cursor: pointer;
+}
+
+[dir="rtl"] .workspace-toggle {
+  --workspace-toggle-travel: .2rem;
+}
+
+[dir="rtl"] :is(body.workspace-page.workspace-collapsed .workspace-bar, .workspace-bar[data-collapsed="true"]) .workspace-toggle {
+  --workspace-toggle-travel: -.2rem;
+}
+
+[dir="rtl"] .workspace-toggle > .rg-icon {
+  scale: -1 1;
 }
 
 .workspace-toggle__line {
@@ -637,12 +674,19 @@ body:not(.workspace-collapsed) .workspace-bar:not([data-collapsed="true"]) .work
   .workspace-sidebar {
     position: fixed;
     inset-block-start: var(--workspace-bar-height);
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    inset-inline-end: auto;
     z-index: var(--rg-layer-panel);
     inline-size: min(var(--workspace-sidebar-width), 85vw);
     /* The last row clears a phone's home bar, and the rows clear a notch when it is on its side. */
     padding-block-end: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
     padding-inline-start: calc(var(--space-1) + env(safe-area-inset-left, 0px));
     visibility: hidden;
+  }
+
+  [dir="rtl"] .workspace-sidebar {
+    padding-inline-start: calc(var(--space-1) + env(safe-area-inset-right, 0px));
   }
 
   .workspace-sidebar__heading {
@@ -672,10 +716,16 @@ body:not(.workspace-collapsed) .workspace-bar:not([data-collapsed="true"]) .work
     rotate: 90deg;
   }
 
+  [dir="rtl"] .workspace-nav-item[data-flyout-open="true"] .workspace-flyout-toggle__icon {
+    scale: 1 1;
+    rotate: 90deg;
+  }
+
   .workspace-nav-item[data-flyout-open="true"] > .workspace-flyout {
     display: grid;
     gap: 0.25rem;
-    margin: 0.125rem 0 0.375rem 0.75rem;
+    margin-block: 0.125rem 0.375rem;
+    margin-inline: 0.75rem 0;
     padding-inline-start: 0.5rem;
     border-inline-start: 1px solid var(--hairline);
   }

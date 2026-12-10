@@ -212,7 +212,7 @@ defmodule RegentsWeb.Autolaunch.TokenDetails do
       "- Treasury security: immutable recipient #{v.address}, #{AutolaunchHelpers.display_action(v.classification)}, #{verification(v)}"
 
   defp verification(%{verification_state: "verified", source_block_number: b}),
-    do: "verified at Base block #{b}"
+    do: "verified at Base block #{grouped(b)}"
 
   defp verification(_), do: "not verified"
   defp yours(_, nil, _), do: nil

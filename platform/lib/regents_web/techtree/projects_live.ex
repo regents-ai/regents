@@ -40,9 +40,19 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   alias Regents.Techtree.Projects.Package
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.Showcase.BreakUi
-  alias RegentsWeb.Techtree.{AdoptionCard, BreakUiFixtures, Layouts, Outage, Services}
+  alias RegentsWeb.Techtree.{
+    AdoptionCard,
+    BreakUiFixtures,
+    CoreComponents,
+    Format,
+    Layouts,
+    Outage,
+    Services
+  }
   alias RegentsWeb.Techtree.Components.{ShareDialog, SkillInsights, UpliftProcess}
   alias RegentsWeb.Techtree.ShareCard.Story
+
+  @projects_page_size 25
 
   @impl true
   def mount(params, session, socket) do
@@ -58,6 +68,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       assign(socket,
         page_title: "Projects",
         projects: nil,
+        projects_page: 1,
         project: nil,
         adoption_order_id: AsyncResult.ok(nil),
         skill_diff: nil,
@@ -66,6 +77,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
         order_live_progress: %{},
         diff_mode: "side_by_side",
         case_filter: "all",
+        cases_page: 1,
         selected_case: nil
       )
 
@@ -245,9 +257,17 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     {:noreply, assign(socket, :diff_mode, mode)}
   end
 
+  def handle_event("projects_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :projects_page, Format.parse_page(page))}
+  end
+
   def handle_event("filter_cases", %{"filter" => filter}, socket)
       when filter in ~w(all improved regressed flaky same) do
-    {:noreply, assign(socket, :case_filter, filter)}
+    {:noreply, assign(socket, case_filter: filter, cases_page: 1)}
+  end
+
+  def handle_event("cases_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :cases_page, Format.parse_page(page))}
   end
 
   def handle_event("toggle_case", %{"case" => case_id}, socket) when is_binary(case_id) do
@@ -292,6 +312,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
             <.list
               :if={Identity.authenticated?(@access_context) and @live_action == :index}
               projects={@projects}
+              projects_page={Map.get(assigns, :projects_page, 1)}
             />
             <.show
               :if={Identity.authenticated?(@access_context) and @live_action == :show}
@@ -303,6 +324,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
               order_live_progress={@order_live_progress}
               diff_mode={@diff_mode}
               case_filter={@case_filter}
+              cases_page={Map.get(assigns, :cases_page, 1)}
               selected_case={@selected_case}
             />
           </article>
@@ -313,8 +335,16 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   end
 
   attr :projects, :any, required: true, doc: "the person's projects, or :unreadable"
+  attr :projects_page, :integer, default: 1
 
   defp list(assigns) do
+    pagination =
+      if is_list(assigns.projects),
+        do: Format.paginate(assigns.projects, assigns.projects_page, @projects_page_size),
+        else: nil
+
+    assigns = assign(assigns, :projects_pagination, pagination)
+
     ~H"""
     <Primitives.notice :if={@projects == :unreadable} tone="error">
       Your projects couldn’t be read. Refresh the page to try again.
@@ -343,10 +373,14 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     <p :if={is_list(@projects) and @projects != []} class="project-note">
       Tracking an active Uplift Factory request? <.link navigate={~p"/techtree/account/orders"}>View your orders</.link>.
     </p>
-    <ol :if={is_list(@projects) and @projects != []} id="projects-list" class="project-list">
-      <li :for={project <- @projects} id={"project-#{project.id}"}>
+    <ol
+      :if={@projects_pagination && @projects_pagination.items != []}
+      id="projects-list"
+      class="project-list"
+    >
+      <li :for={project <- @projects_pagination.items} id={"project-#{project.id}"}>
         <.link patch={~p"/techtree/account/projects/#{project.id}"} class="project-list__link">
-          <span class="project-list__title">{project.title}</span>
+          <span class="project-list__title" title={project.title}>{project.title}</span>
           <span class="project-list__meta">
             {Services.fetch!(project.line).name} · <.day at={project.delivered_at} />
           </span>
@@ -354,6 +388,13 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
         <.verdict verdict={project.verdict} />
       </li>
     </ol>
+    <CoreComponents.pager
+      :if={@projects_pagination}
+      id="projects-pager"
+      pagination={@projects_pagination}
+      event="projects_page"
+      noun="projects"
+    />
     """
   end
 
@@ -369,6 +410,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   attr :order_live_progress, :map, default: %{}
   attr :diff_mode, :string, default: "side_by_side"
   attr :case_filter, :string, default: "all"
+  attr :cases_page, :integer, default: 1
   attr :selected_case, :string, default: nil
 
   defp show(assigns) do
@@ -386,6 +428,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       order_live_progress={@order_live_progress}
       diff_mode={@diff_mode}
       case_filter={@case_filter}
+      cases_page={@cases_page}
       selected_case={@selected_case}
     />
     """
@@ -399,6 +442,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   attr :order_live_progress, :map, default: %{}
   attr :diff_mode, :string, default: "side_by_side"
   attr :case_filter, :string, default: "all"
+  attr :cases_page, :integer, default: 1
   attr :selected_case, :string, default: nil
 
   # @report is the package's Markdown rendered with raw HTML left out and only
@@ -452,9 +496,11 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
         <.verdict verdict={@project.verdict} />
       </div>
       <p :if={@baseline_diagnostic?}>
-        Your original Skill answered {@rerun_test["qualification"]["solved"]} of {@rerun_test[
-          "qualification"
-        ]["attempts"]} qualification attempts correctly.
+        Your original Skill answered {Format.int(@rerun_test["qualification"]["solved"])} of {Format.plural(
+          @rerun_test["qualification"]["attempts"],
+          "qualification attempt",
+          "qualification attempts"
+        )} correctly.
         At 90% or higher the pilot ends after the baseline check. Keep your original Skill.
         The download includes the cases and instructions to repeat this score.
       </p>
@@ -638,6 +684,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       cases={@manifest["cases"]}
       intake_cases={@intake_cases}
       filter={@case_filter}
+      page={@cases_page}
       selected_case={@selected_case}
     />
 
@@ -669,7 +716,9 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
           <tbody>
             <tr :for={candidate <- @manifest["selection"]}>
               <th scope="row">{candidate_name(candidate["candidate"])}</th>
-              <td>{candidate["solved"]} of {candidate["attempts"]}</td>
+              <td class="project-table__num">
+                {Format.int(candidate["solved"])} of {Format.int(candidate["attempts"])}
+              </td>
               <td><.outcome candidate={candidate} /></td>
             </tr>
           </tbody>
@@ -786,7 +835,11 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
           <dt>Source weights</dt>
           <dd>
             <bdi>{@source_weights["repository"] || @source_weights["model"]}</bdi>
-            <span :if={@source_weights["revision"]} class="project-note">
+            <span
+              :if={@source_weights["revision"]}
+              class="project-note"
+              title={to_string(@source_weights["revision"])}
+            >
               ({String.slice(to_string(@source_weights["revision"]), 0, 12)})
             </span>
           </dd>
@@ -804,9 +857,13 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
           <dt>Run parameters</dt>
           <dd>
             <ul class="project-plain-list">
-              <li :if={@training["steps"]}>Steps: {@training["steps"]}</li>
-              <li :if={@training["batch_size"]}>Batch size: {@training["batch_size"]}</li>
-              <li :if={@training["seq_len"]}>Sequence length: {@training["seq_len"]}</li>
+              <li :if={@training["steps"]}>Steps: {Format.int(@training["steps"])}</li>
+              <li :if={@training["batch_size"]}>
+                Batch size: {Format.int(@training["batch_size"])}
+              </li>
+              <li :if={@training["seq_len"]}>
+                Sequence length: {Format.int(@training["seq_len"])}
+              </li>
               <li :if={is_boolean(@training["thinking"])}>
                 Thinking: {if @training["thinking"], do: "on", else: "off"}
               </li>
@@ -840,10 +897,10 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       <h2>Walk-forward forecast</h2>
       <dl :if={is_map(@walk)}>
         <div :if={is_integer(@walk["horizon"])}>
-          <dt>Forecast horizon</dt><dd>{@walk["horizon"]} periods</dd>
+          <dt>Forecast horizon</dt><dd>{Format.plural(@walk["horizon"], "period", "periods")}</dd>
         </div>
         <div :if={is_integer(@walk["step_size"])}>
-          <dt>Step between origins</dt><dd>{@walk["step_size"]} periods</dd>
+          <dt>Step between origins</dt><dd>{Format.plural(@walk["step_size"], "period", "periods")}</dd>
         </div>
       </dl>
       <.scoring_panel :if={is_map(@test["scoring"])} scoring={@test["scoring"]} />
@@ -904,32 +961,36 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       <Primitives.status :if={is_binary(@scoring["direction"])} tone="neutral">
         {@scoring["direction"]}
       </Primitives.status>
-      <table :if={@metrics != []}>
-        <thead>
-          <tr>
-            <th scope="col">Metric</th><th scope="col">Baseline</th><th scope="col">Candidate</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr :for={{name, baseline, candidate} <- @metrics}>
-            <th scope="row">{name}</th><td>{baseline || "—"}</td><td>{candidate || "—"}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div :if={@metrics != []} class="project-table" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Metric</th><th scope="col">Baseline</th><th scope="col">Candidate</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr :for={{name, baseline, candidate} <- @metrics}>
+              <th scope="row">{name}</th>
+              <td class="project-table__num">{Format.number(baseline, 4)}</td>
+              <td class="project-table__num">{Format.number(candidate, 4)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <dl>
         <div :if={is_binary(@scoring["rule"])}>
           <dt>Primary rule</dt><dd>{@scoring["rule"]}</dd>
         </div>
         <div :if={is_number(@scoring["delta"])}>
-          <dt>Score change</dt><dd>{@scoring["delta"]}</dd>
+          <dt>Score change</dt><dd>{Format.number(@scoring["delta"], 4)}</dd>
         </div>
         <div :if={is_number(@scoring["relative_improvement"])}>
           <dt>Relative improvement</dt><dd>
-            {Float.round(@scoring["relative_improvement"] * 100.0, 2)}%
+            {Format.fixed(@scoring["relative_improvement"] * 100.0, 2)}%
           </dd>
         </div>
         <div :if={is_integer(@scoring["n_origins"])}>
-          <dt>Forecast origins</dt><dd>{@scoring["n_origins"]}</dd>
+          <dt>Forecast origins</dt><dd>{Format.int(@scoring["n_origins"])}</dd>
         </div>
         <div :if={is_binary(@scoring["paired_test"])}>
           <dt>Paired test</dt><dd>
@@ -939,10 +1000,10 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
           </dd>
         </div>
         <div :if={is_number(@scoring["dm_stat"])}>
-          <dt>DM statistic</dt><dd>{@scoring["dm_stat"]}</dd>
+          <dt>DM statistic</dt><dd>{Format.number(@scoring["dm_stat"], 4)}</dd>
         </div>
         <div :if={is_number(@scoring["p_value"])}>
-          <dt>p-value</dt><dd>{@scoring["p_value"]}</dd>
+          <dt>p-value</dt><dd>{Format.number(@scoring["p_value"], 4)}</dd>
         </div>
       </dl>
     </section>
@@ -1353,32 +1414,28 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
 
   defp serve_file_note(_path), do: nil
 
-  defp format_usd(value) when is_number(value) and value > 0 and value < 1,
-    do: "$" <> :erlang.float_to_binary(value / 1, decimals: 3)
+  defp format_usd(value), do: Format.usd(value, subdollar_3?: true)
 
-  defp format_usd(value) when is_number(value),
-    do: "$" <> :erlang.float_to_binary(value / 1, decimals: 2)
-
-  defp format_usd(_other), do: "—"
-
-  defp format_usd_whole(value) when is_number(value),
-    do: "$" <> RegentFormat.add_delimiters(Integer.to_string(round(value)))
+  defp format_usd_whole(value) when is_number(value) do
+    sign = if value < 0, do: "-", else: ""
+    sign <> "$" <> Format.int(round(abs(value)))
+  end
 
   defp format_usd_whole(_other), do: "—"
 
-  defp format_multiplier(value) when is_number(value),
-    do: :erlang.float_to_binary(value / 1, decimals: 1)
+  defp format_multiplier(value) when is_number(value), do: Format.fixed(value, 1)
+  defp format_multiplier(_other), do: "—"
 
   defp format_rate(value) when is_number(value) and value >= 0 and value <= 1,
-    do: :erlang.float_to_binary(value * 100.0, decimals: 1) <> "%"
+    do: Format.fixed(Format.clamp_pct(value * 100.0), 1) <> "%"
 
   defp format_rate(value) when is_number(value),
-    do: :erlang.float_to_binary(value / 1, decimals: 1) <> "%"
+    do: Format.fixed(Format.clamp_pct(value), 1) <> "%"
 
   defp format_rate(_other), do: "—"
 
   defp format_seconds(value) when is_number(value),
-    do: :erlang.float_to_binary(value / 1, decimals: 2) <> " s"
+    do: Format.fixed(value, 2) <> " s"
 
   defp format_seconds(_other), do: "—"
 
@@ -1398,7 +1455,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
         <span class="project-meter__fill" style={"inline-size: #{@share}%"}></span>
       </span>
       <span class="project-meter__figure">
-        {@counts["solved"]} of {@counts["attempts"]}
+        {Format.int(@counts["solved"])} of {Format.int(@counts["attempts"])}
         <span class="project-note">{round(@share)}%</span>
       </span>
     </div>
@@ -1432,7 +1489,11 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
 
   defp day(assigns) do
     ~H"""
-    <time datetime={DateTime.to_iso8601(@at)}>{Calendar.strftime(@at, "%-d %b %Y")}</time>
+    <%= if Format.valid_timestamp?(@at) do %>
+      <time datetime={DateTime.to_iso8601(@at)}>{Format.format_date(@at)}</time>
+    <% else %>
+      <span>—</span>
+    <% end %>
     """
   end
 
@@ -1517,14 +1578,18 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       "The report, signed Model Climb proof, benchmark rerun instructions, and any bundled artifact or serving files."
 
   # The share of attempts solved, as a percentage of the bar's length.
-  defp share(%{"solved" => solved, "attempts" => attempts}), do: solved * 100 / attempts
+  defp share(%{"solved" => solved, "attempts" => attempts}),
+    do: Format.share_pct(solved, attempts)
 
-  defp percent(share), do: round(share * 100)
+  defp share(_), do: 0.0
+
+  defp percent(share) when is_number(share), do: round(Format.clamp_pct(share * 100))
+  defp percent(_), do: 0
 
   # The difference in cases solved, after against before, in words.
   defp difference(0), do: "No change"
-  defp difference(difference) when difference > 0, do: "+#{difference} solved"
-  defp difference(difference), do: "−#{abs(difference)} solved"
+  defp difference(difference) when difference > 0, do: "+#{Format.int(difference)} solved"
+  defp difference(difference), do: "−#{Format.int(abs(difference))} solved"
 
   defp chance(nil), do: "Not measured"
 
@@ -1533,10 +1598,9 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
 
   defp worse(0), do: "No cases"
   defp worse(1), do: "1 case"
-  defp worse(cases), do: "#{cases} cases"
+  defp worse(cases), do: "#{Format.int(cases)} cases"
 
-  defp count(1, one, _many), do: "1 #{one}"
-  defp count(number, _one, many), do: "#{number} #{many}"
+  defp count(number, one, many), do: Format.plural(number, one, many)
 
   defp candidate_name("original"), do: "Original"
   defp candidate_name("rewrite"), do: "Rewrite"
@@ -1546,8 +1610,19 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   # count of seconds says so, `time_limit_seconds` 480 being "Time limit: 480 seconds".
   defp setting(name, value) do
     case String.replace_suffix(name, "_seconds", "") do
-      ^name -> "#{words(name)}: #{value}"
-      base -> "#{words(base)}: #{value} seconds"
+      ^name ->
+        formatted = if is_number(value), do: Format.number(value, 4), else: value
+        "#{words(name)}: #{formatted}"
+
+      base ->
+        unit =
+          cond do
+            is_integer(value) -> Format.plural(value, "second", "seconds")
+            is_number(value) -> "#{Format.number(value, 2)} seconds"
+            true -> "#{value} seconds"
+          end
+
+        "#{words(base)}: #{unit}"
     end
   end
 
@@ -1555,19 +1630,17 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
 
   defp split(split),
     do:
-      "#{count(split["working"], "case", "cases")} to improve the Skill, #{split["selection"]} to choose a candidate, #{split["final"]} for the final test"
+      "#{count(split["working"], "case", "cases")} to improve the Skill, #{Format.int(split["selection"])} to choose a candidate, #{Format.int(split["final"])} for the final test"
 
   # A size in bytes as a person reads it.
-  defp size(bytes) when bytes < 1024, do: "#{bytes} bytes"
-  defp size(bytes) when bytes < 1_048_576, do: "#{Float.round(bytes / 1024, 1)} KB"
-  defp size(bytes), do: "#{Float.round(bytes / 1_048_576, 1)} MB"
+  defp size(bytes), do: Format.bytes(bytes)
 
   # The report is Markdown the factory wrote, stored with the project. It is
   # rendered with raw HTML left out (`RegentBlog.markdown/1`: MDEx with
   # `unsafe: false`, which also drops javascript:, vbscript:, file: and data:
   # addresses), then every link and picture keeps its address only when it is
   # https with a host: any other link is drawn as its words alone, and any other
-  # picture without its source. A project with no report has an empty Report.
+  # picture is dropped rather than emitting a broken empty `<img>`.
   defp report_html(nil), do: ""
 
   defp report_html(markdown) do
@@ -1577,6 +1650,27 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     |> Floki.parse_fragment!()
     |> Floki.traverse_and_update(&https_addresses_only/1)
     |> Floki.raw_html()
+  end
+
+  defp https_addresses_only({"img", attributes, _children}) do
+    src =
+      Enum.find_value(attributes, fn
+        {"src", value} when is_binary(value) -> String.trim(value)
+        _ -> nil
+      end)
+
+    if is_binary(src) and https?(src) do
+      attributes =
+        if Enum.any?(attributes, fn {k, _} -> k == "data-img-fallback" end) do
+          attributes
+        else
+          attributes ++ [{"data-img-fallback", "hide"}]
+        end
+
+      {"img", attributes, []}
+    else
+      nil
+    end
   end
 
   defp https_addresses_only({tag, attributes, children}) do

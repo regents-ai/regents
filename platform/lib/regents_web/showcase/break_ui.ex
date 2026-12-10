@@ -11,8 +11,6 @@ defmodule RegentsWeb.Showcase.BreakUi do
 
   alias RegentsWeb.Showcase.LocalOnly
 
-  @enabled Application.compile_env(:regents, :local_showcase, false)
-
   @modes [
     {:demo, "Demo", nil},
     {:worst, "Worst case", "worst"},
@@ -84,41 +82,39 @@ defmodule RegentsWeb.Showcase.BreakUi do
   def catalog, do: @catalog
 
   @spec mode(Plug.Conn.t() | map() | String.t() | nil) :: :demo | :worst | :empty | :one | :huge
-  if @enabled do
-    def mode(%Plug.Conn{} = conn) do
-      if LocalOnly.allowed?(conn.remote_ip, conn.host) do
-        conn
-        |> Plug.Conn.fetch_query_params()
-        |> Map.get(:query_params, %{})
-        |> parse_mode()
-      else
-        :demo
-      end
+  def mode(%Plug.Conn{} = conn) do
+    if enabled?() and LocalOnly.allowed?(conn.remote_ip, conn.host) do
+      conn
+      |> Plug.Conn.fetch_query_params()
+      |> Map.get(:query_params, %{})
+      |> parse_mode()
+    else
+      :demo
     end
-
-    def mode(params) when is_map(params), do: parse_mode(params)
-    def mode(val) when is_binary(val), do: parse_mode(%{"data" => val})
-    def mode(_other), do: :demo
-  else
-    def mode(_other), do: :demo
   end
+
+  def mode(params) when is_map(params) do
+    if enabled?(), do: parse_mode(params), else: :demo
+  end
+
+  def mode(val) when is_binary(val) do
+    if enabled?(), do: parse_mode(%{"data" => val}), else: :demo
+  end
+
+  def mode(_other), do: :demo
 
   @spec rtl?(Plug.Conn.t() | map() | nil) :: boolean()
-  if @enabled do
-    def rtl?(%Plug.Conn{} = conn) do
-      if LocalOnly.allowed?(conn.remote_ip, conn.host) do
-        params = Plug.Conn.fetch_query_params(conn).query_params
-        params["dir"] == "rtl"
-      else
-        false
-      end
+  def rtl?(%Plug.Conn{} = conn) do
+    if enabled?() and LocalOnly.allowed?(conn.remote_ip, conn.host) do
+      params = Plug.Conn.fetch_query_params(conn).query_params
+      params["dir"] == "rtl"
+    else
+      false
     end
-
-    def rtl?(%{"dir" => "rtl"}), do: true
-    def rtl?(_other), do: false
-  else
-    def rtl?(_other), do: false
   end
+
+  def rtl?(%{"dir" => "rtl"}), do: enabled?()
+  def rtl?(_other), do: false
 
   @spec routes_by_app() :: [{String.t(), [{String.t(), String.t()}]}]
   def routes_by_app do
@@ -202,73 +198,71 @@ defmodule RegentsWeb.Showcase.BreakUi do
 
   attr :conn, Plug.Conn, required: true
 
-  if @enabled do
-    def toggle_bar(assigns) do
-      conn = assigns.conn
-      show? = LocalOnly.allowed?(conn.remote_ip, conn.host) and target_path?(conn.request_path)
+  def toggle_bar(assigns) do
+    conn = assigns.conn
 
-      if show? do
-        query = Plug.Conn.fetch_query_params(conn).query_params
-        current = parse_mode(query)
-        rtl? = query["dir"] == "rtl"
+    show? =
+      enabled?() and LocalOnly.allowed?(conn.remote_ip, conn.host) and
+        target_path?(conn.request_path)
 
-        assigns =
-          assign(assigns,
-            show?: true,
-            current: current,
-            rtl?: rtl?,
-            modes:
-              Enum.map(@modes, fn {key, label, value} ->
-                {key, label, build_url(conn.request_path, query, "data", value)}
-              end),
-            rtl_url:
-              build_url(conn.request_path, query, "dir", if(rtl?, do: nil, else: "rtl")),
-            hub_url:
-              build_url(
-                "/showcase/break-ui",
-                Map.take(query, ["data", "dir"]),
-                "data",
-                query["data"]
-              )
-          )
+    if show? do
+      query = Plug.Conn.fetch_query_params(conn).query_params
+      current = parse_mode(query)
+      rtl? = query["dir"] == "rtl"
 
-        ~H"""
-        <aside
-          id="break-ui-toggle"
-          class="break-ui-toggle"
-          dir="ltr"
-          aria-label="Break UI data mode"
-          data-break-ui-mode={@current}
-        >
-          <span class="break-ui-toggle__tag">break-ui</span>
-          <div class="break-ui-toggle__segments" role="group" aria-label="Dataset">
-            <a
-              :for={{key, label, href} <- @modes}
-              href={href}
-              class={["break-ui-toggle__seg", @current == key && "is-active"]}
-              aria-current={@current == key && "true"}
-            >
-              {label}
-            </a>
-          </div>
+      assigns =
+        assign(assigns,
+          show?: true,
+          current: current,
+          rtl?: rtl?,
+          modes:
+            Enum.map(@modes, fn {key, label, value} ->
+              {key, label, build_url(conn.request_path, query, "data", value)}
+            end),
+          rtl_url: build_url(conn.request_path, query, "dir", if(rtl?, do: nil, else: "rtl")),
+          hub_url:
+            build_url(
+              "/showcase/break-ui",
+              Map.take(query, ["data", "dir"]),
+              "data",
+              query["data"]
+            )
+        )
+
+      ~H"""
+      <aside
+        id="break-ui-toggle"
+        class="break-ui-toggle"
+        dir="ltr"
+        aria-label="Break UI data mode"
+        data-break-ui-mode={@current}
+      >
+        <span class="break-ui-toggle__tag">break-ui</span>
+        <div class="break-ui-toggle__segments" role="group" aria-label="Dataset">
           <a
-            href={@rtl_url}
-            class={["break-ui-toggle__aux", @rtl? && "is-active"]}
-            title="Toggle RTL direction"
+            :for={{key, label, href} <- @modes}
+            href={href}
+            class={["break-ui-toggle__seg", @current == key && "is-active"]}
+            aria-current={@current == key && "true"}
           >
-            {if @rtl?, do: "RTL", else: "LTR"}
+            {label}
           </a>
-          <a href={@hub_url} class="break-ui-toggle__aux" title="All Break-UI routes">
-            Routes
-          </a>
-        </aside>
-        """
-      else
-        ~H""
-      end
+        </div>
+        <a
+          href={@rtl_url}
+          class={["break-ui-toggle__aux", @rtl? && "is-active"]}
+          title="Toggle RTL direction"
+        >
+          {if @rtl?, do: "RTL", else: "LTR"}
+        </a>
+        <a href={@hub_url} class="break-ui-toggle__aux" title="All Break-UI routes">
+          Routes
+        </a>
+      </aside>
+      """
+    else
+      ~H""
     end
-  else
-    def toggle_bar(assigns), do: ~H""
   end
 
   defp parse_mode(%{"data" => "worst"}), do: :worst

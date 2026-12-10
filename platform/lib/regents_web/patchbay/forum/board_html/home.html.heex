@@ -216,8 +216,28 @@
           empty={home_list_empty(@filters)}
           offer_ask={false}
         />
+        <% reports_paging = assigns[:reports_paging] %>
         <nav
-          :if={@current_page || @next_page}
+          :if={reports_paging && reports_paging.pages > 1}
+          class="pb-list-pagination"
+          aria-label="Question pages"
+        >
+          <span class="patchbay-muted">{RegentsWeb.Patchbay.Format.showing_summary(reports_paging)}</span>
+          <a
+            :if={reports_paging.page > 1}
+            href={discussion_path(@filters, %{page: if(reports_paging.page == 2, do: nil, else: reports_paging.page - 1)})}
+          >
+            ← Prev
+          </a>
+          <a
+            :if={reports_paging.page < reports_paging.pages}
+            href={discussion_path(@filters, %{page: reports_paging.page + 1})}
+          >
+            Next →
+          </a>
+        </nav>
+        <nav
+          :if={is_nil(reports_paging) and (@current_page || @next_page)}
           class="pb-list-pagination"
           aria-label="Question pages"
         >

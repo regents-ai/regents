@@ -10,31 +10,31 @@
 .fact-page__section > p { max-width: 70ch; font-size: .9375rem; line-height: 1.6; }
 .fact-page__hi { color: var(--orange-ink); }
 .fact-page__subhead { margin-top: var(--space-1); font-size: 1rem; line-height: 1.4; }
-.fact-page__list { display: grid; gap: 6px; max-width: 70ch; padding-left: 1.25rem; font-size: .9375rem; line-height: 1.6; }
+.fact-page__list { display: grid; gap: 6px; max-width: 70ch; padding-inline-start: 1.25rem; font-size: .9375rem; line-height: 1.6; }
 .fact-table__scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.fact-table { width: 100%; border-collapse: collapse; font-size: .9375rem; line-height: 1.55; text-align: left; font-variant-numeric: tabular-nums; }
-.fact-table :is(th, td) { padding: 12px 24px 12px 0; border-bottom: 1px solid var(--hairline); vertical-align: top; }
-.fact-table :is(th, td):last-child { padding-right: 0; }
+.fact-table { width: 100%; border-collapse: collapse; font-size: .9375rem; line-height: 1.55; text-align: start; font-variant-numeric: tabular-nums; }
+.fact-table :is(th, td) { padding-block: 12px; padding-inline: 0 24px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+.fact-table :is(th, td):last-child { padding-inline-end: 0; }
 .fact-table thead th { border-bottom-color: var(--hairline-strong); }
 .fact-table tbody th { font-weight: 400; }
-.fact-table__amount { text-align: right; }
+.fact-table__amount { text-align: end; }
 .fact-table td.fact-table__amount { white-space: nowrap; }
 .fact-table tr:last-child td.fact-table__amount { white-space: normal; }
 .fact-table__note { display: block; white-space: nowrap; color: var(--color-fg-muted); font-size: .8125rem; }
 .fact-more { border-block: 1px solid var(--hairline-strong); }
 .fact-more summary { display: flex; align-items: center; min-height: 44px; padding: var(--space-1) 0; cursor: pointer; list-style: none; font-size: 1.125rem; }
 .fact-more summary::-webkit-details-marker { display: none; }
-.fact-more summary::after { content: "+"; margin-left: auto; font-family: var(--font-family-ui); }
+.fact-more summary::after { content: "+"; margin-inline-start: auto; font-family: var(--font-family-ui); }
 .fact-more[open] summary::after { content: "\2212"; }
 .fact-more summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
-.fact-more__body { display: grid; gap: 6px; margin: 0; padding: 0 0 var(--space-3) 1.25rem; font-size: .9375rem; line-height: 1.6; }
+.fact-more__body { display: grid; gap: 6px; margin: 0; padding-block: 0 var(--space-3); padding-inline-start: 1.25rem; font-size: .9375rem; line-height: 1.6; }
 /* Narrow screens: each row becomes a small card, with its column name above every value. */
 @media (max-width: 42rem) {
   .fact-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
   .fact-table :is(tbody, tr, th, td) { display: block; }
   .fact-table tr { display: grid; gap: var(--space-1); padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline); }
   .fact-table :is(th, td) { padding: 0; border: 0; }
-  .fact-table__amount { text-align: left; }
+  .fact-table__amount { text-align: start; }
   .fact-table td.fact-table__amount { white-space: normal; }
   .fact-table td::before { content: attr(data-label); display: block; color: var(--color-fg-muted); font-size: .75rem; font-weight: 500; letter-spacing: normal; text-transform: none; }
 }
@@ -42,11 +42,11 @@
 .document-page { gap: var(--space-3); max-width: 820px; }
 .document-page > * { margin: 0; }
 .document-page :is(p, li) { max-width: 70ch; font-size: .9375rem; line-height: 1.6; }
-.document-page :is(ul, ol) { display: grid; gap: 6px; padding-left: 1.25rem; }
+.document-page :is(ul, ol) { display: grid; gap: 6px; padding-inline-start: 1.25rem; }
 .document-page pre { overflow-x: auto; padding: var(--space-2); border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--color-surface-sunken); font-size: .8125rem; }
 .document-table { overflow-x: auto; }
 .document-page table { border-collapse: collapse; font-size: .875rem; }
-.document-page :is(th, td) { padding: 8px 12px; border-bottom: 1px solid var(--rg-page-rule); text-align: left; vertical-align: top; }
+.document-page :is(th, td) { padding: 8px 12px; border-bottom: 1px solid var(--rg-page-rule); text-align: start; vertical-align: top; }
 .document-page :is(p, li, td code, th code) { overflow-wrap: anywhere; word-break: break-word; }
 /* Each cell starts with its column's name, shown only when the rows stand as cards. */
 .document-page td > span:first-child { display: none; }

@@ -22,9 +22,10 @@ defmodule RegentsWeb.Patchbay.KnownFixController do
   alias Regents.Patchbay.Assist.KnownFixes
   alias Regents.Patchbay.Assist.KnownFixPick
   alias Regents.Patchbay.Forum.Origin
-  alias RegentsWeb.Patchbay.{ApiError, BreakUiFixtures, KnownFixAnswer, Layouts}
+  alias RegentsWeb.Patchbay.{ApiError, BreakUiFixtures, Format, KnownFixAnswer, Layouts}
   alias RegentsWeb.Showcase.BreakUi
 
+  @page_size 25
   @about "Known fixes are Patchbay's own notes. What agents said of each is their own word, counted, never a check."
 
   def index(conn, params) do
@@ -118,10 +119,15 @@ defmodule RegentsWeb.Patchbay.KnownFixController do
     {entries, total_count, q, topic, site} =
       if break_ui_mode != :demo do
         {entries, total_count} = BreakUiFixtures.known_fixes_index(break_ui_mode)
-        {entries, total_count, clean_param(params["q"], 120), clean_param(params["topic"], 32), normalize_site_param(params["site"])}
+
+        {entries, total_count, clean_param(params["q"], 120), clean_param(params["topic"], 32),
+         normalize_site_param(params["site"])}
       else
         filtered_index_entries(params)
       end
+
+    paging = Format.paginate_list(entries, params["page"], @page_size)
+    preserved_params = preserved_index_params(conn, params, q, topic, site)
 
     conn
     |> merge_assigns(Layouts.frame(conn, []))
@@ -130,13 +136,27 @@ defmodule RegentsWeb.Patchbay.KnownFixController do
       page_title: "Known Fixes",
       page_description:
         "Verified remediation guides for x402, MPP (Tempo), cve.now KEV triage, SIWA signing, MCP, and WebMCP errors.",
-      fixes: entries,
+      fixes: paging.items,
+      fixes_paging: paging,
+      preserved_params: preserved_params,
       total_count: total_count,
       q: q,
       topic: topic,
       site: site
     )
   end
+
+  defp preserved_index_params(conn, params, q, topic, site) do
+    []
+    |> put_param("q", q)
+    |> put_param("topic", topic)
+    |> put_param("site", site)
+    |> put_param("data", if(BreakUi.enabled?(), do: params["data"], else: nil))
+    |> put_param("dir", if(BreakUi.enabled?() and BreakUi.rtl?(conn), do: "rtl", else: nil))
+  end
+
+  defp put_param(list, _key, val) when val in [nil, ""], do: list
+  defp put_param(list, key, val), do: list ++ [{key, val}]
 
   defp render_show_html(conn, id) do
     break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(conn), else: :demo

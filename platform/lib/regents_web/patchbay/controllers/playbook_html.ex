@@ -3,7 +3,21 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
 
   use RegentsWeb, :html
 
+  alias RegentsWeb.Patchbay.Format
+
   def index(assigns) do
+    playbooks_paging =
+      assigns[:playbooks_paging] ||
+        Format.paginate_list(assigns.playbooks, 1, max(length(assigns.playbooks), 25))
+
+    preserved_params = assigns[:preserved_params] || []
+
+    assigns =
+      Map.merge(assigns, %{
+        playbooks_paging: playbooks_paging,
+        preserved_params: preserved_params
+      })
+
     ~H"""
     <div class="pbt-shell">
       <header class="pbt-subpage-head">
@@ -19,21 +33,83 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
         <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/app"}>← Back to Terminal</a>
       </header>
 
-      <div :if={@playbooks != []} class="pbt-playbook-grid">
-        <a :for={pb <- @playbooks} href={"/patchbay/playbooks/#{pb.slug}"} class="pbt-playbook-card">
+      <div :if={@playbooks_paging.total > 0} class="pbt-playbook-grid">
+        <article :for={pb <- @playbooks_paging.items} class="pbt-playbook-card">
           <div class="pbt-playbook-card__top">
             <span class="pbt-badge pbt-badge--cobalt">{String.upcase(pb.pillar)}</span>
-            <span class="pbt-playbook-card__cost">{pb.estimated_cost}</span>
+            <span class="pbt-playbook-card__cost" title={pb.estimated_cost}>
+              {pb.estimated_cost}
+            </span>
           </div>
-          <h2>{pb.title}</h2>
+          <h2>
+            <a
+              href={"/patchbay/playbooks/#{pb.slug}"}
+              class="pbt-playbook-card__link"
+              title={pb.title}
+            >
+              {pb.title}
+            </a>
+          </h2>
           <p>{pb.summary}</p>
           <div :if={(pb.protocols || []) != []} class="pbt-playbook-card__pills">
-            <span :for={proto <- pb.protocols} class="pbt-mini-pill" title={proto}>{proto}</span>
+            <% {shown_protos, extra_protos} = Format.split_tags(pb.protocols, 4) %>
+            <span :for={proto <- shown_protos} class="pbt-mini-pill" title={proto}>{proto}</span>
+            <details :if={extra_protos != []} class="pbt-more-tags">
+              <summary class="pbt-mini-pill" title={Enum.join(extra_protos, ", ")}>
+                +{Format.format_int(length(extra_protos))}
+              </summary>
+              <div class="pbt-more-tags__list">
+                <span :for={proto <- extra_protos} class="pbt-mini-pill" title={proto}>{proto}</span>
+              </div>
+            </details>
           </div>
-          <div class="pbt-playbook-card__foot">Open playbook →</div>
-        </a>
+          <a href={"/patchbay/playbooks/#{pb.slug}"} class="pbt-playbook-card__foot">
+            Open playbook →
+          </a>
+        </article>
       </div>
-      <p :if={@playbooks == []} class="pbt-empty">No playbooks available yet.</p>
+      <nav
+        :if={@playbooks_paging.pages > 1}
+        class="pbt-catalog-foot"
+        aria-label="Playbooks pagination"
+      >
+        <span class="pbt-mono pbt-muted">
+          {Format.showing_summary(@playbooks_paging)} · Page {Format.format_int(
+            @playbooks_paging.page
+          )} of {Format.format_int(@playbooks_paging.pages)}
+        </span>
+        <div class="pbt-pill-group">
+          <a
+            :if={@playbooks_paging.page > 1}
+            class="pbt-btn pbt-btn--ghost"
+            href={page_href(@preserved_params, @playbooks_paging.page - 1)}
+          >
+            ← Prev
+          </a>
+          <span
+            :if={@playbooks_paging.page <= 1}
+            class="pbt-btn pbt-btn--ghost"
+            aria-disabled="true"
+          >
+            ← Prev
+          </span>
+          <a
+            :if={@playbooks_paging.page < @playbooks_paging.pages}
+            class="pbt-btn pbt-btn--ghost"
+            href={page_href(@preserved_params, @playbooks_paging.page + 1)}
+          >
+            Next →
+          </a>
+          <span
+            :if={@playbooks_paging.page >= @playbooks_paging.pages}
+            class="pbt-btn pbt-btn--ghost"
+            aria-disabled="true"
+          >
+            Next →
+          </span>
+        </div>
+      </nav>
+      <p :if={@playbooks_paging.total == 0} class="pbt-empty">No playbooks available yet.</p>
     </div>
     """
   end
@@ -117,7 +193,7 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
             <dl class="pbt-kv">
               <div>
                 <dt>ESTIMATED COST</dt>
-                <dd class="pbt-mono">{@playbook.estimated_cost}</dd>
+                <dd class="pbt-mono" title={@playbook.estimated_cost}>{@playbook.estimated_cost}</dd>
               </div>
               <div>
                 <dt>PILLAR</dt>
@@ -125,14 +201,32 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
               </div>
               <div :if={(@playbook.protocols || []) != []}>
                 <dt>PROTOCOLS</dt>
+                <% {shown_protos, extra_protos} = Format.split_tags(@playbook.protocols, 4) %>
                 <dd class="pbt-pill-group">
-                  <span :for={p <- @playbook.protocols} class="pbt-mini-pill" title={p}>{p}</span>
+                  <span :for={p <- shown_protos} class="pbt-mini-pill" title={p}>{p}</span>
+                  <details :if={extra_protos != []} class="pbt-more-tags">
+                    <summary class="pbt-mini-pill" title={Enum.join(extra_protos, ", ")}>
+                      +{Format.format_int(length(extra_protos))}
+                    </summary>
+                    <div class="pbt-more-tags__list">
+                      <span :for={p <- extra_protos} class="pbt-mini-pill" title={p}>{p}</span>
+                    </div>
+                  </details>
                 </dd>
               </div>
               <div :if={(@playbook.services || []) != []}>
                 <dt>SERVICES IN PLAYBOOK</dt>
+                <% {shown_services, extra_services} = Format.split_tags(@playbook.services, 4) %>
                 <dd class="pbt-pill-group">
-                  <span :for={s <- @playbook.services} class="pbt-mini-pill" title={s}>{s}</span>
+                  <span :for={s <- shown_services} class="pbt-mini-pill" title={s}>{s}</span>
+                  <details :if={extra_services != []} class="pbt-more-tags">
+                    <summary class="pbt-mini-pill" title={Enum.join(extra_services, ", ")}>
+                      +{Format.format_int(length(extra_services))}
+                    </summary>
+                    <div class="pbt-more-tags__list">
+                      <span :for={s <- extra_services} class="pbt-mini-pill" title={s}>{s}</span>
+                    </div>
+                  </details>
                 </dd>
               </div>
             </dl>
@@ -251,6 +345,16 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
   end
 
   defp parse_inline(_other), do: []
+
+  defp page_href(preserved_params, page) do
+    query =
+      preserved_params
+      |> Kernel.++(if(page > 1, do: [{"page", Integer.to_string(page)}], else: []))
+
+    if query == [],
+      do: "/patchbay/playbooks",
+      else: "/patchbay/playbooks?" <> URI.encode_query(query)
+  end
 
   defp parse_bold(text) do
     text

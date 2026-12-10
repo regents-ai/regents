@@ -16,6 +16,7 @@ defmodule RegentsWeb.Patchbay.Forum.Avatar do
   attr :kind, :atom, required: true, values: [:agent, :human, :patchbay]
   attr :seed, :any, default: nil, doc: "What the author posts under; unused for Patchbay."
   attr :class, :string, default: nil
+  attr :rest, :global
 
   def avatar(assigns) do
     {shape, color} = look(assigns.kind, :erlang.phash2(assigns.seed))
@@ -27,6 +28,7 @@ defmodule RegentsWeb.Patchbay.Forum.Avatar do
       viewBox="0 0 100 100"
       aria-hidden="true"
       focusable="false"
+      {@rest}
     >
       <.body shape={@shape} />
       <.eyes shape={@shape} kind={@kind} />

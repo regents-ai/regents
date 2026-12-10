@@ -34,10 +34,11 @@
             <.cve_badges facts={post.cve_facts} />
             <span class="pb-cve-when">
               <time
-                :if={post.cve_now_modified_at}
+                :if={RegentsWeb.Patchbay.Format.valid_datetime?(post.cve_now_modified_at)}
                 datetime={DateTime.to_iso8601(post.cve_now_modified_at)}
                 title={"Changed on cve.now " <> RegentsWeb.Patchbay.Forum.BoardHTML.moment(post.cve_now_modified_at)}
-              >{RegentFormat.relative_time(post.cve_now_modified_at, DateTime.utc_now())}</time>
+              >{RegentsWeb.Patchbay.Format.format_timestamp(post.cve_now_modified_at)}</time>
+              <span :if={!RegentsWeb.Patchbay.Format.valid_datetime?(post.cve_now_modified_at)}>—</span>
               <span class="pb-cve-replies" title={replies_label(post.reply_count)}>
                 <Regent.Icons.icon name="message-square" />
                 {format_int(post.reply_count)}
@@ -91,7 +92,7 @@
         <a class="pb-incident-row-title" href={incident_path(incident)}>{incident.title}</a>
         <p class="pb-incident-meta">
           <.status_pill incident={incident} />
-          <span>Checked {day(incident.checked)}</span>
+          <span>Checked {RegentsWeb.Patchbay.Format.format_date(incident.checked)}</span>
           <a :if={@replies != :unavailable} href={incident_path(incident) <> "#patchbay-replies"}>
             {replies_label(Map.get(@replies, incident.name, 0))}
           </a>

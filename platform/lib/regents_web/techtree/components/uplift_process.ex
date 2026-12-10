@@ -26,7 +26,9 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
 
   alias Regents.Techtree.Factory.{LiveTelemetry, Order}
   alias Regents.Techtree.Train.Comparisons
-  alias RegentsWeb.Techtree.{Services, TrainCopy}
+  alias RegentsWeb.Techtree.{Format, Services, TrainCopy}
+
+  @max_map_leaves 24
 
   @type leaf :: %{
           id: String.t(),
@@ -136,12 +138,13 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
     cases = comp.cases
     repeats = comp.repeats
     total = length(cases)
-    chunk_size = max(1, ceil(total / 3))
+    visible_cases = Enum.take(cases, @max_map_leaves)
+    chunk_size = max(1, ceil(length(visible_cases) / 3))
 
     branch_names = ["held-out.batch-a", "held-out.batch-b", "held-out.batch-c"]
 
     branches =
-      cases
+      visible_cases
       |> Enum.chunk_every(chunk_size)
       |> Enum.with_index()
       |> Enum.map(fn {slice, idx} ->
@@ -191,7 +194,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
           code: "S",
           tone: :warning,
           title:
-            "Frozen 3-way split locked before tuning (#{comp.split.working} working · #{comp.split.choosing} choosing · #{comp.split.final} held-out)",
+            "Frozen 3-way split locked before tuning (#{Format.int(comp.split.working)} working · #{Format.int(comp.split.choosing)} choosing · #{Format.int(comp.split.final)} held-out)",
           status: "Confirmed",
           chain_role: :source_a,
           deliverable_ref: "report.json",
@@ -215,7 +218,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
           code: "R",
           tone: :accent,
           title:
-            "#{String.capitalize(TrainCopy.revision(comp))} beat baseline on #{comp.changes.better} of #{total} held-out cases",
+            "#{String.capitalize(TrainCopy.revision(comp))} beat baseline on #{Format.int(comp.changes.better)} of #{Format.plural(total, "held-out case", "held-out cases")}",
           status: "Confirmed",
           chain_role: :source_b,
           deliverable_ref:
@@ -231,7 +234,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
           code: "E",
           tone: :accent,
           title:
-            "Evaluated #{TrainCopy.model_name(comp)} with #{TrainCopy.scorer_name(comp)} (#{comp.final.original.attempts} attempts/side)",
+            "Evaluated #{TrainCopy.model_name(comp)} with #{TrainCopy.scorer_name(comp)} (#{Format.plural(comp.final.original.attempts, "attempt", "attempts")}/side)",
           status: "Confirmed",
           chain_role: nil,
           deliverable_ref: "Base Skill",
@@ -257,7 +260,8 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
       eyebrow: "Held-out Skill Uplift · #{TrainCopy.model_name(comp)}",
       root_label: comp.skill.name,
       root_badge: TrainCopy.verdict_name(comp),
-      root_meta: "#{orig_pct} → #{rev_pct} · #{comp.split.final} held-out cases × #{repeats}",
+      root_meta:
+        "#{orig_pct} → #{rev_pct} · #{Format.plural(comp.split.final, "held-out case", "held-out cases")} × #{Format.int(repeats)}",
       summary_line: "#{TrainCopy.eval_name(comp)} · #{TrainCopy.scorer_name(comp)}",
       counts: %{
         total: total,
@@ -339,8 +343,8 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
     baseline_detail =
       case lp["baseline_rate"] || lp["baseline_score"] do
         val when is_number(val) ->
-          pct = if val <= 1.0, do: Float.round(val * 100.0, 1), else: val
-          "Multi-repeat baseline measured: #{pct}%."
+          raw_pct = if val <= 1.0, do: val * 100.0, else: val * 1.0
+          "Multi-repeat baseline measured: #{Format.fixed(Format.clamp_pct(raw_pct), 1)}%."
 
         _ ->
           "Multi-repeat baseline measured on your current setup."
@@ -349,11 +353,12 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
     uplift_detail =
       case {lp["attempt"], lp["max_attempts"], lp["best_rate"] || lp["best_score"]} do
         {a, m, best} when is_integer(a) and is_integer(m) and is_number(best) ->
-          pct = if best <= 1.0, do: Float.round(best * 100.0, 1), else: best
-          "Search round #{a} of #{m} · current best #{pct}%."
+          raw_pct = if best <= 1.0, do: best * 100.0, else: best * 1.0
+
+          "Search round #{Format.int(a)} of #{Format.int(m)} · current best #{Format.fixed(Format.clamp_pct(raw_pct), 1)}%."
 
         {a, m, _} when is_integer(a) and is_integer(m) ->
-          "Executing search round #{a} of #{m} inside cap."
+          "Executing search round #{Format.int(a)} of #{Format.int(m)} inside cap."
 
         _ ->
           "Candidate revision or training run executed inside budget cap."
@@ -467,6 +472,8 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
         tone: :warning,
         title:
           "Success bar locked: #{truncate(order.success || "Measured Task Success & Cost per Successful Task", 96)}",
+        tooltip:
+          "Success bar locked: #{order.success || "Measured Task Success & Cost per Successful Task"}",
         status: "Confirmed",
         chain_role: :source_a,
         deliverable_ref: "regents call techtree_orders_show (#{String.slice(order.id, 0, 8)}…)",
@@ -536,11 +543,20 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
   def from_project(%{manifest: %{"cases" => cases}} = project)
       when is_list(cases) and cases != [] do
     total = length(cases)
-    chunk_size = max(1, ceil(total / 3))
+
+    {verified_total, flagged_total} =
+      Enum.reduce(cases, {0, 0}, fn item, {ver, flg} ->
+        orig = item["original_solved"] || 0
+        sel = item["selected_solved"] || 0
+        if sel < orig, do: {ver, flg + 1}, else: {ver + 1, flg}
+      end)
+
+    visible_cases = Enum.take(cases, @max_map_leaves)
+    chunk_size = max(1, ceil(length(visible_cases) / 3))
     branch_names = ["final.slice-a", "final.slice-b", "final.slice-c"]
 
     branches =
-      cases
+      visible_cases
       |> Enum.chunk_every(chunk_size)
       |> Enum.with_index()
       |> Enum.map(fn {slice, idx} ->
@@ -587,7 +603,6 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
         )
       end)
 
-    all_leaves = Enum.flat_map(branches, & &1.leaves)
     summary = project.manifest["summary"] || %{}
 
     sha_short =
@@ -602,6 +617,8 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
         tone: :warning,
         title:
           "Agreed success bar: #{truncate(project.manifest["success"] || "Held-out uplift verification", 92)}",
+        tooltip:
+          "Agreed success bar: #{project.manifest["success"] || "Held-out uplift verification"}",
         status: "Confirmed",
         chain_role: :source_a,
         deliverable_ref: "Project report",
@@ -613,7 +630,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
         code: "C",
         tone: :violet,
         title:
-          "Delivered verdict: #{String.capitalize(to_string(project.verdict))} across #{total} held-out cases",
+          "Delivered verdict: #{String.capitalize(to_string(project.verdict))} across #{Format.plural(total, "held-out case", "held-out cases")}",
         status: "Chained",
         chain_role: :chained,
         deliverable_ref: "Download package ↓",
@@ -640,14 +657,15 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
       eyebrow: "Delivered Uplift Package · #{Services.fetch!(project.line).name}",
       root_label: project.title,
       root_badge: String.capitalize(to_string(project.verdict)),
-      root_meta: "#{total} held-out cases · SHA-256 #{sha_short}",
+      root_meta:
+        "#{Format.plural(total, "held-out case", "held-out cases")} · SHA-256 #{sha_short}",
       summary_line:
         project.manifest["success"] || "Verified final-test comparison and rollback package.",
       counts: %{
         total: total,
         queued: 0,
-        verified: Enum.count(all_leaves, &(&1.state in [:improved, :same])),
-        flagged: Enum.count(all_leaves, &(&1.state == :worse)),
+        verified: verified_total,
+        flagged: flagged_total,
         findings: length(findings),
         deliverables: length(findings)
       },
@@ -711,7 +729,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
               phx-click={@select_event}
               phx-value-target={item.key}
             >
-              <span class="up-target-chip__name">{item.label}</span>
+              <span class="up-target-chip__name" title={item.label}>{item.label}</span>
               <span class="up-target-chip__meta">{item.meta}</span>
             </button>
           </div>
@@ -725,7 +743,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
               phx-click={@select_event}
               phx-value-target={item.key}
             >
-              <span class="up-target-chip__name">{item.label}</span>
+              <span class="up-target-chip__name" title={item.label}>{item.label}</span>
               <span class="up-target-chip__meta">{item.meta}</span>
             </button>
           </div>
@@ -749,7 +767,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
                 data-up-tab-count="map"
                 data-up-count-final={@model.counts.total}
               >
-                {@model.counts.total}
+                {Format.int(@model.counts.total)}
               </span>
             </button>
             <button
@@ -810,21 +828,21 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
             <span class="up-dot up-dot--queued" aria-hidden="true"></span>
             <span>{elem(@model.legend_labels, 0)}</span>
             <strong data-up-legend="queued" data-up-count-final={@model.counts.queued}>
-              {@model.counts.queued}
+              {Format.int(@model.counts.queued)}
             </strong>
           </span>
           <span class="up-legend__pill">
             <span class="up-dot up-dot--improved" aria-hidden="true"></span>
             <span>{elem(@model.legend_labels, 1)}</span>
             <strong data-up-legend="improved" data-up-count-final={@model.counts.verified}>
-              {@model.counts.verified}
+              {Format.int(@model.counts.verified)}
             </strong>
           </span>
           <span class="up-legend__pill">
             <span class="up-dot up-dot--worse" aria-hidden="true"></span>
             <span>{elem(@model.legend_labels, 2)}</span>
             <strong data-up-legend="flagged" data-up-count-final={@model.counts.flagged}>
-              {@model.counts.flagged}
+              {Format.int(@model.counts.flagged)}
             </strong>
           </span>
         </div>
@@ -852,7 +870,9 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
                   <span class="up-root-card__icon" aria-hidden="true">
                     <Regent.Icons.icon name="globe" />
                   </span>
-                  <span class="up-root-card__title">{@model.root_label}</span>
+                  <span class="up-root-card__title" title={@model.root_label}>
+                    {@model.root_label}
+                  </span>
                   <span class="up-verified-pill" data-up-verified>
                     <Regent.Icons.icon name="check" class="up-verified-pill__check" />
                     <span>{@model.root_badge}</span>
@@ -865,7 +885,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
             <div class="up-tree__branches">
               <div :for={branch <- @model.branches} class="up-branch" data-up-branch>
                 <div class="up-group-card" data-up-group-card>
-                  <span class="up-group-card__name">{branch.name}</span>
+                  <span class="up-group-card__name" title={branch.name}>{branch.name}</span>
                   <span
                     class="up-group-card__tallies"
                     aria-label={"#{branch.improved_count} verified, #{branch.flagged_count} flagged"}
@@ -910,7 +930,9 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
 
           <div :if={@first_leaf} class="up-inspector" data-up-inspector aria-live="polite">
             <span class="up-inspector__eyebrow">{@model.eyebrow}</span>
-            <code class="up-inspector__id" data-up-insp-id>{@first_leaf.id}</code>
+            <code class="up-inspector__id" data-up-insp-id title={@first_leaf.id}>
+              {@first_leaf.id}
+            </code>
             <span class="up-inspector__detail" data-up-insp-detail>{@first_leaf.detail}</span>
             <span class="up-inspector__badge" data-up-insp-badge data-up-state={@first_leaf.state}>
               {@first_leaf.badge}
@@ -961,7 +983,9 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
                 <span class={["up-sev", "up-sev--#{finding.tone}"]} aria-hidden="true">
                   {finding.code}
                 </span>
-                <span class="up-row__title">{finding.title}</span>
+                <span class="up-row__title" title={Map.get(finding, :tooltip, finding.title)}>
+                  {finding.title}
+                </span>
                 <span
                   class={[
                     "up-status-pill",
@@ -1008,7 +1032,11 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
               ]}>
                 {finding.status}
               </span>
-              <span class="up-deliverable-stamp" data-up-deliverable-stamp>
+              <span
+                class="up-deliverable-stamp"
+                data-up-deliverable-stamp
+                title={finding.deliverable_ref}
+              >
                 <Regent.Icons.icon name="git-pull-request" class="up-deliverable-stamp__icon" />
                 <a
                   :if={finding.deliverable_href && finding.external}

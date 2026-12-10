@@ -5,7 +5,7 @@
 /* When the figures were read, with the icon that reads them again, and under it any read that failed; that line keeps its place while it is empty. */
 .portfolio__refresh { display: grid; justify-items: end; gap: var(--space-1); }
 .portfolio__additional-bids { min-block-size: 1lh; }
-.portfolio__updated { min-block-size: 1.5em; text-align: right; }
+.portfolio__updated { min-block-size: 1.5em; text-align: end; }
 .portfolio__intro { display: grid; gap: var(--space-1); min-width: 0; }
 .portfolio__header h1 { margin: 0; font-size: clamp(1.5rem, 2vw, 2rem); line-height: 1.2; letter-spacing: -.035em; }
 .portfolio__hint { margin: 0; color: var(--color-fg-muted); font-size: .8125rem; line-height: 1.5; }
@@ -51,7 +51,7 @@
   .portfolio__table tbody:hover { background: var(--color-surface-hover); }
   .portfolio__table tbody:hover .market-list__row { background: none; }
 }
-.portfolio__actions > td { padding-top: 0; text-align: left; }
+.portfolio__actions > td { padding-top: 0; text-align: start; }
 .portfolio__buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 /* A bid's Action cell: its settlement button, or where it stands, then Bid more while bidding is open. */
 .portfolio__action { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
@@ -76,7 +76,7 @@
 .portfolio__draft-meta { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .portfolio__draft-art { width: 2rem; height: 2rem; }
 .portfolio__draft-label { display: grid; gap: .125rem; min-width: 0; }
-.portfolio__draft-label strong { font-size: .875rem; font-weight: 500; overflow-wrap: anywhere; }
+.portfolio__draft-label strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .875rem; font-weight: 500; overflow-wrap: anywhere; }
 .portfolio__draft-label small { color: var(--color-fg-muted); font-size: .75rem; }
 .portfolio__xray { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; padding: var(--space-4); }
 .portfolio__xray-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); min-width: 0; }
@@ -133,7 +133,7 @@
 .portfolio__dust { margin-top: var(--space-1); }
 .portfolio__xray-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
   gap: var(--space-3);
   margin: 0;
   padding-block: var(--space-3);
@@ -208,8 +208,8 @@
   font: inherit;
   font-size: .875rem;
 }
-.portfolio__table--xray th[scope="row"] { text-align: left; font-weight: 400; overflow-wrap: break-word; }
-.portfolio__spender { overflow-wrap: break-word; }
+.portfolio__table--xray th[scope="row"] { text-align: start; font-weight: 400; overflow-wrap: anywhere; }
+.portfolio__spender { overflow-wrap: anywhere; }
 @media (max-width: 42rem) {
   /* On a phone a bid shows its token, amount and action; a token its holding and stake; a launch shows all three columns; Wallet X-Ray stacks cleanly as cards. */
   .portfolio__table:not(.portfolio__table--tokens):not(.portfolio__table--launches):not(.portfolio__table--xray) :is(thead th, .market-list__row > td):is(:nth-child(3), :nth-child(5)),
@@ -244,9 +244,9 @@
     white-space: normal;
     overflow-wrap: break-word;
   }
-  .portfolio__table.portfolio__table--xray .market-list__row > th { grid-column: 1 / -1; width: auto; max-width: none; text-align: left; }
+  .portfolio__table.portfolio__table--xray .market-list__row > th { grid-column: 1 / -1; width: auto; max-width: none; text-align: start; }
   .portfolio__table.portfolio__table--xray .market-list__row > td.portfolio__num:nth-child(2),
-  .portfolio__table.portfolio__table--xray .market-list__row > td.portfolio__spender { text-align: left; }
+  .portfolio__table.portfolio__table--xray .market-list__row > td.portfolio__spender { text-align: start; }
   .portfolio__table.portfolio__table--xray .market-list__row > td.portfolio__action {
     display: flex;
     grid-column: 1 / -1;

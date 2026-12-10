@@ -1,10 +1,13 @@
 defmodule RegentsWeb.Autolaunch.UpcomingLive do
   @moduledoc false
   use RegentsWeb, :live_view
-  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [stock_identity: 1]
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
+    only: [grouped_int: 1, pluralize: 3, stock_identity: 1]
   import RegentsWeb.Autolaunch.Components.StockSelect, only: [stock_logo: 1]
   alias Regents.Autolaunch.Stocks.{Directory, UpcomingCatalog}
   alias RegentsWeb.Autolaunch.{BreakUiFixtures, StockLive}
+
+  @column_page_size 25
 
   @impl true
   def mount(params, _session, socket) do
@@ -14,14 +17,14 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
       {:ok,
        socket
        |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/stocks"))
-       |> assign(break_ui_mode: break_mode, spreads: %{})}
+       |> assign(break_ui_mode: break_mode, spreads: %{}, column_limits: %{})}
     else
       {:ok,
        socket
        |> StockLive.subscribe_spreads()
        |> StockLive.assign_spreads()
        |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/stocks"))
-       |> assign(break_ui_mode: :demo)}
+       |> assign(break_ui_mode: :demo, column_limits: %{})}
     end
   end
 
@@ -74,6 +77,20 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
     do:
       {:noreply,
        push_patch(socket, to: ~p"/autolaunch/stocks?#{UpcomingCatalog.filters(params)}")}
+
+  def handle_event("show_more_column", %{"column" => col_id}, socket) when is_binary(col_id) do
+    limits =
+      Map.update(
+        socket.assigns[:column_limits] || %{},
+        col_id,
+        @column_page_size * 2,
+        &(&1 + @column_page_size)
+      )
+
+    {:noreply, assign(socket, :column_limits, limits)}
+  end
+
+  def handle_event(_, _, socket), do: {:noreply, socket}
 
   @impl true
   def handle_info(:stock_spreads_updated, socket) do
@@ -165,6 +182,7 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
             query={@query}
             stocks={stocks}
             spreads={@spreads}
+            limit={Map.get(@column_limits || %{}, "upcoming-#{stage}-#{chain}", 25)}
           />
         </div>
       </section>
@@ -186,13 +204,13 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
   end
 
   defp column(assigns) do
-    limit = Map.get(assigns, :limit, 200)
+    limit = Map.get(assigns, :limit, @column_page_size)
     visible = Enum.take(assigns.stocks, limit)
     assigns = assign(assigns, visible_stocks: visible, total_stocks: length(assigns.stocks))
 
     ~H"""
     <section class={"upcoming-column upcoming-column--#{@chain}"} aria-labelledby={@id}>
-      <h3 id={@id}><span>{@name}</span><span>{RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(@total_stocks)}</span></h3>
+      <h3 id={@id}><span>{@name}</span><span>{grouped_int(@total_stocks)}</span></h3>
       <ul class="upcoming-column__stocks">
         <li :for={stock <- @visible_stocks}>
           <.link
@@ -201,8 +219,8 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
             aria-label={"#{stock.symbol} on #{@name}: stock details"}
           >
             <.stock_logo stock={%{symbol: stock.symbol}} />
-            <span class="stock-select__symbol">{stock.symbol}</span>
-            <span class="stock-select__name">{stock.name}</span>
+            <span class="stock-select__symbol" title={stock.symbol}>{stock.symbol}</span>
+            <span class="stock-select__name" title={stock.name}>{stock.name}</span>
             <.stock_identity :if={stock.token_address} chain={@chain} />
             <span :if={!stock.token_address} class="stock-select__identity">{@name} · Pending verification</span>
           </.link>
@@ -232,9 +250,19 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
           </div>
         </li>
       </ul>
-      <p :if={@total_stocks > length(@visible_stocks)} class="upcoming__more">
-        Showing {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(length(@visible_stocks))} of {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(@total_stocks)} stocks — filter to narrow.
-      </p>
+      <div :if={@total_stocks > length(@visible_stocks)} class="upcoming__more market-list__more">
+        <p>
+          Showing 1–{grouped_int(length(@visible_stocks))} of {grouped_int(@total_stocks)} {pluralize(@total_stocks, "stock", "stocks")}.
+        </p>
+        <Regent.Primitives.button
+          type="button"
+          variant="secondary"
+          phx-click="show_more_column"
+          phx-value-column={@id}
+        >
+          Show more
+        </Regent.Primitives.button>
+      </div>
     </section>
     """
   end

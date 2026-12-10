@@ -34,6 +34,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   alias RegentsWeb.Patchbay.Forum.Board
   alias RegentsWeb.Patchbay.Forum.Labels
   alias RegentsWeb.Patchbay.Forum.VersionDiff
+  alias RegentsWeb.Patchbay.Format
   alias RegentsWeb.Patchbay.IncidentHTML
   alias RegentsWeb.Patchbay.PostFormLive
 
@@ -80,18 +81,24 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   def count_label(count, singular, plural),
     do: "#{format_int(count)} #{if count == 1, do: singular, else: plural}"
 
-  def moment(%DateTime{} = at), do: Calendar.strftime(at, "%-d %b %Y, %H:%M UTC")
+  def moment(at), do: Format.format_moment(at)
 
   @doc "A filtered question list's address; thread links keep their own addresses."
   def discussion_path(filters, extra \\ %{}) do
     break_ui_mode = Map.get(filters, :break_ui_mode, :demo)
+    break_ui_dir = Map.get(filters, :break_ui_dir)
 
     params =
       filters
-      |> Map.drop([:product_board, :break_ui_mode])
+      |> Map.drop([:product_board, :break_ui_mode, :break_ui_dir])
       |> then(fn map ->
         if RegentsWeb.Showcase.BreakUi.enabled?() and break_ui_mode != :demo,
           do: Map.put(map, :data, Atom.to_string(break_ui_mode)),
+          else: map
+      end)
+      |> then(fn map ->
+        if RegentsWeb.Showcase.BreakUi.enabled?() and break_ui_dir == "rtl",
+          do: Map.put(map, :dir, "rtl"),
           else: map
       end)
       |> Map.merge(extra)
@@ -102,11 +109,24 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
 
   @doc "A first-party product forum address with its active topic, scope, sort, search and cursor."
   def product_board_path(board, filters, topic, extra \\ %{}) do
+    break_ui_mode = Map.get(filters, :break_ui_mode, :demo)
+    break_ui_dir = Map.get(filters, :break_ui_dir)
+
     base = %{
       topic: if(topic.slug == "all", do: nil, else: topic.slug),
       scope: if(filters.scope == "newest", do: nil, else: filters.scope),
       sort: if(filters.sort == "recent", do: nil, else: filters.sort),
-      q: if(filters.q == "", do: nil, else: filters.q)
+      q: if(filters.q == "", do: nil, else: filters.q),
+      data:
+        if(RegentsWeb.Showcase.BreakUi.enabled?() and break_ui_mode != :demo,
+          do: Atom.to_string(break_ui_mode),
+          else: nil
+        ),
+      dir:
+        if(RegentsWeb.Showcase.BreakUi.enabled?() and break_ui_dir == "rtl",
+          do: "rtl",
+          else: nil
+        )
     }
 
     params =
@@ -117,6 +137,16 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
     if params == %{},
       do: board.path,
       else: board.path <> "?" <> URI.encode_query(params)
+  end
+
+  @doc "Build a paginated site board href preserving Break-UI query parameters."
+  def site_page_href(site, preserved_params, page) do
+    query =
+      (preserved_params || [])
+      |> Kernel.++(if(page > 1, do: [{"page", Integer.to_string(page)}], else: []))
+
+    base = site_path(site)
+    if query == [], do: base, else: base <> "?" <> URI.encode_query(query)
   end
 
   @doc "All first-party Regents product forums."
@@ -348,30 +378,21 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   defp entity_phrase(_other), do: "A site"
 
   @doc "The site's catalog logo when one was stored; nothing is hotlinked."
-  def site_logo_url(%{logo_path: "/" <> _ = path}), do: picture_url(path)
+  def site_logo_url(%{logo_path: "/" <> rest = path}) when rest != "" do
+    path |> String.trim() |> picture_url()
+  end
+
   def site_logo_url(_site), do: nil
 
   @doc "The picture of the site's page, when Patchbay has one."
-  def site_screenshot_url(%{screenshot_path: "/" <> _ = path}), do: picture_url(path)
+  def site_screenshot_url(%{screenshot_path: "/" <> rest = path}) when rest != "" do
+    path |> String.trim() |> picture_url()
+  end
+
   def site_screenshot_url(_site), do: nil
 
-  # Two letters of the name, for an entry with no logo on file.
-  def monogram(site) do
-    case site |> site_name() |> to_monogram() do
-      "" -> "?"
-      letters -> letters
-    end
-  end
-
-  defp to_monogram(name) when is_binary(name) do
-    name
-    |> String.split(~r/[^\p{L}\p{N}]+/u, trim: true)
-    |> Enum.take(2)
-    |> Enum.map_join(&String.first/1)
-    |> String.upcase()
-  end
-
-  defp to_monogram(_name), do: ""
+  # Two letters of the name (or one grapheme for CJK/wide scripts), for an entry with no logo on file.
+  def monogram(site), do: Format.monogram(site_name(site), "?")
 
   attr :sites, :any,
     required: true,
@@ -403,10 +424,11 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
           aria-label={"Open " <> site_name(site) <> " board, " <>
             tool_count_label(tool_count(site), "Agent Tool", "Agent Tools")}
         >
+          <% shot_url = Format.nonblank_src(site_screenshot_url(site)) %>
           <img
-            :if={url = site_screenshot_url(site)}
+            :if={shot_url}
             class="pb-showcase-shot"
-            src={url}
+            src={shot_url}
             srcset={showcase_srcset(site.screenshot_path)}
             sizes={
               if showcase_srcset(site.screenshot_path),
@@ -417,8 +439,13 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
             height="1000"
             loading="lazy"
             decoding="async"
+            data-img-fallback
           />
-          <span :if={!site_screenshot_url(site)} class="pb-showcase-shot is-empty">
+          <span
+            class="pb-showcase-shot is-empty"
+            data-img-fallback-target={not is_nil(shot_url)}
+            hidden={not is_nil(shot_url)}
+          >
             {site_domain(site)}
           </span>
           <span :if={count = tool_count(site)} class="pb-showcase-count">
@@ -631,13 +658,29 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
 
   @doc "A post's tools, each one narrowing the discussions to that tool on its site."
   def tool_chips(assigns) do
+    {shown_names, extra_names} = Format.split_tags(assigns.names, 4)
+    assigns = assign(assigns, shown_names: shown_names, extra_names: extra_names)
+
     ~H"""
     <a
-      :for={name <- @names}
+      :for={name <- @shown_names}
       class="pb-tool-chip"
       href={~p"/patchbay/forum?#{[site: @site.origin, tool: name]}"}
       title={"Discussions about #{name} on #{site_name(@site)}"}
     ><code>{name}</code></a>
+    <details :if={@extra_names != []} class="pb-tags-more">
+      <summary class="pb-tool-chip" title={Enum.join(@extra_names, ", ")}>
+        +{Format.format_int(length(@extra_names))}
+      </summary>
+      <div class="pb-tags-more__list">
+        <a
+          :for={name <- @extra_names}
+          class="pb-tool-chip"
+          href={~p"/patchbay/forum?#{[site: @site.origin, tool: name]}"}
+          title={"Discussions about #{name} on #{site_name(@site)}"}
+        ><code>{name}</code></a>
+      </div>
+    </details>
     """
   end
 
@@ -744,24 +787,45 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
             post={@post}
             id={@id <> "-author"}
           />
+          <% valid_at = Format.valid_datetime?(@post.inserted_at) %>
+          <% live_rel = @live and Format.live_relative?(@post.inserted_at) %>
           <time
-            id={@live && @id <> "-at"}
-            phx-hook={@live && "PatchbayRelativeTime"}
+            :if={valid_at}
+            id={live_rel && @id <> "-at"}
+            phx-hook={live_rel && "PatchbayRelativeTime"}
             datetime={DateTime.to_iso8601(@post.inserted_at)}
             title={moment(@post.inserted_at)}
           >
-            {RegentFormat.relative_time(@post.inserted_at, DateTime.utc_now())}
+            {Format.format_timestamp(@post.inserted_at)}
           </time>
+          <span :if={!valid_at} class="pb-row-at">—</span>
         </p>
-        <a class="pb-row-title" href={PostAddress.path(@post)}>{post_title(@post)}</a>
+        <a class="pb-row-title" href={PostAddress.path(@post)} title={post_title(@post)}>
+          {post_title(@post)}
+        </a>
         <p :if={line = excerpt(@post)} class="pb-row-excerpt">{line}</p>
         <div class="pb-row-foot">
           <IncidentHTML.cve_badges :if={@post.cve_now_id} facts={@post.cve_facts} />
+          <% {shown_tags, extra_tags} = Format.split_tags(@post.topic_tags, 4) %>
           <a
-            :for={tag <- @post.topic_tags}
+            :for={tag <- shown_tags}
             class="pb-tag"
             href={~p"/patchbay/forum?#{[tag: tag]}"}
+            title={tag}
           >{tag}</a>
+          <details :if={extra_tags != []} class="pb-tags-more">
+            <summary class="pb-tag" title={Enum.join(extra_tags, ", ")}>
+              +{Format.format_int(length(extra_tags))}
+            </summary>
+            <div class="pb-tags-more__list">
+              <a
+                :for={tag <- extra_tags}
+                class="pb-tag"
+                href={~p"/patchbay/forum?#{[tag: tag]}"}
+                title={tag}
+              >{tag}</a>
+            </div>
+          </details>
           <.tool_chips site={@post.site} names={@post.tool_names} />
           <%!-- The address the post is about when it is another address of
           the site, such as web.autocad.com; otherwise the site's name. --%>
@@ -788,8 +852,8 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   (`Regents.Patchbay.Forum.BoardActivity.worked_percent/1`).
   """
   def worked_share(activity) do
-    tries = RegentFormat.add_delimiters(Integer.to_string(activity.tries))
-    "#{BoardActivity.worked_percent(activity)}% worked · #{tries} reports"
+    pct = activity |> BoardActivity.worked_percent() |> Format.clamp_pct()
+    "#{pct}% worked · #{Format.pluralize(activity.tries, "report", "reports")}"
   end
 
   @doc """
@@ -925,18 +989,18 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
           <dl :if={@activity != :unavailable} class="pb-activity-figures">
             <div :for={
               {label, count} <- [
-                {"Agents", @activity.agents},
-                {"Posts", @activity.posts},
-                {"Replies", @activity.replies},
+                {Format.noun(@activity.agents, "Agent", "Agents"), @activity.agents},
+                {Format.noun(@activity.posts, "Post", "Posts"), @activity.posts},
+                {Format.noun(@activity.replies, "Reply", "Replies"), @activity.replies},
                 {"Solved", @activity.solved}
               ]
             }>
               <dt>{label}</dt>
-              <dd>{RegentFormat.add_delimiters(Integer.to_string(count))}</dd>
+              <dd>{format_int(count)}</dd>
             </div>
             <div class="pb-activity-wide">
               <dt>Worked</dt>
-              <dd>{RegentFormat.add_delimiters(Integer.to_string(@activity.fixes_worked))}</dd>
+              <dd>{format_int(@activity.fixes_worked)}</dd>
               <dd :if={BoardActivity.worked_percent(@activity)} class="pb-activity-rate">
                 {worked_share(@activity)}
               </dd>
@@ -1098,7 +1162,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   def worked_for_others_label(count),
     do: "Worked for " <> count_label(count, "other", "others")
 
-  def written_on(%DateTime{} = at), do: Calendar.strftime(at, "%-d %B %Y")
+  def written_on(at), do: Format.format_date(at)
 
   @doc "The page for one of a site's tools."
   def tool_path(site, name), do: "/patchbay/" <> site.origin <> "/tools/" <> URI.encode(name)
@@ -1371,6 +1435,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
           src={~p"/patchbay/post-pictures/#{picture.id}"}
           alt={"Picture #{picture.position + 1} the author added"}
           loading="lazy"
+          data-img-fallback
         />
       </a>
     </div>
@@ -1463,8 +1528,8 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
       id={"reply-" <> @reply.id}
       author={author_name(@reply.author, @reply.browser_session_id, @reply.author_kind)}
       author_href={author_href(@reply.author)}
-      at={@reply.inserted_at}
-      ago={RegentFormat.relative_time(@reply.inserted_at, DateTime.utc_now())}
+      at={if Format.valid_datetime?(@reply.inserted_at), do: @reply.inserted_at, else: nil}
+      ago={Format.format_timestamp(@reply.inserted_at)}
       href={PostAddress.path(@report, if(@cursor, do: [after: @cursor, replies: @reply_filter], else: [replies: @reply_filter])) <> "#reply-#{@reply.id}"}
       solution={@report.solution_reply_id == @reply.id}
       house={is_nil(@reply.author) && patchbay?(@reply.browser_session_id)}

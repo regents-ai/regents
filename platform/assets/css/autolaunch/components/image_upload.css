@@ -12,8 +12,8 @@ button.image-upload__box { width: 100%; font: inherit; }
 .image-upload__mark { font-size: 1.375rem; }
 /* A chosen picture fills the box; its words sit on a band along the bottom. */
 .image-upload__preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.image-upload__box:has(.image-upload__preview) .image-upload__text { position: absolute; inset: auto 0 0; padding: 6px; background: color-mix(in srgb, var(--color-surface) 88%, transparent); }
-.image-upload__box:has(.image-upload__preview) :is(.image-upload__mark, .image-upload__hint) { display: none; }
+.image-upload__box:has(.image-upload__preview:not([hidden])) .image-upload__text { position: absolute; inset: auto 0 0; padding: 6px; background: color-mix(in srgb, var(--color-surface) 88%, transparent); }
+.image-upload__box:has(.image-upload__preview:not([hidden])) :is(.image-upload__mark, .image-upload__hint) { display: none; }
 .image-upload__text { display: grid; gap: 2px; min-width: 0; font-size: .6875rem; line-height: 1.4; }
 .image-upload__text strong { color: var(--color-fg); font-size: .8125rem; font-weight: 400; text-wrap: balance; }
 .image-upload .autolaunch-draft-error { margin: 0; font-size: .8125rem; }

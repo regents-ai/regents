@@ -33,7 +33,7 @@
 @media (max-width: 36rem) { .trade__selectors { grid-template-columns: minmax(0, 1fr); } }
 .trade__leg { display: grid; grid-template-columns: minmax(0, 1fr); gap: .375rem; min-width: 0; }
 .trade__leg label, .trade__amount-head label { color: var(--color-fg-muted); font-size: .8125rem; font-weight: 600; }
-.trade__asset, .trade__option { display: flex; align-items: center; gap: .5rem; min-width: 0; width: 100%; padding: .625rem; text-align: left; color: var(--color-fg); font: inherit; cursor: pointer; }
+.trade__asset, .trade__option { display: flex; align-items: center; gap: .5rem; min-width: 0; width: 100%; padding: .625rem; text-align: start; color: var(--color-fg); font: inherit; cursor: pointer; }
 .trade__asset { min-height: 3.75rem; border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); background: var(--color-surface); transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out); }
 .trade__asset:active { scale: var(--active-scale); }
 .trade__asset[aria-expanded="true"] { border-color: var(--color-fg); }
@@ -73,7 +73,7 @@
 .trade__options { display: grid; max-height: min(18rem, 45dvh); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
 .trade__options:empty { display: none; }
 .trade__option { min-height: 3rem; border: 0; border-block-start: 1px solid var(--hairline); background: transparent; }
-.trade__option[aria-pressed="true"] { background: var(--color-accent-tint); box-shadow: inset .1875rem 0 0 var(--color-fg); }
+.trade__option[aria-pressed="true"] { background: var(--color-accent-tint); border-inline-start: .1875rem solid var(--color-fg); }
 .trade__category { flex: none; margin-inline-start: auto; font-size: .75rem; color: var(--color-fg-muted); }
 .trade__coin { display: grid; flex: none; place-items: center; width: 1.65rem; height: 1.65rem; border-radius: 50%; background: var(--palette-coin-default); color: var(--palette-white); font-size: .9375rem; font-weight: var(--font-weight-semibold); }
 .trade__coin[data-symbol="USDC"], .trade__coin[data-symbol="EURC"] { background: var(--palette-coin-usdc); }
@@ -101,14 +101,15 @@
 .trade__comparison strong { max-width: 100%; padding: .25rem .625rem; border: 1px solid var(--hairline-strong); border-radius: var(--radius-full); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .trade__spread-warning { color: var(--color-fg); font-weight: 600; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 
-.trade__venues { display: grid; gap: var(--space-1); }
-.trade__venue { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: .75rem var(--space-2); border: 1px solid var(--hairline); border-radius: var(--radius-md); font-size: .875rem; }
-.trade__venue > div:first-child { display: grid; gap: .125rem; min-width: 0; flex: 1 1 auto; }
-.trade__venue > div:first-child strong { overflow-wrap: break-word; }
+.trade__venues { display: grid; gap: var(--space-1); min-width: 0; }
+.trade__venue { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; padding: .75rem var(--space-2); border: 1px solid var(--hairline); border-radius: var(--radius-md); font-size: .875rem; overflow-wrap: anywhere; }
+.trade__venue > div:first-child { display: grid; gap: .125rem; min-width: 0; flex: 1 1 10rem; overflow-wrap: anywhere; }
+.trade__venue > div:first-child strong { overflow-wrap: anywhere; }
 .trade__venue--best { border-color: transparent; background: var(--color-accent-tint); }
-.trade__venue-out { display: grid; flex: none; justify-items: end; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.trade__venue-out small, .trade__muted, .trade__block { color: var(--color-fg-muted); font-size: .75rem; }
-.trade__block { margin: 0; font-variant-numeric: tabular-nums; }
+.trade__venue-out { display: grid; flex: 0 1 auto; min-width: 0; max-width: 100%; justify-items: end; text-align: end; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.trade__venue-out small, .trade__muted, .trade__block { color: var(--color-fg-muted); font-size: .75rem; min-width: 0; overflow-wrap: anywhere; }
+.trade__block { margin: 0; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.trade__block code { overflow-wrap: anywhere; }
 
 .trade-panel__cta { display: grid; gap: var(--space-2); }
 .trade-panel__cta[inert] { opacity: .45; }
@@ -154,7 +155,7 @@ p.trade__spread-warning { background: var(--color-surface-sunken); border-inline
 .trade__board .trade__badge { justify-self: start; background: var(--color-accent-tint); }
 .trade__route { display: grid; gap: .125rem; }
 .trade__strategies { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-2); margin-block: var(--space-3); }
-.trade__strategies button { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .875rem; border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--color-surface-sunken); color: var(--color-fg); text-align: left; font: inherit; font-weight: 600; cursor: pointer; transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out); }
+.trade__strategies button { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .875rem; border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--color-surface-sunken); color: var(--color-fg); text-align: start; font: inherit; font-weight: 600; cursor: pointer; transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out); }
 .trade__strategies button:active { scale: var(--active-scale); }
 .trade__strategies button[aria-pressed="true"] { background: var(--color-accent-tint); border-color: var(--hairline-strong); }
 .trade__customize { border-top: 1px solid var(--hairline); padding-top: var(--space-2); }

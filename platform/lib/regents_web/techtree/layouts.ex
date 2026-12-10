@@ -88,8 +88,6 @@ defmodule RegentsWeb.Techtree.Layouts do
     end
   end
 
-  defp guide_navigation(_path), do: nil
-
   @doc "The search description of the Techtree page at `path`."
   @spec description(String.t()) :: String.t()
   def description("/techtree/pricing"),

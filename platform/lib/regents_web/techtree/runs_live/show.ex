@@ -57,6 +57,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
   alias RegentsWeb.Techtree.CampaignFacts
   alias RegentsWeb.Techtree.ClimbCopy
   alias RegentsWeb.Techtree.Components.ShareDialog
+  alias RegentsWeb.Techtree.Format
   alias RegentsWeb.Techtree.Layouts
   alias RegentsWeb.Techtree.ModelAccess
   alias RegentsWeb.Techtree.Providers
@@ -193,7 +194,9 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
           <p class="assessment__reason">{ResultAssessment.reason(@assessment)}</p>
           <p id="run-outcome" class="assessment__outcome">
             <strong>{ResultAssessment.mean_change(@assessment)}</strong>
-            · {@assessment.wins} better, {@assessment.ties} same, {@assessment.losses} worse
+            · {Format.int(@assessment.wins)} better, {Format.int(@assessment.ties)} same, {Format.int(
+              @assessment.losses
+            )} worse
             · {ResultAssessment.runs_words(@runs)}.
           </p>
           <p class="assessment__means">
@@ -291,7 +294,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
               Files checked
             </Regent.Primitives.status>
             <p>
-              This site ran {@entry.verification_checks_run} checks on the Result's files when it accepted it, and every one succeeded. That shows the files agree with each other, not that the runs happened as described.
+              This site ran {Format.plural(@entry.verification_checks_run, "check", "checks")} on the Result's files when it accepted it, and every one succeeded. That shows the files agree with each other, not that the runs happened as described.
               <a href={~p"/techtree/docs/verify"}>How to check a Result.</a>
             </p>
           </li>
@@ -413,7 +416,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
         <Regent.Primitives.disclosure
           id="run-all-tasks"
           open={@task_filter != :all}
-          summary={"All #{@entry.task_count} tasks"}
+          summary={all_tasks_summary(@entry.task_count)}
           index="01"
           class="integrity-details"
           phx-mounted={JS.ignore_attributes(["open"])}
@@ -429,7 +432,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
               phx-click="filter_tasks"
               phx-value-filter={filter}
             >
-              {label} {count}
+              {label} {Format.int(count)}
             </Regent.Primitives.button>
           </div>
           <p id="task-filter-status" class="offscreen" aria-live="polite">
@@ -575,15 +578,18 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
   defp change_value(%{value: %{kind: :skill}} = assigns) do
     ~H"""
     <.digest value={@value.digest} />
-    <span class="small quiet">{CampaignFacts.count(@value.size)} bytes</span>
+    <span class="small quiet">{Format.plural(@value.size, "byte", "bytes")}</span>
     """
   end
 
   defp change_value(%{value: %{kind: :digest}} = assigns),
     do: ~H"<.digest value={@value.digest} />"
 
-  defp change_value(%{value: %{kind: :size}} = assigns),
-    do: ~H"{CampaignFacts.count(@value.size)} bytes"
+  defp change_value(%{value: %{kind: :size}} = assigns) do
+    ~H"""
+    {Format.plural(@value.size, "byte", "bytes")}
+    """
+  end
 
   defp change_value(%{value: %{kind: :text}} = assigns), do: ~H"<code>{@value.text}</code>"
 
@@ -678,17 +684,17 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
     times =
       case trial.rollouts do
         1 -> "once"
-        rollouts -> "#{rollouts} times"
+        rollouts -> "#{Format.int(rollouts)} times"
       end
 
     retries =
       case trial.retries do
         0 -> ""
         1 -> ", with up to 1 more attempt for a try that fails"
-        retries -> ", with up to #{retries} more attempts for a try that fails"
+        retries -> ", with up to #{Format.int(retries)} more attempts for a try that fails"
       end
 
-    "#{CampaignFacts.count(trial.tasks)} tasks, each tried #{times} without the Skill and " <>
+    "#{Format.plural(trial.tasks, "task", "tasks")}, each tried #{times} without the Skill and " <>
       "#{times} with it#{retries}"
   end
 
@@ -757,7 +763,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
   defp key_words(_other, _entry), do: "another publisher key"
 
   defp rerun_count([_one]), do: "1 rerun"
-  defp rerun_count(reruns), do: "#{length(reruns)} reruns"
+  defp rerun_count(reruns), do: "#{Format.int(length(reruns))} reruns"
 
   defp campaign_name(entry, climb) do
     copy = ClimbCopy.for_reference(climb.reference)
@@ -808,9 +814,12 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
   defp task_group_words(:worse, count), do: "Worse on #{tasks_words(count)}#{colon(count)}"
   defp task_group_words(:same, count), do: "No change on #{tasks_words(count)}."
 
+  defp all_tasks_summary(1), do: "1 task"
+  defp all_tasks_summary(count), do: "All #{Format.int(count)} tasks"
+
   defp tasks_words(0), do: "no tasks"
   defp tasks_words(1), do: "1 task"
-  defp tasks_words(count), do: "#{count} tasks"
+  defp tasks_words(count), do: "#{Format.int(count)} tasks"
 
   defp colon(0), do: "."
   defp colon(_count), do: ":"
@@ -823,7 +832,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
   defp filtered_tasks(tasks, outcome), do: Enum.filter(tasks, &(&1.outcome == outcome))
 
   defp filter_status(filter, count) do
-    "#{filter_label(filter)} #{count} #{if(count == 1, do: "task", else: "tasks")} shown."
+    "#{filter_label(filter)} #{Format.plural(count, "task", "tasks")} shown."
   end
 
   defp filter_label(:all), do: "All"
@@ -854,13 +863,13 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
     end
   end
 
-  defp arrived(at) do
-    at
-    |> DateTime.truncate(:second)
-    |> Calendar.strftime("%Y-%m-%d %H:%M UTC")
-  end
+  defp arrived(at), do: Format.format_datetime(at, format: "%Y-%m-%d %H:%M UTC")
 
   defp withdrawn_words(at) do
-    "Withdrawn by the participant on " <> Calendar.strftime(at, "%-d %B %Y")
+    if Format.valid_timestamp?(at) do
+      "Withdrawn by the participant on " <> Format.format_date(at, format: "%-d %B %Y")
+    else
+      "Withdrawn by the participant"
+    end
   end
 end

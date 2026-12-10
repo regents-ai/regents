@@ -448,11 +448,23 @@
 .pb-product-board {
   display: grid;
   gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
   padding-top: var(--rg-panel-padding);
+}
+.pb-product-board code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.pb-product-board pre {
+  max-width: 100%;
+  overflow-x: auto;
 }
 .pb-product-hero {
   display: grid;
   gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
   padding: var(--space-4);
   border: 1px solid var(--pb-line);
   border-radius: var(--radius-xl);
@@ -550,6 +562,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
 }
 .pb-product-topics {
   display: flex;
@@ -586,10 +600,14 @@
   display: flex;
   align-items: stretch;
   gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
 }
 .pb-product-search input[type="search"] {
-  min-width: 13rem;
+  flex: 1 1 10rem;
+  min-width: 0;
   width: min(17rem, 100%);
+  max-width: 100%;
 }
 .pb-product-search .pb-quiet-button {
   font-size: 1rem;
@@ -615,10 +633,15 @@
 .pb-product-side {
   display: grid;
   gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
 }
 .pb-product-panel {
   display: grid;
   gap: .75rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .pb-product-panel h2 {
   margin: 0;
@@ -641,7 +664,9 @@
 .pb-product-fixes {
   display: grid;
   gap: .125rem;
-  margin: 0 calc(-1 * .75rem);
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -665,6 +690,11 @@
   font-size: .8125rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 .pb-product-fixes span {
   max-width: 100%;

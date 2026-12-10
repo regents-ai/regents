@@ -9,7 +9,11 @@
  * while nothing is chosen.
  */
 
-import {optionalCookiesAllowed} from "./cookie_consent"
+import {
+  COOKIE_CONSENT_EVENT,
+  optionalCookiesAllowed,
+  type CookieConsentDecision,
+} from "./cookie_consent"
 
 export type Theme = "light" | "dark"
 
@@ -17,6 +21,24 @@ export const THEME_COOKIE = "regent_theme"
 const themeMaxAge = 60 * 60 * 24 * 365
 const themeColors: Record<Theme, string> = {dark: "#161616", light: "#e5e3d2"}
 const deviceLight = "(prefers-color-scheme: light)"
+
+/**
+ * In-memory theme choice for the current document so LiveView reconnects or
+ * live navigations (`phx:page-loading-stop`) never erase an explicit switch
+ * press even when optional cookies are rejected or blocked.
+ */
+let sessionTheme: Theme | undefined
+const boundSwitches = new WeakSet<HTMLElement>()
+
+export function markThemeSwitchBound(root: HTMLElement): void {
+  boundSwitches.add(root)
+  root.dataset.themeSwitchBound = "true"
+}
+
+export function unmarkThemeSwitchBound(root: HTMLElement): void {
+  boundSwitches.delete(root)
+  delete root.dataset.themeSwitchBound
+}
 
 /** The theme the visitor chose, from cookie or localStorage; none until they choose. */
 export function chosenTheme(): Theme | undefined {
@@ -57,19 +79,14 @@ function activeBackground(fallback: string): string {
   return bg || fallback
 }
 
-/**
- * Live navigation keeps the document, so each page restates its theme: the
- * visitor's choice, or none so the device decides.
- */
-export function syncTheme(): void {
+function applyThemeToDocument(theme: Theme | undefined): void {
   const root = document.documentElement
-  const theme = chosenTheme()
   const prev = root.dataset.theme
   const changing = prev !== theme
   if (changing) root.dataset.themeSwitching = ""
   if (theme) {
     root.dataset.theme = theme
-    writeCookie(theme)
+    if (optionalCookiesAllowed()) writeCookie(theme)
   } else {
     delete root.dataset.theme
   }
@@ -84,8 +101,18 @@ export function syncTheme(): void {
   })
 }
 
+/**
+ * Live navigation keeps the document, so each page restates its theme: the
+ * visitor's choice, or none so the device decides.
+ */
+export function syncTheme(): void {
+  const theme = chosenTheme() ?? sessionTheme
+  applyThemeToDocument(theme)
+}
+
 /** Saves the visitor's choice for every later page and shows it on this one. */
 export function chooseTheme(theme: Theme): void {
+  sessionTheme = theme
   if (optionalCookiesAllowed()) {
     writeCookie(theme)
     try {
@@ -93,11 +120,8 @@ export function chooseTheme(theme: Theme): void {
     } catch {
       // Storage may be unavailable in restricted contexts.
     }
-    syncTheme()
-  } else {
-    document.documentElement.dataset.theme = theme
-    document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", theme)
   }
+  applyThemeToDocument(theme)
 }
 
 /**
@@ -112,6 +136,17 @@ export function installThemeSwitchFallback(): void {
   }
   syncButtons(showingTheme())
   watchTheme(syncButtons)
+  window.addEventListener("phx:page-loading-stop", () => syncButtons(showingTheme()))
+  window.addEventListener(COOKIE_CONSENT_EVENT, event => {
+    const decision = (event as CustomEvent<{decision?: CookieConsentDecision}>).detail?.decision
+    if (decision === "rejected") {
+      sessionTheme = undefined
+      syncTheme()
+      syncButtons(showingTheme())
+    } else if (decision === "accepted" && sessionTheme) {
+      chooseTheme(sessionTheme)
+    }
+  })
 
   document.addEventListener("click", event => {
     const button =
@@ -120,7 +155,7 @@ export function installThemeSwitchFallback(): void {
         : null
     if (!button) return
     const root = button.closest<HTMLElement>("[data-theme-switch]")
-    if (!root || root.dataset.themeSwitchBound === "true") return
+    if (!root || boundSwitches.has(root) || root.dataset.themeSwitchBound === "true") return
     chooseTheme(showingTheme() === "light" ? "dark" : "light")
   })
 }

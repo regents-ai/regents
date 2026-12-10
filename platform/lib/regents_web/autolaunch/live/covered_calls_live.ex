@@ -1,7 +1,15 @@
 defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   @moduledoc false
   use RegentsWeb, :live_view
-  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [current_human_id: 1]
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
+    only: [
+      current_human_id: 1,
+      grouped_decimal_str: 1,
+      grouped_int: 1,
+      pluralize: 3,
+      valid_datetime: 1,
+      valid_timestamp?: 1
+    ]
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regent.Primitives, as: P
   alias Regents.Autolaunch.CoveredCalls
@@ -15,6 +23,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   @ticket %{"amount" => "", "expiry" => nil, "strike" => "1", "custom" => "", "premium" => nil}
   @presets ~w(0 1 2)
   @max_offer_id 2 ** 256 - 1
+  @offers_page_size 25
   @chain_unreadable ~w(chain_unavailable invalid_chain_response invalid_block_header wrong_chain)a
   @base_spec %{
     seller?: false,
@@ -52,6 +61,8 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
          exercise_by: nil,
          buy: nil,
          sale: "",
+         listings_limit: @offers_page_size,
+         bids_limit: @offers_page_size,
          break_ui_mode: break_mode
        )
        |> assign(BreakUiFixtures.covered_calls(break_mode))}
@@ -87,6 +98,8 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
            buy: nil,
            sale: "",
            line: PriceLine.line(m.symbol),
+           listings_limit: @offers_page_size,
+           bids_limit: @offers_page_size,
            break_ui_mode: :demo
          )
          |> read_book()}
@@ -104,7 +117,12 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       socket =
         if break_mode != socket.assigns[:break_ui_mode] do
           socket
-          |> assign(fields: %{sell: @ticket, bid: @ticket}, break_ui_mode: break_mode)
+          |> assign(
+            fields: %{sell: @ticket, bid: @ticket},
+            listings_limit: @offers_page_size,
+            bids_limit: @offers_page_size,
+            break_ui_mode: break_mode
+          )
           |> assign(BreakUiFixtures.covered_calls(break_mode))
         else
           socket
@@ -149,6 +167,16 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
 
   def handle_event("mode", %{"mode" => m}, s) when m in ~w(buy bid),
     do: {:noreply, push_patch(s, to: ~p"/autolaunch/stock/covered-call?tab=#{m}")}
+
+  def handle_event("show_more_offers", %{"kind" => "listing"}, s) do
+    limit = Map.get(s.assigns, :listings_limit, @offers_page_size)
+    {:noreply, assign(s, :listings_limit, limit + @offers_page_size)}
+  end
+
+  def handle_event("show_more_offers", %{"kind" => "bid"}, s) do
+    limit = Map.get(s.assigns, :bids_limit, @offers_page_size)
+    {:noreply, assign(s, :bids_limit, limit + @offers_page_size)}
+  end
 
   def handle_info({:covered_calls_changed, sym, press}, s) do
     CoveredCallComponent.broadcast_changed(sym, press)
@@ -429,7 +457,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
 
   defp ticket_lead(r) when is_number(r.net_premium_yield),
     do:
-      "#{:erlang.float_to_binary(r.net_premium_yield * 100.0, decimals: 2)}% of the stock's value, if all sells"
+      "#{grouped_decimal_str(:erlang.float_to_binary(r.net_premium_yield * 100.0, decimals: 2))}% of the stock's value, if all sells"
 
   defp ticket_lead(_), do: nil
 
@@ -460,7 +488,13 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   defp answers?(q, asked), do: Enum.all?(asked, fn {k, v} -> q[k] == v end)
 
   def render(assigns) do
-    assigns = assign(assigns, render_assigns(assigns))
+    assigns =
+      assigns
+      |> assign(render_assigns(assigns))
+      |> assign(
+        listings_limit: Map.get(assigns, :listings_limit, @offers_page_size),
+        bids_limit: Map.get(assigns, :bids_limit, @offers_page_size)
+      )
 
     ~H"""
     <article class="covered-calls">
@@ -487,7 +521,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           />
           <P.last_read
             id="covered-calls-read"
-            at={@reading && @reading.read_at}
+            at={@reading && valid_datetime(@reading.read_at)}
             phx-click="refresh"
             label="Read the listings again"
           />
@@ -518,7 +552,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           data-tab="buy"
           aria-current={@tab in [:buy, :bid] && "page"}
         >
-          Buy <span :if={@reading} class="covered-calls__count">{length(@open)}</span>
+          Buy <span :if={@reading} class="covered-calls__count">{grouped_int(length(@open))}</span>
         </.link>
         <span
           :if={@human_id && @exercise_by}
@@ -538,7 +572,12 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       <p :if={@book.failed} class="covered-calls__note" role="alert">
         The order book couldn't be refreshed.
         <%= if @reading do %>
-          Showing the last reading from <time datetime={DateTime.to_iso8601(@reading.read_at)}>{Calendar.strftime(@reading.read_at, "%-d %b, %H:%M UTC")}</time>.
+          <% last_read = valid_datetime(@reading.read_at) %>
+          <%= if last_read do %>
+            Showing the last reading from <time datetime={DateTime.to_iso8601(last_read)}>{Calendar.strftime(last_read, "%-d %b, %H:%M UTC")}</time>.
+          <% else %>
+            Showing the last reading.
+          <% end %>
         <% else %>
           Try again in a moment.
         <% end %>
@@ -559,6 +598,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           offers={@open}
           kind={:listing}
           selected={@selected}
+          limit={@listings_limit}
           ctx={@ctx}
         />
         <p
@@ -574,9 +614,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           id="covered-calls-listings-more"
           class="covered-calls__note"
         >
-          The best {length(@open)} of {@reading.listings_total} {if @reading.listings_total == 1,
-            do: "listing",
-            else: "listings"}
+          The best {grouped_int(length(@open))} of {grouped_int(@reading.listings_total)} {pluralize(@reading.listings_total, "listing", "listings")}
         </p>
         <.ticket_panel :if={@buy_spec} s={@buy_spec} />
         <div
@@ -608,15 +646,20 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
         aria-labelledby="covered-calls-bids-title"
       >
         <h2 id="covered-calls-bids-title" class="covered-calls__title">Bids</h2>
-        <.offer_table :if={@bids != []} offers={@bids} kind={:bid} selected={@bid} ctx={@ctx} />
+        <.offer_table
+          :if={@bids != []}
+          offers={@bids}
+          kind={:bid}
+          selected={@bid}
+          limit={@bids_limit}
+          ctx={@ctx}
+        />
         <p
           :if={@reading.bids_total > length(@bids)}
           id="covered-calls-bids-more"
           class="covered-calls__note"
         >
-          The best {length(@bids)} of {@reading.bids_total} {if @reading.bids_total == 1,
-            do: "bid",
-            else: "bids"}
+          The best {grouped_int(length(@bids))} of {grouped_int(@reading.bids_total)} {pluralize(@reading.bids_total, "bid", "bids")}
         </p>
         <.ticket_panel :if={@sale_spec} s={@sale_spec} />
       </section>
@@ -649,15 +692,18 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   defp offer_table(assigns) do
     l? = assigns.kind == :listing
     sym = assigns.ctx.market.symbol
-
-    visible_offers = Enum.take(assigns.offers, 50)
+    limit = Map.get(assigns, :limit, @offers_page_size)
+    visible_offers = Enum.take(assigns.offers, limit)
+    total_offers = length(assigns.offers)
 
     assigns =
       assign(assigns,
         sym: sym,
         r: assigns.ctx.reading,
         visible_offers: visible_offers,
-        total_offers: length(assigns.offers),
+        total_offers: total_offers,
+        noun_singular: if(l?, do: "listing", else: "bid"),
+        noun_plural: if(l?, do: "listings", else: "bids"),
         cap: "#{if l?, do: "Calls for sale", else: "Bids for calls"} on #{sym}",
         scol: if(l?, do: "Available", else: "Wanted"),
         act: if(l?, do: "Buy", else: "Sell"),
@@ -701,6 +747,19 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           </tr>
         </tbody>
       </table>
+    </div>
+    <div :if={@total_offers > length(@visible_offers)} class="market-list__more">
+      <p class="covered-calls__note">
+        Showing 1–{grouped_int(length(@visible_offers))} of {grouped_int(@total_offers)} {pluralize(@total_offers, @noun_singular, @noun_plural)}.
+      </p>
+      <P.button
+        type="button"
+        variant="secondary"
+        phx-click="show_more_offers"
+        phx-value-kind={@kind}
+      >
+        Show more
+      </P.button>
     </div>
     """
   end
@@ -1270,6 +1329,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       type: "text",
       value: a.value,
       inputmode: "decimal",
+      maxlength: a[:maxlength] || "64",
       autocomplete: "off",
       spellcheck: "false",
       placeholder: a[:placeholder] || "0",
@@ -1389,7 +1449,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   defp above(p) when is_number(p.above_reference) do
     pct = p.above_reference * 100.0
     prefix = if(pct >= 0, do: "+", else: "")
-    "#{prefix}#{:erlang.float_to_binary(pct, decimals: 1)}%"
+    "#{prefix}#{grouped_decimal_str(:erlang.float_to_binary(pct, decimals: 1))}%"
   end
 
   defp above(_), do: "—"
@@ -1499,24 +1559,58 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     end
   end
 
-  defp price_words(%{price: %{updated_at: at}, now: now} = r, s),
-    do:
-      if(spot(r),
-        do:
-          "Chainlink's price for #{s} on Base, #{age(now - at)}. A reference, not a price you can trade at.",
-        else: "Chainlink's price for #{s} on Base is more than four days old."
-      )
+  def price_freshness(at, now) when is_integer(at) and is_integer(now) do
+    cond do
+      not valid_timestamp?(at) -> nil
+      at > now -> "scheduled for #{F.expiry(at)}"
+      true -> age(now - at)
+    end
+  end
+
+  def price_freshness(_, _), do: nil
+
+  def reference_freshness(at, now) when is_integer(at) and is_integer(now) do
+    cond do
+      not valid_timestamp?(at) -> nil
+      at > now -> "Scheduled #{F.date(at)}"
+      true -> old(now - at)
+    end
+  end
+
+  def reference_freshness(_, _), do: nil
+
+  defp price_words(%{price: %{updated_at: at}, now: now} = r, s) do
+    if spot(r) do
+      case price_freshness(at, now) do
+        nil ->
+          "Chainlink's price for #{s} on Base. A reference, not a price you can trade at."
+
+        fresh ->
+          "Chainlink's price for #{s} on Base, #{fresh}. A reference, not a price you can trade at."
+      end
+    else
+      "Chainlink's price for #{s} on Base is more than four days old."
+    end
+  end
 
   defp price_words(_, s), do: "Chainlink's price for #{s} on Base couldn't be read just now."
 
-  defp reference(%{price: %{updated_at: at}, now: now} = r),
-    do: if(spot(r), do: "Reference · #{old(now - at)}", else: "Reference")
+  defp reference(%{price: %{updated_at: at}, now: now} = r) do
+    if spot(r) do
+      case reference_freshness(at, now) do
+        nil -> "Reference"
+        label -> "Reference · #{label}"
+      end
+    else
+      "Reference"
+    end
+  end
 
   defp reference(_), do: "Reference"
   defp old(s), do: age_span(s, "old", "under 2 hours old")
   defp age(s), do: "updated " <> age_span(s, "ago", "in the last two hours")
-  defp age_span(s, suf, _) when s >= 2 * 86_400, do: "#{div(s, 86_400)} days #{suf}"
-  defp age_span(s, suf, _) when s >= 2 * 3_600, do: "#{div(s, 3_600)} hours #{suf}"
+  defp age_span(s, suf, _) when s >= 2 * 86_400, do: "#{grouped_int(div(s, 86_400))} days #{suf}"
+  defp age_span(s, suf, _) when s >= 2 * 3_600, do: "#{grouped_int(div(s, 3_600))} hours #{suf}"
   defp age_span(_, _, short), do: short
 
   defp live_price(side, t, r, s) do
@@ -1542,7 +1636,9 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       |> Decimal.new()
       |> Decimal.div(Decimal.new(1_000_000_000_000_000_000))
       |> Decimal.round(4)
+      |> Decimal.normalize()
       |> Decimal.to_string(:normal)
+      |> grouped_decimal_str()
 
   defp shares?(%{multiplier: wad}), do: wad != 1_000_000_000_000_000_000
   defp amount_hint(%{amount: nil}, _), do: nil
@@ -1552,7 +1648,12 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
 
   defp shares(raw, %{multiplier: wad, unit: u} = r) do
     if shares?(r) do
-      shown = F.tokens(Chain.shares(raw, wad), u)
+      shown =
+        Chain.shares(raw, wad)
+        |> F.tokens(u)
+        |> String.replace(",", "")
+        |> RegentsWeb.Autolaunch.Components.AutolaunchHelpers.round_decimal(4)
+
       "#{shown} #{if shown == "1", do: "share", else: "shares"}"
     end
   end

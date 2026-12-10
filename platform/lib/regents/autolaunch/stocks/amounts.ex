@@ -66,7 +66,11 @@ defmodule Regents.Autolaunch.Stocks.Amounts do
     )
   end
 
-  def grouped(value) when is_binary(value) do
+  def grouped("-" <> rest), do: "-" <> grouped_unsigned(rest)
+
+  def grouped(value) when is_binary(value), do: grouped_unsigned(value)
+
+  defp grouped_unsigned(value) do
     case String.split(value, ".", parts: 2) do
       [whole] -> group_thousands(whole)
       [whole, fraction] -> group_thousands(whole) <> "." <> fraction

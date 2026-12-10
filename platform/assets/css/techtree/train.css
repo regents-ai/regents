@@ -63,7 +63,7 @@
 
 /* Every case. Figures keep to one line; a case's name breaks only where it
    cannot fit, and a table wider than the screen scrolls on its own. */
-.train-table { margin-top: var(--space-3); max-block-size: 34rem; overflow: auto; border: 1px solid var(--hairline); border-radius: var(--radius-lg); }
+.train-table { min-width: 0; max-inline-size: 100%; margin-top: var(--space-3); max-block-size: 34rem; overflow: auto; border: 1px solid var(--hairline); border-radius: var(--radius-lg); }
 .train-table:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .train-table table { inline-size: 100%; border-collapse: collapse; font-size: .9375rem; font-variant-numeric: tabular-nums; }
 .train-table :where(th, td) { padding: var(--space-1) var(--space-2); border-block-end: 1px solid var(--hairline); text-align: start; vertical-align: middle; }

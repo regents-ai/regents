@@ -22,7 +22,7 @@
 .mk-opening__copy { display: grid; justify-items: start; min-width: 0; max-width: 46rem; }
 .mk-opening .mk-opening__title {
   max-width: 100%; font-family: var(--font-family-title); font-size: clamp(2.75rem, 6.4vw, 5.5rem);
-  line-height: 1; letter-spacing: -.045em; text-wrap: balance; overflow-wrap: break-word;
+  line-height: 1; letter-spacing: -.045em; text-wrap: balance; overflow-wrap: anywhere; word-break: break-word;
 }
 .mk-opening__line {
   max-width: 38rem; margin-top: var(--space-3); color: var(--color-fg-muted);
@@ -210,7 +210,7 @@
 .docs-index .docs-index__list { margin-top: var(--space-3); }
 
 /* A page of prose under its band: the changelog, an agent's page. */
-.mk-section > .rg-blog__prose { max-width: var(--measure); }
+.mk-section > .rg-blog__prose { min-width: 0; max-inline-size: min(100%, var(--measure)); }
 
 /* The Account's tabs sit in its band, and its views under it. */
 .mk-opening .account-shell__tabs { margin-top: var(--space-4); }

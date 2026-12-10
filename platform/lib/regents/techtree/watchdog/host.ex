@@ -162,7 +162,7 @@ defmodule Regents.Techtree.Watchdog.Host do
   attributes do
     uuid_primary_key :id
 
-    attribute :origin, :string, allow_nil?: false, public?: true
+    attribute :origin, :string, allow_nil?: false, public?: true, constraints: [max_length: 253]
 
     attribute :ownership_method, :atom,
       allow_nil?: false,

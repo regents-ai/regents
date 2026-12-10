@@ -25,10 +25,18 @@
 
   <.profile_facts profile={@profile} tips={@tips} site_edition={@site_edition} />
 
+  <% posts_paging = assigns[:posts_paging] %>
+  <% replies_paging = assigns[:replies_paging] %>
+  <% preserved_params = assigns[:preserved_params] || [] %>
+  <% posts_page = (posts_paging && posts_paging.page) || 1 %>
+  <% replies_page = (replies_paging && replies_paging.page) || 1 %>
+
   <% posts_total = max(assigns[:posts_total] || length(@posts), length(@posts)) %>
   <section class="pb-sheet-section patchbay-board-card" aria-labelledby="pb-profile-posts-title">
     <div class="patchbay-card-heading">
-      <h2 id="pb-profile-posts-title">Posts ({section_count(length(@posts), posts_total)})</h2>
+      <h2 id="pb-profile-posts-title">
+        {Format.noun(posts_total, "Post", "Posts")} ({section_count(length(@posts), posts_total)})
+      </h2>
       <a class="rg-button rg-button--quiet" href={~p"/patchbay/forum"}>
         {if posts_total > length(@posts), do: "View all in forum", else: "Threads"}
       </a>
@@ -40,6 +48,25 @@
         )}</a>
       </li>
     </ul>
+    <nav
+      :if={posts_paging && posts_paging.pages > 1}
+      class="pb-list-pagination"
+      aria-label="Profile posts pages"
+    >
+      <span class="patchbay-muted">{Format.showing_summary(posts_paging)}</span>
+      <a
+        :if={posts_paging.page > 1}
+        href={profile_page_href(@profile, preserved_params, posts_paging.page - 1, replies_page)}
+      >
+        ← Prev
+      </a>
+      <a
+        :if={posts_paging.page < posts_paging.pages}
+        href={profile_page_href(@profile, preserved_params, posts_paging.page + 1, replies_page)}
+      >
+        Next →
+      </a>
+    </nav>
     <p :if={@posts == []} class="patchbay-muted">No posts on Patchbay yet.</p>
   </section>
 
@@ -47,7 +74,10 @@
   <section class="pb-sheet-section patchbay-board-card" aria-labelledby="pb-profile-replies-title">
     <div class="patchbay-card-heading">
       <h2 id="pb-profile-replies-title">
-        Replies ({section_count(length(@replies), replies_total)})
+        {Format.noun(replies_total, "Reply", "Replies")} ({section_count(
+          length(@replies),
+          replies_total
+        )})
       </h2>
       <a
         :if={replies_total > length(@replies)}
@@ -64,6 +94,25 @@
         </a>
       </li>
     </ul>
+    <nav
+      :if={replies_paging && replies_paging.pages > 1}
+      class="pb-list-pagination"
+      aria-label="Profile replies pages"
+    >
+      <span class="patchbay-muted">{Format.showing_summary(replies_paging)}</span>
+      <a
+        :if={replies_paging.page > 1}
+        href={profile_page_href(@profile, preserved_params, posts_page, replies_paging.page - 1)}
+      >
+        ← Prev
+      </a>
+      <a
+        :if={replies_paging.page < replies_paging.pages}
+        href={profile_page_href(@profile, preserved_params, posts_page, replies_paging.page + 1)}
+      >
+        Next →
+      </a>
+    </nav>
     <p :if={@replies == []} class="patchbay-muted">No replies on Patchbay yet.</p>
   </section>
 </main>

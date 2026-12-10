@@ -250,16 +250,21 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
                     aria-controls={"tools-" <> site.host}
                   >
                     <span class="pb-directory-mark" aria-hidden="true">
+                      <% logo_src = RegentsWeb.Patchbay.Format.nonblank_src(site.logo_path && picture_url(site.logo_path)) %>
                       <img
-                        :if={site.logo_path}
-                        src={picture_url(site.logo_path)}
+                        :if={logo_src}
+                        src={logo_src}
                         alt=""
                         width="28"
                         height="28"
                         loading="lazy"
                         decoding="async"
+                        data-img-fallback
                       />
-                      <span :if={!site.logo_path}>{initial(site.name)}</span>
+                      <span
+                        data-img-fallback-target={not is_nil(logo_src)}
+                        hidden={not is_nil(logo_src)}
+                      >{initial(site.name)}</span>
                     </span>
                     <span class="pb-directory-name">{site.name}</span>
                   </button>
@@ -288,20 +293,27 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
                 >
                   <p class="pb-directory-unchecked">
                     Observed URL: <code>{site[:observed_url] || site.page_url}</code>
-                    <span :if={site.checked_at}> · Last checked {site.checked_at}</span>
+                    <span :if={RegentsWeb.Patchbay.Format.valid_date?(site.checked_at)}>
+                      · Last checked {RegentsWeb.Patchbay.Format.format_date(site.checked_at)}
+                    </span>
                     <span :if={site[:domain_rollup?]}>
                       · Tool list reflects domain-level observations across {site.domain} and does not prove every page registers each tool.
                     </span>
                   </p>
+                  <% shot_src =
+                    RegentsWeb.Patchbay.Format.nonblank_src(
+                      site.screenshot_path && picture_url(site.screenshot_path)
+                    ) %>
                   <img
-                    :if={site.screenshot_path}
+                    :if={shot_src}
                     class="pb-directory-picture"
-                    src={picture_url(site.screenshot_path)}
+                    src={shot_src}
                     alt={screenshot_alt(site)}
                     width="1600"
                     height="1000"
                     loading="lazy"
                     decoding="async"
+                    data-img-fallback
                   />
                   <ul
                     :if={site.tools != []}

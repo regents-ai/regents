@@ -7,9 +7,11 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
 
   import RegentsWeb.Components.ValueCards
   alias Regents.Autolaunch.Lab
-  alias RegentsWeb.Autolaunch.Components.HomeProducts
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, HomeProducts}
   alias RegentsWeb.Autolaunch.{BreakUiFixtures, LiveListings, Paths, PublicDocuments}
   alias RegentsWeb.Components.Tour
+
+  @page_size 24
 
   @tour [
     %{
@@ -55,6 +57,8 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
          client_tag: Map.fetch!(session, "client_tag"),
          local_lab: Lab.test_chain?(),
          values: HomeProducts.principles(),
+         coming_limit: @page_size,
+         backed_limit: @page_size,
          break_ui_mode: break_mode
        )
        |> assign(BreakUiFixtures.home(break_mode))}
@@ -69,6 +73,8 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
           local_lab: Lab.test_chain?(),
           backed: :unknown,
           coming: :unknown,
+          coming_limit: @page_size,
+          backed_limit: @page_size,
           earn_leader: nil,
           spread_leader: HomeProducts.cached_spread_leader(),
           values: HomeProducts.principles(),
@@ -93,7 +99,11 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
     if BreakUiFixtures.active?(break_mode) do
       {:noreply,
        socket
-       |> assign(break_ui_mode: break_mode)
+       |> assign(
+         break_ui_mode: break_mode,
+         coming_limit: @page_size,
+         backed_limit: @page_size
+       )
        |> assign(BreakUiFixtures.home(break_mode))}
     else
       {:noreply, socket}
@@ -115,6 +125,16 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   end
 
   def handle_info(_, socket), do: {:noreply, socket}
+
+  def handle_event("show_more_coming", _, socket) do
+    limit = Map.get(socket.assigns, :coming_limit, @page_size)
+    {:noreply, assign(socket, :coming_limit, limit + @page_size)}
+  end
+
+  def handle_event("show_more_backed", _, socket) do
+    limit = Map.get(socket.assigns, :backed_limit, @page_size)
+    {:noreply, assign(socket, :backed_limit, limit + @page_size)}
+  end
 
   def handle_event(_, _, socket), do: {:noreply, socket}
 
@@ -142,6 +162,8 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
         local_lab: assigns[:local_lab] || false,
         backed: Map.get(assigns, :backed, :unknown),
         coming: Map.get(assigns, :coming, :unknown),
+        coming_limit: Map.get(assigns, :coming_limit, @page_size),
+        backed_limit: Map.get(assigns, :backed_limit, @page_size),
         values: assigns[:values] || HomeProducts.principles(),
         tour: assigns[:tour] || @tour
       )
@@ -194,8 +216,8 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
           <.link navigate="/autolaunch/tokens" class="rg-button rg-button--secondary">Launched tokens</.link>
         </div>
       </section>
-      <.coming_next coming={@coming} />
-      <.bid_volume backed={@backed} />
+      <.coming_next coming={@coming} limit={@coming_limit} />
+      <.bid_volume backed={@backed} limit={@backed_limit} />
       <section class="home-values" aria-labelledby="home-values-title">
         <h2 id="home-values-title">Principles</h2>
         <.value_cards id="cards-row" label="Principles" cards={@values} />
@@ -242,22 +264,42 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   defp coming_next(%{coming: :unknown} = assigns), do: ~H""
 
   defp coming_next(assigns) do
+    limit = Map.get(assigns, :limit, @page_size)
+    total = length(assigns.coming)
+    visible = Enum.take(assigns.coming, limit)
+
+    assigns =
+      assign(assigns,
+        visible_coming: visible,
+        total_coming: total,
+        shown_coming: length(visible)
+      )
+
     ~H"""
     <section class="home-next" aria-labelledby="home-next-title">
       <h2 id="home-next-title">Coming next</h2>
-      <ol :if={@coming != []} id="home-next-auctions" class="home-next__row" phx-hook="TelemetryDeck">
-        <li :for={{a, idx} <- Enum.with_index(@coming)} id={"home-next-card-#{a.id}"} data-tcard>
+      <ol :if={@visible_coming != []} id="home-next-auctions" class="home-next__row">
+        <li :for={{a, idx} <- Enum.with_index(@visible_coming)} id={"home-next-card-#{a.id}"}>
           <.link
             navigate={Paths.auction(a)}
             class="home-next__card"
             data-card-tone={rem(idx, 6) + 1}
             data-card-interactive
           >
-            <strong>{a.title}</strong><small>{a.token_symbol}</small>
+            <strong title={a.title}>{a.title}</strong>
+            <small title={a.token_symbol}>{a.token_symbol}</small>
             <.auction_status id={"home-next-#{a.id}"} auction={a} />
           </.link>
         </li>
       </ol>
+      <div :if={@total_coming > @shown_coming} class="market-list__more">
+        <p class="home-next__sub">
+          Showing 1–{AutolaunchHelpers.grouped_int(@shown_coming)} of {AutolaunchHelpers.grouped_int(@total_coming)} upcoming {AutolaunchHelpers.pluralize(@total_coming, "launch", "launches")}.
+        </p>
+        <Regent.Primitives.button type="button" variant="secondary" phx-click="show_more_coming">
+          Show more
+        </Regent.Primitives.button>
+      </div>
       <div :if={@coming == []} class="home-next__empty">
         <Regent.Icons.icon name="clock" class="home-next__mark" />
         <div class="home-next__copy">
@@ -280,14 +322,33 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   end
 
   defp bid_volume(%{backed: [_ | _]} = assigns) do
+    limit = Map.get(assigns, :limit, @page_size)
+    total = length(assigns.backed)
+    visible = Enum.take(assigns.backed, limit)
+
+    assigns =
+      assign(assigns,
+        visible_backed: visible,
+        total_backed: total,
+        shown_backed: length(visible)
+      )
+
     ~H"""
     <section class="home-backed" aria-labelledby="home-backed-title">
       <h2 id="home-backed-title">Bid volume</h2>
-      <ol id="home-backed-row" class="home-backed__row" phx-hook="TelemetryDeck">
-        <li :for={{a, r} <- Enum.with_index(@backed, 1)} data-tcard>
+      <ol id="home-backed-row" class="home-backed__row">
+        <li :for={{a, r} <- Enum.with_index(@visible_backed, 1)}>
           <.backed_card auction={a} rank={r} />
         </li>
       </ol>
+      <div :if={@total_backed > @shown_backed} class="market-list__more">
+        <p class="home-next__sub">
+          Showing 1–{AutolaunchHelpers.grouped_int(@shown_backed)} of {AutolaunchHelpers.grouped_int(@total_backed)} {AutolaunchHelpers.pluralize(@total_backed, "launch", "launches")}.
+        </p>
+        <Regent.Primitives.button type="button" variant="secondary" phx-click="show_more_backed">
+          Show more
+        </Regent.Primitives.button>
+      </div>
     </section>
     """
   end

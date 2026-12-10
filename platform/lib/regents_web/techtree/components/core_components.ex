@@ -16,6 +16,58 @@ defmodule RegentsWeb.Techtree.CoreComponents do
 
   use Phoenix.Component
 
+  alias RegentsWeb.Techtree.Format
+
+  @doc """
+  Compact LiveView pagination bar for lists exceeding their page size.
+  Uses `phx-click` events so URL query parameters (such as `?data=huge&dir=rtl`)
+  are preserved automatically.
+  """
+  attr :id, :string, required: true
+  attr :pagination, :map, required: true
+  attr :event, :string, required: true
+  attr :noun, :string, default: "items"
+
+  def pager(assigns) do
+    ~H"""
+    <nav
+      :if={@pagination.paginated?}
+      id={@id}
+      class="tt-pager"
+      aria-label={"Pagination for #{@noun}"}
+    >
+      <p class="tt-pager__summary">
+        Showing {Format.int(@pagination.start_index)}–{Format.int(@pagination.end_index)} of {Format.int(
+          @pagination.total
+        )} {@noun}
+      </p>
+      <div class="tt-pager__controls">
+        <button
+          type="button"
+          class="tt-pager__btn"
+          phx-click={@event}
+          phx-value-page={max(1, @pagination.page - 1)}
+          disabled={@pagination.page <= 1}
+        >
+          Previous
+        </button>
+        <span class="tt-pager__page">
+          Page {Format.int(@pagination.page)} of {Format.int(@pagination.total_pages)}
+        </span>
+        <button
+          type="button"
+          class="tt-pager__btn"
+          phx-click={@event}
+          phx-value-page={min(@pagination.total_pages, @pagination.page + 1)}
+          disabled={@pagination.page >= @pagination.total_pages}
+        >
+          Next
+        </button>
+      </div>
+    </nav>
+    """
+  end
+
   @doc """
   Show the fingerprint a document is filed under, optionally linking to it.
 

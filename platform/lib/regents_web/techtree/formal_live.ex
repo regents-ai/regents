@@ -13,12 +13,13 @@ defmodule RegentsWeb.Techtree.FormalLive do
   alias Regents.Techtree.PostMath.{Proof, Registry}
   alias RegentsWeb.Components.PostMath
   alias RegentsWeb.Showcase.BreakUi
-  alias RegentsWeb.Techtree.BreakUiFixtures
+  alias RegentsWeb.Techtree.{BreakUiFixtures, CoreComponents, Format, Layouts}
   alias RegentsWeb.Techtree.Components.BookCall
-  alias RegentsWeb.Techtree.Layouts
 
   @allowed_provers ~w(lean4 rocq isabelle everystate)
   @allowed_kinds ~w(FormalProofReport CryptoConformanceReport StateMachineConformanceReport)
+  @proofs_page_size 25
+  @frontier_page_size 25
 
   import RegentsWeb.Techtree.Components.Marketing, only: [field: 1, opening: 1]
   import RegentsWeb.Techtree.CoreComponents, only: [command_block: 1, nemo_relay_cli_lines: 0]
@@ -118,6 +119,8 @@ defmodule RegentsWeb.Techtree.FormalLive do
        filter_kind: nil,
        filter_pq_only: false,
        proofs: all_proofs,
+       proofs_page: 1,
+       frontier_page: 1,
        registry_summary: Registry.summary(all_proofs),
        submit_rate_key: submit_rate_key(session, socket),
        proof_input: "",
@@ -134,6 +137,7 @@ defmodule RegentsWeb.Techtree.FormalLive do
       {:noreply,
        socket
        |> assign(:break_ui_mode, mode)
+       |> assign(proofs_page: 1, frontier_page: 1)
        |> assign(BreakUiFixtures.formal_assigns(mode, params))}
     else
       prover = allowed_filter(params["prover"], @allowed_provers)
@@ -146,6 +150,8 @@ defmodule RegentsWeb.Techtree.FormalLive do
          filter_prover: prover,
          filter_kind: kind,
          filter_pq_only: pq_only,
+         proofs_page: 1,
+         frontier_page: 1,
          registry_summary: Registry.summary(all_proofs),
          proofs:
            Registry.filter(all_proofs, prover: prover, kind: kind, post_quantum_only: pq_only)
@@ -199,9 +205,17 @@ defmodule RegentsWeb.Techtree.FormalLive do
     end)
   end
 
-  defp date(day), do: Calendar.strftime(day, "%-d %B %Y")
+  defp date(day), do: Format.format_date(day, format: "%-d %B %Y")
 
   @impl true
+  def handle_event("formal_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :proofs_page, Format.parse_page(page))}
+  end
+
+  def handle_event("formal_frontier_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :frontier_page, Format.parse_page(page))}
+  end
+
   def handle_event("load_sample_proof", %{"sample" => sample}, socket) do
     case Proof.sample_bundle(sample) do
       {:ok, bundle} ->
@@ -231,7 +245,7 @@ defmodule RegentsWeb.Techtree.FormalLive do
         {:noreply,
          assign(socket,
            submit_result: nil,
-           submit_error: "Proof is larger than #{Proof.maximum_bytes()} bytes."
+           submit_error: "Proof is larger than #{Format.int(Proof.maximum_bytes())} bytes."
          )}
 
       rate_limited?(socket) ->
@@ -327,6 +341,19 @@ defmodule RegentsWeb.Techtree.FormalLive do
       |> assign_new(:filter_prover, fn -> nil end)
       |> assign_new(:filter_kind, fn -> nil end)
       |> assign_new(:filter_pq_only, fn -> false end)
+      |> assign_new(:proofs_page, fn -> 1 end)
+      |> assign_new(:frontier_page, fn -> 1 end)
+
+    proofs_pagination = Format.paginate(assigns.proofs, assigns.proofs_page, @proofs_page_size)
+
+    frontier_pagination =
+      Format.paginate(assigns.frontier, assigns.frontier_page, @frontier_page_size)
+
+    assigns =
+      assign(assigns,
+        proofs_pagination: proofs_pagination,
+        frontier_pagination: frontier_pagination
+      )
 
     ~H"""
     <Layouts.page wide flush>
@@ -368,20 +395,26 @@ defmodule RegentsWeb.Techtree.FormalLive do
           <div>
             <dt>Verified bundles</dt>
             <dd>
-              {@registry_summary.total_proofs} total ({@registry_summary.committed_count} committed, {@registry_summary.submitted_count} live submitted)
+              {Format.int(@registry_summary.total_proofs)} total ({Format.int(
+                @registry_summary.committed_count
+              )} committed, {Format.int(@registry_summary.submitted_count)} live submitted)
             </dd>
           </div>
           <div>
             <dt>Post-quantum signed</dt>
-            <dd>{@registry_summary.post_quantum_signed_count} sealed with native ML-DSA-65</dd>
+            <dd>
+              {Format.int(@registry_summary.post_quantum_signed_count)} sealed with native ML-DSA-65
+            </dd>
           </div>
           <div>
             <dt>State machine reports</dt>
-            <dd>{@registry_summary.state_machine_count}</dd>
+            <dd>{Format.int(@registry_summary.state_machine_count)}</dd>
           </div>
           <div>
             <dt>Unconditional Lean proofs</dt>
-            <dd>{@registry_summary.unconditional_count} with 0 sorry and 0 custom axioms</dd>
+            <dd>
+              {Format.int(@registry_summary.unconditional_count)} with 0 sorry and 0 custom axioms
+            </dd>
           </div>
         </dl>
 
@@ -404,17 +437,20 @@ defmodule RegentsWeb.Techtree.FormalLive do
             }
           >Post-quantum only</.link>
         </nav>
-        <p :if={@proofs == []} role="status">No verified bundles match these filters.</p>
-        <ol class="formal-frontier__list">
-          <li :for={proof <- @proofs}>
-            <time datetime={proof.registered_at}>
+        <p :if={@proofs == []} class="empty-state" role="status">
+          No verified bundles match these filters.
+        </p>
+        <ol :if={@proofs_pagination.items != []} class="formal-frontier__list">
+          <li :for={proof <- @proofs_pagination.items}>
+            <time datetime={if Format.valid_timestamp?(proof.registered_at), do: proof.registered_at}>
               {String.upcase(proof.source)} · {signer_label(proof.signer_algorithm)}
             </time>
             <div>
-              <strong>{proof.summary[:claim_id] || proof.summary[:target] || proof.report_kind}</strong>
+              <% title_text = proof.summary[:claim_id] || proof.summary[:target] || proof.report_kind %>
+              <strong title={title_text}>{title_text}</strong>
               <p :if={proof.report_kind == "FormalProofReport"}>
                 <code>{proof.summary.theorem_name}</code> —
-                prover <code>{proof.summary.prover}</code>, <code>sorry_count = {proof.summary.sorry_count}</code>,
+                prover <code>{proof.summary.prover}</code>, <code>sorry_count = {Format.int(proof.summary.sorry_count)}</code>,
                 classification <code>{proof.summary.claim_classification}</code>,
                 axioms <code>{Enum.join(proof.summary.axioms_used, ", ")}</code>.
               </p>
@@ -422,18 +458,28 @@ defmodule RegentsWeb.Techtree.FormalLive do
                 <code>{proof.summary.target}</code>
                 —
                 verdict <code>{proof.summary.verdict}</code>
-                ({proof.summary.passed_checks}/{proof.summary.total_checks} vectors confirmed).
+                ({Format.int(proof.summary.passed_checks)}/{Format.int(proof.summary.total_checks)} {if proof.summary.total_checks == 1,
+                  do: "vector",
+                  else: "vectors"} confirmed).
               </p>
               <p :if={proof.report_kind == "StateMachineConformanceReport"}>
                 <code>{proof.summary.spec_module}</code>
                 · {proof.summary.prover}
                 {proof.summary.everystate_version} · verdict
                 <code>{proof.summary.verdict}</code><br />
-                {proof.summary.distinct_states} distinct states, maximum depth {proof.summary.max_depth}. {proof.summary.planted_bugs_caught}/{proof.summary.planted_bugs_total} planted bugs caught. {proof.summary.traces_conforming}/{proof.summary.traces_total} traces conforming.
+                {Format.plural(proof.summary.distinct_states, "distinct state", "distinct states")}, maximum depth {Format.int(
+                  proof.summary.max_depth
+                )}. {Format.int(proof.summary.planted_bugs_caught)}/{Format.int(
+                  proof.summary.planted_bugs_total
+                )} {if proof.summary.planted_bugs_total == 1,
+                  do: "planted bug",
+                  else: "planted bugs"} caught. {Format.int(proof.summary.traces_conforming)}/{Format.int(
+                  proof.summary.traces_total
+                )} {if proof.summary.traces_total == 1, do: "trace", else: "traces"} conforming.
                 <a class="text-link" href="/techtree/services/swarm-verify">Explore Swarm Verify</a>
               </p>
               <p>
-                <code>{short_digest(proof.report_digest)}</code>
+                <code title={proof.report_digest}>{short_digest(proof.report_digest)}</code>
                 · <code>{proof.signer_algorithm}</code>
                 ·
                 <a
@@ -446,6 +492,12 @@ defmodule RegentsWeb.Techtree.FormalLive do
             </div>
           </li>
         </ol>
+        <CoreComponents.pager
+          id="formal-proofs-pager"
+          pagination={@proofs_pagination}
+          event="formal_page"
+          noun="proof bundles"
+        />
       </section>
 
       <section
@@ -505,6 +557,7 @@ defmodule RegentsWeb.Techtree.FormalLive do
               id="formal-proof-json"
               name="document"
               rows="8"
+              maxlength={Proof.maximum_bytes()}
               style="width: 100%; font-family: monospace; font-size: max(0.85rem, var(--field-text-floor)); padding: 0.75rem;"
               placeholder="Paste techtree.post-math.proof.v1alpha1 JSON document…"
             >{@proof_input}</textarea>
@@ -587,16 +640,27 @@ defmodule RegentsWeb.Techtree.FormalLive do
         <header class="mk-section__head">
           <h2 id="formal-frontier-title">Frontier</h2>
         </header>
-        <ol class="formal-frontier__list">
-          <li :for={item <- @frontier}>
-            <time datetime={Date.to_iso8601(item.date)}>{date(item.date)}</time>
+        <p :if={@frontier == []} class="empty-state" role="status">
+          No frontier milestones listed yet.
+        </p>
+        <ol :if={@frontier_pagination.items != []} class="formal-frontier__list">
+          <li :for={item <- @frontier_pagination.items}>
+            <time datetime={if Format.valid_timestamp?(item.date), do: Date.to_iso8601(item.date)}>
+              {date(item.date)}
+            </time>
             <div>
-              <strong>{item.title}</strong>
+              <strong title={item.title}>{item.title}</strong>
               <p>{item.line}</p>
               <a class="text-link" href={item.url}>{item.source} →</a>
             </div>
           </li>
         </ol>
+        <CoreComponents.pager
+          id="formal-frontier-pager"
+          pagination={@frontier_pagination}
+          event="formal_frontier_page"
+          noun="milestones"
+        />
       </section>
 
       <section id="submit" class="mk-band mk-dark" aria-labelledby="submit-title">

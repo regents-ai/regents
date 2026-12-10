@@ -3,12 +3,16 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   use RegentsWeb, :live_view
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
     only: [
-      current_human_id: 1,
-      monogram: 1,
-      grouped_int: 1,
-      grouped_decimal_str: 1,
       compact_amount: 1,
-      compact_amount: 2
+      compact_amount: 2,
+      current_human_id: 1,
+      grouped_decimal_str: 1,
+      grouped_int: 1,
+      monogram: 1,
+      pluralize: 3,
+      round_decimal: 2,
+      valid_datetime: 1,
+      valid_timestamp?: 1
     ]
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regent.Primitives, as: P
@@ -83,6 +87,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   ]
   @slippage_options [{10, "0.10%"}, {50, "0.50%"}, {100, "1.00%"}, {300, "3.00%"}]
   @empty_balances %{sell: nil, buy: nil}
+  @page_size 25
 
   def mount(params, _session, socket) do
     break_mode = BreakUiFixtures.resolve_mode(params)
@@ -104,6 +109,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
          prepare_open?: false,
          strategy_inputs: %{"goal" => "optimize_yield", "amount" => "100"},
          done: nil,
+         section_limits: %{},
          break_ui_mode: break_mode
        )
        |> assign(BreakUiFixtures.trade(break_mode))}
@@ -146,6 +152,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
          strategy_inputs: %{"goal" => "best_stock_execution", "amount" => "100", "symbol" => "NVDA"},
          automations: automations,
          done: nil,
+         section_limits: %{},
          break_ui_mode: :demo
        )
        |> schedule_refresh()}
@@ -161,7 +168,10 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         |> assign(active_tab: normalize_tab(params["tab"]), picker: nil)
         |> then(fn s ->
           if break_mode != s.assigns[:break_ui_mode],
-            do: s |> assign(break_ui_mode: break_mode) |> assign(BreakUiFixtures.trade(break_mode)),
+            do:
+              s
+              |> assign(break_ui_mode: break_mode, section_limits: %{})
+              |> assign(BreakUiFixtures.trade(break_mode)),
             else: s
         end)
 
@@ -287,6 +297,19 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   end
 
   def handle_event("dismiss_done", _, s), do: {:noreply, assign(s, done: nil)}
+
+  def handle_event("show_more_trade", %{"section" => section}, s) when is_binary(section) do
+    limits =
+      Map.update(
+        s.assigns[:section_limits] || %{},
+        section,
+        @page_size * 2,
+        &(&1 + @page_size)
+      )
+
+    {:noreply, assign(s, :section_limits, limits)}
+  end
+
   def handle_event(_, _, s), do: {:noreply, s}
 
   def handle_info(:auto_refresh_quote, s) do
@@ -830,6 +853,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
     assigns =
       assign(assigns,
         active_tab: assigns[:active_tab] || :swap,
+        section_limits: assigns[:section_limits] || %{},
         stable_symbol: @stable[assigns.chain],
         slippage_options: slippage_options(assigns.slippage_bps),
         wallet_c: wallet_c
@@ -848,7 +872,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         </div>
         <P.last_read
           id="trade-read"
-          at={@quote.ok? && DateTime.from_unix!(@quote.result.block.timestamp)}
+          at={@quote.ok? && valid_datetime(@quote.result.block.timestamp)}
           phx-click="refresh"
           label="Refresh live quotes"
         />
@@ -967,7 +991,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                 type="text"
                 value={@amount}
                 inputmode="decimal"
-                maxlength="80"
+                maxlength="64"
                 autocomplete="off"
                 spellcheck="false"
                 phx-debounce="300"
@@ -1086,37 +1110,57 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                 <span :if={s.bps >= 100} class="trade__spread-warning">Wide venue spread · Review the minimum receive.</span>
               </div>
               <% {viable_quotes, illiquid_quotes} = split_illiquid_quotes(@quote.result) %>
+              <% viable_limit = section_limit(@section_limits, "viable") %>
+              <% shown_viable = Enum.take(viable_quotes, viable_limit) %>
               <div class="trade__venues">
                 <.trade_venue_row
-                  :for={v <- viable_quotes}
+                  :for={v <- shown_viable}
                   venue={v}
                   best_amount_out={@quote.result.best.amount_out}
                   buy_symbol={@quote.result.buy.symbol}
                 />
               </div>
+              <div :if={length(viable_quotes) > length(shown_viable)} class="market-list__more">
+                <p class="trade__label">
+                  Showing 1–{grouped_int(length(shown_viable))} of {grouped_int(length(viable_quotes))} {pluralize(length(viable_quotes), "route", "routes")}.
+                </p>
+                <P.button type="button" variant="secondary" phx-click="show_more_trade" phx-value-section="viable">
+                  Show more routes
+                </P.button>
+              </div>
               <P.disclosure
                 :if={illiquid_quotes != []}
                 id="trade-illiquid-venues"
-                summary={"#{length(illiquid_quotes)} illiquid #{if length(illiquid_quotes) == 1, do: "pool", else: "pools"} hidden"}
+                summary={"#{grouped_int(length(illiquid_quotes))} illiquid #{pluralize(length(illiquid_quotes), "pool", "pools")} hidden"}
               >
+                <% illiquid_limit = section_limit(@section_limits, "illiquid") %>
+                <% shown_illiquid = Enum.take(illiquid_quotes, illiquid_limit) %>
                 <div class="trade__venues">
                   <.trade_venue_row
-                    :for={v <- illiquid_quotes}
+                    :for={v <- shown_illiquid}
                     venue={v}
                     best_amount_out={@quote.result.best.amount_out}
                     buy_symbol={@quote.result.buy.symbol}
                   />
                 </div>
+                <div :if={length(illiquid_quotes) > length(shown_illiquid)} class="market-list__more">
+                  <p class="trade__label">
+                    Showing 1–{grouped_int(length(shown_illiquid))} of {grouped_int(length(illiquid_quotes))} illiquid {pluralize(length(illiquid_quotes), "pool", "pools")}.
+                  </p>
+                  <P.button type="button" variant="secondary" phx-click="show_more_trade" phx-value-section="illiquid">
+                    Show more pools
+                  </P.button>
+                </div>
               </P.disclosure>
-              <% ts = DateTime.from_unix!(@quote.result.block.timestamp) %>
+              <% ts = valid_datetime(@quote.result.block.timestamp) %>
               <p class="trade__block">
                 Quoted at block {grouped_int(@quote.result.block.number)} (Chain ID {trade_chain_id(
                   @chain
-                )}),
+                )})<span :if={ts}>,
                 <time datetime={DateTime.to_iso8601(ts)}>{Calendar.strftime(
                   ts,
                   "%-d %b %Y, %H:%M:%S UTC"
-                )}</time>
+                )}</time></span>
                 ·
                 Route: {@quote.result.best.label} ·
                 Sell <code>{@quote.result.sell[:address] || @quote.result.sell.symbol}</code>
@@ -1152,6 +1196,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           chains={@chains}
           plan={@plan}
           strategy_inputs={@strategy_inputs}
+          section_limits={@section_limits}
         />
       </div>
       <div
@@ -1163,11 +1208,21 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
       >
         <section id="automations" class="trade__agent" aria-label="Recurring agent reads">
           <h2>Automations</h2>
+          <% auto_limit = section_limit(@section_limits, "automations") %>
+          <% shown_autos = Enum.take(@automations, auto_limit) %>
           <ul>
-            <li :for={i <- @automations}>
-              <a href={i.bundle_url}>{i.title}</a> · <code>{i.cron}</code> UTC
+            <li :for={i <- shown_autos}>
+              <a href={i.bundle_url} title={i.title}>{i.title}</a> · <code>{i.cron}</code> UTC
             </li>
           </ul>
+          <div :if={length(@automations) > length(shown_autos)} class="market-list__more">
+            <p class="trade__label">
+              Showing 1–{grouped_int(length(shown_autos))} of {grouped_int(length(@automations))} {pluralize(length(@automations), "automation", "automations")}.
+            </p>
+            <P.button type="button" variant="secondary" phx-click="show_more_trade" phx-value-section="automations">
+              Show more
+            </P.button>
+          </div>
           <p>
             Subscribe via <a href="/autolaunch/feed.xml">RSS</a>
             or <a href="/api/v1/autolaunch/feed.json">JSON Feed</a>.
@@ -1220,12 +1275,12 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
       @venue.amount_out == @best_amount_out && "trade__venue--best"
     ]}>
       <div>
-        <strong>{@venue.label}</strong>
-        <span :if={@venue.kind == :robinhood_two_hop} class="trade__muted">
-          via {@venue.params.formatted_usdg_out} USDG
+        <strong title={@venue.label}>{@venue.label}</strong>
+        <span :if={@venue.kind == :robinhood_two_hop} class="trade__muted" title={"#{@venue.params.formatted_usdg_out} USDG"}>
+          via {TokenDisplay.quote_amount(@venue.params.formatted_usdg_out)} USDG
         </span>
-        <span :if={@venue.kind == :base_cross_two_hop} class="trade__muted">
-          {Enum.join(@venue.params.path_symbols, " → ")} (via {@venue.params.formatted_mid_out} {@venue.params.mid_symbol})
+        <span :if={@venue.kind == :base_cross_two_hop} class="trade__muted" title={"#{@venue.params.formatted_mid_out} #{@venue.params.mid_symbol}"}>
+          {Enum.join(@venue.params.path_symbols, " → ")} (via {TokenDisplay.quote_amount(@venue.params.formatted_mid_out)} {@venue.params.mid_symbol})
         </span>
         <span
           :if={@venue.kind in [:uniswap_v3_two_hop, :aerodrome_v2_two_hop]}
@@ -1407,15 +1462,19 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   defp ranked(rows), do: Enum.sort_by(rows, &{-abs(&1.spread_bps), &1.ticker})
 
   defp board_price(text) do
-    with %Decimal{} = v <- positive_decimal(text),
-         true <- Decimal.gte?(v, 1),
-         do:
-           v
-           |> Decimal.round(2)
-           |> Decimal.normalize()
-           |> Decimal.to_string(:normal)
-           |> grouped_decimal_str(),
-         else: (_ -> grouped_decimal_str(text))
+    case positive_decimal(text) do
+      %Decimal{} = v ->
+        places = if Decimal.gte?(v, 1), do: 2, else: 4
+
+        v
+        |> Decimal.round(places)
+        |> Decimal.normalize()
+        |> Decimal.to_string(:normal)
+        |> grouped_decimal_str()
+
+      _ ->
+        grouped_decimal_str(text)
+    end
   end
 
   defp cheaper_trade(row, amt, chains) do
@@ -1440,7 +1499,9 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         presets: @strategy_presets,
         goals: @strategy_goals,
         yields: @yield_inputs,
-        si: assigns.strategy_inputs
+        si: assigns.strategy_inputs,
+        section_limits: assigns[:section_limits] || %{},
+        spread_symbol: assigns[:spread_symbol]
       )
 
     ~H"""
@@ -1464,7 +1525,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
             <label for="spread-symbols">Stock symbols</label><input
               id="spread-symbols"
               name="symbols"
-              value={assigns[:spread_symbol]}
+              value={@spread_symbol}
               maxlength="160"
               placeholder="All 16, or AAPL,NVDA"
             />
@@ -1482,9 +1543,10 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           Reference prices per share for a ${grouped_decimal_str(@board.amount)} buy (not executable depth — scan or open a live quote before trading). Positive spreads mean Base costs more.
         </p>
         <ol class="trade__board" aria-label="Spreads ranked by size">
-          <% shown_rows = Enum.take(@rows, 50) %>
+          <% spreads_limit = section_limit(@section_limits, "spreads") %>
+          <% shown_rows = Enum.take(@rows, spreads_limit) %>
           <li :for={row <- shown_rows}>
-            <strong class="trade__ticker"><StockSelect.stock_logo stock={%{symbol: row.ticker}} />{row.ticker}</strong>
+            <strong class="trade__ticker" title={row.ticker}><StockSelect.stock_logo stock={%{symbol: row.ticker}} />{row.ticker}</strong>
             <span title={row.base_price_usd}><small>Base</small>{board_price(row.base_price_usd)} USDC</span>
             <span title={row.robinhood_price_usd}><small>Robinhood</small>{board_price(
               row.robinhood_price_usd
@@ -1497,12 +1559,27 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
             <span :if={row[:cheaper_chain] == "parity"}>Same price</span>
           </li>
         </ol>
-        <p :if={length(@rows) > 50} class="trade__label">
-          Showing top 50 of {grouped_int(length(@rows))} spreads.
-        </p>
-        <p :for={err <- @board.errors} class="trade__label">
+        <div :if={length(@rows) > length(shown_rows)} class="market-list__more">
+          <p class="trade__label">
+            Showing 1–{grouped_int(length(shown_rows))} of {grouped_int(length(@rows))} {pluralize(length(@rows), "spread", "spreads")}.
+          </p>
+          <P.button type="button" variant="secondary" phx-click="show_more_trade" phx-value-section="spreads">
+            Show more spreads
+          </P.button>
+        </div>
+        <% errors_limit = section_limit(@section_limits, "errors") %>
+        <% shown_errors = Enum.take(@board.errors, errors_limit) %>
+        <p :for={err <- shown_errors} class="trade__label">
           {err.ticker} · {err.chain} · {String.replace(err.reason, "_", " ")}
         </p>
+        <div :if={length(@board.errors) > length(shown_errors)} class="market-list__more">
+          <p class="trade__label">
+            Showing 1–{grouped_int(length(shown_errors))} of {grouped_int(length(@board.errors))} {pluralize(length(@board.errors), "error", "errors")}.
+          </p>
+          <P.button type="button" variant="secondary" phx-click="show_more_trade" phx-value-section="errors">
+            Show more errors
+          </P.button>
+        </div>
       </section>
       <section id="strategy" class="trade__research" aria-labelledby="strategy-title">
         <h2 id="strategy-title">AiFi strategy presets</h2>
@@ -1535,11 +1612,12 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
               name="amount"
               value={@si["amount"]}
               inputmode="decimal"
+              maxlength="64"
               required
             />
             <div :if={@si["goal"] == "best_stock_execution"} class="rg-field">
               <label for="strategy-symbol">Stock</label>
-              <input id="strategy-symbol" name="symbol" value={@si["symbol"] || "NVDA"} required />
+              <input id="strategy-symbol" name="symbol" value={@si["symbol"] || "NVDA"} maxlength="32" required />
             </div>
             <details :if={@si["goal"] == "best_stock_execution"}>
               <summary>Quote observations</summary>
@@ -1547,7 +1625,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                 Compare recent minimum shares and gas for funded venues, or preview the steps to collect quotes.
               </p>
               <label for="strategy-observations">Quote JSON</label>
-              <textarea id="strategy-observations" name="execution_quotes">{@si["execution_quotes"]}</textarea>
+              <textarea id="strategy-observations" name="execution_quotes" maxlength="4096">{@si["execution_quotes"]}</textarea>
             </details>
             <div :if={@si["goal"] == "stock_rotation"} class="rg-field">
               <.select_field
@@ -1561,12 +1639,14 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                 id="strategy-sell"
                 name="sell"
                 value={@si["sell"] || "AAPL"}
+                maxlength="32"
                 required
               />
               <label for="strategy-buy">Buy stock</label><input
                 id="strategy-buy"
                 name="buy"
                 value={@si["buy"] || "NVDA"}
+                maxlength="32"
                 required
               />
             </div>
@@ -1610,21 +1690,43 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           <p title={plan.amount}>Conditional plan · {compact_amount(plan.amount)} · Owner signs each transaction.</p>
           <p :if={plan.comparison[:selected]}>Selected destination · {plan.comparison.selected}</p>
           <p :if={plan.comparison[:rule]}>{plan.comparison.rule}</p>
-          <ul :if={plan.comparison[:candidates]}>
-            <li :for={row <- plan.comparison.candidates}>
+          <% candidates = plan.comparison[:candidates] || [] %>
+          <% cand_limit = section_limit(@section_limits, "candidates") %>
+          <% shown_candidates = Enum.take(candidates, cand_limit) %>
+          <ul :if={candidates != []}>
+            <li :for={row <- shown_candidates}>
               {row.product} · {if row.uplift_bps,
                 do: "#{grouped_int(row.uplift_bps)} bps uplift",
                 else: "APY needed"}
-              <span :if={row.gas_breakeven_days}> · {row.gas_breakeven_days} {if row.gas_breakeven_days == 1, do: "day", else: "days"} to recover gas</span>
+              <% breakeven = row.gas_breakeven_days && round_decimal(row.gas_breakeven_days, 2) %>
+              <span :if={breakeven}> · {breakeven} {pluralize(breakeven, "day", "days")} to recover gas</span>
             </li>
           </ul>
+          <div :if={length(candidates) > length(shown_candidates)} class="market-list__more">
+            <p class="trade__label">
+              Showing 1–{grouped_int(length(shown_candidates))} of {grouped_int(length(candidates))} {pluralize(length(candidates), "candidate", "candidates")}.
+            </p>
+            <P.button type="button" variant="secondary" phx-click="show_more_trade" phx-value-section="candidates">
+              Show more candidates
+            </P.button>
+          </div>
+          <% steps_limit = section_limit(@section_limits, "steps") %>
+          <% shown_steps = Enum.take(plan.steps, steps_limit) %>
           <ol>
-            <li :for={step <- plan.steps}>
+            <li :for={step <- shown_steps}>
               <code>{step.tool}</code> · {step.condition}
               <pre>{Jason.encode!(step.arguments)}</pre>
               <span :for={{f, s} <- step[:bindings] || %{}}>{f} · {s}</span>
             </li>
           </ol>
+          <div :if={length(plan.steps) > length(shown_steps)} class="market-list__more">
+            <p class="trade__label">
+              Showing 1–{grouped_int(length(shown_steps))} of {grouped_int(length(plan.steps))} {pluralize(length(plan.steps), "step", "steps")}.
+            </p>
+            <P.button type="button" variant="secondary" phx-click="show_more_trade" phx-value-section="steps">
+              Show more steps
+            </P.button>
+          </div>
           <details>
             <summary>Full plan</summary><pre>{Jason.encode!(plan, pretty: true)}</pre>
           </details>
@@ -1660,10 +1762,13 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
       min_out: q.formatted_min_out,
       route_source: q.best.label,
       block_number: q.block.number,
-      snapshot_utc: DateTime.to_iso8601(ts),
+      snapshot_utc: ts && DateTime.to_iso8601(ts),
       execution_state: "quote_only_not_executed"
     })
   end
+
+  defp section_limit(limits, key) when is_map(limits), do: Map.get(limits, key, @page_size)
+  defp section_limit(_, _), do: @page_size
 
   defp spread_freshness_label({:ok, _}, rows) do
     case latest_spread_timestamp(rows) do
@@ -1684,10 +1789,10 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
     |> Enum.flat_map(fn row ->
       [get_in(row, [:base_block, :timestamp]), get_in(row, [:robinhood_block, :timestamp])]
     end)
-    |> Enum.filter(&is_integer/1)
+    |> Enum.filter(&valid_timestamp?/1)
     |> case do
       [] -> nil
-      stamps -> stamps |> Enum.min() |> DateTime.from_unix!()
+      stamps -> stamps |> Enum.min() |> valid_datetime()
     end
   end
 end

@@ -179,7 +179,11 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         <.token_art image={@v.image} name={@v.name} spec={:backed} high={@rank == 1} />
         <span class="home-backed__rank"><span class="visually-hidden">Rank </span>{@rank}</span>
       </span>
-      <span class="home-backed__name"><strong title={@v.name}>{@v.name}</strong><small title={@v.symbol}>{@v.symbol}</small></span>
+      <span class="home-backed__name">
+        <strong title={@v.name}>{@v.name}</strong>
+        <span class="home-backed__sep" aria-hidden="true">·</span>
+        <small title={@v.symbol}>{@v.symbol}</small>
+      </span>
       <span class="home-backed__figures"><span title={"#{@f.volume} raised"}>{@f.volume} raised</span><span>{@v.status}</span></span>
     </.link>
     """
@@ -395,9 +399,11 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :loading, :boolean, default: false
   attr :trade_event, :string, default: nil
   attr :settle, :map, default: %{}
+  attr :limit, :integer, default: 25
+  attr :more_event, :string, default: nil
 
   def auction_list(assigns) do
-    limit = Map.get(assigns, :limit, 50)
+    limit = Map.get(assigns, :limit, 25)
     total = length(assigns.records)
     visible_records = Enum.take(assigns.records, limit)
 
@@ -455,9 +461,14 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         </tbody>
       </table>
     </div>
-    <p :if={@total_records > @shown_records} class="market-list__more">
-      Showing {AutolaunchHelpers.grouped_int(@shown_records)} of {AutolaunchHelpers.grouped_int(@total_records)} auctions.
-    </p>
+    <div :if={@total_records > @shown_records} class="market-list__more">
+      <p>
+        Showing 1–{AutolaunchHelpers.grouped_int(@shown_records)} of {AutolaunchHelpers.grouped_int(@total_records)} {AutolaunchHelpers.pluralize(@total_records, "auction", "auctions")}.
+      </p>
+      <Regent.Primitives.button :if={@more_event} type="button" variant="secondary" phx-click={@more_event}>
+        Show more
+      </Regent.Primitives.button>
+    </div>
     """
   end
 
@@ -544,9 +555,11 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   attr :creators, :map, required: true
   attr :loading, :boolean, default: false
   attr :trade_event, :string, default: nil
+  attr :limit, :integer, default: 25
+  attr :more_event, :string, default: nil
 
   def token_list(assigns) do
-    limit = Map.get(assigns, :limit, 50)
+    limit = Map.get(assigns, :limit, 25)
     total = length(assigns.records)
     visible_records = Enum.take(assigns.records, limit)
 
@@ -602,9 +615,14 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         </tbody>
       </table>
     </div>
-    <p :if={@total_records > @shown_records} class="market-list__more">
-      Showing {AutolaunchHelpers.grouped_int(@shown_records)} of {AutolaunchHelpers.grouped_int(@total_records)} tokens.
-    </p>
+    <div :if={@total_records > @shown_records} class="market-list__more">
+      <p>
+        Showing 1–{AutolaunchHelpers.grouped_int(@shown_records)} of {AutolaunchHelpers.grouped_int(@total_records)} {AutolaunchHelpers.pluralize(@total_records, "token", "tokens")}.
+      </p>
+      <Regent.Primitives.button :if={@more_event} type="button" variant="secondary" phx-click={@more_event}>
+        Show more
+      </Regent.Primitives.button>
+    </div>
     """
   end
 
@@ -638,7 +656,8 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     </span>
     <span class="market-list__label">
       <span class="market-list__name">
-        <strong title={@name}>{@name}</strong><small title={"#{@symbol}#{if @unit, do: " / #{@unit}"}"}><.token_pair symbol={@symbol} unit={@unit} /></small>
+        <strong title={@name}>{@name}</strong>
+        <small title={"#{@symbol}#{if @unit, do: " / #{@unit}"}"}><.token_pair symbol={@symbol} unit={@unit} /></small>
       </span>
       <small :if={present?(@detail)} class="market-list__detail" title={@detail}>{@detail}</small>
     </span>
@@ -729,29 +748,36 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
          opened_at: %DateTime{} = o,
          estimated_end_at: %DateTime{} = e
        }) do
-    total = DateTime.diff(e, o)
+    if AutolaunchHelpers.valid_timestamp?(o) and AutolaunchHelpers.valid_timestamp?(e) do
+      total = DateTime.diff(e, o)
 
-    if total > 0,
-      do:
-        DateTime.utc_now()
-        |> DateTime.diff(o)
-        |> Kernel.*(100)
-        |> div(total)
-        |> min(100)
-        |> max(0)
+      if total > 0,
+        do:
+          DateTime.utc_now()
+          |> DateTime.diff(o)
+          |> Kernel.*(100)
+          |> div(total)
+          |> min(100)
+          |> max(0)
+    end
   end
 
   defp time_progress(_), do: nil
+
   defp live_field(%{state: :active} = a, key) do
     case Map.get(a, key) do
-      %DateTime{} = dt -> dt
+      %DateTime{} = dt -> if AutolaunchHelpers.valid_timestamp?(dt), do: dt
       _ -> nil
     end
   end
+
   defp live_field(_, _), do: nil
 
-  defp figure_status(%{state: :active, estimated_end_at: %DateTime{} = e}),
-    do: time_left(max(DateTime.diff(e, DateTime.utc_now()), 0))
+  defp figure_status(%{state: :active, estimated_end_at: %DateTime{} = e}) do
+    if AutolaunchHelpers.valid_timestamp?(e),
+      do: time_left(max(DateTime.diff(e, DateTime.utc_now()), 0)),
+      else: state_label(:active)
+  end
 
   defp figure_status(%{state: :graduated} = a), do: ended("Graduated", a)
   defp figure_status(%{state: :failed} = a), do: ended("Minimum not met", a)
@@ -763,7 +789,10 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     if days > 0, do: "#{AutolaunchHelpers.grouped_int(days)}d #{rest}", else: rest
   end
 
-  defp ended(label, %{estimated_end_at: %DateTime{} = e}), do: "#{label} #{ended_ago(e)}"
+  defp ended(label, %{estimated_end_at: %DateTime{} = e}) do
+    if AutolaunchHelpers.valid_timestamp?(e), do: "#{label} #{ended_ago(e)}", else: label
+  end
+
   defp ended(label, _), do: label
   defp outcome(%{state: :graduated}), do: %{fill: 100, label: "Graduated"}
   defp outcome(%{state: :failed}), do: %{fill: nil, label: "Minimum not met"}
@@ -1196,16 +1225,23 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
   defp connection(_, _), do: []
 
   defp ended_ago(end_at) do
-    now = DateTime.utc_now()
-    RegentFormat.relative_time(Enum.min([end_at, now], DateTime), now)
+    if AutolaunchHelpers.valid_timestamp?(end_at) do
+      now = DateTime.utc_now()
+      RegentFormat.relative_time(Enum.min([end_at, now], DateTime), now)
+    end
   end
 
   defp ago(nil), do: nil
-  defp ago(at), do: RegentFormat.relative_time(at, DateTime.utc_now())
+
+  defp ago(at) do
+    if AutolaunchHelpers.valid_timestamp?(at),
+      do: RegentFormat.relative_time(at, DateTime.utc_now())
+  end
 
   defp auction_age(%{state: s, estimated_end_at: %DateTime{} = e})
-       when s in [:ended, :graduated, :failed],
-       do: "Ended #{ended_ago(e)}"
+       when s in [:ended, :graduated, :failed] do
+    if text = ended_ago(e), do: "Ended #{text}"
+  end
 
   defp auction_age(a), do: ago(Map.get(a, :inserted_at) || Map.get(a, :opened_at))
 

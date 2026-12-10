@@ -30,7 +30,14 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
   alias RegentsWeb.PublicDocuments
   alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Techtree.Components.{SkillInsights, UpliftProcess}
-  alias RegentsWeb.Techtree.{BreakUiFixtures, Layouts, Outage, Services, SkillsX402Controller}
+  alias RegentsWeb.Techtree.{
+    BreakUiFixtures,
+    Format,
+    Layouts,
+    Outage,
+    Services,
+    SkillsX402Controller
+  }
 
   @impl true
   def mount(%{"id" => id} = params, _session, socket) do
@@ -42,6 +49,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
        |> assign(
          diff_mode: "side_by_side",
          case_filter: "all",
+         cases_page: 1,
          selected_case: nil,
          subscribed_order_id: nil,
          break_ui_mode: mode
@@ -69,6 +77,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
           agent_name: nil,
           diff_mode: "side_by_side",
           case_filter: "all",
+          cases_page: 1,
           selected_case: nil,
           subscribed_order_id: nil
         )
@@ -122,7 +131,11 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
 
   def handle_event("filter_cases", %{"filter" => filter}, socket)
       when filter in ~w(all improved regressed flaky same) do
-    {:noreply, assign(socket, :case_filter, filter)}
+    {:noreply, assign(socket, case_filter: filter, cases_page: 1)}
+  end
+
+  def handle_event("cases_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :cases_page, Format.parse_page(page))}
   end
 
   def handle_event("toggle_case", %{"case" => case_id}, socket) when is_binary(case_id) do
@@ -313,6 +326,8 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
 
   @impl true
   def render(assigns) do
+    assigns = assign_new(assigns, :cases_page, fn -> 1 end)
+
     ~H"""
     <Layouts.page wide flush>
       <div id="account-shell" class="account-shell">
@@ -360,6 +375,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                 id="order-track-token-input"
                 type="password"
                 name="token"
+                maxlength="512"
                 required
                 autocomplete="off"
                 placeholder="Paste status_token from 201 Created response"
@@ -387,7 +403,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
             <p :if={@order.agent_wallet} id="track-agent-attribution" class="project-note">
               Submitted by paired agent
               <strong :if={@agent_name}>{@agent_name}</strong>
-              <code>{short_wallet(@order.agent_wallet)}</code>
+              <code title={@order.agent_wallet}>{short_wallet(@order.agent_wallet)}</code>
             </p>
 
             <Primitives.notice :if={@claim_notice} id="track-claim-notice" tone="info">
@@ -434,11 +450,19 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
               </div>
               <div :if={@order.material_sha256}>
                 <dt>Input SHA-256</dt>
-                <dd><code>{String.slice(@order.material_sha256, 0, 14)}…</code></dd>
+                <dd>
+                  <code title={@order.material_sha256}>
+                    {String.slice(@order.material_sha256, 0, 14)}…
+                  </code>
+                </dd>
               </div>
               <div :if={@order.payment_transaction_hash}>
                 <dt>Payment tx</dt>
-                <dd><code>{String.slice(@order.payment_transaction_hash, 0, 14)}…</code></dd>
+                <dd>
+                  <code title={@order.payment_transaction_hash}>
+                    {String.slice(@order.payment_transaction_hash, 0, 14)}…
+                  </code>
+                </dd>
               </div>
             </dl>
           </section>
@@ -461,7 +485,8 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                 <li :for={ev <- Enum.reverse(live_events(@order))}>
                   <strong>{ev["stage"]}</strong>
                   <span> · {ev["message"]}</span>
-                  <span :if={ev["at"]} class="project-note"> ({ev["at"]})</span>
+                  <% formatted_at = Format.format_iso_at(ev["at"]) %>
+                  <span :if={formatted_at} class="project-note"> ({formatted_at})</span>
                 </li>
               </ul>
             </div>
@@ -534,7 +559,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
               </div>
               <div>
                 <dt>Regressions</dt>
-                <dd>{@delivered_manifest["summary"]["regressions"] || 0}</dd>
+                <dd>{Format.int(@delivered_manifest["summary"]["regressions"] || 0)}</dd>
               </div>
             </dl>
 
@@ -595,6 +620,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
             cases={@delivered_manifest["cases"]}
             intake_cases={@intake_cases}
             filter={@case_filter}
+            page={@cases_page}
             selected_case={@selected_case}
           />
 
@@ -661,7 +687,8 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
     case summary[key] do
       %{"solved" => solved, "attempts" => attempts}
       when is_integer(solved) and is_integer(attempts) and attempts > 0 ->
-        "#{Float.round(solved / attempts * 100.0, 1)}% (#{solved}/#{attempts})"
+        pct_str = Format.fixed(Format.share_pct(solved, attempts), 1)
+        "#{pct_str}% (#{Format.int(solved)}/#{Format.int(attempts)})"
 
       _ ->
         pct(summary["#{key}_rate"])
@@ -670,12 +697,8 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
 
   defp summary_rate(_, _), do: "—"
 
-  defp pct(val) when is_number(val), do: "#{Float.round(val * 100.0, 1)}%"
+  defp pct(val) when is_number(val), do: "#{Format.fixed(Format.clamp_pct(val * 100.0), 1)}%"
   defp pct(_), do: "—"
 
-  defp format_bytes(b) when is_integer(b) and b >= 1_048_576,
-    do: "#{Float.round(b / 1_048_576, 1)} MB"
-
-  defp format_bytes(b) when is_integer(b) and b >= 1024, do: "#{div(b, 1024)} KB"
-  defp format_bytes(b) when is_integer(b), do: "#{b} B"
+  defp format_bytes(b), do: Format.bytes(b)
 end

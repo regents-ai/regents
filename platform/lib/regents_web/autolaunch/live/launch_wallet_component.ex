@@ -206,7 +206,9 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
             />
           </p>
           <p :if={verified?(@treasury_report)} data-treasury-verification-state="verified">
-            Verified 2-of-3 Safe at canonical Base block {@treasury_report.source_block_number}.
+            Verified 2-of-3 Safe at canonical Base block {AutolaunchHelpers.grouped_int(
+              @treasury_report.source_block_number
+            )}.
           </p>
           <p :if={!verified?(@treasury_report)} data-treasury-verification-state="unverified">
             Unverified. No launch can be prepared on the official Safe path.
@@ -415,7 +417,18 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
       <dt>Community links</dt><dd :for={link <- @links} class="launch-wallet-text">{link}</dd>
     </div>
     <div>
-      <dt>Picture</dt><dd><img class="launch-wallet-picture" src={@facts["image"]} alt="" /></dd>
+      <dt>Picture</dt>
+      <dd>
+        <% has_pic? = RegentsWeb.Autolaunch.Components.AutolaunchHelpers.present?(@facts["image"]) %>
+        <img
+          :if={has_pic?}
+          class="launch-wallet-picture"
+          src={@facts["image"]}
+          alt=""
+          data-img-fallback="monogram"
+        />
+        <span hidden={has_pic?} data-img-fallback-target>None</span>
+      </dd>
     </div>
     """
   end

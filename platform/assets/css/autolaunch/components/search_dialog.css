@@ -14,7 +14,7 @@
 .search-dialog__close span { display: none; }
 
 .search-dialog__body { display: grid; grid-template-columns: 10rem minmax(0, 1fr); min-height: 0; }
-.search-dialog__categories { display: grid; align-content: start; gap: 2px; padding: 12px 8px; border-right: 1px solid var(--hairline); }
+.search-dialog__categories { display: grid; align-content: start; gap: 2px; padding: 12px 8px; border-inline-end: 1px solid var(--hairline); }
 .search-dialog__categories button,
 .search-dialog__chains button,
 .search-dialog__recent button { border: 1px solid transparent; background: transparent; color: var(--color-fg-muted); font: inherit; font-size: .875rem; cursor: pointer; transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
@@ -40,7 +40,7 @@
 .search-result:focus-visible { background: var(--color-surface-hover); outline: none; }
 @media (hover: hover) and (pointer: fine) { .search-result:hover { background: var(--color-surface-hover); } }
 .search-result .market-list__token { flex: 1 1 auto; }
-.search-result__figures { display: grid; flex-shrink: 0; justify-items: end; gap: 2px; text-align: right; font-variant-numeric: tabular-nums; }
+.search-result__figures { display: grid; flex-shrink: 0; justify-items: end; gap: 2px; text-align: end; font-variant-numeric: tabular-nums; }
 .search-result__figures strong { font-size: .875rem; }
 .search-result__figures small { color: var(--color-fg-muted); font-size: .75rem; }
 /* While something is typed, Enter opens the first result: it shows as chosen. */
@@ -51,7 +51,7 @@
   .search-dialog__close kbd { display: none; }
   .search-dialog__close span { display: inline; font-size: .875rem; }
   .search-dialog__body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .search-dialog__categories { display: flex; gap: 4px; padding: 8px 12px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--hairline); }
+  .search-dialog__categories { display: flex; gap: 4px; padding: 8px 12px; overflow-x: auto; border-inline-end: 0; border-bottom: 1px solid var(--hairline); }
   .search-dialog__categories button { flex-shrink: 0; }
   .search-dialog__results { padding: 12px; }
   .search-result__figures :is(small, .auction-outcome) { display: none; }

@@ -3,7 +3,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
   use RegentsWeb, :live_component
 
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
-    only: [display_time: 1, step_state: 1]
+    only: [display_time: 1, grouped_int: 1, step_state: 1]
 
   alias RegentChain.{Address, Review}
   alias Regents.Autolaunch.{BidActions, BidSettlementActions, LabProjection}
@@ -921,11 +921,13 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
     end
   end
 
-  defp reasons(%{status: :active}, %{end_block: b}, _), do: ["Bidding ends at block #{b}."]
+  defp reasons(%{status: :active}, %{end_block: b}, _),
+    do: ["Bidding ends at block #{grouped_int(b)}."]
+
   defp reasons(%{status: :active}, _, _), do: ["Bidding has not ended on this auction."]
 
   defp reasons(%{status: :awaiting_claim}, %{claim_block: b}, _),
-    do: ["Tokens can be claimed from block #{b}."]
+    do: ["Tokens can be claimed from block #{grouped_int(b)}."]
 
   defp reasons(%{status: :returned, currency_refunded: "0"}, _, _),
     do: ["Your bid was fully spent; nothing to return."]

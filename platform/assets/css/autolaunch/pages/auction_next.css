@@ -99,15 +99,15 @@
 .auction-next-ladder__bidding { display: grid; grid-template-columns: minmax(2rem, 1fr) auto; align-items: center; gap: 8px; min-width: 0; }
 .auction-next-ladder__bar { display: block; height: 8px; border-radius: var(--radius-full); background: var(--hairline); overflow: hidden; }
 .auction-next-ladder__bar span { display: block; height: 100%; border-radius: inherit; background: var(--brand-accent); }
-.auction-next-ladder__needed { text-align: right; overflow-wrap: anywhere; }
+.auction-next-ladder__needed { text-align: end; overflow-wrap: anywhere; }
 .auction-next-ladder__needed-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .auction-next-ladder__row[data-kind="draft"] { padding: 4px 0; border-block: 1px dashed var(--color-link, var(--color-fg)); }
 .auction-next-ladder__now { padding-top: 6px; border-top: 1px solid var(--color-fg-muted); }
-.auction-next-ladder__now > span:last-child { grid-column: 2 / -1; text-align: right; }
+.auction-next-ladder__now > span:last-child { grid-column: 2 / -1; text-align: end; }
 @media (max-width: 480px) {
   .auction-next-ladder__rows { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .auction-next-ladder__bidding { grid-column: 2; }
-  .auction-next-ladder__needed { display: grid; grid-column: 2; text-align: left; }
+  .auction-next-ladder__needed { display: grid; grid-column: 2; text-align: start; }
   .auction-next-ladder__needed-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; color: var(--color-fg-muted); font-size: .6875rem; }
   .auction-next-ladder__head span:last-child { display: none; }
 }
@@ -126,10 +126,10 @@
 .auction-next-receipt__rows { display: grid; gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid var(--hairline); font-size: .8125rem; }
 .auction-next-receipt__rows > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; }
 .auction-next-receipt__rows dt { color: var(--color-fg-muted); }
-.auction-next-receipt__rows dd { display: grid; gap: 2px; margin: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.auction-next-receipt__rows dd { display: grid; gap: 2px; margin: 0; text-align: end; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 @media (max-width: 480px) {
   .auction-next-receipt__rows > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .auction-next-receipt__rows dd { text-align: left; }
+  .auction-next-receipt__rows dd { text-align: start; }
 }
 
 /* The bid lookup. */
@@ -140,13 +140,13 @@
 
 /* The charts' tables: scroll horizontally inside disclosures on narrow phones. */
 .auction-next-table { display: block; width: 100%; overflow-x: auto; margin-block: 8px 16px; border-collapse: collapse; font-size: .8125rem; font-variant-numeric: tabular-nums; }
-.auction-next-table caption { padding-bottom: 6px; color: var(--color-fg-muted); font-size: .75rem; text-align: left; }
-.auction-next-table th, .auction-next-table td { padding: 6px 8px; border-bottom: 1px solid var(--hairline); text-align: left; overflow-wrap: anywhere; }
+.auction-next-table caption { padding-bottom: 6px; color: var(--color-fg-muted); font-size: .75rem; text-align: start; }
+.auction-next-table th, .auction-next-table td { padding: 6px 8px; border-bottom: 1px solid var(--hairline); text-align: start; overflow-wrap: anywhere; }
 .auction-next-table th { color: var(--color-fg-muted); }
 
 /* How bidding works, beside the bid form. */
 .auction-next-howto { margin-top: 16px; }
-.auction-next-howto__list { display: grid; gap: 6px; margin: 0; padding-left: 1.1rem; font-size: .875rem; line-height: 1.5; }
+.auction-next-howto__list { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.1rem; font-size: .875rem; line-height: 1.5; }
 .auction-next-howto__advice { margin: 0; color: var(--color-fg-muted); font-size: .875rem; line-height: 1.5; }
 .auction-next-howto__advice strong { color: var(--color-fg); }
 
@@ -180,7 +180,7 @@
 /* A graduated auction's first box: the way on to its token's page on the right; the token, who made it and their links, then its three figures, in the upper left. On a phone the way on comes first. */
 .auction-finished { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "token next" "figures next"; align-items: center; gap: 20px 32px; margin-block-end: 28px; padding: var(--card-padding); border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); }
 .auction-finished--tinted { border-color: color-mix(in srgb, var(--image-color) 35%, var(--hairline)); background: color-mix(in srgb, var(--image-color) 10%, var(--color-surface)); }
-.auction-finished__next { grid-area: next; display: grid; justify-items: end; gap: 14px; text-align: right; }
+.auction-finished__next { grid-area: next; display: grid; justify-items: end; gap: 14px; text-align: end; }
 .auction-finished__next h2 { margin: 0; font-size: clamp(1.5rem, 1.1rem + 1.5vw, 2.25rem); font-weight: var(--font-weight-semibold); letter-spacing: -.02em; }
 .auction-finished__token { grid-area: token; display: flex; align-items: center; gap: 16px; min-width: 0; }
 .auction-finished__art { display: grid; flex: none; place-items: center; width: 72px; height: 72px; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface-sunken); color: var(--color-fg-muted); font-size: 1.5rem; }
@@ -198,7 +198,7 @@
 .auction-finished__figures dd { margin: 0; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
 @media (max-width: 48rem) {
   .auction-finished { grid-template-columns: minmax(0, 1fr); grid-template-areas: "next" "token" "figures"; }
-  .auction-finished__next { justify-items: start; text-align: left; }
+  .auction-finished__next { justify-items: start; text-align: start; }
 }
 
 }

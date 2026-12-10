@@ -243,7 +243,7 @@ defmodule RegentsWeb.Patchbay.PaidOffers do
           <details class="pb-paid-entry" open={@expanded}>
             <summary class="pb-paid-summary">
               <span class="pb-paid-mark">Paid</span>
-              <strong class="pb-paid-name">{offer.campaign.title}</strong>
+              <strong class="pb-paid-name" title={offer.campaign.title}>{offer.campaign.title}</strong>
               <Regent.Icons.icon name="chevron-down" class="pb-paid-chevron" />
             </summary>
             <div class="pb-paid-text">
@@ -304,7 +304,7 @@ defmodule RegentsWeb.Patchbay.PaidOffers do
       <li :for={purchase <- @purchases} class="pb-ticker-item" data-top={purchase.top?}>
         <a href={slot_page(purchase.lease)}>
           <span :if={purchase.top?} class="pb-ticker-top">Top today</span>
-          <span class="pb-ticker-name">{purchase.campaign.title}</span>
+          <span class="pb-ticker-name" title={purchase.campaign.title}>{purchase.campaign.title}</span>
           <span class="pb-ticker-where">
             <span class="visually-hidden">, on </span>{Source.label(purchase.placement.source_origin)}
           </span>

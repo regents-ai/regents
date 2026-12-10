@@ -15,8 +15,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
 
   alias Regents.Techtree.WalletBench
   alias Regents.Techtree.WalletBench.Catalog
-  alias RegentsWeb.Techtree.Layouts
-  alias RegentsWeb.Techtree.Outage
+  alias RegentsWeb.Techtree.{Format, Layouts, Outage}
   alias RegentsWeb.Techtree.WalletBenchCopy, as: Copy
 
   import RegentsWeb.Techtree.WalletBenchLive.Turn, only: [turn: 1, verdict: 1]
@@ -119,10 +118,10 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
           <p class="back-link"><.link navigate={@list_url}>← Wallet tests</.link></p>
           <h1>{Copy.pair(@attempt)}</h1>
           <p class="wallet-bench__lede">
-            {Copy.status(@attempt.state)}. Started {Calendar.strftime(
+            {Copy.status(@attempt.state)}.<span :if={Format.valid_timestamp?(@attempt.inserted_at)}> Started {Format.format_datetime(
               @attempt.inserted_at,
-              "%d %b %Y %H:%M"
-            )} UTC.
+              format: "%d %b %Y %H:%M UTC"
+            )}.</span>
           </p>
           <.verdict
             :for={{test, turn} <- @verdicts}
@@ -198,22 +197,24 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
               & &1.from
             )}.
           </p>
-          <table class="results-ledger">
-            <thead>
-              <tr>
-                <th scope="col">Sent</th>
-                <th scope="col">State</th>
-                <th scope="col">Transaction</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr :for={payment <- @attempt.payments}>
-                <td>{Copy.payment(payment)}</td>
-                <td>{Copy.payment_state(payment.state)}</td>
-                <td><a href={"https://basescan.org/tx/" <> payment.hash}>{payment.hash}</a></td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="wallet-bench__frame" role="region" aria-label="Funding transactions" tabindex="0">
+            <table class="results-ledger">
+              <thead>
+                <tr>
+                  <th scope="col">Sent</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Transaction</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr :for={payment <- @attempt.payments}>
+                  <td>{Copy.payment(payment)}</td>
+                  <td>{Copy.payment_state(payment.state)}</td>
+                  <td><a href={"https://basescan.org/tx/" <> payment.hash}>{payment.hash}</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section class="wallet-bench__section" aria-labelledby="totals">
@@ -231,7 +232,7 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
           <p :if={@events.loading != nil} class="quiet">Loading timeline…</p>
           <ol :if={@event_rows != []} class="wallet-bench__events">
             <li :for={event <- @event_rows}>
-              <time datetime={DateTime.to_iso8601(event.inserted_at)}>
+              <time :if={Format.valid_timestamp?(event.inserted_at)} datetime={DateTime.to_iso8601(event.inserted_at)}>
                 {Calendar.strftime(event.inserted_at, "%H:%M:%S")}
               </time>
               {Copy.step(event.step)}

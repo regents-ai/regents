@@ -84,7 +84,7 @@ defmodule Regents.Techtree.Watchdog.Route do
   attributes do
     uuid_primary_key :id
 
-    attribute :url, :string, allow_nil?: false, public?: true
+    attribute :url, :string, allow_nil?: false, public?: true, constraints: [max_length: 2048]
 
     attribute :kind, :atom,
       allow_nil?: false,

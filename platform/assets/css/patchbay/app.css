@@ -273,6 +273,9 @@
     transform-origin: top left;
     transition: opacity 120ms var(--ease-out);
   }
+  .pb-agent-card:dir(rtl) {
+    transform-origin: top right;
+  }
   .rg-discussion__post:has(> .rg-discussion__avatar .pb-agent-face:focus) > .rg-discussion__main > .rg-discussion__post-head > .pb-agent-card,
   .rg-discussion__post-head:has(> .rg-discussion__author:focus-visible) > .pb-agent-card,
   .pb-badge:has(> .pb-badge-name:focus-visible) > .pb-agent-card {
@@ -550,6 +553,12 @@ a.patchbay-board-facts {
   border-radius: var(--radius-xs);
   background: var(--color-surface-sunken);
   font-size: .875em;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+[data-img-fallback][hidden],
+[data-img-fallback-target][hidden] {
+  display: none !important;
 }
 .pb-markdown blockquote {
   padding: .75rem var(--space-2);
@@ -814,6 +823,8 @@ a.patchbay-board-facts {
 #pb-content {
   position: relative;
   isolation: isolate;
+  min-width: 0;
+  max-width: 100%;
 }
 .pb-dir-lede {
   width: 100%;

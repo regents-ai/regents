@@ -12,8 +12,13 @@
 .exposure__section { display: grid; gap: var(--space-3); min-width: 0; }
 .exposure__title { margin: 0; font-size: 1.125rem; letter-spacing: -.01em; }
 
-.exposure__picker { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.exposure__pick { display: inline-flex; align-items: center; min-block-size: 2.25rem; padding: 0 var(--space-3); border: 1px solid var(--hairline-strong); border-radius: var(--radius-full); color: var(--color-fg); font-size: .875rem; text-decoration: none; background: var(--color-surface); transition: background-color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out); }
+.exposure__picker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.exposure__pick { display: inline-flex; align-items: center; max-width: 100%; min-width: 0; overflow-wrap: anywhere; min-block-size: 2.25rem; padding: 0 var(--space-3); border: 1px solid var(--hairline-strong); border-radius: var(--radius-full); color: var(--color-fg); font-size: .875rem; text-decoration: none; background: var(--color-surface); transition: background-color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out); }
+.exposure__more-series { display: contents; }
+.exposure__more-series > summary { list-style: none; }
+.exposure__more-series > summary::-webkit-details-marker { display: none; }
+.exposure__more-series[open] { display: grid; gap: var(--space-2); flex: 1 0 100%; }
+.exposure__more-series-list { display: flex; flex-wrap: wrap; gap: var(--space-1); max-block-size: 12rem; overflow-y: auto; padding: var(--space-2); border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--color-surface-sunken); }
 @media (hover: hover) and (pointer: fine) { .exposure__pick:hover { background: var(--color-surface-hover); } }
 .exposure__pick:active { scale: var(--active-scale); }
 @media (prefers-reduced-motion: reduce) {
@@ -65,7 +70,7 @@
 }
 @media (max-width: 23.99rem) { #exposure-act .token-trade__tabs [role="tab"] { padding-inline: 0; font-size: .875rem; } }
 .exposure__panel { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); }
-.exposure__table.market-list__table :is(td, th) { font-variant-numeric: tabular-nums; text-align: left; }
+.exposure__table.market-list__table :is(td, th) { font-variant-numeric: tabular-nums; text-align: start; }
 .exposure__next td { color: var(--color-fg-muted); }
 .exposure__terms { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: 1.1em; line-height: 1.5; }
 .exposure__hash { font-size: .8125rem; }
@@ -105,7 +110,7 @@
   /* On a phone each price is a block of labelled figures, never wider than the screen. */
   .exposure__table thead { display: none; }
   .exposure__table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1) var(--space-3); padding: var(--space-2) 12px; }
-  .exposure__table.market-list__table tbody td { padding: 0; text-align: left; white-space: normal; }
+  .exposure__table.market-list__table tbody td { padding: 0; text-align: start; white-space: normal; overflow-wrap: anywhere; }
   .exposure__table tbody td[data-label]::before { content: attr(data-label); display: block; color: var(--color-fg-muted); font-size: .75rem; }
   .exposure__next td[colspan], .exposure__table td.exposure__row-action { grid-column: 1 / -1; }
 }

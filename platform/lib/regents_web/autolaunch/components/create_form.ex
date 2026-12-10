@@ -933,7 +933,7 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
       <div class="create-card__top">
         <span class="create-card__tile" style={@c.color && "--image-color: #{@c.color}"}>
           <img
-            :if={@c.image not in [nil, ""]}
+            :if={AutolaunchHelpers.present?(@c.image)}
             src={StoredImage.sized(@c.image, 160)}
             alt=""
             width="56"
@@ -941,8 +941,8 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
             decoding="async"
             data-img-fallback="monogram"
           />
-          <span hidden={@c.image not in [nil, ""]} data-img-fallback-target aria-hidden="true">
-            {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.monogram(@name)}
+          <span hidden={AutolaunchHelpers.present?(@c.image)} data-img-fallback-target aria-hidden="true">
+            {AutolaunchHelpers.monogram(@name)}
           </span>
         </span>
         <div class="create-card__names">
@@ -1042,17 +1042,18 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
           class="image-upload__preview"
         />
         <img
-          :if={@upload.entries == [] && @image != ""}
+          :if={@upload.entries == [] && AutolaunchHelpers.present?(@image)}
           src={StoredImage.sized(@image, 320)}
           alt="Saved token image"
           width="160"
           height="160"
           decoding="async"
           class="image-upload__preview"
+          data-img-fallback="hide"
         />
         <Regent.Icons.icon name="image-plus" class="image-upload__mark" />
         <span class="image-upload__text">
-          <strong>{if @image == "", do: "Choose image", else: "Replace image"}</strong>
+          <strong>{if !AutolaunchHelpers.present?(@image), do: "Choose image", else: "Replace image"}</strong>
           <span :for={entry <- @upload.entries}>Uploading · {entry.progress}%</span>
           <.image_hints :if={@upload.entries == []} />
         </span>
@@ -1177,11 +1178,23 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   slot :below
 
   def connection(assigns) do
+    assigns = assign(assigns, :has_avatar?, AutolaunchHelpers.present?(assigns.avatar))
+
     ~H"""
     <li class="connection" {@rest}>
       <span class="connection__mark">
-        <img :if={@avatar} src={@avatar} alt="" width="40" height="40" referrerpolicy="no-referrer" />
-        <.link_icon :if={!@avatar} kind={@icon} />
+        <img
+          :if={@has_avatar?}
+          src={@avatar}
+          alt=""
+          width="40"
+          height="40"
+          referrerpolicy="no-referrer"
+          data-img-fallback="monogram"
+        />
+        <span hidden={@has_avatar?} data-img-fallback-target>
+          <.link_icon kind={@icon} />
+        </span>
       </span>
       <span class="connection__text">
         <strong>{@label}</strong>
@@ -1383,11 +1396,13 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     ]
   end
 
-  defp field_maxlength("symbol"), do: 16
-  defp field_maxlength("description"), do: 2000
-  defp field_maxlength(p) when p in ~w(website telegram discord other_link_1 other_link_2 other_link_3), do: 2048
-  defp field_maxlength("treasury_address"), do: 64
-  defp field_maxlength(_), do: nil
+  def field_maxlength("name"), do: 64
+  def field_maxlength("symbol"), do: 10
+  def field_maxlength("description"), do: 512
+  def field_maxlength(p) when p in ~w(website telegram discord other_link_1 other_link_2 other_link_3), do: 256
+  def field_maxlength("treasury"), do: 42
+  def field_maxlength("eoa_acknowledgement"), do: 512
+  def field_maxlength(_), do: nil
 
   defp after_launch(chain, blocks) do
     m = chain |> LaunchChain.seconds(blocks) |> Kernel./(60) |> round()

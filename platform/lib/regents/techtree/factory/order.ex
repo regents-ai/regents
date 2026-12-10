@@ -1770,7 +1770,8 @@ defmodule Regents.Techtree.Factory.Order do
     attribute :collateral_urls, {:array, :string},
       allow_nil?: false,
       default: [],
-      public?: true
+      public?: true,
+      constraints: [max_length: 10, items: [max_length: 2048]]
 
     attribute :input_fileverse_ddoc_id, :string, public?: true, constraints: [max_length: 120]
     attribute :input_fileverse_url, :string, public?: true, constraints: [max_length: 2048]

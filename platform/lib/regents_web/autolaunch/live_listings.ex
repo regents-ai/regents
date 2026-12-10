@@ -10,6 +10,8 @@ defmodule RegentsWeb.Autolaunch.LiveListings do
   alias RegentsWeb.Autolaunch.Components.MarketCard
   alias RegentsWeb.Autolaunch.{HomeMarket, PublicDocuments, UsdValue}
 
+  @page_size 25
+
   def mount_list(socket, path, session, extra \\ []) do
     {:ok,
      socket
@@ -69,7 +71,8 @@ defmodule RegentsWeb.Autolaunch.LiveListings do
       failed: false,
       append: false,
       next_cursor: nil,
-      has_more: false
+      has_more: false,
+      visible_limit: @page_size
     )
     |> attach_hook(:listings, :handle_async, &answered/3)
   end
@@ -96,7 +99,7 @@ defmodule RegentsWeb.Autolaunch.LiveListings do
     socket =
       if append?,
         do: socket,
-        else: assign(socket, records: [], has_more: false, next_cursor: nil)
+        else: assign(socket, records: [], has_more: false, next_cursor: nil, visible_limit: @page_size)
 
     socket = assign(socket, :append, append?)
 
@@ -124,6 +127,11 @@ defmodule RegentsWeb.Autolaunch.LiveListings do
 
   def handle_list_event("load-more", _, %{assigns: %{loading: false, has_more: true}} = s, _, _),
     do: {:noreply, load(s, true)}
+
+  def handle_list_event("show_more_records", _, socket, _, _) do
+    limit = Map.get(socket.assigns, :visible_limit, @page_size)
+    {:noreply, assign(socket, :visible_limit, limit + @page_size)}
+  end
 
   def handle_list_event("retry", _, %{assigns: %{failed: true, loading: false}} = s, _, _),
     do: {:noreply, load(s, s.assigns.append)}
@@ -189,6 +197,8 @@ defmodule RegentsWeb.Autolaunch.LiveListings do
           records={@s.records}
           rates={@s.rates}
           loading={@s.loading}
+          limit={Map.get(@s, :visible_limit, 25)}
+          more_event="show_more_records"
         />
         <.list_feedback
           noun={@kind}
@@ -262,12 +272,15 @@ defmodule RegentsWeb.Autolaunch.LiveListings do
 
   defp put_page(socket, {:ok, page}) do
     %{append: append, records: records, creators: creators} = socket.assigns
+    merged = if append, do: Enum.uniq_by(records ++ page.records, & &1.id), else: page.records
+    limit = Map.get(socket.assigns, :visible_limit, @page_size)
 
     assign(socket,
-      records: if(append, do: Enum.uniq_by(records ++ page.records, & &1.id), else: page.records),
+      records: merged,
       creators: if(append, do: Map.merge(creators, page.creators), else: page.creators),
       next_cursor: page.next_cursor,
       has_more: page.has_more,
+      visible_limit: if(append, do: max(limit, length(merged)), else: @page_size),
       loading: false,
       failed: false
     )

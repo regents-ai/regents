@@ -51,17 +51,18 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em;
   outline-offset: 4px;
 }
 code, kbd, samp, pre { font-family: var(--font-family-mono); }
+pre { max-inline-size: 100%; overflow-x: auto; }
 code { font-size: .9em; }
 .lede { max-width: var(--measure); color: var(--color-fg-muted); font-size: 1rem; }
 .eyebrow { color: var(--color-fg-muted); font-family: var(--font-family-ui); font-size: .8125rem; font-weight: 500; }
 .quiet { color: var(--color-fg-muted); }
 .small { font-size: .875rem; }
 .offscreen {
-  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  position: absolute; inset-block-start: 0; inset-inline-start: 0; width: 1px; height: 1px; margin: -1px; padding: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 .skip-link {
-  position: fixed; top: 1rem; left: 1rem; z-index: var(--rg-layer-skip);
+  position: fixed; inset-block-start: 1rem; inset-inline-start: 1rem; z-index: var(--rg-layer-skip);
   padding: var(--space-2); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-fg);
   box-shadow: var(--shadow-md); transform: translateY(calc(-100% - 2rem));
 }
@@ -78,9 +79,10 @@ code { font-size: .9em; }
 .text-link { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 2.75rem; font-size: .875rem; }
 /* A command to copy: the support panel, its label and copy control over the
    command itself. */
-.command { margin-top: var(--space-2); }
+.command { min-width: 0; max-inline-size: 100%; margin-top: var(--space-2); }
 .command__head {
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  padding: var(--space-1);
+  padding-inline-start: var(--space-3);
   border-bottom: 1px solid color-mix(in oklab, var(--support-panel-ink) 16%, var(--support-panel-surface));
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2);
 }
@@ -110,7 +112,7 @@ code { font-size: .9em; }
 .docs-pager { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-6); padding-top: var(--space-3); border-top: 1px solid var(--hairline); }
 .docs-pager a { display: grid; gap: calc(var(--space-1) / 2); min-height: 2.75rem; }
 .docs-pager small { color: var(--color-fg-muted); font-size: .75rem; }
-.docs-pager__next { margin-left: auto; text-align: right; }
+.docs-pager__next { margin-inline-start: auto; text-align: end; }
 .docs-hero { padding-bottom: var(--space-6); }
 .docs-hero h1 { margin-top: var(--space-3); }
 .docs-hero__top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
@@ -122,7 +124,7 @@ code { font-size: .9em; }
 .docs-prose { margin-top: var(--space-2); }
 .docs-prose > * + * { margin-top: var(--space-2); }
 .docs-prose :where(p, ul, ol) { max-width: var(--measure); }
-.docs-prose ul { list-style: disc; padding-left: var(--space-3); }
+.docs-prose ul { list-style: disc; padding-inline-start: var(--space-3); }
 .docs-prose li + li { margin-top: var(--space-1); }
 .docs-prose h3 { margin-top: var(--space-3); }
 /* Code sits in a sunken rounded well; a table in a rounded frame, a hairline
@@ -136,7 +138,7 @@ code { font-size: .9em; }
   display: block; max-width: 100%; margin-block: var(--space-3); overflow-x: auto;
   border: 1px solid var(--hairline); border-radius: var(--radius-md); border-collapse: separate; border-spacing: 0; font-size: .875rem;
 }
-.docs-prose :where(th, td) { padding: var(--space-1) var(--space-2); text-align: left; vertical-align: top; }
+.docs-prose :where(th, td) { padding: var(--space-1) var(--space-2); text-align: start; vertical-align: top; }
 .docs-prose tr:not(:last-child) > :where(th, td), .docs-prose thead :where(th, td) { border-bottom: 1px solid var(--hairline); }
 .docs-prose th { background: var(--color-surface-sunken); color: var(--color-fg-muted); font-weight: 400; }
 /* Names and addresses stay whole; the description column keeps a readable measure and the table scrolls instead. */
@@ -164,12 +166,12 @@ code { font-size: .9em; }
 }
 .pagecopy summary::-webkit-details-marker { display: none; }
 .pagecopy__menu {
-  position: absolute; top: calc(100% + var(--space-1)); right: 0; z-index: var(--rg-layer-tip); width: 20rem; max-width: 100%;
+  position: absolute; inset-block-start: calc(100% + var(--space-1)); inset-inline-end: 0; z-index: var(--rg-layer-tip); width: 20rem; max-width: 100%;
   padding: var(--space-1); border: 1px solid var(--hairline); border-radius: var(--radius-lg);
   background: var(--color-surface-elevated); box-shadow: var(--shadow-md); transform-origin: 100% 0;
 }
-.mk-opening__tools .pagecopy__menu { left: 0; right: auto; transform-origin: 0 0; }
-.pagecopy__item { display: block; width: 100%; text-align: left; font-size: .875rem; }
+.mk-opening__tools .pagecopy__menu { inset-inline-start: 0; inset-inline-end: auto; transform-origin: 0 0; }
+.pagecopy__item { display: block; width: 100%; text-align: start; font-size: .875rem; }
 .pagecopy__item small { display: block; font-size: .8125rem; font-weight: 400; white-space: normal; }
 /* "Copy page" holds the width of its widest word, so its answer never moves the menu beside it. */
 .pagecopy__words { display: inline-grid; }
@@ -251,9 +253,49 @@ section.section:not(.doc-section) {
 @media (hover: hover) and (pointer: fine) {
   .tasks__row:not(.tasks__head):hover { background: var(--color-surface-hover); }
 }
-.tasks__number { text-align: right; font-variant-numeric: tabular-nums; }
+.tasks__number { text-align: end; font-variant-numeric: tabular-nums; }
 .tasks__task strong, .tasks__task code { display: block; }
 .tasks__empty { margin-top: var(--space-2); }
+
+/* Prose blocks (changelog, blog, reports) keep code and tables contained on narrow viewports. */
+.rg-blog__prose { min-width: 0; max-inline-size: 100%; }
+.rg-blog__prose pre { max-inline-size: 100%; overflow-x: auto; }
+.rg-blog__prose table { display: block; max-inline-size: 100%; overflow-x: auto; }
+.rg-blog__prose img { max-inline-size: 100%; height: auto; }
+
+/* Shared LiveView pagination controls for long lists. */
+.tt-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--hairline);
+  font-size: .875rem;
+}
+.tt-pager__summary { margin: 0; color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.tt-pager__controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.tt-pager__page { color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.tt-pager__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-size: .875rem;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+.tt-pager__btn:disabled { opacity: .45; cursor: not-allowed; }
+@media (hover: hover) and (pointer: fine) {
+  .tt-pager__btn:not(:disabled):hover { background: var(--color-surface-hover); }
+}
 
 @media (max-width: 47.99rem) {
   .page { padding-block: var(--space-4); }
@@ -302,6 +344,6 @@ section.section:not(.doc-section) {
    in doesn't move; only the pressable area grows. */
 @media (pointer: coarse) {
   :is(p, li, dd, td, th) > a:only-child { padding-block: .875rem; }
-  .tasks__filter { min-height: 2.75rem; }
+  .tasks__filter, .tt-pager__btn { min-height: 2.75rem; }
 }
 }

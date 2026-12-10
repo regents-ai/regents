@@ -24,7 +24,13 @@
 import {createAnimatable, createScope, spring, type AnimatableObject} from "animejs"
 
 import {createCanvasIsland, type CanvasIslandController} from "../canvas_island"
-import {chooseTheme, showingTheme, watchTheme} from "../theme"
+import {
+  chooseTheme,
+  markThemeSwitchBound,
+  showingTheme,
+  unmarkThemeSwitchBound,
+  watchTheme,
+} from "../theme"
 import {draggedPosition, isDrag, settleSide, sideOf, themeOf, type Side} from "../theme_switch/knob"
 import {createMorph, PIXEL_STRIDE, type Morph} from "../theme_switch/morph"
 import {pairByAngle, pixelsOf, type Cell, type Pair} from "../theme_switch/pixels"
@@ -178,7 +184,7 @@ export function createThemeSwitch(root: HTMLElement): ThemeSwitchController {
     side = next
     announce()
     moveTo(next, animated)
-    if (showingTheme() !== themeOf(next)) chooseTheme(themeOf(next))
+    chooseTheme(themeOf(next))
   }
 
   const follow = watchTheme(theme => {
@@ -250,7 +256,8 @@ export function createThemeSwitch(root: HTMLElement): ThemeSwitchController {
       return
     }
     swallowClick = false
-    commit(side === 1 ? 0 : 1, byPointer(event))
+    const currentSide = sideOf(showingTheme())
+    commit(currentSide === 1 ? 0 : 1, byPointer(event))
   }
 
   const island = createCanvasIsland<ThemeSwitchRenderer>(root, {}, {
@@ -297,7 +304,7 @@ export function createThemeSwitch(root: HTMLElement): ThemeSwitchController {
 
   return {
     mount() {
-      root.dataset.themeSwitchBound = "true"
+      markThemeSwitchBound(root)
       measure()
       announce()
       render()
@@ -322,7 +329,7 @@ export function createThemeSwitch(root: HTMLElement): ThemeSwitchController {
       syncMotion()
     },
     destroy() {
-      delete root.dataset.themeSwitchBound
+      unmarkThemeSwitchBound(root)
       events.abort()
       follow()
       calm.disconnect()

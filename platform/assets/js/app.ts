@@ -26,7 +26,11 @@ import {
 import {installAppSidebar} from "./app_sidebar"
 import {installAvatarFallback, preserveAvatarFallbackState} from "./avatar_fallback"
 import {installCookieConsent} from "./cookie_consent"
-import {installImageFallbacks, sweepBrokenImages} from "./image_fallbacks"
+import {
+  installImageFallbacks,
+  preserveImageFallbackState,
+  sweepBrokenImages,
+} from "./image_fallbacks"
 import {InfiniteScroll} from "./hooks/infinite_scroll"
 import {
   CloakOsDownload,
@@ -334,6 +338,7 @@ if (isErrorPage || isStaticSharePage) {
           }
         }
         preserveAvatarFallbackState(fromEl, toEl)
+        preserveImageFallbackState(fromEl, toEl)
       },
       onNodeAdded(node: Node) {
         if (node instanceof HTMLElement) sweepBrokenImages(node)

@@ -143,7 +143,7 @@ defmodule Regents.Patchbay.TelemetryBoard do
     tracked = SiteDirectory.tracked_entries()
     featured = SiteDirectory.featured_surfaces()
     category_counts = SiteDirectory.category_counts()
-    top = List.first(category_counts) || %{category: "Commerce", count: 0}
+    top = List.first(category_counts) || %{category: nil, count: 0}
 
     %{
       total_listed: SiteDirectory.total_listed(),
@@ -268,7 +268,10 @@ defmodule Regents.Patchbay.TelemetryBoard do
         by_name = Map.new(grids, &{&1.grid, grid_pass_stats(&1)})
         total_tested = Enum.reduce(Map.values(by_name), 0, &(&2 + &1.tested))
         total_passed = Enum.reduce(Map.values(by_name), 0, &(&2 + &1.passed))
-        pct = if total_tested == 0, do: 0, else: round(total_passed * 100 / total_tested)
+        pct =
+          if total_tested == 0,
+            do: 0,
+            else: total_passed |> Kernel.*(100) |> Kernel./(total_tested) |> round() |> max(0) |> min(100)
 
         %{
           pass_pct: pct,
@@ -304,7 +307,10 @@ defmodule Regents.Patchbay.TelemetryBoard do
         end)
       end)
 
-    pct = if tested == [], do: 0, else: round(passed * 100 / length(tested))
+    pct =
+      if tested == [],
+        do: 0,
+        else: passed |> Kernel.*(100) |> Kernel./(length(tested)) |> round() |> max(0) |> min(100)
     %{tested: length(tested), passed: passed, pct: pct}
   end
 
@@ -378,9 +384,20 @@ defmodule Regents.Patchbay.TelemetryBoard do
       end
 
     probe_meta =
-      if svc["http_status"] && svc["latency_ms"],
-        do: "HTTP #{svc["http_status"]} · #{svc["latency_ms"]}ms",
-        else: svc["avg_price"] || ""
+      if svc["http_status"] && svc["latency_ms"] do
+        latency =
+          case svc["latency_ms"] do
+            ms when is_integer(ms) ->
+              ms |> Integer.to_string() |> RegentFormat.add_delimiters()
+
+            ms ->
+              to_string(ms)
+          end
+
+        "HTTP #{svc["http_status"]} · #{latency}ms"
+      else
+        svc["avg_price"] || ""
+      end
 
     %{
       kind: :service,
@@ -647,7 +664,7 @@ defmodule Regents.Patchbay.TelemetryBoard do
   end
 
   defp format_usdc(atomic) when is_integer(atomic) and atomic > 0 do
-    whole = div(atomic, 1_000_000)
+    whole = div(atomic, 1_000_000) |> Integer.to_string() |> RegentFormat.add_delimiters()
     cents = div(rem(atomic, 1_000_000), 10_000)
     "#{whole}.#{String.pad_leading(Integer.to_string(cents), 2, "0")}"
   end

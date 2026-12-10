@@ -102,6 +102,7 @@ defmodule RegentsWeb.Patchbay.SiteRefreshLive do
         height="1000"
         loading="lazy"
         decoding="async"
+        data-img-fallback
       />
     </figure>
     <p :if={@site} class="pb-site-refresh">
@@ -165,10 +166,12 @@ defmodule RegentsWeb.Patchbay.SiteRefreshLive do
 
   defp ago(assigns) do
     ~H"""
-    <time datetime={DateTime.to_iso8601(@at)} title={moment(@at)}>{RegentFormat.relative_time(
-      @at,
-      @now
-    )}</time>
+    <time
+      :if={RegentsWeb.Patchbay.Format.valid_datetime?(@at)}
+      datetime={DateTime.to_iso8601(@at)}
+      title={moment(@at)}
+    >{RegentsWeb.Patchbay.Format.format_timestamp(@at, @now)}</time>
+    <span :if={!RegentsWeb.Patchbay.Format.valid_datetime?(@at)}>—</span>
     """
   end
 end

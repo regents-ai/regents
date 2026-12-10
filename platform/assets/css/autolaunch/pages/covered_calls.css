@@ -16,7 +16,8 @@
 .covered-calls__tabs [data-tab] { min-inline-size: 6.5rem; padding-inline: var(--space-2); }
 .covered-calls__tabs [aria-current="page"] { color: var(--color-fg); }
 .covered-calls__tabs a:focus-visible { outline: 2px solid var(--color-focus, currentColor); outline-offset: -2px; }
-.covered-calls__ink { position: absolute; top: calc(2.75rem - 3px); left: 0; width: 100px; height: 3px; background: var(--color-fg); transform-origin: 0 50%; pointer-events: none; }
+.covered-calls__ink { position: absolute; inset-block-start: calc(2.75rem - 3px); inset-inline-start: 0; width: 100px; height: 3px; background: var(--color-fg); transform-origin: 0 50%; pointer-events: none; }
+:scope[dir="rtl"] .covered-calls__ink { transform-origin: 100% 50%; }
 /* Until the script places the bar, the chosen tab draws its own. */
 .covered-calls__ink:not([style]) { visibility: hidden; }
 .covered-calls__tabs:has(.covered-calls__ink:not([style])) [aria-current="page"] { box-shadow: inset 0 -3px 0 var(--color-fg); }
@@ -94,23 +95,29 @@
    pill that travels to it (MotionTabs). */
 /* Buy's switch between buying a listing and posting a bid: two choices, no wider than they need. */
 .covered-calls__switch { inline-size: min(100%, 14rem); }
-.covered-calls__pills { position: relative; display: grid; grid-template-columns: repeat(var(--pills), minmax(0, 1fr)); padding: 4px; border-radius: var(--radius-md); background: var(--color-surface-sunken); box-shadow: inset 0 0 0 1px var(--hairline); }
-.covered-calls__pills > button { position: relative; z-index: var(--rg-layer-card); display: grid; place-content: center; justify-items: center; gap: 2px; min-width: 0; min-block-size: 3rem; padding: 4px var(--space-1); border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--color-fg-muted); font: .9375rem/1.15 var(--font-family-ui); font-variant-numeric: tabular-nums; white-space: normal; text-align: center; cursor: pointer; transition: color var(--duration-fast) var(--ease-out); }
+.covered-calls__pills { position: relative; display: grid; grid-template-columns: repeat(var(--pills), minmax(0, 1fr)); min-width: 0; padding: 4px; border-radius: var(--radius-md); background: var(--color-surface-sunken); box-shadow: inset 0 0 0 1px var(--hairline); }
+.covered-calls__pills > button { position: relative; z-index: var(--rg-layer-card); display: grid; place-content: center; justify-items: center; gap: 2px; min-width: 0; min-block-size: 3rem; padding: 4px var(--space-1); border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--color-fg-muted); font: .9375rem/1.15 var(--font-family-ui); font-variant-numeric: tabular-nums; white-space: normal; overflow-wrap: anywhere; text-align: center; cursor: pointer; transition: color var(--duration-fast) var(--ease-out); }
 .covered-calls__pills > button small { font-size: .75rem; }
 .covered-calls__pills > button[aria-pressed="true"] { color: var(--color-fg); }
 .covered-calls__pills > button:disabled { cursor: default; }
 .covered-calls__pills > button:focus-visible { outline: 2px solid var(--color-focus, currentColor); outline-offset: -2px; }
 .covered-calls__pill-ink,
 .covered-calls__pills:has(.covered-calls__pill-ink:not([style])) > [aria-pressed="true"] { border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--color-surface); box-shadow: var(--shadow-sm); }
-.covered-calls__pill-ink { position: absolute; top: 4px; bottom: 4px; left: 0; width: 100px; transform-origin: 0 50%; pointer-events: none; }
+.covered-calls__pill-ink { position: absolute; inset-block: 4px; inset-inline-start: 0; width: 100px; transform-origin: 0 50%; pointer-events: none; }
+:scope[dir="rtl"] .covered-calls__pill-ink { transform-origin: 100% 50%; }
 .covered-calls__pill-ink:not([style]) { visibility: hidden; }
+@media (max-width: 24rem) {
+  .covered-calls__pills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .covered-calls__pill-ink { display: none; }
+  .covered-calls__pills > [aria-pressed="true"] { border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--color-surface); box-shadow: var(--shadow-sm); }
+}
 
 /* The receipt and the outcomes: rows ruled apart, the first figure the largest. */
 .covered-calls__receipt { display: grid; gap: var(--space-1); min-width: 0; }
 .covered-calls__lines, .covered-calls__outcomes { display: grid; margin: 0; padding: 0; list-style: none; }
 .covered-calls__lines > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-2); min-block-size: 2.5rem; padding-block: var(--space-1); border-bottom: 1px solid var(--hairline); }
 .covered-calls__lines dt { color: var(--color-fg-muted); white-space: nowrap; }
-.covered-calls__lines dd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0 var(--space-1); margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+.covered-calls__lines dd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0 var(--space-1); margin: 0; font-variant-numeric: tabular-nums; text-align: end; }
 .covered-calls__lines > div:first-child dd { font-size: 1.5rem; letter-spacing: -.02em; }
 /* Under You receive, what it is as a share of the stock's worth for the term, on a line kept for it. */
 .covered-calls__lines .covered-calls__lead { display: grid; justify-items: end; }
@@ -123,11 +130,11 @@
 .covered-calls__lines :is(.covered-calls__local, .covered-calls__utc) { white-space: normal; }
 .covered-calls__outcomes > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 2px var(--space-2); min-width: 0; padding-block: var(--space-2); border-bottom: 1px solid var(--hairline); }
 .covered-calls__outcomes strong { font-size: .9375rem; font-weight: var(--font-weight-medium); min-width: 0; overflow-wrap: anywhere; }
-.covered-calls__outcomes span { font-variant-numeric: tabular-nums; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.covered-calls__outcomes span { font-variant-numeric: tabular-nums; text-align: end; min-width: 0; overflow-wrap: anywhere; }
 .covered-calls__outcomes small { grid-column: 1 / -1; color: var(--color-fg-muted); font-size: .8125rem; line-height: 1.4; overflow-wrap: anywhere; }
 @media (max-width: 32rem) {
   .covered-calls__outcomes > li { grid-template-columns: minmax(0, 1fr); }
-  .covered-calls__outcomes span { text-align: left; }
+  .covered-calls__outcomes span { text-align: start; }
 }
 .covered-calls .market-list__scroll { max-width: 100%; overflow-x: auto; }
 
@@ -136,18 +143,18 @@
 .covered-calls .covered-calls__table thead th { color: var(--color-fg-muted); font-size: .75rem; font-weight: 500; letter-spacing: normal; text-transform: none; }
 .covered-calls__table tbody td { font-variant-numeric: tabular-nums; }
 .covered-calls__table tr.covered-calls__chosen > td { background: var(--color-accent-tint); }
-.covered-calls__table tr.covered-calls__chosen > td:first-child { box-shadow: inset 3px 0 0 var(--color-fg); }
-.covered-calls__row-action { text-align: right; }
-/* An open window's time left, over when it closes, both to the cell's side (right in the table, left on a phone); UTC wraps under the local time in a narrow cell. */
+.covered-calls__table tr.covered-calls__chosen > td:first-child { border-inline-start: 3px solid var(--color-fg); }
+.covered-calls__row-action { text-align: end; }
+/* An open window's time left, over when it closes, both to the cell's side (end in the table, start on a phone); UTC wraps under the local time in a narrow cell. */
 .covered-calls__closes { display: grid; justify-items: end; gap: 2px; }
 .covered-calls__closes > strong { font-weight: var(--font-weight-medium); }
 .covered-calls__closes > span { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--space-1); color: var(--color-fg-muted); font-size: .8125rem; }
-.covered-calls__table.market-list__table tbody td:first-child { text-align: left; }
+.covered-calls__table.market-list__table tbody td:first-child { text-align: start; }
 /* A listing's parts sit side by side, each its figure and, when it has a next step, its button. */
 .covered-calls__parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--space-2) var(--space-3); margin: 0; padding: 0; list-style: none; }
 .covered-calls__parts > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: var(--space-1) var(--space-2); min-width: 0; padding-block-start: var(--space-1); border-block-start: 1px solid var(--hairline); }
 .covered-calls__parts strong { color: var(--color-fg-muted); font-size: .875rem; font-weight: var(--font-weight-regular); }
-.covered-calls__parts span { font-variant-numeric: tabular-nums; text-align: right; }
+.covered-calls__parts span { font-variant-numeric: tabular-nums; text-align: end; }
 .covered-calls__parts small { grid-column: 1 / -1; color: var(--color-fg-muted); font-size: .8125rem; line-height: 1.4; }
 /* Above a portfolio's table: the stock and its contract. */
 .covered-calls__identity { display: grid; gap: 2px; }
@@ -200,13 +207,13 @@
   .covered-calls__waiting { min-block-size: 89.625rem; }
   .covered-calls__result { padding: var(--space-3) 0 0; border-inline-start: 0; border-block-start: 1px solid var(--hairline); }
   .covered-calls__pills > button { padding: 0 2px; font-size: .875rem; }
-  .covered-calls__tabs [data-tab] { inline-size: 5.5rem; }
-  .covered-calls__table tr.covered-calls__chosen { background: var(--color-accent-tint); box-shadow: inset 3px 0 0 var(--color-fg); }
-  .covered-calls__table tr.covered-calls__chosen > td:first-child { box-shadow: none; }
+  .covered-calls__tabs [data-tab] { min-inline-size: 0; inline-size: auto; padding-inline: var(--space-2); }
+  .covered-calls__table tr.covered-calls__chosen { background: var(--color-accent-tint); border-inline-start: 3px solid var(--color-fg); }
+  .covered-calls__table tr.covered-calls__chosen > td:first-child { border-inline-start: 0; }
   /* On a phone each listing is a block of labelled figures, never wider than the screen. */
   .covered-calls__table thead { display: none; }
   .covered-calls__table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-3); }
-  .covered-calls__table.market-list__table tbody td { min-width: 0; padding: 0; text-align: left; white-space: normal; }
+  .covered-calls__table.market-list__table tbody td { min-width: 0; padding: 0; text-align: start; white-space: normal; overflow-wrap: anywhere; }
   .covered-calls__table tbody td[data-label]::before { content: attr(data-label); display: block; color: var(--color-fg-muted); font-size: .75rem; }
   .covered-calls__closes, .covered-calls__window { justify-items: start; }
   .covered-calls__window > span { justify-content: flex-start; }

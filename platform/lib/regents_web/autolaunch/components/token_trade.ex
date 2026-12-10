@@ -228,8 +228,9 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
     ~H"""
     <div class="token-heading">
       <div class="token-heading__picture">
+        <% has_img? = RegentsWeb.Autolaunch.Components.AutolaunchHelpers.present?(@image) %>
         <img
-          :if={@image}
+          :if={has_img?}
           src={StoredImage.sized(@image, 160)}
           alt=""
           width="64"
@@ -238,7 +239,7 @@ defmodule RegentsWeb.Autolaunch.Components.TokenTrade do
           decoding="async"
           data-img-fallback="monogram"
         />
-        <span hidden={not is_nil(@image)} data-img-fallback-target aria-hidden="true">
+        <span hidden={has_img?} data-img-fallback-target aria-hidden="true">
           {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.monogram(@symbol || @name)}
         </span>
       </div>

@@ -20,6 +20,7 @@ defmodule RegentsWeb.Techtree.TddShowcaseLive do
 
   import RegentsWeb.Techtree.CoreComponents
 
+  alias RegentsWeb.Techtree.Format
   alias RegentsWeb.Techtree.Layouts
   alias RegentsWeb.Techtree.Providers
   alias RegentsWeb.Techtree.ResultAssessment
@@ -224,7 +225,7 @@ defmodule RegentsWeb.Techtree.TddShowcaseLive do
 
         <Regent.Primitives.disclosure
           id="showcase-all-tasks"
-          summary={"All #{length(@showcase.tasks)} tasks"}
+          summary={all_tasks_summary(length(@showcase.tasks))}
           index="01"
           class="integrity-details"
         >
@@ -405,8 +406,11 @@ defmodule RegentsWeb.Techtree.TddShowcaseLive do
   defp on(%{tasks: [_task]}), do: "the one held-out task"
   defp on(part), do: "the #{length(part.tasks)} held-out tasks"
 
+  defp all_tasks_summary(1), do: "1 task"
+  defp all_tasks_summary(count), do: "All #{Format.int(count)} tasks"
+
   defp other_tasks(1), do: "the other task"
-  defp other_tasks(count), do: "the #{count} other tasks"
+  defp other_tasks(count), do: "the #{Format.int(count)} other tasks"
 
   defp means(part) do
     "On average #{ResultAssessment.reward(part.baseline_mean)} without the Skill, " <>
@@ -455,7 +459,7 @@ defmodule RegentsWeb.Techtree.TddShowcaseLive do
 
   defp tasks_words(0), do: "no tasks"
   defp tasks_words(1), do: "1 task"
-  defp tasks_words(count), do: "#{count} tasks"
+  defp tasks_words(count), do: "#{Format.int(count)} tasks"
 
   defp colon(0), do: "."
   defp colon(_count), do: ":"
@@ -499,10 +503,12 @@ defmodule RegentsWeb.Techtree.TddShowcaseLive do
     do: "#{cpus_words(cpus)}, #{memory_words(memory_mb)} of memory"
 
   defp cpus_words(1), do: "1 processor core"
-  defp cpus_words(cpus), do: "#{cpus} processor cores"
+  defp cpus_words(cpus), do: "#{Format.int(cpus)} processor cores"
 
-  defp memory_words(memory_mb) when rem(memory_mb, 1024) == 0, do: "#{div(memory_mb, 1024)} GB"
-  defp memory_words(memory_mb), do: "#{memory_mb} MB"
+  defp memory_words(memory_mb) when rem(memory_mb, 1024) == 0,
+    do: "#{Format.int(div(memory_mb, 1024))} GB"
+
+  defp memory_words(memory_mb), do: "#{Format.int(memory_mb)} MB"
 
   defp not_established_words(:served_model),
     do:
@@ -529,5 +535,5 @@ defmodule RegentsWeb.Techtree.TddShowcaseLive do
   defp count_words(count, _one, many),
     do: "#{RegentsWeb.Techtree.CampaignFacts.count(count)} #{many}"
 
-  defp date(at), do: Calendar.strftime(at, "%-d %B %Y")
+  defp date(at), do: Format.format_date(at, format: "%-d %B %Y")
 end

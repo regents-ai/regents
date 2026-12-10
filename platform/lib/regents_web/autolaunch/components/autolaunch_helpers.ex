@@ -36,7 +36,7 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
           {"Type", display_action(v.classification)},
           {"Verification",
            if(v.verification_state == "verified",
-             do: "Verified at Base block #{v.source_block_number}",
+             do: "Verified at Base block #{grouped_int(v.source_block_number)}",
              else: "Not verified"
            )}
         ]
@@ -207,7 +207,101 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
     end
   end
 
-  def display_time(%DateTime{} = v), do: Calendar.strftime(v, "%b %-d, %Y at %H:%M UTC")
+  @min_valid_date ~D[2020-01-01]
+  @min_valid_dt ~U[2020-01-01 00:00:00Z]
+  @min_valid_unix 1_577_836_800
+
+  def valid_timestamp?(%DateTime{} = dt), do: DateTime.compare(dt, @min_valid_dt) != :lt
+  def valid_timestamp?(%Date{} = d), do: Date.compare(d, @min_valid_date) != :lt
+  def valid_timestamp?(unix) when is_integer(unix), do: unix >= @min_valid_unix
+
+  def valid_timestamp?(iso) when is_binary(iso) do
+    normalized = iso |> String.trim() |> String.replace_suffix(" UTC", "Z") |> String.replace(" ", "T")
+
+    case DateTime.from_iso8601(normalized) do
+      {:ok, dt, _} -> valid_timestamp?(dt)
+      _ ->
+        case Date.from_iso8601(String.slice(normalized, 0, 10)) do
+          {:ok, d} -> valid_timestamp?(d)
+          _ -> false
+        end
+    end
+  end
+
+  def valid_timestamp?(_), do: false
+
+  def valid_datetime(unix) when is_integer(unix) and unix >= @min_valid_unix,
+    do: DateTime.from_unix!(unix)
+
+  def valid_datetime(%DateTime{} = dt) do
+    if valid_timestamp?(dt), do: dt, else: nil
+  end
+
+  def valid_datetime(_), do: nil
+
+  def round_decimal(value, places \\ 2)
+
+  def round_decimal(value, places) when is_float(value) and is_integer(places) do
+    value
+    |> Decimal.from_float()
+    |> Decimal.round(places)
+    |> Decimal.normalize()
+    |> Decimal.to_string(:normal)
+    |> grouped_decimal_str()
+  end
+
+  def round_decimal(value, _places) when is_integer(value), do: grouped_int(value)
+
+  def round_decimal(%Decimal{} = d, places) when is_integer(places) do
+    d
+    |> Decimal.round(places)
+    |> Decimal.normalize()
+    |> Decimal.to_string(:normal)
+    |> grouped_decimal_str()
+  end
+
+  def round_decimal(value, places) when is_binary(value) and is_integer(places) do
+    trimmed = String.trim(value)
+
+    case Decimal.parse(trimmed) do
+      {d, ""} ->
+        if d.exp >= 0 do
+          d |> Decimal.to_integer() |> grouped_int()
+        else
+          d
+          |> Decimal.round(places)
+          |> Decimal.to_string(:normal)
+          |> grouped_decimal_str()
+        end
+
+      _ ->
+        trimmed
+    end
+  end
+
+  def round_decimal(other, _places), do: to_string(other)
+
+  def safe_short_address(id) when is_binary(id) do
+    trimmed = String.trim(id)
+
+    cond do
+      String.starts_with?(trimmed, "0x") and byte_size(trimmed) == 42 ->
+        Regent.Primitives.short_address(trimmed)
+
+      String.length(trimmed) > 16 ->
+        String.slice(trimmed, 0, 8) <> "…" <> String.slice(trimmed, -6, 6)
+
+      true ->
+        trimmed
+    end
+  end
+
+  def safe_short_address(_), do: nil
+
+  def display_time(%DateTime{} = v) do
+    if valid_timestamp?(v), do: Calendar.strftime(v, "%b %-d, %Y at %H:%M UTC"), else: "—"
+  end
+
   def display_time(_), do: "Not available"
   def page_record(%{ok?: true, result: %{record: r}}), do: r
   def page_record(_), do: nil
@@ -599,6 +693,8 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
         :if={@address}
         id={@id}
         address={@address}
+        label={safe_short_address(@address)}
+        title={@address}
         chain={@explorer || stock_explorer(@chain)}
       />
     </span>

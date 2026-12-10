@@ -32,7 +32,7 @@ defmodule RegentsWeb.Autolaunch.LaunchesLive do
     if BreakUiFixtures.active?(break_mode) do
       {:noreply,
        socket
-       |> assign(options: options, break_ui_mode: break_mode)
+       |> assign(options: options, break_ui_mode: break_mode, visible_limit: 25)
        |> assign(BreakUiFixtures.launches(action, break_mode))}
     else
       socket =

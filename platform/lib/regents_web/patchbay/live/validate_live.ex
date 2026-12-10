@@ -19,7 +19,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
   alias Regents.Patchbay.Probes.{CryptoEndpoint, CryptoScoreboard, PaymentEndpoint}
   alias Regents.Patchbay.Security.{AuthorityInventory, CryptoAudit, CryptoGuidance, StackCheck}
   alias RegentsWeb.Components.PostMath
-  alias RegentsWeb.Patchbay.{BreakUiFixtures, ValidateCryptoTab, ValidateTabs}
+  alias RegentsWeb.Patchbay.{BreakUiFixtures, Format, ValidateCryptoTab, ValidateTabs}
   alias RegentsWeb.Showcase.BreakUi
 
   @tabs ~w(endpoint sandboxes stack crypto)
@@ -104,6 +104,12 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
        scoreboard_running?: false,
        scoreboard_error: nil,
        scoreboard_result: nil,
+       hosts_page: 1,
+       findings_page: 1,
+       owner_exposure_page: 1,
+       matches_page: 1,
+       probe_checks_page: 1,
+       crypto_checks_page: 1,
        crypto_urgency_rubric: CryptoGuidance.urgency_rubric(),
        crypto_stack_solutions: CryptoGuidance.stack_solutions(),
        break_ui_mode: :demo,
@@ -135,6 +141,12 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
          tab: tab,
          url: url,
          method: method,
+         hosts_page: 1,
+         findings_page: 1,
+         owner_exposure_page: 1,
+         matches_page: 1,
+         probe_checks_page: 1,
+         crypto_checks_page: 1,
          break_ui_mode: break_ui_mode,
          break_ui_dir: break_ui_dir
        )}
@@ -222,7 +234,8 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
                stack_input: manifest,
                stack_filename: filename,
                stack_error: nil,
-               stack_result: result
+               stack_result: result,
+               matches_page: 1
              )}
 
           {:error, reason} ->
@@ -292,7 +305,8 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
              assign(socket,
                crypto_input: manifest,
                crypto_audit_error: nil,
-               crypto_audit_result: result
+               crypto_audit_result: result,
+               findings_page: 1
              )}
 
           {:error, reason} ->
@@ -395,7 +409,8 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
 
         case AuthorityInventory.analyze(payload) do
           {:ok, result} ->
-            {:noreply, assign(updated, authority_error: nil, authority_result: result)}
+            {:noreply,
+             assign(updated, authority_error: nil, authority_result: result, owner_exposure_page: 1)}
 
           {:error, reason} ->
             {:noreply, assign(updated, authority_error: reason, authority_result: nil)}
@@ -458,6 +473,23 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
     end
   end
 
+  def handle_event("paginate_validate", %{"section" => section, "page" => raw_page}, socket) do
+    page = Format.parse_page(raw_page)
+
+    assign_key =
+      case section do
+        "hosts" -> :hosts_page
+        "findings" -> :findings_page
+        "owner_exposure" -> :owner_exposure_page
+        "matches" -> :matches_page
+        "probe_checks" -> :probe_checks_page
+        "crypto_checks" -> :crypto_checks_page
+        _ -> nil
+      end
+
+    if assign_key, do: {:noreply, assign(socket, assign_key, page)}, else: {:noreply, socket}
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   defp parse_chain_id(val) when is_binary(val) do
@@ -505,7 +537,13 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
 
   @impl true
   def handle_async(:probe, {:ok, {:ok, result}}, socket) do
-    {:noreply, assign(socket, probe_running?: false, probe_result: result, probe_error: nil)}
+    {:noreply,
+     assign(socket,
+       probe_running?: false,
+       probe_result: result,
+       probe_error: nil,
+       probe_checks_page: 1
+     )}
   end
 
   def handle_async(:probe, {:ok, {:error, reason}}, socket) do
@@ -526,7 +564,8 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
      assign(socket,
        crypto_probe_running?: false,
        crypto_probe_result: result,
-       crypto_probe_error: nil
+       crypto_probe_error: nil,
+       crypto_checks_page: 1
      )}
   end
 
@@ -565,7 +604,8 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
        authority_owners: Enum.join(owners, "\n"),
        authority_exposed_owners: Enum.join(exposed, "\n"),
        authority_error: nil,
-       authority_result: result
+       authority_result: result,
+       owner_exposure_page: 1
      )}
   end
 
@@ -592,7 +632,8 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
      assign(socket,
        scoreboard_running?: false,
        scoreboard_error: nil,
-       scoreboard_result: snapshot
+       scoreboard_result: snapshot,
+       hosts_page: 1
      )}
   end
 
@@ -616,7 +657,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
         <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/app"}>Back to Terminal</a>
       </header>
 
-      <div class="pbt-tabs" role="tablist" aria-label="Diagnostic tools">
+      <div class="pbt-tabs pbt-diag-tabs" role="tablist" aria-label="Diagnostic tools">
         <button
           type="button"
           role="tab"
@@ -668,6 +709,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
         probe_running?={@probe_running?}
         probe_error={@probe_error}
         probe_result={@probe_result}
+        probe_checks_page={@probe_checks_page}
       />
 
       <%!-- TAB 2: LIVE SANDBOXES --%>
@@ -680,6 +722,7 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
         stack_filename={@stack_filename}
         stack_error={@stack_error}
         stack_result={@stack_result}
+        matches_page={@matches_page}
       />
 
       <%!-- TAB 4: CRYPTO & PQC AUDIT --%>
@@ -718,6 +761,10 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
         authority_probe_running?={@authority_probe_running?}
         authority_error={@authority_error}
         authority_result={@authority_result}
+        hosts_page={@hosts_page}
+        findings_page={@findings_page}
+        owner_exposure_page={@owner_exposure_page}
+        crypto_checks_page={@crypto_checks_page}
       />
     </main>
     """

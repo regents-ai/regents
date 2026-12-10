@@ -500,4 +500,48 @@ defmodule RegentsWeb.WorkspaceChromeTest do
              "aria-current"
            ) == ["page"]
   end
+
+  test "Techtree.Layouts.app/1 renders cleanly with controller-style assigns lacking :__changed__" do
+    control = %AccessContext.AccountControl{
+      kind: :signed_out,
+      label: "Sign in",
+      profile_path: nil
+    }
+
+    for {path, expected_chrome} <- [
+          {"/techtree/agents", "workspace-bar"},
+          {"/techtree/pricing", "data-public-header"},
+          {"/techtree/about", "data-public-header"},
+          {"/techtree/docs", "workspace-bar"}
+        ] do
+      # Phoenix controller layouts pass plain conn.assigns without :__changed__.
+      rendered =
+        RegentsWeb.Techtree.Layouts.app(%{
+          current_path: path,
+          account_control: control,
+          inner_content: Phoenix.HTML.raw("<main>ok</main>")
+        })
+
+      html = Phoenix.HTML.Safe.to_iodata(rendered) |> IO.iodata_to_binary()
+      assert html =~ expected_chrome
+      assert html =~ "<main>ok</main>"
+    end
+  end
+
+  test "workspace sidebar CSS uses logical inline-start positioning and RTL chevron mirroring" do
+    css = File.read!("assets/css/components/app_sidebar.css")
+    refute css =~ "inset: 0 auto 0 0;"
+    refute css =~ "inset: 50% auto auto var(--workspace-sidebar-size);"
+    assert css =~ "inset-inline-start: 0;"
+    assert css =~ "inset-inline-start: var(--flyout-inline-start"
+    assert css =~ ~s([dir="rtl"] .workspace-flyout-toggle__icon)
+  end
+
+  test "ThemeSwitch ignores data-theme-switch-bound during LiveView attribute patches" do
+    html =
+      render_component(&RegentsWeb.Components.ThemeSwitch.theme_toggle/1, id: "test-theme-toggle")
+
+    assert html =~ "data-theme-switch-bound"
+    assert html =~ ~s(role="switch")
+  end
 end

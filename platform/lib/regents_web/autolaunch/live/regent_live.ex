@@ -8,7 +8,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
   alias Phoenix.LiveView.AsyncResult
   alias Regents.Autolaunch.{Lab, MemestockLanes, Pool, RegentFacts}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
-  alias Regents.Autolaunch.Stocks.{Amounts, FeeSchedule}
+  alias Regents.Autolaunch.Stocks.FeeSchedule
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
   alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
   alias RegentsWeb.Autolaunch.{BreakUiFixtures, Paths, PublicDocuments, TokenDisplay, UsdValue}
@@ -16,6 +16,8 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
   @shown [filter: [auction: [hidden: false]]]
   @concurrency 4
   @read_timeout Application.compile_env!(:regents, :convert_read_timeout)
+  @sources_page_size 25
+  @convert_page_size 25
 
   @sources %{
     memestock_base: {"Memestock trades on Base", "The stock-side share, swapped to USDC."},
@@ -50,6 +52,8 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
          active_tab: tab,
          local_lab?: Lab.test_chain?(),
          revenue_sources: @revenue_sources,
+         sources_limit: @sources_page_size,
+         convert_limits: %{},
          break_ui_mode: break_mode
        )
        |> assign(BreakUiFixtures.regent(break_mode))}
@@ -70,6 +74,8 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
          convert_base_names: nil,
          convert_robinhood_names: nil,
          convert_loaded?: false,
+         sources_limit: @sources_page_size,
+         convert_limits: %{},
          break_ui_mode: :demo
        )
        |> ensure_tab_loaded(tab)}
@@ -125,6 +131,23 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     end
   end
 
+  def handle_event("show_more_sources", _, socket) do
+    limit = Map.get(socket.assigns, :sources_limit, @sources_page_size)
+    {:noreply, assign(socket, :sources_limit, limit + @sources_page_size)}
+  end
+
+  def handle_event("show_more_convert", %{"chain" => id}, socket) when is_binary(id) do
+    limits =
+      Map.update(
+        socket.assigns[:convert_limits] || %{},
+        id,
+        @convert_page_size * 2,
+        &(&1 + @convert_page_size)
+      )
+
+    {:noreply, assign(socket, :convert_limits, limits)}
+  end
+
   def handle_event(_, _, socket), do: {:noreply, socket}
 
   def handle_info(:reload_pool, socket), do: {:noreply, load_converter(socket, false)}
@@ -166,6 +189,8 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
   end
 
   defp render_overview(assigns) do
+    assigns = assign(assigns, :sources_limit, Map.get(assigns, :sources_limit, @sources_page_size))
+
     ~H"""
     <div class="fact-page regent-next">
       <header class="autolaunch-heading">
@@ -206,7 +231,10 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         <.deposit_allocation facts={@facts.result} />
         <.next_split facts={@facts.result} />
         <.emissions facts={@facts.result} />
-        <.deposits_by_source facts={@facts.result} />
+        <.deposits_by_source
+          facts={@facts.result}
+          limit={@sources_limit}
+        />
         <.memestock_sources
           facts={@facts.result}
           base_lane={@base_lane}
@@ -362,10 +390,15 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
 
   defp deposits_by_source(assigns) do
     d = assigns.facts.deposits_7d
+    limit = Map.get(assigns, :limit, @sources_page_size)
+    visible_sources = Enum.take(d.sources, limit)
+    total_sources = length(d.sources)
 
     assigns =
       assign(assigns,
         deposits: d,
+        visible_sources: visible_sources,
+        total_sources: total_sources,
         from: grouped(d.from_block),
         to: grouped(d.to_block),
         parts: parts(d.total.received, d.total.stakers, d.total.treasury)
@@ -391,7 +424,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
           </tr>
         </thead>
         <tbody>
-          <tr :for={{src, alloc} <- @deposits.sources}>
+          <tr :for={{src, alloc} <- @visible_sources}>
             <th scope="row">{elem(source_copy(src), 0)}<small>{elem(source_copy(src), 1)}</small></th>
             <.amount_cells alloc={alloc} />
           </tr>
@@ -402,6 +435,14 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
           </tr>
         </tfoot>
       </table>
+      </div>
+      <div :if={@total_sources > length(@visible_sources)} class="market-list__more">
+        <p class="regent-next-muted">
+          Showing 1–{grouped(length(@visible_sources))} of {grouped(@total_sources)} {AutolaunchHelpers.pluralize(@total_sources, "source", "sources")}.
+        </p>
+        <Regent.Primitives.button type="button" variant="secondary" phx-click="show_more_sources">
+          Show more sources
+        </Regent.Primitives.button>
       </div>
       <.split_bar :if={@parts} id="regent-next-sources" parts={@parts} />
       <p class="regent-next-source">
@@ -437,7 +478,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
   end
 
   defp next_split(assigns) do
-    s = assigns.facts.staked_denominator_share
+    {s, treasury} = split_shares(assigns.facts.staked_denominator_share)
 
     assigns =
       assign(assigns,
@@ -445,7 +486,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         staked: share_percent(s),
         parts: [
           %{key: :stakers, label: "Stakers", share: s},
-          %{key: :treasury, label: "Regent's treasury", share: Decimal.sub(1, s)}
+          %{key: :treasury, label: "Regent's treasury", share: treasury}
         ]
       )
 
@@ -613,7 +654,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     ~H"""
     <.card id="regent-next-emissions" title="REGENT emissions" status="Paid in REGENT">
       <p>
-        Currently <strong>{@facts.emission_apr_percent}%</strong>
+        Currently <strong title={"#{@facts.emission_apr_percent}%"}>{AutolaunchHelpers.round_decimal(@facts.emission_apr_percent, 2)}%</strong>
         a year, paid in REGENT while the reward supply lasts. The rate can change.
       </p>
       <dl class="regent-next-rows">
@@ -686,7 +727,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
   defp holdings(f) do
     for {name, item, release} <- [
           {"Clanker vault", f.clanker_vault,
-           "Locked until #{day(f.clanker_vault.locked_until)}, then released gradually until #{day(f.clanker_vault.vested_by)}."},
+           clanker_release(f.clanker_vault.locked_until, f.clanker_vault.vested_by)},
           {"Regent treasury", f.treasury, "Held by Regent. No release date."},
           {"Animata redeemer", f.animata_redeemer,
            "As Animata I and II holders redeem: 5 million REGENT per token, over seven days."},
@@ -695,65 +736,132 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         do: %{name: name, address: item.address, amount: item.amount, release: release}
   end
 
+  defp clanker_release(locked_until, vested_by) do
+    case {day(locked_until), day(vested_by)} do
+      {"—", "—"} -> "Release schedule unavailable."
+      {"—", v} -> "Released gradually until #{v}."
+      {l, "—"} -> "Locked until #{l}."
+      {l, v} -> "Locked until #{l}, then released gradually until #{v}."
+    end
+  end
+
+  def clamp_share(%Decimal{} = share) do
+    share
+    |> Decimal.max(Decimal.new(0))
+    |> Decimal.min(Decimal.new(1))
+  end
+
+  def clamp_share(share) when is_integer(share), do: share |> Decimal.new() |> clamp_share()
+  def clamp_share(share) when is_float(share), do: share |> Decimal.from_float() |> clamp_share()
+
+  def clamp_share(share) when is_binary(share) do
+    case Decimal.parse(String.trim(share)) do
+      {d, ""} -> clamp_share(d)
+      _ -> Decimal.new(0)
+    end
+  end
+
+  def clamp_share(_), do: Decimal.new(0)
+
+  def split_shares(staked_share) do
+    s = clamp_share(staked_share)
+    {s, Decimal.sub(Decimal.new(1), s)}
+  end
+
+  def clamp_share_bps(bps) when is_integer(bps), do: bps |> max(0) |> min(10_000)
+
+  def clamp_share_bps(%Decimal{} = bps) do
+    bps
+    |> Decimal.max(Decimal.new(0))
+    |> Decimal.min(Decimal.new(10_000))
+  end
+
+  def clamp_share_bps(bps) when is_binary(bps) do
+    case Decimal.parse(String.trim(bps)) do
+      {d, ""} -> clamp_share_bps(d)
+      _ -> 0
+    end
+  end
+
+  def clamp_share_bps(_), do: 0
+
+  def format_share_bps(bps), do: percent(bps)
+
   defp parts(received, stakers, treasury) do
     whole = Decimal.new(received)
 
     if Decimal.gt?(whole, 0) do
-      for {k, l, v} <- [
-            {:stakers, "Stakers", stakers},
-            {:treasury, "Regent's treasury", treasury}
-          ],
-          do: %{key: k, label: l, share: Decimal.div(Decimal.new(v), whole)}
+      stakers_share = clamp_share(Decimal.div(Decimal.new(stakers), whole))
+      raw_treasury = clamp_share(Decimal.div(Decimal.new(treasury), whole))
+      treasury_share = Decimal.min(raw_treasury, Decimal.sub(Decimal.new(1), stakers_share))
+
+      [
+        %{key: :stakers, label: "Stakers", share: stakers_share},
+        %{key: :treasury, label: "Regent's treasury", share: treasury_share}
+      ]
     end
   end
 
-  defp day(%DateTime{} = at), do: Calendar.strftime(at, "%-d %b %Y")
+  defp day(%DateTime{} = at) do
+    if AutolaunchHelpers.valid_timestamp?(at), do: Calendar.strftime(at, "%-d %b %Y"), else: "—"
+  end
+
+  defp day(_), do: "—"
   defp market_cap(%{price_usd: :unavailable}), do: "Unavailable"
 
   defp market_cap(%{price_usd: p, circulating_supply: c}),
     do: p |> Decimal.new() |> Decimal.mult(Decimal.new(c)) |> UsdValue.dollars()
 
-  defp percent(bps),
-    do:
-      "#{bps |> Decimal.new() |> Decimal.div(100) |> Decimal.round(2) |> Decimal.to_string(:normal) |> RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_decimal_str()}%"
-
-  defp clamped_percent(bps) do
+  defp percent(bps) do
     pct =
       bps
+      |> clamp_share_bps()
       |> Decimal.new()
       |> Decimal.div(100)
-      |> Decimal.max(Decimal.new(0))
-      |> Decimal.min(Decimal.new(100))
       |> Decimal.round(2)
+      |> Decimal.normalize()
+      |> Decimal.to_string(:normal)
+      |> AutolaunchHelpers.grouped_decimal_str()
 
     "#{pct}%"
   end
 
-  defp source_received(%{deposits_7d: %{sources: sources}}, src),
-    do: sources |> Map.new() |> Map.fetch!(src) |> Map.fetch!(:received)
+  defp clamped_percent(bps), do: percent(bps)
+
+  defp source_received(%{deposits_7d: %{sources: sources}}, src) do
+    case Map.get(Map.new(sources), src) do
+      %{received: r} -> r
+      _ -> nil
+    end
+  end
 
   defp source_received(_, _), do: nil
   defp source_copy({:tag, text}), do: {"Labelled “#{text}”", "Labelled by whoever sent it."}
-  defp source_copy(key), do: Map.fetch!(@sources, key)
+  defp source_copy(key), do: Map.get(@sources, key, {"Other", "Recorded onchain."})
   defp usdc(amount), do: "#{dollars(amount)} USDC"
   defp dollars(amount), do: amount |> Decimal.new() |> RegentFormat.amount()
 
-  defp share_percent(f),
-    do:
-      "#{f |> Decimal.mult(100) |> Decimal.round(2) |> Decimal.normalize() |> Decimal.to_string(:normal)}%"
-
-  defp width(s) do
+  def share_percent(f) do
     pct =
-      s
+      f
+      |> clamp_share()
       |> Decimal.mult(100)
-      |> Decimal.max(Decimal.new(0))
-      |> Decimal.min(Decimal.new(100))
       |> Decimal.round(2)
+      |> Decimal.normalize()
+      |> Decimal.to_string(:normal)
 
-    pct |> Decimal.to_string(:normal)
+    "#{pct}%"
   end
 
-  defp grouped(n), do: Amounts.grouped(Integer.to_string(n))
+  defp width(s) do
+    s
+    |> clamp_share()
+    |> Decimal.mult(100)
+    |> Decimal.round(2)
+    |> Decimal.to_string(:normal)
+  end
+
+  defp grouped(n), do: AutolaunchHelpers.grouped_int(n)
 
   attr :active, :atom, required: true
 
@@ -786,7 +894,8 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
            if(RobinhoodLab.test_chain?(), do: "test", else: "robinhood"),
            assigns[:convert_robinhood] || %AsyncResult{},
            assigns[:convert_robinhood_names], RobinhoodLab.configured?() or break_active?}
-        ]
+        ],
+        convert_limits: assigns[:convert_limits] || %{}
       )
 
     ~H"""
@@ -809,6 +918,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         pending_names={names}
         open?={open?}
         auth={@auth}
+        limit={Map.get(@convert_limits, id, 25)}
       />
     </article>
     """
@@ -854,10 +964,10 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         Converter wallet unavailable.
       </p>
       <% all_rows = @rows.result || [] %>
-      <% visible_rows = Enum.take(all_rows, 25) %>
+      <% visible_rows = Enum.take(all_rows, @limit) %>
       <div :for={row <- visible_rows} id={"#{row.id}-row"} class="autolaunch-convert__row">
         <h3 class="autolaunch-convert__name">
-          <.link navigate={row.href}>{row.name} · {row.symbol}</.link>
+          <.link navigate={row.href} title={"#{row.name} · #{row.symbol}"}>{row.name} · {row.symbol}</.link>
         </h3>
         <p :if={match?({:ok, _}, row.pool)} class="autolaunch-convert__muted" title={waiting_exact(row.pool)}>
           {waiting(row.pool)}
@@ -875,9 +985,19 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
           {@auth}
         />
       </div>
-      <p :if={length(all_rows) > length(visible_rows)} class="autolaunch-convert__muted">
-        Showing top {AutolaunchHelpers.grouped_int(length(visible_rows))} of {AutolaunchHelpers.grouped_int(length(all_rows))} launches by waiting fees.
-      </p>
+      <div :if={length(all_rows) > length(visible_rows)} class="market-list__more">
+        <p class="autolaunch-convert__muted">
+          Showing 1–{AutolaunchHelpers.grouped_int(length(visible_rows))} of {AutolaunchHelpers.grouped_int(length(all_rows))} {AutolaunchHelpers.pluralize(length(all_rows), "launch", "launches")} by waiting fees.
+        </p>
+        <Regent.Primitives.button
+          type="button"
+          variant="secondary"
+          phx-click="show_more_convert"
+          phx-value-chain={@id}
+        >
+          Show more
+        </Regent.Primitives.button>
+      </div>
     </section>
     """
   end

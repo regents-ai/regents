@@ -9,10 +9,12 @@ defmodule RegentsWeb.Patchbay.PlaybookController do
   use RegentsWeb, :controller
 
   alias Regents.Patchbay.Playbooks
-  alias RegentsWeb.Patchbay.{BreakUiFixtures, Layouts}
+  alias RegentsWeb.Patchbay.{BreakUiFixtures, Format, Layouts}
   alias RegentsWeb.Showcase.BreakUi
 
-  def index(conn, _params) do
+  @page_size 25
+
+  def index(conn, params) do
     break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(conn), else: :demo
 
     playbooks =
@@ -39,6 +41,9 @@ defmodule RegentsWeb.Patchbay.PlaybookController do
       |> put_resp_content_type("text/markdown")
       |> send_resp(200, body)
     else
+      paging = Format.paginate_list(playbooks, params["page"], @page_size)
+      preserved_params = preserved_index_params(conn, params)
+
       conn
       |> merge_assigns(
         [
@@ -48,8 +53,26 @@ defmodule RegentsWeb.Patchbay.PlaybookController do
         ] ++ Layouts.frame(conn, [])
       )
       |> put_view(html: RegentsWeb.Patchbay.PlaybookHTML)
-      |> render(:index, playbooks: playbooks)
+      |> render(:index,
+        playbooks: paging.items,
+        playbooks_paging: paging,
+        preserved_params: preserved_params
+      )
     end
+  end
+
+  defp preserved_index_params(conn, params) do
+    []
+    |> then(fn list ->
+      if BreakUi.enabled?() and is_binary(params["data"]) and params["data"] != "",
+        do: list ++ [{"data", params["data"]}],
+        else: list
+    end)
+    |> then(fn list ->
+      if BreakUi.enabled?() and BreakUi.rtl?(conn),
+        do: list ++ [{"dir", "rtl"}],
+        else: list
+    end)
   end
 
   def show(conn, %{"slug" => raw_slug}) do

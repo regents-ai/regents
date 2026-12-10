@@ -16,7 +16,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
   import Phoenix.HTML, only: [raw: 1]
   import RegentsWeb.Techtree.Components.Marketing, only: [opening: 1]
 
-  alias RegentsWeb.Techtree.{Layouts, ProceduresPaper}
+  alias RegentsWeb.Techtree.{Format, Layouts, ProceduresPaper}
 
   @views ~w(pdf markdown latex)
 
@@ -130,7 +130,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
         <dl class="proc-meta" aria-label="Paper metadata and artifacts">
           <div class="proc-meta__item">
             <dt>Format &amp; Length</dt>
-            <dd>{@meta.pages} pages · {@meta.pdf_kb} KB PDF</dd>
+            <dd>{Format.plural(@meta.pages, "page", "pages")} · {Format.int(@meta.pdf_kb)} KB PDF</dd>
           </div>
           <div class="proc-meta__item">
             <dt>Empirical Coverage</dt>
@@ -195,7 +195,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
               href="/techtree/procedures.tex?download=1"
               download={@meta.tex_filename}
             >
-              Download .tex ({@meta.latex_lines} lines)
+              Download .tex ({Format.plural(@meta.latex_lines, "line", "lines")})
             </a>
           </div>
         </div>
@@ -253,7 +253,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
         >
           <div class="proc-panel__head">
             <p class="proc-panel__meta">
-              Complete Markdown edition ({@meta.markdown_lines} lines) · also available via
+              Complete Markdown edition ({Format.plural(@meta.markdown_lines, "line", "lines")}) · also available via
               <code>Accept: text/markdown</code>
               at <code>/techtree/procedures</code>
             </p>
@@ -281,9 +281,9 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
         >
           <div class="proc-panel__head">
             <p class="proc-panel__meta">
-              Canonical LaTeX source ({@meta.latex_lines} lines) · compiles cleanly with
+              Canonical LaTeX source ({Format.plural(@meta.latex_lines, "line", "lines")}) · compiles cleanly with
               <code>pdflatex</code>
-              to {@meta.pages} pages (0 warnings, 0 overfull boxes)
+              to {Format.plural(@meta.pages, "page", "pages")} (0 warnings, 0 overfull boxes)
             </p>
             <div class="proc-panel__controls">
               <Regent.Primitives.copy_button

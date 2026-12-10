@@ -1,7 +1,14 @@
 defmodule RegentsWeb.Autolaunch.ExposureLive do
   @moduledoc false
   use RegentsWeb, :live_view
-  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers, only: [current_human_id: 1]
+  import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
+    only: [
+      current_human_id: 1,
+      grouped_int: 1,
+      pluralize: 3,
+      safe_short_address: 1,
+      valid_datetime: 1
+    ]
   import RegentsWeb.Autolaunch.Components.PriceChart, only: [price_chart: 1]
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regent.Primitives, as: P
@@ -12,6 +19,9 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
   alias RegentsWeb.Autolaunch.{BreakUiFixtures, ExposureComponent, ShareCard}
   alias RegentsWeb.Autolaunch.ExposureFormat, as: F
   alias RegentsWeb.NotFoundError
+
+  @max_inline_series 8
+  @prints_page_size 25
 
   @legs %{"after-hours" => :overnight, "market-hours" => :session}
   @tabs %{"buy" => :buy, "sell" => :sell, "split" => :mint, "redeem" => :redeem}
@@ -46,6 +56,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
          done: nil,
          tab: nil,
          leg: nil,
+         prints_limit: @prints_page_size,
          break_ui_mode: break_mode
        )
        |> assign(BreakUiFixtures.exposure(break_mode))}
@@ -68,6 +79,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
            reading: AsyncResult.loading(),
            tab: nil,
            leg: nil,
+           prints_limit: @prints_page_size,
            break_ui_mode: :demo
          )}
       else
@@ -87,7 +99,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
         if break_mode != socket.assigns[:break_ui_mode],
           do:
             socket
-            |> assign(break_ui_mode: break_mode)
+            |> assign(break_ui_mode: break_mode, prints_limit: @prints_page_size)
             |> assign(BreakUiFixtures.exposure(break_mode)),
           else: socket
 
@@ -114,7 +126,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
 
     socket
     |> cancel_due_read()
-    |> assign(address: address, reading: AsyncResult.loading())
+    |> assign(address: address, reading: AsyncResult.loading(), prints_limit: @prints_page_size)
     |> read_series()
   end
 
@@ -123,7 +135,13 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
       do: {:noreply, socket},
       else: {:noreply, read_series(socket)}
   end
+
   def handle_event("dismiss_done", _, socket), do: {:noreply, assign(socket, done: nil)}
+
+  def handle_event("show_more_prints", _, socket) do
+    limit = Map.get(socket.assigns, :prints_limit, @prints_page_size)
+    {:noreply, assign(socket, :prints_limit, limit + @prints_page_size)}
+  end
 
   def handle_event("tab", %{"tab" => tab}, %{assigns: %{address: addr}} = socket)
       when is_binary(addr) and is_map_key(@tabs, tab) do
@@ -222,10 +240,16 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
 
   def render(assigns) do
     series = assigns.reading.result
+    ordered_series = Enum.reverse(assigns.all)
+    {inline_series, overflow_series} = split_series_pills(ordered_series, assigns.address)
+    prints_limit = Map.get(assigns, :prints_limit, @prints_page_size)
 
     assigns =
       assign(assigns,
         series: series,
+        inline_series: inline_series,
+        overflow_series: overflow_series,
+        prints_limit: prints_limit,
         exp_comp: %{
           module: ExposureComponent,
           series: series,
@@ -270,7 +294,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
         <P.last_read
           :if={@address}
           id="exposure-read"
-          at={@series && @series.read_at}
+          at={@series && valid_datetime(@series.read_at)}
           phx-click="refresh"
           label="Read the series again"
         />
@@ -341,9 +365,9 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
                 Deposit {@series.stock.symbol} and receive the same amount of each token. Keep both for the stock's whole move, or sell the one you don't want once it trades.
               </p>
               <p :if={@series.status == :pending} id="exposure-opens" class="exposure__opens">
-                Splitting opens after the first price is recorded and applied, no earlier than {F.moment(
-                  @series.next.recordable_at
-                )} New York.
+                <% open_at = F.moment(@series.next.recordable_at) %>
+                Splitting opens after the first price is recorded and applied{if open_at != "—",
+                  do: ", no earlier than #{open_at} New York"}.
               </p>
               <.live_component {@exp_comp} id={"exposure-mint-#{@series.address}"} kind={:mint} />
             </div>
@@ -391,14 +415,32 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
         aria-label="Series"
       >
         <.link
-          :for={a <- Enum.reverse(@all)}
+          :for={a <- @inline_series}
           id={"exposure-series-#{a}"}
           patch={~p"/autolaunch/stock/isolated-afters?#{[series: a]}"}
           class="exposure__pick"
+          title={@catalog[a] || a}
           aria-current={a == @address && "page"}
         >
-          {@catalog[a] || RegentFormat.short_address(a)}
+          {@catalog[a] || safe_short_address(a)}
         </.link>
+        <details :if={@overflow_series != []} id="exposure-all-series" class="exposure__more-series">
+          <summary class="exposure__pick">
+            All series ({grouped_int(length(@all))})
+          </summary>
+          <div class="exposure__more-series-list">
+            <.link
+              :for={a <- @overflow_series}
+              id={"exposure-series-#{a}"}
+              patch={~p"/autolaunch/stock/isolated-afters?#{[series: a]}"}
+              class="exposure__pick"
+              title={@catalog[a] || a}
+              aria-current={a == @address && "page"}
+            >
+              {@catalog[a] || safe_short_address(a)}
+            </.link>
+          </div>
+        </details>
       </nav>
 
       <%= if @series do %>
@@ -429,7 +471,8 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
                 </tr>
               </thead>
               <tbody>
-                <% visible_prints = Enum.take(@series.prints, -50) %>
+                <% total_prints = length(@series.prints) %>
+                <% visible_prints = Enum.take(@series.prints, -@prints_limit) %>
                 <tr :for={p <- visible_prints} id={"exposure-print-#{p.index}"}>
                   <td data-label="Time">{if p.open?, do: "Open", else: "Close"}, {F.moment(p.at)}</td>
                   <td data-label={@series.stock.symbol}>{F.usd(p.price)}</td>
@@ -444,9 +487,14 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
                 </tr>
               </tbody>
             </table>
-            <p :if={length(@series.prints) > length(visible_prints)} class="exposure__muted">
-              Showing latest {Regents.Autolaunch.Stocks.Amounts.grouped(Integer.to_string(length(visible_prints)))} of {Regents.Autolaunch.Stocks.Amounts.grouped(Integer.to_string(length(@series.prints)))} prints.
-            </p>
+            <div :if={total_prints > length(visible_prints)} class="market-list__more">
+              <p class="exposure__muted">
+                Showing latest {grouped_int(length(visible_prints))} of {grouped_int(total_prints)} {pluralize(total_prints, "print", "prints")}.
+              </p>
+              <P.button type="button" variant="secondary" phx-click="show_more_prints">
+                Show earlier prints
+              </P.button>
+            </div>
           </div>
         </section>
         <section class="exposure__section" aria-labelledby="exposure-terms-title">
@@ -479,7 +527,7 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
           <div class="exposure__details">
             <dl class="exposure__addresses">
               <div :for={{id, label, addr} <- addresses(@series)}>
-                <dt>{label}</dt><dd><P.address id={"exposure-address-#{id}"} address={addr} /></dd>
+                <dt>{label}</dt><dd><P.address id={"exposure-address-#{id}"} address={addr} label={safe_short_address(addr)} title={addr} /></dd>
               </div>
             </dl>
             <div :if={@series.next} class="exposure__panel">
@@ -651,15 +699,21 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
 
   defp next_price(%{next: n, now: now}) do
     p = "#{if n.open?, do: "Open", else: "Close"}, #{F.moment(n.at)}"
+    rec_time = F.time(n.recordable_at)
 
     cond do
-      now < n.recordable_at -> "#{p}, recordable from #{F.time(n.recordable_at)} New York"
+      now < n.recordable_at and rec_time != "—" -> "#{p}, recordable from #{rec_time} New York"
+      now < n.recordable_at -> "#{p}, recordable soon"
       now <= n.deadline -> "#{p}, due to be recorded and applied"
       true -> "#{p}, missed: the series can be ended"
     end
   end
 
-  defp days(s), do: if(div(s, 86_400) == 1, do: "a day", else: "#{div(s, 86_400)} days")
+  defp days(s) do
+    d = div(s, 86_400)
+    if d == 1, do: "a day", else: "#{grouped_int(d)} days"
+  end
+
   defp short_hash("0x" <> h) when byte_size(h) > 14,
     do: "0x" <> String.slice(h, 0, 8) <> "…" <> String.slice(h, -6, 6)
 
@@ -669,20 +723,49 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
   defp short_hash(_), do: "—"
 
   defp name(%{stock: s, boundaries: [first | _] = bs, status: st}),
-    do: "#{s.symbol} · #{F.days(first, List.last(bs))} · #{@stages[st]}"
+    do: "#{s.symbol} · #{F.days(first, List.last(bs))} · #{Map.get(@stages, st, "Series")}"
 
-  defp term(%{boundaries: [first | _] = bs}),
-    do: "#{F.moment(first)} to #{F.moment(List.last(bs))}"
+  defp term(%{boundaries: [first | _] = bs}) do
+    {a, b} = {F.moment(first), F.moment(List.last(bs))}
+    if a == "—" and b == "—", do: "—", else: "#{a} to #{b}"
+  end
 
-  defp status(%{status: :pending, next: n}), do: "Opens after the close on #{F.moment(n.at)}"
+  def format_status(series), do: status(series)
+
+  defp status(%{status: :pending, next: n}) do
+    m = F.moment(n.at)
+    if m == "—", do: "Upcoming", else: "Opens after the close on #{m}"
+  end
 
   defp status(%{status: :active, settled: s, boundaries: bs}) do
     total = length(bs)
     unit = if total == 1, do: "price", else: "prices"
-    "Live, #{Regents.Autolaunch.Stocks.Amounts.grouped(Integer.to_string(s))} of #{Regents.Autolaunch.Stocks.Amounts.grouped(Integer.to_string(total))} #{unit} applied"
+    "Live, #{grouped_int(s)} of #{grouped_int(total)} #{unit} applied"
   end
 
-  defp status(%{status: :ended, end_reason: r}), do: "Ended: " <> @end_reasons[r]
+  defp status(%{status: :ended, end_reason: r}) do
+    case Map.get(@end_reasons, r) do
+      nil -> "Ended"
+      label -> "Ended: " <> label
+    end
+  end
+
+  defp status(%{status: st}), do: Map.get(@stages, st, "Ended")
+
+  defp split_series_pills(series, _active) when length(series) <= @max_inline_series,
+    do: {series, []}
+
+  defp split_series_pills(series, active) do
+    inline =
+      if is_binary(active) and active in series do
+        head = Enum.take(series, @max_inline_series)
+        if active in head, do: head, else: Enum.take(series, @max_inline_series - 1) ++ [active]
+      else
+        Enum.take(series, @max_inline_series)
+      end
+
+    {inline, Enum.reject(series, &(&1 in inline))}
+  end
 
   defp redeem_note(%{status: :ended, stock: s}),
     do:

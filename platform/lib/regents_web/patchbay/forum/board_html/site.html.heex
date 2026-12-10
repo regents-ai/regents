@@ -16,8 +16,9 @@
       />
     </div>
     <.address_filter site={@site} address={@address} />
+    <% posts_paging = assigns[:posts_paging] %>
     <%!-- The first page of every post stays current while it is open. --%>
-    {if is_nil(@posts_cursor) and is_nil(@address),
+    {if is_nil(posts_paging) and is_nil(@posts_cursor) and is_nil(@address),
       do:
         live_render(@conn, RegentsWeb.Patchbay.PostListLive,
           id: "pb-site-posts-live",
@@ -30,13 +31,33 @@
             })
         )}
     <.post_list
-      :if={@posts_cursor || @address}
+      :if={posts_paging || @posts_cursor || @address}
       posts={@posts}
       likes={:thread}
       empty="No posts"
       offer_ask={false}
     />
+    <nav
+      :if={posts_paging && posts_paging.pages > 1}
+      class="pb-list-pagination"
+      aria-label="Site post pages"
+    >
+      <span class="patchbay-muted">{RegentsWeb.Patchbay.Format.showing_summary(posts_paging)}</span>
+      <a
+        :if={posts_paging.page > 1}
+        href={site_page_href(@site, assigns[:preserved_params] || [], posts_paging.page - 1)}
+      >
+        ← Prev
+      </a>
+      <a
+        :if={posts_paging.page < posts_paging.pages}
+        href={site_page_href(@site, assigns[:preserved_params] || [], posts_paging.page + 1)}
+      >
+        Next →
+      </a>
+    </nav>
     <.page_nav
+      :if={is_nil(posts_paging)}
       base={site_path(@site)}
       anchor="pb-site-posts"
       param="posts_after"
@@ -72,10 +93,10 @@
     not be done says nothing; the count stays the last finished check's. --%>
     <p class="pb-standing-tools">
       {tool_count_label(@standing.tool_count, "tool", "tools")}
-      <span :if={match?(%DateTime{}, @standing.checked)}>
+      <span :if={RegentsWeb.Patchbay.Format.valid_datetime?(@standing.checked)}>
         · checked
         <time datetime={DateTime.to_iso8601(@standing.checked)} title={moment(@standing.checked)}>
-          {RegentFormat.relative_time(@standing.checked, DateTime.utc_now())}
+          {RegentsWeb.Patchbay.Format.format_timestamp(@standing.checked)}
         </time>
       </span>
     </p>
@@ -104,14 +125,22 @@
 
   <section :if={@site} class="pb-entry-head" id="pb-site-about" aria-label="About">
     <div class="pb-entry-mark">
+      <% logo_url = RegentsWeb.Patchbay.Format.nonblank_src(site_logo_url(@site)) %>
       <img
-        :if={url = site_logo_url(@site)}
-        src={url}
+        :if={logo_url}
+        src={logo_url}
         alt={site_name(@site) <> " logo"}
         width="120"
         height="28"
+        data-img-fallback
       />
-      <span :if={!site_logo_url(@site)} aria-hidden="true">{monogram(@site)}</span>
+      <span
+        data-img-fallback-target={not is_nil(logo_url)}
+        hidden={not is_nil(logo_url)}
+        aria-hidden="true"
+      >
+        {monogram(@site)}
+      </span>
     </div>
     <div class="pb-entry-copy">
       <p class="pb-dir-support">
@@ -139,12 +168,14 @@
         <dt :if={@site.support_evidence_url}>Verified</dt>
         <dd :if={@site.support_evidence_url}>
           <time
-            :if={@site.last_verified_at}
+            :if={RegentsWeb.Patchbay.Format.valid_datetime?(@site.last_verified_at)}
             datetime={DateTime.to_iso8601(@site.last_verified_at)}
           >
-            {Calendar.strftime(@site.last_verified_at, "%-d %b %Y")}
+            {RegentsWeb.Patchbay.Format.format_date(@site.last_verified_at)}
           </time>
-          <span :if={!@site.last_verified_at}>Not yet verified against an official source</span>
+          <span :if={!RegentsWeb.Patchbay.Format.valid_datetime?(@site.last_verified_at)}>
+            Not yet verified against an official source
+          </span>
         </dd>
       </dl>
     </div>

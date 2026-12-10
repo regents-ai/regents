@@ -118,10 +118,14 @@ defmodule RegentsWeb.Techtree.CampaignFacts do
   Whether the published task list is fixed in advance, said plainly.
   """
   @spec membership_words(map()) :: String.t() | nil
-  def membership_words(%{"mode" => "committed", "count" => count}) when is_integer(count),
-    do: "#{count} tasks, fixed before either run"
+  def membership_words(%{"mode" => "committed", "count" => 1}),
+    do: "1 task, fixed before either run"
 
-  def membership_words(%{"count" => count}) when is_integer(count), do: "#{count} tasks"
+  def membership_words(%{"mode" => "committed", "count" => count}) when is_integer(count),
+    do: "#{count(count)} tasks, fixed before either run"
+
+  def membership_words(%{"count" => 1}), do: "1 task"
+  def membership_words(%{"count" => count}) when is_integer(count), do: "#{count(count)} tasks"
   def membership_words(_membership), do: nil
 
   @doc """

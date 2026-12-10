@@ -140,14 +140,12 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
         id="autolaunch-command-deck"
         class="home-command__cards"
         data-count={length(@cards)}
-        phx-hook="TelemetryDeck"
       >
         <.link
           :for={card <- @cards}
           id={"autolaunch-card-#{card.id}"}
           navigate={card.navigate}
           class={["home-command__card", card.primary? && "home-command__card--primary"]}
-          data-tcard
           data-card-tone={card.tone}
           data-card-interactive
         >
@@ -158,8 +156,8 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
             <span class="home-command__kicker">{card.kicker}</span>
             <TelemetryCard.glyph kind={card.glyph} class="home-command__glyph" />
           </div>
-          <strong data-telemetry-count={card.countable?}>{card.title}</strong>
-          <small>{card.detail}</small>
+          <strong title={card.title} data-telemetry-count={card.countable?}>{card.title}</strong>
+          <small title={card.detail}>{card.detail}</small>
           <span class="home-command__foot">
             {card.action}<Regent.Icons.icon name="arrow-right" class="home-command__arrow" />
           </span>

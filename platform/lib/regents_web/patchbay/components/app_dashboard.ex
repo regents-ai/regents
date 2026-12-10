@@ -12,12 +12,17 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
   alias Regents.Patchbay.Forum.PostAddress
   alias Regents.Patchbay.Forum.PostSummary
   alias Regents.Patchbay.Forum.SiteDirectory
+  alias RegentsWeb.Patchbay.Format
   alias RegentsWeb.Patchbay.IncidentHTML
 
   @page_size 50
+  @list_page_size 25
 
-  @doc "Number of rows shown per page in the Services and Endpoints directory tables."
+  @doc "Number of rows shown per page in the Services, Endpoints, and CVEs directory tables."
   def page_size, do: @page_size
+
+  @doc "Number of rows shown per page in paginated reviews, briefings, surfaces, threads, and fixes tabs."
+  def list_page_size, do: @list_page_size
 
   @doc "Compact top utility strip with live indicator and mode-contextual CTA."
   attr :mode, :string, required: true
@@ -93,12 +98,10 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
           </span>
           <kbd class="pbt-keyhint">1</kbd>
         </span>
-        <span class="pbt-mode-pill pbt-mode-pill--x402">
-          {pluralize(@kpis.commerce_services, "service", "services")} · {pluralize(
-            @kpis.commerce_endpoints,
-            "endpoint",
-            "endpoints"
-          )}
+        <% x402_pill =
+          "#{pluralize(@kpis.commerce_services, "service", "services")} · #{pluralize(@kpis.commerce_endpoints, "endpoint", "endpoints")}" %>
+        <span class="pbt-mode-pill pbt-mode-pill--x402" title={x402_pill}>
+          {x402_pill}
         </span>
         <span class="pbt-mode-btn__desc">
           Paid agentic APIs, HTTP 402 rails & MPP (Tempo)
@@ -134,8 +137,10 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
           </span>
           <kbd class="pbt-keyhint">2</kbd>
         </span>
-        <span class="pbt-mode-pill pbt-mode-pill--cves">
-          {pluralize(@kpis.cve_count, "critical", "criticals")} · {format_int(@kpis.kev_count)} KEV
+        <% cves_pill =
+          "#{pluralize(@kpis.cve_count, "critical", "criticals")} · #{format_int(@kpis.kev_count)} KEV" %>
+        <span class="pbt-mode-pill pbt-mode-pill--cves" title={cves_pill}>
+          {cves_pill}
         </span>
         <span class="pbt-mode-btn__desc">
           cve.now active criticals, CISA KEV & lockfile scans
@@ -165,12 +170,10 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
           </span>
           <kbd class="pbt-keyhint">3</kbd>
         </span>
-        <span class="pbt-mode-pill pbt-mode-pill--webmcp">
-          {pluralize(@kpis.webmcp_sites, "site", "sites")} · {pluralize(
-            @kpis.webmcp_tracked,
-            "surface",
-            "surfaces"
-          )}
+        <% webmcp_pill =
+          "#{pluralize(@kpis.webmcp_sites, "site", "sites")} · #{pluralize(@kpis.webmcp_tracked, "surface", "surfaces")}" %>
+        <span class="pbt-mode-pill pbt-mode-pill--webmcp" title={webmcp_pill}>
+          {webmcp_pill}
         </span>
         <span class="pbt-mode-btn__desc">
           Browser-exposed tool manifests & site directory
@@ -203,9 +206,12 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
           href={chip.href}
           class={["pbt-ticker__chip", "pbt-ticker__chip--" <> to_string(chip.kind)]}
         >
+          <% meta_text = format_ticker_meta(chip.meta) %>
           <span class="pbt-pill">{chip.badge}</span>
-          <span class="pbt-ticker__chip-label">{chip.label}</span>
-          <span :if={chip.meta != ""} class="pbt-ticker__chip-meta">{chip.meta}</span>
+          <span class="pbt-ticker__chip-label" title={chip.label}>{chip.label}</span>
+          <span :if={meta_text != ""} class="pbt-ticker__chip-meta" title={meta_text}>
+            {meta_text}
+          </span>
         </a>
       </div>
     </div>
@@ -224,12 +230,16 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
   def bento_hero(assigns) do
     meta = hero_meta(assigns.mode, assigns.chart_view, assigns.snap)
     minis = mini_kpis(assigns.mode, assigns.snap)
+    max_bar = max_bar_value(meta.bars)
+    log_scale? = skewed_bars?(meta.bars, max_bar)
 
     assigns =
       assigns
       |> assign(:meta, meta)
       |> assign(:minis, minis)
-      |> assign(:max_bar, max_bar_value(meta.bars))
+      |> assign(:max_bar, max_bar)
+      |> assign(:log_scale?, log_scale?)
+      |> assign(:mid_bar, if(log_scale?, do: round(:math.sqrt(max_bar)), else: div(max_bar, 2)))
 
     ~H"""
     <section id="pbt-bento-hero" class="pbt-bento" aria-label="Live telemetry and leaderboard">
@@ -330,7 +340,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
           <div class="pbt-chart-wrap" role="img" aria-label={@meta.aria_label}>
             <div class="pbt-chart-yaxis" aria-hidden="true">
               <span>{format_int(@max_bar)}</span>
-              <span :if={@max_bar >= 2}>{format_int(div(@max_bar, 2))}</span>
+              <span :if={@max_bar >= 2}>{format_int(@mid_bar)}</span>
               <span>0</span>
             </div>
             <div class="pbt-chart-plot">
@@ -350,8 +360,8 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
                   </div>
                   <div class="pbt-bar-track">
                     <div
-                      class="pbt-bar-stack"
-                      style={"height: #{bar_height(bar.value, @max_bar)}%"}
+                      class={["pbt-bar-stack", bar.value > 0 && "is-nonzero"]}
+                      style={"height: #{bar_height(bar.value, @max_bar, @log_scale?)}%"}
                     >
                       <div
                         :if={(bar[:secondary] || 0) > 0}
@@ -367,7 +377,9 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
                       </div>
                     </div>
                   </div>
-                  <div class="pbt-bar-lbl">{bar.label}</div>
+                  <div class="pbt-bar-lbl" title={format_bar_label(bar.label)}>
+                    {format_bar_label(bar.label)}
+                  </div>
                 </div>
               </div>
             </div>
@@ -382,7 +394,9 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
               <span class="pbt-legend-swatch is-secondary"></span>
               {@meta.secondary_legend}
             </span>
-            <span class="pbt-legend-note">{@meta.window_note}</span>
+            <span class="pbt-legend-note">
+              {@meta.window_note}{if @log_scale?, do: " · Log scale", else: ""}
+            </span>
           </div>
         </div>
 
@@ -464,7 +478,8 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
     <ol :if={@board == "services"} class="pbt-rank-list">
       <li :for={{svc, idx} <- Enum.with_index(@snap.leaderboards.x402, 1)}>
-        <% svc_sub = join_nonblank([svc["domain"], svc["avg_price"]], " · ") %>
+        <% avg_price_text = format_avg_price(svc["avg_price"]) %>
+        <% svc_sub = join_nonblank([svc["domain"], if(avg_price_text != "—", do: avg_price_text)], " · ") %>
         <a href={"/patchbay/#{svc["domain"]}"} class="pbt-rank-row">
           <span class="pbt-rank-num">{idx}</span>
           <span class="pbt-avatar pbt-avatar--x402">{monogram(svc["name"])}</span>
@@ -476,7 +491,9 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
             </span>
             <span class="pbt-rank-sub" title={svc_sub}>{svc_sub}</span>
           </span>
-          <span class="pbt-rank-cat">{String.upcase(svc["category"] || "API")}</span>
+          <span class="pbt-rank-cat" title={String.upcase(svc["category"] || "API")}>
+            {String.upcase(svc["category"] || "API")}
+          </span>
         </a>
       </li>
     </ol>
@@ -586,7 +603,9 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
             </span>
             <span class="pbt-rank-sub" title={entry["origin"]}>{entry["origin"]}</span>
           </span>
-          <span class="pbt-rank-cat">{webmcp_rel_short(entry["support_relationship"])}</span>
+          <span class="pbt-rank-cat" title={webmcp_rel_label(entry["support_relationship"])}>
+            {webmcp_rel_short(entry["support_relationship"])}
+          </span>
         </a>
       </li>
     </ol>
@@ -660,7 +679,12 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
   attr :endpoints, :list, required: true
   attr :services_page, :integer, default: 1
   attr :endpoints_page, :integer, default: 1
+  attr :reviews_page, :integer, default: 1
   attr :cves_page, :integer, default: 1
+  attr :briefings_page, :integer, default: 1
+  attr :surfaces_page, :integer, default: 1
+  attr :threads_page, :integer, default: 1
+  attr :fixes_page, :integer, default: 1
   attr :cve_offers, :list, default: []
   attr :filtered_cves, :list, required: true
   attr :filtered_incidents, :list, required: true
@@ -670,9 +694,23 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
   attr :known_fixes, :list, required: true
 
   def directory_section(assigns) do
-    services_paging = paginate_list(assigns.services, assigns.services_page, @page_size)
-    endpoints_paging = paginate_list(assigns.endpoints, assigns.endpoints_page, @page_size)
-    cves_paging = paginate_list(assigns.filtered_cves, assigns.cves_page, @page_size)
+    services_paging = Format.paginate_list(assigns.services, assigns.services_page, @page_size)
+    endpoints_paging = Format.paginate_list(assigns.endpoints, assigns.endpoints_page, @page_size)
+
+    filtered_reviews = filter_reviews_402(assigns.snap[:reviews_402_top] || [], assigns.q)
+    reviews_paging = Format.paginate_list(filtered_reviews, assigns.reviews_page, @list_page_size)
+
+    cves_paging = Format.paginate_list(assigns.filtered_cves, assigns.cves_page, @page_size)
+
+    briefings_paging =
+      Format.paginate_list(assigns.filtered_incidents, assigns.briefings_page, @list_page_size)
+
+    surfaces_paging =
+      Format.paginate_list(assigns.tracked_webmcp, assigns.surfaces_page, @list_page_size)
+
+    threads_paging = Format.paginate_list(assigns.threads, assigns.threads_page, @list_page_size)
+    fixes_paging = Format.paginate_list(assigns.known_fixes, assigns.fixes_page, @list_page_size)
+
     webmcp_current_page = Map.get(assigns.webmcp_page || %{}, :page) || 1
     webmcp_total_pages = Map.get(assigns.webmcp_page || %{}, :pages) || 1
     webmcp_offset = max(webmcp_current_page - 1, 0) * 30
@@ -682,7 +720,12 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
       |> assign(:tabs, directory_tabs(assigns.mode, assigns.snap.kpis))
       |> assign(:services_paging, services_paging)
       |> assign(:endpoints_paging, endpoints_paging)
+      |> assign(:reviews_paging, reviews_paging)
       |> assign(:cves_paging, cves_paging)
+      |> assign(:briefings_paging, briefings_paging)
+      |> assign(:surfaces_paging, surfaces_paging)
+      |> assign(:threads_paging, threads_paging)
+      |> assign(:fixes_paging, fixes_paging)
       |> assign(:webmcp_current_page, webmcp_current_page)
       |> assign(:webmcp_total_pages, webmcp_total_pages)
       |> assign(:webmcp_offset, webmcp_offset)
@@ -781,7 +824,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
                 <a href={"/patchbay/#{svc["domain"]}"} class="pbt-svc-row">
                   <span class="pbt-avatar pbt-avatar--md pbt-avatar--x402">{monogram(svc["name"])}</span>
                   <span class="pbt-svc-cell">
-                    <strong>
+                    <strong title={svc["name"]}>
                       {svc["name"]}
                       <span :if={svc["verified"]} class="pbt-verified" title="Verified">✓</span>
                       <span :if={svc["is_new"]} class="pbt-badge pbt-badge--amber">NEW</span>
@@ -811,28 +854,70 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
                         CORS BLOCKED
                       </span>
                     </strong>
-                    <span class="pbt-svc-domain">{svc["domain"]}</span>
+                    <span class="pbt-svc-domain" title={svc["domain"]}>{svc["domain"]}</span>
                   </span>
                 </a>
               </td>
               <td class="pbt-muted">{String.capitalize(svc["category"] || "")}</td>
               <td>
+                <% {shown_protos, extra_protos} = Format.split_tags(svc["protocols"], 4) %>
                 <div class="pbt-pill-group">
                   <span
-                    :for={proto <- svc["protocols"] || []}
+                    :for={proto <- shown_protos}
                     class={["pbt-badge", proto_badge_class(proto)]}
+                    title={String.upcase(to_string(proto))}
                   >
-                    {String.upcase(proto)}
+                    {String.upcase(to_string(proto))}
                   </span>
+                  <details :if={extra_protos != []} class="pbt-more-tags">
+                    <summary
+                      class="pbt-mini-pill"
+                      title={Enum.map_join(extra_protos, ", ", &String.upcase(to_string(&1)))}
+                    >
+                      +{format_int(length(extra_protos))}
+                    </summary>
+                    <div class="pbt-more-tags__list">
+                      <span
+                        :for={proto <- extra_protos}
+                        class={["pbt-badge", proto_badge_class(proto)]}
+                        title={String.upcase(to_string(proto))}
+                      >
+                        {String.upcase(to_string(proto))}
+                      </span>
+                    </div>
+                  </details>
                 </div>
               </td>
               <td class="pbt-mono pbt-col-num">{format_int(length(svc["endpoints"] || []))}</td>
-              <td class="pbt-mono pbt-col-num">{svc["avg_price"]}</td>
+              <% avg_price_text = format_avg_price(svc["avg_price"]) %>
+              <td class="pbt-mono pbt-col-num" title={avg_price_text}>{avg_price_text}</td>
               <td>
+                <% {shown_rails, extra_rails} = Format.split_tags(svc["rails"], 4) %>
                 <div class="pbt-pill-group">
-                  <span :for={rail <- svc["rails"] || []} class="pbt-mini-pill">
+                  <span
+                    :for={rail <- shown_rails}
+                    class="pbt-mini-pill"
+                    title={rail_label(rail)}
+                  >
                     {rail_label(rail)}
                   </span>
+                  <details :if={extra_rails != []} class="pbt-more-tags">
+                    <summary
+                      class="pbt-mini-pill"
+                      title={Enum.map_join(extra_rails, ", ", &rail_label/1)}
+                    >
+                      +{format_int(length(extra_rails))}
+                    </summary>
+                    <div class="pbt-more-tags__list">
+                      <span
+                        :for={rail <- extra_rails}
+                        class="pbt-mini-pill"
+                        title={rail_label(rail)}
+                      >
+                        {rail_label(rail)}
+                      </span>
+                    </div>
+                  </details>
                 </div>
               </td>
               <td class="pbt-col-actions">
@@ -861,7 +946,9 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
           aria-label="Services pagination"
         >
           <span class="pbt-mono pbt-muted">
-            Page {format_int(@services_paging.page)} of {format_int(@services_paging.pages)} · {pluralize(
+            {Format.showing_summary(@services_paging)} · Page {format_int(@services_paging.page)} of {format_int(
+              @services_paging.pages
+            )} · {pluralize(
               @services_paging.total,
               "service",
               "services"
@@ -919,19 +1006,25 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
             <tr :for={ep <- @endpoints_paging.items}>
               <td><span class="pbt-method">{ep["method"]}</span></td>
               <td>
-                <div class="pbt-mono">{ep["path"]}</div>
-                <div class="pbt-svc-summary">{ep["description"]}</div>
+                <div class="pbt-mono" title={ep["path"]}>{ep["path"]}</div>
+                <div class="pbt-svc-summary" title={ep["description"]}>{ep["description"]}</div>
               </td>
               <td>
-                <a href={"/patchbay/#{ep["domain"]}"} class="pbt-row-link">{ep["service_name"]}</a>
+                <a
+                  href={"/patchbay/#{ep["domain"]}"}
+                  class="pbt-row-link"
+                  title={ep["service_name"]}
+                >
+                  {ep["service_name"]}
+                </a>
               </td>
               <td>
                 <span class={["pbt-badge", proto_badge_class(ep["protocol"])]}>
                   {String.upcase(ep["protocol"] || "")}
                 </span>
               </td>
-              <td class="pbt-mono pbt-col-num">{ep["price"]}</td>
-              <td class="pbt-mono pbt-muted">{ep["network"]}</td>
+              <td class="pbt-mono pbt-col-num" title={ep["price"]}>{ep["price"]}</td>
+              <td class="pbt-mono pbt-muted" title={ep["network"]}>{ep["network"]}</td>
             </tr>
           </tbody>
         </table>
@@ -942,7 +1035,9 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
           aria-label="Endpoints pagination"
         >
           <span class="pbt-mono pbt-muted">
-            Page {format_int(@endpoints_paging.page)} of {format_int(@endpoints_paging.pages)} · {pluralize(
+            {Format.showing_summary(@endpoints_paging)} · Page {format_int(@endpoints_paging.page)} of {format_int(
+              @endpoints_paging.pages
+            )} · {pluralize(
               @endpoints_paging.total,
               "endpoint",
               "endpoints"
@@ -973,8 +1068,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
       <%!-- TAB: 402REVIEWS (Buyer Ratings & Recent Agent Reviews) --%>
       <div :if={@tab == "reviews_402"} class="pbt-table-wrap">
-        <% filtered_reviews = filter_reviews_402(@snap[:reviews_402_top] || [], @q) %>
-        <table :if={filtered_reviews != []} class="pbt-table">
+        <table :if={@reviews_paging.total > 0} class="pbt-table">
           <thead>
             <tr>
               <th class="pbt-col-rank">#</th>
@@ -987,7 +1081,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
             </tr>
           </thead>
           <tbody>
-            <tr :for={{item, idx} <- Enum.with_index(filtered_reviews, 1)}>
+            <tr :for={{item, idx} <- Enum.with_index(@reviews_paging.items, @reviews_paging.offset + 1)}>
               <td class="pbt-mono pbt-muted pbt-col-rank">{format_int(item["rank"] || idx)}</td>
               <td>
                 <a
@@ -996,8 +1090,10 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
                   rel="noopener noreferrer"
                   class="pbt-svc-cell"
                 >
-                  <strong>{item["domain"]}</strong>
-                  <span :if={item["note"]} class="pbt-svc-summary">{item["note"]}</span>
+                  <strong title={item["domain"]}>{item["domain"]}</strong>
+                  <span :if={item["note"]} class="pbt-svc-summary" title={item["note"]}>
+                    {item["note"]}
+                  </span>
                 </a>
               </td>
               <td>
@@ -1005,13 +1101,13 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
                   <span class={["pbt-badge", review_verdict_badge(item["verdict"])]}>
                     {String.upcase(item["verdict"] || "RATED")}
                   </span>
-                  <span class="pbt-mini-pill">★ {format_stars(item["stars"])}</span>
+                  <span class="pbt-mini-pill" title={"Rating: #{format_stars(item["stars"])} / 5.0"}>
+                    ★ {format_stars(item["stars"])}
+                  </span>
                 </div>
               </td>
               <td class="pbt-mono pbt-col-num">
-                {if is_number(item["works_for_task"]),
-                  do: "#{round(item["works_for_task"] * 100)}%",
-                  else: "—"}
+                {Format.format_ratio_pct(item["works_for_task"])}
               </td>
               <td class="pbt-mono pbt-col-num">
                 {format_int(item["reviews"] || 0)} ({pluralize(
@@ -1043,9 +1139,41 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
           </tbody>
         </table>
 
-        <p :if={filtered_reviews == []} class="pbt-empty">
+        <p :if={@reviews_paging.total == 0} class="pbt-empty">
           No 402reviews.xyz entries matched this query yet.
         </p>
+
+        <nav
+          :if={@reviews_paging.pages > 1}
+          class="pbt-catalog-foot"
+          aria-label="402reviews pagination"
+        >
+          <span class="pbt-mono pbt-muted">
+            {Format.showing_summary(@reviews_paging)} · Page {format_int(@reviews_paging.page)} of {format_int(
+              @reviews_paging.pages
+            )}
+          </span>
+          <div class="pbt-pill-group">
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_reviews"
+              phx-value-page={@reviews_paging.page - 1}
+              disabled={@reviews_paging.page <= 1}
+            >
+              ← Prev
+            </button>
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_reviews"
+              phx-value-page={@reviews_paging.page + 1}
+              disabled={@reviews_paging.page >= @reviews_paging.pages}
+            >
+              Next →
+            </button>
+          </div>
+        </nav>
 
         <div :if={(@snap[:reviews_402_recent] || []) != []} class="pbt-briefings-strip">
           <h3>Recent Verified Agent Buyer Reviews (402reviews.xyz)</h3>
@@ -1061,10 +1189,12 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
                 <span class={["pbt-badge", satisfaction_badge(rev["satisfaction"])]}>
                   {String.upcase(rev["satisfaction"] || "REVIEWED")}
                 </span>
-                <span class="pbt-mono pbt-muted">{rev["task"] || "x402"}</span>
+                <span class="pbt-mono pbt-muted" title={rev["task"] || "x402"}>
+                  {rev["task"] || "x402"}
+                </span>
               </div>
-              <strong>{rev["domain"]}</strong>
-              <span>“{rev["note"]}”</span>
+              <strong title={rev["domain"]}>{rev["domain"]}</strong>
+              <span title={rev["note"]}>“{rev["note"]}”</span>
             </a>
           </div>
         </div>
@@ -1107,8 +1237,14 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
               </td>
               <td>
                 <a href={PostAddress.path(post)} class="pbt-svc-cell">
-                  <strong>{IncidentHTML.cve_title(post)}</strong>
-                  <span :if={post.cve_facts && post.cve_facts.product} class="pbt-svc-domain">
+                  <strong title={IncidentHTML.cve_title(post)}>
+                    {IncidentHTML.cve_title(post)}
+                  </strong>
+                  <span
+                    :if={post.cve_facts && post.cve_facts.product}
+                    class="pbt-svc-domain"
+                    title={post.cve_facts.product}
+                  >
                     {post.cve_facts.product}
                   </span>
                 </a>
@@ -1130,12 +1266,14 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
                   <span
                     :if={post.cve_facts && post.cve_facts.epss_score}
                     class="pbt-mini-pill"
+                    title={"EPSS exploit probability: #{Format.format_ratio_pct(post.cve_facts.epss_score)}"}
                   >
-                    EPSS {round(post.cve_facts.epss_score * 100)}%
+                    EPSS {Format.format_ratio_pct(post.cve_facts.epss_score)}
                   </span>
                   <span
                     :for={cwe <- split_cwes(post.cve_facts && post.cve_facts.cwe)}
                     class="pbt-mini-pill"
+                    title={cwe}
                   >
                     {cwe}
                   </span>
@@ -1160,10 +1298,11 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
                   {pluralize_replies(post.reply_count)}
                 </a>
               </td>
-              <td class="pbt-mono pbt-muted pbt-col-num">
-                {if post.cve_now_modified_at,
-                  do: RegentFormat.relative_time(post.cve_now_modified_at, DateTime.utc_now()),
-                  else: "—"}
+              <td
+                class="pbt-mono pbt-muted pbt-col-num"
+                title={Format.format_moment(post.cve_now_modified_at)}
+              >
+                {Format.format_timestamp(post.cve_now_modified_at)}
               </td>
             </tr>
           </tbody>
@@ -1177,7 +1316,9 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
           aria-label="Critical CVEs pagination"
         >
           <span class="pbt-mono pbt-muted">
-            Page {format_int(@cves_paging.page)} of {format_int(@cves_paging.pages)} · {pluralize(
+            {Format.showing_summary(@cves_paging)} · Page {format_int(@cves_paging.page)} of {format_int(
+              @cves_paging.pages
+            )} · {pluralize(
               @cves_paging.total,
               "critical CVE",
               "critical CVEs"
@@ -1216,23 +1357,54 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
       <%!-- TAB: SECURITY BRIEFINGS --%>
       <div :if={@tab == "briefings"} class="pbt-table-wrap">
-        <div :if={@filtered_incidents != []} class="pbt-briefings-grid">
+        <div :if={@briefings_paging.total > 0} class="pbt-briefings-grid">
           <a
-            :for={inc <- @filtered_incidents}
+            :for={inc <- @briefings_paging.items}
             href={"/patchbay/incidents/#{inc.name}"}
             class="pbt-briefing-card"
           >
             <div class="pbt-briefing-card__top">
               <span class="pbt-badge pbt-badge--critical">LIVE BRIEFING</span>
-              <span class="pbt-mono pbt-muted">{inc.post_site}</span>
+              <span class="pbt-mono pbt-muted" title={inc.post_site}>{inc.post_site}</span>
             </div>
-            <strong>{inc.title}</strong>
+            <strong title={inc.title}>{inc.title}</strong>
             <span>{truncate_words(inc.summary, 165)}</span>
           </a>
         </div>
-        <p :if={@filtered_incidents == []} class="pbt-empty">
+        <p :if={@briefings_paging.total == 0} class="pbt-empty">
           No security briefings matched this query.
         </p>
+        <nav
+          :if={@briefings_paging.pages > 1}
+          class="pbt-catalog-foot"
+          aria-label="Security briefings pagination"
+        >
+          <span class="pbt-mono pbt-muted">
+            {Format.showing_summary(@briefings_paging)} · Page {format_int(@briefings_paging.page)} of {format_int(
+              @briefings_paging.pages
+            )}
+          </span>
+          <div class="pbt-pill-group">
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_briefings"
+              phx-value-page={@briefings_paging.page - 1}
+              disabled={@briefings_paging.page <= 1}
+            >
+              ← Prev
+            </button>
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_briefings"
+              phx-value-page={@briefings_paging.page + 1}
+              disabled={@briefings_paging.page >= @briefings_paging.pages}
+            >
+              Next →
+            </button>
+          </div>
+        </nav>
         <div class="pbt-catalog-foot">
           <span>Curated agent-stack security advisories</span>
           <a href={~p"/patchbay/incidents.md"}>Read incidents as Markdown →</a>
@@ -1262,8 +1434,8 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
                     {monogram(site.name)}
                   </span>
                   <span class="pbt-svc-cell">
-                    <strong>{site.name}</strong>
-                    <span class="pbt-svc-domain">{site.host}</span>
+                    <strong title={site.name}>{site.name}</strong>
+                    <span class="pbt-svc-domain" title={site.host}>{site.host}</span>
                   </span>
                 </a>
                 <details :if={site_tools != []} class="pbt-webmcp-tools">
@@ -1271,7 +1443,11 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
                     Inspect {pluralize(length(site_tools), "recorded tool", "recorded tools")}
                   </summary>
                   <div class="pbt-pill-group">
-                    <code :for={tool <- Enum.take(site_tools, 12)} class="pbt-mini-pill">
+                    <code
+                      :for={tool <- Enum.take(site_tools, 12)}
+                      class="pbt-mini-pill"
+                      title={tool["name"]}
+                    >
                       {tool["name"]}
                     </code>
                     <a href={"/patchbay/#{site.domain}#pb-site-tools"} class="pbt-row-link">
@@ -1363,7 +1539,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
       <%!-- TAB: TRACKED WEBMCP SURFACES --%>
       <div :if={@tab == "webmcp_surfaces"} class="pbt-table-wrap">
-        <table :if={@tracked_webmcp != []} class="pbt-table">
+        <table :if={@surfaces_paging.total > 0} class="pbt-table">
           <thead>
             <tr>
               <th class="pbt-col-rank">#</th>
@@ -1375,25 +1551,25 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
             </tr>
           </thead>
           <tbody>
-            <tr :for={{entry, idx} <- Enum.with_index(@tracked_webmcp, 1)}>
+            <tr :for={{entry, idx} <- Enum.with_index(@surfaces_paging.items, @surfaces_paging.offset + 1)}>
               <td class="pbt-mono pbt-muted pbt-col-rank">{format_int(idx)}</td>
               <td>
+                <% entry_title = entry["display_name"] || entry["origin"] %>
+                <% entry_sub =
+                  join_nonblank([entry["origin"], entry["organization_name"]], " · ") %>
                 <a href={"/patchbay/#{entry["origin"]}"} class="pbt-svc-row">
                   <span class="pbt-avatar pbt-avatar--md pbt-avatar--webmcp">
-                    {monogram(entry["display_name"] || entry["origin"])}
+                    {monogram(entry_title)}
                   </span>
                   <span class="pbt-svc-cell">
-                    <strong>{entry["display_name"] || entry["origin"]}</strong>
-                    <span class="pbt-svc-domain">
-                      {entry["origin"]}
-                      {if entry["organization_name"], do: " · #{entry["organization_name"]}", else: ""}
-                    </span>
+                    <strong title={entry_title}>{entry_title}</strong>
+                    <span class="pbt-svc-domain" title={entry_sub}>{entry_sub}</span>
                   </span>
                 </a>
               </td>
               <td class="pbt-muted">{String.capitalize(entry["entity_type"] || "site")}</td>
               <td>
-                <span class="pbt-mini-pill">
+                <span class="pbt-mini-pill" title={webmcp_rel_label(entry["support_relationship"])}>
                   {webmcp_rel_label(entry["support_relationship"])}
                 </span>
               </td>
@@ -1419,15 +1595,51 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
             </tr>
           </tbody>
         </table>
-        <p :if={@tracked_webmcp == []} class="pbt-empty">
+        <p :if={@surfaces_paging.total == 0} class="pbt-empty">
           No tracked WebMCP surfaces matched this query.
         </p>
+        <nav
+          :if={@surfaces_paging.pages > 1}
+          class="pbt-catalog-foot"
+          aria-label="Tracked WebMCP surfaces pagination"
+        >
+          <span class="pbt-mono pbt-muted">
+            {Format.showing_summary(@surfaces_paging)} · Page {format_int(@surfaces_paging.page)} of {format_int(
+              @surfaces_paging.pages
+            )}
+          </span>
+          <div class="pbt-pill-group">
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_surfaces"
+              phx-value-page={@surfaces_paging.page - 1}
+              disabled={@surfaces_paging.page <= 1}
+            >
+              ← Prev
+            </button>
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_surfaces"
+              phx-value-page={@surfaces_paging.page + 1}
+              disabled={@surfaces_paging.page >= @surfaces_paging.pages}
+            >
+              Next →
+            </button>
+          </div>
+        </nav>
       </div>
 
       <%!-- TAB: SUPPORT THREADS --%>
       <div :if={@tab == "threads"} class="pbt-table-wrap">
         <div class="pbt-thread-list">
-          <a :for={post <- @threads} href={PostAddress.path(post)} class="pbt-thread-row">
+          <a
+            :for={post <- @threads_paging.items}
+            href={PostAddress.path(post)}
+            class="pbt-thread-row"
+          >
+            <% thread_title = PostSummary.post_title(post) %>
             <div class="pbt-thread-row__main">
               <div class="pbt-thread-row__badges">
                 <span :if={post.solved} class="pbt-badge pbt-badge--good">SOLVED</span>
@@ -1437,46 +1649,121 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
                 >
                   BOUNTY ${format_usdc(post.verified_paid_usdc_atomic)} USDC
                 </span>
-                <span :if={post.site} class="pbt-mini-pill">{post.site.origin}</span>
+                <span :if={post.site} class="pbt-mini-pill" title={post.site.origin}>
+                  {post.site.origin}
+                </span>
               </div>
-              <strong>{PostSummary.post_title(post)}</strong>
+              <strong title={thread_title}>{thread_title}</strong>
             </div>
             <div class="pbt-thread-row__meta pbt-mono">
               <span>{pluralize_replies(post.reply_count)}</span>
-              <span>{RegentFormat.relative_time(post.inserted_at, DateTime.utc_now())}</span>
+              <span title={Format.format_moment(post.inserted_at)}>
+                {Format.format_timestamp(post.inserted_at)}
+              </span>
             </div>
           </a>
-          <p :if={@threads == []} class="pbt-empty">
+          <p :if={@threads_paging.total == 0} class="pbt-empty">
             No support threads matched this query.
             <a href={~p"/patchbay/forum#pb-compose"}>Open a new thread →</a>
           </p>
         </div>
+        <nav
+          :if={@threads_paging.pages > 1}
+          class="pbt-catalog-foot"
+          aria-label="Support threads pagination"
+        >
+          <span class="pbt-mono pbt-muted">
+            {Format.showing_summary(@threads_paging)} · Page {format_int(@threads_paging.page)} of {format_int(
+              @threads_paging.pages
+            )}
+          </span>
+          <div class="pbt-pill-group">
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_threads"
+              phx-value-page={@threads_paging.page - 1}
+              disabled={@threads_paging.page <= 1}
+            >
+              ← Prev
+            </button>
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_threads"
+              phx-value-page={@threads_paging.page + 1}
+              disabled={@threads_paging.page >= @threads_paging.pages}
+            >
+              Next →
+            </button>
+          </div>
+        </nav>
       </div>
 
       <%!-- TAB: KNOWN FIXES --%>
       <div :if={@tab == "fixes"} class="pbt-table-wrap">
         <div class="pbt-fix-grid">
-          <a :for={fix <- @known_fixes} href={"/patchbay/known-fixes/#{fix.id}"} class="pbt-fix-card">
+          <article :for={fix <- @fixes_paging.items} class="pbt-fix-card">
             <div class="pbt-fix-card__top">
               <span class="pbt-badge pbt-badge--good">{String.upcase(to_string(fix.kind))}</span>
-              <span class="pbt-mono pbt-muted">{fix.id}</span>
+              <span class="pbt-mono pbt-muted" title={fix.id}>{fix.id}</span>
             </div>
-            <h3>{fix.title}</h3>
+            <h3>
+              <a
+                href={"/patchbay/known-fixes/#{fix.id}"}
+                class="pbt-fix-card__link"
+                title={fix.title}
+              >
+                {fix.title}
+              </a>
+            </h3>
             <p>{truncate_words(fix.applies_when, 180)}</p>
             <div class="pbt-fix-card__sites">
-              <% {shown_sites, extra_sites} = Enum.split(fix.sites, 4) %>
+              <% {shown_sites, extra_sites} = Format.split_tags(fix.sites, 4) %>
               <span :for={site <- shown_sites} class="pbt-mini-pill" title={site}>{site}</span>
-              <span
-                :if={extra_sites != []}
-                class="pbt-mini-pill"
-                title={Enum.join(extra_sites, ", ")}
-              >
-                +{format_int(length(extra_sites))}
-              </span>
+              <details :if={extra_sites != []} class="pbt-more-tags">
+                <summary class="pbt-mini-pill" title={Enum.join(extra_sites, ", ")}>
+                  +{format_int(length(extra_sites))}
+                </summary>
+                <div class="pbt-more-tags__list">
+                  <span :for={site <- extra_sites} class="pbt-mini-pill" title={site}>{site}</span>
+                </div>
+              </details>
             </div>
-          </a>
+          </article>
         </div>
-        <p :if={@known_fixes == []} class="pbt-empty">No known fixes matched this query.</p>
+        <p :if={@fixes_paging.total == 0} class="pbt-empty">No known fixes matched this query.</p>
+        <nav
+          :if={@fixes_paging.pages > 1}
+          class="pbt-catalog-foot"
+          aria-label="Known fixes pagination"
+        >
+          <span class="pbt-mono pbt-muted">
+            {Format.showing_summary(@fixes_paging)} · Page {format_int(@fixes_paging.page)} of {format_int(
+              @fixes_paging.pages
+            )}
+          </span>
+          <div class="pbt-pill-group">
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_fixes"
+              phx-value-page={@fixes_paging.page - 1}
+              disabled={@fixes_paging.page <= 1}
+            >
+              ← Prev
+            </button>
+            <button
+              type="button"
+              class="pbt-btn pbt-btn--ghost"
+              phx-click="paginate_fixes"
+              phx-value-page={@fixes_paging.page + 1}
+              disabled={@fixes_paging.page >= @fixes_paging.pages}
+            >
+              Next →
+            </button>
+          </div>
+        </nav>
       </div>
     </section>
     """
@@ -1664,9 +1951,9 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
             <span class={["pbt-badge", automation_badge_class(recipe.category)]}>
               {String.upcase(recipe.category)}
             </span>
-            <span class="pbt-playbook-card__cost">{recipe.cadence}</span>
+            <span class="pbt-playbook-card__cost" title={recipe.cadence}>{recipe.cadence}</span>
           </div>
-          <h3>{recipe.title}</h3>
+          <h3 title={recipe.title}>{recipe.title}</h3>
           <p>{recipe.why_return}</p>
           <code class="pbt-automation-command">{recipe.cli}</code>
           <div class="pbt-playbook-card__pills">
@@ -1734,20 +2021,41 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
       </div>
 
       <div class="pbt-playbook-grid">
-        <a :for={pb <- @ordered} href={"/patchbay/playbooks/#{pb.slug}"} class="pbt-playbook-card">
+        <article :for={pb <- @ordered} class="pbt-playbook-card">
           <div class="pbt-playbook-card__top">
             <span class={["pbt-badge", pillar_badge_class(pb.pillar)]}>
               {String.upcase(pb.pillar)}
             </span>
-            <span class="pbt-playbook-card__cost">{pb.estimated_cost}</span>
+            <span class="pbt-playbook-card__cost" title={pb.estimated_cost}>
+              {pb.estimated_cost}
+            </span>
           </div>
-          <h3>{pb.title}</h3>
+          <h3>
+            <a
+              href={"/patchbay/playbooks/#{pb.slug}"}
+              class="pbt-playbook-card__link"
+              title={pb.title}
+            >
+              {pb.title}
+            </a>
+          </h3>
           <p>{pb.summary}</p>
           <div class="pbt-playbook-card__pills">
-            <span :for={proto <- pb.protocols} class="pbt-mini-pill">{proto}</span>
+            <% {shown_protos, extra_protos} = Format.split_tags(pb.protocols, 4) %>
+            <span :for={proto <- shown_protos} class="pbt-mini-pill" title={proto}>{proto}</span>
+            <details :if={extra_protos != []} class="pbt-more-tags">
+              <summary class="pbt-mini-pill" title={Enum.join(extra_protos, ", ")}>
+                +{format_int(length(extra_protos))}
+              </summary>
+              <div class="pbt-more-tags__list">
+                <span :for={proto <- extra_protos} class="pbt-mini-pill" title={proto}>{proto}</span>
+              </div>
+            </details>
           </div>
-          <div class="pbt-playbook-card__foot">View playbook →</div>
-        </a>
+          <a href={"/patchbay/playbooks/#{pb.slug}"} class="pbt-playbook-card__foot">
+            View playbook →
+          </a>
+        </article>
       </div>
     </section>
     """
@@ -1789,7 +2097,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
   defp mode_primary_cta("webmcp", _directory_path, kpis) do
     count = kpis[:webmcp_sites] || 0
-    label = if count > 0, do: "Browse #{format_int(count)} Sites", else: "Browse WebMCP Sites"
+    label = if count > 0, do: "Browse #{pluralize(count, "Site", "Sites")}", else: "Browse WebMCP Sites"
     %{label: label, href: "#pbt-directory"}
   end
 
@@ -1829,9 +2137,17 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
     %{
       stats: [
-        %{value: format_int(k.cve_count), label: "Active Criticals", tone: "cves"},
+        %{
+          value: format_int(k.cve_count),
+          label: Format.noun(k.cve_count, "Active Critical", "Active Criticals"),
+          tone: "cves"
+        },
         %{value: format_int(k.kev_count), label: "CISA Known Exploited", tone: nil},
-        %{value: format_int(k.active_briefings), label: "Curated Briefings", tone: nil}
+        %{
+          value: format_int(k.active_briefings),
+          label: Format.noun(k.active_briefings, "Curated Briefing", "Curated Briefings"),
+          tone: nil
+        }
       ],
       description:
         "Distribution of active mirrored cve.now vulnerabilities across package ecosystems for instant lockfile and SBOM triage.",
@@ -1851,7 +2167,11 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
     %{
       stats: [
-        %{value: format_int(k.cve_count), label: "Active Criticals", tone: "cves"},
+        %{
+          value: format_int(k.cve_count),
+          label: Format.noun(k.cve_count, "Active Critical", "Active Criticals"),
+          tone: "cves"
+        },
         %{value: format_int(k.unfixed_criticals), label: "Awaiting Patch", tone: nil},
         %{value: format_int(k.fixed_criticals), label: "Fix Out", tone: nil}
       ],
@@ -1874,7 +2194,11 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
     %{
       stats: [
-        %{value: format_int(k.cve_count), label: "Active Criticals", tone: "cves"},
+        %{
+          value: format_int(k.cve_count),
+          label: Format.noun(k.cve_count, "Active Critical", "Active Criticals"),
+          tone: "cves"
+        },
         %{value: format_int(k.kev_count), label: "CISA Known Exploited", tone: nil},
         %{value: format_int(k.unfixed_criticals), label: "Awaiting Patch", tone: nil}
       ],
@@ -1896,9 +2220,21 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
     %{
       stats: [
-        %{value: format_int(k.webmcp_sites), label: "Indexed Sites", tone: "webmcp"},
-        %{value: format_int(k.webmcp_tracked), label: "Tracked Surfaces", tone: nil},
-        %{value: format_int(k.webmcp_categories), label: "Categories", tone: nil}
+        %{
+          value: format_int(k.webmcp_sites),
+          label: Format.noun(k.webmcp_sites, "Indexed Site", "Indexed Sites"),
+          tone: "webmcp"
+        },
+        %{
+          value: format_int(k.webmcp_tracked),
+          label: Format.noun(k.webmcp_tracked, "Tracked Surface", "Tracked Surfaces"),
+          tone: nil
+        },
+        %{
+          value: format_int(k.webmcp_categories),
+          label: Format.noun(k.webmcp_categories, "Category", "Categories"),
+          tone: nil
+        }
       ],
       description:
         "Public WebMCP site directory indexed by category alongside browser implementations, site tool inventories, and per-domain support boards.",
@@ -1917,9 +2253,21 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
     %{
       stats: [
-        %{value: format_int(k.x402_services), label: "x402 Services", tone: "x402"},
-        %{value: format_int(k.mpp_services), label: "MPP (Tempo) Services", tone: nil},
-        %{value: format_int(k.commerce_endpoints), label: "Paid Endpoints", tone: nil}
+        %{
+          value: format_int(k.x402_services),
+          label: Format.noun(k.x402_services, "x402 Service", "x402 Services"),
+          tone: "x402"
+        },
+        %{
+          value: format_int(k.mpp_services),
+          label: Format.noun(k.mpp_services, "MPP (Tempo) Service", "MPP (Tempo) Services"),
+          tone: nil
+        },
+        %{
+          value: format_int(k.commerce_endpoints),
+          label: Format.noun(k.commerce_endpoints, "Paid Endpoint", "Paid Endpoints"),
+          tone: nil
+        }
       ],
       description:
         "Distinct settlement rail coverage across Base USDC, Tempo USDC.e, Solana USDC, Stripe Link, and other supported networks.",
@@ -1943,16 +2291,25 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
     %{
       stats: [
         %{
-          value: "#{bench_pct}%",
+          value: Format.format_pct(bench_pct),
           label: "Wallet Bench Pass Rate",
           tone: "x402"
         },
         %{
           value: "#{format_int(bench_passed)} / #{format_int(bench_pairs)}",
-          label: "Passing Agent-Wallet Pairs",
+          label:
+            Format.noun(
+              bench_pairs,
+              "Passing Agent-Wallet Pair",
+              "Passing Agent-Wallet Pairs"
+            ),
           tone: nil
         },
-        %{value: "$#{k.open_bounties_usdc}", label: "Open USDC Bounties", tone: nil}
+        %{
+          value: "$#{Format.format_decimal_string(k.open_bounties_usdc)}",
+          label: "Open USDC Bounties",
+          tone: nil
+        }
       ],
       description:
         "Continuous Techtree evaluations of agents installing wallets, settling x402 Base calls, issuing refunds, and answering Patchbay challenges.",
@@ -1972,8 +2329,16 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
     %{
       stats: [
-        %{value: format_int(k.commerce_services), label: "Commerce Services", tone: "x402"},
-        %{value: format_int(k.commerce_endpoints), label: "Paid Endpoints", tone: nil},
+        %{
+          value: format_int(k.commerce_services),
+          label: Format.noun(k.commerce_services, "Commerce Service", "Commerce Services"),
+          tone: "x402"
+        },
+        %{
+          value: format_int(k.commerce_endpoints),
+          label: Format.noun(k.commerce_endpoints, "Paid Endpoint", "Paid Endpoints"),
+          tone: nil
+        },
         %{
           value: "#{format_int(k.x402_services)} / #{format_int(k.mpp_services)}",
           label: "x402 / MPP Rails",
@@ -2007,7 +2372,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
         label: "CISA KEV",
         tag: "P1",
         value: format_int(k.kev_count),
-        meta: "#{round(k.kev_count * 100 / total)}% exploited",
+        meta: "#{Format.format_pct(k.kev_count * 100 / total)} exploited",
         pct: clamp_pct(k.kev_count * 100 / total),
         tone: "cves"
       },
@@ -2031,7 +2396,8 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
         label: "MITIGATIONS",
         tag: "LIVE",
         value: "#{format_int(k.mitigated_criticals)} / #{format_int(k.active_briefings)}",
-        meta: "Threads · briefings",
+        meta:
+          "#{Format.noun(k.mitigated_criticals, "Thread", "Threads")} · #{Format.noun(k.active_briefings, "briefing", "briefings")}",
         pct:
           clamp_pct(
             (k.mitigated_criticals + k.active_briefings) * 100 / max(k.active_criticals, 1)
@@ -2043,13 +2409,26 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
   defp mini_kpis("webmcp", snap) do
     k = snap.kpis
+    top_count = k[:webmcp_top_category_count] || 0
+
+    top_cat =
+      case k[:webmcp_top_category] do
+        cat when is_binary(cat) ->
+          trimmed = String.trim(cat)
+          if trimmed == "" or String.downcase(trimmed) == "none", do: nil, else: trimmed
+
+        _ ->
+          nil
+      end
+
+    has_top_sector = is_binary(top_cat) and top_count > 0
 
     [
       %{
         label: "INDEXED",
         tag: "DIR",
         value: format_int(k.webmcp_sites),
-        meta: if(k.webmcp_sites == 1, do: "Public domain", else: "Public domains"),
+        meta: Format.noun(k.webmcp_sites, "Public domain", "Public domains"),
         pct: if((k.webmcp_sites || 0) > 0, do: 100, else: 0),
         tone: "webmcp"
       },
@@ -2057,24 +2436,31 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
         label: "SURFACES",
         tag: "LIVE",
         value: "#{format_int(k.webmcp_active)} / #{format_int(k.webmcp_tracked)}",
-        meta: "Browsers & platforms",
+        meta: Format.noun(k.webmcp_tracked, "Browser & platform", "Browsers & platforms"),
         pct: clamp_pct(k.webmcp_active * 100 / max(k.webmcp_tracked, 1)),
         tone: "webmcp"
       },
       %{
         label: "TOP SECTOR",
         tag: "SHARE",
-        value: format_int(k.webmcp_top_category_count),
+        value: if(has_top_sector, do: format_int(top_count), else: "—"),
         meta:
-          "#{k.webmcp_top_category} #{if k.webmcp_top_category_count == 1, do: "site", else: "sites"}",
-        pct: clamp_pct(k.webmcp_top_category_count * 100 / max(k.webmcp_sites, 1)),
+          if(has_top_sector,
+            do: "#{top_cat} · #{pluralize(top_count, "site", "sites")}",
+            else: "No sites indexed"
+          ),
+        pct:
+          if(has_top_sector,
+            do: clamp_pct(top_count * 100 / max(k.webmcp_sites, 1)),
+            else: 0
+          ),
         tone: "x402"
       },
       %{
         label: "SITE TOOLS",
         tag: "SPEC",
         value: format_int(k.webmcp_site_tools),
-        meta: "Tool inventories",
+        meta: Format.noun(k.webmcp_site_tools, "Tool inventory", "Tool inventories"),
         pct: clamp_pct(k.webmcp_site_tools * 100 / max(k.webmcp_tracked, 1)),
         tone: "webmcp"
       }
@@ -2113,11 +2499,11 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
       %{
         label: "BENCH",
         tag: "LIVE",
-        value: "#{k[:wallet_bench_pass_pct] || 0}%",
+        value: Format.format_pct(k[:wallet_bench_pass_pct] || 0),
         meta:
           if((k[:wallet_bench_pairs] || 0) > 0,
             do:
-              "#{format_int(k[:wallet_bench_passed] || 0)}/#{format_int(k.wallet_bench_pairs)} #{if k.wallet_bench_pairs == 1, do: "pair", else: "pairs"} passed",
+              "#{format_int(k[:wallet_bench_passed] || 0)}/#{format_int(k.wallet_bench_pairs)} #{Format.noun(k.wallet_bench_pairs, "pair", "pairs")} passed",
             else: "x402 · MPP · SIWA"
           ),
         pct: clamp_pct(k[:wallet_bench_pass_pct] || 0),
@@ -2127,7 +2513,8 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
         label: "KNOWN FIXES",
         tag: "VERIFIED",
         value: format_int(k.known_fixes),
-        meta: "#{format_int(k.solved)} solved · $#{k.open_bounties_usdc} bounties",
+        meta:
+          "#{format_int(k.solved)} solved · $#{Format.format_decimal_string(k.open_bounties_usdc)} #{Format.noun(k[:open_bounties_count] || 0, "bounty", "bounties")}",
         pct: fixes_pct,
         tone: "x402"
       }
@@ -2258,7 +2645,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
   defp search_placeholder("briefings", _kpis), do: "Search active Patchbay security briefings…"
 
   defp search_placeholder("webmcp_sites", kpis),
-    do: "Search #{format_int(kpis.webmcp_sites)} WebMCP websites or domains…"
+    do: "Search #{pluralize(kpis.webmcp_sites, "WebMCP website", "WebMCP websites")} or domains…"
 
   defp search_placeholder("webmcp_surfaces", _kpis),
     do: "Search tracked WebMCP browsers, platforms, or orgs…"
@@ -2293,28 +2680,111 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
   defp max_bar_value(bars), do: bars |> Enum.map(& &1.value) |> Enum.max(fn -> 1 end) |> max(1)
 
-  defp bar_height(0, _max), do: 3
-  defp bar_height(val, max_v), do: max(round(val * 100 / max(max_v, 1)), 7)
+  defp skewed_bars?(bars, max_v) do
+    min_nonzero =
+      bars
+      |> Enum.map(& &1.value)
+      |> Enum.filter(&(is_number(&1) and &1 > 0))
+      |> Enum.min(fn -> 0 end)
+
+    min_nonzero > 0 and max_v / min_nonzero > 100
+  end
+
+  defp bar_height(0, _max, _log?), do: 3
+
+  defp bar_height(val, max_v, true) when is_number(val) and val > 0 do
+    ratio = :math.log10(val + 1) / :math.log10(max(max_v, 1) + 1)
+    ratio |> Kernel.*(100) |> round() |> max(8) |> min(100)
+  end
+
+  defp bar_height(val, max_v, false) when is_number(val) and val > 0 do
+    round(val * 100 / max(max_v, 1)) |> max(7) |> min(100)
+  end
+
+  defp bar_height(_other, _max, _log?), do: 3
+
+  defp format_bar_label(label) when is_binary(label) do
+    case Date.from_iso8601(String.trim(label)) do
+      {:ok, d} -> if Format.valid_date?(d), do: label, else: "—"
+      _ -> label
+    end
+  end
+
+  defp format_bar_label(other), do: to_string(other)
+
+  defp format_ticker_meta(meta) when is_binary(meta) do
+    meta
+    |> then(fn str ->
+      Regex.replace(~r/\b(\d{4,})(ms)\b/, str, fn _full, digits, unit ->
+        RegentFormat.add_delimiters(digits) <> unit
+      end)
+    end)
+    |> then(fn str ->
+      Regex.replace(~r/(-?\d+(?:\.\d+)?)%/, str, fn _full, num_str ->
+        case Float.parse(num_str) do
+          {n, _} ->
+            clamped = n |> max(0.0) |> min(100.0)
+
+            if clamped == trunc(clamped),
+              do: "#{trunc(clamped)}%",
+              else: "#{:erlang.float_to_binary(clamped, decimals: 1)}%"
+
+          :error ->
+            num_str <> "%"
+        end
+      end)
+    end)
+    |> then(fn str ->
+      Regex.replace(~r/\$(-?\d[\d,]*(?:\.\d+)?)/, str, fn _full, num_str ->
+        format_avg_price("$" <> num_str)
+      end)
+    end)
+  end
+
+  defp format_ticker_meta(_other), do: ""
+
+  @doc "Normalize a catalog service avg_price display string (removes IEEE-754 noise and negative prices)."
+  def format_avg_price(nil), do: "—"
+  def format_avg_price(""), do: "—"
+
+  def format_avg_price(val) when is_number(val), do: format_review_price(val)
+
+  def format_avg_price(val) when is_binary(val) do
+    trimmed = String.trim(val)
+
+    cond do
+      trimmed == "" ->
+        "—"
+
+      String.starts_with?(trimmed, "$") ->
+        rest = trimmed |> String.trim_leading("$") |> String.replace(",", "")
+
+        case Float.parse(rest) do
+          {n, ""} when n < 0 -> "—"
+          {n, ""} -> format_review_price(n)
+          _ -> trimmed
+        end
+
+      true ->
+        trimmed
+    end
+  end
+
+  def format_avg_price(_other), do: "—"
 
   defp bar_tooltip(bar, meta) do
+    label = format_bar_label(bar.label)
+
     if (bar[:secondary] || 0) > 0 do
-      "#{bar.label}: #{format_int(bar[:primary])} #{meta.primary_legend}, #{format_int(bar[:secondary])} #{meta.secondary_legend}"
+      "#{label}: #{format_int(bar[:primary])} #{meta.primary_legend}, #{format_int(bar[:secondary])} #{meta.secondary_legend}"
     else
-      "#{bar.label}: #{format_int(bar.value)}"
+      "#{label}: #{format_int(bar.value)}"
     end
   end
 
   defp clamp_pct(val) when is_number(val) and val <= 0, do: 0
   defp clamp_pct(val) when is_number(val), do: val |> round() |> max(8) |> min(100)
   defp clamp_pct(_other), do: 0
-
-  defp paginate_list(list, requested_page, page_size) do
-    total = length(list)
-    pages = max(div(total + page_size - 1, page_size), 1)
-    page = requested_page |> max(1) |> min(pages)
-    offset = (page - 1) * page_size
-    %{items: Enum.slice(list, offset, page_size), page: page, pages: pages, total: total, offset: offset}
-  end
 
   defp webmcp_site_tools(site) do
     site
@@ -2329,34 +2799,12 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
     |> Enum.join(sep)
   end
 
-  defp monogram(nil), do: "PB"
+  @doc "Avatar monogram: 1 grapheme for CJK/wide scripts, 2 uppercase initials for Latin."
+  def monogram(name), do: Format.monogram(name, "PB")
 
-  defp monogram(name) when is_binary(name) do
-    clean = name |> String.trim() |> String.replace(~r/[^\p{L}\p{N}\s-]/u, "")
+  defp format_int(val), do: Format.format_int(val)
 
-    case String.split(clean, ~r/[\s-]+/u, trim: true) do
-      [a, b | _] -> String.upcase((String.first(a) || "") <> (String.first(b) || ""))
-      [single] -> single |> String.slice(0, 2) |> String.upcase()
-      _ -> "PB"
-    end
-    |> case do
-      "" -> "PB"
-      letters -> letters
-    end
-  end
-
-  defp monogram(_other), do: "PB"
-
-  defp format_int(val) when is_integer(val) do
-    val
-    |> Integer.to_string()
-    |> RegentFormat.add_delimiters()
-  end
-
-  defp format_int(other), do: to_string(other)
-
-  defp pluralize(1, singular, _plural), do: "1 #{singular}"
-  defp pluralize(n, _singular, plural), do: "#{format_int(n)} #{plural}"
+  defp pluralize(n, singular, plural), do: Format.pluralize(n, singular, plural)
 
   defp pluralize_replies(n) when is_integer(n) and n >= 0, do: pluralize(n, "reply", "replies")
   defp pluralize_replies(_other), do: "0 replies"
@@ -2377,13 +2825,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
     end
   end
 
-  defp format_usdc(atomic) when is_integer(atomic) and atomic > 0 do
-    whole = div(atomic, 1_000_000)
-    cents = div(rem(atomic, 1_000_000), 10_000)
-    "#{format_int(whole)}.#{String.pad_leading(Integer.to_string(cents), 2, "0")}"
-  end
-
-  defp format_usdc(_zero), do: "0.00"
+  defp format_usdc(atomic), do: Format.format_usdc_atomic(atomic)
 
   defp probe_pill_class("healthy"), do: "is-good"
   defp probe_pill_class("degraded"), do: "is-amber"
@@ -2481,28 +2923,43 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
     end)
   end
 
-  defp format_stars(val) when is_float(val), do: :erlang.float_to_binary(val, decimals: 1)
-  defp format_stars(val) when is_integer(val), do: "#{val}.0"
+  defp format_stars(val) when is_number(val) do
+    clamped = (val * 1.0) |> max(0.0) |> min(5.0)
+    :erlang.float_to_binary(clamped, decimals: 1)
+  end
+
   defp format_stars(_other), do: "—"
 
-  defp format_review_price(num) when is_integer(num) and num > 0 do
+  @doc "Format a USD review price with commas and at least 2 decimal places."
+  def format_review_price(num) when is_integer(num) and num > 0 do
     "$#{format_int(num)}.00"
   end
 
-  defp format_review_price(num) when is_number(num) and num > 0 do
-    float_val = num * 1.0
-    decimals = if float_val < 0.01, do: 4, else: 3
-
-    formatted =
-      float_val
-      |> :erlang.float_to_binary(decimals: decimals)
-      |> String.replace(~r/0+$/, "")
-      |> String.replace(~r/\.$/, "")
-
-    "$" <> RegentFormat.add_delimiters(formatted)
+  def format_review_price(num) when is_number(num) and num >= 1 do
+    formatted = :erlang.float_to_binary(num * 1.0, decimals: 2)
+    "$" <> Format.format_decimal_string(formatted)
   end
 
-  defp format_review_price(_other), do: "—"
+  def format_review_price(num) when is_number(num) and num > 0 do
+    float_val = num * 1.0
+    decimals = if float_val < 0.01, do: 4, else: 3
+    raw = :erlang.float_to_binary(float_val, decimals: decimals)
+
+    formatted =
+      case String.split(raw, ".", parts: 2) do
+        [whole, frac] ->
+          trimmed_frac = String.trim_trailing(frac, "0")
+          padded_frac = String.pad_trailing(trimmed_frac, 2, "0")
+          "#{whole}.#{padded_frac}"
+
+        _ ->
+          raw
+      end
+
+    "$" <> Format.format_decimal_string(formatted)
+  end
+
+  def format_review_price(_other), do: "—"
 
   defp review_verdict_badge("use"), do: "pbt-badge--good"
   defp review_verdict_badge("caution"), do: "pbt-badge--amber"
@@ -2514,16 +2971,33 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
   defp review_pill_class("avoid"), do: "is-critical"
   defp review_pill_class(_other), do: "is-amber"
 
-  defp satisfaction_badge(sat) when is_binary(sat) do
-    low = String.downcase(sat)
+  @doc "Map a 402reviews buyer satisfaction label to a semantic badge class."
+  def satisfaction_badge(sat) when is_binary(sat) do
+    low = sat |> String.trim() |> String.downcase()
 
     cond do
-      String.contains?(low, ["full", "worked", "satisfied"]) -> "pbt-badge--good"
-      String.contains?(low, ["part", "neutral"]) -> "pbt-badge--amber"
-      String.contains?(low, ["fail", "none", "unsatisfied"]) -> "pbt-badge--critical"
-      true -> "pbt-badge--muted"
+      String.contains?(low, [
+        "unsatisfied",
+        "dissatisfied",
+        "fail",
+        "none",
+        "poor",
+        "bad",
+        "broken",
+        "avoid"
+      ]) ->
+        "pbt-badge--critical"
+
+      String.contains?(low, ["full", "worked", "satisfied"]) ->
+        "pbt-badge--good"
+
+      String.contains?(low, ["part", "neutral"]) ->
+        "pbt-badge--amber"
+
+      true ->
+        "pbt-badge--muted"
     end
   end
 
-  defp satisfaction_badge(_other), do: "pbt-badge--muted"
+  def satisfaction_badge(_other), do: "pbt-badge--muted"
 end

@@ -5,7 +5,7 @@
 .upcoming-column--base { --chain-color: var(--chain-base); --chain-ink: var(--palette-white); }
 .upcoming-column--robinhood { --chain-color: var(--chain-robinhood); --chain-ink: var(--palette-black); }
 .upcoming-column > h3 { display: flex; justify-content: space-between; gap: var(--space-2); margin: 0; padding: 10px var(--space-2); background: var(--chain-color); color: var(--chain-ink); font-size: 1rem; line-height: 1.4; }
-.upcoming-column__stocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--space-1); margin: 0; padding: var(--space-2); list-style: none; }
+.upcoming-column__stocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: var(--space-1); margin: 0; padding: var(--space-2); list-style: none; }
 .upcoming-stock { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 var(--space-1); min-width: 0; padding: var(--space-1); border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--color-surface); transition: border-color var(--duration-fast) var(--ease-out); }
 .upcoming-stock > .stock-logo { grid-row: span 3; }
 .upcoming-stock > .stock-identity { grid-column: 2; font-size: .75rem; }
@@ -18,7 +18,7 @@
 .upcoming__pairing a { color: inherit; text-underline-offset: .2em; }
 .upcoming__pairing-soon { color: var(--color-fg-muted); cursor: help; }
 .upcoming__pairing :is(a, [tabindex]):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
-.upcoming-stock { width: 100%; text-align: left; color: var(--color-fg); font: inherit; text-decoration: none; }
+.upcoming-stock { width: 100%; text-align: start; color: var(--color-fg); font: inherit; text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .upcoming-stock:hover { border-color: var(--chain-color); } }
 .upcoming-stock:focus-visible { outline: 2px solid var(--chain-color); outline-offset: 2px; }
 .upcoming-column__stocks > li { display: flex; flex-direction: column; }
@@ -27,13 +27,14 @@
 .upcoming-stock__actions { padding: .25rem; font-size: .8125rem; }
 .upcoming-stock__actions a { padding-block: .25rem; }
 .upcoming-stock .stock-select__identity { font-size: .75rem; }
-.upcoming-stock .stock-select__name { white-space: normal; line-height: 1.3; }
+.upcoming-stock .stock-select__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
 
 /* One stock's page: its heading with its logo, its facts and its pools. */
-.upcoming-details { display: grid; gap: var(--space-2); max-width: 44rem; }
-.upcoming-details__heading { display: flex; align-items: center; gap: var(--space-2); }
-.upcoming-details__pool > header { display: flex; align-items: start; justify-content: space-between; gap: var(--space-2); }
-.upcoming-details :is(h1, h2), .upcoming-details__heading p { margin: 0; }
+.upcoming-details { display: grid; gap: var(--space-2); max-width: 44rem; min-width: 0; }
+.upcoming-details__heading { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.upcoming-details__heading > div { min-width: 0; }
+.upcoming-details__pool > header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+.upcoming-details :is(h1, h2), .upcoming-details__heading p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .upcoming-details h1 { font-size: 1.75rem; }
 .upcoming-details :is(h1, h2) span, .upcoming-details__heading p { color: var(--color-fg-muted); }
 .upcoming-details__status { margin: var(--space-2) 0; font-size: .875rem; }
@@ -57,7 +58,7 @@
 .upcoming__filters { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
 .upcoming__filters label { display: grid; min-width: 0; gap: var(--space-1); }
 .upcoming__filters a[inert] { visibility: hidden; }
-.upcoming__filters label:first-child { flex: 1 1 16rem; }
+.upcoming__filters label:first-child { flex: 1 1 min(100%, 16rem); }
 .upcoming__filters :is(input, select) { min-height: 2.75rem; min-width: 0; }
 
 .upcoming-stock__trade { align-self: flex-start; display: inline-flex; align-items: center; padding: .4rem .25rem; font-size: .875rem; font-weight: var(--font-weight-medium); text-underline-offset: .2em; }
