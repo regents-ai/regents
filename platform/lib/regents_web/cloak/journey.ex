@@ -24,7 +24,7 @@ defmodule RegentsWeb.Cloak.Journey do
       earn_p1: "M388 334 C412 334, 412 301, 444 301",
       earn_p2: "M388 334 L444 334",
       earn_p3: "M388 334 C412 334, 412 369, 444 369",
-      earn_pay: "M556 334 L604 334",
+      earn_pay: "M568 334 L604 334",
       to_vault: "M132 312 L132 422",
       earn_to_vault: "M666 382 C666 406, 610 406, 560 422"
     },
@@ -43,7 +43,7 @@ defmodule RegentsWeb.Cloak.Journey do
     }
   ]
 
-  @local_models ["Qwen 3.8", "Inkling 2", "Offline Packs"]
+  @local_models ["Qwen 4", "Inkling-2-mini", "Offline Packs"]
 
   @cloud_providers [
     %{name: "NEAR AI", detail: "Intel TDX TEE"},
@@ -53,8 +53,8 @@ defmodule RegentsWeb.Cloak.Journey do
 
   @earn_peers [
     %{name: "Darkbloom", tag: "MLX"},
-    %{name: "Antseed", tag: "P2P"},
-    %{name: "SGL Node", tag: "Idle"}
+    %{name: "Antseed", tag: "Soon"},
+    %{name: "Taskmarket", tag: "Jobs"}
   ]
 
   @payment_rails ["RAILGUN", "Privacy Pools v2", "Base x402", "Tempo MPP"]
@@ -84,8 +84,9 @@ defmodule RegentsWeb.Cloak.Journey do
     >
       <:chapter index="01" title="Local AI">
         <p>
-          Run hardware-matched MLX and GGUF models offline with zero bytes leaving your computer —
-          Qwen 3.5/3.8, Inkling 2 Mini, and offline knowledge packs.
+          Run the best, recent models offline on your own hardware. Freely use AI that you own.
+          Simple downloads of recommended models for your machine, including optimized
+          Inkling-2-mini and Qwen 4.
         </p>
         <div class="ckj-links">
           <a class="go" href={if(@on_cloak_page, do: "/cloak/download", else: "/cloak")}>
@@ -96,9 +97,9 @@ defmodule RegentsWeb.Cloak.Journey do
       </:chapter>
       <:chapter index="02" title="Private Cloud">
         <p>
-          Route coding agents through CloakDoor (<code>127.0.0.1:8742</code>) with fail-closed
-          secret blocking, PII masking, and per-thread NEAR AI TEE, Venice, Boundless, Surplus,
-          or zkAPI over Tor.
+          Your chats or personal agents can now act more safely and more privately. With Cloak on,
+          you have guarantees of secret credential blocking, PII masking, and private access to AI
+          with NEAR AI, Venice, Boundless, Surplus, or zkAPI over Tor.
         </p>
         <div class="ckj-links">
           <a class="go" href="/docs/cloak/claude-code">
@@ -108,8 +109,8 @@ defmodule RegentsWeb.Cloak.Journey do
       </:chapter>
       <:chapter index="03" title="P2P Work to Earn">
         <p>
-          Put idle Apple Silicon or GPU cycles to work on Darkbloom, Antseed, and SGL Node behind
-          strict In-Use and Idle compute caps — 0% Regents cut, settled peer-to-peer in USDC.
+          Put idle Apple Silicon or GPU cycles to work on Darkbloom, Antseed (soon*), and
+          Taskmarket. The first app to combine all services into one simple UI.
         </p>
         <div class="ckj-links">
           <a class="go" href={if(@on_cloak_page, do: "/cloak/install", else: "/cloak/download")}>
@@ -124,7 +125,7 @@ defmodule RegentsWeb.Cloak.Journey do
       <:chapter index="04" title="Private Payments">
         <p>
           Shield balances and pay APIs or agents privately across RAILGUN, Privacy Pools v2, zkAPI
-          credentials, Base x402, and Tempo MPP with Touch ID and formal spend guardrails.
+          credentials. Supports Base x402 and Tempo MPP, with Touch ID and formal spend guardrails.
         </p>
         <div class="ckj-links">
           <a class="go" href="/docs/trust-boundaries">

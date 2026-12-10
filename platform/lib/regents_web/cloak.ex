@@ -21,9 +21,7 @@ defmodule RegentsWeb.Cloak do
 
   @hero_compact [
     {:text,
-     "Privacy-focused app for different modes: offline local AI. anon cloud AI. private money. put your CPU to work. Inspired by Vitalik's "},
-    {:link, "'paranoid mode'", "https://x.com/VitalikButerin/status/2111046730959433793"},
-    {:text, "."}
+     "Privacy-focused app with different modes: use it for offline local AI, private cloud AI, private agent money, or put your CPU to work."}
   ]
 
   @pill "Regents Cloak · Free macOS, Windows & Linux app · MIT open source"
@@ -94,12 +92,12 @@ defmodule RegentsWeb.Cloak do
       label: "Work",
       title: "Earn on idle compute",
       summary:
-        "Set exact In-Use and Idle compute and RAM limits for Darkbloom and Singularity Layer (SGL Node), or run local-only Taskmarket jobs behind a vault wallet and Touch ID.",
+        "Set exact In-Use and Idle compute and RAM limits for Darkbloom, Antseed (soon*), and local-only Taskmarket jobs behind a vault wallet and Touch ID.",
       start: 11.0,
       finish: 18.0,
       still: "/images/cloak/cloak-app-work.jpg",
       alt:
-        "Regents Cloak macOS Work workspace showing Darkbloom In-Use and Idle compute limits, Singularity Layer SGL Node, and Taskmarket with vault wallet and Touch ID guardrails"
+        "Regents Cloak macOS Work workspace showing Darkbloom In-Use and Idle compute limits, Antseed, and Taskmarket with vault wallet and Touch ID guardrails"
     }
   ]
   @releases_url "https://github.com/regents-ai/cloak/releases"
@@ -1011,7 +1009,7 @@ defmodule RegentsWeb.Cloak do
         external: false,
         icon: "linux",
         facts:
-          "v#{@linux_beta_release.version} Beta · Ubuntu, Debian, Fedora, Arch · x64 & ARM64 · Open-source (MIT)"
+          "v#{@linux_beta_release.version} Beta · Linux · Ubuntu, Debian, Fedora, Arch · x64 & ARM64 · Open-source (MIT)"
       },
       "ios" => %{
         os: "ios",
@@ -1335,6 +1333,8 @@ defmodule RegentsWeb.Cloak do
     - Four optional private cloud rails—Boundless, NEAR AI, Venice, and zkAPI—behind clear Allowed connections rules (`Local Mac only`, `zkAPI only`, or `Cloud allowed`), fail-closed Privacy Shield (with opt-in on-device Neural PII), and Spend Guardrails.
 
     ## #{@modes_title}
+
+    Inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793).
 
     | Mode | Where the prompt is handled | What you need |
     | --- | --- | --- |

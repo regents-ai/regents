@@ -121,7 +121,7 @@ fn crownMask(p: vec2f, cellSize: f32) -> f32 {
   let cloudEdge = exp(-abs(cloudD) * 34.0) * w1;
   col = layer(col, cCloud, cloudEdge * mix(0.11, 0.045, light), light);
 
-  // Mode 03: Concentric peer-dispatch ripple beneath Darkbloom / Antseed / SGL Node mesh.
+  // Mode 03: Concentric peer-dispatch ripple beneath Darkbloom / Antseed / Taskmarket mesh.
   let earnCenter = vec2f(0.16, 0.08);
   let earnR = length(p - earnCenter);
   let earnRing = exp(-pow((earnR - (0.11 + pulse * 0.03)) * 24.0, 2.0)) * w2;

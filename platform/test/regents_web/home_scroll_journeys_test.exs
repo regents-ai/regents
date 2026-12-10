@@ -4,7 +4,8 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
   import Plug.Conn
   import Plug.Test
 
-  alias RegentsWeb.Endpoint
+  alias RegentsWeb.{Cloak, Docs, Endpoint}
+  alias RegentsWeb.Docs.Pages
 
   setup_all do
     {:ok, _} = Application.ensure_all_started(:phoenix)
@@ -73,6 +74,35 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
 
     assert cloak_titles == ["Local AI", "Private Cloud", "P2P Work to Earn", "Private Payments"]
 
+    peer_names =
+      cloak
+      |> Floki.find(".ckj-peer__name")
+      |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
+
+    assert peer_names == ["Darkbloom", "Antseed", "Taskmarket"]
+    refute Floki.text(cloak) =~ "SGL"
+
+    ref_docs_md = Docs.markdown(Pages.page("/docs/cloak/reference"))
+
+    assert ref_docs_md =~
+             "Inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793)"
+
+    assert Cloak.markdown() =~
+             "Inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793)"
+
+    cloak_text = Floki.text(cloak)
+    assert cloak_text =~ "Run the best, recent models offline on your own hardware."
+    assert cloak_text =~ "Inkling-2-mini and Qwen 4."
+
+    assert cloak_text =~
+             "Your chats or personal agents can now act more safely and more privately."
+
+    assert cloak_text =~ "Darkbloom, Antseed (soon*), and"
+    assert cloak_text =~ "Taskmarket. The first app to combine all services into one simple UI."
+
+    assert cloak_text =~
+             "Supports Base x402 and Tempo MPP, with Touch ID and formal spend guardrails."
+
     # Techtree section: exact 6-step scroll journey copied from /techtree
     techtree = Floki.find(doc, "section#home-techtree")
     assert Floki.attribute(techtree, "phx-hook") == ["TechtreeJourney"]
@@ -110,16 +140,34 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     refute html =~ "Regents Cloak · Free macOS, Windows &amp; Linux app · MIT open source"
 
     assert html =~
-             "Privacy-focused app for different modes: offline local AI. anon cloud AI. private money. put your CPU to work."
+             "Privacy-focused app with different modes: use it for offline local AI, private cloud AI, private agent money, or put your CPU to work."
+
+    hero_subtitle_text = doc |> Floki.find(".cloak-hero__subtitle") |> Floki.text()
+    refute hero_subtitle_text =~ "paranoid mode"
+
+    modes_section = Floki.find(doc, "section#modes")
+    assert Floki.text(modes_section) =~ "Inspired by Vitalik's"
+    assert Floki.text(modes_section) =~ "'paranoid mode'"
+
+    assert Floki.attribute(
+             Floki.find(modes_section, ".cloak-section__head a[href*='VitalikButerin']"),
+             "href"
+           ) == ["https://x.com/VitalikButerin/status/2111046730959433793"]
 
     assert Floki.find(doc, "header.bar .btn--primary") == []
 
-    platform_badges =
-      doc
-      |> Floki.find("#cloak-hero-platforms [data-os-badge]")
-      |> Floki.attribute("data-os-badge")
+    platform_buttons = Floki.find(doc, "#cloak-hero-platforms button[data-os-badge]")
+    assert Floki.find(doc, "#cloak-hero-platforms a") == []
 
-    assert platform_badges == ["mac", "windows", "linux", "ios", "android"]
+    assert Floki.attribute(platform_buttons, "data-os-badge") == [
+             "mac",
+             "windows",
+             "linux",
+             "ios",
+             "android"
+           ]
+
+    assert Enum.all?(platform_buttons, &(Floki.attribute(&1, "title") == []))
 
     {hero_end_pos, _} = :binary.match(html, "</header>")
     {journey_pos, _} = :binary.match(html, ~s(id="cloak-journey"))
@@ -142,6 +190,22 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
       |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
 
     assert cloak_titles == ["Local AI", "Private Cloud", "P2P Work to Earn", "Private Payments"]
+
+    peer_names =
+      cloak
+      |> Floki.find(".ckj-peer__name")
+      |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
+
+    assert peer_names == ["Darkbloom", "Antseed", "Taskmarket"]
+    refute Floki.text(cloak) =~ "SGL"
+
+    ref_docs_md = Docs.markdown(Pages.page("/docs/cloak/reference"))
+
+    assert ref_docs_md =~
+             "Inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793)"
+
+    assert Cloak.markdown() =~
+             "Inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793)"
 
     chapter_one_hrefs =
       cloak

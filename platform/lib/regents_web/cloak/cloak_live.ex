@@ -66,65 +66,64 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-hero__row">
           <div class="cloak-hero__copy">
             <p class="cloak-hero__subtitle"><.inline_parts parts={Cloak.hero_compact()} /></p>
-            <nav
+            <div
               id="cloak-hero-platforms"
               class="cloak-hero__platforms"
+              role="group"
               aria-label="Supported platforms"
             >
-              <.link
+              <button
+                type="button"
                 class="cloak-hero__platform"
-                navigate={~p"/cloak/download/mac"}
                 data-os-badge="mac"
                 data-active={to_string(@download_cta.os == "mac")}
+                aria-pressed={to_string(@download_cta.os == "mac")}
                 aria-label="macOS"
-                title="macOS"
               >
                 <.apple_mark />
-              </.link>
-              <a
+              </button>
+              <button
+                type="button"
                 class="cloak-hero__platform"
-                href={Cloak.windows_beta_release().exe_url}
-                rel="noopener noreferrer"
                 data-os-badge="windows"
                 data-active={to_string(@download_cta.os == "windows")}
+                aria-pressed={to_string(@download_cta.os == "windows")}
                 aria-label="Windows"
-                title="Windows"
               >
                 <.windows_mark />
-              </a>
-              <.link
+              </button>
+              <button
+                type="button"
                 class="cloak-hero__platform"
-                navigate={~p"/cloak/download"}
                 data-os-badge="linux"
                 data-active={to_string(@download_cta.os == "linux")}
+                aria-pressed={to_string(@download_cta.os == "linux")}
                 aria-label="Linux"
-                title="Linux"
               >
                 <.linux_mark />
-              </.link>
-              <.link
+              </button>
+              <button
+                type="button"
                 class="cloak-hero__platform"
-                navigate={~p"/ios"}
                 data-os-badge="ios"
                 data-active={to_string(@download_cta.os == "ios")}
+                aria-pressed={to_string(@download_cta.os == "ios")}
                 aria-label="iPhone"
-                title="iPhone"
               >
                 <.iphone_mark />
-              </.link>
-              <a
+              </button>
+              <button
+                type="button"
                 class="cloak-hero__platform"
-                href={Cloak.android_beta_release().apk_url}
-                rel="noopener noreferrer"
                 data-os-badge="android"
                 data-active={to_string(@download_cta.os == "android")}
+                aria-pressed={to_string(@download_cta.os == "android")}
                 aria-label="Android"
-                title="Android"
               >
                 <.android_mark />
-              </a>
-            </nav>
-            <p id="cloak-hero-facts" class="cloak-hero__facts">{@facts}</p>
+              </button>
+            </div>
+            <p id="cloak-hero-facts" class="cloak-hero__facts" aria-live="polite">{@facts}</p>
           </div>
           <div
             id="cloak-hero-actions"
@@ -356,7 +355,11 @@ defmodule RegentsWeb.Cloak.CloakLive do
             Free and open source across macOS, Windows, and Linux — paired with
             <.link navigate={~p"/ios"}>Regents Mobile on iPhone</.link>
             for Face ID approvals,
-            Base USDC, and pocket control.
+            Base USDC, and pocket control. Inspired by Vitalik's <a
+              href="https://x.com/VitalikButerin/status/2111046730959433793"
+              target="_blank"
+              rel="noopener noreferrer"
+            >'paranoid mode'</a>.
           </p>
         </div>
 

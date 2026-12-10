@@ -120,7 +120,7 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
     showScreen(2, c2.start + l * 0.08, c2)
   }
 
-  // 03. P2P Work to Earn: Idle Cap governor opens metered GPU cycles to Darkbloom, Antseed, and SGL Node with P2P USDC gauge.
+  // 03. P2P Work to Earn: Idle Cap governor opens metered GPU cycles to Darkbloom, Antseed, and Taskmarket with P2P USDC gauge.
   {
     const c3 = chapter(3)
     const l = c3.length

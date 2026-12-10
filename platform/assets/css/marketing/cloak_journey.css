@@ -480,17 +480,19 @@
 
   .ckj-peer {
     inset-inline-start: 444px;
-    inline-size: 112px;
+    inline-size: 124px;
     block-size: 26px;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 6px;
     padding-inline: 9px;
     box-sizing: border-box;
     border: 1px solid color-mix(in srgb, var(--ckj-tone) 40%, transparent);
     border-radius: var(--radius-sm);
     background: var(--journey-panel);
     font-size: 11.5px;
+    white-space: nowrap;
     opacity: 0;
   }
   .ckj:not([data-scrub]) .ckj-peer { opacity: calc(var(--ckj-s3) * (1 - 0.72 * var(--ckj-s4))); }

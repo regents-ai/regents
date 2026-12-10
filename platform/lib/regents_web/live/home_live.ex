@@ -72,10 +72,10 @@ defmodule RegentsWeb.HomeLive do
 
     Four private modes in one open-source desktop app:
 
-    1. **Local AI** — Run hardware-matched MLX and GGUF models offline with zero bytes leaving your computer.
-    2. **Private Cloud** — Route coding agents through CloakDoor (`127.0.0.1:8742`) with fail-closed secret blocking, PII masking, and NEAR AI TEE, Venice, Boundless, Surplus, or zkAPI over Tor.
-    3. **P2P Work to Earn** — Put idle compute to work on Darkbloom, Antseed, and SGL Node behind strict In-Use and Idle caps with 0% Regents cut in P2P USDC.
-    4. **Private Payments** — Shield balances and pay APIs or agents privately across RAILGUN, Privacy Pools v2, zkAPI credentials, Base x402, and Tempo MPP with Touch ID guardrails.
+    1. **Local AI** — Run the best, recent models offline on your own hardware. Freely use AI that you own. Simple downloads of recommended models for your machine, including optimized Inkling-2-mini and Qwen 4.
+    2. **Private Cloud** — Your chats or personal agents can now act more safely and more privately. With Cloak on, you have guarantees of secret credential blocking, PII masking, and private access to AI with NEAR AI, Venice, Boundless, Surplus, or zkAPI over Tor.
+    3. **P2P Work to Earn** — Put idle Apple Silicon or GPU cycles to work on Darkbloom, Antseed (soon*), and Taskmarket. The first app to combine all services into one simple UI.
+    4. **Private Payments** — Shield balances and pay APIs or agents privately across RAILGUN, Privacy Pools v2, zkAPI credentials. Supports Base x402 and Tempo MPP, with Touch ID and formal spend guardrails.
 
     [Try Cloak](#{PublicDocuments.url("/cloak")})
 

@@ -42,66 +42,174 @@ function detectBrowserOs(): OsKey {
 
 type CloakOsDownloadHook = Hook & {
   el: HTMLElement
+  selectedOs?: OsKey
+  cleanup?: () => void
 }
 
-function applyOsDownload(el: HTMLElement) {
+const boundOsDownloads = new WeakMap<HTMLElement, {cleanup: () => void; getSelected: () => OsKey}>()
+
+function isOsKey(value: string | undefined): value is OsKey {
+  return (
+    value === "mac" ||
+    value === "windows" ||
+    value === "linux" ||
+    value === "ios" ||
+    value === "android"
+  )
+}
+
+function mountOsDownload(el: HTMLElement, initialSelected?: OsKey): {
+  cleanup: () => void
+  getSelected: () => OsKey
+} {
+  const existing = boundOsDownloads.get(el)
+  if (existing) return existing
+
   const raw = el.dataset.osTargets
-  if (!raw) return
+  if (!raw) return {cleanup: () => {}, getSelected: () => "mac"}
   let targets: Record<string, OsTarget>
   try {
     targets = JSON.parse(raw) as Record<string, OsTarget>
   } catch {
-    return
+    return {cleanup: () => {}, getSelected: () => "mac"}
   }
 
-  const detected = detectBrowserOs()
-  const target = targets[detected] ?? targets.mac
-  if (!target) return
+  let selectedOs: OsKey =
+    initialSelected ?? (isOsKey(el.dataset.osSelected) ? el.dataset.osSelected : detectBrowserOs())
+  if (!targets[selectedOs]) selectedOs = "mac"
+  el.dataset.osSelected = selectedOs
 
-  const cta = el.querySelector<HTMLAnchorElement>("[data-os-cta]")
-  const labelEl = el.querySelector<HTMLElement>("[data-os-label]")
-  if (cta && labelEl) {
-    cta.href = target.href
-    if (target.external) {
-      cta.rel = "noopener noreferrer"
-    } else {
-      cta.removeAttribute("rel")
+  const platformsEl = document.getElementById("cloak-hero-platforms")
+  const badges = platformsEl
+    ? Array.from(platformsEl.querySelectorAll<HTMLElement>("[data-os-badge]"))
+    : []
+
+  const applyView = (os: OsKey, updateCta: boolean) => {
+    const target = targets[os] ?? targets.mac
+    if (!target) return
+
+    if (updateCta) {
+      const cta = el.querySelector<HTMLAnchorElement>("[data-os-cta]")
+      const labelEl = el.querySelector<HTMLElement>("[data-os-label]")
+      if (cta && labelEl) {
+        cta.href = target.href
+        if (target.external) {
+          cta.rel = "noopener noreferrer"
+        } else {
+          cta.removeAttribute("rel")
+        }
+        labelEl.textContent = target.label
+
+        el.querySelectorAll<HTMLElement>("[data-os-icon]").forEach((iconEl) => {
+          iconEl.hidden = iconEl.dataset.osIcon !== target.icon
+        })
+      }
     }
-    labelEl.textContent = target.label
 
-    el.querySelectorAll<HTMLElement>("[data-os-icon]").forEach((iconEl) => {
-      iconEl.hidden = iconEl.dataset.osIcon !== target.icon
+    const factsEl = document.getElementById("cloak-hero-facts")
+    if (factsEl && target.facts) {
+      factsEl.textContent = target.facts
+    }
+
+    for (const badgeEl of badges) {
+      const badgeOs = badgeEl.dataset.osBadge
+      badgeEl.dataset.active = badgeOs === target.os ? "true" : "false"
+      badgeEl.setAttribute("aria-pressed", badgeOs === selectedOs ? "true" : "false")
+    }
+  }
+
+  applyView(selectedOs, true)
+
+  const cleanups: Array<() => void> = []
+  const listen = <T extends EventTarget>(
+    target: T,
+    type: string,
+    handler: EventListenerOrEventListenerObject,
+  ) => {
+    target.addEventListener(type, handler)
+    cleanups.push(() => target.removeEventListener(type, handler))
+  }
+
+  for (const badgeEl of badges) {
+    const badgeOs = badgeEl.dataset.osBadge
+    if (!isOsKey(badgeOs)) continue
+
+    listen(badgeEl, "mouseenter", () => {
+      applyView(badgeOs, false)
+    })
+
+    listen(badgeEl, "focus", () => {
+      applyView(badgeOs, false)
+    })
+
+    listen(badgeEl, "click", (event) => {
+      event.preventDefault()
+      selectedOs = badgeOs
+      el.dataset.osSelected = selectedOs
+      applyView(selectedOs, true)
     })
   }
 
-  const factsEl = document.getElementById("cloak-hero-facts")
-  if (factsEl && target.facts) {
-    factsEl.textContent = target.facts
+  if (platformsEl) {
+    listen(platformsEl, "mouseleave", () => {
+      applyView(selectedOs, false)
+    })
+
+    listen(platformsEl, "focusout", (event) => {
+      const next = (event as FocusEvent).relatedTarget as Node | null
+      if (!next || !platformsEl.contains(next)) {
+        applyView(selectedOs, false)
+      }
+    })
   }
 
-  document.querySelectorAll<HTMLElement>("[data-os-badge]").forEach((badgeEl) => {
-    badgeEl.dataset.active = badgeEl.dataset.osBadge === target.os ? "true" : "false"
-  })
+  const binding = {
+    getSelected: () => selectedOs,
+    cleanup: () => {
+      for (const dispose of cleanups) dispose()
+      boundOsDownloads.delete(el)
+    },
+  }
+
+  boundOsDownloads.set(el, binding)
+  return binding
 }
 
 /**
- * Matches the `/cloak` primary Download button, platform badge highlight,
- * and build facts line to the visitor's browser OS profile while keeping
- * macOS as the SSR fallback.
+ * Matches the `/cloak` primary Download button, platform icon highlight,
+ * and build facts line to the visitor's browser OS profile (with macOS SSR
+ * fallback), and lets visitors hover or click any OS icon to preview or
+ * select its build facts without navigating away.
  */
 export const CloakOsDownload: Hook = {
   mounted(this: CloakOsDownloadHook) {
-    applyOsDownload(this.el)
+    const binding = mountOsDownload(this.el)
+    this.selectedOs = binding.getSelected()
+    this.cleanup = () => {
+      this.selectedOs = binding.getSelected()
+      binding.cleanup()
+    }
   },
   updated(this: CloakOsDownloadHook) {
-    applyOsDownload(this.el)
+    this.cleanup?.()
+    const binding = mountOsDownload(this.el, this.selectedOs)
+    this.selectedOs = binding.getSelected()
+    this.cleanup = () => {
+      this.selectedOs = binding.getSelected()
+      binding.cleanup()
+    }
+  },
+  destroyed(this: CloakOsDownloadHook) {
+    this.cleanup?.()
+    this.cleanup = undefined
+    this.selectedOs = undefined
   },
 }
 
 export function installCloakOsDownload() {
   const run = () => {
     const el = document.getElementById("cloak-hero-actions")
-    if (el) applyOsDownload(el)
+    if (el) mountOsDownload(el)
   }
   run()
   window.addEventListener("phx:page-loading-stop", run)

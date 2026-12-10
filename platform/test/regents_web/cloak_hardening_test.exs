@@ -371,7 +371,8 @@ defmodule RegentsWeb.CloakHardeningTest do
 
       for required <- [
             "Your computer can be your AI.",
-            "Privacy-focused app for different modes: offline local AI. anon cloud AI. private money. put your CPU to work.",
+            "Privacy-focused app with different modes: use it for offline local AI, private cloud AI, private agent money, or put your CPU to work.",
+            "Inspired by Vitalik",
             "Grok Build",
             "Qwen 3.8 Flash Next",
             "Darkbloom Earn",
@@ -429,6 +430,11 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(claude_code_md, "400 secret_blocked")
       assert String.contains?(claude_code_md, "CloudRequestInspectorSheet")
       assert String.contains?(ref_md, "Direct Cloud AI vs. With Cloak")
+
+      assert String.contains?(
+               ref_md,
+               "Inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793)"
+             )
 
       llms_conn =
         conn(:get, "/llms.txt")
