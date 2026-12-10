@@ -12,8 +12,9 @@ defmodule RegentsWeb.Components.AppSidebar do
     /autolaunch/upcoming /autolaunch/regent /autolaunch/docs /autolaunch/agents
     /autolaunch/how-it-works)
   @techtree_paths ~w(/techtree/app /techtree/results /techtree/wallet-bench /techtree/train
-    /techtree/climbs /techtree/account/orders /techtree/account/projects /techtree/docs
-    /techtree/agents /techtree/services /techtree/formal /techtree/examples /techtree/watchdog)
+    /techtree/climbs /techtree/account/orders /techtree/account/projects /techtree/track
+    /techtree/procedures /techtree/docs /techtree/agents /techtree/services /techtree/formal
+    /techtree/examples /techtree/watchdog)
   @keyfleet_paths ~w(/keyfleet/app /keyfleet/activate /keyfleet/personal /keyfleet/leader /keyfleet/influencer /keyfleet/trading
     /keyfleet/automations /keyfleet/skills /keyfleet/classic /keyfleet/syndicate
     /keyfleet/cascade /keyfleet/accelerant /keyfleet/fleets /keyfleet/docs /keyfleet/agents)
@@ -225,11 +226,21 @@ defmodule RegentsWeb.Components.AppSidebar do
   attr(:current, :boolean, default: false)
 
   defp product_group(assigns) do
+    items =
+      Enum.map(assigns.links, fn {label, href} ->
+        sections = submenu_sections(assigns.product, href)
+        children = Enum.flat_map(sections, & &1.links)
+        %{label: label, href: href, sections: sections, children: children}
+      end)
+
+    {selected_parent, selected_child} =
+      resolve_selection(items, assigns.path, assigns.section_path)
+
     assigns =
-      assign(
-        assigns,
-        :selected,
-        assigns.section_path || current_link(assigns.links, assigns.path)
+      assign(assigns,
+        items: items,
+        selected_parent: selected_parent,
+        selected_child: selected_child
       )
 
     ~H"""
@@ -245,10 +256,59 @@ defmodule RegentsWeb.Components.AppSidebar do
         <Regent.Icons.icon name="chevron-down" class="workspace-product__chevron" />
       </summary>
       <ul class="workspace-product__links">
-        <li :for={{label, href} <- @links}>
-          <a href={href} aria-current={if(href == @selected, do: current_state(href, @path))}>
-            {label}
-          </a>
+        <li
+          :for={{item, idx} <- Enum.with_index(@items)}
+          class={["workspace-nav-item", item.sections != [] && "workspace-nav-item--has-flyout"]}
+          data-flyout-item={item.sections != []}
+          data-flyout-active={item.href == @selected_parent && item.sections != []}
+        >
+          <% flyout_id = "workspace-flyout-#{@product}-#{idx}" %>
+          <% parent_current =
+            parent_aria_current(item, @selected_parent, @selected_child, @path) %>
+          <div class="workspace-nav-row">
+            <a
+              href={item.href}
+              class="workspace-nav-link"
+              aria-current={parent_current}
+            >
+              <span>{item.label}</span>
+            </a>
+            <button
+              :if={item.sections != []}
+              type="button"
+              class="workspace-flyout-toggle"
+              aria-expanded="false"
+              aria-controls={flyout_id}
+              aria-label={"#{item.label} sub-items"}
+              data-flyout-toggle
+            >
+              <Regent.Icons.icon name="chevron-right" class="workspace-flyout-toggle__icon" />
+            </button>
+          </div>
+          <div
+            :if={item.sections != []}
+            id={flyout_id}
+            class="workspace-flyout"
+            data-flyout-panel
+            role="group"
+            aria-label={item.label}
+          >
+            <div :for={section <- item.sections} class="workspace-flyout__section">
+              <p :if={section.title} class="workspace-flyout__heading">{section.title}</p>
+              <ul class="workspace-flyout__list">
+                <li :for={{child_label, child_href} <- section.links}>
+                  <a
+                    href={child_href}
+                    aria-current={
+                      if(child_href == @selected_child, do: current_state(child_href, @path))
+                    }
+                  >
+                    {child_label}
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </div>
         </li>
       </ul>
     </details>
@@ -276,11 +336,9 @@ defmodule RegentsWeb.Components.AppSidebar do
       {"techtree", "Techtree", "flask-conical",
        [
          {"Overview", "/techtree/app"},
+         {"Uplift", "/techtree/services/skills"},
          {"Results", "/techtree/results"},
          {"Orders", "/techtree/account/orders"},
-         {"Projects", "/techtree/account/projects"},
-         {"Watchdog", "/techtree/watchdog"},
-         {"Wallet Bench", "/techtree/wallet-bench"},
          {"Docs", "/docs/techtree"}
        ]},
       {"keyfleet", "Keyfleet", "key-round",
@@ -324,6 +382,83 @@ defmodule RegentsWeb.Components.AppSidebar do
     ]
   end
 
+  @doc "Second-order hover submenu sections for consolidated product navigation rows."
+  def submenu_sections("techtree", "/techtree/services/skills") do
+    [
+      %{
+        title: "Uplift lanes",
+        links: [
+          {"Skills", "/techtree/services/skills"},
+          {"Evals", "/techtree/services/evals"},
+          {"Environments", "/techtree/services/environments"},
+          {"Models", "/techtree/services/models"},
+          {"Forecasting", "/techtree/services/forecasting"}
+        ]
+      },
+      %{
+        title: "Verification & security",
+        links: [
+          {"Security", "/techtree/services/security"},
+          {"Watchdog", "/techtree/watchdog"},
+          {"Swarm Verify", "/techtree/services/swarm-verify"},
+          {"Formal", "/techtree/formal"}
+        ]
+      }
+    ]
+  end
+
+  def submenu_sections("techtree", "/techtree/results") do
+    [
+      %{
+        title: nil,
+        links: [
+          {"Wallet Bench", "/techtree/wallet-bench"},
+          {"Procedures Paper", "/techtree/procedures"}
+        ]
+      }
+    ]
+  end
+
+  def submenu_sections("techtree", "/techtree/account/orders") do
+    [
+      %{
+        title: nil,
+        links: [
+          {"Projects", "/techtree/account/projects"}
+        ]
+      }
+    ]
+  end
+
+  def submenu_sections("techtree", "/docs/techtree") do
+    [
+      %{
+        title: nil,
+        links: [
+          {"Agent Guide", "/techtree/agents"},
+          {"Run Locally", "/techtree/docs/run-locally"}
+        ]
+      }
+    ]
+  end
+
+  def submenu_sections(_product, _href), do: []
+
+  @doc "Flattened product + submenu links so workspace search indexes second-order destinations."
+  def searchable_links do
+    for {product, name, _icon, links} <- groups() do
+      sub_links =
+        for {_label, href} <- links,
+            section <- submenu_sections(product, href),
+            link <- section.links do
+          link
+        end
+
+      all_links = Enum.uniq_by(links ++ sub_links, &elem(&1, 1))
+      {product, name, all_links}
+    end
+  end
+
   @doc "The product that should get a boost in workspace search."
   def search_product("/docs/" <> _ = path, fallback) do
     case RegentsWeb.Docs.Pages.page(path) do
@@ -357,18 +492,73 @@ defmodule RegentsWeb.Components.AppSidebar do
   end
 
   defp with_extra_links("techtree", links, extra) do
+    existing = MapSet.new(links, &elem(&1, 1))
+    extra = Enum.reject(extra, fn {_label, href} -> MapSet.member?(existing, href) end)
     {docs, pages} = Enum.split_with(links, fn {_label, href} -> href == "/docs/techtree" end)
     pages ++ extra ++ docs
   end
 
   defp with_extra_links(_product, links, extra), do: links ++ extra
 
-  defp current_link(links, path) do
-    links
+  defp resolve_selection(_items, _path, section_path) when is_binary(section_path) do
+    {section_path, section_path}
+  end
+
+  defp resolve_selection(items, path, nil) do
+    inferred_parent = inferred_section_path(path)
+
+    candidates =
+      Enum.flat_map(items, fn item ->
+        parent_match =
+          if under?(path, item.href),
+            do: [{byte_size(item.href), item.href, matching_child_href(item, path)}],
+            else: []
+
+        child_matches =
+          for {_child_label, child_href} <- item.children, under?(path, child_href) do
+            {byte_size(child_href) + 1, item.href, child_href}
+          end
+
+        parent_match ++ child_matches
+      end)
+
+    case Enum.max_by(candidates, &elem(&1, 0), fn -> nil end) do
+      {_len, parent_href, child_href} ->
+        {parent_href, child_href}
+
+      nil when is_binary(inferred_parent) ->
+        {inferred_parent, nil}
+
+      nil ->
+        {nil, nil}
+    end
+  end
+
+  defp matching_child_href(item, path) do
+    item.children
     |> Enum.map(&elem(&1, 1))
     |> Enum.filter(&under?(path, &1))
     |> Enum.max_by(&byte_size/1, fn -> nil end)
   end
+
+  defp parent_aria_current(item, selected_parent, selected_child, path) do
+    cond do
+      item.href != selected_parent ->
+        nil
+
+      selected_child != nil and selected_child != item.href ->
+        "location"
+
+      true ->
+        current_state(item.href, path)
+    end
+  end
+
+  defp inferred_section_path("/techtree/track" <> _), do: "/techtree/account/orders"
+  defp inferred_section_path("/techtree/train" <> _), do: "/techtree/results"
+  defp inferred_section_path("/techtree/climbs" <> _), do: "/techtree/results"
+  defp inferred_section_path("/techtree/services" <> _), do: "/techtree/services/skills"
+  defp inferred_section_path(_), do: nil
 
   defp current_state(href, path) do
     if URI.parse(href).path == path, do: "page", else: "location"

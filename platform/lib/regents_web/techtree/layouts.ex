@@ -21,14 +21,7 @@ defmodule RegentsWeb.Techtree.Layouts do
   The skip link, shared navigation and Techtree page.
   """
   def app(assigns) do
-    service_links =
-      for column <- SiteMenu.services(), page <- column.pages, do: {page.name, page.href}
-
-    assigns =
-      Map.merge(assigns, %{
-        service_links: service_links,
-        guide_navigation: guide_navigation(assigns.current_path)
-      })
+    assigns = assign(assigns, :guide_navigation, guide_navigation(assigns.current_path))
 
     ~H"""
     <a class="skip-link" href="#main-content">
@@ -38,7 +31,6 @@ defmodule RegentsWeb.Techtree.Layouts do
       product="techtree"
       account_control={@account_control}
       current_path={@current_path}
-      sidebar_links={@service_links}
       sidebar_section={
         if String.starts_with?(@current_path, "/techtree/train/"), do: "/techtree/results"
       }

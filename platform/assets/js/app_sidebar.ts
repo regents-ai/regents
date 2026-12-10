@@ -69,6 +69,161 @@ function mountSidebar(bar: HTMLElement): {cleanup: () => void; sync: () => void}
   let mobileOpen = false
   let userToggled = false
 
+  let activeFlyout: HTMLElement | null = null
+  let closeTimer: number | undefined
+
+  const clearCloseTimer = () => {
+    if (closeTimer !== undefined) {
+      window.clearTimeout(closeTimer)
+      closeTimer = undefined
+    }
+  }
+
+  const positionFlyout = (item: HTMLElement) => {
+    const panel = item.querySelector<HTMLElement>("[data-flyout-panel]")
+    if (!panel || phone.matches) return
+    const itemRect = item.getBoundingClientRect()
+    const navRect = nav.getBoundingClientRect()
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight
+    const left = Math.round(navRect.right + 4)
+
+    panel.style.setProperty("--flyout-left", `${left}px`)
+    panel.style.setProperty("--flyout-top", `${Math.max(8, Math.round(itemRect.top - 6))}px`)
+
+    // Clamp bottom edge inside viewport once laid out.
+    const panelRect = panel.getBoundingClientRect()
+    if (panelRect.height > 0 && panelRect.bottom > viewportHeight - 8) {
+      const clampedTop = Math.max(8, Math.round(viewportHeight - panelRect.height - 8))
+      panel.style.setProperty("--flyout-top", `${clampedTop}px`)
+    }
+  }
+
+  const closeFlyout = (item?: HTMLElement | null) => {
+    const target = item ?? activeFlyout
+    if (!target) return
+    target.dataset.flyoutOpen = "false"
+    target.querySelector<HTMLButtonElement>("[data-flyout-toggle]")?.setAttribute("aria-expanded", "false")
+    if (target === activeFlyout) activeFlyout = null
+  }
+
+  const openFlyout = (item: HTMLElement) => {
+    if (!phone.matches && collapsed) return
+    clearCloseTimer()
+    if (activeFlyout && activeFlyout !== item) closeFlyout(activeFlyout)
+    item.dataset.flyoutOpen = "true"
+    item.querySelector<HTMLButtonElement>("[data-flyout-toggle]")?.setAttribute("aria-expanded", "true")
+    activeFlyout = item
+    positionFlyout(item)
+  }
+
+  const scheduleCloseFlyout = (item: HTMLElement) => {
+    clearCloseTimer()
+    closeTimer = window.setTimeout(() => {
+      if (activeFlyout === item) closeFlyout(item)
+    }, 120)
+  }
+
+  const syncMobileActiveFlyouts = () => {
+    nav.querySelectorAll<HTMLElement>("[data-flyout-item]").forEach((item) => {
+      if (phone.matches) {
+        const shouldOpen = item.hasAttribute("data-flyout-active")
+        item.dataset.flyoutOpen = String(shouldOpen)
+        item.querySelector<HTMLButtonElement>("[data-flyout-toggle]")?.setAttribute("aria-expanded", String(shouldOpen))
+      } else {
+        item.dataset.flyoutOpen = "false"
+        item.querySelector<HTMLButtonElement>("[data-flyout-toggle]")?.setAttribute("aria-expanded", "false")
+      }
+    })
+    activeFlyout = null
+  }
+
+  const finePointer = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches
+
+  const flyoutItemFor = (node: EventTarget | null): HTMLElement | null =>
+    node instanceof Element ? node.closest<HTMLElement>("[data-flyout-item]") : null
+
+  nav.addEventListener("pointerover", (event) => {
+    if (phone.matches || collapsed || !finePointer()) return
+    const item = flyoutItemFor(event.target)
+    if (item) {
+      openFlyout(item)
+    } else if (activeFlyout) {
+      scheduleCloseFlyout(activeFlyout)
+    }
+  }, options)
+
+  nav.addEventListener("pointerout", (event) => {
+    if (phone.matches || !finePointer()) return
+    const fromItem = flyoutItemFor(event.target)
+    if (!fromItem) return
+    const toItem = flyoutItemFor(event.relatedTarget)
+    if (toItem !== fromItem) {
+      scheduleCloseFlyout(fromItem)
+    }
+  }, options)
+
+  nav.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return
+    const toggleBtn = event.target.closest<HTMLButtonElement>("[data-flyout-toggle]")
+    if (!toggleBtn) return
+    const item = flyoutItemFor(toggleBtn)
+    if (!item) return
+
+    event.preventDefault()
+    event.stopPropagation()
+    const isOpen = item.dataset.flyoutOpen === "true"
+    if (phone.matches) {
+      item.dataset.flyoutOpen = String(!isOpen)
+      toggleBtn.setAttribute("aria-expanded", String(!isOpen))
+    } else if (isOpen) {
+      closeFlyout(item)
+    } else {
+      openFlyout(item)
+      item.querySelector<HTMLAnchorElement>("[data-flyout-panel] a")?.focus()
+    }
+  }, options)
+
+  nav.addEventListener("keydown", (event) => {
+    if (phone.matches || collapsed) return
+    const item = flyoutItemFor(event.target)
+    if (!item) return
+    const parentLink = item.querySelector<HTMLAnchorElement>(".workspace-nav-link")
+
+    if (event.key === "ArrowRight" && event.target === parentLink) {
+      event.preventDefault()
+      openFlyout(item)
+      item.querySelector<HTMLAnchorElement>("[data-flyout-panel] a")?.focus()
+    } else if ((event.key === "Escape" || event.key === "ArrowLeft") && item.dataset.flyoutOpen === "true") {
+      event.preventDefault()
+      closeFlyout(item)
+      parentLink?.focus()
+    }
+  }, options)
+
+  nav.addEventListener("focusout", (event) => {
+    if (phone.matches) return
+    const item = flyoutItemFor(event.target)
+    if (!item || item.dataset.flyoutOpen !== "true") return
+    const next = event.relatedTarget
+    if (!(next instanceof Node) || !item.contains(next)) {
+      closeFlyout(item)
+    }
+  }, options)
+
+  nav.addEventListener("scroll", () => {
+    if (!phone.matches && activeFlyout) positionFlyout(activeFlyout)
+  }, {...options, passive: true})
+
+  window.addEventListener("resize", () => {
+    if (!phone.matches && activeFlyout) positionFlyout(activeFlyout)
+  }, {...options, passive: true})
+
+  document.addEventListener("pointerdown", (event) => {
+    if (!phone.matches && activeFlyout && event.target instanceof Node && !activeFlyout.contains(event.target)) {
+      closeFlyout()
+    }
+  }, options)
+
   const sync = () => {
     const expanded = phone.matches ? mobileOpen : !collapsed
     const label = phone.matches
@@ -80,7 +235,11 @@ function mountSidebar(bar: HTMLElement): {cleanup: () => void; sync: () => void}
     document.body.classList.toggle("workspace-collapsed", !phone.matches && collapsed)
     toggle.setAttribute("aria-expanded", String(expanded))
     toggle.setAttribute("aria-label", label)
+    if (!phone.matches && collapsed) closeFlyout()
+    if (phone.matches) syncMobileActiveFlyouts()
   }
+
+  syncMobileActiveFlyouts()
 
   const persist = () => {
     writeOptionalCookie(SIDEBAR_COOKIE, collapsed ? "collapsed" : "expanded")
@@ -136,6 +295,7 @@ function mountSidebar(bar: HTMLElement): {cleanup: () => void; sync: () => void}
   }, options)
   phone.addEventListener("change", () => {
     mobileOpen = false
+    syncMobileActiveFlyouts()
     sync()
   }, options)
   window.addEventListener(COOKIE_CONSENT_EVENT, (event) => {
@@ -148,5 +308,11 @@ function mountSidebar(bar: HTMLElement): {cleanup: () => void; sync: () => void}
   }, options)
 
   sync()
-  return {cleanup: () => listeners.abort(), sync}
+  return {
+    cleanup: () => {
+      clearCloseTimer()
+      listeners.abort()
+    },
+    sync,
+  }
 }

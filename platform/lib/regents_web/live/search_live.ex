@@ -167,7 +167,7 @@ defmodule RegentsWeb.SearchLive do
 
   defp shortcuts do
     products =
-      for {product, name, _, links} <- AppSidebar.groups(),
+      for {product, name, links} <- AppSidebar.searchable_links(),
           {label, path} <- links do
         %{kind: :page, label: label, path: path, product: product, detail: name}
       end

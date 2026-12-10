@@ -230,4 +230,102 @@ defmodule RegentsWeb.WorkspaceChromeTest do
     assert {:error, %{reason: :missing_signed_headers}} = PairedAgent.before_verify(conn, %{})
     assert {:error, :agent_not_paired} = PairedAgent.forum_actor(%{role: :agent})
   end
+
+  test "Techtree workspace sidebar consolidates to 5 primary items with right-side flyouts and active inheritance" do
+    {"techtree", "Techtree", "flask-conical", top_links} =
+      Enum.find(AppSidebar.groups(), &(elem(&1, 0) == "techtree"))
+
+    assert top_links == [
+             {"Overview", "/techtree/app"},
+             {"Uplift", "/techtree/services/skills"},
+             {"Results", "/techtree/results"},
+             {"Orders", "/techtree/account/orders"},
+             {"Docs", "/docs/techtree"}
+           ]
+
+    # Secondary destinations remain searchable via AppSidebar.searchable_links/0
+    {"techtree", "Techtree", searchable} =
+      Enum.find(AppSidebar.searchable_links(), &(elem(&1, 0) == "techtree"))
+
+    searchable_paths = Enum.map(searchable, &elem(&1, 1))
+    assert "/techtree/services/evals" in searchable_paths
+    assert "/techtree/services/models" in searchable_paths
+    assert "/techtree/watchdog" in searchable_paths
+    assert "/techtree/wallet-bench" in searchable_paths
+    assert "/techtree/account/projects" in searchable_paths
+    assert "/techtree/procedures" in searchable_paths
+
+    # Visiting a child destination highlights its parent with aria-current="location"
+    # and the exact child with aria-current="page" inside the flyout.
+    evals_html =
+      render_component(&AppSidebar.bar/1,
+        path: "/techtree/services/evals",
+        product: "techtree",
+        controls: []
+      )
+
+    evals_doc = Floki.parse_fragment!(evals_html)
+
+    assert length(Floki.find(evals_doc, "#workspace-product-techtree > ul > li")) == 5
+
+    assert Floki.attribute(
+             Floki.find(
+               evals_doc,
+               ~s(#workspace-product-techtree .workspace-nav-link[href="/techtree/services/skills"])
+             ),
+             "aria-current"
+           ) == ["location"]
+
+    assert Floki.attribute(
+             Floki.find(
+               evals_doc,
+               ~s(#workspace-product-techtree [data-flyout-panel] a[href="/techtree/services/evals"])
+             ),
+             "aria-current"
+           ) == ["page"]
+
+    # Watchdog inherits Uplift; Projects & /techtree/track/:id inherit Orders.
+    watchdog_doc =
+      render_component(&AppSidebar.bar/1,
+        path: "/techtree/watchdog",
+        product: "techtree",
+        controls: []
+      )
+      |> Floki.parse_fragment!()
+
+    assert Floki.attribute(
+             Floki.find(
+               watchdog_doc,
+               ~s(#workspace-product-techtree .workspace-nav-link[href="/techtree/services/skills"])
+             ),
+             "aria-current"
+           ) == ["location"]
+
+    assert Floki.attribute(
+             Floki.find(
+               watchdog_doc,
+               ~s(#workspace-product-techtree [data-flyout-panel] a[href="/techtree/watchdog"])
+             ),
+             "aria-current"
+           ) == ["page"]
+
+    assert AppSidebar.workspace?("/techtree/track/00000000-0000-0000-0000-000000000000")
+    assert AppSidebar.workspace?("/techtree/procedures")
+
+    track_doc =
+      render_component(&AppSidebar.bar/1,
+        path: "/techtree/track/00000000-0000-0000-0000-000000000000",
+        product: "techtree",
+        controls: []
+      )
+      |> Floki.parse_fragment!()
+
+    assert Floki.attribute(
+             Floki.find(
+               track_doc,
+               ~s(#workspace-product-techtree .workspace-nav-link[href="/techtree/account/orders"])
+             ),
+             "aria-current"
+           ) == ["location"]
+  end
 end
