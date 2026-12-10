@@ -484,6 +484,7 @@ defmodule Regents.Techtree.Factory.Order do
       argument :payment_log_index, :integer, default: 0, constraints: [min: 0]
       argument :payment_reference, :string, constraints: [max_length: 120]
       argument :payer_wallet, :string
+      argument :agent_wallet, :string
       argument :human_account_id, :integer
 
       validate attribute_equals(:offer, @skills_x402)
@@ -510,6 +511,12 @@ defmodule Regents.Techtree.Factory.Order do
           case Ash.Changeset.get_argument(changeset, :payer_wallet) do
             w when is_binary(w) and w != "" -> String.downcase(String.trim(w))
             _ -> nil
+          end
+
+        agent_wallet_override =
+          case Ash.Changeset.get_argument(changeset, :agent_wallet) do
+            w when is_binary(w) and w != "" -> String.downcase(String.trim(w))
+            _ -> payer_override
           end
 
         human_account_override = Ash.Changeset.get_argument(changeset, :human_account_id)
@@ -560,16 +567,15 @@ defmodule Regents.Techtree.Factory.Order do
               ),
             else: changeset
 
-        if is_binary(payer_override) do
-          changeset =
-            Ash.Changeset.force_change_attribute(changeset, :payer_wallet, payer_override)
+        changeset =
+          if is_binary(payer_override),
+            do: Ash.Changeset.force_change_attribute(changeset, :payer_wallet, payer_override),
+            else: changeset
 
-          if is_nil(order.agent_wallet) or
-               order.agent_wallet == "0x" <> String.duplicate("0", 40) do
-            Ash.Changeset.force_change_attribute(changeset, :agent_wallet, payer_override)
-          else
-            changeset
-          end
+        if is_binary(agent_wallet_override) and
+             (is_nil(order.agent_wallet) or
+                order.agent_wallet == "0x" <> String.duplicate("0", 40)) do
+          Ash.Changeset.force_change_attribute(changeset, :agent_wallet, agent_wallet_override)
         else
           changeset
         end
