@@ -308,5 +308,19 @@ defmodule RegentsWeb.SiwaMarketingAndDocsTest do
     assert html =~ "Block agent"
     assert html =~ "x-siwa-pq-key-id"
     assert html =~ "x-siwa-hello-card"
+    # Subtle vgpu 0.6.0 islands, Anime.js motion hooks, tactile switches, and info tips
+    assert html =~ ~s(phx-hook="SiwaHalo")
+    assert html =~ ~s(data-siwa-halo-canvas)
+    assert html =~ ~s(phx-hook="SiwaActivityChart")
+    assert html =~ ~s(data-siwa-chart-canvas)
+    assert html =~ ~s(data-chart-readout)
+    assert html =~ ~s(phx-hook="SiwaSegment")
+    assert html =~ ~s(phx-hook="SiwaRefreshList")
+    assert html =~ ~s(phx-hook="SiwaReveal")
+    assert html =~ ~s(phx-hook="MotionCount")
+    assert html =~ ~s(class="siwa-toggle")
+    assert html =~ ~s(id="siwa-tip-stats")
+    assert html =~ ~s(id="siwa-tip-policies")
+    assert html =~ ~s(id="siwa-tip-events")
   end
 end

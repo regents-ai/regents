@@ -59,6 +59,8 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   import RegentsWeb.Components.PageHead, only: [page_head: 1]
 
+  alias Phoenix.LiveView.JS
+  alias Regent.Icons
   alias Regent.Primitives, as: P
   alias Regents.Account.Accounts.SessionAuthority
   alias Regents.Account.PublicIdentity
@@ -879,6 +881,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     |> update(:drafts, &Map.delete(&1, "cap"))
     |> put_company(company)
     |> notice("cap", :success, if(cap_cents, do: "Saved.", else: "Cap removed."))
+    |> push_event("siwa-halo:pulse", %{id: "siwa-usage", tone: "success"})
   end
 
   defp done(socket, {:create_site, _params}, site) do
@@ -899,6 +902,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     socket
     |> put_site(id, &%{&1 | site: site})
     |> notice("policies", :success, "Trust policies saved.")
+    |> push_event("siwa-halo:pulse", %{id: "siwa-policies", tone: "success"})
   end
 
   defp done(socket, {:block_agent, id, _params}, entry) do
@@ -947,6 +951,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     |> assign(revealed: Map.take(key, ["id", "prefix"]))
     |> put_site(id, &%{&1 | keys: [key | &1.keys]})
     |> push_event("siwa-key:reveal", %{key: secret})
+    |> push_event("siwa-halo:pulse", %{id: "siwa-summary", tone: "success"})
   end
 
   defp done(socket, {:revoke_key, id, key_id}, revoked) do
@@ -960,7 +965,13 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   defp done(socket, {:archive, _id}, _archived), do: push_patch(socket, to: ~p"/siwa/sites")
 
   # The site after the check, proven or with why it isn't.
-  defp done(socket, {:check_proof, id}, site), do: put_site(socket, id, &%{&1 | site: site})
+  defp done(socket, {:check_proof, id}, site) do
+    tone = if get_in(site, ["originProof", "state"]) == "verified", do: "success", else: "warning"
+
+    socket
+    |> put_site(id, &%{&1 | site: site})
+    |> push_event("siwa-halo:pulse", %{id: "siwa-summary", tone: tone})
+  end
 
   # Stripe's own page, which sends the person back to Billing.
   defp done(socket, op, %{"url" => url}) when op in [:checkout, :portal],
@@ -1364,10 +1375,21 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     <section
       :if={@usage}
       id="siwa-usage"
-      class="account-panel siwa-usage"
+      class="account-panel siwa-usage siwa-halo"
       aria-labelledby="siwa-usage-title"
+      phx-hook="SiwaHalo"
+      phx-mounted={JS.ignore_attributes(["data-siwa-halo-ready"])}
+      data-halo-tone={usage_halo_tone(@customer, @usage)}
+      data-halo-energy={usage_halo_energy(@usage)}
     >
-      <h2 id="siwa-usage-title">Usage</h2>
+      <.halo_stage id="siwa-usage-halo" />
+      <div class="siwa-title-row">
+        <h2 id="siwa-usage-title">Usage</h2>
+        <P.tip id="siwa-tip-usage" label="About monthly usage">
+          Unique agents verified on production sites this UTC period. The first 500/mo are free;
+          practice sites never count.
+        </P.tip>
+      </div>
       <p class="rg-muted">
         This period runs <span id="siwa-period" class="siwa-period">{period(@usage)}</span>.
         Dates are in UTC.
@@ -1388,7 +1410,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
             />
             <span class="siwa-stat__note">{included(@usage)}</span>
             <span class="siwa-meter" aria-hidden="true">
-              <span style={"--siwa-used: #{used(@usage)}%"}></span>
+              <span class="siwa-meter__fill" style={"--siwa-used: #{used(@usage) / 100}"}></span>
             </span>
           </dd>
         </div>
@@ -1418,7 +1440,13 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     </section>
 
     <section id="siwa-cap-panel" class="account-panel" aria-labelledby="siwa-cap-title">
-      <h2 id="siwa-cap-title">Cap</h2>
+      <div class="siwa-title-row">
+        <h2 id="siwa-cap-title">Cap</h2>
+        <P.tip id="siwa-tip-cap" label="About spend caps">
+          Hard stop before tax. Once reached, new agents are refused while already-counted agents
+          keep signing in until the next period.
+        </P.tip>
+      </div>
       <p class="rg-muted">
         The most your SIWA fees can reach in one billing period, before tax. Once they reach it, new
         agents can't sign in to your production sites until the next period. Agents already counted
@@ -1608,10 +1636,15 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     ~H"""
     <section
       id="siwa-plan"
-      class="account-panel"
+      class="account-panel siwa-halo"
       aria-labelledby="siwa-plan-title"
       data-plan={plan_name(@plan)}
+      phx-hook="SiwaHalo"
+      phx-mounted={JS.ignore_attributes(["data-siwa-halo-ready"])}
+      data-halo-tone={plan_halo_tone(@plan)}
+      data-halo-energy={if match?({:running, _}, @plan), do: "0.45", else: "0.2"}
     >
+      <.halo_stage id="siwa-plan-halo" />
       <div class="siwa-head">
         <h2 id="siwa-plan-title">Plan</h2>
         <.plan_status plan={@plan} />
@@ -1890,27 +1923,46 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
       data-kind={if @practice, do: "practice", else: "live"}
     >
       <h2 id="siwa-new-site-title">{if @practice, do: "Practice site", else: "New site"}</h2>
-      <div :if={@sites == []} class="siwa-mode-tabs" role="group" aria-label="Site environment">
-        <P.button
+      <div
+        :if={@sites == []}
+        id="siwa-mode-tabs"
+        class="siwa-segment siwa-mode-tabs"
+        role="group"
+        aria-label="Site environment"
+        phx-hook="SiwaSegment"
+        phx-mounted={JS.ignore_attributes(["data-segment-ready"])}
+        data-active={if @practice, do: "practice", else: "live"}
+      >
+        <span
+          id="siwa-mode-segment-indicator"
+          class="siwa-segment__indicator"
+          data-segment-indicator
+          aria-hidden="true"
+        ></span>
+        <button
           id="siwa-start-practice"
           type="button"
-          variant={if @practice, do: "primary", else: "secondary"}
-          arrow={false}
+          class="siwa-segment__btn"
+          data-segment-item
+          data-active={@practice && "true"}
+          aria-pressed={to_string(@practice)}
           phx-click="practice_site"
           phx-target={@myself}
         >
           Start free on localhost
-        </P.button>
-        <P.button
+        </button>
+        <button
           id="siwa-start-live"
           type="button"
-          variant={if !@practice, do: "primary", else: "secondary"}
-          arrow={false}
+          class="siwa-segment__btn"
+          data-segment-item
+          data-active={!@practice && "true"}
+          aria-pressed={to_string(!@practice)}
           phx-click="live_site"
           phx-target={@myself}
         >
           Production https:// site
-        </P.button>
+        </button>
       </div>
       <p class="rg-muted">
         <%= cond do %>
@@ -2064,7 +2116,16 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
       )
 
     ~H"""
-    <section class="account-panel account-details" aria-labelledby="siwa-summary-title">
+    <section
+      id="siwa-summary"
+      class="account-panel account-details siwa-halo"
+      aria-labelledby="siwa-summary-title"
+      phx-hook="SiwaHalo"
+      phx-mounted={JS.ignore_attributes(["data-siwa-halo-ready"])}
+      data-halo-tone={site_halo_tone(@site)}
+      data-halo-energy="0.35"
+    >
+      <.halo_stage id="siwa-summary-halo" />
       <div class="siwa-head">
         <h2 id="siwa-summary-title">Summary</h2>
         <P.status :if={practice?(@site)} id="siwa-practice">Practice</P.status>
@@ -2193,8 +2254,22 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
       </.form>
     </section>
 
-    <section id="siwa-policies" class="account-panel" aria-labelledby="siwa-policies-title">
-      <h2 id="siwa-policies-title">Trust policies</h2>
+    <section
+      id="siwa-policies"
+      class="account-panel siwa-halo"
+      aria-labelledby="siwa-policies-title"
+      phx-hook="SiwaHalo"
+      phx-mounted={JS.ignore_attributes(["data-siwa-halo-ready"])}
+      data-halo-tone={if active_policy_count(@policies) > 0, do: "success", else: "default"}
+      data-halo-energy={policy_energy(@policies)}
+    >
+      <.halo_stage id="siwa-policies-halo" />
+      <div class="siwa-title-row">
+        <h2 id="siwa-policies-title">Trust policies</h2>
+        <P.tip id="siwa-tip-policies" label="About trust policies">
+          Evaluated fail-closed before replay checks or monthly active-agent counting.
+        </P.tip>
+      </div>
       <p class="rg-muted">
         Server-enforced gates checked before replay or billing counts. Requests failing an active
         policy receive <code>403</code> with an explicit policy error code.
@@ -2204,6 +2279,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
           :for={item <- policy_rows(@policies)}
           id={"siwa-policy-#{item.key}"}
           class="siwa-policies__row"
+          data-enabled={item.enabled && "true"}
         >
           <div class="siwa-policies__copy">
             <div class="siwa-policies__title">
@@ -2213,18 +2289,24 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
             </div>
             <p class="rg-muted">{item.desc}</p>
           </div>
-          <P.button
+          <button
             id={"siwa-policy-toggle-#{item.key}"}
             type="button"
-            variant={if item.enabled, do: "quiet", else: "secondary"}
-            arrow={false}
+            class="siwa-toggle"
+            aria-pressed={to_string(item.enabled)}
+            data-checked={item.enabled && "true"}
             disabled={pending?(@pending, :update_policies)}
             phx-click="toggle_policy"
             phx-value-policy={item.key}
             phx-target={@myself}
           >
-            {if item.enabled, do: "Disable", else: "Require"}
-          </P.button>
+            <span class="siwa-toggle__track" aria-hidden="true">
+              <span class="siwa-toggle__thumb"></span>
+            </span>
+            <span class="siwa-toggle__label">
+              {if item.enabled, do: "Disable", else: "Require"}
+            </span>
+          </button>
         </li>
       </ul>
       <.notice id="siwa-policies-notice" notice={@notices["policies"]} />
@@ -2345,7 +2427,13 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
     <section id="siwa-events" class="account-panel" aria-labelledby="siwa-events-title">
       <div class="siwa-head">
-        <h2 id="siwa-events-title">Live Request Inspector</h2>
+        <div class="siwa-title-row">
+          <h2 id="siwa-events-title">Live Request Inspector</h2>
+          <P.tip id="siwa-tip-events" label="About request metadata">
+            Metadata only — query strings, request bodies, and raw signatures are never persisted;
+            rows auto-prune after 7 days.
+          </P.tip>
+        </div>
         <P.button
           id="siwa-events-refresh"
           type="button"
@@ -2362,11 +2450,22 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
         Recent verification attempts for this site (last 25; metadata only — query strings, bodies,
         and raw signatures are never stored; auto-pruned after 7 days).
       </p>
-      <ul :if={@events != []} id="siwa-events-list" class="siwa-events">
-        <li :for={ev <- @events} id={"siwa-event-#{ev["id"]}"} class="siwa-events__row">
+      <ul
+        :if={@events != []}
+        id="siwa-events-list"
+        class="siwa-events"
+        phx-hook="SiwaRefreshList"
+      >
+        <li
+          :for={ev <- @events}
+          id={"siwa-event-#{ev["id"]}"}
+          class="siwa-events__row"
+          data-outcome={ev["outcome"]}
+        >
           <div class="siwa-events__top">
-            <P.status tone={event_tone(ev)}>
-              {ev["httpStatus"]} {event_label(ev)}
+            <P.status tone={event_tone(ev)} class="siwa-events__badge">
+              <Icons.icon name={event_icon(ev)} class="siwa-events__icon" />
+              <span>{ev["httpStatus"]} {event_label(ev)}</span>
             </P.status>
             <code class="siwa-events__req">
               {ev["method"]} {ev["path"]}
@@ -2450,7 +2549,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
         </P.button>
       </div>
       <p class="rg-muted">Keys let your site's server talk to SIWA. Up to 5 can be in use at once.</p>
-      <div :if={@revealed} id="siwa-key-reveal" class="siwa-reveal">
+      <div :if={@revealed} id="siwa-key-reveal" class="siwa-reveal" phx-hook="SiwaReveal">
         <P.notice tone="warning">Copy this key now. You won't see it again.</P.notice>
         <code id="siwa-key-value" class="siwa-reveal__key" phx-update="ignore"></code>
         <div class="siwa-actions">
@@ -2594,7 +2693,13 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
       data-state={@proof["state"]}
     >
       <div class="siwa-head">
-        <h2 id="siwa-proof-title">Proof</h2>
+        <div class="siwa-title-row">
+          <h2 id="siwa-proof-title">Proof</h2>
+          <P.tip id="siwa-tip-proof" label="About per-origin proof">
+            Tracked per origin: proven addresses keep serving live traffic while new origins wait
+            for a proof check.
+          </P.tip>
+        </div>
         <P.button
           id="siwa-proof-check"
           type="button"
@@ -2761,6 +2866,58 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   defp event_label(%{"outcome" => "billing_refused"}), do: "Billing"
   defp event_label(_event), do: "Refused"
 
+  defp event_icon(%{"outcome" => "verified"}), do: "check"
+
+  defp event_icon(%{"outcome" => outcome}) when outcome in ["blocked", "policy_refused"],
+    do: "shield-alert"
+
+  defp event_icon(_event), do: "x"
+
+  attr :id, :string, required: true
+
+  defp halo_stage(assigns) do
+    ~H"""
+    <div id={@id} class="siwa-halo__stage" aria-hidden="true" phx-update="ignore">
+      <canvas class="siwa-halo__canvas" data-siwa-halo-canvas></canvas>
+    </div>
+    """
+  end
+
+  defp usage_halo_tone(%{"capCents" => cap}, %{"feeCents" => fee})
+       when is_integer(cap) and not is_nil(fee) do
+    if Decimal.compare(Decimal.new(fee), Decimal.new(cap)) != :lt, do: "warning", else: "default"
+  end
+
+  defp usage_halo_tone(_customer, _usage), do: "default"
+
+  defp usage_halo_energy(%{"activeAgents" => counted, "includedAgents" => included})
+       when is_integer(counted) and is_integer(included) and included > 0 do
+    ratio = min(1.0, max(0.18, counted / included))
+    Float.round(ratio, 2) |> Float.to_string()
+  end
+
+  defp usage_halo_energy(_usage), do: "0.25"
+
+  defp plan_halo_tone({:running, "active"}), do: "success"
+  defp plan_halo_tone({:running, "past_due"}), do: "warning"
+  defp plan_halo_tone(_plan), do: "default"
+
+  defp site_halo_tone(%{"originProof" => %{"state" => "verified"}}), do: "success"
+  defp site_halo_tone(%{"originProof" => %{"state" => "unverified"}}), do: "warning"
+  defp site_halo_tone(_site), do: "default"
+
+  defp active_policy_count(policies) when is_map(policies) do
+    ~w(requirePqHybrid requireAgentBook requireErc8004)
+    |> Enum.count(&(Map.get(policies, &1, false) == true))
+  end
+
+  defp active_policy_count(_policies), do: 0
+
+  defp policy_energy(policies) do
+    ratio = 0.2 + active_policy_count(policies) * 0.25
+    Float.round(min(1.0, ratio), 2) |> Float.to_string()
+  end
+
   defp short_time(nil), do: ""
 
   defp short_time(iso) when is_binary(iso) do
@@ -2784,51 +2941,84 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     ~H"""
     <section id="siwa-site-stats" class="account-panel siwa-usage" aria-labelledby="siwa-stats-title">
       <div class="siwa-head">
-        <h2 id="siwa-stats-title">Daily activity</h2>
-        <div class="siwa-actions" role="group" aria-label="Activity window">
-          <P.button
+        <div class="siwa-title-row">
+          <h2 id="siwa-stats-title">Daily activity</h2>
+          <P.tip id="siwa-tip-stats" label="About daily activity">
+            Hover or focus any day bar to inspect exact verified requests, refusals, and unique
+            agents in UTC.
+          </P.tip>
+        </div>
+        <div
+          id="siwa-stats-window"
+          class="siwa-segment"
+          role="group"
+          aria-label="Activity window"
+          phx-hook="SiwaSegment"
+          phx-mounted={JS.ignore_attributes(["data-segment-ready"])}
+          data-active={to_string(@days)}
+        >
+          <span
+            id="siwa-stats-segment-indicator"
+            class="siwa-segment__indicator"
+            data-segment-indicator
+            aria-hidden="true"
+          ></span>
+          <button
             id="siwa-stats-30d"
             type="button"
-            variant={if @days == 30, do: "primary", else: "secondary"}
-            arrow={false}
+            class="siwa-segment__btn"
+            data-segment-item
+            data-active={@days == 30 && "true"}
+            aria-pressed={to_string(@days == 30)}
             disabled={@busy}
             phx-click="change_stats_days"
             phx-value-days="30"
             phx-target={@myself}
           >
             30 days
-          </P.button>
-          <P.button
+          </button>
+          <button
             id="siwa-stats-90d"
             type="button"
-            variant={if @days == 90, do: "primary", else: "secondary"}
-            arrow={false}
+            class="siwa-segment__btn"
+            data-segment-item
+            data-active={@days == 90 && "true"}
+            aria-pressed={to_string(@days == 90)}
             disabled={@busy}
             phx-click="change_stats_days"
             phx-value-days="90"
             phx-target={@myself}
           >
             90 days
-          </P.button>
+          </button>
         </div>
       </div>
 
-      <dl class="siwa-stats">
+      <dl
+        id="siwa-site-stats-figures"
+        class="siwa-stats"
+        phx-hook="MotionCount"
+        data-variant={Motion.standard("count")}
+      >
         <div class="siwa-stat">
           <dt>Verified ({@days}d)</dt>
           <dd>
-            <span id="siwa-stats-verified" class="siwa-stat__value">
-              {count(@totals["verifiedRequests"] || 0)}
-            </span>
+            <P.figure
+              id="siwa-stats-verified"
+              class="siwa-stat__value"
+              value={count(@totals["verifiedRequests"] || 0)}
+            />
             <span class="siwa-stat__note">Signed requests accepted</span>
           </dd>
         </div>
         <div class="siwa-stat">
           <dt>Refused ({@days}d)</dt>
           <dd>
-            <span id="siwa-stats-refused" class="siwa-stat__value">
-              {count(@totals["refusedRequests"] || 0)}
-            </span>
+            <P.figure
+              id="siwa-stats-refused"
+              class="siwa-stat__value"
+              value={count(@totals["refusedRequests"] || 0)}
+            />
             <span class="siwa-stat__note">
               {count(@totals["policyRefusals"] || 0)} policy · {count(@totals["blockedRefusals"] || 0)} blocked
             </span>
@@ -2837,9 +3027,11 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
         <div class="siwa-stat">
           <dt>Unique agents</dt>
           <dd>
-            <span id="siwa-stats-agents" class="siwa-stat__value">
-              {count(@totals["distinctAgents"] || 0)}
-            </span>
+            <P.figure
+              id="siwa-stats-agents"
+              class="siwa-stat__value"
+              value={count(@totals["distinctAgents"] || 0)}
+            />
             <span class="siwa-stat__note">
               Peak {count(@totals["peakDailyAgents"] || 0)} / day
             </span>
@@ -2848,30 +3040,57 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
       </dl>
 
       <div
+        id="siwa-activity-chart"
         class="siwa-chart"
         role="img"
         aria-label={"Daily verified and refused requests over #{@days} days"}
+        phx-hook="SiwaActivityChart"
+        phx-mounted={JS.ignore_attributes(["data-siwa-chart-ready"])}
       >
-        <div class="siwa-chart__bars">
+        <div class="siwa-chart__plot">
+          <div class="siwa-chart__bars">
+            <div
+              :for={{bar, idx} <- Enum.with_index(@bars)}
+              class="siwa-chart__col"
+              tabindex="0"
+              data-index={idx}
+              data-day={bar.day}
+              data-verified={bar.verified}
+              data-refused={bar.refused}
+              data-agents={bar.agents}
+              data-verified-pct={bar.verified_pct}
+              data-refused-pct={bar.refused_pct}
+              title={"#{bar.day}: #{bar.verified} verified, #{bar.refused} refused, #{bar.agents} unique agents"}
+            >
+              <span
+                :if={bar.refused_pct > 0}
+                class="siwa-chart__seg siwa-chart__seg--refused"
+                style={"block-size: #{bar.refused_pct}%"}
+              ></span>
+              <span
+                :if={bar.verified_pct > 0}
+                class="siwa-chart__seg siwa-chart__seg--verified"
+                style={"block-size: #{bar.verified_pct}%"}
+              ></span>
+            </div>
+          </div>
           <div
-            :for={bar <- @bars}
-            class="siwa-chart__col"
-            title={"#{bar.day}: #{bar.verified} verified, #{bar.refused} refused, #{bar.agents} unique agents"}
+            id="siwa-activity-chart-stage"
+            class="siwa-chart__gpu"
+            aria-hidden="true"
+            phx-update="ignore"
           >
-            <span
-              :if={bar.refused_pct > 0}
-              class="siwa-chart__seg siwa-chart__seg--refused"
-              style={"block-size: #{bar.refused_pct}%"}
-            ></span>
-            <span
-              :if={bar.verified_pct > 0}
-              class="siwa-chart__seg siwa-chart__seg--verified"
-              style={"block-size: #{bar.verified_pct}%"}
-            ></span>
+            <canvas class="siwa-chart__canvas" data-siwa-chart-canvas></canvas>
           </div>
         </div>
         <div class="siwa-chart__legend rg-muted">
-          <span>{chart_span(@bars)}</span>
+          <span
+            class="siwa-chart__readout"
+            data-chart-readout
+            data-chart-span={chart_span(@bars)}
+          >
+            {chart_span(@bars)}
+          </span>
           <span class="siwa-chart__keys">
             <span class="siwa-chart__dot siwa-chart__dot--verified"></span>Verified <span class="siwa-chart__dot siwa-chart__dot--refused"></span>Refused
           </span>
@@ -2912,8 +3131,18 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
         Every individual agent observed on this site, ordered by most recent request — with lifetime
         counts, PQ policy, World AgentBook human grouping, Base ERC-8004 listing, and verified Hello Card.
       </p>
-      <ul :if={@agents != []} id="siwa-site-agents-list" class="siwa-roster">
-        <li :for={ag <- @agents} id={"siwa-roster-#{ag["id"]}"} class="siwa-roster__row">
+      <ul
+        :if={@agents != []}
+        id="siwa-site-agents-list"
+        class="siwa-roster"
+        phx-hook="SiwaRefreshList"
+      >
+        <li
+          :for={ag <- @agents}
+          id={"siwa-roster-#{ag["id"]}"}
+          class="siwa-roster__row"
+          data-selected={@selected == ag["subject"] && "true"}
+        >
           <div class="siwa-roster__top">
             <code class="siwa-roster__subject">{ag["subject"]}</code>
             <span class="siwa-roster__counts rg-muted">
@@ -2995,7 +3224,11 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   defp roster_detail(assigns) do
     ~H"""
-    <dl id={"siwa-roster-detail-#{@agent["id"]}"} class="siwa-roster__detail">
+    <dl
+      id={"siwa-roster-detail-#{@agent["id"]}"}
+      class="siwa-roster__detail"
+      phx-hook="SiwaReveal"
+    >
       <div>
         <dt>First / Last seen</dt>
         <dd>{short_time(@agent["firstSeenAt"])} → {short_time(@agent["lastSeenAt"])}</dd>

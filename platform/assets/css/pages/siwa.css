@@ -192,13 +192,137 @@
   min-width: 0;
 }
 
-.siwa-mode-tabs {
-  display: flex;
-  flex-wrap: wrap;
+/* Title paired with an inline Regent.Primitives.tip ("i" info button). */
+.siwa-title-row {
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-1);
+  min-width: 0;
 }
 
-/* Trust policies list on site detail. */
+/* Demand-rendered vgpu 0.6.0 "One Light" halo host (`SiwaHalo`).
+   The panel host keeps overflow visible so popovers and focus rings never clip;
+   only the inert canvas stage clips to the panel's radius. */
+.siwa-halo {
+  position: relative;
+  isolation: isolate;
+}
+
+.siwa-halo > :not(.siwa-halo__stage) {
+  position: relative;
+  z-index: var(--rg-layer-card);
+}
+
+.siwa-halo__stage {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.siwa-halo__canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  transition: opacity var(--duration-slow) var(--ease-out);
+}
+
+.siwa-halo[data-siwa-halo-ready="true"] .siwa-halo__canvas {
+  opacity: 1;
+}
+
+/* Gliding segmented control (`SiwaSegment`, Halo `08 Glow Segment` style). */
+.siwa-segment {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  padding: 0.2rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  isolation: isolate;
+}
+
+.siwa-segment__indicator {
+  position: absolute;
+  inset-block-start: 0.2rem;
+  inset-inline-start: 0.2rem;
+  inline-size: calc(50% - 0.2rem);
+  block-size: calc(100% - 0.4rem);
+  border: 1px solid color-mix(in oklab, var(--palette-powder-blue) 42%, var(--hairline-strong));
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  transform-origin: left top;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.siwa-segment__btn {
+  position: relative;
+  z-index: var(--rg-layer-card);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.25rem;
+  padding: 0.35rem var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-ui);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.siwa-segment__btn[data-active="true"] {
+  color: var(--color-fg);
+}
+
+/* Static SSR / non-JS active styling until `SiwaSegment` activates the gliding indicator. */
+.siwa-segment:not([data-segment-ready="true"]) .siwa-segment__btn[data-active="true"] {
+  border-color: color-mix(in oklab, var(--palette-powder-blue) 42%, var(--hairline-strong));
+  background: var(--color-surface);
+}
+
+.siwa-segment__btn:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .siwa-segment__btn:not([data-active="true"]):not(:disabled):hover {
+    color: var(--color-fg);
+  }
+}
+
+.siwa-mode-tabs {
+  display: inline-grid;
+  max-inline-size: 100%;
+}
+
+@media (max-width: 30rem) {
+  .siwa-mode-tabs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .siwa-mode-tabs .siwa-segment__indicator {
+    inline-size: calc(100% - 0.4rem);
+    block-size: calc(50% - 0.2rem);
+  }
+}
+
+/* Trust policies list on site detail, with tactile Halo-inspired switch pill. */
 .siwa-policies {
   display: grid;
   margin: 0;
@@ -213,10 +337,92 @@
   justify-content: space-between;
   gap: var(--space-2);
   padding-block: var(--space-2);
+  padding-inline-start: var(--space-2);
+  border-inline-start: 2px solid transparent;
+  transition: border-color var(--duration-base) var(--ease-out);
+}
+
+.siwa-policies__row[data-enabled="true"] {
+  border-inline-start-color: var(--color-success);
 }
 
 .siwa-policies__row + .siwa-policies__row {
   border-block-start: 1px solid var(--hairline);
+}
+
+.siwa-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 2.75rem;
+  padding: 0.35rem var(--space-2) 0.35rem 0.5rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-ui);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out),
+    background-color var(--duration-base) var(--ease-out);
+}
+
+.siwa-toggle[data-checked="true"] {
+  border-color: color-mix(in oklab, var(--color-success) 55%, var(--hairline-strong));
+  background: color-mix(in oklab, var(--color-success) 10%, var(--color-surface-sunken));
+  color: var(--color-fg);
+}
+
+.siwa-toggle:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.siwa-toggle__track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  inline-size: 2.15rem;
+  block-size: 1.25rem;
+  padding: 0.15rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  transition:
+    border-color var(--duration-base) var(--ease-out),
+    background-color var(--duration-base) var(--ease-out);
+}
+
+.siwa-toggle[data-checked="true"] .siwa-toggle__track {
+  border-color: color-mix(in oklab, var(--color-success) 68%, var(--hairline-strong));
+  background: color-mix(in oklab, var(--color-success) 24%, var(--color-surface));
+}
+
+.siwa-toggle__thumb {
+  display: block;
+  inline-size: 0.85rem;
+  block-size: 0.85rem;
+  border-radius: var(--radius-full);
+  background: var(--color-fg-muted);
+  transform: translateX(0);
+  transition:
+    transform var(--duration-base) var(--ease-out),
+    background-color var(--duration-base) var(--ease-out);
+}
+
+.siwa-toggle[data-checked="true"] .siwa-toggle__thumb {
+  background: var(--color-success);
+  transform: translateX(0.9rem);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .siwa-toggle:not(:disabled):hover {
+    border-color: var(--color-fg);
+    color: var(--color-fg);
+  }
 }
 
 .siwa-policies__copy {
@@ -266,6 +472,33 @@
   display: grid;
   gap: var(--space-1);
   padding-block: var(--space-2);
+  padding-inline-start: var(--space-2);
+  border-inline-start: 2px solid var(--hairline);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.siwa-events__row[data-outcome="verified"] {
+  border-inline-start-color: color-mix(in oklab, var(--color-success) 65%, transparent);
+}
+
+.siwa-events__row[data-outcome="blocked"],
+.siwa-events__row[data-outcome="policy_refused"] {
+  border-inline-start-color: color-mix(in oklab, var(--color-warning) 75%, transparent);
+}
+
+.siwa-events__row[data-outcome="refused"],
+.siwa-events__row[data-outcome="billing_refused"] {
+  border-inline-start-color: color-mix(in oklab, var(--color-error) 75%, transparent);
+}
+
+.siwa-events__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.siwa-events__icon {
+  font-size: 0.9em;
 }
 
 .siwa-events__row + .siwa-events__row {
@@ -319,21 +552,61 @@
   padding-block-start: 0.25rem;
 }
 
-/* Per-site daily activity bar chart. */
+/* Per-site daily activity bar chart (`SiwaActivityChart`: SSR bars + vgpu 0.6.0 canvas). */
 .siwa-chart {
+  --siwa-chart-verified: light-dark(var(--ash-action), var(--palette-powder-blue));
   display: grid;
   gap: var(--space-1);
   padding: var(--space-2);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
   background: var(--color-surface-sunken);
 }
 
+.siwa-chart__plot {
+  position: relative;
+  block-size: 8.25rem;
+}
+
 .siwa-chart__bars {
+  position: relative;
+  z-index: var(--rg-layer-card);
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  block-size: 7.5rem;
+  block-size: 100%;
   padding-block-start: var(--space-1);
+}
+
+.siwa-chart__gpu {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.siwa-chart__canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.siwa-chart[data-siwa-chart-ready="true"] .siwa-chart__canvas {
+  opacity: 1;
+}
+
+/* Once the vgpu canvas has presented a real frame, the accessible columns keep
+   their hit area and keyboard focus ring while the GPU draws the crisp bars. */
+.siwa-chart[data-siwa-chart-ready="true"] .siwa-chart__col {
+  background: transparent;
+}
+
+.siwa-chart[data-siwa-chart-ready="true"] .siwa-chart__seg {
+  opacity: 0;
 }
 
 .siwa-chart__col {
@@ -343,9 +616,22 @@
   justify-content: flex-end;
   block-size: 100%;
   min-inline-size: 2px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: color-mix(in oklab, var(--hairline) 45%, transparent);
   overflow: hidden;
+  cursor: crosshair;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.siwa-chart__col:focus-visible {
+  outline: 1px solid var(--palette-powder-blue);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .siwa-chart:not([data-siwa-chart-ready="true"]) .siwa-chart__col:hover {
+    background: color-mix(in oklab, var(--palette-powder-blue) 22%, transparent);
+  }
 }
 
 .siwa-chart__seg {
@@ -354,11 +640,11 @@
 }
 
 .siwa-chart__seg--verified {
-  background: var(--color-button);
+  background: var(--siwa-chart-verified);
 }
 
 .siwa-chart__seg--refused {
-  background: var(--color-warning, #d97706);
+  background: var(--color-warning);
 }
 
 .siwa-chart__legend {
@@ -367,9 +653,18 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
+  min-block-size: 1.35rem;
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line);
   font-variant-numeric: tabular-nums;
+}
+
+.siwa-chart__readout {
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.siwa-chart__readout[data-active="true"] {
+  color: var(--color-fg);
 }
 
 .siwa-chart__keys {
@@ -382,15 +677,15 @@
   display: inline-block;
   inline-size: 0.55rem;
   block-size: 0.55rem;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
 }
 
 .siwa-chart__dot--verified {
-  background: var(--color-button);
+  background: var(--siwa-chart-verified);
 }
 
 .siwa-chart__dot--refused {
-  background: var(--color-warning, #d97706);
+  background: var(--color-warning);
 }
 
 /* Rich per-site agent roster & inline detail drawer. */
@@ -405,6 +700,13 @@
   display: grid;
   gap: var(--space-1);
   padding-block: var(--space-2);
+  padding-inline-start: var(--space-2);
+  border-inline-start: 2px solid transparent;
+  transition: border-color var(--duration-base) var(--ease-out);
+}
+
+.siwa-roster__row[data-selected="true"] {
+  border-inline-start-color: var(--palette-powder-blue);
 }
 
 .siwa-roster__row + .siwa-roster__row {
@@ -607,7 +909,7 @@
 }
 
 /* The agents counted against the ones a period includes: a rounded track
-   filled in the button colour as far as the share used. */
+   filled via compositor-only scaleX. */
 .siwa-meter {
   display: block;
   block-size: 6px;
@@ -619,10 +921,54 @@
 
 .siwa-meter > span {
   display: block;
-  inline-size: var(--siwa-used);
+  inline-size: 100%;
   block-size: 100%;
   border-radius: inherit;
   background: var(--color-button);
+  transform: scaleX(var(--siwa-used, 0));
+  transform-origin: left center;
+  transition: transform var(--duration-slow) var(--ease-out);
+}
+
+/* Reduced motion wins across every SIWA Console transition and GPU canvas. */
+@media (prefers-reduced-motion: reduce) {
+  .siwa-halo__canvas,
+  .siwa-chart__canvas {
+    display: none;
+  }
+
+  .siwa-segment__btn,
+  .siwa-policies__row,
+  .siwa-toggle,
+  .siwa-toggle__track,
+  .siwa-toggle__thumb,
+  .siwa-events__row,
+  .siwa-roster__row,
+  .siwa-chart__col,
+  .siwa-chart__readout,
+  .siwa-meter > span {
+    transition: none;
+  }
+}
+
+[data-motion="reduced"] .siwa-halo__canvas,
+[data-motion="reduced"] .siwa-chart__canvas {
+  display: none;
+}
+
+[data-motion="reduced"] :is(
+    .siwa-segment__btn,
+    .siwa-policies__row,
+    .siwa-toggle,
+    .siwa-toggle__track,
+    .siwa-toggle__thumb,
+    .siwa-events__row,
+    .siwa-roster__row,
+    .siwa-chart__col,
+    .siwa-chart__readout,
+    .siwa-meter > span
+  ) {
+  transition: none;
 }
 
 /* A cap in dollars: the sign sits inside the field, before the amount. */

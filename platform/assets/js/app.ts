@@ -57,7 +57,10 @@ import {OrderTrackToken} from "./hooks/order_track_token"
 import {PaperPicks} from "./hooks/paper_picks"
 import {PublicName} from "./hooks/public_name"
 import {SentList} from "./hooks/sent_list"
+import {SiwaActivityChart} from "./hooks/siwa_activity_chart"
 import {SiwaControl} from "./hooks/siwa_control"
+import {SiwaHalo} from "./hooks/siwa_halo"
+import {SiwaRefreshList, SiwaReveal, SiwaSegment} from "./hooks/siwa_motion"
 import {mountSwarmVerifyPage, SwarmVerifyPlayground} from "./hooks/swarm_verify_playground"
 import {MenuAgents} from "./hooks/menu_agents"
 import {installMobileQr, MobileQrSignIn} from "./hooks/mobile_qr"
@@ -291,8 +294,13 @@ const hooks = {
   PublicName,
   ResearchScrollCue,
   SentList,
+  SiwaActivityChart,
   SiwaControl,
+  SiwaHalo,
   SiwaJourney,
+  SiwaRefreshList,
+  SiwaReveal,
+  SiwaSegment,
   SwarmVerifyPlayground,
   TelemetryDeck,
   TechtreeDemo,
