@@ -44,7 +44,9 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
   def png(story) do
     base = svg!(canvas_svg(story))
     layers = left_layers(story) ++ right_layers(story) ++ footer_layers(story)
-    flat(base, layers) |> Operation.pngsave_buffer!()
+
+    flat(base, layers)
+    |> Operation.pngsave_buffer!(palette: true, Q: 90, compression: 9, effort: 7)
   end
 
   defp canvas_svg(story) do

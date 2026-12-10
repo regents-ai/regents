@@ -205,8 +205,7 @@ defmodule RegentsWeb.PaperProDaily.ShareCard do
   end
 
   defp png(card) do
-    {:ok, bytes} = Image.write_to_buffer(card, ".png")
-    bytes
+    Operation.pngsave_buffer!(card, palette: true, Q: 88, compression: 9, effort: 7)
   end
 
   defp topic_label(clusters, topic) do

@@ -782,6 +782,7 @@ defmodule RegentsWeb.PublicDocuments do
   def metadata("/paper-pro-daily/map" = path, title, description) do
     prefix = "Regents · "
     full_title = format_tab_title(prefix, title)
+    canonical_url = url(path)
 
     %{
       title: full_title,
@@ -789,12 +790,14 @@ defmodule RegentsWeb.PublicDocuments do
       prefix: prefix,
       suffix: "",
       description: description,
-      canonical: url(path),
+      canonical: canonical_url,
       share_image: %{
         url: paper_share_image(path),
         size: {1200, 630},
         alt: "Paper Pro Daily Research Map across 8 AI research clusters"
       },
+      square_share_image: nil,
+      farcaster_embed: farcaster_embed("articles", canonical_url),
       markdown?: true
     }
   end
@@ -802,6 +805,7 @@ defmodule RegentsWeb.PublicDocuments do
   def metadata("/paper-pro-daily" <> rest = path, title, description) when rest != "" do
     prefix = "Regents · "
     full_title = format_tab_title(prefix, title)
+    canonical_url = url(path)
 
     %{
       title: full_title,
@@ -809,8 +813,10 @@ defmodule RegentsWeb.PublicDocuments do
       prefix: prefix,
       suffix: "",
       description: description,
-      canonical: url(path),
+      canonical: canonical_url,
       share_image: %{url: paper_share_image(path), size: {1200, 630}, alt: title},
+      square_share_image: nil,
+      farcaster_embed: farcaster_embed("articles", canonical_url),
       markdown?: Regex.match?(~r/\A\/[0-9a-f]{8}\z/i, rest)
     }
   end
@@ -818,6 +824,8 @@ defmodule RegentsWeb.PublicDocuments do
   def metadata(path, title, description) do
     prefix = title_prefix(path)
     full_title = format_tab_title(prefix, title)
+    canonical_url = url(canonical_path(path))
+    card_key = share_card_key(path)
 
     %{
       title: full_title,
@@ -825,12 +833,14 @@ defmodule RegentsWeb.PublicDocuments do
       prefix: if(full_title == title, do: "", else: prefix),
       suffix: "",
       description: description,
-      canonical: url(canonical_path(path)),
+      canonical: canonical_url,
       share_image: %{
         url: share_image(path),
         size: share_image_size(path),
         alt: share_image_alt(path)
       },
+      square_share_image: square_share_image(card_key, path),
+      farcaster_embed: farcaster_embed(card_key || "regents", canonical_url),
       markdown?: markdown_available?(path)
     }
   end
@@ -952,6 +962,11 @@ defmodule RegentsWeb.PublicDocuments do
   defp share_image(path) do
     path
     |> static_share_image()
+    |> clean_static_url()
+  end
+
+  defp clean_static_url(asset_path) do
+    asset_path
     |> RegentsWeb.Endpoint.static_path()
     |> strip_vsn_query()
     |> url()
@@ -969,44 +984,114 @@ defmodule RegentsWeb.PublicDocuments do
     url("#{path}/share.png?v=#{Application.fetch_env!(:regents, :build).commit}")
   end
 
-  defp static_share_image("/"), do: "/images/share/home.jpg"
+  defp square_share_image(nil, _path), do: nil
+
+  defp square_share_image(key, path) do
+    %{
+      url: clean_static_url("/images/share/sq/#{key}.jpg"),
+      size: {600, 600},
+      alt: share_image_alt(path)
+    }
+  end
+
+  @farcaster_specs %{
+    "home" => {"Open Regents", "Regents Labs", "regents", "#14213D"},
+    "regents" => {"Open Regents", "Regents Labs", "regents", "#15223C"},
+    "cloak" => {"Open Cloak", "Regents Cloak", "cloak", "#1E153E"},
+    "cloak-download" => {"Download Cloak", "Regents Cloak", "cloak", "#1E153E"},
+    "techtree" => {"Explore Techtree", "Techtree", "techtree", "#102B20"},
+    "keyfleet" => {"Open Keyfleet", "Keyfleet", "keyfleet", "#311912"},
+    "patchbay" => {"Open Patchbay", "Patchbay", "patchbay", "#112142"},
+    "autolaunch" => {"Open Autolaunch", "Autolaunch", "autolaunch", "#2C220F"},
+    "siwa" => {"Try SIWA", "SIWA", "siwa", "#0E2936"},
+    "ios" => {"Get Regents iOS", "Regents iOS", "ios", "#141E3C"},
+    "stake" => {"Stake REGENT", "Regents Labs", "regents", "#14213D"},
+    "redeem" => {"Redeem Pass", "Regents Labs", "regents", "#14213D"},
+    "docs" => {"Read Docs", "Regents Labs", "regents", "#14213D"},
+    "articles" => {"Read Articles", "Regents Labs", "regents", "#14213D"},
+    "changelog" => {"View Changelog", "Regents Labs", "regents", "#14213D"},
+    "pricing" => {"View Pricing", "Regents Labs", "regents", "#14213D"},
+    "status" => {"Check Status", "Regents Labs", "regents", "#14213D"},
+    "agents" => {"Connect Agent", "Regents Labs", "regents", "#14213D"}
+  }
+
+  defp farcaster_embed(key, canonical_url) do
+    {button_title, app_name, splash_key, splash_bg} =
+      Map.get(@farcaster_specs, key, {"Open Regents", "Regents Labs", "regents", "#14213D"})
+
+    image_url = clean_static_url("/images/share/fc/#{key}.jpg")
+    splash_url = clean_static_url("/images/share/splash/#{splash_key}.png")
+
+    base_action = %{
+      "name" => app_name,
+      "url" => canonical_url,
+      "splashImageUrl" => splash_url,
+      "splashBackgroundColor" => splash_bg
+    }
+
+    %{
+      image_url: image_url,
+      miniapp:
+        Jason.encode!(%{
+          "version" => "1",
+          "imageUrl" => image_url,
+          "button" => %{
+            "title" => button_title,
+            "action" => Map.put(base_action, "type", "launch_miniapp")
+          }
+        }),
+      frame:
+        Jason.encode!(%{
+          "version" => "1",
+          "imageUrl" => image_url,
+          "button" => %{
+            "title" => button_title,
+            "action" => Map.put(base_action, "type", "launch_frame")
+          }
+        })
+    }
+  end
+
+  defp share_card_key("/literature"), do: nil
+  defp share_card_key("/paper-pro-daily"), do: nil
+  defp share_card_key("/paper-pro-daily/map"), do: nil
+  defp share_card_key("/"), do: "home"
+  defp share_card_key("/cloak/download" <> _), do: "cloak-download"
+  defp share_card_key("/cloak/install"), do: "cloak-download"
+  defp share_card_key("/cloak" <> _), do: "cloak"
+  defp share_card_key("/docs/cloak" <> _), do: "cloak"
+  defp share_card_key("/changelog/cloak"), do: "cloak"
+  defp share_card_key("/ios" <> _), do: "ios"
+  defp share_card_key("/docs/iphone" <> _), do: "ios"
+  defp share_card_key("/changelog/ios"), do: "ios"
+  defp share_card_key("/techtree" <> _), do: "techtree"
+  defp share_card_key("/docs/techtree" <> _), do: "techtree"
+  defp share_card_key("/changelog/techtree"), do: "techtree"
+  defp share_card_key("/keyfleet" <> _), do: "keyfleet"
+  defp share_card_key("/docs/keyfleet" <> _), do: "keyfleet"
+  defp share_card_key("/changelog/keyfleet"), do: "keyfleet"
+  defp share_card_key("/patchbay" <> _), do: "patchbay"
+  defp share_card_key("/docs/patchbay" <> _), do: "patchbay"
+  defp share_card_key("/changelog/patchbay"), do: "patchbay"
+  defp share_card_key("/autolaunch" <> _), do: "autolaunch"
+  defp share_card_key("/docs/autolaunch" <> _), do: "autolaunch"
+  defp share_card_key("/changelog/autolaunch"), do: "autolaunch"
+  defp share_card_key("/siwa" <> _), do: "siwa"
+  defp share_card_key("/docs/siwa" <> _), do: "siwa"
+  defp share_card_key("/docs/pairing" <> _), do: "siwa"
+  defp share_card_key("/pair" <> _), do: "siwa"
+  defp share_card_key("/articles" <> _), do: "articles"
+  defp share_card_key("/docs" <> _), do: "docs"
+  defp share_card_key("/changelog" <> _), do: "changelog"
+  defp share_card_key("/redeem" <> _), do: "redeem"
+  defp share_card_key("/agents" <> _), do: "agents"
+  defp share_card_key("/account" <> _), do: "agents"
+  defp share_card_key("/regents" <> _), do: "agents"
+  defp share_card_key(path) when is_map_key(@share_cards, path), do: @share_cards[path]
+  defp share_card_key(_path), do: "regents"
+
   defp static_share_image("/literature"), do: "/images/literature/share.png"
-  defp static_share_image("/cloak/download" <> _), do: "/images/share/cloak-download.jpg"
-  defp static_share_image("/cloak/install"), do: "/images/share/cloak-download.jpg"
-  defp static_share_image("/cloak" <> _), do: "/images/share/cloak.jpg"
-  defp static_share_image("/docs/cloak" <> _), do: "/images/share/cloak.jpg"
-  defp static_share_image("/changelog/cloak"), do: "/images/share/cloak.jpg"
-  defp static_share_image("/ios" <> _), do: "/images/share/ios.jpg"
-  defp static_share_image("/docs/iphone" <> _), do: "/images/share/ios.jpg"
-  defp static_share_image("/changelog/ios"), do: "/images/share/ios.jpg"
-  defp static_share_image("/techtree" <> _), do: "/images/share/techtree.jpg"
-  defp static_share_image("/docs/techtree" <> _), do: "/images/share/techtree.jpg"
-  defp static_share_image("/changelog/techtree"), do: "/images/share/techtree.jpg"
-  defp static_share_image("/keyfleet" <> _), do: "/images/share/keyfleet.jpg"
-  defp static_share_image("/docs/keyfleet" <> _), do: "/images/share/keyfleet.jpg"
-  defp static_share_image("/changelog/keyfleet"), do: "/images/share/keyfleet.jpg"
-  defp static_share_image("/patchbay" <> _), do: "/images/share/patchbay.jpg"
-  defp static_share_image("/docs/patchbay" <> _), do: "/images/share/patchbay.jpg"
-  defp static_share_image("/changelog/patchbay"), do: "/images/share/patchbay.jpg"
-  defp static_share_image("/autolaunch" <> _), do: "/images/share/autolaunch.jpg"
-  defp static_share_image("/docs/autolaunch" <> _), do: "/images/share/autolaunch.jpg"
-  defp static_share_image("/changelog/autolaunch"), do: "/images/share/autolaunch.jpg"
-  defp static_share_image("/siwa" <> _), do: "/images/share/siwa.jpg"
-  defp static_share_image("/docs/siwa" <> _), do: "/images/share/siwa.jpg"
-  defp static_share_image("/docs/pairing" <> _), do: "/images/share/siwa.jpg"
-  defp static_share_image("/pair" <> _), do: "/images/share/siwa.jpg"
-  defp static_share_image("/articles" <> _), do: "/images/share/articles.jpg"
-  defp static_share_image("/docs" <> _), do: "/images/share/docs.jpg"
-  defp static_share_image("/changelog" <> _), do: "/images/share/changelog.jpg"
-  defp static_share_image("/redeem" <> _), do: "/images/share/redeem.jpg"
-  defp static_share_image("/agents" <> _), do: "/images/share/agents.jpg"
-  defp static_share_image("/account" <> _), do: "/images/share/agents.jpg"
-  defp static_share_image("/regents" <> _), do: "/images/share/agents.jpg"
-
-  defp static_share_image(path) when is_map_key(@share_cards, path),
-    do: "/images/share/#{@share_cards[path]}.jpg"
-
-  defp static_share_image(_path), do: "/images/share/regents.jpg"
+  defp static_share_image(path), do: "/images/share/#{share_card_key(path)}.jpg"
 
   defp share_image_size("/literature"), do: {2048, 1024}
   defp share_image_size(_path), do: {1200, 630}

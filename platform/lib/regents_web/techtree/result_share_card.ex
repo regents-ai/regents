@@ -108,7 +108,7 @@ defmodule RegentsWeb.Techtree.ResultShareCard do
 
     (words ++ tile_words(entry.assessment))
     |> Enum.reduce(canvas, &place/2)
-    |> Operation.pngsave_buffer!()
+    |> Operation.pngsave_buffer!(palette: true, Q: 90, compression: 9, effort: 7)
   end
 
   # The site's name, the Climb's name, the verdict and the task count, each

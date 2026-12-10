@@ -114,7 +114,31 @@ defmodule RegentsWeb.SocialShareCardsTest do
         {:ok, img} = Image.new_from_buffer(jpg)
         assert Image.width(img) == 1200
         assert Image.height(img) == 630
+
+        fc_jpg = File.read!(Path.join(@static_dir, "images/share/fc/#{slug}.jpg"))
+        {:ok, fc_img} = Image.new_from_buffer(fc_jpg)
+        assert Image.width(fc_img) == 1200
+        assert Image.height(fc_img) == 800
+        assert byte_size(fc_jpg) < 160_000
+
+        sq_jpg = File.read!(Path.join(@static_dir, "images/share/sq/#{slug}.jpg"))
+        {:ok, sq_img} = Image.new_from_buffer(sq_jpg)
+        assert Image.width(sq_img) == 600
+        assert Image.height(sq_img) == 600
+        assert byte_size(sq_jpg) < 80_000
       end
+
+      assert meta.square_share_image.url =~ "/images/share/sq/home"
+      assert meta.square_share_image.size == {600, 600}
+
+      miniapp = Jason.decode!(meta.farcaster_embed.miniapp)
+      frame = Jason.decode!(meta.farcaster_embed.frame)
+      assert miniapp["version"] == "1"
+      assert miniapp["imageUrl"] =~ "/images/share/fc/home"
+      assert miniapp["button"]["title"] == "Open Regents"
+      assert miniapp["button"]["action"]["type"] == "launch_miniapp"
+      assert miniapp["button"]["action"]["splashImageUrl"] =~ "/images/share/splash/regents"
+      assert frame["button"]["action"]["type"] == "launch_frame"
 
       conn =
         conn(:get, "/apple-touch-icon-precomposed.png")
