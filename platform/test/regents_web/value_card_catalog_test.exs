@@ -89,6 +89,34 @@ defmodule RegentsWeb.ValueCardCatalogTest do
       end
     end
 
+    test "marketing Highlights decks on /techtree, /keyfleet, and /autolaunch mount live ValueCard canvases instead of static images" do
+      highlight_checks = [
+        {"/techtree", "techtree-highlights-deck", 51,
+         ~w(techtree/compare techtree/check techtree/repo techtree/train techtree/watch techtree/wallet)},
+        {"/keyfleet", "keyfleet-highlights-deck", 52,
+         ~w(fleet keyfleet/rooms keyfleet/board keyfleet/link keyfleet/ballot keyfleet/ledger)},
+        {"/autolaunch", "autolaunch-highlights-deck", 53,
+         ~w(autolaunch/clearing autolaunch/vault autolaunch/address autolaunch/signature autolaunch/handoff autolaunch/blocks)}
+      ]
+
+      for {path, deck_id, oct, expected_panels} <- highlight_checks do
+        resp = get_html(path, oct)
+        assert resp.status == 200, "expected 200 on #{path}, got #{resp.status}"
+        doc = Floki.parse_document!(resp.resp_body)
+
+        cards = Floki.find(doc, "##{deck_id} li.highlight")
+        assert length(cards) == length(expected_panels)
+
+        assert Floki.attribute(cards, "data-value-card") == expected_panels
+        assert Floki.attribute(cards, "phx-hook") == List.duplicate("ValueCard", length(cards))
+
+        assert length(Floki.find(doc, "##{deck_id} canvas[data-value-card-canvas]")) ==
+                 length(cards)
+
+        assert Floki.find(doc, "##{deck_id} li.highlight > img.highlight__picture") == []
+      end
+    end
+
     test "app surfaces render contextual value cards" do
       checks = [
         {"/stake", 31, ~w(prorata regent/streams regent/coin)},

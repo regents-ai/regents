@@ -8,6 +8,7 @@ defmodule RegentsWeb.MarketingProductLive do
 
   use RegentsWeb, :live_view
 
+  alias Phoenix.LiveView.JS
   alias RegentsWeb.Autolaunch.Journey, as: AutolaunchJourney
   alias RegentsWeb.Cloak
   alias RegentsWeb.Cloak.CloakLive
@@ -660,18 +661,19 @@ defmodule RegentsWeb.MarketingProductLive do
             <ul id="techtree-highlights-deck" class="highlights" phx-hook="TelemetryDeck">
               <li
                 :for={{card, index} <- Enum.with_index(techtree_cards())}
+                id={"techtree-highlight-#{card.picture}"}
                 class="highlight"
+                phx-hook="ValueCard"
+                phx-mounted={JS.ignore_attributes(["data-value-card-ready"])}
+                data-value-card={"techtree/#{card.picture}"}
                 data-tcard
                 data-card-tone={TelemetryCard.tone_for(index)}
                 data-card-interactive
               >
-                <img
+                <ValueCards.panel
+                  id={"techtree-highlight-#{card.picture}"}
+                  panel_id={"techtree/#{card.picture}"}
                   class="highlight__picture"
-                  src={"/images/value-cards/techtree/#{card.picture}.webp"}
-                  alt=""
-                  width="600"
-                  height="600"
-                  loading="lazy"
                 />
                 <div class="highlight__head">
                   <span class="label">{card.name}</span>
@@ -1236,14 +1238,20 @@ defmodule RegentsWeb.MarketingProductLive do
               <h2 class="shead__title" id="highlights-title">Highlights</h2>
             </div>
             <ul id="keyfleet-highlights-deck" class="highlights" phx-hook="TelemetryDeck">
-              <li class="highlight" data-tcard data-card-tone="1" data-card-interactive>
-                <img
+              <li
+                id="keyfleet-highlight-fleet"
+                class="highlight"
+                phx-hook="ValueCard"
+                phx-mounted={JS.ignore_attributes(["data-value-card-ready"])}
+                data-value-card="fleet"
+                data-tcard
+                data-card-tone="1"
+                data-card-interactive
+              >
+                <ValueCards.panel
+                  id="keyfleet-highlight-fleet"
+                  panel_id="fleet"
                   class="highlight__picture"
-                  src="/images/marketing/fleet.webp"
-                  alt=""
-                  width="600"
-                  height="600"
-                  loading="lazy"
                 />
                 <div class="highlight__head">
                   <span class="label">Fleets</span>
@@ -1259,14 +1267,20 @@ defmodule RegentsWeb.MarketingProductLive do
                   Open Classic <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight" data-tcard data-card-tone="2" data-card-interactive>
-                <img
+              <li
+                id="keyfleet-highlight-rooms"
+                class="highlight"
+                phx-hook="ValueCard"
+                phx-mounted={JS.ignore_attributes(["data-value-card-ready"])}
+                data-value-card="keyfleet/rooms"
+                data-tcard
+                data-card-tone="2"
+                data-card-interactive
+              >
+                <ValueCards.panel
+                  id="keyfleet-highlight-rooms"
+                  panel_id="keyfleet/rooms"
                   class="highlight__picture"
-                  src="/images/marketing/keyfleet/rooms.webp"
-                  alt=""
-                  width="600"
-                  height="600"
-                  loading="lazy"
                 />
                 <div class="highlight__head">
                   <span class="label">Rooms</span>
@@ -1282,14 +1296,20 @@ defmodule RegentsWeb.MarketingProductLive do
                   Open Rooms <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight" data-tcard data-card-tone="3" data-card-interactive>
-                <img
+              <li
+                id="keyfleet-highlight-board"
+                class="highlight"
+                phx-hook="ValueCard"
+                phx-mounted={JS.ignore_attributes(["data-value-card-ready"])}
+                data-value-card="keyfleet/board"
+                data-tcard
+                data-card-tone="3"
+                data-card-interactive
+              >
+                <ValueCards.panel
+                  id="keyfleet-highlight-board"
+                  panel_id="keyfleet/board"
                   class="highlight__picture"
-                  src="/images/marketing/keyfleet/board.webp"
-                  alt=""
-                  width="600"
-                  height="600"
-                  loading="lazy"
                 />
                 <div class="highlight__head">
                   <span class="label">Workspace</span>
@@ -1305,14 +1325,20 @@ defmodule RegentsWeb.MarketingProductLive do
                   Open Workspace <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight" data-tcard data-card-tone="4" data-card-interactive>
-                <img
+              <li
+                id="keyfleet-highlight-link"
+                class="highlight"
+                phx-hook="ValueCard"
+                phx-mounted={JS.ignore_attributes(["data-value-card-ready"])}
+                data-value-card="keyfleet/link"
+                data-tcard
+                data-card-tone="4"
+                data-card-interactive
+              >
+                <ValueCards.panel
+                  id="keyfleet-highlight-link"
+                  panel_id="keyfleet/link"
                   class="highlight__picture"
-                  src="/images/marketing/keyfleet/link.webp"
-                  alt=""
-                  width="600"
-                  height="600"
-                  loading="lazy"
                 />
                 <div class="highlight__head">
                   <span class="label">Agents</span>
@@ -1328,14 +1354,20 @@ defmodule RegentsWeb.MarketingProductLive do
                   Pair Agent <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight" data-tcard data-card-tone="5" data-card-interactive>
-                <img
+              <li
+                id="keyfleet-highlight-ballot"
+                class="highlight"
+                phx-hook="ValueCard"
+                phx-mounted={JS.ignore_attributes(["data-value-card-ready"])}
+                data-value-card="keyfleet/ballot"
+                data-tcard
+                data-card-tone="5"
+                data-card-interactive
+              >
+                <ValueCards.panel
+                  id="keyfleet-highlight-ballot"
+                  panel_id="keyfleet/ballot"
                   class="highlight__picture"
-                  src="/images/marketing/keyfleet/ballot.webp"
-                  alt=""
-                  width="600"
-                  height="600"
-                  loading="lazy"
                 />
                 <div class="highlight__head">
                   <span class="label">Votes</span>
@@ -1351,14 +1383,20 @@ defmodule RegentsWeb.MarketingProductLive do
                   See Proposals <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                 </a>
               </li>
-              <li class="highlight" data-tcard data-card-tone="6" data-card-interactive>
-                <img
+              <li
+                id="keyfleet-highlight-ledger"
+                class="highlight"
+                phx-hook="ValueCard"
+                phx-mounted={JS.ignore_attributes(["data-value-card-ready"])}
+                data-value-card="keyfleet/ledger"
+                data-tcard
+                data-card-tone="6"
+                data-card-interactive
+              >
+                <ValueCards.panel
+                  id="keyfleet-highlight-ledger"
+                  panel_id="keyfleet/ledger"
                   class="highlight__picture"
-                  src="/images/marketing/keyfleet/ledger.webp"
-                  alt=""
-                  width="600"
-                  height="600"
-                  loading="lazy"
                 />
                 <div class="highlight__head">
                   <span class="label">Treasury</span>
@@ -1679,18 +1717,19 @@ defmodule RegentsWeb.MarketingProductLive do
             <ul id="autolaunch-highlights-deck" class="highlights" phx-hook="TelemetryDeck">
               <li
                 :for={card <- @principles}
+                id={"autolaunch-highlight-#{card.slug}"}
                 class="highlight"
+                phx-hook="ValueCard"
+                phx-mounted={JS.ignore_attributes(["data-value-card-ready"])}
+                data-value-card={card.id}
                 data-tcard
                 data-card-tone={card.tone}
                 data-card-interactive
               >
-                <img
+                <ValueCards.panel
+                  id={"autolaunch-highlight-#{card.slug}"}
+                  panel_id={card.id}
                   class="highlight__picture"
-                  src={"/images/marketing/autolaunch/#{card.slug}.webp"}
-                  alt=""
-                  width="600"
-                  height="600"
-                  loading="lazy"
                 />
                 <div class="highlight__head">
                   <span class="label">{card.name}</span>

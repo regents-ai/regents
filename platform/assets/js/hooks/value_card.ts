@@ -27,12 +27,15 @@ export const ValueCard = {
       interact({canvas, renderer}) {
         const events = new AbortController()
         const options = {passive: true, signal: events.signal}
-        card.addEventListener("pointermove", (event: PointerEvent) => {
-          if (event.pointerType !== "mouse") return
+        const track = (event: PointerEvent) => {
+          if (event.pointerType === "touch") return
           const {left, top, width, height} = canvas().getBoundingClientRect()
+          if (width <= 0 || height <= 0) return
           const across = (place: number, length: number) => Math.min(1, Math.max(0, place / length))
           renderer()?.point([across(event.clientX - left, width), across(event.clientY - top, height)])
-        }, options)
+        }
+        card.addEventListener("pointerenter", track, options)
+        card.addEventListener("pointermove", track, options)
         card.addEventListener("pointerleave", () => renderer()?.point(null), options)
         return () => events.abort()
       },

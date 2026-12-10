@@ -81,16 +81,24 @@ defmodule RegentsWeb.Components.ValueCards do
   end
 
   attr :id, :string, required: true
-  attr :card, :map, required: true
-  attr :away, :boolean, default: false
+  attr :panel_id, :string, required: true
+  attr :class, :string, default: "value-card__panel"
+  attr :post_math, :map, default: nil
 
-  defp face(assigns) do
+  @doc """
+  Renders the animated WebGPU panel stage with its WebP still fallback.
+
+  The enclosing card element must attach `phx-hook="ValueCard"`,
+  `phx-mounted={JS.ignore_attributes(["data-value-card-ready"])}`, and
+  `data-value-card={panel_id}`.
+  """
+  def panel(assigns) do
     ~H"""
-    <div class="value-card__panel" aria-hidden="true">
-      <PostMath.stamp :if={@card[:post_math]} post_math={@card.post_math} />
+    <div class={@class} aria-hidden="true">
+      <PostMath.stamp :if={@post_math} post_math={@post_math} />
       <img
         class="value-card__still"
-        src={~p"/images/value-cards/#{Path.split(@card.id <> ".webp")}"}
+        src={~p"/images/value-cards/#{Path.split(@panel_id <> ".webp")}"}
         alt=""
         width="600"
         height="600"
@@ -101,6 +109,16 @@ defmodule RegentsWeb.Components.ValueCards do
         <canvas data-value-card-canvas></canvas>
       </div>
     </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :card, :map, required: true
+  attr :away, :boolean, default: false
+
+  defp face(assigns) do
+    ~H"""
+    <.panel id={@id} panel_id={@card.id} post_math={@card[:post_math]} />
     <div class="value-card__words">
       <p class="value-card__name">{@card.name}</p>
       <p class="value-card__headline">{@card.headline}</p>

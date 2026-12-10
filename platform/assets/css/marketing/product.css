@@ -340,11 +340,34 @@
     box-shadow: var(--shadow-sm);
   }
   .highlight__picture {
+    position: relative;
+    overflow: hidden;
     aspect-ratio: 3 / 2;
     inline-size: 100%;
+    background: var(--palette-obsidian-deep);
+  }
+  .highlight__picture :is(.value-card__still, .value-card__stage) {
+    position: absolute;
+    inset: 50% 0 auto;
+    display: block;
+    inline-size: 100%;
     block-size: auto;
-    object-fit: cover;
-    background: var(--color-surface-sunken);
+    aspect-ratio: 1 / 1;
+    translate: 0 -50%;
+  }
+  .highlight__picture .value-card__stage {
+    opacity: 0;
+    transition: opacity 280ms var(--ease-out);
+  }
+  .highlight__picture .value-card__stage canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+  .highlight[data-value-card-ready="true"] .value-card__stage {
+    opacity: 1;
   }
   .highlight__head {
     display: flex;
