@@ -1,0 +1,940 @@
+defmodule RegentsWeb.Techtree.Components.SkillInsights do
+  @moduledoc """
+  Shared live and post-delivery Skill Uplift insight panels rendered across:
+  - `/techtree/account/orders/:id` (`OrdersLive`)
+  - `/techtree/track/:id` (`OrderTrackLive`)
+  - `/techtree/account/projects/:id` (`ProjectsLive`)
+
+  Follows Techtree's restrained neutral palette, tabular numerals, and single
+  chart accent (`--color-chart-line`), keeping comparison deltas in plain
+  secondary text and never exposing internal compute-unit or COGS keys.
+  """
+
+  use RegentsWeb, :html
+
+  alias Regent.Primitives
+  alias Regents.Techtree.Factory.LiveTelemetry
+
+  # ---------------------------------------------------------------------------
+  # 1. Live Search Telemetry & Score-vs-Round Plateau Curve (#2)
+  # ---------------------------------------------------------------------------
+
+  attr :order, :map, required: true
+  attr :id_prefix, :string, default: "order"
+
+  def live_telemetry_panel(assigns) do
+    lp = LiveTelemetry.strip_internal_keys(assigns.order.live_progress || %{})
+    summary = LiveTelemetry.summary(assigns.order.state, lp)
+    chart = LiveTelemetry.chart_series(lp)
+    rounds = if is_list(lp["rounds"]), do: lp["rounds"], else: []
+
+    assigns =
+      assign(assigns,
+        lp: lp,
+        summary: summary,
+        chart: chart,
+        rounds: rounds,
+        has_telemetry?:
+          is_number(summary.baseline_rate) or is_number(summary.best_rate) or
+            is_integer(summary.attempt) or chart != nil or
+            (is_binary(lp["stage"]) and lp["stage"] != "")
+      )
+
+    ~H"""
+    <div :if={@has_telemetry?} id={"#{@id_prefix}-live-telemetry"} class="skill-telemetry">
+      <div class="skill-telemetry__bar" aria-label="Pipeline progress">
+        <div class="skill-telemetry__bar-head">
+          <span class="skill-telemetry__stage">{human_stage(@summary.stage)}</span>
+          <span class="skill-telemetry__pct">{@summary.progress_percent}%</span>
+        </div>
+        <div
+          class="skill-telemetry__track"
+          role="progressbar"
+          aria-valuenow={@summary.progress_percent}
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-label="Uplift pipeline completion"
+        >
+          <span
+            class="skill-telemetry__fill"
+            style={"inline-size: #{@summary.progress_percent}%"}
+          />
+        </div>
+      </div>
+
+      <dl class="project-facts project-facts--row skill-telemetry__kpis">
+        <div>
+          <dt>Baseline</dt>
+          <dd>{format_rate(@summary.baseline_rate, @summary.baseline_score)}</dd>
+        </div>
+        <div>
+          <dt>Current best</dt>
+          <dd>
+            {format_rate(@summary.best_rate, @summary.best_score)}
+            <span
+              :if={is_number(@summary.baseline_rate) and is_number(@summary.best_rate)}
+              class="project-note"
+            >
+              {format_pp_delta(@summary.best_rate - @summary.baseline_rate)}
+            </span>
+          </dd>
+        </div>
+        <div>
+          <dt>Search rounds</dt>
+          <dd>{format_rounds(@summary.attempt, @summary.max_attempts, @summary.rounds_completed)}</dd>
+        </div>
+        <div>
+          <dt>Elapsed</dt>
+          <dd>{format_elapsed(@summary.elapsed_seconds)}</dd>
+        </div>
+      </dl>
+
+      <div :if={@chart} id={"#{@id_prefix}-plateau-chart"} class="skill-chart">
+        <div class="skill-chart__head">
+          <div>
+            <h3 class="skill-chart__title">Search curve &amp; plateau telemetry</h3>
+            <p class="project-note">
+              Working-split score across search rounds
+              <span :if={@chart.peak_round > 0}>
+                · peak reached on round {@chart.peak_round} ({@chart.peak_pct}%)
+              </span>
+            </p>
+          </div>
+          <span :if={@chart.stop_label} class="skill-chart__stop">
+            {@chart.stop_label}
+          </span>
+        </div>
+
+        <svg
+          class="skill-chart__svg"
+          viewBox={"0 0 #{@chart.width} #{@chart.height}"}
+          role="img"
+          aria-label={"Score progression across #{@chart.rounds_count} search rounds, peaking at #{@chart.peak_pct}%"}
+        >
+          <line
+            x1={@chart.pad_x}
+            y1="14"
+            x2={@chart.width - @chart.pad_x}
+            y2="14"
+            class="skill-chart__grid"
+          />
+          <line
+            x1={@chart.pad_x}
+            y1="75"
+            x2={@chart.width - @chart.pad_x}
+            y2="75"
+            class="skill-chart__grid"
+          />
+          <line
+            x1={@chart.pad_x}
+            y1={@chart.bottom_y}
+            x2={@chart.width - @chart.pad_x}
+            y2={@chart.bottom_y}
+            class="skill-chart__axis"
+          />
+          <line
+            :if={@chart.baseline_y}
+            x1={@chart.pad_x}
+            y1={@chart.baseline_y}
+            x2={@chart.width - @chart.pad_x}
+            y2={@chart.baseline_y}
+            class="skill-chart__baseline"
+          />
+          <polygon points={@chart.area_polygon} class="skill-chart__area" />
+          <polyline points={@chart.best_polyline} class="skill-chart__line" />
+          <circle
+            :for={pt <- @chart.coords}
+            cx={pt.x}
+            cy={pt.y_work}
+            r={if pt.kept, do: "4", else: "3"}
+            class={if pt.kept, do: "skill-chart__dot skill-chart__dot--kept", else: "skill-chart__dot"}
+          >
+            <title>
+              Round {pt.round} ({pt.family || "trial"}): working {pt.working_pct}%, best {pt.best_pct}%
+            </title>
+          </circle>
+          <circle
+            :if={@chart.peak_round > 0}
+            cx={@chart.peak_x}
+            cy={@chart.peak_y}
+            r="6"
+            class="skill-chart__peak"
+          >
+            <title>Peak round {@chart.peak_round}: {@chart.peak_pct}%</title>
+          </circle>
+          <text x="4" y="18" class="skill-chart__label">100%</text>
+          <text x="8" y="79" class="skill-chart__label">50%</text>
+          <text x="14" y={@chart.bottom_y + 3} class="skill-chart__label">0%</text>
+          <text
+            :for={pt <- label_ticks(@chart.coords)}
+            x={pt.x}
+            y={@chart.height - 5}
+            text-anchor="middle"
+            class="skill-chart__label"
+          >
+            {if pt.round == 0, do: "Base", else: "R#{pt.round}"}
+          </text>
+        </svg>
+
+        <details :if={@rounds != []} class="skill-chart__details">
+          <summary>Round-by-round breakdown ({length(@rounds)})</summary>
+          <div class="project-table" tabindex="0">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Round</th>
+                  <th scope="col">Strategy</th>
+                  <th scope="col">Working</th>
+                  <th scope="col">Best</th>
+                  <th scope="col">Lift</th>
+                  <th scope="col">Outcome</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr :for={r <- @rounds}>
+                  <th scope="row">R{r["round"]}</th>
+                  <td>{r["family"] || r["variant"] || "candidate"}</td>
+                  <td>{format_rate(r["working_rate"], r["working_score"])}</td>
+                  <td>{format_rate(r["best_working_rate"], nil)}</td>
+                  <td>{format_signed_pp(r["cumulative_gain_pp"])}</td>
+                  <td>{round_outcome(r)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </div>
+    """
+  end
+
+  # ---------------------------------------------------------------------------
+  # 2. Upfront Zero-CU Preflight, Target-Model Proof & Power Meter (#5)
+  # ---------------------------------------------------------------------------
+
+  attr :preflight, :map, required: true
+  attr :lane, :atom, default: :skills
+  attr :id, :string, default: "order-preflight-card"
+
+  def preflight_contract_card(assigns) do
+    split = assigns.preflight[:split]
+    vc = assigns.preflight[:verifier_checks] || %{}
+
+    assigns =
+      assign(assigns,
+        split: split,
+        split_pcts: split_percentages(split),
+        vc: vc,
+        has_verifiers?:
+          is_boolean(vc[:oracle_ok]) or is_boolean(vc[:nop_ok]) or is_boolean(vc[:leakage_ok])
+      )
+
+    ~H"""
+    <section
+      :if={@lane == :skills}
+      id={@id}
+      class="account-panel account-details skill-preflight"
+      aria-labelledby={"#{@id}-title"}
+    >
+      <div class="project-verdict__head">
+        <h2 id={"#{@id}-title"}>Run contract &amp; preflight</h2>
+        <Primitives.status tone={power_tone(@preflight.power_tier)}>
+          {@preflight.power_label}
+        </Primitives.status>
+      </div>
+
+      <Primitives.notice
+        :if={@preflight.underpowered}
+        id={"#{@id}-power-warning"}
+        tone="warning"
+      >
+        <strong>Low statistical power:</strong> {@preflight.power_note}
+      </Primitives.notice>
+
+      <Primitives.notice
+        :if={@preflight.model_parity == "mismatch"}
+        id={"#{@id}-model-mismatch"}
+        tone="warning"
+      >
+        <strong>Target model mismatch detected:</strong>
+        Requested <code>{@preflight.resolved_model}</code>, but runner reported
+        <code>{@preflight.active_model}</code>.
+      </Primitives.notice>
+
+      <Primitives.notice
+        :if={@preflight.max_length_ok == false}
+        id={"#{@id}-truncation-warning"}
+        tone="warning"
+      >
+        <strong>Context length warning:</strong>
+        <code>SKILL.md</code> is ~{@preflight.skill_tokens_est} tokens (over {@preflight.max_safe_skill_tokens}
+        recommended), which risks prompt truncation on smaller context windows.
+      </Primitives.notice>
+
+      <dl class="project-facts project-facts--row">
+        <div>
+          <dt>Requested target model</dt>
+          <dd>
+            <code>{@preflight.resolved_model}</code>
+            <span class="project-note">({@preflight.recommended_gpu} tier)</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Model parity</dt>
+          <dd>
+            <span class="skill-parity-label">{parity_label(@preflight.model_parity)}</span>
+            <span :if={@preflight.active_model} class="project-note">
+              · {@preflight.active_model}
+            </span>
+          </dd>
+        </div>
+        <div>
+          <dt>Test cases &amp; split</dt>
+          <dd>
+            {format_case_count(@preflight.case_count, @split)}
+          </dd>
+        </div>
+        <div :if={is_integer(@preflight.skill_tokens_est)}>
+          <dt>SKILL.md size</dt>
+          <dd>
+            ~{@preflight.skill_tokens_est} tokens
+            <span class="project-note">
+              {if @preflight.max_length_ok == false, do: "· high", else: "· fits context"}
+            </span>
+          </dd>
+        </div>
+      </dl>
+
+      <div :if={@split_pcts} class="skill-split-bar" aria-label="Three-way dataset split">
+        <div class="skill-split-bar__track">
+          <span
+            class="skill-split-bar__seg skill-split-bar__seg--working"
+            style={"inline-size: #{@split_pcts.working}%"}
+            title={"Working split: #{@split["working"]}"}
+          />
+          <span
+            class="skill-split-bar__seg skill-split-bar__seg--choosing"
+            style={"inline-size: #{@split_pcts.choosing}%"}
+            title={"Choosing split: #{@split["choosing"]}"}
+          />
+          <span
+            class="skill-split-bar__seg skill-split-bar__seg--final"
+            style={"inline-size: #{@split_pcts.final}%"}
+            title={"Frozen held-out split: #{@split["final"]}"}
+          />
+        </div>
+        <p class="project-note">{@preflight.power_note}</p>
+      </div>
+
+      <div :if={@has_verifiers?} class="skill-verifiers">
+        <span class="project-note">Verifier sanity checks:</span>
+        <span :if={is_boolean(@vc[:oracle_ok])} class="skill-verifier-item">
+          Oracle: {if @vc[:oracle_ok], do: "verified", else: "flagged"}
+        </span>
+        <span :if={is_boolean(@vc[:nop_ok])} class="skill-verifier-item">
+          No-op: {if @vc[:nop_ok], do: "zero baseline", else: "flagged"}
+        </span>
+        <span :if={is_boolean(@vc[:leakage_ok])} class="skill-verifier-item">
+          Split leakage: {if @vc[:leakage_ok], do: "clean", else: "flagged"}
+        </span>
+      </div>
+    </section>
+    """
+  end
+
+  # ---------------------------------------------------------------------------
+  # 3. Interactive Side-by-Side / Unified SKILL.md Diff Viewer (#3)
+  # ---------------------------------------------------------------------------
+
+  attr :id, :string, default: "skill-diff"
+  attr :diff, :map, required: true
+  attr :mode, :string, default: "side_by_side"
+
+  def skill_diff_viewer(assigns) do
+    mode = if assigns.mode in ["unified", "side_by_side"], do: assigns.mode, else: "side_by_side"
+    assigns = assign(assigns, :mode, mode)
+
+    ~H"""
+    <section
+      :if={@diff}
+      id={@id}
+      class="account-panel skill-diff"
+      aria-labelledby={"#{@id}-title"}
+    >
+      <div class="skill-diff__head">
+        <div>
+          <h2 id={"#{@id}-title"}>SKILL.md diff</h2>
+          <p class="project-note">
+            <span class="skill-diff__stat">+{@diff.stats.added_lines}</span>
+            /
+            <span class="skill-diff__stat">−{@diff.stats.removed_lines} lines</span>
+            <span :if={is_integer(@diff.stats.token_delta)}>
+              · {format_signed_int(@diff.stats.token_delta)} est. tokens ({@diff.stats.original_tokens_est} → {@diff.stats.revised_tokens_est})
+            </span>
+          </p>
+        </div>
+
+        <div class="skill-diff__controls">
+          <div class="skill-segmented" role="group" aria-label="Diff layout">
+            <button
+              type="button"
+              class={["skill-segmented__btn", @mode == "side_by_side" && "is-active"]}
+              phx-click="set_diff_mode"
+              phx-value-mode="side_by_side"
+              aria-pressed={to_string(@mode == "side_by_side")}
+            >
+              Side by side
+            </button>
+            <button
+              type="button"
+              class={["skill-segmented__btn", @mode == "unified" && "is-active"]}
+              phx-click="set_diff_mode"
+              phx-value-mode="unified"
+              aria-pressed={to_string(@mode == "unified")}
+            >
+              Unified
+            </button>
+          </div>
+          <Primitives.copy_icon
+            :if={is_binary(@diff.revised_md) and @diff.revised_md != ""}
+            id={"#{@id}-copy-revised"}
+            text={@diff.revised_md}
+            label="Copy revised SKILL.md"
+          />
+        </div>
+      </div>
+
+      <div :if={@diff.rationale != []} class="skill-diff__rationale">
+        <h3>Why each edit mattered</h3>
+        <ul>
+          <li :for={item <- @diff.rationale}>
+            <strong>{item.label}:</strong> {item.detail}
+          </li>
+        </ul>
+      </div>
+
+      <div :if={@mode == "unified"} class="skill-diff__scroll" tabindex="0">
+        <table class="skill-diff__table skill-diff__table--unified">
+          <thead>
+            <tr>
+              <th scope="col" class="skill-diff__ln">Old</th>
+              <th scope="col" class="skill-diff__ln">New</th>
+              <th scope="col">Content</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr :for={line <- @diff.unified_lines} class={"skill-diff__row--#{line.kind}"}>
+              <td class="skill-diff__ln">{line.old_line || ""}</td>
+              <td class="skill-diff__ln">{line.new_line || ""}</td>
+              <td class="skill-diff__code">
+                <span class="skill-diff__sigil">{diff_sigil(line.kind)}</span><code>{line.text}</code>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div :if={@mode == "side_by_side"} class="skill-diff__scroll" tabindex="0">
+        <table class="skill-diff__table skill-diff__table--split">
+          <thead>
+            <tr>
+              <th scope="col" class="skill-diff__ln">Old</th>
+              <th scope="col">Original SKILL.md</th>
+              <th scope="col" class="skill-diff__ln">New</th>
+              <th scope="col">Revised SKILL.md</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr :for={row <- @diff.side_by_side_rows}>
+              <td class={["skill-diff__ln", row.left && "skill-diff__cell--#{row.left.kind}"]}>
+                {row.left && row.left.line}
+              </td>
+              <td class={["skill-diff__code", row.left && "skill-diff__cell--#{row.left.kind}"]}>
+                <code :if={row.left}>{row.left.text}</code>
+              </td>
+              <td class={["skill-diff__ln", row.right && "skill-diff__cell--#{row.right.kind}"]}>
+                {row.right && row.right.line}
+              </td>
+              <td class={["skill-diff__code", row.right && "skill-diff__cell--#{row.right.kind}"]}>
+                <code :if={row.right}>{row.right.text}</code>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p :if={@diff.truncated?} class="project-note">
+        Showing first {length(@diff.unified_lines)} of {@diff.total_diff_lines} lines. Download the
+        verified package for the full files.
+      </p>
+    </section>
+    """
+  end
+
+  # ---------------------------------------------------------------------------
+  # 4. Expandable Per-Case Flip Matrix & Failure Autopsy Drawer (#4)
+  # ---------------------------------------------------------------------------
+
+  attr :id, :string, default: "project-cases"
+  attr :cases, :list, required: true
+  attr :intake_cases, :map, default: %{}
+  attr :filter, :string, default: "all"
+  attr :selected_case, :string, default: nil
+
+  def case_flip_matrix(assigns) do
+    enriched =
+      Enum.map(assigns.cases, fn item ->
+        id = to_string(item["id"] || "")
+        orig = item["original_solved"] || 0
+        sel = item["selected_solved"] || 0
+        rep = max(1, item["repeats"] || 1)
+        change_kind = case_change(orig, sel)
+        flaky? = (orig > 0 and orig < rep) or (sel > 0 and sel < rep)
+        intake = Map.get(assigns.intake_cases, id) || %{}
+
+        tags =
+          cond do
+            is_list(item["failure_tags"]) and item["failure_tags"] != [] ->
+              item["failure_tags"]
+
+            change_kind == :worse ->
+              ["regression"]
+
+            flaky? ->
+              ["repeat_variance"]
+
+            sel == 0 ->
+              ["unsolved"]
+
+            true ->
+              []
+          end
+
+        %{
+          id: id,
+          original_solved: orig,
+          selected_solved: sel,
+          repeats: rep,
+          change: change_kind,
+          flaky?: flaky?,
+          tags: tags,
+          prompt: item["prompt"] || intake[:prompt],
+          answer: item["answer"] || intake[:answer],
+          wrong: item["wrong"] || intake[:wrong],
+          baseline_output: item["original_output"] || item["baseline_output"],
+          revised_output: item["selected_output"] || item["revised_output"],
+          autopsy: item["autopsy"] || item["failure_reason"]
+        }
+      end)
+
+    counts = %{
+      all: length(enriched),
+      improved: Enum.count(enriched, &(&1.change == :better)),
+      regressed: Enum.count(enriched, &(&1.change == :worse)),
+      flaky: Enum.count(enriched, & &1.flaky?),
+      same: Enum.count(enriched, &(&1.change == :same))
+    }
+
+    filter = if assigns.filter in ~w(all improved regressed flaky same), do: assigns.filter, else: "all"
+
+    filtered =
+      case filter do
+        "improved" -> Enum.filter(enriched, &(&1.change == :better))
+        "regressed" -> Enum.filter(enriched, &(&1.change == :worse))
+        "flaky" -> Enum.filter(enriched, & &1.flaky?)
+        "same" -> Enum.filter(enriched, &(&1.change == :same))
+        _ -> enriched
+      end
+
+    assigns =
+      assign(assigns,
+        counts: counts,
+        filter: filter,
+        filtered: filtered
+      )
+
+    ~H"""
+    <section
+      :if={@counts.all > 0}
+      class="account-panel"
+      aria-labelledby={"#{@id}-title"}
+    >
+      <div class="skill-diff__head">
+        <div>
+          <h2 id={"#{@id}-title"}>Held-out case flip matrix</h2>
+          <p class="project-note">
+            Click any case to inspect its prompt, expected answer, and failure autopsy.
+          </p>
+        </div>
+
+        <div class="skill-filters" role="group" aria-label="Filter cases">
+          <button
+            :for={
+              {key, label, count} <- [
+                {"all", "All", @counts.all},
+                {"improved", "Improved", @counts.improved},
+                {"regressed", "Regressed", @counts.regressed},
+                {"flaky", "Flaky", @counts.flaky},
+                {"same", "Unchanged", @counts.same}
+              ]
+            }
+            type="button"
+            class={["skill-filter-btn", @filter == key && "is-active"]}
+            phx-click="filter_cases"
+            phx-value-filter={key}
+            aria-pressed={to_string(@filter == key)}
+          >
+            {label} <span class="skill-filter-btn__count">{count}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="project-table" role="region" aria-labelledby={"#{@id}-title"} tabindex="0">
+        <table id={@id}>
+          <thead>
+            <tr>
+              <th scope="col">Case</th>
+              <th scope="col">Before</th>
+              <th scope="col">After</th>
+              <th scope="col">Change</th>
+              <th scope="col">Signals</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr :if={@filtered == []}>
+              <td colspan="5" class="project-note">No cases match this filter.</td>
+            </tr>
+            <%= for item <- @filtered do %>
+              <tr
+                data-change={item.change}
+                class={["skill-case-row", @selected_case == item.id && "is-selected"]}
+                phx-click="toggle_case"
+                phx-value-case={item.id}
+              >
+                <th scope="row">
+                  <button
+                    type="button"
+                    class="skill-case-trigger"
+                    aria-expanded={to_string(@selected_case == item.id)}
+                  >
+                    <span class="skill-case-chevron" aria-hidden="true">
+                      {if @selected_case == item.id, do: "▾", else: "▸"}
+                    </span>
+                    <bdi>{item.id}</bdi>
+                  </button>
+                </th>
+                <td>
+                  <span class="skill-dots" aria-hidden="true">
+                    <span
+                      :for={idx <- 1..min(item.repeats, 10)}
+                      class={["skill-dot", idx <= item.original_solved && "is-solved"]}
+                    />
+                  </span>
+                  <span>{item.original_solved} of {item.repeats}</span>
+                </td>
+                <td>
+                  <span class="skill-dots" aria-hidden="true">
+                    <span
+                      :for={idx <- 1..min(item.repeats, 10)}
+                      class={[
+                        "skill-dot",
+                        idx <= item.selected_solved && "is-solved skill-dot--after"
+                      ]}
+                    />
+                  </span>
+                  <span>{item.selected_solved} of {item.repeats}</span>
+                </td>
+                <td>{change_text(item.change, item.selected_solved - item.original_solved)}</td>
+                <td>
+                  <span :if={item.tags == []} class="project-note">—</span>
+                  <span :for={tag <- item.tags} class="skill-tag">{tag}</span>
+                </td>
+              </tr>
+
+              <tr :if={@selected_case == item.id} class="skill-case-drawer-row">
+                <td colspan="5">
+                  <div class="skill-case-drawer">
+                    <dl class="project-facts">
+                      <div :if={is_binary(item.prompt)}>
+                        <dt>Prompt</dt>
+                        <dd class="project-goal">{item.prompt}</dd>
+                      </div>
+                      <div :if={is_binary(item.answer)}>
+                        <dt>Expected answer</dt>
+                        <dd><code>{item.answer}</code></dd>
+                      </div>
+                      <div :if={is_binary(item.wrong)}>
+                        <dt>Contrast (wrong) answer</dt>
+                        <dd><code>{item.wrong}</code></dd>
+                      </div>
+                      <div :if={is_binary(item.baseline_output)}>
+                        <dt>Baseline output</dt>
+                        <dd><pre class="skill-case-pre">{item.baseline_output}</pre></dd>
+                      </div>
+                      <div :if={is_binary(item.revised_output)}>
+                        <dt>Revised output</dt>
+                        <dd><pre class="skill-case-pre">{item.revised_output}</pre></dd>
+                      </div>
+                      <div :if={is_binary(item.autopsy)}>
+                        <dt>Failure autopsy</dt>
+                        <dd>{item.autopsy}</dd>
+                      </div>
+                    </dl>
+                    <p
+                      :if={
+                        is_nil(item.prompt) and is_nil(item.baseline_output) and
+                          is_nil(item.revised_output)
+                      }
+                      class="project-note"
+                    >
+                      This archive stored aggregate repeat counts ({item.original_solved}/{item.repeats} → {item.selected_solved}/{item.repeats}) without per-attempt response transcripts.
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    """
+  end
+
+  # ---------------------------------------------------------------------------
+  # 5. Post-Delivery Drop-In Compatibility & Next-Step Guardrails (#6)
+  # ---------------------------------------------------------------------------
+
+  attr :id, :string, default: "skill-deployment-guardrails"
+  attr :verdict, :any, default: nil
+  attr :setup, :map, default: %{}
+  attr :summary, :map, default: %{}
+  attr :preflight, :map, default: nil
+  attr :live_progress, :map, default: %{}
+
+  def deployment_guardrails_card(assigns) do
+    model_name =
+      get_in(assigns.setup || %{}, ["model"]) ||
+        (assigns.preflight && (assigns.preflight[:active_model] || assigns.preflight[:resolved_model])) ||
+        "the evaluated target model"
+
+    after_rate =
+      case assigns.summary do
+        %{"selected_rate" => r} when is_number(r) ->
+          r
+
+        %{"selected" => %{"solved" => s, "attempts" => a}}
+        when is_integer(s) and is_integer(a) and a > 0 ->
+          s / a
+
+        _ ->
+          nil
+      end
+
+    pass_bar = get_in(assigns.summary || %{}, ["pass_bar"])
+    stop_reason = (assigns.live_progress || %{})["stop_reason"]
+    underpowered? = is_map(assigns.preflight) and assigns.preflight[:underpowered] == true
+    verdict_str = to_string(assigns.verdict || "")
+
+    plateaued_below_bar? =
+      (is_number(after_rate) and is_number(pass_bar) and after_rate < pass_bar) or
+        (is_number(after_rate) and after_rate < 0.90) or
+        stop_reason == "plateau"
+
+    rerun_cmd = "tar -xzf skill-uplift.tar.gz && cd */ && ./rerun.sh"
+
+    assigns =
+      assign(assigns,
+        model_name: model_name,
+        underpowered?: underpowered?,
+        verdict_str: verdict_str,
+        plateaued_below_bar?: plateaued_below_bar?,
+        rerun_cmd: rerun_cmd
+      )
+
+    ~H"""
+    <section
+      id={@id}
+      class="account-panel account-details skill-guardrails"
+      aria-labelledby={"#{@id}-title"}
+    >
+      <h2 id={"#{@id}-title"}>Drop-in compatibility &amp; next steps</h2>
+
+      <Primitives.notice id={"#{@id}-model-scope"} tone="info">
+        <strong>Target-model scope:</strong>
+        This Skill was verified on <code>{@model_name}</code>. Controlled 2×2 factorial runs show
+        Skill edits do not transfer identically across model families—re-evaluate before deploying
+        on a different model or serving runtime.
+      </Primitives.notice>
+
+      <dl class="project-facts">
+        <div>
+          <dt>Verify locally before installing</dt>
+          <dd class="project-checksum">
+            <code>{@rerun_cmd}</code>
+            <Primitives.copy_icon
+              id={"#{@id}-copy-rerun"}
+              text={@rerun_cmd}
+              label="Copy local rerun command"
+            />
+          </dd>
+        </div>
+        <div>
+          <dt>Recommended next step</dt>
+          <dd>
+            <%= cond do %>
+              <% @underpowered? and @verdict_str in ["not_improved", "inconclusive", "insufficient_tasks"] -> %>
+                Your evaluation had fewer than 12 cases, which limits statistical power. Re-run with
+                at least 12 distinct test cases so held-out significance can be measured cleanly.
+                <div class="skill-guardrails__actions">
+                  <a href="/techtree/services/skills" class="rg-button rg-button--secondary">
+                    Run again with ≥12 cases →
+                  </a>
+                </div>
+              <% @plateaued_below_bar? -> %>
+                Prompt-only Skill edits reached a ceiling on <code>{@model_name}</code>. To push past
+                a prompt plateau while keeping this Skill co-packaged, graduate to a specialist
+                adapter or Model-Climb run.
+                <div class="skill-guardrails__actions">
+                  <a href="/techtree/services/models" class="rg-button rg-button--secondary">
+                    Graduate to Models lane →
+                  </a>
+                </div>
+              <% true -> %>
+                Drop the revised <code>SKILL.md</code> into your agent harness with the same target
+                model and record adoption once it runs in production.
+            <% end %>
+          </dd>
+        </div>
+      </dl>
+    </section>
+    """
+  end
+
+  # ---------------------------------------------------------------------------
+  # Helpers
+  # ---------------------------------------------------------------------------
+
+  defp human_stage(nil), do: "Queued"
+
+  defp human_stage(stage) when is_binary(stage) do
+    case String.downcase(String.trim(stage)) do
+      "paid" -> "Payment settled · queued for pickup"
+      "claimed" -> "Claimed by Uplift Factory"
+      "preflight" -> "Zero-CU preflight checks"
+      "skill_check" -> "Checking SKILL.md intake"
+      "scoring_check" -> "Validating verifier & splits"
+      "baseline" -> "Measuring multi-repeat baseline"
+      "skill_colab" -> "Running Skill search rounds"
+      "search" -> "Running Skill search rounds"
+      "selection" -> "Screening finalists on choosing split"
+      "final_test" -> "Running blind held-out final test"
+      "packaging" -> "Assembling SHA-256 package"
+      "review" -> "Verifying delivery package"
+      "delivered" -> "Delivered"
+      other -> other |> String.replace("_", " ") |> String.capitalize()
+    end
+  end
+
+  defp format_rate(rate, _score) when is_number(rate) do
+    pct = if rate <= 1.0, do: rate * 100.0, else: rate * 1.0
+    "#{Float.round(pct, 1)}%"
+  end
+
+  defp format_rate(_rate, score) when is_number(score), do: "#{score}"
+  defp format_rate(_, _), do: "—"
+
+  defp format_pp_delta(delta) when is_number(delta) do
+    pp = Float.round(delta * 100.0, 1)
+
+    cond do
+      pp > 0 -> "(+#{pp} pp)"
+      pp < 0 -> "(−#{abs(pp)} pp)"
+      true -> "(0.0 pp)"
+    end
+  end
+
+  defp format_signed_pp(val) when is_number(val) do
+    rounded = Float.round(val * 1.0, 1)
+
+    cond do
+      rounded > 0 -> "+#{rounded} pp"
+      rounded < 0 -> "−#{abs(rounded)} pp"
+      true -> "0.0 pp"
+    end
+  end
+
+  defp format_signed_pp(_), do: "—"
+
+  defp format_signed_int(n) when is_integer(n) and n > 0, do: "+#{n}"
+  defp format_signed_int(n) when is_integer(n) and n < 0, do: "−#{abs(n)}"
+  defp format_signed_int(0), do: "0"
+
+  defp format_rounds(a, m, _completed) when is_integer(a) and is_integer(m), do: "#{a} of #{m}"
+  defp format_rounds(_a, _m, completed) when is_integer(completed) and completed > 0, do: "#{completed} measured"
+  defp format_rounds(_, _, _), do: "—"
+
+  defp format_elapsed(sec) when is_number(sec) and sec >= 60 do
+    total = trunc(sec)
+    "#{div(total, 60)}m #{rem(total, 60)}s"
+  end
+
+  defp format_elapsed(sec) when is_number(sec) and sec >= 0, do: "#{trunc(sec)}s"
+  defp format_elapsed(_), do: "—"
+
+  defp round_outcome(%{"kept" => true}), do: "Kept (new best)"
+  defp round_outcome(%{"status" => status}) when is_binary(status) and status != "", do: String.replace(status, "_", " ") |> String.capitalize()
+  defp round_outcome(_), do: "Not kept"
+
+  defp label_ticks(coords) when length(coords) <= 7, do: coords
+
+  defp label_ticks(coords) do
+    last_idx = length(coords) - 1
+    step = max(1, div(last_idx, 5))
+
+    coords
+    |> Enum.with_index()
+    |> Enum.filter(fn {_pt, idx} -> idx == 0 or idx == last_idx or rem(idx, step) == 0 end)
+    |> Enum.map(&elem(&1, 0))
+  end
+
+  defp power_tone("confirmatory"), do: "success"
+  defp power_tone("directional"), do: "info"
+  defp power_tone("smoke_test"), do: "warning"
+  defp power_tone(_), do: "neutral"
+
+  defp parity_label("verified"), do: "Verified match"
+  defp parity_label("mismatch"), do: "Mismatch flagged"
+  defp parity_label(_), do: "Pending runner confirmation"
+
+  defp format_case_count(nil, _), do: "Pending archive"
+
+  defp format_case_count(n, %{"working" => w, "choosing" => c, "final" => f})
+       when is_integer(n),
+       do: "#{n} total (#{w} / #{c} / #{f})"
+
+  defp format_case_count(n, _) when is_integer(n), do: "#{n} total"
+
+  defp split_percentages(%{"working" => w, "choosing" => c, "final" => f})
+       when is_integer(w) and is_integer(c) and is_integer(f) and w + c + f > 0 do
+    total = w + c + f
+    wp = Float.round(w / total * 100.0, 1)
+    cp = Float.round(c / total * 100.0, 1)
+    fp = Float.round(max(0.0, 100.0 - wp - cp), 1)
+    %{working: wp, choosing: cp, final: fp}
+  end
+
+  defp split_percentages(_), do: nil
+
+  defp diff_sigil(:ins), do: "+"
+  defp diff_sigil(:del), do: "−"
+  defp diff_sigil(:hunk), do: "@"
+  defp diff_sigil(_), do: " "
+
+  defp case_change(orig, sel) when sel > orig, do: :better
+  defp case_change(orig, sel) when sel < orig, do: :worse
+  defp case_change(_, _), do: :same
+
+  defp change_text(:better, diff), do: "Better (+#{diff})"
+  defp change_text(:worse, diff), do: "Worse (−#{abs(diff)})"
+  defp change_text(:same, _), do: "Same"
+end

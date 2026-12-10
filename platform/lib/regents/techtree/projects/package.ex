@@ -92,11 +92,14 @@ defmodule Regents.Techtree.Projects.Package do
          {:ok, report} <- report(files["report.md"]),
          {:ok, adoption_md} <- optional_utf8(files["ADOPTION.md"], "ADOPTION.md"),
          {:ok, skill_patch} <- optional_utf8(files["SKILL.md.patch"], "SKILL.md.patch"),
+         {:ok, original_skill_md} <-
+           optional_utf8(files["original/SKILL.md"], "original/SKILL.md"),
          {:ok, selected_skill_md} <-
            optional_utf8(
              files["selected/SKILL.md"] || files["SKILL.md"],
              "selected/SKILL.md"
            ),
+         final_cases <- extract_final_cases(files),
          {:ok, rerun_test} <- rerun_test(manifest, files),
          :ok <- check_receipt(line, rerun_test),
          :ok <- check_managed(line, manifest, rerun_test, files, opts),
@@ -112,7 +115,9 @@ defmodule Regents.Techtree.Projects.Package do
          line: line,
          adoption_md: adoption_md,
          skill_patch: skill_patch,
-         selected_skill_md: selected_skill_md
+         original_skill_md: original_skill_md,
+         selected_skill_md: selected_skill_md,
+         final_cases: final_cases
        }}
     end
   end
@@ -884,4 +889,22 @@ defmodule Regents.Techtree.Projects.Package do
     do: Manifest.decode_unique(bytes, "rerun/test.json")
 
   defp decode_receipt(bytes, _line), do: Jason.decode(bytes)
+
+  defp extract_final_cases(files) when is_map(files) do
+    for {path, raw} <- files,
+        String.starts_with?(path, "cases/final/") and Path.extname(path) == ".json",
+        {:ok, %{"prompt" => prompt} = parsed} <- [Jason.decode(raw)],
+        is_binary(prompt),
+        into: %{} do
+      id = Path.basename(path, ".json")
+
+      {id,
+       %{
+         path: path,
+         prompt: String.trim(prompt),
+         answer: parsed["answer"],
+         wrong: parsed["wrong"]
+       }}
+    end
+  end
 end

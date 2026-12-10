@@ -966,9 +966,87 @@
       }
     },
     {
+      "name": "techtree_orders_active",
+      "title": "List active Techtree Uplift Factory orders",
+      "description": "List currently active / in-flight Techtree Uplift Factory orders belonging to your paired person with live stage, progress percent, search scores, and owner tracking URLs.",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": true,
+        "consequentialHint": false
+      },
+      "requires": "siwa_and_pairing",
+      "state_changing": false,
+      "payment": "none",
+      "route": "GET /api/v1/techtree/account/orders/active",
+      "scope": "site",
+      "operation_id": "listActiveTechtreeOrders",
+      "authentication": "siwa_per_request",
+      "pairing_required": true,
+      "availability": "available",
+      "effect": "read",
+      "interfaces": {
+        "mcp": "techtree_orders_active",
+        "http": "GET /api/v1/techtree/account/orders/active",
+        "cli": {
+          "command": "orders active"
+        },
+        "webmcp": "techtree_orders_active"
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/techtree/account/orders/active",
+        "accept": "application/json"
+      }
+    },
+    {
+      "name": "techtree_orders_past",
+      "title": "List past Techtree Uplift Factory orders",
+      "description": "List completed and closed Techtree Uplift Factory orders (delivered, failed, cancelled) belonging to your paired person, newest first, with verdicts and delivered project links.",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": true,
+        "consequentialHint": false
+      },
+      "requires": "siwa_and_pairing",
+      "state_changing": false,
+      "payment": "none",
+      "route": "GET /api/v1/techtree/account/orders/past",
+      "scope": "site",
+      "operation_id": "listPastTechtreeOrders",
+      "authentication": "siwa_per_request",
+      "pairing_required": true,
+      "availability": "available",
+      "effect": "read",
+      "interfaces": {
+        "mcp": "techtree_orders_past",
+        "http": "GET /api/v1/techtree/account/orders/past",
+        "cli": {
+          "command": "orders past"
+        },
+        "webmcp": "techtree_orders_past"
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/techtree/account/orders/past",
+        "accept": "application/json"
+      }
+    },
+    {
       "name": "techtree_orders_show",
       "title": "Read one Techtree Uplift Factory order",
-      "description": "Read one Techtree Uplift Factory order's state, quote, runbook, materials sha256, and delivered project link.",
+      "description": "Read one Techtree Uplift Factory order's state, quote, runbook, materials sha256, live progress, preflight, and delivered project link.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1009,6 +1087,53 @@
       "http": {
         "method": "GET",
         "path": "/api/v1/techtree/account/orders/{id}",
+        "accept": "application/json"
+      }
+    },
+    {
+      "name": "techtree_orders_track",
+      "title": "Track live progress for one Techtree order",
+      "description": "Track live pipeline stage, progress percent, round-by-round search plateau telemetry, preflight checks, owner_order_url, and SSE events_url for one Uplift Factory order.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Order UUID from techtree_orders_list or techtree_orders_active."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": true,
+        "consequentialHint": false
+      },
+      "requires": "siwa_and_pairing",
+      "state_changing": false,
+      "payment": "none",
+      "route": "GET /api/v1/techtree/account/orders/{id}/status",
+      "scope": "site",
+      "operation_id": "trackTechtreeOrder",
+      "authentication": "siwa_per_request",
+      "pairing_required": true,
+      "availability": "available",
+      "effect": "read",
+      "interfaces": {
+        "mcp": "techtree_orders_track",
+        "http": "GET /api/v1/techtree/account/orders/{id}/status",
+        "cli": {
+          "command": "orders track <id>"
+        },
+        "webmcp": "techtree_orders_track"
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/techtree/account/orders/{id}/status",
         "accept": "application/json"
       }
     },

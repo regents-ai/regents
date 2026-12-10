@@ -36,9 +36,11 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   alias Regent.Primitives
   alias Regents.Limits
   alias Regents.Techtree.{Factory, Projects}
+  alias Regents.Techtree.Factory.{SkillDiff, SkillPreflight}
+  alias Regents.Techtree.Projects.Package
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.Techtree.{AdoptionCard, Layouts, Outage, Services}
-  alias RegentsWeb.Techtree.Components.{ShareDialog, UpliftProcess}
+  alias RegentsWeb.Techtree.Components.{ShareDialog, SkillInsights, UpliftProcess}
   alias RegentsWeb.Techtree.ShareCard.Story
 
   @impl true
@@ -53,7 +55,14 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
         page_title: "Projects",
         projects: nil,
         project: nil,
-        adoption_order_id: AsyncResult.ok(nil)
+        adoption_order_id: AsyncResult.ok(nil),
+        skill_diff: nil,
+        intake_cases: %{},
+        skill_preflight: nil,
+        order_live_progress: %{},
+        diff_mode: "side_by_side",
+        case_filter: "all",
+        selected_case: nil
       )
 
     case Identity.human_actor(socket) do
@@ -75,8 +84,17 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
         assign(socket, project: :unreadable)
 
       project ->
+        insights = load_skill_insights(project, actor)
+
         socket
-        |> assign(project: project, page_title: project.title)
+        |> assign(
+          project: project,
+          page_title: project.title,
+          skill_diff: insights.skill_diff,
+          intake_cases: insights.intake_cases,
+          skill_preflight: insights.skill_preflight,
+          order_live_progress: insights.order_live_progress
+        )
         |> assign_adoption_order_id(project, actor)
     end
   end
@@ -131,8 +149,92 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       else: :ok
   end
 
-  # The page takes no presses; one sent by hand changes nothing.
+  defp load_skill_insights(%{line: :skills} = project, actor) do
+    manifest = project.manifest || %{}
+
+    order_artifacts =
+      with {:ok, %{id: order_id}} <-
+             Outage.read(fn -> Factory.get_order_for_project!(project.id, actor: actor) end),
+           {:ok, {:ok, %{human_account_id: owner_id} = row}}
+           when owner_id == actor.human_account_id <-
+             Outage.read(fn -> Factory.get_order_artifacts_for_insight(order_id) end) do
+        row
+      else
+        _ -> nil
+      end
+
+    intake =
+      if order_artifacts && is_binary(order_artifacts.material_archive) do
+        case Package.inspect_skills_intake(order_artifacts.material_archive) do
+          {:ok, info} -> info
+          _ -> nil
+        end
+      end
+
+    intake_cases =
+      if order_artifacts && is_binary(order_artifacts.material_archive),
+        do: SkillDiff.extract_intake_cases(order_artifacts.material_archive),
+        else: %{}
+
+    package_final_cases =
+      if order_artifacts && is_binary(order_artifacts.staged_archive) do
+        case Package.read(order_artifacts.staged_archive) do
+          {:ok, %{final_cases: fc}} when is_map(fc) -> fc
+          _ -> %{}
+        end
+      else
+        %{}
+      end
+
+    merged_intake_cases = Map.merge(package_final_cases, intake_cases)
+
+    live_progress = (order_artifacts && order_artifacts.live_progress) || %{}
+
+    skill_diff =
+      SkillDiff.build_for_delivery(
+        manifest: manifest,
+        material_archive: order_artifacts && order_artifacts.material_archive,
+        package_archive: order_artifacts && order_artifacts.staged_archive,
+        live_progress: live_progress
+      )
+
+    skill_preflight =
+      SkillPreflight.assess(%{
+        case_count: intake && intake.case_count,
+        skill_md: intake && intake.skill_md,
+        preferred_model: order_artifacts && order_artifacts.preferred_model,
+        live_progress: live_progress,
+        setup: manifest["setup"]
+      })
+
+    %{
+      skill_diff: skill_diff,
+      intake_cases: merged_intake_cases,
+      skill_preflight: skill_preflight,
+      order_live_progress: live_progress
+    }
+  end
+
+  defp load_skill_insights(_project, _actor) do
+    %{skill_diff: nil, intake_cases: %{}, skill_preflight: nil, order_live_progress: %{}}
+  end
+
   @impl true
+  def handle_event("set_diff_mode", %{"mode" => mode}, socket)
+      when mode in ["side_by_side", "unified"] do
+    {:noreply, assign(socket, :diff_mode, mode)}
+  end
+
+  def handle_event("filter_cases", %{"filter" => filter}, socket)
+      when filter in ~w(all improved regressed flaky same) do
+    {:noreply, assign(socket, :case_filter, filter)}
+  end
+
+  def handle_event("toggle_case", %{"case" => case_id}, socket) when is_binary(case_id) do
+    next = if socket.assigns.selected_case == case_id, do: nil, else: case_id
+    {:noreply, assign(socket, :selected_case, next)}
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   @impl true
@@ -175,6 +277,13 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
               :if={Identity.authenticated?(@access_context) and @live_action == :show}
               project={@project}
               adoption_order_id={@adoption_order_id}
+              skill_diff={@skill_diff}
+              intake_cases={@intake_cases}
+              skill_preflight={@skill_preflight}
+              order_live_progress={@order_live_progress}
+              diff_mode={@diff_mode}
+              case_filter={@case_filter}
+              selected_case={@selected_case}
             />
           </article>
         </div>
@@ -234,6 +343,14 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     required: true,
     doc: "the order that delivered the project, or nil"
 
+  attr :skill_diff, :any, default: nil
+  attr :intake_cases, :map, default: %{}
+  attr :skill_preflight, :any, default: nil
+  attr :order_live_progress, :map, default: %{}
+  attr :diff_mode, :string, default: "side_by_side"
+  attr :case_filter, :string, default: "all"
+  attr :selected_case, :string, default: nil
+
   defp show(assigns) do
     ~H"""
     <Primitives.notice :if={@project == :unreadable} tone="error">
@@ -243,12 +360,26 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       :if={is_map(@project)}
       project={@project}
       adoption_order_id={@adoption_order_id.ok? && @adoption_order_id.result}
+      skill_diff={@skill_diff}
+      intake_cases={@intake_cases}
+      skill_preflight={@skill_preflight}
+      order_live_progress={@order_live_progress}
+      diff_mode={@diff_mode}
+      case_filter={@case_filter}
+      selected_case={@selected_case}
     />
     """
   end
 
   attr :project, :map, required: true
   attr :adoption_order_id, :any, default: nil
+  attr :skill_diff, :any, default: nil
+  attr :intake_cases, :map, default: %{}
+  attr :skill_preflight, :any, default: nil
+  attr :order_live_progress, :map, default: %{}
+  attr :diff_mode, :string, default: "side_by_side"
+  attr :case_filter, :string, default: "all"
+  attr :selected_case, :string, default: nil
 
   # @report is the package's Markdown rendered with raw HTML left out and only
   # https addresses kept (report_html/1).
@@ -474,43 +605,31 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       </p>
     </section>
 
-    <section
+    <SkillInsights.skill_diff_viewer
+      :if={@project.line == :skills and @skill_diff}
+      id="project-skill-diff"
+      diff={@skill_diff}
+      mode={@diff_mode}
+    />
+
+    <SkillInsights.case_flip_matrix
       :if={@project.line == :skills and is_list(@manifest["cases"])}
-      class="account-panel"
-      aria-labelledby="project-cases-title"
-    >
-      <h2 id="project-cases-title">Cases</h2>
-      <div
-        class="project-table"
-        role="region"
-        aria-labelledby="project-cases-title"
-        tabindex="0"
-      >
-        <table id="project-cases">
-          <thead>
-            <tr>
-              <th scope="col">Case</th>
-              <th scope="col">Before</th>
-              <th scope="col">After</th>
-              <th scope="col">Change</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              :for={item <- @manifest["cases"]}
-              data-change={change(item["original_solved"], item["selected_solved"])}
-            >
-              <th scope="row"><bdi>{item["id"]}</bdi></th>
-              <td>{item["original_solved"]} of {item["repeats"]}</td>
-              <td>{item["selected_solved"]} of {item["repeats"]}</td>
-              <td>
-                <.change change={change(item["original_solved"], item["selected_solved"])} />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+      id="project-cases"
+      cases={@manifest["cases"]}
+      intake_cases={@intake_cases}
+      filter={@case_filter}
+      selected_case={@selected_case}
+    />
+
+    <SkillInsights.deployment_guardrails_card
+      :if={@project.line == :skills}
+      id="project-skill-guardrails"
+      verdict={@project.verdict}
+      setup={@manifest["setup"] || %{}}
+      summary={@summary || %{}}
+      preflight={@skill_preflight}
+      live_progress={@order_live_progress}
+    />
 
     <section
       :if={@project.line == :skills and is_list(@manifest["selection"])}
@@ -1277,16 +1396,6 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     """
   end
 
-  attr :change, :string, required: true
-
-  defp change(assigns) do
-    ~H"""
-    <Primitives.status :if={@change == "worse"} tone="warning">Worse</Primitives.status>
-    <Primitives.status :if={@change == "better"} tone="success">Better</Primitives.status>
-    <span :if={@change == "same"} class="project-note">Same</span>
-    """
-  end
-
   attr :candidate, :map, required: true
 
   defp outcome(assigns) do
@@ -1408,10 +1517,6 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
 
   defp count(1, one, _many), do: "1 #{one}"
   defp count(number, _one, many), do: "#{number} #{many}"
-
-  defp change(before, later) when later < before, do: "worse"
-  defp change(before, later) when later > before, do: "better"
-  defp change(_before, _later), do: "same"
 
   defp candidate_name("original"), do: "Original"
   defp candidate_name("rewrite"), do: "Rewrite"

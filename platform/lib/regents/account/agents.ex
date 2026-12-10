@@ -89,6 +89,11 @@ defmodule Regents.Account.Agents do
     {:can_paired_wallets_for_account?, 2..4},
     {:paired_wallets_for_account, 1..3},
     {:paired_wallets_for_account!, 1..3},
-    {:query_to_paired_wallets_for_account, 1..3}
+    {:query_to_paired_wallets_for_account, 1..3},
+    {:can_paired_person_for_agent_wallet, 2..4},
+    {:can_paired_person_for_agent_wallet?, 2..4},
+    {:paired_person_for_agent_wallet, 1..3},
+    {:paired_person_for_agent_wallet!, 1..3},
+    {:query_to_paired_person_for_agent_wallet, 1..3}
   ])
 end

@@ -309,13 +309,14 @@ defmodule RegentsWeb.Techtree.AgentsController do
       - `POST /api/v1/techtree/upload-preflight` (public stateless preflight checking raw `.tar.gz` `size_bytes`, optional `sha256`, and `transport` limits before encoding)
       - `POST /api/v1/techtree/account/orders` (managed order with `lane`, `title`, `success`, optional `adoption_*`, optional `runbook`, optional `material_archive_base64`, optional fail-closed `material_archive_sha256`)
       - `POST /api/v1/techtree/account/orders/skills-promo` (at-cost Skills promotion order with `material_archive_base64`, optional fail-closed `material_archive_sha256`, and optional `request_id` UUID)
-      - `GET /api/v1/techtree/account/orders` and `GET /api/v1/techtree/account/orders/{id}`
+      - `GET /api/v1/techtree/account/orders`, `GET /api/v1/techtree/account/orders/active`, `GET /api/v1/techtree/account/orders/past`, `GET /api/v1/techtree/account/orders/{id}`, `GET /api/v1/techtree/account/orders/{id}/status`, and `GET /api/v1/techtree/account/orders/{id}/events` (SSE live stream)
       - `POST /api/v1/techtree/account/orders/{id}/adoption-plan` (`adoption_workflow`, `adoption_setup`, `adoption_owner`, `adoption_target`, plus optional `adoption_failure_cost` and `adoption_blocker`)
       - `GET /api/v1/techtree/account/orders/{id}/trace` (customer-safe released run trace JSON once delivered)
       - `POST /api/v1/techtree/account/orders/{id}/adoption-report` (`adoption_status`: `"revised"` | `"test"` | `"none"`, optional `return_trigger`)
       - `POST /api/v1/techtree/account/orders/{id}/materials` (accepts optional `material_archive_sha256`), `authorize-payment`, `confirm-payment`, and `cancel`
     - Hosted MCP (`POST {{origin}}/mcp/techtree` or `POST {{origin}}/mcp`, wrapping fields under `{"input": {...}}`):
-      `techtree_orders_list`, `techtree_orders_show`, `techtree_orders_trace`,
+      `techtree_orders_list`, `techtree_orders_active`, `techtree_orders_past`,
+      `techtree_orders_show`, `techtree_orders_track`, `techtree_orders_trace`,
       `techtree_orders_create`, `techtree_orders_create_skills_promo`,
       `techtree_orders_plan_adoption`, `techtree_orders_report_adoption`,
       `techtree_orders_submit_materials`, `techtree_orders_authorize_payment`,
@@ -327,9 +328,10 @@ defmodule RegentsWeb.Techtree.AgentsController do
         `regents techtree orders create-skills-promo --materials <path>` (automatically computes
         and attaches `material_archive_sha256`), and
         `regents techtree account project-package <project-id> --out <file.tar.gz>`.
-      - Live order reads, adoption plans/reports, traces, payment, and cancellation via
+      - Live order reads, active/past tracking, adoption plans/reports, traces, payment, and cancellation via
         `regents tools --scope techtree` and `regents call <tool> --scope techtree`
-        (`techtree_orders_list`, `techtree_orders_show`, `techtree_orders_plan_adoption`,
+        (`techtree_orders_list`, `techtree_orders_active`, `techtree_orders_past`,
+        `techtree_orders_show`, `techtree_orders_track`, `techtree_orders_plan_adoption`,
         `techtree_orders_trace`, `techtree_orders_report_adoption`, `techtree_orders_submit_materials`,
         `techtree_orders_authorize_payment`, `techtree_orders_confirm_payment`, `techtree_orders_cancel`).
 

@@ -94,7 +94,7 @@
     },
     {
       "command": "orders list",
-      "description": "List Techtree Uplift Factory orders belonging to the paired owner, newest first.",
+      "description": "List Techtree Uplift Factory orders belonging to the paired owner, newest first, with active/past counts.",
       "operation_id": "listTechtreeOrders",
       "method": "GET",
       "path": "/api/v1/techtree/account/orders",
@@ -103,8 +103,28 @@
       "webmcp": "techtree_orders_list"
     },
     {
+      "command": "orders active",
+      "description": "List currently active / in-flight Techtree Uplift Factory orders belonging to the paired owner with live progress.",
+      "operation_id": "listActiveTechtreeOrders",
+      "method": "GET",
+      "path": "/api/v1/techtree/account/orders/active",
+      "authority": "paired_agent",
+      "effect": "read",
+      "webmcp": "techtree_orders_active"
+    },
+    {
+      "command": "orders past",
+      "description": "List completed and closed Techtree Uplift Factory orders belonging to the paired owner, newest first.",
+      "operation_id": "listPastTechtreeOrders",
+      "method": "GET",
+      "path": "/api/v1/techtree/account/orders/past",
+      "authority": "paired_agent",
+      "effect": "read",
+      "webmcp": "techtree_orders_past"
+    },
+    {
       "command": "orders show <id>",
-      "description": "Read one Techtree Uplift Factory order's state, quote, runbook, materials digest, and delivered project link.",
+      "description": "Read one Techtree Uplift Factory order's state, quote, runbook, materials digest, live progress, and delivered project link.",
       "operation_id": "getTechtreeOrder",
       "method": "GET",
       "path": "/api/v1/techtree/account/orders/{id}",
@@ -120,6 +140,25 @@
         }
       ],
       "webmcp": "techtree_orders_show"
+    },
+    {
+      "command": "orders track <id>",
+      "description": "Track live progress, round-by-round plateau telemetry, preflight power checks, owner_order_url, and SSE events_url for one Techtree Uplift Factory order.",
+      "operation_id": "trackTechtreeOrder",
+      "method": "GET",
+      "path": "/api/v1/techtree/account/orders/{id}/status",
+      "authority": "paired_agent",
+      "effect": "read",
+      "arguments": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "in": "path",
+          "field": "id",
+          "description": "The order UUID from orders list or orders active."
+        }
+      ],
+      "webmcp": "techtree_orders_track"
     },
     {
       "command": "orders trace <id>",

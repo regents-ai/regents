@@ -1025,6 +1025,35 @@ defmodule Regents.Techtree.Factory.Order do
               )
     end
 
+    read :order_artifacts_for_insight do
+      get? true
+
+      prepare build(
+                select: [
+                  :id,
+                  :title,
+                  :lane,
+                  :state,
+                  :offer,
+                  :preferred_model,
+                  :payer_wallet,
+                  :agent_wallet,
+                  :human_account_id,
+                  :material_archive,
+                  :material_sha256,
+                  :material_size,
+                  :staged_archive,
+                  :staged_report,
+                  :staged_sha256,
+                  :staged_verdict,
+                  :delivered_project_id,
+                  :delivered_at,
+                  :handoff_explanation,
+                  :live_progress
+                ]
+              )
+    end
+
     read :x402_skills_order_by_tx do
       get? true
       argument :payment_log_index, :integer, default: 0
@@ -1364,6 +1393,33 @@ defmodule Regents.Techtree.Factory.Order do
       require_attributes [:live_progress]
     end
 
+    update :claim_x402_owner do
+      accept [:human_account_id]
+      require_attributes [:human_account_id]
+      require_atomic? false
+
+      change fn changeset, _context ->
+        order = changeset.data
+
+        cond do
+          not skills_x402?(order) ->
+            Ash.Changeset.add_error(changeset,
+              field: :offer,
+              message: "Only call-less x402/MPP Skill orders can be claimed."
+            )
+
+          is_integer(order.human_account_id) ->
+            Ash.Changeset.add_error(changeset,
+              field: :human_account_id,
+              message: "This order is already linked to a Regents account."
+            )
+
+          true ->
+            changeset
+        end
+      end
+    end
+
     update :expire do
       accept []
 
@@ -1471,6 +1527,8 @@ defmodule Regents.Techtree.Factory.Order do
              :cancel_unsettled_x402_order,
              :x402_skills_order,
              :x402_delivered_package,
+             :order_artifacts_for_insight,
+             :claim_x402_owner,
              :x402_skills_order_by_tx,
              :x402_skills_order_by_payment_reference,
              :x402_skills_order_by_request_digest,
@@ -1775,6 +1833,9 @@ defmodule Regents.Techtree.Factory.Order do
   @doc "True once an order is delivered, failed, refused, expired or cancelled."
   def closed?(%{state: state}), do: state in @closed_states
 
+  @doc "True while an order is still active / in flight."
+  def active?(%{state: state}), do: state not in @closed_states
+
   @doc "True when an order supports pre-run adoption planning and post-delivery adoption reporting."
   def adoption_supported?(%__MODULE__{} = order) do
     order.lane == :skills or pilot?(order) or
@@ -2070,6 +2131,17 @@ defmodule Regents.Techtree.Factory.Order do
 
     define :record_order_progress,
       action: :record_progress,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_order_artifacts_for_insight,
+      action: :order_artifacts_for_insight,
+      get_by: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :claim_x402_owner,
+      action: :claim_x402_owner,
       functions: [:subject, :can, :can?, :action, :action!]
 
     define :record_manual_refund,

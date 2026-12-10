@@ -39,6 +39,7 @@ defmodule RegentsWeb.Techtree do
       Layouts,
       ModelClimbReportController,
       ObjectController,
+      OrderTrackLive,
       OrdersLive,
       Plugs.PageMarkdown,
       PilotTraceController,

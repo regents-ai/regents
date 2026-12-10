@@ -176,6 +176,9 @@ defmodule RegentsWeb.Techtree.Layouts do
   def description("/techtree/account/orders" <> _order), do: description("/techtree")
   def description("/techtree/account/projects" <> _project), do: description("/techtree")
 
+  def description("/techtree/track/" <> _id),
+    do: "Live pipeline progress, search plateau curve, and verified Skill Uplift package tracking."
+
   def description(path)
       when path in ["/techtree", "/techtree/app", "/techtree/examples/tdd"],
       do:

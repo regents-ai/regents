@@ -357,7 +357,37 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_list do
       title("List Techtree Uplift Factory orders")
 
-      description "List your paired person's Uplift Factory orders across Skills, Evals, Environments, Models, Forecasting, and Model Climb, newest first, with state, pricing terms, adoption plan/report, and delivered_project_id."
+      description "List your paired person's Uplift Factory orders across Skills, Evals, Environments, Models, Forecasting, and Model Climb, newest first, with active/past summary counts, live progress, preflight power, and delivered_project_id."
+
+      annotations(
+        read_only_hint: true,
+        idempotent_hint: true,
+        destructive_hint: false,
+        open_world_hint: false
+      )
+    end
+
+    tool :techtree_orders_active,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
+         :orders_active do
+      title("List active Techtree Uplift Factory orders")
+
+      description "List currently active / in-flight Uplift Factory orders belonging to your paired person with live stage, progress percentage, round scores, and owner tracking URLs."
+
+      annotations(
+        read_only_hint: true,
+        idempotent_hint: true,
+        destructive_hint: false,
+        open_world_hint: false
+      )
+    end
+
+    tool :techtree_orders_past,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
+         :orders_past do
+      title("List past Techtree Uplift Factory orders")
+
+      description "List completed and closed Uplift Factory orders (delivered, failed, cancelled) belonging to your paired person, newest first, with verdicts and delivered project download URLs."
 
       annotations(
         read_only_hint: true,
@@ -372,7 +402,22 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :orders_show do
       title("Read one Techtree Uplift Factory order")
 
-      description "Read one Uplift Factory order's state, invoice or card pricing terms, adoption plan/report, trace_url, delivered_project_id, delivered_project_package_url, and next_step."
+      description "Read one Uplift Factory order's state, pricing terms, live progress, preflight, adoption plan/report, trace_url, delivered_project_id, delivered_project_package_url, and next_step."
+
+      annotations(
+        read_only_hint: true,
+        idempotent_hint: true,
+        destructive_hint: false,
+        open_world_hint: false
+      )
+    end
+
+    tool :techtree_orders_track,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Account),
+         :orders_track do
+      title("Track live progress for one Techtree order")
+
+      description "Track live pipeline progress, round-by-round search plateau telemetry, preflight power checks, owner_order_url, SSE events_url, and Fileverse outputs for one Uplift Factory order."
 
       annotations(
         read_only_hint: true,

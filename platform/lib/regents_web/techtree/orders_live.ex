@@ -21,10 +21,11 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   alias Regent.Primitives
   alias Regents.Limits
   alias Regents.Techtree.Factory
-  alias Regents.Techtree.Factory.{Order, PilotInvoice, Runbook}
+  alias Regents.Techtree.Factory.{Order, PilotInvoice, Runbook, SkillPreflight}
+  alias Regents.Techtree.Projects.Package
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.FormErrors
-  alias RegentsWeb.Techtree.Components.UpliftProcess
+  alias RegentsWeb.Techtree.Components.{SkillInsights, UpliftProcess}
   alias RegentsWeb.Techtree.{Layouts, Outage, Services}
 
   @cancellable_states [:requested, :checking, :quoted, :accepted, :awaiting_payment]
@@ -135,7 +136,10 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       assign(socket,
         page_title: "Orders",
         orders: nil,
+        orders_scope: "all",
+        agent_names: %{},
         order: nil,
+        order_preflight: nil,
         action_notice: nil,
         plan_form: nil,
         report_form: nil
@@ -173,9 +177,11 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       actor ->
         case socket.assigns.live_action do
           :index ->
+            loaded = orders(socket, actor)
+
             {:noreply,
              socket
-             |> assign(orders: orders(socket, actor))
+             |> assign(orders: loaded, agent_names: resolve_agent_names(loaded))
              |> RegentsWeb.TabBadge.notify(reason: "order_updated")}
 
           :show
@@ -184,7 +190,11 @@ defmodule RegentsWeb.Techtree.OrdersLive do
 
             {:noreply,
              socket
-             |> assign(order: updated)
+             |> assign(
+               order: updated,
+               order_preflight: build_order_preflight(updated),
+               agent_names: resolve_agent_names([updated])
+             )
              |> reconcile_adoption_forms(updated, actor)
              |> RegentsWeb.TabBadge.notify(reason: "order_updated")}
 
@@ -194,7 +204,11 @@ defmodule RegentsWeb.Techtree.OrdersLive do
     end
   end
 
-  defp load(socket, :index, actor, _params), do: assign(socket, orders: orders(socket, actor))
+  defp load(socket, :index, actor, params) do
+    loaded = orders(socket, actor)
+    scope = normalize_orders_scope(params["scope"] || params["status"])
+    assign(socket, orders: loaded, orders_scope: scope, agent_names: resolve_agent_names(loaded))
+  end
 
   defp load(socket, :show, actor, %{"id" => id}) do
     case order(socket, actor, id) do
@@ -206,10 +220,45 @@ defmodule RegentsWeb.Techtree.OrdersLive do
 
       order ->
         socket
-        |> assign(order: order, page_title: order.title)
+        |> assign(
+          order: order,
+          order_preflight: build_order_preflight(order),
+          agent_names: resolve_agent_names([order]),
+          page_title: order.title
+        )
         |> assign(adoption_forms(order, actor))
     end
   end
+
+  defp normalize_orders_scope(s) when s in ["active", "past", "all"], do: s
+  defp normalize_orders_scope(_), do: "all"
+
+  defp resolve_agent_names(orders) when is_list(orders) do
+    orders
+    |> Enum.map(& &1.agent_wallet)
+    |> Enum.filter(&(is_binary(&1) and &1 != ""))
+    |> Factory.paired_agent_names()
+  end
+
+  defp resolve_agent_names(_), do: %{}
+
+  defp build_order_preflight(%Order{lane: :skills} = order) do
+    intake =
+      case Outage.read(fn -> Factory.get_order_artifacts_for_insight(order.id) end) do
+        {:ok, {:ok, %{material_archive: bytes}}} when is_binary(bytes) ->
+          case Package.inspect_skills_intake(bytes) do
+            {:ok, info} -> info
+            _ -> nil
+          end
+
+        _ ->
+          nil
+      end
+
+    SkillPreflight.from_order(order, intake)
+  end
+
+  defp build_order_preflight(_), do: nil
 
   # A pilot order's plan stays open until the order closes, and its report opens
   # once it is delivered. Neither shows on the read-only site.
@@ -355,6 +404,10 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         {:noreply,
          assign(socket, action_notice: {"warning", "Payment verification is unavailable."})}
     end
+  end
+
+  def handle_event("filter_orders", %{"scope" => scope}, socket) do
+    {:noreply, assign(socket, :orders_scope, normalize_orders_scope(scope))}
   end
 
   def handle_event("cancel_order", _params, %{assigns: %{order: %Order{} = order}} = socket) do
@@ -613,10 +666,14 @@ defmodule RegentsWeb.Techtree.OrdersLive do
             <.list
               :if={Identity.authenticated?(@access_context) and @live_action == :index}
               orders={@orders}
+              orders_scope={@orders_scope}
+              agent_names={@agent_names}
             />
             <.show
               :if={Identity.authenticated?(@access_context) and @live_action == :show}
               order={@order}
+              order_preflight={@order_preflight}
+              agent_names={@agent_names}
               uploads={@uploads}
               action_notice={@action_notice}
               plan_form={@plan_form}
@@ -630,8 +687,29 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   end
 
   attr :orders, :any, required: true
+  attr :orders_scope, :string, default: "all"
+  attr :agent_names, :map, default: %{}
 
   defp list(assigns) do
+    {counts, visible_orders} =
+      if is_list(assigns.orders) do
+        active = Enum.filter(assigns.orders, &Order.active?/1)
+        past = Enum.filter(assigns.orders, &Order.closed?/1)
+
+        filtered =
+          case assigns.orders_scope do
+            "active" -> active
+            "past" -> past
+            _ -> assigns.orders
+          end
+
+        {%{all: length(assigns.orders), active: length(active), past: length(past)}, filtered}
+      else
+        {%{all: 0, active: 0, past: 0}, assigns.orders}
+      end
+
+    assigns = assign(assigns, counts: counts, visible_orders: visible_orders)
+
     ~H"""
     <Primitives.notice :if={@orders == :unreadable} tone="error">
       Your orders couldn’t be read. Refresh the page to try again.
@@ -642,7 +720,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       title="No orders yet"
       class="account-panel"
     >
-      When Sean sends your invoice and materials request, you can open them here. Choose a service to request an invoice.
+      When you or your paired agent submit a Techtree Uplift order, it appears here live in real time. Choose a service to request an invoice.
       <:action>
         <ul class="project-services" aria-label="Next steps">
           <li :for={service <- Services.all() ++ [Services.forecasting()]}>
@@ -657,15 +735,40 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         </ul>
       </:action>
     </Primitives.empty_state>
-    <p :if={is_list(@orders) and @orders != []} class="project-note">
-      Looking for completed deliverables? <.link navigate={~p"/techtree/account/projects"}>Open delivered projects</.link>.
+    <div :if={is_list(@orders) and @orders != []} class="skill-orders-bar">
+      <div class="skill-filters" role="group" aria-label="Filter orders by status">
+        <button
+          :for={
+            {key, label, count} <- [
+              {"all", "All", @counts.all},
+              {"active", "Active", @counts.active},
+              {"past", "Completed", @counts.past}
+            ]
+          }
+          id={"orders-filter-#{key}"}
+          type="button"
+          class={["skill-filter-btn", @orders_scope == key && "is-active"]}
+          phx-click="filter_orders"
+          phx-value-scope={key}
+          aria-pressed={to_string(@orders_scope == key)}
+        >
+          {label} <span class="skill-filter-btn__count">{count}</span>
+        </button>
+      </div>
+      <p class="project-note">
+        Looking for completed deliverables? <.link navigate={~p"/techtree/account/projects"}>Open delivered projects</.link>.
+      </p>
+    </div>
+    <p :if={is_list(@visible_orders) and @visible_orders == [] and is_list(@orders) and @orders != []} class="project-note">
+      No orders in this filter.
     </p>
-    <ol :if={is_list(@orders) and @orders != []} id="orders-list" class="project-list">
-      <li :for={order <- @orders} id={"order-#{order.id}"}>
+    <ol :if={is_list(@visible_orders) and @visible_orders != []} id="orders-list" class="project-list">
+      <li :for={order <- @visible_orders} id={"order-#{order.id}"}>
         <.link patch={~p"/techtree/account/orders/#{order.id}"} class="project-list__link">
           <span class="project-list__title">{order.title}</span>
           <span class="project-list__meta">
             {Services.fetch!(order.lane).name} · Requested <.day at={order.requested_at} />
+            <span :if={order.agent_wallet}> · via {agent_label(order.agent_wallet, @agent_names)}</span>
             <span :if={order.preferred_model}> · {order.preferred_model}</span>
             <span :if={order.quote_amount && !Order.skills_promo?(order)}> · {format_quote(
               order.quote_amount
@@ -681,6 +784,8 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   end
 
   attr :order, :any, required: true
+  attr :order_preflight, :any, default: nil
+  attr :agent_names, :map, default: %{}
   attr :action_notice, :any, default: nil
 
   attr :uploads, :map, required: true
@@ -695,6 +800,8 @@ defmodule RegentsWeb.Techtree.OrdersLive do
     <.order_detail
       :if={match?(%Order{}, @order)}
       order={@order}
+      order_preflight={@order_preflight}
+      agent_names={@agent_names}
       uploads={@uploads}
       action_notice={@action_notice}
       plan_form={@plan_form}
@@ -704,6 +811,8 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   end
 
   attr :order, Order, required: true
+  attr :order_preflight, :any, default: nil
+  attr :agent_names, :map, default: %{}
   attr :action_notice, :any, default: nil
 
   attr :uploads, :map, required: true
@@ -745,6 +854,9 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       <p class="project-head__meta">
         {Services.fetch!(@order.lane).name} · Requested <.day at={@order.requested_at} />
         <span :if={@order.project_name}> · <code>{@order.project_name}</code></span>
+        <span :if={@order.agent_wallet} id="order-paired-agent-attribution">
+          · Submitted by paired agent <strong>{agent_label(@order.agent_wallet, @agent_names)}</strong>
+        </span>
       </p>
     </header>
 
@@ -806,6 +918,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
 
     <section class="account-panel" aria-labelledby="order-uplift-process-title">
       <h2 id="order-uplift-process-title">Uplift process</h2>
+      <SkillInsights.live_telemetry_panel order={@order} id_prefix="order" />
       <UpliftProcess.workbench
         id={"order-uplift-#{@order.id}"}
         model={UpliftProcess.from_order(@order)}
@@ -821,6 +934,13 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         </ul>
       </div>
     </section>
+
+    <SkillInsights.preflight_contract_card
+      :if={@order_preflight}
+      id="order-preflight-card"
+      preflight={@order_preflight}
+      lane={@order.lane}
+    />
 
     <section
       :if={
@@ -1414,4 +1534,18 @@ defmodule RegentsWeb.Techtree.OrdersLive do
     do: Enum.reverse(events)
 
   defp live_events(_), do: []
+
+  defp agent_label(wallet, agent_names) when is_binary(wallet) do
+    short =
+      if byte_size(wallet) > 12,
+        do: "#{String.slice(wallet, 0, 6)}…#{String.slice(wallet, -4, 4)}",
+        else: wallet
+
+    case Map.get(agent_names || %{}, String.downcase(wallet)) do
+      %{name: name} when is_binary(name) and name != "" -> "#{name} (#{short})"
+      _ -> short
+    end
+  end
+
+  defp agent_label(_, _), do: ""
 end

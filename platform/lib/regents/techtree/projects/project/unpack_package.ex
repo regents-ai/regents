@@ -29,6 +29,8 @@ defmodule Regents.Techtree.Projects.Project.UnpackPackage do
           |> maybe_put("rerun_test", unpacked.rerun_test)
           |> maybe_put("adoption_md", unpacked.adoption_md)
           |> maybe_put("skill_patch", unpacked.skill_patch)
+          |> maybe_put("original_skill_md", unpacked.original_skill_md)
+          |> maybe_put("selected_skill_md", unpacked.selected_skill_md)
 
         changeset
         |> Ash.Changeset.force_change_attribute(:title, unpacked.manifest["title"])

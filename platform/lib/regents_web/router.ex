@@ -826,9 +826,12 @@ defmodule RegentsWeb.Router do
     get "/projects", AgentAccountController, :projects
     get "/projects/:id", AgentAccountController, :project
     get "/orders", AccountOrdersController, :index
+    get "/orders/active", AccountOrdersController, :active
+    get "/orders/past", AccountOrdersController, :past
     post "/orders", AccountOrdersController, :create
     post "/orders/skills-promo", AccountOrdersController, :create_skills_promo
     get "/orders/:id", AccountOrdersController, :show
+    get "/orders/:id/status", AccountOrdersController, :status
     post "/orders/:id/adoption-plan", AccountOrdersController, :plan_adoption
     post "/orders/:id/adoption-report", AccountOrdersController, :report_adoption
     post "/orders/:id/cancel", AccountOrdersController, :cancel
@@ -841,6 +844,7 @@ defmodule RegentsWeb.Router do
     pipe_through [:techtree_api_download, :paired_agent]
     get "/projects/:id/package", AgentAccountController, :package
     get "/orders/:id/trace", PilotTraceController, :paired
+    get "/orders/:id/events", AccountOrdersController, :events
   end
 
   # Operator-authenticated Uplift Factory OrderBridge endpoints
@@ -892,13 +896,20 @@ defmodule RegentsWeb.Router do
     post "/upload-preflight", AccountOrdersController, :upload_preflight
   end
 
-  # Binary .tar.gz downloads for Skill Uplift orders must accept non-JSON Accept
-  # headers (browsers send text/html, CLI/API clients send application/gzip).
+  # Binary .tar.gz downloads and live SSE streams for Skill Uplift orders must
+  # accept non-JSON Accept headers (browsers send text/html or text/event-stream,
+  # CLI/API clients send application/gzip).
   scope "/api/v1/techtree", RegentsWeb.Techtree do
     pipe_through :techtree_api_download
+    get "/skills/uplift/x402/:id/events", SkillsX402Controller, :events
+    get "/skills/uplift/mpp/:id/events", SkillsX402Controller, :events
+    get "/skills/uplift/:id/events", SkillsX402Controller, :events
     get "/skills/uplift/x402/:id/package", SkillsX402Controller, :package
     get "/skills/uplift/mpp/:id/package", SkillsX402Controller, :package
     get "/skills/uplift/:id/package", SkillsX402Controller, :package
+    post "/skills/uplift/x402/:id/package", SkillsX402Controller, :package
+    post "/skills/uplift/mpp/:id/package", SkillsX402Controller, :package
+    post "/skills/uplift/:id/package", SkillsX402Controller, :package
   end
 
   # Permissionless formal proof submission: refused automatically on the
@@ -1301,6 +1312,7 @@ defmodule RegentsWeb.Router do
       live "/wallet-bench/:id", WalletBenchLive.Show
       live "/account/orders", OrdersLive, :index
       live "/account/orders/:id", OrdersLive, :show
+      live "/track/:id", OrderTrackLive, :show
       live "/account/projects", ProjectsLive, :index
       live "/account/projects/:id", ProjectsLive, :show
       live "/watchdog", WatchdogLive, :index

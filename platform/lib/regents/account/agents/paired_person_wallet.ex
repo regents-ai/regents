@@ -50,6 +50,11 @@ defmodule Regents.Account.Agents.PairedPersonWallet do
       argument :human_account_id, :integer, allow_nil?: false
       filter expr(human_account_id == ^arg(:human_account_id))
     end
+
+    read :for_agent_wallet do
+      argument :agent_wallet, :string, allow_nil?: false
+      filter expr(agent_wallet == ^arg(:agent_wallet))
+    end
   end
 
   policies do
@@ -60,5 +65,6 @@ defmodule Regents.Account.Agents.PairedPersonWallet do
 
   code_interface do
     define :paired_wallets_for_account, action: :for_human_account, args: [:human_account_id]
+    define :paired_person_for_agent_wallet, action: :for_agent_wallet, args: [:agent_wallet]
   end
 end

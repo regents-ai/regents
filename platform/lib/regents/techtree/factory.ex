@@ -13,10 +13,13 @@ defmodule Regents.Techtree.Factory do
   require Logger
 
   alias Regents.Account.Actors.Admin
+  alias Regents.Account.Actors.Human
   alias Regents.Account.Actors.System, as: SystemActor
+  alias Regents.Account.Agents
 
   alias Regents.Techtree.Factory.{
     Fileverse,
+    LiveTelemetry,
     Order,
     PilotAttemptNotes,
     PilotInvoice,
@@ -98,12 +101,22 @@ defmodule Regents.Techtree.Factory do
   def account_orders_topic(human_account_id) when is_integer(human_account_id),
     do: "techtree:account_orders:#{human_account_id}"
 
-  @doc "Broadcasts an order update to both the admin desk and the order's owning account."
+  @doc "PubSub topic for a single order's live progress and status updates (used by `/techtree/track/:id` and SSE streams)."
+  def order_topic(order_id) when is_binary(order_id),
+    do: "techtree:order:#{order_id}"
+
+  @doc "Broadcasts an order update to the admin desk, the owning Privy account, and per-order live subscribers."
   def broadcast_order_update(%Order{} = order) do
     Phoenix.PubSub.broadcast(
       Regents.PubSub,
       admin_orders_topic(),
       {:pilot_order_updated, order.id}
+    )
+
+    Phoenix.PubSub.broadcast(
+      Regents.PubSub,
+      order_topic(order.id),
+      {:order_updated, order.id}
     )
 
     if is_integer(order.human_account_id) do
@@ -216,21 +229,104 @@ defmodule Regents.Techtree.Factory do
     Order.read_x402_delivered_package(id, actor: %SystemActor{})
   end
 
+  @doc """
+  Reads an order's intake and staged archives for server-side Skill diff,
+  preflight case inspection, and delivered tracking views. Callers MUST verify
+  ownership (human account or valid HMAC `status_token`) before exposing derived
+  fields.
+  """
+  @spec get_order_artifacts_for_insight(Ecto.UUID.t()) :: {:ok, Order.t() | nil} | {:error, term()}
+  def get_order_artifacts_for_insight(id) when is_binary(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, uuid} -> Order.read_order_artifacts_for_insight(uuid, actor: %SystemActor{})
+      :error -> {:ok, nil}
+    end
+  end
+
+  def get_order_artifacts_for_insight(_), do: {:ok, nil}
+
+  @doc """
+  Claims an unclaimed wallet-only `skills-pilot-x402-v1` order into a signed-in
+  Privy user's Regents account once ownership has been proved via `status_token`,
+  broadcasting immediately so it appears live on `/techtree/account/orders`.
+  """
+  @spec claim_x402_order_for_human(Order.t(), Human.t()) :: {:ok, Order.t()} | {:error, term()}
+  def claim_x402_order_for_human(%Order{} = order, %Human{human_account_id: account_id})
+      when is_integer(account_id) do
+    case Order.claim_x402_owner(order, %{human_account_id: account_id}, actor: %SystemActor{}) do
+      {:ok, updated} ->
+        broadcast_order_update(updated)
+        {:ok, updated}
+
+      error ->
+        error
+    end
+  end
+
+  def claim_x402_order_for_human(_, _), do: {:error, "Sign in with a Regents account to claim this order."}
+
+  @doc "Resolves paired agent display names for a list of lowercase agent wallet addresses."
+  @spec paired_agent_names([String.t()]) :: %{optional(String.t()) => %{name: String.t(), harness: term()}}
+  def paired_agent_names(wallets) when is_list(wallets) do
+    normalized =
+      wallets
+      |> Enum.filter(&(is_binary(&1) and &1 != ""))
+      |> Enum.map(&String.downcase/1)
+      |> Enum.uniq()
+
+    if normalized == [] do
+      %{}
+    else
+      case Agents.pairings_by_wallets(normalized, actor: %SystemActor{}) do
+        {:ok, pairings} ->
+          Map.new(pairings, fn p ->
+            {String.downcase(p.wallet), %{name: p.name, harness: p.harness}}
+          end)
+
+        _ ->
+          %{}
+      end
+    end
+  end
+
+  def paired_agent_names(_), do: %{}
+
   defp maybe_resolve_wallet_account(attrs, payer) when is_binary(payer) and payer != "" do
     if is_integer(field(attrs, :human_account_id)) do
       attrs
     else
-      case Regents.Account.Accounts.accounts_holding_wallets([payer], actor: %SystemActor{}) do
+      normalized = String.downcase(payer)
+
+      case Regents.Account.Accounts.accounts_holding_wallets([normalized], actor: %SystemActor{}) do
         {:ok, [%{id: account_id}]} when is_integer(account_id) ->
           Map.put(attrs, :human_account_id, account_id)
 
         _ ->
-          attrs
+          resolve_paired_agent_owner(attrs, normalized)
       end
     end
   end
 
   defp maybe_resolve_wallet_account(attrs, _payer), do: attrs
+
+  defp resolve_paired_agent_owner(attrs, wallet) do
+    case Agents.paired_person_for_agent_wallet(wallet, actor: %SystemActor{}) do
+      {:ok, [%{human_account_id: account_id} | _]} when is_integer(account_id) ->
+        attrs
+        |> Map.put(:human_account_id, account_id)
+        |> maybe_put_default_agent_wallet(wallet)
+
+      _ ->
+        attrs
+    end
+  end
+
+  defp maybe_put_default_agent_wallet(attrs, wallet) do
+    case field(attrs, :agent_wallet) do
+      existing when is_binary(existing) and existing != "" -> attrs
+      _ -> Map.put(attrs, :agent_wallet, wallet)
+    end
+  end
 
   defp downcase_field(attrs, key) do
     case field(attrs, key) do
@@ -504,35 +600,14 @@ defmodule Regents.Techtree.Factory do
 
   @doc """
   Records a customer-safe live pipeline progress update from `uplift-factory`
-  and broadcasts it immediately to both the admin desk and owning user.
+  and broadcasts it immediately to the admin desk, owning Privy account, and
+  per-order live subscribers.
   """
   @spec push_order_progress(Order.t(), map(), keyword()) :: {:ok, Order.t()} | {:error, term()}
   def push_order_progress(%Order{} = order, attrs, opts \\ []) when is_map(attrs) do
     actor = Keyword.get(opts, :actor, %SystemActor{})
     now_iso = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-    stage = attrs |> field(:stage) |> to_trimmed_string(80) || Atom.to_string(order.state)
-    message = attrs |> field(:message) |> to_trimmed_string(500) || "Running #{stage}."
-
-    existing = if is_map(order.live_progress), do: order.live_progress, else: %{}
-    existing_events = if is_list(existing["events"]), do: existing["events"], else: []
-
-    event =
-      %{"stage" => stage, "message" => message, "at" => now_iso}
-      |> maybe_put_progress_num("attempt", field(attrs, :attempt))
-      |> maybe_put_progress_num("max_attempts", field(attrs, :max_attempts))
-      |> maybe_put_progress_num("baseline_score", field(attrs, :baseline_score))
-      |> maybe_put_progress_num("best_score", field(attrs, :best_score))
-
-    progress =
-      existing
-      |> Map.put("stage", stage)
-      |> Map.put("message", message)
-      |> Map.put("updated_at", now_iso)
-      |> maybe_put_progress_num("attempt", field(attrs, :attempt))
-      |> maybe_put_progress_num("max_attempts", field(attrs, :max_attempts))
-      |> maybe_put_progress_num("baseline_score", field(attrs, :baseline_score))
-      |> maybe_put_progress_num("best_score", field(attrs, :best_score))
-      |> Map.put("events", Enum.take(existing_events ++ [event], -25))
+    progress = LiveTelemetry.merge(order.live_progress, attrs, order.state, now_iso)
 
     case record_order_progress(order, %{live_progress: progress}, actor: actor) do
       {:ok, updated} ->
@@ -562,18 +637,6 @@ defmodule Regents.Techtree.Factory do
 
   def issue_manual_refund(_, _, _), do: {:error, "Founder access required."}
 
-  defp to_trimmed_string(val, max_len) when is_binary(val) do
-    trimmed = String.trim(val)
-    if trimmed == "", do: nil, else: String.slice(trimmed, 0, max_len)
-  end
-
-  defp to_trimmed_string(_, _), do: nil
-
-  defp maybe_put_progress_num(map, key, val) when is_integer(val) or is_float(val),
-    do: Map.put(map, key, val)
-
-  defp maybe_put_progress_num(map, _key, _val), do: map
-
   defp find_existing_x402_order(tx_hash, log_index, payer, sha) when is_binary(tx_hash) do
     case read_x402_skills_order_by_tx(tx_hash, %{payment_log_index: log_index},
            actor: %SystemActor{}
@@ -595,8 +658,12 @@ defmodule Regents.Techtree.Factory do
     case Regents.Limits.spend(:techtree_enquiries, {:skills_promo, owner_id}) do
       :ok ->
         case create_skills_promo(input, actor: actor) do
-          {:error, _} = error -> replay_skills_promo_request(input, actor, error)
-          result -> result
+          {:ok, order} ->
+            broadcast_order_update(order)
+            {:ok, order}
+
+          {:error, _} = error ->
+            replay_skills_promo_request(input, actor, error)
         end
 
       :limited ->

@@ -15,9 +15,9 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
   use RegentsWeb, :controller
 
   alias Regents.Techtree.Factory
-  alias Regents.Techtree.Factory.{Order, PilotInvoice, Runbook}
+  alias Regents.Techtree.Factory.{LiveTelemetry, Order, PilotInvoice, Runbook, SkillPreflight}
   alias RegentsWeb.AgentContract
-  alias RegentsWeb.Techtree.{ExactResponse, Outage}
+  alias RegentsWeb.Techtree.{ExactResponse, OrderEventsStream, Outage}
 
   @lanes %{
     "skills" => :skills,
@@ -33,14 +33,23 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
     "model-climb" => :model_climb
   }
 
-  def index(conn, _params) do
+  def index(conn, params) do
     case Outage.read(fn -> Factory.list_my_orders!(actor: conn.assigns.actor) end) do
       {:ok, orders} ->
-        private_json(conn, %{orders: Enum.map(orders, &serialize_order/1)})
+        payload = filter_and_serialize_orders(orders, params, conn.assigns.actor)
+        private_json(conn, payload)
 
       :database_down ->
         unavailable(conn)
     end
+  end
+
+  def active(conn, params) do
+    index(conn, Map.put(params, "scope", "active"))
+  end
+
+  def past(conn, params) do
+    index(conn, Map.put(params, "scope", "past"))
   end
 
   def show(conn, %{"id" => id}) do
@@ -48,6 +57,43 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
          {:ok, %Order{} = order} <-
            Outage.read(fn -> Factory.get_my_order!(uuid, actor: conn.assigns.actor) end) do
       private_json(conn, serialize_order(order))
+    else
+      :database_down -> unavailable(conn)
+      _missing -> order_not_found(conn)
+    end
+  end
+
+  def status(conn, %{"id" => id}) do
+    with {:ok, uuid} <- cast_uuid(id),
+         {:ok, %Order{} = order} <-
+           Outage.read(fn -> Factory.get_my_order!(uuid, actor: conn.assigns.actor) end) do
+      private_json(conn, serialize_order_status(order))
+    else
+      :database_down -> unavailable(conn)
+      _missing -> order_not_found(conn)
+    end
+  end
+
+  def events(conn, %{"id" => id} = params) do
+    actor = conn.assigns.actor
+
+    with {:ok, uuid} <- cast_uuid(id),
+         {:ok, %Order{} = order} <-
+           Outage.read(fn -> Factory.get_my_order!(uuid, actor: actor) end) do
+      once? = params["once"] in ["1", "true", true]
+
+      OrderEventsStream.stream(
+        conn,
+        order,
+        fn order_id ->
+          case Outage.read(fn -> Factory.get_my_order!(order_id, actor: actor) end) do
+            {:ok, %Order{} = updated} -> {:ok, updated}
+            _ -> :error
+          end
+        end,
+        &serialize_order_status/1,
+        once: once?
+      )
     else
       :database_down -> unavailable(conn)
       _missing -> order_not_found(conn)
@@ -74,6 +120,8 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
            Outage.read(fn -> Factory.request_order(input, actor: conn.assigns.actor) end) do
       case result do
         {:ok, order} ->
+          Factory.broadcast_order_update(order)
+
           conn
           |> put_resp_header("cache-control", "no-store")
           |> put_status(201)
@@ -226,6 +274,7 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
            Outage.read(fn -> Factory.cancel_order(order, actor: conn.assigns.actor) end) do
       case result do
         {:ok, cancelled} ->
+          Factory.broadcast_order_update(cancelled)
           private_json(conn, serialize_order(cancelled))
 
         {:error, _error} ->
@@ -243,9 +292,84 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
     end
   end
 
+  @doc "Filters a paired person's orders by active/past scope, lane, calling agent wallet, and limit, returning summary counts."
+  @spec filter_and_serialize_orders([Order.t()], map(), map() | nil) :: map()
+  def filter_and_serialize_orders(orders, params, actor)
+      when is_list(orders) and is_map(params) do
+    scope = normalize_scope(params["status"] || params[:status] || params["scope"] || params[:scope])
+    lane_filter = parse_lane_filter(params["lane"] || params[:lane])
+    mine_only? = params["mine_only"] in [true, "true", "1"] or params[:mine_only] == true
+    caller_wallet = caller_agent_wallet(actor)
+    limit = parse_limit(params["limit"] || params[:limit])
+
+    counts = %{
+      total: length(orders),
+      active: Enum.count(orders, &Order.active?/1),
+      past: Enum.count(orders, &Order.closed?/1),
+      running: Enum.count(orders, &(&1.state in [:paid, :running, :awaiting_decision, :review])),
+      delivered: Enum.count(orders, &(&1.state == :delivered))
+    }
+
+    filtered =
+      orders
+      |> filter_by_scope(scope)
+      |> filter_by_lane(lane_filter)
+      |> filter_by_mine_only(mine_only?, caller_wallet)
+      |> maybe_take(limit)
+
+    %{
+      scope: Atom.to_string(scope),
+      counts: counts,
+      orders: Enum.map(filtered, &serialize_order/1)
+    }
+  end
+
+  @doc "Focused real-time tracking payload for `GET /api/v1/techtree/account/orders/:id/status`, SSE, and `techtree_orders_track`."
+  @spec serialize_order_status(Order.t()) :: map()
+  def serialize_order_status(%Order{} = order) do
+    safe_progress = LiveTelemetry.strip_internal_keys(order.live_progress || %{})
+    progress_summary = LiveTelemetry.summary(order.state, safe_progress)
+
+    %{
+      order_id: order.id,
+      id: order.id,
+      lane: order.lane,
+      kind: Order.bridge_kind(order.lane),
+      title: order.title,
+      state: order.state,
+      active: Order.active?(order),
+      offer: order.offer,
+      preferred_model: order.preferred_model,
+      submitted_by_agent_wallet: order.agent_wallet,
+      payer_wallet: order.payer_wallet,
+      progress_percent: progress_summary.progress_percent,
+      progress_summary: progress_summary,
+      live_progress: safe_progress,
+      preflight: if(order.lane == :skills, do: SkillPreflight.from_order(order)),
+      fileverse: serialize_fileverse(order),
+      owner_order_url: url(~p"/techtree/account/orders/#{order.id}"),
+      tracking_url: url(~p"/techtree/track/#{order.id}"),
+      events_url: url(~p"/api/v1/techtree/account/orders/#{order.id}/events"),
+      trace_url: trace_url(order),
+      requested_at: order.requested_at,
+      paid_at: order.paid_at,
+      started_at: order.started_at,
+      claimed_at: order.claimed_at,
+      delivered_at: order.delivered_at,
+      delivered_project_id: order.delivered_project_id,
+      delivered_project_url: delivered_project_url(order.delivered_project_id),
+      delivered_project_package_url: delivered_project_package_url(order.delivered_project_id),
+      delivered_project_api_url: delivered_project_api_url(order.delivered_project_id),
+      handoff_explanation: if(order.state == :delivered, do: order.handoff_explanation),
+      next_step: order_next_step(order)
+    }
+  end
+
   @doc "Canonical JSON serialization of a customer/agent order."
   @spec serialize_order(Order.t()) :: map()
   def serialize_order(order) do
+    safe_progress = LiveTelemetry.strip_internal_keys(order.live_progress || %{})
+
     %{
       id: order.id,
       lane: order.lane,
@@ -254,6 +378,8 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
       success: order.success,
       project_name: order.project_name,
       state: order.state,
+      active: Order.active?(order),
+      submitted_by_agent_wallet: order.agent_wallet,
       invoice: PilotInvoice.details(order),
       refund: PilotInvoice.refund(order),
       refund_cents: order.refund_cents,
@@ -269,7 +395,9 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
       payment_transaction_hash: order.payment_transaction_hash,
       preferred_model: order.preferred_model,
       collateral_urls: order.collateral_urls || [],
-      live_progress: order.live_progress || %{},
+      live_progress: safe_progress,
+      progress_summary: LiveTelemetry.summary(order.state, safe_progress),
+      preflight: if(order.lane == :skills, do: SkillPreflight.from_order(order)),
       fileverse: serialize_fileverse(order),
       quote: serialize_quote(order),
       materials: serialize_materials(order),
@@ -285,6 +413,8 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
       trace_url: trace_url(order),
       cancelled_at: order.cancelled_at,
       order_url: url(~p"/techtree/account/orders/#{order.id}"),
+      tracking_url: url(~p"/techtree/track/#{order.id}"),
+      events_url: url(~p"/api/v1/techtree/account/orders/#{order.id}/events"),
       card_checkout_ready: card_checkout_ready?(order),
       adoption: serialize_adoption(order),
       delivered_project_id: order.delivered_project_id,
@@ -295,6 +425,52 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
     }
     |> Map.merge(customer_terms(order))
   end
+
+  defp normalize_scope(v) when v in [:active, "active", "open", "in_progress"], do: :active
+  defp normalize_scope(v) when v in [:past, "past", "completed", "closed", "history"], do: :past
+  defp normalize_scope(_), do: :all
+
+  defp parse_lane_filter(val) when is_atom(val) and not is_nil(val), do: val
+
+  defp parse_lane_filter(val) when is_binary(val) do
+    Map.get(@lanes, String.downcase(String.trim(val)))
+  end
+
+  defp parse_lane_filter(_), do: nil
+
+  defp caller_agent_wallet(%{wallet_address: w}) when is_binary(w) and w != "",
+    do: String.downcase(w)
+
+  defp caller_agent_wallet(_), do: nil
+
+  defp parse_limit(n) when is_integer(n) and n in 1..100, do: n
+
+  defp parse_limit(str) when is_binary(str) do
+    case Integer.parse(String.trim(str)) do
+      {n, ""} when n in 1..100 -> n
+      _ -> nil
+    end
+  end
+
+  defp parse_limit(_), do: nil
+
+  defp filter_by_scope(orders, :active), do: Enum.filter(orders, &Order.active?/1)
+  defp filter_by_scope(orders, :past), do: Enum.filter(orders, &Order.closed?/1)
+  defp filter_by_scope(orders, :all), do: orders
+
+  defp filter_by_lane(orders, nil), do: orders
+  defp filter_by_lane(orders, lane), do: Enum.filter(orders, &(&1.lane == lane))
+
+  defp filter_by_mine_only(orders, true, wallet) when is_binary(wallet) do
+    Enum.filter(orders, fn o ->
+      is_binary(o.agent_wallet) and String.downcase(o.agent_wallet) == wallet
+    end)
+  end
+
+  defp filter_by_mine_only(orders, _, _), do: orders
+
+  defp maybe_take(orders, nil), do: orders
+  defp maybe_take(orders, n), do: Enum.take(orders, n)
 
   defp serialize_quote(%{quote_amount: amount} = order) when not is_nil(amount) do
     %{

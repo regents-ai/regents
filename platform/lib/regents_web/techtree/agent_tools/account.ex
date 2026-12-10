@@ -216,12 +216,50 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :orders_list, :map do
-      description "List Techtree Uplift Factory orders belonging to your paired person, newest first."
+      description "List Techtree Uplift Factory orders belonging to your paired person, newest first, with active/past summary counts and live progress."
 
       run fn _input, context ->
         case Outage.read(fn -> Factory.list_my_orders!(actor: context.actor) end) do
           {:ok, orders} ->
-            {:ok, %{orders: Enum.map(orders, &AccountOrdersController.serialize_order/1)}}
+            {:ok, AccountOrdersController.filter_and_serialize_orders(orders, %{}, context.actor)}
+
+          :database_down ->
+            unavailable()
+        end
+      end
+    end
+
+    action :orders_active, :map do
+      description "List currently active / in-flight Techtree Uplift Factory orders belonging to your paired person, newest first, with live progress and counts."
+
+      run fn _input, context ->
+        case Outage.read(fn -> Factory.list_my_orders!(actor: context.actor) end) do
+          {:ok, orders} ->
+            {:ok,
+             AccountOrdersController.filter_and_serialize_orders(
+               orders,
+               %{scope: "active"},
+               context.actor
+             )}
+
+          :database_down ->
+            unavailable()
+        end
+      end
+    end
+
+    action :orders_past, :map do
+      description "List past / completed Techtree Uplift Factory orders (delivered, failed, cancelled) belonging to your paired person, newest first, with verdicts and delivered project links."
+
+      run fn _input, context ->
+        case Outage.read(fn -> Factory.list_my_orders!(actor: context.actor) end) do
+          {:ok, orders} ->
+            {:ok,
+             AccountOrdersController.filter_and_serialize_orders(
+               orders,
+               %{scope: "past"},
+               context.actor
+             )}
 
           :database_down ->
             unavailable()
@@ -230,7 +268,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     end
 
     action :orders_show, :map do
-      description "Read one Techtree Uplift Factory order's state, pricing terms, adoption plan/report, trace_url, delivered_project_id, delivered_project_package_url, and next_step."
+      description "Read one Techtree Uplift Factory order's state, pricing terms, live progress, preflight, adoption plan/report, trace_url, delivered_project_id, delivered_project_package_url, and next_step."
 
       argument :id, :uuid,
         allow_nil?: false,
@@ -250,6 +288,32 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
               "order_not_found",
               "Your person has no Techtree order with that id.",
               "Call techtree_orders_list to list your orders."
+            )
+        end
+      end
+    end
+
+    action :orders_track, :map do
+      description "Track live progress, round-by-round search plateau telemetry, preflight power checks, owner_order_url, and SSE events_url for one Techtree Uplift Factory order."
+
+      argument :id, :uuid,
+        allow_nil?: false,
+        description: "Order UUID (36 chars) from techtree_orders_list or techtree_orders_active."
+
+      run fn %{arguments: %{id: id}}, context ->
+        with {:ok, uuid} <- Ecto.UUID.cast(id),
+             {:ok, %Order{} = order} <-
+               Outage.read(fn -> Factory.get_my_order!(uuid, actor: context.actor) end) do
+          {:ok, AccountOrdersController.serialize_order_status(order)}
+        else
+          :database_down ->
+            unavailable()
+
+          _missing ->
+            refused(
+              "order_not_found",
+              "Your person has no Techtree order with that id.",
+              "Call techtree_orders_list or techtree_orders_active to list your orders."
             )
         end
       end

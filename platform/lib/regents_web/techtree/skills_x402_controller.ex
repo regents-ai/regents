@@ -38,16 +38,24 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   alias Regents.Techtree.Factory.{
     Fileverse,
+    LiveTelemetry,
     Offer,
     Order,
     PaymentRails,
     PilotInvoice,
+    SkillPreflight,
     SkillsX402Promo
   }
 
   alias Regents.Techtree.Projects.Package
   alias RegentsWeb.ClientAddress
-  alias RegentsWeb.Techtree.{ExactResponse, Outage, ProjectPackageController}
+
+  alias RegentsWeb.Techtree.{
+    ExactResponse,
+    OrderEventsStream,
+    Outage,
+    ProjectPackageController
+  }
   alias X402.Extensions.Bazaar
   alias X402.Extensions.PaymentIdentifier.ETSCache
   alias X402.PaymentRequired
@@ -89,8 +97,45 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   @doc false
   def replay_cache_name, do: @replay_cache
 
-  @doc false
+  @doc "Salt used to sign and verify order-scoped `status_token` credentials."
   def status_token_salt, do: @status_token_salt
+
+  @doc "Signs an order-scoped `status_token` credential for `order`."
+  @spec sign_status_token(Order.t()) :: String.t()
+  def sign_status_token(%Order{id: id, payer_wallet: payer}) do
+    Phoenix.Token.sign(RegentsWeb.Endpoint, @status_token_salt, %{
+      order_id: id,
+      payer_wallet: payer
+    })
+  end
+
+  @doc """
+  Verifies a `status_token` string against an order UUID and returns `{:ok, order}`
+  when the token is valid and matches the order's `payer_wallet`.
+  """
+  @spec verify_status_token_for_order(String.t(), String.t()) ::
+          {:ok, Order.t()} | :unauthorized | :not_found | :database_down | false
+  def verify_status_token_for_order(order_id, token)
+      when is_binary(order_id) and is_binary(token) do
+    trimmed = String.trim(token)
+
+    with false <- trimmed == "",
+         {:ok, %{order_id: token_order_id, payer_wallet: token_payer}} <-
+           verify_status_token(trimmed),
+         {:ok, uuid} <- cast_uuid(order_id),
+         true <- token_order_id == uuid,
+         {:ok, order} <- fetch_x402_order(uuid),
+         true <-
+           is_binary(order.payer_wallet) and
+             String.downcase(token_payer) == String.downcase(order.payer_wallet) do
+      {:ok, order}
+    else
+      true -> :unauthorized
+      other -> other
+    end
+  end
+
+  def verify_status_token_for_order(_, _), do: :unauthorized
 
   def preflight(conn, _params) do
     conn
@@ -256,7 +301,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
                 payment_required,
                 mpp_challenges,
                 treasury,
-                material,
+                Map.put(material, :preferred_model, buyer_attrs[:preferred_model]),
                 promo
               )
 
@@ -374,13 +419,35 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  def package(conn, %{"id" => id}) do
+  def events(conn, %{"id" => id} = params) do
+    conn = put_cors_headers(conn)
+
+    case authorize_status_order(conn, id) do
+      {:ok, order} ->
+        once? = params["once"] in ["1", "true", true]
+
+        OrderEventsStream.stream(
+          conn,
+          order,
+          fn uuid -> fetch_x402_order(uuid) end,
+          fn current -> serialize_status(current, conn) end,
+          once: once?
+        )
+
+      error ->
+        conn
+        |> ExactResponse.put_api_headers()
+        |> send_status_auth_error(error)
+    end
+  end
+
+  def package(conn, %{"id" => id} = params) do
     conn =
       conn
       |> ExactResponse.put_api_headers()
       |> put_cors_headers()
 
-    with {:ok, order} <- authorize_status_order(conn, id),
+    with {:ok, order} <- authorize_status_order(conn, id, params),
          {:ok, deliverable} <- load_deliverable_package(order) do
       conn
       |> put_resp_header("x-package-sha256", deliverable.package_sha256)
@@ -443,8 +510,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp load_deliverable_package(%{state: state}), do: {:not_delivered, state}
 
-  defp authorize_status_order(conn, id) do
-    with {:ok, token} <- extract_status_token(conn),
+  defp authorize_status_order(conn, id, params \\ %{}) do
+    with {:ok, token} <- extract_status_token(conn, params),
          {:ok, %{order_id: token_order_id, payer_wallet: token_payer}} <-
            verify_status_token(token),
          {:ok, uuid} <- cast_uuid(id),
@@ -2132,11 +2199,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
     order = maybe_publish_initial_fileverse(order, material)
 
-    status_token =
-      Phoenix.Token.sign(RegentsWeb.Endpoint, @status_token_salt, %{
-        order_id: order.id,
-        payer_wallet: order.payer_wallet
-      })
+    status_token = sign_status_token(order)
+    preflight = SkillPreflight.from_order(order, material)
 
     {receipt_header_name, receipt_header_value} = settlement.receipt_header
 
@@ -2150,6 +2214,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       order_id: order.id,
       offer: order.offer,
       state: order.state,
+      active: Order.active?(order),
       preferred_model: order.preferred_model,
       collateral_urls: order.collateral_urls || [],
       payment_rail: settlement.rail,
@@ -2158,6 +2223,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       payment_reference: order.payment_reference,
       payer_wallet: order.payer_wallet,
       agent_wallet: order.agent_wallet,
+      owner_linked: is_integer(order.human_account_id),
+      owner_order_url:
+        if(is_integer(order.human_account_id), do: url(~p"/techtree/account/orders/#{order.id}")),
       treasury_wallet: order.treasury_wallet,
       payment_transaction_hash: order.payment_transaction_hash,
       material_sha256: order.material_sha256,
@@ -2167,9 +2235,13 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       input_fileverse_url: order.input_fileverse_url,
       input_fileverse_sync_status: order.input_fileverse_sync_status,
       paid_at: order.paid_at,
+      tracking_url: "#{url(~p"/techtree/track/#{order.id}")}#token=#{status_token}",
       status_url: status_url(conn, order.id),
+      events_url: events_url(conn, order.id),
       status_token: status_token,
       package_download_url: package_url(conn, order.id),
+      preflight: preflight,
+      progress_summary: LiveTelemetry.summary(order.state, order.live_progress),
       promo: current_slot_summary(),
       refund_policy: refund_policy()
     })
@@ -3136,10 +3208,18 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp maybe_put_material_digest(body, nil), do: body
 
-  defp maybe_put_material_digest(body, %{sha256: sha, size: size}) do
+  defp maybe_put_material_digest(body, %{sha256: sha, size: size} = material) do
+    preflight =
+      SkillPreflight.assess(%{
+        case_count: material[:case_count],
+        skill_md: material[:skill_md],
+        preferred_model: material[:preferred_model]
+      })
+
     body
     |> Map.put(:material_sha256, sha)
     |> Map.put(:material_size, size)
+    |> Map.put(:preflight, preflight)
   end
 
   defp put_mpp_challenge_headers(conn, []), do: conn
@@ -3179,6 +3259,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp serialize_status(order, conn) do
     refund_map = build_status_refund_map(order)
+    safe_progress = LiveTelemetry.strip_internal_keys(order.live_progress || %{})
 
     %{
       order_id: order.id,
@@ -3187,11 +3268,19 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       title: order.title,
       success: order.success,
       state: order.state,
+      active: Order.active?(order),
       preferred_model: order.preferred_model,
       collateral_urls: order.collateral_urls || [],
-      live_progress: order.live_progress || %{},
+      live_progress: safe_progress,
+      progress_summary: LiveTelemetry.summary(order.state, safe_progress),
+      preflight: SkillPreflight.from_order(order),
       payer_wallet: order.payer_wallet,
       agent_wallet: order.agent_wallet,
+      owner_linked: is_integer(order.human_account_id),
+      owner_order_url:
+        if(is_integer(order.human_account_id), do: url(~p"/techtree/account/orders/#{order.id}")),
+      tracking_url: url(~p"/techtree/track/#{order.id}"),
+      events_url: events_url(conn, order.id),
       treasury_wallet: order.treasury_wallet,
       payment_transaction_hash: order.payment_transaction_hash,
       payment_reference: order.payment_reference,
@@ -3371,6 +3460,14 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
+  defp events_url(conn, order_id) do
+    case endpoint_mode(conn) do
+      :x402 -> url(~p"/api/v1/techtree/skills/uplift/x402/#{order_id}/events")
+      :mpp -> url(~p"/api/v1/techtree/skills/uplift/mpp/#{order_id}/events")
+      :dual -> url(~p"/api/v1/techtree/skills/uplift/#{order_id}/events")
+    end
+  end
+
   defp mpp_secret do
     Application.fetch_env!(:regents, RegentsWeb.Endpoint)[:secret_key_base]
   end
@@ -3392,7 +3489,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  defp extract_status_token(conn) do
+  defp extract_status_token(conn, params) do
     case get_req_header(conn, "authorization") do
       ["Bearer " <> token | _] ->
         trimmed = String.trim(token)
@@ -3405,7 +3502,14 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
             if trimmed == "", do: :unauthorized, else: {:ok, trimmed}
 
           _ ->
-            :unauthorized
+            case conn.method == "POST" and Map.get(params, "status_token") do
+              token when is_binary(token) ->
+                trimmed = String.trim(token)
+                if trimmed == "", do: :unauthorized, else: {:ok, trimmed}
+
+              _ ->
+                :unauthorized
+            end
         end
     end
   end

@@ -2388,6 +2388,251 @@
         ]
       }
     },
+    "/api/v1/techtree/account/orders/active": {
+      "get": {
+        "operationId": "listActiveTechtreeOrders",
+        "summary": "List active / in-flight Techtree Uplift Factory orders for the paired owner",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiwaReceipt"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignatureInput"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignature"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active order list with summary counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "scope",
+                    "counts",
+                    "orders"
+                  ],
+                  "properties": {
+                    "scope": {
+                      "type": "string",
+                      "enum": [
+                        "active"
+                      ]
+                    },
+                    "counts": {
+                      "type": "object"
+                    },
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
+      }
+    },
+    "/api/v1/techtree/account/orders/past": {
+      "get": {
+        "operationId": "listPastTechtreeOrders",
+        "summary": "List past / closed Techtree Uplift Factory orders for the paired owner",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiwaReceipt"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignatureInput"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignature"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Past order list with summary counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "scope",
+                    "counts",
+                    "orders"
+                  ],
+                  "properties": {
+                    "scope": {
+                      "type": "string",
+                      "enum": [
+                        "past"
+                      ]
+                    },
+                    "counts": {
+                      "type": "object"
+                    },
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
+      }
+    },
+    "/api/v1/techtree/account/orders/{id}/status": {
+      "get": {
+        "operationId": "trackTechtreeOrder",
+        "summary": "Track live pipeline progress, round plateau telemetry, preflight power, and SSE events URL for one order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SiwaReceipt"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignatureInput"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignature"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Live order tracking snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "order_id",
+                    "state",
+                    "active",
+                    "progress_percent",
+                    "owner_order_url",
+                    "events_url"
+                  ],
+                  "properties": {
+                    "order_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "progress_percent": {
+                      "type": "integer"
+                    },
+                    "progress_summary": {
+                      "type": "object"
+                    },
+                    "live_progress": {
+                      "type": "object"
+                    },
+                    "preflight": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "owner_order_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "tracking_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "events_url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
+      }
+    },
+    "/api/v1/techtree/account/orders/{id}/events": {
+      "get": {
+        "operationId": "streamTechtreeOrderEvents",
+        "summary": "Stream real-time Server-Sent Events (SSE) progress updates for one Techtree Uplift Factory order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SiwaReceipt"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignatureInput"
+          },
+          {
+            "$ref": "#/components/parameters/HttpSignature"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "text/event-stream emitting snapshot, update, and complete events",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AgentSIWA": []
+          }
+        ]
+      }
+    },
     "/api/v1/techtree/account/orders/{id}/adoption-plan": {
       "post": {
         "operationId": "planTechtreeOrderAdoption",

@@ -6,7 +6,15 @@ defmodule Regents.Techtree.Projects.Package.Verified do
   """
 
   @enforce_keys [:manifest, :rerun_test, :report, :sha256, :size, :bytes, :line]
-  defstruct @enforce_keys ++ [adoption_md: nil, skill_patch: nil, selected_skill_md: nil]
+
+  defstruct @enforce_keys ++
+              [
+                adoption_md: nil,
+                skill_patch: nil,
+                original_skill_md: nil,
+                selected_skill_md: nil,
+                final_cases: %{}
+              ]
 
   @type t :: %__MODULE__{
           manifest: map(),
@@ -18,6 +26,8 @@ defmodule Regents.Techtree.Projects.Package.Verified do
           line: :skills | :evals | :environments | :models | :forecasting | :model_climb,
           adoption_md: String.t() | nil,
           skill_patch: String.t() | nil,
-          selected_skill_md: String.t() | nil
+          original_skill_md: String.t() | nil,
+          selected_skill_md: String.t() | nil,
+          final_cases: %{optional(String.t()) => map()}
         }
 end

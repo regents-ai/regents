@@ -1,0 +1,648 @@
+defmodule Regents.Techtree.Factory.LiveTelemetry do
+  @moduledoc """
+  Customer-safe sanitizer, normalizer, and chart helper for Techtree Uplift
+  Factory `live_progress` payloads streamed from `uplift-factory` OrderBridge.
+
+  Guarantees that internal compute-unit, Colab credit, and COGS-cent accounting
+  keys never enter `order.live_progress` or any customer-facing API/UI surface,
+  while preserving rich round-by-round search trajectories, plateau diagnostics,
+  model parity metadata, and verifier preflight checks.
+  """
+
+  @blocked_key_fragments ~w(
+    cent
+    cogs
+    cost
+    spend
+    usd
+    credit
+    billing
+    margin
+    price
+    budget_cents
+    cap_cents
+    accounted_cents
+    cu_
+    _cu
+  )
+
+  @blocked_exact_keys MapSet.new([
+                        "cu",
+                        "total_cu",
+                        "colab_cu",
+                        "internal_cost",
+                        "actual_cost",
+                        "estimated_cost",
+                        "peak_cents",
+                        "first_gain_cents",
+                        "round_cents",
+                        "estimated_cents_cumulative",
+                        "cents_per_pp_to_date",
+                        "post_peak_wasted_cents",
+                        "ninety_five_pct_gain_cents",
+                        "recommended_cap_cents"
+                      ])
+
+  @max_events 40
+  @max_rounds 60
+
+  @stage_order %{
+    "requested" => 1,
+    "checking" => 2,
+    "intake" => 2,
+    "quoted" => 3,
+    "accepted" => 3,
+    "awaiting_payment" => 4,
+    "paid" => 5,
+    "claimed" => 6,
+    "preflight" => 7,
+    "skill_check" => 7,
+    "scoring_check" => 8,
+    "split" => 8,
+    "baseline" => 9,
+    "skill_colab" => 10,
+    "search" => 10,
+    "uplift" => 10,
+    "training" => 10,
+    "selection" => 11,
+    "choosing" => 11,
+    "screening" => 11,
+    "final_test" => 12,
+    "heldout" => 12,
+    "packaging" => 13,
+    "review" => 14,
+    "delivered" => 15
+  }
+
+  @doc "Returns true if a key looks like internal cost/COGS/CU telemetry."
+  @spec internal_cost_key?(term()) :: boolean()
+  def internal_cost_key?(key) when is_atom(key), do: internal_cost_key?(Atom.to_string(key))
+
+  def internal_cost_key?(key) when is_binary(key) do
+    lower = String.downcase(key)
+
+    MapSet.member?(@blocked_exact_keys, lower) or
+      Enum.any?(@blocked_key_fragments, &String.contains?(lower, &1))
+  end
+
+  def internal_cost_key?(_), do: false
+
+  @doc "Merges a new progress heartbeat into an order's existing `live_progress` map."
+  @spec merge(map() | nil, map(), atom(), String.t()) :: map()
+  def merge(existing, attrs, order_state, now_iso)
+      when is_map(attrs) and is_binary(now_iso) do
+    existing = if is_map(existing), do: existing, else: %{}
+    existing_events = if is_list(existing["events"]), do: existing["events"], else: []
+
+    stage =
+      attrs
+      |> field(:stage)
+      |> to_trimmed_string(80) || existing["stage"] || Atom.to_string(order_state)
+
+    message =
+      attrs
+      |> field(:message)
+      |> to_trimmed_string(500) || "Running #{stage}."
+
+    event =
+      %{"stage" => stage, "message" => message, "at" => now_iso}
+      |> maybe_put_num("attempt", field(attrs, :attempt))
+      |> maybe_put_num("max_attempts", field(attrs, :max_attempts))
+      |> maybe_put_num("baseline_score", field(attrs, :baseline_score))
+      |> maybe_put_num("best_score", field(attrs, :best_score))
+      |> maybe_put_num("elapsed_seconds", field(attrs, :elapsed_seconds))
+
+    merged_rounds = merge_rounds(existing["rounds"], attrs)
+    plateau = sanitize_plateau(field(attrs, :plateau), merged_rounds, attrs, existing["plateau"])
+
+    existing
+    |> Map.put("stage", stage)
+    |> Map.put("message", message)
+    |> Map.put("updated_at", now_iso)
+    |> maybe_put_num("attempt", field(attrs, :attempt))
+    |> maybe_put_num("max_attempts", field(attrs, :max_attempts))
+    |> maybe_put_num("baseline_score", field(attrs, :baseline_score))
+    |> maybe_put_num("baseline_attempts", field(attrs, :baseline_attempts))
+    |> maybe_put_num("baseline_rate", field(attrs, :baseline_rate))
+    |> maybe_put_num("best_score", field(attrs, :best_score))
+    |> maybe_put_num("best_rate", field(attrs, :best_rate))
+    |> maybe_put_num("elapsed_seconds", field(attrs, :elapsed_seconds))
+    |> maybe_put_string("stop_reason", field(attrs, :stop_reason), 80)
+    |> maybe_put_string(
+      "target_model",
+      field(attrs, :target_model) || field(attrs, :eval_model) || field(attrs, :eval_hf_model),
+      160
+    )
+    |> maybe_put_string("proposer_model", field(attrs, :proposer_model), 160)
+    |> maybe_put_string("gpu", field(attrs, :gpu), 32)
+    |> maybe_put_string("search_mode", field(attrs, :search_mode), 32)
+    |> maybe_put_string("eval_mode", field(attrs, :eval_mode), 32)
+    |> maybe_put_non_empty("rounds", merged_rounds)
+    |> maybe_put_map("plateau", plateau)
+    |> maybe_put_preflight(field(attrs, :preflight) || field(attrs, :verifier_checks))
+    |> Map.put("events", Enum.take(existing_events ++ [event], -@max_events))
+    |> strip_internal_keys()
+  end
+
+  @doc "Recursively strips any internal cost/COGS/CU keys from a map or list."
+  @spec strip_internal_keys(term()) :: term()
+  def strip_internal_keys(map) when is_map(map) and not is_struct(map) do
+    Enum.reduce(map, %{}, fn {k, v}, acc ->
+      key_str = if is_atom(k), do: Atom.to_string(k), else: to_string(k)
+
+      if internal_cost_key?(key_str) do
+        acc
+      else
+        Map.put(acc, key_str, strip_internal_keys(v))
+      end
+    end)
+  end
+
+  def strip_internal_keys(list) when is_list(list), do: Enum.map(list, &strip_internal_keys/1)
+  def strip_internal_keys(other), do: other
+
+  @doc "Granular numeric progress rank (0..15) combining `order.state` and `live_progress[\"stage\"]`."
+  @spec stage_rank(atom(), map() | nil) :: non_neg_integer()
+  def stage_rank(order_state, live_progress \\ nil) do
+    base = Map.get(@stage_order, Atom.to_string(order_state), 0)
+
+    live_stage =
+      case live_progress do
+        %{"stage" => s} when is_binary(s) and s != "" ->
+          s |> String.trim() |> String.downcase()
+
+        _ ->
+          nil
+      end
+
+    live_rank = if live_stage, do: Map.get(@stage_order, live_stage, 0), else: 0
+
+    cond do
+      order_state == :delivered -> 15
+      order_state == :review -> max(base, 14)
+      order_state in [:running, :paid] -> max(base, live_rank)
+      true -> base
+    end
+  end
+
+  @doc "Estimated customer-visible completion percentage (0..100)."
+  @spec progress_percent(atom(), map() | nil) :: non_neg_integer()
+  def progress_percent(order_state, live_progress \\ nil) do
+    cond do
+      order_state == :delivered ->
+        100
+
+      order_state in [:cancelled, :failed, :refused, :expired] ->
+        rank = stage_rank(order_state, live_progress)
+        min(95, round(rank / 15 * 100))
+
+      true ->
+        rank = stage_rank(order_state, live_progress)
+        base = round(rank / 15 * 100)
+
+        # Within active search rounds (stage rank 10), nudge progress smoothly.
+        with 10 <- rank,
+             %{"attempt" => attempt, "max_attempts" => max_a}
+             when is_number(attempt) and is_number(max_a) and max_a > 0 <- live_progress do
+          frac = min(1.0, max(0.0, attempt / max_a))
+          round(60 + frac * 14)
+        else
+          _ -> min(98, base)
+        end
+    end
+  end
+
+  @doc "Compact customer-safe rollup of `live_progress` for API/MCP/CLI responses."
+  @spec summary(atom(), map() | nil) :: map()
+  def summary(order_state, live_progress) do
+    lp = if is_map(live_progress), do: strip_internal_keys(live_progress), else: %{}
+    rounds = if is_list(lp["rounds"]), do: lp["rounds"], else: []
+
+    %{
+      stage: lp["stage"] || Atom.to_string(order_state),
+      message: lp["message"],
+      progress_percent: progress_percent(order_state, lp),
+      attempt: lp["attempt"],
+      max_attempts: lp["max_attempts"],
+      baseline_score: lp["baseline_score"],
+      baseline_rate: normalize_rate(lp["baseline_rate"], lp["baseline_score"], lp["baseline_attempts"]),
+      best_score: lp["best_score"],
+      best_rate: normalize_rate(lp["best_rate"], lp["best_score"], lp["baseline_attempts"]),
+      rounds_completed: length(rounds),
+      stop_reason: lp["stop_reason"] || get_in(lp, ["plateau", "stop_reason"]),
+      target_model: lp["target_model"],
+      gpu: lp["gpu"],
+      search_mode: lp["search_mode"],
+      elapsed_seconds: lp["elapsed_seconds"],
+      updated_at: lp["updated_at"]
+    }
+  end
+
+  @doc """
+  Computes SVG polyline and marker coordinates for the live Score-vs-Round chart.
+  Returns `nil` when no round trajectory data is available yet.
+  """
+  @spec chart_series(map() | nil) :: map() | nil
+  def chart_series(nil), do: nil
+
+  def chart_series(live_progress) when is_map(live_progress) do
+    rounds = if is_list(live_progress["rounds"]), do: live_progress["rounds"], else: []
+
+    points =
+      rounds
+      |> Enum.with_index(1)
+      |> Enum.map(fn {item, idx} ->
+        r = item["round"] || idx
+        working = to_pct(item["working_rate"] || item["working_score"])
+        best = to_pct(item["best_working_rate"] || item["best_score"] || working)
+        selection = to_pct(item["selection_rate"] || item["selection_score"])
+
+        %{
+          round: r,
+          family: item["family"],
+          kept: item["kept"] == true,
+          status: item["status"] || if(item["kept"] == true, do: "improved", else: "explored"),
+          working_pct: working,
+          best_pct: best,
+          selection_pct: selection,
+          marginal_gain_pp: item["marginal_gain_pp"],
+          cumulative_gain_pp: item["cumulative_gain_pp"],
+          skill_token_delta: item["skill_token_delta"],
+          summary: item["summary"]
+        }
+      end)
+      |> Enum.filter(&(is_number(&1.working_pct) or is_number(&1.best_pct)))
+
+    if points == [] do
+      nil
+    else
+      baseline_pct =
+        to_pct(
+          live_progress["baseline_rate"] ||
+            normalize_rate(
+              nil,
+              live_progress["baseline_score"],
+              live_progress["baseline_attempts"]
+            )
+        )
+
+      width = 560.0
+      height = 160.0
+      pad_x = 32.0
+      pad_top = 14.0
+      pad_bottom = 24.0
+      plot_w = width - pad_x * 2
+      plot_h = height - pad_top - pad_bottom
+      count = length(points)
+
+      # Prepend Round 0 (baseline) when available so the curve starts at baseline.
+      series =
+        if is_number(baseline_pct) do
+          [
+            %{
+              round: 0,
+              family: "baseline",
+              kept: true,
+              status: "baseline",
+              working_pct: baseline_pct,
+              best_pct: baseline_pct,
+              selection_pct: nil,
+              marginal_gain_pp: 0.0,
+              cumulative_gain_pp: 0.0,
+              skill_token_delta: 0,
+              summary: "Baseline measurement"
+            }
+            | points
+          ]
+        else
+          points
+        end
+
+      total_n = length(series)
+
+      coords =
+        series
+        |> Enum.with_index()
+        |> Enum.map(fn {pt, idx} ->
+          x =
+            if total_n <= 1 do
+              pad_x + plot_w / 2
+            else
+              pad_x + idx / (total_n - 1) * plot_w
+            end
+
+          best_val = clamp_pct(pt.best_pct || pt.working_pct || 0.0)
+          work_val = clamp_pct(pt.working_pct || best_val)
+          y_best = pad_top + (1.0 - best_val / 100.0) * plot_h
+          y_work = pad_top + (1.0 - work_val / 100.0) * plot_h
+
+          Map.merge(pt, %{
+            x: Float.round(x, 1),
+            y_best: Float.round(y_best, 1),
+            y_work: Float.round(y_work, 1),
+            best_pct: Float.round(best_val, 1),
+            working_pct: Float.round(work_val, 1)
+          })
+        end)
+
+      best_polyline =
+        Enum.map_join(coords, " ", fn c -> "#{c.x},#{c.y_best}" end)
+
+      first_x = hd(coords).x
+      last_x = List.last(coords).x
+      bottom_y = Float.round(pad_top + plot_h, 1)
+
+      area_polygon =
+        "#{first_x},#{bottom_y} #{best_polyline} #{last_x},#{bottom_y}"
+
+      baseline_y =
+        if is_number(baseline_pct) do
+          Float.round(pad_top + (1.0 - clamp_pct(baseline_pct) / 100.0) * plot_h, 1)
+        else
+          nil
+        end
+
+      peak =
+        coords
+        |> Enum.reject(&(&1.round == 0))
+        |> Enum.max_by(& &1.best_pct, fn -> List.last(coords) end)
+
+      stop_reason =
+        live_progress["stop_reason"] || get_in(live_progress, ["plateau", "stop_reason"])
+
+      %{
+        width: trunc(width),
+        height: trunc(height),
+        pad_x: trunc(pad_x),
+        bottom_y: bottom_y,
+        rounds_count: count,
+        baseline_pct: if(is_number(baseline_pct), do: Float.round(baseline_pct * 1.0, 1)),
+        baseline_y: baseline_y,
+        peak_round: peak.round,
+        peak_pct: peak.best_pct,
+        peak_x: peak.x,
+        peak_y: peak.y_best,
+        stop_reason: stop_reason,
+        stop_label: stop_reason_label(stop_reason),
+        best_polyline: best_polyline,
+        area_polygon: area_polygon,
+        coords: coords
+      }
+    end
+  end
+
+  @doc "Human-friendly explanation for a Skill search stopping condition."
+  @spec stop_reason_label(String.t() | nil) :: String.t() | nil
+  def stop_reason_label(nil), do: nil
+  def stop_reason_label(""), do: nil
+
+  def stop_reason_label(reason) when is_binary(reason) do
+    case String.downcase(String.trim(reason)) do
+      "plateau" -> "Stopped at uplift plateau — further rounds added no verified gain."
+      "target_met" -> "Stopped early — target accuracy bar cleared."
+      "perfect" -> "Stopped early — 100% solved on working split."
+      "budget_cap" -> "Completed full search budget."
+      "round_cap" -> "Completed scheduled search rounds."
+      "completed" -> "Search rounds completed."
+      other -> String.replace(other, "_", " ") |> String.capitalize()
+    end
+  end
+
+  defp merge_rounds(existing_rounds, attrs) do
+    incoming =
+      cond do
+        is_list(field(attrs, :rounds)) ->
+          Enum.map(field(attrs, :rounds), &sanitize_round/1) |> Enum.reject(&is_nil/1)
+
+        is_list(field(attrs, :curve)) ->
+          Enum.map(field(attrs, :curve), &sanitize_round/1) |> Enum.reject(&is_nil/1)
+
+        is_map(field(attrs, :round_update)) ->
+          case sanitize_round(field(attrs, :round_update)) do
+            nil -> existing_rounds || []
+            entry -> upsert_round(existing_rounds || [], entry)
+          end
+
+        true ->
+          existing_rounds || []
+      end
+
+    Enum.take(incoming, -@max_rounds)
+  end
+
+  defp upsert_round(existing, %{"round" => r} = entry) when is_integer(r) do
+    existing
+    |> Enum.reject(&(Map.get(&1, "round") == r))
+    |> Kernel.++([entry])
+    |> Enum.sort_by(&Map.get(&1, "round", 0))
+  end
+
+  defp upsert_round(existing, entry), do: existing ++ [entry]
+
+  defp sanitize_round(item) when is_map(item) do
+    clean = strip_internal_keys(item)
+    round_no = to_int(clean["round"])
+
+    if is_integer(round_no) and round_no >= 0 do
+      %{
+        "round" => round_no
+      }
+      |> maybe_put_string("family", clean["family"], 64)
+      |> maybe_put_string("variant", clean["variant"], 64)
+      |> maybe_put_bool("kept", clean["kept"])
+      |> maybe_put_string("status", clean["status"], 40)
+      |> maybe_put_num("working_score", clean["working_score"] || clean["observed_score"])
+      |> maybe_put_num("working_rate", clean["working_rate"])
+      |> maybe_put_num("best_working_rate", clean["best_working_rate"])
+      |> maybe_put_num("selection_score", clean["selection_score"])
+      |> maybe_put_num("selection_rate", clean["selection_rate"])
+      |> maybe_put_num("marginal_gain_pp", clean["marginal_gain_pp"])
+      |> maybe_put_num("cumulative_gain_pp", clean["cumulative_gain_pp"])
+      |> maybe_put_num("skill_token_delta", clean["skill_token_delta"])
+      |> maybe_put_num(
+        "elapsed_seconds",
+        clean["elapsed_seconds"] || clean["elapsed_seconds_cumulative"]
+      )
+      |> maybe_put_string("summary", clean["summary"], 280)
+      |> maybe_put_tags("failure_tags", clean["failure_tags"])
+    else
+      nil
+    end
+  end
+
+  defp sanitize_round(_), do: nil
+
+  defp sanitize_plateau(incoming, rounds, attrs, existing_plateau) do
+    base =
+      cond do
+        is_map(incoming) -> strip_internal_keys(incoming)
+        is_map(existing_plateau) -> strip_internal_keys(existing_plateau)
+        true -> %{}
+      end
+
+    stop =
+      to_trimmed_string(field(attrs, :stop_reason) || base["stop_reason"], 80)
+
+    peak_round =
+      to_int(base["peak_reached_round"] || base["peak_round"]) || infer_peak_round(rounds)
+
+    first_gain_round =
+      to_int(base["first_gain_round"]) || infer_first_gain_round(rounds)
+
+    total_gain_pp =
+      if is_number(base["total_gain_pp"]),
+        do: Float.round(base["total_gain_pp"] * 1.0, 2),
+        else: infer_total_gain_pp(rounds)
+
+    result =
+      %{}
+      |> maybe_put_num("peak_round", peak_round)
+      |> maybe_put_num("first_gain_round", first_gain_round)
+      |> maybe_put_num("rounds_measured", if(rounds != [], do: length(rounds), else: base["rounds_measured"]))
+      |> maybe_put_num("total_gain_pp", total_gain_pp)
+      |> maybe_put_string("stop_reason", stop, 80)
+      |> maybe_put_bool("plateaued", stop == "plateau" or base["plateaued"] == true)
+
+    if map_size(result) == 0, do: nil, else: result
+  end
+
+  defp infer_peak_round([]), do: nil
+
+  defp infer_peak_round(rounds) do
+    case Enum.filter(rounds, &(&1["kept"] == true)) do
+      [] -> nil
+      kept -> kept |> List.last() |> Map.get("round")
+    end
+  end
+
+  defp infer_first_gain_round([]), do: nil
+
+  defp infer_first_gain_round(rounds) do
+    case Enum.find(rounds, fn r ->
+           r["kept"] == true and is_number(r["marginal_gain_pp"]) and r["marginal_gain_pp"] > 0
+         end) do
+      nil -> nil
+      r -> r["round"]
+    end
+  end
+
+  defp infer_total_gain_pp([]), do: nil
+
+  defp infer_total_gain_pp(rounds) do
+    case List.last(rounds) do
+      %{"cumulative_gain_pp" => g} when is_number(g) -> Float.round(g * 1.0, 2)
+      _ -> nil
+    end
+  end
+
+  defp maybe_put_preflight(map, preflight) when is_map(preflight) do
+    clean =
+      preflight
+      |> strip_internal_keys()
+      |> Map.take([
+        "case_count",
+        "split",
+        "power_tier",
+        "power_note",
+        "max_length_ok",
+        "skill_tokens_est",
+        "oracle_ok",
+        "nop_ok",
+        "leakage_ok",
+        "model_matched",
+        "requested_model",
+        "resolved_model",
+        "gpu"
+      ])
+
+    if map_size(clean) == 0 do
+      map
+    else
+      existing = if is_map(map["preflight"]), do: map["preflight"], else: %{}
+      Map.put(map, "preflight", Map.merge(existing, clean))
+    end
+  end
+
+  defp maybe_put_preflight(map, _), do: map
+
+  defp normalize_rate(rate, _score, _attempts) when is_number(rate) do
+    if rate > 1.0, do: Float.round(rate / 100.0, 4), else: Float.round(rate * 1.0, 4)
+  end
+
+  defp normalize_rate(_rate, score, attempts)
+       when is_number(score) and is_number(attempts) and attempts > 0 do
+    Float.round(score / attempts, 4)
+  end
+
+  defp normalize_rate(_rate, score, _attempts) when is_number(score) and score >= 0 and score <= 1 do
+    Float.round(score * 1.0, 4)
+  end
+
+  defp normalize_rate(_, _, _), do: nil
+
+  defp to_pct(nil), do: nil
+  defp to_pct(val) when is_number(val) and val <= 1.0 and val >= 0.0, do: val * 100.0
+  defp to_pct(val) when is_number(val), do: val * 1.0
+  defp to_pct(_), do: nil
+
+  defp clamp_pct(v), do: min(100.0, max(0.0, v * 1.0))
+
+  defp field(map, key) when is_atom(key),
+    do: Map.get(map, key) || Map.get(map, Atom.to_string(key))
+
+  defp to_trimmed_string(val, max_len) when is_binary(val) do
+    case String.trim(val) do
+      "" -> nil
+      trimmed -> String.slice(trimmed, 0, max_len)
+    end
+  end
+
+  defp to_trimmed_string(_, _), do: nil
+
+  defp to_int(val) when is_integer(val), do: val
+  defp to_int(val) when is_float(val), do: trunc(val)
+
+  defp to_int(val) when is_binary(val) do
+    case Integer.parse(String.trim(val)) do
+      {n, ""} -> n
+      _ -> nil
+    end
+  end
+
+  defp to_int(_), do: nil
+
+  defp maybe_put_num(map, key, val) when is_integer(val) or is_float(val),
+    do: Map.put(map, key, val)
+
+  defp maybe_put_num(map, _key, _val), do: map
+
+  defp maybe_put_bool(map, key, val) when is_boolean(val), do: Map.put(map, key, val)
+  defp maybe_put_bool(map, _key, _val), do: map
+
+  defp maybe_put_string(map, key, val, max_len) do
+    case to_trimmed_string(val, max_len) do
+      nil -> map
+      trimmed -> Map.put(map, key, trimmed)
+    end
+  end
+
+  defp maybe_put_non_empty(map, _key, []), do: map
+  defp maybe_put_non_empty(map, key, list) when is_list(list), do: Map.put(map, key, list)
+  defp maybe_put_non_empty(map, _key, _), do: map
+
+  defp maybe_put_map(map, _key, nil), do: map
+  defp maybe_put_map(map, key, m) when is_map(m), do: Map.put(map, key, m)
+
+  defp maybe_put_tags(map, key, tags) when is_list(tags) do
+    clean =
+      tags
+      |> Enum.map(&to_trimmed_string(&1, 48))
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+      |> Enum.take(8)
+
+    if clean == [], do: map, else: Map.put(map, key, clean)
+  end
+
+  defp maybe_put_tags(map, _key, _), do: map
+end

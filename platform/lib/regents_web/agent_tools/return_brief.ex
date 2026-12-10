@@ -110,7 +110,14 @@ defmodule RegentsWeb.AgentTools.ReturnBrief do
       next_steps: overview.next_steps,
       autolaunch:
         ready_fields(overview.autolaunch, [:bids_count, :bids_to_settle_count, :drafts_count]),
-      techtree: ready_fields(overview.techtree, [:projects_count, :watchdog_hosts_count]),
+      techtree:
+        ready_fields(overview.techtree, [
+          :projects_count,
+          :orders_count,
+          :active_orders_count,
+          :active_orders,
+          :watchdog_hosts_count
+        ]),
       patchbay: ready_fields(overview.patchbay, [:posts_count, :replies_count])
     }
 

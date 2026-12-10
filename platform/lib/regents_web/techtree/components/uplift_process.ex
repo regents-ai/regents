@@ -24,7 +24,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
 
   use RegentsWeb, :html
 
-  alias Regents.Techtree.Factory.Order
+  alias Regents.Techtree.Factory.{LiveTelemetry, Order}
   alias Regents.Techtree.Train.Comparisons
   alias RegentsWeb.Techtree.{Services, TrainCopy}
 
@@ -302,11 +302,12 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
     }
   end
 
-  @doc "Builds a live order pipeline workbench for `/techtree/account/orders/:id`."
+  @doc "Builds a live order pipeline workbench for `/techtree/account/orders/:id` and `/techtree/track/:id`."
   @spec from_order(Order.t()) :: model()
   def from_order(%Order{} = order) do
     lane_name = Services.fetch!(order.lane).name
-    stage_rank = order_stage_rank(order.state)
+    lp = if is_map(order.live_progress), do: LiveTelemetry.strip_internal_keys(order.live_progress), else: %{}
+    stage_rank = LiveTelemetry.stage_rank(order.state, lp)
 
     step = fn id, tag, label, needed_rank, detail ->
       state =
@@ -334,6 +335,29 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
 
       %{id: id, tag: tag, label: label, state: state, detail: detail, badge: badge}
     end
+
+    baseline_detail =
+      case lp["baseline_rate"] || lp["baseline_score"] do
+        val when is_number(val) ->
+          pct = if val <= 1.0, do: Float.round(val * 100.0, 1), else: val
+          "Multi-repeat baseline measured: #{pct}%."
+
+        _ ->
+          "Multi-repeat baseline measured on your current setup."
+      end
+
+    uplift_detail =
+      case {lp["attempt"], lp["max_attempts"], lp["best_rate"] || lp["best_score"]} do
+        {a, m, best} when is_integer(a) and is_integer(m) and is_number(best) ->
+          pct = if best <= 1.0, do: Float.round(best * 100.0, 1), else: best
+          "Search round #{a} of #{m} · current best #{pct}%."
+
+        {a, m, _} when is_integer(a) and is_integer(m) ->
+          "Executing search round #{a} of #{m} inside cap."
+
+        _ ->
+          "Candidate revision or training run executed inside budget cap."
+      end
 
     intake_leaves = [
       step.("intake-req", "REQ", "/order-request", 1, "Order submitted for #{lane_name} lane."),
@@ -371,28 +395,28 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
         "run-split",
         "SPL",
         "/freeze-heldout",
-        5,
+        7,
         "Working, choosing, and held-out splits frozen by digest."
       ),
       step.(
         "run-base",
         "BAS",
         "/multi-repeat-base",
-        5,
-        "Multi-repeat baseline measured on your current setup."
+        9,
+        baseline_detail
       ),
       step.(
         "run-uplift",
         "RUN",
         "/uplift-lever",
-        6,
-        "Candidate revision or training run executed inside budget cap."
+        10,
+        uplift_detail
       ),
       step.(
         "run-screen",
         "CHK",
         "/tamper-and-leak",
-        6,
+        11,
         "Screened for split overlap, regressions, and scoring variance."
       )
     ]
@@ -402,28 +426,28 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
         "gate-final",
         "TST",
         "/held-out-final",
-        7,
+        12,
         "Blind final test on held-out cases with identical harness settings."
       ),
       step.(
         "gate-verdict",
         "VRD",
         "/honest-verdict",
-        7,
+        13,
         "Statistical significance & cost-per-successful-task check."
       ),
       step.(
         "gate-pack",
         "PKG",
         "/sha256-package",
-        8,
+        14,
         "Signed deliverable archive with rollback kit and local rerun command."
       ),
       step.(
         "gate-adopt",
         "ADP",
         "/adoption-report",
-        8,
+        15,
         "Team adoption plan & live production rollout tracking."
       )
     ]
@@ -1036,18 +1060,6 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
   end
 
   defp truncate(str, _max), do: str
-
-  defp order_stage_rank(:requested), do: 1
-  defp order_stage_rank(:checking), do: 2
-  defp order_stage_rank(:quoted), do: 3
-  defp order_stage_rank(:accepted), do: 4
-  defp order_stage_rank(:awaiting_payment), do: 4
-  defp order_stage_rank(:paid), do: 5
-  defp order_stage_rank(:running), do: 6
-  defp order_stage_rank(:review), do: 7
-  defp order_stage_rank(:awaiting_decision), do: 7
-  defp order_stage_rank(:delivered), do: 9
-  defp order_stage_rank(_), do: 2
 
   defp human_order_state(:requested), do: "Requested"
   defp human_order_state(:checking), do: "Checking"
