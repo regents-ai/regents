@@ -134,6 +134,45 @@
       }
     },
     {
+      "name": "techtree_skills_uplift_discovery",
+      "title": "Inspect Skill Uplift models and rails",
+      "description": "Inspect the permissionless $1.00 USDC Skill Uplift rails (Base x402, Tempo MPP, Arc), coupled Skill + Initial/Final Env deliverables, and target model catalog. Ask which model the Skill is used with most — default and recommended is gemini-4-neon (high effort); also supports claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, and qwen4-35b-a3b.",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false,
+        "consequentialHint": false
+      },
+      "requires": "none",
+      "state_changing": false,
+      "payment": "none",
+      "route": "GET /api/v1/techtree/skills/uplift",
+      "scope": "site",
+      "operation_id": "discoverTechtreeSkillsUplift",
+      "authentication": "public",
+      "pairing_required": false,
+      "availability": "available",
+      "effect": "read",
+      "interfaces": {
+        "webmcp": "techtree_skills_uplift_discovery",
+        "mcp": "techtree_skills_uplift_discovery",
+        "http": "GET /api/v1/techtree/skills/uplift",
+        "cli": {
+          "command": "skills uplift-discovery"
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/techtree/skills/uplift",
+        "accept": "application/json"
+      }
+    },
+    {
       "name": "techtree_bootstrap",
       "title": "Read Techtree bootstrap",
       "description": "Read Techtree CLI bootstrap and install metadata for the active release channel.",

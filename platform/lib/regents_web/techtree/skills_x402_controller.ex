@@ -211,8 +211,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "Provide either inline JSON (skill_md + cases array of >= 3 {prompt, answer, wrong} objects) OR material_archive_base64 (<= 5 MiB .tar.gz containing SKILL.md and >= 3 cases/*.json).",
         preferred_model: %{
           description:
-            "Optional target production model ID for this Skill (defaults to #{SkillsX402Promo.default_model_id()}).",
+            "Declare which model this Skill will be used with most so Techtree optimizes and tests directly against that target profile. Default and recommended: #{SkillsX402Promo.default_model_id()} (#{SkillsX402Promo.default_effort()} effort). Supports top frontier agents (gemini-4-neon, claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol) and latest open-weight checkpoints (inkling-2-mini, qwen4-35b-a3b / qwen4).",
           default: SkillsX402Promo.default_model_id(),
+          recommended: SkillsX402Promo.default_model_id(),
+          recommended_effort: SkillsX402Promo.default_effort(),
           allowed_values: SkillsX402Promo.supported_model_ids(),
           catalog: SkillsX402Promo.supported_models()
         },
@@ -3070,7 +3072,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           %{"prompt" => "Example prompt 2", "answer" => "expected-2", "wrong" => "wrong-2"},
           %{"prompt" => "Example prompt 3", "answer" => "expected-3", "wrong" => "wrong-3"}
         ],
-        "preferred_model" => "qwen3-4b",
+        "preferred_model" => "gemini-4-neon",
         "title" => "Improve a Skill"
       },
       input_schema: %{
@@ -3113,7 +3115,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "order_id" => "00000000-0000-4000-8000-000000000000",
           "offer" => @offer,
           "state" => "paid",
-          "preferred_model" => "qwen3-4b",
+          "preferred_model" => "gemini-4-neon",
           "initial_output_url" => "https://ddocs.new/...",
           "status_url" => "https://regents.sh/api/v1/techtree/skills/uplift/...",
           "package_download_url" =>

@@ -414,7 +414,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
               </div>
               <div>
                 <dt>Preferred model</dt>
-                <dd><code>{@order.preferred_model || "qwen3-4b"}</code></dd>
+                <dd><code>{@order.preferred_model || "gemini-4-neon"}</code></dd>
               </div>
               <div :if={@order.material_sha256}>
                 <dt>Input SHA-256</dt>

@@ -22,64 +22,106 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
   @max_url_length 2048
 
   # Production model allowlist:
-  # - Open-weight checkpoints map directly to Colab HF eval/proposer targets + GPU class
-  #   (exact target-profile parity across working search, selection, and final test).
-  # - Frontier API targets (`claude-opus-5-5`, `gemini-4-neon`, `gpt-5`, etc.) run direct
+  # - Frontier API targets (`gemini-4-neon` default/recommended at `high` effort,
+  #   `claude-opus-5-5`, `claude-fable-5-2`, `gpt-6.2-astra`, `gpt-6.2-sol`, etc.) run direct
   #   frontier API evaluation when the factory's provider key is configured, and otherwise
   #   disclose explicit surrogate evaluation on the pinned open-weight checkpoint.
+  # - Open-weight checkpoints (`inkling-2-mini`, `qwen4-35b-a3b`, plus backwards-compatible
+  #   legacy `qwen3-*` / `nemotron-3-nano-4b`) map directly to Colab HF eval targets + GPU class
+  #   (exact target-profile parity across working search, selection, and final test).
   @supported_models [
     %{
+      id: "gemini-4-neon",
+      label: "Gemini 4 Neon (high effort · default & recommended)",
+      recommended: true,
+      default_effort: "high",
+      api_provider: "gemini",
+      api_model: "gemini-4-neon",
+      eval_hf_model: "thinkingmachines/Inkling-2-Mini",
+      recommended_gpu: "A100",
+      kind: "frontier_target"
+    },
+    %{
+      id: "claude-opus-5-5",
+      label: "Claude Opus 5.5 (high effort · direct API if keyed, else surrogate)",
+      default_effort: "high",
+      api_provider: "anthropic",
+      api_model: "claude-opus-5-5",
+      eval_hf_model: "thinkingmachines/Inkling-2-Mini",
+      recommended_gpu: "A100",
+      kind: "frontier_target"
+    },
+    %{
+      id: "claude-fable-5-2",
+      label: "Claude Fable 5.2 (high effort · direct API if keyed, else surrogate)",
+      default_effort: "high",
+      api_provider: "anthropic",
+      api_model: "claude-fable-5-2",
+      eval_hf_model: "thinkingmachines/Inkling-2-Mini",
+      recommended_gpu: "A100",
+      kind: "frontier_target"
+    },
+    %{
+      id: "gpt-6.2-astra",
+      label: "Astra 6.2 (high effort · direct API if keyed, else surrogate)",
+      default_effort: "high",
+      api_provider: "openai",
+      api_model: "gpt-6.2-astra",
+      eval_hf_model: "thinkingmachines/Inkling-2-Mini",
+      recommended_gpu: "A100",
+      kind: "frontier_target"
+    },
+    %{
+      id: "gpt-6.2-sol",
+      label: "Sol 6.2 (high effort · direct API if keyed, else surrogate)",
+      default_effort: "high",
+      api_provider: "openai",
+      api_model: "gpt-6.2-sol",
+      eval_hf_model: "thinkingmachines/Inkling-2-Mini",
+      recommended_gpu: "A100",
+      kind: "frontier_target"
+    },
+    %{
+      id: "inkling-2-mini",
+      label: "Inkling 2 Mini (26B/3B MoE · latest open-weight)",
+      eval_hf_model: "thinkingmachines/Inkling-2-Mini",
+      recommended_gpu: "A100",
+      kind: "open_weight"
+    },
+    %{
+      id: "qwen4-35b-a3b",
+      label: "Qwen4 35B-A3B (35B/3B MoE · latest open-weight)",
+      eval_hf_model: "Qwen/Qwen4-35B-A3B",
+      recommended_gpu: "A100",
+      kind: "open_weight"
+    },
+    %{
       id: "qwen3-4b",
-      label: "Qwen3 4B Instruct (2507)",
+      label: "Qwen3 4B Instruct (2507 · legacy open-weight)",
       eval_hf_model: "Qwen/Qwen3-4B-Instruct-2507",
       recommended_gpu: "T4",
       kind: "open_weight"
     },
     %{
       id: "qwen3-8b",
-      label: "Qwen3 8B",
+      label: "Qwen3 8B (legacy open-weight)",
       eval_hf_model: "Qwen/Qwen3-8B",
       recommended_gpu: "L4",
       kind: "open_weight"
     },
     %{
       id: "qwen3-14b",
-      label: "Qwen3 14B",
+      label: "Qwen3 14B (legacy open-weight)",
       eval_hf_model: "Qwen/Qwen3-14B",
       recommended_gpu: "A100",
       kind: "open_weight"
     },
     %{
-      id: "qwen4-35b-a3b",
-      label: "Qwen4 35B-A3B",
-      eval_hf_model: "Qwen/Qwen4-35B-A3B",
-      recommended_gpu: "A100",
-      kind: "open_weight"
-    },
-    %{
       id: "nemotron-3-nano-4b",
-      label: "NVIDIA Nemotron 3 Nano 4B",
+      label: "NVIDIA Nemotron 3 Nano 4B (legacy open-weight)",
       eval_hf_model: "nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16",
       recommended_gpu: "T4",
       kind: "open_weight"
-    },
-    %{
-      id: "claude-opus-5-5",
-      label: "Claude Opus 5.5 (direct API if keyed, else surrogate)",
-      api_provider: "anthropic",
-      api_model: "claude-opus-5-5",
-      eval_hf_model: "Qwen/Qwen3-8B",
-      recommended_gpu: "L4",
-      kind: "frontier_target"
-    },
-    %{
-      id: "gemini-4-neon",
-      label: "Gemini 4 Neon (direct API if keyed, else surrogate)",
-      api_provider: "gemini",
-      api_model: "gemini-4-neon",
-      eval_hf_model: "Qwen/Qwen3-8B",
-      recommended_gpu: "L4",
-      kind: "frontier_target"
     },
     %{
       id: "claude-sonnet-4",
@@ -137,12 +179,17 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     }
   ]
 
-  @default_model_id "qwen3-4b"
+  @default_model_id "gemini-4-neon"
+  @default_effort "high"
   @models_by_id Map.new(@supported_models, &{&1.id, &1})
 
-  @doc "Default preferred model ID when omitted by call-less x402/MPP callers."
+  @doc "Default preferred model ID when omitted by call-less x402/MPP callers (`gemini-4-neon`)."
   @spec default_model_id() :: String.t()
   def default_model_id, do: @default_model_id
+
+  @doc "Default reasoning effort for frontier targets (`high`)."
+  @spec default_effort() :: String.t()
+  def default_effort, do: @default_effort
 
   @doc "Configured promo price in USD cents (default: `100` = `$1.00`)."
   @spec price_cents() :: pos_integer()
@@ -300,7 +347,7 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
   def model_metadata(id) when is_binary(id), do: Map.get(@models_by_id, normalize_model_id(id))
   def model_metadata(_), do: nil
 
-  @doc "Validates and normalizes `preferred_model` against the supported catalog (defaults to `qwen3-4b` when omitted)."
+  @doc "Validates and normalizes `preferred_model` against the supported catalog (defaults to `gemini-4-neon` at `high` effort when omitted)."
   @spec validate_preferred_model(term()) ::
           {:ok, String.t()} | {:error, atom(), String.t(), String.t()}
   def validate_preferred_model(nil), do: {:ok, @default_model_id}
@@ -399,9 +446,20 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
   end
 
   defp normalize_model_id(raw) do
-    raw
-    |> String.trim()
-    |> String.downcase()
+    case raw |> String.trim() |> String.downcase() do
+      "qwen4" -> "qwen4-35b-a3b"
+      "gemini-4-neon-high" -> "gemini-4-neon"
+      "opus-5.5" -> "claude-opus-5-5"
+      "opus-5-5" -> "claude-opus-5-5"
+      "fable-5.2" -> "claude-fable-5-2"
+      "fable-5-2" -> "claude-fable-5-2"
+      "claude-fable-5.2" -> "claude-fable-5-2"
+      "astra-6.2" -> "gpt-6.2-astra"
+      "astra-6-2" -> "gpt-6.2-astra"
+      "sol-6.2" -> "gpt-6.2-sol"
+      "sol-6-2" -> "gpt-6.2-sol"
+      other -> other
+    end
   end
 
   defp validate_url_list(urls) do

@@ -194,6 +194,13 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
       path: manifestPathBuilder("/api/v1/techtree/experiments"),
     },
     {
+      name: "techtree_skills_uplift_discovery",
+      title: "Inspect Skill Uplift models and rails",
+      description:
+        "Inspect the permissionless $1.00 USDC Skill Uplift API rails (Base x402, Tempo MPP, Arc), coupled Skill + Initial/Final Env deliverable contract, and target model catalog. Default & recommended target: gemini-4-neon (high effort); also supports claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, and qwen4-35b-a3b.",
+      path: () => "/api/v1/techtree/skills/uplift",
+    },
+    {
       name: "techtree_bootstrap",
       title: "Read Techtree bootstrap",
       description: "Read Techtree CLI bootstrap and install metadata.",

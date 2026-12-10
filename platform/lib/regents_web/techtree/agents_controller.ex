@@ -181,7 +181,10 @@ defmodule RegentsWeb.Techtree.AgentsController do
     2. Run `regents techtree forge inspect-skill PATH`. It reads the files and runs none
        of them. Show the person what it prints. If it refuses the Skill, relay the
        reason and stop.
-    3. Ask the person which provider and model should plan the tasks, then run
+    3. Ask the person which model their Skill will be used with most — default and
+       recommended is `gemini-4-neon` (`high` effort); also supports `claude-opus-5-5`,
+       `claude-fable-5-2`, `gpt-6.2-astra`, `gpt-6.2-sol`, and latest open-weight
+       `inkling-2-mini` / `qwen4-35b-a3b` — then run
        `regents techtree forge plan SOURCE_ID --provider PROVIDER --model MODEL`. It calls
        no model. It prints a review: what would be sent, to which provider, and
        the limits. Show it exactly as printed. The model call uses the person's
@@ -322,7 +325,8 @@ defmodule RegentsWeb.Techtree.AgentsController do
       `techtree_orders_submit_materials`, `techtree_orders_authorize_payment`,
       `techtree_orders_confirm_payment`, `techtree_orders_cancel`, plus
       `techtree_account_projects`, `techtree_account_project`,
-      `techtree_account_project_package`, and public `techtree_experiments`.
+      `techtree_account_project_package`, public `techtree_experiments`, and
+      public `techtree_skills_uplift_discovery`.
     - CLI (`regents-cli >= 2.0.1` + optional `regents-techtree` plugin):
       - Local archive packing & verified package downloads: `regents techtree orders create`,
         `regents techtree orders create-skills-promo --materials <path>` (automatically computes
