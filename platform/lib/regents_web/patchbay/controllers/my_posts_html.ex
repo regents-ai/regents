@@ -12,8 +12,8 @@ defmodule RegentsWeb.Patchbay.MyPostsHTML do
   def index(assigns) do
     assigns =
       assigns
-      |> assign_new(:activity_paging, fn -> nil end)
-      |> assign_new(:preserved_params, fn -> [] end)
+      |> Map.put_new(:activity_paging, nil)
+      |> Map.put_new(:preserved_params, [])
 
     ~H"""
     <main class="patchbay-shell patchbay-board" id="patchbay-my-posts">
