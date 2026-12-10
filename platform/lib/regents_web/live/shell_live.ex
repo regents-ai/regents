@@ -36,7 +36,7 @@ defmodule RegentsWeb.ShellLive do
   alias RegentsWeb.Redeem.RedeemLive
   alias RegentsWeb.RegentOpsLive
   alias RegentsWeb.RouteCatalog
-  alias RegentsWeb.SiwaLive
+  alias RegentsWeb.Siwa.ConsoleLive, as: SiwaConsoleLive
 
   alias RegentsWeb.Account.{Names, Pages, Points}
   alias RegentsWeb.Redeem.{Gallery, Redemption}
@@ -60,6 +60,7 @@ defmodule RegentsWeb.ShellLive do
        blog_posts: [],
        blog_post: nil,
        docs: nil,
+       siwa_site_id: params["site_id"],
        shell_instance: System.unique_integer([:positive, :monotonic]),
        pair_start: nil
      )
@@ -78,7 +79,12 @@ defmodule RegentsWeb.ShellLive do
 
     {:noreply,
      socket
-     |> assign(route_spec: route_spec, route_params: params, pair_start: PairLive.start(params))
+     |> assign(
+       route_spec: route_spec,
+       route_params: params,
+       siwa_site_id: params["site_id"],
+       pair_start: PairLive.start(params)
+     )
      |> load_regent_route(route_spec, params)
      |> load_blog_route(route_spec, params)
      |> load_docs_route(route_spec, params)
@@ -362,7 +368,16 @@ defmodule RegentsWeb.ShellLive do
           agent={@route_params["agent"]}
         />
 
-        <SiwaLive.page :if={@route_spec.route_id == :siwa} />
+        <.live_component
+          :if={@route_spec.route_id in [:siwa_overview, :siwa_sites, :siwa_billing, :siwa_settings]}
+          module={SiwaConsoleLive}
+          id="siwa"
+          lease={@session_lease}
+          account={current_account(@access_context)}
+          signed_out_reason={@signed_out_reason}
+          page={@live_action}
+          site_id={@siwa_site_id}
+        />
 
         <.live_component
           :if={
@@ -468,6 +483,9 @@ defmodule RegentsWeb.ShellLive do
         assign(socket, PublicDocuments.page("/paper-pro-daily"))
     end
   end
+
+  defp assign_page(socket, %{route_id: :siwa_sites}, _uri),
+    do: assign(socket, PublicDocuments.page("/siwa/sites"))
 
   defp assign_page(socket, _route_spec, uri),
     do: assign(socket, PublicDocuments.page(URI.parse(uri).path))

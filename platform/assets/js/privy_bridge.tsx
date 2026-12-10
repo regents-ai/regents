@@ -22,6 +22,7 @@ import {
   AccountAuthFailure,
   acrossCookieRotation,
   announceCsrfRotation,
+  browserCsrfToken,
   browserSessionMutations,
   clearLocalSession,
   documentHasSignedInAccount,
@@ -35,6 +36,7 @@ import {
   showAccountAuthFailure,
   IDENTITY_STATE_EVENT,
   type AccountRequest,
+  type ControlOutcome,
   type IdentityProvider,
   type IdentityRequest,
   type IdentityState,
@@ -367,6 +369,45 @@ export function createPrivyTokenPairSource({
 
     return {accessToken, identityToken}
   }
+}
+
+// A SIWA console page's control token. The person's Privy pair goes to this
+// site, which trades it at SIWA and keeps the token itself; the answer only
+// says how it went. It writes no cookie, so it waits behind any sign-in still
+// settling, with that sign-in's forms token, and a sign-out cancels it. A pair
+// refused (401) may have gone stale, so the pair is read from Privy once more
+// and sent once more; refused again, the person signs in again.
+export async function exchangeControlSession(
+  acquireTokens: () => Promise<PrivyTokenPair>,
+  fetcher: typeof fetch = fetch,
+  sessionMutations: SessionMutationCoordinator = browserSessionMutations,
+): Promise<ControlOutcome> {
+  const send = async () => {
+    const {accessToken, identityToken} = await acquireTokens()
+    return sessionMutations
+      .establish(signal =>
+        fetcher("/siwa/session", {
+          method: "POST",
+          credentials: "same-origin",
+          redirect: "error",
+          signal,
+          headers: {
+            authorization: `Bearer ${accessToken}`,
+            "privy-id-token": identityToken,
+            "x-csrf-token": browserCsrfToken(),
+          },
+        }),
+      )
+      .catch(() => null)
+  }
+
+  const first = await send()
+  const response = first?.status === 401 ? await send() : first
+
+  if (response?.ok) return "ready"
+  if (response?.status === 429) return "busy"
+  if (!response || response.status === 503) return "unavailable"
+  return "signed-out"
 }
 
 export async function createLocalSession(
@@ -710,6 +751,7 @@ type AccountBridgeProps = {
   publishRequestHandler: (
     requestHandler: PrivyBridgeHandle["request"],
     identityHandler: NonNullable<PrivyBridgeHandle["identity"]>,
+    controlHandler: PrivyBridgeHandle["control"],
     finishSignOutOnly: () => void,
     ready: boolean,
   ) => void
@@ -1229,10 +1271,16 @@ function AccountBridge({oauthReturn, mode, providerState, publishRequestHandler,
     ? signOutOnlyBridge.identity
     : ordinaryIdentityHandler
   const finishSignOutOnly = signOutOnlyBridge.finish
+  // The pair read now, from the person signed in to Privy now; with nobody
+  // signed in there is no pair, and the trade is refused before it is sent.
+  const controlHandler = React.useCallback(
+    () => exchangeControlSession(() => acquireTokensRef.current()),
+    [],
+  )
 
   React.useEffect(
-    () => publishRequestHandler(requestHandler, identityHandler, finishSignOutOnly, ready),
-    [finishSignOutOnly, identityHandler, publishRequestHandler, ready, requestHandler],
+    () => publishRequestHandler(requestHandler, identityHandler, controlHandler, finishSignOutOnly, ready),
+    [controlHandler, finishSignOutOnly, identityHandler, publishRequestHandler, ready, requestHandler],
   )
 
   return null
@@ -1261,6 +1309,7 @@ export function startPrivyBridge(
   return new Promise((resolve, reject) => {
     let currentRequestHandler: PrivyBridgeHandle["request"] | null = null
     let currentIdentityHandler: PrivyBridgeHandle["identity"] | null = null
+    let currentControlHandler: PrivyBridgeHandle["control"] | null = null
     let currentFinishSignOutOnly: (() => void) | null = null
     let resolved = false
     let currentReady = false
@@ -1275,6 +1324,7 @@ export function startPrivyBridge(
       signal?.removeEventListener("abort", onAbort)
       currentRequestHandler = null
       currentIdentityHandler = null
+      currentControlHandler = null
       root.unmount()
       host.remove()
       if (!resolved) reject(reason)
@@ -1297,6 +1347,11 @@ export function startPrivyBridge(
           ? currentIdentityHandler(request)
           : Promise.reject(new Error("Privy bridge is not ready"))
       },
+      control() {
+        return currentControlHandler
+          ? currentControlHandler()
+          : Promise.reject(new Error("Privy bridge is not ready"))
+      },
       finishSignOutOnly() {
         currentFinishSignOutOnly?.()
       },
@@ -1304,6 +1359,7 @@ export function startPrivyBridge(
     const publishRequestHandler: AccountBridgeProps["publishRequestHandler"] = (
       requestHandler,
       identityHandler,
+      controlHandler,
       finishSignOutOnly,
       ready,
     ) => {
@@ -1311,6 +1367,7 @@ export function startPrivyBridge(
       currentReady = ready
       currentRequestHandler = requestHandler
       currentIdentityHandler = identityHandler
+      currentControlHandler = controlHandler
       currentFinishSignOutOnly = finishSignOutOnly
       if (!ready || resolved) return
       clearTimeout(timeout)

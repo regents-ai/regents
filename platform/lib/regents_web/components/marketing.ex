@@ -198,6 +198,7 @@ defmodule RegentsWeb.Components.Marketing do
   @doc false
   def github_aria_label("cloak"), do: "Regents Cloak on GitHub, opens in a new tab"
   def github_aria_label("techtree"), do: "Techtree Uplift Factory on GitHub, opens in a new tab"
+  def github_aria_label("siwa"), do: "SIWA Server on GitHub, opens in a new tab"
   def github_aria_label(_current), do: "Regents on GitHub, opens in a new tab"
 
   attr :current, :string, default: "regents"
@@ -379,7 +380,11 @@ defmodule RegentsWeb.Components.Marketing do
                         <span class="menu__name">Redeem Animata</span>
                       </span>
                     </a>
-                    <a class="menu__link" href="/siwa">
+                    <a
+                      class="menu__link"
+                      href="/siwa"
+                      aria-current={if(@current == "siwa", do: "page")}
+                    >
                       <span class="menu__words"><span class="menu__name">SIWA</span></span>
                     </a>
                     <a
@@ -822,7 +827,7 @@ defmodule RegentsWeb.Components.Marketing do
           <p class="eyebrow" id="footer-protocol">Protocol</p>
           <a href="/stake">Stake REGENT</a>
           <a href="/redeem">Redeem Animata</a>
-          <a href="/siwa">SIWA</a>
+          <a href="/siwa" aria-current={if(@current == "siwa", do: "page")}>SIWA</a>
           <a href={@buy_url} target="_blank" rel="noopener noreferrer">
             Buy $REGENT<span class="visually-hidden">, opens in a new tab</span>
           </a>
@@ -983,6 +988,26 @@ defmodule RegentsWeb.Components.Marketing do
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill={"url(##{@id_prefix}-patchbay)"} />
+    </svg>
+    """
+  end
+
+  def motif(%{product: "siwa"} = assigns) do
+    ~H"""
+    <svg class={@class} aria-hidden="true">
+      <defs>
+        <pattern
+          id={"#{@id_prefix}-siwa"}
+          width="72"
+          height="72"
+          patternUnits="userSpaceOnUse"
+        >
+          <path d="M0 36h22M50 36h22M36 0v22M36 50v22" />
+          <circle cx="36" cy="36" r="10" />
+          <rect x="33" y="33" width="6" height="6" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill={"url(##{@id_prefix}-siwa)"} />
     </svg>
     """
   end

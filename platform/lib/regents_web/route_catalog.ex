@@ -199,11 +199,39 @@ defmodule RegentsWeb.RouteCatalog do
       route_spec_id: :redeem_gallery
     },
     %Entry{
-      path_pattern: "/siwa",
-      live_action: :siwa,
+      path_pattern: "/siwa/console",
+      live_action: :siwa_overview,
       parameter_schema: %{},
       reserved_values: %{},
-      route_spec_id: :siwa
+      route_spec_id: :siwa_overview
+    },
+    %Entry{
+      path_pattern: "/siwa/sites",
+      live_action: :siwa_sites,
+      parameter_schema: %{},
+      reserved_values: %{},
+      route_spec_id: :siwa_sites
+    },
+    %Entry{
+      path_pattern: "/siwa/sites/:site_id",
+      live_action: :siwa_site,
+      parameter_schema: %{site_id: :uuid},
+      reserved_values: %{},
+      route_spec_id: :siwa_sites
+    },
+    %Entry{
+      path_pattern: "/siwa/billing",
+      live_action: :siwa_billing,
+      parameter_schema: %{},
+      reserved_values: %{},
+      route_spec_id: :siwa_billing
+    },
+    %Entry{
+      path_pattern: "/siwa/settings",
+      live_action: :siwa_settings,
+      parameter_schema: %{},
+      reserved_values: %{},
+      route_spec_id: :siwa_settings
     },
     %Entry{
       path_pattern: "/admin/articles",
@@ -276,7 +304,18 @@ defmodule RegentsWeb.RouteCatalog do
     redeem_gallery:
       {:redeem_gallery, :regent_ops, "Regents Labs", "Regents Club passes", "/app",
        [:profile_actions], :regents_labs, %{}},
-    siwa: {:siwa, :regent_ops, "Regents Labs", "SIWA", "/app", [], :regents_labs, %{}}
+    siwa_overview:
+      {:siwa_overview, :regent_ops, "SIWA Console", "Overview", "/siwa", [:profile_actions],
+       :regents_labs, %{}},
+    siwa_sites:
+      {:siwa_sites, :regent_ops, "SIWA Console", "Sites", "/siwa", [:profile_actions],
+       :regents_labs, %{}},
+    siwa_billing:
+      {:siwa_billing, :regent_ops, "SIWA Console", "Billing", "/siwa", [:profile_actions],
+       :regents_labs, %{}},
+    siwa_settings:
+      {:siwa_settings, :regent_ops, "SIWA Console", "Settings", "/siwa", [:profile_actions],
+       :regents_labs, %{}}
   }
 
   # The product each page belongs to (`Regent.Site.products/0`): Regents, unless named
@@ -284,7 +323,10 @@ defmodule RegentsWeb.RouteCatalog do
   # page with it, and a sidebar link to another product's page loads that page in full.
   @products %{
     stake: "protocol",
-    siwa: "siwa"
+    siwa_overview: "siwa",
+    siwa_sites: "siwa",
+    siwa_billing: "siwa",
+    siwa_settings: "siwa"
   }
 
   # The products with a side menu of their own: the app's pages and the reading, on
@@ -302,7 +344,17 @@ defmodule RegentsWeb.RouteCatalog do
     %RouteTarget{route_id: :connections, label: "Connections", path: "/account/connections"},
     %RouteTarget{route_id: :names, label: "Names", path: "/account/names"}
   ]
-  @tabs Map.new(@account_tabs, &{&1.route_id, @account_tabs})
+  # The SIWA console pages are tabs of one another.
+  @siwa_tabs [
+    %RouteTarget{route_id: :siwa_overview, label: "Overview", path: "/siwa/console"},
+    %RouteTarget{route_id: :siwa_sites, label: "Sites", path: "/siwa/sites"},
+    %RouteTarget{route_id: :siwa_billing, label: "Billing", path: "/siwa/billing"},
+    %RouteTarget{route_id: :siwa_settings, label: "Settings", path: "/siwa/settings"}
+  ]
+  @tabs Map.merge(
+          Map.new(@account_tabs, &{&1.route_id, @account_tabs}),
+          Map.new(@siwa_tabs, &{&1.route_id, @siwa_tabs})
+        )
 
   @doc "The sections available in the Account navigation."
   def account_tabs, do: @account_tabs
@@ -348,6 +400,14 @@ defmodule RegentsWeb.RouteCatalog do
   end
 
   defp valid_parameter?(:slug, value), do: is_binary(value) and Regex.match?(@slug, value)
+
+  defp valid_parameter?(:uuid, value),
+    do:
+      is_binary(value) and
+        Regex.match?(
+          ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i,
+          value
+        )
 
   defp valid_parameter?(:paper_anchor, value),
     do: is_binary(value) and Regex.match?(~r/\A[0-9a-f]{8}\z/, value)
@@ -471,6 +531,7 @@ defmodule RegentsWeb.RouteCatalog do
   defp handoff_params(:paper_pro_daily_paper), do: %{"paper" => "00000000"}
   defp handoff_params(:docs_page), do: %{"page" => "limits"}
   defp handoff_params(:docs_subpage), do: %{"product" => "cloak", "page" => "install"}
+  defp handoff_params(:siwa_site), do: %{"site_id" => "00000000-0000-0000-0000-000000000000"}
   defp handoff_params(_), do: %{}
 
   defp destination(:regent_profile, %{"slug" => slug}), do: "/regents/#{slug}"
@@ -478,6 +539,7 @@ defmodule RegentsWeb.RouteCatalog do
   defp destination(:paper_pro_daily, %{"paper" => paper}), do: "/paper-pro-daily/#{paper}"
   defp destination(:docs, %{"product" => product, "page" => page}), do: "/docs/#{product}/#{page}"
   defp destination(:docs, %{"page" => page}), do: "/docs/#{page}"
+  defp destination(:siwa_sites, %{"site_id" => id}), do: "/siwa/sites/#{id}"
 
   defp destination(action, _params) do
     @entries

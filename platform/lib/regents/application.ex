@@ -78,6 +78,7 @@ defmodule Regents.Application do
       [
         RegentsWeb.PageMissLog,
         {Regents.RateLimiter, []},
+        Regents.SiwaControl.Tokens,
         {RegentsWeb.Plugs.ScannerTarpit, []},
         {Registry, keys: :duplicate, name: RegentsWeb.PaymentStreamListeners},
         Supervisor.child_spec(

@@ -321,8 +321,10 @@ defmodule RegentsWeb.Account.PrivySessionController do
 
   defp broadcast_disconnect(nil), do: :ok
 
-  defp broadcast_disconnect(topic),
-    do: RegentsWeb.Endpoint.broadcast(topic, "disconnect", %{})
+  defp broadcast_disconnect(topic) do
+    Regents.SiwaControl.Tokens.forget(topic)
+    RegentsWeb.Endpoint.broadcast(topic, "disconnect", %{})
+  end
 
   defp put_identity_conflict_header(conn, []), do: conn
 

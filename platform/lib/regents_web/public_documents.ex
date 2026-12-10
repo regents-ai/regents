@@ -176,7 +176,19 @@ defmodule RegentsWeb.PublicDocuments do
        "Meet Regents for iPhone: native SwiftUI iOS 18+ companion to Regents Cloak (macOS, Windows, Linux) with on-device Inkling 2 Mini MLX chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, Face ID Slide-to-Sign, and Cloak Desktop companion control."},
     "/siwa" =>
       {"SIWA",
-       "Pair an agent with a person's account using a one-time code and its own SIWA key."},
+       "Sign-in with Agent (SIWA): cryptographic RFC 9421 + ML-DSA-65 post-quantum agent identity for any website. First 500 active agents/month free, $0.049/agent above, with Hello Cards, ERC-8004, and World AgentBook."},
+    "/siwa/console" =>
+      {"SIWA Console",
+       "Manage your SIWA company, active agent usage, spend cap, sites, keys, and billing on Regents."},
+    "/siwa/sites" =>
+      {"SIWA Sites",
+       "Create production and practice SIWA sites, verify origin proofs, and issue server verification keys."},
+    "/siwa/billing" =>
+      {"SIWA Billing",
+       "Manage your SIWA Stripe billing plan, payment method, and monthly usage invoices."},
+    "/siwa/settings" =>
+      {"SIWA Settings",
+       "Manage your SIWA company name, owner details, and developer support contacts."},
     "/admin/articles" => {"New Article", "Write and publish a Regents Labs article."},
     "/about" =>
       {"About",
@@ -1787,7 +1799,7 @@ defmodule RegentsWeb.PublicDocuments do
     "/stake" => ~D[2026-11-14],
     "/redeem" => ~D[2026-11-14],
     "/redeem/gallery" => ~D[2026-11-14],
-    "/siwa" => ~D[2026-11-24],
+    "/siwa" => ~D[2026-12-10],
     "/cloak" => ~D[2026-12-07],
     "/cloak/download" => ~D[2026-12-07],
     "/cloak/download/mac" => ~D[2026-12-07],
@@ -1812,7 +1824,7 @@ defmodule RegentsWeb.PublicDocuments do
     "/docs/products" => ~D[2026-11-27],
     "/docs/profiles" => ~D[2026-10-29],
     "/docs/reading" => ~D[2026-10-29],
-    "/docs/siwa" => ~D[2026-11-24],
+    "/docs/siwa" => ~D[2026-12-10],
     "/docs/staking" => ~D[2026-11-14],
     "/docs/webmcp" => ~D[2026-11-12],
     "/techtree/procedures" => ~D[2026-12-08],

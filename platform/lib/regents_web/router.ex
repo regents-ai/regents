@@ -510,6 +510,11 @@ defmodule RegentsWeb.Router do
     plug :put_marketing_page, "product"
   end
 
+  pipeline :marketing_siwa do
+    plug :put_product, "siwa"
+    plug :put_marketing_page, "product"
+  end
+
   def put_marketing_page(conn, page), do: assign(conn, :marketing_page, page)
 
   def enforce_session_authority(conn, _opts) do
@@ -1160,6 +1165,14 @@ defmodule RegentsWeb.Router do
   end
 
   scope "/", RegentsWeb do
+    pipe_through [:browser, :marketing_siwa]
+
+    live_session :marketing_siwa, session: {RegentsWeb.Live.Session, :render_context, []} do
+      live "/siwa", MarketingProductLive, :siwa
+    end
+  end
+
+  scope "/", RegentsWeb do
     pipe_through :browser
 
     get "/privacy", LegalController, :privacy
@@ -1202,7 +1215,11 @@ defmodule RegentsWeb.Router do
       live "/stake", ShellLive, :stake
       live "/redeem", ShellLive, :redeem
       live "/redeem/gallery", ShellLive, :redeem_gallery
-      live "/siwa", ShellLive, :siwa
+      live "/siwa/console", ShellLive, :siwa_overview
+      live "/siwa/sites", ShellLive, :siwa_sites
+      live "/siwa/sites/:site_id", ShellLive, :siwa_site
+      live "/siwa/billing", ShellLive, :siwa_billing
+      live "/siwa/settings", ShellLive, :siwa_settings
       live "/admin/articles", ShellLive, :articles_admin
     end
   end
@@ -1223,6 +1240,12 @@ defmodule RegentsWeb.Router do
     post "/privy/session", PrivySessionController, :create
     get "/session", PrivySessionController, :show
     delete "/privy/session", PrivySessionController, :delete
+  end
+
+  scope "/", RegentsWeb do
+    pipe_through [:read_only, :browser]
+
+    post "/siwa/session", SiwaSessionController, :create
   end
 
   scope "/auth/mobile-qr", RegentsWeb.Account do

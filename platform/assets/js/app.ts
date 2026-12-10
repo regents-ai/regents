@@ -53,6 +53,7 @@ import {OrderTrackToken} from "./hooks/order_track_token"
 import {PaperPicks} from "./hooks/paper_picks"
 import {PublicName} from "./hooks/public_name"
 import {SentList} from "./hooks/sent_list"
+import {SiwaControl} from "./hooks/siwa_control"
 import {mountSwarmVerifyPage, SwarmVerifyPlayground} from "./hooks/swarm_verify_playground"
 import {MenuAgents} from "./hooks/menu_agents"
 import {installMobileQr, MobileQrSignIn} from "./hooks/mobile_qr"
@@ -78,6 +79,8 @@ import {installVisitLog} from "./visit_log"
 import {installThemeSwitchFallback, syncTheme} from "./theme"
 // Cloak's 4-mode scroll journey (`RegentsWeb.Cloak.Journey`).
 import {CloakJourney} from "./cloak/journey"
+// SIWA's 4-chapter scroll journey (`RegentsWeb.Siwa.Journey`).
+import {SiwaJourney} from "./siwa/journey"
 // Techtree's pages (`RegentsWeb.Techtree`): the Docs' Copy page control, the
 // Results page's agent-version strip, enquiry focus management, and journey demo.
 import {AgentVersions} from "./techtree/agent_versions"
@@ -284,6 +287,8 @@ const hooks = {
   PublicName,
   ResearchScrollCue,
   SentList,
+  SiwaControl,
+  SiwaJourney,
   SwarmVerifyPlayground,
   TelemetryDeck,
   TechtreeDemo,

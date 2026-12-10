@@ -243,6 +243,7 @@ defmodule RegentsWeb.Components.Shell do
     ~H"""
     <nav class="rg-account-menu__links" aria-label="Product shortcuts">
       <a class="rg-account-menu__pair" href="/account#account-keyfleet">Keyfleet keys</a>
+      <a class="rg-account-menu__pair" href="/siwa/console">SIWA console</a>
       <a class="rg-account-menu__pair" href="/keyfleet/personal">Keyfleet fleets</a>
       <a class="rg-account-menu__pair" href="/techtree/account/orders">Techtree orders</a>
       <a class="rg-account-menu__pair" href="/techtree/account/projects">Techtree projects</a>

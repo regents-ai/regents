@@ -73,6 +73,13 @@ config :regent_agents,
 # Set at runtime (config/runtime.exs).
 config :regents, :admins, []
 
+# Each signed-in browser's SIWA control token, which the sign-in service ends
+# fifteen minutes after it gives it. One that leaves sooner with a collected
+# generation is traded for again by the console.
+config :regents, Regents.SiwaControl.Tokens,
+  gc_interval: :timer.minutes(15),
+  max_size: 100_000
+
 # Regent Points: one private Points ledger per account, shared by every Regent
 # site. Regents owns the `regent_points` schema's migrations and is the one site
 # that tallies the NFT bonus at the end of each 30-day period. Earning is off here;

@@ -1,0 +1,321 @@
+/* SIWA product marketing page (/siwa, RegentsWeb.Siwa.Marketing).
+   Token-pure, scoped to :root[data-marketing], matching /techtree and /cloak. */
+
+@scope (:root[data-marketing]) {
+  .siwa-subbar__gh {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3125rem 0.65rem;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-fg);
+    font-family: var(--font-family-mono);
+    font-size: 0.75rem;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      border-color 160ms var(--ease-out, ease-out),
+      background-color 160ms var(--ease-out, ease-out);
+  }
+  .siwa-subbar__gh:hover {
+    border-color: color-mix(in oklab, var(--color-link) 55%, var(--hairline-strong));
+    background: color-mix(in oklab, var(--color-link) 8%, var(--color-surface));
+  }
+  .siwa-subbar__gh .icon {
+    inline-size: 0.95rem;
+    block-size: 0.95rem;
+    flex: none;
+  }
+
+  .siwa-quickstart {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  @media (max-width: 56rem) {
+    .siwa-quickstart {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .siwa-codecard {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-inline-size: 0;
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    overflow: hidden;
+  }
+  .siwa-codecard__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-block-end: 1px solid var(--hairline);
+    background: color-mix(in oklab, var(--color-fg) 3%, var(--color-surface));
+  }
+  .siwa-codecard__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-family-mono);
+    font-size: 0.8125rem;
+    color: var(--color-fg);
+    min-inline-size: 0;
+  }
+  .siwa-codecard__pre {
+    margin: 0;
+    padding: var(--space-3);
+    overflow-x: auto;
+    font-family: var(--font-family-mono);
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--color-fg);
+    white-space: pre;
+    tab-size: 2;
+  }
+
+  /* Pricing */
+  .siwa-pricing {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .siwa-pricing__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  @media (max-width: 52rem) {
+    .siwa-pricing__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .siwa-tier {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+  }
+  .siwa-tier--featured {
+    border-color: color-mix(in oklab, var(--color-link) 48%, var(--hairline-strong));
+    box-shadow: var(--shadow-md);
+  }
+  .siwa-tier__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1);
+  }
+  .siwa-tier__name {
+    margin: 0;
+    font-size: 1.375rem;
+    line-height: 1.2;
+  }
+  .siwa-tier__figure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin: 0;
+  }
+  .siwa-tier__price {
+    font-family: var(--font-family-title);
+    font-size: clamp(2rem, 4vw, 2.75rem);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .siwa-tier__unit {
+    color: var(--color-fg-muted);
+    font-family: var(--font-family-mono);
+    font-size: 0.8125rem;
+  }
+  .siwa-tier__desc {
+    margin: 0;
+    color: var(--color-fg-muted);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+  .siwa-tier__list {
+    display: grid;
+    gap: 0.55rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+  .siwa-tier__list li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+  }
+  .siwa-tier__list li::before {
+    content: "";
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: 999px;
+    background: var(--color-link);
+    flex: none;
+    transform: translateY(-1px);
+  }
+  .siwa-tier__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding-block-start: var(--space-1);
+  }
+
+  .siwa-examples {
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    padding: var(--space-4) var(--space-5);
+    display: grid;
+    gap: var(--space-2);
+  }
+  .siwa-examples__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1);
+  }
+  .siwa-examples__title {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+  .siwa-examples__note {
+    margin: 0;
+    color: var(--color-fg-muted);
+    font-size: 0.875rem;
+  }
+  .siwa-table-wrap {
+    overflow-x: auto;
+  }
+  .siwa-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.9375rem;
+  }
+  .siwa-table th,
+  .siwa-table td {
+    padding: 0.65rem 0.75rem;
+    text-align: start;
+    border-block-end: 1px solid var(--hairline);
+  }
+  .siwa-table th {
+    color: var(--color-fg-muted);
+    font-family: var(--font-family-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .siwa-table tr:last-child td {
+    border-block-end: 0;
+  }
+  .siwa-table__num {
+    font-family: var(--font-family-mono);
+    white-space: nowrap;
+  }
+
+  /* FAQ & SLA accordion */
+  .siwa-faq {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .siwa-faq__item {
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    transition: border-color 160ms var(--ease-out, ease-out);
+  }
+  .siwa-faq__item[open] {
+    border-color: color-mix(in oklab, var(--color-link) 42%, var(--hairline-strong));
+  }
+  .siwa-faq__q {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    cursor: pointer;
+    list-style: none;
+    font-family: var(--font-family-title);
+    font-size: 1.0625rem;
+    line-height: 1.35;
+    color: var(--color-fg);
+  }
+  .siwa-faq__q::-webkit-details-marker {
+    display: none;
+  }
+  .siwa-faq__icon {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    flex: none;
+    color: var(--color-fg-muted);
+    transition: transform 180ms var(--ease-out, ease-out);
+  }
+  .siwa-faq__item[open] .siwa-faq__icon {
+    transform: rotate(45deg);
+    color: var(--color-link);
+  }
+  .siwa-faq__a {
+    display: grid;
+    gap: var(--space-2);
+    padding: 0 var(--space-4) var(--space-4);
+    color: var(--color-fg-muted);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    max-inline-size: 68ch;
+  }
+  .siwa-faq__a p {
+    margin: 0;
+  }
+  .siwa-faq__a code {
+    font-family: var(--font-family-mono);
+    font-size: 0.85em;
+    color: var(--color-fg);
+  }
+  .siwa-faq__a a {
+    color: var(--color-link);
+    text-underline-offset: 0.2em;
+  }
+  .siwa-faq__sla-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    background: color-mix(in oklab, var(--color-fg) 3%, var(--color-surface));
+    color: var(--color-fg-muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .siwa-faq__sla-bar p {
+    margin: 0;
+    max-inline-size: 64ch;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .siwa-subbar__gh,
+    .siwa-faq__item,
+    .siwa-faq__icon {
+      transition: none;
+    }
+  }
+}

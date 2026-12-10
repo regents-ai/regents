@@ -33,7 +33,12 @@ defmodule RegentsWeb.Live.LaunchGateHook do
     :cloak,
     :cloak_download_hub,
     :cloak_install,
-    :siwa
+    :siwa,
+    :siwa_overview,
+    :siwa_sites,
+    :siwa_site,
+    :siwa_billing,
+    :siwa_settings
   ]
 
   def on_mount(:default, _params, _session, socket) do

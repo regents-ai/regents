@@ -20,6 +20,7 @@ defmodule RegentsWeb.MarketingProductLive do
   alias RegentsWeb.Live.Session
   alias RegentsWeb.Patchbay.Journey, as: PatchbayJourney
   alias RegentsWeb.PublicDocuments
+  alias RegentsWeb.Siwa.Marketing, as: SiwaMarketing
   alias RegentsWeb.Techtree.Journey, as: TechtreeJourney
 
   @impl true
@@ -2465,6 +2466,12 @@ defmodule RegentsWeb.MarketingProductLive do
       </main>
       <div class="visually-hidden" id="announce" role="status"></div>
     </div>
+    """
+  end
+
+  def render(%{product: :siwa} = assigns) do
+    ~H"""
+    <SiwaMarketing.page account_control={@account_control} />
     """
   end
 
