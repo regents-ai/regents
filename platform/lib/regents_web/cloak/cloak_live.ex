@@ -52,8 +52,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
             <img
               class="cloak-hero__icon"
               src={~p"/images/cloak/icon-loop.gif"}
-              width="52"
-              height="52"
+              width="60"
+              height="60"
               alt=""
             />
           </picture>
@@ -64,138 +64,136 @@ defmodule RegentsWeb.Cloak.CloakLive do
             </span>
           </h1>
         </div>
-        <div class="cloak-hero__row">
-          <div class="cloak-hero__copy">
-            <p class="cloak-hero__subtitle"><.inline_parts parts={Cloak.hero_compact()} /></p>
-            <div
-              id="cloak-hero-platforms"
-              class="cloak-hero__platforms"
-              role="group"
-              aria-label="Supported platforms"
-            >
-              <button
-                type="button"
-                class="cloak-hero__platform"
-                data-os-badge="mac"
-                data-active={to_string(@download_cta.os == "mac")}
-                aria-pressed={to_string(@download_cta.os == "mac")}
-                aria-label="macOS"
-              >
-                <.apple_mark />
-              </button>
-              <button
-                type="button"
-                class="cloak-hero__platform"
-                data-os-badge="windows"
-                data-active={to_string(@download_cta.os == "windows")}
-                aria-pressed={to_string(@download_cta.os == "windows")}
-                aria-label="Windows"
-              >
-                <.windows_mark />
-              </button>
-              <button
-                type="button"
-                class="cloak-hero__platform"
-                data-os-badge="linux"
-                data-active={to_string(@download_cta.os == "linux")}
-                aria-pressed={to_string(@download_cta.os == "linux")}
-                aria-label="Linux"
-              >
-                <.linux_mark />
-              </button>
-              <button
-                type="button"
-                class="cloak-hero__platform"
-                data-os-badge="ios"
-                data-active={to_string(@download_cta.os == "ios")}
-                aria-pressed={to_string(@download_cta.os == "ios")}
-                aria-label="iPhone"
-              >
-                <.iphone_mark />
-              </button>
-              <button
-                type="button"
-                class="cloak-hero__platform"
-                data-os-badge="android"
-                data-active={to_string(@download_cta.os == "android")}
-                aria-pressed={to_string(@download_cta.os == "android")}
-                aria-label="Android"
-              >
-                <.android_mark />
-              </button>
-            </div>
-            <p id="cloak-hero-facts" class="cloak-hero__facts" aria-live="polite">{@facts}</p>
-          </div>
-          <div
-            id="cloak-hero-actions"
-            class="cloak-hero__actions"
-            phx-hook="CloakOsDownload"
-            data-os-initial={@download_cta.os}
-            data-os-targets={@download_ctas_json}
+        <p class="cloak-hero__subtitle"><.inline_parts parts={Cloak.hero_compact()} /></p>
+        <div
+          id="cloak-hero-actions"
+          class="cloak-hero__actions"
+          phx-hook="CloakOsDownload"
+          data-os-initial={@download_cta.os}
+          data-os-targets={@download_ctas_json}
+        >
+          <a
+            id="cloak-download"
+            class="cloak-button cloak-button--main"
+            href={@download_cta.href}
+            rel={if(@download_cta.external, do: "noopener noreferrer")}
+            data-os-cta
           >
-            <div class="cloak-hero__download-col">
-              <a
-                id="cloak-download"
-                class="cloak-button cloak-button--main"
-                href={@download_cta.href}
-                rel={if(@download_cta.external, do: "noopener noreferrer")}
-                data-os-cta
-              >
-                <span
-                  class="cloak-os-icon"
-                  data-os-icon="apple"
-                  hidden={@download_cta.icon != "apple"}
-                >
-                  <.apple_mark />
-                </span>
-                <span
-                  class="cloak-os-icon"
-                  data-os-icon="windows"
-                  hidden={@download_cta.icon != "windows"}
-                >
-                  <.windows_mark />
-                </span>
-                <span
-                  class="cloak-os-icon"
-                  data-os-icon="linux"
-                  hidden={@download_cta.icon != "linux"}
-                >
-                  <.linux_mark />
-                </span>
-                <span
-                  class="cloak-os-icon"
-                  data-os-icon="android"
-                  hidden={@download_cta.icon != "android"}
-                >
-                  <.android_mark />
-                </span>
-                <span data-os-label>{@download_cta.label}</span>
-              </a>
-              <.link id="cloak-other-os" class="cloak-hero__alt-os" navigate={~p"/cloak/download"}>
-                Other OS Versions
-              </.link>
-            </div>
-            <button
-              id="cloak-watch"
-              class="cloak-button"
-              type="button"
-              aria-haspopup="dialog"
-              aria-controls="cloak-intro"
+            <span
+              class="cloak-os-icon"
+              data-os-icon="apple"
+              hidden={@download_cta.icon != "apple"}
             >
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                focusable="false"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linejoin="round"
-              >
-                <path d="M7 4.5v15l12-7.5z" />
-              </svg>
-              <span>{Cloak.watch_label()}</span>
-              <span class="cloak-button__time">{Cloak.watch_time()}</span>
+              <.apple_mark />
+            </span>
+            <span
+              class="cloak-os-icon"
+              data-os-icon="windows"
+              hidden={@download_cta.icon != "windows"}
+            >
+              <.windows_mark />
+            </span>
+            <span
+              class="cloak-os-icon"
+              data-os-icon="linux"
+              hidden={@download_cta.icon != "linux"}
+            >
+              <.linux_mark />
+            </span>
+            <span
+              class="cloak-os-icon"
+              data-os-icon="android"
+              hidden={@download_cta.icon != "android"}
+            >
+              <.android_mark />
+            </span>
+            <span data-os-label>{@download_cta.label}</span>
+          </a>
+          <button
+            id="cloak-watch"
+            class="cloak-button"
+            type="button"
+            aria-haspopup="dialog"
+            aria-controls="cloak-intro"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              focusable="false"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linejoin="round"
+            >
+              <path d="M7 4.5v15l12-7.5z" />
+            </svg>
+            <span>{Cloak.watch_label()}</span>
+            <span class="cloak-button__time">{Cloak.watch_time()}</span>
+          </button>
+        </div>
+        <div class="cloak-hero__platform-bar">
+          <div
+            id="cloak-hero-platforms"
+            class="cloak-hero__platforms"
+            role="group"
+            aria-label="Supported platforms"
+          >
+            <button
+              type="button"
+              class="cloak-hero__platform"
+              data-os-badge="mac"
+              data-active={to_string(@download_cta.os == "mac")}
+              aria-pressed={to_string(@download_cta.os == "mac")}
+              aria-label="macOS"
+            >
+              <.apple_mark />
             </button>
+            <button
+              type="button"
+              class="cloak-hero__platform"
+              data-os-badge="windows"
+              data-active={to_string(@download_cta.os == "windows")}
+              aria-pressed={to_string(@download_cta.os == "windows")}
+              aria-label="Windows"
+            >
+              <.windows_mark />
+            </button>
+            <button
+              type="button"
+              class="cloak-hero__platform"
+              data-os-badge="linux"
+              data-active={to_string(@download_cta.os == "linux")}
+              aria-pressed={to_string(@download_cta.os == "linux")}
+              aria-label="Linux"
+            >
+              <.linux_mark />
+            </button>
+            <button
+              type="button"
+              class="cloak-hero__platform"
+              data-os-badge="ios"
+              data-active={to_string(@download_cta.os == "ios")}
+              aria-pressed={to_string(@download_cta.os == "ios")}
+              aria-label="iPhone"
+            >
+              <.iphone_mark />
+            </button>
+            <button
+              type="button"
+              class="cloak-hero__platform"
+              data-os-badge="android"
+              data-active={to_string(@download_cta.os == "android")}
+              aria-pressed={to_string(@download_cta.os == "android")}
+              aria-label="Android"
+            >
+              <.android_mark />
+            </button>
+          </div>
+          <div class="cloak-hero__meta">
+            <p id="cloak-hero-facts" class="cloak-hero__facts" aria-live="polite">{@facts}</p>
+            <.link id="cloak-other-os" class="cloak-hero__alt-os" navigate={~p"/cloak/download"}>
+              Other OS Versions
+            </.link>
           </div>
         </div>
       </header>
