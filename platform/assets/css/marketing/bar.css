@@ -300,7 +300,11 @@
     pointer-events: none;
   }
   .menu--products {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
+    inline-size: min(100%, 26rem);
+  }
+  .menu--reading {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(16.5rem, 1.3fr);
   }
   .menu[data-active] {
     opacity: 1;
@@ -368,6 +372,55 @@
     min-block-size: 2.75rem;
     padding-inline: 12px;
     border-radius: var(--radius-md);
+  }
+  .menu__token-actions,
+  .sheet__token-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 12px var(--space-1);
+  }
+  .menu__action {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-block-size: 1.875rem;
+    padding-inline: 10px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-fg);
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
+  }
+  .menu__action .icon {
+    inline-size: 12px;
+    block-size: 12px;
+    color: var(--color-fg-muted);
+  }
+  .menu__action:focus-visible {
+    background: var(--color-surface-hover);
+    outline-offset: 2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .menu__action:hover {
+      background: var(--color-surface-hover);
+      border-color: color-mix(in oklab, var(--color-fg) 24%, transparent);
+    }
+  }
+  .sheet .menu__action {
+    min-block-size: 2.75rem;
+    padding-inline: 14px;
+    border-radius: var(--radius-md);
+    font-size: 0.875rem;
   }
   .menu__link {
     display: grid;

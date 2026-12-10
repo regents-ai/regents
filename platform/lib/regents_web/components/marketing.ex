@@ -369,63 +369,21 @@ defmodule RegentsWeb.Components.Marketing do
                         <span class="menu__line">Fair-price token auctions and onchain stock pairs</span>
                       </span>
                     </a>
-                  </div>
-                  <div class="menu__column menu__column--tint">
-                    <p class="menu__heading">Protocol</p>
-                    <a class="menu__link" href="/stake">
-                      <span class="menu__words">
-                        <span class="menu__name">Stake REGENT</span>
-                      </span>
-                    </a>
-                    <a class="menu__link" href="/redeem">
-                      <span class="menu__words">
-                        <span class="menu__name">Redeem Animata</span>
-                      </span>
-                    </a>
                     <a
                       class="menu__link"
                       href="/siwa"
                       aria-current={if(@current == "siwa", do: "page")}
                     >
-                      <span class="menu__words"><span class="menu__name">SIWA</span></span>
-                    </a>
-                    <a
-                      class="menu__link"
-                      href={@buy_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
+                      <span class="tile" data-id="siwa" aria-hidden="true">
+                        <svg><use href="#mark-crown" /></svg>
+                      </span>
                       <span class="menu__words">
-                        <span class="menu__name">
-                          Buy $REGENT<span class="visually-hidden">, opens in a new tab</span>
-                          <svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg>
+                        <span class="menu__name">SIWA</span>
+                        <span class="menu__line">
+                          Cryptographic sign-in for AI agents with RFC 9421 and post-quantum keys
                         </span>
                       </span>
                     </a>
-                    <a
-                      class="menu__link"
-                      href={@chart_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <span class="menu__words">
-                        <span class="menu__name">
-                          View Chart<span class="visually-hidden">, opens in a new tab</span>
-                          <svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg>
-                        </span>
-                      </span>
-                    </a>
-                    <div class="menu__icons">
-                      <a
-                        class="menu__icon-link"
-                        href="https://github.com/regents-ai"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="GitHub, opens in a new tab"
-                      >
-                        <svg class="icon" aria-hidden="true"><use href="#icon-github" /></svg>
-                      </a>
-                    </div>
                   </div>
                 </div>
               </li>
@@ -544,6 +502,35 @@ defmodule RegentsWeb.Components.Marketing do
                   </div>
                   <div class="menu__column menu__column--tint">
                     <p class="menu__heading">Regents Labs</p>
+                    <div class="menu__token-actions">
+                      <a
+                        class="menu__action"
+                        href={@buy_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Buy $REGENT<span class="visually-hidden">, opens in a new tab</span>
+                        <svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg>
+                      </a>
+                      <a
+                        class="menu__action"
+                        href={@chart_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        View Chart<span class="visually-hidden">, opens in a new tab</span>
+                        <svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg>
+                      </a>
+                    </div>
+                    <a
+                      class="menu__link"
+                      href="/stake"
+                      aria-current={if(@current == "stake", do: "page")}
+                    >
+                      <span class="menu__words">
+                        <span class="menu__name">Revshare Token</span>
+                      </span>
+                    </a>
                     <a class="menu__link" href="/about">
                       <span class="menu__words"><span class="menu__name">About</span></span>
                     </a>
@@ -672,19 +659,11 @@ defmodule RegentsWeb.Components.Marketing do
             </span>
             Autolaunch
           </a>
-        </div>
-        <div class="sheet__section">
-          <p class="sheet__heading label">Protocol</p>
-          <a class="sheet__link" href="/stake">Stake REGENT</a>
-          <a class="sheet__link" href="/redeem">Redeem Animata</a>
-          <a class="sheet__link" href="/siwa">SIWA</a>
-          <a class="sheet__link" href={@buy_url} target="_blank" rel="noopener noreferrer">
-            Buy $REGENT<span class="visually-hidden">, opens in a new tab</span>
-            <svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg>
-          </a>
-          <a class="sheet__link" href={@chart_url} target="_blank" rel="noopener noreferrer">
-            View Chart<span class="visually-hidden">, opens in a new tab</span>
-            <svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg>
+          <a class="sheet__link" href="/siwa">
+            <span class="tile" data-id="siwa" aria-hidden="true">
+              <svg><use href="#mark-crown" /></svg>
+            </span>
+            SIWA
           </a>
         </div>
         <div class="sheet__section">
@@ -704,6 +683,20 @@ defmodule RegentsWeb.Components.Marketing do
           <a class="sheet__link" href="/literature">AI &amp; SCIFI</a>
           <a class="sheet__link" href="/changelog">Changelog</a>
           <a class="sheet__link" href="/status">System Status</a>
+        </div>
+        <div class="sheet__section">
+          <p class="sheet__heading label">Regents Labs</p>
+          <div class="sheet__token-actions">
+            <a class="menu__action" href={@buy_url} target="_blank" rel="noopener noreferrer">
+              Buy $REGENT<span class="visually-hidden">, opens in a new tab</span>
+              <svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg>
+            </a>
+            <a class="menu__action" href={@chart_url} target="_blank" rel="noopener noreferrer">
+              View Chart<span class="visually-hidden">, opens in a new tab</span>
+              <svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg>
+            </a>
+          </div>
+          <a class="sheet__link" href="/stake">Revshare Token</a>
           <a class="sheet__link" href="/about">About</a>
           <div class="sheet__icons">
             <a

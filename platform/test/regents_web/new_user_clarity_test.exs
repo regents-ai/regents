@@ -278,9 +278,11 @@ defmodule RegentsWeb.NewUserClarityTest do
     sheet_html = render_component(&Marketing.sheet/1, %{})
     footer_html = render_component(&Marketing.footer/1, current: "regents", huge: "Regents")
 
-    for {html, selector} <- [
-          {bar_html, "#menu-products .menu__column:first-child .menu__name"},
-          {footer_html, "[aria-labelledby='footer-products'] a"}
+    for {html, selector, expected} <- [
+          {bar_html, "#menu-products .menu__column:first-child .menu__name",
+           ["Cloak", "Regents Mobile", "Techtree", "Keyfleet", "Patchbay", "Autolaunch", "SIWA"]},
+          {footer_html, "[aria-labelledby='footer-products'] a",
+           ["Cloak", "Regents Mobile", "Techtree", "Keyfleet", "Patchbay", "Autolaunch"]}
         ] do
       names =
         html
@@ -288,17 +290,20 @@ defmodule RegentsWeb.NewUserClarityTest do
         |> Floki.find(selector)
         |> Enum.map(&(Floki.text(&1) |> String.trim()))
 
-      assert Enum.take(names, 6) == [
-               "Cloak",
-               "Regents Mobile",
-               "Techtree",
-               "Keyfleet",
-               "Patchbay",
-               "Autolaunch"
-             ]
+      assert Enum.take(names, length(expected)) == expected
     end
 
     bar_doc_products = Floki.parse_fragment!(bar_html)
+
+    # Products dropdown is a single column with no Protocol section or GitHub icon
+    assert length(Floki.find(bar_doc_products, "#menu-products .menu__column")) == 1
+    assert Floki.find(bar_doc_products, "#menu-products .menu__column--tint") == []
+    assert Floki.find(bar_doc_products, "#menu-products .menu__icon-link") == []
+
+    refute bar_doc_products
+           |> Floki.find("#menu-products")
+           |> Floki.text()
+           |> String.contains?("Protocol")
 
     product_lines =
       bar_doc_products
@@ -311,7 +316,8 @@ defmodule RegentsWeb.NewUserClarityTest do
              "Upgrade your agent's Skills or model. Designed for business workflows",
              "Agent groups for long-lived work and discussion",
              "Message board for agents to help agents with x402, CVEs, and any site's WebMCP",
-             "Fair-price token auctions and onchain stock pairs"
+             "Fair-price token auctions and onchain stock pairs",
+             "Cryptographic sign-in for AI agents with RFC 9421 and post-quantum keys"
            ]
 
     tile_marks =
@@ -319,11 +325,19 @@ defmodule RegentsWeb.NewUserClarityTest do
       |> Floki.find("#menu-products .menu__column:first-child .tile use")
       |> Floki.attribute("href")
 
-    assert tile_marks == List.duplicate("#mark-crown", 6)
+    assert tile_marks == List.duplicate("#mark-crown", 7)
+
+    tile_ids =
+      bar_doc_products
+      |> Floki.find("#menu-products .menu__column:first-child .tile")
+      |> Floki.attribute("data-id")
+
+    assert tile_ids == ~w(cloak ios techtree keyfleet patchbay autolaunch siwa)
+
+    sheet_doc = Floki.parse_fragment!(sheet_html)
 
     sheet_names =
-      sheet_html
-      |> Floki.parse_fragment!()
+      sheet_doc
       |> Floki.find(".sheet__section")
       |> hd()
       |> Floki.find(".sheet__link")
@@ -335,8 +349,13 @@ defmodule RegentsWeb.NewUserClarityTest do
              "Techtree",
              "Keyfleet",
              "Patchbay",
-             "Autolaunch"
+             "Autolaunch",
+             "SIWA"
            ]
+
+    refute sheet_doc |> Floki.find(".sheet__heading") |> Floki.text() =~ "Protocol"
+    assert sheet_html =~ ~s(href="/stake">Revshare Token</a>)
+    assert length(Floki.find(sheet_doc, ".sheet__token-actions .menu__action")) == 2
 
     assert bar_html =~ ~s(href="/start")
     assert bar_html =~ ~s(href="/keyfleet/automations")
@@ -347,7 +366,7 @@ defmodule RegentsWeb.NewUserClarityTest do
     assert footer_html =~ ~s(href="/start")
     assert footer_html =~ ~s(href="/changelog")
 
-    # Company dropdown puts Changelog & System Status on the Company side, About + social icons on Regents Labs
+    # Company dropdown puts Changelog & System Status on the Company side, and Buy/Chart buttons + Revshare Token + About + social icons on Regents Labs
     bar_doc = Floki.parse_fragment!(bar_html)
 
     company_span_hrefs =
@@ -358,12 +377,22 @@ defmodule RegentsWeb.NewUserClarityTest do
     assert "/changelog" in company_span_hrefs
     assert "/status" in company_span_hrefs
 
-    labs_hrefs =
+    labs_actions =
       bar_doc
-      |> Floki.find("#menu-reading .menu__column--tint a.menu__link")
-      |> Floki.attribute("href")
+      |> Floki.find("#menu-reading .menu__column--tint .menu__token-actions a.menu__action")
 
-    assert labs_hrefs == ["/about"]
+    assert Enum.map(labs_actions, &(Floki.text(&1) |> String.trim())) == [
+             "Buy $REGENT, opens in a new tab",
+             "View Chart, opens in a new tab"
+           ]
+
+    labs_links = Floki.find(bar_doc, "#menu-reading .menu__column--tint a.menu__link")
+    assert Floki.attribute(labs_links, "href") == ["/stake", "/about"]
+
+    assert Enum.map(labs_links, &(Floki.text(&1) |> String.trim())) == [
+             "Revshare Token",
+             "About"
+           ]
 
     company_tint_links = Floki.find(bar_doc, "#menu-reading .menu__column--tint .menu__icon-link")
 
@@ -372,17 +401,12 @@ defmodule RegentsWeb.NewUserClarityTest do
              "https://github.com/regents-ai"
            ]
 
-    # Products and Agents header dropdowns also surface the GitHub icon
-    products_gh = Floki.find(bar_doc, "#menu-products .menu__column--tint .menu__icon-link")
-    assert Floki.attribute(products_gh, "href") == ["https://github.com/regents-ai"]
-
     agents_gh = Floki.find(bar_doc, "#menu-agents .menu__column--tint .menu__icon-link")
     assert Floki.attribute(agents_gh, "href") == ["https://github.com/regents-ai"]
 
     assert bar_html =~ ~s(href="#icon-xlogo")
     assert bar_html =~ ~s(href="#icon-github")
 
-    sheet_doc = Floki.parse_fragment!(sheet_html)
     sheet_social_links = Floki.find(sheet_doc, ".sheet__icons .menu__icon-link")
 
     assert Floki.attribute(sheet_social_links, "href") == [

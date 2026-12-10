@@ -531,7 +531,7 @@ defmodule RegentsWeb.StatusPageTest do
     assert "/changelog" in company_hrefs
 
     labs_links = Floki.find(doc, "#menu-reading .menu__column--tint a.menu__link")
-    assert Floki.attribute(labs_links, "href") == ["/about"]
+    assert Floki.attribute(labs_links, "href") == ["/stake", "/about"]
     assert PublicDocuments.sitemap() =~ "/status</loc>"
   end
 
