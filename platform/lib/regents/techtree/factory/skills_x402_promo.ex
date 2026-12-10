@@ -21,9 +21,12 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
   @max_collateral_urls 10
   @max_url_length 2048
 
-  # Production model allowlist: open-weight checkpoints map directly to Colab
-  # HF eval/proposer targets + GPU class; frontier API labels are persisted
-  # verbatim and evaluated on our pinned open benchmark surrogate on Colab.
+  # Production model allowlist:
+  # - Open-weight checkpoints map directly to Colab HF eval/proposer targets + GPU class
+  #   (exact target-profile parity across working search, selection, and final test).
+  # - Frontier API targets (`claude-opus-5-5`, `gemini-4-neon`, `gpt-5`, etc.) run direct
+  #   frontier API evaluation when the factory's provider key is configured, and otherwise
+  #   disclose explicit surrogate evaluation on the pinned open-weight checkpoint.
   @supported_models [
     %{
       id: "qwen3-4b",
@@ -61,43 +64,73 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
       kind: "open_weight"
     },
     %{
+      id: "claude-opus-5-5",
+      label: "Claude Opus 5.5 (direct API if keyed, else surrogate)",
+      api_provider: "anthropic",
+      api_model: "claude-opus-5-5",
+      eval_hf_model: "Qwen/Qwen3-8B",
+      recommended_gpu: "L4",
+      kind: "frontier_target"
+    },
+    %{
+      id: "gemini-4-neon",
+      label: "Gemini 4 Neon (direct API if keyed, else surrogate)",
+      api_provider: "gemini",
+      api_model: "gemini-4-neon",
+      eval_hf_model: "Qwen/Qwen3-8B",
+      recommended_gpu: "L4",
+      kind: "frontier_target"
+    },
+    %{
       id: "claude-sonnet-4",
-      label: "Claude Sonnet 4 (surrogate-evaluated)",
+      label: "Claude Sonnet 4 (direct API if keyed, else surrogate)",
+      api_provider: "anthropic",
+      api_model: "claude-sonnet-4-20250514",
       eval_hf_model: "Qwen/Qwen3-4B-Instruct-2507",
       recommended_gpu: "T4",
       kind: "frontier_target"
     },
     %{
       id: "claude-opus-4",
-      label: "Claude Opus 4 (surrogate-evaluated)",
+      label: "Claude Opus 4 (direct API if keyed, else surrogate)",
+      api_provider: "anthropic",
+      api_model: "claude-opus-4-20250514",
       eval_hf_model: "Qwen/Qwen3-8B",
       recommended_gpu: "L4",
       kind: "frontier_target"
     },
     %{
       id: "gpt-5",
-      label: "GPT-5 (surrogate-evaluated)",
+      label: "GPT-5 (direct API if keyed, else surrogate)",
+      api_provider: "openai",
+      api_model: "gpt-5",
       eval_hf_model: "Qwen/Qwen3-8B",
       recommended_gpu: "L4",
       kind: "frontier_target"
     },
     %{
       id: "gpt-4o",
-      label: "GPT-4o (surrogate-evaluated)",
+      label: "GPT-4o (direct API if keyed, else surrogate)",
+      api_provider: "openai",
+      api_model: "gpt-4o",
       eval_hf_model: "Qwen/Qwen3-4B-Instruct-2507",
       recommended_gpu: "T4",
       kind: "frontier_target"
     },
     %{
       id: "gemini-2.5-pro",
-      label: "Gemini 2.5 Pro (surrogate-evaluated)",
+      label: "Gemini 2.5 Pro (direct API if keyed, else surrogate)",
+      api_provider: "gemini",
+      api_model: "gemini-2.5-pro",
       eval_hf_model: "Qwen/Qwen3-8B",
       recommended_gpu: "L4",
       kind: "frontier_target"
     },
     %{
       id: "gemini-3-pro",
-      label: "Gemini 3 Pro (surrogate-evaluated)",
+      label: "Gemini 3 Pro (direct API if keyed, else surrogate)",
+      api_provider: "gemini",
+      api_model: "gemini-3-pro",
       eval_hf_model: "Qwen/Qwen3-8B",
       recommended_gpu: "L4",
       kind: "frontier_target"
