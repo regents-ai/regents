@@ -11,6 +11,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
   alias Regents.Techtree.Catalog.Digest
   alias Regents.Techtree.Catalog.Query, as: CatalogQuery
   alias Regents.Techtree.Experiments
+  alias Regents.Techtree.Factory.{Fileverse, PilotInvoice, SkillsX402Promo}
   alias Regents.Techtree.Network.{Projection, Query}
   alias Regents.Techtree.PostMath.Registry, as: FormalRegistry
   alias Regents.Techtree.Train.Comparisons
@@ -60,6 +61,39 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
 
       run fn %{arguments: args}, _context ->
         {:ok, Experiments.api_payload(args, RegentsWeb.Endpoint.url())}
+      end
+    end
+
+    action :skills_uplift_discovery, :map do
+      description "Inspect permissionless Skill Uplift pricing, rails, coupled Skill + Initial/Final Env deliverable contract, and target model catalog (default & recommended: gemini-4-neon at high effort)."
+
+      run fn _input, _context ->
+        origin = RegentsWeb.Endpoint.url()
+
+        {:ok,
+         %{
+           offer: "skills-pilot-x402-v1",
+           lane: "skills",
+           price_usdc: SkillsX402Promo.price_usdc(),
+           default_model: SkillsX402Promo.default_model_id(),
+           recommended_model: SkillsX402Promo.default_model_id(),
+           recommended_effort: SkillsX402Promo.default_effort(),
+           guidance:
+             "Ask which model this Skill will be used with most and pass it as preferred_model. Default and recommended: gemini-4-neon (high effort). Supports frontier targets (gemini-4-neon, claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol) and latest open-weight checkpoints (inkling-2-mini, qwen4-35b-a3b / qwen4).",
+           deliverables: [
+             "improved SKILL.md + SKILL.md.patch",
+             "coupled env/initial/ and env/final/ evaluation suites (frozen held-out split + targeted boundary regression probes)",
+             "held-out statistical proof report (paired permutation + McNemar + CMH) and ADOPTION.md"
+           ],
+           endpoints: %{
+             dual: origin <> "/api/v1/techtree/skills/uplift",
+             base_x402: origin <> "/api/v1/techtree/skills/uplift/x402",
+             tempo_mpp: origin <> "/api/v1/techtree/skills/uplift/mpp"
+           },
+           pay_to: PilotInvoice.treasury(),
+           fileverse_enabled: Fileverse.configured?(),
+           supported_models: SkillsX402Promo.supported_models()
+         }}
       end
     end
 

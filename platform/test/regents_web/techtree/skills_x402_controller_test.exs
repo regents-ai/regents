@@ -1509,7 +1509,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         order_id = created["order_id"]
         status_token = created["status_token"]
         assert created["payer_wallet"] == anon_payer
-        assert created["preferred_model"] == "qwen3-4b"
+        assert created["preferred_model"] == "gemini-4-neon"
 
         assert created["package_download_url"] =~
                  "/api/v1/techtree/skills/uplift/x402/#{order_id}/package"
@@ -1686,7 +1686,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         created = Jason.decode!(paid_conn.resp_body)
         assert created["payment_rail"] == "tempo_mpp"
         assert created["payer_wallet"] == tempo_payer
-        assert created["preferred_model"] == "qwen3-4b"
+        assert created["preferred_model"] == "gemini-4-neon"
 
         assert created["status_url"] =~
                  "/api/v1/techtree/skills/uplift/mpp/#{created["order_id"]}"

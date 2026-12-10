@@ -192,7 +192,7 @@ defmodule RegentsWeb.Techtree.ServiceLive do
     - **Tempo MPP:** `POST /api/v1/techtree/skills/uplift/mpp` (`1.00 USDC.e` on Tempo `eip155:4217`)
     - **Dual-rail:** `POST /api/v1/techtree/skills/uplift` (Base x402, Tempo MPP, and Arc USDC)
 
-    Send plain JSON (`skill_md` + at least 3 `{prompt, answer, wrong}` `cases`) or `material_archive_base64` (`.tar.gz`), plus optional `preferred_model` (defaults to `qwen3-4b`) and `collateral_urls`. Inputs and final outputs are hosted on Fileverse.io with live status tracking, signed `status_token` package downloads, and full $#{SkillsX402Promo.price_usdc()} refund support. Read rails, terms, and schema at [GET /api/v1/techtree/skills/uplift](/api/v1/techtree/skills/uplift).
+    Send plain JSON (`skill_md` + at least 3 `{prompt, answer, wrong}` `cases`) or `material_archive_base64` (`.tar.gz`), plus `preferred_model` specifying which model this Skill will be used with most (defaults to and recommends **`gemini-4-neon` at `high` effort**; also supports `claude-opus-5-5`, `claude-fable-5-2`, `gpt-6.2-astra`, `gpt-6.2-sol`, and latest open-weight `inkling-2-mini` / `qwen4-35b-a3b`) and optional `collateral_urls`. Every completed run delivers both the revised `SKILL.md` and coupled `Initial Env` → `Final Env` evaluation suites on Fileverse.io with live status tracking, signed `status_token` package downloads, and full $#{SkillsX402Promo.price_usdc()} refund support. Read rails, terms, and schema at [GET /api/v1/techtree/skills/uplift](/api/v1/techtree/skills/uplift).
 
     ## Past experiments
 
@@ -737,9 +737,15 @@ defmodule RegentsWeb.Techtree.ServiceLive do
           <p>
             Send inline JSON (<code>skill_md</code>
             + at least 3 <code>cases</code>) or a
-            <code>material_archive_base64</code> <code>.tar.gz</code>, with optional
+            <code>material_archive_base64</code> <code>.tar.gz</code>, with
             <code>preferred_model</code>
-            (defaults to <code>qwen3-4b</code>) and <code>collateral_urls</code>. Inputs and final outputs are hosted on Fileverse.io with
+            for the model this Skill runs on most (defaults to and recommends
+            <code>gemini-4-neon</code> at <code>high</code> effort; also supports
+            <code>claude-opus-5-5</code>, <code>claude-fable-5-2</code>,
+            <code>gpt-6.2-astra</code>, <code>gpt-6.2-sol</code>,
+            <code>inkling-2-mini</code>, and <code>qwen4-35b-a3b</code>) and optional
+            <code>collateral_urls</code>. Completed runs deliver the revised Skill plus coupled
+            <code>Initial Env</code> → <code>Final Env</code> evaluation suites on Fileverse.io with
             live status polling, signed <code>status_token</code>
             package downloads, and full
             ${SkillsX402Promo.price_usdc()} refund support.

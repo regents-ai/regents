@@ -547,6 +547,16 @@
       "effect": "read"
     },
     {
+      "command": "skills uplift-discovery",
+      "description": "Inspect permissionless $1.00 USDC Skill Uplift rails (Base x402, Tempo MPP, Arc), coupled Skill + Initial/Final Env deliverables, and target models (default & recommended: gemini-4-neon at high effort; also claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, qwen4-35b-a3b).",
+      "operation_id": "discoverTechtreeSkillsUplift",
+      "webmcp": "techtree_skills_uplift_discovery",
+      "method": "GET",
+      "path": "/api/v1/techtree/skills/uplift",
+      "authority": "public",
+      "effect": "read"
+    },
+    {
       "command": "experiments list",
       "description": "List verified Techtree Uplift Factory experiments across all six lanes (models, environments, evals, skills, forecasting, model_climb) with structured condition, diff, result, and rerun comparisons.",
       "operation_id": "listTechtreeExperiments",

@@ -43,6 +43,21 @@ defmodule RegentsWeb.Techtree.AgentTools do
       )
     end
 
+    tool :techtree_skills_uplift_discovery,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :skills_uplift_discovery do
+      title("Inspect Skill Uplift models and rails")
+
+      description "Inspect the permissionless $1.00 USDC Skill Uplift API rails (Base x402, Tempo MPP, Arc), refund policy, coupled Skill + Initial/Final Env deliverable contract, and target model catalog. Ask your person which model the Skill will be used with most — default and recommended is gemini-4-neon (high effort); also supports claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, and qwen4-35b-a3b."
+
+      annotations(
+        read_only_hint: true,
+        idempotent_hint: true,
+        destructive_hint: false,
+        open_world_hint: false
+      )
+    end
+
     tool :techtree_bootstrap, resource_ref(RegentsWeb.Techtree.AgentTools.Public), :bootstrap do
       title("Read Techtree bootstrap")
 
