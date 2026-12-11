@@ -102,6 +102,18 @@ defmodule RegentsWeb.SocialShareCardsTest do
       assert PublicDocuments.metadata("/cloak", "Cloak", "Desc").social_title ==
                "Cloak — Your computer can be your AI."
 
+      cloak_page = PublicDocuments.page("/cloak")
+      cloak_desc = Keyword.fetch!(cloak_page, :page_description)
+      assert cloak_desc =~ "Mac, Windows, and Linux"
+      assert cloak_desc =~ "privacy coins"
+      assert cloak_desc =~ "Taskmarket"
+      assert String.length(cloak_desc) <= 165
+
+      cloak_dl_desc = Keyword.fetch!(PublicDocuments.page("/cloak/download"), :page_description)
+      assert cloak_dl_desc =~ "Mac, Windows, Linux, iOS, and Android"
+      assert cloak_dl_desc =~ "Taskmarket"
+      assert String.length(cloak_dl_desc) <= 165
+
       assert PublicDocuments.metadata("/techtree", "Techtree", "Desc").social_title ==
                "Techtree — Provable uplift for your agents."
 

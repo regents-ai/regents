@@ -1091,7 +1091,7 @@ defmodule RegentsWeb.Cloak do
       "alternateName" => ["Cloak", "CloakDoor"],
       "applicationCategory" => "DeveloperApplication",
       "applicationSubCategory" => "UtilitiesApplication",
-      "operatingSystem" => "macOS 26 or later (Apple silicon)",
+      "operatingSystem" => "macOS, Windows, Linux",
       "softwareVersion" => "#{checksums.release} Beta",
       "url" => RegentsWeb.PublicDocuments.url("/cloak"),
       "downloadUrl" => download_url(checksums),
@@ -1102,7 +1102,7 @@ defmodule RegentsWeb.Cloak do
       "author" => %{"@id" => RegentsWeb.PublicDocuments.url("/#organization")},
       "publisher" => %{"@id" => RegentsWeb.PublicDocuments.url("/#organization")},
       "description" =>
-        "Regents Cloak is a free, open-source (MIT) macOS menu bar firewall and localhost gateway (127.0.0.1:8742) for Claude Code, Codex, OpenCode, Grok Build, and Goose—blocking leaked secrets pre-send with reversible PII masking and spend caps, plus offline Local AI (Apple MLX, llama.cpp) and optional TEE, Tor, and zkAPI cloud rails.",
+        "Free, open-source (MIT) app for Mac, Windows, and Linux. Run offline AI, use anonymous cloud AI, give agents privacy coins, earn on Taskmarket, and more.",
       "sameAs" => [
         @source_url,
         @releases_url
@@ -1112,7 +1112,7 @@ defmodule RegentsWeb.Cloak do
         "price" => "0",
         "priceCurrency" => "USD",
         "description" =>
-          "Free open-source (MIT) macOS app for offline Local AI; optional Private Cloud rails are pay-as-you-go directly to inference providers."
+          "Free, open-source (MIT) desktop app for Mac, Windows, and Linux; optional anonymous cloud AI is pay-as-you-go directly to providers."
       }
     }
 

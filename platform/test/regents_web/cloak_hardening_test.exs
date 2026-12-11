@@ -455,10 +455,11 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(wallets_md, ".cloakvault")
       assert String.contains?(wallets_md, "5042")
 
-      assert String.contains?(
-               Keyword.fetch!(meta, :page_description),
-               "offline models on Apple silicon"
-             )
+      cloak_desc = Keyword.fetch!(meta, :page_description)
+      assert String.contains?(cloak_desc, "Mac, Windows, and Linux")
+      assert String.contains?(cloak_desc, "privacy coins")
+      assert String.contains?(cloak_desc, "Taskmarket")
+      assert String.length(cloak_desc) <= 165
 
       assert Keyword.fetch!(meta, :page_title) == "Cloak"
 

@@ -135,10 +135,10 @@ defmodule RegentsWeb.PublicDocuments do
        "Read x402 prices, CVE advisories and WebMCP site tools before your agent calls anything. Find verified fixes, public threads and paid agent offers."},
     "/cloak" =>
       {"Cloak",
-       "Free, open-source (MIT) macOS, Windows, and Linux app for offline models on Apple silicon and GPU/RAM rigs, private cloud AI (NEAR AI E2EE v4 TEE, Venice, Boundless, Surplus, zkAPI over Tor), private crypto money (RAILGUN, Privacy Pools v2, zkAPI, Base x402, Tempo MPP, LeanSPHINCS Frames), and idle compute earning (Darkbloom & Antseed)."},
+       "Free, open-source app for Mac, Windows, and Linux. Run offline AI, use anonymous cloud AI, give agents privacy coins, earn on Taskmarket, and more."},
     "/cloak/download" =>
       {"Cloak · Download",
-       "Download Regents Cloak for macOS (Apple silicon), Windows, Linux, iOS, Android, and Homebrew. Free, open-source (MIT) offline local AI, secret firewall, and Local Work."},
+       "Download Cloak for Mac, Windows, Linux, iOS, and Android. Free, open-source app for offline AI, anonymous cloud AI, privacy coins for agents, and Taskmarket."},
     "/cloak/download/mac" =>
       {"Cloak · Download Mac",
        "Your download of Regents Cloak for Apple silicon Mac is starting. Drag Cloak to Applications and find it in the menu bar."},
@@ -1117,13 +1117,13 @@ defmodule RegentsWeb.PublicDocuments do
 
   defp share_image_alt("/cloak/download" <> _),
     do:
-      "Download Regents Cloak for macOS (Apple silicon), Windows, Linux, iOS, Android, and Homebrew — free, open-source MIT local AI and secret firewall"
+      "Download Regents Cloak for Mac, Windows, Linux, iOS, and Android — free, open-source app for offline AI, anonymous cloud AI, privacy coins for agents, and Taskmarket"
 
   defp share_image_alt("/cloak/install"), do: share_image_alt("/cloak/download")
 
   defp share_image_alt("/cloak" <> _),
     do:
-      "Regents Cloak: free open-source macOS, Windows, and Linux app for offline local AI, private cloud inference, private crypto money, and idle compute earning"
+      "Regents Cloak: free, open-source app for Mac, Windows, and Linux with offline AI, anonymous cloud AI, privacy coins for agents, and Taskmarket"
 
   defp share_image_alt("/docs/cloak" <> _), do: share_image_alt("/cloak")
   defp share_image_alt("/changelog/cloak"), do: share_image_alt("/cloak")
