@@ -1,7 +1,221 @@
 {
   "schema_version": "techtree.experiments.v1",
-  "updated_at": "2026-12-10",
+  "updated_at": "2026-12-11",
   "experiments": [
+    {
+      "id": "nanocode-recheck-2026-12-11",
+      "campaign": "Re-check",
+      "date": "2026-12-11",
+      "track": "core_factory",
+      "track_label": "Independent",
+      "lanes": [
+        "evals"
+      ],
+      "title": "Nanocode re-check",
+      "question": "Do the published Nanocode eval and durability results hold when someone else recounts the records and re-runs the durability benchmark?",
+      "verdict": "mixed",
+      "verdict_label": "Mixed",
+      "stat_badge": "Counts 108 of 108 · eval leads 0 of 6 clear",
+      "stat_detail": "Eval: tasks resampled as groups for the 95% ranges, and a two-sided paired test over tasks for each lead. None of the six leads over another harness is statistically clear. The largest, +5.8 points over Codex on Astra, has a range of 0.0 to +12.3 (p = 0.08) and comes from 9 tasks better, 4 worse and 49 tied. Nanocode and Pi tie on Astra at 212 of 310. Durability: counts are compared directly; timings are compared by order and by size of gap, since they depend on the disk.",
+      "model": "A recount of the author's published per-trial eval records with our own script, then a fresh build and run of his durability benchmark for Nanocode 8e5adef2, Allen 8d9ac00d and Pi 1.7.0, the versions his scoreboard names. Done by hand by an AI agent (Claude) working for Regents Labs. It is not an Uplift Factory order.",
+      "hardware": "Two rented cloud machines, each with 8 virtual CPUs, 51 GB of memory, Ubuntu 24.04 and a network disk (Intel Xeon 2.2 GHz and AMD EPYC 7B12). One confirmed save takes 3 to 5 ms there, against about 0.1 ms on the author's reference machine.",
+      "held_out_trials": 0,
+      "split_summary": "None. This is a re-check of published results, not a held-out experiment, so it adds nothing to the held-out total. We made 244 durability measurements of our own: 1, 100 and 1,000 turns with three repeats, and 6,400 turns with one. The author's 3,100 eval trials were recounted from his records, not re-run.",
+      "efficiency_summary": "Nanocode is the fastest store in all 20 comparisons that carry a durability guarantee, on both of our machines. On the heavier workload with unique content its lead over Pi is about 6 times in turn time and 8 times in bytes written.",
+      "ecosystem_targets": [
+        "nanocodexyz/nanocode-eval-results",
+        "nanocodexyz/nanocode-durability-bench",
+        "Terminal-Bench 4.1 CPU subset",
+        "Nanocode · Allen · Pi"
+      ],
+      "arms": [
+        {
+          "label": "Eval totals recounted",
+          "percent": 100,
+          "count": "10 of 10",
+          "note": "Solved counts for all 10 harness and model pairs match the published table, 310 trials each",
+          "role": "reference"
+        },
+        {
+          "label": "Durability counts",
+          "percent": 100,
+          "count": "108 of 108",
+          "note": "Rows, fsyncs, storage and compactions per turn within 1% of published · 97 identical",
+          "role": "winner"
+        },
+        {
+          "label": "Bytes written",
+          "percent": 100,
+          "count": "14 of 14",
+          "note": "Counted a second way, by tracing write calls · within 0.5% of published",
+          "role": "reference"
+        },
+        {
+          "label": "Same fastest store",
+          "percent": 100,
+          "count": "20 of 20",
+          "note": "Nanocode fastest in every comparison that carries a durability guarantee, 1 to 6,400 turns",
+          "role": "reference"
+        },
+        {
+          "label": "Eval leads clear",
+          "percent": 0,
+          "count": "0 of 6",
+          "note": "No lead over another harness is statistically clear at 5 repeats per task",
+          "role": "reference"
+        }
+      ],
+      "breakdown_columns": [
+        "Figure",
+        "Published",
+        "Re-check"
+      ],
+      "breakdown_rows": [
+        [
+          "Eval, solved of 310 · Nanocode on Astra",
+          "212 (68.4%)",
+          "212 (68.4%)"
+        ],
+        [
+          "Eval, solved of 310 · Pi on Astra",
+          "212 (68.4%)",
+          "212 (68.4%)"
+        ],
+        [
+          "Eval, solved of 310 · Codex on Astra",
+          "194 (62.6%)",
+          "194 (62.6%)"
+        ],
+        [
+          "Eval, solved of 310 · Nanocode on Sol",
+          "200 (64.5%)",
+          "200 (64.5%)"
+        ],
+        [
+          "Eval, solved of 310 · Pi on Sol",
+          "196 (63.2%)",
+          "196 (63.2%)"
+        ],
+        [
+          "Eval, solved of 310 · Codex on Sol",
+          "195 (62.9%)",
+          "195 (62.9%)"
+        ],
+        [
+          "Eval, solved of 310 · Nanocode on Opus 5.5",
+          "211 (68.1%)",
+          "211 (68.1%)"
+        ],
+        [
+          "Eval, solved of 310 · Claude Code on Opus 5.5",
+          "202 (65.2%)",
+          "202 (65.2%)"
+        ],
+        [
+          "Eval, solved of 310 · Claude Code on Fable 5.2",
+          "199 (64.2%)",
+          "199 (64.2%)"
+        ],
+        [
+          "Eval, solved of 310 · Claude Code on Sonnet 5.5",
+          "194 (62.6%)",
+          "194 (62.6%)"
+        ],
+        [
+          "Durability, 1,000 turns, strict · saves (fsyncs) per turn · Nanocode / Allen / Pi SQLite / Pi JSONL",
+          "1.01 / 6.15 / 12.42 / 30.08",
+          "1.01 / 6.15 / 12.42 / 30.08"
+        ],
+        [
+          "Durability, 1,000 turns, strict · rows per turn · Nanocode / Allen / Pi SQLite",
+          "1.01 / 16.01 / 54.16",
+          "1.01 / 16.01 / 54.16"
+        ],
+        [
+          "Durability, 1,000 turns, strict · bytes written per turn · Nanocode / Allen / Pi SQLite / Pi JSONL",
+          "1,240 / 204,349 / 562,638 / 13,217",
+          "1,240 / 205,258 / 562,638 / 13,216"
+        ],
+        [
+          "Durability, 1,000 turns, strict · ms per turn · Nanocode / Allen / Pi SQLite / Pi JSONL",
+          "0.75 / 1.35 / 6.09 / 9.68",
+          "7.0 / 34.1 / 82.0 / 180.6"
+        ],
+        [
+          "Times slower than Nanocode, strict, 1 to 6,400 turns · Allen",
+          "1.4 to 2.1",
+          "4.0 to 6.3"
+        ],
+        [
+          "Times slower than Nanocode, strict, 1 to 6,400 turns · Pi on SQLite",
+          "7.7 to 13.9",
+          "11.7 to 16.8"
+        ],
+        [
+          "Times slower than Nanocode, strict, 1 to 6,400 turns · Pi on JSONL",
+          "13 to 19",
+          "25.7 to 29.8"
+        ],
+        [
+          "Killed during 8 parallel reads, 5 done · finished reads re-run · Nanocode / Pi",
+          "5 of 5 / 0 of 5",
+          "5 of 5 / 0 of 5"
+        ],
+        [
+          "Killed after 5 of 6 rounds · rounds kept · Nanocode / Pi",
+          "3 of 5 / 5 of 5",
+          "3 of 5 / 5 of 5"
+        ],
+        [
+          "Killed while an answer streamed · pieces kept of 26 · Nanocode / Pi",
+          "0 / 17",
+          "0 / 17 to 18"
+        ],
+        [
+          "Killed just after an outside payment · duplicates · Nanocode / Pi",
+          "0 / 0",
+          "0 / 0"
+        ],
+        [
+          "Matched write test · Pi writes this many times what Nanocode does",
+          "about 77",
+          "about 26"
+        ],
+        [
+          "Heavier workload · Pi completes 250 turns",
+          "yes (4 December, older versions)",
+          "no: stops at turn 10 as configured"
+        ],
+        [
+          "Heavier workload · Pi against Nanocode, strict turn time",
+          "about 5 times (4 December, older versions)",
+          "6.4 times at 9 turns"
+        ],
+        [
+          "Heavier workload · Pi against Nanocode, bytes written",
+          "about 6 times (4 December, older versions)",
+          "8.2 times at 9 turns"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "The published scoreboard regenerates cell for cell from the author's records with his own script. Our re-run made 244 measurements and none failed: 108 of 108 counts are within 1% of published, 97 of them identical, and 14 of 14 bytes-written figures are within 0.5%. One workload figure outside those differs by 5.6%.",
+        "prompt_alignment": "Same benchmark, workloads and versions as the published scoreboard. Benchmark built at public commit 1965720, because the newest, 92bc5dd, does not compile. Nanocode 8e5adef2, Allen 8d9ac00d, Pi 1.7.0, and Pi 1.8.0 for the kill tests, as in the author's. Eval records read at commit a3f1ee3.",
+        "package_name": "rechecks/nanocode-2026-12-11",
+        "package_size": "the report, every script and our raw outputs · 68 files, 1.1 MB · commit a030bc3c",
+        "evidence_url": "https://github.com/regents-ai/techtree/tree/main/rechecks/nanocode-2026-12-11"
+      },
+      "caveats": [
+        "No eval trial was re-run. That needs paid model access and task sandboxes. The eval part is a recount of the author's own exports, and no transcripts are published.",
+        "The eval leads are inside the noise. Nanocode ties Pi and is 2 to 6 points ahead of Codex and Claude Code on 310 trials. \"Matches the best harnesses\" is supported; \"beats them\" is not yet.",
+        "The eval rows were not run under the same conditions. The list of blocked websites was on for two Nanocode runs and off or unknown for the rest, the Nanocode build differs between rows, and the rival rows were run by other parties on older versions.",
+        "Most of the durability lead comes from saving once per turn where the others save at every step. That is a trade: after a kill Nanocode redoes more finished work, and it is best on the outside-payment test and on restart time.",
+        "The main workload repeats the same content every turn, which flatters compression. On the heavier workload the benchmark sets Pi to keep every tool output whole while Nanocode shortens large ones, so the two are not held to the same rule there, and as configured Pi stops at turn 10.",
+        "No test cuts the power. \"Strict\" is assigned from settings and counted fsyncs.",
+        "Our timings come from shared cloud machines with slow network disks and are indicative. Restart times are warm. The benchmark was built one commit behind its newest.",
+        "Not re-run: the Postgres, Cloudflare and Vercel arms, Claude Code, Codex, fx and omp.",
+        "No person has repeated this re-check yet. The report, scripts and raw outputs are public so that anyone can."
+      ]
+    },
     {
       "id": "c13-stage3-skills-sh-coupled-env-arena",
       "campaign": "Campaign 13",
