@@ -27,7 +27,7 @@ sudo ln -sf /Applications/Cloak.app/Contents/MacOS/cloak /usr/local/bin/cloak
 cloak crypto-status
 ```
 
-3. Launch **Cloak.app** from `/Applications`. Cloak ships as a slim installer (~26–73 MB depending on release pack layout) and downloads four SHA-256-pinned **on-demand runtime packs** (`vmlx` Apple MLX engine, `linux_vm` Sealed Linux MicroVM, `anon_funds_ppv2` for Privacy Pools v2, and `orbio_incognito` for sandboxed Orbio Incognito E2EE — plus optional `anon_funds_zcash` for Zcash Testnet Beta) only when you first enable a feature that needs them—each SHA-256 checked against Cloak's embedded manifest.
+3. Launch **Cloak.app** from `/Applications`. Cloak ships as a signed ~95 MB installer and downloads four SHA-256-pinned **on-demand runtime packs** (`vmlx` Apple MLX engine, `linux_vm` Sealed Linux MicroVM, `anon_funds_ppv2` for Privacy Pools v2, and `orbio_incognito` for sandboxed Orbio Incognito E2EE — plus optional `anon_funds_zcash` for Zcash Testnet Beta) only when you first enable a feature that needs them—each SHA-256 checked against Cloak's embedded manifest.
 4. **Automatic Updates (Sparkle 2.8.1):** When **Security Profile** is set to **All modes**, Sparkle checks signed updates silently (displaying a blue dot next to **Updates** in the menu bar popover and inline badges in **Settings → General**). Under **Local only** or **Anon only**, update checks pause automatically so nothing phones out uninvited. When `pq_release_public_key` is enrolled in `app/release.json`, Sparkle enforces dual **EdDSA + ML-DSA-65 (FIPS 204)** pre-download and pre-install verification (`cloak verify-release` supports verifying both signatures).
 
 ### Developing Side-by-Side (`Cloak Dev A`–`Z`)
@@ -40,9 +40,9 @@ If you build Cloak from source alongside your daily `Cloak.app`, never install a
 
 Copy the signed bundle to `/Applications/Cloak Dev A.app` and remove the build-tree copy (`rm -rf app/build/Cloak\ Dev*.app`) so Spotlight and Launch Services never show duplicate icons. Each letter (`A`–`Z`) keeps its own build isolation while never modifying `/Applications/Cloak.app`.
 
-## Install on Windows (Windows 10 / 11 x64)
+## Install on Windows (Windows 11 x64)
 
-> **Windows Note:** Windows releases publish signed NSIS setup installers (`Regents.Cloak_*_x64-setup.exe`) and enterprise `.msi` packages (`Regents.Cloak_*_x64_en-US.msi`) on [regents.sh/cloak/download](/cloak/download). Hardware GPU acceleration uses `llama.cpp` over **CUDA** or **Vulkan** (or CPU fallback), secrets seal under **Windows DPAPI** (`Local` user store, zero cloud sync), and Sealed Linux MicroVMs use **Hyper-V** on supported Windows editions.
+> **Windows Note:** Windows releases target **Windows 11 (`x64`)** and publish signed NSIS setup installers (`Regents.Cloak_*_x64-setup.exe`, ~233 MB) and enterprise `.msi` packages (`Regents.Cloak_*_x64_en-US.msi`, ~290 MB) on [regents.sh/cloak/download](/cloak/download). Hardware GPU acceleration uses `llama.cpp` over **CUDA** or **Vulkan** (or CPU fallback), secrets seal under **Windows DPAPI** (`Local` user store, zero cloud sync), and Sealed Linux MicroVMs use **Hyper-V** on supported Windows editions.
 
 1. Download the `.exe` or `.msi` installer from [regents.sh/cloak/download](/cloak/download).
 2. Verify the download hash in PowerShell before running:

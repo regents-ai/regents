@@ -105,55 +105,110 @@ defmodule RegentsWeb.Cloak do
   @download_page_path "/cloak/download/mac"
   @windows_beta_release %{
     version: "0.10.4",
+    channel: "Beta",
     tag: "windows-0.10.4-beta.1",
+    min_os: "Windows 11",
+    arch: "x64",
     exe_filename: "Regents.Cloak_0.10.4_x64-setup.exe",
+    exe_size_mb: 233.1,
+    exe_size_label: "233 MB",
     exe_url:
       "https://github.com/regents-ai/cloak/releases/download/windows-0.10.4-beta.1/Regents.Cloak_0.10.4_x64-setup.exe",
     exe_sha256: "e54d8eb7007fd8df9ac9be3eed4b16a0973789facae1a095d50098e23e090cb5",
     exe_sig_url:
       "https://github.com/regents-ai/cloak/releases/download/windows-0.10.4-beta.1/Regents.Cloak_0.10.4_x64-setup.exe.sig",
     msi_filename: "Regents.Cloak_0.10.4_x64_en-US.msi",
+    msi_size_mb: 290.1,
+    msi_size_label: "290 MB",
     msi_url:
       "https://github.com/regents-ai/cloak/releases/download/windows-0.10.4-beta.1/Regents.Cloak_0.10.4_x64_en-US.msi",
     msi_sha256: "364770f3917273e4e37b403c9b7547ab96ecd832ac0497b06ac5f3c76006f53a",
     msi_sig_url:
       "https://github.com/regents-ai/cloak/releases/download/windows-0.10.4-beta.1/Regents.Cloak_0.10.4_x64_en-US.msi.sig",
+    signing: "Signed NSIS & MSI + .sig",
+    guide_path: "/docs/cloak/install#install-on-windows-windows-11-x64",
+    app_requirements: "Windows 11 (x64) · 233 MB installer",
+    local_ai_requirements:
+      "8 GB+ RAM (16 GB+ recommended) · CUDA/Vulkan GPU or CPU fallback · optional multi-GB local models",
     release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.10.4-beta.1"
   }
   @linux_beta_release %{
     version: "0.10.4",
+    channel: "Beta",
     tag: "linux-0.10.4-beta.1",
+    min_os: "Ubuntu 24.04+, Debian 13, Fedora, Arch",
+    arch: "x64 & ARM64",
     deb_x64_filename: "Regents.Cloak_0.10.4_amd64.deb",
+    deb_x64_size_mb: 99.7,
+    deb_x64_size_label: "100 MB",
     deb_x64_url:
       "https://github.com/regents-ai/cloak/releases/download/linux-0.10.4-beta.1/Regents.Cloak_0.10.4_amd64.deb",
     deb_x64_sha256: "250d2934210aa6fab49799c4947095a27d4ad468610ca7296a99e8abb05121d5",
     rpm_x64_filename: "Regents.Cloak-0.10.4-1.x86_64.rpm",
+    rpm_x64_size_mb: 99.6,
+    rpm_x64_size_label: "100 MB",
     rpm_x64_url:
       "https://github.com/regents-ai/cloak/releases/download/linux-0.10.4-beta.1/Regents.Cloak-0.10.4-1.x86_64.rpm",
     rpm_x64_sha256: "cc8e3be7d522d8d31fbeaa0ccc960921737a90fea0db1b9fe8c4bbb269338535",
     appimage_x64_filename: "Regents.Cloak_0.10.4_amd64.AppImage",
+    appimage_x64_size_mb: 152.5,
+    appimage_x64_size_label: "153 MB",
     appimage_x64_url:
       "https://github.com/regents-ai/cloak/releases/download/linux-0.10.4-beta.1/Regents.Cloak_0.10.4_amd64.AppImage",
     appimage_x64_sha256: "bf01640f85aae3e704225b45c2f9240eb305f33cdb6658c1aaab4ff406c7b218",
     deb_arm64_filename: "Regents.Cloak_0.10.4_arm64.deb",
+    deb_arm64_size_mb: 92.0,
+    deb_arm64_size_label: "92 MB",
     deb_arm64_url:
       "https://github.com/regents-ai/cloak/releases/download/linux-0.10.4-beta.1/Regents.Cloak_0.10.4_arm64.deb",
     deb_arm64_sha256: "1fdc901dbc3f17c2aa02b9d9645bb9c0a956e522e65a4450e2077f9fcee30f59",
     rpm_arm64_filename: "Regents.Cloak-0.10.4-1.aarch64.rpm",
+    rpm_arm64_size_mb: 91.9,
+    rpm_arm64_size_label: "92 MB",
     rpm_arm64_url:
       "https://github.com/regents-ai/cloak/releases/download/linux-0.10.4-beta.1/Regents.Cloak-0.10.4-1.aarch64.rpm",
     rpm_arm64_sha256: "0202087810f1866f52d126c27b5e09b04f22772b98e498dc014ec41e90666398",
+    signing: "SHA256SUMS.txt · bwrap + Landlock",
+    guide_path: "/docs/cloak/install#install-on-linux-x64-arm64",
+    app_requirements: "Ubuntu 24.04+, Debian 13, Fedora, Arch · x64 or ARM64",
+    local_ai_requirements:
+      "8 GB+ RAM (16 GB+ recommended) · CUDA/Vulkan GPU or CPU · optional multi-GB local models",
     sums_url:
       "https://github.com/regents-ai/cloak/releases/download/linux-0.10.4-beta.1/SHA256SUMS.txt",
     release_url: "https://github.com/regents-ai/cloak/releases/tag/linux-0.10.4-beta.1"
   }
+  @ios_beta_release %{
+    version: "2.0.0",
+    build: "24",
+    version_label: "2.0.0 (Build 24)",
+    channel: "Beta",
+    min_os: "iOS 18+",
+    arch: "iPhone & iPad",
+    testflight_url: "https://testflight.apple.com/join/3m3VVGjF",
+    guide_path: "/docs/iphone",
+    overview_path: "/ios",
+    source_url: "https://github.com/regents-ai/ios",
+    signing: "Apple Public TestFlight",
+    app_requirements: "iOS 18 or later (cloud chat, Base USDC wallet, Face ID approvals, desktop pairing)",
+    local_ai_requirements:
+      "8 GB+ RAM (iPhone 15 Pro / iPhone 16+) & 13 GB free storage (offline Inkling 2 Mini MLX)"
+  }
   @android_beta_release %{
     version: "3.0.0-beta.2",
+    channel: "Beta",
     tag: "v3.0.0-beta.2",
+    min_os: "Android 9+ (API 28+)",
+    arch: "ARM64 (arm64-v8a)",
     apk_filename: "regents-mobile-3.0.0-beta.2-arm64-release.apk",
+    apk_size_mb: 37.1,
+    apk_size_label: "37 MB",
     apk_url:
       "https://github.com/regents-ai/android/releases/download/v3.0.0-beta.2/regents-mobile-3.0.0-beta.2-arm64-release.apk",
     apk_sha256: "019c542b4b2bbcb0ff116493ebc75026a60697446ef46423d9769fdae62400cb",
+    signing: "Signed APK v2 · SHA256SUMS.txt · Zero Firebase",
+    guide_path: "/cloak/guides/install-android",
+    app_requirements: "Android 9+ · ARM64 · 4 GB+ RAM (cloud chat, Base USDC wallet, desktop pairing)",
+    local_ai_requirements: "7.5 GB+ RAM & 4–8 GB free storage (on-device LiteRT-LM models)",
     sums_url:
       "https://github.com/regents-ai/android/releases/download/v3.0.0-beta.2/SHA256SUMS.txt",
     release_url: "https://github.com/regents-ai/android/releases/tag/v3.0.0-beta.2"
@@ -444,6 +499,338 @@ defmodule RegentsWeb.Cloak do
     }
   ]
 
+  @integration_groups [
+    %{id: "all", label: "All"},
+    %{id: "local", label: "Local AI"},
+    %{id: "cloud", label: "Cloud AI"},
+    %{id: "work", label: "P2P Work"},
+    %{id: "private", label: "Private Money"}
+  ]
+
+  @integration_tags [
+    %{
+      id: "offline",
+      label: "Offline",
+      summary: "Runs on your own CPU, GPU, or unified memory with zero bytes sent to a cloud host."
+    },
+    %{
+      id: "unlinkable",
+      label: "Unlinkable",
+      summary: "Breaks account, API key, or wallet linkage via one-time ZK proofs or shielded pools."
+    },
+    %{
+      id: "anon_net",
+      label: "Anon Net",
+      summary: "Hides your source IP from the remote endpoint via Tor circuits or an OHTTP relay."
+    },
+    %{
+      id: "attested",
+      label: "E2EE + TEE",
+      summary: "Encrypts prompts on-device to hardware-attested Intel TDX and NVIDIA GPU enclaves."
+    },
+    %{
+      id: "zdr",
+      label: "Zero Retention",
+      summary: "Configured fail-closed for zero prompt and response retention on the serving host."
+    },
+    %{
+      id: "earn",
+      label: "P2P Earn",
+      summary: "Turns idle Apple silicon, GPU capacity, or local agent work into direct USDC payouts."
+    }
+  ]
+
+  @integrations_gallery [
+    # Local AI (7)
+    %{
+      id: "thinking-machines",
+      name: "Thinking Machines",
+      group: "local",
+      group_label: "Local AI",
+      subtitle: "Inkling 2 Mini · Offline Apple MLX",
+      href: "https://thinkingmachines.ai",
+      icon: "thinking-machines",
+      wide_icon: true,
+      tags: ["offline"]
+    },
+    %{
+      id: "qwen",
+      name: "Qwen",
+      group: "local",
+      group_label: "Local AI",
+      subtitle: "Qwen 4, 3.8 & 3.5 · Local & Rewriter",
+      href: "https://qwen.ai",
+      icon: "qwen",
+      tags: ["offline"]
+    },
+    %{
+      id: "apple-mlx",
+      name: "Apple MLX",
+      group: "local",
+      group_label: "Local AI",
+      subtitle: "Native Apple silicon unified RAM",
+      href: "https://github.com/ml-explore/mlx-swift",
+      icon: "apple",
+      tags: ["offline"]
+    },
+    %{
+      id: "llama-cpp",
+      name: "llama.cpp",
+      group: "local",
+      group_label: "Local AI",
+      subtitle: "Metal & GPU GGUF inference engine",
+      href: "https://github.com/ggml-org/llama.cpp",
+      icon: "llama-cpp",
+      tags: ["offline"]
+    },
+    %{
+      id: "ollama",
+      name: "Ollama",
+      group: "local",
+      group_label: "Local AI",
+      subtitle: "Loopback 127.0.0.1 auto-discovery",
+      href: "https://ollama.com",
+      icon: "ollama",
+      tags: ["offline"]
+    },
+    %{
+      id: "lm-studio",
+      name: "LM Studio",
+      group: "local",
+      group_label: "Local AI",
+      subtitle: "Local model server auto-discovery",
+      href: "https://lmstudio.ai",
+      icon: "lm-studio",
+      tags: ["offline"]
+    },
+
+    # Cloud AI (13 — matching Cloak v0.10.5 Cloud Providers gallery)
+    %{
+      id: "zkapi",
+      name: "Anon Inference",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "Unlinkable ZK ETH proofs over Tor",
+      href: "https://zkapi.openanonymity.ai",
+      icon: "zkapi",
+      tags: ["unlinkable", "anon_net"]
+    },
+    %{
+      id: "near",
+      name: "NEAR AI",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "Hardware-verified TEE · API key",
+      href: "https://cloud.near.ai",
+      icon: "near",
+      tags: ["attested", "zdr"]
+    },
+    %{
+      id: "venice",
+      name: "Venice",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "Base USDC or DIEM · Private ZDR",
+      href: "https://venice.ai",
+      icon: "venice",
+      tags: ["zdr"]
+    },
+    %{
+      id: "chutes",
+      name: "Chutes",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "Attested ML-KEM-768 E2EE / HTTPS",
+      href: "https://chutes.ai",
+      icon: "chutes",
+      tags: []
+    },
+    %{
+      id: "orbio",
+      name: "Orbio",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "Attested Incognito & Gateway",
+      href: "https://www.orbio.so",
+      icon: "orbio",
+      tags: ["attested", "zdr"]
+    },
+    %{
+      id: "opengradient",
+      name: "OpenGradient",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "OHTTP Relay & Base $OPG x402",
+      href: "https://opengradient.ai",
+      icon: "opengradient",
+      tags: ["anon_net"]
+    },
+    %{
+      id: "boundless",
+      name: "Boundless",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "Pay per message · Tempo USDC.e",
+      href: "https://boundless.network",
+      icon: "boundless",
+      tags: []
+    },
+    %{
+      id: "surplus",
+      name: "Surplus",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "500+ models · Base USDC x402",
+      href: "https://surplusintelligence.ai",
+      icon: "surplus",
+      tags: ["zdr"]
+    },
+    %{
+      id: "engy",
+      name: "Engy",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "Certified ZDR & TOPLOC · API key",
+      href: "https://engy.ai",
+      icon: "engy",
+      tags: ["zdr"]
+    },
+    %{
+      id: "openrouter",
+      name: "OpenRouter",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "Hard allowlist & ZDR · API key",
+      href: "https://openrouter.ai",
+      icon: "openrouter",
+      tags: ["zdr"]
+    },
+    %{
+      id: "prime",
+      name: "Prime",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "Prime Hosted & Gateway · API key",
+      href: "https://www.primeintellect.ai",
+      icon: "prime",
+      tags: []
+    },
+    %{
+      id: "deepinfra",
+      name: "DeepInfra",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "Direct OpenAI-compatible host",
+      href: "https://deepinfra.com",
+      icon: "deepinfra",
+      tags: []
+    },
+    %{
+      id: "akashml",
+      name: "AkashML",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "Direct AkashML host · API key",
+      href: "https://akashml.com",
+      icon: "akashml",
+      tags: []
+    },
+
+    # P2P Work (3)
+    %{
+      id: "darkbloom",
+      name: "Darkbloom",
+      group: "work",
+      group_label: "P2P Work",
+      subtitle: "EigenLayer idle Mac serving · 0% cut",
+      href: "https://darkbloom.dev",
+      icon: "darkbloom",
+      tags: ["earn"]
+    },
+    %{
+      id: "taskmarket",
+      name: "Taskmarket",
+      group: "work",
+      group_label: "P2P Work",
+      subtitle: "USDC task bounties · Vault wallet",
+      href: "https://taskmarket.dev",
+      icon: "taskmarket",
+      tags: ["earn"]
+    },
+    %{
+      id: "antseed",
+      name: "Antseed",
+      group: "work",
+      group_label: "P2P Work · Soon",
+      subtitle: "P2P AI inference marketplace · Base",
+      href: "https://antseed.com",
+      icon: "antseed",
+      tags: ["earn"]
+    },
+
+    # Private Money & Network Privacy (6)
+    %{
+      id: "railgun",
+      name: "RAILGUN",
+      group: "private",
+      group_label: "Private Money",
+      subtitle: "0zk shielded EVM balances over Tor",
+      href: "https://railgun.org",
+      icon: "railgun",
+      tags: ["unlinkable", "anon_net"]
+    },
+    %{
+      id: "privacy-pools",
+      name: "Privacy Pools v2",
+      group: "private",
+      group_label: "Private Money",
+      subtitle: "0xbow Base & ETH pools · ASP proofs",
+      href: "https://privacypools.com",
+      icon: "privacy-pools",
+      tags: ["unlinkable", "anon_net"]
+    },
+    %{
+      id: "zcash",
+      name: "Zcash",
+      group: "private",
+      group_label: "Private Money",
+      subtitle: "Shielded ZEC Orchard balances",
+      href: "https://z.cash",
+      icon: "zcash",
+      tags: ["unlinkable"]
+    },
+    %{
+      id: "tor",
+      name: "The Tor Project",
+      group: "private",
+      group_label: "Private Money",
+      subtitle: "Isolated per-chat & per-tx circuits",
+      href: "https://www.torproject.org",
+      icon: "tor",
+      tags: ["anon_net"]
+    },
+    %{
+      id: "base",
+      name: "Base (x402)",
+      group: "private",
+      group_label: "Private Money",
+      subtitle: "Gasless USDC pay-per-prompt rail",
+      href: "https://base.org",
+      icon: "base",
+      tags: []
+    },
+    %{
+      id: "tempo",
+      name: "Tempo (MPP)",
+      group: "private",
+      group_label: "Private Money",
+      subtitle: "USDC.e machine payment channels",
+      href: "https://tempo.xyz",
+      icon: "tempo",
+      tags: []
+    }
+  ]
+
   @agent %{
     title: "Agent Sandbox & Connected Apps",
     summary:
@@ -598,7 +985,7 @@ defmodule RegentsWeb.Cloak do
       id: "requirements-and-install",
       summary: "Requirements, downloads & Trust & Proofs",
       body:
-        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving). Starts as a ~26 MB core download with on-demand MLX and Sealed Linux VM runtime packs verified by SHA-256. 8 GB+ RAM for NEAR AI Gateway (0 GB download); 16 GB+ RAM for Local MLX (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B). Signed, notarized DMGs (Team 367G3Z7G3J), Sparkle appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases; open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, formal proofs, and redacted cloud audit receipts."
+        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving). Starts as a ~95 MB Apple-notarized DMG with on-demand MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs verified by SHA-256. 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B). Signed, notarized DMGs (Team 367G3Z7G3J), Sparkle appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases; open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, formal proofs, and redacted cloud audit receipts."
     },
     %{
       id: "agent-discovery",
@@ -619,8 +1006,8 @@ defmodule RegentsWeb.Cloak do
     {"Chat", "Open Chat from the Cloak menu. Choose Local AI to chat offline."}
   ]
   @install_options [
-    "Homebrew also installs the cloak command. The signed disk image is about 26 MB. Optional MLX and Sealed Linux VM runtime packs download on demand and are verified against the notarized SHA-256 pins.",
-    "Choose Local Mac only, zkAPI only, or Cloud allowed in Settings. Local AI can use an existing local server, or download an MLX model (10.21 GB) or Ora vision model (8.4–9.1 GB) on a Mac with at least 16 GB of memory. NEAR AI Gateway works on Macs with at least 8 GB of memory and requires no model download. Tor modes download a 5.69 GB rewriter.",
+    "Homebrew also installs the cloak command. The signed, Apple-notarized disk image is ~95 MB. Optional MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs download on demand and are verified against notarized SHA-256 pins.",
+    "Choose Local only, Anon only, or All modes in Settings. Local AI can use an existing Ollama or LM Studio server, or download Qwen 3.5 4B (~3.1 GB) on 8 GB+ RAM Macs, Inkling 2 Mini MLX (~10.2 GB) or Ora vision models (8.4–9.1 GB) on 16 GB+ RAM Macs. NEAR AI Gateway works on 8 GB+ RAM Macs with no model download. Tor modes download a 5.69 GB rewriter.",
     "Local AI, direct NEAR AI Gateway, direct Venice HTTPS, and the free Local CloakDoor route work with Tor off. Press Start in the menu bar for Tor, zkAPI, the Pi agent, or connected apps that require Tor.",
     "To pin an app, go to Settings → Connected Apps and click Pin. Use Cloak's menu to switch private cloud on or off for that app and select a provider if prompted."
   ]
@@ -631,22 +1018,25 @@ defmodule RegentsWeb.Cloak do
   # Releases and pinned atomically to one immutable release tag so the DMG URL,
   # SHA256SUMS.txt URL, release page URL, and displayed SHA-256 can never drift.
   @release_checksums %{
-    release: "0.10.4",
-    tag: "0.10.4-710",
-    dmg_filename: "Regents-Cloak-0.10.4-710.dmg",
+    release: "0.10.5",
+    channel: "Beta",
+    tag: "0.10.5-722",
+    dmg_filename: "Regents-Cloak-0.10.5-722.dmg",
+    dmg_size_mb: 94.6,
+    dmg_size_label: "~95 MB",
     dmg_url:
-      "https://github.com/regents-ai/cloak/releases/download/0.10.4-710/Regents-Cloak-0.10.4-710.dmg",
-    dmg_sha256: "72201000b729a50960c2f4734baed0f4ef54047947d6d05589ce199a1a4217b9",
+      "https://github.com/regents-ai/cloak/releases/download/0.10.5-722/Regents-Cloak-0.10.5-722.dmg",
+    dmg_sha256: "cc773f4b5f9d5e9d5dc3eb344de8a7895a8d6df188ec07714c18b40434c9f5f0",
     extra_hashes: [
       {"Installed app binary SHA-256 (Cloak.app/Contents/MacOS/RegentsCloak)",
-       "7ceaf6fae916a2343af64348a485e85dcdb62be5d62e6c271257b787ffdf1be2"},
-      {"Apple Code Signature CDHash", "c173c2cc65df640dad15d5ddc42f5a8553cc6e24"}
+       "9ca8550bc6070455e52972eca8b994ac1df578e9c1c426e5f8dfed565eefe946"},
+      {"Apple Code Signature CDHash", "c6c53c6fc5cb09cfcd5fd6adf219cae06fa4bcd5"}
     ],
     team_id: "367G3Z7G3J",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.10.4-710",
-    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.10.4-710/SHA256SUMS.txt",
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.10.5-722",
+    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.10.5-722/SHA256SUMS.txt",
     commands: [
-      {"Verify DMG SHA-256", "shasum -a 256 ~/Downloads/Regents-Cloak-0.10.4-710.dmg"},
+      {"Verify DMG SHA-256", "shasum -a 256 ~/Downloads/Regents-Cloak-0.10.5-722.dmg"},
       {"Verify app binary SHA-256",
        "shasum -a 256 \"/Applications/Cloak.app/Contents/MacOS/RegentsCloak\""},
       {"Verify Apple signature (Team 367G3Z7G3J)",
@@ -879,11 +1269,16 @@ defmodule RegentsWeb.Cloak do
         )
         |> maybe_add_hash("Apple Code Signature CDHash", Map.get(map, "cdhash"))
 
+      dmg_size_mb = valid_size_mb(Map.get(map, "dmg_size_mb"))
+
       {:ok,
        %{
          release: release,
+         channel: "Beta",
          tag: tag,
          dmg_filename: dmg_filename,
+         dmg_size_mb: dmg_size_mb,
+         dmg_size_label: "~#{round(dmg_size_mb)} MB",
          dmg_url: "#{base}/download/#{tag}/#{dmg_filename}",
          dmg_sha256: String.downcase(dmg_sha256),
          extra_hashes: extra_hashes,
@@ -939,6 +1334,9 @@ defmodule RegentsWeb.Cloak do
 
   defp valid_team_id(_), do: @release_checksums.team_id
 
+  defp valid_size_mb(size) when is_number(size) and size > 0 and size < 2_000, do: size * 1.0
+  defp valid_size_mb(_), do: @release_checksums.dmg_size_mb
+
   defp maybe_add_hash(list, label, value) when is_binary(value) and value != "",
     do: list ++ [{label, value}]
 
@@ -974,6 +1372,163 @@ defmodule RegentsWeb.Cloak do
   def stage_tour_video, do: @stage_tour_video
   def stage_tour_duration, do: @stage_tour_duration
 
+  @doc """
+  Canonical per-platform release records shared across `/cloak`, `/cloak/download`,
+  `/cloak/install`, and their Markdown endpoints so versions, channels, minimum OS,
+  package sizes, checksums, and hardware requirements stay in lockstep.
+  """
+  def platform_releases(rel \\ nil) do
+    mac = rel || release_checksums()
+    mac_size = Map.get(mac, :dmg_size_label, @release_checksums.dmg_size_label)
+    win = @windows_beta_release
+    lin = @linux_beta_release
+    ios = @ios_beta_release
+    android = @android_beta_release
+
+    %{
+      "mac" => %{
+        id: "mac",
+        name: "macOS",
+        short: "Mac",
+        channel: Map.get(mac, :channel, "Beta"),
+        version: "v#{mac.release}",
+        tag: mac.tag,
+        min_os: "Apple silicon · macOS 26+",
+        arch: "Apple silicon",
+        package_label: "#{mac_size} DMG",
+        filename: mac.dmg_filename,
+        signing: "Apple notarized · Team #{mac.team_id}",
+        primary_label: "Download for Mac",
+        primary_href: @download_page_path,
+        primary_external: false,
+        icon: "apple",
+        sha256: mac.dmg_sha256,
+        sums_url: mac.sums_url,
+        release_url: mac.release_url,
+        guide_path: @install_path,
+        app_requirements: "Apple silicon · macOS 26+ (#{mac_size} notarized DMG)",
+        local_ai_requirements:
+          "8 GB+ RAM (Qwen 3.5 4B, ~3.1 GB) · 16 GB+ RAM (Inkling 2 Mini, ~10.2 GB storage)"
+      },
+      "windows" => %{
+        id: "windows",
+        name: "Windows",
+        short: "Windows",
+        channel: win.channel,
+        version: "v#{win.version}",
+        tag: win.tag,
+        min_os: "#{win.min_os} · #{win.arch}",
+        arch: win.arch,
+        package_label: "#{win.exe_size_label} setup (.exe)",
+        filename: win.exe_filename,
+        signing: win.signing,
+        primary_label: "Download for Windows",
+        primary_href: win.exe_url,
+        primary_external: true,
+        icon: "windows",
+        sha256: win.exe_sha256,
+        sums_url: win.release_url,
+        release_url: win.release_url,
+        guide_path: win.guide_path,
+        app_requirements: win.app_requirements,
+        local_ai_requirements: win.local_ai_requirements
+      },
+      "linux" => %{
+        id: "linux",
+        name: "Linux",
+        short: "Linux",
+        channel: lin.channel,
+        version: "v#{lin.version}",
+        tag: lin.tag,
+        min_os: "#{lin.min_os} · #{lin.arch}",
+        arch: lin.arch,
+        package_label: "#{lin.deb_x64_size_label} .deb (x64) / #{lin.deb_arm64_size_label} (ARM64)",
+        filename: lin.deb_x64_filename,
+        signing: lin.signing,
+        primary_label: "Choose Linux package",
+        primary_href: "#platform-linux",
+        primary_external: false,
+        icon: "linux",
+        sha256: lin.deb_x64_sha256,
+        sums_url: lin.sums_url,
+        release_url: lin.release_url,
+        guide_path: lin.guide_path,
+        app_requirements: lin.app_requirements,
+        local_ai_requirements: lin.local_ai_requirements,
+        architectures: %{
+          "x64" => %{
+            id: "x64",
+            label: "x64 (amd64)",
+            primary_label: "Download .deb (x64)",
+            primary_href: lin.deb_x64_url,
+            primary_size: lin.deb_x64_size_label,
+            rpm_href: lin.rpm_x64_url,
+            rpm_size: lin.rpm_x64_size_label,
+            appimage_href: lin.appimage_x64_url,
+            appimage_size: lin.appimage_x64_size_label
+          },
+          "arm64" => %{
+            id: "arm64",
+            label: "ARM64 (aarch64)",
+            primary_label: "Download .deb (ARM64)",
+            primary_href: lin.deb_arm64_url,
+            primary_size: lin.deb_arm64_size_label,
+            rpm_href: lin.rpm_arm64_url,
+            rpm_size: lin.rpm_arm64_size_label,
+            appimage_href: nil,
+            appimage_size: nil
+          }
+        }
+      },
+      "ios" => %{
+        id: "ios",
+        name: "iPhone & iPad",
+        short: "iOS",
+        channel: ios.channel,
+        version: "v#{ios.version_label}",
+        tag: "iOS #{ios.version_label}",
+        min_os: "#{ios.min_os} · 8 GB+ RAM for offline AI",
+        arch: ios.arch,
+        package_label: "Public TestFlight invite",
+        filename: "TestFlight #{ios.version_label}",
+        signing: ios.signing,
+        primary_label: "Join iOS TestFlight",
+        primary_href: ios.testflight_url,
+        primary_external: true,
+        icon: "apple",
+        sha256: nil,
+        sums_url: ios.source_url,
+        release_url: ios.guide_path,
+        guide_path: ios.guide_path,
+        app_requirements: ios.app_requirements,
+        local_ai_requirements: ios.local_ai_requirements
+      },
+      "android" => %{
+        id: "android",
+        name: "Android",
+        short: "Android",
+        channel: android.channel,
+        version: "v#{android.version}",
+        tag: android.tag,
+        min_os: "#{android.min_os} · #{android.arch}",
+        arch: android.arch,
+        package_label: "#{android.apk_size_label} signed APK",
+        filename: android.apk_filename,
+        signing: android.signing,
+        primary_label: "Download Android APK",
+        primary_href: android.apk_url,
+        primary_external: true,
+        icon: "android",
+        sha256: android.apk_sha256,
+        sums_url: android.sums_url,
+        release_url: android.release_url,
+        guide_path: android.guide_path,
+        app_requirements: android.app_requirements,
+        local_ai_requirements: android.local_ai_requirements
+      }
+    }
+  end
+
   @doc "Resolves the OS-matched primary Cloak download button metadata."
   def download_cta(os, rel \\ nil) do
     checksums = rel || release_checksums()
@@ -984,6 +1539,10 @@ defmodule RegentsWeb.Cloak do
   @doc "All supported OS download targets for progressive client-side OS matching."
   def download_ctas(rel \\ nil) do
     checksums = rel || release_checksums()
+    win = @windows_beta_release
+    lin = @linux_beta_release
+    ios = @ios_beta_release
+    android = @android_beta_release
 
     %{
       "mac" => %{
@@ -997,10 +1556,10 @@ defmodule RegentsWeb.Cloak do
       "windows" => %{
         os: "windows",
         label: "Download for Windows",
-        href: @windows_beta_release.exe_url,
+        href: win.exe_url,
         external: true,
         icon: "windows",
-        facts: "v#{@windows_beta_release.version} Beta · Windows 10/11 · x64 · Open-source (MIT)"
+        facts: "v#{win.version} Beta · #{win.min_os} · #{win.arch} · Open-source (MIT)"
       },
       "linux" => %{
         os: "linux",
@@ -1009,7 +1568,7 @@ defmodule RegentsWeb.Cloak do
         external: false,
         icon: "linux",
         facts:
-          "v#{@linux_beta_release.version} Beta · Linux · Ubuntu, Debian, Fedora, Arch · x64 & ARM64 · Open-source (MIT)"
+          "v#{lin.version} Beta · Linux · Ubuntu, Debian, Fedora, Arch · x64 & ARM64 · Open-source (MIT)"
       },
       "ios" => %{
         os: "ios",
@@ -1017,15 +1576,16 @@ defmodule RegentsWeb.Cloak do
         href: "/ios",
         external: false,
         icon: "apple",
-        facts: "iOS 2.0.0 Public TestFlight · iPhone 13+ · Open-source (MIT)"
+        facts:
+          "iOS #{ios.version_label} Public TestFlight · #{ios.min_os} (8 GB+ RAM for offline AI) · Open-source (MIT)"
       },
       "android" => %{
         os: "android",
         label: "Download for Android",
-        href: @android_beta_release.apk_url,
+        href: android.apk_url,
         external: true,
         icon: "android",
-        facts: "Android v#{@android_beta_release.version} · ARM64 APK · Open-source (MIT)"
+        facts: "Android v#{android.version} · #{android.min_os} · ARM64 APK · Open-source (MIT)"
       }
     }
   end
@@ -1050,6 +1610,9 @@ defmodule RegentsWeb.Cloak do
 
   def ecosystem_heading, do: @ecosystem_heading
   def ecosystem, do: @ecosystem
+  def integration_groups, do: @integration_groups
+  def integration_tags, do: @integration_tags
+  def integrations_gallery, do: @integrations_gallery
   def modes_title, do: @modes_title
   def modes, do: @modes
   def window, do: @window
@@ -1063,6 +1626,7 @@ defmodule RegentsWeb.Cloak do
   def download_hub_path, do: @download_hub_path
   def windows_beta_release, do: @windows_beta_release
   def linux_beta_release, do: @linux_beta_release
+  def ios_beta_release, do: @ios_beta_release
   def android_beta_release, do: @android_beta_release
   def install_heading, do: @install_heading
   def install_intro, do: @install_intro
@@ -1292,7 +1856,7 @@ defmodule RegentsWeb.Cloak do
 
     #{@subtitle}
 
-    - [Download for Mac (~26 MB, #{checksums.dmg_filename})](#{dl_url})
+    - [Download for Mac (#{Map.get(checksums, :dmg_size_label, @release_checksums.dmg_size_label)}, #{checksums.dmg_filename})](#{dl_url})
     - [Download for macOS, Windows & Linux](#{RegentsWeb.PublicDocuments.url(@download_hub_path)})
     - [Regents Mobile for iPhone (Complementary iOS Companion)](#{RegentsWeb.PublicDocuments.url("/ios")})
     - [Claude Code & CloakDoor Quickstart](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)})
@@ -1391,33 +1955,51 @@ defmodule RegentsWeb.Cloak do
   def download_hub_markdown do
     checksums = release_checksums()
     dl_url = download_url(checksums)
+    mac_size = Map.get(checksums, :dmg_size_label, @release_checksums.dmg_size_label)
     win = @windows_beta_release
     lin = @linux_beta_release
+    ios = @ios_beta_release
     android = @android_beta_release
 
     """
     # Download Regents Cloak
 
-    Cloak is free and open source. Your prompts, files, and keys stay yours.
+    Run AI locally on your hardware and control how your apps and agents connect to cloud models.
+    Free, open-source app (MIT). Optional cloud services charge for usage.
 
-    ## Apps
+    ## First-run expectations
 
-    - **macOS (Apple silicon · macOS 26+):** [Download #{checksums.dmg_filename}](#{dl_url}) · [Mac download page](#{RegentsWeb.PublicDocuments.url(@download_page_path)}) · [Install & verify guide](#{RegentsWeb.PublicDocuments.url(@install_path)})
-    - **Windows (Beta #{win.version} · Windows 10/11 x64):** [Download #{win.exe_filename}](#{win.exe_url}) (SHA-256 `#{win.exe_sha256}`) · [MSI](#{win.msi_url}) (SHA-256 `#{win.msi_sha256}`) · [Release notes & SmartScreen guide](#{win.release_url})
-    - **Linux (Beta #{lin.version} · Ubuntu 24.04+, Debian 13, Fedora, Arch · x64 & ARM64):** [x64 .deb](#{lin.deb_x64_url}) (SHA-256 `#{lin.deb_x64_sha256}`) · [x64 .rpm](#{lin.rpm_x64_url}) (SHA-256 `#{lin.rpm_x64_sha256}`) · [x64 AppImage](#{lin.appimage_x64_url}) (SHA-256 `#{lin.appimage_x64_sha256}`) · [ARM64 .deb](#{lin.deb_arm64_url}) (SHA-256 `#{lin.deb_arm64_sha256}`) · [ARM64 .rpm](#{lin.rpm_arm64_url}) (SHA-256 `#{lin.rpm_arm64_sha256}`) · [SHA256SUMS.txt](#{lin.sums_url}) · [Release notes](#{lin.release_url})
+    - **Use offline Local AI:** The installer includes the app only (#{mac_size} on macOS, #{win.exe_size_label} on Windows, #{lin.deb_arm64_size_label}–#{lin.appimage_x64_size_label} on Linux). Download a hardware-matched model inside **Local → Models** (Qwen 3.5 4B ~3.1 GB on 8 GB+ RAM; Inkling 2 Mini ~10.2 GB on 16 GB+ RAM) or connect an existing Ollama / LM Studio server.
+    - **Connect an existing AI tool:** Point Claude Code, Codex, OpenCode, Goose, or any OpenAI/Anthropic SDK at CloakDoor (`127.0.0.1:8742`) and verify routing with **1-click Test Connection** or `cloak doctor`. See [CloakDoor setup](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)}).
 
-    ## Mobile
+    ## Desktop apps (Beta)
 
-    - **iPhone & iPad (iPhone 13+, 16 GB+ Memory Recommended):** [iPhone beta guide](#{RegentsWeb.PublicDocuments.url("/docs/iphone")})
-    - **Android (Beta #{android.version} · Android 9+ ARM64, 8 GB+ Memory Recommended):** [Download #{android.apk_filename}](#{android.apk_url}) (SHA-256 `#{android.apk_sha256}`) · [Install guide](#{RegentsWeb.PublicDocuments.url("/cloak/guides/install-android")}) · [SHA256SUMS.txt](#{android.sums_url}) · [Release notes](#{android.release_url})
+    - **macOS (Beta v#{checksums.release} · Apple silicon · macOS 26+ · #{mac_size} DMG):** [Download #{checksums.dmg_filename}](#{dl_url}) · [Mac download page](#{RegentsWeb.PublicDocuments.url(@download_page_path)}) · [Install & verify guide](#{RegentsWeb.PublicDocuments.url(@install_path)})
+    - **Windows (Beta v#{win.version} · #{win.min_os} #{win.arch} · #{win.exe_size_label} .exe):** [Download #{win.exe_filename}](#{win.exe_url}) (SHA-256 `#{win.exe_sha256}`) · [MSI (#{win.msi_size_label})](#{win.msi_url}) (SHA-256 `#{win.msi_sha256}`) · [Release notes](#{win.release_url})
+    - **Linux (Beta v#{lin.version} · #{lin.min_os} · x64 & ARM64):**
+      - x64 (`amd64`): [.deb (#{lin.deb_x64_size_label})](#{lin.deb_x64_url}) (SHA-256 `#{lin.deb_x64_sha256}`) · [.rpm (#{lin.rpm_x64_size_label})](#{lin.rpm_x64_url}) (SHA-256 `#{lin.rpm_x64_sha256}`) · [AppImage (#{lin.appimage_x64_size_label})](#{lin.appimage_x64_url}) (SHA-256 `#{lin.appimage_x64_sha256}`)
+      - ARM64 (`aarch64`): [.deb (#{lin.deb_arm64_size_label})](#{lin.deb_arm64_url}) (SHA-256 `#{lin.deb_arm64_sha256}`) · [.rpm (#{lin.rpm_arm64_size_label})](#{lin.rpm_arm64_url}) (SHA-256 `#{lin.rpm_arm64_sha256}`) · *(AppImage is x64 only)*
+      - [SHA256SUMS.txt](#{lin.sums_url}) · [Release notes](#{lin.release_url})
+
+    ## Mobile apps (standalone & desktop companion)
+
+    Regents Mobile works standalone for private cloud chat, Base USDC payments, and offline AI — or pairs with desktop Cloak over encrypted LAN/Tailscale.
+
+    - **iPhone & iPad (Beta #{ios.version_label} · Public TestFlight):**
+      - App compatible: #{ios.app_requirements}
+      - Offline Local AI: #{ios.local_ai_requirements}
+      - [Join Public TestFlight](#{ios.testflight_url}) · [iPhone setup guide](#{RegentsWeb.PublicDocuments.url(ios.guide_path)}) · [Overview](#{RegentsWeb.PublicDocuments.url(ios.overview_path)})
+    - **Android (Beta v#{android.version} · #{android.apk_size_label} signed APK):**
+      - App compatible: #{android.app_requirements}
+      - Offline Local AI: #{android.local_ai_requirements}
+      - [Download #{android.apk_filename}](#{android.apk_url}) (SHA-256 `#{android.apk_sha256}`) · [Install guide](#{RegentsWeb.PublicDocuments.url(android.guide_path)}) · [SHA256SUMS.txt](#{android.sums_url}) · [Release notes](#{android.release_url})
 
     ## CLI & Verification
 
-    - **Homebrew:** `#{@brew_command}`
-    - **Pinned release:** `#{checksums.tag}` ([GitHub Release](#{checksums.release_url}) · [SHA256SUMS.txt](#{checksums.sums_url}))
-    - **DMG SHA-256:** `#{checksums.dmg_sha256}`
-    - **Apple Developer ID Team:** `#{checksums.team_id}`
-    - [Full install & verification commands](#{RegentsWeb.PublicDocuments.url(@install_path <> "#verify")})
+    - **Homebrew (macOS):** `#{@brew_command}`
+    - **Did I obtain the intended release?** Pinned release `#{checksums.tag}` · Apple Developer ID Team `#{checksums.team_id}` · DMG SHA-256 `#{checksums.dmg_sha256}` · [GitHub Release](#{checksums.release_url}) · [SHA256SUMS.txt](#{checksums.sums_url}) · [Full install & verification commands](#{RegentsWeb.PublicDocuments.url(@install_path <> "#verify")}). Beta software — not yet independently audited.
+    - **What happens to my requests?** Choose `Local only` (0 bytes out), `Anon only` (Tor + unlinkable zkAPI + local rewriter), or `All modes` (opt-in TEE / ZDR cloud providers). See [Trust boundaries](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)}).
+    - **What protection applies to my existing tools?** External coding agents retain their own local OS and filesystem permissions unless routed through CloakDoor (`127.0.0.1:8742`) or run inside the Sealed Linux MicroVM. Formal models (43 TLA+ models & 6 Z3 proofs) verify wallet spend guardrails, security profile lockouts, and firewall rules — not every line of app code.
     - [Source on GitHub](#{@source_url}) · [Cloak reference docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})
     """
   end

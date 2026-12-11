@@ -15,6 +15,7 @@ defmodule RegentsWeb.MarketingProductLive do
   alias RegentsWeb.Components.Marketing
   alias RegentsWeb.Components.PatchbayHero
   alias RegentsWeb.Components.TelemetryCard
+  alias RegentsWeb.Components.ThemeSwitch
   alias RegentsWeb.Components.ValueCardCatalog
   alias RegentsWeb.Components.ValueCards
   alias RegentsWeb.Ios
@@ -2275,25 +2276,15 @@ defmodule RegentsWeb.MarketingProductLive do
       <Marketing.symbols />
       <a class="skip" href="#main">Skip to content</a>
 
-      <Marketing.bar
-        current="cloak"
-        cta_label="Install & Verify"
-        cta_href={Cloak.install_path()}
-        cta_brand
-      >
-        <:actions>
-          <CloakLive.github_stars_link stars={@cloak_github_stars} />
-        </:actions>
-      </Marketing.bar>
-      <Marketing.sheet
-        cta_label="Install & Verify"
-        cta_href={Cloak.install_path()}
-        cta_brand
-      />
+      <CloakLive.product_bar active="download" stars={@cloak_github_stars}>
+        <:theme_toggle><ThemeSwitch.theme_toggle id="theme-control" /></:theme_toggle>
+      </CloakLive.product_bar>
+      <CloakLive.product_sheet active="download" />
 
       <main id="main" class="product-main cloak-marketing-main cloak-hub-main">
         <CloakLive.download_hub
           checksums={@cloak_checksums}
+          visitor_os={@cloak_visitor_os}
           modal={@cloak_hub_modal}
           modal_platform={@cloak_hub_platform}
           subscribe_status={@subscribe_status}
@@ -2315,21 +2306,10 @@ defmodule RegentsWeb.MarketingProductLive do
       <Marketing.symbols />
       <a class="skip" href="#main">Skip to content</a>
 
-      <Marketing.bar
-        current="cloak"
-        cta_label="Install & Verify"
-        cta_href={Cloak.install_path()}
-        cta_brand
-      >
-        <:actions>
-          <CloakLive.github_stars_link stars={@cloak_github_stars} />
-        </:actions>
-      </Marketing.bar>
-      <Marketing.sheet
-        cta_label="Install & Verify"
-        cta_href={Cloak.install_path()}
-        cta_brand
-      />
+      <CloakLive.product_bar active="download" stars={@cloak_github_stars}>
+        <:theme_toggle><ThemeSwitch.theme_toggle id="theme-control" /></:theme_toggle>
+      </CloakLive.product_bar>
+      <CloakLive.product_sheet active="download" />
 
       <main id="main" class="product-main cloak-marketing-main">
         <CloakLive.download
@@ -2354,21 +2334,10 @@ defmodule RegentsWeb.MarketingProductLive do
       <Marketing.symbols />
       <a class="skip" href="#main">Skip to content</a>
 
-      <Marketing.bar
-        current="cloak"
-        cta_label="Download for Mac"
-        cta_href={Cloak.download_page_path()}
-        cta_brand
-      >
-        <:actions>
-          <CloakLive.github_stars_link stars={@cloak_github_stars} />
-        </:actions>
-      </Marketing.bar>
-      <Marketing.sheet
-        cta_label="Download for Mac"
-        cta_href={Cloak.download_page_path()}
-        cta_brand
-      />
+      <CloakLive.product_bar active="install" stars={@cloak_github_stars}>
+        <:theme_toggle><ThemeSwitch.theme_toggle id="theme-control" /></:theme_toggle>
+      </CloakLive.product_bar>
+      <CloakLive.product_sheet active="install" />
 
       <main id="main" class="product-main cloak-marketing-main">
         <CloakLive.install release_tag={@cloak_release_tag} />

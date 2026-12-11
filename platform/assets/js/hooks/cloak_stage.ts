@@ -262,6 +262,21 @@ function mountStage(root: HTMLElement): () => void {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
   let activeId = chapters[0].id
   let userPaused = reducedMotion
+  let inView = false
+  let hasEnteredView = false
+  let rafId: number | null = null
+
+  const setStageState = (playing: boolean) => {
+    root.dataset.stageStarted = hasEnteredView ? "true" : "false"
+    root.dataset.stagePlaying = playing ? "true" : "false"
+  }
+
+  const stopRaf = () => {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId)
+      rafId = null
+    }
+  }
 
   const setToggleVisual = (paused: boolean) => {
     if (!toggleBtn) return
@@ -289,11 +304,13 @@ function mountStage(root: HTMLElement): () => void {
 
   const setActive = (id: string, progress = 0) => {
     activeId = id
+    const clamped = Math.min(1, Math.max(0, progress))
     for (const ch of chapters) {
       const isCurrent = ch.id === id
       ch.tab.setAttribute("aria-selected", String(isCurrent))
       ch.tab.dataset.active = isCurrent ? "true" : "false"
-      ch.tab.style.setProperty("--cloak-tab-progress", isCurrent ? `${Math.round(progress * 100)}%` : "0%")
+      ch.tab.style.setProperty("--cloak-tab-progress", isCurrent ? `${Math.round(clamped * 100)}%` : "0%")
+      ch.tab.style.setProperty("--cloak-tab-scale", isCurrent ? clamped.toFixed(4) : "0")
       if (ch.card) {
         ch.card.dataset.active = isCurrent ? "true" : "false"
       }
@@ -301,7 +318,7 @@ function mountStage(root: HTMLElement): () => void {
   }
 
   const syncFromVideo = () => {
-    if (video.hidden) return
+    if (video.hidden || !hasEnteredView) return
     const t = video.currentTime
     const current =
       chapters.find((ch) => t >= ch.start && t < ch.finish) ?? chapters[chapters.length - 1]
@@ -310,10 +327,46 @@ function mountStage(root: HTMLElement): () => void {
     setActive(current.id, pct)
   }
 
+  const startRaf = () => {
+    if (rafId !== null || reducedMotion || video.paused || video.hidden || !inView) return
+    const tick = () => {
+      rafId = null
+      if (video.paused || video.hidden || !inView || document.hidden) return
+      syncFromVideo()
+      rafId = requestAnimationFrame(tick)
+    }
+    rafId = requestAnimationFrame(tick)
+  }
+
+  const playActiveChapter = (resetToStart: boolean) => {
+    if (reducedMotion || userPaused) return
+    const targetChapter = resetToStart
+      ? chapters[0]
+      : (chapters.find((ch) => ch.id === activeId) ?? chapters[0])
+    showStillFor(targetChapter, false)
+    if (resetToStart) {
+      try {
+        video.currentTime = chapters[0].start
+      } catch {
+        // Metadata may not be loaded yet; loadedmetadata enforces start offset.
+      }
+      setActive(chapters[0].id, 0)
+    }
+    void video.play().catch(() => {
+      userPaused = true
+      setToggleVisual(true)
+      setStageState(false)
+      showStillFor(targetChapter, true)
+    })
+  }
+
   const jumpTo = (chapter: Chapter) => {
+    hasEnteredView = true
     setActive(chapter.id, userPaused ? 1 : 0)
     if (reducedMotion || userPaused) {
       video.pause()
+      stopRaf()
+      setStageState(false)
       showStillFor(chapter, true)
       try {
         video.currentTime = chapter.start + 0.05
@@ -334,11 +387,14 @@ function mountStage(root: HTMLElement): () => void {
   }
 
   const onToggle = () => {
+    hasEnteredView = true
     userPaused = !userPaused
     setToggleVisual(userPaused)
     const current = chapters.find((ch) => ch.id === activeId) ?? chapters[0]
     if (userPaused) {
       video.pause()
+      stopRaf()
+      setStageState(false)
       if (reducedMotion) showStillFor(current, true)
     } else {
       showStillFor(current, false)
@@ -352,6 +408,7 @@ function mountStage(root: HTMLElement): () => void {
       void video.play().catch(() => {
         userPaused = true
         setToggleVisual(true)
+        setStageState(false)
         showStillFor(current, true)
       })
     }
@@ -376,11 +433,29 @@ function mountStage(root: HTMLElement): () => void {
   video.addEventListener("timeupdate", syncFromVideo)
   listeners.push(() => video.removeEventListener("timeupdate", syncFromVideo))
 
+  const onLoadedMetadata = () => {
+    if (!hasEnteredView && !reducedMotion) {
+      video.pause()
+      try {
+        video.currentTime = chapters[0].start
+      } catch {
+        // Ignore seek errors before ready.
+      }
+      setActive(chapters[0].id, 0)
+    }
+  }
+  video.addEventListener("loadedmetadata", onLoadedMetadata)
+  listeners.push(() => video.removeEventListener("loadedmetadata", onLoadedMetadata))
+
   const onPlay = () => {
     if (!userPaused) setToggleVisual(false)
+    setStageState(true)
+    startRaf()
   }
   const onPause = () => {
-    setToggleVisual(true)
+    stopRaf()
+    setStageState(false)
+    if (userPaused) setToggleVisual(true)
   }
   video.addEventListener("play", onPlay)
   video.addEventListener("pause", onPause)
@@ -389,22 +464,74 @@ function mountStage(root: HTMLElement): () => void {
     video.removeEventListener("pause", onPause)
   })
 
+  const onVisibilityChange = () => {
+    if (reducedMotion) return
+    if (document.hidden) {
+      video.pause()
+    } else if (inView && hasEnteredView && !userPaused) {
+      playActiveChapter(false)
+    }
+  }
+  document.addEventListener("visibilitychange", onVisibilityChange)
+  listeners.push(() => document.removeEventListener("visibilitychange", onVisibilityChange))
+
+  let observer: IntersectionObserver | null = null
+
   if (reducedMotion) {
     video.pause()
     setToggleVisual(true)
     showStillFor(chapters[0], true)
     setActive(chapters[0].id, 1)
+    setStageState(false)
   } else {
+    video.pause()
+    try {
+      video.currentTime = chapters[0].start
+    } catch {
+      // Metadata not yet loaded; loadedmetadata enforces start offset.
+    }
     setToggleVisual(false)
     showStillFor(chapters[0], false)
-    void video.play().catch(() => {
-      userPaused = true
-      setToggleVisual(true)
-      showStillFor(chapters[0], true)
-    })
+    setActive(chapters[0].id, 0)
+    setStageState(false)
+
+    if (typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1]
+          if (!entry) return
+          const rect = entry.boundingClientRect
+          const entersView =
+            entry.isIntersecting &&
+            (entry.intersectionRatio >= 0.2 ||
+              (rect.top < window.innerHeight * 0.82 && rect.bottom > 80))
+
+          if (entersView) {
+            const firstStart = !hasEnteredView
+            inView = true
+            if (firstStart) hasEnteredView = true
+            if (!document.hidden && !userPaused) {
+              playActiveChapter(firstStart)
+            }
+          } else if (!entry.isIntersecting) {
+            inView = false
+            if (!video.paused) video.pause()
+          }
+        },
+        {threshold: [0, 0.2, 0.4]},
+      )
+      observer.observe(root)
+    } else {
+      inView = true
+      hasEnteredView = true
+      playActiveChapter(true)
+    }
   }
 
   const cleanup = () => {
+    observer?.disconnect()
+    observer = null
+    stopRaf()
     listeners.forEach((off) => off())
     video.pause()
     boundStages.delete(root)
@@ -416,6 +543,7 @@ function mountStage(root: HTMLElement): () => void {
 /**
  * Synchronizes the `/cloak` real-app tour video with the interactive
  * Local / Cloud / Work chapter tabs, area cards, play/pause toggle,
+ * viewport visibility gating (starts only when scrolled into view),
  * and `prefers-reduced-motion` static still fallback.
  */
 export const CloakStage: Hook = {
@@ -432,6 +560,374 @@ export function installCloakStage() {
   const run = () => {
     const el = document.getElementById("cloak-app-stage")
     if (el) mountStage(el)
+  }
+  run()
+  window.addEventListener("phx:page-loading-stop", run)
+}
+
+type CloakIntegrationsHook = Hook & {
+  el: HTMLElement
+  cleanup?: () => void
+}
+
+const boundIntegrations = new WeakMap<HTMLElement, () => void>()
+
+function mountIntegrations(root: HTMLElement): () => void {
+  const existing = boundIntegrations.get(root)
+  if (existing) return existing
+
+  const groupBtns = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-ig-group]"))
+  const tagBtns = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-ig-tag]"))
+  const clearBtn = root.querySelector<HTMLButtonElement>("[data-ig-clear]")
+  const resetEmptyBtn = root.querySelector<HTMLButtonElement>("[data-ig-reset]")
+  const countEl = root.querySelector<HTMLElement>("[data-ig-count]")
+  const emptyEl = root.querySelector<HTMLElement>("[data-ig-empty]")
+  const gridEl = root.querySelector<HTMLElement>("[data-ig-grid]")
+  const cards = Array.from(root.querySelectorAll<HTMLElement>("[data-ig-card]"))
+
+  if (cards.length === 0) return () => {}
+
+  let activeGroup = "all"
+  const activeTags = new Set<string>()
+  const totalCount = cards.length
+
+  const applyFilter = () => {
+    let shown = 0
+
+    for (const btn of groupBtns) {
+      const group = btn.dataset.igGroup ?? "all"
+      const isActive = group === activeGroup
+      btn.dataset.active = isActive ? "true" : "false"
+      btn.setAttribute("aria-pressed", String(isActive))
+    }
+
+    for (const btn of tagBtns) {
+      const tag = btn.dataset.igTag ?? ""
+      const isActive = activeTags.has(tag)
+      btn.dataset.active = isActive ? "true" : "false"
+      btn.setAttribute("aria-pressed", String(isActive))
+    }
+
+    const hasTagFilter = activeTags.size > 0
+    const isFiltered = activeGroup !== "all" || hasTagFilter
+
+    if (clearBtn) clearBtn.hidden = !isFiltered
+
+    for (const card of cards) {
+      const cardGroup = card.dataset.igCardGroup ?? ""
+      const cardTags = (card.dataset.igCardTags ?? "").split(",").filter(Boolean)
+      const groupMatch = activeGroup === "all" || cardGroup === activeGroup
+      const tagMatch =
+        !hasTagFilter || Array.from(activeTags).every((tag) => cardTags.includes(tag))
+      const visible = groupMatch && tagMatch
+      card.hidden = !visible
+
+      if (visible) {
+        shown += 1
+        card.querySelectorAll<HTMLElement>("[data-ig-pip]").forEach((pip) => {
+          const pipTag = pip.dataset.igPip ?? ""
+          pip.dataset.dim = hasTagFilter && !activeTags.has(pipTag) ? "true" : "false"
+        })
+      }
+    }
+
+    if (countEl) {
+      countEl.textContent = isFiltered ? `${shown} of ${totalCount}` : String(totalCount)
+    }
+    if (emptyEl) emptyEl.hidden = shown > 0
+    if (gridEl) gridEl.hidden = shown === 0
+  }
+
+  const cleanups: Array<() => void> = []
+  const listen = (el: HTMLElement, handler: () => void) => {
+    el.addEventListener("click", handler)
+    cleanups.push(() => el.removeEventListener("click", handler))
+  }
+
+  for (const btn of groupBtns) {
+    listen(btn, () => {
+      activeGroup = btn.dataset.igGroup ?? "all"
+      applyFilter()
+    })
+  }
+
+  for (const btn of tagBtns) {
+    listen(btn, () => {
+      const tag = btn.dataset.igTag ?? ""
+      if (!tag) return
+      if (activeTags.has(tag)) activeTags.delete(tag)
+      else activeTags.add(tag)
+      applyFilter()
+    })
+  }
+
+  const resetAll = () => {
+    activeGroup = "all"
+    activeTags.clear()
+    applyFilter()
+  }
+
+  if (clearBtn) listen(clearBtn, resetAll)
+  if (resetEmptyBtn) listen(resetEmptyBtn, resetAll)
+
+  applyFilter()
+
+  const cleanup = () => {
+    cleanups.forEach((off) => off())
+    boundIntegrations.delete(root)
+  }
+  boundIntegrations.set(root, cleanup)
+  return cleanup
+}
+
+/**
+ * Interactive category + privacy-property filter for the `/cloak`
+ * all-integrations gallery (`#cloak-integrations`).
+ */
+export const CloakIntegrations: Hook = {
+  mounted(this: CloakIntegrationsHook) {
+    this.cleanup = mountIntegrations(this.el)
+  },
+
+  destroyed(this: CloakIntegrationsHook) {
+    this.cleanup?.()
+  },
+}
+
+export function installCloakIntegrations() {
+  const run = () => {
+    const el = document.getElementById("cloak-integrations")
+    if (el) mountIntegrations(el)
+  }
+  run()
+  window.addEventListener("phx:page-loading-stop", run)
+}
+
+interface HubReleaseTarget {
+  id: OsKey
+  name: string
+  short: string
+  channel: string
+  version: string
+  tag: string
+  min_os: string
+  package_label: string
+  signing: string
+  primary_label: string
+  primary_href: string
+  primary_external: boolean
+  icon: string
+}
+
+interface LinuxArchConfig {
+  id: "x64" | "arm64"
+  primary_label: string
+  primary_href: string
+  primary_size: string
+}
+
+type CloakDownloadHubHook = Hook & {
+  el: HTMLElement
+  selectedOs?: OsKey
+  selectedLinuxArch?: "x64" | "arm64"
+  cleanup?: () => void
+}
+
+const boundDownloadHubs = new WeakMap<
+  HTMLElement,
+  {cleanup: () => void; getState: () => {os: OsKey; linuxArch: "x64" | "arm64"}}
+>()
+
+function mountDownloadHub(
+  root: HTMLElement,
+  initialOs?: OsKey,
+  initialLinuxArch?: "x64" | "arm64",
+): {cleanup: () => void; getState: () => {os: OsKey; linuxArch: "x64" | "arm64"}} {
+  const existing = boundDownloadHubs.get(root)
+  if (existing) return existing
+
+  const raw = root.dataset.hubReleases
+  if (!raw) {
+    return {cleanup: () => {}, getState: () => ({os: "mac", linuxArch: "x64"})}
+  }
+
+  let releases: Record<string, HubReleaseTarget>
+  try {
+    releases = JSON.parse(raw) as Record<string, HubReleaseTarget>
+  } catch {
+    return {cleanup: () => {}, getState: () => ({os: "mac", linuxArch: "x64"})}
+  }
+
+  let selectedOs: OsKey =
+    initialOs ?? (isOsKey(root.dataset.hubOs) ? root.dataset.hubOs : detectBrowserOs())
+  if (!releases[selectedOs]) selectedOs = "mac"
+
+  let selectedLinuxArch: "x64" | "arm64" = initialLinuxArch ?? "x64"
+
+  const ctaEl = root.querySelector<HTMLAnchorElement>("[data-hub-cta]")
+  const ctaLabelEl = root.querySelector<HTMLElement>("[data-hub-cta-label]")
+  const osBtns = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-hub-os-btn]"))
+  const metaOsEl = root.querySelector<HTMLElement>("[data-hub-meta-os]")
+  const metaChannelEl = root.querySelector<HTMLElement>("[data-hub-meta-channel]")
+  const metaVersionEl = root.querySelector<HTMLElement>("[data-hub-meta-version]")
+  const metaReqsEl = root.querySelector<HTMLElement>("[data-hub-meta-reqs]")
+  const metaPkgEl = root.querySelector<HTMLElement>("[data-hub-meta-pkg]")
+  const metaSigningEl = root.querySelector<HTMLElement>("[data-hub-meta-signing]")
+  const platformCards = Array.from(root.querySelectorAll<HTMLElement>("[data-platform-card]"))
+
+  const applyOs = (os: OsKey) => {
+    const target = releases[os] ?? releases.mac
+    if (!target) return
+    selectedOs = target.id
+    root.dataset.hubOs = selectedOs
+
+    if (ctaEl && ctaLabelEl) {
+      ctaEl.href = target.primary_href
+      if (target.primary_external) {
+        ctaEl.rel = "noopener noreferrer"
+        ctaEl.target = target.id === "ios" ? "_blank" : ""
+        if (!ctaEl.target) ctaEl.removeAttribute("target")
+      } else {
+        ctaEl.removeAttribute("rel")
+        ctaEl.removeAttribute("target")
+      }
+      ctaLabelEl.textContent = target.primary_label
+      ctaEl.querySelectorAll<HTMLElement>("[data-hub-cta-icon]").forEach((iconEl) => {
+        iconEl.hidden = iconEl.dataset.hubCtaIcon !== target.icon
+      })
+    }
+
+    if (metaOsEl) metaOsEl.textContent = target.name
+    if (metaChannelEl) metaChannelEl.textContent = target.channel
+    if (metaVersionEl) metaVersionEl.textContent = target.version
+    if (metaReqsEl) metaReqsEl.textContent = target.min_os
+    if (metaPkgEl) metaPkgEl.textContent = target.package_label
+    if (metaSigningEl) metaSigningEl.textContent = target.signing
+
+    for (const btn of osBtns) {
+      const isCurrent = btn.dataset.hubOsBtn === selectedOs
+      btn.setAttribute("aria-pressed", String(isCurrent))
+      btn.dataset.active = isCurrent ? "true" : "false"
+    }
+
+    for (const card of platformCards) {
+      card.dataset.recommended = card.dataset.platformCard === selectedOs ? "true" : "false"
+    }
+  }
+
+  const linuxArchBtns = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-linux-arch-btn]"))
+  const linuxPrimaryBtn = root.querySelector<HTMLAnchorElement>("#cloak-hub-download-linux")
+  const linuxPrimaryLabel = root.querySelector<HTMLElement>("[data-linux-primary-label]")
+  const linuxPkgMeta = root.querySelector<HTMLElement>("[data-linux-pkg-meta]")
+  const linuxLinkGroups = Array.from(root.querySelectorAll<HTMLElement>("[data-linux-links]"))
+  const rawLinuxArches = root.dataset.linuxArches
+  let linuxArches: Record<string, LinuxArchConfig> = {}
+  if (rawLinuxArches) {
+    try {
+      linuxArches = JSON.parse(rawLinuxArches) as Record<string, LinuxArchConfig>
+    } catch {
+      linuxArches = {}
+    }
+  }
+
+  const applyLinuxArch = (arch: "x64" | "arm64") => {
+    const cfg = linuxArches[arch] ?? linuxArches.x64
+    if (!cfg) return
+    selectedLinuxArch = cfg.id
+
+    if (linuxPrimaryBtn) {
+      linuxPrimaryBtn.href = cfg.primary_href
+    }
+    if (linuxPrimaryLabel) {
+      linuxPrimaryLabel.textContent = cfg.primary_label
+    }
+    if (linuxPkgMeta) {
+      linuxPkgMeta.textContent = `${cfg.primary_size} .deb (${cfg.id === "arm64" ? "ARM64" : "x64"})`
+    }
+
+    for (const btn of linuxArchBtns) {
+      const isCurrent = btn.dataset.linuxArchBtn === selectedLinuxArch
+      btn.setAttribute("aria-pressed", String(isCurrent))
+      btn.dataset.active = isCurrent ? "true" : "false"
+    }
+
+    for (const group of linuxLinkGroups) {
+      group.hidden = group.dataset.linuxLinks !== selectedLinuxArch
+    }
+  }
+
+  const cleanups: Array<() => void> = []
+  const listen = (el: HTMLElement, handler: () => void) => {
+    el.addEventListener("click", handler)
+    cleanups.push(() => el.removeEventListener("click", handler))
+  }
+
+  for (const btn of osBtns) {
+    const os = btn.dataset.hubOsBtn
+    if (!isOsKey(os)) continue
+    listen(btn, () => applyOs(os))
+  }
+
+  for (const btn of linuxArchBtns) {
+    const arch = btn.dataset.linuxArchBtn
+    if (arch !== "x64" && arch !== "arm64") continue
+    listen(btn, () => applyLinuxArch(arch))
+  }
+
+  applyOs(selectedOs)
+  applyLinuxArch(selectedLinuxArch)
+
+  const binding = {
+    getState: () => ({os: selectedOs, linuxArch: selectedLinuxArch}),
+    cleanup: () => {
+      cleanups.forEach((off) => off())
+      boundDownloadHubs.delete(root)
+    },
+  }
+  boundDownloadHubs.set(root, binding)
+  return binding
+}
+
+/**
+ * Progressive OS detection, hero release preview switcher, and explicit
+ * Linux x64 / ARM64 architecture toggle for `/cloak/download`.
+ */
+export const CloakDownloadHub: Hook = {
+  mounted(this: CloakDownloadHubHook) {
+    const binding = mountDownloadHub(this.el)
+    const state = binding.getState()
+    this.selectedOs = state.os
+    this.selectedLinuxArch = state.linuxArch
+    this.cleanup = () => {
+      const next = binding.getState()
+      this.selectedOs = next.os
+      this.selectedLinuxArch = next.linuxArch
+      binding.cleanup()
+    }
+  },
+  updated(this: CloakDownloadHubHook) {
+    this.cleanup?.()
+    const binding = mountDownloadHub(this.el, this.selectedOs, this.selectedLinuxArch)
+    const state = binding.getState()
+    this.selectedOs = state.os
+    this.selectedLinuxArch = state.linuxArch
+    this.cleanup = () => {
+      const next = binding.getState()
+      this.selectedOs = next.os
+      this.selectedLinuxArch = next.linuxArch
+      binding.cleanup()
+    }
+  },
+  destroyed(this: CloakDownloadHubHook) {
+    this.cleanup?.()
+    this.cleanup = undefined
+  },
+}
+
+export function installCloakDownloadHub() {
+  const run = () => {
+    const el = document.getElementById("cloak-download-hub")
+    if (el) mountDownloadHub(el)
   }
   run()
   window.addEventListener("phx:page-loading-stop", run)

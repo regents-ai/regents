@@ -33,8 +33,12 @@ import {
 } from "./image_fallbacks"
 import {InfiniteScroll} from "./hooks/infinite_scroll"
 import {
+  CloakDownloadHub,
+  CloakIntegrations,
   CloakOsDownload,
   CloakStage,
+  installCloakDownloadHub,
+  installCloakIntegrations,
   installCloakOsDownload,
   installCloakStage,
 } from "./hooks/cloak_stage"
@@ -246,6 +250,8 @@ const hooks = {
   WorkspaceSearch,
   AgentVersions,
   CopyCommand,
+  CloakDownloadHub,
+  CloakIntegrations,
   CloakOsDownload,
   CloakStage,
   CopyCommandPage,
@@ -385,6 +391,8 @@ if (isErrorPage || isStaticSharePage) {
   installLiteratureChart()
   installStatusBoard()
   installCloakOsDownload()
+  installCloakDownloadHub()
+  installCloakIntegrations()
   installCloakStage()
   installTabNotifications()
   installShellPanels()

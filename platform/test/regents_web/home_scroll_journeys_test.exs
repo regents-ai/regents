@@ -188,11 +188,58 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
 
     {hero_end_pos, _} = :binary.match(html, "</header>")
     {journey_pos, _} = :binary.match(html, ~s(id="cloak-journey"))
+    {integrations_pos, _} = :binary.match(html, ~s(id="cloak-integrations"))
     {stage_pos, _} = :binary.match(html, ~s(class="cloak-stage"))
     {modes_pos, _} = :binary.match(html, ~s(id="modes"))
     assert hero_end_pos < journey_pos
-    assert journey_pos < stage_pos
+    assert journey_pos < integrations_pos
+    assert integrations_pos < stage_pos
     assert stage_pos < modes_pos
+
+    integrations = Floki.find(doc, "section#cloak-integrations")
+    assert Floki.attribute(integrations, "phx-hook") == ["CloakIntegrations"]
+
+    integration_cards = Floki.find(integrations, "a[data-ig-card]")
+    assert length(integration_cards) == length(Cloak.integrations_gallery())
+
+    integration_names =
+      integration_cards
+      |> Floki.find(".cloak-gallery__card-name")
+      |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
+
+    for expected <- [
+          "Thinking Machines",
+          "Qwen",
+          "Apple MLX",
+          "llama.cpp",
+          "Ollama",
+          "LM Studio",
+          "Anon Inference",
+          "NEAR AI",
+          "Venice",
+          "Chutes",
+          "Orbio",
+          "OpenGradient",
+          "Boundless",
+          "Surplus",
+          "Engy",
+          "OpenRouter",
+          "Prime",
+          "DeepInfra",
+          "AkashML",
+          "Darkbloom",
+          "Taskmarket",
+          "Antseed",
+          "RAILGUN",
+          "Privacy Pools v2",
+          "Zcash",
+          "The Tor Project"
+        ] do
+      assert expected in integration_names, "missing integration #{expected} in #cloak-integrations"
+    end
+
+    # Stage video must not autoplay off-screen; CloakStage starts it when scrolled into view.
+    assert Floki.attribute(Floki.find(doc, "#cloak-stage-video"), "autoplay") == []
 
     cloak = Floki.find(doc, "section#cloak-journey")
     assert Floki.attribute(cloak, "phx-hook") == ["CloakJourney"]

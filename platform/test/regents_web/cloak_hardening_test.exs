@@ -148,30 +148,60 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, android.tag)
       assert String.contains?(hub_md, android.apk_url)
       assert String.contains?(hub_md, android.apk_sha256)
-      assert String.contains?(hub_md, "iPhone 13+, 16 GB+ Memory Recommended")
+
+      ios = Cloak.ios_beta_release()
+      assert ios.testflight_url == "https://testflight.apple.com/join/3m3VVGjF"
+      assert String.contains?(hub_md, ios.testflight_url)
+      assert String.contains?(hub_md, "8 GB+ RAM")
+      assert String.contains?(hub_md, "13 GB free storage")
+      assert String.contains?(hub_md, "Windows 11")
+      refute String.contains?(hub_md, "26 MB")
+      refute String.contains?(cloak_md, "26 MB")
+      refute String.contains?(install_md, "26 MB")
+      assert String.contains?(install_md, "~95 MB")
+
+      releases = Cloak.platform_releases(rel)
+      assert Map.keys(releases) |> Enum.sort() == ~w(android ios linux mac windows)
+      assert Enum.all?(releases, fn {_k, r} -> r.channel == "Beta" end)
 
       hub_html = render_component(&CloakLive.download_hub/1, checksums: rel)
       assert hub_html =~ "Download Cloak"
+      assert hub_html =~ "cloak-hub-hero-cta"
+      assert hub_html =~ "Free, open-source app (MIT). Optional cloud services charge for usage."
+      assert hub_html =~ "What to expect on first run"
+      assert hub_html =~ "Use offline Local AI"
+      assert hub_html =~ "Connect an existing AI tool"
       assert hub_html =~ "macOS"
       assert hub_html =~ "Windows"
+      assert hub_html =~ "Windows 11"
       assert hub_html =~ win.exe_url
       assert hub_html =~ win.msi_url
       assert hub_html =~ win.release_url
       assert hub_html =~ "Linux"
+      assert hub_html =~ "cloak-hub-linux-arch-x64"
+      assert hub_html =~ "cloak-hub-linux-arch-arm64"
       assert hub_html =~ lin.deb_x64_url
       assert hub_html =~ lin.rpm_x64_url
       assert hub_html =~ lin.appimage_x64_url
+      assert hub_html =~ lin.rpm_arm64_url
+      assert hub_html =~ "AppImage is x64 only"
       assert hub_html =~ lin.release_url
       assert hub_html =~ "iPhone &amp; iPad"
-      assert hub_html =~ "iPhone 13+, 16 GB+ Memory Recommended"
+      assert hub_html =~ ios.testflight_url
+      assert hub_html =~ "Join TestFlight"
+      assert hub_html =~ "8 GB+ RAM"
+      assert hub_html =~ "13 GB free storage"
+      refute hub_html =~ "iPhone 13+, 16 GB+ Memory Recommended"
       refute hub_html =~ "Regents iOS · LAN &amp; QR companion"
       assert hub_html =~ "Android"
       assert hub_html =~ android.apk_url
       assert hub_html =~ android.release_url
       refute hub_html =~ "In development"
       assert hub_html =~ "Homebrew"
-      assert hub_html =~ "Verify &amp; Proofs"
-      assert hub_html =~ "23 formal models"
+      assert hub_html =~ "Did I obtain the intended release?"
+      assert hub_html =~ "What happens to my requests?"
+      assert hub_html =~ "What protection applies to my existing tools?"
+      assert hub_html =~ "43 TLA+ formal models"
       assert hub_html =~ "/cloak/download/mac"
       assert hub_html =~ "/cloak/install#verify"
       refute hub_html =~ "/releases/latest/"
@@ -179,6 +209,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       qr_html = render_component(&CloakLive.download_hub/1, checksums: rel, modal: :qr)
       assert qr_html =~ "cloak-hub-qr-modal"
       assert qr_html =~ "Scan with iPhone"
+      assert qr_html =~ "testflight.apple.com/join/3m3VVGjF"
       assert qr_html =~ ~s(viewBox="0 0 37 37")
 
       updates_html =
@@ -645,12 +676,12 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert md_conn.resp_body =~ "Mac 0.7.2 Beta (451)"
     end
 
-    test "fallback Cloak release pin matches 0.10.4-710 and /server.json links GitHub repository" do
+    test "fallback Cloak release pin matches 0.10.5-722 and /server.json links GitHub repository" do
       rel = Cloak.release_checksums()
-      assert rel.tag == "0.10.4-710"
+      assert rel.tag == "0.10.5-722"
 
       assert rel.dmg_sha256 ==
-               "72201000b729a50960c2f4734baed0f4ef54047947d6d05589ce199a1a4217b9"
+               "cc773f4b5f9d5e9d5dc3eb344de8a7895a8d6df188ec07714c18b40434c9f5f0"
 
       conn =
         conn(:get, "/server.json")
@@ -671,11 +702,11 @@ defmodule RegentsWeb.CloakHardeningTest do
         {"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)", nil, "Download for Mac",
          "/cloak/download/mac", "Apple silicon · macOS 26+"},
         {"Mozilla/5.0 (Windows NT 10.0; Win64; x64)", ~s("Windows"), "Download for Windows",
-         Cloak.windows_beta_release().exe_url, "Windows 10/11 · x64"},
+         Cloak.windows_beta_release().exe_url, "Windows 11 · x64"},
         {"Mozilla/5.0 (X11; Linux x86_64)", ~s("Linux"), "Download for Linux", "/cloak/download",
          "Ubuntu, Debian, Fedora, Arch · x64 &amp; ARM64"},
         {"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", nil, "Download for iPhone",
-         "/ios", "iOS 2.0.0 Public TestFlight · iPhone 13+"},
+         "/ios", "iOS 2.0.0 (Build 24) Public TestFlight · iOS 18+"},
         {"Mozilla/5.0 (Linux; Android 15; Pixel 9)", ~s("Android"), "Download for Android",
          Cloak.android_beta_release().apk_url, "ARM64 APK"}
       ]
