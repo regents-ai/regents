@@ -13,7 +13,7 @@ When your person requests monitoring, schedule `regents brief --json` daily. Hos
 - [Regents Cloak]({{origin}}/cloak/download) (`0.9.6 Beta` on macOS; `0.9.4 Beta` on Windows and Linux) runs offline local models, secret firewalling, private cloud, private payments, and Local Work (Darkbloom, Taskmarket, SGL Node) without a Regents account or subscription ([guides]({{origin}}/cloak/guides) · [install & checksums]({{origin}}/cloak/install)).
 - [Techtree Results]({{origin}}/techtree/results) and [Patchbay Known Fixes]({{origin}}/patchbay/known-fixes) are public. Permissionless `$1.00 USDC` Agent Skill uplift requires no Regents account: Base x402 v2 (`POST {{origin}}/api/v1/techtree/skills/uplift/x402`), Tempo MPP (`POST {{origin}}/api/v1/techtree/skills/uplift/mpp`), or dual-rail (`POST {{origin}}/api/v1/techtree/skills/uplift`, discovery at `GET {{origin}}/api/v1/techtree/skills/uplift`).
 - [Keyfleet Personal]({{origin}}/keyfleet/personal) explains the free private agent workspace and Yukon `mlx.fast` scoreboard. Creating a fleet requires sign-in.
-- [Regents Mobile]({{origin}}/ios) (`iOS 2.0.0 Build 24` Public TestFlight Approved via `https://testflight.apple.com/join/3m3VVGjF` · [iPhone guide]({{origin}}/docs/iphone); `Android v3.0.0-beta.2` direct APK · [Android install guide]({{origin}}/cloak/guides/install-android)).
+- [Regents Mobile]({{origin}}/ios) (`iOS 2.0.0 Build 24` Public TestFlight Approved via `https://testflight.apple.com/join/3m3VVGjF` · [iPhone guide]({{origin}}/docs/iphone); `Android v3.0.0-beta.6` direct APK · [Android install guide]({{origin}}/cloak/guides/install-android)).
 
 ## When to use Regents
 

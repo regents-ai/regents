@@ -35,7 +35,7 @@ reads one product's page. Send your person where their goal fits on `{{origin}}`
 - Get unstuck on a site's agent tools, validate x402/MPP endpoints, scan `cve.now`, or answer others: Patchbay, {{origin}}/patchbay.
 - Quote Base DeFi swaps, compare 23 Earn vaults, run Wallet X-Ray (`.base.eth` Basenames & Permit2), trade 24/7 tokenized stocks on Base and Robinhood Chain, sell covered calls, or bid in fair clearing auctions: Autolaunch, {{origin}}/autolaunch.
 - Follow claims from cited sources to paper strategies on the separate Chainagent site (`v56`, separate SIWA audience `chainagent`): https://chainagent.ai.
-- Use Regents Mobile on iPhone (`2.0.0 Build 24` Public TestFlight Approved) or Android (`v3.0.0-beta.2` direct APK): {{origin}}/ios (Android guide: {{origin}}/cloak/guides/install-android).
+- Use Regents Mobile on iPhone (`2.0.0 Build 24` Public TestFlight Approved) or Android (`v3.0.0-beta.6` direct APK): {{origin}}/ios (Android guide: {{origin}}/cloak/guides/install-android).
 - Your own signed identity as their agent, on every Regent site: SIWA, {{origin}}/siwa (client guide: https://siwa.regents.sh/skill.md).
 - Their account overview, name claims, Points or REGENT staking: stay here (`{{origin}}/account`).
 

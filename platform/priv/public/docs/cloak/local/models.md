@@ -20,7 +20,7 @@ New installations open directly with **Best Local Models** onboarding—measurin
 | **Windows / Linux 8 GB GPU** | **Qwen 3.5 9B Unsloth Dynamic GGUF** | `llama.cpp` (CUDA / ROCm / Vulkan) | Stays resident in 8 GB VRAM with context headroom |
 | **Windows / Linux 12–16 GB GPU** | **Inkling 2 Mini Ora 2.6bpw** (Vision GGUF + `mmproj`) + **UD-Q3_K_XL** | `llama.cpp` + `libmtmd` | Vision Q&A and stronger multi-step tool reasoning |
 | **Windows / Linux 24–32+ GB GPU** | **Inkling 2 Mini Native NVFP4**, **Qwen4-35B-A3B**, **Cyber IQ4 / Q6_K** | `llama.cpp` (CUDA / ROCm / Vulkan) | Near-full-precision local coding & security analysis on RTX 3090/4090/5090 |
-| **iOS (8–16 GB)** / **Android (6–12+ GB)** | iOS: **Inkling 2 Mini Metal** (`13 GB` free) · Android: **Gemma 3 4B LiteRT-LM Q4** / **Qwen 2.5 1.5B Q8** | iOS MLX / Android LiteRT-LM | True airplane-mode mobile chat without pairing |
+| **iOS (8–16 GB)** / **Android (6–12+ GB)** | iOS: **Inkling 2 Mini Metal** (`13 GB` free) · Android: **Gemma 4 E2B LiteRT-LM** / **Qwen 2.5 1.5B Q8** | iOS MLX / Android LiteRT-LM | True airplane-mode mobile chat without pairing |
 
 > **Catalog Refresh & Update Spinners:** Click **Refresh List** or **Check Updates** in **Local → Models** to fetch updated recommended-matrix digests with inline spinner feedback and **NEW** badges (such as **Qwen4-35B-A3B**) when new builds ship—while never altering your already-installed working model without your confirmation. Under **`Local only`** or **`Strict Offline Session`**, online Hugging Face lookups are paused cleanly.
 

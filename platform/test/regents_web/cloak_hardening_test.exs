@@ -143,7 +143,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, lin.rpm_arm64_url)
 
       android = Cloak.android_beta_release()
-      assert android.tag == "v3.0.0-beta.2"
+      assert android.tag == "v3.0.0-beta.6"
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, android.apk_sha256)
       assert String.contains?(hub_md, android.tag)
       assert String.contains?(hub_md, android.apk_url)

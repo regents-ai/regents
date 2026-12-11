@@ -277,7 +277,7 @@ defmodule RegentsWeb.IosPageTest do
 
       assert software != nil
       assert software["name"] == "Regents Mobile"
-      assert software["operatingSystem"] == "iOS 18.0 or later, Android 9.0 or later"
+      assert software["operatingSystem"] == "iOS 18.0 or later, Android 11 or later"
       assert software["softwareVersion"] == Ios.latest_release().version
       assert software["offers"]["price"] == "0"
       assert software["url"] =~ "/mobile"

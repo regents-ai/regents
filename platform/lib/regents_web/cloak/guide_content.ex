@@ -384,7 +384,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
       quick_facts: [
         {"Current build", android.tag},
         {"Package", "arm64-v8a APK (~37 MB)"},
-        {"Android OS", "Android 9+ (API 28+)"},
+        {"Android OS", "Android 11+ (API 30+)"},
         {"Local AI RAM", "7.5 GB+ recommended"},
         {"Firebase", "Zero Firebase SDKs"}
       ],
@@ -399,7 +399,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
              [
                [
                  "**Android version**",
-                 "Android 9 (API 28)",
+                 "Android 11 (API 30)",
                  "Android 13–16 unlocks Quick Settings 1-tap pinning and Live Updates progress chips"
                ],
                [
