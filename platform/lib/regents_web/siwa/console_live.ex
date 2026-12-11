@@ -635,7 +635,19 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   defp read(:more_agents, %{next: next, names: names} = ctx) do
     ctx
-    |> call(&with({:ok, page} <- SiwaControl.list_agents(&1, next), do: agents(page, names)))
+    |> call(fn token ->
+      fresh_names =
+        case SiwaControl.list_sites(token) do
+          {:ok, %{"sites" => sites}} when is_list(sites) ->
+            Map.merge(names, Map.new(sites, &{&1["id"], &1["name"]}))
+
+          _ ->
+            names
+        end
+
+      with {:ok, page} <- SiwaControl.list_agents(token, next),
+           do: agents(page, fresh_names)
+    end)
     |> shown()
   end
 
@@ -651,14 +663,30 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     |> call(fn token ->
       with {:ok, site} <- SiwaControl.get_site(token, id),
            {:ok, %{"keys" => keys}} <- SiwaControl.list_site_keys(token, id) do
+        {blocked, blocked_err} = fetch_blocked_agents(token, id)
+        {events, events_err} = fetch_site_events(token, id)
+        {site_agents, agents_err} = fetch_site_agents(token, id)
+        {stats, stats_err} = fetch_site_stats(token, id, 30)
+
+        section_errors =
+          %{
+            blocked: blocked_err,
+            events: events_err,
+            site_agents: agents_err,
+            stats: stats_err
+          }
+          |> Enum.reject(fn {_k, v} -> is_nil(v) end)
+          |> Map.new()
+
         {:ok,
          %{
            site: site,
            keys: keys,
-           blocked: fetch_blocked_agents(token, id),
-           events: fetch_site_events(token, id),
-           site_agents: fetch_site_agents(token, id),
-           stats: fetch_site_stats(token, id, 30)
+           blocked: blocked,
+           events: events,
+           site_agents: site_agents,
+           stats: stats,
+           section_errors: section_errors
          }}
       end
     end)
@@ -667,29 +695,41 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   defp fetch_blocked_agents(token, id) do
     case SiwaControl.list_blocked_agents(token, id) do
-      {:ok, %{"blockedAgents" => entries}} when is_list(entries) -> entries
-      _ -> []
+      {:ok, %{"blockedAgents" => entries}} when is_list(entries) ->
+        {entries, nil}
+
+      _ ->
+        {[], "Could not load blocked agents right now. Reload the page to try again."}
     end
   end
 
   defp fetch_site_events(token, id) do
     case SiwaControl.list_site_events(token, id, 25) do
-      {:ok, %{"events" => entries}} when is_list(entries) -> entries
-      _ -> []
+      {:ok, %{"events" => entries}} when is_list(entries) ->
+        {entries, nil}
+
+      _ ->
+        {[], "Could not load recent verification events right now. Press Refresh to try again."}
     end
   end
 
   defp fetch_site_agents(token, id) do
     case SiwaControl.list_site_agents(token, id, 50) do
-      {:ok, %{"agents" => entries}} when is_list(entries) -> entries
-      _ -> []
+      {:ok, %{"agents" => entries}} when is_list(entries) ->
+        {entries, nil}
+
+      _ ->
+        {[], "Could not load the site agent roster right now. Press Refresh to try again."}
     end
   end
 
   defp fetch_site_stats(token, id, days) do
     case SiwaControl.site_stats(token, id, days) do
-      {:ok, %{"series" => _} = stats} -> stats
-      _ -> nil
+      {:ok, %{"series" => _} = stats} ->
+        {stats, nil}
+
+      _ ->
+        {nil, "Could not load daily activity stats right now. Press 30 days or 90 days to retry."}
     end
   end
 
@@ -881,8 +921,20 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
          :more_agents
        ) do
     socket
-    |> assign(more_agents: %{read | value: nil}, next: page.next)
+    |> assign(more_agents: %{read | value: nil}, next: page.next, names: page.names)
     |> stream(:agents, rows)
+  end
+
+  defp landed(%{assigns: %{sites: %Read{value: sites}}} = socket, :sites) when is_list(sites) do
+    updated = Map.new(sites, &{&1["id"], &1["name"]})
+    update(socket, :names, &Map.merge(&1, updated))
+  end
+
+  defp landed(
+         %{assigns: %{site: %Read{value: %{site: %{"id" => id, "name" => name}}}}} = socket,
+         :site
+       ) do
+    update(socket, :names, &Map.put(&1, id, name))
   end
 
   # Invoices go the same way, the first page in place of any before; billing off
@@ -971,19 +1023,28 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     socket
     |> assign(adding: false, practice: false)
     |> update(:drafts, &Map.delete(&1, "site"))
+    |> update(:names, &Map.put(&1, site["id"], site["name"]))
     |> push_patch(to: ~p"/siwa/sites/#{site["id"]}")
   end
 
   defp done(socket, {:update_site, id, _params}, site) do
     socket
     |> update(:drafts, &Map.delete(&1, "details"))
-    |> put_site(id, &%{&1 | site: site})
+    |> update(:names, &if(is_binary(site["name"]), do: Map.put(&1, id, site["name"]), else: &1))
+    |> put_site(
+      id,
+      &merge_site_fields(
+        &1,
+        site,
+        ~w(name origins verifiedOrigins pendingOrigins originProof updatedAt)
+      )
+    )
     |> notice("details", :success, "Saved.")
   end
 
   defp done(socket, {:update_policies, id, _policies}, site) do
     socket
-    |> put_site(id, &%{&1 | site: site})
+    |> put_site(id, &merge_site_fields(&1, site, ~w(policies updatedAt)))
     |> notice("policies", :success, "Trust policies saved.")
     |> push_event("siwa-halo:pulse", %{id: "siwa-policies", tone: "success"})
   end
@@ -994,7 +1055,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     |> update(:errors, &Map.delete(&1, "block"))
     |> put_site(id, fn shown ->
       rest = Enum.reject(shown.blocked, &(&1["id"] == entry["id"]))
-      %{shown | blocked: [entry | rest]}
+      shown |> Map.put(:blocked, [entry | rest]) |> clear_section_error(:blocked)
     end)
     |> notice("block", :success, "Added to site denylist.")
   end
@@ -1002,26 +1063,32 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   defp done(socket, {:unblock_agent, id, block_id}, _removed) do
     socket
     |> put_site(id, fn shown ->
-      %{shown | blocked: Enum.reject(shown.blocked, &(&1["id"] == block_id))}
+      shown
+      |> Map.put(:blocked, Enum.reject(shown.blocked, &(&1["id"] == block_id)))
+      |> clear_section_error(:blocked)
     end)
     |> notice("block", :success, "Removed from site denylist.")
   end
 
   defp done(socket, {:refresh_events, id}, %{"events" => events}) when is_list(events) do
     socket
-    |> put_site(id, &%{&1 | events: events})
+    |> put_site(id, &(&1 |> Map.put(:events, events) |> clear_section_error(:events)))
   end
 
   defp done(socket, {:refresh_events, _id}, _other), do: socket
 
   defp done(socket, {:refresh_site_agents, id}, %{"agents" => agents}) when is_list(agents) do
-    put_site(socket, id, &Map.put(&1, :site_agents, agents))
+    put_site(
+      socket,
+      id,
+      &(&1 |> Map.put(:site_agents, agents) |> clear_section_error(:site_agents))
+    )
   end
 
   defp done(socket, {:refresh_site_agents, _id}, _other), do: socket
 
   defp done(socket, {:load_site_stats, id, _days}, %{"series" => _} = stats) do
-    put_site(socket, id, &Map.put(&1, :stats, stats))
+    put_site(socket, id, &(&1 |> Map.put(:stats, stats) |> clear_section_error(:stats)))
   end
 
   defp done(socket, {:load_site_stats, _id, _days}, _other), do: socket
@@ -1045,14 +1112,21 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     end)
   end
 
-  defp done(socket, {:archive, _id}, _archived), do: push_patch(socket, to: ~p"/siwa/sites")
+  defp done(socket, {:archive, id}, _archived) do
+    socket
+    |> update(:names, &Map.delete(&1, id))
+    |> push_patch(to: ~p"/siwa/sites")
+  end
 
   # The site after the check, proven or with why it isn't.
   defp done(socket, {:check_proof, id}, site) do
     tone = if get_in(site, ["originProof", "state"]) == "verified", do: "success", else: "warning"
 
     socket
-    |> put_site(id, &%{&1 | site: site})
+    |> put_site(
+      id,
+      &merge_site_fields(&1, site, ~w(originProof verifiedOrigins pendingOrigins updatedAt))
+    )
     |> push_event("siwa-halo:pulse", %{id: "siwa-summary", tone: tone})
   end
 
@@ -1092,6 +1166,18 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
       _moved_on ->
         socket
     end
+  end
+
+  # Merge only the fields owned by a given mutation so concurrent Details,
+  # Trust policies, and Proof checks never clobber one another in the UI.
+  defp merge_site_fields(shown, incoming, keys) when is_map(incoming) do
+    %{shown | site: Map.merge(shown.site, Map.take(incoming, keys))}
+  end
+
+  defp merge_site_fields(shown, _incoming, _keys), do: shown
+
+  defp clear_section_error(shown, key) do
+    Map.update(shown, :section_errors, %{}, &Map.delete(&1, key))
   end
 
   defp refused_fields(socket, form, fields) do
@@ -1286,6 +1372,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
             events={Map.get(data, :events, [])}
             site_agents={Map.get(data, :site_agents, [])}
             stats={Map.get(data, :stats)}
+            section_errors={Map.get(data, :section_errors, %{})}
             stats_days={@stats_days}
             selected_agent={@selected_agent}
             revealed={@revealed}
@@ -2207,6 +2294,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   attr :events, :list, default: []
   attr :site_agents, :list, default: []
   attr :stats, :map, default: nil
+  attr :section_errors, :map, default: %{}
   attr :stats_days, :integer, default: 30
   attr :selected_agent, :string, default: nil
   attr :revealed, :map, default: nil
@@ -2270,8 +2358,9 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     </section>
 
     <.site_stats_panel
-      :if={@stats}
+      :if={@stats || @section_errors[:stats]}
       stats={@stats}
+      load_error={@section_errors[:stats]}
       days={@stats_days}
       notice={@notices["stats"]}
       busy={pending?(@pending, :load_site_stats)}
@@ -2280,6 +2369,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
     <.site_agents_panel
       agents={@site_agents}
+      load_error={@section_errors[:site_agents]}
       selected={@selected_agent}
       blocked_subjects={@blocked_subjects}
       blocked_humans={@blocked_humans}
@@ -2536,7 +2626,16 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
           </P.button>
         </li>
       </ul>
-      <p :if={@blocked == []} class="rg-muted">No blocked agents or human IDs on this site.</p>
+      <P.notice
+        :if={@blocked == [] && @section_errors[:blocked]}
+        id="siwa-blocked-load-error"
+        tone="error"
+      >
+        {@section_errors[:blocked]}
+      </P.notice>
+      <p :if={@blocked == [] && !@section_errors[:blocked]} class="rg-muted">
+        No blocked agents or human IDs on this site.
+      </p>
     </section>
 
     <section id="siwa-events" class="account-panel" aria-labelledby="siwa-events-title">
@@ -2661,7 +2760,14 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
           </div>
         </li>
       </ul>
-      <p :if={@events == []} class="rg-muted">
+      <P.notice
+        :if={@events == [] && @section_errors[:events]}
+        id="siwa-events-load-error"
+        tone="error"
+      >
+        {@section_errors[:events]}
+      </P.notice>
+      <p :if={@events == [] && !@section_errors[:events]} class="rg-muted">
         No verification events recorded yet. Send a signed request to this site and press Refresh.
       </p>
       <.notice id="siwa-events-notice" notice={@notices["events"]} />
@@ -3094,15 +3200,16 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     end
   end
 
-  attr :stats, :map, required: true
+  attr :stats, :map, default: nil
+  attr :load_error, :string, default: nil
   attr :days, :integer, required: true
   attr :notice, :any, default: nil
   attr :busy, :boolean, required: true
   attr :myself, :any, required: true
 
   defp site_stats_panel(assigns) do
-    totals = assigns.stats["totals"] || %{}
-    bars = chart_bars(assigns.stats["series"] || [])
+    totals = (assigns.stats && assigns.stats["totals"]) || %{}
+    bars = if assigns.stats, do: chart_bars(assigns.stats["series"] || []), else: []
     assigns = assign(assigns, totals: totals, bars: bars)
 
     ~H"""
@@ -3161,7 +3268,12 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
         </div>
       </div>
 
+      <P.notice :if={is_nil(@stats) && @load_error} id="siwa-stats-load-error" tone="error">
+        {@load_error}
+      </P.notice>
+
       <dl
+        :if={@stats}
         id="siwa-site-stats-figures"
         class="siwa-stats"
         phx-hook="MotionCount"
@@ -3207,6 +3319,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
       </dl>
 
       <div
+        :if={@stats}
         id="siwa-activity-chart"
         class="siwa-chart"
         data-days={@days}
@@ -3270,6 +3383,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   end
 
   attr :agents, :list, required: true
+  attr :load_error, :string, default: nil
   attr :selected, :string, default: nil
   attr :blocked_subjects, :any, required: true
   attr :blocked_humans, :any, required: true
@@ -3388,7 +3502,10 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
           <.roster_detail :if={@selected == ag["subject"]} agent={ag} />
         </li>
       </ul>
-      <p :if={@agents == []} class="rg-muted">
+      <P.notice :if={@agents == [] && @load_error} id="siwa-site-agents-load-error" tone="error">
+        {@load_error}
+      </P.notice>
+      <p :if={@agents == [] && !@load_error} class="rg-muted">
         No agents recorded for this site yet. Verified and refused calls appear here automatically.
       </p>
       <.notice id="siwa-site-agents-notice" notice={@notice} />
