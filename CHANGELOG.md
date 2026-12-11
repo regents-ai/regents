@@ -9467,3 +9467,10 @@ Serving image digest `sha256:91a8d47652889f159da2247b53c282522c6d81871a15b8e2141
 - The Android app raised its minimum to Android 11 (API 30) at beta.5. The download page, the install guide, the Mobile page and its search metadata, and the public documents said Android 9; they now say Android 11.
 - Public documents named Gemma 3 4B as the Android offline model. The app's default since beta.5 is Gemma 4 E2B, and the documents now name it.
 - Public changelog: one Cloak fix for the download, and one Techtree fix for the Uplift Factory forecast change (`uplift-factory` `60a19e58`), where a run no longer scores a simpler method under the chosen method's name.
+
+Release record: v710, `registry.fly.io/regents-sh-web:main-530911d34280` (`530911d34`), live 2026-12-11T16:57:31Z. No migrations.
+
+- Founder decision: Sean, 11 Dec 2026, "5a release now": released on the image build and smoke check, the compile check and the page tests, without the full check, which is red on main for older reasons (guard count 109 against 102, formatting in other lanes' lines of `platform/lib/regents_web/cloak.ex`, the token check, the shared-library pin).
+- Checked before: `./scripts/release.sh` built the image and smoke-checked it on a throwaway PostgreSQL 17.12; `mix compile --warnings-as-errors` clean; the three page test files 30 of 33, the three failures being in `platform/test/regents_web/cloak_hardening_test.exs` and failing the same way on `e1b32a491` without this change.
+- Checked live, signed out, one load per page: `/capabilities.json` names the new image; `/cloak/download`, `/cloak/guides/install-android`, `/mobile`, `/changelog/cloak` and `/changelog/techtree` show 3.0.0 Beta 6, Android 11, the new SHA-256 and both changelog entries; the APK link answers 200; `/healthz` answers ok. Site logs and Sentinel's read show no error lines since the release.
+- Rollback: the v709 image, `registry.fly.io/regents-sh-web:main-e1b32a491ff8` (`e1b32a491`).
