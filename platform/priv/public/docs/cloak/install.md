@@ -84,9 +84,9 @@ On Ubuntu 24.04+ where `kernel.apparmor_restrict_unprivileged_userns=1` is activ
 2. Open the invite on your iPhone from [regents.sh/mobile](/mobile) and tap **Accept → Install**.
 3. Pair with your desktop Cloak app via **Chat → Phone Companion** or **Settings → Remote Hosts → Use on iOS & Android**.
 
-### Android (`Android 9+ ARM64` — Open APK Beta)
+### Android (`Android 11+ ARM64` — Open APK Beta)
 
-> **Mobile Note (Android):** Download the signed `arm64-v8a` APK (`regents-mobile-*-arm64-release.apk`) from [regents.sh/cloak/download](/cloak/download), verify its SHA-256 against `SHA256SUMS.txt` (or install via `adb install -r`), and use hardware-backed ECDSA P-256 keys, **LiteRT-LM** offline models (`Qwen 2.5 1.5B` on 6 GB+ or `Gemma 3 4B` on 8 GB+ RAM), and desktop pairing. See the full [Android Install Guide](/cloak/guides/install-android).
+> **Mobile Note (Android):** Download the signed `arm64-v8a` APK (`regents-android-*-arm64.apk`) from [regents.sh/cloak/download](/cloak/download), verify its SHA-256 against `SHA256SUMS.txt` (or install via `adb install -r`), and use hardware-backed ECDSA P-256 keys, **LiteRT-LM** offline models (`Qwen 2.5 1.5B` on 6 GB+ or `Gemma 4 E2B` on 8 GB+ RAM), and desktop pairing. See the full [Android Install Guide](/cloak/guides/install-android).
 
 ## First-Time Tour & Initial Setup Checklist
 
@@ -137,6 +137,6 @@ Install Cloak on your Mac Studio (or Windows GPU desktop) for heavy local `Qwen4
 - **Windows / Linux differences:**
   - Windows (`Tauri v2`): `.exe` (NSIS) / `.msi`, DPAPI secret storage, Hyper-V `amd64` microVM, `tauri-plugin-updater`.
   - Linux (`Tauri v2`): `.deb`, `.rpm`, `.AppImage` (`x64` & `arm64`, `glibc <= 2.39`), `bubblewrap` (`--unshare-net`) + Landlock LSM worker sandbox, Freedesktop Secret Service (`oo7`), `systemd --user` expiry timers.
-- **4-state status:** Binary installers are released & active on GitHub Releases; TestFlight is active in Public TestFlight (`2.0.0 Build 24`); Android open APK beta is released (`v3.0.0-beta.2`); external third-party security audit is pending; `ML-DSA-65` Sparkle enforcement awaits `pq_release_public_key` enrollment on release cut.
+- **4-state status:** Binary installers are released & active on GitHub Releases; TestFlight is active in Public TestFlight (`2.0.0 Build 24`); Android open APK beta is released (`v3.0.0-beta.6`); external third-party security audit is pending; `ML-DSA-65` Sparkle enforcement awaits `pq_release_public_key` enrollment on release cut.
 
 </details>

@@ -778,7 +778,7 @@ defmodule RegentsWeb.Ios.IosLive do
           </p>
           <h2 id="ios-cta-heading" class="ios-cta__title">Try Regents Mobile on iOS &amp; Android</h2>
           <p class="ios-cta__lead">
-            iOS requires iOS 18+ (8 GB+ RAM iPhone for offline Inkling 2 Mini). Android Alpha requires Android 9+ ARM64 (7.5 GB+ RAM for offline models).
+            iOS requires iOS 18+ (8 GB+ RAM iPhone for offline Inkling 2 Mini). Android Alpha requires Android 11+ ARM64 (7.5 GB+ RAM for offline models).
           </p>
 
           <div class="ios-cta__actions">

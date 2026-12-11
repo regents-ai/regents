@@ -22,11 +22,11 @@ defmodule RegentsWeb.Ios do
 
   @heading_lead "Meet Regents Mobile."
   @heading_muted "Private AI, Base USDC, and Cloak Desktop in your pocket."
-  @subtitle "Native iOS 18+ (TestFlight) and Android 9+ (Alpha direct download) companion to Regents Cloak on macOS, Windows, and Linux: offline on-device AI chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, biometric Slide-to-Sign approvals, and zero-config Cloak Desktop companion control."
+  @subtitle "Native iOS 18+ (TestFlight) and Android 11+ (Alpha direct download) companion to Regents Cloak on macOS, Windows, and Linux: offline on-device AI chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, biometric Slide-to-Sign approvals, and zero-config Cloak Desktop companion control."
 
   @capabilities [
     "iOS 18+",
-    "Android 9+",
+    "Android 11+",
     "Inkling 2 Mini",
     "Cloak Desktop",
     "Base USDC",
@@ -479,7 +479,7 @@ defmodule RegentsWeb.Ios do
   @doc """
   Schema.org JSON-LD graph for `/mobile`. Extends the site's `Organization` and
   `WebSite` graph with a dedicated `SoftwareApplication` node for Regents Mobile
-  (iOS 18+ TestFlight and Android 9+ Alpha direct APK).
+  (iOS 18+ TestFlight and Android 11+ Alpha direct APK).
   """
   @spec structured_data() :: map()
   def structured_data do
@@ -493,7 +493,7 @@ defmodule RegentsWeb.Ios do
       "alternateName" => ["Regents for iPhone", "Regents iOS", "Regents Android"],
       "applicationCategory" => "FinanceApplication",
       "applicationSubCategory" => "UtilitiesApplication",
-      "operatingSystem" => "iOS 18.0 or later, Android 9.0 or later",
+      "operatingSystem" => "iOS 18.0 or later, Android 11 or later",
       "softwareVersion" => rel.version,
       "datePublished" => Date.to_iso8601(rel.date),
       "url" => RegentsWeb.PublicDocuments.url("/mobile"),
@@ -510,7 +510,7 @@ defmodule RegentsWeb.Ios do
         "price" => "0",
         "priceCurrency" => "USD",
         "description" =>
-          "Free native iOS 18+ (TestFlight) and Android 9+ (Alpha direct APK) app with gasless Base USDC Smart Account and offline on-device AI chat."
+          "Free native iOS 18+ (TestFlight) and Android 11+ (Alpha direct APK) app with gasless Base USDC Smart Account and offline on-device AI chat."
       }
     }
 

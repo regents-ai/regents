@@ -9460,3 +9460,10 @@ Serving image digest `sha256:91a8d47652889f159da2247b53c282522c6d81871a15b8e2141
 - Results keep the experiment and publication filters together. Returning from a published result restores the list, and a task outcome can be refreshed or shared.
 - Wallet Bench returns to the selected view after opening a test. Clicking the score dialog backdrop closes it.
 - Techtree's sidebar places Docs after the services and keeps Results selected on comparison pages.
+
+## 2026-12-11 — Android download moves to 3.0.0 Beta 6
+
+- The Android release record in `platform/lib/regents_web/cloak.ex` named `v3.0.0-beta.2`, four releases behind. It now names `v3.0.0-beta.6`: file `regents-android-v3.0.0-beta.6-arm64.apk`, 38,415,884 bytes, SHA-256 `9600de86a8ac9062a5abc15f205a634f5f5d18fe67d8109351ff06cec6e53de0`. The fingerprint was read three ways and agreed: the release's `SHA256SUMS.txt`, GitHub's own digest for the file, and the downloaded bytes.
+- The Android app raised its minimum to Android 11 (API 30) at beta.5. The download page, the install guide, the Mobile page and its search metadata, and the public documents said Android 9; they now say Android 11.
+- Public documents named Gemma 3 4B as the Android offline model. The app's default since beta.5 is Gemma 4 E2B, and the documents now name it.
+- Public changelog: one Cloak fix for the download, and one Techtree fix for the Uplift Factory forecast change (`uplift-factory` `60a19e58`), where a run no longer scores a simpler method under the chosen method's name.

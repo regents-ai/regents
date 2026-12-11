@@ -1922,6 +1922,17 @@
       "label": "Techtree",
       "releases": [
         {
+          "id": "forecast-scoring-keeps-the-named-method",
+          "date": "2026-12-11",
+          "version": "Uplift Factory",
+          "title": "Forecast scoring",
+          "summary": "A forecast experiment is scored only on forecasts made by the method it names.",
+          "improvements": [],
+          "fixes": [
+            "When the chosen method could not fit a series, the run scored a simpler method's forecast under the chosen method's name. The run now stops instead."
+          ]
+        },
+        {
           "id": "techtree-skill-check",
           "date": "2026-12-11",
           "version": "Skill Check 0.1.0",
@@ -3022,6 +3033,19 @@
       "slug": "cloak",
       "label": "Cloak",
       "releases": [
+        {
+          "id": "android-3-0-0-beta-6-download",
+          "date": "2026-12-11",
+          "version": "Android 3.0.0 Beta 6",
+          "title": "Android Beta 6",
+          "summary": "The Android download on the Cloak download page, the install guide and the Mobile page now gives 3.0.0 Beta 6. Beta 6 needs Android 11 or later.",
+          "improvements": [],
+          "fixes": [
+            "The Android download gave 3.0.0 Beta 2. It now gives 3.0.0 Beta 6 (37 MB) with its matching SHA-256, 9600de86a8ac9062a5abc15f205a634f5f5d18fe67d8109351ff06cec6e53de0.",
+            "Pages and guides named Android 9 as the minimum. Beta 6 installs on Android 11 or later, and they now say so.",
+            "Guides name Gemma 4 E2B as the offline model for Android phones with 8 GB of memory or more."
+          ]
+        },
         {
           "id": "linux-0-10-7",
           "date": "2026-12-11",
