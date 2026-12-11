@@ -7273,6 +7273,20 @@
       "label": "Keyfleet",
       "releases": [
         {
+          "id": "wallet-presses-critiques-and-flight-stream",
+          "date": "2026-12-11",
+          "version": "Web",
+          "title": "Fleet fixes",
+          "summary": "Wallet buttons send what the form shows, every Leader Fleet press reaches your wallet, critiques stay in their own fleet, and the Flight Control stream ends cleanly.",
+          "improvements": [],
+          "fixes": [
+            "A wallet button pressed right after changing its form now sends the transaction for what the form shows, not the one prepared for its earlier values.",
+            "On Leader Fleet pages, every press of Deploy, Buy, Sell, Claim or Flush reaches your wallet, even while an earlier press is still waiting there, and Buy no longer turns a press away because of an estimate of your USDC balance.",
+            "A critique or rerun verdict is accepted only on a Take from the fleet it is posted in.",
+            "The Flight Control live stream now ends cleanly once an agent closes it, instead of being recorded as a server error."
+          ]
+        },
+        {
           "id": "keyfleet-onboarding-pass-hardening-and-break-ui-fixes",
           "date": "2026-12-09",
           "version": "Web v625",

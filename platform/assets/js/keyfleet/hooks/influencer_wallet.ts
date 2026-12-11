@@ -152,13 +152,6 @@ const INFLUENCER_ABI = [
 const ERC20_ABI = [
   {
     type: "function",
-    name: "balanceOf",
-    stateMutability: "view",
-    inputs: [{name: "account", type: "address"}],
-    outputs: [{name: "", type: "uint256"}],
-  },
-  {
-    type: "function",
     name: "allowance",
     stateMutability: "view",
     inputs: [
@@ -189,7 +182,6 @@ type WalletHookInstance = Hook & {
   el: HTMLElement
   pushEvent?: (event: string, payload: Record<string, unknown>) => void
   onClick?: (event: Event) => void
-  busy?: boolean
 }
 
 function getInjectedProvider(): EthereumProvider | null {
@@ -505,23 +497,6 @@ async function handleBuy(hook: WalletHookInstance, button: HTMLElement): Promise
   const totalCost = quote[4]
   const maxTotalCost = totalCost + (totalCost * DEFAULT_SLIPPAGE_BPS) / 10_000n
 
-  const balanceData = encodeFunctionData({
-    abi: ERC20_ABI,
-    functionName: "balanceOf",
-    args: [account],
-  })
-  const balanceRaw = await ethCall(provider, usdcAddress, balanceData)
-  const balance = decodeFunctionResult({
-    abi: ERC20_ABI,
-    functionName: "balanceOf",
-    data: balanceRaw,
-  })
-  if (balance < maxTotalCost) {
-    throw new Error(
-      `Insufficient Base USDC balance: need up to ${formatMicroUsdc(maxTotalCost)} (incl. 2% slippage guard), wallet holds ${formatMicroUsdc(balance)}.`,
-    )
-  }
-
   const allowanceData = encodeFunctionData({
     abi: ERC20_ABI,
     functionName: "allowance",
@@ -714,11 +689,10 @@ export const InfluencerWallet: Hook = {
     const onClick = (event: Event) => {
       const target = event.target as HTMLElement | null
       const button = target?.closest<HTMLElement>("[data-influencer-action]")
-      if (!button || this.busy) return
+      if (!button) return
 
       event.preventDefault()
       const action = button.dataset.influencerAction
-      this.busy = true
       button.setAttribute("aria-busy", "true")
 
       const run = async () => {
@@ -731,7 +705,6 @@ export const InfluencerWallet: Hook = {
         } catch (err) {
           setStatus(this.el, formatError(err), "error")
         } finally {
-          this.busy = false
           button.removeAttribute("aria-busy")
         }
       }

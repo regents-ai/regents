@@ -127,15 +127,20 @@ defmodule RegentsWeb.Keyfleet.AgentFlightController do
           payload: safe_payload(payload)
         }
 
-        continue_sse(send_sse_event(conn, event, data), fleet_id, decrement_limit(remaining))
+        conn
+        |> send_sse_event(event, data)
+        |> continue_sse(conn, fleet_id, decrement_limit(remaining))
     after
       @keep_alive_ms ->
-        continue_sse(chunk(conn, ": keep-alive\n\n"), fleet_id, remaining)
+        conn |> chunk(": keep-alive\n\n") |> continue_sse(conn, fleet_id, remaining)
     end
   end
 
-  defp continue_sse({:ok, conn}, fleet_id, remaining), do: sse_loop(conn, fleet_id, remaining)
-  defp continue_sse({:error, _reason}, _fleet_id, _remaining), do: %Plug.Conn{}
+  # A viewer that has gone ends the stream on the connection it had.
+  defp continue_sse({:ok, conn}, _conn, fleet_id, remaining),
+    do: sse_loop(conn, fleet_id, remaining)
+
+  defp continue_sse({:error, _reason}, conn, _fleet_id, _remaining), do: conn
 
   defp send_sse_event(conn, event_name, payload) do
     id = Integer.to_string(System.system_time(:microsecond))

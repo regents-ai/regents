@@ -16,6 +16,7 @@ defmodule Regents.Keyfleet.Trading.TakeCritique do
 
   alias Regents.Keyfleet.Graph.Validations.KnownFleet
   alias Regents.Keyfleet.Trading.Changes.StampActorKey
+  alias Regents.Keyfleet.Trading.Validations.TakeInFleet
 
   @kinds [:critique, :rerun_confirm, :rerun_refute, :reply]
 
@@ -80,6 +81,8 @@ defmodule Regents.Keyfleet.Trading.TakeCritique do
           :ok
         end
       end
+
+      validate TakeInFleet, only_when_valid?: true
 
       change {StampActorKey, key_field: :author_key, wallet_field: nil}
     end
