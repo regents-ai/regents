@@ -2,13 +2,13 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
   @moduledoc """
   Experimental Procedures Paper viewer at `/techtree/procedures`.
 
-  Publishes the 6-page Techtree + Uplift Factory technical whitepaper (v2:
-  Experiment Contract, worked prompt-compatibility case, reconciled Campaigns
-  1–6 and 8–12 inventory, Vercel Racing League and official M5 Max Yukon
-  `mlx.fast` results, and audit register of convincing, rejected, and
-  inconclusive runs) with an inline PDF viewer, direct PDF download, one-click
-  Copy as Markdown, one-click Copy as LaTeX, and readable Markdown / raw LaTeX
-  tabs.
+  Publishes the 6-page Techtree + Uplift Factory technical whitepaper (v3:
+  Coupled Skill + Environment Uplift, decoupled GEPA Pareto & Microsoft SkillOpt
+  search, zero-case Skill2Env synthesis from Initial to Final Env, Campaign 13
+  controlled 120-case & 10-Skill skills.sh arenas, reconciled Campaigns 1–12
+  across all six lanes, official M5 Max Yukon `mlx.fast`, and Vercel Racing
+  League) with an inline PDF viewer, direct PDF download, one-click Copy as
+  Markdown, one-click Copy as LaTeX, and readable Markdown / raw LaTeX tabs.
   """
 
   use RegentsWeb, :live_view
@@ -77,10 +77,10 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
     <Layouts.page wide flush>
       <.opening
         id="procedures-opening"
-        eyebrow="Technical Whitepaper · 6 Pages · Revision v2 · December 2026"
+        eyebrow="Technical Whitepaper · 6 Pages · Revision v3 · December 2026"
         title="Experimental Procedures Paper"
         line={@meta.subtitle}
-        more="Covers Techtree + Uplift Factory's Experiment Contract, verification boundaries, worked payment-terms case, eleven reconciled campaigns (C1–C6, C8–C12), Vercel Racing League (VRC), official M5 Max Yukon mlx.fast submissions, and rejected or inconclusive outcomes."
+        more="Centered on Coupled Skill + Environment Uplift: decoupled frontier optimization (GEPA Pareto + Microsoft SkillOpt), zero-case Skill2Env synthesis (Initial → Final Env), Campaign 13 controlled 120-case and 10-Skill skills.sh arenas with zero-shot Qwen4 transfer, reconciled Campaigns 1–12, Yukon mlx.fast, and Vercel Racing League."
         shape={1}
         icon="file-text"
         book_call={false}
@@ -134,7 +134,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
           </div>
           <div class="proc-meta__item">
             <dt>Empirical Coverage</dt>
-            <dd>11 Campaigns (C1–C6, C8–C12) · VRC · Yukon <code>mlx.fast</code></dd>
+            <dd>Skill + Env Core (C13) · C1–C12 · Yukon <code>mlx.fast</code> · VRC</dd>
           </div>
           <div class="proc-meta__item">
             <dt>PDF SHA-256</dt>

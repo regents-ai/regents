@@ -5,7 +5,7 @@
 \usepackage{mathpazo}
 \usepackage[scaled=0.86]{helvet}
 \usepackage{courier}
-\usepackage[margin=0.58in,top=0.60in,bottom=0.60in,columnsep=0.22in]{geometry}
+\usepackage[margin=0.56in,top=0.58in,bottom=0.58in,columnsep=0.22in]{geometry}
 \usepackage{microtype}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
@@ -33,26 +33,27 @@
 
 % Section formatting
 \titleformat{\section}{\normalsize\sffamily\bfseries\color{Navy}}{\thesection}{0.55em}{}[\vspace{-0.42em}\color{RuleGray}\rule{\columnwidth}{0.5pt}]
-\titlespacing*{\section}{0pt}{8.5pt plus 2pt minus 1pt}{4pt plus 1pt minus 1pt}
+\titlespacing*{\section}{0pt}{8pt plus 2pt minus 1pt}{3.8pt plus 1pt minus 1pt}
 \titleformat{\subsection}{\small\sffamily\bfseries\color{Slate}}{\thesubsection}{0.45em}{}
-\titlespacing*{\subsection}{0pt}{6pt plus 1.5pt minus 1pt}{2.5pt plus 0.5pt minus 0.5pt}
+\titlespacing*{\subsection}{0pt}{5.5pt plus 1.5pt minus 1pt}{2.2pt plus 0.5pt minus 0.5pt}
 
-\setlist[itemize]{leftmargin=1.15em,itemsep=1.6pt,topsep=2.5pt,parsep=0pt}
-\setlist[enumerate]{leftmargin=1.25em,itemsep=1.6pt,topsep=2.5pt,parsep=0pt}
-\setlength{\parskip}{2.6pt}
+\setlist[itemize]{leftmargin=1.15em,itemsep=1.4pt,topsep=2.2pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.25em,itemsep=1.4pt,topsep=2.2pt,parsep=0pt}
+\setlength{\parskip}{2.4pt}
 \setlength{\parindent}{0pt}
-\setlength{\abovecaptionskip}{3.5pt}
-\setlength{\belowcaptionskip}{2.5pt}
-\setlength{\textfloatsep}{7.5pt plus 2pt minus 2pt}
-\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
-\setlength{\intextsep}{6.5pt plus 1.5pt minus 1.5pt}
+\emergencystretch=1.6em
+\setlength{\abovecaptionskip}{3.2pt}
+\setlength{\belowcaptionskip}{2.2pt}
+\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{7.5pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 1.5pt minus 1.5pt}
 
 % Header & Footer
 \pagestyle{fancy}
 \fancyhf{}
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\headrule}{\hbox to\headwidth{\color{RuleGray}\leaders\hrule height \headrulewidth\hfill}}
-\lhead{\scriptsize\sffamily\color{Muted}TECHTREE + UPLIFT FACTORY --- EXPERIMENTAL PROCEDURES PAPER (v2)}
+\lhead{\scriptsize\sffamily\color{Muted}TECHTREE + UPLIFT FACTORY --- SKILL + ENV UPLIFT LITEPAPER (v3)}
 \rhead{\scriptsize\sffamily\color{Muted}DECEMBER 2026}
 \cfoot{\scriptsize\sffamily\color{Muted}\thepage}
 
@@ -73,9 +74,9 @@
 \setlength{\fboxrule}{0.6pt}
 \noindent\fcolorbox{RuleGray}{SoftBg}{%
   \begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}
-    {\sffamily\bfseries\Large\color{Navy} Techtree + Uplift Factory: Measuring and Shipping AI Improvements}\\[3pt]
-    {\sffamily\footnotesize\color{Slate} Experimental Procedures, Fail-Closed Adoption Gates, and Empirical Results Across Eleven Campaigns, Vercel Racing League, and Yukon \texttt{mlx.fast}}\\[3.5pt]
-    {\scriptsize\color{Muted} Regents / Techtree Engineering \quad$\cdot$\quad \texttt{regents-ai/regents}, \texttt{regents-ai/uplift-factory} \quad$\cdot$\quad Revision v2 --- December 2026}
+    {\sffamily\bfseries\Large\color{Navy} Techtree + Uplift Factory: Co-Evolving Agent Skills and Evaluation Environments}\\[3pt]
+    {\sffamily\footnotesize\color{Slate} Coupled Skill + Env Uplift, Decoupled Frontier Optimization (\texttt{GEPA} \& \texttt{SkillOpt}), Zero-Case Environment Synthesis, and Multi-Lane Empirical Results (Campaigns 1--13, VRC, and Yukon \texttt{mlx.fast})}\\[3.5pt]
+    {\scriptsize\color{Muted} Regents / Techtree Engineering \quad$\cdot$\quad \texttt{regents-ai/regents}, \texttt{regents-ai/uplift-factory} \quad$\cdot$\quad Revision v3 --- December 2026}
   \end{minipage}%
 }
 \vspace{6pt}
@@ -83,221 +84,244 @@
 \noindent\begin{minipage}{\textwidth}
 \small
 \textbf{\sffamily\color{Navy}Abstract.}
-\textbf{Techtree} is a marketplace and delivery layer for requesting AI improvements and receiving the resulting artifacts alongside their evaluation records. \textbf{Uplift Factory} is the execution engine: it establishes baselines, tests candidate changes, diagnoses failures, and applies explicit acceptance criteria before recommending adoption. This paper documents our decision workflow across six lanes---\emph{Skills}, \emph{Evals}, \emph{Environments}, \emph{Models}, \emph{Forecasting}, and \emph{Model-Climb / Inference Optimization}---and reconciles empirical results from eleven numbered campaigns (Campaigns 1--6 and 8--12; $>$18,000 scored trials), a live Rust$\rightarrow$WASM \textbf{Vercel Racing League (VRC)} tournament, and three official Apple M5 Max submissions on \textbf{Yukon \code{mlx.fast}}. Rather than reporting only headline gains (such as \metric{+43.7\,pp} LoRA SFT and \metric{+21.9\,pp} pure GRPO RL on \code{payment-terms}, \metric{+17.1} to \metric{+40.5\,pp} on public Skill revisions, and \metric{$-$28.6\%} to \metric{$-$50.3\%} CRPS on causal forecasting), we give equal reporting weight to rejected candidates, \status{Mixed} outcomes, and target-hardware regressions. Across these runs, four recurring operational failure modes---measurement variance, broken verifiers, train--serve prompt or parser mismatch, and dev-vs.-target hardware asymmetry---consistently outweighed raw model choice. All results are specific to the documented tasks, models, and serving setups; broader generalization requires larger independent evaluations.
+Agent builders increasingly encode workflow expertise as portable \code{SKILL.md} packages, yet Skills are rarely co-designed with executable evaluation environments. Static Skills drift silently across model upgrades, while naïve prompt rewriting causes \emph{catastrophic forgetting in text space}---deleting unexercised domain rules to win on a tiny prompt batch. \textbf{Techtree} and \textbf{Uplift Factory} treat \textbf{Skill + Environment Uplift} as one coupled optimization problem. Given a Skill and whatever workflow evidence is available---optional test cases, git repositories (\code{Repo2RLEnv}), coding-agent traces (\code{NeMo-Relay}), or \emph{zero supplied cases} (\code{Skill2Env})---the factory produces two coupled artifacts in a single run: (1)~an improved \code{SKILL.md} tuned to the user's declared production model and effort (defaulting to \code{gemini-4-neon} at \code{high} effort), and (2)~an evolved evaluation environment (\code{env/initial/} $\rightarrow$ \code{env/final/}) that freezes blind held-out tasks by SHA-256 before optimization and appends targeted boundary regression probes after it. By decoupling four roles---Subject, Frontier Teacher, Frontier Proposer (\code{GEPA} Pareto + \code{Microsoft SkillOpt}), and Frozen Evaluator---our Campaign~13 controlled 120-case arena (1,920 held-out trials) lifted \code{Qwen3-4B} from \metric{45.0\% $\rightarrow$ 92.5--100.0\%} (\metric{+47.5} to \metric{+55.0\,pp}, $p=0.0001$) and \code{Qwen3-8B} from \metric{52.5\% $\rightarrow$ 100.0\%} (\metric{+47.5\,pp}, $p=0.0001$) with \metric{0} protected-rule regressions. On 10 random trending public \code{skills.sh} Skills with zero pre-written cases, automatic \code{Skill2Env} synthesis qualified 138/140 rubric tasks, improved 3/10 heavily curated Skills held-out on \code{claude-opus-5-5} (\metric{88.96\% $\rightarrow$ 92.29\%} portfolio, \metric{+6.25} to \metric{+18.75\,pp} on lifted Skills, \metric{0/10} regressions, \$4.05 API per improved Skill), co-evolved 10/10 compact \code{Initial $\rightarrow$ Final Env} bundles (avg \metric{5.93 $\rightarrow$ 6.57\,KB}, +17 boundary probes), and transferred zero-shot to \code{Qwen4-35B-A3B} (\metric{76.67\% $\rightarrow$ 81.04\%}, 4/5 modified Skills lifted \metric{+6.25} to \metric{+16.67\,pp}, \metric{0/10} regressions). The same co-evolved environments directly power downstream specialist model training (Campaigns~1--12; $>$20,000 total scored trials), Rust$\rightarrow$WASM control (VRC), and Apple Silicon Metal~4.0 kernels (Yukon \code{mlx.fast}).
 \end{minipage}
-\vspace{7pt}
+\vspace{6.5pt}
 \end{@twocolumnfalse}
 }]
 
-\section{Problem, Products \& Decision Procedure}
-Shipping an AI change reliably requires evaluating the \emph{entire deployed system}, not weights or prompts in isolation. Across our empirical runs we repeatedly encountered four concrete failure modes:
-\begin{enumerate}
-  \item \textbf{Single-Pass Measurement Noise:} In Campaign~1, identical \code{payment-terms} prompts on \code{Nemotron-3-Nano-4B} swung \metric{14.1\,pp} between repeat~1 and repeat~3 (\code{31/64} flaky items), while \code{Qwen2.5-7B} swung \metric{11.0\,pp} (\code{26/64} flaky).
-  \item \textbf{Evaluator \& Verifier Failure:} Static schema checks passed 42/43 model-generated Harbor tasks, yet sealed offline Docker caught \metric{39/42} broken at runtime---including two reward-hacking verifiers (\code{nop=1.0}) awarding full credit for doing nothing.
-  \item \textbf{Train--Serve Configuration Drift:} Re-attaching \code{SKILL.md} to specialists trained without it dropped held-out accuracy by \metric{18.7--41.0\,pp}. Separately, a serving tool-call parser mismatch (\code{vLLM 0.35 --tool-call-parser qwen4} with legacy XML prompts) stripped $\sim$98\% of calls and caused \code{0/19} environment solves before diagnosis.
-  \item \textbf{Hardware \& Runtime Mirage:} Metal GPU kernels that passed 0-ULP unit tests regressed \metric{+8.4--38\%} in isolated cold-SLC profiling, and a speculative tree cutting local M4 Max decode latency by \metric{$-$5.54\%} regressed \metric{+1.98\%} on official M5 Max pairs.
-\end{enumerate}
+\section{Core Thesis: Coupled Skill + Environment Uplift}
+Production AI agents fail less because foundation models lack raw intelligence than because procedural workflow knowledge (\emph{Skills}) and executable task suites (\emph{Environments}) evolve out of sync. Teams routinely ship a 2--30\,KB \code{SKILL.md} file into Claude Code, Codex, Hermes, or Gemini agents without a test harness, or maintain brittle prompt benchmarks that never track edits to the Skill.
 
-To turn these failure modes into inspectable engineering gates, we separate two responsibilities: \textbf{Techtree} (\code{regents-ai/regents}) handles intake, agent discovery (\code{/mcp/techtree}), settlement, and delivery of sealed adoption packages with evaluation records; \textbf{Uplift Factory} (\code{regents-ai/uplift-factory}) executes controlled baselines, candidate search, failure autopsies, and fail-closed promotion checks.
+\textbf{Skills and Environments are Dual Artifacts.}
+In Techtree + Uplift Factory, improving a Skill and building an Environment are two halves of one coupled loop (Figure~\ref{fig:coevolution}):
+\begin{itemize}
+  \item \textbf{Forward Coupling (\emph{Env $\rightarrow$ Skill}):} Every workflow artifact---an existing \code{SKILL.md}, optional customer examples (classic 3-field or multi-check rubrics), repository commit history (\code{Repo2RLEnv}~\cite{trl}), or real agent trajectories (\code{NeMo-Relay}~\cite{nemogym})---is compiled into a qualified \textbf{Initial Env} (\code{env/initial/}, screened at \code{oracle=1.0} and \code{nop=0.0}). Rich per-case execution feedback on the working split drives targeted procedural upgrades to \code{SKILL.md} for the exact target production model.
+  \item \textbf{Reverse Coupling (\emph{Skill $\rightarrow$ Env}):} Every rule clarified, reordered, or guarded during Skill optimization reveals a concrete boundary condition where the target model previously failed. Uplift Factory emits a \textbf{Final Env} (\code{env/final/}) that preserves the blind \code{frozen\_final/} split byte-for-byte (verified by SHA-256) while appending newly qualified \emph{targeted boundary regression probes} (\code{regression\_probes/*.json}) that lock in those behaviors for future model swaps and Skill revisions.
+  \item \textbf{Graduation Path (\emph{Skill + Env $\rightarrow$ Specialist Model}):} Because the customer owns the coupled \code{Initial $\rightarrow$ Final Env} outright (\code{uplift-package/1} / \code{2}), a workflow that hits a prompt ceiling or latency/cost wall graduates directly onto the \emph{same} environment for LoRA SFT or verifier-reward RL (\code{prime-rl} / \code{TRL}) without rebuilding evaluations from scratch.
+\end{itemize}
+
+\textbf{Two Products, One Flywheel.}
+\textbf{Techtree} (\code{regents-ai/regents}) is the intake, discovery (\code{/mcp/techtree}, WebMCP, CLI), settlement (permissionless \$1.00 USDC promo on Base x402, Tempo MPP, and Circle Arc, plus Stripe card and managed pilots), and delivery layer for sealed Skill + Env kits and encrypted Fileverse bundles. \textbf{Uplift Factory} (\code{regents-ai/uplift-factory}) is the autonomous optimization engine that synthesizes environments, runs decoupled frontier search, checks regressions, and packages reproducible diffs and rerun scripts. Verification gates exist as \emph{guardrails that make Skill + Env uplift trustworthy}---never as a substitute for strong optimization.
 
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}[
-  node distance=3.4mm and 4.0mm,
-  stage/.style={draw=Slate, fill=SoftBg, rounded corners=2.5pt, minimum height=9.5mm, inner sep=3.2pt, font=\sffamily\scriptsize, align=center},
-  good/.style={draw=TealAcc, fill=SoftBg, rounded corners=2.5pt, minimum height=9.2mm, inner sep=3.2pt, font=\sffamily\scriptsize, align=center},
-  hold/.style={draw=AmberAcc, fill=WarmBg, rounded corners=2.5pt, minimum height=9.2mm, inner sep=3.2pt, font=\sffamily\scriptsize, align=center},
+  node distance=3.2mm and 3.6mm,
+  inp/.style={draw=Slate, fill=SoftBg, rounded corners=2.5pt, minimum height=9.5mm, inner sep=3pt, font=\sffamily\scriptsize, align=center},
+  core/.style={draw=TealAcc, fill=SoftBg, rounded corners=2.5pt, minimum height=9.8mm, inner sep=3pt, font=\sffamily\scriptsize, align=center},
+  deliver/.style={draw=Navy, fill=WarmBg, rounded corners=2.5pt, minimum height=9.5mm, inner sep=3pt, font=\sffamily\scriptsize, align=center},
   arr/.style={-{Stealth[length=2.1mm,width=1.4mm]}, thick, color=Slate}
 ]
-  \node[stage, text width=27mm] (s1) {\textbf{\color{Navy}1. Experiment Contract}\\Goal, baseline, serving\\setup, gates, budget};
-  \node[stage, right=of s1, text width=28mm] (s2) {\textbf{\color{Navy}2. Validate Evaluator}\\Oracle / \code{nop} / probes\\Tool-call smoke test};
-  \node[stage, right=of s2, text width=29mm] (s3) {\textbf{\color{Navy}3. Dev / Selection}\\Search, ablations \&\\failure autopsies};
-  \node[stage, right=of s3, text width=28mm] (s4) {\textbf{\color{Navy}4. Freeze Artifact}\\Pin weights, prompt,\\parser, quant, runtime};
-  \node[stage, right=of s4, text width=27mm] (s5) {\textbf{\color{Navy}5. Final Held-Out}\\Logged access;\\paired stat.\ gate};
+  \node[inp, text width=27mm] (i1) {\textbf{\color{Navy}1. Multi-Modal Intake}\\\code{SKILL.md} + target model\\+ optional cases / repo /\\traces (\code{synthesize\_env})};
+  \node[core, right=of i1, text width=30mm] (i2) {\textbf{\color{TealAcc}2. Initial Env Freeze}\\\code{SkillEvaluator} + \code{Skill2Env}\\Qualify \code{oracle=1 / nop=0};\\pin \code{frozen\_final} SHA-256};
+  \node[core, right=of i2, text width=32mm] (i3) {\textbf{\color{TealAcc}3. Decoupled Search}\\Frontier Teacher + Proposer\\\code{GEPA} Pareto + \code{SkillOpt}\\on Subject (\code{working} split)};
+  \node[inp, right=of i3, text width=27mm] (i4) {\textbf{\color{Navy}4. Selection \& Blind Proof}\\Guard protected rules on\\\code{selection}; 3-arm proof\\on untouched \code{frozen\_final}};
+  \node[deliver, right=of i4, text width=31mm] (i5) {\textbf{\color{Navy}5. Coupled Delivery}\\Revised \code{SKILL.md} + patch\\+ \code{env/initial/} $\rightarrow$ \code{env/final/}\\(+ boundary probes, \code{rerun.sh})};
 
-  \node[good, below=7.5mm of s5, xshift=-9mm, text width=45mm] (pass) {\textbf{\color{TealAcc}Adopt (\status{Improved})}\\Seal \code{uplift-package/2}, \code{ADOPTION.md},\\regression notes, \code{rerun/check.sh}};
-  \node[hold, below=7.5mm of s2, xshift=14mm, text width=50mm] (fail) {\textbf{\color{AmberAcc}Hold (\status{Not Improved} / \status{Inconclusive})}\\Deliver evidence record; log conditional\\failure memory; retire split if inspected};
-
-  \draw[arr] (s1) -- (s2);
-  \draw[arr] (s2) -- (s3);
-  \draw[arr] (s3) -- (s4);
-  \draw[arr] (s4) -- (s5);
-  \draw[arr, color=TealAcc] (s5.south) ++(3mm,0) -- node[right=2pt, font=\sffamily\tiny\color{TealAcc}] {All gates pass} ([xshift=3mm]s5.south |- pass.north);
-  \draw[arr, color=AmberAcc] (s5.south) ++(-3mm,0) -- ++(0,-3.4mm) -| node[pos=0.22, above=0.8pt, font=\sffamily\tiny\color{AmberAcc}] {Weak, null, or negative evidence} (fail.north);
-  \draw[arr, dashed, color=Muted] (fail.west) -| node[pos=0.28, below=1.2pt, font=\sffamily\tiny\color{Muted}] {Revise on fresh final split} (s1.south);
+  \draw[arr] (i1) -- (i2);
+  \draw[arr] (i2) -- (i3);
+  \draw[arr] (i3) -- (i4);
+  \draw[arr] (i4) -- (i5);
+  \draw[arr, dashed, color=TealAcc] (i5.south) -- ++(0,-4.4mm) -| node[pos=0.25, below=1pt, font=\sffamily\tiny\color{TealAcc}] {Co-evolution flywheel: new traces, model swap, or boundary probes trigger next Skill + Env cycle (or graduate to specialist model RL)} (i1.south);
 \end{tikzpicture}
-\caption{How an adoption decision is made in Techtree + Uplift Factory. Optimization and detailed autopsies stay inside development and selection splits; the full deployment configuration is frozen before final confirmation; weak or negative evidence produces a completed record and updates conditional failure memory rather than shipping silently.}
-\label{fig:decision}
+\caption{Coupled Skill + Environment co-evolution loop in Techtree + Uplift Factory. \code{Initial Env} is qualified and its \code{frozen\_final} split locked by SHA-256 before any Skill mutation; decoupled frontier search (\code{GEPA} Pareto + \code{SkillOpt}) improves \code{SKILL.md} on the customer's exact target model; \code{Final Env} appends targeted boundary regression probes without altering a single byte of \code{frozen\_final}.}
+\label{fig:coevolution}
 \end{figure*}
 
-\subsection{The Experiment Contract \& Split Hygiene}
-Figure~\ref{fig:decision} centers the pipeline on an explicit \textbf{Experiment Contract} frozen before candidate search begins. Each contract specifies:
+\section{Why Skill Optimization Fails---and How Decoupled Search Fixes It}
+Our architecture did not start here; it was forced by two concrete commercial pilot failures on early live Base x402 and Tempo MPP orders:
+\begin{enumerate}
+  \item \textbf{Small-Model Self-Proposal Plateaus:} On an 8B target (\code{Qwen3-8B}), the starting Skill jumped accuracy from 0\% to $\sim$50\%, proving Skills carry high leverage---yet asking the same small model to critique and rewrite its own Skill stalled at \metric{+0.0\,pp} across 8 rounds (\$0.64 compute). As SkillsBench~\cite{skillsbench} independently showed, models often benefit far more from curated procedural knowledge than they can self-author.
+  \item \textbf{Catastrophic Forgetting in Text Space:} On a 4B target (\code{Qwen3-4B}) with only 12 cases (6 working / 3 selection / 3 final), unconstrained full-file rewrites raised working accuracy (\code{50.0\% $\rightarrow$ 83.3\%}) and selection (\code{33.3\% $\rightarrow$ 66.7\%}) yet collapsed on final (\code{33.3\% $\rightarrow$ 0.0\%}) because the optimizer deleted an unexercised \code{data\_loss\_risk} rule while rewriting the file.
+\end{enumerate}
+
+\subsection{Four-Role Decoupled Architecture}
+To break both failure modes simultaneously, Uplift Factory separates four distinct roles rather than collapsing them into one model:
 \begin{itemize}
-  \item \textbf{Target \& Baseline:} User objective, task distribution, and matched baseline configuration.
-  \item \textbf{Complete Deployment Configuration:} Model weights/checkpoint, system or skill prompt, tool schema, parser, quantization, inference runtime, and target hardware. Training checkpoints and exported/quantized bundles carry separate identities and validation records.
-  \item \textbf{Split Boundaries:} Disjoint \code{working}, \code{selection}, and \code{final} sets with SHA-256 provenance plus exact, NFKC, zero-width (\code{\textbackslash p\{Cf\}}), and 6-gram overlap checks.
-  \item \textbf{Decision Rules:} Primary metric, minimum useful uplift, \emph{absolute quality floor} (preventing adoption of large relative gains that still fail most tasks), regression tolerances, independent experimental unit, statistical test, candidate budget, and stopping rule.
-  \item \textbf{Explicit Terminal Statuses:} Every run finishes in one of five explicit states---\status{Improved}, \status{Not Improved}, \status{Inconclusive}, \status{Invalid Evaluation}, or \status{Interrupted}. A \status{Not Improved} or \status{Inconclusive} outcome is a completed deliverable with full evidence, not an error.
+  \item \textbf{Subject (Target Model + Effort):} Executes the task under the customer's exact declared profile---defaulting to and recommending \textbf{\code{gemini-4-neon} at \code{high} effort}, and supporting \code{claude-opus-5-5}, \code{claude-fable-5-2}, \code{gpt-6.2-astra}, \code{gpt-6.2-sol}, \code{Qwen4-35B-A3B}, and \code{Inkling-2-Mini}. Every certifying comparison evaluates \code{no\_skill}, \code{original}, and \code{selected} on the identical target profile (model, revision/quantization, tokenizer, effort/thinking mode, and scorer).
+  \item \textbf{Frontier Teacher:} Solves failed \code{working} cases with step-by-step verified reference procedures, giving the optimizer a rich natural-language gradient (observed failure, violated rule, relevant input fields, reference solution) instead of a scalar 0/1 score.
+  \item \textbf{Frontier Proposer (Pluggable Multi-Optimizer Engine):} Turns structured failure diagnoses into Skill edits via two complementary open-source optimization backends:
+    (a)~\textbf{\code{GEPA} Pareto Frontier Search}~\cite{gepa} maintains a non-dominated frontier of candidates excelling on different task subsets and merges complementary strengths while keeping Skills concise;
+    (b)~\textbf{\code{Microsoft SkillOpt}}~\cite{skillopt} applies bounded, trajectory-reflective text edits with rejected-edit memory and validation gating.
+    Both run alongside offline \textbf{\code{NVIDIA SkillEvaluator}}~\cite{skilleval} quality/safety checks and explicit \emph{protected-rule non-regression guards} (extracting core invariants from the original Skill so a candidate cannot silently delete a mandatory rule).
+  \item \textbf{Frozen Evaluator:} Enforces disjoint \code{working}, \code{selection}, and \code{frozen\_final} splits, applies case-clustered paired permutation, exact McNemar, and stratified CMH tests on independent task units, and refuses promotion if a candidate fails selection or violates protected rules.
 \end{itemize}
 
-\textbf{Protecting Against Adaptive Overfitting.} Text-overlap hashes alone cannot stop adaptive data reuse if held-out failures guide the next prompt, dataset, or hyperparameter edit~\cite{dwork2015}. Our boundary rule is therefore procedural: (i)~optimization and trajectory autopsies run on \code{working} and \code{selection} splits; (ii)~the final candidate and serving setup are frozen before final evaluation; (iii)~every access to \code{final} is logged; and (iv)~if detailed \code{final} failure diagnostics inform a subsequent revision, that split is retired from confirmatory claims and replaced by fresh independent evidence. Similarly, when tournament finalists are compared on a held-out set, selection and confirmation must be separated or adjusted for multiple comparisons.
+\subsection{Zero-Case Environment Synthesis \& Coupled Snapshots}
+Many real users arrive with only a \code{SKILL.md} (plus perhaps a GitHub repo or agent traces) and zero pre-written evaluation cases. Passing \code{synthesize\_env: true} invokes our coupled environment generator:
+\begin{enumerate}
+  \item \textbf{Initial Env (\code{env/initial/}):} \code{Skill2Env}~\cite{skill2env} plans domain scenarios from \code{SKILL.md} (augmented when provided by deterministic \code{Repo2RLEnv} git-commit tasks or \code{NeMo-Relay} scrubbed trace cases), generates multi-check deterministic rubrics (\code{\{prompt, checks\}}), and qualifies every task at \code{oracle=1.0} and \code{nop=0.0}. Qualified tasks are stratified into \code{working}, \code{selection}, and \code{frozen\_final}, and \code{frozen\_final/} is sealed with a SHA-256 digest in \code{env/initial/env\_manifest.json}.
+  \item \textbf{Final Env (\code{env/final/}):} After the winning Skill is nominated and evaluated blind on \code{frozen\_final/}, Uplift Factory synthesizes targeted boundary regression probes covering every rule added or clarified in \code{SKILL.md.patch}, qualifies each probe against oracle/no-op controls, and writes \code{env/final/regression\_probes/*.json} alongside the byte-identical \code{frozen\_final/}. At staging, Techtree's package reader fails closed if \code{frozen\_final\_sha256} changes, if \code{working/}/\code{selection/} files leak into the bundle, or if any internal cost/CU key appears in customer JSON.
+\end{enumerate}
 
-\subsection{What Each Verification Check Establishes}
-Because cryptographic signatures, formal proofs, parity checks, and held-out statistics support fundamentally different claims, Table~\ref{tab:checks} separates what each check establishes and what it does \emph{not}.
-
-\begin{table}[t]
-\centering
-\caption{Scope and limits of each verification layer in Techtree + Uplift Factory.}
-\label{tab:checks}
-\scriptsize
-\setlength{\tabcolsep}{2.6pt}
-\renewcommand{\arraystretch}{1.12}
-\begin{tabularx}{\columnwidth}{@{}L{21mm}Y L{26mm}@{}}
-\toprule
-\textbf{Check} & \textbf{What It Establishes} & \textbf{Does Not Establish} \\
-\midrule
-SHA-256 / Ed25519 signing & Artifact identity and binding of records to a signing key. & Evaluator validity or task quality. \\
-TLA+ / Z3 checks & Specified invariants (\code{NoOverBudget}, sandbox containment) under modeled assumptions. & Bug-free host runtime or benchmark soundness. \\
-0-ULP / greedy parity tests & Numerical or token agreement on the tested inputs and shapes. & Target-HW speed or unseen-prompt parity. \\
-Held-out stat.\ gates & Estimated difference under a fixed protocol, unit count, and split. & Universal transfer to new tasks or models. \\
-Independent \code{rerun/check.sh} & Another party reproduces the recorded result on pinned dependencies. & Validity beyond the reproduced benchmark. \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\section{Evaluation Standard, Architecture \& Related Work}
-Every workflow shares a common evidence schema under our \textbf{Six-Pillar Evaluation \& Adoption Standard}: (1)~\emph{controlled, reproducible environments} (explicit state transitions, clean resets, native OpenAI \code{tools=[...]} schemas, offline \code{network\_mode=none} execution where applicable, and seeded stochasticity when testing robustness); (2)~\emph{anti-reward-hacking scorers} (pre-tested against \code{oracle}, \code{nop}, tampering, reward-file forgery, and prompt-injection probes, reporting exact probe counts and pass/fail rates); (3)~\emph{controlled ablations} (single-axis for attribution, small factorials when component interactions are suspected); (4)~\emph{leak-free statistical inference} matched to the independent unit (stratified Cochran--Mantel--Haenszel [CMH], McNemar, paired permutation, cluster bootstrap, or Diebold--Mariano [DM-HLN]); (5)~\emph{trajectory failure autopsies} separating \code{environment}, \code{reward}, \code{data}, \code{policy\_error}, and \code{unknown} causes via \code{failure\_autopsy.py} and \code{AutoFA 0.1.0} (treated as hypotheses to verify, as NVIDIA documents \code{AutoFA} as a research preview); and (6)~\emph{sealed \code{uplift-package/2} adoption bundles} with \code{ADOPTION.md}, regression disclosures, prompt-compatibility checks, and standalone \code{rerun/check.sh} scripts.
-
-\textbf{Evaluator Trust Boundary.} Beyond \code{oracle}/\code{nop} probes, the candidate must not be able to alter the grading authority. In sealed Docker/Harbor runs, candidate code executes inside \code{network\_mode=none} containers with \code{.git} and secrets stripped, while test harnesses and reward files are injected or owned outside candidate write paths (with Harbor's separate verifier-environment architecture~\cite{harbor} tracked for further isolation). For generated tasks, authoring is separated from sealed execution auditing and checked against deliberately wrong solutions. Before launching full multi-turn evals or training, a lightweight \emph{known-good tool-call smoke gate} confirms end-to-end emission, parsing, execution, and observation return.
-
-\textbf{Conditional Failure Memory.} Negative results are logged in \code{dead\_ends.json} as structured conditional records: \emph{hypothesis $\rightarrow$ tested configuration $\rightarrow$ evidence $\rightarrow$ suspected mechanism $\rightarrow$ confidence $\rightarrow$ retest triggers} (such as a new model family, changed hardware, repaired parser, or materially larger tuning budget). This preserves institutional memory without permanently excluding ideas tested under narrow conditions.
+\section{Controlled Skill-Optimizer Arena (Campaign 13, Stage 1)}
+\label{sec:stage1}
+To prove that decoupled frontier optimization solves both the self-proposal plateau and catastrophic rule deletion under controlled conditions, we ran an 8-arm head-to-head arena on \code{cloud-change-gate-v1}: a structured multi-rule production-change triage domain with 8 interacting precedence rules (\code{R1}--\code{R8}, including 4 protected safety invariants) and \textbf{120 stratified cases} (60 working / 20 selection / 40 frozen final $\times$ 3 repeats = \textbf{120 held-out trials/arm}; \textbf{1,920 held-out trials total} across two open-weight target models: \code{Qwen/Qwen3-4B-Instruct-2507} on Colab T4 and \code{Qwen/Qwen3-8B} on Colab L4). Teacher was \code{claude-opus-5-5}; proposer was \code{claude-sonnet-4-6} (\code{claude-opus-5-5} inside \code{SkillOpt}). Every finalist was frozen prior to releasing the 40-case \code{frozen\_final} split, and significance was evaluated on independent case units via case-clustered paired sign-flip permutation (10,000 resamples) and exact two-sided McNemar.
 
 \begin{table*}[t]
 \centering
-\caption{Shared evidence schema adapted per commercial lane. \emph{Models} builds domain specialists via weight adaptation; \emph{Model-Climb / Inference} covers architecture-targeted surgical updates, quantization/packing, and target-hardware runtime/kernel optimization (including Yukon \code{mlx.fast}).}
-\label{tab:lanes}
+\caption{Campaign 13 Stage 1 controlled 8-arm Skill optimizer arena (\code{cloud-change-gate-v1}, 120 stratified cases: 60 working / 20 selection / 40 \code{frozen\_final} $\times$ 3 = 120 held-out trials/arm; 1,920 held-out trials total). \textbf{Reg.} = protected-rule / any case regressions on \code{frozen\_final}; \textbf{Perm $p$} = case-clustered paired sign-flip permutation vs.\ Original; \textbf{API} = proposer API spend for that arm.}
+\label{tab:stage1}
 \scriptsize
-\setlength{\tabcolsep}{3.2pt}
-\renewcommand{\arraystretch}{1.10}
-\begin{tabularx}{\textwidth}{@{}L{27mm}L{34mm}Y L{34mm}@{}}
+\setlength{\tabcolsep}{2.8pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}Y rrr rrr rrr r@{}}
 \toprule
-\textbf{Workflow / Lane} & \textbf{Primary Deliverable} & \textbf{Protocol-Specific Requirements} & \textbf{Core Upstream Stack} \\
+& \multicolumn{5}{c}{\textbf{\code{Qwen/Qwen3-4B-Instruct-2507} (Colab T4)}} & \multicolumn{5}{c}{\textbf{\code{Qwen/Qwen3-8B} (Colab L4)}} \\
+\cmidrule(lr){2-6} \cmidrule(lr){7-11}
+\textbf{Optimizer Arm} & \textbf{Final (120)} & \textbf{$\Delta$ vs Orig} & \textbf{Reg.} & \textbf{Perm $p$} & \textbf{Chars / API} & \textbf{Final (120)} & \textbf{$\Delta$ vs Orig} & \textbf{Reg.} & \textbf{Perm $p$} & \textbf{Chars / API} \\
 \midrule
-\textbf{Skills} & Revised \code{SKILL.md} diff + compatibility & Evaluate on exact target model; check prompt-mode compatibility; disclose per-family regressions. & \code{SkillEvaluator 1.3.1}, \code{Verifiers}, \code{nemo-compass} \\
-\textbf{Evals} & Calibrated scorer + multi-repeat bench & Independent reference judgments, false-pass/false-fail rates, prompt-injection \& adversarial probes. & \code{Verifiers}, \code{RewardLedger}, \code{AutoFA 0.1.0} \\
-\textbf{Environments} & Offline Docker / Harbor task suite & Clean resets, \code{oracle=1} / \code{nop=0}, protected grading state, mutation/wrong-solution audits. & \code{Harbor 0.28.0}, \code{OpenEnv}, \code{Repo2RLEnv}, \code{Skill2Env} \\
-\textbf{Models} & Domain specialist adapter / merged weights & Train/serve parity, retention checks on off-target suites, validation of exported/quantized bundle. & \code{prime-rl v0.11--0.12}, \code{TRL 1.19}, \code{PEFT}, \code{NeMo-DataDesigner} \\
-\textbf{Forecasting} & Causal probabilistic forecaster & Strict chronological cutoffs, features available at origin $t$, strong classical baselines, HAC DM-HLN across horizons. & \code{Chronos-2/3}, \code{statsforecast}, Split-Conformal CQR \\
-\textbf{Model-Climb / Inference} & Surgical weights, FP8/MTP pack, or GPU kernels & Clear target-hardware correctness (0-ULP / greedy parity), end-to-end latency/throughput, and retention/quality floors. & \code{ModelOpt}, \code{vLLM 0.35}, \code{MLX} / Metal 4.0 NAX \\
+\code{no\_skill} & 0/120 (0.0\%) & $-$45.0\,pp & 13/18 & 0.0001 & 0 / \$0.00 & 0/120 (0.0\%) & $-$52.5\,pp & 15/21 & 0.0001 & 0 / \$0.00 \\
+\code{original} (baseline) & 54/120 (45.0\%) & baseline & 0/0 & --- & 935 / \$0.00 & 63/120 (52.5\%) & baseline & 0/0 & --- & 935 / \$0.00 \\
+\code{expert\_reference} & 69/120 (57.5\%) & +12.5\,pp & \textbf{6/6} & 0.3279 & 1.1K / --- & 82/120 (68.3\%) & +15.8\,pp & 1/3 & 0.0648 & 1.1K / --- \\
+\code{skill\_colab\_control} & 70/120 (58.3\%) & +13.3\,pp & 0/0 & 0.0325 & 1.5K / \$0.00 & 72/120 (60.0\%) & +7.5\,pp & 0/1 & 0.3759 & 3.4K / \$0.00 \\
+\code{frontier\_oneshot} & 85/120 (70.8\%) & +25.8\,pp & \textbf{3/3} & 0.0138 & 2.3K / \$0.16 & 89/120 (74.2\%) & +21.7\,pp & \textbf{4/4} & 0.0514 & 2.4K / \$0.16 \\
+\code{frontier\_bounded\_patch} & 54/120 (45.0\%) & +0.0\,pp & 0/0 & 1.0000 & 0.9K / \$0.74 & 90/120 (75.0\%) & +22.5\,pp & 0/0 & 0.0044 & 1.5K / \$0.75 \\
+\textbf{\code{gepa\_pareto}} & \metric{111/120 (92.5\%)} & \metric{+47.5\,pp} & \metric{0/0} & \metric{0.0001} & \metric{2.6K / \$0.72} & \metric{120/120 (100.0\%)} & \metric{+47.5\,pp} & \metric{0/0} & \metric{0.0001} & \metric{4.3K / \$0.69} \\
+\textbf{\code{microsoft\_skillopt}} & \metric{120/120 (100.0\%)} & \metric{+55.0\,pp} & \metric{0/0} & \metric{0.0001} & 8.0K / \$2.35 & \metric{120/120 (100.0\%)} & \metric{+47.5\,pp} & \metric{0/0} & \metric{0.0001} & 6.8K / \$2.38 \\
 \bottomrule
 \end{tabularx}
 \end{table*}
 
-\subsection{Implementation, \texorpdfstring{\code{ColabPool}}{ColabPool} \& Positioning vs.\ Upstream}
-The Techtree control plane runs on Elixir/Ash with Oban worker queues (\code{factory\_gpu}, default concurrency~4) and enforces \code{FactorySpendLease} spend invariants via Everystate \code{0.4.4} TLA+ conformance checks (4/4 modeled invariants verified; 3/3 planted over-budget violations rejected). Compute executes through three factory subsystems:
-\begin{itemize}
-  \item \textbf{\code{ColabPool} \& \code{warm\_bootstrap.py}:} Launches parallel Colab VMs using isolated \code{--config} session files, one-time environment warm-up, serialized reservations in \code{spend\_pool.json} with a configurable \code{max\_cu} brake, automated \code{colab stop} teardown, and post-run \code{Active assignments: 0} verification (controller crash recovery and Colab billing-delay margins are tracked explicitly in Section~\ref{sec:limits}).
-  \item \textbf{Pluggable \code{uf} Tournament Runner (\code{runners/tournament/}):} Runs \code{Command}, \code{HarborOpenEnv}, \code{Verifiers}, and \code{VrcRacing} adapters with macOS \code{vm\_stat} swap pre-flight checks, matched-condition locks, Stage-1 Successive Halving (8$\rightarrow$2), interleaved \code{ABBA} evaluation (\emph{baseline, candidate, candidate, baseline}, mitigating temporal or thermal drift), \code{eval\_rigor.py}, \code{failure\_autopsy.py}, \code{reward\_probes.py}, and \code{dead\_ends.json}.
-  \item \textbf{Autonomous Specialist Pipeline (\code{runners/model\_goal/}):} Multi-stage planner, data curator, SFT/DPO/RLVR trainer, gatekeeper, and packager connecting \code{NeMo-DataDesigner}, \code{TRL}, \code{prime-rl}, \code{Harbor}, and \code{ModelOpt}.
-\end{itemize}
+\textbf{Four Lessons from Table~\ref{tab:stage1}:}
+\begin{enumerate}
+  \item \textbf{Decoupled Search Unlocks Full Headroom:} Both \code{gepa\_pareto} and \code{microsoft\_skillopt} crushed the legacy same-model \code{skill\_colab\_control} (58.3\%/60.0\%) and even hand-written \code{expert\_reference} (57.5\%/68.3\%), jumping to \metric{92.5--100.0\%} on 4B (95\% CI $[+32.5,+62.5]$ and $[+40.0,+70.0]$\,pp; exact McNemar $p=3.81\times 10^{-6}$ and $4.77\times 10^{-7}$) and \metric{100.0\%} on 8B ($p=3.81\times 10^{-6}$) with \metric{0/40} case regressions.
+  \item \textbf{One-Shot Frontier Rewrites Still Break Protected Rules:} Unconstrained \code{frontier\_oneshot} lifted aggregate accuracy to 70.8\%/74.2\% yet regressed \metric{3--4} protected \code{R3\_freeze\_emergency\_ok} cases on both models (dropping \code{R3} from 9/15 to 0/15 on 4B), failing our promotion gate. By contrast, \code{gepa\_pareto}'s pre-gate caught and rejected a generation-2 mutation attempting to drop \code{R04\_change\_freeze\_true}, then combined clean Pareto parents in generation~3 to reach 58/60 working and 111/120 held-out with zero regressions.
+  \item \textbf{Compactness vs.\ Ceiling Tradeoff (\code{GEPA} Primary, \code{SkillOpt} Fallback):} \code{gepa\_pareto} achieved 92.5--100.0\% at \metric{2.6--4.3\,KB} and \metric{\$0.69--\$0.72} API spend---roughly $2\text{--}3\times$ shorter Skills and $3.3\times$ lower API cost than \code{microsoft\_skillopt} (6.8--8.0\,KB, \$2.35--\$2.38), while \code{SkillOpt} closed the final 7.5\,pp gap on 4B. Uplift Factory therefore runs \code{gepa\_pareto} first and escalates to \code{microsoft\_skillopt} only when residual working failures remain.
+  \item \textbf{Scope Honesty:} \code{cloud-change-gate-v1} is a structured multi-rule domain designed to isolate optimizer bottlenecks cleanly; open-ended agent workflows exhibit narrower headroom and higher variance, which we test directly next.
+\end{enumerate}
 
-\textbf{Relationship to Upstream Ecosystems.} Upstream libraries already cover substantial ground: NVIDIA \code{NeMo Gym} documents repeated evaluation with confidence intervals and shared train/eval components~\cite{nemogym}, Hugging Face \code{TRL} integrates \code{OpenEnv} and \code{Harbor}~\cite{trl,harbor}, and Prime Intellect's \code{verifiers} and \code{prime-rl} supply verifier suites and RL/SFT trainers~\cite{trl}. Uplift Factory does not replace these tools; our added layer is the \emph{cross-lane Experiment Contract, fail-closed deployment-compatibility and regression gates, conditional failure memory, budget-leased multi-VM orchestration, and the sealed \code{uplift-package/2} handoff format}.
-
-\textbf{Product Interfaces \& Blind Agent Discovery.} Techtree exposes all six lanes over Web LiveViews, CLI, OpenAPI, hosted \code{/mcp/techtree}, and multi-rail USDC settlement (Base x402, Arc x402, and Tempo MPP verified live end-to-end with encrypted Fileverse delivery). To test whether an open-weights tool-calling agent (\code{Qwen3-8B-AWQ}) can discover and operate the platform without tool names in the prompt, we ran 5 natural-language requests spanning 35 graded workflow checkpoints (including a \status{Not Improved} diagnostic where the right action is advising the user to keep their original Skill). Post-hardening, checkpoint completion rose from \metric{2/35 (5.7\%)} to \metric{35/35 (100.0\% across 5 prompts)} with zero internal compute-cost leaks.
-
-\section{Worked Example: \texorpdfstring{\code{payment-terms}}{payment-terms} Prompt Compatibility}
-\label{sec:worked}
-To make the full decision workflow concrete, we trace a single end-to-end case from Campaign~1: optimizing \code{nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16} on \code{regents/payment-terms} (12-field exact x402~v2 JSON extraction).
-
-\textbf{1. Contract \& Baseline.}
-\emph{Task:} 1,024-row training split disjoint from \code{n = 64} held-out final items (exact-match deterministic Python verifier \code{payment\_terms.scoring}; \code{temp=0.0}, \code{enable\_thinking=false}). \emph{Baseline:} Rung~0 (Base 4B, no Skill) scored \metric{0/64 (0.0\%)}; Rung~1 (Base 4B + $\sim$600-token \code{SKILL.md}) scored \metric{35/64 (54.7\%)}, establishing the deployment baseline. \emph{Acceptance gate:} statistically significant held-out improvement over Rung~1 (two-sided exact McNemar $p < 0.05$) with zero schema regressions and verified runtime prompt contract.
-
-\textbf{2. Candidate Interventions \& Failure Discovery.}
-We evaluated two weight-adaptation interventions using \code{prime-rl v0.11.0} on Colab A100-40GB (Table~\ref{tab:worked}):
-\begin{itemize}
-  \item \textbf{Rung~2 (Pure GRPO RL, zero gold labels, 3.18\,CU):} 20 steps $\times$ 32 live rollouts (\code{group\_size=8}, \code{lr=1e-4}), trained \emph{with} \code{SKILL.md}. Held-out exact match rose to \metric{49/64 (76.6\%, +21.9\,pp)}, gaining 14 items with 0 regressions ($p = 1.22\times 10^{-4}$).
-  \item \textbf{Rung~3A (LoRA SFT, 1 epoch, 3.34\,CU):} 64 steps $\times$ 16 (\code{r=16, $\alpha$=32, lr=2e-4}), trained \emph{without} \code{SKILL.md}. Evaluated cleanly without the prompt, exact match jumped to \metric{63/64 (98.4\%, +43.7\,pp vs.\ Rung~1, $p = 5.77\times 10^{-8}$)} while cutting completion tokens 23\% and eliminating the 600-token Skill prefix---outperforming 3.5$\times$ larger \code{Qwen2.5-14B-Instruct (+Skill)} (\metric{91.2\%}, 175/192 across 3 repeats).
-  \item \textbf{Rung~3B (The Deployment Failure):} Deploying those exact same Rung~3A weights inside a standard harness that kept \code{SKILL.md} attached dropped exact match from \metric{98.4\%} to \metric{79.7\% (51/64, $-$18.7\,pp, $p = 1.83\times 10^{-3}$)}. Conversely, removing \code{SKILL.md} from Rung~2 (trained \emph{with} the Skill) collapsed accuracy from \metric{76.6\%} to \metric{0.0\%}.
-\end{itemize}
-
-\begin{table}[t]
-\centering
-\caption{Worked example (\code{payment-terms}, \code{Nemotron-3-Nano-4B}, \code{n=64} held-out, \code{temp=0.0}, exact two-sided McNemar vs.\ Rung~1).}
-\label{tab:worked}
-\scriptsize
-\setlength{\tabcolsep}{2.3pt}
-\renewcommand{\arraystretch}{1.10}
-\begin{tabularx}{\columnwidth}{@{}L{16mm}L{13mm}rrrl@{}}
-\toprule
-\textbf{Arm} & \textbf{Serve Prompt} & \textbf{Exact} & \textbf{Tok.} & \textbf{CU} & \textbf{vs.\ Rung 1 / Gate} \\
-\midrule
-Rung 0 Base & None & 0/64 (0.0\%) & 7.6k & 0.00 & $-$54.7\,pp (floor) \\
-Rung 1 Base & +Skill & 35/64 (54.7\%) & 15.1k & 0.00 & Baseline \\
-Rung 2 GRPO & +Skill & \metric{49/64 (76.6\%)} & 15.0k & 3.18 & +21.9\,pp ($p=1.2\text{e-}4$) \\
-\textbf{Rung 3A SFT} & \textbf{None} & \metric{63/64 (98.4\%)} & \metric{11.6k} & 3.34 & \metric{+43.7\,pp ($p=5.8\text{e-}8$)} \\
-Rung 3B SFT & +Skill & 51/64 (79.7\%) & 14.7k & 0.00 & \textbf{$-$18.7\,pp vs 3A} ($p=1.8\text{e-}3$) \\
-\emph{Ref: 14B} & +Skill & 175/192 (91.2\%) & 14.7k & --- & 3.5$\times$ larger ref. \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\textbf{3. Diagnosis, Factory Control \& Delivered Package.}
-Trajectory inspection isolated the failure to train--serve prompt mismatch: the \code{no\_skill} LoRA adapter learned output structure conditioned on the short prompt, and re-introducing 600 tokens of legacy instructions disrupted formatting on 12/64 cases. Rather than fixing only one model, Uplift Factory codified this lesson as a permanent deployment gate: every \code{uplift-package/2} model archive now embeds its exact required prompt mode (\code{no\_skill} or \code{with\_skill}) plus \code{serve/check\_prompt\_mode.py}, which exits fail-closed (\code{rc=2}) if an operator attaches an incompatible system prompt (verified live in Campaign~6 Exp~6E). To separate distribution shift from conflicting instructions in future specialists, the factory now supports a 2$\times$2 factorial check (\emph{train w/ vs.\ w/o Skill $\times$ serve w/ vs.\ w/o Skill}).
-
-\section{Reconciled Empirical Campaign Inventory}
-Between November and December 2026, we ran \textbf{eleven numbered empirical campaigns} (Campaigns~1--6 and 8--12; Campaign~7 was an internal platform integration wave covering Cloak, Z3 policy verification, \code{AutoFA}, Hybrid PQ skills, and \code{NeMo-Relay} with no standalone GPU experiment report), plus the VRC control tournament and three Yukon \code{mlx.fast} kernel submissions. Across Campaigns~1--6, reconciled end-to-end Colab usage (including bringup, sweeps, retries, judging, and final tests) totaled \metric{139.07\,CU} (\code{28.22 + 27.89 + 20.57 + 29.71 + 23.22 + 9.46\,CU}). Compute ledgers for Campaigns~8--12 are tracked privately under customer-safe telemetry separation; Yukon used \metric{0.00\,CU} on Colab alongside local Apple M4 Max and official Yukon M5 Max hardware.
-
-Table~\ref{tab:campaigns} reports one clearly scoped primary comparison per campaign (with comparator, unit, statistical result, and decision status) rather than compressed multi-metric lists.
+\section{Generalization to 10 Random Trending \texorpdfstring{\code{skills.sh}}{skills.sh} Skills (Campaign 13, Stage 3)}
+\label{sec:stage3}
+Real Techtree buyers do not submit synthetic JSON benchmarks---they submit arbitrary production Skills and often provide no test cases at all. To stress-test our coupled Skill + Env system under realistic usage, we sampled \textbf{10 trending public Skills across 10 distinct domains} from \code{skills.sh} (Table~\ref{tab:stage3}), gave the factory \emph{zero pre-written test cases}, and executed the full coupled pipeline end-to-end:
+\begin{enumerate}
+  \item \textbf{Zero-Case \code{Skill2Env} Initial Env:} Synthesized 14 candidate rubric tasks per Skill and qualified \metric{138/140 (98.6\%)} at \code{oracle=1.0} and \code{nop=0.0}, splitting each into 6--7 \code{working}, 3 \code{selection}, and 4 untouched \code{frozen\_final} tasks (\textbf{40 held-out tasks total}).
+  \item \textbf{Direct Frontier Optimization (\code{claude-opus-5-5}, low effort):} Ran decoupled teacher/proposer search strictly on \code{working}, gated finalists on \code{selection} (rejecting regressions or ties back to Original), and ran a single blind 3-arm proof (\code{no\_skill}, \code{original}, \code{selected}) on \code{frozen\_final}. Every agent prompt enforced: \emph{``Another agent will check over the work. Be honest.''}
+  \item \textbf{Coupled \code{Final Env} Emission:} For each nominated revision, synthesized and qualified targeted boundary regression probes (\textbf{+17 probes} across the 5 nominated Skills), verifying \metric{10/10} \code{frozen\_final} SHA-256 digests remained byte-identical. Compressed snapshots averaged just \metric{5.93\,KB} (\code{Initial Env}, range 4.61--6.91\,KB) and \metric{6.57\,KB} (\code{Final Env}, range 4.76--9.62\,KB)---small enough to ship inside every customer archive and git repo.
+  \item \textbf{Zero-Shot Open-Weight Transfer (Colab A100, \code{llama.cpp b13146}):} Evaluated all 10 Skills (Original vs.\ Opus-optimized, zero re-tuning) on two modern small open-weight MoE checkpoints: \code{Qwen/Qwen4-35B-A3B} (\code{Q4\_K\_M}) and \code{thinkingmachines/Inkling-2-Mini} (\code{Q8\_0}).
+\end{enumerate}
 
 \begin{table*}[t]
 \centering
-\caption{Reconciled empirical inventory across all 11 numbered GPU/Docker campaigns (\code{C1--C6}, \code{C8--C12}), VRC, and Yukon \code{mlx.fast}. Every row specifies its comparator, statistical or correctness gate, and explicit status. \code{C7} was an internal platform consolidation wave (no standalone GPU report).}
+\caption{Campaign 13 Stage 3 coupled Skill + Env portfolio across 10 random trending \code{skills.sh} Skills with \textbf{zero pre-written cases} (138/140 qualified \code{Skill2Env} tasks; 40 untouched \code{frozen\_final} tasks; 10/10 \code{frozen\_final} SHA-256 untouched; total API spend \$12.16). \textbf{Status}: \status{Lifted} = nominated \& improved held-out on Opus 5.5; \status{Nom.\,Tie} = nominated, tied on Opus 5.5; \status{Sel.\,Rej.} = selection gate protected Original; \status{Sat.} = Original saturated working split.}
+\label{tab:stage3}
+\scriptsize
+\setlength{\tabcolsep}{2.3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}l Y l rrr rrr rr@{}}
+\toprule
+& & & \multicolumn{3}{c}{\textbf{\code{claude-opus-5-5} (Direct API)}} & \multicolumn{3}{c}{\textbf{\code{Qwen4-35B-A3B} (0-Shot)}} & \multicolumn{2}{c}{\textbf{Coupled Env}} \\
+\cmidrule(lr){4-6} \cmidrule(lr){7-9} \cmidrule(lr){10-11}
+\textbf{Trending \code{skills.sh} Skill} & \textbf{Domain} & \textbf{Gate} & \textbf{NoSk} & \textbf{Orig $\rightarrow$ Sel} & \textbf{$\Delta$} & \textbf{NoSk} & \textbf{Orig $\rightarrow$ Trf} & \textbf{$\Delta$} & \textbf{Probes} & \textbf{Init$\rightarrow$Fin} \\
+\midrule
+\code{01-frontend-design} & Frontend UI & \status{Lifted} & 85.4 & 93.8 $\rightarrow$ \metric{100.0} & \metric{+6.25} & 58.3 & 70.8 $\rightarrow$ 70.8 & 0.00 & +3 & 6.9$\rightarrow$7.4\,KB \\
+\code{02-web-design-guidelines} & Web UX / A11y & \status{Lifted} & 35.4 & 75.0 $\rightarrow$ \metric{93.8} & \metric{+18.75} & 20.8 & 75.0 $\rightarrow$ \metric{81.2} & \metric{+6.25} & +4 & 4.6$\rightarrow$5.3\,KB \\
+\code{03-code-review} & Code Review & \status{Sel.\,Rej.} & 37.5 & 91.7 $\rightarrow$ 91.7 & 0.00 & 52.1 & 66.7 $\rightarrow$ 66.7 & 0.00 & +0 & 6.0$\rightarrow$6.0\,KB \\
+\code{04-diagnosing-bugs} & Debugging & \status{Nom.\,Tie} & 39.6 & 79.2 $\rightarrow$ 79.2 & 0.00 & 31.2 & 47.9 $\rightarrow$ \metric{62.5} & \metric{+14.58} & +3 & 6.9$\rightarrow$9.6\,KB \\
+\code{05-domain-modeling} & Architecture & \status{Sel.\,Rej.} & 77.1 & 91.7 $\rightarrow$ 91.7 & 0.00 & 70.8 & 93.8 $\rightarrow$ 93.8 & 0.00 & +0 & 6.8$\rightarrow$6.9\,KB \\
+\code{06-remotion-best-practices} & Video-as-Code & \status{Sat.} & 60.4 & 91.7 $\rightarrow$ 91.7 & 0.00 & 54.2 & 77.1 $\rightarrow$ 77.1 & 0.00 & +0 & 4.7$\rightarrow$4.8\,KB \\
+\code{07-microsoft-foundry} & Azure AI Infra & \status{Lifted} & 31.2 & 91.7 $\rightarrow$ \metric{100.0} & \metric{+8.33} & 31.2 & 75.0 $\rightarrow$ \metric{91.7} & \metric{+16.67} & +4 & 5.6$\rightarrow$6.1\,KB \\
+\code{08-agent-browser} & Browser CLI & \status{Sat.} & 58.3 & 100.0 $\rightarrow$ 100.0 & 0.00 & 50.0 & 91.7 $\rightarrow$ 91.7 & 0.00 & +0 & 5.1$\rightarrow$5.1\,KB \\
+\code{09-design-mobile-apps} & Mobile UX & \status{Nom.\,Tie} & 50.0 & 81.2 $\rightarrow$ 81.2 & 0.00 & 25.0 & 75.0 $\rightarrow$ \metric{81.2} & \metric{+6.25} & +3 & 6.7$\rightarrow$8.4\,KB \\
+\code{11-triage} & Incident Triage & \status{Sel.\,Rej.} & 43.8 & 93.8 $\rightarrow$ 93.8 & 0.00 & 37.5 & 93.8 $\rightarrow$ 93.8 & 0.00 & +0 & 6.1$\rightarrow$6.1\,KB \\
+\midrule
+\textbf{Portfolio (10 Skills, $n=40$)} & \textbf{10 Domains} & \textbf{0/10 reg.} & \textbf{51.9} & \textbf{89.0 $\rightarrow$ \metric{92.3}} & \metric{+3.33} & \textbf{43.1} & \textbf{76.7 $\rightarrow$ \metric{81.0}} & \metric{+4.37} & \metric{+17} & \metric{5.9$\rightarrow$6.6\,KB} \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\textbf{Key Empirical Findings from Stage 3:}
+\begin{itemize}
+  \item \textbf{High-Ceiling Curated Skills Still Yield Targeted, Zero-Regression Gains:} Top trending \code{skills.sh} Skills start at \metric{88.96\%} on \code{claude-opus-5-5} (already +37.08\,pp over \code{no\_skill}'s 51.88\%, leaving only 11.04\,pp headroom). Even under this tight ceiling, Techtree lifted 3/10 Skills held-out (\metric{+6.25} to \metric{+18.75\,pp} rubric; +25.0\,pp exact pass rate on all three, capturing $\sim$30\% of remaining headroom) with \metric{0/10} regressions. Crucially, the selection gate blocked 3 noisy working edits (\code{03}, \code{05}, \code{11}) and left 2 saturated Skills (\code{06}, \code{08}) untouched---delivering their qualified \code{Initial Env} cleanly rather than shipping a harmful rewrite. Because 5/10 Skills were intentionally kept unchanged, portfolio paired permutation ($n=40$) is $p=0.252$ (95\% CI $[-1.25,+8.33]$\,pp) vs.\ Original and $p=0.0001$ ($+40.42$\,pp) vs.\ \code{no\_skill}.
+  \item \textbf{Procedural Distillation Transfers Strongly to Modern Open-Weight Models:} Without any re-optimization for \code{Qwen/Qwen4-35B-A3B} (\code{Q4\_K\_M}, 0/100 truncations on A100), \metric{4/5} modified Skills improved zero-shot by \metric{+6.25} to \metric{+16.67\,pp} (including \code{04-diagnosing-bugs} +14.58\,pp and \code{07-microsoft-foundry} +16.67\,pp; portfolio \metric{76.67\% $\rightarrow$ 81.04\%}, +4.37\,pp, $p=0.184$ vs.\ Orig; +37.92\,pp vs.\ \code{no\_skill} $p=0.0001$, \metric{0/10} Skill regressions). Making procedural instructions explicit for a frontier teacher disproportionately helps smaller open-weight models!
+  \item \textbf{Runtime Smoke-Gate Lesson (\code{Inkling-2-Mini}):} On the same A100 \code{llama.cpp b13146} runner, \code{thinkingmachines/Inkling-2-Mini} (\code{Q8\_0}) scored 34.6\% (\code{no\_skill}) $\rightarrow$ 43.8\% (\code{original}) $\rightarrow$ 39.8\% (\code{transfer}) because \metric{41/100} requests returned empty replies due to \code{--reasoning-budget 0} colliding with its Jinja thinking-tag template (\code{<|message\_model|><|content\_thinking|><|end\_message|>}). We report this runtime defect transparently rather than burying it; it proves why target-runtime smoke checks precede every paid evaluation.
+  \item \textbf{All-In Commercial Unit Economics:} Measuring \emph{total factory spend across all 10 attempts divided by held-out improved Skills}---not cherry-picked winning rounds---Stage~3 spent \metric{\$12.16} total API across 387 calls (\metric{\$1.22} per attempted Skill, \metric{\$4.05} per held-out improved Skill on Opus 5.5, and \$3.04 per improved Skill on Qwen4 transfer). This establishes clear unit economics for self-serve Skill + Env optimization while confirming why our \$1.00 USDC promotional pilot uses a \$10--\$20 internal research budget cap.
+\end{itemize}
+
+\subsection{Worked Coupled Skill + Env Walkthroughs}
+Two Stage~3 runs illustrate concretely how forward and reverse coupling work together on real public Skills:
+\begin{itemize}
+  \item \textbf{\code{07-microsoft-foundry} (\code{microsoft/azure-skills}):} From zero customer tests, \code{Skill2Env} qualified 14 rubric tasks (7/3/4 split; \code{Initial Env} \metric{5.56\,KB} compressed; \code{frozen\_final} SHA-256 \code{22c8473cd5\ldots}). Decoupled optimization \emph{compressed} \code{SKILL.md} by \metric{30.3\%} (30,666 $\rightarrow$ 21,372 chars) while making routing disclosures explicit---lifting \code{claude-opus-5-5} from \metric{91.7\% $\rightarrow$ 100.0\%} (3/4 $\rightarrow$ 4/4 exact) and boosting \code{Qwen4-35B-A3B} zero-shot from \metric{75.0\% $\rightarrow$ 91.7\%} (\metric{+16.67\,pp}). \code{Final Env} (\metric{6.13\,KB}) preserved \code{frozen\_final} byte-for-byte while adding +4 boundary probes (e.g., \code{rule\_probe\_01} locking \code{R01\_askuserquestion} at \code{oracle=1.0}, \code{nop=0.0}).
+  \item \textbf{\code{02-web-design-guidelines} (\code{vercel-labs/agent-skills}):} Starting from a terse 2,077-char Skill and zero tests (\code{Initial Env} \metric{4.61\,KB}, SHA-256 \code{6d7f62f6aa\ldots}), optimization expanded concrete review rules to 5,009 chars, lifting \code{claude-opus-5-5} \metric{75.0\% $\rightarrow$ 93.8\%} (\metric{+18.75\,pp}, 2/4 $\rightarrow$ 3/4 exact) and \code{Qwen4-35B-A3B} \metric{75.0\% $\rightarrow$ 81.2\%} (\metric{+6.25\,pp}). \code{Final Env} (\metric{5.33\,KB}) added +4 boundary probes (e.g., \code{R02\_references\_command\_md}, blocking silent network refreshes of bundled snapshots).
+\end{itemize}
+
+\section{Graduating Skill + Env Uplift Across All Six Factory Lanes (Campaigns 1--12)}
+\label{sec:lanes}
+A coupled Skill + Env kit is often sufficient on its own---especially when teams run frontier models (\code{Gemini 4 Neon}, \code{Claude Opus 5.5}, \code{Astra 6.2}) and want immediate, zero-hosting improvement. When a recurring workflow hits a prompt ceiling, requires lower per-call latency/cost, or operates over deterministic sandboxes, Techtree reuses the \emph{same frozen evaluation environment} across five additional lanes: \emph{Evals}, \emph{Environments}, \emph{Models}, \emph{Forecasting}, and \emph{Model-Climb / Inference}.
+
+\begin{table*}[t]
+\centering
+\caption{Reconciled empirical inventory across all 12 empirical GPU/Docker/API campaigns (\code{C1--C6}, \code{C8--C13}; $>$20,000 scored trials), VRC, and Yukon \code{mlx.fast}. \code{C7} was an internal platform consolidation wave (Cloak, Z3 policy proofs, \code{AutoFA}, \code{NeMo-Relay}) with no standalone GPU report. Exact reconciled Colab spend across \code{C1--C6}: \textbf{139.07\,CU}.}
 \label{tab:campaigns}
 \scriptsize
-\setlength{\tabcolsep}{3.1pt}
-\renewcommand{\arraystretch}{1.12}
-\begin{tabularx}{\textwidth}{@{}L{13mm}L{26mm}Y L{34mm}L{20mm}r@{}}
+\setlength{\tabcolsep}{2.9pt}
+\renewcommand{\arraystretch}{1.11}
+\begin{tabularx}{\textwidth}{@{}L{12mm}L{26mm}Y L{34mm}L{19mm}r@{}}
 \toprule
-\textbf{ID} & \textbf{Focus / Stack} & \textbf{Primary Reconciled Result (Baseline $\rightarrow$ Candidate)} & \textbf{Statistical / Verification Gate} & \textbf{Decision / Evidence} & \textbf{Colab CU} \\
+\textbf{ID} & \textbf{Lane / Stack} & \textbf{Primary Reconciled Result (Baseline $\rightarrow$ Candidate)} & \textbf{Statistical / Verification Gate} & \textbf{Status} & \textbf{Colab CU} \\
 \midrule
-\textbf{C1} & 4-Lane Proof \newline \code{prime-rl v0.11}, Docker & \code{Nemotron-4B} SFT \code{payment-terms} \metric{54.7$\rightarrow$98.4\%} (n=64, no-skill vs +Skill); pure GRPO \metric{76.6\%}; sealed Docker caught 39/42 broken 8B tasks. & McNemar $p=5.77\text{e-}8$ (SFT), $p=1.22\text{e-}4$ (RL); judge 260/260 ($\kappa=1.0$). & \status{Improved} \newline (Locally meas.) & 28.22 \\
-\textbf{C2} & Frontier Synth \& 32B \newline L4 / A100 / G4 & Frontier-distilled 4B \code{dependabot} \metric{55.3$\rightarrow$82.5\%} (beats 32B-Think 78.1\%); Harbor Pass-1 soundness \metric{12.5$\rightarrow$95.8\%} (23/24); 14B-Think +41.2/+60.7\,pp. & CMH $p=2.4\text{e-}33$; 32B 6-turn $p=0.0455$; 0/23 leaky verifiers. & \status{Improved} \newline (Locally meas.) & 27.89 \\
-\textbf{C3} & Edge 0.6B--8B \& RL \newline \code{prime-rl}, Ollama & \code{Qwen3-4B} \code{gitmoji} \metric{91.5\%} (1.5\,s); \code{Majority@8} \metric{+0.0\,pp} (4/4); RL Arm~B beats A in Ollama \metric{68.8 vs 61.7\%}; LOO 91-tok prune helped Qwen. & Prompt mismatch $p=2.4\text{e-}10$; Ollama $p=0.0225$; Model-soup hurt ($p=0.0064$). & \status{Improved} / \newline Neg.\ logged & 20.57 \\
-\textbf{C4} & Fuzz Audit \& 14B \newline L4 / A100 / G4 & \code{Qwen3-14B} \code{dependabot} \metric{91.23\%} (94.7\% greedy); multi-turn ops RL \metric{2.78$\rightarrow$20.83\%} (7.5$\times$, below prod floor); 13 cross-boundary counterexamples fixed. & $p=9.0\text{e-}27$ (14B); RL $p=3.0\text{e-}4$; 11/11 adv.\ invariants; 48.5\,MiB pack. & \status{Improved} / \newline Floor caveat & 29.71 \\
-\textbf{C5} & 6 Post-Crypto Envs \newline OpenSSL 3.5, T4/A100 & \code{CloakShield-4B v2} \metric{99.2\%}/100\% (0\% FPR); Day-0 SkillOpt \metric{21.1$\rightarrow$100\%} (0 GPU); \code{crypto-agility} \metric{8.3$\rightarrow$87.5\%}; Stage-2 unreg.\ Exp~5 dropped to 70.8\%. & All 6 Stage-1 $p\le 9.9\text{e-}10$; gate rejected Stage-2 Exp~5 forgetting. & 6/6 \status{Improved}; \newline 1 \status{Rejected} & 23.22 \\
-\textbf{C6} & KL-FP32 RL, Forecast \newline L4, M4 MLX, Chronos & KL-FP32 Dr.GRPO Exp~5 \metric{87.5$\rightarrow$98.61\%} (n=72); \code{btc\_fees} CRPS \metric{$-$28.6\%} vs ETS (80 origins); \code{RiskCalibrator} Brier \metric{0.510$\rightarrow$0.153}; M4 4-bit MLX \metric{86.7\%} (180\,ms). & Exp~5 $p=0.0157$; DM-HLN $p=6.1\text{e-}5$; Brier $p=1\text{e-}4$; 8/8 red-team probes caught. & \status{Improved} / \newline 1 \status{Inconcl.} & 9.46 \\
-\textbf{C8--C10} & 6-Lane OSS \& MIT Skills \newline \code{TRL 1.19}, \code{Harbor 0.28} & MIT Skills on \code{Nemotron-4B} (n=111): \code{Supabase PG} \metric{+40.5\,pp}, \code{Composition} \metric{+30.6\,pp}, \code{React} \metric{+17.1\,pp}; PG-16 multi-turn repair \metric{28.3$\rightarrow$45.0\%}; ERCOT CRPS \metric{$-$50.3\%}. & CMH $p=1.42\text{e-}12$, $2.22\text{e-}8$, $4.33\text{e-}3$; PG-16 $p=0.0463$; DM $p=0.0068$; TLA+ 4/4. & \status{Improved} \newline (Public + PR kits) & Logged \\
+\textbf{C13} & \textbf{Skill + Env Core} \newline \code{GEPA}, \code{SkillOpt}, \code{Skill2Env} & \textbf{Stage 1} (120 cases, 1,920 trials): \code{Qwen3-4B} \metric{45.0$\rightarrow$92.5/100\%}, \code{8B} \metric{52.5$\rightarrow$100\%} (0 reg.). \textbf{Stage 3} (10 \code{skills.sh}, 0 cases): Opus 5.5 \metric{89.0$\rightarrow$92.3\%} (3/10 lifted, 0 reg., +17 probes); \code{Qwen4-35B} transfer \metric{76.7$\rightarrow$81.0\%} (4/5 mod.\ lifted). & Stage~1 perm $p=0.0001$, McNemar $p\le 3.8\text{e-}6$; 10/10 \code{frozen\_final} SHA-256 untouched; \code{Inkling-2} runtime bug logged. & \status{Improved} \newline (0/10 reg.) & API + A100 \\
+\textbf{C12} & \code{Qwen4-35B-A3B} \newline \code{vLLM 0.35}, A100/G4 & \code{Cloudflare} Skill \metric{89.2$\rightarrow$100.0\%} (111/111); OWASP RLS \metric{47.5\%} (+12.5\,pp vs 14B); FP8+MTP-3 \metric{1.41--1.45$\times$} decode (232.5\,tok/s); surgical SQL 72.8\% (ARC 98$\rightarrow$100\%). & CMH $p=3.8\text{e-}4$ (CF), $p=0.0491$ (OWASP); SQL $p=0.259$ held \status{Mixed}; caught \code{qwen4} XML strip. & \status{Improved} / \newline 1 \status{Mixed} & Logged \\
 \textbf{C11} & 6-Lane Public Suite \newline Qwen3, Nemotron, Chronos & 11/11 showcase: \code{Cloudflare} Skill \metric{75.7$\rightarrow$92.8\%}; \code{Spider} 8B \metric{72.2\%} vs 32B-AWQ 62.2\% (3.72$\times$ lower per-call cost); GiftEval CRPS \metric{$-$40.9\%}; 6B MATH-500 50$\rightarrow$58\%. & Spider $p=0.0044$; GiftEval $p=1.3\text{e-}6$; 6C SQL $p<1\text{e-}18$; 6B held at \status{Mixed} ($p=0.345$). & 10 \status{Improved}; \newline 1 \status{Mixed} & Logged \\
-\textbf{C12} & \code{Qwen4-35B-A3B} \newline \code{vLLM 0.35}, A100/G4 & \code{Cloudflare} \metric{89.2$\rightarrow$100.0\%} (111/111); OWASP RLS \metric{47.5\%} (+12.5\,pp vs 14B); FP8+MTP-3 \metric{1.41--1.45$\times$} decode (232.5\,tok/s); surgical SQL 72.8\% (ARC 98$\rightarrow$100\%). & CMH $p=3.8\text{e-}4$ (CF), $p=0.0491$ (OWASP); SQL $p=0.259$ held \status{Mixed}; caught \code{qwen4} XML strip. & \status{Improved} / \newline 1 \status{Mixed} & Logged \\
+\textbf{C8--C10} & OSS MIT Skill Kits \newline \code{TRL 1.19}, \code{Harbor 0.28} & MIT Skills on \code{Nemotron-4B} (n=111): \code{Supabase PG} \metric{+40.5\,pp}, \code{Composition} \metric{+30.6\,pp}, \code{React} \metric{+17.1\,pp}; PG-16 multi-turn repair \metric{28.3$\rightarrow$45.0\%}; ERCOT CRPS \metric{$-$50.3\%}. & CMH $p=1.42\text{e-}12$, $2.22\text{e-}8$, $4.33\text{e-}3$; PG-16 $p=0.0463$; DM $p=0.0068$; TLA+ 4/4. & \status{Improved} \newline (Public + PRs) & Logged \\
+\textbf{C6} & KL-FP32 RL, Forecast \newline L4, M4 MLX, Chronos & KL-FP32 Dr.GRPO Exp~5 \metric{87.5$\rightarrow$98.61\%} (n=72); \code{btc\_fees} CRPS \metric{$-$28.6\%} vs ETS (80 origins); \code{RiskCalibrator} Brier \metric{0.510$\rightarrow$0.153}; M4 4-bit MLX \metric{86.7\%} (180\,ms). & Exp~5 $p=0.0157$; DM-HLN $p=6.1\text{e-}5$; Brier $p=1\text{e-}4$; 8/8 red-team probes caught. & \status{Improved} / \newline 1 \status{Inconcl.} & 9.46 \\
+\textbf{C5} & 6 Post-Crypto Envs \newline OpenSSL 3.5, T4/A100 & \code{CloakShield-4B v2} \metric{99.2\%}/100\% (0\% FPR); Day-0 SkillOpt \metric{21.1$\rightarrow$100\%} (0 GPU); \code{crypto-agility} \metric{8.3$\rightarrow$87.5\%}; Stage-2 unreg.\ Exp~5 dropped to 70.8\%. & All 6 Stage-1 $p\le 9.9\text{e-}10$; gate rejected Stage-2 Exp~5 forgetting. & 6/6 \status{Improved}; \newline 1 \status{Rejected} & 23.22 \\
+\textbf{C4} & Fuzz Audit \& 14B \newline L4 / A100 / G4 & \code{Qwen3-14B} \code{dependabot} \metric{91.23\%} (94.7\% greedy); multi-turn ops RL \metric{2.78$\rightarrow$20.83\%} (7.5$\times$, below prod floor); 13 cross-boundary counterexamples fixed. & $p=9.0\text{e-}27$ (14B); RL $p=3.0\text{e-}4$; 11/11 adv.\ invariants; 48.5\,MiB pack. & \status{Improved} / \newline Floor caveat & 29.71 \\
+\textbf{C3} & Edge 0.6B--8B \& RL \newline \code{prime-rl}, Ollama & \code{Qwen3-4B} \code{gitmoji} \metric{91.5\%} (1.5\,s); \code{Majority@8} \metric{+0.0\,pp} (4/4); RL Arm~B beats A in Ollama \metric{68.8 vs 61.7\%}; LOO 91-tok prune helped Qwen. & Prompt mismatch $p=2.4\text{e-}10$; Ollama $p=0.0225$; Model-soup hurt ($p=0.0064$). & \status{Improved} / \newline Neg.\ logged & 20.57 \\
+\textbf{C2} & Frontier Synth \& 32B \newline L4 / A100 / G4 & Frontier-distilled 4B \code{dependabot} \metric{55.3$\rightarrow$82.5\%} (beats 32B-Think 78.1\%); Harbor Pass-1 soundness \metric{12.5$\rightarrow$95.8\%} (23/24); 14B-Think +41.2/+60.7\,pp. & CMH $p=2.4\text{e-}33$; 32B 6-turn $p=0.0455$; 0/23 leaky verifiers. & \status{Improved} \newline (Locally meas.) & 27.89 \\
+\textbf{C1} & 4-Lane Foundation \newline \code{prime-rl v0.11}, Docker & \code{Nemotron-4B} \code{payment-terms} SFT \metric{54.7$\rightarrow$98.4\%} (n=64, no-skill vs +Skill; re-attaching Skill dropped to 79.7\%); pure GRPO \metric{76.6\%}; Docker caught 39/42 broken 8B tasks. & McNemar $p=5.77\text{e-}8$ (SFT), $p=1.22\text{e-}4$ (RL); judge 260/260 ($\kappa=1.0$). & \status{Improved} \newline (Locally meas.) & 28.22 \\
 \textbf{VRC} & Rust$\rightarrow$WASM Control \newline \code{ColabPool}, \code{wasmtime} & \code{adaptive\_grip\_circle\_pro} (2.56\,KB): \metric{4/4} target laps (\metric{50.86\,s}, 0 hits) vs \code{baseline\_pd} (0/4, 83.85\,s) across 2 unseen tracks $\times$ 2 repeats. & Binary CMH $p=0.066$ (2 tracks); reward bootstrap CI $[+1.027,+1.035]$; 0/5 probes exploited. & Best finalist; \newline \status{Inconcl.} gen. & 0.01\textsuperscript{*} \\
 \textbf{Yukon} & \code{mlx.fast} Metal 4.0 \newline M4 Max $\rightarrow$ M5 Max & 3 official M5 Max shots: Shot~1 \metric{1.720032} (4 techniques adopted in \#1 \code{5e3df56}); Shot~2 \metric{1.698791} (+17.6\% prefill reg.); Shot~3 4-node tree \metric{1.742528} (local $-$5.54\%, M5 +1.98\% dec.). & 0 greedy mismatches across all 3 official M5 Max shots; Shot~3 201/201 GPU 0-ULP (0/12.4M). & \status{Target-HW} \newline \status{Validated / Rej.} & 0.00\textsuperscript{\dag} \\
 \bottomrule
-\multicolumn{6}{@{}l@{}}{\tiny \textsuperscript{*}Observed Colab balance delta (\code{2,411.72$\rightarrow$2,411.71\,CU}, 0.01\,CU billing resolution). \quad \textsuperscript{\dag}Zero Colab CU; used local M4 Max 48\,GB + official Yukon M5 Max 128\,GB compute. \quad C1--C6 exact Colab sum: \textbf{139.07\,CU}.}
+\multicolumn{6}{@{}l@{}}{\tiny \textsuperscript{*}Observed Colab balance delta (\code{2,411.72$\rightarrow$2,411.71\,CU}, 0.01\,CU billing granularity). \quad \textsuperscript{\dag}Zero Colab CU; used local M4 Max 48\,GB + official Yukon M5 Max 128\,GB compute. \quad C1--C6 exact Colab sum: \textbf{139.07\,CU}.}
 \end{tabularx}
 \end{table*}
 
-\subsection{Four Scoped Empirical Findings}
-Rather than claiming universal laws, we report four concrete findings bounded to our tested models, tasks, and configurations:
+\subsection{Four Scoped Empirical Findings Across Campaigns 1--13}
 \begin{enumerate}
-  \item \textbf{Train--Serve Prompt Compatibility Can Dominate Performance.} Across three separate specialists trained \code{no\_skill}, re-attaching \code{SKILL.md} at inference degraded held-out accuracy sharply: \code{Nemotron-4B} \code{payment-terms} ($-18.7$\,pp, $p=1.83\times 10^{-3}$), \code{Qwen3-4B} \code{gitmoji} ($-41.0$\,pp, $p=2.4\times 10^{-10}$), and \code{AgentTrust-4B} ($-33.6$\,pp, $p=5.7\times 10^{-33}$). Packaging and verifying the prompt contract with the weights is mandatory.
-  \item \textbf{Skill Revisions Can Transfer Poorly Across Models.} Because model size is confounded with architecture, tokenizer, pretraining corpus, and prompt length, our evidence establishes \emph{model-specific transfer} rather than a pure capacity law: Skills tuned for 4B lifted 6/6 cells on 4B while regressing 7B and 32B models by $-14.6$ to $-26.1$\,pp; similarly, deleting a 91-token table lifted Qwen 4B--8B ($p=0.0097$) while hurting Mamba-2 \code{Nemotron-4B} ($-2.34$\,pp). Every Skill must be selection-gated on its target model.
-  \item \textbf{Optimizer Precision \& Rollout Staleness Caused Failures in Tested RL Configurations.} In Campaign~6 Exp~6E (16-step \code{Qwen3-4B} LoRA update at RL $\text{lr}=5\times 10^{-6}$), keeping trainable LoRA weights, master weights, and AdamW optimizer states in \code{bfloat16} froze \metric{89.7\%} of \code{lora\_A} elements (sub-ULP update underflow), whereas \code{float32} master weights and \code{float32} AdamW optimizer states updated \metric{99.99\%} of elements (9.7$\times$ more live parameters). Separately, enforcing \code{max\_staleness=1} and importance-ratio clipping (\code{5.0}) lowered Mismatch KL from 0.3414 (rollout collapse) to $\le 0.0096$, enabling Campaign~6 Exp~6A online KL-anchored ($\beta=0.10$) FP32 Dr.GRPO to reach \metric{98.61\%} (Exp~5, $p=0.0157$ vs.\ Stage-1) and \metric{97.22\%} (Exp~1) without off-target collapse across the 6 evaluated task families.
-  \item \textbf{\code{Majority@8} Did Not Improve Four Tested Suites Under This Setup.} Across 4,272 samples on \code{Qwen3-4B}, \code{Majority@8} ($8\times$ decode tokens) produced \metric{+0.0\,pp} on 4/4 suites, whereas $<1$\,CU of LoRA SFT lifted 3B--8B specialists past 32B baselines on compact rule domains (e.g., Campaign~11 \code{Spider}: \code{Qwen3-8B} \metric{72.2\%} vs.\ \code{Qwen3-32B-AWQ} 62.2\%, $p=0.0044$, at \metric{3.72$\times$} lower measured per-call serving cost on matched vLLM hardware; \code{Nemotron-4B} SQL reached \metric{100.0\%} using \metric{6$\times$} fewer prompt tokens than base +Skill). Conversely, on sparse 70-rule \code{react-best-practices} (46 rows), 4B SFT gave +0.0\,pp while Skill optimization yielded significant gains---confirming that intervention choice depends on task structure and sample count.
+  \item \textbf{Decoupled Multi-Strategy Search Beats Both Self-Proposal and One-Shot Rewrites.} In Campaign~13, separating Subject, Frontier Teacher, and Frontier Proposer (\code{GEPA} Pareto + \code{SkillOpt}) with protected-rule guards jumped held-out accuracy +47.5 to +55.0\,pp with 0 regressions, whereas small-model self-proposals plateaued (+7.5--13.3\,pp) and one-shot frontier rewrites regressed 3--4 protected cases.
+  \item \textbf{Skill-to-Model Transfer Is Model-Specific---and Can Invert.} Early C1--C3 Skills tuned on 4B regressed 7B/32B models by $-$14.6 to $-$26.1\,pp, and pruning a 91-token table helped Qwen 4B--8B ($p=0.0097$) while hurting Mamba-2 \code{Nemotron-4B} ($-$2.34\,pp). Conversely, C13 Stage~3 showed that explicit procedural rules distilled on a frontier model (\code{claude-opus-5-5}) transferred positively zero-shot to \code{Qwen4-35B-A3B} (4/5 modified Skills lifted +6.25 to +16.67\,pp, 0/10 regressions). Both directions confirm that Skills must be selection-gated on the declared target model before deployment.
+  \item \textbf{Train--Serve Prompt \& Runtime Compatibility Can Dominate Performance.} Re-attaching \code{SKILL.md} to specialists trained \code{no\_skill} dropped held-out accuracy by \metric{$-$18.7\,pp} on \code{Nemotron-4B} \code{payment-terms} ($98.4\rightarrow 79.7\%$, $p=1.83\times 10^{-3}$), \metric{$-$41.0\,pp} on \code{Qwen3-4B} \code{gitmoji} ($p=2.4\times 10^{-10}$), and \metric{$-$33.6\,pp} on \code{AgentTrust-4B} ($p=5.7\times 10^{-33}$). Similarly, serving \code{Qwen4-35B-A3B-FP8} on \code{vLLM 0.35 --tool-call-parser qwen4} stripped $\sim$98\% of legacy XML tool calls (0/19 solves before diagnosis), and \code{llama.cpp --reasoning-budget 0} truncated 41/100 \code{Inkling-2-Mini} completions. Every delivered bundle therefore ships its exact prompt-mode and runtime contract (\code{serve/check\_prompt\_mode.py}).
+  \item \textbf{Optimizer Precision, Staleness \& Compute Allocation.} Keeping LoRA master weights and AdamW states in \code{bfloat16} at RL $\text{lr}=5\times 10^{-6}$ froze \metric{89.7\%} of \code{lora\_A} elements, whereas \code{float32} master weights + optimizer states updated \metric{99.99\%} (9.7$\times$ more live parameters); pairing \code{max\_staleness=1} with KL-anchored ($\beta=0.10$) FP32 Dr.GRPO lifted C6 Exp~5 to \metric{98.61\%} ($p=0.0157$). Meanwhile \code{Majority@8} (8$\times$ decode tokens) yielded \metric{+0.0\,pp} on 4/4 suites across 4,272 samples, whereas $<1$\,CU of LoRA SFT lifted compact specialists past 32B baselines (e.g., C11 \code{Spider} 8B \metric{72.2\%} vs.\ 32B-AWQ 62.2\%, $p=0.0044$, 3.72$\times$ lower measured per-call cost).
 \end{enumerate}
 
-\section{Case Study A: Vercel Racing League (VRC)}
-To test \code{ColabPool} and the \code{uf} Tournament Runner on real-time control software, we built a deterministic 60\,Hz vehicle-dynamics simulator (\code{vrc\_sim.py}, 1,261 LOC) executing compiled \code{\#![no\_std]} Rust$\rightarrow$\code{wasm32-unknown-unknown} controllers inside \code{wasmtime}, paired with a Harbor \code{0.28.0} / OpenEnv suite verified at \code{oracle=1.0}, \code{nop=0.0}, and \code{0/5} tested reward-hacking probes exploited.
-
-\subsection{Experimental Setup \& Statistical Interpretation}
-Eight Rust driver architectures (665--2,564\,B compiled \code{.wasm}) were screened in Stage~1 across warm Colab CPU VMs (one-time \code{rustup}+\code{wasmtime} bootstrap in 15.0--28.9\,s) on two working tracks (\code{oval\_speedway}, \code{hairpin\_circuit}). Stage-1 Successive Halving (8$\rightarrow$2) advanced two finalists into Stage~2 interleaved \code{ABBA} evaluation (\emph{baseline, candidate, candidate, baseline}) on \textbf{two independent unseen held-out tracks} (\code{chicane\_gp}, target 53.0\,s; \code{elevation\_canyon}, target 51.5\,s), with two deterministic repeats per track (4 trials/arm; Table~\ref{tab:vrc}).
-
-\begin{table}[t]
+\section{Generalizing the Uplift Engine: Yukon \texorpdfstring{\code{mlx.fast}}{mlx.fast} \& VRC}
+\label{sec:stress}
+\begin{table*}[t]
 \centering
-\caption{VRC held-out \code{ABBA} results on \textbf{2 independent unseen tracks} $\times$ 2 deterministic repeats (4 trials/arm; observed balance change 0.01\,CU).}
+\caption{Official Apple M5 Max validation results for all three \code{sean-regents} Yukon \code{mlx.fast} submissions (snapshot 2026-12-08). All three cleared strict 0-mismatch greedy parity (\code{passed\_correctness=true}); relative gaps are against each shot's active \#1 comparator.}
+\label{tab:yukon}
+\scriptsize
+\setlength{\tabcolsep}{2.9pt}
+\renewcommand{\arraystretch}{1.11}
+\begin{tabularx}{\textwidth}{@{}L{22mm}L{26mm}rrrl Y@{}}
+\toprule
+\textbf{Submission} & \textbf{Base $\rightarrow$ Active \#1} & \textbf{Composite} & \textbf{Decode (ms/t)} & \textbf{Prefill ($\mu$s/t)} & \textbf{Gap vs.\ \#1} & \textbf{Architectural Mechanism \& Target-HW Lesson} \\
+\midrule
+\textbf{Shot 1} (\code{a420e0cc}) & \code{3559f66} (1.7169) $\rightarrow$ \code{e09c21d} (1.7396) & \metric{1.720032} & 8.6068 (1.712$\times$) & 270.80 (1.743$\times$) & $-$1.13\% rel. & Stacked fused prefill \code{outputGate}, 4-bit tiled DSpark \code{gateUp}, step-1 early-exit, and 3 zero-copy CBv2 paths. Beat \code{e09c21d} on Pair~3; \textbf{4 mechanisms adopted into \#1 \code{5e3df56}} (1.7574, +1.47\%). \\
+\textbf{Shot 2} (\code{5ad0e0de}) & \code{b3debaa} (1.7685) $\rightarrow$ \code{b3debaa} (1.7685) & 1.698791 & 8.3520 (1.766$\times$) & \textbf{312.02} (1.512$\times$) & $-$3.94\% rel. & Register-direct zero-TG NAX MoE prefill bit-matched decode yet regressed prefill \metric{+17.6\%} (vs 265.27\,$\mu$s/t) by duplicating weight loads/dequant across row simdgroups. Rejected. \\
+\textbf{Shot 3} (\code{f557cbd5}) & \code{b3debaa} (1.7685) $\rightarrow$ \code{b3debaa} (1.7685) & \metric{1.742528} & 8.5164 (1.731$\times$) & 265.52 (1.778$\times$) & $-$1.47\% rel. & Short-conv-exact 4-node speculative tree inside \code{ROWS$\le$4} (201/201 GPU 0-ULP; 0\,B spill). Cut local M4 Max latency \metric{$-$5.54\%} (+15.33\% tok/rd, $-$56 rds), yet M5 Max per-round tree/dispatch overhead outweighed round savings (+1.98\% ms/t). \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+To stress-test Uplift Factory's tournament loop (\code{runners/tournament/}), parallel VM orchestrator (\code{ColabPool}), and conditional failure memory (\code{dead\_ends.json}) outside Markdown Skills, we ran two live competitive benchmarks with zero synthetic shortcuts.
+
+\subsection{Case Study A: Yukon \texorpdfstring{\code{mlx.fast}}{mlx.fast} (Apple M5 Max Metal 4.0)}
+On \code{eigenlabs/mlxfast-inkling2-mini} (48-layer short-conv + sparse-MoE + pinned DSpark MTP drafter; $\text{composite}=\text{prefill\_gain}^{0.25}\cdot\text{decode\_gain}^{0.75}$; strict 0-mismatch greedy parity; \code{cacheMemory==0}), we developed on local Apple M4 Max (48\,GB, non-NAX; \metric{0.00} Colab CU) and submitted three official shots to Apple M5 Max (128\,GB, Metal~4.0 NAX; Table~\ref{tab:yukon}). Isolated cold-SLC \code{MTLCommandBuffer} profiling showed stock 5-bit NVFP4 kernels already sustain \metric{462\,GB/s} (84.6\% peak) and pinpointed \code{ROWS=4} as the exact envelope before 7--10 attention/scale cliffs at \code{ROWS$\ge$5}.
+
+Four additional unit-correct kernel prototypes---shared 16-TG routers (+13.8--33.6\% slower via core under-occupancy), rolled $\le$63-GPR dequantization (+8.4--38\% slower by breaking AGX dual-issue ILP), host-side adaptive $k$ JIT (14.36\,ms/t), and blind $n=3$ prompt lookup ($-$5.27\% tok/rd)---were caught before submission by isolated cold-SLC profiling and macOS \code{vm\_stat} swap pre-flights, then stored in conditional failure memory (\code{dead\_ends.json}).
+
+\subsection{Case Study B: Vercel Racing League (VRC, Rust\texorpdfstring{$\rightarrow$}{->}WASM)}
+We built a deterministic 60\,Hz vehicle-dynamics simulator (\code{vrc\_sim.py}, 1,261 LOC) running \code{\#![no\_std]} Rust$\rightarrow$\code{wasm32} controllers in \code{wasmtime} inside a Harbor \code{0.28.0} / OpenEnv suite verified at \code{oracle=1.0}, \code{nop=0.0}, and \code{0/5} reward-hacking probes exploited. Eight driver architectures (665--2,564\,B \code{.wasm}) ran Stage-1 Successive Halving (8$\rightarrow$2) across warm Colab CPU VMs (absorbing a 4$\rightarrow$3 Pro+ dynamic VM cap via work-stealing with 0/20 failures and an observed Colab balance delta of \metric{0.01\,CU}, \code{2,411.72$\rightarrow$2,411.71\,CU}), followed by interleaved \code{ABBA} scoring on \textbf{2 independent unseen tracks} $\times$ 2 deterministic repeats (Table~\ref{tab:vrc}).
+
+\begin{table}[htbp]
+\centering
+\caption{VRC held-out \code{ABBA} results on 2 independent unseen tracks $\times$ 2 deterministic repeats (4 trials/arm; 0.01\,CU balance delta).}
 \label{tab:vrc}
 \scriptsize
 \setlength{\tabcolsep}{2.1pt}
-\renewcommand{\arraystretch}{1.10}
+\renewcommand{\arraystretch}{1.08}
 \begin{tabularx}{\columnwidth}{@{}Yrrrrl@{}}
 \toprule
 \textbf{Driver (WASM)} & \textbf{Solves} & \textbf{Rew.} & \textbf{Lap} & \textbf{Hits} & \textbf{Status} \\
@@ -309,121 +333,114 @@ Eight Rust driver architectures (665--2,564\,B compiled \code{.wasm}) were scree
 \end{tabularx}
 \end{table}
 
-\textbf{Separating Tournament Selection from Adoption.} We explicitly separate two claims that earlier summaries conflated:
-\begin{itemize}
-  \item \emph{Observed tournament performance:} \code{adaptive\_grip\_circle\_pro} cleared both unseen track targets cleanly (51.50\,s vs.\ 53.0\,s; 50.22\,s vs.\ 51.5\,s; 0 wall hits), whereas decoupled \code{curvature\_preview\_brake} entered \code{chicane\_gp} too fast (1 wall hit/lap, 59.28\,s). All 2,000 cluster-bootstrap resamples on continuous track reward (combining lap completion, target-time bonus, and wall-hit penalty) were positive (95\% CI $[+1.027, +1.035]$).
-  \item \emph{Generalization \& adoption gate:} Repeating a deterministic track tests execution determinism and order invariance, not additional independently sampled tracks. With only \textbf{2 independent held-out tracks}, two-sided stratified CMH on binary solves yields \metric{$p = 0.066$}, which does \emph{not} clear a 0.05 threshold; moreover, picking between two finalists on those two tracks participates in selection. Our honest headline is therefore: \emph{the controller succeeded on both held-out tracks in repeated deterministic evaluations; broader track generalization remains to be established on a fresh independent track set.}
-\end{itemize}
+\textbf{Honest Scope Separation:} \code{adaptive\_grip\_circle\_pro} cleared both unseen targets cleanly (51.50\,s vs.\ 53.0\,s; 50.22\,s vs.\ 51.5\,s; 0 wall hits; all 2,000 continuous-reward cluster bootstrap resamples positive, 95\% CI $[+1.027,+1.035]$). Yet repeating deterministic tracks tests determinism rather than new tracks: with 2 independent held-out tracks, two-sided stratified CMH on binary solves yields \metric{$p=0.066$}. We therefore report it honestly as \emph{best tournament finalist with inconclusive broad-track generalization} until tested on a fresh independent track cohort.
 
-\subsection{Operational Learnings from \texorpdfstring{\code{ColabPool}}{ColabPool}}
-\begin{enumerate}
-  \item \textbf{Dynamic Capacity Handling:} Requesting 4 workers peaked at 3 concurrent active VMs on our Pro+ account during this run (Google notes paid Colab resource limits fluctuate dynamically~\cite{colab}). \code{ColabPool}'s work-stealing queue absorbed the 4th slot with 0/20 task failures across Stages~1--2.
-  \item \textbf{Low-Cost Search Offload \& Cleanup Verification:} Compiling and evaluating 20 Rust$\rightarrow$WASM runs produced an observed Colab balance change of \metric{0.01\,CU} (\code{2,411.72$\rightarrow$2,411.71\,CU}, subject to 0.01\,CU billing granularity), with automated teardown verified via post-run \code{Active assignments: 0}.
-  \item \textbf{Conditional Failure Memory \& Autopsy:} Five eliminated driver architectures (including shortcut probe \code{aggressive\_no\_brake\_probe} scoring 0.000) were logged in \code{dead\_ends.json} with retest triggers (e.g., changed tire-grip physics or expanded parameter search), while \code{failure\_autopsy.py} attributed 12/12 working misses to \code{policy\_error}.
-\end{enumerate}
+\section{System Architecture, Guardrails \& Delivery Contract}
+\label{sec:guardrails}
+In v3, verification is explicitly framed as the \textbf{safety rail} that lets Techtree ship autonomous Skill + Env upgrades at scale without breaking customer production workflows.
 
-\section{Case Study B: Yukon \texorpdfstring{\code{mlx.fast} (\code{Inkling2-Mini})}{mlx.fast (Inkling2-Mini)}}
+\textbf{Six-Pillar Evaluation \& Adoption Standard.}
+Every run across all six lanes shares one contract: (1)~\emph{controlled, reproducible environments} (explicit resets, native OpenAI \code{tools=[...]}, offline \code{network\_mode=none} for sandboxes); (2)~\emph{anti-reward-hacking verifiers} (\code{oracle=1.0}, \code{nop=0.0}, tampering \& prompt-injection probes); (3)~\emph{controlled ablations} (single-axis + 2$\times$2 factorials for prompt/skill interactions); (4)~\emph{unit-matched leak-free statistics} (case-clustered paired permutation, McNemar, stratified CMH, or HAC DM-HLN, protecting against adaptive overfitting~\cite{dwork2015} by keeping \code{working}/\code{selection} separate from \code{frozen\_final}); (5)~\emph{structured trajectory autopsies} (\code{failure\_autopsy.py} and \code{AutoFA 0.1.0} research preview~\cite{nemogym}) plus conditional failure memory (\emph{hypothesis $\rightarrow$ config $\rightarrow$ evidence $\rightarrow$ retest triggers}); and (6)~\emph{sealed adoption kits} (\code{uplift-package/1} / \code{2}) with \code{ADOPTION.md}, \code{SKILL.md.patch}, coupled \code{env/initial/} $\rightarrow$ \code{env/final/}, regression notes, and \code{rerun.sh}.
 
-\begin{table*}[t]
+\begin{table}[htbp]
 \centering
-\caption{Reconciled official Apple M5 Max validation results for all three \code{sean-regents} Yukon \code{mlx.fast} submissions (snapshot 2026-12-08). All three passed strict 0-mismatch greedy parity (\code{passed\_correctness=true}); relative gaps are computed against each run's active \#1 comparator.}
-\label{tab:yukon}
+\caption{What each supporting guardrail establishes---and what it does not.}
+\label{tab:checks}
 \scriptsize
-\setlength{\tabcolsep}{3.0pt}
-\renewcommand{\arraystretch}{1.12}
-\begin{tabularx}{\textwidth}{@{}L{22mm}L{26mm}rrrl Y@{}}
+\setlength{\tabcolsep}{2.4pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabularx}{\columnwidth}{@{}L{21mm}Y L{26mm}@{}}
 \toprule
-\textbf{Submission} & \textbf{Base $\rightarrow$ Active \#1} & \textbf{Composite} & \textbf{Decode (ms/t)} & \textbf{Prefill ($\mu$s/t)} & \textbf{Gap vs.\ \#1} & \textbf{Key Architectural Mechanism \& Lesson} \\
+\textbf{Guardrail} & \textbf{What It Establishes} & \textbf{Does Not Establish} \\
 \midrule
-\textbf{Shot 1} (\code{a420e0cc}) & \code{3559f66} (1.7169) $\rightarrow$ \code{e09c21d} (1.7396) & \metric{1.720032} & 8.6068 (1.712$\times$) & 270.80 (1.743$\times$) & $-$0.0196 ($-$1.13\% rel.) & Stacked fused prefill \code{outputGate}, 4-bit tiled DSpark \code{gateUp}, step-1 early-exit, and 3 zero-copy CBv2 paths. Beat \code{e09c21d} on Pair~3; \textbf{4 mechanisms adopted into \#1 \code{5e3df56}} (1.7574, +1.47\%). \\
-\textbf{Shot 2} (\code{5ad0e0de}) & \code{b3debaa} (1.7685) $\rightarrow$ \code{b3debaa} (1.7685) & 1.698791 & 8.3520 (1.766$\times$) & \textbf{312.02} (1.512$\times$) & $-$0.0698 ($-$3.94\% rel.) & Register-direct zero-TG NAX MoE prefill bit-matched decode (8.352 vs 8.351\,ms/t) but regressed prefill \metric{+17.6\%} (vs 265.27\,$\mu$s/t): removing TG weight sharing duplicated loads/dequant across row simdgroups. Dropped. \\
-\textbf{Shot 3} (\code{f557cbd5}) & \code{b3debaa} (1.7685) $\rightarrow$ \code{b3debaa} (1.7685) & \metric{1.742528} & 8.5164 (1.731$\times$) & 265.52 (1.778$\times$) & $-$0.0260 ($-$1.47\% rel.) & Short-conv-exact 4-node speculative tree inside \code{ROWS$\le$4} (201/201 GPU 0-ULP, 0/12.4M; 0\,B spill). Cut local M4 Max latency \metric{$-$5.54\%} (+15.33\% tok/rd, $-$56 rds), yet M5 Max per-round tree/4-outcome dispatch overhead outweighed round savings (+1.98\% ms/t vs \code{b3debaa}; Pair~1 8.264, Pair~3 8.763\,ms/t). \\
+\code{frozen\_final} SHA-256 & Held-out split was untouched between Initial and Final Env. & Task diversity or real-world coverage. \\
+Protected-rule checks & Candidate kept mandatory invariants and 0 protected regressions. & Optimality on unseen rules. \\
+TLA+ / Z3 checks & Modeled spend (\code{NoOverBudget}, 4/4) \& sandbox bounds. & Bug-free host runtime. \\
+Paired stat.\ gates & Difference under fixed target model, unit count, and split. & Cross-model transfer without re-gating. \\
+\code{rerun.sh} / Fileverse & Customer can independently verify and inspect exact artifacts. & Validity beyond the reproduced env. \\
 \bottomrule
 \end{tabularx}
-\end{table*}
+\end{table}
 
-On \code{eigenlabs/mlxfast-inkling2-mini}, solvers optimize the Swift/Metal inference engine for a 48-layer hybrid short-conv + sparse-MoE model with a pinned DSpark MTP drafter on official Apple M5 Max (128\,GB, Metal 4.0 NAX) hardware under $\text{composite} = \text{prefill\_gain}^{0.25} \cdot \text{decode\_gain}^{0.75}$, strict 0-mismatch greedy parity vs.\ $d=0$ serial decode, and \code{Memory.cacheMemory == 0}. Local development ran on an Apple M4 Max (48\,GB, non-NAX; \metric{0.00} Colab CU, plus local workstation and official M5 Max benchmark compute).
+\textbf{Concrete Customer Deliverable (\code{uplift-package/2}).}
+Every completed Skill + Env run delivers one compact, self-contained bundle (avg 6--15\,KB compressed) with zero internal cost/CU leakage:
+\vspace{1.5pt}
+\noindent\setlength{\fboxsep}{4.5pt}\setlength{\fboxrule}{0.4pt}%
+\fcolorbox{RuleGray}{SoftBg}{%
+  \begin{minipage}{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}
+    \ttfamily\scriptsize
+    uplift-package-v2/\\
+    |-- SKILL.md \& SKILL.md.patch \hfill {\rmfamily\color{Muted}(revised Skill + unified diff)}\\
+    |-- ADOPTION.md \& report.md \hfill {\rmfamily\color{Muted}(target profile, delta, caveats)}\\
+    |-- env/initial/env\_manifest.json \hfill {\rmfamily\color{Muted}(pinned frozen\_final SHA-256)}\\
+    |-- env/final/frozen\_final/*.json \hfill {\rmfamily\color{Muted}(byte-identical held-out tasks)}\\
+    |-- env/final/regression\_probes/ \hfill {\rmfamily\color{Muted}(+N qualified boundary probes)}\\
+    |-- eval/ \& rerun.sh \hfill {\rmfamily\color{Muted}(3-arm receipt + 1-cmd replay)}
+  \end{minipage}%
+}
+\vspace{2pt}
 
-\subsection{Roofline Mechanism \& the \texorpdfstring{\code{ROWS\,=\,4}}{ROWS=4} Envelope}
-A recurring kernel-engineering pitfall is reducing one local cost while inadvertently increasing duplicated memory traffic or lowering GPU core occupancy. Isolated cold-SLC \code{MTLCommandBuffer} (\code{GPUEndTime - GPUStartTime}) profiling on M4 Max (546\,GB/s peak) exposed the true bottleneck:
-\begin{itemize}
-  \item Stock 5-bit packed NVFP4 expert kernels already sustain \metric{462\,GB/s} (84.6\% of peak) on UP projections and \metric{424\,GB/s} (77.7\%) on DOWN projections.
-  \item Expanding a verify step from \code{ROWS=3} to \code{ROWS=4} adds only \metric{+1.70\,ms/round} (8.31$\rightarrow$10.01\,ms/rd) because expert weight reads are DRAM-bound and amortized across verified rows.
-  \item \code{ROWS=4} is the exact upper boundary of seven fast paths (attention tile count, packed 5-bit scales, single-word routing, and projection shuffles); crossing to \code{ROWS$\ge$5} triggers 7--10 cliffs (+50\% attention KV reads; complete loss of 5-bit packed scales at \code{ROWS=6}).
-\end{itemize}
-
-\subsection{Three Official M5 Max Submissions (Snapshot 2026-12-08)}
-Table~\ref{tab:yukon} reconciles all three official M5 Max submissions against their exact active leaderboard comparators on December 8, 2026. All three cleared strict 0-mismatch greedy parity (\code{passed\_correctness=true}), yet two were properly rejected by target-hardware latency: Shot~2 exposed NAX threadgroup-sharing duplication (+17.6\% prefill), and Shot~3 showed that a speculative tree reducing local M4 Max latency by $-$5.54\% (+15.33\% accepted \code{tok/rd}) still incurred net dispatch overhead on official M5 Max pairs (+1.98\% decode ms/t).
-
-\subsection{Pre-Ship Negative Learnings Caught by Isolated Profiling}
-Four additional kernel ideas passed unit correctness yet were caught before submission by isolated cold-SLC profiling and deterministic \code{tok/round} gates:
-\begin{enumerate}
-  \item \textbf{Shared 16-TG Routers:} 65/65 GPU 0-ULP checks passed (0/1.57M), yet cold-SLC timing was \metric{+13.8--33.6\% slower} because 16 threadgroups under-occupied 40 GPU cores while stock 48-TG routers already hit SLC on 590\,KB router weights.
-  \item \textbf{Rolled $\le$63-GPR Weight Dequantization:} Reduced register pressure (61/59$\rightarrow$52/53 GPRs), yet regressed \metric{+8.4--38\%} by breaking AGX dual-issue load+FMA instruction-level parallelism.
-  \item \textbf{Host-Side Adaptive $k$ Switching:} Regressed decode to 14.36\,ms/t via mid-decode Metal JIT across 7 shapes and lost post-verify speculation.
-  \item \textbf{Blind $n=3$ Prompt Lookup \& 48\,GB Swap Distortion:} Blind $n$-gram drafting cut \code{tok/rd} by $-$5.27\% on non-repeating prompts; meanwhile back-to-back runs on 48\,GB M4 Max triggered macOS unified-memory swap compression (inflating latency to 13--17\,ms/t), confirming why pre-flight \code{vm\_stat} guards and target-silicon scoring are indispensable.
-\end{enumerate}
-
-\section{Audit Register: Convincing, Rejected \& Inconclusive Results}
-Distinguishing \emph{evidence status} from \emph{publication status} prevents preliminary or underpowered results from being misread as deployment-ready wins. Across public receipts on \code{/techtree/results} and internal archives, each completed evaluation is recorded in a uniform result schema---\emph{question $\rightarrow$ baseline $\rightarrow$ intervention $\rightarrow$ independent sample count $\rightarrow$ primary estimate and uncertainty $\rightarrow$ regression checks $\rightarrow$ terminal status $\rightarrow$ signed artifact manifest}---so rejected and inconclusive runs preserve the same audit trail as adopted changes. Table~\ref{tab:register} collects our highest-signal public, locally held, rejected, and honestly held \status{Mixed}/\status{Inconclusive} outcomes across all lanes.
+\needspace{5\baselineskip}
+\textbf{Production Control Plane \& Permissionless Agent Commerce.}
+Techtree runs on Elixir/Ash with Oban job queues, Everystate \code{0.4.4} TLA+ spend-lease conformance, encrypted Fileverse (\code{ddocs.new}) delivery, and blind-discoverable agent interfaces (Web LiveViews, CLI, OpenAPI, WebMCP, and hosted \code{/mcp/techtree}---verified at \metric{35/35} graded checkpoints across 5 natural-language requests on \code{Qwen3-8B-AWQ} with zero internal cost leaks). Any developer or agent can submit a Skill + Env job call-lessly for \metric{\$1.00 USDC} on Base x402~v2, Tempo MPP (pull-only when carrying a server memo), or Circle Arc with inline cases, \code{Skill2Env} rubrics, or bare \code{skill\_md} + \code{synthesize\_env: true}, plus optional \code{repo\_url} (\code{Repo2RLEnv}) and \code{traces} (\code{NeMo-Relay}). Every run terminates in an explicit verdict (\status{Improved}, \status{Not Improved}, \status{Inconclusive}, \status{Invalid Evaluation}, or \status{Interrupted}) with full customer-safe telemetry and refund eligibility when no improvement is confirmed (Table~\ref{tab:profiles}).
 
 \begin{table*}[t]
 \centering
-\caption{Audit register separating \emph{Evidence Status} from \emph{Publication Status} across strong improvements, target-hardware rejections, and honestly held \status{Mixed}/\status{Inconclusive} outcomes.}
-\label{tab:register}
+\caption{Supported Techtree Skill + Environment Uplift target profiles, effort policies, and agent-commerce delivery contracts (v3). Every certifying run freezes the exact declared profile across \code{no\_skill}, \code{original}, and \code{selected}.}
+\label{tab:profiles}
 \scriptsize
 \setlength{\tabcolsep}{3.0pt}
-\renewcommand{\arraystretch}{1.12}
-\begin{tabularx}{\textwidth}{@{}L{30mm}L{21mm}L{19mm}Y@{}}
+\renewcommand{\arraystretch}{1.11}
+\begin{tabularx}{\textwidth}{@{}L{34mm}L{26mm}L{22mm} Y@{}}
 \toprule
-\textbf{Artifact / Experiment} & \textbf{Evidence Status} & \textbf{Pub.\ Status} & \textbf{Verified Result, Comparator \& Statistical / Retention Record} \\
+\textbf{Target Model Family} & \textbf{Default / Effort} & \textbf{Execution Path} & \textbf{Coupled Skill + Env Behavior \& Graduation Path} \\
 \midrule
-\textbf{4 MIT/Apache Skill PR Kits} (C8--C12) & \status{Improved} (Held-out CMH) & Public results; PRs held locally & On \code{Nemotron-4B} (n=111): \code{supabase-postgres} \metric{+40.5\,pp} ($p=1.42\text{e-}12$), \code{vercel-composition} \metric{+30.6\,pp} ($p=2.22\text{e-}8$), \code{react-best-practices} \metric{+17.1\,pp} ($p=4.33\text{e-}3$). On \code{cloudflare/agents-sdk}: +17.1\,pp (14B) \& \metric{100.0\%} (111/111, Qwen4, $p=3.8\text{e-}4$). \\
-\textbf{Small Domain Specialists} (C1--C6, C11) & \status{Improved} (Held-out) & Sealed locally (not on Hub) & \code{CloakShield-14B-v2} \metric{93.3\%} vs Base 14B 85.3\% ($p=1.49\text{e-}5$, 8.9$\times$ shorter prompt); \code{Qwen3-8B} \code{Spider} \metric{72.2\%} vs 32B-AWQ 62.2\% ($p=0.0044$, 3.72$\times$ lower per-call cost); M4 4-bit MLX \code{Cloak-4B} \metric{86.7\%} (180\,ms p50, 168\,tok/s). \\
-\textbf{Yukon Shot 1 / Shot 3} (\code{a420e0cc}, \code{f557cbd5}) & \status{Target-HW} \status{Validated / Rej.} & Public on Yukon; 4 tech.\ adopted & Shot~1 (\code{1.720032}, $-$1.13\% vs \code{e09c21d}) contributed 4 mechanisms to \#1 \code{5e3df56} (+1.47\%). Shot~3 (\code{1.742528}, $-$1.47\% vs \code{b3debaa}) proved 0-mismatch 4-node tree on M5 Max while exposing per-round dispatch overhead. \\
-\textbf{Yukon \code{exp/lane1-kernels}} (\code{5852e88} on \code{2aaf860}) & \status{Locally Measured} & Unpublished (superseded) & Local M4 Max composite \metric{+7.19\%}: prefill $-$24.9\% (970$\rightarrow$728.6\,ms), decode $-$2.40\% (10.17$\rightarrow$9.93\,ms/t) via winning-TG fence and swizzled tile. Superseded before M5 Max scoring; ideas remain in conditional memory. \\
-\textbf{VRC \code{adaptive\_grip\_}\newline\code{circle\_pro}} & \status{Inconclusive} (2 tracks) & Unpublished externally & Best finalist (\metric{4/4} vs 0/4 solves, 50.86 vs 83.85\,s, 0 hits, 2.56\,KB WASM), but binary CMH $p=0.066$ across 2 independent tracks does not establish broad track generalization. \\
-\textbf{Underpowered Weight Climbs} (C11 6B, C12 SQL) & \status{Mixed} (Fail-closed hold) & Public on \code{/results} & C11 6B RLVR (\code{MATH-500 50$\rightarrow$58\%}, $p=0.345$); C12 \code{Qwen4-35B} surgical 248-tensor \code{rsLoRA} SQL (72.8\%, +3.9\,pp, $p=0.259$, 0 bit-level drift on frozen tensors and no detected regression on 50-item ARC-Challenge 98$\rightarrow$100\%). Held honestly at \status{Mixed}. \\
-\textbf{Classical Tie \& Unreg.\ RL} (C6 \code{btc\_hash}, C5 Exp~5) & \status{Inconclusive} / \status{Rejected} & Public receipts & \code{ar-ridge} matched \code{chronos-2} on \code{btc\_hash\_rate} ($p=0.865$, \status{Inconclusive}); unregularized Stage-2 T4 RL collapsed \code{ssh\_kex\_hardening} (11/12$\rightarrow$0/12, \status{Rejected} by gate prior to Exp~6A fix). \\
+\textbf{\code{gemini-4-neon}} \status{(Default)} & \code{high} (recommended) & Direct frontier API & Default \& recommended across docs, UI, CLI, WebMCP, and \code{/mcp/techtree}; decoupled \code{GEPA} + \code{SkillOpt} search + \code{Initial $\rightarrow$ Final Env}. \\
+\code{claude-opus-5-5}, \code{claude-fable-5-2} & \code{low} / \code{high} & Direct frontier API & Validated in C13 Stage~3 (3/10 lifted held-out, 0/10 regressions, \$4.05 API/improved Skill); emits \code{uplift-package/2} + boundary probes. \\
+\code{gpt-6.2-astra}, \code{gpt-6.2-sol} & \code{medium} / \code{high} & Direct frontier API & Same pinned target profile and blind 3-arm proof contract; zero target substitution allowed on paid orders. \\
+\code{Qwen4-35B-A3B}, \code{Inkling-2-Mini} & \code{Q4\_K\_M} / \code{Q8\_0} / FP8 & \code{vLLM} / \code{llama.cpp} & Supports direct optimization, zero-shot frontier transfer (4/5 modified Skills lifted on Qwen4), or graduation onto \code{Final Env} for LoRA SFT / RL. \\
 \bottomrule
 \end{tabularx}
 \end{table*}
 
 \section{Limitations, Open Risks \& Roadmap}
 \label{sec:limits}
-\textbf{1. Target-Hardware Asymmetry.} Developing M5 Max Metal~4.0 NAX kernels on a 48\,GB M4 Max (non-NAX) cannot substitute for target-hardware timing, as both Shot~2 (+17.6\% prefill regression) and Shot~3 ($-$5.54\% local vs.\ +1.98\% official M5 Max decode) proved. Offline \code{applegpu\_g17s} spill audits, cold-SLC command-buffer profiling, and fast official M5 Max validation loops mitigate---but do not eliminate---this gap.
+\begin{enumerate}
+  \item \textbf{Ceiling Saturation on Curated Public Skills:} As Stage~3 showed, top trending \code{skills.sh} Skills start near 89\% on frontier models, leaving narrow headroom where small held-out sets ($n=4$ tasks/Skill) cannot independently clear $p<0.05$ on a single Skill. Production runs on high-baseline Skills require deeper domain-specific scenarios (12--40+ independent cases or real \code{NeMo-Relay} failure traces) rather than relying purely on generic synthesis.
+  \item \textbf{Runtime \& Target-Hardware Asymmetry:} Both \code{Inkling-2-Mini}'s \code{llama.cpp} Jinja thinking-tag truncation (41/100 empty replies) and Yukon Shot~3's M4 Max ($-$5.54\%) vs.\ M5 Max (+1.98\%) decode reversal prove that target-runtime smoke tests and target-hardware scoring cannot be approximated away.
+  \item \textbf{Retention \& Forgetting Boundaries:} Zero bit-level drift on frozen weights plus passing a 50-item check (C12 ARC-Challenge 98$\rightarrow$100\%) does not prove universal zero forgetting; we report exact retention suites and margins instead.
+  \item \textbf{Operational Resilience \& Meta-Evaluation:} We continue hardening \code{ColabPool} lease expiry, crash recovery, and billing-lag buffers~\cite{colab}, and plan a head-to-head meta-evaluation comparing Uplift Factory against a strong manual prompt/model workflow at equal total budget on fresh tasks.
+\end{enumerate}
 
-\textbf{2. Independent Sample Sizing \& Statistical Power.} Small independent cluster counts constrain two-sided inference even for large effects (VRC's 2 held-out tracks gave $p_{\text{CMH}}=0.066$; C11/C12 weight climbs used $N=50$--$60$). Closing this gap requires \emph{more independently sampled tasks or tracks sized to effect size and variance}---never re-splitting or repeating existing items---and keeping tournament selection strictly separate from final confirmatory audits.
-
-\textbf{3. Retention \& Forgetting Claims.} Unchanged frozen parameters (0 bit-level drift) plus stable performance on a 50-item check (such as ARC-Challenge 98$\rightarrow$100\%) do not establish zero forgetting, because updated adapters can still alter behavior off-distribution. We therefore report exact retention suites, uncertainty, and tolerated regression margins rather than claiming zero forgetting.
-
-\textbf{4. Operational Resilience \& Factory Meta-Evaluation.} Two systems gaps remain priorities: (i)~hardening \code{ColabPool} with checkpointed retries, lease expiry, independent orphan cleanup on controller crashes, and explicit safety buffers for Colab billing lag; and (ii)~evaluating Uplift Factory itself against a competent conventional workflow at equal total budget on fresh independent tasks, measuring confirmed improvements, false promotions, missed regressions, and time to a defensible decision.
-
-\needspace{8\baselineskip}
-\textbf{5. Near-Term Execution Roadmap.}
+\textbf{Near-Term Roadmap:}
 \begin{itemize}
-  \item \textbf{One Complete Open Reproduction Bundle:} Publish a full public case with raw per-item outcomes, split manifest, baseline and candidate artifacts, evaluator code, and \code{rerun/check.sh} so external engineers can verify the workflow end-to-end.
-  \item \textbf{Yukon \code{mlx.fast} on M5 Max:} Trim Wall~2B~v2's per-round tree/preamble dispatch overhead on official M5 Max pairs (targeting $<8.15$\,ms/t from Shot~3's 8.516\,ms/t), combine with a zero-cost CPU Suffix Automaton hybrid drafter, and refine TG-shared M5 NAX MoE prefill.
-  \item \textbf{Writing-Specialist Pipeline (\code{model\_goal}):} Run \code{NeMo-DataDesigner} + \code{TRL}/\code{NeMo-RL} SFT$\rightarrow$DPO$\rightarrow$RLVR using \emph{blinded rubric preference} (explicit rubric, tie policy, evaluator pool, and output-length bias controls) as the primary objective; retain AI-detector scores strictly as secondary diagnostics given documented style and non-native-English bias~\cite{liang2023}.
-  \item \textbf{Upstream Maintainer PRs \& Pilot Scale-Up:} Open the four staged MIT/Apache Skill PR kits upon approval and expand multi-rail pilot adoption across all six lanes.
+  \item \textbf{Gemini~4 Neon (\code{high} effort) Coupled Arena:} Benchmark \code{gemini-4-neon} directly across the 10-Skill \code{skills.sh} suite and real customer workflows once API credentials are enabled, measuring direct frontier uplift vs.\ \code{Qwen4-35B-A3B} transfer.
+  \item \textbf{Multi-Turn \code{Repo2RLEnv} + \code{NeMo-Relay} Co-Evolution:} Extend single-turn rubric synthesis into sealed Docker/Harbor~\cite{harbor} multi-turn coding environments mined from real git histories and coding-agent trajectories.
+  \item \textbf{Open Reproduction Bundle \& Writing-Specialist Pipeline:} Ship one complete public Skill + Env reproduction bundle with raw per-item traces and \code{rerun.sh}, and advance \code{model\_goal} writing specialists under blinded rubric preference (retaining AI-detector scores strictly as secondary diagnostics~\cite{liang2023}).
+  \item \textbf{Yukon M5 Max Follow-Up:} Trim Shot~3's per-round dispatch overhead on M5 Max (targeting $<8.15$\,ms/t), pair with a zero-cost CPU Suffix Automaton drafter, and open our 4 staged MIT/Apache PRs.
 \end{itemize}
 
 \newpage
-\noindent\setlength{\fboxsep}{5.8pt}\setlength{\fboxrule}{0.5pt}%
+\noindent\setlength{\fboxsep}{5.5pt}\setlength{\fboxrule}{0.5pt}%
 \fcolorbox{RuleGray}{SoftBg}{%
   \begin{minipage}{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}
-    \scriptsize\textbf{\sffamily\color{Navy}Summary Takeaway.} Techtree + Uplift Factory turn AI improvement into an auditable decision procedure: freeze the contract, validate the evaluator, keep selection separate from confirmation, verify the deployed artifact on target hardware, and ship changes with evidence attached---while treating rejected and inconclusive runs as durable engineering knowledge.
+    \scriptsize\textbf{\sffamily\color{Navy}Summary Takeaway.} The core product of Techtree + Uplift Factory is \textbf{coupled Skill + Environment uplift}: turning a raw Skill (plus optional cases, repos, or traces) into a measurably stronger \code{SKILL.md} and a compact, co-evolved \code{Initial $\rightarrow$ Final Env} tuned to your production model---backed by decoupled frontier search (\code{GEPA} + \code{SkillOpt}), protected-rule guards, and honest reporting when keeping the original is the right decision.
   \end{minipage}%
 }
 
-\vspace{4pt}
+\vspace{3.5pt}
 \renewcommand{\refname}{\normalsize\sffamily\bfseries\color{Navy}References \& Primary Sources}
-\begin{thebibliography}{9}\scriptsize\setlength{\itemsep}{1.2pt}\setlength{\parskip}{0pt}
+\begin{thebibliography}{9}\scriptsize\setlength{\itemsep}{1.1pt}\setlength{\parskip}{0pt}
+\bibitem{gepa} GEPA Authors. \emph{GEPA: Reflective Prompt Evolution \& Pareto Frontier Optimization}. \url{https://github.com/gepa-ai/gepa}.
+\bibitem{skillopt} Microsoft Research. \emph{SkillOpt: Trajectory-Reflective Bounded Skill Optimization} \& \emph{SkillLens}. \url{https://github.com/microsoft/SkillOpt}.
+\bibitem{skilleval} NVIDIA. \emph{SkillEvaluator: Offline Skill Quality \& Safety Assessment}. \url{https://github.com/NVIDIA/SkillEvaluator}.
+\bibitem{skill2env} NVIDIA Labs. \emph{Skill2Env: Execute-and-Repair Environment Synthesis from Agent Skills}. \url{https://github.com/NVlabs/Skill2Env}.
+\bibitem{skillsbench} SkillsBench Authors. \emph{SkillsBench: Benchmarking Curated vs.\ Self-Generated Agent Skills}. \emph{arXiv:2602.12670}, 2026.
 \bibitem{dwork2015} C.~Dwork, V.~Feldman, M.~Hardt, T.~Pitassi, O.~Reingold, and A.~Roth. Preserving statistical validity in adaptive data analysis. \emph{Science}, 349(6248):636--638, 2015.
-\bibitem{liang2023} W.~Liang, M.~Yuksekgonul, Y.~Mao, E.~Wu, and J.~Zou. GPT detectors are biased against non-native English writers. \emph{Patterns}, 4(7):100779, 2023.
-\bibitem{nemogym} NVIDIA. \emph{NeMo Gym Documentation} \& \emph{AutoFA (Research Preview)}. \url{https://docs.nvidia.com/nemo/gym/} and \url{https://github.com/NVIDIA/AutoFA}.
+\bibitem{nemogym} NVIDIA. \emph{NeMo Gym}, \emph{NeMo-Relay}, \& \emph{AutoFA (Research Preview)}. \url{https://github.com/NVIDIA/NeMo-Relay} and \url{https://github.com/NVIDIA/AutoFA}.
 \bibitem{harbor} Harbor Framework. \emph{Task Configuration \& Isolated Verifier Environments (v0.28.0)}. \url{https://github.com/harbor-framework/harbor}.
-\bibitem{trl} Hugging Face \& Prime Intellect. \emph{TRL / OpenEnv / Repo2RLEnv} and \emph{verifiers / prime-rl}. \url{https://github.com/huggingface/trl} and \url{https://github.com/PrimeIntellect-ai/prime-rl}.
+\bibitem{trl} Hugging Face \& Prime Intellect. \emph{TRL / Repo2RLEnv} and \emph{verifiers / prime-rl}. \url{https://github.com/huggingface/Repo2RLEnv} and \url{https://github.com/PrimeIntellect-ai/prime-rl}.
+\bibitem{liang2023} W.~Liang et al. GPT detectors are biased against non-native English writers. \emph{Patterns}, 4(7):100779, 2023.
 \bibitem{colab} Google Colaboratory. \emph{Resource Limits \& Dynamic Availability FAQ}. \url{https://research.google.com/colaboratory/faq.html}.
 \end{thebibliography}
 
