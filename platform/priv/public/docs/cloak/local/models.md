@@ -29,6 +29,7 @@ New installations open directly with **Best Local Models** onboarding—measurin
 Cloak separates every local runtime into isolated helper processes—**none** of Cloak's built-in workers expose an unguarded public HTTP server:
 
 - **Apple MLX (`cloak-worker-vmlx` via `vmlx-swift`):** Downloaded automatically on demand as Pack 1 (`vmlx`, SHA-256 pinned, with inline progress banner & full clickable GitHub source URL) whenever you download a `.vmlx` model, pairs installed models with a 1-click **Chat** button, uses RAM-only paged KV prefix caching (encrypted when persisted, or shredded on quit/Emergency Lock), and supports selectable **Quick / Standard / Thorough** (`low` / `medium` / `high`) reasoning effort.
+- **A model Cloak cannot open:** When a model's files are all in place and this version of Cloak still cannot open them, Chat says **"Cloak can't open this model. This version of Cloak may not support it. Choose another model, or update Cloak."** Asking again will not help, so the message has no retry or fix button.
 - **Zig + Metal Attention (`cloak-worker-nano` / `nanoattention v0.3.4`):** Accelerated speculative/flash attention (`DFlash 2`) + vision support on Apple silicon.
 - **Metal / GPU `llama.cpp` (`cloak-rewriter-llama`):** Runs GGUF models, `libmtmd` vision projectors (`mmproj`), optional LoRAs, and the sandboxed **`Qwen 3.5 9B`** Local Prompt Rewriter with GBNF grammar enforcement and automatic idle RAM unload (`MemoryGovernor`, configurable 15 min / custom under **Settings → Advanced → Free memory**).
 
