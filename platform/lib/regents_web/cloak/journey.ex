@@ -26,7 +26,7 @@ defmodule RegentsWeb.Cloak.Journey do
       earn_p3: "M388 334 C412 334, 412 369, 444 369",
       earn_pay: "M568 334 L604 334",
       to_vault: "M132 312 L132 422",
-      earn_to_vault: "M666 382 C666 406, 610 406, 560 422"
+      earn_to_public: "M666 382 C666 406, 560 406, 516 422"
     },
     narrow: %{
       view: "0 0 360 356",
@@ -38,8 +38,8 @@ defmodule RegentsWeb.Cloak.Journey do
       earn_p2: "M106 202 L126 202",
       earn_p3: "M106 202 L126 222",
       earn_pay: "M234 202 L248 202",
-      to_vault: "M62 220 L62 256",
-      earn_to_vault: "M296 234 L296 256"
+      to_vault: "M62 220 L62 244",
+      earn_to_public: "M296 234 L296 244"
     }
   ]
 
@@ -57,13 +57,14 @@ defmodule RegentsWeb.Cloak.Journey do
     %{name: "Taskmarket", tag: "Jobs"}
   ]
 
-  @payment_rails ["RAILGUN", "Privacy Pools v2", "Base x402", "Tempo MPP"]
+  @private_rails ["RAILGUN", "Privacy Pools v2", "Zcash", "zkAPI"]
+  @public_rails ["Base x402", "Tempo MPP"]
 
   @screens [
     %{n: 1, tone: "local", code: "LOCAL ONLY", detail: "0 BYTES OUT"},
     %{n: 2, tone: "cloud", code: "CLOAKDOOR", detail: "127.0.0.1:8742"},
     %{n: 3, tone: "earn", code: "IDLE EARN", detail: "0% CUT · USDC"},
-    %{n: 4, tone: "pay", code: "PRIVATE MONEY", detail: "TLA+ · PQ GUARD"}
+    %{n: 4, tone: "pay", code: "PRIVATE MONEY", detail: "TLA+ · SHIELDED"}
   ]
 
   attr :id, :string, default: "cloak-journey"
@@ -124,8 +125,9 @@ defmodule RegentsWeb.Cloak.Journey do
       </:chapter>
       <:chapter index="04" title="Private Payments">
         <p>
-          Shield balances and pay APIs or agents privately across RAILGUN, Privacy Pools v2, zkAPI
-          credentials. Supports Base x402 and Tempo MPP, with Touch ID and formal spend guardrails.
+          Shield balances and pay APIs or agents privately across RAILGUN, Privacy Pools v2, Zcash,
+          and zkAPI credentials. Public Base x402 and Tempo MPP rails stay separate, with Touch ID
+          and formal spend guardrails.
         </p>
         <div class="ckj-links">
           <a class="go" href="/docs/trust-boundaries">
@@ -145,7 +147,8 @@ defmodule RegentsWeb.Cloak.Journey do
         local_models: @local_models,
         cloud_providers: @cloud_providers,
         earn_peers: @earn_peers,
-        payment_rails: @payment_rails,
+        private_rails: @private_rails,
+        public_rails: @public_rails,
         screens: @screens
       )
 
@@ -175,7 +178,9 @@ defmodule RegentsWeb.Cloak.Journey do
         </g>
         <g class="ckj-w-pay" data-tone="pay">
           <Journey.wire name="to-vault" d={w.to_vault} comet />
-          <Journey.wire name="earn-to-vault" d={w.earn_to_vault} comet />
+        </g>
+        <g class="ckj-w-public" data-tone="public">
+          <Journey.wire name="earn-to-public" d={w.earn_to_public} comet />
         </g>
       </svg>
 
@@ -280,14 +285,25 @@ defmodule RegentsWeb.Cloak.Journey do
         <div class="ckj-vault__body">
           <div class="ckj-vault__head">
             <span class="ckj-label">Private Payments</span>
-            <span class="ckj-vault__status">TLA+ · PQ Guarded</span>
+            <span class="ckj-vault__status">TLA+ · Shielded</span>
           </div>
           <div class="ckj-rails">
-            <span :for={rail <- @payment_rails} class="ckj-rail">{rail}</span>
+            <span :for={rail <- @private_rails} class="ckj-rail">{rail}</span>
           </div>
           <span class="ckj-meter ckj-meter--pay">
             <span class="ckj-meter__fill ckj-meter__fill--pay"></span>
           </span>
+        </div>
+      </div>
+
+      <%!-- Separate non-shielded public payment rails (explicitly split from Private Payments) --%>
+      <div class="ckj-public" data-tone="public">
+        <div class="ckj-public__head">
+          <span class="ckj-label">Public Rails</span>
+          <span class="ckj-public__note">Non-shielded</span>
+        </div>
+        <div class="ckj-public__rails">
+          <span :for={rail <- @public_rails} class="ckj-public__rail">{rail}</span>
         </div>
       </div>
 

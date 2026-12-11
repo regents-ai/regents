@@ -96,7 +96,7 @@ fn crownMask(p: vec2f, cellSize: f32) -> f32 {
     vec2f(-0.44, -0.14) * w0 +
     vec2f( 0.14, -0.19) * w1 +
     vec2f( 0.16,  0.08) * w2 +
-    vec2f(-0.10,  0.33) * w3;
+    vec2f(-0.26,  0.33) * w3;
 
   let activeCol = normalize(
     cLocal * (w0 * 1.25 + w3 * 0.28) +
@@ -127,9 +127,9 @@ fn crownMask(p: vec2f, cellSize: f32) -> f32 {
   let earnRing = exp(-pow((earnR - (0.11 + pulse * 0.03)) * 24.0, 2.0)) * w2;
   col = layer(col, cEarn, earnRing * mix(0.12, 0.05, light), light);
 
-  // Mode 04: Shielded-pool twin containment arcs under the Private Payments vault bay.
-  let vaultCenter = vec2f(-0.10, 0.33);
-  let vaultR = length((p - vaultCenter) * vec2f(0.55, 1.0));
+  // Mode 04: Shielded-pool twin containment arcs strictly under the Private Payments vault bay.
+  let vaultCenter = vec2f(-0.26, 0.33);
+  let vaultR = length((p - vaultCenter) * vec2f(0.75, 1.0));
   let vaultArc1 = exp(-pow((vaultR - 0.11) * 26.0, 2.0)) * w3;
   let vaultArc2 = exp(-pow((vaultR - 0.165) * 22.0, 2.0)) * w3;
   col = layer(col, cPay, (vaultArc1 + vaultArc2 * 0.65) * mix(0.13, 0.055, light), light);

@@ -101,7 +101,24 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     assert cloak_text =~ "Taskmarket. The first app to combine all services into one simple UI."
 
     assert cloak_text =~
-             "Supports Base x402 and Tempo MPP, with Touch ID and formal spend guardrails."
+             "Public Base x402 and Tempo MPP rails stay separate, with Touch ID"
+
+    private_rails =
+      cloak
+      |> Floki.find(".ckj-vault .ckj-rail")
+      |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
+
+    assert private_rails == ["RAILGUN", "Privacy Pools v2", "Zcash", "zkAPI"]
+    refute "Base x402" in private_rails
+    refute "Tempo MPP" in private_rails
+
+    public_rails =
+      cloak
+      |> Floki.find(".ckj-public .ckj-public__rail")
+      |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
+
+    assert public_rails == ["Base x402", "Tempo MPP"]
+    assert Floki.text(Floki.find(cloak, ".ckj-public")) =~ "Non-shielded"
 
     # Techtree section: exact 6-step scroll journey copied from /techtree
     techtree = Floki.find(doc, "section#home-techtree")

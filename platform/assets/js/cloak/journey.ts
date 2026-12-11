@@ -34,6 +34,7 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
   const cap = one(".ckj-cap")
   const earnGauge = one(".ckj-gauge--earn")
   const vault = one(".ckj-vault")
+  const publicRails = one(".ckj-public")
   const key = one(".ckj-key")
   const screens = all(pic, ".ckj-screen")
   const figures: ReturnType<typeof odometer>[] = []
@@ -58,7 +59,7 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
     "earn-p3",
     "earn-pay",
     "to-vault",
-    "earn-to-vault",
+    "earn-to-public",
   ]) {
     const paths = all<SVGPathElement>(pic, `[data-wire="${wire}"]`).filter(
       el => el.getClientRects().length > 0,
@@ -155,7 +156,7 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
     showScreen(3, c3.start + l * 0.08, c3)
   }
 
-  // 04. Private Payments: Upper stations settle to quiet 0.28; Shielded Vault Pack (RAILGUN, Privacy Pools v2, x402, MPP) & Touch ID keycap illuminate.
+  // 04. Private Payments: Upper stations settle to quiet 0.28; Shielded Vault Pack (RAILGUN, Privacy Pools v2, Zcash, zkAPI), separate Public Rails card (Base x402, Tempo MPP) & Touch ID keycap illuminate.
   {
     const c4 = chapter(4)
     const l = c4.length
@@ -175,13 +176,14 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
     ]
     tl.add(quietTargets, {opacity: [1, 0.28], duration: l * 0.18, ease: EASE_IN_OUT}, c4.start + l * 0.04)
     tl.add(drawn(".ckj-w-pay"), {opacity: [0, 0.9], duration: l * 0.12}, c4.start + l * 0.08)
+    tl.add(drawn(".ckj-w-public"), {opacity: [0, 0.65], duration: l * 0.12}, c4.start + l * 0.1)
 
     const toVault = drawables.get("to-vault")
-    const earnToVault = drawables.get("earn-to-vault")
+    const earnToPublic = drawables.get("earn-to-public")
     if (toVault) tl.add(toVault, {draw: ["0 0", "0 1"], duration: l * 0.16, ease: EASE_OUT}, c4.start + l * 0.1)
-    if (earnToVault) tl.add(earnToVault, {draw: ["0 0", "0 1"], duration: l * 0.16, ease: EASE_OUT}, c4.start + l * 0.14)
+    if (earnToPublic) tl.add(earnToPublic, {draw: ["0 0", "0 1"], duration: l * 0.16, ease: EASE_OUT}, c4.start + l * 0.14)
     const vHitA = sendComet(tl, cometOf(pic, "to-vault"), c4.start + l * 0.12, l * 0.18, l * 0.08)
-    const vHitB = sendComet(tl, cometOf(pic, "earn-to-vault"), c4.start + l * 0.16, l * 0.18, l * 0.08)
+    const vHitB = sendComet(tl, cometOf(pic, "earn-to-public"), c4.start + l * 0.16, l * 0.18, l * 0.08)
     const settledAt = Math.max(vHitA, vHitB)
 
     tl.add(vault, {opacity: [0, 1], y: [10, 0], duration: l * 0.2, ease: EASE_OUT}, c4.start + l * 0.16)
@@ -189,6 +191,10 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
       tl.add(chip, {opacity: [0, 1], scale: [0.94, 1], duration: l * 0.12, ease: EASE_OUT}, settledAt + i * l * 0.045)
     })
     tl.add(one(".ckj-meter__fill--pay"), {scaleX: [0, 1], duration: l * 0.24, ease: EASE_OUT}, settledAt + l * 0.06)
+    tl.add(publicRails, {opacity: [0, 1], y: [10, 0], duration: l * 0.18, ease: EASE_OUT}, settledAt + l * 0.04)
+    all(publicRails, ".ckj-public__rail").forEach((chip, i) => {
+      tl.add(chip, {opacity: [0, 1], scale: [0.94, 1], duration: l * 0.12, ease: EASE_OUT}, settledAt + l * 0.08 + i * l * 0.045)
+    })
     if (pic.clientWidth >= 520) {
       tl.add(key, {opacity: [0, 1], y: [8, 0], duration: l * 0.18, ease: EASE_OUT}, settledAt + l * 0.08)
     }
