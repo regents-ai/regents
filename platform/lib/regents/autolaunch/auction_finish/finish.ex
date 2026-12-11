@@ -1,6 +1,7 @@
 defmodule Regents.Autolaunch.AuctionFinish.Wallet do
   @moduledoc false
   alias RegentChain.Transaction
+  alias Regents.Chain.SignerPolicy
 
   @derive {Inspect, only: [:address]}
   @enforce_keys [:address, :private_key]
@@ -29,6 +30,15 @@ defmodule Regents.Autolaunch.AuctionFinish.Wallet do
   def private_key(_), do: :error
 
   def sign(%__MODULE__{private_key: pk}, tx) do
+    SignerPolicy.authorize!(:autolaunch_finisher, %{
+      chain_id: tx.chain_id,
+      to: tx.to,
+      data: tx.data,
+      value: 0,
+      allowed_targets: Map.get(tx, :allowed_targets, []),
+      allow_local_testnets: Map.get(tx, :allow_local_testnets, false)
+    })
+
     {:ok, %{raw: raw, hash: hash}} =
       Transaction.sign(
         %{
@@ -181,6 +191,8 @@ defmodule Regents.Autolaunch.AuctionFinish.Finish do
 
   defp send_call(pad, fin, %{to: to, data: data}) do
     {data, w, o} = {BuilderCode.append(data), Wallet.configured!(), pad.opts}
+    allowed_target = if pad.launchpad == :base_revstake, do: pad.strategy, else: pad.contract
+    local_testnet? = pad.chain_id in [31_337, 31_338]
 
     with {:ok, gas} <- quantity("eth_estimateGas", [%{from: w.address, to: to, data: data}], o),
          {:ok, tip} <- quantity("eth_maxPriorityFeePerGas", [], o),
@@ -192,7 +204,9 @@ defmodule Regents.Autolaunch.AuctionFinish.Finish do
              max_fee: 2 * bf + tip,
              gas_limit: gas + div(gas, 5),
              to: to,
-             data: data
+             data: data,
+             allowed_targets: [allowed_target],
+             allow_local_testnets: local_testnet?
            }),
          {:ok, _} <- broadcast(pad, tx),
          do: {:ok, tx}

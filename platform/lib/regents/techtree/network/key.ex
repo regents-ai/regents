@@ -50,6 +50,7 @@ defmodule Regents.Techtree.Network.Key do
   publish the identical bundle later, unchanged, and get a real receipt for it.
   """
 
+  alias Regents.Chain.SignerPolicy
   alias Regents.Techtree.Catalog.Digest
 
   @derive {Inspect, only: [:key_id]}
@@ -94,6 +95,8 @@ defmodule Regents.Techtree.Network.Key do
   @spec countersign(t(), String.t()) :: %{String.t() => String.t()}
   def countersign(%__MODULE__{key_id: key_id, private: private}, digest)
       when is_binary(digest) do
+    SignerPolicy.authorize_countersign!(:techtree_network, digest)
+
     %{
       "algorithm" => "ed25519",
       "key_id" => key_id,

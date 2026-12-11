@@ -446,6 +446,11 @@ if shots = System.get_env("PATCHBAY_SHOTS_URL") do
   config :regents, :shots_url, shots
 end
 
+if shots_token = System.get_env("PATCHBAY_SHOTS_TOKEN") do
+  trimmed = String.trim(shots_token)
+  if trimmed != "", do: config(:regents, :shots_token, trimmed)
+end
+
 case System.get_env("PATCHBAY_OFFERS_MARKET") do
   value when value in [nil, ""] ->
     :ok

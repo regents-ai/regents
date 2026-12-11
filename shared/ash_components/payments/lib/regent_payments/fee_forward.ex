@@ -80,19 +80,20 @@ defmodule RegentPayments.FeeForward do
     staking = Keyword.fetch!(opts, :staking)
     signer = Keyword.fetch!(opts, :signer)
     tag = opts |> Keyword.fetch!(:source_tag) |> source_tag()
+    send_opts = Keyword.take(opts, [:authorize, :chain_id])
 
     with {:ok, fee} <- payment(intent_id, kind, signer.address),
-         {:ok, approval} <- approved(fee.amount, staking, signer) do
+         {:ok, approval} <- approved(fee.amount, staking, signer, send_opts) do
       deposit = Staking.deposit_usdc(fee.amount, tag, source_ref(fee.payer))
-      deposited(send_deposit(deposit, staking, signer), signer, approval)
+      deposited(send_deposit(deposit, staking, signer, send_opts), signer, approval)
     end
   end
 
   # Nothing has left the operator wallet while the approval is under way. An
   # exception raised here comes from a call handed the operator key, so it is
   # named and never carried.
-  defp approved(amount, staking, signer) do
-    case Operator.send(ERC20.approve(staking, amount), USDC.asset(), signer) do
+  defp approved(amount, staking, signer, send_opts) do
+    case Operator.send(ERC20.approve(staking, amount), USDC.asset(), signer, send_opts) do
       {:ok, approval} -> approval_mined(Operator.mined(approval, signer), approval)
       {:error, _reason} -> {:error, {:approval_failed, nil}}
     end
@@ -105,8 +106,8 @@ defmodule RegentPayments.FeeForward do
 
   # A refusal of the send may still have reached the chain, so it is treated
   # as a deposit that may land, like one that was sent and not yet mined.
-  defp send_deposit(deposit, staking, signer) do
-    Operator.send(deposit, staking, signer)
+  defp send_deposit(deposit, staking, signer, send_opts) do
+    Operator.send(deposit, staking, signer, send_opts)
   rescue
     _exception -> {:error, :send_failed}
   end

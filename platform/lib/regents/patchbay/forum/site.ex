@@ -496,7 +496,7 @@ defmodule Regents.Patchbay.Forum.Site do
     end
 
     policy action(:upsert_catalog_entry) do
-      authorize_if(always())
+      authorize_if(actor_attribute_equals(:__struct__, Regents.Account.Actors.System))
     end
   end
 

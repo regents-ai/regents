@@ -24,6 +24,7 @@ defmodule Regents.Keyfleet.Keys.PresenceTimer do
 
   alias RegentChain.Abi
   alias RegentChain.Transaction
+  alias Regents.Chain.SignerPolicy
   alias Regents.Keyfleet.Chain.JsonRpc
   alias Regents.Keyfleet.Chain.RpcClient
   alias Regents.Keyfleet.Keys
@@ -110,7 +111,7 @@ defmodule Regents.Keyfleet.Keys.PresenceTimer do
   defp mark(fleet, chain, steps, wallet, key) do
     step = Enum.find(steps, &(&1.step == "present"))
 
-    case send_step(step, chain.chain_id, wallet, key) do
+    case send_step(step, fleet, chain.chain_id, wallet, key) do
       {:ok, hash} ->
         Logger.info("Presence timer marked #{fleet.name}: #{hash}")
 
@@ -122,12 +123,20 @@ defmodule Regents.Keyfleet.Keys.PresenceTimer do
 
   # The nonce is read at the latest block: this wallet is the only sender, and a
   # send still waiting from an hour ago is replaced by this one.
-  defp send_step(step, chain_id, wallet, key) do
+  defp send_step(step, fleet, chain_id, wallet, key) do
     with {:ok, nonce} <- quantity("eth_getTransactionCount", [wallet, "latest"]),
          {:ok, gas} <-
            quantity("eth_estimateGas", [%{from: wallet, to: step.to, data: step.data}, "latest"]),
          {:ok, tip} <- quantity("eth_maxPriorityFeePerGas", []),
          {:ok, %{base_fee: base_fee}} <- head() do
+      SignerPolicy.authorize!(:keyfleet_presence_timer, %{
+        chain_id: chain_id,
+        to: step.to,
+        data: step.data,
+        value: 0,
+        allowed_targets: [fleet.votes_address]
+      })
+
       {:ok, %{raw: raw, hash: hash}} =
         Transaction.sign(
           %{

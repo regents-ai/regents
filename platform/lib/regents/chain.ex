@@ -5,5 +5,15 @@ defmodule Regents.Chain do
   """
   use Boundary,
     top_level?: true,
-    exports: [Abi, Address, BaseSpenders, Client, Format, NameResolver, Refresh, Rpc]
+    exports: [
+      Abi,
+      Address,
+      BaseSpenders,
+      Client,
+      Format,
+      NameResolver,
+      Refresh,
+      Rpc,
+      SignerPolicy
+    ]
 end

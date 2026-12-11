@@ -132,7 +132,10 @@ defmodule Regents.Patchbay.Forum.Catalog do
 
   defp upsert!(entry) do
     origin = Map.fetch!(entry, :origin)
-    Forum.upsert_catalog_entry!(origin, Map.drop(entry, [:origin, :tools]))
+
+    Forum.upsert_catalog_entry!(origin, Map.drop(entry, [:origin, :tools]),
+      actor: %Regents.Account.Actors.System{}
+    )
   end
 
   defp normalize_entry(entry, default_verified) do

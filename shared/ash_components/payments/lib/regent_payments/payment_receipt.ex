@@ -19,10 +19,10 @@ defmodule RegentPayments.PaymentReceipt do
   import Ash.Expr
 
   postgres do
-    repo &RegentPayments.repo/2
-    schema "regent_payments"
+    repo(&RegentPayments.repo/2)
+    schema("regent_payments")
     table "payment_receipts"
-    migrate? false
+    migrate?(false)
   end
 
   attributes do
@@ -37,8 +37,8 @@ defmodule RegentPayments.PaymentReceipt do
     # reconciliation knows whose records to go and read.
     attribute :facilitator, :string, allow_nil?: false, public?: true
 
-    # Absent when the facilitator settled without naming a transaction.
-    attribute :transaction_hash, :string, allow_nil?: true, public?: true
+    # Verified lowercase 0x-prefixed 32-byte on-chain settlement transaction hash.
+    attribute :transaction_hash, :string, allow_nil?: false, public?: true
 
     # The facilitator's answer, kept whole and unedited.
     attribute :payment_response, :map, allow_nil?: false, public?: true
@@ -101,6 +101,22 @@ defmodule RegentPayments.PaymentReceipt do
         :payment_response,
         :settled_at
       ]
+
+      change fn changeset, _context ->
+        case Ash.Changeset.get_attribute(changeset, :transaction_hash) do
+          hash when is_binary(hash) ->
+            Ash.Changeset.force_change_attribute(
+              changeset,
+              :transaction_hash,
+              hash |> String.trim() |> String.downcase()
+            )
+
+          _ ->
+            changeset
+        end
+      end
+
+      validate match(:transaction_hash, ~r/\A0x[0-9a-f]{64}\z/)
 
       change RegentPayments.Changes.SettlingIntent
     end

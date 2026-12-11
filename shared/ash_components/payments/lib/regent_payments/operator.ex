@@ -25,10 +25,19 @@ defmodule RegentPayments.Operator do
   holds, mined or still waiting, so a send never replaces an earlier one that
   has not landed yet.
   """
-  @spec send(TxData.t(), String.t(), signer()) :: {:ok, String.t()} | {:error, term()}
-  def send(%TxData{data: data} = tx_data, to, signer) do
+  @spec send(TxData.t(), String.t(), signer(), keyword()) :: {:ok, String.t()} | {:error, term()}
+  def send(%TxData{data: data} = tx_data, to, signer, opts \\ []) do
     rpc_opts = [url: signer.rpc_url]
     tx_data = %{tx_data | data: data <> Ethers.Utils.hex_decode!(BuilderCode.suffix())}
+
+    if authorizer = Keyword.get(opts, :authorize) do
+      authorizer.(%{
+        chain_id: Keyword.get(opts, :chain_id, RegentPayments.USDC.chain_id()),
+        to: to,
+        data: tx_data.data,
+        value: 0
+      })
+    end
 
     with {:ok, nonce} <-
            Ethers.get_transaction_count(signer.address, block: "pending", rpc_opts: rpc_opts) do

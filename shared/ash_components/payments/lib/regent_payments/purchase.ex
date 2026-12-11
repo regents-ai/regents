@@ -33,6 +33,7 @@ defmodule RegentPayments.Purchase do
   alias RegentPayments.Offer
   alias RegentPayments.PaymentIntent
   alias RegentPayments.PaymentReceipt
+  alias RegentPayments.ReceiptVerifier
   alias RegentPayments.Steps
   alias RegentPayments.USDC
   alias RegentPayments.WalletPayment
@@ -379,7 +380,7 @@ defmodule RegentPayments.Purchase do
   defp precheck_message(_reason), do: "That payment authorization could not be read."
 
   defp verified(payment, requirement) do
-    case Facilitator.verify(@facilitator, payment, requirement) do
+    case facilitator_verify(payment, requirement) do
       {:ok, %{status: status, body: %{"isValid" => true}}} when status in 200..299 ->
         :ok
 
@@ -397,9 +398,9 @@ defmodule RegentPayments.Purchase do
   # Settling
 
   defp settle(actor, found, payment, requirement, request) do
-    case Facilitator.settle(@facilitator, payment, requirement) do
+    case facilitator_settle(payment, requirement) do
       {:ok, %{status: status, body: %{"success" => true} = body}} when status in 200..299 ->
-        apply_payment(actor, found, payment, body, request)
+        verify_and_apply_payment(actor, found, payment, requirement, body, request)
 
       {:ok, %{status: status, body: %{"success" => false} = body}} when status in 200..299 ->
         refused_settlement(actor, found, body)
@@ -408,6 +409,72 @@ defmodule RegentPayments.Purchase do
         hold(actor, found)
     end
   end
+
+  defp facilitator_verify(payment, requirement) do
+    case Application.get_env(:regent_payments, :facilitator_client, @facilitator) do
+      mod when is_atom(mod) and mod != @facilitator -> mod.verify(payment, requirement)
+      name -> Facilitator.verify(name, payment, requirement)
+    end
+  end
+
+  defp facilitator_settle(payment, requirement) do
+    case Application.get_env(:regent_payments, :facilitator_client, @facilitator) do
+      mod when is_atom(mod) and mod != @facilitator -> mod.settle(payment, requirement)
+      name -> Facilitator.settle(name, payment, requirement)
+    end
+  end
+
+  defp verify_and_apply_payment(actor, found, payment, requirement, body, request) do
+    payer = get_in(payment, ["payload", "authorization", "from"])
+
+    with {:ok, tx_hash} <- transaction_hash(body),
+         :ok <-
+           ReceiptVerifier.verify_transfer(%{
+             tx_hash: tx_hash,
+             network: found.network,
+             asset: found.asset,
+             payer: payer,
+             pay_to: Map.fetch!(requirement, "payTo"),
+             amount_atomic: found.amount_atomic
+           }) do
+      normalized_body = Map.put(body, "transaction", tx_hash)
+      apply_payment(actor, found, payment, tx_hash, normalized_body, request)
+    else
+      {:error, reason}
+      when reason in [:receipt_not_found, :rpc_unavailable, :rpc_not_configured] ->
+        Logger.warning(
+          "Payment #{found.id} (#{found.kind}) facilitator claimed settlement but on-chain RPC verification was inconclusive (#{inspect(reason)}); holding in settlement_pending"
+        )
+
+        hold(actor, found)
+
+      {:error, reason} ->
+        Logger.warning(
+          "Payment #{found.id} (#{found.kind}) failed independent on-chain receipt verification: #{inspect(reason)}"
+        )
+
+        refused_verification(actor, found, reason)
+    end
+  end
+
+  defp refused_verification(actor, found, reason) do
+    case Steps.step(found, :mark_failed, actor) do
+      {:ok, failed} -> {:payment_rejected, failed, verification_message(reason)}
+      {:error, failure} -> {:error, failure}
+    end
+  end
+
+  defp verification_message(:invalid_transaction_hash),
+    do: "The payment service did not return a valid on-chain transaction hash."
+
+  defp verification_message(:transaction_reverted),
+    do: "The payment transaction reverted on-chain."
+
+  defp verification_message(:transfer_mismatch),
+    do: "No matching on-chain USDC transfer was found for this payment."
+
+  defp verification_message(_reason),
+    do: "The payment could not be verified on-chain."
 
   # A facilitator that has not finished settling may still move the money, so
   # nothing here retries or refuses it. A person reconciles it by hand.
@@ -456,10 +523,10 @@ defmodule RegentPayments.Purchase do
     end
   end
 
-  defp apply_payment(actor, found, payment, body, request) do
+  defp apply_payment(actor, found, payment, tx_hash, body, request) do
     persisted =
       Ash.transact([PaymentIntent, PaymentReceipt], fn ->
-        with {:ok, receipt} <- record_receipt(actor, found, payment, body),
+        with {:ok, receipt} <- record_receipt(actor, found, payment, tx_hash, body),
              {:ok, settled} <- Steps.step(found, :mark_settled, actor) do
           {settled, receipt}
         end
@@ -562,7 +629,7 @@ defmodule RegentPayments.Purchase do
     end
   end
 
-  defp record_receipt(actor, found, payment, body) do
+  defp record_receipt(actor, found, payment, tx_hash, body) do
     Steps.record_receipt(
       %{
         payment_intent_id: found.id,
@@ -571,7 +638,7 @@ defmodule RegentPayments.Purchase do
         asset: found.asset,
         amount_atomic: found.amount_atomic,
         facilitator: RegentPayments.facilitator_url(),
-        transaction_hash: transaction_hash(body),
+        transaction_hash: tx_hash,
         payment_response: body,
         settled_at: DateTime.utc_now()
       },
@@ -579,8 +646,8 @@ defmodule RegentPayments.Purchase do
     )
   end
 
-  defp transaction_hash(%{"transaction" => hash}) when is_binary(hash) and hash != "", do: hash
-  defp transaction_hash(_body), do: nil
+  defp transaction_hash(%{"transaction" => hash}), do: ReceiptVerifier.normalize_tx_hash(hash)
+  defp transaction_hash(_body), do: {:error, :invalid_transaction_hash}
 
   # Reading an intent
 

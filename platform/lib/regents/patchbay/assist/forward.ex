@@ -27,6 +27,7 @@ defmodule Regents.Patchbay.Assist.Forward do
   require Logger
 
   alias RegentPayments.FeeForward
+  alias Regents.Chain.SignerPolicy
   alias Regents.Patchbay.Assist
   alias Regents.Patchbay.Escrow
 
@@ -58,7 +59,13 @@ defmodule Regents.Patchbay.Assist.Forward do
            kind: :jev_assist,
            staking: staking,
            signer: signer,
-           source_tag: @source_tag
+           source_tag: @source_tag,
+           authorize: fn tx ->
+             SignerPolicy.authorize!(
+               :patchbay_fee_forward,
+               Map.put(tx, :staking_contract, staking)
+             )
+           end
          ) do
       {:ok, %{deposit: deposit}} ->
         # Patchbay's own job writing what the chain said.

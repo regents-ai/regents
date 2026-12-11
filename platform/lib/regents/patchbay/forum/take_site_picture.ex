@@ -35,6 +35,7 @@ defmodule Regents.Patchbay.Forum.TakeSitePicture do
       {:error, {:page_status, 429} = reason} -> slowed(site, reason)
       {:error, :page_failed = reason} -> slowed(site, reason)
       {:error, {:page_status, _status} = reason} -> refused(site, reason)
+      {:error, reason} when reason in [:invalid_url, :non_public_address] -> refused(site, reason)
       {:error, reason} -> not_taken(site, reason)
     end
     |> logged()
@@ -50,52 +51,68 @@ defmodule Regents.Patchbay.Forum.TakeSitePicture do
   """
   @spec shoot(String.t()) :: {:ok, binary()} | {:error, term()}
   def shoot(page_url) do
-    options =
-      [
-        url: Application.fetch_env!(:regents, :shots_url) <> "/shot",
-        json: %{url: page_url},
-        # Longer than cold Chromium start (~28-33 s) plus the 40 s per-picture
-        # watchdog on patchbay-shots so Oban never sends the next site behind a
-        # stuck page before the machine finishes or restarts.
-        receive_timeout: 90_000,
-        retry: false,
-        decode_body: false,
-        # The machine's private address on Fly is IPv6 only.
-        connect_options: [transport_opts: [inet6: true]]
-      ]
+    with :ok <- validate_public_url(page_url) do
+      page_url |> shot_request_options() |> Req.post() |> handle_shot_response()
+    end
+  end
 
-    case Req.post(options) do
-      {:ok,
-       %Req.Response{
-         status: 200,
-         body: <<"RIFF", _size::binary-size(4), "WEBP", _::binary>> = image
-       }}
-      when byte_size(image) <= @max_bytes ->
-        {:ok, image}
+  defp shot_request_options(page_url) do
+    [
+      url: Application.fetch_env!(:regents, :shots_url) <> "/shot",
+      headers: shots_headers(),
+      json: %{url: page_url},
+      # Longer than cold Chromium start (~28-33 s) plus the 40 s per-picture
+      # watchdog on patchbay-shots so Oban never sends the next site behind a
+      # stuck page before the machine finishes or restarts.
+      receive_timeout: 90_000,
+      retry: false,
+      decode_body: false,
+      # The machine's private address on Fly is IPv6 only.
+      connect_options: [transport_opts: [inet6: true]]
+    ]
+  end
 
-      {:ok, %Req.Response{status: 200}} ->
-        {:error, :not_a_picture}
+  defp shots_headers do
+    case Application.get_env(:regents, :shots_token) do
+      token when is_binary(token) and token != "" -> [{"x-shots-token", token}]
+      _ -> []
+    end
+  end
 
-      # The page answered with an error status, so the machine took no picture of it.
-      {:ok, %Req.Response{status: 422, body: body}} ->
-        decode_page_status(body)
+  defp handle_shot_response(
+         {:ok,
+          %Req.Response{
+            status: 200,
+            body: <<"RIFF", _size::binary-size(4), "WEBP", _::binary>> = image
+          }}
+       )
+       when byte_size(image) <= @max_bytes,
+       do: {:ok, image}
 
-      # A live screenshot machine reporting that the target page could not be
-      # loaded (distinct from a Fly proxy 502 when the machine itself crashed).
-      {:ok, %Req.Response{status: 502} = response} ->
-        if Req.Response.get_header(response, "x-shots-result") == ["page-failed"],
-          do: {:error, :page_failed},
-          else: {:error, {:status, 502}}
+  defp handle_shot_response({:ok, %Req.Response{status: 200}}), do: {:error, :not_a_picture}
 
-      {:ok, %Req.Response{status: status}} ->
-        {:error, {:status, status}}
+  # The page answered with an error status, so the machine took no picture of it.
+  defp handle_shot_response({:ok, %Req.Response{status: 422, body: body}}),
+    do: decode_page_status(body)
 
-      # Why the call ended, such as :timeout.
-      {:error, %Req.TransportError{reason: reason}} ->
-        {:error, reason}
+  # A live screenshot machine reporting that the target page could not be
+  # loaded (distinct from a Fly proxy 502 when the machine itself crashed).
+  defp handle_shot_response({:ok, %Req.Response{status: 502} = response}) do
+    if Req.Response.get_header(response, "x-shots-result") == ["page-failed"],
+      do: {:error, :page_failed},
+      else: {:error, {:status, 502}}
+  end
 
-      {:error, exception} ->
-        {:error, exception}
+  defp handle_shot_response({:ok, %Req.Response{status: status}}), do: {:error, {:status, status}}
+
+  # Why the call ended, such as :timeout.
+  defp handle_shot_response({:error, %Req.TransportError{reason: reason}}), do: {:error, reason}
+  defp handle_shot_response({:error, exception}), do: {:error, exception}
+
+  defp validate_public_url(page_url) do
+    with {:ok, uri} <- RegentHttp.Public.uri(page_url),
+         {:ok, _ip} <- RegentHttp.Public.resolve_public_ip(uri.host) do
+      :ok
     end
   end
 

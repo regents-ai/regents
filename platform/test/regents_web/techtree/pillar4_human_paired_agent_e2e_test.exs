@@ -210,6 +210,16 @@ defmodule RegentsWeb.Techtree.Pillar4HumanPairedAgentE2ETest do
       end)
     end
 
+    prev_verifier = Application.fetch_env(:regent_payments, :receipt_verifier)
+    Application.put_env(:regent_payments, :receipt_verifier, Regents.Test.FakeReceiptVerifier)
+
+    on_exit(fn ->
+      case prev_verifier do
+        {:ok, old} -> Application.put_env(:regent_payments, :receipt_verifier, old)
+        :error -> Application.delete_env(:regent_payments, :receipt_verifier)
+      end
+    end)
+
     :ok
   end
 

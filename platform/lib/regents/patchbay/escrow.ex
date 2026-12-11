@@ -30,6 +30,7 @@ defmodule Regents.Patchbay.Escrow do
   differently.
   """
 
+  alias Regents.Chain.SignerPolicy
   alias Regents.Patchbay.Escrow.{Contract, Signer}
 
   @private_key ~r/\A(?:0x)?[0-9a-fA-F]{64}\z/
@@ -69,7 +70,9 @@ defmodule Regents.Patchbay.Escrow do
   def check_landed(tx_hash) when is_binary(tx_hash) do
     with {:ok, operator} <- operator() do
       case Ethers.get_transaction_receipt(tx_hash, rpc_opts: [url: operator.rpc_url]) do
-        {:ok, _receipt} -> :ok
+        {:ok, %{"status" => "0x1"}} -> :ok
+        {:ok, %{"status" => "0x0"}} -> {:error, :reverted}
+        {:ok, _unreadable} -> {:error, :unreadable_receipt}
         {:error, :transaction_receipt_not_found} -> {:error, :not_landed}
         {:error, reason} -> {:error, reason}
       end
@@ -220,8 +223,10 @@ defmodule Regents.Patchbay.Escrow do
     with {:ok, operator} <- operator(),
          :ok <- would_go_through(tx_data, operator),
          {:ok, nonce} <- resolve_nonce(operator, opts),
+         tx_with_code = with_builder_code(tx_data),
+         :ok <- authorize_escrow_tx(operator, tx_with_code),
          {:ok, raw} <-
-           Ethers.sign_transaction(with_builder_code(tx_data),
+           Ethers.sign_transaction(tx_with_code,
              from: operator.address,
              to: operator.contract_address,
              chain_id: 8453,
@@ -292,9 +297,10 @@ defmodule Regents.Patchbay.Escrow do
   end
 
   defp submit(tx_data) do
-    with {:ok, operator} <- operator() do
-      tx_data
-      |> with_builder_code()
+    with {:ok, operator} <- operator(),
+         tx_with_code = with_builder_code(tx_data),
+         :ok <- authorize_escrow_tx(operator, tx_with_code) do
+      tx_with_code
       |> Ethers.send_transaction(
         from: operator.address,
         to: operator.contract_address,
@@ -307,6 +313,16 @@ defmodule Regents.Patchbay.Escrow do
     # Whatever went wrong, the exception is raised from a call that was handed
     # the operator key, so it is named and not carried.
     _exception -> {:error, :submit_failed}
+  end
+
+  defp authorize_escrow_tx(operator, %Ethers.TxData{data: data}) do
+    SignerPolicy.authorize!(:patchbay_escrow, %{
+      chain_id: 8453,
+      to: operator.contract_address,
+      data: data,
+      value: 0,
+      allowed_targets: [operator.contract_address]
+    })
   end
 
   # Every transaction Patchbay sends ends with Regent's Base Builder Code, as

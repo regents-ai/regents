@@ -31,7 +31,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   require Logger
 
-  alias RegentPayments.{USDC, WalletProof}
+  alias RegentPayments.{ReceiptVerifier, USDC, WalletProof}
   alias Regents.Account.Actors.{Agent, Human}
   alias Regents.Chain.Address
   alias Regents.Techtree.Factory
@@ -56,6 +56,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     Outage,
     ProjectPackageController
   }
+
   alias X402.Extensions.Bazaar
   alias X402.Extensions.PaymentIdentifier.ETSCache
   alias X402.PaymentRequired
@@ -920,7 +921,6 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       mode: mode,
       payment: payment,
       rail: rail,
-      payer: payer,
       treasury: treasury,
       requirement: requirement,
       payment_required: payment_required,
@@ -929,36 +929,15 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     } = ctx
 
     case facilitator_settle(rail, payment, requirement) do
-      {:ok, %{status: status, body: %{"success" => true, "transaction" => tx_hash} = settle_body}}
-      when status in 200..299 and is_binary(tx_hash) and tx_hash != "" ->
-        payment_response =
-          settle_body
-          |> Map.put("success", true)
-          |> Map.put("transaction", tx_hash)
-          |> Map.put_new("network", requirement["network"])
-          |> Map.put_new("payer", payer)
-
-        {:ok, encoded_response} = PaymentResponse.encode(payment_response)
-
-        # Claim the canonical network+tx replay key so the settled tx hash cannot
-        # be replayed across rails (e.g. Arc x402 tx replayed via X-Arc-Tx-Hash or Arc MPP).
-        _ = claim_replay_keys([tx_replay_key(requirement["network"], tx_hash)], material.sha256)
-
-        complete_settled_x402_order(
+      {:ok,
+       %{status: status, body: %{"success" => true, "transaction" => raw_tx_hash} = settle_body}}
+      when status in 200..299 and is_binary(raw_tx_hash) and raw_tx_hash != "" ->
+        verify_and_complete_x402_settlement(
           conn,
           prepared_order,
-          %{
-            payer: payer,
-            treasury: treasury,
-            tx_hash: tx_hash,
-            log_index: 0,
-            payment_reference: PaymentRails.payment_reference(rail, tx_hash),
-            rail: Atom.to_string(rail),
-            network: requirement["network"],
-            asset: requirement["asset"],
-            receipt_header: {"payment-response", encoded_response}
-          },
-          material
+          raw_tx_hash,
+          settle_body,
+          ctx
         )
 
       {:ok, %{status: status, body: %{"success" => false, "errorReason" => "settlement_pending"}}}
@@ -1050,6 +1029,129 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         )
     end
   end
+
+  defp verify_and_complete_x402_settlement(conn, prepared_order, raw_tx_hash, settle_body, ctx) do
+    %{
+      mode: mode,
+      rail: rail,
+      payer: payer,
+      treasury: treasury,
+      requirement: requirement,
+      payment_required: payment_required,
+      mpp_challenges: mpp_challenges,
+      material: material
+    } = ctx
+
+    with {:ok, tx_hash} <- ReceiptVerifier.normalize_tx_hash(raw_tx_hash),
+         :ok <- verify_x402_onchain(rail, tx_hash, payer, treasury, requirement) do
+      payment_response =
+        settle_body
+        |> Map.put("success", true)
+        |> Map.put("transaction", tx_hash)
+        |> Map.put_new("network", requirement["network"])
+        |> Map.put_new("payer", payer)
+
+      {:ok, encoded_response} = PaymentResponse.encode(payment_response)
+
+      # Claim the canonical network+tx replay key so the settled tx hash cannot
+      # be replayed across rails (e.g. Arc x402 tx replayed via X-Arc-Tx-Hash or Arc MPP).
+      _ = claim_replay_keys([tx_replay_key(requirement["network"], tx_hash)], material.sha256)
+
+      complete_settled_x402_order(
+        conn,
+        prepared_order,
+        %{
+          payer: payer,
+          treasury: treasury,
+          tx_hash: tx_hash,
+          log_index: 0,
+          payment_reference: PaymentRails.payment_reference(rail, tx_hash),
+          rail: Atom.to_string(rail),
+          network: requirement["network"],
+          asset: requirement["asset"],
+          receipt_header: {"payment-response", encoded_response}
+        },
+        material
+      )
+    else
+      {:error, reason}
+      when reason in [:receipt_not_found, :rpc_unavailable, :rpc_not_configured] ->
+        Logger.warning(
+          "Techtree x402 settlement for #{requirement["network"]} could not be confirmed on-chain (#{inspect(reason)}); holding prepared order #{prepared_order.id}"
+        )
+
+        ExactResponse.send_error(
+          conn,
+          502,
+          :settlement_uncertain,
+          "The x402 settlement transaction could not yet be confirmed on-chain.",
+          "Do not pay again before checking on-chain settlement for this authorization."
+        )
+
+      {:error, reason} ->
+        Logger.warning(
+          "Techtree x402 settlement rejected by independent on-chain verification (#{inspect(reason)})"
+        )
+
+        cancel_prepared_x402_order(prepared_order)
+
+        send_payment_rejected(
+          conn,
+          mode,
+          payment_required,
+          mpp_challenges,
+          treasury,
+          material,
+          x402_onchain_rejection_message(reason)
+        )
+    end
+  end
+
+  defp verify_x402_onchain(rail, tx_hash, payer, treasury, requirement) do
+    amount_atomic =
+      case Integer.parse(to_string(requirement["amount"])) do
+        {n, ""} when n > 0 -> n
+        _ -> 0
+      end
+
+    rpc_url =
+      case rail do
+        :arc_x402 ->
+          PaymentRails.arc_rpc_url()
+
+        _ ->
+          Application.get_env(:regent_payments, :base_rpc_url) ||
+            Application.get_env(:regents, :base_read_rpc_url)
+      end
+
+    poll_attempts = Application.get_env(:regents, :techtree_rpc_poll_attempts, 3)
+    poll_interval_ms = Application.get_env(:regents, :techtree_rpc_poll_interval_ms, 1_000)
+
+    ReceiptVerifier.verify_transfer(%{
+      tx_hash: tx_hash,
+      network: requirement["network"],
+      asset: requirement["asset"],
+      payer: payer,
+      pay_to: treasury,
+      amount_atomic: amount_atomic,
+      rpc_url: rpc_url,
+      rpc_client: PaymentRails.evm_rpc_module(),
+      poll_attempts: poll_attempts,
+      poll_interval_ms: poll_interval_ms
+    })
+  end
+
+  defp x402_onchain_rejection_message(:invalid_transaction_hash),
+    do: "The facilitator did not return a valid on-chain transaction hash."
+
+  defp x402_onchain_rejection_message(:transaction_reverted),
+    do: "The settlement transaction reverted on-chain."
+
+  defp x402_onchain_rejection_message(:transfer_mismatch),
+    do: "No matching on-chain USDC transfer to the Techtree treasury was found."
+
+  defp x402_onchain_rejection_message(_reason),
+    do: "On-chain verification of the x402 settlement failed."
 
   defp pending_x402_payment_reference(network, payer, nonce) do
     digest =
@@ -2638,9 +2740,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          {:ok, trace_entries} <- validate_inline_traces(params["traces"]),
          env_req_entries = inline_env_request_entries(params, synth?),
          bytes =
-           pack_ustar_gzip(
-             [{"SKILL.md", skill_md} | env_req_entries ++ case_entries ++ ref_entries ++ trace_entries]
-           ),
+           pack_ustar_gzip([
+             {"SKILL.md", skill_md}
+             | env_req_entries ++ case_entries ++ ref_entries ++ trace_entries
+           ]),
          true <- byte_size(bytes) <= @max_intake_bytes,
          {:ok, inspection} <- check_skills_archive(bytes, allow_synthesized_env: synth?),
          :ok <- check_optional_sha256(params["material_sha256"], inspection.sha256) do
@@ -2692,8 +2795,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp validate_inline_skill_md(_) do
-    {:unprocessable, :missing_materials,
-     "skill_md is required when submitting inline JSON.",
+    {:unprocessable, :missing_materials, "skill_md is required when submitting inline JSON.",
      "Send skill_md (string) alongside cases or synthesize_env: true, or use material_archive_base64."}
   end
 
@@ -2781,7 +2883,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   defp inline_case_base_name(_id, idx),
     do: "case-#{String.pad_leading(Integer.to_string(idx), 3, "0")}"
 
-  defp maybe_put_case_opt(map, key, val) when is_binary(val) and val != "", do: Map.put(map, key, val)
+  defp maybe_put_case_opt(map, key, val) when is_binary(val) and val != "",
+    do: Map.put(map, key, val)
+
   defp maybe_put_case_opt(map, _key, _val), do: map
 
   defp validate_inline_traces(nil), do: {:ok, []}
