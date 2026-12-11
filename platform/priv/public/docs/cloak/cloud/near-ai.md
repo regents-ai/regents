@@ -2,7 +2,7 @@
 
 **[NEAR AI Cloud](https://cloud.near.ai)** (`cloud-api.near.ai/v1`) provides hardware-attested Confidential AI running models inside genuine **Intel TDX** CPU and **NVIDIA H100/B200 GPU Trusted Execution Environments (TEEs)** built on open-source **[Dstack TEE](https://github.com/Dstack-TEE/dstack)** infrastructure. Cloak pairs with NEAR AI by running an independent **native Rust attestation verifier (`cloak-near`)** right on your machine—so prompts only encrypt and leave once hardware quotes, server measurements, NVIDIA GPU verdicts, and response signatures pass local cryptographic verification.
 
-> **How NEAR AI fits into Cloak's unified system:** With **`0 GB` of local model downloads** and just **8 GB RAM**, NEAR AI is the fastest private cloud step-up in [Chat](/docs/cloak/chat) (`⌘2`) and [Connected Apps (`CloakDoor`)](/docs/cloak/apps). Prompts pass through **Private Data Mask** locally, skip the `Qwen 3.5 9B` style rewriter, encrypt end-to-end (**E2EE v4**) to the attested enclave key, and optionally route over isolated **Tor** circuits. You can also export opt-in, local-only **Letta Trajectory v1** `.json` traces compatible with [NEAR AI Gateway](https://gateway.near.ai) and [Trace Commons](https://github.com/TraceCommons/trace-commons).
+> **How NEAR AI fits into Cloak's unified system:** With **`0 GB` of local model downloads** and just **8 GB RAM**, NEAR AI is the fastest private cloud step-up in [Chat](/docs/cloak/chat) (`⌘2`) and [Connected Apps (Cloak Incognito)](/docs/cloak/apps). Prompts pass through **Private Data Mask** locally, skip the `Qwen 3.5 9B` style rewriter, encrypt end-to-end (**E2EE v4**) to the attested enclave key, and optionally route over isolated **Tor** circuits. You can also export opt-in, local-only **Letta Trajectory v1** `.json` traces compatible with [NEAR AI Gateway](https://gateway.near.ai) and [Trace Commons](https://github.com/TraceCommons/trace-commons).
 
 ## What Makes NEAR AI Strong (and How Cloak Verifies It)
 
@@ -48,7 +48,7 @@ Turn on **Share traces** for clean exploratory threads, strip any sensitive frag
 ## Try combining with…
 
 - [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — strip secrets locally *before* `E2EE v4` wraps your prompt.
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — route `Claude Code` or `OpenCode` to `NEAR TEE` while keeping `Hermes` compaction on `Local ($0)`.
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — route `Claude Code` or `OpenCode` to `NEAR TEE` while keeping `Hermes` compaction on `Local ($0)`.
 - [Settings → Status & Proofs](/docs/cloak/settings) — verify negotiated post-quantum TLS, hardware attestation timestamps, and redacted audit receipts live.
 - [Cloud AI Overview, Credits & Bridges](/docs/cloak/cloud) — compare NEAR TEE against `zkAPI` (no account API key, unattested host) and **Orbio Incognito**.
 
@@ -57,7 +57,7 @@ Turn on **Share traces** for clean exploratory threads, strip any sensitive frag
 
 **Written for agents:**
 
-- **Catalog ID & door route:** `id: "near"`, `doorRoute: "near"`, `protocol: "nearTeeE2ee"`, `baseUrl: "https://cloud-api.near.ai/v1"`.
+- **Catalog ID & Cloak Incognito route:** `id: "near"`, `doorRoute: "near"`, `protocol: "nearTeeE2ee"`, `baseUrl: "https://cloud-api.near.ai/v1"`.
 - **Verifier implementation (`cloak-near`):** `dcap-qvl` (Intel TDX quote + pinned `app_compose` measurements in `reference/near-pins.json`), Intel Trust Authority (`PS384` JWT NVIDIA GPU attestation), `rustls` + `aws-lc-rs` TLS 1.3 (`X25519MLKEM768` preferred, opt-in `require_pq`), prompt/reply **E2EE v4** (`X25519` + `HKDF-SHA256` + `XChaCha20-Poly1305`), signed response checks (`nearRequireSignature`).
 - **Capabilities:** `streaming: false`, `tools: true`, `structuredOutputs: true`, `proofParameter: true`. (`privacy-filter`, `whisper`, `embedding`, `reranker`, `flux`, `tts`, `audio` utility models are excluded from Chat selection).
 - **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "accountApiKey"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "enclaveAfterAttestedE2ee"`, `verificationStatus: "hardwareAttestedVerified"`.

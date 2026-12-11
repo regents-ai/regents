@@ -17,7 +17,7 @@ defmodule RegentsWeb.Cloak do
   @heading [
     "Your computer can be your AI."
   ]
-  @subtitle "Free, open-source (MIT) macOS, Windows, and Linux app uniting four pillars: offline local AI matched to your RAM and GPU, a private cloud AI aggregator (NEAR AI E2EE v4 TEE, Venice AI, Boundless Tempo MPP, Surplus :zdr, zkAPI over Tor) + CloakDoor (127.0.0.1:8742), private money for you and your agents (RAILGUN, Privacy Pools v2, zkAPI credentials, Base x402, Tempo MPP, LeanSPHINCS Frames), and idle compute earning (Darkbloom & Antseed)."
+  @subtitle "Free, open-source (MIT) macOS, Windows, and Linux app uniting four pillars: offline local AI matched to your RAM and GPU, a private cloud AI aggregator (NEAR AI E2EE v4 TEE, Venice AI, Boundless Tempo MPP, Surplus :zdr, zkAPI over Tor) + Cloak Incognito (127.0.0.1:8742), private money for you and your agents (RAILGUN, Privacy Pools v2, zkAPI credentials, Base x402, Tempo MPP, LeanSPHINCS Frames), and idle compute earning (Darkbloom & Antseed)."
 
   @hero_compact [
     {:text,
@@ -77,7 +77,7 @@ defmodule RegentsWeb.Cloak do
       id: "cloud",
       n: "02",
       label: "Cloud",
-      title: "Private cloud & CloakDoor",
+      title: "Private cloud & Cloak Incognito",
       summary:
         "Switch per thread across NEAR AI hardware TEE, Venice, Boundless, Surplus (:zdr), and zkAPI — or route coding agents through 127.0.0.1:8742 with fail-closed secret blocking.",
       start: 5.5,
@@ -271,7 +271,7 @@ defmodule RegentsWeb.Cloak do
       icon: "tee",
       title: "Private Data Mask",
       detail:
-        "Pre-send credential catching + Rewrite + Rehydration placeholders + opt-in fail-closed NewmeanPII (12.1 MB on-device) across Chat, CloakDoor, and Agent Box",
+        "Pre-send credential catching + Rewrite + Rehydration placeholders + opt-in fail-closed NewmeanPII (12.1 MB on-device) across Chat, Cloak Incognito, and Agent Box",
       status: "Fail-closed"
     },
     %{
@@ -324,7 +324,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "privacy-shield",
       name: "Universal Privacy Shield",
-      scope: "All 4 Chat cloud rails · CloakDoor (127.0.0.1:8742) · Guest Agent Box",
+      scope: "All 4 Chat cloud rails · Cloak Incognito (127.0.0.1:8742) · Guest Agent Box",
       does:
         "Hard-blocks leaked secrets (PEM private keys, API keys/tokens, JWTs, wallet keys, .env secrets) pre-send, masks deterministic patterns (paths, emails, ETH addresses, ENS names, non-loopback IPs) and Project/Private Terms via reversible in-memory aliases, and supports opt-in on-device Neural PII (NewmeanPII, 12.1 MB, SHA-256 verified) with fail-closed blocking on error.",
       limit:
@@ -367,10 +367,10 @@ defmodule RegentsWeb.Cloak do
     },
     %{
       id: "private-cloud",
-      ram: "3 instant locks · TEE, Tor & CloakDoor",
+      ram: "3 instant locks · TEE, Tor & Cloak Incognito",
       name: "Private cloud AI aggregator",
       body:
-        "One app uniting NEAR AI (E2EE v4 TEE), Venice AI (Private/TEE + DIEM), Boundless (Tempo MPP), Surplus Intelligence (:zdr), and zkAPI Anon Inference (Tor + cover traffic + local prompt rewrite) behind 3 instant locks (Local only, Anon only, All modes) plus CloakDoor (127.0.0.1:8742) for coding agents.",
+        "One app uniting NEAR AI (E2EE v4 TEE), Venice AI (Private/TEE + DIEM), Boundless (Tempo MPP), Surplus Intelligence (:zdr), and zkAPI Anon Inference (Tor + cover traffic + local prompt rewrite) behind 3 instant locks (Local only, Anon only, All modes) plus Cloak Incognito (127.0.0.1:8742) for coding agents.",
       credit: [
         {:link, "NEAR AI", "https://cloud.near.ai"},
         {:text, " · "},
@@ -835,7 +835,7 @@ defmodule RegentsWeb.Cloak do
   @agent %{
     title: "Agent Sandbox & Connected Apps",
     summary:
-      "Run Cloak's Pi coding agent inside a throwaway Linux microVM with no Mac file access, or connect Claude Code, Codex, Grok Build, OpenCode, Goose, Hermes, Cline, Aider, and any OpenAI/Anthropic SDK through CloakDoor at http://127.0.0.1:8742 across all 5 rails.",
+      "Run Cloak's Pi coding agent inside a throwaway Linux microVM with no Mac file access, or connect Claude Code, Codex, Grok Build, OpenCode, Goose, Hermes, Cline, Aider, and any OpenAI/Anthropic SDK through Cloak Incognito at http://127.0.0.1:8742 across all 5 rails.",
     bullets: [
       "Anthropic & OpenAI parity: serves /v1/messages (streaming, tool calling, Claude aliases) and /v1/chat/completions across Local ($0), NEAR TEE, Venice (Base USDC), Boundless (Tempo USDC.e), and zkAPI Anon.",
       "Private Data Mask & Spend Guardrails: pre-send credential catching, Rewrite + Rehydration placeholder masking, opt-in fail-closed Neural PII (NewmeanPII) with explicit Degraded (regex-only) opt-in, plus per-request/daily USD caps and corrupt-ledger quarantine.",
@@ -864,7 +864,7 @@ defmodule RegentsWeb.Cloak do
        {:link, "zkAPI", "https://x.com/VitalikButerin/status/2111046730959433793"},
        {:text, "."}
      ],
-     "One app uniting NEAR AI (E2EE v4 TEE), Venice AI (Private/TEE + DIEM), Boundless (Tempo MPP), Surplus Intelligence (:zdr), and zkAPI Anon Inference (Tor + cover traffic + local prompt rewrite) behind 3 instant locks (Local only, Anon only, All modes) plus CloakDoor (127.0.0.1:8742) for coding agents."},
+     "One app uniting NEAR AI (E2EE v4 TEE), Venice AI (Private/TEE + DIEM), Boundless (Tempo MPP), Surplus Intelligence (:zdr), and zkAPI Anon Inference (Tor + cover traffic + local prompt rewrite) behind 3 instant locks (Local only, Anon only, All modes) plus Cloak Incognito (127.0.0.1:8742) for coding agents."},
     {"Private money for you and your agents", nil,
      "Private crypto payments across RAILGUN, Privacy Pools v2 (Base ppUSDC -> x402 handoff), one-time zkAPI anonymous credentials, keyless Base x402 USDC, and Tempo MPP payment channels (plus post-quantum LeanSPHINCS / EIP-8141 Frames), bounded by Spend Guardrails and 15 to 19 TLA+ verified formal models."},
     {"Earn when your computer is idle",
@@ -905,7 +905,7 @@ defmodule RegentsWeb.Cloak do
     "Offline, local AI" =>
       "Free built-in models (Qwen 3.5 4B, Inkling 2 Mini, vision GGUFs & DFlash 2, Qwen 3.8 27B, Qwen 3.8 Flash Next) or Ollama / LM Studio",
     "Private cloud AI aggregator" =>
-      "NEAR AI (E2EE v4 TEE), Venice AI (Private/TEE + DIEM), Boundless (Tempo MPP), Surplus (:zdr), zkAPI over Tor, and CloakDoor (127.0.0.1:8742)",
+      "NEAR AI (E2EE v4 TEE), Venice AI (Private/TEE + DIEM), Boundless (Tempo MPP), Surplus (:zdr), zkAPI over Tor, and Cloak Incognito (127.0.0.1:8742)",
     "Private money for you and your agents" =>
       "RAILGUN, Privacy Pools v2 (Base ppUSDC -> x402), zkAPI credentials, Base x402 USDC, Tempo MPP, LeanSPHINCS / EIP-8141 Frames, Spend Guardrails, 15–19 TLA+ models",
     "Earn when your computer is idle" =>
@@ -968,19 +968,19 @@ defmodule RegentsWeb.Cloak do
       id: "runtime-boundary",
       summary: "Runtime boundary & 3-tier Security Profiles",
       body:
-        "Regents Cloak is a native macOS app for Apple silicon; this page is product documentation, not a live chat endpoint. A master Security Profile (Local Mac only, zkAPI only, or Cloud allowed in Settings → General → Allowed connections) is enforced inside Supervisor itself across Chat, CloakDoor, Wallets, Tor/VM controls, CLI, AppleScript, and Serving. Threads lock to their mode on turn 1, and opt-in Local Access stays offline in Local AI."
+        "Regents Cloak is a native macOS app for Apple silicon; this page is product documentation, not a live chat endpoint. A master Security Profile (Local Mac only, zkAPI only, or Cloud allowed in Settings → General → Allowed connections) is enforced inside Supervisor itself across Chat, Cloak Incognito, Wallets, Tor/VM controls, CLI, AppleScript, and Serving. Threads lock to their mode on turn 1, and opt-in Local Access stays offline in Local AI."
     },
     %{
       id: "modes-and-payments",
-      summary: "3 modes, 5 CloakDoor rails & cross-rail payments",
+      summary: "3 modes, 5 Cloak Incognito rails & cross-rail payments",
       body:
-        "1) Local AI: Apple MLX (Inkling 2 Mini, 10.21 GB download · ~5.6 GB RAM, ~74 tok/s on M4 Max), Metal llama.cpp GGUF (including Ora Computing 2.6bpw & 2.4bpw with libmtmd Photos Q&A), or loopback 127.0.0.1 discovery (LM Studio, Ollama, mlx-serve, Splash, TensorFold) with Saved Project Profiles, Local Voice Notes, and macOS Services & Shortcuts. 2) Private Cloud Inference: opt-in Smart Private Cloud failover across NEAR AI Gateway (Intel TDX + NVIDIA GPU TEE, E2EE v3, TLS 1.3 pinned with opt-in strict hybrid PQ guard), Venice AI (Base USDC x402 or API key), Boundless (Tempo USDC.e MPP), and zkAPI (local Qwen 3.5 9B rewrite + Tor + fresh one-time key per turn from an ETH deposit), plus 1-tap Relay.link + Circle CCTP V2 cross-rail bridging across all 12 pairs (Arc USDC, gasless Base USDC, Tempo USDC.e, zkAPI ETH), card/Apple Pay funding, and encrypted .cloakvault wallet recovery. 3) Inference Serving: EigenLayer's Darkbloom (macOS 27+, signed binary check + Mac Guardrails). CloakDoor (http://127.0.0.1:8742) serves both Anthropic Messages (/v1/messages) and OpenAI (/v1/chat/completions) across all 5 rails with daily & monthly fail-closed Spend Guardrails."
+        "1) Local AI: Apple MLX (Inkling 2 Mini, 10.21 GB download · ~5.6 GB RAM, ~74 tok/s on M4 Max), Metal llama.cpp GGUF (including Ora Computing 2.6bpw & 2.4bpw with libmtmd Photos Q&A), or loopback 127.0.0.1 discovery (LM Studio, Ollama, mlx-serve, Splash, TensorFold) with Saved Project Profiles, Local Voice Notes, and macOS Services & Shortcuts. 2) Private Cloud Inference: opt-in Smart Private Cloud failover across NEAR AI Gateway (Intel TDX + NVIDIA GPU TEE, E2EE v3, TLS 1.3 pinned with opt-in strict hybrid PQ guard), Venice AI (Base USDC x402 or API key), Boundless (Tempo USDC.e MPP), and zkAPI (local Qwen 3.5 9B rewrite + Tor + fresh one-time key per turn from an ETH deposit), plus 1-tap Relay.link + Circle CCTP V2 cross-rail bridging across all 12 pairs (Arc USDC, gasless Base USDC, Tempo USDC.e, zkAPI ETH), card/Apple Pay funding, and encrypted .cloakvault wallet recovery. 3) Inference Serving: EigenLayer's Darkbloom (macOS 27+, signed binary check + Mac Guardrails). Cloak Incognito (http://127.0.0.1:8742) serves both Anthropic Messages (/v1/messages) and OpenAI (/v1/chat/completions) across all 5 rails with daily & monthly fail-closed Spend Guardrails."
     },
     %{
       id: "privacy-boundaries",
       summary: "Privacy boundaries: Local Rewriter, Private Data Mask, and Local Access",
       body:
-        "Each protection layer has a strict scope: 1) Local Rewriter (Qwen 3.5 9B) paraphrases user writing style only and preserves identifiers, names, paths, URLs, and code verbatim (fails closed on error). 2) Private Data Mask (Universal Privacy Shield) runs across all 4 Chat cloud rails, CloakDoor, and the Guest Agent Box (and can be toggled off anytime): pre-send credential checks catch PEM keys, API tokens, JWTs, wallet keys, and .env secrets before upload (never rehydrated), while Rewrite + Rehydration masks emails, paths, wallets, and Project/Private Terms into temporary in-memory placeholders before cloud upload and rehydrates them locally in reply prose (never in tool-call arguments). Opt-in on-device Neural PII (NewmeanPII, 12.1 MB, SHA-256 verified) fails closed by default (503 neural_pii_unavailable) unless you explicitly select Degraded (regex-only) in Settings → Connected Apps → Cloak Firewall (responses include header X-Cloak-Privacy-Mode: degraded-regex-only). 3) Local Access (Saved Project Profile folders, PDFs, OCR, Local Voice, memory, Calendar/Reminders/Contacts) is strictly Local Mode only with zero code path into cloud modes, the Pi VM, or Connected Apps."
+        "Each protection layer has a strict scope: 1) Local Rewriter (Qwen 3.5 9B) paraphrases user writing style only and preserves identifiers, names, paths, URLs, and code verbatim (fails closed on error). 2) Private Data Mask (Universal Privacy Shield) runs across all 4 Chat cloud rails, Cloak Incognito, and the Guest Agent Box (and can be toggled off anytime): pre-send credential checks catch PEM keys, API tokens, JWTs, wallet keys, and .env secrets before upload (never rehydrated), while Rewrite + Rehydration masks emails, paths, wallets, and Project/Private Terms into temporary in-memory placeholders before cloud upload and rehydrates them locally in reply prose (never in tool-call arguments). Opt-in on-device Neural PII (NewmeanPII, 12.1 MB, SHA-256 verified) fails closed by default (503 neural_pii_unavailable) unless you explicitly select Degraded (regex-only) in Settings → Connected Apps → Cloak Firewall (responses include header X-Cloak-Privacy-Mode: degraded-regex-only). 3) Local Access (Saved Project Profile folders, PDFs, OCR, Local Voice, memory, Calendar/Reminders/Contacts) is strictly Local Mode only with zero code path into cloud modes, the Pi VM, or Connected Apps."
     },
     %{
       id: "requirements-and-install",
@@ -1009,7 +1009,7 @@ defmodule RegentsWeb.Cloak do
   @install_options [
     "Homebrew also installs the cloak command. The signed, Apple-notarized disk image is ~95 MB. Optional MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs download on demand and are verified against notarized SHA-256 pins.",
     "Choose Local only, Anon only, or All modes in Settings. Local AI can use an existing Ollama or LM Studio server, or download Qwen 3.5 4B (~3.1 GB) on 8 GB+ RAM Macs, Inkling 2 Mini MLX (~10.2 GB) or Ora vision models (8.4–9.1 GB) on 16 GB+ RAM Macs. NEAR AI Gateway works on 8 GB+ RAM Macs with no model download. Tor modes download a 5.69 GB rewriter.",
-    "Local AI, direct NEAR AI Gateway, direct Venice HTTPS, and the free Local CloakDoor route work with Tor off. Press Start in the menu bar for Tor, zkAPI, the Pi agent, or connected apps that require Tor.",
+    "Local AI, direct NEAR AI Gateway, direct Venice HTTPS, and the free Local Cloak Incognito route work with Tor off. Press Start in the menu bar for Tor, zkAPI, the Pi agent, or connected apps that require Tor.",
     "To pin an app, go to Settings → Connected Apps and click Pin. Use Cloak's menu to switch private cloud on or off for that app and select a provider if prompted."
   ]
   @updates "Signed Sparkle updates are available on demand or automatically when enabled in Settings."
@@ -1653,7 +1653,7 @@ defmodule RegentsWeb.Cloak do
       "@type" => "SoftwareApplication",
       "@id" => RegentsWeb.PublicDocuments.url("/cloak#software"),
       "name" => "Regents Cloak",
-      "alternateName" => ["Cloak", "CloakDoor"],
+      "alternateName" => ["Cloak", "Cloak Incognito"],
       "applicationCategory" => "DeveloperApplication",
       "applicationSubCategory" => "UtilitiesApplication",
       "operatingSystem" => "macOS, Windows, Linux",
@@ -1742,7 +1742,7 @@ defmodule RegentsWeb.Cloak do
           copy: "#{@agent.summary} #{Enum.join(@agent.bullets, " ")}",
           status: "live",
           link: %{
-            label: "Read CloakDoor guide",
+            label: "Read Cloak Incognito guide",
             href: RegentsWeb.PublicDocuments.url(@claude_code_docs_path)
           }
         }
@@ -1750,7 +1750,7 @@ defmodule RegentsWeb.Cloak do
       about: [
         "#{facts(rel)}. #{@subtitle}",
         "Latest published release: #{rel.tag} (#{rel.dmg_filename}, SHA-256 #{rel.dmg_sha256}, pinned at #{rel.sums_url}).",
-        "Privacy boundaries are kept strictly separate: Local Rewriter paraphrases user writing style only, Private Data Mask runs pre-send credential catching + Rewrite + Rehydration placeholder masking + opt-in fail-closed NewmeanPII (12.1 MB on-device; explicit degraded-regex-only opt-in) across Chat, CloakDoor, and Agent Box, and Local Access is strictly Local Mode only."
+        "Privacy boundaries are kept strictly separate: Local Rewriter paraphrases user writing style only, Private Data Mask runs pre-send credential catching + Rewrite + Rehydration placeholder masking + opt-in fail-closed NewmeanPII (12.1 MB on-device; explicit degraded-regex-only opt-in) across Chat, Cloak Incognito, and Agent Box, and Local Access is strictly Local Mode only."
       ],
       audience: [
         "Mac users who want fast offline Local AI (Qwen 3.5 4B, Inkling 2 Mini, Qwen 3.8 27B, Qwen 3.8 Flash Next) or loopback local server discovery with Saved Project Profiles, Local Voice, and offline Local Access that never touches a cloud provider.",
@@ -1860,7 +1860,7 @@ defmodule RegentsWeb.Cloak do
     - [Download for Mac (#{Map.get(checksums, :dmg_size_label, @release_checksums.dmg_size_label)}, #{checksums.dmg_filename})](#{dl_url})
     - [Download for macOS, Windows & Linux](#{RegentsWeb.PublicDocuments.url(@download_hub_path)})
     - [Regents Mobile (iOS & Android Companion)](#{RegentsWeb.PublicDocuments.url("/mobile")})
-    - [Claude Code & CloakDoor Quickstart](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)})
+    - [Claude Code & Cloak Incognito Quickstart](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)})
     - [Trust boundaries & evidence taxonomy](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)})
     - [Install or update the iPhone beta (invited testers)](#{RegentsWeb.PublicDocuments.url("/docs/iphone")})
     - Homebrew Cask: `#{@brew_command}`
@@ -1971,7 +1971,7 @@ defmodule RegentsWeb.Cloak do
     ## First-run expectations
 
     - **Use offline Local AI:** The installer includes the app only (#{mac_size} on macOS, #{win.exe_size_label} on Windows, #{lin.deb_arm64_size_label}–#{lin.appimage_x64_size_label} on Linux). Download a hardware-matched model inside **Local → Models** (Qwen 3.5 4B ~3.1 GB on 8 GB+ RAM; Inkling 2 Mini ~10.2 GB on 16 GB+ RAM) or connect an existing Ollama / LM Studio server.
-    - **Connect an existing AI tool:** Point Claude Code, Codex, OpenCode, Goose, or any OpenAI/Anthropic SDK at CloakDoor (`127.0.0.1:8742`) and verify routing with **1-click Test Connection** or `cloak doctor`. See [CloakDoor setup](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)}).
+    - **Connect an existing AI tool:** Point Claude Code, Codex, OpenCode, Goose, or any OpenAI/Anthropic SDK at Cloak Incognito (`127.0.0.1:8742`) and verify routing with **1-click Test Connection** or `cloak doctor`. See [Cloak Incognito setup](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)}).
 
     ## Desktop apps (Beta)
 
@@ -2000,7 +2000,7 @@ defmodule RegentsWeb.Cloak do
     - **Homebrew (macOS):** `#{@brew_command}`
     - **Did I obtain the intended release?** Pinned release `#{checksums.tag}` · Apple Developer ID Team `#{checksums.team_id}` · DMG SHA-256 `#{checksums.dmg_sha256}` · [GitHub Release](#{checksums.release_url}) · [SHA256SUMS.txt](#{checksums.sums_url}) · [Full install & verification commands](#{RegentsWeb.PublicDocuments.url(@install_path <> "#verify")}). Beta software — not yet independently audited.
     - **What happens to my requests?** Choose `Local only` (0 bytes out), `Anon only` (Tor + unlinkable zkAPI + local rewriter), or `All modes` (opt-in TEE / ZDR cloud providers). See [Trust boundaries](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)}).
-    - **What protection applies to my existing tools?** External coding agents retain their own local OS and filesystem permissions unless routed through CloakDoor (`127.0.0.1:8742`) or run inside the Sealed Linux MicroVM. Formal models (43 TLA+ models & 6 Z3 proofs) verify wallet spend guardrails, security profile lockouts, and firewall rules — not every line of app code.
+    - **What protection applies to my existing tools?** External coding agents retain their own local OS and filesystem permissions unless routed through Cloak Incognito (`127.0.0.1:8742`) or run inside the Sealed Linux MicroVM. Formal models (43 TLA+ models & 6 Z3 proofs) verify wallet spend guardrails, security profile lockouts, and firewall rules — not every line of app code.
     - [Source on GitHub](#{@source_url}) · [Cloak reference docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})
     """
   end

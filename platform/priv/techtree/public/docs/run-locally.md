@@ -22,5 +22,5 @@ Local Forge and Climb runs upload nothing to Techtree. Making the tasks and runn
 - [Hello World](/techtree/docs/hello-world) explains the example Climb.
 - [Use Hermes](/techtree/docs/hermes) lets Hermes run each step.
 - [Proof](/techtree/docs/verify) shows what a Result proves and how to check one offline.
-- [Regents Cloak (`0.9.3 Beta`)](/cloak) provides local private AI with CloakDoor (`127.0.0.1:8742`) guardrails and the fail-closed **Compete on Yukon** tile.
+- [Regents Cloak (`0.9.3 Beta`)](/cloak) provides local private AI with Cloak Incognito (`127.0.0.1:8742`) guardrails and the fail-closed **Compete on Yukon** tile.
 - The [agent guide](/techtree/agents.md) has every step, for your agent to follow.

@@ -2247,7 +2247,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                   <span class="kf-activate__badge">Anti-Basin Skill</span>
                 </div>
                 <p class="kf-activate__note">
-                  Install once per paired agent so it enforces orthogonal lenses, CloakDoor spend caps,
+                  Install once per paired agent so it enforces orthogonal lenses, Cloak Incognito spend caps,
                   and shared <code>dead_end</code> logging before touching benchmark code:
                 </p>
                 <pre id="personal-yukon-install-cmd" tabindex="0"><code>{@yukon_install_cmd}</code></pre>

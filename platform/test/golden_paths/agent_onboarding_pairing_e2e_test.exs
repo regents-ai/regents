@@ -359,7 +359,7 @@ defmodule Regents.GoldenPaths.AgentOnboardingPairingE2ETest do
                  Protocol.send_message(paired_params, paired_caller)
 
         cloak_params = %{
-          "message" => %{"parts" => [%{"text" => "Describe CloakDoor"}]},
+          "message" => %{"parts" => [%{"text" => "Describe Cloak Incognito"}]},
           "metadata" => %{"skillId" => "cloak-local-private-ai"}
         }
 

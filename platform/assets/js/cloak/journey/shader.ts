@@ -4,7 +4,7 @@
  * Restraint-first studio lighting tracking Cloak's four modes without ever colliding
  * with foreground labels:
  * - Mode 01 (Local AI): violet airgap containment halo around the local enclave chamber
- * - Mode 02 (Private Cloud): cool sapphire overhead pool across CloakDoor & TEE enclave
+ * - Mode 02 (Private Cloud): cool sapphire overhead pool across Cloak Incognito & TEE enclave
  * - Mode 03 (P2P Work to Earn): emerald dispatch halo beneath the idle-compute peer mesh
  * - Mode 04 (Private Payments): warm shielded-pool concentric glow beneath the vault pack
  * - Subtle studio coordinate dot field, quiet 13-block Regent Crown relief watermark in
@@ -116,7 +116,7 @@ fn crownMask(p: vec2f, cellSize: f32) -> f32 {
   let airgapRing = exp(-pow((localR - 0.145) * 22.0, 2.0)) * (w0 + w1 * 0.35 + w2 * 0.25);
   col = layer(col, cLocal, airgapRing * mix(0.14, 0.06, light), light);
 
-  // Mode 02: Subtle enclave field bar behind CloakDoor -> Private Cloud TEE corridor.
+  // Mode 02: Subtle enclave field bar behind Cloak Incognito -> Private Cloud TEE corridor.
   let cloudD = sdBox(p - vec2f(0.14, -0.19), vec2f(0.32, 0.11), 0.04);
   let cloudEdge = exp(-abs(cloudD) * 34.0) * w1;
   col = layer(col, cCloud, cloudEdge * mix(0.11, 0.045, light), light);

@@ -261,7 +261,7 @@ defmodule Regents.GoldenPaths.AgentOnboardingPairingFuzzTest do
               prompt <-
                 member_of([
                   "Tell me about Regents Cloak",
-                  "How do I configure CloakDoor on port 8742?",
+                  "How do I configure Cloak Incognito on port 8742?",
                   "Explain Cloak Local AI security profiles"
                 ]),
               rpc_id <- integer(1..10_000),

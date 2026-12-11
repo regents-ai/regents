@@ -2,7 +2,7 @@
 
 **Local Models** (**Local → Models**, `⌘⌥2` / `Ctrl+Alt+2`) is Cloak's on-device inference hub. You get hardware-matched open models that run completely offline at `$0`, automatic discovery of external local servers you already run (`Ollama`, `LM Studio`, `mlx-serve`, `Splash`, `TensorFold`), **Local Prompt Rewriter** setup (`Qwen 3.5 9B`), and **Local Model Studio**—Cloak's workspace for importing, benchmarking, comparing, and fine-tuning your own GGUF or Apple Silicon MLX models.
 
-> **How Local Models powers the rest of Cloak:** A downloaded local model isn't just for offline **Chat**. Once installed, it powers **`Local ($0)`** inside **Connected Apps (`CloakDoor`)** for Claude Code, Codex, and Hermes background compaction (`Keep background tasks on Local AI`), summarizes **Voice Notes** offline, runs **Taskmarket** bounties at `$0` marginal API cost (100% margin), and—via `Qwen 3.5 9B`—anonymizes writing style locally before Tor-routed **Cloud AI** calls leave your machine.
+> **How Local Models powers the rest of Cloak:** A downloaded local model isn't just for offline **Chat**. Once installed, it powers **`Local ($0)`** inside **Connected Apps (Cloak Incognito)** for Claude Code, Codex, and Hermes background compaction (`Keep background tasks on Local AI`), summarizes **Voice Notes** offline, runs **Taskmarket** bounties at `$0` marginal API cost (100% margin), and—via `Qwen 3.5 9B`—anonymizes writing style locally before Tor-routed **Cloud AI** calls leave your machine.
 
 ## Best Local Models Onboarding & Hardware-Matched Catalog
 
@@ -45,7 +45,7 @@ Open **Import & Pin Local Models (GGUF & MLX)** inside **Local → Models** for 
 1. **Strict Offline Session Toggle:** Blocks Hugging Face API lookups and remote downloads while keeping installed models, cached metadata, and local file import 100% functional.
 2. **Offline Local Import (`Import GGUF…` / `Import MLX…`) & Zero-Copy Adopt:** Select any local `.gguf` file or Apple Silicon MLX snapshot directory to verify and pin it without duplicating gigabytes of weights (`Power Tools → Adopt Local Weights`).
 3. **Bounded Hugging Face Repo Inspect & Pareto Ranking:** With **All modes** or **`Local only` (outside Strict Offline)**—excluding `Anon only`—paste any Hugging Face repo (e.g., `Qwen/Qwen3-8B-GGUF` or `mlx-community/Qwen3-8B-4bit`). Cloak inspects GGUF/MLX headers using **bounded HTTP `Range` requests** rather than downloading whole files, computes memory fit against your host RAM/VRAM, and ranks GGUF variants with **Quant Pareto** badges (identifying the sweet spot between quality and fit).
-4. **Side-by-Side Pinning & Loopback Smoke/Extended Evals:** Install and pin multiple revisions side by side without breaking your active model; set which pin is **Active for Connected Apps** (synced automatically to **CloakDoor**, **Taskmarket**, and paired **Regents Mobile**), run **Quick Smoke Check** / **Extended Bench** (measuring real median decode `tok/s`), or **Compare Baseline vs. Candidate** side-by-side at `$0`.
+4. **Side-by-Side Pinning & Loopback Smoke/Extended Evals:** Install and pin multiple revisions side by side without breaking your active model; set which pin is **Active for Connected Apps** (synced automatically to **Cloak Incognito**, **Taskmarket**, and paired **Regents Mobile**), run **Quick Smoke Check** / **Extended Bench** (measuring real median decode `tok/s`), or **Compare Baseline vs. Candidate** side-by-side at `$0`.
 5. **Offline Readiness Check:** Click **Readiness** to confirm model files, local engine, Library folders, and offline datasets are all verified ready before boarding a flight.
 6. **Power Tools (`QLoRA Plan`, `MLX LoRA Train`, `Datasets…`, `Draft Speed A/B`, `Scheduled Local Routines`):**
    - Estimate exact **Apple Silicon MLX QLoRA** memory headroom (`weights + LoRA r + AdamW optimizer + activations/KV`) and copy or run the training command.
@@ -68,7 +68,7 @@ Use **Datasets…** in Local Model Studio to export your local chats and Taskmar
 ## Try combining with…
 
 - [Voice Notes](/docs/cloak/local/voice-notes) — summarize local audio transcripts offline using any model installed here.
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — route Claude Code, OpenCode, or Hermes background compaction to your active pinned model at `$0`.
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — route Claude Code, OpenCode, or Hermes background compaction to your active pinned model at `$0`.
 - [Taskmarket: Request & Complete Work](/docs/cloak/work/taskmarket) — complete local bounties at `$0` API cost using your verified Local model.
 - [Offline Data & Backups](/docs/cloak/local/offline-data) — pair your local model with downloaded Kiwix, DevDocs, and CourtListener knowledge packs.
 

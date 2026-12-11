@@ -1,8 +1,8 @@
 > **Updated for the latest release {{cloak_docs_release}}**
 
-**Projects** (**Local → Inbox & Profile → Memory & Projects** and **Settings / Projects**) keeps each client engagement, codebase, or research topic cleanly isolated. Activating a Project switches three things across Cloak at once: which local **folders** are searchable, which **Private Words** Cloak's firewall masks before cloud sends, and which **preferred route & model override** Connected Apps (`CloakDoor`) uses.
+**Projects** (**Local → Inbox & Profile → Memory & Projects** and **Settings / Projects**) keeps each client engagement, codebase, or research topic cleanly isolated. Activating a Project switches three things across Cloak at once: which local **folders** are searchable, which **Private Words** Cloak's firewall masks before cloud sends, and which **preferred route & model override** Connected Apps (Cloak Incognito) uses.
 
-> **How Projects links Local AI, CloakDoor, and Cloud AI:** Most privacy slip-ups happen when you switch from Repo A to Client B and forget to swap context or redaction lists. In Cloak, picking an active **Project** updates [Local Access](/docs/cloak/local/access) folder scoping inside **Local Chat**, merges that project's **Private Words** directly into **Private Data Mask** across **Chat** and **CloakDoor**, and can even pin a dedicated Connected Apps rail (such as forcing Client B strictly onto **`Local ($0)`** while Client A uses **NEAR AI TEE**)—all in one switch.
+> **How Projects links Local AI, Cloak Incognito, and Cloud AI:** Most privacy slip-ups happen when you switch from Repo A to Client B and forget to swap context or redaction lists. In Cloak, picking an active **Project** updates [Local Access](/docs/cloak/local/access) folder scoping inside **Local Chat**, merges that project's **Private Words** directly into **Private Data Mask** across **Chat** and **Cloak Incognito**, and can even pin a dedicated Connected Apps rail (such as forcing Client B strictly onto **`Local ($0)`** while Client A uses **NEAR AI TEE**)—all in one switch.
 
 ## What Each Project Controls
 
@@ -17,11 +17,11 @@ Click **`+` (New Project)** to open the **Project Editor** (`ProjectProfileEdito
 ## How Switching & Deleting Projects Stays Safe
 
 - **Explicit Active Radio Switch:** Select any saved project—or **No Project**—in **Projects** to swap active scope cleanly. When a project is active, **Local Access → Folders** clearly displays `Project: <name>` so you always know which folder set Local Chat and Library RAG are searching.
-- **Per-App Project Binding in CloakDoor:** Inside **Apps → Rules…**, you can also bind a specific **Connected App** (like `Claude Code` or `OpenCode`) to a Saved Project Profile so its API calls always inherit that project's **Private Words** even when your Chat UI is on another project.
+- **Per-App Project Binding in Cloak Incognito:** Inside **Apps → Rules…**, you can also bind a specific **Connected App** (like `Claude Code` or `OpenCode`) to a Saved Project Profile so its API calls always inherit that project's **Private Words** even when your Chat UI is on another project.
 - **Automatic Version Snapshots (`KnowledgeSnapshotCoordinator`):** Creating, editing, or deleting a Project records a local knowledge snapshot before and after the change.
 - **Non-Destructive Delete:** Deleting a saved Project removes only the profile entry from Cloak—none of your disk files, repos, or past chats are deleted.
 
-> **Windows & Linux Note:** Saved Project Profiles (`ProjectProfileInputDto`), approved folder scoping, per-project Private Words in Private Data Mask, and CloakDoor model/route overrides work identically on macOS, Windows, and Linux via `cloak-core`.
+> **Windows & Linux Note:** Saved Project Profiles (`ProjectProfileInputDto`), approved folder scoping, per-project Private Words in Private Data Mask, and Cloak Incognito model/route overrides work identically on macOS, Windows, and Linux via `cloak-core`.
 
 ## Step-by-Step: Isolating a Client Codebase in 2 Minutes
 
@@ -37,7 +37,7 @@ Click **`+` (New Project)** to open the **Project Editor** (`ProjectProfileEdito
 Create one Project per client (`Client Alpha`, `Client Beta`), each with its own local repository folders and **Private Words**. Switching projects guarantees Client Alpha's documents never surface in Client Beta's Local RAG answers, and Client Beta's internal codenames never leak unmasked in cloud queries.
 
 ### Use Case 2: Zero-Setup Redaction for Pre-Launch Codenames
-Standard regexes catch emails and API keys, not proprietary product names like `Project Quicksilver`. Adding `Project Quicksilver` to **Private Words** masks it cleanly to `[TERM_1]` across both Cloud Chat and Connected Apps (`CloakDoor`), rehydrating locally only in human-facing reply prose (never in raw shell/tool arguments).
+Standard regexes catch emails and API keys, not proprietary product names like `Project Quicksilver`. Adding `Project Quicksilver` to **Private Words** masks it cleanly to `[TERM_1]` across both Cloud Chat and Connected Apps (Cloak Incognito), rehydrating locally only in human-facing reply prose (never in raw shell/tool arguments).
 
 ### Use Case 3: Locking High-Sensitivity Repositories to Local Inference
 Set a defense or medical repository's Project preferred route to **`Local ($0)`**. Whenever you work under that project, coding agent turns stay on-device with zero remote token transmission.
@@ -45,7 +45,7 @@ Set a defense or medical repository's Project preferred route to **`Local ($0)`*
 ## Try combining with…
 
 - [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — inspect masked placeholders and test your Project's Private Words safely.
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — attach a Saved Project Profile directly to `Claude Code`, `Codex`, or `Hermes` in per-app **Rules…**.
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — attach a Saved Project Profile directly to `Claude Code`, `Codex`, or `Hermes` in per-app **Rules…**.
 - [Local Access, Library & Permissions](/docs/cloak/local/access) — search project-scoped PDFs and codebases with hybrid citations.
 - [Offline Data & Backups](/docs/cloak/local/offline-data) — back up your Project profiles and local knowledge safely into encrypted `.cloaklibrary` archives.
 
@@ -57,7 +57,7 @@ Set a defense or medical repository's Project preferred route to **`Local ($0)`*
 - **Models & persistence (`ProjectProfile`, `ProjectsPane.swift`, `ProjectProfileInputDto`):**
   - Fields: `id` (UUID), `name`, `approvedFolders` (`[String]`), `privateTerms` (`String`, comma/newline parsed), `route` (`keepCurrent` / specific `DoorRoute`), `doorModelOverride` (`String`), `localNotes` (clamped by `ProjectProfile.localNotesLimit`), `createdAt`, `updatedAt`.
 - **Firewall integration (`cloak-core/src/privacy_shield.rs`, `CloakDoor`):** Active project `privateTerms` + any app-linked `project_id` terms merge into outbound **Private Data Mask** deterministic term masking. Placeholders rehydrate in human reply prose only, never inside `tool_calls` arguments.
-- **RAG scoping (`LocalFolderRAGIndex`):** While `activeProjectProfile != nil`, `LocalChat` and `LibraryAnswersView` read `activeProjectProfile.approvedFolders` instead of the global `localApprovedFolders` list. Local folders and `localNotes` are never injected into cloud modes or `CloakDoor`.
+- **RAG scoping (`LocalFolderRAGIndex`):** While `activeProjectProfile != nil`, `LocalChat` and `LibraryAnswersView` read `activeProjectProfile.approvedFolders` instead of the global `localApprovedFolders` list. Local folders and `localNotes` are never injected into cloud modes or Cloak Incognito.
 - **Snapshots:** `KnowledgeSnapshotCoordinator.capture` snapshots state before and after create/edit/delete mutations.
 - **4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
 

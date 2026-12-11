@@ -2,11 +2,11 @@
 
 **[Boundless](https://boundless.network)** (`api.boundless.computer/v1`) gives Cloak users access to frontier inference models—including **Anthropic Claude (`claude-sonnet`, `claude-opus`)** and top reasoning models—settled over **[Tempo](https://tempo.xyz)** `USDC.e` streaming payment channels using the open **HTTP 402 Machine Payments Protocol (`MPP`)**. No credit card, SaaS subscription, or persistent email login is required.
 
-> **How Boundless connects Cloak's five pillars:** Boundless is one of Cloak's flagship frontier coding rails inside [Connected Apps (`CloakDoor`)](/docs/cloak/apps) and [Chat](/docs/cloak/chat). Prompts pass pre-send through [Private Data Mask](/docs/cloak/firewall), rephrase style locally via `Qwen 3.5 9B`, route over per-conversation **Tor** circuits (`vsock:8020` in the Sealed Linux MicroVM, or Direct HTTPS when Tor is turned off), and settle smoothly from an isolated **Tempo `USDC.e`** wallet that you can fund in 1 tap from Base `USDC` or Arc `USDC` via the [Cross-Rail Bridge](/docs/cloak/cloud).
+> **How Boundless connects Cloak's five pillars:** Boundless is one of Cloak's flagship frontier coding rails inside [Connected Apps (Cloak Incognito)](/docs/cloak/apps) and [Chat](/docs/cloak/chat). Prompts pass pre-send through [Private Data Mask](/docs/cloak/firewall), rephrase style locally via `Qwen 3.5 9B`, route over per-conversation **Tor** circuits (`vsock:8020` in the Sealed Linux MicroVM, or Direct HTTPS when Tor is turned off), and settle smoothly from an isolated **Tempo `USDC.e`** wallet that you can fund in 1 tap from Base `USDC` or Arc `USDC` via the [Cross-Rail Bridge](/docs/cloak/cloud).
 
 ## Key Strengths & Tempo `MPP` Channel Architecture
 
-1. **Frontier Catalog Including Native Anthropic Claude Models:** Unlike open-weight-only relays, Boundless serves live frontier models (`/v1/models`) so `Claude Code`, `Hermes`, and `OpenCode` routed through CloakDoor can invoke real Claude Sonnet/Opus IDs directly—while protected on your side by Private Data Mask, Spend Guardrails, and Tor.
+1. **Frontier Catalog Including Native Anthropic Claude Models:** Unlike open-weight-only relays, Boundless serves live frontier models (`/v1/models`) so `Claude Code`, `Hermes`, and `OpenCode` routed through Cloak Incognito can invoke real Claude Sonnet/Opus IDs directly—while protected on your side by Private Data Mask, Spend Guardrails, and Tor.
 2. **Instant Pay-Per-Use Over Tempo `USDC.e` (`MPP`):** Rather than pre-paying $20+/month or maintaining an Anthropic organization account, Cloak opens a scoped Tempo `USDC.e` session payment channel (`HTTP 402 MPP`) backed by a dedicated, isolated wallet (`sh.regents.cloak.wallet`, kept separate from your Venice Base wallet and Arc bridge wallet).
 3. **Unilateral Escape Hatch (`Close` vs. `Withdraw`):**
    - **Cooperative `Close`:** Settles spent balance cleanly with Boundless and refunds unspent channel `USDC.e` instantly to your Tempo wallet.
@@ -28,7 +28,7 @@
 
 > **Closing Active Channels Before Resetting:** Never wipe a machine or delete app storage while an `MPP` payment channel is still open. Always click **Close** (or trigger the 15-minute **Withdraw**) inside **Cloud AI → Boundless** so all unspent `USDC.e` returns safely to your exportable Tempo wallet.
 
-> **Windows & Linux Note:** Tempo `USDC.e` `MPP` channels, crash-safe persistence, 1-tap `Relay.link + CCTP V2` bridging, Tor/Direct routing, and `CloakDoor` Claude model support run identically on macOS, Windows, and Linux.
+> **Windows & Linux Note:** Tempo `USDC.e` `MPP` channels, crash-safe persistence, 1-tap `Relay.link + CCTP V2` bridging, Tor/Direct routing, and Cloak Incognito Claude model support run identically on macOS, Windows, and Linux.
 
 ## Use Cases
 
@@ -43,7 +43,7 @@ Fund only $5–$15 into your Tempo channel for a sprint; when done, click **Clos
 
 ## Try combining with…
 
-- [Claude Code, Hermes & Yukon Quickstart](/docs/cloak/claude-code) — connect `Claude Code` to CloakDoor's `Boundless · Tempo` rail in 5 minutes.
+- [Claude Code, Hermes & Yukon Quickstart](/docs/cloak/claude-code) — connect `Claude Code` to Cloak Incognito's `Boundless · Tempo` rail in 5 minutes.
 - [Cloud AI Overview, Credits & Bridges](/docs/cloak/cloud) — bridge Base `USDC` or Arc `USDC` straight to Tempo `USDC.e` in one transaction.
 - [Wallet Security & Recovery](/docs/cloak/wallets) — back up your Tempo wallet via `.cloakvault` and remember to close channels before wiping devices.
 - [Anon Inference (`zkAPI`)](/docs/cloak/cloud/zkapi) — compare Boundless's streaming `MPP` channel vs `zkAPI`'s per-turn zero-knowledge key when you need unlinked turns across ETH deposits.
@@ -53,7 +53,7 @@ Fund only $5–$15 into your Tempo channel for a sprint; when done, click **Clos
 
 **Written for agents:**
 
-- **Catalog ID & door route:** `id: "tempo"`, `displayName: "Boundless"`, `doorRoute: "tempo"`, `protocol: "tempoMpp"`, `baseUrl: "https://api.boundless.computer/v1"`.
+- **Catalog ID & Cloak Incognito route:** `id: "tempo"`, `displayName: "Boundless"`, `doorRoute: "tempo"`, `protocol: "tempoMpp"`, `baseUrl: "https://api.boundless.computer/v1"`.
 - **Capabilities:** `streaming: false`, `tools: true`, `structuredOutputs: true`, `cancellationSemantics: "nonCancellableOnceAccepted"`, `torSupport: "testedSupported"`, `requiredProfile: "privateCloud"`.
 - **Custody & channel guarantees (`CircleGatewayAndTempoPersistence.tla`):** Isolated OS keychain/DPAPI/Secret Service wallet (`sh.regents.cloak.wallet`). Corrupt `tempo-deposit.json` fails closed (`CorruptDepositNeverOpensSecondChannel`), cancellation locks prevent concurrent channel writes (`NoConcurrentDepositWriteAfterCancel`). Supports cooperative instant **Close** and unilateral **Withdraw** (15-min grace period).
 - **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "singleWallet"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "servingHostOnly"`, `verificationStatus: "none"`, `paymentVisibility: "onchainWallet"`.

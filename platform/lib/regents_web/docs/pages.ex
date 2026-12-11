@@ -164,7 +164,7 @@ defmodule RegentsWeb.Docs.Pages do
              name: "Trust boundaries",
              title: "Trust boundaries · Docs",
              description:
-               "Canonical evidence taxonomy, threat-model boundary matrix, and reproducible verification commands for CloakDoor, regents defend, SIWA, and Techtree.",
+               "Canonical evidence taxonomy, threat-model boundary matrix, and reproducible verification commands for Cloak Incognito, regents defend, SIWA, and Techtree.",
              source: {:regents_file, "trust-boundaries"}
            },
            %{
@@ -187,7 +187,7 @@ defmodule RegentsWeb.Docs.Pages do
       id: "cloak",
       name: "Cloak",
       tagline:
-        "Offline local AI, 13 private cloud AI providers, CloakDoor firewall, private payments, and idle earn across macOS, Windows, Linux, iOS, and Android.",
+        "Offline local AI, 13 private cloud AI providers, Cloak Incognito firewall, private payments, and idle earn across macOS, Windows, Linux, iOS, and Android.",
       home_path: "/docs/cloak",
       app_path: "/cloak",
       app_label: "Open Cloak",
@@ -202,7 +202,7 @@ defmodule RegentsWeb.Docs.Pages do
              name: "Overview & how it fits",
              title: "Cloak · Docs",
              description:
-               "Unified guide to Local AI, Private Cloud AI, CloakDoor, Security Settings, Private Payments, and Work across macOS, Windows, Linux, iOS, and Android in Cloak 0.10.6.",
+               "Unified guide to Local AI, Private Cloud AI, Cloak Incognito, Security Settings, Private Payments, and Work across macOS, Windows, Linux, iOS, and Android in Cloak 0.10.6.",
              source: {:cloak_file, "overview"}
            },
            %{
@@ -376,11 +376,11 @@ defmodule RegentsWeb.Docs.Pages do
              source: {:cloak_file, "cloud/akashml"}
            }
          ]},
-        {"Apps (CloakDoor)",
+        {"Apps (Cloak Incognito)",
          [
            %{
              key: "cloak/apps",
-             name: "Connected Apps & CloakDoor",
+             name: "Connected Apps & Cloak Incognito",
              description:
                "Localhost gateway (127.0.0.1:8742) with unified app cards, 14+ coding tools, Context MCP, Hermes Remote MCP Bridge, Smart Failover, and Shielded Grant Ledger.",
              source: {:cloak_file, "apps"}
@@ -388,9 +388,9 @@ defmodule RegentsWeb.Docs.Pages do
            %{
              key: "cloak/claude-code",
              name: "Claude Code, Hermes & Quickstart",
-             title: "Claude Code & CloakDoor Quickstart · Regents Cloak · Docs",
+             title: "Claude Code & Cloak Incognito Quickstart · Regents Cloak · Docs",
              description:
-               "Step-by-step quickstart to connect Claude Code, Codex, OpenCode, Goose, Hermes 1.0, Prime Agent, and Yukon runs to CloakDoor (127.0.0.1:8742) with curl checks and Private Data Mask.",
+               "Step-by-step quickstart to connect Claude Code, Codex, OpenCode, Goose, Hermes 1.0, Prime Agent, and Yukon runs to Cloak Incognito (127.0.0.1:8742) with curl checks and Private Data Mask.",
              source: {:cloak_file, "claude-code"}
            },
            %{
@@ -691,7 +691,7 @@ defmodule RegentsWeb.Docs.Pages do
              name: "Yukon & mlx.fast Playbook",
              title: "Yukon & mlx.fast Swarm Playbook · Keyfleet · Docs",
              description:
-               "Coordinate Cloak and Keyfleet agents on Yukon benchmarks like mlx.fast using four orthogonal anti-basin lenses, a shared negative-result ledger, CloakDoor spend caps, and hybrid Colab + Apple Silicon workflows.",
+               "Coordinate Cloak and Keyfleet agents on Yukon benchmarks like mlx.fast using four orthogonal anti-basin lenses, a shared negative-result ledger, Cloak Incognito spend caps, and hybrid Colab + Apple Silicon workflows.",
              source: {:keyfleet_file, "yukon"}
            }
          ]},

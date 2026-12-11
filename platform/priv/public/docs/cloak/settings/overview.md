@@ -2,7 +2,7 @@
 
 In Cloak **0.10.6**, Settings (`⌘,` on macOS, `Ctrl+,` on Windows/Linux) uses a clean **Rex-style unified settings window** with **Search Settings**, back/forward navigation (`⌘[` / `⌘]`), and **ten focused General panes** plus quick jump links to Local Models, Cloud AI, Private Funds, and Connected Apps. You can customize everything from your App Icon style, Liquid Glass translucency, custom color themes, Tor controls, and global keyboard shortcuts to cryptographic hardware proofs, Cover Traffic, KV cache shredding, 1-click stale runtime-pack updates, wallet backup boundary health, and redacted bug reports.
 
-> **How Settings connects Cloak's five pillars:** **Settings** is the control deck for the whole app: **General** anchors your **Allowed connections Security Profile**, **Firewall** presets, **Connections** (`CloakDoor`), **Voice**, and live **Updates** (with the optional menu bar **Blue Update Dot**); **Remote Hosts** bridges **Local AI** across LAN/SSH workstations and mobile companions; **Status & Proofs** inspects **Private Cloud AI** TLS/TEE proofs, **Private Payments** expiry alerts, and formal verification models; and **Developer** surfaces live `CloakDoor` diagnostics (`127.0.0.1:8742`).
+> **How Settings connects Cloak's five pillars:** **Settings** is the control deck for the whole app: **General** anchors your **Allowed connections Security Profile**, **Firewall** presets, **Connections** (Cloak Incognito), **Voice**, and live **Updates** (with the optional menu bar **Blue Update Dot**); **Remote Hosts** bridges **Local AI** across LAN/SSH workstations and mobile companions; **Status & Proofs** inspects **Private Cloud AI** TLS/TEE proofs, **Private Payments** expiry alerts, and formal verification models; and **Developer** surfaces live Cloak Incognito diagnostics (`127.0.0.1:8742`).
 
 ## All 10 Settings Panes (`GeneralSubTab` Reference)
 
@@ -16,7 +16,7 @@ Your primary workspace preferences and master guardrails:
 - **App Icon (`macOS`):** Switch dynamically between **Dynamic**, **Classic**, **Stealth**, and **Obsidian** app icons right inside General.
 - **Visibility & Startup:** Toggle **Show in Dock**, **Show in Menu Bar**, and **Launch at login** independently.
 - **Device Label & Remote Control:** Name this machine cleanly (displayed in **Phone Handoff**, paired devices, and Remote Hosts) and toggle remote companion control permissions.
-- **Connections & Allowed Connections:** Quick selector for your Security Profile (**`Local only`**, **`Anon only`**, **`All modes`**) and `CloakDoor` status.
+- **Connections & Allowed Connections:** Quick selector for your Security Profile (**`Local only`**, **`Anon only`**, **`All modes`**) and Cloak Incognito status.
 - **Firewall Presets:** 1-click access to **Private Data Mask** toggles (**Standard**, **Strict**, **Custom**) and the **Firewall Test Sheet**.
 - **Regents Account (Optional QR Pairing):** Optional QR / pairing link to connect your Regents Labs identity (`SIWA`)—never required for Local AI, Wallets, or Cloud AI.
 - **Save Chat History & Voice:** Toggle encrypted on-disk chat persistence vs RAM-only ephemeral chats, and configure **Local Voice** (**Apple `SpeechAnalyzer` / Windows Speech + Supertonic 3** neural TTS voices).
@@ -66,7 +66,7 @@ Low-level privacy, memory hygiene, and reset controls:
 
 ### 9. Developer
 Engineered for power users, contributors, and coding-agent debugging:
-- **Port Configuration (`PortRow`):** Change CloakDoor's loopback listen port cleanly (default **`8742`** on release builds, `8743` on parallel Dev builds; range `1024...65535`).
+- **Port Configuration (`PortRow`):** Change Cloak Incognito's loopback listen port cleanly (default **`8742`** on release builds, `8743` on parallel Dev builds; range `1024...65535`).
 - **Spawned Commands & Session Log:** Inspect live spawned sub-processes (`tor`, `vmlx`, `llama.cpp`, `cloak-near`, `anon_funds_ppv2`), exit codes, memory gauges, and rolling session logs.
 - **Diagnostics:** Copy environment and gateway diagnostics directly for local debugging.
 

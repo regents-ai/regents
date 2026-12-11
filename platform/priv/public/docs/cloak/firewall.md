@@ -1,8 +1,8 @@
 > **Updated for the latest release {{cloak_docs_release}}**
 
-In Cloak **0.10.6**, Secret Tripwire has been unified and renamed **Private Data Mask**—paired with a **3-Layer Two-Way Disclosure Firewall** and fail-closed **Spend Guardrails (`SpendLedger`)** across Cloud Chat, Connected Apps (`CloakDoor`), Guest Agent microVMs, and Taskmarket deliverables.
+In Cloak **0.10.6**, Secret Tripwire has been unified and renamed **Private Data Mask**—paired with a **3-Layer Two-Way Disclosure Firewall** and fail-closed **Spend Guardrails (`SpendLedger`)** across Cloud Chat, Connected Apps (Cloak Incognito), Guest Agent microVMs, and Taskmarket deliverables.
 
-> **How Privacy Firewall connects Cloak's five pillars:** Every layer runs **strictly on your local computer** before a prompt or file ever reaches **Private Cloud AI** or **Work (Taskmarket)**, automatically follows your **Security Settings** (`Local only` skips remote dispatch completely), governs every **CloakDoor** request on `127.0.0.1:8742`, protects on-device secrets from touching **Local Access**, and pairs with **Spend Guardrails** + **Shielded Grant Ledger** so neither data nor funds leave unchecked.
+> **How Privacy Firewall connects Cloak's five pillars:** Every layer runs **strictly on your local computer** before a prompt or file ever reaches **Private Cloud AI** or **Work (Taskmarket)**, automatically follows your **Security Settings** (`Local only` skips remote dispatch completely), governs every **Cloak Incognito** request on `127.0.0.1:8742`, protects on-device secrets from touching **Local Access**, and pairs with **Spend Guardrails** + **Shielded Grant Ledger** so neither data nor funds leave unchecked.
 
 ## 3-Layer Two-Way Disclosure Firewall
 
@@ -50,7 +50,7 @@ Before reviewing an untrusted file submitted on Taskmarket, Cloak's inbound fire
 ## Try combining with…
 
 - [Projects](/docs/cloak/local/projects) — organize per-repo Private Words lists linked to individual Connected Apps.
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — enforce per-tool USD budgets alongside firewall rules.
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — enforce per-tool USD budgets alongside firewall rules.
 - [Taskmarket: Request & Complete Work](/docs/cloak/work/taskmarket) — see two-way disclosure screening and Margin Guard working in paid agent bounties.
 
 <details class="docs-agent-details">

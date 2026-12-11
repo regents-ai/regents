@@ -510,7 +510,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       software = Enum.find(sd["@graph"], &(&1["@type"] == "SoftwareApplication"))
       assert software != nil
       assert software["name"] == "Regents Cloak"
-      assert software["alternateName"] == ["Cloak", "CloakDoor"]
+      assert software["alternateName"] == ["Cloak", "Cloak Incognito"]
       assert software["softwareVersion"] == "#{rel.release} Beta"
       assert software["license"] == "https://opensource.org/licenses/MIT"
       assert software["downloadUrl"] == Cloak.download_url(rel)

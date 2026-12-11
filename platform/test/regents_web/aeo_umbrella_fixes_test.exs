@@ -355,7 +355,7 @@ defmodule RegentsWeb.AeoUmbrellaFixesTest do
       assert products["patchbay"].summary =~ "cve.now"
 
       assert products["cloak"].summary =~ "MIT"
-      assert products["cloak"].summary =~ "CloakDoor"
+      assert products["cloak"].summary =~ "Cloak Incognito"
       assert products["cloak"].summary =~ "Darkbloom"
       assert products["cloak"].summary =~ "Antseed"
     end

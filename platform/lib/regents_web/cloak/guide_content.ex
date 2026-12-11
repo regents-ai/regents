@@ -231,7 +231,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
                [
                  "**Local daemon for tools**",
                  "Sandboxed OpenAI-compatible localhost endpoint",
-                 "**CloakDoor** at `http://127.0.0.1:8742` (Anthropic + OpenAI compatible) for Claude Code, Codex, OpenCode, Grok Build, and Goose"
+                 "**Cloak Incognito** at `http://127.0.0.1:8742` (Anthropic + OpenAI compatible) for Claude Code, Codex, OpenCode, Grok Build, and Goose"
                ],
                [
                  "**Fail-closed posture**",
@@ -301,7 +301,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
         },
         %{
           id: "route-coding-agents",
-          title: "5. Route coding agents through CloakDoor (127.0.0.1:8742)",
+          title: "5. Route coding agents through Cloak Incognito (127.0.0.1:8742)",
           toc_title: "5. Coding agents",
           blocks: [
             {:md,
@@ -310,14 +310,15 @@ defmodule RegentsWeb.Cloak.GuideContent do
 
              Open **Connected Apps** in Cloak to copy your local app token, then point your agent at `http://127.0.0.1:8742`:
              """},
-            {:code, "anon-claude-env", "bash", "Point Claude Code at CloakDoor localhost proxy",
+            {:code, "anon-claude-env", "bash",
+             "Point Claude Code at Cloak Incognito localhost proxy",
              """
              export ANTHROPIC_BASE_URL="http://127.0.0.1:8742"
              export ANTHROPIC_AUTH_TOKEN="<cloak-app-key>"
              export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
              """},
             {:code, "anon-openai-env", "bash",
-             "Point OpenAI-compatible coding agents at CloakDoor",
+             "Point OpenAI-compatible coding agents at Cloak Incognito",
              """
              export OPENAI_BASE_URL="http://127.0.0.1:8742/v1"
              export OPENAI_API_KEY="<cloak-app-key>"
@@ -1396,15 +1397,15 @@ defmodule RegentsWeb.Cloak.GuideContent do
           ]
         },
         %{
-          id: "cloakdoor-context-mcp-tools",
-          title: "3. CloakDoor Context MCP integration (all 5 scoped tools)",
+          id: "cloak-incognito-context-mcp-tools",
+          title: "3. Cloak Incognito Context MCP integration (all 5 scoped tools)",
           toc_title: "3. Context MCP (5 tools)",
           blocks: [
             {:md,
              """
-             When Claude Code, Codex, OpenCode, or Pi connects to CloakDoor's localhost Context MCP endpoint (`http://127.0.0.1:8742/v1/context/mcp`), it exposes five strictly scoped Taskmarket tools sharing the exact same store as the native desktop UI:
+             When Claude Code, Codex, OpenCode, or Pi connects to Cloak Incognito's localhost Context MCP endpoint (`http://127.0.0.1:8742/v1/context/mcp`), it exposes five strictly scoped Taskmarket tools sharing the exact same store as the native desktop UI:
              """},
-            {:table, "All 5 CloakDoor Taskmarket Context MCP tools",
+            {:table, "All 5 Cloak Incognito Taskmarket Context MCP tools",
              ["MCP Tool", "Authority", "Input / Output & Guardrails"],
              [
                [

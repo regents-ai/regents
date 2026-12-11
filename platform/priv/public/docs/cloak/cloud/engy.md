@@ -2,7 +2,7 @@
 
 **[Engy](https://engy.ai)** (`api.engy.ai/v1`, Bittensor **Subnet 53 / SN53**) focuses on **verified, zero-data-retention inference** across frontier open models—exposing per-request toggles for **certified Zero Data Retention (`x-engy-zdr`)**, **regional routing (`x-engy-region`)**, and **TOPLOC cryptographic verification (`x-engy-proof`)** using straightforward prepaid credits with no TAO wallet setup.
 
-> **How Engy connects Cloak's five pillars:** Engy lives in Cloak's **Private Cloud AI** workspace and works natively with [Chat](/docs/cloak/chat), [Connected Apps (`CloakDoor`)](/docs/cloak/apps), and [Private Data Mask](/docs/cloak/firewall). **Security Settings** (`All modes`) controls access, Tor routing (`settings.engyTor`), and instant cutoff under `Local only`.
+> **How Engy connects Cloak's five pillars:** Engy lives in Cloak's **Private Cloud AI** workspace and works natively with [Chat](/docs/cloak/chat), [Connected Apps (Cloak Incognito)](/docs/cloak/apps), and [Private Data Mask](/docs/cloak/firewall). **Security Settings** (`All modes`) controls access, Tor routing (`settings.engyTor`), and instant cutoff under `Local only`.
 
 ## Why Engy Stands Out in Cloak
 
@@ -28,7 +28,7 @@ Engy combines Bittensor Subnet 53's verifiable inference infrastructure with cle
 2. Open **Cloud AI → Engy** and enter your Engy API key.
 3. Configure your defaults for **ZDR (`x-engy-zdr`)**, **Region (`x-engy-region`)**, and **TOPLOC Proofs (`x-engy-proof`)**.
 4. Optionally enable **Tor routing** (click **Start Tor** first).
-5. Select **Engy (SN53)** in **Chat** or configure it for a Connected App inside **Apps (`CloakDoor`)**.
+5. Select **Engy (SN53)** in **Chat** or configure it for a Connected App inside **Apps (Cloak Incognito)**.
 
 > **Windows & Linux Note:** Engy (`engy`) ships natively across **macOS, Windows, and Linux** with full ZDR, region, proof header, Private Data Mask, and Tor support.
 

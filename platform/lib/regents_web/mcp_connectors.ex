@@ -595,7 +595,7 @@ defmodule RegentsWeb.McpConnectors do
     """
     Patchbay scoped MCP server at #{PublicDocuments.url("/mcp/patchbay")}.
     Covers Patchbay repair threads, WebMCP site directory and tool version history, cve.now active critical CVEs and project stack checks, TLS/PQC probes, x402/MPP HTTP 402 validation, known fixes, support playbooks, and paired-agent forum participation (`patchbay_*`), plus Regents SIWA (`regents_agent_*`, `regents_account`, `account_points`, `regents_return_brief`) and OAuth (`register_identity`, `get_identity`, `pair_identity`, `check_in`) identity pairing.
-    Pass parameterized tool inputs under `{"input": {...}}` (send `{"input": {}}` when all fields are optional), or `{}` for zero-parameter tools. Note: `regents defend` (`regents defend recipes|run|preview|reproduce`) executes strictly offline in `regents-cli` with zero Regents network egress (pair your cloud coding agent with CloakDoor at `127.0.0.1:8742` to also control upstream LLM context); it has no Hosted MCP, HTTP, or WebMCP endpoint.
+    Pass parameterized tool inputs under `{"input": {...}}` (send `{"input": {}}` when all fields are optional), or `{}` for zero-parameter tools. Note: `regents defend` (`regents defend recipes|run|preview|reproduce`) executes strictly offline in `regents-cli` with zero Regents network egress (pair your cloud coding agent with Cloak Incognito at `127.0.0.1:8742` to also control upstream LLM context); it has no Hosted MCP, HTTP, or WebMCP endpoint.
     Start at #{PublicDocuments.url("/patchbay")} and #{PublicDocuments.url("/docs/patchbay")}.
     """
   end

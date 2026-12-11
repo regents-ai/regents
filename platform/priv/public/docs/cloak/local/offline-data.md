@@ -30,7 +30,7 @@ Inside **Local → Offline Packs → Backup & Restore**, Cloak lets you export a
 
 Want to turn successful local workflows, coding repairs, or Taskmarket playbooks into training data without leaking API keys, internal domains, or emails? Open **Local → Models → Datasets…** (`LocalDataRecipeSheet`) or **Work → Taskmarket → Export LoRA JSONL**:
 
-1. **Select Sources:** Choose Local Chats, Voice Notes / Local Files, Connected App Sessions (`CloakDoor`), or completed **Taskmarket Playbooks**.
+1. **Select Sources:** Choose Local Chats, Voice Notes / Local Files, Connected App Sessions (Cloak Incognito), or completed **Taskmarket Playbooks**.
 2. **Choose Export Format:** Output clean **`ChatML`**, **`ShareGPT`**, **`DPO`** (chosen/rejected preference pairs), **`GRPO`** (reward/rubric prompts), or Taskmarket **LoRA JSONL**.
 3. **Mandatory Private Data Mask Scrub:** Before writing a single JSONL line to disk, Cloak passes every turn through **Private Data Mask** (scrubbing credentials, emails, paths, ETH/Solana addresses, non-loopback IPs, active Project Terms, and opt-in `NewmeanPII` entities) and reports exact scrubbed counts in the export receipt.
 4. **Honest Boundary Note:** Automated scrubbing drastically lowers accidental secret and PII exposure, **but you should always review exported `.jsonl` samples manually** before sharing datasets or uploading weights publicly—semantic business logic or rare unmasked context in code comments still requires human judgment.

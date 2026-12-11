@@ -5,7 +5,7 @@
  * - Anime.js 5.0.0 scrubbed timeline (`svg.createDrawable`, `sendComet`, `runRim`, `odometer`)
  * - Demand-rendered vgpu 0.6.0 WebGPU studio bench (`cloak/journey/shader.ts`)
  * - Progressive 4-station reveal:
- *   01 Local AI -> 02 Private Cloud (CloakDoor + TEE) -> 03 P2P Work to Earn -> 04 Private Payments
+ *   01 Local AI -> 02 Private Cloud (Cloak Incognito + TEE) -> 03 P2P Work to Earn -> 04 Private Payments
  */
 import {svg} from "animejs"
 import {LENGTH, journeyHook, type Chapter, type Scene} from "../journey/story"
@@ -88,7 +88,7 @@ function story({root, stage, picture, timeline: tl, chapter}: Scene) {
     tl.add(localBox.querySelector(".journey-lit")!, {opacity: [0, 1], duration: l * 0.16}, c1.start + l * 0.46)
   }
 
-  // 02. Private Cloud: CloakDoor (127.0.0.1:8742) intercepts secrets, lights 3 guard pips, and forwards masked prompts to TEE cloud.
+  // 02. Private Cloud: Cloak Incognito (127.0.0.1:8742) intercepts secrets, lights 3 guard pips, and forwards masked prompts to TEE cloud.
   {
     const c2 = chapter(2)
     const l = c2.length

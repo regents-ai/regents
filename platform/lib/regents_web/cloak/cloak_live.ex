@@ -567,7 +567,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <article class="cloak-card">
             <span class="cloak-eyebrow">For your apps &amp; agents</span>
             <h3 class="cloak-card__title">
-              CloakDoor <span class="cloak-card__muted">· Anthropic &amp; OpenAI API + Pi VM</span>
+              Cloak Incognito
+              <span class="cloak-card__muted">· Anthropic &amp; OpenAI API + Pi VM</span>
             </h3>
             <div class="cloak-app-rows">
               <div class="cloak-app-row">
@@ -1309,7 +1310,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
             <h3>Connect an existing AI tool</h3>
             <p>
               Route Claude Code, Codex, OpenCode, Goose, or any OpenAI / Anthropic SDK through
-              CloakDoor (<code>127.0.0.1:8742</code>) so secret blocking, PII masking, and spend
+              Cloak Incognito (<code>127.0.0.1:8742</code>) so secret blocking, PII masking, and spend
               caps run locally before requests leave your computer.
             </p>
             <dl class="cloak-hub__path-specs">
@@ -1325,7 +1326,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
                 <dt>Guide</dt>
                 <dd>
                   <.link navigate={~p"/docs/cloak/claude-code"}>
-                    Claude Code &amp; CloakDoor quickstart →
+                    Claude Code &amp; Cloak Incognito quickstart →
                   </.link>
                 </dd>
               </div>
@@ -1338,7 +1339,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-hub__section-head">
           <h2 id="cloak-hub-desktop-heading">Desktop apps</h2>
           <p>
-            All desktop installers are open beta releases with local AI runtimes, CloakDoor
+            All desktop installers are open beta releases with local AI runtimes, Cloak Incognito
             firewall, private cloud routing, and signed SHA-256 checksums.
           </p>
         </div>
@@ -1883,7 +1884,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
             <h3>What protection applies to my existing tools?</h3>
             <p>
               External coding agents keep their own local OS and filesystem permissions unless you
-              route their API calls through CloakDoor (<code>127.0.0.1:8742</code>) or isolate them
+              route their API calls through Cloak Incognito (<code>127.0.0.1:8742</code>) or isolate them
               inside Cloak’s Sealed Linux MicroVM.
             </p>
             <p class="cloak-hub__trust-note">
@@ -1893,7 +1894,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
             </p>
             <div class="cloak-hub__secondary-links">
               <.link navigate={~p"/docs/cloak/claude-code"} class="cloak-hub__sub-link cloak-hub__sub-link--strong">
-                CloakDoor routing guide →
+                Cloak Incognito routing guide →
               </.link>
               <.link navigate={~p"/docs/trust-boundaries"} class="cloak-hub__sub-link">
                 Scope &amp; proof limits
@@ -2157,7 +2158,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
               src={~p"/images/cloak/cloak-ecosystem-banner.png"}
               width="2400"
               height="800"
-              alt="Cloak powered by open infrastructure: Venice + Base, Boundless + Tempo, Ethereum + zkAPI, EigenLayer Darkbloom, NEAR AI, Tor Network, Apple MLX + llama.cpp, and Pi Agent + CloakDoor"
+              alt="Cloak powered by open infrastructure: Venice + Base, Boundless + Tempo, Ethereum + zkAPI, EigenLayer Darkbloom, NEAR AI, Tor Network, Apple MLX + llama.cpp, and Pi Agent + Cloak Incognito"
               loading="lazy"
             />
           </figure>

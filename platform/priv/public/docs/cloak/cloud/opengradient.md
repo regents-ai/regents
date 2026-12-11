@@ -2,7 +2,7 @@
 
 **[OpenGradient](https://docs.opengradient.ai)** brings cryptographically verifiable AI execution and decentralized agent infrastructure—powering ecosystems like BitQuant and MemSync—into Regents Cloak through **two distinct, explicitly separated tracks**: **OpenGradient Private (`OHTTP`)** for oblivious HTTP relay routing with your account API key, and **OpenGradient Verified (`$OPG x402`)** for hardware-attested Base `$OPG` Permit2 settlements with local receipt signature verification.
 
-> **How OpenGradient connects Cloak's five pillars:** OpenGradient pairs Cloak's **Private Cloud AI** catalog with local **`RSA-PSS-SHA256` signature verification**, [Private Data Mask](/docs/cloak/firewall) pre-send scrubbing, and **Private Payments** (via Cloak's Base `$OPG` wallet rail or [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2) Base funding). **Security Settings** enforces `All modes` (`privateCloud`) access, optional **Tor** routing (`settings.openGradientTor`), X.509 certificate pinning, and immediate shutdown when you switch to **`Local only`**. Both OpenGradient tracks are directly selectable inside [Chat](/docs/cloak/chat) and [Connected Apps (`CloakDoor`)](/docs/cloak/apps).
+> **How OpenGradient connects Cloak's five pillars:** OpenGradient pairs Cloak's **Private Cloud AI** catalog with local **`RSA-PSS-SHA256` signature verification**, [Private Data Mask](/docs/cloak/firewall) pre-send scrubbing, and **Private Payments** (via Cloak's Base `$OPG` wallet rail or [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2) Base funding). **Security Settings** enforces `All modes` (`privateCloud`) access, optional **Tor** routing (`settings.openGradientTor`), X.509 certificate pinning, and immediate shutdown when you switch to **`Local only`**. Both OpenGradient tracks are directly selectable inside [Chat](/docs/cloak/chat) and [Connected Apps (Cloak Incognito)](/docs/cloak/apps).
 
 ## Two Explicit Tracks in Cloak
 
@@ -40,14 +40,14 @@ Connects to OpenGradient's attested execution endpoint (`ogevmdevnet.opengradien
 2. Open **Cloud AI → OpenGradient** in Cloak.
 3. To use **OpenGradient Private (`OHTTP`)**: run **Sign in with OpenGradient** (`/cli-auth`) or paste an existing `df_sk_…` developer key into the sealed OS store.
 4. To use **OpenGradient Verified (`$OPG x402`)**: create or import a Base wallet in **Cloud AI → Wallets**, fund `$OPG` + a tiny Base ETH buffer, and run the built-in **Doctor** check in **Receipts & Enclaves** to confirm X.509 pinning and Permit2 allowance.
-5. Toggle **Route through Tor** if desired (start Tor first), choose an OpenGradient track in **Chat** or **Connected Apps (`CloakDoor`)**, and verify your receipts in **Settings → General → Status & Proofs**.
+5. Toggle **Route through Tor** if desired (start Tor first), choose an OpenGradient track in **Chat** or **Connected Apps (Cloak Incognito)**, and verify your receipts in **Settings → General → Status & Proofs**.
 
 > **Windows & Linux Note:** Both `opengradient_private` (`OHTTP`) and `opengradient_verified` (`$OPG x402`) ship across **macOS, Windows, and Linux** using the shared Rust HPKE, Permit2 x402, RSA-PSS verification, and Tor transport stack, stored in Data Protection Keychain (macOS), DPAPI (Windows), or Secret Service (`oo7` on Linux).
 
 ## Use Cases
 
 ### Use Case 1: Cryptographically Receipted Agent Calls on Base
-Run tool-calling research or DeFi analysis agents via `CloakDoor` on **OpenGradient Verified (`$OPG x402`)**, keeping local `RSA-PSS-SHA256` verification receipts in memory without exposing public on-chain tx hashes under `PRIVATE` settlement.
+Run tool-calling research or DeFi analysis agents via Cloak Incognito on **OpenGradient Verified (`$OPG x402`)**, keeping local `RSA-PSS-SHA256` verification receipts in memory without exposing public on-chain tx hashes under `PRIVATE` settlement.
 
 ### Use Case 2: IP-Separated Developer Access via Oblivious HTTP
 Use **OpenGradient Private (`OHTTP`)** from trusted developer sessions when you want HPKE transport sealing between client IP and the inference enclave without managing `$OPG` tokens.

@@ -197,12 +197,12 @@ defmodule RegentsWeb.Ios do
       eyebrow: "Per-agent policy limits",
       title: "Spend Guardrails & Kill Switch",
       summary:
-        "Set per-transaction and daily USD ceilings for every paired agent and Cloak Desktop instance. Watch live spend meters fill in real time and pause CloakDoor connected coding agents immediately with a single tap.",
+        "Set per-transaction and daily USD ceilings for every paired agent and Cloak Desktop instance. Watch live spend meters fill in real time and pause Cloak Incognito connected coding agents immediately with a single tap.",
       stage_badge: "Fail-Closed Policy",
       stage_title: "Live Daily Budget Meters",
       stage_meters: [
         %{name: "Hermes Coder", used: "$9.40", cap: "$30.00", pct: "31%"},
-        %{name: "CloakDoor Gateway", used: "$4.80", cap: "$20.00", pct: "24%"}
+        %{name: "Cloak Incognito Gateway", used: "$4.80", cap: "$20.00", pct: "24%"}
       ]
     },
     %{
@@ -269,7 +269,7 @@ defmodule RegentsWeb.Ios do
       eyebrow: "macOS · Windows · Linux Companion",
       headline: "Your computer's four Cloak pillars, controlled from anywhere.",
       body:
-        "Pairs via one QR scan over _cloak-handoff._tcp with seamless Tailscale failover. Continue offline local AI chats (Qwen 3.5/3.8, Inkling 2 Mini) on the couch, co-sign CloakDoor and private-money actions with Face ID, protect .cloakvault backups in Secure Enclave, and monitor Darkbloom & Antseed idle earning.",
+        "Pairs via one QR scan over _cloak-handoff._tcp with seamless Tailscale failover. Continue offline local AI chats (Qwen 3.5/3.8, Inkling 2 Mini) on the couch, co-sign Cloak Incognito and private-money actions with Face ID, protect .cloakvault backups in Secure Enclave, and monitor Darkbloom & Antseed idle earning.",
       metrics: [
         %{label: "Platforms", value: "macOS · Win · Linux"},
         %{label: "Transport", value: "LAN + Tailscale"},
@@ -574,7 +574,7 @@ defmodule RegentsWeb.Ios do
     Regents Mobile pairs with Regents Cloak on macOS, Windows, and Linux:
 
     - **Offline, local AI:** Inkling 2 Mini on iPhone (Apple MLX, $0, 0 bytes out) complements Cloak Desktop's matched local models (Qwen 3.5 4B, Inkling 2 Mini at ~74 tok/s on M4 Max, vision GGUFs & DFlash 2, Qwen 3.8 27B, Qwen 3.8 Flash Next, Ollama & LM Studio).
-    - **Private cloud AI aggregator & CloakDoor:** Venice and Boundless on iPhone complement Cloak Desktop's NEAR AI (E2EE v4 TEE), Venice AI (Private/TEE + DIEM), Boundless (Tempo MPP), Surplus Intelligence (:zdr), and zkAPI Anon Inference (Tor + cover traffic + local prompt rewrite) behind 3 instant locks and CloakDoor (127.0.0.1:8742).
+    - **Private cloud AI aggregator & Cloak Incognito:** Venice and Boundless on iPhone complement Cloak Desktop's NEAR AI (E2EE v4 TEE), Venice AI (Private/TEE + DIEM), Boundless (Tempo MPP), Surplus Intelligence (:zdr), and zkAPI Anon Inference (Tor + cover traffic + local prompt rewrite) behind 3 instant locks and Cloak Incognito (127.0.0.1:8742).
     - **Private money for you and your agents:** Gasless Base Smart Account, Coinbase App2App / Apple Pay funding, Face ID Slide-to-Sign co-signing, and `.cloakvault` Secure Enclave recovery complement Cloak Desktop's RAILGUN, Privacy Pools v2 (Base ppUSDC -> x402), one-time zkAPI anonymous credentials, Base x402 USDC, Tempo MPP channels, and post-quantum LeanSPHINCS / EIP-8141 Frames bounded by Spend Guardrails and 15-19 TLA+ verified formal models.
     - **Earn when your computer is idle:** Companion visibility for native Darkbloom (0% Regents cut, live) and Antseed (peer-to-peer USDC inference marketplace, holding for Antseed Colony open-source release) compute serving on your desktop.
 

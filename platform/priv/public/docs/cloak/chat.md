@@ -2,7 +2,7 @@
 
 The **Chat** workspace (`⌘⌥1` / `Ctrl+Alt+1`) is where you talk directly to offline **Local** models or any of Cloak's **13 Cloud AI providers** inside one encrypted local thread history. Unlike stateless browser chat tabs, every conversation in Cloak remembers its exact transport and privacy boundary on turn 1, protects sensitive text pre-send with **Private Data Mask**, and lets you inspect cryptographic **Sent Receipts** for anything that leaves your computer.
 
-> **How Chat connects Cloak's five pillars:** Every thread shares the same `CloakDoor` engine, **Security Profile**, and **Private Data Mask** used by your coding agents. Start a thread in **Local AI** to search approved folders or speak offline with `Voice`, pick a **Provider + Model** in the 2-part composer picker to step up to attested enclaves or Tor-routed cloud models paid from your **Cloud Credits**, and review exact `Original vs. Sent` receipts in **Trust & Proofs**—never leaking local history across threads or modes.
+> **How Chat connects Cloak's five pillars:** Every thread shares the same Cloak Incognito engine, **Security Profile**, and **Private Data Mask** used by your coding agents. Start a thread in **Local AI** to search approved folders or speak offline with `Voice`, pick a **Provider + Model** in the 2-part composer picker to step up to attested enclaves or Tor-routed cloud models paid from your **Cloud Credits**, and review exact `Original vs. Sent` receipts in **Trust & Proofs**—never leaking local history across threads or modes.
 
 ## Encrypted Local History & Thread Isolation
 
@@ -66,7 +66,7 @@ Leave Cloak running on a 64 GB+ Mac Studio at home with `Qwen 3.8 Flash Next` lo
 ## Try combining with…
 
 - [Models & Studio](/docs/cloak/local/models) — inspect GGUF/MLX fits or import a custom local model for Chat.
-- [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — tune exactly what Chat and CloakDoor scrub vs mask.
+- [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — tune exactly what Chat and Cloak Incognito scrub vs mask.
 - [Cloud AI Overview, Credits & Bridges](/docs/cloak/cloud) — see all 13 providers side-by-side by TEE attestation, ZDR, Tor, and payment rail.
 - [Menu Bar, Quick Bar & Radial Command Wheel](/docs/cloak/quick-controls) — launch Chat modes directly with `⌘1`–`⌘4` (`Ctrl+1`–`4`) or `⌥Space`.
 

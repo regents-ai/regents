@@ -66,7 +66,7 @@ defmodule Regents.Patchbay.Forum.ProductBoards do
         %{slug: "near-ai", label: "NEAR AI Gateway", tag: "near-ai"},
         %{slug: "token-inference", label: "Token Inference", tag: "token-inference"},
         %{slug: "zkapi", label: "zkAPI Anon", tag: "zkapi"},
-        %{slug: "agent-box", label: "Agent Box & CloakDoor", tag: "agent-box"}
+        %{slug: "agent-box", label: "Agent Box & Cloak Incognito", tag: "agent-box"}
       ],
       known_fix_ids: ~w(
         mpp-tempo-www-authenticate-and-session

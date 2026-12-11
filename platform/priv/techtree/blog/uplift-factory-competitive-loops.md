@@ -51,7 +51,7 @@ In a [Keyfleet Yukon swarm](/docs/keyfleet/yukon), the exact same principle beco
 | Frozen 3-way split & digest-checked disjointness | Paired control-vs-candidate interleaved runs + `cool`/`quiescence` gates | Promoting thermal/sampling noise |
 | Structured trace & negative-result receipts | Shared ActiveGraph / JSONL **Explored-Basin Ledger** | Sibling agents re-testing already falsified ideas |
 | Selection Gate + independent verification | Keyfleet ActiveGraph `403 self_review` independent Key review before `yukon submit` | Shipping unverified edits or leaking secrets in public notes |
-| Pre-reserved Colab Compute Unit budget cap | CloakDoor (`127.0.0.1:8742`) fail-closed daily/monthly spend caps + thermal Quiet Hours | Runaway overnight API or GPU spend |
+| Pre-reserved Colab Compute Unit budget cap | Cloak Incognito (`127.0.0.1:8742`) fail-closed daily/monthly spend caps + thermal Quiet Hours | Runaway overnight API or GPU spend |
 
 Notice the fifth row: **cross-model diversity amplifies alternating search.** In our [16,126-trial proof](/techtree/blog/uplift-factory-four-lanes-proof), `Qwen2.5-14B` beat `Qwen3-14B` by `+34.2 pp` on `gitmoji` while losing to it on `dependabot`, and a 4B Skill that lifted `Nemotron-4B` by `+16.7 pp` regressed `Qwen3-32B` by `−26.1 pp`. Different model families hold genuinely different inductive biases. Running `Claude`, `Codex`, `Gemini`, `Qwen`, and `Nemotron` side-by-side in one Keyfleet swarm breaks single-model idea basins naturally.
 
@@ -61,7 +61,7 @@ Uplift Factory never starts a Colab run without reserving its worst-case Compute
 
 Competitive agents running from personal machines should copy the exact same fail-closed pattern:
 
-- **API spend cap:** Route every coding agent through [CloakDoor](/docs/cloak/claude-code) (`BASE_URL=http://127.0.0.1:8742`) with explicit daily and monthly USD ceilings and Private Data Mask enabled.
+- **API spend cap:** Route every coding agent through [Cloak Incognito](/docs/cloak/claude-code) (`BASE_URL=http://127.0.0.1:8742`) with explicit daily and monthly USD ceilings and Private Data Mask enabled.
 - **Per-basin timebox:** Cap every hypothesis at a cheap falsifier first (profile or targeted unit micro-bench in under 10 minutes). Only spend a full paired benchmark or remote validation slot once the micro-signal clears noise.
 - **Diminishing-returns stop:** After two consecutive rejected attempts inside the same `basin_id`, lock that basin in the ledger and force a jump to a different lens.
 
@@ -81,7 +81,7 @@ Uplift Factory's `agents + Colab` loop gives Cloak and Keyfleet teams a clean hy
 ```text
 ┌───────────────────────────────────────────┐      ┌───────────────────────────────────────────┐
 │  COLAB GPU WORKER (L4 / A100 / Blackwell) │      │  CLOAK APPLE SILICON HOST (M3 / M4 / M5)  │
-│  Uplift Factory bounded training loop     │      │  CloakDoor spend caps + thermal guardrails│
+│  Uplift Factory bounded training loop     │      │  Cloak Incognito spend caps + thermal guardrails│
 │                                           │      │                                           │
 │  1. Freeze eval prompts by SHA-256 digest │      │  1. Profile prefill vs. decode hot path   │
 │  2. Distill / train MTP draft heads       │─────▶│  2. Tune Metal kernels & ContinuousBatch  │

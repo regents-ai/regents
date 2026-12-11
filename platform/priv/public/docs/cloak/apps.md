@@ -1,8 +1,8 @@
 > **Updated for the latest release {{cloak_docs_release}}**
 
-**Connected Apps (`CloakDoor`)** is Regents Cloak's localhost-only AI gateway at **`http://127.0.0.1:8742`** (`acceptLocalOnly = true`, cross-origin browser `Origin` requests rejected). Instead of scattering raw cloud API keys across fourteen IDE configs, shell profiles, and `.env` files, you wire every coding agent and SDK once to CloakDoor—and keep your keys, privacy firewall, Tor transport, and spend limits under one inspectable switchboard.
+**Connected Apps (Cloak Incognito)** is Regents Cloak's localhost-only AI gateway at **`http://127.0.0.1:8742`** (`acceptLocalOnly = true`, cross-origin browser `Origin` requests rejected). Instead of scattering raw cloud API keys across fourteen IDE configs, shell profiles, and `.env` files, you wire every coding agent and SDK once to Cloak Incognito—and keep your keys, privacy firewall, Tor transport, and spend limits under one inspectable switchboard.
 
-> **How CloakDoor connects Cloak's five pillars:** `CloakDoor` sits right at the junction of all five pillars. Each connected tool can run completely offline at **`$0`** on [Local Models](/docs/cloak/local/models) (**Local AI**), route through any of Cloak's 13 **Private Cloud AI** providers (with per-app rail overrides and Smart Failover), scrub every turn through [Private Data Mask & Spend Guardrails](/docs/cloak/firewall), answer instantly to **Security Settings** (`Local only` shuts down cloud CloakDoor rails immediately with `HTTP 403 security_profile_blocked`), and enforce per-grant budgets with [Shielded Ledger](/docs/cloak/private) protections.
+> **How Cloak Incognito connects Cloak's five pillars:** Cloak Incognito sits right at the junction of all five pillars. Each connected tool can run completely offline at **`$0`** on [Local Models](/docs/cloak/local/models) (**Local AI**), route through any of Cloak's 13 **Private Cloud AI** providers (with per-app rail overrides and Smart Failover), scrub every turn through [Private Data Mask & Spend Guardrails](/docs/cloak/firewall), answer instantly to **Security Settings** (`Local only` shuts down cloud Cloak Incognito rails immediately with `HTTP 403 security_profile_blocked`), and enforce per-grant budgets with [Shielded Ledger](/docs/cloak/private) protections.
 
 ## Unified App Containers & 14+ Auto-Detected Coding Tools
 
@@ -23,7 +23,7 @@ Every connected app has independent **Rules…** controls so you never need to d
 
 ## Context MCP, Hermes 1.0, Remote MCP Bridge & Yukon
 
-In release **0.10.6**, CloakDoor goes beyond plain LLM proxying with built-in Model Context Protocol (MCP) and benchmark orchestration:
+In release **0.10.6**, Cloak Incognito goes beyond plain LLM proxying with built-in Model Context Protocol (MCP) and benchmark orchestration:
 
 - **Local Context MCP (`POST /v1/context/mcp`, 18 tools):** Exposes **5 opt-in workspace context tools** (`cloak_get_profile`, `cloak_search_library`, `cloak_get_memory`, `cloak_get_projects`, `cloak_write_draft`) strictly gated by owner permissions, alongside **13 `cloak_tm_*` Taskmarket tools** for scoped agent task execution and deliverable staging.
 - **Hermes 1.0 Integration (Phases 1 & 2) & Remote MCP Bridge:** Auto-syncs portable memory (`USER.md` / `MEMORY.md`), runs `$0` local context compaction, checks prompts with the **Cloud Migration Audit**, exports redacted bundles, shows a **Prompt cache preserved** badge where upstream caching applies, and mints expiring **`cloak-rmcp-…`** scoped leases for cloud agents over **Remote MCP Bridge** (strictly disabled in `Local only` or offline sessions).
@@ -35,7 +35,7 @@ When apps or autonomous agents execute paid actions or shielded grants, `Shielde
 - Host-derived `GuardrailInput` ceilings never trust caller-supplied limit overrides.
 - File-locked reservation transitions prevent overlapping double-spends, never evict `Reserved` or `OutcomeUnknown` grants, recover crashes into explicit `OutcomeUnknown` reconciliation states, and emit zero-secret audit receipts (`ShieldedGrantLedger.tla`).
 
-> **Windows & Linux Note:** CloakDoor (`cloak-door`) runs identically on **127.0.0.1:8742** across **macOS, Windows, and Linux**, auto-detecting per-OS config locations (`%USERPROFILE%` on Windows, XDG/`$HOME` on Linux), enforcing identical `8 MiB` request limits, and sandboxing spawned helper processes with Windows Job Objects or Linux `bubblewrap` + Landlock LSM.
+> **Windows & Linux Note:** Cloak Incognito (`cloak-door`) runs identically on **127.0.0.1:8742** across **macOS, Windows, and Linux**, auto-detecting per-OS config locations (`%USERPROFILE%` on Windows, XDG/`$HOME` on Linux), enforcing identical `8 MiB` request limits, and sandboxing spawned helper processes with Windows Job Objects or Linux `bubblewrap` + Landlock LSM.
 
 ## Use Cases
 
@@ -51,7 +51,7 @@ Issue a time-limited **`cloak-rmcp-…`** Remote MCP lease scoped strictly to `c
 ## Try combining with…
 
 - [Claude Code, Hermes 1.0 & Coding Agent Quickstart](/docs/cloak/claude-code) — copy working CLI snippets, run `curl` smoke tests, and wire Hermes or Yukon in 5 minutes.
-- [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — inspect all 3 layers protecting every CloakDoor turn.
+- [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — inspect all 3 layers protecting every Cloak Incognito turn.
 - [Secrets & SSH Broker (`nearai/op-broker`)](/docs/cloak/local/secrets-broker) — broker 1Password secrets and hostbound SSH sessions with biometric approval instead of storing `.env` keys on disk.
 - [Projects](/docs/cloak/local/projects) — bind client-specific Private Words directly to specific Connected Apps.
 

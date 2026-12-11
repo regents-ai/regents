@@ -144,7 +144,8 @@ defmodule RegentsWeb.ProductDirectory do
       cards: [
         %{
           name: "Local Execution Only",
-          headline: "Offline local execution (pair with CloakDoor for agent egress control)",
+          headline:
+            "Offline local execution (pair with Cloak Incognito for agent egress control)",
           line:
             "Run regents defend recipes, run, preview, and reproduce strictly offline on a local repository via regents-cli.",
           action: "Read CLI guide",
@@ -177,7 +178,7 @@ defmodule RegentsWeb.ProductDirectory do
       ],
       about: [
         "Regents Defend ships inside regents-cli (`uvx regents-cli defend ...`) as a local machine capability.",
-        "Defend itself executes strictly offline with zero Regents network egress; to also control and redact what a cloud coding agent sends to its LLM provider while invoking Defend, run the coding agent through CloakDoor (127.0.0.1:8742)."
+        "Defend itself executes strictly offline with zero Regents network egress; to also control and redact what a cloud coding agent sends to its LLM provider while invoking Defend, run the coding agent through Cloak Incognito (127.0.0.1:8742)."
       ],
       audience: [
         "Engineers and local coding agents (Claude Code, Codex, local terminal harnesses) repairing CVEs and security findings without uploading repositories.",

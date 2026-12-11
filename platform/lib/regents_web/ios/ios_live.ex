@@ -595,7 +595,7 @@ defmodule RegentsWeb.Ios.IosLive do
                       </div>
                       <div class="ios-stage-meter">
                         <div class="ios-stage-meter__row">
-                          <span>CloakDoor Gateway</span>
+                          <span>Cloak Incognito Gateway</span>
                           <code>$4.80 / $20</code>
                         </div>
                         <div class="ios-meter-track">

@@ -21,25 +21,25 @@
 1. Set **Security Profile** to **All modes**, accept the **Beta Wallet Terms**, and open **Cloud AI → Surplus**.
 2. **If paying with Base `USDC` (`x402`):** Copy your isolated **Surplus Base address**, fund Base `USDC` (via transfer, **Cross-Rail Bridge**, or **Privacy Pools v2**), and confirm a bounded **Permit2 allowance**—never an unlimited approval. Export a `.cloakvault` backup immediately.
 3. **If using a Surplus API Key:** Paste your key from [surplusintelligence.ai](https://surplusintelligence.ai) into the API key field (stored strictly in local OS Keychain/DPAPI/Secret Service).
-4. Choose whether to enable **`Tor`** (`testedSupported`) under **Connection · Tor / Direct**, and pick Surplus `:zdr` in **Chat** or **Connected Apps (`CloakDoor`)**.
+4. Choose whether to enable **`Tor`** (`testedSupported`) under **Connection · Tor / Direct**, and pick Surplus `:zdr` in **Chat** or **Connected Apps (Cloak Incognito)**.
 
 > **Windows & Linux Note:** Full Surplus (`x402` Permit2 `upto`, API key auth, `:zdr` routing, Tor/Direct toggle, and `.cloakvault` key recovery) runs identically on macOS, Windows, and Linux. Always remember to revoke any active Permit2 allowance cleanly inside **Cloud AI → Surplus** before retiring a wallet.
 
 ## Use Cases
 
 ### Use Case 1: Cost-Optimized Batch Coding With Zero Data Retention
-Route high-volume OpenCode or Aider refactoring sessions through **`Surplus :zdr`** via CloakDoor, keeping **Private Data Mask** enabled to strip proprietary symbols while taking advantage of wholesale open-weight token pricing.
+Route high-volume OpenCode or Aider refactoring sessions through **`Surplus :zdr`** via Cloak Incognito, keeping **Private Data Mask** enabled to strip proprietary symbols while taking advantage of wholesale open-weight token pricing.
 
 ### Use Case 2: Preserving Profit Margins on Paid Taskmarket Bounties
 When a [Taskmarket](/docs/cloak/work/taskmarket) bounty pays $12 USDC and requires a larger cloud model than fits in your laptop's RAM, select **Surplus** under **Taskmarket → Work** so wholesale rates keep you comfortably under **Margin Guard** while isolated Disclosure Firewall protections stay active.
 
 ### Use Case 3: Strict Bounded Wallet Spending Without Credit Cards
-Top up $15 Base `USDC` from Privacy Pools, authorize a strictly bounded Permit2 allowance in **Cloud AI → Surplus**, and cap daily CloakDoor spend at $3/day—meaning neither an upstream key leak nor a runaway coding loop can drain outside funds.
+Top up $15 Base `USDC` from Privacy Pools, authorize a strictly bounded Permit2 allowance in **Cloud AI → Surplus**, and cap daily Cloak Incognito spend at $3/day—meaning neither an upstream key leak nor a runaway coding loop can drain outside funds.
 
 ## Try combining with…
 
 - [Taskmarket: Request & Complete Work](/docs/cloak/work/taskmarket) — pair wholesale Surplus token rates with Margin Guard when local models need cloud help.
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — set **Surplus** as a cost-efficient primary route or Smart Failover backup behind **NEAR TEE** or **Boundless**.
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — set **Surplus** as a cost-efficient primary route or Smart Failover backup behind **NEAR TEE** or **Boundless**.
 - [Wallet Security & Recovery](/docs/cloak/wallets) — back up your Surplus Base wallet and review Permit2 revocation rules.
 
 <details class="docs-agent-details">
@@ -47,7 +47,7 @@ Top up $15 Base `USDC` from Privacy Pools, authorize a strictly bounded Permit2 
 
 **Written for agents:**
 
-- **Catalog ID & door route:** `id: "surplus"`, `displayName: "Surplus"`, `doorRoute: "surplus"`, `protocol: "surplusX402"`, `baseUrl: "https://api.surplusintelligence.ai/v1"`.
+- **Catalog ID & Cloak Incognito route:** `id: "surplus"`, `displayName: "Surplus"`, `doorRoute: "surplus"`, `protocol: "surplusX402"`, `baseUrl: "https://api.surplusintelligence.ai/v1"`.
 - **Supported endpoints:** `/v1/models`, `/v1/prices`, `/v1/chat/completions`, `/zdr/v1/chat/completions`, `/api/providers`.
 - **Capabilities:** `streaming: false`, `tools: true`, `structuredOutputs: true`, `zdrParameter: true`, `cancellationSemantics: "nonCancellableOnceAccepted"`, `torSupport: "testedSupported"`, `requiredProfile: "privateCloud"`.
 - **Custody:** Isolated OS Keychain/DPAPI/Secret Service Base wallet (`surplus.base` + bounded Permit2 `upto`) or Surplus API key.

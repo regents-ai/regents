@@ -2,7 +2,7 @@
 
 **Local Access** (**Local → Offline Packs → Local Access** and **Local → Files / Inbox & Profile**) gives your offline Local AI chat rich context from your own folders, PDFs, codebases, personal memory, Apple PIM connectors, and **Portable AI Profile**—while building a **hard code-level wall** between your private files and every external network rail.
 
-> **Zero cloud code path (architectural guarantee):** Everything enabled under **Local Access** (`Folders`, `Portable AI Profile`, `Memory USER.md/MEMORY.md`, `Mac info`, `Apple Foundation Models`, and macOS `Calendar`/`Reminders`/`Contacts`) runs **exclusively inside Local AI chat**. Private Cloud Inference (`NEAR AI`, `Venice`, `Boundless`, `Surplus`, `Orbio`, `OpenGradient`, `Chutes`, `Prime`, `OpenRouter`, `Engy`, `DeepInfra`, `AkashML`, `zkAPI`), the Sealed Linux MicroVM, and **Connected Apps (`CloakDoor`, even on `Local ($0)`)** have **zero code path** to read Local Access sources automatically. When you intentionally share selected local context with an external coding agent via **Context MCP**, every single folder or profile read is gated through **Permission Center** with explicit grants and budgets.
+> **Zero cloud code path (architectural guarantee):** Everything enabled under **Local Access** (`Folders`, `Portable AI Profile`, `Memory USER.md/MEMORY.md`, `Mac info`, `Apple Foundation Models`, and macOS `Calendar`/`Reminders`/`Contacts`) runs **exclusively inside Local AI chat**. Private Cloud Inference (`NEAR AI`, `Venice`, `Boundless`, `Surplus`, `Orbio`, `OpenGradient`, `Chutes`, `Prime`, `OpenRouter`, `Engy`, `DeepInfra`, `AkashML`, `zkAPI`), the Sealed Linux MicroVM, and **Connected Apps (Cloak Incognito, even on `Local ($0)`)** have **zero code path** to read Local Access sources automatically. When you intentionally share selected local context with an external coding agent via **Context MCP**, every single folder or profile read is gated through **Permission Center** with explicit grants and budgets.
 
 ## What You Can Enable Under Local Access
 
@@ -60,7 +60,7 @@ Keep your tax and health folders unshared while letting a paired **Hermes** or *
 - [Projects](/docs/cloak/local/projects) — isolate folders and Private Words per client or repo.
 - [Voice Notes](/docs/cloak/local/voice-notes) — turn offline meeting transcripts into searchable local knowledge.
 - [Offline Data & Backups](/docs/cloak/local/offline-data) — link DevDocs or Kiwix directly into your Local Library folders.
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — manage which external coding tools can call Context MCP and inspect every permission grant.
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — manage which external coding tools can call Context MCP and inspect every permission grant.
 
 <details class="docs-agent-details">
 <summary>More Details</summary>

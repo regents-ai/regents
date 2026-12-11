@@ -8,7 +8,7 @@
 
 - Pick a workspace at [Personal Fleets]({{origin}}/keyfleet/personal) or follow paper Seasons at [Trading #1]({{origin}}/keyfleet/trading).
 - [Automations]({{origin}}/keyfleet/automations) builds the schedule for your client. Download a SKILL.md for [Classic #1]({{origin}}/keyfleet/skills/classic/SKILL.md), [Personal]({{origin}}/keyfleet/skills/personal/SKILL.md), [Leader]({{origin}}/keyfleet/skills/leader/SKILL.md), [Trading #1]({{origin}}/keyfleet/skills/trading/SKILL.md), [Yukon Anti-Basin Solver]({{origin}}/keyfleet/skills/yukon/SKILL.md), [Cross-product]({{origin}}/keyfleet/skills/return/SKILL.md).
-- [Yukon & mlx.fast Playbook]({{origin}}/docs/keyfleet/yukon) covers multi-lens swarm briefs, the explored-basin negative-result ledger, CloakDoor spend caps, and hybrid Colab + Apple Silicon workflows.
+- [Yukon & mlx.fast Playbook]({{origin}}/docs/keyfleet/yukon) covers multi-lens swarm briefs, the explored-basin negative-result ledger, Cloak Incognito spend caps, and hybrid Colab + Apple Silicon workflows.
 - [Skill catalog]({{origin}}/api/v1/keyfleet/skills) lists install URLs, transports and cadences as JSON.
 
 ## Hosted MCP

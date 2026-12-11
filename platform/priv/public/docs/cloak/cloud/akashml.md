@@ -2,7 +2,7 @@
 
 **[AkashML](https://akashml.com/docs)** (`api.akashml.com/v1`) brings managed decentralized GPU inference from the Akash compute network into Regents Cloak with clean OpenAI compatibility and simple prepaid credits—no AKT wallet, node leases, or deployment SDL manifests required.
 
-> **How AkashML connects Cloak's five pillars:** AkashML sits alongside the other providers in **Private Cloud AI**, selectable per thread in [Chat](/docs/cloak/chat) and per coding tool in [Connected Apps (`CloakDoor`)](/docs/cloak/apps). Before requests reach `api.akashml.com`, [Private Data Mask](/docs/cloak/firewall) inspects them for credentials and PII, **Local Rewriter** optionally paraphrases style, and **Security Settings** enforces `All modes` (`privateCloud`) plus optional **Tor** transport (`settings.akashMlTor`).
+> **How AkashML connects Cloak's five pillars:** AkashML sits alongside the other providers in **Private Cloud AI**, selectable per thread in [Chat](/docs/cloak/chat) and per coding tool in [Connected Apps (Cloak Incognito)](/docs/cloak/apps). Before requests reach `api.akashml.com`, [Private Data Mask](/docs/cloak/firewall) inspects them for credentials and PII, **Local Rewriter** optionally paraphrases style, and **Security Settings** enforces `All modes` (`privateCloud`) plus optional **Tor** transport (`settings.akashMlTor`).
 
 ## Key Features Inside Cloak
 
@@ -28,7 +28,7 @@ Cloak presents AkashML's privacy posture accurately so users can choose the righ
 2. Open **Cloud AI → AkashML** and paste your AkashML API key.
 3. Click **Test** to pull live models from `https://api.akashml.com/v1/models`.
 4. Toggle **Route through Tor** if you want network IP separation (remember to start Tor first).
-5. Select **AkashML** in **Chat** or configure it for a Connected App inside **Apps (`CloakDoor`)**.
+5. Select **AkashML** in **Chat** or configure it for a Connected App inside **Apps (Cloak Incognito)**.
 
 > **Windows & Linux Note:** AkashML (`akashml`) has full feature parity across **macOS, Windows, and Linux**, sharing identical Private Data Mask enforcement, Tor transport, and Spend Guardrails.
 
@@ -38,14 +38,14 @@ Cloak presents AkashML's privacy posture accurately so users can choose the righ
 Use AkashML for open-source benchmarks, documentation generation, or boilerplate refactors where low-cost decentralized GPU capacity matters most—while **Private Data Mask** guarantees `.env` tokens never slip out by mistake.
 
 ### Use Case 2: Multi-Provider Redundancy Across Decentralized Infrastructure
-Pair AkashML alongside **Boundless**, **DeepInfra**, or **Engy** inside **CloakDoor** backup routes so an interrupted coding marathon switches cleanly without opening a browser tab.
+Pair AkashML alongside **Boundless**, **DeepInfra**, or **Engy** inside **Cloak Incognito** backup routes so an interrupted coding marathon switches cleanly without opening a browser tab.
 
 ### Use Case 3: Keeping Highly Sensitive Inputs Strictly Off Error-Loggable Rails
 Because Cloak displays AkashML's 30-day error-log exception upfront, use **`Local ($0)`**, [NEAR AI](/docs/cloak/cloud/near-ai), or [Anon Inference (`zkAPI`)](/docs/cloak/cloud/zkapi) for confidential legal, health, or proprietary material, reserving AkashML for general engineering work.
 
 ## Try combining with…
 
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — manage AkashML routes and daily spend caps per developer tool.
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — manage AkashML routes and daily spend caps per developer tool.
 - [DeepInfra](/docs/cloak/cloud/deepinfra) — compare decentralized AkashML GPUs with centralized in-memory ZDR hosting.
 - [Local Models & Studio](/docs/cloak/local/models) — keep error-sensitive or private files completely offline at `$0`.
 

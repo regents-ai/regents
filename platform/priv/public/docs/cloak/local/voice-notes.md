@@ -66,7 +66,7 @@ Enable **Supertonic 3** read-aloud (`Read aloud: On`) in **Settings → General 
 - **Storage & privacy boundary:**
   - macOS: Owner-only (`0o600`) files in `VoiceNotesStore.shared.folder`, excluded from Spotlight & Time Machine.
   - Windows/Linux: AEAD-sealed SQLite rows in `voice-inbox.sqlite3` (`seal_note` / DPAPI / keyring master key).
-  - Zero code path from Voice Notes to Private Cloud Inference or Connected Apps (`CloakDoor`), unless user explicitly pastes text out.
+  - Zero code path from Voice Notes to Private Cloud Inference or Connected Apps (Cloak Incognito), unless user explicitly pastes text out.
 - **4-state status:** Active in `0.10.6` on macOS and Windows; Linux supports encrypted storage, local LLM summarization, and Supertonic 3 ONNX TTS (mic STT unavailable on Linux). Note: Cloak uses OS speech + Supertonic 3, not Whisper.
 
 </details>

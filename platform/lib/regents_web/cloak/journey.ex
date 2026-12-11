@@ -62,7 +62,7 @@ defmodule RegentsWeb.Cloak.Journey do
 
   @screens [
     %{n: 1, tone: "local", code: "LOCAL ONLY", detail: "0 BYTES OUT"},
-    %{n: 2, tone: "cloud", code: "CLOAKDOOR", detail: "127.0.0.1:8742"},
+    %{n: 2, tone: "cloud", code: "CLOAK INCOGNITO", detail: "127.0.0.1:8742"},
     %{n: 3, tone: "earn", code: "IDLE EARN", detail: "0% CUT · USDC"},
     %{n: 4, tone: "pay", code: "PRIVATE MONEY", detail: "TLA+ · SHIELDED"}
   ]
@@ -216,7 +216,7 @@ defmodule RegentsWeb.Cloak.Journey do
         <span class="ckj-cart__label">MLX · GGUF</span>
       </div>
 
-      <%!-- Mode 02: Private Cloud & CloakDoor Private Data Mask Gate --%>
+      <%!-- Mode 02: Private Cloud & Cloak Incognito Private Data Mask Gate --%>
       <span class="ckj-block" data-tone="block">400 secret blocked</span>
       <div class="ckj-gate" data-tone="cloud">
         <Journey.lit />
