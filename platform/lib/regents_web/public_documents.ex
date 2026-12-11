@@ -99,7 +99,7 @@ defmodule RegentsWeb.PublicDocuments do
     # homepage <h1> hero ("Personal agents upgrade here") untouched.
     "/" =>
       {"Regents",
-       "Local models and private payments are safer long-term. Use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."},
+       "Your computer can be your AI home base. Private local AI with Cloak and verifiable Skills, Models, and Evals uplift with Techtree."},
     "/app" =>
       {"Overview",
        "Local models and private payments are safer long-term. Use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree — alongside Keyfleet, Patchbay, Autolaunch, REGENT staking, and SIWA."},

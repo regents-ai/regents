@@ -13,11 +13,66 @@ defmodule RegentsWeb.HomeLive do
   alias RegentsWeb.{PublicDocuments, RegentOpsLive, RouteCatalog}
   alias RegentsWeb.Techtree.Journey, as: TechtreeJourney
 
-  @mission_line_1 "Local models and private payments are safer long-term. Use Cloak."
-  @mission_line_2 "Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
-  @mission "#{@mission_line_1} #{@mission_line_2}"
+  @mission "Your computer can be your AI home base"
   # LOCKED COPY (Sean, 2026-12-07): Do NOT change this hero title without explicit founder approval.
   @mission_note "Personal agents upgrade here"
+
+  @context_share_harnesses [
+    %{
+      id: "claude_code",
+      label: "Claude Code",
+      img: "/images/regent-ui/agents/claude-code.png",
+      url: nil
+    },
+    %{
+      id: "claude",
+      label: "Claude",
+      img: "/images/regent-ui/agents/claude-duet.png",
+      url: "https://claude.ai/new?q="
+    },
+    %{
+      id: "codex",
+      label: "Codex",
+      img: "/images/regent-ui/agents/codex.png",
+      url: nil
+    },
+    %{
+      id: "chatgpt",
+      label: "ChatGPT",
+      img: "/images/regent-ui/agents/chatgpt.svg",
+      url: "https://chatgpt.com/?q="
+    },
+    %{
+      id: "cursor",
+      label: "Cursor",
+      img: "/images/regent-ui/agents/cursor.png",
+      url: nil
+    },
+    %{
+      id: "antigravity",
+      label: "Antigravity",
+      img: "/images/regent-ui/agents/antigravity.png",
+      url: nil
+    },
+    %{
+      id: "gemini_cli",
+      label: "Gemini CLI",
+      img: "/images/regent-ui/agents/gemini-cli.png",
+      url: nil
+    },
+    %{
+      id: "hermes",
+      label: "Hermes",
+      img: "/images/regent-ui/agents/hermes.png",
+      url: nil
+    },
+    %{
+      id: "openclaw",
+      label: "OpenClaw",
+      img: "/images/regent-ui/agents/openclaw.png",
+      url: nil
+    }
+  ]
 
   @product_headlines %{
     "Cloak" => "Block leaked secrets from Claude Code & Codex.",
@@ -63,8 +118,7 @@ defmodule RegentsWeb.HomeLive do
 
     #{@mission_note}
 
-    #{@mission_line_1}
-    #{@mission_line_2}
+    #{@mission}
 
     [Try Cloak](#{PublicDocuments.url("/cloak")}) · [Explore Techtree](#{PublicDocuments.url("/techtree")}) · [Connect an Agent](#{PublicDocuments.url("/start")})
 
@@ -209,9 +263,8 @@ defmodule RegentsWeb.HomeLive do
      |> assign(
        agent_context: agent_context(),
        agent_prompt: agent_prompt(),
+       context_share_harnesses: @context_share_harnesses,
        mission: @mission,
-       mission_line_1: @mission_line_1,
-       mission_line_2: @mission_line_2,
        mission_note: @mission_note,
        reading_links: @reading_links,
        primary_products: primary_products,
@@ -303,9 +356,7 @@ defmodule RegentsWeb.HomeLive do
           </p>
           <div class="hero__words">
             <h1 class="hero__title" id="hero-title">{@mission_note}</h1>
-            <p class="hero__sentence">
-              {@mission_line_1}<br />{@mission_line_2}
-            </p>
+            <p class="hero__sentence">{@mission}</p>
             <div class="hero__actions actions">
               <Marketing.cta_button label="Try Cloak" href="/cloak" />
               <a class="btn btn--secondary" href="/techtree">Explore Techtree</a>
@@ -456,7 +507,7 @@ defmodule RegentsWeb.HomeLive do
         <div class="window__head">
           <div class="window__words">
             <h2 class="window__title" id="agent-context-title">Context for your Agent</h2>
-            <p class="small">Copy and paste this into your agent.</p>
+            <p class="window__subtitle">Copy this prompt or send it directly to your agent.</p>
           </div>
           <button class="window__close" type="button" aria-label="Close" data-window-close>
             <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
@@ -465,15 +516,50 @@ defmodule RegentsWeb.HomeLive do
         <div class="window__body" data-copy-host>
           <div class="window__code-wrap">
             <div class="window__code-bar">
-              <button class="copy" type="button" data-copy-from="agent-context-code">
-                <svg class="icon" aria-hidden="true"><use href="#icon-copy" /></svg>
-                <span class="copy__words">
-                  <span class="copy__idle">Copy</span>
-                  <span class="copy__done">Copied</span>
-                  <span class="copy__selected">Selected</span>
-                  <span class="copy__failed">Couldn't copy</span>
+              <div class="window__code-actions">
+                <button
+                  class="copy window__copy-btn"
+                  type="button"
+                  data-copy-from="agent-context-code"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#icon-copy" /></svg>
+                  <span class="copy__words">
+                    <span class="copy__idle">Copy</span>
+                    <span class="copy__done">Copied</span>
+                    <span class="copy__selected">Selected</span>
+                    <span class="copy__failed">Failed</span>
+                  </span>
+                </button>
+                <span
+                  class="window__share-status"
+                  data-share-status
+                  role="status"
+                  aria-live="polite"
+                  hidden
+                >
                 </span>
-              </button>
+              </div>
+
+              <div class="window__share" aria-label="Share to agent harnesses">
+                <span class="window__share-label">Share to</span>
+                <div class="window__share-list">
+                  <button
+                    :for={harness <- @context_share_harnesses}
+                    type="button"
+                    class="window__share-btn"
+                    data-share-from="agent-context-code"
+                    data-share-harness={harness.id}
+                    data-share-label={harness.label}
+                    data-share-url={harness.url}
+                    aria-label={"Share to #{harness.label}"}
+                    title={harness.label}
+                  >
+                    <span class="window__share-mark" aria-hidden="true">
+                      <img src={harness.img} width="22" height="22" alt="" loading="lazy" />
+                    </span>
+                  </button>
+                </div>
+              </div>
             </div>
             <pre class="window__code"><code id="agent-context-code">{@agent_context}</code></pre>
           </div>

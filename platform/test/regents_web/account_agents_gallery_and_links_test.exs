@@ -181,9 +181,8 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       html = render_component(&HomeLive.render/1, socket.assigns)
 
       assert html =~ "Personal agents upgrade here"
-
-      assert html =~
-               "Local models and private payments are safer long-term. Use Cloak.<br>Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
+      assert html =~ "Your computer can be your AI home base"
+      refute html =~ "Local models and private payments are safer long-term. Use Cloak."
 
       assert html =~ ~s(href="/app")
       assert html =~ "Enter App"
@@ -211,6 +210,12 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       assert length(dialog) == 1
       assert Floki.find(dialog, "a") == []
       assert length(Floki.find(dialog, "button[data-copy-from='agent-context-code']")) == 1
+      assert Floki.text(Floki.find(dialog, ".window__share-label")) |> String.trim() == "Share to"
+      share_buttons = Floki.find(dialog, "button.window__share-btn[data-share-from='agent-context-code']")
+      assert length(share_buttons) == 9
+      assert "claude_code" in Floki.attribute(share_buttons, "data-share-harness")
+      assert "chatgpt" in Floki.attribute(share_buttons, "data-share-harness")
+      assert "antigravity" in Floki.attribute(share_buttons, "data-share-harness")
 
       context_text = dialog |> Floki.find("code#agent-context-code") |> Floki.text()
       assert context_text =~ "/llms.txt"

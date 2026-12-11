@@ -427,6 +427,54 @@ export const MarketingPage: Hook = {
       })
     }
 
+    // "Share to" harness logo buttons inside the Context for your Agent modal.
+    for (const button of page.querySelectorAll<HTMLButtonElement>("[data-share-from]")) {
+      listen(button, "click", async () => {
+        const sourceId = button.dataset.shareFrom
+        const source = sourceId ? document.getElementById(sourceId) : null
+        const text = source?.textContent?.trim() ?? ""
+        const label = button.dataset.shareLabel ?? "your agent"
+        const shareUrl = button.dataset.shareUrl ?? ""
+        const outcome = text
+          ? await copyWithFallback(text, {
+              target: source,
+              anchor: button,
+              label: `Copy context for ${label}`,
+            })
+          : "failed"
+
+        if (shareUrl && text) {
+          window.open(`${shareUrl}${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer")
+        }
+
+        const host = button.closest<HTMLElement>("[data-copy-host]")
+        const statusEl = host?.querySelector<HTMLElement>("[data-share-status]") ?? null
+        const message =
+          shareUrl && text
+            ? `Opened ${label} · copied`
+            : outcome === "copied"
+              ? `Copied for ${label}`
+              : copyStatusMessage(outcome)
+
+        button.dataset.shareState = outcome === "failed" ? "failed" : "done"
+        if (statusEl) {
+          statusEl.textContent = message
+          statusEl.hidden = false
+        }
+        if (announce) announce.textContent = message
+
+        const timer = window.setTimeout(() => {
+          delete button.dataset.shareState
+          if (statusEl && statusEl.textContent === message) {
+            statusEl.textContent = ""
+            statusEl.hidden = true
+          }
+          if (announce) announce.textContent = ""
+        }, 2400)
+        copyTimers.push(timer)
+      })
+    }
+
     this.cleanup = () => {
       window.clearTimeout(intentTimer)
       window.clearTimeout(graceTimer)

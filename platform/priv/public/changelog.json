@@ -5,6 +5,23 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "home-agent-context-and-cloak-guided-download",
+          "date": "2026-12-11",
+          "version": "Web v701\u2013v702",
+          "title": "Homepage AI home base positioning, bright Context for your Agent modal with Share-to harnesses, guided /cloak/download overhaul, and 28-integration gallery",
+          "summary": "Refined the homepage hero to \"Your computer can be your AI home base\", rebuilt the Context for your Agent dialog with a bright warm-paper surface, left-aligned Copy button, and one-click Share-to buttons for 9 agent harnesses, overhauled /cloak/download and /cloak/install around unified release records (0.10.5-722, reconciled Windows 11 x64, explicit Linux x64/ARM64 selector, direct iOS TestFlight invite + verified QR, and 3-question verification), and launched the /cloak 28-integration gallery with viewport-gated stage tour playback.",
+          "improvements": [
+            "Updated the homepage hero lede to \"Your computer can be your AI home base\" and redesigned the Context for your Agent modal with a warm paper surface, crisp white code panel, tightly wrapped left-aligned Copy button, and a Share to bar featuring official logos for Claude Code, Claude, Codex, ChatGPT, Cursor, Antigravity, Gemini CLI, Hermes, and OpenClaw.",
+            "Rebuilt /cloak/download around a distinct Cloak-first layout with a focused product header (Cloak by Regents, MIT Source badge), OS-detected hero download action + verified release panel, first-run expectations for Local AI vs. CloakDoor, equal Desktop cards with an explicit Linux x64/ARM64 architecture toggle, standalone + companion Mobile cards with split App vs. Offline AI RAM/storage requirements, and a 3-question Verification & Trust Boundaries grid.",
+            "Added the filterable 28-integration gallery (Local AI, Cloud AI, P2P Work, and Private Money) and viewport-gated Local/Cloud/Work stage timer on /cloak, split Base x402 and Tempo MPP into a separate Public Rails card in the Cloak scroll journey, and published the live screen-capture /cloak intro video.",
+            "Integrated Techtree whitepaper v3 around coupled Skill + Environment uplift, the AshOban SIWA verified local read-lease verifier, and hardened on-chain x402 verification and SignerPolicy guards."
+          ],
+          "fixes": [
+            "Unified macOS, Windows, Linux, iOS, and Android release records under RegentsWeb.Cloak.platform_releases/1, pinning macOS 0.10.5-722 (~95 MB Apple-notarized DMG) and eliminating stale ~26 MB / 73 MB size copy across HTML, Markdown, and docs.",
+            "Reconciled Windows minimum OS to Windows 11 x64 across cards and install docs, made Beta badges consistent across macOS and all other platforms, gave Linux an active icon, and pointed the iPhone primary button and verified 37x37 QR code directly to Apple Public TestFlight (https://testflight.apple.com/join/3m3VVGjF)."
+          ]
+        },
+        {
           "id": "autolaunch-webmcp-zero-auth-parity-and-hints",
           "date": "2026-12-09",
           "version": "Web v624",
@@ -2976,6 +2993,22 @@
       "slug": "cloak",
       "label": "Cloak",
       "releases": [
+        {
+          "id": "mac-0-10-5-and-guided-download-hub",
+          "date": "2026-12-11",
+          "version": "Mac 0.10.5 Beta (722) \u00b7 Web Hub",
+          "title": "Pinned Mac 0.10.5 Beta (722), guided /cloak/download overhaul, Linux x64/ARM64 toggle, direct iOS TestFlight QR, and 28-integration gallery",
+          "summary": "Pinned Regents Cloak 0.10.5 Beta (0.10.5-722, ~95 MB Apple-notarized DMG) as the shared release record across /cloak, /cloak/download, and /cloak/install, rebuilt /cloak/download with a focused Cloak header, hero OS detector, first-run guide, Linux x64/ARM64 switcher, split mobile compatibility vs. offline AI requirements, and 3-question verification section, and added the 28-integration gallery and viewport-gated stage tour on /cloak.",
+          "improvements": [
+            "Pinned macOS 0.10.5-722 (~95 MB DMG, SHA-256 cc773f4b5f9d5e9d5dc3eb344de8a7895a8d6df188ec07714c18b40434c9f5f0) in shared platform release records alongside Windows 11 x64 (0.10.4 Beta), Linux x64/ARM64 (0.10.4 Beta), iOS 2.0.0 Build 24 Public TestFlight, and Android v3.0.0-beta.2.",
+            "Redesigned /cloak/download with a focused Cloak by Regents header, OS-detected hero download action + release snapshot, first-run expectations for Local AI and CloakDoor, explicit Linux x64/ARM64 architecture selector, direct iOS TestFlight link + verified QR modal, and 3-question Verification & Trust Boundaries cards.",
+            "Launched the 28-integration gallery (6 Local AI, 13 Cloud AI, 3 P2P Work, 6 Private Money) and viewport-gated Local/Cloud/Work tour playback on /cloak."
+          ],
+          "fixes": [
+            "Removed stale ~26 MB / 73 MB macOS DMG size references across /cloak, /cloak/install, Markdown endpoints, and /docs/cloak/install.",
+            "Reconciled Windows support copy to Windows 11 x64, added consistent Beta badges to macOS, replaced the muted gray Linux mark with an active icon, and fixed mobile top-bar spacing at 390px."
+          ]
+        },
         {
           "id": "desktop-0-10-4",
           "date": "2026-12-10",
