@@ -63,6 +63,6 @@ Leave `$10–$20` in your deposit with **Auto-withdraw 3 days before expiry** tu
 - **Escrow tiers:** `$1.00` (Tier 1), `$2.00` (Tier 3), `$3.00` (Tier 5), `$4.50` (Tier 25 — unlocks Anthropic Claude Sonnet/Opus), `$6.00` (Tier 100); settles to actual token cost per sequential turn (`~35–78s` turnaround).
 - **Custody & expiry:** LUKS2 1 GiB sparse disk image (`~/Library/Application Support/Regents Cloak/pay/disk.img` on macOS) unlocked inside microVM for `cloak-pay` only. Single active deposit cap; 30-day protocol `claimExpired` window; `ExpiryGuard` warns Days 20/25/28/29 with opt-in Day 27 auto-withdraw.
 - **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "unlinkableZkTicket"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "servingHostOnly"`, `verificationStatus: "none"`, `paymentVisibility: "unlinkableEthDeposit"`. Does **not** hide text/history/timing correlation.
-- **4-state status:** Active and released across macOS, Windows, and Linux in `0.10.4` (`requirements`: `16 GB+` RAM recommended for rewriter + microVM).
+- **4-state status:** Active and released across macOS, Windows, and Linux in `0.10.6` (`requirements`: `16 GB+` RAM recommended for rewriter + microVM).
 
 </details>

@@ -59,6 +59,6 @@ Run `op-remote run --env-file .env --reason "Run staging migration" -- ./migrate
 - **Sockets & state paths:** `~/.local/share/op-broker/{policy.json,known_hosts,audit.log,secrets.sock,agent.sock}` (`0700` dir, `0600` files/sockets) with compatibility symlinks in `~/.op-broker/{secrets.sock,ssh-agent.sock}`.
 - **Wire actions (`secrets.sock`, newline-delimited JSON):** `ping`, `read` (`refs`: 1–20 validated `op://Vault/Item/field` strings, `<= 320` chars prompt budget), `ssh-request` (`hosts`, `minutes`, `why <= 100` chars, optional `user`/`keys`), `ssh-done` (`id`).
 - **SSH agent proxy (`agent.sock`):** Filters `SSH_AGENTC_REQUEST_IDENTITIES` (`11`) to `policy.ssh_keys`; parses `SSHSIG` namespace (`"git"` enforced for `git_signing_only`), OpenSSH 8.9+ `publickey-hostbound-v00@openssh.com` (`SSH2_MSG_USERAUTH_REQUEST = 50`), and `session-bind@openssh.com` (`27`) to detect and refuse caching for `ssh -A` forwarded requests.
-- **4-state status:** Active across macOS, Windows, and Linux in `0.10.4`; remote SSH tunnels and remote `ssh-keyscan` automatically disable when `securityProfile == .localOnly`.
+- **4-state status:** Active across macOS, Windows, and Linux in `0.10.6`; remote SSH tunnels and remote `ssh-keyscan` automatically disable when `securityProfile == .localOnly`.
 
 </details>

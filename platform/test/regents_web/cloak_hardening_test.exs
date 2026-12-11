@@ -619,13 +619,15 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert body["private_write_available"] == true
     end
 
-    test "GET /changelog/cloak serves Desktop 0.10.4 Beta (710) through 0.10.0 Beta (636) and legacy 0.9.x/0.8.x/0.7.x releases in HTML and Markdown" do
+    test "GET /changelog/cloak serves Mac 0.10.6 Beta (728) through 0.10.0 Beta (636) and legacy 0.9.x/0.8.x/0.7.x releases in HTML and Markdown" do
       html_conn =
         conn(:get, "/changelog/cloak")
         |> put_req_header("accept", "text/html")
         |> Endpoint.call(Endpoint.init([]))
 
       assert html_conn.status == 200
+      assert html_conn.resp_body =~ "Mac 0.10.6 Beta (728)"
+      assert html_conn.resp_body =~ "Mac 0.10.5 Beta (722)"
       assert html_conn.resp_body =~ "Desktop 0.10.4 Beta (710)"
       assert html_conn.resp_body =~ "Desktop 0.10.3 Beta (683)"
       assert html_conn.resp_body =~ "Desktop 0.10.2 Beta (678)"
@@ -655,6 +657,8 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert md_conn.status == 200
+      assert md_conn.resp_body =~ "Mac 0.10.6 Beta (728)"
+      assert md_conn.resp_body =~ "Mac 0.10.5 Beta (722)"
       assert md_conn.resp_body =~ "Desktop 0.10.4 Beta (710)"
       assert md_conn.resp_body =~ "Desktop 0.10.3 Beta (683)"
       assert md_conn.resp_body =~ "Desktop 0.10.2 Beta (678)"
@@ -676,12 +680,12 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert md_conn.resp_body =~ "Mac 0.7.2 Beta (451)"
     end
 
-    test "fallback Cloak release pin matches 0.10.5-722 and /server.json links GitHub repository" do
+    test "fallback Cloak release pin matches 0.10.6-728 and /server.json links GitHub repository" do
       rel = Cloak.release_checksums()
-      assert rel.tag == "0.10.5-722"
+      assert rel.tag == "0.10.6-728"
 
       assert rel.dmg_sha256 ==
-               "cc773f4b5f9d5e9d5dc3eb344de8a7895a8d6df188ec07714c18b40434c9f5f0"
+               "6f32e3f4fced49121c8a97cd050080f5f5c4445011339e78b9606f5c7b813c61"
 
       conn =
         conn(:get, "/server.json")

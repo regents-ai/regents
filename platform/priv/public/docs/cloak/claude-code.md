@@ -1,6 +1,6 @@
 > **Updated for the latest release {{cloak_docs_release}}**
 
-This quickstart gets **Claude Code**, **Codex**, **OpenCode**, **Goose**, **Hermes 1.0**, **Prime Agent**, **Grok Build**, or any OpenAI/Anthropic SDK running safely through **CloakDoor** (`http://127.0.0.1:8742`, `acceptLocalOnly = true`, cross-site browser `Origin` headers rejected) with **Private Data Mask**, per-app **Spend Guardrails**, and all built-in local and cloud routing rails (`Local ($0)`, `NEAR TEE`, `Venice`, `Boundless / Tempo`, `zkAPI Anon`, plus Cloak `0.10.4`'s expanded cloud providers).
+This quickstart gets **Claude Code**, **Codex**, **OpenCode**, **Goose**, **Hermes 1.0**, **Prime Agent**, **Grok Build**, or any OpenAI/Anthropic SDK running safely through **CloakDoor** (`http://127.0.0.1:8742`, `acceptLocalOnly = true`, cross-site browser `Origin` headers rejected) with **Private Data Mask**, per-app **Spend Guardrails**, and all built-in local and cloud routing rails (`Local ($0)`, `NEAR TEE`, `Venice`, `Boundless / Tempo`, `zkAPI Anon`, plus Cloak `0.10.6`'s expanded cloud providers).
 
 > **Terminology map:** **Local AI** is Cloak's offline chat mode (`⌘1`), **Local ($0)** is the zero-cost `CloakDoor` rail, and **`Local Mac only`** / **`Local only`** is the master Security Profile (**Settings → General → Allowed connections**) that hard-blocks all cloud chat modes, cloud `CloakDoor` rails, wallets, and network serving.
 
@@ -71,7 +71,7 @@ claude
 
 ## 4. Hermes 1.0 (Phases 1–2), Remote MCP Bridge & Yukon Runner
 
-Release **0.10.4** ships native first-class support inside **Apps** for **Hermes 1.0**, remote MCP leases, and **Yukon** benchmark runs:
+Release **0.10.6** ships native first-class support inside **Apps** for **Hermes 1.0**, remote MCP leases, and **Yukon** benchmark runs:
 
 - **Hermes 1.0 Integration (Phases 1 & 2):** Syncs portable local memory (`USER.md` / `MEMORY.md`), compacts older context at `$0` locally before cloud escalations, runs **Cloud Migration Audit** checks, creates scrubbed sharing bundles, displays upstream **`Prompt cache preserved`** status where supported, and supports **`$0` Local Aux** helper turns.
 - **Remote MCP Bridge (`cloak-rmcp-…`):** Issue time-bounded, capability-scoped leases from **Apps → Hermes / Remote MCP** so authorized remote collaborators invoke opt-in Context (`cloak_get_profile`, `cloak_search_library`, `cloak_get_memory`, `cloak_get_projects`, `cloak_write_draft`) or `cloak_tm_*` Taskmarket tools without exposing raw filesystem paths. Strictly blocked under `Local only` or Offline Session locks.
@@ -174,8 +174,8 @@ Enable **Compete on Yukon** in **Apps** so idle-hour model runs execute only whe
 **Written for agents:**
 
 - **Required endpoints & limits:** `http://127.0.0.1:8742` (`POST /v1/messages`, `POST /v1/messages/count_tokens`, `GET /v1/models`, `POST /v1/chat/completions`, `POST /v1/context/mcp`, `cloak mcp-bridge` stdio). `8 MiB` body cap, `4,096` message cap, `256`-byte model cap.
-- **Hermes 1.0 + Remote MCP + Yukon:** Native in `0.10.4`. `cloak-rmcp-…` leases enforce explicit allowed tool sets and TTL; `yukonRunnerConfig` persists budget/battery/schedule gates.
+- **Hermes 1.0 + Remote MCP + Yukon:** Native in `0.10.6`. `cloak-rmcp-…` leases enforce explicit allowed tool sets and TTL; `yukonRunnerConfig` persists budget/battery/schedule gates.
 - **Response headers & errors:** `400 secret_blocked` (`0 bytes sent`), `403 security_profile_blocked`, `413 request_too_large`, `503 neural_pii_unavailable`, `503 spend_ledger_corrupted`, optional `X-Cloak-Privacy-Mode: degraded-regex-only`.
-- **4-state status:** Active across macOS, Windows, and Linux in `0.10.4`.
+- **4-state status:** Active across macOS, Windows, and Linux in `0.10.6`.
 
 </details>

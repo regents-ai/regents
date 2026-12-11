@@ -59,6 +59,6 @@ Keep **NEAR AI**, **Venice**, or **Boundless** as your primary rail in `CloakDoo
 - **Allowed path prefixes:** `/api/v1/models`, `/api/v1/providers`, `/api/v1/chat/completions`, `/api/v1/key`, `/api/v1/auth/keys`, `/api/v1/generation` (`optionalHeaders: ["http-referer", "x-title"]`, disabled by default; `allow_fallbacks: false` pinned by Cloak).
 - **Capabilities:** `streaming: true`, `tools: true`, `structuredOutputs: true`, `vision: false`, `promptCaching: true`, `zdrParameter: true`, `regionFilter: false`, `proofParameter: false`, `upstreamCancellation: false` (`streamAbortBestEffort`).
 - **Privacy matrix:** `executionLocation: "routedGatewayAndHost"`, `accountLinkage: "accountApiKey"`, `retentionPolicy: "safetyRetentionPossible"`, `plaintextAccess: "gatewayAndServingHost"`, `verificationStatus: "none"`.
-- **Platform parity & 4-state status:** Active in `0.10.4` across macOS, Windows, and Linux.
+- **Platform parity & 4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
 
 </details>

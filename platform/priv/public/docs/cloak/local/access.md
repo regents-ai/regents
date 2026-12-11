@@ -77,6 +77,6 @@ Keep your tax and health folders unshared while letting a paired **Hermes** or *
 - **Security boundary (`LocalContext.swift` / `LocalAccessPane.swift`):**
   - Local RAG skips hidden files (`.` prefix) and private key extensions/patterns automatically.
   - Approved folders, Portable AI Profile, `USER.md`/`MEMORY.md`, Mac info, and macOS Calendar (7-day window)/Reminders/Contacts inject exclusively into `DoorRoute.local` native Local Chat—zero injection into cloud Chat or `/v1/chat/completions` / `/v1/messages` proxy requests.
-- **4-state status:** All Local RAG, AI Profile, `USER.md`/`MEMORY.md`, Private Inbox, Permission Center, and Context MCP features are active in `0.10.4` across macOS, Windows, and Linux; `Apple Foundation Models`, `Calendar`, `Reminders`, and `Contacts` are macOS only.
+- **4-state status:** All Local RAG, AI Profile, `USER.md`/`MEMORY.md`, Private Inbox, Permission Center, and Context MCP features are active in `0.10.6` across macOS, Windows, and Linux; `Apple Foundation Models`, `Calendar`, `Reminders`, and `Contacts` are macOS only.
 
 </details>

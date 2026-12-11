@@ -8,7 +8,7 @@
 
 New installations open directly with **Best Local Models** onboarding—measuring your computer's exact unified RAM or GPU VRAM and free disk space so you can install the right local weights in one click instead of guessing quantizations. Cloak's model matrix (`provider-catalog` / `model-matrix-recommended`) matches models by role (**Everyday**, **Fast / Small**, **Coding & Tools**, and **Specialist**):
 
-### Flagship 0.10.4 Models by Platform
+### Flagship 0.10.6 Models by Platform
 
 | Tier | Recommended Models | Format / Engine | Best For |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ New installations open directly with **Best Local Models** onboarding—measurin
 
 Cloak separates every local runtime into isolated helper processes—**none** of Cloak's built-in workers expose an unguarded public HTTP server:
 
-- **Apple MLX (`cloak-worker-vmlx` via `vmlx-swift`):** Downloaded on demand as Pack 1 (`vmlx`, SHA-256 pinned), uses RAM-only paged KV prefix caching (encrypted when persisted, or shredded on quit/Emergency Lock), and supports selectable **Quick / Standard / Thorough** (`low` / `medium` / `high`) reasoning effort.
+- **Apple MLX (`cloak-worker-vmlx` via `vmlx-swift`):** Downloaded automatically on demand as Pack 1 (`vmlx`, SHA-256 pinned, with inline progress banner & full clickable GitHub source URL) whenever you download a `.vmlx` model, pairs installed models with a 1-click **Chat** button, uses RAM-only paged KV prefix caching (encrypted when persisted, or shredded on quit/Emergency Lock), and supports selectable **Quick / Standard / Thorough** (`low` / `medium` / `high`) reasoning effort.
 - **Zig + Metal Attention (`cloak-worker-nano` / `nanoattention v0.3.4`):** Accelerated speculative/flash attention (`DFlash 2`) + vision support on Apple silicon.
 - **Metal / GPU `llama.cpp` (`cloak-rewriter-llama`):** Runs GGUF models, `libmtmd` vision projectors (`mmproj`), optional LoRAs, and the sandboxed **`Qwen 3.5 9B`** Local Prompt Rewriter with GBNF grammar enforcement and automatic idle RAM unload (`MemoryGovernor`, configurable 15 min / custom under **Settings → Advanced → Free memory**).
 
@@ -81,6 +81,6 @@ Use **Datasets…** in Local Model Studio to export your local chats and Taskmar
 - **Loopback discovery ports (`LocalServerDiscovery`):** `127.0.0.1` only — Ollama (`11434`), LM Studio (`1234`), `mlx-serve` (`11234`), Splash (`8000`), TensorFold (`8080`), plus Darkbloom Local (`macOS 27+`).
 - **Studio FFI operations (`CloakFFI` / `cloak-ffi`):** `inspectLocalGGUF`, `inspectLocalMLX`, `inspectHFRepo` (bounded HTTP `Range`), `inspectHFMLXRepo`, `searchHFGGUF`, `searchHFMLX`, `rankGGUFPareto`, `pinArtifact`, `setActivePinnedArtifact`, `smokeCheckLoopback`, `runExtendedEval`, `compareProfiles`, `checkOfflineReadiness`, `exportModelRecipeJSON`, `importModelRecipeJSON`, `estimateAppleSiliconLoraPlan`.
 - **Memory governance:** `MemoryGovernor` (`FormalVerificationCatalog` / `scripts/bench_memory.py`), automatic idle eviction (15 min default rewriter / configurable in **Settings → Advanced**), mutually exclusive resident large-model safety across local chat + rewriter + auxiliary workers.
-- **4-state status:** Quant downloads, local GGUF/MLX inspection, `vmlx` (`macOS`), `llama.cpp` (`macOS/Win/Linux`), Qwen4-35B-A3B, and loopback discovery are active in `0.10.4`; Hugging Face inspection/downloads pause automatically when `offlineSessionEnforced == true` or `securityProfile == .anonCloud`.
+- **4-state status:** Quant downloads, auto-vMLX runtime pack install + 1-click Chat, local GGUF/MLX inspection, `vmlx` (`macOS`), `llama.cpp` (`macOS/Win/Linux`), Qwen4-35B-A3B, and loopback discovery are active in `0.10.6`; Hugging Face inspection/downloads pause automatically when `offlineSessionEnforced == true` or `securityProfile == .anonCloud`.
 
 </details>

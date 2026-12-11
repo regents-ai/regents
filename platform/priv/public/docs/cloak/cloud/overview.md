@@ -13,7 +13,7 @@ Cloak intentionally separates **Local AI** from **Private Cloud AI** rather than
 
 ## All 13 Cloud AI Providers Compared Honestly
 
-Inside **Cloud AI → Overview**, all 13 providers appear in a responsive **4-column Cloud Providers gallery** with color-coded **inference-type notch badges and multi-select filters** (**`Private Cloud`**, **`ZK`**, **`Direct`**, **`Gateway`**), hover **Configure…** buttons, external-website confirmation prompts, and a quick-access **Remote Cloud Host Credentials** card linking to [Secrets & SSH Broker](/docs/cloak/local/secrets-broker). Providers are separated clearly so cryptographic/enclave guarantees are never conflated with standard gateway routes:
+Inside **Cloud AI → Overview**, all 13 providers appear in a responsive **4-column Cloud Providers gallery** with **6-tag mode-first existential privacy filters** (**`Unlinkable`**, **`Anon Net`**, **`E2EE`**, **`Attested`**, **`ZDR`**, **`Standard`** — evaluated per currently runnable mode by shared Rust `providers.privacy_taxonomy`, with 1-click **Enable ZDR** and **Switch to All modes** unlocks whenever filters hide modes), live 1-click **Test** API key / model-catalog probes (`GET /models` latency + model count), hover **Configure…** buttons, external-website confirmation prompts, and a quick-access **Remote Cloud Host Credentials** card linking to [Secrets & SSH Broker](/docs/cloak/local/secrets-broker). Providers are separated clearly so cryptographic/enclave guarantees are never conflated with standard gateway routes:
 
 ### Group A: Private Cloud & zkAPI (8 Providers)
 
@@ -80,6 +80,6 @@ Bind **OpenRouter** (`allow_fallbacks: false`) or **DeepInfra** as primary in [C
 - **Catalog source of truth:** `reference/provider-catalog.v1.json` (`13` cloud providers + `local`; `Orbio` exposes two distinct route profiles `orbio_incognito` + `orbio_gateway`, and `OpenGradient` exposes `opengradient_private` + `opengradient_verified`).
 - **Privacy Fact Matrix fields per provider:** `executionLocation` (`thisDevice`, `directCloudHost`, `routedGatewayAndHost`), `accountLinkage` (`none`, `accountApiKey`, `singleWallet`, `unlinkableZkTicket`), `retentionPolicy` (`localOnly`, `zeroRetentionContract`, `providerStandard`, `safetyRetentionPossible`, `transientWithErrorLogException`), `plaintextAccess`, `verificationStatus` (`localRuntime`, `hardwareAttestedVerified`, `signatureVerified`, `proofReceivedUnverified`, `none`).
 - **Cross-Rail Bridge pairs:** 12 directed pairs across **Arc Mainnet `USDC`** (`5042`), **Base `USDC`** (`8453`, gasless `EIP-3009`), **Tempo `USDC.e`**, and **Ethereum `ETH`** (`1`) via Relay.link + Circle CCTP V2 (`ArcBridgeJournal` + `CircleGatewayAndTempoPersistence.tla`).
-- **4-state status:** All 13 cloud provider integrations, offline EVM key gen/import, `.cloakvault`, 12-pair Cross-Rail Bridge, and 30-day Spend Analytics are active in `0.10.4` (`chutes` excludes Windows). Wait for live user API keys/balances to unlock provider calls.
+- **4-state status:** All 13 cloud provider integrations, 6-tag mode-first privacy filters, live API key probes, offline EVM key gen/import, `.cloakvault`, 12-pair Cross-Rail Bridge, and 30-day Spend Analytics are active in `0.10.6` (`chutes` excludes Windows). Wait for live user API keys/balances to unlock provider calls.
 
 </details>

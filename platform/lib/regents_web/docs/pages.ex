@@ -202,7 +202,7 @@ defmodule RegentsWeb.Docs.Pages do
              name: "Overview & how it fits",
              title: "Cloak · Docs",
              description:
-               "Unified guide to Local AI, Private Cloud AI, CloakDoor, Security Settings, Private Payments, and Work across macOS, Windows, Linux, iOS, and Android in Cloak 0.10.4.",
+               "Unified guide to Local AI, Private Cloud AI, CloakDoor, Security Settings, Private Payments, and Work across macOS, Windows, Linux, iOS, and Android in Cloak 0.10.6.",
              source: {:cloak_file, "overview"}
            },
            %{
@@ -407,7 +407,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/private",
              name: "Private Funds & Guardrails",
              description:
-               "Multi-protocol private money hub: live vs gated 0.10.4 capabilities, Privacy Audit anti-footgun checks, SM-1..SM-7 protections, Zcash testnet, and Cloud/Work funding.",
+               "Multi-protocol private money hub: live vs gated 0.10.6 capabilities, Privacy Audit anti-footgun checks, SM-1..SM-7 protections, Zcash testnet, and Cloud/Work funding.",
              source: {:cloak_file, "private/overview"}
            },
            %{
@@ -477,7 +477,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/settings",
              name: "Complete Settings reference",
              description:
-               "All 10 Rex-style Settings panes in 0.10.4: General, Remote Hosts, Interface, Themes, Shortcuts, Notifications, Status & Proofs, Advanced, Developer, and Feedback.",
+               "All 10 Rex-style Settings panes in 0.10.6: General, Remote Hosts, Interface, Themes, Shortcuts, Notifications, Status & Proofs, Advanced, Developer, and Feedback.",
              source: {:cloak_file, "settings/overview"}
            },
            %{
@@ -485,7 +485,7 @@ defmodule RegentsWeb.Docs.Pages do
              name: "Architecture, CLI & proofs",
              title: "Regents Cloak Architecture & Reference · Docs",
              description:
-               "Full 0.10.4 architecture, Direct Cloud AI vs. With Cloak, 43 TLA+ formal models (199 configs), Lean 4 CloakPPv2, 6 Z3 checks, cloak CLI, and release verification.",
+               "Full 0.10.6 architecture, Direct Cloud AI vs. With Cloak, 43 TLA+ formal models (199 configs), Lean 4 CloakPPv2, 6 Z3 checks, cloak CLI, and release verification.",
              source: {:cloak_file, "reference"}
            }
          ]}

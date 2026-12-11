@@ -35,9 +35,9 @@ Sharing your Mac's memory should never freeze your active coding session or cook
 
 1. Verify you are on **Apple silicon + macOS 27+**.
 2. Set Cloak's **Security Profile** to **`All modes`** (or **`Local only`** if you only want `Local Only` loopback serving).
-3. Open **Work (`⌘⌥6`) → Darkbloom**, inspect `~/.darkbloom/bin/darkbloom` verification status (`Team ID SLDQ2GJ6TL`), and follow **Link Console** if joining `Network + Local`.
+3. Open **Work (`⌘⌥6`) → Darkbloom**, inspect `~/.darkbloom/bin/darkbloom` verification status (`Team ID SLDQ2GJ6TL`, manual Apple-signed installation only — remote `curl | bash` was removed in `0.10.6`), and follow **Link Console** if joining `Network + Local`.
 4. Set your **Max Idle RAM** ceiling and **Mac QoS** toggles (`On Battery`, `Thermal`, `Quiet Hours`).
-5. Pick a high-payout fitting model (ranked automatically by your unified RAM) and switch Serving Mode to **`Network + Local`**.
+5. Pick a high-payout fitting model (ranked automatically by your unified RAM) and switch Serving Mode to **`Network + Local`**. Stop serving instantly from anywhere in **Work** using the 1-click **Stop Darkbloom** button in the tab bar.
 6. View your **Earn-to-Spend** balance offset and click **Deposit into Private Funds** (labeled **Send to Private Funds (`Tor`)** in initial `0.10.4` builds) whenever you want payouts routed into [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2). Remember this is a **2-step flow** (**Step 1 of 2: Public transfer** to an isolated staging address → **Step 2 of 2: Shield into pool**, required for privacy)—always complete Step 2 inside **Private Funds** rather than leaving funds at the public staging step.
 
 ## Use Cases
@@ -66,6 +66,6 @@ Use Cloak's 1-click **Tor → Private Funds** payout flow to bridge accrued earn
 - **Binary trust & IPC:** Verifies `~/.darkbloom/bin/darkbloom` Team ID `SLDQ2GJ6TL` + leaf certificate hash before loopback control API (`Off`, `Local Only`, `Network + Local`).
 - **Darkbloom network architecture (`darkbloom.dev`):** GCP `AMD SEV` confidential coordinator (optional client→coordinator X25519 sealing; mandatory coordinator→provider X25519 WebSocket; provider Apple Silicon MLX + Secure Enclave attestation; provider sees plaintext in-memory to execute inference).
 - **Guardrails & formal verification (`DarkbloomAndSglQoS.tla`):** Event-driven OS QoS watchers (`IOPSNotificationCreateRunLoopSource`, `thermalState`, `LowPowerMode`, sleep/wake, Quiet Hours), `--me-first` local handoff, `SecurityProfile` `allowsNetworkServing` enforcement, and 2-step Tor payout deposit flow (`Step 1` public staging → `Step 2` shield into Privacy Pools v2 / RAILGUN).
-- **4-state status:** Active in `0.10.4` on macOS 27+ (Apple silicon); excluded on Windows and Linux.
+- **4-state status:** Active in `0.10.6` on macOS 27+ (Apple silicon) with fail-closed manual binary verification and 1-click Work-bar stop; excluded on Windows and Linux.
 
 </details>

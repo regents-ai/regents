@@ -88,7 +88,7 @@ defmodule RegentsWeb.PublicDocuments do
   alias RegentsWeb.Techtree.PublicDocuments, as: TechtreeDocuments
 
   @paper_share_heading "Daily Research Papers Reviewed by ChatGPT Pro"
-  @cloak_docs_release "0.10.4"
+  @cloak_docs_release "0.10.6"
   @site_name "Regents Labs"
   @description "The community-owned agentic product lab behind Patchbay, Autolaunch, Techtree, Keyfleet and Cloak. Explore REGENT staking, redemption and developer documentation."
 

@@ -61,7 +61,7 @@ See [Trust Boundaries](/docs/trust-boundaries) for the complete evidence taxonom
 
 ## Mode 2: Private Cloud Inference (NEAR, Venice, Boundless & zkAPI)
 
-Cloak `0.10.4` unifies **13 Private Cloud AI providers**—with **Anon Inference (`zkAPI`)**, **NEAR AI TEE**, **Boundless (Tempo `USDC.e`)**, and **Venice (Base `USDC`)** joined by **Surplus**, **Orbio Suite**, **OpenGradient**, **Chutes** (macOS & Linux only), **Prime Intellect**, **OpenRouter**, **Engy (SN53)**, **DeepInfra**, and **AkashML**. See the dedicated [Cloud AI Overview](/docs/cloak/cloud) and individual provider pages for each provider's exact encryption, verification, retention, and payment guarantees.
+Cloak `0.10.6` unifies **13 Private Cloud AI providers** with a **6-tag mode-first privacy taxonomy** (`Unlinkable`, `Anon Net`, `E2EE`, `Attested`, `ZDR`, `Standard`)—with **Anon Inference (`zkAPI`)**, **NEAR AI TEE**, **Boundless (Tempo `USDC.e`)**, and **Venice (Base `USDC`)** joined by **Surplus**, **Orbio Suite**, **OpenGradient**, **Chutes** (macOS & Linux only), **Prime Intellect**, **OpenRouter**, **Engy (SN53)**, **DeepInfra**, and **AkashML**. See the dedicated [Cloud AI Overview](/docs/cloak/cloud) and individual provider pages for each provider's exact encryption, verification, retention, and payment guarantees.
 
 ## Inference Serving (Darkbloom)
 
@@ -76,7 +76,7 @@ On **Apple silicon Macs running macOS 27+**, **Work → Darkbloom** verifies `~/
 | **Local Access** | Strictly **`Local Mode only`** (`Local AI` offline chat) | Supplies opt-in Library folders, PDFs/OCR, Local Voice, Portable Profile, Memory (`USER.md`/`MEMORY.md`), Projects, and OS Calendar/Reminders/Contacts | **Zero** code path exists from Local Access to Cloud Chat, Pi Agent VM, or `CloakDoor` (even on `Local ($0)`). Pending attachments clear automatically when switching away |
 | **Spend Guardrails (`SpendLedger`)** | On-device host gate for all paid routes & `CloakDoor` apps | Enforces per-request, daily, and calendar-month USD ceilings across restarts; quarantines corrupted receipts to `.corrupt-*.json` and drops budget to `$0` (`503 spend_ledger_corrupted`) | Local caps track requests through Cloak only—external scripts hitting your API key directly are outside Cloak's meter |
 
-## Formal Verification Suite (`0.10.4`) & CLI Reference
+## Formal Verification Suite (`0.10.6`) & CLI Reference
 
 Open **Settings → Status & Proofs** (`⌘,`) or run `cloak verify` / `cloak crypto-status --json` to inspect live posture:
 
@@ -86,7 +86,7 @@ Open **Settings → Status & Proofs** (`⌘,`) or run `cloak verify` / `cloak cr
   - **`6` Z3 SMT Checks:** Verifying guest microVM firewall, containment, and policy non-bypass properties.
 - **Bundled `cloak` CLI (`--json` on every subcommand):**
   - macOS path: `/Applications/Cloak.app/Contents/MacOS/cloak` (`sudo ln -sf /Applications/Cloak.app/Contents/MacOS/cloak /usr/local/bin/cloak`). Linux packages install `/usr/bin/cloak`; Windows ships `cloak.exe`.
-  - Commands: `cloak status`, `cloak start`, `cloak pause`, `cloak resume`, `cloak stop`, `cloak verify`, `cloak doctor`, `cloak crypto-status`, `cloak verify-release --checksums <file> --signature <sig>`, `cloak taskmarket …`, and `cloak mcp-bridge`.
+  - Commands: `cloak status`, `cloak start`, `cloak pause`, `cloak resume`, `cloak stop`, `cloak verify`, `cloak doctor`, `cloak crypto-status`, `cloak verify-release --checksums <file> --signature <sig>`, `cloak siwa …` (native SIWA identity, pairing & grant-controlled typed signing), `cloak taskmarket …`, and `cloak mcp-bridge`.
 - **Immutable Release Verification (pinned to `{{cloak_tag}}`):** Download links pin exact release tags—never floating "latest" release URLs—with DMG, installed binary, Apple Developer ID `CDHash` (`367G3Z7G3J`), and **ML-DSA-65 (FIPS 204)** signatures published at [Release {{cloak_tag}}]({{cloak_release_url}}) and [SHA256SUMS.txt]({{cloak_sums_url}}).
 
 ## Hardware & Memory Tiers
@@ -112,7 +112,7 @@ Separate proprietary local documents (**Local Access**, offline only), untrusted
 
 ## Try combining with…
 
-- [Overview & How Everything Fits Together](/docs/cloak) — high-level map of all 5 Cloak pillars and what's new in `0.10.4`.
+- [Overview & How Everything Fits Together](/docs/cloak) — high-level map of all 5 Cloak pillars and what's new in `0.10.6`.
 - [Security Profiles, Tor & Sandboxing](/docs/cloak/settings/security) — deep dive into `Local only`, `Anon only`, `tor 0.4.9.16`, Hyper-V, and Linux `bwrap`/Landlock/KVM.
 - [Wallet Security, Encrypted Backups & Recovery](/docs/cloak/wallets) — protect `.cloakvault` keys, Arc (`5042`) bridges, and 30-day `zkAPI` deposits.
 
@@ -124,6 +124,6 @@ Separate proprietary local documents (**Local Access**, offline only), untrusted
 - **Release & artifact anchors:** `{{cloak_version}}`, `{{cloak_tag}}`, `{{cloak_dmg_filename}}`, `{{cloak_sums_url}}`, docs target `{{cloak_docs_release}}`. Zero floating "latest" release URLs.
 - **Formal totals (`formal/models` + `formal/lean`):** **`43` TLA+ models (`199` TLC configs)**, **Lean 4 `CloakPPv2` (`13` theorems, `0` `sorryAx`)**, **`6` Z3 SMT checks**.
 - **Required error/status codes:** `400 secret_blocked` (`0 bytes sent`), `403 security_profile_blocked`, `413 request_too_large` (`8 MiB`), `503 neural_pii_unavailable`, `503 spend_ledger_corrupted`, response header `X-Cloak-Privacy-Mode: degraded-regex-only`.
-- **4-state honesty posture:** Active core across macOS, Windows, and Linux in `0.10.4`; third-party external audit not yet completed; `Chutes` macOS/Linux only; `Darkbloom` macOS 27+ only; `Antseed` `coming_soon`; `RAILGUN` swaps/AI-execution quote-preview gated; `Zcash` testnet beta (`mainnet` gated); `USB HID` Gate 2 pending; `Kohaku`/`PQ-Frames`/`LeanPCS` dev-gated (`-DCLOAK_SHIELDED_WALLET_DEV`, `0` prod symbols).
+- **4-state honesty posture:** Active core across macOS, Windows, and Linux in `0.10.6`; third-party external audit not yet completed; `Chutes` macOS/Linux only; `Darkbloom` macOS 27+ only; `Antseed` `coming_soon`; `RAILGUN` swaps/AI-execution quote-preview gated; `Zcash` testnet beta (`mainnet` gated); `USB HID` Gate 2 pending; `Kohaku`/`PQ-Frames`/`LeanPCS` dev-gated (`-DCLOAK_SHIELDED_WALLET_DEV`, `0` prod symbols).
 
 </details>

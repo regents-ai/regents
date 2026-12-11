@@ -58,6 +58,6 @@ Benchmark open-model latency and accuracy on Engy prepaid credits alongside [Bou
 - **Allowed path prefixes & optional headers:** `/v1/models`, `/v1/chat/completions`; headers `x-engy-region`, `x-engy-zdr`, `x-engy-proof`.
 - **Capabilities:** `streaming: true`, `tools: true`, `structuredOutputs: true`, `vision: false`, `promptCaching: false`, `zdrParameter: true`, `regionFilter: true`, `proofParameter: true`, `upstreamCancellation: false` (`streamAbortBestEffort`).
 - **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "accountApiKey"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "servingHostOnly"`, `verificationStatus: "proofReceivedUnverified"`.
-- **Platform parity & 4-state status:** Active in `0.10.4` across macOS, Windows, and Linux.
+- **Platform parity & 4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
 
 </details>

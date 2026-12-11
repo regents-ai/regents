@@ -52,6 +52,6 @@ Top up $15 Base `USDC` from Privacy Pools, authorize a strictly bounded Permit2 
 - **Capabilities:** `streaming: false`, `tools: true`, `structuredOutputs: true`, `zdrParameter: true`, `cancellationSemantics: "nonCancellableOnceAccepted"`, `torSupport: "testedSupported"`, `requiredProfile: "privateCloud"`.
 - **Custody:** Isolated OS Keychain/DPAPI/Secret Service Base wallet (`surplus.base` + bounded Permit2 `upto`) or Surplus API key.
 - **Privacy matrix:** `executionLocation: "routedGatewayAndHost"`, `accountLinkage: "singleWallet"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "gatewayAndServingHost"`, `verificationStatus: "none"`, `paymentVisibility: "onchainWallet"`.
-- **4-state status:** Active in `0.10.4` across macOS, Windows, and Linux.
+- **4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
 
 </details>

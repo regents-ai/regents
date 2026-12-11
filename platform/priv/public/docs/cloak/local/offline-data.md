@@ -66,6 +66,6 @@ After completing 50 Rust/Elixir repair tasks on **$0 local models** in [Taskmark
 - **Archives & training exports:**
   - `.cloaklibrary` (`LibraryArchiveView.swift`): Password-encrypted personal knowledge backup (AI Profile, `USER.md`/`MEMORY.md`, Projects, snapshots). Never stores wallet private keys or API secrets.
   - Scrubbed JSONL (`LocalDataRecipeSheet.swift` / `cloak_core` data recipe builder): Supports `ChatML`, `ShareGPT`, `DPO`, `GRPO`, and Taskmarket `LoRA JSONL`; runs `PrivateDataMask` pre-export to filter credentials and PII, rather than guaranteeing mathematical non-inference—human review before external publication is recommended.
-- **4-state status:** All Offline Packs sliders, `.cloaklibrary` backup/restore, and scrubbed dataset exports are active in `0.10.4` across desktop platforms.
+- **4-state status:** All Offline Packs sliders, `.cloaklibrary` backup/restore, and scrubbed dataset exports are active in `0.10.6` across desktop platforms.
 
 </details>

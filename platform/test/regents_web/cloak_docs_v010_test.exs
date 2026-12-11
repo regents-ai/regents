@@ -82,8 +82,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
 
   @all_cloak_paths Enum.flat_map(@expected_groups, &elem(&1, 1))
 
-  describe "Cloak 0.10.4 IA, routing, and backwards compatibility" do
-    test "mirrors Cloak 0.10.4 app structure across 8 groups and 38 pages while preserving canonical routes" do
+  describe "Cloak 0.10.6 IA, routing, and backwards compatibility" do
+    test "mirrors Cloak 0.10.6 app structure across 8 groups and 38 pages while preserving canonical routes" do
       groups = Pages.groups_for("cloak")
 
       assert Enum.map(groups, fn g -> {g.name, Enum.map(g.pages, & &1.path)} end) ==
@@ -138,19 +138,19 @@ defmodule RegentsWeb.CloakDocsV010Test do
 
         assert md_conn.status == 200, "expected Markdown 200 for #{path}.md"
         assert get_resp_header(md_conn, "content-type") |> hd() =~ "text/markdown"
-        assert md_conn.resp_body =~ "Updated for the latest release 0.10.4"
+        assert md_conn.resp_body =~ "Updated for the latest release 0.10.6"
       end
     end
   end
 
   describe "Interactive <details> dropdown rendering, sanitization, and search/TOC exclusion" do
-    test "renders release 0.10.4 stamp and intact <details class=\"docs-agent-details\"> dropdown on every Cloak page" do
+    test "renders release 0.10.6 stamp and intact <details class=\"docs-agent-details\"> dropdown on every Cloak page" do
       for path <- @all_cloak_paths do
         read = DocsLive.read(path)
         html = Phoenix.HTML.safe_to_string(read.html)
 
-        assert html =~ "Updated for the latest release 0.10.4",
-               "missing rendered 0.10.4 release stamp on #{path}"
+        assert html =~ "Updated for the latest release 0.10.6",
+               "missing rendered 0.10.6 release stamp on #{path}"
 
         frag = Floki.parse_fragment!(html)
         assert [detail] = Floki.find(frag, "details.docs-agent-details")
@@ -195,7 +195,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
     end
   end
 
-  describe "Content integrity, 0.10.4 coverage, and internal link hygiene" do
+  describe "Content integrity, 0.10.6 coverage, and internal link hygiene" do
     test "covers all 10 Settings panes, Work platforms, Private protocols, and strict platform/honesty bounds" do
       settings_md = DocsLive.read("/docs/cloak/settings").markdown
 

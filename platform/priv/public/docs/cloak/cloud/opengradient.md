@@ -71,6 +71,6 @@ Route Claude Code or OpenCode tool calls through `http://127.0.0.1:8742` with Op
   - `opengradient_verified`: `doorRoute: "openGradientVerified"`, `protocol: "openGradientX402"`, `baseUrl: "https://ogevmdevnet.opengradient.ai"`, `authType: "wallet"` (Base `$OPG` Permit2 x402), `optionalHeaders: ["x-settlement-type", "payment-signature"]`, `modelDiscovery: "signedCatalogOverlay"`.
 - **Capabilities & limits:** `streaming: true`, `tools: true`, `structuredOutputs: true`, `vision: false`, `promptCaching: false`, `upstreamCancellation: false`, `cancellationSemantics: "nonCancellableOnceAccepted"`, `requiredProfile: "privateCloud"`, `torSupport: "optInExperimental"`.
 - **Privacy matrix & formal model:** `executionLocation: "routedGatewayAndHost"`, `plaintextAccess: "gatewayAndServingHost"`, `verificationStatus: "signatureVerified"` (local `RSA-PSS-SHA256` verification + X.509 DER pin check + PCR inspector). Formal model: `OpenGradientOhttpAndX402.tla` (`7` configs).
-- **Platform parity & 4-state status:** Active in `0.10.4` on macOS, Windows, and Linux.
+- **Platform parity & 4-state status:** Active in `0.10.6` on macOS, Windows, and Linux.
 
 </details>

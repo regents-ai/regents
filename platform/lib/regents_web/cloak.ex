@@ -604,7 +604,7 @@ defmodule RegentsWeb.Cloak do
       tags: ["offline"]
     },
 
-    # Cloud AI (13 — matching Cloak v0.10.5 Cloud Providers gallery)
+    # Cloud AI (13 — matching Cloak v0.10.6 Cloud Providers gallery)
     %{
       id: "zkapi",
       name: "Anon Inference",
@@ -1018,25 +1018,25 @@ defmodule RegentsWeb.Cloak do
   # Releases and pinned atomically to one immutable release tag so the DMG URL,
   # SHA256SUMS.txt URL, release page URL, and displayed SHA-256 can never drift.
   @release_checksums %{
-    release: "0.10.5",
+    release: "0.10.6",
     channel: "Beta",
-    tag: "0.10.5-722",
-    dmg_filename: "Regents-Cloak-0.10.5-722.dmg",
-    dmg_size_mb: 94.6,
+    tag: "0.10.6-728",
+    dmg_filename: "Regents-Cloak-0.10.6-728.dmg",
+    dmg_size_mb: 94.7,
     dmg_size_label: "~95 MB",
     dmg_url:
-      "https://github.com/regents-ai/cloak/releases/download/0.10.5-722/Regents-Cloak-0.10.5-722.dmg",
-    dmg_sha256: "cc773f4b5f9d5e9d5dc3eb344de8a7895a8d6df188ec07714c18b40434c9f5f0",
+      "https://github.com/regents-ai/cloak/releases/download/0.10.6-728/Regents-Cloak-0.10.6-728.dmg",
+    dmg_sha256: "6f32e3f4fced49121c8a97cd050080f5f5c4445011339e78b9606f5c7b813c61",
     extra_hashes: [
       {"Installed app binary SHA-256 (Cloak.app/Contents/MacOS/RegentsCloak)",
-       "9ca8550bc6070455e52972eca8b994ac1df578e9c1c426e5f8dfed565eefe946"},
-      {"Apple Code Signature CDHash", "c6c53c6fc5cb09cfcd5fd6adf219cae06fa4bcd5"}
+       "e499693304447f7e56e9a98618e11d3cd4f916b6c3049a8118c35adeabcb7409"},
+      {"Apple Code Signature CDHash", "5b6817b2d7d4ed9757bf9dd8c64d1d0fec32ad21"}
     ],
     team_id: "367G3Z7G3J",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.10.5-722",
-    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.10.5-722/SHA256SUMS.txt",
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.10.6-728",
+    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.10.6-728/SHA256SUMS.txt",
     commands: [
-      {"Verify DMG SHA-256", "shasum -a 256 ~/Downloads/Regents-Cloak-0.10.5-722.dmg"},
+      {"Verify DMG SHA-256", "shasum -a 256 ~/Downloads/Regents-Cloak-0.10.6-728.dmg"},
       {"Verify app binary SHA-256",
        "shasum -a 256 \"/Applications/Cloak.app/Contents/MacOS/RegentsCloak\""},
       {"Verify Apple signature (Team 367G3Z7G3J)",

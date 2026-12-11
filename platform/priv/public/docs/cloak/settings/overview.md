@@ -1,6 +1,6 @@
 > **Updated for the latest release {{cloak_docs_release}}**
 
-In Cloak **0.10.4**, Settings (`⌘,` on macOS, `Ctrl+,` on Windows/Linux) uses a clean **Rex-style unified settings window** with **Search Settings**, back/forward navigation (`⌘[` / `⌘]`), and **ten focused General panes** plus quick jump links to Local Models, Cloud AI, Private Funds, and Connected Apps. You can customize everything from your App Icon style, Liquid Glass translucency, custom color themes, and global keyboard shortcuts to cryptographic hardware proofs, Cover Traffic, KV cache shredding, and redacted bug reports.
+In Cloak **0.10.6**, Settings (`⌘,` on macOS, `Ctrl+,` on Windows/Linux) uses a clean **Rex-style unified settings window** with **Search Settings**, back/forward navigation (`⌘[` / `⌘]`), and **ten focused General panes** plus quick jump links to Local Models, Cloud AI, Private Funds, and Connected Apps. You can customize everything from your App Icon style, Liquid Glass translucency, custom color themes, Tor controls, and global keyboard shortcuts to cryptographic hardware proofs, Cover Traffic, KV cache shredding, 1-click stale runtime-pack updates, wallet backup boundary health, and redacted bug reports.
 
 > **How Settings connects Cloak's five pillars:** **Settings** is the control deck for the whole app: **General** anchors your **Allowed connections Security Profile**, **Firewall** presets, **Connections** (`CloakDoor`), **Voice**, and live **Updates** (with the optional menu bar **Blue Update Dot**); **Remote Hosts** bridges **Local AI** across LAN/SSH workstations and mobile companions; **Status & Proofs** inspects **Private Cloud AI** TLS/TEE proofs, **Private Payments** expiry alerts, and formal verification models; and **Developer** surfaces live `CloakDoor` diagnostics (`127.0.0.1:8742`).
 
@@ -10,7 +10,9 @@ Open **Settings** (`⌘,` / `Ctrl+,`) to inspect every pane:
 
 ### 1. General
 Your primary workspace preferences and master guardrails:
-- **Updates (Inline Update Row + Blue Update Dot):** Displays live version/build status, lets you click **Check for Updates…** directly in-pane (Sparkle 2.8.1 EdDSA-signed on macOS; signed updater manifest on Windows/Linux), and drives the subtle **blue update indicator dot** inside the menu bar / tray when a newer verified build is ready (always suppressed in **`Local only`** Security Profile).
+- **Updates (Inline Update Row, Clean `Update Available vX.Y.Z` Badge & Single-Click `Update All`):** Displays live version/build status, lets you click **Check for Updates…** directly in-pane (Sparkle 2.8.1 EdDSA-signed on macOS; signed updater manifest on Windows/Linux), drives the clean `Update Available vX.Y.Z` row and blue indicator dot inside the menu bar / tray when a newer verified build is ready (always suppressed in **`Local only`** Security Profile), and surfaces a top-of-General **Runtime Pack Updates** banner with single-click **Update All** + clickable GitHub source URL whenever installed packs are `.stalePin`.
+- **Wallet Backup Boundaries (Zero Keychain Prompts):** Inspects the readiness of all 3 isolated backup domains at a glance — **Operating EVM Wallets** (`.cloakvault`), **Private Funds · EVM** (12-word phrase), and **Private Funds · Zcash** (24-word `.cloakzcash`) — using in-memory state with zero Keychain prompts.
+- **Tor Controls & Menu-Bar Onion Toggle:** Configure bundled Tor directly in **Settings → General** or toggle Tor instantly from the round onion button in the menu bar popover.
 - **App Icon (`macOS`):** Switch dynamically between **Dynamic**, **Classic**, **Stealth**, and **Obsidian** app icons right inside General.
 - **Visibility & Startup:** Toggle **Show in Dock**, **Show in Menu Bar**, and **Launch at login** independently.
 - **Device Label & Remote Control:** Name this machine cleanly (displayed in **Phone Handoff**, paired devices, and Remote Hosts) and toggle remote companion control permissions.
@@ -73,7 +75,7 @@ Submit clean, safe bug reports without leaking secrets:
 - **Integrated Bug Form + Screenshots:** Attach screenshots cleanly (up to `25 MB` total) alongside **Redacted Diagnostic Reports** stripped of API keys, wallet seeds, and prompt histories.
 - **Patchbay Agent Prompt (`agentPrompt`) Copy:** 1-click copy of structured issue prompts formatted for [Patchbay](https://regents.sh/patchbay/cloak) or coding-agent triage, plus direct links to `build@regents.sh`, `@regents_sh`, and `github.com/regents-ai/cloak`.
 
-> **Windows & Linux Note:** Cloak **0.10.4** uses the **exact same 10-pane Rex Settings architecture** across the Tauri desktop app on **Windows 10/11** and **Linux**, adapting only OS-native pieces (for example: Windows DPAPI / Linux Secret Service `oo7` status in `General`, Linux `systemd --user` expiry notification timers under `Notifications`, Windows/Linux binary verification in `Status & Proofs`, and macOS-only App Icon / Liquid Glass toggles omitted cleanly where OS frameworks differ).
+> **Windows & Linux Note:** Cloak **0.10.6** uses the **exact same 10-pane Rex Settings architecture** across the Tauri desktop app on **Windows 10/11** and **Linux**, adapting only OS-native pieces (for example: Windows DPAPI / Linux Secret Service `oo7` status in `General`, Linux `systemd --user` expiry notification timers under `Notifications`, Windows/Linux binary verification in `Status & Proofs`, and macOS-only App Icon / Liquid Glass toggles omitted cleanly where OS frameworks differ).
 
 ## Use Cases
 
@@ -99,6 +101,6 @@ Turn **`Save chat history` Off** in **General**, turn **`Persist encrypted KV ca
 
 - **Exact 10 `GeneralSubTab` panes (`SettingsView.swift`):** `General` (`.preferences`), `Remote Hosts` (`.remoteHosts`), `Interface` (`.interface`), `Themes` (`.themes`), `Shortcuts` (`.shortcuts`), `Notifications` (`.notifications`), `Status & Proofs` (`.status`), `Advanced` (`.advanced`), `Developer` (`.developer`), `Feedback` (`.feedback`). Plus sibling workspace panes: `Local Models` (`.llama`), `Cloud AI` (`.privateCloud`), `Private Funds` (`.anonFunds`), `Connected Apps` (`.connectedApps`).
 - **Key settings knobs:** `defaultDoorPort = 8742` (`8743` in `Cloak Dev`, `1024...65535`), `defaultFreeMemory = 2 min`, Rewriter idle unload `15 min`, Cover Traffic 58-URL pool + `cover-log.jsonl` (`0o600`), `AppIconStyle` (`dynamic`/`classic`/`stealth`/`obsidian`, macOS), `persistEncryptedKVCache` + `Shred Now`, `Updates` inline row + menu bar blue dot (suppressed under `Local only`), max feedback attachments `25 MB`.
-- **4-state status:** Active in `0.10.4` across macOS, Windows, and Linux (macOS-specific UI toggles like `App Icon` and `Liquid Glass` scoped natively to macOS).
+- **4-state status:** Active in `0.10.6` across macOS, Windows, and Linux (macOS-specific UI toggles like `App Icon` and `Liquid Glass` scoped natively to macOS).
 
 </details>

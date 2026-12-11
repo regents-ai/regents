@@ -23,7 +23,7 @@ Every connected app has independent **Rules…** controls so you never need to d
 
 ## Context MCP, Hermes 1.0, Remote MCP Bridge & Yukon
 
-In release **0.10.4**, CloakDoor goes beyond plain LLM proxying with built-in Model Context Protocol (MCP) and benchmark orchestration:
+In release **0.10.6**, CloakDoor goes beyond plain LLM proxying with built-in Model Context Protocol (MCP) and benchmark orchestration:
 
 - **Local Context MCP (`POST /v1/context/mcp`, 18 tools):** Exposes **5 opt-in workspace context tools** (`cloak_get_profile`, `cloak_search_library`, `cloak_get_memory`, `cloak_get_projects`, `cloak_write_draft`) strictly gated by owner permissions, alongside **13 `cloak_tm_*` Taskmarket tools** for scoped agent task execution and deliverable staging.
 - **Hermes 1.0 Integration (Phases 1 & 2) & Remote MCP Bridge:** Auto-syncs portable memory (`USER.md` / `MEMORY.md`), runs `$0` local context compaction, checks prompts with the **Cloud Migration Audit**, exports redacted bundles, shows a **Prompt cache preserved** badge where upstream caching applies, and mints expiring **`cloak-rmcp-…`** scoped leases for cloud agents over **Remote MCP Bridge** (strictly disabled in `Local only` or offline sessions).
@@ -65,6 +65,6 @@ Issue a time-limited **`cloak-rmcp-…`** Remote MCP lease scoped strictly to `c
 - **Auth & hashing:** Per-app bearer keys `cloak-<64 hex>` (`x-api-key` or `Authorization: Bearer`); stored SHA-256 hashed on disk.
 - **Tool detector (`14` tools):** `claudeCode`, `antigravity`, `opencode`, `goose`, `grokBuild` (Cursor compat), `codex`, `pi`, `primeAgent`, `fx`, `hermes`, `aider`, `cline`, `continue`, `zed`.
 - **Limits:** `8 MiB` body (`413 request_too_large`), `4,096` messages max, `8 MiB` rewritten transcript max, `256`-byte model ID cap, buffered SSE (`stream: true` waits for full atomic placeholder restore & `SpendLedger` accounting before streaming chunks).
-- **4-state status:** Active across macOS, Windows, and Linux in `0.10.4`.
+- **4-state status:** Active across macOS, Windows, and Linux in `0.10.6`.
 
 </details>

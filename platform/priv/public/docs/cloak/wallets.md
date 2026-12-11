@@ -2,7 +2,7 @@
 
 > **Beta software (`{{cloak_version}}`, tag `{{cloak_tag}}`):** Regents Cloak (`{{cloak_docs_release}}`) is public beta software and has **not** completed an independent third-party security audit. Treat Cloak's built-in wallets as **small working balances only** (for example, `$5–$50`), not cold storage.
 
-Regents Cloak creates **zero Regents wallet custody** and **zero iCloud or cloud keychain sync**. Every crypto payment and private-wallet rail generates its key material strictly inside your computer's native sealed hardware/OS store (**macOS Data Protection Keychain**, **Windows DPAPI**, or **Linux Freedesktop Secret Service** via `oo7`)—and Cloak `0.10.4` introduces offline EVM wallet creation/import, hardened Argon2id / AES-GCM `.cloakvault` encrypted backups, Tempo `T14` retired-root-key cleanup, and strictly isolated Zcash vaulting.
+Regents Cloak creates **zero Regents wallet custody** and **zero iCloud or cloud keychain sync**. Every crypto payment and private-wallet rail generates its key material strictly inside your computer's native sealed hardware/OS store (**macOS Data Protection Keychain**, **Windows DPAPI**, or **Linux Freedesktop Secret Service** via `oo7`)—and Cloak `0.10.6` pairs offline EVM wallet creation/import, hardened `.cloakvault` & `.cloakzcash` encrypted backups, Tempo `T14` retired-root-key cleanup, and strictly isolated Zcash vaulting with macOS `LAContext` Touch ID signing (`OwnerAuth`), `memset_s` recovery zeroization, OS-keyring `SecretStore` keys, and a zero-Keychain-prompt 3-boundary **Wallet Backup Boundaries** card in **Settings → General**.
 
 > **How Wallet Security connects Cloak's five pillars:** Every balance across **Private Cloud AI** (Venice, Boundless, Surplus, OpenGradient `$OPG`, zkAPI), **Private Funds** (Privacy Pools v2, RAILGUN, `ERC-5564`, ZEC), and **Work** (Taskmarket sealed vault wallet) shares one rule: keys never cross into prompts, telemetry, or external agent tool arguments, and every remote RPC/bridge path respects **Security Settings** (`Local only` blocks wallet network calls immediately).
 
@@ -25,7 +25,7 @@ Cloak intentionally separates wallets by role so an AI provider, public task bou
 ## 2. Offline EVM Creation/Import, `.cloakvault` Backups & Cross-Rail Bridges
 
 Open **Cloud AI → Wallets** or **Private → Backups**:
-- **Offline EVM Wallet Creation & Import (`0.10.4`):** Generate a brand-new EVM keypair or import an existing hex key / mnemonic completely offline—even before opening a single network connection—so you can audit your address and save a backup before sending `$1`.
+- **Offline EVM Wallet Creation & Import (`0.10.6`):** Generate a brand-new EVM keypair or import an existing hex key / mnemonic completely offline—even before opening a single network connection—so you can audit your address and save a backup before sending `$1`.
 - **Portable Encrypted `.cloakvault` Backups:** Export your non-zkAPI EVM custody keys into a password-protected `.cloakvault` archive (`0o600` owner-only permissions, strong passphrase KDF — `Argon2id` / `600k PBKDF2-HMAC-SHA512` + authenticated encryption + secure memory zeroing). Store the `.cloakvault` file and passphrase offline in a trusted password manager—never paste keys into any chat or terminal prompt!
 - **Cross-Rail Bridge (`Relay.link` + Circle `CCTP V2`):** Bridge smoothly across all **12 directed pairs** of **Arc Mainnet `USDC`** (`chainID: 5042`, native `USDC` gas), **Base `USDC`** (gasless EIP-3009 — `$0` Base ETH needed), **Tempo `USDC.e`**, and **Ethereum `ETH`** (for zkAPI over Tor) with zero arbitrary calldata signing and crash-safe recovery journals (`ArcBridgeJournal`).
 
@@ -53,7 +53,7 @@ Funding **Anon Inference (`zkAPI`)** is a **two-step** flow:
 - **At Day 30 (`ExpiryGuard`):** Untouched deposits **expire at the Open Anonymity protocol layer**, allowing the operator to claim remaining untouched ETH.
 - **Cloak's Safeguards & Honest Limit:** `ExpiryGuard` fires OS notifications at **Days 20, 25, 28, and 29 (24h warning)** with 1-click **Enable Alerts** / **Test Alert** controls inside **Status & Proofs** (and Linux `systemd --user` expiry timers!), plus optional **Auto-withdraw 3 days before expiry**. However, alerts and auto-withdraw **only execute while your computer is awake and Cloak is running**—if a laptop sits shut down in a drawer past Day 30, auto-withdraw cannot trigger!
 
-> **Windows & Linux Note:** Cloak **0.10.4** stores isolated keys in **Windows DPAPI** (Windows) and **Freedesktop Secret Service (`oo7` / GNOME Keyring / KWallet)** + **`systemd --user` zkAPI expiry timers** on Linux, sharing identical `.cloakvault` format compatibility, Arc (`5042`) / CCTP bridging, and `wallet.seal` isolation across platforms.
+> **Windows & Linux Note:** Cloak **0.10.6** stores isolated keys in **Windows DPAPI** (Windows) and **Freedesktop Secret Service (`oo7` / GNOME Keyring / KWallet)** + **`systemd --user` zkAPI expiry timers** on Linux, sharing identical `.cloakvault` format compatibility, Arc (`5042`) / CCTP bridging, and `wallet.seal` isolation across platforms.
 
 ## Use Cases
 

@@ -59,6 +59,6 @@ Analyze proprietary files on-device with [Local Models](/docs/cloak/local/models
 - **Allowed path prefixes:** `/api/v1/models`, `/api/v1/chat/completions`; `optionalHeaders: ["x-prime-team-id"]`.
 - **Capabilities:** `streaming: true`, `tools: true`, `structuredOutputs: true`, `vision: false`, `promptCaching: true`, `zdrParameter: false`, `regionFilter: false`, `proofParameter: false`, `upstreamCancellation: false` (`streamAbortBestEffort`).
 - **Privacy matrix:** `executionLocation: "routedGatewayAndHost"`, `accountLinkage: "accountApiKey"`, `retentionPolicy: "providerStandard"` (Prime Hosted vs Prime Gateway; non-TEE), `plaintextAccess: "gatewayAndServingHost"`, `verificationStatus: "none"`.
-- **Platform parity & 4-state status:** Active in `0.10.4` across macOS, Windows, and Linux.
+- **Platform parity & 4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
 
 </details>

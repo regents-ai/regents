@@ -1,6 +1,6 @@
 > **Updated for the latest release {{cloak_docs_release}}**
 
-Every privacy feature inside Cloak is only as trustworthy as the master switchboard enforcing what is allowed to touch the network—and the sandbox isolating what runs inside it. In Cloak `0.10.4`, **Security Profiles**, **Offline Session locks**, the bundled **Tor `0.4.9.16` engine + Cover Traffic**, and per-OS **Sealed Sandboxing** govern Chat, Connected Apps (`CloakDoor`), Wallets, Private Funds, and Work simultaneously.
+Every privacy feature inside Cloak is only as trustworthy as the master switchboard enforcing what is allowed to touch the network—and the sandbox isolating what runs inside it. In Cloak `0.10.6`, **Security Profiles**, **Offline Session locks**, fail-closed **sidecar SHA-256/Authenticode integrity** (`sidecar_integrity.rs`), **per-session 256-bit authenticated & zeroized custody IPC** (`CLOAK_SENDER_AUTH_TOKEN` + peer UID checks + macOS `OwnerAuth` Touch ID signing), the bundled **Tor `0.4.9.16` engine + Cover Traffic**, and per-OS **Sealed Sandboxing** govern Chat, Connected Apps (`CloakDoor`), Wallets, Private Funds, and Work simultaneously.
 
 > **How Security Settings connects Cloak's five pillars:** The left-rail **Security Profile** pill (mirroring **Settings → General → Allowed connections**) is enforced live inside `Supervisor` and `cloak-door`. Flipping to **`Local only`** stops cloud Chat, shuts off cloud `CloakDoor` routes (`HTTP 403 security_profile_blocked`), cancels Remote MCP leases, halts background update checks, blocks wallet RPCs, and confines Darkbloom strictly to `Local Only` loopback serving—without restarting the app.
 
@@ -23,7 +23,7 @@ Switch profiles anytime from the clickable labeled **left-rail Security Pill** (
 
 - **Owner-Only Unix SOCKS5 (`IsolateSOCKSAuth`):** Cloak runs its bundled `tor 0.4.9.16` binary listening strictly on an owner-only local socket (`IsolateSOCKSAuth` + remote DNS resolution). Different conversations, Private Funds tx relays, and attestation verifiers (such as NEAR + Intel Trust Authority) get isolated circuits so traffic doesn't trivially share exit streams.
 - **Instant Live Cover Traffic (Zero Restarts):** Toggling **Cover Traffic** (`Settings → Advanced`) takes effect immediately without rebooting Tor or the Linux VM. When active, it sends ~3 innocuous random public HTTPS fetches per minute from a curated **58-URL pool**, each on its own rotated Tor circuit, appending timestamped records to an owner-only (`0o600`), Time-Machine/Spotlight-excluded log (**`cover-log.jsonl`**) with **Clear Last Hour** and **Clear All** controls.
-- **Manual `Start Tor` / `Stop Tor` Controls (`0.10.4`):** Start and stop Tor cleanly right inside the left bar, menu bar popover, or provider settings—with real-time bootstrap feedback (`Local ($0)`, direct `NEAR TEE`, and direct non-Tor cloud providers keep working cleanly even when Tor is stopped!).
+- **Manual `Start Tor` / `Stop Tor` Controls (`Settings → General` + Menu-Bar Onion Toggle):** Start and stop Tor cleanly right inside **Settings → General**, the round onion quick-toggle in the menu bar popover, or provider settings—with real-time bootstrap feedback (`Local ($0)`, direct `NEAR TEE`, and direct non-Tor cloud providers keep working cleanly even when Tor is stopped!).
 
 ## 4. Per-OS Sealed Sandboxing & Process Isolation
 
@@ -65,6 +65,6 @@ Enable the built-in `Pi` coding box inside **Chat** when evaluating untrusted sn
 - **Tor & cover traffic:** Bundled `tor 0.4.9.16` listening strictly on owner-only Unix SOCKS5 (`IsolateSOCKSAuth`, remote DNS). Live Cover Traffic = `~3 req/min` from 58-URL pool, logged (`0o600`, no Time Machine/Spotlight) to `cover-log.jsonl`; instant ON/OFF without VM/Tor restart.
 - **macOS VM & workers:** `Virtualization.framework` NIC-less `arm64` Linux microVM (`2048 MiB` boot -> `512 MiB` balloon idle floor, `vsock:9050` egress, `1 GiB` LUKS2 `pay/disk.img`, `Pi v1.3.0` on `vsock:8030`); `RewriterKit` IPC (`cloak-worker-vmlx`, `cloak-worker-nano`, `cloak-rewriter-llama`).
 - **Windows / Linux isolation:** Windows Hyper-V `amd64` VM + Job Objects + DPAPI; Linux `bubblewrap` + Landlock LSM + Firecracker/KVM microVM track + Secret Service `oo7`.
-- **4-state status:** Active in `0.10.4` across macOS, Windows, and Linux.
+- **4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
 
 </details>

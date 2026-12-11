@@ -1,6 +1,6 @@
 > **Updated for the latest release {{cloak_docs_release}}**
 
-In Cloak **0.10.4**, Secret Tripwire has been unified and renamed **Private Data Mask**—paired with a **3-Layer Two-Way Disclosure Firewall** and fail-closed **Spend Guardrails (`SpendLedger`)** across Cloud Chat, Connected Apps (`CloakDoor`), Guest Agent microVMs, and Taskmarket deliverables.
+In Cloak **0.10.6**, Secret Tripwire has been unified and renamed **Private Data Mask**—paired with a **3-Layer Two-Way Disclosure Firewall** and fail-closed **Spend Guardrails (`SpendLedger`)** across Cloud Chat, Connected Apps (`CloakDoor`), Guest Agent microVMs, and Taskmarket deliverables.
 
 > **How Privacy Firewall connects Cloak's five pillars:** Every layer runs **strictly on your local computer** before a prompt or file ever reaches **Private Cloud AI** or **Work (Taskmarket)**, automatically follows your **Security Settings** (`Local only` skips remote dispatch completely), governs every **CloakDoor** request on `127.0.0.1:8742`, protects on-device secrets from touching **Local Access**, and pairs with **Spend Guardrails** + **Shielded Grant Ledger** so neither data nor funds leave unchecked.
 
@@ -34,7 +34,7 @@ Privacy without budget protection lets a stuck agent loop burn your balance in m
 - **Corrupt-Ledger Quarantine (`503 spend_ledger_corrupted`):** If `spend-receipts.json` is unreadable or tampered with, Cloak refuses to invent a fresh allowance—it quarantines the corrupted file to an owner-only `.corrupt-*.json` backup, drops remaining budget to `$0`, blocks paid routes (`HTTP 503 spend_ledger_corrupted`), and requires explicit **Reveal Backup** / **Reset Ledger & Resume** confirmation.
 - **Taskmarket Margin Guard & Shielded Grant Ledger:** Automatically tracks real API token cost vs bounty payout in Work and enforces host-derived grant locks (`ShieldedGrantLedger.tla`) so agent requests cannot silently exceed approved grants.
 
-> **Windows & Linux Note:** Cloak `0.10.4` shares the exact same Rust 3-layer firewall (`cloak-core`), `NewmeanPII` detector, **Firewall Test Sheet**, and fail-closed `SpendLedger` logic across **macOS, Windows, and Linux**. Note that `Neural PII` CPU SIMD paths run cleanly on x64 and ARM64 across all three desktop OSes.
+> **Windows & Linux Note:** Cloak `0.10.6` shares the exact same Rust 3-layer firewall (`cloak-core`), `NewmeanPII` detector, **Firewall Test Sheet**, and fail-closed `SpendLedger` logic across **macOS, Windows, and Linux**. Note that `Neural PII` CPU SIMD paths run cleanly on x64 and ARM64 across all three desktop OSes.
 
 ## Use Cases
 
@@ -63,6 +63,6 @@ Before reviewing an untrusted file submitted on Taskmarket, Cloak's inbound fire
   2. Reversible Rewrite + Rehydration alias placeholders (`paths`, `emails`, `EVM addresses`, `ENS`, non-loopback `IPs`, `Private Words`), restored strictly in assistant prose—never `tool_calls` arguments or blocked secrets.
   3. On-device `NewmeanPII` NER (`12.1 MB`, SHA-256 verified, fail-closed `503 neural_pii_unavailable`; opt-in **Degraded (regex-only)** sets response header `X-Cloak-Privacy-Mode: degraded-regex-only`; bypassed on `Local ($0)`).
 - **Ledger & Grant invariants (`SpendLedger`, `ShieldedGrantLedger.tla`):** Corrupt ledger quarantine → `$0` allowance (`503 spend_ledger_corrupted`); host-derived `GuardrailInput`; non-eviction of `Reserved`/`OutcomeUnknown`.
-- **4-state status:** Active in `0.10.4` across macOS, Windows, and Linux.
+- **4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
 
 </details>

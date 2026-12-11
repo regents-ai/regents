@@ -2,7 +2,7 @@
 
 **[Chutes](https://chutes.ai)** (`llm.chutes.ai`, Bittensor **Subnet 64 / SN64**) provides serverless decentralized GPU inference over an OpenAI-compatible API, paired with **attested `ML-KEM-768` post-quantum End-to-End Encryption (E2EE)** on supported confidential instances. Inside Cloak, Chutes connects straight to confidential miner enclaves with **zero silent downgrade to plaintext HTTPS**.
 
-> **Windows Availability Note:** In Cloak `0.10.4`, **Chutes (`chutes`) is supported on macOS and Linux only (`supportedPlatforms.windows = false`)**. Windows users should choose [NEAR AI](/docs/cloak/cloud/near-ai), [Orbio Incognito](/docs/cloak/cloud/orbio), or [Venice](/docs/cloak/cloud/venice) for confidential cloud inference.
+> **Windows Availability Note:** In Cloak `0.10.6`, **Chutes (`chutes`) is supported on macOS and Linux only (`supportedPlatforms.windows = false`)**. Windows users should choose [NEAR AI](/docs/cloak/cloud/near-ai), [Orbio Incognito](/docs/cloak/cloud/orbio), or [Venice](/docs/cloak/cloud/venice) for confidential cloud inference.
 
 > **How Chutes connects Cloak's five pillars:** Chutes operates inside **Private Cloud AI** alongside **CloakDoor (`127.0.0.1:8742`)** and [Chat](/docs/cloak/chat), sealing prompts pre-send via [Private Data Mask](/docs/cloak/firewall) and applying optional **Tor** routing (`settings.chutesTor`) governed by **Security Settings** (`All modes` required; disconnected instantly in `Local only`).
 
@@ -63,6 +63,6 @@ Keep threads for **Chutes E2EE**, [NEAR AI TEE](/docs/cloak/cloud/near-ai), and 
 - **Allowed path prefixes:** `/v1/models`, `/v1/chat/completions`, `/v1/e2ee/instances`, `/v1/e2ee/nonce`, `/v1/e2ee/attestation`, `/v1/e2ee/chat/completions` (`x-chutes-instance-id`, `x-chutes-nonce`).
 - **Capabilities:** `streaming: true`, `tools: true`, `structuredOutputs: true`, `vision: false`, `promptCaching: false`, `proofParameter: true`, `upstreamCancellation: false` (`streamAbortBestEffort`).
 - **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "accountApiKey"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "enclaveAfterAttestedE2ee"`, `verificationStatus: "hardwareAttestedVerified"`. Explicit disclosure: standard non-E2EE HTTPS endpoints are not client-encrypted; gateway observes billing/routing metadata and request timing/size.
-- **Platform parity & 4-state status:** Active in `0.10.4` on **macOS and Linux only** (`supportedPlatforms.windows: false`).
+- **Platform parity & 4-state status:** Active in `0.10.6` on **macOS and Linux only** (`supportedPlatforms.windows: false`).
 
 </details>

@@ -1,8 +1,8 @@
 > **Updated for the latest release {{cloak_docs_release}}**
 
-**[RAILGUN](https://docs.railgun.org)** is a smart-contract zero-knowledge privacy system on Ethereum and EVM chains that lets users hold and transact ERC-20 tokens inside private **`0zk` balances** without revealing sender addresses, recipients, token types, or amounts on public block explorers. Inside Cloak **0.10.4**, RAILGUN sits beside Privacy Pools v2 and `ERC-5564` Stealth inside the **Private** workspace—with honest clear labeling of what is active today vs quote-preview gated.
+**[RAILGUN](https://docs.railgun.org)** is a smart-contract zero-knowledge privacy system on Ethereum and EVM chains that lets users hold and transact ERC-20 tokens inside private **`0zk` balances** without revealing sender addresses, recipients, token types, or amounts on public block explorers. Inside Cloak **0.10.6**, RAILGUN sits beside Privacy Pools v2 and `ERC-5564` Stealth inside the **Private** workspace—with honest clear labeling of what is active today vs quote-preview gated.
 
-> **Honest `0.10.4` Availability:** Cloak implements RAILGUN `0zk` address/UTXO architecture, isolated balance scanning, viewing-key separation, Private Proofs of Innocence tracking, and Anti-Footgun Guardrails in its shared Rust/Swift wallet stack. Direct mainnet shielded swaps and autonomous AI-payment execution over RAILGUN remain **quote-preview gated** in `0.10.4` while atomic RelayAdapt/broadcaster execution rails are finalized—for live end-to-end shielded Cloud AI funding on Base & Ethereum today, use [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2).
+> **Honest `0.10.6` Availability:** Cloak implements RAILGUN `0zk` address/UTXO architecture, isolated balance scanning, viewing-key separation, Private Proofs of Innocence tracking, and Anti-Footgun Guardrails in its shared Rust/Swift wallet stack. Direct mainnet shielded swaps and autonomous AI-payment execution over RAILGUN remain **quote-preview gated** in `0.10.6` while atomic RelayAdapt/broadcaster execution rails are finalized—for live end-to-end shielded Cloud AI funding on Base & Ethereum today, use [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2).
 
 > **How RAILGUN connects Cloak's five pillars:** Within Cloak's **Private** sphere, RAILGUN leverages the exact same device-only key custody ([Wallets & Recovery](/docs/cloak/wallets)), **Tor `IsolateSOCKSAuth`** RPC isolation governed by **Security Settings**, and cross-persona **Privacy Audit** checks designed to prevent public Work earnings ([Darkbloom](/docs/cloak/work/darkbloom) / [Taskmarket](/docs/cloak/work/taskmarket)) or **Private Cloud AI** top-ups from correlating on-chain.
 
@@ -50,7 +50,7 @@ Test `0zk` address formats, quote previews, and anti-footgun denomination checks
 
 ## Try combining with…
 
-- [Privacy Pools v2 Explained](/docs/cloak/private/privacy-pools-v2) — live-capable ZK pools on Base & Ethereum (`0.10.4`) for funding AI wallets cleanly right now.
+- [Privacy Pools v2 Explained](/docs/cloak/private/privacy-pools-v2) — live-capable ZK pools on Base & Ethereum (`0.10.6`) for funding AI wallets cleanly right now.
 - [Private Funds Overview & Anti-Footgun Guardrails](/docs/cloak/private) — inspect why denomination rounding and cross-persona separation matter across every ZK system.
 - [Kohaku, PQAI Devnets & Agent-Native Private Money](/docs/cloak/private/kohaku-pq-ethereum) — see how Ethereum's Kohaku wallet architecture unites RAILGUN and Privacy Pools behind one privacy layer.
 
@@ -61,6 +61,6 @@ Test `0zk` address formats, quote previews, and anti-footgun denomination checks
 
 - **Core primitives covered:** `0zk` stealth/UTXO address format, Groth16 zk-SNARK note commitments, Spending Key vs block-scoped Viewing Key, Private Proofs of Innocence (`PPOI`) zero-knowledge exclusion proofs after standby vetting, decentralized Broadcasters encrypting gas compensation inside the ZK proof.
 - **Cloak isolation:** `wallet/engine` routes RPC/relayer traffic via Tor (`IsolateSOCKSAuth`, `pool_max_idle_per_host(0)`), stores secrets inside Data Protection Keychain / DPAPI / Secret Service, exports via password-encrypted `.cloakvault`.
-- **4-state status (`0.10.4`):** Architecture, `0zk`/viewing primitives, `ERC-5564` stealth, and quote previews implemented; mainnet shielded swaps and automated AI-payment RelayAdapt execution remain **quote-preview gated**. Use `privacy-pools-v2` for live shielded Base/Ethereum flows in `0.10.4`.
+- **4-state status (`0.10.6`):** Architecture, `0zk`/viewing primitives, `ERC-5564` stealth, and quote previews implemented; mainnet shielded swaps and automated AI-payment RelayAdapt execution remain **quote-preview gated**. Use `privacy-pools-v2` for live shielded Base/Ethereum flows in `0.10.6`.
 
 </details>

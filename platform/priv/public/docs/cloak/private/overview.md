@@ -14,15 +14,15 @@ Traditional wallets and AI accounts leak metadata in opposite directions:
 
 Cloak's **Private** sphere closes that loop cleanly—giving you shielded custody, strict identity separation, Tor-isolated RPC brokers, and guided anti-footgun guardrails in one place.
 
-## What Lives in the Private Workspace (`0.10.4` Status)
+## What Lives in the Private Workspace (`0.10.6` Status)
 
-| Subsystem | What it does | Honest `0.10.4` availability |
+| Subsystem | What it does | Honest `0.10.6` availability |
 | --- | --- | --- |
-| **[Privacy Pools v2](/docs/cloak/private/privacy-pools-v2)** | Compliant ZK deposit/transfer/unshield across **Base**, **Ethereum**, and **Sepolia** (`ppUSDC`, `ppETH`, native `ETH`) via 0xbow's ASP sets & `ragequit` failsafe, with per-tx rotating Tor circuits, best-fit note selection, inbound note discovery, unified ETH recovery, and Lean 4 `CloakPPv2` verification (`13` theorems). | **Live-capable** behind Beta Terms acceptance + on-demand `91 MB` `anon_funds_ppv2` pack (`PROD_EXCLUSION_OK` keeps JS/Node/ZK out of main app). |
+| **[Privacy Pools v2](/docs/cloak/private/privacy-pools-v2)** | Compliant ZK deposit/transfer/unshield across **Base**, **Ethereum**, and **Sepolia** (`ppUSDC`, `ppETH`, native `ETH`) via 0xbow's ASP sets & `ragequit` failsafe, with inline `anon_funds_ppv2` pack installation inside Deposit/Withdraw/Transfer, per-tx rotating Tor circuits, best-fit note selection, inbound note discovery, unified ETH recovery, and Lean 4 `CloakPPv2` verification (`13` theorems). | **Live-capable** behind Beta Terms acceptance + on-demand `91 MB` `anon_funds_ppv2` pack (`PROD_EXCLUSION_OK` keeps JS/Node/ZK out of main app). |
 | **[RAILGUN](/docs/cloak/private/railgun)** | `0zk` shielded UTXO note privacy, Spending vs scoped Viewing Keys, Private Proofs of Innocence (`1h` standby + ZK exclusion proofs), and relayer/broadcaster design. | **Preview & Stealth active:** shielded balance/viewing architecture & `ERC-5564` stealth active; mainnet swaps and shielded AI execution remain **quote-preview gated** pending atomic RelayAdapt/broadcaster rails. |
-| **Offline EVM & `ERC-5564` Stealth** | Offline EVM wallet creation/import, stealth address announcements, Chainlink oracle sanity heartbeats (`1h` ETH/USD, `24h` USDC/USD), and `.cloakvault` backup/restore. | **Active** in `0.10.4` across desktop builds. |
+| **Offline EVM & `ERC-5564` Stealth** | Offline EVM wallet creation/import, stealth address announcements, Chainlink oracle sanity heartbeats (`1h` ETH/USD, `24h` USDC/USD), and `.cloakvault` backup/restore. | **Active** in `0.10.6` across desktop builds. |
 | **Cloud & Work Funding Hub** | Gasless **Tor `EIP-3009` Work → Private** bridge (from Taskmarket / Darkbloom Base `USDC` into Private Funds) and private withdrawal directly into fresh isolated **Venice**, **Surplus**, **OpenGradient (`$OPG`)**, **Taskmarket Requester**, or **zkAPI (`ETH`)** wallets. | **Active** on Base (`8453`), Ethereum (`1`), and Sepolia (`11155111`). |
-| **Zcash (`ZEC`) Isolated Vault** | Dedicated 24-word ZIP-32 mnemonic & SQLCipher shielded sync worker isolated cleanly (`ZcashWalletLifecycle.tla`). | **Testnet Beta:** active on testnet with strict **mainnet gated** until Phase 4 audit completes. |
+| **Zcash (`ZEC`) Isolated Vault** | Dedicated 24-word ZIP-32 mnemonic & SQLCipher shielded sync worker (`anon_funds_zcash` Apple-notarized on-demand pack) with inline pack installation over Tor, strict `.stalePin`/missing-pack creation guards, 1-click **Get Testnet ZEC** faucet on empty Testnet wallets, and isolated `.cloakzcash` recovery (`ZcashWalletLifecycle.tla`). | **Testnet Beta:** active on testnet with strict **mainnet gated** until Phase 4 audit completes. |
 | **USB Hardware Wallets** | macOS/Desktop HID derivation path integration for **Ledger** and **Trezor** signing. | **Implemented behind feature/hardware readiness:** code compiles (`ShieldedWalletHardwareHID.swift`); physical USB hardware regression suite awaits **Gate 2** sign-off. |
 | **[Kohaku & PQAI Devnets](/docs/cloak/private/kohaku-pq-ethereum)** | Ethereum Foundation **Kohaku** integration, stateless **`LeanSPHINCS`** Keccak signing, **`EIP-8141` Frame Tx (`0x06`)**, and **`LeanPCS` WHIR** experiments targeting Daisugi / PQAI devnets. | **Strictly dev-gated (`-DCLOAK_SHIELDED_WALLET_DEV`):** `0` symbols/artifacts in production `Cloak.app`, disabled fail-closed on Mainnet/Base/Sepolia. |
 
@@ -44,7 +44,7 @@ Zero-knowledge pools do not protect privacy if users make basic behavioral mista
 4. Deposit a clean rounded denomination (or bridge idle **Taskmarket / Darkbloom** Base `USDC` via the 2-step **gasless Tor Work → Private** flow: **Step 1 of 2: Public transfer** to staging → **Step 2 of 2: Shield into pool**, required for privacy—never stop after Step 1 assuming funds are already shielded).
 5. Respect Cloak's cooldown & crowd-size audit cues, then withdraw to a **fresh isolated ephemeral wallet** earmarked strictly for **Venice**, **Surplus**, **OpenGradient**, **Taskmarket Requester**, or **zkAPI**—never back to your original funding address.
 
-> **Windows & Linux Note:** Cloak **0.10.4** compiles the exact same Rust `wallet/engine`, `privacy_guardrails.rs`, Privacy Pools v2 worker, and `SM-1`–`SM-7` state-machine protections into the Tauri desktop app on **Windows 10/11** (`DPAPI` key storage) and **Linux** (`oo7` / Secret Service key storage). Only macOS-specific HID entitlement flows differ slightly around physical hardware dongle prompts.
+> **Windows & Linux Note:** Cloak **0.10.6** compiles the exact same Rust `wallet/engine`, `privacy_guardrails.rs`, Privacy Pools v2 worker, and `SM-1`–`SM-7` state-machine protections into the Tauri desktop app on **Windows 10/11** (`DPAPI` key storage) and **Linux** (`oo7` / Secret Service key storage). Only macOS-specific HID entitlement flows differ slightly around physical hardware dongle prompts.
 
 ## Use Cases
 
@@ -73,7 +73,7 @@ Isolate shielded balances from browser extension wallets completely while keepin
 - **Oracles & packs:** Chainlink heartbeats (`1h` ETH/USD, `24h` USDC/USD); on-demand `91 MB` `anon_funds_ppv2` pack (`@0xbow/privacy-pools-v2-sdk@1.1.0`, `PROD_EXCLUSION_OK`).
 - **Guardrails (`SM-1`–`SM-7`):** Input-bound risk acknowledgement, `allocated_unfunded` persistent key write before broadcast, cross-persona collision blocking, `24h` subset-sum alert, cooldown + `15+` deposit checks, per-tx Tor circuit rotation (`97643144`), bulk-only ASP query policy (`pp asp bulk-only`).
 - **4-state matrix:**
-  - *Live-capable in `0.10.4`:* Privacy Pools v2 (Base/Ethereum/Sepolia), Offline EVM wallet + `.cloakvault`, `ERC-5564` Stealth view, Work→Private gasless Tor bridge.
+  - *Live-capable in `0.10.6`:* Privacy Pools v2 (Base/Ethereum/Sepolia), Offline EVM wallet + `.cloakvault`, `ERC-5564` Stealth view, Work→Private gasless Tor bridge.
   - *Gated / Preview:* RAILGUN swaps/AI-execution (quote-preview gated), Zcash (`testnet` active, `mainnet` gated), USB Ledger/Trezor (physical Gate 2 regression pending), Kohaku/`PQ-Frames`/`LeanPCS` (`-DCLOAK_SHIELDED_WALLET_DEV`, `0` prod symbols).
 
 </details>

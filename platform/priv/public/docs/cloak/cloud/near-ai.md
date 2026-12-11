@@ -61,6 +61,6 @@ Turn on **Share traces** for clean exploratory threads, strip any sensitive frag
 - **Verifier implementation (`cloak-near`):** `dcap-qvl` (Intel TDX quote + pinned `app_compose` measurements in `reference/near-pins.json`), Intel Trust Authority (`PS384` JWT NVIDIA GPU attestation), `rustls` + `aws-lc-rs` TLS 1.3 (`X25519MLKEM768` preferred, opt-in `require_pq`), prompt/reply **E2EE v4** (`X25519` + `HKDF-SHA256` + `XChaCha20-Poly1305`), signed response checks (`nearRequireSignature`).
 - **Capabilities:** `streaming: false`, `tools: true`, `structuredOutputs: true`, `proofParameter: true`. (`privacy-filter`, `whisper`, `embedding`, `reranker`, `flux`, `tts`, `audio` utility models are excluded from Chat selection).
 - **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "accountApiKey"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "enclaveAfterAttestedE2ee"`, `verificationStatus: "hardwareAttestedVerified"`.
-- **4-state status:** Active and verified across macOS, Windows, and Linux in `0.10.4` under **All modes** (`requiredProfile: "privateCloud"`).
+- **4-state status:** Active and verified across macOS, Windows, and Linux in `0.10.6` under **All modes** (`requiredProfile: "privateCloud"`).
 
 </details>

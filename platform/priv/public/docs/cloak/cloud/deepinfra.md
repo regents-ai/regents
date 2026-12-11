@@ -56,6 +56,6 @@ Extract insights from private documents locally on [Local Models](/docs/cloak/lo
 - **Allowed path prefixes:** `/v1/openai/models`, `/v1/openai/chat/completions`; `optionalHeaders: []`.
 - **Capabilities:** `streaming: true`, `tools: true`, `structuredOutputs: true`, `vision: false`, `promptCaching: false`, `zdrParameter: false`, `regionFilter: false`, `proofParameter: false`, `upstreamCancellation: false` (`streamAbortBestEffort`).
 - **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "accountApiKey"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "servingHostOnly"`, `verificationStatus: "none"`.
-- **Platform parity & 4-state status:** Active in `0.10.4` across macOS, Windows, and Linux.
+- **Platform parity & 4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
 
 </details>

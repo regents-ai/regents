@@ -73,6 +73,6 @@ Connect initially with basic chat scopes only (`tools` and `infra` excluded), au
   - `orbio_gateway` (`doorRoute: "orbioGateway"`, `protocol: "openAiCompat"`, endpoints `/api/v1/models`, `/api/v1/chat/completions`, `/api/v1/messages`, `/api/v1/tools`, `/api/v1/infra/tools`). `streaming: true`, `tools: true`, `vision: true`, `promptCaching: true`.
 - **Auth & formal invariants (`OrbioOAuthAndPrivateText.tla`, `7` configs):** Public PKCE OAuth (`orbio_app_5lT7ZcfV-CrUUIpb8hw2-w`), serialized rotating refresh tokens (`RefreshUncertain` blocks blind replay), OAuth Bearer partitioned strictly from DCAP/GPU/enclave verification hosts, non-downgrade from `Incognito` → `Gateway`, verified receipt before plaintext release, zero post-dispatch retry, `PrivateCloud`-only profile lock.
 - **Privacy matrix:** `Incognito` = `executionLocation: "routedGatewayAndHost"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "enclaveAfterAttestedE2ee"`, `verificationStatus: "hardwareAttestedVerified"` (`keyCustodyAppraised: false`). `Gateway` = `retentionPolicy: "providerStandard"`, `plaintextAccess: "gatewayAndServingHost"`, `verificationStatus: "none"`.
-- **4-state status:** Active in `0.10.4` across macOS, Windows, and Linux.
+- **4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
 
 </details>

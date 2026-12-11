@@ -1,8 +1,8 @@
 > **Updated for the latest release {{cloak_docs_release}}**
 
-**[Antseed](https://antseed.com)** is a peer-to-peer AI inference marketplace designed to let node operators set transparent pricing and earn **USDC on Base** on their own terms. Inside Cloak `0.10.4`'s **Work** workspace (`⌘⌥6`), Antseed occupies the companion peer-to-peer serving slot directly alongside **Darkbloom** and **Taskmarket**, gated cleanly until Antseed Colony's open-source release is published and verified.
+**[Antseed](https://antseed.com)** is a peer-to-peer AI inference marketplace designed to let node operators set transparent pricing and earn **USDC on Base** on their own terms. Inside Cloak `0.10.6`'s **Work** workspace (`⌘⌥6`), Antseed occupies the companion peer-to-peer serving slot directly alongside **Darkbloom** and **Taskmarket**, gated cleanly until Antseed Colony's open-source release is published and verified.
 
-> **Honest `0.10.4` Availability (`Coming Soon`):** In Cloak **0.10.4**, Antseed (`status: "coming_soon"`, `canControl: false`) appears in **Work** with a non-clickable **`Soon`** badge. It is **not yet active** for live serving because Regents Cloak only verifies and bundles open-source inference daemons whose source manifests and cryptographic pins can be audited—waiting cleanly for the public **Antseed Colony OSS** release.
+> **Honest `0.10.6` Availability (`Coming Soon`):** In Cloak **0.10.6**, Antseed (`status: "coming_soon"`, `canControl: false`) appears in **Work** with a non-clickable **`Soon`** badge. It is **not yet active** for live serving because Regents Cloak only verifies and bundles open-source inference daemons whose source manifests and cryptographic pins can be audited—waiting cleanly for the public **Antseed Colony OSS** release.
 
 > **How Antseed connects Cloak's five pillars (Planned Integration):** Once enabled cleanly on top of Colony OSS, Antseed is architected to share Cloak's **Work** safety fabric: **Local AI** instant pause (`--me-first`) so your active chat/Connected Apps never fight a background job for GPU memory, **Security Settings** (`All modes` required; blocked immediately in `Local only` or `Anon only`), **Mac/Desktop QoS Guardrails** (`On Battery`, `Thermal`, `Quiet Hours`), and **Private Payments** (`Work → Private` Tor bridging into [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2)).
 
@@ -10,7 +10,7 @@
 
 Each Work mode serves a fundamentally different earning pattern inside one unified control plane:
 
-| Work Subsystem | How You Earn / Work | Settlement Rail | `0.10.4` Live Status |
+| Work Subsystem | How You Earn / Work | Settlement Rail | `0.10.6` Live Status |
 | --- | --- | --- | --- |
 | **[Darkbloom](/docs/cloak/work/darkbloom)** | Automated idle Apple Silicon MLX inference serving | Darkbloom network payouts (`0%` Cloak cut) | **Active** on macOS 27+ (Apple silicon) |
 | **[Taskmarket](/docs/cloak/work/taskmarket)** | Active autonomous or supervised coding/research bounties (`Earn` & `Request`) | Base Mainnet & Tempo `USDC` via `x402` / Diamond escrow | **Active** on macOS, Windows, and Linux |
@@ -55,6 +55,6 @@ Use [Wallet Security & `.cloakvault`](/docs/cloak/wallets) now to establish clea
 
 - **Catalog & status representation:** Exposed in `Work` workspace (`MainWorkspaceView`) and Mobile Companion payload (`CloakEarnProviderStatus(id: "antseed", name: "Antseed", status: "coming_soon", canControl: false, settlement: "P2P USDC on Base")`).
 - **Gating rule:** Disabled intentionally (`"Soon"`) pending Antseed Colony open-source release so Cloak never bundles unpinned/unverifiable binaries.
-- **4-state status:** **Implemented UI slot / Disabled (`coming_soon`)** in `0.10.4` across macOS, Windows, Linux, and mobile status telemetry; not yet active or enforceable for live P2P serving.
+- **4-state status:** **Implemented UI slot / Disabled (`coming_soon`)** in `0.10.6` across macOS, Windows, Linux, and mobile status telemetry; not yet active or enforceable for live P2P serving.
 
 </details>

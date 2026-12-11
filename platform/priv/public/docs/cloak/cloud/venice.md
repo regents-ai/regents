@@ -53,6 +53,6 @@ Run defensive vulnerability triage, fiction writing, or red-team brainstorming a
 - **Capabilities:** `streaming: true`, `tools: true`, `structuredOutputs: true`, `cancellationSemantics: "streamAbortBestEffort"`, `torSupport: "testedSupported"`, `requiredProfile: "privateCloud"`.
 - **Auth & custody:** Separate Base wallet (`sh.regents.cloak.venice-wallet`), `EIP-4361` SIWE auth, `EIP-3009` `x402` `$5+` minimum top-up, or Venice API key / `$DIEM`. Default hides third-party `Anonymous` tier unless `settings.veniceAllTiers == true` (**Settings → Advanced → Venice Anonymous**).
 - **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "singleWallet"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "servingHostOnly"`, `verificationStatus: "none"`, `paymentVisibility: "onchainWallet"`.
-- **4-state status:** Active in `0.10.4` across macOS, Windows, and Linux.
+- **4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
 
 </details>

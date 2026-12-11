@@ -59,6 +59,6 @@ Set a defense or medical repository's Project preferred route to **`Local ($0)`*
 - **Firewall integration (`cloak-core/src/privacy_shield.rs`, `CloakDoor`):** Active project `privateTerms` + any app-linked `project_id` terms merge into outbound **Private Data Mask** deterministic term masking. Placeholders rehydrate in human reply prose only, never inside `tool_calls` arguments.
 - **RAG scoping (`LocalFolderRAGIndex`):** While `activeProjectProfile != nil`, `LocalChat` and `LibraryAnswersView` read `activeProjectProfile.approvedFolders` instead of the global `localApprovedFolders` list. Local folders and `localNotes` are never injected into cloud modes or `CloakDoor`.
 - **Snapshots:** `KnowledgeSnapshotCoordinator.capture` snapshots state before and after create/edit/delete mutations.
-- **4-state status:** Active in `0.10.4` across macOS, Windows, and Linux.
+- **4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
 
 </details>

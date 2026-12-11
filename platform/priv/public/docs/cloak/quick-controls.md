@@ -101,6 +101,6 @@ In the middle of reading code or email, press `⌥Space` to open the Quick Bar, 
 - **Shortcuts (`RegentsCloakApp.swift`, `MainWorkspaceView.swift`, `windows/src/lib/shortcuts.ts`):**
   - macOS Navigation `CommandMenu`: `⌘⌥1`–`6` switches `CloakSphere` (`.chat`, `.local`, `.cloudAndCredits`, `.connectedApps`, `.privateFunds`, `.localWork`).
   - Windows/Linux `shortcutFor(e)` (`shortcuts.ts`) filters `e.getModifierState("AltGraph")`, `isEditableEventTarget(e.target)`, and non-`[1-6s]` printables on `Ctrl+Alt` so European AltGr characters remain unaffected.
-- **4-state status:** All shortcuts, Menu Bar popover, Quick Bar, and 2-ring Radial Command Wheel are live and active on macOS (`0.10.4`) and Windows/Linux Tauri desktop (with Wayland global-hotkey caveat documented above).
+- **4-state status:** All shortcuts, Menu Bar popover, Quick Bar, and 2-ring Radial Command Wheel are live and active on macOS (`0.10.6`) and Windows/Linux Tauri desktop (with Wayland global-hotkey caveat documented above).
 
 </details>

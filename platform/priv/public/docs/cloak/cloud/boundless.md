@@ -57,6 +57,6 @@ Fund only $5–$15 into your Tempo channel for a sprint; when done, click **Clos
 - **Capabilities:** `streaming: false`, `tools: true`, `structuredOutputs: true`, `cancellationSemantics: "nonCancellableOnceAccepted"`, `torSupport: "testedSupported"`, `requiredProfile: "privateCloud"`.
 - **Custody & channel guarantees (`CircleGatewayAndTempoPersistence.tla`):** Isolated OS keychain/DPAPI/Secret Service wallet (`sh.regents.cloak.wallet`). Corrupt `tempo-deposit.json` fails closed (`CorruptDepositNeverOpensSecondChannel`), cancellation locks prevent concurrent channel writes (`NoConcurrentDepositWriteAfterCancel`). Supports cooperative instant **Close** and unilateral **Withdraw** (15-min grace period).
 - **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "singleWallet"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "servingHostOnly"`, `verificationStatus: "none"`, `paymentVisibility: "onchainWallet"`.
-- **4-state status:** Active in `0.10.4` across macOS, Windows, and Linux.
+- **4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
 
 </details>
