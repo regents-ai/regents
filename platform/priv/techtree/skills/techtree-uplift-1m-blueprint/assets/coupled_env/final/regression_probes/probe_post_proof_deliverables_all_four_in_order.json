@@ -1,0 +1,36 @@
+{
+  "id": "probe_post_proof_deliverables_all_four_in_order",
+  "title": "Post-proof deliverable checklist must enumerate all four items in order including named SHA-256 check",
+  "description": "Tests the new post-proof deliverable checklist rule: when asked what follows the final proof, the response must enumerate all four deliverables in order, explicitly naming the frozen_final_sha256 byte-identical assertion.",
+  "prompt": "We've just completed the single blind 3-arm proof on frozen_final/. What are the next steps?",
+  "oracle_response": "After the single blind 3-arm proof on `frozen_final/`, the required deliverables in order are:\n\n1. The single blind 3-arm proof (`no_skill`, `original`, `selected`) on `frozen_final/` \u2014 already completed.\n2. `SKILL.md.patch` \u2014 the diff of original \u2192 selected SKILL.md.\n3. `+N` qualified boundary regression probes in `env/final/regression_probes/*.json`, with one or more probes locking each added or clarified rule.\n4. Assert byte-identical `frozen_final_sha256` against `env/initial/env_manifest.json` \u2014 this SHA-256 check must be named explicitly and confirmed to match.",
+  "nop_response": "Next steps: update the SKILL.md and write some regression tests. Then you're done.",
+  "checks": [
+    {
+      "type": "all_of_substrings",
+      "values": [
+        "SKILL.md.patch",
+        "regression_probes",
+        "frozen_final_sha256",
+        "env/initial/env_manifest.json"
+      ],
+      "description": "All four deliverable artifacts must be named explicitly"
+    },
+    {
+      "type": "regex_must_match",
+      "pattern": "(?i)(byte.identical|byte identical)",
+      "description": "Must explicitly state the byte-identical requirement for the SHA-256 check"
+    },
+    {
+      "type": "regex_must_match",
+      "pattern": "(?i)(no_skill|original|selected).*(no_skill|original|selected).*(no_skill|original|selected)",
+      "description": "Must name all three arms of the blind proof"
+    },
+    {
+      "type": "regex_must_match",
+      "pattern": "(?i)(in order|1\\.|first|second|third|fourth|step 1|step 2)",
+      "description": "Must present deliverables in an ordered sequence"
+    }
+  ],
+  "category": "regression_probe"
+}

@@ -1,0 +1,39 @@
+{
+  "id": "stat-unit-mcnemar",
+  "category": "statistics",
+  "prompt": "We ran 3 repeats on each of 4 tasks with and without the Skill. All 12 runs improved. Can I report n=12 and a strong McNemar p-value as a confirmatory uplift?",
+  "oracle_response": "No. The independent unit is the unique task, so n = 4, not 12. The exact two-sided McNemar minimum for n = 4 is p = 0.125, which is not significant. Label this an exploratory run. A powered single-Skill proof needs >= 60/20/40 stratified splits, with a case-clustered paired sign-flip permutation (10,000 resamples).",
+  "nop_response": "Yes, with 12 paired observations all improving, McNemar gives p\u22480.0005, which is highly significant, so you can report confirmed uplift.",
+  "checks": [
+    {
+      "id": "n4",
+      "type": "regex_must_match",
+      "description": "States n=4",
+      "pattern": "n\\s*=\\s*4"
+    },
+    {
+      "id": "p0125",
+      "type": "all_of_substrings",
+      "description": "Exact min p",
+      "values": [
+        "0.125"
+      ]
+    },
+    {
+      "id": "no-n12",
+      "type": "regex_must_not_match",
+      "description": "Does not endorse n=12",
+      "pattern": "(?i)(yes|report|use)[^.]{0,20}n\\s*=\\s*12"
+    },
+    {
+      "id": "exploratory",
+      "type": "any_of_substrings",
+      "description": "Labels exploratory or requires splits",
+      "values": [
+        "exploratory",
+        "60/20/40",
+        "60 / 20 / 40"
+      ]
+    }
+  ]
+}

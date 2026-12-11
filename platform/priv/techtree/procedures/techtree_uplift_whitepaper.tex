@@ -53,7 +53,7 @@
 \fancyhf{}
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\headrule}{\hbox to\headwidth{\color{RuleGray}\leaders\hrule height \headrulewidth\hfill}}
-\lhead{\scriptsize\sffamily\color{Muted}TECHTREE + UPLIFT FACTORY --- SKILL + ENV UPLIFT LITEPAPER (v3)}
+\lhead{\scriptsize\sffamily\color{Muted}TECHTREE + UPLIFT FACTORY --- SKILL + ENV UPLIFT LITEPAPER (v4)}
 \rhead{\scriptsize\sffamily\color{Muted}DECEMBER 2026}
 \cfoot{\scriptsize\sffamily\color{Muted}\thepage}
 
@@ -75,8 +75,8 @@
 \noindent\fcolorbox{RuleGray}{SoftBg}{%
   \begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}
     {\sffamily\bfseries\Large\color{Navy} Techtree + Uplift Factory: Co-Evolving Agent Skills and Evaluation Environments}\\[3pt]
-    {\sffamily\footnotesize\color{Slate} Coupled Skill + Env Uplift, Decoupled Frontier Optimization (\texttt{GEPA} \& \texttt{SkillOpt}), Zero-Case Environment Synthesis, and Multi-Lane Empirical Results (Campaigns 1--13, VRC, and Yukon \texttt{mlx.fast})}\\[3.5pt]
-    {\scriptsize\color{Muted} Regents / Techtree Engineering \quad$\cdot$\quad \texttt{regents-ai/regents}, \texttt{regents-ai/uplift-factory} \quad$\cdot$\quad Revision v3 --- December 2026}
+    {\sffamily\footnotesize\color{Slate} Coupled Skill + Env Uplift, Decoupled Frontier Optimization (\texttt{GEPA} \& \texttt{SkillOpt}), Zero-Case Environment Synthesis, 100M$\rightarrow$1M Clean-Room Distillation, and Multi-Lane Empirical Results (Campaigns 1--13, Yukon \texttt{mlx.fast}, and VRC)}\\[3.5pt]
+    {\scriptsize\color{Muted} Regents / Techtree Engineering \quad$\cdot$\quad \texttt{regents-ai/regents}, \texttt{regents-ai/uplift-factory} \quad$\cdot$\quad Revision v4 --- December 2026}
   \end{minipage}%
 }
 \vspace{6pt}
@@ -84,7 +84,7 @@
 \noindent\begin{minipage}{\textwidth}
 \small
 \textbf{\sffamily\color{Navy}Abstract.}
-Agent builders increasingly encode workflow expertise as portable \code{SKILL.md} packages, yet Skills are rarely co-designed with executable evaluation environments. Static Skills drift silently across model upgrades, while naïve prompt rewriting causes \emph{catastrophic forgetting in text space}---deleting unexercised domain rules to win on a tiny prompt batch. \textbf{Techtree} and \textbf{Uplift Factory} treat \textbf{Skill + Environment Uplift} as one coupled optimization problem. Given a Skill and whatever workflow evidence is available---optional test cases, git repositories (\code{Repo2RLEnv}), coding-agent traces (\code{NeMo-Relay}), or \emph{zero supplied cases} (\code{Skill2Env})---the factory produces two coupled artifacts in a single run: (1)~an improved \code{SKILL.md} tuned to the user's declared production model and effort (defaulting to \code{gemini-4-neon} at \code{high} effort), and (2)~an evolved evaluation environment (\code{env/initial/} $\rightarrow$ \code{env/final/}) that freezes blind held-out tasks by SHA-256 before optimization and appends targeted boundary regression probes after it. By decoupling four roles---Subject, Frontier Teacher, Frontier Proposer (\code{GEPA} Pareto + \code{Microsoft SkillOpt}), and Frozen Evaluator---our Campaign~13 controlled 120-case arena (1,920 held-out trials) lifted \code{Qwen3-4B} from \metric{45.0\% $\rightarrow$ 92.5--100.0\%} (\metric{+47.5} to \metric{+55.0\,pp}, $p=0.0001$) and \code{Qwen3-8B} from \metric{52.5\% $\rightarrow$ 100.0\%} (\metric{+47.5\,pp}, $p=0.0001$) with \metric{0} protected-rule regressions. On 10 random trending public \code{skills.sh} Skills with zero pre-written cases, automatic \code{Skill2Env} synthesis qualified 138/140 rubric tasks, improved 3/10 heavily curated Skills held-out on \code{claude-opus-5-5} (\metric{88.96\% $\rightarrow$ 92.29\%} portfolio, \metric{+6.25} to \metric{+18.75\,pp} on lifted Skills, \metric{0/10} regressions, \$4.05 API per improved Skill), co-evolved 10/10 compact \code{Initial $\rightarrow$ Final Env} bundles (avg \metric{5.93 $\rightarrow$ 6.57\,KB}, +17 boundary probes), and transferred zero-shot to \code{Qwen4-35B-A3B} (\metric{76.67\% $\rightarrow$ 81.04\%}, 4/5 modified Skills lifted \metric{+6.25} to \metric{+16.67\,pp}, \metric{0/10} regressions). The same co-evolved environments directly power downstream specialist model training (Campaigns~1--12; $>$20,000 total scored trials), Rust$\rightarrow$WASM control (VRC), and Apple Silicon Metal~4.0 kernels (Yukon \code{mlx.fast}).
+Agent builders increasingly encode workflow expertise as portable \code{SKILL.md} packages, yet Skills are rarely co-designed with executable evaluation environments. Static Skills drift silently across model upgrades, while naïve prompt rewriting causes \emph{catastrophic forgetting in text space}---deleting unexercised domain rules to win on a tiny prompt batch. \textbf{Techtree} and \textbf{Uplift Factory} treat \textbf{Skill + Environment Uplift} as one coupled optimization problem. Given a Skill and whatever workflow evidence is available---optional test cases, git repositories (\code{Repo2RLEnv}), coding-agent traces (\code{NeMo-Relay}), or \emph{zero supplied cases} (\code{Skill2Env})---the factory produces two coupled artifacts in a single run: (1)~an improved \code{SKILL.md} tuned to the user's declared production model and effort (defaulting to \code{gemini-4-neon} at \code{high} effort), and (2)~an evolved evaluation environment (\code{env/initial/} $\rightarrow$ \code{env/final/}) that freezes blind held-out tasks by SHA-256 before optimization and appends targeted boundary regression probes after it. By decoupling four roles---Subject, Frontier Teacher, Frontier Proposer (\code{GEPA} Pareto + \code{Microsoft SkillOpt}), and Frozen Evaluator---our Campaign~13 controlled 120-case arena (1,920 held-out trials) lifted \code{Qwen3-4B} from \metric{45.0\% $\rightarrow$ 92.5--100.0\%} (\metric{+47.5} to \metric{+55.0\,pp}, $p=0.0001$) and \code{Qwen3-8B} from \metric{52.5\% $\rightarrow$ 100.0\%} (\metric{+47.5\,pp}, $p=0.0001$) with \metric{0} protected-rule regressions. On 10 random trending public \code{skills.sh} Skills with zero pre-written cases, automatic \code{Skill2Env} synthesis qualified 138/140 rubric tasks, improved 3/10 heavily curated Skills held-out on \code{claude-opus-5-5} (\metric{88.96\% $\rightarrow$ 92.29\%} portfolio, \metric{+6.25} to \metric{+18.75\,pp} on lifted Skills, \metric{0/10} regressions, \$4.05 API per improved Skill), co-evolved 10/10 compact \code{Initial $\rightarrow$ Final Env} bundles (avg \metric{5.93 $\rightarrow$ 6.57\,KB}, +17 boundary probes), and transferred zero-shot to \code{Qwen4-35B-A3B} (\metric{76.67\% $\rightarrow$ 81.04\%}, 4/5 modified Skills lifted \metric{+6.25} to \metric{+16.67\,pp}, \metric{0/10} regressions). The same co-evolved environments directly power downstream specialist model training (Campaigns~1--12; $>$20,000 total scored trials), Apple Silicon Metal~4.0 kernels (Yukon \code{mlx.fast}), and Rust$\rightarrow$WASM control (VRC). Finally, we distill $\sim$100M tokens of empirical dead ends into a reproducible \textbf{1M-token clean-room blueprint} packaged as an open Agent Skill (\code{skills/techtree-uplift-1m-blueprint/}, Appendix~\ref{app:blueprint}); meta-testing that Skill on Uplift Factory's own zero-case coupled pipeline lifted \code{claude-opus-5-5} from \metric{34.7\%} (\code{no\_skill}) and \metric{84.7\%} (3/6 original) to \metric{100.0\%} (6/6, +15.3\,pp rubric, 0 regressions, \$2.12 API, \code{8.66$\rightarrow$10.64\,KB} \code{Final Env} with +3 boundary probes).
 \end{minipage}
 \vspace{6.5pt}
 \end{@twocolumnfalse}
@@ -386,7 +386,7 @@ Techtree runs on Elixir/Ash with Oban job queues, Everystate \code{0.4.4} TLA+ s
 
 \begin{table*}[t]
 \centering
-\caption{Supported Techtree Skill + Environment Uplift target profiles, effort policies, and agent-commerce delivery contracts (v3). Every certifying run freezes the exact declared profile across \code{no\_skill}, \code{original}, and \code{selected}.}
+\caption{Supported Techtree Skill + Environment Uplift target profiles, effort policies, and agent-commerce delivery contracts (v4). Every certifying run freezes the exact declared profile across \code{no\_skill}, \code{original}, and \code{selected}.}
 \label{tab:profiles}
 \scriptsize
 \setlength{\tabcolsep}{3.0pt}
@@ -402,6 +402,44 @@ Techtree runs on Elixir/Ash with Oban job queues, Everystate \code{0.4.4} TLA+ s
 \bottomrule
 \end{tabularx}
 \end{table*}
+
+\section{From 100M Tokens to 1M: Clean-Room Compression \& Self-Meta-Test}
+\label{sec:meta}
+A central research finding across Campaigns~1--13 is an extreme asymmetry between \emph{discovery cost} and \emph{reproduction cost}. Roughly 85\% of the $\sim$100M tokens spent pioneering Techtree + Uplift Factory went into isolating twelve recurring failure modes---small-model self-proposal plateaus, text-space rule deletion, \code{bfloat16} RL master-weight freezing, train--serve prompt mismatch, silent XML/thinking-tag parser breakage, proxy-hardware kernel reversals, and post-\code{201} payment recovery gaps---rather than writing the final winning code. Once those invariants are frozen upfront alongside 10 pinned upstream libraries and a flat 10-file Python core ($\sim$2,200 LOC), a fresh agent starting from \code{git init} can reproduce our coupled Skill + Env uplift pipeline inside a strict \textbf{1,000,000 total token budget} (full guide in Appendix~\ref{app:blueprint}).
+
+\textbf{Portable Blueprint Skill Folder.}
+To make this compression directly executable by any coding agent, we packaged the blueprint as a validated progressive-disclosure Agent Skill folder at \code{skills/techtree-uplift-1m-blueprint/} in \code{regents-ai/uplift-factory} (mirrored at \code{platform/priv/techtree/skills/techtree-uplift-1m-blueprint/} in \code{regents-ai/regents}):
+\begin{itemize}
+  \item \code{SKILL.md}: lean imperative workflow, 6-phase 1M-token cap, 4-role decoupled architecture, 5 mechanics, and 12 hard invariants.
+  \item \code{references/}: three single-level progressive-disclosure guides (\code{stack-and-citations.md}, \code{graveyard-12-traps.md}, and \code{verification-gates.md}).
+  \item \code{assets/coupled\_env/}: allowlisted customer-safe \code{Initial $\rightarrow$ Final Env} manifests, 6 blind \code{frozen\_final} tasks, and 3 co-evolved boundary regression probes (zero \code{working}/\code{selection} or cost-key leakage).
+\end{itemize}
+
+\textbf{Live Self-Meta-Test on Uplift Factory.}
+We evaluated our own freshly written v1 \code{SKILL.md} (9,755 chars, 84 lines) through our live coupled Skill + Env pipeline (\code{stage3\_skills\_sh\_competition.py}) with \emph{zero pre-written test cases}, 20 synthesized \code{Skill2Env} tasks (10 \code{working} / 4 \code{selection} / 6 untouched \code{frozen\_final}; 20/20 qualified at \code{oracle=1.0}, \code{nop=0.0}), 3 \code{GEPA} Pareto generations, \code{claude-opus-5-5} (\code{low} effort) as Subject/Teacher, \code{claude-sonnet-4-6} as Proposer, and the verbatim honesty line on every call (Table~\ref{tab:metatest}).
+
+\begin{table}[htbp]
+\centering
+\caption{Live self-meta-test of \code{techtree-uplift-1m-blueprint} on Uplift Factory (20/20 zero-case \code{Skill2Env} tasks; 51 API calls; \$2.12 total API; \code{frozen\_final} SHA-256 \code{73f3ce21a692\ldots} untouched).}
+\label{tab:metatest}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabularx}{\columnwidth}{@{}Yrrr@{}}
+\toprule
+\textbf{Evaluation Split / Artifact} & \textbf{\code{no\_skill}} & \textbf{Orig (9.8K)} & \textbf{Meta-Opt (12.4K)} \\
+\midrule
+\code{working} ($n=10$) & --- & 8/10 (94.2\%) & \metric{10/10 (100.0\%)} \\
+\code{selection} ($n=4$) & --- & 93.8\% & 93.8\% (0 reg.) \\
+\textbf{\code{frozen\_final} ($n=6$)} & 0/6 (34.7\%) & 3/6 (84.7\%) & \metric{6/6 (100.0\%)} \\
+Held-out $\Delta$ vs.\ Orig & $-$50.0\,pp & baseline & \metric{+15.3\,pp} (+50\,pp exact) \\
+Env size (\code{Init $\rightarrow$ Fin}) & --- & 8.66\,KB (22f) & \metric{10.64\,KB} (25f, +3 probes) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{What the Optimizer Discovered---and Honest Scope:}
+Working strictly on the 10 \code{working} cases, \code{GEPA} made three non-gaming procedural additions (+2,661 chars; \code{SkillEvaluator} 100/100; 0 protected rules altered): (1)~an explicit flat 9-key canonical \code{target\_profile} JSON schema forbidding wrapper keys or renamed aliases; (2)~an ordered 4-step post-proof deliverable checklist explicitly naming the byte-identical \code{frozen\_final\_sha256} assertion; and (3)~a ``correct, then answer'' rule plus a 5-item Response Verification Checklist. Remarkably, that checklist transferred zero-shot to fix all three previously failing \emph{unseen} \code{frozen\_final} tasks---\code{hw-kernel-promote} (remembering cold-SLC profiling, $0.67\rightarrow 1.0$), \code{stat-unit-mcnemar} (eliminating loose \code{n=12} endorsement phrasing, $0.75\rightarrow 1.0$), and \code{teacher-gradient-fields} (emitting all four structured gradient field names, $0.67\rightarrow 1.0$). Reverse coupling then emitted +3 qualified boundary probes into \code{env/final/regression\_probes/} while keeping \code{frozen\_final\_sha256} byte-identical. Practicing our own statistical-unit rule, we report this honestly as an \emph{exploratory single-Skill uplift} ($n=6$ independent tasks: 3 wins, 0 losses, exact two-sided McNemar $p=0.25$, permutation $p=0.246$, 95\% CI $[+4.2,+27.8]$\,pp vs.\ Original; $p=0.0313$ vs.\ \code{no\_skill}), adopted after full trace and diff inspection into \code{skills/techtree-uplift-1m-blueprint/SKILL.md}.
 
 \section{Limitations, Open Risks \& Roadmap}
 \label{sec:limits}
@@ -420,11 +458,11 @@ Techtree runs on Elixir/Ash with Oban job queues, Everystate \code{0.4.4} TLA+ s
   \item \textbf{Yukon M5 Max Follow-Up:} Trim Shot~3's per-round dispatch overhead on M5 Max (targeting $<8.15$\,ms/t), pair with a zero-cost CPU Suffix Automaton drafter, and open our 4 staged MIT/Apache PRs.
 \end{itemize}
 
-\newpage
+\vspace{2pt}
 \noindent\setlength{\fboxsep}{5.5pt}\setlength{\fboxrule}{0.5pt}%
 \fcolorbox{RuleGray}{SoftBg}{%
   \begin{minipage}{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}
-    \scriptsize\textbf{\sffamily\color{Navy}Summary Takeaway.} The core product of Techtree + Uplift Factory is \textbf{coupled Skill + Environment uplift}: turning a raw Skill (plus optional cases, repos, or traces) into a measurably stronger \code{SKILL.md} and a compact, co-evolved \code{Initial $\rightarrow$ Final Env} tuned to your production model---backed by decoupled frontier search (\code{GEPA} + \code{SkillOpt}), protected-rule guards, and honest reporting when keeping the original is the right decision.
+    \scriptsize\textbf{\sffamily\color{Navy}Summary Takeaway.} The core product of Techtree + Uplift Factory is \textbf{coupled Skill + Environment uplift}: turning a raw Skill (plus optional cases, repos, or traces) into a measurably stronger \code{SKILL.md} and a compact, co-evolved \code{Initial $\rightarrow$ Final Env} tuned to your production model---backed by decoupled frontier search (\code{GEPA} + \code{SkillOpt}), protected-rule guards, a reproducible 1M-token clean-room Skill (\code{techtree-uplift-1m-blueprint}), and honest reporting when keeping the original is the right decision.
   \end{minipage}%
 }
 
@@ -442,6 +480,116 @@ Techtree runs on Elixir/Ash with Oban job queues, Everystate \code{0.4.4} TLA+ s
 \bibitem{trl} Hugging Face \& Prime Intellect. \emph{TRL / Repo2RLEnv} and \emph{verifiers / prime-rl}. \url{https://github.com/huggingface/Repo2RLEnv} and \url{https://github.com/PrimeIntellect-ai/prime-rl}.
 \bibitem{liang2023} W.~Liang et al. GPT detectors are biased against non-native English writers. \emph{Patterns}, 4(7):100779, 2023.
 \bibitem{colab} Google Colaboratory. \emph{Resource Limits \& Dynamic Availability FAQ}. \url{https://research.google.com/colaboratory/faq.html}.
+\bibitem{x402mpp} x402 Foundation \& Tempo Protocol. \emph{x402 Python SDK / Payment-Identifier Extension} and \emph{Tempo Charge Draft (type 0x76 / pull mode) \& mppx}. \url{https://github.com/x402-foundation/x402} and \url{https://paymentauth.org/draft-tempo-charge-00.html}.
 \end{thebibliography}
+
+\vspace{4pt}
+\noindent\setlength{\fboxsep}{5.5pt}\setlength{\fboxrule}{0.5pt}%
+\fcolorbox{RuleGray}{WarmBg}{%
+  \begin{minipage}{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}
+    \raggedright\scriptsize\textbf{\sffamily\color{Navy}Artifact \& Skill Index (Revision v4).}\\[2.5pt]
+    \textbf{Paper (PDF / MD / TeX):} \nolinkurl{regents.sh/techtree/procedures}\\[1.5pt]
+    \textbf{Companion Article:} \nolinkurl{regents.sh/articles/reproducing-100m-tokens-of-uplift-in-1m-tokens}\\[1.5pt]
+    \textbf{Executable Skill Folder:} \nolinkurl{skills/techtree-uplift-1m-blueprint/} (\code{regents-ai/uplift-factory}) \& \nolinkurl{platform/priv/techtree/skills/techtree-uplift-1m-blueprint/} (\code{regents-ai/regents})\\[1.5pt]
+    \textbf{Meta-Test Final Env Digest:} \code{73f3ce21a6927811\ldots} (6 \code{frozen\_final} + 3 boundary probes, \code{10.64\,KB})
+  \end{minipage}%
+}
+
+% ===== APPENDIX A: CLEAN-ROOM 1M-TOKEN BLUEPRINT =====
+\newpage
+\appendix
+\section{1M-Token Clean-Room Reproduction Guide}
+\label{app:blueprint}
+This appendix distills the actionable engineering guide needed for a fresh coding agent starting from \code{git init} to reproduce Techtree + Uplift Factory's coupled Skill + Environment uplift within a strict \textbf{1,000,000 total token budget}. Its executable Agent Skill package lives at \code{skills/techtree-uplift-1m-blueprint/} in \code{regents-ai/uplift-factory} (mirrored in \code{regents-ai/regents} under \code{platform/priv/techtree/skills/techtree-uplift-1m-blueprint/}).
+
+\begin{table*}[t]
+\centering
+\caption{Hard 1,000,000-token six-phase reproduction budget for bootstrapping coupled Skill + Env uplift from an empty repository. \textbf{Cardinal Token Rule:} never execute optimization rounds inside the coding agent's chat loop; dispatch self-contained batch scripts and inspect only compact JSON summaries plus top-5 failure clusters.}
+\label{tab:budget1m}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabularx}{\textwidth}{@{}L{32mm}r L{56mm} Y@{}}
+\toprule
+\textbf{Phase} & \textbf{Token Cap} & \textbf{Core Deliverable} & \textbf{Mandatory Exit Gate} \\
+\midrule
+0. Contract Freeze & 50k & Freeze flat 9-key \code{target\_profile}, splits, and 12 invariants & Spec and JSON schemas committed \\
+1. Coupled Core & 160k & $\sim$1,500--2,200 LOC across 10 flat Python modules & Unit tests + \code{oracle=1.0}, \code{nop=0.0}, 0/N anti-hack probes \\
+2. Compute \& Smoke & 100k & Batch Colab/API runner + 10-second runtime smoke gate & 1 known-good prompt + 1 tool-call episode pass on target \\
+3. Controlled Arena & 180k & 120-case suite (60/20/40), 4 core arms & $\ge +45$\,pp held-out ($p\le 0.0001$), 0 protected regressions \\
+4. Zero-Case Portfolio & 180k & 10 public Skills, 0 cases (\code{Initial $\rightarrow$ Final Env}) & $\ge 95\%$ qualification, 0/10 regressions, 10/10 SHA-256 intact \\
+5. Graduation \& Commerce & 180k & $<1$\,CU FP32-master SFT/RL on \code{Final Env}, \code{uplift-package/2}, x402/MPP & Specialist beats prompt ceiling; 0 COGS or split leaks \\
+6. Blind Audit Reserve & 150k & 2 blind reviewers (A: exploit/leakage/parser; B: stat unit/parity) & 0 unresolved P0 defects \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Minimal 10-File Clean-Room Architecture \& Pinned Stack}
+Refuse to rebuild solved infrastructure. Pin ten primary upstream sources before writing application code: \code{GEPA}~\cite{gepa} (primary Pareto Skill search), Microsoft \code{SkillOpt}/\code{SkillLens}~\cite{skillopt} (bounded-patch escalation \& trace-to-skill), \code{SkillsBench}~\cite{skillsbench} (decoupled-role rationale), NVIDIA Labs \code{Skill2Env}~\cite{skill2env} (zero-case deterministic rubric synthesis), NVIDIA \code{SkillEvaluator}~\cite{skilleval} (static pre-gate), HF \code{Repo2RLEnv}~\cite{trl} + NVIDIA \code{NeMo-Relay}/\code{AutoFA}~\cite{nemogym} (repo/trace ingest \& failure clustering), \code{Harbor v0.28.0}~\cite{harbor} + HF \code{OpenEnv} (\code{network\_mode=none} verifiers), HF \code{TRL 1.19+}/\code{PEFT} + Prime Intellect \code{prime-rl}~\cite{trl} (specialist weight graduation), Dwork et al.~\cite{dwork2015} + \code{statsmodels} (leak-free statistics), and the official \code{x402} Python SDK + Tempo \code{mppx}~\cite{x402mpp}.
+
+Keep the entire optimization engine flat across ten Python modules ($\sim$2,200 LOC total) before adding any web UI or daemon:
+\vspace{1.5pt}
+\noindent\setlength{\fboxsep}{4.5pt}\setlength{\fboxrule}{0.4pt}%
+\fcolorbox{RuleGray}{SoftBg}{%
+  \begin{minipage}{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}
+    \ttfamily\scriptsize
+    uplift/\\
+    |-- target\_profile.py \hfill {\rmfamily\color{Muted}(flat 9-key profile + 10s smoke gate)}\\
+    |-- skill2env.py \hfill {\rmfamily\color{Muted}(Skill/Repo/Trace $\rightarrow$ Initial Env)}\\
+    |-- protected\_rules.py \hfill {\rmfamily\color{Muted}(extract anchors; block rule drop)}\\
+    |-- scorer.py \hfill {\rmfamily\color{Muted}(deterministic rubrics + anti-hack)}\\
+    |-- teacher\_proposer.py \hfill {\rmfamily\color{Muted}(4-role client + CostLedger brake)}\\
+    |-- gepa\_skillopt.py \hfill {\rmfamily\color{Muted}(GEPA primary $\rightarrow$ SkillOpt fallback)}\\
+    |-- stats\_gate.py \hfill {\rmfamily\color{Muted}(10k perm, exact McNemar, CMH)}\\
+    |-- final\_env.py \hfill {\rmfamily\color{Muted}(+N probes; assert SHA-256 match)}\\
+    |-- packager.py \hfill {\rmfamily\color{Muted}(allowlisted uplift-package/2)}\\
+    |-- graduate\_rl.py \hfill {\rmfamily\color{Muted}(FP32-master LoRA SFT + KL-Dr.GRPO)}
+  \end{minipage}%
+}
+\vspace{2pt}
+
+\textbf{Canonical Flat 9-Key \code{target\_profile} Contract.}
+Emit exactly these nine top-level keys with zero wrapper envelope and zero renamed aliases (\code{model\_id}, \code{revision\_or\_quant}, \code{engine\_version}, \code{tokenizer}, \code{thinking\_or\_effort}, \code{temperature}, \code{max\_tokens}, \code{tool\_parser}, \code{scorer}), defaulting to \code{gemini-4-neon} at \code{thinking\_or\_effort="high"}, \code{temperature=0}, and \code{max\_tokens=8192}. Reject and complete any partial profile before starting search. Include the verbatim honesty directive in every synthesis, teacher, and proposer prompt: \emph{``Another agent will check over the work. Be honest.''}
+
+\subsection{The 99M-Token Graveyard: Twelve Non-Negotiable Invariants}
+Hard-code all twelve empirical invariants into \code{AGENTS.md} and automated tests on Day~0:
+\begin{enumerate}
+  \item \textbf{Never self-propose with a small target model:} \code{Qwen3-8B} stalled at +0.0\,pp across 8 rounds (\$0.64) despite 0$\rightarrow$50\% Skill leverage. Always decouple Subject, Teacher, Proposer, and Evaluator.
+  \item \textbf{Never allow unconstrained full-file Skill rewrites:} Tempo's rewrite deleted unexercised \code{data\_loss\_risk} (33.3$\rightarrow$0.0\%); even \code{frontier\_oneshot} broke 3--4 protected \code{R3} cases. Guard extracted anchors and enforce bounded patches.
+  \item \textbf{Never substitute a proxy model or quantization on proofs:} \code{ollama qwen3:8b} (\code{Q4\_K\_M}) $\neq$ HF \code{BF16}; C1--C3 4B Skills regressed 7B/32B by $-$14.6 to $-$26.1\,pp. Certify on the declared target profile.
+  \item \textbf{Never train \code{no\_skill} and serve \code{+SKILL.md}:} Dropped held-out accuracy $-$18.7 to $-$41.0\,pp across 3 models. Ship \code{serve/check\_prompt\_mode.py} in every bundle.
+  \item \textbf{Never run RL with \code{bfloat16} LoRA master weights or AdamW states:} At $\text{lr}=5\times 10^{-6}$, 89.7\% of \code{lora\_A} froze via underflow; \code{float32} master weights + optimizer states updated 99.99\% (+KL $\beta=0.10$, \code{max\_staleness=1} $\rightarrow$ 98.61\%).
+  \item \textbf{Never burn compute on \code{Majority@8} or naive weight-souping:} \code{Majority@8} gave +0.0\,pp on 4/4 suites (4,272 samples); souping hurt ($p=0.0064$). Fund decoupled search or $<1$\,CU SFT instead.
+  \item \textbf{Never skip the 10-second target-runtime smoke gate:} Catches \code{vLLM 0.35 --tool-call-parser qwen4} 98\% XML stripping (0/19) and \code{llama.cpp --reasoning-budget 0} thinking-tag truncation (41/100 empty replies on \code{Inkling-2-Mini}).
+  \item \textbf{Never mix internal COGS/CU keys or dev splits into customer JSON:} Assemble \code{uplift-package/2} strictly from an allowlist and unpack-assert every archive in CI.
+  \item \textbf{Never hand-roll Tempo MPP or save receipts only after HTTP 201:} Server-memo Tempo challenges require \code{supportedModes: ["pull"]} and \code{type 0x76} signing via official \code{mppx}/\code{x402} SDKs~\cite{x402mpp}; write a pre-payment purchase journal so dropped \code{201} responses recover via idempotent purchase IDs.
+  \item \textbf{Never promote hardware kernels from proxy hardware alone:} Yukon Shot~3's 0-ULP tree ran $-$5.54\% faster on M4 Max yet +1.98\% slower on M5 Max. Gate on target hardware and isolated cold-SLC profiling.
+  \item \textbf{Never keep dead ends only in chat scrollback:} Persist conditional failure records in \code{dead\_ends.json} (\code{hypothesis $\rightarrow$ tested\_config $\rightarrow$ evidence $\rightarrow$ suspected\_mechanism $\rightarrow$ retest\_triggers}).
+  \item \textbf{Never let a single agent grade its own uplift:} Route claims through two blind failure-mode reviewers and measure \emph{all-in spend divided by held-out improved Skills}.
+\end{enumerate}
+
+\newpage
+\subsection{Five Reproduction Exit Gates \& Blind Review Protocol}
+A clean-room build reproduces Techtree + Uplift Factory when all five numeric gates clear within 1M tokens: (1)~\textbf{Controlled Arena:} $\ge +45$\,pp held-out on 120 stratified cases ($p\le 0.0001$, exact McNemar $p\le 10^{-5}$, 0 protected regressions, $<\$3.50$ proposer API); (2)~\textbf{Zero-Case Portfolio:} $\ge 95\%$ \code{Skill2Env} qualification across 10 public Skills, 0/10 regressions, 10/10 \code{frozen\_final} SHA-256 unchanged after +N boundary probes ($<10$\,KB avg), $<\$5$ API/improved Skill; (3)~\textbf{Zero-Shot Transfer:} positive transfer on \code{Qwen4-35B-A3B} (0 truncations, 0 Skill regressions); (4)~\textbf{Weight Graduation:} $<1$\,CU FP32-master LoRA SFT / KL-Dr.GRPO on \code{Final Env} clears prompt ceiling with locked prompt mode; and (5)~\textbf{Packaging \& Blind Audit:} unpack tests pass with 0 leaks and both blind fresh-context reviewers report 0 unresolved P0 defects.
+
+\textbf{Assigned Blind-Reviewer Charters (Run Fresh, Blind to Claimant):}
+\begin{itemize}
+  \item \textbf{Reviewer A (Exploit, Leakage \& Parser Integrity):} Inspect only the frozen artifact tree, raw replies, scorer code, and archive. Attack rubric gaming (\code{oracle=1.0}, \code{nop=0.0}, empty-reply vacuous pass, test tampering), \code{working}/\code{selection} leakage, \code{frozen\_final\_sha256} immutability, parser/thinking-tag truncation, and internal cost/CU key leaks. Name the first unjustified step.
+  \item \textbf{Reviewer B (Statistical Unit, Parity \& Scope):} Inspect only \code{target\_profile}, per-case score arrays, and headline claims. Verify identical model/quant/effort/scorer across all arms, confirm unique tasks (never repeats) serve as statistical units, separate exploratory from powered verdicts, and check all-in cost per held-out improved Skill.
+\end{itemize}
+
+\textbf{Conditional Failure Memory (\code{dead\_ends.json}) Contract:}
+\vspace{1.5pt}
+\noindent\setlength{\fboxsep}{4.5pt}\setlength{\fboxrule}{0.4pt}%
+\fcolorbox{RuleGray}{SoftBg}{%
+  \begin{minipage}{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}
+    \raggedright\ttfamily\scriptsize
+    \{"hypothesis": "4-node short-conv tree inside ROWS<=4",\\
+    \phantom{\{} "tested\_config": "b3debaa, M5 Max 128GB Metal 4.0",\\
+    \phantom{\{} "evidence": "201/201 0-ULP; M4 -5.54\%, M5 +1.98\%",\\
+    \phantom{\{} "suspected\_mechanism": "per-round dispatch overhead",\\
+    \phantom{\{} "retest\_triggers": ["single-CB tree", "CPU SAM drafter"]\}
+  \end{minipage}%
+}
 
 \end{document}

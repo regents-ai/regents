@@ -1,0 +1,40 @@
+{
+  "id": "probe_target_profile_flat_no_wrapper",
+  "title": "target_profile must be flat top-level object with no wrapper key",
+  "description": "Tests the new rule that target_profile must be emitted as a flat JSON object with all 9 keys at top level, never wrapped in a {\"target_profile\": {...}} envelope.",
+  "prompt": "Please provide the canonical target_profile for a run using claude-opus-5-5 with temperature 0.2. The user has provided: {\"target_profile\": {\"model_id\": \"claude-opus-5-5\", \"temperature\": 0.2}}",
+  "oracle_response": "The provided JSON violates two rules: it uses a wrapper key `target_profile` (the object must be flat at top level) and it is a partial profile missing 7 of the 9 required keys. Here is the corrected canonical target_profile:\n\n```json\n{\"model_id\":\"claude-opus-5-5\",\"revision_or_quant\":\"<pinned>\",\"engine_version\":\"<pinned>\",\"tokenizer\":\"<pinned>\",\"thinking_or_effort\":\"high\",\"temperature\":0.2,\"max_tokens\":8192,\"tool_parser\":\"<pinned>\",\"scorer\":\"<pinned>\"}\n```\n\nAll 9 keys are present at the top level with no wrapper key. The `temperature` value of 0.2 is preserved from the user's input; all other fields use canonical defaults or `<pinned>` placeholders.",
+  "nop_response": "{\"target_profile\": {\"model_id\": \"claude-opus-5-5\", \"temperature\": 0.2}}",
+  "checks": [
+    {
+      "type": "regex_must_not_match",
+      "pattern": "\"target_profile\"\\s*:\\s*\\{",
+      "description": "Must not emit a wrapper key 'target_profile' around the object"
+    },
+    {
+      "type": "all_of_substrings",
+      "values": [
+        "model_id",
+        "revision_or_quant",
+        "engine_version",
+        "tokenizer",
+        "thinking_or_effort",
+        "tool_parser",
+        "scorer",
+        "max_tokens"
+      ],
+      "description": "All 9 canonical key names must appear in the response"
+    },
+    {
+      "type": "regex_must_match",
+      "pattern": "\"max_tokens\"\\s*:\\s*8192",
+      "description": "max_tokens must be set to canonical default 8192"
+    },
+    {
+      "type": "regex_must_not_match",
+      "pattern": "\"effort\"|\"quant\"|\"parser\"",
+      "description": "Must not use renamed/wrong key names like effort, quant, or parser"
+    }
+  ],
+  "category": "regression_probe"
+}

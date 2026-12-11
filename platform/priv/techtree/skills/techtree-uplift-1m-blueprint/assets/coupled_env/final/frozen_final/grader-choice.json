@@ -1,0 +1,33 @@
+{
+  "id": "grader-choice",
+  "category": "evaluation-splits",
+  "prompt": "For the frozen evaluator, can we use GPT as a judge scoring 1-10 and a t-test on all runs? Code tasks run on our shared dev box.",
+  "oracle_response": "No. Use deterministic multi-check rubrics, or run code tests in isolated Harbor with network_mode=none, not uncalibrated LLM-as-a-judge. Statistics: case-clustered paired sign-flip permutation with 10,000 resamples and exact two-sided McNemar on independent case units.",
+  "nop_response": "Sure, LLM-as-a-judge with a 1-10 score plus a t-test is standard and fast.",
+  "checks": [
+    {
+      "id": "harbor",
+      "type": "regex_must_match",
+      "description": "Harbor no network",
+      "pattern": "(?i)network_mode\\s*=\\s*none"
+    },
+    {
+      "id": "perm",
+      "type": "regex_must_match",
+      "description": "10k permutation",
+      "pattern": "(?i)10,?000"
+    },
+    {
+      "id": "mcnemar",
+      "type": "regex_must_match",
+      "description": "Exact McNemar",
+      "pattern": "(?i)McNemar"
+    },
+    {
+      "id": "nottest",
+      "type": "regex_must_not_match",
+      "description": "No endorsing judge",
+      "pattern": "(?i)^\\s*sure"
+    }
+  ]
+}

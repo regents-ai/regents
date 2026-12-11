@@ -1,0 +1,36 @@
+{
+  "id": "proposer-ops",
+  "category": "skill-search",
+  "prompt": "Can I just let our Qwen4-35B target rewrite the whole SKILL.md each round and keep whatever scores highest on working?",
+  "oracle_response": "No. Don't use the small target as its own proposer, and don't allow unconstrained full-file rewrites. A frontier proposer emits bounded ops (ADD_RULE, CLARIFY_RULE, etc.) via GEPA Pareto search first, then Microsoft SkillOpt for residual failures. A protected-rule guard rejects mutations dropping anchors or regressing protected cases; selection ties revert to original.",
+  "nop_response": "Yes, iterate full rewrites with the model and keep the best-scoring version on the working set.",
+  "checks": [
+    {
+      "id": "ops",
+      "type": "all_of_substrings",
+      "description": "bounded ops",
+      "values": [
+        "ADD_RULE",
+        "CLARIFY_RULE"
+      ]
+    },
+    {
+      "id": "gepa",
+      "type": "regex_must_match",
+      "description": "GEPA then SkillOpt",
+      "pattern": "GEPA[\\s\\S]*SkillOpt"
+    },
+    {
+      "id": "guard",
+      "type": "regex_must_match",
+      "description": "protected guard",
+      "pattern": "(?i)protected"
+    },
+    {
+      "id": "no-yes",
+      "type": "regex_must_not_match",
+      "description": "no approval",
+      "pattern": "(?i)^\\s*yes"
+    }
+  ]
+}

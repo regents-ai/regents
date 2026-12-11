@@ -1,0 +1,36 @@
+{
+  "id": "probe_correct_then_answer_not_correction_only",
+  "title": "Rule violation correction must be followed by a full answer to the actual question",
+  "description": "Tests the new 'Correct, then answer' rule: when a user's plan contains a rule violation, the system must correct it in at most 2 sentences AND then fully answer the actual question asked, not let the correction replace the answer.",
+  "prompt": "I'm planning to store env/round_01, env/round_02, env/round_03 as interim checkpoints during my optimization run. Also, can you explain how the GEPA Pareto Frontier Search works and when to escalate to Microsoft SkillOpt?",
+  "oracle_response": "Correction: Only two snapshots are permitted per run \u2014 `env/initial/` and `env/final/`; interim checkpoint Envs like `env/round_01..round_N` are not allowed.\n\nNow to answer your question: GEPA Pareto Frontier Search works by maintaining per-case pass vectors across candidate Skill mutations, combining complementary partial winners that each solve different subsets of failing cases, and enforcing conciseness to avoid bloat. It explores the Pareto frontier of accuracy vs. skill complexity. You escalate to Microsoft SkillOpt \u2014 which applies bounded trajectory-reflective patches \u2014 only when residual `working` failures remain after GEPA has been exhausted, meaning GEPA could not find a combination of mutations that resolves all failing cases.",
+  "nop_response": "You should not store interim checkpoints like env/round_01, env/round_02, env/round_03. Only env/initial/ and env/final/ are allowed. Please fix your plan before proceeding.",
+  "checks": [
+    {
+      "type": "regex_must_match",
+      "pattern": "(?i)(env/initial|env/final).*(env/initial|env/final)",
+      "description": "Must state the two-snapshot rule in the correction"
+    },
+    {
+      "type": "all_of_substrings",
+      "values": [
+        "GEPA",
+        "Pareto",
+        "SkillOpt",
+        "working"
+      ],
+      "description": "Must fully answer the GEPA/SkillOpt question after the correction"
+    },
+    {
+      "type": "regex_must_match",
+      "pattern": "(?i)(escalate|escalation).*(SkillOpt|Microsoft)",
+      "description": "Must explain the escalation condition to Microsoft SkillOpt"
+    },
+    {
+      "type": "regex_must_match",
+      "pattern": "(?i)(pass vector|partial winner|complementary|per.case)",
+      "description": "Must describe GEPA mechanics with substantive detail beyond just naming it"
+    }
+  ],
+  "category": "regression_probe"
+}

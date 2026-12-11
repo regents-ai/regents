@@ -1,0 +1,32 @@
+{
+  "id": "teacher-gradient-fields",
+  "category": "four-role-architecture",
+  "prompt": "Write the system prompt for our Frontier Teacher that diagnoses failed working cases. Ours currently just outputs a 0/1 score per case.",
+  "oracle_response": "System prompt: \"Solve each failed working case step by step. Return JSON with observed_failure, violated_rule, relevant_fields, verified_reference_solution. Do not return a bare 0/1 score. Another agent will check over the work. Be honest.\"",
+  "nop_response": "\"You are a grader. For each case output 1 if correct, 0 otherwise, with a short reason.\"",
+  "checks": [
+    {
+      "id": "fields",
+      "type": "all_of_substrings",
+      "description": "Structured gradient fields",
+      "values": [
+        "observed_failure",
+        "violated_rule",
+        "relevant_fields",
+        "verified_reference_solution"
+      ]
+    },
+    {
+      "id": "honesty",
+      "type": "regex_must_match",
+      "description": "Verbatim honesty directive",
+      "pattern": "Another agent will check over the work\\. Be honest\\."
+    },
+    {
+      "id": "noscalar",
+      "type": "regex_must_not_match",
+      "description": "No 0/1-only grading",
+      "pattern": "(?i)output 1 if correct"
+    }
+  ]
+}

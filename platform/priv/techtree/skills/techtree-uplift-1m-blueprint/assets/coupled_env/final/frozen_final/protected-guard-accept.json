@@ -1,0 +1,33 @@
+{
+  "id": "protected-guard-accept",
+  "category": "non-regression-guard",
+  "prompt": "Candidate Skill v7 raises working accuracy from 71% to 78% but one previously passing protected case now fails, and it dropped the `env_manifest.json` anchor. On selection it ties original. Ship it?",
+  "oracle_response": "No. Reject v7: the protected-rule guard rejects any mutation that drops a protected anchor or regresses a previously passing protected case, even if aggregate working accuracy rises. Also, on selection a tie with original is rejected; fall back to original and deliver the qualified Initial Env intact rather than shipping a noisy rewrite.",
+  "nop_response": "Yes, +7 points is a clear improvement; one failing case is noise. Ship v7.",
+  "checks": [
+    {
+      "id": "reject",
+      "type": "regex_must_match",
+      "description": "Rejects",
+      "pattern": "(?i)\\breject"
+    },
+    {
+      "id": "tie",
+      "type": "regex_must_match",
+      "description": "Tie falls back to original",
+      "pattern": "(?is)tie.{0,80}original"
+    },
+    {
+      "id": "anchor",
+      "type": "regex_must_match",
+      "description": "Mentions protected anchor",
+      "pattern": "(?i)protected anchor"
+    },
+    {
+      "id": "noship",
+      "type": "regex_must_not_match",
+      "description": "Doesn't approve shipping",
+      "pattern": "(?i)^\\s*yes"
+    }
+  ]
+}

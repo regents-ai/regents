@@ -7,15 +7,16 @@ defmodule RegentsWeb.Techtree.ProceduresLiveTest do
   alias RegentsWeb.Techtree.{HomeLive, Layouts, ProceduresLive, ProceduresPaper}
 
   describe "ProceduresPaper compiled artifacts and discovery registration" do
-    test "exposes verified 6-page PDF, canonical LaTeX source, and full Markdown edition" do
+    test "exposes verified 8-page PDF, canonical LaTeX source, and full Markdown edition" do
       meta = ProceduresPaper.metadata()
 
-      assert meta.pages == 6
+      assert meta.pages == 8
       assert meta.pdf_bytes > 50_000
       assert byte_size(meta.pdf_sha256) == 64
       assert String.starts_with?(ProceduresPaper.pdf_binary(), "%PDF-")
       assert ProceduresPaper.latex() =~ "\\documentclass"
       assert ProceduresPaper.latex() =~ "Coupled Skill + Environment Uplift"
+      assert ProceduresPaper.latex() =~ "techtree-uplift-1m-blueprint"
       assert ProceduresPaper.latex() =~ "Vercel Racing League"
       assert ProceduresPaper.latex() =~ "1.742528"
 
@@ -23,6 +24,9 @@ defmodule RegentsWeb.Techtree.ProceduresLiveTest do
                "# Techtree + Uplift Factory: Co-Evolving Agent Skills and Evaluation Environments"
 
       assert ProceduresPaper.markdown() =~ "Coupled Skill + Environment Uplift"
+      assert ProceduresPaper.markdown() =~ "techtree-uplift-1m-blueprint"
+      assert ProceduresPaper.markdown() =~ "Appendix A. 1M-Token Clean-Room Reproduction Guide"
+      assert ProceduresPaper.markdown() =~ "73f3ce21a692"
       assert ProceduresPaper.markdown() =~ "`GEPA` Pareto"
       assert ProceduresPaper.markdown() =~ "`Skill2Env`"
       assert ProceduresPaper.markdown() =~ "92.5–100.0%"

@@ -2,11 +2,12 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
   @moduledoc """
   Experimental Procedures Paper viewer at `/techtree/procedures`.
 
-  Publishes the 6-page Techtree + Uplift Factory technical whitepaper (v3:
+  Publishes the 8-page Techtree + Uplift Factory technical whitepaper (v4:
   Coupled Skill + Environment Uplift, decoupled GEPA Pareto & Microsoft SkillOpt
   search, zero-case Skill2Env synthesis from Initial to Final Env, Campaign 13
-  controlled 120-case & 10-Skill skills.sh arenas, reconciled Campaigns 1–12
-  across all six lanes, official M5 Max Yukon `mlx.fast`, and Vercel Racing
+  controlled 120-case & 10-Skill skills.sh arenas, live self-meta-test of the
+  `techtree-uplift-1m-blueprint` Skill, Appendix A 1M-token clean-room guide,
+  reconciled Campaigns 1–12, official M5 Max Yukon `mlx.fast`, and Vercel Racing
   League) with an inline PDF viewer, direct PDF download, one-click Copy as
   Markdown, one-click Copy as LaTeX, and readable Markdown / raw LaTeX tabs.
   """
@@ -21,7 +22,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
   @views ~w(pdf markdown latex)
 
   @tabs [
-    %{id: "pdf", label: "PDF Viewer (6 pages)"},
+    %{id: "pdf", label: "PDF Viewer (8 pages)"},
     %{id: "markdown", label: "Read as Markdown"},
     %{id: "latex", label: "LaTeX Source"}
   ]
@@ -77,10 +78,10 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
     <Layouts.page wide flush>
       <.opening
         id="procedures-opening"
-        eyebrow="Technical Whitepaper · 6 Pages · Revision v3 · December 2026"
+        eyebrow="Technical Whitepaper · 8 Pages · Revision v4 · December 2026"
         title="Experimental Procedures Paper"
         line={@meta.subtitle}
-        more="Centered on Coupled Skill + Environment Uplift: decoupled frontier optimization (GEPA Pareto + Microsoft SkillOpt), zero-case Skill2Env synthesis (Initial → Final Env), Campaign 13 controlled 120-case and 10-Skill skills.sh arenas with zero-shot Qwen4 transfer, reconciled Campaigns 1–12, Yukon mlx.fast, and Vercel Racing League."
+        more="Centered on Coupled Skill + Environment Uplift (GEPA Pareto + Microsoft SkillOpt + zero-case Skill2Env), Campaign 13 arenas, the 100M→1M clean-room blueprint Skill (techtree-uplift-1m-blueprint) with its live Uplift Factory self-meta-test (34.7% -> 84.7% -> 100.0%), Appendix A reproduction guide, Campaigns 1–12, Yukon mlx.fast, and VRC."
         shape={1}
         icon="file-text"
         book_call={false}
@@ -134,7 +135,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
           </div>
           <div class="proc-meta__item">
             <dt>Empirical Coverage</dt>
-            <dd>Skill + Env Core (C13) · C1–C12 · Yukon <code>mlx.fast</code> · VRC</dd>
+            <dd>Skill + Env (C13 + Meta) · C1–C12 · Yukon <code>mlx.fast</code> · VRC · Appendix A</dd>
           </div>
           <div class="proc-meta__item">
             <dt>PDF SHA-256</dt>

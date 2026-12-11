@@ -1,0 +1,28 @@
+{
+  "schema": "techtree.skill-env.v1",
+  "snapshot": "initial",
+  "created_at": "2026-12-11T07:24:58.032751+00:00",
+  "skill_name": "techtree-uplift-1m-blueprint",
+  "skill_sha256": "643a89ae6fb4f3e0f75b896a6bfddb87f126d97db04f352d9444b7da4e740a39",
+  "qualified_cases": 20,
+  "rejected_cases": 0,
+  "splits": {
+    "working": 10,
+    "selection": 4,
+    "frozen_final": 6
+  },
+  "frozen_final_sha256": "73f3ce21a6927811ae4aa7cb5524be0592c051cab5b82f46b84a23e580ef24db",
+  "oracle_pass_rate": 1.0,
+  "nop_pass_rate": 0.0,
+  "repo_context_attached": false,
+  "ingested_trace_count": 0,
+  "skillevaluator_score": 100,
+  "skillevaluator_passed": true,
+  "size": {
+    "file_count": 22,
+    "raw_bytes": 27299,
+    "raw_kb": 26.66,
+    "compressed_bytes": 8872,
+    "compressed_kb": 8.66
+  }
+}

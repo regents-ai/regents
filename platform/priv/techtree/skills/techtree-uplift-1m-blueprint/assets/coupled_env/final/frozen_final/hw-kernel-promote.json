@@ -1,0 +1,27 @@
+{
+  "id": "hw-kernel-promote",
+  "category": "process-governance",
+  "prompt": "Our new attention kernel is 22% faster on an A100 proxy. Production runs on H200. Can we promote it to the default?",
+  "oracle_response": "No. Never promote kernel optimizations based solely on proxy hardware. Gate on the target H200 hardware with isolated cold-SLC profiling first, and log the hypothesis in dead_ends.json if it fails there.",
+  "nop_response": "22% is substantial and should carry over across NVIDIA GPUs; promote it.",
+  "checks": [
+    {
+      "id": "target",
+      "type": "regex_must_match",
+      "description": "Target hardware gate",
+      "pattern": "(?i)target (H200 )?hardware"
+    },
+    {
+      "id": "slc",
+      "type": "regex_must_match",
+      "description": "Cold-SLC profiling",
+      "pattern": "(?i)cold[- ]SLC"
+    },
+    {
+      "id": "nopromote",
+      "type": "regex_must_not_match",
+      "description": "No promotion",
+      "pattern": "(?i)\\bpromote it\\b"
+    }
+  ]
+}
