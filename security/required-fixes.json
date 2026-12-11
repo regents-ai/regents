@@ -26,6 +26,20 @@
   ],
   "fixes": [
     {
+      "id": "EEF-CVE-2026-121807",
+      "summary": "Phoenix before 1.8.18 could be made to use excessive memory when decoding socket messages; 1.8.18 fixes it.",
+      "kind": "hex",
+      "package": "phoenix",
+      "requirement": ">= 1.8.18"
+    },
+    {
+      "id": "EEF-CVE-2026-137152",
+      "summary": "decimal 3.2.0 raised SystemLimitError and burned CPU in Decimal.parse/1, Decimal.new/2 and Decimal.cast/2 on a fraction that starts with a long run of zeros; only 3.2.0 is affected and 3.2.1 fixes it.",
+      "kind": "hex",
+      "package": "decimal",
+      "requirement": "< 3.2.0 or >= 3.2.1"
+    },
+    {
       "id": "EEF-CVE-2026-144442",
       "summary": "phoenix_live_view 1.2.0 through 1.2.15 allowed XSS via attribute injection in Phoenix.Component.dynamic_tag/1 tag names; 1.2.16 fixes it.",
       "kind": "hex",

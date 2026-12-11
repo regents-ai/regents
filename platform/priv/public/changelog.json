@@ -5,6 +5,22 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "stricter-agent-signature-checks",
+          "date": "2026-12-11",
+          "version": "Agent sign-in",
+          "title": "Signature checks",
+          "summary": "Signed agent requests are checked more strictly, and the site moved to library versions with security fixes.",
+          "improvements": [],
+          "fixes": [
+            "A signed agent request is refused unless the key it names is the key that signed it.",
+            "A signed request that asks to stay valid for longer than the allowed window is refused.",
+            "A request that was already used cannot be sent again with an altered copy of its signature.",
+            "Signatures in a non-standard form are refused.",
+            "A smart wallet that is already on the chain is always asked directly whether a signature is its own, and each such check has a cap on the work it may use.",
+            "Three libraries the site runs on moved to versions with security fixes."
+          ]
+        },
+        {
           "id": "cloak-0-10-6-security-siwa-and-docs-sync",
           "date": "2026-12-11",
           "version": "Cloak 0.10.6 Beta (728) · Docs Sync",

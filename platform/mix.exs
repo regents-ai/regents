@@ -6,7 +6,7 @@ defmodule Regents.MixProject do
   # pinned to one published commit. To move a pin, change its ref and run
   # `mix deps.update <name>`.
   @elixir_utils "https://github.com/regents-ai/elixir-utils.git"
-  @elixir_utils_ref "a94ab90061b9ab4379af35e0509f2990b4f74943"
+  @elixir_utils_ref "a5afa2b96ac2535c6414cc37081f69264b3c9956"
   @design_system "https://github.com/regents-ai/design-system.git"
   @design_system_ref "9e50f9a51ed54f5402a1b3767dffb780bc160464"
 
@@ -124,7 +124,9 @@ defmodule Regents.MixProject do
       {:nimble_pool, "~> 1.1"},
       # Techtree's Wallet Bench results.zip streaming downloads.
       {:zstream, "~> 0.6.7"},
-      {:decimal, "== 3.2.0"},
+      # 3.1.1 has the EEF-CVE-2026-97853 advisory in Decimal.round/3 and 3.2.0 has
+      # EEF-CVE-2026-137152 in Decimal.parse/1.
+      {:decimal, "== 3.2.1"},
       {:req, "== 0.7.5"},
       {:vix, "~> 0.42.0"},
       {:bandit, "~> 1.14"},
