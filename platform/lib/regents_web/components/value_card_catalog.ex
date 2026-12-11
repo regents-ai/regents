@@ -485,7 +485,7 @@ defmodule RegentsWeb.Components.ValueCardCatalog do
        [:ck_rewriting, :ck_tor_circuits, :ck_cover_traffic, :ck_sandbox]}
 
   defp docs_spec("/docs/cloak/claude-code"),
-    do: {"CloakDoor & sandbox", "compact-two", [:ck_sandbox, :ck_rewriting]}
+    do: {"Cloak Incognito & sandbox", "compact-two", [:ck_sandbox, :ck_rewriting]}
 
   defp docs_spec("/docs/techtree"),
     do: {"From Skill to verified proof", "compact", [:tt_compare, :tt_climbs, :tt_publish]}

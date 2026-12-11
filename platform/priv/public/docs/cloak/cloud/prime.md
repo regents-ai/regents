@@ -2,7 +2,7 @@
 
 **[Prime Intellect](https://docs.primeintellect.ai)** (`api.pinference.ai/api/v1`) brings decentralized open-intelligence infrastructure—created by the team behind the **TOPLOC** verifiable-inference standard and Prime's open compute ecosystem—into Regents Cloak via **Prime Inference**, with transparent provenance distinction between **Prime Hosted** infrastructure and **Prime Gateway** upstream partners.
 
-> **How Prime Intellect connects Cloak's five pillars:** Prime Inference plugs directly into Cloak's **Private Cloud AI** selector, [Chat](/docs/cloak/chat), and [Connected Apps (`CloakDoor`)](/docs/cloak/apps), protected pre-send by [Private Data Mask](/docs/cloak/firewall) and **Local Spend Guardrails**, and gated by **Security Settings** (`All modes` required; disabled when locked to `Local only`).
+> **How Prime Intellect connects Cloak's five pillars:** Prime Inference plugs directly into Cloak's **Private Cloud AI** selector, [Chat](/docs/cloak/chat), and [Connected Apps (Cloak Incognito)](/docs/cloak/apps), protected pre-send by [Private Data Mask](/docs/cloak/firewall) and **Local Spend Guardrails**, and gated by **Security Settings** (`All modes` required; disabled when locked to `Local only`).
 
 ## Strengths & Key Features in Cloak
 
@@ -29,7 +29,7 @@ Cloak labels **Prime Inference** positively for open-intelligence compute while 
 2. Open **Cloud AI → Prime** and save your Prime Inference API key (plus `x-prime-team-id` if billing to a team).
 3. Test connectivity with the inline check to populate live models from `/api/v1/models`.
 4. Optionally enable **Tor routing** (after clicking **Start Tor**).
-5. Select **Prime Inference** in the **Chat** Cloud picker or assign it per tool in **Apps (`CloakDoor`) → Rules…**.
+5. Select **Prime Inference** in the **Chat** Cloud picker or assign it per tool in **Apps (Cloak Incognito) → Rules…**.
 
 > **Windows & Linux Note:** Prime Inference (`prime_inference`) runs identically on **macOS, Windows, and Linux**, storing API credentials inside Data Protection Keychain (macOS), DPAPI (Windows), or Freedesktop Secret Service (`oo7` on Linux).
 
@@ -46,7 +46,7 @@ Analyze proprietary files on-device with [Local Models](/docs/cloak/local/models
 
 ## Try combining with…
 
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — attach Prime Inference to `Prime Agent` or `OpenCode` with automatic health checks.
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — attach Prime Inference to `Prime Agent` or `OpenCode` with automatic health checks.
 - [Engy (SN53)](/docs/cloak/cloud/engy) — compare standard Prime Inference with TOPLOC cryptographic proof-tagged routing on Engy.
 - [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — test placeholder masking and per-request spend caps before running autonomous agent turns.
 

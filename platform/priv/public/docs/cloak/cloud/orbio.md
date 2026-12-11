@@ -2,7 +2,7 @@
 
 **[Orbio](https://www.orbio.so)** (`api.orbio.so/api/v1`) gives Cloak users an OAuth 2.1 unified AI workspace combining **attested End-to-End Encrypted inference (`Orbio Incognito`)** alongside a broad **737+ model cloud router (`Orbio Gateway`)**, **Hosted Tools** (including web search), and **Managed Infra**. Inside Cloak, Orbio runs behind an isolated OAuth PKCE client (`OrbioOAuthAndPrivateText.tla`) that **strictly forbids silent fallback** from attested Incognito E2EE onto standard Gateway servers.
 
-> **How Orbio connects Cloak's five pillars:** Orbio connects to Cloak using **public PKCE OAuth** (storing zero client secrets in the app) and integrates with [Chat](/docs/cloak/chat), [Connected Apps (`CloakDoor`)](/docs/cloak/apps), and [Private Data Mask](/docs/cloak/firewall). **Security Settings** (`All modes`) enforces strict isolation: disconnected when switched to `Local only`, optional **Tor** routing (`settings.orbioTor`) in **Cloud AI → Orbio**, and local hardware quote verification inside Cloak before Private Text payloads leave your machine.
+> **How Orbio connects Cloak's five pillars:** Orbio connects to Cloak using **public PKCE OAuth** (storing zero client secrets in the app) and integrates with [Chat](/docs/cloak/chat), [Connected Apps (Cloak Incognito)](/docs/cloak/apps), and [Private Data Mask](/docs/cloak/firewall). **Security Settings** (`All modes`) enforces strict isolation: disconnected when switched to `Local only`, optional **Tor** routing (`settings.orbioTor`) in **Cloud AI → Orbio**, and local hardware quote verification inside Cloak before Private Text payloads leave your machine.
 
 ## Four Surfaces Inside Orbio Suite
 
@@ -52,7 +52,7 @@ Cloak authenticates to Orbio cleanly without burying fragile API secrets inside 
 Use a single Orbio balance inside **Orbio Incognito** to query **Phala**, **NEAR**, or **Orbio-Private** attested enclaves with local quote verification—inspecting returned cryptographic verification receipts right inside the Orbio pane.
 
 ### Use Case 2: Coding Agents on Orbio Gateway + Sensitive Pre-Checks on Incognito
-Draft architecture questions inside **Orbio Incognito** (Phala/NEAR E2EE), then connect **Orbio Gateway** in **CloakDoor** for fast streaming tool calls across Anthropic/OpenAI models—all protected pre-send by **Private Data Mask** and monitored by Cloak's Spend Guardrails.
+Draft architecture questions inside **Orbio Incognito** (Phala/NEAR E2EE), then connect **Orbio Gateway** in **Cloak Incognito** for fast streaming tool calls across Anthropic/OpenAI models—all protected pre-send by **Private Data Mask** and monitored by Cloak's Spend Guardrails.
 
 ### Use Case 3: Least-Privilege OAuth With Instant Revocation
 Connect initially with basic chat scopes only (`tools` and `infra` excluded), audit your granted scopes inside the Orbio pane, and use **Disconnect Locally** or **Revoke Upstream…** whenever an audit engagement ends.
@@ -61,14 +61,14 @@ Connect initially with basic chat scopes only (`tools` and `infra` excluded), au
 
 - [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — keep secrets and Project Private Words out of both Orbio Incognito and Orbio Gateway.
 - [NEAR AI](/docs/cloak/cloud/near-ai) — compare Orbio's Phala/NEAR/Orbio-Private multi-enclave router with direct NEAR AI Cloud + Letta trace export.
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — pin Orbio Gateway as a backup route in Smart Failover while keeping primary work local or TEE-locked.
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — pin Orbio Gateway as a backup route in Smart Failover while keeping primary work local or TEE-locked.
 
 <details class="docs-agent-details">
 <summary>More Details</summary>
 
 **Written for agents:**
 
-- **Catalog IDs & door routes:**
+- **Catalog IDs & Cloak Incognito routes:**
   - `orbio_incognito` (`doorRoute: "orbioIncognito"`, `protocol: "orbioIncognitoV1"`, endpoints `/api/v1/incognito/`, `/api/v1/key`, OAuth endpoints). `streaming: false`, `tools: false`, `proofParameter: true`.
   - `orbio_gateway` (`doorRoute: "orbioGateway"`, `protocol: "openAiCompat"`, endpoints `/api/v1/models`, `/api/v1/chat/completions`, `/api/v1/messages`, `/api/v1/tools`, `/api/v1/infra/tools`). `streaming: true`, `tools: true`, `vision: true`, `promptCaching: true`.
 - **Auth & formal invariants (`OrbioOAuthAndPrivateText.tla`, `7` configs):** Public PKCE OAuth (`orbio_app_5lT7ZcfV-CrUUIpb8hw2-w`), serialized rotating refresh tokens (`RefreshUncertain` blocks blind replay), OAuth Bearer partitioned strictly from DCAP/GPU/enclave verification hosts, non-downgrade from `Incognito` → `Gateway`, verified receipt before plaintext release, zero post-dispatch retry, `PrivateCloud`-only profile lock.

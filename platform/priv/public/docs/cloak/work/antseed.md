@@ -19,7 +19,7 @@ Each Work mode serves a fundamentally different earning pattern inside one unifi
 ## Planned Coordination, QoS & Payout Safety
 
 When Antseed Colony OSS ships and passes Cloak's manifest/checksum integration checks:
-- **Zero-Contention Hardware Sharing:** Antseed shares the exact same resource-governance arbiter as Local AI and Darkbloom—pausing incoming P2P work cleanly when battery is unplugged, thermals climb, Quiet Hours begin, or an interactive `Local AI` / `CloakDoor` turn starts.
+- **Zero-Contention Hardware Sharing:** Antseed shares the exact same resource-governance arbiter as Local AI and Darkbloom—pausing incoming P2P work cleanly when battery is unplugged, thermals climb, Quiet Hours begin, or an interactive `Local AI` / Cloak Incognito turn starts.
 - **Cross-Platform Opportunity:** Unlike Apple-silicon-only serving engines, P2P inference hosting via Antseed maps cleanly to **Linux and Windows GPU workstations** as well as Macs once upstream Colony OSS support lands.
 - **Same Clean Payout Path:** Earned Base `USDC` feeds straight into Cloak's **Private Funds** pipeline so public node identities never accidentally overlap with private Day-to-Day AI spending.
 

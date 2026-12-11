@@ -4,7 +4,7 @@
 
 > **Credit & Open-Source Heritage:** Cloak's native Secrets & SSH Broker is built on the design, security model, and wire protocol of [`nearai/op-broker`](https://github.com/nearai/op-broker) (MIT License, Copyright (c) 2026 `op-broker` contributors), implemented natively in Swift on macOS and Rust (`cloak-core::secrets_broker`) on Windows and Linux.
 
-> **How Secrets & SSH Broker connects all five Cloak pillars:** Pair **Secrets & SSH Broker** with [Connected Apps (`CloakDoor`)](/docs/cloak/apps) and [Private Data Mask](/docs/cloak/firewall) so coding agents like Claude Code, Codex, OpenCode, or Hermes never see raw static `.env` secrets on disk—and even if a tool injects a brokered secret into an environment variable at runtime, CloakDoor's pre-send tripwire still blocks accidental credential leaks to external LLM APIs. Under **`Local only`** mode in [Security Settings](/docs/cloak/settings/security), remote reverse SSH tunnels and remote `ssh-keyscan` are automatically stopped and disabled while local agent brokering continues safely.
+> **How Secrets & SSH Broker connects all five Cloak pillars:** Pair **Secrets & SSH Broker** with [Connected Apps (Cloak Incognito)](/docs/cloak/apps) and [Private Data Mask](/docs/cloak/firewall) so coding agents like Claude Code, Codex, OpenCode, or Hermes never see raw static `.env` secrets on disk—and even if a tool injects a brokered secret into an environment variable at runtime, Cloak Incognito's pre-send tripwire still blocks accidental credential leaks to external LLM APIs. Under **`Local only`** mode in [Security Settings](/docs/cloak/settings/security), remote reverse SSH tunnels and remote `ssh-keyscan` are automatically stopped and disabled while local agent brokering continues safely.
 
 ## What Secrets & SSH Broker Does
 
@@ -37,12 +37,12 @@ Keep your production 1Password vault and SSH keys exclusively on your Mac or des
 ### Use Case 2: Signed Git Commits Without Exposing Login SSH Keys
 Mark your Git signing key with `"git_signing_only": true` in `policy.json` and configure Git's `gpg.ssh.program` to `~/.local/bin/git-ssh-sign`. Local or remote agents can request a biometric-approved Git commit signature, while any attempt to reuse that key for an SSH login to a server is hard-blocked (`blocked-not-git-signing`).
 
-### Use Case 3: Layered Defense With CloakDoor Private Data Mask
-Run `op-remote run --env-file .env --reason "Run staging migration" -- ./migrate.sh` so secrets exist only inside that child process's memory rather than in plaintext `.env` files. Meanwhile, **CloakDoor (`127.0.0.1:8742`)** ensures your coding agent cannot accidentally copy an injected credential into a cloud LLM prompt.
+### Use Case 3: Layered Defense With Cloak Incognito Private Data Mask
+Run `op-remote run --env-file .env --reason "Run staging migration" -- ./migrate.sh` so secrets exist only inside that child process's memory rather than in plaintext `.env` files. Meanwhile, **Cloak Incognito (`127.0.0.1:8742`)** ensures your coding agent cannot accidentally copy an injected credential into a cloud LLM prompt.
 
 ## Try combining with…
 
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — pair zero-disk credentials with Cloak's localhost LLM firewall (`127.0.0.1:8742`).
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — pair zero-disk credentials with Cloak's localhost LLM firewall (`127.0.0.1:8742`).
 - [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — catch any secret before a single byte leaves to an external AI provider.
 - [Security Profiles, Tor & Sandboxing](/docs/cloak/settings/security) — automatically tear down remote SSH tunnels whenever you switch to **`Local only`**.
 - [Cloud AI Overview, Credits & Bridges](/docs/cloak/cloud) — launch or stop your remote cloud host tunnel straight from the **Cloud AI → Overview** broker status card.

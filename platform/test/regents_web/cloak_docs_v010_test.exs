@@ -65,7 +65,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
        "/docs/cloak/cloud/deepinfra",
        "/docs/cloak/cloud/akashml"
      ]},
-    {"Apps (CloakDoor)", ["/docs/cloak/apps", "/docs/cloak/claude-code", "/docs/cloak/firewall"]},
+    {"Apps (Cloak Incognito)",
+     ["/docs/cloak/apps", "/docs/cloak/claude-code", "/docs/cloak/firewall"]},
     {"Private (Wallet & Money)",
      [
        "/docs/cloak/private",

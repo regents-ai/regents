@@ -2,7 +2,7 @@
 
 **[DeepInfra](https://deepinfra.com/privacy)** (`api.deepinfra.com/v1/openai`) gives developers fast, low-latency serverless inference for frontier open-weight models directly from DeepInfra's own compute stack—eliminating intermediate multi-hop API gateways while offering a straightforward **zero-retention privacy policy** on serverless open model calls.
 
-> **How DeepInfra connects Cloak's five pillars:** DeepInfra integrates into Cloak's **Private Cloud AI** workspace, [Chat](/docs/cloak/chat), and [Connected Apps (`CloakDoor`)](/docs/cloak/apps), wrapped pre-send in [Private Data Mask](/docs/cloak/firewall), optional **Local Rewriter** paraphrasing, and **Security Settings** (`All modes` required; hard-blocked under `Local only` or `Anon only`).
+> **How DeepInfra connects Cloak's five pillars:** DeepInfra integrates into Cloak's **Private Cloud AI** workspace, [Chat](/docs/cloak/chat), and [Connected Apps (Cloak Incognito)](/docs/cloak/apps), wrapped pre-send in [Private Data Mask](/docs/cloak/firewall), optional **Local Rewriter** paraphrasing, and **Security Settings** (`All modes` required; hard-blocked under `Local only` or `Anon only`).
 
 ## Why Choose DeepInfra in Cloak
 
@@ -26,14 +26,14 @@
 2. Open **Cloud AI → DeepInfra** and store your DeepInfra API key cleanly in Cloak's device-only vault.
 3. Click **Test** to verify live model discovery from `/v1/openai/models`.
 4. Choose **Direct HTTPS** (lowest latency) or enable **Route through Tor** (click **Start Tor** first).
-5. Select **DeepInfra** inside **Chat** or configure it for a Connected App via **Apps (`CloakDoor`)**.
+5. Select **DeepInfra** inside **Chat** or configure it for a Connected App via **Apps (Cloak Incognito)**.
 
-> **Windows & Linux Note:** DeepInfra (`deepinfra`) works identically on **macOS, Windows, and Linux** across Chat, `CloakDoor`, Private Data Mask, and Tor.
+> **Windows & Linux Note:** DeepInfra (`deepinfra`) works identically on **macOS, Windows, and Linux** across Chat, Cloak Incognito, Private Data Mask, and Tor.
 
 ## Use Cases
 
 ### Use Case 1: High-Speed Batch Coding Refactors Behind Private Data Mask
-Route `Codex`, `Goose`, or `OpenCode` tool calls through `CloakDoor` to **DeepInfra** when you want fast open-weight throughput plus guaranteed pre-send credential blocking and identifier masking.
+Route `Codex`, `Goose`, or `OpenCode` tool calls through Cloak Incognito to **DeepInfra** when you want fast open-weight throughput plus guaranteed pre-send credential blocking and identifier masking.
 
 ### Use Case 2: Low-Latency Direct Cloud Option Inside One Auditable Shell
 Keep existing DeepInfra credits working right inside Cloak instead of installing separate third-party chat GUIs—preserving **Encrypted Chat History**, **Voice Dictation**, and unified **Spend Guardrails**.
@@ -43,7 +43,7 @@ Extract insights from private documents locally on [Local Models](/docs/cloak/lo
 
 ## Try combining with…
 
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — pin DeepInfra for one coding tool while keeping sensitive work on `Local ($0)` or `NEAR TEE`.
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — pin DeepInfra for one coding tool while keeping sensitive work on `Local ($0)` or `NEAR TEE`.
 - [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — protect paths, emails, keys, and custom Project terms before reaching DeepInfra.
 - [AkashML](/docs/cloak/cloud/akashml) — compare centralized direct ZDR inference on DeepInfra with managed decentralized GPU hosting on AkashML.
 

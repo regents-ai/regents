@@ -6,7 +6,7 @@ This technical reference covers the system architecture, isolated helper process
 
 > **Beta & audit status (`{{cloak_version}}`, tag `{{cloak_tag}}`):** Regents Cloak is open-source (MIT) beta software and its privacy protections have not yet undergone an independent third-party cryptographic security audit. Treat built-in wallets as modest working balances, export [`.cloakvault`](/docs/cloak/wallets) backups, and read [Wallet Security, Recovery & 30-Day zkAPI Limit](/docs/cloak/wallets) before moving funds.
 
-> **How everything fits together:** Cloak unifies **Local AI** (offline MLX & `llama.cpp` inference), **Private Cloud AI** (13 distinct provider integrations), **CloakDoor** (`127.0.0.1:8742` coding-agent firewall), **Security Settings** (live `Local only` / `Anon only` / `All modes` locking, Tor, and sealed VMs/sandboxes), and **Private Payments** (Privacy Pools v2, RAILGUN, stealth, `x402`, `MPP`, `zkAPI`, Work) inside one auditable host process.
+> **How everything fits together:** Cloak unifies **Local AI** (offline MLX & `llama.cpp` inference), **Private Cloud AI** (13 distinct provider integrations), **Cloak Incognito** (`127.0.0.1:8742` coding-agent firewall), **Security Settings** (live `Local only` / `Anon only` / `All modes` locking, Tor, and sealed VMs/sandboxes), and **Private Payments** (Privacy Pools v2, RAILGUN, stealth, `x402`, `MPP`, `zkAPI`, Work) inside one auditable host process.
 
 ## Overview & Cost Model
 
@@ -16,7 +16,7 @@ Regents Cloak charges **zero subscription fees** and adds **zero inference marku
 | --- | --- | --- | --- |
 | **Regents Cloak & Local AI** | **$0** (MIT) | None (100% offline once weights download) | Zero network egress during inference (`Local Mode only` access) |
 | **Private Cloud AI (13 Providers)** | Direct provider cost | Keyless crypto (`Base USDC x402`, `Tempo USDC.e MPP`, `Ethereum ETH zkAPI`, `Base $OPG`), OAuth PKCE (`Orbio`), or BYO API key | Per-provider verification badge (`Hardware TEE`, `OHTTP`, `ML-KEM-768 E2EE`, `Standard`) + optional Tor + **Private Data Mask** + optional `Local Rewriter` |
-| **CloakDoor (`127.0.0.1:8742`)** | **$0** Local or direct Cloud cost | Scoped `cloak-<64 hex>` keys (SHA-256 stored) | **Private Data Mask** (`400 secret_blocked`, `0 bytes sent`) + `SpendLedger` + `ShieldedGrantLedger` |
+| **Cloak Incognito (`127.0.0.1:8742`)** | **$0** Local or direct Cloud cost | Scoped `cloak-<64 hex>` keys (SHA-256 stored) | **Private Data Mask** (`400 secret_blocked`, `0 bytes sent`) + `SpendLedger` + `ShieldedGrantLedger` |
 | **Private Funds (Beta)** | On-chain gas + relayer fees | Self-custodial keys (`Keychain` / `DPAPI` / `oo7`) | `Privacy Pools v2` live-capable (`ppUSDC`/`ETH`), `RAILGUN` preview/stealth, `Zcash` testnet beta, `Kohaku`/`PQ-Frames` strictly dev-gated |
 | **Work (`Darkbloom` / `Taskmarket`)** | Earn (`0%` Cloak cut on Darkbloom; `x402` USDC on Taskmarket) | Dedicated `wallet.seal` / `console.darkbloom.dev` | `--me-first` QoS, Margin Guard, 3-layer Disclosure Firewall, Submission Quarantine, gasless Tor `Work → Private` bridge |
 
@@ -42,8 +42,8 @@ Regents Cloak isolates heavy inference, hardware attestation, Tor networking, ZK
 
 Configure live in the left-rail Security Pill or **Settings → General → Allowed connections**:
 
-- **`Local Mac only` / `Local only`:** Permits Local AI, loopback `127.0.0.1` servers, Local Access, Voice Notes, Projects, Offline Packs, `CloakDoor` `Local ($0)`, and Darkbloom `Local Only`. Hard-blocks all cloud Chat modes, cloud `CloakDoor` routes (`HTTP 403 security_profile_blocked`), wallet RPCs, Tor/VM startup, Remote MCP leases (`cloak-rmcp-…`), Sparkle/Tauri update probes, and Darkbloom `Network + Local`.
-- **`zkAPI only` / `Anon only`:** Permits Local AI + **Anon Inference (`zkAPI`)** with Tor, Cover Traffic, and Local Prompt Rewriter locked **ON**; restricts `CloakDoor` to `Local ($0)` and `zkAPI Anon`.
+- **`Local Mac only` / `Local only`:** Permits Local AI, loopback `127.0.0.1` servers, Local Access, Voice Notes, Projects, Offline Packs, Cloak Incognito `Local ($0)`, and Darkbloom `Local Only`. Hard-blocks all cloud Chat modes, cloud Cloak Incognito routes (`HTTP 403 security_profile_blocked`), wallet RPCs, Tor/VM startup, Remote MCP leases (`cloak-rmcp-…`), Sparkle/Tauri update probes, and Darkbloom `Network + Local`.
+- **`zkAPI only` / `Anon only`:** Permits Local AI + **Anon Inference (`zkAPI`)** with Tor, Cover Traffic, and Local Prompt Rewriter locked **ON**; restricts Cloak Incognito to `Local ($0)` and `zkAPI Anon`.
 - **`Cloud allowed` / `All modes`** *(default)*: Unlocks all 13 Private Cloud AI providers, Smart Failover, Private Funds, Taskmarket, Darkbloom, and Remote MCP.
 
 ### Direct Cloud AI vs. With Cloak
@@ -52,7 +52,7 @@ Instead of sending your IP address, account key, and raw credentials directly fr
 
 | Dimension | Direct cloud AI (`IP + account + style`) | With Cloak (`Shield · Rewritten · Tor`) |
 | --- | --- | --- |
-| **Callers** | Chat app, Coding agent, or Your app calling cloud APIs directly | Chat, Pi VM agent, and CloakDoor API (`127.0.0.1:8742`) |
+| **Callers** | Chat app, Coding agent, or Your app calling cloud APIs directly | Chat, Pi VM agent, and Cloak Incognito API (`127.0.0.1:8742`) |
 | **Secret & PII protection** | Raw prompt sent directly to provider | **Private Data Mask** (Fail-closed): pre-send credential check + Rewrite + Rehydration placeholders + opt-in `NewmeanPII` |
 | **Writing-style fingerprint** | Raw phrasing sent directly | **Local Rewriter** (On-device): `Qwen 3.5 9B` style paraphrase while preserving paths, code, and identifiers verbatim |
 | **Network, account & spend isolation** | Account key + IP attached to every request | **Isolated**: NIC-less Linux microVM / sandboxing · Per-chat Tor circuits · Per-app routing & failover · fail-closed Spend Guardrails |
@@ -72,9 +72,9 @@ On **Apple silicon Macs running macOS 27+**, **Work → Darkbloom** verifies `~/
 | Layer | Where it runs | What it actually does | Honest limit |
 | --- | --- | --- | --- |
 | **Local Rewriter (`Qwen 3.5 9B`)** | On-device (`llama.cpp`, `5.69 GB`), before Tor cloud rails, Pi Agent, and Tor Connected Apps | Paraphrases `role == "user"` style, filler, and phrasing with GBNF grammar; **fails closed** on error | Does **not** redact secrets or PII by itself—keeps paths, names, code, URLs, and numbers verbatim. Skipped on `Local ($0)` and `NEAR TEE` |
-| **Universal Privacy Shield (`Private Data Mask`)** | On-device pre-send across Cloud Chat, `CloakDoor`, Pi Agent VM, and Taskmarket | Layer 1: blocks credentials **pre-send (`0 bytes sent`, `HTTP 400 secret_blocked`)**. Layer 2: reversible placeholder Rewrite + Rehydration (restoring prose only, **never** inside `tool_calls`). Layer 3: opt-in `NewmeanPII` (`12.1 MB`, SHA-256 verified) fail-closed by default | Unloaded/errored `NewmeanPII` halts cloud sends (`503 neural_pii_unavailable`) unless you explicitly choose **Degraded (regex-only)** (response header `X-Cloak-Privacy-Mode: degraded-regex-only`). Skipped on `Local ($0)` |
-| **Local Access** | Strictly **`Local Mode only`** (`Local AI` offline chat) | Supplies opt-in Library folders, PDFs/OCR, Local Voice, Portable Profile, Memory (`USER.md`/`MEMORY.md`), Projects, and OS Calendar/Reminders/Contacts | **Zero** code path exists from Local Access to Cloud Chat, Pi Agent VM, or `CloakDoor` (even on `Local ($0)`). Pending attachments clear automatically when switching away |
-| **Spend Guardrails (`SpendLedger`)** | On-device host gate for all paid routes & `CloakDoor` apps | Enforces per-request, daily, and calendar-month USD ceilings across restarts; quarantines corrupted receipts to `.corrupt-*.json` and drops budget to `$0` (`503 spend_ledger_corrupted`) | Local caps track requests through Cloak only—external scripts hitting your API key directly are outside Cloak's meter |
+| **Universal Privacy Shield (`Private Data Mask`)** | On-device pre-send across Cloud Chat, Cloak Incognito, Pi Agent VM, and Taskmarket | Layer 1: blocks credentials **pre-send (`0 bytes sent`, `HTTP 400 secret_blocked`)**. Layer 2: reversible placeholder Rewrite + Rehydration (restoring prose only, **never** inside `tool_calls`). Layer 3: opt-in `NewmeanPII` (`12.1 MB`, SHA-256 verified) fail-closed by default | Unloaded/errored `NewmeanPII` halts cloud sends (`503 neural_pii_unavailable`) unless you explicitly choose **Degraded (regex-only)** (response header `X-Cloak-Privacy-Mode: degraded-regex-only`). Skipped on `Local ($0)` |
+| **Local Access** | Strictly **`Local Mode only`** (`Local AI` offline chat) | Supplies opt-in Library folders, PDFs/OCR, Local Voice, Portable Profile, Memory (`USER.md`/`MEMORY.md`), Projects, and OS Calendar/Reminders/Contacts | **Zero** code path exists from Local Access to Cloud Chat, Pi Agent VM, or Cloak Incognito (even on `Local ($0)`). Pending attachments clear automatically when switching away |
+| **Spend Guardrails (`SpendLedger`)** | On-device host gate for all paid routes & Cloak Incognito apps | Enforces per-request, daily, and calendar-month USD ceilings across restarts; quarantines corrupted receipts to `.corrupt-*.json` and drops budget to `$0` (`503 spend_ledger_corrupted`) | Local caps track requests through Cloak only—external scripts hitting your API key directly are outside Cloak's meter |
 
 ## Formal Verification Suite (`0.10.6`) & CLI Reference
 
@@ -97,7 +97,7 @@ Open **Settings → Status & Proofs** (`⌘,`) or run `cloak verify` / `cloak cr
 | **Local AI (`Qwen 3.5 4B` MLX + Vision)** | `8 GB+` | `~2.9 GB` | No |
 | **Local AI (`Inkling 2 Mini` JANGH2 MLX / Ora GGUF)** | `16 GB+` | `~8.4–10.2 GB` (`~5.6 GB` working RAM) | No |
 | **Everyday MoE (`Qwen4-35B-A3B`) / `Qwen 3.8 Flash Next`** | `36–64 GB+` | Model-dependent | No |
-| **Tor Cloud / `zkAPI` / Cloud `CloakDoor` / `Pi` VM** | `16 GB+` | `5.69 GB` (`Qwen 3.5 9B`) + VM pack | Yes |
+| **Tor Cloud / `zkAPI` / Cloud Cloak Incognito / `Pi` VM** | `16 GB+` | `5.69 GB` (`Qwen 3.5 9B`) + VM pack | Yes |
 
 ## Use Cases
 
@@ -105,7 +105,7 @@ Open **Settings → Status & Proofs** (`⌘,`) or run `cloak verify` / `cloak cr
 Verify the downloaded DMG or installer against `[SHA256SUMS.txt]({{cloak_sums_url}})`, run `cloak crypto-status --json` to confirm `ML-DSA-65` and hybrid `X25519MLKEM768` posture, and review `TrustProofsSheet` in **Settings → Status & Proofs**.
 
 ### Use Case 2: Enforcing Organizational Guardrails Across Developer Machines
-Deploy Cloak across macOS, Windows, and Linux engineering laptops with standard **Private Data Mask** + `NewmeanPII` fail-closed policies, per-app USD caps in `CloakDoor`, and reproducible verification commands from [Trust Boundaries](/docs/trust-boundaries).
+Deploy Cloak across macOS, Windows, and Linux engineering laptops with standard **Private Data Mask** + `NewmeanPII` fail-closed policies, per-app USD caps in Cloak Incognito, and reproducible verification commands from [Trust Boundaries](/docs/trust-boundaries).
 
 ### Use Case 3: Tracing Exact Isolation Between Guest MicroVM, Local AI & Wallets
 Separate proprietary local documents (**Local Access**, offline only), untrusted external tasks (**Taskmarket Quarantine** / **Guest `Pi` VM**), and shielded funds (**Privacy Pools v2** / `.cloakvault`) into non-overlapping OS trust zones.

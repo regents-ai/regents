@@ -1,6 +1,6 @@
 ---
 title: "Inside Regents Cloak v0.2: Choose What Leaves Your Mac"
-description: "A 10-part technical breakdown of Regents Cloak v0.2.4 — Apple Silicon MLX and llama.cpp inference, hardware-attested NEAR TEEs, Tor-routed Boundless and Venice crypto rails, unlinkable zkAPI payments, local prompt rewriting, NIC-less microVM isolation, Pi Agent, CloakDoor, and Darkbloom."
+description: "A 10-part technical breakdown of Regents Cloak v0.2.4 — Apple Silicon MLX and llama.cpp inference, hardware-attested NEAR TEEs, Tor-routed Boundless and Venice crypto rails, unlinkable zkAPI payments, local prompt rewriting, NIC-less microVM isolation, Pi Agent, Cloak Incognito, and Darkbloom."
 date: "11-25-2026"
 author: "Regents Labs"
 author_x: "https://x.com/regents_sh"
@@ -8,7 +8,7 @@ cover_alt: "The Regents Cloak crown: crisp white squares arranged in three rows 
 draft: false
 ---
 
-> **Update (2026-12-01):** This architecture deep-dive was written for `v0.2.4 Beta`. Regents Cloak is now on `v0.6.x Beta` (adding 3-tier `Allowed connections` Security Profiles, Universal Privacy Shield with opt-in on-device `NewmeanPII`, cross-rail `Relay.link` + CCTP V2 bridging, `.cloakvault` backups, Trust & Proofs receipts, and native Ora Computing vision GGUFs). For current capabilities, checksums, and setup guides, see [regents.sh/cloak](https://regents.sh/cloak), the [Architecture & Reference Docs](https://regents.sh/docs/cloak/reference), and the [Claude Code & CloakDoor Quickstart](https://regents.sh/docs/cloak/claude-code).
+> **Update (2026-12-01):** This architecture deep-dive was written for `v0.2.4 Beta`. Regents Cloak is now on `v0.6.x Beta` (adding 3-tier `Allowed connections` Security Profiles, Universal Privacy Shield with opt-in on-device `NewmeanPII`, cross-rail `Relay.link` + CCTP V2 bridging, `.cloakvault` backups, Trust & Proofs receipts, and native Ora Computing vision GGUFs). For current capabilities, checksums, and setup guides, see [regents.sh/cloak](https://regents.sh/cloak), the [Architecture & Reference Docs](https://regents.sh/docs/cloak/reference), and the [Claude Code & Cloak Incognito Quickstart](https://regents.sh/docs/cloak/claude-code).
 
 Most AI apps treat privacy as a policy sentence buried in a footer. Even when a model provider promises "zero data retention," your credit card ties every prompt to your legal name, your IP address reveals where you are, your account history links every session together, and your writing style quietly fingerprints you across conversations.
 
@@ -34,9 +34,9 @@ Cloak is not an Electron wrapper around a REST API. It is a native SwiftUI/AppKi
 
 Every bundled binary and downloaded model weight is verified by **SHA-256** against Cloak's embedded manifest before execution. Every conversation thread locks its mode on turn 1 so a Local thread can never silently route to a cloud provider, and each cloud thread receives its own isolated 32-byte Tor SOCKS5 circuit identity.
 
-![Cloak Powered by Open Infrastructure — Venice + Base, Boundless + Tempo, Ethereum + zkAPI, EigenLayer Darkbloom, NEAR AI, Tor Network, Apple MLX + llama.cpp, and Pi Agent + CloakDoor](/images/cloak/cloak-ecosystem-banner.png)
+![Cloak Powered by Open Infrastructure — Venice + Base, Boundless + Tempo, Ethereum + zkAPI, EigenLayer Darkbloom, NEAR AI, Tor Network, Apple MLX + llama.cpp, and Pi Agent + Cloak Incognito](/images/cloak/cloak-ecosystem-banner.png)
 
-*Cloak's open-infrastructure stack at a glance. The top row maps the four crypto-backed inference and serving rails—Venice on Base (`USDC` via `x402`), Boundless on Tempo (`USDC.e` via `MPP`), Ethereum + zkAPI (one-time zero-knowledge spend keys), and EigenLayer's Darkbloom (idle Apple Silicon serving). The bottom row maps the four core privacy and execution layers underneath—NEAR AI's hardware-attested Intel TDX and NVIDIA enclaves (`E2EE v2`), the bundled Tor network (`SOCKS5` circuit isolation and cover traffic), Apple MLX + `llama.cpp` (offline chat and local prompt rewriting), and the sealed Pi coding agent + CloakDoor local API.*
+*Cloak's open-infrastructure stack at a glance. The top row maps the four crypto-backed inference and serving rails—Venice on Base (`USDC` via `x402`), Boundless on Tempo (`USDC.e` via `MPP`), Ethereum + zkAPI (one-time zero-knowledge spend keys), and EigenLayer's Darkbloom (idle Apple Silicon serving). The bottom row maps the four core privacy and execution layers underneath—NEAR AI's hardware-attested Intel TDX and NVIDIA enclaves (`E2EE v2`), the bundled Tor network (`SOCKS5` circuit isolation and cover traffic), Apple MLX + `llama.cpp` (offline chat and local prompt rewriting), and the sealed Pi coding agent + Cloak Incognito local API.*
 
 ---
 
@@ -85,7 +85,7 @@ Why crypto? Because credit cards tie every prompt to your real identity. In Toke
 - Uses its own dedicated Keychain wallet (`sh.regents.cloak.wallet`) kept separate from your Venice Base wallet to avoid cross-chain address reuse (a reused Tempo wallet or channel still links chats funded by it).
 - All payment channel signing and HTTPS inference calls run inside the NIC-less Linux microVM (`cloak-sender` over `vsock:8020`) and exit exclusively through Tor with per-conversation SOCKS5 isolation.
 - Opens session-based payment channels with cooperative instant **Close** and a unilateral on-chain **Withdraw** escape hatch (15-minute grace period), with deposit state sealed on disk under ChaCha20-Poly1305.
-- Also powers Token Inference **Agent** sessions routed through `CloakDoor`.
+- Also powers Token Inference **Agent** sessions routed through Cloak Incognito.
 
 ---
 
@@ -140,12 +140,12 @@ Before any prompt leaves in Token Inference, zkAPI Anon Inference, Agent, or Con
 
 ---
 
-## 8. Local Agent Box (`Pi`) & Connected Apps Gateway (`CloakDoor`)
+## 8. Local Agent Box (`Pi`) & Connected Apps Gateway (Cloak Incognito)
 
 **Privacy model:** Bring local user-prompt rephrasing, Tor routing, and crypto payments to autonomous coding agents and existing AI tools on your Mac—with clear boundaries on what is sandboxed and what is rewritten.
 
 - **Local Agent Box:** Toggle the hammer icon in Token Inference or zkAPI Anon Inference (with an inline keyboard-focusable info button explaining the sandbox) to run [Pi Coding Agent](https://github.com/earendil-works/pi) (`v1.3.0` on [Node.js](https://nodejs.org) `v24.22.2`) inside the sealed Linux microVM over `vsock:8030`. Shell and file tools (`bash`, `read`, `edit`, `write`) execute inside the throwaway VM—never touching your macOS filesystem—while model calls loop back over `vsock:8742` (`zkAPI` in zkAPI Anon Inference; Boundless/Tempo `USDC.e` in Token Inference).
-- **Connected Apps (`CloakDoor`):** Exposes a localhost-only (`127.0.0.1:8742/v1`, `acceptLocalOnly = true`) OpenAI-compatible API with per-app bearer keys (`cloak-<64 hex>`, only SHA-256 hashes stored on disk) and cross-site browser header rejection. Point **Cursor, Cline, Continue, or Aider** at `http://127.0.0.1:8742/v1` to route their inference over Tor through zkAPI Anon Inference's queue, with buffered SSE support, documented request/message size limits, and a live in-memory Original-vs-Sent inspection log.
+- **Connected Apps (Cloak Incognito):** Exposes a localhost-only (`127.0.0.1:8742/v1`, `acceptLocalOnly = true`) OpenAI-compatible API with per-app bearer keys (`cloak-<64 hex>`, only SHA-256 hashes stored on disk) and cross-site browser header rejection. Point **Cursor, Cline, Continue, or Aider** at `http://127.0.0.1:8742/v1` to route their inference over Tor through zkAPI Anon Inference's queue, with buffered SSE support, documented request/message size limits, and a live in-memory Original-vs-Sent inspection log.
 - **Clear boundaries:** Connecting an external Mac app changes its **inference endpoint**, not its macOS filesystem or network permissions—only Cloak's built-in `Pi` agent runs inside the Linux VM. And in both Connected Apps and Agent runs (`CloakDoor/Asked.swift`), Cloak rephrases **only user-message text**; system/developer instructions, tool definitions, tool results (including source code), assistant messages, and accepted image/audio/file parts pass through unchanged.
 
 ---

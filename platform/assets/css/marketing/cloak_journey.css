@@ -1,5 +1,5 @@
 /* Cloak's 4-mode scroll journey (#cloak-journey, RegentsWeb.Cloak.Journey).
-   Quick 4-station bench walking through Local AI, Private Cloud (CloakDoor + TEE),
+   Quick 4-station bench walking through Local AI, Private Cloud (Cloak Incognito + TEE),
    P2P Work to Earn, and Private Payments with a demand-rendered vgpu 0.6.0 backdrop.
    100% design-system token pure. Scoped to :root[data-marketing].
 
@@ -315,7 +315,7 @@
     text-transform: uppercase;
   }
 
-  /* Mode 02: CloakDoor Private Data Mask Gate & Private Cloud Enclave */
+  /* Mode 02: Cloak Incognito Private Data Mask Gate & Private Cloud Enclave */
   .ckj-block {
     inset-inline-start: 274px;
     inset-block-start: 88px;

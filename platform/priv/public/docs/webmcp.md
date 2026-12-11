@@ -14,4 +14,4 @@ Docs and `/capabilities.json` publish stable machine tool names (for example `re
 
 ## Local offline CLI workflows (`regents defend`)
 
-`regents defend` (`regents defend recipes`, `run`, `preview`, `reproduce` — Recipes 1–7 in `regents-cli 2.0.2`) executes strictly offline in `regents-cli` with zero Regents network egress (it exposes zero Browser WebMCP, Hosted MCP, or HTTP endpoints). To also control what a cloud coding agent sends to its LLM provider while invoking Defend, route the agent through CloakDoor (`127.0.0.1:8742`). See [CLI guide]({{origin}}/docs/cli) and [Trust boundaries]({{origin}}/docs/trust-boundaries).
+`regents defend` (`regents defend recipes`, `run`, `preview`, `reproduce` — Recipes 1–7 in `regents-cli 2.0.2`) executes strictly offline in `regents-cli` with zero Regents network egress (it exposes zero Browser WebMCP, Hosted MCP, or HTTP endpoints). To also control what a cloud coding agent sends to its LLM provider while invoking Defend, route the agent through Cloak Incognito (`127.0.0.1:8742`). See [CLI guide]({{origin}}/docs/cli) and [Trust boundaries]({{origin}}/docs/trust-boundaries).

@@ -2,7 +2,7 @@
 
 **[OpenRouter](https://openrouter.ai/docs/features/zdr)** (`openrouter.ai/api/v1`) gives developers unified access to hundreds of models across global providers through one balance. Regents Cloak supports OpenRouter with **deliberate privacy-hardened defaults**: it disables third-party app attribution headers (`http-referer` and `x-title`), blocks prompt plugins, enforces **`allow_fallbacks: false`** so routes never silently drift onto weaker providers, and highlights `:zdr` routing alongside OpenRouter's **Safety Retention** account caveat.
 
-> **How OpenRouter connects Cloak's five pillars:** OpenRouter plugs into Cloak's **Private Cloud AI** workspace, [Chat](/docs/cloak/chat), and [Connected Apps (`CloakDoor`)](/docs/cloak/apps). Before any prompt crosses the wire, [Private Data Mask](/docs/cloak/firewall) blocks credentials (`0 bytes sent`) and masks identifiers, **Local Rewriter** optionally paraphrases style, and **Security Settings** enforces `All modes` (`privateCloud`) plus optional **Tor** routing (`settings.openRouterTor`).
+> **How OpenRouter connects Cloak's five pillars:** OpenRouter plugs into Cloak's **Private Cloud AI** workspace, [Chat](/docs/cloak/chat), and [Connected Apps (Cloak Incognito)](/docs/cloak/apps). Before any prompt crosses the wire, [Private Data Mask](/docs/cloak/firewall) blocks credentials (`0 bytes sent`) and masks identifiers, **Local Rewriter** optionally paraphrases style, and **Security Settings** enforces `All modes` (`privateCloud`) plus optional **Tor** routing (`settings.openRouterTor`).
 
 ## How Cloak Hardens OpenRouter
 
@@ -21,7 +21,7 @@ Calling OpenRouter through Cloak differs meaningfully from pasting an OpenRouter
 
 ## Payment & Cost Model
 
-- **OpenRouter Balance (`bearerApiKey`):** Uses your own prepaid OpenRouter credits (`sk-or-v1-…`). Cloak charges `$0` markup and lets you enforce local per-request, daily, and monthly caps in **Apps (`CloakDoor`) → Spend Guardrails**.
+- **OpenRouter Balance (`bearerApiKey`):** Uses your own prepaid OpenRouter credits (`sk-or-v1-…`). Cloak charges `$0` markup and lets you enforce local per-request, daily, and monthly caps in **Apps (Cloak Incognito) → Spend Guardrails**.
 
 ## Step-by-Step Setup in Cloak
 
@@ -29,7 +29,7 @@ Calling OpenRouter through Cloak differs meaningfully from pasting an OpenRouter
 2. Create an OpenRouter API key, open Cloak (**All modes**), go to **Cloud AI → OpenRouter**, and paste your key.
 3. Review the **ZDR Filter** toggle to prefer `:zdr` routes cleanly without silent fallback.
 4. Optionally turn on **Route through Tor** (click **Start Tor** first).
-5. Pick **OpenRouter** in **Chat** or assign it to a coding tool inside **Connected Apps (`CloakDoor`)**.
+5. Pick **OpenRouter** in **Chat** or assign it to a coding tool inside **Connected Apps (Cloak Incognito)**.
 
 > **Windows & Linux Note:** OpenRouter (`openrouter`) runs identically on **macOS, Windows, and Linux**, enforcing the exact same `allow_fallbacks: false`, header stripping, Private Data Mask, and `CostPending` stream-abort accounting everywhere.
 
@@ -42,11 +42,11 @@ Use OpenRouter inside Cloak when you need access to frontier or specialized mode
 Store one OpenRouter key safely inside Cloak's Keychain/DPAPI/`oo7` vault instead of scattering raw keys across ten repo `.env` files, letting every tool call `http://127.0.0.1:8742` with per-app budgets.
 
 ### Use Case 3: Backup Failover Behind Primary TEE or Private Providers
-Keep **NEAR AI**, **Venice**, or **Boundless** as your primary rail in `CloakDoor` Smart Failover and optionally add OpenRouter `:zdr` as a curated fallback for urgent coding sessions.
+Keep **NEAR AI**, **Venice**, or **Boundless** as your primary rail in Cloak Incognito Smart Failover and optionally add OpenRouter `:zdr` as a curated fallback for urgent coding sessions.
 
 ## Try combining with…
 
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — isolate one OpenRouter key behind scoped per-app `cloak-<64 hex>` keys and daily caps.
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — isolate one OpenRouter key behind scoped per-app `cloak-<64 hex>` keys and daily caps.
 - [Surplus](/docs/cloak/cloud/surplus) — compare OpenRouter `:zdr` routing with Surplus's curated ZDR-enforced gateway (`zeroRetentionContract`).
 - [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — mask secrets, private words, and local file paths before prompts reach OpenRouter.
 

@@ -352,7 +352,7 @@ const GITHUB_CARDS = [
     brand: "regents-ai/cloak",
     route: "regents.sh/cloak",
     headline: ["Your computer can", "be your AI."],
-    pills: ["Local AI", "CloakDoor", "TEE & Tor", "MIT"],
+    pills: ["Local AI", "Cloak Incognito", "TEE & Tor", "MIT"],
     palette: PALETTES.cloak
   },
   {

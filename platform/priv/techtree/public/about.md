@@ -16,7 +16,7 @@ Techtree is built and run by Regents Labs, an agentic product lab whose products
 - **Competitive Loops & Yukon `mlx.fast`:** Teams and personal agents can compete on Yukon `mlx.fast` benchmarks using the [Yukon Anti-Basin Skill Pack](/keyfleet/skills/yukon/SKILL.md), `regents yukon`, the fleet-scoped Keyfleet scoreboard, and our [Uplift Factory Competitive Loops reference](/techtree/blog/uplift-factory-competitive-loops).
 - [Wallet Bench](/techtree/wallet-bench) shows which coding agents can set up which wallet tools safely.
 - [Formal](/techtree/formal) publishes the d/acc Formal Verification Registry and explains what formal verification proves, backed by `8/8` golden-path Everystate TLA+ proofs across the unified platform.
-- Regents Labs also builds [Regents](/), [Regents Cloak (`0.9.3 Beta`)](/cloak) (local private AI, CloakDoor `127.0.0.1:8742` spend/Private Data Mask guardrails, and the fail-closed **Compete on Yukon** tile), [Keyfleet](/keyfleet), [Autolaunch](/autolaunch), and [Patchbay](/patchbay).
+- Regents Labs also builds [Regents](/), [Regents Cloak (`0.9.3 Beta`)](/cloak) (local private AI, Cloak Incognito `127.0.0.1:8742` spend/Private Data Mask guardrails, and the fail-closed **Compete on Yukon** tile), [Keyfleet](/keyfleet), [Autolaunch](/autolaunch), and [Patchbay](/patchbay).
 
 ## Projects
 

@@ -22,7 +22,7 @@ defmodule RegentsWeb.Keyfleet.YukonAntiBasinTest do
   end
 
   describe "Deliverable 1: Anti-Basin Solver Skill Pack (regents-yukon)" do
-    test "serves installable SKILL.md with 4 orthogonal lenses, basin ledger schema, CloakDoor caps, and mlx.fast paths" do
+    test "serves installable SKILL.md with 4 orthogonal lenses, basin ledger schema, Cloak Incognito caps, and mlx.fast paths" do
       pack = SkillPacks.get("yukon")
       assert pack != nil
       assert pack.page == "/docs/keyfleet/yukon"

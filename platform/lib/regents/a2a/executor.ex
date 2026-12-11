@@ -814,18 +814,18 @@ defmodule Regents.A2A.Executor do
     op = optional_string(data["operation"]) || infer_cloak_op(text)
 
     case op do
-      "cloakdoor" -> execute_cloakdoor_guide()
+      "cloak-incognito" -> execute_cloak_incognito_guide()
       _overview -> execute_cloak_overview()
     end
   end
 
-  defp execute_cloakdoor_guide do
+  defp execute_cloak_incognito_guide do
     {:ok,
      %{
        skill_id: "cloak-local-private-ai",
-       artifact_name: "cloak-cloakdoor-guide",
+       artifact_name: "cloak-incognito-guide",
        summary:
-         "CloakDoor exposes a local Anthropic (/v1/messages) and OpenAI (/v1/chat/completions) " <>
+         "Cloak Incognito exposes a local Anthropic (/v1/messages) and OpenAI (/v1/chat/completions) " <>
            "gateway at http://127.0.0.1:8742 with fail-closed Private Data Mask (Rewrite + Rehydration " <>
            "& credential catching) and Spend Guardrails.",
        data: %{
@@ -859,13 +859,13 @@ defmodule Regents.A2A.Executor do
        summary:
          "Regents Cloak is a free MIT native macOS menu bar app for offline Apple silicon Local " <>
            "AI (MLX / llama.cpp), Private Cloud inference (NEAR AI TEE, Venice, Boundless, " <>
-           "zkAPI over Tor), CloakDoor (127.0.0.1:8742), and Darkbloom Earn.",
+           "zkAPI over Tor), Cloak Incognito (127.0.0.1:8742), and Darkbloom Earn.",
        data: %{
          license: "MIT",
          platform: "macOS (Apple silicon)",
          modes: ["Local AI", "Private Cloud", "Darkbloom Earn"],
          security_profiles: ["Local Mac only", "zkAPI only", "Cloud allowed"],
-         cloakdoor_endpoint: "http://127.0.0.1:8742",
+         cloak_incognito_endpoint: "http://127.0.0.1:8742",
          pages: %{
            overview: "/cloak",
            download: "/cloak/download/mac",
@@ -912,7 +912,7 @@ defmodule Regents.A2A.Executor do
       ]) ->
         "autolaunch-market"
 
-      String.contains?(lower, ["cloak", "cloakdoor", "zkapi", "darkbloom", "mlx"]) ->
+      String.contains?(lower, ["cloak", "zkapi", "darkbloom", "mlx"]) ->
         "cloak-local-private-ai"
 
       true ->
@@ -923,8 +923,8 @@ defmodule Regents.A2A.Executor do
   defp infer_cloak_op(text) do
     lower = String.downcase(text)
 
-    if String.contains?(lower, ["cloakdoor", "claude code", "cursor", "codex", "8742"]),
-      do: "cloakdoor",
+    if String.contains?(lower, ["cloak incognito", "claude code", "cursor", "codex", "8742"]),
+      do: "cloak-incognito",
       else: "overview"
   end
 

@@ -2,7 +2,7 @@
 
 **Anon Inference (`zkAPI`)** lets you pay for frontier cloud AI (including Anthropic Claude Sonnet and Opus tiers) from a single Ethereum Mainnet `ETH` deposit—**without giving the inference provider an email, account, reusable wallet address, or static API key**. Inspired by Vitalik Buterin's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793) private AI stack and built on [Open Anonymity's zkAPI](https://zkapi.openanonymity.ai) ([github.com/ethereum/zkapi](https://github.com/ethereum/zkapi)), every single turn proves deposit ownership in zero knowledge inside a NIC-less Sealed Linux MicroVM and leases a brand-new one-time API key over an isolated Tor circuit.
 
-> **How `zkAPI` fits into Cloak's unified system:** It is the only cloud provider permitted under the strict **`Anon only`** [Security Profile](/docs/cloak/settings/security), which locks **Tor**, **Live Cover Traffic**, and the **`Qwen 3.5 9B` Local Prompt Rewriter** **ON** across both [Chat](/docs/cloak/chat) (`⌘4`) and [Connected Apps (`CloakDoor`)](/docs/cloak/apps). Combine it with [Private Data Mask](/docs/cloak/firewall) pre-send secret blocking, fund `ETH` cleanly from [Cross-Rail Bridge](/docs/cloak/cloud), or shield-withdraw ETH via [Private Funds](/docs/cloak/private) before depositing.
+> **How `zkAPI` fits into Cloak's unified system:** It is the only cloud provider permitted under the strict **`Anon only`** [Security Profile](/docs/cloak/settings/security), which locks **Tor**, **Live Cover Traffic**, and the **`Qwen 3.5 9B` Local Prompt Rewriter** **ON** across both [Chat](/docs/cloak/chat) (`⌘4`) and [Connected Apps (Cloak Incognito)](/docs/cloak/apps). Combine it with [Private Data Mask](/docs/cloak/firewall) pre-send secret blocking, fund `ETH` cleanly from [Cross-Rail Bridge](/docs/cloak/cloud), or shield-withdraw ETH via [Private Funds](/docs/cloak/private) before depositing.
 
 ## Why It Exists & What It Protects Against
 
@@ -41,7 +41,7 @@ Cloak builds overlapping safeguards so you never lose deposits by surprise:
 Switch to **`Anon only`** and chat over **`zkAPI`** (`⌘4`). Every prompt passes pre-send **Private Data Mask**, rewrites writing style locally with `Qwen 3.5 9B`, travels inside an isolated per-conversation Tor circuit alongside cover fetches, and pays with an ephemeral one-time ZK credential.
 
 ### Use Case 2: Periodically Consulting Flagship Claude Models Without a Persistent Account
-Fund a `$10` ETH deposit for a week of deep architecture reviews or coding agent turns via **`zkAPI Anon`** in **CloakDoor**, get native Anthropic `/v1/messages` Claude models without maintaining an Anthropic OAuth token or API key, and withdraw your unused ETH back to cold storage when finished.
+Fund a `$10` ETH deposit for a week of deep architecture reviews or coding agent turns via **`zkAPI Anon`** in **Cloak Incognito**, get native Anthropic `/v1/messages` Claude models without maintaining an Anthropic OAuth token or API key, and withdraw your unused ETH back to cold storage when finished.
 
 ### Use Case 3: Maximum Unattended Safety With Expiry Guardrails
 Leave `$10–$20` in your deposit with **Auto-withdraw 3 days before expiry** turned on and test local OS alerts inside **Settings → Status & Proofs → Expiry Alerts**, ensuring unused ETH flows back safely into your local wallet at Day 27 while you keep the machine awake.
@@ -50,7 +50,7 @@ Leave `$10–$20` in your deposit with **Auto-withdraw 3 days before expiry** tu
 
 - [Security Profiles, Tor & Sandboxing](/docs/cloak/settings/security) — see why **`Anon only`** locks Tor, Cover Traffic, and `Qwen 3.5 9B` rewriting ON across the entire app.
 - [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — strip API keys, paths, and project codenames *before* rewriting and ZK checkout.
-- [Claude Code, Hermes & Yukon Quickstart](/docs/cloak/claude-code) — connect coding agents to CloakDoor's `zkAPI Anon` route.
+- [Claude Code, Hermes & Yukon Quickstart](/docs/cloak/claude-code) — connect coding agents to Cloak Incognito's `zkAPI Anon` route.
 - [Wallet Security & Recovery](/docs/cloak/wallets) — understand LUKS2 `disk.img` custody vs `.cloakvault` backups and gas requirements.
 
 <details class="docs-agent-details">
@@ -58,7 +58,7 @@ Leave `$10–$20` in your deposit with **Auto-withdraw 3 days before expiry** tu
 
 **Written for agents:**
 
-- **Catalog ID & door route:** `id: "zkapi"`, `doorRoute: "zkapi"`, `protocol: "zkapiUnlinkable"`, `baseUrl: "https://zkapi.regents.sh/v1"` (`github.com/ethereum/zkapi`).
+- **Catalog ID & Cloak Incognito route:** `id: "zkapi"`, `doorRoute: "zkapi"`, `protocol: "zkapiUnlinkable"`, `baseUrl: "https://zkapi.regents.sh/v1"` (`github.com/ethereum/zkapi`).
 - **Required posture:** `requiredProfile: "anonCloud"` (also permitted in `"privateCloud"` / **All modes**). `torSupport: "required"`. Automatically enables Live Cover Traffic and `Qwen 3.5 9B` Local Prompt Rewriter (`llama.cpp` GBNF).
 - **Escrow tiers:** `$1.00` (Tier 1), `$2.00` (Tier 3), `$3.00` (Tier 5), `$4.50` (Tier 25 — unlocks Anthropic Claude Sonnet/Opus), `$6.00` (Tier 100); settles to actual token cost per sequential turn (`~35–78s` turnaround).
 - **Custody & expiry:** LUKS2 1 GiB sparse disk image (`~/Library/Application Support/Regents Cloak/pay/disk.img` on macOS) unlocked inside microVM for `cloak-pay` only. Single active deposit cap; 30-day protocol `claimExpired` window; `ExpiryGuard` warns Days 20/25/28/29 with opt-in Day 27 auto-withdraw.

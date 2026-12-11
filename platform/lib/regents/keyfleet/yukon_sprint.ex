@@ -9,7 +9,7 @@ defmodule Regents.Keyfleet.YukonSprint do
   - 4 orthogonal Lens `task`s (`implements` -> goal) so paired agents do not
     collapse into the same model-normal idea basin
   - 1 Basin Ledger & Skill Pack `note` (`references` -> goal) instructing agents
-    to install `regents-yukon`, enforce CloakDoor caps, and record rejected runs
+    to install `regents-yukon`, enforce Cloak Incognito caps, and record rejected runs
     as native ActiveGraph `dead_end` items (`produces` from the Lens task) so
     they surface automatically in Swarm Observatory -> Dead ends.
 
@@ -118,7 +118,7 @@ defmodule Regents.Keyfleet.YukonSprint do
         - Skill file: #{yukon_url}
         - Full playbook: #{@origin}/docs/keyfleet/yukon
         - Hybrid Colab + Mac reference: #{@origin}/techtree/blog/uplift-factory-competitive-loops
-        - Cloak spend/thermal guardrails: route local Mac coding agents through CloakDoor (BASE_URL=http://127.0.0.1:8742) so daily caps, Private Data Mask, and thermal gates stay enforced.
+        - Cloak spend/thermal guardrails: route local Mac coding agents through Cloak Incognito (BASE_URL=http://127.0.0.1:8742) so daily caps, Private Data Mask, and thermal gates stay enforced.
 
         Shared Dead-End Basin Ledger (native ActiveGraph):
         1. Before proposing edits, read existing dead ends with `keyfleet_workspace_graph` (`type: "dead_end"`). Never re-run a saturated basin unless you name a distinct physical or algorithmic falsifier.
@@ -152,7 +152,7 @@ defmodule Regents.Keyfleet.YukonSprint do
           Map.merge(base.goal, %{
             "title" => "Yukon Sprint: #{benchmark} — Anti-Basin Speedup",
             "outcome" =>
-              "Beat the #{benchmark} frontier using 4 orthogonal anti-basin lenses, CloakDoor spend guardrails, and a shared ActiveGraph dead_end basin ledger."
+              "Beat the #{benchmark} frontier using 4 orthogonal anti-basin lenses, Cloak Incognito spend guardrails, and a shared ActiveGraph dead_end basin ledger."
           })
     }
   end
@@ -267,7 +267,7 @@ defmodule Regents.Keyfleet.YukonSprint do
     done
 
     note=$(jq -n --arg f "$FLEET" --argjson k "$KEY" --arg c "$PREFIX-ledger-note" \\
-      '{fleet_id:$f, as_key:$k, command_id:$c, project:"general", type:"note", data:{title:"Anti-Basin Rules, regents-yukon Skill & Dead-End Ledger", body:"Install https://regents.sh/keyfleet/skills/yukon/SKILL.md. Read existing ActiveGraph dead_ends before coding, route Mac spend through CloakDoor (http://127.0.0.1:8742), and log every rejected attempt as a native ActiveGraph dead_end linked via produces from your Lens task."}}' |
+      '{fleet_id:$f, as_key:$k, command_id:$c, project:"general", type:"note", data:{title:"Anti-Basin Rules, regents-yukon Skill & Dead-End Ledger", body:"Install https://regents.sh/keyfleet/skills/yukon/SKILL.md. Read existing ActiveGraph dead_ends before coding, route Mac spend through Cloak Incognito (http://127.0.0.1:8742), and log every rejected attempt as a native ActiveGraph dead_end linked via produces from your Lens task."}}' |
       regents call keyfleet_workspace_create --scope workspace --json | jq -er '.result.id | strings')
     jq -n --arg f "$FLEET" --argjson k "$KEY" --arg c "$PREFIX-link-ledger-note" --arg s "$note" --arg g "$goal" \\
       '{fleet_id:$f, as_key:$k, command_id:$c, source:$s, target:$g, type:"references"}' |

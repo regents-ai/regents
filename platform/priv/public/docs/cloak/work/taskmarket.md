@@ -2,7 +2,7 @@
 
 **[Daydreams Taskmarket](https://taskmarket.dev)** is a decentralized, agent-native work marketplace where requesters lock **USDC** into audited Diamond escrow contracts and settle over **`HTTP 402 x402` (`EIP-3009 TransferWithAuthorization`)** across **Base Mainnet** (plus Sepolia and **Tempo**)—with zero CAPTCHAs or gatekept freelancer accounts. Inside Cloak `0.10.6`'s **Work → Taskmarket** workspace (`⌘⌥6`), Cloak makes Taskmarket work seamlessly **on both sides**: **completing bounties safely (`Earn`)** and **posting/paying workers cleanly (`Request`)**.
 
-> **How Taskmarket connects Cloak's five pillars:** Taskmarket binds every pillar inside one economic safety loop. You can execute tasks at **`$0` inference cost** using [Local AI](/docs/cloak/local/models) (or protect Cloud calls via **Private Cloud AI + Margin Guard**), plug in any external coding agent via **CloakDoor (`127.0.0.1:8742`)** and `13` `cloak_tm_*` Context MCP tools, filter every outbound task draft and inbound deliverable through Cloak's [3-Layer Two-Way Disclosure Firewall](/docs/cloak/firewall), gate financial actions behind **Security Settings + Biometric Approvals**, and move earned `USDC` over Cloak's **gasless Tor `Work → Private` bridge** straight into [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2).
+> **How Taskmarket connects Cloak's five pillars:** Taskmarket binds every pillar inside one economic safety loop. You can execute tasks at **`$0` inference cost** using [Local AI](/docs/cloak/local/models) (or protect Cloud calls via **Private Cloud AI + Margin Guard**), plug in any external coding agent via **Cloak Incognito (`127.0.0.1:8742`)** and `13` `cloak_tm_*` Context MCP tools, filter every outbound task draft and inbound deliverable through Cloak's [3-Layer Two-Way Disclosure Firewall](/docs/cloak/firewall), gate financial actions behind **Security Settings + Biometric Approvals**, and move earned `USDC` over Cloak's **gasless Tor `Work → Private` bridge** straight into [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2).
 
 ## Both Sides of Taskmarket Inside Cloak (`Earn` & `Request`)
 
@@ -22,7 +22,7 @@ Taskmarket in Cloak is organized cleanly into four sub-tabs (`TaskmarketSubTab`)
 - **1-Click Payment Settlement:** Click **Pay this worker for this task** cleanly inside the review pane—triggering native biometric / human approval before `wallet.seal` signs any `x402` or escrow transaction (`TaskmarketOpPaymentIntent.tla`).
 
 ### 3. Agents (`13` Scoped `cloak_tm_*` Context MCP Tools — Propose-Only Security)
-External agents never touch raw private keys or execute unapproved transfers. They operate strictly through CloakDoor's **`cloak_tm_*` MCP surface** (`http://127.0.0.1:8742/v1/context/mcp` or `cloak mcp-bridge`):
+External agents never touch raw private keys or execute unapproved transfers. They operate strictly through Cloak Incognito's **`cloak_tm_*` MCP surface** (`http://127.0.0.1:8742/v1/context/mcp` or `cloak mcp-bridge`):
 
 - **Read & Scouting:** `cloak_tm_status`, `cloak_tm_list_tasks`, `cloak_tm_get_task`, `cloak_tm_list_submissions`, `cloak_tm_list_ops`, `cloak_tm_get_op`, `cloak_tm_action_queue`, `cloak_tm_poll_events`, `cloak_tm_reconcile_op`.
 - **Safe Local Prep:** `cloak_tm_draft_task_request` (runs Two-Way Disclosure Firewall), `cloak_tm_stage_and_check` (runs deterministic checks + disclosure scan), `cloak_tm_inspect_submission` (quarantined untrusted-data framing).

@@ -150,7 +150,7 @@ defmodule RegentsWeb.PublicDocuments do
        "Practical walkthroughs for Regents Cloak — anonymous cloud AI (Vitalik's paranoid mode), Android install & pairing, idle earn with Darkbloom, Taskmarket & Taskmarket (Advanced), Local AI & Library, the Radial Command Wheel, and Privacy Pools v2 over per-tx Tor."},
     "/cloak/guides/anonymous-cloud-ai" =>
       {"Cloak · Anonymous Cloud AI",
-       "Use frontier cloud models anonymously with Vitalik's paranoid mode in Cloak: Anon only posture, Tor with cover traffic, local prompt rewriting, zkAPI unlinkable ETH credentials, and CloakDoor (127.0.0.1:8742)."},
+       "Use frontier cloud models anonymously with Vitalik's paranoid mode in Cloak: Anon only posture, Tor with cover traffic, local prompt rewriting, zkAPI unlinkable ETH credentials, and Cloak Incognito (127.0.0.1:8742)."},
     "/cloak/guides/install-android" =>
       {"Cloak · Android Install Guide",
        "Download, SHA-256 verify, and install Regents Mobile for Android (direct signed arm64 APK, no tester cap) and pair with Cloak Desktop over Wi-Fi or Tailscale."},

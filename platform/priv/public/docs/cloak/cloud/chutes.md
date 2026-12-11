@@ -4,7 +4,7 @@
 
 > **Windows Availability Note:** In Cloak `0.10.6`, **Chutes (`chutes`) is supported on macOS and Linux only (`supportedPlatforms.windows = false`)**. Windows users should choose [NEAR AI](/docs/cloak/cloud/near-ai), [Orbio Incognito](/docs/cloak/cloud/orbio), or [Venice](/docs/cloak/cloud/venice) for confidential cloud inference.
 
-> **How Chutes connects Cloak's five pillars:** Chutes operates inside **Private Cloud AI** alongside **CloakDoor (`127.0.0.1:8742`)** and [Chat](/docs/cloak/chat), sealing prompts pre-send via [Private Data Mask](/docs/cloak/firewall) and applying optional **Tor** routing (`settings.chutesTor`) governed by **Security Settings** (`All modes` required; disconnected instantly in `Local only`).
+> **How Chutes connects Cloak's five pillars:** Chutes operates inside **Private Cloud AI** alongside **Cloak Incognito (`127.0.0.1:8742`)** and [Chat](/docs/cloak/chat), sealing prompts pre-send via [Private Data Mask](/docs/cloak/firewall) and applying optional **Tor** routing (`settings.chutesTor`) governed by **Security Settings** (`All modes` required; disconnected instantly in `Local only`).
 
 ## Why Choose Chutes in Cloak
 
@@ -25,7 +25,7 @@ Cloak makes the distinction between **Chutes Attested E2EE** and **standard Chut
 ## Payment & Cost Model
 
 - **Chutes API Credits (`bearerApiKey`):** Fund a prepaid balance in your Chutes dashboard and paste your API key into Cloak (`Settings → Cloud AI → Chutes`). No TAO wallet setup is required inside Cloak.
-- **Local Spend Guardrails:** Set per-request, daily, and monthly spend ceilings in Cloak for apps calling `chutes` via `CloakDoor`. Remember local caps track Cloak-originated calls only and do not freeze external API usage outside Cloak.
+- **Local Spend Guardrails:** Set per-request, daily, and monthly spend ceilings in Cloak for apps calling `chutes` via Cloak Incognito. Remember local caps track Cloak-originated calls only and do not freeze external API usage outside Cloak.
 
 ## Step-by-Step Setup in Cloak (macOS & Linux)
 
@@ -33,7 +33,7 @@ Cloak makes the distinction between **Chutes Attested E2EE** and **standard Chut
 2. Open **Cloud AI → Chutes** and paste your Chutes API key (sealed in Apple Keychain on macOS or Freedesktop Secret Service `oo7` on Linux).
 3. Inspect available live models and choose an **Attested E2EE** model/instance when confidential memory is required.
 4. Optionally enable **Route Chutes through Tor** (click **Start Tor** first) to separate your client IP address from requests.
-5. Start chatting in **Chat** or route coding agents through **Connected Apps (`CloakDoor`)**.
+5. Start chatting in **Chat** or route coding agents through **Connected Apps (Cloak Incognito)**.
 
 > **Linux Note:** Chutes runs with full parity on Linux (`x64` and `ARM64` `.deb`, `.rpm`, and `.AppImage`) using the exact same Rust `ML-KEM-768` E2EE handshake, attestation verifier, and Tor proxy client as macOS.
 
@@ -43,14 +43,14 @@ Cloak makes the distinction between **Chutes Attested E2EE** and **standard Chut
 Query large open models via **Chutes E2EE** with local hardware attestation verification and `ML-KEM-768` key encapsulation so prompt payloads stay sealed through the serverless routing tier.
 
 ### Use Case 2: Coding Agent Fallback Across Decentralized GPU Supply
-Bind **Chutes** as a secondary cloud route in **CloakDoor (`127.0.0.1:8742`)** for fast open-weight tool calls behind **Private Data Mask** when your primary cloud quota is busy.
+Bind **Chutes** as a secondary cloud route in **Cloak Incognito (`127.0.0.1:8742`)** for fast open-weight tool calls behind **Private Data Mask** when your primary cloud quota is busy.
 
 ### Use Case 3: Comparing Hardware E2EE Providers Without Leaving One App
 Keep threads for **Chutes E2EE**, [NEAR AI TEE](/docs/cloak/cloud/near-ai), and [Orbio Incognito](/docs/cloak/cloud/orbio) side by side in Cloak's Chat history—each isolated in its own encrypted local thread.
 
 ## Try combining with…
 
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — pin Chutes for coding tools while blocking leaked secrets pre-send.
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — pin Chutes for coding tools while blocking leaked secrets pre-send.
 - [NEAR AI](/docs/cloak/cloud/near-ai) — compare Chutes' `ML-KEM-768` E2EE flow with NEAR's hybrid `X25519MLKEM768` TLS + E2EE v4 TEE model.
 - [Security Profiles, Tor & Sandboxing](/docs/cloak/settings/security) — pair Chutes API traffic with bundled `tor 0.4.9.16` and Cover Traffic.
 

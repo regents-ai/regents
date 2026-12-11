@@ -267,7 +267,7 @@ defmodule RegentsWeb.TrustBoundariesTest do
             "Environment Soundness Screening",
             "Held-Out Multi-Repeat Lift",
             "Per-Turn ZK / Tor Inference",
-            "CloakDoor",
+            "Cloak Incognito",
             "127.0.0.1:8742",
             "regents defend",
             "SIWA",
@@ -286,7 +286,7 @@ defmodule RegentsWeb.TrustBoundariesTest do
   end
 
   describe "/api/v1/products/defend and overstated-claim regressions" do
-    test "scopes /api/v1/products/defend honestly and pairs with CloakDoor for agent egress control" do
+    test "scopes /api/v1/products/defend honestly and pairs with Cloak Incognito for agent egress control" do
       resp = call_get("/api/v1/products/defend", "application/json", 16)
       assert resp.status == 200
       body = Jason.decode!(resp.resp_body)
@@ -297,10 +297,10 @@ defmodule RegentsWeb.TrustBoundariesTest do
       encoded = Jason.encode!(product)
 
       assert encoded =~
-               "Offline local execution (pair with CloakDoor for agent egress control)"
+               "Offline local execution (pair with Cloak Incognito for agent egress control)"
 
       assert encoded =~ "zero Regents network egress"
-      assert encoded =~ "CloakDoor (127.0.0.1:8742)"
+      assert encoded =~ "Cloak Incognito (127.0.0.1:8742)"
       refute encoded =~ "Source code never leaves your machine"
     end
 

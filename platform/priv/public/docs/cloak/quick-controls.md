@@ -1,6 +1,6 @@
 > **Updated for the latest release {{cloak_docs_release}}**
 
-Cloak is built so you do not have to switch windows or copy sensitive text into a browser every time you have a quick question or want to check your clipboard before pasting. Three lightweight surfaces keep Local AI, Private Cloud AI, CloakDoor status, and your active Security Profile one click or keystroke away: the **Menu Bar Popover**, the **Floating Quick Bar**, and the **2-Ring Radial Command Wheel**.
+Cloak is built so you do not have to switch windows or copy sensitive text into a browser every time you have a quick question or want to check your clipboard before pasting. Three lightweight surfaces keep Local AI, Private Cloud AI, Cloak Incognito status, and your active Security Profile one click or keystroke away: the **Menu Bar Popover**, the **Floating Quick Bar**, and the **2-Ring Radial Command Wheel**.
 
 > **Unified safety across every surface:** Triggering a command from the Menu Bar, Quick Bar, or Radial Command Wheel hits the exact same `Supervisor`, **Private Data Mask**, and **Security Profile** rules as the main workspace. Changing to **`Local only`** or clicking **Scrub Clipboard** updates Connected Apps (`127.0.0.1:8742`) and Chat immediately.
 
@@ -9,12 +9,13 @@ Cloak is built so you do not have to switch windows or copy sensitive text into 
 Clicking the Cloak crown icon in your macOS menu bar (or system tray on Windows and Linux) opens a compact, Rex-style status popover designed for 1-click daily control:
 
 - **Crown Status Badge:** Shows whether helpers are **Running** (`play`), **Paused/Ready** (`pause`), **Starting** (`circle.dotted`), **Stopped**, or **Needs Attention** (`!`), switches to an **animated Darkbloom bloom glyph** when Darkbloom Earn is serving idle compute, and draws a **blue unread ring** when a background reply finishes.
+- **Version, Model & Cloak Incognito Rows:** Under the title the popover always shows three rows: the Cloak version with a copy button, the local model in memory with a **Ready**, **Loading** or **Off** pill, and **Cloak Incognito** with its address (`127.0.0.1:8742`), `Tor` or `Local`, and an **On**, **Paused** or **Off** pill.
 - **Blue Update Indicator:** When **Connections** is set to **All modes** and a newer signed Cloak release is available, a subtle **blue dot** appears on the **Updates** row inside the popover so you can install without opening Settings first. (Paused automatically under `Local only` and `Anon only`.)
 - **Inline Tor Start / Stop & Live Status:** Start or pause Tor + the Sealed Linux MicroVM directly from the header, monitor active model unload state or download progress, and see exact remediation buttons if a helper needs attention.
-- **Pinned Apps Quick Switches:** Any app you **Pin** inside **Apps (CloakDoor)** appears directly under **Private cloud through Cloak** in the menu bar popover. Flip that single tool between `Local ($0)` and its saved cloud rail without disturbing your other apps, or hit **Pause apps** globally in one click.
+- **Pinned Apps Quick Switches:** Any app you **Pin** inside **Apps (Cloak Incognito)** appears directly under **Private cloud through Cloak** in the menu bar popover. Flip that single tool between `Local ($0)` and its saved cloud rail without disturbing your other apps, or hit **Pause apps** globally in one click.
 - **Show / Hide Dock & Taskbar Icon:** Control under **Settings → General → Show app icon** whether Cloak appears in both the Dock and Menu Bar (`Menu bar & Dock`), **Menu bar only**, or **Dock only**.
 
-> **Windows & Linux Note:** The Tauri v2 system tray icon opens a matching **Rex Tray Panel** supporting Security Profile switching (`Local only` / `Anon only` / `All modes`), Start/Pause Tor & Hyper-V/Linux helpers, pinned CloakDoor app switches, Quick Bar toggle, and update notifications.
+> **Windows & Linux Note:** The Tauri v2 system tray icon opens a matching **Rex Tray Panel** supporting Security Profile switching (`Local only` / `Anon only` / `All modes`), Start/Pause Tor & Hyper-V/Linux helpers, pinned Cloak Incognito app switches, Quick Bar toggle, and update notifications.
 
 ## 2. Floating Quick Bar (`⌥Space` / Global Hotkey)
 
@@ -48,7 +49,7 @@ Hold or tap **`Option + Shift + Space`** on macOS—or **`Alt + Shift + Space`**
 ```
 
 - **ASK (North):** Jump straight into Quick Bar, a new **Local Chat**, a new **Cloud Chat**, or a new offline **Voice Note**.
-- **POSTURE (East):** Flip Cloak's master Security Profile instantaneously between **`Local only`**, **`Anon only`**, and **`All modes`**, or **Pause / Resume Apps** across `CloakDoor`.
+- **POSTURE (East):** Flip Cloak's master Security Profile instantaneously between **`Local only`**, **`Anon only`**, and **`All modes`**, or **Pause / Resume Apps** across Cloak Incognito.
 - **PROTECT (South):** Run **Scrub Clipboard** (redacts detected secrets/API keys out of your pasteboard in place), trigger a synthetic **Test Secret Block**, inspect **Live Activity**, or open **Trust & Proofs**.
 - **OPEN (West):** Jump straight to **Connected Apps**, **Cloud & Funds**, **Local / Library**, or **Settings**.
 
@@ -85,7 +86,7 @@ In the middle of reading code or email, press `⌥Space` to open the Quick Bar, 
 ## Try combining with…
 
 - [Private Chat Workspace](/docs/cloak/chat) — pop out Quick Bar conversations into dedicated windows (`⌘⇧P`).
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — pin Claude Code or Hermes into the Menu Bar popover for 1-click Local/Cloud switching.
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — pin Claude Code or Hermes into the Menu Bar popover for 1-click Local/Cloud switching.
 - [Security Profiles, Tor & Sandboxing](/docs/cloak/settings/security) — see what **`Local only`**, **`Anon only`**, and **`All modes`** enforce under the hood.
 - [Complete Settings Reference](/docs/cloak/settings) — customize Quick Bar shortcuts, dock/tray visibility, and notification chimes.
 

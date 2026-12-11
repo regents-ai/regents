@@ -1,14 +1,14 @@
 > **Updated for the latest release {{cloak_docs_release}}**
 
-This quickstart gets **Claude Code**, **Codex**, **OpenCode**, **Goose**, **Hermes 1.0**, **Prime Agent**, **Grok Build**, or any OpenAI/Anthropic SDK running safely through **CloakDoor** (`http://127.0.0.1:8742`, `acceptLocalOnly = true`, cross-site browser `Origin` headers rejected) with **Private Data Mask**, per-app **Spend Guardrails**, and all built-in local and cloud routing rails (`Local ($0)`, `NEAR TEE`, `Venice`, `Boundless / Tempo`, `zkAPI Anon`, plus Cloak `0.10.6`'s expanded cloud providers).
+This quickstart gets **Claude Code**, **Codex**, **OpenCode**, **Goose**, **Hermes 1.0**, **Prime Agent**, **Grok Build**, or any OpenAI/Anthropic SDK running safely through **Cloak Incognito** (`http://127.0.0.1:8742`, `acceptLocalOnly = true`, cross-site browser `Origin` headers rejected) with **Private Data Mask**, per-app **Spend Guardrails**, and all built-in local and cloud routing rails (`Local ($0)`, `NEAR TEE`, `Venice`, `Boundless / Tempo`, `zkAPI Anon`, plus Cloak `0.10.6`'s expanded cloud providers).
 
-> **Terminology map:** **Local AI** is Cloak's offline chat mode (`⌘1`), **Local ($0)** is the zero-cost `CloakDoor` rail, and **`Local Mac only`** / **`Local only`** is the master Security Profile (**Settings → General → Allowed connections**) that hard-blocks all cloud chat modes, cloud `CloakDoor` rails, wallets, and network serving.
+> **Terminology map:** **Local AI** is Cloak's offline chat mode (`⌘1`), **Local ($0)** is the zero-cost Cloak Incognito rail, and **`Local Mac only`** / **`Local only`** is the master Security Profile (**Settings → General → Allowed connections**) that hard-blocks all cloud chat modes, cloud Cloak Incognito rails, wallets, and network serving.
 
-> **How this connects Cloak's five pillars:** Wiring your coding CLI once to `127.0.0.1:8742` ties **Local AI** (`$0` local models), **Private Cloud AI** (multi-provider switching & failover), **CloakDoor** (unified tool wiring + Context MCP + Hermes + Yukon), **Security Settings** (instant profile locks + Tor/microVM isolation), and **Private Payments** (`SpendLedger` + `ShieldedGrantLedger`) into one controllable local control point.
+> **How this connects Cloak's five pillars:** Wiring your coding CLI once to `127.0.0.1:8742` ties **Local AI** (`$0` local models), **Private Cloud AI** (multi-provider switching & failover), **Cloak Incognito** (unified tool wiring + Context MCP + Hermes + Yukon), **Security Settings** (instant profile locks + Tor/microVM isolation), and **Private Payments** (`SpendLedger` + `ShieldedGrantLedger`) into one controllable local control point.
 
 ## Your First 5 Minutes
 
-Verify CloakDoor end-to-end before routing real repositories — no wallet, Linux VM, or cloud account required:
+Verify Cloak Incognito end-to-end before routing real repositories — no wallet, Linux VM, or cloud account required:
 
 1. **01 Connect (`BASE_URL=http://127.0.0.1:8742`):** Copy the 3-line environment snippet (or click **Connect** in **Apps** / **Settings → Connected Apps**) for Claude Code, Codex, OpenCode, Hermes, Grok Build, or Goose.
 2. **02 Intercept (`400 secret_blocked · 0 bytes sent`):** Trigger a synthetic Stripe, AWS, or PEM private key leak and watch Cloak hard-block it pre-send with the interactive **Private Data Mask** alert.
@@ -21,7 +21,7 @@ Read [Trust Boundaries & Verification]({{origin}}/docs/trust-boundaries) for the
 - **App running & unlocked:** Regents Cloak (`{{cloak_docs_release}}`) must be running with your device keystore unlocked for `http://127.0.0.1:8742` to listen (port configurable under **Settings → Developer**).
 - **When you do NOT need to press Start Tor:** `Local ($0)`, direct `NEAR TEE`, direct `Venice` HTTPS (Tor off), and direct non-Tor cloud routes work immediately without launching Tor or the Sealed Linux MicroVM.
 - **When you DO need to press Start Tor:** Tor-routed `Venice`, `Boundless (Tempo USDC.e)`, and `zkAPI Anon` require clicking **Start Tor** (menu bar / Settings, or `cloak start`) to boot bundled `tor 0.4.9.16`, the NIC-less Sealed Linux MicroVM (`2048 MiB` boot RAM reclaiming to a `512 MiB` idle balloon floor on macOS), and the local `Qwen 3.5 9B` prompt rewriter.
-- **Security Profile changes take effect immediately:** Switching **Allowed connections** (`Local only` / `Local Mac only`, `Anon only`, or `All modes`) enforces on the very next CloakDoor request inside `Supervisor` with zero restart required.
+- **Security Profile changes take effect immediately:** Switching **Allowed connections** (`Local only` / `Local Mac only`, `Anon only`, or `All modes`) enforces on the very next Cloak Incognito request inside `Supervisor` with zero restart required.
 
 ## 2. Generate, Copy, Rotate, or Revoke an App Key
 
@@ -49,7 +49,7 @@ Cloak `LocalToolDetector` scans installed configurations for **Claude Code, Anti
 
 ## 3. Auth Environment Variables (`ANTHROPIC_API_KEY` vs `ANTHROPIC_AUTH_TOKEN`)
 
-CloakDoor accepts your `cloak-<64 hex>` key in either Anthropic (`x-api-key`) or Bearer (`Authorization: Bearer`) headers:
+Cloak Incognito accepts your `cloak-<64 hex>` key in either Anthropic (`x-api-key`) or Bearer (`Authorization: Bearer`) headers:
 
 ```bash
 # Standard launch (works cleanly when no claude.ai OAuth session takes precedence)
@@ -59,7 +59,7 @@ CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
 claude
 
 # Recommended if you already have a saved claude.ai OAuth login in Claude Code:
-# setting ANTHROPIC_AUTH_TOKEN guarantees Claude Code sends Bearer auth to CloakDoor
+# setting ANTHROPIC_AUTH_TOKEN guarantees Claude Code sends Bearer auth to Cloak Incognito
 # instead of colliding with an existing claude.ai OAuth session.
 ANTHROPIC_BASE_URL=http://127.0.0.1:8742 \
 ANTHROPIC_AUTH_TOKEN=cloak-<64-hex> \
@@ -75,7 +75,7 @@ Release **0.10.6** ships native first-class support inside **Apps** for **Hermes
 
 - **Hermes 1.0 Integration (Phases 1 & 2):** Syncs portable local memory (`USER.md` / `MEMORY.md`), compacts older context at `$0` locally before cloud escalations, runs **Cloud Migration Audit** checks, creates scrubbed sharing bundles, displays upstream **`Prompt cache preserved`** status where supported, and supports **`$0` Local Aux** helper turns.
 - **Remote MCP Bridge (`cloak-rmcp-…`):** Issue time-bounded, capability-scoped leases from **Apps → Hermes / Remote MCP** so authorized remote collaborators invoke opt-in Context (`cloak_get_profile`, `cloak_search_library`, `cloak_get_memory`, `cloak_get_projects`, `cloak_write_draft`) or `cloak_tm_*` Taskmarket tools without exposing raw filesystem paths. Strictly blocked under `Local only` or Offline Session locks.
-- **Compete on Yukon:** Toggle the **Compete on Yukon** card in **Apps** to install `regents-yukon/SKILL.md` atomically, enforce CloakDoor routing, daily spend caps, Private Data Mask, battery/thermal throttling, and overnight competition windows, and copy the guarded launch command.
+- **Compete on Yukon:** Toggle the **Compete on Yukon** card in **Apps** to install `regents-yukon/SKILL.md` atomically, enforce Cloak Incognito routing, daily spend caps, Private Data Mask, battery/thermal throttling, and overnight competition windows, and copy the guarded launch command.
 
 ## 5. Per-App Routing, Private Data Mask & Model Aliases
 
@@ -83,7 +83,7 @@ Release **0.10.6** ships native first-class support inside **Apps** for **Hermes
 - **Private Data Mask & `NewmeanPII`:** Scans outbound JSON pre-send (`Block` → `HTTP 400 secret_blocked` with `0 bytes sent`, `Scrub & Send`, or `Reroute Local ($0)`), applies temporary Rewrite + Rehydration placeholders, and optionally runs on-device Neural PII (`NewmeanPII`, fail-closed `503 neural_pii_unavailable` unless you opt into **Degraded (regex-only)** which emits response header `X-Cloak-Privacy-Mode: degraded-regex-only`). See [Private Data Mask & Spend Guardrails](/docs/cloak/firewall) for full rules.
 - **Claude Alias Resolution:** On `/v1/messages`, exact Claude IDs work natively on `Boundless (Tempo)` and `zkAPI Anon` (and gateway providers carrying Claude); on `Local ($0)`, `NEAR TEE`, and `Venice`, aliases like `claude-sonnet-4-6` map automatically to that rail's active open-weight model so Claude Code keeps running smoothly.
 
-## 6. CloakDoor Limits & Streaming Behavior
+## 6. Cloak Incognito Limits & Streaming Behavior
 
 | Parameter | Limit / Behavior |
 | --- | --- |
@@ -107,7 +107,7 @@ cloak status
 cloak crypto-status --json
 ```
 
-Run `curl` smoke tests against `CloakDoor` (`cloak-...` = key copied from **Apps**):
+Run `curl` smoke tests against Cloak Incognito (`cloak-...` = key copied from **Apps**):
 
 ```bash
 # 1. List available models (zero spend)
@@ -149,7 +149,7 @@ curl -i http://127.0.0.1:8742/v1/messages \
   }'
 ```
 
-> **Windows & Linux Note:** On **Windows 10/11**, install `cloak.exe` from the installer folder or add it to `%PATH%` and configure `%USERPROFILE%\.claude\settings.json` with `1-Click Connect`. On **Linux**, `.deb`/`.rpm` installs `/usr/bin/cloak`, and CloakDoor wraps compatible spawned MCP/tool hooks with `bubblewrap` + Landlock LSM.
+> **Windows & Linux Note:** On **Windows 10/11**, install `cloak.exe` from the installer folder or add it to `%PATH%` and configure `%USERPROFILE%\.claude\settings.json` with `1-Click Connect`. On **Linux**, `.deb`/`.rpm` installs `/usr/bin/cloak`, and Cloak Incognito wraps compatible spawned MCP/tool hooks with `bubblewrap` + Landlock LSM.
 
 ## Use Cases
 
@@ -164,7 +164,7 @@ Enable **Compete on Yukon** in **Apps** so idle-hour model runs execute only whe
 
 ## Try combining with…
 
-- [Connected Apps & CloakDoor](/docs/cloak/apps) — manage app rules, pinning, Smart Failover, and `ShieldedGrantLedger`.
+- [Connected Apps & Cloak Incognito](/docs/cloak/apps) — manage app rules, pinning, Smart Failover, and `ShieldedGrantLedger`.
 - [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — test custom patterns in the Firewall Test Sheet.
 - [Projects](/docs/cloak/local/projects) — maintain per-repository Private Words automatically attached to tool traffic.
 
