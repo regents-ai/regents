@@ -1011,7 +1011,8 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         <p>
           Empirical GPU and harness runs executed by Techtree Uplift Factory on disjoint held-out
           splits, reporting exact paired statistical tests, verification receipts, and honest
-          production gates.
+          production gates. Entries marked Independent are re-checks of another team's published
+          results, done outside the Factory.
         </p>
       </header>
 
@@ -1369,6 +1370,17 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
             <dd :if={@experiment.verification.package_sha256}>
               <code>{@experiment.verification.package_sha256}</code>
             </dd>
+            <dt :if={@experiment.verification.evidence_url}>Evidence</dt>
+            <dd :if={@experiment.verification.evidence_url}>
+              <a
+                class="text-link"
+                href={@experiment.verification.evidence_url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {String.replace_prefix(@experiment.verification.evidence_url, "https://", "")} ↗
+              </a>
+            </dd>
           </dl>
         </div>
 
@@ -1477,7 +1489,8 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         prompt_alignment: experiment.verification.prompt_alignment,
         package_name: experiment.verification.package_name,
         package_size: experiment.verification.package_size,
-        package_sha256: experiment.verification.package_sha256
+        package_sha256: experiment.verification.package_sha256,
+        evidence_url: experiment.verification.evidence_url
       },
       permalink: receipt_permalink(experiment.id)
     })

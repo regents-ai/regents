@@ -49,7 +49,8 @@ defmodule Regents.Techtree.Experiments do
           prompt_alignment: String.t(),
           package_name: String.t() | nil,
           package_size: String.t(),
-          package_sha256: String.t() | nil
+          package_sha256: String.t() | nil,
+          evidence_url: String.t() | nil
         }
 
   @type t :: %{
@@ -67,7 +68,7 @@ defmodule Regents.Techtree.Experiments do
           stat_detail: String.t(),
           model: String.t(),
           hardware: String.t(),
-          held_out_trials: pos_integer(),
+          held_out_trials: non_neg_integer(),
           split_summary: String.t(),
           efficiency_summary: String.t(),
           ecosystem_targets: [String.t()],
@@ -324,6 +325,7 @@ defmodule Regents.Techtree.Experiments do
         package_name: exp.verification.package_name,
         package_size: exp.verification.package_size,
         package_sha256: exp.verification.package_sha256,
+        evidence_url: exp.verification.evidence_url,
         merge_delta: exp.verification.merge_delta,
         prompt_alignment: exp.verification.prompt_alignment,
         receipt_url:
@@ -344,7 +346,7 @@ defmodule Regents.Techtree.Experiments do
     true = is_list(lanes) and lanes != [] and Enum.all?(lanes, &(&1 in @lanes))
 
     held_out_trials = Map.fetch!(raw, "held_out_trials")
-    true = is_integer(held_out_trials) and held_out_trials > 0
+    true = is_integer(held_out_trials) and held_out_trials >= 0
 
     arms = raw |> Map.fetch!("arms") |> Enum.map(&parse_arm/1)
     true = arms != []
@@ -404,12 +406,16 @@ defmodule Regents.Techtree.Experiments do
     sha = Map.get(raw, "package_sha256")
     true = is_nil(sha) or Regex.match?(~r/\A[0-9a-f]{64}\z/, sha)
 
+    evidence_url = opt_text!(raw, "evidence_url")
+    true = is_nil(evidence_url) or String.starts_with?(evidence_url, "https://")
+
     %{
       merge_delta: req_text!(raw, "merge_delta"),
       prompt_alignment: req_text!(raw, "prompt_alignment"),
       package_name: opt_text!(raw, "package_name"),
       package_size: req_text!(raw, "package_size"),
-      package_sha256: sha
+      package_sha256: sha,
+      evidence_url: evidence_url
     }
   end
 

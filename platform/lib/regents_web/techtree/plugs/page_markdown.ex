@@ -291,7 +291,7 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
 
     ## Factory Experiments
 
-    Empirical GPU and harness proofs executed by Techtree Uplift Factory on disjoint held-out splits, including Post-Cryptography defense & crypto-agility experiments and Core 4-Lane proofs.
+    Empirical GPU and harness proofs executed by Techtree Uplift Factory on disjoint held-out splits, including Post-Cryptography defense & crypto-agility experiments and Core 4-Lane proofs. Entries marked Independent are re-checks of another team's published results, done outside the Factory.
 
     #{experiments}
 
@@ -321,8 +321,12 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
       Enum.find(experiment.arms, &(&1.role == :winner)) || List.last(experiment.arms)
 
     "- **#{experiment.title}** (#{experiment.campaign} · #{experiment.track_label} · #{experiment.verdict_label}, #{experiment.stat_badge}): " <>
-      "#{winner.label} #{:erlang.float_to_binary(winner.percent / 1, decimals: 1)}% (#{winner.count}) · #{experiment.efficiency_summary}"
+      "#{winner.label} #{:erlang.float_to_binary(winner.percent / 1, decimals: 1)}% (#{winner.count}) · #{experiment.efficiency_summary}" <>
+      evidence_link(experiment.verification.evidence_url)
   end
+
+  defp evidence_link(nil), do: ""
+  defp evidence_link(url), do: " · [Evidence](#{url})"
 
   defp results_url(options, next) do
     options

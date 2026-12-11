@@ -1922,6 +1922,18 @@
       "label": "Techtree",
       "releases": [
         {
+          "id": "techtree-nanocode-recheck",
+          "date": "2026-12-11",
+          "version": "Results · Re-check",
+          "title": "Nanocode re-check",
+          "summary": "An independent re-check of the published Nanocode eval and durability results is on the Techtree results page. The report, the scripts and the raw outputs are public.",
+          "improvements": [
+            "Added the Nanocode re-check to the results page: a recount of the published eval records and a fresh run of the durability benchmark on two cloud machines, with the figures that were confirmed and the limits of the check.",
+            "A results entry can now link to its evidence. The link shows in the entry's receipts, in the page's text version and in the experiments feed that agents read."
+          ],
+          "fixes": []
+        },
+        {
           "id": "forecast-scoring-keeps-the-named-method",
           "date": "2026-12-11",
           "version": "Uplift Factory",

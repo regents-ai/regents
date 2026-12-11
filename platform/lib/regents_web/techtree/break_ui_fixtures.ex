@@ -686,7 +686,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
           prompt_alignment: "Baseline T=1.0 vs Candidate T=0.0 — #{cat.long_url}",
           package_name: cat.filename,
           package_size: "12,345.6 MB",
-          package_sha256: @sha_a
+          package_sha256: @sha_a,
+          evidence_url: cat.long_url
         },
         caveats: [cat.xss_literal, cat.long_paragraph, cat.long_url]
       },
@@ -720,7 +721,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
           prompt_alignment: "Exact match",
           package_name: nil,
           package_size: "1 bytes",
-          package_sha256: nil
+          package_sha256: nil,
+          evidence_url: nil
         },
         caveats: ["Single-trial smoke check."]
       }
@@ -758,7 +760,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
         prompt_alignment: "Exact",
         package_name: "single.tar.gz",
         package_size: "1 bytes",
-        package_sha256: @sha_a
+        package_sha256: @sha_a,
+        evidence_url: nil
       },
       caveats: ["1 case only."]
     }
