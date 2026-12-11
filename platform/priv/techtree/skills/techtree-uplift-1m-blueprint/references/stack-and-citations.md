@@ -27,9 +27,9 @@ Prefer pinned upstream libraries over custom glue:
 
 ---
 
-## 2. Minimal 10-File Clean-Room Layout (~2,200 LOC)
+## 2. Suggested 10-File Clean-Room Layout (Implementation Guidance)
 
-Keep the core engine flat and auditable before adding any web dashboard or daemon:
+This flat ~2,200 LOC layout is recommended implementation guidance (not a rigid acceptance requirement) to keep the core engine auditable before adding any web dashboard or daemon:
 
 ```text
 uplift/

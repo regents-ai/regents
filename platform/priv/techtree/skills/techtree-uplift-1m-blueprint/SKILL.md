@@ -7,14 +7,14 @@ description: Clean-room blueprint for building a coupled Skill + Environment upl
 
 Reproduce coupled Skill + Environment uplift from `git init` within **1,000,000 total coding-agent tokens** by composing pinned upstream libraries, isolating inner-loop search outside the agent chat window, and enforcing twelve non-negotiable empirical invariants from turn 1.
 
-## 1. Budget Allocation (Hard 1M-Token Envelope)
+## 1. Budget Allocation (Proposed 1M-Token Reconstruction Target)
 
-Allocate coding-agent tokens across six bounded phases and refuse open-ended exploration:
+Allocate coding-agent tokens across six bounded phases (implementation guidance for a metered clean-room reconstruction; token accounting covers input, output, cached reads, reasoning tokens, retries, evaluation, and blind reviewers):
 
-| Phase | Token Cap | Core Deliverable | Exit Gate |
+| Phase | Target Cap | Core Deliverable | Exit Gate |
 | :--- | ---: | :--- | :--- |
-| 0. Contract Freeze | 50k | Freeze `target_profile`, splits, and all 12 invariants | Spec & schemas committed |
-| 1. Coupled Core | 160k | ~1,500–2,200 LOC across 10 Python modules | Unit tests + `oracle=1.0`, `nop=0.0`, 0/N anti-hack probes |
+| 0. Contract Freeze | 50k | Freeze `target_profile`, splits, and protocol/failure taxonomy | Spec & schemas committed |
+| 1. Coupled Core | 160k | Compact Python core (guidance: ~10 modules, ~1,500–2,200 LOC) | Unit tests + `oracle=1.0`, `nop=0.0`, 0/N anti-hack probes |
 | 2. Compute & Smoke | 100k | Batch Colab/API runner + 10s runtime smoke gate | 1 known-good prompt + 1 tool-call episode pass on target |
 | 3. Controlled Arena | 180k | 120-case suite (`60/20/40`), 4 arms (`no_skill`, `original`, `gepa_pareto`, `microsoft_skillopt`) | `>= +45 pp` held-out (`p <= 0.0001`), 0 protected regressions |
 | 4. Zero-Case Portfolio | 180k | 10 public Skills, 0 pre-written cases (`Initial -> Final Env`) | `>= 95%` task qualification, 0/10 regressions, `10/10` SHA-256 intact |
@@ -82,22 +82,22 @@ Implement these five contracts before writing any UI, marketplace glue, or secon
    - Assemble the customer archive exclusively from an allowlisted public schema (`SKILL.md`, `SKILL.md.patch`, `ADOPTION.md`, `report.md`, `env/initial/`, `env/final/frozen_final/`, `env/final/regression_probes/`, `eval/`, `rerun.sh`).
    - Unpack-test every archive to assert zero `working/` or `selection/` files and zero internal cost, CU, or billing keys.
 
-## 4. Twelve Non-Negotiable Invariants (Skip the 99M-Token Graveyard)
+## 4. Twelve Guardrails: Protocol Requirements vs. Observed Failures
 
-Enforce these twelve rules unconditionally; read [references/graveyard-12-traps.md](references/graveyard-12-traps.md) for the empirical failure numbers and retest triggers behind each one:
+Distinguish durable protocol requirements from scoped empirical observations (read [references/graveyard-12-traps.md](references/graveyard-12-traps.md) for observed numbers, mechanisms, and conditional retest triggers before overriding any observed-failure rule):
 
-1. Never use the small target model as its own Skill proposer.
-2. Never allow unconstrained full-file Skill rewrites without protected-rule guards.
-3. Never substitute a proxy model or different quantization on certifying proofs.
-4. Never train a specialist `no_skill` and serve it with `SKILL.md` re-attached.
-5. Never run RL with `bfloat16` LoRA master weights or `bfloat16` AdamW states at small learning rates (`lr ~ 5e-6`); use `float32` master weights and optimizer states plus `max_staleness = 1` and KL anchor (`beta = 0.10`).
-6. Never burn compute on `Majority@8` voting or naive model-souping; reallocate to decoupled Skill search or `<1 CU` LoRA SFT.
-7. Never launch a sweep on a new inference engine or parser without passing the 10-second smoke gate (check `vLLM --tool-call-parser` and `llama.cpp --reasoning-budget` Jinja interactions).
-8. Never ship internal cost/CU keys or dev splits in customer JSON or archives.
-9. Never implement Tempo MPP server-memo challenges in `hash` mode or hand-roll `type 0x76` signing with generic `eth_account`; advertise `supportedModes: ["pull"]`, use official `x402` / `mppx` SDKs, and write a durable client purchase journal before submitting payment.
-10. Never promote hardware kernel optimizations based solely on proxy hardware; gate on target hardware and isolated cold-SLC profiling.
-11. Never keep failed hypotheses solely in chat history; log conditional failure memory in `dead_ends.json` (`hypothesis -> config -> evidence -> mechanism -> retest_triggers`).
-12. Never trust a single agent to certify its own uplift; route claims through 2 blind failure-mode reviewers and measure **all-in cost per held-out improved Skill** across all attempts.
+1. **[Observed Failure]** Avoid using a small target model as its own Skill proposer (retest only if a new small model proves self-critique parity on a controlled multi-rule arena).
+2. **[Protocol Requirement]** Never allow unconstrained full-file Skill rewrites without protected-rule non-regression guards.
+3. **[Protocol Requirement]** Never substitute a proxy model or different quantization on certifying proofs.
+4. **[Observed Failure]** Never train a specialist `no_skill` and serve it with `SKILL.md` re-attached without passing a `2x2` train/serve prompt-compatibility check.
+5. **[Observed Failure]** Avoid `bfloat16` LoRA master weights or `bfloat16` AdamW states at small RL learning rates (`lr ~ 5e-6`); default to `float32` master weights/optimizer states, `max_staleness = 1`, and KL anchor (`beta = 0.10`).
+6. **[Observed Failure]** Avoid spending compute on `Majority@8` voting or naive model-souping before testing decoupled Skill search or `<1 CU` LoRA SFT.
+7. **[Protocol Requirement]** Never launch a sweep on a new inference engine or parser without passing the 10-second smoke gate (check `vLLM --tool-call-parser` and `llama.cpp --reasoning-budget` Jinja interactions).
+8. **[Protocol Requirement]** Never ship internal cost/CU keys or dev splits in customer JSON or archives.
+9. **[Protocol Requirement]** Never implement Tempo MPP server-memo challenges in `hash` mode or hand-roll `type 0x76` signing with generic `eth_account`; advertise `supportedModes: ["pull"]`, use official `x402` / `mppx` SDKs, and write a durable client purchase journal before submitting payment.
+10. **[Observed Failure / Protocol]** Never promote hardware kernel optimizations based solely on proxy hardware; gate on target hardware and isolated cold-SLC profiling.
+11. **[Protocol Requirement]** Never keep failed hypotheses solely in chat history; log conditional failure memory in `dead_ends.json` (`hypothesis -> config -> evidence -> mechanism -> retest_triggers`).
+12. **[Protocol Requirement]** Never trust a single agent to certify its own uplift; route claims through 2 blind failure-mode reviewers and measure **all-in cost per held-out improved Skill** across all attempts.
 
 ## 5. Progressive-Disclosure References
 

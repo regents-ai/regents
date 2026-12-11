@@ -7,10 +7,10 @@ defmodule RegentsWeb.Techtree.ProceduresLiveTest do
   alias RegentsWeb.Techtree.{HomeLive, Layouts, ProceduresLive, ProceduresPaper}
 
   describe "ProceduresPaper compiled artifacts and discovery registration" do
-    test "exposes verified 8-page PDF, canonical LaTeX source, and full Markdown edition" do
+    test "exposes verified 9-page PDF, canonical LaTeX source, and full Markdown edition" do
       meta = ProceduresPaper.metadata()
 
-      assert meta.pages == 8
+      assert meta.pages == 9
       assert meta.pdf_bytes > 50_000
       assert byte_size(meta.pdf_sha256) == 64
       assert String.starts_with?(ProceduresPaper.pdf_binary(), "%PDF-")
@@ -27,6 +27,8 @@ defmodule RegentsWeb.Techtree.ProceduresLiveTest do
       assert ProceduresPaper.markdown() =~ "techtree-uplift-1m-blueprint"
       assert ProceduresPaper.markdown() =~ "Appendix A. 1M-Token Clean-Room Reproduction Guide"
       assert ProceduresPaper.markdown() =~ "73f3ce21a692"
+      assert ProceduresPaper.markdown() =~ "66132b52cc4f"
+      assert ProceduresPaper.markdown() =~ "PASS_WITH_CAVEATS"
       assert ProceduresPaper.markdown() =~ "`GEPA` Pareto"
       assert ProceduresPaper.markdown() =~ "`Skill2Env`"
       assert ProceduresPaper.markdown() =~ "92.5–100.0%"

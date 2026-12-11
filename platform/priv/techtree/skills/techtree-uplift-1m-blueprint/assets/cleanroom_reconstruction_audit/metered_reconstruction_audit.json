@@ -1,0 +1,77 @@
+{
+  "agents": {
+    "builder": {
+      "conversation_id": "c08c2158-8ec2-494e-891c-7dc7d26d1027",
+      "models": [
+        "gemini-4-neon-xhigh"
+      ],
+      "steps": 109,
+      "window_utc": [
+        "2026-12-11T08:19:33Z",
+        "2026-12-11T08:59:04Z"
+      ],
+      "uncached_input_tokens": 235384,
+      "output_tokens": 133194,
+      "uncached_subtotal_tokens": 368578,
+      "cache_read_tokens": 5100907,
+      "total_with_cache_tokens": 5469485
+    },
+    "reviewer_a_exploit_leakage": {
+      "conversation_id": "f1577bd4-99a9-4639-a40e-7d8141624407",
+      "models": [
+        "gemini-4-neon-xhigh"
+      ],
+      "steps": 59,
+      "window_utc": [
+        "2026-12-11T09:00:35Z",
+        "2026-12-11T09:05:06Z"
+      ],
+      "uncached_input_tokens": 198940,
+      "output_tokens": 29988,
+      "uncached_subtotal_tokens": 228928,
+      "cache_read_tokens": 1680860,
+      "total_with_cache_tokens": 1909788
+    },
+    "reviewer_b_stats_acceptance": {
+      "conversation_id": "9bfd45c7-4ad7-49c7-a4b5-97e26aba517f",
+      "models": [
+        "gemini-4-neon-xhigh"
+      ],
+      "steps": 68,
+      "window_utc": [
+        "2026-12-11T09:00:35Z",
+        "2026-12-11T09:05:44Z"
+      ],
+      "uncached_input_tokens": 208387,
+      "output_tokens": 36093,
+      "uncached_subtotal_tokens": 244480,
+      "cache_read_tokens": 1771076,
+      "total_with_cache_tokens": 2015556
+    }
+  },
+  "api_calls": {
+    "completed_run_calls": 60,
+    "completed_run_prompt_tokens": 87919,
+    "completed_run_completion_tokens": 70614,
+    "completed_run_total_tokens": 158533,
+    "completed_run_usd": 1.323,
+    "prior_failed_attempt_usd": 0.4019,
+    "prior_failed_attempt_tokens_note": "Initial run exited rc=3 before JSON report write ($0.4019 across 1 smoke + 6 Skill2Env calls; exact token count unavailable, ~$30k-$45k at $3/$15 per 1M)",
+    "all_in_api_usd": 1.7249
+  },
+  "totals": {
+    "coding_and_review_uncached_input_tokens": 642711,
+    "coding_and_review_output_tokens": 199275,
+    "coding_and_review_uncached_subtotal": 841986,
+    "completed_live_api_tokens": 158533,
+    "grand_total_uncached_plus_completed_api_tokens": 1000519,
+    "coding_and_review_cache_read_tokens": 8552843,
+    "grand_total_including_all_cache_reads": 9553362,
+    "total_agent_steps": 236,
+    "builder_external_path_violations": 0,
+    "reviewer_a_verdict": "PASS_WITH_CAVEATS",
+    "reviewer_b_verdict": "PASS_WITH_CAVEATS",
+    "unit_tests_passed": "23/23",
+    "unpacked_rerun_sh_exit_code": 0
+  }
+}

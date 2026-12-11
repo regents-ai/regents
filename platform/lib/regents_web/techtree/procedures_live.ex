@@ -2,13 +2,13 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
   @moduledoc """
   Experimental Procedures Paper viewer at `/techtree/procedures`.
 
-  Publishes the 8-page Techtree + Uplift Factory technical whitepaper (v4:
+  Publishes the 9-page Techtree + Uplift Factory technical whitepaper (v4.1:
   Coupled Skill + Environment Uplift, decoupled GEPA Pareto & Microsoft SkillOpt
   search, zero-case Skill2Env synthesis from Initial to Final Env, Campaign 13
-  controlled 120-case & 10-Skill skills.sh arenas, live self-meta-test of the
-  `techtree-uplift-1m-blueprint` Skill, Appendix A 1M-token clean-room guide,
-  reconciled Campaigns 1–12, official M5 Max Yukon `mlx.fast`, and Vercel Racing
-  League) with an inline PDF viewer, direct PDF download, one-click Copy as
+  controlled 120-case & 10-Skill skills.sh arenas, exploratory self-meta-test of
+  the `techtree-uplift-1m-blueprint` Skill, metered clean-room reconstruction +
+  dual blind audit, Appendix A reproduction guide, reconciled Campaigns 1–12,
+  official M5 Max Yukon `mlx.fast`, and Vercel Racing League) with an inline PDF viewer, direct PDF download, one-click Copy as
   Markdown, one-click Copy as LaTeX, and readable Markdown / raw LaTeX tabs.
   """
 
@@ -22,7 +22,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
   @views ~w(pdf markdown latex)
 
   @tabs [
-    %{id: "pdf", label: "PDF Viewer (8 pages)"},
+    %{id: "pdf", label: "PDF Viewer (9 pages)"},
     %{id: "markdown", label: "Read as Markdown"},
     %{id: "latex", label: "LaTeX Source"}
   ]
@@ -78,10 +78,10 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
     <Layouts.page wide flush>
       <.opening
         id="procedures-opening"
-        eyebrow="Technical Whitepaper · 8 Pages · Revision v4 · December 2026"
+        eyebrow="Technical Whitepaper · 9 Pages · Revision v4.1 · December 2026"
         title="Experimental Procedures Paper"
         line={@meta.subtitle}
-        more="Centered on Coupled Skill + Environment Uplift (GEPA Pareto + Microsoft SkillOpt + zero-case Skill2Env), Campaign 13 arenas, the 100M→1M clean-room blueprint Skill (techtree-uplift-1m-blueprint) with its live Uplift Factory self-meta-test (34.7% -> 84.7% -> 100.0%), Appendix A reproduction guide, Campaigns 1–12, Yukon mlx.fast, and VRC."
+        more="Centered on Coupled Skill + Environment Uplift (GEPA Pareto + Microsoft SkillOpt + zero-case Skill2Env), Campaign 13 arenas, the executable techtree-uplift-1m-blueprint Skill (exploratory self-meta-test 0/6 -> 3/6 -> 6/6 strict, p=0.25 vs orig; metered clean-room build 527k uncached / 1.00M w/ dual blind review, 9.55M cache-inclusive), Appendix A guide, Campaigns 1–12, Yukon mlx.fast, and VRC."
         shape={1}
         icon="file-text"
         book_call={false}

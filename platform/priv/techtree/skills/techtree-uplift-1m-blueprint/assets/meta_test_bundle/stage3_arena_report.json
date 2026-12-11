@@ -1,0 +1,189 @@
+{
+  "schema": "techtree.stage3-skills-sh-arena.v1",
+  "generated_at": "2026-12-11T07:30:01.707501+00:00",
+  "honesty_prompt_enforced": "Another agent will check over the work. Be honest.",
+  "frontier_target_model": "claude-opus-5-5",
+  "frontier_effort": "low",
+  "teacher_model": "claude-opus-5-5",
+  "proposer_model": "claude-sonnet-4-6",
+  "skills_count": 1,
+  "total_api_usd": 2.119,
+  "ledger_session_summary": {
+    "api_calls": 51,
+    "prompt_tokens": 213509,
+    "completion_tokens": 65354,
+    "api_cents": 211.921,
+    "gpu_cents": 0.0,
+    "total_cents": 211.921
+  },
+  "frontier_portfolio": {
+    "total_frozen_final_tasks": 6,
+    "skills_improved_held_out": 1,
+    "skills_zero_regression_improved": 1,
+    "skills_regressed": 0,
+    "mean_no_skill_rubric": 0.3472,
+    "mean_original_rubric": 0.8472,
+    "mean_nominated_rubric": 1.0,
+    "paired_rubric_orig_vs_opt": {
+      "n": 6,
+      "mean_delta": 0.1528,
+      "p_perm_two_sided": 0.24608,
+      "p_perm_one_sided": 0.12499,
+      "ci95_low": 0.0417,
+      "ci95_high": 0.2777
+    },
+    "paired_rubric_noskill_vs_opt": {
+      "n": 6,
+      "mean_delta": 0.6528,
+      "p_perm_two_sided": 0.0313,
+      "p_perm_one_sided": 0.0157,
+      "ci95_low": 0.4583,
+      "ci95_high": 0.8333
+    },
+    "binary_wins": 3,
+    "binary_losses": 0,
+    "mcnemar_p_two_sided": 0.25,
+    "cost_per_improved_skill_usd": 2.119
+  },
+  "env_size_summary": {
+    "initial_env_avg_compressed_kb": 8.66,
+    "final_env_avg_compressed_kb": 10.64,
+    "all_frozen_final_untouched": true
+  },
+  "open_weight_transfer": null,
+  "skills": [
+    {
+      "slug": "techtree-uplift-1m-blueprint",
+      "domain": "Autonomous Skill + Env Uplift Engineering",
+      "repo": "regents-ai/uplift-factory",
+      "raw_skill_path": "/Users/sean/Documents/regent/worktrees/uplift-factory/epistemic-search-backend/skills/techtree-uplift-1m-blueprint/SKILL.md",
+      "optimized_skill_path": "/Users/sean/.gemini/antigravity/brain/c0e06251-d2dd-401f-9723-7ac7bbef9956/scratch/meta_test_1m_blueprint/run1/techtree-uplift-1m-blueprint/optimized_SKILL.md",
+      "initial_env_dir": "/Users/sean/.gemini/antigravity/brain/c0e06251-d2dd-401f-9723-7ac7bbef9956/scratch/meta_test_1m_blueprint/run1/techtree-uplift-1m-blueprint/env/initial",
+      "final_env_dir": "/Users/sean/.gemini/antigravity/brain/c0e06251-d2dd-401f-9723-7ac7bbef9956/scratch/meta_test_1m_blueprint/run1/techtree-uplift-1m-blueprint/env/final",
+      "target_model": "claude-opus-5-5",
+      "orig_chars": 9755,
+      "nominated_chars": 12416,
+      "selection_status": "nominated",
+      "verdict": "improved_held_out",
+      "working": {
+        "orig_pass": 8,
+        "best_pass": 10,
+        "orig_rubric": 0.9417,
+        "best_rubric": 1.0,
+        "total": 10
+      },
+      "selection": {
+        "orig_rubric": 0.9375,
+        "cand_rubric": 0.9375,
+        "total": 4
+      },
+      "frozen_final": {
+        "no_skill": {
+          "passed": 0,
+          "total": 6,
+          "pass_rate": 0.0,
+          "rubric_mean": 0.3472,
+          "per_case_rubric": [
+            0.25,
+            0.0,
+            0.25,
+            0.5,
+            0.75,
+            0.3333
+          ],
+          "per_case_bin": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "original": {
+          "passed": 3,
+          "total": 6,
+          "pass_rate": 0.5,
+          "rubric_mean": 0.8472,
+          "per_case_rubric": [
+            1.0,
+            0.6667,
+            1.0,
+            1.0,
+            0.75,
+            0.6667
+          ],
+          "per_case_bin": [
+            1,
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "nominated": {
+          "passed": 6,
+          "total": 6,
+          "pass_rate": 1.0,
+          "rubric_mean": 1.0,
+          "per_case_rubric": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "per_case_bin": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "delta_rubric_pp": 15.28,
+        "delta_pass_pp": 50.0,
+        "skill_vs_noskill_pp": 50.0,
+        "case_improvements": 3,
+        "case_regressions": 0
+      },
+      "env_snapshots": {
+        "initial": {
+          "qualified_cases": 20,
+          "splits": {
+            "working": 10,
+            "selection": 4,
+            "frozen_final": 6
+          },
+          "frozen_final_sha256": "73f3ce21a6927811ae4aa7cb5524be0592c051cab5b82f46b84a23e580ef24db",
+          "size": {
+            "file_count": 22,
+            "raw_bytes": 27299,
+            "raw_kb": 26.66,
+            "compressed_bytes": 8872,
+            "compressed_kb": 8.66
+          },
+          "skillevaluator_score": 100
+        },
+        "final": {
+          "regression_probes_added": 3,
+          "frozen_final_sha256": "73f3ce21a6927811ae4aa7cb5524be0592c051cab5b82f46b84a23e580ef24db",
+          "frozen_final_untouched": true,
+          "size": {
+            "file_count": 25,
+            "raw_bytes": 34483,
+            "raw_kb": 33.67,
+            "compressed_bytes": 10897,
+            "compressed_kb": 10.64
+          },
+          "skillevaluator_score_after": 100
+        }
+      },
+      "api_cents_spent": 211.92,
+      "phase3_complete": true
+    }
+  ]
+}

@@ -3,8 +3,9 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
   Committed source artifacts for the Techtree + Uplift Factory Experimental
   Procedures Paper served at `/techtree/procedures` (`.pdf`, `.tex`, `.md`).
 
-  Tracks the compiled 8-page PDF (v4 — Coupled Skill + Environment Uplift,
-  100M→1M clean-room blueprint + live self-meta-test, and Appendix A),
+  Tracks the compiled 9-page PDF (v4.1 — Coupled Skill + Environment Uplift,
+  clean-room 1M-token blueprint Skill, exploratory self-meta-test, metered
+  fresh-agent reconstruction + dual blind audit, and Appendix A),
   canonical LaTeX source, and faithful Markdown edition under
   `priv/techtree/procedures/` via `Application.app_dir(:regents, ...)`. Large
   payloads are read from `priv/` on demand (or streamed via `send_file/3`)
@@ -31,8 +32,8 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
   @markdown_lines @compile_md_path |> File.read!() |> String.split("\n") |> length()
 
   @title "Techtree + Uplift Factory: Co-Evolving Agent Skills and Evaluation Environments"
-  @subtitle "Coupled Skill + Env Uplift, Decoupled Frontier Optimization (GEPA & SkillOpt), Zero-Case Environment Synthesis, 100M→1M Clean-Room Distillation, and Multi-Lane Empirical Results (Campaigns 1–13, Yukon mlx.fast, and VRC)"
-  @description "Eight-page technical whitepaper (v4) centered on Coupled Skill + Environment Uplift: decoupled frontier optimization (GEPA Pareto + Microsoft SkillOpt), zero-case Skill2Env synthesis, Campaign 13 arenas, live self-meta-test of the techtree-uplift-1m-blueprint Skill (34.7% -> 84.7% -> 100.0%), Appendix A 1M-token clean-room guide, Campaigns 1–12, Yukon mlx.fast, and Vercel Racing League."
+  @subtitle "Coupled Skill + Env Uplift, Decoupled Frontier Optimization (GEPA & SkillOpt), Zero-Case Environment Synthesis, Clean-Room Blueprint & Metered Reconstruction Audit, and Multi-Lane Empirical Results (Campaigns 1–13, Yukon mlx.fast, and VRC)"
+  @description "Nine-page technical whitepaper (v4.1) centered on Coupled Skill + Environment Uplift: decoupled frontier optimization (GEPA Pareto + Microsoft SkillOpt), zero-case Skill2Env synthesis, Campaign 13 arenas, exploratory self-meta-test of techtree-uplift-1m-blueprint (0/6 -> 3/6 -> 6/6 strict, p=0.25 vs orig), metered clean-room reconstruction audit (527k build+API / 1.00M w/ dual blind review uncached, 9.55M cache-inclusive), Appendix A, Campaigns 1–12, Yukon mlx.fast, and VRC."
 
   @doc "Runtime filesystem path to the compiled 6-page PDF under `priv/`."
   @spec pdf_path() :: String.t()
@@ -79,7 +80,7 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
     %{
       title: @title,
       subtitle: @subtitle,
-      pages: 8,
+      pages: 9,
       published_on: ~D[2026-12-11],
       pdf_bytes: @pdf_bytes,
       pdf_kb: round(@pdf_bytes / 1024),
