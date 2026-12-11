@@ -3075,6 +3075,42 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "mac-0-10-8",
+          "date": "2026-12-11",
+          "version": "Mac 0.10.8 Beta (774)",
+          "title": "Mac 0.10.8 Beta",
+          "summary": "Published Regents Cloak 0.10.8 Beta for Mac (0.10.8-774, commit a37942a2, a ~109 MB Apple-notarized disk image, SHA-256 e347af7ab298a4b02f27ec377821e06327a41e4d66517b5ddf7cbb5b1badb544). Inkling 2 Mini (Fast) works again, the menu bar shows the local model and Cloak Incognito, and Cloak Door is now called Cloak Incognito. Installed copies are offered the update in the app.",
+          "improvements": [
+            "The menu bar panel is titled Cloak. A Model row names the local model in memory and says Ready, Loading or Off, and a Cloak Incognito row shows its address and On, Paused or Off.",
+            "The local gateway for connected apps, called Cloak Door until now, is named Cloak Incognito in the app, in its messages to connected apps and in the docs. The provider Cloak adds to Hermes answers to cloak, regents-cloak and cloak-incognito."
+          ],
+          "fixes": [
+            "Inkling 2 Mini (Fast) loads again. Since 9 December every Local chat with it ended in \"The model couldn't load.\"",
+            "When a model's files are all in place and Cloak still can't open them, Chat now says so and suggests another model or an update, instead of asking you to try again.",
+            "An agent task that ended before Cloak rewrote it no longer shows a green Rewritten light.",
+            "The clipboard warning's Clear and Scrub act only on the copy the warning was about; if something new was copied since, they just close the warning.",
+            "The Private Funds review names the wallet's own chain and coin, such as POL on Polygon, instead of always ETH on Ethereum.",
+            "When Privacy Pools can't sign on Base or Ethereum yet, the message says what is missing: a sync that checks the pool first."
+          ]
+        },
+        {
+          "id": "mac-0-10-7",
+          "date": "2026-12-11",
+          "version": "Mac 0.10.7 Beta (743)",
+          "title": "Mac 0.10.7 Beta",
+          "summary": "Published Regents Cloak 0.10.7 Beta for Mac (0.10.7-743, commit 31d26fb6, a ~104 MB Apple-notarized disk image, SHA-256 98b324c286fe9fa47c99ddac05c249f54af0275243fbaddcf2d986c956932929). It adds model sharing, closes sheets with an outside click, and opens Chat with the conversation list showing.",
+          "improvements": [
+            "Local models can be shared with and fetched from other people's computers as well as over HTTPS. Each file is checked against a trusted list before it is used, sharing runs in a locked-down helper, and it stays off until you turn it on.",
+            "Chat opens with the conversation list showing; double-click the Chat icon to hide it.",
+            "The Cloud provider menu shows which providers are ready and their balances, with Sign in, Fund, Top up and Configure one click away."
+          ],
+          "fixes": [
+            "Clicking outside a sheet or dialog closes it, except while you are typing in it or something in it is still running.",
+            "Fixed layout, wording and state problems across 67 Mac sheets, including amounts under a cent, comma decimals, error messages inside Taskmarket sheets and screen-reader labels.",
+            "Runtime pack downloads show their progress and checksum status in place, without the page jumping."
+          ]
+        },
+        {
           "id": "windows-0-10-7",
           "date": "2026-12-11",
           "version": "Windows 0.10.7 Beta",

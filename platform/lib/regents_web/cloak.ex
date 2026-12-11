@@ -986,7 +986,7 @@ defmodule RegentsWeb.Cloak do
       id: "requirements-and-install",
       summary: "Requirements, downloads & Trust & Proofs",
       body:
-        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving). Starts as a ~95 MB Apple-notarized DMG with on-demand MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs verified by SHA-256. 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B). Signed, notarized DMGs (Team 367G3Z7G3J), Sparkle appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases; open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, formal proofs, and redacted cloud audit receipts."
+        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving). Starts as a ~109 MB Apple-notarized DMG with on-demand MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs verified by SHA-256. 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B). Signed, notarized DMGs (Team 367G3Z7G3J), Sparkle appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases; open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, formal proofs, and redacted cloud audit receipts."
     },
     %{
       id: "agent-discovery",
@@ -1007,7 +1007,7 @@ defmodule RegentsWeb.Cloak do
     {"Chat", "Open Chat from the Cloak menu. Choose Local AI to chat offline."}
   ]
   @install_options [
-    "Homebrew also installs the cloak command. The signed, Apple-notarized disk image is ~95 MB. Optional MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs download on demand and are verified against notarized SHA-256 pins.",
+    "Homebrew also installs the cloak command. The signed, Apple-notarized disk image is ~109 MB. Optional MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs download on demand and are verified against notarized SHA-256 pins.",
     "Choose Local only, Anon only, or All modes in Settings. Local AI can use an existing Ollama or LM Studio server, or download Qwen 3.5 4B (~3.1 GB) on 8 GB+ RAM Macs, Inkling 2 Mini MLX (~10.2 GB) or Ora vision models (8.4–9.1 GB) on 16 GB+ RAM Macs. NEAR AI Gateway works on 8 GB+ RAM Macs with no model download. Tor modes download a 5.69 GB rewriter.",
     "Local AI, direct NEAR AI Gateway, direct Venice HTTPS, and the free Local Cloak Incognito route work with Tor off. Press Start in the menu bar for Tor, zkAPI, the Pi agent, or connected apps that require Tor.",
     "To pin an app, go to Settings → Connected Apps and click Pin. Use Cloak's menu to switch private cloud on or off for that app and select a provider if prompted."
@@ -1019,25 +1019,25 @@ defmodule RegentsWeb.Cloak do
   # Releases and pinned atomically to one immutable release tag so the DMG URL,
   # SHA256SUMS.txt URL, release page URL, and displayed SHA-256 can never drift.
   @release_checksums %{
-    release: "0.10.6",
+    release: "0.10.8",
     channel: "Beta",
-    tag: "0.10.6-728",
-    dmg_filename: "Regents-Cloak-0.10.6-728.dmg",
-    dmg_size_mb: 94.7,
-    dmg_size_label: "~95 MB",
+    tag: "0.10.8-774",
+    dmg_filename: "Regents-Cloak-0.10.8-774.dmg",
+    dmg_size_mb: 109.2,
+    dmg_size_label: "~109 MB",
     dmg_url:
-      "https://github.com/regents-ai/cloak/releases/download/0.10.6-728/Regents-Cloak-0.10.6-728.dmg",
-    dmg_sha256: "6f32e3f4fced49121c8a97cd050080f5f5c4445011339e78b9606f5c7b813c61",
+      "https://github.com/regents-ai/cloak/releases/download/0.10.8-774/Regents-Cloak-0.10.8-774.dmg",
+    dmg_sha256: "e347af7ab298a4b02f27ec377821e06327a41e4d66517b5ddf7cbb5b1badb544",
     extra_hashes: [
       {"Installed app binary SHA-256 (Cloak.app/Contents/MacOS/RegentsCloak)",
-       "e499693304447f7e56e9a98618e11d3cd4f916b6c3049a8118c35adeabcb7409"},
-      {"Apple Code Signature CDHash", "5b6817b2d7d4ed9757bf9dd8c64d1d0fec32ad21"}
+       "3254c24c09315c09b79495251dc86ef6094a2f75275b779db7fd958228a01a9e"},
+      {"Apple Code Signature CDHash", "f58b404577fbc2815fc473975795f4f1d8b49f32"}
     ],
     team_id: "367G3Z7G3J",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.10.6-728",
-    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.10.6-728/SHA256SUMS.txt",
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.10.8-774",
+    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.10.8-774/SHA256SUMS.txt",
     commands: [
-      {"Verify DMG SHA-256", "shasum -a 256 ~/Downloads/Regents-Cloak-0.10.6-728.dmg"},
+      {"Verify DMG SHA-256", "shasum -a 256 ~/Downloads/Regents-Cloak-0.10.8-774.dmg"},
       {"Verify app binary SHA-256",
        "shasum -a 256 \"/Applications/Cloak.app/Contents/MacOS/RegentsCloak\""},
       {"Verify Apple signature (Team 367G3Z7G3J)",

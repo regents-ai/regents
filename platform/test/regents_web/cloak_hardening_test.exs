@@ -158,7 +158,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       refute String.contains?(hub_md, "26 MB")
       refute String.contains?(cloak_md, "26 MB")
       refute String.contains?(install_md, "26 MB")
-      assert String.contains?(install_md, "~95 MB")
+      assert String.contains?(install_md, "~109 MB")
 
       releases = Cloak.platform_releases(rel)
       assert Map.keys(releases) |> Enum.sort() == ~w(android ios linux mac windows)
@@ -619,13 +619,15 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert body["private_write_available"] == true
     end
 
-    test "GET /changelog/cloak serves Mac 0.10.6 Beta (728) through 0.10.0 Beta (636) and legacy 0.9.x/0.8.x/0.7.x releases in HTML and Markdown" do
+    test "GET /changelog/cloak serves Mac 0.10.8 Beta (774) through 0.10.0 Beta (636) and legacy 0.9.x/0.8.x/0.7.x releases in HTML and Markdown" do
       html_conn =
         conn(:get, "/changelog/cloak")
         |> put_req_header("accept", "text/html")
         |> Endpoint.call(Endpoint.init([]))
 
       assert html_conn.status == 200
+      assert html_conn.resp_body =~ "Mac 0.10.8 Beta (774)"
+      assert html_conn.resp_body =~ "Mac 0.10.7 Beta (743)"
       assert html_conn.resp_body =~ "Mac 0.10.6 Beta (728)"
       assert html_conn.resp_body =~ "Mac 0.10.5 Beta (722)"
       assert html_conn.resp_body =~ "Desktop 0.10.4 Beta (710)"
@@ -657,6 +659,8 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert md_conn.status == 200
+      assert md_conn.resp_body =~ "Mac 0.10.8 Beta (774)"
+      assert md_conn.resp_body =~ "Mac 0.10.7 Beta (743)"
       assert md_conn.resp_body =~ "Mac 0.10.6 Beta (728)"
       assert md_conn.resp_body =~ "Mac 0.10.5 Beta (722)"
       assert md_conn.resp_body =~ "Desktop 0.10.4 Beta (710)"
@@ -680,12 +684,12 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert md_conn.resp_body =~ "Mac 0.7.2 Beta (451)"
     end
 
-    test "fallback Cloak release pin matches 0.10.6-728 and /server.json links GitHub repository" do
+    test "fallback Cloak release pin matches 0.10.8-774 and /server.json links GitHub repository" do
       rel = Cloak.release_checksums()
-      assert rel.tag == "0.10.6-728"
+      assert rel.tag == "0.10.8-774"
 
       assert rel.dmg_sha256 ==
-               "6f32e3f4fced49121c8a97cd050080f5f5c4445011339e78b9606f5c7b813c61"
+               "e347af7ab298a4b02f27ec377821e06327a41e4d66517b5ddf7cbb5b1badb544"
 
       conn =
         conn(:get, "/server.json")
