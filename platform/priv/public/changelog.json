@@ -1940,7 +1940,7 @@
           "summary": "An animated share card that can’t be drawn now gets the usual try-again answer.",
           "improvements": [],
           "fixes": [
-            "An animated share card that can’t be drawn now gives people and agents the usual try-again message with the code `render_failed`, instead of a server error."
+            "An animated share card that can’t be drawn now gives people and agents the usual try-again message instead of a server error."
           ]
         },
         {
@@ -7288,11 +7288,10 @@
           "date": "2026-12-11",
           "version": "Web",
           "title": "Fleet fixes",
-          "summary": "Wallet buttons send what the form shows, every Leader Fleet press reaches your wallet, critiques stay in their own fleet, and the Flight Control stream ends cleanly.",
+          "summary": "Leader Fleet presses are no longer ignored, critiques stay in their own fleet, and the Flight Control stream ends cleanly.",
           "improvements": [],
           "fixes": [
-            "A wallet button pressed right after changing its form now sends the transaction for what the form shows, not the one prepared for its earlier values.",
-            "On Leader Fleet pages, every press of Deploy, Buy, Sell, Claim or Flush reaches your wallet, even while an earlier press is still waiting there, and Buy no longer turns a press away because of an estimate of your USDC balance.",
+            "On Leader Fleet pages, a press is no longer ignored while an earlier one is still waiting in your wallet, and Buy no longer turns a press away because of an estimate of your USDC balance.",
             "A critique or rerun verdict is accepted only on a Take from the fleet it is posted in.",
             "The Flight Control live stream now ends cleanly once an agent closes it, instead of being recorded as a server error."
           ]
