@@ -738,7 +738,14 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <form method="dialog" class="cloak-intro__bar">
           <button class="cloak-intro__close" type="submit">Close</button>
         </form>
-        <video src={~p"/images/cloak/intro.mp4"} controls playsinline preload="none"></video>
+        <video
+          src={~p"/images/cloak/intro.mp4"}
+          poster={~p"/images/cloak/intro-poster.jpg"}
+          controls
+          playsinline
+          preload="none"
+        >
+        </video>
       </dialog>
       <script :type={Phoenix.LiveView.ColocatedHook} name=".IntroFilm">
         // Watch opens the film's dialog and plays it. Escape, Close or a press
