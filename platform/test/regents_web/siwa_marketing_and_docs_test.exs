@@ -49,13 +49,19 @@ defmodule RegentsWeb.SiwaMarketingAndDocsTest do
     resp.resp_body
   end
 
-  test "GET /siwa renders GitHub link, corrected SDK snippet, 500-agent pricing, Trust Signals, Enterprise, and MCP FAQ" do
+  test "GET /siwa renders GitHub link, two-path Cloak/Developer split, verified SDK snippet, 500-agent pricing, Trust Signals, Enterprise, and MCP FAQ" do
     html = get_body("/siwa", "text/html", 10)
 
     assert html =~ "https://github.com/regents-ai/siwa-server"
+    assert html =~ "Manage your agents with Cloak"
+    assert html =~ "Add SIWA to your website or API"
+    assert html =~ ~s(href="/cloak")
     assert html =~ "const { agent, refusal } = await checkAgent"
-    assert html =~ "readOnly: true"
+    refute html =~ "readOnly: true, // optional: local read-lease cache"
+    assert html =~ "@regents-ai/siwa-verify"
     assert html =~ "timeoutMs: 2000"
+    assert html =~ "paired with a Regents account"
+    assert html =~ "anonymous human-grouping"
     assert html =~ "Core Production"
     assert html =~ "Trust Signals &amp; Policy"
     assert html =~ "Enterprise Control Plane"
@@ -68,7 +74,8 @@ defmodule RegentsWeb.SiwaMarketingAndDocsTest do
     sec_html = get_body("/siwa/security", "text/html", 11)
     assert sec_html =~ "SIWA Security Model"
     assert sec_html =~ "SIWA_HTTP_SIGNATURE_TOLERANCE_SECONDS"
-    assert sec_html =~ "readOnly: true"
+    assert sec_html =~ "@regents-ai/siwa-verify"
+    assert sec_html =~ "/api/shared/siwa/lease-state"
     assert sec_html =~ "Smart wallet (ERC-1271 / ERC-6492)"
 
     pq_html = get_body("/siwa/pq", "text/html", 12)
@@ -297,6 +304,8 @@ defmodule RegentsWeb.SiwaMarketingAndDocsTest do
     assert html =~ "0x99999999999999999999"
     assert html =~ "Block human"
     assert html =~ "Trust policies"
+    assert html =~ "Paired with a Regents account (Hello Card)"
+    assert html =~ "Require World AgentBook anonymous human-grouping signal"
     assert html =~ "Require SIWA v3 Post-Quantum (ML-DSA-65)"
     assert html =~ "Blocked agents &amp; humans"
     assert html =~ "Abusive crawler"

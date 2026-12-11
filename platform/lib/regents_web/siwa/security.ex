@@ -16,7 +16,7 @@ defmodule RegentsWeb.Siwa.Security do
     "Key possession: the caller controlled the agent signing key (secp256k1, and FIPS 204 ML-DSA-65 if enrolled) when signing this request.",
     "Exact request binding: the signature covers @method, @path, @authority (your public host), receipt/key metadata, timestamp, and the SHA-256 body digest computed locally by your server.",
     "Single-use replay protection: a verified signature is recorded atomically in PostgreSQL before http-verify answers and cannot pass a second time.",
-    "Observed identity evidence: optional signed Hello Cards (paired on a Regent site), Base ERC-8004 registry links, and World AgentBook human grouping as recorded at check time."
+    "Observed identity evidence: optional signed Hello Cards (paired with a Regents account), Base ERC-8004 registry links, and World AgentBook anonymous human-grouping signals as recorded at check time — never proof of human consent to a specific request."
   ]
 
   @does_not_prove [
@@ -83,7 +83,7 @@ defmodule RegentsWeb.Siwa.Security do
       title: "Central verifier dependency, timeouts & read-only leases",
       paragraphs: [
         "Hosted verification at siwa.regents.sh keeps nonce, receipt, PQ policy, denylist, and replay state in one place. Both starter helpers default to a 10-second safety ceiling; for latency-sensitive production APIs we recommend setting timeoutMs: 2000 (Node) or timeout=2.0 (Python) and failing closed (503 + Retry-After) on timeout.",
-        "Read-only lease amortization: pass readOnly: true on GET/HEAD routes so your server requests a short-lived read lease (up to 10 minutes, bounded by receipt expiry and billing period end) and caches verified reads locally with verifier-signed JWS leaseToken assertions. For SIWA v3 PQ agents, the helper enforces matching x-siwa-pq-key-id and sig2= headers locally so downgrade attempts always hit siwa-server and fail closed. Writes always go directly to the verifier.",
+        "Cryptographically verified 60s read-only leases: zero-dependency starter helpers (siwa-site.mjs and siwa_site.py) always verify every request through POST /api/shared/siwa/http-verify so a copied receipt without a valid fresh signature can never pass. For high-volume GET/HEAD traffic, use the official @regents-ai/siwa-verify SDK (Node/TS) or Regents.Siwa.LocalReadVerifier (Elixir), which caches a 60-second verifier-signed siwa-read-lease+jws assertion (binding walletAddress, effectivePolicy, pqKeyId, pqPublicKey, and policyVersion), cryptographically verifies every cached read's RFC 9421 secp256k1 + FIPS 204 ML-DSA-65 signature locally with local single-use replay rejection, and syncs denylists and policy changes via GET /api/shared/siwa/lease-state. Writes and smart-wallet signatures always go directly to http-verify.",
         "Zero vendor lock-in: siwa-server is MIT open source. Regulated or latency-critical teams can self-host the entire verifier on their own infrastructure with zero change to agent caller IDs."
       ]
     },
@@ -92,7 +92,7 @@ defmodule RegentsWeb.Siwa.Security do
       title: "Per-origin proofs, trust policy gates & denylist",
       paragraphs: [
         "Production sites prove origin ownership by publishing a public token at https://<origin>/.well-known/siwa-site.txt. Origin proofs are tracked per origin: adding a new domain keeps every already-verified origin serving uninterrupted live traffic while the new origin completes verification.",
-        "Site owners can enforce per-site Trust Policy gates (require SIWA v3 ML-DSA-65 hybrid, require World AgentBook human backing, require active Base ERC-8004 listing) and block individual agent subjects or World AgentBook humanIds directly in the SIWA Console. Blocked or non-compliant requests are refused with 403 before replay consumption or billing counts."
+        "Site owners can enforce per-site Trust Policy gates (require SIWA v3 ML-DSA-65 hybrid, require World AgentBook anonymous human-grouping signal, require active Base ERC-8004 listing) and block individual agent subjects or World AgentBook humanIds directly in the SIWA Console. Blocked or non-compliant requests are refused with 403 before replay consumption or billing counts."
       ]
     },
     %{

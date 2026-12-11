@@ -53,12 +53,12 @@ defmodule RegentsWeb.Siwa.Journey do
   ]
 
   @trust_signals [
-    %{name: "Hello Card", tag: "Paired"},
+    %{name: "Hello Card", tag: "Paired acct"},
     %{name: "ERC-8004", tag: "Base"},
-    %{name: "AgentBook", tag: "Human"}
+    %{name: "AgentBook", tag: "Grouping"}
   ]
 
-  @sdk_chips ["siwa-site.mjs", "siwa_site.py", "Elixir Plug", "OpenAPI v3"]
+  @sdk_chips ["siwa-site.mjs", "siwa_site.py", "@regents-ai/siwa-verify", "Elixir Plug"]
 
   @screens [
     %{n: 1, tone: "key", code: "KEYGEN", detail: "NO AGENT KEYS ISSUED"},
@@ -117,9 +117,9 @@ defmodule RegentsWeb.Siwa.Journey do
       <:chapter index="03" title="Identity evidence">
         <p>
           One verification returns optional evidence alongside the stable caller ID: signed Hello
-          Cards (Ed25519 + ML-DSA-65 JWKS), optional Base ERC-8004 listings, and World AgentBook
-          evidence showing multiple agent keys accepted the same anonymous human identifier — useful
-          for one-trial-per-human limits, not proof of action approval.
+          Cards (paired with a Regents account; Ed25519 + ML-DSA-65 JWKS), optional Base ERC-8004
+          listings, and World AgentBook anonymous human-grouping signals (useful for
+          one-trial-per-human limits; separate from consent to a specific operation).
         </p>
         <div class="swj-links">
           <a class="go" href="/siwa/security">

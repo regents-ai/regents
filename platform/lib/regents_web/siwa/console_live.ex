@@ -2840,8 +2840,9 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
       },
       %{
         key: "requireAgentBook",
-        title: "Require World AgentBook human backing",
-        desc: "Refuse agents without a verified World ID AgentBook link at check time.",
+        title: "Require World AgentBook anonymous human-grouping signal",
+        desc:
+          "Refuse agents without a verified World ID AgentBook grouping link (grouping evidence only — separate from consent to a specific action).",
         enabled: Map.get(policies, "requireAgentBook", false) == true
       },
       %{
@@ -3267,11 +3268,12 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
         </dd>
       </div>
       <div :if={@agent["helloCard"]}>
-        <dt>Verified Hello Card</dt>
+        <dt>Paired with a Regents account (Hello Card)</dt>
         <dd>
           Paired on <code>{@agent["helloCard"]["pairedOn"]}</code>
           as <strong>{@agent["helloCard"]["name"]}</strong>
-          (profile <code>{@agent["helloCard"]["person"]}</code>)
+          (profile <code>{@agent["helloCard"]["person"]}</code>
+          · pairing evidence, not approval of this action)
         </dd>
       </div>
     </dl>

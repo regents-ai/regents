@@ -8,6 +8,7 @@ defmodule Regents.Application do
       Regents,
       RegentsWeb,
       Regents.A2A,
+      Regents.Siwa,
       Regents.Stake,
       Regents.Techtree,
       Regents.Keyfleet,
@@ -79,6 +80,7 @@ defmodule Regents.Application do
         RegentsWeb.PageMissLog,
         {Regents.RateLimiter, []},
         Regents.SiwaControl.Tokens,
+        Regents.Siwa.LocalReadVerifier,
         {RegentsWeb.Plugs.ScannerTarpit, []},
         {Registry, keys: :duplicate, name: RegentsWeb.PaymentStreamListeners},
         Supervisor.child_spec(

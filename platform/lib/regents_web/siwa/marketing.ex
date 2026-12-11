@@ -18,12 +18,12 @@ defmodule RegentsWeb.Siwa.Marketing do
 
   const { agent, refusal } = await checkAgent(request, {
     key: process.env.SIWA_SERVER_KEY,
-    readOnly: true, // optional: local read-lease cache on GET/HEAD
-    timeoutMs: 2000,
+    timeoutMs: 2000, // zero-dep helper verifies every request via http-verify
   })
   if (refusal) return new Response(refusal.body, { status: refusal.status, headers: refusal.headers })
 
-  // Stable caller ID: eip155:8453:0x... (+ optional World AgentBook / ERC-8004 signals)
+  // Stable caller ID: eip155:8453:0x... (+ optional Hello Card / AgentBook / ERC-8004 evidence)
+  // For high-volume reads, use @regents-ai/siwa-verify (verified 60s local secp256k1 + ML-DSA-65 leases)
   const caller = agent.subject
   """
 
@@ -65,7 +65,7 @@ defmodule RegentsWeb.Siwa.Marketing do
       q: "What rate limits and abuse protections apply?",
       paragraphs: [
         "Each production site receives a default allowance of `6,000` verification requests per minute (`http-verify`), alongside `600` requests per minute per calling server IP address. Edge scanner tarpits apply only to unauthenticated scanner routes and never lock out verified site traffic.",
-        "For high-read workloads, pass `readOnly: true` on `GET`/`HEAD` routes to amortize reads with short-lived verifier-signed leases while keeping writes verified per request. Regents Labs reserves the right to throttle, shed excess traffic, tighten rate limits, or suspend abusive keys without prior notice or refund."
+        "For high-read workloads, use `@regents-ai/siwa-verify` (Node/TS) or `Regents.Siwa.LocalReadVerifier` (Elixir) to cache 60-second verifier-signed leases while cryptographically verifying every fresh `GET`/`HEAD` request's RFC 9421 `secp256k1` + `ML-DSA-65` signature locally and syncing denylists from `/api/shared/siwa/lease-state`. Writes always verify directly against `http-verify`. Regents Labs reserves the right to throttle, shed excess traffic, tighten rate limits, or suspend abusive keys without prior notice or refund."
       ]
     },
     %{
@@ -80,7 +80,7 @@ defmodule RegentsWeb.Siwa.Marketing do
       id: "responsibility",
       q: "Who is responsible for authorization, spend limits, and agent security?",
       paragraphs: [
-        "SIWA is a non-custodial cryptographic identity verification service — not a key custodian, authorization policy engine, escrow, or financial guarantor. SIWA verifies key possession on each HTTP request and reports optional Hello Card, Base ERC-8004, and World AgentBook signals as observed evidence at check time (not proof of human approval for a specific action).",
+        "SIWA is a non-custodial cryptographic identity verification service — not a key custodian, authorization policy engine, escrow, or financial guarantor. SIWA verifies key possession on each HTTP request and reports optional Hello Cards (paired with a Regents account), Base ERC-8004 listings, and World AgentBook anonymous human-grouping signals as observed evidence at check time — never proof of human approval or consent for a specific action.",
         "Your website remains solely responsible for authorization decisions, per-agent quotas, business logic, handling compromised agent or server keys, and any financial or operational actions taken after a verified check. See `/siwa/security` for the full trust-boundary model. Regents Labs' total liability is limited to fees paid by your company to SIWA in the preceding 30 days."
       ]
     },
@@ -273,11 +273,11 @@ defmodule RegentsWeb.Siwa.Marketing do
                     </dd>
                   </div>
                   <div>
-                    <dt>Identity signals &amp; site policies</dt>
+                    <dt>Identity evidence &amp; site policies</dt>
                     <dd>
-                      Check optional Hello Cards, Base ERC-8004 listings, and World AgentBook human
-                      backing — and enforce per-site PQ, AgentBook, ERC-8004, or denylist gates in
-                      one server call.
+                      Inspect optional Hello Cards (paired with a Regents account), Base ERC-8004
+                      listings, and World AgentBook anonymous human-grouping signals — and enforce
+                      per-site PQ, AgentBook, ERC-8004, or denylist gates in one server call.
                     </dd>
                   </div>
                   <div>
@@ -331,6 +331,81 @@ defmodule RegentsWeb.Siwa.Marketing do
                     <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
                   </a>
                 </p>
+              </article>
+            </div>
+          </section>
+
+          <section class="section" id="siwa-paths" aria-labelledby="siwa-paths-title">
+            <div class="shead">
+              <h2 class="shead__title" id="siwa-paths-title">Two sides of the same identity</h2>
+              <p class="shead__lede">
+                Cloak helps people give their agents identities they control. SIWA helps websites
+                and APIs verify the requests those agents sign.
+              </p>
+            </div>
+            <div class="siwa-pricing__grid">
+              <article class="siwa-tier" aria-labelledby="path-cloak-title">
+                <div class="siwa-tier__head">
+                  <h3 class="siwa-tier__name" id="path-cloak-title">
+                    Manage your agents with Cloak
+                  </h3>
+                  <span class="chip">For agent owners</span>
+                </div>
+                <p class="siwa-tier__desc">
+                  Give your agents access you control. Create dedicated SIWA signing identities on
+                  your Mac, pair them with your Regents account, approve scoped service actions,
+                  and pause or revoke signing from your desktop.
+                </p>
+                <ul class="siwa-tier__list">
+                  <li>
+                    Dedicated local SIWA keys sealed in Cloak — never shared as raw private keys
+                  </li>
+                  <li>Scoped, typed service grants with explicit approval and visible refusals</li>
+                  <li>
+                    Clear custody labels separating local keys, external signers, and hosted keys
+                  </li>
+                </ul>
+                <div class="siwa-tier__actions">
+                  <a class="btn btn--secondary" href="/cloak">
+                    Manage your agents with Cloak
+                    <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
+                      <path class="btn__shaft" d="M3 8h10" />
+                      <path class="btn__head" d="m7 4 4 4-4 4" />
+                    </svg>
+                  </a>
+                </div>
+              </article>
+
+              <article
+                class="siwa-tier siwa-tier--featured"
+                aria-labelledby="path-developer-title"
+              >
+                <div class="siwa-tier__head">
+                  <h3 class="siwa-tier__name" id="path-developer-title">
+                    Add SIWA to your website or API
+                  </h3>
+                  <span class="chip chip--on">For developers</span>
+                </div>
+                <p class="siwa-tier__desc">
+                  Verify agent-signed HTTP requests on your service. Authenticate callers with
+                  their own cryptographic signing keys, then apply your own application
+                  permissions and quotas.
+                </p>
+                <ul class="siwa-tier__list">
+                  <li>
+                    Zero-dep starter helpers (<code>siwa-site.mjs</code>, <code>siwa_site.py</code>) plus verified 60s read-lease SDK (<code>@regents-ai/siwa-verify</code>)
+                  </li>
+                  <li>
+                    Self-serve Console for sites, server keys, trust policies, denylists, and real-time stats
+                  </li>
+                  <li>
+                    First 500 monthly active agents free ($0), then $0.049/agent with a $0+ spend cap
+                  </li>
+                </ul>
+                <div class="siwa-tier__actions">
+                  <Marketing.cta_button label="Open SIWA Console" href="/siwa/console" brand />
+                  <a class="btn btn--secondary" href="#quickstart">See Quickstart</a>
+                </div>
               </article>
             </div>
           </section>
@@ -478,7 +553,7 @@ defmodule RegentsWeb.Siwa.Marketing do
                     Optional hard spend cap starting at $0.00 — already-counted agents keep signing in
                   </li>
                   <li>
-                    Zero-downtime per-origin proofs, opt-in read-only leases, up to 6,000 checks/min per site
+                    Zero-downtime per-origin proofs, verified 60s local read-lease SDK, up to 6,000 checks/min per site
                   </li>
                 </ul>
                 <div class="siwa-tier__actions">
@@ -505,7 +580,7 @@ defmodule RegentsWeb.Siwa.Marketing do
                 <ul class="siwa-tier__list">
                   <li>
                     Per-site policy gates: require SIWA v3 <code>ML-DSA-65</code>, World AgentBook
-                    human backing, or Base ERC-8004 listing
+                    anonymous human-grouping signal, or Base ERC-8004 listing
                   </li>
                   <li>Per-site agent subject and World AgentBook <code>humanId</code> denylists</li>
                   <li>7-day Live Request Inspector with 1-click blocking from Console</li>

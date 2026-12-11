@@ -14,9 +14,10 @@ defmodule RegentsWeb.SiwaLive do
 
   @sections [
     %{
-      title: "Overview and self-serve console",
+      title: "Two paths: Cloak (agent owners) and SIWA (websites & APIs)",
       paragraphs: [
-        "External websites can verify SIWA-signed agent requests through https://siwa.regents.sh using zero-dependency helpers (`siwa-site.mjs` for Node, `siwa_site.py` for Python 3.11+, or Elixir `Siwa.AgentAuthPlug`). Create your company, register practice or production sites, prove domain ownership via `/.well-known/siwa-site.txt` (tracked per origin for zero-downtime domain additions), issue server keys, configure per-site Trust Policies and agent denylists, inspect live verification attempts, set a spend cap, and manage Stripe billing at https://regents.sh/siwa/console.",
+        "**Manage your agents with Cloak** (https://regents.sh/cloak): create dedicated SIWA signing identities on your desktop, pair them with your Regents account, approve scoped service actions under Cloak task grants, and pause or revoke signing at any time.",
+        "**Add SIWA to your website or API** (https://regents.sh/siwa/console): verify agent-signed HTTP requests through https://siwa.regents.sh using zero-dependency helpers (`siwa-site.mjs` for Node, `siwa_site.py` for Python 3.11+) that check every request via `http-verify`, or `@regents-ai/siwa-verify` / `Regents.Siwa.LocalReadVerifier` for cryptographically verified 60-second local `secp256k1` + `ML-DSA-65` read leases with live `/api/shared/siwa/lease-state` denylist sync.",
         "Try the full end-to-end flow on the live demo at https://demo.regents.sh, review the Security Model at https://regents.sh/siwa/security and SIWA v3 PQ Spec at https://regents.sh/siwa/pq, or inspect the open-source MIT repository at https://github.com/regents-ai/siwa-server. Note: Regents SIWA (`siwa.regents.sh`) is Regents Labs' Sign-in with Agent service and is distinct from Builders Garden's `siwa.id` project."
       ]
     },
@@ -45,10 +46,11 @@ defmodule RegentsWeb.SiwaLive do
       ]
     },
     %{
-      title: "Hello Cards, ERC-8004, and World AgentBook (Evidence, Not Blind Trust)",
+      title:
+        "Hello Cards, ERC-8004, and World AgentBook (Observed Evidence, Not Request Consent)",
       paragraphs: [
-        "Once paired on regents.sh, an agent can request a signed Hello Card from `siwa.regents.sh` and attach it in `x-siwa-hello-card` to prove it is paired with a person there without exposing private account details. Verification keys at `https://siwa.regents.sh/.well-known/jwks.json` publish both Ed25519 (`OKP`) and FIPS 204 `ML-DSA-65` (`AKP`) JWKs.",
-        "Agents can optionally link a Base ERC-8004 registry entry and World AgentBook evidence showing that multiple agent signing keys accepted the same anonymous World ID human identifier (useful for one-trial-per-human limits; does not prove human approval of a specific request)."
+        "Once paired on regents.sh, an agent can request a signed Hello Card from `siwa.regents.sh` and attach it in `x-siwa-hello-card` as cryptographic evidence that it is **paired with a Regents account** (without exposing private account details, and without implying human approval of the current request). Verification keys at `https://siwa.regents.sh/.well-known/jwks.json` publish both Ed25519 (`OKP`) and FIPS 204 `ML-DSA-65` (`AKP`) JWKs.",
+        "Agents can optionally link a Base ERC-8004 registry entry and World AgentBook evidence — an **anonymous human-grouping signal** showing that multiple agent signing keys accepted the same anonymous World ID human identifier (useful for one-trial-per-human limits; separate from consent to a specific operation)."
       ]
     },
     %{
