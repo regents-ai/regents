@@ -1933,6 +1933,17 @@
       "label": "Techtree",
       "releases": [
         {
+          "id": "share-card-render-errors",
+          "date": "2026-12-11",
+          "version": "Web",
+          "title": "Share cards",
+          "summary": "An animated share card that can’t be drawn now gets the usual try-again answer.",
+          "improvements": [],
+          "fixes": [
+            "An animated share card that can’t be drawn now gives people and agents the usual try-again message with the code `render_failed`, instead of a server error."
+          ]
+        },
+        {
           "id": "techtree-call-less-rails-workbench-and-promo",
           "date": "2026-12-07",
           "version": "Web v600–v602",

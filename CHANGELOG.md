@@ -9469,3 +9469,5 @@ Serving image digest `sha256:91a8d47652889f159da2247b53c282522c6d81871a15b8e2141
 - Leader Fleet wallet hook (`assets/js/keyfleet/hooks/influencer_wallet.ts`): the busy flag that dropped a press while another was running and the browser-side USDC balance check before Buy are removed, with the state that served only them. Every press reaches the wallet and the chain decides; the status line and the button's busy mark still show progress.
 - Trading critiques: `TakeCritique.post` refuses a Take that is not in the critique's fleet (`Regents.Keyfleet.Trading.Validations.TakeInFleet`, read from the database). The Trading page posted without that check.
 - Flight Control live stream: when the viewer has gone, the stream returns its own connection instead of an empty `%Plug.Conn{}`, so Phoenix no longer logs the close as a crash.
+- Techtree share cards: a failed animated render answers with the stable code `render_failed`, as the poster already did. A reason that was a tuple used to raise while the answer was built; `ShareMedia` still logs the reason.
+- No migration. Not released; rollback is reverting these three commits.
