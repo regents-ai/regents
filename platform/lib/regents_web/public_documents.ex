@@ -78,7 +78,7 @@ defmodule RegentsWeb.PublicDocuments do
   | --- | --- | --- |
   #{Enum.map_join(@tools, "\n", &"| `#{&1["name"]}` | #{Map.fetch!(@needs, &1["requires"])} | #{&1["description"]} |")}\
   """
-  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/taskmarket /cloak/guides/taskmarket-advanced /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /ios /techtree /autolaunch /keyfleet /patchbay /siwa /siwa/security /siwa/pq /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
+  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/taskmarket /cloak/guides/taskmarket-advanced /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /mobile /techtree /autolaunch /keyfleet /patchbay /siwa /siwa/security /siwa/pq /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
                RegentsWeb.Docs.Pages.paths()
   alias RegentsWeb.{AgentGuides, Changelog}
   alias RegentsWeb.Autolaunch.PublicDocuments, as: AutolaunchDocuments
@@ -172,8 +172,8 @@ defmodule RegentsWeb.PublicDocuments do
     "/cloak/guides/privacy-pools-v2-per-tx-tor" =>
       {"Cloak · Privacy Pools v2",
        "Interactive step-by-step guide to installing Regents Cloak, locking on fresh per-tx Tor circuits, shielding into Privacy Pools v2, and running a live Privacy Audit."},
-    "/ios" =>
-      {"iOS",
+    "/mobile" =>
+      {"Mobile",
        "Offline AI chat and a simple agent wallet for iPhone and Android. Fund with Apple Pay, approve actions with Face ID, and pair with Cloak."},
     "/siwa" =>
       {"SIWA",
@@ -282,7 +282,7 @@ defmodule RegentsWeb.PublicDocuments do
     end
   end
 
-  def document("/ios"), do: %{markdown: RegentsWeb.Ios.markdown()}
+  def document("/mobile"), do: %{markdown: RegentsWeb.Ios.markdown()}
   def document("/siwa"), do: %{markdown: RegentsWeb.SiwaLive.markdown()}
   def document("/siwa/security"), do: %{markdown: RegentsWeb.Siwa.Security.markdown()}
   def document("/siwa/pq"), do: %{markdown: RegentsWeb.Siwa.Pq.markdown()}
@@ -769,7 +769,9 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   defp ios_path?(path) when is_binary(path) do
-    path == "/ios" or
+    path == "/mobile" or
+      String.starts_with?(path, "/mobile/") or
+      path == "/ios" or
       String.starts_with?(path, "/ios/") or
       path == "/docs/iphone" or
       String.starts_with?(path, "/docs/iphone/")
@@ -872,6 +874,7 @@ defmodule RegentsWeb.PublicDocuments do
   defp social_title("/keyfleet", _full_title),
     do: "Keyfleet — Shared workspaces for your agents."
 
+  defp social_title("/mobile", _full_title), do: "Regents Mobile — Private AI in your pocket."
   defp social_title("/ios", _full_title), do: "Regents Mobile — Private AI in your pocket."
   defp social_title(_path, full_title), do: full_title
 
@@ -906,6 +909,7 @@ defmodule RegentsWeb.PublicDocuments do
   # `/autolaunch/docs` 301s to `/docs/autolaunch`; should anything still render
   # metadata for the old address, it names the one canonical URL.
   defp canonical_path("/autolaunch/docs"), do: "/docs/autolaunch"
+  defp canonical_path("/ios"), do: "/mobile"
   defp canonical_path(path), do: path
 
   # Every browser tab starts with its product name alone on root pages
@@ -1079,6 +1083,7 @@ defmodule RegentsWeb.PublicDocuments do
   defp share_card_key("/cloak" <> _), do: "cloak"
   defp share_card_key("/docs/cloak" <> _), do: "cloak"
   defp share_card_key("/changelog/cloak"), do: "cloak"
+  defp share_card_key("/mobile" <> _), do: "ios"
   defp share_card_key("/ios" <> _), do: "ios"
   defp share_card_key("/docs/iphone" <> _), do: "ios"
   defp share_card_key("/changelog/ios"), do: "ios"
@@ -1131,12 +1136,13 @@ defmodule RegentsWeb.PublicDocuments do
   defp share_image_alt("/docs/cloak" <> _), do: share_image_alt("/cloak")
   defp share_image_alt("/changelog/cloak"), do: share_image_alt("/cloak")
 
-  defp share_image_alt("/ios" <> _),
+  defp share_image_alt("/mobile" <> _),
     do:
       "Regents Mobile: offline AI chat, agent wallet funding, Face ID approvals, and Cloak companion app for iPhone and Android"
 
-  defp share_image_alt("/docs/iphone" <> _), do: share_image_alt("/ios")
-  defp share_image_alt("/changelog/ios"), do: share_image_alt("/ios")
+  defp share_image_alt("/ios" <> _), do: share_image_alt("/mobile")
+  defp share_image_alt("/docs/iphone" <> _), do: share_image_alt("/mobile")
+  defp share_image_alt("/changelog/ios"), do: share_image_alt("/mobile")
 
   defp share_image_alt("/techtree" <> _),
     do:
@@ -1884,7 +1890,7 @@ defmodule RegentsWeb.PublicDocuments do
     paths =
       ~w(
           / /about /contact /pricing /status /privacy /terms /start /math /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
-          /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /cloak/guides /ios /siwa /siwa/security /siwa/pq
+          /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /cloak/guides /mobile /siwa /siwa/security /siwa/pq
           /techtree /techtree/app /techtree/procedures /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia
           /keyfleet /keyfleet/app /keyfleet/classic/1 /keyfleet/trading /keyfleet/trading/1 /keyfleet/app/fleets/regents_club /keyfleet/personal /keyfleet/leader /keyfleet/automations /keyfleet/about /keyfleet/opportunities /keyfleet/changelog /keyfleet/privacy /keyfleet/terms /docs/keyfleet
           /autolaunch /autolaunch/app /autolaunch/auctions /autolaunch/tokens /autolaunch/stocks /autolaunch/trade /autolaunch/earn /autolaunch/stock/covered-call /autolaunch/stock/isolated-afters /autolaunch/how-it-works /autolaunch/blog /autolaunch/convert /autolaunch/regent /autolaunch/changelog /autolaunch/agents /autolaunch/about /docs/autolaunch /autolaunch/feed.xml
@@ -1952,7 +1958,7 @@ defmodule RegentsWeb.PublicDocuments do
     "/cloak/download/mac" => ~D[2026-12-07],
     "/cloak/install" => ~D[2026-12-07],
     "/cloak/guides" => ~D[2026-12-08],
-    "/ios" => ~D[2026-12-07],
+    "/mobile" => ~D[2026-12-11],
     "/docs" => ~D[2026-11-30],
     "/docs/agent-reads" => ~D[2026-11-25],
     "/docs/claims" => ~D[2026-10-29],
@@ -2045,7 +2051,7 @@ defmodule RegentsWeb.PublicDocuments do
   """
   def structured_data(path) when is_binary(path) do
     cond do
-      path == "/ios" -> RegentsWeb.Ios.structured_data()
+      path == "/mobile" -> RegentsWeb.Ios.structured_data()
       keyfleet_path?(path) -> keyfleet_structured_data()
       autolaunch_path?(path) -> autolaunch_structured_data()
       patchbay_path?(path) -> patchbay_structured_data()

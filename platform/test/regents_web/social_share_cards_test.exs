@@ -21,7 +21,7 @@ defmodule RegentsWeb.SocialShareCardsTest do
         {"/cloak/install", "/images/share/cloak-download", ".jpg", {1200, 630}},
         {"/docs/cloak/reference", "/images/share/cloak", ".jpg", {1200, 630}},
         {"/changelog/cloak", "/images/share/cloak", ".jpg", {1200, 630}},
-        {"/ios", "/images/share/ios", ".jpg", {1200, 630}},
+        {"/mobile", "/images/share/ios", ".jpg", {1200, 630}},
         {"/changelog/ios", "/images/share/ios", ".jpg", {1200, 630}},
         {"/docs/iphone", "/images/share/ios", ".jpg", {1200, 630}},
         {"/techtree", "/images/share/techtree", ".jpg", {1200, 630}},
@@ -115,7 +115,7 @@ defmodule RegentsWeb.SocialShareCardsTest do
       assert String.length(cloak_dl_desc) <= 165
 
       for {route, expected_phrases} <- [
-            {"/ios", ["iPhone and Android", "offline AI", "Cloak"]},
+            {"/mobile", ["iPhone and Android", "offline AI", "Cloak"]},
             {"/keyfleet", ["shared workspace", "rooms", "notebooks"]},
             {"/siwa", ["AI agents", "cryptographic keys", "500 agents/month"]},
             {"/techtree", ["Skills, Models, and Evals", "before-and-after proof"]}
@@ -134,7 +134,7 @@ defmodule RegentsWeb.SocialShareCardsTest do
       assert PublicDocuments.metadata("/keyfleet", "Keyfleet", "Desc").social_title ==
                "Keyfleet — Shared workspaces for your agents."
 
-      assert PublicDocuments.metadata("/ios", "iOS", "Desc").social_title ==
+      assert PublicDocuments.metadata("/mobile", "Mobile", "Desc").social_title ==
                "Regents Mobile — Private AI in your pocket."
 
       assert PublicDocuments.metadata("/techtree", "Techtree", "Desc").social_title ==

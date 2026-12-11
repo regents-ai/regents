@@ -111,7 +111,7 @@ defmodule RegentsWeb.Account.MobileQrPanel do
           </div>
 
           <p class="mobile-qr__hint">
-            Need the app? <a href="/ios">Get Regents for iPhone &amp; Android</a>.
+            Need the app? <a href="/mobile">Get Regents for iPhone &amp; Android</a>.
           </p>
         </div>
       </div>

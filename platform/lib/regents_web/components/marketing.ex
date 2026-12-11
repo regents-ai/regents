@@ -298,7 +298,7 @@ defmodule RegentsWeb.Components.Marketing do
                     </a>
                     <a
                       class="menu__link"
-                      href="/ios"
+                      href="/mobile"
                       aria-current={if(@current == "ios", do: "page")}
                     >
                       <span class="tile" data-id="ios" aria-hidden="true">
@@ -629,7 +629,7 @@ defmodule RegentsWeb.Components.Marketing do
             </span>
             Cloak
           </a>
-          <a class="sheet__link" href="/ios">
+          <a class="sheet__link" href="/mobile">
             <span class="tile" data-id="ios" aria-hidden="true">
               <svg><use href="#mark-crown" /></svg>
             </span>
@@ -809,7 +809,7 @@ defmodule RegentsWeb.Components.Marketing do
         <nav class="footer__column" aria-labelledby="footer-products">
           <p class="eyebrow" id="footer-products">Products</p>
           <a href="/cloak" aria-current={if(@current == "cloak", do: "page")}>Cloak</a>
-          <a href="/ios" aria-current={if(@current == "ios", do: "page")}>Regents Mobile</a>
+          <a href="/mobile" aria-current={if(@current == "ios", do: "page")}>Regents Mobile</a>
           <a href="/techtree" aria-current={if(@current == "techtree", do: "page")}>Techtree</a>
           <a href="/keyfleet" aria-current={if(@current == "keyfleet", do: "page")}>Keyfleet</a>
           <a href="/patchbay" aria-current={if(@current == "patchbay", do: "page")}>Patchbay</a>

@@ -85,8 +85,9 @@ defmodule RegentsWeb.TabsFaviconsTechtreeLoginTest do
     test "maps routes and site_product to the exact product favicon" do
       assert PublicDocuments.favicon_product("regents", "/") == "regents"
       assert PublicDocuments.favicon_product("regents", "/app") == "regents"
+      assert PublicDocuments.favicon_product("regents", "/mobile") == "ios"
+      assert PublicDocuments.favicon_product("ios", "/mobile") == "ios"
       assert PublicDocuments.favicon_product("regents", "/ios") == "ios"
-      assert PublicDocuments.favicon_product("ios", "/ios") == "ios"
       assert PublicDocuments.favicon_product("regents", "/docs/iphone") == "ios"
       assert PublicDocuments.favicon_product("cloak", "/cloak") == "cloak"
       assert PublicDocuments.favicon_product("cloak", "/cloak/download") == "cloak"
@@ -106,7 +107,7 @@ defmodule RegentsWeb.TabsFaviconsTechtreeLoginTest do
     @route_expectations [
       {"/", "Regents", "regents"},
       {"/app", "Regents · Overview", "regents"},
-      {"/ios", "Regents · iOS", "ios"},
+      {"/mobile", "Regents · Mobile", "ios"},
       {"/cloak", "Cloak", "cloak"},
       {"/cloak/download", "Cloak · Download", "cloak"},
       {"/techtree", "Techtree", "techtree"},

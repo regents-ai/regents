@@ -424,7 +424,7 @@ defmodule RegentsWeb.CloakHardeningTest do
             "Local Voice Notes",
             ".cloakvault",
             "Private AI starts here",
-            ~s(href="/ios")
+            ~s(href="/mobile")
           ] do
         assert String.contains?(page_html, required), "missing #{inspect(required)} on /cloak"
       end
@@ -710,7 +710,7 @@ defmodule RegentsWeb.CloakHardeningTest do
         {"Mozilla/5.0 (X11; Linux x86_64)", ~s("Linux"), "Download for Linux", "/cloak/download",
          "Ubuntu, Debian, Fedora, Arch · x64 &amp; ARM64"},
         {"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", nil, "Download for iPhone",
-         "/ios", "iOS 2.0.0 (Build 24) Public TestFlight · iOS 18+"},
+         "/mobile", "iOS 2.0.0 (Build 24) Public TestFlight · iOS 18+"},
         {"Mozilla/5.0 (Linux; Android 15; Pixel 9)", ~s("Android"), "Download for Android",
          Cloak.android_beta_release().apk_url, "ARM64 APK"}
       ]

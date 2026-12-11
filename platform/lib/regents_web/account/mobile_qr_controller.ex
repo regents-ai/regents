@@ -359,7 +359,7 @@ defmodule RegentsWeb.Account.MobileQrHTML do
             Open in Regents Mobile
           </a>
           <a class="rg-button rg-button--secondary" href="/account">Back to Account</a>
-          <a class="rg-button rg-button--quiet" href="/ios">Get Regents Mobile</a>
+          <a class="rg-button rg-button--quiet" href="/mobile">Get Regents Mobile</a>
         </div>
       </section>
     </main>

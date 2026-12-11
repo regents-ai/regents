@@ -211,6 +211,10 @@ defmodule RegentsWeb.PublicPagesController do
   def redirect_security(conn, _params),
     do: conn |> put_status(301) |> redirect(to: "/.well-known/security.txt")
 
+  def redirect_ios(conn, _params), do: conn |> put_status(301) |> redirect(to: "/mobile")
+
+  def redirect_ios_md(conn, _params), do: conn |> put_status(301) |> redirect(to: "/mobile.md")
+
   def openapi(conn, _params) do
     conn
     |> RegentsWeb.Plugs.ContractHeaders.link_deprecation_policy()

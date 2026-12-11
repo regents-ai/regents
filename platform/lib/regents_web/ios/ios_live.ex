@@ -14,13 +14,16 @@ defmodule RegentsWeb.Ios.IosLive do
   attr :testflight_url, :string, required: true
   attr :direct_testflight?, :boolean, required: true
   attr :latest_release, :map, required: true
+  attr :android_release, :map, default: nil
   attr :subscribe_status, :atom, default: :idle
   attr :subscribe_error, :string, default: nil
   attr :subscribe_email, :string, default: ""
 
   def page(assigns) do
     assigns =
-      assign(assigns,
+      assigns
+      |> assign_new(:android_release, fn -> Ios.android_release() end)
+      |> assign(
         capabilities: Ios.capabilities(),
         companion_wallets: Ios.companion_wallets(),
         phone_tabs: Ios.phone_tabs(),
@@ -33,6 +36,10 @@ defmodule RegentsWeb.Ios.IosLive do
         craft_grid: Ios.craft_grid(),
         build_label: Ios.build_label()
       )
+      |> update(:android_release, fn
+        nil -> Ios.android_release()
+        rel -> rel
+      end)
 
     ~H"""
     <section
@@ -42,7 +49,7 @@ defmodule RegentsWeb.Ios.IosLive do
       aria-labelledby="ios-hero-heading"
     >
       <%!-- Section 1: 3-Card Bento Hero --%>
-      <section class="ios-section ios-hero" aria-label="Regents for iPhone overview">
+      <section class="ios-section ios-hero" aria-label="Regents Mobile overview">
         <div class="ios-hero-grid">
           <%!-- Hero Left Card: App Icon, Two-Tone H1, CTAs & Capability Badges --%>
           <article class="ios-bento-card ios-hero-card ios-hero-card--intro">
@@ -57,7 +64,7 @@ defmodule RegentsWeb.Ios.IosLive do
                 <span class="ios-hero-title__muted">{Ios.heading_muted()}</span>
               </h1>
               <p class="ios-hero-lead">
-                Complementary to Regents Cloak on macOS, Windows, and Linux: on-device Inkling 2 Mini chat, gasless Base USDC, Face ID Slide-to-Sign, and zero-config Cloak Desktop companion control in one native SwiftUI app.
+                Complementary to Regents Cloak on macOS, Windows, and Linux: offline on-device AI chat, gasless Base USDC, biometric Slide-to-Sign, and zero-config Cloak Desktop companion control for iOS and Android.
               </p>
             </div>
 
@@ -85,11 +92,25 @@ defmodule RegentsWeb.Ios.IosLive do
                 </a>
               <% end %>
 
+              <a
+                id="mobile-hero-android-cta"
+                class="ios-pill-btn ios-pill-btn--android"
+                href={@android_release.apk_url}
+                download={@android_release.apk_filename}
+                rel="noopener noreferrer"
+              >
+                <.android_glyph />
+                <span>Android — Alpha testing: direct download</span>
+              </a>
+
               <a class="ios-pill-btn ios-pill-btn--dark" href={Ios.changelog_path()}>
                 <span>Changelog</span>
               </a>
               <a class="ios-pill-btn ios-pill-btn--dark" href={Ios.docs_path()}>
                 <span>Docs</span>
+              </a>
+              <a class="ios-pill-btn ios-pill-btn--dark" href={@android_release.guide_path}>
+                <span>Android Guide</span>
               </a>
             </div>
 
@@ -744,7 +765,7 @@ defmodule RegentsWeb.Ios.IosLive do
         </div>
       </section>
 
-      <%!-- Section 7: Bottom TestFlight Conversion CTA --%>
+      <%!-- Section 7: Bottom iOS TestFlight & Android Alpha Conversion CTA --%>
       <section
         id="ios-testflight-invite"
         class="ios-section ios-cta-section"
@@ -753,11 +774,11 @@ defmodule RegentsWeb.Ios.IosLive do
         <div class="ios-bento-card ios-cta">
           <.app_icon size="md" />
           <p class="ios-eyebrow">
-            {@latest_release.version} · {Date.to_iso8601(@latest_release.date)}
+            iOS {@latest_release.version} ({Date.to_iso8601(@latest_release.date)}) · Android {@android_release.tag} Alpha
           </p>
-          <h2 id="ios-cta-heading" class="ios-cta__title">Try Regents iOS on TestFlight</h2>
+          <h2 id="ios-cta-heading" class="ios-cta__title">Try Regents Mobile on iOS &amp; Android</h2>
           <p class="ios-cta__lead">
-            Requires iOS 18 or later. Offline Inkling 2 Mini requires an 8 GB+ RAM iPhone (iPhone 15 Pro / 16 series or newer) and 13 GB free storage.
+            iOS requires iOS 18+ (8 GB+ RAM iPhone for offline Inkling 2 Mini). Android Alpha requires Android 9+ ARM64 (7.5 GB+ RAM for offline models).
           </p>
 
           <div class="ios-cta__actions">
@@ -772,11 +793,31 @@ defmodule RegentsWeb.Ios.IosLive do
               <span>{if(@direct_testflight?, do: "Join TestFlight Now", else: "Get Apple TestFlight")}</span>
               <span class="visually-hidden">, opens in a new tab</span>
             </a>
+
+            <a
+              id="mobile-cta-android-link"
+              class="ios-pill-btn ios-pill-btn--android"
+              href={@android_release.apk_url}
+              download={@android_release.apk_filename}
+              rel="noopener noreferrer"
+            >
+              <.android_glyph />
+              <span>Android — Alpha testing: direct download</span>
+            </a>
           </div>
+
+          <p class="ios-cta__android-note">
+            Android signed APK ({@android_release.apk_size_label} · Zero Firebase) ·
+            <a href={@android_release.guide_path}>Install guide</a>
+            ·
+            <a href={@android_release.sums_url} target="_blank" rel="noopener noreferrer">
+              SHA256SUMS.txt<span class="visually-hidden">, opens in a new tab</span>
+            </a>
+          </p>
 
           <div class="ios-cta__invite">
             <p class="ios-cta__invite-label">
-              Need an invite link sent to your Apple ID email? Drop it below for the next TestFlight wave.
+              Need an iOS invite link sent to your Apple ID email? Drop it below for the next TestFlight wave.
             </p>
             <%= if @subscribe_status == :subscribed do %>
               <p id="ios-invite-confirmed" class="ios-cta__confirmed" role="status">
@@ -811,15 +852,21 @@ defmodule RegentsWeb.Ios.IosLive do
             <% end %>
           </div>
 
-          <nav class="ios-cta__links" aria-label="Regents iOS resources">
+          <nav class="ios-cta__links" aria-label="Regents Mobile resources">
             <a href={Ios.changelog_path()}>iOS Changelog</a>
+            <span aria-hidden="true">·</span>
+            <a href={@android_release.guide_path}>Android Install Guide</a>
             <span aria-hidden="true">·</span>
             <a href={Ios.cloak_path()}>Cloak Desktop</a>
             <span aria-hidden="true">·</span>
             <a href={Ios.docs_path()}>iPhone Docs</a>
             <span aria-hidden="true">·</span>
             <a href={Ios.source_url()} target="_blank" rel="noopener noreferrer">
-              GitHub<span class="visually-hidden">, opens in a new tab</span>
+              iOS GitHub<span class="visually-hidden">, opens in a new tab</span>
+            </a>
+            <span aria-hidden="true">·</span>
+            <a href={Ios.android_source_url()} target="_blank" rel="noopener noreferrer">
+              Android GitHub<span class="visually-hidden">, opens in a new tab</span>
             </a>
           </nav>
         </div>
@@ -888,6 +935,21 @@ defmodule RegentsWeb.Ios.IosLive do
       focusable="false"
     >
       <path d="M16.365 1.43c0 1.14-.465 2.21-1.225 3.01-.785.83-2.065 1.47-3.175 1.38-.14-1.1.415-2.26 1.15-3.01.79-.82 2.14-1.43 3.25-1.38zm3.315 16.09c-.525 1.16-.775 1.68-1.45 2.71-.94 1.42-2.265 3.19-3.905 3.21-1.46.02-1.835-.95-3.815-.94-1.98.01-2.395.96-3.855.94-1.64-.02-2.895-1.62-3.835-3.04-2.63-3.99-2.905-8.68-1.285-11.17 1.15-1.77 2.97-2.81 4.68-2.81 1.74 0 2.835.96 4.275.96 1.395 0 2.245-.96 4.26-.96 1.52 0 3.13.83 4.28 2.26-3.76 2.06-3.15 7.42.655 8.84z" />
+    </svg>
+    """
+  end
+
+  defp android_glyph(assigns) do
+    ~H"""
+    <svg
+      class="ios-glyph"
+      viewBox="0 0 18 18"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M12.9 5.5 14 3.6a.45.45 0 1 0-.78-.45l-1.14 1.97a6.6 6.6 0 0 0-6.16 0L4.78 3.15A.45.45 0 1 0 4 3.6l1.1 1.9A6.35 6.35 0 0 0 2.2 10.7h13.6a6.35 6.35 0 0 0-2.9-5.2ZM6.4 8.7a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Zm5.2 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Z" />
+      <rect x="2.2" y="11.8" width="13.6" height="3.2" rx="1.6" />
     </svg>
     """
   end

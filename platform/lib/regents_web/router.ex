@@ -615,6 +615,8 @@ defmodule RegentsWeb.Router do
     get "/staking", PublicPagesController, :redirect_staking
     get "/products", PublicPagesController, :redirect_products
     get "/security", PublicPagesController, :redirect_security
+    get "/ios", PublicPagesController, :redirect_ios
+    get "/ios.md", PublicPagesController, :redirect_ios_md
     get "/openapi.json", PublicPagesController, :openapi
     get "/sitemap.xml", PublicPagesController, :sitemap
     get "/robots.txt", PublicPagesController, :robots
@@ -1161,7 +1163,7 @@ defmodule RegentsWeb.Router do
     pipe_through [:browser, :marketing_ios]
 
     live_session :marketing_ios, session: {RegentsWeb.Live.Session, :render_context, []} do
-      live "/ios", MarketingProductLive, :ios
+      live "/mobile", MarketingProductLive, :ios
     end
   end
 

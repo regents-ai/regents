@@ -465,7 +465,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <nav class="cloak-hero__links cloak-stage__links" aria-label="Cloak resources">
           <.link navigate={~p"/cloak/download"}>macOS, Windows &amp; Linux</.link>
           <span aria-hidden="true">·</span>
-          <.link navigate={~p"/ios"}>iPhone Companion</.link>
+          <.link navigate={~p"/mobile"}>Mobile Companion</.link>
           <span aria-hidden="true">·</span>
           <.link navigate={~p"/cloak/install"}>Install &amp; checksums</.link>
           <span aria-hidden="true">·</span>
@@ -491,7 +491,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <h2 id="cloak-modes-heading">Four pillars, one desktop app</h2>
           <p>
             Free and open source across macOS, Windows, and Linux — paired with
-            <.link navigate={~p"/ios"}>Regents Mobile on iPhone</.link>
+            <.link navigate={~p"/mobile"}>Regents Mobile (iOS &amp; Android)</.link>
             for Face ID approvals,
             Base USDC, and pocket control. Inspired by Vitalik's <a
               href="https://x.com/VitalikButerin/status/2111046730959433793"
@@ -519,8 +519,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <a class="cloak-text-link" href={Cloak.claude_code_docs_path()}>
             Claude Code &amp; coding agents guide →
           </a>
-          <.link class="cloak-text-link" navigate={~p"/ios"}>
-            Regents for iPhone companion →
+          <.link class="cloak-text-link" navigate={~p"/mobile"}>
+            Regents Mobile companion →
           </.link>
           <a class="cloak-text-link" href={Cloak.trust_boundaries_path()}>
             Trust boundaries →
@@ -1073,7 +1073,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="sheet__section">
           <p class="sheet__heading label">Parent</p>
           <a class="sheet__link" href="/">Regents Labs</a>
-          <a class="sheet__link" href="/ios">Regents Mobile</a>
+          <a class="sheet__link" href="/mobile">Regents Mobile</a>
         </div>
       </nav>
     </div>
@@ -1691,7 +1691,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
                 <.link navigate={~p"/docs/iphone"} class="cloak-hub__sub-link">
                   Setup guide
                 </.link>
-                <.link navigate={~p"/ios"} class="cloak-hub__sub-link">
+                <.link navigate={~p"/mobile"} class="cloak-hub__sub-link">
                   Overview
                 </.link>
               </div>

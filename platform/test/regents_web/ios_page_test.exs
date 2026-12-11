@@ -40,21 +40,43 @@ defmodule RegentsWeb.IosPageTest do
     end
   end
 
-  describe "GET /ios HTTP & LiveView mount" do
-    test "GET /ios returns 200 HTML with all 7 sections, vgpu/animejs hooks, and Build 18 metadata" do
+  describe "GET /mobile HTTP & LiveView mount (and 301 /ios redirect)" do
+    test "GET /ios permanently redirects (301) to /mobile and /ios.md redirects to /mobile.md" do
       conn =
         build_conn()
         |> put_req_header("accept", "text/html")
         |> get("/ios")
 
+      assert conn.status == 301
+      assert get_resp_header(conn, "location") == ["/mobile"]
+
+      md_conn =
+        build_conn()
+        |> put_req_header("accept", "text/markdown")
+        |> get("/ios.md")
+
+      assert md_conn.status == 301
+      assert get_resp_header(md_conn, "location") == ["/mobile.md"]
+    end
+
+    test "GET /mobile returns 200 HTML with all 7 sections, iOS TestFlight, and Android alpha direct download" do
+      conn =
+        build_conn()
+        |> put_req_header("accept", "text/html")
+        |> get("/mobile")
+
       assert conn.status == 200
       body = conn.resp_body
 
-      # Core heading & Build 24 metadata
+      # Core heading, iOS TestFlight & Android Alpha direct download
       assert body =~ ~s(id="ios-page")
       assert body =~ ~s(id="ios-hero-heading")
-      assert body =~ "Meet Regents for iPhone."
+      assert body =~ "Meet Regents Mobile."
       assert body =~ "Private AI, Base USDC, and Cloak Desktop in your pocket."
+      assert body =~ "Android — Alpha testing: direct download"
+      assert body =~ ~s(id="mobile-hero-android-cta")
+      assert body =~ ~s(id="mobile-cta-android-link")
+      assert body =~ Ios.android_release().apk_url
       assert body =~ "Public TestFlight 24 (Approved)"
       assert body =~ Ios.latest_release().version
       assert body =~ "Cloak Desktop Companion"
@@ -99,8 +121,9 @@ defmodule RegentsWeb.IosPageTest do
       end
 
       assert body =~ "data-ios-motion-toggle"
-      assert body =~ "Try Regents iOS on TestFlight"
+      assert body =~ "Try Regents Mobile on iOS &amp; Android"
       assert body =~ ~s(href="/changelog/ios")
+      assert body =~ ~s(href="/cloak/guides/install-android")
       assert body =~ ~s(href="/docs/iphone")
       assert body =~ ~s(href="/cloak")
     end
@@ -155,7 +178,7 @@ defmodule RegentsWeb.IosPageTest do
       refute html =~ ~s(id="ios-testflight-form")
     end
 
-    test "LaunchGate keeps /ios publicly readable when app_surfaces is false" do
+    test "LaunchGate keeps /mobile publicly readable when app_surfaces is false" do
       original = Application.get_env(:regents, :app_surfaces)
       Application.put_env(:regents, :app_surfaces, false)
 
@@ -166,12 +189,12 @@ defmodule RegentsWeb.IosPageTest do
       end)
 
       conn =
-        Plug.Test.conn(:get, "/ios")
+        Plug.Test.conn(:get, "/mobile")
         |> put_req_header("accept", "text/html")
         |> Endpoint.call(Endpoint.init([]))
 
       assert conn.status == 200
-      assert conn.resp_body =~ "Meet Regents for iPhone."
+      assert conn.resp_body =~ "Meet Regents Mobile."
     end
   end
 
@@ -223,9 +246,9 @@ defmodule RegentsWeb.IosPageTest do
   end
 
   describe "Markdown mirror, SEO, OG, sitemap, and SoftwareApplication JSON-LD" do
-    test "GET /ios with Accept: text/markdown serves canonical Markdown parity with Vary: Accept" do
+    test "GET /mobile with Accept: text/markdown serves canonical Markdown parity with Vary: Accept" do
       conn =
-        Plug.Test.conn(:get, "/ios")
+        Plug.Test.conn(:get, "/mobile")
         |> put_req_header("accept", "text/markdown")
         |> Endpoint.call(Endpoint.init([]))
 
@@ -237,34 +260,36 @@ defmodule RegentsWeb.IosPageTest do
              |> get_resp_header("vary")
              |> Enum.any?(&String.contains?(String.downcase(&1), "accept"))
 
-      assert conn.resp_body =~ "# Meet Regents for iPhone."
+      assert conn.resp_body =~ "# Meet Regents Mobile."
+      assert conn.resp_body =~ "Android — Alpha testing: direct download"
+      assert conn.resp_body =~ Ios.android_release().apk_url
       assert conn.resp_body =~ "Inkling 2 Mini"
       assert conn.resp_body =~ "Coinbase App2App"
       assert conn.resp_body =~ Ios.latest_release().version
 
-      meta = PublicDocuments.metadata("/ios", "Regents for iPhone", "Test")
+      meta = PublicDocuments.metadata("/mobile", "Regents Mobile", "Test")
       assert meta.markdown? == true
     end
 
-    test "emits SoftwareApplication JSON-LD for iOS 18+, OG metadata, and sitemap entry" do
+    test "emits SoftwareApplication JSON-LD for iOS & Android, OG metadata, and /mobile sitemap entry" do
       sd = Ios.structured_data()
       software = Enum.find(sd["@graph"], &(&1["@type"] == "SoftwareApplication"))
 
       assert software != nil
-      assert software["name"] == "Regents for iPhone"
-      assert software["operatingSystem"] == "iOS 18.0 or later"
+      assert software["name"] == "Regents Mobile"
+      assert software["operatingSystem"] == "iOS 18.0 or later, Android 9.0 or later"
       assert software["softwareVersion"] == Ios.latest_release().version
       assert software["offers"]["price"] == "0"
-      assert software["url"] =~ "/ios"
+      assert software["url"] =~ "/mobile"
 
       conn =
         build_conn()
         |> put_req_header("accept", "text/html")
-        |> get("/ios")
+        |> get("/mobile")
 
       assert conn.status == 200
       assert conn.resp_body =~ ~s("@type":"SoftwareApplication")
-      assert conn.resp_body =~ "Regents for iPhone"
+      assert conn.resp_body =~ "Regents Mobile"
       assert conn.resp_body =~ ~s(rel="alternate" type="text/markdown")
       assert conn.resp_body =~ ~s(property="og:title")
 
@@ -275,7 +300,8 @@ defmodule RegentsWeb.IosPageTest do
       assert conn.resp_body =~ ~s(property="og:image:height" content="630")
 
       sitemap = PublicDocuments.sitemap()
-      assert sitemap =~ "/ios</loc>"
+      assert sitemap =~ "/mobile</loc>"
+      refute sitemap =~ ~r|<loc>https?://[^/]+/ios</loc>|
     end
 
     test "contains zero forbidden words across HTML, Markdown, JSON-LD, and CSS" do

@@ -78,10 +78,10 @@ On Ubuntu 24.04+ where `kernel.apparmor_restrict_unprivileged_userns=1` is activ
 
 ### iPhone & iPad (`iOS 18+` — Public TestFlight Beta)
 
-> **Mobile Note (iOS):** Regents Mobile for iPhone is in **Public TestFlight** (`2.0.0 Build 24`, also used for 50-tester cohort previews) on [regents.sh/ios](/ios). Offline Inkling 2 Mini MLX chat requires **8 GB RAM** (iPhone 15 Pro / iPhone 16 or newer) and **13 GB free storage** after downloading the model over Wi-Fi (`Wait for Wi-Fi` enabled by default). Any iOS 18+ iPhone can still run Venice/Boundless cloud chat, Base `USDC` Face ID approvals, and **Cloak Desktop Phone Handoff** over encrypted LAN/Tailscale.
+> **Mobile Note (iOS & Android):** Regents Mobile is in **Public TestFlight** on iOS (`2.0.0 Build 24`, also used for 50-tester cohort previews) and **Alpha direct download** on Android at [regents.sh/mobile](/mobile). Offline Inkling 2 Mini MLX chat on iPhone requires **8 GB RAM** (iPhone 15 Pro / iPhone 16 or newer) and **13 GB free storage** after downloading the model over Wi-Fi (`Wait for Wi-Fi` enabled by default). Any iOS 18+ iPhone can still run Venice/Boundless cloud chat, Base `USDC` Face ID approvals, and **Cloak Desktop Phone Handoff** over encrypted LAN/Tailscale.
 
 1. Install Apple's [TestFlight app](https://apps.apple.com/app/testflight/id899247664).
-2. Open the invite on your iPhone from [regents.sh/ios](/ios) and tap **Accept → Install**.
+2. Open the invite on your iPhone from [regents.sh/mobile](/mobile) and tap **Accept → Install**.
 3. Pair with your desktop Cloak app via **Chat → Phone Companion** or **Settings → Remote Hosts → Use on iOS & Android**.
 
 ### Android (`Android 9+ ARM64` — Open APK Beta)

@@ -1,28 +1,32 @@
 defmodule RegentsWeb.Ios do
   @moduledoc """
-  Regents for iPhone's shared metadata, TestFlight link resolver, live TestFlight
-  changelog metadata, Schema.org JSON-LD graph, and Markdown mirror for `/ios`.
+  Regents Mobile's shared metadata for iOS (TestFlight) and Android (Alpha
+  direct APK download), live changelog metadata, Schema.org JSON-LD graph, and
+  Markdown mirror for `/mobile`.
 
   The landing page (`RegentsWeb.Ios.IosLive`), its Markdown representation
   (`markdown/0`), and its structured data (`structured_data/0`) all read from
   this single source of truth.
   """
-  use Boundary, deps: [RegentsWeb], exports: [IosLive]
+  use Boundary, deps: [RegentsWeb, RegentsWeb.Cloak], exports: [IosLive]
 
   alias RegentsWeb.Changelog
+  alias RegentsWeb.Cloak
 
   @fallback_testflight_url "https://apps.apple.com/app/testflight/id899247664"
   @source_url "https://github.com/regents-ai/ios"
+  @android_source_url "https://github.com/regents-ai/android"
   @changelog_path "/changelog/ios"
   @docs_path "/docs/iphone"
   @cloak_path "/cloak"
 
-  @heading_lead "Meet Regents for iPhone."
+  @heading_lead "Meet Regents Mobile."
   @heading_muted "Private AI, Base USDC, and Cloak Desktop in your pocket."
-  @subtitle "Native SwiftUI iOS 18+ companion to Regents Cloak (macOS, Windows, Linux): on-device Inkling 2 Mini MLX chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, Face ID Slide-to-Sign approvals, and zero-config Cloak Desktop companion control."
+  @subtitle "Native iOS 18+ (TestFlight) and Android 9+ (Alpha direct download) companion to Regents Cloak on macOS, Windows, and Linux: offline on-device AI chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, biometric Slide-to-Sign approvals, and zero-config Cloak Desktop companion control."
 
   @capabilities [
     "iOS 18+",
+    "Android 9+",
     "Inkling 2 Mini",
     "Cloak Desktop",
     "Base USDC",
@@ -448,6 +452,14 @@ defmodule RegentsWeb.Ios do
     end
   end
 
+  @doc "Latest published Android direct-download release metadata from `RegentsWeb.Cloak`."
+  @spec android_release() :: map()
+  def android_release, do: Cloak.android_beta_release()
+
+  @doc "Canonical GitHub source repository URL for Regents Mobile on Android."
+  @spec android_source_url() :: String.t()
+  def android_source_url, do: @android_source_url
+
   @doc "Latest published iOS TestFlight release metadata from `RegentsWeb.Changelog`."
   @spec latest_release() :: map()
   def latest_release do
@@ -457,17 +469,17 @@ defmodule RegentsWeb.Ios do
     end
   end
 
-  @doc "Concise build pill label derived from the latest iOS changelog release."
+  @doc "Concise build pill label derived from the latest iOS and Android releases."
   @spec build_label() :: String.t()
   def build_label do
     rel = latest_release()
-    "iOS 3.0 · #{rel.version}"
+    "iOS #{rel.version} · Android Alpha"
   end
 
   @doc """
-  Schema.org JSON-LD graph for `/ios`. Extends the site's `Organization` and
-  `WebSite` graph with a dedicated `SoftwareApplication` node for Regents for
-  iPhone (iOS 18+).
+  Schema.org JSON-LD graph for `/mobile`. Extends the site's `Organization` and
+  `WebSite` graph with a dedicated `SoftwareApplication` node for Regents Mobile
+  (iOS 18+ TestFlight and Android 9+ Alpha direct APK).
   """
   @spec structured_data() :: map()
   def structured_data do
@@ -476,15 +488,15 @@ defmodule RegentsWeb.Ios do
 
     software = %{
       "@type" => "SoftwareApplication",
-      "@id" => RegentsWeb.PublicDocuments.url("/ios#software"),
-      "name" => "Regents for iPhone",
-      "alternateName" => ["Regents iOS", "Regents Mobile"],
+      "@id" => RegentsWeb.PublicDocuments.url("/mobile#software"),
+      "name" => "Regents Mobile",
+      "alternateName" => ["Regents for iPhone", "Regents iOS", "Regents Android"],
       "applicationCategory" => "FinanceApplication",
       "applicationSubCategory" => "UtilitiesApplication",
-      "operatingSystem" => "iOS 18.0 or later",
+      "operatingSystem" => "iOS 18.0 or later, Android 9.0 or later",
       "softwareVersion" => rel.version,
       "datePublished" => Date.to_iso8601(rel.date),
-      "url" => RegentsWeb.PublicDocuments.url("/ios"),
+      "url" => RegentsWeb.PublicDocuments.url("/mobile"),
       "downloadUrl" => testflight_url(),
       "installUrl" => RegentsWeb.PublicDocuments.url(@docs_path),
       "softwareHelp" => RegentsWeb.PublicDocuments.url(@docs_path),
@@ -492,23 +504,24 @@ defmodule RegentsWeb.Ios do
       "author" => %{"@id" => RegentsWeb.PublicDocuments.url("/#organization")},
       "publisher" => %{"@id" => RegentsWeb.PublicDocuments.url("/#organization")},
       "description" => @subtitle,
-      "sameAs" => [@source_url],
+      "sameAs" => [@source_url, @android_source_url],
       "offers" => %{
         "@type" => "Offer",
         "price" => "0",
         "priceCurrency" => "USD",
         "description" =>
-          "Free native SwiftUI iOS 18+ app on TestFlight with gasless Base USDC Smart Account and optional offline Inkling 2 Mini MLX chat."
+          "Free native iOS 18+ (TestFlight) and Android 9+ (Alpha direct APK) app with gasless Base USDC Smart Account and offline on-device AI chat."
       }
     }
 
     Map.update!(base, "@graph", &(&1 ++ [software]))
   end
 
-  @doc "The `/ios` page as canonical Markdown when `Accept: text/markdown` is requested."
+  @doc "The `/mobile` page as canonical Markdown when `Accept: text/markdown` is requested."
   @spec markdown() :: String.t()
   def markdown do
     rel = latest_release()
+    android = android_release()
     tf_url = testflight_url()
 
     steps_md =
@@ -548,11 +561,13 @@ defmodule RegentsWeb.Ios do
 
     #{@subtitle}
 
-    - [Get TestFlight](#{tf_url})
+    - [iOS — Get TestFlight](#{tf_url})
+    - [Android — Alpha testing: direct download (#{android.apk_filename}, #{android.apk_size_label})](#{android.apk_url}) (SHA-256 `#{android.apk_sha256}`)
+    - [Android Install Guide](#{RegentsWeb.PublicDocuments.url(android.guide_path)})
     - [iOS Changelog (#{rel.version})](#{RegentsWeb.PublicDocuments.url(@changelog_path)})
     - [iPhone Installation & Compatibility Docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})
     - [Regents Cloak Desktop (macOS, Windows, Linux)](#{RegentsWeb.PublicDocuments.url(@cloak_path)})
-    - [iOS Source on GitHub](#{@source_url})
+    - [iOS Source on GitHub](#{@source_url}) · [Android Source on GitHub](#{@android_source_url})
 
     ## Complementary to Regents Cloak Desktop (4 Pillars)
 
@@ -567,8 +582,9 @@ defmodule RegentsWeb.Ios do
 
     | Capability | Requirement | What works |
     | --- | --- | --- |
-    | **App compatible** | iPhone running **iOS 18 or newer** | Cloud chat (Venice or Boundless), paired agent status & Face ID Slide-to-Sign payment review, gasless Base USDC Smart Account, Cloak Desktop Companion (macOS, Windows, Linux) |
-    | **Offline Inkling compatible** | **iOS 18+**, at least **8 GB RAM** (iPhone 15 Pro / iPhone 16 series or newer), and **13 GB free storage** | Local on-device Inkling 2 Mini MLX chat (9.45 GB SHA-256 verified weights) without network access after downloading in Control Deck |
+    | **iOS App compatible** | iPhone running **iOS 18 or newer** | Cloud chat (Venice or Boundless), paired agent status & Face ID Slide-to-Sign payment review, gasless Base USDC Smart Account, Cloak Desktop Companion (macOS, Windows, Linux) |
+    | **iOS Offline Inkling** | **iOS 18+**, at least **8 GB RAM** (iPhone 15 Pro / iPhone 16 series or newer), and **13 GB free storage** | Local on-device Inkling 2 Mini MLX chat (9.45 GB SHA-256 verified weights) without network access after downloading in Control Deck |
+    | **Android Alpha (Direct APK)** | **#{android.min_os}** · #{android.arch} · 4 GB+ RAM (7.5 GB+ RAM for offline LiteRT-LM models) | Signed APK direct download (`#{android.tag}` · #{android.apk_size_label}, Zero Firebase) with cloud chat, offline models, Base USDC wallet, and Cloak Desktop pairing |
 
     ## 60-Second First Dollar
 

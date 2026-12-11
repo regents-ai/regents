@@ -186,7 +186,7 @@ defmodule RegentsWeb.Cloak do
     arch: "iPhone & iPad",
     testflight_url: "https://testflight.apple.com/join/3m3VVGjF",
     guide_path: "/docs/iphone",
-    overview_path: "/ios",
+    overview_path: "/mobile",
     source_url: "https://github.com/regents-ai/ios",
     signing: "Apple Public TestFlight",
     app_requirements: "iOS 18 or later (cloud chat, Base USDC wallet, Face ID approvals, desktop pairing)",
@@ -388,7 +388,7 @@ defmodule RegentsWeb.Cloak do
         "One of the first apps enabling private crypto payments across RAILGUN, Privacy Pools v2 (Base ppUSDC → x402 handoff), one-time zkAPI anonymous credentials, keyless Base x402 USDC, and Tempo MPP payment channels (plus post-quantum LeanSPHINCS / EIP-8141 Frames), bounded by Spend Guardrails, Relay.link cross-rail bridging, Trust & Proofs receipts, and encrypted .cloakvault backups.",
       credit: [
         {:text, "Companion mobile control in "},
-        {:link, "Regents for iPhone", "/ios"}
+        {:link, "Regents Mobile", "/mobile"}
       ]
     },
     %{
@@ -1573,7 +1573,7 @@ defmodule RegentsWeb.Cloak do
       "ios" => %{
         os: "ios",
         label: "Download for iPhone",
-        href: "/ios",
+        href: "/mobile",
         external: false,
         icon: "apple",
         facts:
@@ -1858,7 +1858,7 @@ defmodule RegentsWeb.Cloak do
 
     - [Download for Mac (#{Map.get(checksums, :dmg_size_label, @release_checksums.dmg_size_label)}, #{checksums.dmg_filename})](#{dl_url})
     - [Download for macOS, Windows & Linux](#{RegentsWeb.PublicDocuments.url(@download_hub_path)})
-    - [Regents Mobile for iPhone (Complementary iOS Companion)](#{RegentsWeb.PublicDocuments.url("/ios")})
+    - [Regents Mobile (iOS & Android Companion)](#{RegentsWeb.PublicDocuments.url("/mobile")})
     - [Claude Code & CloakDoor Quickstart](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)})
     - [Trust boundaries & evidence taxonomy](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)})
     - [Install or update the iPhone beta (invited testers)](#{RegentsWeb.PublicDocuments.url("/docs/iphone")})

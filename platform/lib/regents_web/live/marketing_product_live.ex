@@ -54,7 +54,8 @@ defmodule RegentsWeb.MarketingProductLive do
         cloak_visitor_os: Map.get(session, "visitor_os", "mac"),
         ios_testflight_url: if(ios_route?, do: Ios.testflight_url(), else: nil),
         ios_direct_testflight?: if(ios_route?, do: Ios.direct_testflight_invite?(), else: false),
-        ios_latest_release: if(ios_route?, do: Ios.latest_release(), else: nil)
+        ios_latest_release: if(ios_route?, do: Ios.latest_release(), else: nil),
+        android_release: if(ios_route?, do: Ios.android_release(), else: nil)
       )
       |> assign(PublicDocuments.page(product_path(product)))
       |> maybe_assign_patchbay_journey(product)
@@ -154,6 +155,7 @@ defmodule RegentsWeb.MarketingProductLive do
   defp product_path(:cloak_download_hub), do: "/cloak/download"
   defp product_path(:cloak_download), do: "/cloak/download/mac"
   defp product_path(:cloak_install), do: "/cloak/install"
+  defp product_path(:ios), do: "/mobile"
   defp product_path(:siwa_security), do: "/siwa/security"
   defp product_path(:siwa_pq), do: "/siwa/pq"
   defp product_path(other), do: "/#{other}"
@@ -2385,12 +2387,13 @@ defmodule RegentsWeb.MarketingProductLive do
           testflight_url={@ios_testflight_url}
           direct_testflight?={@ios_direct_testflight?}
           latest_release={@ios_latest_release}
+          android_release={@android_release}
           subscribe_status={@subscribe_status}
           subscribe_error={@subscribe_error}
           subscribe_email={@subscribe_email}
         />
         <div class="frame ios-marketing-footer">
-          <Marketing.footer current="ios" huge="iPhone" />
+          <Marketing.footer current="ios" huge="Mobile" />
         </div>
       </main>
       <div class="visually-hidden" id="announce" role="status"></div>

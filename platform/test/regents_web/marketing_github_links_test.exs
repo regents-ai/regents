@@ -67,7 +67,7 @@ defmodule RegentsWeb.MarketingGithubLinksTest do
        ".bar__gh", 12},
       {"/autolaunch", "https://github.com/regents-ai", "https://github.com/regents-ai/regents",
        ".bar__gh", 13},
-      {"/ios", "https://github.com/regents-ai", "https://github.com/regents-ai/regents",
+      {"/mobile", "https://github.com/regents-ai", "https://github.com/regents-ai/regents",
        ".bar__gh", 14},
       {"/techtree", "https://github.com/regents-ai",
        "https://github.com/regents-ai/uplift-factory", ".bar__gh", 15},

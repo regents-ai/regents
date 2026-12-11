@@ -330,6 +330,19 @@
   color: var(--ios-btn-dark-fg);
 }
 
+.ios-pill-btn--android {
+  border-color: color-mix(in srgb, var(--ios-accent-lime-text) 42%, var(--ios-border-strong));
+  background: color-mix(in srgb, var(--ios-accent-lime-text) 14%, var(--ios-btn-dark-bg));
+  color: var(--ios-fg);
+  white-space: normal;
+  text-align: center;
+  padding-block: 8px;
+}
+
+.ios-pill-btn--android .ios-glyph {
+  color: var(--ios-accent-lime-text);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .ios-pill-btn--primary:hover {
     background: color-mix(in srgb, var(--ios-btn-primary-bg) 88%, var(--ios-btn-primary-fg));
@@ -339,6 +352,12 @@
   .ios-pill-btn--dark:hover {
     border-color: var(--ios-hairline-strong);
     background: var(--ios-surface-raised);
+    text-decoration: none;
+  }
+
+  .ios-pill-btn--android:hover {
+    border-color: color-mix(in srgb, var(--ios-accent-lime-text) 68%, var(--ios-border-strong));
+    background: color-mix(in srgb, var(--ios-accent-lime-text) 22%, var(--ios-btn-dark-bg));
     text-decoration: none;
   }
 }
@@ -1971,7 +1990,24 @@
 }
 
 .ios-cta__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   margin-block-start: var(--space-1);
+}
+
+.ios-cta__android-note {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--ios-fg-subtle);
+}
+
+.ios-cta__android-note a {
+  color: var(--ios-fg-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .ios-cta__invite {
