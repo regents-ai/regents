@@ -72,7 +72,8 @@ defmodule Regents.Autolaunch.AgentDrafts do
 
   defp kind(k), do: with(:error <- Map.fetch(@kinds, k), do: {:error, :invalid_draft})
 
-  defp split(kind, params) when is_map(params) and map_size(params) > 0 do
+  defp split(kind, params)
+       when is_map(params) and not is_struct(params) and map_size(params) > 0 do
     {image, fields} = Map.pop(params, "image")
     allowed = fields(kind)
 

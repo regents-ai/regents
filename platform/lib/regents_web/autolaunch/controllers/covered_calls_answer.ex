@@ -36,11 +36,13 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsAnswer do
         @own_refusals
       )
 
-  def quote_input(body) do
+  def quote_input(body) when is_map(body) and not is_struct(body) do
     if Enum.all?(body, fn {k, v} -> k in @quote_fields and is_integer(v) end),
       do: {:ok, body},
       else: :error
   end
+
+  def quote_input(_), do: :error
 
   def prepare_input(body), do: ApiError.prepare_input(body, &prepare_field?/1)
 

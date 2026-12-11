@@ -273,7 +273,7 @@ defmodule RegentsWeb.Autolaunch.AgentAnswer do
 
   def input(kind, operation \\ :prepare, body)
 
-  def input(kind, op, body) when is_map(body) do
+  def input(kind, op, body) when is_map(body) and not is_struct(body) do
     allowed = @kinds[kind].fields[op]
 
     if Enum.all?(body, fn {k, v} -> k in allowed and is_binary(v) end),

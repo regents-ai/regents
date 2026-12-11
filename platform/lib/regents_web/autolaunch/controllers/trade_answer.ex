@@ -7,15 +7,21 @@ defmodule RegentsWeb.Autolaunch.TradeAnswer do
   @prepare_keys ~w(chain sell buy amount slippage_bps signer)
 
   def assets(chain_filter \\ "all"), do: wrap(Answer.assets(chain_filter))
-  def quote(params) when is_map(params), do: run(params, @quote_keys, &Answer.quote/1)
 
-  def prepare(params, actor) when is_map(params),
+  def quote(params) when is_map(params) and not is_struct(params),
+    do: run(params, @quote_keys, &Answer.quote/1)
+
+  def quote(_), do: refusal(:invalid_request)
+
+  def prepare(params, actor) when is_map(params) and not is_struct(params),
     do: run(params, @prepare_keys, &Answer.prepare_for_actor(&1, actor))
+
+  def prepare(_, _), do: refusal(:invalid_request)
 
   def send(conn, {:ok, data}), do: ApiError.answer(conn, {:ok, %{data: data}})
   def send(conn, {:error, %Refusal{}} = error), do: ApiError.answer(conn, error)
 
-  def spreads(params) when is_map(params) do
+  def spreads(params) when is_map(params) and not is_struct(params) do
     params =
       Map.reject(params, fn {k, v} ->
         k in [:amount, "amount", :symbols, "symbols"] and is_nil(v)
@@ -28,7 +34,7 @@ defmodule RegentsWeb.Autolaunch.TradeAnswer do
 
   def spreads(_), do: invalid_request()
 
-  def plan(params) when is_map(params),
+  def plan(params) when is_map(params) and not is_struct(params),
     do:
       if(Enum.all?(params, &valid_plan_param?/1),
         do: research(Strategy.plan(params), :strategy_plan),
