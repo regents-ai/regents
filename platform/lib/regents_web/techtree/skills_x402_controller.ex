@@ -195,20 +195,60 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       input_modes: %{
         json_inline: %{
           description:
-            "Simplest option: POST JSON with skill_md (markdown string) and cases (array of >= 3 {prompt, answer, wrong} objects). Techtree deterministically packs and verifies the .tar.gz server-side.",
+            "Supplied cases JSON: POST skill_md and cases (array of >= 3 classic {prompt, answer, wrong} OR Skill2Env rubric {prompt, checks: [...]} objects). Techtree deterministically packs and verifies the .tar.gz server-side.",
           required: ["skill_md", "cases"],
-          optional: ["preferred_model", "collateral_urls", "references", "title", "success"]
+          optional: [
+            "preferred_model",
+            "target_effort",
+            "repo_url",
+            "traces",
+            "collateral_urls",
+            "references",
+            "title",
+            "success"
+          ]
+        },
+        skill_only_skill2env: %{
+          description:
+            "Zero-case Skill2Env auto-synthesis: POST skill_md with synthesize_env: true (or env_mode: \"synthesized_skill2env\") and optional repo_url (Repo2RLEnv), traces (NeMo-Relay JSONL), or references. Techtree synthesizes & qualifies Initial Env (oracle=1.0, no-op=0.0), locks frozen_final by SHA-256, optimizes SKILL.md via GEPA Pareto + SkillOpt, and ships Final Env with targeted regression probes.",
+          required: ["skill_md", "synthesize_env"],
+          optional: [
+            "cases",
+            "preferred_model",
+            "target_effort",
+            "repo_url",
+            "traces",
+            "collateral_urls",
+            "references",
+            "title",
+            "success"
+          ]
         },
         tar_gz_base64: %{
           description:
-            "Archive option: POST material_archive_base64 (<= 5 MiB .tar.gz containing SKILL.md, >= 3 cases/*.json, and optional references/ or collateral/).",
+            "Archive option: POST material_archive_base64 (<= 5 MiB .tar.gz containing SKILL.md beside >= 3 cases/*.json or env_request.json / synthesize_env: true, plus optional references/, collateral/, and traces/*.jsonl).",
           required: ["material_archive_base64"],
-          optional: ["material_sha256", "preferred_model", "collateral_urls", "title", "success"]
+          optional: [
+            "material_sha256",
+            "synthesize_env",
+            "preferred_model",
+            "target_effort",
+            "repo_url",
+            "collateral_urls",
+            "title",
+            "success"
+          ]
         }
+      },
+      coupled_env_deliverables: %{
+        schema: "techtree.skill-env.v1",
+        snapshots: ["env/initial/", "env/final/"],
+        description:
+          "Every completed Skill Uplift package bundles both the revised SKILL.md (plus SKILL.md.patch and ADOPTION.md) and coupled Initial Env -> Final Env snapshots (env_manifest.json, skillevaluator_report.json, untouched frozen_final SHA-256 proof, and targeted Final Env boundary regression probes)."
       },
       required_fields: %{
         skill_md_or_archive:
-          "Provide either inline JSON (skill_md + cases array of >= 3 {prompt, answer, wrong} objects) OR material_archive_base64 (<= 5 MiB .tar.gz containing SKILL.md and >= 3 cases/*.json).",
+          "Provide inline JSON (skill_md + >= 3 classic {prompt, answer, wrong} or Skill2Env rubric {prompt, checks} cases), OR bare skill_md with synthesize_env: true, OR material_archive_base64 (<= 5 MiB .tar.gz).",
         preferred_model: %{
           description:
             "Declare which model this Skill will be used with most so Techtree optimizes and tests directly against that target profile. Default and recommended: #{SkillsX402Promo.default_model_id()} (#{SkillsX402Promo.default_effort()} effort). Supports top frontier agents (gemini-4-neon, claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol) and latest open-weight checkpoints (inkling-2-mini, qwen4-35b-a3b / qwen4).",
@@ -303,7 +343,11 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
                 payment_required,
                 mpp_challenges,
                 treasury,
-                Map.put(material, :preferred_model, buyer_attrs[:preferred_model]),
+                material
+                |> Map.put(:preferred_model, buyer_attrs[:preferred_model])
+                |> Map.put(:target_effort, buyer_attrs[:target_effort])
+                |> Map.put(:env_mode, buyer_attrs[:env_mode])
+                |> Map.put(:repo_url, buyer_attrs[:repo_url]),
                 promo
               )
 
@@ -2218,6 +2262,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       state: order.state,
       active: Order.active?(order),
       preferred_model: order.preferred_model,
+      target_effort: order.runbook && order.runbook.target_effort,
+      env_mode: (order.runbook && order.runbook.env_mode) || "supplied_cases",
+      repo_url: order.runbook && order.runbook.repo_url,
+      evaluation_mode: SkillsX402Promo.evaluation_mode_for(order.preferred_model),
       collateral_urls: order.collateral_urls || [],
       payment_rail: settlement.rail,
       payment_network: settlement.network,
@@ -2526,7 +2574,18 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp has_submission_input?(params) when is_map(params) do
     Enum.any?(
-      ["material_archive_base64", "skill_md", "cases", "preferred_model", "collateral_urls"],
+      [
+        "material_archive_base64",
+        "skill_md",
+        "cases",
+        "synthesize_env",
+        "env_mode",
+        "repo_url",
+        "traces",
+        "preferred_model",
+        "target_effort",
+        "collateral_urls"
+      ],
       &Map.has_key?(params, &1)
     )
   end
@@ -2535,52 +2594,80 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp validate_archive(params) do
     encoded = params["material_archive_base64"]
+    synth? = synthesize_env_requested?(params)
 
     cond do
       is_binary(encoded) and encoded != "" ->
-        validate_base64_archive(encoded, params["material_sha256"])
+        validate_base64_archive(encoded, params["material_sha256"], synth?)
 
       Map.has_key?(params, "skill_md") or Map.has_key?(params, "cases") ->
-        build_inline_json_archive(params)
+        build_inline_json_archive(params, synth?)
 
       true ->
         {:unprocessable, :missing_materials,
-         "Provide either inline JSON (skill_md + cases) or material_archive_base64.",
-         "Send JSON with skill_md and >= 3 cases ([{\"prompt\":\"...\",\"answer\":\"...\",\"wrong\":\"...\"}]), OR base64-encode a <= 5 MiB .tar.gz containing SKILL.md beside cases/*.json."}
+         "Provide either inline JSON (skill_md + cases, or skill_md + synthesize_env: true) or material_archive_base64.",
+         "Send JSON with skill_md and >= 3 cases (classic {prompt, answer, wrong} or Skill2Env {prompt, checks}), OR skill_md with synthesize_env: true for Skill2Env auto-synthesis, OR base64-encode a <= 5 MiB .tar.gz."}
     end
   end
 
-  defp validate_base64_archive(encoded, declared_sha256) do
+  defp synthesize_env_requested?(params) when is_map(params) do
+    params["synthesize_env"] in [true, "true", "1"] or
+      params["env_mode"] == "synthesized_skill2env"
+  end
+
+  defp synthesize_env_requested?(_), do: false
+
+  defp validate_base64_archive(encoded, declared_sha256, synth?) do
     if byte_size(encoded) > @max_intake_base64 do
       {:unprocessable, :materials_too_large, "The material archive is over 5 MB.",
        "Reduce the .tar.gz archive to 5 MiB or less before base64-encoding."}
     else
       with {:ok, bytes} <- decode_base64_archive(encoded),
-           {:ok, inspection} <- check_skills_archive(bytes),
+           {:ok, inspection} <- check_skills_archive(bytes, allow_synthesized_env: synth?),
            :ok <- check_optional_sha256(declared_sha256, inspection.sha256) do
         {:ok, Map.put(inspection, :bytes, bytes)}
       end
     end
   end
 
-  defp build_inline_json_archive(params) do
+  defp build_inline_json_archive(params, synth?) do
     with {:ok, skill_md} <- validate_inline_skill_md(params["skill_md"]),
-         {:ok, case_entries} <- validate_inline_cases(params["cases"]),
+         {:ok, case_entries} <- validate_inline_cases(params["cases"], synth?),
          {:ok, ref_entries} <-
            validate_inline_references(params["references"] || params["collateral"]),
-         bytes = pack_ustar_gzip([{"SKILL.md", skill_md} | case_entries ++ ref_entries]),
+         {:ok, trace_entries} <- validate_inline_traces(params["traces"]),
+         env_req_entries = inline_env_request_entries(params, synth?),
+         bytes =
+           pack_ustar_gzip(
+             [{"SKILL.md", skill_md} | env_req_entries ++ case_entries ++ ref_entries ++ trace_entries]
+           ),
          true <- byte_size(bytes) <= @max_intake_bytes,
-         {:ok, inspection} <- check_skills_archive(bytes),
+         {:ok, inspection} <- check_skills_archive(bytes, allow_synthesized_env: synth?),
          :ok <- check_optional_sha256(params["material_sha256"], inspection.sha256) do
       {:ok, Map.put(inspection, :bytes, bytes)}
     else
       false ->
         {:unprocessable, :materials_too_large, "The generated Skill archive is over 5 MB.",
-         "Trim skill_md, cases, or references so the compressed archive stays under 5 MiB."}
+         "Trim skill_md, cases, traces, or references so the compressed archive stays under 5 MiB."}
 
       {:unprocessable, _code, _msg, _hint} = err ->
         err
     end
+  end
+
+  defp inline_env_request_entries(_params, false), do: []
+
+  defp inline_env_request_entries(params, true) do
+    payload =
+      %{
+        "schema" => "techtree.skill-env-request.v1",
+        "env_mode" => "synthesized_skill2env",
+        "repo_url" => if(is_binary(params["repo_url"]), do: String.trim(params["repo_url"]))
+      }
+      |> Enum.reject(fn {_k, v} -> is_nil(v) or v == "" end)
+      |> Map.new()
+
+    [{"env_request.json", Jason.encode!(payload)}]
   end
 
   defp validate_inline_skill_md(value) when is_binary(value) do
@@ -2606,16 +2693,19 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp validate_inline_skill_md(_) do
     {:unprocessable, :missing_materials,
-     "skill_md is required when submitting inline JSON cases.",
-     "Send skill_md (string) alongside cases (array of >= 3 {prompt, answer, wrong} objects), or use material_archive_base64."}
+     "skill_md is required when submitting inline JSON.",
+     "Send skill_md (string) alongside cases or synthesize_env: true, or use material_archive_base64."}
   end
 
-  defp validate_inline_cases(cases) when is_list(cases) do
+  defp validate_inline_cases(nil, true), do: {:ok, []}
+  defp validate_inline_cases([], true), do: {:ok, []}
+
+  defp validate_inline_cases(cases, synth?) when is_list(cases) do
     cond do
-      length(cases) < 3 ->
+      not synth? and length(cases) < 3 ->
         {:unprocessable, :invalid_materials,
-         "At least 3 distinct evaluation cases are required in cases.",
-         "Send cases as an array of >= 3 objects: [{\"prompt\":\"...\",\"answer\":\"...\",\"wrong\":\"...\"}]."}
+         "At least 3 distinct evaluation cases are required in cases (or set synthesize_env: true for Skill2Env auto-synthesis).",
+         "Send cases as an array of >= 3 objects: [{\"prompt\":\"...\",\"answer\":\"...\",\"wrong\":\"...\"}] or Skill2Env rubric {\"prompt\":\"...\",\"checks\":[...]}, or pass synthesize_env: true."}
 
       length(cases) > @max_inline_cases ->
         {:unprocessable, :invalid_materials,
@@ -2641,10 +2731,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  defp validate_inline_cases(_) do
+  defp validate_inline_cases(_, _synth?) do
     {:unprocessable, :invalid_materials,
-     "cases must be a JSON array of at least 3 {prompt, answer, wrong} objects.",
-     "Send cases as [{\"prompt\":\"...\",\"answer\":\"...\",\"wrong\":\"...\"}, ...] with at least 3 distinct prompts."}
+     "cases must be a JSON array of at least 3 {prompt, answer, wrong} or Skill2Env {prompt, checks} objects (or omit cases with synthesize_env: true).",
+     "Send cases as [{\"prompt\":\"...\",\"answer\":\"...\",\"wrong\":\"...\"}, ...] or pass synthesize_env: true."}
   end
 
   defp normalize_inline_case(
@@ -2652,31 +2742,87 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          idx
        )
        when is_binary(prompt) and is_binary(answer) and is_binary(wrong) do
-    base_name =
-      case item["id"] do
-        id when is_binary(id) ->
-          cleaned =
-            id
-            |> String.downcase()
-            |> String.replace(~r/[^a-z0-9_-]+/, "-")
-            |> String.trim("-")
-            |> String.slice(0, 48)
-
-          if cleaned == "",
-            do: "case-#{String.pad_leading(Integer.to_string(idx), 3, "0")}",
-            else: "#{String.pad_leading(Integer.to_string(idx), 3, "0")}-#{cleaned}"
-
-        _ ->
-          "case-#{String.pad_leading(Integer.to_string(idx), 3, "0")}"
-      end
-
+    base_name = inline_case_base_name(item["id"], idx)
     payload = Jason.encode!(%{"prompt" => prompt, "answer" => answer, "wrong" => wrong})
     {:ok, {"cases/#{base_name}.json", payload}}
   end
 
+  defp normalize_inline_case(%{"prompt" => prompt, "checks" => [_ | _] = checks} = item, idx)
+       when is_binary(prompt) do
+    base_name = inline_case_base_name(item["id"], idx)
+
+    body =
+      %{"prompt" => prompt, "checks" => checks}
+      |> maybe_put_case_opt("category", item["category"])
+      |> maybe_put_case_opt("oracle_response", item["oracle_response"])
+      |> maybe_put_case_opt("nop_response", item["nop_response"])
+
+    {:ok, {"cases/#{base_name}.json", Jason.encode!(body)}}
+  end
+
   defp normalize_inline_case(_item, idx) do
     {:error,
-     "cases[#{idx - 1}] must be a JSON object with string fields \"prompt\", \"answer\", and \"wrong\"."}
+     "cases[#{idx - 1}] must be a JSON object with either (prompt, answer, wrong) or Skill2Env (prompt, checks)."}
+  end
+
+  defp inline_case_base_name(id, idx) when is_binary(id) do
+    cleaned =
+      id
+      |> String.downcase()
+      |> String.replace(~r/[^a-z0-9_-]+/, "-")
+      |> String.trim("-")
+      |> String.slice(0, 48)
+
+    if cleaned == "",
+      do: "case-#{String.pad_leading(Integer.to_string(idx), 3, "0")}",
+      else: "#{String.pad_leading(Integer.to_string(idx), 3, "0")}-#{cleaned}"
+  end
+
+  defp inline_case_base_name(_id, idx),
+    do: "case-#{String.pad_leading(Integer.to_string(idx), 3, "0")}"
+
+  defp maybe_put_case_opt(map, key, val) when is_binary(val) and val != "", do: Map.put(map, key, val)
+  defp maybe_put_case_opt(map, _key, _val), do: map
+
+  defp validate_inline_traces(nil), do: {:ok, []}
+  defp validate_inline_traces([]), do: {:ok, []}
+
+  defp validate_inline_traces(traces) when is_list(traces) and length(traces) <= 200 do
+    if Enum.all?(traces, &is_map/1) do
+      jsonl = Enum.map_join(traces, "\n", &Jason.encode!/1) <> "\n"
+
+      if byte_size(jsonl) <= 1_048_576 do
+        {:ok, [{"traces/nemo_relay.jsonl", jsonl}]}
+      else
+        {:unprocessable, :materials_too_large, "Inline traces exceed 1 MiB.",
+         "Trim traces or bundle traces/*.jsonl inside material_archive_base64."}
+      end
+    else
+      {:unprocessable, :invalid_materials, "traces must be a JSON array of trace objects.",
+       "Send traces as an array of NeMo-Relay ATOF/ATIF trace objects or omit traces."}
+    end
+  end
+
+  defp validate_inline_traces(traces) when is_binary(traces) do
+    trimmed = String.trim(traces)
+
+    cond do
+      trimmed == "" ->
+        {:ok, []}
+
+      not String.valid?(traces) or byte_size(traces) > 1_048_576 ->
+        {:unprocessable, :invalid_materials, "traces must be <= 1 MiB of UTF-8 JSONL text.",
+         "Send NeMo-Relay JSONL text or an array of trace objects."}
+
+      true ->
+        {:ok, [{"traces/nemo_relay.jsonl", trimmed <> "\n"}]}
+    end
+  end
+
+  defp validate_inline_traces(_) do
+    {:unprocessable, :invalid_materials,
+     "traces must be an array of trace objects (<= 200) or UTF-8 JSONL text.",
+     "Pass traces as [...] or JSONL text, or omit traces."}
   end
 
   defp validate_inline_references(nil), do: {:ok, []}
@@ -2787,8 +2933,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  defp check_skills_archive(bytes) do
-    case Package.inspect_skills_intake(bytes) do
+  defp check_skills_archive(bytes, opts) do
+    case Package.inspect_skills_intake(bytes, opts) do
       {:ok, inspection} ->
         {:ok, inspection}
 
@@ -2833,11 +2979,23 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     with {:ok, attrs} <- collect_optional_text_fields(params),
          {:ok, attrs} <- validate_optional_request_id(raw_request_id, attrs),
          {:ok, preferred_model} <- validate_preferred_model(params["preferred_model"]),
+         {:ok, target_effort} <-
+           validate_target_effort(params["target_effort"] || params["effort"], preferred_model),
+         {:ok, repo_url} <- validate_repo_url(params["repo_url"]),
          {:ok, collateral_urls} <-
            validate_collateral_urls(params["collateral_urls"], material.has_collateral_files?) do
+      env_mode =
+        if synthesize_env_requested?(params) or material[:env_mode] == "synthesized_skill2env",
+          do: "synthesized_skill2env",
+          else: "supplied_cases"
+
       {:ok,
        attrs
        |> Map.put(:preferred_model, preferred_model)
+       |> Map.put(:target_effort, target_effort)
+       |> Map.put(:env_mode, env_mode)
+       |> Map.put(:case_format, material[:case_format])
+       |> Map.put(:repo_url, repo_url)
        |> Map.put(:collateral_urls, collateral_urls)}
     end
   end
@@ -2845,6 +3003,20 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   defp validate_preferred_model(raw) do
     case SkillsX402Promo.validate_preferred_model(raw) do
       {:ok, model} -> {:ok, model}
+      {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
+    end
+  end
+
+  defp validate_target_effort(raw, model_id) do
+    case SkillsX402Promo.validate_target_effort(raw, model_id) do
+      {:ok, effort} -> {:ok, effort}
+      {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
+    end
+  end
+
+  defp validate_repo_url(raw) do
+    case SkillsX402Promo.validate_repo_url(raw) do
+      {:ok, url} -> {:ok, url}
       {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
     end
   end
@@ -3099,6 +3271,22 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
             "type" => "string",
             "enum" => SkillsX402Promo.supported_model_ids()
           },
+          "target_effort" => %{
+            "type" => "string",
+            "enum" => ["low", "medium", "high"]
+          },
+          "synthesize_env" => %{"type" => "boolean"},
+          "env_mode" => %{
+            "type" => "string",
+            "enum" => ["supplied_cases", "synthesized_skill2env"]
+          },
+          "repo_url" => %{"type" => "string", "format" => "uri"},
+          "traces" => %{
+            "oneOf" => [
+              %{"type" => "string"},
+              %{"type" => "array", "items" => %{"type" => "object"}}
+            ]
+          },
           "collateral_urls" => %{
             "oneOf" => [
               %{"type" => "string", "const" => "none"},
@@ -3215,7 +3403,12 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       SkillPreflight.assess(%{
         case_count: material[:case_count],
         skill_md: material[:skill_md],
-        preferred_model: material[:preferred_model]
+        preferred_model: material[:preferred_model],
+        target_effort: material[:target_effort],
+        env_mode: material[:env_mode],
+        case_format: material[:case_format],
+        repo_url: material[:repo_url],
+        trace_count: material[:trace_count] || 0
       })
 
     body
@@ -3272,6 +3465,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       state: order.state,
       active: Order.active?(order),
       preferred_model: order.preferred_model,
+      target_effort: order.runbook && order.runbook.target_effort,
+      env_mode: (order.runbook && order.runbook.env_mode) || "supplied_cases",
+      repo_url: order.runbook && order.runbook.repo_url,
+      evaluation_mode: SkillsX402Promo.evaluation_mode_for(order.preferred_model),
       collateral_urls: order.collateral_urls || [],
       live_progress: safe_progress,
       progress_summary: LiveTelemetry.summary(order.state, safe_progress),
@@ -3404,13 +3601,22 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       evidence_recommended_cases: 28,
       required_files: [
         "SKILL.md",
-        "cases/<id>.json (at least 3 for smoke/exploratory mode; 12 for workflow validation; >= 28 recommended for paired binary statistical power)"
+        "cases/<id>.json (>= 3 classic {prompt, answer, wrong} or Skill2Env {prompt, checks} cases; 12 for workflow validation; >= 28 for powered binary McNemar) OR synthesize_env: true / env_request.json for automatic Skill2Env synthesis"
       ],
-      optional_folders: ["references/", "collateral/"],
+      optional_folders: ["references/", "collateral/", "traces/ (NeMo-Relay JSONL)"],
       case_schema: %{
-        prompt: "string",
-        answer: "string (no surrounding whitespace)",
-        wrong: "string (must differ from answer)"
+        classic_binary: %{
+          prompt: "string",
+          answer: "string (no surrounding whitespace)",
+          wrong: "string (must differ from answer)"
+        },
+        skill2env_rubric: %{
+          prompt: "string",
+          checks: "non-empty array of deterministic check objects ({type, value, ...})",
+          category: "optional string",
+          oracle_response: "optional string",
+          nop_response: "optional string"
+        }
       },
       summary: Order.pilot_intake()
     }

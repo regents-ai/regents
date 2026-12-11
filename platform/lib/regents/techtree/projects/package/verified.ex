@@ -13,7 +13,8 @@ defmodule Regents.Techtree.Projects.Package.Verified do
                 skill_patch: nil,
                 original_skill_md: nil,
                 selected_skill_md: nil,
-                final_cases: %{}
+                final_cases: %{},
+                env_evolution: nil
               ]
 
   @type t :: %__MODULE__{
@@ -28,6 +29,7 @@ defmodule Regents.Techtree.Projects.Package.Verified do
           skill_patch: String.t() | nil,
           original_skill_md: String.t() | nil,
           selected_skill_md: String.t() | nil,
-          final_cases: %{optional(String.t()) => map()}
+          final_cases: %{optional(String.t()) => map()},
+          env_evolution: map() | nil
         }
 end

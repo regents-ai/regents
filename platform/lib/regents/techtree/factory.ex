@@ -554,7 +554,10 @@ defmodule Regents.Techtree.Factory do
 
   defp ensure_initial_fileverse(order, actor, opts) do
     with {:ok, bytes} when is_binary(bytes) <- read_materials_for_fileverse(order.id, actor),
-         {:ok, inspection} <- Package.inspect_skills_intake(bytes),
+         {:ok, inspection} <-
+           Package.inspect_skills_intake(bytes,
+             allow_synthesized_env: order_synthesized_env?(order)
+           ),
          {:ok, updated} <-
            publish_initial_fileverse(order, inspection, Keyword.put(opts, :actor, actor)) do
       {:ok, updated}
@@ -931,8 +934,16 @@ defmodule Regents.Techtree.Factory do
   end
 
   defp intake_mode(%{offer: nil}), do: :intake
-  defp intake_mode(%{lane: :skills}), do: :skills_pilot
+
+  defp intake_mode(%{lane: :skills} = order) do
+    if order_synthesized_env?(order), do: :skills_pilot_synthesized, else: :skills_pilot
+  end
+
   defp intake_mode(%{lane: lane}), do: lane
+
+  defp order_synthesized_env?(%{runbook: %{env_mode: "synthesized_skill2env"}}), do: true
+  defp order_synthesized_env?(%{runbook: %{"env_mode" => "synthesized_skill2env"}}), do: true
+  defp order_synthesized_env?(_), do: false
 
   defp replace_materials(id, bytes, material) do
     case Order.lock_for_update!(__MODULE__, id) do
@@ -1176,10 +1187,20 @@ defmodule Regents.Techtree.Factory do
   end
 
   defp verified_fileverse_payload(verified, sha, handoff_explanation) do
+    env = if is_map(verified.env_evolution), do: verified.env_evolution, else: nil
+
     files =
       %{}
       |> maybe_put_file("selected/SKILL.md", verified.selected_skill_md)
       |> maybe_put_file("SKILL.md.patch", verified.skill_patch)
+      |> maybe_put_file(
+        "env/initial/env_manifest.json",
+        if(env && is_map(env["initial"]), do: Jason.encode!(env["initial"], pretty: true))
+      )
+      |> maybe_put_file(
+        "env/final/env_manifest.json",
+        if(env && is_map(env["final"]), do: Jason.encode!(env["final"], pretty: true))
+      )
       |> maybe_put_file(
         "rerun/test.json",
         if(is_map(verified.rerun_test), do: Jason.encode!(verified.rerun_test, pretty: true))
@@ -1190,6 +1211,7 @@ defmodule Regents.Techtree.Factory do
       sha256: sha,
       report: verified.report,
       files: files,
+      env_evolution: env,
       handoff_explanation: handoff_explanation
     }
   end

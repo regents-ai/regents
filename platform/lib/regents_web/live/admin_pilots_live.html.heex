@@ -375,7 +375,22 @@
           </div>
           <div>
             <dt>Preferred model</dt>
-            <dd>{@order.preferred_model || "—"}</dd>
+            <dd>
+              {@order.preferred_model || "—"}
+              <span :if={effort = runbook_field(@order, :target_effort)}>
+                · {effort} effort
+              </span>
+            </dd>
+          </div>
+          <div :if={env_mode = runbook_field(@order, :env_mode)}>
+            <dt>Environment mode</dt>
+            <dd><code>{env_mode}</code></dd>
+          </div>
+          <div :if={repo_url = runbook_field(@order, :repo_url)}>
+            <dt>Repo2RLEnv URL</dt>
+            <dd>
+              <a href={repo_url} target="_blank" rel="noopener noreferrer">{repo_url}</a>
+            </dd>
           </div>
           <div>
             <dt>Recipient account</dt>
@@ -831,6 +846,11 @@
               </p>
             </details>
           </div>
+          <SkillInsights.env_evolution_card
+            :if={@staged_env_evolution}
+            id="pilot-env-evolution"
+            env_evolution={@staged_env_evolution}
+          />
           <form
             :if={@order.state == :review}
             id="pilot-handoff"

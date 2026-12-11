@@ -323,6 +323,10 @@ defmodule Regents.Techtree.Factory.Order do
       accept []
       argument :request_id, :uuid, allow_nil?: false
       argument :material_archive, :binary, allow_nil?: false, sensitive?: true
+      argument :preferred_model, :string, allow_nil?: true
+      argument :target_effort, :string, allow_nil?: true
+      argument :synthesize_env, :boolean, allow_nil?: true, default: false
+      argument :repo_url, :string, allow_nil?: true
       change {RegentAgents.RequirePairing, repo: Regents.Repo}
       change set_attribute(:lane, :skills)
       change set_attribute(:offer, @skills_promo)
@@ -367,6 +371,10 @@ defmodule Regents.Techtree.Factory.Order do
       argument :material_size, :integer, allow_nil?: false
       argument :price_cents, :integer, constraints: [min: 1]
       argument :diagnostic_fee_cents, :integer, constraints: [min: 0]
+      argument :target_effort, :string, allow_nil?: true
+      argument :env_mode, :string, allow_nil?: true
+      argument :repo_url, :string, allow_nil?: true
+      argument :case_format, :string, allow_nil?: true
 
       change fn changeset, _context ->
         now = DateTime.utc_now()
@@ -446,6 +454,10 @@ defmodule Regents.Techtree.Factory.Order do
       argument :material_size, :integer, allow_nil?: false
       argument :price_cents, :integer, constraints: [min: 1]
       argument :diagnostic_fee_cents, :integer, constraints: [min: 0]
+      argument :target_effort, :string, allow_nil?: true
+      argument :env_mode, :string, allow_nil?: true
+      argument :repo_url, :string, allow_nil?: true
+      argument :case_format, :string, allow_nil?: true
 
       change fn changeset, _context ->
         now = DateTime.utc_now()
@@ -926,7 +938,11 @@ defmodule Regents.Techtree.Factory.Order do
             :max_gpu_cents,
             :default_gpu,
             :default_learning_rate,
-            :default_training_mode
+            :default_training_mode,
+            :target_effort,
+            :env_mode,
+            :repo_url,
+            :case_format
           ])
 
         # Keep staff-only `cogs_cap_cents` strictly out of the customer-visible
@@ -2032,7 +2048,11 @@ defmodule Regents.Techtree.Factory.Order do
       max_gpu_cents: cogs_cap,
       default_gpu: :auto,
       default_learning_rate: 0.0002,
-      default_training_mode: :sft
+      default_training_mode: :sft,
+      target_effort: Ash.Changeset.get_argument(changeset, :target_effort),
+      env_mode: Ash.Changeset.get_argument(changeset, :env_mode),
+      repo_url: Ash.Changeset.get_argument(changeset, :repo_url),
+      case_format: Ash.Changeset.get_argument(changeset, :case_format)
     })
     |> Ash.Changeset.force_change_attribute(:payer_wallet, payer)
     |> Ash.Changeset.force_change_attribute(:agent_wallet, agent_wallet)

@@ -21,6 +21,8 @@ defmodule RegentsWeb.Techtree.RunsLiveExperimentsTest do
       ids = Enum.map(experiments, & &1.id)
       assert length(ids) == length(Enum.uniq(ids))
 
+      assert Enum.any?(experiments, &(&1.id == "c13-stage3-skills-sh-coupled-env-arena"))
+      assert Enum.any?(experiments, &(&1.id == "c13-stage1-gepa-skillopt-120case-uplift"))
       assert Enum.any?(experiments, &(&1.id == "c7-cloak-pi-admission-solpi-z3"))
       assert Enum.any?(experiments, &(&1.id == "c10-multiturn-coding-agent-skill-uplift"))
       assert Enum.any?(experiments, &(&1.id == "c10-multiturn-coding-agent-skill-uplift-nothink"))
@@ -99,6 +101,8 @@ defmodule RegentsWeb.Techtree.RunsLiveExperimentsTest do
       assert Floki.find(doc, "#exp-kpi-proven") == []
       assert Floki.find(doc, "#exp-kpi-cu") == []
       refute Floki.text(Floki.find(doc, "#factory-experiments")) =~ ~r/\bCU\b/
+      assert Floki.find(doc, "#experiment-c13-stage3-skills-sh-coupled-env-arena") != []
+      assert Floki.find(doc, "#experiment-c13-stage1-gepa-skillopt-120case-uplift") != []
       assert Floki.find(doc, "#experiment-c7-cloak-pi-admission-solpi-z3") != []
       assert Floki.find(doc, "#experiment-c10-multiturn-coding-agent-skill-uplift") != []
       assert Floki.find(doc, "#experiment-c10-multiturn-coding-agent-skill-uplift-nothink") != []

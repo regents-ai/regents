@@ -80,12 +80,13 @@ defmodule RegentsWeb.Techtree.AdoptionCard do
 
   defp skills_choice(_project), do: :original
 
-  defp skills_card({:revised, %{"regressions" => regressions, "p_value" => p_value}}, setup, _m) do
+  defp skills_card({:revised, %{"regressions" => regressions, "p_value" => p_value}}, setup, manifest) do
     [
       {"Version", "Use the revised Skill. It is in selected/ in the download."},
       {"Compatibility", compatibility(setup)},
       {"Install", "Replace your SKILL.md with the copy in selected/."},
       {"Changes", "Compare original/ and selected/ in the download to see each edit."},
+      {"Environment", coupled_env_summary(manifest)},
       {"Tradeoffs", worse(regressions) <> chance(p_value)},
       {"Rollback", "Put back the copy in original/."},
       {"Check", @check}
@@ -105,23 +106,52 @@ defmodule RegentsWeb.Techtree.AdoptionCard do
       {"Compatibility", compatibility(setup)},
       {"Install", install},
       {"Changes", "Compare original/ and selected/ in the download to see each edit."},
+      {"Environment", coupled_env_summary(manifest)},
       {"Tradeoffs", "Scored on held-out continuous tasks." <> chance(p_value)},
       {"Rollback", "Put back the copy in original/."},
       {"Check", @check}
     ]
   end
 
-  defp skills_card(:original, setup, _manifest) do
+  defp skills_card(:original, setup, manifest) do
     [
       {"Version", "Keep your original Skill."},
       {"Compatibility", compatibility(setup)},
       {"Install", "Nothing to install."},
       {"Changes", "None."},
+      {"Environment", coupled_env_summary(manifest)},
       {"Tradeoffs", "None. Nothing changes."},
       {"Rollback", "Nothing to undo."},
       {"Check", @check}
     ]
   end
+
+  defp coupled_env_summary(%{"env_evolution" => %{} = env}) do
+    init_cases = get_in(env, ["initial", "qualified_cases"])
+    probes = env["regression_probes_added"] || get_in(env, ["final", "regression_probes_added"]) || 0
+    untouched? = env["frozen_final_untouched"] == true
+    sha = env["frozen_final_sha256"]
+
+    parts =
+      [
+        if(is_integer(init_cases), do: "Initial Env (#{init_cases} qualified tasks)"),
+        if(is_integer(probes) and probes > 0,
+          do: "Final Env (+#{probes} boundary regression probe#{if probes == 1, do: "", else: "s"})",
+          else: "Final Env snapshot"
+        ),
+        if(untouched? and is_binary(sha),
+          do: "frozen_final SHA-256 #{String.slice(sha, 0, 12)}… verified untouched"
+        )
+      ]
+      |> Enum.reject(&is_nil/1)
+
+    case parts do
+      [] -> ""
+      items -> "Coupled env/initial/ → env/final/ bundled: " <> Enum.join(items, " · ") <> "."
+    end
+  end
+
+  defp coupled_env_summary(_manifest), do: ""
 
   defp evals_card(verdict, manifest) do
     rerun = manifest["rerun_test"] || %{}

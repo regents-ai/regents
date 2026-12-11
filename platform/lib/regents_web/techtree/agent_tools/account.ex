@@ -883,6 +883,10 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
     "selected/SKILL.md",
     "original/SKILL.md",
     "report.md",
+    "env/initial/env_manifest.json",
+    "env/final/env_manifest.json",
+    "env/initial/skillevaluator_report.json",
+    "env/final/skillevaluator_report.json",
     "rerun/README.md",
     "rerun/check.sh",
     "rerun/requalify.py",
@@ -924,6 +928,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
       adoption: Map.get(whole, :adoption),
       adoption_md: adoption_md || Map.get(whole, :adoption_md),
       skill_patch: skill_patch || Map.get(whole, :skill_patch),
+      env_evolution: Map.get(whole, :env_evolution),
       text_files: text_files,
       file_paths: file_paths
     }

@@ -15,7 +15,7 @@ Customers can select **Improve a Skill** on [Techtree](/techtree) or in the Cloa
 
 The customer pays only our cost, up to a maximum they see before paying. The page tells them before purchase that the result may be to keep their original Skill.
 
-1. The customer signs in and uploads one `.tar.gz` (up to 5 MB) holding `SKILL.md` beside a `cases/` folder with at least three JSON cases. The order appears in the desk as **Skills promo**, in intake.
+1. The customer signs in and uploads one `.tar.gz` (up to 5 MB) holding `SKILL.md` beside a `cases/` folder with at least three JSON cases (classic `{prompt, answer, wrong}` or `Skill2Env` rubric `{prompt, checks}`), OR opts into **Auto-synthesize Initial Env via Skill2Env** (`synthesize_env: true`) to upload a bare `SKILL.md` archive alongside an optional `preferred_model`, `target_effort` (`high` default for frontier targets), `repo_url` (`Repo2RLEnv`), and `traces/*.jsonl` (`NeMo-Relay`). The order appears in the desk as **Skills promo**, in intake.
 2. Under **2. Card quote**, enter the maximum charge and paste a Stripe Payment Link made for this order: fixed price in USD, one completed purchase, total equal to the maximum including any tax. The customer’s order page then shows the maximum and **Pay by card**.
 3. When Stripe shows the Checkout session as paid, record its session ID, the order reference Stripe carried and the paid amount. The desk refuses an amount that differs from the quote. Recording the same receipt twice is safe.
 4. Approve the payment, download and approve the materials, then start Uplift Factory with a compute allowance no higher than the quote.

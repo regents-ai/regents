@@ -255,7 +255,15 @@ defmodule RegentsWeb.Techtree.Services do
     name: "SkillOpt",
     href: "https://github.com/microsoft/SkillOpt",
     status: :tested,
-    line: "Proposes revisions to a Skill from scored attempts, measured against a plain rewrite."
+    line: "Proposes bounded patch revisions to a Skill from scored attempts with protected-rule non-regression guards."
+  }
+  @gepa %{
+    maker: "GEPA",
+    name: "GEPA",
+    href: "https://github.com/gepa-ai/gepa",
+    status: :tested,
+    line:
+      "Runs reflective Pareto frontier search over execution trajectories to combine complementary non-regressing Skill improvements."
   }
   @hermes %{
     maker: "Nous Research",
@@ -292,6 +300,7 @@ defmodule RegentsWeb.Techtree.Services do
     @trl,
     @statsforecast,
     @harbor,
+    @gepa,
     @skill_opt,
     @hermes,
     @everystate
@@ -305,87 +314,105 @@ defmodule RegentsWeb.Techtree.Services do
         id: :skills,
         name: "Skills",
         icon: "wand-sparkles",
-        line: "Model-tuned Skills, gated against regressions",
-        promise: "Improve a Skill on the model your agent already uses.",
+        line: "Model-tuned Skills + coupled Initial → Final Envs",
+        promise:
+          "Improve a Skill on the exact model your agent runs in production, and deliver a coupled evaluation environment gated against regressions.",
         price: 1,
         call:
-          "Tell us what you want your Skill to do better. We’ll agree on the test before we start.",
+          "Tell us which model your Skill runs on most and what you want improved. We’ll freeze the blind evaluation environment before anything changes.",
         steps: [
           step(
             "Intake",
             nil,
             [
-              "You bring your Skill, the agent and model that use it, real examples of the work, and the failures you already know about."
+              "You bring your Skill, declare the production model it runs on most (default and recommended: Gemini 4 Neon at high effort, plus Claude Opus 5.5, Fable 5.2, Astra 6.2, Sol 6.2, Inkling-2-Mini, and Qwen4-35B-A3B), and optionally attach real cases, a git repo URL, or agent traces."
             ]
           ),
           step(
-            "Success",
-            nil,
+            "Quality check",
+            :tested,
             [
-              "We agree what better means for you, such as more correct work, fewer serious mistakes or a lower cost, and set a budget cap before anything runs."
+              named(@skill_evaluator),
+              " scores the original Skill offline for structure, clarity, harness compatibility, and safety before measurement."
             ]
           ),
-          step("Quality check", :tested, [
-            named(@skill_evaluator),
-            " reviews the Skill as it is written."
-          ]),
+          step(
+            "Initial Env",
+            :tested,
+            [
+              "We build and qualify the Initial Env (oracle = 1.0, no-op = 0.0) from your cases or automatically via ",
+              named(@skill2env),
+              ", optional ",
+              named(@repo2rlenv),
+              " git commits, and ",
+              named(@nemo_relay),
+              " traces, then cryptographically freeze the blind held-out split (`frozen_final` SHA-256) before any rewrite."
+            ]
+          ),
           step("Baseline", :tested, [
-            "We measure your current Skill with your agent through ",
+            "We measure No Skill vs. Original Skill on your declared target model through ",
             named(@verifiers),
-            ". We repeat the baseline evaluation to measure how much results vary. The cases for the final test are set aside, and the improvement never sees them."
+            ", repeating evaluations to measure variance while the optimizer never sees `frozen_final/`."
           ]),
           step("Improvement", :tested, [
+            "Decoupled frontier teacher/proposer search combines ",
+            named(@gepa),
+            " reflective Pareto optimization with ",
             named(@skill_opt),
-            " proposes revisions from scored attempts on the working cases, and a single plain rewrite is made beside it."
+            " bounded edits and protected-rule non-regression guards on the working split."
           ]),
           step("Selection", :tested, [
-            "The original and both revisions are measured on a separate set of cases, and the one that solves the most is chosen, so you see what the automatic revision adds over a plain rewrite."
+            "Every finalist is gated against Original Skill on an untouched selection split so only candidates that improve accuracy without breaking protected rules advance."
           ]),
           step("Final test", :tested, [
-            "A single run on the untouched cases, scored by ",
+            "A single blind comparison on the untouched `frozen_final/` split, scored by ",
             named(@verifiers),
-            ", with the model, tools and limits held fixed. When the test does not establish a difference between the two versions, we report the result as inconclusive."
+            " with paired permutation, McNemar, and CMH tests while holding the model, effort, and tools fixed. When evidence is insufficient, we report inconclusive honestly."
           ]),
           step(
-            "Handover",
+            "Final Env & Handover",
             nil,
             [
-              "You get the revised Skill, its report, and one command that reruns it. If the Skill did not improve, you still get the result and the reason."
+              "You receive the revised `SKILL.md`, `SKILL.md.patch`, coupled `env/initial/` → `env/final/` snapshots (with targeted boundary regression probes appended and `frozen_final` verified byte-identical), the statistical report, `ADOPTION.md`, and one command to rerun it."
             ]
           )
         ],
         receive: [
-          "The original Skill and the revised one.",
-          "A signed Skill bundle you can use with compatible agents.",
-          "A report covering new errors and uncertainty in the results.",
-          "The exact setup it ran on.",
-          "One command that reruns it.",
-          "An adoption card."
+          "The original Skill, the revised Skill, and a unified `SKILL.md.patch`.",
+          "Coupled `Initial Env` (`env/initial/`) and `Final Env` (`env/final/`) evaluation suites with verified untouched `frozen_final` SHA-256 and targeted boundary regression probes.",
+          "A signed `uplift-package/1` bundle with 3-arm scores (`no_skill` vs. `original` vs. `selected`) and paired statistical tests.",
+          "SkillEvaluator before/after diagnostics, exact runtime/effort metadata, and regression disclosures.",
+          "One command (`./rerun.sh`) that reruns the entire comparison.",
+          "An adoption card (`ADOPTION.md`)."
         ],
         fit: %{
           best: [
-            "A recurring workflow that already has a written Skill (or clear SOP) and 20–60 real examples of good and bad outputs.",
-            "Teams running a fixed production model who want measurable uplift without hosting custom weights.",
-            "Workflows where you need proof a revision beats a plain rewrite and does not regress on your target model size."
+            "A recurring workflow with a written `SKILL.md` — either with 12–60 real cases (classic 3-field or `Skill2Env` rubric checks) OR bare `SKILL.md` using automatic `Skill2Env` synthesis.",
+            "Teams targeting a frontier model (`Gemini 4 Neon` high effort, `Claude Opus 5.5`, `Fable 5.2`, `Astra 6.2`, `Sol 6.2`) or latest open-weight model (`Inkling-2-Mini`, `Qwen4-35B-A3B`).",
+            "Workflows where you want both an improved Skill and a reusable regression-testing environment (`Initial Env` → `Final Env`) you own outright."
           ],
           not_fit: [
             "Repairing broken scripts or external API integrations bundled with a Skill (scoped as separate engineering).",
-            "Tasks with no verifiable pass/fail rule or no real examples to score.",
-            "Copying a Skill revised on one model tier blindly onto another model size without re-gating."
+            "Tasks with no verifiable pass/fail or rubric criteria.",
+            "Copying a Skill revised on one model tier blindly onto another model family without re-gating."
           ]
         },
         tools: [
-          tool(@skill_evaluator, "Reviews the Skill as it is written."),
-          tool(@skill_opt, "Proposes revisions to the Skill from scored attempts."),
-          tool(@verifiers, "Runs the final test and scores it.")
+          tool(@skill_evaluator, "Scores the original and revised Skill offline for quality and harness safety."),
+          tool(@skill2env, "Synthesizes and qualifies Initial Env tasks (oracle = 1.0, no-op = 0.0) and Final Env boundary probes."),
+          tool(@repo2rlenv, "Optionally mines deterministic repository tasks from a provided GitHub repo URL."),
+          tool(@nemo_relay, "Optionally ingests real agent trajectories (`traces/*.jsonl`) into scrubbed evaluation cases."),
+          tool(@gepa, "Runs reflective Pareto frontier search to combine complementary non-regressing Skill patches."),
+          tool(@skill_opt, "Proposes bounded patch revisions with protected-rule non-regression guards."),
+          tool(@verifiers, "Runs the frozen 3-arm final test and scores every arm identically.")
         ],
         notes: [
           [
-            "SkillOpt improves the Skill’s written instructions. Repairing the scripts that come with a Skill is separate engineering, which we scope on the call."
+            "GEPA and SkillOpt improve the Skill’s written instructions and co-evolve the coupled evaluation environment. Repairing bundled scripts is scoped separately."
           ],
           [
-            "Across 7,356 scored transfer attempts on 4B to 32B models, our selection gate blocked cross-size regressions (−18.2 to −26.1 pp) while automated frontier revisions lifted the target 4B tier (+16.7 pp on payment-terms, +10.5 pp on dependabot): ",
-            {"read the 16,126-trial report", ~p"/techtree/blog/uplift-factory-four-lanes-proof"},
+            "In our 120-case Campaign 13 arena (1,920 held-out trials across Qwen3-4B and Qwen3-8B), decoupled frontier GEPA Pareto + Microsoft SkillOpt jumped accuracy from 45.0% → 92.5–100.0% (+47.5 to +55.0 pp, p = 0.0001, 0 regressions). Across 10 random trending skills.sh Skills (138 qualified tasks, 17 boundary regression probes, 0 regressions), coupled Skill + Env optimization lifted Claude Opus 5.5 held-out scores (+6.2 to +18.8 pp on 3/10 Skills) and transferred zero-shot to Qwen4-35B-A3B (+6.2 to +16.7 pp on 4/5 modified Skills, 0/10 regressions): ",
+            {"inspect all verified experiments", ~p"/techtree/results?lane=skills"},
             "."
           ]
         ]

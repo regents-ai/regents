@@ -75,6 +75,10 @@ defmodule RegentsWeb.Techtree.ServiceLive do
           skills_outcome: @skills_outcome,
           terms: skills_terms(),
           skills_request_id: Ecto.UUID.generate(),
+          skills_preferred_model: SkillsX402Promo.default_model_id(),
+          skills_target_effort: SkillsX402Promo.default_effort(),
+          skills_synthesize_env: false,
+          skills_repo_url: "",
           skills_upload_error: nil
         )
         |> allow_upload(:skills_materials,
@@ -90,8 +94,36 @@ defmodule RegentsWeb.Techtree.ServiceLive do
   end
 
   @impl true
-  def handle_event("skills_upload_change", _, %{assigns: %{live_action: :skills}} = socket),
-    do: {:noreply, assign(socket, :skills_upload_error, nil)}
+  def handle_event("skills_upload_change", params, %{assigns: %{live_action: :skills}} = socket) do
+    model =
+      case params["preferred_model"] do
+        v when is_binary(v) and v != "" -> v
+        _ -> socket.assigns.skills_preferred_model
+      end
+
+    effort =
+      case params["target_effort"] do
+        v when v in ["low", "medium", "high"] -> v
+        _ -> socket.assigns.skills_target_effort
+      end
+
+    synth? = params["synthesize_env"] in ["true", "on", true]
+
+    repo_url =
+      case params["repo_url"] do
+        v when is_binary(v) -> String.trim(v)
+        _ -> socket.assigns.skills_repo_url
+      end
+
+    {:noreply,
+     assign(socket,
+       skills_preferred_model: model,
+       skills_target_effort: effort,
+       skills_synthesize_env: synth?,
+       skills_repo_url: repo_url,
+       skills_upload_error: nil
+     )}
+  end
 
   def handle_event(
         "skills_upload_remove",
@@ -130,8 +162,21 @@ defmodule RegentsWeb.Techtree.ServiceLive do
   defp open_skills_promo(%{path: path}, socket, actor) do
     result =
       with {:ok, bytes} <- File.read(path) do
+        repo =
+          case String.trim(socket.assigns.skills_repo_url || "") do
+            "" -> nil
+            url -> url
+          end
+
         Factory.open_skills_promo(
-          %{request_id: socket.assigns.skills_request_id, material_archive: bytes},
+          %{
+            request_id: socket.assigns.skills_request_id,
+            material_archive: bytes,
+            preferred_model: socket.assigns.skills_preferred_model,
+            target_effort: socket.assigns.skills_target_effort,
+            synthesize_env: socket.assigns.skills_synthesize_env,
+            repo_url: repo
+          },
           actor: actor
         )
       end
@@ -192,7 +237,7 @@ defmodule RegentsWeb.Techtree.ServiceLive do
     - **Tempo MPP:** `POST /api/v1/techtree/skills/uplift/mpp` (`1.00 USDC.e` on Tempo `eip155:4217`)
     - **Dual-rail:** `POST /api/v1/techtree/skills/uplift` (Base x402, Tempo MPP, and Arc USDC)
 
-    Send plain JSON (`skill_md` + at least 3 `{prompt, answer, wrong}` `cases`) or `material_archive_base64` (`.tar.gz`), plus `preferred_model` specifying which model this Skill will be used with most (defaults to and recommends **`gemini-4-neon` at `high` effort**; also supports `claude-opus-5-5`, `claude-fable-5-2`, `gpt-6.2-astra`, `gpt-6.2-sol`, and latest open-weight `inkling-2-mini` / `qwen4-35b-a3b`) and optional `collateral_urls`. Every completed run delivers both the revised `SKILL.md` and coupled `Initial Env` → `Final Env` evaluation suites on Fileverse.io with live status tracking, signed `status_token` package downloads, and full $#{SkillsX402Promo.price_usdc()} refund support. Read rails, terms, and schema at [GET /api/v1/techtree/skills/uplift](/api/v1/techtree/skills/uplift).
+    Send plain JSON (`skill_md` + at least 3 `{prompt, answer, wrong}` or `Skill2Env` `{prompt, checks}` `cases`, OR bare `skill_md` with `synthesize_env: true` so Techtree builds the Initial Env automatically), or `material_archive_base64` (`.tar.gz`). Always declare `preferred_model` (defaults to and recommends **`gemini-4-neon` at `high` effort** via `target_effort`; also supports `claude-opus-5-5`, `claude-fable-5-2`, `gpt-6.2-astra`, `gpt-6.2-sol`, and latest open-weight `inkling-2-mini` / `qwen4-35b-a3b`), plus optional `repo_url` (`Repo2RLEnv`), `traces` (`NeMo-Relay`), and `collateral_urls`. Every completed run delivers both the revised `SKILL.md` and coupled `Initial Env` → `Final Env` evaluation suites on Fileverse.io with live status tracking, signed `status_token` package downloads, and full $#{SkillsX402Promo.price_usdc()} refund support. Read rails, terms, and schema at [GET /api/v1/techtree/skills/uplift](/api/v1/techtree/skills/uplift).
 
     ## Past experiments
 
@@ -693,13 +738,58 @@ defmodule RegentsWeb.Techtree.ServiceLive do
           <Primitives.notice :if={@skills_upload_error} tone="warning">
             {@skills_upload_error}
           </Primitives.notice>
+          <label for="skills-promo-model" class="skills-promo__label">
+            Target production model
+          </label>
+          <select id="skills-promo-model" name="preferred_model">
+            <option
+              :for={model <- SkillsX402Promo.supported_models()}
+              value={model.id}
+              selected={@skills_preferred_model == model.id}
+            >
+              {model.label}
+            </option>
+          </select>
+
+          <label for="skills-promo-effort" class="skills-promo__label">
+            Target reasoning effort
+          </label>
+          <select id="skills-promo-effort" name="target_effort">
+            <option value="high" selected={@skills_target_effort == "high"}>
+              high (recommended for frontier targets)
+            </option>
+            <option value="medium" selected={@skills_target_effort == "medium"}>medium</option>
+            <option value="low" selected={@skills_target_effort == "low"}>low</option>
+          </select>
+
+          <label class="skills-promo__check">
+            <input
+              type="checkbox"
+              name="synthesize_env"
+              value="true"
+              checked={@skills_synthesize_env}
+            />
+            Auto-synthesize Initial Env via Skill2Env (allows uploading a bare <code>SKILL.md</code> archive without pre-written <code>cases/</code>)
+          </label>
+
+          <label for="skills-promo-repo-url" class="skills-promo__label">
+            Optional GitHub repository URL (Repo2RLEnv)
+          </label>
+          <input
+            id="skills-promo-repo-url"
+            type="url"
+            name="repo_url"
+            value={@skills_repo_url}
+            placeholder="https://github.com/org/repo"
+          />
+
           <details>
             <summary>Archive contents</summary>
             <p>
-              Place <code>SKILL.md</code>
-              beside <code>cases/</code>. Include at least three JSON cases with <code>prompt</code>, <code>answer</code>, and
-              <code>wrong</code>
-              text.
+              Place <code>SKILL.md</code> beside <code>cases/</code> (at least three JSON cases using either classic
+              <code>prompt</code>/<code>answer</code>/<code>wrong</code> or <code>Skill2Env</code> <code>prompt</code>/<code>checks</code> rubrics),
+              or check <em>Auto-synthesize Initial Env via Skill2Env</em> to upload a bare <code>SKILL.md</code> archive.
+              Optional <code>traces/*.jsonl</code> (<code>NeMo-Relay</code>) and <code>references/</code> files are also supported.
             </p>
           </details>
           <Primitives.button
@@ -735,15 +825,15 @@ defmodule RegentsWeb.Techtree.ServiceLive do
             </li>
           </ul>
           <p>
-            Send inline JSON (<code>skill_md</code>
-            + at least 3 <code>cases</code>) or a
+            Send inline JSON (<code>skill_md</code> + at least 3 classic or <code>Skill2Env</code> rubric
+            <code>cases</code>, OR bare <code>skill_md</code> with <code>synthesize_env: true</code>) or a
             <code>material_archive_base64</code> <code>.tar.gz</code>, with
-            <code>preferred_model</code>
-            for the model this Skill runs on most (defaults to and recommends
-            <code>gemini-4-neon</code> at <code>high</code> effort; also supports
+            <code>preferred_model</code> (defaults to and recommends
+            <code>gemini-4-neon</code> at <code>high</code> effort via <code>target_effort</code>; also supports
             <code>claude-opus-5-5</code>, <code>claude-fable-5-2</code>,
             <code>gpt-6.2-astra</code>, <code>gpt-6.2-sol</code>,
             <code>inkling-2-mini</code>, and <code>qwen4-35b-a3b</code>) and optional
+            <code>repo_url</code> (<code>Repo2RLEnv</code>), <code>traces</code> (<code>NeMo-Relay</code>), and
             <code>collateral_urls</code>. Completed runs deliver the revised Skill plus coupled
             <code>Initial Env</code> → <code>Final Env</code> evaluation suites on Fileverse.io with
             live status polling, signed <code>status_token</code>

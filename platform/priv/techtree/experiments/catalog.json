@@ -1,7 +1,281 @@
 {
   "schema_version": "techtree.experiments.v1",
-  "updated_at": "2026-12-07",
+  "updated_at": "2026-12-10",
   "experiments": [
+    {
+      "id": "c13-stage3-skills-sh-coupled-env-arena",
+      "campaign": "Campaign 13",
+      "date": "2026-12-10",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "skills",
+        "environments"
+      ],
+      "title": "Coupled Skill + Env Uplift Across 10 Trending skills.sh Skills (Claude Opus 5.5 + Zero-Shot Qwen4-35B-A3B Transfer)",
+      "question": "Can Techtree automatically synthesize qualified Initial Env suites (Skill2Env, oracle=1.0, nop=0.0), improve real trending skills.sh Skills with zero Skill regressions via GEPA + SkillOpt + SkillEvaluator, emit evolved Final Env suites with targeted boundary probes while keeping frozen_final untouched, and transfer gains zero-shot to Qwen4-35B-A3B?",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "stat_badge": "Opus 5.5: +3.33 pp (3/10 lifted, 0 reg) · Qwen4-35B: +4.37 pp (4/5 lifted, 0 reg)",
+      "stat_detail": "10 trending skills.sh Skills across 10 domains (138/140 qualified Skill2Env rubric tasks; 40 untouched frozen_final tasks verified byte-identical across Initial Env avg 5.93 KB -> Final Env avg 6.57 KB with 17 verified boundary regression probes). Claude Opus 5.5 (direct API, low effort, 120 held-out trials): no_skill 51.88% -> original 88.96% -> selected 92.29% (+3.33 pp portfolio, +40.42 pp vs no_skill, paired perm p=0.0001; 3/10 Skills lifted held-out: frontend-design 93.8%->100.0%, web-design-guidelines 75.0%->93.8%, microsoft-foundry 91.7%->100.0%; 0/10 regressions). Zero-shot transfer to Qwen/Qwen4-35B-A3B (Q4_K_M, llama.cpp b13146, 0/100 truncations, 120 held-out evaluations): no_skill 43.13% -> original 76.67% -> optimized_transfer 81.04% (+4.37 pp portfolio, +37.92 pp vs no_skill, perm p=0.0001; 4/5 modified Skills improved +6.25 to +16.67 pp, 0/10 regressions).",
+      "model": "claude-opus-5-5 (direct API, low effort) + Qwen/Qwen4-35B-A3B (Q4_K_M, llama.cpp b13146)",
+      "hardware": "Direct Frontier API + Colab NVIDIA A100-SXM4-40GB",
+      "held_out_trials": 240,
+      "split_summary": "10 trending skills.sh Skills x 138/140 qualified Skill2Env rubric tasks (40 untouched frozen_final tasks x 3 arms x 2 target models = 240 held-out arm evaluations; 17 boundary regression probes appended to Final Env only)",
+      "efficiency_summary": "Initial Env avg 5.93 KB (4.61-6.91 KB) -> Final Env avg 6.57 KB (4.76-9.62 KB) · 10/10 frozen_final SHA-256 untouched · Qwen4-35B-A3B truncations: 0/100",
+      "ecosystem_targets": [
+        "10 Trending skills.sh Skills (10 Domains)",
+        "NVlabs/Skill2Env + NVIDIA/SkillEvaluator",
+        "GEPA Pareto + Microsoft/SkillOpt",
+        "claude-opus-5-5 + Qwen/Qwen4-35B-A3B"
+      ],
+      "arms": [
+        {
+          "label": "Opus 5.5: No Skill (40 frozen_final tasks)",
+          "percent": 51.88,
+          "count": "20.75/40 rubric",
+          "note": "Baseline without Skill",
+          "role": "reference"
+        },
+        {
+          "label": "Opus 5.5: Original skills.sh SKILL.md",
+          "percent": 88.96,
+          "count": "35.58/40 rubric",
+          "note": "+37.08 pp vs no_skill (already heavily curated)",
+          "role": "baseline"
+        },
+        {
+          "label": "Opus 5.5: Selected Uplift Factory SKILL.md",
+          "percent": 92.29,
+          "count": "36.92/40 rubric",
+          "note": "+3.33 pp portfolio · 3/10 lifted (+6.2 to +18.8 pp) · 0/10 regressions",
+          "role": "winner"
+        },
+        {
+          "label": "Qwen4-35B-A3B: No Skill (zero-shot)",
+          "percent": 43.13,
+          "count": "17.25/40 rubric",
+          "note": "0/100 truncations on llama.cpp b13146",
+          "role": "reference"
+        },
+        {
+          "label": "Qwen4-35B-A3B: Original skills.sh SKILL.md",
+          "percent": 76.67,
+          "count": "30.67/40 rubric",
+          "note": "+33.54 pp vs no_skill",
+          "role": "baseline"
+        },
+        {
+          "label": "Qwen4-35B-A3B: Zero-Shot Transferred Uplift SKILL.md",
+          "percent": 81.04,
+          "count": "32.42/40 rubric",
+          "note": "+4.37 pp portfolio · 4/5 modified Skills improved (+6.25 to +16.67 pp) · 0/10 regressions",
+          "role": "winner_secondary"
+        }
+      ],
+      "breakdown_columns": [
+        "Target Model & Skill Highlight",
+        "no_skill",
+        "original",
+        "selected / transfer",
+        "Delta (vs original)"
+      ],
+      "breakdown_rows": [
+        [
+          "Portfolio (10 Skills) · Claude Opus 5.5",
+          "51.88%",
+          "88.96%",
+          "92.29%",
+          "+3.33 pp (0/10 reg)"
+        ],
+        [
+          "02-web-design-guidelines · Claude Opus 5.5",
+          "50.00%",
+          "75.00%",
+          "93.75%",
+          "+18.75 pp"
+        ],
+        [
+          "07-microsoft-foundry · Claude Opus 5.5",
+          "33.33%",
+          "91.67%",
+          "100.00%",
+          "+8.33 pp"
+        ],
+        [
+          "Portfolio (10 Skills) · Qwen4-35B-A3B (zero-shot)",
+          "43.13%",
+          "76.67%",
+          "81.04%",
+          "+4.37 pp (0/10 reg)"
+        ],
+        [
+          "07-microsoft-foundry · Qwen4-35B-A3B",
+          "25.00%",
+          "68.75%",
+          "85.42%",
+          "+16.67 pp"
+        ],
+        [
+          "04-diagnosing-bugs · Qwen4-35B-A3B",
+          "37.50%",
+          "79.17%",
+          "93.75%",
+          "+14.58 pp"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "10/10 coupled Initial Env -> Final Env bundles verified with all_frozen_final_untouched=true and 17/17 boundary regression probes verified against oracle/no-op controls",
+        "prompt_alignment": "Identical evaluation prompt, rubric checks, and target effort across no_skill, original, and selected arms; 0/100 truncations on Qwen4-35B-A3B Q4_K_M",
+        "package_name": "stage3_arena_report.json",
+        "package_size": "6.6 KB avg Final Env",
+        "package_sha256": null
+      },
+      "caveats": [
+        "Top trending skills.sh Skills are already heavily curated (88.96% starting score on Claude Opus 5.5, leaving 11.04 pp portfolio headroom); 5 of 10 Skills were kept unchanged by the selection gate because Original already met or saturated the selection split.",
+        "We also benchmarked thinkingmachines/Inkling-2-Mini (Q8_0, llama.cpp b13146) on the same 10 Skills (34.6% no_skill -> 43.8% original -> 39.8% transfer), where 41/100 evaluations returned empty completions due to a llama.cpp b13146 --reasoning-budget 0 greedy Jinja template loop (<|message_model|><|content_thinking|><|end_message|>); Inkling-2-Mini requires a non-zero reasoning budget or updated chat template before fair comparison."
+      ]
+    },
+    {
+      "id": "c13-stage1-gepa-skillopt-120case-uplift",
+      "campaign": "Campaign 13",
+      "date": "2026-12-10",
+      "track": "core_factory",
+      "track_label": "Core 5-Lane Factory",
+      "lanes": [
+        "skills"
+      ],
+      "title": "Decoupled Frontier GEPA Pareto & Microsoft SkillOpt 120-Case Arena (Qwen3-4B & Qwen3-8B: 45.0%/52.5% -> 100.0%, 0 Regressions)",
+      "question": "Does replacing small-model self-proposal with decoupled frontier teacher/proposer search (GEPA Pareto + Microsoft SkillOpt with protected-rule non-regression guards) on a stratified 120-case suite overcome local plateaus and catastrophic rule deletion on Qwen3-4B-Instruct-2507 and Qwen3-8B?",
+      "verdict": "improved",
+      "verdict_label": "Improved",
+      "stat_badge": "4B: +55.0 pp (100.0%, p=0.0001) · 8B: +47.5 pp (100.0%, p=0.0001)",
+      "stat_detail": "Stratified 120-case cloud-change-gate-v1 suite (60 working / 20 selection / 40 frozen_final x 3 repeats = 120 held-out trials/arm; 2 models x 8 arms = 1,920 held-out trials). Qwen/Qwen3-4B-Instruct-2507 (T4): no_skill 0/120 (0.0%), original 54/120 (45.0%), expert_reference 69/120 (57.5%, 6 protected regressions, perm p=0.3279), skill_colab_control 70/120 (58.33%), frontier_oneshot 85/120 (70.83%), gepa_pareto 111/120 (92.5%, +47.5 pp, 0 regressions, perm p=0.0001, McNemar p=3.81e-06, 95% CI [+32.5, +62.5 pp]), microsoft_skillopt 120/120 (100.0%, +55.0 pp, 0 regressions, perm p=0.0001, McNemar p=4.77e-07, CMH p=5.20e-25, 95% CI [+40.0, +70.0 pp]). Qwen/Qwen3-8B (L4): no_skill 0/120 (0.0%), original 63/120 (52.5%), skill_colab_control 72/120 (60.0%, perm p=0.3759), expert_reference 82/120 (68.33%), gepa_pareto 120/120 (100.0%, +47.5 pp, 0 regressions, perm p=0.0001, McNemar p=3.81e-06, CMH p=1.01e-21), microsoft_skillopt 120/120 (100.0%, +47.5 pp, 0 regressions, perm p=0.0001, McNemar p=3.81e-06, CMH p=1.01e-21).",
+      "model": "Qwen/Qwen3-4B-Instruct-2507@cdbee75f17c0 & Qwen/Qwen3-8B@b968826d9c46 (decoupled frontier proposer)",
+      "hardware": "Colab NVIDIA T4 (4B) + NVIDIA L4 (8B)",
+      "held_out_trials": 1920,
+      "split_summary": "120 stratified cases (60 working / 20 selection / 40 frozen_final x 3 repeats = 120 held-out trials/arm across 8 arms x 2 target models = 1,920 held-out trials)",
+      "efficiency_summary": "0 protected-rule regressions on GEPA Pareto & Microsoft SkillOpt across both models vs 6 regressions on unguarded expert rewrite on 4B",
+      "ecosystem_targets": [
+        "Microsoft/SkillOpt (Bounded Patch + LOO Guard)",
+        "GEPA (Reflective Pareto Search)",
+        "Qwen/Qwen3-4B-Instruct-2507 + Qwen/Qwen3-8B",
+        "Case-Clustered Paired Permutation + McNemar + CMH"
+      ],
+      "arms": [
+        {
+          "label": "4B: No Skill (no_skill)",
+          "percent": 0.0,
+          "count": "0/120",
+          "note": "Proves task requires Skill rules",
+          "role": "reference"
+        },
+        {
+          "label": "4B: Original Skill (original)",
+          "percent": 45.0,
+          "count": "54/120",
+          "note": "Baseline starting Skill",
+          "role": "baseline"
+        },
+        {
+          "label": "4B: Legacy SkillColab Control",
+          "percent": 58.33,
+          "count": "70/120",
+          "note": "+13.33 pp · same-model self-proposer bottleneck",
+          "role": "reference"
+        },
+        {
+          "label": "4B: GEPA Pareto Frontier",
+          "percent": 92.5,
+          "count": "111/120",
+          "note": "+47.5 pp · 0 regressions · perm p=0.0001 · McNemar p=3.81e-06",
+          "role": "winner_secondary"
+        },
+        {
+          "label": "4B: Microsoft SkillOpt (Bounded Patch)",
+          "percent": 100.0,
+          "count": "120/120",
+          "note": "+55.0 pp · 0 regressions · perm p=0.0001 · CMH p=5.20e-25",
+          "role": "winner"
+        },
+        {
+          "label": "8B: Original Skill (original)",
+          "percent": 52.5,
+          "count": "63/120",
+          "note": "Baseline starting Skill on L4",
+          "role": "baseline"
+        },
+        {
+          "label": "8B: GEPA Pareto & Microsoft SkillOpt (Tied)",
+          "percent": 100.0,
+          "count": "120/120",
+          "note": "+47.5 pp each · 0 regressions · perm p=0.0001 · CMH p=1.01e-21",
+          "role": "winner"
+        }
+      ],
+      "breakdown_columns": [
+        "Optimizer Arm (40 frozen_final x 3 = 120)",
+        "Qwen3-4B-Instruct-2507 (T4)",
+        "Qwen3-8B (L4)",
+        "Regressions (4B / 8B)",
+        "Case-Clustered Perm p"
+      ],
+      "breakdown_rows": [
+        [
+          "no_skill",
+          "0/120 (0.00%)",
+          "0/120 (0.00%)",
+          "n/a",
+          "n/a"
+        ],
+        [
+          "original (baseline)",
+          "54/120 (45.00%)",
+          "63/120 (52.50%)",
+          "0 / 0",
+          "baseline"
+        ],
+        [
+          "skill_colab_control (legacy)",
+          "70/120 (58.33%)",
+          "72/120 (60.00%)",
+          "0 / 0",
+          "p=0.3759 (8B)"
+        ],
+        [
+          "expert_reference (manual)",
+          "69/120 (57.50%)",
+          "82/120 (68.33%)",
+          "6 / 0",
+          "p=0.3279 (4B)"
+        ],
+        [
+          "gepa_pareto (decoupled frontier)",
+          "111/120 (92.50%)",
+          "120/120 (100.00%)",
+          "0 / 0",
+          "p=0.0001 / p=0.0001"
+        ],
+        [
+          "microsoft_skillopt (decoupled frontier)",
+          "120/120 (100.00%)",
+          "120/120 (100.00%)",
+          "0 / 0",
+          "p=0.0001 / p=0.0001"
+        ]
+      ],
+      "verification": {
+        "merge_delta": "Every finalist frozen before blind release of the 40-case frozen_final split; paired case-clustered permutation (10,000 resamples), exact McNemar, and stratified CMH tests reported on independent case units",
+        "prompt_alignment": "Exact target-profile parity (same checkpoint SHA, BF16 weights, tokenizer, chat template, non-thinking mode, and scorer) across working, selection, and frozen_final splits",
+        "package_name": "combined_arena_report.json",
+        "package_size": "120 stratified cases",
+        "package_sha256": null
+      },
+      "caveats": [
+        "cloud-change-gate-v1 is a structured multi-rule JSON classification domain designed to isolate optimizer bottlenecks (proposer quality, rule retention, and dataset size); open-ended multi-turn software engineering tasks exhibit higher variance and lower ceilings.",
+        "Qwen3-4B and Qwen3-8B were used to directly reproduce and diagnose the prior Base/Tempo pilot plateau under identical target profiles; new production defaults target Gemini 4 Neon (high effort) and latest open-weight Qwen4-35B-A3B / Inkling-2-Mini."
+      ]
+    },
     {
       "id": "c12-qwen4-skills-cloudflare-and-postgres",
       "campaign": "Campaign 12",

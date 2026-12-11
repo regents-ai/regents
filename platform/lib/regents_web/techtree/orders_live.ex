@@ -942,6 +942,12 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       lane={@order.lane}
     />
 
+    <SkillInsights.env_evolution_card
+      :if={@order.lane == :skills and is_map((@order.live_progress || %{})["env_evolution"])}
+      id="order-env-evolution"
+      env_evolution={(@order.live_progress || %{})["env_evolution"]}
+    />
+
     <section
       :if={
         @order.input_fileverse_url || @order.input_fileverse_ddoc_id ||
@@ -1097,7 +1103,27 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         </div>
         <div :if={@order.preferred_model}>
           <dt>Preferred production model</dt>
-          <dd><code>{@order.preferred_model}</code></dd>
+          <dd>
+            <code>{@order.preferred_model}</code>
+            <span
+              :if={@order.runbook && is_binary(@order.runbook.target_effort)}
+              class="project-note"
+            >
+              · {@order.runbook.target_effort} effort
+            </span>
+          </dd>
+        </div>
+        <div :if={@order.runbook && is_binary(@order.runbook.env_mode)}>
+          <dt>Environment mode</dt>
+          <dd><code>{@order.runbook.env_mode}</code></dd>
+        </div>
+        <div :if={@order.runbook && is_binary(@order.runbook.repo_url)}>
+          <dt>Repository URL (Repo2RLEnv)</dt>
+          <dd>
+            <a href={@order.runbook.repo_url} target="_blank" rel="noopener noreferrer">
+              {@order.runbook.repo_url}
+            </a>
+          </dd>
         </div>
         <div :if={@order.collateral_urls != []}>
           <dt>Collateral URLs</dt>

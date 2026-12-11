@@ -21,6 +21,7 @@ defmodule Regents.Techtree.Projects.Package do
   LongName entries) while verifying 512-byte header checksums.
   """
 
+  alias Regents.Techtree.Factory.PilotTrace
   alias Regents.Techtree.Projects.Manifest
   alias Regents.Techtree.Projects.Package.Verified
 
@@ -100,6 +101,7 @@ defmodule Regents.Techtree.Projects.Package do
              "selected/SKILL.md"
            ),
          final_cases <- extract_final_cases(files),
+         {:ok, env_evolution} <- extract_env_evolution(files),
          {:ok, rerun_test} <- rerun_test(manifest, files),
          :ok <- check_receipt(line, rerun_test),
          :ok <- check_managed(line, manifest, rerun_test, files, opts),
@@ -117,7 +119,8 @@ defmodule Regents.Techtree.Projects.Package do
          skill_patch: skill_patch,
          original_skill_md: original_skill_md,
          selected_skill_md: selected_skill_md,
-         final_cases: final_cases
+         final_cases: final_cases,
+         env_evolution: env_evolution
        }}
     end
   end
@@ -137,6 +140,7 @@ defmodule Regents.Techtree.Projects.Package do
       when mode in [
              :intake,
              :skills_pilot,
+             :skills_pilot_synthesized,
              :evals,
              :environments,
              :models,
@@ -158,38 +162,41 @@ defmodule Regents.Techtree.Projects.Package do
 
   @doc """
   Validates a Skills intake archive and returns its verified digest, `SKILL.md`
-  contents, parsed evaluation cases, and any `references/` or `collateral/`
-  files so intake gates and Fileverse storage inspect the exact validated bytes.
+  contents, parsed evaluation cases (classic 3-field or `Skill2Env` rubric
+  checks), optional `traces/*.jsonl` (`NeMo-Relay`), optional `env_request.json`
+  (`synthesized_skill2env`), and any `references/` or `collateral/` files so
+  intake gates and Fileverse storage inspect the exact validated bytes.
   """
-  @spec inspect_skills_intake(binary()) :: {:ok, map()} | {:error, String.t()}
-  def inspect_skills_intake(bytes) when not is_binary(bytes),
+  @spec inspect_skills_intake(binary(), keyword()) :: {:ok, map()} | {:error, String.t()}
+  def inspect_skills_intake(bytes, opts \\ [])
+
+  def inspect_skills_intake(bytes, _opts) when not is_binary(bytes),
     do: {:error, "The material archive must be binary."}
 
-  def inspect_skills_intake(<<>>), do: {:error, "The material archive is empty."}
+  def inspect_skills_intake(<<>>, _opts), do: {:error, "The material archive is empty."}
 
-  def inspect_skills_intake(bytes) when byte_size(bytes) > @max_intake_bytes,
+  def inspect_skills_intake(bytes, _opts) when byte_size(bytes) > @max_intake_bytes,
     do: {:error, "The material archive is over 5 MB."}
 
-  def inspect_skills_intake(bytes) do
+  def inspect_skills_intake(bytes, opts) do
+    allow_synth? = Keyword.get(opts, :allow_synthesized_env, false)
+
     with {:ok, tar} <- gunzip(bytes, @max_intake_unpacked),
          {:ok, %{entries: entries, files: files}} <- walk_tar(tar, :skills_pilot),
          true <- Enum.any?(entries, fn {_path, kind} -> kind == :file end),
          true <- map_size(files) <= 200,
-         :ok <- check_pilot_files(:skills_pilot, files) do
+         :ok <- check_skills_pilot_files(files, allow_synth?) do
       [skill_path] = for {path, _} <- files, Path.basename(path) == "SKILL.md", do: path
       root = if(Path.dirname(skill_path) == ".", do: "", else: Path.dirname(skill_path) <> "/")
+
+      env_request = parse_env_request(files[root <> "env_request.json"])
 
       cases =
         for {path, raw} <- Enum.sort_by(files, &elem(&1, 0)),
             Path.dirname(path) == root <> "cases" and Path.extname(path) == ".json" and
               not String.starts_with?(Path.basename(path), "."),
             {:ok, parsed} <- [Jason.decode(raw)] do
-          %{
-            path: strip_root(path, root),
-            prompt: String.trim(parsed["prompt"]),
-            answer: parsed["answer"],
-            wrong: parsed["wrong"]
-          }
+          format_inspected_case(strip_root(path, root), parsed)
         end
 
       collateral_files =
@@ -205,6 +212,35 @@ defmodule Regents.Techtree.Projects.Package do
           }
         end
 
+      trace_files =
+        for {path, raw} <- Enum.sort_by(files, &elem(&1, 0)),
+            rel = strip_root(path, root),
+            String.starts_with?(rel, "traces/") and Path.extname(rel) in [".jsonl", ".json"] do
+          line_count =
+            if String.valid?(raw) do
+              raw
+              |> String.split("\n", trim: true)
+              |> Enum.count(&(String.trim(&1) != ""))
+            else
+              0
+            end
+
+          %{
+            path: rel,
+            size: byte_size(raw),
+            sha256: sha256(raw),
+            records: line_count
+          }
+        end
+
+      synthesized? =
+        allow_synth? or
+          (is_map(env_request) and env_request["env_mode"] == "synthesized_skill2env") or
+          cases == []
+
+      env_mode = if(synthesized? and cases == [], do: "synthesized_skill2env", else: "supplied_cases")
+      case_format = classify_case_format(cases, env_mode)
+
       {:ok,
        %{
          sha256: sha256(bytes),
@@ -213,8 +249,14 @@ defmodule Regents.Techtree.Projects.Package do
          skill_md: files[skill_path],
          cases: cases,
          case_count: length(cases),
+         case_format: case_format,
+         env_mode: env_mode,
+         env_request: env_request,
          collateral_files: collateral_files,
          has_collateral_files?: collateral_files != [],
+         trace_files: trace_files,
+         trace_count: Enum.reduce(trace_files, 0, &(&1.records + &2)),
+         has_traces?: trace_files != [],
          file_count: map_size(files),
          paths: files |> Map.keys() |> Enum.map(&strip_root(&1, root)) |> Enum.sort()
        }}
@@ -231,8 +273,11 @@ defmodule Regents.Techtree.Projects.Package do
   defp strip_root(path, root), do: String.replace_prefix(path, root, "")
 
   defp check_pilot_files(:intake, _files), do: :ok
+  defp check_pilot_files(:skills_pilot, files), do: check_skills_pilot_files(files, false)
+  defp check_pilot_files(:skills_pilot_synthesized, files), do: check_skills_pilot_files(files, true)
+  defp check_pilot_files(lane, files), do: Regents.Techtree.Factory.Materials.check(lane, files)
 
-  defp check_pilot_files(:skills_pilot, files) do
+  defp check_skills_pilot_files(files, allow_synthesized_env?) do
     skills = for {path, _bytes} <- files, Path.basename(path) == "SKILL.md", do: path
 
     with [skill] <- skills,
@@ -247,32 +292,106 @@ defmodule Regents.Techtree.Projects.Package do
                not String.starts_with?(Path.basename(path), "."),
              do: bytes
            ),
-         [_, _, _ | _] <- cases,
-         prompts = Enum.map(cases, &pilot_prompt/1),
-         false <- nil in prompts,
-         true <- Enum.uniq(prompts) == prompts do
+         env_req = parse_env_request(files[root <> "env_request.json"]),
+         synth_declared? =
+           allow_synthesized_env? or
+             (is_map(env_req) and env_req["env_mode"] == "synthesized_skill2env"),
+         :ok <- validate_skills_cases_or_synth(cases, synth_declared?) do
       :ok
     else
       _ ->
         {:error,
-         "Include SKILL.md and at least three cases/<id>.json files. Each must contain only prompt, answer and wrong text. Use distinct prompts, a nonempty answer without surrounding whitespace, and a different wrong answer."}
+         "Include SKILL.md and either at least three cases/<id>.json files (classic {prompt, answer, wrong} or Skill2Env {prompt, checks}) OR opt into Skill2Env auto-synthesis (synthesize_env: true / env_request.json)."}
     end
   end
 
-  defp check_pilot_files(lane, files), do: Regents.Techtree.Factory.Materials.check(lane, files)
+  defp validate_skills_cases_or_synth([], true), do: :ok
 
-  defp pilot_prompt(bytes) do
-    with {:ok, %{"prompt" => prompt, "answer" => answer, "wrong" => wrong} = data} <-
-           Jason.decode(bytes),
-         true <- map_size(data) == 3,
-         true <- is_binary(prompt) and String.trim(prompt) != "",
-         true <- is_binary(answer) and answer != "" and scorer_trim(answer) == answer,
-         true <- is_binary(wrong) and scorer_trim(wrong) not in ["", answer] do
-      String.trim(prompt)
-    else
+  defp validate_skills_cases_or_synth(cases, true) when is_list(cases) do
+    prompts = Enum.map(cases, &pilot_prompt/1)
+    if nil not in prompts and Enum.uniq(prompts) == prompts, do: :ok, else: :error
+  end
+
+  defp validate_skills_cases_or_synth([_, _, _ | _] = cases, false) do
+    prompts = Enum.map(cases, &pilot_prompt/1)
+    if nil not in prompts and Enum.uniq(prompts) == prompts, do: :ok, else: :error
+  end
+
+  defp validate_skills_cases_or_synth(_cases, _synth?), do: :error
+
+  defp parse_env_request(raw) when is_binary(raw) and byte_size(raw) <= 65_536 do
+    case Jason.decode(raw) do
+      {:ok, %{} = map} -> map
       _ -> nil
     end
   end
+
+  defp parse_env_request(_), do: nil
+
+  defp format_inspected_case(rel_path, %{"prompt" => prompt, "checks" => checks} = parsed)
+       when is_list(checks) do
+    %{
+      path: rel_path,
+      format: "rubric_checks",
+      prompt: String.trim(prompt),
+      checks: checks,
+      checks_count: length(checks),
+      category: parsed["category"],
+      oracle_response: parsed["oracle_response"],
+      nop_response: parsed["nop_response"],
+      answer: parsed["answer"],
+      wrong: parsed["wrong"]
+    }
+  end
+
+  defp format_inspected_case(rel_path, %{"prompt" => prompt} = parsed) do
+    %{
+      path: rel_path,
+      format: "binary_exact",
+      prompt: String.trim(prompt),
+      answer: parsed["answer"],
+      wrong: parsed["wrong"]
+    }
+  end
+
+  defp classify_case_format([], "synthesized_skill2env"), do: "synthesized"
+  defp classify_case_format([], _), do: "binary_exact"
+
+  defp classify_case_format(cases, _env_mode) do
+    formats = cases |> Enum.map(&Map.get(&1, :format, "binary_exact")) |> Enum.uniq()
+
+    case formats do
+      [single] -> single
+      _ -> "mixed"
+    end
+  end
+
+  defp pilot_prompt(bytes) do
+    case Jason.decode(bytes) do
+      {:ok, %{"prompt" => prompt, "answer" => answer, "wrong" => wrong} = data}
+      when map_size(data) == 3 ->
+        if is_binary(prompt) and String.trim(prompt) != "" and
+             is_binary(answer) and answer != "" and scorer_trim(answer) == answer and
+             is_binary(wrong) and scorer_trim(wrong) not in ["", answer] do
+          String.trim(prompt)
+        end
+
+      {:ok, %{"prompt" => prompt, "checks" => [_ | _] = checks}} ->
+        if is_binary(prompt) and String.trim(prompt) != "" and
+             Enum.all?(checks, &valid_rubric_check?/1) do
+          String.trim(prompt)
+        end
+
+      _ ->
+        nil
+    end
+  end
+
+  defp valid_rubric_check?(%{"type" => type} = check)
+       when is_binary(type) and type != "" and map_size(check) >= 2,
+       do: true
+
+  defp valid_rubric_check?(_), do: false
 
   # Python's str.strip in the factory also strips the four ASCII information separators.
   defp scorer_trim(text), do: String.replace(text, ~r/\A[\s\x1C-\x1F]+|[\s\x1C-\x1F]+\z/u, "")
@@ -892,19 +1011,208 @@ defmodule Regents.Techtree.Projects.Package do
 
   defp extract_final_cases(files) when is_map(files) do
     for {path, raw} <- files,
-        String.starts_with?(path, "cases/final/") and Path.extname(path) == ".json",
+        (String.starts_with?(path, "cases/final/") or
+           String.starts_with?(path, "env/final/frozen_final/")) and
+          Path.extname(path) == ".json",
         {:ok, %{"prompt" => prompt} = parsed} <- [Jason.decode(raw)],
         is_binary(prompt),
         into: %{} do
       id = Path.basename(path, ".json")
 
-      {id,
-       %{
-         path: path,
-         prompt: String.trim(prompt),
-         answer: parsed["answer"],
-         wrong: parsed["wrong"]
-       }}
+      base = %{
+        path: path,
+        prompt: String.trim(prompt),
+        answer: parsed["answer"],
+        wrong: parsed["wrong"]
+      }
+
+      enriched =
+        if is_list(parsed["checks"]) do
+          Map.merge(base, %{
+            format: "rubric_checks",
+            checks_count: length(parsed["checks"]),
+            category: parsed["category"],
+            oracle_response: parsed["oracle_response"]
+          })
+        else
+          base
+        end
+
+      {id, enriched}
     end
+  end
+
+  defp extract_env_evolution(files) when is_map(files) do
+    env_entries =
+      for {path, raw} <- files,
+          String.starts_with?(path, "env/initial/") or String.starts_with?(path, "env/final/"),
+          do: {path, raw}
+
+    if env_entries == [] do
+      {:ok, nil}
+    else
+      with :ok <- check_env_files_no_cost_leaks(env_entries),
+           {:ok, initial_manifest} <-
+             decode_optional_env_json(files["env/initial/env_manifest.json"], "env/initial/env_manifest.json"),
+           {:ok, final_manifest} <-
+             decode_optional_env_json(files["env/final/env_manifest.json"], "env/final/env_manifest.json"),
+           {:ok, initial_eval} <-
+             decode_optional_env_json(
+               files["env/initial/skillevaluator_report.json"],
+               "env/initial/skillevaluator_report.json"
+             ),
+           {:ok, final_eval} <-
+             decode_optional_env_json(
+               files["env/final/skillevaluator_report.json"],
+               "env/final/skillevaluator_report.json"
+             ),
+           :ok <- verify_frozen_final_immutability(initial_manifest, final_manifest) do
+        probes = extract_regression_probes(files)
+
+        init_sha = initial_manifest && initial_manifest["frozen_final_sha256"]
+        final_sha = final_manifest && final_manifest["frozen_final_sha256"]
+        frozen_sha = final_sha || init_sha
+
+        frozen_untouched =
+          cond do
+            is_binary(init_sha) and is_binary(final_sha) ->
+              init_sha == final_sha and final_manifest["frozen_final_untouched"] != false
+
+            is_map(final_manifest) and is_boolean(final_manifest["frozen_final_untouched"]) ->
+              final_manifest["frozen_final_untouched"]
+
+            true ->
+              nil
+          end
+
+        score_before =
+          (initial_manifest && initial_manifest["skillevaluator_score"]) ||
+            (final_manifest && final_manifest["skillevaluator_score_before"]) ||
+            (initial_eval && initial_eval["overall_score"])
+
+        score_after =
+          (final_manifest && final_manifest["skillevaluator_score_after"]) ||
+            (final_eval && final_eval["overall_score"])
+
+        probes_added =
+          (final_manifest && final_manifest["regression_probes_added"]) || length(probes)
+
+        {:ok,
+         %{
+           "schema" =>
+             (final_manifest && final_manifest["schema"]) ||
+               (initial_manifest && initial_manifest["schema"]) ||
+               "techtree.skill-env.v1",
+           "initial" => initial_manifest,
+           "final" => final_manifest,
+           "frozen_final_sha256" => frozen_sha,
+           "frozen_final_untouched" => frozen_untouched,
+           "skillevaluator_score_before" => score_before,
+           "skillevaluator_score_after" => score_after,
+           "regression_probes_added" => probes_added,
+           "regression_probes" => probes
+         }}
+      end
+    end
+  end
+
+  defp decode_optional_env_json(nil, _path), do: {:ok, nil}
+
+  defp decode_optional_env_json(raw, path) when is_binary(raw) and byte_size(raw) <= @max_rerun_test do
+    case Jason.decode(raw) do
+      {:ok, %{} = map} -> {:ok, map}
+      _ -> {:error, "#{path} isn't a valid JSON object."}
+    end
+  end
+
+  defp decode_optional_env_json(_raw, path), do: {:error, "#{path} is over 512 KB."}
+
+  defp check_env_files_no_cost_leaks(env_entries) do
+    Enum.reduce_while(env_entries, :ok, fn {path, raw}, :ok ->
+      if Path.extname(path) == ".json" do
+        case Jason.decode(raw) do
+          {:ok, decoded} ->
+            if has_internal_cost_key?(decoded) do
+              {:halt, {:error, "#{path} exposes internal cost or CU telemetry."}}
+            else
+              {:cont, :ok}
+            end
+
+          _ ->
+            {:cont, :ok}
+        end
+      else
+        {:cont, :ok}
+      end
+    end)
+  end
+
+  defp has_internal_cost_key?(map) when is_map(map) do
+    PilotTrace.contains_cost_key?(map) or
+      Enum.any?(map, fn {k, v} ->
+        lower = k |> to_string() |> String.downcase()
+
+        lower in ["cogs", "cu_spent", "api_usd", "total_api_usd", "colab_cu"] or
+          String.contains?(lower, "cogs") or
+          has_internal_cost_key?(v)
+      end)
+  end
+
+  defp has_internal_cost_key?(list) when is_list(list),
+    do: Enum.any?(list, &has_internal_cost_key?/1)
+
+  defp has_internal_cost_key?(_), do: false
+
+  defp verify_frozen_final_immutability(
+         %{"frozen_final_sha256" => init_sha},
+         %{"frozen_final_sha256" => final_sha} = final_manifest
+       )
+       when is_binary(init_sha) and is_binary(final_sha) do
+    cond do
+      init_sha != final_sha ->
+        {:error, "Coupled environment frozen_final_sha256 changed between Initial Env and Final Env."}
+
+      final_manifest["frozen_final_untouched"] == false ->
+        {:error, "Coupled environment reported frozen_final_untouched as false."}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp verify_frozen_final_immutability(_initial, %{"frozen_final_untouched" => false}) do
+    {:error, "Coupled environment reported frozen_final_untouched as false."}
+  end
+
+  defp verify_frozen_final_immutability(_initial, _final), do: :ok
+
+  defp extract_regression_probes(files) do
+    files
+    |> Enum.filter(fn {path, _raw} ->
+      String.starts_with?(path, "env/final/regression_probes/") and Path.extname(path) == ".json"
+    end)
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.take(50)
+    |> Enum.flat_map(fn {path, raw} ->
+      case Jason.decode(raw) do
+        {:ok, %{} = parsed} ->
+          [
+            %{
+              "id" => parsed["id"] || Path.basename(path, ".json"),
+              "path" => path,
+              "category" => parsed["category"] || "boundary_regression",
+              "targeted_rule" => parsed["targeted_rule"] || parsed["rule"],
+              "prompt" =>
+                if(is_binary(parsed["prompt"]),
+                  do: String.slice(String.trim(parsed["prompt"]), 0, 280)
+                ),
+              "checks_count" => if(is_list(parsed["checks"]), do: length(parsed["checks"]), else: 0)
+            }
+          ]
+
+        _ ->
+          []
+      end
+    end)
   end
 end

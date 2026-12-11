@@ -505,6 +505,11 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
 
   defp add_pilot_terms(details, order) do
     model_meta = SkillsX402Promo.model_metadata(order.preferred_model)
+    runbook = order.runbook || %{}
+    target_effort = Map.get(runbook, :target_effort) || (model_meta && model_meta[:default_effort])
+    env_mode = Map.get(runbook, :env_mode) || "supplied_cases"
+    repo_url = Map.get(runbook, :repo_url)
+    case_format = Map.get(runbook, :case_format)
 
     Map.merge(details, %{
       "offer" => order.offer,
@@ -512,8 +517,16 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
       "cogs_cap_cents" => order.cogs_cap_cents,
       "model_tier" => order.model_tier,
       "preferred_model" => order.preferred_model,
+      "target_effort" => target_effort,
+      "api_provider" => model_meta && model_meta[:api_provider],
+      "api_model" => model_meta && model_meta[:api_model],
+      "evaluation_mode" => SkillsX402Promo.evaluation_mode_for(order.preferred_model),
       "eval_hf_model" => model_meta && model_meta.eval_hf_model,
       "recommended_gpu" => model_meta && model_meta.recommended_gpu,
+      "env_mode" => env_mode,
+      "case_format" => case_format,
+      "repo_url" => repo_url,
+      "coupled_env_snapshots" => true,
       "collateral_urls" => order.collateral_urls || [],
       "input_fileverse_url" => order.input_fileverse_url,
       "success" => order.success,

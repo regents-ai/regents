@@ -21,8 +21,8 @@ defmodule Regents.Techtree.Projects.Manifest do
   @integer_limit Application.compile_env(:jason, :decoding_integer_digit_limit, 1024)
   # 128 MiB per file so 4B–8B LoRA adapter safetensors fit cleanly.
   @most_file_bytes 134_217_728
-  @candidates ["original", "rewrite", "skillopt", "colab"]
-  @folders ["original/", "selected/", "cases/final/", "rerun/"]
+  @candidates ["original", "rewrite", "skillopt", "colab", "gepa_pareto", "bounded_patch_loo"]
+  @folders ["original/", "selected/", "cases/final/", "env/initial/", "env/final/", "rerun/"]
   @required_files ["report.md", "rerun/README.md"]
   @service_files @required_files ++ ["rerun/test.json"]
   @service_folders %{
@@ -434,6 +434,14 @@ defmodule Regents.Techtree.Projects.Manifest do
   defp in_layout?(_line, "ADOPTION.md"), do: true
   defp in_layout?(line, "SKILL.md.patch") when line in ["skills", "evals"], do: true
   defp in_layout?("model_climb", "proof.model-climb.v1alpha1.json"), do: true
+
+  # Never allow working/selection splits or raw ingested traces to leak inside coupled env snapshots.
+  defp in_layout?("skills", "env/initial/working/" <> _rest), do: false
+  defp in_layout?("skills", "env/initial/selection/" <> _rest), do: false
+  defp in_layout?("skills", "env/initial/ingested_traces" <> _rest), do: false
+  defp in_layout?("skills", "env/final/working/" <> _rest), do: false
+  defp in_layout?("skills", "env/final/selection/" <> _rest), do: false
+  defp in_layout?("skills", "env/final/ingested_traces" <> _rest), do: false
 
   for {line, folders} <- @service_folders, folder <- folders do
     defp in_layout?(unquote(line), unquote(folder) <> _rest), do: true

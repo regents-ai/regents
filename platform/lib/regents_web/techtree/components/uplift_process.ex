@@ -97,7 +97,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
       end)
 
     lane_targets = [
-      %{key: "lane:skills", group: :lane, label: "Skills", meta: "SkillOpt"},
+      %{key: "lane:skills", group: :lane, label: "Skills", meta: "Skill + Env"},
       %{key: "lane:evals", group: :lane, label: "Evals", meta: "Verifiers"},
       %{key: "lane:environments", group: :lane, label: "Environments", meta: "Harbor"},
       %{key: "lane:models", group: :lane, label: "Models", meta: "LoRA + RL"}
@@ -393,10 +393,13 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
     run_leaves = [
       step.(
         "run-split",
-        "SPL",
-        "/freeze-heldout",
+        "ENV",
+        if(order.lane == :skills, do: "/initial-env-freeze", else: "/freeze-heldout"),
         7,
-        "Working, choosing, and held-out splits frozen by digest."
+        if(order.lane == :skills,
+          do: "SkillEvaluator audit + Initial Env split locked by frozen_final SHA-256.",
+          else: "Working, choosing, and held-out splits frozen by digest."
+        )
       ),
       step.(
         "run-base",
@@ -408,7 +411,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
       step.(
         "run-uplift",
         "RUN",
-        "/uplift-lever",
+        if(order.lane == :skills, do: "/gepa-and-skillopt", else: "/uplift-lever"),
         10,
         uplift_detail
       ),
@@ -417,7 +420,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
         "CHK",
         "/tamper-and-leak",
         11,
-        "Screened for split overlap, regressions, and scoring variance."
+        "Screened for split overlap, protected-rule regressions, and scoring variance."
       )
     ]
 
@@ -427,21 +430,27 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
         "TST",
         "/held-out-final",
         12,
-        "Blind final test on held-out cases with identical harness settings."
+        "Blind final test on untouched frozen_final cases with identical target settings."
       ),
       step.(
         "gate-verdict",
         "VRD",
-        "/honest-verdict",
+        if(order.lane == :skills, do: "/final-env-probes", else: "/honest-verdict"),
         13,
-        "Statistical significance & cost-per-successful-task check."
+        if(order.lane == :skills,
+          do: "Dual statistical gate + Final Env targeted boundary regression probes.",
+          else: "Statistical significance & cost-per-successful-task check."
+        )
       ),
       step.(
         "gate-pack",
         "PKG",
         "/sha256-package",
         14,
-        "Signed deliverable archive with rollback kit and local rerun command."
+        if(order.lane == :skills,
+          do: "Signed Skill + Initial/Final Env archive with rollback patch and local rerun.",
+          else: "Signed deliverable archive with rollback kit and local rerun command."
+        )
       ),
       step.(
         "gate-adopt",
@@ -625,7 +634,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
         code: "V",
         tone: :accent,
         title:
-          "Immutable SHA-256 package checksum pinned (#{sha_short}) · #{if summary["pass_bar_met"], do: "Pass bar met", else: "Full evidence archived"}",
+          proj_sha_finding_title(sha_short, summary, project.manifest["env_evolution"]),
         status: "Confirmed",
         chain_role: :source_b,
         deliverable_ref: "sha256:#{sha_short}",
@@ -1075,121 +1084,132 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
   defp human_order_state(other),
     do: other |> to_string() |> String.replace("_", " ") |> String.capitalize()
 
+  defp proj_sha_finding_title(sha_short, summary, %{"frozen_final_untouched" => true} = env) do
+    probes = env["regression_probes_added"] || 0
+    pass_txt = if summary["pass_bar_met"], do: "Pass bar met", else: "Full evidence archived"
+
+    "SHA-256 pinned (#{sha_short}) · Initial → Final Env (+#{probes} probes, frozen_final untouched) · #{pass_txt}"
+  end
+
+  defp proj_sha_finding_title(sha_short, summary, _env) do
+    "Immutable SHA-256 package checksum pinned (#{sha_short}) · #{if summary["pass_bar_met"], do: "Pass bar met", else: "Full evidence archived"}"
+  end
+
   defp lane_spec(:skills) do
     {
-      "workflow.skill-uplift",
-      "3-way frozen split · SkillOpt + plain rewrite · Verifiers",
+      "workflow.skill-and-env-uplift",
+      "Skill2Env + SkillEvaluator · GEPA Pareto + SkillOpt · Initial Env → Final Env",
       [
-        make_branch("sk-intake", "01.intake-baseline", [
+        make_branch("sk-intake", "01.initial-env-baseline", [
+          leaf(
+            "sk-lint",
+            "AUD",
+            "/skill-evaluator",
+            :improved,
+            "Audit SKILL.md offline with NVIDIA SkillEvaluator before spending compute.",
+            "Screened"
+          ),
           leaf(
             "sk-examples",
-            "EXM",
-            "/20-100-real-cases",
+            "ENV",
+            "/skill2env-initial",
             :improved,
-            "Collect real production traces and known failure cases.",
-            "Verified"
+            "Ingest supplied cases, Repo2RLEnv repos, or NeMo-Relay traces—or synthesize Initial Env via Skill2Env.",
+            "Initial Env"
           ),
           leaf(
             "sk-split",
             "SPL",
-            "/freeze-3-way-split",
+            "/freeze-final-sha256",
             :improved,
-            "Lock working, choosing, and held-out sets by SHA-256.",
+            "Qualify oracle=1.0 / no-op=0.0 and lock working, selection, and frozen_final splits by SHA-256.",
             "Locked"
           ),
           leaf(
             "sk-base",
             "BAS",
-            "/multi-repeat-base",
+            "/three-arm-baseline",
             :improved,
-            "Score current Skill 3x per case on pinned harness & model.",
+            "Measure No-Skill and Original Skill directly on the customer's declared target model & effort.",
             "Measured"
-          ),
-          leaf(
-            "sk-lint",
-            "CHK",
-            "/skill-evaluator",
-            :improved,
-            "Screen original Skill for ambiguity and conflicting rules.",
-            "Screened"
           )
         ]),
-        make_branch("sk-tune", "02.candidate-search", [
+        make_branch("sk-tune", "02.gepa-and-skillopt", [
           leaf(
-            "sk-rewrite",
-            "RWT",
-            "/plain-rewrite",
+            "sk-gepa",
+            "GPA",
+            "/gepa-pareto-search",
             :improved,
-            "Generate clean concise rewrite from working split alone.",
-            "Candidate A"
+            "Reflective Pareto frontier search over working-split failure trajectories.",
+            "Primary"
           ),
           leaf(
             "sk-opt",
             "OPT",
-            "/skillopt-loop",
+            "/skillopt-patches",
             :improved,
-            "Iteratively propose targeted edits on working split failures.",
-            "Candidate B"
+            "Bounded patch mutations with leave-one-out protected-rule regression guards.",
+            "Guarded"
           ),
           leaf(
             "sk-choose",
             "SEL",
-            "/choosing-split-gate",
+            "/selection-split-gate",
             :improved,
-            "Compare original vs candidates on untouched choosing split.",
+            "Gate every candidate on untouched selection cases before touching frozen_final.",
             "Winner picked"
           ),
           leaf(
             "sk-cross",
             "REG",
-            "/cross-size-check",
+            "/protected-rule-check",
             :worse,
-            "Catch any regression on edge cases or sibling model sizes.",
+            "Block text-space catastrophic forgetting and cross-model regressions.",
             "Gate check"
           )
         ]),
-        make_branch("sk-final", "03.heldout-handover", [
+        make_branch("sk-final", "03.final-env-handover", [
           leaf(
             "sk-blind",
             "TST",
-            "/blind-heldout-run",
+            "/blind-frozen-final",
             :improved,
-            "Single blind run on held-out final split with identical flags.",
-            "Statistically clean"
+            "Single blind proof on untouched frozen_final with identical target model & effort.",
+            "Untouched"
           ),
           leaf(
             "sk-odds",
             "SIG",
-            "/permutation-p-val",
+            "/dual-stat-gate",
             :improved,
-            "Verify gain beats chance against pre-agreed threshold.",
-            "p < 0.05"
+            "Verify paired permutation + McNemar/CMH significance and zero regressions.",
+            "Verified"
+          ),
+          leaf(
+            "sk-fenv",
+            "PRB",
+            "/final-env-probes",
+            :improved,
+            "Co-evolve Final Env by appending targeted boundary regression probes alongside frozen_final.",
+            "Final Env"
           ),
           leaf(
             "sk-diff",
-            "DIF",
-            "/skill-diff-kit",
+            "PKG",
+            "/skill-env-kit",
             :improved,
-            "Package updated SKILL.md, rollback diff, and adoption guide.",
+            "Deliver SKILL.md, SKILL.md.patch, env/initial/, env/final/, ADOPTION.md, and one-command rerun.",
             "Packaged"
-          ),
-          leaf(
-            "sk-rerun",
-            "CLI",
-            "/one-cmd-rerun",
-            :improved,
-            "One local command reproduces every baseline and revised score.",
-            "Reproducible"
           )
         ])
       ],
       [
         %{
           id: "sk-f1",
-          code: "B",
+          code: "E",
           tone: :warning,
           title:
-            "Multi-repeat baseline pins Task Success & Cost per Successful Task before any edit",
+            "Initial Env locks oracle=1.0 / no-op=0.0 tasks and pins frozen_final SHA-256 before any Skill edit",
           status: "Confirmed",
           chain_role: :source_a,
           deliverable_ref: "Skills lane spec",
@@ -1201,7 +1221,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
           code: "C",
           tone: :violet,
           title:
-            "Winning revision clears blind held-out significance gate with zero vendor lock-in",
+            "GEPA Pareto + bounded SkillOpt patches clear blind frozen_final gate on the declared target model",
           status: "Chained",
           chain_role: :chained,
           deliverable_ref: "Published proofs",
@@ -1212,7 +1232,8 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
           id: "sk-f3",
           code: "R",
           tone: :accent,
-          title: "100% artifact ownership: SKILL.md diff, held-out report.json, and rollback kit",
+          title:
+            "100% artifact ownership: revised SKILL.md, patch, coupled Initial Env → Final Env probes, and rollback kit",
           status: "Confirmed",
           chain_role: :source_b,
           deliverable_ref: "skill-uplifts/ (GitHub)",

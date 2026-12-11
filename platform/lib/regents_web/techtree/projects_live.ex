@@ -612,6 +612,15 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       mode={@diff_mode}
     />
 
+    <SkillInsights.env_evolution_card
+      :if={
+        @project.line == :skills and
+          (is_map(@manifest["env_evolution"]) or is_map(@order_live_progress["env_evolution"]))
+      }
+      id="project-env-evolution"
+      env_evolution={@manifest["env_evolution"] || @order_live_progress["env_evolution"]}
+    />
+
     <SkillInsights.case_flip_matrix
       :if={@project.line == :skills and is_list(@manifest["cases"])}
       id="project-cases"
