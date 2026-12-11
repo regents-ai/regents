@@ -5,6 +5,25 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "app-start-and-account-rebuilt",
+          "date": "2026-12-11",
+          "version": "Web",
+          "title": "App and Account",
+          "summary": "The Overview, Start and Account pages are rebuilt around one shared top section, with a picture of your account that changes as your agents pair and your Points move.",
+          "improvements": [
+            "Overview (/app) opens with the product map beside the title and its two main buttons, and shows its figures as even rows of tiles that keep their height while a figure loads.",
+            "Start (/start) puts the three ways to connect an agent beside the title, under tabs, and walks through the five setup steps as you scroll: Connector, Identity, Pairing, First read and Check-in.",
+            "Account (/account) opens with a picture of your account: a cube for each paired agent and each linked wallet, and a light that grows with your Points, above tiles for Agents, Points and Wallets that lead to their pages.",
+            "The Account picture and its figures follow along without a reload when an agent pairs, checks in or is unpaired, and when Points are awarded. Start counts your paired agents the same way.",
+            "The Agents and Wallets pages carry the same picture, and the Points, Connections and Names pages share the new top section."
+          ],
+          "fixes": [
+            "The Wallets figure on Account and the total on the Wallets page now always agree.",
+            "A figure that cannot be read says \"Unavailable right now\" everywhere, in place of two different wordings.",
+            "The signed-out Agents page no longer repeats its main button."
+          ]
+        },
+        {
           "id": "cloak-0-10-6-security-siwa-and-docs-sync",
           "date": "2026-12-11",
           "version": "Cloak 0.10.6 Beta (728) · Docs Sync",

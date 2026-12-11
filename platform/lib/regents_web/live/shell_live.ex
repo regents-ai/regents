@@ -103,6 +103,7 @@ defmodule RegentsWeb.ShellLive do
      |> assign_page(route_spec, uri)
      |> Pages.route(route_spec)
      |> Points.route(route_spec)
+     |> Pages.follow_points(route_spec)
      |> Names.route(route_spec)
      |> Staking.route(route_spec)
      |> Redemption.route(route_spec)
@@ -191,7 +192,14 @@ defmodule RegentsWeb.ShellLive do
   def handle_info({:linked_identities_changed, _account_id, _provider}, socket),
     do: {:noreply, Pages.linked_identities_changed(socket)}
 
-  # A points award or correction landed for this account; the Points page follows.
+  # A points award or correction landed for this account; the Account page and the
+  # Points page follow.
+  def handle_info(
+        %{topic: "points:" <> _},
+        %{assigns: %{route_spec: %{route_id: :account}}} = socket
+      ),
+      do: {:noreply, Pages.points_changed(socket)}
+
   def handle_info(%{topic: "points:" <> _}, socket), do: {:noreply, Points.changed(socket)}
 
   # The board every signed-in reader shares was read again; the Points page follows.
@@ -258,6 +266,7 @@ defmodule RegentsWeb.ShellLive do
           signed_out_reason={@signed_out_reason}
           lease={@session_lease}
           account={current_account(@access_context)}
+          agent_count={@agent_count}
         />
 
         <PairLive.page
@@ -376,7 +385,9 @@ defmodule RegentsWeb.ShellLive do
 
         <AgentStartLive.page
           :if={@route_spec.route_id == :agent_start}
+          connect={@route_params["connect"]}
           agent={@route_params["agent"]}
+          paired={@agent_count}
         />
 
         <.live_component

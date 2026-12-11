@@ -8,9 +8,8 @@ defmodule RegentsWeb.Account.NamesLive do
 
   use RegentsWeb, :html
 
-  import RegentsWeb.Components.PageHead, only: [page_head: 1]
-
   alias RegentsWeb.Chain.TokenDisplay
+  alias RegentsWeb.Components.AppHero
 
   attr :account, :map, default: nil
   attr :signed_out_reason, :atom, default: :signed_out
@@ -22,21 +21,18 @@ defmodule RegentsWeb.Account.NamesLive do
   def page(assigns) do
     ~H"""
     <article id="names-page" class="account-page rg-utility">
-      <.page_head title="Names">
-        <:tip>Your .regent.eth names, and claiming a new one.</:tip>
-      </.page_head>
-
-      <Regent.Account.signed_out
-        :if={is_nil(@account)}
-        id="names-signed-out"
-        reason={@signed_out_reason}
-      >
-        <:sign_in>
-          <Regent.Primitives.button type="button" data-account-target="sign-in">
-            Sign in
-          </Regent.Primitives.button>
-        </:sign_in>
-      </Regent.Account.signed_out>
+      <AppHero.hero id="names-hero" title_id="names-hero-title">
+        <:title>Names</:title>
+        <:actions :if={is_nil(@account)}>
+          <Regent.Account.signed_out id="names-signed-out" reason={@signed_out_reason}>
+            <:sign_in>
+              <Regent.Primitives.button type="button" data-account-target="sign-in">
+                Sign in
+              </Regent.Primitives.button>
+            </:sign_in>
+          </Regent.Account.signed_out>
+        </:actions>
+      </AppHero.hero>
       <p :if={is_nil(@account)}>
         Sign in to see the .regent.eth names your wallets hold and how many free claims you have.
       </p>

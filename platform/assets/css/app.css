@@ -11,6 +11,7 @@
 @import "./components/workspace_search.css";
 @import "./components/theme_switch.css";
 @import "./components/page_head.css";
+@import "./components/app_hero.css";
 @import "./components/loading.css";
 @import "./components/transaction_receipt.css";
 @import "./components/submitted_transactions.css";
@@ -21,6 +22,7 @@
 @import "./components/value_cards.css";
 @import "./components/post_math.css";
 @import "./components/lab_blocks.css";
+@import "./components/account_picture.css";
 @import "./components/tour.css";
 @import "./pages/home.css";
 @import "./pages/legal.css";
@@ -55,6 +57,7 @@
 @import "./autolaunch/index.css";
 @import "./patchbay/index.css";
 @import "./marketing/index.css";
+@import "./pages/start_journey.css";
 @import "./pages/cloak.css";
 @import "./pages/cloak_guides.css";
 @import "./pages/ios.css";

@@ -1,68 +1,87 @@
-/* Connect your agent: a row of agents, the steps to hand over, and what
-   happens next. It stands on the Account page's panels. The agents are
-   rounded chips, the current one tinted in the product's colour. */
+/* /start (RegentsWeb.Account.AgentStartLive): the top section, with the ways to
+   connect beside its words under one row of tabs; the steps journey
+   (start_journey.css); then Methods, Browse and More. The tabs' panels share one
+   cell, as tall as the tallest, so choosing a tab never moves the page below. The
+   coding agents are rounded chips, the current one tinted. */
 
-.agent-start__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+.agent-start {
+  display: grid;
+  gap: var(--space-8);
+  min-width: 0;
+  max-inline-size: 72rem;
+}
+
+.agent-start__section {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .agent-start :is(#connect-agent, #try-an-app) {
   scroll-margin-block-start: var(--space-6);
 }
 
-.agent-start__option {
+.agent-start__connect {
+  display: grid;
+  gap: var(--space-2);
   min-width: 0;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
 }
 
-.agent-start__option > summary {
-  align-content: center;
-  min-block-size: 2.75rem;
-  padding: var(--space-1) var(--space-2);
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.agent-start__option-body {
+.agent-start__panels {
   display: grid;
   min-width: 0;
+}
+
+.agent-start__panel {
+  grid-area: 1 / 1;
+  display: grid;
+  align-content: start;
   justify-items: start;
   gap: var(--space-2);
-  padding: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
   overflow-wrap: anywhere;
 }
 
-.agent-start__option-body > :is(p, nav) {
+.agent-start__panel:not([data-current]) {
+  visibility: hidden;
+}
+
+.agent-start__panel > p {
+  max-inline-size: 62ch;
   margin: 0;
 }
 
-.agent-start__option-body > details {
-  width: 100%;
-}
-
-.agent-start__option-body code {
+.agent-start :is(.agent-start__panel, .agent-start__more) code {
   font-family: var(--font-family-mono);
 }
 
-.agent-start__try-links {
-  display: grid;
-  gap: var(--space-2);
-  margin-block: var(--space-2) 0;
-  padding-inline-start: var(--space-3);
+.agent-start__address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
 }
 
-.agent-start__tabs {
+.agent-start__address > code {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  font-size: 0.9375rem;
+}
+
+.agent-start__agents {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-.agent-start__tabs a {
+.agent-start__agents a {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
@@ -82,22 +101,26 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .agent-start__tabs a:hover {
+  .agent-start__agents a:hover {
     background: var(--color-surface-hover);
     color: var(--color-fg);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .agent-start__tabs a:active {
+  .agent-start__agents a:active {
     transform: scale(var(--active-scale));
   }
 }
 
-.agent-start__tabs a[aria-current="page"] {
+.agent-start__agents a[aria-current="page"] {
   border-color: color-mix(in oklab, var(--color-link) 45%, transparent);
   background: var(--color-accent-tint);
   color: var(--color-link);
+}
+
+.agent-start__instructions {
+  inline-size: 100%;
 }
 
 .agent-start textarea {
@@ -108,6 +131,84 @@
   font-size: max(0.8rem, var(--field-text-floor));
   line-height: 1.5;
   resize: vertical;
+}
+
+/* Browse: one tile per place to try, its words and an arrow. */
+.agent-start__browse {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-start__tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  gap: var(--space-1) var(--space-2);
+  block-size: 100%;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-fg);
+  text-decoration: none;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.agent-start__tile-label {
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.agent-start__tile-arrow {
+  color: var(--color-fg-muted);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.agent-start__tile-detail {
+  grid-column: 1 / -1;
+  color: var(--color-fg-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .agent-start__tile:hover {
+    border-color: var(--hairline-strong);
+  }
+
+  .agent-start__tile:hover .agent-start__tile-arrow {
+    transform: translateX(2px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agent-start__tile:active {
+    transform: scale(var(--active-scale));
+  }
+}
+
+.agent-start__more {
+  display: grid;
+  min-width: 0;
+}
+
+.agent-start__more p {
+  margin: 0;
+}
+
+.agent-start__more .rg-disclosure-body {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
 }
 
 .agent-routine__choices {

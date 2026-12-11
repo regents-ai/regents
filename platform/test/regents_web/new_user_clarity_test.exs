@@ -112,9 +112,9 @@ defmodule RegentsWeb.NewUserClarityTest do
     refute Enum.any?(patchbay_links, fn {label, _path} -> label == "Ask" end)
   end
 
-  test "App Overview renders the Start here orientation strip and labeled product map" do
+  test "App Overview renders the start cards and labeled product map" do
     control = %AccessContext.AccountControl{
-      kind: :signed_out,
+      kind: :sign_in,
       label: "Sign in",
       profile_path: nil
     }
@@ -130,8 +130,7 @@ defmodule RegentsWeb.NewUserClarityTest do
         keyfleet_activation: nil
       )
 
-    assert html =~ "id=\"regent-ops-start-here\""
-    assert html =~ "Pick what you want to do first"
+    assert html =~ "id=\"regent-ops-start\""
     assert html =~ "Personal agents upgrade here"
     assert html =~ "Try Cloak"
     assert html =~ ~s(href="/cloak")
@@ -163,11 +162,16 @@ defmodule RegentsWeb.NewUserClarityTest do
   end
 
   test "/start renders the Human vs Agent newcomer fork while keeping CLI setup instructions" do
-    html = render_component(&AgentStartLive.page/1, agent: "hermes")
+    html =
+      render_component(&AgentStartLive.page/1,
+        connect: "coding",
+        agent: "hermes",
+        paired: %RegentsWeb.Read{}
+      )
 
-    assert html =~ "Start with Regents"
-    assert html =~ "Browse as a person"
-    assert html =~ "Connect your AI agent"
+    assert html =~ "Get started"
+    assert html =~ ~s(id="try-an-app")
+    assert html =~ ~s(id="agent-start-pair")
     assert html =~ "https://regents.sh/mcp"
     assert html =~ ~r/regents-cli\[browser,mcp\]==\d+\.\d+\.\d+/
   end

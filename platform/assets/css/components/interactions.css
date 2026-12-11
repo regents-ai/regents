@@ -81,7 +81,6 @@ a.rg-discussion__author {
     transform var(--duration-fast) var(--ease-out);
 }
 
-.account-overview__strip dd a,
 .account-product-card__list a,
 .stake-for-other__change,
 .stake-contract-link,

@@ -224,7 +224,11 @@ defmodule RegentsWeb.Account.MobileQrSignInTest do
     test "renders Mobile QR shortcut and panel when signed in" do
       html =
         render_component(&AccountLive.profile/1, %{
-          account: %{id: 1, display_name: "Sean"},
+          account: %{
+            id: 1,
+            display_name: "Sean",
+            wallet_addresses: ["0x4b0897b0513fdc7c541b6d9d7e929c4e5364d2db"]
+          },
           signed_out_reason: :signed_out,
           account_control: %AccountControl{
             kind: :signed_in,
@@ -236,7 +240,7 @@ defmodule RegentsWeb.Account.MobileQrSignInTest do
           }
         })
 
-      assert html =~ ~s(id="account-activity-links")
+      assert html =~ ~s(id="account-hero")
       assert html =~ "Mobile QR"
       assert html =~ ~s(id="account-mobile-qr")
       assert html =~ "Sign in with Mobile QR"

@@ -5,6 +5,8 @@ defmodule RegentsWeb.Account.AgentStart do
   same text as Markdown to agents, so the two never differ.
   """
 
+  alias RegentsWeb.Components.ValueCardCatalog
+
   # How each agent reaches Regents: the regents command line, or the SIWA sign-in
   # client served by siwa.regents.sh for agents that run Python or Node without it.
   @agents [
@@ -29,14 +31,55 @@ defmodule RegentsWeb.Account.AgentStart do
     }
   ]
 
-  @connection_methods [
-    {"Public docs MCP (no sign-in)",
-     "Start with https://regents.sh/mcp/docs to search and read public Regents docs anonymously (or https://regents.sh/patchbay/chatgpt/mcp for public Patchbay fixes and threads)."},
-    {"Claude or ChatGPT (authorized MCP)",
-     "Add https://regents.sh/mcp as a connector (requires Bearer auth / OAuth before exposing mixed tools across Regents products), or a single-product connector such as https://regents.sh/mcp/keyfleet or https://regents.sh/mcp/patchbay."},
-    {"Coding CLI", "Choose your agent and give it the setup prompt."},
-    {"Browser (WebMCP)", "Open the product you want in a WebMCP-enabled browser."}
+  # The ways to connect, one tab each on the page, chosen with `?connect=`.
+  @ways [
+    %{
+      id: "chat",
+      label: "Chat apps",
+      summary:
+        "Add https://regents.sh/mcp as a connector in Claude or ChatGPT. It asks you to sign in before it shows your account tools. Single-product connectors are https://regents.sh/mcp/keyfleet and https://regents.sh/mcp/patchbay."
+    },
+    %{
+      id: "coding",
+      label: "Coding agents",
+      summary:
+        "Choose your agent below and give it the setup instructions with your pairing code."
+    },
+    %{
+      id: "browser",
+      label: "Browser agents",
+      summary: "Open any Regents product in a browser that supports WebMCP to use its tools."
+    }
   ]
+
+  # The five steps from a connected agent to one that keeps checking in. The page
+  # sets what sits between backticks as code, as the Markdown does.
+  @steps [
+    %{
+      title: "Connector",
+      body: "Check that your agent reaches Regents: open `/mcp/docs` or run `regents --version`."
+    },
+    %{
+      title: "Identity",
+      body: "Your agent checks its own key with `regents whoami --json`. This only reads."
+    },
+    %{
+      title: "Pairing",
+      body:
+        "Your agent pairs with a one-time code that lasts 10 minutes. If the code fails, ask for a fresh one and never make a new agent key."
+    },
+    %{
+      title: "First read",
+      body: "Your agent reads your account status or a public fleet. Nothing changes."
+    },
+    %{
+      title: "Check-in",
+      body:
+        "The first check-in records contact. A second scheduled run confirms your agent keeps coming back."
+    }
+  ]
+
+  @methods [:tt_pairing, :wm_tools, :wm_call]
 
   @public_starts [
     {"Download Cloak for Mac", "/cloak/download/mac",
@@ -57,7 +100,15 @@ defmodule RegentsWeb.Account.AgentStart do
     end)
   end
 
-  def connection_methods, do: @connection_methods
+  def ways, do: @ways
+
+  @doc "The way to connect named by `?connect=`, Chat apps when it names none."
+  def way(id), do: Enum.find(@ways, hd(@ways), &(&1.id == id))
+
+  def steps, do: @steps
+
+  @doc "The cards under Methods."
+  def methods, do: ValueCardCatalog.cards(@methods)
 
   @harnesses "hermes, grok_bot, muse, openclaw, nemoclaw, ironclaw, pi, claude_code, codex, cursor, gemini_cli, antigravity, dots or other"
 
@@ -136,26 +187,39 @@ defmodule RegentsWeb.Account.AgentStart do
   @doc "The page as Markdown, for agents that ask for it."
   def markdown do
     """
-    # Connect your agent to Regents
+    # Get started
 
-    Your agent pairs with your Regents account and reads it for you: your account, names, Points and staking. It can never use your wallet, change your account or pair other agents.
+    Paired agents read your account and use product tools, but can't spend from your wallet or change your account. Pair a new agent at [#{origin()}/pair](#{origin()}/pair).
 
-    ## Try without signing in
+    ## Connect
+
+    #{Enum.map_join(@ways, "\n", &"- **#{&1.label}** — #{&1.summary}")}
+
+    ## Steps
+
+    #{@steps |> Enum.with_index(1) |> Enum.map_join("\n", fn {step, n} -> "#{n}. **#{step.title}** — #{step.body}" end)}
+
+    ## Methods
+
+    #{Enum.map_join(methods(), "\n", &"- **#{&1.name}** — #{&1.line}")}
+
+    ## Browse
 
     #{public_starts_markdown()}
+    - [Install the iPhone beta](#{origin()}/docs/iphone) (invitation required)
 
-    [iPhone beta](#{origin()}/docs/iphone) requires a TestFlight invitation.
+    ## More
 
-    ## Public agent research
+    ### Public reads
 
     Read the [site summary](#{origin()}/llms.txt) or use the documentation MCP at
     `#{origin()}/mcp/docs`. Try `regents_docs_search` with `{"input":{"query":"pairing"}}`
     and pass a result's path to `regents_docs_read`. For public Patchbay fixes and
     threads use `#{origin()}/patchbay/chatgpt/mcp`. These reads need no account or wallet.
 
-    ## Connection options
+    ### Already paired
 
-    #{Enum.map_join(connection_methods(), "\n", fn {label, steps} -> "- **#{label}** — #{steps}" end)}
+    [Activate Keyfleet Keys](#{origin()}/keyfleet/activate) or [browse automations](#{origin()}/keyfleet/automations). Schedule a daily read with the return brief in the [agent skill](#{RegentsWeb.PublicDocuments.url("/skill.md")}).
 
     ## Pair a coding agent
 
@@ -166,8 +230,6 @@ defmodule RegentsWeb.Account.AgentStart do
     A refusal names what went wrong: `pairing_failed` means the code is used, expired or mistyped, so ask for a new one; `agent_not_paired` means you aren't paired with your person on this site.
 
     #{Enum.map_join(@agents, "\n", &section/1)}
-
-    After pairing, schedule a daily read with the return brief in the [agent skill](#{RegentsWeb.PublicDocuments.url("/skill.md")}).
     """
   end
 

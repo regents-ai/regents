@@ -48,6 +48,9 @@ type JourneyHook = {el: HTMLElement; scope?: Scope; resized?: ResizeObserver; ca
 const all = (root: ParentNode, selector: string) => [...root.querySelectorAll<HTMLElement>(selector)]
 const px = (value: string) => Number.parseFloat(value) || 0
 
+// What the story scrolls in: the product shell's own pane under its bar, or the page.
+const paneOf = (root: HTMLElement) => root.closest<HTMLElement>("#app-shell-scroller")
+
 export function journeyHook(story: Story) {
   return {
     mounted(this: JourneyHook) {
@@ -96,6 +99,9 @@ export function journeyHook(story: Story) {
 // Above the first chapter's line, the first chapter leads, as the page draws it.
 function chapters(root: HTMLElement) {
   const line = px(getComputedStyle(root.querySelector(".journey__copy")!).top)
+  const pane = paneOf(root)
+  const top = pane?.getBoundingClientRect().top ?? 0
+  const height = pane?.clientHeight ?? innerHeight
   const watched = all(root, ".journey__chapter")
   const first = watched[0]
   const watch = new IntersectionObserver(entries => {
@@ -103,8 +109,8 @@ function chapters(root: HTMLElement) {
       const chapter = (entry.target as HTMLElement).dataset.chapter
       if (entry.isIntersecting && chapter) root.dataset.chapter = chapter
     }
-    if (first.getBoundingClientRect().top > line) root.dataset.chapter = first.dataset.chapter
-  }, {rootMargin: `${-line}px 0px ${-(innerHeight - line - 1)}px 0px`})
+    if (first.getBoundingClientRect().top - top > line) root.dataset.chapter = first.dataset.chapter
+  }, {root: pane, rootMargin: `${-line}px 0px ${-(height - line - 1)}px 0px`})
   for (const chapter of watched) watch.observe(chapter)
   return () => watch.disconnect()
 }
@@ -136,6 +142,7 @@ function build(root: HTMLElement, stage: HTMLElement, story: Story) {
   const timeline = createTimeline({
     defaults: {ease: "linear"},
     autoplay: onScroll({
+      container: paneOf(root) ?? undefined,
       target: track,
       enter: {container: top, target: "top"},
       leave: {container: top + stage.offsetHeight, target: "bottom"},

@@ -32,6 +32,7 @@ import {
   sweepBrokenImages,
 } from "./image_fallbacks"
 import {InfiniteScroll} from "./hooks/infinite_scroll"
+import {AccountPicture} from "./hooks/account_picture"
 import {
   CloakDownloadHub,
   CloakIntegrations,
@@ -92,6 +93,8 @@ import {installThemeSwitchFallback, syncTheme} from "./theme"
 import {CloakJourney} from "./cloak/journey"
 // SIWA's 4-chapter scroll journey (`RegentsWeb.Siwa.Journey`).
 import {SiwaJourney} from "./siwa/journey"
+// The /start page's setup steps as a scroll journey (`RegentsWeb.Account.StartJourney`).
+import {StartJourney} from "./start/journey"
 // Techtree's pages (`RegentsWeb.Techtree`): the Docs' Copy page control, the
 // Results page's agent-version strip, enquiry focus management, and journey demo.
 import {AgentVersions} from "./techtree/agent_versions"
@@ -248,6 +251,7 @@ const hooks = {
   ...keyfleetHooks,
   ...autolaunchHooks,
   WorkspaceSearch,
+  AccountPicture,
   AgentVersions,
   CopyCommand,
   CloakDownloadHub,
@@ -307,6 +311,7 @@ const hooks = {
   SiwaRefreshList,
   SiwaReveal,
   SiwaSegment,
+  StartJourney,
   SwarmVerifyPlayground,
   TelemetryDeck,
   TechtreeDemo,

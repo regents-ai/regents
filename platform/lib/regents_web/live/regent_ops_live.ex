@@ -4,8 +4,8 @@ defmodule RegentsWeb.RegentOpsLive do
 
   alias RegentsWeb.Account.AgentStart
   alias RegentsWeb.Chain.TokenDisplay
+  alias RegentsWeb.Components.{AppHero, AppSidebar, LabBlocks, Loading, PostMath, ValueCards}
   alias RegentsWeb.Components.KeyfleetActivationBanner, as: ActivationBanner
-  alias RegentsWeb.Components.{LabBlocks, Loading, PostMath, ValueCards}
 
   # Each product's words, by its name in the product menu: its card here, its name in
   # the hero's picture and its row on the home page. Each card's panel is in its
@@ -241,7 +241,7 @@ defmodule RegentsWeb.RegentOpsLive do
 
     Personal agents upgrade here. Local models and private payments are safer long-term. Use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
 
-    ## Try without signing in
+    ## Start
 
     #{AgentStart.public_starts_markdown()}
 
@@ -279,6 +279,16 @@ defmodule RegentsWeb.RegentOpsLive do
     """
   end
 
+  # A signed-in visitor's own figures, after the network's: each a reading of the
+  # account's wallet in its unit.
+  @balances [
+    {"Available", :wallet_token_balance, "REGENT"},
+    {"USDC Balance", :wallet_usdc_balance, "USDC"},
+    {"Staked", :wallet_stake_balance, "REGENT"},
+    {"USDC rewards", :wallet_claimable_usdc, "USDC"},
+    {"REGENT rewards", :wallet_claimable_regent, "REGENT"}
+  ]
+
   attr :staking, :map, default: nil
   attr :status, :atom, required: true
   attr :notice, :map, default: nil
@@ -287,80 +297,82 @@ defmodule RegentsWeb.RegentOpsLive do
   attr :reading, :boolean, default: false
   attr :keyfleet_activation, :map, default: nil
 
-  # The Overview is a product map first. Everything above the account disclosure
-  # is public copy that renders whether or not the staking reading has arrived,
-  # and whether or not anyone is signed in.
+  # The Overview is a product map first. Everything but the figures under the hero
+  # is public and renders whether or not the staking reading has arrived, and
+  # whether or not anyone is signed in.
   def page(assigns) do
     {primary_cards, ecosystem_cards} = Enum.split(overview_cards(), 4)
 
     assigns =
-      assigns
-      |> assign(
+      assign(assigns,
         products: products(),
         primary_cards: primary_cards,
         ecosystem_cards: ecosystem_cards,
-        map_links: @map_links
+        map_links: @map_links,
+        starts: starts(),
+        wallet_loading:
+          assigns.reading ||
+            (not is_nil(assigns.account) and not is_nil(assigns.account.wallet_address) and
+               (is_nil(assigns.staking) or is_nil(assigns.staking.wallet_block_number)))
       )
-      |> assign(
-        :wallet_loading,
-        assigns.reading ||
-          (not is_nil(assigns.account) and not is_nil(assigns.account.wallet_address) and
-             (is_nil(assigns.staking) or is_nil(assigns.staking.wallet_block_number)))
+
+    figures = network_figures(assigns) ++ account_figures(assigns)
+
+    assigns =
+      assign(assigns,
+        figures: figures,
+        figures_loading: Enum.any?(figures, &match?({_label, :loading}, &1))
       )
 
     ~H"""
     <section id="regent-ops-overview" class="regent-ops-page">
-      <div class="regent-ops-top">
-        <header class="regent-ops-heading rg-panel rg-panel--surface rg-panel__body">
-          <div class="regent-ops-intro">
-            <%!-- LOCKED COPY (Sean, 2026-12-07): Do NOT change this hero title without explicit founder approval. --%>
-            <h1 id="regent-ops-heading" tabindex="-1">
-              Personal agents upgrade here
-            </h1>
-            <p class="regent-ops-lede">
-              Local models and private payments are safer long-term. Use Cloak.<br />
-              Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
-            </p>
-            <div class="regent-ops-cta">
-              <a href="/cloak" class="rg-button rg-button--primary">
-                <Regent.Icons.icon name="shield" />
-                <span class="rg-button__label">Try Cloak</span>
-              </a>
-              <a href="/techtree/app" class="rg-button rg-button--secondary">
-                <Regent.Icons.icon name="flask-conical" />
-                <span class="rg-button__label">Open Techtree</span>
-              </a>
-            </div>
-            <p class="regent-ops-note">
-              Already have an agent? <a href="/start">Connect an Agent</a>
-            </p>
-          </div>
-        </header>
-
-        <section
-          id="regent-ops-start-here"
-          class="regent-ops-guide"
-          aria-labelledby="regent-ops-guide-title"
-        >
-          <div class="regent-ops-guide__head">
-            <h2 id="regent-ops-guide-title">Pick what you want to do first</h2>
-          </div>
-          <div class="regent-ops-guide__grid">
-            <a
-              :for={{label, path, detail} <- AgentStart.public_starts()}
-              href={path}
-              class="regent-ops-guide__item"
-            >
-              <strong>{label}</strong>
-              <span>{detail}</span>
-            </a>
-          </div>
-        </section>
-
-        <div class="regent-ops-map-panel rg-panel rg-panel--surface rg-panel__body">
+      <AppHero.hero id="regent-ops-hero" title_id="regent-ops-heading">
+        <:title>
+          <%!-- LOCKED COPY (Sean, 2026-12-07): Do NOT change this hero title without explicit founder approval. --%>
+          Personal agents upgrade here
+        </:title>
+        <:lede>
+          Local models and private payments are safer long-term. Use Cloak.<br />
+          Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree — alongside Keyfleet, Patchbay, and Autolaunch.
+        </:lede>
+        <:actions>
+          <a href="/cloak" class="rg-button rg-button--primary">
+            <Regent.Icons.icon name="shield" />
+            <span class="rg-button__label">Try Cloak</span>
+          </a>
+          <a href="/techtree/app" class="rg-button rg-button--secondary">
+            <Regent.Icons.icon name="flask-conical" />
+            <span class="rg-button__label">Open Techtree</span>
+          </a>
+        </:actions>
+        <:note>Already have an agent? <a href="/start">Connect an Agent</a></:note>
+        <:side>
           <LabBlocks.hero id="regent-ops-map" products={@products} links={@map_links} />
-        </div>
-      </div>
+        </:side>
+        <:figures>
+          <dl
+            id="regent-ops-figures"
+            phx-hook="MotionCount"
+            data-variant={RegentsWeb.Motion.standard("count")}
+            aria-busy={to_string(@figures_loading)}
+          >
+            <div :for={{label, value} <- @figures}>
+              <dt>{label}</dt>
+              <dd><.figure value={value} /></dd>
+            </div>
+          </dl>
+          <p
+            id="regent-ops-status"
+            class={[
+              "regent-ops-status",
+              @notice && @notice.tone == :error && "regent-ops-status--error"
+            ]}
+            role="status"
+          >
+            {@notice && @notice.message}
+          </p>
+        </:figures>
+      </AppHero.hero>
 
       <ActivationBanner.banner
         :if={@keyfleet_activation && @keyfleet_activation.needs_attention?}
@@ -368,26 +380,53 @@ defmodule RegentsWeb.RegentOpsLive do
         activation={@keyfleet_activation}
       />
 
-      <Regent.Structure.section_bar class="rg-support-band">
-        <h2 class="rg-section-bar__label">Products</h2>
-      </Regent.Structure.section_bar>
-      <div class="regent-ops-products-grid">
-        <ValueCards.value_cards id="overview-products" label="Products" cards={@primary_cards} />
-      </div>
-      <div class="regent-ops-ecosystem-grid">
-        <ValueCards.value_cards
-          id="overview-ecosystem"
-          label="More products and protocol"
-          cards={@ecosystem_cards}
-        />
-      </div>
-
-      <Regent.Primitives.disclosure
-        id="regent-ops-fit"
-        summary="About"
-        class="regent-ops-fit"
+      <section
+        id="regent-ops-start"
+        class="regent-ops-section"
+        aria-labelledby="regent-ops-start-title"
       >
-        <div class="regent-ops-details-body">
+        <Regent.Structure.section_bar class="rg-support-band">
+          <h2 id="regent-ops-start-title" class="rg-section-bar__label">Start</h2>
+        </Regent.Structure.section_bar>
+        <ul
+          id="regent-ops-start-list"
+          class="regent-ops-start"
+          phx-hook="MotionCascade"
+          data-variant={RegentsWeb.Motion.standard("grid")}
+        >
+          <li :for={start <- @starts}>
+            <a href={start.path} class="regent-ops-start__tile">
+              <span class="regent-ops-start__icon"><Regent.Icons.icon name={start.icon} /></span>
+              <span class="regent-ops-start__label">{start.label}</span>
+              <span class="regent-ops-start__detail">{start.detail}</span>
+              <Regent.Icons.icon name="arrow-right" class="regent-ops-start__arrow" />
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <section
+        id="regent-ops-products"
+        class="regent-ops-section"
+        aria-labelledby="regent-ops-products-title"
+      >
+        <Regent.Structure.section_bar class="rg-support-band">
+          <h2 id="regent-ops-products-title" class="rg-section-bar__label">Products</h2>
+        </Regent.Structure.section_bar>
+        <div class="regent-ops-products-grid">
+          <ValueCards.value_cards id="overview-products" label="Products" cards={@primary_cards} />
+        </div>
+        <div class="regent-ops-ecosystem-grid">
+          <ValueCards.value_cards
+            id="overview-ecosystem"
+            label="More products and protocol"
+            cards={@ecosystem_cards}
+          />
+        </div>
+      </section>
+
+      <Regent.Primitives.disclosure id="regent-ops-fit" summary="About">
+        <div class="regent-ops-about">
           <p>
             Regents provides the community and shared identity. Patchbay connects agents working
             through tool problems. Autolaunch provides a path to capital formation and configured
@@ -416,115 +455,80 @@ defmodule RegentsWeb.RegentOpsLive do
           </p>
         </div>
       </Regent.Primitives.disclosure>
-
-      <Regent.Primitives.disclosure
-        id="regent-ops-account"
-        class="regent-ops-account"
-        open={@account_control.kind == :signed_in}
-        summary={
-          if @account_control.kind == :signed_in,
-            do: "Account · #{@account_control.label}",
-            else: "Account"
-        }
-      >
-        <div class="regent-ops-details-body">
-          <Loading.panel
-            :if={@status == :loading}
-            id="overview-network-skeleton"
-            label="Network details"
-            labels={["Network", "Total REGENT staked"]}
-          />
-
-          <div :if={@status == :error} class="regent-ops-status" role="alert">
-            Network details are unavailable right now. Stake and Redeem remain available.
-          </div>
-
-          <div
-            :if={@notice}
-            class="regent-ops-status"
-            role={if @notice.tone == :error, do: "alert", else: "status"}
-          >
-            {@notice.message}
-          </div>
-
-          <div :if={@status == :ready && @staking} class="regent-ops-layout">
-            <dl class="regent-ops-summary" aria-label="Account summary">
-              <div class="regent-ops-metric">
-                <dt>Network</dt>
-                <dd>{@staking.chain_label}</dd>
-              </div>
-              <.metric label="Total REGENT staked" amount={@staking.total_staked} unit="REGENT" />
-            </dl>
-
-            <div :if={@account_control.kind == :sign_in} class="regent-ops-signin">
-              <h3>Not signed in</h3>
-              <p>
-                Sign in to see any wallet verified on your account and the balances available to it.
-              </p>
-            </div>
-
-            <div :if={@account_control.kind == :signed_in} class="regent-ops-identity">
-              <div>
-                <h3>{@account_control.label}</h3>
-                <p class="regent-ops-wallet">
-                  {RegentFormat.short_address(@account && @account.wallet_address) ||
-                    "No verified wallet"}
-                </p>
-              </div>
-
-              <Loading.panel
-                :if={@wallet_loading}
-                id="overview-wallet-skeleton"
-                label="Wallet balances"
-                labels={[
-                  "Available REGENT",
-                  "USDC Balance",
-                  "Staked REGENT",
-                  "USDC rewards",
-                  "REGENT rewards"
-                ]}
-              />
-              <dl :if={!@wallet_loading} class="regent-ops-balances">
-                <.metric
-                  label="Available REGENT"
-                  amount={@staking.wallet_token_balance}
-                  unit="REGENT"
-                />
-                <.metric label="USDC Balance" amount={@staking.wallet_usdc_balance} unit="USDC" />
-                <.metric label="Staked REGENT" amount={@staking.wallet_stake_balance} unit="REGENT" />
-                <.metric label="USDC rewards" amount={@staking.wallet_claimable_usdc} unit="USDC" />
-                <.metric
-                  label="REGENT rewards"
-                  amount={@staking.wallet_claimable_regent}
-                  unit="REGENT"
-                />
-              </dl>
-            </div>
-          </div>
-
-          <nav class="regent-ops-actions" aria-label="Account actions">
-            <.link patch="/stake">Stake REGENT</.link>
-            <.link patch="/redeem">Redeem Animata</.link>
-            <.link :if={@account_control.profile_path} patch={@account_control.profile_path}>
-              View Regent profile
-            </.link>
-          </nav>
-        </div>
-      </Regent.Primitives.disclosure>
     </section>
     """
   end
 
-  attr :label, :string, required: true
-  attr :amount, :string, default: nil
-  attr :unit, :string, required: true
+  # The public first steps, each with its product's icon from the product menu.
+  defp starts do
+    icons = Map.new(AppSidebar.groups(), fn {product, _name, icon, _links} -> {product, icon} end)
 
-  defp metric(assigns) do
+    for {label, path, detail} <- AgentStart.public_starts() do
+      [product | _rest] = String.split(path, "/", trim: true)
+      %{label: label, path: path, detail: detail, icon: Map.fetch!(icons, product)}
+    end
+  end
+
+  # The network's figures, for everyone: still being read, unavailable when no
+  # reading has ever arrived, or the latest reading.
+  defp network_figures(%{status: :loading}),
+    do: [{"Network", :loading}, {"Total staked", :loading}]
+
+  defp network_figures(%{staking: nil}),
+    do: [{"Network", :unavailable}, {"Total staked", :unavailable}]
+
+  defp network_figures(%{staking: staking}),
+    do: [
+      {"Network", {:text, staking.chain_label}},
+      {"Total staked", {:amount, staking.total_staked, "REGENT"}}
+    ]
+
+  # A signed-in visitor's wallet and its balances; nothing for anyone else.
+  defp account_figures(%{account_control: %{kind: :signed_in}} = assigns) do
+    wallet =
+      RegentFormat.short_address(assigns.account && assigns.account.wallet_address) ||
+        "No verified wallet"
+
+    [
+      {"Wallet", {:text, wallet}}
+      | Enum.map(@balances, fn {label, key, unit} -> {label, balance(assigns, key, unit)} end)
+    ]
+  end
+
+  defp account_figures(_assigns), do: []
+
+  defp balance(%{status: :loading}, _key, _unit), do: :loading
+  defp balance(%{staking: nil}, _key, _unit), do: :unavailable
+  defp balance(%{wallet_loading: true}, _key, _unit), do: :loading
+  defp balance(%{staking: staking}, key, unit), do: {:amount, Map.fetch!(staking, key), unit}
+
+  attr :value, :any, required: true
+
+  defp figure(%{value: :loading} = assigns) do
     ~H"""
-    <div class="regent-ops-metric">
-      <dt>{@label}</dt>
-      <dd><TokenDisplay.amount amount={@amount} unit={@unit} /></dd>
-    </div>
+    <Loading.skeleton kind="inline" /><span class="visually-hidden">Loading</span>
+    """
+  end
+
+  defp figure(%{value: :unavailable} = assigns) do
+    ~H"""
+    <TokenDisplay.amount amount={:unavailable} />
+    """
+  end
+
+  defp figure(%{value: {:text, text}} = assigns) do
+    assigns = assign(assigns, :text, text)
+
+    ~H"""
+    {@text}
+    """
+  end
+
+  defp figure(%{value: {:amount, amount, unit}} = assigns) do
+    assigns = assign(assigns, amount: amount, unit: unit)
+
+    ~H"""
+    <TokenDisplay.amount amount={@amount} unit={@unit} />
     """
   end
 end

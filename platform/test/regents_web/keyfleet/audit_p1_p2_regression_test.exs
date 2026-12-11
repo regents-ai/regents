@@ -29,22 +29,25 @@ defmodule RegentsWeb.Keyfleet.AuditP1P2RegressionTest do
       assert cli_text =~ "3.14 recommended"
     end
 
-    test "AgentStartLive renders verifiable setup finish line and leads with public /mcp/docs" do
-      html = render_component(&AgentStartLive.page/1, agent: "dots")
-      doc = Floki.parse_fragment!(html)
+    test "AgentStartLive renders verifiable setup steps and leads with public /mcp/docs" do
+      html =
+        render_component(&AgentStartLive.page/1,
+          agent: "dots",
+          paired: %RegentsWeb.Read{}
+        )
 
-      finish_text = doc |> Floki.find("#agent-start-finish-line") |> Floki.text()
-      assert finish_text =~ "Connector reachable"
-      assert finish_text =~ "Own agent identity verified"
-      assert finish_text =~ "Paired with explicit authorization"
-      assert finish_text =~ "First safe read"
-      assert finish_text =~ "Recurrence verified"
-      assert finish_text =~ "waiting for second check-in"
-      assert finish_text =~ "never generate a new agent identity automatically"
+      doc = Floki.parse_fragment!(html)
+      steps = Floki.find(doc, "#agent-start-steps")
+
+      assert steps |> Floki.find(".journey__title") |> Enum.map(&Floki.text/1) ==
+               ["Connector", "Identity", "Pairing", "First read", "Check-in"]
+
+      steps_text = Floki.text(steps)
+      assert steps_text =~ "never make a new agent key"
+      assert steps_text =~ "A second scheduled run confirms"
 
       connect_text = doc |> Floki.find("#connect-agent") |> Floki.text()
       assert connect_text =~ "https://regents.sh/mcp/docs"
-      assert connect_text =~ "Bearer auth"
     end
   end
 

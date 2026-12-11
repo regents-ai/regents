@@ -42,6 +42,8 @@ defmodule RegentsWeb do
       ClientAddress,
       Components.AgentReturnKit,
       Components.AgentReturnLoop,
+      # The top section the product shell's own pages share.
+      Components.AppHero,
       Components.Avatar,
       # The scroll journey's kit and the marketing pieces a product's journey draws.
       Components.Journey,

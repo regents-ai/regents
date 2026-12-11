@@ -1,185 +1,170 @@
 @layer regents-product {
-/* Overview stands on the Stake and Redeem grammar: one ground, rounded cards,
-   display headings and a mono voice for kickers. Spacing runs on 8px steps and
-   panels use a 24px inset. Nothing here is a global token. */
+/* The Overview (`RegentsWeb.RegentOpsLive`): the shared hero with the product map
+   and the staking figures, then the first steps, the product cards and About,
+   each section a band title over its own content. */
 
 .regent-ops-page {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--space-6);
   min-width: 0;
 }
 
-.regent-ops-heading,
-.regent-ops-details {
+.regent-ops-section {
+  display: grid;
+  gap: var(--space-3);
   min-width: 0;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
 }
 
-.regent-ops-page h1,
-.regent-ops-page h2,
-.regent-ops-page h3 {
+/* A notice about the figures keeps its line whether or not there is one, so
+   the sections below never move when it comes or goes. */
+.regent-ops-status {
+  min-block-size: calc(2 * 1.45em);
   margin: 0;
-  font-family: var(--font-family-title);
-  font-weight: 400;
-}
-
-.regent-ops-page p {
-  margin: 0;
-}
-
-.regent-ops-kicker,
-.regent-ops-metric dt {
   color: var(--color-fg-muted);
-  font-family: var(--font-family-ui);
-  font-size: 0.75rem;
-  font-weight: 500;
+  font-size: 0.8125rem;
+  line-height: 1.45;
 }
 
-/* Top orientation: on narrow screens, Start here sits immediately above the
-   optional relationship map; on desktop, intro and map sit side by side above Start here. */
-
-.regent-ops-top {
-  display: grid;
-  gap: 1.5rem;
-  min-width: 0;
-  grid-template-areas:
-    "intro"
-    "guide"
-    "map";
-}
-
-.regent-ops-heading {
-  grid-area: intro;
-  display: grid;
-  gap: 1.5rem;
-  padding: var(--rg-panel-padding);
-}
-
-.regent-ops-guide {
-  grid-area: guide;
-}
-
-.regent-ops-map-panel {
-  grid-area: map;
-  min-width: 0;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
-  padding: var(--rg-panel-padding);
-  display: grid;
-  align-content: center;
-}
-
-.regent-ops-intro {
-  display: grid;
-  gap: 1rem;
-  align-content: center;
-  min-width: 0;
-}
-
-.regent-ops-heading h1 {
-  max-width: 18ch;
-  font-size: clamp(2rem, 5vw, 3.75rem);
-  line-height: 1;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
+.regent-ops-status--error {
+  color: var(--color-error);
 }
 
 @media (min-width: 64rem) {
-  .regent-ops-top {
-    grid-template-columns: minmax(min(100%, 15rem), 5fr) minmax(0, 7fr);
-    grid-template-areas:
-      "intro map"
-      "guide guide";
-    column-gap: 1.5rem;
-  }
-
-  .regent-ops-heading h1 {
-    font-size: clamp(2.25rem, 3.6vw, 3.25rem);
+  .regent-ops-status {
+    min-block-size: 1.45em;
   }
 }
 
-.value-card__access {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.5rem;
-  margin: 0.5rem 0 0;
+/* Start: one card per first step, the whole card the link. */
+.regent-ops-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.regent-ops-start > li {
+  display: grid;
+  min-width: 0;
+}
+
+.regent-ops-start__tile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icon label arrow"
+    "icon detail arrow";
+  align-content: start;
+  gap: 0.25rem var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-fg);
+  text-decoration: none;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.regent-ops-start__tile > * {
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.regent-ops-start__icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  align-self: start;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-tint);
+  font-size: 1.125rem;
+}
+
+.regent-ops-start__label {
+  grid-area: label;
+  min-width: 0;
   font-family: var(--font-family-ui);
-  font-size: 0.75rem;
-  line-height: 1.4;
-  color: var(--value-card-muted, var(--color-fg-muted));
-}
-
-.value-card__access-badge {
-  color: var(--value-card-ink, var(--color-fg));
+  font-size: 1rem;
   font-weight: 500;
+  line-height: 1.3;
 }
 
-.value-card__access-badge::after {
-  content: " ·";
-  color: var(--value-card-faint, var(--color-fg-muted));
-  font-weight: 400;
-}
-
-.value-card__safe-action {
-  color: inherit;
-}
-
-.regent-ops-heading h1:focus {
-  outline: none;
-}
-
-.regent-ops-lede {
-  max-width: 56ch;
-  color: var(--color-fg-muted);
-  font-size: 1.05rem;
-  line-height: 1.5;
-}
-
-}
-
-@layer regents-product {
-.regent-ops-cta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.625rem;
-  margin-top: 0.25rem;
-}
-
-.regent-ops-cta a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.regent-ops-cta a svg {
-  width: 0.95rem;
-  height: 0.95rem;
-  flex: none;
-}
-
-.regent-ops-note {
-  margin: 0.25rem 0 0;
+.regent-ops-start__detail {
+  grid-area: detail;
+  min-width: 0;
   color: var(--color-fg-muted);
   font-size: 0.875rem;
   line-height: 1.45;
 }
 
-.regent-ops-note a {
-  color: var(--color-fg);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  transition: opacity var(--duration-fast) var(--ease-out);
+.regent-ops-start__arrow {
+  grid-area: arrow;
+  align-self: center;
+  color: var(--color-fg-muted);
 }
 
+@media (min-width: 36rem) {
+  .regent-ops-start {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .regent-ops-start__tile {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon arrow"
+      "label label"
+      "detail detail";
+  }
+
+  .regent-ops-start__icon {
+    margin-block-end: var(--space-1);
+  }
+
+  .regent-ops-start__arrow {
+    align-self: start;
+  }
+}
+
+@media (min-width: 72rem) {
+  .regent-ops-start {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Only a pointer that hovers marks the card it rests on; on a phone a tap would
+   leave the mark. Anything that moves waits for motion to be welcome. */
 @media (hover: hover) and (pointer: fine) {
-  .regent-ops-note a:hover {
-    opacity: 0.85;
+  .regent-ops-start__tile:hover {
+    border-color: var(--hairline-strong);
+    box-shadow: var(--shadow-md);
+  }
+
+  .regent-ops-start__tile:hover .regent-ops-start__arrow {
+    color: var(--color-fg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .regent-ops-start__tile:active > * {
+    transform: scale(var(--active-scale));
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .regent-ops-start__tile:hover {
+    transform: translateY(-2px);
+  }
+
+  .regent-ops-start__tile:hover .regent-ops-start__arrow {
+    transform: translateX(3px);
   }
 }
 
@@ -224,293 +209,42 @@
   }
 }
 
-.regent-ops-actions a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.5rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: inherit;
-  box-shadow: var(--shadow-sm);
-  font-family: var(--font-family-ui);
-  font-size: 0.85rem;
-  text-decoration: none;
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
-}
-
-/* Only a pointer that hovers marks the link it rests on; on a phone a tap would
-   leave the mark. */
-@media (hover: hover) and (pointer: fine) {
-  .regent-ops-actions a:hover {
-    background: var(--color-surface-hover);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .regent-ops-actions a:active {
-    transform: scale(var(--active-scale));
-  }
-}
-
-/* Orientation strip: clear plain-English starting points for first-time visitors. */
-
-.regent-ops-guide {
-  display: grid;
-  gap: 1rem;
-  padding: var(--rg-panel-padding);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
-  min-width: 0;
-}
-
-.regent-ops-guide__head {
-  display: grid;
-  gap: 0.35rem;
-}
-
-.regent-ops-guide__head h2 {
-  font-size: 1.25rem;
-  letter-spacing: -0.02em;
-}
-
-.regent-ops-guide__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  border-top: 1px solid var(--hairline);
-}
-
-@media (min-width: 36rem) {
-  .regent-ops-guide__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 var(--space-3);
-  }
-}
-
-@media (min-width: 64rem) {
-  .regent-ops-guide__grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0;
-  }
-
-  .regent-ops-guide__item + .regent-ops-guide__item {
-    border-top: 0;
-    border-left: 1px solid var(--hairline);
-  }
-}
-
-.regent-ops-guide__item {
-  display: grid;
-  align-content: start;
-  gap: 0.35rem;
-  padding: var(--space-2) var(--space-2);
-  border-top: 1px solid var(--hairline);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-fg);
-  text-decoration: none;
-  transition: background-color var(--duration-fast) var(--ease-out);
-}
-
-.regent-ops-guide__item:first-child {
-  border-top: 0;
-}
-
-@media (min-width: 36rem) and (max-width: 63.99rem) {
-  .regent-ops-guide__item:nth-child(2) {
-    border-top: 0;
-  }
-}
-
-@media (min-width: 64rem) {
-  .regent-ops-guide__item {
-    border-top: 0;
-    padding: var(--space-2) var(--space-3);
-  }
-
-  .regent-ops-guide__item:first-child {
-    padding-inline-start: 0;
-  }
-
-  .regent-ops-guide__item:last-child {
-    padding-inline-end: 0;
-  }
-}
-
-.regent-ops-guide__label {
-  color: var(--color-fg-muted);
-  font-family: var(--font-family-ui);
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-
-.regent-ops-guide__item strong {
-  font-family: var(--font-family-ui);
-  font-size: 1rem;
-  font-weight: 500;
-  line-height: 1.3;
-}
-
-.regent-ops-guide__item > span:last-child {
-  color: var(--color-fg-muted);
-  font-size: 0.875rem;
-  line-height: 1.45;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .regent-ops-guide__item:hover {
-    background: var(--color-surface-hover);
-  }
-}
-
-.regent-ops-guide__item:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-/* Disclosures */
-
-.regent-ops-details summary {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  align-items: center;
-  padding: 1rem 1.5rem;
-  cursor: pointer;
-  list-style: none;
-}
-
-.regent-ops-details summary::-webkit-details-marker {
-  display: none;
-}
-
-.regent-ops-details summary > span:first-child {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.regent-ops-details-body {
-  display: grid;
-  gap: 1rem;
-  padding: 0 1.5rem 1.5rem;
-}
-
-.regent-ops-fit .regent-ops-details-body p {
-  max-width: 64ch;
-  line-height: 1.55;
-}
-
-.regent-ops-summary-label {
-  font-size: 1.05rem;
-}
-
-/* Account */
-
-.regent-ops-layout {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: 1.5rem;
-  min-width: 0;
-}
-
-.regent-ops-summary,
-.regent-ops-balances {
-  display: grid;
-  gap: 0;
-  margin: 0;
-}
-
-.regent-ops-summary {
-  align-self: start;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.regent-ops-signin,
-.regent-ops-identity {
-  display: grid;
-  gap: 1rem;
-  align-content: start;
-}
-
-.regent-ops-signin h3,
-.regent-ops-identity h3 {
-  font-size: 1.4rem;
-}
-
-.regent-ops-wallet {
-  min-width: 0;
-  color: var(--color-fg-muted);
-  font-family: var(--font-family-ui);
-  overflow-wrap: anywhere;
-}
-
-.regent-ops-metric {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-block: 0.625rem;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.regent-ops-metric:last-child {
-  border-bottom: 0;
-}
-
-/* A production-sized figure wraps inside its row instead of pushing the card
-   wider than the column it sits in. */
-.regent-ops-metric dt,
-.regent-ops-metric dd {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.regent-ops-metric dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.regent-ops-actions {
+.value-card__access {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  margin: 0.5rem 0 0;
+  font-family: var(--font-family-ui);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--value-card-muted, var(--color-fg-muted));
 }
 
-.regent-ops-status {
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
+.value-card__access-badge {
+  color: var(--value-card-ink, var(--color-fg));
+  font-weight: 500;
 }
 
-.regent-ops-status[role="alert"] {
-  border-color: color-mix(in oklab, var(--color-error) 30%, transparent);
-  background: var(--color-error-tint);
+.value-card__access-badge::after {
+  content: " ·";
+  color: var(--value-card-faint, var(--color-fg-muted));
+  font-weight: 400;
 }
 
-@media (max-width: 48rem) {
-  .regent-ops-heading,
-  .regent-ops-details summary {
-    padding: 1rem;
-  }
-
-  .regent-ops-details-body {
-    padding: 0 1rem 1rem;
-  }
-
-  .regent-ops-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.value-card__safe-action {
+  color: inherit;
 }
 
+/* About */
+.regent-ops-about {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.regent-ops-about p {
+  max-inline-size: 64ch;
+  margin: 0;
+  line-height: 1.55;
+}
 }

@@ -9,11 +9,11 @@
    The scene has a wide and a narrow composition of fixed proportions, and the
    stage takes the one it fits.
 
-   The tunnel starts in the panel's own colour, so the stage has no edge: the
-   panel simply runs on into the tunnel. */
+   The tunnel starts in the page's own ground colour, so the stage has no edge:
+   the page simply runs on into the tunnel. */
 
 .lab-blocks {
-  --lab-blocks-near: var(--color-surface);
+  --lab-blocks-near: var(--color-bg);
   --lab-blocks-far: light-dark(var(--rg-lab-far-light), var(--rg-lab-far-dark));
   --lab-blocks-seam: light-dark(var(--rg-lab-seam-light), var(--rg-lab-seam-dark));
   --lab-blocks-crown-top: light-dark(var(--rg-lab-crown-top-light), var(--ash-action-light));

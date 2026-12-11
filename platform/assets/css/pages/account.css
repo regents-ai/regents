@@ -9,7 +9,8 @@
   max-width: 64rem;
 }
 
-.account-page h1 { font-size: var(--type-title-size); line-height: var(--type-title-line); }
+/* The shared top section sizes its own title. */
+.account-page h1:where(:not(.app-hero__title)) { font-size: var(--type-title-size); line-height: var(--type-title-line); }
 
 .account-panel {
   min-width: 0;
@@ -360,13 +361,49 @@
   color: var(--color-error);
 }
 
-/* Unified cross-product account overview */
-.account-activity-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
+/* The Account page's figures sit in the shared top section's tiles. A tile
+   whose name leads to its page takes the press as a whole. */
+.account-figure--link {
+  position: relative;
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
 
+.account-figure__link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.account-figure__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+}
+
+.account-figure__link:focus-visible {
+  outline: none;
+}
+
+.account-figure__link:focus-visible::after {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .account-figure--link:hover {
+    border-color: var(--hairline-strong);
+  }
+}
+
+/* The Account page's three figures share the whole row in equal columns. On a
+   phone the shared top section makes them one card of rows instead. */
+@media (width > 30rem) {
+  #account-figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Unified cross-product account overview */
 .account-overview {
   display: grid;
   gap: var(--space-3);
@@ -380,47 +417,6 @@
   gap: var(--space-2);
 }
 
-.account-overview__strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.account-overview__strip > div {
-  display: grid;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.account-overview__strip dt {
-  color: var(--color-fg-muted);
-  font-size: var(--type-label-size);
-  line-height: var(--type-label-line);
-}
-
-.account-overview__strip dd {
-  margin: 0;
-  font-family: var(--font-family-mono);
-  font-size: 1.125rem;
-}
-
-.account-overview__strip dd a {
-  color: var(--color-fg);
-  text-decoration: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .account-overview__strip dd a:hover {
-    text-decoration: underline;
-  }
-}
-
 .account-overview__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
@@ -428,6 +424,8 @@
   align-items: stretch;
 }
 
+/* Each product's card takes its tone from `data-card-tone`
+   (`assets/css/components/telemetry_cards.css`). */
 .account-product-card {
   display: flex;
   flex-direction: column;
@@ -440,21 +438,12 @@
   box-shadow: var(--shadow-sm);
 }
 
-.account-panel .account-product-card {
-  padding: var(--space-3) 0 0;
-  border: 0;
-  border-top: 1px solid var(--hairline);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
 .account-product-card__head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
+  min-width: 0;
 }
 
 .account-product-card__head h3 {
@@ -462,6 +451,13 @@
   font-family: var(--font-family-title);
   font-size: var(--type-headline-size);
   line-height: var(--type-headline-line);
+}
+
+.account-product-card__headline {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  min-width: 0;
 }
 
 .account-pill {

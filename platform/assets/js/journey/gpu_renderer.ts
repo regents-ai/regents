@@ -14,8 +14,9 @@ import {cloakJourneyWgsl} from "../cloak/journey/shader"
 import {keyfleetJourneyWgsl} from "../keyfleet/journey/shader"
 import {patchbayJourneyWgsl} from "../patchbay/journey/shader"
 import {siwaJourneyWgsl} from "../siwa/journey/shader"
+import {startJourneyWgsl} from "../start/journey/shader"
 
-export type JourneyGpuScene = "patchbay" | "autolaunch" | "keyfleet" | "cloak" | "siwa"
+export type JourneyGpuScene = "patchbay" | "autolaunch" | "keyfleet" | "cloak" | "siwa" | "start"
 
 export type JourneyGpuPalette = {
   ground: [number, number, number, number]
@@ -38,6 +39,7 @@ const SHADERS: Record<JourneyGpuScene, {source: string; name: string}> = {
   keyfleet: {source: keyfleetJourneyWgsl, name: "keyfleet_journey.wgsl"},
   cloak: {source: cloakJourneyWgsl, name: "cloak_journey.wgsl"},
   siwa: {source: siwaJourneyWgsl, name: "siwa_journey.wgsl"},
+  start: {source: startJourneyWgsl, name: "start_journey.wgsl"},
 }
 
 const EASE = 0.24

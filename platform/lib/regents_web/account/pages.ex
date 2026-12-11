@@ -7,6 +7,8 @@ defmodule RegentsWeb.Account.Pages do
   sign-in verified, so nothing the browser sends can widen it. Agent changes from
   other tabs and sites reach the account menu's agents and the pairing window on
   every page, the Agents page's list while it is open, and the pairing link's page.
+  The Account page's overview is read again when an agent changes or a points
+  award or correction lands, while that page is open.
   """
 
   import Phoenix.Component, only: [assign: 2]
@@ -38,9 +40,11 @@ defmodule RegentsWeb.Account.Pages do
       account_robinhood_bids: %Read{},
       keyfleet_activation: %Read{},
       verified_connections: %Read{},
+      agent_count: %Read{},
       verified_connections_notice: nil,
       connection_outcome: nil,
-      wallets_limit: 24
+      wallets_limit: 24,
+      account_points_topic: nil
     )
     |> follow_agents()
     |> follow_linked_identities()
@@ -48,11 +52,13 @@ defmodule RegentsWeb.Account.Pages do
 
   def route(socket, route_spec) do
     socket
+    |> let_go_of_points(route_spec)
     |> refresh_ens(route_spec)
     |> load_account_overview(route_spec)
     |> load_robinhood_bids(route_spec)
     |> load_keyfleet_activation(route_spec)
     |> load_verified_connections(route_spec)
+    |> load_agent_count(route_spec)
   end
 
   # Agents pair, check in and change from other tabs and other Regent sites. The
@@ -78,6 +84,37 @@ defmodule RegentsWeb.Account.Pages do
 
     socket
   end
+
+  @doc """
+  While the Account page is open, the account's awards and corrections from any
+  site move its Points figure. The Points page follows the same topic, and letting
+  go of a topic drops every follow of it, so the Account page lets go in `route/2`,
+  before the Points page follows, and follows here, called once
+  `RegentsWeb.Account.Points.route/2` has let go.
+  """
+  def follow_points(%{assigns: %{account_points_topic: nil}} = socket, %{route_id: :account}) do
+    with true <- connected?(socket),
+         %{id: id} <- Identity.current_account(socket.assigns.access_context) do
+      topic = "points:#{id}"
+      Phoenix.PubSub.subscribe(Regents.PubSub, topic)
+      assign(socket, account_points_topic: topic)
+    else
+      _not_followed -> socket
+    end
+  end
+
+  def follow_points(socket, _route_spec), do: socket
+
+  defp let_go_of_points(%{assigns: %{account_points_topic: topic}} = socket, %{route_id: route})
+       when is_binary(topic) and route != :account do
+    Phoenix.PubSub.unsubscribe(Regents.PubSub, topic)
+    assign(socket, account_points_topic: nil)
+  end
+
+  defp let_go_of_points(socket, _route_spec), do: socket
+
+  @doc "An award or correction landed for the account while the Account page is open."
+  def points_changed(socket), do: load_account_overview(socket, socket.assigns.route_spec)
 
   def handle_event(
         "request_verified_connection",
@@ -130,7 +167,8 @@ defmodule RegentsWeb.Account.Pages do
   @doc """
   An agent paired, checked in or was unpaired, here or on another Regent site.
   The account menu's agents and the pairing window are on every page; the Agents
-  page also lists the agents, and the pairing link's page holds a pairing box.
+  page also lists the agents, the pairing link's page holds a pairing box, and
+  /start and the Agents page count them.
   """
   def agents_changed(socket) do
     send_update(MenuAgents, id: "shell-agents", agents_changed: true)
@@ -145,6 +183,7 @@ defmodule RegentsWeb.Account.Pages do
     socket
     |> load_account_overview(socket.assigns.route_spec)
     |> load_keyfleet_activation(socket.assigns.route_spec)
+    |> load_agent_count(socket.assigns.route_spec)
   end
 
   @doc "A verified social identity was linked, refreshed, or removed for this account."
@@ -229,6 +268,27 @@ defmodule RegentsWeb.Account.Pages do
 
   defp load_keyfleet_activation(socket, _route_spec),
     do: Read.clear(socket, :keyfleet_activation)
+
+  # /start and the Agents page count the person's paired agents, read again
+  # whenever one changes.
+  defp load_agent_count(socket, %{route_id: route})
+       when route in [:agent_start, :account_agents] do
+    case Identity.current_account(socket.assigns.access_context) do
+      %{privy_user_id: id} when is_binary(id) ->
+        Read.now(socket, :agent_count, id, fn -> count_agents(id) end)
+
+      _signed_out ->
+        Read.clear(socket, :agent_count)
+    end
+  end
+
+  defp load_agent_count(socket, _route_spec), do: Read.clear(socket, :agent_count)
+
+  defp count_agents(privy_user_id) do
+    with {:ok, agents} <-
+           RegentAgents.list_my_agents(actor: %RegentAgents.Person{privy_user_id: privy_user_id}),
+         do: {:ok, length(agents)}
+  end
 
   defp load_verified_connections(socket, %{route_id: :connections}),
     do: read_verified_connections(socket)

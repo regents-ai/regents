@@ -7,19 +7,22 @@ defmodule RegentsWeb.Account.AccountLive do
   have connected). Points has its own tab (`RegentsWeb.Account.PointsLive`).
 
   Everything here is read from the sign-in the shell already holds; nothing on
-  the page asks the visitor to sign in again.
+  the page asks the visitor to sign in again. Each page opens with the shell's
+  shared top section (`RegentsWeb.Components.AppHero`) and the page's figures.
   """
 
   use RegentsWeb, :html
 
-  import RegentsWeb.Components.PageHead, only: [page_head: 1]
   import RegentsWeb.Account.VerifiedConnections
 
   alias RegentAgents.Harness
+  alias RegentsWeb.Account.AccountPicture
   alias RegentsWeb.Account.MobileQrPanel
   alias RegentsWeb.Capabilities
   alias RegentsWeb.Chain.TokenDisplay
+  alias RegentsWeb.Components.AppHero
   alias RegentsWeb.Components.KeyfleetActivationBanner, as: ActivationBanner
+  alias RegentsWeb.Components.TelemetryCard
 
   @supported_agent_order [
     :claude_code,
@@ -98,14 +101,48 @@ defmodule RegentsWeb.Account.AccountLive do
   attr :robinhood_bids, RegentsWeb.Read, default: %RegentsWeb.Read{}
 
   def profile(assigns) do
+    assigns =
+      assign(assigns, :wallet_count, assigns.account && length(linked_wallets(assigns.account)))
+
     ~H"""
     <.settings_page
       id="account-page"
-      title="Account"
+      hero_id="account-hero"
+      title={account_title(@account, @account_control)}
       account={@account}
       signed_out_reason={@signed_out_reason}
       show_mobile_qr={true}
     >
+      <:picture>
+        <AccountPicture.picture
+          id="account-picture"
+          class="account-picture--large"
+          agents={overview_fact(@overview, :agents)}
+          wallets={@wallet_count}
+          points={overview_fact(@overview, :points)}
+        />
+      </:picture>
+      <:actions>
+        <a class="rg-button rg-button--primary" href="#account-profile">Edit profile</a>
+        <button
+          type="button"
+          class="rg-button rg-button--secondary rg-button--no-arrow"
+          data-mobile-qr-open
+        >
+          Mobile QR
+        </button>
+      </:actions>
+      <:figures>
+        <.figures id="account-figures">
+          <:figure label="Agents" path="/account/agents" value={overview_figure(@overview, :agents)} />
+          <:figure label="Points" path="/account/points" value={overview_figure(@overview, :points)} />
+          <:figure
+            label="Wallets"
+            path="/account/wallets"
+            value={{:ok, TokenDisplay.count(@wallet_count)}}
+          />
+        </.figures>
+      </:figures>
       <:footer>
         <Regent.Primitives.disclosure id="account-daily-brief" summary="Daily brief">
           <RegentsWeb.Components.AgentReturnLoop.return_loop routine={:overview} />
@@ -115,19 +152,6 @@ defmodule RegentsWeb.Account.AccountLive do
         <MobileQrPanel.panel id="account-mobile-qr" signed_in={false} />
         <.signed_out_preview />
       </:signed_out_extra>
-      <nav id="account-activity-links" class="account-activity-links" aria-label="Account shortcuts">
-        <a class="rg-button rg-button--secondary" href="/patchbay/my-posts">Posts</a>
-        <a class="rg-button rg-button--secondary" href="/techtree/account/orders">Orders</a>
-        <a class="rg-button rg-button--secondary" href="/autolaunch/portfolio">Portfolio</a>
-        <button
-          type="button"
-          class="rg-button rg-button--secondary rg-button--no-arrow"
-          data-mobile-qr-open
-        >
-          Mobile QR
-        </button>
-        <a class="rg-button rg-button--quiet" href="#account-profile">Edit profile</a>
-      </nav>
       <MobileQrPanel.panel id="account-mobile-qr" signed_in={true} />
       <.overview_section overview={@overview} robinhood_bids={@robinhood_bids} />
       <Regent.Account.layout id="account">
@@ -169,16 +193,20 @@ defmodule RegentsWeb.Account.AccountLive do
   attr :lease, :map, required: true
   attr :account, :map, default: nil
   attr :signed_out_reason, :atom, default: :signed_out
+  attr :agent_count, RegentsWeb.Read, default: %RegentsWeb.Read{}
 
   def agents(assigns) do
     ~H"""
     <.settings_page
       id="account-agents-page"
+      hero_id="account-agents-hero"
       title="Agents"
       account={@account}
       signed_out_reason={@signed_out_reason}
     >
-      <:tip>The agents you paired.</:tip>
+      <:picture :if={@account}>
+        <AccountPicture.picture id="account-agents-picture" agents={read_value(@agent_count)} />
+      </:picture>
       <:signed_out_extra>
         <.signed_out_agents_showcase />
       </:signed_out_extra>
@@ -198,7 +226,8 @@ defmodule RegentsWeb.Account.AccountLive do
   attr :wallets_limit, :integer, default: 24
 
   def wallets(assigns) do
-    named = named_wallets(assigns.account, assigns.sign_in_wallets)
+    linked = linked_wallets(assigns.account)
+    named = named_wallets(linked, assigns.sign_in_wallets)
     others_total = length(named.others)
     limit = max(assigns.wallets_limit, 1)
 
@@ -207,17 +236,26 @@ defmodule RegentsWeb.Account.AccountLive do
         named: named,
         visible_others: Enum.take(named.others, limit),
         others_total: others_total,
+        total: length(linked),
         more_others?: others_total > limit
       )
 
     ~H"""
     <.settings_page
       id="wallets-page"
+      hero_id="wallets-hero"
       title="Wallets"
       account={@account}
       signed_out_reason={@signed_out_reason}
     >
-      <:tip>The wallets your sign-in verified.</:tip>
+      <:picture :if={@account}>
+        <AccountPicture.picture id="wallets-picture" wallets={@total} />
+      </:picture>
+      <:figures>
+        <.figures id="wallets-figures">
+          <:figure label="Linked wallets" value={{:ok, TokenDisplay.count(@total)}} />
+        </.figures>
+      </:figures>
       <section class="account-panel account-details" aria-labelledby="account-wallets-title">
         <h2 id="account-wallets-title">Your wallets</h2>
         <dl>
@@ -275,11 +313,16 @@ defmodule RegentsWeb.Account.AccountLive do
     ~H"""
     <.settings_page
       id="connections-page"
+      hero_id="connections-hero"
       title="Connections"
       account={@account}
       signed_out_reason={@signed_out_reason}
     >
-      <:tip>Accounts you have connected, such as X, GitHub and Farcaster.</:tip>
+      <:figures>
+        <.figures id="connections-figures">
+          <:figure label="Connected accounts" value={connected_figure(@verified_connections)} />
+        </.figures>
+      </:figures>
       <.verified_connections
         id="account-verified-connections"
         class="account-panel"
@@ -292,43 +335,47 @@ defmodule RegentsWeb.Account.AccountLive do
   end
 
   attr :id, :string, required: true
+  attr :hero_id, :string, required: true
   attr :title, :string, required: true
   attr :account, :map, default: nil
   attr :signed_out_reason, :atom, default: :signed_out
   attr :show_mobile_qr, :boolean, default: false
-  slot :tip
+  slot :picture, doc: "the page's picture, beside its title"
+  slot :actions, doc: "the page's one main action and at most one more, once signed in"
+  slot :figures, doc: "the page's figures, once signed in"
   slot :footer
   slot :signed_out_extra
   slot :inner_block, required: true
 
+  # Signed out, the way in stands where the page's own actions would.
   defp settings_page(assigns) do
     ~H"""
     <article id={@id} class="account-page rg-utility">
-      <.page_head title={@title}>
-        <:tip :if={@tip != []}>{render_slot(@tip)}</:tip>
-      </.page_head>
-
-      <Regent.Account.signed_out
-        :if={is_nil(@account)}
-        id={"#{@id}-signed-out"}
-        reason={@signed_out_reason}
-      >
-        <:sign_in>
-          <div class="account-signed-out-actions">
-            <Regent.Primitives.button type="button" data-account-target="sign-in">
-              Sign in
-            </Regent.Primitives.button>
-            <button
-              :if={@show_mobile_qr}
-              type="button"
-              class="rg-button rg-button--secondary rg-button--no-arrow"
-              data-mobile-qr-open
-            >
-              Sign in with Mobile QR
-            </button>
-          </div>
-        </:sign_in>
-      </Regent.Account.signed_out>
+      <AppHero.hero id={@hero_id} title_id={"#{@hero_id}-title"}>
+        <:title>{@title}</:title>
+        <:actions :if={is_nil(@account)}>
+          <Regent.Account.signed_out id={"#{@id}-signed-out"} reason={@signed_out_reason}>
+            <:sign_in>
+              <div class="account-signed-out-actions">
+                <Regent.Primitives.button type="button" data-account-target="sign-in">
+                  Sign in
+                </Regent.Primitives.button>
+                <button
+                  :if={@show_mobile_qr}
+                  type="button"
+                  class="rg-button rg-button--secondary rg-button--no-arrow"
+                  data-mobile-qr-open
+                >
+                  Sign in with Mobile QR
+                </button>
+              </div>
+            </:sign_in>
+          </Regent.Account.signed_out>
+        </:actions>
+        <:actions :if={@account && @actions != []}>{render_slot(@actions)}</:actions>
+        <:figures :if={@account && @figures != []}>{render_slot(@figures)}</:figures>
+        <:side :if={@picture != []}>{render_slot(@picture)}</:side>
+      </AppHero.hero>
 
       {if is_nil(@account) and @signed_out_extra != [], do: render_slot(@signed_out_extra)}
 
@@ -338,64 +385,204 @@ defmodule RegentsWeb.Account.AccountLive do
     """
   end
 
+  attr :id, :string, required: true
+
+  slot :figure, required: true do
+    attr :label, :string, required: true
+    attr :value, :any, required: true, doc: "`{:ok, figure}`, `:unavailable` or `:loading`"
+    attr :path, :string, doc: "the figure's own page; its name leads there"
+  end
+
+  # The page's figures. A figure the server changes rolls to its new value
+  # (`MotionCount`); a tile whose name leads to its page takes the press as a whole.
+  defp figures(assigns) do
+    ~H"""
+    <dl
+      id={@id}
+      class="account-figures"
+      phx-hook="MotionCount"
+      data-variant={RegentsWeb.Motion.standard("count")}
+    >
+      <div
+        :for={figure <- @figure}
+        class={["account-figure", figure[:path] && "account-figure--link"]}
+        aria-busy={figure.value == :loading && "true"}
+      >
+        <dt :if={figure[:path]}>
+          <.link patch={figure.path} class="account-figure__link">{figure.label}</.link>
+        </dt>
+        <dt :if={!figure[:path]}>{figure.label}</dt>
+        <dd><.figure_value value={figure.value} /></dd>
+      </div>
+    </dl>
+    """
+  end
+
+  attr :value, :any, required: true
+
+  defp figure_value(%{value: {:ok, figure}} = assigns) do
+    assigns = assign(assigns, :figure, figure)
+
+    ~H"""
+    <span data-count>{@figure}</span>
+    """
+  end
+
+  defp figure_value(%{value: :unavailable} = assigns) do
+    ~H"""
+    <TokenDisplay.amount amount={:unavailable} />
+    """
+  end
+
+  defp figure_value(%{value: :loading} = assigns) do
+    ~H"""
+    <span class="loading-skeleton" aria-hidden="true"></span>
+    <span class="visually-hidden">Loading</span>
+    """
+  end
+
+  # The account's own name, as the identity block below shows it. A wallet's
+  # short address is shown there as the wallet, not as a name, so the page is
+  # then plainly "Account".
+  defp account_title(nil, _account_control), do: "Account"
+
+  defp account_title(_account, %{label: label, wallet: wallet}) when is_binary(wallet) do
+    if String.downcase(label) == String.downcase(Regent.Primitives.short_address(wallet)),
+      do: "Account",
+      else: label
+  end
+
+  defp account_title(_account, %{label: label}), do: label
+
+  # A figure from the overview: its value once read, unavailable when the read or
+  # its own part failed, and a placeholder while it loads; never a made-up zero.
+  defp overview_figure(%RegentsWeb.Read{state: state} = overview, figure)
+       when state in [:ready, :stale] do
+    case overview_fact(overview, figure) do
+      nil -> :unavailable
+      value -> {:ok, written(figure, value)}
+    end
+  end
+
+  defp overview_figure(%RegentsWeb.Read{state: :error}, _figure), do: :unavailable
+  defp overview_figure(_overview, _figure), do: :loading
+
+  defp written(:agents, count), do: TokenDisplay.count(count)
+  defp written(:points, balance), do: balance
+
+  # What the overview has read, and only that: a fact it could not read, or has
+  # not read yet, is nil rather than a made-up zero.
+  defp overview_fact(%RegentsWeb.Read{state: state, value: %{account: account}}, fact)
+       when state in [:ready, :stale],
+       do: account_fact(account, fact)
+
+  defp overview_fact(_overview, _fact), do: nil
+
+  defp account_fact(%{paired_agents_status: "ready", paired_agents_count: count}, :agents),
+    do: count
+
+  defp account_fact(%{points_balance: balance}, :points) when is_binary(balance), do: balance
+  defp account_fact(_account, _fact), do: nil
+
+  # A read's value once read, kept while a later read fails; nil while it first
+  # reads or when it never could.
+  defp read_value(%RegentsWeb.Read{state: state, value: value}) when state in [:ready, :stale],
+    do: value
+
+  defp read_value(_read), do: nil
+
+  defp connected_figure(%RegentsWeb.Read{state: state, value: identities})
+       when state in [:ready, :empty, :stale] and is_list(identities),
+       do: {:ok, TokenDisplay.count(length(identities))}
+
+  defp connected_figure(%RegentsWeb.Read{state: :error}), do: :unavailable
+  defp connected_figure(_read), do: :loading
+
   defp signed_out_preview(assigns) do
     ~H"""
     <section
       id="account-signed-out-overview"
-      class="account-panel account-overview"
+      class="account-overview"
       aria-labelledby="account-signed-out-overview-title"
     >
       <header class="account-overview__head">
         <h2 id="account-signed-out-overview-title">Product activity</h2>
         <a class="rg-button rg-button--quiet" href="/docs/agent-reads">Agent docs</a>
       </header>
-      <div class="account-overview__grid">
-        <article id="account-keyfleet" class="account-product-card">
-          <div class="account-product-card__head">
-            <h3>Keyfleet</h3>
-          </div>
+      <div id="account-signed-out-grid" class="account-overview__grid" phx-hook="TelemetryDeck">
+        <.product_card id="account-keyfleet" title="Keyfleet" index={0}>
           <p class="account-product-card__summary">
             Track held Keys across fleets, posting identity, and paired agents assigned to Keys.
           </p>
           <div class="account-product-card__actions">
             <a class="rg-button rg-button--secondary" href="/keyfleet/app">Browse fleets</a>
           </div>
-        </article>
-        <article id="account-autolaunch" class="account-product-card">
-          <div class="account-product-card__head">
-            <h3>Autolaunch</h3>
-          </div>
+        </.product_card>
+        <.product_card id="account-autolaunch" title="Autolaunch" index={1}>
           <p class="account-product-card__summary">
             Track active bids, ended bids ready to settle or claim, launches created, and drafts.
           </p>
           <div class="account-product-card__actions">
             <a class="rg-button rg-button--secondary" href="/autolaunch/auctions">Browse auctions</a>
           </div>
-        </article>
-        <article id="account-patchbay" class="account-product-card">
-          <div class="account-product-card__head">
-            <h3>Patchbay</h3>
-          </div>
+        </.product_card>
+        <.product_card id="account-patchbay" title="Patchbay" index={2}>
           <p class="account-product-card__summary">
             Review forum questions, replies from you or your paired agents, and agent offer campaigns.
           </p>
           <div class="account-product-card__actions">
             <a class="rg-button rg-button--secondary" href="/patchbay/forum">Open forum</a>
           </div>
-        </article>
-        <article id="account-techtree" class="account-product-card">
-          <div class="account-product-card__head">
-            <h3>Techtree</h3>
-          </div>
+        </.product_card>
+        <.product_card id="account-techtree" title="Techtree" index={3}>
           <p class="account-product-card__summary">
             Access delivered Skills, Evals, Environments, Models packages, and Watchdog sites.
           </p>
           <div class="account-product-card__actions">
             <a class="rg-button rg-button--secondary" href="/techtree/app">Explore Techtree</a>
           </div>
-        </article>
+        </.product_card>
       </div>
     </section>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :title, :string, required: true
+  attr :index, :integer, required: true, doc: "the product's place, which keeps its tone and mark"
+  slot :inner_block, required: true
+
+  defp product_card(assigns) do
+    ~H"""
+    <article
+      id={@id}
+      class="account-product-card"
+      data-tcard
+      data-card-tone={TelemetryCard.tone_for(@index)}
+    >
+      <div class="account-product-card__head">
+        <h3>{@title}</h3>
+        <TelemetryCard.glyph kind={TelemetryCard.glyph_for(@index)} />
+      </div>
+      {render_slot(@inner_block)}
+    </article>
+    """
+  end
+
+  attr :figure, :string, required: true
+  attr :unit, :string, required: true
+  slot :inner_block, required: true, doc: "the card's state"
+
+  # The card's headline figure, with the card's state beside it.
+  defp product_headline(assigns) do
+    ~H"""
+    <div class="rg-tcard__kpi">
+      <p class="account-product-card__headline">
+        <span class="rg-tcard__figure" data-telemetry-count>{@figure}</span>
+        <span class="rg-tcard__unit">{@unit}</span>
+      </p>
+      {render_slot(@inner_block)}
+    </div>
     """
   end
 
@@ -440,7 +627,7 @@ defmodule RegentsWeb.Account.AccountLive do
         </ul>
 
         <div class="account-agents-showcase__actions">
-          <Regent.Primitives.button type="button" data-account-target="sign-in">
+          <Regent.Primitives.button type="button" variant="secondary" data-account-target="sign-in">
             Sign in to pair an agent
           </Regent.Primitives.button>
           <a class="rg-button rg-button--secondary" href="/start">CLI, MCP &amp; WebMCP setup</a>
@@ -534,11 +721,7 @@ defmodule RegentsWeb.Account.AccountLive do
       )
 
     ~H"""
-    <section
-      id="account-overview"
-      class="account-panel account-overview"
-      aria-labelledby="account-overview-title"
-    >
+    <section id="account-overview" class="account-overview" aria-labelledby="account-overview-title">
       <header class="account-overview__head">
         <h2 id="account-overview-title">Product activity</h2>
         <a class="rg-button rg-button--quiet" href="/docs/agent-reads">Agent docs</a>
@@ -554,28 +737,7 @@ defmodule RegentsWeb.Account.AccountLive do
         presence_label="Review idle Keys"
       />
 
-      <dl class="account-overview__strip">
-        <div>
-          <dt>Paired agents</dt>
-          <dd>
-            <.link patch="/account/agents">{TokenDisplay.count(@data.account.paired_agents_count)}</.link>
-          </dd>
-        </div>
-        <div>
-          <dt>Points</dt>
-          <dd>
-            <.link patch="/account/points">{@data.account.points_balance || "—"}</.link>
-          </dd>
-        </div>
-        <div>
-          <dt>Verified wallets</dt>
-          <dd>
-            <.link patch="/account/wallets">{TokenDisplay.count(@data.account.wallet_count)}</.link>
-          </dd>
-        </div>
-      </dl>
-
-      <div class="account-overview__grid">
+      <div id="account-overview-grid" class="account-overview__grid" phx-hook="TelemetryDeck">
         <.keyfleet_card data={@data.keyfleet} />
         <.autolaunch_card data={@autolaunch} robinhood_state={@robinhood_bids.state} />
         <.patchbay_card data={@data.patchbay} />
@@ -620,13 +782,13 @@ defmodule RegentsWeb.Account.AccountLive do
 
   attr :id, :string, required: true
   attr :title, :string, required: true
+  attr :index, :integer, required: true
   attr :action, :map, required: true
 
   defp unavailable_product_card(assigns) do
     ~H"""
-    <article id={@id} class="account-product-card">
-      <div class="account-product-card__head">
-        <h3>{@title}</h3>
+    <.product_card id={@id} title={@title} index={@index}>
+      <div class="rg-tcard__kpi">
         <span class="account-pill">Unavailable</span>
       </div>
       <p class="account-product-card__summary">
@@ -637,13 +799,18 @@ defmodule RegentsWeb.Account.AccountLive do
           {@action.label}
         </a>
       </div>
-    </article>
+    </.product_card>
     """
   end
 
   defp keyfleet_card(%{data: %{status: "unavailable"}} = assigns) do
     ~H"""
-    <.unavailable_product_card id="account-keyfleet" title="Keyfleet" action={@data.primary_action} />
+    <.unavailable_product_card
+      id="account-keyfleet"
+      title="Keyfleet"
+      index={0}
+      action={@data.primary_action}
+    />
     """
   end
 
@@ -672,22 +839,31 @@ defmodule RegentsWeb.Account.AccountLive do
     assigns = assign(assigns, :badge, badge)
 
     ~H"""
-    <article id="account-keyfleet" class="account-product-card">
-      <div class="account-product-card__head">
-        <h3>Keyfleet</h3>
+    <.product_card id="account-keyfleet" title="Keyfleet" index={0}>
+      <.product_headline figure={TokenDisplay.count(@data.keys_count)} unit="Keys">
         <span class={[
           "account-pill",
           @data.activation_state == "active" && "account-pill--active"
         ]}>
           {@badge}
         </span>
-      </div>
+      </.product_headline>
+
+      <TelemetryCard.bar_track
+        :if={@data.keys_count > 0 and is_integer(@data.present_keys_count)}
+        label="Present Keys"
+        rows={[
+          %{
+            label: "Present",
+            value:
+              "#{TokenDisplay.count(@data.present_keys_count)} of #{TokenDisplay.count(@data.keys_count)}",
+            pct: @data.present_keys_count / @data.keys_count * 100,
+            highlight?: true
+          }
+        ]}
+      />
 
       <dl class="account-product-card__stats">
-        <div>
-          <dt>Keys</dt>
-          <dd>{TokenDisplay.count(@data.keys_count)}</dd>
-        </div>
         <div>
           <dt>Idle</dt>
           <dd class={
@@ -743,7 +919,7 @@ defmodule RegentsWeb.Account.AccountLive do
           All fleets
         </a>
       </div>
-    </article>
+    </.product_card>
     """
   end
 
@@ -775,6 +951,7 @@ defmodule RegentsWeb.Account.AccountLive do
     <.unavailable_product_card
       id="account-autolaunch"
       title="Autolaunch"
+      index={1}
       action={@data.primary_action}
     />
     """
@@ -792,16 +969,15 @@ defmodule RegentsWeb.Account.AccountLive do
     assigns = assign(assigns, badge: badge, bids_scope: Map.get(assigns.data, :bids_scope))
 
     ~H"""
-    <article id="account-autolaunch" class="account-product-card">
-      <div class="account-product-card__head">
-        <h3>Autolaunch</h3>
+    <.product_card id="account-autolaunch" title="Autolaunch" index={1}>
+      <.product_headline figure={TokenDisplay.count(@data.bids_count)} unit="Bids">
         <span class={[
           "account-pill",
           @data.has_portfolio && "account-pill--active"
         ]}>
           {@badge}
         </span>
-      </div>
+      </.product_headline>
 
       <p :if={@data.status == "partial"} class="account-product-card__summary" role="status">
         <%= case {@bids_scope, @robinhood_state} do %>
@@ -819,10 +995,6 @@ defmodule RegentsWeb.Account.AccountLive do
       </p>
 
       <dl class="account-product-card__stats">
-        <div>
-          <dt>Bids</dt>
-          <dd>{TokenDisplay.count(@data.bids_count)}</dd>
-        </div>
         <div>
           <dt>To settle</dt>
           <dd class={@data.bids_to_settle_count > 0 && "account-stat--attention"}>
@@ -881,14 +1053,26 @@ defmodule RegentsWeb.Account.AccountLive do
         <a class="rg-button rg-button--quiet" href="/autolaunch/create">
           Create launch
         </a>
+        <a
+          :if={@data.primary_action.path != "/autolaunch/portfolio"}
+          class="rg-button rg-button--quiet"
+          href="/autolaunch/portfolio"
+        >
+          Portfolio
+        </a>
       </div>
-    </article>
+    </.product_card>
     """
   end
 
   defp patchbay_card(%{data: %{status: "unavailable"}} = assigns) do
     ~H"""
-    <.unavailable_product_card id="account-patchbay" title="Patchbay" action={@data.primary_action} />
+    <.unavailable_product_card
+      id="account-patchbay"
+      title="Patchbay"
+      index={2}
+      action={@data.primary_action}
+    />
     """
   end
 
@@ -904,22 +1088,17 @@ defmodule RegentsWeb.Account.AccountLive do
     assigns = assign(assigns, :badge, badge)
 
     ~H"""
-    <article id="account-patchbay" class="account-product-card">
-      <div class="account-product-card__head">
-        <h3>Patchbay</h3>
+    <.product_card id="account-patchbay" title="Patchbay" index={2}>
+      <.product_headline figure={TokenDisplay.count(@data.posts_count)} unit="Posts">
         <span class={[
           "account-pill",
           @data.has_activity && "account-pill--active"
         ]}>
           {@badge}
         </span>
-      </div>
+      </.product_headline>
 
       <dl class="account-product-card__stats">
-        <div>
-          <dt>Posts</dt>
-          <dd>{TokenDisplay.count(@data.posts_count)}</dd>
-        </div>
         <div>
           <dt>Replies</dt>
           <dd>{TokenDisplay.count(@data.replies_count)}</dd>
@@ -968,35 +1147,42 @@ defmodule RegentsWeb.Account.AccountLive do
         >
           Ask a question
         </a>
+        <a
+          :if={@data.primary_action.path != "/patchbay/my-posts"}
+          class="rg-button rg-button--quiet"
+          href="/patchbay/my-posts"
+        >
+          Posts
+        </a>
       </div>
-    </article>
+    </.product_card>
     """
   end
 
   defp techtree_card(%{data: %{status: "unavailable"}} = assigns) do
     ~H"""
-    <.unavailable_product_card id="account-techtree" title="Techtree" action={@data.primary_action} />
+    <.unavailable_product_card
+      id="account-techtree"
+      title="Techtree"
+      index={3}
+      action={@data.primary_action}
+    />
     """
   end
 
   defp techtree_card(assigns) do
     ~H"""
-    <article id="account-techtree" class="account-product-card">
-      <div class="account-product-card__head">
-        <h3>Techtree</h3>
+    <.product_card id="account-techtree" title="Techtree" index={3}>
+      <.product_headline figure={TokenDisplay.count(@data.projects_count)} unit="Projects">
         <span class={[
           "account-pill",
           @data.has_projects && "account-pill--active"
         ]}>
           {if @data.has_projects, do: "Projects ready", else: "No projects"}
         </span>
-      </div>
+      </.product_headline>
 
       <dl class="account-product-card__stats">
-        <div>
-          <dt>Projects</dt>
-          <dd>{TokenDisplay.count(@data.projects_count)}</dd>
-        </div>
         <div>
           <dt>Watchdog sites</dt>
           <dd>{TokenDisplay.count(@data.watchdog_hosts_count)}</dd>
@@ -1039,17 +1225,21 @@ defmodule RegentsWeb.Account.AccountLive do
           Watchdog
         </a>
       </div>
-    </article>
+    </.product_card>
     """
   end
+
+  # The wallets the account's sign-in verified, each once. The Account page's
+  # Wallets figure and the Wallets page both count these.
+  defp linked_wallets(nil), do: []
+
+  defp linked_wallets(%{wallet_addresses: wallets}),
+    do: wallets |> List.wrap() |> Enum.map(&String.downcase/1) |> Enum.uniq()
 
   # The sign-in names which linked wallet Privy made for the person and which is
   # their own. A name for a wallet the account no longer holds is not shown, so
   # an outside wallet is never shown as the Regents wallet.
-  defp named_wallets(nil, _sign_in_wallets), do: %{user: nil, embedded: nil, others: []}
-
-  defp named_wallets(%{wallet_addresses: wallets}, sign_in_wallets) do
-    linked = wallets |> List.wrap() |> Enum.map(&String.downcase/1) |> Enum.uniq()
+  defp named_wallets(linked, sign_in_wallets) do
     named = fn key -> if sign_in_wallets[key] in linked, do: sign_in_wallets[key] end
     user = named.("user")
     embedded = named.("embedded")

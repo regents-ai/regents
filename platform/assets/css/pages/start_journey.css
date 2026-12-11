@@ -1,0 +1,564 @@
+/* The /start steps journey (#agent-start-steps, RegentsWeb.Account.StartJourney): the
+   person's agent and Regents on two cards with the wire between them, the person and
+   the one-time code below, and the two check-in beats. The shared journey styles
+   (marketing/journey.css) lay it out and draw the light; this file sets its colours,
+   places the picture at 768x576 (360x360 on a phone), draws each step's still for
+   less motion and the whole picture without script, and gives the journey's heading
+   and step numbers the product shell's look.
+
+   Scoped like the shared journey styles, so its rules follow theirs. See-through
+   tints mix in srgb: mixed in oklch with transparent, a light-dark() colour loses its
+   hue in Chrome and turns pink. */
+
+@scope (.regents-frame) {
+  .stj {
+    --stj-agent: light-dark(
+      color-mix(in oklab, var(--palette-powder-blue) 45%, var(--palette-charcoal)),
+      var(--palette-powder-blue)
+    );
+    --stj-regents: light-dark(
+      color-mix(in oklab, var(--palette-tangerine-tango) 64%, var(--palette-charcoal)),
+      var(--palette-tangerine-tango)
+    );
+    --stj-person: light-dark(var(--palette-cloak-violet-ink), var(--palette-cloak-violet));
+    --stj-good: var(--color-success);
+
+    --journey-ground: light-dark(var(--palette-white), var(--palette-obsidian));
+    --journey-panel: light-dark(
+      var(--palette-paper),
+      color-mix(in oklab, var(--palette-obsidian-border) 55%, var(--palette-obsidian))
+    );
+    --journey-ink: light-dark(var(--palette-charcoal), var(--palette-white));
+    --journey-muted: light-dark(
+      color-mix(in srgb, var(--palette-charcoal) 68%, var(--palette-paper)),
+      var(--palette-ash-muted-dark)
+    );
+    --journey-accent: var(--stj-agent);
+    --journey-c1: var(--stj-regents);
+    --journey-c2: var(--stj-person);
+    --journey-c3: var(--stj-good);
+    --journey-picture-w: 768px;
+    --journey-picture-h: 576px;
+    --journey-chapter-h: 62svh;
+
+    --stj-s2: 0;
+    --stj-s3: 0;
+    --stj-s4: 0;
+    --stj-s5: 0;
+
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  @media (max-width: 48rem) {
+    .stj {
+      --journey-picture-w: 360px;
+      --journey-picture-h: 360px;
+      --journey-chapter-h: 54svh;
+    }
+  }
+
+  /* The heading as the shell's other sections draw theirs (Regent.Structure.section_bar
+     with rg-support-band). */
+  .stj > .shead {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: 2.25rem;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-md);
+    background: var(--color-accent-tint);
+    color: var(--color-fg);
+    font-family: var(--font-family-ui);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+  .stj > .shead::before {
+    content: "";
+    flex: none;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    margin-inline: 2px;
+    background: var(--color-chart-line);
+    transform: rotate(45deg);
+  }
+  .stj .shead__title {
+    margin: 0;
+    font-family: var(--font-family-title);
+    font-size: inherit;
+    font-weight: 400;
+    line-height: inherit;
+    letter-spacing: 0.02em;
+  }
+
+  .stj .step__index {
+    color: var(--color-fg-muted);
+    font-family: var(--font-family-mono);
+    font-size: 0.8125rem;
+    letter-spacing: 0.06em;
+  }
+  .stj .journey__title {
+    margin: 0;
+    font-family: var(--font-family-title);
+    font-weight: 400;
+  }
+  .stj .journey__body p {
+    margin: 0;
+  }
+  /* A step's commands are short, and each stays whole on one line. */
+  .stj .journey__body code {
+    font-family: var(--font-family-mono);
+    font-size: 0.92em;
+    white-space: nowrap;
+  }
+
+  /* The last step's Paired pill stands on its title's line. */
+  .stj .journey__chapter:last-child .journey__copy {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: var(--space-2);
+  }
+  .stj .journey__chapter:last-child :is(.step__index, .journey__body > p) {
+    grid-column: 1 / -1;
+  }
+  .stj .journey__chapter:last-child .journey__body {
+    display: contents;
+  }
+  .stj .journey__chapter:last-child .journey__body > p {
+    max-inline-size: 36ch;
+  }
+  .stj-paired {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  /* The tones: each part takes its colour for its border, rim and light. */
+  .stj [data-tone="agent"] {
+    --stj-tone: var(--stj-agent);
+    --journey-accent: var(--stj-agent);
+  }
+  .stj [data-tone="regents"] {
+    --stj-tone: var(--stj-regents);
+    --journey-accent: var(--stj-regents);
+  }
+  .stj [data-tone="person"] {
+    --stj-tone: var(--stj-person);
+    --journey-accent: var(--stj-person);
+  }
+  .stj [data-tone] {
+    --journey-hot: light-dark(
+      color-mix(in oklab, var(--journey-accent) 70%, black),
+      color-mix(in oklab, var(--journey-accent) 45%, white)
+    );
+    --journey-rim: conic-gradient(
+      from -15deg in oklch,
+      var(--journey-accent),
+      var(--journey-hot) 18%,
+      var(--journey-accent) 36%,
+      color-mix(in srgb, var(--journey-accent) 40%, transparent) 68%,
+      var(--journey-accent)
+    );
+  }
+
+  /* Each step's still, for less motion: the steps reached so far, and everything at
+     once without script. */
+  .stj:not([data-scrub]):is([data-chapter="2"], [data-chapter="3"], [data-chapter="4"], [data-chapter="5"]) {
+    --stj-s2: 1;
+  }
+  .stj:not([data-scrub]):is([data-chapter="3"], [data-chapter="4"], [data-chapter="5"]) {
+    --stj-s3: 1;
+  }
+  .stj:not([data-scrub]):is([data-chapter="4"], [data-chapter="5"]) {
+    --stj-s4: 1;
+  }
+  .stj:not([data-scrub])[data-chapter="5"] {
+    --stj-s5: 1;
+  }
+  @media (scripting: none) {
+    .stj {
+      --stj-s2: 1;
+      --stj-s3: 1;
+      --stj-s4: 1;
+      --stj-s5: 1;
+    }
+  }
+
+  .stj-pic {
+    position: relative;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: clip;
+    color: var(--journey-ink);
+    font-family: var(--font-family-ui);
+  }
+  .stj-pic > *:not(.journey-gpu) {
+    position: absolute;
+    z-index: var(--rg-layer-lift);
+    margin: 0;
+  }
+  .stj-gpu .journey-gpu__still {
+    background:
+      radial-gradient(50% 44% at 50% 34%, color-mix(in srgb, var(--stj-regents) 10%, transparent) 0%, transparent 72%),
+      var(--journey-ground);
+  }
+
+  .stj-label {
+    color: var(--journey-muted);
+    font-family: var(--font-family-mono);
+    font-size: 11px;
+    line-height: 1.3;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* The wires, under the cards they join. */
+  .stj-pic > .stj-wires {
+    inset: 0;
+    z-index: var(--rg-layer-card);
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .stj-pic > .stj-wires--narrow {
+    display: none;
+  }
+  .stj-w-back,
+  .stj-w-pair {
+    opacity: 0;
+  }
+  .stj:not([data-scrub]) .stj-w-pair {
+    opacity: calc(var(--stj-s3) * (1 - 0.65 * var(--stj-s4)));
+  }
+  .stj:not([data-scrub]) .stj-w-back {
+    opacity: var(--stj-s4);
+  }
+
+  /* The progress across the top: one pip per step, the first lit as the page draws it. */
+  .stj-head {
+    inset-block-start: 28px;
+    inset-inline-start: 36px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .stj-pips {
+    display: flex;
+    gap: 6px;
+  }
+  .stj-pip {
+    position: relative;
+    inline-size: 22px;
+    block-size: 4px;
+    overflow: clip;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--journey-ink) 14%, transparent);
+  }
+  .stj-pip__on {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--stj-regents);
+    opacity: 0;
+    transform-origin: 0 50%;
+  }
+  .stj-pip--1 .stj-pip__on {
+    opacity: 1;
+  }
+  .stj:not([data-scrub]) .stj-pip--2 .stj-pip__on {
+    opacity: var(--stj-s2);
+  }
+  .stj:not([data-scrub]) .stj-pip--3 .stj-pip__on {
+    opacity: var(--stj-s3);
+  }
+  .stj:not([data-scrub]) .stj-pip--4 .stj-pip__on {
+    opacity: var(--stj-s4);
+  }
+  .stj:not([data-scrub]) .stj-pip--5 .stj-pip__on {
+    opacity: var(--stj-s5);
+  }
+
+  /* The agent and Regents. */
+  .stj-node {
+    --journey-rim-r: var(--radius-lg);
+    --journey-halo: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 22px 16px 16px;
+    box-sizing: border-box;
+    inset-block-start: 88px;
+    inline-size: 208px;
+    block-size: 240px;
+    border: 1px solid color-mix(in srgb, var(--stj-tone) 38%, transparent);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--journey-panel) 88%, transparent);
+    box-shadow: var(--shadow-sm);
+  }
+  .stj-agent {
+    inset-inline-start: 48px;
+  }
+  .stj-regents {
+    inset-inline-start: 512px;
+  }
+  .stj:not([data-scrub]) .stj-regents > .journey-lit {
+    opacity: 1;
+  }
+  .stj:not([data-scrub]) .stj-agent > .journey-lit {
+    opacity: var(--stj-s2);
+  }
+  .stj-node__cube {
+    --journey-cube-size: 40px;
+    --journey-cube-tint: var(--stj-tone);
+  }
+  .stj-node__name {
+    color: var(--journey-ink);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+  .stj-key,
+  .stj-chip {
+    --journey-rim-r: var(--radius-full);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border: 1px solid color-mix(in srgb, var(--stj-tone) 32%, transparent);
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--stj-tone) 10%, transparent);
+    color: var(--journey-ink);
+    font-family: var(--font-family-mono);
+    font-size: 10.5px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .stj-key__dot {
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: 50%;
+    background: var(--stj-agent);
+    opacity: 0;
+  }
+  .stj:not([data-scrub]) .stj-key__dot {
+    opacity: var(--stj-s2);
+  }
+
+  /* What the agent reads, quiet until its first read. */
+  .stj-reads {
+    display: grid;
+    gap: 4px;
+    inline-size: 100%;
+    margin: auto 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .stj-read {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 3px 8px;
+    border-radius: var(--radius-xs);
+    background: color-mix(in srgb, var(--journey-ink) 5%, transparent);
+    color: var(--journey-muted);
+    font-size: 11px;
+    line-height: 1.45;
+    opacity: 0.4;
+  }
+  .stj:not([data-scrub]) .stj-read {
+    opacity: calc(0.4 + 0.6 * var(--stj-s4));
+  }
+  .stj-read__tick {
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: 50%;
+    background: var(--stj-good);
+    opacity: 0;
+  }
+  .stj:not([data-scrub]) .stj-read__tick {
+    opacity: var(--stj-s4);
+  }
+
+  /* The check-ins Regents has heard. */
+  .stj-beats {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-block-start: auto;
+  }
+  .stj-beat {
+    inline-size: 10px;
+    block-size: 10px;
+    border-radius: 50%;
+    background: var(--stj-good);
+    opacity: 0.25;
+  }
+  .stj:not([data-scrub]) .stj-beat {
+    opacity: calc(0.25 + 0.75 * var(--stj-s5));
+  }
+
+  /* The person, and the one-time code with its ten minutes as a ring. */
+  .stj-code,
+  .stj-you {
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--stj-tone) 46%, transparent);
+    background: var(--journey-panel);
+    box-shadow: var(--shadow-sm);
+    opacity: 0;
+  }
+  .stj:not([data-scrub]) :is(.stj-code, .stj-you) {
+    opacity: calc(var(--stj-s3) * (1 - 0.65 * var(--stj-s4)));
+  }
+  .stj-code {
+    --journey-rim-r: var(--radius-md);
+    --journey-halo: 8px;
+    inset-block-start: 356px;
+    inset-inline-start: 304px;
+    inline-size: 160px;
+    block-size: 64px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-inline: 14px;
+    border-radius: var(--radius-md);
+  }
+  .stj:not([data-scrub]) .stj-code > .journey-lit {
+    opacity: var(--stj-s3);
+  }
+  .stj-code__ring {
+    flex: none;
+    inline-size: 36px;
+    block-size: 36px;
+    transform: rotate(-90deg);
+  }
+  .stj-code__track,
+  .stj-code__time {
+    fill: none;
+    stroke-width: 3;
+  }
+  .stj-code__track {
+    stroke: color-mix(in srgb, var(--stj-person) 22%, transparent);
+  }
+  .stj-code__time {
+    stroke: var(--stj-person);
+    stroke-linecap: round;
+    stroke-dasharray: 100 100;
+    stroke-dashoffset: 0;
+  }
+  .stj-code__words {
+    display: grid;
+    gap: 2px;
+  }
+  .stj-code__value {
+    color: var(--journey-ink);
+    font-family: var(--font-family-mono);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  .stj-you {
+    --journey-rim-r: var(--radius-lg);
+    inset-block-start: 448px;
+    inset-inline-start: 316px;
+    inline-size: 136px;
+    block-size: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: var(--radius-lg);
+  }
+  .stj-you__dot {
+    inline-size: 18px;
+    block-size: 18px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--stj-person) 70%, var(--journey-panel));
+  }
+  .stj-you__name {
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  /* On a phone the picture is square: two smaller cards side by side, the person and
+     the code beneath them. */
+  @media (max-width: 48rem) {
+    .stj-pic > .stj-wires--wide {
+      display: none;
+    }
+    .stj-pic > .stj-wires--narrow {
+      display: block;
+    }
+    .stj-head {
+      inset-block-start: 14px;
+      inset-inline-start: 16px;
+      gap: 10px;
+    }
+    .stj-pip {
+      inline-size: 16px;
+    }
+    .stj-node {
+      gap: 6px;
+      padding: 14px 10px 10px;
+      inset-block-start: 44px;
+      inline-size: 136px;
+      block-size: 180px;
+    }
+    .stj-agent {
+      inset-inline-start: 16px;
+    }
+    .stj-regents {
+      inset-inline-start: 208px;
+    }
+    .stj-node__cube {
+      --journey-cube-size: 28px;
+    }
+    .stj-node__name {
+      font-size: 11.5px;
+    }
+    .stj-key,
+    .stj-chip {
+      padding: 2px 7px;
+      font-size: 9.5px;
+    }
+    .stj-read {
+      padding: 2px 6px;
+      font-size: 10px;
+    }
+    .stj-label {
+      font-size: 9.5px;
+    }
+    .stj-code {
+      inset-block-start: 252px;
+      inset-inline-start: 120px;
+      inline-size: 120px;
+      block-size: 44px;
+      gap: 8px;
+      padding-inline: 10px;
+    }
+    .stj-code__ring {
+      inline-size: 26px;
+      block-size: 26px;
+    }
+    .stj-code__value {
+      font-size: 12px;
+    }
+    .stj-you {
+      inset-block-start: 312px;
+      inset-inline-start: 134px;
+      inline-size: 92px;
+      block-size: 36px;
+    }
+    .stj-you__dot {
+      inline-size: 14px;
+      block-size: 14px;
+    }
+    .stj-you__name {
+      font-size: 11.5px;
+    }
+  }
+}

@@ -14,9 +14,10 @@
 
    The light is the same everywhere: wires, comets, streams, lit rims and small cubes,
    coloured only by the section's --journey-* colours. Only transform, opacity and the
-   stroke dash ever move. Scoped to :root[data-marketing]. */
+   stroke dash ever move. Scoped to :root[data-marketing] and to the product shell
+   (.regents-frame), whose page scrolls in its own pane under the bar (see the end). */
 
-@scope (:root[data-marketing]) {
+@scope (:root[data-marketing], .regents-frame) {
   /* The section is the container its stacked stage measures its width against. */
   .journey {
     container-type: inline-size;
@@ -38,9 +39,10 @@
     --journey-rim: conic-gradient(from -15deg in oklch, var(--journey-accent), var(--journey-hot) 18%,
       var(--journey-accent) 36%, color-mix(in oklch, var(--journey-accent) 40%, transparent) 68%, var(--journey-accent));
 
+    --journey-view: 100svh;
     --journey-top: calc(var(--bar-h) + var(--space-3));
     --journey-stage-pad: 0px;
-    --journey-stage-h: calc(100svh - var(--journey-top) - var(--space-4));
+    --journey-stage-h: calc(var(--journey-view) - var(--journey-top) - var(--space-4));
     --journey-copy-top: var(--journey-top);
     --journey-chapter-h: 80svh;
     --journey-tail: var(--journey-stage-h);
@@ -57,6 +59,9 @@
     display: grid;
     align-content: start;
     min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
   .journey__chapter {
     min-block-size: var(--journey-chapter-h);
@@ -474,5 +479,14 @@
     :is(.journey-lit, .journey-stream, .journey-run, .journey-trace, .journey-comet) {
       display: none;
     }
+  }
+}
+
+/* In the product shell the page scrolls in its own pane, which starts under the bar:
+   the stage sticks to the pane's top and fits the room the bar leaves. */
+@scope (.regents-frame) {
+  .journey {
+    --bar-h: 0px;
+    --journey-view: calc(100dvh - var(--shell-header-end));
   }
 }

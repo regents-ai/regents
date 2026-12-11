@@ -1,0 +1,99 @@
+/* The Account picture's colours are registered as colours, so the GPU picture
+   reads each one the theme gives as an rgb() colour. */
+@property --account-picture-core { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --account-picture-agent { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --account-picture-wallet { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --account-picture-ring { syntax: "<color>"; inherits: true; initial-value: transparent; }
+
+@layer regents-product {
+/* The Account picture (`RegentsWeb.Account.AccountPicture`): the account as a
+   cube, its agents and wallets on rings round it, its Points as light. The
+   server draws it as a still picture; the `AccountPicture` hook draws it on the
+   GPU over that once a frame of it has come in. Both start from nothing on the
+   page's own ground, so the picture has no edge.
+
+   On the Agents and Wallets pages it is at most 8rem tall, about what a
+   one-line title and its buttons take, so beside them on a laptop it never
+   makes the top section taller. The Account page's own picture
+   (`account-picture--large`) may be 13rem tall, the one picture there that
+   shows every ring. On a phone it sits under the title and buttons, as wide
+   as that allows. */
+
+.account-picture {
+  --account-picture-core: var(--ash-action);
+  --account-picture-agent: var(--palette-powder-blue);
+  --account-picture-wallet: var(--palette-tangerine-tango);
+  --account-picture-ring: light-dark(var(--rg-lab-seam-light), var(--rg-lab-seam-dark));
+  position: relative;
+  aspect-ratio: var(--account-picture-aspect);
+  inline-size: 100%;
+  max-inline-size: calc(8rem * var(--account-picture-aspect));
+  margin-inline: auto;
+}
+
+.account-picture--large {
+  max-inline-size: calc(13rem * var(--account-picture-aspect));
+}
+
+.account-picture__still,
+.account-picture__stage,
+.account-picture__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.account-picture__stage {
+  pointer-events: none;
+}
+
+.account-picture__core {
+  fill: var(--account-picture-core);
+}
+
+.account-picture__agent {
+  fill: var(--account-picture-agent);
+}
+
+.account-picture__wallet {
+  fill: var(--account-picture-wallet);
+}
+
+.account-picture__glow {
+  stop-color: var(--account-picture-core);
+}
+
+.account-picture__ring {
+  fill: none;
+  stroke: var(--account-picture-ring);
+  stroke-width: 1;
+}
+
+/* The GPU picture stays out of sight until a frame of it has really drawn,
+   then fades over the still picture, which steps aside once it is covered. */
+.account-picture__canvas {
+  opacity: 0;
+  transition: opacity 280ms var(--ease-out);
+}
+
+.account-picture[data-account-picture-ready="true"] .account-picture__canvas {
+  opacity: 1;
+}
+
+.account-picture[data-account-picture-ready="true"] .account-picture__still {
+  visibility: hidden;
+  transition: visibility 0s 280ms;
+}
+
+@media (forced-colors: active) {
+  .account-picture__canvas {
+    display: none;
+  }
+
+  .account-picture[data-account-picture-ready="true"] .account-picture__still {
+    visibility: visible;
+  }
+}
+}

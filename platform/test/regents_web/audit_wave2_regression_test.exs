@@ -155,8 +155,8 @@ defmodule RegentsWeb.AuditWave2RegressionTest do
     end
   end
 
-  describe "#28: /app puts Start here ahead of the relationship map and adds access badges to every product" do
-    test "every product has an access badge and first safe action, and Start here precedes the map in DOM" do
+  describe "#28: /app adds access badges to every product" do
+    test "every product has an access badge and first safe action" do
       products = RegentOpsLive.products()
       assert products != []
 
@@ -180,9 +180,6 @@ defmodule RegentsWeb.AuditWave2RegressionTest do
           keyfleet_activation: nil
         )
 
-      {start_pos, _} = :binary.match(html, "id=\"regent-ops-start-here\"")
-      {map_pos, _} = :binary.match(html, "id=\"regent-ops-map\"")
-      assert start_pos < map_pos
       assert html =~ "No account"
       assert html =~ "Paired"
       assert html =~ "Owner approves"

@@ -6,10 +6,10 @@ defmodule RegentsWeb.Account.PointsLive do
   their words. Ported from ash-template's `AshTemplateWeb.PointsLive`.
   """
   use RegentsWeb, :html
-  import RegentsWeb.Components.PageHead, only: [page_head: 1]
   alias RegentPoints.{Amount, Rules}
   alias RegentsWeb.Account.PointsEntries
   alias RegentsWeb.Chain.TokenDisplay
+  alias RegentsWeb.Components.AppHero
 
   attr :account, :map, default: nil
   attr :signed_out_reason, :atom, default: :signed_out
@@ -48,22 +48,18 @@ defmodule RegentsWeb.Account.PointsLive do
 
     ~H"""
     <article id="points-page" class="account-page">
-      <.page_head title="Points">
-        <:tip>
-          Points track everything you and your paired agents do across Regents products — one total across Keyfleet, Autolaunch, Patchbay, and Techtree.
-        </:tip>
-      </.page_head>
-      <Regent.Account.signed_out
-        :if={is_nil(@account)}
-        id="points-signed-out"
-        reason={@signed_out_reason}
-      >
-        <:sign_in>
-          <Regent.Primitives.button type="button" data-account-target="sign-in">
-            Sign in
-          </Regent.Primitives.button>
-        </:sign_in>
-      </Regent.Account.signed_out>
+      <AppHero.hero id="points-hero" title_id="points-hero-title">
+        <:title>Points</:title>
+        <:actions :if={is_nil(@account)}>
+          <Regent.Account.signed_out id="points-signed-out" reason={@signed_out_reason}>
+            <:sign_in>
+              <Regent.Primitives.button type="button" data-account-target="sign-in">
+                Sign in
+              </Regent.Primitives.button>
+            </:sign_in>
+          </Regent.Account.signed_out>
+        </:actions>
+      </AppHero.hero>
       <p :if={is_nil(@account)}>
         Sign in to see your points balance, recent activity and place on the leaderboard.
       </p>
