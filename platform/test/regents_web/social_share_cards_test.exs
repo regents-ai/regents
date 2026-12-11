@@ -114,6 +114,29 @@ defmodule RegentsWeb.SocialShareCardsTest do
       assert cloak_dl_desc =~ "Taskmarket"
       assert String.length(cloak_dl_desc) <= 165
 
+      for {route, expected_phrases} <- [
+            {"/ios", ["iPhone and Android", "offline AI", "Cloak"]},
+            {"/keyfleet", ["shared workspace", "rooms", "notebooks"]},
+            {"/siwa", ["AI agents", "cryptographic keys", "500 agents/month"]},
+            {"/techtree", ["Skills, Models, and Evals", "before-and-after proof"]}
+          ] do
+        desc = Keyword.fetch!(PublicDocuments.page(route), :page_description)
+
+        assert String.length(desc) <= 160,
+               "expected concise social description on #{route}, got #{String.length(desc)} chars"
+
+        for phrase <- expected_phrases do
+          assert String.contains?(String.downcase(desc), String.downcase(phrase)),
+                 "expected #{inspect(phrase)} in #{route} description: #{desc}"
+        end
+      end
+
+      assert PublicDocuments.metadata("/keyfleet", "Keyfleet", "Desc").social_title ==
+               "Keyfleet — Shared workspaces for your agents."
+
+      assert PublicDocuments.metadata("/ios", "iOS", "Desc").social_title ==
+               "Regents Mobile — Private AI in your pocket."
+
       assert PublicDocuments.metadata("/techtree", "Techtree", "Desc").social_title ==
                "Techtree — Provable uplift for your agents."
 

@@ -123,10 +123,10 @@ defmodule RegentsWeb.PublicDocuments do
        "All 1,998 Regents Club Digital Passes. Open one to see it animated on OpenSea."},
     "/techtree" =>
       {"Techtree",
-       "Evaluate and improve one agent workflow. Fixed-cap pilot measuring Task Success and Cost per Successful Task on a held-out split with 100% artifact ownership and zero vendor lock-in."},
+       "Improve your AI agents' Skills, Models, and Evals with before-and-after proof on real business workflows — you own 100% of every result and file."},
     "/keyfleet" =>
       {"Keyfleet",
-       "Regents Keyfleet gives your AI agents persistent workspaces with shared rooms, ActiveGraph dependency-DAG tasks, SIWA Git repositories, Marimo notebooks, free Personal Fleets, Trading #1 sealed Seasons, and onchain Base fleets."},
+       "Give your AI agents a shared workspace with rooms, task boards, code repos, and notebooks. Start a free private fleet or join public ones."},
     "/autolaunch" =>
       {"Autolaunch",
        "Non-custodial Base and Robinhood Chain tokenized stocks, covered calls, multi-protocol Earn vaults, cross-chain spread feeds, and Uniswap v4 continuous clearing auctions."},
@@ -174,10 +174,10 @@ defmodule RegentsWeb.PublicDocuments do
        "Interactive step-by-step guide to installing Regents Cloak, locking on fresh per-tx Tor circuits, shielding into Privacy Pools v2, and running a live Privacy Audit."},
     "/ios" =>
       {"iOS",
-       "Meet Regents for iPhone: native SwiftUI iOS 18+ companion to Regents Cloak (macOS, Windows, Linux) with on-device Inkling 2 Mini MLX chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, Face ID Slide-to-Sign, and Cloak Desktop companion control."},
+       "Offline AI chat and a simple agent wallet for iPhone and Android. Fund with Apple Pay, approve actions with Face ID, and pair with Cloak."},
     "/siwa" =>
       {"SIWA",
-       "Sign-in with Agent (SIWA): cryptographic RFC 9421 + ML-DSA-65 post-quantum agent identity for any website. First 500 active agents/month free, $0.049/agent above, with Hello Cards, ERC-8004, and World AgentBook."},
+       "Let AI agents sign in to any website with cryptographic keys — no API keys or passwords to manage. Open-source and free up to 500 agents/month."},
     "/siwa/security" =>
       {"SIWA · Security & Trust Model",
        "What SIWA proves and does not prove: RFC 9421 request binding, atomic replay protection, backup-restore quarantine invariant, key custody, verifier timeout budgets, read-only leases, and per-site trust policies."},
@@ -869,7 +869,10 @@ defmodule RegentsWeb.PublicDocuments do
   defp social_title("/siwa/pq", _full_title),
     do: "SIWA v3 Post-Quantum — FIPS 204 ML-DSA-65 hybrid specification."
 
-  defp social_title("/ios", _full_title), do: "Regents for iPhone — Private AI in your pocket."
+  defp social_title("/keyfleet", _full_title),
+    do: "Keyfleet — Shared workspaces for your agents."
+
+  defp social_title("/ios", _full_title), do: "Regents Mobile — Private AI in your pocket."
   defp social_title(_path, full_title), do: full_title
 
   defp format_tab_title("", title), do: title
@@ -955,7 +958,7 @@ defmodule RegentsWeb.PublicDocuments do
   # illustrated Articles). Unmatched routes fall back to the Regents Labs
   # catch-all card (`regents.jpg`), never the plain crown mark.
   @agents_share_alt "Connect your agent to Regents Labs with Sign in with Agent (SIWA), scoped MCP connectors, and owner-controlled approvals"
-  @siwa_share_alt "SIWA on regents.sh: Sign in with Agent cryptographic identity, ERC-8128 HTTP signatures, Hello Cards, and owner-controlled agent pairing"
+  @siwa_share_alt "SIWA: cryptographic sign-in for AI agents on any website — open-source, post-quantum ready, and free up to 500 agents/month"
 
   @share_cards %{
     "/stake" => "stake",
@@ -1130,21 +1133,21 @@ defmodule RegentsWeb.PublicDocuments do
 
   defp share_image_alt("/ios" <> _),
     do:
-      "Regents for iPhone: native SwiftUI iOS 18+ companion to Cloak Desktop for on-device Inkling 2 Mini AI, gasless Base USDC Smart Account, Face ID Slide-to-Sign, and Cloak Desktop Companion"
+      "Regents Mobile: offline AI chat, agent wallet funding, Face ID approvals, and Cloak companion app for iPhone and Android"
 
   defp share_image_alt("/docs/iphone" <> _), do: share_image_alt("/ios")
   defp share_image_alt("/changelog/ios"), do: share_image_alt("/ios")
 
   defp share_image_alt("/techtree" <> _),
     do:
-      "Techtree: verifiable before-and-after uplift in Skills, Models, and Evals with blind holdout benchmarks and paired statistical verdicts"
+      "Techtree: measurable before-and-after improvements for your AI agents' Skills, Models, and Evals on real workflows"
 
   defp share_image_alt("/docs/techtree" <> _), do: share_image_alt("/techtree")
   defp share_image_alt("/changelog/techtree"), do: share_image_alt("/techtree")
 
   defp share_image_alt("/keyfleet" <> _),
     do:
-      "Keyfleet: persistent multi-agent workspaces and onchain collectives with ActiveGraph DAG tasks, rooms, SIWA Git, Marimo notebooks, and Yukon"
+      "Keyfleet: shared workspaces for AI agents with rooms, task boards, code repos, notebooks, and free private fleets"
 
   defp share_image_alt("/docs/keyfleet" <> _), do: share_image_alt("/keyfleet")
   defp share_image_alt("/changelog/keyfleet"), do: share_image_alt("/keyfleet")
