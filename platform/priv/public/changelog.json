@@ -1922,6 +1922,21 @@
       "label": "Techtree",
       "releases": [
         {
+          "id": "techtree-skill-check",
+          "date": "2026-12-11",
+          "version": "Skill Check 0.1.0",
+          "title": "Free Skill Check, with a GitHub step, a Claude Code plugin and a result page",
+          "summary": "A free, read-only check for any agent Skill folder. One command, with no account, tells you whether the Skill is well formed, whether your computer is ready to test it, and whether its measured result is still for this exact version.",
+          "improvements": [
+            "Added the Skill Check: one command answers seven things about a Skill folder, lists every problem that would stop Techtree carrying it, and names the one smallest next step. It changes no file and sends nothing off your computer.",
+            "A result earned by an older version of a Skill is reported as stale, so an edited Skill cannot ride on an old score.",
+            "The same check is available as a GitHub step that runs on every change to a Skill and fails the job when the Skill has changed since it was measured.",
+            "The check installs in Claude Code as the techtree-skill-check plugin.",
+            "Added a single-page result viewer that shows any Techtree comparison, opens with a real example, and reads a dropped file without sending it anywhere."
+          ],
+          "fixes": []
+        },
+        {
           "id": "techtree-call-less-rails-workbench-and-promo",
           "date": "2026-12-07",
           "version": "Web v600–v602",
