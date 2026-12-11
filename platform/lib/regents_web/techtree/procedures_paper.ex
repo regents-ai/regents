@@ -3,11 +3,11 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
   Committed source artifacts for the Techtree + Uplift Factory Experimental
   Procedures Paper served at `/techtree/procedures` (`.pdf`, `.tex`, `.md`).
 
-  Tracks the compiled 6-page PDF (v2), canonical LaTeX source, and faithful
-  Markdown edition under `priv/techtree/procedures/` via
-  `Application.app_dir(:regents, ...)`. Large payloads are read from `priv/` on
-  demand (or streamed via `send_file/3`) rather than embedded in the BEAM
-  literal pool.
+  Tracks the compiled 6-page PDF (v3 — Coupled Skill + Environment Uplift),
+  canonical LaTeX source, and faithful Markdown edition under
+  `priv/techtree/procedures/` via `Application.app_dir(:regents, ...)`. Large
+  payloads are read from `priv/` on demand (or streamed via `send_file/3`)
+  rather than embedded in the BEAM literal pool.
   """
 
   @rel_dir "priv/techtree/procedures"
@@ -29,9 +29,9 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
   @latex_lines @compile_tex_path |> File.read!() |> String.split("\n") |> length()
   @markdown_lines @compile_md_path |> File.read!() |> String.split("\n") |> length()
 
-  @title "Techtree + Uplift Factory: Measuring and Shipping AI Improvements"
-  @subtitle "Experimental Procedures, Fail-Closed Adoption Gates, and Empirical Results Across Eleven Campaigns, Vercel Racing League, and Yukon mlx.fast"
-  @description "Six-page technical whitepaper (v2) covering Techtree and Uplift Factory's Experiment Contract, adoption gates, worked prompt-compatibility case, eleven reconciled campaigns (C1–C6, C8–C12), Vercel Racing League (VRC), and official M5 Max Yukon mlx.fast results — viewable as PDF or copied as Markdown or LaTeX."
+  @title "Techtree + Uplift Factory: Co-Evolving Agent Skills and Evaluation Environments"
+  @subtitle "Coupled Skill + Env Uplift, Decoupled Frontier Optimization (GEPA & SkillOpt), Zero-Case Environment Synthesis, and Multi-Lane Empirical Results (Campaigns 1–13, Yukon mlx.fast, and VRC)"
+  @description "Six-page technical whitepaper (v3) centered on Coupled Skill + Environment Uplift: decoupled frontier optimization (GEPA Pareto + Microsoft SkillOpt), zero-case Skill2Env synthesis (Initial → Final Env), Campaign 13 controlled & 10-Skill skills.sh arenas, reconciled Campaigns 1–12, Yukon mlx.fast, and Vercel Racing League — viewable as PDF or copied as Markdown or LaTeX."
 
   @doc "Runtime filesystem path to the compiled 6-page PDF under `priv/`."
   @spec pdf_path() :: String.t()
@@ -79,7 +79,7 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
       title: @title,
       subtitle: @subtitle,
       pages: 6,
-      published_on: ~D[2026-12-08],
+      published_on: ~D[2026-12-11],
       pdf_bytes: @pdf_bytes,
       pdf_kb: round(@pdf_bytes / 1024),
       pdf_sha256: @pdf_sha256,

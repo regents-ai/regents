@@ -15,13 +15,19 @@ defmodule RegentsWeb.Techtree.ProceduresLiveTest do
       assert byte_size(meta.pdf_sha256) == 64
       assert String.starts_with?(ProceduresPaper.pdf_binary(), "%PDF-")
       assert ProceduresPaper.latex() =~ "\\documentclass"
+      assert ProceduresPaper.latex() =~ "Coupled Skill + Environment Uplift"
       assert ProceduresPaper.latex() =~ "Vercel Racing League"
       assert ProceduresPaper.latex() =~ "1.742528"
 
       assert ProceduresPaper.markdown() =~
-               "# Techtree + Uplift Factory: Measuring and Shipping AI Improvements"
+               "# Techtree + Uplift Factory: Co-Evolving Agent Skills and Evaluation Environments"
 
-      assert ProceduresPaper.markdown() =~ "Vercel Racing League (VRC)"
+      assert ProceduresPaper.markdown() =~ "Coupled Skill + Environment Uplift"
+      assert ProceduresPaper.markdown() =~ "`GEPA` Pareto"
+      assert ProceduresPaper.markdown() =~ "`Skill2Env`"
+      assert ProceduresPaper.markdown() =~ "92.5–100.0%"
+      assert ProceduresPaper.markdown() =~ "81.04%"
+      assert ProceduresPaper.markdown() =~ "Vercel Racing League (VRC"
       assert ProceduresPaper.markdown() =~ "Yukon `mlx.fast`"
       assert ProceduresPaper.markdown() =~ "139.07 CU"
       assert ProceduresPaper.rendered_html() =~ "<h2 id=\"blog-section-"
@@ -169,9 +175,10 @@ defmodule RegentsWeb.Techtree.ProceduresLiveTest do
       assert Plug.Conn.get_resp_header(conn, "content-type") |> List.first() =~ "text/markdown"
 
       assert conn.resp_body =~
-               "# Techtree + Uplift Factory: Measuring and Shipping AI Improvements"
+               "# Techtree + Uplift Factory: Co-Evolving Agent Skills and Evaluation Environments"
 
-      assert conn.resp_body =~ "Vercel Racing League (VRC)"
+      assert conn.resp_body =~ "Coupled Skill + Environment Uplift"
+      assert conn.resp_body =~ "Vercel Racing League (VRC"
       assert conn.resp_body =~ "Every Techtree page answers as Markdown"
     end
 

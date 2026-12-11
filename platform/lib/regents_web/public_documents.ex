@@ -1974,7 +1974,7 @@ defmodule RegentsWeb.PublicDocuments do
     "/docs/siwa" => ~D[2026-12-10],
     "/docs/staking" => ~D[2026-11-14],
     "/docs/webmcp" => ~D[2026-11-12],
-    "/techtree/procedures" => ~D[2026-12-08],
+    "/techtree/procedures" => ~D[2026-12-11],
     "/autolaunch" => ~D[2026-12-02]
   }
 
