@@ -133,49 +133,49 @@ defmodule RegentsWeb.Cloak do
     release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.10.4-beta.1"
   }
   @linux_beta_release %{
-    version: "0.10.4",
+    version: "0.10.7",
     channel: "Beta",
-    tag: "linux-0.10.4-beta.1",
+    tag: "linux-0.10.7-beta.1",
     min_os: "Ubuntu 24.04+, Debian 13, Fedora, Arch",
     arch: "x64 & ARM64",
-    deb_x64_filename: "Regents.Cloak_0.10.4_amd64.deb",
-    deb_x64_size_mb: 99.7,
-    deb_x64_size_label: "100 MB",
+    deb_x64_filename: "Regents.Cloak_0.10.7_amd64.deb",
+    deb_x64_size_mb: 101.9,
+    deb_x64_size_label: "102 MB",
     deb_x64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.4-beta.1/Regents.Cloak_0.10.4_amd64.deb",
-    deb_x64_sha256: "250d2934210aa6fab49799c4947095a27d4ad468610ca7296a99e8abb05121d5",
-    rpm_x64_filename: "Regents.Cloak-0.10.4-1.x86_64.rpm",
-    rpm_x64_size_mb: 99.6,
-    rpm_x64_size_label: "100 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.7-beta.1/Regents.Cloak_0.10.7_amd64.deb",
+    deb_x64_sha256: "f3b8fcc43d6bc867297d094304ccd3785539761144fc7b5e8bfc3d5c4ca921c2",
+    rpm_x64_filename: "Regents.Cloak-0.10.7-1.x86_64.rpm",
+    rpm_x64_size_mb: 101.9,
+    rpm_x64_size_label: "102 MB",
     rpm_x64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.4-beta.1/Regents.Cloak-0.10.4-1.x86_64.rpm",
-    rpm_x64_sha256: "cc8e3be7d522d8d31fbeaa0ccc960921737a90fea0db1b9fe8c4bbb269338535",
-    appimage_x64_filename: "Regents.Cloak_0.10.4_amd64.AppImage",
-    appimage_x64_size_mb: 152.5,
-    appimage_x64_size_label: "153 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.7-beta.1/Regents.Cloak-0.10.7-1.x86_64.rpm",
+    rpm_x64_sha256: "a0a8de8916935c6167ecac4421045d942c5bcb046c41eb62e8e947b806bc2a5e",
+    appimage_x64_filename: "Regents.Cloak_0.10.7_amd64.AppImage",
+    appimage_x64_size_mb: 154.3,
+    appimage_x64_size_label: "154 MB",
     appimage_x64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.4-beta.1/Regents.Cloak_0.10.4_amd64.AppImage",
-    appimage_x64_sha256: "bf01640f85aae3e704225b45c2f9240eb305f33cdb6658c1aaab4ff406c7b218",
-    deb_arm64_filename: "Regents.Cloak_0.10.4_arm64.deb",
-    deb_arm64_size_mb: 92.0,
-    deb_arm64_size_label: "92 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.7-beta.1/Regents.Cloak_0.10.7_amd64.AppImage",
+    appimage_x64_sha256: "01373b8e45498a501705c9a702c73b62bc0ad0267aac84320f5a9464c522d577",
+    deb_arm64_filename: "Regents.Cloak_0.10.7_arm64.deb",
+    deb_arm64_size_mb: 93.8,
+    deb_arm64_size_label: "94 MB",
     deb_arm64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.4-beta.1/Regents.Cloak_0.10.4_arm64.deb",
-    deb_arm64_sha256: "1fdc901dbc3f17c2aa02b9d9645bb9c0a956e522e65a4450e2077f9fcee30f59",
-    rpm_arm64_filename: "Regents.Cloak-0.10.4-1.aarch64.rpm",
-    rpm_arm64_size_mb: 91.9,
-    rpm_arm64_size_label: "92 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.7-beta.1/Regents.Cloak_0.10.7_arm64.deb",
+    deb_arm64_sha256: "205bc91a65840aeb73bd4110b8b3c6502e125de8d7124726c1d39919ffb16288",
+    rpm_arm64_filename: "Regents.Cloak-0.10.7-1.aarch64.rpm",
+    rpm_arm64_size_mb: 93.8,
+    rpm_arm64_size_label: "94 MB",
     rpm_arm64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.4-beta.1/Regents.Cloak-0.10.4-1.aarch64.rpm",
-    rpm_arm64_sha256: "0202087810f1866f52d126c27b5e09b04f22772b98e498dc014ec41e90666398",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.7-beta.1/Regents.Cloak-0.10.7-1.aarch64.rpm",
+    rpm_arm64_sha256: "1af01149b37a831a42b582c6023a6a640d004800d573edc7714842d05eccfa15",
     signing: "SHA256SUMS.txt · bwrap + Landlock",
     guide_path: "/docs/cloak/install#install-on-linux-x64-arm64",
     app_requirements: "Ubuntu 24.04+, Debian 13, Fedora, Arch · x64 or ARM64",
     local_ai_requirements:
       "8 GB+ RAM (16 GB+ recommended) · CUDA/Vulkan GPU or CPU · optional multi-GB local models",
     sums_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.4-beta.1/SHA256SUMS.txt",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/linux-0.10.4-beta.1"
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.7-beta.1/SHA256SUMS.txt",
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/linux-0.10.7-beta.1"
   }
   @ios_beta_release %{
     version: "2.0.0",

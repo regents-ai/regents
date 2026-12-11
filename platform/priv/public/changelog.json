@@ -3023,6 +3023,22 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "linux-0-10-7",
+          "date": "2026-12-11",
+          "version": "Linux 0.10.7 Beta",
+          "title": "Linux 0.10.7 Beta",
+          "summary": "Published Regents Cloak 0.10.7 Beta for Linux x64 and ARM64 (linux-0.10.7-beta.1, commit 8f993f35), bringing Linux from 0.10.4 up to the Mac release. Windows stays on 0.10.4 Beta until its 0.10.7 build is ready.",
+          "improvements": [
+            "Added a one-click Test on each Cloud provider key, Enable ZDR and Switch to Cloud allowed in the Cloud filter bar, a Chat button on each installed Local model, Get Testnet ZEC for an empty Zcash Testnet wallet, a Taskmarket Net profit pill with a Deposit into Private Funds shortcut, and a Wallet Backups card in Settings.",
+            "Added verified model sharing over HTTPS with a show-in-folder button on Verified Local Bundles; the Network Watcher now recognizes model-sharing traffic instead of flagging it. Peer-to-peer sharing stays off on Linux.",
+            "Saved secrets are sealed with the desktop keyring. On a session with no keyring, Cloak refuses to save a new secret rather than write its key to a plain file; secrets saved by 0.10.4 can still be read."
+          ],
+          "fixes": [
+            "The Linux and Windows builds compile and pass their checks again after the 0.10.6 security update.",
+            "Updated the Linux download record on /cloak/download to the five 0.10.7 packages with their sizes and SHA-256 checksums."
+          ]
+        },
+        {
           "id": "mac-0-10-6",
           "date": "2026-12-11",
           "version": "Mac 0.10.6 Beta (728)",
