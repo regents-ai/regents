@@ -418,6 +418,10 @@
   transform: translateX(0.9rem);
 }
 
+:dir(rtl) .siwa-toggle[data-checked="true"] .siwa-toggle__thumb {
+  transform: translateX(-0.9rem);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .siwa-toggle:not(:disabled):hover {
     border-color: var(--color-fg);
@@ -471,6 +475,7 @@
 .siwa-events__row {
   display: grid;
   gap: var(--space-1);
+  min-width: 0;
   padding-block: var(--space-2);
   padding-inline-start: var(--space-2);
   border-inline-start: 2px solid var(--hairline);
@@ -537,6 +542,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
+  max-inline-size: 100%;
 }
 
 .siwa-agents__meta {
@@ -549,14 +556,19 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+  min-width: 0;
+  max-inline-size: 100%;
   padding-block-start: 0.25rem;
 }
 
-/* Per-site daily activity bar chart (`SiwaActivityChart`: SSR bars + vgpu 0.6.0 canvas). */
+/* Per-site daily activity bar chart (`SiwaActivityChart`: SSR bars + vgpu 0.6.0 canvas).
+   Time-series bars stay chronological left-to-right even in RTL locales to match
+   the WebGPU shader and UTC span readout. */
 .siwa-chart {
   --siwa-chart-verified: light-dark(var(--ash-action), var(--palette-powder-blue));
   display: grid;
   gap: var(--space-1);
+  min-inline-size: 0;
   padding: var(--space-2);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
@@ -565,7 +577,9 @@
 
 .siwa-chart__plot {
   position: relative;
+  min-inline-size: 0;
   block-size: 8.25rem;
+  direction: ltr;
 }
 
 .siwa-chart__bars {
@@ -574,8 +588,13 @@
   display: flex;
   align-items: flex-end;
   gap: 2px;
+  min-inline-size: 0;
   block-size: 100%;
   padding-block-start: var(--space-1);
+}
+
+.siwa-chart[data-days="90"] .siwa-chart__bars {
+  gap: 1px;
 }
 
 .siwa-chart__gpu {
@@ -615,7 +634,7 @@
   flex-direction: column;
   justify-content: flex-end;
   block-size: 100%;
-  min-inline-size: 2px;
+  min-inline-size: 0;
   border-radius: var(--radius-xs);
   background: color-mix(in oklab, var(--hairline) 45%, transparent);
   overflow: hidden;
@@ -660,6 +679,8 @@
 }
 
 .siwa-chart__readout {
+  direction: ltr;
+  unicode-bidi: isolate;
   transition: color var(--duration-fast) var(--ease-out);
 }
 
@@ -699,6 +720,7 @@
 .siwa-roster__row {
   display: grid;
   gap: var(--space-1);
+  min-width: 0;
   padding-block: var(--space-2);
   padding-inline-start: var(--space-2);
   border-inline-start: 2px solid transparent;
@@ -720,6 +742,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1) var(--space-2);
+  min-width: 0;
 }
 
 .siwa-roster__subject {
@@ -775,6 +798,7 @@
 /* Keys: the prefix, its dates, whether it is in use and Revoke. */
 .siwa-keys {
   display: grid;
+  min-inline-size: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -785,6 +809,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
+  min-inline-size: 0;
   min-block-size: 44px;
   padding-block: var(--space-1);
 }
@@ -796,6 +821,7 @@
 .siwa-keys__dates {
   flex: 1 1 12rem;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* A new key, shown once, in a well inside its card: the whole key wraps rather
@@ -930,6 +956,10 @@
   transition: transform var(--duration-slow) var(--ease-out);
 }
 
+:dir(rtl) .siwa-meter > span {
+  transform-origin: right center;
+}
+
 /* Reduced motion wins across every SIWA Console transition and GPU canvas. */
 @media (prefers-reduced-motion: reduce) {
   .siwa-halo__canvas,
@@ -1016,6 +1046,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
   min-block-size: 44px;
   padding-block: var(--space-2);
 }
@@ -1033,6 +1064,7 @@
 .siwa-agents__cell,
 .siwa-invoices__cell {
   min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--color-fg-muted);
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line);
@@ -1079,8 +1111,32 @@
 }
 }
 
-/* The amount clears the dollar sign. Unlayered, like the shared field it adjusts. */
+/* Unlayered overrides for shared Regent.Primitives rules (which live outside
+   @layer regents-product). */
 .siwa-money input {
   padding-inline-start: calc(var(--space-2) + 1.5ch);
   font-variant-numeric: tabular-nums;
+}
+
+/* Keep the 2-crumb SIWA breadcrumb ("Sites > <site>") readable on narrow phones
+   instead of collapsing "Sites" to its two-letter initialism "Si". */
+#siwa-crumbs .rg-crumbs__crumb:not([data-place="here"]) .rg-crumbs__name {
+  display: inline;
+}
+
+#siwa-crumbs .rg-crumbs__initials {
+  display: none;
+}
+
+/* Signal pills (PQ, AgentBook, ERC-8004, Hello Card) truncate cleanly inside
+   narrow cards with full values in `title` and the expanded Details drawer. */
+.siwa-agents__signals .rg-status,
+.siwa-events__tags .rg-status {
+  display: inline-block;
+  width: auto;
+  max-inline-size: min(100%, 22rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
 }

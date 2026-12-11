@@ -67,6 +67,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   alias Regents.SiwaControl
   alias Regents.SiwaControl.{Refusal, Secret, Tokens}
   alias RegentsWeb.Live.Session
+  alias RegentsWeb.Siwa.BreakUiFixtures
   alias RegentsWeb.{Motion, Read}
 
   @reads [:company, :sites, :site, :agents, :more_agents, :invoices, :more_invoices]
@@ -140,11 +141,83 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   @impl true
   def update(assigns, socket) do
     socket = assign(socket, assigns)
-    owner = owner(socket.assigns)
+    mode = socket.assigns[:break_ui_mode]
 
-    if owner == socket.assigns.owner,
-      do: {:ok, socket},
-      else: {:ok, socket |> assign(owner: owner) |> fresh() |> begin()}
+    if BreakUiFixtures.active?(mode) do
+      {:ok, apply_break_ui(socket, mode)}
+    else
+      owner = owner(socket.assigns)
+
+      if owner == socket.assigns.owner,
+        do: {:ok, socket},
+        else: {:ok, socket |> assign(owner: owner) |> fresh() |> begin()}
+    end
+  end
+
+  defp apply_break_ui(socket, mode) do
+    account = socket.assigns.account || BreakUiFixtures.dev_account(mode)
+    page = socket.assigns.page
+    site_id = socket.assigns.site_id || "00000000-0000-4000-8000-000000000001"
+    owner = {:break_ui, mode, account.id, page, site_id}
+
+    if socket.assigns.owner == owner do
+      socket
+    else
+      company = BreakUiFixtures.company_payload(mode)
+
+      socket =
+        socket
+        |> assign(account: account, owner: owner)
+        |> fresh()
+        |> assign(company: BreakUiFixtures.read_ready(account.id, company))
+
+      case page do
+        :siwa_overview ->
+          rows = BreakUiFixtures.overview_agents(mode)
+
+          socket
+          |> assign(
+            agents: BreakUiFixtures.read_ready(account.id, %{rows: []}),
+            next: if(mode in [:worst, :huge], do: "break-ui-cursor", else: nil)
+          )
+          |> stream(:agents, rows, reset: true)
+
+        :siwa_sites ->
+          sites = BreakUiFixtures.sites_payload(mode)
+          assign(socket, sites: BreakUiFixtures.read_ready(account.id, sites))
+
+        :siwa_site ->
+          detail = BreakUiFixtures.site_detail_payload(mode, site_id)
+
+          selected =
+            case detail.site_agents do
+              [%{"subject" => sub} | _] when mode == :worst -> sub
+              _ -> nil
+            end
+
+          days = if mode in [:worst, :huge], do: 90, else: 30
+
+          assign(socket,
+            site: BreakUiFixtures.read_ready({account.id, site_id}, detail),
+            selected_agent: selected,
+            stats_days: days
+          )
+
+        :siwa_billing ->
+          rows = BreakUiFixtures.invoices_payload(mode)
+          read_val = if rows == [], do: nil, else: %{rows: []}
+
+          socket
+          |> assign(
+            invoices: BreakUiFixtures.read_ready(account.id, read_val),
+            invoices_next: if(mode in [:worst, :huge], do: "break-ui-cursor", else: nil)
+          )
+          |> stream(:invoices, rows, reset: true)
+
+        _other ->
+          socket
+      end
+    end
   end
 
   defp owner(%{account: nil}), do: nil
@@ -343,10 +416,20 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   def handle_event("change_stats_days", %{"days" => days_str}, socket) do
     days = if days_str == "90", do: 90, else: 30
 
-    {:noreply,
-     socket
-     |> assign(stats_days: days)
-     |> act({:load_site_stats, socket.assigns.site_id, days})}
+    if BreakUiFixtures.active?(socket.assigns[:break_ui_mode]) do
+      {:noreply,
+       socket
+       |> assign(stats_days: days)
+       |> put_site(
+         socket.assigns.site_id || "00000000-0000-4000-8000-000000000001",
+         &Map.put(&1, :stats, BreakUiFixtures.site_stats(days))
+       )}
+    else
+      {:noreply,
+       socket
+       |> assign(stats_days: days)
+       |> act({:load_site_stats, socket.assigns.site_id, days})}
+    end
   end
 
   def handle_event("add_site", _params, socket), do: {:noreply, assign(socket, adding: true)}
@@ -1036,8 +1119,16 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   defp least_cap(nil), do: @least_cap
 
-  defp least_cap(%{"feeCents" => fee}),
-    do: fee |> Decimal.round(0, :ceiling) |> Decimal.to_integer()
+  defp least_cap(%{"feeCents" => nil}), do: @least_cap
+
+  defp least_cap(%{"feeCents" => fee}) do
+    fee
+    |> to_decimal()
+    |> Decimal.round(0, :ceiling)
+    |> Decimal.to_integer()
+  end
+
+  defp least_cap(_usage), do: @least_cap
 
   defp section({:set_cap, _cap_cents}), do: "cap"
   defp section({:create_company, _params}), do: "company"
@@ -1308,6 +1399,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
           id={field.id}
           name={@form[:name].name}
           value={@form[:name].value}
+          maxlength="100"
           autocomplete="organization"
           phx-debounce="blur"
           aria-invalid={field.aria_invalid}
@@ -1563,22 +1655,37 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
           <span class="siwa-agents__cell">
             <span class="visually-hidden">First seen</span>
             <time datetime={DateTime.to_iso8601(agent.at)}>{date(agent.at)}</time>
-            <span :if={agent.verified_requests} class="siwa-agents__meta">
-              · {count(agent.verified_requests)} reqs
+            <span
+              :if={is_integer(agent.verified_requests) and agent.verified_requests > 0}
+              class="siwa-agents__meta"
+            >
+              · {req_count(agent.verified_requests)}
             </span>
           </span>
           <div :if={agent_signals?(agent)} class="siwa-agents__signals">
             <P.status :if={agent.effective_policy in ["hybrid_both", "pq_only"]} tone="info">
               {if agent.effective_policy == "pq_only", do: "PQ-only", else: "PQ hybrid"}
             </P.status>
-            <P.status :if={agent.agent_book} tone="success">
+            <P.status
+              :if={agent.agent_book}
+              tone="success"
+              title={agent.agent_book["humanId"]}
+            >
               AgentBook · {short_id(agent.agent_book["humanId"])}
             </P.status>
-            <P.status :if={agent.erc8004} tone="info">
+            <P.status
+              :if={agent.erc8004}
+              tone="info"
+              title={"ERC-8004 · #{agent.erc8004["agentId"]}"}
+            >
               ERC-8004 · {agent.erc8004["agentId"]}
             </P.status>
-            <P.status :if={agent.hello_card} tone="info">
-              Card · {agent.hello_card["pairedOn"]} ({agent.hello_card["name"]})
+            <P.status
+              :if={agent.hello_card}
+              tone="info"
+              title={hello_card_label(agent.hello_card)}
+            >
+              {hello_card_label(agent.hello_card)}
             </P.status>
           </div>
         </li>
@@ -2024,6 +2131,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
           id={field.id}
           name={@form[:name].name}
           value={@form[:name].value}
+          maxlength="100"
           autocomplete="off"
           phx-debounce="200"
           aria-invalid={field.aria_invalid}
@@ -2062,6 +2170,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
           id={field.id}
           name={@form[:audience].name}
           value={@form[:audience].value}
+          maxlength="64"
           autocomplete="off"
           autocapitalize="none"
           spellcheck="false"
@@ -2210,6 +2319,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
             id={field.id}
             name={details[:name].name}
             value={details[:name].value}
+            maxlength="100"
             autocomplete="off"
             phx-debounce="blur"
             aria-invalid={field.aria_invalid}
@@ -2359,6 +2469,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
               id={field.id}
               name={blk[:value].name}
               value={blk[:value].value}
+              maxlength="128"
               placeholder="eip155:8453:0x…"
               autocomplete="off"
               autocapitalize="none"
@@ -2378,6 +2489,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
             id={field.id}
             name={blk[:reason].name}
             value={blk[:reason].value}
+            maxlength="200"
             placeholder="Abusive scraping, compromised key, etc."
             autocomplete="off"
             aria-invalid={field.aria_invalid}
@@ -2406,7 +2518,9 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
           </P.status>
           <code class="siwa-blocked__value">{entry["value"]}</code>
           <span class="siwa-keys__dates rg-muted">
-            <span :if={entry["reason"]}>{entry["reason"]} · </span>Added {day(entry["createdAt"])}
+            <span :if={present?(entry["reason"])}>{entry["reason"]} · </span>Added {day(
+              entry["createdAt"]
+            )}
           </span>
           <P.button
             id={"siwa-unblock-#{entry["id"]}"}
@@ -2460,7 +2574,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
           :for={ev <- @events}
           id={"siwa-event-#{ev["id"]}"}
           class="siwa-events__row"
-          data-outcome={ev["outcome"]}
+          data-outcome={event_kind_name(ev)}
         >
           <div class="siwa-events__top">
             <P.status tone={event_tone(ev)} class="siwa-events__badge">
@@ -2474,7 +2588,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
               <code>{ev["errorCode"]}</code>
             </span>
             <span class="siwa-events__meta rg-muted">
-              <span :if={ev["latencyMs"]}>{ev["latencyMs"]} ms · </span>
+              <span :if={is_integer(ev["latencyMs"])}>{count(ev["latencyMs"])} ms · </span>
               {short_time(ev["recordedAt"])}
             </span>
           </div>
@@ -2485,14 +2599,34 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
               <P.status :if={ev["effectivePolicy"] in ["hybrid_both", "pq_only"]} tone="info">
                 {if ev["effectivePolicy"] == "pq_only", do: "PQ-only", else: "PQ hybrid"}
               </P.status>
-              <P.status :if={ev["hasAgentBook"]} tone="success">
-                AgentBook<span :if={ev["agentBookHumanId"]}> · {short_id(ev["agentBookHumanId"])}</span>
+              <P.status
+                :if={ev["hasAgentBook"]}
+                tone="success"
+                title={ev["agentBookHumanId"]}
+              >
+                {if present?(ev["agentBookHumanId"]),
+                  do: "AgentBook · #{short_id(ev["agentBookHumanId"])}",
+                  else: "AgentBook"}
               </P.status>
-              <P.status :if={ev["hasErc8004"]} tone="info">
-                ERC-8004<span :if={ev["erc8004AgentId"]}> · {ev["erc8004AgentId"]}</span>
+              <P.status
+                :if={ev["hasErc8004"]}
+                tone="info"
+                title={
+                  if present?(ev["erc8004AgentId"]),
+                    do: "ERC-8004 · #{ev["erc8004AgentId"]}",
+                    else: "ERC-8004"
+                }
+              >
+                {if present?(ev["erc8004AgentId"]),
+                  do: "ERC-8004 · #{ev["erc8004AgentId"]}",
+                  else: "ERC-8004"}
               </P.status>
-              <P.status :if={ev["helloCard"]} tone="info">
-                Card · {ev["helloCard"]["pairedOn"]} ({ev["helloCard"]["name"]})
+              <P.status
+                :if={ev["helloCard"]}
+                tone="info"
+                title={hello_card_label(ev["helloCard"])}
+              >
+                {hello_card_label(ev["helloCard"])}
               </P.status>
             </span>
             <P.button
@@ -2854,25 +2988,57 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     ]
   end
 
-  defp event_tone(%{"outcome" => "verified"}), do: "success"
+  defp event_kind(%{"outcome" => "verified"}), do: :verified
+  defp event_kind(%{"outcome" => "blocked"}), do: :blocked
+  defp event_kind(%{"outcome" => "policy_refused"}), do: :policy_refused
+  defp event_kind(%{"outcome" => "billing_refused"}), do: :billing_refused
 
-  defp event_tone(%{"outcome" => outcome}) when outcome in ["blocked", "policy_refused"],
-    do: "warning"
+  defp event_kind(%{"errorCode" => code}) when is_binary(code) do
+    cond do
+      code == "agent_blocked" ->
+        :blocked
 
-  defp event_tone(_event), do: "error"
+      String.starts_with?(code, "site_policy_") or
+          code in ["algorithm_downgrade_refused", "pq_signature_required"] ->
+        :policy_refused
 
-  defp event_label(%{"outcome" => "verified"}), do: "Verified"
-  defp event_label(%{"outcome" => "blocked"}), do: "Blocked"
-  defp event_label(%{"outcome" => "policy_refused"}), do: "Policy"
-  defp event_label(%{"outcome" => "billing_refused"}), do: "Billing"
-  defp event_label(_event), do: "Refused"
+      code in ["billing_required", "agent_cap_reached"] ->
+        :billing_refused
 
-  defp event_icon(%{"outcome" => "verified"}), do: "check"
+      true ->
+        :refused
+    end
+  end
 
-  defp event_icon(%{"outcome" => outcome}) when outcome in ["blocked", "policy_refused"],
-    do: "shield-alert"
+  defp event_kind(_event), do: :refused
 
-  defp event_icon(_event), do: "x"
+  defp event_kind_name(event), do: event |> event_kind() |> Atom.to_string()
+
+  defp event_tone(event) do
+    case event_kind(event) do
+      :verified -> "success"
+      kind when kind in [:blocked, :policy_refused] -> "warning"
+      _other -> "error"
+    end
+  end
+
+  defp event_label(event) do
+    case event_kind(event) do
+      :verified -> "Verified"
+      :blocked -> "Blocked"
+      :policy_refused -> "Policy"
+      :billing_refused -> "Billing"
+      :refused -> "Refused"
+    end
+  end
+
+  defp event_icon(event) do
+    case event_kind(event) do
+      :verified -> "check"
+      kind when kind in [:blocked, :policy_refused] -> "shield-alert"
+      _other -> "x"
+    end
+  end
 
   attr :id, :string, required: true
 
@@ -3043,6 +3209,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
       <div
         id="siwa-activity-chart"
         class="siwa-chart"
+        data-days={@days}
         role="img"
         aria-label={"Daily verified and refused requests over #{@days} days"}
         phx-hook="SiwaActivityChart"
@@ -3061,7 +3228,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
               data-agents={bar.agents}
               data-verified-pct={bar.verified_pct}
               data-refused-pct={bar.refused_pct}
-              title={"#{bar.day}: #{bar.verified} verified, #{bar.refused} refused, #{bar.agents} unique agents"}
+              title={"#{bar.day}: #{count(bar.verified)} verified, #{count(bar.refused)} refused, #{unique_agent_count(bar.agents)}"}
             >
               <span
                 :if={bar.refused_pct > 0}
@@ -3157,14 +3324,22 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
               <P.status :if={ag["effectivePolicy"] in ["hybrid_both", "pq_only"]} tone="info">
                 {if ag["effectivePolicy"] == "pq_only", do: "PQ-only", else: "PQ hybrid"}
               </P.status>
-              <P.status :if={ag["agentBook"]} tone="success">
+              <P.status :if={ag["agentBook"]} tone="success" title={ag["agentBook"]["humanId"]}>
                 AgentBook · {short_id(ag["agentBook"]["humanId"])}
               </P.status>
-              <P.status :if={ag["erc8004"]} tone="info">
+              <P.status
+                :if={ag["erc8004"]}
+                tone="info"
+                title={"ERC-8004 · #{ag["erc8004"]["agentId"]}"}
+              >
                 ERC-8004 · {ag["erc8004"]["agentId"]}
               </P.status>
-              <P.status :if={ag["helloCard"]} tone="info">
-                Card · {ag["helloCard"]["pairedOn"]} ({ag["helloCard"]["name"]})
+              <P.status
+                :if={ag["helloCard"]}
+                tone="info"
+                title={hello_card_label(ag["helloCard"])}
+              >
+                {hello_card_label(ag["helloCard"])}
               </P.status>
             </span>
             <div class="siwa-actions">
@@ -3247,8 +3422,8 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
         <dt>World AgentBook humanId</dt>
         <dd>
           <code>{@agent["agentBook"]["humanId"]}</code>
-          <span :if={@agent["agentBook"]["agentCount"]} class="rg-muted">
-            ({@agent["agentBook"]["agentCount"]} linked agents)
+          <span :if={is_integer(@agent["agentBook"]["agentCount"])} class="rg-muted">
+            ({linked_agent_count(@agent["agentBook"]["agentCount"])})
           </span>
         </dd>
       </div>
@@ -3257,7 +3432,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
         <dd>
           <code>{@agent["erc8004"]["agentId"]}</code>
           <a
-            :if={@agent["erc8004"]["profileUrl"]}
+            :if={safe_https_url?(@agent["erc8004"]["profileUrl"])}
             class="siwa-link"
             href={@agent["erc8004"]["profileUrl"]}
             target="_blank"
@@ -3271,9 +3446,10 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
         <dt>Paired with a Regents account (Hello Card)</dt>
         <dd>
           Paired on <code>{@agent["helloCard"]["pairedOn"]}</code>
-          as <strong>{@agent["helloCard"]["name"]}</strong>
-          (profile <code>{@agent["helloCard"]["person"]}</code>
-          · pairing evidence, not approval of this action)
+          <span :if={present?(@agent["helloCard"]["name"])}>
+            as <strong>{@agent["helloCard"]["name"]}</strong>
+          </span>
+          (<span :if={present?(@agent["helloCard"]["person"])}>profile <code>{@agent["helloCard"]["person"]}</code> · </span>pairing evidence, not approval of this action)
         </dd>
       </div>
     </dl>
@@ -3310,20 +3486,33 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     Enum.map(series, fn row ->
       verified = row["verifiedRequests"] || 0
       refused = row["refusedRequests"] || 0
+      {verified_pct, refused_pct} = stacked_pcts(verified, refused, peak)
 
       %{
         day: row["day"],
         verified: verified,
         refused: refused,
         agents: row["uniqueAgents"] || 0,
-        verified_pct: pct_height(verified, peak),
-        refused_pct: pct_height(refused, peak)
+        verified_pct: verified_pct,
+        refused_pct: refused_pct
       }
     end)
   end
 
-  defp pct_height(0, _peak), do: 0
-  defp pct_height(val, peak), do: max(6, round(val * 100 / peak))
+  defp stacked_pcts(verified, refused, peak) do
+    v = pct_height(verified, peak)
+    r = pct_height(refused, peak)
+
+    if v + r > 100 do
+      excess = v + r - 100
+      if v >= r, do: {max(6, v - excess), r}, else: {v, max(6, r - excess)}
+    else
+      {v, r}
+    end
+  end
+
+  defp pct_height(val, _peak) when not is_integer(val) or val <= 0, do: 0
+  defp pct_height(val, peak), do: min(100, max(6, round(val * 100 / max(peak, 1))))
 
   defp chart_span([]), do: ""
   defp chart_span([only]), do: only.day
@@ -3345,7 +3534,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   # The person's own typing while they have any, otherwise what is saved.
   defp form(drafts, name, saved), do: to_form(Map.get(drafts, name, saved), as: name)
 
-  defp lines(site), do: Enum.join(site["origins"], "\n")
+  defp lines(site), do: Enum.join(site["origins"] || [], "\n")
 
   # A sandbox site, which the page calls a practice site.
   defp practice?(site), do: site["environment"] == "sandbox"
@@ -3354,6 +3543,11 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   # address, by its handle (siwa-server v100, agent clients 2.13).
   defp agent_request(%{"origins" => [address | _], "audience" => handle}),
     do: "uv run siwa_agent.py request GET #{address}/ --handle #{handle}"
+
+  defp agent_request(%{"audience" => handle}),
+    do: "uv run siwa_agent.py request GET http://localhost:4000/ --handle #{handle}"
+
+  defp agent_request(_site), do: ""
 
   defp pending?(pending, kind), do: Enum.any?(pending, &(is_tuple(&1) and elem(&1, 0) == kind))
 
@@ -3380,47 +3574,96 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     if String.ends_with?(words, [".", "!", "?"]), do: words, else: words <> "."
   end
 
-  defp day(iso) do
-    {:ok, at, _offset} = DateTime.from_iso8601(iso)
-    date(at)
+  defp day(iso) when is_binary(iso) do
+    case DateTime.from_iso8601(iso) do
+      {:ok, at, _offset} -> date(at)
+      _invalid -> ""
+    end
   end
+
+  defp day(_other), do: ""
 
   defp date(at), do: Calendar.strftime(at, "%-d %b %Y")
 
   # A period's first and last days; it ends the moment its last day does.
-  defp period(%{"periodStartsAt" => starts, "periodEndsAt" => ends}) do
-    {:ok, starts, _offset} = DateTime.from_iso8601(starts)
-    {:ok, ends, _offset} = DateTime.from_iso8601(ends)
-    last = DateTime.add(ends, -1, :second)
+  defp period(%{"periodStartsAt" => starts, "periodEndsAt" => ends})
+       when is_binary(starts) and is_binary(ends) do
+    with {:ok, starts, _offset} <- DateTime.from_iso8601(starts),
+         {:ok, ends, _offset} <- DateTime.from_iso8601(ends) do
+      last = DateTime.add(ends, -1, :second)
 
-    cond do
-      {starts.year, starts.month} == {last.year, last.month} -> "#{starts.day}–#{date(last)}"
-      starts.year == last.year -> "#{Calendar.strftime(starts, "%-d %b")} – #{date(last)}"
-      true -> "#{date(starts)} – #{date(last)}"
+      cond do
+        {starts.year, starts.month} == {last.year, last.month} -> "#{starts.day}–#{date(last)}"
+        starts.year == last.year -> "#{Calendar.strftime(starts, "%-d %b")} – #{date(last)}"
+        true -> "#{date(starts)} – #{date(last)}"
+      end
+    else
+      _invalid -> ""
     end
   end
 
-  defp count(number), do: number |> Integer.to_string() |> RegentFormat.add_delimiters()
+  defp period(_usage), do: ""
+
+  defp count(number) when is_integer(number),
+    do: number |> Integer.to_string() |> RegentFormat.add_delimiters()
+
+  defp count(_other), do: "0"
 
   defp agent_count(1), do: "1 agent"
   defp agent_count(agents), do: "#{count(agents)} agents"
 
+  defp req_count(1), do: "1 req"
+  defp req_count(n), do: "#{count(n)} reqs"
+
+  defp linked_agent_count(1), do: "1 linked agent"
+  defp linked_agent_count(n), do: "#{count(n)} linked agents"
+
+  defp unique_agent_count(1), do: "1 unique agent"
+  defp unique_agent_count(n), do: "#{count(n)} unique agents"
+
+  defp present?(value) when is_binary(value), do: String.trim(value) != ""
+  defp present?(_other), do: false
+
+  defp safe_https_url?(url) when is_binary(url), do: String.starts_with?(url, "https://")
+  defp safe_https_url?(_other), do: false
+
+  defp hello_card_label(%{"pairedOn" => paired_on} = card) do
+    if present?(card["name"]),
+      do: "Card · #{paired_on} (#{card["name"]})",
+      else: "Card · #{paired_on}"
+  end
+
+  defp hello_card_label(_other), do: "Card"
+
   defp included(%{"activeAgents" => counted, "includedAgents" => included})
-       when counted > included,
+       when is_integer(counted) and is_integer(included) and counted > included,
        do: "#{count(counted - included)} past the #{count(included)} included"
 
-  defp included(%{"includedAgents" => included}), do: "Of #{count(included)} included"
+  defp included(%{"includedAgents" => included}) when is_integer(included),
+    do: "Of #{count(included)} included"
 
-  defp used(%{"activeAgents" => counted, "includedAgents" => included}),
-    do: min(100, div(counted * 100, included))
+  defp included(_usage), do: ""
+
+  defp used(%{"activeAgents" => counted, "includedAgents" => included})
+       when is_integer(counted) and is_integer(included) and included > 0,
+       do: min(100, div(max(counted, 0) * 100, included))
+
+  defp used(%{"activeAgents" => counted}) when is_integer(counted) and counted > 0, do: 100
+  defp used(_usage), do: 0
 
   defp reach(%{"capCents" => nil}, _usage), do: "No limit on fees"
-  defp reach(_customer, %{"maxAgents" => most}), do: "Up to #{count(most)} agents"
+
+  defp reach(_customer, %{"maxAgents" => most}) when is_integer(most),
+    do: "Up to #{count(most)} agents"
+
+  defp reach(_customer, _usage), do: "Cap active"
 
   # Dollars from cents, exactly: a fee with a tenth of a cent shows all three places.
+  defp money(nil), do: "$0.00"
   defp money(cents) when is_integer(cents), do: money(Decimal.new(cents))
 
   defp money(cents) do
+    cents = to_decimal(cents)
     places = if Decimal.integer?(cents), do: 2, else: 3
 
     "$" <>
@@ -3430,10 +3673,22 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
        |> RegentFormat.add_delimiters())
   end
 
+  defp to_decimal(%Decimal{} = value), do: value
+  defp to_decimal(value) when is_integer(value), do: Decimal.new(value)
+
+  defp to_decimal(value) when is_binary(value) do
+    case Decimal.parse(value) do
+      {dec, ""} -> dec
+      _other -> Decimal.new(0)
+    end
+  end
+
+  defp to_decimal(_other), do: Decimal.new(0)
+
   defp dollars(nil), do: ""
 
   defp dollars(cents),
-    do: cents |> Decimal.new() |> Decimal.div(100) |> RegentFormat.decimal_to_string(2)
+    do: cents |> to_decimal() |> Decimal.div(100) |> RegentFormat.decimal_to_string(2)
 
   defp cap_errors(%{"cap" => %{"capCents" => words}}), do: words
   defp cap_errors(_errors), do: []
@@ -3441,7 +3696,11 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   # What a site's server sends SIWA to check a signed request, with one of its keys, for the host of
   # the site's first origin.
   defp example(site) do
-    authority = site["origins"] |> List.first() |> String.split("://", parts: 2) |> List.last()
+    authority =
+      case site["origins"] do
+        [first | _] when is_binary(first) -> first |> String.split("://", parts: 2) |> List.last()
+        _none -> "your-site.example"
+      end
 
     """
     POST #{SiwaControl.url()}/api/shared/siwa/http-verify

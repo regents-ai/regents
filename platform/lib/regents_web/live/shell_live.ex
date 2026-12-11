@@ -36,6 +36,7 @@ defmodule RegentsWeb.ShellLive do
   alias RegentsWeb.Redeem.RedeemLive
   alias RegentsWeb.RegentOpsLive
   alias RegentsWeb.RouteCatalog
+  alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Siwa.ConsoleLive, as: SiwaConsoleLive
 
   alias RegentsWeb.Account.{Names, Pages, Points}
@@ -61,6 +62,7 @@ defmodule RegentsWeb.ShellLive do
        blog_post: nil,
        docs: nil,
        siwa_site_id: params["site_id"],
+       break_ui_mode: if(BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo),
        shell_instance: System.unique_integer([:positive, :monotonic]),
        pair_start: nil
      )
@@ -83,6 +85,15 @@ defmodule RegentsWeb.ShellLive do
        route_spec: route_spec,
        route_params: params,
        siwa_site_id: params["site_id"],
+       break_ui_mode:
+         if(BreakUi.enabled?(),
+           do:
+             if(Map.has_key?(params, "data"),
+               do: BreakUi.mode(params),
+               else: socket.assigns[:break_ui_mode] || :demo
+             ),
+           else: :demo
+         ),
        pair_start: PairLive.start(params)
      )
      |> load_regent_route(route_spec, params)
@@ -377,6 +388,7 @@ defmodule RegentsWeb.ShellLive do
           signed_out_reason={@signed_out_reason}
           page={@live_action}
           site_id={@siwa_site_id}
+          break_ui_mode={@break_ui_mode}
         />
 
         <.live_component

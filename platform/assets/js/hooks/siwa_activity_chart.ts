@@ -85,7 +85,8 @@ export const SiwaActivityChart: Hook = {
       if (!container || series.length === 0) return null
       const rect = container.getBoundingClientRect()
       if (rect.width <= 0) return null
-      const ratio = (clientX - rect.left) / rect.width
+      const rtl = getComputedStyle(container).direction === "rtl"
+      const ratio = rtl ? (rect.right - clientX) / rect.width : (clientX - rect.left) / rect.width
       if (ratio < 0 || ratio > 1) return null
       return Math.min(series.length - 1, Math.max(0, Math.floor(ratio * series.length)))
     }
@@ -183,7 +184,7 @@ export const SiwaActivityChart: Hook = {
 
     this.syncSeries = () => {
       series = readSeries(root)
-      if (activeIdx !== null && activeIdx >= series.length) updateReadout(null)
+      if (activeIdx !== null) updateReadout(null)
       syncSeriesGpu?.(series)
     }
 
