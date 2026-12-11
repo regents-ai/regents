@@ -125,7 +125,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, "# Download Regents Cloak")
 
       win = Cloak.windows_beta_release()
-      assert win.tag == "windows-0.10.4-beta.1"
+      assert win.tag == "windows-0.10.7-beta.1"
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, win.exe_sha256)
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, win.msi_sha256)
       assert String.contains?(hub_md, win.tag)

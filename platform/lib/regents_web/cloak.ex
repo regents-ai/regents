@@ -104,33 +104,33 @@ defmodule RegentsWeb.Cloak do
   @download_hub_path "/cloak/download"
   @download_page_path "/cloak/download/mac"
   @windows_beta_release %{
-    version: "0.10.4",
+    version: "0.10.7",
     channel: "Beta",
-    tag: "windows-0.10.4-beta.1",
+    tag: "windows-0.10.7-beta.1",
     min_os: "Windows 11",
     arch: "x64",
-    exe_filename: "Regents.Cloak_0.10.4_x64-setup.exe",
-    exe_size_mb: 233.1,
-    exe_size_label: "233 MB",
+    exe_filename: "Regents.Cloak_0.10.7_x64-setup.exe",
+    exe_size_mb: 234.7,
+    exe_size_label: "235 MB",
     exe_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.10.4-beta.1/Regents.Cloak_0.10.4_x64-setup.exe",
-    exe_sha256: "e54d8eb7007fd8df9ac9be3eed4b16a0973789facae1a095d50098e23e090cb5",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.10.7-beta.1/Regents.Cloak_0.10.7_x64-setup.exe",
+    exe_sha256: "308989bce67c051c8e047adeed530faf86471112fcb1e32cb6cccadefda77301",
     exe_sig_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.10.4-beta.1/Regents.Cloak_0.10.4_x64-setup.exe.sig",
-    msi_filename: "Regents.Cloak_0.10.4_x64_en-US.msi",
-    msi_size_mb: 290.1,
-    msi_size_label: "290 MB",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.10.7-beta.1/Regents.Cloak_0.10.7_x64-setup.exe.sig",
+    msi_filename: "Regents.Cloak_0.10.7_x64_en-US.msi",
+    msi_size_mb: 292.4,
+    msi_size_label: "292 MB",
     msi_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.10.4-beta.1/Regents.Cloak_0.10.4_x64_en-US.msi",
-    msi_sha256: "364770f3917273e4e37b403c9b7547ab96ecd832ac0497b06ac5f3c76006f53a",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.10.7-beta.1/Regents.Cloak_0.10.7_x64_en-US.msi",
+    msi_sha256: "3f6ad1ca998c1513eb73020321af769b2c9595ca81d4e355cd3fff4244b220a7",
     msi_sig_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.10.4-beta.1/Regents.Cloak_0.10.4_x64_en-US.msi.sig",
-    signing: "Signed NSIS & MSI + .sig",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.10.7-beta.1/Regents.Cloak_0.10.7_x64_en-US.msi.sig",
+    signing: "NSIS & MSI · SHA-256 + .sig",
     guide_path: "/docs/cloak/install#install-on-windows-windows-11-x64",
-    app_requirements: "Windows 11 (x64) · 233 MB installer",
+    app_requirements: "Windows 11 (x64) · 235 MB installer",
     local_ai_requirements:
       "8 GB+ RAM (16 GB+ recommended) · CUDA/Vulkan GPU or CPU fallback · optional multi-GB local models",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.10.4-beta.1"
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.10.7-beta.1"
   }
   @linux_beta_release %{
     version: "0.10.7",

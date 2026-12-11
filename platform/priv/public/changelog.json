@@ -3050,6 +3050,22 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "windows-0-10-7",
+          "date": "2026-12-11",
+          "version": "Windows 0.10.7 Beta",
+          "title": "Windows 0.10.7 Beta",
+          "summary": "Published Regents Cloak 0.10.7 Beta for Windows 11 x64 (windows-0.10.7-beta.1, commit e188f1e6), bringing Windows from 0.10.4 up to the Mac release. Installed 0.10.4 copies are offered the update in the app.",
+          "improvements": [
+            "Added a one-click Test on each Cloud provider key, Enable ZDR and Switch to Cloud allowed in the Cloud filter bar, a Chat button on each installed Local model, Get Testnet ZEC for an empty Zcash Testnet wallet, a Taskmarket Net profit pill with a Deposit into Private Funds shortcut, and a Wallet Backups card in Settings.",
+            "Chat's provider is picked from one menu that shows which providers are ready, with Sign in, Fund, Top up and Configure one click away.",
+            "Added verified model sharing over HTTPS with a show-in-folder button on Verified Local Bundles; the Network Watcher now recognizes model-sharing traffic instead of flagging it. Peer-to-peer sharing stays off on Windows."
+          ],
+          "fixes": [
+            "The 0.10.6 rule that Tor, the local model runner and the other helper programs must each carry a Windows signature applies from the first code-signed Windows build. This beta is not code-signed, so its helpers are checked against the fingerprints built into the app, as in 0.10.4.",
+            "Updated the Windows download record on /cloak/download to the 0.10.7 setup and MSI installers with their sizes and SHA-256 checksums. The Windows installers are not code-signed yet, so Windows asks before running them."
+          ]
+        },
+        {
           "id": "android-3-0-0-beta-6-download",
           "date": "2026-12-11",
           "version": "Android 3.0.0 Beta 6",

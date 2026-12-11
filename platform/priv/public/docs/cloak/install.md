@@ -42,7 +42,7 @@ Copy the signed bundle to `/Applications/Cloak Dev A.app` and remove the build-t
 
 ## Install on Windows (Windows 11 x64)
 
-> **Windows Note:** Windows releases target **Windows 11 (`x64`)** and publish signed NSIS setup installers (`Regents.Cloak_*_x64-setup.exe`, ~233 MB) and enterprise `.msi` packages (`Regents.Cloak_*_x64_en-US.msi`, ~290 MB) on [regents.sh/cloak/download](/cloak/download). Hardware GPU acceleration uses `llama.cpp` over **CUDA** or **Vulkan** (or CPU fallback), secrets seal under **Windows DPAPI** (`Local` user store, zero cloud sync), and Sealed Linux MicroVMs use **Hyper-V** on supported Windows editions.
+> **Windows Note:** Windows releases target **Windows 11 (`x64`)** and publish NSIS setup installers (`Regents.Cloak_*_x64-setup.exe`, ~235 MB) and enterprise `.msi` packages (`Regents.Cloak_*_x64_en-US.msi`, ~292 MB) on [regents.sh/cloak/download](/cloak/download), each with a SHA-256 checksum and a `.sig` file that Cloak checks before an in-app update. The Windows betas are not code-signed yet, so Windows asks before running the installer; check the SHA-256 first. Until the first code-signed build, Cloak checks its helper programs against the fingerprints built into the app rather than by Windows signature. Hardware GPU acceleration uses `llama.cpp` over **CUDA** or **Vulkan** (or CPU fallback), secrets seal under **Windows DPAPI** (`Local` user store, zero cloud sync), and Sealed Linux MicroVMs use **Hyper-V** on supported Windows editions.
 
 1. Download the `.exe` or `.msi` installer from [regents.sh/cloak/download](/cloak/download).
 2. Verify the download hash in PowerShell before running:
