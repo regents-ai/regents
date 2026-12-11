@@ -224,11 +224,13 @@
   color: var(--color-fg-muted);
 }
 
+/* The three choices share a row and wrap when it is too narrow for them; the
+   chosen one's prompt takes the full width underneath. */
 .agent-routine__switcher {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   max-inline-size: 65ch;
-  gap: var(--space-2);
+  gap: 0 var(--space-2);
 }
 
 .agent-routine__option {
@@ -236,12 +238,13 @@
 }
 
 .agent-routine__option label {
-  grid-row: 1;
+  flex: 1 0 auto;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   min-block-size: 2.75rem;
+  white-space: nowrap;
 }
 
 .agent-routine__option input {
@@ -249,8 +252,9 @@
 }
 
 .agent-routine__prompt {
-  grid-column: 1 / -1;
-  grid-row: 2;
+  order: 1;
+  flex-basis: 100%;
+  margin-block-start: var(--space-2);
   display: none;
 }
 

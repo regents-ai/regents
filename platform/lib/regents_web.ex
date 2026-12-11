@@ -32,6 +32,7 @@ defmodule RegentsWeb do
     ],
     exports: [
       # The shared Account web modules every product boundary may use.
+      Account.BreakUiFixtures,
       Account.Identity,
       Account.PairedAgent,
       Account.PrivyPair,

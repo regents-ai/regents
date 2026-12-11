@@ -535,6 +535,17 @@
   overflow-wrap: anywhere;
 }
 
+/* A row's title keeps to two lines, so one long name never stretches the row of
+   cards; its full text is the link's page and the title on hover. */
+.account-product-card__list a > span:first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .account-product-card__list a:hover {
     text-decoration: underline;

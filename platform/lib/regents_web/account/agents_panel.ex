@@ -29,7 +29,7 @@ defmodule RegentsWeb.Account.AgentsPanel do
   alias Regents.Account.Agents.ActivityReading
   alias Regents.Keyfleet.{Activation, Keys}
   alias Regents.Keyfleet.Agents.Upkeep
-  alias RegentsWeb.Account.{AccountSite, AgentPictureController}
+  alias RegentsWeb.Account.{AccountSite, AgentPictureController, BreakUiFixtures}
   alias RegentsWeb.Capabilities
   alias RegentsWeb.Chain.TokenDisplay
   alias RegentsWeb.Components.KeyfleetActivationBanner, as: ActivationBanner
@@ -74,10 +74,10 @@ defmodule RegentsWeb.Account.AgentsPanel do
   def update(%{site_changed: true}, socket),
     do: {:ok, assign(socket, site: site(socket.assigns.account, socket.assigns.agents))}
 
-  def update(%{account: account, id: id, lease: lease}, socket) do
+  def update(%{account: account, id: id, lease: lease, break_ui_fixture: fixture}, socket) do
     {:ok,
      socket
-     |> assign(id: id, lease: lease)
+     |> assign(id: id, lease: lease, break_ui_fixture: fixture)
      |> take_account(account)
      |> read_agents()}
   end
@@ -624,6 +624,22 @@ defmodule RegentsWeb.Account.AgentsPanel do
   end
 
   defp activity(state), do: state
+
+  # The dev-only `/break-ui` agents stand in for the account's own.
+  defp read_agents(%{assigns: %{break_ui_fixture: mode}} = socket) when not is_nil(mode) do
+    %{agents: agents, activation: activation, site: site} = BreakUiFixtures.agents_panel(mode)
+
+    socket
+    |> assign(
+      agents: agents,
+      site: site,
+      keyfleet_activation: activation,
+      keyfleet_schedule: [],
+      schedule_by_wallet: schedule_by_wallet(activation, []),
+      now: DateTime.utc_now()
+    )
+    |> refresh_schedule_modal()
+  end
 
   # The open agent is read again with the list, so its dialog closes on its own
   # once the agent is unpaired.

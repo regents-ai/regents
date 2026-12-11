@@ -10,6 +10,7 @@ defmodule RegentsWeb.Account do
       AgentReadsController,
       AgentStart,
       AgentStartLive,
+      BreakUiFixtures,
       Identity,
       MenuAgents,
       MenuLive,

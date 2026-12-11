@@ -19,7 +19,7 @@ defmodule RegentsWeb.Account.Pages do
   alias Regents.Account.Actors.Human
   alias Regents.Keyfleet.Activation
   alias Regents.Products.AccountOverview
-  alias RegentsWeb.Account.{AgentsPanel, MenuAgents, PairingBox}
+  alias RegentsWeb.Account.{AgentsPanel, BreakUiFixtures, MenuAgents, PairingBox}
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.Read
 
@@ -48,6 +48,13 @@ defmodule RegentsWeb.Account.Pages do
     )
     |> follow_agents()
     |> follow_linked_identities()
+  end
+
+  # The dev-only `/break-ui` reads stand in for the account's own.
+  def route(%{assigns: %{break_ui_fixture: mode}} = socket, route_spec) when not is_nil(mode) do
+    socket
+    |> let_go_of_points(route_spec)
+    |> BreakUiFixtures.put_reads(BreakUiFixtures.pages(route_spec.route_id, mode))
   end
 
   def route(socket, route_spec) do

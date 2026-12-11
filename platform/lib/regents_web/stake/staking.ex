@@ -20,7 +20,7 @@ defmodule RegentsWeb.Stake.Staking do
   alias Regents.Stake
   alias Regents.Stake.Facts, as: StakingFacts
   alias Regents.Stake.SnapshotCache
-  alias RegentsWeb.Account.Identity
+  alias RegentsWeb.Account.{BreakUiFixtures, Identity}
   alias RegentsWeb.Chain.ReadBudget
 
   @routes [:stake, :app]
@@ -76,6 +76,17 @@ defmodule RegentsWeb.Stake.Staking do
     else
       paint_shared_snapshot(socket, :loading)
     end
+  end
+
+  # The dev-only `/break-ui` figures stand in for both readings, and no new
+  # contract reading replaces them.
+  defp enter(%{assigns: %{break_ui_fixture: mode}} = socket, %{route_id: :app})
+       when not is_nil(mode) do
+    socket
+    |> unfollow_snapshots()
+    |> unfollow_payment_stream()
+    |> clear_staking_wallet()
+    |> assign(BreakUiFixtures.staking(mode))
   end
 
   # An anonymous visitor to either page buys no chain read at all: the shared

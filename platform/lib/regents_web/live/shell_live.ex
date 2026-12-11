@@ -39,7 +39,7 @@ defmodule RegentsWeb.ShellLive do
   alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Siwa.ConsoleLive, as: SiwaConsoleLive
 
-  alias RegentsWeb.Account.{Names, Pages, Points}
+  alias RegentsWeb.Account.{BreakUiFixtures, Names, Pages, Points}
   alias RegentsWeb.Redeem.{Gallery, Redemption}
   alias RegentsWeb.ShellLive.PaperProDaily
   alias RegentsWeb.Stake.Staking
@@ -63,6 +63,7 @@ defmodule RegentsWeb.ShellLive do
        docs: nil,
        siwa_site_id: params["site_id"],
        break_ui_mode: if(BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo),
+       break_ui_fixture: nil,
        shell_instance: System.unique_integer([:positive, :monotonic]),
        pair_start: nil
      )
@@ -96,6 +97,7 @@ defmodule RegentsWeb.ShellLive do
          ),
        pair_start: PairLive.start(params)
      )
+     |> then(&assign(&1, break_ui_fixture: BreakUiFixtures.mode(&1.assigns)))
      |> load_regent_route(route_spec, params)
      |> load_blog_route(route_spec, params)
      |> load_docs_route(route_spec, params)
@@ -125,7 +127,13 @@ defmodule RegentsWeb.ShellLive do
   def handle_async({:gallery_owned, _account_id} = name, result, socket),
     do: {:noreply, Gallery.settle(socket, name, result)}
 
+  # A dev-only `/break-ui` page acts for no account: it still shows more wallets
+  # and checks a name as it is typed, and leaves every other press alone.
   @impl true
+  def handle_event(event, _params, %{assigns: %{break_ui_fixture: mode}} = socket)
+      when not is_nil(mode) and event not in ["show_more_wallets", "check_claim_name"],
+      do: {:noreply, socket}
+
   def handle_event(event, params, socket) do
     cond do
       Pages.handles?(event) ->
@@ -158,7 +166,11 @@ defmodule RegentsWeb.ShellLive do
     end
   end
 
+  # A dev-only `/break-ui` page keeps its fixtures whatever is heard.
   @impl true
+  def handle_info(_message, %{assigns: %{break_ui_fixture: mode}} = socket) when not is_nil(mode),
+    do: {:noreply, socket}
+
   def handle_info({:staking_snapshot, protocol}, socket),
     do: {:noreply, Staking.snapshot(socket, protocol)}
 
@@ -247,16 +259,16 @@ defmodule RegentsWeb.ShellLive do
           staking={@staking}
           status={@staking_status}
           notice={@staking_notice}
-          account_control={@account_control}
-          account={current_account(@access_context)}
+          account_control={page_account_control(@account_control, @break_ui_fixture)}
+          account={page_account(@access_context, @break_ui_fixture)}
           keyfleet_activation={@keyfleet_activation.value}
         />
 
         <AccountLive.profile
           :if={@route_spec.route_id == :account}
           signed_out_reason={@signed_out_reason}
-          account={current_account(@access_context)}
-          account_control={@account_control}
+          account={page_account(@access_context, @break_ui_fixture)}
+          account_control={page_account_control(@account_control, @break_ui_fixture)}
           overview={@account_overview}
           robinhood_bids={@account_robinhood_bids}
         />
@@ -265,8 +277,9 @@ defmodule RegentsWeb.ShellLive do
           :if={@route_spec.route_id == :account_agents}
           signed_out_reason={@signed_out_reason}
           lease={@session_lease}
-          account={current_account(@access_context)}
+          account={page_account(@access_context, @break_ui_fixture)}
           agent_count={@agent_count}
+          break_ui_fixture={@break_ui_fixture}
         />
 
         <PairLive.page
@@ -280,7 +293,7 @@ defmodule RegentsWeb.ShellLive do
         <PointsLive.page
           :if={@route_spec.route_id == :points}
           signed_out_reason={@signed_out_reason}
-          account={current_account(@access_context)}
+          account={page_account(@access_context, @break_ui_fixture)}
           points={@points}
           board={@points_board}
           bonus={@points_bonus}
@@ -290,15 +303,15 @@ defmodule RegentsWeb.ShellLive do
         <AccountLive.wallets
           :if={@route_spec.route_id == :wallets}
           signed_out_reason={@signed_out_reason}
-          account={current_account(@access_context)}
-          sign_in_wallets={@sign_in_wallets}
+          account={page_account(@access_context, @break_ui_fixture)}
+          sign_in_wallets={page_sign_in_wallets(@sign_in_wallets, @break_ui_fixture)}
           wallets_limit={@wallets_limit}
         />
 
         <AccountLive.connections
           :if={@route_spec.route_id == :connections}
           signed_out_reason={@signed_out_reason}
-          account={current_account(@access_context)}
+          account={page_account(@access_context, @break_ui_fixture)}
           verified_connections={@verified_connections}
           verified_connections_notice={@verified_connections_notice}
         />
@@ -306,7 +319,7 @@ defmodule RegentsWeb.ShellLive do
         <NamesLive.page
           :if={@route_spec.route_id == :names}
           signed_out_reason={@signed_out_reason}
-          account={current_account(@access_context)}
+          account={page_account(@access_context, @break_ui_fixture)}
           names={@names}
           stream={@streams.names}
           claims={@name_claims}
@@ -436,6 +449,17 @@ defmodule RegentsWeb.ShellLive do
     </.shell>
     """
   end
+
+  # A dev-only `/break-ui` page shows its fixture account. The shell around it
+  # keeps the real one, since its menu reads that account's agents and pairs for it.
+  defp page_account(access_context, nil), do: current_account(access_context)
+  defp page_account(_access_context, mode), do: BreakUiFixtures.account(mode)
+
+  defp page_account_control(account_control, nil), do: account_control
+  defp page_account_control(_account_control, mode), do: BreakUiFixtures.account_control(mode)
+
+  defp page_sign_in_wallets(sign_in_wallets, nil), do: sign_in_wallets
+  defp page_sign_in_wallets(_sign_in_wallets, mode), do: BreakUiFixtures.sign_in_wallets(mode)
 
   defp load_regent_route(socket, %{route_id: :regent_profile}, %{"slug" => slug}) do
     case Formation.get_public_regent_profile(slug) do

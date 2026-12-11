@@ -112,8 +112,9 @@ defmodule RegentsWeb.Account.NamesLive do
     """
   end
 
-  # Each claim is shown by its ENS name. The rows come down once and stay in
-  # the browser; more are added as the reader reaches the end.
+  # Each claim is shown by its ENS name, or by the name it was claimed under
+  # while it has none. The rows come down once and stay in the browser; more
+  # are added as the reader reaches the end.
   defp names(assigns) do
     ~H"""
     <ul
@@ -126,7 +127,7 @@ defmodule RegentsWeb.Account.NamesLive do
       data-variant={RegentsWeb.Motion.standard("list")}
     >
       <li :for={{id, claim} <- @stream} id={id} data-layout-id={id}>
-        <strong>{claim.ens_fqdn}</strong>
+        <strong>{claim.ens_fqdn || claim.fqdn}</strong>
         <div>
           <span>{String.capitalize(claim.claim_status)}</span>
           <span>Claimed {date(claim.created_at)}</span>

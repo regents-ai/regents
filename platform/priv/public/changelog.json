@@ -20,7 +20,11 @@
           "fixes": [
             "The Wallets figure on Account and the total on the Wallets page now always agree.",
             "A figure that cannot be read says \"Unavailable right now\" everywhere, in place of two different wordings.",
-            "The signed-out Agents page no longer repeats its main button."
+            "The signed-out Agents page no longer repeats its main button.",
+          "A long display name on Account now reads across three lines in place of six narrow ones.",
+          "Account's product cards say \"1 Key\", \"1 Bid\", \"1 Post\" and \"1 Project\" for a count of one, and keep a long fleet, post or project title to two lines, with each Key's number beside it.",
+          "A name that has no ENS name yet shows the name it was claimed under on the Names page, in place of a blank row.",
+          "On a phone, the three connection choices in the daily routine card wrap onto a second line in place of spilling past the card."
           ]
         },
         {

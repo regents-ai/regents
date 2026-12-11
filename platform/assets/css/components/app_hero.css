@@ -39,6 +39,12 @@
   overflow-wrap: anywhere;
 }
 
+/* An account page's title is set at the utility size, and on `/account` it is the
+   person's name: it takes the column's width, so the longest name is three lines. */
+.rg-utility .app-hero__title {
+  max-inline-size: none;
+}
+
 .app-hero__lede {
   max-inline-size: 46ch;
   margin: 0;

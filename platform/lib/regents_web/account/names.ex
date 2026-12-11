@@ -10,7 +10,7 @@ defmodule RegentsWeb.Account.Names do
 
   alias Regents.Account.Actors.Human
   alias Regents.Account.Names
-  alias RegentsWeb.Account.Identity
+  alias RegentsWeb.Account.{BreakUiFixtures, Identity}
   alias RegentsWeb.EventInput
 
   @page_size 50
@@ -23,6 +23,16 @@ defmodule RegentsWeb.Account.Names do
   def handles?(event), do: event in @events
 
   def init(socket), do: socket |> stream(:names, []) |> cleared()
+
+  # The dev-only `/break-ui` names stand in for the wallets' own, in the same stream.
+  def route(%{assigns: %{break_ui_fixture: mode}} = socket, %{route_id: :names})
+      when not is_nil(mode) do
+    %{rows: rows, names: names, claims: claims} = BreakUiFixtures.names(mode)
+
+    socket
+    |> stream(:names, rows, reset: true)
+    |> assign(names: names, name_claims: claims, claim_name: @blank_claim_name)
+  end
 
   def route(socket, %{route_id: :names}), do: socket |> load_names() |> load_claims()
   def route(socket, _route_spec), do: cleared(socket)

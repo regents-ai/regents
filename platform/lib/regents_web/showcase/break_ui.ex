@@ -119,6 +119,17 @@ defmodule RegentsWeb.Showcase.BreakUi do
   @spec routes_by_app() :: [{String.t(), [{String.t(), String.t()}]}]
   def routes_by_app do
     [
+      {"Regents",
+       [
+         {"Overview", "/app"},
+         {"Start", "/start"},
+         {"Account", "/account"},
+         {"Agents", "/account/agents"},
+         {"Points", "/account/points"},
+         {"Wallets", "/account/wallets"},
+         {"Connections", "/account/connections"},
+         {"Names", "/account/names"}
+       ]},
       {"SIWA",
        [
          {"Marketing", "/siwa"},
@@ -286,7 +297,16 @@ defmodule RegentsWeb.Showcase.BreakUi do
 
   defp target_path?(path) when is_binary(path) do
     Enum.any?(
-      ["/siwa", "/techtree", "/patchbay", "/autolaunch", "/showcase/break-ui"],
+      [
+        "/app",
+        "/start",
+        "/account",
+        "/siwa",
+        "/techtree",
+        "/patchbay",
+        "/autolaunch",
+        "/showcase/break-ui"
+      ],
       fn prefix -> path == prefix or String.starts_with?(path, prefix <> "/") end
     )
   end

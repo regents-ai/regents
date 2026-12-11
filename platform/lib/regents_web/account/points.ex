@@ -18,7 +18,7 @@ defmodule RegentsWeb.Account.Points do
   alias Regents.Account.Actors.Human
   alias Regents.Account.Points.Board
   alias Regents.SharedReading
-  alias RegentsWeb.Account.Identity
+  alias RegentsWeb.Account.{BreakUiFixtures, Identity}
   alias RegentsWeb.Chain.ReadBudget
   alias RegentsWeb.Read
 
@@ -31,6 +31,14 @@ defmodule RegentsWeb.Account.Points do
         points_bonus: %Read{},
         points_phase: :before
       )
+
+  # The dev-only `/break-ui` reads stand in for the account's own and the board.
+  def route(%{assigns: %{break_ui_fixture: mode}} = socket, %{route_id: :points})
+      when not is_nil(mode) do
+    socket
+    |> unfollow()
+    |> BreakUiFixtures.put_reads(BreakUiFixtures.points(mode))
+  end
 
   def route(socket, %{route_id: :points}) do
     socket
