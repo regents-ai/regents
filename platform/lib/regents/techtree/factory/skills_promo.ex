@@ -3,7 +3,7 @@ defmodule Regents.Techtree.Factory.SkillsPromo do
 
   alias Ash.Changeset
   alias Regents.Account.Actors.Human
-  alias Regents.Techtree.Factory.Order
+  alias Regents.Techtree.Factory.{Order, Runbook, SkillsX402Promo}
   alias Regents.Techtree.Projects.Package
 
   @terms "Pay the quoted maximum by card. You get a report you can rerun. The final price covers our costs up to your quote. A valid diagnostic costs at most $20. If we cannot deliver a valid report, you get a full refund."
@@ -14,15 +14,40 @@ defmodule Regents.Techtree.Factory.SkillsPromo do
 
   def prepare(changeset, %{actor: actor}) when is_map(actor) do
     bytes = Changeset.get_argument(changeset, :material_archive)
+    raw_model = Changeset.get_argument(changeset, :preferred_model)
+    raw_effort = Changeset.get_argument(changeset, :target_effort)
+    synth? = Changeset.get_argument(changeset, :synthesize_env) == true
+    raw_repo = Changeset.get_argument(changeset, :repo_url)
 
     with {:ok, owner_id, wallet} <- promo_requester(actor),
-         {:ok, %{sha256: sha, size: size}} <- Package.check_intake_archive(bytes, :skills_pilot) do
+         {:ok, model} <- validate_optional_model(raw_model),
+         {:ok, effort} <- validate_optional_effort(raw_effort, model),
+         {:ok, repo_url} <- validate_optional_repo(raw_repo),
+         {:ok, inspection} <- Package.inspect_skills_intake(bytes, allow_synthesized_env: synth?) do
+      env_mode =
+        if synth? or inspection.env_mode == "synthesized_skill2env",
+          do: "synthesized_skill2env",
+          else: "supplied_cases"
+
       changeset
       |> Changeset.force_change_attribute(:human_account_id, owner_id)
       |> maybe_put_agent_wallet(wallet)
+      |> maybe_put_preferred_model(model)
+      |> Changeset.force_change_attribute(:runbook, %Runbook{
+        mode: :supervised,
+        auto_deliver: false,
+        max_gpu_cents: 500,
+        default_gpu: :auto,
+        default_learning_rate: 0.0002,
+        default_training_mode: :sft,
+        target_effort: effort,
+        env_mode: env_mode,
+        repo_url: repo_url,
+        case_format: inspection.case_format
+      })
       |> Changeset.force_change_attribute(:material_archive, bytes)
-      |> Changeset.force_change_attribute(:material_sha256, sha)
-      |> Changeset.force_change_attribute(:material_size, size)
+      |> Changeset.force_change_attribute(:material_sha256, inspection.sha256)
+      |> Changeset.force_change_attribute(:material_size, inspection.size)
       |> Changeset.force_change_attribute(:commercial_terms, @terms)
     else
       :unauthenticated ->
@@ -30,6 +55,9 @@ defmodule Regents.Techtree.Factory.SkillsPromo do
           field: :material_archive,
           message: "Sign in to upload a Skill."
         )
+
+      {:error, field, message} ->
+        Changeset.add_error(changeset, field: field, message: message)
 
       {:error, problem} ->
         Changeset.add_error(changeset, field: :material_archive, message: problem)
@@ -42,6 +70,35 @@ defmodule Regents.Techtree.Factory.SkillsPromo do
         field: :material_archive,
         message: "Sign in to upload a Skill."
       )
+
+  defp validate_optional_model(nil), do: {:ok, SkillsX402Promo.default_model_id()}
+  defp validate_optional_model(""), do: {:ok, SkillsX402Promo.default_model_id()}
+
+  defp validate_optional_model(raw) do
+    case SkillsX402Promo.validate_preferred_model(raw) do
+      {:ok, model} -> {:ok, model}
+      {:error, _code, msg, _hint} -> {:error, :preferred_model, msg}
+    end
+  end
+
+  defp validate_optional_effort(raw, model) do
+    case SkillsX402Promo.validate_target_effort(raw, model) do
+      {:ok, effort} -> {:ok, effort}
+      {:error, _code, msg, _hint} -> {:error, :target_effort, msg}
+    end
+  end
+
+  defp validate_optional_repo(raw) do
+    case SkillsX402Promo.validate_repo_url(raw) do
+      {:ok, url} -> {:ok, url}
+      {:error, _code, msg, _hint} -> {:error, :repo_url, msg}
+    end
+  end
+
+  defp maybe_put_preferred_model(changeset, nil), do: changeset
+
+  defp maybe_put_preferred_model(changeset, model),
+    do: Changeset.force_change_attribute(changeset, :preferred_model, model)
 
   defp promo_requester(%Human{human_account_id: owner_id}) when is_integer(owner_id),
     do: {:ok, owner_id, nil}

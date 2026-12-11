@@ -268,6 +268,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
         |> maybe_put_map("selected_skill_md", delivered_pkg.selected_skill_md)
         |> maybe_put_map("skill_patch", delivered_pkg.skill_patch)
         |> maybe_put_map("adoption_md", delivered_pkg.adoption_md)
+        |> maybe_put_map("env_evolution", delivered_pkg.env_evolution)
       end
 
     merged_intake_cases =
@@ -446,7 +447,19 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
               </div>
               <div>
                 <dt>Preferred model</dt>
-                <dd><code>{@order.preferred_model || "gemini-4-neon"}</code></dd>
+                <dd>
+                  <code>{@order.preferred_model || "gemini-4-neon"}</code>
+                  <span
+                    :if={@order.runbook && is_binary(@order.runbook.target_effort)}
+                    class="project-note"
+                  >
+                    · {@order.runbook.target_effort} effort
+                  </span>
+                </dd>
+              </div>
+              <div :if={@order.runbook && is_binary(@order.runbook.env_mode)}>
+                <dt>Env mode</dt>
+                <dd><code>{@order.runbook.env_mode}</code></dd>
               </div>
               <div :if={@order.material_sha256}>
                 <dt>Input SHA-256</dt>
@@ -497,6 +510,19 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
             id="track-preflight-card"
             preflight={@preflight}
             lane={@order.lane}
+          />
+
+          <SkillInsights.env_evolution_card
+            :if={
+              @order.lane == :skills and
+                (is_map(@delivered_manifest && @delivered_manifest["env_evolution"]) or
+                   is_map((@order.live_progress || %{})["env_evolution"]))
+            }
+            id="track-env-evolution"
+            env_evolution={
+              (@delivered_manifest && @delivered_manifest["env_evolution"]) ||
+                (@order.live_progress || %{})["env_evolution"]
+            }
           />
 
           <section

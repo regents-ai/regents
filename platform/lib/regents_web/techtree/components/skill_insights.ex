@@ -100,6 +100,29 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
         </div>
       </dl>
 
+      <dl
+        :if={is_map(@summary.three_arm_scores)}
+        id={"#{@id_prefix}-three-arm-scores"}
+        class="project-facts project-facts--row"
+      >
+        <div :if={is_number(@summary.three_arm_scores["no_skill"])}>
+          <dt>No Skill</dt>
+          <dd>{format_rate(@summary.three_arm_scores["no_skill"], nil)}</dd>
+        </div>
+        <div :if={is_number(@summary.three_arm_scores["original"])}>
+          <dt>Original Skill</dt>
+          <dd>{format_rate(@summary.three_arm_scores["original"], nil)}</dd>
+        </div>
+        <div :if={is_number(@summary.three_arm_scores["selected"])}>
+          <dt>Selected Skill</dt>
+          <dd>{format_rate(@summary.three_arm_scores["selected"], nil)}</dd>
+        </div>
+        <div :if={is_binary(@summary.detailed_verdict)}>
+          <dt>Verdict</dt>
+          <dd>{human_verdict(@summary.detailed_verdict)}</dd>
+        </div>
+      </dl>
+
       <div :if={@chart} id={"#{@id_prefix}-plateau-chart"} class="skill-chart">
         <div class="skill-chart__head">
           <div>
@@ -327,7 +350,12 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
           <dt>Requested target model</dt>
           <dd>
             <code>{@preflight.resolved_model}</code>
-            <span class="project-note">({@preflight.recommended_gpu} tier)</span>
+            <span :if={is_binary(@preflight[:target_effort])} class="project-note">
+              · {@preflight[:target_effort]} effort
+            </span>
+            <span class="project-note">
+              ({eval_mode_label(@preflight[:evaluation_mode], @preflight.recommended_gpu)})
+            </span>
           </dd>
         </div>
         <div>
@@ -340,9 +368,9 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
           </dd>
         </div>
         <div>
-          <dt>Test cases &amp; split</dt>
+          <dt>Environment &amp; split</dt>
           <dd>
-            {format_case_count(@preflight.case_count, @split)}
+            {format_env_and_cases(@preflight[:env_mode], @preflight.case_count, @split)}
           </dd>
         </div>
         <div :if={is_integer(@preflight.skill_tokens_est)}>
@@ -353,6 +381,18 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
               {if @preflight.max_length_ok == false, do: "· high", else: "· fits context"}
             </span>
           </dd>
+        </div>
+        <div :if={is_binary(@preflight[:repo_url]) and @preflight[:repo_url] != ""}>
+          <dt>Repo2RLEnv source</dt>
+          <dd>
+            <a href={@preflight[:repo_url]} target="_blank" rel="noopener noreferrer">
+              {@preflight[:repo_url]}
+            </a>
+          </dd>
+        </div>
+        <div :if={is_integer(@preflight[:trace_count]) and @preflight[:trace_count] > 0}>
+          <dt>NeMo-Relay traces</dt>
+          <dd>{@preflight[:trace_count]} trajectories</dd>
         </div>
       </dl>
 
@@ -894,6 +934,138 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   end
 
   # ---------------------------------------------------------------------------
+  # 6. Coupled Environment Evolution Card (`env/initial/` -> `env/final/`)
+  # ---------------------------------------------------------------------------
+
+  attr :id, :string, default: "skill-env-evolution"
+  attr :env_evolution, :map, default: nil
+
+  def env_evolution_card(assigns) do
+    env = if is_map(assigns.env_evolution), do: assigns.env_evolution, else: nil
+    env_map = env || %{}
+    initial = Map.get(env_map, "initial") || %{}
+    final = Map.get(env_map, "final") || %{}
+
+    probes =
+      case Map.get(env_map, "regression_probes") do
+        list when is_list(list) -> list
+        _ -> []
+      end
+
+    probes_added =
+      Map.get(env_map, "regression_probes_added") ||
+        Map.get(final, "regression_probes_added") ||
+        length(probes)
+
+    frozen_sha =
+      Map.get(env_map, "frozen_final_sha256") ||
+        Map.get(final, "frozen_final_sha256") ||
+        Map.get(initial, "frozen_final_sha256")
+
+    frozen_untouched? =
+      Map.get(env_map, "frozen_final_untouched") == true or
+        Map.get(final, "frozen_final_untouched") == true
+
+    score_before =
+      Map.get(env_map, "skillevaluator_score_before") || Map.get(initial, "skillevaluator_score")
+
+    score_after =
+      Map.get(env_map, "skillevaluator_score_after") || Map.get(final, "skillevaluator_score_after")
+
+    assigns =
+      assign(assigns,
+        env: env,
+        initial: initial,
+        final: final,
+        probes: probes,
+        probes_added: probes_added,
+        frozen_sha: frozen_sha,
+        frozen_untouched?: frozen_untouched?,
+        score_before: score_before,
+        score_after: score_after
+      )
+
+    ~H"""
+    <section
+      :if={@env}
+      id={@id}
+      class="account-panel account-details skill-env-evolution"
+      aria-labelledby={"#{@id}-title"}
+    >
+      <div class="project-verdict__head">
+        <h2 id={"#{@id}-title"}>Coupled environment (Initial Env → Final Env)</h2>
+        <Primitives.status tone={if @frozen_untouched?, do: "success", else: "info"}>
+          {if @frozen_untouched?, do: "Frozen final untouched", else: "Environment snapshot"}
+        </Primitives.status>
+      </div>
+      <p class="project-note">
+        Every Skill uplift co-evolves a paired evaluation environment: <code>env/initial/</code>
+        freezes the blind held-out proof split before tuning, and <code>env/final/</code> appends
+        targeted boundary regression probes without altering a single byte of
+        <code>frozen_final/</code>.
+      </p>
+
+      <dl class="project-facts project-facts--row">
+        <div>
+          <dt>Initial Env</dt>
+          <dd>
+            {format_env_snapshot(@initial)}
+          </dd>
+        </div>
+        <div>
+          <dt>Final Env</dt>
+          <dd>
+            +{@probes_added} boundary probe{if @probes_added == 1, do: "", else: "s"}
+            <span :if={env_compressed_kb(@final)} class="project-note">
+              · {env_compressed_kb(@final)} KB
+            </span>
+          </dd>
+        </div>
+        <div :if={is_number(@score_before) or is_number(@score_after)}>
+          <dt>SkillEvaluator</dt>
+          <dd>{format_eval_scores(@score_before, @score_after)}</dd>
+        </div>
+        <div :if={is_binary(@frozen_sha) and @frozen_sha != ""}>
+          <dt>Frozen final SHA-256</dt>
+          <dd class="project-checksum">
+            <code id={"#{@id}-frozen-sha"}>{String.slice(@frozen_sha, 0, 16)}…</code>
+            <Primitives.copy_icon
+              id={"#{@id}-copy-frozen-sha"}
+              text={@frozen_sha}
+              label="Copy frozen_final SHA-256"
+            />
+          </dd>
+        </div>
+      </dl>
+
+      <details :if={@probes != []} id={"#{@id}-probes"} class="skill-chart__details">
+        <summary>Targeted Final Env regression probes ({length(@probes)})</summary>
+        <div class="project-table" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Probe</th>
+                <th scope="col">Category</th>
+                <th scope="col">Targeted rule / prompt</th>
+                <th scope="col">Checks</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr :for={probe <- @probes}>
+                <th scope="row"><code>{probe["id"]}</code></th>
+                <td>{probe["category"] || "boundary"}</td>
+                <td>{probe["targeted_rule"] || probe["prompt"] || "—"}</td>
+                <td>{probe["checks_count"] || 0}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+    """
+  end
+
+  # ---------------------------------------------------------------------------
   # Helpers
   # ---------------------------------------------------------------------------
 
@@ -905,18 +1077,80 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
       "claimed" -> "Claimed by Uplift Factory"
       "preflight" -> "Zero-CU preflight checks"
       "skill_check" -> "Checking SKILL.md intake"
+      "skillevaluator" -> "Running NVIDIA SkillEvaluator audit"
       "scoring_check" -> "Validating verifier & splits"
-      "baseline" -> "Measuring multi-repeat baseline"
-      "skill_colab" -> "Running Skill search rounds"
+      "env_synthesis" -> "Synthesizing Initial Env (Skill2Env)"
+      "skill2env" -> "Synthesizing Initial Env (Skill2Env)"
+      "repo2rlenv" -> "Mining repository tasks (Repo2RLEnv)"
+      "initial_env" -> "Freezing Initial Env & held-out SHA-256"
+      "baseline" -> "Measuring 3-arm baseline on target model"
+      "no_skill_baseline" -> "Measuring No-Skill & Original baselines"
+      "skill_colab" -> "Running GEPA Pareto + SkillOpt search"
+      "gepa_pareto" -> "Running GEPA Pareto reflective search"
+      "skillopt" -> "Running bounded SkillOpt patch search"
       "search" -> "Running Skill search rounds"
       "selection" -> "Screening finalists on choosing split"
-      "final_test" -> "Running blind held-out final test"
-      "packaging" -> "Assembling SHA-256 package"
+      "final_test" -> "Running blind frozen_final proof"
+      "final_env" -> "Generating Final Env regression probes"
+      "regression_probes" -> "Qualifying Final Env boundary probes"
+      "packaging" -> "Assembling SHA-256 Skill + Env package"
       "review" -> "Verifying delivery package"
       "delivered" -> "Delivered"
       other -> other |> String.replace("_", " ") |> String.capitalize()
     end
   end
+
+  defp human_verdict("improved_held_out"), do: "Improved (held-out)"
+  defp human_verdict("certified_uplift"), do: "Certified uplift"
+  defp human_verdict("original_saturated"), do: "Original saturated"
+  defp human_verdict("rejected_at_selection"), do: "Rejected at selection"
+  defp human_verdict("no_candidate_found"), do: "No candidate found"
+  defp human_verdict("observed_regression"), do: "Observed regression"
+  defp human_verdict(other) when is_binary(other), do: other |> String.replace("_", " ") |> String.capitalize()
+
+  defp eval_mode_label("direct_frontier_api", _gpu), do: "direct frontier API"
+  defp eval_mode_label(_mode, gpu) when is_binary(gpu) and gpu != "", do: "#{gpu} tier"
+  defp eval_mode_label(_, _), do: "target profile"
+
+  defp format_env_and_cases("synthesized_skill2env", n, _split) when is_nil(n) or n == 0,
+    do: "Skill2Env auto-synthesis (0 supplied → 12–16 qualified)"
+
+  defp format_env_and_cases(_mode, n, split), do: format_case_count(n, split)
+
+  defp format_env_snapshot(initial) when is_map(initial) do
+    cases = initial["qualified_cases"]
+    kb = env_compressed_kb(initial)
+    splits = initial["splits"]
+
+    split_txt =
+      case splits do
+        %{"working" => w, "selection" => s, "frozen_final" => f} -> " (#{w}/#{s}/#{f})"
+        %{"working" => w, "choosing" => c, "final" => f} -> " (#{w}/#{c}/#{f})"
+        _ -> ""
+      end
+
+    case {cases, kb} do
+      {n, k} when is_integer(n) and not is_nil(k) -> "#{n} qualified tasks#{split_txt} · #{k} KB"
+      {n, nil} when is_integer(n) -> "#{n} qualified tasks#{split_txt}"
+      {nil, k} when not is_nil(k) -> "Snapshot ready · #{k} KB"
+      _ -> "Bundled in env/initial/"
+    end
+  end
+
+  defp format_env_snapshot(_), do: "Bundled in env/initial/"
+
+  defp env_compressed_kb(%{"size" => %{"compressed_kb" => kb}}) when is_number(kb),
+    do: Float.round(kb * 1.0, 2)
+
+  defp env_compressed_kb(%{"size" => %{"compressed_bytes" => b}}) when is_integer(b) and b > 0,
+    do: Float.round(b / 1024.0, 2)
+
+  defp env_compressed_kb(_), do: nil
+
+  defp format_eval_scores(b, a) when is_number(b) and is_number(a), do: "#{b} → #{a} / 100"
+  defp format_eval_scores(b, nil) when is_number(b), do: "#{b} / 100"
+  defp format_eval_scores(nil, a) when is_number(a), do: "#{a} / 100"
+  defp format_eval_scores(_, _), do: "—"
 
   defp format_rate(rate, _score) when is_number(rate) do
     raw_pct = if rate <= 1.0, do: rate * 100.0, else: rate * 1.0
@@ -979,6 +1213,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   end
 
   defp power_tone("confirmatory"), do: "success"
+  defp power_tone("synthesized_pending"), do: "info"
   defp power_tone("directional"), do: "info"
   defp power_tone("smoke_test"), do: "warning"
   defp power_tone(_), do: "neutral"

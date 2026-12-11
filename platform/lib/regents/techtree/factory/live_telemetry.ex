@@ -57,11 +57,19 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
     "claimed" => 6,
     "preflight" => 7,
     "skill_check" => 7,
+    "skillevaluator" => 7,
     "scoring_check" => 8,
     "split" => 8,
+    "env_synthesis" => 8,
+    "skill2env" => 8,
+    "repo2rlenv" => 8,
+    "initial_env" => 8,
     "baseline" => 9,
+    "no_skill_baseline" => 9,
     "skill_colab" => 10,
     "search" => 10,
+    "gepa_pareto" => 10,
+    "skillopt" => 10,
     "uplift" => 10,
     "training" => 10,
     "selection" => 11,
@@ -69,6 +77,8 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
     "screening" => 11,
     "final_test" => 12,
     "heldout" => 12,
+    "final_env" => 13,
+    "regression_probes" => 13,
     "packaging" => 13,
     "review" => 14,
     "delivered" => 15
@@ -135,10 +145,17 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
     )
     |> maybe_put_string("proposer_model", field(attrs, :proposer_model), 160)
     |> maybe_put_string("gpu", field(attrs, :gpu), 32)
-    |> maybe_put_string("search_mode", field(attrs, :search_mode), 32)
+    |> maybe_put_string("search_mode", field(attrs, :search_mode), 48)
     |> maybe_put_string("eval_mode", field(attrs, :eval_mode), 32)
+    |> maybe_put_string("target_effort", field(attrs, :target_effort), 24)
+    |> maybe_put_string("env_mode", field(attrs, :env_mode), 40)
+    |> maybe_put_string("evaluation_mode", field(attrs, :evaluation_mode), 40)
+    |> maybe_put_string("detailed_verdict", field(attrs, :detailed_verdict), 48)
     |> maybe_put_non_empty("rounds", merged_rounds)
     |> maybe_put_map("plateau", plateau)
+    |> maybe_put_sanitized_map("env_evolution", field(attrs, :env_evolution))
+    |> maybe_put_sanitized_map("three_arm_scores", field(attrs, :three_arm_scores))
+    |> maybe_put_sanitized_map("stats", field(attrs, :stats))
     |> maybe_put_preflight(field(attrs, :preflight) || field(attrs, :verifier_checks))
     |> Map.put("events", Enum.take(existing_events ++ [event], -@max_events))
     |> strip_internal_keys()
@@ -231,6 +248,13 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
       rounds_completed: length(rounds),
       stop_reason: lp["stop_reason"] || get_in(lp, ["plateau", "stop_reason"]),
       target_model: lp["target_model"],
+      target_effort: lp["target_effort"],
+      env_mode: lp["env_mode"],
+      evaluation_mode: lp["evaluation_mode"],
+      detailed_verdict: lp["detailed_verdict"],
+      three_arm_scores: lp["three_arm_scores"],
+      stats: lp["stats"],
+      env_evolution: lp["env_evolution"],
       gpu: lp["gpu"],
       search_mode: lp["search_mode"],
       elapsed_seconds: lp["elapsed_seconds"],
@@ -552,6 +576,12 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
         "model_matched",
         "requested_model",
         "resolved_model",
+        "target_effort",
+        "env_mode",
+        "case_format",
+        "evaluation_mode",
+        "repo_url",
+        "skillevaluator_score",
         "gpu"
       ])
 
@@ -632,6 +662,21 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
 
   defp maybe_put_map(map, _key, nil), do: map
   defp maybe_put_map(map, key, m) when is_map(m), do: Map.put(map, key, m)
+
+  defp maybe_put_sanitized_map(map, _key, nil), do: map
+
+  defp maybe_put_sanitized_map(map, key, m) when is_map(m) do
+    clean = strip_internal_keys(m)
+
+    if map_size(clean) == 0 do
+      map
+    else
+      existing = if is_map(map[key]), do: map[key], else: %{}
+      Map.put(map, key, Map.merge(existing, clean))
+    end
+  end
+
+  defp maybe_put_sanitized_map(map, _key, _other), do: map
 
   defp maybe_put_tags(map, key, tags) when is_list(tags) do
     clean =

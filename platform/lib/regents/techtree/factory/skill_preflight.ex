@@ -22,6 +22,11 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
     case_count = opts[:case_count] || opts["case_count"]
     skill_md = opts[:skill_md] || opts["skill_md"]
     preferred_model = opts[:preferred_model] || opts["preferred_model"]
+    target_effort = opts[:target_effort] || opts["target_effort"]
+    env_mode = opts[:env_mode] || opts["env_mode"]
+    case_format = opts[:case_format] || opts["case_format"]
+    repo_url = opts[:repo_url] || opts["repo_url"]
+    trace_count = opts[:trace_count] || opts["trace_count"] || 0
     live_progress = opts[:live_progress] || opts["live_progress"] || %{}
     setup = opts[:setup] || opts["setup"] || %{}
 
@@ -29,6 +34,23 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
       if is_map(live_progress["preflight"]), do: live_progress["preflight"], else: %{}
 
     resolved = resolve_model_spec(preferred_model)
+
+    effective_effort =
+      target_effort ||
+        live_progress["target_effort"] ||
+        lp_preflight["target_effort"] ||
+        resolved.default_effort
+
+    effective_env_mode =
+      env_mode ||
+        live_progress["env_mode"] ||
+        lp_preflight["env_mode"] ||
+        "supplied_cases"
+
+    effective_eval_mode =
+      live_progress["evaluation_mode"] ||
+        lp_preflight["evaluation_mode"] ||
+        resolved.evaluation_mode
 
     active_model =
       live_progress["target_model"] ||
@@ -50,7 +72,7 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
           else: nil
         )
 
-    power = power_assessment(effective_case_count, split)
+    power = power_assessment(effective_case_count, split, effective_env_mode)
     skill_tokens = estimate_tokens(skill_md) || lp_preflight["skill_tokens_est"]
 
     max_length_ok =
@@ -64,19 +86,31 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
       case_count: effective_case_count,
       recommended_min_cases: @recommended_min_cases,
       split: split,
+      env_mode: effective_env_mode,
+      case_format:
+        case_format || lp_preflight["case_format"] ||
+          if(effective_env_mode == "synthesized_skill2env", do: "synthesized", else: "binary_exact"),
+      repo_url: repo_url || lp_preflight["repo_url"],
+      trace_count: if(is_integer(trace_count), do: trace_count, else: 0),
+      coupled_env_snapshots: ["env/initial", "env/final"],
       power_tier: power.tier,
       power_label: power.label,
       power_note: power.note,
       underpowered: power.tier == "smoke_test",
       requested_model: resolved.requested_id,
-      resolved_model: resolved.hf_model,
+      resolved_model: resolved.eval_target,
       resolved_model_label: resolved.label,
+      target_effort: effective_effort,
+      evaluation_mode: effective_eval_mode,
       recommended_gpu: live_progress["gpu"] || lp_preflight["gpu"] || resolved.recommended_gpu,
       active_model: active_model,
       model_parity: model_parity,
       skill_tokens_est: skill_tokens,
       max_safe_skill_tokens: @max_safe_skill_tokens,
       max_length_ok: max_length_ok,
+      skillevaluator_score:
+        lp_preflight["skillevaluator_score"] ||
+          get_in(live_progress, ["env_evolution", "skillevaluator_score_before"]),
       verifier_checks: %{
         oracle_ok: lp_preflight["oracle_ok"],
         nop_ok: lp_preflight["nop_ok"],
@@ -88,10 +122,21 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
   @doc "Builds a preflight summary directly from a Factory `Order` and optional intake inspection."
   @spec from_order(Order.t(), map() | nil, map() | nil) :: map()
   def from_order(%Order{} = order, intake \\ nil, manifest \\ nil) do
+    runbook = order.runbook || %{}
+
     assess(%{
       case_count: if(is_map(intake), do: intake[:case_count] || intake["case_count"]),
       skill_md: if(is_map(intake), do: intake[:skill_md] || intake["skill_md"]),
       preferred_model: order.preferred_model,
+      target_effort: Map.get(runbook, :target_effort) || Map.get(runbook, "target_effort"),
+      env_mode:
+        Map.get(runbook, :env_mode) || Map.get(runbook, "env_mode") ||
+          (is_map(intake) && (intake[:env_mode] || intake["env_mode"])),
+      case_format:
+        Map.get(runbook, :case_format) || Map.get(runbook, "case_format") ||
+          (is_map(intake) && (intake[:case_format] || intake["case_format"])),
+      repo_url: Map.get(runbook, :repo_url) || Map.get(runbook, "repo_url"),
+      trace_count: if(is_map(intake), do: intake[:trace_count] || intake["trace_count"] || 0, else: 0),
       live_progress: order.live_progress || %{},
       setup: if(is_map(manifest), do: manifest["setup"])
     })
@@ -111,26 +156,36 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
   def split_preview(n) when is_integer(n) and n > 0,
     do: %{"working" => n, "choosing" => 0, "final" => 0}
 
-  defp power_assessment(nil, _split) do
+  defp power_assessment(n, _split, "synthesized_skill2env") when is_nil(n) or n == 0 do
     %{
-      tier: "pending",
-      label: "Pending archive check",
-      note: "Attach SKILL.md and >= 3 cases (>= 12 recommended for full held-out significance)."
+      tier: "synthesized_pending",
+      label: "Skill2Env auto-synthesis",
+      note:
+        "No pre-written cases required: Skill2Env will synthesize and qualify 12–16 rubric tasks (oracle = 1.0, no-op = 0.0), freeze frozen_final by SHA-256, and emit both env/initial/ and env/final/."
     }
   end
 
-  defp power_assessment(n, split) when is_integer(n) and n <= @smoke_max_cases do
+  defp power_assessment(nil, _split, _env_mode) do
+    %{
+      tier: "pending",
+      label: "Pending archive check",
+      note:
+        "Attach SKILL.md with >= 3 cases (>= 12 recommended; >= 28 for powered binary McNemar) or enable Skill2Env auto-synthesis."
+    }
+  end
+
+  defp power_assessment(n, split, _env_mode) when is_integer(n) and n <= @smoke_max_cases do
     split_txt = format_split(split)
 
     %{
       tier: "smoke_test",
       label: "Smoke-test power",
       note:
-        "#{cases_label(n)}#{split_txt}: validates pipeline mechanics, but cannot confirm statistical significance. Submit >= #{@recommended_min_cases} cases for a full held-out verdict."
+        "#{cases_label(n)}#{split_txt}: validates pipeline mechanics, but cannot confirm statistical significance. Submit >= #{@recommended_min_cases} cases (or enable Skill2Env synthesis) for a full held-out verdict."
     }
   end
 
-  defp power_assessment(n, split) when is_integer(n) and n < @recommended_min_cases do
+  defp power_assessment(n, split, _env_mode) when is_integer(n) and n < @recommended_min_cases do
     split_txt = format_split(split)
 
     %{
@@ -141,7 +196,7 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
     }
   end
 
-  defp power_assessment(n, split) when is_integer(n) do
+  defp power_assessment(n, split, _env_mode) when is_integer(n) do
     split_txt = format_split(split)
 
     %{
@@ -184,15 +239,30 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
         %{
           requested_id: id,
           hf_model: id,
+          eval_target: id,
           label: id,
+          default_effort: nil,
+          evaluation_mode: "direct_open_weight",
           recommended_gpu: "L4"
         }
 
       entry ->
+        eval_target =
+          if entry[:kind] == "frontier_target",
+            do: entry[:api_model] || entry.id,
+            else: entry[:eval_hf_model] || entry[:hf_model] || entry.id
+
         %{
           requested_id: entry.id,
           hf_model: entry[:eval_hf_model] || entry[:hf_model] || entry.id,
+          eval_target: eval_target,
           label: entry.label,
+          default_effort: entry[:default_effort],
+          evaluation_mode:
+            if(entry[:kind] == "frontier_target",
+              do: "direct_frontier_api",
+              else: "direct_open_weight"
+            ),
           recommended_gpu: entry.recommended_gpu
         }
     end
@@ -206,10 +276,12 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
 
   defp compute_model_parity(resolved, active_model, _) when is_binary(active_model) do
     a = String.downcase(String.trim(active_model))
+    target = String.downcase(resolved.eval_target)
     hf = String.downcase(resolved.hf_model)
     req = String.downcase(resolved.requested_id)
 
-    if a == hf or a == req or String.contains?(a, req) or String.contains?(hf, a) do
+    if a in [target, hf, req] or String.contains?(a, req) or String.contains?(target, a) or
+         String.contains?(hf, a) do
       "verified"
     else
       "mismatch"

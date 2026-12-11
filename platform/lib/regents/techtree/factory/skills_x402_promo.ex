@@ -37,7 +37,7 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
       default_effort: "high",
       api_provider: "gemini",
       api_model: "gemini-4-neon",
-      eval_hf_model: "thinkingmachines/Inkling-2-Mini",
+      eval_hf_model: "Qwen/Qwen4-35B-A3B",
       recommended_gpu: "A100",
       kind: "frontier_target"
     },
@@ -47,7 +47,7 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
       default_effort: "high",
       api_provider: "anthropic",
       api_model: "claude-opus-5-5",
-      eval_hf_model: "thinkingmachines/Inkling-2-Mini",
+      eval_hf_model: "Qwen/Qwen4-35B-A3B",
       recommended_gpu: "A100",
       kind: "frontier_target"
     },
@@ -57,7 +57,7 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
       default_effort: "high",
       api_provider: "anthropic",
       api_model: "claude-fable-5-2",
-      eval_hf_model: "thinkingmachines/Inkling-2-Mini",
+      eval_hf_model: "Qwen/Qwen4-35B-A3B",
       recommended_gpu: "A100",
       kind: "frontier_target"
     },
@@ -67,7 +67,7 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
       default_effort: "high",
       api_provider: "openai",
       api_model: "gpt-6.2-astra",
-      eval_hf_model: "thinkingmachines/Inkling-2-Mini",
+      eval_hf_model: "Qwen/Qwen4-35B-A3B",
       recommended_gpu: "A100",
       kind: "frontier_target"
     },
@@ -77,7 +77,7 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
       default_effort: "high",
       api_provider: "openai",
       api_model: "gpt-6.2-sol",
-      eval_hf_model: "thinkingmachines/Inkling-2-Mini",
+      eval_hf_model: "Qwen/Qwen4-35B-A3B",
       recommended_gpu: "A100",
       kind: "frontier_target"
     },
@@ -324,8 +324,8 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     refund = money_short(max(cents - diag_cents, 0))
 
     "Techtree Skill Uplift Promo (#{price} USDC across Base x402, Arc x402/MPP, and Tempo MPP). " <>
-      "Submit your SKILL.md, at least three distinct cases/*.json files, collateral files or HTTPS URLs, and preferred production model. " <>
-      "Inputs and outputs are hosted on Fileverse.io with live job tracking. " <>
+      "Submit your SKILL.md alongside supplied cases/*.json (exact or Skill2Env rubric checks) or opt into Skill2Env auto-synthesis (with optional Repo2RLEnv GitHub repo URL, NeMo-Relay traces, and collateral), plus your target production model (default: gemini-4-neon at high effort). " <>
+      "Every completed run delivers both the revised SKILL.md and coupled Initial Env -> Final Env evaluation suites on Fileverse.io with live job tracking. " <>
       "A verified held-out improvement settles at #{price}. " <>
       if(diag_cents == 0,
         do: "No gain, failure, or founder-approved refund returns the full #{price}.",
@@ -372,6 +372,84 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
   def validate_preferred_model(_) do
     {:error, :invalid_preferred_model, "preferred_model must be a supported model ID string.",
      "Choose one of: #{Enum.join(supported_model_ids(), ", ")} (or omit to default to #{@default_model_id})."}
+  end
+
+  @allowed_efforts ~w(low medium high)
+
+  @doc "Returns the execution mode label (`direct_frontier_api` vs `direct_open_weight`) for a model ID."
+  @spec evaluation_mode_for(String.t() | nil) :: String.t()
+  def evaluation_mode_for(model_id) do
+    case model_metadata(model_id) do
+      %{kind: "frontier_target"} -> "direct_frontier_api"
+      _ -> "direct_open_weight"
+    end
+  end
+
+  @doc "Validates optional `target_effort` (`low` | `medium` | `high`), defaulting to the model's recommended effort (`high` for frontier models)."
+  @spec validate_target_effort(term(), String.t() | nil) ::
+          {:ok, String.t() | nil} | {:error, atom(), String.t(), String.t()}
+  def validate_target_effort(raw, model_id \\ nil)
+
+  def validate_target_effort(nil, model_id), do: {:ok, default_effort_for(model_id)}
+  def validate_target_effort("", model_id), do: {:ok, default_effort_for(model_id)}
+
+  def validate_target_effort(value, model_id) when is_binary(value) do
+    normalized = value |> String.trim() |> String.downcase()
+
+    cond do
+      normalized == "" ->
+        {:ok, default_effort_for(model_id)}
+
+      normalized in @allowed_efforts ->
+        {:ok, normalized}
+
+      true ->
+        {:error, :invalid_target_effort,
+         "target_effort '#{String.slice(String.trim(value), 0, 40)}' is not supported.",
+         "Choose one of: low, medium, high (or omit to default to high for frontier targets)."}
+    end
+  end
+
+  def validate_target_effort(_, _model_id) do
+    {:error, :invalid_target_effort, "target_effort must be a string (low, medium, or high).",
+     "Pass target_effort as \"high\", \"medium\", or \"low\", or omit it."}
+  end
+
+  defp default_effort_for(model_id) do
+    case model_metadata(model_id) do
+      %{default_effort: effort} when is_binary(effort) -> effort
+      %{kind: "frontier_target"} -> @default_effort
+      _ -> nil
+    end
+  end
+
+  @doc "Validates an optional public HTTPS `repo_url` for `Repo2RLEnv` task synthesis."
+  @spec validate_repo_url(term()) ::
+          {:ok, String.t() | nil} | {:error, atom(), String.t(), String.t()}
+  def validate_repo_url(nil), do: {:ok, nil}
+  def validate_repo_url(""), do: {:ok, nil}
+
+  def validate_repo_url(value) when is_binary(value) do
+    trimmed = String.trim(value)
+
+    if trimmed == "" or String.downcase(trimmed) == "none" do
+      {:ok, nil}
+    else
+      case validate_https_url(trimmed) do
+        {:ok, clean} ->
+          {:ok, clean}
+
+        {:error, _code, _msg, _hint} ->
+          {:error, :invalid_repo_url,
+           "repo_url must be a public https:// repository URL (no credentials, spaces, or private IPs).",
+           "Pass a public https://github.com/owner/repo URL or omit repo_url."}
+      end
+    end
+  end
+
+  def validate_repo_url(_) do
+    {:error, :invalid_repo_url, "repo_url must be a public https:// URL string.",
+     "Pass repo_url as \"https://github.com/owner/repo\" or omit it."}
   end
 
   @doc """

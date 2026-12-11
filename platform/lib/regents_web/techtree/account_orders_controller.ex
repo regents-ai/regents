@@ -15,7 +15,14 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
   use RegentsWeb, :controller
 
   alias Regents.Techtree.Factory
-  alias Regents.Techtree.Factory.{LiveTelemetry, Order, PilotInvoice, Runbook, SkillPreflight}
+  alias Regents.Techtree.Factory.{
+    LiveTelemetry,
+    Order,
+    PilotInvoice,
+    Runbook,
+    SkillPreflight,
+    SkillsX402Promo
+  }
   alias RegentsWeb.AgentContract
   alias RegentsWeb.Techtree.{ExactResponse, OrderEventsStream, Outage}
 
@@ -340,6 +347,11 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
       active: Order.active?(order),
       offer: order.offer,
       preferred_model: order.preferred_model,
+      target_effort: order.runbook && order.runbook.target_effort,
+      env_mode: (order.runbook && order.runbook.env_mode) || "supplied_cases",
+      repo_url: order.runbook && order.runbook.repo_url,
+      evaluation_mode:
+        if(order.lane == :skills, do: SkillsX402Promo.evaluation_mode_for(order.preferred_model)),
       submitted_by_agent_wallet: order.agent_wallet,
       payer_wallet: order.payer_wallet,
       progress_percent: progress_summary.progress_percent,
@@ -394,6 +406,11 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
       amount_due_cents: order.amount_due_cents,
       payment_transaction_hash: order.payment_transaction_hash,
       preferred_model: order.preferred_model,
+      target_effort: order.runbook && order.runbook.target_effort,
+      env_mode: (order.runbook && order.runbook.env_mode) || "supplied_cases",
+      repo_url: order.runbook && order.runbook.repo_url,
+      evaluation_mode:
+        if(order.lane == :skills, do: SkillsX402Promo.evaluation_mode_for(order.preferred_model)),
       collateral_urls: order.collateral_urls || [],
       live_progress: safe_progress,
       progress_summary: LiveTelemetry.summary(order.state, safe_progress),

@@ -4,6 +4,8 @@ defmodule RegentsWeb.AdminPilotsLive do
 
   alias Regent.Primitives
   alias Regents.Techtree.{Enquiries, Factory}
+  alias Regents.Techtree.Projects.Package
+  alias RegentsWeb.Techtree.Components.SkillInsights
 
   alias Regents.Techtree.Factory.{
     Fileverse,
@@ -44,6 +46,7 @@ defmodule RegentsWeb.AdminPilotsLive do
        state_filter: "all",
        filtered_orders: [],
        stalled_paid_orders: [],
+       staged_env_evolution: nil,
        order: nil
      )
      |> allow_upload(:materials, accept: [".gz"], max_entries: 1, max_file_size: 5_242_880)}
@@ -510,12 +513,37 @@ defmodule RegentsWeb.AdminPilotsLive do
         lane: order.lane,
         model_tier: order.model_tier || "standard",
         attempt_notes: Factory.pilot_review_notes(order, actor: socket.assigns.admin),
+        staged_env_evolution: resolve_env_evolution(order, socket.assigns.admin),
         refund: Factory.pilot_refund(order)
       )
     else
-      _ -> assign(socket, order: nil)
+      _ -> assign(socket, order: nil, staged_env_evolution: nil)
     end
   end
+
+  defp resolve_env_evolution(%Order{staged_sha256: sha} = order, admin) when is_binary(sha) do
+    case Factory.pilot_review_package(order.id, actor: admin) do
+      {:ok, bytes} when is_binary(bytes) ->
+        case Package.read(bytes, expected_line: order.lane) do
+          {:ok, %{env_evolution: %{} = env}} -> env
+          _ -> live_env_evolution(order)
+        end
+
+      _ ->
+        live_env_evolution(order)
+    end
+  end
+
+  defp resolve_env_evolution(%Order{} = order, _admin), do: live_env_evolution(order)
+
+  defp live_env_evolution(%Order{live_progress: %{"env_evolution" => %{} = env}}), do: env
+  defp live_env_evolution(_), do: nil
+
+  defp runbook_field(%Order{runbook: %{} = runbook}, key) do
+    Map.get(runbook, key) || Map.get(runbook, Atom.to_string(key))
+  end
+
+  defp runbook_field(_, _), do: nil
 
   # Desk summary figures separating Qualified Outreach (573(d)) from Orders Requested,
   # plus Founder Contribution-per-Job across delivered/closed paid jobs.

@@ -175,10 +175,11 @@ defmodule Regents.Techtree.Factory.Fileverse do
 
     - **Order ID:** `#{info.order_id}`
     - **Title:** #{info.title}
-    - **Preferred Production Model:** `#{info.preferred_model}`
+    - **Preferred Production Model:** `#{info.preferred_model}`#{if info.target_effort, do: " (`#{info.target_effort}` effort)", else: ""}
+    - **Environment Mode:** `#{info.env_mode}`#{if info.repo_url, do: " · Repo2RLEnv: #{info.repo_url}", else: ""}
     - **Archive SHA-256:** `#{info.sha}`
     - **Archive Size:** #{info.size} bytes
-    - **Cases Count:** #{length(info.cases)}
+    - **Cases Count:** #{length(info.cases)}#{if info.trace_count > 0, do: " · NeMo-Relay Traces: #{info.trace_count}", else: ""}
     - **Payment Reference:** `#{info.payment_ref}`
 
     ## Collateral URLs
@@ -208,10 +209,18 @@ defmodule Regents.Techtree.Factory.Fileverse do
   end
 
   defp extract_initial_info(meta, inspection) do
+    runbook = meta["runbook"] || %{}
+
     %{
       order_id: non_nil(meta["id"], "pending"),
       title: meta["title"],
       preferred_model: non_nil(meta["preferred_model"], "unspecified"),
+      target_effort: Map.get(runbook, :target_effort) || Map.get(runbook, "target_effort"),
+      env_mode:
+        Map.get(runbook, :env_mode) || Map.get(runbook, "env_mode") ||
+          Map.get(inspection, :env_mode, "supplied_cases"),
+      repo_url: Map.get(runbook, :repo_url) || Map.get(runbook, "repo_url"),
+      trace_count: Map.get(inspection, :trace_count, 0),
       payment_ref: non_nil(meta["payment_reference"], "pending"),
       urls: meta["collateral_urls"],
       sha: first_present([Map.get(inspection, :sha256), meta["material_sha256"]], ""),
@@ -250,6 +259,8 @@ defmodule Regents.Techtree.Factory.Fileverse do
 
     #{format_code_section("Patch (`SKILL.md.patch`)", "diff", find_file_by_suffix(info.files, ["SKILL.md.patch", "skill.patch"]))}
 
+    #{format_env_evolution_section(info.files)}
+
     #{format_code_section("Held-Out Rerun Summary (`rerun/test.json`)", "json", find_file_by_suffix(info.files, ["rerun/test.json"]))}
     """
 
@@ -283,19 +294,51 @@ defmodule Regents.Techtree.Factory.Fileverse do
 
   defp format_url_lines(_), do: "- None provided"
 
+  defp format_case_blocks([]),
+    do:
+      "_No pre-written cases supplied — Techtree will synthesize and qualify an Initial Env automatically via Skill2Env (oracle = 1.0, no-op = 0.0) and freeze frozen_final before optimization._"
+
   defp format_case_blocks(cases) do
     cases
     |> Enum.with_index(1)
     |> Enum.map_join("\n\n", fn {c, idx} ->
-      """
-      ### Case #{idx}: `#{c.path}`
+      if is_list(Map.get(c, :checks)) do
+        """
+        ### Case #{idx}: `#{c.path}` (Skill2Env Rubric · #{length(c.checks)} checks)
 
-      - **Prompt:** #{c.prompt}
-      - **Expected Answer:** `#{c.answer}`
-      - **Wrong Answer:** `#{c.wrong}`
-      """
+        - **Category:** `#{Map.get(c, :category) || "rubric"}`
+        - **Prompt:** #{c.prompt}
+        """
+      else
+        """
+        ### Case #{idx}: `#{c.path}`
+
+        - **Prompt:** #{c.prompt}
+        - **Expected Answer:** `#{c.answer}`
+        - **Wrong Answer:** `#{c.wrong}`
+        """
+      end
     end)
   end
+
+  defp format_env_evolution_section(files) when is_map(files) do
+    init_json = find_file_by_suffix(files, ["env/initial/env_manifest.json"])
+    final_json = find_file_by_suffix(files, ["env/final/env_manifest.json"])
+
+    if is_binary(init_json) or is_binary(final_json) do
+      [
+        "## Coupled Environment Snapshots (`env/initial/` → `env/final/`)",
+        format_code_section("Initial Env Manifest (`env/initial/env_manifest.json`)", "json", init_json),
+        format_code_section("Final Env Manifest (`env/final/env_manifest.json`)", "json", final_json)
+      ]
+      |> Enum.reject(&(&1 == ""))
+      |> Enum.join("\n\n")
+    else
+      ""
+    end
+  end
+
+  defp format_env_evolution_section(_), do: ""
 
   defp format_collateral_blocks([]),
     do: "_No `references/` or `collateral/` files included in archive._"

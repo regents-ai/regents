@@ -79,7 +79,23 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
            recommended_model: SkillsX402Promo.default_model_id(),
            recommended_effort: SkillsX402Promo.default_effort(),
            guidance:
-             "Ask which model this Skill will be used with most and pass it as preferred_model. Default and recommended: gemini-4-neon (high effort). Supports frontier targets (gemini-4-neon, claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol) and latest open-weight checkpoints (inkling-2-mini, qwen4-35b-a3b / qwen4).",
+             "Ask which model this Skill will be used with most and pass it as preferred_model (with optional target_effort: low|medium|high). Default and recommended: gemini-4-neon (high effort). Supports frontier targets (gemini-4-neon, claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol) and latest open-weight checkpoints (inkling-2-mini, qwen4-35b-a3b / qwen4). Send classic 3-field cases, Skill2Env rubric cases ({prompt, checks}), OR bare skill_md with synthesize_env: true.",
+           effort_levels: ["low", "medium", "high"],
+           input_modes: %{
+             json_inline:
+               "POST JSON with skill_md + cases[] (>= 3 classic {prompt, answer, wrong} or Skill2Env rubric {prompt, checks}) + preferred_model + optional target_effort, repo_url (Repo2RLEnv), traces (NeMo-Relay), collateral_urls.",
+             skill_only_skill2env:
+               "POST JSON with bare skill_md + synthesize_env: true (+ optional repo_url / traces) so Techtree auto-synthesizes and qualifies Initial Env via Skill2Env (oracle=1.0, nop=0.0) and freezes frozen_final before optimization.",
+             tar_gz_base64:
+               "POST JSON with material_archive_base64 (.tar.gz <= 5 MiB) containing SKILL.md + cases/*.json (or env_request.json with env_mode: synthesized_skill2env) + optional traces/*.jsonl and references/."
+           },
+           coupled_env_deliverables: %{
+             initial_env: "env/initial/ (env_manifest.json, skillevaluator_report.json, frozen_final/ SHA-256)",
+             final_env:
+               "env/final/ (env_manifest.json, skillevaluator_report.json, byte-identical frozen_final/, regression_probes/*.json)",
+             frozen_final_immutability:
+               "Enforced fail-closed at package staging: frozen_final_sha256 must match across Initial Env and Final Env with frozen_final_untouched: true."
+           },
            deliverables: [
              "improved SKILL.md + SKILL.md.patch",
              "coupled env/initial/ and env/final/ evaluation suites (frozen held-out split + targeted boundary regression probes)",

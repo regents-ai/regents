@@ -43,6 +43,26 @@ defmodule Regents.Techtree.Factory.Runbook do
       default: :sft,
       public?: true,
       constraints: [one_of: [:sft, :rl]]
+
+    attribute :target_effort, :string,
+      allow_nil?: true,
+      public?: true,
+      constraints: [match: ~r/\A(low|medium|high)\z/]
+
+    attribute :env_mode, :string,
+      allow_nil?: true,
+      public?: true,
+      constraints: [match: ~r/\A(supplied_cases|synthesized_skill2env)\z/]
+
+    attribute :repo_url, :string,
+      allow_nil?: true,
+      public?: true,
+      constraints: [max_length: 2048]
+
+    attribute :case_format, :string,
+      allow_nil?: true,
+      public?: true,
+      constraints: [match: ~r/\A(binary_exact|rubric_checks|mixed|synthesized)\z/]
   end
 
   @doc "Serializes a Runbook struct to the exact string-keyed map expected by `OrderBridge`."
@@ -56,6 +76,10 @@ defmodule Regents.Techtree.Factory.Runbook do
       "default_learning_rate" => runbook.default_learning_rate,
       "default_training_mode" => Atom.to_string(runbook.default_training_mode)
     }
+    |> maybe_put_opt("target_effort", Map.get(runbook, :target_effort))
+    |> maybe_put_opt("env_mode", Map.get(runbook, :env_mode))
+    |> maybe_put_opt("repo_url", Map.get(runbook, :repo_url))
+    |> maybe_put_opt("case_format", Map.get(runbook, :case_format))
   end
 
   def to_bridge_map(_nil) do
@@ -68,4 +92,8 @@ defmodule Regents.Techtree.Factory.Runbook do
       "default_training_mode" => "sft"
     }
   end
+
+  defp maybe_put_opt(map, _key, nil), do: map
+  defp maybe_put_opt(map, _key, ""), do: map
+  defp maybe_put_opt(map, key, val), do: Map.put(map, key, val)
 end
