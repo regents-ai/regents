@@ -164,6 +164,10 @@ defmodule RegentsWeb.Techtree.Layouts do
   def description("/techtree/account/orders" <> _order), do: description("/techtree")
   def description("/techtree/account/projects" <> _project), do: description("/techtree")
 
+  def description("/techtree/skill-check"),
+    do:
+      "One Skill Check result: the same tasks without the Skill and with it, scored task by task, from the example or a result file kept on GitHub."
+
   def description("/techtree/track/" <> _id),
     do: "Live pipeline progress, search plateau curve, and verified Skill Uplift package tracking."
 

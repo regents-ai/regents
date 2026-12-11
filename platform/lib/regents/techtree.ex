@@ -66,6 +66,8 @@ defmodule Regents.Techtree do
       Projects.Package,
       Release,
       Release.StarterSkill,
+      SkillCheck,
+      SkillCheck.Result,
       Supervisor,
       Train.Comparisons,
       WalletBench,

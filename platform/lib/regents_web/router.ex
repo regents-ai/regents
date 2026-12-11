@@ -1334,6 +1334,7 @@ defmodule RegentsWeb.Router do
       live "/results", RunsLive.Index
       live "/results/:bundle_digest", RunsLive.Show
       live "/examples/tdd", TddShowcaseLive
+      live "/skill-check", SkillCheckLive
       live "/climbs/:slug", ClimbsLive.Show
       live "/docs", DocsLive
       live "/docs/:slug", DocsLive

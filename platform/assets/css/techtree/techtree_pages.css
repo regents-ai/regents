@@ -225,6 +225,19 @@
 .watchdog-routes > ul > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
 .watchdog-routes > ul > li + li { border-top: 1px solid var(--hairline); }
 .watchdog-routes__more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); font-size: .875rem; color: var(--color-fg-muted); }
+/* The Skill Check result: the address form, then one result in one card. Every
+   word in the card comes from a result file, so a long one breaks anywhere; only
+   the six-column task table scrolls sideways. */
+.skill-check-form { display: grid; gap: var(--space-3); max-width: 34rem; }
+.skill-check-form > .rg-button { justify-self: start; }
+.skill-check { min-height: 40rem; overflow-wrap: anywhere; }
+.skill-check > .rg-notice { margin-bottom: var(--space-3); }
+.skill-check .assessment > * + * { margin-top: var(--space-2); }
+.skill-check__tasks .tasks__row { grid-template-columns: minmax(0, 2fr) repeat(5, minmax(0, 1fr)); align-items: center; min-width: 44rem; }
+.skill-check__limits { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.skill-check__limits h3 { margin-bottom: var(--space-1); font-size: 1rem; }
+.skill-check__record { display: inline-flex; align-items: center; gap: var(--space-1); max-inline-size: 100%; }
+.skill-check__record code { min-width: 0; }
 @media (forced-colors: active) {
   .verdict, .task-example__outcome { border: 1px solid CanvasText; }
   .watchdog-method label:has(input:checked) { outline: 2px solid Highlight; outline-offset: -3px; }

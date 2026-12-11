@@ -1938,6 +1938,19 @@
       "label": "Techtree",
       "releases": [
         {
+          "id": "techtree-skill-check-page",
+          "date": "2026-12-11",
+          "version": "Website update",
+          "title": "Skill Check page",
+          "summary": "A Skill Check result can now be read on regents.sh, from the example or from a result file kept on GitHub.",
+          "improvements": [
+            "Skill Check results now have a page at regents.sh/techtree/skill-check that opens on an example and shows a result file kept on GitHub from its address."
+          ],
+          "fixes": [
+            "The Skill Check no longer reports the Techtree runner as present when regents is installed without its Techtree package."
+          ]
+        },
+        {
           "id": "techtree-nanocode-recheck",
           "date": "2026-12-11",
           "version": "Results · Re-check",

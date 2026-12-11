@@ -1891,7 +1891,7 @@ defmodule RegentsWeb.PublicDocuments do
       ~w(
           / /about /contact /pricing /status /privacy /terms /start /math /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
           /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /cloak/guides /mobile /siwa /siwa/security /siwa/pq
-          /techtree /techtree/app /techtree/procedures /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia
+          /techtree /techtree/app /techtree/procedures /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia /techtree/skill-check
           /keyfleet /keyfleet/app /keyfleet/classic/1 /keyfleet/trading /keyfleet/trading/1 /keyfleet/app/fleets/regents_club /keyfleet/personal /keyfleet/leader /keyfleet/automations /keyfleet/about /keyfleet/opportunities /keyfleet/changelog /keyfleet/privacy /keyfleet/terms /docs/keyfleet
           /autolaunch /autolaunch/app /autolaunch/auctions /autolaunch/tokens /autolaunch/stocks /autolaunch/trade /autolaunch/earn /autolaunch/stock/covered-call /autolaunch/stock/isolated-afters /autolaunch/how-it-works /autolaunch/blog /autolaunch/convert /autolaunch/regent /autolaunch/changelog /autolaunch/agents /autolaunch/about /docs/autolaunch /autolaunch/feed.xml
           /patchbay/offers /patchbay/automations
@@ -1981,6 +1981,7 @@ defmodule RegentsWeb.PublicDocuments do
     "/docs/staking" => ~D[2026-11-14],
     "/docs/webmcp" => ~D[2026-11-12],
     "/techtree/procedures" => ~D[2026-12-11],
+    "/techtree/skill-check" => ~D[2026-12-11],
     "/autolaunch" => ~D[2026-12-02]
   }
 

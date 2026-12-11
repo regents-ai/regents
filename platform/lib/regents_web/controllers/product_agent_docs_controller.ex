@@ -119,7 +119,7 @@ defmodule RegentsWeb.ProductAgentDocsController do
     ## Entry points
 
     - Product home: #{origin}/#{product}
-    - Product docs: #{origin}/docs/#{product}
+    - Product docs: #{origin}/docs/#{product}#{product_pages(product, origin)}
     - OpenAPI specification: #{origin}/#{product}/openapi.json#{contract_suffix(product, origin)}
     - Capabilities manifest: #{origin}/#{product}/capabilities.json (also #{origin}/api/v1/#{product}/capabilities)
     - Agent setup guide: #{origin}/#{product}/agents.md
@@ -303,6 +303,13 @@ defmodule RegentsWeb.ProductAgentDocsController do
     do: " (YAML contract: #{origin}/autolaunch/api-contract.openapiv3.yaml)"
 
   defp contract_suffix(_product, _origin), do: ""
+
+  defp product_pages("techtree", origin),
+    do:
+      "\n- Skill Check result: #{origin}/techtree/skill-check (Markdown with `Accept: text/markdown`; " <>
+        "add `?src=` with the address of a result file on raw.githubusercontent.com or gist.githubusercontent.com)"
+
+  defp product_pages(_product, _origin), do: ""
 
   defp send_cached(conn, content_type, body) do
     conn

@@ -61,6 +61,7 @@ defmodule RegentsWeb.Techtree do
       RunsLive.Show,
       ServiceLive,
       ShareCardController,
+      SkillCheckLive,
       SkillsX402Controller,
       Supervisor,
       TddShowcaseLive,

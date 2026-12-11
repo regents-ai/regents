@@ -4,10 +4,10 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
   release files or from their LiveView's own data: Techtree home, Results, each
   Result, each Climb, the Wallet Bench and each wallet test, the Blog and each
   post, the service pages under `/techtree/services`, Techtree Formal, the tdd
-  example, and each Skill comparison. Static Techtree guides are answered before
-  the router by `RegentsWeb.PublicDocuments`; these wait for the router, so an
-  HTML request reads nothing here and a Markdown one reads only what its page
-  reads.
+  example, the Skill Check result, and each Skill comparison. Static Techtree
+  guides are answered before the router by `RegentsWeb.PublicDocuments`; these
+  wait for the router, so an HTML request reads nothing here and a Markdown one
+  reads only what its page reads.
   """
 
   @behaviour Plug
@@ -37,6 +37,7 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
     PublicDocuments,
     RunsLive,
     ServiceLive,
+    SkillCheckLive,
     TddShowcase,
     TddShowcaseLive,
     TrainCopy,
@@ -59,6 +60,7 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
     BuildingOnLive => :building_on,
     ProceduresLive => :procedures,
     TddShowcaseLive => :tdd,
+    SkillCheckLive => :skill_check,
     TrainLive.Show => :train_comparison
   }
 
@@ -156,6 +158,13 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
   end
 
   defp markdown(:tdd, _conn), do: tdd(TddShowcase.load!(TddShowcase.folder()))
+
+  defp markdown(:skill_check, conn) do
+    conn.query_params
+    |> SkillCheckLive.address()
+    |> SkillCheckLive.reading()
+    |> SkillCheckLive.markdown()
+  end
 
   defp markdown(:train_comparison, %{path_params: %{"slug" => slug}}) do
     case Comparisons.fetch(slug) do
