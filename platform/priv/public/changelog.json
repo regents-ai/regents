@@ -5,6 +5,17 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "stake-and-redeem-follow-the-form",
+          "date": "2026-12-11",
+          "version": "Web",
+          "title": "Wallet fixes",
+          "summary": "Stake and Redeem send what the form shows at the moment you press.",
+          "improvements": [],
+          "fixes": [
+            "A press on Stake or Redeem made right after changing the form now sends the transaction for what the form shows, not the one prepared for its earlier values."
+          ]
+        },
+        {
           "id": "cloak-0-10-6-security-siwa-and-docs-sync",
           "date": "2026-12-11",
           "version": "Cloak 0.10.6 Beta (728) · Docs Sync",

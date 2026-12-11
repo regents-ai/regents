@@ -574,6 +574,7 @@ defmodule RegentsWeb.Stake.StakeActions do
     <section
       id={@id}
       phx-hook="OnchainSteps"
+      data-onchain-prepare
       class="stake-actions rg-panel rg-panel--surface rg-panel__body"
       aria-labelledby="staking-actions-heading"
       data-staking-mode={@action}

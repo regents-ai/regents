@@ -340,6 +340,7 @@ defmodule RegentsWeb.Redeem.RedeemLive do
     <section
       id={@id}
       phx-hook="OnchainSteps"
+      data-onchain-prepare
       class="redeem-page"
       aria-busy={to_string(@reading)}
     >

@@ -272,8 +272,8 @@ defmodule RegentsWeb.PageMissLog do
         if :ets.member(table, key) or :ets.info(table, :size) < @max_buckets do
           key
         else
-          {status, source_kind, source, _dest} = key
-          {status, source_kind, source, "(other)"}
+          {status, source_kind, _source, _dest} = key
+          {status, source_kind, "(other)", "(other)"}
         end
 
       :ets.update_counter(table, target_key, [{2, 1}, {3, 0, now, now}], {target_key, 0, now})

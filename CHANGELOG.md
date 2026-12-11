@@ -9460,3 +9460,8 @@ Serving image digest `sha256:91a8d47652889f159da2247b53c282522c6d81871a15b8e2141
 - Results keep the experiment and publication filters together. Returning from a published result restores the list, and a task outcome can be refreshed or shared.
 - Wallet Bench returns to the selected view after opening a test. Clicking the score dialog backdrop closes it.
 - Techtree's sidebar places Docs after the services and keeps Results selected on comparison pages.
+
+## 2026-12-11 — Wallet, critique, stream and share-card fixes (not yet released)
+
+- Stake and Redeem: both panels now carry `data-onchain-prepare`. Since 7 Dec the wallet hook asks the server for fresh steps (`prepare_and_send`) only from panels with that mark; these two answer the question but were unmarked, so a press made before the review caught up with the form could send the transaction prepared for the earlier amount or pass.
+- Page-miss log (`RegentsWeb.PageMissLog`): once the table holds 512 rows, a new miss is counted in one overflow row per status and source kind, with `(other)` for both source and destination. The overflow row used to keep the source, so a made-up Referer on every request still added rows. `/admin/links` shows the row as `(other)`.
