@@ -31,6 +31,7 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
   @not_a_result "This file is not a Techtree result this page can read."
   @held_out_note "Kept back while the Skill was revised. This part decides."
   @study_note "Open while the Skill was revised."
+  @unchecked_note "Shown as the file states it. Techtree has not checked it."
 
   @type reading :: %{result: Result.t(), source: String.t(), notice: String.t() | nil}
 
@@ -162,6 +163,7 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
       <h2 id="skill-check-name">{@result.skill.name}</h2>
       <p><.verdict verdict={@result.verdict} /></p>
       <p class="assessment__reason">{@result.summary}</p>
+      <p id="skill-check-unchecked" class="section-note">{unchecked_note()}</p>
     </section>
 
     <section id="skill-check-scores" class="mk-section">
@@ -304,7 +306,7 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
     """
     # Skill Check
     #{notice_markdown(notice)}
-    Source: #{source}. The names and sentences below come from the result file; Techtree has not checked them.
+    Source: #{source}. #{unchecked_note()}
 
     - Skill: #{inline(result.skill.name)}
     - Verdict: #{verdict_label(result.verdict)}
@@ -398,6 +400,7 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
 
   defp held_out_note, do: @held_out_note
   defp study_note, do: @study_note
+  defp unchecked_note, do: @unchecked_note
 
   defp waiting_state(%AsyncResult{ok?: true}), do: :ready
   defp waiting_state(%AsyncResult{failed: nil}), do: :loading
