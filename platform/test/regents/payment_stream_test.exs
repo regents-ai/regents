@@ -172,4 +172,261 @@ defmodule Regents.PaymentStreamTest do
     assert event["payer"] == "0xaaaa…1234"
     assert summary["mpp_count"] == 1
   end
+
+  test "default-deny boundary requires affirmative public visibility and allowlisted rail/protocol across live and DB paths" do
+    unless Process.whereis(Regents.PubSub) do
+      start_supervised!({Phoenix.PubSub, name: Regents.PubSub})
+    end
+
+    :ok = PaymentStream.subscribe()
+    tx = "0x" <> String.duplicate("cc", 32)
+    pub_tx = "0x" <> String.duplicate("dd", 32)
+    now = DateTime.utc_now()
+
+    # Affirmative public classification + allowlisted public rail & protocol passes:
+    assert PaymentStream.public_stream_eligible?(%{
+             visibility: "public_stream_allowed",
+             protocol: "x402",
+             rail: "base_x402"
+           })
+
+    # Default-deny: missing visibility, missing rail/protocol, or unrecognized rail/protocol fails closed:
+    refute PaymentStream.public_stream_eligible?(%{protocol: "x402", rail: "base_x402"})
+    refute PaymentStream.public_stream_eligible?(%{visibility: "public_stream_allowed"})
+
+    refute PaymentStream.public_stream_eligible?(%{
+             visibility: "public_stream_allowed",
+             protocol: "x402",
+             rail: "unknown_future_rail"
+           })
+
+    refute PaymentStream.public_stream_eligible?(%{
+             visibility: "public_stream_allowed",
+             protocol: "custom_proto",
+             rail: "base_x402"
+           })
+
+    # Conflicting private + public visibility keys fail closed:
+    refute PaymentStream.public_stream_eligible?(%{
+             receipt_visibility: :private_local_encrypted_only,
+             visibility: "public_stream_allowed",
+             protocol: "x402",
+             rail: "base_x402"
+           })
+
+    refute PaymentStream.public_stream_eligible?(%{
+             receipt_visibility: "merchant_scoped_redacted",
+             protocol: "x402",
+             rail: "base_x402"
+           })
+
+    for bad_rail <- ["privacy_pools_v2", "railgun", "zcash", "lean_pcs"] do
+      refute PaymentStream.public_stream_eligible?(%{
+               visibility: "public_stream_allowed",
+               protocol: "x402",
+               rail: bad_rail
+             })
+    end
+
+    refute PaymentStream.public_stream_eligible?(%{
+             visibility: "public_stream_allowed",
+             protocol: "x402",
+             rail: "base_x402",
+             shielded: true
+           })
+
+    # Direct record_live without affirmative visibility or with unknown/private rails is ignored:
+    assert :ignored ==
+             PaymentStream.record_live(%{
+               id: "unclassified-1",
+               protocol: "x402",
+               rail: "base_x402",
+               amount_atomic: 1_000_000,
+               tx_hash: tx,
+               settled_at: now
+             })
+
+    assert :ignored ==
+             PaymentStream.record_live(%{
+               id: "unknown-rail-1",
+               visibility: "public_stream_allowed",
+               protocol: "x402",
+               rail: "unrecognized_rail",
+               amount_atomic: 1_000_000,
+               tx_hash: tx,
+               settled_at: now
+             })
+
+    assert :ignored ==
+             PaymentStream.record_live(%{
+               id: "priv-1",
+               visibility: "public_stream_allowed",
+               protocol: "x402",
+               rail: "privacy_pools_v2",
+               amount_atomic: 1_000_000,
+               tx_hash: tx,
+               settled_at: now
+             })
+
+    assert :ignored ==
+             PaymentStream.record_live(%{
+               id: "priv-2",
+               protocol: "x402",
+               rail: "base_x402",
+               receipt_visibility: "private_local_encrypted_only",
+               amount_atomic: 1_000_000,
+               tx_hash: tx,
+               settled_at: now
+             })
+
+    # Telemetry events with private visibility, unknown network, or unrecognized reference fail closed:
+    :telemetry.execute(
+      [:regent_payments, :payment, :settled],
+      %{amount_atomic: 500_000},
+      %{
+        id: "rp-private",
+        site: "cloak",
+        kind: :agent_tip,
+        network: "eip155:8453",
+        receipt_visibility: "merchant_scoped_redacted",
+        transaction_hash: tx,
+        settled_at: now,
+        paid_with: "usdc"
+      }
+    )
+
+    :telemetry.execute(
+      [:regent_payments, :payment, :settled],
+      %{amount_atomic: 500_000},
+      %{
+        id: "rp-unknown-net",
+        site: "cloak",
+        kind: :agent_tip,
+        network: "eip155:999999",
+        transaction_hash: tx,
+        settled_at: now,
+        paid_with: "usdc"
+      }
+    )
+
+    :telemetry.execute(
+      [:regents, :techtree, :x402_mpp_settled],
+      %{amount_atomic: 500_000},
+      %{
+        order_id: "ord-ppv2",
+        lane: :skills,
+        payment_reference: "privacy_pools_v2:eth:" <> tx,
+        transaction_hash: tx,
+        paid_at: now
+      }
+    )
+
+    :telemetry.execute(
+      [:regents, :techtree, :x402_mpp_settled],
+      %{amount_atomic: 500_000},
+      %{
+        order_id: "ord-unknown-ref",
+        lane: :skills,
+        payment_reference: "new_unclassified_rail:usdc:" <> tx,
+        transaction_hash: tx,
+        paid_at: now
+      }
+    )
+
+    refute_receive {:payment_stream_event, _, _}, 100
+    snap = PaymentStream.snapshot()
+    assert snap["payments"] == []
+    assert snap["summary"]["total_count"] == 0
+
+    # Database-backed reconstruction drops unknown/private rows and aggregates while preserving allowlisted public rows:
+    day = Date.to_iso8601(Date.utc_today())
+
+    rp_source =
+      PaymentStream.build_regent_payments_source(
+        [
+          [
+            "1",
+            "patchbay",
+            "agent_tip",
+            "eip155:8453",
+            "USDC",
+            250_000,
+            "0x1111111111111111111111111111111111112222",
+            pub_tx,
+            now
+          ],
+          [
+            "2",
+            "cloak",
+            "agent_tip",
+            "zcash:mainnet",
+            "ZEC",
+            900_000,
+            "0x1111111111111111111111111111111111112222",
+            tx,
+            now
+          ]
+        ],
+        [
+          ["eip155:8453", "patchbay", 1, 250_000, 1, 250_000],
+          ["eip155:999999", "cloak", 1, 900_000, 1, 900_000]
+        ],
+        [
+          [day, "eip155:8453", 1, 250_000],
+          [day, "eip155:999999", 1, 900_000]
+        ]
+      )
+
+    assert length(rp_source.events) == 1
+    assert hd(rp_source.events)["rail"] == "base_x402"
+    assert rp_source.rails == %{"base_x402" => %{count: 1, atomic: 250_000}}
+    assert rp_source.count_24h == 1
+
+    tt_source =
+      PaymentStream.build_techtree_source(
+        [
+          [
+            "10",
+            "skills",
+            "tempo:mpp:usdc_e:" <> pub_tx,
+            1_000_000,
+            "0x3333333333333333333333333333333333334444",
+            pub_tx,
+            now
+          ],
+          [
+            "11",
+            "skills",
+            "privacy_pools_v2:eth:" <> tx,
+            500_000,
+            "0x3333333333333333333333333333333333334444",
+            tx,
+            now
+          ],
+          [
+            "12",
+            "skills",
+            "unknown_rail:usdc:" <> tx,
+            500_000,
+            "0x3333333333333333333333333333333333334444",
+            tx,
+            now
+          ]
+        ],
+        [
+          ["tempo_mpp", 1, 1_000_000, 1, 1_000_000],
+          ["privacy_pools_v2", 1, 500_000, 1, 500_000],
+          ["unknown_rail", 1, 500_000, 1, 500_000]
+        ],
+        [
+          [day, "mpp", 1, 1_000_000],
+          [day, "privacy_pools_v2", 1, 500_000]
+        ]
+      )
+
+    assert length(tt_source.events) == 1
+    assert hd(tt_source.events)["rail"] == "tempo_mpp"
+    assert tt_source.rails == %{"tempo_mpp" => %{count: 1, atomic: 1_000_000}}
+    assert tt_source.count_24h == 1
+  end
 end

@@ -45,6 +45,67 @@ defmodule Regents.PaymentStream do
 
   @tx_hash_pattern ~r/\A0x[0-9a-fA-F]{64}\z/
 
+  @allowed_public_visibilities MapSet.new([
+                                 "public",
+                                 "public_stream_allowed",
+                                 "publicstreamallowed",
+                                 "public_settlement_stream"
+                               ])
+
+  @allowed_public_rails MapSet.new([
+                          "base_x402",
+                          "tempo_mpp",
+                          "arc_mpp",
+                          "arc_x402",
+                          "arc_usdc"
+                        ])
+
+  @allowed_public_protocols MapSet.new(["x402", "mpp"])
+
+  @allowed_legacy_public_producers MapSet.new([
+                                     :legacy_regent_payments_usdc,
+                                     :legacy_techtree_x402_mpp,
+                                     :legacy_patchbay_x402
+                                   ])
+
+  @private_rail_tokens [
+    "privacy_pools",
+    "privacypools",
+    "ppv2",
+    "railgun",
+    "zcash",
+    "lean_pcs",
+    "leanpcs",
+    "shielded",
+    "private_pay",
+    "privatepay",
+    "0zk"
+  ]
+
+  @doc """
+  Default-deny boundary ensuring only affirmatively classified, allowlisted
+  public `x402`/`MPP` settlements can enter `Regents.PaymentStream`.
+
+  Rejects any record with:
+    * missing, empty, or non-public `receipt_visibility` / `visibility`,
+    * any truthy private/shielded flag,
+    * any private-rail token across rail/protocol/paid_with/payment_reference, or
+    * any missing or unrecognized `rail` or `protocol`.
+
+  Legacy public x402/MPP producers opt in explicitly through
+  `normalize_legacy_public_attrs/3`; unknown or incomplete records fail closed.
+  """
+  @spec public_stream_eligible?(map()) :: boolean()
+  def public_stream_eligible?(attrs) when is_map(attrs) do
+    explicit_public_visibility?(attrs) and
+      not truthy_private_flag?(attrs) and
+      not private_rail_or_reference?(attrs) and
+      allowlisted_public_rail?(attrs) and
+      allowlisted_public_protocol?(attrs)
+  end
+
+  def public_stream_eligible?(_), do: false
+
   @doc "PubSub topic carrying `{:payment_stream_event, event, summary}` broadcasts."
   @spec topic() :: String.t()
   def topic, do: @topic
@@ -96,24 +157,26 @@ defmodule Regents.PaymentStream do
     paid_with = to_string(Map.get(metadata, :paid_with, "usdc"))
 
     if paid_with == "usdc" do
-      network = Map.get(metadata, :network) || "eip155:8453"
-      {protocol, rail, network_label, asset} = classify_network(network)
-      tx_hash = normalize_tx_hash(Map.get(metadata, :transaction_hash))
-
-      record_live(%{
-        id: "rp:" <> to_string(Map.get(metadata, :id) || unique_id()),
-        protocol: protocol,
-        rail: rail,
-        network: network,
-        network_label: network_label,
-        asset: asset,
-        amount_atomic: to_pos_int(Map.get(measurements, :amount_atomic)),
-        product: product_label(Map.get(metadata, :site)),
-        action: action_label(Map.get(metadata, :kind)),
-        payer: truncate_address(Map.get(metadata, :payer_address)),
-        tx_hash: tx_hash,
-        settled_at: Map.get(metadata, :settled_at) || DateTime.utc_now()
-      })
+      with {:ok, {protocol, rail, network, network_label, asset}} <-
+             classify_public_network(Map.get(metadata, :network), true),
+           {:ok, normalized} <-
+             normalize_legacy_public_attrs(:legacy_regent_payments_usdc, metadata, %{
+               id: "rp:" <> to_string(Map.get(metadata, :id) || unique_id()),
+               protocol: protocol,
+               rail: rail,
+               network: network,
+               network_label: network_label,
+               asset: asset,
+               amount_atomic: to_pos_int(Map.get(measurements, :amount_atomic)),
+               product: product_label(Map.get(metadata, :site)),
+               action: action_label(Map.get(metadata, :kind)),
+               payer: truncate_address(Map.get(metadata, :payer_address)),
+               tx_hash: normalize_tx_hash(Map.get(metadata, :transaction_hash)),
+               paid_with: paid_with,
+               settled_at: Map.get(metadata, :settled_at) || DateTime.utc_now()
+             }) do
+        record_live(normalized)
+      end
     end
 
     :ok
@@ -128,23 +191,28 @@ defmodule Regents.PaymentStream do
         _config
       ) do
     reference = Map.get(metadata, :payment_reference)
-    {protocol, rail, network, network_label, asset} = classify_techtree_rail(reference)
-    tx_hash = normalize_tx_hash(Map.get(metadata, :transaction_hash))
+    allow_nil_base = Map.get(metadata, :offer) == "skills-pilot-x402-v1"
 
-    record_live(%{
-      id: "tt:" <> to_string(Map.get(metadata, :order_id) || unique_id()),
-      protocol: protocol,
-      rail: rail,
-      network: network,
-      network_label: network_label,
-      asset: asset,
-      amount_atomic: to_pos_int(Map.get(measurements, :amount_atomic, 1_000_000)),
-      product: "Techtree",
-      action: techtree_action_label(Map.get(metadata, :lane)),
-      payer: truncate_address(Map.get(metadata, :payer_wallet)),
-      tx_hash: tx_hash,
-      settled_at: Map.get(metadata, :paid_at) || DateTime.utc_now()
-    })
+    with {:ok, {protocol, rail, network, network_label, asset}} <-
+           classify_techtree_rail(reference, allow_nil_base),
+         {:ok, normalized} <-
+           normalize_legacy_public_attrs(:legacy_techtree_x402_mpp, metadata, %{
+             id: "tt:" <> to_string(Map.get(metadata, :order_id) || unique_id()),
+             protocol: protocol,
+             rail: rail,
+             network: network,
+             network_label: network_label,
+             asset: asset,
+             amount_atomic: to_pos_int(Map.get(measurements, :amount_atomic, 1_000_000)),
+             product: "Techtree",
+             action: techtree_action_label(Map.get(metadata, :lane)),
+             payer: truncate_address(Map.get(metadata, :payer_wallet)),
+             tx_hash: normalize_tx_hash(Map.get(metadata, :transaction_hash)),
+             payment_reference: reference,
+             settled_at: Map.get(metadata, :paid_at) || DateTime.utc_now()
+           }) do
+      record_live(normalized)
+    end
 
     :ok
   rescue
@@ -157,24 +225,26 @@ defmodule Regents.PaymentStream do
         metadata,
         _config
       ) do
-    network = Map.get(metadata, :network) || "eip155:8453"
-    {protocol, rail, network_label, asset} = classify_network(network)
-    tx_hash = normalize_tx_hash(Map.get(metadata, :transaction_hash))
-
-    record_live(%{
-      id: "x402t:" <> (tx_hash || unique_id()),
-      protocol: protocol,
-      rail: rail,
-      network: network,
-      network_label: network_label,
-      asset: asset,
-      amount_atomic: to_pos_int(Map.get(measurements, :amount_atomic, 10_000)),
-      product: "Patchbay",
-      action: "x402 Sandbox",
-      payer: truncate_address(Map.get(metadata, :payer_address)),
-      tx_hash: tx_hash,
-      settled_at: Map.get(metadata, :settled_at) || DateTime.utc_now()
-    })
+    with {:ok, {protocol, rail, network, network_label, asset}} <-
+           classify_public_network(Map.get(metadata, :network), true),
+         tx_hash = normalize_tx_hash(Map.get(metadata, :transaction_hash)),
+         {:ok, normalized} <-
+           normalize_legacy_public_attrs(:legacy_patchbay_x402, metadata, %{
+             id: "x402t:" <> (tx_hash || unique_id()),
+             protocol: protocol,
+             rail: rail,
+             network: network,
+             network_label: network_label,
+             asset: asset,
+             amount_atomic: to_pos_int(Map.get(measurements, :amount_atomic, 10_000)),
+             product: "Patchbay",
+             action: "x402 Sandbox",
+             payer: truncate_address(Map.get(metadata, :payer_address)),
+             tx_hash: tx_hash,
+             settled_at: Map.get(metadata, :settled_at) || DateTime.utc_now()
+           }) do
+      record_live(normalized)
+    end
 
     :ok
   rescue
@@ -547,62 +617,7 @@ defmodule Regents.PaymentStream do
            Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false),
          {:ok, %{rows: daily_rows}} <-
            Repo.query(daily_sql, [], timeout: @query_timeout_ms, log: false) do
-      events =
-        Enum.flat_map(rows, fn [id, site, kind, network, _asset, amount, payer, tx, settled_at] ->
-          {protocol, rail, network_label, asset_label} = classify_network(network)
-
-          case build_event(%{
-                 id: "rp:" <> id,
-                 protocol: protocol,
-                 rail: rail,
-                 network: network || "eip155:8453",
-                 network_label: network_label,
-                 asset: asset_label,
-                 amount_atomic: to_pos_int(amount),
-                 product: product_label(site),
-                 action: action_label(kind),
-                 payer: truncate_address(payer),
-                 tx_hash: normalize_tx_hash(tx),
-                 settled_at: settled_at
-               }) do
-            nil -> []
-            ev -> [ev]
-          end
-        end)
-
-      {rails, products, c24, a24} =
-        Enum.reduce(agg_rows, {%{}, %{}, 0, 0}, fn [network, site, cnt, amt, cnt24, amt24],
-                                                   {rm, pm, c, a} ->
-          {_proto, rail, _nl, _al} = classify_network(network)
-          prod = product_label(site)
-
-          rm =
-            Map.update(rm, rail, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
-              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
-            end)
-
-          pm =
-            Map.update(pm, prod, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
-              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
-            end)
-
-          {rm, pm, c + to_int(cnt24), a + to_int(amt24)}
-        end)
-
-      daily =
-        Enum.reduce(daily_rows, %{}, fn [day, network, cnt, amt], dm ->
-          {proto, _rail, _nl, _al} = classify_network(network)
-          add_daily_bucket(dm, day, proto, to_int(cnt), to_int(amt))
-        end)
-
-      %{
-        events: events,
-        rails: rails,
-        products: products,
-        daily: daily,
-        count_24h: c24,
-        usdc_24h_atomic: a24
-      }
+      build_regent_payments_source(rows, agg_rows, daily_rows)
     else
       _ -> empty_source()
     end
@@ -612,6 +627,80 @@ defmodule Regents.PaymentStream do
       empty_source()
   catch
     :exit, _ -> empty_source()
+  end
+
+  @doc false
+  def build_regent_payments_source(rows, agg_rows, daily_rows) do
+    events =
+      Enum.flat_map(rows, fn [id, site, kind, network, _asset, amount, payer, tx, settled_at] ->
+        with {:ok, {protocol, rail, network_id, network_label, asset_label}} <-
+               classify_public_network(network, true),
+             {:ok, normalized} <-
+               normalize_legacy_public_attrs(:legacy_regent_payments_usdc, %{}, %{
+                 id: "rp:" <> to_string(id),
+                 protocol: protocol,
+                 rail: rail,
+                 network: network_id,
+                 network_label: network_label,
+                 asset: asset_label,
+                 amount_atomic: to_pos_int(amount),
+                 product: product_label(site),
+                 action: action_label(kind),
+                 payer: truncate_address(payer),
+                 tx_hash: normalize_tx_hash(tx),
+                 paid_with: "usdc",
+                 settled_at: settled_at
+               }),
+             %{} = ev <- build_event(normalized) do
+          [ev]
+        else
+          _ -> []
+        end
+      end)
+
+    {rails, products, c24, a24} =
+      Enum.reduce(agg_rows, {%{}, %{}, 0, 0}, fn [network, site, cnt, amt, cnt24, amt24],
+                                                 {rm, pm, c, a} ->
+        case classify_public_network(network, true) do
+          {:ok, {_proto, rail, _net, _nl, _al}} ->
+            prod = product_label(site)
+
+            rm =
+              Map.update(rm, rail, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
+                %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
+              end)
+
+            pm =
+              Map.update(pm, prod, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
+                %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
+              end)
+
+            {rm, pm, c + to_int(cnt24), a + to_int(amt24)}
+
+          :error ->
+            {rm, pm, c, a}
+        end
+      end)
+
+    daily =
+      Enum.reduce(daily_rows, %{}, fn [day, network, cnt, amt], dm ->
+        case classify_public_network(network, true) do
+          {:ok, {proto, _rail, _net, _nl, _al}} ->
+            add_daily_bucket(dm, day, proto, to_int(cnt), to_int(amt))
+
+          :error ->
+            dm
+        end
+      end)
+
+    %{
+      events: events,
+      rails: rails,
+      products: products,
+      daily: daily,
+      count_24h: c24,
+      usdc_24h_atomic: a24
+    }
   end
 
   defp query_patchbay_receipts do
@@ -649,61 +738,7 @@ defmodule Regents.PaymentStream do
            Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false),
          {:ok, %{rows: daily_rows}} <-
            Repo.query(daily_sql, [], timeout: @query_timeout_ms, log: false) do
-      events =
-        Enum.flat_map(rows, fn [id, kind, network, amount, payer, tx, settled_at] ->
-          {protocol, rail, network_label, asset_label} = classify_network(network)
-
-          case build_event(%{
-                 id: "pb:" <> id,
-                 protocol: protocol,
-                 rail: rail,
-                 network: network || "eip155:8453",
-                 network_label: network_label,
-                 asset: asset_label,
-                 amount_atomic: to_pos_int(amount),
-                 product: "Patchbay",
-                 action: action_label(kind),
-                 payer: truncate_address(payer),
-                 tx_hash: normalize_tx_hash(tx),
-                 settled_at: settled_at
-               }) do
-            nil -> []
-            ev -> [ev]
-          end
-        end)
-
-      {rails, products, c24, a24} =
-        Enum.reduce(agg_rows, {%{}, %{}, 0, 0}, fn [network, cnt, amt, cnt24, amt24],
-                                                   {rm, pm, c, a} ->
-          {_proto, rail, _nl, _al} = classify_network(network)
-
-          rm =
-            Map.update(rm, rail, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
-              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
-            end)
-
-          pm =
-            Map.update(pm, "Patchbay", %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
-              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
-            end)
-
-          {rm, pm, c + to_int(cnt24), a + to_int(amt24)}
-        end)
-
-      daily =
-        Enum.reduce(daily_rows, %{}, fn [day, network, cnt, amt], dm ->
-          {proto, _rail, _nl, _al} = classify_network(network)
-          add_daily_bucket(dm, day, proto, to_int(cnt), to_int(amt))
-        end)
-
-      %{
-        events: events,
-        rails: rails,
-        products: products,
-        daily: daily,
-        count_24h: c24,
-        usdc_24h_atomic: a24
-      }
+      build_patchbay_source(rows, agg_rows, daily_rows)
     else
       _ -> empty_source()
     end
@@ -715,11 +750,82 @@ defmodule Regents.PaymentStream do
     :exit, _ -> empty_source()
   end
 
+  @doc false
+  def build_patchbay_source(rows, agg_rows, daily_rows) do
+    events =
+      Enum.flat_map(rows, fn [id, kind, network, amount, payer, tx, settled_at] ->
+        with {:ok, {protocol, rail, network_id, network_label, asset_label}} <-
+               classify_public_network(network, true),
+             {:ok, normalized} <-
+               normalize_legacy_public_attrs(:legacy_patchbay_x402, %{}, %{
+                 id: "pb:" <> to_string(id),
+                 protocol: protocol,
+                 rail: rail,
+                 network: network_id,
+                 network_label: network_label,
+                 asset: asset_label,
+                 amount_atomic: to_pos_int(amount),
+                 product: "Patchbay",
+                 action: action_label(kind),
+                 payer: truncate_address(payer),
+                 tx_hash: normalize_tx_hash(tx),
+                 settled_at: settled_at
+               }),
+             %{} = ev <- build_event(normalized) do
+          [ev]
+        else
+          _ -> []
+        end
+      end)
+
+    {rails, products, c24, a24} =
+      Enum.reduce(agg_rows, {%{}, %{}, 0, 0}, fn [network, cnt, amt, cnt24, amt24],
+                                                 {rm, pm, c, a} ->
+        case classify_public_network(network, true) do
+          {:ok, {_proto, rail, _net, _nl, _al}} ->
+            rm =
+              Map.update(rm, rail, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
+                %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
+              end)
+
+            pm =
+              Map.update(pm, "Patchbay", %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
+                %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
+              end)
+
+            {rm, pm, c + to_int(cnt24), a + to_int(amt24)}
+
+          :error ->
+            {rm, pm, c, a}
+        end
+      end)
+
+    daily =
+      Enum.reduce(daily_rows, %{}, fn [day, network, cnt, amt], dm ->
+        case classify_public_network(network, true) do
+          {:ok, {proto, _rail, _net, _nl, _al}} ->
+            add_daily_bucket(dm, day, proto, to_int(cnt), to_int(amt))
+
+          :error ->
+            dm
+        end
+      end)
+
+    %{
+      events: events,
+      rails: rails,
+      products: products,
+      daily: daily,
+      count_24h: c24,
+      usdc_24h_atomic: a24
+    }
+  end
+
   defp query_techtree_orders do
     where_clause = """
     WHERE payment_transaction_hash IS NOT NULL
       AND (
-        offer = 'skills-pilot-x402-v1'
+        (offer = 'skills-pilot-x402-v1' AND (payment_reference IS NULL OR payment_reference = ''))
         OR payment_reference LIKE 'base:x402:%'
         OR payment_reference LIKE 'tempo:mpp:%'
         OR payment_reference LIKE 'arc:x402:%'
@@ -777,58 +883,7 @@ defmodule Regents.PaymentStream do
            Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false),
          {:ok, %{rows: daily_rows}} <-
            Repo.query(daily_sql, [], timeout: @query_timeout_ms, log: false) do
-      events =
-        Enum.flat_map(rows, fn [id, lane, ref, amount, payer, tx, settled_at] ->
-          {protocol, rail, network, network_label, asset_label} = classify_techtree_rail(ref)
-
-          case build_event(%{
-                 id: "tt:" <> id,
-                 protocol: protocol,
-                 rail: rail,
-                 network: network,
-                 network_label: network_label,
-                 asset: asset_label,
-                 amount_atomic: to_pos_int(amount),
-                 product: "Techtree",
-                 action: techtree_action_label(lane),
-                 payer: truncate_address(payer),
-                 tx_hash: normalize_tx_hash(tx),
-                 settled_at: settled_at
-               }) do
-            nil -> []
-            ev -> [ev]
-          end
-        end)
-
-      {rails, products, c24, a24} =
-        Enum.reduce(agg_rows, {%{}, %{}, 0, 0}, fn [rail, cnt, amt, cnt24, amt24],
-                                                   {rm, pm, c, a} ->
-          rm =
-            Map.update(rm, rail, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
-              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
-            end)
-
-          pm =
-            Map.update(pm, "Techtree", %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
-              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
-            end)
-
-          {rm, pm, c + to_int(cnt24), a + to_int(amt24)}
-        end)
-
-      daily =
-        Enum.reduce(daily_rows, %{}, fn [day, proto, cnt, amt], dm ->
-          add_daily_bucket(dm, day, proto, to_int(cnt), to_int(amt))
-        end)
-
-      %{
-        events: events,
-        rails: rails,
-        products: products,
-        daily: daily,
-        count_24h: c24,
-        usdc_24h_atomic: a24
-      }
+      build_techtree_source(rows, agg_rows, daily_rows)
     else
       _ -> empty_source()
     end
@@ -840,13 +895,139 @@ defmodule Regents.PaymentStream do
     :exit, _ -> empty_source()
   end
 
+  @doc false
+  def build_techtree_source(rows, agg_rows, daily_rows) do
+    events =
+      Enum.flat_map(rows, fn [id, lane, ref, amount, payer, tx, settled_at] ->
+        with {:ok, {protocol, rail, network, network_label, asset_label}} <-
+               classify_techtree_rail(ref, true),
+             {:ok, normalized} <-
+               normalize_legacy_public_attrs(
+                 :legacy_techtree_x402_mpp,
+                 %{payment_reference: ref},
+                 %{
+                   id: "tt:" <> to_string(id),
+                   protocol: protocol,
+                   rail: rail,
+                   network: network,
+                   network_label: network_label,
+                   asset: asset_label,
+                   amount_atomic: to_pos_int(amount),
+                   product: "Techtree",
+                   action: techtree_action_label(lane),
+                   payer: truncate_address(payer),
+                   tx_hash: normalize_tx_hash(tx),
+                   payment_reference: ref,
+                   settled_at: settled_at
+                 }
+               ),
+             %{} = ev <- build_event(normalized) do
+          [ev]
+        else
+          _ -> []
+        end
+      end)
+
+    {rails, products, c24, a24} =
+      Enum.reduce(agg_rows, {%{}, %{}, 0, 0}, fn [rail, cnt, amt, cnt24, amt24], {rm, pm, c, a} ->
+        if is_binary(rail) and MapSet.member?(@allowed_public_rails, rail) do
+          rm =
+            Map.update(rm, rail, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
+              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
+            end)
+
+          pm =
+            Map.update(pm, "Techtree", %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
+              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
+            end)
+
+          {rm, pm, c + to_int(cnt24), a + to_int(amt24)}
+        else
+          {rm, pm, c, a}
+        end
+      end)
+
+    daily =
+      Enum.reduce(daily_rows, %{}, fn [day, proto, cnt, amt], dm ->
+        if is_binary(proto) and MapSet.member?(@allowed_public_protocols, proto) do
+          add_daily_bucket(dm, day, proto, to_int(cnt), to_int(amt))
+        else
+          dm
+        end
+      end)
+
+    %{
+      events: events,
+      rails: rails,
+      products: products,
+      daily: daily,
+      count_24h: c24,
+      usdc_24h_atomic: a24
+    }
+  end
+
   # --- Normalization helpers ---
+
+  @doc false
+  def normalize_legacy_public_attrs(producer, raw_meta, event_attrs)
+      when is_atom(producer) and is_map(raw_meta) and is_map(event_attrs) do
+    cond do
+      not MapSet.member?(@allowed_legacy_public_producers, producer) ->
+        :error
+
+      truthy_private_flag?(raw_meta) or private_rail_or_reference?(raw_meta) ->
+        :error
+
+      has_non_allowlisted_override?(raw_meta, [:rail, "rail"], @allowed_public_rails) ->
+        :error
+
+      has_non_allowlisted_override?(raw_meta, [:protocol, "protocol"], @allowed_public_protocols) ->
+        :error
+
+      true ->
+        raw_vis =
+          [:receipt_visibility, "receipt_visibility", :visibility, "visibility"]
+          |> Enum.map(&Map.get(raw_meta, &1))
+          |> Enum.reject(&is_nil/1)
+
+        normalized =
+          case raw_vis do
+            [] ->
+              Map.put(event_attrs, :visibility, "public_stream_allowed")
+
+            _ ->
+              event_attrs
+              |> maybe_put_key(:receipt_visibility, Map.get(raw_meta, :receipt_visibility))
+              |> maybe_put_key("receipt_visibility", Map.get(raw_meta, "receipt_visibility"))
+              |> maybe_put_key(:visibility, Map.get(raw_meta, :visibility))
+              |> maybe_put_key("visibility", Map.get(raw_meta, "visibility"))
+          end
+
+        if public_stream_eligible?(normalized), do: {:ok, normalized}, else: :error
+    end
+  end
+
+  def normalize_legacy_public_attrs(_, _, _), do: :error
+
+  defp maybe_put_key(map, _key, nil), do: map
+  defp maybe_put_key(map, key, value), do: Map.put(map, key, value)
+
+  defp has_non_allowlisted_override?(map, keys, allowlist) do
+    keys
+    |> Enum.map(&Map.get(map, &1))
+    |> Enum.reject(&is_nil/1)
+    |> Enum.any?(fn val ->
+      normalized = val |> to_string() |> String.trim() |> String.downcase()
+      not MapSet.member?(allowlist, normalized)
+    end)
+  end
 
   defp build_event(attrs) do
     amount = to_pos_int(Map.get(attrs, :amount_atomic))
     protocol = Map.get(attrs, :protocol)
+    rail = Map.get(attrs, :rail)
 
-    if amount <= 0 or protocol not in ["x402", "mpp"] do
+    if amount <= 0 or not public_stream_eligible?(attrs) do
       nil
     else
       network = Map.get(attrs, :network) || "eip155:8453"
@@ -855,8 +1036,8 @@ defmodule Regents.PaymentStream do
 
       %{
         "id" => to_string(Map.get(attrs, :id) || unique_id()),
-        "protocol" => protocol,
-        "rail" => to_string(Map.get(attrs, :rail) || "base_x402"),
+        "protocol" => to_string(protocol),
+        "rail" => to_string(rail),
         "network" => network,
         "network_label" => to_string(Map.get(attrs, :network_label) || "Base"),
         "asset" => to_string(Map.get(attrs, :asset) || "USDC"),
@@ -873,24 +1054,106 @@ defmodule Regents.PaymentStream do
     end
   end
 
-  defp classify_techtree_rail("tempo:mpp:" <> _),
-    do: {"mpp", "tempo_mpp", "eip155:4217", "Tempo", "USDC.e"}
+  defp classify_techtree_rail("tempo:mpp:" <> _, _allow_nil_base),
+    do: {:ok, {"mpp", "tempo_mpp", "eip155:4217", "Tempo", "USDC.e"}}
 
-  defp classify_techtree_rail("arc:mpp:" <> _),
-    do: {"mpp", "arc_mpp", "eip155:5042", "Arc", "USDC"}
+  defp classify_techtree_rail("arc:mpp:" <> _, _allow_nil_base),
+    do: {:ok, {"mpp", "arc_mpp", "eip155:5042", "Arc", "USDC"}}
 
-  defp classify_techtree_rail("arc:x402:" <> _),
-    do: {"x402", "arc_x402", "eip155:5042", "Arc", "USDC"}
+  defp classify_techtree_rail("arc:x402:" <> _, _allow_nil_base),
+    do: {:ok, {"x402", "arc_x402", "eip155:5042", "Arc", "USDC"}}
 
-  defp classify_techtree_rail("arc:usdc:" <> _),
-    do: {"x402", "arc_usdc", "eip155:5042", "Arc", "USDC"}
+  defp classify_techtree_rail("arc:usdc:" <> _, _allow_nil_base),
+    do: {:ok, {"x402", "arc_usdc", "eip155:5042", "Arc", "USDC"}}
 
-  defp classify_techtree_rail(_),
-    do: {"x402", "base_x402", "eip155:8453", "Base", "USDC"}
+  defp classify_techtree_rail("base:x402:" <> _, _allow_nil_base),
+    do: {:ok, {"x402", "base_x402", "eip155:8453", "Base", "USDC"}}
 
-  defp classify_network("eip155:4217"), do: {"mpp", "tempo_mpp", "Tempo", "USDC.e"}
-  defp classify_network("eip155:5042"), do: {"x402", "arc_x402", "Arc", "USDC"}
-  defp classify_network(_network), do: {"x402", "base_x402", "Base", "USDC"}
+  defp classify_techtree_rail(ref, true) when ref in [nil, ""],
+    do: {:ok, {"x402", "base_x402", "eip155:8453", "Base", "USDC"}}
+
+  defp classify_techtree_rail(_, _), do: :error
+
+  defp truthy_private_flag?(attrs) do
+    Enum.any?([:private, "private", :shielded, "shielded", :is_private, "is_private"], fn k ->
+      Map.get(attrs, k) == true
+    end)
+  end
+
+  defp explicit_public_visibility?(attrs) do
+    values =
+      [:receipt_visibility, "receipt_visibility", :visibility, "visibility"]
+      |> Enum.map(&Map.get(attrs, &1))
+      |> Enum.reject(&is_nil/1)
+
+    values != [] and
+      Enum.all?(values, fn val ->
+        normalized = val |> to_string() |> String.trim() |> String.downcase()
+        MapSet.member?(@allowed_public_visibilities, normalized)
+      end)
+  end
+
+  defp allowlisted_public_rail?(attrs) do
+    values =
+      [:rail, "rail"]
+      |> Enum.map(&Map.get(attrs, &1))
+      |> Enum.reject(&is_nil/1)
+
+    values != [] and
+      Enum.all?(values, fn val ->
+        normalized = val |> to_string() |> String.trim() |> String.downcase()
+        MapSet.member?(@allowed_public_rails, normalized)
+      end)
+  end
+
+  defp allowlisted_public_protocol?(attrs) do
+    values =
+      [:protocol, "protocol"]
+      |> Enum.map(&Map.get(attrs, &1))
+      |> Enum.reject(&is_nil/1)
+
+    values != [] and
+      Enum.all?(values, fn val ->
+        normalized = val |> to_string() |> String.trim() |> String.downcase()
+        MapSet.member?(@allowed_public_protocols, normalized)
+      end)
+  end
+
+  defp private_rail_or_reference?(attrs) do
+    candidates = [
+      Map.get(attrs, :rail),
+      Map.get(attrs, "rail"),
+      Map.get(attrs, :protocol),
+      Map.get(attrs, "protocol"),
+      Map.get(attrs, :paid_with),
+      Map.get(attrs, "paid_with"),
+      Map.get(attrs, :payment_reference),
+      Map.get(attrs, "payment_reference")
+    ]
+
+    Enum.any?(candidates, fn
+      nil ->
+        false
+
+      val ->
+        lower = val |> to_string() |> String.downcase()
+        Enum.any?(@private_rail_tokens, &String.contains?(lower, &1))
+    end)
+  end
+
+  defp classify_public_network("eip155:8453", _allow_nil_base),
+    do: {:ok, {"x402", "base_x402", "eip155:8453", "Base", "USDC"}}
+
+  defp classify_public_network("eip155:4217", _allow_nil_base),
+    do: {:ok, {"mpp", "tempo_mpp", "eip155:4217", "Tempo", "USDC.e"}}
+
+  defp classify_public_network("eip155:5042", _allow_nil_base),
+    do: {:ok, {"x402", "arc_x402", "eip155:5042", "Arc", "USDC"}}
+
+  defp classify_public_network(nil, true),
+    do: {:ok, {"x402", "base_x402", "eip155:8453", "Base", "USDC"}}
+
+  defp classify_public_network(_, _), do: :error
 
   defp rail_meta("tempo_mpp"),
     do: %{label: "Tempo · MPP", protocol: "mpp", network_label: "Tempo"}
