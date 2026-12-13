@@ -1,3 +1,4 @@
+@scope (:root[data-product="techtree"]) {
 /* The theme paints the ground. WebGPU adds translucent colour at the edges,
    so a theme change also works on a paused frame or without a GPU. */
 .tt-glow {
@@ -24,7 +25,7 @@
 .tt-glow[data-glow-ready="true"] canvas {
   opacity: 1;
 }
-[data-motion="reduced"] .tt-glow canvas {
+:is(:scope[data-motion="reduced"], [data-motion="reduced"]) .tt-glow canvas {
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -93,4 +94,5 @@
 }
 @media (forced-colors: active) {
   .tt-land { display: none; }
+}
 }

@@ -875,12 +875,6 @@
       padding-inline: 0.5rem;
     }
   }
-  @container marketing-bar (max-width: 14rem) {
-    .bar__brand {
-      font-size: 0;
-      gap: 0;
-    }
-  }
   @media (max-width: 30rem) {
     .subbar__row {
       padding-inline: var(--space-2);

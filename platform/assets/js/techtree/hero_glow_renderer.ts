@@ -40,14 +40,20 @@ export async function createGlow(
   size: readonly [number, number],
   lost: () => void,
 ): Promise<GlowRenderer> {
-  const shared = await pageDevice.join(lost)
+  let disposed = false
+  const onLost = () => {
+    if (!disposed) lost()
+  }
+  const shared = await pageDevice.join(onLost)
   const {gpu} = shared
   let stage: ReturnType<typeof surface> | undefined
   let pass: ReturnType<typeof effect> | undefined
   const dispose = () => {
+    if (disposed) return
+    disposed = true
     pass?.dispose()
     stage?.dispose()
-    pageDevice.leave(shared, lost)
+    pageDevice.leave(shared, onLost)
   }
   try {
     const output = surface(gpu, canvas, {autoResize: false, alphaMode: "premultiplied", label: "techtree-glow"})
@@ -68,11 +74,13 @@ export async function createGlow(
         held = value
       },
       resize(width, height) {
+        if (disposed) return
         output.resize([width, height])
         resized = true
       },
-      step: () => !held,
+      step: () => !disposed && !held,
       present() {
+        if (disposed) return
         // 20 paints per second for a 24-second cycle. Resume where the tab paused.
         const now = performance.now()
         if (!resized && now - last < 50) return
