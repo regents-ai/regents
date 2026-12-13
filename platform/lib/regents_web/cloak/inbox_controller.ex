@@ -17,12 +17,13 @@ defmodule RegentsWeb.Cloak.InboxController do
 
     case Auth.authenticate(conn, [:privy_pair, :device_token]) do
       {:ok, %{human: human}} ->
+        now = DateTime.utc_now()
+
         with {:ok, status} <- parse_optional_status(params["status"]),
              {:ok, limit} <- parse_limit(params["limit"]),
              {:ok, devices} <- Cloak.list_linked_devices_for_human(actor: human),
-             {:ok, items} <- Cloak.list_inbox_items_for_human(status, limit, actor: human) do
-          now = DateTime.utc_now()
-
+             {:ok, items} <-
+               Cloak.list_inbox_items_for_human(status, limit, %{as_of: now}, actor: human) do
           json(conn, %{
             desktopActiveAtKeyboard: LinkedDevice.desktop_active_at_keyboard?(devices, now),
             items: Enum.map(items, &InboxItem.present(&1, now))
