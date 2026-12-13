@@ -683,12 +683,6 @@ if config_env() == :dev do
 end
 
 if config_env() == :prod do
-  # Stake and Redeem read one canonical `safe` Base block through this endpoint.
-  # Development has a default in `config.exs`; production must say which
-  # endpoint it trusts, so a missing value stops the boot instead of quietly
-  # reading a public one.
-  config :regents, :base_read_rpc_url, System.fetch_env!("BASE_READ_RPC_URL")
-
   config :regents, :session_options, secure: true, http_only: true
 
   # One JSON object a line, which Fly Sentinel reads, carrying only the visit
@@ -697,6 +691,12 @@ if config_env() == :prod do
     formatter: LoggerJSON.Formatters.Basic.new(metadata: RegentsWeb.VisitLog.fields())
 
   unless migrating? do
+    # Stake and Redeem read one canonical `safe` Base block through this endpoint.
+    # Development has a default in `config.exs`; production must say which
+    # endpoint it trusts, so a missing value stops the boot instead of quietly
+    # reading a public one.
+    config :regents, :base_read_rpc_url, System.fetch_env!("BASE_READ_RPC_URL")
+
     host = String.trim(System.fetch_env!("PHX_HOST"))
     secret_key_base = System.fetch_env!("SECRET_KEY_BASE")
 

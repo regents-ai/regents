@@ -10,11 +10,12 @@ kill_timeout = "60s"
 [build]
   dockerfile = "Dockerfile"
 
-# Blue-green: the new machine starts beside the old one and takes traffic only
-# once /healthz answers, then the old one stops.
+# Rolling deploy across 2 HA machines (replaces one machine at a time once
+# /healthz answers, zero downtime and bounded DB connections).
+# Migrations run ephemerally on the isolated zero-machine `regents-migrator` app
+# via `scripts/deploy.sh` so runtime `regents-sh-web` holds zero schema_admin DB secrets.
 [deploy]
-  release_command = "/app/bin/migrate"
-  strategy = "bluegreen"
+  strategy = "rolling"
 
 [env]
   PORT = "4000"
@@ -40,8 +41,7 @@ kill_timeout = "60s"
     soft_limit = 2000
     hard_limit = 2500
 
-# Keep one web instance until cross-instance long-poll resumption is fixed.
-# Machine count is managed by `fly scale count 1`; deploy with `--ha=false`.
+# 2-machine HA in iad with distributed Erlang over Fly 6PN (`Regents.Cluster`).
 # Right-sized from 7-day Fly Prometheus telemetry (peak 1,374 MB RAM, 2.3% avg / 9.5% peak CPU).
 [[vm]]
   cpu_kind = "shared"

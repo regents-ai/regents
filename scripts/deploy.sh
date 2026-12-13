@@ -31,9 +31,13 @@ git archive --format=tar "$commit" | tar -x -C "$context"
 switch() {
   local place=/tmp/regent-shared-db-release.lock
   lockf -k -s -t 0 "$place" true || place=/tmp/regent-shared-db-release-2.lock
+  echo "==> Running migrations on isolated regents-migrator"
+  lockf -k "$place" fly machine run "registry.fly.io/$app:$tag" /app/bin/migrate \
+    --app regents-migrator --region iad --vm-cpu-kind shared --vm-cpus 1 --vm-memory 1024 \
+    --env REGENTS_DEPLOYMENT_ROLE=production --restart no --rm
   echo "==> Deploying registry.fly.io/$app:$tag (waits for $place if it is taken)"
   lockf -k "$place" fly deploy --app "$app" --config platform/fly.toml \
-    --image "registry.fly.io/$app:$tag" --ha=false
+    --image "registry.fly.io/$app:$tag"
 }
 
 release() {
