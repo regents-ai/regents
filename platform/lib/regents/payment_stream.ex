@@ -578,45 +578,55 @@ defmodule Regents.PaymentStream do
   end
 
   defp query_regent_payments do
-    rows_sql = """
-    SELECT r.id::text, i.site, i.kind, r.network, r.asset, r.amount_atomic,
-           r.payer_address, r.transaction_hash, COALESCE(r.settled_at, r.inserted_at) AS settled_at
-    FROM regent_payments.payment_receipts r
-    JOIN regent_payments.payment_intents i ON i.id = r.payment_intent_id
-    WHERE r.paid_with = 'usdc'
-    ORDER BY COALESCE(r.settled_at, r.inserted_at) DESC
-    LIMIT 40
-    """
-
-    agg_sql = """
-    SELECT r.network,
-           i.site,
-           COUNT(*)::bigint,
-           COALESCE(SUM(r.amount_atomic), 0)::bigint,
-           COUNT(*) FILTER (WHERE COALESCE(r.settled_at, r.inserted_at) >= NOW() - INTERVAL '24 hours')::bigint,
-           COALESCE(SUM(r.amount_atomic) FILTER (WHERE COALESCE(r.settled_at, r.inserted_at) >= NOW() - INTERVAL '24 hours'), 0)::bigint
-    FROM regent_payments.payment_receipts r
-    JOIN regent_payments.payment_intents i ON i.id = r.payment_intent_id
-    WHERE r.paid_with = 'usdc'
-    GROUP BY r.network, i.site
-    """
-
-    daily_sql = """
-    SELECT to_char(date_trunc('day', COALESCE(r.settled_at, r.inserted_at) AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
-           r.network,
-           COUNT(*)::bigint,
-           COALESCE(SUM(r.amount_atomic), 0)::bigint
-    FROM regent_payments.payment_receipts r
-    WHERE r.paid_with = 'usdc'
-      AND COALESCE(r.settled_at, r.inserted_at) >= (date_trunc('day', NOW() AT TIME ZONE 'UTC') - INTERVAL '29 days') AT TIME ZONE 'UTC'
-    GROUP BY 1, 2
-    """
-
-    with {:ok, %{rows: rows}} <- Repo.query(rows_sql, [], timeout: @query_timeout_ms, log: false),
+    with {:ok, %{rows: rows}} <-
+           Repo.query(
+             """
+             SELECT r.id::text, i.site, i.kind, r.network, r.asset, r.amount_atomic,
+                    r.payer_address, r.transaction_hash, COALESCE(r.settled_at, r.inserted_at) AS settled_at
+             FROM regent_payments.payment_receipts r
+             JOIN regent_payments.payment_intents i ON i.id = r.payment_intent_id
+             WHERE r.paid_with = 'usdc'
+             ORDER BY COALESCE(r.settled_at, r.inserted_at) DESC
+             LIMIT 40
+             """,
+             [],
+             timeout: @query_timeout_ms,
+             log: false
+           ),
          {:ok, %{rows: agg_rows}} <-
-           Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false),
+           Repo.query(
+             """
+             SELECT r.network,
+                    i.site,
+                    COUNT(*)::bigint,
+                    COALESCE(SUM(r.amount_atomic), 0)::bigint,
+                    COUNT(*) FILTER (WHERE COALESCE(r.settled_at, r.inserted_at) >= NOW() - INTERVAL '24 hours')::bigint,
+                    COALESCE(SUM(r.amount_atomic) FILTER (WHERE COALESCE(r.settled_at, r.inserted_at) >= NOW() - INTERVAL '24 hours'), 0)::bigint
+             FROM regent_payments.payment_receipts r
+             JOIN regent_payments.payment_intents i ON i.id = r.payment_intent_id
+             WHERE r.paid_with = 'usdc'
+             GROUP BY r.network, i.site
+             """,
+             [],
+             timeout: @query_timeout_ms,
+             log: false
+           ),
          {:ok, %{rows: daily_rows}} <-
-           Repo.query(daily_sql, [], timeout: @query_timeout_ms, log: false) do
+           Repo.query(
+             """
+             SELECT to_char(date_trunc('day', COALESCE(r.settled_at, r.inserted_at) AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
+                    r.network,
+                    COUNT(*)::bigint,
+                    COALESCE(SUM(r.amount_atomic), 0)::bigint
+             FROM regent_payments.payment_receipts r
+             WHERE r.paid_with = 'usdc'
+               AND COALESCE(r.settled_at, r.inserted_at) >= (date_trunc('day', NOW() AT TIME ZONE 'UTC') - INTERVAL '29 days') AT TIME ZONE 'UTC'
+             GROUP BY 1, 2
+             """,
+             [],
+             timeout: @query_timeout_ms,
+             log: false
+           ) do
       build_regent_payments_source(rows, agg_rows, daily_rows)
     else
       _ -> empty_source()
@@ -683,40 +693,50 @@ defmodule Regents.PaymentStream do
   end
 
   defp query_patchbay_receipts do
-    rows_sql = """
-    SELECT r.id::text, i.kind, r.network, r.amount_atomic,
-           r.payer_address, r.transaction_hash, COALESCE(r.settled_at, r.inserted_at) AS settled_at
-    FROM patchbay_app.payment_receipts r
-    LEFT JOIN patchbay_app.payment_intents i ON i.id = r.payment_intent_id
-    ORDER BY COALESCE(r.settled_at, r.inserted_at) DESC
-    LIMIT 40
-    """
-
-    agg_sql = """
-    SELECT r.network,
-           COUNT(*)::bigint,
-           COALESCE(SUM(r.amount_atomic), 0)::bigint,
-           COUNT(*) FILTER (WHERE COALESCE(r.settled_at, r.inserted_at) >= NOW() - INTERVAL '24 hours')::bigint,
-           COALESCE(SUM(r.amount_atomic) FILTER (WHERE COALESCE(r.settled_at, r.inserted_at) >= NOW() - INTERVAL '24 hours'), 0)::bigint
-    FROM patchbay_app.payment_receipts r
-    GROUP BY r.network
-    """
-
-    daily_sql = """
-    SELECT to_char(date_trunc('day', COALESCE(r.settled_at, r.inserted_at) AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
-           r.network,
-           COUNT(*)::bigint,
-           COALESCE(SUM(r.amount_atomic), 0)::bigint
-    FROM patchbay_app.payment_receipts r
-    WHERE COALESCE(r.settled_at, r.inserted_at) >= (date_trunc('day', NOW() AT TIME ZONE 'UTC') - INTERVAL '29 days') AT TIME ZONE 'UTC'
-    GROUP BY 1, 2
-    """
-
-    with {:ok, %{rows: rows}} <- Repo.query(rows_sql, [], timeout: @query_timeout_ms, log: false),
+    with {:ok, %{rows: rows}} <-
+           Repo.query(
+             """
+             SELECT r.id::text, i.kind, r.network, r.amount_atomic,
+                    r.payer_address, r.transaction_hash, COALESCE(r.settled_at, r.inserted_at) AS settled_at
+             FROM patchbay_app.payment_receipts r
+             LEFT JOIN patchbay_app.payment_intents i ON i.id = r.payment_intent_id
+             ORDER BY COALESCE(r.settled_at, r.inserted_at) DESC
+             LIMIT 40
+             """,
+             [],
+             timeout: @query_timeout_ms,
+             log: false
+           ),
          {:ok, %{rows: agg_rows}} <-
-           Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false),
+           Repo.query(
+             """
+             SELECT r.network,
+                    COUNT(*)::bigint,
+                    COALESCE(SUM(r.amount_atomic), 0)::bigint,
+                    COUNT(*) FILTER (WHERE COALESCE(r.settled_at, r.inserted_at) >= NOW() - INTERVAL '24 hours')::bigint,
+                    COALESCE(SUM(r.amount_atomic) FILTER (WHERE COALESCE(r.settled_at, r.inserted_at) >= NOW() - INTERVAL '24 hours'), 0)::bigint
+             FROM patchbay_app.payment_receipts r
+             GROUP BY r.network
+             """,
+             [],
+             timeout: @query_timeout_ms,
+             log: false
+           ),
          {:ok, %{rows: daily_rows}} <-
-           Repo.query(daily_sql, [], timeout: @query_timeout_ms, log: false) do
+           Repo.query(
+             """
+             SELECT to_char(date_trunc('day', COALESCE(r.settled_at, r.inserted_at) AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
+                    r.network,
+                    COUNT(*)::bigint,
+                    COALESCE(SUM(r.amount_atomic), 0)::bigint
+             FROM patchbay_app.payment_receipts r
+             WHERE COALESCE(r.settled_at, r.inserted_at) >= (date_trunc('day', NOW() AT TIME ZONE 'UTC') - INTERVAL '29 days') AT TIME ZONE 'UTC'
+             GROUP BY 1, 2
+             """,
+             [],
+             timeout: @query_timeout_ms,
+             log: false
+           ) do
       build_patchbay_source(rows, agg_rows, daily_rows)
     else
       _ -> empty_source()
@@ -782,67 +802,89 @@ defmodule Regents.PaymentStream do
   end
 
   defp query_techtree_orders do
-    where_clause = """
-    WHERE payment_transaction_hash IS NOT NULL
-      AND (
-        (offer = 'skills-pilot-x402-v1' AND (payment_reference IS NULL OR payment_reference = ''))
-        OR payment_reference LIKE 'base:x402:%'
-        OR payment_reference LIKE 'tempo:mpp:%'
-        OR payment_reference LIKE 'arc:x402:%'
-        OR payment_reference LIKE 'arc:mpp:%'
-        OR payment_reference LIKE 'arc:usdc:%'
-      )
-    """
-
-    rows_sql = """
-    SELECT id::text, lane, payment_reference,
-           COALESCE(NULLIF(quote_amount, 0), NULLIF(amount_due_cents, 0) * 10000, 1000000)::bigint AS amount_atomic,
-           payer_wallet, payment_transaction_hash,
-           COALESCE(paid_at, requested_at) AS settled_at
-    FROM techtree_app.job_orders
-    #{where_clause}
-    ORDER BY COALESCE(paid_at, requested_at) DESC
-    LIMIT 40
-    """
-
-    agg_sql = """
-    SELECT
-      CASE
-        WHEN payment_reference LIKE 'tempo:mpp:%' THEN 'tempo_mpp'
-        WHEN payment_reference LIKE 'arc:mpp:%' THEN 'arc_mpp'
-        WHEN payment_reference LIKE 'arc:x402:%' THEN 'arc_x402'
-        WHEN payment_reference LIKE 'arc:usdc:%' THEN 'arc_usdc'
-        ELSE 'base_x402'
-      END AS rail,
-      COUNT(*)::bigint,
-      COALESCE(SUM(COALESCE(NULLIF(quote_amount, 0), NULLIF(amount_due_cents, 0) * 10000, 1000000)), 0)::bigint,
-      COUNT(*) FILTER (WHERE COALESCE(paid_at, requested_at) >= NOW() - INTERVAL '24 hours')::bigint,
-      COALESCE(SUM(COALESCE(NULLIF(quote_amount, 0), NULLIF(amount_due_cents, 0) * 10000, 1000000))
-        FILTER (WHERE COALESCE(paid_at, requested_at) >= NOW() - INTERVAL '24 hours'), 0)::bigint
-    FROM techtree_app.job_orders
-    #{where_clause}
-    GROUP BY 1
-    """
-
-    daily_sql = """
-    SELECT to_char(date_trunc('day', COALESCE(paid_at, requested_at) AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
-      CASE
-        WHEN payment_reference LIKE 'tempo:mpp:%' OR payment_reference LIKE 'arc:mpp:%' THEN 'mpp'
-        ELSE 'x402'
-      END AS proto,
-      COUNT(*)::bigint,
-      COALESCE(SUM(COALESCE(NULLIF(quote_amount, 0), NULLIF(amount_due_cents, 0) * 10000, 1000000)), 0)::bigint
-    FROM techtree_app.job_orders
-    #{where_clause}
-      AND COALESCE(paid_at, requested_at) >= (date_trunc('day', NOW() AT TIME ZONE 'UTC') - INTERVAL '29 days') AT TIME ZONE 'UTC'
-    GROUP BY 1, 2
-    """
-
-    with {:ok, %{rows: rows}} <- Repo.query(rows_sql, [], timeout: @query_timeout_ms, log: false),
+    with {:ok, %{rows: rows}} <-
+           Repo.query(
+             """
+             SELECT id::text, lane, payment_reference,
+                    COALESCE(NULLIF(quote_amount, 0), NULLIF(amount_due_cents, 0) * 10000, 1000000)::bigint AS amount_atomic,
+                    payer_wallet, payment_transaction_hash,
+                    COALESCE(paid_at, requested_at) AS settled_at
+             FROM techtree_app.job_orders
+             WHERE payment_transaction_hash IS NOT NULL
+               AND (
+                 (offer = 'skills-pilot-x402-v1' AND (payment_reference IS NULL OR payment_reference = ''))
+                 OR payment_reference LIKE 'base:x402:%'
+                 OR payment_reference LIKE 'tempo:mpp:%'
+                 OR payment_reference LIKE 'arc:x402:%'
+                 OR payment_reference LIKE 'arc:mpp:%'
+                 OR payment_reference LIKE 'arc:usdc:%'
+               )
+             ORDER BY COALESCE(paid_at, requested_at) DESC
+             LIMIT 40
+             """,
+             [],
+             timeout: @query_timeout_ms,
+             log: false
+           ),
          {:ok, %{rows: agg_rows}} <-
-           Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false),
+           Repo.query(
+             """
+             SELECT
+               CASE
+                 WHEN payment_reference LIKE 'tempo:mpp:%' THEN 'tempo_mpp'
+                 WHEN payment_reference LIKE 'arc:mpp:%' THEN 'arc_mpp'
+                 WHEN payment_reference LIKE 'arc:x402:%' THEN 'arc_x402'
+                 WHEN payment_reference LIKE 'arc:usdc:%' THEN 'arc_usdc'
+                 ELSE 'base_x402'
+               END AS rail,
+               COUNT(*)::bigint,
+               COALESCE(SUM(COALESCE(NULLIF(quote_amount, 0), NULLIF(amount_due_cents, 0) * 10000, 1000000)), 0)::bigint,
+               COUNT(*) FILTER (WHERE COALESCE(paid_at, requested_at) >= NOW() - INTERVAL '24 hours')::bigint,
+               COALESCE(SUM(COALESCE(NULLIF(quote_amount, 0), NULLIF(amount_due_cents, 0) * 10000, 1000000))
+                 FILTER (WHERE COALESCE(paid_at, requested_at) >= NOW() - INTERVAL '24 hours'), 0)::bigint
+             FROM techtree_app.job_orders
+             WHERE payment_transaction_hash IS NOT NULL
+               AND (
+                 (offer = 'skills-pilot-x402-v1' AND (payment_reference IS NULL OR payment_reference = ''))
+                 OR payment_reference LIKE 'base:x402:%'
+                 OR payment_reference LIKE 'tempo:mpp:%'
+                 OR payment_reference LIKE 'arc:x402:%'
+                 OR payment_reference LIKE 'arc:mpp:%'
+                 OR payment_reference LIKE 'arc:usdc:%'
+               )
+             GROUP BY 1
+             """,
+             [],
+             timeout: @query_timeout_ms,
+             log: false
+           ),
          {:ok, %{rows: daily_rows}} <-
-           Repo.query(daily_sql, [], timeout: @query_timeout_ms, log: false) do
+           Repo.query(
+             """
+             SELECT to_char(date_trunc('day', COALESCE(paid_at, requested_at) AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
+               CASE
+                 WHEN payment_reference LIKE 'tempo:mpp:%' OR payment_reference LIKE 'arc:mpp:%' THEN 'mpp'
+                 ELSE 'x402'
+               END AS proto,
+               COUNT(*)::bigint,
+               COALESCE(SUM(COALESCE(NULLIF(quote_amount, 0), NULLIF(amount_due_cents, 0) * 10000, 1000000)), 0)::bigint
+             FROM techtree_app.job_orders
+             WHERE payment_transaction_hash IS NOT NULL
+               AND (
+                 (offer = 'skills-pilot-x402-v1' AND (payment_reference IS NULL OR payment_reference = ''))
+                 OR payment_reference LIKE 'base:x402:%'
+                 OR payment_reference LIKE 'tempo:mpp:%'
+                 OR payment_reference LIKE 'arc:x402:%'
+                 OR payment_reference LIKE 'arc:mpp:%'
+                 OR payment_reference LIKE 'arc:usdc:%'
+               )
+               AND COALESCE(paid_at, requested_at) >= (date_trunc('day', NOW() AT TIME ZONE 'UTC') - INTERVAL '29 days') AT TIME ZONE 'UTC'
+             GROUP BY 1, 2
+             """,
+             [],
+             timeout: @query_timeout_ms,
+             log: false
+           ) do
       build_techtree_source(rows, agg_rows, daily_rows)
     else
       _ -> empty_source()

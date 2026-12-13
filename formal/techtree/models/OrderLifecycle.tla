@@ -11,8 +11,6 @@
 (*   - concurrent `POST /deliver` with competing digests (`shaA` / `shaB`) *)
 (*     plus idempotent retry on the winning digest                         *)
 (*   - cross-lane delivery attempts (`evals` package to `models` order)    *)
-(*   - atomic `always_atomic?: true` guards on `:complete_x402_skills_order`*)
-(*     and `:cancel_unsettled_x402_order` (`Order`)                        *)
 (*                                                                         *)
 (* Toggle the four boolean guard constants to reproduce the exact live     *)
 (* counterexamples found and eliminated during Techtree's hardening pass:  *)

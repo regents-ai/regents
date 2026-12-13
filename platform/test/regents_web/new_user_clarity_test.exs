@@ -166,8 +166,9 @@ defmodule RegentsWeb.NewUserClarityTest do
     html = render_component(&AgentStartLive.page/1, agent: "hermes")
 
     assert html =~ "Start with Regents"
+    assert html =~ "Pair New Agent"
     assert html =~ "Browse as a person"
-    assert html =~ "Connect your AI agent"
+    assert html =~ "Connection options"
     assert html =~ "https://regents.sh/mcp"
     assert html =~ ~r/regents-cli\[browser,mcp\]==\d+\.\d+\.\d+/
   end
@@ -454,9 +455,11 @@ defmodule RegentsWeb.NewUserClarityTest do
       })
 
     assert personal_html =~ "id=\"personal-whats-included\""
-    assert personal_html =~ "Private rooms &amp; ActiveGraph"
-    assert personal_html =~ "3 Git repos &amp; 3 Marimo notebooks"
-    assert personal_html =~ "Paper Trading &amp; Automations"
+    assert personal_html =~ "Rooms and tasks"
+    assert personal_html =~ "ActiveGraph task board"
+    assert personal_html =~ "Code and notebooks"
+    assert personal_html =~ "three Git repositories and three Marimo notebook spaces"
+    assert personal_html =~ "Paper trading"
 
     {:ok, socket} =
       AutomationsLive.mount(

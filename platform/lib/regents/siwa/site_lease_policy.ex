@@ -26,6 +26,7 @@ defmodule Regents.Siwa.SiteLeasePolicy do
     table "siwa_site_lease_policies"
     repo(Regents.Repo)
     identity_index_names(unique_audience: "siwa_site_lease_policies_audience_index")
+    migration_types(lease_seconds: :integer)
   end
 
   oban do

@@ -5,7 +5,7 @@
 // path, which names the product they belong to. Nothing else about the page is
 // sent: an error is named by its page alone, never its message.
 
-import {readCookieConsent} from "./cookie_consent"
+import {readCookieConsent} from "./cookie_consent.ts"
 
 export type VisitLine =
   | {name: "page.error"; where: string; outcome: "error" | "unhandledrejection"}

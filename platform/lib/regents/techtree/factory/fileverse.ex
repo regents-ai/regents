@@ -230,6 +230,12 @@ defmodule Regents.Techtree.Factory.Fileverse do
     }
   end
 
+  defp normalize_runbook_map(runbook) when is_struct(runbook) do
+    runbook
+    |> Map.from_struct()
+    |> normalize_runbook_map()
+  end
+
   defp normalize_runbook_map(runbook) when is_map(runbook) do
     Enum.reduce(runbook, %{}, fn {k, v}, acc ->
       key = to_string(k)

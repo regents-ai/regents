@@ -56,16 +56,12 @@ defmodule RegentsWeb.Cloak.Guides do
 
   @doc "Renders trusted Markdown (including `$...$` and `$$...$$` LaTeX) to sanitized HTML."
   def render_markdown(markdown) when is_binary(markdown) do
-    markdown
-    |> MDEx.to_html!(extension: @mdex_extension, render: [unsafe: false])
-    |> Phoenix.HTML.raw()
+    PublicDocuments.html(markdown, extension: @mdex_extension, unsafe: false)
   end
 
   @doc "Renders trusted Markdown prose without `$...$` LaTeX parsing (safe for literal dollar signs)."
   def render_prose_markdown(markdown) when is_binary(markdown) do
-    markdown
-    |> MDEx.to_html!(extension: @mdex_prose_extension, render: [unsafe: false])
-    |> Phoenix.HTML.raw()
+    PublicDocuments.html(markdown, extension: @mdex_prose_extension, unsafe: false)
   end
 
   @doc "Returns the structured content map for a non-configurator guide, or `nil`."

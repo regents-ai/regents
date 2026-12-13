@@ -912,9 +912,9 @@ defmodule RegentsWeb.Router do
     get "/skills/uplift/x402/:id/package", SkillsX402Controller, :package
     get "/skills/uplift/mpp/:id/package", SkillsX402Controller, :package
     get "/skills/uplift/:id/package", SkillsX402Controller, :package
-    post "/skills/uplift/x402/:id/package", SkillsX402Controller, :package
-    post "/skills/uplift/mpp/:id/package", SkillsX402Controller, :package
-    post "/skills/uplift/:id/package", SkillsX402Controller, :package
+    post "/skills/uplift/x402/:id/package", SkillsX402Controller, :download_package
+    post "/skills/uplift/mpp/:id/package", SkillsX402Controller, :download_package
+    post "/skills/uplift/:id/package", SkillsX402Controller, :download_package
   end
 
   # Permissionless formal proof submission: refused automatically on the

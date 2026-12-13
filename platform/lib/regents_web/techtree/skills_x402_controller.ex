@@ -474,6 +474,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
+  @doc "POST download variant used by forms submitting `status_token` in the request body."
+  def download_package(conn, params), do: package(conn, params)
+
   def package(conn, %{"id" => id} = params) do
     conn =
       conn

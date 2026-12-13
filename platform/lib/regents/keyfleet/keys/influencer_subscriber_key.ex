@@ -21,6 +21,10 @@ defmodule Regents.Keyfleet.Keys.InfluencerSubscriberKey do
     schema("keyfleet_app")
     repo(Regents.Repo)
 
+    references do
+      reference(:fleet, on_delete: :delete)
+    end
+
     check_constraints do
       check_constraint(:token_id, "influencer_subscriber_keys_token_id_ge_2",
         check: "token_id >= 2"

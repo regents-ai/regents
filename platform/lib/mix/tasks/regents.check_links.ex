@@ -15,6 +15,7 @@ defmodule Mix.Tasks.Regents.CheckLinks do
 
   @origin "https://regents.sh"
   @static_mounts [
+    {"/math/assets/", "priv/math/assets"},
     {"/patchbay/videos/", "priv/patchbay/videos"},
     {"/patchbay/data/", "priv/patchbay/data"}
   ]

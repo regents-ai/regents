@@ -741,15 +741,20 @@ defmodule RegentsWeb.PublicDocuments do
     }
   end
 
-  # The HTML is MDEx-sanitized from the committed public markdown.
+  # The HTML is MDEx-sanitized (or rendered with `unsafe: false`) from committed public markdown.
   # sobelow_skip ["XSS.Raw"]
-  def html(markdown) do
+  def html(markdown, opts \\ []) when is_binary(markdown) and is_list(opts) do
+    extension = Keyword.get(opts, :extension, table: true, inline_code_attributes: false)
+
+    mdex_opts =
+      if Keyword.get(opts, :unsafe, true) do
+        [extension: extension, render: [unsafe: true], sanitize: @sanitize]
+      else
+        [extension: extension, render: [unsafe: false]]
+      end
+
     markdown
-    |> MDEx.to_html!(
-      extension: [table: true, inline_code_attributes: false],
-      render: [unsafe: true],
-      sanitize: @sanitize
-    )
+    |> MDEx.to_html!(mdex_opts)
     |> Phoenix.HTML.raw()
   end
 
