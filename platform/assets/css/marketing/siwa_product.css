@@ -51,9 +51,11 @@
   }
   .siwa-codecard__head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
+    min-inline-size: 0;
     padding: var(--space-2) var(--space-3);
     border-block-end: 1px solid var(--hairline);
     background: color-mix(in oklab, var(--color-fg) 3%, var(--color-surface));
@@ -233,7 +235,15 @@
   }
   .siwa-table__num {
     font-family: var(--font-family-mono);
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  @media (max-width: 30rem) {
+    .siwa-tier,
+    .siwa-examples {
+      padding: var(--space-3);
+    }
   }
 
   /* FAQ & SLA accordion */

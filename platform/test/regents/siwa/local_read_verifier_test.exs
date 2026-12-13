@@ -246,7 +246,12 @@ defmodule Regents.Siwa.LocalReadVerifierTest do
   end
 
   test "missing or empty x-siwa-receipt always returns :miss (never false)" do
-    req_missing = %{method: "GET", path: "/api/agents/v1/me", authority: "regents.sh", headers: %{}}
+    req_missing = %{
+      method: "GET",
+      path: "/api/agents/v1/me",
+      authority: "regents.sh",
+      headers: %{}
+    }
 
     req_empty = %{
       method: "GET",
@@ -412,5 +417,131 @@ defmodule Regents.Siwa.LocalReadVerifierTest do
 
     assert {:error, {403, "agent_blocked", _}} =
              LocalReadVerifier.verify_leased_read(req2, "regents")
+  end
+
+  test "SM-12: audience isolation, PQ upgrade eviction before policy gate, case-insensitive human denylist, and replay table never wipes unexpired entries" do
+    assert PostQuantum.supported?()
+    {addr, signer} = new_wallet()
+    {:ok, pq} = PostQuantum.generate_keypair()
+    subject = "eip155:8453:#{addr}"
+    receipt = "fake.sm12.receipt"
+    session = %{receipt: receipt, key_id: addr, wallet_address: addr, chain_id: 8453}
+
+    ecc_data = %{
+      "verified" => true,
+      "subject" => subject,
+      "walletAddress" => addr,
+      "keyId" => addr,
+      "chainId" => 8453,
+      "verificationMethod" => "eoa_recovery",
+      "effectivePolicy" => "ecc_only",
+      "policyVersion" => "pv_1",
+      "leaseExpiresAt" => future_iso(60),
+      "agentBook" => %{"humanId" => "0xAbCdEf1234", "agentCount" => 1},
+      "principal" => %{"audience" => "regents"}
+    }
+
+    assert :ok == LocalReadVerifier.cache_lease(ecc_data, receipt, "regents.sh")
+
+    # 1. Cross-audience probe returns :miss and MUST NOT delete the cached lease for "regents".
+    {:ok, req1} =
+      RequestAuth.sign_request(
+        %{method: "GET", path: "/api/one", authority: "regents.sh", headers: %{}},
+        session,
+        signer
+      )
+
+    assert :miss == LocalReadVerifier.verify_leased_read(req1, "other-audience")
+
+    assert {:ok, %{"verifiedLocally" => true}} =
+             LocalReadVerifier.verify_leased_read(req1, "regents")
+
+    # 2. If site enables require_pq_hybrid and agent sends a fresh PQ request while ecc_only lease is cached,
+    #    LocalReadVerifier MUST evict the stale ecc_only lease and return :miss (not 403 site_policy_pq_required).
+    LocalReadVerifier.put_policy_snapshot(%{
+      audience: "regents",
+      policy_version: "pv_1",
+      require_pq_hybrid: true,
+      require_agent_book: false,
+      require_erc8004: false,
+      blocked_subjects: [],
+      blocked_humans: []
+    })
+
+    {:ok, upgraded_req} =
+      HybridRequestAuth.sign_request(
+        %{method: "GET", path: "/api/two", authority: "regents.sh", headers: %{}},
+        session,
+        policy: :hybrid_both,
+        ecc_signer: signer,
+        pq_private_key: pq.private_key,
+        pq_key_id: pq.pq_key_id
+      )
+
+    assert :miss == LocalReadVerifier.verify_leased_read(upgraded_req, "regents")
+
+    # 3. Case-insensitive humanId denylist blocks "0xAbCdEf1234" when snapshot blocks "0xabcdef1234".
+    assert :ok == LocalReadVerifier.cache_lease(ecc_data, receipt, "regents.sh")
+
+    LocalReadVerifier.put_policy_snapshot(%{
+      audience: "regents",
+      policy_version: "pv_1",
+      require_pq_hybrid: false,
+      require_agent_book: false,
+      require_erc8004: false,
+      blocked_subjects: [],
+      blocked_humans: ["0XABCDEF1234"]
+    })
+
+    {:ok, req2} =
+      RequestAuth.sign_request(
+        %{method: "GET", path: "/api/three", authority: "regents.sh", headers: %{}},
+        session,
+        signer
+      )
+
+    assert {:error, {403, "agent_blocked", _}} =
+             LocalReadVerifier.verify_leased_read(req2, "regents")
+
+    # 4. Replay table saturation MUST fail closed (:miss) and NEVER wipe unexpired replay markers.
+    LocalReadVerifier.put_policy_snapshot(%{
+      audience: "regents",
+      policy_version: "pv_1",
+      require_pq_hybrid: false,
+      require_agent_book: false,
+      require_erc8004: false,
+      blocked_subjects: [],
+      blocked_humans: []
+    })
+
+    assert :ok == LocalReadVerifier.cache_lease(ecc_data, receipt, "regents.sh")
+
+    {:ok, req3} =
+      RequestAuth.sign_request(
+        %{method: "GET", path: "/api/four", authority: "regents.sh", headers: %{}},
+        session,
+        signer
+      )
+
+    assert {:ok, %{"verifiedLocally" => true}} =
+             LocalReadVerifier.verify_leased_read(req3, "regents")
+
+    future_exp = System.system_time(:second) + 300
+    filler = for i <- 1..50_000, do: {{"flood", i}, future_exp}
+    :ets.insert(:regents_siwa_read_replays, filler)
+
+    # Replaying req3 under saturation STILL refuses with 409 (unexpired marker was NOT wiped!).
+    assert {:error, {409, "request_replayed", _}} =
+             LocalReadVerifier.verify_leased_read(req3, "regents")
+
+    # A brand-new request fails closed to :miss (delegating replay check to remote http-verify).
+    {:ok, req4} =
+      RequestAuth.sign_request(
+        %{method: "GET", path: "/api/five", authority: "regents.sh", headers: %{}},
+        session,
+        signer
+      )
+
+    assert :miss == LocalReadVerifier.verify_leased_read(req4, "regents")
   end
 end

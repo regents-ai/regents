@@ -178,6 +178,129 @@ defmodule RegentsWeb.Siwa.BreakUiFixesTest do
       refute html =~ "1 linked agents)"
       assert html =~ "your-site.example"
       assert html =~ "http://localhost:4000/"
+
+      # B5: missing createdAt omits Made row, missing firstSeenAt/lastSeenAt omits orphaned arrow and "last "
+      refute html =~ "<dt>Made</dt>"
+      refute html =~ " → "
+      refute html =~ "· last "
+    end
+
+    test "renders all 5 break-ui modes across every SIWA Console page without crash and enforces B3/B5/B8/B9" do
+      for mode <- [:worst, :empty, :one, :huge],
+          {page, site_id} <- [
+            {:siwa_overview, nil},
+            {:siwa_sites, nil},
+            {:siwa_site, "00000000-0000-4000-8000-000000000001"},
+            {:siwa_site, "00000000-0000-4000-8000-000000000002"},
+            {:siwa_site, "00000000-0000-4000-8000-000000000003"},
+            {:siwa_billing, nil},
+            {:siwa_settings, nil}
+          ] do
+        account = BreakUiFixtures.dev_account(mode)
+
+        html =
+          render_component(ConsoleLive,
+            id: "siwa-matrix-#{mode}-#{page}-#{site_id || "root"}",
+            lease: nil,
+            account: account,
+            signed_out_reason: nil,
+            page: page,
+            site_id: site_id,
+            break_ui_mode: mode
+          )
+
+        assert html =~ "siwa-page"
+      end
+
+      # B8: Empty stats series renders explicit empty copy instead of a blank chart box.
+      empty_site_html =
+        render_component(ConsoleLive,
+          id: "siwa-empty-series",
+          lease: nil,
+          account: BreakUiFixtures.dev_account(:empty),
+          signed_out_reason: nil,
+          page: :siwa_site,
+          site_id: "00000000-0000-4000-8000-000000000001",
+          break_ui_mode: :empty
+        )
+
+      assert empty_site_html =~ "siwa-activity-chart-empty"
+      refute empty_site_html =~ ~s(id="siwa-activity-chart")
+
+      # B3 & B5: Worst-case unverified site without fileUrls still shows fallback file URL,
+      # and worst-case site shows Failed badges from live map results + <bdi> isolation.
+      worst_unverified_html =
+        render_component(ConsoleLive,
+          id: "siwa-worst-unverified",
+          lease: nil,
+          account: BreakUiFixtures.dev_account(:worst),
+          signed_out_reason: nil,
+          page: :siwa_site,
+          site_id: "00000000-0000-4000-8000-000000000003",
+          break_ui_mode: :worst
+        )
+
+      assert worst_unverified_html =~ "https://edge.northwind.example/.well-known/siwa-site.txt"
+
+      worst_site_html =
+        render_component(ConsoleLive,
+          id: "siwa-worst-bdi",
+          lease: nil,
+          account: BreakUiFixtures.dev_account(:worst),
+          signed_out_reason: nil,
+          page: :siwa_site,
+          site_id: "00000000-0000-4000-8000-000000000001",
+          break_ui_mode: :worst
+        )
+
+      assert worst_site_html =~ "Failed"
+      assert worst_site_html =~ "<bdi>"
+      # B9: maxlength on details origins textarea
+      assert worst_site_html =~ ~s(maxlength="2600")
+      # B5: ag-worst-3 has nil timestamps so no orphaned "· last " renders
+      refute worst_site_html =~ ~r/· last\s*<\/span>/
+
+      # B9: maxlength on cap input & new site origins input
+      overview_html =
+        render_component(ConsoleLive,
+          id: "siwa-overview-maxlength",
+          lease: nil,
+          account: BreakUiFixtures.dev_account(:one),
+          signed_out_reason: nil,
+          page: :siwa_overview,
+          site_id: nil,
+          break_ui_mode: :one
+        )
+
+      assert overview_html =~ ~s(maxlength="24")
+      # SM-6: :one has capCents: 0 and activeAgents: 1/500 -> default halo, NOT warning
+      assert overview_html =~ ~s(data-halo-tone="default")
+
+      sites_empty_html =
+        render_component(ConsoleLive,
+          id: "siwa-sites-empty-maxlength",
+          lease: nil,
+          account: BreakUiFixtures.dev_account(:empty),
+          signed_out_reason: nil,
+          page: :siwa_sites,
+          site_id: nil,
+          break_ui_mode: :empty
+        )
+
+      assert sites_empty_html =~ ~s(maxlength="255")
+
+      sites_worst_html =
+        render_component(ConsoleLive,
+          id: "siwa-sites-worst-bdi",
+          lease: nil,
+          account: BreakUiFixtures.dev_account(:worst),
+          signed_out_reason: nil,
+          page: :siwa_sites,
+          site_id: nil,
+          break_ui_mode: :worst
+        )
+
+      assert sites_worst_html =~ ~s(<bdi class="siwa-sites__name">)
     end
   end
 end

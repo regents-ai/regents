@@ -14,6 +14,7 @@ defmodule RegentsWeb.Siwa.BreakUiFixtures do
 
   @site_id "00000000-0000-4000-8000-000000000001"
   @site_practice_id "00000000-0000-4000-8000-000000000002"
+  @site_unverified_id "00000000-0000-4000-8000-000000000003"
   @pq_key_id "mldsa65:" <> String.duplicate("a1b2c3d4", 8)
   @wallet_a "0x1111111111111111111111111111111111111111"
   @wallet_b "0x2222222222222222222222222222222222222222"
@@ -298,7 +299,7 @@ defmodule RegentsWeb.Siwa.BreakUiFixtures do
     [
       site_record(:worst, @site_id),
       site_record(:worst_practice, @site_practice_id),
-      site_record(:worst_unverified, "00000000-0000-4000-8000-000000000003")
+      site_record(:worst_unverified, @site_unverified_id)
     ]
   end
 
@@ -435,12 +436,13 @@ defmodule RegentsWeb.Siwa.BreakUiFixtures do
 
   def site_detail_payload(:worst, site_id) do
     cat = BreakUi.catalog()
-    is_practice? = site_id == @site_practice_id
 
     site =
-      if is_practice?,
-        do: site_record(:worst_practice, @site_practice_id),
-        else: site_record(:worst, @site_id)
+      case site_id do
+        @site_practice_id -> site_record(:worst_practice, @site_practice_id)
+        @site_unverified_id -> site_record(:worst_unverified, @site_unverified_id)
+        _other -> site_record(:worst, @site_id)
+      end
 
     long_card_name =
       String.slice(
@@ -600,6 +602,20 @@ defmodule RegentsWeb.Siwa.BreakUiFixtures do
           "agentBook" => %{"humanId" => "0x1234567890abcdef1234567890abcdef", "agentCount" => 1},
           "erc8004" => nil,
           "helloCard" => %{"pairedOn" => "regents.sh", "name" => nil, "person" => nil}
+        },
+        # Missing timestamps verify no orphaned "→" or "last " copy renders
+        %{
+          "id" => "ag-worst-3",
+          "subject" => "eip155:8453:#{@wallet_c}",
+          "firstSeenAt" => nil,
+          "lastSeenAt" => nil,
+          "verifiedRequests" => 0,
+          "refusedRequests" => 1,
+          "effectivePolicy" => "ecc_only",
+          "pqKeyId" => nil,
+          "agentBook" => nil,
+          "erc8004" => nil,
+          "helloCard" => nil
         }
       ],
       stats: worst_stats(90)
@@ -712,7 +728,13 @@ defmodule RegentsWeb.Siwa.BreakUiFixtures do
         "fileUrls" => ["https://a.example/.well-known/siwa-site.txt"],
         "verifiedOrigins" => ["https://a.example"],
         "pendingOrigins" => [],
-        "results" => %{"https://a.example" => "ok"},
+        "results" => %{
+          "https://a.example" => %{
+            "state" => "verified",
+            "checkedAt" => "2026-12-10T00:00:00Z",
+            "verifiedAt" => "2026-12-10T00:00:00Z"
+          }
+        },
         "checkedAt" => "2026-12-10T00:00:00Z",
         "verifiedAt" => "2026-12-10T00:00:00Z",
         "failureReason" => nil,
@@ -764,8 +786,21 @@ defmodule RegentsWeb.Siwa.BreakUiFixtures do
         "verifiedOrigins" => Enum.take(origins, 4),
         "pendingOrigins" => Enum.drop(origins, 4),
         "results" => %{
-          Enum.at(origins, 0) => "ok",
-          Enum.at(origins, 4) => "wrong_token"
+          Enum.at(origins, 0) => %{
+            "state" => "verified",
+            "checkedAt" => "2026-12-10T23:55:00Z",
+            "verifiedAt" => "2026-12-01T00:00:00Z"
+          },
+          Enum.at(origins, 4) => %{
+            "state" => "failed",
+            "checkedAt" => "2026-12-10T23:55:00Z",
+            "failureReason" => "wrong_token"
+          },
+          Enum.at(origins, 5) => %{
+            "state" => "failed",
+            "checkedAt" => "2026-12-10T23:55:00Z",
+            "failureReason" => "not_found"
+          }
         },
         "checkedAt" => "2026-12-10T23:55:00Z",
         "verifiedAt" => "2026-12-01T00:00:00Z",

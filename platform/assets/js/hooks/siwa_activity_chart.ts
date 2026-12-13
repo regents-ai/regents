@@ -116,11 +116,20 @@ export const SiwaActivityChart: Hook = {
       if (!next || !root.contains(next)) updateReadout(null)
     }
 
+    const onClick = (event: MouseEvent) => {
+      const col = (event.target as Element | null)?.closest<HTMLElement>(".siwa-chart__col[data-index]")
+      if (!col) return
+      const idx = Number.parseInt(col.dataset.index ?? "-1", 10)
+      if (!Number.isFinite(idx) || idx < 0) return
+      updateReadout(activeIdx === idx ? null : idx)
+    }
+
     const stage = root.querySelector<HTMLElement>(".siwa-chart__plot") ?? root
     stage.addEventListener("pointermove", onPointerMove, opts)
     stage.addEventListener("pointerleave", onPointerLeave, opts)
     stage.addEventListener("focusin", onFocusIn, {signal: domEvents.signal})
     stage.addEventListener("focusout", onFocusOut, {signal: domEvents.signal})
+    stage.addEventListener("click", onClick, {signal: domEvents.signal})
     this.stopReadout = () => domEvents.abort()
 
     this.island = createCanvasIsland<SiwaActivityChartRenderer>(root, {}, {
