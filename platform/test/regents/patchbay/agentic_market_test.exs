@@ -163,4 +163,73 @@ defmodule Regents.Patchbay.AgenticMarketTest do
     assert board.kpis.agentic_market_total == 4958
     assert Enum.any?(board.tickers.x402, &(&1.badge == "NEW" and &1.label == "Tavily"))
   end
+
+  test "Catalog.get/1 returns nil for empty/blank/non-binary input and prefers exact domain over registrable-domain fallback" do
+    assert Catalog.get("") == nil
+    assert Catalog.get("   ") == nil
+    assert Catalog.get(nil) == nil
+    assert Catalog.get(123) == nil
+
+    {:ok, root_svc} =
+      AgenticMarket.normalize_service(
+        %{
+          "id" => "alpha-qa-root",
+          "name" => "Alpha QA Root",
+          "description" => "Featured root service",
+          "domain" => "alpha-qa.dev",
+          "category" => "Data",
+          "networks" => ["Base"],
+          "enriched" => true,
+          "endpoints" => [
+            %{
+              "url" => "https://alpha-qa.dev/v1/root",
+              "method" => "GET",
+              "description" => "Root",
+              "pricing" => %{"amount" => "0.01", "network" => "eip155:8453"}
+            }
+          ]
+        },
+        1
+      )
+
+    {:ok, sub_svc} =
+      AgenticMarket.normalize_service(
+        %{
+          "id" => "alpha-qa-api",
+          "name" => "Alpha QA API",
+          "description" => "Subdomain service with lower featured rank",
+          "domain" => "api.alpha-qa.dev",
+          "category" => "Data",
+          "networks" => ["Base"],
+          "enriched" => true,
+          "endpoints" => [
+            %{
+              "url" => "https://api.alpha-qa.dev/v1/query",
+              "method" => "POST",
+              "description" => "Subdomain query",
+              "pricing" => %{"amount" => "0.02", "network" => "eip155:8453"}
+            }
+          ]
+        },
+        50
+      )
+
+    {:ok, _snap} = AgenticMarketStore.put_snapshot(%{services: [root_svc, sub_svc], total: 2})
+
+    # Exact domain match wins over higher-ranked sibling sharing the same registrable domain
+    assert %{"slug" => "alpha-qa-api", "domain" => "api.alpha-qa.dev"} =
+             Catalog.get("api.alpha-qa.dev")
+
+    assert %{"slug" => "alpha-qa-api"} = Catalog.get("  API.ALPHA-QA.DEV ")
+
+    assert %{"slug" => "alpha-qa-root", "domain" => "alpha-qa.dev"} =
+             Catalog.get("alpha-qa.dev")
+
+    # Unmatched subdomain falls back to the highest-featured registrable-domain match
+    assert %{"slug" => "alpha-qa-root"} = Catalog.get("other.alpha-qa.dev")
+    assert %{"slug" => "alpha-qa-root"} = Catalog.get("https://other.alpha-qa.dev/v1")
+
+    # Exact slug still resolves directly
+    assert %{"slug" => "alpha-qa-api"} = Catalog.get("alpha-qa-api")
+  end
 end

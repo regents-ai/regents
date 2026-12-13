@@ -28,7 +28,7 @@ defmodule RegentsWeb.Techtree.SkillsPromoFileverseAndAdminTest do
   alias Regents.Account.Accounts.SessionAuthority
   alias Regents.Account.Actors.{Admin, Agent, Human}
   alias Regents.Techtree.Factory
-  alias Regents.Techtree.Factory.{PaymentRails, SkillsX402Promo}
+  alias Regents.Techtree.Factory.{Fileverse, Order, PaymentRails, Runbook, SkillsX402Promo}
   alias Regents.Test.GoldenPathDB
   alias RegentsWeb.Endpoint
   alias RegentsWeb.Techtree.SkillsX402Controller
@@ -204,96 +204,101 @@ defmodule RegentsWeb.Techtree.SkillsPromoFileverseAndAdminTest do
 
   describe "Gap 2: Intake preferred_model + collateral_urls + archive references/ gate at $0" do
     test "rejects missing/invalid preferred_model and missing/unsafe collateral_urls before HTTP 402" do
-      user = GoldenPathDB.seed_human_account(wallet_address: @payer)
-      actor = Human.for_account(user)
-      tgz = valid_skills_tgz("gate-1", with_collateral?: false)
-      b64 = Base.encode64(tgz)
+      GoldenPathDB.in_rollback(fn ->
+        user = GoldenPathDB.seed_human_account(wallet_address: @payer)
+        actor = Human.for_account(user)
+        tgz = valid_skills_tgz("gate-1", with_collateral?: false)
+        b64 = Base.encode64(tgz)
 
-      # Missing preferred_model defaults cleanly to qwen3-4b -> 402
-      c1 =
-        post_uplift(
-          %{"material_archive_base64" => b64, "collateral_urls" => ["https://docs.example.com"]},
-          [],
-          actor
-        )
-
-      assert c1.status == 402
-
-      # Invalid preferred_model -> 422
-      c2 =
-        post_uplift(
-          %{
-            "material_archive_base64" => b64,
-            "preferred_model" => "unknown-999b",
-            "collateral_urls" => ["https://docs.example.com"]
-          },
-          [],
-          actor
-        )
-
-      assert c2.status == 422
-      assert Jason.decode!(c2.resp_body)["error"]["code"] == "invalid_preferred_model"
-
-      # Missing collateral_urls defaults cleanly to [] -> 402
-      c3 =
-        post_uplift(
-          %{"material_archive_base64" => b64, "preferred_model" => "qwen3-8b"},
-          [],
-          actor
-        )
-
-      assert c3.status == 402
-
-      # Private/non-HTTPS collateral URL -> 422
-      for bad_url <- [
-            "http://example.com/docs",
-            "https://127.0.0.1/secret",
-            "https://169.254.169.254/latest/meta-data"
-          ] do
-        c_bad =
+        # Missing preferred_model defaults cleanly to qwen3-4b -> 402
+        c1 =
           post_uplift(
             %{
               "material_archive_base64" => b64,
-              "preferred_model" => "qwen3-8b",
-              "collateral_urls" => [bad_url]
+              "collateral_urls" => ["https://docs.example.com"]
             },
             [],
             actor
           )
 
-        assert c_bad.status == 422
-        assert Jason.decode!(c_bad.resp_body)["error"]["code"] == "invalid_collateral_url"
-      end
+        assert c1.status == 402
 
-      # Archive containing references/ or collateral/ passes without external collateral_urls -> 402
-      tgz_with_ref = valid_skills_tgz("gate-ref", with_collateral?: true)
+        # Invalid preferred_model -> 422
+        c2 =
+          post_uplift(
+            %{
+              "material_archive_base64" => b64,
+              "preferred_model" => "unknown-999b",
+              "collateral_urls" => ["https://docs.example.com"]
+            },
+            [],
+            actor
+          )
 
-      c4 =
-        post_uplift(
-          %{
-            "material_archive_base64" => Base.encode64(tgz_with_ref),
-            "preferred_model" => "qwen4-35b-a3b"
-          },
-          [],
-          actor
-        )
+        assert c2.status == 422
+        assert Jason.decode!(c2.resp_body)["error"]["code"] == "invalid_preferred_model"
 
-      assert c4.status == 402
-      assert Jason.decode!(c4.resp_body)["price_usdc"] == "1.00"
+        # Missing collateral_urls defaults cleanly to [] -> 402
+        c3 =
+          post_uplift(
+            %{"material_archive_base64" => b64, "preferred_model" => "qwen3-8b"},
+            [],
+            actor
+          )
 
-      # Explicit "none" collateral_urls also passes -> 402
-      c5 =
-        post_uplift(
-          %{
-            "material_archive_base64" => b64,
-            "preferred_model" => "claude-sonnet-4",
-            "collateral_urls" => "none"
-          },
-          [],
-          actor
-        )
+        assert c3.status == 402
 
-      assert c5.status == 402
+        # Private/non-HTTPS collateral URL -> 422
+        for bad_url <- [
+              "http://example.com/docs",
+              "https://127.0.0.1/secret",
+              "https://169.254.169.254/latest/meta-data"
+            ] do
+          c_bad =
+            post_uplift(
+              %{
+                "material_archive_base64" => b64,
+                "preferred_model" => "qwen3-8b",
+                "collateral_urls" => [bad_url]
+              },
+              [],
+              actor
+            )
+
+          assert c_bad.status == 422
+          assert Jason.decode!(c_bad.resp_body)["error"]["code"] == "invalid_collateral_url"
+        end
+
+        # Archive containing references/ or collateral/ passes without external collateral_urls -> 402
+        tgz_with_ref = valid_skills_tgz("gate-ref", with_collateral?: true)
+
+        c4 =
+          post_uplift(
+            %{
+              "material_archive_base64" => Base.encode64(tgz_with_ref),
+              "preferred_model" => "qwen4-35b-a3b"
+            },
+            [],
+            actor
+          )
+
+        assert c4.status == 402
+        assert Jason.decode!(c4.resp_body)["price_usdc"] == "1.00"
+
+        # Explicit "none" collateral_urls also passes -> 402
+        c5 =
+          post_uplift(
+            %{
+              "material_archive_base64" => b64,
+              "preferred_model" => "claude-sonnet-4",
+              "collateral_urls" => "none"
+            },
+            [],
+            actor
+          )
+
+        assert c5.status == 402
+      end)
     end
   end
 
@@ -849,6 +854,105 @@ defmodule RegentsWeb.Techtree.SkillsPromoFileverseAndAdminTest do
                    actor: %Regents.Account.Actors.System{}
                  )
       end)
+    end
+  end
+
+  describe "Fileverse.normalize_runbook_map/1 struct handling" do
+    test "render_initial_markdown/2 handles populated and default %Runbook{} structs without Protocol.UndefinedError" do
+      populated_runbook = %Runbook{
+        target_effort: "high",
+        env_mode: "synthesized_skill2env",
+        repo_url: "https://github.com/regents-ai/example-skill"
+      }
+
+      order_struct = %Order{
+        id: "11111111-2222-3333-4444-555555555555",
+        title: "Struct Runbook Skill",
+        preferred_model: "qwen3-8b",
+        payment_reference: "base:x402:usdc:0xabc",
+        collateral_urls: ["https://docs.example.com/spec"],
+        runbook: populated_runbook
+      }
+
+      inspection = %{
+        sha256: String.duplicate("a", 64),
+        size: 1024,
+        env_mode: "supplied_cases",
+        skill_md: "# Sample Skill\nBe accurate.",
+        cases: [],
+        collateral_files: [],
+        paths: ["skill-pack/SKILL.md"]
+      }
+
+      md = Fileverse.render_initial_markdown(order_struct, inspection)
+      assert md =~ "`qwen3-8b` (`high` effort)"
+
+      assert md =~
+               "`synthesized_skill2env` · Repo2RLEnv: https://github.com/regents-ai/example-skill"
+
+      assert md =~ "Struct Runbook Skill"
+
+      # Default %Runbook{} struct (nil optional fields) also succeeds and falls back to inspection.env_mode
+      default_md =
+        Fileverse.render_initial_markdown(
+          %{order_struct | runbook: %Runbook{}},
+          inspection
+        )
+
+      assert default_md =~ "`qwen3-8b`\n"
+      assert default_md =~ "**Environment Mode:** `supplied_cases`\n"
+      refute default_md =~ "Repo2RLEnv:"
+
+      # Plain map with %Runbook{} struct, string-keyed map, and nil runbook all render cleanly
+      map_with_struct_md =
+        Fileverse.render_initial_markdown(
+          %{"title" => "Map With Struct", "runbook" => populated_runbook},
+          inspection
+        )
+
+      assert map_with_struct_md =~ "`high` effort"
+      assert map_with_struct_md =~ "`synthesized_skill2env`"
+
+      nil_runbook_md =
+        Fileverse.render_initial_markdown(
+          %{"title" => "Nil Runbook", "runbook" => nil},
+          inspection
+        )
+
+      assert nil_runbook_md =~ "**Environment Mode:** `supplied_cases`"
+    end
+
+    test "publish_initial_input/3 publishes an %Order{} carrying a %Runbook{} struct cleanly" do
+      order_struct = %Order{
+        id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        title: "Published Struct Runbook",
+        preferred_model: "qwen3-8b",
+        collateral_urls: ["https://docs.example.com/rubric"],
+        runbook: %Runbook{
+          target_effort: "medium",
+          env_mode: "synthesized_skill2env",
+          repo_url: "https://github.com/regents-ai/struct-check"
+        }
+      }
+
+      inspection = %{
+        sha256: String.duplicate("b", 64),
+        size: 512,
+        skill_md: "# Struct Check Skill\nReturn exact JSON.",
+        cases: [],
+        collateral_files: [],
+        paths: ["skill-pack/SKILL.md"]
+      }
+
+      assert {:ok, %{ddoc_id: "fv_ddoc_1", sync_status: "synced", url: url}} =
+               Fileverse.publish_initial_input(order_struct, inspection)
+
+      assert url =~ "https://ddocs.new/"
+      [posted] = FakeFileverseClient.posts()
+      assert posted["content"] =~ "`qwen3-8b` (`medium` effort)"
+
+      assert posted["content"] =~
+               "`synthesized_skill2env` · Repo2RLEnv: https://github.com/regents-ai/struct-check"
     end
   end
 

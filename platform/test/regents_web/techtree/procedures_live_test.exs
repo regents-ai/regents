@@ -4,6 +4,7 @@ defmodule RegentsWeb.Techtree.ProceduresLiveTest do
   import Phoenix.LiveViewTest, only: [rendered_to_string: 1]
 
   alias RegentsWeb.{ContentSecurityPolicy, Endpoint, PublicDocuments}
+  alias RegentsWeb.Plugs.ProceduresCsp
   alias RegentsWeb.Techtree.{HomeLive, Layouts, ProceduresLive, ProceduresPaper}
 
   describe "ProceduresPaper compiled artifacts and discovery registration" do
@@ -238,6 +239,91 @@ defmodule RegentsWeb.Techtree.ProceduresLiveTest do
 
       assert Plug.Conn.get_resp_header(md_dl, "content-disposition") |> List.first() =~
                "attachment; filename=\"techtree-experimental-procedures-paper.md\""
+    end
+
+    test "all four /techtree/procedures endpoints return 200, proper content-types, v5.0 content with no v3 regression, and ProceduresCsp headers" do
+      route =
+        Phoenix.Router.route_info(RegentsWeb.Router, "GET", "/techtree/procedures", "regents.sh")
+
+      assert :techtree_procedures in route.pipe_through
+
+      plug_conn =
+        Plug.Test.conn(:get, "/techtree/procedures")
+        |> ProceduresCsp.call(ProceduresCsp.init([]))
+
+      assert Plug.Conn.get_resp_header(plug_conn, "content-security-policy") == [
+               ContentSecurityPolicy.procedures()
+             ]
+
+      html_conn =
+        Plug.Test.conn(:get, "/techtree/procedures")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert html_conn.status == 200
+      assert Plug.Conn.get_resp_header(html_conn, "content-type") |> List.first() =~ "text/html"
+
+      assert Plug.Conn.get_resp_header(html_conn, "content-security-policy") == [
+               ContentSecurityPolicy.procedures()
+             ]
+
+      assert html_conn.resp_body =~ "Revision v5.0"
+      refute html_conn.resp_body =~ "In v3,"
+
+      pdf_conn =
+        Plug.Test.conn(:get, "/techtree/procedures.pdf")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert pdf_conn.status == 200
+      assert Plug.Conn.get_resp_header(pdf_conn, "content-type") == ["application/pdf"]
+      assert Plug.Conn.get_resp_header(pdf_conn, "x-content-type-options") == ["nosniff"]
+      assert Plug.Conn.get_resp_header(pdf_conn, "cache-control") == ["public, max-age=300"]
+      assert Plug.Conn.get_resp_header(pdf_conn, "x-frame-options") == ["SAMEORIGIN"]
+
+      assert Plug.Conn.get_resp_header(pdf_conn, "content-security-policy") == [
+               "default-src 'none'; frame-ancestors 'self'"
+             ]
+
+      assert String.starts_with?(pdf_conn.resp_body, "%PDF-")
+
+      md_conn =
+        Plug.Test.conn(:get, "/techtree/procedures.md")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert md_conn.status == 200
+      assert Plug.Conn.get_resp_header(md_conn, "content-type") |> List.first() =~ "text/markdown"
+      assert Plug.Conn.get_resp_header(md_conn, "x-content-type-options") == ["nosniff"]
+      assert Plug.Conn.get_resp_header(md_conn, "cache-control") == ["public, max-age=300"]
+      assert Plug.Conn.get_resp_header(md_conn, "x-frame-options") == ["DENY"]
+
+      assert Plug.Conn.get_resp_header(md_conn, "content-security-policy") == [
+               "default-src 'none'; frame-ancestors 'none'"
+             ]
+
+      assert md_conn.resp_body =~ "Revision v5.0"
+      assert md_conn.resp_body =~ "In v5.0, verification is explicitly framed"
+      refute md_conn.resp_body =~ "In v3,"
+
+      tex_conn =
+        Plug.Test.conn(:get, "/techtree/procedures.tex")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert tex_conn.status == 200
+      assert Plug.Conn.get_resp_header(tex_conn, "content-type") |> List.first() =~ "text/plain"
+      assert Plug.Conn.get_resp_header(tex_conn, "x-content-type-options") == ["nosniff"]
+      assert Plug.Conn.get_resp_header(tex_conn, "cache-control") == ["public, max-age=300"]
+      assert Plug.Conn.get_resp_header(tex_conn, "x-frame-options") == ["DENY"]
+
+      assert Plug.Conn.get_resp_header(tex_conn, "content-security-policy") == [
+               "default-src 'none'; frame-ancestors 'none'"
+             ]
+
+      assert tex_conn.resp_body =~ "Revision v5.0"
+      assert tex_conn.resp_body =~ "In v5.0, verification is explicitly framed"
+      refute tex_conn.resp_body =~ "In v3,"
+
+      assert ProceduresPaper.description() =~ "v5.0"
+      refute ProceduresPaper.description() =~ "In v3,"
+      refute ProceduresPaper.rendered_html() =~ "In v3,"
     end
   end
 end

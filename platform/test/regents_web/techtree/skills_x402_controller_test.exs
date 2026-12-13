@@ -1768,7 +1768,7 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         order_id = receipt["order_id"]
         status_token = receipt["status_token"]
 
-        # Package download before delivery fails cleanly with 409 package_not_delivered
+        # Package download before delivery fails cleanly with 409 package_not_delivered (GET & POST)
         pre_dl_conn =
           call_endpoint(
             :get,
@@ -1778,6 +1778,15 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
 
         assert pre_dl_conn.status == 409
         assert Jason.decode!(pre_dl_conn.resp_body)["error"]["code"] == "package_not_delivered"
+
+        pre_post_conn =
+          call_form(
+            "/api/v1/techtree/skills/uplift/#{order_id}/package",
+            %{"status_token" => status_token}
+          )
+
+        assert pre_post_conn.status == 409
+        assert Jason.decode!(pre_post_conn.resp_body)["error"]["code"] == "package_not_delivered"
 
         # Claim -> Stage -> Handoff (DeliverPackage) succeeds because human_account_id is linked
         {:ok, db_order} = Factory.get_bridge_order(order_id, actor: %SystemActor{})
@@ -1893,6 +1902,30 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         assert dl_alias.status == 200
         assert get_resp_header(dl_alias, "x-package-sha256") == [pkg_sha]
         assert Package.sha256(dl_alias.resp_body) == pkg_sha
+
+        # GET must never accept status_token in URL query strings
+        assert call_endpoint(
+                 :get,
+                 "/api/v1/techtree/skills/uplift/#{order_id}/package?status_token=#{URI.encode_www_form(status_token)}"
+               ).status == 401
+
+        # POST form submission routes through :download_package identically to GET :package
+        for path <- [
+              "/api/v1/techtree/skills/uplift/#{order_id}/package",
+              "/api/v1/techtree/skills/uplift/x402/#{order_id}/package",
+              "/api/v1/techtree/skills/uplift/mpp/#{order_id}/package"
+            ] do
+          assert call_form(path, %{}).status == 401
+          assert call_form(path, %{"status_token" => "invalid.token"}).status == 401
+
+          post_dl = call_form(path, %{"status_token" => status_token})
+          assert post_dl.status == 200
+          assert [post_ct] = get_resp_header(post_dl, "content-type")
+          assert String.starts_with?(post_ct, "application/gzip")
+          assert get_resp_header(post_dl, "x-package-sha256") == [pkg_sha]
+          assert post_dl.resp_body == pkg_bytes
+          assert Package.sha256(post_dl.resp_body) == pkg_sha
+        end
 
         # Linked human account also owns the delivered project directly
         owned_pkg = Projects.get_my_package!(delivered.delivered_project_id, actor: actor)
@@ -2489,9 +2522,42 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         end
       end)
     end
+
+    test "router splits GET .../package (:package) from POST .../package (:download_package) across all uplift aliases" do
+      for path <- [
+            "/api/v1/techtree/skills/uplift/00000000-0000-0000-0000-000000000001/package",
+            "/api/v1/techtree/skills/uplift/x402/00000000-0000-0000-0000-000000000001/package",
+            "/api/v1/techtree/skills/uplift/mpp/00000000-0000-0000-0000-000000000001/package"
+          ] do
+        get_info = Phoenix.Router.route_info(RegentsWeb.Router, "GET", path, "regents.sh")
+        post_info = Phoenix.Router.route_info(RegentsWeb.Router, "POST", path, "regents.sh")
+
+        assert get_info.plug == SkillsX402Controller
+        assert get_info.plug_opts == :package
+        assert get_info.pipe_through == [:techtree_api_download]
+
+        assert post_info.plug == SkillsX402Controller
+        assert post_info.plug_opts == :download_package
+        assert post_info.pipe_through == [:techtree_api_download]
+      end
+    end
   end
 
   # Helpers
+
+  defp call_form(path, form_params, headers \\ []) do
+    conn =
+      conn(:post, path, URI.encode_query(form_params))
+      |> Map.put(:remote_ip, unique_remote_ip())
+      |> put_req_header("content-type", "application/x-www-form-urlencoded")
+
+    conn =
+      Enum.reduce(headers, conn, fn {k, v}, acc ->
+        put_req_header(acc, k, v)
+      end)
+
+    Endpoint.call(conn, Endpoint.init([]))
+  end
 
   defp call_endpoint(method, path, headers \\ []) do
     conn =

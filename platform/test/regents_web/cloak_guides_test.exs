@@ -379,5 +379,35 @@ defmodule RegentsWeb.CloakGuidesTest do
       refute String.contains?(String.downcase(wheel_md), "flick outward")
       refute String.contains?(String.downcase(wheel_md), "release to run")
     end
+
+    test "Guides.render_markdown/1 preserves math while render_prose_markdown/1 preserves literal dollars and strips unsafe raw HTML" do
+      math_input =
+        "Shielded note $C = \\mathrm{Poseidon}(v)$ and display:\n\n$$x + y = z$$\n\n<script>alert(\"xss\")</script><img src=\"x\" onerror=\"alert(1)\">"
+
+      math_html = math_input |> Guides.render_markdown() |> Phoenix.HTML.safe_to_string()
+      assert math_html =~ ~s(data-math-style="inline")
+      assert math_html =~ ~s(data-math-style="display")
+      assert math_html =~ "Poseidon"
+      refute math_html =~ "<script"
+      refute math_html =~ "onerror="
+
+      prose_input =
+        "Budget is **$100** to $250 per month.\n\n<script>alert(\"xss\")</script><img src=\"x\" onerror=\"alert(1)\">"
+
+      prose_html = prose_input |> Guides.render_prose_markdown() |> Phoenix.HTML.safe_to_string()
+      assert prose_html =~ "<strong>$100</strong>"
+      assert prose_html =~ "$250"
+      refute prose_html =~ "data-math-style"
+      refute prose_html =~ "<script"
+      refute prose_html =~ "onerror="
+
+      direct_safe =
+        PublicDocuments.html(prose_input, extension: [math_dollars: false], unsafe: false)
+        |> Phoenix.HTML.safe_to_string()
+
+      assert direct_safe =~ "<strong>$100</strong>"
+      refute direct_safe =~ "<script"
+      refute direct_safe =~ "onerror="
+    end
   end
 end

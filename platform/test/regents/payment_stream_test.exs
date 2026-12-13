@@ -429,4 +429,104 @@ defmodule Regents.PaymentStreamTest do
     assert tt_source.rails == %{"tempo_mpp" => %{count: 1, atomic: 1_000_000}}
     assert tt_source.count_24h == 1
   end
+
+  test "default-deny guards reject private flags, unknown legacy producers, and unrecognized Patchbay DB rows" do
+    now = DateTime.utc_now()
+    day = Date.to_iso8601(Date.utc_today())
+    pub_tx = "0x" <> String.duplicate("ee", 32)
+    priv_tx = "0x" <> String.duplicate("ff", 32)
+
+    for attrs <- [
+          %{
+            visibility: "public_stream_allowed",
+            protocol: "x402",
+            rail: "base_x402",
+            private: true
+          },
+          %{
+            "visibility" => "public_stream_allowed",
+            "protocol" => "x402",
+            "rail" => "base_x402",
+            "shielded" => true
+          },
+          %{
+            visibility: "public_stream_allowed",
+            protocol: "x402",
+            rail: "base_x402",
+            is_private: true
+          },
+          %{
+            visibility: "public_stream_allowed",
+            protocol: "x402",
+            rail: "base_x402",
+            payment_reference: "0zk:shielded:" <> priv_tx
+          },
+          %{
+            visibility: "public_stream_allowed",
+            protocol: "x402",
+            rail: "base_x402",
+            paid_with: "ppv2_note"
+          }
+        ] do
+      refute PaymentStream.public_stream_eligible?(attrs)
+    end
+
+    assert :error ==
+             PaymentStream.normalize_legacy_public_attrs(
+               :unknown_producer,
+               %{},
+               %{protocol: "x402", rail: "base_x402"}
+             )
+
+    assert :error ==
+             PaymentStream.normalize_legacy_public_attrs(
+               :legacy_regent_payments_usdc,
+               %{private: true},
+               %{protocol: "x402", rail: "base_x402"}
+             )
+
+    assert :error ==
+             PaymentStream.normalize_legacy_public_attrs(
+               :legacy_techtree_x402_mpp,
+               %{payment_reference: "railgun:0zk:" <> priv_tx},
+               %{protocol: "x402", rail: "base_x402"}
+             )
+
+    pb_source =
+      PaymentStream.build_patchbay_source(
+        [
+          [
+            "1",
+            "agent_tip",
+            "eip155:8453",
+            100_000,
+            "0x1111111111111111111111111111111111112222",
+            pub_tx,
+            now
+          ],
+          [
+            "2",
+            "agent_tip",
+            "privacy_pools_v2:base",
+            750_000,
+            "0x1111111111111111111111111111111111112222",
+            priv_tx,
+            now
+          ]
+        ],
+        [
+          ["eip155:8453", 1, 100_000, 1, 100_000],
+          ["privacy_pools_v2:base", 1, 750_000, 1, 750_000]
+        ],
+        [
+          [day, "eip155:8453", 1, 100_000],
+          [day, "privacy_pools_v2:base", 1, 750_000]
+        ]
+      )
+
+    assert length(pb_source.events) == 1
+    assert hd(pb_source.events)["rail"] == "base_x402"
+    assert pb_source.rails == %{"base_x402" => %{count: 1, atomic: 100_000}}
+    assert pb_source.count_24h == 1
+  end
 end

@@ -702,9 +702,68 @@ defmodule RegentsWeb.CloakHardeningTest do
     test "fallback Cloak release pin matches 0.10.10-919 and /server.json links GitHub repository" do
       rel = Cloak.release_checksums()
       assert rel.tag == "0.10.10-919"
+      assert rel.release == "0.10.10"
+      assert rel.channel == "Stable"
 
       assert rel.dmg_sha256 ==
                "109feb4d36d7c5a81b55178a5d18ab1dad9e48e8f97d2d28242195d97217144b"
+
+      mac_beta = Cloak.mac_beta_release()
+      assert mac_beta.version == "0.11.0"
+      assert mac_beta.build == "985"
+      assert mac_beta.channel == "Beta"
+      assert mac_beta.tag == "0.11.0-985"
+      assert mac_beta.tag != rel.tag
+
+      assert mac_beta.dmg_sha256 ==
+               "c4b54f2b39595d4b234f05a46a358216040076c22ffccb909abfa477f3a876fd"
+
+      assert mac_beta.app_binary_sha256 ==
+               "8498acb403b0ff99959e333be92a17aade0342986f6a7c85b6f4333c7cae524c"
+
+      assert mac_beta.cdhash == "6c9627e8f1505f0d03fe8aadc514db77e6f01db8"
+      assert mac_beta.delta_filename == "Cloak985-919.delta"
+      assert mac_beta.feed_url =~ "beta-appcast.xml"
+
+      win = Cloak.windows_beta_release()
+      assert win.version == "0.11.0"
+      assert win.channel == "Beta"
+      assert win.tag == "windows-0.11.0-beta.1"
+
+      assert win.exe_sha256 ==
+               "cf5a61a1d796e576ff4d7270f38f977b990a037a9a2d6ed7ededd2e05ea96f8b"
+
+      assert win.msi_sha256 ==
+               "9c3ad7ff8f6964b0af110707da68ce54b5efa2c0961a96af47faf464c495663c"
+
+      assert win.update_feed_url =~ "windows/beta-update.json"
+
+      lin = Cloak.linux_beta_release()
+      assert lin.version == "0.11.0"
+      assert lin.channel == "Beta"
+      assert lin.tag == "linux-0.11.0-beta.1"
+
+      assert lin.deb_x64_sha256 ==
+               "a9eeb47a230d848c96c1b542800654c948b18af5a417d2e12d7f9d37477f0894"
+
+      assert lin.rpm_x64_sha256 ==
+               "8ca6abf479dff3072c810d251e4170e8c7eeb8cbd1bc59cc628dc8a0b1ee1d45"
+
+      assert lin.appimage_x64_sha256 ==
+               "eeb8ead40ff7801d711dc31c3427f5e6064ff37b1e5c96be5bc9afd61c22d410"
+
+      assert lin.deb_arm64_sha256 ==
+               "2962d76ff8affabc22a76334002a155a87c6efba3d6f8e3ef3c27c2812b6312f"
+
+      assert lin.rpm_arm64_sha256 ==
+               "74e639bc54b35825000bdc5502e307cb134870daae83538100172a722d622d7d"
+
+      install_md = Cloak.install_markdown()
+      assert install_md =~ rel.tag
+      assert install_md =~ rel.dmg_sha256
+      assert install_md =~ mac_beta.tag
+      assert install_md =~ mac_beta.dmg_sha256
+      assert install_md =~ mac_beta.delta_filename
 
       conn =
         conn(:get, "/server.json")

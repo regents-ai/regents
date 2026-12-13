@@ -94,7 +94,11 @@ defmodule Regents.Test.GoldenPathDB do
       privy_cfg = Application.get_env(:regents, :privy, [])
 
       if is_nil(Keyword.get(privy_cfg, :app_id)) do
-        Application.put_env(:regents, :privy, Keyword.put(privy_cfg, :app_id, "test-privy-app-id"))
+        Application.put_env(
+          :regents,
+          :privy,
+          Keyword.put(privy_cfg, :app_id, "test-privy-app-id")
+        )
       end
 
       ensure_supervisor!()
@@ -161,7 +165,11 @@ defmodule Regents.Test.GoldenPathDB do
   defp ensure_repo! do
     if is_nil(Process.whereis(Repo)) do
       db_name = Elixir.System.get_env("REGENTS_TEST_DB", "regents_golden_paths_test")
-      user = Elixir.System.get_env("REGENTS_TEST_DB_USER") || Elixir.System.get_env("USER") || "postgres"
+
+      user =
+        Elixir.System.get_env("REGENTS_TEST_DB_USER") || Elixir.System.get_env("USER") ||
+          "postgres"
+
       password = Elixir.System.get_env("REGENTS_TEST_DB_PASSWORD")
       host = Elixir.System.get_env("PGHOST", "127.0.0.1")
       port = String.to_integer(Elixir.System.get_env("PGPORT", "5432"))
@@ -220,8 +228,7 @@ defmodule Regents.Test.GoldenPathDB do
 
   @doc "Seeds a real `HumanAccount` row in `regent_names.platform_human_users`."
   def seed_human_account(opts \\ []) do
-    uniq = System.unique_integer([:positive, :monotonic])
-    privy_id = Keyword.get(opts, :privy_user_id, "did:privy:gp_#{uniq}")
+    privy_id = Keyword.get(opts, :privy_user_id, "did:privy:gp_#{Ecto.UUID.generate()}")
     wallet = Keyword.get(opts, :wallet_address, unique_wallet("1a"))
     wallets = Keyword.get(opts, :wallet_addresses, [wallet])
 
@@ -235,9 +242,15 @@ defmodule Regents.Test.GoldenPathDB do
   Writes recorded real-execution state transitions as JSONL and verifies them
   against the golden path's TLA+ specification via `formal/check.sh --conform`.
   """
-  def assert_trace_conforms!(path_id, trace_steps) when is_binary(path_id) and is_list(trace_steps) do
+  def assert_trace_conforms!(path_id, trace_steps)
+      when is_binary(path_id) and is_list(trace_steps) do
     repo_root = Path.expand("../../..", __DIR__)
-    tmp_path = Path.join(System.tmp_dir!(), "gp_trace_#{path_id}_#{System.unique_integer([:positive])}.jsonl")
+
+    tmp_path =
+      Path.join(
+        System.tmp_dir!(),
+        "gp_trace_#{path_id}_#{System.unique_integer([:positive])}.jsonl"
+      )
 
     lines = Enum.map_join(trace_steps, "\n", &Jason.encode!/1) <> "\n"
     File.write!(tmp_path, lines)
