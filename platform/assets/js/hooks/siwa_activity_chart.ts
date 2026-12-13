@@ -10,13 +10,13 @@
  *   inside `createCanvasIsland` (`continuous: false`) to draw crisp GPU gradient
  *   bars, smooth 30d <-> 90d height morphs, and a subtle active-day crosshair halo.
  */
-import {createCanvasIsland, type CanvasIslandController} from "../canvas_island"
-import type {Hook} from "../hook_composition"
-import {readSiwaGpuPalette} from "../siwa/palette"
+import {createCanvasIsland, type CanvasIslandController} from "../canvas_island.ts"
+import type {Hook} from "../hook_composition.ts"
+import {readSiwaGpuPalette} from "../siwa/palette.ts"
 import type {
   ActivityBarDatum,
   SiwaActivityChartRenderer,
-} from "../siwa/activity_chart/renderer"
+} from "../siwa/activity_chart/renderer.ts"
 
 type SiwaActivityChartHook = {
   el: HTMLElement
@@ -60,24 +60,31 @@ export const SiwaActivityChart: Hook = {
     let series = readSeries(root)
     let setHoverGpu: ((idx: number | null) => void) | undefined
     let syncSeriesGpu: ((next: readonly ActivityBarDatum[]) => void) | undefined
-    let activeIdx: number | null = null
+    let pinnedIdx: number | null = null
+    let hoverIdx: number | null = null
+    let displayedIdx: number | null = null
 
     const readoutEl = () => root.querySelector<HTMLElement>("[data-chart-readout]")
     const barsEl = () => root.querySelector<HTMLElement>(".siwa-chart__bars")
 
-    const updateReadout = (idx: number | null) => {
-      activeIdx = idx
+    const syncReadout = (force = false) => {
+      const candidate = hoverIdx ?? pinnedIdx
+      const nextIdx =
+        candidate !== null && candidate >= 0 && candidate < series.length ? candidate : null
+      if (!force && nextIdx === displayedIdx) return
+      displayedIdx = nextIdx
       const el = readoutEl()
-      if (!el) return
-      const fallback = el.dataset.chartSpan ?? ""
-      if (idx === null || idx < 0 || idx >= series.length) {
-        el.textContent = fallback
-        el.removeAttribute("data-active")
-      } else {
-        el.textContent = formatReadout(series[idx]!)
-        el.dataset.active = "true"
+      if (el) {
+        const fallback = el.dataset.chartSpan ?? ""
+        if (nextIdx === null) {
+          el.textContent = fallback
+          el.removeAttribute("data-active")
+        } else {
+          el.textContent = formatReadout(series[nextIdx]!)
+          el.dataset.active = "true"
+        }
       }
-      setHoverGpu?.(idx)
+      setHoverGpu?.(nextIdx)
     }
 
     const indexFromClientX = (clientX: number): number | null => {
@@ -91,37 +98,81 @@ export const SiwaActivityChart: Hook = {
       return Math.min(series.length - 1, Math.max(0, Math.floor(ratio * series.length)))
     }
 
+    const columnIndex = (target: EventTarget | null): number | null => {
+      const col = (target as Element | null)?.closest<HTMLElement>(".siwa-chart__col[data-index]")
+      if (!col) return null
+      const idx = Number.parseInt(col.dataset.index ?? "-1", 10)
+      return Number.isFinite(idx) && idx >= 0 ? idx : null
+    }
+
+    const togglePin = (idx: number) => {
+      if (pinnedIdx === idx) {
+        pinnedIdx = null
+        if (hoverIdx === idx) hoverIdx = null
+      } else {
+        pinnedIdx = idx
+      }
+      syncReadout()
+    }
+
     const domEvents = new AbortController()
     const opts = {passive: true, signal: domEvents.signal}
 
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType === "touch") return
       const idx = indexFromClientX(event.clientX)
-      if (idx !== activeIdx) updateReadout(idx)
+      if (idx !== hoverIdx) {
+        hoverIdx = idx
+        syncReadout()
+      }
     }
 
     const onPointerLeave = () => {
-      if (activeIdx !== null) updateReadout(null)
+      if (hoverIdx !== null) {
+        hoverIdx = null
+        syncReadout()
+      }
     }
 
     const onFocusIn = (event: FocusEvent) => {
-      const col = (event.target as Element | null)?.closest<HTMLElement>(".siwa-chart__col[data-index]")
-      if (!col) return
-      const idx = Number.parseInt(col.dataset.index ?? "-1", 10)
-      if (Number.isFinite(idx) && idx >= 0) updateReadout(idx)
+      const idx = columnIndex(event.target)
+      if (idx === null) return
+      if (idx !== hoverIdx) {
+        hoverIdx = idx
+        syncReadout()
+      }
     }
 
     const onFocusOut = (event: FocusEvent) => {
       const next = event.relatedTarget as Node | null
-      if (!next || !root.contains(next)) updateReadout(null)
+      if (!next || !root.contains(next)) {
+        if (hoverIdx !== null) {
+          hoverIdx = null
+          syncReadout()
+        }
+      }
     }
 
     const onClick = (event: MouseEvent) => {
-      const col = (event.target as Element | null)?.closest<HTMLElement>(".siwa-chart__col[data-index]")
-      if (!col) return
-      const idx = Number.parseInt(col.dataset.index ?? "-1", 10)
-      if (!Number.isFinite(idx) || idx < 0) return
-      updateReadout(activeIdx === idx ? null : idx)
+      const idx = columnIndex(event.target)
+      if (idx === null) return
+      togglePin(idx)
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (pinnedIdx !== null || hoverIdx !== null) {
+          pinnedIdx = null
+          hoverIdx = null
+          syncReadout()
+        }
+        return
+      }
+      if (event.key !== "Enter" && event.key !== " ") return
+      const idx = columnIndex(event.target)
+      if (idx === null) return
+      event.preventDefault()
+      togglePin(idx)
     }
 
     const stage = root.querySelector<HTMLElement>(".siwa-chart__plot") ?? root
@@ -130,6 +181,7 @@ export const SiwaActivityChart: Hook = {
     stage.addEventListener("focusin", onFocusIn, {signal: domEvents.signal})
     stage.addEventListener("focusout", onFocusOut, {signal: domEvents.signal})
     stage.addEventListener("click", onClick, {signal: domEvents.signal})
+    stage.addEventListener("keydown", onKeyDown, {signal: domEvents.signal})
     this.stopReadout = () => domEvents.abort()
 
     this.island = createCanvasIsland<SiwaActivityChartRenderer>(root, {}, {
@@ -178,7 +230,7 @@ export const SiwaActivityChart: Hook = {
         onReady(() => {
           repaint()
           renderer()?.setSeries(series, true)
-          if (activeIdx !== null) renderer()?.setHover(activeIdx)
+          if (displayedIdx !== null) renderer()?.setHover(displayedIdx)
           nudge()
         })
 
@@ -193,7 +245,9 @@ export const SiwaActivityChart: Hook = {
 
     this.syncSeries = () => {
       series = readSeries(root)
-      if (activeIdx !== null) updateReadout(null)
+      pinnedIdx = null
+      hoverIdx = null
+      syncReadout(true)
       syncSeriesGpu?.(series)
     }
 

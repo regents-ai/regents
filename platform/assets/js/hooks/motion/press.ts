@@ -5,7 +5,7 @@
  * hover style that moves it still can. One pressed again mid-move starts over
  * from rest.
  */
-import {EASE_OUT, play, still} from "./shared"
+import {EASE_OUT, play, still} from "./shared.ts"
 
 export const squish = (el: Element) =>
   play(el, {
