@@ -20,6 +20,7 @@
   display: grid;
   gap: var(--space-2);
   margin-block-end: var(--space-4);
+  overflow-wrap: anywhere;
 }
 
 .changelog__header-line {
@@ -72,7 +73,7 @@
 
 .changelog__header h1 {
   margin: 0;
-  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  font-size: min(20vw, clamp(2.5rem, 6vw, 4.5rem));
   letter-spacing: -.04em;
   line-height: 1.04;
 }

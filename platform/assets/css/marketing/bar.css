@@ -1,4 +1,4 @@
-/* The marketing bar: fixed 4rem (3.5rem phone), clear at rest and solid once scrolled
+/* The marketing bar: clear at rest and solid once scrolled
    or pointed at, rounded menu popovers, the product row below it, and the
    full-window phone sheet. Shared with public reading pages. */
 
@@ -59,6 +59,28 @@
   color: var(--color-fg);
   font: 400 var(--type-body-size)/1.5 var(--font-family-ui);
   --marketing-bar-position: relative;
+}
+
+@media (width < 20rem) {
+  :root[data-marketing],
+  [data-public-header],
+  :root:has([data-public-header]) {
+    --bar-h: 6rem;
+  }
+
+  [data-public-header] {
+    --marketing-bar-position: fixed;
+    block-size: var(--bar-h);
+  }
+
+  [data-public-header] .bar {
+    max-inline-size: 100vw;
+  }
+
+  /* Respect larger offsets already provided by individual pages. */
+  :where(:root:has([data-public-header]) main :is(:target, :focus-visible)) {
+    scroll-margin-block-start: calc(var(--bar-h) + var(--space-1));
+  }
 }
 
 @scope (:root[data-marketing], [data-public-header]) {
@@ -814,6 +836,9 @@
     }
   }
   @media (max-width: 48rem) {
+    .bar__frame {
+      container: marketing-bar / inline-size;
+    }
     .bar__row {
       gap: 0;
     }
@@ -841,6 +866,21 @@
       font-size: 0.875rem;
     }
   }
+  /* Leave room for Menu at large text sizes. GitHub is also in the menu. */
+  @container marketing-bar (max-width: 19rem) {
+    .bar__gh {
+      display: none;
+    }
+    .bar__menu-button {
+      padding-inline: 0.5rem;
+    }
+  }
+  @container marketing-bar (max-width: 14rem) {
+    .bar__brand {
+      font-size: 0;
+      gap: 0;
+    }
+  }
   @media (max-width: 30rem) {
     .subbar__row {
       padding-inline: var(--space-2);
@@ -855,6 +895,26 @@
     }
     .subbar__links a.subbar__icon {
       min-inline-size: 2rem;
+    }
+  }
+  @media (width < 20rem) {
+    .bar__row {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+    }
+    .bar__end {
+      grid-column: 1;
+    }
+    .sheet {
+      max-inline-size: 100vw;
+      max-block-size: calc(100dvh - var(--bar-h));
+      scroll-padding-block: var(--space-1);
+    }
+    .sheet__top {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .sheet .products-heading {
+      flex-wrap: wrap;
     }
   }
 }

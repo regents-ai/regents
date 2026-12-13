@@ -1,7 +1,7 @@
 /**
- * Lazy-loaded vgpu 0.6.0 WebGPU renderer shared by the Patchbay, Autolaunch, and
- * Keyfleet scroll journeys. Runs on the page's single shared WebGPU device
- * (`pageDevice`), pre-warms its pipeline against the surface before the first
+ * Lazy-loaded vgpu 0.6.0 WebGPU renderer shared by the product scroll journeys.
+ * Runs on the page's single shared WebGPU device (`pageDevice`),
+ * pre-warms its pipeline against the surface before the first
  * frame, and draws strictly on demand whenever scroll progress or theme changes.
  */
 import {prepareShader} from "@vgpu/wgsl/prepare"
@@ -14,8 +14,9 @@ import {cloakJourneyWgsl} from "../cloak/journey/shader"
 import {keyfleetJourneyWgsl} from "../keyfleet/journey/shader"
 import {patchbayJourneyWgsl} from "../patchbay/journey/shader"
 import {siwaJourneyWgsl} from "../siwa/journey/shader"
+import {techtreeJourneyWgsl} from "../techtree/journey/shader"
 
-export type JourneyGpuScene = "patchbay" | "autolaunch" | "keyfleet" | "cloak" | "siwa"
+export type JourneyGpuScene = "techtree" | "patchbay" | "autolaunch" | "keyfleet" | "cloak" | "siwa"
 
 export type JourneyGpuPalette = {
   ground: [number, number, number, number]
@@ -33,6 +34,7 @@ export type JourneyGpuRenderer = IslandRenderer & {
 }
 
 const SHADERS: Record<JourneyGpuScene, {source: string; name: string}> = {
+  techtree: {source: techtreeJourneyWgsl, name: "techtree_journey.wgsl"},
   patchbay: {source: patchbayJourneyWgsl, name: "patchbay_journey.wgsl"},
   autolaunch: {source: autolaunchJourneyWgsl, name: "autolaunch_journey.wgsl"},
   keyfleet: {source: keyfleetJourneyWgsl, name: "keyfleet_journey.wgsl"},

@@ -28,6 +28,13 @@
     scroll-margin-block-start: calc(var(--bar-h) + var(--space-3));
   }
 
+  @media (width < 20rem) {
+    /* The root already clears the two-row bar. The product links scroll away. */
+    .section:where(#demonstrations, #process, #services) {
+      scroll-margin-block-start: 0;
+    }
+  }
+
   .eyebrow {
     display: inline-flex;
     align-items: center;

@@ -77,8 +77,52 @@
     --s6: 1;
   }
 
+  .ttj-journey .journey-gpu__still {
+    background:
+      radial-gradient(circle, color-mix(in srgb, var(--journey-accent) 16%, transparent) 1px, transparent 1.2px) 0 0 / 18px 18px,
+      radial-gradient(ellipse at 48% 38%, color-mix(in srgb, var(--journey-accent) 10%, transparent), transparent 58%);
+  }
+  .ttj-journey .tt-land {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    inline-size: 100%;
+    block-size: 37%;
+    opacity: calc(1 - var(--s4));
+  }
+  .ttj-progress {
+    inset-block-start: 24px;
+    inset-inline-end: 30px;
+    display: flex;
+    gap: 5px;
+  }
+  .ttj-progress span {
+    inline-size: 22px;
+    block-size: 4px;
+    background: color-mix(in srgb, var(--journey-muted) 22%, transparent);
+  }
+  .ttj-progress i {
+    display: block;
+    block-size: 100%;
+    transform-origin: left;
+    transform: scaleX(var(--filled));
+    background: var(--journey-accent);
+  }
+  @media (max-width: 48rem) {
+    .ttj-progress {
+      inset-block-start: 10px;
+      inset-inline-end: 12px;
+      gap: 3px;
+    }
+    .ttj-progress span {
+      inline-size: 6px;
+      block-size: 3px;
+    }
+  }
+
   /* The bench, in picture pixels. */
   .ttj {
+    z-index: var(--rg-layer-card);
     --pitch: 18px;
     --tile: 14px;
     --band: 24px;
@@ -102,7 +146,6 @@
     --gate-y: 168px;
     --gate-w: 84px;
     --gate-h: 110px;
-    --gate-r: 42px;
     --gate-name-x: 458px;
     --gate-name-y: 290px;
     --gate-name-w: 140px;
@@ -171,7 +214,6 @@
       --gate-y: 100px;
       --gate-w: 52px;
       --gate-h: 80px;
-      --gate-r: 26px;
       --gate-name-x: 252px;
       --gate-name-y: 132px;
       --gate-name-w: 100px;
@@ -353,6 +395,33 @@
     inset-block-start: var(--cube-y);
     opacity: calc(1 - 0.75 * var(--s6));
   }
+  .ttj-cube .journey-cube__box {
+    transform: rotateX(-24deg) rotateY(calc(-38deg - var(--s4) * 90deg));
+  }
+  .ttj-cube .journey-cube__face {
+    border-color: color-mix(in srgb, var(--palette-canopy-lime) 54%, var(--palette-canopy-forest));
+    background: linear-gradient(145deg, var(--palette-canopy-forest), var(--palette-canopy-bg));
+    backface-visibility: hidden;
+  }
+  .ttj-cube .journey-cube__face--right {
+    background: linear-gradient(145deg, var(--palette-canopy-emerald), var(--palette-canopy-forest));
+  }
+  .ttj-cube .journey-cube__face--top {
+    background: linear-gradient(145deg, var(--palette-canopy-lime), var(--palette-canopy-emerald));
+  }
+  .ttj-cube .journey-cube__face--back {
+    background: var(--palette-canopy-lime);
+  }
+  .ttj-cube :is(.journey-cube__face--front, .journey-cube__face--right)::after {
+    content: "";
+    position: absolute;
+    inset: 32% 20%;
+    background: var(--palette-canopy-lime);
+    clip-path: polygon(0 0, 20% 0, 20% 33%, 40% 33%, 40% 0, 60% 0, 60% 33%, 80% 33%, 80% 0, 100% 0, 100% 100%, 0 100%);
+  }
+  .ttj-cube .journey-cube__face--right::after {
+    opacity: var(--ttj-stamp, var(--s4));
+  }
   .ttj-cartridge {
     inset-inline-start: var(--cart-x);
     inset-block-start: var(--cart-y);
@@ -406,7 +475,7 @@
 
   /* The scorer: a gate with a pip per repeat. */
   .ttj-gate {
-    --journey-rim-r: var(--gate-r);
+    --journey-rim-r: calc(var(--gate-w) / 2);
     inset-inline-start: var(--gate-x);
     inset-block-start: var(--gate-y);
     display: grid;
@@ -417,7 +486,7 @@
     padding-block-end: calc(var(--gate-h) * 0.14);
     box-sizing: border-box;
     border: 1.5px solid color-mix(in srgb, var(--journey-ink) 40%, transparent);
-    border-radius: var(--radius-full) var(--radius-full) var(--radius-sm) var(--radius-sm);
+    border-radius: var(--radius-full);
     background: color-mix(in srgb, var(--journey-panel) 70%, transparent);
     opacity: calc(var(--s2) * (1 - 0.75 * var(--s6)));
   }
@@ -632,6 +701,14 @@
     background: var(--journey-ground);
     opacity: var(--s6);
   }
+  .ttj-seal {
+    position: absolute;
+    inset-inline-end: 6%;
+    inset-block-end: 10%;
+    inline-size: 19%;
+    block-size: 28%;
+    fill: var(--journey-accent);
+  }
   .ttj-sheet__line {
     display: block;
     block-size: 3px;
@@ -642,6 +719,7 @@
     inline-size: 70%;
   }
   .ttj-sheet > .ttj-label {
+    justify-self: start;
     margin-block-start: auto;
   }
   .ttj-key {

@@ -51,6 +51,7 @@
 @import "./components/keyfleet_activation.css";
 @import "./components/paid_offer_banner.css";
 @import "./techtree/index.css";
+@import "./techtree/hero_glow.css";
 @import "./keyfleet/index.css";
 @import "./autolaunch/index.css";
 @import "./patchbay/index.css";

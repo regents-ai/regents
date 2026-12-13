@@ -96,6 +96,8 @@ import {SiwaJourney} from "./siwa/journey"
 // Results page's agent-version strip, enquiry focus management, and journey demo.
 import {AgentVersions} from "./techtree/agent_versions"
 import {EnquiryForm} from "./techtree/enquiry_form"
+import {TechtreeAscent} from "./techtree/ascent"
+import {TechtreeGlow} from "./techtree/hero_glow"
 import {TechtreeDemo, TechtreeJourney} from "./techtree/journey"
 import {CopyCommandPage, CopyCommandPageView} from "./techtree/page_copy"
 import {installTechtreeShareDialogs} from "./techtree/share_dialog"
@@ -316,7 +318,9 @@ const hooks = {
   SiwaSegment,
   SwarmVerifyPlayground,
   TelemetryDeck,
+  TechtreeAscent,
   TechtreeDemo,
+  TechtreeGlow,
   TechtreeJourney,
   ShellBehavior: composeHooks(shellBehavior, ShellViews),
   ThemeSwitch,

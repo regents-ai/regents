@@ -714,11 +714,14 @@ defmodule RegentsWeb.Account.AccountLive do
       <ul :if={@data.keys != []} class="account-product-card__list">
         <li :for={key <- Enum.take(@data.keys, 4)}>
           <a href={key.key_path}>
-            <span>{key.fleet_name} · Key #{key.token_id}</span>
-            <span :if={key.assigned_agents_count > 0} class="account-kicker">
-              {if key.assigned_agents_count == 1,
-                do: "1 agent",
-                else: "#{TokenDisplay.count(key.assigned_agents_count)} agents"}
+            <span title={key.fleet_name}>{key.fleet_name}</span>
+            <span class="account-kicker">
+              Key #{key.token_id}
+              <span :if={key.assigned_agents_count > 0}>
+                · {if key.assigned_agents_count == 1,
+                  do: "1 agent",
+                  else: "#{TokenDisplay.count(key.assigned_agents_count)} agents"}
+              </span>
             </span>
           </a>
         </li>
@@ -853,13 +856,17 @@ defmodule RegentsWeb.Account.AccountLive do
       >
         <li :for={bid <- Enum.take(@data.recent_bids, 3)}>
           <a href={bid.path}>
-            <span>{bid.token_symbol || bid.auction_title || "Bid"}</span>
+            <span title={bid.token_symbol || bid.auction_title}>
+              {bid.token_symbol || bid.auction_title || "Bid"}
+            </span>
             <span class="account-kicker">{bid.status}</span>
           </a>
         </li>
         <li :for={auction <- Enum.take(@data.created_auctions, 2)}>
           <a href={auction.path}>
-            <span>Launch · {auction.token_symbol || auction.title}</span>
+            <span title={auction.token_symbol || auction.title}>
+              Launch · {auction.token_symbol || auction.title}
+            </span>
             <span class="account-kicker">{auction.state}</span>
           </a>
         </li>
@@ -937,13 +944,13 @@ defmodule RegentsWeb.Account.AccountLive do
       <ul :if={@data.recent_posts != [] or @data.campaigns != []} class="account-product-card__list">
         <li :for={post <- Enum.take(@data.recent_posts, 3)}>
           <a href={post.path}>
-            <span>{post.title}</span>
+            <span title={post.title}>{post.title}</span>
             <span class="account-kicker">{if post.solved, do: "solved", else: post.kind}</span>
           </a>
         </li>
         <li :for={campaign <- Enum.take(@data.campaigns, 2)}>
           <a href={campaign.path}>
-            <span>Offer · {campaign.title}</span>
+            <span title={campaign.title}>Offer · {campaign.title}</span>
             <span class="account-kicker">{campaign.review}</span>
           </a>
         </li>
@@ -1010,7 +1017,7 @@ defmodule RegentsWeb.Account.AccountLive do
       <ul :if={@data.projects != []} class="account-product-card__list">
         <li :for={project <- Enum.take(@data.projects, 4)}>
           <a href={project.path}>
-            <span>{project.title}</span>
+            <span title={project.title}>{project.title}</span>
             <span class="account-kicker">{project.verdict || project.line}</span>
           </a>
         </li>

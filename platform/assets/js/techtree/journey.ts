@@ -12,15 +12,20 @@
  * the stylesheet itself: the bench is measured once as each still draws it.
  */
 import {stagger} from "animejs"
+import {climb} from "./ascent"
 import {EASE_IN_OUT, EASE_OUT} from "../hooks/motion/shared"
-import {journeyHook, type Scene} from "../journey/story"
+import {mountJourneyGpu} from "../journey/gpu_stage"
+import {journeyHook, LENGTH, type Scene} from "../journey/story"
 import {cometOf, odometer, runRim, sendComet} from "../journey/motion"
 
 export {TechtreeDemo} from "./journey/demo"
 
 type Box = {x: number; y: number; w: number; h: number}
 
-export const TechtreeJourney = journeyHook(({picture, fit, timeline: tl, chapter}: Scene) => {
+export const TechtreeJourney = journeyHook(({root, stage, picture, fit, timeline: tl, chapter}: Scene) => {
+  const chapters = [1, 2, 3, 4, 5, 6].map(chapter)
+  const gpu = mountJourneyGpu(root, stage, "techtree", chapters)
+  tl.onUpdate = self => gpu.sync(self.currentTime, LENGTH)
   const bench = picture.querySelector<HTMLElement>(".ttj")!
   const all = (selector: string) => [...bench.querySelectorAll<HTMLElement>(selector)]
   const one = (selector: string) => bench.querySelector<HTMLElement>(selector)!
@@ -38,6 +43,13 @@ export const TechtreeJourney = journeyHook(({picture, fit, timeline: tl, chapter
     y: to.y + to.h / 2 - (from.y + from.h / 2),
     scale: to.w / from.w,
   })
+
+  // The route climbs while the cases are prepared. Clear the surface before
+  // the comparison bars occupy this part of the bench.
+  const land = picture.querySelector<SVGSVGElement>(".tt-land")!
+  const start = chapter(1).start
+  climb(land, tl, start, (chapter(3).end - start) * 0.8)
+  tl.add(land, {opacity: [1, 0], duration: chapter(4).length * 0.24}, chapter(4).start)
 
   const tiles = all(".ttj-tile")
   const tray = one(".ttj-tray")
@@ -74,6 +86,11 @@ export const TechtreeJourney = journeyHook(({picture, fit, timeline: tl, chapter
       tl.add(flash(tile), {opacity: [0, 1, 0], duration: length * 0.3}, at + (i * length * 0.7) / group.length)
     })
   }
+
+  all(".ttj-progress i").forEach((segment, i) => {
+    const {start, length} = chapters[i]!
+    tl.add(segment, {scaleX: [0, 1], duration: length * 0.82}, start)
+  })
 
   // 1. Intake: the cases stream in from the left edge and settle into the tray.
   {
@@ -123,6 +140,10 @@ export const TechtreeJourney = journeyHook(({picture, fit, timeline: tl, chapter
   // run and the three versions' bars rise, the chosen one marked.
   {
     const {start: c, length: l} = chapter(4)
+    tl.add(one(".ttj-cube"), {"--ttj-stamp": [0, 1], duration: l * 0.14}, c + l * 0.22)
+    tl.add(one(".journey-cube__box"), {
+      rotateX: [-24, -24], rotateY: [-38, -128], duration: l * 0.32, ease: EASE_IN_OUT,
+    }, c + l * 0.08)
     tl.add(one(".ttj-cartridge--original"), {y: [0, -28], opacity: [1, 0], duration: l * 0.18, ease: EASE_IN_OUT}, c + l * 0.04)
     tl.add(revised, {y: [-28, 0], opacity: [0, 1], duration: l * 0.18, ease: EASE_OUT}, c + l * 0.22)
     runRim(tl, revised, c + l * 0.38, l * 0.18)
@@ -189,11 +210,15 @@ export const TechtreeJourney = journeyHook(({picture, fit, timeline: tl, chapter
     tl.add(revised, {x: [0, cartridgeTo.x], y: [0, cartridgeTo.y], scale: [1, cartridgeTo.scale], duration: l * 0.26, ease: EASE_IN_OUT}, c + l * 0.22)
     tl.add(one(".ttj-sheet"), {opacity: [0, 1], y: [10, 0], duration: l * 0.14, ease: EASE_OUT}, c + l * 0.34)
     tl.add(one(".ttj-key"), {opacity: [0, 1], y: [8, 0], duration: l * 0.14, ease: EASE_OUT}, c + l * 0.42)
+    tl.add(one(".ttj-seal"), {
+      opacity: [0, 1], scale: [1.6, 1], rotate: [-14, 0], duration: l * 0.14, ease: EASE_OUT,
+    }, c + l * 0.62)
     runRim(tl, pack, c + l * 0.56, l * 0.2)
     tl.add(pack.querySelector(".journey-lit")!, {opacity: [0, 1], duration: l * 0.12}, c + l * 0.6)
   }
 
   return () => {
+    gpu.destroy()
     for (const odo of [...counts, figures.start, figures.original, figures.revised]) odo.restore()
   }
 })

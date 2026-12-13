@@ -5,6 +5,20 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "public-layout-and-account-polish",
+          "date": "2026-12-13",
+          "version": "Website update",
+          "title": "Mobile navigation, charts and account cards",
+          "summary": "Public pages, System Status charts, download controls and Account cards stay readable on narrow screens and at larger text sizes.",
+          "improvements": [],
+          "fixes": [
+            "On System Status, the settlement chart fills its panel, plots stay steady as readings change, and service names, counts and time labels fit on narrow screens with larger text.",
+            "With enlarged text on phones, the public Menu button stays within reach, the changelog heading and introduction wrap to fit, and Techtree section links land below the two-row bar.",
+            "On narrow phones, Cloak download controls and the daily routine connection options on Start wrap cleanly inside the column.",
+            "Long titles on Account product cards clamp to two lines with full text on hover, and each Keyfleet Key number sits beside its fleet name."
+          ]
+        },
+        {
           "id": "guide-links-and-status-charts",
           "date": "2026-12-12",
           "version": "Docs and status",
@@ -1967,6 +1981,20 @@
       "slug": "techtree",
       "label": "Techtree",
       "releases": [
+        {
+          "id": "techtree-journey-motion",
+          "date": "2026-12-13",
+          "version": "Website update",
+          "title": "Theme-aware header and walkthrough",
+          "summary": "Techtree headers follow the site theme, and the walkthrough tracks a Skill through all six steps.",
+          "improvements": [
+            "Both themes show a projected score landscape under the headline and walkthrough. Scroll to follow the highlighted climb, or use reduced motion to view the route at rest.",
+            "A six-step progress strip tracks the walkthrough. The agent cube turns on revision, and the handover report receives the Regents crown."
+          ],
+          "fixes": [
+            "The Verifiers gate rim aligns cleanly with its rounded frame across desktop and phone layouts."
+          ]
+        },
         {
           "id": "uplift-tournament-winner-comparison",
           "date": "2026-12-12",

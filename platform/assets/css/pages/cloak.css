@@ -5567,6 +5567,42 @@
   }
 }
 
+@media (width < 24rem) {
+  .cloak-hub {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 2vw;
+    overflow-wrap: anywhere;
+  }
+
+  .cloak-hub__hero,
+  .cloak-hub__card,
+  .cloak-hub__release-panel,
+  .cloak-hub__cli-strip {
+    padding: 4vw;
+  }
+
+  .cloak-hub__hero h1 {
+    font-size: 1.75rem;
+  }
+
+  .cloak-hub__copy-btn {
+    max-inline-size: 100%;
+  }
+
+  .cloak-hub__release-head,
+  .cloak-hub__release-title {
+    flex-wrap: wrap;
+  }
+
+  .cloak-hub__cta-primary,
+  .cloak-hub__cta-secondary,
+  .cloak-hub__btn-primary {
+    padding: 0.35rem 0.5rem;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cloak-hub__card,
   .cloak-hub__cta-primary,

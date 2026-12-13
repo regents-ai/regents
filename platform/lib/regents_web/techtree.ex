@@ -28,6 +28,7 @@ defmodule RegentsWeb.Techtree do
       ChangelogLive,
       ClimbController,
       ClimbsLive.Show,
+      Components.Landscape,
       Components.SkillInsights,
       DocsLive,
       ExperimentsController,

@@ -1,7 +1,7 @@
 @scope (:root[data-product="techtree"]:not([data-marketing])) {
 /* The home page (`RegentsWeb.Techtree.HomeLive`), inside the shared Regent frame.
 
-   The page is a stack of rounded cards on the page's ground: a dark opening band,
+   The page is a stack of rounded cards on the page's ground: a theme-aware opening,
    each section as a surface card, and a dark closing Contact. Every pattern
    (`.mk-field`) is drawn statically by the stylesheet via `--field-*` tokens. */
 
@@ -69,18 +69,19 @@
 .mk-field--mark { --field-ground: var(--palette-canopy-bg); --field-ink: var(--palette-canopy-emerald); --field-glow: var(--palette-canopy-lime); }
 .mk-field--screen { --field-ground: var(--palette-canopy-surface-alt); --field-ink: var(--palette-canopy-lime); --field-glow: var(--palette-canopy-emerald); }
 .mk-field--screen .mk-field__still { display: grid; place-items: center; }
-.mk-hero__field, .mk-band__field, .mk-closing__field { position: absolute; inset: 0; }
+.mk-band__field, .mk-closing__field { position: absolute; inset: 0; }
 
-/* The dark bands: the opening, a service's Contact and the closing Contact. */
+/* The opening and contact bands share their frame. */
 .mk-hero, .mk-band, .mk-closing {
   position: relative; isolation: isolate; overflow: clip;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-xl);
 }
-.mk-hero > :not(.mk-field), .mk-band > :not(.mk-field), .mk-closing > :not(.mk-field) { position: relative; }
+.mk-hero__copy, .mk-band > :not(.mk-field), .mk-closing > :not(.mk-field) { position: relative; }
 
 /* The opening. */
 .mk-hero {
+  --color-accent: light-dark(var(--palette-canopy-forest), var(--palette-canopy-lime));
   display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6);
   padding: clamp(3.5rem, 9vh, 6.5rem) var(--space-5) clamp(3rem, 8vh, 5rem);
 }

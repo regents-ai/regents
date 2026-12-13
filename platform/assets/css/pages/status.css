@@ -177,7 +177,7 @@
 
 .status-kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr));
   gap: var(--space-2);
   margin: 0;
   padding-block-start: var(--space-2);
@@ -483,6 +483,7 @@
 
 .status-charts-toolbar__title {
   display: grid;
+  flex: 1 1 44rem;
   gap: .15rem;
   min-inline-size: 0;
 }
@@ -554,6 +555,7 @@
 
 .status-chart__title-group {
   display: grid;
+  flex-grow: 1;
   gap: .1rem;
   min-inline-size: 0;
 }
@@ -562,7 +564,50 @@
   color: var(--color-link);
   font-family: var(--font-family-mono);
   font-size: .6875rem;
-  min-block-size: .95rem;
+  line-height: .95rem;
+}
+
+/* Synchronized readouts must not resize the cards under the pointer. */
+.status-charts-toolbar,
+.status-chart,
+.status-ns-card {
+  container-type: inline-size;
+}
+
+.status-charts-toolbar__title span,
+.status-chart__readout {
+  contain: inline-size;
+  block-size: 1lh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.status-ns-card .status-chart__readout {
+  grid-column: 1 / -1;
+  order: 1;
+  block-size: 2lh;
+}
+
+@container (inline-size < 66rem) {
+  .status-charts-toolbar__title span { block-size: 2lh; }
+}
+
+@container (inline-size < 32rem) {
+  .status-charts-toolbar__title span,
+  .status-ns-card .status-chart__readout,
+  [data-status-chart="traffic"] .status-chart__readout { block-size: 3lh; }
+}
+
+@container (inline-size < 22rem) {
+  .status-charts-toolbar__title span,
+  .status-ns-card .status-chart__readout { block-size: 4lh; }
+}
+
+@container (inline-size < 14rem) {
+  .status-chart__readout { block-size: 2lh; }
+  [data-status-chart="traffic"] .status-chart__readout { block-size: 4lh; }
+  .status-charts-toolbar__title span,
+  .status-ns-card .status-chart__readout { block-size: 6lh; }
 }
 
 .status-chart__head-actions {
@@ -720,18 +765,18 @@
 
 .status-ns-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
 }
 
 .status-ns-card__head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: .1rem;
   align-items: start;
 }
 
-.status-ns-card__title {
-  display: grid;
-  gap: .1rem;
-  min-inline-size: 0;
-}
+.status-ns-card__title { display: contents; }
 
 .status-ns-card__title h3 {
   margin: 0;
@@ -751,15 +796,18 @@
 }
 
 .status-ns-card__kpi {
+  grid-area: 1 / 2 / 3;
   display: grid;
   justify-items: end;
   gap: .05rem;
-  flex: none;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
 }
 
 .status-ns-card__kpi strong {
   font-family: var(--font-family-mono);
-  font-size: 1.0625rem;
+  font-size: min(1.0625rem, 10cqi);
   font-weight: 600;
   line-height: 1.15;
 }
@@ -768,12 +816,12 @@
   color: var(--color-fg-muted);
   font-family: var(--font-family-mono);
   font-size: .6875rem;
-  white-space: nowrap;
 }
 
 .status-ns-card__body {
   padding: var(--space-2) clamp(var(--space-2), 2.5vw, var(--space-3)) var(--space-3);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   align-content: space-between;
 }
@@ -782,7 +830,7 @@
   position: relative;
   display: grid;
   grid-template-columns: 2.5rem minmax(0, 1fr);
-  grid-template-rows: 8.5rem 1.25rem;
+  grid-template-rows: 8.5rem minmax(1.25rem, auto);
 }
 
 .status-ns-canvas {
@@ -859,6 +907,25 @@
   font-weight: 600;
 }
 
+@container (inline-size < 14rem) {
+  .status-ns-card__head { grid-template-columns: minmax(0, 1fr); }
+  .status-ns-card__kpi { grid-area: auto; }
+
+  .status-ns-plot .status-yaxis span { right: .25rem; font-size: .625rem; }
+
+  .status-ns-legend li {
+    grid-template-columns: .65rem minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  .status-ns-legend strong {
+    grid-column: 1 / -1;
+    text-align: end;
+    font-size: .6875rem;
+    overflow-wrap: anywhere;
+  }
+}
+
 .status-ns-swatch--bar {
   display: block;
   inline-size: .55rem;
@@ -891,7 +958,7 @@
   position: relative;
   display: grid;
   grid-template-columns: 3.1rem minmax(0, 1fr);
-  grid-template-rows: 11rem 1.25rem;
+  grid-template-rows: 11rem minmax(1.25rem, auto);
   direction: ltr;
   unicode-bidi: isolate;
 }
@@ -904,15 +971,18 @@
 .status-yaxis { position: relative; }
 
 .status-yaxis span,
-.status-xaxis span {
-  position: absolute;
+.status-xaxis {
   color: var(--color-fg-muted);
   font-family: var(--font-family-mono);
   font-size: .6875rem;
-  white-space: nowrap;
 }
 
-.status-yaxis span { right: .45rem; transform: translateY(50%); }
+.status-yaxis span {
+  position: absolute;
+  right: .45rem;
+  transform: translateY(50%);
+  white-space: nowrap;
+}
 
 .status-canvas {
   position: relative;
@@ -951,14 +1021,43 @@
   transition: opacity 150ms ease;
 }
 
-.status-xaxis { position: relative; grid-column: 2; }
-.status-xaxis span { inset-block-start: .25rem; transform: translateX(-50%); }
+.status-xaxis {
+  container-type: inline-size;
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.status-xaxis span {
+  grid-area: 1 / 1;
+  justify-self: start;
+  position: relative;
+  inset-block-start: .25rem;
+  transform: translateX(-50%);
+  /* Leave a gap even when the date and time just fit on one line. */
+  max-inline-size: calc(100% / 6 - .5ch);
+  text-align: center;
+}
+
 .status-xaxis span:first-child { transform: none; }
 .status-xaxis span:last-child { transform: translateX(-100%); }
+.status-ns-plot .status-xaxis span { max-inline-size: 32%; }
+
+/* Keep each label at its tick, staggering adjacent labels when space is tight. */
+@container (inline-size < 40ch) {
+  .status-plot .status-xaxis span { max-inline-size: 32%; }
+  .status-plot .status-xaxis span:nth-child(even) { grid-row: 2; }
+}
+
+@container (inline-size < 20ch) {
+  :is(.status-plot, .status-ns-plot) .status-xaxis span { max-inline-size: 46%; }
+  .status-ns-plot .status-xaxis span:nth-child(2) { grid-row: 2; }
+  .status-plot .status-xaxis span:nth-child(3) { grid-row: 3; }
+}
 
 .status-chart__legend {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(11.5rem, 100%), 1fr));
   gap: .2rem var(--space-2);
   margin: var(--space-2) 0 0;
   padding: 0;
@@ -987,6 +1086,22 @@
   font-family: var(--font-family-mono);
   font-size: .75rem;
   font-weight: 600;
+}
+
+[data-status-chart="traffic"] .status-chart__legend {
+  overflow-wrap: anywhere;
+}
+
+[data-status-chart="traffic"] .status-chart__legend li {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+[data-status-chart="traffic"] .status-chart__legend span { flex: 1 1 min(12ch, 100% - 1rem); }
+
+[data-status-chart="traffic"] .status-chart__legend strong {
+  margin-inline-start: auto;
+  unicode-bidi: plaintext;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1927,7 +2042,7 @@
 .status-swatch--mpp { background: var(--brand-accent, var(--color-warning)); }
 .status-swatch--cum { background: color-mix(in srgb, var(--color-fg) 45%, transparent); }
 
-.status-payments__spark-svg {
+.status-page .status-payments__spark-svg {
   display: block;
   inline-size: 100%;
   block-size: 5.25rem;

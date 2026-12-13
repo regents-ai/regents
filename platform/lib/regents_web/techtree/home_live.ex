@@ -350,8 +350,8 @@ defmodule RegentsWeb.Techtree.HomeLive do
 
     ~H"""
     <Layouts.page wide flush>
-      <section id="hero" class="mk-hero mk-dark" aria-labelledby="hero-title">
-        <.field id="hero-field" scene="glow" class="mk-hero__field" />
+      <section id="hero" class="mk-hero" aria-labelledby="hero-title">
+        <RegentsWeb.Techtree.Components.Landscape.hero_glow />
         <div class="mk-hero__copy">
           <a
             id="techtree-app-new-article-badge"
@@ -370,6 +370,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
             {@title}
           </h1>
           <p class="mk-hero__lede">{@promise}</p>
+          <RegentsWeb.Techtree.Components.Landscape.landscape header />
           <article
             id="pilot-offer"
             class="mk-pilot"

@@ -378,7 +378,7 @@ defmodule RegentsWeb.MarketingProductLive do
 
         <div class="frame">
           <section class="phero section" aria-labelledby="techtree-title">
-            <Marketing.motif product="techtree" id_prefix="hero-motif" />
+            <RegentsWeb.Techtree.Components.Landscape.hero_glow />
             <div class="phero__words">
               <a
                 id="techtree-new-article-badge"
@@ -396,6 +396,7 @@ defmodule RegentsWeb.MarketingProductLive do
               <h1 class="phero__title" id="techtree-title">
                 Evaluate and improve one agent workflow.
               </h1>
+              <RegentsWeb.Techtree.Components.Landscape.landscape header />
               <article
                 id="pilot-offer"
                 class="pilot-card"

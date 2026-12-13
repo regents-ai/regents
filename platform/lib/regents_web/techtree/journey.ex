@@ -75,7 +75,10 @@ defmodule RegentsWeb.Techtree.Journey do
           You keep the result, a report of what changed and what it costs to run, and one command that reruns the test.
         </p>
       </:chapter>
-      <:stage><.bench comparison={@reading.told} /></:stage>
+      <:stage>
+        <Journey.gpu_stage id={"#{@id}-field"} scene="techtree" />
+        <.bench comparison={@reading.told} />
+      </:stage>
     </Journey.story>
     """
   end
@@ -107,7 +110,11 @@ defmodule RegentsWeb.Techtree.Journey do
       )
 
     ~H"""
+    <RegentsWeb.Techtree.Components.Landscape.landscape />
     <div class="ttj">
+      <div class="ttj-progress" aria-hidden="true">
+        <span :for={i <- 1..6} style={"--filled: var(--s#{i}, 1)"}><i></i></span>
+      </div>
       <svg class="ttj-wires ttj-wires--wide" viewBox="0 0 768 576" aria-hidden="true">
         <Journey.wire name="feed" d="M258 223 C 286 223, 296 223, 324 223" comet />
         <Journey.wire name="judge" d="M398 223 C 430 223, 452 223, 486 223" comet />
@@ -130,6 +137,7 @@ defmodule RegentsWeb.Techtree.Journey do
           <span class="ttj-sheet__line"></span>
           <span class="ttj-sheet__line"></span>
           <span class="ttj-label">Report</span>
+          <svg class="ttj-seal" aria-hidden="true"><use href="#mark-crown" /></svg>
         </span>
       </div>
 

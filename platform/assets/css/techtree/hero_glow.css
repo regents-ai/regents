@@ -1,0 +1,96 @@
+/* The theme paints the ground. WebGPU adds translucent colour at the edges,
+   so a theme change also works on a paused frame or without a GPU. */
+.tt-glow {
+  --mist: color-mix(in srgb, var(--palette-canopy-emerald) 13%, transparent);
+  --sky: color-mix(in srgb, var(--palette-powder-blue) 14%, transparent);
+  --leaf: color-mix(in srgb, var(--palette-canopy-lime) 9%, transparent);
+  position: absolute;
+  z-index: var(--rg-layer-under);
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 42% 80% at 0% 54%, var(--mist), transparent),
+    radial-gradient(ellipse 38% 70% at 100% 30%, var(--sky), transparent),
+    radial-gradient(ellipse 50% 72% at 92% 94%, var(--leaf), transparent),
+    light-dark(var(--palette-canopy-light-bg), var(--palette-canopy-bg));
+}
+.tt-glow canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  transition: opacity var(--duration-slow) var(--ease-out);
+}
+.tt-glow[data-glow-ready="true"] canvas {
+  opacity: 1;
+}
+[data-motion="reduced"] .tt-glow canvas {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-glow canvas {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .tt-glow {
+    display: none;
+  }
+}
+
+/* Projected score surface. Keep graph points circular and strokes crisp at
+   every aspect ratio, including the shallow strip underneath the headline. */
+.tt-land {
+  --terrain: light-dark(var(--palette-canopy-forest), var(--palette-canopy-success));
+  --route: light-dark(var(--palette-canopy-ink), var(--palette-canopy-lime));
+  --ground: light-dark(var(--palette-canopy-light-bg), var(--palette-canopy-bg));
+  display: block;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--terrain);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  mask-image: linear-gradient(to right, transparent, var(--ground) 11% 89%, transparent);
+}
+.tt-land path {
+  vector-effect: non-scaling-stroke;
+}
+.tt-land .tt-land__face {
+  stroke: none;
+  fill: var(--terrain);
+  opacity: 0.08;
+}
+.tt-land__grid { opacity: 0.22; stroke-width: 0.8; }
+.tt-land__slices { opacity: 0.46; stroke-width: 0.95; }
+.tt-land__edges { opacity: 0.78; stroke-width: 1.25; }
+.tt-land__nodes { stroke-width: 5; }
+.tt-land__route { stroke: var(--route); stroke-width: 2.5; }
+.tt-land__cursor { opacity: 0; }
+.tt-land__cursor path:first-child { stroke: var(--palette-canopy-ink); stroke-width: 15; }
+.tt-land__cursor path:last-child { stroke: var(--palette-canopy-lime); stroke-width: 9; }
+
+.tt-land__steps { stroke: var(--route); stroke-width: 7; }
+.tt-land__halo { stroke: var(--route); stroke-width: 28; opacity: 0.18; }
+.tt-land__peak { stroke: var(--route); stroke-width: 14; }
+.tt-land__core { stroke: var(--ground); stroke-width: 6; }
+
+:is(.phero__words, .mk-hero__copy) > .tt-land {
+  inline-size: min(124%, 86vw);
+  max-inline-size: none;
+  block-size: clamp(6.5rem, 11vw, 11rem);
+  margin-block: 0 calc(-1 * var(--space-4));
+}
+@media (max-width: 48rem) {
+  .tt-land__slices { stroke-width: 0.75; }
+  .tt-land__grid { opacity: 0.14; }
+  .tt-land__nodes { stroke-width: 3.5; }
+  .tt-land__steps { stroke-width: 5; }
+  .tt-land__cursor path:first-child { stroke-width: 11; }
+  .tt-land__cursor path:last-child { stroke-width: 6; }
+  .tt-land__halo { stroke-width: 20; }
+  .tt-land__peak { stroke-width: 10; }
+  .tt-land__core { stroke-width: 4; }
+}
+@media (forced-colors: active) {
+  .tt-land { display: none; }
+}
