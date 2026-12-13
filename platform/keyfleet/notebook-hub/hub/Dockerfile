@@ -135,6 +135,12 @@ RUN git apply /tmp/transient-408-warn-remaining.patch
 # continue logging at error.
 COPY marimohub/sweep-transient-408-warn.patch /tmp/sweep-transient-408-warn.patch
 RUN git apply /tmp/sweep-transient-408-warn.patch
+# Treat transient Tigris 503 SlowDown / ServiceUnavailable blips the same as 408
+# across sweeps, loops, and leases (warn on single blip, escalate on consecutive
+# loop failures), and map transient store errors on HTTP routes to 503
+# SERVICE_UNAVAILABLE instead of 500 so HubClient.wait_while_away snoozes cleanly.
+COPY marimohub/transient-503-slowdown.patch /tmp/transient-503-slowdown.patch
+RUN git apply /tmp/transient-503-slowdown.patch
 COPY compute-fly packages/compute-fly
 RUN pnpm install --frozen-lockfile
 RUN pnpm exec vp run --filter @marimo-hub/web --filter @marimo-hub/server build
@@ -154,7 +160,7 @@ RUN cd examples/cloudflare-worker && pnpm exec vp test run src/index.test.ts
 # The app pool tests, with the app-pool-sweep.patch add, the notebook-machines.patch
 # route tests and the notebooks-updated-after.patch, workspace-revision.patch and
 # workspace-listing.patch notebook route tests, with the API description they add to.
-RUN cd packages/api && pnpm exec vp test run src/routes/sessions.appPool.test.ts src/routes/admin.machines.test.ts src/routes/notebooks.test.ts src/openapi.spec.test.ts
+RUN cd packages/api && pnpm exec vp test run src/createApi.test.ts src/routes/sessions.appPool.test.ts src/routes/admin.machines.test.ts src/routes/notebooks.test.ts src/openapi.spec.test.ts
 # The python-check.patch pyproject tests, the run-failure.patch redaction, run
 # record, access and generated-description tests, the run-page-status.patch route
 # test and the run-start-once.patch concurrent start test.
