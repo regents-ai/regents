@@ -1,4 +1,4 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 **[AkashML](https://akashml.com/docs)** (`api.akashml.com/v1`) brings managed decentralized GPU inference from the Akash compute network into Regents Cloak with clean OpenAI compatibility and simple prepaid credits—no AKT wallet, node leases, or deployment SDL manifests required.
 

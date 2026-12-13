@@ -1,14 +1,16 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 Open **Chat** with `⌘⌥1` on Mac or `Ctrl+Alt+1` on Windows and Linux. Check the selected model and where it runs before sending a message.
 
-**Before leaving Chat on Windows or Linux 0.10.7-beta.1**, save any unsent text somewhere private. Switching to another section can clear the draft, even when you return to the same conversation. Check your attachments and **Local notes** before sending. Returning to Chat can turn Local notes back on.
+**Drafts, Local notes, and Ask Again (`0.11.0-beta.1`).** On Windows and Linux `0.11.0-beta.1`, unsent drafts stay with their conversations as you move around the app, leaving Chat no longer turns **Local notes** back on, and **Ask Again** lets you retry a text-only question on an installed built-in model after a local server fails (naming the model before retrying). *(On older Windows or Linux `0.10.7-beta.1`, save unsent text privately before leaving Chat and recheck **Local notes** before sending.)*
+
+**Work-to-Chat isolated drafts (`0.11.0`).** Opening a task or review from **Work** (Taskmarket, POIDH, IMD, or Arkhai) creates a separate editable draft while keeping your earlier text and attachments in their own conversation. Taskmarket drafts leave out automatic project notes, memory, skills, and folder search.
 
 ## Photos in Local Chat
 
-**A local server can forward requests.** Check the full server address and model in [Local Servers](/docs/cloak/local/models). Cloak can’t verify where an external server processes your message, even if its address starts with `127.0.0.1`. A model name alone can give the wrong impression about photo support. Confirm it with the server.
+**A local server can forward requests.** Check the full server address and model in [Local Servers](/docs/cloak/local/models). Cloak can’t verify where an external server processes your message, even if its address starts with `127.0.0.1`. A model name alone can give the wrong impression about photo support. Confirm support in the server before attaching photos.
 
-After you switch servers, a new request can include earlier photos on **Mac builds 878 and 919** and **Windows and Linux 0.10.7-beta.1**. Start a new chat before switching if you want to leave those photos behind.
+On **Windows and Linux `0.11.0-beta.1`**, changing the model or server address leaves earlier photos out of the next request (earlier text can still follow the conversation). On **Mac builds 878 and 919** (and older Windows/Linux `0.10.7-beta.1`), a new request after switching servers can still include earlier photos—start a new chat before switching if you want to leave earlier text and photos behind.
 
 ## Encrypted Local History & Thread Isolation
 

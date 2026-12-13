@@ -1,4 +1,4 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 **Offline Data & Backups** (**Local → Offline Packs**) turns Cloak into a self-contained offline research station—letting you progressively download public encyclopedias, developer documentation, and legal/medical archives straight onto your drive, back up your encrypted Local knowledge to portable `.cloaklibrary` archives, and verify that everything works before you go off-grid.
 

@@ -1,6 +1,6 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
-[Antseed](https://antseed.com) matches buyers of AI inference with providers. The following walkthrough covers **Mac 0.10.10 Stable** and **0.10.9 Beta**. Mac 0.10.8 shows a placeholder. Windows, Linux and mobile do not have this workspace yet.
+[Antseed](https://antseed.com) matches buyers of AI inference with providers. The full walkthrough below covers **Mac 0.11.0 Beta (985)**, **Mac 0.10.10 Stable (919)**, and **Mac 0.10.9 Beta (878)**. **Windows and Linux `0.11.0-beta.1`** add read-only **Antscan Network** offer browsing under Local Work (while full Antseed Use, Colony, and Serve controls remain Mac-only). Mac 0.10.8 shows a placeholder, and mobile does not have this workspace yet.
 
 ## Compare offers before setup
 

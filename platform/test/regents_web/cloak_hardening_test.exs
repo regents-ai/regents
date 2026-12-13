@@ -124,8 +124,15 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, rel.dmg_sha256)
       assert String.contains?(hub_md, "# Download Regents Cloak")
 
+      mac_beta = Cloak.mac_beta_release()
+      assert mac_beta.tag == "0.11.0-985"
+      assert Regex.match?(~r/\A[0-9a-f]{64}\z/, mac_beta.dmg_sha256)
+      assert String.contains?(hub_md, mac_beta.tag)
+      assert String.contains?(hub_md, mac_beta.dmg_sha256)
+      assert String.contains?(hub_md, mac_beta.feed_url)
+
       win = Cloak.windows_beta_release()
-      assert win.tag == "windows-0.10.7-beta.1"
+      assert win.tag == "windows-0.11.0-beta.1"
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, win.exe_sha256)
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, win.msi_sha256)
       assert String.contains?(hub_md, win.tag)
@@ -133,7 +140,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, win.exe_sha256)
 
       lin = Cloak.linux_beta_release()
-      assert lin.tag == "linux-0.10.7-beta.1"
+      assert lin.tag == "linux-0.11.0-beta.1"
       assert String.contains?(hub_md, lin.tag)
       assert String.contains?(hub_md, lin.deb_x64_url)
       assert String.contains?(hub_md, lin.deb_x64_sha256)
@@ -630,6 +637,8 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert html_conn.status == 200
+      assert html_conn.resp_body =~ "Mac 0.11.0 Beta (985)"
+      assert html_conn.resp_body =~ "Mac 0.10.10 Stable (919)"
       assert html_conn.resp_body =~ "Mac 0.10.8 Beta (774)"
       assert html_conn.resp_body =~ "Mac 0.10.7 Beta (743)"
       assert html_conn.resp_body =~ "Mac 0.10.6 Beta (728)"
@@ -663,6 +672,8 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert md_conn.status == 200
+      assert md_conn.resp_body =~ "Mac 0.11.0 Beta (985)"
+      assert md_conn.resp_body =~ "Mac 0.10.10 Stable (919)"
       assert md_conn.resp_body =~ "Mac 0.10.8 Beta (774)"
       assert md_conn.resp_body =~ "Mac 0.10.7 Beta (743)"
       assert md_conn.resp_body =~ "Mac 0.10.6 Beta (728)"

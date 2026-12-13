@@ -1,4 +1,4 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 Ethereum is shifting toward **wallet-native privacy** ([Kohaku](https://ethereum.org)) and **post-quantum transaction readiness** (**PQAI devnets**, **LeanSPHINCS**, and **`EIP-8141` Frame Transactions**). At the same time, Regents Cloak is evolving into a new product category: **an agent-native private wallet + local/cloud AI manager in one inspectable application**.
 

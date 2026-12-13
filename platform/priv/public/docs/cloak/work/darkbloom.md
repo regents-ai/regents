@@ -1,4 +1,4 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 > **macOS only:** **Darkbloom Inference Serving** (`Darkbloom Earn`) runs exclusively on **Apple silicon Macs running macOS 27 or later**. On Windows, Linux, and macOS 26 or earlier, the Work tab highlights Taskmarket and keeps Darkbloom disabled cleanly.
 

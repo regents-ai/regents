@@ -1,8 +1,8 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 **[Chutes](https://chutes.ai)** (`llm.chutes.ai`, Bittensor **Subnet 64 / SN64**) provides serverless decentralized GPU inference over an OpenAI-compatible API, paired with **attested `ML-KEM-768` post-quantum End-to-End Encryption (E2EE)** on supported confidential instances. Inside Cloak, Chutes connects straight to confidential miner enclaves with **zero silent downgrade to plaintext HTTPS**.
 
-> **Windows Availability Note:** In Cloak `0.10.6`, **Chutes (`chutes`) is supported on macOS and Linux only (`supportedPlatforms.windows = false`)**. Windows users should choose [NEAR AI](/docs/cloak/cloud/near-ai), [Orbio Incognito](/docs/cloak/cloud/orbio), or [Venice](/docs/cloak/cloud/venice) for confidential cloud inference.
+> **Windows Availability Note:** **Chutes (`chutes`) is supported on macOS and Linux only (`supportedPlatforms.windows = false`)**. In Cloak `0.11.0`, cloud provider taxonomy gates explicitly honor Chutes E2EE and required Tor status before exposing routes. Windows users should choose [NEAR AI](/docs/cloak/cloud/near-ai), [Orbio Incognito](/docs/cloak/cloud/orbio), or [Venice](/docs/cloak/cloud/venice) for confidential cloud inference.
 
 > **How Chutes connects Cloak's five pillars:** Chutes operates inside **Private Cloud AI** alongside **Cloak Incognito (`127.0.0.1:8742`)** and [Chat](/docs/cloak/chat), sealing prompts pre-send via [Private Data Mask](/docs/cloak/firewall) and applying optional **Tor** routing (`settings.chutesTor`) governed by **Security Settings** (`All modes` required; disconnected instantly in `Local only`).
 

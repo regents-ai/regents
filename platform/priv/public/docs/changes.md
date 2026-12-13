@@ -1,3 +1,7 @@
+## 2026-12-13
+
+- [Cloak]({{origin}}/changelog/cloak) published **Mac `0.11.0 Beta (985)`** (`0.11.0-985`, `107 MB` signed & notarized DMG, `15 MB` delta from `919`, 5 notarized runtime packs) on the separate Beta feed (`app/beta-appcast.xml`), alongside **Windows 11 x64 (`windows-0.11.0-beta.1`)** (with signed `windows/beta-update.json`) and **Linux x64/ARM64 (`linux-0.11.0-beta.1`)** (bringing confined Linux P2P model sharing via Landlock ABI 4+, `cloak models check`, Taskmarket isolated drafts & preflight, Cloak Incognito parity, and 40-integration hardening; Windows P2P remains off). Mac Stable stays at `0.10.10 (919)` and Homebrew stays at `0.10.8 (774)`. See [installation]({{origin}}/docs/cloak/install), [local models]({{origin}}/docs/cloak/local/models), and [Taskmarket]({{origin}}/docs/cloak/work/taskmarket).
+
 ## 2026-12-12
 
 - [SIWA]({{origin}}/siwa) separates first-time setup from key recovery. The [key guide]({{origin}}/siwa/pq) includes a read-only status example.

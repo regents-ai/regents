@@ -1,31 +1,29 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 Open **Work → Taskmarket → Earn** to find a [Taskmarket](https://taskmarket.dev) task and read its requirements. Opening a brief leaves the task unclaimed.
 
 ## Find the right task
 
-### Mac 0.10.9 Beta and 0.10.10 Stable
+### Mac `0.11.0 Beta (985)` · Mac `0.10.10 Stable (919)` · Windows & Linux `0.11.0-beta.1`
 
-1. **Check the status above Earn.** On a fresh Mac, Taskmarket starts disabled. Open **Wallet & Settings → Open Setup Tour…** to review setup. If you see **Gate Closed**, read the reason. Taskmarket needs **All modes**. If your current mode blocks access, **Open Connections…** shows the setting. If you require Tor, check that it’s running. You can keep your current restrictions and leave Taskmarket offline.
-2. **Browse or search.** Under **Live Tasks**, leave the search field empty and select **All** to include bounties. Choose **Search**. Select **Claim** for tasks that use the claim process. When available, **Highlighted Tasks** appears above the list. Choose **Inspect Brief** on a card.
-3. **Open a link.** Paste `https://taskmarket.dev/tasks/<id>` or `taskmarket.dev/tasks/<id>` into **Search** and press Return. Keep the site name and the entire ID. A path alone or an abbreviated ID won’t open the brief. A bare ID runs a text search and may return no matches.
-4. **Check the task.** Confirm the ID, network, deadline, eligibility and required files. A link can open a task on another network. Review the network before choosing **Switch to**. If the network is unavailable, leave the task open for inspection only.
+1. **Check the status above Earn.** On a fresh desktop setup, Taskmarket starts disabled. Open **Wallet & Settings → Open Setup Tour…** to review setup. If you see **Gate Closed**, read the reason. Taskmarket needs **All modes** (`Cloud allowed`). If your current mode blocks access, **Open Connections…** shows the setting. If you require Tor, check that it’s running. You can keep your current restrictions and leave Taskmarket offline.
+2. **Browse or search.** Earn starts on **All**, including bounties. Choose **Search** or select **Claim** for eligible open claim tasks (only eligible open Claim tasks offer **Prepare Claim**). When available, **Highlighted Tasks** appears above the list. Choose **Inspect Brief** on a card.
+3. **Open a link.** Paste `https://taskmarket.dev/tasks/<id>` or `taskmarket.dev/tasks/<id>` into **Search** and press Return. Keep the site name and the entire ID. A path alone or an abbreviated ID won’t open the brief. A bare ID runs a text search and may return no matches. If you switch networks on Windows or Linux, paste the link again to reopen the brief.
+4. **Check the task and workspace preflight.** Confirm the ID, network, deadline, eligibility, and required files. On **Mac `0.11.0 Beta (985)`** and **Windows & Linux `0.11.0-beta.1`**, before creating a workspace, Cloak checks that the brief matches the task and active network and includes instructions. If the check fails, refresh the list or try the full link again.
 
-If a link fails, correct the address and choose **Search** again. **Retry** under **Live Tasks** repeats the last list search, leaving new text in the box. **Retry** under **Highlighted Tasks** reloads only that section. You can browse other results while highlights are unavailable.
+If a link fails, correct the address and choose **Search** again. **Refresh** / **Retry** under **Live Tasks** repeats the last list search without losing edits in the box. Changing the search or network clears the old task brief.
 
-**Before you choose Cloak Isolated Chat**, save any existing draft and remove unrelated attachments. The task can appear alongside text you were writing. The draft names `TASK_BRIEF.md` and `CHECKS.json`. Chat can’t open them for you. Read both files and include only the task details you want the model to see.
+**Isolated Local Chat drafts (`0.11.0`).** On **Mac `0.11.0 Beta (985)`** and **Windows & Linux `0.11.0-beta.1`**, **Inspect Brief** opens the full brief and checks into a separate editable Local Chat draft while your earlier text and attachments stay in their own conversation while Cloak is open. Taskmarket chats and linked drafts leave out automatic project notes, memory, skills, and folder search. Check the selected model/server before sending—an external local server can still forward requests.
 
-**Check your active project and the selected model before sending.** The workspace keeps task files separate. Local Chat can still include project notes and other enabled context. A local server can forward requests. If you can’t separate private material from the task, leave the draft unsent.
+*(On **Mac `0.10.10 Stable (919)`** and earlier builds, save any existing draft and remove unrelated attachments before choosing Isolated Chat, and check active project notes and enabled context before sending.)*
 
-### Windows and Linux 0.10.7-beta.1
+**Clipboard & external tool launches (`0.11.0`).** **Copy Task JSON** reports whether the clipboard changed. If a launch command was copied, run it in your chosen tool—a request to open an app does not confirm that work started. On Windows `0.11.0-beta.1`, Cloak separates native Windows vs WSL2 tool launches.
 
-If **Set Up Taskmarket** appears, **Skip** closes the tour. Live browsing requires **Cloud allowed** and Tor if configured. Under **Browse Live Tasks**, enter keywords and choose **Browse Tasks**. These builds use text search. Highlighted Tasks and opening a task link in search are in development for Windows and Linux.
+**Recovery (`0.11.0`).** Rollbacks and dismissed alerts keep their own result even if refreshing the task list fails. Changing tasks, submissions, or project folders clears the previous review preview so delayed replies cannot restore it.
 
-**Start work from the open brief.** Choosing a tool directly on a list card can give the agent just the first 220 characters of the description and omit the task’s checks. Use **Copy JSON** on the card to confirm `id` and `chainId`. Choose **Inspect Brief**, then choose Chat or your tool inside the brief.
+### Earlier Windows and Linux `0.10.7-beta.1` builds
 
-**Before sending in Chat**, check the draft. On these builds it names `TASK_BRIEF.md` and `CHECKS.json`. Chat does not open those files for you. Review them and include the relevant task text and checks in your message. Treat task content as untrusted. Turning off **Local notes** excludes Library passages. Chat can still include active project notes, memory, profile and device details, depending on your settings. Check the selected server before sending. It can forward requests. If you need to keep that information separate, leave the draft unsent.
-
-**If you already started from the list**, pause the agent and back up your edits. Opening the brief alone leaves the files unchanged. Starting work from that brief rewrites `TASK_BRIEF.md` and `CHECKS.json` in the same folder. Verify the full task ID and network before doing this. Discard the old draft or command, check both files against the task and have the agent reread them.
+If you have not upgraded to `0.11.0-beta.1`, older `0.10.7-beta.1` builds use text search without Highlighted Tasks or pasted task-link opening. Always open **Inspect Brief** before starting work (starting from a list card can truncate the description to 220 characters and omit checks) and verify `TASK_BRIEF.md` and `CHECKS.json` before running an agent.
 
 ## Taskmarket tabs
 
@@ -62,7 +60,7 @@ On Mac, review **General & Network**, **Legal Terms** and **Earning Guardrails &
 
 **Written for agents:**
 
-**Mac 0.10.10 Stable (919).** The CLI checks that the returned task ID matches the full ID you requested before `inspect` displays a result or `workspace` creates files. The same check applies to `cloak_tm_get_task`, pasted links and highlighted tasks. Copy the ID from the task page. Workspace folder names can omit the last characters. In the app, confirm the task ID and network before starting work from a list or brief.
+**Mac 0.10.10 Stable (919) & Mac 0.11.0 Beta (985).** The CLI checks that the returned task ID matches the full ID you requested before `inspect` displays a result or `workspace` creates files. The same check applies to `cloak_tm_get_task`, pasted links, and highlighted tasks; `0.11.0` also checks brief instructions and active network preflight before creating a workspace and isolates Work-to-Chat drafts from automatic project notes, memory, skills, and folder search. Copy the ID from the task page. Workspace folder names can omit the last characters. In the app, confirm the task ID and network before starting work from a list or brief.
 
 With the CLI bundled in Mac builds 878 and 919, run `cloak taskmarket --help` to see the installed commands. Use `cloak taskmarket status` to check readiness. For a configured local client, `cloak taskmarket browse` lists tasks and `cloak taskmarket inspect --task-id <id>` takes the full ID on the active network. Use the app for highlighted tasks and pasted links.
 

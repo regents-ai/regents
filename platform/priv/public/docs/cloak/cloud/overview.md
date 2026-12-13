@@ -1,4 +1,4 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 **Cloud AI** (`⌘⌥3` / `Ctrl+Alt+3`) lets you compare remote providers and choose how to connect. Each provider has its own billing, account and privacy terms.
 
@@ -15,9 +15,9 @@ Cloak intentionally separates **Local AI** from **Private Cloud AI** rather than
 
 In **Cloud AI → Overview**, filter by privacy mode to see which routes you can use. Choose **Configure…** to check the connection settings. See [Secrets & SSH Broker](/docs/cloak/local/secrets-broker) for remote host credentials.
 
-**Mac preview.** In **All modes**, the unfiltered gallery has 14 providers, starting with Anon Inference, NEAR AI, Venice and Orbio. The table below compares the original 13 providers. Its order differs from the gallery.
+**`0.11.0` Cloud gallery & Phala (macOS, Windows, Linux).** In **All modes**, the unfiltered gallery starts with Anon Inference, NEAR AI, Venice, and Orbio, and includes direct **Phala** across Mac (`0.11.0 Beta 985`), Windows, and Linux (`0.11.0-beta.1`). Cloud provider taxonomy gates honor Chutes E2EE and required Tor status, and OpenAI-compatible connection tests report live catalog counts. The table below compares the core 13 providers (its order differs from the gallery).
 
-For direct access to Phala, open **Cloud → Phala** with your own API key. This route is separate from [Orbio](/docs/cloak/cloud/orbio). **Check** verifies the gateway and its public code. It cannot verify the model. Cloak follows your Tor setting for paid providers and checks the signed receipt before showing a reply. If that check fails, the reply stays hidden and the provider may still charge you. A paid exchange has yet to be verified in this preview.
+For direct access to Phala, open **Cloud → Phala** with your own API key. This route is separate from [Orbio](/docs/cloak/cloud/orbio). Cloak verifies the gateway proof before sending and the signed receipt before showing a reply (it cannot verify the model). Cloak follows your Tor setting for paid providers. If the receipt check fails, the reply stays hidden and the provider may already have charged for the request. Paid exchanges remain unverified.
 
 ### Group A: Private Cloud & zkAPI (8 Providers)
 

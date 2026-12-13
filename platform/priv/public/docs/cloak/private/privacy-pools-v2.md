@@ -1,4 +1,4 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 **[Privacy Pools v2](https://docs.privacypools.com)** (pioneered by **[0xbow](https://0xbow.io)** from Ethereum privacy research) resolves an age-old dilemma in on-chain privacy: how do regular users separate their public wallet history from their ongoing payments **without losing self-custody OR sharing pools with illicit actors?** In Cloak **0.10.6**, Privacy Pools v2 is **live-capable** on **Base (`8453`)**, **Ethereum Mainnet (`1`)**, and **Sepolia (`11155111`)**—hardened with inline `anon_funds_ppv2` pack installation inside Deposit/Withdraw/Transfer, per-transaction rotating Tor circuits, best-fit note selection, inbound note discovery, unified ETH recovery, and Lean 4 formal proofs.
 
@@ -49,7 +49,7 @@ Cloak adds heavy defense-in-depth protections around 0xbow's core contracts:
 4. **Wait for ASP inclusion & healthy crowd activity** (`15+` deposits, `24h+` suggested before exiting back out).
 5. Use **Withdraw → Cloud AI / Work Funding** (or **Private Send**) to deliver unwrapped `USDC` or `ETH` straight into a brand-new isolated wallet for Venice, Surplus, OpenGradient, zkAPI, or Taskmarket Requester.
 
-> **Windows & Linux Note:** Privacy Pools v2 runs identically across **macOS, Windows, and Linux** using the shared Rust `PrivacyPoolsBroker` + Groth16 proving worker, Chainlink heartbeat validation, `PPRouter` Base `ppUSDC`/`ppETH` unwrapping, and anti-footgun `PrivacyAudit`. Only the notarized runtime pack artifact matches your desktop OS & architecture cleanly (`arm64` macOS, `x64` Windows, `x64`/`arm64` Linux).
+> **Windows & Linux Note (`0.11.0-beta.1`):** Privacy Pools v2 runs identically across **macOS, Windows, and Linux** using the shared Rust `PrivacyPoolsBroker` + Groth16 proving worker, Chainlink heartbeat validation, `PPRouter` Base `ppUSDC`/`ppETH` unwrapping, Tor ENS `.eth` recipient resolution, settlement/sweep/rounding/quote-expiry hardening, and anti-footgun `PrivacyAudit`. Only the runtime pack artifact matches your desktop OS & architecture cleanly (`arm64` macOS, `x64` Windows, `x64`/`arm64` Linux).
 
 ## Use Cases
 

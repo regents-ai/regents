@@ -1,4 +1,4 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 **Projects** (**Local → Inbox & Profile → Memory & Projects** and **Settings / Projects**) keeps each client engagement, codebase, or research topic cleanly isolated. Activating a Project switches three things across Cloak at once: which local **folders** are searchable, which **Private Words** Cloak's firewall masks before cloud sends, and which **preferred route & model override** Connected Apps (Cloak Incognito) uses.
 

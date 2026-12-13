@@ -1,4 +1,4 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 **Secrets & SSH Broker** (**Local → Secrets & SSH Broker**, `⌘⌥2` / `Ctrl+Alt+2`, also linked from **Cloud AI → Overview**) lets local coding agents and remote Linux cloud VMs read specific 1Password secrets (`op://Vault/Item/field`), sign Git commits, and run timed SSH sessions **without storing 1Password sessions, `.env` credentials, or private SSH keys on the agent's disk**. Every single request pops an OS-native biometric approval prompt on your computer—**Touch ID / Login Password** on macOS, **Windows Hello** on Windows, or **Polkit / PAM** on Linux—showing the exact secret reference or `user@host`, requesting process, and stated reason before a single byte is released.
 
@@ -26,7 +26,7 @@ Instead of giving a local agent or cloud devbox a long-lived 1Password service t
 
 1. **Install the local helpers:** Open **Local → Secrets & SSH Broker** and click **Install Local CLI** to place `op-remote` and `git-ssh-sign` in `~/.local/bin` and link `~/.op-broker/secrets.sock` and `~/.op-broker/ssh-agent.sock`.
 2. **Allowlist vaults and SSH keys:** Choose **Edit policy.json** on Mac or **Edit Policy** where shown (or add vaults/keys inline) to set `allowed_vaults` (e.g. `["Agents"]`), `ssh_keys`, optional `git_signing_only` keys, and `ssh_approval_max_minutes`.
-3. **Start the broker (and optional remote tunnel):** Click **Start Broker**. If you work on a cloud Linux VM, pin its ED25519 host key before installing the remote CLI. In the Mac preview, use **Pinned SSH Hosts (known_hosts)**, then **Install Remote CLI…** and **Start Tunnel**. The status tells you when SSH starts. The connection remains unverified. On other builds, look for **Pinned Known Hosts** and **Install on Remote Host**.
+3. **Start the broker (and optional remote tunnel):** Click **Start Broker**. If you work on a cloud Linux VM, pin its ED25519 host key before installing the remote CLI. Use **Pinned SSH Hosts (known_hosts)** / **Pinned Known Hosts**, then **Install Remote CLI…** / **Install on Remote Host** and **Start Tunnel**. Across macOS `0.11.0 Beta (985)` and Windows & Linux `0.11.0-beta.1`, an old tunnel cannot overwrite the next attempt's status, Cloak distinguishes SSH startup from a verified connection, edits save in order, entries persist on failed host scans, and copying confirms only after the clipboard accepts the prompt.
 4. **Verify without prompting:** Run `op-remote status` locally or on your remote VM—it checks socket reachability, policy health, and active approvals without triggering a biometric prompt.
 
 ## Use Cases

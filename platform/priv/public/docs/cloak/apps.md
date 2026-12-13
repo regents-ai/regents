@@ -1,4 +1,4 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 **Connected Apps (Cloak Incognito)** is Regents Cloak's localhost-only AI gateway at **`http://127.0.0.1:8742`** (`acceptLocalOnly = true`, cross-origin browser `Origin` requests rejected). Instead of scattering raw cloud API keys across fourteen IDE configs, shell profiles, and `.env` files, you wire every coding agent and SDK once to Cloak Incognito—and keep your keys, privacy firewall, Tor transport, and spend limits under one inspectable switchboard.
 
@@ -35,7 +35,7 @@ When apps or autonomous agents execute paid actions or shielded grants, `Shielde
 - Host-derived `GuardrailInput` ceilings never trust caller-supplied limit overrides.
 - File-locked reservation transitions prevent overlapping double-spends, never evict `Reserved` or `OutcomeUnknown` grants, recover crashes into explicit `OutcomeUnknown` reconciliation states, and emit zero-secret audit receipts (`ShieldedGrantLedger.tla`).
 
-> **Windows & Linux Note:** Cloak Incognito (`cloak-door`) runs identically on **127.0.0.1:8742** across **macOS, Windows, and Linux**, auto-detecting per-OS config locations (`%USERPROFILE%` on Windows, XDG/`$HOME` on Linux), enforcing identical `8 MiB` request limits, and sandboxing spawned helper processes with Windows Job Objects or Linux `bubblewrap` + Landlock LSM.
+> **Windows & Linux Note (`0.11.0-beta.1`):** Cloak Incognito (`cloak-door`) runs identically on **127.0.0.1:8742** across **macOS, Windows, and Linux**, auto-detecting per-OS config locations (`%USERPROFILE%` on Windows, XDG/`$HOME` on Linux), enforcing identical `8 MiB` request limits, and sandboxing spawned helper processes with Windows Job Objects or Linux `bubblewrap` + Landlock LSM. Windows separates WSL2 tools and explains manual setup (resetting the filter cleanly when the last WSL2 entry disappears), connection checks clear when Cloak Incognito stops or pauses, the remote bridge explains why it requires at least one capability, and the Hermes provider accepts `cloak`, `regents-cloak`, and `cloak-incognito`.
 
 ## Use Cases
 

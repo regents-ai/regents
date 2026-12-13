@@ -1,4 +1,4 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 **[DeepInfra](https://deepinfra.com/privacy)** (`api.deepinfra.com/v1/openai`) gives developers fast, low-latency serverless inference for frontier open-weight models directly from DeepInfra's own compute stack—eliminating intermediate multi-hop API gateways while offering a straightforward **zero-retention privacy policy** on serverless open model calls.
 

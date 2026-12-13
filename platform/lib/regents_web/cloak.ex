@@ -103,79 +103,108 @@ defmodule RegentsWeb.Cloak do
   @releases_url "https://github.com/regents-ai/cloak/releases"
   @download_hub_path "/cloak/download"
   @download_page_path "/cloak/download/mac"
-  @windows_beta_release %{
-    version: "0.10.7",
+  @mac_beta_release %{
+    version: "0.11.0",
+    build: "985",
     channel: "Beta",
-    tag: "windows-0.10.7-beta.1",
+    tag: "0.11.0-985",
+    dmg_filename: "Regents-Cloak-0.11.0-985.dmg",
+    dmg_size_mb: 106.7,
+    dmg_size_label: "107 MB",
+    dmg_url:
+      "https://github.com/regents-ai/cloak/releases/download/0.11.0-985/Regents-Cloak-0.11.0-985.dmg",
+    dmg_sha256: "c4b54f2b39595d4b234f05a46a358216040076c22ffccb909abfa477f3a876fd",
+    app_binary_sha256: "8498acb403b0ff99959e333be92a17aade0342986f6a7c85b6f4333c7cae524c",
+    cdhash: "6c9627e8f1505f0d03fe8aadc514db77e6f01db8",
+    team_id: "367G3Z7G3J",
+    delta_filename: "Cloak985-919.delta",
+    delta_size_label: "15 MB",
+    runtime_packs: [
+      "Cloak-Runtime-linux-vm-c7a64c51.tar.gz",
+      "Cloak-Runtime-vmlx-89a2fe8b.tar.gz",
+      "Cloak-Runtime-anon-funds-ppv2-8e63c1df.tar.gz",
+      "Cloak-Runtime-anon-funds-zcash-3938d1ab.tar.gz",
+      "Cloak-Runtime-orbio-incognito-edf47695.tar.gz"
+    ],
+    feed_url: "https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml",
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.11.0-985",
+    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.11.0-985/SHA256SUMS.txt"
+  }
+  @windows_beta_release %{
+    version: "0.11.0",
+    channel: "Beta",
+    tag: "windows-0.11.0-beta.1",
     min_os: "Windows 11",
     arch: "x64",
-    exe_filename: "Regents.Cloak_0.10.7_x64-setup.exe",
-    exe_size_mb: 234.7,
+    exe_filename: "Regents.Cloak_0.11.0_x64-setup.exe",
+    exe_size_mb: 235.0,
     exe_size_label: "235 MB",
     exe_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.10.7-beta.1/Regents.Cloak_0.10.7_x64-setup.exe",
-    exe_sha256: "308989bce67c051c8e047adeed530faf86471112fcb1e32cb6cccadefda77301",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.0-beta.1/Regents.Cloak_0.11.0_x64-setup.exe",
+    exe_sha256: "cf5a61a1d796e576ff4d7270f38f977b990a037a9a2d6ed7ededd2e05ea96f8b",
     exe_sig_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.10.7-beta.1/Regents.Cloak_0.10.7_x64-setup.exe.sig",
-    msi_filename: "Regents.Cloak_0.10.7_x64_en-US.msi",
-    msi_size_mb: 292.4,
-    msi_size_label: "292 MB",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.0-beta.1/Regents.Cloak_0.11.0_x64-setup.exe.sig",
+    msi_filename: "Regents.Cloak_0.11.0_x64_en-US.msi",
+    msi_size_mb: 292.9,
+    msi_size_label: "293 MB",
     msi_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.10.7-beta.1/Regents.Cloak_0.10.7_x64_en-US.msi",
-    msi_sha256: "3f6ad1ca998c1513eb73020321af769b2c9595ca81d4e355cd3fff4244b220a7",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.0-beta.1/Regents.Cloak_0.11.0_x64_en-US.msi",
+    msi_sha256: "9c3ad7ff8f6964b0af110707da68ce54b5efa2c0961a96af47faf464c495663c",
     msi_sig_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.10.7-beta.1/Regents.Cloak_0.10.7_x64_en-US.msi.sig",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.0-beta.1/Regents.Cloak_0.11.0_x64_en-US.msi.sig",
+    update_feed_url:
+      "https://raw.githubusercontent.com/regents-ai/cloak/main/windows/beta-update.json",
     signing: "NSIS & MSI · SHA-256 + .sig",
     guide_path: "/docs/cloak/install#install-on-windows-windows-11-x64",
     app_requirements: "Windows 11 (x64) · 235 MB installer",
     local_ai_requirements:
       "8 GB+ RAM (16 GB+ recommended) · CUDA/Vulkan GPU or CPU fallback · optional multi-GB local models",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.10.7-beta.1"
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.11.0-beta.1"
   }
   @linux_beta_release %{
-    version: "0.10.7",
+    version: "0.11.0",
     channel: "Beta",
-    tag: "linux-0.10.7-beta.1",
+    tag: "linux-0.11.0-beta.1",
     min_os: "Ubuntu 24.04+, Debian 13, Fedora, Arch",
     arch: "x64 & ARM64",
-    deb_x64_filename: "Regents.Cloak_0.10.7_amd64.deb",
-    deb_x64_size_mb: 101.9,
-    deb_x64_size_label: "102 MB",
+    deb_x64_filename: "Regents.Cloak_0.11.0_amd64.deb",
+    deb_x64_size_mb: 108.1,
+    deb_x64_size_label: "108 MB",
     deb_x64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.7-beta.1/Regents.Cloak_0.10.7_amd64.deb",
-    deb_x64_sha256: "f3b8fcc43d6bc867297d094304ccd3785539761144fc7b5e8bfc3d5c4ca921c2",
-    rpm_x64_filename: "Regents.Cloak-0.10.7-1.x86_64.rpm",
-    rpm_x64_size_mb: 101.9,
-    rpm_x64_size_label: "102 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.0-beta.1/Regents.Cloak_0.11.0_amd64.deb",
+    deb_x64_sha256: "a9eeb47a230d848c96c1b542800654c948b18af5a417d2e12d7f9d37477f0894",
+    rpm_x64_filename: "Regents.Cloak-0.11.0-1.x86_64.rpm",
+    rpm_x64_size_mb: 108.1,
+    rpm_x64_size_label: "108 MB",
     rpm_x64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.7-beta.1/Regents.Cloak-0.10.7-1.x86_64.rpm",
-    rpm_x64_sha256: "a0a8de8916935c6167ecac4421045d942c5bcb046c41eb62e8e947b806bc2a5e",
-    appimage_x64_filename: "Regents.Cloak_0.10.7_amd64.AppImage",
-    appimage_x64_size_mb: 154.3,
-    appimage_x64_size_label: "154 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.0-beta.1/Regents.Cloak-0.11.0-1.x86_64.rpm",
+    rpm_x64_sha256: "8ca6abf479dff3072c810d251e4170e8c7eeb8cbd1bc59cc628dc8a0b1ee1d45",
+    appimage_x64_filename: "Regents.Cloak_0.11.0_amd64.AppImage",
+    appimage_x64_size_mb: 159.8,
+    appimage_x64_size_label: "160 MB",
     appimage_x64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.7-beta.1/Regents.Cloak_0.10.7_amd64.AppImage",
-    appimage_x64_sha256: "01373b8e45498a501705c9a702c73b62bc0ad0267aac84320f5a9464c522d577",
-    deb_arm64_filename: "Regents.Cloak_0.10.7_arm64.deb",
-    deb_arm64_size_mb: 93.8,
-    deb_arm64_size_label: "94 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.0-beta.1/Regents.Cloak_0.11.0_amd64.AppImage",
+    appimage_x64_sha256: "eeb8ead40ff7801d711dc31c3427f5e6064ff37b1e5c96be5bc9afd61c22d410",
+    deb_arm64_filename: "Regents.Cloak_0.11.0_arm64.deb",
+    deb_arm64_size_mb: 100.0,
+    deb_arm64_size_label: "100 MB",
     deb_arm64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.7-beta.1/Regents.Cloak_0.10.7_arm64.deb",
-    deb_arm64_sha256: "205bc91a65840aeb73bd4110b8b3c6502e125de8d7124726c1d39919ffb16288",
-    rpm_arm64_filename: "Regents.Cloak-0.10.7-1.aarch64.rpm",
-    rpm_arm64_size_mb: 93.8,
-    rpm_arm64_size_label: "94 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.0-beta.1/Regents.Cloak_0.11.0_arm64.deb",
+    deb_arm64_sha256: "2962d76ff8affabc22a76334002a155a87c6efba3d6f8e3ef3c27c2812b6312f",
+    rpm_arm64_filename: "Regents.Cloak-0.11.0-1.aarch64.rpm",
+    rpm_arm64_size_mb: 99.9,
+    rpm_arm64_size_label: "100 MB",
     rpm_arm64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.7-beta.1/Regents.Cloak-0.10.7-1.aarch64.rpm",
-    rpm_arm64_sha256: "1af01149b37a831a42b582c6023a6a640d004800d573edc7714842d05eccfa15",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.0-beta.1/Regents.Cloak-0.11.0-1.aarch64.rpm",
+    rpm_arm64_sha256: "74e639bc54b35825000bdc5502e307cb134870daae83538100172a722d622d7d",
     signing: "SHA256SUMS.txt · bwrap + Landlock",
     guide_path: "/docs/cloak/install#install-on-linux-x64-arm64",
     app_requirements: "Ubuntu 24.04+, Debian 13, Fedora, Arch · x64 or ARM64",
     local_ai_requirements:
       "8 GB+ RAM (16 GB+ recommended) · CUDA/Vulkan GPU or CPU · optional multi-GB local models",
     sums_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.10.7-beta.1/SHA256SUMS.txt",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/linux-0.10.7-beta.1"
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.0-beta.1/SHA256SUMS.txt",
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/linux-0.11.0-beta.1"
   }
   @ios_beta_release %{
     version: "2.0.0",
@@ -1018,7 +1047,7 @@ defmodule RegentsWeb.Cloak do
     "Local AI, direct NEAR AI Gateway, direct Venice HTTPS, and the free Local Cloak Incognito route work with Tor off. Press Start in the menu bar for Tor, zkAPI, the Pi agent, or connected apps that require Tor.",
     "To pin an app, go to Settings → Connected Apps and click Pin. Use Cloak's menu to switch private cloud on or off for that app and select a provider if prompted."
   ]
-  @updates "On 0.10.8, choose Check for Updates in the Cloak menu. After restarting, check for build 919 in Settings → General. Keep Stable for public releases or choose Beta under Update Channel for future previews."
+  @updates "Mac Stable is 0.10.10 (919); on 0.10.8, choose Check for Updates in the Cloak menu. After restarting, confirm build 919 in Settings → General. Keep Stable for public releases, or switch Update Channel to Beta in All modes to receive Mac 0.11.0 Beta (985) on the separate Beta feed (with a 15 MB binary delta from 919)."
 
   # Fallback release metadata when GitHub Releases has not yet been fetched or
   # is unreachable. Live metadata is refreshed every 5 minutes from GitHub
@@ -1639,6 +1668,7 @@ defmodule RegentsWeb.Cloak do
   def agent_docs, do: @agent_docs
   def install_path, do: @install_path
   def download_hub_path, do: @download_hub_path
+  def mac_beta_release, do: @mac_beta_release
   def windows_beta_release, do: @windows_beta_release
   def linux_beta_release, do: @linux_beta_release
   def ios_beta_release, do: @ios_beta_release
@@ -1972,6 +2002,7 @@ defmodule RegentsWeb.Cloak do
     checksums = release_checksums()
     dl_url = download_url(checksums)
     mac_size = Map.get(checksums, :dmg_size_label, @release_checksums.dmg_size_label)
+    mac_beta = @mac_beta_release
     win = @windows_beta_release
     lin = @linux_beta_release
     ios = @ios_beta_release
@@ -1991,7 +2022,8 @@ defmodule RegentsWeb.Cloak do
     ## Desktop apps
 
     - **macOS (#{version_label(checksums)} · Apple silicon · macOS 26+ · #{mac_size} DMG):** [Download #{checksums.dmg_filename}](#{dl_url}) · [Mac download page](#{RegentsWeb.PublicDocuments.url(@download_page_path)}) · [Install & verify guide](#{RegentsWeb.PublicDocuments.url(@install_path)})
-    - **Windows (Beta v#{win.version} · #{win.min_os} #{win.arch} · #{win.exe_size_label} .exe):** [Download #{win.exe_filename}](#{win.exe_url}) (SHA-256 `#{win.exe_sha256}`) · [MSI (#{win.msi_size_label})](#{win.msi_url}) (SHA-256 `#{win.msi_sha256}`) · [Release notes](#{win.release_url})
+      - **Separate Beta feed (Mac #{mac_beta.version} Beta (#{mac_beta.build}) · #{mac_beta.dmg_size_label} DMG · #{mac_beta.delta_size_label} delta from 919):** [Release #{mac_beta.tag}](#{mac_beta.release_url}) · [Download #{mac_beta.dmg_filename}](#{mac_beta.dmg_url}) (SHA-256 `#{mac_beta.dmg_sha256}`) · [Beta Sparkle feed](#{mac_beta.feed_url})
+    - **Windows (Beta v#{win.version} · #{win.min_os} #{win.arch} · #{win.exe_size_label} .exe):** [Download #{win.exe_filename}](#{win.exe_url}) (SHA-256 `#{win.exe_sha256}`) · [MSI (#{win.msi_size_label})](#{win.msi_url}) (SHA-256 `#{win.msi_sha256}`) · [Signed update feed](#{win.update_feed_url}) · [Release notes](#{win.release_url})
     - **Linux (Beta v#{lin.version} · #{lin.min_os} · x64 & ARM64):**
       - x64 (`amd64`): [.deb (#{lin.deb_x64_size_label})](#{lin.deb_x64_url}) (SHA-256 `#{lin.deb_x64_sha256}`) · [.rpm (#{lin.rpm_x64_size_label})](#{lin.rpm_x64_url}) (SHA-256 `#{lin.rpm_x64_sha256}`) · [AppImage (#{lin.appimage_x64_size_label})](#{lin.appimage_x64_url}) (SHA-256 `#{lin.appimage_x64_sha256}`)
       - ARM64 (`aarch64`): [.deb (#{lin.deb_arm64_size_label})](#{lin.deb_arm64_url}) (SHA-256 `#{lin.deb_arm64_sha256}`) · [.rpm (#{lin.rpm_arm64_size_label})](#{lin.rpm_arm64_url}) (SHA-256 `#{lin.rpm_arm64_sha256}`) · *(AppImage is x64 only)*
@@ -2113,6 +2145,8 @@ defmodule RegentsWeb.Cloak do
     ## Updates
 
     #{@updates}
+
+    - **Mac Beta channel (`#{@mac_beta_release.tag}` · separate Beta feed only):** [#{@mac_beta_release.dmg_filename}](#{@mac_beta_release.dmg_url}) (#{@mac_beta_release.dmg_size_label}, SHA-256 `#{@mac_beta_release.dmg_sha256}`, app binary SHA-256 `#{@mac_beta_release.app_binary_sha256}`, CDHash `#{@mac_beta_release.cdhash}`, #{@mac_beta_release.delta_size_label} delta `#{@mac_beta_release.delta_filename}` from 919) · [Release #{@mac_beta_release.tag}](#{@mac_beta_release.release_url}) · [Beta Sparkle feed](#{@mac_beta_release.feed_url})
 
     ## Caution
 

@@ -1,4 +1,4 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 This technical reference covers the system architecture, isolated helper processes, formal verification coverage, `cloak` CLI, trust-boundary comparisons, and release verification instructions for **Regents Cloak (`{{cloak_version}}`, tag `{{cloak_tag}}`, docs updated for `{{cloak_docs_release}}`)**.
 
@@ -34,8 +34,8 @@ Regents Cloak isolates heavy inference, hardware attestation, Tor networking, ZK
 - **Bundled Tor Daemon (`tor 0.4.9.16`) & Instant Cover Traffic:** Listens strictly on an owner-only Unix SOCKS5 socket (`IsolateSOCKSAuth`, remote DNS). Live Cover Traffic fires ~3 fetches/min from a 58-URL pool on fresh circuits, logged to `0o600` `cover-log.jsonl` (instant ON/OFF with zero restarts).
 - **Per-OS Sealed MicroVM / Sandbox Isolation:**
   - **macOS:** Ephemeral NIC-less `Virtualization.framework` `arm64` Linux microVM (`2048 MiB` boot demand-paged RAM reclaiming via `virtio-balloon` to `512 MiB` idle floor, zero virtual NICs, `vsock:9050` egress to host Tor, `1 GiB` LUKS2 `pay/disk.img`, embedded `Pi` sandbox over `vsock:8030`).
-  - **Windows (`10/11 x64`):** Tauri v2 + Windows Job Objects + DPAPI + Hyper-V `amd64` Sealed VM isolation (where enabled).
-  - **Linux (`x64` & `ARM64`):** `bubblewrap` (`bwrap`) + **Landlock LSM** worker sandboxing + Freedesktop Secret Service (`oo7`) + `systemd --user` expiry timers + Firecracker/KVM sealed microVM architecture.
+  - **Windows (`11 x64`, `windows-0.11.0-beta.1`):** Tauri v2 + Windows Job Objects + DPAPI + Hyper-V `amd64` Sealed VM isolation (where enabled) + signed `windows/beta-update.json` feed (Windows P2P model sharing remains off).
+  - **Linux (`x64` & `ARM64`, `linux-0.11.0-beta.1`):** `bubblewrap` (`bwrap`) + **Landlock LSM** worker sandboxing (including opt-in confined P2P model sharing on **Landlock ABI 4+ / Linux 6.7+**, with HTTPS default) + Freedesktop Secret Service (`oo7`) + `systemd --user` expiry timers + Firecracker/KVM sealed microVM architecture.
 - **Slim App + Verified On-Demand Runtime Packs:** Heavy runtimes stay outside the slim Apple-notarized installer (`{{cloak_dmg_filename}}`, SHA-256-pinned): **`vmlx`**, **`linux_vm`**, **`91 MB` `anon_funds_ppv2`** (`@0xbow/privacy-pools-v2-sdk@1.1.0`, `PROD_EXCLUSION_OK` keeps JS, Node, and ZK binaries cleanly out of `Cloak.app`), and **`orbio_incognito`** (Apple-notarized sandboxed zero-network Orbio Incognito E2EE worker), plus optional **`anon_funds_zcash`** for Zcash Testnet Beta.
 
 ## Security Profiles (Master Switchboard)
@@ -90,8 +90,8 @@ Open **Settings → Status & Proofs** (`⌘,`) or run `cloak verify` / `cloak cr
   - **`6` Z3 SMT Checks:** Verifying guest microVM firewall, containment, and policy non-bypass properties.
 - **Bundled `cloak` CLI (`--json` on every subcommand):**
   - macOS path: `/Applications/Cloak.app/Contents/MacOS/cloak` (`sudo ln -sf /Applications/Cloak.app/Contents/MacOS/cloak /usr/local/bin/cloak`). Linux packages install `/usr/bin/cloak`; Windows ships `cloak.exe`.
-  - Commands: `cloak status`, `cloak start`, `cloak pause`, `cloak resume`, `cloak stop`, `cloak verify`, `cloak doctor`, `cloak crypto-status`, `cloak verify-release --checksums <file> --signature <sig>`, `cloak siwa …` (native SIWA identity, pairing & grant-controlled typed signing), `cloak taskmarket …`, and `cloak mcp-bridge`.
-- **Verify [Release {{cloak_tag}}]({{cloak_release_url}}).** Compare the disk image and installed binary with [SHA256SUMS.txt]({{cloak_sums_url}}). The Mac app and disk image are signed with Apple Developer ID (team `367G3Z7G3J`) and notarized. Sparkle verifies the update signature. The optional ML-DSA-65 signature on the checksum files is inactive.
+  - Commands: `cloak status`, `cloak start`, `cloak pause`, `cloak resume`, `cloak stop`, `cloak verify`, `cloak doctor`, `cloak crypto-status`, `cloak verify-release --checksums <file> --signature <sig>`, `cloak models check <file.gguf>` (advisory GGUF verification on Windows & Linux `0.11.0-beta.1`), `cloak siwa …` (native SIWA identity, pairing & grant-controlled typed signing), `cloak taskmarket …`, and `cloak mcp-bridge`.
+- **Verify [Release {{cloak_tag}}]({{cloak_release_url}}).** Compare the Mac Stable disk image and installed binary with [SHA256SUMS.txt]({{cloak_sums_url}}) (or verify [Mac 0.11.0 Beta (985)](https://github.com/regents-ai/cloak/releases/tag/0.11.0-985) on the separate Beta feed `app/beta-appcast.xml`, [Windows 0.11.0-beta.1](https://github.com/regents-ai/cloak/releases/tag/windows-0.11.0-beta.1), or [Linux 0.11.0-beta.1](https://github.com/regents-ai/cloak/releases/tag/linux-0.11.0-beta.1)). The Mac app and disk image are signed with Apple Developer ID (team `367G3Z7G3J`) and notarized. Sparkle verifies the update signature. The optional ML-DSA-65 signature on the checksum files is inactive.
 
 ## Hardware & Memory Tiers
 
@@ -128,6 +128,6 @@ Separate proprietary local documents (**Local Access**, offline only), untrusted
 - **Release & artifact anchors:** `{{cloak_version}}`, `{{cloak_tag}}`, `{{cloak_dmg_filename}}`, `{{cloak_sums_url}}`, docs target `{{cloak_docs_release}}`. Zero floating "latest" release URLs.
 - **Formal totals (`formal/models` + `formal/lean`):** **`43` TLA+ models (`199` TLC configs)**, **Lean 4 `CloakPPv2` (`13` theorems, `0` `sorryAx`)**, **`6` Z3 SMT checks**.
 - **Required error/status codes:** `400 secret_blocked` (`0 bytes sent`), `403 security_profile_blocked`, `413 request_too_large` (`8 MiB`), `503 neural_pii_unavailable`, `503 spend_ledger_corrupted`, response header `X-Cloak-Privacy-Mode: degraded-regex-only`.
-- **4-state honesty posture:** Active core across macOS, Windows, and Linux in `0.10.6`; third-party external audit not yet completed; `Chutes` macOS/Linux only; `Darkbloom` macOS 27+ only; `Antseed` `coming_soon`; `RAILGUN` swaps/AI-execution quote-preview gated; `Zcash` testnet beta (`mainnet` gated); `USB HID` Gate 2 pending; `Kohaku`/`PQ-Frames`/`LeanPCS` dev-gated (`-DCLOAK_SHIELDED_WALLET_DEV`, `0` prod symbols).
+- **4-state honesty posture:** Mac Stable `0.10.10 (919)` (Homebrew `0.10.8 (774)`), Mac Beta `0.11.0 (985)` on separate Beta feed, and Windows/Linux `0.11.0-beta.1`; third-party external audit not yet completed; Linux confined P2P model sharing requires Landlock ABI 4+ (Linux 6.7+) while Windows P2P remains off; `Chutes` macOS/Linux only; `Darkbloom` macOS 27+ only; `Antseed` Use/Colony/Serve Mac-only (read-only Antscan Network browsing on Windows/Linux `0.11.0-beta.1`); `RAILGUN` swaps/AI-execution quote-preview gated; `Zcash` testnet beta (`mainnet` gated); `USB HID` Gate 2 pending; `Kohaku`/`PQ-Frames`/`LeanPCS` dev-gated (`-DCLOAK_SHIELDED_WALLET_DEV`, `0` prod symbols).
 
 </details>

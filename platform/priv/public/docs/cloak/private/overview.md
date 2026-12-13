@@ -1,4 +1,4 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 The **Private** workspace (`⌘⌥5` on macOS, `Ctrl+Alt+5` on Windows/Linux) is Regents Cloak's multi-protocol private money hub. It unites **Privacy Pools v2** (compliant ZK privacy), **RAILGUN** (`0zk` shielded notes), **ERC-5564** stealth addresses, offline **EVM & Zcash (`ZEC`)** custody, **USB Hardware Wallets** (Ledger & Trezor), **Anti-Footgun Guardrails**, and 1-click **Cloud AI & Work Bridges** inside one isolated desktop Rust engine (`wallet/engine`).
 
@@ -44,7 +44,7 @@ Zero-knowledge pools do not protect privacy if users make basic behavioral mista
 4. Deposit a clean rounded denomination (or bridge idle **Taskmarket / Darkbloom** Base `USDC` via the 2-step **gasless Tor Work → Private** flow: **Step 1 of 2: Public transfer** to staging → **Step 2 of 2: Shield into pool**, required for privacy—never stop after Step 1 assuming funds are already shielded).
 5. Respect Cloak's cooldown & crowd-size audit cues, then withdraw to a **fresh isolated ephemeral wallet** earmarked strictly for **Venice**, **Surplus**, **OpenGradient**, **Taskmarket Requester**, or **zkAPI**—never back to your original funding address.
 
-> **Windows & Linux Note:** Cloak **0.10.6** compiles the exact same Rust `wallet/engine`, `privacy_guardrails.rs`, Privacy Pools v2 worker, and `SM-1`–`SM-7` state-machine protections into the Tauri desktop app on **Windows 10/11** (`DPAPI` key storage) and **Linux** (`oo7` / Secret Service key storage). Only macOS-specific HID entitlement flows differ slightly around physical hardware dongle prompts.
+> **Windows & Linux Note (`0.11.0-beta.1`):** Cloak compiles the exact same Rust `wallet/engine`, `privacy_guardrails.rs`, Privacy Pools v2 worker (now exposing Tor ENS `.eth` recipient resolution on Windows and Linux), and `SM-1`–`SM-7` state-machine protections into the Tauri desktop app on **Windows 11** (`DPAPI` key storage) and **Linux** (`oo7` / Secret Service key storage). Across macOS `0.11.0 Beta (985)` and Windows/Linux `0.11.0-beta.1`, 40-integration hardening fixes settlement, sweep, rounding, mainnet-preview, and quote-expiry guards across Privacy Pools v2, RAILGUN, Kohaku, Zcash (routing Zcash backup links directly to the Zcash rail), Chainlink, Ledger, Trezor, Circle Arc, Relay, CoW, and Across; Private Funds remains Beta/dev-gated where listed above.
 
 ## Use Cases
 

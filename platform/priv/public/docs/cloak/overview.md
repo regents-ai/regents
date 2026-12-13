@@ -1,4 +1,4 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 Regents Cloak is a free, open-source desktop app inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793). Run AI locally, connect coding tools through Cloak Incognito and choose when to use a cloud provider.
 
@@ -16,9 +16,14 @@ Every screen in Cloak maps cleanly to the left navigation rail inside the main w
 | **4. Security Settings & Tor Engine** | Left-rail Security Pill + **Settings → General**, **Advanced**, **Status & Proofs** | Enforces three live master Security Profiles (`Local only`, `Anon only`, `All modes`), firewall presets, bundled `tor 0.4.9.16`, live Cover Traffic, and NIC-less Sealed Linux MicroVMs. | Governs every subsystem at once inside `Supervisor` and `cloak-door`: turning on `Local only` instantly blocks cloud chats, cloud tool calls, remote MCP, wallets, and idle network serving. |
 | **5. Work** | **Work** | Browse [Taskmarket](/docs/cloak/work/taskmarket) jobs or review [Darkbloom](/docs/cloak/work/darkbloom) requirements. | Availability depends on the operating system and connection settings. |
 
-## Mac {{cloak_docs_release}} Stable (919)
+## Mac 0.11.0 Beta (985) & Desktop 0.11.0-beta.1
 
-On 0.10.8, choose **Check for Updates** in the Cloak menu. For a new installation, [download Cloak for Mac](/cloak/download/mac). The [installation guide](/docs/cloak/install) explains how to verify build 919 and choose Beta for future previews. See how [local model settings](/docs/cloak/local/models) carry over on a verified reimport and how [Taskmarket](/docs/cloak/work/taskmarket) handles an incomplete task ID.
+- **[Mac 0.11.0 Beta (985)](https://github.com/regents-ai/cloak/releases/tag/0.11.0-985)** ships on the separate Beta feed (`app/beta-appcast.xml`, `107 MB` signed & Apple-notarized DMG, `15 MB` binary delta from `919`, and 5 notarized runtime packs). It adds isolated [Taskmarket](/docs/cloak/work/taskmarket) Local Chat drafts (leaving out automatic project notes, memory, skills, and folder search), workspace ID/network/instruction preflight checks, clipboard/launch truthfulness, rollback result preservation, and 40-integration hardening across Cloud AI, Work, Private Funds, and download cards.
+- **[Windows (`windows-0.11.0-beta.1`)](https://github.com/regents-ai/cloak/releases/tag/windows-0.11.0-beta.1) and [Linux (`linux-0.11.0-beta.1`)](https://github.com/regents-ai/cloak/releases/tag/linux-0.11.0-beta.1)** bring Windows and Linux up to `0.11.0` parity: Taskmarket Earn (`All`, bounties, Highlighted Tasks, full link search, isolated drafts, Prepare Claim), Arkhai SCM quote comparisons, read-only Antscan Network offer browsing, Phala BYO key gateway proof & signed receipt verification, **confined Linux P2P model sharing** via Landlock ABI 4+ (Linux 6.7+; **Windows P2P stays off**), advisory `cloak models check <file.gguf>`, Cloak Incognito naming & Hermes aliases, signed Windows updates (`windows/beta-update.json`), and 40-integration hardening.
+
+## Mac 0.10.10 Stable (919)
+
+Mac Stable and GitHub Latest remain **0.10.10 (919)** (and Homebrew stays at **0.10.8 (774)**). On 0.10.8, choose **Check for Updates** in the Cloak menu. For a new installation, [download Cloak for Mac](/cloak/download/mac). The [installation guide](/docs/cloak/install) explains how to verify build 919 and opt into **Beta** (`0.11.0-985`) under **Settings → General → Update Channel**. See how [local model settings](/docs/cloak/local/models) carry over on a verified reimport and how [Taskmarket](/docs/cloak/work/taskmarket) handles an incomplete task ID.
 
 ## Mac 0.10.9 Beta (878)
 
@@ -43,7 +48,7 @@ Cloak shares one Rust core (`cloak-core`, `cloak-door`, `wallet/engine`) across 
 | **Local LLM runtime** | `vmlx-swift` MLX, `llama.cpp` Metal, `nanoattention` | `llama.cpp` (CUDA/Vulkan/CPU) | `llama.cpp` (CUDA/ROCm/Vulkan/CPU) | MLX (iOS 8 GB+) / LiteRT-LM (Android) |
 | **Local AI (`Chat`, `Files`, `Projects`, `Memory`)** | Full | Full | Full | Paired chat & mobile RAG/models |
 | **Voice Notes & Dictation** | Apple `SpeechAnalyzer` + Supertonic 3 CoreML | Windows Speech + Supertonic 3 ONNX | Supertonic 3 ONNX TTS (STT on macOS/Win) | System voice / paired |
-| **Private Cloud AI (Providers)** | 13 providers, plus [direct Phala in the Mac preview](/docs/cloak/cloud) | 12 providers (`Chutes` disabled) | All 13 providers | Venice & Boundless + Desktop relay |
+| **Private Cloud AI (Providers)** | 13 providers, plus [direct Phala](/docs/cloak/cloud) | 12 providers (`Chutes` disabled) + direct Phala | All 13 providers + direct Phala | Venice & Boundless + Desktop relay |
 | **Cloak Incognito (`127.0.0.1:8742`)** | Full (`14+` tools, Hermes, Yukon, MCP) | Full (Tauri + `cloak-door`) | Full (`bwrap` + Landlock) | Connects to desktop over E2EE tunnel |
 | **Sealed Sandbox VM / Isolation** | `Virtualization.framework` NIC-less VM | Hyper-V `amd64` VM | `bwrap` + Landlock + KVM/Firecracker track | OS app sandbox |
 | **Private Funds (PPv2 / RAILGUN / ZEC)** | Experimental features, ZEC testnet only | Same shared `wallet/engine` Rust core | Same shared `wallet/engine` Rust core | Face ID / biometric co-signing |
@@ -64,7 +69,7 @@ For coding tools, follow the [Cloak Incognito setup guide](/docs/cloak/apps). Ch
 
 ## Preview the next Work tools
 
-These instructions cover Mac builds 878 and 919. Windows and Linux support is in development. Check your [desktop build](/changelog/cloak) first. On Mac, public lookups require **All modes** with **Strict Offline Session** off. Review any draft in Chat before sending it.
+These instructions cover Mac builds 878, 919, and 985 (`0.11.0 Beta`), plus Windows and Linux `0.11.0-beta.1` for Arkhai SCM and read-only Antscan Network offer browsing (POIDH, IMD, and full Antseed Use/Colony/Serve remain Mac-only). Check your [desktop build](/changelog/cloak) first. On Mac, public lookups require **All modes** with **Strict Offline Session** off. Review any draft in Chat before sending it.
 
 ### Compare GPU quotes in Arkhai SCM
 
@@ -105,7 +110,7 @@ To compare inference prices, follow the [Antseed walkthrough](/docs/cloak/work/a
   1. `localOnly` (UI: `Local only`): Allows local models, loopback servers (`127.0.0.1`), Local Access, Voice Notes, Offline Packs, Cloak Incognito `Local ($0)`. Hard-blocks all cloud chat, cloud Cloak Incognito (`403 security_profile_blocked`), Tor/VM launch, wallets, remote MCP, and Darkbloom `Network + Local`.
   2. `anonCloud` (UI: `Anon only`): Allows Local AI + `zkAPI` Anon Inference (and Privacy-gated Wallets view) with **Tor**, **Live Cover Traffic**, and **Local Prompt Rewriter** locked **ON**; blocks account-linked providers (`NEAR`, `Venice`, `Boundless`, `Surplus`, `Orbio`, `OpenGradient`, `Chutes`, `Prime`, `OpenRouter`, `Engy`, `DeepInfra`, `AkashML`) and network serving.
   3. `privateCloud` (UI: `All modes`): Enables available cloud providers, Smart Failover, wallets/bridges, Private Funds, Taskmarket, Darkbloom, and explicit Update checks.
-- **Release status** — Check [platform downloads](/cloak/download) before relying on a feature. Mac 0.10.8 includes a placeholder for Antseed. The [Antseed walkthrough](/docs/cloak/work/antseed) covers Mac builds 878 and 919.
+- **Release status** — Check [platform downloads](/cloak/download) before relying on a feature. Mac Stable is `0.10.10 (919)`, Mac Beta is `0.11.0 (985)` on the separate Beta feed, Homebrew is `0.10.8 (774)`, and Windows/Linux are `0.11.0-beta.1`. Windows P2P model sharing remains off; Linux P2P requires Landlock ABI 4+ (Linux 6.7+). Mac 0.10.8 includes a placeholder for Antseed; the [Antseed walkthrough](/docs/cloak/work/antseed) covers Mac builds 878, 919, and 985 plus read-only Antscan Network browsing on Windows/Linux `0.11.0-beta.1`.
 - **Limits** — Private Funds remains experimental and has no independent external audit. Zcash is testnet only. Installing a runtime pack does not establish approval to use live funds.
 
 </details>

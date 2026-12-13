@@ -3161,6 +3161,24 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "desktop-0-11-0-beta",
+          "date": "2026-12-13",
+          "version": "Mac 0.11.0 Beta (985) · Win & Linux 0.11.0-beta.1",
+          "title": "Taskmarket isolated drafts & preflight, confined Linux P2P model sharing, Cloak Incognito parity, and 40-integration hardening",
+          "summary": "Published signed, Apple-notarized Mac 0.11.0 Beta (0.11.0-985, commit 09cc6b75, 107 MB DMG, SHA-256 c4b54f2b39595d4b234f05a46a358216040076c22ffccb909abfa477f3a876fd, 15 MB binary delta from build 919, and 5 notarized runtime packs) on the separate Beta feed (app/beta-appcast.xml) alongside Windows 11 x64 (windows-0.11.0-beta.1, signed windows/beta-update.json) and Linux x64/ARM64 (linux-0.11.0-beta.1). Mac Stable remains 0.10.10 (919) and Homebrew stays at 0.10.8 (774).",
+          "improvements": [
+            "Taskmarket isolation & preflight (Mac 0.11.0 Beta 985, Windows & Linux 0.11.0-beta.1): Inspect Brief opens Taskmarket tasks into an isolated unsent Local Chat draft that leaves out automatic project notes, memory, skills, and folder search while preserving earlier drafts and attachments in their own conversation. Before creating a workspace, Cloak checks that the brief matches the task ID and active network and includes instructions.",
+            "Confined Linux P2P model sharing (linux-0.11.0-beta.1): HTTPS remains the default; opt-in Linux peer-to-peer transfers use the read-only stdio sharing helper confined with Landlock ABI 4+ (Linux 6.7+) and 24-hour / 10 GiB upload limits. Windows peer-to-peer transfers remain off. Windows and Linux also gain advisory CLI verification (`cloak models check <file.gguf>`), OpenFace signer verification updates, and non-blocking transfer status checks.",
+            "Windows & Linux desktop parity (0.11.0-beta.1): Brings Taskmarket Earn (All/bounties, Highlighted Tasks, full link search, Prepare Claim), Arkhai SCM quote comparisons, read-only Antscan Network offer browsing, Phala BYO key gateway proof & signed receipt verification, Cloak Incognito naming and Hermes provider aliases (`cloak`, `regents-cloak`, `cloak-incognito`), and signed Windows beta auto-updates (`windows/beta-update.json`).",
+            "40-integration hardening across macOS, Windows, and Linux: Cloud provider taxonomy gates now honor Chutes E2EE and required Tor status, OpenAI-compatible connection tests report live catalog counts, Work-to-Chat handoffs (POIDH, IMD, Arkhai, Taskmarket) use isolated drafts with inline Settings/Chat recovery, Private Funds fixes settlement, sweep, rounding, mainnet-preview, and quote-expiry guards across Privacy Pools v2, RAILGUN, Kohaku, Zcash, Chainlink, Ledger, Trezor, Circle Arc, Relay, CoW, and Across, Privacy Pools v2 exposes Tor ENS .eth resolution on Windows and Linux, and download/setup cards show full clickable source URLs through completion."
+          ],
+          "fixes": [
+            "Taskmarket tools and recovery: Copy Task JSON reports whether the clipboard changed, Windows separates native Windows vs WSL2 tool launches, requesting an app open no longer implies work started, and rollbacks or dismissed alerts keep their own result if refreshing the task list fails.",
+            "Chat, drafts, and local models (Windows & Linux 0.11.0-beta.1): Unsent drafts stay with their conversations when leaving Chat, leaving Chat no longer re-enables Local notes, switching models or local servers drops earlier photos from the next request, Ask Again offers built-in model retry after local server failures, and RTL keyboard navigation and mixed-language reading order are fixed.",
+            "Connected Apps, Secrets & SSH Broker, and Feedback (Windows & Linux 0.11.0-beta.1): Windows separates WSL2 tools and resets filters cleanly, connection checks clear when Cloak Incognito stops or pauses, old SSH tunnels cannot overwrite newer attempt status, SSH startup is distinguished from a verified connection, and Feedback keeps edits made while sending."
+          ]
+        },
+        {
           "id": "mac-0-10-10",
           "date": "2026-12-12",
           "version": "Mac 0.10.10 Stable (919)",

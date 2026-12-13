@@ -1,4 +1,4 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 Settings (`⌘,` on macOS, `Ctrl+,` on Windows/Linux) uses a clean **Rex-style unified settings window** with **Search Settings**, back/forward navigation (`⌘[` / `⌘]`), and **ten focused General panes** plus quick jump links to Local Models, Cloud AI, Private Funds, and Connected Apps. You can customize everything from your App Icon style, Liquid Glass translucency, custom color themes, Tor controls, and global keyboard shortcuts to cryptographic hardware proofs, Cover Traffic, KV cache shredding, 1-click stale runtime-pack updates, wallet backup boundary health, and redacted bug reports.
 
@@ -10,8 +10,8 @@ Open **Settings** (`⌘,` / `Ctrl+,`) to inspect every pane:
 
 ### 1. General
 Your primary workspace preferences and master guardrails:
-- **Updates** shows the installed build and lets you check for updates. Mac checks pause in **Local only** and **Anon only**. Windows uses its own updater. On Linux, download the package for your system from [Cloak releases](https://github.com/regents-ai/cloak/releases).
-- **Mac update channel** — On 0.10.8 (774), choose **Check for Updates** in the Cloak menu and restart after installation. On 0.10.9 Beta (878), choose **Check Now**. Once you see **0.10.10 (919)**, choose **Update Channel → Stable** for public releases or **Beta** for future previews. If you already have 919, switching channels keeps that build. Keep Cloak open until the new check finishes, especially if an update is queued for quit. See [Mac installation and verification](/docs/cloak/install).
+- **Updates** shows the installed build and lets you check for updates. Mac checks pause in **Local only** and **Anon only**. Windows (`0.11.0-beta.1`) reflects the saved automatic check preference via `windows/beta-update.json` and explains installation failures. Linux updates remain manual—Settings and tray menus point to instructions for your package on [Cloak releases](https://github.com/regents-ai/cloak/releases).
+- **Mac update channel** — Mac Stable is **0.10.10 (919)** (Homebrew installs `0.10.8 (774)`; choose **Check for Updates** in the Cloak menu to reach `919`). Once on `919`, keep **Update Channel → Stable** for public releases or switch to **Beta** in **All modes** to receive **Mac 0.11.0 Beta (985)** via the separate Beta feed (`app/beta-appcast.xml`, `15 MB` binary delta from `919`). Switching channels keeps your installed version until the next check finishes. Keep Cloak open until the new check finishes, especially if an update is queued for quit. See [Mac installation and verification](/docs/cloak/install).
 - **Wallet Backup Boundaries (Zero Keychain Prompts):** Inspects the readiness of all 3 isolated backup domains at a glance — **Operating EVM Wallets** (`.cloakvault`), **Private Funds · EVM** (12-word phrase), and **Private Funds · Zcash** (24-word `.cloakzcash`) — using in-memory state with zero Keychain prompts.
 - **Tor Controls & Menu-Bar Onion Toggle:** Configure bundled Tor directly in **Settings → General** or toggle Tor instantly from the round onion button in the menu bar popover.
 - **App Icon (`macOS`):** Switch dynamically between **Dynamic**, **Classic**, **Stealth**, and **Obsidian** app icons right inside General.
@@ -73,10 +73,10 @@ Engineered for power users, contributors, and coding-agent debugging:
 
 ### 10. Feedback
 Submit clean, safe bug reports without leaking secrets:
-- **Feedback.** Review the redacted diagnostic report and any screenshots before sending. In the Mac preview, draft attachments can total 25 MB. **Send** allows four images including the screen image, up to 4 MB each and 10 MB total. It sends up to 8,000 characters. Cloak keeps longer drafts and edits you make while sending.
+- **Feedback.** Review the redacted diagnostic report and any screenshots before sending. Draft attachments can total 25 MB (on Windows & Linux `0.11.0-beta.1`, the attachment limit includes the screen image). **Send** allows four images including the screen image, up to 4 MB each and 10 MB total, and sends up to 8,000 characters while keeping the full draft and any edits you make during Send.
 - **Patchbay Agent Prompt (`agentPrompt`) Copy:** 1-click copy of structured issue prompts formatted for [Patchbay](https://regents.sh/patchbay/cloak) or coding-agent triage, plus direct links to `build@regents.sh`, `@regents_sh`, and `github.com/regents-ai/cloak`.
 
-> **Windows and Linux** use the shared desktop Settings layout. Windows supports update checks. On Linux, follow the instructions for your installed package.
+> **Windows and Linux (`0.11.0-beta.1`)** use the shared desktop Settings layout. Windows reflects your saved automatic check preference via `windows/beta-update.json` and explains installation failures. On Linux, updates remain manual and Settings + tray menus point to instructions for your installed package.
 
 ## Use Cases
 

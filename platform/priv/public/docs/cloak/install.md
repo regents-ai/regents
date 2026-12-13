@@ -1,18 +1,18 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 Regents Cloak ships native installers for **macOS** (Apple silicon), **Windows** (`x64`), and **Linux** (`x64` and `ARM64`), plus **iOS** and **Android** mobile companions. Choose your platform on the [download page](/cloak/download). Before opening a file, check its exact name and SHA-256 against the matching [release on GitHub](https://github.com/regents-ai/cloak/releases).
 
 ## Install on macOS (Apple silicon, macOS 26+)
 
-**Mac 0.10.10 Stable (build 919)** is the same signed and notarized app as Beta build 919.
+**Mac 0.10.10 Stable (build 919)** is the current public Stable release (the same signed and notarized app as Beta build 919). **Mac 0.11.0 Beta (build 985)** is also live on the separate Beta feed (`app/beta-appcast.xml`).
 
 - **On 0.10.8 (774)**, open the Cloak menu and choose **Check for Updates** or **Update Available**. Either channel can receive 919. Choose **Install Update** and relaunch Cloak.
 - **On 0.10.9 Beta (878)**, open **Settings → General** and choose **Check Now**. Both channels offer build 919.
-- **Already on 919?** Keep your installation. No download is needed.
+- **Already on 919?** Keep **Stable** for public releases (no download needed), or switch **Update Channel** to **Beta** in **All modes** to receive **Mac 0.11.0 Beta (985)** via a `15 MB` binary delta (`Cloak985-919.delta`).
 
-**No update showing?** Cloak checks for updates in **All modes**. If you use **Local only** or **Anon only**, or previously chose **Skip This Version** for 919, install the signed disk image below.
+**No update showing?** Cloak checks for updates in **All modes**. If you use **Local only** or **Anon only**, or previously chose **Skip This Version**, install the signed disk image below.
 
-After restarting, open **Settings → General** and confirm **0.10.10 (919)**. In **All modes**, choose **Stable** for public releases or **Beta** for future previews under **Update Channel**. Switching channels keeps your installed version.
+After restarting, open **Settings → General** and confirm **0.10.10 (919)** (Stable) or **0.11.0 (985)** (Beta). In **All modes**, choose **Stable** for public releases or **Beta** for previews under **Update Channel**. Switching channels keeps your installed version.
 
 ### Homebrew
 
@@ -52,6 +52,17 @@ spctl --assess --type execute -vv "/Applications/Cloak.app"
 
 **Mac runtime pack updates.** When a pack needs updating, open **Settings → General → Runtime Pack Updates**. Choose **Cancel** during download or verification to keep the previous installation. If a replacement fails, Cloak tries to restore the previous files. Keep any backup folder named in the error. Check your connection and available storage, then choose **Retry**. You can also open **Settings → Status & Proofs → Runtimes** to see the pack size and retry a failed download. Pack downloads are unavailable in **Local only**.
 
+### Mac 0.11.0 Beta (985) — separate Beta feed
+
+To preview [Mac 0.11.0 Beta (985)](https://github.com/regents-ai/cloak/releases/tag/0.11.0-985) without waiting for Stable promotion, either switch **Settings → General → Update Channel** to **Beta** in **All modes** (receives the `15 MB` `Cloak985-919.delta` from build 919 via [beta-appcast.xml](https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml)) or verify and install the signed `107 MB` disk image manually:
+
+- **DMG:** `Regents-Cloak-0.11.0-985.dmg` (`111,852,505` bytes / `107 MB`), SHA-256 `c4b54f2b39595d4b234f05a46a358216040076c22ffccb909abfa477f3a876fd`
+- **App binary SHA-256:** `8498acb403b0ff99959e333be92a17aade0342986f6a7c85b6f4333c7cae524c`
+- **Apple Code Signature CDHash:** `6c9627e8f1505f0d03fe8aadc514db77e6f01db8` (`Team ID 367G3Z7G3J`)
+- **Five notarized runtime packs:** `Cloak-Runtime-linux-vm-c7a64c51.tar.gz`, `Cloak-Runtime-vmlx-89a2fe8b.tar.gz`, `Cloak-Runtime-anon-funds-ppv2-8e63c1df.tar.gz`, `Cloak-Runtime-anon-funds-zcash-3938d1ab.tar.gz`, `Cloak-Runtime-orbio-incognito-edf47695.tar.gz`
+
+Mac Stable and GitHub Latest remain **0.10.10 (919)** and Homebrew remains **0.10.8 (774)**.
+
 ### Developing Side-by-Side (`Cloak Dev A`–`Z`)
 
 If you build Cloak from source alongside your daily `Cloak.app`, never install an unlabeled `Cloak Dev.app` build. Use single-letter parallel builds:
@@ -64,20 +75,25 @@ Copy the signed bundle to `/Applications/Cloak Dev A.app` and remove the build-t
 
 ## Install on Windows (Windows 11 x64)
 
-For [Windows 0.10.7 Beta 1](https://github.com/regents-ai/cloak/releases/tag/windows-0.10.7-beta.1), download **Setup** or **MSI** for Windows 11 x64. These installers lack a Windows code signature, so SmartScreen may prompt you. The matching `.sig` files are for the in-app updater.
+For [Windows 0.11.0-beta.1](https://github.com/regents-ai/cloak/releases/tag/windows-0.11.0-beta.1), download **Setup** (`235 MB`) or **MSI** (`293 MB`) for Windows 11 x64. These installers lack a Windows Authenticode code signature, so SmartScreen may prompt you. The matching `.sig` files sign in-app updates via [windows/beta-update.json](https://raw.githubusercontent.com/regents-ai/cloak/main/windows/beta-update.json).
 
-In PowerShell, run the line for your installer if you saved it in Downloads.
+In PowerShell, run the line for your installer if you saved it in Downloads:
 
 ```powershell
-Get-FileHash "$HOME\Downloads\Regents.Cloak_0.10.7_x64-setup.exe" -Algorithm SHA256
-Get-FileHash "$HOME\Downloads\Regents.Cloak_0.10.7_x64_en-US.msi" -Algorithm SHA256
+Get-FileHash "$HOME\Downloads\Regents.Cloak_0.11.0_x64-setup.exe" -Algorithm SHA256
+Get-FileHash "$HOME\Downloads\Regents.Cloak_0.11.0_x64_en-US.msi" -Algorithm SHA256
 ```
 
-Compare the result with the SHA-256 next to that installer in the linked release’s checksum table. Stop if it differs. Run the matching installer, then open Cloak.
+Expected SHA-256 digests:
+
+- `Regents.Cloak_0.11.0_x64-setup.exe` (`246,454,087` bytes / `235 MB`): `cf5a61a1d796e576ff4d7270f38f977b990a037a9a2d6ed7ededd2e05ea96f8b`
+- `Regents.Cloak_0.11.0_x64_en-US.msi` (`307,130,368` bytes / `293 MB`): `9c3ad7ff8f6964b0af110707da68ce54b5efa2c0961a96af47faf464c495663c`
+
+Compare the result with the SHA-256 above and in the linked release’s checksum table. Stop if it differs. Run the matching installer, then open Cloak.
 
 ## Install on Linux (`x64` & `ARM64`)
 
-Linux updates are manual. For [Linux 0.10.7 Beta 1](https://github.com/regents-ai/cloak/releases/tag/linux-0.10.7-beta.1), run `uname -m` to identify your processor. Choose **x64** for `x86_64` or **ARM64** for `aarch64`. Download one [Linux package](/cloak/download#platform-linux) and the matching [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/linux-0.10.7-beta.1/SHA256SUMS.txt) into an empty folder.
+Linux updates are manual. For [Linux 0.11.0-beta.1](https://github.com/regents-ai/cloak/releases/tag/linux-0.11.0-beta.1), run `uname -m` to identify your processor. Choose **x64** for `x86_64` or **ARM64** for `aarch64`. Download one [Linux package](/cloak/download#platform-linux) and the matching [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/linux-0.11.0-beta.1/SHA256SUMS.txt) into an empty folder.
 
 From that folder, verify the download. Continue only if the exact file you downloaded reports `OK`.
 
@@ -85,21 +101,21 @@ From that folder, verify the download. Continue only if the exact file you downl
 sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
 
-Quit Cloak before upgrading. Use the command for your distribution and processor, then reopen Cloak.
+Quit Cloak before upgrading. Use the command for your distribution and processor, then reopen Cloak:
 
-- **Debian 13 or Ubuntu 24.04+ on x64** — `sudo apt install ./Regents.Cloak_0.10.7_amd64.deb`
-- **Debian 13 or Ubuntu 24.04+ on ARM64** — `sudo apt install ./Regents.Cloak_0.10.7_arm64.deb`
-- **Fedora on x64** — `sudo dnf install ./Regents.Cloak-0.10.7-1.x86_64.rpm`
-- **Fedora on ARM64** — `sudo dnf install ./Regents.Cloak-0.10.7-1.aarch64.rpm`
+- **Debian 13 or Ubuntu 24.04+ on x64 (`108 MB`)** — `sudo apt install ./Regents.Cloak_0.11.0_amd64.deb` (SHA-256 `a9eeb47a230d848c96c1b542800654c948b18af5a417d2e12d7f9d37477f0894`)
+- **Debian 13 or Ubuntu 24.04+ on ARM64 (`100 MB`)** — `sudo apt install ./Regents.Cloak_0.11.0_arm64.deb` (SHA-256 `2962d76ff8affabc22a76334002a155a87c6efba3d6f8e3ef3c27c2812b6312f`)
+- **Fedora on x64 (`108 MB`)** — `sudo dnf install ./Regents.Cloak-0.11.0-1.x86_64.rpm` (SHA-256 `8ca6abf479dff3072c810d251e4170e8c7eeb8cbd1bc59cc628dc8a0b1ee1d45`)
+- **Fedora on ARM64 (`100 MB`)** — `sudo dnf install ./Regents.Cloak-0.11.0-1.aarch64.rpm` (SHA-256 `74e639bc54b35825000bdc5502e307cb134870daae83538100172a722d622d7d`)
 
-The **portable AppImage** runs on x64 only, including Arch Linux. If you're upgrading, replace the previous AppImage with the verified file. Run these commands in the folder where you keep it.
+The **portable AppImage (`160 MB`, SHA-256 `eeb8ead40ff7801d711dc31c3427f5e6064ff37b1e5c96be5bc9afd61c22d410`)** runs on x64 only, including Arch Linux. If you're upgrading, replace the previous AppImage with the verified file. Run these commands in the folder where you keep it:
 
 ```bash
-chmod +x Regents.Cloak_0.10.7_amd64.AppImage
-./Regents.Cloak_0.10.7_amd64.AppImage
+chmod +x Regents.Cloak_0.11.0_amd64.AppImage
+./Regents.Cloak_0.11.0_amd64.AppImage
 ```
 
-Linux workers use Landlock and bubblewrap for isolation. Cloak uses Freedesktop Secret Service with GNOME Keyring or KWallet for secrets.
+Linux workers use Landlock and bubblewrap for isolation; opt-in confined P2P model sharing requires the sharing helper and **Landlock ABI 4+** (Linux 6.7+). Cloak uses Freedesktop Secret Service with GNOME Keyring or KWallet for secrets.
 
 On Ubuntu 24.04+ where `kernel.apparmor_restrict_unprivileged_userns=1` is active, install `bubblewrap` from your distro repositories so AppArmor user-namespace profiles permit unprivileged sandboxed workers cleanly; Cloak probes both Landlock ABI and a live `bwrap` check at runtime and surfaces exact capabilities in **Settings → Status & Proofs**.
 

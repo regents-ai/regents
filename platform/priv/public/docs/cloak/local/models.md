@@ -1,14 +1,14 @@
-> **Updated for Mac {{cloak_docs_release}} Stable**
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
 Open **Local → Models** to choose a model for **Local Chat**. If you already run a model in Ollama or LM Studio, look under **Local Servers** first. You may be able to use it without downloading another copy.
 
-**Switching local servers with photos.** Mac builds 878 and 919, Windows 0.10.7-beta.1 and Linux 0.10.7-beta.1 can infer image support from a model’s name. When you send a message, Cloak can include photos from earlier turns in the request to the selected local server. If you want to leave earlier photos behind, start a new chat before sending. Confirm image support in the server before attaching new photos.
+**Switching local servers with photos.** Cloak can infer image support from a model’s name—confirm support in the server before attaching photos. On **Windows and Linux `0.11.0-beta.1`**, changing the model or server address leaves earlier photos out of the next request while earlier text can still follow. On **Mac builds 878 and 919** (and older Windows/Linux `0.10.7-beta.1`), a new request after switching servers can still include earlier photos—start a new chat before switching if you want to leave earlier text and photos behind.
 
 See [Photos in Local Chat](/docs/cloak/chat) for server changes and retries.
 
 ## Download a model and open Local Chat
 
-These steps cover **Mac 0.10.8 build 774** and **Windows and Linux 0.10.7-beta.1**. Mac builds 878 and 919 change some controls. Check the version on each device.
+These steps cover **Mac 0.10.8 (774)** and **Windows and Linux** (`0.11.0-beta.1` and earlier). Mac builds 878, 919 (`0.10.10 Stable`), and 985 (`0.11.0 Beta`) add explicit **Verify**, **Resume**, and **Repair** controls below. Check the version on each device.
 
 1. Open **Local** with `⌘⌥2` on Mac or `Ctrl+Alt+2` on Windows and Linux. Select **Models**.
 2. Under **Available to Install**, compare the download size, free disk space and memory requirements. Select **Download**. On Mac you can also choose **Install** under **Recommended for This Mac**.
@@ -31,9 +31,9 @@ Check **Allowed connections** before starting. A fresh desktop setup allows clou
 
 Turn on **Strict Offline Session** to block online model lookups, weight downloads and peer transfers. Local import and offline inspection remain available. Install the engine and model before going offline. Direct downloads expose your IP address to the source.
 
-## Download and check a model in Mac 0.10.9 Beta and 0.10.10 Stable
+## Download and check a model in Mac 0.10.10 Stable / 0.11.0 Beta and Desktop 0.11.0-beta.1
 
-Windows and Linux updates follow separately. If you see **Continue** on Mac or cannot find **Verify**, check your installed version.
+Windows and Linux `0.11.0-beta.1` add catalog fallback on failed refresh, grouped publisher change checks, OpenFace signer updates, non-blocking transfer status, confined Linux P2P sharing (Landlock ABI 4+), and advisory CLI checking (`cloak models check <file.gguf>`). If you see **Continue** on Mac or cannot find **Verify**, check your installed version.
 
 ### Check or repair a built-in model
 
@@ -65,17 +65,21 @@ If a result is missing, check the search and filters. If the mirror omits requir
 
 ### Decide whether to share with peers
 
-**HTTPS works without peer sharing.** Windows and Linux 0.10.7-beta.1 use HTTPS. Peer downloads are optional on Mac.
+**HTTPS works without peer sharing.** HTTPS remains the default on every desktop. **Linux `0.11.0-beta.1`** enables opt-in confined peer-to-peer transfers when the sharing helper and **Landlock ABI 4 or later** (available from Linux 6.7) are present; the Linux helper communicates over standard input and output and opens shared files read-only. **Windows peer-to-peer transfers remain off** (Windows uses verified HTTPS).
 
-On supported builds, **P2P** requires a supported sharing helper, **Strict Offline Session** off and an approved OpenFace signature. The Mac preview requests verified listings automatically. Look for **Approved OpenFace signatures**. If you see **Valid signature · Unapproved signer**, use HTTPS. Custom mirrors use HTTPS. Linux also needs Landlock ABI 4 or later, normally available with Landlock enabled on Linux 6.7 or newer.
+On supported builds (Mac and Linux `0.11.0-beta.1`), **P2P** requires a supported sharing helper, **Strict Offline Session** off and an approved OpenFace signature. Look for **Approved OpenFace signatures** (the signed label requires a recognized OpenFace signer on the official service). If you see **Valid signature · Unapproved signer**, use HTTPS. Custom mirrors use HTTPS only. Checking model sharing progress no longer pauses a download, and one Cloak process manages transfers per data folder while other processes read status.
 
 Choose **All modes** on Mac or **Cloud allowed** on Linux. Some Linux sharing messages call this **All modes**. Read **Join Public BitTorrent Swarm?** before choosing **Download via Confined P2P**. Public peers and trackers can see your IP address.
 
-Downloading leaves seeding off. To upload from a verified bundle, Cloak needs permission to redistribute it, recorded at installation. An older installation may need to be installed again to record that permission. A download-only license does not permit seeding.
+Downloading leaves seeding off. To upload from a verified bundle, Cloak needs permission to redistribute it, recorded at installation. Reinstall older models missing that record before sharing. A download-only license does not permit seeding.
 
-Choose **Seed (1 MiB/s)** only if you want to upload. On Mac, check the full model name and bundle ID in the confirmation. **Transfers** shows how much was uploaded from a read-only copy. Confirm with **Start Seeding (1 MiB/s Cap)** on Mac or **Start Seeding** on Linux. Cloak checks periodically and asks the worker to stop when it detects 24 hours or 10 GiB uploaded, whichever comes first. Check **Transfers** to confirm it stopped.
+Choose **Seed (1 MiB/s)** only if you want to upload. On Mac, check the full model name and bundle ID in the confirmation. **Transfers** shows how much was uploaded from a read-only copy. Confirm with **Start Seeding (1 MiB/s Cap)** on Mac or **Start Seeding** on Linux. Cloak checks periodically and requests a stop when it detects **24 hours or 10 GiB uploaded**, whichever comes first. Check **Transfers** to confirm it stopped.
 
-Choose **Stop** for one transfer or **Stop All** for all transfers. Wait for confirmation. Tightening connection settings also asks affected transfers to stop. Final file checks may continue. If Cloak cannot confirm that a transfer stopped, restart Cloak before trying again. Sharing does not restart automatically.
+Choose **Stop** for one transfer or **Stop All** for all transfers. Wait for confirmation. Going offline or tightening connection settings also asks affected transfers to stop. Final file checks can take longer than the 3-second stop timeout. If Stop cannot confirm exit within three seconds, check transfer history and restart Cloak before sharing the same model again. Sharing does not restart automatically.
+
+### Check a GGUF file from the command line (Windows and Linux `0.11.0-beta.1`)
+
+Run `cloak models check <file.gguf>` on Windows or Linux to check a local GGUF against known fingerprints. Cloak reports **Verified** for a matching file fingerprint, or **Flagged** / **Unsigned** otherwise and explains any checks it skipped. This scan is advisory and does not block loading.
 
 ## Best Local Models and the hardware-matched catalog
 
@@ -141,15 +145,13 @@ On Mac, if you see a missing `repo_id` error, check `~/Library/Application Suppo
 - Select **GGUF** and choose **Import GGUF…** on a model file. Keep split files together.
 - Select **Apple Silicon MLX** and choose **Import MLX…** on the folder containing `config.json` and all the weights.
 
-**Windows and Linux 0.10.7-beta.1** also save default settings when you import a local GGUF. Wait for model checks to finish before changing pins. A late result can undo changes. Under **Pinned Configurations**, copy a harmless word to the clipboard before choosing **Recipe** for each model. A missing profile can’t be exported. Check the pasted JSON even if Cloak says it copied successfully. Stop if you can’t verify a fresh copy. Save each profile privately and keep the model files separately.
+**Earlier builds (`Windows and Linux 0.10.7-beta.1`):** Before upgrading to `0.11.0-beta.1`, older `0.10.7-beta.1` builds save default settings when importing a local GGUF and late checks can undo pin changes. Under **Pinned Configurations**, copy a harmless word to the clipboard before choosing **Recipe** for each model and verify the pasted JSON before replacing pins.
 
-**Import Recipe → Pin Side-by-Side** can replace another model’s settings if the recipes share the same `profile.profileId`. If you find a match across different models, keep the backups and avoid importing either recipe on this version. Importing a recipe clears the pin’s installation and verification status. The files stay on disk. Importing the GGUF again can reset the restored settings.
+**Import Recipe → Pin Side-by-Side** can replace another model’s settings if the recipes share the same `profile.profileId`. If you find a match across different models, keep the backups and avoid importing either recipe on older builds. Importing a recipe clears the pin’s installation and verification status. The files stay on disk. Importing the GGUF again can reset the restored settings.
 
 ### 2. Compare models before upgrading
 
-On Mac builds 878 and 919, **Quick Smoke Check** and **Extended Bench** use the first model in the discovery list. It may differ from the pin you clicked. With one model, **Run Comparison on Loopback** can send both requests to it under different pin names.
-
-On Windows and Linux 0.10.7-beta.1, **Quick Smoke Check** and **Extended Bench** use the first model on the server Cloak picks. **Compare** sends both requests to that same model, even when you choose different pins.
+On Mac builds 878 and 919 (and older Windows/Linux `0.10.7-beta.1`), **Quick Smoke Check** and **Extended Bench** use the first model in the discovery list, and **Compare** can send both requests to that same model even when you choose different pins.
 
 Try the same non-sensitive prompt directly in each model’s server, one model at a time. Confirm the model ID in the server before changing **Set Active** or relying on results in Connected Apps or Taskmarket.
 
