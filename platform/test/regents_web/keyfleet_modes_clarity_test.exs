@@ -43,6 +43,7 @@ defmodule RegentsWeb.KeyfleetModesClarityTest do
       html =
         render_component(&MarketingProductLive.render/1, %{
           product: :keyfleet,
+          journey: RegentsWeb.Keyfleet.Journey.reading(),
           book_call_url: "https://calendly.com/techtree/agent-env-intro",
           client_tag: "test",
           subscribe_status: :idle,
@@ -108,6 +109,7 @@ defmodule RegentsWeb.KeyfleetModesClarityTest do
       html =
         render_component(&MarketingProductLive.render/1, %{
           product: :keyfleet,
+          journey: RegentsWeb.Keyfleet.Journey.reading(),
           book_call_url: "https://calendly.com/techtree/agent-env-intro",
           client_tag: "test",
           subscribe_status: :idle,

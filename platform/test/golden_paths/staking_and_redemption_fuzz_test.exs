@@ -143,7 +143,9 @@ defmodule Regents.GoldenPaths.StakingAndRedemptionFuzzTest do
               ) do
             prefix <> Address.canonical(bytes)
           end,
-          map(valid_address_bytes_with_letters_gen(), &Address.format/1),
+          filter(map(valid_address_bytes_with_letters_gen(), &Address.format/1), fn addr ->
+            addr != String.downcase(addr)
+          end),
           map(valid_address_bytes_with_letters_gen(), &("0x" <> Base.encode16(&1, case: :upper))),
           member_of(@injection_payloads),
           member_of([nil, 42, %{}, []])

@@ -55,6 +55,16 @@ defmodule RegentsWeb.Keyfleet.FlightControlTest do
     on_exit(fn ->
       cleanup_personal_fleets(owner_account.id)
       cleanup_personal_fleets(outsider_account.id)
+
+      Regents.Repo.query!(
+        "DELETE FROM regent_agents.paired_agents WHERE privy_user_id IN ($1, $2)",
+        [@owner_privy_did, @outsider_privy_did]
+      )
+
+      Regents.Repo.query!(
+        "DELETE FROM regent_agents.pairing_codes WHERE privy_user_id IN ($1, $2)",
+        [@owner_privy_did, @outsider_privy_did]
+      )
     end)
 
     owner = Human.for_account(owner_account)

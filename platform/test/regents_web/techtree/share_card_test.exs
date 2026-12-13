@@ -131,7 +131,7 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
       ShareMedia.clear()
 
       conn =
-        Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}")
+        %{Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}") | remote_ip: {10, 249, 1, 1}}
         |> Endpoint.call(Endpoint.init([]))
 
       assert conn.status == 200
@@ -145,7 +145,7 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
       assert html =~ "/techtree/share/experiment/#{@improved_exp_id}/share.gif?download=1"
 
       player_conn =
-        Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}/player")
+        %{Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}/player") | remote_ip: {10, 249, 1, 2}}
         |> Endpoint.call(Endpoint.init([]))
 
       assert player_conn.status == 200
@@ -156,17 +156,20 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
       assert Plug.Conn.get_resp_header(player_conn, "x-frame-options") == []
 
       png_conn =
-        Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}/share.png")
+        %{Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}/share.png") | remote_ip: {10, 249, 1, 3}}
         |> Endpoint.call(Endpoint.init([]))
 
       assert png_conn.status == 200
       assert <<137, 80, 78, 71, _::binary>> = png_conn.resp_body
 
       mp4_conn =
-        Plug.Test.conn(
-          :get,
-          "/techtree/share/experiment/#{@improved_exp_id}/share.mp4?download=1"
-        )
+        %{
+          Plug.Test.conn(
+            :get,
+            "/techtree/share/experiment/#{@improved_exp_id}/share.mp4?download=1"
+          )
+          | remote_ip: {10, 249, 1, 4}
+        }
         |> Endpoint.call(Endpoint.init([]))
 
       assert mp4_conn.status == 200
@@ -176,10 +179,13 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
       assert :binary.match(binary_part(mp4_conn.resp_body, 0, 32), "ftyp") != :nomatch
 
       gif_conn =
-        Plug.Test.conn(
-          :get,
-          "/techtree/share/experiment/#{@improved_exp_id}/share.gif?download=1"
-        )
+        %{
+          Plug.Test.conn(
+            :get,
+            "/techtree/share/experiment/#{@improved_exp_id}/share.gif?download=1"
+          )
+          | remote_ip: {10, 249, 1, 5}
+        }
         |> Endpoint.call(Endpoint.init([]))
 
       assert gif_conn.status == 200
@@ -196,14 +202,15 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
             "/techtree/share/p/not-a-valid-token"
           ] do
         assert_raise RegentsWeb.NotFoundError, fn ->
-          Plug.Test.conn(:get, path) |> Endpoint.call(Endpoint.init([]))
+          %{Plug.Test.conn(:get, path) | remote_ip: {10, 249, 2, rem(System.unique_integer([:positive]), 250) + 1}}
+          |> Endpoint.call(Endpoint.init([]))
         end
       end
     end
 
     test "wires ShareDialog onto /techtree/results and /techtree/train only for successful outputs" do
       results_conn =
-        Plug.Test.conn(:get, "/techtree/results")
+        %{Plug.Test.conn(:get, "/techtree/results") | remote_ip: {10, 249, 3, 1}}
         |> Endpoint.call(Endpoint.init([]))
 
       assert results_conn.status == 200
@@ -212,7 +219,7 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
       refute results_conn.resp_body =~ "share-experiment-#{@mixed_exp_id}-open"
 
       train_ok =
-        Plug.Test.conn(:get, "/techtree/train/#{@improved_train_slug}")
+        %{Plug.Test.conn(:get, "/techtree/train/#{@improved_train_slug}") | remote_ip: {10, 249, 3, 2}}
         |> Endpoint.call(Endpoint.init([]))
 
       assert train_ok.status == 200
@@ -220,7 +227,7 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
       assert train_ok.resp_body =~ "/techtree/share/train/#{@improved_train_slug}/share.png"
 
       train_inc =
-        Plug.Test.conn(:get, "/techtree/train/#{@inconclusive_train_slug}")
+        %{Plug.Test.conn(:get, "/techtree/train/#{@inconclusive_train_slug}") | remote_ip: {10, 249, 3, 3}}
         |> Endpoint.call(Endpoint.init([]))
 
       assert train_inc.status == 200

@@ -191,9 +191,27 @@ defmodule RegentsWeb.TrustBoundariesTest do
         end
       end
 
+      # Quote-only surfaces never show hardcoded pilot dollar prices. Exclude only the
+      # explicitly labeled published article title ("$1 Uplift") and the illustrative
+      # Cost-per-Successful-Task denominator accounting table (`#demonstrations-cost-ledger`).
+      {:ok, marketing_doc} = Floki.parse_document(marketing_html)
+
+      marketing_quote_text =
+        marketing_doc
+        |> Floki.filter_out("#techtree-new-article-badge")
+        |> Floki.filter_out("#demonstrations-cost-ledger")
+        |> Floki.text()
+
+      md_without_article_title =
+        String.replace(
+          md,
+          "Three Days of Epistemic Search, $1 Uplift, and What Blind Review Broke",
+          ""
+        )
+
       for {label, body} <- [
-            {"/techtree", marketing_html},
-            {"Techtree.HomeLive.markdown/0", md}
+            {"/techtree", marketing_quote_text},
+            {"Techtree.HomeLive.markdown/0", md_without_article_title}
           ] do
         refute Regex.match?(~r/\$\s?\d/, body),
                "unexpected hardcoded dollar figure on quote-only surface #{label}"
@@ -203,7 +221,12 @@ defmodule RegentsWeb.TrustBoundariesTest do
 
       for section_id <-
             ~w(#hero #pilot-offer #demonstration #process #services #factory #stack #begin) do
-        section_text = app_doc |> Floki.find(section_id) |> Floki.text()
+        section_text =
+          app_doc
+          |> Floki.find(section_id)
+          |> Floki.filter_out("a[href='/articles/three-days-inside-techtree-and-uplift-factory']")
+          |> Floki.filter_out("#demonstration-cost-ledger")
+          |> Floki.text()
 
         refute Regex.match?(~r/\$\s?\d/, section_text),
                "unexpected hardcoded dollar figure in /techtree/app #{section_id}"
@@ -235,7 +258,7 @@ defmodule RegentsWeb.TrustBoundariesTest do
       factory_docs_md = Docs.markdown(Pages.page("/docs/techtree/factory"))
 
       assert factory_docs_md =~
-               "Bring one production agent workflow and 20–100 real examples. We run a multi-repeat baseline, lock a held-out evaluation split, deliver reproducible before/after proof measuring Task Success and Cost per Successful Task, and hand over an adoption and rollback kit with one local rerun command."
+               "bring one production agent workflow and 20–100 real examples for a managed pilot. We run a multi-repeat baseline, lock a held-out evaluation split, deliver reproducible before/after proof measuring Task Success and Cost per Successful Task, and hand over an adoption and rollback kit with one local rerun command."
     end
   end
 

@@ -307,7 +307,8 @@ defmodule Regents.Autolaunch.Stocks.DirectoryTest do
   test "an open launch link requires the cached admission for this exact token and chain" do
     {:ok, _apps} = Application.ensure_all_started(:cachex)
     cache = Regents.Autolaunch.Stocks.Assets.cache()
-    start_supervised!({Cachex, name: cache})
+    unless Process.whereis(cache), do: start_supervised!({Cachex, name: cache})
+    Cachex.clear!(cache)
     {:ok, apple} = Directory.show("AAPLc")
     {:ok, amazon} = Directory.show("AMZNc")
 

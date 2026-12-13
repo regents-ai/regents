@@ -258,7 +258,9 @@ defmodule RegentsWeb.Keyfleet.AeoSeoRoutesTest do
 
       assert conn.resp_body =~ ~s(<title data-prefix="">Keyfleet</title>)
 
-      assert Floki.attribute(doc, ~s(meta[property="og:title"]), "content") == ["Keyfleet"]
+      assert Floki.attribute(doc, ~s(meta[property="og:title"]), "content") == [
+               "Keyfleet — Shared workspaces for your agents."
+             ]
 
       app_meta = PublicDocuments.metadata("/keyfleet/app", "App", "Open fleets.")
 

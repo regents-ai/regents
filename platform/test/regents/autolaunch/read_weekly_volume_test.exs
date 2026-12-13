@@ -15,8 +15,11 @@ defmodule Regents.Autolaunch.Stocks.ReadWeeklyVolumeTest do
   setup do
     {:ok, _} = Application.ensure_all_started(:phoenix_pubsub)
     {:ok, _} = Application.ensure_all_started(:req)
-    start_supervised!({Phoenix.PubSub, name: Regents.PubSub})
-    start_supervised!(Regents.ProductActivity)
+    unless Process.whereis(Regents.PubSub),
+      do: start_supervised!({Phoenix.PubSub, name: Regents.PubSub})
+
+    unless Process.whereis(Regents.ProductActivity),
+      do: start_supervised!(Regents.ProductActivity)
     Regents.ProductActivity.touch(:autolaunch)
 
     old_req = Req.default_options()
@@ -324,8 +327,12 @@ defmodule Regents.Autolaunch.Stocks.ReadWeeklyVolumeTest do
 
   test "MarketData Base venue reads honor shared GeckoTerminal cooldown without hammering" do
     {:ok, _} = Application.ensure_all_started(:cachex)
-    start_supervised!(MarketData)
-    start_supervised!(Supervisor.child_spec({Cachex, name: Assets.cache()}, id: :assets_cache))
+    unless Process.whereis(:autolaunch_stock_market_data), do: start_supervised!(MarketData)
+    Cachex.clear!(:autolaunch_stock_market_data)
+
+    unless Process.whereis(Assets.cache()),
+      do: start_supervised!(Supervisor.child_spec({Cachex, name: Assets.cache()}, id: :assets_cache))
+
     {:ok, true} = Cachex.put(Assets.cache(), 8453, [])
 
     Application.put_env(:regents, Stock,
@@ -360,7 +367,7 @@ defmodule Regents.Autolaunch.Stocks.ReadWeeklyVolumeTest do
   end
 
   test "ReadWeeklyVolume records a truthful lower-bound floor when budget expires mid-pool-list" do
-    Application.put_env(:regents, ReadWeeklyVolume, budget_ms: 20)
+    Application.put_env(:regents, ReadWeeklyVolume, budget_ms: 120)
     yesterday = Date.add(Date.utc_today(), -1)
     day_unix = yesterday |> DateTime.new!(~T[00:00:00], "Etc/UTC") |> DateTime.to_unix()
     pool_two_called = :counters.new(1, [])
@@ -377,7 +384,7 @@ defmodule Regents.Autolaunch.Stocks.ReadWeeklyVolumeTest do
             })
 
           String.contains?(conn.request_path, @pool) ->
-            Process.sleep(30)
+            Process.sleep(150)
 
             Req.Test.json(conn, %{
               "data" => %{

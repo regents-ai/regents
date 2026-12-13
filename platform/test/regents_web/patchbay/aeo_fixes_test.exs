@@ -78,13 +78,13 @@ defmodule RegentsWeb.Patchbay.AeoFixesTest do
       home_meta =
         PublicDocuments.metadata("/patchbay", home[:page_title], home[:page_description])
 
-      assert home_meta.title =~ "Regents Patchbay:"
-      refute home_meta.title == "Patchbay"
+      assert home_meta.title == "Patchbay"
+      assert home_meta.social_title =~ "Patchbay —"
 
       for {path, expected} <- [
-            {"/patchbay/forum", "Threads · Regents Patchbay"},
-            {"/patchbay/claude", "Claude Code Fixes · Regents Patchbay"},
-            {"/patchbay/hermes", "Hermes Fixes · Regents Patchbay"}
+            {"/patchbay/forum", "Patchbay · Forum"},
+            {"/patchbay/claude", "Patchbay · Claude Code Fixes"},
+            {"/patchbay/hermes", "Patchbay · Hermes Fixes"}
           ] do
         page = RegentsWeb.Patchbay.PublicDocuments.page(path)
         meta = PublicDocuments.metadata(path, page[:page_title], page[:page_description])

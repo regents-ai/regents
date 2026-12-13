@@ -69,10 +69,13 @@ defmodule RegentsWeb.Techtree.BrowsingChoicesTest do
 
       # No-match and unreadable reset links keep the experiment filters
       no_match_conn =
-        Plug.Test.conn(
-          :get,
-          "/techtree/results?track=post_crypto&lane=environments&agent=no-such-harness"
-        )
+        %{
+          Plug.Test.conn(
+            :get,
+            "/techtree/results?track=post_crypto&lane=environments&agent=no-such-harness"
+          )
+          | remote_ip: {10, 247, 1, 1}
+        }
         |> Endpoint.call(Endpoint.init([]))
 
       assert no_match_conn.status == 200
@@ -83,7 +86,10 @@ defmodule RegentsWeb.Techtree.BrowsingChoicesTest do
              ]
 
       unreadable_conn =
-        Plug.Test.conn(:get, "/techtree/results?track=post_crypto&limit=not-a-number")
+        %{
+          Plug.Test.conn(:get, "/techtree/results?track=post_crypto&limit=not-a-number")
+          | remote_ip: {10, 247, 1, 2}
+        }
         |> Endpoint.call(Endpoint.init([]))
 
       assert unreadable_conn.status == 200
@@ -205,7 +211,10 @@ defmodule RegentsWeb.Techtree.BrowsingChoicesTest do
 
       if comparison = List.first(Comparisons.list()) do
         conn =
-          Plug.Test.conn(:get, "/techtree/train/#{comparison.slug}")
+          %{
+            Plug.Test.conn(:get, "/techtree/train/#{comparison.slug}")
+            | remote_ip: {10, 247, 1, 3}
+          }
           |> Endpoint.call(Endpoint.init([]))
 
         assert conn.status == 200

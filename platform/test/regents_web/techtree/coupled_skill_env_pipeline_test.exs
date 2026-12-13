@@ -614,6 +614,9 @@ defmodule RegentsWeb.Techtree.CoupledSkillEnvPipelineTest do
         put_req_header(acc, k, v)
       end)
 
+    n = System.unique_integer([:positive])
+    conn = %{conn | remote_ip: {10, 245, rem(div(n, 250), 250) + 1, rem(n, 250) + 1}}
+
     Endpoint.call(conn, Endpoint.init([]))
   end
 

@@ -428,7 +428,7 @@ defmodule RegentsWeb.KeyfleetPersonalAndTradingFleetsTest do
             {"/keyfleet/trading", "# Keyfleet Trading Fleets"}
           ] do
         conn =
-          conn(:get, path)
+          %{conn(:get, path) | remote_ip: {10, 246, 1, rem(System.unique_integer([:positive]), 250) + 1}}
           |> put_req_header("accept", "text/markdown")
           |> Endpoint.call(Endpoint.init([]))
 

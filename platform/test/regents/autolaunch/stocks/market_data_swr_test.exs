@@ -8,12 +8,17 @@ defmodule Regents.Autolaunch.Stocks.MarketDataSwrTest do
   setup do
     {:ok, _} = Application.ensure_all_started(:cachex)
     {:ok, _} = Application.ensure_all_started(:req)
-    start_supervised!(MarketData)
-    start_supervised!({Task.Supervisor, name: Regents.Autolaunch.TaskSupervisor})
+    unless Process.whereis(:autolaunch_stock_market_data), do: start_supervised!(MarketData)
+    Cachex.clear!(:autolaunch_stock_market_data)
 
-    start_supervised!(
-      Supervisor.child_spec({Cachex, name: Assets.cache()}, id: :assets_swr_cache)
-    )
+    unless Process.whereis(Regents.Autolaunch.TaskSupervisor),
+      do: start_supervised!({Task.Supervisor, name: Regents.Autolaunch.TaskSupervisor})
+
+    unless Process.whereis(Assets.cache()) do
+      start_supervised!(
+        Supervisor.child_spec({Cachex, name: Assets.cache()}, id: :assets_swr_cache)
+      )
+    end
 
     {:ok, true} = Cachex.put(Assets.cache(), 8453, [])
     {:ok, true} = Cachex.put(Assets.cache(), 46_630, [])

@@ -15,14 +15,13 @@ defmodule RegentsWeb.ProductAgentPlaybooksTest do
     :ok
   end
 
-  for {product, cli, mcp, browser} <- [
-        {"patchbay", "sites list", "patchbay_list_sites", "patchbay_read_site_directory"},
-        {"keyfleet", "fleets list", "keyfleet_fleets_list", "keyfleet_fleets_list"},
-        {"techtree", "results list", "techtree_publications", "techtree_publications"},
-        {"autolaunch", "opportunities", "autolaunch_opportunities", "autolaunch_opportunities"}
+  for {product, mcp, browser} <- [
+        {"patchbay", "patchbay_list_sites", "patchbay_read_site_directory"},
+        {"keyfleet", "keyfleet_fleets_list", "keyfleet_fleets_list"},
+        {"techtree", "techtree_publications", "techtree_publications"},
+        {"autolaunch", "autolaunch_opportunities", "autolaunch_opportunities"}
       ] do
     @product product
-    @cli cli
     @mcp mcp
     @browser browser
     test "#{product} serves discovery and its recurring read at both public document URLs" do
@@ -39,7 +38,7 @@ defmodule RegentsWeb.ProductAgentPlaybooksTest do
               "POST ",
               "/mcp/#{@product}/server-card",
               "/.well-known/agent-card.json",
-              "regents #{@product} #{@cli}",
+              "regents call #{@mcp} --scope #{@product} --json",
               "`#{@mcp}`",
               "`#{@browser}`",
               "0 9 * * *"

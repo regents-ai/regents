@@ -11,11 +11,19 @@ defmodule RegentsWeb.Autolaunch.ResearchSurfacesTest do
 
   setup_all do
     Application.ensure_all_started(:phoenix)
-    start_supervised!({Phoenix.PubSub, name: Regents.PubSub})
-    start_supervised!({Endpoint, server: false})
+    unless Process.whereis(Regents.PubSub),
+      do: start_supervised!({Phoenix.PubSub, name: Regents.PubSub})
+
+    unless Process.whereis(Endpoint),
+      do: start_supervised!({Endpoint, server: false})
+
     Application.ensure_all_started(:cachex)
-    start_supervised!({Cachex, name: MarketAnswer.cache()})
-    start_supervised!({Task.Supervisor, name: Regents.Autolaunch.TaskSupervisor})
+
+    unless Process.whereis(MarketAnswer.cache()),
+      do: start_supervised!({Cachex, name: MarketAnswer.cache()})
+
+    unless Process.whereis(Regents.Autolaunch.TaskSupervisor),
+      do: start_supervised!({Task.Supervisor, name: Regents.Autolaunch.TaskSupervisor})
     :ok
   end
 

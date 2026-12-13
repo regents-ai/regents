@@ -199,6 +199,15 @@ defmodule RegentsWeb.WorkspaceChromeTest do
   end
 
   test "Patchbay only accepts a matching verified wallet before shared pairing resolution" do
+    prior_siwa = Application.get_env(:regent_agents, :siwa)
+    Application.put_env(:regent_agents, :siwa, Keyword.put(prior_siwa || [], :audience, "regents"))
+
+    on_exit(fn ->
+      if is_nil(prior_siwa),
+        do: Application.delete_env(:regent_agents, :siwa),
+        else: Application.put_env(:regent_agents, :siwa, prior_siwa)
+    end)
+
     conn = Plug.Test.conn(:get, "/api/agent/v1/patchbay/forum")
     wallet = "0x" <> String.duplicate("a", 40)
 

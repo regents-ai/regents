@@ -372,6 +372,7 @@ defmodule Regents.Security.P1PaymentsAndSsrfTest do
     end
 
     test "rejects nil tx_hash, reverted 0x0 receipt, and mismatched Transfer without carrying out offer; accepts verified 0x1 receipt" do
+      GoldenPathDB.in_rollback(fn ->
       actor = %{id: Ash.UUID.generate()}
       Process.put(:test_offer_listener, self())
 
@@ -487,6 +488,7 @@ defmodule Regents.Security.P1PaymentsAndSsrfTest do
       assert_received {:carried_out, carried_id, _receipt}
       assert carried_id == intent_ok.id
       Task.await(task_ok, 5_000)
+      end)
     end
   end
 

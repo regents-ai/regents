@@ -18,8 +18,11 @@ defmodule Regents.Autolaunch.PerfectAifiTest do
 
   setup_all do
     Application.ensure_all_started(:phoenix)
-    start_supervised!({Phoenix.PubSub, name: Regents.PubSub})
-    start_supervised!({Endpoint, server: false})
+    unless Process.whereis(Regents.PubSub),
+      do: start_supervised!({Phoenix.PubSub, name: Regents.PubSub})
+
+    unless Process.whereis(Endpoint),
+      do: start_supervised!({Endpoint, server: false})
     Application.ensure_all_started(:cachex)
     :ok
   end
@@ -133,8 +136,13 @@ defmodule Regents.Autolaunch.PerfectAifiTest do
   end
 
   test "offline reads tolerate a stopped cache and a cold cache" do
-    assert %{spreads: [], observed_at: nil} = MarketIntelligence.snapshot()
-    start_supervised!({Cachex, name: @cache})
+    if Process.whereis(@cache) do
+      Cachex.clear!(@cache)
+    else
+      assert %{spreads: [], observed_at: nil} = MarketIntelligence.snapshot()
+      start_supervised!({Cachex, name: @cache})
+    end
+
     assert %{spreads: [], earn_leaders: []} = MarketIntelligence.snapshot(live?: false)
     assert Cachex.get!(@cache, :snapshot) == nil
   end
@@ -154,8 +162,12 @@ defmodule Regents.Autolaunch.PerfectAifiTest do
       end)
     end
 
-    start_supervised!({Cachex, name: @cache})
-    start_supervised!({Task.Supervisor, name: Regents.Autolaunch.TaskSupervisor})
+    unless Process.whereis(@cache), do: start_supervised!({Cachex, name: @cache})
+    Cachex.clear!(@cache)
+
+    unless Process.whereis(Regents.Autolaunch.TaskSupervisor),
+      do: start_supervised!({Task.Supervisor, name: Regents.Autolaunch.TaskSupervisor})
+
     MarketIntelligence.snapshot()
 
     assert {:ok, %{observed_at: %DateTime{}, spreads: [], earn_leaders: []} = cached} =
@@ -165,7 +177,8 @@ defmodule Regents.Autolaunch.PerfectAifiTest do
   end
 
   test "JSON and RSS lead with the same dated, escaped market observations" do
-    start_supervised!({Cachex, name: @cache})
+    unless Process.whereis(@cache), do: start_supervised!({Cachex, name: @cache})
+    Cachex.clear!(@cache)
 
     snapshot = %{
       observed_at: @at,

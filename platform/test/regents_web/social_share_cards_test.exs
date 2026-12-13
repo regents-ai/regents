@@ -117,7 +117,7 @@ defmodule RegentsWeb.SocialShareCardsTest do
       for {route, expected_phrases} <- [
             {"/mobile", ["iPhone and Android", "offline AI", "Cloak"]},
             {"/keyfleet", ["shared workspace", "rooms", "notebooks"]},
-            {"/siwa", ["AI agents", "cryptographic keys", "500 agents/month"]},
+            {"/siwa", ["signed AI agent", "API keys", "localhost"]},
             {"/techtree", ["Skills, Models, and Evals", "before-and-after proof"]}
           ] do
         desc = Keyword.fetch!(PublicDocuments.page(route), :page_description)

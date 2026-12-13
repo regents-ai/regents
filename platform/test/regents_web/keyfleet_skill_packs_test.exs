@@ -162,6 +162,26 @@ defmodule RegentsWeb.KeyfleetSkillPacksTest do
   end
 
   test "the shared kit advertises each product's own MCP, browser and CLI access" do
+    settings = [
+      autolaunch_base_deployment:
+        Application.app_dir(:regents, "priv/autolaunch/deployment/base.json"),
+      autolaunch_base_deployment_id: "base-mainnet",
+      autolaunch_base_stocks_deployment:
+        Application.app_dir(:regents, "priv/autolaunch/deployment/base-stocks.json")
+    ]
+
+    previous = for {key, _} <- settings, do: {key, Application.fetch_env(:regents, key)}
+    Application.put_all_env(regents: settings)
+
+    on_exit(fn ->
+      for {key, old} <- previous do
+        case old do
+          {:ok, val} -> Application.put_env(:regents, key, val)
+          :error -> Application.delete_env(:regents, key)
+        end
+      end
+    end)
+
     # The Techtree Docs mount reads the active release from Postgres. The index
     # itself, including the access kit, can be rendered with its real page component.
     pages = [
@@ -174,7 +194,7 @@ defmodule RegentsWeb.KeyfleetSkillPacksTest do
       doc = Floki.parse_document!(html)
       assert Floki.find(doc, "regents-webmcp-readiness[data-product=#{product}]") != []
       assert text_at(doc, ".agent-return") =~ "https://regents.sh/mcp/#{product}"
-      assert text_at(doc, ".agent-return") =~ "regents #{product} --help"
+      assert text_at(doc, ".agent-return") =~ "regents tools --scope #{product}"
 
       assert Floki.attribute(doc, ".agent-return a", "href") == [
                "/api/v1/#{product}/capabilities",
@@ -202,7 +222,7 @@ defmodule RegentsWeb.KeyfleetSkillPacksTest do
     }
 
     response =
-      conn(:post, connector, Jason.encode!(rpc))
+      %{conn(:post, connector, Jason.encode!(rpc)) | remote_ip: unique_ip()}
       |> put_req_header("content-type", "application/json")
       |> put_req_header("mcp-protocol-version", version)
       |> put_req_header("mcp-method", "tools/call")
@@ -236,5 +256,13 @@ defmodule RegentsWeb.KeyfleetSkillPacksTest do
     do: doc |> Floki.attribute("a[download='SKILL.md']", "href") |> List.first() |> URI.parse()
 
   defp get(path, accept \\ "*/*"),
-    do: conn(:get, path) |> put_req_header("accept", accept) |> Endpoint.call(Endpoint.init([]))
+    do:
+      %{conn(:get, path) | remote_ip: unique_ip()}
+      |> put_req_header("accept", accept)
+      |> Endpoint.call(Endpoint.init([]))
+
+  defp unique_ip do
+    n = System.unique_integer([:positive])
+    {10, 242, rem(div(n, 250), 250) + 1, rem(n, 250) + 1}
+  end
 end

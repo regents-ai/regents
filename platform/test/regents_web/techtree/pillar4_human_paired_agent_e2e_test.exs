@@ -195,6 +195,7 @@ defmodule RegentsWeb.Techtree.Pillar4HumanPairedAgentE2ETest do
       techtree_fileverse_client: FakeFileverse,
       techtree_fileverse_sync_poll_attempts: 1,
       techtree_fileverse_sync_poll_delay_ms: 0,
+      techtree_tempo_mpp_pull_only: false,
       read_only: false
     ]
 
@@ -256,7 +257,6 @@ defmodule RegentsWeb.Techtree.Pillar4HumanPairedAgentE2ETest do
         )
 
       assert c402.status == 402
-      c402_body = Jason.decode!(c402.resp_body)
 
       c_base =
         post_uplift(
@@ -273,7 +273,27 @@ defmodule RegentsWeb.Techtree.Pillar4HumanPairedAgentE2ETest do
       assert c_base.status == 201
       base_order_id = Jason.decode!(c_base.resp_body)["order_id"]
 
-      tempo_challenge = Enum.find(c402_body["mpp_challenges"], &(&1["method"] == "tempo"))
+      tempo_tgz = intake_tgz("tempo-live")
+
+      c402_tempo =
+        post_uplift(
+          %{
+            "material_archive_base64" => Base.encode64(tempo_tgz),
+            "preferred_model" => "qwen4-35b-a3b",
+            "collateral_urls" => "none",
+            "title" => "Tempo MPP Order"
+          },
+          [],
+          alice_agent
+        )
+
+      assert c402_tempo.status == 402
+      tempo_challenge =
+        c402_tempo.resp_body
+        |> Jason.decode!()
+        |> Map.fetch!("mpp_challenges")
+        |> Enum.find(&(&1["method"] == "tempo"))
+
       tempo_tx = "0x" <> Base.encode16(:crypto.strong_rand_bytes(32), case: :lower)
 
       tempo_cred =
@@ -293,7 +313,7 @@ defmodule RegentsWeb.Techtree.Pillar4HumanPairedAgentE2ETest do
       c_tempo =
         post_uplift(
           %{
-            "material_archive_base64" => Base.encode64(intake_tgz("tempo-live")),
+            "material_archive_base64" => Base.encode64(tempo_tgz),
             "preferred_model" => "qwen4-35b-a3b",
             "collateral_urls" => "none",
             "title" => "Tempo MPP Order"
@@ -607,10 +627,10 @@ defmodule RegentsWeb.Techtree.Pillar4HumanPairedAgentE2ETest do
       |> put_req_header("accept", "application/json")
       |> Endpoint.call(Endpoint.init([]))
 
-    assert unauth.status == 401
+    assert unauth.status == 402
     body = Jason.decode!(unauth.resp_body)
-    assert body["error"]["code"] == "recipient_account_required"
-    assert body["error"]["hint"] =~ "x-csrf-token"
+    assert body["status"] == "payment_required"
+    assert is_list(body["mpp_challenges"])
   end
 
   # --- Helpers ---

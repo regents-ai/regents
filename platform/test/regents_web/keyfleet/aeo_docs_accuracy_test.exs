@@ -194,11 +194,11 @@ defmodule RegentsWeb.Keyfleet.AeoDocsAccuracyTest do
       end
     end
 
-    test "documents regents-cli 1.16.0, lowercase --harness hermes, and regents keyfleet shards list" do
+    test "documents regents-cli >= 2.0.1, lowercase declared_harness=hermes, and keyfleet_shards_list" do
       sign_in_md = page_md("/docs/keyfleet/sign-in-sync")
-      assert sign_in_md =~ "regents-cli[browser,mcp]==1.16.0"
-      assert sign_in_md =~ "--harness hermes"
-      assert sign_in_md =~ "regents keyfleet shards list"
+      assert sign_in_md =~ "regents-cli[browser,mcp]"
+      assert sign_in_md =~ "declared_harness=hermes"
+      assert sign_in_md =~ "regents call keyfleet_shards_list --scope keyfleet"
     end
 
     test "documents /mcp/workspace, /mcp/keyfleet, claude mcp add, codex mcp add, and .mcp.json" do

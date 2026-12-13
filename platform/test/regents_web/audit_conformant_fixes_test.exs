@@ -50,9 +50,9 @@ defmodule RegentsWeb.AuditConformantFixesTest do
       query =
         "client_id=test-client&state=xyz123&code_challenge=abc&code_challenge_method=S256"
 
-      for prefix <- ["/keyfleet", "/techtree"] do
+      for {prefix, idx} <- Enum.with_index(["/keyfleet", "/techtree"], 1) do
         conn =
-          conn(:get, "#{prefix}/oauth/authorize?#{query}")
+          %{conn(:get, "#{prefix}/oauth/authorize?#{query}") | remote_ip: {10, 248, 1, idx}}
           |> Endpoint.call(Endpoint.init([]))
 
         assert conn.status == 308
@@ -60,7 +60,7 @@ defmodule RegentsWeb.AuditConformantFixesTest do
       end
 
       clean_conn =
-        conn(:post, "/keyfleet/oauth/token")
+        %{conn(:post, "/keyfleet/oauth/token") | remote_ip: {10, 248, 1, 3}}
         |> Endpoint.call(Endpoint.init([]))
 
       assert clean_conn.status == 308
@@ -68,9 +68,9 @@ defmodule RegentsWeb.AuditConformantFixesTest do
     end
 
     test "DELETE /<product>/mcp returns 308 permanent redirect to /mcp preserving query" do
-      for product <- ~w(autolaunch keyfleet patchbay techtree) do
+      for {product, idx} <- Enum.with_index(~w(autolaunch keyfleet patchbay techtree), 1) do
         conn =
-          conn(:delete, "/#{product}/mcp?session=s1")
+          %{conn(:delete, "/#{product}/mcp?session=s1") | remote_ip: {10, 248, 2, idx}}
           |> Endpoint.call(Endpoint.init([]))
 
         assert conn.status == 308
@@ -115,7 +115,7 @@ defmodule RegentsWeb.AuditConformantFixesTest do
       assert is_binary(md) and byte_size(md) > 50
 
       conn =
-        conn(:get, "/api/v1/pages/docs-cutover")
+        %{conn(:get, "/api/v1/pages/docs-cutover") | remote_ip: {10, 248, 3, 1}}
         |> Endpoint.call(Endpoint.init([]))
 
       assert conn.status == 200

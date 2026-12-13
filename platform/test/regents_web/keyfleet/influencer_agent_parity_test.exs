@@ -235,13 +235,13 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
   end
 
   defp get_json(path) do
-    conn(:get, path)
+    %{conn(:get, path) | remote_ip: unique_ip()}
     |> put_req_header("accept", "application/json")
     |> Endpoint.call(Endpoint.init([]))
   end
 
   defp post_json(path, body) do
-    conn(:post, path, Jason.encode!(body))
+    %{conn(:post, path, Jason.encode!(body)) | remote_ip: unique_ip()}
     |> put_req_header("accept", "application/json")
     |> put_req_header("content-type", "application/json")
     |> Endpoint.call(Endpoint.init([]))
@@ -265,12 +265,17 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
       }
     }
 
-    conn(:post, connector, Jason.encode!(rpc))
+    %{conn(:post, connector, Jason.encode!(rpc)) | remote_ip: unique_ip()}
     |> put_req_header("content-type", "application/json")
     |> put_req_header("mcp-protocol-version", version)
     |> put_req_header("mcp-method", "tools/call")
     |> put_req_header("mcp-name", name)
     |> Endpoint.call(Endpoint.init([]))
+  end
+
+  defp unique_ip do
+    n = System.unique_integer([:positive])
+    {10, 250, rem(div(n, 250), 250) + 1, rem(n, 250) + 1}
   end
 
   describe "pure ABI calldata helpers on Regents.Keyfleet.Influencer" do
@@ -720,7 +725,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
       assert SkillPacks.get("influencer").slug == "leader"
 
       skill =
-        conn(:get, "/keyfleet/skills/leader/SKILL.md")
+        %{conn(:get, "/keyfleet/skills/leader/SKILL.md") | remote_ip: unique_ip()}
         |> put_req_header("accept", "text/markdown")
         |> Endpoint.call(Endpoint.init([]))
 
@@ -736,14 +741,16 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
       assert skill.resp_body =~ "owner-approved wallet limits"
 
       legacy_skill =
-        conn(:get, "/keyfleet/skills/influencer/SKILL.md")
+        %{conn(:get, "/keyfleet/skills/influencer/SKILL.md") | remote_ip: unique_ip()}
         |> put_req_header("accept", "text/markdown")
         |> Endpoint.call(Endpoint.init([]))
 
       assert legacy_skill.status == 200
       assert legacy_skill.resp_body =~ "name: regents-leader"
 
-      hub = conn(:get, "/keyfleet/automations?pack=leader") |> Endpoint.call(Endpoint.init([]))
+      hub =
+        %{conn(:get, "/keyfleet/automations?pack=leader") | remote_ip: unique_ip()}
+        |> Endpoint.call(Endpoint.init([]))
       assert hub.status == 200
       doc = Floki.parse_document!(hub.resp_body)
       assert Floki.attribute(doc, "[phx-value-pack=leader]", "aria-pressed") == ["true"]
@@ -752,7 +759,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerAgentParityTest do
 
     test "personal SKILL.md documents SIWA_AGENT_HOME isolation and workspace join -> get -> submit handoff" do
       skill =
-        conn(:get, "/keyfleet/skills/personal/SKILL.md")
+        %{conn(:get, "/keyfleet/skills/personal/SKILL.md") | remote_ip: unique_ip()}
         |> put_req_header("accept", "text/markdown")
         |> Endpoint.call(Endpoint.init([]))
 

@@ -404,6 +404,12 @@ defmodule RegentsWeb.Keyfleet.YukonAntiBasinTest do
     end
   end
 
-  defp get(path, accept),
-    do: conn(:get, path) |> put_req_header("accept", accept) |> Endpoint.call(Endpoint.init([]))
+  defp get(path, accept) do
+    n = System.unique_integer([:positive])
+    ip = {10, 243, rem(div(n, 250), 250) + 1, rem(n, 250) + 1}
+
+    %{conn(:get, path) | remote_ip: ip}
+    |> put_req_header("accept", accept)
+    |> Endpoint.call(Endpoint.init([]))
+  end
 end

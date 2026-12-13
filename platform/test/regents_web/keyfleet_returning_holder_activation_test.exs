@@ -120,7 +120,10 @@ defmodule RegentsWeb.KeyfleetReturningHolderActivationTest do
 
       cli = Activation.automation_prompt(:cli, opts)
       assert String.contains?(cli, "Classic #1 (`fleet_tech_classic`) as Key #12")
-      assert String.contains?(cli, "regents keyfleet fleets doctor fleet_tech_classic")
+      assert String.contains?(
+               cli,
+               "regents call keyfleet_fleets_doctor --scope keyfleet -a fleet_id=fleet_tech_classic --json"
+             )
       assert String.contains?(cli, ~s("kind": "scheduled"))
 
       mcp = Activation.automation_prompt(:mcp, opts)
@@ -452,10 +455,12 @@ defmodule RegentsWeb.KeyfleetReturningHolderActivationTest do
         transport: :cli,
         transport_chosen?: false,
         activation: Activation.empty_status(),
+        activation_read: %RegentsWeb.Read{state: :ready},
         subscribed_fleets: MapSet.new(),
         just_paired?: false,
         copied_notice: nil,
-        refreshed_at: nil
+        refreshed_at: nil,
+        socket: %Phoenix.LiveView.Socket{}
       }
 
       signed_out_html = render_component(&ActivateLive.render/1, base_assigns)
@@ -536,7 +541,8 @@ defmodule RegentsWeb.KeyfleetReturningHolderActivationTest do
       }
 
       for {transport, expected_snippet} <- [
-            {:cli, "regents keyfleet fleets doctor fleet_tech_classic"},
+            {:cli,
+             "regents call keyfleet_fleets_doctor --scope keyfleet -a fleet_id=fleet_tech_classic --json"},
             {:mcp, "keyfleet_fleets_doctor"},
             {:webmcp, "keyfleet_workspace_pulse"}
           ] do
@@ -554,6 +560,13 @@ defmodule RegentsWeb.KeyfleetReturningHolderActivationTest do
         assert String.contains?(html, "Key #3")
       end
 
+      active_fleet = %{
+        fleet
+        | deployed?: true,
+          idle_token_ids: [],
+          agents: [%{hd(fleet.agents) | status: :active, scheduled?: true}]
+      }
+
       active_html =
         render_component(&ActivateLive.render/1, %{
           base_assigns
@@ -565,7 +578,9 @@ defmodule RegentsWeb.KeyfleetReturningHolderActivationTest do
                 needs_attention?: false,
                 idle_keys_count: 0,
                 present_keys_count: 1,
-                active_scheduled_agents_count: 1
+                active_scheduled_agents_count: 1,
+                fleets: [active_fleet],
+                agents: active_fleet.agents
             }
         })
 
@@ -668,7 +683,7 @@ defmodule RegentsWeb.KeyfleetReturningHolderActivationTest do
 
     test "GET /keyfleet/activate with Accept: text/markdown serves the agent activation playbook" do
       conn =
-        conn(:get, "/keyfleet/activate")
+        %{conn(:get, "/keyfleet/activate") | remote_ip: {10, 241, 1, 1}}
         |> put_req_header("accept", "text/markdown")
         |> Endpoint.call(Endpoint.init([]))
 
@@ -676,7 +691,7 @@ defmodule RegentsWeb.KeyfleetReturningHolderActivationTest do
       assert [content_type | _] = get_resp_header(conn, "content-type")
       assert String.starts_with?(content_type, "text/markdown")
       assert String.contains?(conn.resp_body, "# Activate Your Keyfleet Keys")
-      assert String.contains?(conn.resp_body, "regents keyfleet fleets doctor")
+      assert String.contains?(conn.resp_body, "regents call keyfleet_fleets_doctor")
       assert String.contains?(conn.resp_body, "keyfleet_fleets_doctor")
       assert String.contains?(conn.resp_body, "keyfleet_workspace_pulse")
       assert String.contains?(conn.resp_body, "#step-presence")

@@ -449,6 +449,7 @@ defmodule RegentsWeb.Keyfleet.AuditUiClarityTest do
           actor: nil,
           lease: nil,
           client_tag: "test",
+          connected: false,
           reread: 0,
           resting?: false
         })
@@ -480,6 +481,7 @@ defmodule RegentsWeb.Keyfleet.AuditUiClarityTest do
           actor: nil,
           lease: nil,
           client_tag: "test",
+          connected: false,
           reread: 0,
           resting?: false
         })

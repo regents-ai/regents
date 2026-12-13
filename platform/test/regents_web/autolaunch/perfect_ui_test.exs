@@ -523,6 +523,25 @@ defmodule RegentsWeb.Autolaunch.PerfectUITest do
 
     {:ok, stocks} = UpcomingLive.mount(%{}, %{}, %Phoenix.LiveView.Socket{})
     {:noreply, stocks} = UpcomingLive.handle_params(%{}, "/autolaunch/stocks", stocks)
+
+    pages = max(1, div(stocks.assigns.count, 25) + 1)
+
+    stocks =
+      Enum.reduce(1..pages, stocks, fn _, acc ->
+        Enum.reduce(
+          for(stage <- ~w(available soon feed_required), chain <- ~w(base robinhood),
+            do: "upcoming-#{stage}-#{chain}"
+          ),
+          acc,
+          fn column_id, inner ->
+            {:noreply, next} =
+              UpcomingLive.handle_event("show_more_column", %{"column" => column_id}, inner)
+
+            next
+          end
+        )
+      end)
+
     page = discovery_html(UpcomingLive.render(stocks.assigns))
 
     for {chain, stable} <- [base: "USDC", robinhood: "USDG"],
