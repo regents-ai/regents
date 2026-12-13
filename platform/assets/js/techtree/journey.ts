@@ -140,7 +140,7 @@ export const TechtreeJourney = journeyHook(({root, stage, picture, fit, timeline
   // run and the three versions' bars rise, the chosen one marked.
   {
     const {start: c, length: l} = chapter(4)
-    tl.add(one(".ttj-cube"), {"--ttj-stamp": [0, 1], duration: l * 0.14}, c + l * 0.22)
+    tl.add(one(".ttj-cube .journey-cube__face--right"), {"--ttj-stamp": [0, 1], duration: l * 0.14}, c + l * 0.22)
     tl.add(one(".journey-cube__box"), {
       rotateX: [-24, -24], rotateY: [-38, -128], duration: l * 0.32, ease: EASE_IN_OUT,
     }, c + l * 0.08)

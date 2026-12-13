@@ -212,7 +212,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert hub_html =~ "Did I obtain the intended release?"
       assert hub_html =~ "What happens to my requests?"
       assert hub_html =~ "What protection applies to my existing tools?"
-      assert hub_html =~ "43 TLA+ formal models"
+      assert hub_html =~ "44 TLA+ formal models"
       assert hub_html =~ "/cloak/download/mac"
       assert hub_html =~ "/cloak/install#verify"
       refute hub_html =~ "/releases/latest/"

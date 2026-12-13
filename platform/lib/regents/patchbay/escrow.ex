@@ -302,6 +302,7 @@ defmodule Regents.Patchbay.Escrow do
          :ok <- authorize_escrow_tx(operator, tx_with_code) do
       tx_with_code
       |> Ethers.send_transaction(
+        chain_id: 8453,
         from: operator.address,
         to: operator.contract_address,
         signer: Ethers.Signer.Local,

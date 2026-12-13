@@ -24,6 +24,7 @@ defmodule Regents.PaymentStream do
 
   require Logger
 
+  alias Regents.BoundedTask
   alias Regents.EtsOwner
   alias Regents.Repo
 
@@ -154,7 +155,12 @@ defmodule Regents.PaymentStream do
         metadata,
         _config
       ) do
-    paid_with = to_string(Map.get(metadata, :paid_with, "usdc"))
+    paid_with =
+      metadata
+      |> Map.get(:paid_with, Map.get(metadata, "paid_with", "usdc"))
+      |> to_string()
+      |> String.trim()
+      |> String.downcase()
 
     if paid_with == "usdc" do
       with {:ok, {protocol, rail, network, network_label, asset}} <-
@@ -264,14 +270,9 @@ defmodule Regents.PaymentStream do
 
       event ->
         ensure_table()
-        live = read_live_buffer()
-
-        updated_live =
-          [event | live]
-          |> dedup_events()
-          |> Enum.take(@max_live_buffer)
-
-        :ets.insert(@table, {:live_events, updated_live})
+        seq = System.unique_integer([:positive, :monotonic])
+        :ets.insert(@table, {{:live_event, seq}, event})
+        updated_live = trim_and_read_live_buffer()
         snap = compose_snapshot(read_cached_db(), updated_live)
 
         if Process.whereis(Regents.PubSub) do
@@ -532,7 +533,7 @@ defmodule Regents.PaymentStream do
     if now_ms - last >= @refresh_throttle_ms do
       :ets.insert(@table, {:last_refresh_attempt, now_ms})
 
-      Task.start(fn ->
+      BoundedTask.start(fn ->
         refresh_db(System.monotonic_time(:millisecond))
       end)
     end
@@ -1108,9 +1109,20 @@ defmodule Regents.PaymentStream do
 
   defp truthy_private_flag?(attrs) do
     Enum.any?([:private, "private", :shielded, "shielded", :is_private, "is_private"], fn k ->
-      Map.get(attrs, k) == true
+      truthy_flag?(Map.get(attrs, k))
     end)
   end
+
+  defp truthy_flag?(true), do: true
+  defp truthy_flag?(1), do: true
+  defp truthy_flag?(val) when val in [:yes, :on], do: true
+
+  defp truthy_flag?(val) when is_binary(val) do
+    normalized = val |> String.trim() |> String.downcase()
+    normalized in ["true", "1", "yes", "on"]
+  end
+
+  defp truthy_flag?(_), do: false
 
   defp explicit_public_visibility?(attrs) do
     values =
@@ -1157,6 +1169,10 @@ defmodule Regents.PaymentStream do
       Map.get(attrs, "rail"),
       Map.get(attrs, :protocol),
       Map.get(attrs, "protocol"),
+      Map.get(attrs, :network),
+      Map.get(attrs, "network"),
+      Map.get(attrs, :asset),
+      Map.get(attrs, "asset"),
       Map.get(attrs, :paid_with),
       Map.get(attrs, "paid_with"),
       Map.get(attrs, :payment_reference),
@@ -1168,8 +1184,10 @@ defmodule Regents.PaymentStream do
         false
 
       val ->
-        lower = val |> to_string() |> String.downcase()
-        Enum.any?(@private_rail_tokens, &String.contains?(lower, &1))
+        lower = val |> to_string() |> String.trim() |> String.downcase()
+
+        Enum.any?(@private_rail_tokens, &String.contains?(lower, &1)) or
+          Regex.match?(~r/(?:\A|[:_\-\/\s])zec(?:\z|[:_\-\/\s])/, lower)
     end)
   end
 
@@ -1393,10 +1411,28 @@ defmodule Regents.PaymentStream do
   end
 
   defp read_live_buffer do
-    case :ets.lookup(@table, :live_events) do
-      [{:live_events, list}] when is_list(list) -> list
-      _ -> []
+    :ets.select(@table, [{{{:live_event, :"$1"}, :"$2"}, [], [{{:"$1", :"$2"}}]}])
+    |> Enum.sort_by(&elem(&1, 0), :desc)
+    |> Enum.map(&elem(&1, 1))
+    |> dedup_events()
+    |> Enum.take(@max_live_buffer)
+  end
+
+  defp trim_and_read_live_buffer do
+    entries =
+      :ets.select(@table, [{{{:live_event, :"$1"}, :"$2"}, [], [{{:"$1", :"$2"}}]}])
+      |> Enum.sort_by(&elem(&1, 0), :desc)
+
+    if length(entries) > @max_live_buffer do
+      entries
+      |> Enum.drop(@max_live_buffer)
+      |> Enum.each(fn {seq, _event} -> :ets.delete(@table, {:live_event, seq}) end)
     end
+
+    entries
+    |> Enum.map(&elem(&1, 1))
+    |> dedup_events()
+    |> Enum.take(@max_live_buffer)
   end
 
   defp unique_id, do: Integer.to_string(System.unique_integer([:positive, :monotonic]))

@@ -101,8 +101,10 @@ defmodule Regents.Chain.SignerPolicy do
          :ok <- check_chain_id(tx[:chain_id], spec.allowed_chain_ids),
          :ok <- check_value(Map.get(tx, :value, 0), spec.max_value_wei),
          {:ok, to} <- normalize_target(tx[:to]),
-         {:ok, selector} <- extract_selector(tx[:data]) do
-      check_target_and_selector(to, selector, spec)
+         {:ok, calldata} <- decode_calldata(tx[:data]),
+         {:ok, selector} <- extract_selector(calldata),
+         :ok <- check_target_and_selector(to, selector, spec) do
+      check_calldata_args(to, selector, calldata, spec)
     end
   end
 
@@ -194,9 +196,8 @@ defmodule Regents.Chain.SignerPolicy do
 
   defp policy_spec(:patchbay_escrow, tx) do
     configured = Application.get_env(:regents, :escrow, [])[:contract_address]
-    raw_targets = Map.get(tx, :allowed_targets) || List.wrap(configured)
 
-    with {:ok, targets} <- normalize_target_list(raw_targets) do
+    with {:ok, targets} <- resolve_escrow_targets(configured, Map.get(tx, :allowed_targets)) do
       {:ok,
        %{
          allowed_chain_ids: [@base_chain_id],
@@ -208,23 +209,20 @@ defmodule Regents.Chain.SignerPolicy do
 
   defp policy_spec(:patchbay_fee_forward, tx) do
     configured_staking = Application.get_env(:regents, :assist, [])[:staking_contract_address]
-    staking_raw = Map.get(tx, :staking_contract, configured_staking)
     base_usdc = String.downcase(USDC.asset())
 
-    case normalize_target(staking_raw) do
-      {:ok, staking} ->
-        {:ok,
-         %{
-           allowed_chain_ids: [@base_chain_id],
-           max_value_wei: 0,
-           rules: [
-             {base_usdc, MapSet.new([@selector_erc20_approve])},
-             {staking, MapSet.new([@selector_deposit_usdc])}
-           ]
-         }}
-
-      {:error, _} ->
-        {:error, :unconfigured_target}
+    with {:ok, staking} <-
+           resolve_pinned_target(configured_staking, Map.get(tx, :staking_contract)) do
+      {:ok,
+       %{
+         allowed_chain_ids: [@base_chain_id],
+         max_value_wei: 0,
+         approve_spender: staking,
+         rules: [
+           {base_usdc, MapSet.new([@selector_erc20_approve])},
+           {staking, MapSet.new([@selector_deposit_usdc])}
+         ]
+       }}
     end
   end
 
@@ -308,14 +306,68 @@ defmodule Regents.Chain.SignerPolicy do
 
   defp normalize_target_list(_), do: {:error, :unconfigured_target}
 
-  defp extract_selector("0x" <> hex) when byte_size(hex) >= 8 do
-    sel_hex = binary_part(hex, 0, 8)
-
-    case Base.decode16(sel_hex, case: :mixed) do
-      {:ok, <<_::binary-size(4)>>} -> {:ok, String.downcase(sel_hex)}
-      _ -> {:error, :invalid_calldata}
+  defp resolve_escrow_targets(configured, override)
+       when is_binary(configured) and configured != "" do
+    case normalize_target(configured) do
+      {:ok, pinned} -> match_pinned_escrow_targets(pinned, override)
+      _ -> {:error, :unconfigured_target}
     end
   end
+
+  defp resolve_escrow_targets(_unconfigured, override), do: normalize_target_list(override)
+
+  defp match_pinned_escrow_targets(pinned, nil), do: {:ok, [pinned]}
+
+  defp match_pinned_escrow_targets(pinned, list) when is_list(list) do
+    case normalize_target_list(list) do
+      {:ok, targets} ->
+        if Enum.all?(targets, &(&1 == pinned)),
+          do: {:ok, [pinned]},
+          else: {:error, :disallowed_target}
+
+      error ->
+        error
+    end
+  end
+
+  defp match_pinned_escrow_targets(_pinned, _override), do: {:error, :disallowed_target}
+
+  defp resolve_pinned_target(configured, override)
+       when is_binary(configured) and configured != "" do
+    case normalize_target(configured) do
+      {:ok, pinned} -> match_pinned_target(pinned, override)
+      _ -> {:error, :unconfigured_target}
+    end
+  end
+
+  defp resolve_pinned_target(_unconfigured, override) do
+    case normalize_target(override) do
+      {:ok, target} -> {:ok, target}
+      {:error, _} -> {:error, :unconfigured_target}
+    end
+  end
+
+  defp match_pinned_target(pinned, nil), do: {:ok, pinned}
+
+  defp match_pinned_target(pinned, raw) do
+    case normalize_target(raw) do
+      {:ok, ^pinned} -> {:ok, pinned}
+      _ -> {:error, :disallowed_target}
+    end
+  end
+
+  defp decode_calldata("0x" <> hex) when byte_size(hex) >= 8 and rem(byte_size(hex), 2) == 0 do
+    case Base.decode16(hex, case: :mixed) do
+      {:ok, bytes} -> {:ok, bytes}
+      :error -> {:error, :invalid_calldata}
+    end
+  end
+
+  defp decode_calldata(bytes) when is_binary(bytes) and byte_size(bytes) >= 4 do
+    if String.starts_with?(bytes, "0x"), do: {:error, :invalid_calldata}, else: {:ok, bytes}
+  end
+
+  defp decode_calldata(_), do: {:error, :invalid_calldata}
 
   defp extract_selector(<<sel::binary-size(4), _rest::binary>>) do
     {:ok, Base.encode16(sel, case: :lower)}
@@ -334,4 +386,22 @@ defmodule Regents.Chain.SignerPolicy do
           else: {:error, :disallowed_selector}
     end
   end
+
+  # Verify ERC-20 approve(address spender, uint256 value) targets the exact pinned
+  # staking contract (allowing any appended Base Builder Code suffix after the 68-byte ABI payload).
+  defp check_calldata_args(_to, @selector_erc20_approve, calldata, %{
+         approve_spender: expected_spender
+       }) do
+    case calldata do
+      <<_sel::binary-size(4), 0::96, spender_bytes::binary-size(20), _amount::binary-size(32),
+        _builder_suffix::binary>> ->
+        spender = "0x" <> Base.encode16(spender_bytes, case: :lower)
+        if spender == expected_spender, do: :ok, else: {:error, :disallowed_spender}
+
+      _ ->
+        {:error, :invalid_calldata}
+    end
+  end
+
+  defp check_calldata_args(_to, _selector, _calldata, _spec), do: :ok
 end

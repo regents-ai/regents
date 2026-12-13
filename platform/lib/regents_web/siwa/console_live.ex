@@ -353,14 +353,20 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   def handle_event("toggle_policy", %{"policy" => policy_key}, socket)
       when policy_key in ~w(requirePqHybrid requireAgentBook requireErc8004) do
-    current =
-      case socket.assigns.site do
-        %Read{value: %{site: %{"policies" => %{} = policies}}} -> policies
-        _ -> %{}
-      end
+    site_id = socket.assigns.site_id
 
-    updated = Map.put(current, policy_key, !Map.get(current, policy_key, false))
-    {:noreply, act(socket, {:update_policies, socket.assigns.site_id, updated})}
+    if policy_update_busy?(socket.assigns.busy, site_id) do
+      {:noreply, socket}
+    else
+      current =
+        case socket.assigns.site do
+          %Read{value: %{site: %{"policies" => %{} = policies}}} -> policies
+          _ -> %{}
+        end
+
+      updated = Map.put(current, policy_key, !Map.get(current, policy_key, false))
+      {:noreply, act(socket, {:update_policies, site_id, updated})}
+    end
   end
 
   def handle_event("block_agent", %{"block" => params}, socket) do
@@ -662,13 +668,46 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     |> shown()
   end
 
+  defp policy_update_busy?(busy, site_id) when is_map(busy) do
+    Enum.any?(Map.values(busy), &match?({:update_policies, ^site_id, _}, &1))
+  end
+
+  defp policy_update_busy?(_busy, _site_id), do: false
+
   defp fetch_site_detail(token, id) do
     with {:ok, site} <- SiwaControl.get_site(token, id),
          {:ok, %{"keys" => keys}} <- SiwaControl.list_site_keys(token, id) do
-      {blocked, blocked_err} = fetch_blocked_agents(token, id)
-      {events, events_err} = fetch_site_events(token, id)
-      {site_agents, agents_err} = fetch_site_agents(token, id)
-      {stats, stats_err} = fetch_site_stats(token, id, 30)
+      tasks = [
+        {:blocked, fn -> fetch_blocked_agents(token, id) end,
+         {[], "Could not load blocked agents right now. Reload the page to try again."}},
+        {:events, fn -> fetch_site_events(token, id) end,
+         {[], "Could not load recent verification events right now. Press Refresh to try again."}},
+        {:site_agents, fn -> fetch_site_agents(token, id) end,
+         {[], "Could not load the site agent roster right now. Press Refresh to try again."}},
+        {:stats, fn -> fetch_site_stats(token, id, 30) end,
+         {nil,
+          "Could not load daily activity stats right now. Press 30 days or 90 days to retry."}}
+      ]
+
+      results =
+        tasks
+        |> Regents.BoundedTask.async_stream(
+          fn {key, fun, _fallback} -> {key, fun.()} end,
+          max_concurrency: 4,
+          ordered: true,
+          timeout: 15_000,
+          on_timeout: :kill_task
+        )
+        |> Enum.zip(tasks)
+        |> Map.new(fn
+          {{:ok, {key, res}}, _} -> {key, res}
+          {_, {key, _fun, fallback}} -> {key, fallback}
+        end)
+
+      {blocked, blocked_err} = Map.fetch!(results, :blocked)
+      {events, events_err} = Map.fetch!(results, :events)
+      {site_agents, agents_err} = Map.fetch!(results, :site_agents)
+      {stats, stats_err} = Map.fetch!(results, :stats)
 
       section_errors =
         %{
@@ -2729,7 +2768,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
               </P.status>
             </span>
             <P.button
-              :if={is_binary(ev["subject"]) and not MapSet.member?(@blocked_subjects, ev["subject"])}
+              :if={is_binary(ev["subject"]) and not blocked_member?(@blocked_subjects, ev["subject"])}
               id={"siwa-event-block-#{ev["id"]}"}
               type="button"
               variant="quiet"
@@ -2744,7 +2783,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
             <P.button
               :if={
                 is_binary(ev["agentBookHumanId"]) and
-                  not MapSet.member?(@blocked_humans, ev["agentBookHumanId"])
+                  not blocked_member?(@blocked_humans, ev["agentBookHumanId"])
               }
               id={"siwa-event-block-human-#{ev["id"]}"}
               type="button"
@@ -3469,7 +3508,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
                 {if @selected == ag["subject"], do: "Hide details", else: "Details"}
               </P.button>
               <P.button
-                :if={not MapSet.member?(@blocked_subjects, ag["subject"])}
+                :if={not blocked_member?(@blocked_subjects, ag["subject"])}
                 id={"siwa-roster-block-#{ag["id"]}"}
                 type="button"
                 variant="quiet"
@@ -3484,7 +3523,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
               <P.button
                 :if={
                   ag["agentBook"] &&
-                    not MapSet.member?(@blocked_humans, ag["agentBook"]["humanId"])
+                    not blocked_member?(@blocked_humans, ag["agentBook"]["humanId"])
                 }
                 id={"siwa-roster-block-human-#{ag["id"]}"}
                 type="button"
@@ -3575,9 +3614,15 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   defp blocked_set(entries, kinds) do
     entries
-    |> Enum.filter(&(&1["kind"] in kinds))
-    |> MapSet.new(& &1["value"])
+    |> Enum.filter(&(&1["kind"] in kinds and is_binary(&1["value"])))
+    |> MapSet.new(&(&1["value"] |> String.trim() |> String.downcase()))
   end
+
+  defp blocked_member?(set, value) when is_binary(value) do
+    MapSet.member?(set, value |> String.trim() |> String.downcase())
+  end
+
+  defp blocked_member?(_set, _value), do: false
 
   defp agent_signals?(agent) do
     agent.effective_policy in ["hybrid_both", "pq_only"] or

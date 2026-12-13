@@ -336,7 +336,7 @@ defmodule RegentsWeb.Cloak do
       icon: "tee",
       title: "Trust & Proofs, TEE & TLS 1.3",
       detail:
-        "Verifies Intel TDX quotes & NVIDIA verdicts before E2EE v3 + response signatures; inspect attestations, build hashes, formal proofs, and export redacted cloud audit receipts",
+        "Verifies Intel TDX quotes & NVIDIA verdicts before E2EE v4 + response signatures; inspect attestations, build hashes, formal proofs, and export redacted cloud audit receipts",
       status: "Pinned"
     },
     %{
@@ -577,7 +577,7 @@ defmodule RegentsWeb.Cloak do
   ]
 
   @integrations_gallery [
-    # Local AI (7)
+    # Local AI (6)
     %{
       id: "thinking-machines",
       name: "Thinking Machines",
@@ -1009,7 +1009,7 @@ defmodule RegentsWeb.Cloak do
       id: "modes-and-payments",
       summary: "3 modes, 5 Cloak Incognito rails & cross-rail payments",
       body:
-        "1) Local AI: Apple MLX (Inkling 2 Mini, 10.21 GB download · ~5.6 GB RAM, ~74 tok/s on M4 Max), Metal llama.cpp GGUF (including Ora Computing 2.6bpw & 2.4bpw with libmtmd Photos Q&A), or loopback 127.0.0.1 discovery (LM Studio, Ollama, mlx-serve, Splash, TensorFold) with Saved Project Profiles, Local Voice Notes, and macOS Services & Shortcuts. 2) Private Cloud Inference: opt-in Smart Private Cloud failover across NEAR AI Gateway (Intel TDX + NVIDIA GPU TEE, E2EE v3, TLS 1.3 pinned with opt-in strict hybrid PQ guard), Venice AI (Base USDC x402 or API key), Boundless (Tempo USDC.e MPP), and zkAPI (local Qwen 3.5 9B rewrite + Tor + fresh one-time key per turn from an ETH deposit), plus 1-tap Relay.link + Circle CCTP V2 cross-rail bridging across all 12 pairs (Arc USDC, gasless Base USDC, Tempo USDC.e, zkAPI ETH), card/Apple Pay funding, and encrypted .cloakvault wallet recovery. 3) Inference Serving: EigenLayer's Darkbloom (macOS 27+, signed binary check + Mac Guardrails). Cloak Incognito (http://127.0.0.1:8742) serves both Anthropic Messages (/v1/messages) and OpenAI (/v1/chat/completions) across all 5 rails with daily & monthly fail-closed Spend Guardrails."
+        "1) Local AI: Apple MLX (Inkling 2 Mini, 10.21 GB download · ~5.6 GB RAM, ~74 tok/s on M4 Max), Metal llama.cpp GGUF (including Ora Computing 2.6bpw & 2.4bpw with libmtmd Photos Q&A), or loopback 127.0.0.1 discovery (LM Studio, Ollama, mlx-serve, Splash, TensorFold) with Saved Project Profiles, Local Voice Notes, and macOS Services & Shortcuts. 2) Private Cloud Inference: opt-in Smart Private Cloud failover across NEAR AI Gateway (Intel TDX + NVIDIA GPU TEE, E2EE v4, TLS 1.3 pinned with opt-in strict hybrid PQ guard), Venice AI (Base USDC x402 or API key), Boundless (Tempo USDC.e MPP), and zkAPI (local Qwen 3.5 9B rewrite + Tor + fresh one-time key per turn from an ETH deposit), plus 1-tap Relay.link + Circle CCTP V2 cross-rail bridging across all 12 pairs (Arc USDC, gasless Base USDC, Tempo USDC.e, zkAPI ETH), card/Apple Pay funding, and encrypted .cloakvault wallet recovery. 3) Inference Serving: EigenLayer's Darkbloom (macOS 27+, signed binary check + Mac Guardrails). Cloak Incognito (http://127.0.0.1:8742) serves both Anthropic Messages (/v1/messages) and OpenAI (/v1/chat/completions) across all 5 rails with daily & monthly fail-closed Spend Guardrails."
     },
     %{
       id: "privacy-boundaries",
@@ -1073,22 +1073,48 @@ defmodule RegentsWeb.Cloak do
     sums_url: "https://github.com/regents-ai/cloak/releases/download/0.10.10-919/SHA256SUMS.txt"
   }
 
+  @cache_table :regents_cloak_metadata_cache
   @latest_checksums_url "https://github.com/regents-ai/cloak/releases/latest/download/checksums.json"
   @latest_release_ttl_ms :timer.minutes(5)
   @latest_release_throttle_ms :timer.seconds(30)
-  @latest_release_cache_key {__MODULE__, :latest_release}
-  @latest_release_refresh_key {__MODULE__, :latest_release_refresh_at}
+  @latest_release_cache_key :latest_release
+  @latest_release_refresh_key :latest_release_refresh_at
 
   @github_api_url "https://api.github.com/repos/regents-ai/cloak"
   @github_stars_ttl_ms :timer.minutes(10)
   @github_stars_throttle_ms :timer.seconds(30)
-  @github_stars_cache_key {__MODULE__, :github_stars}
-  @github_stars_refresh_key {__MODULE__, :github_stars_refresh_at}
+  @github_stars_cache_key :github_stars
+  @github_stars_refresh_key :github_stars_refresh_at
+
+  defp cache_get(key) do
+    case :ets.whereis(@cache_table) do
+      :undefined ->
+        nil
+
+      _tid ->
+        case :ets.lookup(@cache_table, key) do
+          [{^key, val}] -> val
+          _ -> nil
+        end
+    end
+  end
+
+  defp cache_put(key, val) do
+    Regents.EtsOwner.ensure_table(@cache_table, [
+      :named_table,
+      :public,
+      :set,
+      read_concurrency: true
+    ])
+
+    :ets.insert(@cache_table, {key, val})
+    :ok
+  end
 
   def github_stars do
     now = System.monotonic_time(:millisecond)
 
-    case :persistent_term.get(@github_stars_cache_key, nil) do
+    case cache_get(@github_stars_cache_key) do
       {count, fetched_at} when is_integer(count) and now - fetched_at < @github_stars_ttl_ms ->
         count
 
@@ -1105,7 +1131,7 @@ defmodule RegentsWeb.Cloak do
   def github_stars_fresh? do
     now = System.monotonic_time(:millisecond)
 
-    case :persistent_term.get(@github_stars_cache_key, nil) do
+    case cache_get(@github_stars_cache_key) do
       {count, fetched_at} when is_integer(count) and now - fetched_at < @github_stars_ttl_ms ->
         true
 
@@ -1116,15 +1142,11 @@ defmodule RegentsWeb.Cloak do
 
   def refresh_github_stars do
     now = System.monotonic_time(:millisecond)
-    :persistent_term.put(@github_stars_refresh_key, now)
+    cache_put(@github_stars_refresh_key, now)
 
     case fetch_github_stars() do
       {:ok, count} ->
-        :persistent_term.put(
-          @github_stars_cache_key,
-          {count, System.monotonic_time(:millisecond)}
-        )
-
+        cache_put(@github_stars_cache_key, {count, System.monotonic_time(:millisecond)})
         {:ok, count}
 
       :error ->
@@ -1144,12 +1166,12 @@ defmodule RegentsWeb.Cloak do
 
   defp refresh_github_stars_async do
     now = System.monotonic_time(:millisecond)
-    last_attempt = :persistent_term.get(@github_stars_refresh_key, nil)
+    last_attempt = cache_get(@github_stars_refresh_key)
 
     if is_nil(last_attempt) or now - last_attempt >= @github_stars_throttle_ms do
-      :persistent_term.put(@github_stars_refresh_key, now)
+      cache_put(@github_stars_refresh_key, now)
 
-      Task.start(fn ->
+      Regents.BoundedTask.start(fn ->
         refresh_github_stars()
       end)
     end
@@ -1182,7 +1204,7 @@ defmodule RegentsWeb.Cloak do
   def latest_release do
     now = System.monotonic_time(:millisecond)
 
-    case :persistent_term.get(@latest_release_cache_key, nil) do
+    case cache_get(@latest_release_cache_key) do
       {release, fetched_at} when is_map(release) and now - fetched_at < @latest_release_ttl_ms ->
         release
 
@@ -1204,7 +1226,7 @@ defmodule RegentsWeb.Cloak do
   def latest_release_fresh? do
     now = System.monotonic_time(:millisecond)
 
-    case :persistent_term.get(@latest_release_cache_key, nil) do
+    case cache_get(@latest_release_cache_key) do
       {release, fetched_at} when is_map(release) and now - fetched_at < @latest_release_ttl_ms ->
         true
 
@@ -1215,15 +1237,11 @@ defmodule RegentsWeb.Cloak do
 
   def refresh_latest_release do
     now = System.monotonic_time(:millisecond)
-    :persistent_term.put(@latest_release_refresh_key, now)
+    cache_put(@latest_release_refresh_key, now)
 
     case fetch_latest_release() do
       {:ok, release} ->
-        :persistent_term.put(
-          @latest_release_cache_key,
-          {release, System.monotonic_time(:millisecond)}
-        )
-
+        cache_put(@latest_release_cache_key, {release, System.monotonic_time(:millisecond)})
         {:ok, release}
 
       :error ->
@@ -1233,12 +1251,12 @@ defmodule RegentsWeb.Cloak do
 
   defp refresh_latest_release_async do
     now = System.monotonic_time(:millisecond)
-    last_attempt = :persistent_term.get(@latest_release_refresh_key, nil)
+    last_attempt = cache_get(@latest_release_refresh_key)
 
     if is_nil(last_attempt) or now - last_attempt >= @latest_release_throttle_ms do
-      :persistent_term.put(@latest_release_refresh_key, now)
+      cache_put(@latest_release_refresh_key, now)
 
-      Task.start(fn ->
+      Regents.BoundedTask.start(fn ->
         refresh_latest_release()
       end)
     end
@@ -1813,7 +1831,7 @@ defmodule RegentsWeb.Cloak do
         "Metal llama.cpp (Qwen 3.5 9B rewriter)",
         "On-device Neural PII (NewmeanPII · fail-closed)",
         "Boundless (Tempo USDC.e MPP)",
-        "NEAR AI Cloud (Intel TDX + NVIDIA TEE · E2EE v3 · TLS 1.3)",
+        "NEAR AI Cloud (Intel TDX + NVIDIA TEE · E2EE v4 · TLS 1.3)",
         "Venice AI (Base USDC x402)",
         "zkAPI (Ethereum ETH) & Relay.link + Circle CCTP V2 Cross-Rail Bridge",
         "Trust & Proofs (TEE Attestations · Formal Proofs · Redacted Audit Receipts)",
@@ -2047,7 +2065,7 @@ defmodule RegentsWeb.Cloak do
     - **Homebrew (Mac 0.10.8):** `#{@brew_command}`
     - **Did I obtain the intended release?** Pinned release `#{checksums.tag}` · Apple Developer ID Team `#{checksums.team_id}` · DMG SHA-256 `#{checksums.dmg_sha256}` · [GitHub Release](#{checksums.release_url}) · [SHA256SUMS.txt](#{checksums.sums_url}) · [Full install & verification commands](#{RegentsWeb.PublicDocuments.url(@install_path <> "#verify")}). Not yet independently audited.
     - **What happens to my requests?** Choose `Local only` (0 bytes out), `Anon only` (Tor + unlinkable zkAPI + local rewriter), or `All modes` (opt-in TEE / ZDR cloud providers). See [Trust boundaries](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)}).
-    - **What protection applies to my existing tools?** External coding agents retain their own local OS and filesystem permissions unless routed through Cloak Incognito (`127.0.0.1:8742`) or run inside the Sealed Linux MicroVM. Formal models (43 TLA+ models & 6 Z3 proofs) verify wallet spend guardrails, security profile lockouts, and firewall rules — not every line of app code.
+    - **What protection applies to my existing tools?** External coding agents retain their own local OS and filesystem permissions unless routed through Cloak Incognito (`127.0.0.1:8742`) or run inside the Sealed Linux MicroVM. Formal models (44 TLA+ models & 6 Z3 proofs) verify wallet spend guardrails, security profile lockouts, and firewall rules — not every line of app code.
     - [Source on GitHub](#{@source_url}) · [Cloak reference docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})
     """
   end

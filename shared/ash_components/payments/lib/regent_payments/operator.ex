@@ -28,11 +28,12 @@ defmodule RegentPayments.Operator do
   @spec send(TxData.t(), String.t(), signer(), keyword()) :: {:ok, String.t()} | {:error, term()}
   def send(%TxData{data: data} = tx_data, to, signer, opts \\ []) do
     rpc_opts = [url: signer.rpc_url]
+    chain_id = Keyword.get(opts, :chain_id, RegentPayments.USDC.chain_id())
     tx_data = %{tx_data | data: data <> Ethers.Utils.hex_decode!(BuilderCode.suffix())}
 
     if authorizer = Keyword.get(opts, :authorize) do
       authorizer.(%{
-        chain_id: Keyword.get(opts, :chain_id, RegentPayments.USDC.chain_id()),
+        chain_id: chain_id,
         to: to,
         data: tx_data.data,
         value: 0
@@ -42,6 +43,7 @@ defmodule RegentPayments.Operator do
     with {:ok, nonce} <-
            Ethers.get_transaction_count(signer.address, block: "pending", rpc_opts: rpc_opts) do
       Ethers.send_transaction(tx_data,
+        chain_id: chain_id,
         from: signer.address,
         to: to,
         nonce: nonce,

@@ -119,13 +119,18 @@ defmodule RegentsWeb.Plugs.McpAgent do
       not json?(conn) ->
         refuse(conn, spec, :none, "unsupported_media_type")
 
-      is_list(conn.body_params["_json"]) ->
+      json_batch_body?(conn.body_params) ->
         refuse(conn, spec, :none, "batch_not_supported")
 
       true ->
         admit_call(conn, spec)
     end
   end
+
+  defp json_batch_body?(body_params) when is_map(body_params) and not is_struct(body_params),
+    do: is_list(body_params["_json"])
+
+  defp json_batch_body?(_), do: false
 
   defp admit_call(
          %{
@@ -170,7 +175,8 @@ defmodule RegentsWeb.Plugs.McpAgent do
     RateLimit.call(conn, opts)
   end
 
-  defp onboarding_pass_request?(%{body_params: params}) when is_map(params) do
+  defp onboarding_pass_request?(%{body_params: params})
+       when is_map(params) and not is_struct(params) do
     code =
       params["code"] ||
         get_in(params, ["params", "arguments", "input", "code"]) ||

@@ -46,7 +46,7 @@ export const TechtreeGlow = {
   reconnected(this: GlowHook) {
     this.motion?.observe(document.documentElement, {subtree: true, attributes: true, attributeFilter: ["data-motion"]})
     this.sync?.()
-    this.island?.resume()
+    if (!this.el.closest('[data-motion="reduced"]')) this.island?.resume()
   },
   destroyed(this: GlowHook) {
     this.motion?.disconnect()

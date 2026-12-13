@@ -1027,23 +1027,12 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
       # Claim the canonical network+tx replay key so the settled tx hash cannot
       # be replayed across rails (e.g. Arc x402 tx replayed via X-Arc-Tx-Hash or Arc MPP).
-      _ = claim_replay_keys([tx_replay_key(requirement["network"], tx_hash)], material.sha256)
-
-      complete_settled_x402_order(
+      claim_and_complete_x402_settlement(
         conn,
         prepared_order,
-        %{
-          payer: payer,
-          treasury: treasury,
-          tx_hash: tx_hash,
-          log_index: 0,
-          payment_reference: PaymentRails.payment_reference(rail, tx_hash),
-          rail: Atom.to_string(rail),
-          network: requirement["network"],
-          asset: requirement["asset"],
-          receipt_header: {"payment-response", encoded_response}
-        },
-        material
+        tx_hash,
+        encoded_response,
+        ctx
       )
     else
       {:error, reason}
@@ -1078,6 +1067,55 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         )
     end
   end
+
+  defp claim_and_complete_x402_settlement(conn, prepared_order, tx_hash, encoded_response, ctx) do
+    %{
+      rail: rail,
+      payer: payer,
+      treasury: treasury,
+      requirement: requirement,
+      material: material
+    } = ctx
+
+    case claim_replay_keys([tx_replay_key(requirement["network"], tx_hash)], material.sha256) do
+      :payment_replayed ->
+        cancel_prepared_x402_order(prepared_order)
+
+        send_replay_conflict(
+          conn,
+          "This on-chain settlement transaction has already been redeemed for a Skill Uplift order.",
+          "Submit a new payment transaction rather than reusing an already-redeemed transaction hash."
+        )
+
+      status ->
+        maybe_warn_replay_cache_unavailable(status, tx_hash)
+
+        complete_settled_x402_order(
+          conn,
+          prepared_order,
+          %{
+            payer: payer,
+            treasury: treasury,
+            tx_hash: tx_hash,
+            log_index: 0,
+            payment_reference: PaymentRails.payment_reference(rail, tx_hash),
+            rail: Atom.to_string(rail),
+            network: requirement["network"],
+            asset: requirement["asset"],
+            receipt_header: {"payment-response", encoded_response}
+          },
+          material
+        )
+    end
+  end
+
+  defp maybe_warn_replay_cache_unavailable(:replay_cache_unavailable, tx_hash) do
+    Logger.warning(
+      "Techtree x402 local replay cache unavailable for #{tx_hash}; relying on Postgres unique settlement constraint"
+    )
+  end
+
+  defp maybe_warn_replay_cache_unavailable(_status, _tx_hash), do: :ok
 
   defp verify_x402_onchain(rail, tx_hash, payer, treasury, requirement) do
     amount_atomic =

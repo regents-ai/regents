@@ -222,6 +222,7 @@ interface Chapter {
   still: string
   alt: string
   tab: HTMLButtonElement
+  bar: HTMLElement | null
   card: HTMLButtonElement | null
 }
 
@@ -253,14 +254,17 @@ function mountStage(root: HTMLElement): () => void {
       still: tab.dataset.still ?? "",
       alt: tab.dataset.alt ?? "",
       tab,
+      bar: tab.querySelector<HTMLElement>(".cloak-showcase__tab-bar"),
       card: root.querySelector<HTMLButtonElement>(`[data-stage-card="${id}"]`),
     }
   })
 
   if (!video || chapters.length === 0) return () => {}
 
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  const motionMedia = window.matchMedia("(prefers-reduced-motion: reduce)")
+  let reducedMotion = motionMedia.matches
   let activeId = chapters[0].id
+  let lastActiveId: string | null = null
   let userPaused = reducedMotion
   let inView = false
   let hasEnteredView = false
@@ -303,16 +307,25 @@ function mountStage(root: HTMLElement): () => void {
   }
 
   const setActive = (id: string, progress = 0) => {
+    const chapterChanged = id !== lastActiveId
     activeId = id
+    lastActiveId = id
     const clamped = Math.min(1, Math.max(0, progress))
+    const scaleValue = `scaleX(${clamped.toFixed(4)})`
     for (const ch of chapters) {
       const isCurrent = ch.id === id
-      ch.tab.setAttribute("aria-selected", String(isCurrent))
-      ch.tab.dataset.active = isCurrent ? "true" : "false"
-      ch.tab.style.setProperty("--cloak-tab-progress", isCurrent ? `${Math.round(clamped * 100)}%` : "0%")
-      ch.tab.style.setProperty("--cloak-tab-scale", isCurrent ? clamped.toFixed(4) : "0")
-      if (ch.card) {
-        ch.card.dataset.active = isCurrent ? "true" : "false"
+      if (chapterChanged) {
+        ch.tab.setAttribute("aria-selected", String(isCurrent))
+        ch.tab.tabIndex = isCurrent ? 0 : -1
+        ch.tab.dataset.active = isCurrent ? "true" : "false"
+        if (ch.card) {
+          ch.card.dataset.active = isCurrent ? "true" : "false"
+        }
+        if (ch.bar) {
+          ch.bar.style.transform = isCurrent ? scaleValue : "scaleX(0)"
+        }
+      } else if (isCurrent && ch.bar) {
+        ch.bar.style.transform = scaleValue
       }
     }
   }
@@ -415,15 +428,32 @@ function mountStage(root: HTMLElement): () => void {
   }
 
   const listeners: Array<() => void> = []
-  for (const ch of chapters) {
+  chapters.forEach((ch, idx) => {
     const handleSelect = () => jumpTo(ch)
+    const handleKeydown = (event: KeyboardEvent) => {
+      let nextIdx: number | null = null
+      if (event.key === "ArrowRight") nextIdx = (idx + 1) % chapters.length
+      else if (event.key === "ArrowLeft") nextIdx = (idx - 1 + chapters.length) % chapters.length
+      else if (event.key === "Home") nextIdx = 0
+      else if (event.key === "End") nextIdx = chapters.length - 1
+      if (nextIdx === null) return
+      event.preventDefault()
+      const target = chapters[nextIdx]
+      if (!target) return
+      jumpTo(target)
+      target.tab.focus()
+    }
     ch.tab.addEventListener("click", handleSelect)
-    listeners.push(() => ch.tab.removeEventListener("click", handleSelect))
+    ch.tab.addEventListener("keydown", handleKeydown)
+    listeners.push(() => {
+      ch.tab.removeEventListener("click", handleSelect)
+      ch.tab.removeEventListener("keydown", handleKeydown)
+    })
     if (ch.card) {
       ch.card.addEventListener("click", handleSelect)
       listeners.push(() => ch.card?.removeEventListener("click", handleSelect))
     }
-  }
+  })
 
   if (toggleBtn) {
     toggleBtn.addEventListener("click", onToggle)
@@ -477,6 +507,59 @@ function mountStage(root: HTMLElement): () => void {
 
   let observer: IntersectionObserver | null = null
 
+  const attachObserver = () => {
+    if (observer) return
+    if (typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1]
+          if (!entry) return
+          const rect = entry.boundingClientRect
+          const entersView =
+            entry.isIntersecting &&
+            (entry.intersectionRatio >= 0.2 ||
+              (rect.top < window.innerHeight * 0.82 && rect.bottom > 80))
+
+          if (entersView) {
+            const firstStart = !hasEnteredView
+            inView = true
+            if (firstStart) hasEnteredView = true
+            if (!document.hidden && !userPaused && !reducedMotion) {
+              playActiveChapter(firstStart)
+            }
+          } else if (!entry.isIntersecting) {
+            inView = false
+            if (!video.paused) video.pause()
+          }
+        },
+        {threshold: [0, 0.2, 0.4]},
+      )
+      observer.observe(root)
+    } else {
+      inView = true
+      hasEnteredView = true
+      playActiveChapter(true)
+    }
+  }
+
+  const onMotionChange = (event: MediaQueryListEvent) => {
+    reducedMotion = event.matches
+    const current = chapters.find((ch) => ch.id === activeId) ?? chapters[0]
+    if (reducedMotion) {
+      userPaused = true
+      video.pause()
+      stopRaf()
+      setToggleVisual(true)
+      setStageState(false)
+      showStillFor(current, true)
+      setActive(current.id, 1)
+    } else {
+      attachObserver()
+    }
+  }
+  motionMedia.addEventListener("change", onMotionChange)
+  listeners.push(() => motionMedia.removeEventListener("change", onMotionChange))
+
   if (reducedMotion) {
     video.pause()
     setToggleVisual(true)
@@ -494,38 +577,7 @@ function mountStage(root: HTMLElement): () => void {
     showStillFor(chapters[0], false)
     setActive(chapters[0].id, 0)
     setStageState(false)
-
-    if (typeof IntersectionObserver !== "undefined") {
-      observer = new IntersectionObserver(
-        (entries) => {
-          const entry = entries[entries.length - 1]
-          if (!entry) return
-          const rect = entry.boundingClientRect
-          const entersView =
-            entry.isIntersecting &&
-            (entry.intersectionRatio >= 0.2 ||
-              (rect.top < window.innerHeight * 0.82 && rect.bottom > 80))
-
-          if (entersView) {
-            const firstStart = !hasEnteredView
-            inView = true
-            if (firstStart) hasEnteredView = true
-            if (!document.hidden && !userPaused) {
-              playActiveChapter(firstStart)
-            }
-          } else if (!entry.isIntersecting) {
-            inView = false
-            if (!video.paused) video.pause()
-          }
-        },
-        {threshold: [0, 0.2, 0.4]},
-      )
-      observer.observe(root)
-    } else {
-      inView = true
-      hasEnteredView = true
-      playActiveChapter(true)
-    }
+    attachObserver()
   }
 
   const cleanup = () => {

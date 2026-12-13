@@ -313,16 +313,16 @@ defmodule RegentsWeb.Keyfleet.Components.BuyKey do
 
   defp split_overdue_hours(%{split_overdue_hours: hours}) when is_integer(hours), do: hours
 
-  defp split_overdue_hours(%{split_overdue_hours: nil, present_keys: present})
-       when is_integer(present),
-       do: nil
-
   defp split_overdue_hours(%{treasury: %{read?: true} = treasury}),
     do:
       overdue_hours_from_timestamps(
         get_in(treasury, [:waiting_since, :split]) || treasury[:next_run_at],
         treasury[:as_of]
       )
+
+  defp split_overdue_hours(%{split_overdue_hours: nil, present_keys: present})
+       when is_integer(present),
+       do: nil
 
   defp split_overdue_hours(%{id: fleet_id, sales: %{deployed?: true}}) when is_binary(fleet_id) do
     if Regents.Runtime.repo_started?() do

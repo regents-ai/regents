@@ -140,12 +140,14 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
         id="autolaunch-command-deck"
         class="home-command__cards"
         data-count={length(@cards)}
+        phx-hook="TelemetryDeck"
       >
         <.link
           :for={card <- @cards}
           id={"autolaunch-card-#{card.id}"}
           navigate={card.navigate}
           class={["home-command__card", card.primary? && "home-command__card--primary"]}
+          data-tcard
           data-card-tone={card.tone}
           data-card-interactive
         >

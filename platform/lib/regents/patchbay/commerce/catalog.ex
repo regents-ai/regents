@@ -76,7 +76,7 @@ defmodule Regents.Patchbay.Commerce.Catalog do
 
         service =
           Enum.find(services, &(&1["slug"] == needle)) ||
-            Enum.find(services, &(normalize(&1["domain"]) == needle)) ||
+            first_for_exact_domain(services, needle) ||
             first_for_origin(services, needle)
 
         if service, do: attach_live_probe(service, CatalogStore.all_map())
@@ -84,6 +84,13 @@ defmodule Regents.Patchbay.Commerce.Catalog do
   end
 
   def get(_other), do: nil
+
+  defp first_for_exact_domain(services, needle) do
+    services
+    |> Enum.filter(&(normalize(&1["domain"]) == needle))
+    |> sort_services("featured")
+    |> List.first()
+  end
 
   defp first_for_origin(services, needle) do
     case Origin.normalize(needle) do

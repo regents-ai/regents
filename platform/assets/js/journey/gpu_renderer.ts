@@ -116,12 +116,14 @@ export async function createJourneyGpuRenderer(
         dirty = true
       },
       resize(nextWidth, nextHeight) {
+        if (disposed) return
         width = nextWidth
         height = nextHeight
         output.resize([width, height])
         dirty = true
       },
       step(snap) {
+        if (disposed) return false
         if (snap) {
           progress = targetProgress
           chapter = targetChapter
@@ -178,6 +180,7 @@ export async function createJourneyGpuRenderer(
       },
     }
   } catch (error) {
+    disposed = true
     pass?.dispose()
     stage?.dispose()
     pageDevice.leave(shared, onLost)

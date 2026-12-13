@@ -35,12 +35,18 @@ defmodule Regents.Siwa.LocalReadVerifier do
   @leases_table :regents_siwa_read_leases
   @replays_table :regents_siwa_read_replays
   @policies_table :regents_siwa_policy_snapshots
+  @policy_topic "siwa:lease_policy_snapshots"
   @max_lease_ms 60_000
   @max_leases 10_000
   @max_replays 50_000
+  @negative_policy_ttl_ms 5_000
   @sweep_interval_ms 30_000
 
   @type refusal :: {pos_integer(), String.t(), String.t()}
+
+  @doc "PubSub topic used to replicate SIWA site lease-policy snapshots across nodes."
+  @spec policy_topic() :: String.t()
+  def policy_topic, do: @policy_topic
 
   def start_link(opts \\ []) do
     GenServer.start_link(__MODULE__, opts, name: __MODULE__)
@@ -107,8 +113,16 @@ defmodule Regents.Siwa.LocalReadVerifier do
         require_pq_hybrid: record.require_pq_hybrid == true,
         require_agent_book: record.require_agent_book == true,
         require_erc8004: record.require_erc8004 == true,
-        blocked_subjects: MapSet.new(record.blocked_subjects || [], &String.downcase/1),
-        blocked_humans: MapSet.new(record.blocked_humans || [])
+        blocked_subjects:
+          MapSet.new(
+            record.blocked_subjects || [],
+            &(to_string(&1) |> String.trim() |> String.downcase())
+          ),
+        blocked_humans:
+          MapSet.new(
+            record.blocked_humans || [],
+            &(to_string(&1) |> String.trim() |> String.downcase())
+          )
       }
 
       :ets.insert(@policies_table, {audience, snapshot})
@@ -187,6 +201,9 @@ defmodule Regents.Siwa.LocalReadVerifier do
       }
 
       verify_cryptographically(entry, req, now, tolerance)
+    else
+      false -> :miss
+      other -> other
     end
   end
 
@@ -219,7 +236,11 @@ defmodule Regents.Siwa.LocalReadVerifier do
   end
 
   defp check_denylist(entry, snapshot) do
-    human_id = get_in(entry.agent, ["agentBook", "humanId"])
+    human_id =
+      case get_in(entry.agent, ["agentBook", "humanId"]) do
+        id when is_binary(id) -> id |> String.trim() |> String.downcase()
+        _ -> nil
+      end
 
     blocked? =
       MapSet.member?(snapshot.blocked_subjects, entry.subject) or
@@ -235,8 +256,7 @@ defmodule Regents.Siwa.LocalReadVerifier do
 
   defp check_policy_version(entry, snapshot) do
     drifted? =
-      is_binary(snapshot.policy_version) and is_binary(entry.policy_version) and
-        snapshot.policy_version != entry.policy_version
+      is_binary(snapshot.policy_version) and snapshot.policy_version != entry.policy_version
 
     if drifted? do
       :ets.delete(@leases_table, {entry.authority, entry.receipt})
@@ -269,22 +289,54 @@ defmodule Regents.Siwa.LocalReadVerifier do
   end
 
   defp load_policy_snapshot(audience, opts) do
+    now_ms = System.monotonic_time(:millisecond)
+
     case :ets.lookup(@policies_table, audience) do
-      [{^audience, snapshot}] -> snapshot
-      [] -> maybe_load_policy_from_db(audience, Keyword.get(opts, :load_from_db?, false))
+      [{^audience, {:missing, cached_at}}] when now_ms - cached_at < @negative_policy_ttl_ms ->
+        nil
+
+      [{^audience, {:missing, _expired}}] ->
+        maybe_load_policy_from_db(
+          audience,
+          Keyword.get(opts, :load_from_db?, auto_load_from_db?()),
+          now_ms
+        )
+
+      [{^audience, snapshot}] ->
+        snapshot
+
+      [] ->
+        maybe_load_policy_from_db(
+          audience,
+          Keyword.get(opts, :load_from_db?, auto_load_from_db?()),
+          now_ms
+        )
     end
   end
 
-  defp maybe_load_policy_from_db(_audience, false), do: nil
+  defp auto_load_from_db? do
+    not is_nil(Process.whereis(Regents.Repo)) and
+      Regents.Repo.config()[:pool] != Ecto.Adapters.SQL.Sandbox
+  rescue
+    _ -> false
+  end
 
-  defp maybe_load_policy_from_db(audience, true) do
+  defp maybe_load_policy_from_db(_audience, false, _now_ms), do: nil
+
+  defp maybe_load_policy_from_db(audience, true, now_ms) do
     with {:ok, record} <- SiwaDomain.get_site_lease_policy(audience, actor: %SystemActor{}),
          :ok <- put_policy_snapshot(record),
-         [{^audience, snap}] <- :ets.lookup(@policies_table, audience) do
+         [{^audience, snap}] when is_map(snap) <- :ets.lookup(@policies_table, audience) do
       snap
     else
-      _ -> nil
+      _ ->
+        :ets.insert(@policies_table, {audience, {:missing, now_ms}})
+        nil
     end
+  rescue
+    _ -> nil
+  catch
+    :exit, _ -> nil
   end
 
   defp verify_cryptographically(%{effective_policy: :ecc_only} = entry, req, now, tolerance) do
@@ -314,6 +366,9 @@ defmodule Regents.Siwa.LocalReadVerifier do
         {:ok, _verified} ->
           {:ok, Map.put(entry.agent, "verifiedLocally", true)}
 
+        {:error, :replay_capacity_exceeded} ->
+          :miss
+
         {:error, reason} ->
           {:error, map_error(reason)}
       end
@@ -338,6 +393,9 @@ defmodule Regents.Siwa.LocalReadVerifier do
            ) do
       {:ok, Map.put(entry.agent, "verifiedLocally", true)}
     else
+      {:error, :replay_capacity_exceeded} ->
+        :miss
+
       {:error, reason} ->
         {:error, map_error(reason)}
     end
@@ -365,21 +423,38 @@ defmodule Regents.Siwa.LocalReadVerifier do
 
   defp consume_local_replay(replay_key, expires_unix_seconds) do
     now_s = System.system_time(:second)
-    maybe_cap_table(@replays_table, @max_replays)
 
-    case :ets.insert_new(@replays_table, {replay_key, expires_unix_seconds}) do
-      true ->
-        :ok
+    case :ets.lookup(@replays_table, replay_key) do
+      [{^replay_key, exp}] when exp > now_s ->
+        {:error, :replayed_request}
 
-      false ->
-        case :ets.lookup(@replays_table, replay_key) do
-          [{^replay_key, exp}] when exp <= now_s ->
-            :ets.insert(@replays_table, {replay_key, expires_unix_seconds})
-            :ok
+      [{^replay_key, exp}] ->
+        :ets.match_delete(@replays_table, {replay_key, exp})
+        insert_fresh_replay(replay_key, expires_unix_seconds, now_s)
 
-          _ ->
-            {:error, :replayed_request}
-        end
+      [] ->
+        insert_fresh_replay(replay_key, expires_unix_seconds, now_s)
+    end
+  end
+
+  defp insert_fresh_replay(replay_key, expires_unix_seconds, now_s) do
+    with :ok <- ensure_replay_capacity(now_s) do
+      case :ets.insert_new(@replays_table, {replay_key, expires_unix_seconds}) do
+        true -> :ok
+        false -> {:error, :replayed_request}
+      end
+    end
+  end
+
+  defp ensure_replay_capacity(now_s) do
+    if :ets.info(@replays_table, :size) < @max_replays do
+      :ok
+    else
+      :ets.select_delete(@replays_table, [{{:_, :"$1"}, [{:"=<", :"$1", now_s}], [true]}])
+
+      if :ets.info(@replays_table, :size) < @max_replays,
+        do: :ok,
+        else: {:error, :replay_capacity_exceeded}
     end
   end
 
@@ -457,7 +532,7 @@ defmodule Regents.Siwa.LocalReadVerifier do
         stale? =
           entry.audience == audience and
             (MapSet.member?(snapshot.blocked_subjects, entry.subject) or
-               (is_binary(snapshot.policy_version) and is_binary(entry.policy_version) and
+               (is_binary(snapshot.policy_version) and
                   snapshot.policy_version != entry.policy_version))
 
         if stale?, do: :ets.delete(@leases_table, key)
@@ -475,8 +550,19 @@ defmodule Regents.Siwa.LocalReadVerifier do
     :ets.new(@leases_table, [:named_table, :public, :set, read_concurrency: true])
     :ets.new(@replays_table, [:named_table, :public, :set, write_concurrency: true])
     :ets.new(@policies_table, [:named_table, :public, :set, read_concurrency: true])
+
+    if Process.whereis(Regents.PubSub) do
+      Phoenix.PubSub.subscribe(Regents.PubSub, @policy_topic)
+    end
+
     schedule_sweep()
     {:ok, %{}}
+  end
+
+  @impl true
+  def handle_info({:siwa_policy_snapshot, record}, state) when is_map(record) do
+    put_policy_snapshot(record)
+    {:noreply, state}
   end
 
   @impl true

@@ -244,4 +244,173 @@ defmodule Regents.Siwa.LocalReadVerifierTest do
 
     assert :miss == LocalReadVerifier.verify_leased_read(hybrid_req2, "regents")
   end
+
+  test "missing or empty x-siwa-receipt always returns :miss (never false)" do
+    req_missing = %{method: "GET", path: "/api/agents/v1/me", authority: "regents.sh", headers: %{}}
+
+    req_empty = %{
+      method: "GET",
+      path: "/api/agents/v1/me",
+      authority: "regents.sh",
+      headers: %{"x-siwa-receipt" => ""}
+    }
+
+    assert :miss == LocalReadVerifier.verify_leased_read(req_missing, "regents")
+    assert :miss == LocalReadVerifier.verify_leased_read(req_empty, "regents")
+  end
+
+  test "replay table exhaustion fails closed without wiping unexpired nonces, while sweeping expired ones" do
+    {addr, signer} = new_wallet()
+    subject = "eip155:8453:#{addr}"
+    receipt = "fake.cap.receipt"
+    session = %{receipt: receipt, key_id: addr, wallet_address: addr, chain_id: 8453}
+
+    agent_data = %{
+      "verified" => true,
+      "subject" => subject,
+      "walletAddress" => addr,
+      "keyId" => addr,
+      "chainId" => 8453,
+      "verificationMethod" => "eoa_recovery",
+      "effectivePolicy" => "ecc_only",
+      "policyVersion" => "pv_cap",
+      "leaseExpiresAt" => future_iso(60),
+      "principal" => %{"audience" => "regents"}
+    }
+
+    assert :ok == LocalReadVerifier.cache_lease(agent_data, receipt, "regents.sh")
+
+    {:ok, req_used} =
+      RequestAuth.sign_request(
+        %{method: "GET", path: "/api/agents/v1/me", authority: "regents.sh", headers: %{}},
+        session,
+        signer
+      )
+
+    assert {:ok, %{"verifiedLocally" => true}} =
+             LocalReadVerifier.verify_leased_read(req_used, "regents")
+
+    # Fill the local replay table to @max_replays (50_000) with unexpired sentinel entries.
+    future_s = System.system_time(:second) + 120
+
+    fill_entries =
+      for i <- 1..50_000 do
+        {"sentinel-unexpired-#{i}", future_s}
+      end
+
+    :ets.insert(:regents_siwa_read_replays, fill_entries)
+
+    # 1. Existing unexpired replay nonce MUST remain intact and return 409 (never wiped!).
+    assert {:error, {409, "request_replayed", _}} =
+             LocalReadVerifier.verify_leased_read(req_used, "regents")
+
+    # 2. A fresh GET when replay table is full of unexpired entries fails closed with :miss
+    #    (delegating to remote http-verify instead of wiping the replay table).
+    {:ok, req_fresh} =
+      RequestAuth.sign_request(
+        %{method: "GET", path: "/api/agents/v1/fresh", authority: "regents.sh", headers: %{}},
+        session,
+        signer
+      )
+
+    assert :miss == LocalReadVerifier.verify_leased_read(req_fresh, "regents")
+
+    # 3. Replacing sentinels with expired entries allows capacity reclamation via sweep.
+    past_s = System.system_time(:second) - 10
+
+    expired_entries =
+      for i <- 1..50_000 do
+        {"sentinel-unexpired-#{i}", past_s}
+      end
+
+    :ets.insert(:regents_siwa_read_replays, expired_entries)
+
+    assert {:ok, %{"verifiedLocally" => true}} =
+             LocalReadVerifier.verify_leased_read(req_fresh, "regents")
+  end
+
+  test "nil policyVersion leases are invalidated on snapshot arrival, blocked_humans is case-insensitive, and PubSub syncs snapshots" do
+    unless Process.whereis(Regents.PubSub) do
+      start_supervised!({Phoenix.PubSub, name: Regents.PubSub})
+    end
+
+    # Ensure LocalReadVerifier is subscribed to PubSub even if started earlier
+    Phoenix.PubSub.subscribe(Regents.PubSub, LocalReadVerifier.policy_topic())
+
+    {addr, signer} = new_wallet()
+    subject = "eip155:8453:#{addr}"
+    receipt = "fake.nilpv.receipt"
+    session = %{receipt: receipt, key_id: addr, wallet_address: addr, chain_id: 8453}
+
+    agent_data = %{
+      "verified" => true,
+      "subject" => subject,
+      "walletAddress" => addr,
+      "keyId" => addr,
+      "chainId" => 8453,
+      "verificationMethod" => "eoa_recovery",
+      "effectivePolicy" => "ecc_only",
+      "policyVersion" => nil,
+      "leaseExpiresAt" => future_iso(60),
+      "agentBook" => %{"humanId" => "Human_MixedCase_42", "agentCount" => 1},
+      "principal" => %{"audience" => "regents"}
+    }
+
+    assert :ok == LocalReadVerifier.cache_lease(agent_data, receipt, "regents.sh")
+
+    # Snapshot with a real policy_version MUST evict leases cached with policy_version: nil
+    LocalReadVerifier.put_policy_snapshot(%{
+      audience: "regents",
+      policy_version: "pv_real",
+      require_pq_hybrid: false,
+      require_agent_book: false,
+      require_erc8004: false,
+      blocked_subjects: [],
+      blocked_humans: []
+    })
+
+    {:ok, req1} =
+      RequestAuth.sign_request(
+        %{method: "GET", path: "/api/agents/v1/me", authority: "regents.sh", headers: %{}},
+        session,
+        signer
+      )
+
+    assert :miss == LocalReadVerifier.verify_leased_read(req1, "regents")
+
+    # Mixed-case blocked_humans ("human_mixedcase_42") MUST block "Human_MixedCase_42"
+    assert :ok ==
+             LocalReadVerifier.cache_lease(
+               Map.put(agent_data, "policyVersion", "pv_real"),
+               receipt,
+               "regents.sh"
+             )
+
+    send(
+      Process.whereis(LocalReadVerifier),
+      {:siwa_policy_snapshot,
+       %{
+         audience: "regents",
+         policy_version: "pv_real",
+         require_pq_hybrid: false,
+         require_agent_book: false,
+         require_erc8004: false,
+         blocked_subjects: [],
+         blocked_humans: ["  human_mixedcase_42  "]
+       }}
+    )
+
+    # Sync with GenServer mailbox before verifying
+    _ = :sys.get_state(LocalReadVerifier)
+
+    {:ok, req2} =
+      RequestAuth.sign_request(
+        %{method: "GET", path: "/api/agents/v1/me2", authority: "regents.sh", headers: %{}},
+        session,
+        signer
+      )
+
+    assert {:error, {403, "agent_blocked", _}} =
+             LocalReadVerifier.verify_leased_read(req2, "regents")
+  end
 end

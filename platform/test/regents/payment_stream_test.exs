@@ -529,4 +529,77 @@ defmodule Regents.PaymentStreamTest do
     assert pb_source.rails == %{"base_x402" => %{count: 1, atomic: 100_000}}
     assert pb_source.count_24h == 1
   end
+
+  test "rejects string/integer private flags, string paid_with credits, and zcash/ZEC metadata; preserves concurrent live writes" do
+    now = DateTime.utc_now()
+    tx = "0x" <> String.duplicate("ab", 32)
+
+    for private_override <- [
+          %{private: "true"},
+          %{"private" => "TRUE"},
+          %{shielded: "1"},
+          %{"shielded" => 1},
+          %{is_private: "yes"},
+          %{private: "on"},
+          %{network: "zcash:mainnet"},
+          %{asset: "ZEC"},
+          %{"asset" => "zec"}
+        ] do
+      attrs =
+        Map.merge(
+          %{visibility: "public_stream_allowed", protocol: "x402", rail: "base_x402"},
+          private_override
+        )
+
+      refute PaymentStream.public_stream_eligible?(attrs),
+             "expected #{inspect(private_override)} to fail closed"
+    end
+
+    # String-keyed "paid_with" => "CREDITS " in telemetry must be ignored
+    :telemetry.execute(
+      [:regent_payments, :payment, :settled],
+      %{amount_atomic: 250_000},
+      %{
+        "id" => "rp-str-credits",
+        "site" => "patchbay",
+        "kind" => "agent_tip",
+        "network" => "eip155:8453",
+        "asset" => "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        "transaction_hash" => tx,
+        "settled_at" => now,
+        "paid_with" => " CREDITS "
+      }
+    )
+
+    assert PaymentStream.snapshot()["payments"] == []
+
+    # 20 concurrent record_live calls must lose zero events (atomic per-event ETS live buffer)
+    tasks =
+      for i <- 1..20 do
+        Task.async(fn ->
+          tx_i = "0x" <> String.pad_leading(Integer.to_string(i, 16), 64, "0")
+
+          PaymentStream.record_live(%{
+            id: "concurrent-#{i}",
+            visibility: "public_stream_allowed",
+            protocol: "x402",
+            rail: "base_x402",
+            network: "eip155:8453",
+            product: "Patchbay",
+            action: "Agent tip",
+            amount_atomic: 10_000,
+            payer: "0x1111111111111111111111111111111111112222",
+            tx_hash: tx_i,
+            settled_at: DateTime.add(now, i, :millisecond)
+          })
+        end)
+      end
+
+    results = Task.await_many(tasks, 5_000)
+    assert Enum.all?(results, &match?({:ok, _}, &1))
+
+    snap = PaymentStream.snapshot()
+    assert length(snap["payments"]) == 20
+    assert snap["summary"]["total_count"] == 20
+  end
 end

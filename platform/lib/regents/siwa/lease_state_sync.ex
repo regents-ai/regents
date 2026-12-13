@@ -50,6 +50,15 @@ defmodule Regents.Siwa.LeaseStateSync do
          {:ok, attrs} <- build_attrs(data),
          {:ok, record} <- Siwa.upsert_site_lease_policy(attrs, actor: %SystemActor{}) do
       LocalReadVerifier.put_policy_snapshot(record)
+
+      if Process.whereis(Regents.PubSub) do
+        Phoenix.PubSub.broadcast(
+          Regents.PubSub,
+          LocalReadVerifier.policy_topic(),
+          {:siwa_policy_snapshot, record}
+        )
+      end
+
       {:ok, record}
     else
       {:error, reason} = err ->

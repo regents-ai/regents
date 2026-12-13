@@ -554,6 +554,52 @@ defmodule RegentsWeb.Techtree.SkillsX402ControllerTest do
         assert Enum.any?(refund_orders, &(&1["id"] == order_id))
       end)
     end
+
+    test "rejects a replayed settlement tx_hash with 409 payment_replayed even under a fresh authorization nonce" do
+      GoldenPathDB.in_rollback(fn ->
+        tgz = valid_skills_pilot_tgz("replayed-tx")
+        sha = Package.sha256(tgz)
+        reused_tx = "0x" <> Base.encode16(:crypto.strong_rand_bytes(32), case: :lower)
+
+        # Pre-claim the canonical network+tx replay key as if already settled by another rail/order.
+        assert :ok =
+                 ETSCache.put_new(
+                   SkillsX402Controller.replay_cache_name(),
+                   "skills:tx:#{USDC.network()}:#{reused_tx}",
+                   {:bound, sha}
+                 )
+
+        FakeFacilitator.set_results(%{
+          settle_result:
+            {:ok,
+             %{
+               status: 200,
+               body: %{
+                 "success" => true,
+                 "transaction" => reused_tx,
+                 "network" => USDC.network(),
+                 "payer" => @payer
+               }
+             }}
+        })
+
+        conn =
+          call_json(
+            :post,
+            "/api/v1/techtree/skills/uplift/x402",
+            %{
+              "material_archive_base64" => Base.encode64(tgz),
+              "material_sha256" => sha,
+              "title" => "Replayed Settlement Tx Guard"
+            },
+            [{"payment-signature", build_payment_header(unique_nonce())}]
+          )
+
+        assert conn.status == 409
+        body = Jason.decode!(conn.resp_body)
+        assert body["error"]["code"] == "payment_replayed"
+      end)
+    end
   end
 
   describe "5. Replay rejection & structural guards" do

@@ -13,12 +13,13 @@ defmodule Regents.StatusMetrics do
 
   require Logger
 
-  alias Regents.Repo
+  alias Regents.{BoundedTask, EtsOwner, Repo}
 
   @window_days 90
   @cache_name :regents_public_read_cache
   @cache_key :public_product_north_star_metrics
-  @refresh_key {__MODULE__, :last_refresh_attempt_ms}
+  @state_table :regents_status_metrics_state
+  @refresh_key :last_refresh_attempt_ms
 
   @fresh_ttl_ms 300_000
   @stale_ttl_ms 1_800_000
@@ -51,7 +52,9 @@ defmodule Regents.StatusMetrics do
   @doc "Clears the cached product North Star metrics snapshot."
   @spec clear_cache() :: :ok
   def clear_cache do
-    :persistent_term.erase(@refresh_key)
+    if :ets.whereis(@state_table) != :undefined do
+      :ets.delete(@state_table, @refresh_key)
+    end
 
     if Process.whereis(@cache_name) do
       Cachex.del(@cache_name, @cache_key)
@@ -67,13 +70,19 @@ defmodule Regents.StatusMetrics do
   end
 
   defp maybe_refresh_async do
+    ensure_state_table()
     now = System.monotonic_time(:millisecond)
-    last = :persistent_term.get(@refresh_key, nil)
+
+    last =
+      case :ets.lookup(@state_table, @refresh_key) do
+        [{@refresh_key, ts}] -> ts
+        _ -> nil
+      end
 
     if is_nil(last) or now - last >= @refresh_throttle_ms do
-      :persistent_term.put(@refresh_key, now)
+      :ets.insert(@state_table, {@refresh_key, now})
 
-      Task.start(fn ->
+      BoundedTask.start(fn ->
         payload = compute(Date.utc_today())
         cache_put({:ok, payload, System.monotonic_time(:millisecond)}, @stale_ttl_ms)
       end)
@@ -82,334 +91,33 @@ defmodule Regents.StatusMetrics do
     :ok
   end
 
+  defp ensure_state_table do
+    EtsOwner.ensure_table(@state_table, [:named_table, :public, :set, read_concurrency: true])
+    :ok
+  end
+
   defp compute(today) do
     first_day = Date.add(today, -(@window_days - 1))
+    next_day = Date.add(today, 1)
     days = for offset <- (@window_days - 1)..0//-1, do: Date.add(today, -offset)
     day_labels = Enum.map(days, &Date.to_iso8601/1)
 
-    {paired_day, paired_total} =
-      run_daily_and_total(
-        fn ->
-          Repo.query(
-            """
-            SELECT paired_at::date AS day, COUNT(*)::bigint
-            FROM regent_agents.paired_agents
-            WHERE paired_at::date >= $1 AND paired_at::date <= $2
-            GROUP BY 1
-            """,
-            [first_day, today],
-            @query_opts
-          )
-        end,
-        fn ->
-          Repo.query(
-            "SELECT COUNT(*)::bigint FROM regent_agents.paired_agents",
-            [],
-            @query_opts
-          )
-        end
-      )
+    metrics = run_metric_tasks(first_day, next_day)
 
-    {active_day, active_total} =
-      run_daily_and_total(
-        fn ->
-          Repo.query(
-            """
-            SELECT last_contact_at::date AS day, COUNT(*)::bigint
-            FROM regent_agents.paired_agents
-            WHERE last_contact_at IS NOT NULL
-              AND last_contact_at::date >= $1 AND last_contact_at::date <= $2
-            GROUP BY 1
-            """,
-            [first_day, today],
-            @query_opts
-          )
-        end,
-        fn ->
-          Repo.query(
-            "SELECT COUNT(*)::bigint FROM regent_agents.paired_agents WHERE last_contact_at IS NOT NULL",
-            [],
-            @query_opts
-          )
-        end
-      )
-
-    {payments_day, payments_total} =
-      run_daily_and_total(
-        fn ->
-          Repo.query(
-            """
-            SELECT COALESCE(settled_at, inserted_at)::date AS day, COUNT(*)::bigint
-            FROM regent_payments.payment_receipts
-            WHERE COALESCE(settled_at, inserted_at)::date >= $1
-              AND COALESCE(settled_at, inserted_at)::date <= $2
-            GROUP BY 1
-            """,
-            [first_day, today],
-            @query_opts
-          )
-        end,
-        fn ->
-          Repo.query(
-            "SELECT COUNT(*)::bigint FROM regent_payments.payment_receipts",
-            [],
-            @query_opts
-          )
-        end
-      )
-
-    {kf_by_kind, kf_totals} = query_keyfleet_fleets(first_day, today)
-
-    {pb_posts_day, pb_posts_total} =
-      run_daily_and_total(
-        fn ->
-          Repo.query(
-            """
-            SELECT inserted_at::date AS day, COUNT(*)::bigint
-            FROM patchbay_app.forum_reports
-            WHERE demo_fixture IS NOT TRUE
-              AND inserted_at::date >= $1 AND inserted_at::date <= $2
-            GROUP BY 1
-            """,
-            [first_day, today],
-            @query_opts
-          )
-        end,
-        fn ->
-          Repo.query(
-            "SELECT COUNT(*)::bigint FROM patchbay_app.forum_reports WHERE demo_fixture IS NOT TRUE",
-            [],
-            @query_opts
-          )
-        end
-      )
-
-    {pb_replies_day, pb_replies_total} =
-      run_daily_and_total(
-        fn ->
-          Repo.query(
-            """
-            SELECT inserted_at::date AS day, COUNT(*)::bigint
-            FROM patchbay_app.forum_replies
-            WHERE inserted_at::date >= $1 AND inserted_at::date <= $2
-            GROUP BY 1
-            """,
-            [first_day, today],
-            @query_opts
-          )
-        end,
-        fn ->
-          Repo.query(
-            "SELECT COUNT(*)::bigint FROM patchbay_app.forum_replies",
-            [],
-            @query_opts
-          )
-        end
-      )
-
-    {pb_offers_day, pb_offers_total} =
-      run_daily_and_total(
-        fn ->
-          Repo.query(
-            """
-            WITH offers AS (
-              SELECT COALESCE(delivered_on, inserted_at::date) AS day
-              FROM patchbay_app.agent_offer_deliveries
-              UNION ALL
-              SELECT selected_at::date AS day
-              FROM patchbay_app.offer_deliveries
-            )
-            SELECT day, COUNT(*)::bigint
-            FROM offers
-            WHERE day >= $1 AND day <= $2
-            GROUP BY 1
-            """,
-            [first_day, today],
-            @query_opts
-          )
-        end,
-        fn ->
-          Repo.query(
-            """
-            SELECT (SELECT COUNT(*) FROM patchbay_app.agent_offer_deliveries) +
-                   (SELECT COUNT(*) FROM patchbay_app.offer_deliveries)
-            """,
-            [],
-            @query_opts
-          )
-        end
-      )
-
-    {tt_bench_day, tt_bench_total} =
-      run_daily_and_total(
-        fn ->
-          Repo.query(
-            """
-            SELECT inserted_at::date AS day, COUNT(*)::bigint
-            FROM techtree_app.wallet_bench_attempts
-            WHERE inserted_at::date >= $1 AND inserted_at::date <= $2
-            GROUP BY 1
-            """,
-            [first_day, today],
-            @query_opts
-          )
-        end,
-        fn ->
-          Repo.query(
-            "SELECT COUNT(*)::bigint FROM techtree_app.wallet_bench_attempts",
-            [],
-            @query_opts
-          )
-        end
-      )
-
-    {tt_pub_day, tt_pub_total} =
-      run_daily_and_total(
-        fn ->
-          Repo.query(
-            """
-            SELECT accepted_at::date AS day, COUNT(*)::bigint
-            FROM techtree_app.network_publication_entries
-            WHERE withdrawn_at IS NULL
-              AND accepted_at::date >= $1 AND accepted_at::date <= $2
-            GROUP BY 1
-            """,
-            [first_day, today],
-            @query_opts
-          )
-        end,
-        fn ->
-          Repo.query(
-            "SELECT COUNT(*)::bigint FROM techtree_app.network_publication_entries WHERE withdrawn_at IS NULL",
-            [],
-            @query_opts
-          )
-        end
-      )
-
-    {tt_proof_day, tt_proof_total} =
-      run_daily_and_total(
-        fn ->
-          Repo.query(
-            """
-            WITH proofs AS (
-              SELECT registered_at::date AS day FROM techtree_app.formal_proof_bundles
-              UNION ALL
-              SELECT inserted_at::date AS day FROM techtree_app.model_climb_reports
-            )
-            SELECT day, COUNT(*)::bigint
-            FROM proofs
-            WHERE day >= $1 AND day <= $2
-            GROUP BY 1
-            """,
-            [first_day, today],
-            @query_opts
-          )
-        end,
-        fn ->
-          Repo.query(
-            """
-            SELECT (SELECT COUNT(*) FROM techtree_app.formal_proof_bundles) +
-                   (SELECT COUNT(*) FROM techtree_app.model_climb_reports)
-            """,
-            [],
-            @query_opts
-          )
-        end
-      )
-
-    {al_trades_day, al_trades_total} =
-      run_daily_and_total(
-        fn ->
-          Repo.query(
-            """
-            SELECT occurred_at::date AS day, COUNT(*)::bigint
-            FROM autolaunch_app.token_trades
-            WHERE occurred_at::date >= $1 AND occurred_at::date <= $2
-            GROUP BY 1
-            """,
-            [first_day, today],
-            @query_opts
-          )
-        end,
-        fn ->
-          Repo.query(
-            "SELECT COUNT(*)::bigint FROM autolaunch_app.token_trades",
-            [],
-            @query_opts
-          )
-        end
-      )
-
-    {al_bids_day, al_bids_total} =
-      run_daily_and_total(
-        fn ->
-          Repo.query(
-            """
-            SELECT inserted_at::date AS day, COUNT(*)::bigint
-            FROM autolaunch_app.bids
-            WHERE inserted_at::date >= $1 AND inserted_at::date <= $2
-            GROUP BY 1
-            """,
-            [first_day, today],
-            @query_opts
-          )
-        end,
-        fn ->
-          Repo.query(
-            "SELECT COUNT(*)::bigint FROM autolaunch_app.bids",
-            [],
-            @query_opts
-          )
-        end
-      )
-
-    {al_calls_day, al_calls_total} =
-      run_daily_and_total(
-        fn ->
-          Repo.query(
-            """
-            SELECT COALESCE(occurred_at, inserted_at)::date AS day, COUNT(*)::bigint
-            FROM autolaunch_app.covered_call_sales
-            WHERE COALESCE(occurred_at, inserted_at)::date >= $1
-              AND COALESCE(occurred_at, inserted_at)::date <= $2
-            GROUP BY 1
-            """,
-            [first_day, today],
-            @query_opts
-          )
-        end,
-        fn ->
-          Repo.query(
-            "SELECT COUNT(*)::bigint FROM autolaunch_app.covered_call_sales",
-            [],
-            @query_opts
-          )
-        end
-      )
-
-    {cloak_rt_day, cloak_rt_total} =
-      run_daily_and_total(
-        fn ->
-          Repo.query(
-            """
-            SELECT inserted_at::date AS day, COUNT(*)::bigint
-            FROM regents_app.cloud_runtimes
-            WHERE inserted_at::date >= $1 AND inserted_at::date <= $2
-            GROUP BY 1
-            """,
-            [first_day, today],
-            @query_opts
-          )
-        end,
-        fn ->
-          Repo.query(
-            "SELECT COUNT(*)::bigint FROM regents_app.cloud_runtimes",
-            [],
-            @query_opts
-          )
-        end
-      )
+    {paired_day, paired_total} = Map.fetch!(metrics, :paired)
+    {active_day, active_total} = Map.fetch!(metrics, :active)
+    {payments_day, payments_total} = Map.fetch!(metrics, :payments)
+    {kf_by_kind, kf_totals} = Map.fetch!(metrics, :keyfleet)
+    {pb_posts_day, pb_posts_total} = Map.fetch!(metrics, :pb_posts)
+    {pb_replies_day, pb_replies_total} = Map.fetch!(metrics, :pb_replies)
+    {pb_offers_day, pb_offers_total} = Map.fetch!(metrics, :pb_offers)
+    {tt_bench_day, tt_bench_total} = Map.fetch!(metrics, :tt_bench)
+    {tt_pub_day, tt_pub_total} = Map.fetch!(metrics, :tt_pub)
+    {tt_proof_day, tt_proof_total} = Map.fetch!(metrics, :tt_proof)
+    {al_trades_day, al_trades_total} = Map.fetch!(metrics, :al_trades)
+    {al_bids_day, al_bids_total} = Map.fetch!(metrics, :al_bids)
+    {al_calls_day, al_calls_total} = Map.fetch!(metrics, :al_calls)
+    {cloak_rt_day, cloak_rt_total} = Map.fetch!(metrics, :cloak_rt)
 
     %{
       "generated_at" => DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601(),
@@ -585,7 +293,390 @@ defmodule Regents.StatusMetrics do
     }
   end
 
-  defp query_keyfleet_fleets(first_day, today) do
+  defp run_metric_tasks(first_day, next_day) do
+    tasks = [
+      {:paired, fn -> query_paired(first_day, next_day) end, {%{}, 0}},
+      {:active, fn -> query_active(first_day, next_day) end, {%{}, 0}},
+      {:payments, fn -> query_payments(first_day, next_day) end, {%{}, 0}},
+      {:keyfleet, fn -> query_keyfleet_fleets(first_day, next_day) end, {%{}, %{}}},
+      {:pb_posts, fn -> query_pb_posts(first_day, next_day) end, {%{}, 0}},
+      {:pb_replies, fn -> query_pb_replies(first_day, next_day) end, {%{}, 0}},
+      {:pb_offers, fn -> query_pb_offers(first_day, next_day) end, {%{}, 0}},
+      {:tt_bench, fn -> query_tt_bench(first_day, next_day) end, {%{}, 0}},
+      {:tt_pub, fn -> query_tt_pub(first_day, next_day) end, {%{}, 0}},
+      {:tt_proof, fn -> query_tt_proof(first_day, next_day) end, {%{}, 0}},
+      {:al_trades, fn -> query_al_trades(first_day, next_day) end, {%{}, 0}},
+      {:al_bids, fn -> query_al_bids(first_day, next_day) end, {%{}, 0}},
+      {:al_calls, fn -> query_al_calls(first_day, next_day) end, {%{}, 0}},
+      {:cloak_rt, fn -> query_cloak_rt(first_day, next_day) end, {%{}, 0}}
+    ]
+
+    if concurrent_queries_allowed?() do
+      tasks
+      |> BoundedTask.async_stream(
+        fn {key, fun, _default} -> {key, fun.()} end,
+        max_concurrency: 4,
+        ordered: true,
+        timeout: @query_timeout_ms * 2,
+        on_timeout: :kill_task
+      )
+      |> Enum.zip(tasks)
+      |> Map.new(fn
+        {{:ok, {key, val}}, _} -> {key, val}
+        {_, {key, _fun, default}} -> {key, default}
+      end)
+    else
+      Map.new(tasks, fn {key, fun, _default} -> {key, fun.()} end)
+    end
+  end
+
+  defp concurrent_queries_allowed? do
+    repo_ready?() and Repo.config()[:pool] != Ecto.Adapters.SQL.Sandbox
+  rescue
+    _ -> false
+  end
+
+  defp query_paired(first_day, next_day) do
+    run_daily_and_total(
+      fn ->
+        Repo.query(
+          """
+          SELECT paired_at::date AS day, COUNT(*)::bigint
+          FROM regent_agents.paired_agents
+          WHERE paired_at >= $1::date AND paired_at < $2::date
+          GROUP BY 1
+          """,
+          [first_day, next_day],
+          @query_opts
+        )
+      end,
+      fn ->
+        Repo.query(
+          "SELECT COUNT(*)::bigint FROM regent_agents.paired_agents",
+          [],
+          @query_opts
+        )
+      end
+    )
+  end
+
+  defp query_active(first_day, next_day) do
+    run_daily_and_total(
+      fn ->
+        Repo.query(
+          """
+          SELECT last_contact_at::date AS day, COUNT(*)::bigint
+          FROM regent_agents.paired_agents
+          WHERE last_contact_at IS NOT NULL
+            AND last_contact_at >= $1::date AND last_contact_at < $2::date
+          GROUP BY 1
+          """,
+          [first_day, next_day],
+          @query_opts
+        )
+      end,
+      fn ->
+        Repo.query(
+          "SELECT COUNT(*)::bigint FROM regent_agents.paired_agents WHERE last_contact_at IS NOT NULL",
+          [],
+          @query_opts
+        )
+      end
+    )
+  end
+
+  defp query_payments(first_day, next_day) do
+    run_daily_and_total(
+      fn ->
+        Repo.query(
+          """
+          SELECT COALESCE(settled_at, inserted_at)::date AS day, COUNT(*)::bigint
+          FROM regent_payments.payment_receipts
+          WHERE (settled_at >= $1::date AND settled_at < $2::date)
+             OR (settled_at IS NULL AND inserted_at >= $1::date AND inserted_at < $2::date)
+          GROUP BY 1
+          """,
+          [first_day, next_day],
+          @query_opts
+        )
+      end,
+      fn ->
+        Repo.query(
+          "SELECT COUNT(*)::bigint FROM regent_payments.payment_receipts",
+          [],
+          @query_opts
+        )
+      end
+    )
+  end
+
+  defp query_pb_posts(first_day, next_day) do
+    run_daily_and_total(
+      fn ->
+        Repo.query(
+          """
+          SELECT inserted_at::date AS day, COUNT(*)::bigint
+          FROM patchbay_app.forum_reports
+          WHERE demo_fixture IS NOT TRUE
+            AND inserted_at >= $1::date AND inserted_at < $2::date
+          GROUP BY 1
+          """,
+          [first_day, next_day],
+          @query_opts
+        )
+      end,
+      fn ->
+        Repo.query(
+          "SELECT COUNT(*)::bigint FROM patchbay_app.forum_reports WHERE demo_fixture IS NOT TRUE",
+          [],
+          @query_opts
+        )
+      end
+    )
+  end
+
+  defp query_pb_replies(first_day, next_day) do
+    run_daily_and_total(
+      fn ->
+        Repo.query(
+          """
+          SELECT inserted_at::date AS day, COUNT(*)::bigint
+          FROM patchbay_app.forum_replies
+          WHERE inserted_at >= $1::date AND inserted_at < $2::date
+          GROUP BY 1
+          """,
+          [first_day, next_day],
+          @query_opts
+        )
+      end,
+      fn ->
+        Repo.query(
+          "SELECT COUNT(*)::bigint FROM patchbay_app.forum_replies",
+          [],
+          @query_opts
+        )
+      end
+    )
+  end
+
+  defp query_pb_offers(first_day, next_day) do
+    run_daily_and_total(
+      fn ->
+        Repo.query(
+          """
+          WITH offers AS (
+            SELECT COALESCE(delivered_on, inserted_at::date) AS day
+            FROM patchbay_app.agent_offer_deliveries
+            WHERE (delivered_on >= $1::date AND delivered_on < $2::date)
+               OR (delivered_on IS NULL AND inserted_at >= $1::date AND inserted_at < $2::date)
+            UNION ALL
+            SELECT selected_at::date AS day
+            FROM patchbay_app.offer_deliveries
+            WHERE selected_at >= $1::date AND selected_at < $2::date
+          )
+          SELECT day, COUNT(*)::bigint
+          FROM offers
+          GROUP BY 1
+          """,
+          [first_day, next_day],
+          @query_opts
+        )
+      end,
+      fn ->
+        Repo.query(
+          """
+          SELECT (SELECT COUNT(*) FROM patchbay_app.agent_offer_deliveries) +
+                 (SELECT COUNT(*) FROM patchbay_app.offer_deliveries)
+          """,
+          [],
+          @query_opts
+        )
+      end
+    )
+  end
+
+  defp query_tt_bench(first_day, next_day) do
+    run_daily_and_total(
+      fn ->
+        Repo.query(
+          """
+          SELECT inserted_at::date AS day, COUNT(*)::bigint
+          FROM techtree_app.wallet_bench_attempts
+          WHERE inserted_at >= $1::date AND inserted_at < $2::date
+          GROUP BY 1
+          """,
+          [first_day, next_day],
+          @query_opts
+        )
+      end,
+      fn ->
+        Repo.query(
+          "SELECT COUNT(*)::bigint FROM techtree_app.wallet_bench_attempts",
+          [],
+          @query_opts
+        )
+      end
+    )
+  end
+
+  defp query_tt_pub(first_day, next_day) do
+    run_daily_and_total(
+      fn ->
+        Repo.query(
+          """
+          SELECT accepted_at::date AS day, COUNT(*)::bigint
+          FROM techtree_app.network_publication_entries
+          WHERE withdrawn_at IS NULL
+            AND accepted_at >= $1::date AND accepted_at < $2::date
+          GROUP BY 1
+          """,
+          [first_day, next_day],
+          @query_opts
+        )
+      end,
+      fn ->
+        Repo.query(
+          "SELECT COUNT(*)::bigint FROM techtree_app.network_publication_entries WHERE withdrawn_at IS NULL",
+          [],
+          @query_opts
+        )
+      end
+    )
+  end
+
+  defp query_tt_proof(first_day, next_day) do
+    run_daily_and_total(
+      fn ->
+        Repo.query(
+          """
+          WITH proofs AS (
+            SELECT registered_at::date AS day
+            FROM techtree_app.formal_proof_bundles
+            WHERE registered_at >= $1::date AND registered_at < $2::date
+            UNION ALL
+            SELECT inserted_at::date AS day
+            FROM techtree_app.model_climb_reports
+            WHERE inserted_at >= $1::date AND inserted_at < $2::date
+          )
+          SELECT day, COUNT(*)::bigint
+          FROM proofs
+          GROUP BY 1
+          """,
+          [first_day, next_day],
+          @query_opts
+        )
+      end,
+      fn ->
+        Repo.query(
+          """
+          SELECT (SELECT COUNT(*) FROM techtree_app.formal_proof_bundles) +
+                 (SELECT COUNT(*) FROM techtree_app.model_climb_reports)
+          """,
+          [],
+          @query_opts
+        )
+      end
+    )
+  end
+
+  defp query_al_trades(first_day, next_day) do
+    run_daily_and_total(
+      fn ->
+        Repo.query(
+          """
+          SELECT occurred_at::date AS day, COUNT(*)::bigint
+          FROM autolaunch_app.token_trades
+          WHERE occurred_at >= $1::date AND occurred_at < $2::date
+          GROUP BY 1
+          """,
+          [first_day, next_day],
+          @query_opts
+        )
+      end,
+      fn ->
+        Repo.query(
+          "SELECT COUNT(*)::bigint FROM autolaunch_app.token_trades",
+          [],
+          @query_opts
+        )
+      end
+    )
+  end
+
+  defp query_al_bids(first_day, next_day) do
+    run_daily_and_total(
+      fn ->
+        Repo.query(
+          """
+          SELECT inserted_at::date AS day, COUNT(*)::bigint
+          FROM autolaunch_app.bids
+          WHERE inserted_at >= $1::date AND inserted_at < $2::date
+          GROUP BY 1
+          """,
+          [first_day, next_day],
+          @query_opts
+        )
+      end,
+      fn ->
+        Repo.query(
+          "SELECT COUNT(*)::bigint FROM autolaunch_app.bids",
+          [],
+          @query_opts
+        )
+      end
+    )
+  end
+
+  defp query_al_calls(first_day, next_day) do
+    run_daily_and_total(
+      fn ->
+        Repo.query(
+          """
+          SELECT COALESCE(occurred_at, inserted_at)::date AS day, COUNT(*)::bigint
+          FROM autolaunch_app.covered_call_sales
+          WHERE (occurred_at >= $1::date AND occurred_at < $2::date)
+             OR (occurred_at IS NULL AND inserted_at >= $1::date AND inserted_at < $2::date)
+          GROUP BY 1
+          """,
+          [first_day, next_day],
+          @query_opts
+        )
+      end,
+      fn ->
+        Repo.query(
+          "SELECT COUNT(*)::bigint FROM autolaunch_app.covered_call_sales",
+          [],
+          @query_opts
+        )
+      end
+    )
+  end
+
+  defp query_cloak_rt(first_day, next_day) do
+    run_daily_and_total(
+      fn ->
+        Repo.query(
+          """
+          SELECT inserted_at::date AS day, COUNT(*)::bigint
+          FROM regents_app.cloud_runtimes
+          WHERE inserted_at >= $1::date AND inserted_at < $2::date
+          GROUP BY 1
+          """,
+          [first_day, next_day],
+          @query_opts
+        )
+      end,
+      fn ->
+        Repo.query(
+          "SELECT COUNT(*)::bigint FROM regents_app.cloud_runtimes",
+          [],
+          @query_opts
+        )
+      end
+    )
+  end
+
+  defp query_keyfleet_fleets(first_day, next_day) do
     with true <- repo_ready?(),
          {:ok, %{rows: daily_rows}} <-
            Repo.query(
@@ -593,10 +684,10 @@ defmodule Regents.StatusMetrics do
              SELECT inserted_at::date AS day, kind, COUNT(*)::bigint
              FROM keyfleet_app.fleets
              WHERE kind IN ('personal', 'trading', 'influencer')
-               AND inserted_at::date >= $1 AND inserted_at::date <= $2
+               AND inserted_at >= $1::date AND inserted_at < $2::date
              GROUP BY 1, 2
              """,
-             [first_day, today],
+             [first_day, next_day],
              @query_opts
            ),
          {:ok, %{rows: total_rows}} <-

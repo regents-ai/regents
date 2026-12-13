@@ -366,6 +366,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
                 role="tab"
                 class="cloak-showcase__tab"
                 aria-selected={to_string(idx == 0)}
+                tabindex={if(idx == 0, do: "0", else: "-1")}
                 data-stage-tab={area.id}
                 data-start={area.start}
                 data-finish={area.finish}
@@ -1903,7 +1904,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
               inside Cloak’s Sealed Linux MicroVM.
             </p>
             <p class="cloak-hub__trust-note">
-              Our <strong>43 TLA+ formal models</strong> and <strong>6 Z3 proofs</strong> check
+              Our <strong>44 TLA+ formal models</strong> and <strong>6 Z3 proofs</strong> check
               wallet spend invariants, Security Profile lockouts, and firewall rules — they verify
               those modeled properties, not an independent code audit.
             </p>

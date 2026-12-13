@@ -1465,7 +1465,6 @@
 }
 
 .cloak-showcase__tab {
-  --cloak-tab-progress: 0%;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -1521,7 +1520,7 @@
   width: 100%;
   background: var(--cloak-highlight);
   opacity: 0;
-  transform: scaleX(var(--cloak-tab-scale, 0));
+  transform: scaleX(0);
   transform-origin: left center;
   will-change: transform;
 }

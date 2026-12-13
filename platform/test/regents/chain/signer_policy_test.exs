@@ -108,10 +108,17 @@ defmodule Regents.Chain.SignerPolicyTest do
     end
   end
 
+  defp abi_approve(spender, amount) do
+    "0x" <> hex = String.downcase(spender)
+    spender_word = String.pad_leading(hex, 64, "0")
+    amount_word = amount |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(64, "0")
+    "0x" <> SignerPolicy.selector("approve(address,uint256)") <> spender_word <> amount_word
+  end
+
   describe ":patchbay_fee_forward" do
-    test "allows approve on Base USDC and depositUSDC on staking contract, rejects swapped pairs" do
+    test "allows approve on Base USDC for exact staking spender and depositUSDC on staking contract, rejects swapped pairs" do
       base_usdc = String.downcase(USDC.asset())
-      approve_data = "0x" <> SignerPolicy.selector("approve(address,uint256)") <> "00"
+      approve_data = abi_approve(@staking_contract, 1_000_000)
       deposit_data = "0x" <> SignerPolicy.selector("depositUSDC(uint256,bytes32,bytes32)") <> "00"
 
       assert :ok =
@@ -146,6 +153,58 @@ defmodule Regents.Chain.SignerPolicyTest do
                  chain_id: 8453,
                  to: base_usdc,
                  data: deposit_data,
+                 value: 0,
+                 staking_contract: @staking_contract
+               })
+    end
+
+    test "rejects USDC approve to an attacker spender or truncated/non-zero-padded approve calldata" do
+      base_usdc = String.downcase(USDC.asset())
+
+      assert {:error, :disallowed_spender} =
+               SignerPolicy.authorize(:patchbay_fee_forward, %{
+                 chain_id: 8453,
+                 to: base_usdc,
+                 data: abi_approve(@attacker_contract, 1_000_000),
+                 value: 0,
+                 staking_contract: @staking_contract
+               })
+
+      assert {:error, :invalid_calldata} =
+               SignerPolicy.authorize(:patchbay_fee_forward, %{
+                 chain_id: 8453,
+                 to: base_usdc,
+                 data: "0x" <> SignerPolicy.selector("approve(address,uint256)") <> "00",
+                 value: 0,
+                 staking_contract: @staking_contract
+               })
+
+      # Non-zero upper 12 bytes in ABI address slot must be rejected
+      dirty_addr_word =
+        "000000000000000000000001" <> String.trim_leading(String.downcase(@staking_contract), "0x")
+
+      dirty_approve =
+        "0x" <>
+          SignerPolicy.selector("approve(address,uint256)") <>
+          dirty_addr_word <> String.duplicate("00", 32)
+
+      assert {:error, :invalid_calldata} =
+               SignerPolicy.authorize(:patchbay_fee_forward, %{
+                 chain_id: 8453,
+                 to: base_usdc,
+                 data: dirty_approve,
+                 value: 0,
+                 staking_contract: @staking_contract
+               })
+
+      # BuilderCode ERC-8021 suffix appended after the 68-byte approve calldata stays valid
+      suffixed_approve = abi_approve(@staking_contract, 42) <> "deadbeef00048021"
+
+      assert :ok =
+               SignerPolicy.authorize(:patchbay_fee_forward, %{
+                 chain_id: 8453,
+                 to: base_usdc,
+                 data: suffixed_approve,
                  value: 0,
                  staking_contract: @staking_contract
                })
