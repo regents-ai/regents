@@ -14,6 +14,7 @@
     "formal/drift-lock.json",
     "platform/mix.exs",
     "platform/mix.lock",
+    "platform/assets/",
     "platform/config/",
     "platform/lib/regents.ex",
     "platform/lib/regents/application.ex",
@@ -80,6 +81,8 @@
         "platform/lib/regents/account/actors/human.ex",
         "platform/lib/regents/account/public_identity.ex",
         "platform/lib/regents/account/ens.ex",
+        "platform/lib/regents/siwa_control.ex",
+        "platform/lib/regents/siwa_control/",
         "platform/lib/regents_web/account/privy_session_controller.ex",
         "platform/lib/regents_web/account/privy_pair.ex",
         "platform/lib/regents_web/account/profile_owner.ex",
@@ -88,6 +91,8 @@
         "platform/lib/regents_web/account/pages.ex",
         "platform/lib/regents_web/account/account_live.ex",
         "platform/lib/regents_web/account/menu_live.ex",
+        "platform/lib/regents_web/controllers/siwa_session_controller.ex",
+        "platform/lib/regents_web/siwa/",
         "platform/lib/regents_web/live/session.ex",
         "platform/lib/regents_web/errors_admin.ex",
         "formal/auth_session/"
@@ -98,6 +103,7 @@
       "unit_tests": [
         "platform/test/regents/state_machine_invariants_property_test.exs",
         "platform/test/regents/valim_core_wave1_test.exs",
+        "platform/test/regents/siwa/siwa_control_retry_after_test.exs",
         "platform/test/regents_web/agent_account_authorization_test.exs"
       ]
     },
@@ -129,6 +135,8 @@
         "platform/lib/regents/account/actors/agent.ex",
         "platform/lib/regents/account/actors/connected_app.ex",
         "platform/lib/regents/oauth.ex",
+        "platform/lib/regents/siwa.ex",
+        "platform/lib/regents/siwa/",
         "platform/lib/regents/a2a.ex",
         "platform/lib/regents/a2a/",
         "platform/lib/regents_web/account/agent_start.ex",
@@ -433,6 +441,7 @@
         "platform/lib/regents_web/controllers/health_controller.ex",
         "platform/lib/regents_web/controllers/site_tools_controller.ex",
         "platform/lib/regents_web/agent_tools/public.ex",
+        "platform/lib/regents_web/live/siwa_live.ex",
         "formal/public_distribution/"
       ],
       "formal_spec": "formal/public_distribution/models/PublicContentNegotiation.tla",
@@ -442,7 +451,8 @@
         "platform/test/regents_web/cloak_hardening_test.exs",
         "platform/test/regents_web/aeo_umbrella_fixes_test.exs",
         "platform/test/regents_web/agent_readiness_routes_test.exs",
-        "platform/test/regents_web/plugs/trailing_slash_redirect_test.exs"
+        "platform/test/regents_web/plugs/trailing_slash_redirect_test.exs",
+        "platform/test/regents_web/siwa_marketing_and_docs_test.exs"
       ]
     }
   ]

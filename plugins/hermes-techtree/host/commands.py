@@ -31,6 +31,7 @@ is no passthrough: nothing a user or a model types becomes part of a command.
 from __future__ import annotations
 
 import json
+import shlex
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, NamedTuple, TypeGuard
 
@@ -74,6 +75,13 @@ class CliCommand(NamedTuple):
     handler: Callable[[Any], int]
 
 
+class _DemoPreparationResult(NamedTuple):
+    """Structured outcome of preparing the introductory demo."""
+
+    ok: bool
+    text: str
+
+
 def parse_slash_args(raw_args: str) -> tuple[str, list[str]]:
     """Split ``/techtree status run_…`` into a subcommand and its arguments."""
     parts = (raw_args or "").strip().split(maxsplit=1)
@@ -82,13 +90,17 @@ def parse_slash_args(raw_args: str) -> tuple[str, list[str]]:
     command = parts[0].lower()
     if len(parts) == 1:
         return command, []
-    if command != "check":
-        return command, parts[1].split()
-    # A check takes one path. Keep embedded spaces and apostrophes intact.
-    path = parts[1]
-    if len(path) >= 2 and path[0] in ("'", '"') and path[-1] == path[0]:
-        path = path[1:-1]
-    return command, [path] if path.strip() else []
+    if command == "check":
+        # A check takes one path. Keep embedded spaces and apostrophes intact.
+        path = parts[1]
+        if len(path) >= 2 and path[0] in ("'", '"') and path[-1] == path[0]:
+            path = path[1:-1]
+        return command, [path] if path.strip() else []
+    try:
+        tokens = shlex.split(parts[1])
+    except ValueError:
+        tokens = parts[1].split()
+    return command, [token for token in tokens if token.strip()]
 
 
 def handle_slash_command(raw_args: str, services: Any) -> str:
@@ -272,27 +284,37 @@ def _declared_maximum_line(answer: Mapping[str, Any]) -> str:
     )
 
 
-def _slash_demo(services: Any, arguments: Sequence[str]) -> str:
+def _prepare_demo(services: Any) -> _DemoPreparationResult:
     answer = _tool(services, "techtree_demo_prepare", {})
-    if not answer.get("ok"):
-        return (
-            f"Techtree Hello World cannot start yet: "
-            f"{answer.get('message') or _error_line(answer)}"
+    if answer.get("ok") is not True:
+        return _DemoPreparationResult(
+            ok=False,
+            text=(
+                "Techtree Hello World cannot start yet: "
+                f"{answer.get('message') or _error_line(answer)}"
+            ),
         )
-    return "\n".join(
-        [
-            "Prepared Techtree Hello World, a toy Skill-uplift Climb. "
-            "Nothing has run yet.",
-            f"Draft: {answer.get('draft_id')}",
-            f"Episodes to run: {answer.get('estimated_episodes')}",
-            f"Data policy: {answer.get('data_policy_digest')}",
-            PUBLICATION_TERMS_LINE,
-            "Starting it spends model tokens on inference, and needs your "
-            "explicit approval.",
-            _declared_maximum_line(answer),
-            "Next: review the Skill-only change, then approve the start.",
-        ]
+    return _DemoPreparationResult(
+        ok=True,
+        text="\n".join(
+            [
+                "Prepared Techtree Hello World, a toy Skill-uplift Climb. "
+                "Nothing has run yet.",
+                f"Draft: {answer.get('draft_id')}",
+                f"Episodes to run: {answer.get('estimated_episodes')}",
+                f"Data policy: {answer.get('data_policy_digest')}",
+                PUBLICATION_TERMS_LINE,
+                "Starting it spends model tokens on inference, and needs your "
+                "explicit approval.",
+                _declared_maximum_line(answer),
+                "Next: review the Skill-only change, then approve the start.",
+            ]
+        ),
     )
+
+
+def _slash_demo(services: Any, arguments: Sequence[str]) -> str:
+    return _prepare_demo(services).text
 
 
 def _slash_status(services: Any, arguments: Sequence[str]) -> str:
@@ -508,8 +530,8 @@ def _slash_verify(services: Any, arguments: Sequence[str]) -> str:
     if isinstance(error, dict) and error.get("code") == PROOF_BUNDLE_INVALID:
         return (
             f"Proof for {target}: did not verify. {_error_line(answer)}\n"
-            f"Next: run `regents techtree proof verify {target}` in a terminal "
-            "to see every check."
+            f"Next: run `regents techtree proof verify {shlex.quote(target)}` "
+            "in a terminal to see every check."
         )
     if error is not None:
         return _error_line(answer)
@@ -582,8 +604,9 @@ def _cli_verify(services: Any) -> Callable[[Any], int]:
 
 def _cli_demo(services: Any) -> Callable[[Any], int]:
     def run(namespace: Any) -> int:
-        print(ensure_gateway_safe(_slash_demo(services, [])))
-        return 0
+        result = _prepare_demo(services)
+        print(ensure_gateway_safe(result.text))
+        return 0 if result.ok else 1
 
     return run
 
@@ -701,10 +724,10 @@ def _run_argument(services: Any, arguments: Sequence[str]) -> str | None:
     if arguments:
         return arguments[0]
     session = latest_session(services)
-    if session is not None:
+    if session is not None and session.first_run_id and session.first_run_id.strip():
         return session.first_run_id
     running = active_run_ids(services)
-    return running[0] if running else None
+    return running[-1] if running else None
 
 
 def _error_line(answer: Mapping[str, Any]) -> str:
