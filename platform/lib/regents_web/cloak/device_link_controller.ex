@@ -10,8 +10,7 @@ defmodule RegentsWeb.Cloak.DeviceLinkController do
 
   use RegentsWeb, :controller
 
-  alias Regents.Account.Accounts
-  alias Regents.Account.Actors.{Human, System}
+  alias Regents.Account.Actors.System
   alias Regents.Cloak
   alias Regents.Cloak.{Crypto, DeviceLinkChallenge, LinkedDevice, TrioWorkflows}
   alias RegentsWeb.Cloak.Auth
@@ -182,20 +181,17 @@ defmodule RegentsWeb.Cloak.DeviceLinkController do
 
   defp consume_and_respond(conn, challenge) do
     case TrioWorkflows.consume_device_link(challenge) do
-      {:ok, %{device: device, device_session_token: token}} ->
-        with {:ok, account, human} <- load_owner_account(device.human_account_id),
-             {:ok, devices} <- Cloak.list_linked_devices_for_human(actor: human) do
-          json(conn, %{
-            status: "approved",
-            deviceId: device.device_id,
-            deviceSessionToken: token,
-            sessionExpiresAtUnix: DateTime.to_unix(device.session_expires_at),
-            account: TrioWorkflows.build_account_summary(account, devices)
-          })
-        else
-          {:error, _reason} ->
-            Auth.send_error(conn, 503, "account_unavailable", "Unable to load account summary.")
-        end
+      {:ok, %{device: device, device_session_token: token, account_summary: account_summary}} ->
+        json(conn, %{
+          status: "approved",
+          deviceId: device.device_id,
+          deviceSessionToken: token,
+          sessionExpiresAtUnix: DateTime.to_unix(device.session_expires_at),
+          account: account_summary
+        })
+
+      {:error, :account_unavailable} ->
+        Auth.send_error(conn, 503, "account_unavailable", "Unable to load account summary.")
 
       {:error, %Ash.Error.Invalid{} = error} ->
         messages = Auth.ash_error_messages(error)
@@ -389,21 +385,6 @@ defmodule RegentsWeb.Cloak.DeviceLinkController do
 
   defp parse_scopes(_other),
     do: {:error, :invalid_params, "requestedScopes must be a list of strings."}
-
-  defp load_owner_account(human_account_id) do
-    case Accounts.accounts_by_ids([human_account_id], actor: %System{}) do
-      {:ok, [base]} ->
-        human = Human.for_account(base)
-
-        case Accounts.get_human_account(base.id, actor: human) do
-          {:ok, full} -> {:ok, full, Human.for_account(full)}
-          {:error, _reason} -> {:ok, base, human}
-        end
-
-      _ ->
-        {:error, :account_unavailable}
-    end
-  end
 
   defp require_string(value, max_len) when is_binary(value) do
     trimmed = String.trim(value)

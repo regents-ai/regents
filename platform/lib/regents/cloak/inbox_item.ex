@@ -11,6 +11,8 @@ defmodule Regents.Cloak.InboxItem do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
+  require Ash.Query
+
   alias Regents.Account.Actors.Human
   alias Regents.Cloak.Validations.{NotExpired, StatusEquals}
 
@@ -175,13 +177,16 @@ defmodule Regents.Cloak.InboxItem do
 
       argument :limit, :integer, allow_nil?: false, default: 50, constraints: [min: 1, max: 100]
 
-      filter expr(
-               human_account_id == ^actor(:human_account_id) and
-                 (is_nil(^arg(:status)) or status == ^arg(:status))
-             )
+      argument :as_of, :utc_datetime_usec, allow_nil?: true
+
+      filter expr(human_account_id == ^actor(:human_account_id))
 
       prepare fn query, _context ->
+        now = Map.get(query.arguments, :as_of) || DateTime.utc_now()
+        status = Map.get(query.arguments, :status)
+
         query
+        |> filter_by_effective_status(status, now)
         |> Ash.Query.sort(inserted_at: :desc, id: :desc)
         |> Ash.Query.limit(query.arguments.limit)
       end
@@ -247,17 +252,19 @@ defmodule Regents.Cloak.InboxItem do
   @spec ack_statuses() :: [String.t()]
   def ack_statuses, do: @ack_statuses
 
+  @doc "Computes the effective public status, reporting `\"expired\"` once a pending item's `expires_at` passes."
+  @spec effective_status(t(), DateTime.t()) :: String.t()
+  def effective_status(item, now \\ DateTime.utc_now())
+
+  def effective_status(%__MODULE__{status: "pending", expires_at: %DateTime{} = expires_at}, now) do
+    if DateTime.compare(expires_at, now) != :gt, do: "expired", else: "pending"
+  end
+
+  def effective_status(%__MODULE__{status: status}, _now), do: status
+
   @doc "Serializes an inbox item into the canonical JSON API shape."
   @spec present(t(), DateTime.t()) :: map()
   def present(%__MODULE__{} = item, now \\ DateTime.utc_now()) do
-    effective_status =
-      if item.status == "pending" and not is_nil(item.expires_at) and
-           DateTime.compare(item.expires_at, now) != :gt do
-        "expired"
-      else
-        item.status
-      end
-
     %{
       id: item.id,
       kind: item.kind,
@@ -267,7 +274,7 @@ defmodule Regents.Cloak.InboxItem do
       machineName: item.machine_name,
       title: item.title,
       summary: item.summary,
-      status: effective_status,
+      status: effective_status(item, now),
       pushSuppressedReason: item.push_suppressed_reason,
       metadata: item.metadata,
       expiresAt: if(item.expires_at, do: DateTime.to_iso8601(item.expires_at), else: nil),
@@ -275,4 +282,27 @@ defmodule Regents.Cloak.InboxItem do
       updatedAt: DateTime.to_iso8601(item.updated_at)
     }
   end
+
+  defp filter_by_effective_status(query, nil, _now), do: query
+
+  defp filter_by_effective_status(query, "pending", now) do
+    Ash.Query.filter(
+      query,
+      status == "pending" and (is_nil(expires_at) or expires_at > ^now)
+    )
+  end
+
+  defp filter_by_effective_status(query, "expired", now) do
+    Ash.Query.filter(
+      query,
+      status == "expired" or
+        (status == "pending" and not is_nil(expires_at) and expires_at <= ^now)
+    )
+  end
+
+  defp filter_by_effective_status(query, status, _now) when is_binary(status) do
+    Ash.Query.filter(query, status == ^status)
+  end
+
+  defp filter_by_effective_status(query, _status, _now), do: query
 end
