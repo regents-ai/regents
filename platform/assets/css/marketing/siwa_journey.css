@@ -185,7 +185,7 @@
   .swj-screen__dot {
     inline-size: 7px;
     block-size: 7px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: var(--swj-tone);
     flex: none;
   }
@@ -219,7 +219,7 @@
     inset-block-start: 94px;
     inline-size: 128px;
     block-size: 26px;
-    z-index: calc(var(--rg-layer-card) + 2);
+    z-index: var(--rg-layer-front);
   }
   .swj:not([data-scrub]) .swj-cart--key { opacity: calc(1 - 0.72 * var(--swj-s4)); }
   .swj:not([data-scrub]) .swj-cart--key > .journey-lit { opacity: 1; }
@@ -318,7 +318,7 @@
     gap: 10px;
     box-sizing: border-box;
     border: 1px solid color-mix(in srgb, var(--swj-tone) 46%, transparent);
-    border-radius: 42px 42px var(--radius-md) var(--radius-md);
+    border-radius: var(--radius-full) var(--radius-full) var(--radius-md) var(--radius-md);
     background: var(--journey-panel);
     opacity: 0;
     --journey-rim-r: 20px;
@@ -343,12 +343,12 @@
     inline-size: 10px;
     block-size: 10px;
     border: 1px solid color-mix(in srgb, var(--swj-tone) 45%, transparent);
-    border-radius: 999px;
+    border-radius: var(--radius-full);
   }
   .swj-pip__on {
     position: absolute;
     inset: 2px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: var(--swj-tone);
     opacity: 0;
   }
@@ -511,7 +511,7 @@
     inline-size: 100%;
     block-size: 5px;
     overflow: hidden;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: color-mix(in srgb, var(--journey-ink) 12%, transparent);
   }
   .swj-meter__fill {

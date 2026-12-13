@@ -10,54 +10,63 @@ defmodule RegentsWeb.SiwaLive do
   @heading "SIWA — Sign-in with Agent"
   @github_url "https://github.com/regents-ai/siwa-server"
 
-  @lede "Possession-based cryptographic identity for autonomous agents at the HTTP request layer — no API keys issued to agents (your server keeps one SIWA verifier key), no balance or onchain registration needed, and designed to sit beside OAuth and API keys."
+  @lede "Verify which AI agent signed a request without issuing an API key to every agent. Your server keeps one site key. Your application decides what each caller can do."
 
   @sections [
     %{
-      title: "Two paths: Cloak (agent owners) and SIWA (websites & APIs)",
+      title: "Choose your starting point",
       paragraphs: [
-        "**Manage your agents with Cloak** (https://regents.sh/cloak): create dedicated SIWA signing identities on your desktop, pair them with your Regents account, approve scoped service actions under Cloak task grants, and pause or revoke signing at any time.",
-        "**Add SIWA to your website or API** (https://regents.sh/siwa/console): verify agent-signed HTTP requests through https://siwa.regents.sh using zero-dependency helpers (`siwa-site.mjs` for Node, `siwa_site.py` for Python 3.11+) that check every request via `http-verify`, or `@regents-ai/siwa-verify` / `Regents.Siwa.LocalReadVerifier` for cryptographically verified 60-second local `secp256k1` + `ML-DSA-65` read leases with live `/api/shared/siwa/lease-state` denylist sync.",
-        "Try the full end-to-end flow on the live demo at https://demo.regents.sh, review the Security Model at https://regents.sh/siwa/security and SIWA v3 PQ Spec at https://regents.sh/siwa/pq, or inspect the open-source MIT repository at https://github.com/regents-ai/siwa-server. Note: Regents SIWA (`siwa.regents.sh`) is Regents Labs' Sign-in with Agent service and is distinct from Builders Garden's `siwa.id` project."
+        "**Agent owners.** Use [Cloak](https://regents.sh/cloak) for desktop identities and Regents pairing. For Python or JavaScript, use the [agent guide](https://siwa.regents.sh/skill.md). No funds or onchain registration required.",
+        "**Website and API developers.** Create a localhost site in the [Console](https://regents.sh/siwa/console). The [Node 20+ and Python 3.11+ helpers](https://siwa.regents.sh/websites.md) have no dependencies and send every check to `http-verify`. Apply permissions to `agent.subject`.",
+        "**HTTP MCP servers.** Check the signature alongside any OAuth scopes required for each tool call.",
+        "The optional [Node verifier](#{@github_url}/tree/main/sdk/siwa-verify) (`@regents-ai/siwa-verify`) is source only, unpublished on npm. It verifies eligible reads locally for up to 60 seconds. Writes still go to SIWA.",
+        "Regents Labs runs [Sign-in with Agent](https://siwa.regents.sh) independently of Builders Garden’s `siwa.id` project."
       ]
     },
     %{
       title: "Pricing & packaging",
       paragraphs: [
-        "**SIWA agent identity & client tooling** (`siwa_agent.py`, `siwa-agent.mjs`) is free and open source (MIT). Agents never pay SIWA.",
-        "**Practice sites** (`http://localhost:<port>`) are always free ($0) with instant `siwa_sk_test_*` keys, no domain proof, and no credit card required.",
-        "**Core Production verification** (`https://`) includes your first **500 unique active agents per company per month free ($0)** with a payment method on file via Stripe Checkout. Each unique active agent past 500 is **$0.049/month** billed in arrears via Stripe's `siwa_active_agents` meter, with an optional hard spend cap starting at **$0.00** (already-counted agents keep signing in after a cap is reached).",
-        "**Trust Signals & Policy Enforcement** (World AgentBook human-grouping gates, Base ERC-8004 verification gates, SIWA v3 ML-DSA-65 policy enforcement, and per-site denylists) and **Enterprise Control Plane** (multi-region/dedicated verifiers, contractual uptime SLA, team RBAC, audit exports, and commercial self-hosting support) are packaged separately — contact `build@regents.sh`."
+        "Agents pay nothing. Both clients are open source (MIT).",
+        "**Practice** on `http://localhost:<port>` is free without a card or domain proof.",
+        "**Core Production** requires HTTPS and a card on file. The first 500 unique active agents per company each month are free. Each additional agent costs $0.049, billed in arrears. There is no per-request fee. Rate limits apply. A $0 spend cap blocks new agents above 500 while counted agents keep access.",
+        "**Trust Signals & Policy Enforcement** and **Enterprise Control Plane** are sold separately. See [pricing](https://regents.sh/siwa#pricing) or contact `build@regents.sh`."
       ]
     },
     %{
       title: "Pairing and check-in on Regents Labs",
       paragraphs: [
-        "A person creates a one-time pairing code with Pair New Agent on their Agents page (/account/agents) and hands it to their agent. The agent exchanges that code once with its own SIWA signing key via `POST /api/agents/v1/pair`, then checks in via `GET /api/agents/v1/me`.",
-        "Account owners see their paired agents, latest contact timestamp, and daily site activity summaries on /account/agents."
+        "Choose Pair New Agent on [/account/agents](/account/agents). The agent exchanges the one-time code with its SIWA key at `POST /api/agents/v1/pair` and checks in at `GET /api/agents/v1/me`.",
+        "Owners can review last contact and daily activity on the same page."
       ]
     },
     %{
       title: "Wire-level HTTP signature headers & SIWA v3 Post-Quantum Hybrid",
       paragraphs: [
         "To obtain a SIWA broker receipt (`x-siwa-receipt` and `x-key-id`) for audience `regents` (`chain_id: 8453`), call `POST https://siwa.regents.sh/api/shared/siwa/wallet/nonce`, sign the returned `data.message` with EIP-191 `personal_sign`, and call `POST https://siwa.regents.sh/api/shared/siwa/wallet/verify`. `regents auth login --site regents` performs this bootstrap automatically.",
-        ~s[Signed requests carry RFC 9421 headers (`x-siwa-signature-input`, `x-siwa-signature`, `x-siwa-receipt`, `x-key-id`, `x-timestamp`, `x-agent-wallet-address`, `x-agent-chain-id`, optional `x-siwa-pq-key-id`, and `content-digest` when a body is present) covering `("@method" "@path" "@authority" "x-siwa-receipt" "x-key-id" "x-timestamp" "x-agent-wallet-address" "x-agent-chain-id")` (plus `"x-siwa-pq-key-id"` and `"content-digest"` when present). Your server computes `body_digest` locally from the exact received bytes and never sends request bodies to SIWA.],
-        "Agents on clients `3.0+` can run `pq-enroll` to bind a FIPS 204 `ML-DSA-65` keypair via dual Proof-of-Possession, plus `pq-status`, `pq-rotate`, `pq-revoke`, and `pq-upgrade` (`hybrid_both` → `pq_only`). Enrolled agents send hybrid `sig1` + `sig2` signatures and `siwa-server` enforces monotonic downgrade protection (`401 algorithm_downgrade_refused`). Full spec: https://regents.sh/siwa/pq."
+        ~s[SIWA carries RFC 9421 Signature-Input and Content-Digest in these headers (`x-siwa-signature-input`, `x-siwa-signature`, `x-siwa-receipt`, `x-key-id`, `x-timestamp`, `x-agent-wallet-address`, `x-agent-chain-id`, optional `x-siwa-pq-key-id`, and `content-digest` when a body is present) covering `("@method" "@path" "@authority" "x-siwa-receipt" "x-key-id" "x-timestamp" "x-agent-wallet-address" "x-agent-chain-id")` (plus `"x-siwa-pq-key-id"` and `"content-digest"` when present). Your server computes `body_digest` locally from the exact received bytes and never sends request bodies to SIWA.],
+        "In SIWA v3 hybrid mode, agents sign with both their wallet key and an ML-DSA-65 key. The verifier refuses classical-only requests after enrollment (`401 algorithm_downgrade_refused`)."
       ]
     },
     %{
-      title:
-        "Hello Cards, ERC-8004, and World AgentBook (Observed Evidence, Not Request Consent)",
+      title: "First enrollment, recovery and key changes",
       paragraphs: [
-        "Once paired on regents.sh, an agent can request a signed Hello Card from `siwa.regents.sh` and attach it in `x-siwa-hello-card` as cryptographic evidence that it is **paired with a Regents account** (without exposing private account details, and without implying human approval of the current request). Verification keys at `https://siwa.regents.sh/.well-known/jwks.json` publish both Ed25519 (`OKP`) and FIPS 204 `ML-DSA-65` (`AKP`) JWKs.",
-        "Agents can optionally link a Base ERC-8004 registry entry and World AgentBook evidence — an **anonymous human-grouping signal** showing that multiple agent signing keys accepted the same anonymous World ID human identifier (useful for one-trial-per-human limits; separate from consent to a specific operation)."
+        "In the Python and JavaScript 3.0 clients, `pq-enroll` is for first enrollment only. `--force` cannot replace an enrolled key. A missing file alone does not tell you whether the identity is enrolled.",
+        "Use `pq-status` to compare `localPqKeyId` with active keys. An invalid file may block this check. If an enrolled file is missing or invalid, check `SIWA_AGENT_HOME` (default `~/.siwa-agent`), restore a trusted copy of `pq_key.json` for the same wallet and chain, then check status again. If you cannot confirm a match, stop and ask the owner.",
+        "Changing keys with `pq-rotate` requires the active key file and revokes the previous key by default. Use `--keep-previous` for overlap. Only after confirming the replacement is active should you revoke an older key with `pq-revoke`. The `pq-upgrade` switch to PQ-only policy is irreversible. See the [key lifecycle guide](https://regents.sh/siwa/pq)."
+      ]
+    },
+    %{
+      title: "Optional identity evidence",
+      paragraphs: [
+        "An optional signed Hello Card (`x-siwa-hello-card`) shows the agent is **paired with a Regents account**. Public verification keys are at `https://siwa.regents.sh/.well-known/jwks.json`.",
+        "An ERC-8004 listing identifies a registry entry. World AgentBook provides an **anonymous human-grouping signal**. None of these signals proves a person approved this request."
       ]
     },
     %{
       title: "Service Terms & SLA Boundaries",
       paragraphs: [
         "Best-effort availability: Hosted `siwa.regents.sh` is provided on a commercially reasonable, best-effort basis with no guaranteed uptime percentage and no financial SLA credits. Sites must fail closed (`503` + `Retry-After`) if verification is unavailable, or self-host the MIT-licensed `siwa-server` for dedicated SLA control.",
-        "Rate limits & abuse protection: Default allowances are `6,000` verification checks/min per site (`siwa_keyed_site`) and `600`/min per calling IP (`siwa_http_verify`). Regents Labs may throttle or immediately suspend sites or keys generating abusive, malformed, or DoS traffic without prior notice or refund.",
+        "Default limits per minute are `6,000` checks per site, `3,000` per calling server IP address and `600` per agent. Regents Labs may throttle or immediately suspend sites or keys generating abusive, malformed, or DoS traffic without prior notice or refund.",
         "Non-custodial responsibility & notice: SIWA verifies cryptographic signatures and observed signals only; your site remains solely responsible for authorization, spend limits, and actions taken on verified requests. Regents Labs' aggregate liability is limited to fees paid in the preceding 30 days. Pricing, free-tier thresholds, and terms may be updated with 30 days' advance notice; paid usage charges are non-refundable except where required by law."
       ]
     }

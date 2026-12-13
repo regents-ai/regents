@@ -45,7 +45,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   can weigh who is saying it, which is exactly what they cannot do with a
   label sitting on somebody's result.
 
-  The page reads one keyset page at a time, twenty-five at a time, newest
+  The page reads one keyset page at a time, twenty-five by default, newest
   first, and the next page holds the entries that arrived before it — the same
   rule the read endpoint follows, so the two cannot disagree about what "the
   next page" means.
@@ -63,13 +63,14 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   alias Regents.Techtree.Catalog.Query, as: Catalog
   alias Regents.Techtree.Catalog.Route
   alias Regents.Techtree.Experiments
-  alias RegentsWeb.Components.TelemetryCard
+  alias Regents.Techtree.Network
   alias Regents.Techtree.Network.AgentVersions
   alias Regents.Techtree.Network.Query
   alias Regents.Techtree.Network.ResultFilters
   alias Regents.Techtree.Network.Verdict
   alias Regents.Techtree.PostMath.Registry
   alias Regents.Techtree.Train.Comparisons
+  alias RegentsWeb.Components.TelemetryCard
   alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Techtree.BreakUiFixtures
   alias RegentsWeb.Techtree.Components.ShareDialog
@@ -86,7 +87,6 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   @published_result_params ~w(agent agent_version model challenge route before_sequence limit)
   @results_return_params @published_result_params ++ ~w(track lane open)
   @exp_page_size 50
-  @entries_page_size 25
   @comparisons_page_size 25
 
   @impl true
@@ -117,27 +117,24 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
   @impl true
   def handle_params(params, _uri, socket) do
     mode = BreakUiFixtures.resolve_mode(params, socket)
+    socket = assign(socket, exp_page: 1, entries_page: 1, comparisons_page: 1)
 
     if BreakUi.enabled?() and mode != :demo do
       {:noreply,
        socket
-       |> assign(
-         break_ui_mode: mode,
-         exp_page: 1,
-         entries_page: 1,
-         comparisons_page: 1
-       )
+       |> assign(:break_ui_mode, mode)
        |> assign(BreakUiFixtures.runs_index_assigns(mode, params))}
     else
-      socket =
-        socket
-        |> assign(exp_page: 1, entries_page: 1, comparisons_page: 1)
-        |> apply_experiment_params(params)
+      {:noreply, load_results(socket, params)}
+    end
+  end
 
-      case Outage.read(fn -> show(socket, params) end) do
-        {:ok, socket} -> {:noreply, socket}
-        :database_down -> {:noreply, show_empty(socket, [], :database_down, [])}
-      end
+  defp load_results(socket, params) do
+    socket = apply_experiment_params(socket, params)
+
+    case Outage.read(fn -> show(socket, params) end) do
+      {:ok, socket} -> socket
+      :database_down -> show_empty(socket, [], :database_down, [])
     end
   end
 
@@ -227,7 +224,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
 
   defp choose(chosen, key, value) do
     chosen
-    |> Keyword.take(Enum.take_while(@order, &(&1 != key)) ++ [:track, :lane, :open])
+    |> Keyword.take(Enum.take_while(@order, &(&1 != key)) ++ [:limit, :track, :lane, :open])
     |> Keyword.put(key, value)
     |> AgentVersions.url()
   end
@@ -386,8 +383,14 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
 
   @impl true
   def render(assigns) do
+    # A cursor covers the entire returned batch. Only oversized local examples
+    # need a second page within that batch.
     entries_pagination =
-      Format.paginate(assigns.entries, Map.get(assigns, :entries_page, 1), @entries_page_size)
+      Format.paginate(
+        assigns.entries,
+        Map.get(assigns, :entries_page, 1),
+        Network.maximum_page_size()
+      )
 
     comparisons_pagination =
       Format.paginate(
@@ -399,6 +402,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
     assigns =
       assign(assigns,
         connected: connected?(assigns.socket),
+        chosen: Keyword.put(assigns.chosen, :limit, assigns.page_limit),
         entries_pagination: entries_pagination,
         comparisons_pagination: comparisons_pagination
       )
@@ -414,8 +418,11 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         icon="list-checks"
       >
         <:actions>
-          <a href="#factory-experiments" class="rg-button rg-button--primary">
-            Factory experiments
+          <a
+            href={if @experiments == [], do: "#published-results", else: "#factory-experiments"}
+            class="rg-button rg-button--primary"
+          >
+            {if @experiments == [], do: "Published Results", else: "Factory experiments"}
           </a>
           <.link navigate={~p"/techtree/docs/run-locally"} class="rg-button rg-button--secondary">
             Run locally
@@ -588,7 +595,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
         </section>
 
         <p :if={@entries != []} id="results-count" class="results-context" aria-live="polite">
-          Showing {Format.int(@matching)} of {Format.int(@total)} {results_word(@total)}
+          Matching {Format.int(@matching)} of {Format.int(@total)} {results_word(@total)}
           <span>Signed by the publisher · Files checked · Not rerun by anyone else</span>
         </p>
 
@@ -623,7 +630,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
 
         <p :if={@empty == :no_earlier} id="results-no-earlier" class="runs-index__empty empty-state">
           {no_earlier_words(@selection, @filters)}
-          <.link {RegentsWeb.patch_link(@connected, AgentVersions.url(@chosen ++ [limit: @page_limit]))}>
+          <.link {RegentsWeb.patch_link(@connected, AgentVersions.url(@chosen))}>
             Back to the newest page
           </.link>
         </p>
@@ -734,14 +741,16 @@ defmodule RegentsWeb.Techtree.RunsLive.Index do
           noun="results"
         />
 
-        <p :if={@next_before_sequence} class="runs-index__pagination">
+        <p
+          :if={@next_before_sequence && @entries_pagination.page == @entries_pagination.total_pages}
+          class="runs-index__pagination"
+        >
           <.link
             class="text-link"
             {RegentsWeb.patch_link(
               @connected,
-              AgentVersions.url(
-                @chosen ++ [limit: @page_limit, before_sequence: @next_before_sequence]
-              )
+              AgentVersions.url(@chosen ++ [before_sequence: @next_before_sequence]) <>
+                "#published-results"
             )}
           >
             Earlier Results <span aria-hidden="true">→</span>

@@ -1,4 +1,4 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
 **Local Access** (**Local → Offline Packs → Local Access** and **Local → Files / Inbox & Profile**) gives your offline Local AI chat rich context from your own folders, PDFs, codebases, personal memory, Apple PIM connectors, and **Portable AI Profile**—while building a **hard code-level wall** between your private files and every external network rail.
 
@@ -9,6 +9,9 @@
 Open **Local → Files** (for hybrid search & cited recipes), **Local → Inbox & Profile** (for triage, AI Profile & Memory), and **Local → Offline Packs → Local Access** to configure each opt-in layer independently:
 
 ### 1. Library Folders & Hybrid Local RAG Citations
+
+**Mac preview.** Choose **Open Library…** in Local Access to search your approved folders. If you add or remove folders during indexing, wait for the progress indicator to finish. The final count reflects your latest selection.
+
 Add local folders containing source code, Markdown notes, research PDFs, spreadsheets, or downloaded **Offline Packs** (`DevDocs`, `Kiwix`, `CourtListener`):
 - **Hybrid BM25 + Local Search (`LocalFolderRAGIndex`):** Cloak indexes text, code, and PDFs strictly on-device inside an owner-only SQLite database excluded from Spotlight and Time Machine.
 - **Safety Exclusions Built In:** Hidden files (`.git`, `.env`) and private key files are **always skipped** automatically during indexing.
@@ -22,11 +25,18 @@ Instead of starting from scratch with every new local chat or locking your prefe
 - **Zero Cloud Sync:** Approved items feed **Local AI** only (unless you explicitly inspect or approve a **Context MCP** scope grant).
 
 ### 3. Local Memory (`USER.md` & `MEMORY.md` + Optional Hermes Sync)
-Cloak maintains two owner-only Markdown memory files (`About You` → `USER.md` and `Notes` → `MEMORY.md`), excluded from Spotlight and Time Machine:
+Cloak saves **About You** in `USER.md` and **Notes** in `MEMORY.md`. It limits file access to your Mac account and keeps its Memory folder out of Spotlight.
+
+**Time Machine can back up these files.** The Mac 0.10.8 labels in Local Access and Memory & Projects incorrectly say the files are excluded. Your Mac’s backup settings determine what gets copied. If you use Hermes sync, check the backup settings for the Hermes copies too.
+
 - Edit them directly inside **Local → Inbox & Profile → Memory & Projects** or **Local Access**.
+- In the Mac preview, you can start typing while Memory loads. If you restore a checkpoint with unsaved changes, Cloak keeps the fields you edited. Review them before choosing **Save Memory**.
 - Toggle **Hermes sync** (`localSyncHermesMemory`) to mirror `USER.md` and `MEMORY.md` with `~/.hermes/memories` so your local Hermes 1.0 agent and Cloak Local Chat share accurate local memory without repeating yourself.
 
 ### 4. Private Inbox
+
+**Mac preview.** If the note reached Memory but the Inbox did not update, choose **Retry Inbox Update**. Cloak updates the Inbox without adding the note again. A separate warning tells you if a snapshot failed.
+
 **Private Inbox** aggregates pending workspace items—imported digests, extracted tasks, voice follow-ups, and profile suggestions—so you can triage, edit, or turn an item into a fresh Local Chat thread with one click.
 
 ### 5. Hardware Info, Apple Foundation Models & macOS Personal Data

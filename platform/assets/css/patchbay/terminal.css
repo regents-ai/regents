@@ -9,7 +9,7 @@
     --pbt-border-strong: var(--rg-pbt-border-strong-dark);
     --pbt-fg: var(--rg-pbt-fg-dark);
     --pbt-muted: var(--rg-pbt-muted-dark);
-    --pbt-subtle: #858594;
+    --pbt-subtle: color-mix(in srgb, var(--rg-pbt-muted-dark) 88%, var(--rg-pbt-subtle-dark));
     --pbt-cobalt: var(--color-button);
     --pbt-amber: var(--rg-pbt-amber);
     --pbt-slate-bar: var(--rg-pbt-slate-bar-dark);
@@ -33,7 +33,7 @@
     --pbt-slate-bar: var(--rg-pbt-slate-bar-light);
     --pbt-good: var(--color-success);
     --pbt-critical: var(--color-error);
-    --pbt-mpp: #0369a1;
+    --pbt-mpp: color-mix(in srgb, var(--rg-pbt-mpp) 48%, var(--rg-pbt-fg-light));
   }
 
   @media (prefers-color-scheme: light) {
@@ -51,7 +51,7 @@
       --pbt-slate-bar: var(--rg-pbt-slate-bar-light);
       --pbt-good: var(--color-success);
       --pbt-critical: var(--color-error);
-      --pbt-mpp: #0369a1;
+      --pbt-mpp: color-mix(in srgb, var(--rg-pbt-mpp) 48%, var(--rg-pbt-fg-light));
     }
   }
 

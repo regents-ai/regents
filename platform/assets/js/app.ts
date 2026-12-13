@@ -148,7 +148,12 @@ window.addEventListener("pageshow", syncTheme)
 
 // The element the address's #fragment names, such as the Agents page's pairing box.
 const hashTarget = () => {
-  const id = decodeURIComponent(window.location.hash.slice(1))
+  let id: string
+  try {
+    id = decodeURIComponent(window.location.hash.slice(1))
+  } catch {
+    return null
+  }
   return id ? document.getElementById(id) : null
 }
 
@@ -179,7 +184,9 @@ const shellBehavior: Hook = {
     }
 
     const onHistoryNavigation = () => {
-      scroller()?.scrollTo({top: 0})
+      const section = hashTarget()
+      if (section) arriveAt(section)
+      else scroller()?.scrollTo({top: 0})
     }
 
     // A link to another page's #fragment: what the #fragment names is reached

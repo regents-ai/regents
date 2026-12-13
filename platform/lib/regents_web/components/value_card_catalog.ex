@@ -458,7 +458,34 @@ defmodule RegentsWeb.Components.ValueCardCatalog do
     do: {"Agent tools across Regents", "compact", [:wm_tools, :wm_call, :tt_pairing]}
 
   defp docs_spec("/docs/siwa"),
-    do: {"Agent identity & access", "compact", [:tt_pairing, :kf_shards, :wm_scope]}
+    do:
+      {"Get started with SIWA", "compact",
+       [
+         {:tt_pairing,
+          %{
+            name: "Agent owners",
+            headline: "Connect an agent.",
+            line: "Manage your signing identity in Cloak and pair it with your Regents account.",
+            action: "Explore Cloak",
+            href: "/cloak"
+          }},
+         {:kf_shards,
+          %{
+            name: "Key recovery",
+            headline: "Check an existing key.",
+            line: "Find out when to restore an enrolled key and when to rotate it.",
+            action: "Read the key guide",
+            href: "/siwa/pq#pq-lifecycle-title"
+          }},
+         {:wm_scope,
+          %{
+            name: "Developers",
+            headline: "Verify a request.",
+            line: "Try the Node or Python helper on localhost before connecting your site.",
+            action: "See the quickstart",
+            href: "/siwa#quickstart"
+          }}
+       ]}
 
   defp docs_spec("/docs/pairing"),
     do: {"One agent, one person", "compact-two", [:tt_pairing, :kf_shards]}

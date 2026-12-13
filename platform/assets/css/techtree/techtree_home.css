@@ -331,11 +331,26 @@
   overflow-wrap: anywhere;
 }
 .mk-demos > section > p { text-wrap: pretty; }
+#demonstration-list .rg-tcard__caption { white-space: normal; overflow-wrap: anywhere; }
 .mk-demos__bars { margin-block: var(--space-1) var(--space-1); }
 .mk-demos .mk-tallies { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--space-2); }
 .mk-demos .mk-tallies dd { font-size: clamp(2rem, 3vw, 2.75rem); }
 .mk-demos__verdict { display: grid; justify-items: start; gap: var(--space-1); margin-top: var(--space-2); text-wrap: pretty; }
 .mk-demos > section > .mk-links { margin-top: var(--space-1); }
+
+#home-uplift-process .up-switcher__group,
+#home-uplift-process .up-tabs { overflow-x: auto; }
+#home-uplift-process [data-up-legend] { white-space: nowrap; }
+@container (max-width: 24rem) {
+  #home-uplift-process .up-tab {
+    flex: 1 0 auto;
+    flex-direction: column;
+    justify-content: center;
+    font-size: clamp(.6875rem, 5cqi, .75rem);
+    gap: var(--space-0);
+    padding-inline: var(--space-0);
+  }
+}
 
 .mk-ledger {
   display: grid;

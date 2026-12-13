@@ -17,39 +17,20 @@ defmodule RegentsWeb.Techtree.AgentGuides do
   when served. Adding an agent is adding its file. Nothing here reads the database.
   """
 
+  alias RegentsWeb.AgentGuide
+
   @directory Application.app_dir(:regents, "priv/techtree/public/agents")
-  @files @directory |> Path.join("*.md") |> Path.wildcard() |> Enum.sort()
+  @files AgentGuide.files(@directory)
   for file <- @files, do: @external_resource(file)
 
   @skill_file Application.app_dir(:regents, "priv/techtree/public/skill.md")
   @external_resource @skill_file
   @skill File.read!(@skill_file)
 
-  @guides Map.new(@files, fn file ->
-            source = File.read!(file)
-            ["# " <> name, rest] = String.split(source, "\n", parts: 2)
-            [summary | _] = rest |> String.trim_leading() |> String.split("\n", parts: 2)
-            [_, setup] = String.split(source, "\n## Set up\n", parts: 2)
-            [setup | _] = String.split(setup, "\n## ", parts: 2)
+  @guides Map.new(@files, &AgentGuide.parse!(&1, File.read!(&1)))
+  @slugs AgentGuide.featured!(@guides)
 
-            {Path.basename(file, ".md"),
-             %{name: name, summary: summary, source: source, setup: String.trim(setup)}}
-          end)
-
-  # The agents the pairing box offers, as slugs, in its order.
-  @slugs Enum.map(
-           RegentAgents.Harness.featured(),
-           &(&1 |> to_string() |> String.replace("_", "-"))
-         )
-
-  # Every agent the pairing box offers has a page, and every page is one it offers.
-  @unmatched (@slugs -- Map.keys(@guides)) ++ (Map.keys(@guides) -- @slugs)
-  if @unmatched != [],
-    do: raise("priv/techtree/public/agents and Harness.featured/0 differ: #{inspect(@unmatched)}")
-
-  # A new agent's file recompiles this module, as an edited one does.
-  def __mix_recompile__?,
-    do: @directory |> Path.join("*.md") |> Path.wildcard() |> Enum.sort() != @files
+  def __mix_recompile__?, do: AgentGuide.files(@directory) != @files
 
   @doc "The list of agents, then every agent's page."
   @spec paths() :: [String.t()]
@@ -57,13 +38,12 @@ defmodule RegentsWeb.Techtree.AgentGuides do
 
   @doc "The page at `path` as Markdown, or nil when it names no agent."
   @spec document(String.t()) :: %{title: String.t(), markdown: String.t()} | nil
-  def document("/techtree/agents"), do: %{title: "Agents", markdown: fill(index())}
+  def document("/techtree/agents"),
+    do: %{title: "Agents", markdown: fill_origin(index())}
 
   def document("/techtree/agents/" <> slug) do
-    case @guides do
-      %{^slug => guide} -> %{title: guide.name, markdown: fill(guide.source)}
-      %{} -> nil
-    end
+    if guide = @guides[slug],
+      do: %{title: guide.name, markdown: fill_origin(guide.source)}
   end
 
   def document(_path), do: nil
@@ -77,24 +57,17 @@ defmodule RegentsWeb.Techtree.AgentGuides do
 
   @doc "The Techtree skill served at `/techtree/skill.md`."
   @spec skill_guide() :: String.t()
-  def skill_guide, do: fill(@skill)
+  def skill_guide, do: fill_origin(@skill)
 
   @doc "The agent's skill: the Techtree skill with its Set up section added, or nil."
   @spec skill(String.t()) :: String.t() | nil
   def skill(slug) do
-    case @guides do
-      %{^slug => guide} -> fill(@skill <> "\n## On #{guide.name}\n\n" <> guide.setup <> "\n")
-      %{} -> nil
+    if guide = @guides[slug] do
+      fill_origin(@skill <> "\n## On #{guide.name}\n\n" <> guide.setup <> "\n")
     end
   end
 
   defp index do
-    lines =
-      Enum.map_join(@slugs, "\n", fn slug ->
-        guide = @guides[slug]
-        "- [#{guide.name}]({{origin}}/techtree/agents/#{slug}): #{guide.summary}"
-      end)
-
     """
     # Agents
 
@@ -106,9 +79,10 @@ defmodule RegentsWeb.Techtree.AgentGuides do
 
     Each page below is one agent's: how to set it up, answers to common questions and where to get help.
 
-    #{lines}
+    #{AgentGuide.links("/techtree/agents", @slugs, @guides)}
     """
   end
 
-  defp fill(markdown), do: String.replace(markdown, "{{origin}}", RegentsWeb.Endpoint.url())
+  defp fill_origin(markdown),
+    do: String.replace(markdown, "{{origin}}", RegentsWeb.Endpoint.url())
 end

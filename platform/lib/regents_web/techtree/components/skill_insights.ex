@@ -184,7 +184,9 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
             cx={pt.x}
             cy={pt.y_work}
             r={if pt.kept, do: "4", else: "3"}
-            class={if pt.kept, do: "skill-chart__dot skill-chart__dot--kept", else: "skill-chart__dot"}
+            class={
+              if pt.kept, do: "skill-chart__dot skill-chart__dot--kept", else: "skill-chart__dot"
+            }
           >
             <title>
               Round {pt.round} ({pt.family || "trial"}): working {pt.working_pct}%, best {pt.best_pct}%
@@ -238,7 +240,9 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
                 <tr :for={r <- @visible_rounds}>
                   <th scope="row">R{r["round"]}</th>
                   <td>{r["family"] || r["variant"] || "candidate"}</td>
-                  <td class="project-table__num">{format_rate(r["working_rate"], r["working_score"])}</td>
+                  <td class="project-table__num">
+                    {format_rate(r["working_rate"], r["working_score"])}
+                  </td>
                   <td class="project-table__num">{format_rate(r["best_working_rate"], nil)}</td>
                   <td class="project-table__num">{format_signed_pp(r["cumulative_gain_pp"])}</td>
                   <td>{round_outcome(r)}</td>
@@ -266,7 +270,9 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
                   <tr :for={r <- @extra_rounds}>
                     <th scope="row">R{r["round"]}</th>
                     <td>{r["family"] || r["variant"] || "candidate"}</td>
-                    <td class="project-table__num">{format_rate(r["working_rate"], r["working_score"])}</td>
+                    <td class="project-table__num">
+                      {format_rate(r["working_rate"], r["working_score"])}
+                    </td>
                     <td class="project-table__num">{format_rate(r["best_working_rate"], nil)}</td>
                     <td class="project-table__num">{format_signed_pp(r["cumulative_gain_pp"])}</td>
                     <td>{round_outcome(r)}</td>
@@ -330,8 +336,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
         tone="warning"
       >
         <strong>Target model mismatch detected:</strong>
-        Requested <code>{@preflight.resolved_model}</code>, but runner reported
-        <code>{@preflight.active_model}</code>.
+        Requested <code>{@preflight.resolved_model}</code>, but runner reported <code>{@preflight.active_model}</code>.
       </Primitives.notice>
 
       <Primitives.notice
@@ -340,7 +345,8 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
         tone="warning"
       >
         <strong>Context length warning:</strong>
-        <code>SKILL.md</code> is ~{Format.plural(@preflight.skill_tokens_est, "token", "tokens")} (over {Format.int(
+        <code>SKILL.md</code>
+        is ~{Format.plural(@preflight.skill_tokens_est, "token", "tokens")} (over {Format.int(
           @preflight.max_safe_skill_tokens
         )} recommended), which risks prompt truncation on smaller context windows.
       </Primitives.notice>
@@ -464,10 +470,10 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
             <span :if={is_integer(@diff.stats.token_delta)}>
               · {format_signed_int(@diff.stats.token_delta)} est. {if abs(@diff.stats.token_delta) ==
                                                                         1,
-                do: "token",
-                else: "tokens"} ({Format.int(@diff.stats.original_tokens_est)} → {Format.int(
-                @diff.stats.revised_tokens_est
-              )})
+                                                                      do: "token",
+                                                                      else: "tokens"} ({Format.int(
+                @diff.stats.original_tokens_est
+              )} → {Format.int(@diff.stats.revised_tokens_est)})
             </span>
           </p>
         </div>
@@ -576,6 +582,43 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   # 4. Expandable Per-Case Flip Matrix & Failure Autopsy Drawer (#4)
   # ---------------------------------------------------------------------------
 
+  defp case_row(item, intake_cases) do
+    id = to_string(item["id"] || "")
+    intake = Map.get(intake_cases, id) || %{}
+
+    Map.merge(case_scores(item), %{
+      id: id,
+      prompt: item["prompt"] || intake[:prompt],
+      answer: item["answer"] || intake[:answer],
+      wrong: item["wrong"] || intake[:wrong],
+      baseline_output: item["original_output"] || item["baseline_output"],
+      revised_output: item["selected_output"] || item["revised_output"],
+      autopsy: item["autopsy"] || item["failure_reason"]
+    })
+  end
+
+  defp case_scores(item) do
+    orig = item["original_solved"] || 0
+    sel = item["selected_solved"] || 0
+    rep = max(1, item["repeats"] || 1)
+    change = case_change(orig, sel)
+    flaky? = (orig > 0 and orig < rep) or (sel > 0 and sel < rep)
+
+    %{
+      original_solved: orig,
+      selected_solved: sel,
+      repeats: rep,
+      change: change,
+      flaky?: flaky?,
+      tags: case_tags(item["failure_tags"], change, flaky?, sel)
+    }
+  end
+
+  defp case_tags([_ | _] = tags, _, _, _), do: tags
+  defp case_tags(_, :worse, _, _), do: ["regression"]
+  defp case_tags(_, _, true, _), do: ["repeat_variance"]
+  defp case_tags(_, _, _, selected), do: if(selected == 0, do: ["unsolved"], else: [])
+
   attr :id, :string, default: "project-cases"
   attr :cases, :list, required: true
   attr :intake_cases, :map, default: %{}
@@ -585,50 +628,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   attr :selected_case, :string, default: nil
 
   def case_flip_matrix(assigns) do
-    enriched =
-      Enum.map(assigns.cases, fn item ->
-        id = to_string(item["id"] || "")
-        orig = item["original_solved"] || 0
-        sel = item["selected_solved"] || 0
-        rep = max(1, item["repeats"] || 1)
-        change_kind = case_change(orig, sel)
-        flaky? = (orig > 0 and orig < rep) or (sel > 0 and sel < rep)
-        intake = Map.get(assigns.intake_cases, id) || %{}
-
-        tags =
-          cond do
-            is_list(item["failure_tags"]) and item["failure_tags"] != [] ->
-              item["failure_tags"]
-
-            change_kind == :worse ->
-              ["regression"]
-
-            flaky? ->
-              ["repeat_variance"]
-
-            sel == 0 ->
-              ["unsolved"]
-
-            true ->
-              []
-          end
-
-        %{
-          id: id,
-          original_solved: orig,
-          selected_solved: sel,
-          repeats: rep,
-          change: change_kind,
-          flaky?: flaky?,
-          tags: tags,
-          prompt: item["prompt"] || intake[:prompt],
-          answer: item["answer"] || intake[:answer],
-          wrong: item["wrong"] || intake[:wrong],
-          baseline_output: item["original_output"] || item["baseline_output"],
-          revised_output: item["selected_output"] || item["revised_output"],
-          autopsy: item["autopsy"] || item["failure_reason"]
-        }
-      end)
+    enriched = Enum.map(assigns.cases, &case_row(&1, assigns.intake_cases))
 
     counts = %{
       all: length(enriched),
@@ -638,7 +638,8 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
       same: Enum.count(enriched, &(&1.change == :same))
     }
 
-    filter = if assigns.filter in ~w(all improved regressed flaky same), do: assigns.filter, else: "all"
+    filter =
+      if assigns.filter in ~w(all improved regressed flaky same), do: assigns.filter, else: "all"
 
     filtered =
       case filter do
@@ -827,6 +828,28 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   # 5. Post-Delivery Drop-In Compatibility & Next-Step Guardrails (#6)
   # ---------------------------------------------------------------------------
 
+  defp target_model(setup, preflight) do
+    get_in(setup || %{}, ["model"]) ||
+      (preflight && (preflight[:active_model] || preflight[:resolved_model])) ||
+      "the evaluated target model"
+  end
+
+  defp selected_rate(%{"selected_rate" => rate}) when is_number(rate), do: rate
+
+  defp selected_rate(%{"selected" => %{"solved" => s, "attempts" => a}})
+       when is_integer(s) and is_integer(a) and a > 0, do: s / a
+
+  defp selected_rate(_), do: nil
+
+  defp plateaued_below_bar?(summary, live_progress) do
+    rate = selected_rate(summary)
+    pass_bar = get_in(summary || %{}, ["pass_bar"])
+    stop_reason = (live_progress || %{})["stop_reason"]
+
+    (is_number(rate) and ((is_number(pass_bar) and rate < pass_bar) or rate < 0.90)) or
+      stop_reason == "plateau"
+  end
+
   attr :id, :string, default: "skill-deployment-guardrails"
   attr :verdict, :any, default: nil
   attr :setup, :map, default: %{}
@@ -835,33 +858,10 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   attr :live_progress, :map, default: %{}
 
   def deployment_guardrails_card(assigns) do
-    model_name =
-      get_in(assigns.setup || %{}, ["model"]) ||
-        (assigns.preflight && (assigns.preflight[:active_model] || assigns.preflight[:resolved_model])) ||
-        "the evaluated target model"
-
-    after_rate =
-      case assigns.summary do
-        %{"selected_rate" => r} when is_number(r) ->
-          r
-
-        %{"selected" => %{"solved" => s, "attempts" => a}}
-        when is_integer(s) and is_integer(a) and a > 0 ->
-          s / a
-
-        _ ->
-          nil
-      end
-
-    pass_bar = get_in(assigns.summary || %{}, ["pass_bar"])
-    stop_reason = (assigns.live_progress || %{})["stop_reason"]
+    model_name = target_model(assigns.setup, assigns.preflight)
     underpowered? = is_map(assigns.preflight) and assigns.preflight[:underpowered] == true
     verdict_str = to_string(assigns.verdict || "")
-
-    plateaued_below_bar? =
-      (is_number(after_rate) and is_number(pass_bar) and after_rate < pass_bar) or
-        (is_number(after_rate) and after_rate < 0.90) or
-        stop_reason == "plateau"
+    plateaued_below_bar? = plateaued_below_bar?(assigns.summary, assigns.live_progress)
 
     rerun_cmd = "tar -xzf skill-uplift.tar.gz && cd */ && ./rerun.sh"
 
@@ -937,6 +937,32 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   # 6. Coupled Environment Evolution Card (`env/initial/` -> `env/final/`)
   # ---------------------------------------------------------------------------
 
+  defp regression_probes(env, final) do
+    probes =
+      case Map.get(env, "regression_probes") do
+        list when is_list(list) -> list
+        _ -> []
+      end
+
+    count =
+      Map.get(env, "regression_probes_added") ||
+        Map.get(final, "regression_probes_added") || length(probes)
+
+    {probes, count}
+  end
+
+  defp frozen_split(env, initial, final) do
+    sha =
+      Map.get(env, "frozen_final_sha256") ||
+        Map.get(final, "frozen_final_sha256") || Map.get(initial, "frozen_final_sha256")
+
+    untouched? =
+      Map.get(env, "frozen_final_untouched") == true or
+        Map.get(final, "frozen_final_untouched") == true
+
+    {sha, untouched?}
+  end
+
   attr :id, :string, default: "skill-env-evolution"
   attr :env_evolution, :map, default: nil
 
@@ -946,31 +972,15 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
     initial = Map.get(env_map, "initial") || %{}
     final = Map.get(env_map, "final") || %{}
 
-    probes =
-      case Map.get(env_map, "regression_probes") do
-        list when is_list(list) -> list
-        _ -> []
-      end
-
-    probes_added =
-      Map.get(env_map, "regression_probes_added") ||
-        Map.get(final, "regression_probes_added") ||
-        length(probes)
-
-    frozen_sha =
-      Map.get(env_map, "frozen_final_sha256") ||
-        Map.get(final, "frozen_final_sha256") ||
-        Map.get(initial, "frozen_final_sha256")
-
-    frozen_untouched? =
-      Map.get(env_map, "frozen_final_untouched") == true or
-        Map.get(final, "frozen_final_untouched") == true
+    {probes, probes_added} = regression_probes(env_map, final)
+    {frozen_sha, frozen_untouched?} = frozen_split(env_map, initial, final)
 
     score_before =
       Map.get(env_map, "skillevaluator_score_before") || Map.get(initial, "skillevaluator_score")
 
     score_after =
-      Map.get(env_map, "skillevaluator_score_after") || Map.get(final, "skillevaluator_score_after")
+      Map.get(env_map, "skillevaluator_score_after") ||
+        Map.get(final, "skillevaluator_score_after")
 
     assigns =
       assign(assigns,
@@ -1000,9 +1010,9 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
       </div>
       <p class="project-note">
         Every Skill uplift co-evolves a paired evaluation environment: <code>env/initial/</code>
-        freezes the blind held-out proof split before tuning, and <code>env/final/</code> appends
-        targeted boundary regression probes without altering a single byte of
-        <code>frozen_final/</code>.
+        freezes the blind held-out proof split before tuning, and <code>env/final/</code>
+        appends
+        targeted boundary regression probes without altering a single byte of <code>frozen_final/</code>.
       </p>
 
       <dl class="project-facts project-facts--row">
@@ -1069,35 +1079,37 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   # Helpers
   # ---------------------------------------------------------------------------
 
+  @stage_labels %{
+    "paid" => "Payment settled · queued for pickup",
+    "claimed" => "Claimed by Uplift Factory",
+    "preflight" => "Zero-CU preflight checks",
+    "skill_check" => "Checking SKILL.md intake",
+    "skillevaluator" => "Running NVIDIA SkillEvaluator audit",
+    "scoring_check" => "Validating verifier & splits",
+    "env_synthesis" => "Synthesizing Initial Env (Skill2Env)",
+    "skill2env" => "Synthesizing Initial Env (Skill2Env)",
+    "repo2rlenv" => "Mining repository tasks (Repo2RLEnv)",
+    "initial_env" => "Freezing Initial Env & held-out SHA-256",
+    "baseline" => "Measuring 3-arm baseline on target model",
+    "no_skill_baseline" => "Measuring No-Skill & Original baselines",
+    "skill_colab" => "Running GEPA Pareto + SkillOpt search",
+    "gepa_pareto" => "Running GEPA Pareto reflective search",
+    "skillopt" => "Running bounded SkillOpt patch search",
+    "search" => "Running Skill search rounds",
+    "selection" => "Screening finalists on choosing split",
+    "final_test" => "Running blind frozen_final proof",
+    "final_env" => "Generating Final Env regression probes",
+    "regression_probes" => "Qualifying Final Env boundary probes",
+    "packaging" => "Assembling SHA-256 Skill + Env package",
+    "review" => "Verifying delivery package",
+    "delivered" => "Delivered"
+  }
+
   defp human_stage(nil), do: "Queued"
 
   defp human_stage(stage) when is_binary(stage) do
-    case String.downcase(String.trim(stage)) do
-      "paid" -> "Payment settled · queued for pickup"
-      "claimed" -> "Claimed by Uplift Factory"
-      "preflight" -> "Zero-CU preflight checks"
-      "skill_check" -> "Checking SKILL.md intake"
-      "skillevaluator" -> "Running NVIDIA SkillEvaluator audit"
-      "scoring_check" -> "Validating verifier & splits"
-      "env_synthesis" -> "Synthesizing Initial Env (Skill2Env)"
-      "skill2env" -> "Synthesizing Initial Env (Skill2Env)"
-      "repo2rlenv" -> "Mining repository tasks (Repo2RLEnv)"
-      "initial_env" -> "Freezing Initial Env & held-out SHA-256"
-      "baseline" -> "Measuring 3-arm baseline on target model"
-      "no_skill_baseline" -> "Measuring No-Skill & Original baselines"
-      "skill_colab" -> "Running GEPA Pareto + SkillOpt search"
-      "gepa_pareto" -> "Running GEPA Pareto reflective search"
-      "skillopt" -> "Running bounded SkillOpt patch search"
-      "search" -> "Running Skill search rounds"
-      "selection" -> "Screening finalists on choosing split"
-      "final_test" -> "Running blind frozen_final proof"
-      "final_env" -> "Generating Final Env regression probes"
-      "regression_probes" -> "Qualifying Final Env boundary probes"
-      "packaging" -> "Assembling SHA-256 Skill + Env package"
-      "review" -> "Verifying delivery package"
-      "delivered" -> "Delivered"
-      other -> other |> String.replace("_", " ") |> String.capitalize()
-    end
+    key = stage |> String.trim() |> String.downcase()
+    @stage_labels[key] || key |> String.replace("_", " ") |> String.capitalize()
   end
 
   defp human_verdict("improved_held_out"), do: "Improved (held-out)"
@@ -1106,7 +1118,9 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   defp human_verdict("rejected_at_selection"), do: "Rejected at selection"
   defp human_verdict("no_candidate_found"), do: "No candidate found"
   defp human_verdict("observed_regression"), do: "Observed regression"
-  defp human_verdict(other) when is_binary(other), do: other |> String.replace("_", " ") |> String.capitalize()
+
+  defp human_verdict(other) when is_binary(other),
+    do: other |> String.replace("_", " ") |> String.capitalize()
 
   defp eval_mode_label("direct_frontier_api", _gpu), do: "direct frontier API"
   defp eval_mode_label(_mode, gpu) when is_binary(gpu) and gpu != "", do: "#{gpu} tier"
@@ -1197,19 +1211,21 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   defp format_elapsed(sec), do: Format.duration_elapsed(sec)
 
   defp round_outcome(%{"kept" => true}), do: "Kept (new best)"
-  defp round_outcome(%{"status" => status}) when is_binary(status) and status != "", do: String.replace(status, "_", " ") |> String.capitalize()
-  defp round_outcome(_), do: "Not kept"
 
-  defp label_ticks(coords) when length(coords) <= 7, do: coords
+  defp round_outcome(%{"status" => status}) when is_binary(status) and status != "",
+    do: String.replace(status, "_", " ") |> String.capitalize()
+
+  defp round_outcome(_), do: "Not kept"
 
   defp label_ticks(coords) do
     last_idx = length(coords) - 1
-    step = max(1, div(last_idx, 5))
 
-    coords
-    |> Enum.with_index()
-    |> Enum.filter(fn {_pt, idx} -> idx == 0 or idx == last_idx or rem(idx, step) == 0 end)
-    |> Enum.map(&elem(&1, 0))
+    if last_idx < 7 do
+      coords
+    else
+      step = div(last_idx, 5)
+      for {pt, idx} <- Enum.with_index(coords), idx == last_idx or rem(idx, step) == 0, do: pt
+    end
   end
 
   defp power_tone("confirmatory"), do: "success"
@@ -1226,8 +1242,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
 
   defp format_case_count(n, %{"working" => w, "choosing" => c, "final" => f})
        when is_integer(n),
-       do:
-         "#{Format.int(n)} total (#{Format.int(w)} / #{Format.int(c)} / #{Format.int(f)})"
+       do: "#{Format.int(n)} total (#{Format.int(w)} / #{Format.int(c)} / #{Format.int(f)})"
 
   defp format_case_count(n, _) when is_integer(n), do: "#{Format.int(n)} total"
 

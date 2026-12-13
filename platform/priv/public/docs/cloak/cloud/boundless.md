@@ -1,4 +1,4 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
 **[Boundless](https://boundless.network)** (`api.boundless.computer/v1`) gives Cloak users access to frontier inference models—including **Anthropic Claude (`claude-sonnet`, `claude-opus`)** and top reasoning models—settled over **[Tempo](https://tempo.xyz)** `USDC.e` streaming payment channels using the open **HTTP 402 Machine Payments Protocol (`MPP`)**. No credit card, SaaS subscription, or persistent email login is required.
 

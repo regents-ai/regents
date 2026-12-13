@@ -1,4 +1,4 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
 **[Privacy Pools v2](https://docs.privacypools.com)** (pioneered by **[0xbow](https://0xbow.io)** from Ethereum privacy research) resolves an age-old dilemma in on-chain privacy: how do regular users separate their public wallet history from their ongoing payments **without losing self-custody OR sharing pools with illicit actors?** In Cloak **0.10.6**, Privacy Pools v2 is **live-capable** on **Base (`8453`)**, **Ethereum Mainnet (`1`)**, and **Sepolia (`11155111`)**—hardened with inline `anon_funds_ppv2` pack installation inside Deposit/Withdraw/Transfer, per-transaction rotating Tor circuits, best-fit note selection, inbound note discovery, unified ETH recovery, and Lean 4 formal proofs.
 

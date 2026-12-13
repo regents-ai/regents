@@ -91,7 +91,14 @@ export const WorkspaceSearch = {
       }
     }, {signal})
 
-    dialog.addEventListener("close", () => trigger?.focus(), {signal})
+    dialog.addEventListener("close", () => {
+      // Opening search closes the phone drawer, hiding its trigger.
+      if (trigger && !trigger.getClientRects().length) {
+        document.getElementById("workspace-sidebar-toggle")?.focus()
+      } else {
+        trigger?.focus()
+      }
+    }, {signal})
 
     // The native button can already have opened the dialog before LiveView connects.
     const button = document.querySelector<HTMLButtonElement>("[data-workspace-search]")

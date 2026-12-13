@@ -1,13 +1,18 @@
 /* Bottom-right cookie consent modal. Uses only semantic design tokens so it
    adapts cleanly across light/dark themes, product palettes, RTL, and 320px viewports. */
 .cookie-consent {
+  --consent-bottom: max(var(--space-3), env(safe-area-inset-bottom, 0px));
   position: fixed;
-  inset-block-end: max(var(--space-3), env(safe-area-inset-bottom, 0px));
+  inset-block-end: var(--consent-bottom);
   inset-inline-end: max(var(--space-3), env(safe-area-inset-right, 0px));
   z-index: var(--rg-layer-tip);
   display: grid;
   gap: var(--space-2);
   inline-size: min(22.5rem, calc(100vw - 2 * var(--space-3)));
+  max-block-size: calc(100dvh - var(--consent-bottom) - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: var(--space-1);
   padding: var(--space-3);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-lg);
@@ -72,8 +77,8 @@
 
 @media (max-width: 47.99rem) {
   .cookie-consent {
+    --consent-bottom: max(var(--space-2), env(safe-area-inset-bottom, 0px));
     inset-inline: var(--space-2);
-    inset-block-end: max(var(--space-2), env(safe-area-inset-bottom, 0px));
     inline-size: auto;
   }
 }

@@ -1,6 +1,6 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
-> **Beta software (`{{cloak_version}}`, tag `{{cloak_tag}}`):** Regents Cloak (`{{cloak_docs_release}}`) is public beta software and has **not** completed an independent third-party security audit. Treat Cloak's built-in wallets as **small working balances only** (for example, `$5–$50`), not cold storage.
+> **Unaudited software (`{{cloak_version}}`, tag `{{cloak_tag}}`):** Regents Cloak (`{{cloak_docs_release}}`) has **not** completed an independent third-party security audit. Treat Cloak's built-in wallets as **small working balances only** (for example, `$5–$50`), not cold storage.
 
 Regents Cloak creates **zero Regents wallet custody** and **zero iCloud or cloud keychain sync**. Every crypto payment and private-wallet rail generates its key material strictly inside your computer's native sealed hardware/OS store (**macOS Data Protection Keychain**, **Windows DPAPI**, or **Linux Freedesktop Secret Service** via `oo7`)—and Cloak `0.10.6` pairs offline EVM wallet creation/import, hardened `.cloakvault` & `.cloakzcash` encrypted backups, Tempo `T14` retired-root-key cleanup, and strictly isolated Zcash vaulting with macOS `LAContext` Touch ID signing (`OwnerAuth`), `memset_s` recovery zeroization, OS-keyring `SecretStore` keys, and a zero-Keychain-prompt 3-boundary **Wallet Backup Boundaries** card in **Settings → General**.
 

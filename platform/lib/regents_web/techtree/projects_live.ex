@@ -40,6 +40,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   alias Regents.Techtree.Projects.Package
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.Showcase.BreakUi
+
   alias RegentsWeb.Techtree.{
     AdoptionCard,
     BreakUiFixtures,
@@ -49,6 +50,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     Outage,
     Services
   }
+
   alias RegentsWeb.Techtree.Components.{ShareDialog, SkillInsights, UpliftProcess}
   alias RegentsWeb.Techtree.ShareCard.Story
 
@@ -57,7 +59,9 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   @impl true
   def mount(params, session, socket) do
     break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo
-    {:ok, assign(socket, client_tag: Map.fetch!(session, "client_tag"), break_ui_mode: break_ui_mode)}
+
+    {:ok,
+     assign(socket, client_tag: Map.fetch!(session, "client_tag"), break_ui_mode: break_ui_mode)}
   end
 
   @impl true
@@ -68,7 +72,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       assign(socket,
         page_title: "Projects",
         projects: nil,
-        projects_page: 1,
+        projects_page: Format.parse_page(params["page"]),
         project: nil,
         adoption_order_id: AsyncResult.ok(nil),
         skill_diff: nil,
@@ -183,65 +187,44 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
 
   defp load_skill_insights(%{line: :skills} = project, actor) do
     manifest = project.manifest || %{}
-
-    order_artifacts =
-      with {:ok, %{id: order_id}} <-
-             Outage.read(fn -> Factory.get_order_for_project!(project.id, actor: actor) end),
-           {:ok, {:ok, %{human_account_id: owner_id} = row}}
-           when owner_id == actor.human_account_id <-
-             Outage.read(fn -> Factory.get_order_artifacts_for_insight(order_id) end) do
-        row
-      else
-        _ -> nil
-      end
+    artifacts = skill_artifacts(project.id, actor)
 
     intake =
-      if order_artifacts && is_binary(order_artifacts.material_archive) do
-        case Package.inspect_skills_intake(order_artifacts.material_archive) do
-          {:ok, info} -> info
-          _ -> nil
-        end
+      case Package.inspect_skills_intake(artifacts.material_archive) do
+        {:ok, info} -> info
+        _ -> %{case_count: nil, skill_md: nil}
       end
 
-    intake_cases =
-      if order_artifacts && is_binary(order_artifacts.material_archive),
-        do: SkillDiff.extract_intake_cases(order_artifacts.material_archive),
-        else: %{}
+    intake_cases = SkillDiff.extract_intake_cases(artifacts.material_archive)
 
-    package_final_cases =
-      if order_artifacts && is_binary(order_artifacts.staged_archive) do
-        case Package.read(order_artifacts.staged_archive) do
-          {:ok, %{final_cases: fc}} when is_map(fc) -> fc
-          _ -> %{}
-        end
-      else
-        %{}
+    final_cases =
+      case Package.read(artifacts.staged_archive) do
+        {:ok, %{final_cases: cases}} when is_map(cases) -> cases
+        _ -> %{}
       end
 
-    merged_intake_cases = Map.merge(package_final_cases, intake_cases)
-
-    live_progress = (order_artifacts && order_artifacts.live_progress) || %{}
+    live_progress = artifacts.live_progress || %{}
 
     skill_diff =
       SkillDiff.build_for_delivery(
         manifest: manifest,
-        material_archive: order_artifacts && order_artifacts.material_archive,
-        package_archive: order_artifacts && order_artifacts.staged_archive,
+        material_archive: artifacts.material_archive,
+        package_archive: artifacts.staged_archive,
         live_progress: live_progress
       )
 
     skill_preflight =
       SkillPreflight.assess(%{
-        case_count: intake && intake.case_count,
-        skill_md: intake && intake.skill_md,
-        preferred_model: order_artifacts && order_artifacts.preferred_model,
+        case_count: intake.case_count,
+        skill_md: intake.skill_md,
+        preferred_model: artifacts.preferred_model,
         live_progress: live_progress,
         setup: manifest["setup"]
       })
 
     %{
       skill_diff: skill_diff,
-      intake_cases: merged_intake_cases,
+      intake_cases: Map.merge(final_cases, intake_cases),
       skill_preflight: skill_preflight,
       order_live_progress: live_progress
     }
@@ -251,6 +234,18 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     %{skill_diff: nil, intake_cases: %{}, skill_preflight: nil, order_live_progress: %{}}
   end
 
+  defp skill_artifacts(project_id, actor) do
+    with {:ok, %{id: order_id}} <-
+           Outage.read(fn -> Factory.get_order_for_project!(project_id, actor: actor) end),
+         {:ok, {:ok, %{human_account_id: owner_id} = row}}
+         when owner_id == actor.human_account_id <-
+           Outage.read(fn -> Factory.get_order_artifacts_for_insight(order_id) end) do
+      row
+    else
+      _ -> %{material_archive: nil, staged_archive: nil, preferred_model: nil, live_progress: nil}
+    end
+  end
+
   @impl true
   def handle_event("set_diff_mode", %{"mode" => mode}, socket)
       when mode in ["side_by_side", "unified"] do
@@ -258,7 +253,8 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   end
 
   def handle_event("projects_page", %{"page" => page}, socket) do
-    {:noreply, assign(socket, :projects_page, Format.parse_page(page))}
+    path = projects_path(Format.parse_page(page))
+    {:noreply, push_patch(socket, to: path <> "#projects-page")}
   end
 
   def handle_event("filter_cases", %{"filter" => filter}, socket)
@@ -276,6 +272,11 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp page_params(1), do: []
+  defp page_params(page), do: [page: page]
+
+  defp projects_path(page), do: ~p"/techtree/account/projects?#{page_params(page)}"
 
   @impl true
   def render(assigns) do
@@ -317,6 +318,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
             <.show
               :if={Identity.authenticated?(@access_context) and @live_action == :show}
               project={@project}
+              projects_path={projects_path(Map.get(assigns, :projects_page, 1))}
               adoption_order_id={@adoption_order_id}
               skill_diff={@skill_diff}
               intake_cases={@intake_cases}
@@ -379,7 +381,12 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       class="project-list"
     >
       <li :for={project <- @projects_pagination.items} id={"project-#{project.id}"}>
-        <.link patch={~p"/techtree/account/projects/#{project.id}"} class="project-list__link">
+        <.link
+          patch={
+            ~p"/techtree/account/projects/#{project.id}?#{page_params(@projects_pagination.page)}"
+          }
+          class="project-list__link"
+        >
           <span class="project-list__title" title={project.title}>{project.title}</span>
           <span class="project-list__meta">
             {Services.fetch!(project.line).name} · <.day at={project.delivered_at} />
@@ -399,6 +406,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   end
 
   attr :project, :any, required: true, doc: "the project, read for its owner, or :unreadable"
+  attr :projects_path, :string, required: true
 
   attr :adoption_order_id, :string,
     required: true,
@@ -417,10 +425,12 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     ~H"""
     <Primitives.notice :if={@project == :unreadable} tone="error">
       This project couldn’t be read. Refresh the page to try again.
+      <.link patch={@projects_path}>Back to Projects</.link>
     </Primitives.notice>
     <.project
       :if={is_map(@project)}
       project={@project}
+      projects_path={@projects_path}
       adoption_order_id={@adoption_order_id.ok? && @adoption_order_id.result}
       skill_diff={@skill_diff}
       intake_cases={@intake_cases}
@@ -435,6 +445,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   end
 
   attr :project, :map, required: true
+  attr :projects_path, :string, required: true
   attr :adoption_order_id, :any, default: nil
   attr :skill_diff, :any, default: nil
   attr :intake_cases, :map, default: %{}
@@ -452,13 +463,9 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     manifest = assigns.project.manifest || %{}
     summary = manifest["summary"]
     rerun_test = manifest["rerun_test"]
-    files = manifest["files"] || []
 
     serve_files =
-      Enum.filter(
-        files,
-        &(is_map(&1) and is_binary(&1["path"]) and String.starts_with?(&1["path"], "serve/"))
-      )
+      for %{"path" => "serve/" <> _} = file <- manifest["files"] || [], do: file
 
     assigns =
       assign(assigns,
@@ -483,7 +490,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
 
     ~H"""
     <header class="project-head">
-      <.link patch={~p"/techtree/account/projects"} class="project-head__back">Projects</.link>
+      <.link patch={@projects_path} class="project-head__back">Projects</.link>
       <h2 id="project-title">{@project.title}</h2>
       <p class="project-head__meta">
         {Services.fetch!(@project.line).name} · Delivered <.day at={@project.delivered_at} />
@@ -909,7 +916,9 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
           <dt>Forecast horizon</dt><dd>{Format.plural(@walk["horizon"], "period", "periods")}</dd>
         </div>
         <div :if={is_integer(@walk["step_size"])}>
-          <dt>Step between origins</dt><dd>{Format.plural(@walk["step_size"], "period", "periods")}</dd>
+          <dt>Step between origins</dt><dd>
+            {Format.plural(@walk["step_size"], "period", "periods")}
+          </dd>
         </div>
       </dl>
       <.scoring_panel :if={is_map(@test["scoring"])} scoring={@test["scoring"]} />
@@ -1670,7 +1679,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
 
     if is_binary(src) and https?(src) do
       attributes =
-        if Enum.any?(attributes, fn {k, _} -> k == "data-img-fallback" end) do
+        if List.keymember?(attributes, "data-img-fallback", 0) do
           attributes
         else
           attributes ++ [{"data-img-fallback", "hide"}]

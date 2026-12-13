@@ -157,15 +157,8 @@ defmodule RegentsWeb.Techtree.Format do
       total < 3_600 ->
         "#{div(total, 60)}m #{rem(total, 60)}s"
 
-      total < 86_400 ->
-        hours = div(total, 3_600)
-        mins = div(rem(total, 3_600), 60)
-        if mins == 0, do: "#{hours}h", else: "#{hours}h #{mins}m"
-
       true ->
-        days = div(total, 86_400)
-        hours = div(rem(total, 86_400), 3_600)
-        if hours == 0, do: "#{int(days)}d", else: "#{int(days)}d #{hours}h"
+        duration_minutes(div(total, 60))
     end
   end
 
@@ -177,35 +170,37 @@ defmodule RegentsWeb.Techtree.Format do
   """
   @spec duration_compact(number() | nil) :: String.t()
   def duration_compact(sec) when is_number(sec) and sec >= 0 do
-    if sec < 60 do
-      "#{round(sec)}s"
-    else
-      total_mins = round(sec / 60)
-
-      cond do
-        total_mins < 60 ->
-          "#{total_mins}m"
-
-        total_mins < 1_440 ->
-          hours = div(total_mins, 60)
-          mins = rem(total_mins, 60)
-          if mins == 0, do: "#{hours}h", else: "#{hours}h #{mins}m"
-
-        true ->
-          days = div(total_mins, 1_440)
-          hours = div(rem(total_mins, 1_440), 60)
-          if hours == 0, do: "#{int(days)}d", else: "#{int(days)}d #{hours}h"
-      end
-    end
+    if sec < 60, do: "#{round(sec)}s", else: duration_minutes(round(sec / 60))
   end
 
   def duration_compact(_), do: "—"
+
+  defp duration_minutes(minutes) do
+    hours = div(minutes, 60)
+
+    cond do
+      hours == 0 ->
+        "#{minutes}m"
+
+      hours < 24 ->
+        mins = rem(minutes, 60)
+        if mins == 0, do: "#{hours}h", else: "#{hours}h #{mins}m"
+
+      true ->
+        days = int(div(hours, 24))
+        remaining = rem(hours, 24)
+        if remaining == 0, do: "#{days}d", else: "#{days}d #{remaining}h"
+    end
+  end
 
   @doc "Returns true when a Date/DateTime/ISO string is at or after 2020-01-01 (not an epoch sentinel)."
   @spec valid_timestamp?(DateTime.t() | NaiveDateTime.t() | Date.t() | String.t() | nil) ::
           boolean()
   def valid_timestamp?(%DateTime{} = dt), do: DateTime.compare(dt, @epoch_floor_dt) != :lt
-  def valid_timestamp?(%NaiveDateTime{} = ndt), do: NaiveDateTime.compare(ndt, @epoch_floor_ndt) != :lt
+
+  def valid_timestamp?(%NaiveDateTime{} = ndt),
+    do: NaiveDateTime.compare(ndt, @epoch_floor_ndt) != :lt
+
   def valid_timestamp?(%Date{} = d), do: Date.compare(d, @epoch_floor_date) != :lt
 
   def valid_timestamp?(iso) when is_binary(iso) do
@@ -310,7 +305,8 @@ defmodule RegentsWeb.Techtree.Format do
           end_index: non_neg_integer(),
           paginated?: boolean()
         }
-  def paginate(list, page, page_size) when is_list(list) and is_integer(page_size) and page_size > 0 do
+  def paginate(list, page, page_size)
+      when is_list(list) and is_integer(page_size) and page_size > 0 do
     total = length(list)
     total_pages = max(1, ceil(total / page_size))
     current = page |> parse_page() |> max(1) |> min(total_pages)

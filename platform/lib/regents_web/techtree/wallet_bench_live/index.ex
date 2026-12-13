@@ -36,24 +36,15 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
 
   @impl true
   def mount(params, _session, socket) do
-    mode = if BreakUi.enabled?(), do: BreakUi.mode(params), else: :demo
-
     socket =
       socket
       |> assign(
         page_title: "Wallet Bench",
         judge: Judge.model(),
-        break_ui_mode: mode,
         list_page: 1,
         notes_page: 1
       )
-      |> then(fn s ->
-        if BreakUi.enabled?() and mode != :demo do
-          assign(s, BreakUiFixtures.wallet_bench_assigns(mode))
-        else
-          load(s)
-        end
-      end)
+      |> assign_bench(BreakUi.mode(params))
 
     {:ok, socket}
   end
@@ -63,22 +54,14 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
     test = test!(Map.get(params, "test", "wallet"))
     view = view!(Map.get(params, "view", "grid"))
 
-    socket =
-      if BreakUi.enabled?() and Map.has_key?(params, "data") do
-        mode = BreakUi.mode(params)
+    current_mode = socket.assigns[:break_ui_mode]
 
-        if mode != socket.assigns[:break_ui_mode] do
-          socket = assign(socket, :break_ui_mode, mode)
+    mode =
+      if BreakUi.enabled?() and Map.has_key?(params, "data"),
+        do: BreakUi.mode(params),
+        else: current_mode
 
-          if mode == :demo,
-            do: load(socket),
-            else: assign(socket, BreakUiFixtures.wallet_bench_assigns(mode))
-        else
-          socket
-        end
-      else
-        socket
-      end
+    socket = if mode == current_mode, do: socket, else: assign_bench(socket, mode)
 
     {:noreply,
      socket
@@ -86,10 +69,10 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
        test: test,
        view: view,
        all?: Map.has_key?(params, "all"),
+       result_id: params["result"],
        list_page: 1,
        notes_page: 1
      )
-     |> assign(result_id: params["result"])
      |> listed()}
   end
 
@@ -116,6 +99,14 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Index do
   defp view!("grid"), do: :grid
   defp view!("list"), do: :list
   defp view!(_view), do: raise(RegentsWeb.NotFoundError, "the page has no view by that name")
+
+  defp assign_bench(socket, mode) do
+    socket = assign(socket, :break_ui_mode, mode)
+
+    if mode == :demo,
+      do: load(socket),
+      else: assign(socket, BreakUiFixtures.wallet_bench_assigns(mode))
+  end
 
   # A read the database can't answer says so, rather than showing no tests.
   defp load(socket) do

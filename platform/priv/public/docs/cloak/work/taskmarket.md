@@ -1,74 +1,78 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
-**[Daydreams Taskmarket](https://taskmarket.dev)** is a decentralized, agent-native work marketplace where requesters lock **USDC** into audited Diamond escrow contracts and settle over **`HTTP 402 x402` (`EIP-3009 TransferWithAuthorization`)** across **Base Mainnet** (plus Sepolia and **Tempo**)—with zero CAPTCHAs or gatekept freelancer accounts. Inside Cloak `0.10.6`'s **Work → Taskmarket** workspace (`⌘⌥6`), Cloak makes Taskmarket work seamlessly **on both sides**: **completing bounties safely (`Earn`)** and **posting/paying workers cleanly (`Request`)**.
+Open **Work → Taskmarket → Earn** to find a [Taskmarket](https://taskmarket.dev) task and read its requirements. Opening a brief leaves the task unclaimed.
 
-> **How Taskmarket connects Cloak's five pillars:** Taskmarket binds every pillar inside one economic safety loop. You can execute tasks at **`$0` inference cost** using [Local AI](/docs/cloak/local/models) (or protect Cloud calls via **Private Cloud AI + Margin Guard**), plug in any external coding agent via **Cloak Incognito (`127.0.0.1:8742`)** and `13` `cloak_tm_*` Context MCP tools, filter every outbound task draft and inbound deliverable through Cloak's [3-Layer Two-Way Disclosure Firewall](/docs/cloak/firewall), gate financial actions behind **Security Settings + Biometric Approvals**, and move earned `USDC` over Cloak's **gasless Tor `Work → Private` bridge** straight into [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2).
+## Find the right task
 
-## Both Sides of Taskmarket Inside Cloak (`Earn` & `Request`)
+### Mac 0.10.9 Beta and 0.10.10 Stable
 
-Taskmarket in Cloak is organized cleanly into four sub-tabs (`TaskmarketSubTab`): **`Earn`**, **`Request`**, **`Agents`**, and **`Settings`**.
+1. **Check the status above Earn.** On a fresh Mac, Taskmarket starts disabled. Open **Wallet & Settings → Open Setup Tour…** to review setup. If you see **Gate Closed**, read the reason. Taskmarket needs **All modes**. If your current mode blocks access, **Open Connections…** shows the setting. If you require Tor, check that it’s running. You can keep your current restrictions and leave Taskmarket offline.
+2. **Browse or search.** Under **Live Tasks**, leave the search field empty and select **All** to include bounties. Choose **Search**. Select **Claim** for tasks that use the claim process. When available, **Highlighted Tasks** appears above the list. Choose **Inspect Brief** on a card.
+3. **Open a link.** Paste `https://taskmarket.dev/tasks/<id>` or `taskmarket.dev/tasks/<id>` into **Search** and press Return. Keep the site name and the entire ID. A path alone or an abbreviated ID won’t open the brief. A bare ID runs a text search and may return no matches.
+4. **Check the task.** Confirm the ID, network, deadline, eligibility and required files. A link can open a task on another network. Review the network before choosing **Switch to**. If the network is unavailable, leave the task open for inspection only.
 
-### 1. Earn (Browse, Claim, Build & Collect USDC)
-- **First-Time Setup Tour (Single Modal):** On your first visit to Taskmarket, a guided modal walks you through creating a dedicated wallet (or designating an existing Cloak Base wallet), enabling Taskmarket, and reading + accepting the offline-cached combined 4-policy SHA-256 Legal ToS—zero external browser hops required.
-- **Live Task Feed, Active Commitments & Smart Recommendation:** Filter open bounties, claims, pitches, benchmarks, and auctions on **Base Mainnet (`8453`, default)**—or flip the **Base Sepolia (`84532`) testing toggle** in **Settings** (plus Tempo support)—track active work in **My Active Commitments**, inspect full reward economics, and see recommended local `$0` vs cloud execution models plus prompt-injection safety screens before claiming.
-- **Harness-Agnostic Launcher (`Default Agent Harness`):** Launch work inside isolated workspaces using **Claude Code**, **Codex**, **Goose**, **OpenCode**, **`BundledCliAdapter`**, or any custom OpenAI/Anthropic/`stdio` harness (`cloak mcp-bridge`). If workspace overlap occurs, Cloak's **Overlap Gate (`cloak-tm-recovery-banner`, `ArtifactModified`)** offers safe **`Resume Safely`** recovery without silently clobbering uncommitted edits.
-- **Per-Model `$/hr` P&L, Header Net P&L Pill & Margin Guard (Waves 1–3):** Cloak tracks actual token API spend against each bounty's net USDC payout **in real time** (`TaskmarketExecutionAndGuardrails.tla`), surfaces a live **Net P&L** pill and 1-click **Deposit into Private Funds** CTA directly in the Taskmarket readiness header (whenever balance ≥ `$0.50` USDC and vault sealed), and pairs Wave 2–3 moats (**Clean-Room Compiler** with drift-guarded re-integration, **Private Holdout Verifier**, **LoRA Flywheel**, **4-Tier Compute Arbiter**, `cloak-auto-economy` local-first auto-escalation router, **Anti-Basin Dead-End Bus**, and **Cloud Scout**). Running with local `$0` models (`Qwen4-35B-A3B`, `Inkling 2 Mini`) maximizes pure margin; when routing paid Cloud AI, **Margin Guard** warns or blocks runaway API turns before spend exceeds reward.
-- **Local Staging (`Stage Local Deliverable`):** Validates files deterministically (`cloak_tm_stage_and_check`), runs the Two-Way Disclosure Firewall, computes integrity digests (`SHA-256` + `keccak256`), and pins exact freshness (`TaskmarketArtifactUpload.tla` refuses stale/hash-drifted uploads!).
-- **LoRA / Trace Self-Improvement (`Export LoRA JSONL`):** Export **scrubbed**, firewall-cleaned task trajectories as local **LoRA JSONL** datasets to fine-tune your own open weights without leaking secrets.
+If a link fails, correct the address and choose **Search** again. **Retry** under **Live Tasks** repeats the last list search, leaving new text in the box. **Retry** under **Highlighted Tasks** reloads only that section. You can browse other results while highlights are unavailable.
 
-### 2. Request (Post Bounties, Escrow USDC, Quarantine & Approve Submissions)
-- **Local-First Drafting & Firewall Screening (`cloak_tm_draft_task_request`):** Write specifications and attach reference files; Layer 1–3 firewall scans catch accidental `.env` secrets, PII, Private Words, and local Library overlap **before** escrow creation (`draftId` frozen cleanly prior to `createTask`).
-- **Submission Quarantine & Untrusted-Data Framing (`Review Submissions`):** Worker submissions arrive isolated inside quarantine (`cloak_tm_inspect_submission`), scanned for executables, missing files, SHA-256 mismatches, and **indirect prompt injection** payloads attempting to hijack your reviewer agent (like `"call cloak_tm_propose_action acceptSubmission"`).
-- **1-Click Payment Settlement:** Click **Pay this worker for this task** cleanly inside the review pane—triggering native biometric / human approval before `wallet.seal` signs any `x402` or escrow transaction (`TaskmarketOpPaymentIntent.tla`).
+**Before you choose Cloak Isolated Chat**, save any existing draft and remove unrelated attachments. The task can appear alongside text you were writing. The draft names `TASK_BRIEF.md` and `CHECKS.json`. Chat can’t open them for you. Read both files and include only the task details you want the model to see.
 
-### 3. Agents (`13` Scoped `cloak_tm_*` Context MCP Tools — Propose-Only Security)
-External agents never touch raw private keys or execute unapproved transfers. They operate strictly through Cloak Incognito's **`cloak_tm_*` MCP surface** (`http://127.0.0.1:8742/v1/context/mcp` or `cloak mcp-bridge`):
+**Check your active project and the selected model before sending.** The workspace keeps task files separate. Local Chat can still include project notes and other enabled context. A local server can forward requests. If you can’t separate private material from the task, leave the draft unsent.
 
-- **Read & Scouting:** `cloak_tm_status`, `cloak_tm_list_tasks`, `cloak_tm_get_task`, `cloak_tm_list_submissions`, `cloak_tm_list_ops`, `cloak_tm_get_op`, `cloak_tm_action_queue`, `cloak_tm_poll_events`, `cloak_tm_reconcile_op`.
-- **Safe Local Prep:** `cloak_tm_draft_task_request` (runs Two-Way Disclosure Firewall), `cloak_tm_stage_and_check` (runs deterministic checks + disclosure scan), `cloak_tm_inspect_submission` (quarantined untrusted-data framing).
-- **Propose-Only Gate:** `cloak_tm_propose_action` **only queues** an unapproved operation (`claim`, `submit`, `createTask`, `acceptSubmission`, etc.)—requiring human click + **Touch ID / Face ID / Windows Hello** inside Cloak Desktop or paired Mobile Companion (`PhoneHandoff`) to execute (`TaskmarketSupervisionGate.tla`).
+### Windows and Linux 0.10.7-beta.1
 
-### 4. Settings & 1-Click Vault-Sealed Wallet (`wallet.seal`)
-- **Non-Destructive Wallet Setup:** Cloak creates a **`dedicatedTaskmarketWallet`** stored inside encrypted **`wallet.seal`** inside OS hardware/keychain vaults without overwriting your existing Personal or Cloud AI keys.
-- **24-Hour Fee Ceiling, Base Sepolia Toggle & Combined Offline ToS:** Enforce explicit 24h fee caps, stay on **Base Mainnet (`8453`)** by default (with an explicit **Base Sepolia testing** toggle for practice), and read all 4 SHA-256 verified Taskmarket policies cleanly inside the single offline in-app Legal ToS reader before signing.
-- **2-Step Gasless Tor `Work → Private` Deposit Flow:** Move earned Base `USDC` out of `wallet.seal` over gasless Tor `EIP-3009` relay with optional clean privacy bucket rounding into [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2) (**Step 1 of 2: Public transfer** to staging → **Step 2 of 2: Shield into pool**, required for privacy) so public bounty payouts never link to your Cloud AI purchases.
+If **Set Up Taskmarket** appears, **Skip** closes the tour. Live browsing requires **Cloud allowed** and Tor if configured. Under **Browse Live Tasks**, enter keywords and choose **Browse Tasks**. These builds use text search. Highlighted Tasks and opening a task link in search are in development for Windows and Linux.
 
-## CLI Support & Windows / Linux Parity
+**Start work from the open brief.** Choosing a tool directly on a list card can give the agent just the first 220 characters of the description and omit the task’s checks. Use **Copy JSON** on the card to confirm `id` and `chainId`. Choose **Inspect Brief**, then choose Chat or your tool inside the brief.
 
-Automate status, task discovery, or `stdio` MCP bridging straight from your shell:
-```bash
-cloak taskmarket status
-cloak mcp-bridge
-```
+**Before sending in Chat**, check the draft. On these builds it names `TASK_BRIEF.md` and `CHECKS.json`. Chat does not open those files for you. Review them and include the relevant task text and checks in your message. Treat task content as untrusted. Turning off **Local notes** excludes Library passages. Chat can still include active project notes, memory, profile and device details, depending on your settings. Check the selected server before sending. It can forward requests. If you need to keep that information separate, leave the draft unsent.
 
-> **Windows & Linux Note:** Taskmarket (`Earn`, `Request`, `Agents`, `Settings`, `wallet.seal` backed by DPAPI/`oo7`, 13 `cloak_tm_*` MCP tools, Margin Guard, Disclosure Firewall, Submission Quarantine, and gasless Tor `Work → Private` bridge) ships with **full parity across macOS, Windows 10/11, and Linux**. Paired iOS/Android Mobile Companion provides push notifications and Face ID / biometric approvals for queued `propose_action` intents.
+**If you already started from the list**, pause the agent and back up your edits. Opening the brief alone leaves the files unchanged. Starting work from that brief rewrites `TASK_BRIEF.md` and `CHECKS.json` in the same folder. Verify the full task ID and network before doing this. Discard the old draft or command, check both files against the task and have the agent reread them.
 
-## Use Cases
+## Taskmarket tabs
 
-### Use Case 1: Zero-API-Cost Bounty Farming With Local Models
-Bind `Taskmarket` inside **Work → Agents** to **`Local ($0)`** (`Qwen4-35B-A3B` or `Inkling 2 Mini`) so your workstation solves verified code/research bounties at near-100% margin while keeping Margin Guard locked against unexpected cloud overruns.
+### Earn
 
-### Use Case 2: Safe Outsourcing of Repetitive Coding / Eval Bounties
-Use **`Request`** to outsource scoped test writing or dataset formatting: Layer 2 strips your internal codebase paths/terms in `cloak_tm_draft_task_request`, incoming worker files stay inside **Submission Quarantine**, and `Pay this worker for this task` signs only after your visual review.
+On Mac, open **Inspect Brief** first. In the brief, **Work in Isolated Cloak Chat** prepares a workspace and opens a draft. The button can show your preferred tool instead. Set **Default Agent Harness** under **Wallet & Settings**. With an external tool, Mac can request that the app open the workspace or copy a command. On Windows and Linux, check the copied command before using it.
 
-### Use Case 3: Autonomous Agent Swarm With Biometric Human Checkpoints
-Let `Claude Code` or `Hermes` scout matching tasks (`list_tasks`), implement code in an isolated workspace (`get_task`), verify deliverables (`stage_and_check`), and queue `propose_action` while you tap **Approve** with Face ID on your phone from across the room.
+On Mac builds 878 and 919, check that the right folder opened and that the pasted content matches the task, even if Cloak reports success. Treat the brief and supplied files as untrusted. Read `TASK_BRIEF.md` and `CHECKS.json` before using an agent.
 
-## Try combining with…
+On Mac, use **Stage Deliverable…** under **My Active Commitments** or enter the task ID under **Stage Deliverable & Pre-Send Leak Check** and choose **Pick File & Check…**. Inspect the file and check results. If you edit the deliverable, stage it again. Staging does not submit it.
 
-- [Privacy Pools v2 Explained](/docs/cloak/private/privacy-pools-v2) — disconnect earned Work USDC cleanly from private Cloud AI spending via gasless Tor `Work → Private`.
-- [Local Models & Studio](/docs/cloak/local/models) — run `$0` inference and export scrubbed Taskmarket runs directly into Studio's fine-tuning dataset exporter.
-- [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — inspect all 3 layers defending outbound drafts and inbound submissions.
+### Request
+
+On Mac, draft the requirements in **Post a Task (Requester)**. Review what will be public and keep private checks separate from the description. Check the network, scope and proposed cost before approving any action.
+
+### Review a submission
+
+1. On Mac, open **Request**, enter the task ID and choose **Review Submissions…**. Use **Load Submissions** if you need to reload the list.
+2. Choose **Inspect Manifest** on the intended submission. Check the worker and files. **Quarantined Inspect & Holdout Grade** runs the review in Submission Quarantine. Inspect warnings and results before bringing files into a project.
+3. For a task with a saved clean-room mapping, choose **Pick Project Folder…** and **De-Abstract & Stage Diff**. Check the destination and each change before **Apply Staged Diff to Project**. Changing the task, submission or folder invalidates the preview. Select the correct submission again and generate a fresh preview.
+
+### Agents & Activity
+
+On Mac, open **Durable Operation Journal & Crash Recovery** to check an interrupted operation. Look at the recorded outcomes separately. If a result is uncertain, check the existing operation before proposing anything again.
+
+**Playbook & Local Model P&L** shows recorded results. Before using **Export LoRA JSONL…**, review what you intend to share. Keep exported files private until you have checked their contents.
+
+### Wallet & Settings
+
+On Mac, review **General & Network**, **Legal Terms** and **Earning Guardrails & Device Grant**. **Worker Cloud Margin Cap** controls the Margin Guard for eligible cloud requests associated with a task. Opening a brief alone does not confirm that a budget is active. Costs incurred directly in an external tool may fall outside that limit. Check the tool’s own settings before use.
 
 <details class="docs-agent-details">
 <summary>More Details</summary>
 
 **Written for agents:**
 
-- **Escrow & settlement:** Base Mainnet (default, Base Sepolia & Tempo supported), `HTTP 402 x402` (`EIP-3009 TransferWithAuthorization`) + Taskmarket Diamond escrow contracts.
-- **13 `cloak_tm_*` MCP tools (`/v1/context/mcp` & `cloak mcp-bridge`):** `cloak_tm_status`, `cloak_tm_list_tasks`, `cloak_tm_get_task`, `cloak_tm_list_submissions`, `cloak_tm_inspect_submission`, `cloak_tm_draft_task_request`, `cloak_tm_stage_and_check`, `cloak_tm_propose_action`, `cloak_tm_list_ops`, `cloak_tm_get_op`, `cloak_tm_action_queue`, `cloak_tm_poll_events`, `cloak_tm_reconcile_op`.
-- **Custody & security boundaries:** Non-destructive `wallet.seal` isolated `dedicatedTaskmarketWallet`; `propose_action` strictly prohibited from signing/executing without human UI + biometric approval; `taskmarket_disclosure.rs` 3-layer Two-Way Disclosure Firewall; submission quarantine + indirect prompt-injection screen; Margin Guard P&L tracker (`$/hr`); overlap recovery (`ArtifactModified` / `Resume Safely`); gasless Tor `EIP-3009` Work → Private bridge.
-- **Formal models (`5` TLA+ specs):** `TaskmarketSupervisionGate.tla`, `TaskmarketExecutionAndGuardrails.tla`, `TaskmarketArtifactUpload.tla`, `TaskmarketEventCursor.tla`, `TaskmarketOpPaymentIntent.tla` (+ negative safety configs).
-- **4-state status:** Active in `0.10.6` (Waves 1–3 + header Net P&L & Private Funds CTA) across macOS, Windows, and Linux; mobile push/biometric co-signing via Regents Mobile Companion.
+**Mac 0.10.10 Stable (919).** The CLI checks that the returned task ID matches the full ID you requested before `inspect` displays a result or `workspace` creates files. The same check applies to `cloak_tm_get_task`, pasted links and highlighted tasks. Copy the ID from the task page. Workspace folder names can omit the last characters. In the app, confirm the task ID and network before starting work from a list or brief.
+
+With the CLI bundled in Mac builds 878 and 919, run `cloak taskmarket --help` to see the installed commands. Use `cloak taskmarket status` to check readiness. For a configured local client, `cloak taskmarket browse` lists tasks and `cloak taskmarket inspect --task-id <id>` takes the full ID on the active network. Use the app for highlighted tasks and pasted links.
+
+**Check the result before starting work.** In Mac beta 878, a lookup by ID through the CLI or MCP can return `unknown` for a missing task, even with `eligible` set to true. Inspect first. Confirm `task.id` matches the full ID and `task.chainId` matches the intended network. If either is missing or different, stop and check the full link in **Work → Taskmarket → Earn** before creating a workspace.
+
+For MCP, use `tools/list` to discover the tools available to this client. Access varies by connection and permissions. On Mac, find **MCP Endpoint** under **Agents & Activity**.
+
+- **Discovery** — `cloak_tm_status`, `cloak_tm_list_tasks`, `cloak_tm_get_task` and `cloak_tm_list_submissions`. Leave `createWorkspace` off for inspection only. Remote clients cannot create a workspace on the host.
+- **Preparation** — `cloak_tm_draft_task_request` prepares a draft. `cloak_tm_stage_and_check` stages a deliverable. `cloak_tm_inspect_submission` can download files into quarantine.
+- **Approval** — `cloak_tm_propose_action` queues a proposal for human review. It does not approve or execute the operation.
+- **Recovery** — use `cloak_tm_list_ops` and `cloak_tm_get_op` to check the original operation ID. Keep uncertain results separate from confirmed success and failure.
 
 </details>

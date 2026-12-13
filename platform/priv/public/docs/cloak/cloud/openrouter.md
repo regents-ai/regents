@@ -1,4 +1,4 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
 **[OpenRouter](https://openrouter.ai/docs/features/zdr)** (`openrouter.ai/api/v1`) gives developers unified access to hundreds of models across global providers through one balance. Regents Cloak supports OpenRouter with **deliberate privacy-hardened defaults**: it disables third-party app attribution headers (`http-referer` and `x-title`), blocks prompt plugins, enforces **`allow_fallbacks: false`** so routes never silently drift onto weaker providers, and highlights `:zdr` routing alongside OpenRouter's **Safety Retention** account caveat.
 

@@ -1,4 +1,4 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
 **[Surplus](https://surplusintelligence.ai)** (`@AskSurplus`, `api.surplusintelligence.ai/v1`) routes inference dynamically across wholesale compute liquidity to optimize price-per-token—while offering a dedicated **Zero Data Retention (`:zdr` / `/zdr/v1/chat/completions`)** lane and **Base `USDC` HTTP `x402` (bounded Permit2 `upto`)** micro-payments alongside standard Surplus API keys.
 

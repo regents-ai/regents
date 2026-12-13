@@ -296,7 +296,8 @@ defmodule RegentsWeb.Ios do
       index: 2,
       badge: "Layer 03",
       title: ".cloakvault Guardian",
-      detail: "Encrypted wallet recovery guardian protecting Cloak Desktop's local and private-money vaults."
+      detail:
+        "Encrypted wallet recovery guardian protecting Cloak Desktop's local and private-money vaults."
     },
     %{
       index: 3,

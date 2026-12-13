@@ -64,28 +64,39 @@ defmodule Regents.Patchbay.Commerce.Catalog do
     |> Enum.sort()
   end
 
-  @doc "Look up a service by slug or registrable domain."
+  @doc "Look up a service by exact slug, exact domain, or featured registrable domain."
   @spec get(String.t()) :: map() | nil
   def get(ref) when is_binary(ref) do
-    needle = ref |> String.trim() |> String.downcase()
+    case normalize(ref) do
+      "" ->
+        nil
 
-    needle_domain =
-      case Origin.normalize(needle) do
-        {:ok, domain} -> domain
-        {:error, _reason} -> nil
-      end
+      needle ->
+        services = merged_services()
 
-    case Enum.find(merged_services(), fn s ->
-           s["slug"] == needle or s["domain"] == needle or
-             registrable_domain(s["domain"]) == needle or
-             (not is_nil(needle_domain) and registrable_domain(s["domain"]) == needle_domain)
-         end) do
-      nil -> nil
-      service -> attach_live_probe(service, CatalogStore.all_map())
+        service =
+          Enum.find(services, &(&1["slug"] == needle)) ||
+            Enum.find(services, &(normalize(&1["domain"]) == needle)) ||
+            first_for_origin(services, needle)
+
+        if service, do: attach_live_probe(service, CatalogStore.all_map())
     end
   end
 
   def get(_other), do: nil
+
+  defp first_for_origin(services, needle) do
+    case Origin.normalize(needle) do
+      {:ok, domain} ->
+        services
+        |> Enum.filter(&(registrable_domain(&1["domain"]) == domain))
+        |> sort_services("featured")
+        |> List.first()
+
+      {:error, _reason} ->
+        nil
+    end
+  end
 
   @doc "Filter services by query text, protocol, payment rail, category, verification, source, new flag, and sort."
   @spec filter(map()) :: [map()]

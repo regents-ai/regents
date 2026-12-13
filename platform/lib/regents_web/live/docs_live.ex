@@ -26,31 +26,14 @@ defmodule RegentsWeb.DocsLive do
     {html, toc} = Docs.render(page, body)
     {name, description} = Docs.heading(page)
     {previous, next} = Pages.neighbours(page)
+    {github_url, github_name} = github_source(page.path, product)
     ask = "Read #{PublicDocuments.url(page.path)} so you can answer questions about it."
-
-    hub_cards =
-      if page.path == "/docs" do
-        Enum.map(@hub_product_order, fn id ->
-          item = Pages.product(id)
-
-          %{
-            id: item.id,
-            name: item.name,
-            tagline: item.tagline,
-            link:
-              if(id == "regents", do: [href: "#topic-pages"], else: [navigate: item.home_path]),
-            count_label: page_count_label(item.page_count)
-          }
-        end)
-      else
-        []
-      end
 
     %{
       page: page,
       dom_id: "docs-page-" <> String.replace(page.key || "overview", "/", "-"),
       product: product,
-      hub_cards: hub_cards,
+      hub_cards: hub_cards(page.path),
       value_cards: ValueCardCatalog.for_docs_page(page.path),
       html: html,
       toc: toc,
@@ -61,22 +44,36 @@ defmodule RegentsWeb.DocsLive do
       description: description,
       previous: previous,
       next: next,
-      github_url:
-        case page.path do
-          "/docs" -> "https://github.com/regents-ai"
-          "/docs/siwa" -> "https://github.com/regents-ai/siwa-server"
-          _other -> product.github_url
-        end,
-      github_label:
-        case page.path do
-          "/docs" -> "Regents Labs on GitHub"
-          "/docs/siwa" -> "siwa-server on GitHub"
-          _other -> "#{product.name} on GitHub"
-        end,
+      github_url: github_url,
+      github_label: "#{github_name} on GitHub",
       claude: "https://claude.ai/new?" <> URI.encode_query(q: ask),
       chatgpt: "https://chatgpt.com/?" <> URI.encode_query(q: ask)
     }
   end
+
+  defp github_source("/docs", _product), do: {"https://github.com/regents-ai", "Regents Labs"}
+
+  defp github_source("/docs/siwa", _product),
+    do: {"https://github.com/regents-ai/siwa-server", "siwa-server"}
+
+  defp github_source(_path, product), do: {product.github_url, product.name}
+
+  defp hub_cards("/docs") do
+    for id <- @hub_product_order do
+      product = Pages.product(id)
+
+      %{
+        id: id,
+        name: product.name,
+        tagline: product.tagline,
+        link:
+          if(id == "regents", do: [href: "#topic-pages"], else: [navigate: product.home_path]),
+        count_label: page_count_label(product.page_count)
+      }
+    end
+  end
+
+  defp hub_cards(_path), do: []
 
   defp page_count_label(1), do: "1 page"
   defp page_count_label(count), do: "#{count} pages"

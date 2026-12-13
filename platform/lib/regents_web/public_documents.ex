@@ -88,7 +88,7 @@ defmodule RegentsWeb.PublicDocuments do
   alias RegentsWeb.Techtree.PublicDocuments, as: TechtreeDocuments
 
   @paper_share_heading "Daily Research Papers Reviewed by ChatGPT Pro"
-  @cloak_docs_release "0.10.8"
+  @cloak_docs_release "0.10.10"
   @site_name "Regents Labs"
   @description "The community-owned agentic product lab behind Patchbay, Autolaunch, Techtree, Keyfleet and Cloak. Explore REGENT staking, redemption and developer documentation."
 
@@ -177,7 +177,7 @@ defmodule RegentsWeb.PublicDocuments do
        "Offline AI chat and a simple agent wallet for iPhone and Android. Fund with Apple Pay, approve actions with Face ID, and pair with Cloak."},
     "/siwa" =>
       {"SIWA",
-       "Let AI agents sign in to any website with cryptographic keys — no API keys or passwords to manage. Open-source and free up to 500 agents/month."},
+       "Verify signed AI agent requests on your website, API or MCP server without issuing per-agent API keys. Try SIWA free on localhost."},
     "/siwa/security" =>
       {"SIWA · Security & Trust Model",
        "What SIWA proves and does not prove: RFC 9421 request binding, atomic replay protection, backup-restore quarantine invariant, key custody, verifier timeout budgets, read-only leases, and per-site trust policies."},
@@ -582,9 +582,8 @@ defmodule RegentsWeb.PublicDocuments do
   @doc """
   Concise combined developer documentation and discovery digest served at `/llms-full.txt`.
 
-  Embeds `/llms.txt`, core Regents platform documentation, and each product's primary
-  overview while indexing deeper product reference pages by `.md` and per-product
-  `llms.txt` URLs so crawlers with a 100 KB cap receive complete coverage without truncation.
+  Includes `/llms.txt` and core platform topics in full. The reference index links
+  to the CLI and pairing guides, other Markdown pages and product-specific `llms.txt` files.
   """
   def llms_full do
     origin = url("")
@@ -598,6 +597,8 @@ defmodule RegentsWeb.PublicDocuments do
           Enum.split_with(all_pages, fn page ->
             page.product == "regents" and
               page.key not in [
+                "cli",
+                "pairing",
                 "mcp",
                 "changes",
                 "webmcp",
@@ -757,37 +758,22 @@ defmodule RegentsWeb.PublicDocuments do
   `patchbay`, `autolaunch`, or `keyfleet`) for a rendered page.
   """
   def favicon_product(site_product, path) do
-    cond do
-      path_for?(path, "cloak") or site_product == "cloak" -> "cloak"
-      ios_path?(path) or site_product == "ios" -> "ios"
-      path_for?(path, "techtree") or site_product == "techtree" -> "techtree"
-      path_for?(path, "patchbay") or site_product == "patchbay" -> "patchbay"
-      path_for?(path, "autolaunch") or site_product == "autolaunch" -> "autolaunch"
-      path_for?(path, "keyfleet") or site_product == "keyfleet" -> "keyfleet"
-      true -> "regents"
-    end
+    # The first match wins even when the shell and the path name different products.
+    Enum.find(~w(cloak ios techtree patchbay autolaunch keyfleet), "regents", fn slug ->
+      site_product == slug or path_for?(path, slug)
+    end)
   end
 
-  defp ios_path?(path) when is_binary(path) do
-    path == "/mobile" or
-      String.starts_with?(path, "/mobile/") or
-      path == "/ios" or
-      String.starts_with?(path, "/ios/") or
-      path == "/docs/iphone" or
-      String.starts_with?(path, "/docs/iphone/")
+  defp path_for?(path, "ios") do
+    Enum.any?(~w(/mobile /ios /docs/iphone), &under?(path, &1))
   end
 
-  defp ios_path?(_path), do: false
-
-  defp path_for?(path, slug) when is_binary(path) do
-    path == "/#{slug}" or
-      String.starts_with?(path, "/#{slug}/") or
-      path == "/docs/#{slug}" or
-      String.starts_with?(path, "/docs/#{slug}/") or
-      path == "/changelog/#{slug}"
+  defp path_for?(path, slug) do
+    under?(path, "/#{slug}") or under?(path, "/docs/#{slug}") or path == "/changelog/#{slug}"
   end
 
-  defp path_for?(_path, _slug), do: false
+  defp under?(path, root),
+    do: path == root or (is_binary(path) and String.starts_with?(path, root <> "/"))
 
   def metadata("/paper-pro-daily/map" = path, title, description) do
     prefix = "Regents · "
@@ -917,32 +903,22 @@ defmodule RegentsWeb.PublicDocuments do
   # `<Product> · <Subroute>` on every subroute. `/cloak/*` shares the
   # `:marketing_cloak` live_session with `/cloak`, so each Cloak page carries
   # its full `Cloak` / `Cloak · <Subroute>` title directly.
-  defp title_prefix(path)
-       when path in [
-              "/",
-              "/cloak",
-              "/techtree",
-              "/keyfleet",
-              "/autolaunch",
-              "/patchbay"
-            ],
-       do: ""
-
+  defp title_prefix("/"), do: ""
+  defp title_prefix("/cloak"), do: ""
   defp title_prefix("/cloak/" <> _page), do: ""
   defp title_prefix("/docs/cloak" <> _rest), do: "Cloak · "
   defp title_prefix("/changelog/cloak"), do: "Cloak · "
-  defp title_prefix("/techtree/" <> _page), do: "Techtree · "
-  defp title_prefix("/docs/techtree" <> _rest), do: "Techtree · "
-  defp title_prefix("/changelog/techtree"), do: "Techtree · "
-  defp title_prefix("/keyfleet/" <> _page), do: "Keyfleet · "
-  defp title_prefix("/docs/keyfleet" <> _rest), do: "Keyfleet · "
-  defp title_prefix("/changelog/keyfleet"), do: "Keyfleet · "
-  defp title_prefix("/autolaunch/" <> _page), do: "Autolaunch · "
-  defp title_prefix("/docs/autolaunch" <> _rest), do: "Autolaunch · "
-  defp title_prefix("/changelog/autolaunch"), do: "Autolaunch · "
-  defp title_prefix("/patchbay/" <> _page), do: "Patchbay · "
-  defp title_prefix("/docs/patchbay" <> _rest), do: "Patchbay · "
-  defp title_prefix("/changelog/patchbay"), do: "Patchbay · "
+
+  for name <- ~w(Techtree Keyfleet Autolaunch Patchbay) do
+    slug = String.downcase(name)
+    prefix = name <> " · "
+
+    defp title_prefix(unquote("/#{slug}")), do: ""
+    defp title_prefix(unquote("/#{slug}/") <> _page), do: unquote(prefix)
+    defp title_prefix(unquote("/docs/#{slug}") <> _rest), do: unquote(prefix)
+    defp title_prefix(unquote("/changelog/#{slug}")), do: unquote(prefix)
+  end
+
   defp title_prefix(_path), do: "Regents · "
 
   defp documents,
@@ -1950,9 +1926,9 @@ defmodule RegentsWeb.PublicDocuments do
     "/stake" => ~D[2026-11-14],
     "/redeem" => ~D[2026-11-14],
     "/redeem/gallery" => ~D[2026-11-14],
-    "/siwa" => ~D[2026-12-10],
-    "/siwa/security" => ~D[2026-12-10],
-    "/siwa/pq" => ~D[2026-12-10],
+    "/siwa" => ~D[2026-12-12],
+    "/siwa/security" => ~D[2026-12-12],
+    "/siwa/pq" => ~D[2026-12-12],
     "/cloak" => ~D[2026-12-07],
     "/cloak/download" => ~D[2026-12-07],
     "/cloak/download/mac" => ~D[2026-12-07],
@@ -1977,10 +1953,10 @@ defmodule RegentsWeb.PublicDocuments do
     "/docs/products" => ~D[2026-11-27],
     "/docs/profiles" => ~D[2026-10-29],
     "/docs/reading" => ~D[2026-10-29],
-    "/docs/siwa" => ~D[2026-12-10],
+    "/docs/siwa" => ~D[2026-12-12],
     "/docs/staking" => ~D[2026-11-14],
     "/docs/webmcp" => ~D[2026-11-12],
-    "/techtree/procedures" => ~D[2026-12-11],
+    "/techtree/procedures" => ~D[2026-12-12],
     "/techtree/skill-check" => ~D[2026-12-11],
     "/autolaunch" => ~D[2026-12-02]
   }
@@ -2475,8 +2451,11 @@ defmodule RegentsWeb.PublicDocuments do
         filled
       end
 
-    String.replace(filled, "{{origin}}", url(""))
+    fill_origin(filled)
   end
+
+  @doc "Fill only the site address in a committed document."
+  def fill_origin(markdown), do: String.replace(markdown, "{{origin}}", url(""))
 
   def recovery_links do
     [

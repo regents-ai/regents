@@ -8,6 +8,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
   use Ash.Domain, otp_app: :regents, extensions: [AshAi]
   import Regents.AshDomain
+  import RegentsWeb.McpToolHints
 
   resources do
     register_resource(RegentsWeb.Techtree.AgentTools.Public)
@@ -20,12 +21,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read the active Techtree catalog of published Climbs and Skills."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_experiments,
@@ -35,12 +31,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "List verified Techtree Uplift Factory experiments across all six lanes (models, environments, evals, skills, forecasting, model_climb) with structured condition, diff, result, and rerun comparisons."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_skills_uplift_discovery,
@@ -50,12 +41,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Inspect the permissionless $1.00 USDC Skill Uplift API rails (Base x402, Tempo MPP, Arc), refund policy, coupled Skill + Initial/Final Env deliverable contract, and target model catalog. Ask your person which model the Skill will be used with most — default and recommended is gemini-4-neon (high effort); also supports claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, and qwen4-35b-a3b."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_bootstrap, resource_ref(RegentsWeb.Techtree.AgentTools.Public), :bootstrap do
@@ -63,12 +49,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read the active Techtree release's CLI bootstrap and install metadata."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_climb, resource_ref(RegentsWeb.Techtree.AgentTools.Public), :climb do
@@ -76,12 +57,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read the fixed task contract, data policy, and linked object URLs for one Techtree Climb by slug."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_publications,
@@ -91,12 +67,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "List published Techtree evaluation Results, newest first, with optional limit and before_sequence cursor."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_publication_show,
@@ -106,12 +77,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read one published Techtree Result's verified projection, per-task scores, and countersigned receipt by bundle digest."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_publication_bundle,
@@ -121,12 +87,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read the exact submitted JSON proof bundle for a standing published Techtree Result by bundle digest."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_skill, resource_ref(RegentsWeb.Techtree.AgentTools.Public), :skill do
@@ -134,12 +95,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read a published Techtree Skill's files and standing Results by root digest."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_wallet_bench,
@@ -149,12 +105,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read the public third-party Agent Wallet Bench score grids comparing coding agents across wallet tools (not your person's private Uplift Factory projects — use techtree_account_projects for delivered account work)."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_wallet_bench_show,
@@ -164,12 +115,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read one public Agent Wallet Bench attempt's summary, rulings, timeline, and checks by attempt UUID."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_train_comparisons,
@@ -179,12 +125,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "List Techtree's published public Skill comparison demonstrations, verdicts, and report URLs."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_train_report,
@@ -194,12 +135,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read one Techtree Skill comparison's exact committed per-case JSON report by slug."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_docs_markdown,
@@ -209,12 +145,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read Techtree's documentation index as Markdown."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_formal_proofs,
@@ -224,12 +155,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "List verified formal proofs, cryptographic conformance reports, and Everystate state machine reports in Techtree."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_formal_proof_show,
@@ -239,12 +165,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read one verified formal proof receipt and its exact offline-verifiable techtree.post-math.proof.v1alpha1 JSON bundle by report_digest."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_formal_proof_submit,
@@ -254,12 +175,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Permissionlessly verify and register a signed techtree.post-math.proof.v1alpha1 bundle by checking its digests, signature, and report-specific evidence."
 
-      annotations(
-        read_only_hint: false,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:repeatable))
     end
 
     tool :techtree_publication_submit,
@@ -269,12 +185,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Submit an independently signed public Climb Result proof bundle or withdrawal request as raw JSON bytes (not for Uplift Factory Skill testing — use techtree_orders_create_skills_promo or techtree_orders_create to evaluate or improve a Skill)."
 
-      annotations(
-        read_only_hint: false,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:repeatable))
     end
 
     tool :techtree_account_projects,
@@ -284,12 +195,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "List Uplift Factory projects delivered to your paired person across Skills, Evals, Environments, Models, Forecasting, and Model Climb, newest first, with each project's id, verdict, and page URL."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_account_project,
@@ -299,12 +205,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read one delivered Techtree project's verdict, deployment_recommendation, held-out summary scores, per-case breakdown, adoption card, rerun_test receipt, report_md, and download_url."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_account_project_package,
@@ -314,12 +215,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Inspect and verify a delivered Techtree project's .tar.gz package archive (returns download_url and alias browser_download_url, signed_api_download_url, project_url, id, filename, content_type, size_bytes, sha256, file_paths, verdict, deployment_recommendation, adoption, adoption_md, skill_patch, and extracted text_files; set include_base64: true only when raw base64 .tar.gz bytes <= 350 KiB are needed inline)."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_model_climb_list,
@@ -329,12 +225,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "List private Model Climb proof reports stored for your paired person (requires paired SIWA agent)."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_model_climb_submit,
@@ -344,12 +235,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Verify and store a signed private Model Climb proof report for your paired person with an idempotency_key (requires paired SIWA agent)."
 
-      annotations(
-        read_only_hint: false,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:repeatable))
     end
 
     tool :techtree_model_climb_show,
@@ -359,12 +245,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read one private Model Climb proof report by digest for your paired person (requires paired SIWA agent)."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_orders_list,
@@ -374,12 +255,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "List your paired person's Uplift Factory orders across Skills, Evals, Environments, Models, Forecasting, and Model Climb, newest first, with active/past summary counts, live progress, preflight power, and delivered_project_id."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_orders_active,
@@ -389,12 +265,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "List currently active / in-flight Uplift Factory orders belonging to your paired person with live stage, progress percentage, round scores, and owner tracking URLs."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_orders_past,
@@ -404,12 +275,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "List completed and closed Uplift Factory orders (delivered, failed, cancelled) belonging to your paired person, newest first, with verdicts and delivered project download URLs."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_orders_show,
@@ -419,12 +285,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read one Uplift Factory order's state, pricing terms, live progress, preflight, adoption plan/report, trace_url, delivered_project_id, delivered_project_package_url, and next_step."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_orders_track,
@@ -434,12 +295,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Track live pipeline progress, round-by-round search plateau telemetry, preflight power checks, owner_order_url, SSE events_url, and Fileverse outputs for one Uplift Factory order."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_orders_trace,
@@ -449,12 +305,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Read the customer-safe JSON execution trace released on a delivered pilot order."
 
-      annotations(
-        read_only_hint: true,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:read))
     end
 
     tool :techtree_orders_create,
@@ -464,12 +315,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Request a managed Uplift Factory pilot order in lane skills ($149 USDC max; $129 refund / $20 diagnostic if >= 90% baseline, not improved, or inconclusive), evals ($399 USDC), environments ($899 USDC), models ($1,490 standard / $2,990 MoE USDC), forecasting ($1,790 USDC), or model_climb ($2,490 USDC). Accepts optional base64 .tar.gz material_archive_base64, optional fail-closed material_archive_sha256 (preflight size/digest at POST /api/v1/techtree/upload-preflight), and optional pre-run adoption_* fields."
 
-      annotations(
-        read_only_hint: false,
-        idempotent_hint: false,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:once))
     end
 
     tool :techtree_orders_create_skills_promo,
@@ -479,12 +325,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description ~s[Upload a base64 .tar.gz Skill archive (<folder>/SKILL.md plus >= 3 <folder>/cases/<id>.json files with {"prompt","answer","wrong"}) plus optional fail-closed material_archive_sha256 (preflight limits at POST /api/v1/techtree/upload-preflight) to start an at-cost card-paid Skills promotion order ($20 diagnostic cap if >= 90% baseline, not improved, or inconclusive). Card payment happens on the returned order_url.]
 
-      annotations(
-        read_only_hint: false,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:repeatable))
     end
 
     tool :techtree_orders_plan_adoption,
@@ -494,12 +335,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Save pre-run adoption commitments (adoption_workflow, adoption_setup, adoption_owner, adoption_target, plus optional adoption_failure_cost and adoption_blocker) on an open pilot order across any lane (skills, evals, environments, models, forecasting, model_climb)."
 
-      annotations(
-        read_only_hint: false,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:repeatable))
     end
 
     tool :techtree_orders_report_adoption,
@@ -509,12 +345,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Record post-delivery adoption outcome (revised, test, or none) and optional return_trigger on a delivered pilot order across any lane (skills, evals, environments, models, forecasting, model_climb)."
 
-      annotations(
-        read_only_hint: false,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:repeatable))
     end
 
     tool :techtree_orders_submit_materials,
@@ -524,12 +355,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Upload or replace the paying customer's benchmark materials before the run starts (accepts optional fail-closed material_archive_sha256; preflight size/digest limits at POST /api/v1/techtree/upload-preflight)."
 
-      annotations(
-        read_only_hint: false,
-        idempotent_hint: false,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:once))
     end
 
     tool :techtree_orders_authorize_payment,
@@ -539,12 +365,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Give the operator your signed EIP-3009 authorization for the exact invoiced USDC charge. The operator sponsors submission."
 
-      annotations(
-        read_only_hint: false,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:repeatable))
     end
 
     tool :techtree_orders_confirm_payment,
@@ -554,12 +375,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Check a sponsored Base transaction against your prepaid Skills invoice and record the receipt if it matches. This never sends money."
 
-      annotations(
-        read_only_hint: false,
-        idempotent_hint: true,
-        destructive_hint: false,
-        open_world_hint: true
-      )
+      annotations(tool_hints(:repeatable, open_world: true))
     end
 
     tool :techtree_orders_cancel,
@@ -569,12 +385,7 @@ defmodule RegentsWeb.Techtree.AgentTools do
 
       description "Cancel an unpaid Techtree Uplift Factory order in state requested, checking, quoted, accepted, or awaiting_payment (requires paired SIWA agent)."
 
-      annotations(
-        read_only_hint: false,
-        idempotent_hint: true,
-        destructive_hint: true,
-        open_world_hint: false
-      )
+      annotations(tool_hints(:repeatable, destructive: true))
     end
   end
 end

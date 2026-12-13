@@ -6,7 +6,11 @@ defmodule RegentsWeb.Patchbay.PairingRoutesTest do
   alias RegentsWeb.{Endpoint, Router}
 
   setup do
-    start_supervised!(Regents.RateLimiter)
+    unless Process.whereis(Regents.RateLimiter), do: start_supervised!(Regents.RateLimiter)
+
+    # A fresh client per test, with one shared budget across its requests.
+    <<a::16, b::16>> = <<System.unique_integer([:positive, :monotonic])::32>>
+    Process.put(:pairing_client, {0x2001, 0xDB8, a, b, 0, 0, 0, 1})
 
     for {key, value} <- [app_surfaces: true, read_only: false, signed_per_minute: 20] do
       old = Application.fetch_env(:regents, key)
@@ -75,7 +79,7 @@ defmodule RegentsWeb.Patchbay.PairingRoutesTest do
   end
 
   defp request(method, path) do
-    conn(method, path)
+    %{conn(method, path) | remote_ip: Process.get(:pairing_client)}
     |> put_req_header("accept", "application/json")
     |> put_private(:phoenix_endpoint, Endpoint)
     |> Router.call(Router.init([]))

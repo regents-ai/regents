@@ -1,4 +1,4 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
 **[NEAR AI Cloud](https://cloud.near.ai)** (`cloud-api.near.ai/v1`) provides hardware-attested Confidential AI running models inside genuine **Intel TDX** CPU and **NVIDIA H100/B200 GPU Trusted Execution Environments (TEEs)** built on open-source **[Dstack TEE](https://github.com/Dstack-TEE/dstack)** infrastructure. Cloak pairs with NEAR AI by running an independent **native Rust attestation verifier (`cloak-near`)** right on your machine—so prompts only encrypt and leave once hardware quotes, server measurements, NVIDIA GPU verdicts, and response signatures pass local cryptographic verification.
 

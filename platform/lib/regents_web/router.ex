@@ -273,11 +273,8 @@ defmodule RegentsWeb.Router do
     }
   end
 
-  # sobelow_skip ["Config.CSP"]
   pipeline :techtree_procedures do
-    plug :put_secure_browser_headers, %{
-      "content-security-policy" => ContentSecurityPolicy.procedures()
-    }
+    plug RegentsWeb.Plugs.ProceduresCsp
   end
 
   pipeline :techtree do

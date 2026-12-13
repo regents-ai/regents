@@ -7,10 +7,10 @@ defmodule RegentsWeb.Techtree.ProceduresLiveTest do
   alias RegentsWeb.Techtree.{HomeLive, Layouts, ProceduresLive, ProceduresPaper}
 
   describe "ProceduresPaper compiled artifacts and discovery registration" do
-    test "exposes verified 6-page PDF, canonical LaTeX source, and full Markdown edition" do
+    test "exposes verified 9-page PDF, canonical LaTeX source, and full Markdown edition" do
       meta = ProceduresPaper.metadata()
 
-      assert meta.pages == 6
+      assert meta.pages == 9
       assert meta.pdf_bytes > 50_000
       assert byte_size(meta.pdf_sha256) == 64
       assert String.starts_with?(ProceduresPaper.pdf_binary(), "%PDF-")
@@ -29,9 +29,9 @@ defmodule RegentsWeb.Techtree.ProceduresLiveTest do
       assert ProceduresPaper.markdown() =~ "81.04%"
       assert ProceduresPaper.markdown() =~ "Vercel Racing League (VRC"
       assert ProceduresPaper.markdown() =~ "Yukon `mlx.fast`"
-      assert ProceduresPaper.markdown() =~ "139.07 CU"
+      assert ProceduresPaper.markdown() =~ "33 byte-distinct texts"
       assert ProceduresPaper.rendered_html() =~ "<h2 id=\"blog-section-"
-      assert ProceduresPaper.rendered_html() =~ "<table>"
+      assert ProceduresPaper.rendered_html() =~ ~s(<table class="results-ledger">)
     end
 
     test "registers description, sitemap, and llms.txt discovery links" do

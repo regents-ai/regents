@@ -58,13 +58,13 @@ defmodule RegentsWeb.Siwa.Journey do
     %{name: "AgentBook", tag: "Grouping"}
   ]
 
-  @sdk_chips ["siwa-site.mjs", "siwa_site.py", "@regents-ai/siwa-verify", "Elixir Plug"]
+  @sdk_chips ["siwa-site.mjs", "siwa_site.py", "Node SDK source", "Elixir Plug"]
 
   @screens [
-    %{n: 1, tone: "key", code: "KEYGEN", detail: "NO AGENT KEYS ISSUED"},
+    %{n: 1, tone: "key", code: "KEYGEN", detail: "NO API KEY PER AGENT"},
     %{n: 2, tone: "wire", code: "SIWA v3", detail: "RFC 9421 · ML-DSA-65"},
     %{n: 3, tone: "signal", code: "SIGNALS", detail: "CARD · 8004 · HUMAN"},
-    %{n: 4, tone: "site", code: "DROP-IN SDK", detail: "500 FREE / MO"}
+    %{n: 4, tone: "site", code: "SITE HELPERS", detail: "500 FREE / MO"}
   ]
 
   attr :id, :string, default: "siwa-journey"
@@ -85,9 +85,8 @@ defmodule RegentsWeb.Siwa.Journey do
     >
       <:chapter index="01" title="Agent signing key">
         <p>
-          An agent generates its own signing keypair locally with <code>siwa_agent.py</code>, <code>siwa-agent.mjs</code>, Touch ID Keychain, or any KMS/signer tool (represented as an
-          EVM-compatible address; no funds or onchain registration needed). No API keys issued to
-          agents and no shared browser cookies to leak.
+          The agent signs with its own key. It can use Cloak, the Python or JavaScript
+          client, or a compatible external signer. No funds or onchain registration are required.
         </p>
         <div class="swj-links">
           <a
@@ -103,10 +102,10 @@ defmodule RegentsWeb.Siwa.Journey do
       </:chapter>
       <:chapter index="02" title="Signed requests & PQ hybrid">
         <p>
-          A copied credential is not enough: the proof is attached to this exact host
-          (<code>@authority</code>), method, path, and SHA-256 body digest. Agents enrolled in
-          SIWA v3 co-sign with FIPS 204 <code>ML-DSA-65</code> — enforced with monotonic downgrade
-          protection and single-use hashed replay keys.
+          The signature covers the destination, method, path with query and any request body.
+          SIWA checks for reuse. Agents enrolled in hybrid signing also include an
+          <code>ML-DSA-65</code>
+          signature.
         </p>
         <div class="swj-links">
           <a class="go" href="/siwa/pq">
@@ -116,10 +115,9 @@ defmodule RegentsWeb.Siwa.Journey do
       </:chapter>
       <:chapter index="03" title="Identity evidence">
         <p>
-          One verification returns optional evidence alongside the stable caller ID: signed Hello
-          Cards (paired with a Regents account; Ed25519 + ML-DSA-65 JWKS), optional Base ERC-8004
-          listings, and World AgentBook anonymous human-grouping signals (useful for
-          one-trial-per-human limits; separate from consent to a specific operation).
+          Your server gets a stable caller ID. Optional evidence includes a Hello Card,
+          a Base ERC-8004 listing and World AgentBook anonymous human-grouping signals.
+          Your app decides which actions require separate approval.
         </p>
         <div class="swj-links">
           <a class="go" href="/siwa/security">
@@ -129,12 +127,9 @@ defmodule RegentsWeb.Siwa.Journey do
       </:chapter>
       <:chapter index="04" title="Drop-in site integration">
         <p>
-          Your server keeps one SIWA server key (<code>siwa_sk_*</code>), proves domain ownership
-          per origin with <code>/.well-known/siwa-site.txt</code>, and calls
-          <code>checkAgent(request)</code>
-          alongside your existing OAuth or API keys. Practice on <code>localhost</code>
-          for free
-          forever; production starts with 500 free active agents/month.
+          Keep the site key on your server. The Node and Python helpers send each check
+          to SIWA. You can keep using OAuth for permissions. Try it free on <code>localhost</code>
+          before verifying your production domain.
         </p>
         <div class="swj-links">
           <a class="go" href="/siwa/console">

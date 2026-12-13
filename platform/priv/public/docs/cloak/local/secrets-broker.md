@@ -1,4 +1,4 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
 **Secrets & SSH Broker** (**Local → Secrets & SSH Broker**, `⌘⌥2` / `Ctrl+Alt+2`, also linked from **Cloud AI → Overview**) lets local coding agents and remote Linux cloud VMs read specific 1Password secrets (`op://Vault/Item/field`), sign Git commits, and run timed SSH sessions **without storing 1Password sessions, `.env` credentials, or private SSH keys on the agent's disk**. Every single request pops an OS-native biometric approval prompt on your computer—**Touch ID / Login Password** on macOS, **Windows Hello** on Windows, or **Polkit / PAM** on Linux—showing the exact secret reference or `user@host`, requesting process, and stated reason before a single byte is released.
 
@@ -25,8 +25,8 @@ Instead of giving a local agent or cloud devbox a long-lived 1Password service t
 ## Quick Setup (3 Minutes)
 
 1. **Install the local helpers:** Open **Local → Secrets & SSH Broker** and click **Install Local CLI** to place `op-remote` and `git-ssh-sign` in `~/.local/bin` and link `~/.op-broker/secrets.sock` and `~/.op-broker/ssh-agent.sock`.
-2. **Allowlist vaults and SSH keys:** Click **Edit Policy** (or add vaults/keys inline) to set `allowed_vaults` (e.g. `["Agents"]`), `ssh_keys`, optional `git_signing_only` keys, and `ssh_approval_max_minutes`.
-3. **Start the broker (and optional remote tunnel):** Click **Start Broker**. If you work on a cloud Linux VM, pin its ED25519 host key under **Pinned Known Hosts**, click **Install on Remote Host**, and click **Start Tunnel**.
+2. **Allowlist vaults and SSH keys:** Choose **Edit policy.json** on Mac or **Edit Policy** where shown (or add vaults/keys inline) to set `allowed_vaults` (e.g. `["Agents"]`), `ssh_keys`, optional `git_signing_only` keys, and `ssh_approval_max_minutes`.
+3. **Start the broker (and optional remote tunnel):** Click **Start Broker**. If you work on a cloud Linux VM, pin its ED25519 host key before installing the remote CLI. In the Mac preview, use **Pinned SSH Hosts (known_hosts)**, then **Install Remote CLI…** and **Start Tunnel**. The status tells you when SSH starts. The connection remains unverified. On other builds, look for **Pinned Known Hosts** and **Install on Remote Host**.
 4. **Verify without prompting:** Run `op-remote status` locally or on your remote VM—it checks socket reachability, policy health, and active approvals without triggering a biometric prompt.
 
 ## Use Cases

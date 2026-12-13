@@ -1,6 +1,6 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
-**Cloud AI** (`⌘⌥3` / `Ctrl+Alt+3`) brings **13 distinct remote inference providers** into one consistent desktop hub—without forcing a centralized Cloak account or charging any Regents markup. Instead of sending raw prompts, IP addresses, and account tokens straight from random browser tabs or terminals to cloud APIs, Cloak pairs explicit privacy layers (**Private Data Mask**, **Local Prompt Rewriter**, **per-chat Tor circuits**, and **hardware attestation verifiers**) with self-custodial wallets, cross-rail bridging, and honest privacy posture labels for every single provider.
+**Cloud AI** (`⌘⌥3` / `Ctrl+Alt+3`) lets you compare remote providers and choose how to connect. Each provider has its own billing, account and privacy terms.
 
 > **How Cloud AI connects all five Cloak pillars:** Use [Local AI](/docs/cloak/local/models) whenever an on-device model handles your question for `$0`. When you need frontier reasoning or specialized enclaves, step up per thread in [Chat](/docs/cloak/chat) or per tool in [Connected Apps (Cloak Incognito)](/docs/cloak/apps). [Security Settings](/docs/cloak/settings/security) determines globally which cloud providers can talk (**`Local only`**, **`Anon only`**, or **`All modes`**), while **Cloud AI → Overview** lets you fund wallets, bridge across **Arc**, **Base**, **Tempo**, and **Ethereum**, or pull freshly shielded funds out of [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2).
 
@@ -11,9 +11,13 @@ Cloak intentionally separates **Local AI** from **Private Cloud AI** rather than
 - **Why keep Local AI first:** Zero API cost, full offline reliability, access to [Local Access](/docs/cloak/local/access) folders/memory/Calendar, and zero remote bytes leaving your computer once model weights arrive.
 - **Why step up to Private Cloud AI:** 100B–frontier coding and reasoning models (including Anthropic Claude, DeepSeek, Qwen flagship, and multi-provider catalogs) with **0 GB** local weight downloads and **8 GB RAM** compatibility—protected on your side by **Private Data Mask**, optional **Qwen 3.5 9B** style rewriting, **Tor**, and explicit per-provider attestation or ZDR checks.
 
-## All 13 Cloud AI Providers Compared Honestly
+## Compare Cloud AI providers
 
-Inside **Cloud AI → Overview**, all 13 providers appear in a responsive **4-column Cloud Providers gallery** with **6-tag mode-first existential privacy filters** (**`Unlinkable`**, **`Anon Net`**, **`E2EE`**, **`Attested`**, **`ZDR`**, **`Standard`** — evaluated per currently runnable mode by shared Rust `providers.privacy_taxonomy`, with 1-click **Enable ZDR** and **Switch to All modes** unlocks whenever filters hide modes), live 1-click **Test** API key / model-catalog probes (`GET /models` latency + model count), hover **Configure…** buttons, external-website confirmation prompts, and a quick-access **Remote Cloud Host Credentials** card linking to [Secrets & SSH Broker](/docs/cloak/local/secrets-broker). Providers are separated clearly so cryptographic/enclave guarantees are never conflated with standard gateway routes:
+In **Cloud AI → Overview**, filter by privacy mode to see which routes you can use. Choose **Configure…** to check the connection settings. See [Secrets & SSH Broker](/docs/cloak/local/secrets-broker) for remote host credentials.
+
+**Mac preview.** In **All modes**, the unfiltered gallery has 14 providers, starting with Anon Inference, NEAR AI, Venice and Orbio. The table below compares the original 13 providers. Its order differs from the gallery.
+
+For direct access to Phala, open **Cloud → Phala** with your own API key. This route is separate from [Orbio](/docs/cloak/cloud/orbio). **Check** verifies the gateway and its public code. It cannot verify the model. Cloak follows your Tor setting for paid providers and checks the signed receipt before showing a reply. If that check fails, the reply stays hidden and the provider may still charge you. A paid exchange has yet to be verified in this preview.
 
 ### Group A: Private Cloud & zkAPI (8 Providers)
 
@@ -52,7 +56,7 @@ Click **Cloud AI → Overview** (or **Credits** in the toolbar) to manage keys, 
 - **Local Prompt Rewriter (`Qwen 3.5 9B`):** On Tor-routed cloud rails (`zkAPI`, `Venice`, `Boundless`, `Surplus`, and Tor-routed Connected Apps), Cloak runs a sandboxed `llama.cpp` GBNF-constrained rewriter that strips stylistic tics, filler, and personal framing while preserving code, filenames, paths, URLs, and numbers verbatim. It **fails closed** on error and automatically unloads from RAM after 15 minutes idle.
 - **Tor vs. Direct HTTPS:** `Anon Inference (zkAPI)` locks Tor **ON** (compulsory). Other providers allow choosing **Tor** (per-session/per-conversation circuits hiding your IP, slower TLS/proof latency) or **Direct HTTPS** (faster, especially for streaming coding agents, while the provider sees your network IP).
 
-> **Windows & Linux Note:** **12 of 13 providers** run identically across macOS, Windows, and Linux via shared `cloak-core` adapters and `cloak-door`. **Chutes** (`SN64` attested `ML-KEM-768` E2EE) is currently **macOS and Linux only** (`windows: false` in `provider-catalog.v1.json`). Windows and Linux store Cloud API keys and EVM wallet secrets in **DPAPI** and **Freedesktop Secret Service** respectively.
+> **Windows & Linux Note:** Of the 13 providers in the table, 12 support all three desktop platforms. **Chutes** (`SN64` attested `ML-KEM-768` E2EE) is currently **macOS and Linux only** (`windows: false` in `provider-catalog.v1.json`). Windows and Linux store Cloud API keys and EVM wallet secrets in **DPAPI** and **Freedesktop Secret Service** respectively.
 
 ## Use Cases
 

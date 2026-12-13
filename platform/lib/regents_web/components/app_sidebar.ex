@@ -509,7 +509,8 @@ defmodule RegentsWeb.Components.AppSidebar do
     ]
   end
 
-  def submenu_sections("autolaunch", href) when href in ["/autolaunch/trade", "/autolaunch/stocks"] do
+  def submenu_sections("autolaunch", href)
+      when href in ["/autolaunch/trade", "/autolaunch/stocks"] do
     market_links =
       if(Regents.Autolaunch.Trade.Catalog.enabled?(),
         do: [{"Swap & Spreads", "/autolaunch/trade"}],

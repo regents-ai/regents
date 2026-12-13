@@ -19,128 +19,105 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
   def assess(opts) when is_list(opts), do: opts |> Map.new() |> assess()
 
   def assess(opts) when is_map(opts) do
-    case_count = opts[:case_count] || opts["case_count"]
-    skill_md = opts[:skill_md] || opts["skill_md"]
-    preferred_model = opts[:preferred_model] || opts["preferred_model"]
-    target_effort = opts[:target_effort] || opts["target_effort"]
-    env_mode = opts[:env_mode] || opts["env_mode"]
-    case_format = opts[:case_format] || opts["case_format"]
-    repo_url = opts[:repo_url] || opts["repo_url"]
-    trace_count = opts[:trace_count] || opts["trace_count"] || 0
-    live_progress = opts[:live_progress] || opts["live_progress"] || %{}
-    setup = opts[:setup] || opts["setup"] || %{}
-
-    lp_preflight =
-      if is_map(live_progress["preflight"]), do: live_progress["preflight"], else: %{}
-
-    resolved = resolve_model_spec(preferred_model)
-
-    effective_effort =
-      target_effort ||
-        live_progress["target_effort"] ||
-        lp_preflight["target_effort"] ||
-        resolved.default_effort
-
-    effective_env_mode =
-      env_mode ||
-        live_progress["env_mode"] ||
-        lp_preflight["env_mode"] ||
-        "supplied_cases"
-
-    effective_eval_mode =
-      live_progress["evaluation_mode"] ||
-        lp_preflight["evaluation_mode"] ||
-        resolved.evaluation_mode
-
-    active_model =
-      live_progress["target_model"] ||
-        lp_preflight["resolved_model"] ||
-        setup["model"]
-
-    model_parity = compute_model_parity(resolved, active_model, lp_preflight["model_matched"])
-
-    effective_case_count =
-      case_count ||
-        lp_preflight["case_count"] ||
-        split_total(setup["split"])
-
-    split =
-      lp_preflight["split"] ||
-        setup["split"] ||
-        if(is_integer(effective_case_count) and effective_case_count > 0,
-          do: split_preview(effective_case_count),
-          else: nil
-        )
-
-    power = power_assessment(effective_case_count, split, effective_env_mode)
-    skill_tokens = estimate_tokens(skill_md) || lp_preflight["skill_tokens_est"]
-
-    max_length_ok =
-      cond do
-        is_boolean(lp_preflight["max_length_ok"]) -> lp_preflight["max_length_ok"]
-        is_integer(skill_tokens) -> skill_tokens <= @max_safe_skill_tokens
-        true -> nil
-      end
+    progress = field(opts, :live_progress) || %{}
+    saved = map_or_empty(progress["preflight"])
+    setup = field(opts, :setup) || %{}
+    trace_count = field(opts, :trace_count)
+    skill_tokens = estimate_tokens(field(opts, :skill_md)) || saved["skill_tokens_est"]
 
     %{
-      case_count: effective_case_count,
-      recommended_min_cases: @recommended_min_cases,
-      split: split,
-      env_mode: effective_env_mode,
-      case_format:
-        case_format || lp_preflight["case_format"] ||
-          if(effective_env_mode == "synthesized_skill2env", do: "synthesized", else: "binary_exact"),
-      repo_url: repo_url || lp_preflight["repo_url"],
+      repo_url: field(opts, :repo_url) || saved["repo_url"],
       trace_count: if(is_integer(trace_count), do: trace_count, else: 0),
       coupled_env_snapshots: ["env/initial", "env/final"],
+      skill_tokens_est: skill_tokens,
+      max_safe_skill_tokens: @max_safe_skill_tokens,
+      max_length_ok: max_length_ok(saved["max_length_ok"], skill_tokens),
+      skillevaluator_score:
+        saved["skillevaluator_score"] ||
+          get_in(progress, ["env_evolution", "skillevaluator_score_before"]),
+      verifier_checks: %{
+        oracle_ok: saved["oracle_ok"],
+        nop_ok: saved["nop_ok"],
+        leakage_ok: saved["leakage_ok"]
+      }
+    }
+    |> Map.merge(case_summary(opts, progress, saved, setup))
+    |> Map.merge(model_summary(opts, progress, saved, setup))
+  end
+
+  defp case_summary(opts, progress, saved, setup) do
+    env_mode = field(opts, :env_mode) || reported(progress, saved, "env_mode", "supplied_cases")
+    count = field(opts, :case_count) || saved["case_count"] || split_total(setup["split"])
+    split = saved["split"] || setup["split"] || default_split(count)
+    power = power_assessment(count, split, env_mode)
+
+    %{
+      case_count: count,
+      recommended_min_cases: @recommended_min_cases,
+      split: split,
+      env_mode: env_mode,
+      case_format:
+        field(opts, :case_format) || saved["case_format"] ||
+          if(env_mode == "synthesized_skill2env", do: "synthesized", else: "binary_exact"),
       power_tier: power.tier,
       power_label: power.label,
       power_note: power.note,
-      underpowered: power.tier == "smoke_test",
-      requested_model: resolved.requested_id,
-      resolved_model: resolved.eval_target,
-      resolved_model_label: resolved.label,
-      target_effort: effective_effort,
-      evaluation_mode: effective_eval_mode,
-      recommended_gpu: live_progress["gpu"] || lp_preflight["gpu"] || resolved.recommended_gpu,
-      active_model: active_model,
-      model_parity: model_parity,
-      skill_tokens_est: skill_tokens,
-      max_safe_skill_tokens: @max_safe_skill_tokens,
-      max_length_ok: max_length_ok,
-      skillevaluator_score:
-        lp_preflight["skillevaluator_score"] ||
-          get_in(live_progress, ["env_evolution", "skillevaluator_score_before"]),
-      verifier_checks: %{
-        oracle_ok: lp_preflight["oracle_ok"],
-        nop_ok: lp_preflight["nop_ok"],
-        leakage_ok: lp_preflight["leakage_ok"]
-      }
+      underpowered: power.tier == "smoke_test"
     }
   end
+
+  defp model_summary(opts, progress, saved, setup) do
+    model = resolve_model_spec(field(opts, :preferred_model))
+    active = progress["target_model"] || saved["resolved_model"] || setup["model"]
+
+    %{
+      requested_model: model.requested_id,
+      resolved_model: model.eval_target,
+      resolved_model_label: model.label,
+      target_effort:
+        field(opts, :target_effort) ||
+          reported(progress, saved, "target_effort", model.default_effort),
+      evaluation_mode: reported(progress, saved, "evaluation_mode", model.evaluation_mode),
+      recommended_gpu: reported(progress, saved, "gpu", model.recommended_gpu),
+      active_model: active,
+      model_parity: compute_model_parity(model, active, saved["model_matched"])
+    }
+  end
+
+  defp reported(progress, saved, key, default), do: progress[key] || saved[key] || default
+
+  defp max_length_ok(reported, _) when is_boolean(reported), do: reported
+  defp max_length_ok(_, tokens) when is_integer(tokens), do: tokens <= @max_safe_skill_tokens
+  defp max_length_ok(_, _), do: nil
+
+  defp default_split(n) when is_integer(n) and n > 0, do: split_preview(n)
+  defp default_split(_), do: nil
 
   @doc "Builds a preflight summary directly from a Factory `Order` and optional intake inspection."
   @spec from_order(Order.t(), map() | nil, map() | nil) :: map()
   def from_order(%Order{} = order, intake \\ nil, manifest \\ nil) do
     runbook = order.runbook || %{}
+    intake = map_or_empty(intake)
 
     assess(%{
-      case_count: if(is_map(intake), do: intake[:case_count] || intake["case_count"]),
-      skill_md: if(is_map(intake), do: intake[:skill_md] || intake["skill_md"]),
+      case_count: field(intake, :case_count),
+      skill_md: field(intake, :skill_md),
       preferred_model: order.preferred_model,
-      target_effort: Map.get(runbook, :target_effort) || Map.get(runbook, "target_effort"),
-      env_mode:
-        Map.get(runbook, :env_mode) || Map.get(runbook, "env_mode") ||
-          (is_map(intake) && (intake[:env_mode] || intake["env_mode"])),
-      case_format:
-        Map.get(runbook, :case_format) || Map.get(runbook, "case_format") ||
-          (is_map(intake) && (intake[:case_format] || intake["case_format"])),
-      repo_url: Map.get(runbook, :repo_url) || Map.get(runbook, "repo_url"),
-      trace_count: if(is_map(intake), do: intake[:trace_count] || intake["trace_count"] || 0, else: 0),
-      live_progress: order.live_progress || %{},
-      setup: if(is_map(manifest), do: manifest["setup"])
+      target_effort: field(runbook, :target_effort),
+      env_mode: field(runbook, :env_mode) || field(intake, :env_mode),
+      case_format: field(runbook, :case_format) || field(intake, :case_format),
+      repo_url: field(runbook, :repo_url),
+      trace_count: field(intake, :trace_count),
+      live_progress: order.live_progress,
+      setup: map_or_empty(manifest)["setup"]
     })
   end
+
+  # Works uniformly on plain maps and structs without requiring Access.
+  defp field(map, key), do: Map.get(map, key) || Map.get(map, Atom.to_string(key))
+
+  defp map_or_empty(value) when is_map(value), do: value
+  defp map_or_empty(_), do: %{}
 
   @doc "Deterministic 3-way working / choosing / final split preview matching Uplift Factory."
   @spec split_preview(pos_integer()) :: %{
@@ -229,11 +206,10 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
         _ -> SkillsX402Promo.default_model_id()
       end
 
-    catalog = SkillsX402Promo.supported_models()
+    checkpoint = String.downcase(id)
 
-    case Enum.find(catalog, fn item ->
-           hf = item[:eval_hf_model] || item[:hf_model] || item.id
-           item.id == id or String.downcase(hf) == String.downcase(id)
+    case Enum.find(SkillsX402Promo.supported_models(), fn model ->
+           model.id == id or String.downcase(hf_model(model)) == checkpoint
          end) do
       nil ->
         %{
@@ -247,26 +223,26 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
         }
 
       entry ->
-        eval_target =
+        hf_model = hf_model(entry)
+
+        {eval_target, evaluation_mode} =
           if entry[:kind] == "frontier_target",
-            do: entry[:api_model] || entry.id,
-            else: entry[:eval_hf_model] || entry[:hf_model] || entry.id
+            do: {entry[:api_model] || entry.id, "direct_frontier_api"},
+            else: {hf_model, "direct_open_weight"}
 
         %{
           requested_id: entry.id,
-          hf_model: entry[:eval_hf_model] || entry[:hf_model] || entry.id,
+          hf_model: hf_model,
           eval_target: eval_target,
           label: entry.label,
           default_effort: entry[:default_effort],
-          evaluation_mode:
-            if(entry[:kind] == "frontier_target",
-              do: "direct_frontier_api",
-              else: "direct_open_weight"
-            ),
+          evaluation_mode: evaluation_mode,
           recommended_gpu: entry.recommended_gpu
         }
     end
   end
+
+  defp hf_model(entry), do: entry[:eval_hf_model] || entry[:hf_model] || entry.id
 
   defp compute_model_parity(_resolved, _active, true), do: "verified"
   defp compute_model_parity(_resolved, _active, false), do: "mismatch"

@@ -10,7 +10,6 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
   @wad 1_000_000_000_000_000_000
   @zero_addr "0x000000000000000000000000000000000000dead"
   @sample_wallet "0x71c7656ec7ab88b098defb751b7401b5f6d8976f"
-  @usdc_base "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
   @weth_base "0x4200000000000000000000000000000000000006"
   @regent_base "0x6f89bcA4eA5931EdFCB09786267b251DeE752b07"
   @nvda_base "0x1234567890abcdef1234567890abcdef12345678"
@@ -206,7 +205,12 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
       end
 
     %{
-      earn_leader: %{protocol: "Morpho Gauntlet Prime", rate: div(@ray * 142, 100), block: 1_000_000, expires_at: nil},
+      earn_leader: %{
+        protocol: "Morpho Gauntlet Prime",
+        rate: div(@ray * 142, 100),
+        block: 1_000_000,
+        expires_at: nil
+      },
       spread_leader: %{ticker: "NVDA", spread_bps: c.huge_int},
       backed: backed,
       coming: coming
@@ -274,30 +278,9 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
     auctions = worst_auctions(now)
 
     records =
-      if kind == :tokens do
-        auctions
-        |> Enum.with_index(1)
-        |> Enum.map(fn {a, idx} ->
-          grad = %{a | state: :graduated}
-
-          {pq, mcap} =
-            case rem(idx, 5) do
-              0 -> {nil, nil}
-              1 -> {"12345678.90", Decimal.new("123456789012.34")}
-              2 -> {"0.30000000000000004", Decimal.new("0.30000000000000004")}
-              3 -> {"0.000000000042", Decimal.new("1284")}
-              4 -> {"999999.99", Decimal.new("1000000000")}
-            end
-
-          sample_token(idx, grad,
-            price_quote: pq,
-            market_cap: mcap,
-            graduated_at: if(rem(idx, 3) == 0, do: c.epoch_dt, else: c.future_dt)
-          )
-        end)
-      else
-        auctions
-      end
+      if kind == :tokens,
+        do: worst_launch_tokens(auctions, c),
+        else: auctions
 
     creators = %{
       1 => %{
@@ -327,48 +310,8 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
   def launches(kind, :huge) when kind in [:auctions, :tokens] do
     c = BreakUi.catalog()
     now = DateTime.utc_now()
-
-    auctions =
-      for i <- 1..1_000 do
-        state =
-          if kind == :tokens,
-            do: :graduated,
-            else: Enum.at([:active, :created, :ended, :graduated, :failed], rem(i, 5))
-
-        rh? = rem(i, 3) == 0
-        stocks? = rh? or rem(i, 2) == 0
-
-        sample_auction(i,
-          title: "Launch #{i} — #{if rem(i, 7) == 0, do: c.long_name, else: "Autonomous Vault #{i}"}",
-          token_symbol: "T#{i}",
-          chain_id: if(rh?, do: 4663, else: 8453),
-          kind: if(stocks?, do: :stocks, else: :agent),
-          quote_token_symbol: if(stocks?, do: if(rh?, do: "NVDA", else: "NVDAc"), else: "REGENT"),
-          state: state,
-          creator_human_account_id: rem(i, 5) + 1,
-          image: if(rem(i, 10) == 0, do: c.broken_img, else: nil),
-          current_clearing_price: "#{rem(i, 100) + 1}.#{rem(i * 37, 99)}",
-          fdv: Decimal.new("#{10_000 + i * 1_284}.50"),
-          bid_volume: Decimal.new("#{100 + i * 12}.34"),
-          bid_volume_usd: Decimal.new("#{1_000 + i * 42}.90"),
-          opened_at: DateTime.add(now, -3600 * rem(i, 48), :second),
-          estimated_end_at: DateTime.add(now, 3600 * (rem(i, 72) + 1), :second)
-        )
-      end
-
-    records =
-      if kind == :tokens do
-        Enum.with_index(auctions, 1)
-        |> Enum.map(fn {a, i} ->
-          sample_token(i, a,
-            price_quote: "#{rem(i, 50) + 1}.#{rem(i * 19, 99)}",
-            market_cap: Decimal.new("#{50_000 + i * 1_284}.00"),
-            graduated_at: DateTime.add(now, -3600 * i, :second)
-          )
-        end)
-      else
-        auctions
-      end
+    auctions = for i <- 1..1_000, do: huge_launch_auction(kind, i, c, now)
+    records = if kind == :tokens, do: huge_launch_tokens(auctions, now), else: auctions
 
     creators = %{
       1 => %{x: %{username: c.long_handle, verified_at: now}},
@@ -395,7 +338,7 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
   # ---------------------------------------------------------------------------
 
   def trade(:empty) do
-    sell_asset = sample_trade_asset("USDC", "USD Coin", 6, "crypto", @usdc_base, 8453)
+    sell_asset = sample_trade_asset("USDC", "USD Coin", 6, "crypto", base_usdc_address(), 8453)
     buy_asset = sample_trade_asset("ETH", "Ether", 18, "crypto", @weth_base, 8453)
 
     %{
@@ -425,7 +368,7 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
 
   def trade(:one) do
     now = System.system_time(:second)
-    sell_asset = sample_trade_asset("USDC", "USD Coin", 6, "crypto", @usdc_base, 8453)
+    sell_asset = sample_trade_asset("USDC", "USD Coin", 6, "crypto", base_usdc_address(), 8453)
     buy_asset = sample_trade_asset("X", "X", 18, "stock", @nvda_base, 8453)
 
     best = %{
@@ -522,7 +465,11 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
            ]
          }},
       automations: [
-        %{title: "Daily yield check", cron: "0 13 * * *", bundle_url: "/api/v1/autolaunch/feed.json"}
+        %{
+          title: "Daily yield check",
+          cron: "0 13 * * *",
+          bundle_url: "/api/v1/autolaunch/feed.json"
+        }
       ],
       refresh_timer: nil,
       refresh_at: nil
@@ -538,7 +485,7 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
         c.long_name <> " Institutional Stablecoin Reserve",
         6,
         "crypto",
-        @usdc_base,
+        base_usdc_address(),
         8453
       )
 
@@ -555,9 +502,30 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
     extra_assets = [
       sell_asset,
       buy_asset,
-      sample_trade_asset("X", c.short_name, 18, "stock", "0x1111111111111111111111111111111111111111", 8453),
-      sample_trade_asset("ZWJ", c.zwj_name, 18, "crypto", "0x2222222222222222222222222222222222222222", 8453),
-      sample_trade_asset("XSS", c.xss_literal, 18, "crypto", "0x3333333333333333333333333333333333333333", 8453)
+      sample_trade_asset(
+        "X",
+        c.short_name,
+        18,
+        "stock",
+        "0x1111111111111111111111111111111111111111",
+        8453
+      ),
+      sample_trade_asset(
+        "ZWJ",
+        c.zwj_name,
+        18,
+        "crypto",
+        "0x2222222222222222222222222222222222222222",
+        8453
+      ),
+      sample_trade_asset(
+        "XSS",
+        c.xss_literal,
+        18,
+        "crypto",
+        "0x3333333333333333333333333333333333333333",
+        8453
+      )
     ]
 
     best = %{
@@ -727,8 +695,16 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
         amount: "12345678.90",
         spreads: spreads,
         errors: [
-          %{ticker: c.long_tag, chain: "robinhood", reason: "rpc_timeout_exceeded_after_maximum_retry_window"},
-          %{ticker: c.xss_literal, chain: "base", reason: "pool_liquidity_below_minimum_threshold"}
+          %{
+            ticker: c.long_tag,
+            chain: "robinhood",
+            reason: "rpc_timeout_exceeded_after_maximum_retry_window"
+          },
+          %{
+            ticker: c.xss_literal,
+            chain: "base",
+            reason: "pool_liquidity_below_minimum_threshold"
+          }
         ]
       },
       plan:
@@ -751,14 +727,24 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
                tool: "autolaunch_trade_prepare_with_extremely_long_mcp_tool_name",
                condition: c.long_paragraph,
                arguments: %{"chain" => "base", "url" => c.long_url, "note" => c.xss_literal},
-               bindings: %{"output_amount" => "step_1.formatted_min_out_with_unbreakable_binding_path"}
+               bindings: %{
+                 "output_amount" => "step_1.formatted_min_out_with_unbreakable_binding_path"
+               }
              }
            ]
          }},
       automations: [
         %{title: c.long_role, cron: "*/5 * * * *", bundle_url: c.long_url},
-        %{title: c.vietnamese_name <> " · " <> c.cjk_name, cron: "0 0 1 1 *", bundle_url: "/api/v1/autolaunch/feed.json"},
-        %{title: c.rtl_name <> " · " <> c.zwj_name, cron: "30 14 * * 1-5", bundle_url: "/autolaunch/feed.xml"},
+        %{
+          title: c.vietnamese_name <> " · " <> c.cjk_name,
+          cron: "0 0 1 1 *",
+          bundle_url: "/api/v1/autolaunch/feed.json"
+        },
+        %{
+          title: c.rtl_name <> " · " <> c.zwj_name,
+          cron: "30 14 * * 1-5",
+          bundle_url: "/autolaunch/feed.xml"
+        },
         %{title: c.xss_literal, cron: "0 0 * * *", bundle_url: "/autolaunch/feed.xml"}
       ],
       refresh_timer: nil,
@@ -769,7 +755,7 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
   def trade(:huge) do
     c = BreakUi.catalog()
     now = System.system_time(:second)
-    sell_asset = sample_trade_asset("USDC", "USD Coin", 6, "crypto", @usdc_base, 8453)
+    sell_asset = sample_trade_asset("USDC", "USD Coin", 6, "crypto", base_usdc_address(), 8453)
     buy_asset = sample_trade_asset("NVDAc", "NVIDIA (Base)", 18, "stock", @nvda_base, 8453)
 
     best = %{
@@ -818,47 +804,11 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
         }
       end
 
-    spreads =
-      for i <- 1..1_000 do
-        %{
-          ticker: "STK#{i}",
-          base_price_usd: "#{100 + rem(i, 400)}.#{String.pad_leading(Integer.to_string(rem(i * 13, 100)), 2, "0")}",
-          robinhood_price_usd: "#{99 + rem(i, 400)}.#{String.pad_leading(Integer.to_string(rem(i * 7, 100)), 2, "0")}",
-          spread_bps: 1_001 - i,
-          cheaper_chain: if(rem(i, 2) == 0, do: "robinhood", else: "base"),
-          base_block: %{timestamp: now},
-          robinhood_block: %{timestamp: now}
-        }
-      end
-
-    errors =
-      for i <- 1..20 do
-        %{ticker: "ERR#{i}", chain: if(rem(i, 2) == 0, do: "base", else: "robinhood"), reason: "quote_timeout"}
-      end
-
-    candidates =
-      for i <- 1..80 do
-        %{product: "base-vault-#{i}", uplift_bps: 1_000 - i * 5, gas_breakeven_days: i * 17}
-      end
-
-    steps =
-      for i <- 1..25 do
-        %{
-          tool: "autolaunch_trade_step_#{i}",
-          condition: "Step #{i} executes after confirmation of step #{i - 1}",
-          arguments: %{"step" => i, "chain" => "base"},
-          bindings: %{}
-        }
-      end
-
-    automations =
-      for i <- 1..120 do
-        %{
-          title: "Automated Market Read ##{i} · #{c.compound_name}",
-          cron: "#{rem(i, 60)} #{rem(i, 24)} * * *",
-          bundle_url: "/api/v1/autolaunch/feed.json?job=#{i}"
-        }
-      end
+    spreads = huge_trade_spreads(now)
+    errors = huge_trade_errors()
+    candidates = huge_trade_candidates()
+    steps = huge_trade_steps()
+    automations = huge_trade_automations(c)
 
     %{
       chain: :base,
@@ -939,7 +889,7 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
       asset: "USDC",
       decimals: 6,
       pool: "0xa238dd80c259a72e81d7e4664a9801593f98d1c5",
-      asset_address: @usdc_base
+      asset_address: base_usdc_address()
     }
 
     t = %{
@@ -970,7 +920,8 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
     future_ts = DateTime.to_unix(c.future_dt)
 
     specs = [
-      {"worst-1", :erc4626, 8453, "Morpho", c.long_role <> " — " <> c.german_compound, "SUPERLONGASSETNAME", 6,
+      {"worst-1", :erc4626, 8453, "Morpho", c.long_role <> " — " <> c.german_compound,
+       "SUPERLONGASSETNAME", 6,
        AsyncResult.ok(%{
          status: :open,
          rate: div(@ray * 142, 100),
@@ -999,8 +950,8 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
       {"worst-3", :compound_v3, 8453, "Compound", c.rtl_name, "USDC", 6,
        AsyncResult.ok(%{
          status: :paused,
-         rate: div(@ray * 3000000004, 1_000_000_000),
-         base_rate: div(@ray * 3000000004, 1_000_000_000),
+         rate: div(@ray * 3_000_000_004, 1_000_000_000),
+         base_rate: div(@ray * 3_000_000_004, 1_000_000_000),
          reward_rate: 0,
          supplied: 1_000_000_000_000_000,
          available: 500_000_000_000_000,
@@ -1039,7 +990,7 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
           asset: asset,
           decimals: dec,
           pool: "0xa238dd80c259a72e81d7e4664a9801593f98d1c5",
-          asset_address: @usdc_base
+          asset_address: base_usdc_address()
         }
       end)
 
@@ -1070,7 +1021,7 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
           asset: asset,
           decimals: 6,
           pool: "0xa238dd80c259a72e81d7e4664a9801593f98d1c5",
-          asset_address: @usdc_base
+          asset_address: base_usdc_address()
         }
       end
 
@@ -1137,7 +1088,12 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
           spot_balances: [],
           earn_positions: [],
           borrow_positions: %{
-            aave_v3: %{status: "no_debt", collateral_usd: "0.00", debt_usd: "0.00", health_factor: nil},
+            aave_v3: %{
+              status: "no_debt",
+              collateral_usd: "0.00",
+              debt_usd: "0.00",
+              health_factor: nil
+            },
             compound_v3: []
           },
           approvals: [],
@@ -1219,13 +1175,18 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
             }
           ],
           borrow_positions: %{
-            aave_v3: %{status: "no_debt", collateral_usd: "0.00", debt_usd: "0.00", health_factor: nil},
+            aave_v3: %{
+              status: "no_debt",
+              collateral_usd: "0.00",
+              debt_usd: "0.00",
+              health_factor: nil
+            },
             compound_v3: []
           },
           approvals: [
             %{
               token_symbol: "USDC",
-              token_address: @usdc_base,
+              token_address: base_usdc_address(),
               spender_label: "Uniswap Permit2",
               spender_address: "0x000000000022d473030f116ddee9f6b43ac78ba3",
               allowance: "Unlimited",
@@ -1283,8 +1244,19 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
     now = DateTime.utc_now()
     auctions = worst_auctions(now)
     [a1, a2, a3, a4, a5, a6 | _] = auctions
-    t2 = sample_token(2, %{a2 | state: :graduated}, price_quote: "12345.67", market_cap: Decimal.new("12345678.90"))
-    t4 = sample_token(4, %{a4 | state: :graduated}, price_quote: "0.30000000000000004", market_cap: Decimal.new("42"))
+
+    t2 =
+      sample_token(2, %{a2 | state: :graduated},
+        price_quote: "12345.67",
+        market_cap: Decimal.new("12345678.90")
+      )
+
+    t4 =
+      sample_token(4, %{a4 | state: :graduated},
+        price_quote: "0.30000000000000004",
+        market_cap: Decimal.new("42")
+      )
+
     t6 = sample_token(6, %{a6 | state: :graduated}, price_quote: nil, market_cap: nil)
 
     %{
@@ -1415,7 +1387,7 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
           approvals: [
             %{
               token_symbol: "SUPERLONGTOKEN",
-              token_address: @usdc_base,
+              token_address: base_usdc_address(),
               spender_label: c.long_url,
               spender_address: "0x000000000022d473030f116ddee9f6b43ac78ba3",
               allowance: "Unlimited",
@@ -1423,7 +1395,7 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
             },
             %{
               token_symbol: "USDC",
-              token_address: @usdc_base,
+              token_address: base_usdc_address(),
               spender_label: c.long_role <> " (" <> c.rtl_name <> ")",
               spender_address: "0x2626664c2603336e57b271c5c0b26f421741e481",
               allowance: "12345678901234.567890",
@@ -1482,15 +1454,33 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
       stocks_draft: %Read{
         state: :ready,
         value: [
-          %{name: c.german_compound, symbol: "DONAU", image: c.broken_img, stock_address: @nvda_base}
+          %{
+            name: c.german_compound,
+            symbol: "DONAU",
+            image: c.broken_img,
+            stock_address: @nvda_base
+          }
         ],
         read_at: now
       },
       bids:
         AsyncResult.ok([
-          sample_bid(1, a1, status: :active, amount: "12345678.90", max_price: "0.30000000000000004"),
-          sample_bid(2, a2, status: :claimable, amount: "999999.99", max_price: "1284.5", token: t2),
-          sample_bid(3, %{a3 | state: :failed}, status: :returnable, amount: "42.5", max_price: "1.0"),
+          sample_bid(1, a1,
+            status: :active,
+            amount: "12345678.90",
+            max_price: "0.30000000000000004"
+          ),
+          sample_bid(2, a2,
+            status: :claimable,
+            amount: "999999.99",
+            max_price: "1284.5",
+            token: t2
+          ),
+          sample_bid(3, %{a3 | state: :failed},
+            status: :returnable,
+            amount: "42.5",
+            max_price: "1.0"
+          ),
           sample_bid(4, a4, status: :awaiting_claim, amount: "1", max_price: "0.00000001"),
           sample_bid(5, a5, status: :claimed, amount: "500000", max_price: "100", token: t4),
           sample_bid(6, a6, status: :returned, amount: "1284", max_price: "12.84")
@@ -1546,114 +1536,8 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
   def portfolio(:huge) do
     c = BreakUi.catalog()
     now = DateTime.utc_now()
-
-    spot_primary =
-      for i <- 1..1_000 do
-        %{
-          symbol: "TOK#{i}",
-          name: "Base Spot Token ##{i}",
-          balance: "#{i}.#{rem(i * 17, 99)}",
-          usd_value: "#{i * 12}.50",
-          trade_url: "/autolaunch/trade",
-          earn_url: if(rem(i, 3) == 0, do: "/autolaunch/earn", else: nil)
-        }
-      end
-
-    spot_dust =
-      for i <- 1..100 do
-        %{
-          symbol: "DUST#{i}",
-          name: "Dust Asset ##{i}",
-          balance: "0.000001",
-          usd_value: "0.00",
-          trade_url: "/autolaunch/trade",
-          earn_url: nil
-        }
-      end
-
-    earn_pos =
-      for i <- 1..1_000 do
-        %{
-          product_id: "vault-#{i}",
-          market: "Earn Vault ##{i} on Base",
-          asset: "USDC",
-          balance: "#{1_000 + i}.00",
-          apy_percent: rem(i, 20) + 1.25,
-          usd_value: "#{1_000 + i}.00",
-          manage_url: "/autolaunch/earn"
-        }
-      end
-
-    approvals =
-      for i <- 1..1_000 do
-        %{
-          token_symbol: "TOK#{i}",
-          token_address: addr_n(i),
-          spender_label: "Router Contract ##{i}",
-          spender_address: addr_n(10_000 + i),
-          allowance: if(rem(i, 4) == 0, do: "Unlimited", else: "#{i * 100}.00"),
-          unlimited?: rem(i, 4) == 0
-        }
-      end
-
-    recs =
-      for i <- 1..25 do
-        %{
-          severity: Enum.at(["critical", "warning", "info"], rem(i, 3)),
-          title: "Portfolio Action ##{i}",
-          detail: "Review position ##{i} for improved capital efficiency.",
-          action_url: "/autolaunch/earn",
-          action_label: "Review"
-        }
-      end
-
-    created =
-      for i <- 1..120 do
-        sample_auction(i,
-          title: "My Created Launch ##{i}",
-          token_symbol: "MY#{i}",
-          state: Enum.at([:active, :graduated, :created, :failed], rem(i, 4))
-        )
-      end
-
-    drafts =
-      for i <- 1..1_000 do
-        %{
-          name: "Saved Draft ##{i} · #{c.compound_name}",
-          symbol: "DR#{i}",
-          image: if(rem(i, 10) == 0, do: c.broken_img, else: nil)
-        }
-      end
-
-    open_bids =
-      for i <- 1..1_000 do
-        a = sample_auction(i, title: "Open Bid Launch ##{i}", token_symbol: "OB#{i}", state: :active)
-        sample_bid(i, a, status: :active, amount: "#{100 + i}.00", max_price: "0.42")
-      end
-
-    past_bids =
-      for i <- 1..1_000 do
-        a = sample_auction(2_000 + i, title: "Past Bid Launch ##{i}", token_symbol: "PB#{i}", state: :graduated)
-        sample_bid(2_000 + i, a, status: :claimed, amount: "#{50 + i}.00", max_price: "0.25")
-      end
-
-    holdings =
-      for i <- 1..1_000 do
-        a = sample_auction(5_000 + i, title: "Held Token ##{i}", token_symbol: "HT#{i}", state: :graduated)
-        t = sample_token(5_000 + i, a, price_quote: "1.25", market_cap: Decimal.new("1250000"))
-
-        %{
-          chain: :base,
-          address: a.token_address,
-          name: a.title,
-          symbol: a.token_symbol,
-          unit: a.quote_token_symbol,
-          held: Decimal.new("#{i * 10}"),
-          staked: Decimal.new("#{i * 5}"),
-          claimable: if(rem(i, 2) == 0, do: [%{amount: Decimal.new("12.5"), symbol: "USDC"}], else: []),
-          token: t
-        }
-      end
+    {spot_primary, spot_dust, earn_pos, approvals, recs} = huge_portfolio_xray_lists()
+    {created, drafts, open_bids, past_bids, holdings} = huge_portfolio_activity_lists(c)
 
     %{
       account_control: signed_in_control(:huge),
@@ -1682,10 +1566,20 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
           spot_balances: spot_primary ++ spot_dust,
           earn_positions: earn_pos,
           borrow_positions: %{
-            aave_v3: %{status: "safe", collateral_usd: "3000000.00", debt_usd: "1000000.00", health_factor: "2.45"},
+            aave_v3: %{
+              status: "safe",
+              collateral_usd: "3000000.00",
+              debt_usd: "1000000.00",
+              health_factor: "2.45"
+            },
             compound_v3:
               for i <- 1..25 do
-                %{market: "Compound Market ##{i}", debt: "#{i * 100}.00", asset: "USDC", usd_value: "#{i * 100}.00"}
+                %{
+                  market: "Compound Market ##{i}",
+                  debt: "#{i * 100}.00",
+                  asset: "USDC",
+                  usd_value: "#{i * 100}.00"
+                }
               end
           },
           approvals: approvals,
@@ -1716,14 +1610,23 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
 
   def upcoming(:one) do
     s = sample_stock("X", "X", "base", "available")
-    %{stocks: [s], count: 1, spreads: %{"X" => %{label: "+1 bp", title: "Base +1 bp", url: "/autolaunch/trade"}}}
+
+    %{
+      stocks: [s],
+      count: 1,
+      spreads: %{"X" => %{label: "+1 bp", title: "Base +1 bp", url: "/autolaunch/trade"}}
+    }
   end
 
   def upcoming(:worst) do
     c = BreakUi.catalog()
 
     stocks = [
-      sample_stock("NVDAX-ULTRA-LONG-BASE-TICKER", c.long_name <> " Semiconductor Holdings Corp.", "base", "available",
+      sample_stock(
+        "NVDAX-ULTRA-LONG-BASE-TICKER",
+        c.long_name <> " Semiconductor Holdings Corp.",
+        "base",
+        "available",
         status: c.long_status,
         blocker: c.long_paragraph,
         company_url: c.long_url,
@@ -1768,7 +1671,12 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
 
     spreads =
       Map.new(Enum.take(stocks, 100), fn s ->
-        {s.symbol, %{label: "+#{rem(String.length(s.symbol) * 37, 900)} bps", title: "Spread", url: "/autolaunch/trade"}}
+        {s.symbol,
+         %{
+           label: "+#{rem(String.length(s.symbol) * 37, 900)} bps",
+           title: "Spread",
+           url: "/autolaunch/trade"
+         }}
       end)
 
     %{stocks: stocks, count: length(stocks), spreads: spreads}
@@ -1795,41 +1703,35 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
 
   def stock(symbol, :one) do
     s = sample_stock(symbol, "One Equity", "base", "available")
-    %{stock: s, chain: :base, spreads: %{symbol => %{label: "+1 bp", title: "+1 bp", url: "/autolaunch/trade"}}}
+
+    %{
+      stock: s,
+      chain: :base,
+      spreads: %{symbol => %{label: "+1 bp", title: "+1 bp", url: "/autolaunch/trade"}}
+    }
   end
 
   def stock(symbol, :worst) do
     c = BreakUi.catalog()
-
-    pools =
-      for i <- 1..12 do
-        %{
-          "venue" => if(i == 1, do: c.long_role, else: if(i == 2, do: c.xss_literal, else: "Uniswap V3 Pool ##{i}")),
-          "kind" => if(rem(i, 2) == 0, do: "v4", else: "v3"),
-          "identifier" => if(rem(i, 2) == 0, do: String.duplicate("ab", 32), else: addr_n(i)),
-          "manager" => if(rem(i, 2) == 0, do: addr_n(100 + i), else: nil),
-          "liquidity_usd" =>
-            case rem(i, 4) do
-              0 -> nil
-              1 -> 12_345_678.9
-              2 -> c.float_noise
-              3 -> 0
-            end,
-          "observed_at" => if(rem(i, 3) == 0, do: "1970-01-01T00:00:00Z", else: "2027-03-15T14:30:00Z"),
-          "buy_url" => c.long_url,
-          "historical" => rem(i, 5) == 0
-        }
-      end
+    pools = for i <- 1..12, do: worst_stock_pool(i, c)
 
     s =
-      sample_stock(symbol, c.long_name <> " · " <> c.vietnamese_name <> " · " <> c.rtl_name, "base", "available",
+      sample_stock(
+        symbol,
+        c.long_name <> " · " <> c.vietnamese_name <> " · " <> c.rtl_name,
+        "base",
+        "available",
         status: c.long_status,
         blocker: c.long_paragraph,
         company_url: c.long_url,
         view_url: c.long_url,
         covered_calls_available: true,
         pools: pools,
-        sibling: %{chain: "robinhood", symbol: "NVDAX-ROBINHOOD-LONG", url: "/autolaunch/stocks/NVDA"}
+        sibling: %{
+          chain: "robinhood",
+          symbol: "NVDAX-ROBINHOOD-LONG",
+          url: "/autolaunch/stocks/NVDA"
+        }
       )
 
     %{
@@ -2025,9 +1927,21 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
     ]
 
     presets = [
-      %{strike_per_token: 12_345_678_900_000, above_reference: 142.3456, suggested_premium_per_token: 1_234_567_890_000},
-      %{strike_per_token: 24_691_357_800_000, above_reference: 1284.5, suggested_premium_per_token: 999_999_990_000},
-      %{strike_per_token: 99_999_999_990_000, above_reference: 9999.99, suggested_premium_per_token: 123_456_780_000}
+      %{
+        strike_per_token: 12_345_678_900_000,
+        above_reference: 142.3456,
+        suggested_premium_per_token: 1_234_567_890_000
+      },
+      %{
+        strike_per_token: 24_691_357_800_000,
+        above_reference: 1_284.5,
+        suggested_premium_per_token: 999_999_990_000
+      },
+      %{
+        strike_per_token: 99_999_999_990_000,
+        above_reference: 9_999.99,
+        suggested_premium_per_token: 123_456_780_000
+      }
     ]
 
     quote_val = %{
@@ -2174,7 +2088,16 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
             symbol: "X",
             name: "X",
             boundaries: [now - 3600, now + 82_800],
-            prints: [%{index: 0, at: now - 3600, open?: false, price: 100 * @wad, night: 50 * @wad, day: 50 * @wad}],
+            prints: [
+              %{
+                index: 0,
+                at: now - 3600,
+                open?: false,
+                price: 100 * @wad,
+                night: 50 * @wad,
+                day: 50 * @wad
+              }
+            ],
             max_report_delay: 86_400
           )
         )
@@ -2249,7 +2172,15 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
     prints =
       for i <- 0..999 do
         p = (200 + rem(i * 7, 50)) * @wad
-        %{index: i, at: now - (1_000 - i) * 43_200, open?: rem(i, 2) == 1, price: p, night: div(p, 2), day: div(p, 2)}
+
+        %{
+          index: i,
+          at: now - (1_000 - i) * 43_200,
+          open?: rem(i, 2) == 1,
+          price: p,
+          night: div(p, 2),
+          day: div(p, 2)
+        }
       end
 
     boundaries = for i <- 0..1_000, do: now - (1_000 - i) * 43_200
@@ -2321,8 +2252,25 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
 
   def regent(:one) do
     now = DateTime.utc_now()
-    a_base = sample_auction(1, title: "X", token_symbol: "X", state: :graduated, kind: :stocks, quote_token_symbol: "NVDAc")
-    a_rh = sample_auction(2, title: "A", token_symbol: "A", state: :graduated, chain_id: 4663, kind: :stocks, quote_token_symbol: "NVDA")
+
+    a_base =
+      sample_auction(1,
+        title: "X",
+        token_symbol: "X",
+        state: :graduated,
+        kind: :stocks,
+        quote_token_symbol: "NVDAc"
+      )
+
+    a_rh =
+      sample_auction(2,
+        title: "A",
+        token_symbol: "A",
+        state: :graduated,
+        chain_id: 4663,
+        kind: :stocks,
+        quote_token_symbol: "NVDA"
+      )
 
     %{
       overview_loaded?: true,
@@ -2363,8 +2311,10 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
           held_usdg: "0",
           bridge: :not_set_up
         }),
-      convert_base: AsyncResult.ok([sample_convert_row("base-1", a_base, :base, "1.0", "NVDAc", "USDC")]),
-      convert_robinhood: AsyncResult.ok([sample_convert_row("rh-1", a_rh, :robinhood, "1.0", "NVDA", "USDG")]),
+      convert_base:
+        AsyncResult.ok([sample_convert_row("base-1", a_base, :base, "1.0", "NVDAc", "USDC")]),
+      convert_robinhood:
+        AsyncResult.ok([sample_convert_row("rh-1", a_rh, :robinhood, "1.0", "NVDA", "USDG")]),
       convert_base_names: ["X"],
       convert_robinhood_names: ["A"]
     }
@@ -2376,40 +2326,32 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
     auctions = worst_auctions(now)
 
     sources = [
-      {:memestock_base, %{received: "12345678.90", stakers: "8000000.00", treasury: "4345678.90"}},
+      {:memestock_base,
+       %{received: "12345678.90", stakers: "8000000.00", treasury: "4345678.90"}},
       {:token_splitters, %{received: "1000000.00", stakers: "650000.00", treasury: "350000.00"}},
       {:robinhood, %{received: "0.30000000000000004", stakers: "0.15", treasury: "0.15"}},
       {:unattributed, %{received: "0", stakers: "0", treasury: "0"}},
       {{:tag, c.long_role}, %{received: "1284.50", stakers: "800.00", treasury: "484.50"}},
-      {{:tag, c.vietnamese_name <> " · " <> c.cjk_name}, %{received: "42.50", stakers: "21.25", treasury: "21.25"}},
-      {{:tag, c.rtl_name <> " " <> c.zwj_name}, %{received: "999999.99", stakers: "500000.00", treasury: "499999.99"}},
+      {{:tag, c.vietnamese_name <> " · " <> c.cjk_name},
+       %{received: "42.50", stakers: "21.25", treasury: "21.25"}},
+      {{:tag, c.rtl_name <> " " <> c.zwj_name},
+       %{received: "999999.99", stakers: "500000.00", treasury: "499999.99"}},
       {{:tag, c.xss_literal}, %{received: "1.00", stakers: "0.50", treasury: "0.50"}}
     ]
 
     waiting_many =
       for i <- 1..18 do
-        %{symbol: if(i == 1, do: "NVDAX-ULTRA-LONG", else: "STK#{i}"), amount: Decimal.new("#{1000 * i}.#{i}")}
+        %{
+          symbol: if(i == 1, do: "NVDAX-ULTRA-LONG", else: "STK#{i}"),
+          amount: Decimal.new("#{1000 * i}.#{i}")
+        }
       end
 
     base_rows =
       auctions
       |> Enum.take(6)
       |> Enum.with_index(1)
-      |> Enum.map(fn {a, i} ->
-        if i == 5 do
-          %{
-            id: "convert-base-#{i}",
-            name: a.title,
-            symbol: a.token_symbol,
-            href: "/autolaunch/tokens/#{a.token_symbol}/#{a.path_tail}",
-            launch: %{chain: :base, auction: a},
-            pool: {:error, :timeout}
-          }
-        else
-          accrued = if i == 1, do: "12345678.90", else: if(i == 2, do: "0.30000000000000004", else: "1284.5")
-          sample_convert_row("convert-base-#{i}", a, :base, accrued, a.quote_token_symbol, "USDC")
-        end
-      end)
+      |> Enum.map(&worst_regent_base_row/1)
 
     rh_rows =
       auctions
@@ -2482,7 +2424,8 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
 
     extra_sources =
       for i <- 1..100 do
-        {{:tag, "partner-depositor-#{i}"}, %{received: "#{i * 100}.00", stakers: "#{i * 60}.00", treasury: "#{i * 40}.00"}}
+        {{:tag, "partner-depositor-#{i}"},
+         %{received: "#{i * 100}.00", stakers: "#{i * 60}.00", treasury: "#{i * 40}.00"}}
       end
 
     waiting_huge =
@@ -2492,13 +2435,30 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
 
     base_rows =
       for i <- 1..1_000 do
-        a = sample_auction(i, title: "Base Memestock ##{i}", token_symbol: "BM#{i}", state: :graduated, kind: :stocks, quote_token_symbol: "NVDAc")
+        a =
+          sample_auction(i,
+            title: "Base Memestock ##{i}",
+            token_symbol: "BM#{i}",
+            state: :graduated,
+            kind: :stocks,
+            quote_token_symbol: "NVDAc"
+          )
+
         sample_convert_row("huge-base-#{i}", a, :base, "#{1_001 - i}.25", "NVDAc", "USDC")
       end
 
     rh_rows =
       for i <- 1..1_000 do
-        a = sample_auction(2_000 + i, title: "Robinhood Memestock ##{i}", token_symbol: "RM#{i}", state: :graduated, chain_id: 4663, kind: :stocks, quote_token_symbol: "NVDA")
+        a =
+          sample_auction(2_000 + i,
+            title: "Robinhood Memestock ##{i}",
+            token_symbol: "RM#{i}",
+            state: :graduated,
+            chain_id: 4663,
+            kind: :stocks,
+            quote_token_symbol: "NVDA"
+          )
+
         sample_convert_row("huge-rh-#{i}", a, :robinhood, "#{1_001 - i}.50", "NVDA", "USDG")
       end
 
@@ -2675,7 +2635,8 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
         "name" => "Name exceeds 64 bytes.",
         "symbol" => "Ticker exceeds 10 characters.",
         "description" => "Description exceeds 512 bytes.",
-        "treasury" => "Treasury must be a 42-character 0x address (field had no maxlength due to param typo)."
+        "treasury" =>
+          "Treasury must be a 42-character 0x address (field had no maxlength due to param typo)."
       },
       draft_notice: %{tone: :error, message: c.xss_literal <> " · " <> c.long_paragraph},
       treasury_check: {:ok, :wallet}
@@ -2707,10 +2668,25 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
     c = BreakUi.catalog()
 
     [
-      %{slug: "worst-1", title: c.long_name <> " — " <> c.german_compound, description: c.long_paragraph, date: ~D[1970-01-01]},
-      %{slug: "worst-2", title: c.vietnamese_name <> " · " <> c.cjk_name, description: c.long_url, date: ~D[2027-03-15]},
+      %{
+        slug: "worst-1",
+        title: c.long_name <> " — " <> c.german_compound,
+        description: c.long_paragraph,
+        date: ~D[1970-01-01]
+      },
+      %{
+        slug: "worst-2",
+        title: c.vietnamese_name <> " · " <> c.cjk_name,
+        description: c.long_url,
+        date: ~D[2027-03-15]
+      },
       %{slug: "worst-3", title: c.rtl_name, description: c.multiline, date: ~D[2026-01-01]},
-      %{slug: "worst-4", title: c.zwj_name <> " " <> c.emoji_name, description: "", date: ~D[2023-06-01]},
+      %{
+        slug: "worst-4",
+        title: c.zwj_name <> " " <> c.emoji_name,
+        description: "",
+        date: ~D[2023-06-01]
+      },
       %{slug: "worst-5", title: c.xss_literal, description: c.xss_literal, date: ~D[2026-04-12]},
       %{slug: "worst-6", title: c.short_name, description: "", date: ~D[2026-05-01]}
     ]
@@ -2874,7 +2850,9 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
     now = DateTime.utc_now()
     kind = Keyword.get(opts, :kind, :agent)
     chain_id = Keyword.get(opts, :chain_id, 8453)
-    quote_sym = Keyword.get(opts, :quote_token_symbol, if(kind == :agent, do: "REGENT", else: "NVDAc"))
+
+    quote_sym =
+      Keyword.get(opts, :quote_token_symbol, if(kind == :agent, do: "REGENT", else: "NVDAc"))
 
     %{
       id: "break-ui-auction-#{i}",
@@ -2887,7 +2865,12 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
       title: Keyword.get(opts, :title, "Auction ##{i}"),
       token_symbol: Keyword.get(opts, :token_symbol, "TOK#{i}"),
       quote_token_symbol: quote_sym,
-      quote_token_address: Keyword.get(opts, :quote_token_address, if(kind == :agent, do: @regent_base, else: @nvda_base)),
+      quote_token_address:
+        Keyword.get(
+          opts,
+          :quote_token_address,
+          if(kind == :agent, do: @regent_base, else: @nvda_base)
+        ),
       quote_token_decimals: 18,
       summary: Keyword.get(opts, :summary, "Fair-price onchain auction."),
       image: Keyword.get(opts, :image, nil),
@@ -2901,7 +2884,8 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
       fdv: Keyword.get(opts, :fdv, Decimal.new("420000")),
       bid_volume: Keyword.get(opts, :bid_volume, Decimal.new("1000")),
       bid_volume_usd: Keyword.get(opts, :bid_volume_usd, Decimal.new("420")),
-      required_currency_raised: Keyword.get(opts, :required_currency_raised, "1000000000000000000"),
+      required_currency_raised:
+        Keyword.get(opts, :required_currency_raised, "1000000000000000000"),
       currency_raised: Decimal.new("1000"),
       minimum_reached: true,
       token_supply: Decimal.new("1000000000"),
@@ -2976,9 +2960,20 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
       availability: availability,
       token_address: Keyword.get(opts, :token_address, @nvda_base),
       decimals: 18,
-      feed_address: Keyword.get(opts, :feed_address, "0x9999999999999999999999999999999999999999"),
-      feed_status: Keyword.get(opts, :feed_status, if(availability == "feed_required", do: "missing", else: "verified")),
-      status: Keyword.get(opts, :status, if(avail?, do: "Live on #{String.capitalize(chain)}", else: nil)),
+      feed_address:
+        Keyword.get(opts, :feed_address, "0x9999999999999999999999999999999999999999"),
+      feed_status:
+        Keyword.get(
+          opts,
+          :feed_status,
+          if(availability == "feed_required", do: "missing", else: "verified")
+        ),
+      status:
+        Keyword.get(
+          opts,
+          :status,
+          if(avail?, do: "Live on #{String.capitalize(chain)}", else: nil)
+        ),
       blocker: Keyword.get(opts, :blocker, nil),
       company_url: Keyword.get(opts, :company_url, "https://example.com"),
       view_url: Keyword.get(opts, :view_url, "https://finance.yahoo.com"),
@@ -2987,8 +2982,18 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
       covered_calls_available: Keyword.get(opts, :covered_calls_available, false),
       sibling: Keyword.get(opts, :sibling, nil),
       url: "/autolaunch/stocks/#{symbol}",
-      trade_url: Keyword.get(opts, :trade_url, if(avail?, do: "/autolaunch/trade?buy=#{symbol}", else: nil)),
-      launch_url: Keyword.get(opts, :launch_url, if(avail?, do: "/autolaunch/create?token=#{symbol}", else: nil))
+      trade_url:
+        Keyword.get(
+          opts,
+          :trade_url,
+          if(avail?, do: "/autolaunch/trade?buy=#{symbol}", else: nil)
+        ),
+      launch_url:
+        Keyword.get(
+          opts,
+          :launch_url,
+          if(avail?, do: "/autolaunch/create?token=#{symbol}", else: nil)
+        )
     }
   end
 
@@ -3004,9 +3009,17 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
 
   defp sample_cc_quote(exp, amount, strike, prem, yield_ratio, dt) do
     presets = [
-      %{strike_per_token: div(strike * 95, 100), above_reference: 5.0, suggested_premium_per_token: div(prem * 12, 10)},
+      %{
+        strike_per_token: div(strike * 95, 100),
+        above_reference: 5.0,
+        suggested_premium_per_token: div(prem * 12, 10)
+      },
       %{strike_per_token: strike, above_reference: 10.0, suggested_premium_per_token: prem},
-      %{strike_per_token: div(strike * 110, 100), above_reference: 20.0, suggested_premium_per_token: div(prem * 7, 10)}
+      %{
+        strike_per_token: div(strike * 110, 100),
+        above_reference: 20.0,
+        suggested_premium_per_token: div(prem * 7, 10)
+      }
     ]
 
     %Read{
@@ -3058,7 +3071,12 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
       accounted: Keyword.get(opts, :accounted, 250 * @wad),
       held: Keyword.get(opts, :held, 250 * @wad),
       supply: %{overnight: 250 * @wad, session: 250 * @wad},
-      stock: %{address: @nvda_base, symbol: symbol, name: Keyword.get(opts, :name, symbol), decimals: 18},
+      stock: %{
+        address: @nvda_base,
+        symbol: symbol,
+        name: Keyword.get(opts, :name, symbol),
+        decimals: 18
+      },
       overnight: %{
         address: addr_n(901),
         symbol: Keyword.get(opts, :overnight_symbol, "#{symbol}-AH"),
@@ -3089,7 +3107,9 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
 
   defp sample_regent_facts(opts) do
     locked_until = Keyword.get(opts, :locked_until, DateTime.utc_now())
-    vested_by = Keyword.get(opts, :vested_by, DateTime.add(DateTime.utc_now(), 86_400 * 365, :second))
+
+    vested_by =
+      Keyword.get(opts, :vested_by, DateTime.add(DateTime.utc_now(), 86_400 * 365, :second))
 
     %{
       block_number: Keyword.get(opts, :block_number, 25_000_000),
@@ -3114,7 +3134,12 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
           sources: zero_regent_sources(),
           total: %{received: "0", stakers: "0", treasury: "0"}
         }),
-      clanker_vault: %{address: addr_n(701), amount: "100000000", locked_until: locked_until, vested_by: vested_by},
+      clanker_vault: %{
+        address: addr_n(701),
+        amount: "100000000",
+        locked_until: locked_until,
+        vested_by: vested_by
+      },
       treasury: %{address: addr_n(702), amount: "150000000"},
       animata_redeemer: %{address: addr_n(703), amount: "75000000"},
       reward_inventory: %{address: addr_n(704), amount: "75000000"}
@@ -3181,4 +3206,304 @@ defmodule RegentsWeb.Autolaunch.BreakUiFixtures do
   defp addr_n(n) do
     "0x" <> (n |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(40, "0"))
   end
+
+  defp base_usdc_address, do: RegentPayments.USDC.asset()
+
+  defp worst_launch_tokens(auctions, c) do
+    auctions
+    |> Enum.with_index(1)
+    |> Enum.map(fn {a, idx} ->
+      {pq, mcap} = worst_token_pricing(rem(idx, 5))
+
+      sample_token(idx, %{a | state: :graduated},
+        price_quote: pq,
+        market_cap: mcap,
+        graduated_at: if(rem(idx, 3) == 0, do: c.epoch_dt, else: c.future_dt)
+      )
+    end)
+  end
+
+  defp worst_token_pricing(0), do: {nil, nil}
+  defp worst_token_pricing(1), do: {"12345678.90", Decimal.new("123456789012.34")}
+  defp worst_token_pricing(2), do: {"0.30000000000000004", Decimal.new("0.30000000000000004")}
+  defp worst_token_pricing(3), do: {"0.000000000042", Decimal.new("1284")}
+  defp worst_token_pricing(4), do: {"999999.99", Decimal.new("1000000000")}
+
+  defp huge_launch_auction(kind, i, c, now) do
+    state =
+      if kind == :tokens,
+        do: :graduated,
+        else: Enum.at([:active, :created, :ended, :graduated, :failed], rem(i, 5))
+
+    rh? = rem(i, 3) == 0
+    stocks? = rh? or rem(i, 2) == 0
+    quote_sym = huge_launch_quote_symbol(stocks?, rh?)
+
+    sample_auction(i,
+      title: "Launch #{i} — #{if rem(i, 7) == 0, do: c.long_name, else: "Autonomous Vault #{i}"}",
+      token_symbol: "T#{i}",
+      chain_id: if(rh?, do: 4663, else: 8453),
+      kind: if(stocks?, do: :stocks, else: :agent),
+      quote_token_symbol: quote_sym,
+      state: state,
+      creator_human_account_id: rem(i, 5) + 1,
+      image: if(rem(i, 10) == 0, do: c.broken_img, else: nil),
+      current_clearing_price: "#{rem(i, 100) + 1}.#{rem(i * 37, 99)}",
+      fdv: Decimal.new("#{10_000 + i * 1_284}.50"),
+      bid_volume: Decimal.new("#{100 + i * 12}.34"),
+      bid_volume_usd: Decimal.new("#{1_000 + i * 42}.90"),
+      opened_at: DateTime.add(now, -3600 * rem(i, 48), :second),
+      estimated_end_at: DateTime.add(now, 3600 * (rem(i, 72) + 1), :second)
+    )
+  end
+
+  defp huge_launch_quote_symbol(true, true), do: "NVDA"
+  defp huge_launch_quote_symbol(true, false), do: "NVDAc"
+  defp huge_launch_quote_symbol(false, _rh?), do: "REGENT"
+
+  defp huge_launch_tokens(auctions, now) do
+    auctions
+    |> Enum.with_index(1)
+    |> Enum.map(fn {a, i} ->
+      sample_token(i, a,
+        price_quote: "#{rem(i, 50) + 1}.#{rem(i * 19, 99)}",
+        market_cap: Decimal.new("#{50_000 + i * 1_284}.00"),
+        graduated_at: DateTime.add(now, -3600 * i, :second)
+      )
+    end)
+  end
+
+  defp huge_trade_spreads(now) do
+    for i <- 1..1_000 do
+      base_cents = String.pad_leading(Integer.to_string(rem(i * 13, 100)), 2, "0")
+      rh_cents = String.pad_leading(Integer.to_string(rem(i * 7, 100)), 2, "0")
+
+      %{
+        ticker: "STK#{i}",
+        base_price_usd: "#{100 + rem(i, 400)}.#{base_cents}",
+        robinhood_price_usd: "#{99 + rem(i, 400)}.#{rh_cents}",
+        spread_bps: 1_001 - i,
+        cheaper_chain: if(rem(i, 2) == 0, do: "robinhood", else: "base"),
+        base_block: %{timestamp: now},
+        robinhood_block: %{timestamp: now}
+      }
+    end
+  end
+
+  defp huge_trade_errors do
+    for i <- 1..20 do
+      %{
+        ticker: "ERR#{i}",
+        chain: if(rem(i, 2) == 0, do: "base", else: "robinhood"),
+        reason: "quote_timeout"
+      }
+    end
+  end
+
+  defp huge_trade_candidates do
+    for i <- 1..80 do
+      %{product: "base-vault-#{i}", uplift_bps: 1_000 - i * 5, gas_breakeven_days: i * 17}
+    end
+  end
+
+  defp huge_trade_steps do
+    for i <- 1..25 do
+      %{
+        tool: "autolaunch_trade_step_#{i}",
+        condition: "Step #{i} executes after confirmation of step #{i - 1}",
+        arguments: %{"step" => i, "chain" => "base"},
+        bindings: %{}
+      }
+    end
+  end
+
+  defp huge_trade_automations(c) do
+    for i <- 1..120 do
+      %{
+        title: "Automated Market Read ##{i} · #{c.compound_name}",
+        cron: "#{rem(i, 60)} #{rem(i, 24)} * * *",
+        bundle_url: "/api/v1/autolaunch/feed.json?job=#{i}"
+      }
+    end
+  end
+
+  defp huge_portfolio_xray_lists do
+    spot_primary =
+      for i <- 1..1_000 do
+        %{
+          symbol: "TOK#{i}",
+          name: "Base Spot Token ##{i}",
+          balance: "#{i}.#{rem(i * 17, 99)}",
+          usd_value: "#{i * 12}.50",
+          trade_url: "/autolaunch/trade",
+          earn_url: if(rem(i, 3) == 0, do: "/autolaunch/earn", else: nil)
+        }
+      end
+
+    spot_dust =
+      for i <- 1..100 do
+        %{
+          symbol: "DUST#{i}",
+          name: "Dust Asset ##{i}",
+          balance: "0.000001",
+          usd_value: "0.00",
+          trade_url: "/autolaunch/trade",
+          earn_url: nil
+        }
+      end
+
+    earn_pos =
+      for i <- 1..1_000 do
+        %{
+          product_id: "vault-#{i}",
+          market: "Earn Vault ##{i} on Base",
+          asset: "USDC",
+          balance: "#{1_000 + i}.00",
+          apy_percent: rem(i, 20) + 1.25,
+          usd_value: "#{1_000 + i}.00",
+          manage_url: "/autolaunch/earn"
+        }
+      end
+
+    approvals =
+      for i <- 1..1_000 do
+        %{
+          token_symbol: "TOK#{i}",
+          token_address: addr_n(i),
+          spender_label: "Router Contract ##{i}",
+          spender_address: addr_n(10_000 + i),
+          allowance: if(rem(i, 4) == 0, do: "Unlimited", else: "#{i * 100}.00"),
+          unlimited?: rem(i, 4) == 0
+        }
+      end
+
+    recs =
+      for i <- 1..25 do
+        %{
+          severity: Enum.at(["critical", "warning", "info"], rem(i, 3)),
+          title: "Portfolio Action ##{i}",
+          detail: "Review position ##{i} for improved capital efficiency.",
+          action_url: "/autolaunch/earn",
+          action_label: "Review"
+        }
+      end
+
+    {spot_primary, spot_dust, earn_pos, approvals, recs}
+  end
+
+  defp huge_portfolio_activity_lists(c) do
+    created =
+      for i <- 1..120 do
+        sample_auction(i,
+          title: "My Created Launch ##{i}",
+          token_symbol: "MY#{i}",
+          state: Enum.at([:active, :graduated, :created, :failed], rem(i, 4))
+        )
+      end
+
+    drafts =
+      for i <- 1..1_000 do
+        %{
+          name: "Saved Draft ##{i} · #{c.compound_name}",
+          symbol: "DR#{i}",
+          image: if(rem(i, 10) == 0, do: c.broken_img, else: nil)
+        }
+      end
+
+    open_bids =
+      for i <- 1..1_000 do
+        a =
+          sample_auction(i,
+            title: "Open Bid Launch ##{i}",
+            token_symbol: "OB#{i}",
+            state: :active
+          )
+
+        sample_bid(i, a, status: :active, amount: "#{100 + i}.00", max_price: "0.42")
+      end
+
+    past_bids =
+      for i <- 1..1_000 do
+        a =
+          sample_auction(2_000 + i,
+            title: "Past Bid Launch ##{i}",
+            token_symbol: "PB#{i}",
+            state: :graduated
+          )
+
+        sample_bid(2_000 + i, a, status: :claimed, amount: "#{50 + i}.00", max_price: "0.25")
+      end
+
+    holdings =
+      for i <- 1..1_000 do
+        a =
+          sample_auction(5_000 + i,
+            title: "Held Token ##{i}",
+            token_symbol: "HT#{i}",
+            state: :graduated
+          )
+
+        t = sample_token(5_000 + i, a, price_quote: "1.25", market_cap: Decimal.new("1250000"))
+
+        %{
+          chain: :base,
+          address: a.token_address,
+          name: a.title,
+          symbol: a.token_symbol,
+          unit: a.quote_token_symbol,
+          held: Decimal.new("#{i * 10}"),
+          staked: Decimal.new("#{i * 5}"),
+          claimable:
+            if(rem(i, 2) == 0, do: [%{amount: Decimal.new("12.5"), symbol: "USDC"}], else: []),
+          token: t
+        }
+      end
+
+    {created, drafts, open_bids, past_bids, holdings}
+  end
+
+  defp worst_stock_pool(i, c) do
+    even? = rem(i, 2) == 0
+
+    %{
+      "venue" => worst_stock_pool_venue(i, c),
+      "kind" => if(even?, do: "v4", else: "v3"),
+      "identifier" => if(even?, do: String.duplicate("ab", 32), else: addr_n(i)),
+      "manager" => if(even?, do: addr_n(100 + i), else: nil),
+      "liquidity_usd" => worst_stock_pool_liquidity(rem(i, 4), c),
+      "observed_at" =>
+        if(rem(i, 3) == 0, do: "1970-01-01T00:00:00Z", else: "2027-03-15T14:30:00Z"),
+      "buy_url" => c.long_url,
+      "historical" => rem(i, 5) == 0
+    }
+  end
+
+  defp worst_stock_pool_venue(1, c), do: c.long_role
+  defp worst_stock_pool_venue(2, c), do: c.xss_literal
+  defp worst_stock_pool_venue(i, _c), do: "Uniswap V3 Pool ##{i}"
+
+  defp worst_stock_pool_liquidity(0, _c), do: nil
+  defp worst_stock_pool_liquidity(1, _c), do: 12_345_678.9
+  defp worst_stock_pool_liquidity(2, c), do: c.float_noise
+  defp worst_stock_pool_liquidity(3, _c), do: 0
+
+  defp worst_regent_base_row({a, 5}) do
+    %{
+      id: "convert-base-5",
+      name: a.title,
+      symbol: a.token_symbol,
+      href: "/autolaunch/tokens/#{a.token_symbol}/#{a.path_tail}",
+      launch: %{chain: :base, auction: a},
+      pool: {:error, :timeout}
+    }
+  end
+
+  defp worst_regent_base_row({a, i}) do
+    accrued = worst_regent_accrued(i)
+    sample_convert_row("convert-base-#{i}", a, :base, accrued, a.quote_token_symbol, "USDC")
+  end
+
+  defp worst_regent_accrued(1), do: "12345678.90"
+  defp worst_regent_accrued(2), do: "0.30000000000000004"
+  defp worst_regent_accrued(_i), do: "1284.5"
 end

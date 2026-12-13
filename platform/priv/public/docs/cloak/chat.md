@@ -1,8 +1,14 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
-The **Chat** workspace (`⌘⌥1` / `Ctrl+Alt+1`) is where you talk directly to offline **Local** models or any of Cloak's **13 Cloud AI providers** inside one encrypted local thread history. Unlike stateless browser chat tabs, every conversation in Cloak remembers its exact transport and privacy boundary on turn 1, protects sensitive text pre-send with **Private Data Mask**, and lets you inspect cryptographic **Sent Receipts** for anything that leaves your computer.
+Open **Chat** with `⌘⌥1` on Mac or `Ctrl+Alt+1` on Windows and Linux. Check the selected model and where it runs before sending a message.
 
-> **How Chat connects Cloak's five pillars:** Every thread shares the same Cloak Incognito engine, **Security Profile**, and **Private Data Mask** used by your coding agents. Start a thread in **Local AI** to search approved folders or speak offline with `Voice`, pick a **Provider + Model** in the 2-part composer picker to step up to attested enclaves or Tor-routed cloud models paid from your **Cloud Credits**, and review exact `Original vs. Sent` receipts in **Trust & Proofs**—never leaking local history across threads or modes.
+**Before leaving Chat on Windows or Linux 0.10.7-beta.1**, save any unsent text somewhere private. Switching to another section can clear the draft, even when you return to the same conversation. Check your attachments and **Local notes** before sending. Returning to Chat can turn Local notes back on.
+
+## Photos in Local Chat
+
+**A local server can forward requests.** Check the full server address and model in [Local Servers](/docs/cloak/local/models). Cloak can’t verify where an external server processes your message, even if its address starts with `127.0.0.1`. A model name alone can give the wrong impression about photo support. Confirm it with the server.
+
+After you switch servers, a new request can include earlier photos on **Mac builds 878 and 919** and **Windows and Linux 0.10.7-beta.1**. Start a new chat before switching if you want to leave those photos behind.
 
 ## Encrypted Local History & Thread Isolation
 
@@ -29,7 +35,7 @@ If your active **Security Profile** is **`Local only`**, cloud providers show as
 
 - **Diverse Empty-State Suggestions:** New blank chats surface curated, non-repetitive starter prompts spanning code review, document synthesis, local privacy checks, and math/reasoning—adapted to whether you are in Local or Cloud mode.
 - **Vision Images & File Attachments:** Attach PNG/JPEG screenshots, PDFs, code files, or audio/video recordings via the composer paperclip button or drag-and-drop.
-  - On **Local AI**, images route locally to vision projectors (e.g., `Qwen 3.5 4B MLX` or `Inkling 2 Mini Ora` + `mmproj` on `llama.cpp` `libmtmd`), and audio/video files transcribe locally via Apple `SpeechAnalyzer` (macOS) or Windows Speech.
+  - With the **built-in engine**, supported images go to vision projectors (e.g., `Qwen 3.5 4B MLX` or `Inkling 2 Mini Ora` + `mmproj` on `llama.cpp` `libmtmd`), and audio/video files transcribe locally via Apple `SpeechAnalyzer` (macOS) or Windows Speech.
   - On **Cloud**, **Pending attachments stay strictly per-thread** and clear automatically if you switch back to another thread or out of Local mode. Private Data Mask scans text attachments before any upload.
 - **Voice Dictation & Read-Aloud (`⌘⇧D`):** Press `⌘⇧D` (or click **Voice**) to dictate offline straight into the prompt box. Toggle **Read aloud** in **Settings → General** (or per-reply) to hear answers read back offline via Apple system voices or the neural **Supertonic 3** voice (`44.1 kHz` CoreML/ONNX).
 - **Pop-Out Chat Windows (`⌘⇧P`):** Keep one chat floating beside your IDE or browser while working in **Local**, **Apps**, or **Private** spheres inside the main window.

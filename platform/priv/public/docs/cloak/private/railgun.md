@@ -1,4 +1,4 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
 **[RAILGUN](https://docs.railgun.org)** is a smart-contract zero-knowledge privacy system on Ethereum and EVM chains that lets users hold and transact ERC-20 tokens inside private **`0zk` balances** without revealing sender addresses, recipients, token types, or amounts on public block explorers. Inside Cloak **0.10.6**, RAILGUN sits beside Privacy Pools v2 and `ERC-5564` Stealth inside the **Private** workspace—with honest clear labeling of what is active today vs quote-preview gated.
 

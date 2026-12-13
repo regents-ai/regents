@@ -74,8 +74,14 @@ defmodule RegentsWeb.SearchLiveTest do
 
     test "Docs.search_matches does not duplicate page root and Overview subsection for the same doc" do
       {:ok, hits} = Docs.search_matches("cloak")
-      base_paths = Enum.map(hits, fn hit -> hit.path |> String.split("#") |> hd() end)
-      assert length(base_paths) == length(Enum.uniq(base_paths))
+      paths = Enum.map(hits, & &1.path)
+      assert "/docs/cloak" in paths
+      assert paths == Enum.uniq(paths)
+
+      for path <- paths do
+        [page | _] = String.split(path, "#", parts: 2)
+        assert path == page or page not in paths, "found both #{page} and #{path}"
+      end
     end
   end
 end

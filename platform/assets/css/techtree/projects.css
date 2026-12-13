@@ -173,6 +173,19 @@
   word-break: break-word;
 }
 
+@media (max-width: 48rem) {
+  #project-uplift-process .up-workbench { padding-inline: var(--space-1); }
+  #project-uplift-process .up-tabs { overflow-x: auto; }
+  #project-uplift-process .up-tab {
+    flex: 1 0 auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-0);
+    padding-inline: var(--space-0);
+    font-size: .6875rem;
+  }
+}
+
 .skill-orders-bar {
   display: flex;
   flex-wrap: wrap;
@@ -299,6 +312,8 @@
 .skill-dot { inline-size: .5rem; block-size: .5rem; border-radius: var(--radius-full); background: var(--hairline); }
 .skill-dot.is-solved { background: color-mix(in oklch, var(--color-fg) 52%, transparent); }
 .skill-dot.is-solved.skill-dot--after { background: var(--color-chart-line); }
+/* Keep “0 of 10” in reading order when the table runs right to left. */
+.skill-dots + span { direction: ltr; unicode-bidi: isolate; }
 .skill-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); max-inline-size: 100%; }
 .skill-tag { display: inline-block; max-inline-size: 100%; padding: .125rem .5rem; border: 1px solid var(--hairline); border-radius: var(--radius-sm); font-size: .75rem; color: var(--color-fg-muted); overflow-wrap: anywhere; white-space: normal; }
 .skill-tags__more { display: inline-block; max-inline-size: 100%; }
@@ -306,6 +321,14 @@
 .skill-tags__more > summary::-webkit-details-marker { display: none; }
 .skill-tags__more[open] > summary { margin-block-end: var(--space-1); }
 .skill-tags__more-list { display: flex; flex-wrap: wrap; gap: var(--space-1); max-inline-size: 100%; }
+
+/* Let the table scroll before names and signals shrink to a single letter. */
+@media (max-width: 60rem) {
+  .skill-case-trigger { min-inline-size: clamp(5.5rem, 28vw, 10rem); }
+  .skill-tags { min-inline-size: 7.5rem; }
+  .skill-dots { display: grid; grid-template-columns: repeat(5, max-content); margin: 0 0 .25rem; }
+}
+
 .project-table .skill-case-drawer-row td { padding: 0; white-space: normal; }
 .skill-case-drawer { padding: var(--space-2) var(--space-3); background: var(--color-surface-sunken); border-block-start: 1px solid var(--hairline); }
 .skill-case-pre { margin: 0; max-inline-size: 100%; overflow-x: auto; padding: var(--space-2); border-radius: var(--radius-sm); background: var(--color-surface); border: 1px solid var(--hairline); white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8125rem; }

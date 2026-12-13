@@ -139,19 +139,19 @@ defmodule RegentsWeb.CloakDocsV010Test do
 
         assert md_conn.status == 200, "expected Markdown 200 for #{path}.md"
         assert get_resp_header(md_conn, "content-type") |> hd() =~ "text/markdown"
-        assert md_conn.resp_body =~ "Updated for the latest release 0.10.6"
+        assert md_conn.resp_body =~ "**Updated for Mac 0.10.10 Stable**"
       end
     end
   end
 
   describe "Interactive <details> dropdown rendering, sanitization, and search/TOC exclusion" do
-    test "renders release 0.10.6 stamp and intact <details class=\"docs-agent-details\"> dropdown on every Cloak page" do
+    test "renders the release stamp and intact <details class=\"docs-agent-details\"> dropdown on every Cloak page" do
       for path <- @all_cloak_paths do
         read = DocsLive.read(path)
         html = Phoenix.HTML.safe_to_string(read.html)
 
-        assert html =~ "Updated for the latest release 0.10.6",
-               "missing rendered 0.10.6 release stamp on #{path}"
+        assert html =~ "<strong>Updated for Mac 0.10.10 Stable</strong>",
+               "missing rendered 0.10.10 release stamp on #{path}"
 
         frag = Floki.parse_fragment!(html)
         assert [detail] = Floki.find(frag, "details.docs-agent-details")

@@ -332,7 +332,11 @@ defmodule RegentsWeb.Cloak.CloakLive do
               <span class="cloak-gallery__card-group">{item.group_label}</span>
               <span class="cloak-gallery__card-ext" aria-hidden="true">
                 <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6">
-                  <path d="M3.25 8.75 8.75 3.25M4.25 3.25h4.5v4.5" stroke-linecap="round" stroke-linejoin="round" />
+                  <path
+                    d="M3.25 8.75 8.75 3.25M4.25 3.25h4.5v4.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
                 </svg>
               </span>
             </div>
@@ -835,7 +839,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         </div>
 
         <div class="cloak-closing__pill-row">
-          <span class="cloak-closing__or">or via Homebrew</span>
+          <span class="cloak-closing__or">or install 0.10.8 via Homebrew</span>
           <span class="cloak-cmd-pill">
             <code id="cloak-closing-brew-code"><span class="cloak-tok-cmd">brew</span>{" install --cask regents-ai/tap/regents-cloak"}</code>
             <button
@@ -884,8 +888,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
           controls
           playsinline
           preload="none"
-        >
-        </video>
+        ></video>
       </dialog>
       <script :type={Phoenix.LiveView.ColocatedHook} name=".IntroFilm">
         // Watch opens the film's dialog and plays it. Escape, Close or a press
@@ -966,7 +969,11 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <nav class="bar__nav" aria-label="Cloak navigation">
             <ul class="bar__list">
               <li>
-                <a class="bar__link" href="/cloak" aria-current={if(@active == "overview", do: "page")}>
+                <a
+                  class="bar__link"
+                  href="/cloak"
+                  aria-current={if(@active == "overview", do: "page")}
+                >
                   Overview
                 </a>
               </li>
@@ -1092,7 +1099,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
   def download_hub(assigns) do
     checksums = assigns.checksums || Cloak.release_checksums()
     releases = Cloak.platform_releases(checksums)
-    selected_os = if Map.has_key?(releases, assigns.visitor_os), do: assigns.visitor_os, else: "mac"
+
+    selected_os =
+      if Map.has_key?(releases, assigns.visitor_os), do: assigns.visitor_os, else: "mac"
+
     active_release = Map.fetch!(releases, selected_os)
     mac_release = Map.fetch!(releases, "mac")
     windows_beta = Cloak.windows_beta_release()
@@ -1150,7 +1160,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
               </svg>
             </span>
             <span>Regents Cloak</span>
-            <span class="cloak-hub__pill cloak-hub__pill--accent">Beta</span>
           </div>
 
           <h1 id="cloak-hub-heading" tabindex="-1">Download Cloak</h1>
@@ -1285,8 +1294,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <article class="cloak-hub__path">
             <h3>Use offline Local AI</h3>
             <p>
-              The desktop installer includes the app only ({@mac_release.package_label} on Mac, {@windows_beta.exe_size_label}
-              on Windows, {@linux_beta.deb_arm64_size_label}–{@linux_beta.appimage_x64_size_label} on
+              The desktop installer includes the app only ({@mac_release.package_label} on Mac, {@windows_beta.exe_size_label} on Windows, {@linux_beta.deb_arm64_size_label}–{@linux_beta.appimage_x64_size_label} on
               Linux). Models download on demand inside <strong>Local → Models</strong>, or connect
               an existing Ollama or LM Studio server at $0.
             </p>
@@ -1353,7 +1361,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
               <div class="cloak-hub__card-title">
                 <h3>
                   <span>macOS</span>
-                  <span class="cloak-hub__pill cloak-hub__pill--filled">Beta</span>
+                  <span class="cloak-hub__pill cloak-hub__pill--filled">{@mac_release.channel}</span>
                 </h3>
                 <span class="cloak-hub__card-ver">
                   {@mac_release.version} · {@checksums.tag}
@@ -1771,8 +1779,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-hub__cli-copy">
           <h2 id="cloak-hub-cli-heading">Install via Homebrew &amp; CLI</h2>
           <p>
-            Installs <code>Cloak.app</code> on macOS and links the <code>cloak</code> CLI (proxy,
-            doctor, and release verification) onto your PATH.
+            Homebrew installs Cloak 0.10.8 and adds <code>cloak</code> to your PATH.
+            Choose <strong>Check for Updates</strong> in Cloak to get 0.10.10.
           </p>
         </div>
         <div class="cloak-hub__cli-box">
@@ -1822,7 +1830,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
             <h3>Did I obtain the intended release?</h3>
             <p>
               Every release is pinned to an immutable tag with signed checksums — never a moving
-              <code>/latest/</code> download link. Compare hashes across this page, GitHub Releases,
+              <code>/latest/</code>
+              download link. Compare hashes across this page, GitHub Releases,
               and <strong>Settings → Status</strong>.
             </p>
             <dl class="cloak-hub__trust-facts">
@@ -1840,7 +1849,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
               </div>
             </dl>
             <div class="cloak-hub__secondary-links">
-              <.link navigate={~p"/cloak/install#verify"} class="cloak-hub__sub-link cloak-hub__sub-link--strong">
+              <.link
+                navigate={~p"/cloak/install#verify"}
+                class="cloak-hub__sub-link cloak-hub__sub-link--strong"
+              >
                 Verification commands →
               </.link>
               <a
@@ -1874,7 +1886,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
               </li>
             </ul>
             <div class="cloak-hub__secondary-links">
-              <.link navigate={~p"/docs/trust-boundaries"} class="cloak-hub__sub-link cloak-hub__sub-link--strong">
+              <.link
+                navigate={~p"/docs/trust-boundaries"}
+                class="cloak-hub__sub-link cloak-hub__sub-link--strong"
+              >
                 Read trust boundaries →
               </.link>
             </div>
@@ -1893,7 +1908,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
               those modeled properties, not an independent code audit.
             </p>
             <div class="cloak-hub__secondary-links">
-              <.link navigate={~p"/docs/cloak/claude-code"} class="cloak-hub__sub-link cloak-hub__sub-link--strong">
+              <.link
+                navigate={~p"/docs/cloak/claude-code"}
+                class="cloak-hub__sub-link cloak-hub__sub-link--strong"
+              >
                 Cloak Incognito routing guide →
               </.link>
               <.link navigate={~p"/docs/trust-boundaries"} class="cloak-hub__sub-link">
@@ -2341,7 +2359,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <dl class="cloak-verify__facts">
           <div>
             <dt>Pinned release</dt>
-            <dd><code>{@checksums.tag}</code> (Beta)</dd>
+            <dd><code>{@checksums.tag}</code> ({@checksums.channel})</dd>
           </div>
           <div>
             <dt>Installer size</dt>
@@ -2809,7 +2827,12 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
   defp integration_mark(%{id: "engy"} = assigns) do
     ~H"""
-    <svg class="cloak-ig-mark cloak-ig-mark--engy" viewBox="0 0 1024 1024" aria-hidden="true" focusable="false">
+    <svg
+      class="cloak-ig-mark cloak-ig-mark--engy"
+      viewBox="0 0 1024 1024"
+      aria-hidden="true"
+      focusable="false"
+    >
       <rect x="205" y="246" width="472" height="132" rx="66" fill="currentColor" />
       <rect x="347" y="444" width="472" height="134" rx="67" fill="currentColor" />
       <rect x="205" y="647" width="472" height="132" rx="66" fill="currentColor" />
@@ -2901,7 +2924,12 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
   defp integration_mark(%{id: "darkbloom"} = assigns) do
     ~H"""
-    <svg class="cloak-ig-mark cloak-ig-mark--darkbloom" viewBox="0 0 166 191" aria-hidden="true" focusable="false">
+    <svg
+      class="cloak-ig-mark cloak-ig-mark--darkbloom"
+      viewBox="0 0 166 191"
+      aria-hidden="true"
+      focusable="false"
+    >
       <path
         fill="currentColor"
         d="M94.8571 95.5122H71.1433V143.254H47.4237V0H0V191H142.286V143.254H94.8571V95.5122Z"

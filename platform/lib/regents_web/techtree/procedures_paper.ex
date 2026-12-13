@@ -3,10 +3,10 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
   Committed source artifacts for the Techtree + Uplift Factory Experimental
   Procedures Paper served at `/techtree/procedures` (`.pdf`, `.tex`, `.md`).
 
-  Tracks the compiled 6-page PDF (v3 — Coupled Skill + Environment Uplift),
-  canonical LaTeX source, and faithful Markdown edition under
-  `priv/techtree/procedures/` via `Application.app_dir(:regents, ...)`. Large
-  payloads are read from `priv/` on demand (or streamed via `send_file/3`)
+  Tracks the compiled 9-page PDF (v5.0 — Campaign 14 multi-tier Skill benchmark
+  plus Coupled Skill + Environment Uplift), canonical LaTeX source, and faithful
+  Markdown edition under `priv/techtree/procedures/` via
+  `Application.app_dir(:regents, ...)`. Payloads are read from `priv/` on demand
   rather than embedded in the BEAM literal pool.
   """
 
@@ -24,16 +24,25 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
   @external_resource @compile_md_path
 
   pdf_bytes_bin = File.read!(@compile_pdf_path)
+  md_source = File.read!(@compile_md_path)
+  {md_html, _toc} = RegentBlog.markdown(md_source)
+
+  @rendered_html md_html
+                 |> Floki.parse_fragment!()
+                 |> Floki.attr("table", "class", fn _ -> "results-ledger" end)
+                 |> Floki.raw_html()
+  @rendered_html_safe Phoenix.HTML.raw(@rendered_html)
+
   @pdf_bytes byte_size(pdf_bytes_bin)
   @pdf_sha256 :crypto.hash(:sha256, pdf_bytes_bin) |> Base.encode16(case: :lower)
   @latex_lines @compile_tex_path |> File.read!() |> String.split("\n") |> length()
-  @markdown_lines @compile_md_path |> File.read!() |> String.split("\n") |> length()
+  @markdown_lines md_source |> String.split("\n") |> length()
 
   @title "Techtree + Uplift Factory: Co-Evolving Agent Skills and Evaluation Environments"
-  @subtitle "Coupled Skill + Env Uplift, Decoupled Frontier Optimization (GEPA & SkillOpt), Zero-Case Environment Synthesis, and Multi-Lane Empirical Results (Campaigns 1–13, Yukon mlx.fast, and VRC)"
-  @description "Six-page technical whitepaper (v3) centered on Coupled Skill + Environment Uplift: decoupled frontier optimization (GEPA Pareto + Microsoft SkillOpt), zero-case Skill2Env synthesis (Initial → Final Env), Campaign 13 controlled & 10-Skill skills.sh arenas, reconciled Campaigns 1–12, Yukon mlx.fast, and Vercel Racing League — viewable as PDF or copied as Markdown or LaTeX."
+  @subtitle "Campaign 14 compares 16 Skills from skills.sh on the same 76 held-out tasks across Frontier, Cloak and Mobile."
+  @description "Techtree whitepaper v5.0 compares 16 Skills on the same 76 tasks across three tiers. Campaign 14 produced 48 exported files with 33 byte-distinct texts. Read the PDF, Markdown or LaTeX."
 
-  @doc "Runtime filesystem path to the compiled 6-page PDF under `priv/`."
+  @doc "Runtime filesystem path to the compiled PDF under `priv/`."
   @spec pdf_path() :: String.t()
   def pdf_path, do: Application.app_dir(:regents, Path.join(@rel_dir, @pdf_file))
 
@@ -45,28 +54,25 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
   @spec md_path() :: String.t()
   def md_path, do: Application.app_dir(:regents, Path.join(@rel_dir, @md_file))
 
-  @doc "Exact bytes of the compiled 6-page PDF."
-  # Path is fixed to the committed priv/techtree/procedures/ asset; no request input reaches File.read!/1.
-  # sobelow_skip ["Traversal.FileModule"]
+  @doc "Exact bytes of the compiled PDF."
   @spec pdf_binary() :: binary()
-  def pdf_binary, do: File.read!(pdf_path())
+  def pdf_binary, do: read_committed!(pdf_path())
 
   @doc "Canonical LaTeX source (`.tex`)."
-  # sobelow_skip ["Traversal.FileModule"]
   @spec latex() :: String.t()
-  def latex, do: File.read!(tex_path())
+  def latex, do: read_committed!(tex_path())
 
   @doc "Complete Markdown edition (`.md`)."
-  # sobelow_skip ["Traversal.FileModule"]
   @spec markdown() :: String.t()
-  def markdown, do: File.read!(md_path())
+  def markdown, do: read_committed!(md_path())
 
-  @doc "Rendered HTML for the Markdown view."
+  @doc "Rendered HTML string for the Markdown view."
   @spec rendered_html() :: String.t()
-  def rendered_html do
-    {html, _toc} = RegentBlog.markdown(markdown())
-    html
-  end
+  def rendered_html, do: @rendered_html
+
+  @doc "Rendered HTML wrapped as Phoenix.HTML.safe from the committed Markdown asset."
+  @spec rendered_html_safe() :: Phoenix.HTML.safe()
+  def rendered_html_safe, do: @rendered_html_safe
 
   @doc "Short SEO and social description for `/techtree/procedures`."
   @spec description() :: String.t()
@@ -78,8 +84,8 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
     %{
       title: @title,
       subtitle: @subtitle,
-      pages: 6,
-      published_on: ~D[2026-12-11],
+      pages: 9,
+      published_on: ~D[2026-12-12],
       pdf_bytes: @pdf_bytes,
       pdf_kb: round(@pdf_bytes / 1024),
       pdf_sha256: @pdf_sha256,
@@ -90,5 +96,12 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
       tex_filename: "techtree-experimental-procedures-paper.tex",
       md_filename: "techtree-experimental-procedures-paper.md"
     }
+  end
+
+  defp read_committed!(path) do
+    case :file.read_file(path) do
+      {:ok, binary} -> binary
+      {:error, reason} -> raise File.Error, reason: reason, action: "read file", path: path
+    end
   end
 end

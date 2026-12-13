@@ -6,8 +6,8 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
   With no address the page shows the bundled example. With `?src=` it shows the
   result file kept at that address on GitHub (`Regents.Techtree.SkillCheck.open/1`),
   read once the page has connected, so the page never waits on GitHub to draw.
-  An address it may not open, or a file it cannot read, leaves the example
-  showing under one sentence that says so.
+  A failed import shows a reason and no score. Only the default page
+  displays the example.
 
   Every name and sentence on the page comes from the result file and is shown as
   plain text. The page shows no money. The same address answers Markdown
@@ -27,13 +27,14 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
   alias RegentsWeb.Techtree.ResultAssessment
 
   @check_url "https://github.com/regents-ai/techtree/tree/main/skill-check"
-  @not_opened "The linked result could not be opened, so the example is showing."
-  @not_a_result "This file is not a Techtree result this page can read."
+  @intro "A preliminary check inspects files. It runs no Climb. Open a Forge comparison to see measured scores."
+  @not_opened "Could not open the link. Use the raw HTTPS address of a GitHub file or gist."
+  @not_a_result "Could not read this comparison. Open the original comparison.json saved by Forge."
   @held_out_note "Kept back while the Skill was revised. This part decides."
   @study_note "Open while the Skill was revised."
   @unchecked_note "Shown as the file states it. Techtree has not checked it."
 
-  @type reading :: %{result: Result.t(), source: String.t(), notice: String.t() | nil}
+  @type reading :: %{result: Result.t(), source: String.t()} | {:error, String.t()}
 
   @impl true
   def mount(params, _session, socket) do
@@ -41,7 +42,7 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
 
     {:ok,
      socket
-     |> assign(page_title: "Skill Check", check_url: @check_url, src: src)
+     |> assign(page_title: "Skill Check", check_url: @check_url, intro: @intro, src: src)
      |> read(src)}
   end
 
@@ -54,24 +55,21 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
   defp read(socket, src),
     do: assign_async(socket, :reading, fn -> {:ok, %{reading: reading(src)}} end)
 
-  @doc "The address a page's query asks for: `src` when it is text, else none."
+  @doc "Only an absent address requests the example."
   @spec address(map()) :: String.t() | nil
   def address(%{"src" => src}) when is_binary(src), do: src
+  def address(%{"src" => _invalid}), do: ""
   def address(_params), do: nil
 
-  @doc """
-  The result to show for an address: the example with no address, the file at
-  the address when it opens as a result, else the example under the sentence
-  saying why.
-  """
+  @doc "Read the example or a linked comparison, with a reason on failure."
   @spec reading(String.t() | nil) :: reading()
-  def reading(nil), do: %{result: SkillCheck.example(), source: "Example", notice: nil}
+  def reading(nil), do: %{result: SkillCheck.example(), source: "Example"}
 
   def reading(src) do
     case SkillCheck.open(src) do
-      {:ok, result, host} -> %{result: result, source: host, notice: nil}
-      {:error, :not_opened} -> %{reading(nil) | notice: @not_opened}
-      {:error, :not_a_result} -> %{reading(nil) | notice: @not_a_result}
+      {:ok, result, host} -> %{result: result, source: host}
+      {:error, :not_opened} -> {:error, @not_opened}
+      {:error, :not_a_result} -> {:error, @not_a_result}
     end
   end
 
@@ -82,7 +80,7 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
       <.opening
         eyebrow="Result"
         title="Skill Check"
-        line="The same tasks without the Skill and with it, scored side by side."
+        line={@intro}
         shape={1}
         icon="clipboard-check"
         book_call={false}
@@ -121,7 +119,7 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
               aria-invalid={f.aria_invalid}
               required
             />
-            <:hint>A result file kept on GitHub.</:hint>
+            <:hint>Raw GitHub or gist link to comparison.json.</:hint>
           </Regent.Primitives.field>
           <Regent.Primitives.button id="skill-check-open" type="submit">Open</Regent.Primitives.button>
         </form>
@@ -132,11 +130,15 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
         state={waiting_state(@reading)}
         class="mk-section skill-check"
       >
-        <.result
-          result={@reading.result.result}
-          source={@reading.result.source}
-          notice={@reading.result.notice}
-        />
+        <%= case @reading.result do %>
+          <% {:error, message} -> %>
+            <Regent.Primitives.notice id="skill-check-notice" tone="warning">
+              {message}
+            </Regent.Primitives.notice>
+            <a href={~p"/techtree/skill-check"} class="text-link">View example</a>
+          <% %{result: result, source: source} -> %>
+            <.result result={result} source={source} />
+        <% end %>
       </Regent.Primitives.waiting>
     </Layouts.page>
     """
@@ -144,16 +146,11 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
 
   attr :result, :map, required: true
   attr :source, :string, required: true
-  attr :notice, :string, default: nil
 
   defp result(assigns) do
     assigns = assign(assigns, :sides, sides(assigns.result))
 
     ~H"""
-    <Regent.Primitives.notice :if={@notice} id="skill-check-notice" tone="warning">
-      {@notice}
-    </Regent.Primitives.notice>
-
     <section
       id="skill-check-verdict"
       class={["assessment", "assessment--#{verdict_class(@result.verdict)}"]}
@@ -300,12 +297,16 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
 
   @doc "The reading as Markdown, the page's words in the page's order."
   @spec markdown(reading()) :: String.t()
-  def markdown(%{result: result, source: source, notice: notice}) do
+  def markdown({:error, message}), do: "# Skill Check\n\n#{@intro}\n\n#{message}\n"
+
+  def markdown(%{result: result, source: source}) do
     sides = Map.new(sides(result), fn {side, words} -> {side, inline(words)} end)
 
     """
     # Skill Check
-    #{notice_markdown(notice)}
+
+    #{@intro}
+
     Source: #{source}. #{unchecked_note()}
 
     - Skill: #{inline(result.skill.name)}
@@ -348,9 +349,6 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
     #{records_markdown(result)}
     """
   end
-
-  defp notice_markdown(nil), do: ""
-  defp notice_markdown(notice), do: "\n#{notice}\n"
 
   defp part_markdown(sides, part) do
     """

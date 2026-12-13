@@ -406,7 +406,9 @@ defmodule RegentsWeb.Techtree.HomeLive do
                 Experimental Procedures Paper
               </a>
               <a href="#demonstration" class="rg-button rg-button--secondary">
-                See Reproducible Before/After Proof
+                {if @comparisons == [],
+                  do: "Skill diagnostics",
+                  else: "See Reproducible Before/After Proof"}
               </a>
               <Tour.start_button for="techtree-tour" />
             </div>
@@ -420,16 +422,19 @@ defmodule RegentsWeb.Techtree.HomeLive do
       </section>
 
       <section
-        :if={@comparisons != []}
         id="demonstration"
         class="mk-section"
         aria-labelledby="demonstration-title"
       >
         <header class="mk-section__head">
           <h2 id="demonstration-title">Held-out Skill diagnostics</h2>
-          <p>{@demonstrations_line}</p>
+          <p :if={@comparisons != []}>{@demonstrations_line}</p>
+          <p :if={@comparisons == []} id="demonstration-empty" class="empty-state">
+            No public Skill demonstrations are available yet.
+          </p>
         </header>
         <div
+          :if={@comparisons != []}
           id="demonstration-list"
           class="mk-offer mk-offer--three mk-demos"
           phx-hook="TelemetryDeck"
@@ -447,6 +452,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
           noun="demonstrations"
         />
         <aside
+          :if={@comparisons != []}
           id="demonstration-cost-ledger"
           class="mk-ledger"
           aria-labelledby="demonstration-cost-ledger-title"

@@ -1,4 +1,4 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
 **[Prime Intellect](https://docs.primeintellect.ai)** (`api.pinference.ai/api/v1`) brings decentralized open-intelligence infrastructure—created by the team behind the **TOPLOC** verifiable-inference standard and Prime's open compute ecosystem—into Regents Cloak via **Prime Inference**, with transparent provenance distinction between **Prime Hosted** infrastructure and **Prime Gateway** upstream partners.
 

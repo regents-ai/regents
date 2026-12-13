@@ -2,7 +2,7 @@ defmodule Regents.Techtree.SkillCheck.Result do
   @moduledoc """
   One Techtree Skill Check result as `/techtree/skill-check` draws it, read from
   a decoded `techtree.forge-comparison.v1alpha5` file: the comparison the
-  Skill Check writes, the same tasks run by the same agent without the Skill
+  Forge writes, the same tasks run by the same agent without the Skill
   and with it.
 
   Only that contract is read. Every field the page draws must be there with the
@@ -148,9 +148,13 @@ defmodule Regents.Techtree.SkillCheck.Result do
          {:ok, baseline} <- arm(baseline),
          {:ok, candidate} <- arm(candidate),
          {:ok, counts} <- counts(data),
+         true <-
+           counts.graded == 0 or
+             nil not in [baseline.mean_reward, candidate.mean_reward, mean_delta],
          {:ok, held_out, held_out_ids} <- part(held_out),
          {:ok, study, study_ids} <- part(study),
          {:ok, tasks} <- each(pairs, &task(&1, held_out_ids, study_ids)),
+         true <- length(tasks) == counts.planned,
          {:ok, regressions} <- each(regressions, &regression/1),
          {:ok, violations} <- texts(violations),
          {:ok, not_established} <- texts(not_established),
@@ -276,7 +280,10 @@ defmodule Regents.Techtree.SkillCheck.Result do
               reward?(baseline_mean_reward) and reward?(candidate_mean_reward) and
               reward?(mean_delta) do
     with {:ok, task_ids} <- texts(task_ids),
-         {:ok, counts} <- counts(part) do
+         {:ok, counts} <- counts(part),
+         true <-
+           counts.graded == 0 or
+             nil not in [baseline_mean_reward, candidate_mean_reward, mean_delta] do
       {:ok,
        %{
          verdict: Map.fetch!(@verdicts, verdict),
@@ -285,6 +292,8 @@ defmodule Regents.Techtree.SkillCheck.Result do
          mean_delta: mean_delta,
          counts: counts
        }, MapSet.new(task_ids)}
+    else
+      _other -> :error
     end
   end
 

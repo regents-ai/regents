@@ -1920,7 +1920,7 @@
   display: inline-block;
   inline-size: .5rem;
   block-size: .5rem;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 
 .status-swatch--x402 { background: var(--color-link); }

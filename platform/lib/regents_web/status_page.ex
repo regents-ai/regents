@@ -49,7 +49,7 @@ defmodule RegentsWeb.StatusPage do
               rel="noopener noreferrer"
             >
               <Regent.Icons.icon name="globe" />
-              <span>sentinel.regents.sh</span>
+              <span>sentinel.<wbr />regents.sh</span>
             </a>
             <a
               class="status-page__mirror status-page__mirror--mono"
@@ -844,7 +844,8 @@ defmodule RegentsWeb.StatusPage do
                   <div :if={svc.engine}>
                     <dt>BEAM VM</dt>
                     <dd>
-                      {format_mb(svc.engine.total_mb)} · {format_whole(svc.engine.process_count)} procs · q {svc.engine.run_queue || "—"}
+                      {format_mb(svc.engine.total_mb)} · {format_whole(svc.engine.process_count)} procs · q {svc.engine.run_queue ||
+                        "—"}
                     </dd>
                   </div>
                 </dl>
@@ -880,7 +881,9 @@ defmodule RegentsWeb.StatusPage do
                     <div :if={svc.engine}>
                       <dt>BEAM breakdown</dt>
                       <dd>
-                        procs {format_mb(svc.engine.processes_mb)} · bin {format_mb(svc.engine.binary_mb)} · ets {format_mb(svc.engine.ets_mb)}
+                        procs {format_mb(svc.engine.processes_mb)} · bin {format_mb(
+                          svc.engine.binary_mb
+                        )} · ets {format_mb(svc.engine.ets_mb)}
                       </dd>
                     </div>
                     <div :for={sig <- svc.health_signals}>
@@ -969,7 +972,8 @@ defmodule RegentsWeb.StatusPage do
                     <time>{format_clock(crash.last_occurrence_at)}</time>
                     <span class="status-event__site" title={crash.site}>{crash.site}</span>
                     <span class="status-event__msg">
-                      <strong>{crash.kind}</strong>{if present?(crash.source_function), do: " · #{crash.source_function}"}
+                      <strong>{crash.kind}</strong>{if present?(crash.source_function),
+                        do: " · #{crash.source_function}"}
                     </span>
                     <span class={"status-pill status-pill--#{pill_tone(crash.status)}"}>
                       {crash.status}
@@ -1085,7 +1089,7 @@ defmodule RegentsWeb.StatusPage do
                 <p>
                   Open the independent mirror directly at
                   <a href={@fallback_url} target="_blank" rel="noopener noreferrer">
-                    sentinel.regents.sh/status
+                    sentinel.<wbr />regents.sh/<wbr />status
                   </a>
                   while the feed reconnects.
                 </p>
@@ -1101,7 +1105,7 @@ defmodule RegentsWeb.StatusPage do
           Completely read-only public observability · Secrets, private IPs, and user PII scrubbed ·
           Independent mirror at
           <a href={@fallback_url} target="_blank" rel="noopener noreferrer">
-            sentinel.regents.sh/status
+            sentinel.regents.sh/<wbr />status
           </a>
         </p>
         <a
@@ -1382,49 +1386,40 @@ defmodule RegentsWeb.StatusPage do
     do: %{cum_line: "", cum_area: "", x402_line: "", mpp_line: "", peak_day_usdc: "0.00"}
 
   defp payment_sparkline_paths(days) do
-    n = max(length(days) - 1, 1)
-    peak_day = days |> Enum.map(&(&1["total_usdc_atomic"] || 0)) |> Enum.max(fn -> 0 end)
+    peak_day = payment_peak(days, "total_usdc_atomic")
     day_max = max(peak_day, 1)
+    cum_max = max(payment_peak(days, "cumulative_usdc_atomic"), 1)
 
-    cum_max =
-      days |> Enum.map(&(&1["cumulative_usdc_atomic"] || 0)) |> Enum.max(fn -> 0 end) |> max(1)
-
-    pts = fn getter, max_v ->
-      days
-      |> Enum.with_index()
-      |> Enum.map(fn {d, idx} ->
-        x_pos = Float.round(idx / n * 600.0, 1)
-        val = getter.(d) || 0
-        y_pos = Float.round(92.0 - min(val / max_v, 1.0) * 82.0, 1)
-        {x_pos, y_pos}
-      end)
-    end
-
-    line_d = fn coords ->
-      case coords do
-        [] ->
-          ""
-
-        [{x0, y0} | rest] ->
-          "M#{x0},#{y0} " <> Enum.map_join(rest, " ", fn {x, y} -> "L#{x},#{y}" end)
-      end
-    end
-
-    cum_pts = pts.(& &1["cumulative_usdc_atomic"], cum_max)
-    x402_pts = pts.(& &1["x402_usdc_atomic"], day_max)
-    mpp_pts = pts.(& &1["mpp_usdc_atomic"], day_max)
-
-    cum_line = line_d.(cum_pts)
-    cum_area = if cum_line == "", do: "", else: cum_line <> " L600,95 L0,95 Z"
+    cum_line = payment_line(days, "cumulative_usdc_atomic", cum_max)
+    x402_line = payment_line(days, "x402_usdc_atomic", day_max)
+    mpp_line = payment_line(days, "mpp_usdc_atomic", day_max)
+    has_mpp = Enum.any?(days, &((&1["mpp_usdc_atomic"] || 0) > 0))
 
     %{
       cum_line: cum_line,
-      cum_area: cum_area,
-      x402_line: if(peak_day > 0, do: line_d.(x402_pts), else: ""),
-      mpp_line:
-        if(Enum.any?(days, &((&1["mpp_usdc_atomic"] || 0) > 0)), do: line_d.(mpp_pts), else: ""),
+      cum_area: cum_line <> " L600,95 L0,95 Z",
+      x402_line: if(peak_day > 0, do: x402_line, else: ""),
+      mpp_line: if(has_mpp, do: mpp_line, else: ""),
       peak_day_usdc: Regents.PaymentStream.format_usdc(peak_day)
     }
+  end
+
+  defp payment_peak(days, key) do
+    days |> Enum.map(&(&1[key] || 0)) |> Enum.max()
+  end
+
+  defp payment_line(days, key, max_val) do
+    intervals = max(length(days) - 1, 1)
+
+    [first | rest] =
+      Enum.with_index(days, fn day, i ->
+        x = Float.round(i / intervals * 600.0, 1)
+        value = day[key] || 0
+        y = Float.round(92.0 - min(value / max_val, 1.0) * 82.0, 1)
+        "#{x},#{y}"
+      end)
+
+    "M#{first} " <> Enum.map_join(rest, " ", &"L#{&1}")
   end
 
   defp format_payment_at(iso) when is_binary(iso) do
@@ -1594,7 +1589,7 @@ defmodule RegentsWeb.StatusPage do
       Enum.map(line_series, fn s -> Map.put(s, :slice, Enum.take(s.values, -day_count)) end)
 
     {bar_max, bar_ticks} = ns_bar_scale(sliced_bars, day_count)
-    {line_max, _} = ns_line_scale(sliced_lines)
+    line_max = ns_line_max(sliced_lines)
     bar_rects = ns_bar_rects(sliced_bars, slice_days, bar_max)
 
     headline_30d =
@@ -1756,30 +1751,16 @@ defmodule RegentsWeb.StatusPage do
     {max_val, [0, div(max_val, 2), max_val]}
   end
 
-  defp ns_line_scale([]), do: {4, [0, 2, 4]}
-
-  defp ns_line_scale(lines) do
-    peak =
-      lines
-      |> Enum.flat_map(& &1.slice)
-      |> Enum.max(fn -> 0 end)
-
-    max_val = ns_nice_max(peak)
-    {max_val, [0, div(max_val, 2), max_val]}
+  defp ns_line_max(lines) do
+    lines
+    |> Enum.flat_map(& &1.slice)
+    |> Enum.max(fn -> 0 end)
+    |> ns_nice_max()
   end
 
-  defp ns_nice_max(peak) when peak <= 4, do: 4
-  defp ns_nice_max(peak) when peak <= 10, do: 10
-  defp ns_nice_max(peak) when peak <= 20, do: 20
-  defp ns_nice_max(peak) when peak <= 50, do: 50
-  defp ns_nice_max(peak) when peak <= 100, do: 100
-  defp ns_nice_max(peak) when peak <= 250, do: 250
-  defp ns_nice_max(peak) when peak <= 500, do: 500
-  defp ns_nice_max(peak) when peak <= 1_000, do: 1_000
-  defp ns_nice_max(peak) when peak <= 2_500, do: 2_500
-  defp ns_nice_max(peak) when peak <= 5_000, do: 5_000
-  defp ns_nice_max(peak) when peak <= 10_000, do: 10_000
-  defp ns_nice_max(peak), do: ceil(peak / 5_000) * 5_000
+  defp ns_nice_max(peak) do
+    scale_ceiling(peak, [4, 10, 20, 50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000], 5_000)
+  end
 
   defp ns_y(val, max_val) when max_val > 0 do
     clamped = val |> max(0) |> min(max_val)
@@ -1801,31 +1782,30 @@ defmodule RegentsWeb.StatusPage do
     |> Enum.flat_map(fn {day, i} ->
       x_pos = Float.round(i * slot + pad, 2)
 
-      {rects, _acc} =
-        Enum.reduce(bars, {[], 0}, fn s, {acc_rects, base_sum} ->
-          val = Enum.at(s.slice, i, 0)
+      segments =
+        for bar <- bars, value = Enum.at(bar.slice, i, 0), value > 0 do
+          {bar, value}
+        end
 
-          if val > 0 do
-            top_y = ns_y(base_sum + val, max_val)
-            bot_y = ns_y(base_sum, max_val)
-            h = Float.round(max(bot_y - top_y, 2.0), 2)
+      {rects, _total} =
+        Enum.map_reduce(segments, 0, fn {bar, value}, base ->
+          top = base + value
+          bottom_y = ns_y(base, max_val)
+          height = Float.round(max(bottom_y - ns_y(top, max_val), 2.0), 2)
 
-            rect = %{
-              x: x_pos,
-              y: Float.round(bot_y - h, 2),
-              w: bar_w,
-              h: h,
-              index: s.index,
-              title: "#{day} · #{s.label}: #{format_whole(val)}"
-            }
+          rect = %{
+            x: x_pos,
+            y: Float.round(bottom_y - height, 2),
+            w: bar_w,
+            h: height,
+            index: bar.index,
+            title: "#{day} · #{bar.label}: #{format_whole(value)}"
+          }
 
-            {[rect | acc_rects], base_sum + val}
-          else
-            {acc_rects, base_sum}
-          end
+          {rect, top}
         end)
 
-      Enum.reverse(rects)
+      rects
     end)
   end
 
@@ -1921,25 +1901,20 @@ defmodule RegentsWeb.StatusPage do
     end
   end
 
+  defp series_peak(series, fallback) do
+    series
+    |> Enum.flat_map(& &1.points)
+    |> Enum.map(fn [_at, value] -> value end)
+    |> Enum.max(fn -> fallback end)
+  end
+
+  defp scale_ceiling(peak, thresholds, increment) do
+    Enum.find(thresholds, &(peak <= &1)) || ceil(peak / increment) * increment
+  end
+
   defp traffic_scale(series) do
-    peak =
-      series
-      |> Enum.flat_map(& &1.points)
-      |> Enum.map(fn [_at, v] -> v end)
-      |> Enum.max(fn -> 1.0 end)
-
-    max_val =
-      cond do
-        peak <= 1 -> 1
-        peak <= 2 -> 2
-        peak <= 5 -> 5
-        peak <= 10 -> 10
-        peak <= 20 -> 20
-        peak <= 50 -> 50
-        peak <= 100 -> 100
-        true -> ceil(peak / 50) * 50
-      end
-
+    peak = series_peak(series, 1.0)
+    max_val = scale_ceiling(peak, [1, 2, 5, 10, 20, 50, 100], 50)
     step = max_val / 4
 
     ticks =
@@ -1952,22 +1927,8 @@ defmodule RegentsWeb.StatusPage do
   end
 
   defp latency_scale(series) do
-    peak =
-      series
-      |> Enum.flat_map(& &1.points)
-      |> Enum.map(fn [_at, v] -> v end)
-      |> Enum.max(fn -> 200.0 end)
-
-    max_val =
-      cond do
-        peak <= 100 -> 100
-        peak <= 250 -> 250
-        peak <= 500 -> 500
-        peak <= 1000 -> 1000
-        peak <= 2000 -> 2000
-        true -> ceil(peak / 500) * 500
-      end
-
+    peak = series_peak(series, 200.0)
+    max_val = scale_ceiling(peak, [100, 250, 500, 1_000, 2_000], 500)
     step = div(max_val, 4)
     {max_val, [0, step, step * 2, step * 3, max_val]}
   end

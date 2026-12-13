@@ -197,7 +197,12 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
               & &1.from
             )}.
           </p>
-          <div class="wallet-bench__frame" role="region" aria-label="Funding transactions" tabindex="0">
+          <div
+            class="wallet-bench__frame"
+            role="region"
+            aria-label="Funding transactions"
+            tabindex="0"
+          >
             <table class="results-ledger">
               <thead>
                 <tr>
@@ -232,7 +237,10 @@ defmodule RegentsWeb.Techtree.WalletBenchLive.Show do
           <p :if={@events.loading != nil} class="quiet">Loading timeline…</p>
           <ol :if={@event_rows != []} class="wallet-bench__events">
             <li :for={event <- @event_rows}>
-              <time :if={Format.valid_timestamp?(event.inserted_at)} datetime={DateTime.to_iso8601(event.inserted_at)}>
+              <time
+                :if={Format.valid_timestamp?(event.inserted_at)}
+                datetime={DateTime.to_iso8601(event.inserted_at)}
+              >
                 {Calendar.strftime(event.inserted_at, "%H:%M:%S")}
               </time>
               {Copy.step(event.step)}

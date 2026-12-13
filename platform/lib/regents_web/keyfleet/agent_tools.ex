@@ -12,6 +12,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
   """
   use Ash.Domain, otp_app: :regents, extensions: [AshAi]
   import Regents.AshDomain
+  import RegentsWeb.McpToolHints
 
   resources do
     register_resource(RegentsWeb.Keyfleet.AgentTools.Workspace)
@@ -105,8 +106,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
     leader_fleets_list: {@influencer, :fleets_list, "Keyfleet leader fleets", :read},
     leader_fleet_show: {@influencer, :fleet_show, "Keyfleet leader fleet", :read},
     leader_quote: {@influencer, :quote, "Keyfleet leader quote", :read},
-    leader_register:
-      {@influencer, :register, "Keyfleet register leader fleet", :repeatable},
+    leader_register: {@influencer, :register, "Keyfleet register leader fleet", :repeatable},
     leader_prepare_tx: {@influencer, :prepare_tx, "Keyfleet leader prepare tx", :read},
     trading_takes_list: {@trading, :takes_list, "Keyfleet trading takes", :read},
     trading_takes_open: {@trading, :takes_open, "Keyfleet open take", :once},
@@ -276,12 +276,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools do
         title(title)
         description mcp_desc
 
-        annotations(
-          read_only_hint: kind == :read,
-          idempotent_hint: kind in [:read, :repeatable],
-          destructive_hint: kind == :remove,
-          open_world_hint: false
-        )
+        annotations(tool_hints(kind))
       end
     end
   end

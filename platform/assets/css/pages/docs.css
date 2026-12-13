@@ -445,6 +445,12 @@
   scroll-margin-top: calc(var(--docs-stuck) + var(--space-2));
 }
 
+/* A previous bookmark targets the text inside the heading, below its rule and padding. */
+.docs-prose h2 > span[id] {
+  display: block;
+  scroll-margin-top: calc(var(--docs-stuck) + var(--space-2) + var(--space-3) + 1px);
+}
+
 .docs-prose h2 {
   margin: var(--space-5) 0 var(--space-2);
   padding-top: var(--space-3);
@@ -814,6 +820,11 @@
   .docs-pager__next {
     grid-column: 1;
   }
+}
+
+/* At large text sizes the GitHub and Ask AI buttons occupy separate rows. */
+@container docs (max-width: 14em) {
+  .docs-body { --docs-stuck: 6.5rem; }
 }
 
 @media (hover: none), (pointer: coarse) {

@@ -98,7 +98,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Story do
 
   def successful_project?(_), do: false
 
-  @doc "Fetches a public share story by `:kind` (`\"experiment\"`, `\"result\"`, `\"train\"`) and `id`."
+  @doc ~s|Fetches a public share story by `:kind` (`"experiment"`, `"result"`, `"train"`) and `id`.|
   @spec fetch_public(String.t() | kind(), String.t()) :: {:ok, t()} | :error
   def fetch_public(kind, id) when kind in ["experiment", :experiment] and is_binary(id) do
     case Enum.find(Experiments.list(), &(&1.id == id)) do
@@ -146,7 +146,10 @@ defmodule RegentsWeb.Techtree.ShareCard.Story do
       title = clean_text(exp.title)
 
       subtitle =
-        compact_subtitle([short_model(exp.model), Format.plural(exp.held_out_trials, "trial", "trials")])
+        compact_subtitle([
+          short_model(exp.model),
+          Format.plural(exp.held_out_trials, "trial", "trials")
+        ])
 
       period =
         if Format.valid_timestamp?(exp.date),
@@ -468,25 +471,22 @@ defmodule RegentsWeb.Techtree.ShareCard.Story do
 
   defp select_experiment_arms(arms) do
     indexed = Enum.with_index(arms)
-    baseline = Enum.find(indexed, fn {a, _} -> a.role == :baseline end)
-    winner = Enum.find(indexed, fn {a, _} -> a.role == :winner end)
 
     chosen =
-      cond do
-        length(arms) <= 4 ->
-          indexed
+      if Enum.count_until(indexed, 5) <= 4 do
+        indexed
+      else
+        # Keep the first baseline and winner, fill by score, then restore source order.
+        baseline = Enum.find(indexed, fn {arm, _} -> arm.role == :baseline end)
+        winner = Enum.find(indexed, fn {arm, _} -> arm.role == :winner end)
+        required = Enum.reject([baseline, winner], &is_nil/1)
 
-        true ->
-          must = Enum.reject([baseline, winner], &is_nil/1)
-          must_idxs = MapSet.new(must, &elem(&1, 1))
+        others =
+          (indexed -- required)
+          |> Enum.sort_by(fn {arm, _} -> arm.percent end, :desc)
+          |> Enum.take(4 - length(required))
 
-          others =
-            indexed
-            |> Enum.reject(fn {_a, idx} -> MapSet.member?(must_idxs, idx) end)
-            |> Enum.sort_by(fn {a, _} -> a.percent end, :desc)
-            |> Enum.take(max(4 - length(must), 0))
-
-          (must ++ others) |> Enum.sort_by(&elem(&1, 1))
+        Enum.sort_by(required ++ others, &elem(&1, 1))
       end
 
     Enum.map(chosen, fn {arm, _idx} ->
@@ -534,107 +534,96 @@ defmodule RegentsWeb.Techtree.ShareCard.Story do
 
   defp extract_project_visuals(%{line: :skills, manifest: %{"summary" => summary}})
        when is_map(summary) do
-    orig = summary["original"] || %{}
-    sel = summary["selected"] || %{}
-    orig_pct = ratio_pct(orig["solved"], orig["attempts"])
-    sel_pct = ratio_pct(sel["solved"], sel["attempts"])
+    original = skill_arm(summary["original"] || %{}, "Before (Original)", :baseline)
+    selected = skill_arm(summary["selected"] || %{}, "After (Selected)", :winner)
     pass_bar = if is_number(summary["pass_bar"]), do: clamp_pct(summary["pass_bar"] * 100.0)
-    diff = Float.round(sel_pct - orig_pct, 1)
-    delta_pill = if diff >= 0, do: "+#{format_float(diff)} pts", else: "#{format_float(sel_pct)}%"
+    diff = Float.round(selected.pct - original.pct, 1)
+    delta_pill = if diff >= 0, do: "+#{format_float(diff)} pts", else: selected.score_text
 
-    arms = [
-      %{
-        label: "Before (Original)",
-        pct: orig_pct,
-        score_text: "#{format_float(orig_pct)}%",
-        count: "#{orig["solved"] || 0}/#{orig["attempts"] || 0}",
-        role: :baseline
-      },
-      %{
-        label: "After (Selected)",
-        pct: sel_pct,
-        score_text: "#{format_float(sel_pct)}%",
-        count: "#{sel["solved"] || 0}/#{sel["attempts"] || 0}",
-        role: :winner
-      }
-    ]
-
-    p_label =
+    proof =
       if is_number(summary["p_value"]),
         do: {"Proof", format_p_value(summary["p_value"])},
-        else: {"Pass bar", "#{format_float(pass_bar || sel_pct)}%"}
+        else: {"Pass bar", "#{format_float(pass_bar || selected.pct)}%"}
 
-    {:bars, arms, pass_bar, [], delta_pill, {"Uplift", delta_pill}, p_label}
+    {:bars, [original, selected], pass_bar, [], delta_pill, {"Uplift", delta_pill}, proof}
   end
 
   defp extract_project_visuals(%{manifest: %{"rerun_test" => %{"scoring" => scoring}}})
        when is_map(scoring) do
-    rel = scoring["relative_improvement"]
-    b = scoring["baseline_score"]
-    c = scoring["candidate_score"]
+    baseline = scoring["baseline_score"]
+    candidate = scoring["candidate_score"]
 
-    cond do
-      is_number(b) and is_number(c) and b >= 0 and b <= 1 and c >= 0 and c <= 1 ->
-        b_pct = clamp_pct(b * 100.0)
-        c_pct = clamp_pct(c * 100.0)
-        delta_pill = scoring_delta_pill(rel, c_pct - b_pct)
+    if unit_score?(baseline) and unit_score?(candidate) do
+      rule = to_string(scoring["rule"] || "score")
+      original = score_arm(baseline, "Baseline", :baseline, rule)
+      selected = score_arm(candidate, "Candidate", :winner, rule)
 
-        arms = [
-          %{
-            label: "Baseline",
-            pct: b_pct,
-            score_text: format_decimal_score(b),
-            count: to_string(scoring["rule"] || "score"),
-            role: :baseline
-          },
-          %{
-            label: "Candidate",
-            pct: c_pct,
-            score_text: format_decimal_score(c),
-            count: to_string(scoring["rule"] || "score"),
-            role: :winner
-          }
-        ]
+      delta_pill =
+        scoring_delta_pill(scoring["relative_improvement"], selected.pct - original.pct)
 
-        proof =
-          if is_number(scoring["p_value"]),
-            do: {"Proof", format_p_value(scoring["p_value"])},
-            else: {"Rule", to_string(scoring["rule"] || "verified")}
+      proof =
+        if is_number(scoring["p_value"]),
+          do: {"Proof", format_p_value(scoring["p_value"])},
+          else: {"Rule", to_string(scoring["rule"] || "verified")}
 
-        {:bars, arms, nil, [], delta_pill, {"Improvement", delta_pill}, proof}
-
-      true ->
-        fallback_project_receipt(scoring)
+      {:bars, [original, selected], nil, [], delta_pill, {"Improvement", delta_pill}, proof}
+    else
+      fallback_project_receipt(scoring)
     end
   end
 
   defp extract_project_visuals(project) do
     manifest = project.manifest || %{}
     rerun = manifest["rerun_test"] || %{}
-    tasks = if is_list(rerun["tasks"]), do: length(rerun["tasks"]), else: nil
-    cases = if is_list(rerun["cases"]), do: length(rerun["cases"]), else: nil
-    files = if is_list(manifest["files"]), do: length(manifest["files"]), else: 0
+    tasks = list_count(rerun["tasks"])
+    case_label = case_label(list_count(rerun["cases"]))
+    files = list_count(manifest["files"]) || 0
+    verdict = project_verdict_label(project.verdict)
 
     lines =
       [
-        {"Verdict", project_verdict_label(project.verdict)},
+        {"Verdict", verdict},
         tasks && {"Verified tasks", "#{tasks} sound tasks"},
-        cases && {"Held-out cases", "#{cases} cases checked"},
+        case_label && {"Held-out cases", "#{case_label} checked"},
         {"Package files", "#{files} verified artifacts"},
         {"Integrity", "SHA-256 · #{String.slice(project.package_sha256, 0, 12)}"}
       ]
       |> Enum.reject(&is_nil/1)
 
-    headline =
-      cond do
-        tasks -> "#{tasks} tasks"
-        cases -> "#{cases} cases"
-        true -> project_verdict_label(project.verdict)
-      end
+    headline = if tasks, do: "#{tasks} tasks", else: case_label || verdict
 
-    {:receipt, [], nil, lines, project_verdict_label(project.verdict), {"Outcome", headline},
-     {"Artifacts", "#{files} files"}}
+    {:receipt, [], nil, lines, verdict, {"Outcome", headline}, {"Artifacts", "#{files} files"}}
   end
+
+  defp case_label(nil), do: nil
+  defp case_label(1), do: "1 case"
+  defp case_label(count), do: "#{count} cases"
+
+  defp skill_arm(stats, label, role) do
+    pct = ratio_pct(stats["solved"], stats["attempts"])
+
+    %{
+      label: label,
+      role: role,
+      pct: pct,
+      score_text: "#{format_float(pct)}%",
+      count: "#{stats["solved"] || 0}/#{stats["attempts"] || 0}"
+    }
+  end
+
+  defp unit_score?(value), do: is_number(value) and value >= 0 and value <= 1
+
+  defp score_arm(score, label, role, rule) do
+    %{
+      label: label,
+      role: role,
+      pct: clamp_pct(score * 100.0),
+      score_text: format_decimal_score(score),
+      count: rule
+    }
+  end
+
+  defp list_count(value), do: if(is_list(value), do: length(value))
 
   defp fallback_project_receipt(scoring) do
     delta_pill =

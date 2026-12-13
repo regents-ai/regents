@@ -1,6 +1,7 @@
 defmodule Regents.Autolaunch.LiveStreamsTest do
   use ExUnit.Case, async: false
 
+  alias Regents.Autolaunch.CoveredCalls.Book
   alias Regents.Autolaunch.MarketIntelligence
   alias Regents.Autolaunch.MarketIntelligence.Refresher
   alias RegentsWeb.Autolaunch.{OpenStreams, StreamController}
@@ -43,18 +44,42 @@ defmodule Regents.Autolaunch.LiveStreamsTest do
   setup_all do
     {:ok, _} = Application.ensure_all_started(:phoenix)
     {:ok, _} = Application.ensure_all_started(:cachex)
-    start_supervised!({Phoenix.PubSub, name: Regents.PubSub})
-    start_supervised!({Endpoint, server: false})
+
+    unless Process.whereis(Regents.PubSub),
+      do: start_supervised!({Phoenix.PubSub, name: Regents.PubSub})
+
+    unless Process.whereis(Endpoint), do: start_supervised!({Endpoint, server: false})
     :ok
   end
 
   setup do
-    for cache <- [@market, @stock_page] do
-      start_supervised!(Supervisor.child_spec({Cachex, name: cache}, id: cache))
-    end
+    isolate_cache(@market, [:snapshot])
+    isolate_cache(@stock_page, for(ticker <- ~w(MU AMD OLD), do: {:trade_spread, ticker}))
 
     start_supervised!(StreamController)
     :ok
+  end
+
+  defp isolate_cache(cache, keys) do
+    if Process.whereis(cache) do
+      for key <- keys do
+        entry = Cachex.inspect!(cache, {:entry, key})
+
+        on_exit(fn ->
+          Cachex.del!(cache, key)
+          if entry, do: Cachex.import!(cache, [entry])
+        end)
+
+        Cachex.del!(cache, key)
+      end
+    else
+      start_supervised!(Supervisor.child_spec({Cachex, name: cache}, id: cache))
+    end
+  end
+
+  defp ensure_task_supervisor do
+    unless Process.whereis(Regents.Autolaunch.TaskSupervisor),
+      do: start_supervised!({Task.Supervisor, name: Regents.Autolaunch.TaskSupervisor})
   end
 
   test "only a writable serving node with chain polling enabled starts the warmer" do
@@ -91,7 +116,8 @@ defmodule Regents.Autolaunch.LiveStreamsTest do
     configure(:autolaunch_robinhood_deployment, :unset)
     configure(:earn, :off)
     configure(:covered_calls, :off)
-    start_supervised!({Task.Supervisor, name: Regents.Autolaunch.TaskSupervisor})
+    ensure_task_supervisor()
+
     sample = sample()
     [fresh, old] = sample.spreads
     old = %{old | observed_at: DateTime.add(sample.observed_at, -301)}
@@ -112,10 +138,12 @@ defmodule Regents.Autolaunch.LiveStreamsTest do
     )
 
     configure(:autolaunch_base_deployment_id, "base-mainnet")
+    # The concurrent spread reader must stay offline while the book stub runs.
+    configure(:base_read_rpc_url, :unset)
     configure(:autolaunch_robinhood_deployment, :unset)
     configure(:earn, :off)
     configure(:covered_calls, :on)
-    start_supervised!({Task.Supervisor, name: Regents.Autolaunch.TaskSupervisor})
+    ensure_task_supervisor()
 
     path =
       Path.join(
@@ -150,7 +178,11 @@ defmodule Regents.Autolaunch.LiveStreamsTest do
       })
     )
 
-    on_exit(fn -> File.rm(path) end)
+    on_exit(fn ->
+      :persistent_term.erase({Regents.Autolaunch.CoveredCalls.Deployment, path})
+      File.rm(path)
+    end)
+
     configure(:autolaunch_base_covered_calls_deployment, path)
 
     now = DateTime.utc_now(:second)
@@ -200,15 +232,22 @@ defmodule Regents.Autolaunch.LiveStreamsTest do
         id: :covered_calls_book_state
       )
 
+    # This synchronous case borrows only the name. ExUnit stops the stub before
+    # on_exit restores the original process with its state and ETS table intact.
+    if original = Process.whereis(Book) do
+      on_exit(fn -> Process.register(original, Book) end)
+      Process.unregister(Book)
+    end
+
     _book_pid =
       start_supervised!(%{
-        id: Regents.Autolaunch.CoveredCalls.Book,
+        id: Book,
         start:
           {GenServer, :start_link,
            [
              BookStub,
              book_stub,
-             [name: Regents.Autolaunch.CoveredCalls.Book]
+             [name: Book]
            ]}
       })
 

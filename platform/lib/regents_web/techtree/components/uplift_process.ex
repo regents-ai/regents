@@ -138,49 +138,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
     cases = comp.cases
     repeats = comp.repeats
     total = length(cases)
-    visible_cases = Enum.take(cases, @max_map_leaves)
-    chunk_size = max(1, ceil(length(visible_cases) / 3))
-
-    branch_names = ["held-out.batch-a", "held-out.batch-b", "held-out.batch-c"]
-
-    branches =
-      visible_cases
-      |> Enum.chunk_every(chunk_size)
-      |> Enum.with_index()
-      |> Enum.map(fn {slice, idx} ->
-        leaves =
-          Enum.map(slice, fn c ->
-            state =
-              case c.change do
-                :better -> :improved
-                :worse -> :worse
-                :same -> :same
-              end
-
-            %{
-              id: c.id,
-              tag: TrainCopy.change(c),
-              label: "/" <> c.id,
-              state: state,
-              detail:
-                "Original #{TrainCopy.solved(c.original, repeats)} → Revised #{TrainCopy.solved(c.improved, repeats)} · #{TrainCopy.model_name(comp)} · #{TrainCopy.scorer_name(comp)}",
-              badge:
-                case state do
-                  :improved -> "Improved #{TrainCopy.change(c)}"
-                  :worse -> "Regression #{TrainCopy.change(c)}"
-                  :same -> "Held steady (#{TrainCopy.solved(c.improved, repeats)})"
-                end
-            }
-          end)
-
-        %{
-          id: "branch-#{idx + 1}",
-          name: Enum.at(branch_names, idx, "held-out.batch-#{idx + 1}"),
-          improved_count: Enum.count(leaves, &(&1.state in [:improved, :same])),
-          flagged_count: Enum.count(leaves, &(&1.state == :worse)),
-          leaves: leaves
-        }
-      end)
+    branches = case_branches(cases, "branch", "held-out.batch", &comparison_leaf(&1, comp))
 
     orig_pct = TrainCopy.percent(comp.final.original)
     rev_pct = TrainCopy.percent(comp.final.improved)
@@ -310,59 +268,18 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
   @spec from_order(Order.t()) :: model()
   def from_order(%Order{} = order) do
     lane_name = Services.fetch!(order.lane).name
-    lp = if is_map(order.live_progress), do: LiveTelemetry.strip_internal_keys(order.live_progress), else: %{}
+
+    lp =
+      if is_map(order.live_progress),
+        do: LiveTelemetry.strip_internal_keys(order.live_progress),
+        else: %{}
+
     stage_rank = LiveTelemetry.stage_rank(order.state, lp)
 
     step = fn id, tag, label, needed_rank, detail ->
-      state =
-        cond do
-          order.state in [:cancelled, :failed, :refused, :expired] and needed_rank == stage_rank ->
-            :worse
-
-          stage_rank > needed_rank ->
-            :improved
-
-          stage_rank == needed_rank ->
-            :same
-
-          true ->
-            :queued
-        end
-
-      badge =
-        case state do
-          :improved -> "Completed"
-          :same -> "In progress"
-          :worse -> "Halted"
-          :queued -> "Queued"
-        end
-
-      %{id: id, tag: tag, label: label, state: state, detail: detail, badge: badge}
+      {state, badge} = step_status(order.state, stage_rank, needed_rank)
+      leaf(id, tag, label, state, detail, badge)
     end
-
-    baseline_detail =
-      case lp["baseline_rate"] || lp["baseline_score"] do
-        val when is_number(val) ->
-          raw_pct = if val <= 1.0, do: val * 100.0, else: val * 1.0
-          "Multi-repeat baseline measured: #{Format.fixed(Format.clamp_pct(raw_pct), 1)}%."
-
-        _ ->
-          "Multi-repeat baseline measured on your current setup."
-      end
-
-    uplift_detail =
-      case {lp["attempt"], lp["max_attempts"], lp["best_rate"] || lp["best_score"]} do
-        {a, m, best} when is_integer(a) and is_integer(m) and is_number(best) ->
-          raw_pct = if best <= 1.0, do: best * 100.0, else: best * 1.0
-
-          "Search round #{Format.int(a)} of #{Format.int(m)} · current best #{Format.fixed(Format.clamp_pct(raw_pct), 1)}%."
-
-        {a, m, _} when is_integer(a) and is_integer(m) ->
-          "Executing search round #{Format.int(a)} of #{Format.int(m)} inside cap."
-
-        _ ->
-          "Candidate revision or training run executed inside budget cap."
-      end
 
     intake_leaves = [
       step.("intake-req", "REQ", "/order-request", 1, "Order submitted for #{lane_name} lane."),
@@ -411,14 +328,14 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
         "BAS",
         "/multi-repeat-base",
         9,
-        baseline_detail
+        baseline_detail(lp)
       ),
       step.(
         "run-uplift",
         "RUN",
         if(order.lane == :skills, do: "/gepa-and-skillopt", else: "/uplift-lever"),
         10,
-        uplift_detail
+        uplift_detail(lp)
       ),
       step.(
         "run-screen",
@@ -429,7 +346,76 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
       )
     ]
 
-    gate_leaves = [
+    gate_leaves = gate_leaves(step, order.lane == :skills)
+
+    branches = [
+      make_branch("intake", "01.intake-and-scope", intake_leaves),
+      make_branch("execution", "02.baseline-and-uplift", run_leaves),
+      make_branch("handover", "03.heldout-and-handover", gate_leaves)
+    ]
+
+    all_leaves = intake_leaves ++ run_leaves ++ gate_leaves
+
+    findings = order_findings(order, lane_name)
+
+    %{
+      key: "order:" <> order.id,
+      kind: :order,
+      eyebrow: "Active Uplift Order · #{lane_name}",
+      root_label: order.title,
+      root_badge: human_order_state(order.state),
+      root_meta: "#{lane_name} · Order #{String.slice(order.id, 0, 8)}",
+      summary_line: order.success || "Reproducible uplift run with 100% artifact ownership.",
+      counts: %{
+        total: length(all_leaves),
+        queued: Enum.count(all_leaves, &(&1.state == :queued)),
+        verified: Enum.count(all_leaves, &(&1.state in [:improved, :same])),
+        flagged: Enum.count(all_leaves, &(&1.state == :worse)),
+        findings: length(findings),
+        deliverables: length(findings)
+      },
+      legend_labels: {"Queued", "Completed / Active", "Blocked"},
+      branches: branches,
+      findings: findings
+    }
+  end
+
+  defp step_status(state, rank, needed) do
+    cond do
+      rank < needed -> {:queued, "Queued"}
+      rank > needed -> {:improved, "Completed"}
+      state in [:cancelled, :failed, :refused, :expired] -> {:worse, "Halted"}
+      true -> {:same, "In progress"}
+    end
+  end
+
+  defp baseline_detail(lp) do
+    case lp["baseline_rate"] || lp["baseline_score"] do
+      val when is_number(val) -> "Multi-repeat baseline measured: #{progress_percent(val)}%."
+      _ -> "Multi-repeat baseline measured on your current setup."
+    end
+  end
+
+  defp uplift_detail(lp) do
+    case {lp["attempt"], lp["max_attempts"], lp["best_rate"] || lp["best_score"]} do
+      {a, m, best} when is_integer(a) and is_integer(m) and is_number(best) ->
+        "Search round #{Format.int(a)} of #{Format.int(m)} · current best #{progress_percent(best)}%."
+
+      {a, m, _} when is_integer(a) and is_integer(m) ->
+        "Executing search round #{Format.int(a)} of #{Format.int(m)} inside cap."
+
+      _ ->
+        "Candidate revision or training run executed inside budget cap."
+    end
+  end
+
+  defp progress_percent(value) do
+    raw = if value <= 1.0, do: value * 100.0, else: value * 1.0
+    Format.fixed(Format.clamp_pct(raw), 1)
+  end
+
+  defp gate_leaves(step, skills?) do
+    [
       step.(
         "gate-final",
         "TST",
@@ -440,9 +426,9 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
       step.(
         "gate-verdict",
         "VRD",
-        if(order.lane == :skills, do: "/final-env-probes", else: "/honest-verdict"),
+        if(skills?, do: "/final-env-probes", else: "/honest-verdict"),
         13,
-        if(order.lane == :skills,
+        if(skills?,
           do: "Dual statistical gate + Final Env targeted boundary regression probes.",
           else: "Statistical significance & cost-per-successful-task check."
         )
@@ -452,7 +438,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
         "PKG",
         "/sha256-package",
         14,
-        if(order.lane == :skills,
+        if(skills?,
           do: "Signed Skill + Initial/Final Env archive with rollback patch and local rerun.",
           else: "Signed deliverable archive with rollback kit and local rerun command."
         )
@@ -465,24 +451,18 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
         "Team adoption plan & live production rollout tracking."
       )
     ]
+  end
 
-    branches = [
-      make_branch("intake", "01.intake-and-scope", intake_leaves),
-      make_branch("execution", "02.baseline-and-uplift", run_leaves),
-      make_branch("handover", "03.heldout-and-handover", gate_leaves)
-    ]
+  defp order_findings(order, lane_name) do
+    success = order.success || "Measured Task Success & Cost per Successful Task"
 
-    all_leaves = intake_leaves ++ run_leaves ++ gate_leaves
-
-    findings = [
+    [
       %{
         id: "ord-scope",
         code: "S",
         tone: :warning,
-        title:
-          "Success bar locked: #{truncate(order.success || "Measured Task Success & Cost per Successful Task", 96)}",
-        tooltip:
-          "Success bar locked: #{order.success || "Measured Task Success & Cost per Successful Task"}",
+        title: "Success bar locked: #{truncate(success, 96)}",
+        tooltip: "Success bar locked: #{success}",
         status: "Confirmed",
         chain_role: :source_a,
         deliverable_ref: "regents call techtree_orders_show (#{String.slice(order.id, 0, 8)}…)",
@@ -524,27 +504,6 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
         external: false
       }
     ]
-
-    %{
-      key: "order:" <> order.id,
-      kind: :order,
-      eyebrow: "Active Uplift Order · #{lane_name}",
-      root_label: order.title,
-      root_badge: human_order_state(order.state),
-      root_meta: "#{lane_name} · Order #{String.slice(order.id, 0, 8)}",
-      summary_line: order.success || "Reproducible uplift run with 100% artifact ownership.",
-      counts: %{
-        total: length(all_leaves),
-        queued: Enum.count(all_leaves, &(&1.state == :queued)),
-        verified: Enum.count(all_leaves, &(&1.state in [:improved, :same])),
-        flagged: Enum.count(all_leaves, &(&1.state == :worse)),
-        findings: length(findings),
-        deliverables: length(findings)
-      },
-      legend_labels: {"Queued", "Completed / Active", "Blocked"},
-      branches: branches,
-      findings: findings
-    }
   end
 
   @doc "Builds a delivered project held-out case workbench for `/techtree/account/projects/:id`."
@@ -553,64 +512,12 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
       when is_list(cases) and cases != [] do
     total = length(cases)
 
-    {verified_total, flagged_total} =
-      Enum.reduce(cases, {0, 0}, fn item, {ver, flg} ->
-        orig = item["original_solved"] || 0
-        sel = item["selected_solved"] || 0
-        if sel < orig, do: {ver, flg + 1}, else: {ver + 1, flg}
+    flagged_total =
+      Enum.count(cases, fn item ->
+        (item["selected_solved"] || 0) < (item["original_solved"] || 0)
       end)
 
-    visible_cases = Enum.take(cases, @max_map_leaves)
-    chunk_size = max(1, ceil(length(visible_cases) / 3))
-    branch_names = ["final.slice-a", "final.slice-b", "final.slice-c"]
-
-    branches =
-      visible_cases
-      |> Enum.chunk_every(chunk_size)
-      |> Enum.with_index()
-      |> Enum.map(fn {slice, idx} ->
-        leaves =
-          Enum.map(slice, fn item ->
-            orig = item["original_solved"] || 0
-            sel = item["selected_solved"] || 0
-            rep = item["repeats"] || 1
-            delta = sel - orig
-
-            state =
-              cond do
-                delta > 0 -> :improved
-                delta < 0 -> :worse
-                true -> :same
-              end
-
-            tag =
-              cond do
-                delta > 0 -> "+#{delta}"
-                delta < 0 -> "−#{-delta}"
-                true -> "0"
-              end
-
-            %{
-              id: to_string(item["id"]),
-              tag: tag,
-              label: "/" <> to_string(item["id"]),
-              state: state,
-              detail: "Before #{orig} of #{rep} → After #{sel} of #{rep}",
-              badge:
-                case state do
-                  :improved -> "Improved #{tag}"
-                  :worse -> "Worse #{tag}"
-                  :same -> "Same (#{sel}/#{rep})"
-                end
-            }
-          end)
-
-        make_branch(
-          "proj-branch-#{idx + 1}",
-          Enum.at(branch_names, idx, "final.slice-#{idx + 1}"),
-          leaves
-        )
-      end)
+    branches = case_branches(cases, "proj-branch", "final.slice", &project_leaf/1)
 
     summary = project.manifest["summary"] || %{}
 
@@ -650,8 +557,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
         id: "proj-sha",
         code: "V",
         tone: :accent,
-        title:
-          proj_sha_finding_title(sha_short, summary, project.manifest["env_evolution"]),
+        title: proj_sha_finding_title(sha_short, summary, project.manifest["env_evolution"]),
         status: "Confirmed",
         chain_role: :source_b,
         deliverable_ref: "sha256:#{sha_short}",
@@ -673,7 +579,7 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
       counts: %{
         total: total,
         queued: 0,
-        verified: verified_total,
+        verified: total - flagged_total,
         flagged: flagged_total,
         findings: length(findings),
         deliverables: length(findings)
@@ -1069,6 +975,53 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
       </div>
     </div>
     """
+  end
+
+  defp case_branches(cases, id, name, to_leaf) do
+    visible = Enum.take(cases, @max_map_leaves)
+    chunk_size = max(1, ceil(length(visible) / 3))
+
+    visible
+    |> Enum.chunk_every(chunk_size)
+    |> Enum.with_index(fn items, index ->
+      suffix = Enum.at(~w(a b c), index)
+      make_branch("#{id}-#{index + 1}", "#{name}-#{suffix}", Enum.map(items, to_leaf))
+    end)
+  end
+
+  defp comparison_leaf(item, comp) do
+    tag = TrainCopy.change(item)
+    original = TrainCopy.solved(item.original, comp.repeats)
+    revised = TrainCopy.solved(item.improved, comp.repeats)
+
+    detail =
+      "Original #{original} → Revised #{revised} · #{TrainCopy.model_name(comp)} · #{TrainCopy.scorer_name(comp)}"
+
+    {state, badge} =
+      case item.change do
+        :better -> {:improved, "Improved #{tag}"}
+        :worse -> {:worse, "Regression #{tag}"}
+        :same -> {:same, "Held steady (#{revised})"}
+      end
+
+    leaf(item.id, tag, "/" <> item.id, state, detail, badge)
+  end
+
+  defp project_leaf(item) do
+    id = to_string(item["id"])
+    orig = item["original_solved"] || 0
+    sel = item["selected_solved"] || 0
+    rep = item["repeats"] || 1
+    delta = sel - orig
+
+    {state, tag, badge} =
+      cond do
+        delta > 0 -> {:improved, "+#{delta}", "Improved +#{delta}"}
+        delta < 0 -> {:worse, "−#{-delta}", "Worse −#{-delta}"}
+        true -> {:same, "0", "Same (#{sel}/#{rep})"}
+      end
+
+    leaf(id, tag, "/" <> id, state, "Before #{orig} of #{rep} → After #{sel} of #{rep}", badge)
   end
 
   defp make_branch(id, name, leaves) do

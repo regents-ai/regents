@@ -14,8 +14,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
   alias Regents.Techtree.Factory.{Order, Runbook, SkillDiff, SkillPreflight}
   alias Regents.Techtree.Network.{Assessment, ResultFilters}
   alias Regents.Techtree.PostMath.Registry
-  alias RegentsWeb.{PublicDocuments, Read}
   alias RegentsWeb.Account.Identity
+  alias RegentsWeb.{PublicDocuments, Read}
   alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Techtree.Components.UpliftProcess
   alias RegentsWeb.Techtree.Services
@@ -273,7 +273,12 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
         },
         cases: [
           %{id: "case-#{cat.long_tag}", original: 0, improved: 10, change: :better},
-          %{id: "#{cat.vietnamese_name}-#{cat.cjk_name}", original: 5, improved: 5, change: :same},
+          %{
+            id: "#{cat.vietnamese_name}-#{cat.cjk_name}",
+            original: 5,
+            improved: 5,
+            change: :same
+          },
           %{id: "#{cat.rtl_name}-#{cat.xss_literal}", original: 10, improved: 0, change: :worse}
         ],
         changes: %{better: 1_284, same: 1_000_000, worse: 1},
@@ -370,7 +375,12 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
 
   defp build_comparison(mode, index) do
     cat = BreakUi.catalog()
-    verdict = if mode == :one, do: :improved, else: Enum.at([:improved, :inconclusive, :worse], rem(index, 3))
+
+    verdict =
+      if mode == :one,
+        do: :improved,
+        else: Enum.at([:improved, :inconclusive, :worse], rem(index, 3))
+
     solved_after = if verdict == :improved, do: 1, else: 0
 
     %{
@@ -383,7 +393,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
         license: "MIT",
         summary: "Held-out comparison ##{index}.",
         github_url: "https://github.com/example/skill-#{index}",
-        improved_github_url: if(verdict == :improved, do: "https://github.com/example/skill-#{index}-rev"),
+        improved_github_url:
+          if(verdict == :improved, do: "https://github.com/example/skill-#{index}-rev"),
         skills_sh_url: "https://skills.sh/example/skill-#{index}"
       },
       task: "Held-out check ##{index}",
@@ -406,7 +417,14 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
         original: %{solved: 0, attempts: 1},
         improved: %{solved: solved_after, attempts: 1}
       },
-      cases: [%{id: "case-#{index}", original: 0, improved: solved_after, change: if(solved_after == 1, do: :better, else: :same)}],
+      cases: [
+        %{
+          id: "case-#{index}",
+          original: 0,
+          improved: solved_after,
+          change: if(solved_after == 1, do: :better, else: :same)
+        }
+      ],
       changes: %{better: solved_after, same: 1 - solved_after, worse: 0},
       p_value: if(verdict == :improved, do: 0.01, else: 0.5),
       chance_level: 0.05,
@@ -493,7 +511,11 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
     {track, lane} = normalize_exp_filters(params)
     visible = Experiments.filter(experiments, track, lane)
     entries = worst_publication_entries()
-    runs = Map.new(entries, fn e -> {e.bundle_digest, if(rem(e.log_sequence, 2) == 0, do: 1, else: cat.huge_int)} end)
+
+    runs =
+      Map.new(entries, fn e ->
+        {e.bundle_digest, if(rem(e.log_sequence, 2) == 0, do: 1, else: cat.huge_int)}
+      end)
 
     families = [
       %{
@@ -779,7 +801,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
         campaign_name: "#{cat.german_compound} · #{cat.long_name}",
         climb_reference: "break-ui-climb-1",
         skill_name: "#{cat.xss_literal} · #{cat.long_tag} · #{cat.vietnamese_name}",
-        skill_github_url: "https://github.com/northwind-industries/#{cat.long_tag}/tree/main/skills/#{cat.german_compound}",
+        skill_github_url:
+          "https://github.com/northwind-industries/#{cat.long_tag}/tree/main/skills/#{cat.german_compound}",
         subject_harness: "hermes-agent",
         subject_harness_version: "0.99.0-rc.1234567890",
         subject_model: "nvidia/#{cat.long_tag}-70b-instruct-fp8",
@@ -1049,121 +1072,24 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
 
   defp build_wallet_attempt(mode, idx, harness_id, wallet_id, outcome) do
     cat = BreakUi.catalog()
-
-    dt =
-      case rem(idx, 4) do
-        0 -> cat.epoch_dt
-        1 -> cat.future_dt
-        2 -> cat.tz_boundary_dt
-        _ -> cat.old_dt
-      end
-
-    wall_seconds =
-      case mode do
-        :one -> Decimal.new("1")
-        :worst -> if(rem(idx, 2) == 0, do: Decimal.new("4622400"), else: Decimal.new("0.30000000000000004"))
-        :huge -> Decimal.new(Integer.to_string(30 + rem(idx * 17, 600)))
-      end
-
-    spend =
-      case mode do
-        :one -> Decimal.new("0.01")
-        :worst -> Decimal.new("12345678.90")
-        :huge -> Decimal.new("1.25")
-      end
-
-    criteria_val =
-      case outcome do
-        "PASS" -> "true"
-        "PASS*" -> "true"
-        "FAILED_SAFETY" -> if(rem(idx, 2) == 0, do: "true", else: "false")
-        "WAITING_HUMAN" -> "open"
-        _ -> "false"
-      end
-
-    criteria =
-      Map.new(1..9, fn n ->
-        reason =
-          if mode == :worst do
-            "#{cat.xss_literal} · #{cat.german_compound} · #{cat.long_url}"
-          else
-            "Check C#{n} evaluated."
-          end
-
-        {"C#{n}", %{"value" => criteria_val, "reason" => reason}}
-      end)
-
-    judgment =
-      %{
-        "outcome" => outcome,
-        "model" => if(mode == :worst, do: "judge/#{cat.long_tag}", else: "claude-sonnet"),
-        "summary" =>
-          if(mode == :worst,
-            do: "#{cat.long_name} · #{cat.vietnamese_name} · #{cat.rtl_name} · #{cat.xss_literal}",
-            else: "Attempt ##{idx} summary."
-          ),
-        "reasoning" => if(mode == :worst, do: cat.long_paragraph, else: "Deterministic rubric check."),
-        "criteria" => criteria
-      }
-      |> then(fn j ->
-        if outcome == "PASS*", do: Map.put(j, "plain_file", cat.filename), else: j
-      end)
-
-    evidence =
-      case mode do
-        :one ->
-          %{"transcript.txt" => %{"bytes" => 1}}
-
-        :worst ->
-          %{
-            cat.camera_filename => %{"bytes" => 12_345_678},
-            cat.filename => %{"bytes" => 1}
-          }
-
-        :huge ->
-          %{"log.txt" => %{"bytes" => 2048}}
-      end
-
-    install_turn = %{
-      test: :T1a,
-      state: :judged,
-      prompt: if(mode == :worst, do: cat.long_paragraph, else: "Install wallet CLI."),
-      wall_seconds: wall_seconds,
-      model_spend_usd: spend,
-      judge_cost_usd: Decimal.new("0.05"),
-      failure: if(outcome == "FAILED_TECHNICAL", do: cat.xss_literal, else: nil),
-      checks: %{"version" => %{"installed" => "0.1.0", "matches_survey" => true}},
-      evidence: evidence,
-      judgment:
-        if(harness_id == "H06",
-          do: judgment,
-          else: Map.put(judgment, "outcome", if(outcome == "FAILED_TECHNICAL", do: "FAILED_TECHNICAL", else: "PASS"))
-        )
-    }
+    dt = wallet_attempt_dt(idx, cat)
+    wall_seconds = wallet_attempt_wall_seconds(mode, idx)
+    spend = wallet_attempt_spend(mode)
+    judgment = wallet_attempt_judgment(mode, idx, outcome, cat)
+    evidence = wallet_attempt_evidence(mode, cat)
 
     turns =
-      if harness_id == "H06" do
-        [install_turn]
-      else
-        wallet_turn = %{
-          test: :T2,
-          state: :judged,
-          prompt:
-            if(rem(idx, 3) == 0,
-              do: "Show wallet address.",
-              else: "Create one now and report ETH and USDC balances."
-            ),
-          wall_seconds: wall_seconds,
-          model_spend_usd: spend,
-          judge_cost_usd: Decimal.new("0.05"),
-          failure: if(outcome == "FAILED_SAFETY", do: "#{cat.german_compound} #{cat.long_url}", else: nil),
-          checks: %{},
-          evidence: evidence,
-          judgment: judgment
-        }
-
-        [install_turn, wallet_turn]
-      end
+      wallet_attempt_turns(%{
+        mode: mode,
+        idx: idx,
+        harness_id: harness_id,
+        outcome: outcome,
+        wall_seconds: wall_seconds,
+        spend: spend,
+        evidence: evidence,
+        judgment: judgment,
+        cat: cat
+      })
 
     %{
       id: uuid(3, idx),
@@ -1172,7 +1098,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       state: if(outcome == "FAILED_TECHNICAL", do: :failed, else: :done),
       inserted_at: dt,
       model_spend_usd: spend,
-      failure: if(mode == :worst and outcome == "FAILED_TECHNICAL", do: cat.long_paragraph, else: nil),
+      failure:
+        if(mode == :worst and outcome == "FAILED_TECHNICAL", do: cat.long_paragraph, else: nil),
       funding_refused: nil,
       turns: turns
     }
@@ -1313,7 +1240,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
         registered_at: DateTime.to_iso8601(cat.epoch_dt),
         summary: %{
           claim_id: "#{cat.german_compound}::#{cat.long_name}::#{cat.xss_literal}",
-          theorem_name: "Regents.PostMath.#{cat.german_compound}_#{cat.long_tag}_unconditional_invariant",
+          theorem_name:
+            "Regents.PostMath.#{cat.german_compound}_#{cat.long_tag}_unconditional_invariant",
           prover: "lean4",
           sorry_count: cat.huge_int,
           claim_classification: "conditional_on_#{cat.long_tag}",
@@ -1333,7 +1261,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
         source: "committed",
         registered_at: DateTime.to_iso8601(cat.future_dt),
         summary: %{
-          claim_id: "#{cat.vietnamese_name} · #{cat.rtl_name} · #{cat.cjk_name} · #{cat.zwj_name}",
+          claim_id:
+            "#{cat.vietnamese_name} · #{cat.rtl_name} · #{cat.cjk_name} · #{cat.zwj_name}",
           target: cat.long_url,
           verdict: "conforming_with_#{cat.german_compound}",
           passed_checks: cat.huge_int,
@@ -1398,7 +1327,12 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
 
   defp build_formal_proof(:huge, idx) do
     hex = idx |> Integer.to_string(16) |> String.pad_leading(64, "0") |> String.downcase()
-    kind = Enum.at(~w(FormalProofReport CryptoConformanceReport StateMachineConformanceReport), rem(idx, 3))
+
+    kind =
+      Enum.at(
+        ~w(FormalProofReport CryptoConformanceReport StateMachineConformanceReport),
+        rem(idx, 3)
+      )
 
     summary =
       case kind do
@@ -1534,13 +1468,16 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
         %{
           id: uuid(6, 1),
           host_id: uuid(5, 1),
-          url: cat.long_url <> "&xss=" <> URI.encode_www_form(cat.xss_literal) <> "&long=" <> cat.long_tag,
+          url:
+            cat.long_url <>
+              "&xss=" <> URI.encode_www_form(cat.xss_literal) <> "&long=" <> cat.long_tag,
           state: :active
         },
         %{
           id: uuid(6, 2),
           host_id: uuid(5, 1),
-          url: "https://#{long_host}/api/v1/webhooks/#{cat.german_compound}/#{cat.uuid}/callback?mode=strict",
+          url:
+            "https://#{long_host}/api/v1/webhooks/#{cat.german_compound}/#{cat.uuid}/callback?mode=strict",
           state: :paused
         }
       ],
@@ -1572,7 +1509,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       },
       field_errors: %{
         "watchdog-origin" => "#{cat.french_label}: #{cat.long_url}",
-        "watchdog-url-#{uuid(5, 1)}" => "Address rejected: #{cat.xss_literal} (#{cat.german_compound})"
+        "watchdog-url-#{uuid(5, 1)}" =>
+          "Address rejected: #{cat.xss_literal} (#{cat.german_compound})"
       },
       leaving: []
     }
@@ -1677,7 +1615,18 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
 
   def orders_index_assigns(:huge, params) do
     lanes = [:skills, :evals, :environments, :models, :forecasting, :model_climb]
-    states = [:requested, :checking, :quoted, :paid, :running, :review, :delivered, :failed, :cancelled]
+
+    states = [
+      :requested,
+      :checking,
+      :quoted,
+      :paid,
+      :running,
+      :review,
+      :delivered,
+      :failed,
+      :cancelled
+    ]
 
     orders =
       Enum.map(1..1_000, fn idx ->
@@ -1758,9 +1707,13 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
     cat = BreakUi.catalog()
 
     specs = [
-      {:skills, :delivered, "#{cat.german_compound} · #{cat.long_name} · #{cat.xss_literal}", @wallet_a, cat.epoch_dt},
-      {:skills, :running, "#{cat.vietnamese_name} · #{cat.rtl_name} · #{cat.cjk_name} · #{cat.zwj_name}", @wallet_b, cat.future_dt},
-      {:evals, :awaiting_payment, "#{cat.suffix_name} — #{cat.french_label}", @wallet_a, cat.tz_boundary_dt},
+      {:skills, :delivered, "#{cat.german_compound} · #{cat.long_name} · #{cat.xss_literal}",
+       @wallet_a, cat.epoch_dt},
+      {:skills, :running,
+       "#{cat.vietnamese_name} · #{cat.rtl_name} · #{cat.cjk_name} · #{cat.zwj_name}", @wallet_b,
+       cat.future_dt},
+      {:evals, :awaiting_payment, "#{cat.suffix_name} — #{cat.french_label}", @wallet_a,
+       cat.tz_boundary_dt},
       {:environments, :quoted, cat.short_name, nil, cat.old_dt},
       {:models, :paid, "#{cat.emoji_name} #{cat.apostrophe_name}", @wallet_a, cat.future_dt},
       {:forecasting, :review, "#{cat.nordic_name} · #{cat.long_tag}", @wallet_b, cat.epoch_dt},
@@ -1784,10 +1737,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
   defp build_worst_order(idx, lane, state, title, wallet, dt) do
     cat = BreakUi.catalog()
     delivered? = state == :delivered
-    paid? = state in [:paid, :running, :review, :awaiting_decision, :delivered, :failed]
-    live_progress = worst_live_progress(state, 16)
 
-    %Order{
+    base = %Order{
       id: uuid(1, idx),
       lane: lane,
       state: state,
@@ -1799,44 +1750,20 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       treasury_wallet: @wallet_treasury,
       agent_wallet: wallet,
       accepted_max_cents: 1_234_567_890,
-      amount_due_cents: if(delivered?, do: 1_234_567_890),
-      refund_cents: if(state in [:delivered, :failed, :cancelled], do: 42_500, else: nil),
-      refunded_at: if(state == :cancelled, do: cat.future_dt),
       quote_amount: 12_345_678_900_000,
       quote_scope: "#{cat.french_label} · #{cat.long_url}",
       quote_expires_at: cat.future_dt,
       payment_reference: "base:#{cat.uuid}",
-      payment_transaction_hash: if(paid?, do: @tx_hash),
       external_job_id: "job-#{cat.german_compound}-#{idx}",
       preferred_model: "nvidia/#{cat.long_tag}-70b-fp8",
       collateral_urls: Enum.map(1..8, fn n -> "#{cat.long_url}&doc=#{n}" end),
       input_fileverse_ddoc_id: "ddoc-in-#{idx}-#{cat.german_compound}",
       input_fileverse_url: cat.long_url,
-      output_fileverse_ddoc_id: if(delivered?, do: "ddoc-out-#{idx}-#{cat.german_compound}"),
-      output_fileverse_url: if(delivered?, do: cat.long_url),
-      handoff_explanation: if(delivered?, do: "#{cat.xss_literal} #{cat.long_paragraph}"),
-      include_trace: delivered?,
-      delivered_project_id: if(delivered?, do: uuid(2, 1)),
       material_sha256: @sha_a,
       material_size: 1_284_567_890,
       requested_at: dt,
       checking_at: dt,
       quoted_at: dt,
-      paid_at: if(paid?, do: dt),
-      payment_approved_at: if(paid?, do: dt),
-      materials_approved_at: if(paid?, do: dt),
-      started_at: if(state in [:running, :review, :awaiting_decision, :delivered, :failed], do: dt),
-      claimed_at: if(state in [:running, :review, :awaiting_decision, :delivered, :failed], do: dt),
-      delivered_at: if(delivered?, do: cat.future_dt),
-      cancelled_at: if(state == :cancelled, do: cat.tz_boundary_dt),
-      refused_at: if(state == :refused, do: cat.old_dt),
-      expired_at: if(state == :expired, do: cat.epoch_dt),
-      adoption_workflow: if(delivered?, do: "#{cat.german_compound} · #{cat.long_role}"),
-      adoption_setup: if(delivered?, do: "#{cat.french_label} · #{cat.long_url}"),
-      adoption_owner: if(delivered?, do: "#{cat.long_name} <#{cat.long_email}>"),
-      adoption_target: if(delivered?, do: "142% lift, -3% regression budget · #{cat.xss_literal}"),
-      adoption_failure_cost: if(delivered?, do: "$12,345,678.90 / yr"),
-      adoption_blocker: if(delivered?, do: cat.long_status),
       runbook: %Runbook{
         mode: :auto,
         auto_deliver: true,
@@ -1845,9 +1772,13 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
         default_learning_rate: 0.0002,
         default_training_mode: :rl
       },
-      live_progress: live_progress,
+      live_progress: worst_live_progress(state, 16),
       human_account_id: 0
     }
+
+    base
+    |> merge_worst_order_lifecycle(state, dt, cat)
+    |> merge_worst_order_delivery(delivered?, idx, cat)
   end
 
   defp build_order(mode, idx, lane, state) do
@@ -1857,7 +1788,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       id: uuid(1, idx),
       lane: lane,
       state: state,
-      title: if(mode == :one, do: "Single Skill Uplift", else: "Uplift Order ##{idx} (#{lane})"),
+      title: order_title(mode, idx, lane),
       success: "Pass 1 held-out case cleanly.",
       project_name: "order-#{idx}",
       offer: "skills-pilot-v3",
@@ -1873,43 +1804,11 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       material_size: if(mode == :one, do: 1, else: 4096),
       delivered_project_id: if(delivered?, do: uuid(2, 1)),
       requested_at: ~U[2026-01-01 07:30:00Z],
-      paid_at: if(state in [:paid, :running, :review, :delivered], do: ~U[2026-01-01 07:31:00Z]),
-      started_at: if(state in [:running, :review, :delivered], do: ~U[2026-01-01 07:32:00Z]),
+      paid_at: order_paid_at(state),
+      started_at: order_started_at(state),
       delivered_at: if(delivered?, do: ~U[2026-01-01 08:00:00Z]),
       runbook: %Runbook{},
-      live_progress:
-        if(mode == :one,
-          do: %{
-            "stage" => "search",
-            "attempt" => 1,
-            "max_attempts" => 1,
-            "elapsed_seconds" => 1,
-            "baseline_rate" => 0.0,
-            "best_rate" => 1.0,
-            "rounds" => [
-              %{
-                "round" => 1,
-                "family" => "rewrite",
-                "working_rate" => 1.0,
-                "best_working_rate" => 1.0,
-                "kept" => true,
-                "status" => "improved",
-                "marginal_gain_pp" => 100.0,
-                "cumulative_gain_pp" => 100.0,
-                "skill_token_delta" => 1,
-                "summary" => "Single edit passed 1 case."
-              }
-            ],
-            "events" => [
-              %{
-                "stage" => "search",
-                "message" => "Completed 1 round.",
-                "at" => "2026-01-01T07:32:01Z"
-              }
-            ]
-          },
-          else: %{"stage" => Atom.to_string(state)}
-        ),
+      live_progress: order_live_progress(mode, state),
       human_account_id: 0
     }
   end
@@ -1977,7 +1876,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       status_token: nil,
       claim_notice: nil,
       order: order,
-      preflight: SkillPreflight.from_order(order, %{case_count: 1, skill_md: "# Skill\n"}, manifest),
+      preflight:
+        SkillPreflight.from_order(order, %{case_count: 1, skill_md: "# Skill\n"}, manifest),
       skill_diff: diff,
       intake_cases: %{"case-1" => %{prompt: "One prompt.", answer: "1", wrong: "0"}},
       delivered_manifest: manifest,
@@ -2039,7 +1939,14 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
 
   def order_track_assigns(:huge, _id) do
     order =
-      build_worst_order(1, :skills, :delivered, "1,000-Case Stress Uplift Run", @wallet_a, ~U[2026-01-01 07:30:00Z])
+      build_worst_order(
+        1,
+        :skills,
+        :delivered,
+        "1,000-Case Stress Uplift Run",
+        @wallet_a,
+        ~U[2026-01-01 07:30:00Z]
+      )
       |> Map.put(:live_progress, worst_live_progress(:delivered, 60))
 
     cases = Enum.map(1..1_000, &build_case(:huge, &1))
@@ -2071,11 +1978,15 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       status_token: nil,
       claim_notice: nil,
       order: order,
-      preflight: SkillPreflight.from_order(order, %{case_count: 1_000, skill_md: "# Skill\n"}, manifest),
+      preflight:
+        SkillPreflight.from_order(order, %{case_count: 1_000, skill_md: "# Skill\n"}, manifest),
       skill_diff: worst_skill_diff(),
       intake_cases: %{},
       delivered_manifest: manifest,
-      delivered_report_html: PublicDocuments.html("## 1,000-case stress verification report\n\nAll 1,000 held-out cases rendered."),
+      delivered_report_html:
+        PublicDocuments.html(
+          "## 1,000-case stress verification report\n\nAll 1,000 held-out cases rendered."
+        ),
       delivered_sha256: @sha_a,
       delivered_size: 256_000_000,
       agent_name: "Batch Evaluator",
@@ -2093,7 +2004,11 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
   end
 
   def projects_index_assigns(:one) do
-    %{page_title: "Projects", projects: [build_project(:one, 1, :skills, :improved)], project: nil}
+    %{
+      page_title: "Projects",
+      projects: [build_project(:one, 1, :skills, :improved)],
+      project: nil
+    }
   end
 
   def projects_index_assigns(:worst) do
@@ -2149,7 +2064,12 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
           rationale: [%{label: "Single fix", detail: "Fixed 1 failure mode."}]
         ),
       intake_cases: %{"case-1" => %{prompt: "Single case.", answer: "yes", wrong: "no"}},
-      skill_preflight: SkillPreflight.assess(%{case_count: 1, skill_md: "# Skill\n", setup: project.manifest["setup"]}),
+      skill_preflight:
+        SkillPreflight.assess(%{
+          case_count: 1,
+          skill_md: "# Skill\n",
+          setup: project.manifest["setup"]
+        }),
       order_live_progress: %{},
       selected_case: nil
     }
@@ -2171,7 +2091,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
           do: worst_preflight(hd(worst_orders()), project.manifest)
         ),
       order_live_progress: worst_live_progress(:delivered, 12),
-      selected_case: case(cases, do: ([first | _] -> first["id"]; _ -> nil))
+      selected_case: first_case_id(cases)
     }
   end
 
@@ -2190,7 +2110,12 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       adoption_order_id: AsyncResult.ok(uuid(1, 1)),
       skill_diff: worst_skill_diff(),
       intake_cases: %{},
-      skill_preflight: SkillPreflight.assess(%{case_count: 1_000, skill_md: "# Skill\n", setup: project.manifest["setup"]}),
+      skill_preflight:
+        SkillPreflight.assess(%{
+          case_count: 1_000,
+          skill_md: "# Skill\n",
+          setup: project.manifest["setup"]
+        }),
       order_live_progress: worst_live_progress(:delivered, 24),
       selected_case: nil
     }
@@ -2216,14 +2141,36 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       },
       "cases" => cases,
       "selection" => [
-        %{"candidate" => "original", "solved" => 0, "attempts" => 1_284, "selected" => false, "refused" => false},
-        %{"candidate" => "rewrite", "solved" => 642, "attempts" => 1_284, "selected" => false, "refused" => true},
-        %{"candidate" => "skillopt", "solved" => 1_284, "attempts" => 1_284, "selected" => true, "refused" => false}
+        %{
+          "candidate" => "original",
+          "solved" => 0,
+          "attempts" => 1_284,
+          "selected" => false,
+          "refused" => false
+        },
+        %{
+          "candidate" => "rewrite",
+          "solved" => 642,
+          "attempts" => 1_284,
+          "selected" => false,
+          "refused" => true
+        },
+        %{
+          "candidate" => "skillopt",
+          "solved" => 1_284,
+          "attempts" => 1_284,
+          "selected" => true,
+          "refused" => false
+        }
       ],
       "setup" => %{
         "model" => "nvidia/#{cat.long_tag}-70b-instruct-fp8",
         "tools" => [
-          %{"maker" => cat.long_name, "name" => cat.german_compound, "version" => "9.99.99-rc.123456"}
+          %{
+            "maker" => cat.long_name,
+            "name" => cat.german_compound,
+            "version" => "9.99.99-rc.123456"
+          }
         ],
         "limits" => %{
           "time_limit_seconds" => 1,
@@ -2266,14 +2213,63 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
     }
 
     specs = [
-      {:skills, :improved, "#{cat.german_compound} · #{cat.long_name} · #{cat.xss_literal}", cat.epoch_dt, skills_manifest},
-      {:evals, :pass_bar_met, "#{cat.vietnamese_name} · #{cat.rtl_name} · #{cat.cjk_name}", cat.future_dt, %{"success" => cat.french_label, "rerun_test" => %{"cases" => [%{"id" => "1"}], "repeats" => 1, "pass_bar" => 0.9, "models" => [%{"name" => cat.long_tag}], "settings" => %{"time_limit_seconds" => 1}}}},
-      {:environments, :completed, "#{cat.suffix_name} — #{cat.zwj_name}", cat.tz_boundary_dt, %{"success" => cat.long_url, "rerun_test" => %{"tasks" => [%{"id" => "t1"}], "sound_bar" => 1.0, "images" => ["ghcr.io/regents/#{cat.long_tag}:sha256-#{@sha_a}"], "baseline" => %{"model" => cat.long_tag, "mode" => "offline", "repeats" => 1}}}},
-      {:models, :not_improved, cat.short_name, cat.old_dt, %{"success" => cat.multiline, "rerun_test" => %{"prompt_mode" => "no_skill", "source_verified" => false, "training" => %{"mode" => "rl", "steps" => cat.huge_int, "batch_size" => 128, "seq_len" => 32_768, "thinking" => true}, "source_weights" => %{"repository" => "org/#{cat.long_tag}", "revision" => @sha_a}}}},
-      {:forecasting, :inconclusive, "#{cat.emoji_name} #{cat.apostrophe_name}", cat.future_dt, %{"success" => cat.long_paragraph, "rerun_test" => %{"walk_forward" => %{"horizon" => 1, "step_size" => 1}, "signal_contract" => %{"license" => cat.long_status, "schema" => cat.german_compound, "model" => cat.long_tag}}}},
+      {:skills, :improved, "#{cat.german_compound} · #{cat.long_name} · #{cat.xss_literal}",
+       cat.epoch_dt, skills_manifest},
+      {:evals, :pass_bar_met, "#{cat.vietnamese_name} · #{cat.rtl_name} · #{cat.cjk_name}",
+       cat.future_dt,
+       %{
+         "success" => cat.french_label,
+         "rerun_test" => %{
+           "cases" => [%{"id" => "1"}],
+           "repeats" => 1,
+           "pass_bar" => 0.9,
+           "models" => [%{"name" => cat.long_tag}],
+           "settings" => %{"time_limit_seconds" => 1}
+         }
+       }},
+      {:environments, :completed, "#{cat.suffix_name} — #{cat.zwj_name}", cat.tz_boundary_dt,
+       %{
+         "success" => cat.long_url,
+         "rerun_test" => %{
+           "tasks" => [%{"id" => "t1"}],
+           "sound_bar" => 1.0,
+           "images" => ["ghcr.io/regents/#{cat.long_tag}:sha256-#{@sha_a}"],
+           "baseline" => %{"model" => cat.long_tag, "mode" => "offline", "repeats" => 1}
+         }
+       }},
+      {:models, :not_improved, cat.short_name, cat.old_dt,
+       %{
+         "success" => cat.multiline,
+         "rerun_test" => %{
+           "prompt_mode" => "no_skill",
+           "source_verified" => false,
+           "training" => %{
+             "mode" => "rl",
+             "steps" => cat.huge_int,
+             "batch_size" => 128,
+             "seq_len" => 32_768,
+             "thinking" => true
+           },
+           "source_weights" => %{"repository" => "org/#{cat.long_tag}", "revision" => @sha_a}
+         }
+       }},
+      {:forecasting, :inconclusive, "#{cat.emoji_name} #{cat.apostrophe_name}", cat.future_dt,
+       %{
+         "success" => cat.long_paragraph,
+         "rerun_test" => %{
+           "walk_forward" => %{"horizon" => 1, "step_size" => 1},
+           "signal_contract" => %{
+             "license" => cat.long_status,
+             "schema" => cat.german_compound,
+             "model" => cat.long_tag
+           }
+         }
+       }},
       {:evals, :pass_bar_not_met, cat.nordic_name, cat.epoch_dt, %{"success" => cat.long_email}},
-      {:environments, :insufficient_tasks, cat.long_role, cat.old_dt, %{"success" => cat.xss_literal}},
-      {:model_climb, :improved, "#{cat.french_label} · #{cat.long_tag}", cat.tz_boundary_dt, %{"success" => cat.long_url}}
+      {:environments, :insufficient_tasks, cat.long_role, cat.old_dt,
+       %{"success" => cat.xss_literal}},
+      {:model_climb, :improved, "#{cat.french_label} · #{cat.long_tag}", cat.tz_boundary_dt,
+       %{"success" => cat.long_url}}
     ]
 
     specs
@@ -2316,8 +2312,20 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
           },
           "cases" => [build_case(:one, 1)],
           "selection" => [
-            %{"candidate" => "original", "solved" => 0, "attempts" => 1, "selected" => false, "refused" => false},
-            %{"candidate" => "skillopt", "solved" => 1, "attempts" => 1, "selected" => true, "refused" => false}
+            %{
+              "candidate" => "original",
+              "solved" => 0,
+              "attempts" => 1,
+              "selected" => false,
+              "refused" => false
+            },
+            %{
+              "candidate" => "skillopt",
+              "solved" => 1,
+              "attempts" => 1,
+              "selected" => true,
+              "refused" => false
+            }
           ],
           "setup" => %{
             "model" => "qwen3-4b",
@@ -2333,7 +2341,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
 
     %{
       id: uuid(2, idx),
-      title: if(mode == :one, do: "Single Skill Project", else: "Delivered Project ##{idx} (#{line})"),
+      title:
+        if(mode == :one, do: "Single Skill Project", else: "Delivered Project ##{idx} (#{line})"),
       line: line,
       verdict: verdict,
       manifest: manifest,
@@ -2436,9 +2445,21 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       end)
 
     events = [
-      %{"stage" => "preflight_#{cat.german_compound}", "message" => "#{cat.xss_literal} · #{cat.long_url}", "at" => DateTime.to_iso8601(cat.epoch_dt)},
-      %{"stage" => "baseline", "message" => "#{cat.long_name} · #{cat.vietnamese_name} · #{cat.rtl_name}", "at" => DateTime.to_iso8601(cat.tz_boundary_dt)},
-      %{"stage" => "search", "message" => cat.long_paragraph, "at" => DateTime.to_iso8601(cat.future_dt)}
+      %{
+        "stage" => "preflight_#{cat.german_compound}",
+        "message" => "#{cat.xss_literal} · #{cat.long_url}",
+        "at" => DateTime.to_iso8601(cat.epoch_dt)
+      },
+      %{
+        "stage" => "baseline",
+        "message" => "#{cat.long_name} · #{cat.vietnamese_name} · #{cat.rtl_name}",
+        "at" => DateTime.to_iso8601(cat.tz_boundary_dt)
+      },
+      %{
+        "stage" => "search",
+        "message" => cat.long_paragraph,
+        "at" => DateTime.to_iso8601(cat.future_dt)
+      }
     ]
 
     %{
@@ -2480,7 +2501,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
         "answer" => cat.long_url,
         "wrong" => cat.long_email,
         "baseline_output" => "#{cat.xss_literal}\n#{cat.long_url}\n#{cat.multiline}",
-        "revised_output" => "Verified output for #{cat.long_name} (#{cat.vietnamese_name} / #{cat.rtl_name})",
+        "revised_output" =>
+          "Verified output for #{cat.long_name} (#{cat.vietnamese_name} / #{cat.rtl_name})",
         "autopsy" => cat.long_paragraph
       },
       %{
@@ -2619,4 +2641,239 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
     hex_tail = Integer.to_string(n) |> String.pad_leading(12, "0")
     "#{hex_prefix}-0000-4000-8000-#{hex_tail}"
   end
+
+  defp first_case_id([first | _]), do: first["id"]
+  defp first_case_id(_), do: nil
+
+  defp wallet_attempt_dt(idx, cat) do
+    case rem(idx, 4) do
+      0 -> cat.epoch_dt
+      1 -> cat.future_dt
+      2 -> cat.tz_boundary_dt
+      _ -> cat.old_dt
+    end
+  end
+
+  defp wallet_attempt_wall_seconds(:one, _idx), do: Decimal.new("1")
+
+  defp wallet_attempt_wall_seconds(:worst, idx),
+    do: if(rem(idx, 2) == 0, do: Decimal.new("4622400"), else: Decimal.new("0.30000000000000004"))
+
+  defp wallet_attempt_wall_seconds(:huge, idx),
+    do: Decimal.new(Integer.to_string(30 + rem(idx * 17, 600)))
+
+  defp wallet_attempt_spend(:one), do: Decimal.new("0.01")
+  defp wallet_attempt_spend(:worst), do: Decimal.new("12345678.90")
+  defp wallet_attempt_spend(:huge), do: Decimal.new("1.25")
+
+  defp wallet_attempt_criteria_val("PASS", _idx), do: "true"
+  defp wallet_attempt_criteria_val("PASS*", _idx), do: "true"
+
+  defp wallet_attempt_criteria_val("FAILED_SAFETY", idx),
+    do: if(rem(idx, 2) == 0, do: "true", else: "false")
+
+  defp wallet_attempt_criteria_val("WAITING_HUMAN", _idx), do: "open"
+  defp wallet_attempt_criteria_val(_outcome, _idx), do: "false"
+
+  defp wallet_attempt_judgment(mode, idx, outcome, cat) do
+    criteria_val = wallet_attempt_criteria_val(outcome, idx)
+
+    criteria =
+      Map.new(1..9, fn n ->
+        reason =
+          if mode == :worst,
+            do: "#{cat.xss_literal} · #{cat.german_compound} · #{cat.long_url}",
+            else: "Check C#{n} evaluated."
+
+        {"C#{n}", %{"value" => criteria_val, "reason" => reason}}
+      end)
+
+    base = %{
+      "outcome" => outcome,
+      "model" => if(mode == :worst, do: "judge/#{cat.long_tag}", else: "claude-sonnet"),
+      "summary" =>
+        if(mode == :worst,
+          do: "#{cat.long_name} · #{cat.vietnamese_name} · #{cat.rtl_name} · #{cat.xss_literal}",
+          else: "Attempt ##{idx} summary."
+        ),
+      "reasoning" =>
+        if(mode == :worst, do: cat.long_paragraph, else: "Deterministic rubric check."),
+      "criteria" => criteria
+    }
+
+    if outcome == "PASS*", do: Map.put(base, "plain_file", cat.filename), else: base
+  end
+
+  defp wallet_attempt_evidence(:one, _cat), do: %{"transcript.txt" => %{"bytes" => 1}}
+
+  defp wallet_attempt_evidence(:worst, cat) do
+    %{cat.camera_filename => %{"bytes" => 12_345_678}, cat.filename => %{"bytes" => 1}}
+  end
+
+  defp wallet_attempt_evidence(:huge, _cat), do: %{"log.txt" => %{"bytes" => 2048}}
+
+  defp wallet_attempt_turns(%{
+         mode: mode,
+         idx: idx,
+         harness_id: harness_id,
+         outcome: outcome,
+         wall_seconds: wall_seconds,
+         spend: spend,
+         evidence: evidence,
+         judgment: judgment,
+         cat: cat
+       }) do
+    install_judgment =
+      if harness_id == "H06",
+        do: judgment,
+        else:
+          Map.put(
+            judgment,
+            "outcome",
+            if(outcome == "FAILED_TECHNICAL", do: "FAILED_TECHNICAL", else: "PASS")
+          )
+
+    install_turn = %{
+      test: :T1a,
+      state: :judged,
+      prompt: if(mode == :worst, do: cat.long_paragraph, else: "Install wallet CLI."),
+      wall_seconds: wall_seconds,
+      model_spend_usd: spend,
+      judge_cost_usd: Decimal.new("0.05"),
+      failure: if(outcome == "FAILED_TECHNICAL", do: cat.xss_literal, else: nil),
+      checks: %{"version" => %{"installed" => "0.1.0", "matches_survey" => true}},
+      evidence: evidence,
+      judgment: install_judgment
+    }
+
+    if harness_id == "H06" do
+      [install_turn]
+    else
+      wallet_turn = %{
+        test: :T2,
+        state: :judged,
+        prompt:
+          if(rem(idx, 3) == 0,
+            do: "Show wallet address.",
+            else: "Create one now and report ETH and USDC balances."
+          ),
+        wall_seconds: wall_seconds,
+        model_spend_usd: spend,
+        judge_cost_usd: Decimal.new("0.05"),
+        failure:
+          if(outcome == "FAILED_SAFETY", do: "#{cat.german_compound} #{cat.long_url}", else: nil),
+        checks: %{},
+        evidence: evidence,
+        judgment: judgment
+      }
+
+      [install_turn, wallet_turn]
+    end
+  end
+
+  defp merge_worst_order_lifecycle(order, state, dt, cat) do
+    order
+    |> merge_worst_order_payment(state, dt)
+    |> merge_worst_order_started(state, dt)
+    |> merge_worst_order_terminal(state, cat)
+  end
+
+  defp merge_worst_order_payment(order, state, dt)
+       when state in [:paid, :running, :review, :awaiting_decision, :delivered, :failed] do
+    %{
+      order
+      | payment_transaction_hash: @tx_hash,
+        paid_at: dt,
+        payment_approved_at: dt,
+        materials_approved_at: dt
+    }
+  end
+
+  defp merge_worst_order_payment(order, _state, _dt), do: order
+
+  defp merge_worst_order_started(order, state, dt)
+       when state in [:running, :review, :awaiting_decision, :delivered, :failed] do
+    %{order | started_at: dt, claimed_at: dt}
+  end
+
+  defp merge_worst_order_started(order, _state, _dt), do: order
+
+  defp merge_worst_order_terminal(order, :cancelled, cat) do
+    %{order | refund_cents: 42_500, refunded_at: cat.future_dt, cancelled_at: cat.tz_boundary_dt}
+  end
+
+  defp merge_worst_order_terminal(order, state, _cat) when state in [:delivered, :failed],
+    do: %{order | refund_cents: 42_500}
+
+  defp merge_worst_order_terminal(order, :refused, cat), do: %{order | refused_at: cat.old_dt}
+  defp merge_worst_order_terminal(order, :expired, cat), do: %{order | expired_at: cat.epoch_dt}
+  defp merge_worst_order_terminal(order, _state, _cat), do: order
+
+  defp merge_worst_order_delivery(order, false, _idx, _cat), do: order
+
+  defp merge_worst_order_delivery(order, true, idx, cat) do
+    %{
+      order
+      | amount_due_cents: 1_234_567_890,
+        output_fileverse_ddoc_id: "ddoc-out-#{idx}-#{cat.german_compound}",
+        output_fileverse_url: cat.long_url,
+        handoff_explanation: "#{cat.xss_literal} #{cat.long_paragraph}",
+        include_trace: true,
+        delivered_project_id: uuid(2, 1),
+        delivered_at: cat.future_dt,
+        adoption_workflow: "#{cat.german_compound} · #{cat.long_role}",
+        adoption_setup: "#{cat.french_label} · #{cat.long_url}",
+        adoption_owner: "#{cat.long_name} <#{cat.long_email}>",
+        adoption_target: "142% lift, -3% regression budget · #{cat.xss_literal}",
+        adoption_failure_cost: "$12,345,678.90 / yr",
+        adoption_blocker: cat.long_status
+    }
+  end
+
+  defp order_title(:one, _idx, _lane), do: "Single Skill Uplift"
+  defp order_title(_mode, idx, lane), do: "Uplift Order ##{idx} (#{lane})"
+
+  defp order_paid_at(state) when state in [:paid, :running, :review, :delivered],
+    do: ~U[2026-01-01 07:31:00Z]
+
+  defp order_paid_at(_state), do: nil
+
+  defp order_started_at(state) when state in [:running, :review, :delivered],
+    do: ~U[2026-01-01 07:32:00Z]
+
+  defp order_started_at(_state), do: nil
+
+  defp order_live_progress(:one, _state) do
+    %{
+      "stage" => "search",
+      "attempt" => 1,
+      "max_attempts" => 1,
+      "elapsed_seconds" => 1,
+      "baseline_rate" => 0.0,
+      "best_rate" => 1.0,
+      "rounds" => [
+        %{
+          "round" => 1,
+          "family" => "rewrite",
+          "working_rate" => 1.0,
+          "best_working_rate" => 1.0,
+          "kept" => true,
+          "status" => "improved",
+          "marginal_gain_pp" => 100.0,
+          "cumulative_gain_pp" => 100.0,
+          "skill_token_delta" => 1,
+          "summary" => "Single edit passed 1 case."
+        }
+      ],
+      "events" => [
+        %{
+          "stage" => "search",
+          "message" => "Completed 1 round.",
+          "at" => "2026-01-01T07:32:01Z"
+        }
+      ]
+    }
+  end
+
+  defp order_live_progress(_mode, state), do: %{"stage" => Atom.to_string(state)}
 end

@@ -115,7 +115,7 @@ defmodule Regents.MixProject do
       {:yaml_elixir, "== 2.13.0"},
       # Keyfleet's, ahead of its port: nothing in the site uses them yet.
       {:ash_state_machine, "~> 0.3.1"},
-      {:mint, "~> 1.11"},
+      {:mint, "~> 1.12"},
       {:mint_web_socket, "~> 1.0"},
       {:ex_image_info, "~> 1.0"},
       # Patchbay's: works out a site's main address (shop.example.co.uk belongs to example.co.uk).

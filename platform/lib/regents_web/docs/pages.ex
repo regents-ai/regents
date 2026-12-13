@@ -102,7 +102,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "siwa",
              name: "SIWA",
              description:
-               "Sign-in with Agent: how a paired agent proves identity with its own key across every Regents site.",
+               "Connect an agent or verify signed requests on your website, API or MCP server.",
              source: {:doc, "/siwa"}
            },
            %{
@@ -202,7 +202,7 @@ defmodule RegentsWeb.Docs.Pages do
              name: "Overview & how it fits",
              title: "Cloak · Docs",
              description:
-               "Unified guide to Local AI, Private Cloud AI, Cloak Incognito, Security Settings, Private Payments, and Work across macOS, Windows, Linux, iOS, and Android in Cloak 0.10.6.",
+               "See how Local AI, Private Cloud AI, Cloak Incognito, security settings, private payments and Work fit together.",
              source: {:cloak_file, "overview"}
            },
            %{
@@ -407,7 +407,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/private",
              name: "Private Funds & Guardrails",
              description:
-               "Multi-protocol private money hub: live vs gated 0.10.6 capabilities, Privacy Audit anti-footgun checks, SM-1..SM-7 protections, Zcash testnet, and Cloud/Work funding.",
+               "Check which private payment features are available, restricted or limited to a test network, and review the Privacy Audit checks.",
              source: {:cloak_file, "private/overview"}
            },
            %{
@@ -477,7 +477,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/settings",
              name: "Complete Settings reference",
              description:
-               "All 10 Rex-style Settings panes in 0.10.6: General, Remote Hosts, Interface, Themes, Shortcuts, Notifications, Status & Proofs, Advanced, Developer, and Feedback.",
+               "Find update controls, connection settings, keyboard shortcuts and notifications in Cloak’s ten Settings panes.",
              source: {:cloak_file, "settings/overview"}
            },
            %{
@@ -485,7 +485,7 @@ defmodule RegentsWeb.Docs.Pages do
              name: "Architecture, CLI & proofs",
              title: "Regents Cloak Architecture & Reference · Docs",
              description:
-               "Full 0.10.6 architecture, Direct Cloud AI vs. With Cloak, 43 TLA+ formal models (199 configs), Lean 4 CloakPPv2, 6 Z3 checks, cloak CLI, and release verification.",
+               "Compare direct cloud requests with requests through Cloak, review the formal proofs, use the Cloak CLI and verify a download.",
              source: {:cloak_file, "reference"}
            }
          ]}

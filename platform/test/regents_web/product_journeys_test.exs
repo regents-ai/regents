@@ -217,12 +217,40 @@ defmodule RegentsWeb.ProductJourneysTest do
       assert html =~ "nemotron-3-nano:4b"
       assert html =~ "Prime Intellect Verifiers 0.4.1"
 
+      uplifts = "https://github.com/regents-ai/techtree/tree/main/skill-uplifts"
+
+      known_links = %{
+        "cloudflare-agents-sdk-qwen3-14b" => nil,
+        "cloudflare-agents-sdk-qwen4-35b-a3b" => nil,
+        "dependabot-nemotron-3-nano-4b" => "#{uplifts}/dependabot",
+        "gitmoji-nemotron-3-nano-4b" => "#{uplifts}/gitmoji",
+        "react-best-practices-v2-nemotron-3-nano-4b" => "#{uplifts}/react-best-practices",
+        "supabase-postgres-best-practices-nemotron-3-nano-4b" =>
+          "#{uplifts}/supabase-postgres-best-practices",
+        "vercel-composition-patterns-nemotron-3-nano-4b" =>
+          "#{uplifts}/vercel-composition-patterns"
+      }
+
+      links = Map.new(reading.comparisons, &{&1.slug, &1.skill.improved_github_url})
+      assert Map.take(links, Map.keys(known_links)) == known_links
+      doc = Floki.parse_fragment!(html)
+
       for comparison <- reading.comparisons do
-        assert html =~ ~s(href="/techtree/train/#{comparison.slug}")
-        assert html =~ comparison.skill.improved_github_url
-        assert html =~ comparison.skill.github_url
-        assert html =~ "Base Skill"
+        assert [card] = Floki.find(doc, ~s|.ttj-pick:has([phx-value-slug="#{comparison.slug}"])|)
+        results = Floki.find(card, "a.ttj-pick__results")
+        base = Floki.find(card, "a.ttj-pick__base")
+        improved = Floki.find(card, "a.ttj-pick__github")
+
+        assert Floki.attribute(results, "href") == ["/techtree/train/#{comparison.slug}"]
+        assert Floki.attribute(base, "href") == [comparison.skill.github_url]
+        assert Floki.text(base) =~ "Base Skill"
         assert html =~ comparison.task
+
+        if url = comparison.skill.improved_github_url do
+          assert Floki.attribute(improved, "href") == [url]
+        else
+          assert improved == []
+        end
       end
     end
   end

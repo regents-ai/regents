@@ -67,20 +67,14 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
   alias RegentsWeb.Techtree.ResultShareCard
   alias RegentsWeb.Techtree.ShareCard.Story
 
+  @tasks_per_page 50
+  @inline_group_limit 25
+
   @impl true
-  def mount(%{"bundle_digest" => digest} = params, _session, socket) do
+  def mount(%{"bundle_digest" => digest}, _session, socket) do
     case Query.get_entry(digest) do
       {:ok, entry} ->
-        path = "/techtree/results/" <> entry.bundle_digest
-
-        {:ok,
-         socket
-         |> assign(assigns_for(entry))
-         |> assign(
-           task_filter: task_outcome(params["task"]),
-           results_path: AgentVersions.url(params),
-           detail_url: AgentVersions.url(params, path)
-         )}
+        {:ok, assign(socket, assigns_for(entry))}
 
       :error ->
         raise RegentsWeb.NotFoundError, "no run is published under that fingerprint"
@@ -94,6 +88,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
     {:noreply,
      assign(socket,
        task_filter: task_outcome(params["task"]),
+       tasks_page: params["tasks_page"],
        results_path: AgentVersions.url(params),
        detail_url: AgentVersions.url(params, path)
      )}
@@ -106,22 +101,40 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
 
   @impl true
   def handle_event("filter_tasks", %{"filter" => filter}, socket) do
-    path = socket.assigns.detail_url
+    {:noreply, push_patch(socket, to: task_url(socket.assigns.detail_url, task_outcome(filter)))}
+  end
 
+  def handle_event("tasks_page", %{"page" => page}, socket) do
     path =
-      if filter in ~w(better same worse),
-        do: path |> URI.parse() |> URI.append_query("task=" <> filter) |> URI.to_string(),
-        else: path
+      socket.assigns.detail_url
+      |> task_url(socket.assigns.task_filter)
+      |> URI.parse()
+      |> URI.append_query("tasks_page=#{Format.parse_page(page)}")
+      |> URI.to_string()
 
-    {:noreply, push_patch(socket, to: path)}
+    {:noreply, push_patch(socket, to: path <> "#run-all-tasks")}
   end
 
   # Any other press, one sent by hand, changes nothing.
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
+  defp task_url(path, :all), do: path
+
+  defp task_url(path, filter) do
+    path |> URI.parse() |> URI.append_query("task=#{filter}") |> URI.to_string()
+  end
+
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, :filtered_tasks, filtered_tasks(assigns.tasks, assigns.task_filter))
+    tasks = filtered_tasks(assigns.tasks, assigns.task_filter)
+    page = Map.get(assigns, :tasks_page)
+    pagination = Format.paginate(tasks, page, @tasks_per_page)
+
+    assigns =
+      assign(assigns,
+        tasks_pagination: pagination,
+        tasks_open: assigns.task_filter != :all or not is_nil(page)
+      )
 
     ~H"""
     <Layouts.page wide flush>
@@ -213,7 +226,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
             <li :for={outcome <- [:better, :worse, :same]} id={"tasks-#{outcome}"}>
               <strong>{task_group_words(outcome, length(@groups[outcome]))}</strong>
               <span :if={outcome != :same and @groups[outcome] != []}>
-                {Enum.map_join(@groups[outcome], ", ", & &1.label)}
+                {inline_task_labels(@groups[outcome])}
               </span>
             </li>
           </ul>
@@ -415,7 +428,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
 
         <Regent.Primitives.disclosure
           id="run-all-tasks"
-          open={@task_filter != :all}
+          open={@tasks_open}
           summary={all_tasks_summary(@entry.task_count)}
           index="01"
           class="integrity-details"
@@ -436,7 +449,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
             </Regent.Primitives.button>
           </div>
           <p id="task-filter-status" class="offscreen" aria-live="polite">
-            {filter_status(@task_filter, length(@filtered_tasks))}
+            {filter_status(@task_filter, @tasks_pagination)}
           </p>
           <div
             id="task-results"
@@ -451,12 +464,12 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
               <span class="tasks__number">With</span>
               <span class="tasks__number">Change</span>
             </p>
-            <p :if={@filtered_tasks == []} class="empty-state tasks__empty">
+            <p :if={@tasks_pagination.total == 0} class="empty-state tasks__empty">
               {empty_filter_words(@task_filter)}
             </p>
             <ol id="task-list">
               <li
-                :for={task <- @filtered_tasks}
+                :for={task <- @tasks_pagination.items}
                 class="tasks__row"
                 data-task
               >
@@ -476,6 +489,12 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
               </li>
             </ol>
           </div>
+          <.pager
+            id="run-tasks-pager"
+            pagination={@tasks_pagination}
+            event="tasks_page"
+            noun="tasks"
+          />
         </Regent.Primitives.disclosure>
 
         <Regent.Primitives.disclosure
@@ -810,6 +829,12 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
   # address a reader could not compare against the one they hold.
   defp object_url(digest), do: "/api/v1/techtree/objects/" <> digest
 
+  defp inline_task_labels(tasks) do
+    shown = tasks |> Enum.take(@inline_group_limit) |> Enum.map_join(", ", & &1.label)
+    rest = length(tasks) - @inline_group_limit
+    if rest > 0, do: "#{shown}, and #{Format.int(rest)} more", else: shown
+  end
+
   defp task_group_words(:better, count), do: "Better on #{tasks_words(count)}#{colon(count)}"
   defp task_group_words(:worse, count), do: "Worse on #{tasks_words(count)}#{colon(count)}"
   defp task_group_words(:same, count), do: "No change on #{tasks_words(count)}."
@@ -831,7 +856,13 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
   defp filtered_tasks(tasks, :all), do: tasks
   defp filtered_tasks(tasks, outcome), do: Enum.filter(tasks, &(&1.outcome == outcome))
 
-  defp filter_status(filter, count) do
+  defp filter_status(filter, %{total: 0}), do: empty_filter_words(filter)
+
+  defp filter_status(filter, %{paginated?: true} = page) do
+    "#{filter_label(filter)} tasks #{Format.int(page.start_index)}–#{Format.int(page.end_index)} of #{Format.int(page.total)}."
+  end
+
+  defp filter_status(filter, %{total: count}) do
     "#{filter_label(filter)} #{Format.plural(count, "task", "tasks")} shown."
   end
 

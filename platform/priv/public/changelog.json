@@ -5,6 +5,36 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "guide-links-and-status-charts",
+          "date": "2026-12-12",
+          "version": "Docs and status",
+          "title": "Guide bookmarks, charts and privacy guards",
+          "summary": "Return to linked sections, read status charts cleanly on touch devices, and keep private receipts off public payment streams.",
+          "improvements": [
+            "The developer guide links to full CLI and pairing guides so the combined text fits under 100 KB.",
+            "Public payment streams now enforce default-deny visibility, rail, and protocol allowlists across live events and database reconstruction."
+          ],
+          "fixes": [
+            "Older SIWA bookmarks open the matching sections in the updated guide. Back and Forward return to linked headings, even after you visit a broken link.",
+            "After you switch a System Status chart’s time range or view, tap once to see a reading and again to clear it.",
+            "On short screens, you can scroll through cookie preferences to read the full explanation and reach both buttons.",
+            "The Cloak install guide lists separate Linux commands for x64 and ARM64 and explains how to update each package."
+          ]
+        },
+        {
+          "id": "siwa-agent-and-site-guides",
+          "date": "2026-12-12",
+          "version": "Agent sign-in",
+          "title": "SIWA setup and key recovery",
+          "summary": "Find the right steps for connecting an agent or verifying requests on your own site.",
+          "improvements": [
+            "The key guide separates first enrollment, recovery and rotation. Its copy button checks status only."
+          ],
+          "fixes": [
+            "The guides distinguish the Node and Python helpers from the source-only Node verifier and clarify pricing and request limits."
+          ]
+        },
+        {
           "id": "stricter-agent-signature-checks",
           "date": "2026-12-11",
           "version": "Agent sign-in",
@@ -1938,6 +1968,62 @@
       "label": "Techtree",
       "releases": [
         {
+          "id": "uplift-tournament-winner-comparison",
+          "date": "2026-12-12",
+          "version": "Uplift Factory",
+          "title": "Tournament reports follow the winner",
+          "summary": "Update your Uplift Factory checkout to get the corrected comparison.",
+          "improvements": [],
+          "fixes": [
+            "The command summary, category results and failure analysis compare the named winner with the baseline, even when a higher-ranked challenger failed every trial on the held-out tasks."
+          ]
+        },
+        {
+          "id": "techtree-browsing-results",
+          "date": "2026-12-11",
+          "version": "Website update",
+          "title": "Browsing projects and results",
+          "summary": "It’s easier to keep your place while reviewing projects and long runs.",
+          "improvements": [
+            "Long runs show 50 tasks at a time. You can share the address of a filtered task page."
+          ],
+          "fixes": [
+            "On phones, scroll across the case comparison to read names, scores and signals. Scores keep their reading order in right-to-left layouts.",
+            "Long titles stay clear of the chart on share cards. A single checked case now reads “1 case” in previews and animations.",
+            "Earlier Results now follows the last result on the page, even when you request more than 25 at a time.",
+            "Returning from a project brings you back to the same page of projects.",
+            "The Home and Results shortcuts now lead to visible sections even when no demonstrations or experiments are available.",
+            "Long model names wrap on Home. Workflow tabs stay readable on Home and project pages on small screens."
+          ]
+        },
+        {
+          "id": "techtree-campaign-14-procedures",
+          "date": "2026-12-12",
+          "version": "Website update",
+          "title": "Campaign 14",
+          "summary": "The v5.0 procedures paper compares 16 Skills on the same 76 held-out tasks across Frontier, Cloak and Mobile.",
+          "improvements": [
+            "See how the original Skills compared with each tier’s selection. The 228 task-tier pairs reuse 76 tasks, and the 48 exported files contain 33 byte-distinct texts.",
+            "Compare tasks gained and lost alongside partial scores in the PDF, Markdown and LaTeX editions. Five Skills accounted for the Frontier gain. No tier showed a statistically significant improvement when grouped by Skill."
+          ],
+          "fixes": [
+            "The viewer keeps the last format selected during quick switches and serves direct .pdf, .md, and .tex downloads alongside the PDF checksum.",
+            "On a phone, wide tables scroll sideways so scores stay readable. Keyboard users can scroll both tables and the LaTeX source."
+          ]
+        },
+        {
+          "id": "techtree-skill-comparison-import",
+          "date": "2026-12-11",
+          "version": "Website update",
+          "title": "Skill comparisons",
+          "summary": "The Skill Check page explains the difference between inspecting files and measuring a Skill.",
+          "improvements": [],
+          "fixes": [
+            "An unreadable comparison link now shows how to try again without displaying the example’s score.",
+            "The bundled comparison opens in Forge as well as the result viewer."
+          ]
+        },
+        {
           "id": "techtree-skill-check-page",
           "date": "2026-12-11",
           "version": "Website update",
@@ -3074,6 +3160,51 @@
       "slug": "cloak",
       "label": "Cloak",
       "releases": [
+        {
+          "id": "mac-0-10-10",
+          "date": "2026-12-12",
+          "version": "Mac 0.10.10 Stable (919)",
+          "title": "Keep local model settings and confirm Taskmarket IDs",
+          "summary": "On Mac 0.10.8, choose Check for Updates in the Cloak menu to install 0.10.10. If you already have build 919 from Beta, you have the same signed and notarized app.",
+          "improvements": [
+            "After restarting, open Settings → General → Update Channel. Choose Stable for public releases or Beta for future previews."
+          ],
+          "fixes": [
+            "Models with similar pin IDs keep separate profiles. Pins with the same name show their full IDs. Copy Recipe reports a failed copy.",
+            "Reimporting a verified GGUF keeps its settings when the location and all detected files match. A late model check no longer replaces newer settings or brings back a removed pin.",
+            "Studio keeps the Hugging Face repository ID and link when pinning a GGUF file or an MLX snapshot.",
+            "Declining a recommended download keeps the current selection. Local Models explains when Chat needs the MLX engine or an adapter.",
+            "Taskmarket rejects missing or mismatched IDs in the CLI inspect and workspace commands, the cloak_tm_get_task tool, pasted links and highlighted tasks."
+          ]
+        },
+        {
+          "id": "mac-0-10-9",
+          "date": "2026-12-12",
+          "version": "Mac 0.10.9 Beta (878)",
+          "title": "Compare offers and review tasks in Work",
+          "summary": "Mac 0.10.9 Beta is available on GitHub as a signed and notarized disk image. Stable stays on 0.10.8. Windows and Linux updates follow separately.",
+          "improvements": [
+            "Taskmarket Earn shows all open task types, including bounties. Look for Highlighted Tasks or paste a task link with its site name and full ID.",
+            "Compare Antseed offers for one workload, check a local model for Colony and review GPU quotes you enter in Arkhai SCM. Cancel stops waiting for a reply. A sent request may still incur charges.",
+            "Pin a POIDH bounty or inspect public IMD activity. Carry a review into Local Chat as an unsent draft.",
+            "Review OpenFace files before downloading, inspect sharing status and check local model readiness in Chat.",
+            "Beta updates use a separate feed. On 0.10.8 or earlier, install the signed Mac beta first, then choose Beta under Settings → General → Update Channel."
+          ],
+          "fixes": [
+            "Cloak starts in more Mac home folders with long names. Very long paths can still exceed the macOS limit.",
+            "Before sharing, check the full model name and bundle ID. Transfers shows how much was uploaded from the read-only copy.",
+            "Cloak checks each schedule field and keeps your draft when you reload routines. Preview shows how a plan would work without running it. Stop one local training run before starting another.",
+            "A late runtime check no longer brings back a removed pack. Cancelling during download or verification keeps the previous installation. Retry failed downloads in Settings → Status & Proofs → Runtimes.",
+            "Memory keeps unsaved edits while the stored copy loads. Open Library… returns to folder search.",
+            "The Antseed Network warning and Public address example fit in narrow windows. After a failed refresh, choose Refresh offers before Review in Use. Changing your Colony model clears the previous revision.",
+            "Refresh List keeps the local catalog available when an online check fails. Check Updates flags incomplete publisher information.",
+            "Both Memory screens now explain that Time Machine can back up your files. Backup behavior is unchanged.",
+            "If a task link returns no result, you can correct it in Search. Switching networks keeps the last text search. Changing submissions clears the previous preview.",
+            "Checking the Mac disk image against SHA256SUMS.txt no longer produces a formatting warning in shasum.",
+            "A failed model repair keeps the existing files. Feedback retains newer edits made while sending.",
+            "Settings now follows direct links during search, and retrying a Private Inbox update avoids adding a saved Memory note twice."
+          ]
+        },
         {
           "id": "mac-0-10-8",
           "date": "2026-12-11",
@@ -4714,6 +4845,17 @@
       "slug": "patchbay",
       "label": "Patchbay",
       "releases": [
+        {
+          "id": "patchbay-shared-domain-lookup",
+          "date": "2026-12-12",
+          "version": "Service directory",
+          "title": "Find services that share a domain",
+          "summary": "The catalog now uses the featured directory order to resolve a shared domain.",
+          "improvements": [],
+          "fixes": [
+            "Search for regents.sh in the featured directory to see both matches, Patchbay Payment Sandboxes followed by Techtree Agent Skill Uplift."
+          ]
+        },
         {
           "id": "patchbay-motion-polish-utf8-and-offers-hardening",
           "date": "2026-12-07",

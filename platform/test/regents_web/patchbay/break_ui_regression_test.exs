@@ -242,7 +242,10 @@ defmodule RegentsWeb.Patchbay.BreakUIRegressionTest do
     return_kit = File.read!(Path.join(css_root, "components/agent_return_kit.css"))
 
     assert terminal =~ "--pbt-good: var(--color-success);"
-    assert terminal =~ "--pbt-mpp: #0369a1;"
+
+    assert terminal =~
+             "--pbt-mpp: color-mix(in srgb, var(--rg-pbt-mpp) 48%, var(--rg-pbt-fg-light));"
+
     assert terminal =~ ~s(.pbt-stack-form input[type="text"])
     assert terminal =~ ".pbt-alert--amber"
     assert terminal =~ ".pb-frame:has(.pbt-shell)"

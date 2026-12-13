@@ -518,12 +518,14 @@ defmodule RegentsWeb.Cloak.GuidesLive do
                   </div>
                 <% else %>
                   <div class="cg-callout cg-callout--ok" role="note">
-                    <div class="cg-callout__head">Included in Cloak {@checksums.release} Beta</div>
+                    <div class="cg-callout__head">
+                      Included in Cloak {@checksums.release} {@checksums.channel}
+                    </div>
                     <p>
                       <strong>Cloak {@checksums.release}</strong>
                       includes bundled Tor, global <code>Anon only</code>
                       mode, and <strong>Private Funds</strong>
-                      (Privacy Pools v2, RAILGUN, and ERC-5564 Stealth) right in the public beta release. On first use, accept the local <strong>Cloak Private Funds Beta Terms</strong>; on macOS, Cloak downloads the signed, Apple-notarized
+                      (Privacy Pools v2, RAILGUN, and ERC-5564 Stealth) on Mac. On first use, accept the local <strong>Cloak Private Funds Beta Terms</strong>; on macOS, Cloak downloads the signed, Apple-notarized
                       <code>anon_funds_ppv2</code>
                       proving pack on demand.
                     </p>

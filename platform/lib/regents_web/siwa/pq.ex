@@ -44,57 +44,44 @@ defmodule RegentsWeb.Siwa.Pq do
   @lifecycle [
     %{
       op: "Inspect status",
-      route: "GET /api/shared/siwa/pq/status",
+      route: "GET /pq/status",
       cli: "pq-status",
       invariant:
-        "Returns server-side effectivePolicy, active pqKeyId records, and revokedCount so local clients never drift."
+        "Compare localPqKeyId with the active keys on the server. A missing file alone does not establish first enrollment."
     },
     %{
-      op: "Dual-PoP enrollment",
+      op: "First enrollment",
       route: "POST /pq/enroll-challenge -> /pq/enroll",
       cli: "pq-enroll",
       invariant:
-        "Requires both classical wallet signature and ML-DSA-65 signature over \"siwa-v3-enroll\\n\" + message. Ratchets policy to hybrid_both."
+        "First enrollment only. --force cannot replace an enrolled key. Requires both classical wallet signature and ML-DSA-65 signature over \"siwa-v3-enroll\\n\" + message. Ratchets policy to hybrid_both."
     },
     %{
-      op: "Zero-downtime rotation",
+      op: "Change an active key",
       route: "POST /pq/rotate-challenge -> /pq/rotate",
       cli: "pq-rotate [--keep-previous]",
       invariant:
-        "Requires ML-DSA-65 signatures from BOTH current and new keys (+ ECC in hybrid_both). Inherits high-water policy & alg_version."
+        "Requires the enrolled pq_key.json and proof from both keys. Revokes the previous key by default. Use --keep-previous only for overlap."
     },
     %{
       op: "Downgrade-safe revocation",
       route: "POST /pq/revoke-challenge -> /pq/revoke",
       cli: "pq-revoke --pq-key-id ID",
       invariant:
-        "Authorized by a different surviving active PQ key. Refuses to revoke the last active PQ key (409 pq_last_credential_cannot_revoke)."
+        "After an overlap, use a different active key to revoke the old ID. Refuses to revoke the last active PQ key (409 pq_last_credential_cannot_revoke)."
     },
     %{
       op: "Monotonic policy upgrade",
       route: "POST /pq/policy-challenge -> /pq/policy",
       cli: "pq-upgrade",
       invariant:
-        "Ratchets hybrid_both -> pq_only across all active keys after dual PoP. Any downgrade attempt returns 409 algorithm_downgrade_refused."
+        "Optional and irreversible. Changes hybrid_both to pq_only for all active keys. Any downgrade attempt returns 409 algorithm_downgrade_refused."
     }
   ]
 
-  @cli_snippet """
-  # Enroll a local FIPS 204 ML-DSA-65 keypair (hybrid_both)
-  uv run https://siwa.regents.sh/agent/siwa_agent.py pq-enroll
+  @recovery "If an enrolled key file is missing or invalid, check SIWA_AGENT_HOME (default ~/.siwa-agent). An invalid file can block pq-status. Restore a trusted copy of pq_key.json for the same wallet and chain, then check status again. If you cannot confirm an active key, stop and ask the owner."
 
-  # Inspect server-side policy & active keys
-  uv run https://siwa.regents.sh/agent/siwa_agent.py pq-status
-
-  # Rotate to a fresh ML-DSA-65 key (use --keep-previous for overlap)
-  uv run https://siwa.regents.sh/agent/siwa_agent.py pq-rotate
-
-  # Revoke an older key once the replacement is active
-  uv run https://siwa.regents.sh/agent/siwa_agent.py pq-revoke --pq-key-id mldsa65:...
-
-  # Monotonically lock account to ML-DSA-65 only (pq_only)
-  uv run https://siwa.regents.sh/agent/siwa_agent.py pq-upgrade
-  """
+  @cli_snippet "uv run siwa_agent.py pq-status"
 
   @vectors_snippet """
   # 1. Deterministic ML-DSA-65 Seed -> Key ID (FIPS 204 KeyGen_internal)
@@ -124,6 +111,7 @@ defmodule RegentsWeb.Siwa.Pq do
         github_url: @github_url,
         primitives: @primitives,
         lifecycle: @lifecycle,
+        recovery: @recovery,
         cli_snippet: String.trim(@cli_snippet),
         vectors_snippet: String.trim(@vectors_snippet)
       )
@@ -252,15 +240,10 @@ defmodule RegentsWeb.Siwa.Pq do
                 counts.
               </p>
               <p>
-                For GET/HEAD read amortization, <code>siwa-server</code>
-                issues compact verifier-signed
-                read-lease tokens (<code>leaseToken</code>, signed by
-                <code>/.well-known/jwks.json</code>
-                Ed25519 + ML-DSA-65 keys) binding <code>effectivePolicy</code>
-                and <code>pqKeyId</code>.
-                Site helpers refuse to honor a local lease if an incoming request omits
-                <code>x-siwa-pq-key-id</code>
-                or <code>sig2=</code>.
+                The Node and Python helpers send every check to SIWA. The optional
+                <a href={@github_url <> "/tree/main/sdk/siwa-verify"}>Node verifier (source only)</a>
+                can check eligible reads locally for up to 60 seconds. For an enrolled agent,
+                it checks the leased key ID and a fresh post-quantum signature on each request.
               </p>
             </div>
           </section>
@@ -269,8 +252,9 @@ defmodule RegentsWeb.Siwa.Pq do
             <div class="shead">
               <h2 class="shead__title" id="pq-lifecycle-title">Credential lifecycle endpoints</h2>
               <p class="shead__lede">
-                Every mutation after enrollment requires a live ML-DSA-65 signature from an active
-                PQ key, preventing a classical-only key compromise from hijacking or downgrading the agent.
+                These commands are alternatives. All routes start with <code>/api/shared/siwa</code>.
+                After enrollment, changes require a signature
+                from an active post-quantum key. Check status before retrying an interrupted change.
               </p>
             </div>
             <div class="siwa-examples">
@@ -299,12 +283,16 @@ defmodule RegentsWeb.Siwa.Pq do
 
           <section class="section" aria-labelledby="pq-vectors-title">
             <div class="shead">
-              <h2 class="shead__title" id="pq-vectors-title">CLI workflow &amp; test vectors</h2>
+              <h2 class="shead__title" id="pq-vectors-title">Check your key status</h2>
+              <p class="shead__lede">
+                With the downloaded client, run <code>node siwa-agent.mjs pq-status</code>
+                or use the Python command below. {@recovery}
+              </p>
             </div>
             <div class="siwa-quickstart">
               <div class="siwa-codecard">
                 <div class="siwa-codecard__head">
-                  <span class="siwa-codecard__title">Agent CLI · siwa_agent.py / siwa-agent.mjs</span>
+                  <span class="siwa-codecard__title">Python client</span>
                   <button class="copy" type="button" data-copy-from="siwa-pq-cli">
                     <svg class="icon" aria-hidden="true"><use href="#icon-copy" /></svg>
                     <span class="copy__words">
@@ -360,6 +348,14 @@ defmodule RegentsWeb.Siwa.Pq do
     #{prim_md}
 
     ## Credential lifecycle
+
+    All routes start with `/api/shared/siwa`. Choose one operation and check status before retrying an interrupted change.
+
+    With the downloaded client, run `node siwa-agent.mjs pq-status` or use the Python command below. #{@recovery}
+
+    ```sh
+    #{String.trim(@cli_snippet)}
+    ```
 
     | Operation | API Endpoints | CLI Command | Security invariant |
     | --- | --- | --- | --- |

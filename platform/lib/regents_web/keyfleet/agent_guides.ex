@@ -23,28 +23,18 @@ defmodule RegentsWeb.Keyfleet.AgentGuides do
   """
 
   alias Regents.Keyfleet.GoalIdeas
-  alias RegentsWeb.Keyfleet.{AgentCompatibility, PublicDocuments}
+  alias RegentsWeb.AgentGuide
+  alias RegentsWeb.Keyfleet.AgentCompatibility
 
   @directory Application.app_dir(:regents, "priv/keyfleet/public/agents")
-  @files @directory |> Path.join("*.md") |> Path.wildcard() |> Enum.sort()
+  @files AgentGuide.files(@directory)
   for file <- @files, do: @external_resource(file)
 
   @guides @files
-          |> Enum.map(fn file ->
-            source = File.read!(file)
-            ["# " <> name, rest] = String.split(source, "\n", parts: 2)
-            [summary | _] = rest |> String.trim_leading() |> String.split("\n", parts: 2)
-            [_, setup] = String.split(source, "\n## Set up\n", parts: 2)
-            [setup | _] = String.split(setup, "\n## ", parts: 2)
-
-            {Path.basename(file, ".md"),
-             %{name: name, summary: summary, source: source, setup: String.trim(setup)}}
-          end)
+          |> Enum.map(&AgentGuide.parse!(&1, File.read!(&1)))
           |> Enum.sort_by(fn {_slug, guide} -> guide.name end)
 
-  # A runtime's new file recompiles this module, as an edited one does.
-  def __mix_recompile__?,
-    do: @directory |> Path.join("*.md") |> Path.wildcard() |> Enum.sort() != @files
+  def __mix_recompile__?, do: AgentGuide.files(@directory) != @files
 
   @doc "Every runtime's page, after the list of them."
   def paths,
@@ -55,18 +45,15 @@ defmodule RegentsWeb.Keyfleet.AgentGuides do
     ]
 
   @doc "The page at `path` as Markdown, or nil when it names no runtime."
-  def document("/keyfleet/agents"), do: %{markdown: fill(index())}
+  def document("/keyfleet/agents"), do: %{markdown: fill_origin(index())}
 
   def document("/keyfleet/agents/compatibility"),
-    do: %{markdown: fill(AgentCompatibility.markdown())}
+    do: %{markdown: fill_origin(AgentCompatibility.markdown())}
 
   def document("/keyfleet/agents/" <> slug) do
-    case guide(slug) do
-      %{} = guide ->
-        %{markdown: fill(with_status(slug, guide.source) <> "\n" <> GoalIdeas.markdown())}
-
-      nil ->
-        nil
+    if guide = guide(slug) do
+      source = with_status(slug, guide.source) <> "\n" <> GoalIdeas.markdown()
+      %{markdown: fill_origin(source)}
     end
   end
 
@@ -108,10 +95,7 @@ defmodule RegentsWeb.Keyfleet.AgentGuides do
 
   @doc "The runtime's name and its Set up section, or nil when `slug` names none."
   def setup(slug) do
-    case guide(slug) do
-      %{} = guide -> {guide.name, fill(guide.setup)}
-      nil -> nil
-    end
+    if guide = guide(slug), do: {guide.name, fill_origin(guide.setup)}
   end
 
   defp guide(slug) do
@@ -155,5 +139,6 @@ defmodule RegentsWeb.Keyfleet.AgentGuides do
     end
   end
 
-  defp fill(markdown), do: String.replace(markdown, "{{origin}}", PublicDocuments.url(""))
+  defp fill_origin(markdown),
+    do: String.replace(markdown, "{{origin}}", RegentsWeb.Endpoint.url())
 end

@@ -407,6 +407,7 @@ function installCharts(root: HTMLElement): void {
     const from = until - cfg.seconds
 
     if (ratio === null) {
+      pinnedRatio = null
       for (const card of chartEls) {
         card.querySelector(".status-crosshair")?.setAttribute("visibility", "hidden")
         const ro = card.querySelector<HTMLElement>("[data-chart-readout]")
@@ -474,7 +475,6 @@ function installCharts(root: HTMLElement): void {
       if (rect.width <= 0) return
       const ratio = Math.min(Math.max((ev.clientX - rect.left) / rect.width, 0), 1)
       if (pinnedRatio !== null && Math.abs(pinnedRatio - ratio) < 0.04) {
-        pinnedRatio = null
         updateCrosshair(null)
       } else {
         pinnedRatio = ratio
@@ -500,6 +500,7 @@ function installCharts(root: HTMLElement): void {
       showPins = !showPins
       pinToggle.setAttribute("aria-pressed", String(showPins))
       renderAll()
+      updateCrosshair(null)
     })
   }
 
@@ -893,6 +894,7 @@ function installNorthStar(root: HTMLElement): void {
     const slot = 1000 / count
 
     if (idx === null || idx < 0 || idx >= days.length) {
+      pinnedIdx = null
       for (const card of cardEls) {
         card.querySelector(".status-ns-hover-col")?.setAttribute("visibility", "hidden")
         const ro = card.querySelector<HTMLElement>("[data-ns-readout]")
@@ -966,7 +968,6 @@ function installNorthStar(root: HTMLElement): void {
       const ratio = Math.min(Math.max((ev.clientX - rect.left) / rect.width, 0), 0.9999)
       const idx = Math.floor(ratio * slicedDays().length)
       if (pinnedIdx === idx) {
-        pinnedIdx = null
         updateHover(null)
       } else {
         pinnedIdx = idx

@@ -16,6 +16,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
   via `Vix` (`libvips`/`cgif`) for the looping GIF.
   """
 
+  alias RegentsWeb.Techtree.ShareCard.Drawing
   alias Vix.Vips.{Image, MutableImage, Operation}
 
   @width 1080
@@ -48,6 +49,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
   # Telemetry chart horizontal bounds inside the dark panel.
   @x0 76
   @x1 1004
+  @track_w @x1 - @x0
 
   # Bottom proof strip (mirrors Autolaunch's strip geometry).
   @strip_x 56
@@ -61,10 +63,6 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
   @words_x @emblem_x + @emblem + 30
   @right @strip_x + @strip_w - @inset
   @kpi_max_w 276
-
-  @crown_box {31, 46, 178, 106}
-  @crown_squares [{31, 46}, {103, 46}, {175, 46}] ++
-                   for(y <- [82, 118], x <- [31, 67, 103, 139, 175], do: {x, y})
 
   @doc "Dimensions of the rendered MP4 video."
   @spec video_size() :: {pos_integer(), pos_integer()}
@@ -120,8 +118,8 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
     %{
       story: story,
       still: build_still(story),
-      verdict_text: layer(story.verdict_label, :label, 22, @obsidian),
-      delta_text: layer(story.delta_pill, :words, 30, @obsidian),
+      verdict_text: Drawing.layer(story.verdict_label, :label, 22, @obsidian),
+      delta_text: Drawing.layer(story.delta_pill, :words, 30, @obsidian),
       bar_labels: prepare_bar_labels(story),
       result_labels: prepare_result_labels(story),
       receipt_layers: prepare_receipt_layers(story)
@@ -129,16 +127,19 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
   end
 
   defp build_still(story) do
-    brand = layer("techtree · regents.sh", :words, 48, @obsidian)
-    receipt = layer(story.receipt_tag, :label, 20, @obsidian)
-    eyebrow = fit(story.eyebrow, :label, 20, @muted, 650)
-    period = fit(story.period, :words, 24, @muted, 650)
+    brand = Drawing.layer("techtree · regents.sh", :words, 48, @obsidian)
+    receipt = Drawing.layer(story.receipt_tag, :label, 20, @obsidian)
+    eyebrow = Drawing.fit(story.eyebrow, :label, 20, @muted, 650)
+    period = Drawing.fit(story.period, :words, 24, @muted, 650)
 
     title_max_w = @right - @kpi_max_w - 28 - @words_x
     title_size = if String.length(story.title) > 36, do: 34, else: 40
     title_step = if title_size == 34, do: 42, else: 48
-    title_lines = wrap(story.title, :words, title_size, @platinum, max(title_max_w, 340), 2)
-    subtitle = fit(story.subtitle, :words, 23, @muted, max(title_max_w, 340))
+
+    title_lines =
+      Drawing.wrap(story.title, :words, title_size, @platinum, max(title_max_w, 340), 2)
+
+    subtitle = Drawing.fit(story.subtitle, :words, 23, @muted, max(title_max_w, 340))
 
     title_y = @strip_y + 42
 
@@ -147,7 +148,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
 
     sub_y = title_y + length(title_lines) * title_step + 14
 
-    pill_text = layer(story.verdict_label, :label, 19, @lime)
+    pill_text = Drawing.layer(story.verdict_label, :label, 19, @lime)
     pill_w = Image.width(pill_text) + 32
     pill_y = @strip_y + @strip_h - 74
 
@@ -164,15 +165,17 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
         {pill_text, @words_x + 16, pill_y + div(40 - Image.height(pill_text), 2)}
       ] ++ title_layers ++ kpi_layers
 
-    {:ok, still} = Image.copy_memory(flat(svg!(still_svg(pill_w, pill_y)), layers))
+    {:ok, still} =
+      Image.copy_memory(Drawing.flat(Drawing.svg!(still_svg(pill_w, pill_y)), layers))
+
     still
   end
 
   defp build_kpi_layers(story) do
     [{top_lbl, top_val}, {bot_lbl, bot_val}] = [story.kpi_top, story.kpi_bottom]
-    top_l = layer(String.upcase(top_lbl), :label, 19, @muted)
+    top_l = Drawing.layer(String.upcase(top_lbl), :label, 19, @muted)
     top_v = figure(top_val, @lime, @kpi_max_w, [48, 42, 36, 30, 26])
-    bot_l = layer(String.upcase(bot_lbl), :label, 19, @muted)
+    bot_l = Drawing.layer(String.upcase(bot_lbl), :label, 19, @muted)
     bot_v = figure(bot_val, @platinum, @kpi_max_w, [38, 32, 28, 24, 21])
 
     [
@@ -204,10 +207,10 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
       <line x1="#{@x0}" y1="792" x2="#{@x1}" y2="792" stroke="#{@edge}" stroke-width="2"/>
       <rect x="#{@strip_x}" y="#{@strip_y}" width="#{@strip_w}" height="#{@strip_h}" rx="40" fill="#{@strip}" stroke="#{@edge}" stroke-width="2"/>
       <rect x="#{@emblem_x}" y="#{@emblem_y}" width="#{@emblem}" height="#{@emblem}" rx="26" fill="#{@emerald}"/>
-      #{crown_svg(@emblem_x + 20, @emblem_y + 34, 76, @platinum)}
+      #{Drawing.crown_svg(@emblem_x + 20, @emblem_y + 34, 76, @platinum)}
       <rect x="#{@words_x}" y="#{pill_y}" width="#{pill_w}" height="40" rx="20" fill="none" stroke="#{@lime}" stroke-width="2"/>
       <rect x="#{@strip_x + @strip_w - @kpi_max_w - @inset - 22}" y="#{@strip_y + 42}" width="1.5" height="#{@strip_h - 84}" fill="#{@edge}"/>
-      #{crown_svg(@border + 20, @band_y + 46, 52, @obsidian)}
+      #{Drawing.crown_svg(@border + 20, @band_y + 46, 52, @obsidian)}
     </svg>
     """
   end
@@ -216,8 +219,8 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
     Enum.map(arms, fn arm ->
       %{
         arm: arm,
-        label: fit(arm.label, :words, 28, @platinum, 680),
-        count: fit(arm.count, :words, 22, @muted, 360)
+        label: Drawing.fit(arm.label, :words, 28, @platinum, 680),
+        count: Drawing.fit(arm.count, :words, 22, @muted, 360)
       }
     end)
   end
@@ -226,9 +229,9 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
 
   defp prepare_result_labels(%{chart_kind: :result_tasks}) do
     %{
-      without: layer("Without Skill", :words, 28, @muted),
-      with: layer("With Skill", :words, 28, @platinum),
-      matrix_title: layer("PER-TASK VERIFIED OUTCOMES", :label, 18, @muted)
+      without: Drawing.layer("Without Skill", :words, 28, @muted),
+      with: Drawing.layer("With Skill", :words, 28, @platinum),
+      matrix_title: Drawing.layer("PER-TASK VERIFIED OUTCOMES", :label, 18, @muted)
     }
   end
 
@@ -239,8 +242,8 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
     |> Enum.take(5)
     |> Enum.map(fn {label, value} ->
       %{
-        label: layer(String.upcase(label), :label, 19, @muted),
-        value: fit(value, :words, 32, @platinum, 780)
+        label: Drawing.layer(String.upcase(label), :label, 19, @muted),
+        value: Drawing.fit(value, :words, 32, @platinum, 780)
       }
     end)
   end
@@ -260,7 +263,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
     {header_svg, header_layers} = render_header_badge(film, index)
 
     overlay =
-      svg!("""
+      Drawing.svg!("""
       <svg xmlns="http://www.w3.org/2000/svg" width="#{@width}" height="#{@band_y}">
         <defs>
           <linearGradient id="winGrad" x1="0" y1="0" x2="1" y2="0">
@@ -273,7 +276,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
       </svg>
       """)
 
-    flat(film.still, [{overlay, 0, 0} | header_layers ++ chart_layers])
+    Drawing.flat(film.still, [{overlay, 0, 0} | header_layers ++ chart_layers])
   end
 
   defp render_header_badge(film, index) do
@@ -314,97 +317,102 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
   defp render_bars_frame(film, index) do
     arms = film.bar_labels
     count = max(length(arms), 1)
-    track_w = @x1 - @x0
-    bar_h = if count <= 2, do: 54, else: 42
-    row_step = if count <= 2, do: 204, else: div(560, count)
-    start_y = if count <= 2, do: 274, else: 226
 
-    {bar_svgs, bar_layers, base_tip_x, win_info} =
+    {bar_h, row_step, start_y} =
+      if count <= 2, do: {54, 204, 274}, else: {42, div(560, count), 226}
+
+    {bar_svgs, {bar_layers, base_tip_x}} =
       arms
       |> Enum.with_index()
-      |> Enum.reduce({[], [], nil, nil}, fn {%{arm: arm, label: lbl, count: cnt}, idx},
-                                            {svgs, lyrs, b_x, w_info} ->
-        from_f = 12 + idx * 14
-        to_f = from_f + 56
-        p = ease(progress(index, from_f, to_f))
-        cur_pct = max(arm.pct * p, 0.0) + 0.0
-        fill_w = track_w * cur_pct / 100.0
+      |> Enum.map_reduce({[], nil}, fn {row, idx}, {layers, base_x} ->
         y = start_y + idx * row_step
-        cy = y + bar_h / 2
-        clip_id = "fbar-#{idx}"
+        {svg, row_layers} = render_bar(row, idx, index, y, bar_h)
 
-        fill =
-          case arm.role do
-            :winner -> "url(#winGrad)"
-            :winner_secondary -> @signal
-            :reference -> @powder
-            _ -> @slate
-          end
+        base_x =
+          if row.arm.role == :baseline, do: @x0 + @track_w * row.arm.pct / 100.0, else: base_x
 
-        tip_svg =
-          if arm.role == :winner and fill_w > 6.0 do
-            tip_beacon(min(@x0 + fill_w, @x1 - 8.0), cy, @lime, @obsidian, index)
-          else
-            ""
-          end
-
-        svg = """
-        <clipPath id="#{clip_id}"><rect x="#{@x0}" y="#{y}" width="#{track_w}" height="#{bar_h}" rx="#{div(bar_h, 2)}"/></clipPath>
-        <rect x="#{@x0}" y="#{y}" width="#{track_w}" height="#{bar_h}" rx="#{div(bar_h, 2)}" fill="#101B15" stroke="#{@edge}" stroke-width="1.5"/>
-        #{if fill_w > 0.5, do: ~s|<rect x="#{@x0}" y="#{y}" width="#{n(fill_w)}" height="#{bar_h}" fill="#{fill}" clip-path="url(##{clip_id})"/>|, else: ""}
-        #{tip_svg}
-        """
-
-        val_text =
-          if p >= 0.999,
-            do: arm.score_text,
-            else: "#{:erlang.float_to_binary(cur_pct, decimals: 1)}%"
-
-        val_color = if arm.role == :winner, do: @lime, else: @platinum
-        val_img = layer(val_text, :words, 34, val_color)
-
-        row_layers = [
-          {lbl, @x0, y - 44},
-          {val_img, @x1 - Image.width(val_img), y - 48},
-          {cnt, @x0, y + bar_h + 10}
-        ]
-
-        next_bx = if arm.role == :baseline, do: @x0 + track_w * arm.pct / 100.0, else: b_x
-        next_win = if arm.role == :winner, do: {@x0 + fill_w, y, bar_h}, else: w_info
-        {[svg | svgs], row_layers ++ lyrs, next_bx, next_win}
+        {svg, {row_layers ++ layers, base_x}}
       end)
 
-    # Dashed baseline or pass-bar marker fading in cleanly.
-    ref_pct = film.story.pass_bar
-    ref_opacity = progress(index, 66, 86)
-
     ref_svg =
-      cond do
-        is_number(ref_pct) and ref_opacity > 0 ->
-          rx = @x0 + track_w * ref_pct / 100.0
+      reference_line(
+        film.story.pass_bar,
+        base_tip_x,
+        progress(index, 66, 86),
+        start_y,
+        start_y + count * row_step
+      )
 
-          ~s|<line x1="#{n(rx)}" y1="#{start_y - 26}" x2="#{n(rx)}" y2="#{start_y + count * row_step - 56}" stroke="#{@tangerine}" stroke-width="3" stroke-dasharray="10 10" opacity="#{n(ref_opacity)}"/>|
+    {case_svg, case_layers} = render_case_strip(film.story, index)
+    {callout_svg, callout_layers} = render_delta_pill(film.delta_text, index)
 
-        is_number(base_tip_x) and base_tip_x > @x0 + 24 and ref_opacity > 0 ->
-          ~s|<line x1="#{n(base_tip_x)}" y1="#{start_y - 14}" x2="#{n(base_tip_x)}" y2="#{start_y + count * row_step - 64}" stroke="#{@muted}" stroke-width="2" stroke-dasharray="8 8" opacity="#{n(ref_opacity * 0.55)}"/>|
-
-        true ->
-          ""
-      end
-
-    # Optional proportional case-outcome breakdown strip for 2-arm comparisons.
-    {case_svg, case_layers} = render_case_strip(film.story, index, track_w)
-
-    # Spring-pop uplift callout pill at the end of the winning bar sweep.
-    {callout_svg, callout_layers} =
-      render_delta_pill(film.delta_text, index, 86, win_info)
-
-    {Enum.join(Enum.reverse(bar_svgs), "\n") <>
-       "\n" <> ref_svg <> "\n" <> case_svg <> "\n" <> callout_svg,
+    {Enum.join(bar_svgs ++ [ref_svg, case_svg, callout_svg], "\n"),
      bar_layers ++ case_layers ++ callout_layers}
   end
 
-  defp render_case_strip(%{case_counts: %{better: b, same: s, worse: w}}, index, track_w)
+  defp render_bar(%{arm: arm, label: lbl, count: cnt}, idx, index, y, bar_h) do
+    from_f = 12 + idx * 14
+    to_f = from_f + 56
+    p = ease(progress(index, from_f, to_f))
+    cur_pct = max(arm.pct * p, 0.0) + 0.0
+    fill_w = @track_w * cur_pct / 100.0
+    cy = y + bar_h / 2
+    clip_id = "fbar-#{idx}"
+
+    fill = bar_fill(arm.role)
+
+    tip_svg =
+      if arm.role == :winner and fill_w > 6.0 do
+        tip_beacon(min(@x0 + fill_w, @x1 - 8.0), cy, @lime, @obsidian, index)
+      else
+        ""
+      end
+
+    svg = """
+    <clipPath id="#{clip_id}"><rect x="#{@x0}" y="#{y}" width="#{@track_w}" height="#{bar_h}" rx="#{div(bar_h, 2)}"/></clipPath>
+    <rect x="#{@x0}" y="#{y}" width="#{@track_w}" height="#{bar_h}" rx="#{div(bar_h, 2)}" fill="#101B15" stroke="#{@edge}" stroke-width="1.5"/>
+    #{if fill_w > 0.5, do: ~s|<rect x="#{@x0}" y="#{y}" width="#{n(fill_w)}" height="#{bar_h}" fill="#{fill}" clip-path="url(##{clip_id})"/>|, else: ""}
+    #{tip_svg}
+    """
+
+    val_text =
+      if p >= 0.999,
+        do: arm.score_text,
+        else: "#{:erlang.float_to_binary(cur_pct, decimals: 1)}%"
+
+    val_color = if arm.role == :winner, do: @lime, else: @platinum
+    val_img = Drawing.layer(val_text, :words, 34, val_color)
+
+    row_layers = [
+      {lbl, @x0, y - 44},
+      {val_img, @x1 - Image.width(val_img), y - 48},
+      {cnt, @x0, y + bar_h + 10}
+    ]
+
+    {svg, row_layers}
+  end
+
+  defp bar_fill(:winner), do: "url(#winGrad)"
+  defp bar_fill(:winner_secondary), do: @signal
+  defp bar_fill(:reference), do: @powder
+  defp bar_fill(_), do: @slate
+
+  defp reference_line(ref_pct, base_tip_x, ref_opacity, start_y, bottom) do
+    cond do
+      is_number(ref_pct) and ref_opacity > 0 ->
+        rx = @x0 + @track_w * ref_pct / 100.0
+
+        ~s|<line x1="#{n(rx)}" y1="#{start_y - 26}" x2="#{n(rx)}" y2="#{bottom - 56}" stroke="#{@tangerine}" stroke-width="3" stroke-dasharray="10 10" opacity="#{n(ref_opacity)}"/>|
+
+      is_number(base_tip_x) and base_tip_x > @x0 + 24 and ref_opacity > 0 ->
+        ~s|<line x1="#{n(base_tip_x)}" y1="#{start_y - 14}" x2="#{n(base_tip_x)}" y2="#{bottom - 64}" stroke="#{@muted}" stroke-width="2" stroke-dasharray="8 8" opacity="#{n(ref_opacity * 0.55)}"/>|
+
+      true ->
+        ""
+    end
+  end
+
+  defp render_case_strip(%{case_counts: %{better: b, same: s, worse: w}}, index)
        when b + s + w > 0 do
     p = ease(progress(index, 62, 98))
 
@@ -414,13 +422,13 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
       total = b + s + w
       y = 636
       h = 24
-      bw = track_w * (b / total) * p
-      sw = track_w * (s / total) * p
-      ww = track_w * (w / total) * p
+      bw = @track_w * (b / total) * p
+      sw = @track_w * (s / total) * p
+      ww = @track_w * (w / total) * p
 
       svg = """
-      <clipPath id="fcases"><rect x="#{@x0}" y="#{y}" width="#{track_w}" height="#{h}" rx="12"/></clipPath>
-      <rect x="#{@x0}" y="#{y}" width="#{track_w}" height="#{h}" rx="12" fill="#101B15" stroke="#{@edge}" stroke-width="1.2"/>
+      <clipPath id="fcases"><rect x="#{@x0}" y="#{y}" width="#{@track_w}" height="#{h}" rx="12"/></clipPath>
+      <rect x="#{@x0}" y="#{y}" width="#{@track_w}" height="#{h}" rx="12" fill="#101B15" stroke="#{@edge}" stroke-width="1.2"/>
       <g clip-path="url(#fcases)">
         <rect x="#{@x0}" y="#{y}" width="#{n(bw)}" height="#{h}" fill="#{@lime}"/>
         <rect x="#{n(@x0 + bw)}" y="#{y}" width="#{n(sw)}" height="#{h}" fill="#364D40"/>
@@ -428,10 +436,10 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
       </g>
       """
 
-      lbl = layer("HELD-OUT CASE OUTCOMES", :label, 18, @muted)
+      lbl = Drawing.layer("HELD-OUT CASE OUTCOMES", :label, 18, @muted)
 
       cnt =
-        layer(
+        Drawing.layer(
           "#{round(b * p)} better · #{round(s * p)} same · #{round(w * p)} worse",
           :words,
           26,
@@ -442,12 +450,11 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
     end
   end
 
-  defp render_case_strip(_story, _index, _track_w), do: {"", []}
+  defp render_case_strip(_story, _index), do: {"", []}
 
   defp render_result_frame(film, index) do
     rc = film.story.result_chart
     labels = film.result_labels
-    track_w = @x1 - @x0
     bar_h = 46
 
     max_score = max(max(abs(rc.baseline_mean), abs(rc.candidate_mean)), 0.001)
@@ -459,24 +466,24 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
     base_cur = max(rc.baseline_mean * p_base, 0.0) + 0.0
     cand_cur = max(rc.candidate_mean * p_cand, 0.0) + 0.0
 
-    base_w = track_w * base_cur / scale_top
-    cand_w = track_w * cand_cur / scale_top
+    base_w = @track_w * base_cur / scale_top
+    cand_w = @track_w * cand_cur / scale_top
 
     y1 = 236
     y2 = 368
 
     bars_svg = """
-    <clipPath id="rbar-1"><rect x="#{@x0}" y="#{y1}" width="#{track_w}" height="#{bar_h}" rx="23"/></clipPath>
-    <clipPath id="rbar-2"><rect x="#{@x0}" y="#{y2}" width="#{track_w}" height="#{bar_h}" rx="23"/></clipPath>
-    <rect x="#{@x0}" y="#{y1}" width="#{track_w}" height="#{bar_h}" rx="23" fill="#101B15" stroke="#{@edge}" stroke-width="1.5"/>
+    <clipPath id="rbar-1"><rect x="#{@x0}" y="#{y1}" width="#{@track_w}" height="#{bar_h}" rx="23"/></clipPath>
+    <clipPath id="rbar-2"><rect x="#{@x0}" y="#{y2}" width="#{@track_w}" height="#{bar_h}" rx="23"/></clipPath>
+    <rect x="#{@x0}" y="#{y1}" width="#{@track_w}" height="#{bar_h}" rx="23" fill="#101B15" stroke="#{@edge}" stroke-width="1.5"/>
     #{if base_w > 0.5, do: ~s|<rect x="#{@x0}" y="#{y1}" width="#{n(base_w)}" height="#{bar_h}" fill="#{@slate}" clip-path="url(#rbar-1)"/>|, else: ""}
-    <rect x="#{@x0}" y="#{y2}" width="#{track_w}" height="#{bar_h}" rx="23" fill="#101B15" stroke="#{@edge}" stroke-width="1.5"/>
+    <rect x="#{@x0}" y="#{y2}" width="#{@track_w}" height="#{bar_h}" rx="23" fill="#101B15" stroke="#{@edge}" stroke-width="1.5"/>
     #{if cand_w > 0.5, do: ~s|<rect x="#{@x0}" y="#{y2}" width="#{n(cand_w)}" height="#{bar_h}" fill="url(#winGrad)" clip-path="url(#rbar-2)"/>|, else: ""}
     #{if cand_w > 6.0, do: tip_beacon(min(@x0 + cand_w, @x1 - 8.0), y2 + bar_h / 2, @lime, @obsidian, index), else: ""}
     """
 
     base_val =
-      layer(
+      Drawing.layer(
         if(p_base >= 0.999, do: rc.baseline_text, else: format_three(base_cur)),
         :words,
         34,
@@ -484,83 +491,18 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
       )
 
     cand_val =
-      layer(
+      Drawing.layer(
         if(p_cand >= 0.999, do: rc.candidate_text, else: format_three(cand_cur)),
         :words,
         34,
         @lime
       )
 
-    # Animated per-task outcome matrix (lights up left-to-right across frames 32..108).
-    tasks = rc.tasks
-    total = max(length(tasks), 1)
-    cols = min(total, 12)
-    cell_gap = 12
-    cell_w = min(div(track_w - (cols - 1) * cell_gap, cols), 64)
-    cell_h = 44
     matrix_y = 528
-
-    revealed_count =
-      if index < 32 do
-        0
-      else
-        min(trunc(progress(index, 32, 108) * total) + 1, total)
-      end
-
-    {cells_svg, wins_now, ties_now, losses_now} =
-      tasks
-      |> Enum.take(36)
-      |> Enum.with_index()
-      |> Enum.reduce({[], 0, 0, 0}, fn {outcome, idx}, {acc, w, t, l} ->
-        col = rem(idx, cols)
-        row = div(idx, cols)
-        cx = @x0 + col * (cell_w + cell_gap)
-        cy = matrix_y + row * (cell_h + cell_gap)
-        shown? = idx < revealed_count
-
-        fill =
-          if shown? do
-            case outcome do
-              :better -> @lime
-              :worse -> @tangerine
-              :same -> "#364D40"
-            end
-          else
-            "#101B15"
-          end
-
-        rect =
-          ~s|<rect x="#{cx}" y="#{cy}" width="#{cell_w}" height="#{cell_h}" rx="10" fill="#{fill}" stroke="#{@edge}" stroke-width="1.2"/>|
-
-        {w2, t2, l2} =
-          if shown? do
-            case outcome do
-              :better -> {w + 1, t, l}
-              :same -> {w, t + 1, l}
-              :worse -> {w, t, l + 1}
-            end
-          else
-            {w, t, l}
-          end
-
-        {[rect | acc], w2, t2, l2}
-      end)
-
-    {wins_display, ties_display, losses_display} =
-      if revealed_count >= total,
-        do: {rc.wins, rc.ties, rc.losses},
-        else: {wins_now, ties_now, losses_now}
-
-    counts_line =
-      layer(
-        "#{wins_display} better  ·  #{ties_display} same  ·  #{losses_display} worse",
-        :words,
-        28,
-        @platinum
-      )
+    {cells_svg, counts_line} = result_matrix(rc, index, matrix_y)
 
     {callout_svg, callout_layers} =
-      render_delta_pill(film.delta_text, index, 86, {@x0 + cand_w, y2, bar_h})
+      render_delta_pill(film.delta_text, index)
 
     layers =
       [
@@ -572,12 +514,61 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
         {counts_line, @x0, 728}
       ] ++ callout_layers
 
-    {bars_svg <> "\n" <> Enum.join(Enum.reverse(cells_svg), "\n") <> "\n" <> callout_svg, layers}
+    {bars_svg <> "\n" <> cells_svg <> "\n" <> callout_svg, layers}
   end
+
+  # Reveal up to 36 cells, but use the complete assessment for the final totals.
+  defp result_matrix(rc, index, matrix_y) do
+    tasks = rc.tasks
+    total = max(length(tasks), 1)
+    cols = min(total, 12)
+    cell_gap = 12
+    cell_w = min(div(@track_w - (cols - 1) * cell_gap, cols), 64)
+    cell_h = 44
+
+    revealed_count =
+      if index < 32 do
+        0
+      else
+        min(trunc(progress(index, 32, 108) * total) + 1, total)
+      end
+
+    {cells, counts} =
+      tasks
+      |> Enum.take(36)
+      |> Enum.with_index()
+      |> Enum.map_reduce({0, 0, 0}, fn {outcome, idx}, counts ->
+        cx = @x0 + rem(idx, cols) * (cell_w + cell_gap)
+        cy = matrix_y + div(idx, cols) * (cell_h + cell_gap)
+        {fill, counts} = task_cell(outcome, idx < revealed_count, counts)
+
+        rect =
+          ~s|<rect x="#{cx}" y="#{cy}" width="#{cell_w}" height="#{cell_h}" rx="10" fill="#{fill}" stroke="#{@edge}" stroke-width="1.2"/>|
+
+        {rect, counts}
+      end)
+
+    {wins_display, ties_display, losses_display} =
+      if revealed_count >= total, do: {rc.wins, rc.ties, rc.losses}, else: counts
+
+    counts_line =
+      Drawing.layer(
+        "#{wins_display} better  ·  #{ties_display} same  ·  #{losses_display} worse",
+        :words,
+        28,
+        @platinum
+      )
+
+    {Enum.join(cells, "\n"), counts_line}
+  end
+
+  defp task_cell(_outcome, false, counts), do: {"#101B15", counts}
+  defp task_cell(:better, true, {w, t, l}), do: {@lime, {w + 1, t, l}}
+  defp task_cell(:same, true, {w, t, l}), do: {"#364D40", {w, t + 1, l}}
+  defp task_cell(:worse, true, {w, t, l}), do: {@tangerine, {w, t, l + 1}}
 
   defp render_receipt_frame(film, index) do
     rows = film.receipt_layers
-    track_w = @x1 - @x0
     row_h = 98
     gap = 20
     top = 216
@@ -596,7 +587,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
           cy = y + div(row_h, 2)
 
           box = """
-          <rect x="#{@x0}" y="#{y}" width="#{track_w}" height="#{row_h}" rx="24" fill="#101B15" stroke="#{@edge}" stroke-width="1.5" opacity="#{n(p)}"/>
+          <rect x="#{@x0}" y="#{y}" width="#{@track_w}" height="#{row_h}" rx="24" fill="#101B15" stroke="#{@edge}" stroke-width="1.5" opacity="#{n(p)}"/>
           <g transform="translate(#{cx} #{cy}) scale(#{n(scale)})">
             <circle cx="0" cy="0" r="18" fill="#{@signal}"/>
             <path d="M-7 1 L-2 6 L8 -5" fill="none" stroke="#{@obsidian}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -613,7 +604,9 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
     {Enum.join(Enum.reverse(svgs), "\n"), layers}
   end
 
-  defp render_delta_pill(delta_text, index, start_frame, _win_info) do
+  defp render_delta_pill(delta_text, index) do
+    start_frame = 86
+
     if index < start_frame do
       {"", []}
     else
@@ -665,17 +658,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
           img = render_frame(film, index)
           Port.command(port, rgb_pixels(img))
 
-          next_gif =
-            if rem(index, @gif_stride) == 0 do
-              {:ok, small} = Operation.resize(img, @gif_scale)
-              {:ok, small_rgb} = Operation.extract_band(small, 0, n: 3)
-              {:ok, small_u8} = Operation.cast(small_rgb, :VIPS_FORMAT_UCHAR)
-              [small_u8 | gif_acc]
-            else
-              gif_acc
-            end
-
-          {next_gif, max(peak, :erlang.memory(:total))}
+          {collect_gif_frame(img, index, gif_acc), max(peak, :erlang.memory(:total))}
         end)
 
       case await_ffmpeg(port, []) do
@@ -684,6 +667,15 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
       end
     else
       nil -> {:error, :ffmpeg_unavailable}
+    end
+  end
+
+  defp collect_gif_frame(img, index, frames) do
+    if rem(index, @gif_stride) == 0 do
+      {:ok, small} = Operation.resize(img, @gif_scale)
+      [rgb_image(small) | frames]
+    else
+      frames
     end
   end
 
@@ -772,10 +764,14 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
 
   # --- Drawing helpers -------------------------------------------------------
 
-  defp rgb_pixels(image) do
+  defp rgb_image(image) do
     {:ok, rgb} = Operation.extract_band(image, 0, n: 3)
     {:ok, rgb} = Operation.cast(rgb, :VIPS_FORMAT_UCHAR)
-    {:ok, bytes} = Image.write_to_binary(rgb)
+    rgb
+  end
+
+  defp rgb_pixels(image) do
+    {:ok, bytes} = Image.write_to_binary(rgb_image(image))
     bytes
   end
 
@@ -788,17 +784,6 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
     """
   end
 
-  defp crown_svg(x, y, width, color) do
-    {left, top, box_w, _box_h} = @crown_box
-
-    squares =
-      Enum.map_join(@crown_squares, fn {sx, sy} ->
-        ~s|<rect x="#{sx}" y="#{sy}" width="34" height="34"/>|
-      end)
-
-    ~s|<g fill="#{color}" transform="translate(#{x} #{y}) scale(#{width / box_w}) translate(#{-left} #{-top})">#{squares}</g>|
-  end
-
   defp faded({img, x, y}, opacity) when opacity >= 0.99, do: {img, x, y}
 
   defp faded({img, x, y}, opacity) do
@@ -807,104 +792,15 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
     {alpha, x, y}
   end
 
-  defp flat(base, layers) do
-    {:ok, image} =
-      Operation.composite(
-        [base | Enum.map(layers, &elem(&1, 0))],
-        List.duplicate(:VIPS_BLEND_MODE_OVER, length(layers)),
-        x: Enum.map(layers, &elem(&1, 1)),
-        y: Enum.map(layers, &elem(&1, 2))
-      )
-
-    image
-  end
-
-  defp svg!(svg) do
-    {:ok, {image, _flags}} = Operation.svgload_buffer(svg)
-    image
-  end
-
   defp figure(value, color, max, [size | smaller]) do
-    img = layer(value, :words, size, color)
+    img = Drawing.layer(value, :words, size, color)
 
     cond do
       Image.width(img) <= max -> img
       smaller != [] -> figure(value, color, max, smaller)
-      true -> fit(value, :words, size, color, max)
+      true -> Drawing.fit(value, :words, size, color, max)
     end
   end
-
-  defp wrap(words, kind, size, color, max, max_lines) do
-    case String.split(words, " ", trim: true) do
-      [] ->
-        [layer("Techtree Output", kind, size, color)]
-
-      [first | rest] ->
-        lines =
-          rest
-          |> Enum.reduce([first], fn word, [line | done] ->
-            longer = line <> " " <> word
-
-            if Image.width(layer(longer, kind, size, color)) <= max,
-              do: [longer | done],
-              else: [word, line | done]
-          end)
-          |> Enum.reverse()
-
-        kept = Enum.take(lines, max_lines)
-
-        if length(lines) > max_lines do
-          {head, [last]} = Enum.split(kept, max_lines - 1)
-
-          Enum.map(head, &layer(&1, kind, size, color)) ++
-            [fit(last <> "…", kind, size, color, max)]
-        else
-          Enum.map(kept, &fit(&1, kind, size, color, max))
-        end
-    end
-  end
-
-  defp fit(words, kind, size, color, max) do
-    img = layer(words, kind, size, color)
-
-    if Image.width(img) <= max do
-      img
-    else
-      graphemes = String.graphemes(words)
-      keep = min(div(length(graphemes) * max, max(Image.width(img), 1)), length(graphemes) - 1)
-      cut(graphemes, max(keep, 1), {kind, size, color, max})
-    end
-  end
-
-  defp cut(graphemes, keep, {kind, size, color, max} = style) do
-    shown = (graphemes |> Enum.take(keep) |> Enum.join() |> String.trim_trailing()) <> "…"
-    img = layer(shown, kind, size, color)
-
-    if Image.width(img) <= max or keep <= 1,
-      do: img,
-      else: cut(graphemes, keep - 1, style)
-  end
-
-  defp layer(words, kind, size, color) do
-    spacing = if kind == :label, do: ~s| letter_spacing="#{round(size * 0.14 * 1024)}"|, else: ""
-
-    {img, _flags} =
-      Operation.text!(
-        ~s|<span foreground="#{color}"#{spacing}>#{escape(words)}</span>|,
-        font: "Geist Serif #{size}",
-        fontfile: font_file(),
-        rgba: true,
-        dpi: 72
-      )
-
-    img
-  end
-
-  defp font_file,
-    do:
-      Application.app_dir(:regents, ["priv", "techtree", "share_card", "GeistSerif-Regular.ttf"])
-
-  defp escape(words), do: words |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
 
   defp progress(index, from, to), do: min(max((index - from) / (to - from), 0.0), 1.0)
 

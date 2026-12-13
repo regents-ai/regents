@@ -11,6 +11,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
   """
 
   alias RegentsWeb.Techtree.ResultShareCard
+  alias RegentsWeb.Techtree.ShareCard.Drawing
   alias Vix.Vips.{Image, Operation}
 
   @width 1200
@@ -29,9 +30,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
   @slate "#53675C"
   @tangerine "#FF5B19"
 
-  @crown_box {31, 46, 178, 106}
-  @crown_squares [{31, 46}, {103, 46}, {175, 46}] ++
-                   for(y <- [82, 118], x <- [31, 67, 103, 139, 175], do: {x, y})
+  @right_y 66
 
   @doc "The poster dimensions (`{1200, 630}`)."
   @spec size() :: {pos_integer(), pos_integer()}
@@ -42,10 +41,10 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
   def png(%{kind: :result, raw_result_entry: %{} = entry}), do: ResultShareCard.png(entry)
 
   def png(story) do
-    base = svg!(canvas_svg(story))
+    base = Drawing.svg!(canvas_svg(story))
     layers = left_layers(story) ++ right_layers(story) ++ footer_layers(story)
 
-    flat(base, layers)
+    Drawing.flat(base, layers)
     |> Operation.pngsave_buffer!(palette: true, Q: 90, compression: 9, effort: 7)
   end
 
@@ -55,7 +54,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
     panel_w = @width - 2 * @border
     panel_h = @height - 2 * @border - 54
     right_x = 636
-    right_y = 66
+    right_y = @right_y
     right_w = 508
     right_h = 446
 
@@ -77,12 +76,15 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
       <rect x="#{panel_x + 1}" y="#{panel_y + 1}" width="#{panel_w - 2}" height="#{panel_h - 2}" rx="27" fill="none" stroke="#{@edge}" stroke-width="1.5"/>
       <rect x="#{right_x}" y="#{right_y}" width="#{right_w}" height="#{right_h}" rx="24" fill="#{@surface}" stroke="#{@edge}" stroke-width="1.5"/>
       #{right_visual_svg(story, right_x, right_y, right_w, right_h)}
-      #{crown_svg(50, @height - 54, 42, @obsidian)}
+      #{Drawing.crown_svg(50, @height - 54, 42, @obsidian)}
       <rect x="#{panel_x + 30}" y="76" width="10" height="10" rx="2" fill="#{@lime}"/>
       <rect x="#{@width - 78}" y="#{panel_y + 24}" width="32" height="4" fill="#{@tangerine}" transform="rotate(-45 #{@width - 62} #{panel_y + 26})"/>
     </svg>
     """
   end
+
+  defp bar_layout([_, _, _ | _]), do: {26, 94, @right_y + 64}
+  defp bar_layout(_arms), do: {32, 118, @right_y + 84}
 
   defp right_visual_svg(
          %{chart_kind: :bars, arms: arms, pass_bar: pass_bar} = story,
@@ -93,9 +95,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
        ) do
     bar_x = rx + 28
     bar_w = rw - 56
-    bar_h = if length(arms) <= 2, do: 32, else: 26
-    step = if length(arms) <= 2, do: 118, else: 94
-    top = if length(arms) <= 2, do: ry + 84, else: ry + 64
+    {bar_h, step, top} = bar_layout(arms)
 
     bars_svg =
       arms
@@ -174,11 +174,11 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
     x = 50
     max_w = 550
 
-    eyebrow = fit(story.eyebrow, :label, 16, @muted, max_w - 22)
-    title_lines = wrap(story.title, :words, 46, @platinum, max_w, 3)
-    subtitle = fit(story.subtitle, :words, 22, @muted, max_w)
-    verdict = layer(story.verdict_label, :label, 17, @obsidian)
-    delta = layer(story.delta_pill, :words, 34, @lime)
+    eyebrow = Drawing.fit(story.eyebrow, :label, 16, @muted, max_w - 22)
+    title_lines = Drawing.wrap(story.title, :words, 46, @platinum, max_w, 3)
+    subtitle = Drawing.fit(story.subtitle, :words, 22, @muted, max_w)
+    verdict = Drawing.layer(story.verdict_label, :label, 17, @obsidian)
+    delta = Drawing.layer(story.delta_pill, :words, 34, @lime)
 
     title_y = 114
 
@@ -191,7 +191,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
     verdict_y = min(after_title_y + 50, 412)
 
     verdict_pill =
-      svg!(
+      Drawing.svg!(
         ~s|<svg xmlns="http://www.w3.org/2000/svg" width="#{verdict_w}" height="#{verdict_h}"><rect width="#{verdict_w}" height="#{verdict_h}" rx="17" fill="#{@lime}"/></svg>|
       )
 
@@ -210,8 +210,7 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
   defp right_layers(%{chart_kind: :bars, arms: arms} = story) do
     rx = 664
     rw = 452
-    top = if length(arms) <= 2, do: 150, else: 130
-    step = if length(arms) <= 2, do: 118, else: 94
+    {_height, step, top} = bar_layout(arms)
 
     arm_layers =
       arms
@@ -219,8 +218,8 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
       |> Enum.flat_map(fn {arm, idx} ->
         y = top + idx * step
         val_color = if arm.role == :winner, do: @lime, else: @platinum
-        val = layer(arm.score_text, :words, 23, val_color)
-        lbl = fit(arm.label, :words, 20, @platinum, rw - Image.width(val) - 18)
+        val = Drawing.layer(arm.score_text, :words, 23, val_color)
+        lbl = Drawing.fit(arm.label, :words, 20, @platinum, rw - Image.width(val) - 18)
 
         [
           {lbl, rx, y - 34},
@@ -231,8 +230,8 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
     case_layers =
       case Map.get(story, :case_counts) do
         %{better: b, same: s, worse: w} when b + s + w > 0 ->
-          lbl = layer("FINAL CASES", :label, 14, @muted)
-          summary = layer("#{b} better · #{s} same · #{w} worse", :words, 18, @platinum)
+          lbl = Drawing.layer("FINAL CASES", :label, 14, @muted)
+          summary = Drawing.layer("#{b} better · #{s} same · #{w} worse", :words, 18, @platinum)
           [{lbl, rx, 356}, {summary, rx + rw - Image.width(summary), 354}]
 
         _ ->
@@ -240,8 +239,8 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
       end
 
     {kpi_label, kpi_val} = story.kpi_bottom
-    proof_lbl = layer(String.upcase(kpi_label), :label, 14, @muted)
-    proof_val = fit(kpi_val, :words, 22, @platinum, rw - Image.width(proof_lbl) - 24)
+    proof_lbl = Drawing.layer(String.upcase(kpi_label), :label, 14, @muted)
+    proof_val = Drawing.fit(kpi_val, :words, 22, @platinum, rw - Image.width(proof_lbl) - 24)
     bottom_y = 468
 
     arm_layers ++
@@ -261,15 +260,15 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
     |> Enum.with_index()
     |> Enum.flat_map(fn {{label, value}, idx} ->
       y = 120 + idx * 88
-      l = layer(String.upcase(label), :label, 14, @muted)
-      v = fit(value, :words, 22, @platinum, rw - 68)
+      l = Drawing.layer(String.upcase(label), :label, 14, @muted)
+      v = Drawing.fit(value, :words, 22, @platinum, rw - 68)
       [{l, rx + 54, y + 10}, {v, rx + 54, y + 32}]
     end)
   end
 
   defp footer_layers(story) do
-    brand = layer("techtree · regents.sh", :words, 28, @obsidian)
-    tag = layer(story.receipt_tag, :label, 16, @obsidian)
+    brand = Drawing.layer("techtree · regents.sh", :words, 28, @obsidian)
+    tag = Drawing.layer(story.receipt_tag, :label, 16, @obsidian)
     y_mid = @height - 42
 
     [
@@ -282,106 +281,4 @@ defmodule RegentsWeb.Techtree.ShareCard.Poster do
   defp bar_fill(:winner_secondary), do: @signal
   defp bar_fill(:reference), do: @powder
   defp bar_fill(_baseline), do: @slate
-
-  defp crown_svg(x, y, width, color) do
-    {left, top, box_w, _box_h} = @crown_box
-
-    squares =
-      Enum.map_join(@crown_squares, fn {sx, sy} ->
-        ~s|<rect x="#{sx}" y="#{sy}" width="34" height="34"/>|
-      end)
-
-    ~s|<g fill="#{color}" transform="translate(#{x} #{y}) scale(#{width / box_w}) translate(#{-left} #{-top})">#{squares}</g>|
-  end
-
-  defp svg!(svg) do
-    {:ok, {image, _flags}} = Operation.svgload_buffer(svg)
-    image
-  end
-
-  defp flat(base, layers) do
-    {:ok, image} =
-      Operation.composite(
-        [base | Enum.map(layers, &elem(&1, 0))],
-        List.duplicate(:VIPS_BLEND_MODE_OVER, length(layers)),
-        x: Enum.map(layers, &elem(&1, 1)),
-        y: Enum.map(layers, &elem(&1, 2))
-      )
-
-    image
-  end
-
-  defp wrap(words, kind, size, color, max, max_lines) do
-    tokens = String.split(words, " ", trim: true)
-
-    case tokens do
-      [] ->
-        [layer("Techtree Output", kind, size, color)]
-
-      [first | rest] ->
-        lines =
-          rest
-          |> Enum.reduce([first], fn word, [line | done] ->
-            longer = line <> " " <> word
-
-            if Image.width(layer(longer, kind, size, color)) <= max,
-              do: [longer | done],
-              else: [word, line | done]
-          end)
-          |> Enum.reverse()
-
-        kept = Enum.take(lines, max_lines)
-
-        if length(lines) > max_lines do
-          {head, [last]} = Enum.split(kept, max_lines - 1)
-
-          Enum.map(head, &layer(&1, kind, size, color)) ++
-            [fit(last <> "…", kind, size, color, max)]
-        else
-          Enum.map(kept, &fit(&1, kind, size, color, max))
-        end
-    end
-  end
-
-  defp fit(words, kind, size, color, max) do
-    img = layer(words, kind, size, color)
-
-    if Image.width(img) <= max do
-      img
-    else
-      graphemes = String.graphemes(words)
-      keep = min(div(length(graphemes) * max, max(Image.width(img), 1)), length(graphemes) - 1)
-      cut(graphemes, max(keep, 1), {kind, size, color, max})
-    end
-  end
-
-  defp cut(graphemes, keep, {kind, size, color, max} = style) do
-    shown = (graphemes |> Enum.take(keep) |> Enum.join() |> String.trim_trailing()) <> "…"
-    img = layer(shown, kind, size, color)
-
-    if Image.width(img) <= max or keep <= 1,
-      do: img,
-      else: cut(graphemes, keep - 1, style)
-  end
-
-  defp layer(words, kind, size, color) do
-    spacing = if kind == :label, do: ~s| letter_spacing="#{round(size * 0.14 * 1024)}"|, else: ""
-
-    {img, _flags} =
-      Operation.text!(
-        ~s|<span foreground="#{color}"#{spacing}>#{escape(words)}</span>|,
-        font: "Geist Serif #{size}",
-        fontfile: font_file(),
-        rgba: true,
-        dpi: 72
-      )
-
-    img
-  end
-
-  defp font_file,
-    do:
-      Application.app_dir(:regents, ["priv", "techtree", "share_card", "GeistSerif-Regular.ttf"])
-
-  defp escape(words), do: words |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
 end

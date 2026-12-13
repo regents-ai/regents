@@ -62,9 +62,15 @@ export function installShellPanels(scope: Document | HTMLElement = document) {
     const link = target.closest<HTMLAnchorElement>("a[href]")
     if (!link) return
     link.closest<HTMLElement>("[popover]")?.hidePopover()
-    const named = link.hash && link.pathname === window.location.pathname
-      ? document.getElementById(decodeURIComponent(link.hash.slice(1)))
-      : null
+    let named: HTMLElement | null = null
+    if (link.hash && link.pathname === window.location.pathname) {
+      try {
+        const id = decodeURIComponent(link.hash.slice(1))
+        named = id ? document.getElementById(id) : null
+      } catch {
+        named = null
+      }
+    }
     if (named) arriveAt(named)
   }
 

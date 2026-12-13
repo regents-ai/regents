@@ -508,7 +508,7 @@ defmodule RegentsWeb.StatusPageTest do
     assert body =~ "Server Headroom"
     assert body =~ "Wait for a database connection"
     assert body =~ "regents-platform-prod"
-    assert body =~ "regents:home · 18ms"
+    assert body =~ "regents:home · 18 ms"
     assert body =~ "RegentsWeb.VisitLog.first_arrival/2"
     assert body =~ "v589"
     assert body =~ "Product North Star Metrics"

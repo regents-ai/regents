@@ -14,61 +14,48 @@ defmodule RegentsWeb.Techtree.ProceduresController do
 
   alias RegentsWeb.Techtree.ProceduresPaper
 
-  # Committed compiled PDF binary from priv/techtree/procedures/.
-  # sobelow_skip ["XSS.ContentType", "Traversal.SendFile"]
   def pdf(conn, params) do
     meta = ProceduresPaper.metadata()
-    disposition = content_disposition(params, meta.pdf_filename)
+    disposition = if download?(params), do: :attachment, else: :inline
 
     conn
-    |> put_resp_header("cache-control", "public, max-age=300")
-    |> put_resp_header("x-content-type-options", "nosniff")
+    |> paper_headers()
     |> put_resp_header("x-frame-options", "SAMEORIGIN")
     |> put_resp_header("content-security-policy", "default-src 'none'; frame-ancestors 'self'")
-    |> put_resp_header("content-disposition", disposition)
-    |> put_resp_content_type("application/pdf", nil)
-    |> send_file(200, ProceduresPaper.pdf_path())
+    |> send_download({:binary, ProceduresPaper.pdf_binary()},
+      filename: meta.pdf_filename,
+      disposition: disposition,
+      content_type: "application/pdf",
+      charset: nil
+    )
   end
 
-  # Committed LaTeX source from priv/techtree/procedures/.
-  # sobelow_skip ["XSS.ContentType", "XSS.SendResp"]
   def latex(conn, params) do
-    meta = ProceduresPaper.metadata()
-
     conn
-    |> put_resp_header("cache-control", "public, max-age=300")
-    |> put_resp_header("x-content-type-options", "nosniff")
-    |> put_resp_header("x-frame-options", "DENY")
-    |> put_resp_header("content-security-policy", "default-src 'none'; frame-ancestors 'none'")
-    |> maybe_attachment(params, meta.tex_filename)
-    |> put_resp_content_type("text/plain", "utf-8")
-    |> send_resp(200, ProceduresPaper.latex())
+    |> source_headers(params, ProceduresPaper.metadata().tex_filename)
+    |> text(ProceduresPaper.latex())
   end
 
-  # Committed Markdown edition from priv/techtree/procedures/.
-  # sobelow_skip ["XSS.ContentType", "XSS.SendResp"]
   def markdown(conn, params) do
-    meta = ProceduresPaper.metadata()
+    conn
+    |> source_headers(params, ProceduresPaper.metadata().md_filename)
+    |> put_resp_content_type("text/markdown")
+    |> text(ProceduresPaper.markdown())
+  end
 
+  defp paper_headers(conn) do
     conn
     |> put_resp_header("cache-control", "public, max-age=300")
     |> put_resp_header("x-content-type-options", "nosniff")
-    |> put_resp_header("x-frame-options", "DENY")
-    |> put_resp_header("content-security-policy", "default-src 'none'; frame-ancestors 'none'")
-    |> maybe_attachment(params, meta.md_filename)
-    |> put_resp_content_type("text/markdown", "utf-8")
-    |> send_resp(200, ProceduresPaper.markdown())
   end
 
-  defp content_disposition(params, filename) do
-    if download?(params) do
-      ~s(attachment; filename="#{filename}")
-    else
-      ~s(inline; filename="#{filename}")
-    end
-  end
+  defp source_headers(conn, params, filename) do
+    conn =
+      conn
+      |> paper_headers()
+      |> put_resp_header("x-frame-options", "DENY")
+      |> put_resp_header("content-security-policy", "default-src 'none'; frame-ancestors 'none'")
 
-  defp maybe_attachment(conn, params, filename) do
     if download?(params) do
       put_resp_header(conn, "content-disposition", ~s(attachment; filename="#{filename}"))
     else

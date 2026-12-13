@@ -189,7 +189,8 @@ defmodule RegentsWeb.Cloak do
     overview_path: "/mobile",
     source_url: "https://github.com/regents-ai/ios",
     signing: "Apple Public TestFlight",
-    app_requirements: "iOS 18 or later (cloud chat, Base USDC wallet, Face ID approvals, desktop pairing)",
+    app_requirements:
+      "iOS 18 or later (cloud chat, Base USDC wallet, Face ID approvals, desktop pairing)",
     local_ai_requirements:
       "8 GB+ RAM (iPhone 15 Pro / iPhone 16+) & 13 GB free storage (offline Inkling 2 Mini MLX)"
   }
@@ -512,12 +513,14 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "offline",
       label: "Offline",
-      summary: "Runs on your own CPU, GPU, or unified memory with zero bytes sent to a cloud host."
+      summary:
+        "Runs on your own CPU, GPU, or unified memory with zero bytes sent to a cloud host."
     },
     %{
       id: "unlinkable",
       label: "Unlinkable",
-      summary: "Breaks account, API key, or wallet linkage via one-time ZK proofs or shielded pools."
+      summary:
+        "Breaks account, API key, or wallet linkage via one-time ZK proofs or shielded pools."
     },
     %{
       id: "anon_net",
@@ -527,17 +530,20 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "attested",
       label: "E2EE + TEE",
-      summary: "Encrypts prompts on-device to hardware-attested Intel TDX and NVIDIA GPU enclaves."
+      summary:
+        "Encrypts prompts on-device to hardware-attested Intel TDX and NVIDIA GPU enclaves."
     },
     %{
       id: "zdr",
       label: "Zero Retention",
-      summary: "Configured fail-closed for zero prompt and response retention on the serving host."
+      summary:
+        "Configured fail-closed for zero prompt and response retention on the serving host."
     },
     %{
       id: "earn",
       label: "P2P Earn",
-      summary: "Turns idle Apple silicon, GPU capacity, or local agent work into direct USDC payouts."
+      summary:
+        "Turns idle Apple silicon, GPU capacity, or local agent work into direct USDC payouts."
     }
   ]
 
@@ -986,7 +992,7 @@ defmodule RegentsWeb.Cloak do
       id: "requirements-and-install",
       summary: "Requirements, downloads & Trust & Proofs",
       body:
-        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving). Starts as a ~109 MB Apple-notarized DMG with on-demand MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs verified by SHA-256. 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B). Signed, notarized DMGs (Team 367G3Z7G3J), Sparkle appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases; open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, formal proofs, and redacted cloud audit receipts."
+        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving). Starts as a ~112 MB Apple-notarized DMG with on-demand MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs verified by SHA-256. 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B). Signed, notarized DMGs (Team 367G3Z7G3J), Sparkle appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases; open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, formal proofs, and redacted cloud audit receipts."
     },
     %{
       id: "agent-discovery",
@@ -1007,45 +1013,35 @@ defmodule RegentsWeb.Cloak do
     {"Chat", "Open Chat from the Cloak menu. Choose Local AI to chat offline."}
   ]
   @install_options [
-    "Homebrew also installs the cloak command. The signed, Apple-notarized disk image is ~109 MB. Optional MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs download on demand and are verified against notarized SHA-256 pins.",
+    "Homebrew installs 0.10.8 (774) and the cloak command. Use Check for Updates in Cloak to get 0.10.10 (919). The signed, Apple-notarized disk image is ~112 MB. Optional MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs download on demand and are verified against notarized SHA-256 pins.",
     "Choose Local only, Anon only, or All modes in Settings. Local AI can use an existing Ollama or LM Studio server, or download Qwen 3.5 4B (~3.1 GB) on 8 GB+ RAM Macs, Inkling 2 Mini MLX (~10.2 GB) or Ora vision models (8.4–9.1 GB) on 16 GB+ RAM Macs. NEAR AI Gateway works on 8 GB+ RAM Macs with no model download. Tor modes download a 5.69 GB rewriter.",
     "Local AI, direct NEAR AI Gateway, direct Venice HTTPS, and the free Local Cloak Incognito route work with Tor off. Press Start in the menu bar for Tor, zkAPI, the Pi agent, or connected apps that require Tor.",
     "To pin an app, go to Settings → Connected Apps and click Pin. Use Cloak's menu to switch private cloud on or off for that app and select a provider if prompted."
   ]
-  @updates "Signed Sparkle updates are available on demand or automatically when enabled in Settings."
+  @updates "On 0.10.8, choose Check for Updates in the Cloak menu. After restarting, check for build 919 in Settings → General. Keep Stable for public releases or choose Beta under Update Channel for future previews."
 
   # Fallback release metadata when GitHub Releases has not yet been fetched or
   # is unreachable. Live metadata is refreshed every 5 minutes from GitHub
   # Releases and pinned atomically to one immutable release tag so the DMG URL,
   # SHA256SUMS.txt URL, release page URL, and displayed SHA-256 can never drift.
   @release_checksums %{
-    release: "0.10.8",
-    channel: "Beta",
-    tag: "0.10.8-774",
-    dmg_filename: "Regents-Cloak-0.10.8-774.dmg",
-    dmg_size_mb: 109.2,
-    dmg_size_label: "~109 MB",
+    release: "0.10.10",
+    channel: "Stable",
+    tag: "0.10.10-919",
+    dmg_filename: "Regents-Cloak-0.10.10-919.dmg",
+    dmg_size_mb: 111.7,
+    dmg_size_label: "~112 MB",
     dmg_url:
-      "https://github.com/regents-ai/cloak/releases/download/0.10.8-774/Regents-Cloak-0.10.8-774.dmg",
-    dmg_sha256: "e347af7ab298a4b02f27ec377821e06327a41e4d66517b5ddf7cbb5b1badb544",
+      "https://github.com/regents-ai/cloak/releases/download/0.10.10-919/Regents-Cloak-0.10.10-919.dmg",
+    dmg_sha256: "109feb4d36d7c5a81b55178a5d18ab1dad9e48e8f97d2d28242195d97217144b",
     extra_hashes: [
       {"Installed app binary SHA-256 (Cloak.app/Contents/MacOS/RegentsCloak)",
-       "3254c24c09315c09b79495251dc86ef6094a2f75275b779db7fd958228a01a9e"},
-      {"Apple Code Signature CDHash", "f58b404577fbc2815fc473975795f4f1d8b49f32"}
+       "212db7592356231b6b6aeb64eaf3cd7b14e034bf1696635d0ba780b4049ad99c"},
+      {"Apple Code Signature CDHash", "1abc04d1f06397a61bae0c4e7a8a0b1b070a0b02"}
     ],
     team_id: "367G3Z7G3J",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.10.8-774",
-    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.10.8-774/SHA256SUMS.txt",
-    commands: [
-      {"Verify DMG SHA-256", "shasum -a 256 ~/Downloads/Regents-Cloak-0.10.8-774.dmg"},
-      {"Verify app binary SHA-256",
-       "shasum -a 256 \"/Applications/Cloak.app/Contents/MacOS/RegentsCloak\""},
-      {"Verify Apple signature (Team 367G3Z7G3J)",
-       "codesign -dvv --strict \"/Applications/Cloak.app\""},
-      {"Verify Apple notarization",
-       "spctl --assess --type execute -vv \"/Applications/Cloak.app\""},
-      {"Inspect local TLS & release key posture", "cloak crypto-status"}
-    ]
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.10.10-919",
+    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.10.10-919/SHA256SUMS.txt"
   }
 
   @latest_checksums_url "https://github.com/regents-ai/cloak/releases/latest/download/checksums.json"
@@ -1167,7 +1163,12 @@ defmodule RegentsWeb.Cloak do
 
       _ ->
         refresh_latest_release_async()
-        @release_checksums
+
+        Map.put(
+          @release_checksums,
+          :commands,
+          verification_commands(@release_checksums.dmg_filename, @release_checksums.team_id)
+        )
     end
   end
 
@@ -1275,7 +1276,7 @@ defmodule RegentsWeb.Cloak do
       {:ok,
        %{
          release: release,
-         channel: "Beta",
+         channel: @release_checksums.channel,
          tag: tag,
          dmg_filename: dmg_filename,
          dmg_size_mb: dmg_size_mb,
@@ -1286,16 +1287,7 @@ defmodule RegentsWeb.Cloak do
          team_id: team_id,
          release_url: "#{base}/tag/#{tag}",
          sums_url: "#{base}/download/#{tag}/SHA256SUMS.txt",
-         commands: [
-           {"Verify DMG SHA-256", "shasum -a 256 ~/Downloads/#{dmg_filename}"},
-           {"Verify app binary SHA-256",
-            "shasum -a 256 \"/Applications/Cloak.app/Contents/MacOS/RegentsCloak\""},
-           {"Verify Apple signature (Team #{team_id})",
-            "codesign -dvv --strict \"/Applications/Cloak.app\""},
-           {"Verify Apple notarization",
-            "spctl --assess --type execute -vv \"/Applications/Cloak.app\""},
-           {"Inspect local TLS & release key posture", "cloak crypto-status"}
-         ]
+         commands: verification_commands(dmg_filename, team_id)
        }}
     else
       _ -> :error
@@ -1303,6 +1295,25 @@ defmodule RegentsWeb.Cloak do
   end
 
   def parse_release_checksums(_), do: :error
+
+  defp verification_commands(filename, team_id) do
+    dmg = "~/Downloads/#{filename}"
+
+    [
+      {"Verify DMG SHA-256", "shasum -a 256 #{dmg}"},
+      {"Verify DMG signature (Team #{team_id})",
+       "codesign --verify --strict --verbose=2 #{dmg} && codesign -dvv #{dmg}"},
+      {"Verify DMG notarization",
+       "spctl --assess --type open --context context:primary-signature -vv #{dmg}"},
+      {"Verify app binary SHA-256",
+       "shasum -a 256 \"/Applications/Cloak.app/Contents/MacOS/RegentsCloak\""},
+      {"Verify Apple signature (Team #{team_id})",
+       "codesign --verify --strict --verbose=2 \"/Applications/Cloak.app\" && codesign -dvv \"/Applications/Cloak.app\""},
+      {"Verify Apple notarization",
+       "spctl --assess --type execute -vv \"/Applications/Cloak.app\""},
+      {"Inspect local TLS & release key posture", "cloak crypto-status"}
+    ]
+  end
 
   defp valid_tag?(tag) when is_binary(tag) do
     tag != "" and String.downcase(tag) != "latest" and
@@ -1391,7 +1402,7 @@ defmodule RegentsWeb.Cloak do
         id: "mac",
         name: "macOS",
         short: "Mac",
-        channel: Map.get(mac, :channel, "Beta"),
+        channel: Map.get(mac, :channel, @release_checksums.channel),
         version: "v#{mac.release}",
         tag: mac.tag,
         min_os: "Apple silicon · macOS 26+",
@@ -1443,7 +1454,8 @@ defmodule RegentsWeb.Cloak do
         tag: lin.tag,
         min_os: "#{lin.min_os} · #{lin.arch}",
         arch: lin.arch,
-        package_label: "#{lin.deb_x64_size_label} .deb (x64) / #{lin.deb_arm64_size_label} (ARM64)",
+        package_label:
+          "#{lin.deb_x64_size_label} .deb (x64) / #{lin.deb_arm64_size_label} (ARM64)",
         filename: lin.deb_x64_filename,
         signing: lin.signing,
         primary_label: "Choose Linux package",
@@ -1602,7 +1614,9 @@ defmodule RegentsWeb.Cloak do
   def agent, do: @agent
 
   def version_label, do: version_label(latest_release())
-  def version_label(%{release: release}), do: "v#{release} Beta"
+
+  def version_label(%{release: release} = checksums),
+    do: "v#{release} #{Map.get(checksums, :channel, @release_checksums.channel)}"
 
   def facts, do: facts(latest_release())
 
@@ -1657,7 +1671,8 @@ defmodule RegentsWeb.Cloak do
       "applicationCategory" => "DeveloperApplication",
       "applicationSubCategory" => "UtilitiesApplication",
       "operatingSystem" => "macOS, Windows, Linux",
-      "softwareVersion" => "#{checksums.release} Beta",
+      "softwareVersion" =>
+        "#{checksums.release} #{Map.get(checksums, :channel, @release_checksums.channel)}",
       "url" => RegentsWeb.PublicDocuments.url("/cloak"),
       "downloadUrl" => download_url(checksums),
       "installUrl" => RegentsWeb.PublicDocuments.url(@install_path),
@@ -1863,7 +1878,7 @@ defmodule RegentsWeb.Cloak do
     - [Claude Code & Cloak Incognito Quickstart](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)})
     - [Trust boundaries & evidence taxonomy](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)})
     - [Install or update the iPhone beta (invited testers)](#{RegentsWeb.PublicDocuments.url("/docs/iphone")})
-    - Homebrew Cask: `#{@brew_command}`
+    - Homebrew Cask (Mac 0.10.8): `#{@brew_command}`
     - [#{@watch_label} (#{@watch_time})](#{film})
     - [Install & checksums](#{RegentsWeb.PublicDocuments.url(@install_path)})
     - [Release #{checksums.tag}](#{checksums.release_url})
@@ -1973,9 +1988,9 @@ defmodule RegentsWeb.Cloak do
     - **Use offline Local AI:** The installer includes the app only (#{mac_size} on macOS, #{win.exe_size_label} on Windows, #{lin.deb_arm64_size_label}–#{lin.appimage_x64_size_label} on Linux). Download a hardware-matched model inside **Local → Models** (Qwen 3.5 4B ~3.1 GB on 8 GB+ RAM; Inkling 2 Mini ~10.2 GB on 16 GB+ RAM) or connect an existing Ollama / LM Studio server.
     - **Connect an existing AI tool:** Point Claude Code, Codex, OpenCode, Goose, or any OpenAI/Anthropic SDK at Cloak Incognito (`127.0.0.1:8742`) and verify routing with **1-click Test Connection** or `cloak doctor`. See [Cloak Incognito setup](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)}).
 
-    ## Desktop apps (Beta)
+    ## Desktop apps
 
-    - **macOS (Beta v#{checksums.release} · Apple silicon · macOS 26+ · #{mac_size} DMG):** [Download #{checksums.dmg_filename}](#{dl_url}) · [Mac download page](#{RegentsWeb.PublicDocuments.url(@download_page_path)}) · [Install & verify guide](#{RegentsWeb.PublicDocuments.url(@install_path)})
+    - **macOS (#{version_label(checksums)} · Apple silicon · macOS 26+ · #{mac_size} DMG):** [Download #{checksums.dmg_filename}](#{dl_url}) · [Mac download page](#{RegentsWeb.PublicDocuments.url(@download_page_path)}) · [Install & verify guide](#{RegentsWeb.PublicDocuments.url(@install_path)})
     - **Windows (Beta v#{win.version} · #{win.min_os} #{win.arch} · #{win.exe_size_label} .exe):** [Download #{win.exe_filename}](#{win.exe_url}) (SHA-256 `#{win.exe_sha256}`) · [MSI (#{win.msi_size_label})](#{win.msi_url}) (SHA-256 `#{win.msi_sha256}`) · [Release notes](#{win.release_url})
     - **Linux (Beta v#{lin.version} · #{lin.min_os} · x64 & ARM64):**
       - x64 (`amd64`): [.deb (#{lin.deb_x64_size_label})](#{lin.deb_x64_url}) (SHA-256 `#{lin.deb_x64_sha256}`) · [.rpm (#{lin.rpm_x64_size_label})](#{lin.rpm_x64_url}) (SHA-256 `#{lin.rpm_x64_sha256}`) · [AppImage (#{lin.appimage_x64_size_label})](#{lin.appimage_x64_url}) (SHA-256 `#{lin.appimage_x64_sha256}`)
@@ -1997,8 +2012,8 @@ defmodule RegentsWeb.Cloak do
 
     ## CLI & Verification
 
-    - **Homebrew (macOS):** `#{@brew_command}`
-    - **Did I obtain the intended release?** Pinned release `#{checksums.tag}` · Apple Developer ID Team `#{checksums.team_id}` · DMG SHA-256 `#{checksums.dmg_sha256}` · [GitHub Release](#{checksums.release_url}) · [SHA256SUMS.txt](#{checksums.sums_url}) · [Full install & verification commands](#{RegentsWeb.PublicDocuments.url(@install_path <> "#verify")}). Beta software — not yet independently audited.
+    - **Homebrew (Mac 0.10.8):** `#{@brew_command}`
+    - **Did I obtain the intended release?** Pinned release `#{checksums.tag}` · Apple Developer ID Team `#{checksums.team_id}` · DMG SHA-256 `#{checksums.dmg_sha256}` · [GitHub Release](#{checksums.release_url}) · [SHA256SUMS.txt](#{checksums.sums_url}) · [Full install & verification commands](#{RegentsWeb.PublicDocuments.url(@install_path <> "#verify")}). Not yet independently audited.
     - **What happens to my requests?** Choose `Local only` (0 bytes out), `Anon only` (Tor + unlinkable zkAPI + local rewriter), or `All modes` (opt-in TEE / ZDR cloud providers). See [Trust boundaries](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)}).
     - **What protection applies to my existing tools?** External coding agents retain their own local OS and filesystem permissions unless routed through Cloak Incognito (`127.0.0.1:8742`) or run inside the Sealed Linux MicroVM. Formal models (43 TLA+ models & 6 Z3 proofs) verify wallet spend guardrails, security profile lockouts, and firewall rules — not every line of app code.
     - [Source on GitHub](#{@source_url}) · [Cloak reference docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})

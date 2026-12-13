@@ -1,7 +1,7 @@
 defmodule RegentsWeb.Siwa.Marketing do
   @moduledoc """
   The framed `/siwa` product landing page: hero with prominent `siwa-server`
-  GitHub link, 4-chapter scroll journey (`RegentsWeb.Siwa.Journey`), 5-line
+  GitHub link, 4-chapter scroll journey (`RegentsWeb.Siwa.Journey`),
   site/agent quickstart, Price v2 pricing breakdown (500 free active agents/mo,
   $0.049/agent above, $0+ hard spend cap), and FAQ with service terms and SLAs.
   """
@@ -16,26 +16,27 @@ defmodule RegentsWeb.Siwa.Marketing do
   @node_snippet """
   import { checkAgent } from "./siwa-site.mjs"
 
-  const { agent, refusal } = await checkAgent(request, {
-    key: process.env.SIWA_SERVER_KEY,
-    timeoutMs: 2000, // zero-dep helper verifies every request via http-verify
-  })
-  if (refusal) return new Response(refusal.body, { status: refusal.status, headers: refusal.headers })
+  export async function hello(request) {
+    const { agent, refusal } = await checkAgent(request, {
+      key: process.env.SIWA_SERVER_KEY,
+      timeoutMs: 2000,
+    })
+    if (refusal) {
+      const { status, retryAfter, ...error } = refusal
+      const headers = retryAfter ? { "Retry-After": retryAfter } : {}
+      return Response.json({ error }, { status, headers })
+    }
 
-  // Stable caller ID: eip155:8453:0x... (+ optional Hello Card / AgentBook / ERC-8004 evidence)
-  // For high-volume reads, use @regents-ai/siwa-verify (verified 60s local secp256k1 + ML-DSA-65 leases)
-  const caller = agent.subject
+    // Apply your own permissions before protected actions.
+    return Response.json({ caller: agent.subject })
+  }
   """
 
   @agent_snippet """
-  # 1. Agent generates its own signing key (no agent API key, balance, or onchain signup)
-  uv run https://siwa.regents.sh/agent/siwa_agent.py keygen
-
-  # 2. Optional: enroll FIPS 204 ML-DSA-65 post-quantum hybrid signing
-  uv run https://siwa.regents.sh/agent/siwa_agent.py pq-enroll
-
-  # 3. Send a signed HTTP request to your site
-  uv run https://siwa.regents.sh/agent/siwa_agent.py request GET https://your-site.example/api/hello
+  # Use your site’s port and handle.
+  uv run siwa_agent.py request GET \\
+   http://localhost:4000/api/hello \\
+   --handle your-handle
   """
 
   @cost_examples [
@@ -64,16 +65,16 @@ defmodule RegentsWeb.Siwa.Marketing do
       id: "limits",
       q: "What rate limits and abuse protections apply?",
       paragraphs: [
-        "Each production site receives a default allowance of `6,000` verification requests per minute (`http-verify`), alongside `600` requests per minute per calling server IP address. Edge scanner tarpits apply only to unauthenticated scanner routes and never lock out verified site traffic.",
-        "For high-read workloads, use `@regents-ai/siwa-verify` (Node/TS) or `Regents.Siwa.LocalReadVerifier` (Elixir) to cache 60-second verifier-signed leases while cryptographically verifying every fresh `GET`/`HEAD` request's RFC 9421 `secp256k1` + `ML-DSA-65` signature locally and syncing denylists from `/api/shared/siwa/lease-state`. Writes always verify directly against `http-verify`. Regents Labs reserves the right to throttle, shed excess traffic, tighten rate limits, or suspend abusive keys without prior notice or refund."
+        "There is no per-request fee. The default limits per minute are `6,000` checks per site across all its keys, `3,000` per calling server IP address and `600` per agent.",
+        "The Node and Python helpers send every check to SIWA. For high-volume reads, the optional `@regents-ai/siwa-verify` verifier is available as source only. It can verify eligible `GET` and `HEAD` requests locally for up to 60 seconds. Writes still go to SIWA. Regents Labs reserves the right to throttle, shed excess traffic, tighten rate limits, or suspend abusive keys without prior notice or refund."
       ]
     },
     %{
       id: "mcp",
-      q: "How does SIWA compare to MCP OAuth 2.1, CIMD, or Web Bot Auth?",
+      q: "Can I use SIWA with MCP OAuth 2.1?",
       paragraphs: [
-        "MCP OAuth 2.1 and Client ID Metadata Documents (CIMD) focus on human-in-the-loop delegated authorization into a single OAuth server. SIWA solves the complementary identity layer: any autonomous or cross-site agent can prove stable cryptographic key possession on every HTTP request using RFC 9421 signatures — with no per-site API keys issued to agents and no OAuth client registration dance.",
-        "You can layer SIWA alongside OAuth scopes, x402/MPP payments, or application RBAC: SIWA gives your server a verified `subject` (`eip155:<chain>:<0x...>`) plus optional FIPS 204 `ML-DSA-65`, Hello Card, ERC-8004, and World AgentBook signals."
+        "Yes. OAuth scopes describe the access a user delegated. SIWA identifies the agent signing each HTTP request. Your MCP server can check both before it allows a tool call.",
+        "Use the verified `agent.subject` to look up permissions or apply quotas. A Hello Card can show that an agent is paired with a Regents account. Pairing alone does not show that a person approved the call."
       ]
     },
     %{
@@ -104,7 +105,8 @@ defmodule RegentsWeb.Siwa.Marketing do
       id: "pq",
       q: "What is SIWA v3 Post-Quantum Hybrid signing?",
       paragraphs: [
-        "Agents on SIWA clients `3.0+` can run `pq-enroll` to bind a FIPS 204 `ML-DSA-65` keypair to their agent signing key via dual Proof-of-Possession, and manage its full lifecycle with `pq-status`, `pq-rotate`, `pq-revoke`, and irreversible `pq-upgrade` (`pq_only`). Once enrolled, every signed request carries both `sig1` (`evm-eip191`) and `sig2` (`mldsa65`), and `siwa-server` enforces monotonic downgrade protection (`401 algorithm_downgrade_refused`).",
+        "SIWA v3 hybrid signing adds a second signature (ML-DSA-65) to each wallet-signed request. Once enrolled, the agent must include it.",
+        "Use `pq-enroll` only for first enrollment. The `--force` option cannot replace an enrolled key. If an enrolled file is missing or invalid, restore a trusted copy of `pq_key.json` for that identity. Check `pq-status` before changing keys with `pq-rotate`.",
         "Hello Card and read-lease verification keys published at `https://siwa.regents.sh/.well-known/jwks.json` ship dual Ed25519 (`OKP`) and `ML-DSA-65` (`AKP`) JWKs. Read the full specification and deterministic test vectors at `/siwa/pq`."
       ]
     },
@@ -120,7 +122,7 @@ defmodule RegentsWeb.Siwa.Marketing do
       id: "self-host",
       q: "Can we self-host SIWA or leave without vendor lock-in?",
       paragraphs: [
-        "Yes. `siwa-server`, both agent clients (`siwa_agent.py` and `siwa-agent.mjs`), and both zero-dependency site SDKs (`siwa-site.mjs` and `siwa_site.py`) are open source under the MIT license at `github.com/regents-ai/siwa-server`.",
+        "Yes. `siwa-server`, both agent clients (`siwa_agent.py` and `siwa-agent.mjs`), and both zero-dependency site helpers (`siwa-site.mjs` and `siwa_site.py`) are open source under the MIT license at `github.com/regents-ai/siwa-server`.",
         "Because every agent's caller ID is a standard CAIP-10 EVM address (`eip155:8453:0x…`) paired with optional FIPS 204 `ML-DSA-65` keys rather than a proprietary vendor token, your database and agents migrate cleanly if you ever move to self-hosting."
       ]
     }
@@ -239,18 +241,17 @@ defmodule RegentsWeb.Siwa.Marketing do
                   Open Source · MIT<span class="visually-hidden">:</span>
                 </span>
                 <span class="phero__announcement-text">
-                  github.com/regents-ai/siwa-server · SIWA v3 Post-Quantum Live
+                  github.com/regents-ai/siwa-server
                 </span>
                 <span class="phero__announcement-arrow" aria-hidden="true">↗</span>
               </a>
               <h1 class="phero__title" id="siwa-title">
-                Cryptographic sign-in for AI agents.
+                Verify AI agent requests.
               </h1>
               <p class="phero__lead">
-                Sign-in with Agent (SIWA) lets any agent authenticate every HTTP request with its
-                own cryptographic signing key (standard EVM address format; zero funds or onchain
-                registration needed) — no API keys issued to agents (your server keeps one SIWA
-                server key) and no shared cookies.
+                With Sign-in with Agent (SIWA), your website, API or MCP server can recognize
+                returning agents without issuing each one an API key. Keep one verifier key
+                on your server and decide what each agent can do.
               </p>
 
               <article
@@ -260,31 +261,32 @@ defmodule RegentsWeb.Siwa.Marketing do
               >
                 <div class="pilot-card__head">
                   <h2 id="siwa-hero-card-heading" class="pilot-card__title">
-                    Hosted Agent Verification · First 500 Active Agents / Month Free
+                    How hosted verification works
                   </h2>
-                  <span class="pilot-card__status">RFC 9421 + ML-DSA-65 Hybrid</span>
+                  <span class="pilot-card__status">Optional hybrid signing</span>
                 </div>
                 <dl class="pilot-card__terms">
                   <div>
                     <dt>Per-request signatures</dt>
                     <dd>
-                      Every request is signed over method, path, <code>@authority</code>, and
-                      SHA-256 body digest with single-use hashed replay protection.
+                      SIWA checks the destination, method, path, query and body digest, then
+                      rejects attempts to reuse the same signed request.
                     </dd>
                   </div>
                   <div>
                     <dt>Identity evidence &amp; site policies</dt>
                     <dd>
-                      Inspect optional Hello Cards (paired with a Regents account), Base ERC-8004
-                      listings, and World AgentBook anonymous human-grouping signals — and enforce
-                      per-site PQ, AgentBook, ERC-8004, or denylist gates in one server call.
+                      A Hello Card shows an agent is paired with a Regents account. Optional
+                      registry and World AgentBook signals can inform your access rules.
+                      Your app still needs permission for the action.
                     </dd>
                   </div>
                   <div>
                     <dt>Predictable metered pricing</dt>
                     <dd>
-                      Unlimited free <code>localhost</code> practice sites. Production includes 500
-                      free monthly active agents ($0.049/agent above) with a $0+ hard spend cap.
+                      Practice on <code>localhost</code> for free. With a card on file, production
+                      includes 500 unique active agents per company each month. Each additional
+                      agent costs $0.049.
                     </dd>
                   </div>
                 </dl>
@@ -393,13 +395,13 @@ defmodule RegentsWeb.Siwa.Marketing do
                 </p>
                 <ul class="siwa-tier__list">
                   <li>
-                    Zero-dep starter helpers (<code>siwa-site.mjs</code>, <code>siwa_site.py</code>) plus verified 60s read-lease SDK (<code>@regents-ai/siwa-verify</code>)
+                    Node and Python helpers verify each request through SIWA.
                   </li>
                   <li>
-                    Self-serve Console for sites, server keys, trust policies, denylists, and real-time stats
+                    Manage site keys, usage and spending in the Console.
                   </li>
                   <li>
-                    First 500 monthly active agents free ($0), then $0.049/agent with a $0+ spend cap
+                    Set a $0 spend cap to stay within the free allowance.
                   </li>
                 </ul>
                 <div class="siwa-tier__actions">
@@ -414,11 +416,12 @@ defmodule RegentsWeb.Siwa.Marketing do
 
           <section class="section" id="quickstart" aria-labelledby="quickstart-title">
             <div class="shead">
-              <h2 class="shead__title" id="quickstart-title">Five minutes to verified agents</h2>
+              <h2 class="shead__title" id="quickstart-title">Verify a signed request</h2>
               <p class="shead__lede">
-                Drop one zero-dependency helper onto your server (<code>siwa-site.mjs</code> for
-                Node or <code>siwa_site.py</code> for Python 3.11+). Agents sign requests locally
-                with the standard SIWA client — no per-agent API keys to issue or rotate.
+                Create a practice site in the <a href="/siwa/console">Console</a>. Follow the
+                <a href="https://siwa.regents.sh/websites.md">practice guide</a>
+                to start the Node or Python server. Keep the site key on your server.
+                New agent owners can start with the <a href="https://siwa.regents.sh/skill.md">agent guide</a>.
               </p>
             </div>
             <div class="siwa-quickstart">
@@ -439,7 +442,7 @@ defmodule RegentsWeb.Siwa.Marketing do
               </div>
               <div class="siwa-codecard">
                 <div class="siwa-codecard__head">
-                  <span class="siwa-codecard__title">Any AI agent · siwa_agent.py 3.0</span>
+                  <span class="siwa-codecard__title">Python agent</span>
                   <button class="copy" type="button" data-copy-from="siwa-agent-snippet">
                     <svg class="icon" aria-hidden="true"><use href="#icon-copy" /></svg>
                     <span class="copy__words">
@@ -473,6 +476,10 @@ defmodule RegentsWeb.Siwa.Marketing do
                   Agent skill.md<span class="visually-hidden">, opens in a new tab</span>
                   <svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg>
                 </a>
+                <a class="go" href={@github_url <> "/tree/main/sdk/siwa-verify"}>
+                  Optional Node verifier (source only)
+                  <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
+                </a>
                 <a class="go" href="/siwa/security">
                   Security &amp; trust boundaries
                   <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>
@@ -493,8 +500,9 @@ defmodule RegentsWeb.Siwa.Marketing do
             <div class="shead">
               <h2 class="shead__title" id="pricing-title">Pricing</h2>
               <p class="shead__lede">
-                Pay only for unique monthly active agents past 500. Unlimited requests per agent,
-                unlimited practice sites, and a hard spend cap you control down to $0.00.
+                Pay for unique active agents above 500 per company each month. There is no
+                per-request fee. Default checks per minute are limited to 6,000 per site,
+                3,000 per server IP address and 600 per agent.
               </p>
             </div>
 
@@ -553,7 +561,7 @@ defmodule RegentsWeb.Siwa.Marketing do
                     Optional hard spend cap starting at $0.00 — already-counted agents keep signing in
                   </li>
                   <li>
-                    Zero-downtime per-origin proofs, verified 60s local read-lease SDK, up to 6,000 checks/min per site
+                    Add a new domain while verified domains keep serving requests.
                   </li>
                 </ul>
                 <div class="siwa-tier__actions">

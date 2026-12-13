@@ -2,6 +2,7 @@ defmodule RegentsWeb.Autolaunch.AgentTools do
   @moduledoc false
   use Ash.Domain, otp_app: :regents, extensions: [AshAi]
   import Regents.AshDomain
+  import RegentsWeb.McpToolHints, only: [tool_hints: 1, tool_hints: 2]
 
   @market resource_ref(RegentsWeb.Autolaunch.AgentTools.Market)
   @account resource_ref(RegentsWeb.Autolaunch.AgentTools.Account)
@@ -35,30 +36,10 @@ defmodule RegentsWeb.Autolaunch.AgentTools do
                      }}
                   end)
 
-  @ro_closed [
-    read_only_hint: true,
-    destructive_hint: false,
-    idempotent_hint: true,
-    open_world_hint: false
-  ]
-  @ro_open [
-    read_only_hint: true,
-    destructive_hint: false,
-    idempotent_hint: true,
-    open_world_hint: true
-  ]
-  @write_dest [
-    read_only_hint: false,
-    destructive_hint: true,
-    idempotent_hint: false,
-    open_world_hint: false
-  ]
-  @write_open [
-    read_only_hint: false,
-    destructive_hint: false,
-    idempotent_hint: false,
-    open_world_hint: true
-  ]
+  @ro_closed tool_hints(:read)
+  @ro_open tool_hints(:read, open_world: true)
+  @write_dest tool_hints(:once, destructive: true)
+  @write_open tool_hints(:once, open_world: true)
 
   @specs [
     {:autolaunch_stocks, @market, :stocks, @ro_closed},

@@ -2,18 +2,12 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
   @moduledoc """
   Experimental Procedures Paper viewer at `/techtree/procedures`.
 
-  Publishes the 6-page Techtree + Uplift Factory technical whitepaper (v3:
-  Coupled Skill + Environment Uplift, decoupled GEPA Pareto & Microsoft SkillOpt
-  search, zero-case Skill2Env synthesis from Initial to Final Env, Campaign 13
-  controlled 120-case & 10-Skill skills.sh arenas, reconciled Campaigns 1–12
-  across all six lanes, official M5 Max Yukon `mlx.fast`, and Vercel Racing
-  League) with an inline PDF viewer, direct PDF download, one-click Copy as
-  Markdown, one-click Copy as LaTeX, and readable Markdown / raw LaTeX tabs.
+  Shows the paper as a PDF, rendered Markdown, or LaTeX source.
+  The URL selects the reading format and defaults to PDF.
   """
 
   use RegentsWeb, :live_view
 
-  import Phoenix.HTML, only: [raw: 1]
   import RegentsWeb.Techtree.Components.Marketing, only: [opening: 1]
 
   alias RegentsWeb.Techtree.{Format, Layouts, ProceduresPaper}
@@ -21,7 +15,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
   @views ~w(pdf markdown latex)
 
   @tabs [
-    %{id: "pdf", label: "PDF Viewer (6 pages)"},
+    %{id: "pdf", label: "PDF Viewer"},
     %{id: "markdown", label: "Read as Markdown"},
     %{id: "latex", label: "LaTeX Source"}
   ]
@@ -37,7 +31,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
        view: "pdf",
        tabs: @tabs,
        latex: ProceduresPaper.latex(),
-       rendered_html: ProceduresPaper.rendered_html()
+       rendered_html: ProceduresPaper.rendered_html_safe()
      )}
   end
 
@@ -54,33 +48,28 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
 
   @impl true
   def handle_event("select_view", %{"view" => view}, socket) when view in @views do
-    path =
-      case view do
-        "pdf" -> "/techtree/procedures"
-        other -> "/techtree/procedures?view=#{other}"
-      end
-
-    {:noreply, push_patch(socket, to: path)}
+    {:noreply, push_patch(socket, to: view_path(view))}
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp view_path("pdf"), do: "/techtree/procedures"
+  defp view_path(view), do: "/techtree/procedures?view=#{view}"
 
   @doc "Full Markdown representation served when `/techtree/procedures` is fetched with `Accept: text/markdown`."
   @spec markdown() :: String.t()
   def markdown, do: ProceduresPaper.markdown()
 
-  # rendered_html/0 is compiled exclusively from committed priv/techtree/procedures/techtree_uplift_whitepaper.md.
-  # sobelow_skip ["XSS.Raw"]
   @impl true
   def render(assigns) do
     ~H"""
     <Layouts.page wide flush>
       <.opening
         id="procedures-opening"
-        eyebrow="Technical Whitepaper · 6 Pages · Revision v3 · December 2026"
+        eyebrow={"Technical whitepaper · #{Format.plural(@meta.pages, "page", "pages")} · Revision v5.0 · December 2026"}
         title="Experimental Procedures Paper"
         line={@meta.subtitle}
-        more="Centered on Coupled Skill + Environment Uplift: decoupled frontier optimization (GEPA Pareto + Microsoft SkillOpt), zero-case Skill2Env synthesis (Initial → Final Env), Campaign 13 controlled 120-case and 10-Skill skills.sh arenas with zero-shot Qwen4 transfer, reconciled Campaigns 1–12, Yukon mlx.fast, and Vercel Racing League."
+        more="The 48 exported files contained 33 byte-distinct texts. Strict passes rose from 45 to 55 on Frontier, 38 to 39 on Cloak and 28 to 31 on Mobile. Grouping tasks by Skill left the evidence for improvement inconclusive on all three tiers."
         shape={1}
         icon="file-text"
         book_call={false}
@@ -127,14 +116,14 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
       >
         <h2 id="procedures-doc-heading" class="visually-hidden">Paper viewer and source formats</h2>
 
-        <dl class="proc-meta" aria-label="Paper metadata and artifacts">
+        <dl class="proc-meta" dir="ltr" aria-label="Paper metadata and artifacts">
           <div class="proc-meta__item">
             <dt>Format &amp; Length</dt>
             <dd>{Format.plural(@meta.pages, "page", "pages")} · {Format.int(@meta.pdf_kb)} KB PDF</dd>
           </div>
           <div class="proc-meta__item">
-            <dt>Empirical Coverage</dt>
-            <dd>Skill + Env Core (C13) · C1–C12 · Yukon <code>mlx.fast</code> · VRC</dd>
+            <dt>Campaign 14</dt>
+            <dd>76 tasks × 3 tiers · 228 task-tier pairs</dd>
           </div>
           <div class="proc-meta__item">
             <dt>PDF SHA-256</dt>
@@ -156,19 +145,19 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
 
         <div class="proc-bar">
           <div class="proc-tabs" role="tablist" aria-label="Paper reading format">
-            <button
+            <.link
               :for={tab <- @tabs}
               id={"procedures-tab-#{tab.id}"}
-              type="button"
+              patch={view_path(tab.id)}
               role="tab"
-              class={["proc-tab", @view == tab.id && "proc-tab--active"]}
+              class={["rg-button rg-button--quiet proc-tab", @view == tab.id && "proc-tab--active"]}
               aria-selected={to_string(@view == tab.id)}
               aria-controls={"procedures-panel-#{tab.id}"}
-              phx-click="select_view"
-              phx-value-view={tab.id}
+              phx-key=" "
+              phx-keydown={JS.patch(view_path(tab.id))}
             >
-              {tab.label}
-            </button>
+              {tab.label}{if tab.id == "pdf", do: " (#{Format.plural(@meta.pages, "page", "pages")})"}
+            </.link>
           </div>
 
           <div class="proc-bar__actions">
@@ -214,7 +203,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
             class="proc-pdf__frame"
           ></iframe>
           <p class="proc-pdf__fallback">
-            Viewing the {@meta.pages}-page PDF inline. If your browser does not render embedded PDFs, <a
+            The PDF has {Format.plural(@meta.pages, "page", "pages")}. If your browser does not render embedded PDFs, <a
               href="/techtree/procedures.pdf"
               target="_blank"
               rel="noopener"
@@ -267,8 +256,12 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
               </Regent.Primitives.copy_button>
             </div>
           </div>
-          <article id="procedures-markdown-article" class="public-document rg-blog__prose proc-prose">
-            {raw(@rendered_html)}
+          <article
+            id="procedures-markdown-article"
+            class="prose proc-prose"
+            dir="ltr"
+          >
+            {@rendered_html}
           </article>
         </div>
 

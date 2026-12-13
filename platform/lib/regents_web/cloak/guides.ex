@@ -354,7 +354,7 @@ defmodule RegentsWeb.Cloak.Guides do
 
     # #{guide.title}
 
-    > **Included in Cloak `#{checksums.release}` Beta:** Cloak `#{checksums.release}` ships with bundled Tor, global **Anon only** mode, and **Private Funds** (Privacy Pools v2, RAILGUN, and ERC-5564 Stealth) directly in the public beta release. On first use, accept the local **Cloak Private Funds Beta Terms**; on macOS, Cloak downloads the signed, Apple-notarized `anon_funds_ppv2` proving pack on demand.
+    > **Included in Cloak `#{checksums.release}` #{checksums.channel}:** Cloak `#{checksums.release}` ships with bundled Tor, global **Anon only** mode, and **Private Funds** (Privacy Pools v2, RAILGUN, and ERC-5564 Stealth) on Mac. On first use, accept the local **Cloak Private Funds Beta Terms**; on macOS, Cloak downloads the signed, Apple-notarized `anon_funds_ppv2` proving pack on demand.
 
     ## 1. Install Cloak (macOS — No Account Needed)
 

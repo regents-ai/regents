@@ -158,11 +158,15 @@ defmodule RegentsWeb.CloakHardeningTest do
       refute String.contains?(hub_md, "26 MB")
       refute String.contains?(cloak_md, "26 MB")
       refute String.contains?(install_md, "26 MB")
-      assert String.contains?(install_md, "~109 MB")
+      assert String.contains?(install_md, "~112 MB")
 
       releases = Cloak.platform_releases(rel)
       assert Map.keys(releases) |> Enum.sort() == ~w(android ios linux mac windows)
-      assert Enum.all?(releases, fn {_k, r} -> r.channel == "Beta" end)
+
+      assert Enum.all?(releases, fn
+               {"mac", r} -> r.channel == "Stable"
+               {_, r} -> r.channel == "Beta"
+             end)
 
       hub_html = render_component(&CloakLive.download_hub/1, checksums: rel)
       assert hub_html =~ "Download Cloak"
@@ -356,7 +360,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(page_html, ~s(href="/cloak/install"))
       assert String.contains?(download_html, ~s(data-download-url="#{rel.dmg_url}"))
       assert String.contains?(download_html, ~s(href="#{rel.dmg_url}"))
-      assert String.contains?(page_html, "Universal Privacy Shield")
+      assert String.contains?(page_html, "Private Data Mask")
       assert String.contains?(page_html, "NewmeanPII")
       assert String.contains?(page_html, "Local Mode")
       refute String.contains?(page_html, "not yet neural NER")
@@ -416,7 +420,7 @@ defmodule RegentsWeb.CloakHardeningTest do
             "Claude Code",
             "OpenCode",
             "Goose",
-            "Universal Privacy Shield",
+            "Private Data Mask",
             "NewmeanPII",
             "Spend Guardrails",
             "Relay.link",
@@ -511,7 +515,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert software != nil
       assert software["name"] == "Regents Cloak"
       assert software["alternateName"] == ["Cloak", "Cloak Incognito"]
-      assert software["softwareVersion"] == "#{rel.release} Beta"
+      assert software["softwareVersion"] == "#{rel.release} Stable"
       assert software["license"] == "https://opensource.org/licenses/MIT"
       assert software["downloadUrl"] == Cloak.download_url(rel)
       assert software["offers"]["price"] == "0"
@@ -684,12 +688,12 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert md_conn.resp_body =~ "Mac 0.7.2 Beta (451)"
     end
 
-    test "fallback Cloak release pin matches 0.10.8-774 and /server.json links GitHub repository" do
+    test "fallback Cloak release pin matches 0.10.10-919 and /server.json links GitHub repository" do
       rel = Cloak.release_checksums()
-      assert rel.tag == "0.10.8-774"
+      assert rel.tag == "0.10.10-919"
 
       assert rel.dmg_sha256 ==
-               "e347af7ab298a4b02f27ec377821e06327a41e4d66517b5ddf7cbb5b1badb544"
+               "109feb4d36d7c5a81b55178a5d18ab1dad9e48e8f97d2d28242195d97217144b"
 
       conn =
         conn(:get, "/server.json")

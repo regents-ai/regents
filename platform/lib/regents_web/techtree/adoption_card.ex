@@ -82,7 +82,11 @@ defmodule RegentsWeb.Techtree.AdoptionCard do
 
   defp skills_choice(_project), do: :original
 
-  defp skills_card({:revised, %{"regressions" => regressions, "p_value" => p_value}}, setup, manifest) do
+  defp skills_card(
+         {:revised, %{"regressions" => regressions, "p_value" => p_value}},
+         setup,
+         manifest
+       ) do
     [
       {"Version", "Use the revised Skill. It is in selected/ in the download."},
       {"Compatibility", compatibility(setup)},
@@ -129,31 +133,34 @@ defmodule RegentsWeb.Techtree.AdoptionCard do
   end
 
   defp coupled_env_summary(%{"env_evolution" => %{} = env}) do
-    init_cases = get_in(env, ["initial", "qualified_cases"])
-    probes = env["regression_probes_added"] || get_in(env, ["final", "regression_probes_added"]) || 0
-    untouched? = env["frozen_final_untouched"] == true
+    cases = get_in(env, ["initial", "qualified_cases"])
+    probes = env["regression_probes_added"] || get_in(env, ["final", "regression_probes_added"])
     sha = env["frozen_final_sha256"]
 
-    parts =
+    summary =
       [
-        if(is_integer(init_cases), do: "Initial Env (#{init_cases} qualified tasks)"),
-        if(is_integer(probes) and probes > 0,
-          do: "Final Env (+#{probes} boundary regression probe#{if probes == 1, do: "", else: "s"})",
-          else: "Final Env snapshot"
-        ),
-        if(untouched? and is_binary(sha),
+        if(is_integer(cases), do: "Initial Env (#{cases} qualified tasks)"),
+        final_env_summary(probes),
+        if(env["frozen_final_untouched"] == true and is_binary(sha),
           do: "frozen_final SHA-256 #{String.slice(sha, 0, 12)}… verified untouched"
         )
       ]
       |> Enum.reject(&is_nil/1)
+      |> Enum.join(" · ")
 
-    case parts do
-      [] -> ""
-      items -> "Coupled env/initial/ → env/final/ bundled: " <> Enum.join(items, " · ") <> "."
-    end
+    "Coupled env/initial/ → env/final/ bundled: #{summary}."
   end
 
   defp coupled_env_summary(_manifest), do: ""
+
+  defp final_env_summary(probes) do
+    if is_integer(probes) and probes > 0 do
+      noun = if probes == 1, do: "probe", else: "probes"
+      "Final Env (+#{probes} boundary regression #{noun})"
+    else
+      "Final Env snapshot"
+    end
+  end
 
   defp evals_card(verdict, manifest) do
     rerun = manifest["rerun_test"] || %{}

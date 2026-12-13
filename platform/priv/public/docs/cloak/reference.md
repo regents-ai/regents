@@ -1,4 +1,4 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
 This technical reference covers the system architecture, isolated helper processes, formal verification coverage, `cloak` CLI, trust-boundary comparisons, and release verification instructions for **Regents Cloak (`{{cloak_version}}`, tag `{{cloak_tag}}`, docs updated for `{{cloak_docs_release}}`)**.
 
@@ -76,6 +76,10 @@ On **Apple silicon Macs running macOS 27+**, **Work → Darkbloom** verifies `~/
 | **Local Access** | Strictly **`Local Mode only`** (`Local AI` offline chat) | Supplies opt-in Library folders, PDFs/OCR, Local Voice, Portable Profile, Memory (`USER.md`/`MEMORY.md`), Projects, and OS Calendar/Reminders/Contacts | **Zero** code path exists from Local Access to Cloud Chat, Pi Agent VM, or Cloak Incognito (even on `Local ($0)`). Pending attachments clear automatically when switching away |
 | **Spend Guardrails (`SpendLedger`)** | On-device host gate for all paid routes & Cloak Incognito apps | Enforces per-request, daily, and calendar-month USD ceilings across restarts; quarantines corrupted receipts to `.corrupt-*.json` and drops budget to `$0` (`503 spend_ledger_corrupted`) | Local caps track requests through Cloak only—external scripts hitting your API key directly are outside Cloak's meter |
 
+## Check a Sealed VM job record
+
+The Mac preview can save a signed record of a Sealed VM job. If recording fails, the job result stands. To check a saved record offline, run `cloak record verify <file>` with the path to the JSON file.
+
 ## Formal Verification Suite (`0.10.6`) & CLI Reference
 
 Open **Settings → Status & Proofs** (`⌘,`) or run `cloak verify` / `cloak crypto-status --json` to inspect live posture:
@@ -87,7 +91,7 @@ Open **Settings → Status & Proofs** (`⌘,`) or run `cloak verify` / `cloak cr
 - **Bundled `cloak` CLI (`--json` on every subcommand):**
   - macOS path: `/Applications/Cloak.app/Contents/MacOS/cloak` (`sudo ln -sf /Applications/Cloak.app/Contents/MacOS/cloak /usr/local/bin/cloak`). Linux packages install `/usr/bin/cloak`; Windows ships `cloak.exe`.
   - Commands: `cloak status`, `cloak start`, `cloak pause`, `cloak resume`, `cloak stop`, `cloak verify`, `cloak doctor`, `cloak crypto-status`, `cloak verify-release --checksums <file> --signature <sig>`, `cloak siwa …` (native SIWA identity, pairing & grant-controlled typed signing), `cloak taskmarket …`, and `cloak mcp-bridge`.
-- **Immutable Release Verification (pinned to `{{cloak_tag}}`):** Download links pin exact release tags—never floating "latest" release URLs—with DMG, installed binary, Apple Developer ID `CDHash` (`367G3Z7G3J`), and **ML-DSA-65 (FIPS 204)** signatures published at [Release {{cloak_tag}}]({{cloak_release_url}}) and [SHA256SUMS.txt]({{cloak_sums_url}}).
+- **Verify [Release {{cloak_tag}}]({{cloak_release_url}}).** Compare the disk image and installed binary with [SHA256SUMS.txt]({{cloak_sums_url}}). The Mac app and disk image are signed with Apple Developer ID (team `367G3Z7G3J`) and notarized. Sparkle verifies the update signature. The optional ML-DSA-65 signature on the checksum files is inactive.
 
 ## Hardware & Memory Tiers
 

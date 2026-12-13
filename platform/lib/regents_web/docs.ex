@@ -412,6 +412,17 @@ defmodule RegentsWeb.Docs do
     rewritten <> fragment
   end
 
+  # Keep published SIWA bookmarks without adding entries to search or the contents list.
+  defp heading_content("/docs/siwa", "choose-your-starting-point", children),
+    do: [{"span", [{"id", "two-paths-cloak-agent-owners-and-siwa-websites-apis"}], children}]
+
+  defp heading_content("/docs/siwa", "optional-identity-evidence", children) do
+    id = "hello-cards-erc-8004-and-world-agentbook-observed-evidence-not-request-consent"
+    [{"span", [{"id", id}], children}]
+  end
+
+  defp heading_content(_path, _id, children), do: children
+
   defp walk(nodes, state, ctx, in_details? \\ false) do
     Enum.flat_map_reduce(nodes, state, fn
       {"details", attrs, children}, state ->
@@ -424,6 +435,7 @@ defmodule RegentsWeb.Docs do
         level = if tag == "h2", do: 2, else: 3
         next_toc = if(in_details?, do: toc, else: [%{id: id, title: title, level: level} | toc])
 
+        children = heading_content(ctx.page_path, id, children)
         {[{tag, [{"id", id} | attrs], children}], {MapSet.put(ids, id), blocks, next_toc}}
 
       {"a", attrs, children}, state ->

@@ -1,3 +1,11 @@
+## 2026-12-12
+
+- [SIWA]({{origin}}/siwa) separates first-time setup from key recovery. The [key guide]({{origin}}/siwa/pq) includes a read-only status example.
+- The [developer guide]({{origin}}/llms-full.txt) links to full CLI and pairing instructions. The shorter document fits readers with a 100 KB limit.
+- [Techtree]({{origin}}/techtree/results) keeps the requested page size while you browse results. The [procedures paper]({{origin}}/techtree/procedures) v5.0 compares 16 Skills on 76 tasks across Frontier, Cloak and Mobile. Download the PDF, Markdown or LaTeX from the same page.
+- [Uplift Factory](https://github.com/regents-ai/uplift-factory/commit/c010d0e4e6ae06c6d3d68dbe0b339823f669b423) now compares the reported tournament winner with the baseline. Update your local checkout to get the corrected report.
+- [Cloak for Mac]({{origin}}/changelog/cloak) 0.10.10 Stable (919) is live. On 0.10.8, choose **Check for Updates** in the Cloak menu. After restarting, choose [Beta]({{origin}}/docs/cloak/settings) for future previews. The guide covers [installation]({{origin}}/docs/cloak/install), [model transfers]({{origin}}/docs/cloak/local/models) and [Antseed comparisons]({{origin}}/docs/cloak/work/antseed).
+
 ## 2026-12-11
 
 - **[Regents Cloak]({{origin}}/cloak) `0.10.8 Beta` (`0.10.8-774`, commit `a37942a2`):** Shipped the signed, Apple-notarized Mac disk image (`~109 MB`, SHA-256 `e347af7ab298a4b02f27ec377821e06327a41e4d66517b5ddf7cbb5b1badb544`) with updates from 0.10.5, 0.10.6 and 0.10.7 and the Homebrew cask. Inkling 2 Mini (Fast) loads again, a model Cloak can't open now says so plainly, the menu bar panel is titled Cloak with Model and Cloak Incognito rows, and Cloak Door is renamed Cloak Incognito.

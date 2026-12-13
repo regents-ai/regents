@@ -299,14 +299,16 @@ defmodule RegentsWeb.Techtree.ShareMedia do
     if total > @max_bytes do
       entries
       |> Enum.sort_by(&elem(&1, 1))
-      |> Enum.reduce_while(total, fn {key, _touched, size}, remaining ->
-        if remaining <= div(@max_bytes * 3, 4) do
-          {:halt, remaining}
-        else
-          :ets.delete(@table, key)
-          {:cont, remaining - size}
-        end
-      end)
+      |> Enum.reduce_while(total, &evict_entry/2)
+    end
+  end
+
+  defp evict_entry({key, _touched, size}, remaining) do
+    if remaining <= div(@max_bytes * 3, 4) do
+      {:halt, remaining}
+    else
+      :ets.delete(@table, key)
+      {:cont, remaining - size}
     end
   end
 end

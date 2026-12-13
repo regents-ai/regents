@@ -17,49 +17,27 @@ defmodule RegentsWeb.AgentGuides do
   Adding an agent is adding its file. Nothing here reads the database.
   """
 
+  alias RegentsWeb.AgentGuide
   alias RegentsWeb.PublicDocuments
 
   @directory Application.app_dir(:regents, "priv/public/agents")
-  @files @directory |> Path.join("*.md") |> Path.wildcard() |> Enum.sort()
+  @files AgentGuide.files(@directory)
   for file <- @files, do: @external_resource(file)
 
-  @guides Map.new(@files, fn file ->
-            source = File.read!(file)
-            ["# " <> name, rest] = String.split(source, "\n", parts: 2)
-            [summary | _] = rest |> String.trim_leading() |> String.split("\n", parts: 2)
-            [_, setup] = String.split(source, "\n## Set up\n", parts: 2)
-            [setup | _] = String.split(setup, "\n## ", parts: 2)
+  @guides Map.new(@files, &AgentGuide.parse!(&1, File.read!(&1)))
+  @slugs AgentGuide.featured!(@guides)
 
-            {Path.basename(file, ".md"),
-             %{name: name, summary: summary, source: source, setup: String.trim(setup)}}
-          end)
-
-  # The order the pairing box offers them in.
-  @slugs Enum.map(
-           RegentAgents.Harness.featured(),
-           &(&1 |> to_string() |> String.replace("_", "-"))
-         )
-
-  # Every agent the pairing box offers has a page, and every page is one it offers.
-  @unmatched (@slugs -- Map.keys(@guides)) ++ (Map.keys(@guides) -- @slugs)
-  if @unmatched != [],
-    do: raise("priv/public/agents and Harness.featured/0 differ: #{inspect(@unmatched)}")
-
-  # A new agent's file recompiles this module, as an edited one does.
-  def __mix_recompile__?,
-    do: @directory |> Path.join("*.md") |> Path.wildcard() |> Enum.sort() != @files
+  def __mix_recompile__?, do: AgentGuide.files(@directory) != @files
 
   @doc "The list of agents, then every agent's page."
   def paths, do: ["/agents" | Enum.map(@slugs, &("/agents/" <> &1))]
 
   @doc "The page at `path` as Markdown, or nil when it names no agent."
-  def document("/agents"), do: %{title: "Agents", markdown: fill(index())}
+  def document("/agents"), do: %{title: "Agents", markdown: fill_origin(index())}
 
   def document("/agents/" <> slug) do
-    case guide(slug) do
-      %{} = guide -> %{title: guide.name, markdown: fill(guide.source)}
-      nil -> nil
-    end
+    if guide = @guides[slug],
+      do: %{title: guide.name, markdown: fill_origin(guide.source)}
   end
 
   def document(_path), do: nil
@@ -76,24 +54,13 @@ defmodule RegentsWeb.AgentGuides do
 
   @doc "The agent's skill: the agent guide with its Set up section added, or nil."
   def skill(slug) do
-    case guide(slug) do
-      %{} = guide ->
-        PublicDocuments.skill() <> "\n## #{guide.name}\n\n" <> fill(guide.setup) <> "\n"
-
-      nil ->
-        nil
+    if guide = @guides[slug] do
+      PublicDocuments.skill() <>
+        "\n## #{guide.name}\n\n" <> fill_origin(guide.setup) <> "\n"
     end
   end
 
-  defp guide(slug), do: if(slug in @slugs, do: Map.fetch!(@guides, slug))
-
   defp index do
-    lines =
-      Enum.map_join(@slugs, "\n", fn slug ->
-        guide = @guides[slug]
-        "- [#{guide.name}]({{origin}}/agents/#{slug}): #{guide.summary}"
-      end)
-
     """
     # Agents
 
@@ -105,9 +72,10 @@ defmodule RegentsWeb.AgentGuides do
 
     Each page below is one agent's: how to set it up, answers to common questions and where to get help.
 
-    #{lines}
+    #{AgentGuide.links("/agents", @slugs, @guides)}
     """
   end
 
-  defp fill(markdown), do: String.replace(markdown, "{{origin}}", PublicDocuments.url(""))
+  defp fill_origin(markdown),
+    do: String.replace(markdown, "{{origin}}", RegentsWeb.Endpoint.url())
 end

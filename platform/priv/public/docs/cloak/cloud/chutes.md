@@ -1,4 +1,4 @@
-> **Updated for the latest release {{cloak_docs_release}}**
+> **Updated for Mac {{cloak_docs_release}} Stable**
 
 **[Chutes](https://chutes.ai)** (`llm.chutes.ai`, Bittensor **Subnet 64 / SN64**) provides serverless decentralized GPU inference over an OpenAI-compatible API, paired with **attested `ML-KEM-768` post-quantum End-to-End Encryption (E2EE)** on supported confidential instances. Inside Cloak, Chutes connects straight to confidential miner enclaves with **zero silent downgrade to plaintext HTTPS**.
 

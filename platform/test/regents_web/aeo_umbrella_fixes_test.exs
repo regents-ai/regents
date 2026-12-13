@@ -249,13 +249,13 @@ defmodule RegentsWeb.AeoUmbrellaFixesTest do
       assert scholarly["isPartOf"]["name"] == "Paper Pro Daily"
     end
 
-    test "Paper Pro Daily index and paper titles include Regents Labs suffix and markdown?" do
+    test "Paper Pro Daily index and paper titles use the Regents prefix and support Markdown" do
       index_meta = PublicDocuments.metadata("/paper-pro-daily", "Paper Pro Daily", "Daily")
-      assert index_meta.title == "Paper Pro Daily · Regents Labs"
+      assert index_meta.title == "Regents · Paper Pro Daily"
       assert index_meta.markdown? == true
 
       paper_meta = PublicDocuments.metadata("/paper-pro-daily/abcdef12", "My Paper", "Daily")
-      assert paper_meta.title == "My Paper · Regents Labs"
+      assert paper_meta.title == "Regents · My Paper"
       assert paper_meta.markdown? == true
     end
   end
