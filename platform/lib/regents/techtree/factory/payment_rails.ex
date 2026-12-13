@@ -119,13 +119,15 @@ defmodule Regents.Techtree.Factory.PaymentRails do
 
   # --- Discovery & x402 terms ---
 
-  @spec discovery_rails(String.t() | nil, pos_integer()) :: [map()]
-  def discovery_rails(treasury, cents \\ price_cents()) do
+  @spec discovery_rails(String.t() | nil, pos_integer(), keyword()) :: [map()]
+  def discovery_rails(treasury, cents \\ price_cents(), opts \\ []) do
     usdc = price_usdc(cents)
     atomic = price_atomic(cents)
     native_wei = Integer.to_string(arc_native_wei(cents))
+    stripe_enabled? = Keyword.get(opts, :stripe_configured, false)
+    stripe_endpoint = Keyword.get(opts, :stripe_endpoint)
 
-    [
+    crypto_rails = [
       %{
         id: "base_x402",
         label: "Base Mainnet USDC (x402 v2)",
@@ -203,6 +205,24 @@ defmodule Regents.Techtree.Factory.PaymentRails do
         ]
       }
     ]
+
+    if stripe_enabled? do
+      crypto_rails ++
+        [
+          %{
+            id: "stripe_checkout",
+            label: "Stripe Checkout (USD card / Apple Pay / Link)",
+            protocol: "stripe",
+            mode: "payment",
+            currency: "usd",
+            price_usd: usdc,
+            endpoint: stripe_endpoint,
+            auto_refund: true
+          }
+        ]
+    else
+      crypto_rails
+    end
   end
 
   @spec x402_requirements(String.t(), pos_integer(), pos_integer(), keyword()) :: [map()]
@@ -271,7 +291,17 @@ defmodule Regents.Techtree.Factory.PaymentRails do
   def payment_reference(:arc_usdc, tx_hash), do: "arc:usdc:" <> String.downcase(tx_hash)
 
   @spec parse_rail_from_reference(String.t() | nil) ::
-          {:tempo, map()} | {:arc, map()} | :base
+          {:stripe, map()} | {:tempo, map()} | {:arc, map()} | :base
+  def parse_rail_from_reference("stripe:" <> _rest) do
+    {:stripe,
+     %{
+       rail: "stripe_checkout",
+       network: "stripe",
+       chain_id: nil,
+       asset: "USD"
+     }}
+  end
+
   def parse_rail_from_reference("tempo:mpp:usdc_e:" <> _tx) do
     {:tempo,
      %{
@@ -691,6 +721,63 @@ defmodule Regents.Techtree.Factory.PaymentRails do
          transfer_kind: transfer.transfer_kind,
          payment_reference: payment_reference(:arc_usdc, normalized_hash)
        }}
+    end
+  end
+
+  @doc """
+  Verifies an on-chain Tempo `USDC.e` transfer matching exact `from`, `to`,
+  and `>= min_atomic` (used by `PilotInvoice.verify/2` for Tempo refunds).
+  """
+  @spec verify_tempo_transfer_hash(String.t(), String.t(), String.t(), pos_integer(), keyword()) ::
+          {:ok, %{hash: String.t(), log_index: non_neg_integer()}} | {:error, term()}
+  def verify_tempo_transfer_hash(tx_hash, expected_from, expected_to, min_atomic, opts \\ []) do
+    rpc = Keyword.get(opts, :rpc, evm_rpc_module())
+    rpc_url = Keyword.get(opts, :rpc_url, tempo_rpc_url())
+    now = Keyword.get(opts, :now, System.system_time(:second))
+
+    with {:ok, normalized_hash} <- normalize_tx_hash(tx_hash),
+         {:ok, from_addr} <- Address.normalize(expected_from),
+         {:ok, to_addr} <- Address.normalize(expected_to),
+         :ok <- verify_chain_id(rpc, rpc_url, @tempo_chain_id),
+         {:ok, receipt} <- fetch_receipt(rpc, rpc_url, normalized_hash),
+         :ok <- verify_receipt_status(receipt, normalized_hash),
+         :ok <- verify_block_recency(rpc, rpc_url, receipt["blockNumber"], now),
+         {:ok, %{payer: ^from_addr, log_index: log_index}} <-
+           find_erc20_transfer(receipt["logs"], @tempo_asset, to_addr, min_atomic) do
+      {:ok, %{hash: normalized_hash, log_index: log_index}}
+    else
+      {:ok, %{payer: _other}} -> {:error, :wrong_sender}
+      {:error, reason} -> {:error, reason}
+      _ -> {:error, :transfer_not_found}
+    end
+  end
+
+  @doc """
+  Verifies an on-chain Arc `USDC` (ERC-20 or native 18-decimal) transfer matching
+  exact `from`, `to`, and `>= min_atomic` (used by `PilotInvoice.verify/2` for Arc refunds).
+  """
+  @spec verify_arc_transfer_hash(String.t(), String.t(), String.t(), pos_integer(), keyword()) ::
+          {:ok, %{hash: String.t(), log_index: non_neg_integer()}} | {:error, term()}
+  def verify_arc_transfer_hash(tx_hash, expected_from, expected_to, min_atomic, opts \\ []) do
+    rpc = Keyword.get(opts, :rpc, evm_rpc_module())
+    rpc_url = Keyword.get(opts, :rpc_url, arc_rpc_url())
+    now = Keyword.get(opts, :now, System.system_time(:second))
+    cents = max(div(min_atomic, 10_000), 1)
+
+    with {:ok, normalized_hash} <- normalize_tx_hash(tx_hash),
+         {:ok, from_addr} <- Address.normalize(expected_from),
+         {:ok, to_addr} <- Address.normalize(expected_to),
+         :ok <- verify_chain_id(rpc, rpc_url, @arc_chain_id),
+         {:ok, receipt} <- fetch_receipt(rpc, rpc_url, normalized_hash),
+         :ok <- verify_receipt_status(receipt, normalized_hash),
+         :ok <- verify_block_recency(rpc, rpc_url, receipt["blockNumber"], now),
+         {:ok, %{payer: ^from_addr, log_index: log_index}} <-
+           match_arc_transfer(rpc, rpc_url, normalized_hash, receipt["logs"], to_addr, cents) do
+      {:ok, %{hash: normalized_hash, log_index: log_index}}
+    else
+      {:ok, %{payer: _other}} -> {:error, :wrong_sender}
+      {:error, reason} -> {:error, reason}
+      _ -> {:error, :transfer_not_found}
     end
   end
 

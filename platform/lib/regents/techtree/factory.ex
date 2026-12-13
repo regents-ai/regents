@@ -17,6 +17,12 @@ defmodule Regents.Techtree.Factory do
   alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Account.Agents
 
+  alias Regents.Techtree.Billing.{
+    FileversePublishWorker,
+    SelfServe,
+    StripeRefundWorker
+  }
+
   alias Regents.Techtree.Factory.{
     Fileverse,
     LiveTelemetry,
@@ -24,10 +30,10 @@ defmodule Regents.Techtree.Factory do
     PilotAttemptNotes,
     PilotInvoice,
     PilotTrace,
-    SkillsPromo,
-    SkillsX402Promo
+    SkillsPromo
   }
 
+  alias Regents.Techtree.Factory.Order.DeliverPackage
   alias Regents.Techtree.Projects.Package
 
   @max_intake_bytes 5_242_880
@@ -58,20 +64,90 @@ defmodule Regents.Techtree.Factory do
 
   @doc "Returns live promo slot usage (`max_slots`, `slots_used`, `slots_remaining`, `open`), gated by both slot count and aggregate internal COGS ceiling."
   @spec x402_promo_slot_status() :: {:ok, map()} | {:error, term()}
-  def x402_promo_slot_status do
-    case list_x402_promo_slots(actor: %SystemActor{}) do
+  def x402_promo_slot_status, do: self_serve_slot_status(:skills)
+
+  @doc "Returns live self-serve slot usage for `:skills` or `:environments`."
+  @spec self_serve_slot_status(:skills | :environments) :: {:ok, map()} | {:error, term()}
+  def self_serve_slot_status(lane) when lane in [:skills, :environments] do
+    offer = SelfServe.offer_for_lane(lane)
+
+    case list_x402_promo_slots(%{offer: offer}, actor: %SystemActor{}) do
       {:ok, orders} ->
         committed_cogs =
           Enum.reduce(orders, 0, fn o, acc -> acc + (o.cogs_cap_cents || 0) end)
 
         budget_available? =
-          committed_cogs + SkillsX402Promo.cogs_cap_cents() <=
-            SkillsX402Promo.campaign_cogs_ceiling_cents()
+          committed_cogs + SelfServe.cogs_cap_cents(lane) <=
+            SelfServe.campaign_cogs_ceiling_cents(lane)
 
-        {:ok, SkillsX402Promo.slot_summary(length(orders), budget_available?)}
+        {:ok, SelfServe.slot_summary(lane, length(orders), budget_available?)}
 
       {:error, reason} ->
         {:error, reason}
+    end
+  end
+
+  @doc """
+  Reserves an `:awaiting_payment` self-serve Stripe Checkout order idempotently
+  keyed on `request_id` (both signed-in and call-less).
+  """
+  @spec prepare_stripe_order(map()) ::
+          {:ok, Order.t()} | {:existing, Order.t()} | {:error, :request_conflict | term()}
+  def prepare_stripe_order(attrs) when is_map(attrs) do
+    request_id = field(attrs, :request_id)
+    account_id = field(attrs, :human_account_id)
+    offer = field(attrs, :offer) || Order.skills_x402_offer()
+    sha = field(attrs, :material_sha256)
+
+    case find_existing_stripe_order(request_id, account_id) do
+      {:ok, %Order{} = existing} ->
+        classify_existing_stripe_order(existing, offer, sha)
+
+      :none ->
+        create_or_recover_stripe_order(attrs, request_id, account_id, offer, sha)
+    end
+  end
+
+  defp create_or_recover_stripe_order(attrs, request_id, account_id, offer, sha) do
+    case Order.prepare_stripe_order(attrs, actor: %SystemActor{}) do
+      {:ok, order} ->
+        {:ok, order}
+
+      {:error, error} ->
+        recover_existing_stripe_order(request_id, account_id, offer, sha, error)
+    end
+  end
+
+  defp recover_existing_stripe_order(request_id, account_id, offer, sha, error) do
+    case find_existing_stripe_order(request_id, account_id) do
+      {:ok, %Order{} = existing} -> classify_existing_stripe_order(existing, offer, sha)
+      :none -> {:error, error}
+    end
+  end
+
+  defp find_existing_stripe_order(request_id, account_id)
+       when is_binary(request_id) and request_id != "" do
+    res =
+      if is_integer(account_id) do
+        Order.read_by_request_id_for_account(account_id, request_id, actor: %SystemActor{})
+      else
+        Order.read_by_callless_request_id(request_id, actor: %SystemActor{})
+      end
+
+    case res do
+      {:ok, %Order{} = existing} -> {:ok, existing}
+      _ -> :none
+    end
+  end
+
+  defp find_existing_stripe_order(_, _), do: :none
+
+  defp classify_existing_stripe_order(existing, offer, sha) do
+    if existing.offer == offer and existing.material_sha256 == sha and
+         Order.stripe_rail?(existing) do
+      {:existing, existing}
+    else
+      {:error, :request_conflict}
     end
   end
 
@@ -84,14 +160,19 @@ defmodule Regents.Techtree.Factory do
   def find_x402_order_by_request_digest(_), do: {:ok, nil}
 
   @doc "Records a broadcast transaction hash on a reserved `:awaiting_payment` x402/MPP order for timeout reconciliation."
-  @spec record_pending_x402_tx_hash(Order.t(), String.t()) :: {:ok, Order.t()} | {:error, term()}
-  def record_pending_x402_tx_hash(%Order{} = order, tx_hash)
+  @spec record_pending_x402_tx_hash(Order.t(), String.t(), String.t() | nil) ::
+          {:ok, Order.t()} | {:error, term()}
+  def record_pending_x402_tx_hash(%Order{} = order, tx_hash, pending_ref \\ nil)
       when is_binary(tx_hash) and tx_hash != "" do
-    Order.record_pending_x402_tx_hash(
-      order,
-      %{payment_transaction_hash: tx_hash},
-      actor: %SystemActor{}
-    )
+    attrs =
+      %{payment_transaction_hash: tx_hash}
+      |> then(fn m ->
+        if is_binary(pending_ref) and pending_ref != "",
+          do: Map.put(m, :pending_settlement_ref, pending_ref),
+          else: m
+      end)
+
+    Order.record_pending_x402_tx_hash(order, attrs, actor: %SystemActor{})
   end
 
   @doc "PubSub topic for founder admin order monitoring updates."
@@ -247,15 +328,26 @@ defmodule Regents.Techtree.Factory do
   def get_order_artifacts_for_insight(_), do: {:ok, nil}
 
   @doc """
-  Claims an unclaimed wallet-only `skills-pilot-x402-v1` order into a signed-in
-  Privy user's Regents account once ownership has been proved via `status_token`,
-  broadcasting immediately so it appears live on `/techtree/account/orders`.
+  Claims an unclaimed self-serve (`skills-pilot-x402-v1` or `environments-uplift-v1`)
+  order into a signed-in Privy user's Regents account once ownership has been proved
+  via `status_token`.
+
+  If the order is already `:delivered` without a `delivered_project_id`, atomically
+  materializes the customer's `Project` under a `FOR UPDATE` row lock so the
+  `/techtree/projects/:id` view and download link are immediately available.
   """
   @spec claim_x402_order_for_human(Order.t(), Human.t()) :: {:ok, Order.t()} | {:error, term()}
   def claim_x402_order_for_human(%Order{} = order, %Human{human_account_id: account_id})
       when is_integer(account_id) do
-    case Order.claim_x402_owner(order, %{human_account_id: account_id}, actor: %SystemActor{}) do
-      {:ok, updated} ->
+    result =
+      Order
+      |> Ash.transact(fn ->
+        claim_locked_self_serve_order(order.id, account_id)
+      end)
+      |> unwrap_transact_result()
+
+    case result do
+      {:ok, %Order{} = updated} ->
         broadcast_order_update(updated)
         {:ok, updated}
 
@@ -266,6 +358,55 @@ defmodule Regents.Techtree.Factory do
 
   def claim_x402_order_for_human(_, _),
     do: {:error, "Sign in with a Regents account to claim this order."}
+
+  defp claim_locked_self_serve_order(order_id, account_id) do
+    case Order.lock_for_update!(__MODULE__, order_id) do
+      nil ->
+        {:error, "Order no longer exists."}
+
+      %Order{human_account_id: ^account_id} = already_owned ->
+        {:ok, already_owned}
+
+      %Order{human_account_id: other} when is_integer(other) ->
+        {:error, "This order is already linked to another Regents account."}
+
+      %Order{} = locked ->
+        with {:ok, project_id} <- maybe_materialize_claimed_project(locked, account_id) do
+          attrs = maybe_put_delivered_project(%{human_account_id: account_id}, project_id)
+          Order.claim_x402_owner(locked, attrs, actor: %SystemActor{})
+        end
+    end
+  end
+
+  defp maybe_put_delivered_project(attrs, project_id) when is_binary(project_id),
+    do: Map.put(attrs, :delivered_project_id, project_id)
+
+  defp maybe_put_delivered_project(attrs, _project_id), do: attrs
+
+  defp maybe_materialize_claimed_project(
+         %Order{state: :delivered, delivered_project_id: nil} = order,
+         account_id
+       ) do
+    case Order.read_x402_delivered_package(order.id, actor: %SystemActor{}) do
+      {:ok, %{staged_archive: bytes}} when is_binary(bytes) ->
+        case DeliverPackage.deliver_claimed_project(order, account_id, bytes) do
+          {:ok, project_id} ->
+            {:ok, project_id}
+
+          {:error, reason} ->
+            Logger.warning(
+              "claim project materialization skipped for order=#{order.id}: #{inspect(reason)}"
+            )
+
+            {:ok, nil}
+        end
+
+      _ ->
+        {:ok, nil}
+    end
+  end
+
+  defp maybe_materialize_claimed_project(_order, _account_id), do: {:ok, nil}
 
   @doc "Resolves paired agent display names for a list of lowercase agent wallet addresses."
   @spec paired_agent_names([String.t()]) :: %{
@@ -653,6 +794,96 @@ defmodule Regents.Techtree.Factory do
 
   def issue_manual_refund(_, _, _), do: {:error, "Founder access required."}
 
+  @doc """
+  Founder-initiated automated Stripe refund trigger. For an open paid Stripe
+  order, atomically cancels the order and marks `refund_state = :refund_due`
+  before enqueuing `StripeRefundWorker`. For an already-closed order with an
+  unpaid `refund_cents > 0`, enqueues `StripeRefundWorker` directly.
+  """
+  @spec trigger_stripe_refund(Order.t(), keyword()) :: {:ok, Oban.Job.t()} | {:error, String.t()}
+  def trigger_stripe_refund(%Order{} = order, actor: %Admin{} = admin) do
+    with :ok <- validate_stripe_refund_actor_and_rail(order, admin),
+         {:ok, closed_order} <- ensure_stripe_order_closed_for_refund(order),
+         :ok <- validate_closed_stripe_refund_ready(closed_order) do
+      StripeRefundWorker.enqueue(closed_order.id)
+    end
+  end
+
+  def trigger_stripe_refund(_, _), do: {:error, "Founder access required."}
+
+  defp validate_stripe_refund_actor_and_rail(order, admin) do
+    cond do
+      not Regents.pilot_founder?(admin) ->
+        {:error, "Founder access required."}
+
+      not Order.stripe_rail?(order) ->
+        {:error, "Automated Stripe refunds apply only to Stripe Checkout orders."}
+
+      is_nil(order.paid_at) ->
+        {:error, "Order has not been paid."}
+
+      not is_nil(order.refunded_at) or order.refund_state == :refunded ->
+        {:error, "This order has already been refunded."}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp ensure_stripe_order_closed_for_refund(%Order{state: state} = order)
+       when state in [:delivered, :failed, :cancelled],
+       do: {:ok, order}
+
+  defp ensure_stripe_order_closed_for_refund(%Order{state: state} = order)
+       when state in [:awaiting_payment, :paid, :running, :awaiting_decision, :review] do
+    case Order.cancel_stripe_order_for_refund(order, %{}, actor: %SystemActor{}) do
+      {:ok, %Order{} = cancelled} ->
+        broadcast_order_update(cancelled)
+        {:ok, cancelled}
+
+      {:error, reason} ->
+        {:error, format_error(reason, "Could not cancel the open order for Stripe refund.")}
+    end
+  end
+
+  defp ensure_stripe_order_closed_for_refund(_order),
+    do: {:error, "Close or cancel the order before triggering a Stripe refund."}
+
+  defp validate_closed_stripe_refund_ready(order) do
+    cond do
+      not is_integer(order.refund_cents) or order.refund_cents <= 0 ->
+        {:error, "No refund balance is due on this order."}
+
+      not is_binary(order.stripe_payment_intent_id) or order.stripe_payment_intent_id == "" ->
+        {:error, "Missing Stripe PaymentIntent ID; reconcile the Checkout session first."}
+
+      true ->
+        :ok
+    end
+  end
+
+  @doc """
+  Enqueues an idempotent `StripeRefundWorker` job when a closed Stripe-paid order
+  has an unpaid `refund_cents > 0`. Safe no-op for non-Stripe or zero-refund orders.
+  """
+  @spec enqueue_stripe_refund_if_due(Order.t()) :: :ok
+  def enqueue_stripe_refund_if_due(%Order{} = order) do
+    if Order.stripe_rail?(order) and
+         order.state in [:delivered, :failed, :cancelled] and
+         not is_nil(order.paid_at) and
+         is_nil(order.refunded_at) and
+         is_integer(order.refund_cents) and
+         order.refund_cents > 0 and
+         is_binary(order.stripe_payment_intent_id) and
+         order.stripe_payment_intent_id != "" do
+      _ = StripeRefundWorker.enqueue(order.id)
+    end
+
+    :ok
+  end
+
+  def enqueue_stripe_refund_if_due(_), do: :ok
+
   defp find_existing_x402_order(tx_hash, log_index, payer, sha) when is_binary(tx_hash) do
     case read_x402_skills_order_by_tx(tx_hash, %{payment_log_index: log_index},
            actor: %SystemActor{}
@@ -898,6 +1129,10 @@ defmodule Regents.Techtree.Factory do
 
   def end_prepaid_pilot(order, opts) do
     case record_prestart_cancellation(order, opts) do
+      {:ok, closed} ->
+        enqueue_stripe_refund_if_due(closed)
+        {:ok, closed}
+
       {:error, _} = error ->
         case get_admin_pilot(order.id, opts) do
           {:ok,
@@ -910,14 +1145,12 @@ defmodule Regents.Techtree.Factory do
              accepted_max_cents: refund
            } = closed}
           when is_integer(refund) ->
+            enqueue_stripe_refund_if_due(closed)
             {:ok, closed}
 
           _ ->
             error
         end
-
-      result ->
-        result
     end
   end
 
@@ -1054,7 +1287,8 @@ defmodule Regents.Techtree.Factory do
   end
 
   defp maybe_auto_release_x402(staged, verified, bytes, sha, job, %SystemActor{} = actor) do
-    if Order.skills_x402?(staged) and SkillsX402Promo.auto_release?() do
+    if Order.self_serve?(staged) and SelfServe.auto_release_enabled?(staged.offer) and
+         is_nil(staged.disputed_at) do
       verdict = verified.manifest["verdict"]
       explanation = auto_release_explanation(verdict)
 
@@ -1068,16 +1302,15 @@ defmodule Regents.Techtree.Factory do
 
       case release_pilot(staged, input, actor: actor) do
         {:ok, delivered} ->
-          delivered =
-            delivered
-            |> maybe_publish_delivered_fileverse(bytes, actor)
-            |> maybe_record_delivered_progress(verdict, actor)
+          enqueue_stripe_refund_if_due(delivered)
 
           delivered
+          |> maybe_publish_delivered_fileverse(bytes, actor)
+          |> maybe_record_delivered_progress(verdict, actor)
 
         {:error, reason} ->
           Logger.warning(
-            "skills-pilot-x402-v1 auto-release failed for order_id=#{staged.id}; leaving in :review for founder handoff. reason=#{inspect(reason)}"
+            "self-serve auto-release failed for order_id=#{staged.id} offer=#{staged.offer}; leaving in :review for founder handoff. reason=#{inspect(reason)}"
           )
 
           staged
@@ -1157,6 +1390,7 @@ defmodule Regents.Techtree.Factory do
 
       case release_pilot(order, input, actor: admin) do
         {:ok, delivered} ->
+          enqueue_stripe_refund_if_due(delivered)
           delivered = maybe_publish_delivered_fileverse(delivered, bytes, admin)
           broadcast_order_update(delivered)
           {:ok, delivered}
@@ -1235,8 +1469,12 @@ defmodule Regents.Techtree.Factory do
 
   defp publish_final_fileverse_or_keep(order, payload, actor) do
     case publish_final_fileverse(order, payload, actor: actor) do
-      {:ok, linked} -> linked
-      _ -> order
+      {:ok, linked} ->
+        linked
+
+      _ ->
+        _ = FileversePublishWorker.enqueue(order.id, "final")
+        order
     end
   end
 

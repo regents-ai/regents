@@ -22,14 +22,15 @@
 .mk-opening__copy { display: grid; justify-items: start; min-width: 0; max-width: 46rem; }
 .mk-opening .mk-opening__title {
   max-width: 100%; font-family: var(--font-family-title); font-size: clamp(2.75rem, 6.4vw, 5.5rem);
-  line-height: 1; letter-spacing: -.045em; text-wrap: balance; overflow-wrap: anywhere; word-break: break-word;
+  line-height: 1; letter-spacing: -.045em; text-wrap: balance;
+  overflow-wrap: anywhere; word-break: break-word; hyphens: auto; unicode-bidi: plaintext;
 }
 .mk-opening__line {
   max-width: 38rem; margin-top: var(--space-3); color: var(--color-fg-muted);
   font-family: var(--font-family-title); font-size: clamp(1.125rem, 1.7vw, 1.5rem); line-height: 1.35;
-  letter-spacing: -.015em; text-wrap: pretty;
+  letter-spacing: -.015em; text-wrap: pretty; unicode-bidi: plaintext;
 }
-.mk-opening__more { max-width: 38rem; margin-top: var(--space-2); color: var(--color-fg-muted); text-wrap: pretty; }
+.mk-opening__more { max-width: 38rem; margin-top: var(--space-2); color: var(--color-fg-muted); text-wrap: pretty; unicode-bidi: plaintext; }
 .mk-opening__actions { display: flex; flex-wrap: wrap; justify-self: stretch; gap: var(--space-2); margin-top: var(--space-4); container-type: inline-size; }
 /* The longest label fits its button while the row is 15em wide or more, which is down to a 360px
    screen at ordinary text size, and keeps one line there. In a narrower row it wraps. */
@@ -51,13 +52,17 @@
 
 .skills-promo__upload {
   display: grid; justify-items: start; gap: var(--space-2);
-  max-width: 40rem; margin-top: var(--space-3); padding: var(--space-3);
+  min-width: 0; max-inline-size: min(100%, 40rem); margin-top: var(--space-3); padding: var(--space-3);
   border: 1px solid var(--hairline-strong); border-radius: var(--radius-lg);
   background: var(--color-surface-sunken);
 }
-.skills-promo__upload p { margin: 0; color: var(--color-fg-muted); }
+.skills-promo__upload > * { min-width: 0; max-inline-size: 100%; }
+.skills-promo__upload :is(code, a, li, p) { overflow-wrap: anywhere; }
+.skills-promo__upload p { margin: 0; color: var(--color-fg-muted); unicode-bidi: plaintext; }
 .skills-promo__label { font-weight: 600; }
-.skills-promo__upload input[type="file"] { width: 100%; min-width: 0; font: inherit; }
+.skills-promo__upload :is(input[type="file"], input[type="url"], select) {
+  width: 100%; min-width: 0; max-inline-size: 100%; font: inherit;
+}
 .skills-promo__upload summary { cursor: pointer; }
 .skills-promo__upload details > p { margin-top: var(--space-1); }
 .skills-promo__results { margin: var(--space-3) 0 0; padding: 0; list-style: none; }
@@ -72,6 +77,7 @@
 }
 .skills-promo__results a > span { grid-column: 1; color: var(--color-fg-muted); }
 .skills-promo__results a > svg { grid-area: 1 / 2 / span 2; width: 1rem; height: 1rem; }
+.skills-promo__results a:dir(rtl) > svg { transform: scaleX(-1); }
 /* A title that changes in place takes focus without a ring: it is where the
    reader is, not a control. */
 .mk-opening__title[tabindex]:focus { outline: none; }

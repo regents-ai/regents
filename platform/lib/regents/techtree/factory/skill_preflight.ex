@@ -245,23 +245,36 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
   defp hf_model(entry), do: entry[:eval_hf_model] || entry[:hf_model] || entry.id
 
   defp compute_model_parity(_resolved, _active, true), do: "verified"
+
+  defp compute_model_parity(resolved, active_model, false) when is_binary(active_model) do
+    if String.trim(active_model) != "" and model_strings_match?(resolved, active_model) do
+      "verified"
+    else
+      "mismatch"
+    end
+  end
+
   defp compute_model_parity(_resolved, _active, false), do: "mismatch"
 
   defp compute_model_parity(_resolved, nil, _), do: "pending"
   defp compute_model_parity(_resolved, "", _), do: "pending"
 
   defp compute_model_parity(resolved, active_model, _) when is_binary(active_model) do
+    if model_strings_match?(resolved, active_model) do
+      "verified"
+    else
+      "mismatch"
+    end
+  end
+
+  defp model_strings_match?(resolved, active_model) do
     a = String.downcase(String.trim(active_model))
     target = String.downcase(resolved.eval_target)
     hf = String.downcase(resolved.hf_model)
     req = String.downcase(resolved.requested_id)
 
-    if a in [target, hf, req] or String.contains?(a, req) or String.contains?(target, a) or
-         String.contains?(hf, a) do
-      "verified"
-    else
-      "mismatch"
-    end
+    a in [target, hf, req] or String.contains?(a, req) or String.contains?(target, a) or
+      String.contains?(hf, a)
   end
 
   defp estimate_tokens(text) when is_binary(text) and text != "",

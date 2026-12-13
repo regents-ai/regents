@@ -71,6 +71,15 @@ defmodule Regents.Techtree.Release do
     end)
   end
 
+  @doc """
+  Replays quarantined Techtree Stripe webhooks (`techtree_app.webhook_quarantine`)
+  and/or dead-lettered `StripeNoticeWorker` Oban jobs.
+  """
+  @spec replay_stripe_webhooks(keyword()) :: %{quarantine: term(), dead_letters: term()}
+  def replay_stripe_webhooks(opts \\ []) do
+    Regents.Techtree.Billing.WebhookQuarantine.replay_all(opts)
+  end
+
   defp marker(%{active: true}), do: "*"
   defp marker(%{active: false}), do: " "
 end

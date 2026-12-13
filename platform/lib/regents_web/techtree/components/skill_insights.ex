@@ -189,7 +189,10 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
             }
           >
             <title>
-              Round {pt.round} ({pt.family || "trial"}): working {pt.working_pct}%, best {pt.best_pct}%
+              Round {Format.int(pt.round)} ({pt.family || "trial"}): working {Format.fixed(
+                Format.clamp_pct(pt.working_pct),
+                1
+              )}%, best {Format.fixed(Format.clamp_pct(pt.best_pct), 1)}%
             </title>
           </circle>
           <circle
@@ -199,7 +202,12 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
             r="6"
             class="skill-chart__peak"
           >
-            <title>Peak round {@chart.peak_round}: {@chart.peak_pct}%</title>
+            <title>
+              Peak round {Format.int(@chart.peak_round)}: {Format.fixed(
+                Format.clamp_pct(@chart.peak_pct),
+                1
+              )}%
+            </title>
           </circle>
           <text x="4" y="18" class="skill-chart__label">100%</text>
           <text x="8" y="79" class="skill-chart__label">50%</text>
@@ -331,7 +339,10 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
       </Primitives.notice>
 
       <Primitives.notice
-        :if={@preflight.model_parity == "mismatch"}
+        :if={
+          @preflight.model_parity == "mismatch" and
+            @preflight.resolved_model != @preflight.active_model
+        }
         id={"#{@id}-model-mismatch"}
         tone="warning"
       >
@@ -398,7 +409,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
         </div>
         <div :if={is_integer(@preflight[:trace_count]) and @preflight[:trace_count] > 0}>
           <dt>NeMo-Relay traces</dt>
-          <dd>{@preflight[:trace_count]} trajectories</dd>
+          <dd>{Format.plural(@preflight[:trace_count], "trajectory", "trajectories")}</dd>
         </div>
       </dl>
 
@@ -473,7 +484,10 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
                                                                       do: "token",
                                                                       else: "tokens"} ({Format.int(
                 @diff.stats.original_tokens_est
-              )} → {Format.int(@diff.stats.revised_tokens_est)})
+              )}
+              <span class="tt-dir-arrow" aria-hidden="true">→</span> {Format.int(
+                @diff.stats.revised_tokens_est
+              )})
             </span>
           </p>
         </div>
@@ -805,7 +819,12 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
                       }
                       class="project-note"
                     >
-                      This archive stored aggregate repeat counts ({item.original_solved}/{item.repeats} → {item.selected_solved}/{item.repeats}) without per-attempt response transcripts.
+                      This archive stored aggregate repeat counts ({Format.int(item.original_solved)}/{Format.int(
+                        item.repeats
+                      )}
+                      <span class="tt-dir-arrow" aria-hidden="true">→</span> {Format.int(
+                        item.selected_solved
+                      )}/{Format.int(item.repeats)}) without per-attempt response transcripts.
                     </p>
                   </div>
                 </td>
@@ -910,7 +929,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
                 at least 12 distinct test cases so held-out significance can be measured cleanly.
                 <div class="skill-guardrails__actions">
                   <a href="/techtree/services/skills" class="rg-button rg-button--secondary">
-                    Run again with ≥12 cases →
+                    Run again with ≥12 cases <span class="tt-dir-arrow" aria-hidden="true">→</span>
                   </a>
                 </div>
               <% @plateaued_below_bar? -> %>
@@ -919,7 +938,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
                 adapter or Model-Climb run.
                 <div class="skill-guardrails__actions">
                   <a href="/techtree/services/models" class="rg-button rg-button--secondary">
-                    Graduate to Models lane →
+                    Graduate to Models lane <span class="tt-dir-arrow" aria-hidden="true">→</span>
                   </a>
                 </div>
               <% true -> %>
@@ -1025,9 +1044,9 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
         <div>
           <dt>Final Env</dt>
           <dd>
-            +{@probes_added} boundary probe{if @probes_added == 1, do: "", else: "s"}
+            +{Format.plural(@probes_added, "boundary probe", "boundary probes")}
             <span :if={env_compressed_kb(@final)} class="project-note">
-              · {env_compressed_kb(@final)} KB
+              · {Format.number(env_compressed_kb(@final), 2)} KB
             </span>
           </dd>
         </div>
@@ -1049,7 +1068,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
       </dl>
 
       <details :if={@probes != []} id={"#{@id}-probes"} class="skill-chart__details">
-        <summary>Targeted Final Env regression probes ({length(@probes)})</summary>
+        <summary>Targeted Final Env regression probes ({Format.int(length(@probes))})</summary>
         <div class="project-table" tabindex="0">
           <table>
             <thead>
@@ -1065,7 +1084,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
                 <th scope="row"><code>{probe["id"]}</code></th>
                 <td>{probe["category"] || "boundary"}</td>
                 <td>{probe["targeted_rule"] || probe["prompt"] || "—"}</td>
-                <td>{probe["checks_count"] || 0}</td>
+                <td>{Format.int(probe["checks_count"] || 0)}</td>
               </tr>
             </tbody>
           </table>
@@ -1105,12 +1124,40 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
     "delivered" => "Delivered"
   }
 
-  defp human_stage(nil), do: "Queued"
+  @doc "Formats a pipeline stage key into human-readable copy."
+  @spec human_stage(String.t() | atom() | nil) :: String.t()
+  def human_stage(nil), do: "Queued"
 
-  defp human_stage(stage) when is_binary(stage) do
-    key = stage |> String.trim() |> String.downcase()
-    @stage_labels[key] || key |> String.replace("_", " ") |> String.capitalize()
+  def human_stage(stage) when is_atom(stage), do: stage |> Atom.to_string() |> human_stage()
+
+  def human_stage(stage) when is_binary(stage) do
+    trimmed = String.trim(stage)
+
+    if trimmed == "" do
+      "Queued"
+    else
+      key = String.downcase(trimmed)
+      @stage_labels[key] || trimmed |> String.replace("_", " ") |> String.capitalize()
+    end
   end
+
+  def human_stage(_), do: "Queued"
+
+  @doc "Formats a runbook `env_mode` string into human-readable copy."
+  @spec human_env_mode(String.t() | nil) :: String.t()
+  def human_env_mode("synthesized_skill2env"), do: "Skill2Env auto-synthesis"
+  def human_env_mode("supplied_cases"), do: "Supplied cases"
+  def human_env_mode("repo2rlenv"), do: "Repo2RLEnv synthesis"
+  def human_env_mode("harbor"), do: "Harbor tasks"
+  def human_env_mode("openenv"), do: "OpenEnv tasks"
+  def human_env_mode("verifiers"), do: "Verifiers tasks"
+
+  def human_env_mode(mode) when is_binary(mode) do
+    trimmed = String.trim(mode)
+    if trimmed == "", do: "—", else: trimmed |> String.replace("_", " ") |> String.capitalize()
+  end
+
+  def human_env_mode(_), do: "—"
 
   defp human_verdict("improved_held_out"), do: "Improved (held-out)"
   defp human_verdict("certified_uplift"), do: "Certified uplift"
@@ -1138,16 +1185,28 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
 
     split_txt =
       case splits do
-        %{"working" => w, "selection" => s, "frozen_final" => f} -> " (#{w}/#{s}/#{f})"
-        %{"working" => w, "choosing" => c, "final" => f} -> " (#{w}/#{c}/#{f})"
-        _ -> ""
+        %{"working" => w, "selection" => s, "frozen_final" => f} ->
+          " (#{Format.int(w)}/#{Format.int(s)}/#{Format.int(f)})"
+
+        %{"working" => w, "choosing" => c, "final" => f} ->
+          " (#{Format.int(w)}/#{Format.int(c)}/#{Format.int(f)})"
+
+        _ ->
+          ""
       end
 
     case {cases, kb} do
-      {n, k} when is_integer(n) and not is_nil(k) -> "#{n} qualified tasks#{split_txt} · #{k} KB"
-      {n, nil} when is_integer(n) -> "#{n} qualified tasks#{split_txt}"
-      {nil, k} when not is_nil(k) -> "Snapshot ready · #{k} KB"
-      _ -> "Bundled in env/initial/"
+      {n, k} when is_integer(n) and not is_nil(k) ->
+        "#{Format.plural(n, "qualified task", "qualified tasks")}#{split_txt} · #{Format.number(k, 2)} KB"
+
+      {n, nil} when is_integer(n) ->
+        "#{Format.plural(n, "qualified task", "qualified tasks")}#{split_txt}"
+
+      {nil, k} when not is_nil(k) ->
+        "Snapshot ready · #{Format.number(k, 2)} KB"
+
+      _ ->
+        "Bundled in env/initial/"
     end
   end
 
@@ -1161,9 +1220,11 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
 
   defp env_compressed_kb(_), do: nil
 
-  defp format_eval_scores(b, a) when is_number(b) and is_number(a), do: "#{b} → #{a} / 100"
-  defp format_eval_scores(b, nil) when is_number(b), do: "#{b} / 100"
-  defp format_eval_scores(nil, a) when is_number(a), do: "#{a} / 100"
+  defp format_eval_scores(b, a) when is_number(b) and is_number(a),
+    do: "#{Format.number(b, 1)} → #{Format.number(a, 1)} / 100"
+
+  defp format_eval_scores(b, nil) when is_number(b), do: "#{Format.number(b, 1)} / 100"
+  defp format_eval_scores(nil, a) when is_number(a), do: "#{Format.number(a, 1)} / 100"
   defp format_eval_scores(_, _), do: "—"
 
   defp format_rate(rate, _score) when is_number(rate) do

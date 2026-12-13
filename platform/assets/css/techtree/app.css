@@ -263,6 +263,12 @@ section.section:not(.doc-section) {
 .rg-blog__prose table { display: block; max-inline-size: 100%; overflow-x: auto; }
 .rg-blog__prose img { max-inline-size: 100%; height: auto; }
 
+/* Shared directional inline arrow, RTL button chevron mirroring, and plaintext bidi. */
+.tt-dir-arrow { display: inline-block; }
+.tt-dir-arrow:dir(rtl) { transform: scaleX(-1); }
+.rg-button:dir(rtl)::after { scale: -1 1; }
+:is(.mk-section__head p, .account-panel p, .rg-notice, .mk-status li) { unicode-bidi: plaintext; }
+
 /* Shared LiveView pagination controls for long lists. */
 .tt-pager {
   display: flex;

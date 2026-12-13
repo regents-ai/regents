@@ -162,6 +162,7 @@ config :regents,
     Regents.Techtree.WalletBench,
     Regents.Techtree.Projects,
     Regents.Techtree.Factory,
+    Regents.Techtree.Billing,
     Regents.Techtree.Enquiries,
     Regents.Techtree.Watchdog,
     Regents.Patchbay.Forum,
@@ -536,6 +537,9 @@ config :regents, Oban,
     points_chain: 2,
     stake_reads: 1,
     techtree_watchdog: 2,
+    techtree_stripe: 4,
+    techtree_billing: 2,
+    techtree_fileverse: 2,
     keyfleet_default: 3,
     keyfleet_notebook_hubs: 1,
     keyfleet_notebook_backups: 1,
@@ -578,6 +582,7 @@ config :regents, Oban,
       # Every five minutes, and early after a confirmed on-chain press or a press
       # of the read-again icon (Regents.Chain.Refresh).
       {"*/5 * * * *", Regents.Stake.SnapshotRefresh},
+      {"*/5 * * * *", Regents.Techtree.Billing.StripeSweepWorker},
       {"17 4 * * *", Regents.ErrorPruner},
       # From the Points start, the one-time points for what accounts already had.
       {"@hourly", RegentPoints.StartAwards},
@@ -892,6 +897,11 @@ config :regents, Regents.Techtree.Network,
 config :regents, Regents.Techtree.Watchdog,
   max_hosts_per_account: 20,
   max_routes_per_account: 100
+
+# Techtree self-serve Stripe Checkout billing (`Regents.Techtree.Billing.StripeConfig`).
+# Unconfigured by default so the Stripe rail fails closed with 503 until
+# TECHTREE_STRIPE_SECRET_KEY and TECHTREE_STRIPE_WEBHOOK_SECRET are provided.
+config :regents, :techtree_stripe, []
 
 # The example comparison at /techtree/examples/tdd: the files one local `techtree
 # forge` comparison wrote, committed as they are (RegentsWeb.Techtree.TddShowcase).

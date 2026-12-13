@@ -589,6 +589,8 @@ defmodule RegentsWeb.Router do
         live "/preview", ShowcaseLive, :preview
         live "/privy", PrivyShowcaseLive, :index
         live "/break-ui", Showcase.BreakUiLive, :index
+        live "/break-ui/admin-pilots", AdminPilotsLive, :index
+        live "/break-ui/admin-pilots/:id", AdminPilotsLive, :show
       end
     end
 
@@ -892,9 +894,24 @@ defmodule RegentsWeb.Router do
     options "/skills/uplift/x402", SkillsX402Controller, :preflight
     get "/skills/uplift/mpp", SkillsX402Controller, :discovery
     options "/skills/uplift/mpp", SkillsX402Controller, :preflight
+    get "/skills/uplift/stripe", SkillsX402Controller, :discovery
+    options "/skills/uplift/stripe", SkillsX402Controller, :preflight
     get "/skills/uplift/x402/:id", SkillsX402Controller, :show
     get "/skills/uplift/mpp/:id", SkillsX402Controller, :show
+    get "/skills/uplift/stripe/:id", SkillsX402Controller, :show
     get "/skills/uplift/:id", SkillsX402Controller, :show
+    get "/environments/uplift", SkillsX402Controller, :discovery
+    options "/environments/uplift", SkillsX402Controller, :preflight
+    get "/environments/uplift/x402", SkillsX402Controller, :discovery
+    options "/environments/uplift/x402", SkillsX402Controller, :preflight
+    get "/environments/uplift/mpp", SkillsX402Controller, :discovery
+    options "/environments/uplift/mpp", SkillsX402Controller, :preflight
+    get "/environments/uplift/stripe", SkillsX402Controller, :discovery
+    options "/environments/uplift/stripe", SkillsX402Controller, :preflight
+    get "/environments/uplift/x402/:id", SkillsX402Controller, :show
+    get "/environments/uplift/mpp/:id", SkillsX402Controller, :show
+    get "/environments/uplift/stripe/:id", SkillsX402Controller, :show
+    get "/environments/uplift/:id", SkillsX402Controller, :show
     get "/skills/:root_digest", PublishedSkillController, :show
     get "/formal-proofs", FormalProofsController, :index
     get "/formal-proofs/:digest", FormalProofsController, :show
@@ -908,30 +925,52 @@ defmodule RegentsWeb.Router do
     pipe_through :techtree_api_download
     get "/skills/uplift/x402/:id/events", SkillsX402Controller, :events
     get "/skills/uplift/mpp/:id/events", SkillsX402Controller, :events
+    get "/skills/uplift/stripe/:id/events", SkillsX402Controller, :events
     get "/skills/uplift/:id/events", SkillsX402Controller, :events
     get "/skills/uplift/x402/:id/package", SkillsX402Controller, :package
     get "/skills/uplift/mpp/:id/package", SkillsX402Controller, :package
+    get "/skills/uplift/stripe/:id/package", SkillsX402Controller, :package
     get "/skills/uplift/:id/package", SkillsX402Controller, :package
     post "/skills/uplift/x402/:id/package", SkillsX402Controller, :download_package
     post "/skills/uplift/mpp/:id/package", SkillsX402Controller, :download_package
+    post "/skills/uplift/stripe/:id/package", SkillsX402Controller, :download_package
     post "/skills/uplift/:id/package", SkillsX402Controller, :download_package
+    get "/environments/uplift/x402/:id/events", SkillsX402Controller, :events
+    get "/environments/uplift/mpp/:id/events", SkillsX402Controller, :events
+    get "/environments/uplift/stripe/:id/events", SkillsX402Controller, :events
+    get "/environments/uplift/:id/events", SkillsX402Controller, :events
+    get "/environments/uplift/x402/:id/package", SkillsX402Controller, :package
+    get "/environments/uplift/mpp/:id/package", SkillsX402Controller, :package
+    get "/environments/uplift/stripe/:id/package", SkillsX402Controller, :package
+    get "/environments/uplift/:id/package", SkillsX402Controller, :package
+    post "/environments/uplift/x402/:id/package", SkillsX402Controller, :download_package
+    post "/environments/uplift/mpp/:id/package", SkillsX402Controller, :download_package
+    post "/environments/uplift/stripe/:id/package", SkillsX402Controller, :download_package
+    post "/environments/uplift/:id/package", SkillsX402Controller, :download_package
   end
 
-  # Permissionless formal proof submission: refused automatically on the
-  # read-only preview venue by :read_only.
+  # Permissionless formal proof submission and signed Stripe webhooks: refused
+  # automatically on the read-only preview venue by :read_only.
   scope "/api/v1/techtree", RegentsWeb.Techtree do
     pipe_through [:api, :read_only]
     post "/formal-proofs", FormalProofsController, :create
+    post "/stripe/webhook", StripeWebhookController, :webhook
   end
 
-  # Call-less x402 / MPP / Arc Skill Uplift: optionally resolves paired SIWA
-  # agent or signed-in human session, while allowing permissionless wallet-only
-  # x402 (Base USDC) and MPP (Tempo USDC.e) callers to pay and receive packages.
+  # Call-less x402 / MPP / Arc / Stripe Skill Uplift and Environment Uplift:
+  # optionally resolves paired SIWA agent or signed-in human session, while
+  # allowing permissionless wallet-only x402, MPP, and Stripe Checkout callers
+  # to pay and receive packages.
   scope "/api/v1/techtree", RegentsWeb.Techtree do
     pipe_through [:api, :techtree_skills_x402_auth]
     post "/skills/uplift", SkillsX402Controller, :create
     post "/skills/uplift/x402", SkillsX402Controller, :create
     post "/skills/uplift/mpp", SkillsX402Controller, :create
+    post "/skills/uplift/stripe", SkillsX402Controller, :create_stripe
+    post "/environments/uplift", SkillsX402Controller, :create
+    post "/environments/uplift/x402", SkillsX402Controller, :create
+    post "/environments/uplift/mpp", SkillsX402Controller, :create
+    post "/environments/uplift/stripe", SkillsX402Controller, :create_stripe
   end
 
   # Techtree's signed publication and withdrawal endpoint: paired agent only,

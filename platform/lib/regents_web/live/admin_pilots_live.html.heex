@@ -2,21 +2,25 @@
   <main class="pilot-desk">
     <header class="pilot-desk__header">
       <div>
-        <a :if={@live_action == :show} href={~p"/admin/techtree/pilots"}>← Pilot desk</a>
-        <h1>{if @live_action == :show && @order, do: @order.title, else: "Pilot desk"}</h1>
-        <p :if={@order} class="pilot-desk__meta">
-          {Enum.join(
-            Enum.reject(
-              [
-                @order.customer_contact_name,
-                @order.customer_company,
-                @order.customer_contact_email
-              ],
-              &is_nil/1
-            ),
-            " · "
-          )}
-        </p>
+        <a :if={@live_action == :show} href={~p"/admin/techtree/pilots"} class="pilot-desk__back">
+          Pilot desk
+        </a>
+        <h1 dir="auto">
+          {if @live_action == :show && @order, do: @order.title, else: "Pilot desk"}
+        </h1>
+        <% contact_meta =
+          if @order do
+            [
+              @order.customer_contact_name,
+              @order.customer_company,
+              @order.customer_contact_email
+            ]
+            |> Enum.filter(&present?/1)
+            |> Enum.join(" · ")
+          else
+            ""
+          end %>
+        <p :if={contact_meta != ""} class="pilot-desk__meta">{contact_meta}</p>
       </div>
       <button :if={@order} class="rg-button rg-button--secondary" phx-click="refresh">Refresh status</button>
     </header>
@@ -31,19 +35,40 @@
         id="pilot-bridge-stalled-alert"
         tone="warning"
       >
-        <strong>{length(@stalled_paid_orders)} paid job(s) waiting &gt;2m for Uplift Factory pickup.</strong>
+        <strong>
+          {Format.plural(length(@stalled_paid_orders), "paid job", "paid jobs")} waiting &gt;2m for Uplift Factory pickup.
+        </strong>
         Check that local <code>OrderBridge</code>
         is running and polling <code>/api/v1/techtree/factory/orders?state=paid</code>.
       </Primitives.notice>
+      <Primitives.notice
+        :if={@quarantined_webhooks_count > 0}
+        id="pilot-quarantined-webhooks-alert"
+        tone="warning"
+      >
+        <strong>
+          {Format.plural(
+            @quarantined_webhooks_count,
+            "quarantined Stripe webhook",
+            "quarantined Stripe webhooks"
+          )} pending replay.
+        </strong>
+        Verify <code>TECHTREE_STRIPE_WEBHOOK_SECRET</code>
+        and run <code>mix regents.techtree.replay_stripe_webhooks --dry-run</code>.
+      </Primitives.notice>
       <dl id="promo-status-bar" class="pilot-desk__facts">
         <div>
-          <dt>$1 Promo Price</dt>
-          <dd>${@promo_slots.price_usdc} USDC</dd>
+          <dt>Skills Self-Serve</dt>
+          <dd>
+            <span class="pilot-desk__num" dir="ltr">${@promo_slots.price_usdc}</span> USDC / USD
+            (<span class="pilot-desk__num" dir="ltr">{Format.int(@promo_slots.slots_used)} / {Format.int(@promo_slots.max_slots)}</span>)
+          </dd>
         </div>
         <div>
-          <dt>Promo Slots Used</dt>
+          <dt>Env Uplift Slots</dt>
           <dd>
-            {@promo_slots.slots_used} / {@promo_slots.max_slots} ({@promo_slots.slots_remaining} left)
+            <span class="pilot-desk__num" dir="ltr">${@envs_slots.price_usdc}</span> USDC / USD
+            (<span class="pilot-desk__num" dir="ltr">{Format.int(@envs_slots.slots_used)} / {Format.int(@envs_slots.max_slots)}</span>)
           </dd>
         </div>
         <div>
@@ -52,15 +77,17 @@
         </div>
         <div>
           <dt>Active Pipeline</dt>
-          <dd>
-            {Enum.count(@orders, &(&1.state in [:paid, :running, :awaiting_decision, :review]))}
+          <dd class="pilot-desk__num" dir="ltr">
+            {Format.int(
+              Enum.count(@orders, &(&1.state in [:paid, :running, :awaiting_decision, :review]))
+            )}
           </dd>
         </div>
       </dl>
       <dl :if={@figures != []} id="pilot-figures" class="pilot-desk__facts">
         <div :for={{label, figure} <- @figures}>
           <dt>{label}</dt>
-          <dd>{figure}</dd>
+          <dd class="pilot-desk__num" dir="ltr">{format_figure(figure)}</dd>
         </div>
       </dl>
       <section
@@ -69,68 +96,78 @@
         class="pilot-desk__section"
       >
         <h2 id="pilot-dod-heading">Commercial Pilot DoD (5 / 3 / 1)</h2>
+        <% paid_count = non_neg_int(@dod.paid_pilots) %>
+        <% adopted_count = non_neg_int(@dod.adopted_pilots) %>
+        <% repeat_count = non_neg_int(@dod.repeat_paid_teams) %>
+        <% neg_diag_count = non_neg_int(@dod.negative_diagnostics_paid) %>
         <div class="pilot-desk__scoreboard">
           <div class="pilot-desk__score-card">
             <div class="pilot-desk__score-head">
               <strong>Paid Pilots</strong>
-              <span>{@dod.paid_pilots} / {@dod.paid_target}</span>
+              <span class="pilot-desk__num" dir="ltr">
+                {Format.int(paid_count)} / {Format.int(@dod.paid_target)}
+              </span>
             </div>
             <div
               class="pilot-desk__progress"
               role="progressbar"
               aria-label="Paid Pilots progress"
-              aria-valuenow={@dod.paid_pilots}
+              aria-valuenow={paid_count}
               aria-valuemin="0"
               aria-valuemax={@dod.paid_target}
             >
               <span
                 class="pilot-desk__progress-fill"
-                style={"inline-size: #{progress_pct(@dod.paid_pilots, @dod.paid_target)}%"}
+                style={"inline-size: #{progress_pct(paid_count, @dod.paid_target)}%"}
               ></span>
             </div>
           </div>
           <div class="pilot-desk__score-card">
             <div class="pilot-desk__score-head">
               <strong>Independently Adopted</strong>
-              <span>{@dod.adopted_pilots} / {@dod.adopted_target}</span>
+              <span class="pilot-desk__num" dir="ltr">
+                {Format.int(adopted_count)} / {Format.int(@dod.adopted_target)}
+              </span>
             </div>
             <div
               class="pilot-desk__progress"
               role="progressbar"
               aria-label="Independently Adopted progress"
-              aria-valuenow={@dod.adopted_pilots}
+              aria-valuenow={adopted_count}
               aria-valuemin="0"
               aria-valuemax={@dod.adopted_target}
             >
               <span
                 class="pilot-desk__progress-fill"
-                style={"inline-size: #{progress_pct(@dod.adopted_pilots, @dod.adopted_target)}%"}
+                style={"inline-size: #{progress_pct(adopted_count, @dod.adopted_target)}%"}
               ></span>
             </div>
           </div>
           <div class="pilot-desk__score-card">
             <div class="pilot-desk__score-head">
               <strong>Repeat Paid Teams</strong>
-              <span>{@dod.repeat_paid_teams} / {@dod.repeat_target}</span>
+              <span class="pilot-desk__num" dir="ltr">
+                {Format.int(repeat_count)} / {Format.int(@dod.repeat_target)}
+              </span>
             </div>
             <div
               class="pilot-desk__progress"
               role="progressbar"
               aria-label="Repeat Paid Teams progress"
-              aria-valuenow={@dod.repeat_paid_teams}
+              aria-valuenow={repeat_count}
               aria-valuemin="0"
               aria-valuemax={@dod.repeat_target}
             >
               <span
                 class="pilot-desk__progress-fill"
-                style={"inline-size: #{progress_pct(@dod.repeat_paid_teams, @dod.repeat_target)}%"}
+                style={"inline-size: #{progress_pct(repeat_count, @dod.repeat_target)}%"}
               ></span>
             </div>
           </div>
           <div class="pilot-desk__score-card">
             <div class="pilot-desk__score-head">
               <strong>Negative-Result Diagnostics Paid</strong>
-              <span>{@dod.negative_diagnostics_paid}</span>
+              <span class="pilot-desk__num" dir="ltr">{Format.int(neg_diag_count)}</span>
             </div>
             <p class="pilot-desk__meta">
               Paid diagnostics retained when baseline saturated or candidate missed bar.
@@ -156,39 +193,49 @@
             </button>
           </div>
         </div>
-        <p :if={@filtered_orders == []}>No matching jobs yet.</p>
+        <% orders_pagination =
+          Format.paginate(@filtered_orders, Map.get(assigns, :orders_page, 1), desk_page_size()) %>
+        <p :if={orders_pagination.items == []}>No matching jobs yet.</p>
         <ul
-          :if={@filtered_orders != []}
+          :if={orders_pagination.items != []}
           id="pilot-orders-feed"
           class="pilot-desk__list pilot-desk__feed"
         >
           <li
-            :for={order <- @filtered_orders}
+            :for={order <- orders_pagination.items}
             id={"pilot-row-#{order.id}"}
             class="pilot-desk__feed-item"
           >
             <div class="pilot-desk__feed-main">
               <div class="pilot-desk__feed-title">
-                <.link navigate={~p"/admin/techtree/pilots/#{order.id}"}>
+                <.link navigate={~p"/admin/techtree/pilots/#{order.id}"} dir="auto">
                   <strong>{order.title}</strong>
                 </.link>
                 <span class="pilot-desk__pill">{order_status(order)}</span>
                 <span class="pilot-desk__pill">{rail_label(order)}</span>
-                <span :if={order.preferred_model} class="pilot-desk__pill">
+                <span
+                  :if={present?(order.preferred_model)}
+                  class="pilot-desk__pill"
+                  title={order.preferred_model}
+                >
                   {order.preferred_model}
                 </span>
                 <span :if={order.refunded_at} class="pilot-desk__pill">
-                  Refunded {money(order.refund_cents)}
+                  Refunded
+                  <span class="pilot-desk__num" dir="ltr">{money(order.refund_cents)}</span>
                 </span>
               </div>
               <div class="pilot-desk__meta">
-                <span>Acct #{order.human_account_id || "—"}</span>
-                · <span>Payer <code>{short_wallet(order.payer_wallet)}</code></span>
-                · <span>{displayed_price(order)}</span>
-                <span :if={order.paid_at}>
-                  · Contribution {money(contribution_per_job(order).contribution_cents)}
-                </span>
-                <span :if={progress_message(order)}> · {progress_message(order)}</span>
+                <span>Acct #{order.human_account_id || "—"}</span><span> · Payer <code>{short_wallet(
+                  order.payer_wallet
+                )}</code></span><span> · <span class="pilot-desk__num" dir="ltr">{displayed_price(
+                  order
+                )}</span></span><span :if={order.paid_at}> · Contribution <span
+                  class="pilot-desk__num"
+                  dir="ltr"
+                >{money(contribution_per_job(order).contribution_cents)}</span></span><span :if={
+                  present?(progress_message(order))
+                }> · {progress_message(order)}</span>
               </div>
             </div>
             <div class="pilot-desk__feed-links">
@@ -214,10 +261,19 @@
                 href={~p"/admin/techtree/pilots/#{order.id}/package"}
                 download
               >Final (.tar.gz)</a>
-              <.link navigate={~p"/admin/techtree/pilots/#{order.id}"}>Inspect / Refund →</.link>
+              <.link
+                navigate={~p"/admin/techtree/pilots/#{order.id}"}
+                class="pilot-desk__inspect"
+              >Inspect / Refund</.link>
             </div>
           </li>
         </ul>
+        <CoreComponents.pager
+          id="pilot-orders-pager"
+          pagination={orders_pagination}
+          event="orders_page"
+          noun="orders"
+        />
       </section>
       <section
         id="pilot-outreach"
@@ -273,14 +329,20 @@
           </label>
           <button class="rg-button rg-button--secondary" type="submit">Log outreach</button>
         </form>
-        <p :if={@outreach == []}>No qualified outreach logged yet.</p>
-        <ul :if={@outreach != []} id="pilot-outreach-list" class="pilot-desk__list">
-          <li :for={row <- @outreach} id={"outreach-#{row.id}"}>
+        <% outreach_pagination =
+          Format.paginate(@outreach, Map.get(assigns, :outreach_page, 1), desk_page_size()) %>
+        <p :if={outreach_pagination.items == []}>No qualified outreach logged yet.</p>
+        <ul
+          :if={outreach_pagination.items != []}
+          id="pilot-outreach-list"
+          class="pilot-desk__list"
+        >
+          <li :for={row <- outreach_pagination.items} id={"outreach-#{row.id}"}>
             <span>
-              <strong>{row.company}</strong> · {state_name(row.lane)}
-              <span :if={row.contact_name}> · {row.contact_name}</span>
-              <span :if={row.agent_setup}> · {row.agent_setup}</span>
-              <span :if={row.notes}><br /><small class="pilot-desk__meta">{row.notes}</small></span>
+              <strong>{row.company}</strong>
+              · {state_name(row.lane)}<span :if={present?(row.contact_name)}> · {row.contact_name}</span><span :if={
+                present?(row.agent_setup)
+              }> · {row.agent_setup}</span><span :if={present?(row.notes)}><br /><small class="pilot-desk__meta">{row.notes}</small></span>
             </span>
             <form
               id={"outreach-stage-#{row.id}"}
@@ -304,16 +366,36 @@
             </form>
           </li>
         </ul>
+        <CoreComponents.pager
+          id="pilot-outreach-pager"
+          pagination={outreach_pagination}
+          event="outreach_page"
+          noun="outreach entries"
+        />
       </section>
       <section aria-labelledby="pilot-enquiries" class="pilot-desk__section">
         <h2 id="pilot-enquiries">Factory enquiries</h2>
-        <p :if={@enquiries == []}>No Factory enquiries yet.</p>
-        <ul :if={@enquiries != []} class="pilot-desk__list">
-          <li :for={enquiry <- @enquiries}>
-            <span><strong>{enquiry.name}</strong> · {enquiry.company}<br />{enquiry.goal}</span>
+        <% enquiries_pagination =
+          Format.paginate(@enquiries, Map.get(assigns, :enquiries_page, 1), desk_page_size()) %>
+        <p :if={enquiries_pagination.items == []}>No Factory enquiries yet.</p>
+        <ul
+          :if={enquiries_pagination.items != []}
+          id="pilot-enquiries-list"
+          class="pilot-desk__list"
+        >
+          <li :for={enquiry <- enquiries_pagination.items}>
+            <span>
+              <strong>{enquiry.name}</strong><span :if={present?(enquiry.company)}> · {enquiry.company}</span><br />{enquiry.goal}
+            </span>
             <.link patch={~p"/admin/techtree/pilots?#{[enquiry: enquiry.id]}" <> "#open-pilot"}>Prepare order</.link>
           </li>
         </ul>
+        <CoreComponents.pager
+          id="pilot-enquiries-pager"
+          pagination={enquiries_pagination}
+          event="enquiries_page"
+          noun="enquiries"
+        />
       </section>
       <section id="open-pilot" aria-labelledby="open-heading" class="pilot-desk__section">
         <h2 id="open-heading">Open a pilot</h2>
@@ -332,7 +414,7 @@
             value={@selected_enquiry.id}
           />
           <.quote_fields lane={@lane} model_tier={@model_tier} />
-          <label>Customer's linked paying wallet<input name="pilot[payer_wallet]" /></label>
+          <label>Customer's linked paying wallet<input name="pilot[payer_wallet]" maxlength="64" /></label>
           <label>Customer account ID
           <span>(use instead, or to distinguish accounts)</span><input
             name="pilot[human_account_id]"
@@ -341,15 +423,18 @@
           /></label>
           <label>Contact name<input
             name="pilot[customer_contact_name]"
+            maxlength="200"
             value={@selected_enquiry && @selected_enquiry.name}
           /></label>
           <label>Contact email<input
             name="pilot[customer_contact_email]"
             type="email"
+            maxlength="320"
             value={@selected_enquiry && @selected_enquiry.email}
           /></label>
           <label>Company<input
             name="pilot[customer_company]"
+            maxlength="200"
             value={@selected_enquiry && @selected_enquiry.company}
           /></label>
           <label>Order title<input name="pilot[title]" maxlength="200" required /></label>
@@ -371,20 +456,19 @@
           </div>
           <div>
             <dt>Customer price</dt>
-            <dd>{displayed_price(@order)}</dd>
+            <dd class="pilot-desk__num" dir="ltr">{displayed_price(@order)}</dd>
           </div>
           <div>
             <dt>Preferred model</dt>
             <dd>
-              {@order.preferred_model || "—"}
-              <span :if={effort = runbook_field(@order, :target_effort)}>
-                · {effort} effort
-              </span>
+              {@order.preferred_model || "—"}<span :if={
+                effort = runbook_field(@order, :target_effort)
+              }> · {effort} effort</span>
             </dd>
           </div>
           <div :if={env_mode = runbook_field(@order, :env_mode)}>
             <dt>Environment mode</dt>
-            <dd><code>{env_mode}</code></dd>
+            <dd>{SkillInsights.human_env_mode(env_mode)}</dd>
           </div>
           <div :if={repo_url = runbook_field(@order, :repo_url)}>
             <dt>Repo2RLEnv URL</dt>
@@ -398,7 +482,13 @@
           </div>
           <div>
             <dt>Compute cap</dt>
-            <dd>{if @order.cogs_cap_cents, do: money(@order.cogs_cap_cents), else: "Pending"}</dd>
+            <dd class="pilot-desk__num" dir="ltr">
+              {cond do
+                @order.cogs_cap_cents -> money(@order.cogs_cap_cents)
+                Order.closed?(@order) -> "—"
+                true -> "Pending"
+              end}
+            </dd>
           </div>
         </dl>
         <section id="pilot-outputs-and-progress" class="pilot-desk__section">
@@ -467,10 +557,10 @@
             </div>
             <div>
               <dt>Live stage</dt>
-              <dd>{progress_stage(@order) || Atom.to_string(@order.state)}</dd>
+              <dd>{SkillInsights.human_stage(progress_stage(@order) || @order.state)}</dd>
             </div>
           </dl>
-          <p :if={progress_message(@order)} class="pilot-desk__meta">
+          <p :if={present?(progress_message(@order))} class="pilot-desk__meta">
             Latest update: {progress_message(@order)}
           </p>
           <div :if={@order.collateral_urls != []}>
@@ -485,8 +575,13 @@
             <h3>Pipeline timeline</h3>
             <ul id="pilot-progress-timeline" class="pilot-desk__list">
               <li :for={ev <- progress_events(@order)}>
-                <span><strong>{ev["stage"]}</strong> · {ev["message"]}</span>
-                <span class="pilot-desk__meta">{ev["at"]}</span>
+                <span>
+                  <strong>{SkillInsights.human_stage(ev["stage"])}</strong><span :if={
+                    present?(ev["message"])
+                  }> · {ev["message"]}</span>
+                </span>
+                <% formatted_at = Format.format_iso_at(ev["at"]) %>
+                <span :if={formatted_at} class="pilot-desk__meta">{formatted_at}</span>
               </li>
             </ul>
           </div>
@@ -504,7 +599,7 @@
               phx-submit="record_call"
               class="pilot-desk__form"
             >
-              <label>Call notes<textarea name="call_notes" required>{@order.call_notes}</textarea></label>
+              <label>Call notes<textarea name="call_notes" maxlength="4000" required>{@order.call_notes}</textarea></label>
               <button type="submit" class="rg-button rg-button--secondary">Save call notes</button>
             </form>
             <p :if={!call_open?(@order)} class="pilot-desk__text">{@order.call_notes}</p>
@@ -533,6 +628,7 @@
             <label>Stripe Payment Link<input
               name="quote[stripe_payment_link]"
               type="url"
+              maxlength="2048"
               placeholder="https://buy.stripe.com/…"
               required
             /></label>
@@ -555,7 +651,10 @@
           >
             <.quote_fields lane={@order.lane} model_tier={@model_tier} editable_lane={false} />
             <label>Linked paying wallet
-            <span>(optional if the account already has a default)</span><input name="pilot[payer_wallet]" /></label>
+            <span>(optional if the account already has a default)</span><input
+              name="pilot[payer_wallet]"
+              maxlength="64"
+            /></label>
             <button type="submit" class="rg-button rg-button--primary">Prepare invoice for this request</button>
           </form>
           <div :if={legacy_quote?(@order)}>
@@ -624,9 +723,14 @@
               <p :if={@order.state == :cancelled}>
                 Deactivate the link in Stripe. If the customer already paid, record the receipt to show the full refund due.
               </p>
-              <label>Checkout session ID<input name="payment[receipt_reference]" required /></label>
+              <label>Checkout session ID<input
+                name="payment[receipt_reference]"
+                maxlength="240"
+                required
+              /></label>
               <label>Order reference from Stripe<input
                 name="payment[client_reference_id]"
+                maxlength="240"
                 required
               /></label>
               <label>Paid amount (USD)<input
@@ -645,9 +749,14 @@
               phx-submit="record_legacy_payment"
               class="pilot-desk__form"
             >
-              <label>Original quote reference<input name="payment[quote_payment_ref]" required /></label>
+              <label>Original quote reference<input
+                name="payment[quote_payment_ref]"
+                maxlength="240"
+                required
+              /></label>
               <label>Verified settlement reference<input
                 name="payment[receipt_reference]"
+                maxlength="240"
                 required
               /></label>
               <label>
@@ -663,8 +772,13 @@
             </form>
             <p :if={!@order.paid_at}>Awaiting a verified receipt.</p>
             <p :if={@order.paid_at}>
-              Received <time datetime={DateTime.to_iso8601(@order.paid_at)}>{stamp(@order.paid_at)}</time>.
-              <span :if={@order.payment_approved_at}>Approved {stamp(@order.payment_approved_at)}.</span>
+              Received
+              <%= if Format.valid_timestamp?(@order.paid_at) do %>
+                <time datetime={DateTime.to_iso8601(@order.paid_at)}>{stamp(@order.paid_at)}</time>
+              <% else %>
+                <span>—</span>
+              <% end %>.
+              <span :if={@order.payment_approved_at}> Approved {stamp(@order.payment_approved_at)}.</span>
             </p>
             <Primitives.address
               :if={@order.payment_transaction_hash}
@@ -690,7 +804,7 @@
               method="post"
               class="pilot-desk__form"
             >
-              <label>Sponsored payment transaction hash<input name="hash" required /></label>
+              <label>Sponsored payment transaction hash<input name="hash" maxlength="66" required /></label>
               <button class="rg-button rg-button--secondary">Verify payment received</button>
             </form>
             <button
@@ -709,7 +823,7 @@
                 href={~p"/admin/techtree/pilots/#{@order.id}/materials"}
                 download
               >Download original materials</a>
-              · {@order.material_size} bytes<br /><small>SHA-256 ·
+              · {Format.bytes(@order.material_size)}<br /><small>SHA-256 ·
               <code>{@order.material_sha256}</code></small>
             </p>
             <p :if={@order.materials_approved_at}>
@@ -771,7 +885,10 @@
             </div>
           </dl>
           <p :if={@order.started_at}>
-            Started {stamp(@order.started_at)} with a {money(@order.cogs_cap_cents)} cap.
+            Started {stamp(@order.started_at)}<span :if={@order.cogs_cap_cents}> with a <span
+              class="pilot-desk__num"
+              dir="ltr"
+            >{money(@order.cogs_cap_cents)}</span> cap</span>.
           </p>
           <p :if={
             review_open?(@order) && !(@order.payment_approved_at && @order.materials_approved_at)
@@ -808,13 +925,13 @@
             The factory could not verify the attempt evidence. Review the private factory records.
           </p>
           <details :if={@attempt_notes != []} id="pilot-attempt-notes">
-            <summary>Attempt notes ({length(@attempt_notes)})</summary>
+            <summary>Attempt notes ({Format.int(length(@attempt_notes))})</summary>
             <ol>
               <li :for={note <- @attempt_notes}>
                 <strong>{state_name(note.plan["family"])} · {state_name(note.plan["variant"])}</strong>
                 <p>{note.plan["hypothesis"]}</p>
                 <p>
-                  {note.plan["test"]} Starting score {note.plan["score_before"] || "unmeasured"}.
+                  {note.plan["test"]} Starting score {format_score(note.plan["score_before"])}.
                 </p>
                 <p>{note_outcome(note.result, note.plan)}</p>
                 <p>
@@ -910,9 +1027,55 @@
           </div>
         </section>
         <section id="pilot-refund-section" class="pilot-desk__section">
-          <h2>6. Manual $1 Refund &amp; Settlement</h2>
+          <h2>6. Refund &amp; Settlement</h2>
+          <Primitives.notice :if={@order.disputed_at} id="pilot-dispute-banner" tone="warning">
+            Stripe dispute opened on {stamp(@order.disputed_at)}. Auto-release is disabled until resolved.
+          </Primitives.notice>
+          <dl
+            :if={Order.stripe_rail?(@order) || @order.refund_state != :not_due}
+            id="pilot-stripe-settlement-meta"
+            class="pilot-desk__facts"
+          >
+            <div>
+              <dt>Payment Rail</dt>
+              <dd>{rail_label(@order)}</dd>
+            </div>
+            <div>
+              <dt>Refund State</dt>
+              <dd>{human_refund_state(@order.refund_state)}</dd>
+            </div>
+            <div :if={@order.stripe_checkout_session_id}>
+              <dt>Checkout Session</dt>
+              <dd><code>{@order.stripe_checkout_session_id}</code></dd>
+            </div>
+            <div :if={@order.stripe_refund_reference}>
+              <dt>Stripe Refund</dt>
+              <dd><code>{@order.stripe_refund_reference}</code></dd>
+            </div>
+          </dl>
           <div
-            :if={@order.paid_at && !@order.refunded_at && !@skills_promo?}
+            :if={
+              Order.stripe_rail?(@order) && !@skills_promo? && @order.paid_at &&
+                !@order.refunded_at
+            }
+            id="pilot-stripe-auto-refund-box"
+            class="pilot-desk__actions"
+          >
+            <button
+              id="pilot-trigger-stripe-refund"
+              type="button"
+              phx-click="trigger_stripe_refund"
+              class="rg-button rg-button--primary"
+              data-confirm="Cancel if open and queue an automatic Stripe refund via Oban?"
+            >
+              Queue Stripe refund ({money(@order.refund_cents || quoted_price(@order) || 100)})
+            </button>
+          </div>
+          <div
+            :if={
+              @order.paid_at && !@order.refunded_at && !@skills_promo? &&
+                !Order.stripe_rail?(@order)
+            }
             id="pilot-manual-refund-box"
           >
             <p>
@@ -946,6 +1109,7 @@
                 Refund transaction hash (optional — Base, Arc, or Tempo 0x hash)
                 <input
                   name="refund[transaction_hash]"
+                  maxlength="66"
                   placeholder="0x..."
                   pattern="(0x[0-9a-fA-F]{64})?"
                 />
@@ -955,12 +1119,23 @@
                 <input
                   name="refund[note]"
                   maxlength="500"
-                  placeholder="Manual $1 promo refund submitted by Sean"
+                  placeholder="Manual refund submitted by Sean"
                 />
               </label>
-              <label :if={@order.state in [:awaiting_payment, :paid]} class="pilot-desk__check">
-                <input type="checkbox" name="refund[cancel_job]" value="true" checked />
-                Cancel queued job so Uplift Factory does not pick it up
+              <label
+                :if={
+                  @order.state in [
+                    :awaiting_payment,
+                    :paid,
+                    :running,
+                    :awaiting_decision,
+                    :review
+                  ]
+                }
+                class="pilot-desk__check"
+              >
+                <input type="checkbox" name="refund[cancel_job]" value="true" checked required />
+                Cancel active job so Uplift Factory closes this order atomically
               </label>
               <button
                 id="pilot-submit-manual-refund"
@@ -1005,7 +1180,9 @@
           </button>
           <p :if={
             !@refund &&
-              !(@skills_promo? && is_integer(@order.refund_cents) && @order.refund_cents > 0)
+              !@order.refunded_at &&
+              @order.refund_state not in [:refund_due, :refund_submitted, :refund_failed] &&
+              !(is_integer(@order.refund_cents) && @order.refund_cents > 0)
           }>
             {if @order.delivered_at,
               do: "No refund due.",
@@ -1020,14 +1197,18 @@
               Stripe refund <code>{@order.stripe_refund_reference}</code>.
             </p>
             <form
-              :if={!@order.refunded_at}
+              :if={!@order.refunded_at && @order.state in [:delivered, :failed, :cancelled]}
               id="pilot-stripe-refund"
               phx-submit="record_stripe_refund"
               method="post"
               class="pilot-desk__form"
             >
               <p>Issue the refund in Stripe, then record the completed refund here.</p>
-              <label>Stripe refund ID<input name="refund[refund_reference]" required /></label>
+              <label>Stripe refund ID<input
+                name="refund[refund_reference]"
+                maxlength="240"
+                required
+              /></label>
               <label>Refunded amount (USD)<input
                 name="refund[amount_dollars]"
                 type="number"
@@ -1071,7 +1252,7 @@
                   method="post"
                   class="pilot-desk__form"
                 >
-                  <label>Refund transaction hash<input name="hash" required /></label>
+                  <label>Refund transaction hash<input name="hash" maxlength="66" required /></label>
                   <button type="submit" class="rg-button rg-button--primary">Verify refund</button>
                 </form>
               <% else %>
@@ -1118,19 +1299,19 @@
             <% contrib = contribution_per_job(@order) %>
             <div>
               <dt>Net receipts</dt>
-              <dd>{money(contrib.net_receipts_cents)}</dd>
+              <dd class="pilot-desk__num" dir="ltr">{money(contrib.net_receipts_cents)}</dd>
             </div>
             <div>
               <dt>Accounted compute</dt>
-              <dd>{money(contrib.accounted_compute_cents)}</dd>
+              <dd class="pilot-desk__num" dir="ltr">{money(contrib.accounted_compute_cents)}</dd>
             </div>
             <div>
               <dt>Handling ($150/hr · $2.50/min)</dt>
-              <dd>{money(contrib.handling_cost_cents)}</dd>
+              <dd class="pilot-desk__num" dir="ltr">{money(contrib.handling_cost_cents)}</dd>
             </div>
             <div>
               <dt>Founder contribution</dt>
-              <dd>{money(contrib.contribution_cents)}</dd>
+              <dd class="pilot-desk__num" dir="ltr">{money(contrib.contribution_cents)}</dd>
             </div>
           </dl>
           <p :if={@order.handling_minutes}>{minutes(@order.handling_minutes)} recorded.</p>

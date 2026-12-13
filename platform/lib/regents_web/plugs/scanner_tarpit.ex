@@ -158,7 +158,10 @@ defmodule RegentsWeb.Plugs.ScannerTarpit do
       Regex.match?(@recon_regex, path)
   end
 
-  defp exempt_path?(path) when path in ["/healthz", "/status"], do: true
+  defp exempt_path?(path)
+       when path in ["/healthz", "/status", "/api/v1/techtree/stripe/webhook"],
+       do: true
+
   defp exempt_path?(_), do: false
 
   defp ban_remaining(key, now) do

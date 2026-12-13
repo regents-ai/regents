@@ -83,10 +83,13 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
   defp record_pilot_amount(changeset, order, verdict) do
     if Order.pilot?(order) do
       price = min(final_price(changeset, order, verdict), order.accepted_max_cents)
+      refund = order.accepted_max_cents - price
+      refund_state = if refund > 0, do: :refund_due, else: :not_due
 
       changeset
       |> Ash.Changeset.force_change_attribute(:amount_due_cents, price)
-      |> Ash.Changeset.force_change_attribute(:refund_cents, order.accepted_max_cents - price)
+      |> Ash.Changeset.force_change_attribute(:refund_cents, refund)
+      |> Ash.Changeset.force_change_attribute(:refund_state, refund_state)
     else
       changeset
     end
@@ -129,7 +132,7 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
   defp require_owner(%{human_account_id: id}) when is_integer(id), do: :ok
 
   defp require_owner(order) do
-    if Order.skills_x402?(order),
+    if Order.self_serve?(order),
       do: :ok,
       else: {:error, "This order has no linked human_account_id to deliver a project to."}
   end
@@ -142,11 +145,33 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
   end
 
   defp deliver_or_keep_wallet_package(order, verified) do
-    if Order.skills_x402?(order) do
+    if Order.self_serve?(order) do
       verdict = parse_verdict_atom(verified.manifest["verdict"])
       {:ok, nil, verdict}
     else
       {:error, "This order has no linked human_account_id to deliver a project to."}
+    end
+  end
+
+  @doc """
+  Materializes a customer `Project` when a signed-in user claims an already
+  `:delivered` permissionless self-serve order whose `delivered_project_id` is nil.
+  """
+  @spec deliver_claimed_project(Order.t(), integer(), binary()) ::
+          {:ok, Ecto.UUID.t()} | {:error, term()}
+  def deliver_claimed_project(%Order{} = order, human_account_id, bytes)
+      when is_integer(human_account_id) and is_binary(bytes) do
+    with {:ok, verified} <-
+           Package.read(bytes,
+             expected_sha256: order.staged_sha256,
+             expected_line: order.lane,
+             skills_pilot?: Order.skills_pilot?(order),
+             expected_order_id: if(Order.managed_pilot?(order), do: order.id),
+             managed_lane?: Order.managed_pilot?(order) and order.lane != :skills
+           ),
+         {:ok, project} <-
+           deliver_project(%{order | human_account_id: human_account_id}, verified) do
+      {:ok, project.id}
     end
   end
 

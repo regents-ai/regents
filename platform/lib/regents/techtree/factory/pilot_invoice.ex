@@ -46,7 +46,7 @@ defmodule Regents.Techtree.Factory.PilotInvoice do
   def details(%{state: :intake}), do: nil
 
   def details(order) do
-    if Order.pilot?(order) and not Order.skills_promo?(order) do
+    if Order.pilot?(order) and not Order.stripe_rail?(order) do
       rail_for_direction(
         order,
         :charge,
@@ -65,7 +65,7 @@ defmodule Regents.Techtree.Factory.PilotInvoice do
   def refund(%{state: state, paid_at: paid_at, refund_cents: cents} = order)
       when state in [:delivered, :failed, :cancelled] and not is_nil(paid_at) and
              is_integer(cents) and cents > 0 do
-    if Order.pilot?(order) and not Order.skills_promo?(order) do
+    if Order.pilot?(order) and not Order.stripe_rail?(order) do
       rail_for_direction(
         order,
         :refund,
@@ -81,6 +81,9 @@ defmodule Regents.Techtree.Factory.PilotInvoice do
 
   defp rail_for_direction(order, direction, from, to, cents, status) do
     case PaymentRails.parse_rail_from_reference(Map.get(order, :payment_reference)) do
+      {:stripe, _} ->
+        nil
+
       {:tempo, rail_meta} ->
         rail_terms(order, direction, from, to, cents, status, rail_meta, nil)
 
@@ -242,9 +245,33 @@ defmodule Regents.Techtree.Factory.PilotInvoice do
 
   defp secret, do: Application.fetch_env!(:regents, RegentsWeb.Endpoint)[:secret_key_base]
 
+  def verify(%{rail: "tempo_mpp"} = terms, tx_hash) do
+    case PaymentRails.verify_tempo_transfer_hash(
+           tx_hash,
+           terms.from,
+           terms.to,
+           terms.amount_usdc_micro
+         ) do
+      {:ok, receipt} -> {:ok, receipt}
+      {:error, _reason} -> {:error, "No matching, confirmed Tempo USDC.e transfer was found."}
+    end
+  end
+
+  def verify(%{rail: rail} = terms, tx_hash) when rail in ["arc_x402", "arc_usdc"] do
+    case PaymentRails.verify_arc_transfer_hash(
+           tx_hash,
+           terms.from,
+           terms.to,
+           terms.amount_usdc_micro
+         ) do
+      {:ok, receipt} -> {:ok, receipt}
+      {:error, _reason} -> {:error, "No matching, confirmed Arc USDC transfer was found."}
+    end
+  end
+
   def verify(%{rail: rail}, _tx_hash) when rail not in [nil, "base"] do
     {:error,
-     "Automated on-chain receipt verification currently supports Base Mainnet only; record #{rail} refunds manually."}
+     "Automated on-chain receipt verification supports Base Mainnet only (order rail is #{rail})."}
   end
 
   def verify(%{} = terms, tx_hash) do

@@ -26,10 +26,12 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
   alias Regent.Primitives
   alias RegentsWeb.Account.Identity
-  alias RegentsWeb.Techtree.{Layouts, Outage}
+  alias RegentsWeb.Showcase.BreakUi
+  alias RegentsWeb.Techtree.{BreakUiFixtures, CoreComponents, Format, Layouts, Outage}
 
   import RegentsWeb.Techtree.Components.Marketing, only: [field: 1, opening: 1]
 
+  alias Regents.Techtree.Billing.SelfServe
   alias Regents.Techtree.Factory
   alias Regents.Techtree.Factory.{Order, SkillsX402Promo}
   alias Regents.Techtree.Train.Comparisons
@@ -44,6 +46,8 @@ defmodule RegentsWeb.Techtree.ServiceLive do
   @skills_upload "Upload your Skill and test cases in one .tar.gz file, up to 5 MB."
   @skills_quote "See your maximum price before paying by card through Stripe."
   @skills_outcome "If the test shows no improvement, we recommend keeping your original Skill. You still get the test and the report."
+  @comparisons_page_size 25
+  @tool_results_visible_limit 8
 
   @impl true
   def mount(_params, session, socket) do
@@ -58,6 +62,7 @@ defmodule RegentsWeb.Techtree.ServiceLive do
         quoted: @quoted,
         tools_line: @tools_line,
         comparisons: Comparisons.list(),
+        comparisons_page: 1,
         status_line: Services.status_line(),
         terms: Services.terms()
       )
@@ -94,6 +99,37 @@ defmodule RegentsWeb.Techtree.ServiceLive do
   end
 
   @impl true
+  def handle_params(params, _uri, socket) do
+    if BreakUi.enabled?() do
+      case BreakUi.mode(params) do
+        :demo ->
+          service = Services.fetch!(socket.assigns.live_action)
+
+          {:noreply,
+           assign(socket,
+             service: service,
+             comparisons: Comparisons.list(),
+             comparisons_page: 1
+           )}
+
+        mode ->
+          service = Services.fetch!(socket.assigns.live_action)
+
+          {:noreply,
+           socket
+           |> assign(service: service, comparisons_page: 1)
+           |> assign(BreakUiFixtures.service_assigns(mode, service))}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  @impl true
+  def handle_event("comparisons_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :comparisons_page, Format.parse_page(page))}
+  end
+
   def handle_event("skills_upload_change", params, %{assigns: %{live_action: :skills}} = socket) do
     model =
       case params["preferred_model"] do
@@ -229,13 +265,14 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
     [Upload a Skill](/techtree/services/skills#service-enquiry-skills)
 
-    ## Call-less API (Base x402 & Tempo MPP)
+    ## Call-less API (Base x402, Tempo MPP & Stripe Checkout)
 
-    Any developer or AI agent with a Base USDC or Tempo wallet can submit directly without an account or sales call for **$#{SkillsX402Promo.price_usdc()} USDC** (#{SkillsX402Promo.max_slots()} promo slots):
+    Any developer or AI agent can submit directly without an account or sales call for **$#{SkillsX402Promo.price_usdc()}** (#{SkillsX402Promo.max_slots()} promo slots):
 
-    - **Base x402 v2:** `POST /api/v1/techtree/skills/uplift/x402` (`1.00 USDC` on Base `eip155:8453`)
-    - **Tempo MPP:** `POST /api/v1/techtree/skills/uplift/mpp` (`1.00 USDC.e` on Tempo `eip155:4217`)
-    - **Dual-rail:** `POST /api/v1/techtree/skills/uplift` (Base x402, Tempo MPP, and Arc USDC)
+    - **Base x402 v2:** `POST /api/v1/techtree/skills/uplift/x402` (`#{SkillsX402Promo.price_usdc()} USDC` on Base `eip155:8453`)
+    - **Tempo MPP:** `POST /api/v1/techtree/skills/uplift/mpp` (`#{SkillsX402Promo.price_usdc()} USDC.e` on Tempo `eip155:4217`)
+    - **Stripe Checkout:** `POST /api/v1/techtree/skills/uplift/stripe` (`$#{SkillsX402Promo.price_usdc()} USD` card / Apple Pay / Link)
+    - **Dual-rail (crypto):** `POST /api/v1/techtree/skills/uplift` (Base x402, Tempo MPP, and Arc USDC)
 
     Send plain JSON (`skill_md` + at least 3 `{prompt, answer, wrong}` or `Skill2Env` `{prompt, checks}` `cases`, OR bare `skill_md` with `synthesize_env: true` so Techtree builds the Initial Env automatically), or `material_archive_base64` (`.tar.gz`). Always declare `preferred_model` (defaults to and recommends **`gemini-4-neon` at `high` effort** via `target_effort`; also supports `claude-opus-5-5`, `claude-fable-5-2`, `gpt-6.2-astra`, `gpt-6.2-sol`, and latest open-weight `inkling-2-mini` / `qwen4-35b-a3b`), plus optional `repo_url` (`Repo2RLEnv`), `traces` (`NeMo-Relay`), and `collateral_urls`. Every completed run delivers both the revised `SKILL.md` and coupled `Initial Env` → `Final Env` evaluation suites on Fileverse.io with live status tracking, signed `status_token` package downloads, and full $#{SkillsX402Promo.price_usdc()} refund support. Read rails, terms, and schema at [GET /api/v1/techtree/skills/uplift](/api/v1/techtree/skills/uplift).
 
@@ -354,6 +391,39 @@ defmodule RegentsWeb.Techtree.ServiceLive do
     ## Contact
 
     #{service.call} #{BookCall.markdown(mailto(service))}
+    """
+  end
+
+  def markdown(:environments) do
+    service = Services.fetch!(:environments)
+    env_price = SelfServe.price_usdc(:environments)
+    env_slots = SelfServe.max_slots(:environments)
+
+    """
+    # #{service.name}
+
+    #{service.promise}
+
+    ## Call-less Environment Uplift API (Base x402, Tempo MPP & Stripe Checkout)
+
+    Submit a Harbor, OpenEnv, or Verifiers environment bundle (`.tar.gz`) or inline JSON (`repo_url`, `skill_md`, `description_md`, or `harbor_tasks`) directly without an account or sales call for **$#{env_price}** (#{env_slots} self-serve slots):
+
+    - **Base x402 v2:** `POST /api/v1/techtree/environments/uplift/x402` (`#{env_price} USDC` on Base `eip155:8453`)
+    - **Tempo MPP:** `POST /api/v1/techtree/environments/uplift/mpp` (`#{env_price} USDC.e` on Tempo `eip155:4217`)
+    - **Stripe Checkout:** `POST /api/v1/techtree/environments/uplift/stripe` (`$#{env_price} USD` card / Apple Pay / Link)
+    - **Dual-rail (crypto):** `POST /api/v1/techtree/environments/uplift` (Base x402, Tempo MPP, and Arc USDC)
+
+    Read rails, schema, and soundness requirements (`oracle=1.0`, `nop=0.0`) at [GET /api/v1/techtree/environments/uplift](/api/v1/techtree/environments/uplift).
+
+    ## Pricing
+
+    #{factory_offer(:environments)}
+
+    #{request_link(:environments)}.
+
+    #{@quoted}
+
+    #{body_markdown(service, "Managed service terms", Services.terms())}\
     """
   end
 
@@ -780,6 +850,7 @@ defmodule RegentsWeb.Techtree.ServiceLive do
             id="skills-promo-repo-url"
             type="url"
             name="repo_url"
+            maxlength="2048"
             value={@skills_repo_url}
             placeholder="https://github.com/org/repo"
           />
@@ -810,13 +881,13 @@ defmodule RegentsWeb.Techtree.ServiceLive do
         </form>
 
         <div id="skills-x402-callout" class="skills-promo__upload">
-          <h3>Permissionless 1 USDC API (Base x402 &amp; Tempo MPP)</h3>
+          <h3>Permissionless 3-Rail API (Base x402, Tempo MPP &amp; Stripe)</h3>
           <p>
             Submit directly from any CLI, <code>x402</code>
-            client, or <code>mppx</code>
-            agent — no
-            Regents account required — for <strong>${SkillsX402Promo.price_usdc()} USDC</strong>
-            ({SkillsX402Promo.max_slots()} promo slots):
+            client, <code>mppx</code>
+            agent, or card checkout — no Regents account required — for
+            <strong>${SkillsX402Promo.price_usdc()}</strong>
+            ({Format.plural(SkillsX402Promo.max_slots(), "promo slot", "promo slots")}):
           </p>
           <ul>
             <li>
@@ -826,6 +897,10 @@ defmodule RegentsWeb.Techtree.ServiceLive do
             <li>
               <strong>Tempo MPP:</strong>
               <code>POST /api/v1/techtree/skills/uplift/mpp</code>
+            </li>
+            <li>
+              <strong>Stripe Checkout (USD card):</strong>
+              <code>POST /api/v1/techtree/skills/uplift/stripe</code>
             </li>
             <li>
               <strong>Dual-rail (Base x402 + Tempo MPP + Arc):</strong>
@@ -846,7 +921,8 @@ defmodule RegentsWeb.Techtree.ServiceLive do
             (<code>Repo2RLEnv</code>), <code>traces</code>
             (<code>NeMo-Relay</code>), and <code>collateral_urls</code>. Completed runs deliver the revised Skill plus coupled
             <code>Initial Env</code>
-            → <code>Final Env</code>
+            <span class="tt-dir-arrow" aria-hidden="true">→</span>
+            <code>Final Env</code>
             evaluation suites on Fileverse.io with
             live status polling, signed <code>status_token</code>
             package downloads, and full
@@ -854,7 +930,8 @@ defmodule RegentsWeb.Techtree.ServiceLive do
           </p>
           <p>
             <a class="text-link" href="/api/v1/techtree/skills/uplift">
-              Inspect discovery metadata &amp; rails <span aria-hidden="true">→</span>
+              Inspect discovery metadata &amp; rails
+              <span class="tt-dir-arrow" aria-hidden="true">→</span>
             </a>
           </p>
         </div>
@@ -870,15 +947,30 @@ defmodule RegentsWeb.Techtree.ServiceLive do
           <p>Original and revised Skills on the same held-out tests.</p>
         </header>
 
-        <ul class="skills-promo__results">
-          <li :for={comparison <- @comparisons}>
+        <% comparisons_pagination =
+          Format.paginate(
+            @comparisons,
+            Map.get(assigns, :comparisons_page, 1),
+            comparisons_page_size()
+          ) %>
+        <p :if={comparisons_pagination.items == []} class="project-note">
+          No published Skill comparisons yet.
+        </p>
+        <ul :if={comparisons_pagination.items != []} class="skills-promo__results">
+          <li :for={comparison <- comparisons_pagination.items}>
             <.link navigate={comparison_path(comparison)}>
-              <strong>{comparison.skill.name}</strong>
-              <span>{comparison_summary(comparison)}</span>
+              <strong dir="auto">{comparison.skill.name}</strong>
+              <span><.comparison_summary_line comparison={comparison} /></span>
               <Regent.Icons.icon name="arrow-up-right" />
             </.link>
           </li>
         </ul>
+        <CoreComponents.pager
+          id="skill-experiments-pager"
+          pagination={comparisons_pagination}
+          event="comparisons_page"
+          noun="experiments"
+        />
       </section>
 
       <.body
@@ -923,6 +1015,57 @@ defmodule RegentsWeb.Techtree.ServiceLive do
           <p>{@quoted}</p>
         </div>
       </.opening>
+
+      <section
+        :if={@service.id == :environments}
+        id="environments-3rail-callout"
+        class="mk-section"
+        aria-labelledby="environments-3rail-title"
+      >
+        <header class="mk-section__head">
+          <p class="mk-eyebrow">Self-serve API</p>
+          <h2 id="environments-3rail-title">
+            3-Rail Environment Uplift API (Base x402, Tempo MPP &amp; Stripe)
+          </h2>
+          <p>
+            Submit Harbor, OpenEnv, or Verifiers tasks directly — no Regents account required —
+            for <strong>${SelfServe.price_usdc(:environments)}</strong>
+            ({Format.plural(
+              SelfServe.max_slots(:environments),
+              "self-serve slot",
+              "self-serve slots"
+            )}) with automatic <code>oracle=1.0</code>
+            and <code>nop=0.0</code>
+            soundness gates.
+          </p>
+        </header>
+        <div class="skills-promo__upload">
+          <ul>
+            <li>
+              <strong>Base x402 v2:</strong>
+              <code>POST /api/v1/techtree/environments/uplift/x402</code>
+            </li>
+            <li>
+              <strong>Tempo MPP:</strong>
+              <code>POST /api/v1/techtree/environments/uplift/mpp</code>
+            </li>
+            <li>
+              <strong>Stripe Checkout (USD card):</strong>
+              <code>POST /api/v1/techtree/environments/uplift/stripe</code>
+            </li>
+            <li>
+              <strong>Dual-rail (Base x402 + Tempo MPP + Arc):</strong>
+              <code>POST /api/v1/techtree/environments/uplift</code>
+            </li>
+          </ul>
+          <p>
+            <a class="text-link" href="/api/v1/techtree/environments/uplift">
+              Inspect Environment Uplift discovery metadata &amp; rails
+              <span class="tt-dir-arrow" aria-hidden="true">→</span>
+            </a>
+          </p>
+        </div>
+      </section>
 
       <.body
         service={@service}
@@ -1119,15 +1262,21 @@ defmodule RegentsWeb.Techtree.ServiceLive do
               </dt>
               <dd>
                 {tool.job}
-                <span :if={results(tool, @comparisons) != []} class="mk-tools__results">
+                <% tool_results = results(tool, @comparisons) %>
+                <% visible_results = Enum.take(tool_results, tool_results_visible_limit()) %>
+                <% extra_count = max(0, length(tool_results) - length(visible_results)) %>
+                <span :if={tool_results != []} class="mk-tools__results">
                   Results:
                   <.link
-                    :for={comparison <- results(tool, @comparisons)}
+                    :for={comparison <- visible_results}
                     navigate={~p"/techtree/train/#{comparison.slug}"}
                     class="text-link"
                   >
                     {comparison.skill.name}
                   </.link>
+                  <span :if={extra_count > 0} class="project-note">
+                    +{Format.int(extra_count)} more
+                  </span>
                 </span>
               </dd>
             </div>
@@ -1173,12 +1322,48 @@ defmodule RegentsWeb.Techtree.ServiceLive do
     """
   end
 
+  defp comparisons_page_size, do: @comparisons_page_size
+  defp tool_results_visible_limit, do: @tool_results_visible_limit
+
   defp comparison_path(comparison), do: ~p"/techtree/train/#{comparison.slug}"
 
-  defp comparison_summary(%{final: final, verdict: verdict}) do
-    label = %{improved: "Improved", inconclusive: "Inconclusive", worse: "Regressed"}[verdict]
+  defp comparison_counts(%{final: final}) do
+    orig_attempts = max(0, final.original.attempts || 0)
+    orig_solved = (final.original.solved || 0) |> max(0) |> min(orig_attempts)
+    imp_attempts = max(0, final.improved.attempts || 0)
+    imp_solved = (final.improved.solved || 0) |> max(0) |> min(imp_attempts)
+    {orig_solved, orig_attempts, imp_solved, imp_attempts}
+  end
 
-    "#{final.original.solved}/#{final.original.attempts} → #{final.improved.solved}/#{final.improved.attempts} passed · #{label}"
+  defp comparison_verdict_label(verdict),
+    do:
+      %{improved: "Improved", inconclusive: "Inconclusive", worse: "Regressed"}[verdict] ||
+        "Reviewed"
+
+  defp comparison_summary(comparison) do
+    {orig_s, orig_a, imp_s, imp_a} = comparison_counts(comparison)
+    label = comparison_verdict_label(comparison.verdict)
+
+    "#{Format.int(orig_s)}/#{Format.int(orig_a)} → #{Format.int(imp_s)}/#{Format.int(imp_a)} passed · #{label}"
+  end
+
+  attr :comparison, :map, required: true
+
+  defp comparison_summary_line(assigns) do
+    {orig_s, orig_a, imp_s, imp_a} = comparison_counts(assigns.comparison)
+
+    assigns =
+      assign(assigns,
+        orig: "#{Format.int(orig_s)}/#{Format.int(orig_a)}",
+        imp: "#{Format.int(imp_s)}/#{Format.int(imp_a)}",
+        label: comparison_verdict_label(assigns.comparison.verdict)
+      )
+
+    ~H"""
+    <span dir="ltr">{@orig}</span>
+    <span class="tt-dir-arrow" aria-hidden="true">→</span>
+    <span dir="ltr">{@imp}</span> passed · {@label}
+    """
   end
 
   defp skills_upload_message(:too_large), do: "Choose an archive up to 5 MB."

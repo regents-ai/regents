@@ -150,6 +150,43 @@ defmodule Regents.Release do
       end)
 
   @doc """
+  Replays quarantined Techtree Stripe webhooks (`techtree_app.webhook_quarantine`)
+  and discarded `StripeNoticeWorker` Oban jobs. Run via:
+  `/app/bin/regents eval 'Regents.Release.replay_techtree_webhooks(dry_run: true)'`.
+  """
+  def replay_techtree_webhooks(opts \\ []) do
+    with_release_repo(fn _repo ->
+      with_idle_oban(fn ->
+        Regents.Techtree.Release.replay_stripe_webhooks(opts)
+      end)
+    end)
+  end
+
+  defp with_idle_oban(fun) do
+    {:ok, _started} = Application.ensure_all_started(:oban)
+
+    case Oban.Registry.whereis(Oban) do
+      pid when is_pid(pid) ->
+        fun.()
+
+      nil ->
+        oban_opts =
+          :regents
+          |> Application.fetch_env!(Oban)
+          |> Keyword.drop([:cron, :pruner, :lifeline])
+          |> Keyword.merge(queues: false, plugins: false)
+
+        {:ok, pid} = Oban.start_link(oban_opts)
+
+        try do
+          fun.()
+        after
+          Supervisor.stop(pid)
+        end
+    end
+  end
+
+  @doc """
   Prepares an empty staging database for the first deployment.
 
   Staging owns a disposable database, so it has no copy of the tables this

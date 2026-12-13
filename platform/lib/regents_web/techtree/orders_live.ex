@@ -271,7 +271,9 @@ defmodule RegentsWeb.Techtree.OrdersLive do
     intake =
       case Outage.read(fn -> Factory.get_order_artifacts_for_insight(order.id) end) do
         {:ok, {:ok, %{material_archive: bytes}}} when is_binary(bytes) ->
-          case Package.inspect_skills_intake(bytes) do
+          case Package.inspect_skills_intake(bytes,
+                 allow_synthesized_env: Order.synthesized_env?(order)
+               ) do
             {:ok, info} -> info
             _ -> nil
           end
@@ -813,18 +815,19 @@ defmodule RegentsWeb.Techtree.OrdersLive do
     >
       <li :for={order <- @orders_pagination.items} id={"order-#{order.id}"}>
         <.link patch={~p"/techtree/account/orders/#{order.id}"} class="project-list__link">
-          <span class="project-list__title" title={order.title}>{order.title}</span>
+          <span class="project-list__title" title={order.title} dir="auto">{order.title}</span>
           <span class="project-list__meta">
-            {Services.fetch!(order.lane).name} · Requested <.day at={order.requested_at} />
-            <span :if={order.agent_wallet} title={order.agent_wallet}>
-              · via {agent_label(order.agent_wallet, @agent_names)}
-            </span>
-            <span :if={order.preferred_model}> · {order.preferred_model}</span>
-            <span :if={order.quote_amount && !Order.skills_promo?(order)}> · {format_quote(
-              order.quote_amount
-            )}</span>
-            <span :if={order.refunded_at}> · Refunded {format_cents(order.refund_cents)}</span>
-            <span :if={live_stage_text(order)}> · {live_stage_text(order)}</span>
+            {Services.fetch!(order.lane).name} · Requested
+            <.day at={order.requested_at} /><span
+              :if={present?(order.agent_wallet)}
+              title={order.agent_wallet}
+            > · via {agent_label(order.agent_wallet, @agent_names)}</span><span :if={
+              present?(order.preferred_model)
+            }> · {order.preferred_model}</span><span :if={
+              order.quote_amount && !Order.skills_promo?(order)
+            }> · {format_quote(order.quote_amount)}</span><span :if={order.refunded_at}> · Refunded {format_cents(
+              order.refund_cents
+            )}</span><span :if={live_stage_text(order)}> · {live_stage_text(order)}</span>
           </span>
         </.link>
         <.order_state state={customer_state(order)} />
@@ -890,8 +893,10 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       assign(assigns,
         pilot?: Order.pilot?(order),
         card_promo?: card_promo?,
+        stripe_rail?: Order.stripe_rail?(order),
         card_checkout: Order.stripe_checkout_url(order),
-        invoice: if(card_promo?, do: nil, else: PilotInvoice.details(order)),
+        invoice:
+          if(card_promo? or Order.stripe_rail?(order), do: nil, else: PilotInvoice.details(order)),
         refund: PilotInvoice.refund(order),
         runbook: runbook,
         cancellable?: cancellable?,
@@ -907,14 +912,16 @@ defmodule RegentsWeb.Techtree.OrdersLive do
     ~H"""
     <header class="project-head">
       <.link patch={~p"/techtree/account/orders"} class="project-head__back">Orders</.link>
-      <h2 id="order-title">{@order.title}</h2>
+      <h2 id="order-title" dir="auto">{@order.title}</h2>
       <p class="project-head__meta">
-        {Services.fetch!(@order.lane).name} · Requested <.day at={@order.requested_at} />
-        <span :if={@order.project_name}> · <code>{@order.project_name}</code></span>
-        <span :if={@order.agent_wallet} id="order-paired-agent-attribution">
-          · Submitted by paired agent
-          <strong title={@order.agent_wallet}>{agent_label(@order.agent_wallet, @agent_names)}</strong>
-        </span>
+        {Services.fetch!(@order.lane).name} · Requested
+        <.day at={@order.requested_at} /><span :if={present?(@order.project_name)}> · <code>{@order.project_name}</code></span><span
+          :if={present?(@order.agent_wallet)}
+          id="order-paired-agent-attribution"
+        > · Submitted by paired agent <strong title={@order.agent_wallet}>{agent_label(
+          @order.agent_wallet,
+          @agent_names
+        )}</strong></span>
       </p>
     </header>
 
@@ -928,23 +935,24 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         <.order_state state={customer_state(@order)} />
       </div>
       <p>{order_state_line(@order, @card_promo?)}</p>
+      <Primitives.notice :if={@order.disputed_at} id="order-dispute-notice" tone="warning">
+        A Stripe payment dispute is recorded on this order. Automated release is paused until the dispute is resolved.
+      </Primitives.notice>
       <p :if={@pilot? and !@card_promo?}>{Order.pilot_terms(@order)}</p>
+      <% refund_notice = if !@card_promo?, do: pilot_refund_notice(@order, @refund, @stripe_rail?) %>
       <p :if={@pilot? and !@card_promo? and is_integer(@order.amount_due_cents)}>
-        Final pilot cost: {format_cents(@order.amount_due_cents)}.
-        <span :if={@refund || @order.refunded_at}>Refund {if @order.refunded_at,
-          do: "confirmed",
-          else: "due"}: {format_cents(@order.refund_cents)} to the original paying wallet.</span>
+        Final pilot cost: <span dir="ltr">{format_cents(@order.amount_due_cents)}</span>.
+        <span :if={refund_notice}>{refund_notice}</span>
       </p>
-      <p :if={@order.refunded_at && is_nil(@order.amount_due_cents)}>
-        Refund confirmed: {format_cents(@order.refund_cents)} to the original paying wallet.
+      <p :if={refund_notice && !(@pilot? and is_integer(@order.amount_due_cents))}>
+        {refund_notice}
       </p>
       <p :if={@card_promo? and @order.state == :delivered and is_integer(@order.amount_due_cents)}>
-        Final price {format_cents(@order.amount_due_cents)}.
+        Final price <span dir="ltr">{format_cents(@order.amount_due_cents)}</span>.
       </p>
       <p :if={@card_promo? and is_integer(@order.refund_cents) and @order.refund_cents > 0}>
-        Refund {if @order.refunded_at, do: "confirmed", else: "due"} {format_cents(
-          @order.refund_cents
-        )} to your card.
+        Refund {if @order.refunded_at, do: "confirmed", else: "due"}
+        <span dir="ltr">{format_cents(@order.refund_cents)}</span> to your card.
       </p>
       <div :if={@order.delivered_project_id || @cancellable?} class="project-download__action">
         <.link
@@ -986,9 +994,11 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         <h3>Live job activity</h3>
         <ul class="project-plain-list">
           <li :for={ev <- live_events(@order)}>
-            <strong>{ev["stage"]}</strong> · {ev["message"]}
+            <strong>{SkillInsights.human_stage(ev["stage"])}</strong><span :if={
+              present?(ev["message"])
+            }> · {ev["message"]}</span>
             <% formatted_at = Format.format_iso_at(ev["at"]) %>
-            <span :if={formatted_at} class="project-note">({formatted_at})</span>
+            <span :if={formatted_at} class="project-note"> ({formatted_at})</span>
           </li>
         </ul>
       </div>
@@ -1065,7 +1075,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
     </section>
 
     <section
-      :if={@card_promo? and @order.invoice_sent_at}
+      :if={(@card_promo? and @order.invoice_sent_at) or (@stripe_rail? and @card_checkout)}
       id="skills-card-invoice"
       class="account-panel"
       aria-labelledby="skills-card-invoice-title"
@@ -1114,7 +1124,10 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         <p :if={@order.payment_authorized_at}>Authorization received. Awaiting verified payment.</p>
       </div>
       <form
-        :if={is_nil(@order.paid_at) and not Regents.read_only?()}
+        :if={
+          @order.state in [:awaiting_payment, :cancelled] and is_nil(@order.paid_at) and
+            not @stripe_rail? and not Regents.read_only?()
+        }
         phx-submit="confirm_pilot_payment"
         id="pilot-invoice-confirm"
       >
@@ -1161,21 +1174,18 @@ defmodule RegentsWeb.Techtree.OrdersLive do
           <dt>Factory job</dt>
           <dd><code>{@order.external_job_id}</code></dd>
         </div>
-        <div :if={@order.preferred_model}>
+        <div :if={present?(@order.preferred_model)}>
           <dt>Preferred production model</dt>
           <dd>
-            <code>{@order.preferred_model}</code>
-            <span
-              :if={@order.runbook && is_binary(@order.runbook.target_effort)}
+            <code>{@order.preferred_model}</code><span
+              :if={@order.runbook && present?(@order.runbook.target_effort)}
               class="project-note"
-            >
-              · {@order.runbook.target_effort} effort
-            </span>
+            > · {@order.runbook.target_effort} effort</span>
           </dd>
         </div>
-        <div :if={@order.runbook && is_binary(@order.runbook.env_mode)}>
+        <div :if={@order.runbook && present?(@order.runbook.env_mode)}>
           <dt>Environment mode</dt>
-          <dd><code>{@order.runbook.env_mode}</code></dd>
+          <dd>{SkillInsights.human_env_mode(@order.runbook.env_mode)}</dd>
         </div>
         <div :if={@order.runbook && is_binary(@order.runbook.repo_url)}>
           <dt>Repository URL (Repo2RLEnv)</dt>
@@ -1450,6 +1460,39 @@ defmodule RegentsWeb.Techtree.OrdersLive do
     """
   end
 
+  defp pilot_refund_notice(%Order{refunded_at: %DateTime{}} = order, _refund, _stripe_rail?) do
+    "Refund confirmed: #{format_cents(order.refund_cents)} #{refund_destination(order)}."
+  end
+
+  defp pilot_refund_notice(%Order{refund_state: state} = order, _refund, true)
+       when state in [:refund_due, :refund_submitted, :refund_failed] do
+    label =
+      case state do
+        :refund_failed -> "Stripe refund requires retry"
+        :refund_submitted -> "Stripe refund in progress"
+        :refund_due -> "Stripe refund queued"
+      end
+
+    "#{label}: #{format_cents(order.refund_cents)} to your card via Stripe."
+  end
+
+  defp pilot_refund_notice(%Order{} = order, refund, stripe_rail?) do
+    if refund || (stripe_rail? && is_integer(order.refund_cents) && order.refund_cents > 0) do
+      "Refund due: #{format_cents(order.refund_cents)} #{refund_destination(order)}."
+    else
+      nil
+    end
+  end
+
+  defp present?(value) when is_binary(value), do: String.trim(value) != ""
+  defp present?(_), do: false
+
+  defp refund_destination(order) do
+    if Order.stripe_rail?(order),
+      do: "to your card via Stripe",
+      else: "to the original paying wallet"
+  end
+
   defp milestones(order) do
     [
       {"Requested", order.requested_at},
@@ -1460,7 +1503,10 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       {"Materials approved", order.materials_approved_at},
       {"Run started", order.started_at},
       {"Claimed", order.claimed_at},
+      {"Staged for review", order.staged_at},
       {"Delivered", order.delivered_at},
+      {"Refunded", order.refunded_at},
+      {"Disputed", order.disputed_at},
       {"Cancelled", order.cancelled_at},
       {"Refused", order.refused_at},
       {"Expired", order.expired_at}
@@ -1607,9 +1653,12 @@ defmodule RegentsWeb.Techtree.OrdersLive do
 
   defp size(bytes), do: Format.bytes(bytes)
 
-  defp live_stage_text(%{live_progress: %{"stage" => stage}})
-       when is_binary(stage) and stage != "",
-       do: "Stage: #{stage}"
+  defp live_stage_text(%{live_progress: %{"stage" => stage}}) when is_binary(stage) do
+    case String.trim(stage) do
+      "" -> nil
+      trimmed -> "Stage: #{SkillInsights.human_stage(trimmed)}"
+    end
+  end
 
   defp live_stage_text(_), do: nil
 
@@ -1629,6 +1678,4 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       _ -> short
     end
   end
-
-  defp agent_label(_, _), do: ""
 end

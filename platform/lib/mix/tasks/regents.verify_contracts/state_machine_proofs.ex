@@ -25,9 +25,11 @@ defmodule Mix.Tasks.Regents.VerifyContracts.StateMachineProofs do
   alias Regents.A2A
   alias Regents.A2A.Task, as: A2ATask
   alias Regents.Account.Accounts.SessionAuthority
+  alias Regents.Account.Actors.Admin
   alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Patchbay.Forum.Report
   alias Regents.Techtree.Factory.Order
+  alias Regents.Techtree.Factory.Order.SelfServeAutoRelease
 
   @doc "Runs all four exhaustive state-machine proofs and live conformance checks."
   @spec run() :: [String.t()]
@@ -1160,6 +1162,7 @@ defmodule Mix.Tasks.Regents.VerifyContracts.StateMachineProofs do
 
   defp check_order_conformance do
     sys = %SystemActor{}
+    admin = %Admin{privy_user_id: "did:privy:contract-proof"}
     now = DateTime.utc_now()
     future = DateTime.add(now, 3600, :second)
     past = DateTime.add(now, -60, :second)
@@ -1182,6 +1185,23 @@ defmodule Mix.Tasks.Regents.VerifyContracts.StateMachineProofs do
       refund_cents: 5000
     }
 
+    self_serve_running = %Order{
+      id: Ash.UUID.generate(),
+      offer: "skills-pilot-x402-v1",
+      state: :running,
+      paid_at: now,
+      accepted_max_cents: 100
+    }
+
+    disputed_review = %Order{
+      id: Ash.UUID.generate(),
+      offer: "skills-pilot-x402-v1",
+      state: :review,
+      paid_at: now,
+      disputed_at: now,
+      staged_sha256: String.duplicate("a", 64)
+    }
+
     tx_hash = "0x" <> String.duplicate("a", 64)
 
     []
@@ -1202,6 +1222,23 @@ defmodule Mix.Tasks.Regents.VerifyContracts.StateMachineProofs do
         actor: sys
       ).valid?,
       "Order.record_pilot_refund must reject active :running orders"
+    )
+    |> add_if(
+      Ash.Changeset.for_update(
+        self_serve_running,
+        :issue_manual_refund,
+        %{
+          refund_reference: tx_hash,
+          amount_cents: 100,
+          cancel_job: false
+        },
+        actor: admin
+      ).valid?,
+      "Order.issue_manual_refund must reject open :running orders when cancel_job is false"
+    )
+    |> add_if(
+      SelfServeAutoRelease.match?(sys, %{changeset: %{data: disputed_review}}, []),
+      "Order.SelfServeAutoRelease must reject disputed orders"
     )
     |> add_if(
       Ash.Changeset.for_update(

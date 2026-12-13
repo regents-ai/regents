@@ -1,0 +1,431 @@
+defmodule Regents.Techtree.Billing.RailCoordinator do
+  @moduledoc """
+  Unified 3-rail payment coordinator & response serializer shared by Techtree
+  Skill Uplift (`:skills`) and Environment Uplift (`:environments`) across
+  `x402` (Base & Arc), `MPP` (Tempo & Arc), and `Stripe Checkout`.
+
+  Responsibilities:
+  - Durable cross-machine settlement reservation & status updates in
+    `techtree_app.payment_settlements` (backing volatile ETS replay caches).
+  - Stripe Checkout Session creation & idempotent lost-201 recovery for both
+    `:skills` and `:environments`.
+  - Canonical `payment`, `entitlement`, and `urls` serialization shared across
+    all 3 rails and both lanes.
+  """
+
+  alias Regents.Account.Actors.System, as: SystemActor
+  alias Regents.Techtree.Billing
+  alias Regents.Techtree.Billing.{SelfServe, Stripe, StripeConfig}
+  alias Regents.Techtree.Factory
+  alias Regents.Techtree.Factory.{Order, PaymentRails}
+
+  @sys %SystemActor{}
+  @checkout_ttl_seconds 1_800
+
+  @doc """
+  Reserves a durable settlement row in `techtree_app.payment_settlements` before
+  calling an external rail (x402 facilitator, EVM RPC broadcast, or Stripe).
+  Returns `{:ok, settlement}` or `:already_claimed`.
+  """
+  @spec reserve_settlement(Order.t(), map()) :: {:ok, map()} | :already_claimed | {:error, term()}
+  def reserve_settlement(%Order{} = order, attrs) when is_map(attrs) do
+    rail = Map.fetch!(attrs, :rail)
+    external_id = Map.fetch!(attrs, :external_id)
+
+    payload = %{
+      order_id: order.id,
+      offer: order.offer || SelfServe.offer_for_lane(order.lane),
+      lane: Atom.to_string(order.lane),
+      rail: rail,
+      external_id: external_id,
+      credential_digest: Map.get(attrs, :credential_digest),
+      payer_ref: Map.get(attrs, :payer_ref) || order.payer_wallet,
+      amount_cents: Map.get(attrs, :amount_cents) || order.accepted_max_cents || 100,
+      currency: Map.get(attrs, :currency, default_currency(rail)),
+      status: Map.get(attrs, :status, "reserved"),
+      raw_receipt: Map.get(attrs, :raw_receipt, %{}),
+      fetched_at: DateTime.utc_now(),
+      settled_at: Map.get(attrs, :settled_at)
+    }
+
+    case Billing.reserve_settlement(payload, actor: @sys) do
+      {:ok, settlement} ->
+        {:ok, settlement}
+
+      {:error, error} ->
+        if unique_violation?(error) do
+          :already_claimed
+        else
+          {:error, error}
+        end
+    end
+  end
+
+  @doc "Checks whether `credential_digest` is already actively reserved or settled in Postgres."
+  @spec active_digest?(String.t(), String.t()) :: boolean()
+  def active_digest?(rail, digest) when is_binary(rail) and is_binary(digest) and digest != "" do
+    case Billing.get_active_settlement_by_digest(rail, digest, actor: @sys) do
+      {:ok, %{} = _found} -> true
+      _ -> false
+    end
+  end
+
+  def active_digest?(_, _), do: false
+
+  @doc """
+  Creates an `:awaiting_payment` order and opens a Stripe Checkout Session
+  (`mode: "payment"`) bound to that exact order & `material_sha256`.
+
+  Supports idempotent lost-201 recovery: if the caller retries with the same
+  `request_id` and matching `material_sha256` & `offer`, resumes the existing
+  order and returns its active Checkout URL (or paid status) without creating
+  a duplicate Stripe session.
+  """
+  @spec start_stripe_checkout(
+          SelfServe.lane(),
+          StripeConfig.t(),
+          map(),
+          map(),
+          String.t(),
+          String.t()
+        ) ::
+          {:ok, Order.t(), String.t() | nil, boolean()}
+          | {:error, atom(), String.t(), String.t()}
+  def start_stripe_checkout(
+        lane,
+        %StripeConfig{} = cfg,
+        material,
+        buyer_attrs,
+        success_url,
+        cancel_url
+      )
+      when lane in [:skills, :environments] do
+    offer = SelfServe.offer_for_lane(lane)
+    price_cents = SelfServe.price_cents(lane)
+    diag_cents = SelfServe.diagnostic_fee_cents(lane)
+    cogs_cap = SelfServe.cogs_cap_cents(lane)
+    now = DateTime.utc_now()
+    expires_dt = DateTime.add(now, @checkout_ttl_seconds, :second)
+
+    with {:ok, valid_success} <- validate_return(success_url, cfg),
+         {:ok, valid_cancel} <- validate_return(cancel_url, cfg),
+         {:ok, slot_status} <- check_lane_slots(lane),
+         true <- slot_status.open || {:promo_sold_out, slot_status} do
+      reserve_attrs =
+        buyer_attrs
+        |> Map.merge(%{
+          lane: lane,
+          offer: offer,
+          price_cents: price_cents,
+          diagnostic_fee_cents: diag_cents,
+          cogs_cap_cents: cogs_cap,
+          material_archive: material.bytes,
+          material_sha256: material.sha256,
+          material_size: material.size,
+          stripe_expires_at: expires_dt,
+          env_mode: material[:env_mode],
+          repo_url: material[:repo_url] || buyer_attrs[:repo_url],
+          case_format: material[:case_format]
+        })
+
+      case Factory.prepare_stripe_order(reserve_attrs) do
+        {:ok, %Order{} = order} ->
+          open_and_bind_checkout(order, lane, cfg, valid_success, valid_cancel, expires_dt)
+
+        {:existing, %Order{} = existing} ->
+          resume_existing_stripe_order(
+            existing,
+            lane,
+            cfg,
+            valid_success,
+            valid_cancel,
+            expires_dt
+          )
+
+        {:error, :request_conflict} ->
+          {:error, :request_conflict,
+           "This request_id is already bound to a different order or archive.",
+           "Use a fresh UUID request_id for a new upload, or retry with the exact same archive."}
+
+        {:error, reason} ->
+          {:error, :order_reservation_failed,
+           Factory.format_error(reason, "Could not reserve order before Stripe Checkout."),
+           "Retry in a moment."}
+      end
+    else
+      {:promo_sold_out, promo} ->
+        {:error, :promo_sold_out,
+         "All #{promo.max_slots} self-serve #{lane} uplift slots are currently filled.",
+         "No card was charged. Check discovery later or contact build@regents.sh."}
+
+      {:error, :invalid_return_url, msg} ->
+        {:error, :invalid_return_url, msg,
+         "Use an https return URL on an allowlisted Techtree origin."}
+
+      {:error, reason} ->
+        {:error, :unavailable, Factory.format_error(reason, "Unable to check slot availability."),
+         "Retry in a moment."}
+    end
+  end
+
+  defp open_and_bind_checkout(order, lane, cfg, success_url, cancel_url, expires_dt) do
+    price_id =
+      case lane do
+        :skills -> cfg.skills_price_id
+        :environments -> cfg.environments_price_id
+      end
+
+    session_params = %{
+      order_id: order.id,
+      offer: order.offer,
+      lane: lane,
+      amount_cents: order.accepted_max_cents,
+      material_sha256: order.material_sha256,
+      product_name: SelfServe.product_name(lane),
+      product_description: SelfServe.description(lane, order.accepted_max_cents),
+      success_url: append_order_id(success_url, order.id),
+      cancel_url: append_order_id(cancel_url, order.id),
+      expires_at: DateTime.to_unix(expires_dt),
+      customer_email: order.customer_contact_email,
+      price_id: price_id
+    }
+
+    with {:ok, %{"id" => session_id, "url" => checkout_url} = session} <-
+           Stripe.create_checkout_session(session_params),
+         true <- StripeConfig.session_mode_matches?(session_id, cfg.livemode),
+         true <- StripeConfig.valid_checkout_url?(checkout_url, session_id),
+         {:ok, bound} <-
+           Order.attach_stripe_checkout_session(
+             order,
+             %{
+               stripe_checkout_session_id: session_id,
+               stripe_payment_link: checkout_url,
+               payment_reference: "stripe:cs:" <> session_id,
+               stripe_expires_at: parse_unix_or(session["expires_at"], expires_dt)
+             },
+             actor: @sys
+           ) do
+      _ =
+        reserve_settlement(bound, %{
+          rail: "stripe_checkout",
+          external_id: "stripe:cs:" <> session_id,
+          credential_digest: session_id,
+          currency: "usd",
+          status: "reserved",
+          raw_receipt: %{"session_id" => session_id, "status" => session["status"]}
+        })
+
+      Factory.broadcast_order_update(bound)
+      {:ok, bound, checkout_url, false}
+    else
+      {:error, {_status, msg}} ->
+        _ = Factory.cancel_unsettled_x402_order(order)
+
+        {:error, :billing_provider_failed, "Stripe could not open a checkout session (#{msg}).",
+         "No card was charged. Retry in a moment."}
+
+      false ->
+        _ = Factory.cancel_unsettled_x402_order(order)
+
+        {:error, :invalid_checkout_response,
+         "Stripe returned a checkout URL or session mode that failed safety validation.",
+         "No card was charged. Contact support if this persists."}
+
+      {:error, reason} ->
+        {:error, :checkout_bind_failed,
+         Factory.format_error(reason, "Could not bind Stripe checkout session to order."),
+         "Retry with the same request_id."}
+    end
+  end
+
+  defp resume_existing_stripe_order(%Order{paid_at: %DateTime{}} = existing, _, _, _, _, _) do
+    {:ok, existing, nil, true}
+  end
+
+  defp resume_existing_stripe_order(
+         %Order{
+           state: :awaiting_payment,
+           stripe_checkout_session_id: sid,
+           stripe_payment_link: link
+         } = existing,
+         _lane,
+         cfg,
+         _success_url,
+         _cancel_url,
+         _expires_dt
+       )
+       when is_binary(sid) and is_binary(link) do
+    if StripeConfig.valid_checkout_url?(link, sid) and
+         StripeConfig.session_mode_matches?(sid, cfg.livemode) do
+      {:ok, existing, link, true}
+    else
+      {:error, :checkout_session_expired,
+       "The existing checkout session for this request_id is no longer active.",
+       "Submit a fresh request_id to start a new Stripe Checkout session."}
+    end
+  end
+
+  defp resume_existing_stripe_order(
+         %Order{state: :awaiting_payment} = existing,
+         lane,
+         cfg,
+         s,
+         c,
+         exp
+       ) do
+    open_and_bind_checkout(existing, lane, cfg, s, c, exp)
+  end
+
+  defp resume_existing_stripe_order(_existing, _lane, _cfg, _s, _c, _exp) do
+    {:error, :order_closed, "This request_id belongs to a closed order.",
+     "Use a new request_id to open a new order."}
+  end
+
+  @doc "Unified `payment` map serialized across all 3 rails and both lanes."
+  @spec serialize_payment(Order.t(), String.t() | nil) :: map()
+  def serialize_payment(%Order{} = order, checkout_url \\ nil) do
+    rail = resolve_rail_string(order)
+
+    amount_cents =
+      loaded_int(order.accepted_max_cents) || Order.quote_cents(loaded_int(order.quote_amount))
+
+    refund_cents = loaded_int(order.refund_cents) || 0
+
+    %{
+      rail: rail,
+      status: payment_status(order),
+      amount_usd: format_cents_usd(amount_cents),
+      currency: rail_currency_label(rail),
+      reference: loaded_binary(order.payment_reference),
+      tx_hash: loaded_binary(order.payment_transaction_hash),
+      stripe_checkout_session_id: loaded_binary(order.stripe_checkout_session_id),
+      stripe_payment_intent_id: loaded_binary(order.stripe_payment_intent_id),
+      checkout_url:
+        loaded_binary(checkout_url) || loaded_binary(Order.stripe_checkout_url(order)),
+      expires_at: loaded_datetime(order.stripe_expires_at),
+      paid_at: loaded_datetime(order.paid_at),
+      refund_usd: format_cents_usd(refund_cents),
+      refund_state: Atom.to_string(loaded_atom(order.refund_state) || :not_due),
+      refunded_at: loaded_datetime(order.refunded_at),
+      refund_reference:
+        loaded_binary(order.refund_transaction_hash) ||
+          loaded_binary(order.stripe_refund_reference),
+      disputed_at: loaded_datetime(order.disputed_at)
+    }
+  end
+
+  @doc "Unified `entitlement` map serialized across all 3 rails and both lanes."
+  @spec serialize_entitlement(Order.t()) :: map()
+  def serialize_entitlement(%Order{} = order) do
+    human_id = loaded_int(order.human_account_id)
+
+    %{
+      subject_type: if(is_integer(human_id), do: "paired_account", else: "permissionless_token"),
+      human_account_id: human_id,
+      agent_wallet: loaded_binary(order.agent_wallet),
+      payer_wallet: loaded_binary(order.payer_wallet),
+      can_track: true,
+      can_download_package: order.state == :delivered,
+      auto_release_eligible:
+        SelfServe.auto_release_enabled?(order.offer) and
+          is_nil(loaded_datetime(order.disputed_at)),
+      package_sha256:
+        if(order.state == :delivered, do: loaded_binary(order.staged_sha256), else: nil),
+      output_fileverse_url: loaded_binary(order.output_fileverse_url)
+    }
+  end
+
+  defp loaded_binary(val) when is_binary(val), do: val
+  defp loaded_binary(_), do: nil
+
+  defp loaded_int(val) when is_integer(val), do: val
+  defp loaded_int(_), do: nil
+
+  defp loaded_datetime(%DateTime{} = val), do: val
+  defp loaded_datetime(_), do: nil
+
+  defp loaded_atom(val) when is_atom(val) and not is_nil(val), do: val
+  defp loaded_atom(_), do: nil
+
+  defp format_cents_usd(cents) when is_integer(cents) and cents >= 0 do
+    whole = div(cents, 100)
+    frac = cents |> rem(100) |> Integer.to_string() |> String.pad_leading(2, "0")
+    "#{whole}.#{frac}"
+  end
+
+  defp format_cents_usd(_), do: nil
+
+  @doc "Determines the canonical rail string for any order."
+  @spec resolve_rail_string(Order.t()) :: String.t()
+  def resolve_rail_string(%Order{payment_rail: rail}) when is_binary(rail) and rail != "",
+    do: rail
+
+  def resolve_rail_string(%Order{offer: "skills-pilot-card-v1"}), do: "stripe_checkout"
+
+  def resolve_rail_string(%Order{payment_reference: ref}) when is_binary(ref) do
+    case PaymentRails.parse_rail_from_reference(ref) do
+      {:stripe, _} -> "stripe_checkout"
+      {:tempo, _} -> "tempo_mpp"
+      {:arc, %{rail: rail}} -> rail
+      :base -> if String.starts_with?(ref, "base:x402:"), do: "base_x402", else: "manual_usdc"
+    end
+  end
+
+  def resolve_rail_string(_), do: "manual_usdc"
+
+  defp payment_status(%Order{disputed_at: %DateTime{}}), do: "disputed"
+  defp payment_status(%Order{refunded_at: %DateTime{}}), do: "refunded"
+  defp payment_status(%Order{refund_state: :refunded}), do: "refunded"
+  defp payment_status(%Order{refund_state: :refund_due}), do: "refund_due"
+  defp payment_status(%Order{refund_state: :refund_submitted}), do: "refund_due"
+  defp payment_status(%Order{paid_at: %DateTime{}}), do: "paid"
+  defp payment_status(%Order{state: :expired}), do: "expired"
+  defp payment_status(%Order{state: :cancelled}), do: "cancelled"
+  defp payment_status(_), do: "awaiting_payment"
+
+  defp rail_currency_label("stripe_checkout"), do: "USD"
+  defp rail_currency_label("tempo_mpp"), do: "USDC.e"
+  defp rail_currency_label(_), do: "USDC"
+
+  defp default_currency("stripe_checkout"), do: "usd"
+  defp default_currency("tempo_mpp"), do: "usdc_e"
+  defp default_currency(_), do: "usdc"
+
+  defp check_lane_slots(:skills), do: Factory.x402_promo_slot_status()
+  defp check_lane_slots(:environments), do: Factory.self_serve_slot_status(:environments)
+
+  defp validate_return(url, cfg) when is_binary(url) do
+    probe =
+      url
+      |> String.replace("{ORDER_ID}", "00000000-0000-4000-8000-000000000000")
+      |> String.replace("{CHECKOUT_SESSION_ID}", "cs_test_placeholder")
+
+    case StripeConfig.validate_return_url(probe, cfg.return_origins) do
+      {:ok, _valid} -> {:ok, String.trim(url)}
+      {:error, msg} -> {:error, :invalid_return_url, msg}
+    end
+  end
+
+  defp validate_return(_url, _cfg) do
+    {:error, :invalid_return_url, "return_url must be a valid https URL under 2048 bytes"}
+  end
+
+  defp append_order_id(url, order_id) do
+    if String.contains?(url, "{ORDER_ID}") do
+      String.replace(url, "{ORDER_ID}", order_id)
+    else
+      url
+    end
+  end
+
+  defp parse_unix_or(ts, _fallback) when is_integer(ts) and ts > 0 do
+    DateTime.from_unix!(ts)
+  end
+
+  defp parse_unix_or(_, fallback), do: fallback
+
+  defp unique_violation?(error) do
+    msg = inspect(error)
+    String.contains?(msg, "unique") or String.contains?(msg, "already been taken")
+  end
+end

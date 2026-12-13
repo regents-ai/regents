@@ -232,6 +232,86 @@ if tempo_pull_only = System.get_env("TECHTREE_TEMPO_MPP_PULL_ONLY") do
   end
 end
 
+# Self-serve Environment Uplift pricing, slot caps, and internal COGS caps.
+if cents = parse_non_neg_int.("TECHTREE_ENVS_UPLIFT_PRICE_CENTS") do
+  if cents >= 1, do: config(:regents, :techtree_envs_uplift_price_cents, cents)
+end
+
+if fee = parse_non_neg_int.("TECHTREE_ENVS_UPLIFT_DIAGNOSTIC_FEE_CENTS") do
+  config(:regents, :techtree_envs_uplift_diagnostic_fee_cents, fee)
+end
+
+if max_slots = parse_non_neg_int.("TECHTREE_ENVS_UPLIFT_MAX_SLOTS") do
+  config(:regents, :techtree_envs_uplift_max_slots, max_slots)
+end
+
+if cogs_cap = parse_non_neg_int.("TECHTREE_ENVS_UPLIFT_COGS_CAP_CENTS") do
+  if cogs_cap >= 1, do: config(:regents, :techtree_envs_uplift_cogs_cap_cents, cogs_cap)
+end
+
+if campaign_ceiling = parse_non_neg_int.("TECHTREE_ENVS_UPLIFT_CAMPAIGN_COGS_CEILING_CENTS") do
+  if campaign_ceiling >= 1,
+    do: config(:regents, :techtree_envs_uplift_campaign_cogs_ceiling_cents, campaign_ceiling)
+end
+
+if auto_release_offers = System.get_env("TECHTREE_AUTO_RELEASE_OFFERS") do
+  offers =
+    auto_release_offers
+    |> String.split(",", trim: true)
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+
+  config(:regents, :techtree_auto_release_offers, offers)
+end
+
+# Techtree self-serve Stripe Checkout billing (modeled 1:1 on siwa-server).
+# Fail-closed when unconfigured; refuses mismatched test/live keys at runtime.
+techtree_stripe_secret =
+  case System.get_env("TECHTREE_STRIPE_SECRET_KEY") do
+    key when is_binary(key) and key != "" ->
+      String.trim(key)
+
+    _ ->
+      if config_env() != :prod do
+        case System.get_env("TECHTREE_STRIPE_TEST_KEY_FILE") do
+          path when is_binary(path) and path != "" ->
+            if File.exists?(path), do: path |> File.read!() |> String.trim(), else: nil
+
+          _ ->
+            nil
+        end
+      end
+  end
+
+techtree_stripe_webhook =
+  case System.get_env("TECHTREE_STRIPE_WEBHOOK_SECRET") do
+    s when is_binary(s) and s != "" -> String.trim(s)
+    _ -> nil
+  end
+
+techtree_stripe_opts =
+  [
+    secret_key: techtree_stripe_secret,
+    webhook_secret: techtree_stripe_webhook,
+    skills_price_id: System.get_env("TECHTREE_STRIPE_SKILLS_PRICE_ID"),
+    environments_price_id: System.get_env("TECHTREE_STRIPE_ENVIRONMENTS_PRICE_ID"),
+    accepted_price_ids:
+      (System.get_env("TECHTREE_STRIPE_ACCEPTED_PRICE_IDS") || "")
+      |> String.split(",", trim: true)
+      |> Enum.map(&String.trim/1)
+      |> Enum.reject(&(&1 == "")),
+    return_origins:
+      Regents.Techtree.Billing.StripeConfig.parse_return_origins!(
+        System.get_env("TECHTREE_STRIPE_RETURN_ORIGINS"),
+        allow_local?: config_env() != :prod
+      )
+  ]
+  |> Enum.reject(fn {_k, v} -> v in [nil, "", []] end)
+
+if techtree_stripe_opts != [] do
+  config :regents, :techtree_stripe, techtree_stripe_opts
+end
+
 # Fileverse.io (@fileverse/api) storage for Skill Uplift initial inputs and final outputs.
 if fv_url = System.get_env("FILEVERSE_API_URL") do
   trimmed = String.trim(fv_url)

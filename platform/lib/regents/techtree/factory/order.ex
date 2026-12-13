@@ -31,9 +31,13 @@ defmodule Regents.Techtree.Factory.Order do
   @managed "skills-pilot-v3"
   @skills_promo "skills-pilot-card-v1"
   @skills_x402 "skills-pilot-x402-v1"
-  @managed_offers ~w(skills-pilot-v3 skills-pilot-x402-v1 evals-pilot-v3 environments-pilot-v3 models-pilot-v3 forecasting-pilot-v3 model-climb-pilot-v1)
+  @environments_uplift "environments-uplift-v1"
+  @self_serve_offers [@skills_x402, @environments_uplift]
+  @managed_offers ~w(skills-pilot-v3 skills-pilot-x402-v1 environments-uplift-v1 evals-pilot-v3 environments-pilot-v3 models-pilot-v3 forecasting-pilot-v3 model-climb-pilot-v1)
   @base_pilots [@pilot | @managed_offers]
   @pilots [@skills_promo | @base_pilots]
+  @refund_states [:not_due, :refund_due, :refund_submitted, :refunded, :refund_failed]
+  @open_refundable_states [:awaiting_payment, :paid, :running, :awaiting_decision, :review]
   @lanes [:skills, :evals, :environments, :models, :forecasting, :model_climb]
   @legacy_states [
     :requested,
@@ -95,6 +99,9 @@ defmodule Regents.Techtree.Factory.Order do
     :trace_unavailable,
     :legacy_receipt_ref,
     :stripe_refund_reference,
+    :stripe_charge_id,
+    :stripe_synced_at,
+    :pending_settlement_ref,
     :failure_accounting,
     :call_notes,
     :call_at,
@@ -180,7 +187,13 @@ defmodule Regents.Techtree.Factory.Order do
     :output_fileverse_ddoc_id,
     :output_fileverse_url,
     :output_fileverse_sync_status,
-    :live_progress
+    :live_progress,
+    :payment_rail,
+    :stripe_checkout_session_id,
+    :stripe_payment_intent_id,
+    :stripe_expires_at,
+    :refund_state,
+    :disputed_at
   ]
 
   postgres do
@@ -200,6 +213,12 @@ defmodule Regents.Techtree.Factory.Order do
           "num_nulls(#{@quote_fields}) = 4 OR (num_nulls(#{@quote_fields}) = 0 AND quote_amount > 0)",
         message: "is set whole or not at all"
       )
+
+      check_constraint(:refund_state, "job_orders_refund_state_check",
+        check:
+          "refund_state IN ('not_due', 'refund_due', 'refund_submitted', 'refunded', 'refund_failed')",
+        message: "must be a valid refund state"
+      )
     end
 
     custom_indexes do
@@ -210,6 +229,38 @@ defmodule Regents.Techtree.Factory.Order do
         unique: true,
         where: "offer = 'skills-pilot-x402-v1' AND payment_transaction_hash IS NOT NULL",
         name: "job_orders_x402_skills_payment_tx_unique"
+      )
+
+      index([:payment_transaction_hash],
+        unique: true,
+        where:
+          "payment_transaction_hash IS NOT NULL AND offer IN ('skills-pilot-x402-v1', 'environments-uplift-v1')",
+        name: "job_orders_self_serve_payment_tx_uidx"
+      )
+
+      index([:stripe_checkout_session_id],
+        unique: true,
+        where: "stripe_checkout_session_id IS NOT NULL",
+        name: "job_orders_stripe_session_uidx"
+      )
+
+      index([:stripe_payment_intent_id],
+        unique: true,
+        where: "stripe_payment_intent_id IS NOT NULL",
+        name: "job_orders_stripe_pi_uidx"
+      )
+
+      index([:request_id],
+        unique: true,
+        where:
+          "human_account_id IS NULL AND request_id IS NOT NULL AND state NOT IN ('cancelled', 'expired')",
+        name: "job_orders_callless_request_id_uidx"
+      )
+
+      index([:state, :refund_state, :payment_rail],
+        where:
+          "payment_rail = 'stripe_checkout' AND (state = 'awaiting_payment' OR refund_state IN ('refund_due', 'refund_submitted'))",
+        name: "job_orders_stripe_sweep_idx"
       )
     end
   end
@@ -234,7 +285,11 @@ defmodule Regents.Techtree.Factory.Order do
       transition(:quote_skills_promo, from: :intake, to: :awaiting_payment)
       transition(:start_pilot, from: [:awaiting_payment, :paid], to: :paid)
       transition(:complete_x402_skills_order, from: :awaiting_payment, to: :paid)
+      transition(:complete_stripe_order, from: :awaiting_payment, to: :paid)
+      transition(:cancel_stripe_order_for_refund, from: @open_refundable_states, to: :cancelled)
       transition(:cancel_unsettled_x402_order, from: :awaiting_payment, to: :cancelled)
+      transition(:expire_self_serve_reservation, from: :awaiting_payment, to: :expired)
+      transition(:record_cancelled_stripe_payment, from: [:cancelled, :expired], to: :cancelled)
       transition(:end_prepaid_pilot, from: [:awaiting_payment, :paid], to: :cancelled)
       transition(:stage_pilot, from: [:running, :awaiting_decision], to: :review)
       transition(:release_pilot, from: :review, to: :delivered)
@@ -255,16 +310,7 @@ defmodule Regents.Techtree.Factory.Order do
           :failed,
           :cancelled
         ],
-        to: [
-          :awaiting_payment,
-          :paid,
-          :running,
-          :awaiting_decision,
-          :review,
-          :delivered,
-          :failed,
-          :cancelled
-        ]
+        to: [:delivered, :failed, :cancelled]
       )
     end
   end
@@ -375,6 +421,11 @@ defmodule Regents.Techtree.Factory.Order do
       argument :env_mode, :string, allow_nil?: true
       argument :repo_url, :string, allow_nil?: true
       argument :case_format, :string, allow_nil?: true
+      argument :lane, :atom, constraints: [one_of: [:skills, :environments]], default: :skills
+      argument :offer, :string, constraints: [max_length: 80], default: @skills_x402
+      argument :payment_rail, :string, constraints: [max_length: 40]
+      argument :cogs_cap_cents, :integer, constraints: [min: 1, max: 25_000]
+      validate one_of(:offer, @self_serve_offers)
 
       change fn changeset, _context ->
         now = DateTime.utc_now()
@@ -458,6 +509,11 @@ defmodule Regents.Techtree.Factory.Order do
       argument :env_mode, :string, allow_nil?: true
       argument :repo_url, :string, allow_nil?: true
       argument :case_format, :string, allow_nil?: true
+      argument :lane, :atom, constraints: [one_of: [:skills, :environments]], default: :skills
+      argument :offer, :string, constraints: [max_length: 80], default: @skills_x402
+      argument :payment_rail, :string, constraints: [max_length: 40]
+      argument :cogs_cap_cents, :integer, constraints: [min: 1, max: 25_000]
+      validate one_of(:offer, @self_serve_offers)
 
       change fn changeset, _context ->
         now = DateTime.utc_now()
@@ -488,6 +544,409 @@ defmodule Regents.Techtree.Factory.Order do
       change transition_state(:awaiting_payment)
     end
 
+    create :prepare_stripe_order do
+      accept [
+        :title,
+        :success,
+        :customer_company,
+        :customer_contact_name,
+        :customer_contact_email,
+        :adoption_workflow,
+        :adoption_setup,
+        :adoption_owner,
+        :adoption_target,
+        :adoption_failure_cost,
+        :adoption_blocker,
+        :preferred_model,
+        :collateral_urls,
+        :agent_wallet,
+        :request_id,
+        :human_account_id
+      ]
+
+      argument :lane, :atom, constraints: [one_of: [:skills, :environments]], default: :skills
+      argument :offer, :string, constraints: [max_length: 80], default: @skills_x402
+      argument :material_archive, :binary, allow_nil?: false, sensitive?: true
+      argument :material_sha256, :string, allow_nil?: false
+      argument :material_size, :integer, allow_nil?: false
+      argument :price_cents, :integer, allow_nil?: false, constraints: [min: 1]
+      argument :diagnostic_fee_cents, :integer, default: 0, constraints: [min: 0]
+      argument :cogs_cap_cents, :integer, constraints: [min: 1, max: 25_000]
+      argument :stripe_expires_at, :utc_datetime_usec, allow_nil?: false
+      argument :target_effort, :string, allow_nil?: true
+      argument :env_mode, :string, allow_nil?: true
+      argument :repo_url, :string, allow_nil?: true
+      argument :case_format, :string, allow_nil?: true
+
+      change fn changeset, _context ->
+        now = DateTime.utc_now()
+        now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+        lane = Ash.Changeset.get_argument(changeset, :lane) || :skills
+        offer = Ash.Changeset.get_argument(changeset, :offer) || @skills_x402
+        price_cents = Ash.Changeset.get_argument(changeset, :price_cents)
+
+        diag_cents =
+          min(Ash.Changeset.get_argument(changeset, :diagnostic_fee_cents) || 0, price_cents)
+
+        cogs_cap =
+          Ash.Changeset.get_argument(changeset, :cogs_cap_cents) ||
+            default_cogs_cap_for_lane(lane)
+
+        cogs_limit = max_cogs_limit_for_lane(lane)
+        expires_at = Ash.Changeset.get_argument(changeset, :stripe_expires_at)
+        price_str = SkillsX402Promo.format_cents_usdc(price_cents)
+
+        default_title =
+          if lane == :environments, do: "Environment Uplift", else: "Improve a Skill"
+
+        default_success =
+          if lane == :environments,
+            do: "A verified, runnable environment with oracle=1.0 and nop=0.0 checks.",
+            else: "A verified improvement on held-out Skill examples."
+
+        prefix = if lane == :environments, do: "stripe-env-", else: "stripe-skills-"
+        project_name = prefix <> (:crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower))
+        bytes = Ash.Changeset.get_argument(changeset, :material_archive)
+        sha = Ash.Changeset.get_argument(changeset, :material_sha256)
+        size = Ash.Changeset.get_argument(changeset, :material_size)
+
+        initial_progress = %{
+          "stage" => "awaiting_payment",
+          "message" => "Order reserved; awaiting Stripe Checkout ($#{price_str} USD).",
+          "updated_at" => now_iso,
+          "events" => [
+            %{
+              "stage" => "awaiting_payment",
+              "message" => "Stripe Checkout session reserved ($#{price_str} USD).",
+              "at" => now_iso
+            }
+          ]
+        }
+
+        changeset
+        |> Ash.Changeset.force_change_attribute(:offer, offer)
+        |> Ash.Changeset.force_change_attribute(:lane, lane)
+        |> Ash.Changeset.force_change_attribute(:payment_rail, "stripe_checkout")
+        |> Ash.Changeset.force_change_attribute(
+          :title,
+          trimmed_attribute_or_default(changeset, :title, default_title)
+        )
+        |> Ash.Changeset.force_change_attribute(
+          :success,
+          trimmed_attribute_or_default(changeset, :success, default_success)
+        )
+        |> Ash.Changeset.force_change_attribute(:project_name, project_name)
+        |> Ash.Changeset.force_change_attribute(:accepted_max_cents, price_cents)
+        |> Ash.Changeset.force_change_attribute(:diagnostic_fee_cents, diag_cents)
+        |> Ash.Changeset.force_change_attribute(:cogs_cap_cents, cogs_cap)
+        |> Ash.Changeset.force_change_attribute(:cogs_limit_cents, cogs_limit)
+        |> Ash.Changeset.force_change_attribute(:quote_amount, price_cents * 10_000)
+        |> Ash.Changeset.force_change_attribute(
+          :quote_scope,
+          Regents.Techtree.Billing.SelfServe.description(lane, price_cents)
+        )
+        |> Ash.Changeset.force_change_attribute(:quote_expires_at, expires_at)
+        |> Ash.Changeset.force_change_attribute(
+          :payment_reference,
+          "pending:stripe:" <> Ecto.UUID.generate()
+        )
+        |> Ash.Changeset.force_change_attribute(:stripe_expires_at, expires_at)
+        |> Ash.Changeset.force_change_attribute(:invoice_sent_at, now)
+        |> Ash.Changeset.force_change_attribute(:runbook, %Runbook{
+          mode: :auto,
+          auto_deliver: false,
+          max_gpu_cents: cogs_cap,
+          default_gpu: :auto,
+          default_learning_rate: 0.0002,
+          default_training_mode: :sft,
+          target_effort: Ash.Changeset.get_argument(changeset, :target_effort),
+          env_mode: Ash.Changeset.get_argument(changeset, :env_mode),
+          repo_url: Ash.Changeset.get_argument(changeset, :repo_url),
+          case_format: Ash.Changeset.get_argument(changeset, :case_format)
+        })
+        |> Ash.Changeset.force_change_attribute(:material_archive, bytes)
+        |> Ash.Changeset.force_change_attribute(:material_sha256, sha)
+        |> Ash.Changeset.force_change_attribute(:material_size, size)
+        |> Ash.Changeset.force_change_attribute(:live_progress, initial_progress)
+        |> Ash.Changeset.force_change_attribute(
+          :commercial_terms,
+          Regents.Techtree.Billing.SelfServe.terms(lane, price_cents, diag_cents)
+        )
+      end
+
+      change transition_state(:awaiting_payment)
+    end
+
+    update :attach_stripe_checkout_session do
+      accept [
+        :stripe_checkout_session_id,
+        :stripe_payment_link,
+        :payment_reference,
+        :stripe_expires_at
+      ]
+
+      require_attributes [:stripe_checkout_session_id, :stripe_payment_link, :payment_reference]
+      change filter(expr(state == :awaiting_payment and is_nil(paid_at)))
+    end
+
+    update :complete_stripe_order do
+      accept [
+        :payment_reference,
+        :stripe_checkout_session_id,
+        :stripe_payment_intent_id,
+        :stripe_charge_id,
+        :stripe_synced_at
+      ]
+
+      require_attributes [:payment_reference, :stripe_checkout_session_id]
+      require_atomic? false
+      validate one_of(:offer, @self_serve_offers)
+      validate attribute_equals(:state, :awaiting_payment)
+      validate absent(:paid_at)
+
+      change filter(
+               expr(
+                 offer in ^@self_serve_offers and state == :awaiting_payment and is_nil(paid_at)
+               )
+             )
+
+      change fn changeset, _context ->
+        now = DateTime.utc_now()
+        now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+        order = changeset.data
+        price_str = SkillsX402Promo.format_cents_usdc(order.accepted_max_cents || 100)
+
+        existing_events =
+          case order.live_progress do
+            %{"events" => events} when is_list(events) -> events
+            _ -> []
+          end
+
+        paid_event = %{
+          "stage" => "paid",
+          "message" => "Stripe payment settled ($#{price_str} USD).",
+          "at" => now_iso
+        }
+
+        updated_progress =
+          (order.live_progress || %{})
+          |> Map.put("stage", "paid")
+          |> Map.put(
+            "message",
+            "Stripe payment settled ($#{price_str} USD). Queued for Uplift Factory pickup."
+          )
+          |> Map.put("updated_at", now_iso)
+          |> Map.put("events", Enum.take(existing_events ++ [paid_event], -25))
+
+        changeset
+        |> Ash.Changeset.force_change_attribute(:payment_rail, "stripe_checkout")
+        |> Ash.Changeset.force_change_attribute(:paid_at, now)
+        |> Ash.Changeset.force_change_attribute(:started_at, now)
+        |> Ash.Changeset.force_change_attribute(:payment_approved_at, now)
+        |> Ash.Changeset.force_change_attribute(:materials_approved_at, now)
+        |> Ash.Changeset.force_change_attribute(:refund_state, :not_due)
+        |> Ash.Changeset.force_change_attribute(:live_progress, updated_progress)
+      end
+
+      change transition_state(:paid), always_atomic?: true
+    end
+
+    update :record_cancelled_stripe_payment do
+      accept [
+        :payment_reference,
+        :stripe_checkout_session_id,
+        :stripe_payment_intent_id,
+        :stripe_charge_id,
+        :stripe_synced_at
+      ]
+
+      argument :refund_cents, :integer, allow_nil?: false, constraints: [min: 1]
+      require_atomic? false
+      validate one_of(:state, [:cancelled, :expired])
+      validate absent(:paid_at)
+      change filter(expr(state in [:cancelled, :expired] and is_nil(paid_at)))
+
+      change fn changeset, _context ->
+        now = DateTime.utc_now()
+        now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+        order = changeset.data
+        refund_cents = Ash.Changeset.get_argument(changeset, :refund_cents)
+        refund_str = SkillsX402Promo.format_cents_usdc(refund_cents)
+
+        existing_events =
+          case order.live_progress do
+            %{"events" => events} when is_list(events) -> events
+            _ -> []
+          end
+
+        event = %{
+          "stage" => "refund_due",
+          "message" =>
+            "Late Stripe payment ($#{refund_str} USD) received after close; automatic refund queued.",
+          "at" => now_iso
+        }
+
+        updated_progress =
+          (order.live_progress || %{})
+          |> Map.put("stage", "refund_due")
+          |> Map.put("message", "Late Stripe payment received after order closed; refund queued.")
+          |> Map.put("updated_at", now_iso)
+          |> Map.put("events", Enum.take(existing_events ++ [event], -25))
+
+        changeset
+        |> Ash.Changeset.force_change_attribute(:payment_rail, "stripe_checkout")
+        |> Ash.Changeset.force_change_attribute(:paid_at, now)
+        |> Ash.Changeset.force_change_attribute(:cancelled_at, order.cancelled_at || now)
+        |> Ash.Changeset.force_change_attribute(:refund_cents, refund_cents)
+        |> Ash.Changeset.force_change_attribute(:amount_due_cents, 0)
+        |> Ash.Changeset.force_change_attribute(:refund_state, :refund_due)
+        |> Ash.Changeset.force_change_attribute(:live_progress, updated_progress)
+      end
+
+      change transition_state(:cancelled), always_atomic?: true
+    end
+
+    update :sync_stripe_metadata do
+      accept [:stripe_synced_at, :stripe_charge_id]
+    end
+
+    update :mark_stripe_refund_submitted do
+      accept [:stripe_refund_reference]
+      validate one_of(:state, @refundable_states)
+      validate present(:paid_at)
+      validate absent(:refunded_at)
+
+      change filter(
+               expr(state in ^@refundable_states and not is_nil(paid_at) and is_nil(refunded_at))
+             )
+
+      change set_attribute(:refund_state, :refund_submitted)
+    end
+
+    update :mark_stripe_refunded do
+      accept [:stripe_refund_reference, :refund_cents, :stripe_synced_at]
+      validate one_of(:state, @refundable_states)
+      validate present(:paid_at)
+      change filter(expr(state in ^@refundable_states and not is_nil(paid_at)))
+      change set_attribute(:refund_state, :refunded)
+
+      change atomic_update(
+               :refunded_at,
+               expr(if(is_nil(refunded_at), do: now(), else: refunded_at))
+             )
+    end
+
+    update :mark_stripe_refund_failed do
+      accept [:stripe_refund_reference, :stripe_synced_at]
+      validate one_of(:state, @refundable_states)
+      validate present(:paid_at)
+      validate absent(:refunded_at)
+      change set_attribute(:refund_state, :refund_failed)
+    end
+
+    update :cancel_stripe_order_for_refund do
+      accept []
+      validate one_of(:state, @open_refundable_states)
+      validate present(:paid_at)
+      validate absent(:refunded_at)
+      validate attribute_equals(:payment_rail, "stripe_checkout")
+
+      change filter(
+               expr(
+                 state in ^@open_refundable_states and not is_nil(paid_at) and
+                   is_nil(refunded_at) and payment_rail == "stripe_checkout"
+               )
+             )
+
+      change transition_state(:cancelled)
+      change atomic_update(:cancelled_at, expr(now()))
+      change atomic_update(:amount_due_cents, expr(0))
+
+      change atomic_update(
+               :refund_cents,
+               expr(
+                 if(is_nil(refund_cents) or refund_cents <= 0,
+                   do: accepted_max_cents,
+                   else: refund_cents
+                 )
+               )
+             )
+
+      change set_attribute(:refund_state, :refund_due)
+    end
+
+    update :record_dispute_state do
+      accept [:disputed_at, :stripe_synced_at]
+      argument :dispute_note, :string
+      require_atomic? false
+
+      change fn changeset, _context ->
+        now_iso = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+        order = changeset.data
+        note = Ash.Changeset.get_argument(changeset, :dispute_note) || "Stripe dispute recorded."
+
+        existing_events =
+          case order.live_progress do
+            %{"events" => events} when is_list(events) -> events
+            _ -> []
+          end
+
+        event = %{"stage" => "disputed", "message" => note, "at" => now_iso}
+
+        updated_progress =
+          (order.live_progress || %{})
+          |> Map.put("stage", "disputed")
+          |> Map.put("message", note)
+          |> Map.put("updated_at", now_iso)
+          |> Map.put("events", Enum.take(existing_events ++ [event], -25))
+
+        Ash.Changeset.force_change_attribute(changeset, :live_progress, updated_progress)
+      end
+    end
+
+    update :expire_self_serve_reservation do
+      accept [:stripe_synced_at]
+      argument :reason, :string, default: "Unpaid order reservation expired."
+      require_atomic? false
+      validate one_of(:offer, @self_serve_offers)
+      validate attribute_equals(:state, :awaiting_payment)
+      validate absent(:paid_at)
+
+      change filter(
+               expr(
+                 offer in ^@self_serve_offers and state == :awaiting_payment and is_nil(paid_at)
+               )
+             )
+
+      change fn changeset, _context ->
+        now = DateTime.utc_now()
+        now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+        order = changeset.data
+        reason = Ash.Changeset.get_argument(changeset, :reason)
+
+        existing_events =
+          case order.live_progress do
+            %{"events" => events} when is_list(events) -> events
+            _ -> []
+          end
+
+        event = %{"stage" => "expired", "message" => reason, "at" => now_iso}
+
+        updated_progress =
+          (order.live_progress || %{})
+          |> Map.put("stage", "expired")
+          |> Map.put("message", reason)
+          |> Map.put("updated_at", now_iso)
+          |> Map.put("events", Enum.take(existing_events ++ [event], -25))
+
+        changeset
+        |> Ash.Changeset.force_change_attribute(:expired_at, now)
+        |> Ash.Changeset.force_change_attribute(:live_progress, updated_progress)
+      end
+
+      change transition_state(:expired), always_atomic?: true
+    end
+
     update :complete_x402_skills_order do
       accept []
       require_atomic? false
@@ -495,13 +954,20 @@ defmodule Regents.Techtree.Factory.Order do
       argument :payment_transaction_hash, :string, allow_nil?: false
       argument :payment_log_index, :integer, default: 0, constraints: [min: 0]
       argument :payment_reference, :string, constraints: [max_length: 120]
+      argument :payment_rail, :string, constraints: [max_length: 40]
       argument :payer_wallet, :string
       argument :agent_wallet, :string
       argument :human_account_id, :integer
 
-      validate attribute_equals(:offer, @skills_x402)
+      validate one_of(:offer, @self_serve_offers)
       validate attribute_equals(:state, :awaiting_payment)
       validate absent(:paid_at)
+
+      change filter(
+               expr(
+                 offer in ^@self_serve_offers and state == :awaiting_payment and is_nil(paid_at)
+               )
+             )
 
       change fn changeset, _context ->
         now = DateTime.utc_now()
@@ -580,6 +1046,17 @@ defmodule Regents.Techtree.Factory.Order do
             else: changeset
 
         changeset =
+          if is_binary(Ash.Changeset.get_argument(changeset, :payment_rail)) do
+            Ash.Changeset.force_change_attribute(
+              changeset,
+              :payment_rail,
+              Ash.Changeset.get_argument(changeset, :payment_rail)
+            )
+          else
+            changeset
+          end
+
+        changeset =
           if is_binary(payer_override),
             do: Ash.Changeset.force_change_attribute(changeset, :payer_wallet, payer_override),
             else: changeset
@@ -601,16 +1078,27 @@ defmodule Regents.Techtree.Factory.Order do
       require_atomic? false
 
       argument :payment_transaction_hash, :string, allow_nil?: false
+      argument :pending_settlement_ref, :string
 
-      validate attribute_equals(:offer, @skills_x402)
+      validate one_of(:offer, @self_serve_offers)
       validate attribute_equals(:state, :awaiting_payment)
       validate absent(:paid_at)
+
+      change filter(
+               expr(
+                 offer in ^@self_serve_offers and state == :awaiting_payment and is_nil(paid_at)
+               )
+             )
 
       change fn changeset, _context ->
         tx_hash =
           changeset |> Ash.Changeset.get_argument(:payment_transaction_hash) |> String.downcase()
 
-        Ash.Changeset.force_change_attribute(changeset, :payment_transaction_hash, tx_hash)
+        pending_ref = Ash.Changeset.get_argument(changeset, :pending_settlement_ref)
+
+        changeset
+        |> Ash.Changeset.force_change_attribute(:payment_transaction_hash, tx_hash)
+        |> maybe_force_change_attribute(:pending_settlement_ref, pending_ref)
       end
     end
 
@@ -618,39 +1106,59 @@ defmodule Regents.Techtree.Factory.Order do
       accept []
       require_atomic? false
 
-      validate attribute_equals(:offer, @skills_x402)
+      validate one_of(:offer, @self_serve_offers)
       validate attribute_equals(:state, :awaiting_payment)
       validate absent(:paid_at)
 
+      change filter(
+               expr(
+                 offer in ^@self_serve_offers and state == :awaiting_payment and is_nil(paid_at)
+               )
+             )
+
       change fn changeset, _context ->
-        now = DateTime.utc_now()
-        now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-        order = changeset.data
+        Ash.Changeset.before_action(changeset, fn changeset ->
+          case lock_for_update!(changeset.domain, changeset.data.id) do
+            %{state: :awaiting_payment, paid_at: nil} = order ->
+              now = DateTime.utc_now()
+              now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
-        existing_events =
-          case order.live_progress do
-            %{"events" => events} when is_list(events) -> events
-            _ -> []
+              existing_events =
+                case order.live_progress do
+                  %{"events" => events} when is_list(events) -> events
+                  _ -> []
+                end
+
+              cancelled_event = %{
+                "stage" => "cancelled",
+                "message" => "Payment settlement rejected before charge; order cancelled.",
+                "at" => now_iso
+              }
+
+              updated_progress =
+                (order.live_progress || %{})
+                |> Map.put("stage", "cancelled")
+                |> Map.put(
+                  "message",
+                  "Payment settlement rejected before charge; order cancelled."
+                )
+                |> Map.put("updated_at", now_iso)
+                |> Map.put("events", Enum.take(existing_events ++ [cancelled_event], -25))
+
+              changeset
+              |> Ash.Changeset.force_change_attribute(:request_id, nil)
+              |> Ash.Changeset.force_change_attribute(:request_digest, nil)
+              |> Ash.Changeset.force_change_attribute(:cancelled_at, now)
+              |> Ash.Changeset.force_change_attribute(:live_progress, updated_progress)
+
+            _other ->
+              Ash.Changeset.add_error(changeset,
+                field: :state,
+                message:
+                  "Order has already settled or closed and cannot be cancelled as unsettled."
+              )
           end
-
-        cancelled_event = %{
-          "stage" => "cancelled",
-          "message" => "Payment settlement rejected before charge; order cancelled.",
-          "at" => now_iso
-        }
-
-        updated_progress =
-          (order.live_progress || %{})
-          |> Map.put("stage", "cancelled")
-          |> Map.put("message", "Payment settlement rejected before charge; order cancelled.")
-          |> Map.put("updated_at", now_iso)
-          |> Map.put("events", Enum.take(existing_events ++ [cancelled_event], -25))
-
-        changeset
-        |> Ash.Changeset.force_change_attribute(:request_id, nil)
-        |> Ash.Changeset.force_change_attribute(:request_digest, nil)
-        |> Ash.Changeset.force_change_attribute(:cancelled_at, now)
-        |> Ash.Changeset.force_change_attribute(:live_progress, updated_progress)
+        end)
       end
 
       change transition_state(:cancelled), always_atomic?: true
@@ -969,6 +1477,7 @@ defmodule Regents.Techtree.Factory.Order do
       change atomic_update(:cancelled_at, expr(now()))
       change atomic_update(:refund_cents, expr(accepted_max_cents))
       change atomic_update(:amount_due_cents, expr(0))
+      change set_attribute(:refund_state, :refund_due)
     end
 
     update :stage_pilot do
@@ -1026,19 +1535,23 @@ defmodule Regents.Techtree.Factory.Order do
 
     read :x402_skills_order do
       get? true
-      filter expr(offer == ^@skills_x402)
-      prepare build(select: @public_fields)
+      filter expr(offer in ^@self_serve_offers)
+      prepare build(select: [:stripe_payment_link | @public_fields])
     end
 
     read :x402_delivered_package do
       get? true
-      filter expr(offer == ^@skills_x402 and state == :delivered)
+      filter expr(offer in ^@self_serve_offers and state == :delivered)
 
       prepare build(
                 select: [
                   :id,
                   :title,
+                  :lane,
+                  :offer,
+                  :payment_rail,
                   :payer_wallet,
+                  :stripe_checkout_session_id,
                   :staged_archive,
                   :staged_sha256,
                   :delivered_project_id,
@@ -1079,13 +1592,13 @@ defmodule Regents.Techtree.Factory.Order do
     read :x402_skills_order_by_tx do
       get? true
       argument :payment_log_index, :integer, default: 0
-      filter expr(offer == ^@skills_x402)
+      filter expr(offer in ^@self_serve_offers)
       prepare build(select: @public_fields)
     end
 
     read :x402_skills_order_by_payment_reference do
       get? true
-      filter expr(offer == ^@skills_x402)
+      filter expr(offer in ^@self_serve_offers)
       prepare build(select: @public_fields)
     end
 
@@ -1094,8 +1607,8 @@ defmodule Regents.Techtree.Factory.Order do
       argument :request_digest, :string, allow_nil?: false
 
       filter expr(
-               offer == ^@skills_x402 and request_digest == ^arg(:request_digest) and
-                 state != :cancelled
+               offer in ^@self_serve_offers and request_digest == ^arg(:request_digest) and
+                 state not in [:cancelled, :expired]
              )
 
       prepare build(
@@ -1106,12 +1619,63 @@ defmodule Regents.Techtree.Factory.Order do
     end
 
     read :x402_promo_slots do
+      argument :offer, :string,
+        default: @skills_x402,
+        constraints: [max_length: 80]
+
       filter expr(
-               offer == ^@skills_x402 and not is_nil(paid_at) and state != :cancelled and
-                 is_nil(refunded_at)
+               offer == ^arg(:offer) and
+                 ((not is_nil(paid_at) and state != :cancelled and is_nil(refunded_at)) or
+                    (payment_rail == "stripe_checkout" and state == :awaiting_payment and
+                       is_nil(paid_at) and not is_nil(stripe_expires_at) and
+                       stripe_expires_at > now()))
              )
 
       prepare build(select: [:id, :accepted_max_cents, :cogs_cap_cents])
+    end
+
+    read :by_stripe_checkout_session do
+      get? true
+      argument :stripe_checkout_session_id, :string, allow_nil?: false
+      filter expr(stripe_checkout_session_id == ^arg(:stripe_checkout_session_id))
+      prepare build(select: @staff_fields ++ [:stripe_payment_link | @public_fields])
+    end
+
+    read :by_stripe_payment_intent do
+      get? true
+      argument :stripe_payment_intent_id, :string, allow_nil?: false
+      filter expr(stripe_payment_intent_id == ^arg(:stripe_payment_intent_id))
+      prepare build(select: @staff_fields ++ [:stripe_payment_link | @public_fields])
+    end
+
+    read :by_callless_request_id do
+      get? true
+      argument :request_id, :uuid, allow_nil?: false
+
+      filter expr(request_id == ^arg(:request_id) and state not in [:cancelled, :expired])
+
+      prepare build(
+                select: @staff_fields ++ [:stripe_payment_link | @public_fields],
+                sort: [requested_at: :desc],
+                limit: 1
+              )
+    end
+
+    read :by_request_id_for_account do
+      get? true
+      argument :human_account_id, :integer, allow_nil?: false
+      argument :request_id, :uuid, allow_nil?: false
+
+      filter expr(
+               human_account_id == ^arg(:human_account_id) and
+                 request_id == ^arg(:request_id) and state not in [:cancelled, :expired]
+             )
+
+      prepare build(
+                select: @staff_fields ++ [:stripe_payment_link | @public_fields],
+                sort: [requested_at: :desc],
+                limit: 1
+              )
     end
 
     read :delivery_order_for_project do
@@ -1129,6 +1693,7 @@ defmodule Regents.Techtree.Factory.Order do
     read :refunds_due do
       filter expr(
                offer in ^@base_pilots and state in ^@refundable_states and
+                 (is_nil(payment_rail) or payment_rail != "stripe_checkout") and
                  not is_nil(paid_at) and refund_cents > 0 and is_nil(refunded_at)
              )
 
@@ -1280,6 +1845,7 @@ defmodule Regents.Techtree.Factory.Order do
       change atomic_update(:paid_at, expr(now()))
       change atomic_update(:refund_cents, expr(accepted_max_cents))
       change atomic_update(:amount_due_cents, expr(0))
+      change set_attribute(:refund_state, :refund_due)
     end
 
     update :record_pilot_refund do
@@ -1291,6 +1857,7 @@ defmodule Regents.Techtree.Factory.Order do
       validate numericality(:refund_cents, greater_than: 0)
       validate absent(:refunded_at)
       change atomic_update(:refunded_at, expr(now()))
+      change set_attribute(:refund_state, :refunded)
     end
 
     update :issue_manual_refund do
@@ -1304,98 +1871,9 @@ defmodule Regents.Techtree.Factory.Order do
       validate absent(:refunded_at), message: "This order has already been refunded."
 
       change fn changeset, _context ->
-        order = changeset.data
-        refund_cents = Ash.Changeset.get_argument(changeset, :refund_cents)
-        max_cents = order.accepted_max_cents || quote_cents(order.quote_amount)
-        raw_hash = Ash.Changeset.get_argument(changeset, :refund_transaction_hash)
-        cancel_job? = Ash.Changeset.get_argument(changeset, :cancel_job) == true
-        now = DateTime.utc_now()
-        now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-
-        if not is_integer(max_cents) or refund_cents > max_cents do
-          Ash.Changeset.add_error(changeset,
-            field: :refund_cents,
-            message: "Refund amount cannot exceed the paid maximum."
-          )
-        else
-          normalized_hash =
-            case raw_hash do
-              h when is_binary(h) ->
-                trimmed = String.trim(h)
-
-                cond do
-                  trimmed == "" ->
-                    :none
-
-                  Regex.match?(~r/\A0x[0-9a-fA-F]{64}\z/, trimmed) ->
-                    {:ok, String.downcase(trimmed)}
-
-                  true ->
-                    :invalid
-                end
-
-              _ ->
-                :none
-            end
-
-          case normalized_hash do
-            :invalid ->
-              Ash.Changeset.add_error(changeset,
-                field: :refund_transaction_hash,
-                message:
-                  "Refund transaction hash must be a 0x-prefixed 64-hex hash or left blank."
-              )
-
-            hash_res ->
-              amount_due = max(max_cents - refund_cents, 0)
-              refund_usdc = SkillsX402Promo.format_cents_usdc(refund_cents)
-
-              existing_events =
-                case order.live_progress do
-                  %{"events" => list} when is_list(list) -> list
-                  _ -> []
-                end
-
-              new_event = %{
-                "stage" => "refunded",
-                "message" => "Manual refund of $#{refund_usdc} USDC submitted by founder.",
-                "at" => now_iso
-              }
-
-              updated_progress =
-                (order.live_progress || %{})
-                |> Map.put("stage", "refunded")
-                |> Map.put("message", "Refunded $#{refund_usdc} USDC.")
-                |> Map.put("updated_at", now_iso)
-                |> Map.put("events", Enum.take(existing_events ++ [new_event], -25))
-
-              changeset =
-                changeset
-                |> Ash.Changeset.force_change_attribute(:refund_cents, refund_cents)
-                |> Ash.Changeset.force_change_attribute(:amount_due_cents, amount_due)
-                |> Ash.Changeset.force_change_attribute(:refunded_at, now)
-                |> Ash.Changeset.force_change_attribute(:live_progress, updated_progress)
-
-              changeset =
-                case hash_res do
-                  {:ok, tx_hash} ->
-                    changeset
-                    |> Ash.Changeset.force_change_attribute(:refund_transaction_hash, tx_hash)
-                    |> Ash.Changeset.force_change_attribute(:refund_log_index, 0)
-
-                  :none ->
-                    changeset
-                end
-
-              if cancel_job? and order.state in [:awaiting_payment, :paid] do
-                changeset
-                |> AshStateMachine.transition_state(:cancelled)
-                |> Ash.Changeset.force_change_attribute(:cancelled_at, now)
-              else
-                changeset
-              end
-          end
-        end
+        Ash.Changeset.before_action(changeset, fn changeset ->
+          apply_locked_manual_refund(changeset)
+        end)
       end
     end
 
@@ -1416,18 +1894,20 @@ defmodule Regents.Techtree.Factory.Order do
     end
 
     update :claim_x402_owner do
-      accept [:human_account_id]
+      accept [:human_account_id, :delivered_project_id]
       require_attributes [:human_account_id]
       require_atomic? false
+
+      change filter(expr(offer in ^@self_serve_offers and is_nil(human_account_id)))
 
       change fn changeset, _context ->
         order = changeset.data
 
         cond do
-          not skills_x402?(order) ->
+          not self_serve?(order) ->
             Ash.Changeset.add_error(changeset,
               field: :offer,
-              message: "Only call-less x402/MPP Skill orders can be claimed."
+              message: "Only self-serve Skill or Environment Uplift orders can be claimed."
             )
 
           is_integer(order.human_account_id) ->
@@ -1536,6 +2016,16 @@ defmodule Regents.Techtree.Factory.Order do
                )
              )
 
+      change atomic_update(
+               :refund_state,
+               expr(
+                 if(offer in ^@pilots and not is_nil(paid_at),
+                   do: :refund_due,
+                   else: refund_state
+                 )
+               )
+             )
+
       change transition_state(:failed)
     end
   end
@@ -1544,6 +2034,17 @@ defmodule Regents.Techtree.Factory.Order do
     policy action([
              :create_x402_skills_order,
              :prepare_x402_skills_order,
+             :prepare_stripe_order,
+             :attach_stripe_checkout_session,
+             :complete_stripe_order,
+             :record_cancelled_stripe_payment,
+             :sync_stripe_metadata,
+             :mark_stripe_refund_submitted,
+             :mark_stripe_refunded,
+             :mark_stripe_refund_failed,
+             :cancel_stripe_order_for_refund,
+             :record_dispute_state,
+             :expire_self_serve_reservation,
              :complete_x402_skills_order,
              :record_pending_x402_tx_hash,
              :cancel_unsettled_x402_order,
@@ -1554,6 +2055,10 @@ defmodule Regents.Techtree.Factory.Order do
              :x402_skills_order_by_tx,
              :x402_skills_order_by_payment_reference,
              :x402_skills_order_by_request_digest,
+             :by_stripe_checkout_session,
+             :by_stripe_payment_intent,
+             :by_callless_request_id,
+             :by_request_id_for_account,
              :x402_promo_slots,
              :record_progress,
              :bridge_list,
@@ -1606,7 +2111,7 @@ defmodule Regents.Techtree.Factory.Order do
     policy action(:release_pilot) do
       access_type :strict
       authorize_if @founder
-      authorize_if Regents.Techtree.Factory.Order.X402AutoRelease
+      authorize_if Regents.Techtree.Factory.Order.SelfServeAutoRelease
     end
 
     policy action([:bridge_authorization, :record_fileverse_links]) do
@@ -1676,6 +2181,7 @@ defmodule Regents.Techtree.Factory.Order do
 
     field_policy :stripe_payment_link do
       authorize_if @founder
+      authorize_if actor_attribute_equals(:role, :system)
       authorize_if expr(human_account_id == ^actor(:human_account_id) and ^actor(:role) == :human)
     end
 
@@ -1697,8 +2203,23 @@ defmodule Regents.Techtree.Factory.Order do
     attribute :project_name, :string, public?: true, constraints: [max_length: 63]
 
     attribute :legacy_receipt_ref, :string, constraints: [max_length: 240]
-    attribute :stripe_payment_link, :string, constraints: [max_length: 240]
+    attribute :stripe_payment_link, :string, constraints: [max_length: 2048]
     attribute :stripe_refund_reference, :string, constraints: [max_length: 240]
+    attribute :payment_rail, :string, public?: true, constraints: [max_length: 40]
+    attribute :stripe_checkout_session_id, :string, public?: true, constraints: [max_length: 120]
+    attribute :stripe_payment_intent_id, :string, public?: true, constraints: [max_length: 120]
+    attribute :stripe_charge_id, :string, constraints: [max_length: 120]
+    attribute :stripe_expires_at, :utc_datetime_usec, public?: true
+    attribute :stripe_synced_at, :utc_datetime_usec
+    attribute :pending_settlement_ref, :string, constraints: [max_length: 160]
+
+    attribute :refund_state, :atom,
+      allow_nil?: false,
+      default: :not_due,
+      public?: true,
+      constraints: [one_of: @refund_states]
+
+    attribute :disputed_at, :utc_datetime_usec, public?: true
     attribute :model_tier, :string
     attribute :diagnostic_fee_cents, :integer, constraints: [min: 0]
     attribute :commercial_terms, :string
@@ -1836,6 +2357,8 @@ defmodule Regents.Techtree.Factory.Order do
   def managed_offer, do: @managed
   def skills_promo_offer, do: @skills_promo
   def skills_x402_offer, do: @skills_x402
+  def environments_uplift_offer, do: @environments_uplift
+  def self_serve_offers, do: @self_serve_offers
   def managed_pilot?(%{offer: offer}) when offer in [@skills_promo | @managed_offers], do: true
   def managed_pilot?(_), do: false
   def pilot?(%{offer: offer}) when offer in @pilots, do: true
@@ -1852,6 +2375,18 @@ defmodule Regents.Techtree.Factory.Order do
 
   def skills_x402?(%{offer: @skills_x402}), do: true
   def skills_x402?(_), do: false
+
+  def self_serve?(%{offer: offer}) when offer in @self_serve_offers, do: true
+  def self_serve?(_), do: false
+
+  def stripe_rail?(%{payment_rail: "stripe_checkout"}), do: true
+  def stripe_rail?(%{offer: @skills_promo}), do: true
+  def stripe_rail?(%{payment_reference: "stripe:" <> _}), do: true
+  def stripe_rail?(_), do: false
+
+  def synthesized_env?(%{runbook: %{env_mode: "synthesized_skill2env"}}), do: true
+  def synthesized_env?(%{runbook: %{"env_mode" => "synthesized_skill2env"}}), do: true
+  def synthesized_env?(_), do: false
 
   @doc "True once an order is delivered, failed, refused, expired or cancelled."
   def closed?(%{state: state}), do: state in @closed_states
@@ -1886,6 +2421,16 @@ defmodule Regents.Techtree.Factory.Order do
       })
       when is_binary(link),
       do: SkillsPromo.checkout_url(link, id)
+
+  def stripe_checkout_url(%{
+        offer: offer,
+        payment_rail: "stripe_checkout",
+        state: :awaiting_payment,
+        paid_at: nil,
+        stripe_payment_link: link
+      })
+      when offer in @self_serve_offers and is_binary(link) and link != "",
+      do: link
 
   def stripe_checkout_url(_), do: nil
   def pilot_cogs_max_cents, do: @cogs_max_cents
@@ -1969,46 +2514,218 @@ defmodule Regents.Techtree.Factory.Order do
   def format_error(message, _fallback) when is_binary(message), do: message
   def format_error(_error, fallback), do: fallback
 
+  defp apply_locked_manual_refund(changeset) do
+    case lock_for_update!(changeset.domain, changeset.data.id) do
+      nil ->
+        Ash.Changeset.add_error(changeset, field: :id, message: "Order no longer exists.")
+
+      %{paid_at: nil} ->
+        Ash.Changeset.add_error(changeset,
+          field: :paid_at,
+          message: "Order must be paid before issuing a refund."
+        )
+
+      %{refunded_at: %DateTime{}} ->
+        Ash.Changeset.add_error(changeset,
+          field: :refunded_at,
+          message: "This order has already been refunded."
+        )
+
+      order ->
+        validate_and_apply_manual_refund(changeset, order)
+    end
+  end
+
+  defp validate_and_apply_manual_refund(changeset, order) do
+    refund_cents = Ash.Changeset.get_argument(changeset, :refund_cents)
+    max_cents = order.accepted_max_cents || quote_cents(order.quote_amount)
+    raw_hash = Ash.Changeset.get_argument(changeset, :refund_transaction_hash)
+    cancel_job? = Ash.Changeset.get_argument(changeset, :cancel_job) == true
+
+    cond do
+      not is_integer(max_cents) or refund_cents > max_cents ->
+        Ash.Changeset.add_error(changeset,
+          field: :refund_cents,
+          message: "Refund amount cannot exceed the paid maximum."
+        )
+
+      order.state in @open_refundable_states and not cancel_job? ->
+        Ash.Changeset.add_error(changeset,
+          field: :cancel_job,
+          message: "Active orders must be cancelled when recording a manual refund."
+        )
+
+      true ->
+        apply_manual_refund_fields(
+          changeset,
+          order,
+          refund_cents,
+          max_cents,
+          raw_hash,
+          cancel_job?
+        )
+    end
+  end
+
+  defp apply_manual_refund_fields(
+         changeset,
+         order,
+         refund_cents,
+         max_cents,
+         raw_hash,
+         cancel_job?
+       ) do
+    now = DateTime.utc_now()
+    now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+
+    case normalize_manual_refund_hash(raw_hash) do
+      :invalid ->
+        Ash.Changeset.add_error(changeset,
+          field: :refund_transaction_hash,
+          message: "Refund transaction hash must be a 0x-prefixed 64-hex hash or left blank."
+        )
+
+      hash_res ->
+        amount_due = max(max_cents - refund_cents, 0)
+        refund_amt = SkillsX402Promo.format_cents_usdc(refund_cents)
+        unit = if stripe_rail?(order), do: "USD", else: "USDC"
+
+        existing_events =
+          case order.live_progress do
+            %{"events" => list} when is_list(list) -> list
+            _ -> []
+          end
+
+        new_event = %{
+          "stage" => "refunded",
+          "message" => "Manual refund of $#{refund_amt} #{unit} submitted by founder.",
+          "at" => now_iso
+        }
+
+        updated_progress =
+          (order.live_progress || %{})
+          |> Map.put("stage", "refunded")
+          |> Map.put("message", "Refunded $#{refund_amt} #{unit}.")
+          |> Map.put("updated_at", now_iso)
+          |> Map.put("events", Enum.take(existing_events ++ [new_event], -25))
+
+        changeset =
+          changeset
+          |> Ash.Changeset.force_change_attribute(:refund_cents, refund_cents)
+          |> Ash.Changeset.force_change_attribute(:amount_due_cents, amount_due)
+          |> Ash.Changeset.force_change_attribute(:refunded_at, now)
+          |> Ash.Changeset.force_change_attribute(:refund_state, :refunded)
+          |> Ash.Changeset.force_change_attribute(:live_progress, updated_progress)
+          |> maybe_apply_refund_hash(hash_res)
+
+        if cancel_job? and order.state in @open_refundable_states do
+          changeset
+          |> AshStateMachine.transition_state(:cancelled)
+          |> Ash.Changeset.force_change_attribute(:cancelled_at, now)
+        else
+          changeset
+        end
+    end
+  end
+
+  defp normalize_manual_refund_hash(h) when is_binary(h) do
+    trimmed = String.trim(h)
+
+    cond do
+      trimmed == "" -> :none
+      Regex.match?(~r/\A0x[0-9a-fA-F]{64}\z/, trimmed) -> {:ok, String.downcase(trimmed)}
+      true -> :invalid
+    end
+  end
+
+  defp normalize_manual_refund_hash(_), do: :none
+
+  defp maybe_apply_refund_hash(changeset, {:ok, tx_hash}) do
+    changeset
+    |> Ash.Changeset.force_change_attribute(:refund_transaction_hash, tx_hash)
+    |> Ash.Changeset.force_change_attribute(:refund_log_index, 0)
+  end
+
+  defp maybe_apply_refund_hash(changeset, :none), do: changeset
+
+  defp default_cogs_cap_for_lane(:environments),
+    do: Regents.Techtree.Billing.SelfServe.cogs_cap_cents(:environments)
+
+  defp default_cogs_cap_for_lane(_lane), do: SkillsX402Promo.cogs_cap_cents()
+
+  defp max_cogs_limit_for_lane(:environments),
+    do: Regents.Techtree.Billing.SelfServe.max_cogs_cap_cents(:environments)
+
+  defp max_cogs_limit_for_lane(_lane), do: @x402_cogs_max_cents
+
+  defp x402_lane_defaults(:environments) do
+    %{
+      offer: @environments_uplift,
+      title: "Environment Uplift",
+      success: "A verified, runnable environment with oracle=1.0 and nop=0.0 checks.",
+      prefix: "x402-env-",
+      scope_prefix: "Self-serve Environment Uplift"
+    }
+  end
+
+  defp x402_lane_defaults(_lane) do
+    %{
+      offer: @skills_x402,
+      title: "Improve a Skill (Promo)",
+      success: "A verified improvement on held-out Skill examples.",
+      prefix: "x402-skills-",
+      scope_prefix: "Call-less Skill Uplift Promo"
+    }
+  end
+
   defp apply_x402_skills_base_attributes(changeset, now, payment_ref, initial_progress) do
     payer = changeset |> Ash.Changeset.get_argument(:payer_wallet) |> String.downcase()
     treasury = changeset |> Ash.Changeset.get_argument(:treasury_wallet) |> String.downcase()
+    lane = Ash.Changeset.get_argument(changeset, :lane) || :skills
+    defaults = x402_lane_defaults(lane)
+    offer = Ash.Changeset.get_argument(changeset, :offer) || defaults.offer
+
+    payment_rail =
+      Ash.Changeset.get_argument(changeset, :payment_rail) ||
+        infer_payment_rail_from_ref(payment_ref)
 
     price_cents =
-      Ash.Changeset.get_argument(changeset, :price_cents) || SkillsX402Promo.price_cents()
+      Ash.Changeset.get_argument(changeset, :price_cents) ||
+        Regents.Techtree.Billing.SelfServe.price_cents(lane)
 
-    diag_cents = resolve_x402_diagnostic_fee(changeset, price_cents)
-    cogs_cap = SkillsX402Promo.cogs_cap_cents()
+    diag_cents = resolve_x402_diagnostic_fee(changeset, lane, price_cents)
+
+    cogs_cap =
+      Ash.Changeset.get_argument(changeset, :cogs_cap_cents) || default_cogs_cap_for_lane(lane)
+
+    cogs_limit = max_cogs_limit_for_lane(lane)
     price_usdc = SkillsX402Promo.price_usdc(price_cents)
     quote_atomic = SkillsX402Promo.price_atomic_int(price_cents)
     agent_wallet = resolve_x402_agent_wallet(changeset, payer)
     bytes = Ash.Changeset.get_argument(changeset, :material_archive)
     sha = Ash.Changeset.get_argument(changeset, :material_sha256)
     size = Ash.Changeset.get_argument(changeset, :material_size)
-    title = trimmed_attribute_or_default(changeset, :title, "Improve a Skill (Promo)")
-
-    success =
-      trimmed_attribute_or_default(
-        changeset,
-        :success,
-        "A verified improvement on held-out Skill examples."
-      )
+    title = trimmed_attribute_or_default(changeset, :title, defaults.title)
+    success = trimmed_attribute_or_default(changeset, :success, defaults.success)
 
     project_name =
-      "x402-skills-" <> (:crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower))
+      defaults.prefix <> (:crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower))
 
     request_digest = optional_trimmed_argument(changeset, :request_digest)
+    quote_scope = "#{defaults.scope_prefix} ($#{price_usdc} USDC)"
 
     changeset
-    |> Ash.Changeset.force_change_attribute(:offer, @skills_x402)
+    |> Ash.Changeset.force_change_attribute(:offer, offer)
+    |> Ash.Changeset.force_change_attribute(:payment_rail, payment_rail)
     |> maybe_force_change_attribute(:request_digest, request_digest)
-    |> Ash.Changeset.force_change_attribute(:lane, :skills)
+    |> Ash.Changeset.force_change_attribute(:lane, lane)
     |> Ash.Changeset.force_change_attribute(:title, title)
     |> Ash.Changeset.force_change_attribute(:success, success)
     |> Ash.Changeset.force_change_attribute(:project_name, project_name)
     |> Ash.Changeset.force_change_attribute(:accepted_max_cents, price_cents)
     |> Ash.Changeset.force_change_attribute(:diagnostic_fee_cents, diag_cents)
     |> Ash.Changeset.force_change_attribute(:cogs_cap_cents, cogs_cap)
-    |> Ash.Changeset.force_change_attribute(:cogs_limit_cents, @x402_cogs_max_cents)
+    |> Ash.Changeset.force_change_attribute(:cogs_limit_cents, cogs_limit)
     |> Ash.Changeset.force_change_attribute(:runbook, %Runbook{
       mode: :auto,
       auto_deliver: false,
@@ -2025,10 +2742,7 @@ defmodule Regents.Techtree.Factory.Order do
     |> Ash.Changeset.force_change_attribute(:agent_wallet, agent_wallet)
     |> Ash.Changeset.force_change_attribute(:treasury_wallet, treasury)
     |> Ash.Changeset.force_change_attribute(:quote_amount, quote_atomic)
-    |> Ash.Changeset.force_change_attribute(
-      :quote_scope,
-      "Call-less Skill Uplift Promo ($#{price_usdc} USDC)"
-    )
+    |> Ash.Changeset.force_change_attribute(:quote_scope, quote_scope)
     |> Ash.Changeset.force_change_attribute(
       :quote_expires_at,
       DateTime.add(now, 300, :second)
@@ -2040,14 +2754,25 @@ defmodule Regents.Techtree.Factory.Order do
     |> Ash.Changeset.force_change_attribute(:live_progress, initial_progress)
     |> Ash.Changeset.force_change_attribute(
       :commercial_terms,
-      SkillsX402Promo.terms(price_cents, diag_cents)
+      Regents.Techtree.Billing.SelfServe.terms(lane, price_cents, diag_cents)
     )
   end
 
-  defp resolve_x402_diagnostic_fee(changeset, price_cents) do
+  defp infer_payment_rail_from_ref("tempo:mpp:" <> _), do: "tempo_mpp"
+  defp infer_payment_rail_from_ref("pending:mpp:tempo:" <> _), do: "tempo_mpp"
+  defp infer_payment_rail_from_ref("arc:x402:" <> _), do: "arc_x402"
+  defp infer_payment_rail_from_ref("arc:usdc:" <> _), do: "arc_usdc"
+  defp infer_payment_rail_from_ref("pending:mpp:arc:" <> _), do: "arc_usdc"
+  defp infer_payment_rail_from_ref("stripe:" <> _), do: "stripe_checkout"
+  defp infer_payment_rail_from_ref(_), do: "base_x402"
+
+  defp resolve_x402_diagnostic_fee(changeset, lane, price_cents) do
     case Ash.Changeset.get_argument(changeset, :diagnostic_fee_cents) do
-      fee when is_integer(fee) and fee >= 0 -> min(fee, price_cents)
-      _ -> min(SkillsX402Promo.diagnostic_fee_cents(), price_cents)
+      fee when is_integer(fee) and fee >= 0 ->
+        min(fee, price_cents)
+
+      _ ->
+        min(Regents.Techtree.Billing.SelfServe.diagnostic_fee_cents(lane), price_cents)
     end
   end
 
@@ -2102,6 +2827,78 @@ defmodule Regents.Techtree.Factory.Order do
 
     define :prepare_x402_skills_order,
       action: :prepare_x402_skills_order,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :prepare_stripe_order,
+      action: :prepare_stripe_order,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :attach_stripe_checkout_session,
+      action: :attach_stripe_checkout_session,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :complete_stripe_order,
+      action: :complete_stripe_order,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :record_cancelled_stripe_payment,
+      action: :record_cancelled_stripe_payment,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :sync_stripe_metadata,
+      action: :sync_stripe_metadata,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :mark_stripe_refund_submitted,
+      action: :mark_stripe_refund_submitted,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :mark_stripe_refunded,
+      action: :mark_stripe_refunded,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :mark_stripe_refund_failed,
+      action: :mark_stripe_refund_failed,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :cancel_stripe_order_for_refund,
+      action: :cancel_stripe_order_for_refund,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :record_dispute_state,
+      action: :record_dispute_state,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :expire_self_serve_reservation,
+      action: :expire_self_serve_reservation,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_by_stripe_checkout_session,
+      action: :by_stripe_checkout_session,
+      args: [:stripe_checkout_session_id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_by_stripe_payment_intent,
+      action: :by_stripe_payment_intent,
+      args: [:stripe_payment_intent_id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_by_callless_request_id,
+      action: :by_callless_request_id,
+      args: [:request_id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_by_request_id_for_account,
+      action: :by_request_id_for_account,
+      args: [:human_account_id, :request_id],
+      get?: true,
+      not_found_error?: false,
       functions: [:subject, :can, :can?, :action, :action!]
 
     define :complete_x402_skills_order,

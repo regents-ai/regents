@@ -29,6 +29,8 @@
   overflow: hidden;
   font-size: 1.125rem;
   overflow-wrap: anywhere;
+  hyphens: auto;
+  unicode-bidi: plaintext;
   transition: color var(--duration-fast) var(--ease-out);
 }
 .project-list__link:focus-visible .project-list__title { text-decoration: underline; text-underline-offset: .25em; }
@@ -47,8 +49,8 @@
 .project-head__back { justify-self: start; display: inline-flex; align-items: center; gap: .375rem; min-height: 2.75rem; color: var(--color-fg-muted); font-size: .875rem; }
 .project-head__back::before { content: "←"; }
 :dir(rtl) .project-head__back::before { content: "→"; }
-.project-head h1 { overflow-wrap: anywhere; word-break: break-word; }
-.project-head h2 { font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.2; overflow-wrap: anywhere; word-break: break-word; }
+.project-head h1 { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; unicode-bidi: plaintext; }
+.project-head h2 { font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.2; overflow-wrap: anywhere; word-break: break-word; hyphens: auto; unicode-bidi: plaintext; }
 .project-head__meta { color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
 
 .project-verdict__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
@@ -308,6 +310,7 @@
 .skill-case-row.is-selected { background: var(--color-surface-sunken); }
 .skill-case-trigger { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; max-inline-size: 100%; border: 0; background: transparent; color: inherit; font: inherit; padding: 0; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
 .skill-case-chevron { flex-shrink: 0; color: var(--color-fg-muted); inline-size: .875rem; }
+.skill-case-chevron:dir(rtl) { transform: scaleX(-1); }
 .skill-dots { display: inline-flex; flex-shrink: 0; gap: 3px; margin-inline-end: .5rem; vertical-align: middle; }
 .skill-dot { inline-size: .5rem; block-size: .5rem; border-radius: var(--radius-full); background: var(--hairline); }
 .skill-dot.is-solved { background: color-mix(in oklch, var(--color-fg) 52%, transparent); }

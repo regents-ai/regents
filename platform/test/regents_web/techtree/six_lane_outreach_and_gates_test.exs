@@ -834,7 +834,8 @@ defmodule RegentsWeb.Techtree.SixLaneOutreachAndGatesTest do
           assert index_html =~ "Independently Adopted"
           assert index_html =~ "Repeat Paid Teams"
           assert index_html =~ "Negative-Result Diagnostics Paid"
-          assert index_html =~ "Contribution $2341"
+          assert index_html =~ "Contribution"
+          assert index_html =~ "$2,341.00"
 
           # Also verify :show detail renders Contribution breakdown & Move #1 adoption answers
           show_socket = put_in(socket.assigns.live_action, :show)
@@ -843,7 +844,7 @@ defmodule RegentsWeb.Techtree.SixLaneOutreachAndGatesTest do
           assert show_html =~ "High retry latency"
           assert show_html =~ "Canary rollout window"
           assert show_html =~ "Founder contribution"
-          assert show_html =~ "$2341"
+          assert show_html =~ "$2,341.00"
         end)
       end
     end

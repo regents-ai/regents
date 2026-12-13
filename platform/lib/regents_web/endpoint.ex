@@ -285,6 +285,17 @@ defmodule RegentsWeb.Endpoint do
   defp limit_rate(%Plug.Conn{path_info: ["a2a", "v1" | _]} = conn, _opts),
     do: RegentAgentAccess.RateLimit.call(conn, rate_limit("a2a", 120))
 
+  # Stripe delivers webhooks in bursts from shared egress IPs; exempt valid
+  # webhook ingress from the default per-IP API cap (invalid signatures are
+  # independently bounded at 10/min/IP + 500 pending quarantine rows in the
+  # controller and WebhookQuarantine).
+  defp limit_rate(
+         %Plug.Conn{method: "POST", path_info: ["api", "v1", "techtree", "stripe", "webhook"]} =
+           conn,
+         _opts
+       ),
+       do: conn
+
   defp limit_rate(%Plug.Conn{path_info: ["api" | _]} = conn, _opts),
     do: RegentAgentAccess.RateLimit.call(conn, rate_limit("default", 120))
 

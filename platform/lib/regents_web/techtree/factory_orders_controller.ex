@@ -305,6 +305,7 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
   defp record_failure(%{state: :running, paid_at: %DateTime{}} = order, payload) do
     case Outage.read(fn -> Factory.fail_order(order, payload, actor: %SystemActor{}) end) do
       {:ok, {:ok, failed}} ->
+        _ = Factory.enqueue_stripe_refund_if_due(failed)
         Factory.broadcast_order_update(failed)
         :ok
 
@@ -527,6 +528,8 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
       "collateral_urls" => order.collateral_urls || [],
       "input_fileverse_url" => order.input_fileverse_url,
       "success" => order.success,
+      "payment_rail" => order.payment_rail,
+      "refund_state" => Atom.to_string(order.refund_state || :not_due),
       "quote_cents" => order.accepted_max_cents || details["quote_cents"]
     })
   end

@@ -1708,35 +1708,40 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
 
     specs = [
       {:skills, :delivered, "#{cat.german_compound} · #{cat.long_name} · #{cat.xss_literal}",
-       @wallet_a, cat.epoch_dt},
-      {:skills, :running,
+       @wallet_a, cat.epoch_dt, "stripe_checkout"},
+      {:environments, :running,
        "#{cat.vietnamese_name} · #{cat.rtl_name} · #{cat.cjk_name} · #{cat.zwj_name}", @wallet_b,
-       cat.future_dt},
-      {:evals, :awaiting_payment, "#{cat.suffix_name} — #{cat.french_label}", @wallet_a,
-       cat.tz_boundary_dt},
-      {:environments, :quoted, cat.short_name, nil, cat.old_dt},
-      {:models, :paid, "#{cat.emoji_name} #{cat.apostrophe_name}", @wallet_a, cat.future_dt},
-      {:forecasting, :review, "#{cat.nordic_name} · #{cat.long_tag}", @wallet_b, cat.epoch_dt},
-      {:model_climb, :awaiting_decision, cat.long_role, nil, cat.tz_boundary_dt},
-      {:skills, :intake, cat.lowercase_name, nil, cat.old_dt},
-      {:evals, :requested, cat.spaced_name, nil, cat.epoch_dt},
-      {:environments, :checking, cat.two_letter_name, @wallet_a, cat.tz_boundary_dt},
-      {:models, :failed, "Failed · #{cat.xss_literal}", @wallet_b, cat.future_dt},
-      {:forecasting, :refused, "Refused · #{cat.german_compound}", nil, cat.old_dt},
-      {:model_climb, :expired, "Expired · #{cat.long_status}", nil, cat.epoch_dt},
-      {:skills, :cancelled, "Cancelled · #{cat.french_label}", @wallet_a, cat.tz_boundary_dt}
+       cat.future_dt, "tempo_mpp"},
+      {:environments, :awaiting_payment, "#{cat.suffix_name} — #{cat.french_label}", @wallet_a,
+       cat.tz_boundary_dt, "stripe_checkout"},
+      {:environments, :quoted, cat.short_name, nil, cat.old_dt, "base_x402"},
+      {:skills, :paid, "#{cat.emoji_name} #{cat.apostrophe_name}", @wallet_a, cat.future_dt,
+       "tempo_mpp"},
+      {:forecasting, :review, "#{cat.nordic_name} · #{cat.long_tag}", @wallet_b, cat.epoch_dt,
+       "arc_x402"},
+      {:model_climb, :awaiting_decision, cat.long_role, nil, cat.tz_boundary_dt, "base_x402"},
+      {:skills, :intake, cat.lowercase_name, nil, cat.old_dt, "stripe_checkout"},
+      {:evals, :requested, cat.spaced_name, nil, cat.epoch_dt, nil},
+      {:environments, :checking, cat.two_letter_name, @wallet_a, cat.tz_boundary_dt, nil},
+      {:skills, :failed, "Failed · #{cat.xss_literal}", @wallet_b, cat.future_dt,
+       "stripe_checkout"},
+      {:forecasting, :refused, "Refused · #{cat.german_compound}", nil, cat.old_dt, nil},
+      {:model_climb, :expired, "Expired · #{cat.long_status}", nil, cat.epoch_dt,
+       "stripe_checkout"},
+      {:environments, :cancelled, "Cancelled · #{cat.french_label}", @wallet_a,
+       cat.tz_boundary_dt, "stripe_checkout"}
     ]
 
     specs
     |> Enum.with_index(1)
-    |> Enum.map(fn {{lane, state, title, wallet, dt}, idx} ->
-      build_worst_order(idx, lane, state, title, wallet, dt)
+    |> Enum.map(fn {{lane, state, title, wallet, dt, rail}, idx} ->
+      build_worst_order(idx, lane, state, title, wallet, dt, rail)
     end)
   end
 
-  defp build_worst_order(idx, lane, state, title, wallet, dt) do
+  defp build_worst_order(idx, lane, state, title, wallet, dt, rail \\ "base_x402") do
     cat = BreakUi.catalog()
-    delivered? = state == :delivered
+    contact = worst_order_contact(idx, cat)
 
     base = %Order{
       id: uuid(1, idx),
@@ -1745,41 +1750,120 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       title: String.slice(title, 0, 200),
       success: "#{cat.xss_literal}\n#{cat.long_paragraph}",
       project_name: "proj-#{idx}-#{String.slice(cat.long_tag, 0, 40)}",
-      offer: "skills-pilot-v3",
+      offer: worst_offer(lane),
+      payment_rail: rail,
+      refund_state: worst_refund_state(state),
       payer_wallet: @wallet_a,
       treasury_wallet: @wallet_treasury,
       agent_wallet: wallet,
+      customer_contact_name: contact.name,
+      customer_contact_email: contact.email,
+      customer_company: contact.company,
       accepted_max_cents: 1_234_567_890,
       quote_amount: 12_345_678_900_000,
       quote_scope: "#{cat.french_label} · #{cat.long_url}",
       quote_expires_at: cat.future_dt,
-      payment_reference: "base:#{cat.uuid}",
+      payment_reference: worst_payment_ref(rail, idx, cat),
+      handling_minutes: worst_handling_minutes(idx),
       external_job_id: "job-#{cat.german_compound}-#{idx}",
       preferred_model: "nvidia/#{cat.long_tag}-70b-fp8",
       collateral_urls: Enum.map(1..8, fn n -> "#{cat.long_url}&doc=#{n}" end),
       input_fileverse_ddoc_id: "ddoc-in-#{idx}-#{cat.german_compound}",
       input_fileverse_url: cat.long_url,
       material_sha256: @sha_a,
-      material_size: 1_284_567_890,
+      material_size: worst_material_size(idx),
       requested_at: dt,
       checking_at: dt,
       quoted_at: dt,
-      runbook: %Runbook{
-        mode: :auto,
-        auto_deliver: true,
-        max_gpu_cents: 1_284_000,
-        default_gpu: :H100,
-        default_learning_rate: 0.0002,
-        default_training_mode: :rl
-      },
+      invoice_sent_at: dt,
+      runbook: worst_order_runbook(lane, cat),
       live_progress: worst_live_progress(state, 16),
-      human_account_id: 0
+      human_account_id: contact.account_id
     }
 
     base
+    |> merge_worst_order_stripe(rail, state, idx, cat)
+    |> merge_worst_order_staging(state, dt)
     |> merge_worst_order_lifecycle(state, dt, cat)
-    |> merge_worst_order_delivery(delivered?, idx, cat)
+    |> merge_worst_order_delivery(state == :delivered, idx, cat)
   end
+
+  defp worst_offer(:environments), do: "environments-uplift-v1"
+  defp worst_offer(:skills), do: "skills-pilot-x402-v1"
+  defp worst_offer(_lane), do: "skills-pilot-v3"
+
+  defp worst_payment_ref("stripe_checkout", idx, cat),
+    do: "stripe:pi:pi_breakui_#{idx}_#{cat.german_compound}"
+
+  defp worst_payment_ref("tempo_mpp", _idx, _cat), do: "tempo:mpp:usdc:#{@tx_hash}"
+  defp worst_payment_ref("arc_x402", _idx, _cat), do: "arc:x402:usdc:#{@tx_hash}"
+  defp worst_payment_ref(_rail, _idx, _cat), do: "base:x402:usdc:#{@tx_hash}"
+
+  defp worst_refund_state(:cancelled), do: :refunded
+  defp worst_refund_state(:failed), do: :refund_failed
+  defp worst_refund_state(:delivered), do: :refund_due
+  defp worst_refund_state(_state), do: :not_due
+
+  defp worst_handling_minutes(1), do: 100_000
+  defp worst_handling_minutes(_idx), do: 1
+
+  defp worst_material_size(2), do: 1
+  defp worst_material_size(_idx), do: 1_284_567_890
+
+  defp worst_order_contact(idx, cat) do
+    odd? = rem(idx, 2) == 1
+
+    %{
+      name: if(odd?, do: cat.long_name, else: cat.rtl_name),
+      email: if(odd?, do: cat.long_email, else: cat.plus_email),
+      company: if(rem(idx, 3) == 0, do: nil, else: "#{cat.german_compound} Holdings"),
+      account_id: if(odd?, do: 1_284, else: 1)
+    }
+  end
+
+  defp worst_order_runbook(lane, cat) do
+    %Runbook{
+      mode: :auto,
+      auto_deliver: true,
+      max_gpu_cents: 1_284_000,
+      default_gpu: :H100,
+      default_learning_rate: 0.0002,
+      default_training_mode: :rl,
+      target_effort: "high",
+      env_mode: if(lane == :environments, do: "repo2rlenv", else: "synthesized_skill2env"),
+      repo_url: cat.long_url
+    }
+  end
+
+  defp merge_worst_order_stripe(order, "stripe_checkout", state, idx, cat) do
+    %{
+      order
+      | payer_wallet: nil,
+        treasury_wallet: nil,
+        stripe_checkout_session_id: "cs_test_breakui_#{idx}_#{@sha_a}",
+        stripe_payment_intent_id: "pi_test_breakui_#{idx}_#{@sha_b}",
+        stripe_payment_link: worst_stripe_payment_link(state, idx),
+        stripe_refund_reference: worst_stripe_refund_ref(state, idx),
+        disputed_at: if(idx == 1, do: cat.epoch_dt)
+    }
+  end
+
+  defp merge_worst_order_stripe(order, _rail, _state, _idx, _cat), do: order
+
+  defp worst_stripe_payment_link(:awaiting_payment, idx),
+    do: "https://checkout.stripe.com/c/pay/cs_test_breakui_#{idx}"
+
+  defp worst_stripe_payment_link(_state, _idx), do: nil
+
+  defp worst_stripe_refund_ref(state, idx) when state in [:cancelled, :failed],
+    do: "re_test_breakui_#{idx}_0123456789abcdef"
+
+  defp worst_stripe_refund_ref(_state, _idx), do: nil
+
+  defp merge_worst_order_staging(order, state, dt) when state in [:review, :delivered],
+    do: %{order | staged_sha256: @sha_b, staged_at: dt, staged_verdict: "improved"}
+
+  defp merge_worst_order_staging(order, _state, _dt), do: order
 
   defp build_order(mode, idx, lane, state) do
     delivered? = state == :delivered
@@ -1889,6 +1973,48 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
     }
   end
 
+  def order_track_assigns(:worst, "break-ui-env-order") do
+    cat = BreakUi.catalog()
+
+    order =
+      build_worst_order(
+        2,
+        :environments,
+        :delivered,
+        "#{cat.german_compound} Env · #{cat.rtl_name} · #{cat.xss_literal}",
+        @wallet_b,
+        cat.epoch_dt,
+        "stripe_checkout"
+      )
+      |> Map.merge(%{
+        delivered_project_id: nil,
+        disputed_at: cat.future_dt,
+        refund_state: :refund_failed,
+        refund_cents: 1_234_567_890,
+        refunded_at: nil
+      })
+
+    %{
+      page_title: "#{order.title} — Live Uplift Tracker",
+      order_id: order.id,
+      auth_mode: :owner,
+      signed_in_human?: true,
+      token_error: nil,
+      status_token: nil,
+      claim_notice: "#{cat.xss_literal} · #{cat.long_url}",
+      order: order,
+      preflight: nil,
+      skill_diff: nil,
+      intake_cases: %{},
+      delivered_manifest: nil,
+      delivered_report_html: nil,
+      delivered_sha256: @sha_b,
+      delivered_size: 1_284_567_890,
+      agent_name: "#{cat.vietnamese_name} · #{cat.rtl_name}",
+      selected_case: nil
+    }
+  end
+
   def order_track_assigns(:worst, _id) do
     cat = BreakUi.catalog()
     order = hd(worst_orders())
@@ -1980,7 +2106,12 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       order: order,
       preflight:
         SkillPreflight.from_order(order, %{case_count: 1_000, skill_md: "# Skill\n"}, manifest),
-      skill_diff: worst_skill_diff(),
+      skill_diff:
+        SkillDiff.build(
+          "# Batch Stress Skill\nRule 1: verify held-out split.\n",
+          "# Batch Stress Skill\nRule 1: verify frozen held-out split before release.\n",
+          rationale: [%{label: "Batch verification", detail: "Validated across 1,000 cases."}]
+        ),
       intake_cases: %{},
       delivered_manifest: manifest,
       delivered_report_html:
@@ -2415,6 +2546,491 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
   end
 
   # ---------------------------------------------------------------------------
+  # 10. AdminPilotsLive (`/showcase/break-ui/admin-pilots` & `/:id`)
+  # ---------------------------------------------------------------------------
+
+  @spec admin_pilots_index_assigns(:demo | :worst | :empty | :one | :huge, map()) :: map()
+  def admin_pilots_index_assigns(:empty, _params) do
+    %{
+      order: nil,
+      orders: [],
+      filtered_orders: [],
+      stalled_paid_orders: [],
+      state_filter: "all",
+      promo_slots: %{price_usdc: "1.00", slots_used: 0, max_slots: 100, open: true},
+      envs_slots: %{price_usdc: "10.00", slots_used: 0, max_slots: 100, open: true},
+      quarantined_webhooks_count: 0,
+      fileverse_enabled?: false,
+      outreach: [],
+      figures: [],
+      dod: %{
+        paid_pilots: 0,
+        paid_target: 5,
+        adopted_pilots: 0,
+        adopted_target: 3,
+        repeat_paid_teams: 0,
+        repeat_target: 1,
+        negative_diagnostics_paid: 0
+      },
+      enquiries: [],
+      selected_enquiry: nil
+    }
+  end
+
+  def admin_pilots_index_assigns(:one, _params) do
+    order =
+      build_order(:one, 1, :skills, :paid)
+      |> Map.merge(%{
+        payment_rail: "stripe_checkout",
+        started_at: ~U[2026-01-01 07:32:00Z],
+        customer_contact_name: "J",
+        customer_contact_email: "a@b.test",
+        customer_company: "Jo",
+        handling_minutes: 1
+      })
+
+    outreach = [
+      %{
+        id: uuid(3, 1),
+        company: "Jo",
+        lane: :skills,
+        stage: :contacted,
+        contact_name: "J",
+        agent_setup: "Claude Code",
+        notes: "1 case"
+      }
+    ]
+
+    enquiries = [
+      %{
+        id: uuid(4, 1),
+        name: "J",
+        email: "a@b.test",
+        company: nil,
+        service: :skills,
+        goal: "Single case uplift."
+      }
+    ]
+
+    %{
+      order: nil,
+      orders: [order],
+      filtered_orders: [order],
+      stalled_paid_orders: [order],
+      state_filter: "all",
+      promo_slots: %{price_usdc: "1.00", slots_used: 1, max_slots: 1, open: false},
+      envs_slots: %{price_usdc: "10.00", slots_used: 1, max_slots: 1, open: false},
+      quarantined_webhooks_count: 1,
+      fileverse_enabled?: true,
+      outreach: outreach,
+      figures: [
+        {"Qualified Outreach", 1},
+        {"Orders Requested", 1},
+        {"Delivered", 0},
+        {"Adopted", 0},
+        {"Minutes", 1},
+        {"Avg Contribution", "$1.00"}
+      ],
+      dod: %{
+        paid_pilots: 1,
+        paid_target: 5,
+        adopted_pilots: 1,
+        adopted_target: 3,
+        repeat_paid_teams: 1,
+        repeat_target: 1,
+        negative_diagnostics_paid: 1
+      },
+      enquiries: enquiries,
+      selected_enquiry: nil
+    }
+  end
+
+  def admin_pilots_index_assigns(:demo, _params) do
+    orders = [
+      build_order(:demo, 1, :skills, :paid)
+      |> Map.merge(%{
+        payment_rail: "stripe_checkout",
+        offer: "skills-pilot-x402-v1",
+        accepted_max_cents: 100
+      }),
+      build_order(:demo, 2, :environments, :running)
+      |> Map.merge(%{
+        payment_rail: "tempo_mpp",
+        offer: "environments-uplift-v1",
+        accepted_max_cents: 1_000
+      }),
+      build_order(:demo, 3, :skills, :delivered)
+      |> Map.merge(%{
+        payment_rail: "base_x402",
+        offer: "skills-pilot-x402-v1",
+        accepted_max_cents: 100
+      })
+    ]
+
+    %{
+      order: nil,
+      orders: orders,
+      filtered_orders: orders,
+      stalled_paid_orders: [],
+      state_filter: "all",
+      promo_slots: %{price_usdc: "1.00", slots_used: 12, max_slots: 100, open: true},
+      envs_slots: %{price_usdc: "10.00", slots_used: 4, max_slots: 100, open: true},
+      quarantined_webhooks_count: 0,
+      fileverse_enabled?: true,
+      outreach: [],
+      figures: [
+        {"Qualified Outreach", 2},
+        {"Orders Requested", 3},
+        {"Delivered", 1},
+        {"Adopted", 0},
+        {"Minutes", 15},
+        {"Avg Contribution", "$12.00"}
+      ],
+      dod: %{
+        paid_pilots: 3,
+        paid_target: 5,
+        adopted_pilots: 1,
+        adopted_target: 3,
+        repeat_paid_teams: 1,
+        repeat_target: 1,
+        negative_diagnostics_paid: 0
+      },
+      enquiries: [],
+      selected_enquiry: nil
+    }
+  end
+
+  def admin_pilots_index_assigns(:worst, _params) do
+    cat = BreakUi.catalog()
+    orders = worst_orders()
+
+    outreach = [
+      %{
+        id: uuid(3, 1),
+        company: "#{cat.german_compound} · #{cat.xss_literal}",
+        lane: :environments,
+        stage: :committed,
+        contact_name: cat.long_name,
+        agent_setup: "#{cat.long_role} · #{cat.long_email}",
+        notes: cat.long_paragraph
+      },
+      %{
+        id: uuid(3, 2),
+        company: "#{cat.rtl_name} / #{cat.vietnamese_name} / #{cat.zwj_name}",
+        lane: :skills,
+        stage: :replied,
+        contact_name: cat.short_name,
+        agent_setup: cat.long_url,
+        notes: cat.multiline
+      }
+    ]
+
+    enquiries = [
+      %{
+        id: uuid(4, 1),
+        name: cat.long_name,
+        email: cat.long_email,
+        company: nil,
+        service: :environments,
+        goal: "#{cat.xss_literal} · #{cat.long_url}"
+      },
+      %{
+        id: uuid(4, 2),
+        name: cat.rtl_name,
+        email: cat.plus_email,
+        company: cat.german_compound,
+        service: :skills,
+        goal: cat.long_paragraph
+      }
+    ]
+
+    %{
+      order: nil,
+      orders: orders,
+      filtered_orders: orders,
+      stalled_paid_orders: Enum.take(orders, 4),
+      state_filter: "all",
+      promo_slots: %{
+        price_usdc: "1.00",
+        slots_used: cat.huge_int,
+        max_slots: cat.million,
+        open: true
+      },
+      envs_slots: %{
+        price_usdc: "10.00",
+        slots_used: cat.huge_int,
+        max_slots: cat.million,
+        open: true
+      },
+      quarantined_webhooks_count: cat.huge_int,
+      fileverse_enabled?: true,
+      outreach: outreach,
+      figures: [
+        {"Qualified Outreach", cat.huge_int},
+        {"Orders Requested", cat.million},
+        {"Delivered", cat.huge_int},
+        {"Adopted", cat.huge_int},
+        {"Minutes", 100_000},
+        {"Avg Contribution", "-$12,345,678.90"}
+      ],
+      dod: %{
+        paid_pilots: 1_284,
+        paid_target: 5,
+        adopted_pilots: -3,
+        adopted_target: 3,
+        repeat_paid_teams: 142,
+        repeat_target: 1,
+        negative_diagnostics_paid: 1_000_000
+      },
+      enquiries: enquiries,
+      selected_enquiry: nil
+    }
+  end
+
+  def admin_pilots_index_assigns(:huge, _params) do
+    lanes = [:skills, :environments, :evals, :models, :forecasting, :model_climb]
+    states = [:paid, :running, :review, :delivered, :failed, :cancelled, :awaiting_payment]
+    rails = ["stripe_checkout", "tempo_mpp", "base_x402", "arc_x402"]
+
+    orders =
+      Enum.map(1..1_000, fn idx ->
+        lane = Enum.at(lanes, rem(idx, length(lanes)))
+        state = Enum.at(states, rem(idx, length(states)))
+        rail = Enum.at(rails, rem(idx, length(rails)))
+
+        build_order(:huge, idx, lane, state)
+        |> Map.put(:payment_rail, rail)
+      end)
+
+    outreach =
+      Enum.map(1..200, fn idx ->
+        %{
+          id: uuid(3, idx),
+          company: "Enterprise Team ##{idx}",
+          lane: Enum.at(lanes, rem(idx, length(lanes))),
+          stage: :contacted,
+          contact_name: "Contact ##{idx}",
+          agent_setup: "Claude Code + Gemini",
+          notes: "Outreach note ##{idx}"
+        }
+      end)
+
+    enquiries =
+      Enum.map(1..200, fn idx ->
+        %{
+          id: uuid(4, idx),
+          name: "Founder ##{idx}",
+          email: "founder#{idx}@example.test",
+          company: "Org ##{idx}",
+          service: Enum.at(lanes, rem(idx, length(lanes))),
+          goal: "Enquiry goal ##{idx}"
+        }
+      end)
+
+    %{
+      order: nil,
+      orders: orders,
+      filtered_orders: orders,
+      stalled_paid_orders: [],
+      state_filter: "all",
+      promo_slots: %{price_usdc: "1.00", slots_used: 1_000, max_slots: 10_000, open: true},
+      envs_slots: %{price_usdc: "10.00", slots_used: 500, max_slots: 10_000, open: true},
+      quarantined_webhooks_count: 1_284,
+      fileverse_enabled?: true,
+      outreach: outreach,
+      figures: [
+        {"Qualified Outreach", 200},
+        {"Orders Requested", 1_000},
+        {"Delivered", 142},
+        {"Adopted", 42},
+        {"Minutes", 1_284},
+        {"Avg Contribution", "$420.00"}
+      ],
+      dod: %{
+        paid_pilots: 500,
+        paid_target: 5,
+        adopted_pilots: 42,
+        adopted_target: 3,
+        repeat_paid_teams: 12,
+        repeat_target: 1,
+        negative_diagnostics_paid: 18
+      },
+      enquiries: enquiries,
+      selected_enquiry: nil
+    }
+  end
+
+  @spec admin_pilots_show_assigns(:demo | :worst | :empty | :one | :huge, String.t()) :: map()
+  def admin_pilots_show_assigns(:empty, _id) do
+    %{
+      order: nil,
+      skills_promo?: false,
+      lane: :skills,
+      model_tier: "standard",
+      attempt_notes: [],
+      staged_env_evolution: nil,
+      refund: nil,
+      fileverse_enabled?: false
+    }
+  end
+
+  def admin_pilots_show_assigns(:one, _id) do
+    order =
+      build_order(:one, 1, :environments, :running)
+      |> Map.merge(%{
+        payment_rail: "stripe_checkout",
+        offer: "environments-uplift-v1",
+        accepted_max_cents: 1_000,
+        stripe_checkout_session_id: "cs_test_one_001",
+        stripe_payment_intent_id: "pi_test_one_001",
+        material_size: 1,
+        handling_minutes: 1,
+        customer_contact_name: "J",
+        customer_contact_email: "a@b.test",
+        customer_company: nil
+      })
+
+    %{
+      order: order,
+      skills_promo?: false,
+      lane: order.lane,
+      model_tier: "standard",
+      attempt_notes: [],
+      staged_env_evolution: nil,
+      refund: nil,
+      fileverse_enabled?: true
+    }
+  end
+
+  def admin_pilots_show_assigns(:demo, _id) do
+    order =
+      build_order(:demo, 1, :environments, :delivered)
+      |> Map.merge(%{
+        payment_rail: "stripe_checkout",
+        offer: "environments-uplift-v1",
+        accepted_max_cents: 1_000,
+        stripe_checkout_session_id: "cs_test_demo_001",
+        stripe_payment_intent_id: "pi_test_demo_001",
+        customer_contact_name: "Jane Doe",
+        customer_contact_email: "jane@example.com",
+        customer_company: "Acme AI",
+        handling_minutes: 15
+      })
+
+    %{
+      order: order,
+      skills_promo?: false,
+      lane: order.lane,
+      model_tier: "standard",
+      attempt_notes: [],
+      staged_env_evolution: nil,
+      refund: nil,
+      fileverse_enabled?: true
+    }
+  end
+
+  def admin_pilots_show_assigns(mode, id) when mode in [:worst, :huge] do
+    cat = BreakUi.catalog()
+    pool = worst_orders()
+    base = Enum.find(pool, &(&1.id == id)) || hd(pool)
+
+    order =
+      Map.merge(base, %{
+        cogs_cap_cents: 123_456_789,
+        call_at: cat.epoch_dt,
+        call_notes: "#{cat.xss_literal}\n#{cat.long_paragraph}",
+        failure_accounting: %{
+          "stop_reason" => cat.german_compound,
+          "cap_cents" => 1_234_567_890,
+          "reserved_cents" => 123_456_789,
+          "accounted_cents" => 42_500
+        },
+        staged_report: worst_report_markdown(),
+        manual_refund_note: "#{cat.xss_literal} · #{cat.long_url}"
+      })
+
+    notes = [
+      %{
+        plan: %{
+          "family" => cat.german_compound,
+          "variant" => cat.long_tag,
+          "hypothesis" => "#{cat.xss_literal} · #{cat.long_paragraph}",
+          "test" => cat.french_label,
+          "score_before" => cat.float_noise
+        },
+        result: %{
+          "decision" => "keep",
+          "score" => 0.30000000000000004,
+          "retained_score" => 0.9999999999999
+        },
+        plan_sha: @sha_a,
+        result_sha: @sha_b
+      }
+    ]
+
+    env_evo = %{
+      "frozen_final_sha256" => @sha_a,
+      "frozen_final_untouched" => true,
+      "skillevaluator_score_before" => 0.30000000000000004,
+      "skillevaluator_score_after" => 99.99999999,
+      "regression_probes_added" => 1_284,
+      "initial" => %{
+        "qualified_cases" => 1,
+        "splits" => %{"working" => 1_284, "selection" => 1_284, "frozen_final" => 1_000_000},
+        "size" => %{"compressed_bytes" => 1_284_567}
+      },
+      "final" => %{
+        "size" => %{"compressed_bytes" => 2_560_000},
+        "regression_probes" => [
+          %{
+            "id" => "probe-#{cat.german_compound}",
+            "category" => cat.long_tag,
+            "targeted_rule" => "#{cat.xss_literal} · #{cat.long_url}",
+            "checks_count" => 1_284
+          }
+        ]
+      }
+    }
+
+    %{
+      order: order,
+      skills_promo?: false,
+      lane: order.lane,
+      model_tier: "standard",
+      attempt_notes: notes,
+      staged_env_evolution: env_evo,
+      refund: nil,
+      fileverse_enabled?: true
+    }
+  end
+
+  # ---------------------------------------------------------------------------
+  # 11. ServiceLive (`/techtree/services/skills` & `/techtree/services/environments`)
+  # ---------------------------------------------------------------------------
+
+  @spec service_assigns(:worst | :empty | :one | :huge, map()) :: map()
+  def service_assigns(:empty, _service), do: %{comparisons: []}
+
+  def service_assigns(:one, _service), do: %{comparisons: [build_comparison(:one, 1)]}
+
+  def service_assigns(:worst, service) do
+    cat = BreakUi.catalog()
+
+    %{
+      service: %{
+        service
+        | name: "#{service.name} · #{cat.german_compound} · #{cat.rtl_name}",
+          promise: "#{cat.xss_literal} #{cat.long_paragraph}"
+      },
+      comparisons: worst_comparisons()
+    }
+  end
+
+  def service_assigns(:huge, _service) do
+    %{comparisons: Enum.map(1..200, &build_comparison(:huge, &1))}
+  end
+
+  # ---------------------------------------------------------------------------
   # Shared SkillInsights helpers (live_progress, cases, diff, preflight, report)
   # ---------------------------------------------------------------------------
 
@@ -2464,7 +3080,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
 
     %{
       "stage" => if(state == :delivered, do: "delivered", else: "search_#{cat.german_compound}"),
-      "target_model" => "nvidia/#{cat.long_tag}-70b-fp8",
+      "target_model" => "nvidia/nemotron-4b-instruct",
       "gpu" => "8× H200 SXM5",
       "attempt" => cat.huge_int,
       "max_attempts" => cat.huge_int,

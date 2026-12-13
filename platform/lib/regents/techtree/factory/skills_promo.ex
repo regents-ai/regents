@@ -166,6 +166,7 @@ defmodule Regents.Techtree.Factory.SkillsPromo do
         changeset
         |> Changeset.force_change_attribute(:amount_due_cents, 0)
         |> Changeset.force_change_attribute(:refund_cents, amount)
+        |> Changeset.force_change_attribute(:refund_state, :refund_due)
       else
         changeset
       end
@@ -197,6 +198,7 @@ defmodule Regents.Techtree.Factory.SkillsPromo do
       changeset
       |> Changeset.force_change_attribute(:stripe_refund_reference, reference)
       |> Changeset.force_change_attribute(:refunded_at, DateTime.utc_now())
+      |> Changeset.force_change_attribute(:refund_state, :refunded)
     else
       Changeset.add_error(changeset,
         field: :refund_reference,

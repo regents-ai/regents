@@ -100,6 +100,26 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
   end
 
   @impl true
+  def handle_params(params, _uri, socket) do
+    if BreakUi.enabled?() do
+      mode = BreakUi.mode(params)
+
+      if mode != :demo do
+        id = params["id"] || socket.assigns.order_id
+
+        {:noreply,
+         socket
+         |> assign(break_ui_mode: mode)
+         |> assign(BreakUiFixtures.order_track_assigns(mode, id))}
+      else
+        {:noreply, socket}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  @impl true
   def handle_event("authenticate_token", %{"token" => token}, socket) when is_binary(token) do
     case SkillsX402Controller.verify_status_token_for_order(socket.assigns.order_id, token) do
       {:ok, %Order{} = order} ->
@@ -207,9 +227,18 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
     read_order(fn -> Factory.get_my_order(updated_id, actor: safe_human_actor(socket)) end)
   end
 
-  defp fetch_authorized_order(%{assigns: %{auth_mode: :token}}, updated_id) do
-    read_order(fn -> Factory.get_x402_skills_order(updated_id) end)
+  defp fetch_authorized_order(
+         %{assigns: %{auth_mode: :token, status_token: token}},
+         updated_id
+       )
+       when is_binary(token) do
+    case SkillsX402Controller.verify_status_token_for_order(updated_id, token) do
+      {:ok, %Order{} = order} -> order
+      _ -> nil
+    end
   end
+
+  defp fetch_authorized_order(_socket, _updated_id), do: nil
 
   defp read_order(fun) do
     case Outage.read(fun) do
@@ -238,36 +267,62 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
     socket = maybe_subscribe(socket, order.id)
     artifacts = read_order(fn -> Factory.get_order_artifacts_for_insight(order.id) end)
     material_archive = artifacts && artifacts.material_archive
-    intake = inspect_material_intake(material_archive)
-    intake_cases = extract_material_cases(material_archive)
+    intake = inspect_material_intake(order, material_archive)
     delivered_pkg = load_delivered_package(order, artifacts)
     delivered_manifest = build_delivered_manifest(delivered_pkg)
-
-    merged_intake_cases =
-      Map.merge((delivered_pkg && delivered_pkg.final_cases) || %{}, intake_cases)
 
     assign(socket,
       page_title: "#{order.title} — Live Uplift Tracker",
       order: order,
-      preflight: SkillPreflight.from_order(order, intake, delivered_manifest),
+      preflight: order_preflight(order, intake, delivered_manifest),
       skill_diff: build_order_skill_diff(order, delivered_manifest, artifacts),
-      intake_cases: merged_intake_cases,
+      intake_cases: merge_intake_cases(order, material_archive, delivered_pkg),
       delivered_manifest: delivered_manifest,
       delivered_report_html: render_delivered_report(delivered_pkg),
-      delivered_sha256: delivered_pkg && delivered_pkg.sha256,
-      delivered_size: delivered_pkg && delivered_pkg.size,
+      delivered_sha256: resolve_delivered_sha256(delivered_pkg, artifacts, order),
+      delivered_size: resolve_delivered_size(delivered_pkg, artifacts),
       agent_name: resolve_paired_agent_name(order.agent_wallet)
     )
   end
 
-  defp inspect_material_intake(bytes) when is_binary(bytes) do
-    case Package.inspect_skills_intake(bytes) do
+  defp order_preflight(%Order{lane: :skills} = order, intake, delivered_manifest),
+    do: SkillPreflight.from_order(order, intake, delivered_manifest)
+
+  defp order_preflight(_order, _intake, _delivered_manifest), do: nil
+
+  defp merge_intake_cases(%Order{lane: :skills}, material_archive, delivered_pkg) do
+    intake_cases = extract_material_cases(material_archive)
+    Map.merge((delivered_pkg && delivered_pkg.final_cases) || %{}, intake_cases)
+  end
+
+  defp merge_intake_cases(_order, _material_archive, delivered_pkg),
+    do: (delivered_pkg && delivered_pkg.final_cases) || %{}
+
+  defp resolve_delivered_sha256(%{sha256: sha}, _artifacts, _order) when is_binary(sha), do: sha
+  defp resolve_delivered_sha256(_pkg, %{staged_sha256: sha}, _order) when is_binary(sha), do: sha
+
+  defp resolve_delivered_sha256(_pkg, _artifacts, %Order{staged_sha256: sha}) when is_binary(sha),
+    do: sha
+
+  defp resolve_delivered_sha256(_pkg, _artifacts, _order), do: nil
+
+  defp resolve_delivered_size(%{size: size}, _artifacts) when is_integer(size), do: size
+
+  defp resolve_delivered_size(_pkg, %{staged_archive: bytes}) when is_binary(bytes),
+    do: byte_size(bytes)
+
+  defp resolve_delivered_size(_pkg, _artifacts), do: nil
+
+  defp inspect_material_intake(%Order{lane: :skills} = order, bytes) when is_binary(bytes) do
+    case Package.inspect_skills_intake(bytes,
+           allow_synthesized_env: Order.synthesized_env?(order)
+         ) do
       {:ok, info} -> info
       _ -> nil
     end
   end
 
-  defp inspect_material_intake(_bytes), do: nil
+  defp inspect_material_intake(_order, _bytes), do: nil
 
   defp extract_material_cases(bytes) when is_binary(bytes),
     do: SkillDiff.extract_intake_cases(bytes)
@@ -411,8 +466,13 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                     </span>
                   </div>
 
-                  <p :if={@order.agent_wallet} id="track-agent-attribution" class="project-note">
-                    Submitted by paired agent <strong :if={@agent_name}>{@agent_name}</strong>
+                  <p
+                    :if={present?(@order.agent_wallet)}
+                    id="track-agent-attribution"
+                    class="project-note"
+                  >
+                    Submitted by paired agent
+                    <strong :if={present?(@agent_name)}>{@agent_name}</strong>
                     <code title={@order.agent_wallet}>{short_wallet(@order.agent_wallet)}</code>
                   </p>
 
@@ -420,13 +480,44 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                     {@claim_notice}
                   </Primitives.notice>
 
+                  <Primitives.notice
+                    :if={@order.disputed_at}
+                    id="track-dispute-notice"
+                    tone="warning"
+                  >
+                    A Stripe payment dispute is recorded for this order; automated release is paused until resolved.
+                  </Primitives.notice>
+
+                  <Primitives.notice
+                    :if={
+                      @order.refunded_at ||
+                        @order.refund_state in [:refund_due, :refund_submitted, :refund_failed]
+                    }
+                    id="track-refund-notice"
+                    tone={if @order.refund_state == :refund_failed, do: "warning", else: "info"}
+                  >
+                    {track_refund_line(@order)}
+                  </Primitives.notice>
+
                   <div class="project-download__action">
+                    <a
+                      :if={
+                        Order.stripe_rail?(@order) and @order.state == :awaiting_payment and
+                          is_nil(@order.paid_at) and Order.stripe_checkout_url(@order)
+                      }
+                      id="track-stripe-checkout-btn"
+                      href={Order.stripe_checkout_url(@order)}
+                      class="rg-button rg-button--primary"
+                      rel="noopener noreferrer"
+                    >
+                      Complete card checkout on Stripe ↗
+                    </a>
                     <a
                       :if={@auth_mode == :owner}
                       href={~p"/techtree/account/orders/#{@order.id}"}
                       class="rg-button rg-button--secondary"
                     >
-                      Open in Account → Orders
+                      Open in Account <span class="tt-dir-arrow" aria-hidden="true">→</span> Orders
                     </a>
                     <a
                       :if={@auth_mode == :owner and is_binary(@order.delivered_project_id)}
@@ -455,20 +546,21 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                       <dd>{Services.fetch!(@order.lane).name}</dd>
                     </div>
                     <div>
+                      <dt>Payment rail</dt>
+                      <dd>{track_rail_label(@order)}</dd>
+                    </div>
+                    <div>
                       <dt>Preferred model</dt>
                       <dd>
-                        <code>{@order.preferred_model || "gemini-4-neon"}</code>
-                        <span
-                          :if={@order.runbook && is_binary(@order.runbook.target_effort)}
+                        <code>{@order.preferred_model || "gemini-4-neon"}</code><span
+                          :if={@order.runbook && present?(@order.runbook.target_effort)}
                           class="project-note"
-                        >
-                          · {@order.runbook.target_effort} effort
-                        </span>
+                        > · {@order.runbook.target_effort} effort</span>
                       </dd>
                     </div>
-                    <div :if={@order.runbook && is_binary(@order.runbook.env_mode)}>
+                    <div :if={@order.runbook && present?(@order.runbook.env_mode)}>
                       <dt>Env mode</dt>
-                      <dd><code>{@order.runbook.env_mode}</code></dd>
+                      <dd>{SkillInsights.human_env_mode(@order.runbook.env_mode)}</dd>
                     </div>
                     <div :if={@order.material_sha256}>
                       <dt>Input SHA-256</dt>
@@ -505,8 +597,9 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                     <h3>Recent events</h3>
                     <ul>
                       <li :for={ev <- Enum.reverse(live_events(@order))}>
-                        <strong>{ev["stage"]}</strong>
-                        <span> · {ev["message"]}</span>
+                        <strong>{SkillInsights.human_stage(ev["stage"])}</strong><span :if={
+                          present?(ev["message"])
+                        }> · {ev["message"]}</span>
                         <% formatted_at = Format.format_iso_at(ev["at"]) %>
                         <span :if={formatted_at} class="project-note"> ({formatted_at})</span>
                       </li>
@@ -564,15 +657,21 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                 </section>
 
                 <section
-                  :if={@order.state == :delivered and @delivered_manifest}
+                  :if={@order.state == :delivered}
                   id="track-delivered-summary"
                   class="account-panel"
                   aria-labelledby="track-delivered-title"
                 >
                   <div class="project-verdict__head">
                     <h2 id="track-delivered-title">Delivered verdict &amp; package</h2>
-                    <Primitives.status tone={verdict_tone(@delivered_manifest["verdict"])}>
+                    <Primitives.status
+                      :if={@delivered_manifest}
+                      tone={verdict_tone(@delivered_manifest["verdict"])}
+                    >
                       {verdict_label(@delivered_manifest["verdict"])}
+                    </Primitives.status>
+                    <Primitives.status :if={is_nil(@delivered_manifest)} tone="success">
+                      Delivered
                     </Primitives.status>
                   </div>
 
@@ -580,8 +679,12 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                     {@order.handoff_explanation}
                   </p>
 
+                  <p :if={is_nil(@delivered_manifest)} class="project-note">
+                    The verified uplift archive is ready to download below.
+                  </p>
+
                   <dl
-                    :if={is_map(@delivered_manifest["summary"])}
+                    :if={is_map(@delivered_manifest && @delivered_manifest["summary"])}
                     class="project-facts project-facts--row"
                   >
                     <div>
@@ -602,7 +705,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                     <form
                       :if={@auth_mode == :token and is_binary(@status_token)}
                       method="post"
-                      action={~p"/api/v1/techtree/skills/uplift/#{@order.id}/package"}
+                      action={package_download_path(@order)}
                     >
                       <input type="hidden" name="status_token" value={@status_token} />
                       <button
@@ -617,6 +720,18 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                       :if={@auth_mode == :owner and is_binary(@order.delivered_project_id)}
                       id="track-owner-download-btn"
                       href={~p"/techtree/account/projects/#{@order.delivered_project_id}/package"}
+                      class="rg-button rg-button--primary"
+                      download
+                    >
+                      Download verified .tar.gz
+                    </a>
+                    <a
+                      :if={
+                        @auth_mode == :owner and is_nil(@order.delivered_project_id) and
+                          is_binary(@delivered_sha256)
+                      }
+                      id="track-owner-fallback-download-btn"
+                      href={package_download_path(@order)}
                       class="rg-button rg-button--primary"
                       download
                     >
@@ -727,8 +842,9 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
     case summary[key] do
       %{"solved" => solved, "attempts" => attempts}
       when is_integer(solved) and is_integer(attempts) and attempts > 0 ->
-        pct_str = Format.fixed(Format.share_pct(solved, attempts), 1)
-        "#{pct_str}% (#{Format.int(solved)}/#{Format.int(attempts)})"
+        clamped_solved = solved |> max(0) |> min(attempts)
+        pct_str = Format.fixed(Format.share_pct(clamped_solved, attempts), 1)
+        "#{pct_str}% (#{Format.int(clamped_solved)}/#{Format.int(attempts)})"
 
       _ ->
         pct(summary["#{key}_rate"])
@@ -737,8 +853,73 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
 
   defp summary_rate(_, _), do: "—"
 
+  defp present?(value) when is_binary(value), do: String.trim(value) != ""
+  defp present?(_), do: false
+
   defp pct(val) when is_number(val), do: "#{Format.fixed(Format.clamp_pct(val * 100.0), 1)}%"
   defp pct(_), do: "—"
 
   defp format_bytes(b), do: Format.bytes(b)
+
+  defp package_download_path(%Order{lane: :environments, id: id}),
+    do: ~p"/api/v1/techtree/environments/uplift/#{id}/package"
+
+  defp package_download_path(%Order{id: id}),
+    do: ~p"/api/v1/techtree/skills/uplift/#{id}/package"
+
+  defp track_rail_label(%Order{payment_rail: "stripe_checkout"}), do: "Stripe Checkout (USD)"
+  defp track_rail_label(%Order{payment_rail: "tempo_mpp"}), do: "Tempo MPP (USDC.e)"
+  defp track_rail_label(%Order{payment_rail: "base_x402"}), do: "Base x402 (USDC)"
+  defp track_rail_label(%Order{payment_rail: "arc_x402"}), do: "Arc x402 (USDC)"
+  defp track_rail_label(%Order{payment_rail: "arc_mpp"}), do: "Arc MPP (USDC)"
+  defp track_rail_label(%Order{payment_rail: "arc_direct"}), do: "Arc USDC"
+  defp track_rail_label(%Order{offer: "skills-pilot-card-v1"}), do: "Stripe card (USD)"
+
+  defp track_rail_label(%Order{payment_reference: "stripe:" <> _}), do: "Stripe Checkout (USD)"
+  defp track_rail_label(%Order{payment_reference: "tempo:" <> _}), do: "Tempo MPP (USDC.e)"
+  defp track_rail_label(%Order{payment_reference: "arc:" <> _}), do: "Arc USDC"
+  defp track_rail_label(%Order{payment_reference: "base:x402:" <> _}), do: "Base x402 (USDC)"
+  defp track_rail_label(_), do: "On-chain USDC"
+
+  defp track_refund_line(%Order{} = order) do
+    dest = refund_destination_label(order)
+    amount = refund_amount_label(order.refund_cents)
+    format_track_refund_status(order, amount, dest)
+  end
+
+  defp refund_destination_label(order) do
+    if Order.stripe_rail?(order),
+      do: "to your card via Stripe",
+      else: "to the original paying wallet"
+  end
+
+  defp refund_amount_label(cents) when is_integer(cents) and cents > 0, do: Format.cents(cents)
+  defp refund_amount_label(_), do: "full refund"
+
+  defp format_track_refund_status(%Order{refunded_at: %DateTime{}} = order, amount, dest) do
+    suffix =
+      case refund_reference_label(order) do
+        ref when is_binary(ref) -> " (#{ref})"
+        nil -> ""
+      end
+
+    "Refund confirmed: #{amount} returned #{dest}#{suffix}."
+  end
+
+  defp format_track_refund_status(%Order{refund_state: :refund_failed}, amount, dest),
+    do:
+      "Refund of #{amount} #{dest} encountered a provider error and is queued for operator review."
+
+  defp format_track_refund_status(_order, amount, dest),
+    do: "Refund due: #{amount} queued #{dest}."
+
+  defp refund_reference_label(%Order{stripe_refund_reference: ref})
+       when is_binary(ref) and ref != "",
+       do: ref
+
+  defp refund_reference_label(%Order{refund_transaction_hash: tx})
+       when is_binary(tx) and tx != "",
+       do: tx
+
+  defp refund_reference_label(_order), do: nil
 end

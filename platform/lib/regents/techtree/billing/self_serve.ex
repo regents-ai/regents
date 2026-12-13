@@ -1,0 +1,230 @@
+defmodule Regents.Techtree.Billing.SelfServe do
+  @moduledoc """
+  Canonical offer catalog, pricing, COGS ceilings, and default-closed
+  auto-release policy for self-serve 3-rail Techtree Uplift (`:skills` and
+  `:environments`).
+
+  Strictly separates buyer price (`accepted_max_cents`, `diagnostic_fee_cents`)
+  from internal factory COGS ceilings (`cogs_cap_cents`), and keeps
+  auto-release default-closed (`TECHTREE_AUTO_RELEASE_OFFERS=""`).
+  """
+
+  alias Regents.Techtree.Factory.SkillsX402Promo
+
+  @skills_offer "skills-pilot-x402-v1"
+  @environments_offer "environments-uplift-v1"
+  @default_envs_price_cents 1_000
+  @default_envs_diagnostic_fee_cents 0
+  @default_envs_cogs_cap_cents 7_500
+  @max_envs_cogs_cap_cents 7_500
+  @default_envs_max_slots 20
+
+  @type lane :: :skills | :environments
+
+  @doc "Canonical self-serve offer ID for a lane."
+  @spec offer_for_lane(lane()) :: String.t()
+  def offer_for_lane(:skills), do: @skills_offer
+  def offer_for_lane(:environments), do: @environments_offer
+
+  @doc "All canonical self-serve offer IDs."
+  @spec offers() :: [String.t()]
+  def offers, do: [@skills_offer, @environments_offer]
+
+  @doc "Whether `offer` is a canonical self-serve 3-rail uplift offer."
+  @spec self_serve_offer?(term()) :: boolean()
+  def self_serve_offer?(offer) when offer in [@skills_offer, @environments_offer], do: true
+  def self_serve_offer?(_), do: false
+
+  @doc "Returns the lane atom for a self-serve offer ID."
+  @spec lane_for_offer(String.t()) :: lane() | nil
+  def lane_for_offer(@skills_offer), do: :skills
+  def lane_for_offer(@environments_offer), do: :environments
+  def lane_for_offer(_), do: nil
+
+  @doc "Buyer price in USD cents for a self-serve lane."
+  @spec price_cents(lane()) :: pos_integer()
+  def price_cents(:skills), do: SkillsX402Promo.price_cents()
+
+  def price_cents(:environments) do
+    case Application.get_env(
+           :regents,
+           :techtree_envs_uplift_price_cents,
+           @default_envs_price_cents
+         ) do
+      cents when is_integer(cents) and cents >= 1 and cents <= 89_900 -> cents
+      _ -> @default_envs_price_cents
+    end
+  end
+
+  @doc "Diagnostic fee in USD cents for a self-serve lane (clamped to `0..price_cents(lane)`)."
+  @spec diagnostic_fee_cents(lane()) :: non_neg_integer()
+  def diagnostic_fee_cents(:skills), do: SkillsX402Promo.diagnostic_fee_cents()
+
+  def diagnostic_fee_cents(:environments) do
+    price = price_cents(:environments)
+
+    raw =
+      Application.get_env(
+        :regents,
+        :techtree_envs_uplift_diagnostic_fee_cents,
+        @default_envs_diagnostic_fee_cents
+      )
+
+    case raw do
+      fee when is_integer(fee) and fee >= 0 -> min(fee, price)
+      _ -> min(@default_envs_diagnostic_fee_cents, price)
+    end
+  end
+
+  @doc "Internal factory COGS cap in USD cents (never exposed in public responses)."
+  @spec cogs_cap_cents(lane()) :: pos_integer()
+  def cogs_cap_cents(:skills), do: SkillsX402Promo.cogs_cap_cents()
+
+  def cogs_cap_cents(:environments) do
+    case Application.get_env(
+           :regents,
+           :techtree_envs_uplift_cogs_cap_cents,
+           @default_envs_cogs_cap_cents
+         ) do
+      cap when is_integer(cap) and cap >= 1 and cap <= @max_envs_cogs_cap_cents -> cap
+      _ -> @default_envs_cogs_cap_cents
+    end
+  end
+
+  @doc "Hard maximum internal COGS limit in USD cents."
+  @spec max_cogs_cap_cents(lane()) :: pos_integer()
+  def max_cogs_cap_cents(:skills), do: SkillsX402Promo.max_cogs_cap_cents()
+  def max_cogs_cap_cents(:environments), do: @max_envs_cogs_cap_cents
+
+  @doc "Maximum concurrent/completed self-serve slots for a lane."
+  @spec max_slots(lane()) :: non_neg_integer()
+  def max_slots(:skills), do: SkillsX402Promo.max_slots()
+
+  def max_slots(:environments) do
+    case Application.get_env(
+           :regents,
+           :techtree_envs_uplift_max_slots,
+           @default_envs_max_slots
+         ) do
+      n when is_integer(n) and n >= 0 and n <= 10_000 -> n
+      _ -> @default_envs_max_slots
+    end
+  end
+
+  @doc "Campaign-level aggregate internal COGS ceiling for a self-serve lane."
+  @spec campaign_cogs_ceiling_cents(lane()) :: pos_integer()
+  def campaign_cogs_ceiling_cents(:skills), do: SkillsX402Promo.campaign_cogs_ceiling_cents()
+
+  def campaign_cogs_ceiling_cents(:environments) do
+    case Application.get_env(:regents, :techtree_envs_uplift_campaign_cogs_ceiling_cents, 150_000) do
+      cap when is_integer(cap) and cap >= 1 and cap <= 2_000_000 -> cap
+      _ -> 150_000
+    end
+  end
+
+  @doc """
+  Allowlisted offer SKUs permitted to auto-release from `:review` to `:delivered`.
+  Defaults strictly closed (`[]`).
+
+  Reads `:techtree_auto_release_offers` (populated from
+  `TECHTREE_AUTO_RELEASE_OFFERS`), plus honors legacy
+  `TECHTREE_SKILLS_X402_AUTO_RELEASE=true` for `"skills-pilot-x402-v1"` only
+  when `:techtree_auto_release_offers` is unset.
+  """
+  @spec auto_release_offers() :: [String.t()]
+  def auto_release_offers do
+    configured =
+      case Application.fetch_env(:regents, :techtree_auto_release_offers) do
+        {:ok, list} when is_list(list) ->
+          Enum.filter(list, &self_serve_offer?/1)
+
+        {:ok, raw} when is_binary(raw) ->
+          raw
+          |> String.split(",", trim: true)
+          |> Enum.map(&String.trim/1)
+          |> Enum.filter(&self_serve_offer?/1)
+
+        _unset ->
+          if SkillsX402Promo.auto_release?(), do: [@skills_offer], else: []
+      end
+
+    Enum.uniq(configured)
+  end
+
+  @doc "Whether `offer` is currently enabled for verified system auto-release."
+  @spec auto_release_enabled?(term()) :: boolean()
+  def auto_release_enabled?(offer) when is_binary(offer), do: offer in auto_release_offers()
+  def auto_release_enabled?(_), do: false
+
+  @doc "Formatted USD/USDC string for a lane's current price."
+  @spec price_usdc(lane(), pos_integer() | nil) :: String.t()
+  def price_usdc(lane, cents \\ nil) do
+    SkillsX402Promo.format_cents_usdc(cents || price_cents(lane))
+  end
+
+  @doc "Short human-readable description for x402, MPP, and Stripe Checkout."
+  @spec description(lane(), pos_integer() | nil) :: String.t()
+  def description(:skills, cents), do: SkillsX402Promo.description(cents || price_cents(:skills))
+
+  def description(:environments, cents) do
+    price = price_usdc(:environments, cents)
+
+    "Techtree Environment Uplift ($#{price} across Base x402, Tempo MPP, Arc USDC, and Stripe Checkout; verifiable Harbor/OpenEnv tasks with oracle=1.0 and nop=0.0 soundness gates)"
+  end
+
+  @doc "Stripe Checkout product title for a lane."
+  @spec product_name(lane()) :: String.t()
+  def product_name(:skills), do: "Techtree Skill Uplift"
+  def product_name(:environments), do: "Techtree Environment Uplift"
+
+  @doc "Commercial terms recorded on newly created self-serve orders."
+  @spec terms(lane(), pos_integer() | nil, non_neg_integer() | nil) :: String.t()
+  def terms(lane, cents \\ nil, diag \\ nil)
+
+  def terms(:skills, cents, diag),
+    do:
+      SkillsX402Promo.terms(
+        cents || price_cents(:skills),
+        if(is_nil(diag), do: diagnostic_fee_cents(:skills), else: diag)
+      )
+
+  def terms(:environments, cents, diag) do
+    price = cents || price_cents(:environments)
+    fee = min(if(is_nil(diag), do: diagnostic_fee_cents(:environments), else: diag), price)
+    price_str = SkillsX402Promo.format_cents_usdc(price)
+    refund_str = SkillsX402Promo.format_cents_usdc(max(price - fee, 0))
+
+    if fee == 0 do
+      "Prepaid self-serve Environment Uplift ($#{price_str}). Includes deterministic Harbor/OpenEnv task synthesis, oracle=1.0 and nop=0.0 soundness checks, zero-leakage split verification, and rerunnable package delivery. Insufficient-task or failed runs earn a full $#{price_str} refund."
+    else
+      fee_str = SkillsX402Promo.format_cents_usdc(fee)
+
+      "Prepaid self-serve Environment Uplift ($#{price_str} maximum). An accepted verified environment costs $#{price_str}. An insufficient-task diagnostic retains $#{fee_str} and refunds $#{refund_str}. Failure before a valid report earns a full $#{price_str} refund."
+    end
+  end
+
+  @doc "Public slot summary map for a lane."
+  @spec slot_summary(lane(), non_neg_integer(), boolean()) :: map()
+  def slot_summary(lane, used, budget_ok? \\ true)
+
+  def slot_summary(:skills, used, budget_ok?),
+    do: SkillsX402Promo.slot_summary(used, budget_ok?)
+
+  def slot_summary(:environments, used, budget_ok?) do
+    max_s = max_slots(:environments)
+    remaining = if budget_ok?, do: max(max_s - used, 0), else: 0
+    cents = price_cents(:environments)
+
+    %{
+      offer: @environments_offer,
+      lane: "environments",
+      price_cents: cents,
+      price_usdc: SkillsX402Promo.format_cents_usdc(cents),
+      diagnostic_fee_cents: diagnostic_fee_cents(:environments),
+      max_slots: max_s,
+      slots_used: used,
+      slots_remaining: remaining,
+      open: remaining > 0
+    }
+  end
+end

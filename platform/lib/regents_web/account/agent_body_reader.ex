@@ -22,36 +22,39 @@ defmodule RegentsWeb.Account.AgentBodyReader do
   # The optional 2 MiB trace is JSON text escaped inside the bridge's JSON envelope.
   @techtree_result_metadata_limit 2 * (2 * 1024 * 1024) + 65_536
   @techtree_deliver_limit 4 * div(128 * 1024 * 1024 + 2, 3) + @techtree_result_metadata_limit
+  # Stripe webhook deliveries are strictly capped at 64 KiB and verified over exact raw bytes.
+  @techtree_stripe_webhook_limit 65_536
 
   def read_body(conn, opts) do
     cond do
+      techtree_stripe_webhook_post?(conn) ->
+        techtree_stripe_webhook_body(conn, opts)
+
       techtree_publication_post?(conn) ->
         publication_body(conn, opts)
 
-      techtree_model_climb_post?(conn) ->
-        Siwa.AgentAuthPlug.read_body(
-          conn,
-          opts,
-          Regents.Techtree.ModelClimb.Proof.maximum_bytes()
-        )
-
-      techtree_order_post?(conn) ->
-        Siwa.AgentAuthPlug.read_body(conn, opts, @techtree_order_limit)
-
-      limit = techtree_factory_result_limit(conn) ->
+      limit = bounded_raw_limit(conn) ->
         read_bounded_body(conn, opts, limit, [])
 
-      patchbay_scan_post?(conn) ->
-        read_bounded_body(conn, opts, @patchbay_scan_limit, [])
-
-      autolaunch_draft_patch?(conn) ->
-        Siwa.AgentAuthPlug.read_body(conn, opts, @draft_limit)
-
-      limit = signed_limit(conn) ->
+      limit = siwa_signed_limit(conn) ->
         Siwa.AgentAuthPlug.read_body(conn, opts, limit)
 
       true ->
         RegentIdentity.BodyReader.read_body(conn, opts)
+    end
+  end
+
+  defp bounded_raw_limit(conn) do
+    techtree_factory_result_limit(conn) ||
+      if(patchbay_scan_post?(conn), do: @patchbay_scan_limit)
+  end
+
+  defp siwa_signed_limit(conn) do
+    cond do
+      techtree_model_climb_post?(conn) -> Regents.Techtree.ModelClimb.Proof.maximum_bytes()
+      techtree_order_post?(conn) -> @techtree_order_limit
+      autolaunch_draft_patch?(conn) -> @draft_limit
+      true -> signed_limit(conn)
     end
   end
 
@@ -75,6 +78,24 @@ defmodule RegentsWeb.Account.AgentBodyReader do
         error
     end
   end
+
+  defp techtree_stripe_webhook_body(conn, opts) do
+    case read_bounded_body(conn, opts, @techtree_stripe_webhook_limit, []) do
+      {:ok, body, conn} ->
+        {:ok, body, Plug.Conn.put_private(conn, :techtree_stripe_raw_body, body)}
+
+      other ->
+        other
+    end
+  end
+
+  defp techtree_stripe_webhook_post?(%{
+         method: "POST",
+         path_info: ["api", "v1", "techtree", "stripe", "webhook"]
+       }),
+       do: true
+
+  defp techtree_stripe_webhook_post?(_conn), do: false
 
   defp publication_body(conn, opts) do
     case Siwa.AgentAuthPlug.read_body(conn, opts, Regents.Techtree.Network.maximum_body_bytes()) do
@@ -119,14 +140,16 @@ defmodule RegentsWeb.Account.AgentBodyReader do
 
   defp techtree_order_post?(%{
          method: "POST",
-         path_info: ["api", "v1", "techtree", "skills", "uplift", "x402"]
-       }),
+         path_info: ["api", "v1", "techtree", lane, "uplift"]
+       })
+       when lane in ["skills", "environments"],
        do: true
 
   defp techtree_order_post?(%{
          method: "POST",
-         path_info: ["api", "v1", "techtree", "skills", "uplift"]
-       }),
+         path_info: ["api", "v1", "techtree", lane, "uplift", rail]
+       })
+       when lane in ["skills", "environments"] and rail in ["x402", "mpp", "stripe"],
        do: true
 
   defp techtree_order_post?(_conn), do: false

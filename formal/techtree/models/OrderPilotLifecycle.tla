@@ -25,9 +25,9 @@ CONSTANTS
 
 States == {
   "intake", "awaiting_payment", "paid", "running",
-  "review", "delivered", "failed", "cancelled"
+  "review", "delivered", "failed", "cancelled", "expired"
 }
-ClosedStates == {"delivered", "failed", "cancelled"}
+ClosedStates == {"delivered", "failed", "cancelled", "expired"}
 
 VARIABLES
   orderState,                \* current AshStateMachine state of the pilot order
@@ -38,12 +38,14 @@ VARIABLES
   refundDue,                 \* TRUE when failure/cancellation/diagnostic refund owed
   refundCount,               \* count of recorded refunds (<= 1)
   deliveredCount,            \* count of delivered projects (<= 1)
+  disputed,                  \* TRUE once a Stripe dispute/chargeback is open
+  autoReleasedWhileDisputed, \* ghost: TRUE if SelfServeAutoRelease fired while disputed
   refundedWhileActiveOrUnpaid, \* ghost: TRUE if refund recorded on open or unpaid order
   startedUnapproved          \* ghost: TRUE if start_pilot ran without both approvals
 
 vars == <<
   orderState, paid, paymentApproved, materialsApproved, started,
-  refundDue, refundCount, deliveredCount,
+  refundDue, refundCount, deliveredCount, disputed, autoReleasedWhileDisputed,
   refundedWhileActiveOrUnpaid, startedUnapproved
 >>
 
@@ -56,6 +58,8 @@ TypeOK ==
   /\ refundDue \in BOOLEAN
   /\ refundCount \in 0..2
   /\ deliveredCount \in 0..2
+  /\ disputed \in BOOLEAN
+  /\ autoReleasedWhileDisputed \in BOOLEAN
   /\ refundedWhileActiveOrUnpaid \in BOOLEAN
   /\ startedUnapproved \in BOOLEAN
 
@@ -68,6 +72,8 @@ Init ==
   /\ refundDue = FALSE
   /\ refundCount = 0
   /\ deliveredCount = 0
+  /\ disputed = FALSE
+  /\ autoReleasedWhileDisputed = FALSE
   /\ refundedWhileActiveOrUnpaid = FALSE
   /\ startedUnapproved = FALSE
 
@@ -75,33 +81,49 @@ SendInvoice ==
   /\ orderState = "intake"
   /\ orderState' = "awaiting_payment"
   /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
-                 refundDue, refundCount, deliveredCount,
-                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+                 refundDue, refundCount, deliveredCount, disputed,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid, startedUnapproved>>
 
 RecordPayment ==
   /\ orderState = "awaiting_payment"
   /\ ~paid
   /\ paid' = TRUE
   /\ UNCHANGED <<orderState, paymentApproved, materialsApproved, started,
-                 refundDue, refundCount, deliveredCount,
-                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+                 refundDue, refundCount, deliveredCount, disputed,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid, startedUnapproved>>
 
 CancelUnpaid ==
   /\ orderState \in {"intake", "awaiting_payment"}
   /\ ~paid
   /\ orderState' = "cancelled"
   /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
-                 refundDue, refundCount, deliveredCount,
-                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+                 refundDue, refundCount, deliveredCount, disputed,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+ExpireSelfServeReservation ==
+  /\ orderState = "awaiting_payment"
+  /\ ~paid
+  /\ orderState' = "expired"
+  /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
+                 refundDue, refundCount, deliveredCount, disputed,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid, startedUnapproved>>
 
 RecordCancelledPayment ==
-  /\ orderState = "cancelled"
+  /\ orderState \in {"cancelled", "expired"}
   /\ ~paid
   /\ paid' = TRUE
   /\ refundDue' = TRUE
   /\ UNCHANGED <<orderState, paymentApproved, materialsApproved, started,
-                 refundCount, deliveredCount,
-                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+                 refundCount, deliveredCount, disputed,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+DisputeOrder ==
+  /\ paid
+  /\ ~disputed
+  /\ disputed' = TRUE
+  /\ UNCHANGED <<orderState, paid, paymentApproved, materialsApproved, started,
+                 refundDue, refundCount, deliveredCount,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid, startedUnapproved>>
 
 ApprovePayment ==
   /\ orderState \in {"awaiting_payment", "paid"}
@@ -110,8 +132,8 @@ ApprovePayment ==
   /\ ~paymentApproved
   /\ paymentApproved' = TRUE
   /\ UNCHANGED <<orderState, paid, materialsApproved, started,
-                 refundDue, refundCount, deliveredCount,
-                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+                 refundDue, refundCount, deliveredCount, disputed,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid, startedUnapproved>>
 
 ApproveMaterials ==
   /\ orderState \in {"awaiting_payment", "paid"}
@@ -119,8 +141,8 @@ ApproveMaterials ==
   /\ ~materialsApproved
   /\ materialsApproved' = TRUE
   /\ UNCHANGED <<orderState, paid, paymentApproved, started,
-                 refundDue, refundCount, deliveredCount,
-                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+                 refundDue, refundCount, deliveredCount, disputed,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid, startedUnapproved>>
 
 \* Uploading replacement materials clears prior materials_approved_at atomically.
 ReplaceMaterials ==
@@ -129,8 +151,8 @@ ReplaceMaterials ==
   /\ materialsApproved
   /\ materialsApproved' = FALSE
   /\ UNCHANGED <<orderState, paid, paymentApproved, started,
-                 refundDue, refundCount, deliveredCount,
-                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+                 refundDue, refundCount, deliveredCount, disputed,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid, startedUnapproved>>
 
 \* Founder starts pilot work; requires both payment and current materials approvals.
 StartPilot ==
@@ -142,7 +164,8 @@ StartPilot ==
   /\ started' = TRUE
   /\ startedUnapproved' = (startedUnapproved \/ ~(paymentApproved /\ materialsApproved))
   /\ UNCHANGED <<paid, paymentApproved, materialsApproved, refundDue,
-                 refundCount, deliveredCount, refundedWhileActiveOrUnpaid>>
+                 refundCount, deliveredCount, disputed,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid>>
 
 EndPrepaidPilot ==
   /\ orderState \in {"awaiting_payment", "paid"}
@@ -151,23 +174,23 @@ EndPrepaidPilot ==
   /\ orderState' = "cancelled"
   /\ refundDue' = TRUE
   /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
-                 refundCount, deliveredCount,
-                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+                 refundCount, deliveredCount, disputed,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid, startedUnapproved>>
 
 Claim ==
   /\ orderState = "paid"
   /\ started
   /\ orderState' = "running"
   /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
-                 refundDue, refundCount, deliveredCount,
-                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+                 refundDue, refundCount, deliveredCount, disputed,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid, startedUnapproved>>
 
 StagePilot ==
   /\ orderState = "running"
   /\ orderState' = "review"
   /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
-                 refundDue, refundCount, deliveredCount,
-                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+                 refundDue, refundCount, deliveredCount, disputed,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid, startedUnapproved>>
 
 FailOrder ==
   /\ orderState \in {"paid", "running"}
@@ -175,8 +198,8 @@ FailOrder ==
   /\ orderState' = "failed"
   /\ refundDue' = TRUE
   /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
-                 refundCount, deliveredCount,
-                 refundedWhileActiveOrUnpaid, startedUnapproved>>
+                 refundCount, deliveredCount, disputed,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid, startedUnapproved>>
 
 ReleasePilot ==
   /\ orderState = "review"
@@ -184,7 +207,18 @@ ReleasePilot ==
   /\ orderState' = "delivered"
   /\ deliveredCount' = 1
   /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
-                 refundDue, refundCount,
+                 refundDue, refundCount, disputed,
+                 autoReleasedWhileDisputed, refundedWhileActiveOrUnpaid, startedUnapproved>>
+
+AutoReleaseSelfServe ==
+  /\ orderState = "review"
+  /\ deliveredCount = 0
+  /\ ~disputed
+  /\ orderState' = "delivered"
+  /\ deliveredCount' = 1
+  /\ autoReleasedWhileDisputed' = (autoReleasedWhileDisputed \/ disputed)
+  /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
+                 refundDue, refundCount, disputed,
                  refundedWhileActiveOrUnpaid, startedUnapproved>>
 
 ReleasePilotWithRefund ==
@@ -194,7 +228,8 @@ ReleasePilotWithRefund ==
   /\ deliveredCount' = 1
   /\ refundDue' = TRUE
   /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
-                 refundCount, refundedWhileActiveOrUnpaid, startedUnapproved>>
+                 refundCount, disputed, autoReleasedWhileDisputed,
+                 refundedWhileActiveOrUnpaid, startedUnapproved>>
 
 \* Refund may only be recorded once, on a paid order in a closed state.
 RecordRefund ==
@@ -205,7 +240,8 @@ RecordRefund ==
   /\ refundedWhileActiveOrUnpaid' =
        (refundedWhileActiveOrUnpaid \/ (orderState \notin ClosedStates) \/ ~paid)
   /\ UNCHANGED <<orderState, paid, paymentApproved, materialsApproved, started,
-                 refundDue, deliveredCount, startedUnapproved>>
+                 refundDue, deliveredCount, disputed,
+                 autoReleasedWhileDisputed, startedUnapproved>>
 
 \* Founder-initiated manual promo refund (`issue_manual_refund` with `cancel_job: true`):
 \* Atomically closes an open paid order into `"cancelled"` and records the single refund
@@ -218,7 +254,8 @@ FounderManualRefundAndCancel ==
   /\ refundDue' = TRUE
   /\ refundCount' = 1
   /\ UNCHANGED <<paid, paymentApproved, materialsApproved, started,
-                 deliveredCount, refundedWhileActiveOrUnpaid, startedUnapproved>>
+                 deliveredCount, disputed, autoReleasedWhileDisputed,
+                 refundedWhileActiveOrUnpaid, startedUnapproved>>
 
 RejectNoOp ==
   UNCHANGED vars
@@ -227,7 +264,9 @@ Next ==
   \/ SendInvoice
   \/ RecordPayment
   \/ CancelUnpaid
+  \/ ExpireSelfServeReservation
   \/ RecordCancelledPayment
+  \/ DisputeOrder
   \/ ApprovePayment
   \/ ApproveMaterials
   \/ ReplaceMaterials
@@ -237,6 +276,7 @@ Next ==
   \/ StagePilot
   \/ FailOrder
   \/ ReleasePilot
+  \/ AutoReleaseSelfServe
   \/ ReleasePilotWithRefund
   \/ RecordRefund
   \/ FounderManualRefundAndCancel
@@ -255,4 +295,7 @@ StartRequiresApprovals ==
 
 SingleDelivery ==
   deliveredCount <= 1
+
+NoAutoReleaseWhileDisputed ==
+  ~autoReleasedWhileDisputed
 ====

@@ -3,8 +3,11 @@ defmodule RegentsWeb.AdminPilotsLive do
   use RegentsWeb, :live_view
 
   alias Regent.Primitives
+  alias Regents.Techtree.Billing.{SelfServe, WebhookQuarantine}
   alias Regents.Techtree.{Enquiries, Factory}
   alias Regents.Techtree.Projects.Package
+  alias RegentsWeb.Showcase.BreakUi
+  alias RegentsWeb.Techtree.{BreakUiFixtures, CoreComponents, Format}
   alias RegentsWeb.Techtree.Components.SkillInsights
 
   alias Regents.Techtree.Factory.{
@@ -19,6 +22,7 @@ defmodule RegentsWeb.AdminPilotsLive do
   @lanes [:skills, :evals, :environments, :models, :forecasting, :model_climb]
   @outreach_stages [:contacted, :replied, :committed, :pilot_opened, :declined]
   @state_filters ~w(all active paid running review delivered failed refunded)
+  @desk_page_size 25
   # $150/hr = $2.50/min = 250 cents/min internal founder handling benchmark.
   @handling_cents_per_minute 250
 
@@ -42,9 +46,14 @@ defmodule RegentsWeb.AdminPilotsLive do
        outreach: [],
        dod: dod_scoreboard([]),
        promo_slots: SkillsX402Promo.slot_summary(0),
+       envs_slots: SelfServe.slot_summary(:environments, 0),
+       quarantined_webhooks_count: 0,
        fileverse_enabled?: Fileverse.configured?(),
        state_filter: "all",
        filtered_orders: [],
+       orders_page: 1,
+       outreach_page: 1,
+       enquiries_page: 1,
        stalled_paid_orders: [],
        staged_env_evolution: nil,
        order: nil
@@ -53,10 +62,31 @@ defmodule RegentsWeb.AdminPilotsLive do
   end
 
   @impl true
-  def handle_params(%{"id" => id}, _uri, socket), do: {:noreply, load_order(socket, id)}
+  def handle_params(%{"id" => id} = params, _uri, socket) do
+    if dev_break_ui_active?(params, socket) do
+      mode = BreakUiFixtures.resolve_mode(params, socket)
+      {:noreply, assign(socket, BreakUiFixtures.admin_pilots_show_assigns(mode, id))}
+    else
+      {:noreply, load_order(socket, id)}
+    end
+  end
 
   def handle_params(params, _uri, socket) do
-    {:noreply, load_desk(socket, params)}
+    if dev_break_ui_active?(params, socket) do
+      mode = BreakUiFixtures.resolve_mode(params, socket)
+
+      {:noreply,
+       socket
+       |> assign(orders_page: 1, outreach_page: 1, enquiries_page: 1)
+       |> assign(BreakUiFixtures.admin_pilots_index_assigns(mode, params))}
+    else
+      {:noreply, load_desk(socket, params)}
+    end
+  end
+
+  defp dev_break_ui_active?(params, socket) do
+    BreakUi.enabled?() and
+      (is_nil(socket.assigns[:admin]) or BreakUiFixtures.resolve_mode(params, socket) != :demo)
   end
 
   defp load_desk(socket, params \\ %{}) do
@@ -72,25 +102,21 @@ defmodule RegentsWeb.AdminPilotsLive do
         enquiry = Enum.find(page.results, &(&1.id == params["enquiry"]))
         filter = normalize_filter(params["state"] || socket.assigns[:state_filter] || "all")
 
-        promo_slots =
-          case Factory.x402_promo_slot_status() do
-            {:ok, summary} -> summary
-            _ -> SkillsX402Promo.slot_summary(0)
-          end
-
         assign(socket,
           order: nil,
           orders: orders,
           state_filter: filter,
           filtered_orders: filter_orders(orders, filter),
           stalled_paid_orders: stalled_paid_orders(orders),
-          promo_slots: promo_slots,
+          promo_slots: fetch_promo_slots(),
+          envs_slots: fetch_envs_slots(),
+          quarantined_webhooks_count: WebhookQuarantine.pending_count(),
           fileverse_enabled?: Fileverse.configured?(),
           outreach: outreach,
           figures: figures(orders, outreach),
           dod: dod_scoreboard(orders),
           enquiries: page.results,
-          lane: if(enquiry, do: enquiry.service, else: socket.assigns[:lane] || :skills),
+          lane: resolve_desk_lane(enquiry, socket),
           selected_enquiry: enquiry
         )
 
@@ -109,6 +135,23 @@ defmodule RegentsWeb.AdminPilotsLive do
         |> note(:error, "The pilot desk could not be loaded. Refresh to try again.")
     end
   end
+
+  defp fetch_promo_slots do
+    case Factory.x402_promo_slot_status() do
+      {:ok, summary} -> summary
+      _ -> SkillsX402Promo.slot_summary(0)
+    end
+  end
+
+  defp fetch_envs_slots do
+    case Factory.self_serve_slot_status(:environments) do
+      {:ok, summary} -> summary
+      _ -> SelfServe.slot_summary(:environments, 0)
+    end
+  end
+
+  defp resolve_desk_lane(nil, socket), do: socket.assigns[:lane] || :skills
+  defp resolve_desk_lane(enquiry, _socket), do: enquiry.service
 
   @impl true
   def handle_info({:pilot_payment_verified, id}, socket) do
@@ -156,8 +199,21 @@ defmodule RegentsWeb.AdminPilotsLive do
     {:noreply,
      assign(socket,
        state_filter: filter,
-       filtered_orders: filter_orders(socket.assigns.orders || [], filter)
+       filtered_orders: filter_orders(socket.assigns.orders || [], filter),
+       orders_page: 1
      )}
+  end
+
+  def handle_event("orders_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :orders_page, Format.parse_page(page))}
+  end
+
+  def handle_event("outreach_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :outreach_page, Format.parse_page(page))}
+  end
+
+  def handle_event("enquiries_page", %{"page" => page}, socket) do
+    {:noreply, assign(socket, :enquiries_page, Format.parse_page(page))}
   end
 
   def handle_event("select_quote", %{"pilot" => attrs}, socket) do
@@ -436,6 +492,14 @@ defmodule RegentsWeb.AdminPilotsLive do
     end
   end
 
+  def handle_event("trigger_stripe_refund", _params, socket) do
+    apply_action(
+      socket,
+      &Factory.trigger_stripe_refund(&1, &2),
+      "Stripe refund queued via Oban."
+    )
+  end
+
   def handle_event("sync_fileverse", _params, socket) do
     apply_action(
       socket,
@@ -706,7 +770,29 @@ defmodule RegentsWeb.AdminPilotsLive do
 
   defp outreach_stages, do: @outreach_stages
   defp pilot_lanes, do: @lanes
-  defp progress_pct(value, target) when target > 0, do: min(round(value * 100 / target), 100)
+  defp progress_pct(value, target), do: round(Format.share_pct(value, target))
+  defp non_neg_int(n) when is_integer(n), do: max(0, n)
+  defp non_neg_int(_), do: 0
+
+  defp format_figure(n) when is_integer(n), do: Format.int(n)
+  defp format_figure(other), do: other
+
+  defp present?(value) when is_binary(value), do: String.trim(value) != ""
+  defp present?(_), do: false
+
+  defp format_score(score) when is_number(score), do: Format.number(score, 3)
+  defp format_score(nil), do: "unmeasured"
+  defp format_score(other), do: to_string(other)
+
+  defp human_refund_state(:not_due), do: "None"
+  defp human_refund_state(:refund_due), do: "Refund due"
+  defp human_refund_state(:refund_submitted), do: "Refund submitted"
+  defp human_refund_state(:refunded), do: "Refunded"
+  defp human_refund_state(:refund_failed), do: "Refund failed"
+  defp human_refund_state(nil), do: "None"
+  defp human_refund_state(other), do: state_name(other)
+
+  defp desk_page_size, do: @desk_page_size
 
   # The customer's adoption plan, then how it went once they report it.
   defp adoption_answers(order) do
@@ -729,8 +815,8 @@ defmodule RegentsWeb.AdminPilotsLive do
       else: plan
   end
 
-  defp minutes(1), do: "1 minute"
-  defp minutes(count), do: "#{count} minutes"
+  defp minutes(count) when is_integer(count), do: Format.plural(count, "minute", "minutes")
+  defp minutes(_), do: "0 minutes"
 
   defp note_outcome(nil, _), do: "No completed measurement was recorded."
 
@@ -741,11 +827,11 @@ defmodule RegentsWeb.AdminPilotsLive do
     do: "Discarded before scoring. The proposal had an invalid format."
 
   defp note_outcome(%{"decision" => "keep", "score" => score}, %{"score_before" => nil}),
-    do: "Kept as the first measured candidate. Observed score #{score}."
+    do: "Kept as the first measured candidate. Observed score #{format_score(score)}."
 
   defp note_outcome(%{"decision" => decision, "score" => score, "retained_score" => retained}, _) do
     action = if decision == "keep", do: "Kept", else: "Discarded"
-    "#{action}. Observed score #{score}. Retained score #{retained || "unmeasured"}."
+    "#{action}. Observed score #{format_score(score)}. Retained score #{format_score(retained)}."
   end
 
   defp invoice_message(order) do
@@ -866,7 +952,21 @@ defmodule RegentsWeb.AdminPilotsLive do
   end
 
   defp dollars_to_cents(_), do: :error
-  defp usd(cents), do: String.trim_leading(money(cents), "$")
+
+  defp usd(cents) when is_integer(cents) do
+    sign = if cents < 0, do: "-", else: ""
+
+    sign <>
+      (cents
+       |> abs()
+       |> Decimal.new()
+       |> Decimal.div(100)
+       |> Decimal.round(2)
+       |> Decimal.to_string(:normal))
+  end
+
+  defp usd(_), do: ""
+
   defp quoted_price(%{accepted_max_cents: amount}) when is_integer(amount), do: amount
 
   defp quoted_price(%{quote_amount: amount}) when is_integer(amount),
@@ -875,12 +975,7 @@ defmodule RegentsWeb.AdminPilotsLive do
   defp quoted_price(_), do: nil
 
   defp displayed_price(%{offer: nil, quote_amount: micros}) when is_integer(micros),
-    do:
-      (micros
-       |> Decimal.new()
-       |> Decimal.div(1_000_000)
-       |> Decimal.normalize()
-       |> Decimal.to_string(:normal)) <> " USDC"
+    do: Format.number(Decimal.div(Decimal.new(micros), 1_000_000), 6) <> " USDC"
 
   defp displayed_price(order), do: money(quoted_price(order))
 
@@ -906,17 +1001,15 @@ defmodule RegentsWeb.AdminPilotsLive do
     do: "#{RegentsWeb.Endpoint.url()}/techtree/account/orders/#{order.id}"
 
   defp money(nil), do: "Pending"
-
-  defp money(cents) when is_integer(cents) and cents < 0, do: "-" <> money(-cents)
-
-  defp money(cents) when is_integer(cents),
-    do:
-      "$" <>
-        (Decimal.new(cents) |> Decimal.div(100) |> Decimal.round(2) |> Decimal.to_string(:normal))
+  defp money(cents) when is_integer(cents), do: Format.cents(cents)
 
   defp upload_error(:too_many_files), do: "Choose a single archive."
   defp upload_error(_), do: "Choose a .tar.gz archive of up to 5 MB."
-  defp stamp(%DateTime{} = dt), do: Calendar.strftime(dt, "%b %-d, %Y · %H:%M UTC")
+
+  defp stamp(%DateTime{} = dt),
+    do: Format.format_datetime(dt, format: "%b %-d, %Y · %H:%M UTC")
+
+  defp stamp(_), do: "—"
 
   defp order_status(%{state: :intake} = order) do
     if Order.skills_promo?(order), do: "Needs card quote", else: state_name(order.state)
@@ -969,10 +1062,12 @@ defmodule RegentsWeb.AdminPilotsLive do
     end)
   end
 
+  defp rail_label(%Order{payment_rail: "stripe_checkout"}), do: "Stripe Checkout"
   defp rail_label(%Order{offer: "skills-pilot-card-v1"}), do: "Stripe card"
 
   defp rail_label(%Order{payment_reference: ref}) when is_binary(ref) do
     case PaymentRails.parse_rail_from_reference(ref) do
+      {:stripe, _} -> "Stripe Checkout"
       {:tempo, _} -> "Tempo MPP"
       {:arc, %{rail: "arc_x402"}} -> "Arc x402"
       {:arc, _} -> "Arc USDC"
@@ -984,7 +1079,7 @@ defmodule RegentsWeb.AdminPilotsLive do
 
   defp default_manual_refund_cents(%Order{accepted_max_cents: cents})
        when is_integer(cents) and cents > 0,
-       do: min(cents, 100)
+       do: cents
 
   defp default_manual_refund_cents(_), do: 100
 

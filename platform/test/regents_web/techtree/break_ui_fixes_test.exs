@@ -5,14 +5,21 @@ defmodule RegentsWeb.Techtree.BreakUiFixesTest do
 
   alias RegentsWeb.Techtree.{
     AdoptionCard,
+    BreakUiFixtures,
     CampaignFacts,
     CoreComponents,
     Format,
+    OrderTrackLive,
+    OrdersLive,
     ResultAssessment,
+    ServiceLive,
+    Services,
     TrainCopy,
     WalletBenchCopy
   }
 
+  alias Regents.Techtree.Factory.SkillPreflight
+  alias RegentsWeb.AdminPilotsLive
   alias RegentsWeb.Techtree.Components.{ShareDialog, SkillInsights, UpliftProcess}
 
   describe "Format numeric, byte, duration, and date guards" do
@@ -224,6 +231,210 @@ defmodule RegentsWeb.Techtree.BreakUiFixesTest do
       assert model.counts.verified == 100
       rendered_leaves = Enum.flat_map(model.branches, & &1.leaves)
       assert length(rendered_leaves) == 24
+    end
+
+    test "SkillPreflight guards against false-positive model mismatch when active matches resolved" do
+      verified =
+        SkillPreflight.assess(%{
+          preferred_model: "nvidia/custom-70b-fp8",
+          live_progress: %{
+            "target_model" => "nvidia/custom-70b-fp8",
+            "preflight" => %{"model_matched" => false}
+          }
+        })
+
+      assert verified.model_parity == "verified"
+
+      mismatch =
+        SkillPreflight.assess(%{
+          preferred_model: "nvidia/custom-70b-fp8",
+          live_progress: %{
+            "target_model" => "nvidia/nemotron-4b-instruct",
+            "preflight" => %{"model_matched" => false}
+          }
+        })
+
+      assert mismatch.model_parity == "mismatch"
+    end
+
+    test "env_evolution_card formats floats, KB sizes, plurals, and thousands separators cleanly" do
+      env = %{
+        "frozen_final_sha256" => String.duplicate("a", 64),
+        "frozen_final_untouched" => true,
+        "skillevaluator_score_before" => 0.30000000000000004,
+        "skillevaluator_score_after" => 99.99999999,
+        "regression_probes_added" => 1_284,
+        "initial" => %{
+          "qualified_cases" => 1,
+          "splits" => %{"working" => 1_284, "selection" => 1_284, "frozen_final" => 1_000_000},
+          "size" => %{"compressed_bytes" => 1_284_567}
+        },
+        "final" => %{
+          "size" => %{"compressed_bytes" => 2_560_000},
+          "regression_probes" => [
+            %{"id" => "probe-1", "category" => "boundary", "targeted_rule" => "r1", "checks_count" => 1_284}
+          ]
+        }
+      }
+
+      html = render_component(&SkillInsights.env_evolution_card/1, %{id: "evo", env_evolution: env})
+
+      assert html =~ "1 qualified task (1,284/1,284/1,000,000) · 1,254.46 KB"
+      assert html =~ "+1,284 boundary probes"
+      assert html =~ "2,500 KB"
+      assert html =~ "0.3 → 100 / 100"
+      refute html =~ "0.30000000000000004"
+      refute html =~ "2.5e3"
+      assert SkillInsights.human_env_mode("synthesized_skill2env") == "Skill2Env auto-synthesis"
+    end
+
+    test "AdminPilotsLive paginates 1,000-row huge mode and formats worst/one modes cleanly" do
+      {:ok, base_socket} =
+        AdminPilotsLive.mount(%{}, %{}, %Phoenix.LiveView.Socket{
+          assigns: %{__changed__: %{}, live_action: :index, flash: %{}}
+        })
+
+      huge_assigns =
+        base_socket.assigns
+        |> Map.merge(BreakUiFixtures.admin_pilots_index_assigns(:huge, %{}))
+
+      huge_html = render_component(&AdminPilotsLive.render/1, huge_assigns)
+      assert huge_html =~ "Showing 1–25 of 1,000 orders"
+      assert huge_html =~ "Showing 1–25 of 200 outreach entries"
+      assert huge_html =~ "Showing 1–25 of 200 enquiries"
+      assert huge_html =~ "1,284 quarantined Stripe webhooks"
+      refute huge_html =~ "webhook(s)"
+
+      {:noreply, page2_socket} =
+        AdminPilotsLive.handle_event(
+          "orders_page",
+          %{"page" => "2"},
+          %{base_socket | assigns: huge_assigns}
+        )
+
+      page2_html = render_component(&AdminPilotsLive.render/1, page2_socket.assigns)
+      assert page2_html =~ "Showing 26–50 of 1,000 orders"
+
+      worst_assigns =
+        base_socket.assigns
+        |> Map.merge(BreakUiFixtures.admin_pilots_index_assigns(:worst, %{}))
+
+      worst_html = render_component(&AdminPilotsLive.render/1, worst_assigns)
+      assert worst_html =~ "4 paid jobs"
+      assert worst_html =~ "1,284 quarantined Stripe webhooks"
+      assert worst_html =~ "0 / 3"
+      assert worst_html =~ "1,000,000"
+      refute worst_html =~ "-3 / 3"
+      refute worst_html =~ "paid job(s)"
+      refute worst_html =~ "webhook(s)"
+
+      one_assigns =
+        base_socket.assigns
+        |> Map.merge(BreakUiFixtures.admin_pilots_index_assigns(:one, %{}))
+
+      one_html = render_component(&AdminPilotsLive.render/1, one_assigns)
+      assert one_html =~ "1 paid job"
+      assert one_html =~ "1 quarantined Stripe webhook"
+
+      {:ok, show_base} =
+        AdminPilotsLive.mount(%{}, %{}, %Phoenix.LiveView.Socket{
+          assigns: %{__changed__: %{}, live_action: :show, flash: %{}}
+        })
+
+      worst_show_html =
+        render_component(
+          &AdminPilotsLive.render/1,
+          Map.merge(show_base.assigns, BreakUiFixtures.admin_pilots_show_assigns(:worst, "any"))
+        )
+
+      refute worst_show_html =~ "1970"
+      refute worst_show_html =~ "No refund due."
+      assert worst_show_html =~ "Starting score 0.3."
+      assert worst_show_html =~ "Observed score 0.3."
+      assert worst_show_html =~ "Retained score 1."
+      assert worst_show_html =~ "0.3 → 100 / 100"
+      assert worst_show_html =~ "2,500 KB"
+      assert worst_show_html =~ "1.20 GB"
+      assert worst_show_html =~ "Skill2Env auto-synthesis"
+      assert worst_show_html =~ "Refund due"
+
+      one_show_html =
+        render_component(
+          &AdminPilotsLive.render/1,
+          Map.merge(show_base.assigns, BreakUiFixtures.admin_pilots_show_assigns(:one, "any"))
+        )
+
+      assert one_show_html =~ "1 byte"
+      refute one_show_html =~ "1 bytes"
+      refute one_show_html =~ "2026-01-01T07:32:01Z"
+    end
+
+    test "OrdersLive detail renders a single consistent refund line and real model mismatch" do
+      {:ok, base_socket} =
+        OrdersLive.mount(%{}, %{"client_tag" => "test"}, %Phoenix.LiveView.Socket{
+          assigns: %{__changed__: %{}, live_action: :show, flash: %{}}
+        })
+
+      assigns =
+        base_socket.assigns
+        |> Map.put(:access_context, BreakUiFixtures.dev_access_context(base_socket))
+        |> Map.put(:signed_out_reason, nil)
+        |> Map.merge(
+          BreakUiFixtures.orders_show_assigns(:worst, "00000001-0000-4000-8000-000000000001")
+        )
+
+      html = render_component(&OrdersLive.render/1, assigns)
+
+      assert html =~ "Stripe refund queued: $425.00 to your card via Stripe."
+      refute html =~ "Refund due: $425.00"
+      assert html =~ "nvidia/nemotron-4b-instruct"
+      assert html =~ "Skill2Env auto-synthesis"
+    end
+
+    test "OrderTrackLive clamps impossible solved/attempts totals and formats stages" do
+      assigns =
+        %{
+          diff_mode: "side_by_side",
+          case_filter: "all",
+          cases_page: 1,
+          subscribed_order_id: nil,
+          break_ui_mode: :worst,
+          flash: %{}
+        }
+        |> Map.merge(BreakUiFixtures.order_track_assigns(:worst, "break-ui-order"))
+
+      html = render_component(&OrderTrackLive.render/1, assigns)
+      assert html =~ "100.0% (100/100)"
+      refute html =~ "(142/100)"
+      assert html =~ "tt-dir-arrow"
+      assert html =~ "Skill2Env auto-synthesis"
+    end
+
+    test "ServiceLive paginates 200 experiments and clamps impossible >100% pass scores" do
+      {:ok, base_socket} =
+        ServiceLive.mount(%{}, %{"client_tag" => "test"}, %Phoenix.LiveView.Socket{
+          assigns: %{__changed__: %{}, live_action: :skills, flash: %{}}
+        })
+
+      huge_assigns =
+        base_socket.assigns
+        |> Map.put(:access_context, BreakUiFixtures.dev_access_context(base_socket))
+        |> Map.put(:signed_in?, false)
+        |> Map.merge(BreakUiFixtures.service_assigns(:huge, Services.fetch!(:skills)))
+
+      huge_html = render_component(&ServiceLive.render/1, huge_assigns)
+      assert huge_html =~ "Showing 1–25 of 200 experiments"
+      assert huge_html =~ "id=\"skill-experiments-pager\""
+
+      worst_assigns =
+        base_socket.assigns
+        |> Map.put(:access_context, BreakUiFixtures.dev_access_context(base_socket))
+        |> Map.put(:signed_in?, false)
+        |> Map.merge(BreakUiFixtures.service_assigns(:worst, Services.fetch!(:skills)))
+
+      worst_html = render_component(&ServiceLive.render/1, worst_assigns)
+      assert worst_html =~ "100/100"
+      refute worst_html =~ "142/100"
     end
   end
 end

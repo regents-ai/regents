@@ -80,7 +80,9 @@ defmodule Regents.PaymentStream do
     "shielded",
     "private_pay",
     "privatepay",
-    "0zk"
+    "0zk",
+    "stripe",
+    "stripe_checkout"
   ]
 
   @doc """
@@ -197,9 +199,14 @@ defmodule Regents.PaymentStream do
         _config
       ) do
     reference = Map.get(metadata, :payment_reference)
-    allow_nil_base = Map.get(metadata, :offer) == "skills-pilot-x402-v1"
+    payment_rail = Map.get(metadata, :payment_rail)
 
-    with {:ok, {protocol, rail, network, network_label, asset}} <-
+    allow_nil_base =
+      Map.get(metadata, :offer) in ["skills-pilot-x402-v1", "environments-uplift-v1"] and
+        payment_rail != "stripe_checkout"
+
+    with true <- payment_rail != "stripe_checkout",
+         {:ok, {protocol, rail, network, network_label, asset}} <-
            classify_techtree_rail(reference, allow_nil_base),
          {:ok, normalized} <-
            normalize_legacy_public_attrs(:legacy_techtree_x402_mpp, metadata, %{
@@ -812,8 +819,10 @@ defmodule Regents.PaymentStream do
                     COALESCE(paid_at, requested_at) AS settled_at
              FROM techtree_app.job_orders
              WHERE payment_transaction_hash IS NOT NULL
+               AND (payment_rail IS NULL OR payment_rail != 'stripe_checkout')
+               AND (payment_reference IS NULL OR payment_reference NOT LIKE 'stripe:%')
                AND (
-                 (offer = 'skills-pilot-x402-v1' AND (payment_reference IS NULL OR payment_reference = ''))
+                 (offer IN ('skills-pilot-x402-v1', 'environments-uplift-v1') AND (payment_reference IS NULL OR payment_reference = ''))
                  OR payment_reference LIKE 'base:x402:%'
                  OR payment_reference LIKE 'tempo:mpp:%'
                  OR payment_reference LIKE 'arc:x402:%'
@@ -845,8 +854,10 @@ defmodule Regents.PaymentStream do
                  FILTER (WHERE COALESCE(paid_at, requested_at) >= NOW() - INTERVAL '24 hours'), 0)::bigint
              FROM techtree_app.job_orders
              WHERE payment_transaction_hash IS NOT NULL
+               AND (payment_rail IS NULL OR payment_rail != 'stripe_checkout')
+               AND (payment_reference IS NULL OR payment_reference NOT LIKE 'stripe:%')
                AND (
-                 (offer = 'skills-pilot-x402-v1' AND (payment_reference IS NULL OR payment_reference = ''))
+                 (offer IN ('skills-pilot-x402-v1', 'environments-uplift-v1') AND (payment_reference IS NULL OR payment_reference = ''))
                  OR payment_reference LIKE 'base:x402:%'
                  OR payment_reference LIKE 'tempo:mpp:%'
                  OR payment_reference LIKE 'arc:x402:%'
@@ -871,8 +882,10 @@ defmodule Regents.PaymentStream do
                COALESCE(SUM(COALESCE(NULLIF(quote_amount, 0), NULLIF(amount_due_cents, 0) * 10000, 1000000)), 0)::bigint
              FROM techtree_app.job_orders
              WHERE payment_transaction_hash IS NOT NULL
+               AND (payment_rail IS NULL OR payment_rail != 'stripe_checkout')
+               AND (payment_reference IS NULL OR payment_reference NOT LIKE 'stripe:%')
                AND (
-                 (offer = 'skills-pilot-x402-v1' AND (payment_reference IS NULL OR payment_reference = ''))
+                 (offer IN ('skills-pilot-x402-v1', 'environments-uplift-v1') AND (payment_reference IS NULL OR payment_reference = ''))
                  OR payment_reference LIKE 'base:x402:%'
                  OR payment_reference LIKE 'tempo:mpp:%'
                  OR payment_reference LIKE 'arc:x402:%'
