@@ -63,9 +63,14 @@ defmodule RegentsWeb.Autolaunch.AeoFixesTest do
     :ok
   end
 
+  defp unique_ip do
+    n = System.unique_integer([:positive])
+    {10, 247, rem(div(n, 250), 250), rem(n, 250) + 1}
+  end
+
   defp call_get(path, headers \\ []) do
     conn =
-      Enum.reduce(headers, conn(:get, path), fn {k, v}, acc ->
+      Enum.reduce(headers, %{conn(:get, path) | remote_ip: unique_ip()}, fn {k, v}, acc ->
         put_req_header(acc, k, v)
       end)
 
@@ -267,9 +272,10 @@ defmodule RegentsWeb.Autolaunch.AeoFixesTest do
                "/docs/autolaunch"
              ]
 
-      assert Floki.attribute(Floki.find(doc, "#autolaunch-hero-actions a.btn--brand"), "href") == [
-               "/autolaunch/app"
-             ]
+      assert Floki.attribute(Floki.find(doc, "#autolaunch-hero-actions a.btn--brand"), "href") ==
+               [
+                 "/autolaunch/app"
+               ]
 
       # Gated Covered Calls and After-Hours cards hide cleanly when disabled so visitors never hit 404s.
       Application.put_env(:regents, :covered_calls, :off)
@@ -442,7 +448,7 @@ defmodule RegentsWeb.Autolaunch.AeoFixesTest do
 
         try do
           conn =
-            conn(:post, path, "{}")
+            %{conn(:post, path, "{}") | remote_ip: unique_ip()}
             |> put_req_header("content-type", "application/json")
             |> Endpoint.call(Endpoint.init([]))
 
@@ -491,7 +497,7 @@ defmodule RegentsWeb.Autolaunch.AeoFixesTest do
             {"/", "/autolaunch"}
           ] do
         conn =
-          conn(:get, path)
+          %{conn(:get, path) | remote_ip: unique_ip()}
           |> Map.put(:host, "autolaunch.sh")
           |> Endpoint.call(Endpoint.init([]))
 

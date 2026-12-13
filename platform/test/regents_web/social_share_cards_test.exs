@@ -181,7 +181,7 @@ defmodule RegentsWeb.SocialShareCardsTest do
       assert frame["button"]["action"]["type"] == "launch_frame"
 
       conn =
-        conn(:get, "/apple-touch-icon-precomposed.png")
+        %{conn(:get, "/apple-touch-icon-precomposed.png") | remote_ip: {10, 246, 1, 1}}
         |> Endpoint.call(Endpoint.init([]))
 
       assert conn.status == 200
@@ -241,14 +241,18 @@ defmodule RegentsWeb.SocialShareCardsTest do
     end
 
     test "GET /paper-pro-daily/share.png and GET /paper-pro-daily/map/share.png return 200 image/png" do
-      for path <- [
-            "/paper-pro-daily/share.png",
-            "/paper-pro-daily/map/share.png",
-            "/paper-pro-daily/map/share.png?topic=swarms",
-            "/paper-pro-daily/map/share.png?topic=invalid_topic"
-          ] do
+      for {path, idx} <-
+            Enum.with_index(
+              [
+                "/paper-pro-daily/share.png",
+                "/paper-pro-daily/map/share.png",
+                "/paper-pro-daily/map/share.png?topic=swarms",
+                "/paper-pro-daily/map/share.png?topic=invalid_topic"
+              ],
+              2
+            ) do
         conn =
-          conn(:get, path)
+          %{conn(:get, path) | remote_ip: {10, 246, 1, idx}}
           |> Endpoint.call(Endpoint.init([]))
 
         assert conn.status == 200, "expected 200 for #{path}, got #{conn.status}"

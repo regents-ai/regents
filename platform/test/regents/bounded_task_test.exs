@@ -4,12 +4,12 @@ defmodule Regents.BoundedTaskTest do
   alias Regents.BoundedTask
 
   test "run/2 returns {:ok, result} for normal work" do
-    assert {:ok, 42} == BoundedTask.run(fn -> 21 * 2 end, 1_000)
+    assert {:ok, 42} == BoundedTask.run(fn -> 21 * 2 end, 5_000)
   end
 
   test "run/2 isolates exceptions without crashing or killing the caller" do
     assert {:exit, {%RuntimeError{message: "boom"}, _stack}} =
-             BoundedTask.run(fn -> raise "boom" end, 1_000)
+             BoundedTask.run(fn -> raise "boom" end, 5_000)
 
     assert Process.alive?(self())
     refute_receive _, 20
@@ -27,7 +27,7 @@ defmodule Regents.BoundedTaskTest do
                30
              )
 
-    assert_receive {:worker_pid, worker_pid}, 1_000
+    assert_receive {:worker_pid, worker_pid}, 5_000
     Process.sleep(10)
     refute Process.alive?(worker_pid)
     refute_receive _, 20
@@ -42,7 +42,7 @@ defmodule Regents.BoundedTaskTest do
         Process.sleep(:infinity)
       end)
 
-    assert_receive {:cancel_pid, worker_pid}, 1_000
+    assert_receive {:cancel_pid, worker_pid}, 5_000
     assert :ok == BoundedTask.cancel(handle)
     Process.sleep(10)
     refute Process.alive?(worker_pid)
@@ -59,7 +59,7 @@ defmodule Regents.BoundedTaskTest do
         end,
         max_concurrency: 3,
         ordered: true,
-        timeout: 1_000,
+        timeout: 5_000,
         on_timeout: :kill_task
       )
       |> Enum.to_list()

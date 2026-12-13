@@ -187,7 +187,12 @@ defmodule Mix.Tasks.Regents.VerifyContracts.AgentParity do
   end
 
   defp matching_body?(path, digest) do
-    conn = Plug.Test.conn(:get, path) |> Endpoint.call(Endpoint.init([]))
+    n = System.unique_integer([:positive])
+    ip = {10, 249, rem(div(n, 250), 250), rem(n, 250) + 1}
+
+    conn =
+      %{Plug.Test.conn(:get, path) | remote_ip: ip}
+      |> Endpoint.call(Endpoint.init([]))
 
     markdown? =
       Plug.Conn.get_resp_header(conn, "content-type")

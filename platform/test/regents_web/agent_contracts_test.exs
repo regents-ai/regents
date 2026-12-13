@@ -34,7 +34,7 @@ defmodule RegentsWeb.AgentContractsTest do
 
   test "an unsigned request to the paired brief exposes no account data" do
     conn =
-      Plug.Test.conn(:get, "/api/agent/v1/return-brief")
+      %{Plug.Test.conn(:get, "/api/agent/v1/return-brief") | remote_ip: {10, 249, 0, 1}}
       |> Plug.Conn.put_private(:paired_agent_proof, client: __MODULE__)
       |> Endpoint.call(Endpoint.init([]))
 
