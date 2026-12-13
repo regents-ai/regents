@@ -209,7 +209,7 @@ defmodule RegentsWeb.Siwa.Marketing do
                   class="subbar__account subbar__account--signed-in"
                   data-account-target="profile"
                 >
-                  {@account_control.label}
+                  <bdi>{@account_control.label}</bdi>
                 </a>
                 <p
                   id="account-auth-status"

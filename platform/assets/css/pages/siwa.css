@@ -126,7 +126,7 @@
 }
 
 .siwa-sites__label {
-  min-inline-size: 7rem;
+  min-inline-size: min(7rem, 100%);
   color: var(--color-fg-muted);
   font-family: var(--font-family-ui);
   font-size: var(--type-label-size);
@@ -184,12 +184,20 @@
 
 .siwa-proof-value {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--space-1);
 }
 
 .siwa-proof-value code {
+  flex: 1 1 12rem;
   min-width: 0;
+}
+
+.siwa-proof-value .rg-status,
+.siwa-proof-value button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* Title paired with an inline Regent.Primitives.tip ("i" info button). */
@@ -249,8 +257,8 @@
 
 .siwa-segment__indicator {
   position: absolute;
-  inset-block-start: 0.2rem;
-  inset-inline-start: 0.2rem;
+  top: 0.2rem;
+  left: 0.2rem;
   inline-size: calc(50% - 0.2rem);
   block-size: calc(100% - 0.4rem);
   border: 1px solid color-mix(in oklab, var(--palette-powder-blue) 42%, var(--hairline-strong));
@@ -352,6 +360,7 @@
 
 .siwa-toggle {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-1);
   min-block-size: 2.75rem;
@@ -363,6 +372,7 @@
   font-family: var(--font-family-ui);
   font-size: var(--type-label-size);
   line-height: var(--type-label-line);
+  white-space: nowrap;
   cursor: pointer;
   transition:
     border-color var(--duration-base) var(--ease-out),
@@ -384,6 +394,7 @@
 .siwa-toggle__track {
   position: relative;
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   inline-size: 2.15rem;
   block-size: 1.25rem;
@@ -498,11 +509,14 @@
 
 .siwa-events__badge {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 0.35rem;
+  white-space: nowrap;
 }
 
 .siwa-events__icon {
+  flex-shrink: 0;
   font-size: 0.9em;
 }
 
@@ -776,8 +790,19 @@
 
 .siwa-roster__detail dt {
   color: var(--color-fg-muted);
-  min-inline-size: 11rem;
+  min-inline-size: min(11rem, 100%);
   font-family: var(--font-family-ui);
+}
+
+@media (max-width: 30rem) {
+  .siwa-roster__detail > div {
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .siwa-roster__detail dt {
+    min-inline-size: 0;
+  }
 }
 
 .siwa-roster__detail dd {
@@ -1049,6 +1074,7 @@
   min-width: 0;
   min-block-size: 44px;
   padding-block: var(--space-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .siwa-agents__row + .siwa-agents__row,
@@ -1078,13 +1104,23 @@
 
 @media (min-width: 48rem) {
   .siwa-agents__head,
-  .siwa-agents__row,
-  .siwa-invoices__head,
-  .siwa-invoices__row {
+  .siwa-agents__row {
     display: grid;
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.7fr) minmax(0, 1.3fr) minmax(0, 0.8fr);
     align-items: center;
     gap: var(--space-3);
+  }
+
+  .siwa-invoices__head,
+  .siwa-invoices__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.2fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .siwa-invoices__row .siwa-link {
+    white-space: nowrap;
   }
 
   .siwa-agents__head,

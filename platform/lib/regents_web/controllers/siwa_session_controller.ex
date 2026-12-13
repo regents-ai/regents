@@ -50,11 +50,20 @@ defmodule RegentsWeb.SiwaSessionController do
          :ok <- Tokens.keep(topic, account.id, token, expires_at) do
       conn |> put_resp_header("cache-control", "no-store") |> send_resp(:no_content, "")
     else
-      {:error, {:request_pair, _missing}} -> refused(conn, :missing_pair)
-      {:error, %Refusal{status: 401, code: "privy_proof_invalid"}} -> refused(conn, :privy_proof)
-      {:error, :another_person} -> refused(conn, :another_person)
-      {:error, %Refusal{status: 429, code: "rate_limited"}} -> limited(conn, :siwa)
-      {:error, reason} -> unavailable(conn, reason)
+      {:error, {:request_pair, _missing}} ->
+        refused(conn, :missing_pair)
+
+      {:error, %Refusal{status: 401, code: "privy_proof_invalid"}} ->
+        refused(conn, :privy_proof)
+
+      {:error, :another_person} ->
+        refused(conn, :another_person)
+
+      {:error, %Refusal{status: 429, code: "rate_limited", retry_after: retry_after}} ->
+        limited(conn, :siwa, retry_after)
+
+      {:error, reason} ->
+        unavailable(conn, reason)
     end
   end
 
@@ -77,12 +86,20 @@ defmodule RegentsWeb.SiwaSessionController do
     refuse(conn, "siwa_sign_in_refused")
   end
 
-  # Too many trades, counted here or by SIWA, whose own count is per minute too.
-  defp limited(conn, by) do
-    Logger.info("SIWA control sign-in limited by=#{by}")
+  # Too many trades, counted here or by SIWA. Forward SIWA's bounded Retry-After
+  # when provided, falling back to our own per-minute window.
+  @max_retry_after_seconds 3_600
+
+  defp limited(conn, by, retry_after \\ nil) do
+    seconds =
+      if is_integer(retry_after) and retry_after > 0,
+        do: min(retry_after, @max_retry_after_seconds),
+        else: @window_seconds
+
+    Logger.info("SIWA control sign-in limited by=#{by} retry_after=#{seconds}")
 
     conn
-    |> put_resp_header("retry-after", to_string(@window_seconds))
+    |> put_resp_header("retry-after", to_string(seconds))
     |> refuse("rate_limited")
   end
 

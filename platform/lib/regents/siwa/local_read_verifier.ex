@@ -85,8 +85,8 @@ defmodule Regents.Siwa.LocalReadVerifier do
         agent: agent_data
       }
 
-      maybe_cap_table(@leases_table, @max_leases)
-      :ets.insert(@leases_table, {{entry.authority, receipt}, entry})
+      maybe_cap_leases(now_ms)
+      :ets.insert(@leases_table, {{entry.audience, entry.authority, receipt}, entry})
       :ok
     else
       _ -> :ignored
@@ -108,7 +108,7 @@ defmodule Regents.Siwa.LocalReadVerifier do
         require_agent_book: record.require_agent_book == true,
         require_erc8004: record.require_erc8004 == true,
         blocked_subjects: MapSet.new(record.blocked_subjects || [], &String.downcase/1),
-        blocked_humans: MapSet.new(record.blocked_humans || [])
+        blocked_humans: MapSet.new(record.blocked_humans || [], &String.downcase/1)
       }
 
       :ets.insert(@policies_table, {audience, snapshot})
@@ -176,7 +176,8 @@ defmodule Regents.Siwa.LocalReadVerifier do
     tolerance = Keyword.get(opts, :signature_tolerance_seconds, 300)
 
     with true <- is_binary(receipt) and receipt != "",
-         {:ok, entry} <- lookup_active_lease(authority, receipt, audience, now_ms),
+         {:ok, entry} <- lookup_active_lease(audience, authority, receipt, now_ms),
+         :ok <- maybe_evict_upgraded_pq(entry, headers),
          :ok <- enforce_policy_snapshot(entry, opts) do
       req = %{
         method: method,
@@ -190,19 +191,34 @@ defmodule Regents.Siwa.LocalReadVerifier do
     end
   end
 
-  defp lookup_active_lease(authority, receipt, audience, now_ms) do
-    case :ets.lookup(@leases_table, {authority, receipt}) do
-      [{_key, %{audience: ^audience, until_ms: until_ms} = entry}] when now_ms < until_ms ->
+  defp lookup_active_lease(audience, authority, receipt, now_ms) do
+    key = {audience, authority, receipt}
+
+    case :ets.lookup(@leases_table, key) do
+      [{^key, %{audience: ^audience, until_ms: until_ms} = entry}] when now_ms < until_ms ->
         {:ok, entry}
 
-      [{key, _expired}] ->
+      [{^key, %{until_ms: until_ms}}] when until_ms <= now_ms ->
         :ets.delete(@leases_table, key)
         :miss
 
-      [] ->
+      _other ->
         :miss
     end
   end
+
+  defp maybe_evict_upgraded_pq(%{effective_policy: :ecc_only} = entry, headers) do
+    if pq_headers_present?(headers) do
+      :ets.delete(@leases_table, lease_key(entry))
+      :miss
+    else
+      :ok
+    end
+  end
+
+  defp maybe_evict_upgraded_pq(_entry, _headers), do: :ok
+
+  defp lease_key(entry), do: {entry.audience, entry.authority, entry.receipt}
 
   defp enforce_policy_snapshot(entry, opts) do
     case load_policy_snapshot(entry.audience, opts) do
@@ -223,10 +239,11 @@ defmodule Regents.Siwa.LocalReadVerifier do
 
     blocked? =
       MapSet.member?(snapshot.blocked_subjects, entry.subject) or
-        (is_binary(human_id) and MapSet.member?(snapshot.blocked_humans, human_id))
+        (is_binary(human_id) and
+           MapSet.member?(snapshot.blocked_humans, String.downcase(human_id)))
 
     if blocked? do
-      :ets.delete(@leases_table, {entry.authority, entry.receipt})
+      :ets.delete(@leases_table, lease_key(entry))
       {:error, {403, "agent_blocked", "this agent is blocked by this site"}}
     else
       :ok
@@ -239,7 +256,7 @@ defmodule Regents.Siwa.LocalReadVerifier do
         snapshot.policy_version != entry.policy_version
 
     if drifted? do
-      :ets.delete(@leases_table, {entry.authority, entry.receipt})
+      :ets.delete(@leases_table, lease_key(entry))
       :miss
     else
       :ok
@@ -288,35 +305,32 @@ defmodule Regents.Siwa.LocalReadVerifier do
   end
 
   defp verify_cryptographically(%{effective_policy: :ecc_only} = entry, req, now, tolerance) do
-    # If an agent upgraded to PQ mid-lease, evict and let the broker handle it.
-    if pq_headers_present?(req.headers) do
-      :ets.delete(@leases_table, {entry.authority, entry.receipt})
-      :miss
-    else
-      lease = %{
-        receipt: entry.receipt,
-        claims: %{
-          "sub" => entry.wallet_address,
-          "key_id" => entry.key_id,
-          "chain_id" => entry.chain_id,
-          "aud" => entry.audience
-        },
-        authority: entry.authority,
-        until_ms: entry.until_ms
-      }
+    lease = %{
+      receipt: entry.receipt,
+      claims: %{
+        "sub" => entry.wallet_address,
+        "key_id" => entry.key_id,
+        "chain_id" => entry.chain_id,
+        "aud" => entry.audience
+      },
+      authority: entry.authority,
+      until_ms: entry.until_ms
+    }
 
-      case RequestAuth.verify_leased_request(req, lease,
-             audience: entry.audience,
-             now: now,
-             signature_tolerance_seconds: tolerance,
-             replay_store: &consume_local_replay/2
-           ) do
-        {:ok, _verified} ->
-          {:ok, Map.put(entry.agent, "verifiedLocally", true)}
+    case RequestAuth.verify_leased_request(req, lease,
+           audience: entry.audience,
+           now: now,
+           signature_tolerance_seconds: tolerance,
+           replay_store: &consume_local_replay/2
+         ) do
+      {:ok, _verified} ->
+        {:ok, Map.put(entry.agent, "verifiedLocally", true)}
 
-        {:error, reason} ->
-          {:error, map_error(reason)}
-      end
+      {:error, :replay_store_full} ->
+        :miss
+
+      {:error, reason} ->
+        {:error, map_error(reason)}
     end
   end
 
@@ -338,6 +352,9 @@ defmodule Regents.Siwa.LocalReadVerifier do
            ) do
       {:ok, Map.put(entry.agent, "verifiedLocally", true)}
     else
+      {:error, :replay_store_full} ->
+        :miss
+
       {:error, reason} ->
         {:error, map_error(reason)}
     end
@@ -363,23 +380,36 @@ defmodule Regents.Siwa.LocalReadVerifier do
     end
   end
 
+  # Never wipe unexpired replay markers: sweep expired entries first, and if the
+  # local replay store is still saturated, fail closed to remote `http-verify`
+  # (`:replay_store_full` -> `:miss`) rather than allowing signature replay.
   defp consume_local_replay(replay_key, expires_unix_seconds) do
     now_s = System.system_time(:second)
-    maybe_cap_table(@replays_table, @max_replays)
 
-    case :ets.insert_new(@replays_table, {replay_key, expires_unix_seconds}) do
-      true ->
+    if :ets.info(@replays_table, :size) >= @max_replays do
+      :ets.select_delete(@replays_table, [{{:_, :"$1"}, [{:"=<", :"$1", now_s}], [true]}])
+    end
+
+    case :ets.lookup(@replays_table, replay_key) do
+      [{^replay_key, exp}] when exp > now_s ->
+        {:error, :replayed_request}
+
+      [{^replay_key, _expired}] ->
+        :ets.insert(@replays_table, {replay_key, expires_unix_seconds})
         :ok
 
-      false ->
-        case :ets.lookup(@replays_table, replay_key) do
-          [{^replay_key, exp}] when exp <= now_s ->
-            :ets.insert(@replays_table, {replay_key, expires_unix_seconds})
-            :ok
+      [] ->
+        insert_fresh_replay(replay_key, expires_unix_seconds)
+    end
+  end
 
-          _ ->
-            {:error, :replayed_request}
-        end
+  defp insert_fresh_replay(replay_key, expires_unix_seconds) do
+    if :ets.info(@replays_table, :size) >= @max_replays do
+      {:error, :replay_store_full}
+    else
+      if :ets.insert_new(@replays_table, {replay_key, expires_unix_seconds}),
+        do: :ok,
+        else: {:error, :replayed_request}
     end
   end
 
@@ -445,27 +475,35 @@ defmodule Regents.Siwa.LocalReadVerifier do
       :ets.whereis(@policies_table) != :undefined
   end
 
-  defp maybe_cap_table(table, limit) do
-    if :ets.info(table, :size) >= limit do
-      :ets.delete_all_objects(table)
+  defp maybe_cap_leases(now_ms) do
+    if :ets.info(@leases_table, :size) >= @max_leases do
+      :ets.select_delete(@leases_table, [
+        {{:_, %{until_ms: :"$1"}}, [{:"=<", :"$1", now_ms}], [true]}
+      ])
+
+      if :ets.info(@leases_table, :size) >= @max_leases do
+        :ets.delete_all_objects(@leases_table)
+      end
     end
   end
 
   defp evict_stale_leases(audience, snapshot) do
-    :ets.foldl(
-      fn {key, entry}, acc ->
-        stale? =
-          entry.audience == audience and
-            (MapSet.member?(snapshot.blocked_subjects, entry.subject) or
-               (is_binary(snapshot.policy_version) and is_binary(entry.policy_version) and
-                  snapshot.policy_version != entry.policy_version))
+    stale_keys =
+      :ets.foldl(
+        fn {key, entry}, acc ->
+          stale? =
+            entry.audience == audience and
+              (MapSet.member?(snapshot.blocked_subjects, entry.subject) or
+                 (is_binary(snapshot.policy_version) and is_binary(entry.policy_version) and
+                    snapshot.policy_version != entry.policy_version))
 
-        if stale?, do: :ets.delete(@leases_table, key)
-        acc
-      end,
-      :ok,
-      @leases_table
-    )
+          if stale?, do: [key | acc], else: acc
+        end,
+        [],
+        @leases_table
+      )
+
+    Enum.each(stale_keys, &:ets.delete(@leases_table, &1))
   end
 
   # --- GenServer lifecycle ---

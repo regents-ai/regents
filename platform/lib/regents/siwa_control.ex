@@ -30,9 +30,10 @@ defmodule Regents.SiwaControl do
             code: String.t(),
             message: String.t(),
             hint: String.t() | nil,
+            retry_after: pos_integer() | nil,
             fields: %{optional(String.t()) => [String.t()]}
           }
-    defstruct [:status, :code, :message, :hint, fields: %{}]
+    defstruct [:status, :code, :message, :hint, :retry_after, fields: %{}]
   end
 
   defmodule Secret do
@@ -273,7 +274,8 @@ defmodule Regents.SiwaControl do
     |> answer()
   end
 
-  defp answer({:ok, %Req.Response{status: status, body: body}}) when is_binary(body) do
+  defp answer({:ok, %Req.Response{status: status, headers: headers, body: body}})
+       when is_binary(body) do
     case {status, Jason.decode(body)} do
       {status, {:ok, %{"code" => code, "data" => data}}}
       when status in 200..299 and is_binary(code) ->
@@ -287,6 +289,7 @@ defmodule Regents.SiwaControl do
            code: code,
            message: message,
            hint: error["hint"],
+           retry_after: parse_retry_after(headers),
            fields: fields(error["fields"])
          }}
 
@@ -296,6 +299,41 @@ defmodule Regents.SiwaControl do
   end
 
   defp answer(_no_answer), do: {:error, :unavailable}
+
+  @max_retry_after_seconds 3_600
+
+  defp parse_retry_after(headers) when is_map(headers) do
+    headers
+    |> Enum.find_value(fn {k, v} ->
+      if String.downcase(to_string(k)) == "retry-after", do: v
+    end)
+    |> parse_retry_after_value()
+  end
+
+  defp parse_retry_after(headers) when is_list(headers) do
+    headers
+    |> Enum.find_value(fn
+      {k, v} -> if String.downcase(to_string(k)) == "retry-after", do: v
+      _ -> nil
+    end)
+    |> parse_retry_after_value()
+  end
+
+  defp parse_retry_after(_headers), do: nil
+
+  defp parse_retry_after_value([first | _]), do: parse_retry_after_value(first)
+
+  defp parse_retry_after_value(value) when is_binary(value) do
+    case Integer.parse(String.trim(value)) do
+      {seconds, ""} when seconds > 0 -> min(seconds, @max_retry_after_seconds)
+      _other -> nil
+    end
+  end
+
+  defp parse_retry_after_value(seconds) when is_integer(seconds) and seconds > 0,
+    do: min(seconds, @max_retry_after_seconds)
+
+  defp parse_retry_after_value(_other), do: nil
 
   defp fields(%{} = fields) do
     for {field, reasons} when is_list(reasons) <- fields,
