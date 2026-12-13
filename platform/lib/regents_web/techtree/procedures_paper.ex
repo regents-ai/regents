@@ -3,10 +3,7 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
   Committed source artifacts for the Techtree + Uplift Factory Experimental
   Procedures Paper served at `/techtree/procedures` (`.pdf`, `.tex`, `.md`).
 
-  Tracks the compiled 9-page PDF (v4.1 — Coupled Skill + Environment Uplift,
-  clean-room 1M-token blueprint Skill, exploratory self-meta-test, metered
-  fresh-agent reconstruction + dual blind audit, and Appendix A),
-  canonical LaTeX source, and faithful Markdown edition under
+  Tracks the compiled PDF, canonical LaTeX source and Markdown edition under
   `priv/techtree/procedures/` via `Application.app_dir(:regents, ...)`. Large
   payloads are read from `priv/` on demand (or streamed via `send_file/3`)
   rather than embedded in the BEAM literal pool.
@@ -28,14 +25,14 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
   pdf_bytes_bin = File.read!(@compile_pdf_path)
   @pdf_bytes byte_size(pdf_bytes_bin)
   @pdf_sha256 :crypto.hash(:sha256, pdf_bytes_bin) |> Base.encode16(case: :lower)
-  @latex_lines @compile_tex_path |> File.read!() |> String.split("\n") |> length()
-  @markdown_lines @compile_md_path |> File.read!() |> String.split("\n") |> length()
+  @latex_lines @compile_tex_path |> File.stream!() |> Enum.count()
+  @markdown_lines @compile_md_path |> File.stream!() |> Enum.count()
 
   @title "Techtree + Uplift Factory: Co-Evolving Agent Skills and Evaluation Environments"
-  @subtitle "Coupled Skill + Env Uplift, Decoupled Frontier Optimization (GEPA & SkillOpt), Zero-Case Environment Synthesis, Clean-Room Blueprint & Metered Reconstruction Audit, and Multi-Lane Empirical Results (Campaigns 1–13, Yukon mlx.fast, and VRC)"
-  @description "Nine-page technical whitepaper (v4.1) centered on Coupled Skill + Environment Uplift: decoupled frontier optimization (GEPA Pareto + Microsoft SkillOpt), zero-case Skill2Env synthesis, Campaign 13 arenas, exploratory self-meta-test of techtree-uplift-1m-blueprint (0/6 -> 3/6 -> 6/6 strict, p=0.25 vs orig), metered clean-room reconstruction audit (527k build+API / 1.00M w/ dual blind review uncached, 9.55M cache-inclusive), Appendix A, Campaigns 1–12, Yukon mlx.fast, and VRC."
+  @subtitle "Campaign 14 compares 16 Skills from skills.sh across Frontier, Cloak and Mobile."
+  @description "Techtree’s v5.0 whitepaper compares 48 versions of 16 Skills on 76 held-out tasks per tier. Only Frontier showed a statistically significant gain over the original Skills."
 
-  @doc "Runtime filesystem path to the compiled 6-page PDF under `priv/`."
+  @doc "Runtime filesystem path to the compiled PDF under `priv/`."
   @spec pdf_path() :: String.t()
   def pdf_path, do: Application.app_dir(:regents, Path.join(@rel_dir, @pdf_file))
 
@@ -47,7 +44,7 @@ defmodule RegentsWeb.Techtree.ProceduresPaper do
   @spec md_path() :: String.t()
   def md_path, do: Application.app_dir(:regents, Path.join(@rel_dir, @md_file))
 
-  @doc "Exact bytes of the compiled 6-page PDF."
+  @doc "Exact bytes of the compiled PDF."
   # Path is fixed to the committed priv/techtree/procedures/ asset; no request input reaches File.read!/1.
   # sobelow_skip ["Traversal.FileModule"]
   @spec pdf_binary() :: binary()

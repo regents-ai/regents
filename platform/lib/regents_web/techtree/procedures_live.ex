@@ -2,14 +2,8 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
   @moduledoc """
   Experimental Procedures Paper viewer at `/techtree/procedures`.
 
-  Publishes the 9-page Techtree + Uplift Factory technical whitepaper (v4.1:
-  Coupled Skill + Environment Uplift, decoupled GEPA Pareto & Microsoft SkillOpt
-  search, zero-case Skill2Env synthesis from Initial to Final Env, Campaign 13
-  controlled 120-case & 10-Skill skills.sh arenas, exploratory self-meta-test of
-  the `techtree-uplift-1m-blueprint` Skill, metered clean-room reconstruction +
-  dual blind audit, Appendix A reproduction guide, reconciled Campaigns 1–12,
-  official M5 Max Yukon `mlx.fast`, and Vercel Racing League) with an inline PDF viewer, direct PDF download, one-click Copy as
-  Markdown, one-click Copy as LaTeX, and readable Markdown / raw LaTeX tabs.
+  Displays the Techtree whitepaper as PDF, Markdown or LaTeX.
+  The viewer and downloads share the files in `ProceduresPaper`.
   """
 
   use RegentsWeb, :live_view
@@ -78,10 +72,10 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
     <Layouts.page wide flush>
       <.opening
         id="procedures-opening"
-        eyebrow="Technical Whitepaper · 9 Pages · Revision v4.1 · December 2026"
+        eyebrow="Technical Whitepaper · 9 Pages · Revision v5.0 · December 2026"
         title="Experimental Procedures Paper"
         line={@meta.subtitle}
-        more="Centered on Coupled Skill + Environment Uplift (GEPA Pareto + Microsoft SkillOpt + zero-case Skill2Env), Campaign 13 arenas, the executable techtree-uplift-1m-blueprint Skill (exploratory self-meta-test 0/6 -> 3/6 -> 6/6 strict, p=0.25 vs orig; metered clean-room build 527k uncached / 1.00M w/ dual blind review, 9.55M cache-inclusive), Appendix A guide, Campaigns 1–12, Yukon mlx.fast, and VRC."
+        more="We tested 48 versions on the same 76 held-out tasks. Compared with the original Skills, the versions selected for each tier raised strict passes from 45 to 55 on Frontier, 38 to 39 on Cloak and 28 to 31 on Mobile. Only the Frontier gain was statistically significant. Using the Frontier versions unchanged on Mobile reduced passes to 26."
         shape={1}
         icon="file-text"
         book_call={false}
@@ -135,7 +129,7 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
           </div>
           <div class="proc-meta__item">
             <dt>Empirical Coverage</dt>
-            <dd>Skill + Env (C13 + Meta) · C1–C12 · Yukon <code>mlx.fast</code> · VRC · Appendix A</dd>
+            <dd>Campaigns 1–6 and 8–14 · Yukon <code>mlx.fast</code> · VRC · Appendix A</dd>
           </div>
           <div class="proc-meta__item">
             <dt>PDF SHA-256</dt>
@@ -146,11 +140,9 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
           <div class="proc-meta__item">
             <dt>Direct Downloads</dt>
             <dd class="proc-meta__links">
-              <a href="/techtree/procedures.pdf?download=1" download={@meta.pdf_filename}>.pdf</a>
-              <span aria-hidden="true">·</span>
-              <a href="/techtree/procedures.md?download=1" download={@meta.md_filename}>.md</a>
-              <span aria-hidden="true">·</span>
-              <a href="/techtree/procedures.tex?download=1" download={@meta.tex_filename}>.tex</a>
+              <a href="/techtree/procedures.pdf?download=1" download={@meta.pdf_filename}>https://regents.sh/<wbr />techtree/<wbr />procedures.pdf<wbr />?download=1</a>
+              <a href="/techtree/procedures.md?download=1" download={@meta.md_filename}>https://regents.sh/<wbr />techtree/<wbr />procedures.md<wbr />?download=1</a>
+              <a href="/techtree/procedures.tex?download=1" download={@meta.tex_filename}>https://regents.sh/<wbr />techtree/<wbr />procedures.tex<wbr />?download=1</a>
             </dd>
           </div>
         </dl>
@@ -282,9 +274,8 @@ defmodule RegentsWeb.Techtree.ProceduresLive do
         >
           <div class="proc-panel__head">
             <p class="proc-panel__meta">
-              Canonical LaTeX source ({@meta.latex_lines} lines) · compiles cleanly with
-              <code>pdflatex</code>
-              to {@meta.pages} pages (0 warnings, 0 overfull boxes)
+              Canonical LaTeX source ({@meta.latex_lines} lines) · Built with <code>pdflatex</code>
+              ({@meta.pages} pages)
             </p>
             <div class="proc-panel__controls">
               <Regent.Primitives.copy_button

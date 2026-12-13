@@ -1891,6 +1891,17 @@
       "label": "Techtree",
       "releases": [
         {
+          "id": "techtree-campaign-14-procedures",
+          "date": "2026-12-11",
+          "version": "Website update",
+          "title": "Campaign 14",
+          "summary": "The Techtree procedures paper compares 16 Skills on the same 76 held-out tasks across Frontier, Cloak and Mobile.",
+          "improvements": [
+            "The PDF, Markdown and LaTeX editions show how each tier performed with the original and revised Skills. The tables separate full passes from partial credit and show where performance fell."
+          ],
+          "fixes": []
+        },
+        {
           "id": "techtree-call-less-rails-workbench-and-promo",
           "date": "2026-12-07",
           "version": "Web v600\u2013v602",
