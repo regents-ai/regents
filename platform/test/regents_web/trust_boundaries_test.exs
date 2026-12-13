@@ -49,6 +49,16 @@ defmodule RegentsWeb.TrustBoundariesTest do
     |> Endpoint.call(Endpoint.init([]))
   end
 
+  defp assert_allowed_dollar_elements(doc, badge_selector, ledger_selector, article_href) do
+    badge = Floki.find(doc, badge_selector)
+    assert [_] = badge
+    assert Floki.attribute(badge, "href") == [article_href]
+
+    ledger = Floki.find(doc, ledger_selector)
+    assert [_] = ledger
+    assert Floki.text(ledger) =~ "Illustrative accounting example"
+  end
+
   describe "/cloak hero, scroll journey, and Docs handoff" do
     test "leads with Your computer can be your AI. and places scroll journey before blue showcase" do
       resp = call_get("/cloak", "text/html", 10)
@@ -191,9 +201,32 @@ defmodule RegentsWeb.TrustBoundariesTest do
         end
       end
 
+      article_href = "/articles/three-days-inside-techtree-and-uplift-factory"
+
+      article_md_link =
+        "[New Article: Three Days of Epistemic Search, $1 Uplift, and What Blind Review Broke](#{article_href})"
+
+      {:ok, marketing_doc} = Floki.parse_document(marketing_html)
+
+      assert_allowed_dollar_elements(
+        marketing_doc,
+        "a#techtree-new-article-badge",
+        "aside#demonstrations-cost-ledger",
+        article_href
+      )
+
+      stripped_marketing_html =
+        marketing_doc
+        |> Floki.filter_out("a#techtree-new-article-badge")
+        |> Floki.filter_out("aside#demonstrations-cost-ledger")
+        |> Floki.raw_html()
+
+      assert String.contains?(md, article_md_link)
+      stripped_md = String.replace(md, article_md_link, "", global: false)
+
       for {label, body} <- [
-            {"/techtree", marketing_html},
-            {"Techtree.HomeLive.markdown/0", md}
+            {"/techtree", stripped_marketing_html},
+            {"Techtree.HomeLive.markdown/0", stripped_md}
           ] do
         refute Regex.match?(~r/\$\s?\d/, body),
                "unexpected hardcoded dollar figure on quote-only surface #{label}"
@@ -201,9 +234,21 @@ defmodule RegentsWeb.TrustBoundariesTest do
 
       {:ok, app_doc} = Floki.parse_document(app_html)
 
+      assert_allowed_dollar_elements(
+        app_doc,
+        "a#techtree-app-new-article-badge",
+        "aside#demonstration-cost-ledger",
+        article_href
+      )
+
       for section_id <-
             ~w(#hero #pilot-offer #demonstration #process #services #factory #stack #begin) do
-        section_text = app_doc |> Floki.find(section_id) |> Floki.text()
+        section_text =
+          app_doc
+          |> Floki.find(section_id)
+          |> Floki.filter_out("a#techtree-app-new-article-badge")
+          |> Floki.filter_out("aside#demonstration-cost-ledger")
+          |> Floki.text()
 
         refute Regex.match?(~r/\$\s?\d/, section_text),
                "unexpected hardcoded dollar figure in /techtree/app #{section_id}"
@@ -235,7 +280,7 @@ defmodule RegentsWeb.TrustBoundariesTest do
       factory_docs_md = Docs.markdown(Pages.page("/docs/techtree/factory"))
 
       assert factory_docs_md =~
-               "Bring one production agent workflow and 20–100 real examples. We run a multi-repeat baseline, lock a held-out evaluation split, deliver reproducible before/after proof measuring Task Success and Cost per Successful Task, and hand over an adoption and rollback kit with one local rerun command."
+               "bring one production agent workflow and 20–100 real examples for a managed pilot. We run a multi-repeat baseline, lock a held-out evaluation split, deliver reproducible before/after proof measuring Task Success and Cost per Successful Task, and hand over an adoption and rollback kit with one local rerun command."
     end
   end
 
