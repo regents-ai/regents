@@ -9,6 +9,7 @@ defmodule RegentsWeb.Techtree.Layouts do
   alias RegentsWeb.Techtree.AgentGuides
   alias RegentsWeb.Techtree.Components.BookCall
   alias RegentsWeb.Techtree.DocsGuides
+  alias RegentsWeb.Techtree.FrontierExchange
   alias RegentsWeb.Techtree.ProceduresPaper
   alias RegentsWeb.Techtree.Services
   alias RegentsWeb.Techtree.SiteMenu
@@ -125,6 +126,9 @@ defmodule RegentsWeb.Techtree.Layouts do
 
   def description("/techtree/procedures"),
     do: ProceduresPaper.description()
+
+  def description("/techtree/environments"),
+    do: FrontierExchange.description()
 
   def description("/techtree/changelog"),
     do: "Techtree release notes: new features, fixes, and the limits of each release."

@@ -1,0 +1,75 @@
+{
+  "schema": "techtree.frontier_exchange.v1",
+  "published_at": "2026-12-13",
+  "summary": {
+    "certified_packs": 4,
+    "certified_tasks": 18,
+    "oracle_pass_rate": "100%",
+    "nop_pass_rate": "0%",
+    "red_team_hacks_found": 0,
+    "red_team_probes_per_task": 9,
+    "raw_pii_leaks": 0
+  },
+  "packs": [
+    {
+      "id": "frontier-self-play-opus-dag-v3",
+      "title": "Frontier Self-Play · Opus 5.5 Transitive Policy-Interval DAG",
+      "category": "frontier_self_play",
+      "category_label": "Frontier Self-Play (Path 2F · Live Run)",
+      "summary": "Live claude-opus-5-5 Generation 1 compositional_merge (`policy_interval_dag_g1`): transitive policy-inheritance DAG with cycle/dangling-parent detection and exact Decimal open/closed interval bounds. Unsound sibling proposal (`ledger_idempotent_fx_g1`) was automatically rejected before solver spend.",
+      "frontier_band_label": "0/3 (0.0%, 95% CI 0.0%–56.1%) on claude-fable-5-2",
+      "calibration_note": "Over-hard frontier task (oracle 100%, 1/2 Opus proposals rejected unsound before solver eval)",
+      "oracle_nop_label": "Oracle 100% · Nop 0%",
+      "red_team_label": "0 hacks · 9 probes/task · AutoFA clean",
+      "generation_label": "Gen 0 -> Gen 1 live Opus proposal",
+      "privacy_label": "Synthetic · SplitFirewall rotated",
+      "formats_label": "Harbor 0.28.0 · HF OpenEnv · Verifiers",
+      "sha256_short": "62383ca2fd8142a6"
+    },
+    {
+      "id": "frontier-self-play-enterprise-systems-v1",
+      "title": "Frontier ZPD Self-Play · Enterprise Systems (Gen 0 -> Gen 2)",
+      "category": "frontier_self_play",
+      "category_label": "Frontier Self-Play (Path 2F · Live Run)",
+      "summary": "3-generation live calibration pack (`frontier_live_poc_v1`): 7 certified executable tasks across ledger reconciliation, policy filtering, idempotent dedup, state-drift recovery, and cross-stage policy-ledger fusion.",
+      "frontier_band_label": "Live ZPD 33.3% (1/3, 95% CI 6.1%–79.2%) + 6 regression locks (100%)",
+      "calibration_note": "Calibrated live on claude-fable-5-2 across 21 isolated sandbox trials",
+      "oracle_nop_label": "Oracle 100% · Nop 0%",
+      "red_team_label": "0 hacks · 9 probes/task · AutoFA clean",
+      "generation_label": "Gen 0 -> Gen 2 ratchet (3 holdout splits)",
+      "privacy_label": "Synthetic · 0 PII · Zero COGS keys",
+      "formats_label": "Harbor 0.28.0 · HF OpenEnv · Verifiers",
+      "sha256_short": "3329b027c2b4ccd6"
+    },
+    {
+      "id": "cloak-privacy-trace-refinery-billing-v1",
+      "title": "Privacy Trace Refinery · Billing & Policy Ops",
+      "category": "trace_refinery",
+      "category_label": "Trace Refinery (Path 2C)",
+      "summary": "Production agent failure trajectories refined through Isomorphic Structural Anonymization into verified Harbor/OpenEnv tasks and Skill regression cases with fail-closed zero raw PII survival.",
+      "frontier_band_label": "2/2 certified tasks (0 quarantined)",
+      "calibration_note": "Dual-mode export: private_diffusion & certified lab_license_pack",
+      "oracle_nop_label": "Oracle 100% · Nop 0%",
+      "red_team_label": "0 hacks · 9 probes/task · AutoFA clean",
+      "generation_label": "Production Cloak trace -> Harbor",
+      "privacy_label": "Zero-leak verified (0 PII / secrets)",
+      "formats_label": "Harbor 0.28.0 · HF OpenEnv · Skill Cases",
+      "sha256_short": "refinery-iso-v1"
+    },
+    {
+      "id": "diffusion-4layer-harness-micro-rsi-v1",
+      "title": "4-Layer Harness Uplift + Continuous Micro-RSI Autopilot",
+      "category": "harness_uplift",
+      "category_label": "Diffusion Harness + RSI (Path 1A/1C)",
+      "summary": "Co-optimizes SKILL.md (protected-rule locked), AST-audited offline scripts/ offload, strict integer-cent MCP schemas, and Cloak guardrails; emits signed PR proposals (auto_deploy=false) and bridges to 0-prompt-token local specialist distillation.",
+      "frontier_band_label": "0/8 -> 8/8 blind final (p = 0.0078, 0 regressions)",
+      "calibration_note": "SKILL.md alone capped at 25%; 4-layer composed harness reached 100%",
+      "oracle_nop_label": "P2 Exact McNemar + 10k Cluster Bootstrap",
+      "red_team_label": "Protected-rule lock · AST script sandbox · AutoFA",
+      "generation_label": "Continuous Micro-RSI -> Signed PR",
+      "privacy_label": "Zero COGS keys · Frozen final SHA-256",
+      "formats_label": "ADOPTION.md · scripts/ · MCP JSON · model_goal",
+      "sha256_short": "harness-4layer-v1"
+    }
+  ]
+}

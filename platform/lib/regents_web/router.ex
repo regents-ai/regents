@@ -1317,6 +1317,7 @@ defmodule RegentsWeb.Router do
 
     RegentsWeb.Techtree.live_session :techtree do
       live "/app", HomeLive
+      live "/environments", EnvironmentsLive
       live "/changelog", ChangelogLive
       live "/services/skills", ServiceLive, :skills
       live "/services/evals", ServiceLive, :evals
@@ -1397,6 +1398,7 @@ defmodule RegentsWeb.Router do
     get "/procedures.pdf", ProceduresController, :pdf
     get "/procedures.tex", ProceduresController, :latex
     get "/procedures.md", ProceduresController, :markdown
+    get "/environments.md", EnvironmentsController, :markdown
   end
 
   # Every Skill comparison, the Wallet Bench scores and one wallet test's record,
@@ -1406,6 +1408,7 @@ defmodule RegentsWeb.Router do
     get "/train.json", TrainController, :index
     get "/wallet-bench.json", WalletBenchController, :scores
     get "/wallet-bench/:id/results.json", WalletBenchEvidenceController, :summary
+    get "/environments.json", EnvironmentsController, :json_catalog
   end
 
   scope "/keyfleet", RegentsWeb.Keyfleet do

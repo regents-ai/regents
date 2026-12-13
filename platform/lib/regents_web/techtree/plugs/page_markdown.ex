@@ -29,6 +29,7 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
     CampaignFacts,
     ClimbCopy,
     ClimbsLive,
+    EnvironmentsLive,
     FormalLive,
     HomeLive,
     ModelAccess,
@@ -58,6 +59,7 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
     ServiceLive => :service,
     FormalLive => :formal,
     BuildingOnLive => :building_on,
+    EnvironmentsLive => :environments,
     ProceduresLive => :procedures,
     TddShowcaseLive => :tdd,
     SkillCheckLive => :skill_check,
@@ -180,6 +182,8 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
     do: opts |> Keyword.fetch!(:action) |> BuildingOnLive.markdown()
 
   defp markdown(:procedures, _conn), do: ProceduresLive.markdown()
+
+  defp markdown(:environments, _conn), do: EnvironmentsLive.markdown()
 
   defp markdown(:formal, _conn) do
     PublicDocuments.formal()

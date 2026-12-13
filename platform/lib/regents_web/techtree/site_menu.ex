@@ -34,6 +34,7 @@ defmodule RegentsWeb.Techtree.SiteMenu do
   def links,
     do: [
       link("Pricing", ~p"/techtree/pricing"),
+      link("Exchange", ~p"/techtree/environments"),
       link("Results", ~p"/techtree/results"),
       link("Orders", ~p"/techtree/account/orders"),
       link("Projects", ~p"/techtree/account/projects"),
@@ -53,6 +54,7 @@ defmodule RegentsWeb.Techtree.SiteMenu do
         )
       ),
       column("site", "Site", [
+        link("Frontier Environment Exchange", ~p"/techtree/environments"),
         link("Experimental Procedures Paper", ~p"/techtree/procedures"),
         link("Pricing", ~p"/techtree/pricing"),
         link("Results", ~p"/techtree/results"),

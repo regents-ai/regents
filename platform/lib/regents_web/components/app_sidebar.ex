@@ -10,7 +10,7 @@ defmodule RegentsWeb.Components.AppSidebar do
     /autolaunch/portfolio /autolaunch/create /autolaunch/earn /autolaunch/trade
     /autolaunch/agent-business /autolaunch/stock /autolaunch/convert /autolaunch/stocks
     /autolaunch/regent /autolaunch/agents /autolaunch/how-it-works)
-  @techtree_paths ~w(/techtree/app /techtree/results /techtree/wallet-bench /techtree/train
+  @techtree_paths ~w(/techtree/app /techtree/environments /techtree/results /techtree/wallet-bench /techtree/train
     /techtree/climbs /techtree/account/orders /techtree/account/projects /techtree/track
     /techtree/procedures /techtree/docs /techtree/agents /techtree/services /techtree/formal
     /techtree/examples /techtree/watchdog)
@@ -400,6 +400,7 @@ defmodule RegentsWeb.Components.AppSidebar do
       %{
         title: nil,
         links: [
+          {"Frontier Exchange", "/techtree/environments"},
           {"Wallet Bench", "/techtree/wallet-bench"},
           {"Procedures Paper", "/techtree/procedures"}
         ]

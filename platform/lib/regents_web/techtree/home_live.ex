@@ -244,7 +244,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
 
     #{pilot_md}
 
-    - [New Article: Three Days of Epistemic Search, $1 Uplift, and What Blind Review Broke](/articles/three-days-inside-techtree-and-uplift-factory) · [Scope a Pilot (15 min)](#{BookCall.address() || "/techtree/app#begin"}) · [Experimental Procedures Paper](/techtree/procedures) · [See Reproducible Before/After Proof](/techtree#demonstrations) · [Trust boundaries](/docs/trust-boundaries)
+    - [New Article: Three Days of Epistemic Search, $1 Uplift, and What Blind Review Broke](/articles/three-days-inside-techtree-and-uplift-factory) · [Scope a Pilot (15 min)](#{BookCall.address() || "/techtree/app#begin"}) · [Frontier Environment Exchange](/techtree/environments) · [Experimental Procedures Paper](/techtree/procedures) · [See Reproducible Before/After Proof](/techtree#demonstrations) · [Trust boundaries](/docs/trust-boundaries)
     #{demonstrations_markdown(Comparisons.list())}
     ## Process
 
@@ -405,6 +405,13 @@ defmodule RegentsWeb.Techtree.HomeLive do
                 class="rg-button rg-button--secondary"
               >
                 Experimental Procedures Paper
+              </a>
+              <a
+                id="techtree-app-exchange-cta"
+                href="/techtree/environments"
+                class="rg-button rg-button--secondary"
+              >
+                Frontier Environment Exchange
               </a>
               <a href="#demonstration" class="rg-button rg-button--secondary">
                 {if @comparisons == [],
