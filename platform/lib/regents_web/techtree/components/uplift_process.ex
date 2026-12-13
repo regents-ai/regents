@@ -1218,7 +1218,8 @@ defmodule RegentsWeb.Techtree.Components.UpliftProcess do
           status: "Confirmed",
           chain_role: :source_b,
           deliverable_ref: "skill-uplifts/ (GitHub)",
-          deliverable_href: "https://github.com/regents-ai/techtree/tree/main/skill-uplifts",
+          deliverable_href:
+            "https://github.com/regents-ai/regents/tree/main/techtree/skill-uplifts",
           external: true
         }
       ]

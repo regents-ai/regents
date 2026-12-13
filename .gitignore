@@ -7,4 +7,9 @@ local-only-*
 .envrc
 
 plugins/openai-patchbay/dist/
+plugins/hermes-techtree/.venv/
+techtree/swarm-verify/_build/
+techtree/swarm-verify/node_modules/
+__pycache__/
+.pytest_cache/
 cli/kf/target/

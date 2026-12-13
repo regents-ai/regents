@@ -360,7 +360,7 @@ defmodule RegentsWeb.Techtree.AgentsController do
     ## Read next
 
     - [Techtree llms.txt]({{origin}}/techtree/llms.txt): concise index of Techtree's endpoints and agent entrypoints.
-    - [Techtree skill]({{origin}}/techtree/skill.md): what to watch on Techtree and how to check back on a schedule. Install it with `npx skills add regents-ai/techtree --skill techtree`.
+    - [Techtree skill]({{origin}}/techtree/skill.md): what to watch on Techtree and how to check back on a schedule. Install it with `npx skills add regents-ai/regents --skill techtree`.
     - [Docs]({{origin}}/techtree/docs): the public API, errors, rate limits, versioning, and every browser tool.
     - [OpenAPI specification]({{origin}}/techtree/openapi.json): Techtree's typed HTTP API contract.
     - [Tool manifest]({{origin}}/api/v1/techtree/capabilities): Techtree's canonical WebMCP, MCP, HTTP, and CLI manifest.

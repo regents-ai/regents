@@ -1,0 +1,36 @@
+name: Skill Check
+
+# Runs Techtree's own Skill Check on its published example, the way any Skill
+# author's repository would.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "techtree/skill-check/**"
+      - ".github/workflows/skill-check.yml"
+  pull_request:
+    paths:
+      - "techtree/skill-check/**"
+      - ".github/workflows/skill-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  example:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the example Skill against its measured result
+        uses: ./techtree/skill-check
+        with:
+          skill: techtree/skill-check/example/tdd
+          evidence: techtree/skill-check/example/comparison.json
+          fail-on: regressed,stale,missing
+

@@ -202,7 +202,7 @@
         "prompt_alignment": "Same benchmark, workloads and versions as the published scoreboard. Benchmark built at public commit 1965720, because the newest, 92bc5dd, does not compile. Nanocode 8e5adef2, Allen 8d9ac00d, Pi 1.7.0, and Pi 1.8.0 for the kill tests, as in the author's. Eval records read at commit a3f1ee3.",
         "package_name": "rechecks/nanocode-2026-12-11",
         "package_size": "the report, every script and our raw outputs · 68 files, 1.1 MB · commit 697b5835",
-        "evidence_url": "https://github.com/regents-ai/techtree/tree/main/rechecks/nanocode-2026-12-11"
+        "evidence_url": "https://github.com/regents-ai/regents/tree/main/techtree/rechecks/nanocode-2026-12-11"
       },
       "caveats": [
         "No eval trial was re-run. That needs paid model access and task sandboxes. The eval part is a recount of the author's own exports, and no transcripts are published.",

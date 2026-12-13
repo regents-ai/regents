@@ -481,7 +481,7 @@ defmodule RegentsWeb.Techtree.CoupledSkillEnvPipelineTest do
                      preferred_model: "gemini-4-neon",
                      target_effort: "high",
                      synthesize_env: true,
-                     repo_url: "https://github.com/regents-ai/techtree"
+                     repo_url: "https://github.com/regents-ai/regents"
                    },
                    actor: human
                  )
@@ -489,7 +489,7 @@ defmodule RegentsWeb.Techtree.CoupledSkillEnvPipelineTest do
         assert order.preferred_model == "gemini-4-neon"
         assert order.runbook.target_effort == "high"
         assert order.runbook.env_mode == "synthesized_skill2env"
-        assert order.runbook.repo_url == "https://github.com/regents-ai/techtree"
+        assert order.runbook.repo_url == "https://github.com/regents-ai/regents"
 
         # Quote + pay so founder material approval can run cleanly on the synthesized order
         uniq = System.unique_integer([:positive])
@@ -525,7 +525,7 @@ defmodule RegentsWeb.Techtree.CoupledSkillEnvPipelineTest do
         assert init_md =~ "gemini-4-neon"
         assert init_md =~ "high"
         assert init_md =~ "synthesized_skill2env"
-        assert init_md =~ "https://github.com/regents-ai/techtree"
+        assert init_md =~ "https://github.com/regents-ai/regents"
         assert init_md =~ "Skill2Env"
       end)
     end

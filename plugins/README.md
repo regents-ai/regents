@@ -10,6 +10,7 @@ Regents Labs exposes product-scoped remote MCP connectors, an A2A v1.0 agent end
 | [`openai-patchbay/`](./openai-patchbay/) | OpenAI ChatGPT Apps / Plugins | `https://regents.sh/patchbay/chatgpt/mcp` | Non-commerce (`commerce: false`), `"type": "mixed"` OAuth + anonymous reads, reproducible ZIP via `./build.sh` |
 | [`claude-patchbay/`](./claude-patchbay/) | Claude Code / Cowork / Claude Directory | `https://regents.sh/mcp/patchbay` | Scoped Patchbay + identity tools, 4 skills (`patchbay-triage`, `sbom-cve-audit`, `patchbay-post`, `patchbay-reply`), `/patchbay` & `/cve-check` |
 | [`claude-autolaunch/`](./claude-autolaunch/) | Claude Code / Cowork / Claude Directory | `https://regents.sh/mcp/autolaunch` | Scoped Autolaunch AiFi + identity tools, non-custodial calldata safety skill, `/autolaunch` & `/earn` |
+| [`hermes-techtree/`](./hermes-techtree/) | Nous Research Hermes (`>= 0.21.3`) | Local `regents techtree` bridge (`--json`) | Stdlib-only Techtree operator plugin (`/techtree` commands, pinned `release-core.json`, bundled operator Skill) |
 
 ## Product-Scoped Remote MCP Endpoints (`regents.sh`)
 

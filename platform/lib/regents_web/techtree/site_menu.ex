@@ -14,7 +14,7 @@ defmodule RegentsWeb.Techtree.SiteMenu do
 
   alias RegentsWeb.Techtree.Services
 
-  @repository "https://github.com/regents-ai/techtree"
+  @repository "https://github.com/regents-ai/regents"
 
   @type page :: %{name: String.t(), icon: String.t(), line: String.t(), href: String.t()}
   @type link :: %{name: String.t(), href: String.t()}

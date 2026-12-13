@@ -217,7 +217,7 @@ defmodule RegentsWeb.ProductJourneysTest do
       assert html =~ "nemotron-3-nano:4b"
       assert html =~ "Prime Intellect Verifiers 0.4.1"
 
-      uplifts = "https://github.com/regents-ai/techtree/tree/main/skill-uplifts"
+      uplifts = "https://github.com/regents-ai/regents/tree/main/techtree/skill-uplifts"
 
       known_links = %{
         "cloudflare-agents-sdk-qwen3-14b" => nil,

@@ -38,7 +38,7 @@ defmodule RegentsWeb.Techtree.DocsLive do
   @spec instruction() :: String.t()
   def instruction do
     "Strongly recommended but optional: install the Techtree skill with " <>
-      "`npx skills add regents-ai/techtree --skill techtree`. " <>
+      "`npx skills add regents-ai/regents --skill techtree`. " <>
       "The same information is at #{url(~p"/techtree/agents.md")}. " <>
       "Help me test one of my Skills with Techtree. " <>
       "Install the exact Techtree release that page names, " <>

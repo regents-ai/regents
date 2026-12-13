@@ -26,7 +26,7 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
   alias RegentsWeb.Techtree.Layouts
   alias RegentsWeb.Techtree.ResultAssessment
 
-  @check_url "https://github.com/regents-ai/techtree/tree/main/skill-check"
+  @check_url "https://github.com/regents-ai/regents/tree/main/techtree/skill-check"
   @intro "A preliminary check inspects files. It runs no Climb. Open a Forge comparison to see measured scores."
   @not_opened "Could not open the link. Use the raw HTTPS address of a GitHub file or gist."
   @not_a_result "Could not read this comparison. Open the original comparison.json saved by Forge."

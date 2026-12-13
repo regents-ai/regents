@@ -33,15 +33,15 @@ defmodule Regents.Techtree.Train.Comparisons do
 
   @improved_github_urls %{
     "react-best-practices-v2-nemotron-3-nano-4b" =>
-      "https://github.com/regents-ai/techtree/tree/main/skill-uplifts/react-best-practices",
+      "https://github.com/regents-ai/regents/tree/main/techtree/skill-uplifts/react-best-practices",
     "supabase-postgres-best-practices-nemotron-3-nano-4b" =>
-      "https://github.com/regents-ai/techtree/tree/main/skill-uplifts/supabase-postgres-best-practices",
+      "https://github.com/regents-ai/regents/tree/main/techtree/skill-uplifts/supabase-postgres-best-practices",
     "vercel-composition-patterns-nemotron-3-nano-4b" =>
-      "https://github.com/regents-ai/techtree/tree/main/skill-uplifts/vercel-composition-patterns",
+      "https://github.com/regents-ai/regents/tree/main/techtree/skill-uplifts/vercel-composition-patterns",
     "dependabot-nemotron-3-nano-4b" =>
-      "https://github.com/regents-ai/techtree/tree/main/skill-uplifts/dependabot",
+      "https://github.com/regents-ai/regents/tree/main/techtree/skill-uplifts/dependabot",
     "gitmoji-nemotron-3-nano-4b" =>
-      "https://github.com/regents-ai/techtree/tree/main/skill-uplifts/gitmoji"
+      "https://github.com/regents-ai/regents/tree/main/techtree/skill-uplifts/gitmoji"
   }
 
   @type side :: %{solved: non_neg_integer(), attempts: pos_integer()}

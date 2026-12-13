@@ -923,9 +923,7 @@ defmodule RegentsWeb.Techtree.Services do
           {"TLC", "https://github.com/tlaplus/tlaplus"},
           ", a seeded run of 128 simulated workers checked against them, Techtree’s own production order lifecycle (`OrderLifecycle.tla`: 4 planted concurrency/lane/expiry counterexamples caught plus live Postgres chaos-drill traces verified step by step with `everystate conform`), and Cloak’s Pi session-history isolation model (`SessionHistoryIsolation.tla`: reproducing and closing the `pi-admission` encoded exfiltration class alongside OpenShell Z3 containment checks)."
         ],
-        link:
-          {"GitHub",
-           "https://github.com/regents-ai/techtree/tree/bc23f8d3eaa34f81d13f72907eaba73c6c5b2387/swarm-verify"}
+        link: {"GitHub", "https://github.com/regents-ai/regents/tree/main/techtree/swarm-verify"}
       },
       receive: [
         "The first transition that breaks a rule, with every step that led to it.",

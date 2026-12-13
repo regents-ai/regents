@@ -11,7 +11,7 @@ Techtree is built and run by Regents Labs, an agentic product lab whose products
 ## Experience
 
 - **Zero-plugin CLI & Hosted MCP:** Stock `regents-cli 2.0.2` (`uv tool install regents-cli`) discovers and invokes all `41` live Techtree MCP tools at `/mcp/techtree` (`regents tools --scope techtree`, `regents call ... --scope techtree`). The optional `regents-cli[techtree]` plugin runs local Skill comparisons with signed offline-verifiable Results. [Docs](/techtree/docs) cover both.
-- **Experiments & Hosted Improved Skills:** [Results](/techtree/results) publishes `49` verified Uplift Factory experiment receipts — including Campaign 12 `Qwen/Qwen4-35B-A3B-FP8` evaluations (such as the `Cloudflare Agents SDK` 5-choice rule diagnosis comparison, `89.19% → 100.00%`, `111/111`, `+10.81 pp`, `p = 0.000385`) — alongside public hosted winning Skills in [`regents-ai/techtree/skill-uplifts`](https://github.com/regents-ai/techtree/tree/main/skill-uplifts).
+- **Experiments & Hosted Improved Skills:** [Results](/techtree/results) publishes `49` verified Uplift Factory experiment receipts — including Campaign 12 `Qwen/Qwen4-35B-A3B-FP8` evaluations (such as the `Cloudflare Agents SDK` 5-choice rule diagnosis comparison, `89.19% → 100.00%`, `111/111`, `+10.81 pp`, `p = 0.000385`) — alongside public hosted winning Skills in [`regents-ai/regents/techtree/skill-uplifts`](https://github.com/regents-ai/regents/tree/main/techtree/skill-uplifts).
 - **Multi-Rail Checkout & Private Delivery:** Skill Uplift offers a call-less `$1` Skills promo (`skills-pilot-x402-v1`) across **Base `x402 v2`**, **Tempo `MPP`**, and **Circle Arc** (plus Stripe card checkout), live PubSub `AdoptionCard` transitions, cost-scrubbed `techtree_orders_trace` JSON, and encrypted Fileverse dDocs over private Flycast `6PN` networking.
 - **Competitive Loops & Yukon `mlx.fast`:** Teams and personal agents can compete on Yukon `mlx.fast` benchmarks using the [Yukon Anti-Basin Skill Pack](/keyfleet/skills/yukon/SKILL.md), `regents yukon`, the fleet-scoped Keyfleet scoreboard, and our [Uplift Factory Competitive Loops reference](/techtree/blog/uplift-factory-competitive-loops).
 - [Wallet Bench](/techtree/wallet-bench) shows which coding agents can set up which wallet tools safely.
@@ -38,7 +38,7 @@ Write to [build@regents.sh](mailto:build@regents.sh) for a project, or for anyth
 
 ### Issues
 
-The code is public at [github.com/regents-ai/techtree](https://github.com/regents-ai/techtree). Report bugs and ask for features in [GitHub issues](https://github.com/regents-ai/techtree/issues). Pull requests are welcome too.
+The code is public at [github.com/regents-ai/regents](https://github.com/regents-ai/regents). Report bugs and ask for features in [GitHub issues](https://github.com/regents-ai/regents/issues). Pull requests are welcome too.
 
 ### Security reports
 
@@ -46,6 +46,6 @@ Send security reports to [build@regents.sh](mailto:build@regents.sh) first, or u
 
 ## Company
 
-Regents Labs, Inc. runs Techtree and is the operator named in the [Terms of Use](/techtree/terms). [Privacy](/techtree/privacy) says what Techtree keeps about you. Social: [X @regents_sh](https://x.com/regents_sh) · [GitHub](https://github.com/regents-ai/techtree).
+Regents Labs, Inc. runs Techtree and is the operator named in the [Terms of Use](/techtree/terms). [Privacy](/techtree/privacy) says what Techtree keeps about you. Social: [X @regents_sh](https://x.com/regents_sh) · [GitHub](https://github.com/regents-ai/regents).
 
 REGENT is on Base, contract `0x6f89bcA4eA5931EdFCB09786267b251DeE752b07`. Holding REGENT involves contract, network and financial risk. No return is guaranteed.

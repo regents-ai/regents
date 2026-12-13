@@ -9,4 +9,4 @@ Start from the outside and work inwards.
 5. For an Evaluate & Climb build, plan, run or comparison, `regents techtree forge status ID`.
 6. Check the Result again on your computer before you try to publish it again.
 
-Source and issues are at [github.com/regents-ai/techtree](https://github.com/regents-ai/techtree). What changed in each release is in the [changelog](/techtree/changelog).
+Source and issues are at [github.com/regents-ai/regents](https://github.com/regents-ai/regents). What changed in each release is in the [changelog](/techtree/changelog).

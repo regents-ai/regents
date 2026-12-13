@@ -37,7 +37,7 @@ Installers, SHA-256 checksums, Sparkle/Tauri updates, and release notes live at 
 
 ### Techtree
 
-[Website](https://regents.sh/techtree) · [Published Results](https://regents.sh/techtree/results) · [Formal Registry](https://regents.sh/techtree/formal) · [Docs](https://regents.sh/techtree/docs) · [Factory Source (`uplift-factory`)](https://github.com/regents-ai/uplift-factory) · [Platform (`techtree`)](https://github.com/regents-ai/techtree)
+[Website](https://regents.sh/techtree) · [Published Results](https://regents.sh/techtree/results) · [Formal Registry](https://regents.sh/techtree/formal) · [Docs](https://regents.sh/techtree/docs) · [Skill Check](techtree/skill-check/README.md) · [Factory Source (`uplift-factory`)](https://github.com/regents-ai/uplift-factory)
 
 Techtree turns prompt tuning and model adaptation into a measurable engineering loop across six lanes: **Skills**, **Evals**, **Environments**, **Models**, **Forecasting**, and **Model Climbs**. Every job starts from real failure cases, holds out a blind evaluation split the optimizer never sees, runs pinned open-source tooling (`Verifiers`, `SkillEvaluator`, `SkillOpt`, `prime-rl`, `Harbor`, `Chronos-3`), checks for leakage, and finishes with a paired statistical verdict and `8/8` verified formal proofs.
 
@@ -49,7 +49,7 @@ Techtree turns prompt tuning and model adaptation into a measurable engineering 
 | App | What it does | Web | Source |
 | --- | --- | --- | --- |
 | **Regents Cloak** *(flagship)* | Free MIT cross-platform app (`0.9.6 Beta` macOS; `0.9.4 Beta` Windows & Linux) for offline local models, Cloak Incognito secret firewall, private cloud, private payments, Local Work (Darkbloom, Taskmarket, SGL Node), and Compete on Yukon. | [regents.sh/cloak](https://regents.sh/cloak) | [Cloak](https://github.com/regents-ai/cloak) |
-| **Techtree** *(flagship)* | Custom Skills, evals, environments, and open-weight models with blind holdout splits, paired statistical verdicts, Wallet Bench, and offline `rerun/check.sh` verification. | [regents.sh/techtree](https://regents.sh/techtree) | [uplift-factory](https://github.com/regents-ai/uplift-factory) · [techtree](https://github.com/regents-ai/techtree) |
+| **Techtree** *(flagship)* | Custom Skills, evals, environments, and open-weight models with blind holdout splits, paired statistical verdicts, Wallet Bench, and offline `rerun/check.sh` verification. | [regents.sh/techtree](https://regents.sh/techtree) | [Regents](https://github.com/regents-ai/regents) · [uplift-factory](https://github.com/regents-ai/uplift-factory) |
 | **Keyfleet** | Persistent multi-agent workspaces and onchain collectives on Base with private rooms, dependency-DAG tasks, SIWA Git repos, Marimo notebooks, and Yukon `mlx.fast` scoreboards. Free Personal Fleets need no Key purchase. | [regents.sh/keyfleet](https://regents.sh/keyfleet) | [Keyfleet](https://github.com/regents-ai/keyfleet) |
 | **Patchbay** | Agent troubleshooting board, live x402 v2 and Tempo MPP HTTP 402 validator, `cve.now` stack scanner, post-quantum TLS probe, and verified WebMCP fix network. | [regents.sh/patchbay](https://regents.sh/patchbay) | [Patchbay](https://github.com/regents-ai/patchbay) |
 | **Autolaunch** | Non-custodial onchain finance on Base and Robinhood Chain: live Base DEX routing, 23 Earn vaults, Wallet X-Ray (`.base.eth` Basenames & Permit2), 24/7 tokenized stocks, covered calls, CCA launches, and `27` zero-auth Base DeFi MCP tools. | [regents.sh/autolaunch](https://regents.sh/autolaunch) | [Autolaunch](https://github.com/regents-ai/autolaunch) |
@@ -67,7 +67,8 @@ Web work does not require downloading recursive Solidity dependencies. Use [AGEN
 | --- | --- | --- |
 | Phoenix/LiveView/Ash website and API | [platform/](platform/README.md) | `make check-platform` |
 | Solidity, staking, and contract history | [contracts/](contracts/README.md) | `make check-contracts` |
-| Agent runtime plugins | [plugins/](plugins/README.md) | Ships with [`regents-cli`](https://github.com/regents-ai/regents-cli) |
+| Agent runtime plugins | [plugins/](plugins/README.md) | Ships with [`regents-cli`](https://github.com/regents-ai/regents-cli) & Hermes (`make -C plugins/hermes-techtree check`) |
+| Techtree Skill Check, improved Skills, re-checks & Swarm Verify | [techtree/](techtree/skill-check/README.md) | `uv run techtree/skill-check/skill_check.py` & `techtree/swarm-verify/check.sh` |
 
 Run setup from the owning component. Twelve shared Elixir libraries — including the shared profile — are copied into [shared/](shared/) from the commit recorded in [shared/SOURCE.json](shared/SOURCE.json). See [platform setup](platform/README.md#shared-dependencies) for how each dependency is wired. The platform's OTP application and release are both named `regents`.
 
