@@ -1,8 +1,10 @@
 defmodule RegentsWeb.Autolaunch.StockLive do
   @moduledoc false
   use RegentsWeb, :live_view
+
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
     only: [grouped_int: 1, safe_short_address: 1, stock_identity: 1, valid_timestamp?: 1]
+
   import RegentsWeb.Autolaunch.Components.StockSelect, only: [stock_logo: 1]
   alias Regents.Autolaunch.Stocks.{Directory, MarketData, UpcomingCatalog}
   alias Regents.Autolaunch.Trade.Catalog
@@ -23,48 +25,49 @@ defmodule RegentsWeb.Autolaunch.StockLive do
       {:ok,
        socket
        |> assign(PublicDocuments.stock_page(stock))
-         |> assign(
-           break_ui_mode: break_mode,
-           spreads: spreads,
-           stock: stock,
-           chain: chain,
-           pools_limit: @pools_page_size,
-           directory_query: UpcomingCatalog.filters(params)
-         )}
-      else
-        case Directory.show(symbol) do
-          {:error, :stock_not_found} ->
-            raise NotFoundError
+       |> assign(
+         break_ui_mode: break_mode,
+         spreads: spreads,
+         stock: stock,
+         chain: chain,
+         pools_limit: @pools_page_size,
+         directory_query: UpcomingCatalog.filters(params)
+       )}
+    else
+      case Directory.show(symbol) do
+        {:error, :stock_not_found} ->
+          raise NotFoundError
 
-          {:ok, stock} ->
-            {:ok,
-             socket
-             |> subscribe_spreads()
-             |> assign_spreads()
-             |> assign(PublicDocuments.stock_page(stock))
-             |> assign(
-               break_ui_mode: :demo,
-               stock: stock,
-               chain: String.to_existing_atom(stock.chain),
-               pools_limit: @pools_page_size,
-               directory_query: UpcomingCatalog.filters(params)
-             )}
-        end
+        {:ok, stock} ->
+          {:ok,
+           socket
+           |> subscribe_spreads()
+           |> assign_spreads()
+           |> assign(PublicDocuments.stock_page(stock))
+           |> assign(
+             break_ui_mode: :demo,
+             stock: stock,
+             chain: String.to_existing_atom(stock.chain),
+             pools_limit: @pools_page_size,
+             directory_query: UpcomingCatalog.filters(params)
+           )}
       end
     end
+  end
 
-    def handle_event("show_more_pools", _params, socket) do
-      limit = Map.get(socket.assigns, :pools_limit, @pools_page_size)
-      {:noreply, assign(socket, :pools_limit, limit + @pools_page_size)}
-    end
+  def handle_event("show_more_pools", _params, socket) do
+    limit = Map.get(socket.assigns, :pools_limit, @pools_page_size)
+    {:noreply, assign(socket, :pools_limit, limit + @pools_page_size)}
+  end
 
-    def handle_event(_, _, socket), do: {:noreply, socket}
+  def handle_event(_, _, socket), do: {:noreply, socket}
 
   def handle_info(:stock_spreads_updated, s) do
     if BreakUiFixtures.active?(s.assigns[:break_ui_mode]),
       do: {:noreply, s},
       else: {:noreply, assign_spreads(s)}
   end
+
   def handle_info(_, s), do: {:noreply, s}
 
   def render(assigns) do

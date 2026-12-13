@@ -111,7 +111,9 @@ defmodule RegentsWeb.Patchbay.MyPostsHTML do
       (preserved_params || [])
       |> then(fn q -> if kind == :replies, do: q ++ [{"show", "replies"}], else: q end)
       |> then(fn q -> if cursor, do: q ++ [{"after", cursor}], else: q end)
-      |> then(fn q -> if is_integer(page) and page > 1, do: q ++ [{"page", Integer.to_string(page)}], else: q end)
+      |> then(fn q ->
+        if is_integer(page) and page > 1, do: q ++ [{"page", Integer.to_string(page)}], else: q
+      end)
 
     if query == [],
       do: ~p"/patchbay/my-posts",

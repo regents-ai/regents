@@ -90,7 +90,8 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
                "POST JSON with material_archive_base64 (.tar.gz <= 5 MiB) containing SKILL.md + cases/*.json (or env_request.json with env_mode: synthesized_skill2env) + optional traces/*.jsonl and references/."
            },
            coupled_env_deliverables: %{
-             initial_env: "env/initial/ (env_manifest.json, skillevaluator_report.json, frozen_final/ SHA-256)",
+             initial_env:
+               "env/initial/ (env_manifest.json, skillevaluator_report.json, frozen_final/ SHA-256)",
              final_env:
                "env/final/ (env_manifest.json, skillevaluator_report.json, byte-identical frozen_final/, regression_probes/*.json)",
              frozen_final_immutability:

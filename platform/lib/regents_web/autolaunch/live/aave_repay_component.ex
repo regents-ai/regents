@@ -266,9 +266,12 @@ defmodule RegentsWeb.Autolaunch.AaveRepayComponent do
             <strong>Repay Aave V3 variable debt on Base</strong>
             <p class="portfolio__hint">
               Total debt {RegentsWeb.Chain.TokenDisplay.usd(@aave.debt_usd)} · Current Health Factor {if @aave.health_factor,
-                do: RegentsWeb.Autolaunch.Components.AutolaunchHelpers.round_decimal(@aave.health_factor, 2),
-                else: "—"}. Prepares approve +
-              <code>IPool.repay</code>
+                do:
+                  RegentsWeb.Autolaunch.Components.AutolaunchHelpers.round_decimal(
+                    @aave.health_factor,
+                    2
+                  ),
+                else: "—"}. Prepares approve + <code>IPool.repay</code>
               (1-click EIP-5792 batch on smart wallets).
             </p>
           </div>

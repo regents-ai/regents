@@ -26,8 +26,8 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.FormErrors
   alias RegentsWeb.Showcase.BreakUi
-  alias RegentsWeb.Techtree.Components.{SkillInsights, UpliftProcess}
   alias RegentsWeb.Techtree.{BreakUiFixtures, CoreComponents, Format, Layouts, Outage, Services}
+  alias RegentsWeb.Techtree.Components.{SkillInsights, UpliftProcess}
 
   @cancellable_states [:requested, :checking, :quoted, :accepted, :awaiting_payment]
   @orders_page_size 25
@@ -800,7 +800,10 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         Looking for completed deliverables? <.link navigate={~p"/techtree/account/projects"}>Open delivered projects</.link>.
       </p>
     </div>
-    <p :if={is_list(@visible_orders) and @visible_orders == [] and is_list(@orders) and @orders != []} class="project-note">
+    <p
+      :if={is_list(@visible_orders) and @visible_orders == [] and is_list(@orders) and @orders != []}
+      class="project-note"
+    >
       No orders in this filter.
     </p>
     <ol
@@ -983,8 +986,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         <h3>Live job activity</h3>
         <ul class="project-plain-list">
           <li :for={ev <- live_events(@order)}>
-            <strong>{ev["stage"]}</strong>
-            · {ev["message"]}
+            <strong>{ev["stage"]}</strong> · {ev["message"]}
             <% formatted_at = Format.format_iso_at(ev["at"]) %>
             <span :if={formatted_at} class="project-note">({formatted_at})</span>
           </li>

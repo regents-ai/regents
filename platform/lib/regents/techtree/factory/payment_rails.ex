@@ -448,36 +448,32 @@ defmodule Regents.Techtree.Factory.PaymentRails do
 
   defp extract_mpp_challenge(decoded) when is_map(decoded) do
     ch = if is_map(decoded["challenge"]), do: decoded["challenge"], else: %{}
-    raw_request = ch["request"] || decoded["request"]
-
-    request_b64 =
-      cond do
-        is_binary(raw_request) and raw_request != "" ->
-          raw_request
-
-        is_map(raw_request) and map_size(raw_request) > 0 ->
-          raw_request |> CanonicalJSON.encode() |> Base.url_encode64(padding: false)
-
-        true ->
-          nil
-      end
 
     merged = %{
-      "id" => ch["id"] || decoded["id"],
-      "method" => ch["method"] || decoded["method"],
-      "intent" => ch["intent"] || decoded["intent"],
-      "expires" => ch["expires"] || decoded["expires"],
-      "request" => request_b64
+      "id" => challenge_field(ch, decoded, "id"),
+      "method" => challenge_field(ch, decoded, "method"),
+      "intent" => challenge_field(ch, decoded, "intent"),
+      "expires" => challenge_field(ch, decoded, "expires"),
+      "request" => encode_mpp_request(challenge_field(ch, decoded, "request"))
     }
 
-    if Enum.all?(~w(id method intent expires request), fn k ->
-         is_binary(merged[k]) and merged[k] != ""
-       end) do
+    if Enum.all?(~w(id method intent expires request), &non_empty_binary?(merged[&1])) do
       {:ok, merged}
     else
       {:error, "MPP credential must include challenge id, method, intent, expires, and request."}
     end
   end
+
+  defp challenge_field(ch, decoded, key), do: ch[key] || decoded[key]
+
+  defp encode_mpp_request(raw) when is_binary(raw) and raw != "", do: raw
+
+  defp encode_mpp_request(raw) when is_map(raw) and map_size(raw) > 0,
+    do: raw |> CanonicalJSON.encode() |> Base.url_encode64(padding: false)
+
+  defp encode_mpp_request(_raw), do: nil
+
+  defp non_empty_binary?(val), do: is_binary(val) and val != ""
 
   defp validate_mpp_method(%{"method" => "tempo", "intent" => "charge"}),
     do: {:ok, "tempo", @tempo_network, @tempo_asset}

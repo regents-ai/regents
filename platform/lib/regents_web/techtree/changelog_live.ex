@@ -78,20 +78,19 @@ defmodule RegentsWeb.Techtree.ChangelogLive do
       end)
 
     if is_binary(src) and src != "" do
-      attrs =
-        if Enum.any?(attrs, fn {k, _} -> k == "data-img-fallback" end) do
-          attrs
-        else
-          attrs ++ [{"data-img-fallback", "hide"}]
-        end
-
-      {"img", attrs, []}
+      {"img", ensure_img_fallback_attr(attrs), []}
     else
       nil
     end
   end
 
   defp sanitize_node(node), do: node
+
+  defp ensure_img_fallback_attr(attrs) do
+    if Enum.any?(attrs, fn {k, _} -> k == "data-img-fallback" end),
+      do: attrs,
+      else: attrs ++ [{"data-img-fallback", "hide"}]
+  end
 
   defp split_sections(""), do: []
 

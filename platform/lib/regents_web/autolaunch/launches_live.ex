@@ -238,7 +238,8 @@ defmodule RegentsWeb.Autolaunch.LaunchesLive do
   defp filter_keys_for(:tokens), do: @tokens_filter_keys
   defp filter_keys_for(:auctions), do: @auctions_filter_keys
 
-  defp auctions_path(options, changes), do: HomeMarket.path(options, changes, "/autolaunch/auctions")
+  defp auctions_path(options, changes),
+    do: HomeMarket.path(options, changes, "/autolaunch/auctions")
 
   defp empty_copy("all"),
     do: {"No auctions yet", "Auctions appear here once someone launches a token."}

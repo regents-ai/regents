@@ -120,7 +120,10 @@ defmodule RegentsWeb.Autolaunch.BlogHTML do
                   </time>
                   <span :if={!AutolaunchHelpers.valid_timestamp?(post.date)} class="rg-figure">—</span>
                   <h2 title={post.title}>{post.title}</h2>
-                  <p :if={is_binary(post.description) and post.description != ""} title={post.description}>
+                  <p
+                    :if={is_binary(post.description) and post.description != ""}
+                    title={post.description}
+                  >
                     {post.description}
                   </p>
                 </a>
@@ -134,7 +137,13 @@ defmodule RegentsWeb.Autolaunch.BlogHTML do
             aria-label="Blog pagination"
           >
             <p>
-              Showing {AutolaunchHelpers.grouped_int(@page_start)}–{AutolaunchHelpers.grouped_int(@page_end)} of {AutolaunchHelpers.grouped_int(@total_posts)} {AutolaunchHelpers.pluralize(@total_posts, "post", "posts")}.
+              Showing {AutolaunchHelpers.grouped_int(@page_start)}–{AutolaunchHelpers.grouped_int(
+                @page_end
+              )} of {AutolaunchHelpers.grouped_int(@total_posts)} {AutolaunchHelpers.pluralize(
+                @total_posts,
+                "post",
+                "posts"
+              )}.
             </p>
             <div class="market-list__routes">
               <a
@@ -162,7 +171,13 @@ defmodule RegentsWeb.Autolaunch.BlogHTML do
   end
 
   defp page_href(page_num, preserved) do
-    params = if page_num <= 1, do: preserved, else: Map.put(preserved, "page", Integer.to_string(page_num))
-    if map_size(params) == 0, do: "/autolaunch/blog", else: "/autolaunch/blog?" <> URI.encode_query(params)
+    params =
+      if page_num <= 1,
+        do: preserved,
+        else: Map.put(preserved, "page", Integer.to_string(page_num))
+
+    if map_size(params) == 0,
+      do: "/autolaunch/blog",
+      else: "/autolaunch/blog?" <> URI.encode_query(params)
   end
 end

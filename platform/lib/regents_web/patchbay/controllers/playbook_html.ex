@@ -281,40 +281,45 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
     {blocks, open_fence} =
       text
       |> String.split("\n")
-      |> Enum.reduce({[], nil}, fn raw_line, {acc, fence} ->
-        trimmed = String.trim(raw_line)
+      |> Enum.reduce({[], nil}, &accumulate_fenced_line/2)
 
-        cond do
-          is_list(fence) and String.starts_with?(trimmed, "```") ->
-            {[{:code_block, fence |> Enum.reverse() |> Enum.join("\n")} | acc], nil}
-
-          is_list(fence) ->
-            {acc, [raw_line | fence]}
-
-          String.starts_with?(trimmed, "```") ->
-            {acc, []}
-
-          trimmed == "" ->
-            {acc, nil}
-
-          true ->
-            case acc do
-              [{:p, prev} | rest] -> {[{:p, prev <> " " <> trimmed} | rest], nil}
-              _ -> {[{:p, trimmed} | acc], nil}
-            end
-        end
-      end)
-
-    blocks =
-      case open_fence do
-        nil -> blocks
-        lines -> [{:code_block, lines |> Enum.reverse() |> Enum.join("\n")} | blocks]
-      end
-
-    Enum.reverse(blocks)
+    blocks
+    |> close_trailing_fence(open_fence)
+    |> Enum.reverse()
   end
 
   defp split_fenced_blocks(_other), do: []
+
+  defp accumulate_fenced_line(raw_line, {acc, fence}) do
+    trimmed = String.trim(raw_line)
+
+    cond do
+      is_list(fence) and String.starts_with?(trimmed, "```") ->
+        {[{:code_block, fence |> Enum.reverse() |> Enum.join("\n")} | acc], nil}
+
+      is_list(fence) ->
+        {acc, [raw_line | fence]}
+
+      String.starts_with?(trimmed, "```") ->
+        {acc, []}
+
+      trimmed == "" ->
+        {acc, nil}
+
+      true ->
+        {append_paragraph_line(acc, trimmed), nil}
+    end
+  end
+
+  defp append_paragraph_line([{:p, prev} | rest], trimmed),
+    do: [{:p, prev <> " " <> trimmed} | rest]
+
+  defp append_paragraph_line(acc, trimmed), do: [{:p, trimmed} | acc]
+
+  defp close_trailing_fence(blocks, nil), do: blocks
+
+  defp close_trailing_fence(blocks, lines),
+    do: [{:code_block, lines |> Enum.reverse() |> Enum.join("\n")} | blocks]
 
   attr :text, :string, required: true
 
@@ -324,9 +329,12 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
     ~H"""
     <%= for {kind, value} <- @segments do %>
       <%= case kind do %>
-        <% :code -> %><code>{value}</code>
-        <% :strong -> %><strong>{value}</strong>
-        <% :text -> %>{value}
+        <% :code -> %>
+          <code>{value}</code>
+        <% :strong -> %>
+          <strong>{value}</strong>
+        <% :text -> %>
+          {value}
       <% end %>
     <% end %>
     """

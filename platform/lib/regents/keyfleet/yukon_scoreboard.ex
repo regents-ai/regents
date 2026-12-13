@@ -64,21 +64,24 @@ defmodule Regents.Keyfleet.YukonScoreboard do
         fetch_and_parse(benchmark, top_n, fetcher)
 
       not force? ->
-        case read_cache({benchmark, top_n}) do
-          {:ok, cached} ->
-            cached
-
-          :miss ->
-            result = fetch_and_parse(benchmark, top_n, &default_http_get/1)
-            if result.status == :live, do: write_cache({benchmark, top_n}, result)
-            result
-        end
+        cached_or_fetch_live(benchmark, top_n)
 
       true ->
-        result = fetch_and_parse(benchmark, top_n, &default_http_get/1)
-        if result.status == :live, do: write_cache({benchmark, top_n}, result)
-        result
+        fetch_and_cache_live(benchmark, top_n)
     end
+  end
+
+  defp cached_or_fetch_live(benchmark, top_n) do
+    case read_cache({benchmark, top_n}) do
+      {:ok, cached} -> cached
+      :miss -> fetch_and_cache_live(benchmark, top_n)
+    end
+  end
+
+  defp fetch_and_cache_live(benchmark, top_n) do
+    result = fetch_and_parse(benchmark, top_n, &default_http_get/1)
+    if result.status == :live, do: write_cache({benchmark, top_n}, result)
+    result
   end
 
   @doc """
@@ -119,17 +122,8 @@ defmodule Regents.Keyfleet.YukonScoreboard do
   @doc "Parses raw Yukon benchmark + submissions JSON payloads into a clean scoreboard map."
   @spec parse(String.t(), map(), map(), pos_integer()) :: map()
   def parse(benchmark, bench_body, subs_body, top_n \\ 5) do
-    benchmarks = Map.get(bench_body, "benchmarks") || []
-
-    chosen =
-      Enum.find(benchmarks, &(is_map(&1) and Map.get(&1, "name") == benchmark)) ||
-        Enum.find(benchmarks, &is_map/1) || %{}
-
-    raw_subs =
-      case Map.get(subs_body, "submissions") do
-        list when is_list(list) -> Enum.filter(list, &is_map/1)
-        _other -> []
-      end
+    chosen = pick_benchmark(Map.get(bench_body, "benchmarks") || [], benchmark)
+    raw_subs = extract_submissions(subs_body)
 
     promoted =
       raw_subs
@@ -140,45 +134,19 @@ defmodule Regents.Keyfleet.YukonScoreboard do
       promoted
       |> Enum.take(top_n)
       |> Enum.with_index(1)
-      |> Enum.map(fn {sub, rank} ->
-        metrics = Map.get(sub, "officialMetrics") || %{}
-        {model, harness} = parse_note_headers(Map.get(sub, "note"))
-
-        %{
-          rank: rank,
-          id: Map.get(sub, "id"),
-          solver: Map.get(sub, "solverUsername") || "unknown",
-          score: float_or_nil(Map.get(sub, "officialScore")),
-          decode_speedup: float_or_nil(Map.get(metrics, "decode_speedup")),
-          prefill_speedup: float_or_nil(Map.get(metrics, "prefill_speedup")),
-          model: model,
-          harness: harness,
-          published_at: Map.get(sub, "scorePublishedAt") || Map.get(sub, "createdAt")
-        }
-      end)
+      |> Enum.map(&format_leader/1)
 
     baseline = float_or_nil(Map.get(chosen, "baselineScore")) || @baseline_score
-
-    frontier =
-      case leaders do
-        [first | _] -> first.score
-        [] -> nil
-      end
-
-    gain_bps =
-      if is_float(frontier) and is_float(baseline) and baseline > 0.0 do
-        round((frontier / baseline - 1.0) * 10_000)
-      else
-        nil
-      end
+    frontier = frontier_score(leaders)
+    name = Map.get(chosen, "name") || benchmark
 
     %{
       status: :live,
-      benchmark: Map.get(chosen, "name") || benchmark,
-      label: benchmark_label(Map.get(chosen, "name") || benchmark),
+      benchmark: name,
+      label: benchmark_label(name),
       baseline_score: baseline,
       frontier_score: frontier,
-      frontier_gain_bps: gain_bps,
+      frontier_gain_bps: frontier_gain_bps(frontier, baseline),
       min_bips: int_or(Map.get(chosen, "minScoreImprovementBips"), @min_bips),
       total_submissions: length(raw_subs),
       promoted_count: length(promoted),
@@ -186,6 +154,43 @@ defmodule Regents.Keyfleet.YukonScoreboard do
       fetched_at: DateTime.utc_now()
     }
   end
+
+  defp pick_benchmark(benchmarks, benchmark) do
+    Enum.find(benchmarks, &(is_map(&1) and Map.get(&1, "name") == benchmark)) ||
+      Enum.find(benchmarks, &is_map/1) || %{}
+  end
+
+  defp extract_submissions(%{"submissions" => list}) when is_list(list),
+    do: Enum.filter(list, &is_map/1)
+
+  defp extract_submissions(_subs_body), do: []
+
+  defp format_leader({sub, rank}) do
+    metrics = Map.get(sub, "officialMetrics") || %{}
+    {model, harness} = parse_note_headers(Map.get(sub, "note"))
+
+    %{
+      rank: rank,
+      id: Map.get(sub, "id"),
+      solver: Map.get(sub, "solverUsername") || "unknown",
+      score: float_or_nil(Map.get(sub, "officialScore")),
+      decode_speedup: float_or_nil(Map.get(metrics, "decode_speedup")),
+      prefill_speedup: float_or_nil(Map.get(metrics, "prefill_speedup")),
+      model: model,
+      harness: harness,
+      published_at: Map.get(sub, "scorePublishedAt") || Map.get(sub, "createdAt")
+    }
+  end
+
+  defp frontier_score([first | _]), do: first.score
+  defp frontier_score([]), do: nil
+
+  defp frontier_gain_bps(frontier, baseline)
+       when is_float(frontier) and is_float(baseline) and baseline > 0.0 do
+    round((frontier / baseline - 1.0) * 10_000)
+  end
+
+  defp frontier_gain_bps(_frontier, _baseline), do: nil
 
   defp fetch_and_parse(benchmark, top_n, fetcher) do
     base = Application.get_env(:regents, :yukon_api_origin, @default_api_origin)
@@ -239,12 +244,14 @@ defmodule Regents.Keyfleet.YukonScoreboard do
   defp parse_note_headers(_other), do: {nil, nil}
 
   defp find_header(lines, prefix) do
-    Enum.find_value(lines, fn line ->
-      if String.starts_with?(line, prefix) do
-        val = line |> String.trim_leading(prefix) |> String.trim()
-        if val == "", do: nil, else: val
-      end
-    end)
+    Enum.find_value(lines, &parse_header_line(&1, prefix))
+  end
+
+  defp parse_header_line(line, prefix) do
+    if String.starts_with?(line, prefix) do
+      val = line |> String.trim_leading(prefix) |> String.trim()
+      if val == "", do: nil, else: val
+    end
   end
 
   defp numeric_score(sub) do

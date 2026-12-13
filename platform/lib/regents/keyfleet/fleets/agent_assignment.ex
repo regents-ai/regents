@@ -29,7 +29,7 @@ defmodule Regents.Keyfleet.Fleets.AgentAssignment do
     migration_defaults(capabilities: "fragment(\"ARRAY[]::text[]\")")
 
     references do
-      reference :fleet, on_delete: :delete
+      reference(:fleet, on_delete: :delete)
     end
 
     check_constraints do
@@ -214,7 +214,15 @@ defmodule Regents.Keyfleet.Fleets.AgentAssignment do
       authorize_if always()
     end
 
-    policy action([:read, :for_fleet, :for_owner, :for_onboarding_pass, :by_fleet_agent, :update, :destroy]) do
+    policy action([
+             :read,
+             :for_fleet,
+             :for_owner,
+             :for_onboarding_pass,
+             :by_fleet_agent,
+             :update,
+             :destroy
+           ]) do
       authorize_if expr(owner_human_account_id == ^actor(:human_account_id))
     end
 
@@ -229,7 +237,10 @@ defmodule Regents.Keyfleet.Fleets.AgentAssignment do
   code_interface do
     define :list_agent_assignments_for_fleet, action: :for_fleet, args: [:fleet_id]
     define :list_agent_assignments_for_owner, action: :for_owner, args: [:owner_human_account_id]
-    define :list_agent_assignments_for_pass, action: :for_onboarding_pass, args: [:onboarding_pass_id]
+
+    define :list_agent_assignments_for_pass,
+      action: :for_onboarding_pass,
+      args: [:onboarding_pass_id]
 
     define :get_agent_assignment,
       action: :by_fleet_agent,

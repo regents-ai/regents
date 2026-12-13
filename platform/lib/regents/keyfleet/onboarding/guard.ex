@@ -39,7 +39,11 @@ defmodule Regents.Keyfleet.Onboarding.Guard do
   }
 
   @type terminal_reason ::
-          :pass_revoked | :pass_expired | :pass_exhausted | :pass_locked_abuse | :invalid_onboarding_pass
+          :pass_revoked
+          | :pass_expired
+          | :pass_exhausted
+          | :pass_locked_abuse
+          | :invalid_onboarding_pass
 
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(_opts) do
@@ -168,7 +172,12 @@ defmodule Regents.Keyfleet.Onboarding.Guard do
   def mark_terminal(pass_hash, reason) when is_binary(pass_hash) do
     if ensure_table() do
       cfg = config()
-      ttl = if reason == :invalid_onboarding_pass, do: cfg.unknown_cache_ttl_s, else: cfg.negative_cache_ttl_s
+
+      ttl =
+        if reason == :invalid_onboarding_pass,
+          do: cfg.unknown_cache_ttl_s,
+          else: cfg.negative_cache_ttl_s
+
       expires_at = System.monotonic_time(:second) + ttl
       :ets.insert(@table, {{:terminal, pass_hash}, reason, expires_at})
     end
@@ -247,8 +256,18 @@ defmodule Regents.Keyfleet.Onboarding.Guard do
   end
 
   defp maybe_cache_terminal(pass_hash, reason, cfg)
-       when reason in [:pass_revoked, :pass_expired, :pass_exhausted, :pass_locked_abuse, :invalid_onboarding_pass] do
-    ttl = if reason == :invalid_onboarding_pass, do: cfg.unknown_cache_ttl_s, else: cfg.negative_cache_ttl_s
+       when reason in [
+              :pass_revoked,
+              :pass_expired,
+              :pass_exhausted,
+              :pass_locked_abuse,
+              :invalid_onboarding_pass
+            ] do
+    ttl =
+      if reason == :invalid_onboarding_pass,
+        do: cfg.unknown_cache_ttl_s,
+        else: cfg.negative_cache_ttl_s
+
     :ets.insert(@table, {{:terminal, pass_hash}, reason, System.monotonic_time(:second) + ttl})
   end
 
@@ -272,7 +291,14 @@ defmodule Regents.Keyfleet.Onboarding.Guard do
       :undefined ->
         # Fallback in tests that run without full Application supervision
         try do
-          :ets.new(@table, [:named_table, :public, :set, read_concurrency: true, write_concurrency: true])
+          :ets.new(@table, [
+            :named_table,
+            :public,
+            :set,
+            read_concurrency: true,
+            write_concurrency: true
+          ])
+
           true
         rescue
           ArgumentError -> :ets.whereis(@table) != :undefined

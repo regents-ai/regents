@@ -195,14 +195,18 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
 
   def handle_event("assembly_revoke_pass", params, socket) do
     actor = ShellLive.human_actor(socket)
-    pass_id = params["pass_id"] || (socket.assigns.assembly_pass_record && socket.assigns.assembly_pass_record.id)
+
+    pass_id =
+      params["pass_id"] ||
+        (socket.assigns.assembly_pass_record && socket.assigns.assembly_pass_record.id)
 
     with %Human{} <- actor,
          true <- is_binary(pass_id),
          {:ok, %OnboardingPass{} = target} <- Fleets.get_onboarding_pass(pass_id, actor: actor),
          {:ok, revoked} <- Onboarding.revoke_pass(actor, target) do
       current_matches? =
-        socket.assigns.assembly_pass_record && socket.assigns.assembly_pass_record.id == revoked.id
+        socket.assigns.assembly_pass_record &&
+          socket.assigns.assembly_pass_record.id == revoked.id
 
       socket =
         if current_matches? do
@@ -219,7 +223,8 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
        socket
        |> load_assembly_passes(revoked.fleet_id)
        |> assign(
-         status_notice: "Onboarding pass #{revoked.code_preview}… revoked. Existing paired agents remain connected.",
+         status_notice:
+           "Onboarding pass #{revoked.code_preview}… revoked. Existing paired agents remain connected.",
          form_error: nil
        )}
     else
@@ -239,7 +244,8 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
        |> assign(
          assembly_pass: nil,
          assembly_show_code: false,
-         status_notice: "Revoked #{plural(count, "active onboarding pass", "active onboarding passes")}.",
+         status_notice:
+           "Revoked #{plural(count, "active onboarding pass", "active onboarding passes")}.",
          form_error: nil
        )
        |> refresh_assembly_pass()
@@ -258,11 +264,16 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
          {:ok, %{pass: revoked, unpaired_count: removed}} <-
            Onboarding.quarantine_pass(actor, fleet_id, pass_id) do
       current_matches? =
-        socket.assigns.assembly_pass_record && socket.assigns.assembly_pass_record.id == revoked.id
+        socket.assigns.assembly_pass_record &&
+          socket.assigns.assembly_pass_record.id == revoked.id
 
       socket =
         if current_matches? do
-          assign(socket, assembly_pass_record: revoked, assembly_pass: nil, assembly_show_code: false)
+          assign(socket,
+            assembly_pass_record: revoked,
+            assembly_pass: nil,
+            assembly_show_code: false
+          )
         else
           socket
         end
@@ -381,7 +392,8 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
         {:noreply, assign(socket, form_error: msg, status_notice: nil)}
 
       _other ->
-        {:noreply, assign(socket, form_error: "Could not save agent changes.", status_notice: nil)}
+        {:noreply,
+         assign(socket, form_error: "Could not save agent changes.", status_notice: nil)}
     end
   end
 
@@ -960,7 +972,8 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     end
   end
 
-  defp cancel_assembly_tick(%{assigns: %{assembly_tick_ref: ref}} = socket) when is_reference(ref) do
+  defp cancel_assembly_tick(%{assigns: %{assembly_tick_ref: ref}} = socket)
+       when is_reference(ref) do
     Process.cancel_timer(ref)
     assign(socket, :assembly_tick_ref, nil)
   end
@@ -1000,7 +1013,9 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
     end)
   end
 
-  defp refresh_assembly_pass(%{assigns: %{assembly_pass_record: %OnboardingPass{id: id}}} = socket) do
+  defp refresh_assembly_pass(
+         %{assigns: %{assembly_pass_record: %OnboardingPass{id: id}}} = socket
+       ) do
     actor = ShellLive.human_actor(socket)
 
     case actor && Fleets.get_onboarding_pass(id, actor: actor) do
@@ -1047,7 +1062,12 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
       _ ->
         paired = Map.get(assigns, :paired_agents, [])
         actor = ShellLive.human_actor(%{assigns: assigns})
-        Onboarding.enrich_paired_agents(paired, actor && actor.human_account_id, primary_fleet_id(assigns))
+
+        Onboarding.enrich_paired_agents(
+          paired,
+          actor && actor.human_account_id,
+          primary_fleet_id(assigns)
+        )
     end
   end
 
@@ -1449,7 +1469,9 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
             </Regent.Primitives.button>
           </div>
           <div
-            :if={@actor != nil and (@fleets != [] or not (@create_flow_open and is_nil(@assembly_fleet)))}
+            :if={
+              @actor != nil and (@fleets != [] or not (@create_flow_open and is_nil(@assembly_fleet)))
+            }
             class="kf-activate__actions"
           >
             <a
@@ -1460,7 +1482,9 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
               <span class="rg-button__label">View your fleets</span>
             </a>
             <button
-              :if={length(@fleets) < @max_fleets and not (@create_flow_open and is_nil(@assembly_fleet))}
+              :if={
+                length(@fleets) < @max_fleets and not (@create_flow_open and is_nil(@assembly_fleet))
+              }
               type="button"
               id="personal-create-link"
               phx-click="open_create_flow"
@@ -1602,7 +1626,10 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
             </div>
 
             <div
-              :if={length(@assembly_passes) > 1 or Enum.any?(@assembly_passes, &OnboardingPass.abuse_locked?/1)}
+              :if={
+                length(@assembly_passes) > 1 or
+                  Enum.any?(@assembly_passes, &OnboardingPass.abuse_locked?/1)
+              }
               id="personal-active-passes-list"
               class="kf-assembly__passes"
             >
@@ -1736,8 +1763,13 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
               </p>
             </div>
 
-            <p :if={is_nil(@assembly_prompt)} id="personal-pass-revoked-note" class="kf-activate__note">
-              This onboarding pass is no longer active. Click <strong>New pass</strong> above if you want to pair more agents.
+            <p
+              :if={is_nil(@assembly_prompt)}
+              id="personal-pass-revoked-note"
+              class="kf-activate__note"
+            >
+              This onboarding pass is no longer active. Click <strong>New pass</strong>
+              above if you want to pair more agents.
             </p>
 
             <div id="personal-assembly-arrivals" class="kf-assembly__arrivals">
@@ -1751,8 +1783,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                     )
                   ]}
                   aria-hidden="true"
-                >
-                </span>
+                ></span>
                 <span :if={@assembly_new_arrivals == []}>
                   Listening for your main agent… ({@roster_summary.total} paired total)
                 </span>
@@ -1767,7 +1798,9 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
                   class="kf-activate__badge kf-activate__badge--done kf-assembly__arrival-badge"
                   title={"#{agent.name} · #{agent.runtime_label}"}
                 >
-                  <bdi dir="auto">{if String.trim(to_string(agent.name || "")) == "", do: "Unnamed agent", else: agent.name}</bdi>
+                  <bdi dir="auto">{if String.trim(to_string(agent.name || "")) == "",
+                    do: "Unnamed agent",
+                    else: agent.name}</bdi>
                 </span>
               </div>
             </div>
@@ -2298,7 +2331,8 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
           >
             <h2 id="influencer-graduation-title">Launch a Leader Fleet · Deploy on Base</h2>
             <p class="kf-activate__note">
-              Every <strong>Leader Fleet</strong> starts fresh from the same clean baseline on Base: you keep permanent non-sellable <strong>Genesis Key #1</strong>,
+              Every <strong>Leader Fleet</strong>
+              starts fresh from the same clean baseline on Base: you keep permanent non-sellable <strong>Genesis Key #1</strong>,
               while fans and paired agents buy and sell whole subscriber Keys against an instant-liquidity
               shallow quadratic USDC reserve (<code>100%</code>
               reserve-backed redemptions, zero DAO treasury,
@@ -2692,7 +2726,8 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
           Your agent can make your fleet based on all of your local agents
         </h2>
         <p class="kf-activate__note">
-          Click <strong>Create</strong> to open your private Personal Fleet with a short-lived, revocable multi-use Onboarding Pass. Hand the prompt to your main agent over CLI, MCP, or WebMCP + Computer Use to enroll 1, 10, or 50+ personal agents with their own SIWA keys.
+          Click <strong>Create</strong>
+          to open your private Personal Fleet with a short-lived, revocable multi-use Onboarding Pass. Hand the prompt to your main agent over CLI, MCP, or WebMCP + Computer Use to enroll 1, 10, or 50+ personal agents with their own SIWA keys.
         </p>
       </div>
 

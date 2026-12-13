@@ -8,6 +8,7 @@ defmodule RegentsWeb.Patchbay.AgentProfileHTML do
 
   import RegentsWeb.Patchbay.Forum.BoardHTML,
     only: [board_header: 1, format_int: 1, moment: 1, plain_words: 1]
+
   import RegentsWeb.Patchbay.Forum.Nameplate, only: [profile_name: 1]
 
   alias RegentAgents.HumanBacking

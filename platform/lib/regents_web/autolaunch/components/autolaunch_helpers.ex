@@ -107,7 +107,9 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
         avail = max_len - String.length(suffix) - 1
         head_len = max(div(avail * 2, 3), 6)
         tail_len = max(avail - head_len, 4)
-        String.slice(stem, 0, head_len) <> "…" <> String.slice(stem, -tail_len, tail_len) <> suffix
+
+        String.slice(stem, 0, head_len) <>
+          "…" <> String.slice(stem, -tail_len, tail_len) <> suffix
       else
         head_len = max(div(max_len - 1, 2), 6)
         tail_len = max(max_len - 1 - head_len, 6)
@@ -135,7 +137,11 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
 
   def grouped_decimal_str(s) when is_binary(s) do
     trimmed = String.trim(s)
-    {sign, rest} = if String.starts_with?(trimmed, "-"), do: {"-", String.trim_leading(trimmed, "-")}, else: {"", trimmed}
+
+    {sign, rest} =
+      if String.starts_with?(trimmed, "-"),
+        do: {"-", String.trim_leading(trimmed, "-")},
+        else: {"", trimmed}
 
     case String.split(rest, ".", parts: 2) do
       [whole] ->
@@ -158,24 +164,8 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
     trimmed = String.trim(value)
 
     case Decimal.parse(trimmed) do
-      {d, ""} ->
-        abs_d = Decimal.abs(d)
-        dust = Decimal.new("0.0001")
-
-        cond do
-          Decimal.gt?(abs_d, 0) and Decimal.lt?(abs_d, dust) ->
-            if Decimal.lt?(d, 0), do: "> -0.0001", else: "< 0.0001"
-
-          Decimal.gte?(abs_d, Decimal.new("1000")) ->
-            d |> Decimal.round(min(max_frac, 2)) |> Decimal.to_string(:normal) |> grouped_decimal_str()
-
-          true ->
-            rounded = d |> Decimal.round(max_frac) |> Decimal.normalize() |> Decimal.to_string(:normal)
-            grouped_decimal_str(rounded)
-        end
-
-      _ ->
-        grouped_decimal_str(trimmed)
+      {d, ""} -> format_compact_decimal(d, max_frac)
+      _ -> grouped_decimal_str(trimmed)
     end
   end
 
@@ -183,6 +173,28 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
     do: compact_amount(Decimal.to_string(d, :normal), max_frac)
 
   def compact_amount(other, _max_frac), do: to_string(other)
+
+  defp format_compact_decimal(d, max_frac) do
+    abs_d = Decimal.abs(d)
+    dust = Decimal.new("0.0001")
+
+    cond do
+      Decimal.gt?(abs_d, 0) and Decimal.lt?(abs_d, dust) ->
+        if Decimal.lt?(d, 0), do: "> -0.0001", else: "< 0.0001"
+
+      Decimal.gte?(abs_d, Decimal.new("1000")) ->
+        d
+        |> Decimal.round(min(max_frac, 2))
+        |> Decimal.to_string(:normal)
+        |> grouped_decimal_str()
+
+      true ->
+        rounded =
+          d |> Decimal.round(max_frac) |> Decimal.normalize() |> Decimal.to_string(:normal)
+
+        grouped_decimal_str(rounded)
+    end
+  end
 
   def connections_for(%{creator_human_account_id: id}, grouped) when is_integer(id),
     do: Map.get(grouped, id, %{})
@@ -216,10 +228,13 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
   def valid_timestamp?(unix) when is_integer(unix), do: unix >= @min_valid_unix
 
   def valid_timestamp?(iso) when is_binary(iso) do
-    normalized = iso |> String.trim() |> String.replace_suffix(" UTC", "Z") |> String.replace(" ", "T")
+    normalized =
+      iso |> String.trim() |> String.replace_suffix(" UTC", "Z") |> String.replace(" ", "T")
 
     case DateTime.from_iso8601(normalized) do
-      {:ok, dt, _} -> valid_timestamp?(dt)
+      {:ok, dt, _} ->
+        valid_timestamp?(dt)
+
       _ ->
         case Date.from_iso8601(String.slice(normalized, 0, 10)) do
           {:ok, d} -> valid_timestamp?(d)

@@ -235,7 +235,13 @@ defmodule RegentsWeb.Keyfleet.Components.FleetRoster do
         </div>
       </div>
 
-      <div :if={@total >= 4} id="fleet-roster-chips" class="kf-roster__chips" role="group" aria-label="Filter by surface">
+      <div
+        :if={@total >= 4}
+        id="fleet-roster-chips"
+        class="kf-roster__chips"
+        role="group"
+        aria-label="Filter by surface"
+      >
         <button
           type="button"
           id="fleet-roster-surface-all"
@@ -320,8 +326,7 @@ defmodule RegentsWeb.Keyfleet.Components.FleetRoster do
               </div>
             </div>
             <span class="kf-roster__status">
-              <span class={"kf-roster__dot kf-roster__dot--#{agent.activity}"} aria-hidden="true">
-              </span>
+              <span class={"kf-roster__dot kf-roster__dot--#{agent.activity}"} aria-hidden="true"></span>
               <span>{agent.activity_label}</span>
             </span>
           </div>
@@ -469,8 +474,7 @@ defmodule RegentsWeb.Keyfleet.Components.FleetRoster do
                       <span
                         class={"kf-roster__dot kf-roster__dot--#{agent.activity}"}
                         aria-hidden="true"
-                      >
-                      </span>
+                      ></span>
                       <span>{agent.activity_label}</span>
                     </span>
                   </td>
@@ -526,7 +530,11 @@ defmodule RegentsWeb.Keyfleet.Components.FleetRoster do
                 {label}
               </option>
             </select>
-            <button type="submit" id="fleet-roster-bulk-role-apply" class="rg-button rg-button--secondary">
+            <button
+              type="submit"
+              id="fleet-roster-bulk-role-apply"
+              class="rg-button rg-button--secondary"
+            >
               <span class="rg-button__label">Assign role</span>
             </button>
           </form>
@@ -617,8 +625,7 @@ defmodule RegentsWeb.Keyfleet.Components.FleetRoster do
                     <span
                       class={"kf-roster__dot kf-roster__dot--#{@inspecting.activity}"}
                       aria-hidden="true"
-                    >
-                    </span>
+                    ></span>
                     <span>{@inspecting.activity_label}</span>
                   </span>
                 </dd>

@@ -768,8 +768,9 @@ defmodule RegentsWeb.Techtree.ServiceLive do
               name="synthesize_env"
               value="true"
               checked={@skills_synthesize_env}
-            />
-            Auto-synthesize Initial Env via Skill2Env (allows uploading a bare <code>SKILL.md</code> archive without pre-written <code>cases/</code>)
+            /> Auto-synthesize Initial Env via Skill2Env (allows uploading a bare
+            <code>SKILL.md</code>
+            archive without pre-written <code>cases/</code>)
           </label>
 
           <label for="skills-promo-repo-url" class="skills-promo__label">
@@ -786,10 +787,17 @@ defmodule RegentsWeb.Techtree.ServiceLive do
           <details>
             <summary>Archive contents</summary>
             <p>
-              Place <code>SKILL.md</code> beside <code>cases/</code> (at least three JSON cases using either classic
-              <code>prompt</code>/<code>answer</code>/<code>wrong</code> or <code>Skill2Env</code> <code>prompt</code>/<code>checks</code> rubrics),
-              or check <em>Auto-synthesize Initial Env via Skill2Env</em> to upload a bare <code>SKILL.md</code> archive.
-              Optional <code>traces/*.jsonl</code> (<code>NeMo-Relay</code>) and <code>references/</code> files are also supported.
+              Place <code>SKILL.md</code>
+              beside <code>cases/</code>
+              (at least three JSON cases using either classic <code>prompt</code>/<code>answer</code>/<code>wrong</code>
+              or <code>Skill2Env</code> <code>prompt</code>/<code>checks</code>
+              rubrics),
+              or check <em>Auto-synthesize Initial Env via Skill2Env</em>
+              to upload a bare <code>SKILL.md</code>
+              archive.
+              Optional <code>traces/*.jsonl</code>
+              (<code>NeMo-Relay</code>) and <code>references/</code>
+              files are also supported.
             </p>
           </details>
           <Primitives.button
@@ -825,17 +833,21 @@ defmodule RegentsWeb.Techtree.ServiceLive do
             </li>
           </ul>
           <p>
-            Send inline JSON (<code>skill_md</code> + at least 3 classic or <code>Skill2Env</code> rubric
-            <code>cases</code>, OR bare <code>skill_md</code> with <code>synthesize_env: true</code>) or a
+            Send inline JSON (<code>skill_md</code>
+            + at least 3 classic or <code>Skill2Env</code>
+            rubric <code>cases</code>, OR bare <code>skill_md</code>
+            with <code>synthesize_env: true</code>) or a
             <code>material_archive_base64</code> <code>.tar.gz</code>, with
-            <code>preferred_model</code> (defaults to and recommends
-            <code>gemini-4-neon</code> at <code>high</code> effort via <code>target_effort</code>; also supports
-            <code>claude-opus-5-5</code>, <code>claude-fable-5-2</code>,
-            <code>gpt-6.2-astra</code>, <code>gpt-6.2-sol</code>,
-            <code>inkling-2-mini</code>, and <code>qwen4-35b-a3b</code>) and optional
-            <code>repo_url</code> (<code>Repo2RLEnv</code>), <code>traces</code> (<code>NeMo-Relay</code>), and
-            <code>collateral_urls</code>. Completed runs deliver the revised Skill plus coupled
-            <code>Initial Env</code> → <code>Final Env</code> evaluation suites on Fileverse.io with
+            <code>preferred_model</code>
+            (defaults to and recommends <code>gemini-4-neon</code>
+            at <code>high</code>
+            effort via <code>target_effort</code>; also supports <code>claude-opus-5-5</code>, <code>claude-fable-5-2</code>, <code>gpt-6.2-astra</code>, <code>gpt-6.2-sol</code>, <code>inkling-2-mini</code>, and <code>qwen4-35b-a3b</code>) and optional
+            <code>repo_url</code>
+            (<code>Repo2RLEnv</code>), <code>traces</code>
+            (<code>NeMo-Relay</code>), and <code>collateral_urls</code>. Completed runs deliver the revised Skill plus coupled
+            <code>Initial Env</code>
+            → <code>Final Env</code>
+            evaluation suites on Fileverse.io with
             live status polling, signed <code>status_token</code>
             package downloads, and full
             ${SkillsX402Promo.price_usdc()} refund support.

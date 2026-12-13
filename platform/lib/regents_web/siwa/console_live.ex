@@ -67,8 +67,8 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
   alias Regents.SiwaControl
   alias Regents.SiwaControl.{Refusal, Secret, Tokens}
   alias RegentsWeb.Live.Session
-  alias RegentsWeb.Siwa.BreakUiFixtures
   alias RegentsWeb.{Motion, Read}
+  alias RegentsWeb.Siwa.BreakUiFixtures
 
   @reads [:company, :sites, :site, :agents, :more_agents, :invoices, :more_invoices]
   @forms ~w(company site details cap block)
@@ -165,60 +165,58 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
     else
       company = BreakUiFixtures.company_payload(mode)
 
-      socket =
-        socket
-        |> assign(account: account, owner: owner)
-        |> fresh()
-        |> assign(company: BreakUiFixtures.read_ready(account.id, company))
-
-      case page do
-        :siwa_overview ->
-          rows = BreakUiFixtures.overview_agents(mode)
-
-          socket
-          |> assign(
-            agents: BreakUiFixtures.read_ready(account.id, %{rows: []}),
-            next: if(mode in [:worst, :huge], do: "break-ui-cursor", else: nil)
-          )
-          |> stream(:agents, rows, reset: true)
-
-        :siwa_sites ->
-          sites = BreakUiFixtures.sites_payload(mode)
-          assign(socket, sites: BreakUiFixtures.read_ready(account.id, sites))
-
-        :siwa_site ->
-          detail = BreakUiFixtures.site_detail_payload(mode, site_id)
-
-          selected =
-            case detail.site_agents do
-              [%{"subject" => sub} | _] when mode == :worst -> sub
-              _ -> nil
-            end
-
-          days = if mode in [:worst, :huge], do: 90, else: 30
-
-          assign(socket,
-            site: BreakUiFixtures.read_ready({account.id, site_id}, detail),
-            selected_agent: selected,
-            stats_days: days
-          )
-
-        :siwa_billing ->
-          rows = BreakUiFixtures.invoices_payload(mode)
-          read_val = if rows == [], do: nil, else: %{rows: []}
-
-          socket
-          |> assign(
-            invoices: BreakUiFixtures.read_ready(account.id, read_val),
-            invoices_next: if(mode in [:worst, :huge], do: "break-ui-cursor", else: nil)
-          )
-          |> stream(:invoices, rows, reset: true)
-
-        _other ->
-          socket
-      end
+      socket
+      |> assign(account: account, owner: owner)
+      |> fresh()
+      |> assign(company: BreakUiFixtures.read_ready(account.id, company))
+      |> apply_break_ui_page(page, mode, account.id, site_id)
     end
   end
+
+  defp apply_break_ui_page(socket, :siwa_overview, mode, account_id, _site_id) do
+    rows = BreakUiFixtures.overview_agents(mode)
+
+    socket
+    |> assign(
+      agents: BreakUiFixtures.read_ready(account_id, %{rows: []}),
+      next: if(mode in [:worst, :huge], do: "break-ui-cursor", else: nil)
+    )
+    |> stream(:agents, rows, reset: true)
+  end
+
+  defp apply_break_ui_page(socket, :siwa_sites, mode, account_id, _site_id) do
+    sites = BreakUiFixtures.sites_payload(mode)
+    assign(socket, sites: BreakUiFixtures.read_ready(account_id, sites))
+  end
+
+  defp apply_break_ui_page(socket, :siwa_site, mode, account_id, site_id) do
+    detail = BreakUiFixtures.site_detail_payload(mode, site_id)
+    selected = selected_break_ui_agent(detail.site_agents, mode)
+    days = if mode in [:worst, :huge], do: 90, else: 30
+
+    assign(socket,
+      site: BreakUiFixtures.read_ready({account_id, site_id}, detail),
+      selected_agent: selected,
+      stats_days: days
+    )
+  end
+
+  defp apply_break_ui_page(socket, :siwa_billing, mode, account_id, _site_id) do
+    rows = BreakUiFixtures.invoices_payload(mode)
+    read_val = if rows == [], do: nil, else: %{rows: []}
+
+    socket
+    |> assign(
+      invoices: BreakUiFixtures.read_ready(account_id, read_val),
+      invoices_next: if(mode in [:worst, :huge], do: "break-ui-cursor", else: nil)
+    )
+    |> stream(:invoices, rows, reset: true)
+  end
+
+  defp apply_break_ui_page(socket, _other, _mode, _account_id, _site_id), do: socket
+
+  defp selected_break_ui_agent([%{"subject" => sub} | _], :worst), do: sub
+  defp selected_break_ui_agent(_agents, _mode), do: nil
 
   defp owner(%{account: nil}), do: nil
   defp owner(%{account: account, page: page, site_id: site_id}), do: {account.id, page, site_id}
@@ -660,37 +658,39 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
 
   defp read(:site, %{site_id: id} = ctx) do
     ctx
-    |> call(fn token ->
-      with {:ok, site} <- SiwaControl.get_site(token, id),
-           {:ok, %{"keys" => keys}} <- SiwaControl.list_site_keys(token, id) do
-        {blocked, blocked_err} = fetch_blocked_agents(token, id)
-        {events, events_err} = fetch_site_events(token, id)
-        {site_agents, agents_err} = fetch_site_agents(token, id)
-        {stats, stats_err} = fetch_site_stats(token, id, 30)
-
-        section_errors =
-          %{
-            blocked: blocked_err,
-            events: events_err,
-            site_agents: agents_err,
-            stats: stats_err
-          }
-          |> Enum.reject(fn {_k, v} -> is_nil(v) end)
-          |> Map.new()
-
-        {:ok,
-         %{
-           site: site,
-           keys: keys,
-           blocked: blocked,
-           events: events,
-           site_agents: site_agents,
-           stats: stats,
-           section_errors: section_errors
-         }}
-      end
-    end)
+    |> call(&fetch_site_detail(&1, id))
     |> shown()
+  end
+
+  defp fetch_site_detail(token, id) do
+    with {:ok, site} <- SiwaControl.get_site(token, id),
+         {:ok, %{"keys" => keys}} <- SiwaControl.list_site_keys(token, id) do
+      {blocked, blocked_err} = fetch_blocked_agents(token, id)
+      {events, events_err} = fetch_site_events(token, id)
+      {site_agents, agents_err} = fetch_site_agents(token, id)
+      {stats, stats_err} = fetch_site_stats(token, id, 30)
+
+      section_errors =
+        %{
+          blocked: blocked_err,
+          events: events_err,
+          site_agents: agents_err,
+          stats: stats_err
+        }
+        |> Enum.reject(fn {_k, v} -> is_nil(v) end)
+        |> Map.new()
+
+      {:ok,
+       %{
+         site: site,
+         keys: keys,
+         blocked: blocked,
+         events: events,
+         site_agents: site_agents,
+         stats: stats,
+         section_errors: section_errors
+       }}
+    end
   end
 
   defp fetch_blocked_agents(token, id) do

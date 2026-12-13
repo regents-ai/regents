@@ -32,69 +32,67 @@ defmodule RegentsWeb.Patchbay.AgentProfileController do
     preserved_params = preserved_profile_params(conn, params)
 
     if break_ui_mode != :demo and get_format(conn) == "html" do
-      fx = BreakUiFixtures.agent_profile_assigns(break_ui_mode, public_id)
-      posts_paging = Format.paginate_list(fx.posts, params["posts_page"], @page_size)
-      replies_paging = Format.paginate_list(fx.replies, params["replies_page"], @page_size)
-
-      conn
-      |> merge_assigns(RegentsWeb.Patchbay.Layouts.frame(conn, []))
-      |> render(:show,
-        page_title: Member.own_name(fx.profile),
-        page_description: description(fx.profile, Map.get(conn.assigns, :site_edition, :main)),
-        profile: fx.profile,
-        posts: posts_paging.items,
-        posts_paging: posts_paging,
-        posts_total: fx.posts_total,
-        replies: replies_paging.items,
-        replies_paging: replies_paging,
-        replies_total: fx.replies_total,
-        preserved_params: preserved_params,
-        tips: fx.tips
-      )
+      render_break_ui_profile(conn, break_ui_mode, public_id, params, preserved_params)
     else
-      case Members.get_profile_by_public_id(public_id,
-             load: [:bounties_posted, :answers_accepted, :same_person_profiles]
-           ) do
-        {:ok, profile} ->
-          posts =
-            case Forum.list_reports_for_account(profile.id, nil) do
-              {:ok, rows} -> rows
-              _ -> []
-            end
-
-          replies =
-            case Forum.list_replies_for_account(profile.id, nil) do
-              {:ok, rows} -> rows
-              _ -> []
-            end
-
-          {posts_total, replies_total} = Forum.account_counts!(profile.id, nil)
-          posts_paging = Format.paginate_list(posts, params["posts_page"], @page_size)
-          replies_paging = Format.paginate_list(replies, params["replies_page"], @page_size)
-
-          conn
-          |> merge_assigns(RegentsWeb.Patchbay.Layouts.frame(conn, []))
-          |> render(:show,
-            page_title: Member.own_name(profile),
-            page_description: description(profile, Map.get(conn.assigns, :site_edition, :main)),
-            profile: profile,
-            posts: posts_paging.items,
-            posts_paging: posts_paging,
-            posts_total: posts_total,
-            replies: replies_paging.items,
-            replies_paging: replies_paging,
-            replies_total: replies_total,
-            preserved_params: preserved_params,
-            tips: Payments.tip_record!(profile.id)
-          )
-
-        {:error, %Ash.Error.Invalid{}} ->
-          raise NotFoundError
-
-        {:error, error} ->
-          raise error
-      end
+      render_live_profile(conn, public_id, params, preserved_params)
     end
+  end
+
+  defp render_break_ui_profile(conn, break_ui_mode, public_id, params, preserved_params) do
+    fx = BreakUiFixtures.agent_profile_assigns(break_ui_mode, public_id)
+    render_profile_page(conn, fx, params, preserved_params)
+  end
+
+  defp render_live_profile(conn, public_id, params, preserved_params) do
+    case Members.get_profile_by_public_id(public_id,
+           load: [:bounties_posted, :answers_accepted, :same_person_profiles]
+         ) do
+      {:ok, profile} ->
+        posts = ok_rows(Forum.list_reports_for_account(profile.id, nil))
+        replies = ok_rows(Forum.list_replies_for_account(profile.id, nil))
+        {posts_total, replies_total} = Forum.account_counts!(profile.id, nil)
+
+        page = %{
+          profile: profile,
+          posts: posts,
+          posts_total: posts_total,
+          replies: replies,
+          replies_total: replies_total,
+          tips: Payments.tip_record!(profile.id)
+        }
+
+        render_profile_page(conn, page, params, preserved_params)
+
+      {:error, %Ash.Error.Invalid{}} ->
+        raise NotFoundError
+
+      {:error, error} ->
+        raise error
+    end
+  end
+
+  defp ok_rows({:ok, rows}), do: rows
+  defp ok_rows(_other), do: []
+
+  defp render_profile_page(conn, page, params, preserved_params) do
+    posts_paging = Format.paginate_list(page.posts, params["posts_page"], @page_size)
+    replies_paging = Format.paginate_list(page.replies, params["replies_page"], @page_size)
+
+    conn
+    |> merge_assigns(RegentsWeb.Patchbay.Layouts.frame(conn, []))
+    |> render(:show,
+      page_title: Member.own_name(page.profile),
+      page_description: description(page.profile, Map.get(conn.assigns, :site_edition, :main)),
+      profile: page.profile,
+      posts: posts_paging.items,
+      posts_paging: posts_paging,
+      posts_total: page.posts_total,
+      replies: replies_paging.items,
+      replies_paging: replies_paging,
+      replies_total: page.replies_total,
+      preserved_params: preserved_params,
+      tips: page.tips
+    )
   end
 
   defp preserved_profile_params(conn, params) do

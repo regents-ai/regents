@@ -1,6 +1,7 @@
 defmodule RegentsWeb.Autolaunch.ExposureLive do
   @moduledoc false
   use RegentsWeb, :live_view
+
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
     only: [
       current_human_id: 1,
@@ -9,14 +10,15 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
       safe_short_address: 1,
       valid_datetime: 1
     ]
+
   import RegentsWeb.Autolaunch.Components.PriceChart, only: [price_chart: 1]
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regent.Primitives, as: P
   alias RegentChain.Address
   alias Regents.Autolaunch.Exposure
   alias Regents.Autolaunch.Exposure.{Chain, Deployment}
-  alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.{BreakUiFixtures, ExposureComponent, ShareCard}
+  alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.ExposureFormat, as: F
   alias RegentsWeb.NotFoundError
 
@@ -61,30 +63,34 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
        )
        |> assign(BreakUiFixtures.exposure(break_mode))}
     else
-      with true <- Deployment.enabled?(),
-           {:ok, config} <- Deployment.current() do
-        address = shown(params, config.series)
-        share = if address && !connected?(socket), do: ShareCard.market_meta(:exposure, address)
+      mount_live_exposure(params, socket)
+    end
+  end
 
-        {:ok,
-         socket
-         |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/stock/isolated-afters"))
-         |> assign(
-           share: share,
-           catalog: %{},
-           next_read: nil,
-           done: nil,
-           all: config.series,
-           address: nil,
-           reading: AsyncResult.loading(),
-           tab: nil,
-           leg: nil,
-           prints_limit: @prints_page_size,
-           break_ui_mode: :demo
-         )}
-      else
-        _ -> raise NotFoundError
-      end
+  defp mount_live_exposure(params, socket) do
+    with true <- Deployment.enabled?(),
+         {:ok, config} <- Deployment.current() do
+      address = shown(params, config.series)
+      share = if address && !connected?(socket), do: ShareCard.market_meta(:exposure, address)
+
+      {:ok,
+       socket
+       |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/stock/isolated-afters"))
+       |> assign(
+         share: share,
+         catalog: %{},
+         next_read: nil,
+         done: nil,
+         all: config.series,
+         address: nil,
+         reading: AsyncResult.loading(),
+         tab: nil,
+         leg: nil,
+         prints_limit: @prints_page_size,
+         break_ui_mode: :demo
+       )}
+    else
+      _ -> raise NotFoundError
     end
   end
 
@@ -365,9 +371,10 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
                 Deposit {@series.stock.symbol} and receive the same amount of each token. Keep both for the stock's whole move, or sell the one you don't want once it trades.
               </p>
               <p :if={@series.status == :pending} id="exposure-opens" class="exposure__opens">
-                <% open_at = F.moment(@series.next.recordable_at) %>
-                Splitting opens after the first price is recorded and applied{if open_at != "—",
-                  do: ", no earlier than #{open_at} New York"}.
+                <% open_at = F.moment(@series.next.recordable_at) %> Splitting opens after the first price is recorded and applied{if open_at !=
+                                                                                                                                        "—",
+                                                                                                                                      do:
+                                                                                                                                        ", no earlier than #{open_at} New York"}.
               </p>
               <.live_component {@exp_comp} id={"exposure-mint-#{@series.address}"} kind={:mint} />
             </div>
@@ -489,7 +496,11 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
             </table>
             <div :if={total_prints > length(visible_prints)} class="market-list__more">
               <p class="exposure__muted">
-                Showing latest {grouped_int(length(visible_prints))} of {grouped_int(total_prints)} {pluralize(total_prints, "print", "prints")}.
+                Showing latest {grouped_int(length(visible_prints))} of {grouped_int(total_prints)} {pluralize(
+                  total_prints,
+                  "print",
+                  "prints"
+                )}.
               </p>
               <P.button type="button" variant="secondary" phx-click="show_more_prints">
                 Show earlier prints
@@ -527,7 +538,14 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
           <div class="exposure__details">
             <dl class="exposure__addresses">
               <div :for={{id, label, addr} <- addresses(@series)}>
-                <dt>{label}</dt><dd><P.address id={"exposure-address-#{id}"} address={addr} label={safe_short_address(addr)} title={addr} /></dd>
+                <dt>{label}</dt><dd>
+                  <P.address
+                    id={"exposure-address-#{id}"}
+                    address={addr}
+                    label={safe_short_address(addr)}
+                    title={addr}
+                  />
+                </dd>
               </div>
             </dl>
             <div :if={@series.next} class="exposure__panel">
@@ -718,7 +736,10 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
     do: "0x" <> String.slice(h, 0, 8) <> "…" <> String.slice(h, -6, 6)
 
   defp short_hash("0x" <> _ = h), do: h
-  defp short_hash(h) when is_binary(h) and byte_size(h) > 14, do: String.slice(h, 0, 8) <> "…" <> String.slice(h, -6, 6)
+
+  defp short_hash(h) when is_binary(h) and byte_size(h) > 14,
+    do: String.slice(h, 0, 8) <> "…" <> String.slice(h, -6, 6)
+
   defp short_hash(h) when is_binary(h) and h != "", do: h
   defp short_hash(_), do: "—"
 

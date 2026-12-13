@@ -255,7 +255,8 @@ defmodule RegentsWeb.Techtree.Services do
     name: "SkillOpt",
     href: "https://github.com/microsoft/SkillOpt",
     status: :tested,
-    line: "Proposes bounded patch revisions to a Skill from scored attempts with protected-rule non-regression guards."
+    line:
+      "Proposes bounded patch revisions to a Skill from scored attempts with protected-rule non-regression guards."
   }
   @gepa %{
     maker: "GEPA",
@@ -398,12 +399,30 @@ defmodule RegentsWeb.Techtree.Services do
           ]
         },
         tools: [
-          tool(@skill_evaluator, "Scores the original and revised Skill offline for quality and harness safety."),
-          tool(@skill2env, "Synthesizes and qualifies Initial Env tasks (oracle = 1.0, no-op = 0.0) and Final Env boundary probes."),
-          tool(@repo2rlenv, "Optionally mines deterministic repository tasks from a provided GitHub repo URL."),
-          tool(@nemo_relay, "Optionally ingests real agent trajectories (`traces/*.jsonl`) into scrubbed evaluation cases."),
-          tool(@gepa, "Runs reflective Pareto frontier search to combine complementary non-regressing Skill patches."),
-          tool(@skill_opt, "Proposes bounded patch revisions with protected-rule non-regression guards."),
+          tool(
+            @skill_evaluator,
+            "Scores the original and revised Skill offline for quality and harness safety."
+          ),
+          tool(
+            @skill2env,
+            "Synthesizes and qualifies Initial Env tasks (oracle = 1.0, no-op = 0.0) and Final Env boundary probes."
+          ),
+          tool(
+            @repo2rlenv,
+            "Optionally mines deterministic repository tasks from a provided GitHub repo URL."
+          ),
+          tool(
+            @nemo_relay,
+            "Optionally ingests real agent trajectories (`traces/*.jsonl`) into scrubbed evaluation cases."
+          ),
+          tool(
+            @gepa,
+            "Runs reflective Pareto frontier search to combine complementary non-regressing Skill patches."
+          ),
+          tool(
+            @skill_opt,
+            "Proposes bounded patch revisions with protected-rule non-regression guards."
+          ),
           tool(@verifiers, "Runs the frozen 3-arm final test and scores every arm identically.")
         ],
         notes: [

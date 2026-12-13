@@ -169,48 +169,42 @@ defmodule RegentsWeb.Plugs.CanonicalHost do
     conn |> put_legacy_headers() |> send_resp(200, "ok") |> halt()
   end
 
+  @autolaunch_exact_redirects %{
+    "/mcp" => {"/mcp", true},
+    "/mcp/" => {"/mcp", true},
+    "/capabilities.json" => {"/api/v1/autolaunch/capabilities", false},
+    "/" => {"/autolaunch", true},
+    "/docs" => {"/docs/autolaunch", true},
+    "/docs/" => {"/docs/autolaunch", true},
+    "/upcoming" => {"/autolaunch/stocks", true},
+    "/upcoming/" => {"/autolaunch/stocks", true}
+  }
+
   defp redirect_autolaunch(%Plug.Conn{request_path: path} = conn) do
+    case resolve_autolaunch_redirect(path) do
+      {target, preserve_query?} -> perm_redirect(conn, target, preserve_query: preserve_query?)
+    end
+  end
+
+  defp resolve_autolaunch_redirect(path) do
     cond do
       MapSet.member?(@shared_discovery_paths, path) ->
-        perm_redirect(conn, path, preserve_query: true)
+        {path, true}
 
-      path in ["/mcp", "/mcp/"] ->
-        perm_redirect(conn, "/mcp", preserve_query: true)
+      exact = Map.get(@autolaunch_exact_redirects, path) ->
+        exact
 
       scoped_path?(path, "autolaunch") ->
-        perm_redirect(conn, strip_trailing_slash(path), preserve_query: true)
+        {strip_trailing_slash(path), true}
 
-      path == "/capabilities.json" ->
-        perm_redirect(conn, "/api/v1/autolaunch/capabilities", preserve_query: false)
-
-      path == "/" ->
-        perm_redirect(conn, "/autolaunch", preserve_query: true)
-
-      path in ["/docs", "/docs/"] ->
-        perm_redirect(conn, "/docs/autolaunch", preserve_query: true)
-
-      path in ["/upcoming", "/upcoming/"] ->
-        perm_redirect(conn, "/autolaunch/stocks", preserve_query: true)
-
-      path == "/auth/x" or String.starts_with?(path, "/auth/x/") ->
-        perm_redirect(conn, "/account/connections", preserve_query: false)
+      prefix_match?(path, "/auth/x") ->
+        {"/account/connections", false}
 
       shared_root_path?(path, false) ->
-        perm_redirect(conn, strip_trailing_slash(path), preserve_query: true)
-
-      path == "/points" or String.starts_with?(path, "/points/") ->
-        perm_redirect(conn, "/account/points", preserve_query: false)
-
-      String.starts_with?(path, "/api/v1/") ->
-        rest = strip_trailing_slash(String.replace_prefix(path, "/api/v1", ""))
-        perm_redirect(conn, "/api/v1/autolaunch" <> rest, preserve_query: true)
-
-      String.starts_with?(path, "/api/agent/v1/") ->
-        rest = strip_trailing_slash(String.replace_prefix(path, "/api/agent/v1", ""))
-        perm_redirect(conn, "/api/agent/v1/autolaunch" <> rest, preserve_query: true)
+        {strip_trailing_slash(path), true}
 
       true ->
-        perm_redirect(conn, "/autolaunch" <> strip_trailing_slash(path), preserve_query: true)
+        resolve_product_fallback_redirect(path, "autolaunch", include_agent_api?: true)
     end
   end
 
@@ -220,55 +214,55 @@ defmodule RegentsWeb.Plugs.CanonicalHost do
     conn |> put_legacy_headers() |> send_resp(200, "ok") |> halt()
   end
 
+  @techtree_exact_redirects %{
+    "/mcp" => {"/mcp", true},
+    "/mcp/" => {"/mcp", true},
+    "/capabilities.json" => {"/api/v1/techtree/capabilities", false},
+    "/" => {"/techtree", true}
+  }
+
+  defp redirect_techtree(%Plug.Conn{request_path: "/api/model-climb/v1/" <> _} = conn) do
+    conn
+    |> put_legacy_headers()
+    |> put_resp_header(
+      "link",
+      "<https://regents.sh/api/v1/techtree/model-climb/reports>; rel=successor-version"
+    )
+    |> send_resp(
+      410,
+      "Use https://regents.sh/api/v1/techtree/model-climb/reports and sign the new address."
+    )
+    |> halt()
+  end
+
   defp redirect_techtree(%Plug.Conn{request_path: path} = conn) do
+    {target, preserve_query?} = resolve_techtree_redirect(path)
+    perm_redirect(conn, target, preserve_query: preserve_query?)
+  end
+
+  defp resolve_techtree_redirect(path) do
     cond do
       MapSet.member?(@shared_discovery_paths, path) ->
-        perm_redirect(conn, path, preserve_query: true)
+        {path, true}
 
-      path in ["/mcp", "/mcp/"] ->
-        perm_redirect(conn, "/mcp", preserve_query: true)
+      exact = Map.get(@techtree_exact_redirects, path) ->
+        exact
 
       scoped_path?(path, "techtree") ->
-        perm_redirect(conn, strip_trailing_slash(path), preserve_query: true)
+        {strip_trailing_slash(path), true}
 
-      path == "/capabilities.json" ->
-        perm_redirect(conn, "/api/v1/techtree/capabilities", preserve_query: false)
+      prefix_match?(path, "/account/projects") ->
+        {"/techtree" <> strip_trailing_slash(path), true}
 
-      path == "/" ->
-        perm_redirect(conn, "/techtree", preserve_query: true)
-
-      path == "/account/projects" or String.starts_with?(path, "/account/projects/") ->
-        perm_redirect(conn, "/techtree" <> strip_trailing_slash(path), preserve_query: true)
-
-      path == "/api/v1/account/projects" or String.starts_with?(path, "/api/v1/account/projects/") ->
-        rest = strip_trailing_slash(String.replace_prefix(path, "/api/v1", ""))
-        perm_redirect(conn, "/api/v1/techtree" <> rest, preserve_query: true)
+      prefix_match?(path, "/api/v1/account/projects") ->
+        {"/api/v1/techtree" <> strip_trailing_slash(String.replace_prefix(path, "/api/v1", "")),
+         true}
 
       shared_root_path?(path, true) ->
-        perm_redirect(conn, strip_trailing_slash(path), preserve_query: true)
-
-      path == "/points" or String.starts_with?(path, "/points/") ->
-        perm_redirect(conn, "/account/points", preserve_query: false)
-
-      String.starts_with?(path, "/api/model-climb/v1/") ->
-        conn
-        |> put_legacy_headers()
-        |> put_resp_header(
-          "link",
-          "<https://regents.sh/api/v1/techtree/model-climb/reports>; rel=successor-version"
-        )
-        |> send_resp(
-          410,
-          "Use https://regents.sh/api/v1/techtree/model-climb/reports and sign the new address."
-        )
-        |> halt()
-
-      String.starts_with?(path, "/api/v1/") ->
-        rest = strip_trailing_slash(String.replace_prefix(path, "/api/v1", ""))
-        perm_redirect(conn, "/api/v1/techtree" <> rest, preserve_query: true)
+        {strip_trailing_slash(path), true}
 
       true ->
-        perm_redirect(conn, "/techtree" <> strip_trailing_slash(path), preserve_query: true)
+        resolve_product_fallback_redirect(path, "techtree", include_agent_api?: false)
     end
   end
 
@@ -278,59 +272,75 @@ defmodule RegentsWeb.Plugs.CanonicalHost do
     conn |> put_legacy_headers() |> send_resp(200, "ok") |> halt()
   end
 
+  @patchbay_exact_redirects %{
+    "/mcp" => {"/mcp", true},
+    "/mcp/" => {"/mcp", true},
+    "/chatgpt/mcp" => {"/mcp", true},
+    "/chatgpt/mcp/" => {"/mcp", true},
+    "/.well-known/oauth-protected-resource/chatgpt/mcp" =>
+      {"/.well-known/oauth-protected-resource/mcp", false},
+    "/capabilities.json" => {"/api/v1/patchbay/capabilities", false},
+    "/" => {"/patchbay", true},
+    "/skill.md" => {"/patchbay/skill.md", false},
+    "/docs" => {"/docs/patchbay", true},
+    "/docs/" => {"/docs/patchbay", true},
+    "/help" => {"/docs/patchbay", true},
+    "/help/" => {"/docs/patchbay", true},
+    "/developers" => {"/docs/patchbay", true},
+    "/developers/" => {"/docs/patchbay", true},
+    "/start" => {"/docs/patchbay/start", true},
+    "/start/" => {"/docs/patchbay/start", true},
+    "/agent-setup" => {"/docs/patchbay/payments", true},
+    "/agent-setup/" => {"/docs/patchbay/payments", true},
+    "/webmcp" => {"/docs/patchbay/webmcp", true},
+    "/webmcp/" => {"/docs/patchbay/webmcp", true}
+  }
+
   defp redirect_patchbay(%Plug.Conn{request_path: path} = conn) do
+    {target, preserve_query?} = resolve_patchbay_redirect(path)
+    perm_redirect(conn, target, preserve_query: preserve_query?)
+  end
+
+  defp resolve_patchbay_redirect(path) do
     cond do
       MapSet.member?(@shared_discovery_paths, path) ->
-        perm_redirect(conn, path, preserve_query: true)
+        {path, true}
 
-      path in ["/mcp", "/mcp/", "/chatgpt/mcp", "/chatgpt/mcp/"] ->
-        perm_redirect(conn, "/mcp", preserve_query: true)
+      exact = Map.get(@patchbay_exact_redirects, path) ->
+        exact
 
       scoped_path?(path, "patchbay") ->
-        perm_redirect(conn, strip_trailing_slash(path), preserve_query: true)
-
-      path == "/.well-known/oauth-protected-resource/chatgpt/mcp" ->
-        perm_redirect(conn, "/.well-known/oauth-protected-resource/mcp", preserve_query: false)
-
-      path == "/capabilities.json" ->
-        perm_redirect(conn, "/api/v1/patchbay/capabilities", preserve_query: false)
-
-      path == "/" ->
-        perm_redirect(conn, "/patchbay", preserve_query: true)
-
-      path == "/skill.md" ->
-        perm_redirect(conn, "/patchbay/skill.md", preserve_query: false)
-
-      path in ["/docs", "/docs/", "/help", "/help/", "/developers", "/developers/"] ->
-        perm_redirect(conn, "/docs/patchbay", preserve_query: true)
-
-      path in ["/start", "/start/"] ->
-        perm_redirect(conn, "/docs/patchbay/start", preserve_query: true)
-
-      path in ["/agent-setup", "/agent-setup/"] ->
-        perm_redirect(conn, "/docs/patchbay/payments", preserve_query: true)
-
-      path in ["/webmcp", "/webmcp/"] ->
-        perm_redirect(conn, "/docs/patchbay/webmcp", preserve_query: true)
+        {strip_trailing_slash(path), true}
 
       shared_root_path?(path, false) ->
-        perm_redirect(conn, strip_trailing_slash(path), preserve_query: true)
+        {strip_trailing_slash(path), true}
 
-      path == "/points" or String.starts_with?(path, "/points/") ->
-        perm_redirect(conn, "/account/points", preserve_query: false)
+      true ->
+        resolve_product_fallback_redirect(path, "patchbay", include_agent_api?: true)
+    end
+  end
+
+  defp resolve_product_fallback_redirect(path, product, opts) do
+    cond do
+      prefix_match?(path, "/points") ->
+        {"/account/points", false}
 
       String.starts_with?(path, "/api/v1/") ->
         rest = strip_trailing_slash(String.replace_prefix(path, "/api/v1", ""))
-        perm_redirect(conn, "/api/v1/patchbay" <> rest, preserve_query: true)
+        {"/api/v1/#{product}" <> rest, true}
 
-      String.starts_with?(path, "/api/agent/v1/") ->
+      Keyword.get(opts, :include_agent_api?, false) and
+          String.starts_with?(path, "/api/agent/v1/") ->
         rest = strip_trailing_slash(String.replace_prefix(path, "/api/agent/v1", ""))
-        perm_redirect(conn, "/api/agent/v1/patchbay" <> rest, preserve_query: true)
+        {"/api/agent/v1/#{product}" <> rest, true}
 
       true ->
-        perm_redirect(conn, "/patchbay" <> strip_trailing_slash(path), preserve_query: true)
+        {"/#{product}" <> strip_trailing_slash(path), true}
     end
   end
+
+  defp prefix_match?(path, prefix),
+    do: path == prefix or String.starts_with?(path, prefix <> "/")
 
   # --- Shared helpers ---
 

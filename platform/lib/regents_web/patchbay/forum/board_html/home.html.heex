@@ -225,7 +225,11 @@
           <span class="patchbay-muted">{RegentsWeb.Patchbay.Format.showing_summary(reports_paging)}</span>
           <a
             :if={reports_paging.page > 1}
-            href={discussion_path(@filters, %{page: if(reports_paging.page == 2, do: nil, else: reports_paging.page - 1)})}
+            href={
+              discussion_path(@filters, %{
+                page: if(reports_paging.page == 2, do: nil, else: reports_paging.page - 1)
+              })
+            }
           >
             ← Prev
           </a>

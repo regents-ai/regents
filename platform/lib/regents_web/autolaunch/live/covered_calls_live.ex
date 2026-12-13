@@ -1,6 +1,7 @@
 defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   @moduledoc false
   use RegentsWeb, :live_view
+
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
     only: [
       current_human_id: 1,
@@ -10,13 +11,14 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       valid_datetime: 1,
       valid_timestamp?: 1
     ]
+
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regent.Primitives, as: P
   alias Regents.Autolaunch.CoveredCalls
   alias Regents.Autolaunch.CoveredCalls.{Book, Chain, Deployment, PriceLine, Quote, Terms}
   alias Regents.SharedReading
-  alias RegentsWeb.Autolaunch.Components.{BidPlaced, PriceChart, ShareDialog, SwapForm}
   alias RegentsWeb.Autolaunch.{BreakUiFixtures, CoveredCallComponent}
+  alias RegentsWeb.Autolaunch.Components.{BidPlaced, PriceChart, ShareDialog, SwapForm}
   alias RegentsWeb.Autolaunch.CoveredCallsFormat, as: F
   alias RegentsWeb.{NotFoundError, Read}
 
@@ -67,45 +69,49 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
        )
        |> assign(BreakUiFixtures.covered_calls(break_mode))}
     else
-      with true <- Deployment.enabled?(),
-           {:ok, %{chain_id: cid, markets: [m | _]}} <- Deployment.current() do
-        if connected?(socket) do
-          Phoenix.PubSub.subscribe(Regents.PubSub, "covered_calls:" <> m.symbol)
-          SharedReading.subscribe(PriceLine.key(m.symbol))
-        end
+      mount_live_covered_calls(socket)
+    end
+  end
 
-        {:ok,
-         socket
-         |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/stock/covered-call"))
-         |> assign(
-           share:
-             if(!connected?(socket),
-               do: RegentsWeb.Autolaunch.ShareCard.market_meta(:covered_calls, m.symbol)
-             ),
-           market: m,
-           chain_id: cid,
-           book: AsyncResult.loading(),
-           quote: %Read{},
-           tab: :sell,
-           selected: nil,
-           bid: nil,
-           linked: nil,
-           done: nil,
-           due: nil,
-           fields: %{sell: @ticket, bid: @ticket},
-           balance: nil,
-           exercise_by: nil,
-           buy: nil,
-           sale: "",
-           line: PriceLine.line(m.symbol),
-           listings_limit: @offers_page_size,
-           bids_limit: @offers_page_size,
-           break_ui_mode: :demo
-         )
-         |> read_book()}
-      else
-        _ -> raise NotFoundError
+  defp mount_live_covered_calls(socket) do
+    with true <- Deployment.enabled?(),
+         {:ok, %{chain_id: cid, markets: [m | _]}} <- Deployment.current() do
+      if connected?(socket) do
+        Phoenix.PubSub.subscribe(Regents.PubSub, "covered_calls:" <> m.symbol)
+        SharedReading.subscribe(PriceLine.key(m.symbol))
       end
+
+      {:ok,
+       socket
+       |> assign(RegentsWeb.Autolaunch.PublicDocuments.page("/autolaunch/stock/covered-call"))
+       |> assign(
+         share:
+           if(!connected?(socket),
+             do: RegentsWeb.Autolaunch.ShareCard.market_meta(:covered_calls, m.symbol)
+           ),
+         market: m,
+         chain_id: cid,
+         book: AsyncResult.loading(),
+         quote: %Read{},
+         tab: :sell,
+         selected: nil,
+         bid: nil,
+         linked: nil,
+         done: nil,
+         due: nil,
+         fields: %{sell: @ticket, bid: @ticket},
+         balance: nil,
+         exercise_by: nil,
+         buy: nil,
+         sale: "",
+         line: PriceLine.line(m.symbol),
+         listings_limit: @offers_page_size,
+         bids_limit: @offers_page_size,
+         break_ui_mode: :demo
+       )
+       |> read_book()}
+    else
+      _ -> raise NotFoundError
     end
   end
 
@@ -614,7 +620,11 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           id="covered-calls-listings-more"
           class="covered-calls__note"
         >
-          The best {grouped_int(length(@open))} of {grouped_int(@reading.listings_total)} {pluralize(@reading.listings_total, "listing", "listings")}
+          The best {grouped_int(length(@open))} of {grouped_int(@reading.listings_total)} {pluralize(
+            @reading.listings_total,
+            "listing",
+            "listings"
+          )}
         </p>
         <.ticket_panel :if={@buy_spec} s={@buy_spec} />
         <div
@@ -659,7 +669,11 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           id="covered-calls-bids-more"
           class="covered-calls__note"
         >
-          The best {grouped_int(length(@bids))} of {grouped_int(@reading.bids_total)} {pluralize(@reading.bids_total, "bid", "bids")}
+          The best {grouped_int(length(@bids))} of {grouped_int(@reading.bids_total)} {pluralize(
+            @reading.bids_total,
+            "bid",
+            "bids"
+          )}
         </p>
         <.ticket_panel :if={@sale_spec} s={@sale_spec} />
       </section>
@@ -750,7 +764,11 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
     </div>
     <div :if={@total_offers > length(@visible_offers)} class="market-list__more">
       <p class="covered-calls__note">
-        Showing 1–{grouped_int(length(@visible_offers))} of {grouped_int(@total_offers)} {pluralize(@total_offers, @noun_singular, @noun_plural)}.
+        Showing 1–{grouped_int(length(@visible_offers))} of {grouped_int(@total_offers)} {pluralize(
+          @total_offers,
+          @noun_singular,
+          @noun_plural
+        )}.
       </p>
       <P.button
         type="button"

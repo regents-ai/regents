@@ -94,6 +94,7 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
       |> assign(:crypto_checks_paging, crypto_checks_paging)
       |> assign(:findings_paging, findings_paging)
       |> assign(:owner_exposure_paging, owner_exposure_paging)
+
     ~H"""
     <section id="post-math-scoreboard" class="pbt-panel pbt-diag-body pbt-post-math-panel">
       <div class="pbt-stack-head">
@@ -519,8 +520,7 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
             {format_int(@crypto_audit_result.ecc_exposed_count)} ECC/UPGRADE {if @crypto_audit_result.ecc_exposed_count ==
                                                                                    1,
                                                                                  do: "FINDING",
-                                                                                 else:
-                                                                                   "FINDINGS"}
+                                                                                 else: "FINDINGS"}
           </span>
           <span class="pbt-mono">
             Scanned {pluralize(@crypto_audit_result.package_count, "package", "packages")} · {pluralize(
@@ -1175,7 +1175,8 @@ defmodule RegentsWeb.Patchbay.ValidateCryptoTab do
             <PostMath.badge state={:live} label="Techtree Formal · ML-DSA-65 + Ed25519" />
           </div>
           <p class="pbt-muted">
-            Interactive Lean 4 axiom auditing and signed <code>techtree.post-math.proof.v1alpha1</code>
+            Interactive Lean 4 axiom auditing and signed
+            <code>techtree.post-math.proof.v1alpha1</code>
             bundle verification live on Techtree Formal. Programmatic verification stays available at
             <code>POST /api/v1/patchbay/security/verify-proof</code>
             and MCP <code>patchbay_verify_proof</code>.

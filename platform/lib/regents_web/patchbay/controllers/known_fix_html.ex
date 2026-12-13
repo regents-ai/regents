@@ -438,9 +438,12 @@ defmodule RegentsWeb.Patchbay.KnownFixHTML do
     ~H"""
     <%= for {kind, value} <- @segments do %>
       <%= case kind do %>
-        <% :code -> %><code>{value}</code>
-        <% :strong -> %><strong>{value}</strong>
-        <% :text -> %>{value}
+        <% :code -> %>
+          <code>{value}</code>
+        <% :strong -> %>
+          <strong>{value}</strong>
+        <% :text -> %>
+          {value}
       <% end %>
     <% end %>
     """

@@ -1,6 +1,7 @@
 defmodule RegentsWeb.Autolaunch.TradeLive do
   @moduledoc false
   use RegentsWeb, :live_view
+
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
     only: [
       compact_amount: 1,
@@ -14,6 +15,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
       valid_datetime: 1,
       valid_timestamp?: 1
     ]
+
   alias Phoenix.LiveView.{AsyncResult, JS}
   alias Regent.Primitives, as: P
   alias Regents.Autolaunch.{Automations, MarketIntelligence}
@@ -21,7 +23,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   alias Regents.Autolaunch.Earn.Amount
   alias Regents.Autolaunch.Stocks.MarketData
   alias Regents.Autolaunch.Trade.{Answer, Catalog, Quote, Spreads}
-  alias RegentsWeb.Autolaunch.Components.{StockSelect, SwapForm}
+
   alias RegentsWeb.Autolaunch.{
     BreakUiFixtures,
     PublicDocuments,
@@ -30,6 +32,8 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
     TradeComponent,
     UsdValue
   }
+
+  alias RegentsWeb.Autolaunch.Components.{StockSelect, SwapForm}
   alias RegentsWeb.Chain.TokenDisplay
   alias RegentsWeb.NotFoundError
 
@@ -149,7 +153,11 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
          refresh_timer: nil,
          refresh_at: nil,
          plan: nil,
-         strategy_inputs: %{"goal" => "best_stock_execution", "amount" => "100", "symbol" => "NVDA"},
+         strategy_inputs: %{
+           "goal" => "best_stock_execution",
+           "amount" => "100",
+           "symbol" => "NVDA"
+         },
          automations: automations,
          done: nil,
          section_limits: %{},
@@ -166,14 +174,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
       socket =
         socket
         |> assign(active_tab: normalize_tab(params["tab"]), picker: nil)
-        |> then(fn s ->
-          if break_mode != s.assigns[:break_ui_mode],
-            do:
-              s
-              |> assign(break_ui_mode: break_mode, section_limits: %{})
-              |> assign(BreakUiFixtures.trade(break_mode)),
-            else: s
-        end)
+        |> maybe_apply_trade_break_mode(break_mode)
 
       {:noreply, socket}
     else
@@ -186,6 +187,16 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
        |> assign_metadata(pair, params)
        |> apply_pair(pair)
        |> schedule_refresh()}
+    end
+  end
+
+  defp maybe_apply_trade_break_mode(socket, break_mode) do
+    if break_mode != socket.assigns[:break_ui_mode] do
+      socket
+      |> assign(break_ui_mode: break_mode, section_limits: %{})
+      |> assign(BreakUiFixtures.trade(break_mode))
+    else
+      socket
     end
   end
 
@@ -918,268 +929,287 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           </button>
         </div>
         <section class="trade__grid">
-        <div class="trade__card">
-          <nav class="trade__popular" aria-label="Popular pairs">
-            <span class="trade__label">Popular pairs</span>
-            <div class="trade__chips">
-              <.link
-                :for={a <- popular_assets(@chain, @assets)}
-                patch={
-                  buy_url(@chain, a.symbol, normalized_amount(@amount, 6), slippage: @slippage_bps)
-                }
-                class="trade__pill"
-                aria-current={if @sell == @stable_symbol and @buy == a.symbol, do: "true"}
-              >
-                <.asset_mark asset={a} />{a.symbol}
-              </.link>
-            </div>
-          </nav>
-          <div class="trade__selectors">
-            <.asset_leg
-              leg="sell"
-              label="Sell"
-              asset={@sell_asset}
-              balance={@balances[:sell]}
-              open={@picker == "sell"}
-            />
-            <button
-              type="button"
-              class="trade__flip"
-              phx-click={JS.push("swap_direction") |> JS.transition("trade__flip--turn", time: 200)}
-              aria-label="Swap sell and buy assets"
-              title="Swap direction"
-            ><span class="trade__flip-glyph" aria-hidden="true">↔</span></button>
-            <.asset_leg
-              leg="buy"
-              label="Buy"
-              asset={@buy_asset}
-              balance={@balances[:buy]}
-              open={@picker == "buy"}
-            />
-          </div>
-          <.asset_picker
-            :if={@picker}
-            leg={@picker}
-            chain={@chain}
-            selected={if @picker == "sell", do: @sell, else: @buy}
-            assets={@assets}
-            search={@search}
-            category={@category}
-          />
-          <form phx-change="change_amount" phx-submit="refresh" class="rg-field trade__amount">
-            <div class="trade__amount-head">
-              <label for="trade-amount">Amount ({@sell})</label>
-              <div
-                :if={is_integer(@balances[:sell]) and @balances[:sell] > 0}
-                class="trade__presets"
-                role="group"
-                aria-label="Portion of sell balance"
-              >
-                <button
-                  :for={{p, l} <- [{25, "25%"}, {50, "50%"}, {75, "75%"}, {100, "Max"}]}
-                  type="button"
+          <div class="trade__card">
+            <nav class="trade__popular" aria-label="Popular pairs">
+              <span class="trade__label">Popular pairs</span>
+              <div class="trade__chips">
+                <.link
+                  :for={a <- popular_assets(@chain, @assets)}
+                  patch={
+                    buy_url(@chain, a.symbol, normalized_amount(@amount, 6), slippage: @slippage_bps)
+                  }
                   class="trade__pill"
-                  phx-click="portion"
-                  phx-value-percent={p}
-                >{l}</button>
-              </div>
-            </div>
-            <div class="trade__amount-row">
-              <input
-                id="trade-amount"
-                name="amount"
-                type="text"
-                value={@amount}
-                inputmode="decimal"
-                maxlength="64"
-                autocomplete="off"
-                spellcheck="false"
-                phx-debounce="300"
-                placeholder="100"
-              />
-              <div
-                :if={@balances[:sell] in [nil, 0]}
-                class="trade__presets"
-                role="group"
-                aria-label={"Presets in #{@sell}"}
-              >
-                <button
-                  :for={p <- presets(@sell)}
-                  type="button"
-                  class="trade__pill"
-                  phx-click="change_amount"
-                  phx-value-amount={p}
+                  aria-current={if @sell == @stable_symbol and @buy == a.symbol, do: "true"}
                 >
-                  {if @sell in ["USDC", "USDG"], do: "$"}{p}
+                  <.asset_mark asset={a} />{a.symbol}
+                </.link>
+              </div>
+            </nav>
+            <div class="trade__selectors">
+              <.asset_leg
+                leg="sell"
+                label="Sell"
+                asset={@sell_asset}
+                balance={@balances[:sell]}
+                open={@picker == "sell"}
+              />
+              <button
+                type="button"
+                class="trade__flip"
+                phx-click={JS.push("swap_direction") |> JS.transition("trade__flip--turn", time: 200)}
+                aria-label="Swap sell and buy assets"
+                title="Swap direction"
+              ><span class="trade__flip-glyph" aria-hidden="true">↔</span></button>
+              <.asset_leg
+                leg="buy"
+                label="Buy"
+                asset={@buy_asset}
+                balance={@balances[:buy]}
+                open={@picker == "buy"}
+              />
+            </div>
+            <.asset_picker
+              :if={@picker}
+              leg={@picker}
+              chain={@chain}
+              selected={if @picker == "sell", do: @sell, else: @buy}
+              assets={@assets}
+              search={@search}
+              category={@category}
+            />
+            <form phx-change="change_amount" phx-submit="refresh" class="rg-field trade__amount">
+              <div class="trade__amount-head">
+                <label for="trade-amount">Amount ({@sell})</label>
+                <div
+                  :if={is_integer(@balances[:sell]) and @balances[:sell] > 0}
+                  class="trade__presets"
+                  role="group"
+                  aria-label="Portion of sell balance"
+                >
+                  <button
+                    :for={{p, l} <- [{25, "25%"}, {50, "50%"}, {75, "75%"}, {100, "Max"}]}
+                    type="button"
+                    class="trade__pill"
+                    phx-click="portion"
+                    phx-value-percent={p}
+                  >{l}</button>
+                </div>
+              </div>
+              <div class="trade__amount-row">
+                <input
+                  id="trade-amount"
+                  name="amount"
+                  type="text"
+                  value={@amount}
+                  inputmode="decimal"
+                  maxlength="64"
+                  autocomplete="off"
+                  spellcheck="false"
+                  phx-debounce="300"
+                  placeholder="100"
+                />
+                <div
+                  :if={@balances[:sell] in [nil, 0]}
+                  class="trade__presets"
+                  role="group"
+                  aria-label={"Presets in #{@sell}"}
+                >
+                  <button
+                    :for={p <- presets(@sell)}
+                    type="button"
+                    class="trade__pill"
+                    phx-click="change_amount"
+                    phx-value-amount={p}
+                  >
+                    {if @sell in ["USDC", "USDG"], do: "$"}{p}
+                  </button>
+                </div>
+              </div>
+            </form>
+            <div class="trade__slippage" role="group" aria-label="Max slippage">
+              <span class="trade__label">Max slippage</span>
+              <div class="trade__presets">
+                <button
+                  :for={{bps, label} <- @slippage_options}
+                  type="button"
+                  class="trade__pill"
+                  aria-pressed={to_string(@slippage_bps == bps)}
+                  phx-click="select_slippage"
+                  phx-value-bps={bps}
+                >
+                  {label}
                 </button>
               </div>
             </div>
-          </form>
-          <div class="trade__slippage" role="group" aria-label="Max slippage">
-            <span class="trade__label">Max slippage</span>
-            <div class="trade__presets">
-              <button
-                :for={{bps, label} <- @slippage_options}
-                type="button"
-                class="trade__pill"
-                aria-pressed={to_string(@slippage_bps == bps)}
-                phx-click="select_slippage"
-                phx-value-bps={bps}
-              >
-                {label}
-              </button>
+            <.live_component {@wallet_c} />
+          </div>
+          <div class="trade__card">
+            <div class="trade__card-head">
+              <h2>Live quotes</h2><span class="trade__badge">{Catalog.chain_name(@chain)}</span>
             </div>
-          </div>
-          <.live_component {@wallet_c} />
-        </div>
-        <div class="trade__card">
-          <div class="trade__card-head">
-            <h2>Live quotes</h2><span class="trade__badge">{Catalog.chain_name(@chain)}</span>
-          </div>
-          <div class="trade__refresh">
-            <%= cond do %>
-              <% @prepare_open? -> %>
-                Paused while reviewing
-              <% @picker -> %>
-                Paused while choosing an asset
-              <% @refresh_at -> %>
-                Auto-refreshes every 15s ·
-                <span
-                  id="trade-countdown"
-                  phx-hook="Countdown"
-                  data-format="seconds"
-                  data-done="Refreshing…"
-                  data-now={@refresh_at}
-                  data-closes-at={@refresh_at + 15_000}
-                >15 seconds left</span>
-              <% true -> %>
-                Auto-refresh starts when connected
-            <% end %>
-          </div>
-          <section class="trade__quote-results" aria-label="Quote results" tabindex="0">
-            <div :if={@quote.loading && !@quote.ok?} class="trade__waiting" aria-busy="true">
-              <span class="loading-block"></span>
+            <div class="trade__refresh">
+              <%= cond do %>
+                <% @prepare_open? -> %>
+                  Paused while reviewing
+                <% @picker -> %>
+                  Paused while choosing an asset
+                <% @refresh_at -> %>
+                  Auto-refreshes every 15s ·
+                  <span
+                    id="trade-countdown"
+                    phx-hook="Countdown"
+                    data-format="seconds"
+                    data-done="Refreshing…"
+                    data-now={@refresh_at}
+                    data-closes-at={@refresh_at + 15_000}
+                  >15 seconds left</span>
+                <% true -> %>
+                  Auto-refresh starts when connected
+              <% end %>
             </div>
-            <p :if={@quote_error} class="trade__error" role="alert">{@quote_error}</p>
-            <div :if={@quote.ok?} class="trade__summary">
-              <div class="trade__best">
-                <span class="trade__label">Best estimated receive</span>
-                <strong title={"#{@quote.result.best.formatted_out} #{@quote.result.buy.symbol}"}>
-                  {TokenDisplay.quote_amount(@quote.result.best.formatted_out)} {@quote.result.buy.symbol}
-                </strong>
-                <small :if={v = usd_summary(@quote.result, @rate)}>{v}</small>
-                <div
-                  :if={u = unit_rate(@quote.result, @rate_flipped?, @rate)}
-                  class="trade__unit-rate"
-                >
-                  <b>{u}</b>
-                  <button
-                    type="button"
-                    class="trade__pill"
-                    phx-click="toggle_rate"
-                    aria-label="Flip unit price"
-                    aria-pressed={to_string(@rate_flipped?)}
-                  >Flip rate</button>
+            <section class="trade__quote-results" aria-label="Quote results" tabindex="0">
+              <div :if={@quote.loading && !@quote.ok?} class="trade__waiting" aria-busy="true">
+                <span class="loading-block"></span>
+              </div>
+              <p :if={@quote_error} class="trade__error" role="alert">{@quote_error}</p>
+              <div :if={@quote.ok?} class="trade__summary">
+                <div class="trade__best">
+                  <span class="trade__label">Best estimated receive</span>
+                  <strong title={"#{@quote.result.best.formatted_out} #{@quote.result.buy.symbol}"}>
+                    {TokenDisplay.quote_amount(@quote.result.best.formatted_out)} {@quote.result.buy.symbol}
+                  </strong>
+                  <small :if={v = usd_summary(@quote.result, @rate)}>{v}</small>
+                  <div
+                    :if={u = unit_rate(@quote.result, @rate_flipped?, @rate)}
+                    class="trade__unit-rate"
+                  >
+                    <b>{u}</b>
+                    <button
+                      type="button"
+                      class="trade__pill"
+                      phx-click="toggle_rate"
+                      aria-label="Flip unit price"
+                      aria-pressed={to_string(@rate_flipped?)}
+                    >Flip rate</button>
+                  </div>
+                  <small title={"#{@quote.result.formatted_min_out} #{@quote.result.buy.symbol}"}>
+                    Min receive {TokenDisplay.quote_amount(@quote.result.formatted_min_out)} {@quote.result.buy.symbol}
+                  </small>
                 </div>
-                <small title={"#{@quote.result.formatted_min_out} #{@quote.result.buy.symbol}"}>
-                  Min receive {TokenDisplay.quote_amount(@quote.result.formatted_min_out)} {@quote.result.buy.symbol}
-                </small>
-              </div>
-              <aside
-                :if={b = best_chain(@quote, @counterpart, @amount, @slippage_bps)}
-                class="trade__cross-chain"
-              >
-                <strong>{b.chain} is {grouped_int(b.bps)} bps cheaper for ${grouped_decimal_str(@amount)} {b.ticker}</strong>
-                <.link patch={b.url}>Switch to {b.chain} →</.link>
-              </aside>
-              <p
-                :for={w <- List.wrap(@quote.result[:warnings])}
-                class="trade__spread-warning"
-                role="status"
-              >
-                Quote warning · {w}
-              </p>
-              <p :if={@slippage_bps > 200} class="trade__spread-warning">
-                High slippage tolerance · Check the minimum receive.
-              </p>
-              <div :if={s = savings(@quote.result.quotes)} class="trade__comparison">
-                <strong :if={s.bps > 0}>+{grouped_int(s.bps)} bps better than {s.label}</strong>
-                <span :if={s.bps == 0}>{if s.tied?,
-                  do: "Same output as",
-                  else: "Less than 1 bp better than"} {s.label}</span>
-                <span :if={s.bps >= 100} class="trade__spread-warning">Wide venue spread · Review the minimum receive.</span>
-              </div>
-              <% {viable_quotes, illiquid_quotes} = split_illiquid_quotes(@quote.result) %>
-              <% viable_limit = section_limit(@section_limits, "viable") %>
-              <% shown_viable = Enum.take(viable_quotes, viable_limit) %>
-              <div class="trade__venues">
-                <.trade_venue_row
-                  :for={v <- shown_viable}
-                  venue={v}
-                  best_amount_out={@quote.result.best.amount_out}
-                  buy_symbol={@quote.result.buy.symbol}
-                />
-              </div>
-              <div :if={length(viable_quotes) > length(shown_viable)} class="market-list__more">
-                <p class="trade__label">
-                  Showing 1–{grouped_int(length(shown_viable))} of {grouped_int(length(viable_quotes))} {pluralize(length(viable_quotes), "route", "routes")}.
+                <aside
+                  :if={b = best_chain(@quote, @counterpart, @amount, @slippage_bps)}
+                  class="trade__cross-chain"
+                >
+                  <strong>{b.chain} is {grouped_int(b.bps)} bps cheaper for ${grouped_decimal_str(
+                    @amount
+                  )} {b.ticker}</strong>
+                  <.link patch={b.url}>Switch to {b.chain} →</.link>
+                </aside>
+                <p
+                  :for={w <- List.wrap(@quote.result[:warnings])}
+                  class="trade__spread-warning"
+                  role="status"
+                >
+                  Quote warning · {w}
                 </p>
-                <P.button type="button" variant="secondary" phx-click="show_more_trade" phx-value-section="viable">
-                  Show more routes
-                </P.button>
-              </div>
-              <P.disclosure
-                :if={illiquid_quotes != []}
-                id="trade-illiquid-venues"
-                summary={"#{grouped_int(length(illiquid_quotes))} illiquid #{pluralize(length(illiquid_quotes), "pool", "pools")} hidden"}
-              >
-                <% illiquid_limit = section_limit(@section_limits, "illiquid") %>
-                <% shown_illiquid = Enum.take(illiquid_quotes, illiquid_limit) %>
+                <p :if={@slippage_bps > 200} class="trade__spread-warning">
+                  High slippage tolerance · Check the minimum receive.
+                </p>
+                <div :if={s = savings(@quote.result.quotes)} class="trade__comparison">
+                  <strong :if={s.bps > 0}>+{grouped_int(s.bps)} bps better than {s.label}</strong>
+                  <span :if={s.bps == 0}>{if s.tied?,
+                    do: "Same output as",
+                    else: "Less than 1 bp better than"} {s.label}</span>
+                  <span :if={s.bps >= 100} class="trade__spread-warning">Wide venue spread · Review the minimum receive.</span>
+                </div>
+                <% {viable_quotes, illiquid_quotes} = split_illiquid_quotes(@quote.result) %>
+                <% viable_limit = section_limit(@section_limits, "viable") %>
+                <% shown_viable = Enum.take(viable_quotes, viable_limit) %>
                 <div class="trade__venues">
                   <.trade_venue_row
-                    :for={v <- shown_illiquid}
+                    :for={v <- shown_viable}
                     venue={v}
                     best_amount_out={@quote.result.best.amount_out}
                     buy_symbol={@quote.result.buy.symbol}
                   />
                 </div>
-                <div :if={length(illiquid_quotes) > length(shown_illiquid)} class="market-list__more">
+                <div :if={length(viable_quotes) > length(shown_viable)} class="market-list__more">
                   <p class="trade__label">
-                    Showing 1–{grouped_int(length(shown_illiquid))} of {grouped_int(length(illiquid_quotes))} illiquid {pluralize(length(illiquid_quotes), "pool", "pools")}.
+                    Showing 1–{grouped_int(length(shown_viable))} of {grouped_int(
+                      length(viable_quotes)
+                    )} {pluralize(length(viable_quotes), "route", "routes")}.
                   </p>
-                  <P.button type="button" variant="secondary" phx-click="show_more_trade" phx-value-section="illiquid">
-                    Show more pools
+                  <P.button
+                    type="button"
+                    variant="secondary"
+                    phx-click="show_more_trade"
+                    phx-value-section="viable"
+                  >
+                    Show more routes
                   </P.button>
                 </div>
-              </P.disclosure>
-              <% ts = valid_datetime(@quote.result.block.timestamp) %>
-              <p class="trade__block">
-                Quoted at block {grouped_int(@quote.result.block.number)} (Chain ID {trade_chain_id(
-                  @chain
-                )})<span :if={ts}>,
-                <time datetime={DateTime.to_iso8601(ts)}>{Calendar.strftime(
-                  ts,
-                  "%-d %b %Y, %H:%M:%S UTC"
-                )}</time></span>
-                ·
-                Route: {@quote.result.best.label} ·
-                Sell <code>{@quote.result.sell[:address] || @quote.result.sell.symbol}</code>
-                →
-                Buy <code>{@quote.result.buy[:address] || @quote.result.buy.symbol}</code>.
-                Pre-execution quote only — displayed price does not guarantee pool depth or fill.
-              </p>
-              <div class="trade__evidence-actions">
-                <P.copy_button
-                  id="trade-copy-evidence"
-                  text={quote_evidence_json(@chain, @quote.result, ts)}
-                  variant="secondary"
+                <P.disclosure
+                  :if={illiquid_quotes != []}
+                  id="trade-illiquid-venues"
+                  summary={"#{grouped_int(length(illiquid_quotes))} illiquid #{pluralize(length(illiquid_quotes), "pool", "pools")} hidden"}
                 >
-                  Copy quote evidence JSON
-                </P.copy_button>
+                  <% illiquid_limit = section_limit(@section_limits, "illiquid") %>
+                  <% shown_illiquid = Enum.take(illiquid_quotes, illiquid_limit) %>
+                  <div class="trade__venues">
+                    <.trade_venue_row
+                      :for={v <- shown_illiquid}
+                      venue={v}
+                      best_amount_out={@quote.result.best.amount_out}
+                      buy_symbol={@quote.result.buy.symbol}
+                    />
+                  </div>
+                  <div
+                    :if={length(illiquid_quotes) > length(shown_illiquid)}
+                    class="market-list__more"
+                  >
+                    <p class="trade__label">
+                      Showing 1–{grouped_int(length(shown_illiquid))} of {grouped_int(
+                        length(illiquid_quotes)
+                      )} illiquid {pluralize(length(illiquid_quotes), "pool", "pools")}.
+                    </p>
+                    <P.button
+                      type="button"
+                      variant="secondary"
+                      phx-click="show_more_trade"
+                      phx-value-section="illiquid"
+                    >
+                      Show more pools
+                    </P.button>
+                  </div>
+                </P.disclosure>
+                <% ts = valid_datetime(@quote.result.block.timestamp) %>
+                <p class="trade__block">
+                  Quoted at block {grouped_int(@quote.result.block.number)} (Chain ID {trade_chain_id(
+                    @chain
+                  )})<span :if={ts}>,
+                  <time datetime={DateTime.to_iso8601(ts)}>{Calendar.strftime(
+                    ts,
+                    "%-d %b %Y, %H:%M:%S UTC"
+                  )}</time></span>
+                  ·
+                  Route: {@quote.result.best.label} ·
+                  Sell <code>{@quote.result.sell[:address] || @quote.result.sell.symbol}</code>
+                  →
+                  Buy <code>{@quote.result.buy[:address] || @quote.result.buy.symbol}</code>.
+                  Pre-execution quote only — displayed price does not guarantee pool depth or fill.
+                </p>
+                <div class="trade__evidence-actions">
+                  <P.copy_button
+                    id="trade-copy-evidence"
+                    text={quote_evidence_json(@chain, @quote.result, ts)}
+                    variant="secondary"
+                  >
+                    Copy quote evidence JSON
+                  </P.copy_button>
+                </div>
               </div>
-            </div>
-          </section>
-        </div>
+            </section>
+          </div>
         </section>
       </div>
       <div
@@ -1217,9 +1247,18 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           </ul>
           <div :if={length(@automations) > length(shown_autos)} class="market-list__more">
             <p class="trade__label">
-              Showing 1–{grouped_int(length(shown_autos))} of {grouped_int(length(@automations))} {pluralize(length(@automations), "automation", "automations")}.
+              Showing 1–{grouped_int(length(shown_autos))} of {grouped_int(length(@automations))} {pluralize(
+                length(@automations),
+                "automation",
+                "automations"
+              )}.
             </p>
-            <P.button type="button" variant="secondary" phx-click="show_more_trade" phx-value-section="automations">
+            <P.button
+              type="button"
+              variant="secondary"
+              phx-click="show_more_trade"
+              phx-value-section="automations"
+            >
               Show more
             </P.button>
           </div>
@@ -1276,11 +1315,21 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
     ]}>
       <div>
         <strong title={@venue.label}>{@venue.label}</strong>
-        <span :if={@venue.kind == :robinhood_two_hop} class="trade__muted" title={"#{@venue.params.formatted_usdg_out} USDG"}>
+        <span
+          :if={@venue.kind == :robinhood_two_hop}
+          class="trade__muted"
+          title={"#{@venue.params.formatted_usdg_out} USDG"}
+        >
           via {TokenDisplay.quote_amount(@venue.params.formatted_usdg_out)} USDG
         </span>
-        <span :if={@venue.kind == :base_cross_two_hop} class="trade__muted" title={"#{@venue.params.formatted_mid_out} #{@venue.params.mid_symbol}"}>
-          {Enum.join(@venue.params.path_symbols, " → ")} (via {TokenDisplay.quote_amount(@venue.params.formatted_mid_out)} {@venue.params.mid_symbol})
+        <span
+          :if={@venue.kind == :base_cross_two_hop}
+          class="trade__muted"
+          title={"#{@venue.params.formatted_mid_out} #{@venue.params.mid_symbol}"}
+        >
+          {Enum.join(@venue.params.path_symbols, " → ")} (via {TokenDisplay.quote_amount(
+            @venue.params.formatted_mid_out
+          )} {@venue.params.mid_symbol})
         </span>
         <span
           :if={@venue.kind in [:uniswap_v3_two_hop, :aerodrome_v2_two_hop]}
@@ -1326,10 +1375,16 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         phx-value-leg={@leg}
       >
         <.asset_mark asset={@asset} />
-        <span class="trade__asset-copy"><strong title={@asset.symbol}>{@asset.symbol}</strong><small title={@asset.name}>{@asset.name}</small></span>
+        <span class="trade__asset-copy"><strong title={@asset.symbol}>{@asset.symbol}</strong><small title={
+          @asset.name
+        }>{@asset.name}</small></span>
         <Regent.Icons.icon name="chevron-down" class="trade__chevron" />
       </button>
-      <small :if={is_integer(@balance)} class="trade__balance" title={"#{Rpc.format_units(@balance, @asset.decimals)} #{@asset.symbol}"}>
+      <small
+        :if={is_integer(@balance)}
+        class="trade__balance"
+        title={"#{Rpc.format_units(@balance, @asset.decimals)} #{@asset.symbol}"}
+      >
         Balance {compact_amount(Rpc.format_units(@balance, @asset.decimals), 6)} {@asset.symbol}
       </small>
     </form>
@@ -1409,7 +1464,9 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
             phx-value-symbol={a.symbol}
           >
             <.asset_mark asset={a} />
-            <span class="trade__asset-copy"><strong title={a.symbol}>{a.symbol}</strong><small title={a.name}>{a.name}</small></span>
+            <span class="trade__asset-copy"><strong title={a.symbol}>{a.symbol}</strong><small title={
+              a.name
+            }>{a.name}</small></span>
             <span class="trade__category">{a.category}</span>
           </button>
         </li>
@@ -1546,7 +1603,9 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           <% spreads_limit = section_limit(@section_limits, "spreads") %>
           <% shown_rows = Enum.take(@rows, spreads_limit) %>
           <li :for={row <- shown_rows}>
-            <strong class="trade__ticker" title={row.ticker}><StockSelect.stock_logo stock={%{symbol: row.ticker}} />{row.ticker}</strong>
+            <strong class="trade__ticker" title={row.ticker}><StockSelect.stock_logo stock={
+              %{symbol: row.ticker}
+            } />{row.ticker}</strong>
             <span title={row.base_price_usd}><small>Base</small>{board_price(row.base_price_usd)} USDC</span>
             <span title={row.robinhood_price_usd}><small>Robinhood</small>{board_price(
               row.robinhood_price_usd
@@ -1561,9 +1620,18 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         </ol>
         <div :if={length(@rows) > length(shown_rows)} class="market-list__more">
           <p class="trade__label">
-            Showing 1–{grouped_int(length(shown_rows))} of {grouped_int(length(@rows))} {pluralize(length(@rows), "spread", "spreads")}.
+            Showing 1–{grouped_int(length(shown_rows))} of {grouped_int(length(@rows))} {pluralize(
+              length(@rows),
+              "spread",
+              "spreads"
+            )}.
           </p>
-          <P.button type="button" variant="secondary" phx-click="show_more_trade" phx-value-section="spreads">
+          <P.button
+            type="button"
+            variant="secondary"
+            phx-click="show_more_trade"
+            phx-value-section="spreads"
+          >
             Show more spreads
           </P.button>
         </div>
@@ -1574,9 +1642,18 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         </p>
         <div :if={length(@board.errors) > length(shown_errors)} class="market-list__more">
           <p class="trade__label">
-            Showing 1–{grouped_int(length(shown_errors))} of {grouped_int(length(@board.errors))} {pluralize(length(@board.errors), "error", "errors")}.
+            Showing 1–{grouped_int(length(shown_errors))} of {grouped_int(length(@board.errors))} {pluralize(
+              length(@board.errors),
+              "error",
+              "errors"
+            )}.
           </p>
-          <P.button type="button" variant="secondary" phx-click="show_more_trade" phx-value-section="errors">
+          <P.button
+            type="button"
+            variant="secondary"
+            phx-click="show_more_trade"
+            phx-value-section="errors"
+          >
             Show more errors
           </P.button>
         </div>
@@ -1617,7 +1694,13 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
             />
             <div :if={@si["goal"] == "best_stock_execution"} class="rg-field">
               <label for="strategy-symbol">Stock</label>
-              <input id="strategy-symbol" name="symbol" value={@si["symbol"] || "NVDA"} maxlength="32" required />
+              <input
+                id="strategy-symbol"
+                name="symbol"
+                value={@si["symbol"] || "NVDA"}
+                maxlength="32"
+                required
+              />
             </div>
             <details :if={@si["goal"] == "best_stock_execution"}>
               <summary>Quote observations</summary>
@@ -1669,7 +1752,14 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
               />
               <%= for {id, name, label, mode, ph} <- @yields do %>
                 <label for={id}>{label}</label>
-                <input id={id} name={name} value={@si[name]} inputmode={mode} placeholder={ph} maxlength="64" />
+                <input
+                  id={id}
+                  name={name}
+                  value={@si[name]}
+                  inputmode={mode}
+                  placeholder={ph}
+                  maxlength="64"
+                />
               <% end %>
             </div>
             <div :if={@si["goal"] != "optimize_yield"} class="rg-field">
@@ -1687,7 +1777,9 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         </details>
         <p :for={{:error, err} <- [@plan]} role="alert">{err.message}</p>
         <div :for={{:ok, plan} <- [@plan]} aria-live="polite">
-          <p title={plan.amount}>Conditional plan · {compact_amount(plan.amount)} · Owner signs each transaction.</p>
+          <p title={plan.amount}>
+            Conditional plan · {compact_amount(plan.amount)} · Owner signs each transaction.
+          </p>
           <p :if={plan.comparison[:selected]}>Selected destination · {plan.comparison.selected}</p>
           <p :if={plan.comparison[:rule]}>{plan.comparison.rule}</p>
           <% candidates = plan.comparison[:candidates] || [] %>
@@ -1704,9 +1796,18 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           </ul>
           <div :if={length(candidates) > length(shown_candidates)} class="market-list__more">
             <p class="trade__label">
-              Showing 1–{grouped_int(length(shown_candidates))} of {grouped_int(length(candidates))} {pluralize(length(candidates), "candidate", "candidates")}.
+              Showing 1–{grouped_int(length(shown_candidates))} of {grouped_int(length(candidates))} {pluralize(
+                length(candidates),
+                "candidate",
+                "candidates"
+              )}.
             </p>
-            <P.button type="button" variant="secondary" phx-click="show_more_trade" phx-value-section="candidates">
+            <P.button
+              type="button"
+              variant="secondary"
+              phx-click="show_more_trade"
+              phx-value-section="candidates"
+            >
               Show more candidates
             </P.button>
           </div>
@@ -1721,9 +1822,18 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           </ol>
           <div :if={length(plan.steps) > length(shown_steps)} class="market-list__more">
             <p class="trade__label">
-              Showing 1–{grouped_int(length(shown_steps))} of {grouped_int(length(plan.steps))} {pluralize(length(plan.steps), "step", "steps")}.
+              Showing 1–{grouped_int(length(shown_steps))} of {grouped_int(length(plan.steps))} {pluralize(
+                length(plan.steps),
+                "step",
+                "steps"
+              )}.
             </p>
-            <P.button type="button" variant="secondary" phx-click="show_more_trade" phx-value-section="steps">
+            <P.button
+              type="button"
+              variant="secondary"
+              phx-click="show_more_trade"
+              phx-value-section="steps"
+            >
               Show more steps
             </P.button>
           </div>

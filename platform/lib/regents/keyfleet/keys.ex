@@ -403,26 +403,30 @@ defmodule Regents.Keyfleet.Keys do
           existing
 
         {:ok, nil} ->
-          %{rows: [[max_id]]} =
-            Regents.Repo.query!(
-              "SELECT COALESCE(MAX(token_id), 1)::bigint FROM keyfleet_app.influencer_subscriber_keys WHERE fleet_id = $1",
-              [fleet_id]
-            )
-
-          next_id = Kernel.max(max_id + 1, 2)
-
-          case InfluencerSubscriberKey.assign_influencer_subscriber_key(
-                 %{fleet_id: fleet_id, wallet: wallet, token_id: next_id},
-                 actor: %SystemActor{}
-               ) do
-            {:ok, %InfluencerSubscriberKey{token_id: assigned}} -> assigned
-            {:error, reason} -> Regents.Repo.rollback(reason)
-          end
+          assign_next_influencer_subscriber_key(fleet_id, wallet)
 
         {:error, reason} ->
           Regents.Repo.rollback(reason)
       end
     end)
+  end
+
+  defp assign_next_influencer_subscriber_key(fleet_id, wallet) do
+    %{rows: [[max_id]]} =
+      Regents.Repo.query!(
+        "SELECT COALESCE(MAX(token_id), 1)::bigint FROM keyfleet_app.influencer_subscriber_keys WHERE fleet_id = $1",
+        [fleet_id]
+      )
+
+    next_id = Kernel.max(max_id + 1, 2)
+
+    case InfluencerSubscriberKey.assign_influencer_subscriber_key(
+           %{fleet_id: fleet_id, wallet: wallet, token_id: next_id},
+           actor: %SystemActor{}
+         ) do
+      {:ok, %InfluencerSubscriberKey{token_id: assigned}} -> assigned
+      {:error, reason} -> Regents.Repo.rollback(reason)
+    end
   end
 
   # Its own Key, then the Key its person put it on, then a shard, then its

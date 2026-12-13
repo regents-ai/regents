@@ -124,53 +124,56 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
     tab = if params["tab"] in @tabs, do: params["tab"], else: "endpoint"
 
     if break_ui_mode != :demo do
-      fx = BreakUiFixtures.validate_assigns(break_ui_mode)
-
-      url =
-        if is_binary(params["url"]) and String.trim(params["url"]) != "",
-          do: String.trim(params["url"]),
-          else: fx.url
-
-      method =
-        if params["method"] in ~w(GET POST HEAD), do: params["method"], else: fx.method
-
-      {:noreply,
-       socket
-       |> assign(fx)
-       |> assign(
-         tab: tab,
-         url: url,
-         method: method,
-         hosts_page: 1,
-         findings_page: 1,
-         owner_exposure_page: 1,
-         matches_page: 1,
-         probe_checks_page: 1,
-         crypto_checks_page: 1,
-         break_ui_mode: break_ui_mode,
-         break_ui_dir: break_ui_dir
-       )}
+      {:noreply, apply_break_ui_validate(socket, params, tab, break_ui_mode, break_ui_dir)}
     else
-      socket =
-        if socket.assigns[:break_ui_mode] != :demo,
-          do: assign(socket, BreakUiFixtures.validate_assigns(:empty)),
-          else: socket
-
-      url = if is_binary(params["url"]), do: String.trim(params["url"]), else: socket.assigns.url
-
-      method =
-        if params["method"] in ~w(GET POST HEAD), do: params["method"], else: socket.assigns.method
-
-      {:noreply,
-       assign(socket,
-         tab: tab,
-         url: url,
-         method: method,
-         break_ui_mode: :demo,
-         break_ui_dir: break_ui_dir
-       )}
+      {:noreply, apply_live_validate(socket, params, tab, break_ui_dir)}
     end
   end
+
+  defp apply_break_ui_validate(socket, params, tab, break_ui_mode, break_ui_dir) do
+    fx = BreakUiFixtures.validate_assigns(break_ui_mode)
+
+    socket
+    |> assign(fx)
+    |> assign(
+      tab: tab,
+      url: param_url(params["url"], fx.url, reject_blank?: true),
+      method: param_method(params["method"], fx.method),
+      hosts_page: 1,
+      findings_page: 1,
+      owner_exposure_page: 1,
+      matches_page: 1,
+      probe_checks_page: 1,
+      crypto_checks_page: 1,
+      break_ui_mode: break_ui_mode,
+      break_ui_dir: break_ui_dir
+    )
+  end
+
+  defp apply_live_validate(socket, params, tab, break_ui_dir) do
+    socket =
+      if socket.assigns[:break_ui_mode] != :demo,
+        do: assign(socket, BreakUiFixtures.validate_assigns(:empty)),
+        else: socket
+
+    assign(socket,
+      tab: tab,
+      url: param_url(params["url"], socket.assigns.url, reject_blank?: false),
+      method: param_method(params["method"], socket.assigns.method),
+      break_ui_mode: :demo,
+      break_ui_dir: break_ui_dir
+    )
+  end
+
+  defp param_url(raw, fallback, opts) when is_binary(raw) do
+    trimmed = String.trim(raw)
+    if Keyword.get(opts, :reject_blank?) and trimmed == "", do: fallback, else: trimmed
+  end
+
+  defp param_url(_raw, fallback, _opts), do: fallback
+
+  defp param_method(method, _fallback) when method in ~w(GET POST HEAD), do: method
+  defp param_method(_method, fallback), do: fallback
 
   @impl true
   def handle_event("select_tab", %{"tab" => tab}, socket) when tab in @tabs do
@@ -410,7 +413,11 @@ defmodule RegentsWeb.Patchbay.ValidateLive do
         case AuthorityInventory.analyze(payload) do
           {:ok, result} ->
             {:noreply,
-             assign(updated, authority_error: nil, authority_result: result, owner_exposure_page: 1)}
+             assign(updated,
+               authority_error: nil,
+               authority_result: result,
+               owner_exposure_page: 1
+             )}
 
           {:error, reason} ->
             {:noreply, assign(updated, authority_error: reason, authority_result: nil)}

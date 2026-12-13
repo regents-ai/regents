@@ -7,8 +7,8 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
 
   import RegentsWeb.Components.ValueCards
   alias Regents.Autolaunch.Lab
-  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, HomeProducts}
   alias RegentsWeb.Autolaunch.{BreakUiFixtures, LiveListings, Paths, PublicDocuments}
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, HomeProducts}
   alias RegentsWeb.Components.Tour
 
   @page_size 24
@@ -294,7 +294,9 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
       </ol>
       <div :if={@total_coming > @shown_coming} class="market-list__more">
         <p class="home-next__sub">
-          Showing 1–{AutolaunchHelpers.grouped_int(@shown_coming)} of {AutolaunchHelpers.grouped_int(@total_coming)} upcoming {AutolaunchHelpers.pluralize(@total_coming, "launch", "launches")}.
+          Showing 1–{AutolaunchHelpers.grouped_int(@shown_coming)} of {AutolaunchHelpers.grouped_int(
+            @total_coming
+          )} upcoming {AutolaunchHelpers.pluralize(@total_coming, "launch", "launches")}.
         </p>
         <Regent.Primitives.button type="button" variant="secondary" phx-click="show_more_coming">
           Show more
@@ -343,7 +345,9 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
       </ol>
       <div :if={@total_backed > @shown_backed} class="market-list__more">
         <p class="home-next__sub">
-          Showing 1–{AutolaunchHelpers.grouped_int(@shown_backed)} of {AutolaunchHelpers.grouped_int(@total_backed)} {AutolaunchHelpers.pluralize(@total_backed, "launch", "launches")}.
+          Showing 1–{AutolaunchHelpers.grouped_int(@shown_backed)} of {AutolaunchHelpers.grouped_int(
+            @total_backed
+          )} {AutolaunchHelpers.pluralize(@total_backed, "launch", "launches")}.
         </p>
         <Regent.Primitives.button type="button" variant="secondary" phx-click="show_more_backed">
           Show more

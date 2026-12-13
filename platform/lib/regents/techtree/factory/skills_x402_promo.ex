@@ -523,21 +523,23 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     }
   end
 
+  @model_id_aliases %{
+    "qwen4" => "qwen4-35b-a3b",
+    "gemini-4-neon-high" => "gemini-4-neon",
+    "opus-5.5" => "claude-opus-5-5",
+    "opus-5-5" => "claude-opus-5-5",
+    "fable-5.2" => "claude-fable-5-2",
+    "fable-5-2" => "claude-fable-5-2",
+    "claude-fable-5.2" => "claude-fable-5-2",
+    "astra-6.2" => "gpt-6.2-astra",
+    "astra-6-2" => "gpt-6.2-astra",
+    "sol-6.2" => "gpt-6.2-sol",
+    "sol-6-2" => "gpt-6.2-sol"
+  }
+
   defp normalize_model_id(raw) do
-    case raw |> String.trim() |> String.downcase() do
-      "qwen4" -> "qwen4-35b-a3b"
-      "gemini-4-neon-high" -> "gemini-4-neon"
-      "opus-5.5" -> "claude-opus-5-5"
-      "opus-5-5" -> "claude-opus-5-5"
-      "fable-5.2" -> "claude-fable-5-2"
-      "fable-5-2" -> "claude-fable-5-2"
-      "claude-fable-5.2" -> "claude-fable-5-2"
-      "astra-6.2" -> "gpt-6.2-astra"
-      "astra-6-2" -> "gpt-6.2-astra"
-      "sol-6.2" -> "gpt-6.2-sol"
-      "sol-6-2" -> "gpt-6.2-sol"
-      other -> other
-    end
+    normalized = raw |> String.trim() |> String.downcase()
+    Map.get(@model_id_aliases, normalized, normalized)
   end
 
   defp validate_url_list(urls) do

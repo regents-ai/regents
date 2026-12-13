@@ -103,7 +103,7 @@ defmodule Regents.Keyfleet.Fleets.OnboardingPass do
     repo(Regents.Repo)
 
     references do
-      reference :fleet, on_delete: :delete
+      reference(:fleet, on_delete: :delete)
     end
 
     check_constraints do
@@ -131,7 +131,10 @@ defmodule Regents.Keyfleet.Fleets.OnboardingPass do
     publish :store, ["fleets", :owner_human_account_id], event: "personal_fleets_changed"
     publish :revoke, ["fleets", :owner_human_account_id], event: "personal_fleets_changed"
     publish :lock_abuse, ["fleets", :owner_human_account_id], event: "personal_fleets_changed"
-    publish :update_capacity, ["fleets", :owner_human_account_id], event: "personal_fleets_changed"
+
+    publish :update_capacity, ["fleets", :owner_human_account_id],
+      event: "personal_fleets_changed"
+
     publish :record_use, ["fleets", :owner_human_account_id], event: "personal_fleets_changed"
   end
 
@@ -246,6 +249,7 @@ defmodule Regents.Keyfleet.Fleets.OnboardingPass do
 
     update :revoke do
       require_atomic? false
+
       change fn changeset, _context ->
         Ash.Changeset.force_change_attribute(changeset, :revoked_at, DateTime.utc_now())
       end
@@ -277,7 +281,8 @@ defmodule Regents.Keyfleet.Fleets.OnboardingPass do
             {:error, field: :max_uses, message: "only active passes can change capacity"}
 
           (pass.uses_count || 0) > 0 ->
-            {:error, field: :max_uses, message: "cannot change capacity after agents have used this pass"}
+            {:error,
+             field: :max_uses, message: "cannot change capacity after agents have used this pass"}
 
           true ->
             :ok

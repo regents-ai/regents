@@ -1136,7 +1136,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
 
   defp audience(%{audience: :group, group: group}), do: kind_label(group)
 
-  defp audience_full(%{audience: :sites, sites: sites}) when is_list(sites) and length(sites) > 3,
+  defp audience_full(%{audience: :sites, sites: [_, _, _, _ | _] = sites}),
     do: Enum.join(sites, ", ")
 
   defp audience_full(_campaign), do: nil

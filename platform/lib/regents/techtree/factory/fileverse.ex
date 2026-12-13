@@ -209,17 +209,15 @@ defmodule Regents.Techtree.Factory.Fileverse do
   end
 
   defp extract_initial_info(meta, inspection) do
-    runbook = meta["runbook"] || %{}
+    runbook = normalize_runbook_map(meta["runbook"])
 
     %{
       order_id: non_nil(meta["id"], "pending"),
       title: meta["title"],
       preferred_model: non_nil(meta["preferred_model"], "unspecified"),
-      target_effort: Map.get(runbook, :target_effort) || Map.get(runbook, "target_effort"),
-      env_mode:
-        Map.get(runbook, :env_mode) || Map.get(runbook, "env_mode") ||
-          Map.get(inspection, :env_mode, "supplied_cases"),
-      repo_url: Map.get(runbook, :repo_url) || Map.get(runbook, "repo_url"),
+      target_effort: runbook["target_effort"],
+      env_mode: runbook["env_mode"] || Map.get(inspection, :env_mode, "supplied_cases"),
+      repo_url: runbook["repo_url"],
       trace_count: Map.get(inspection, :trace_count, 0),
       payment_ref: non_nil(meta["payment_reference"], "pending"),
       urls: meta["collateral_urls"],
@@ -231,6 +229,20 @@ defmodule Regents.Techtree.Factory.Fileverse do
       paths: Map.get(inspection, :paths, [])
     }
   end
+
+  defp normalize_runbook_map(runbook) when is_map(runbook) do
+    Enum.reduce(runbook, %{}, fn {k, v}, acc ->
+      key = to_string(k)
+
+      if is_atom(k) and not is_nil(v) do
+        Map.put(acc, key, v)
+      else
+        Map.put_new(acc, key, v)
+      end
+    end)
+  end
+
+  defp normalize_runbook_map(_other), do: %{}
 
   @doc "Renders the Markdown document uploaded to Fileverse for a final delivered uplift output."
   @spec render_final_markdown(map(), map()) :: String.t()
@@ -328,8 +340,16 @@ defmodule Regents.Techtree.Factory.Fileverse do
     if is_binary(init_json) or is_binary(final_json) do
       [
         "## Coupled Environment Snapshots (`env/initial/` → `env/final/`)",
-        format_code_section("Initial Env Manifest (`env/initial/env_manifest.json`)", "json", init_json),
-        format_code_section("Final Env Manifest (`env/final/env_manifest.json`)", "json", final_json)
+        format_code_section(
+          "Initial Env Manifest (`env/initial/env_manifest.json`)",
+          "json",
+          init_json
+        ),
+        format_code_section(
+          "Final Env Manifest (`env/final/env_manifest.json`)",
+          "json",
+          final_json
+        )
       ]
       |> Enum.reject(&(&1 == ""))
       |> Enum.join("\n\n")

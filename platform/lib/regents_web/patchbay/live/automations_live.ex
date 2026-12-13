@@ -168,7 +168,8 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
         }
       end
 
-    recipes_paging = Format.paginate_list(assigns.recipes, assigns[:recipes_page] || 1, @page_size)
+    recipes_paging =
+      Format.paginate_list(assigns.recipes, assigns[:recipes_page] || 1, @page_size)
 
     assigns =
       assign(assigns,

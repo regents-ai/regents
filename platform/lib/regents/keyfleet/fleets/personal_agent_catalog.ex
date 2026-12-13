@@ -82,7 +82,12 @@ defmodule Regents.Keyfleet.Fleets.PersonalAgentCatalog do
     "qwenpaw" => %{label: "QwenPaw", surface: :cli, role: "research", native: :other},
     "hermes_agent" => %{label: "Hermes Agent", surface: :cli, role: "research", native: :hermes},
     # Desktop apps
-    "claude_cowork" => %{label: "Claude Cowork", surface: :desktop, role: "coding", native: :other},
+    "claude_cowork" => %{
+      label: "Claude Cowork",
+      surface: :desktop,
+      role: "coding",
+      native: :other
+    },
     "claude_dispatch" => %{
       label: "Claude Dispatch",
       surface: :desktop,
@@ -257,7 +262,8 @@ defmodule Regents.Keyfleet.Fleets.PersonalAgentCatalog do
     %{label: resolved.runtime_label, surface: resolved.surface, role: resolved.role_group}
   end
 
-  def defaults_for_harness(_other), do: %{label: "Personal Agent", surface: :other, role: "general"}
+  def defaults_for_harness(_other),
+    do: %{label: "Personal Agent", surface: :other, role: "general"}
 
   @doc """
   Resolves any runtime string or `RegentAgents.Harness` atom into a pairing-safe

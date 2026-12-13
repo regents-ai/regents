@@ -171,7 +171,9 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
               />
             </div>
             <p :if={total_stocks > length(visible_stocks)} class="stock-gallery__empty">
-              Showing {AutolaunchHelpers.grouped_int(length(visible_stocks))} of {AutolaunchHelpers.grouped_int(total_stocks)} stocks.
+              Showing {AutolaunchHelpers.grouped_int(length(visible_stocks))} of {AutolaunchHelpers.grouped_int(
+                total_stocks
+              )} stocks.
             </p>
           </fieldset>
           <p
@@ -277,7 +279,15 @@ defmodule RegentsWeb.Autolaunch.Components.StockSelect do
 
     ~H"""
     <span class="stock-logo" aria-hidden="true">
-      <img :if={@logo} src={@logo} alt="" width="20" height="20" loading="lazy" data-img-fallback="monogram" />
+      <img
+        :if={@logo}
+        src={@logo}
+        alt=""
+        width="20"
+        height="20"
+        loading="lazy"
+        data-img-fallback="monogram"
+      />
       <span hidden={not is_nil(@logo)} data-img-fallback-target>{String.slice(@ticker, 0, 2)}</span>
     </span>
     """

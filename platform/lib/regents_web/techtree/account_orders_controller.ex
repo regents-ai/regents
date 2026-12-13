@@ -15,6 +15,7 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
   use RegentsWeb, :controller
 
   alias Regents.Techtree.Factory
+
   alias Regents.Techtree.Factory.{
     LiveTelemetry,
     Order,
@@ -23,6 +24,7 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
     SkillPreflight,
     SkillsX402Promo
   }
+
   alias RegentsWeb.AgentContract
   alias RegentsWeb.Techtree.{ExactResponse, OrderEventsStream, Outage}
 
@@ -92,18 +94,20 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
       OrderEventsStream.stream(
         conn,
         order,
-        fn order_id ->
-          case Outage.read(fn -> Factory.get_my_order!(order_id, actor: actor) end) do
-            {:ok, %Order{} = updated} -> {:ok, updated}
-            _ -> :error
-          end
-        end,
+        &fetch_order_for_stream(&1, actor),
         &serialize_order_status/1,
         once: once?
       )
     else
       :database_down -> unavailable(conn)
       _missing -> order_not_found(conn)
+    end
+  end
+
+  defp fetch_order_for_stream(order_id, actor) do
+    case Outage.read(fn -> Factory.get_my_order!(order_id, actor: actor) end) do
+      {:ok, %Order{} = updated} -> {:ok, updated}
+      _ -> :error
     end
   end
 
@@ -303,11 +307,12 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
   @spec filter_and_serialize_orders([Order.t()], map(), map() | nil) :: map()
   def filter_and_serialize_orders(orders, params, actor)
       when is_list(orders) and is_map(params) do
-    scope = normalize_scope(params["status"] || params[:status] || params["scope"] || params[:scope])
-    lane_filter = parse_lane_filter(params["lane"] || params[:lane])
-    mine_only? = params["mine_only"] in [true, "true", "1"] or params[:mine_only] == true
+    norm = normalize_filter_params(params)
+    scope = normalize_scope(norm["status"] || norm["scope"])
+    lane_filter = parse_lane_filter(norm["lane"])
+    mine_only? = norm["mine_only"] in [true, "true", "1"]
     caller_wallet = caller_agent_wallet(actor)
-    limit = parse_limit(params["limit"] || params[:limit])
+    limit = parse_limit(norm["limit"])
 
     counts = %{
       total: length(orders),
@@ -377,6 +382,29 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
     }
   end
 
+  defp normalize_filter_params(params) do
+    Enum.reduce(params, %{}, fn {k, v}, acc ->
+      key = to_string(k)
+
+      if is_binary(k) and not is_nil(v) do
+        Map.put(acc, key, v)
+      else
+        Map.put_new(acc, key, v)
+      end
+    end)
+  end
+
+  defp runbook_attr(%{runbook: %{} = runbook}, key), do: Map.get(runbook, key)
+  defp runbook_attr(_order, _key), do: nil
+
+  defp skills_evaluation_mode(%{lane: :skills, preferred_model: model}),
+    do: SkillsX402Promo.evaluation_mode_for(model)
+
+  defp skills_evaluation_mode(_order), do: nil
+
+  defp skills_preflight(%{lane: :skills} = order), do: SkillPreflight.from_order(order)
+  defp skills_preflight(_order), do: nil
+
   @doc "Canonical JSON serialization of a customer/agent order."
   @spec serialize_order(Order.t()) :: map()
   def serialize_order(order) do
@@ -406,15 +434,14 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
       amount_due_cents: order.amount_due_cents,
       payment_transaction_hash: order.payment_transaction_hash,
       preferred_model: order.preferred_model,
-      target_effort: order.runbook && order.runbook.target_effort,
-      env_mode: (order.runbook && order.runbook.env_mode) || "supplied_cases",
-      repo_url: order.runbook && order.runbook.repo_url,
-      evaluation_mode:
-        if(order.lane == :skills, do: SkillsX402Promo.evaluation_mode_for(order.preferred_model)),
+      target_effort: runbook_attr(order, :target_effort),
+      env_mode: runbook_attr(order, :env_mode) || "supplied_cases",
+      repo_url: runbook_attr(order, :repo_url),
+      evaluation_mode: skills_evaluation_mode(order),
       collateral_urls: order.collateral_urls || [],
       live_progress: safe_progress,
       progress_summary: LiveTelemetry.summary(order.state, safe_progress),
-      preflight: if(order.lane == :skills, do: SkillPreflight.from_order(order)),
+      preflight: skills_preflight(order),
       fileverse: serialize_fileverse(order),
       quote: serialize_quote(order),
       materials: serialize_materials(order),

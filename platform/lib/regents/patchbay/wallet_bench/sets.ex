@@ -128,7 +128,7 @@ defmodule Regents.Patchbay.WalletBench.Sets do
 
   defp runs_label([single]), do: "run #{single.run}"
 
-  defp runs_label(runs) when length(runs) > 6 do
+  defp runs_label([_, _, _, _, _, _, _ | _] = runs) do
     first = hd(runs).run
     last = List.last(runs).run
     count = runs |> length() |> Integer.to_string() |> RegentFormat.add_delimiters()

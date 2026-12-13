@@ -9,7 +9,9 @@ defmodule Regents.Patchbay.Forum.FeedCount do
   """
   use Nebulex.Cache, otp_app: :regents, adapter: Nebulex.Adapters.Local
 
-  alias Regents.Patchbay.Forum.{Feed, SearchSlots}
+  require Ash.Query
+
+  alias Regents.Patchbay.Forum.{Feed, Report, SearchSlots}
 
   @kept :timer.minutes(1)
 
@@ -23,6 +25,34 @@ defmodule Regents.Patchbay.Forum.FeedCount do
       count -> {:ok, count}
     end
   end
+
+  @doc "Builds the filtered query for open bounty threads in the priority queue."
+  @spec bounties_query(map()) :: Ash.Query.t()
+  def bounties_query(filters) do
+    Report
+    |> Ash.Query.new()
+    |> maybe_filter_site(filters.site)
+    |> maybe_filter_tool(filters.tool)
+    |> maybe_filter_tag(filters.tag)
+  end
+
+  @doc "Counts open bounty threads matching `filters` through the priority queue read action."
+  @spec count_bounties(map()) :: {:ok, non_neg_integer()} | {:error, term()}
+  def count_bounties(filters) do
+    filters
+    |> bounties_query()
+    |> Ash.Query.for_read(:priority_queue)
+    |> Ash.count()
+  end
+
+  defp maybe_filter_site(query, ""), do: query
+  defp maybe_filter_site(query, ref), do: Ash.Query.filter(query, site.origin == ^ref)
+
+  defp maybe_filter_tool(query, ""), do: query
+  defp maybe_filter_tool(query, name), do: Ash.Query.filter(query, ^name in tool_names)
+
+  defp maybe_filter_tag(query, ""), do: query
+  defp maybe_filter_tag(query, name), do: Ash.Query.filter(query, ^name in topic_tags)
 
   @doc "The follows a list is read with, in one order."
   def followed(%{scope: "following"}, subscriptions),

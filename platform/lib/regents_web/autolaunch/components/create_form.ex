@@ -941,7 +941,11 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
             decoding="async"
             data-img-fallback="monogram"
           />
-          <span hidden={AutolaunchHelpers.present?(@c.image)} data-img-fallback-target aria-hidden="true">
+          <span
+            hidden={AutolaunchHelpers.present?(@c.image)}
+            data-img-fallback-target
+            aria-hidden="true"
+          >
             {AutolaunchHelpers.monogram(@name)}
           </span>
         </span>
@@ -1399,7 +1403,10 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
   def field_maxlength("name"), do: 64
   def field_maxlength("symbol"), do: 10
   def field_maxlength("description"), do: 512
-  def field_maxlength(p) when p in ~w(website telegram discord other_link_1 other_link_2 other_link_3), do: 256
+
+  def field_maxlength(p)
+      when p in ~w(website telegram discord other_link_1 other_link_2 other_link_3), do: 256
+
   def field_maxlength("treasury"), do: 42
   def field_maxlength("eoa_acknowledgement"), do: 512
   def field_maxlength(_), do: nil
@@ -1412,8 +1419,11 @@ defmodule RegentsWeb.Autolaunch.Components.CreateForm do
     else
       [{div(m, 1440), "day"}, {div(rem(m, 1440), 60), "hour"}, {rem(m, 60), "minute"}]
       |> Enum.reject(&(elem(&1, 0) == 0))
-      |> Enum.map_join(" ", fn {n, u} -> "#{n} #{u}#{if n != 1, do: "s"}" end)
+      |> Enum.map_join(" ", &format_duration_unit/1)
       |> Kernel.<>(" after launch")
     end
   end
+
+  defp format_duration_unit({1, u}), do: "1 #{u}"
+  defp format_duration_unit({n, u}), do: "#{n} #{u}s"
 end

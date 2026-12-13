@@ -593,7 +593,7 @@ defmodule Regents.Techtree.Factory.Order do
         end
       end
 
-      change transition_state(:paid)
+      change transition_state(:paid), always_atomic?: true
     end
 
     update :record_pending_x402_tx_hash do
@@ -653,7 +653,7 @@ defmodule Regents.Techtree.Factory.Order do
         |> Ash.Changeset.force_change_attribute(:live_progress, updated_progress)
       end
 
-      change transition_state(:cancelled)
+      change transition_state(:cancelled), always_atomic?: true
     end
 
     update :adopt_pilot do
@@ -1976,65 +1976,31 @@ defmodule Regents.Techtree.Factory.Order do
     price_cents =
       Ash.Changeset.get_argument(changeset, :price_cents) || SkillsX402Promo.price_cents()
 
-    diag_cents =
-      case Ash.Changeset.get_argument(changeset, :diagnostic_fee_cents) do
-        fee when is_integer(fee) and fee >= 0 -> min(fee, price_cents)
-        _ -> min(SkillsX402Promo.diagnostic_fee_cents(), price_cents)
-      end
-
+    diag_cents = resolve_x402_diagnostic_fee(changeset, price_cents)
     cogs_cap = SkillsX402Promo.cogs_cap_cents()
     price_usdc = SkillsX402Promo.price_usdc(price_cents)
     quote_atomic = SkillsX402Promo.price_atomic_int(price_cents)
-
-    agent_wallet =
-      case Ash.Changeset.get_attribute(changeset, :agent_wallet) do
-        w when is_binary(w) and w != "" -> String.downcase(String.trim(w))
-        _ -> payer
-      end
-
+    agent_wallet = resolve_x402_agent_wallet(changeset, payer)
     bytes = Ash.Changeset.get_argument(changeset, :material_archive)
     sha = Ash.Changeset.get_argument(changeset, :material_sha256)
     size = Ash.Changeset.get_argument(changeset, :material_size)
-
-    title =
-      case Ash.Changeset.get_attribute(changeset, :title) do
-        value when is_binary(value) ->
-          trimmed = String.trim(value)
-          if trimmed == "", do: "Improve a Skill (Promo)", else: trimmed
-
-        _ ->
-          "Improve a Skill (Promo)"
-      end
+    title = trimmed_attribute_or_default(changeset, :title, "Improve a Skill (Promo)")
 
     success =
-      case Ash.Changeset.get_attribute(changeset, :success) do
-        value when is_binary(value) ->
-          trimmed = String.trim(value)
-
-          if trimmed == "",
-            do: "A verified improvement on held-out Skill examples.",
-            else: trimmed
-
-        _ ->
-          "A verified improvement on held-out Skill examples."
-      end
+      trimmed_attribute_or_default(
+        changeset,
+        :success,
+        "A verified improvement on held-out Skill examples."
+      )
 
     project_name =
       "x402-skills-" <> (:crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower))
 
-    request_digest =
-      case Ash.Changeset.get_argument(changeset, :request_digest) do
-        d when is_binary(d) and d != "" -> String.trim(d)
-        _ -> nil
-      end
+    request_digest = optional_trimmed_argument(changeset, :request_digest)
 
     changeset
     |> Ash.Changeset.force_change_attribute(:offer, @skills_x402)
-    |> then(fn cs ->
-      if is_binary(request_digest),
-        do: Ash.Changeset.force_change_attribute(cs, :request_digest, request_digest),
-        else: cs
-    end)
+    |> maybe_force_change_attribute(:request_digest, request_digest)
     |> Ash.Changeset.force_change_attribute(:lane, :skills)
     |> Ash.Changeset.force_change_attribute(:title, title)
     |> Ash.Changeset.force_change_attribute(:success, success)
@@ -2077,6 +2043,43 @@ defmodule Regents.Techtree.Factory.Order do
       SkillsX402Promo.terms(price_cents, diag_cents)
     )
   end
+
+  defp resolve_x402_diagnostic_fee(changeset, price_cents) do
+    case Ash.Changeset.get_argument(changeset, :diagnostic_fee_cents) do
+      fee when is_integer(fee) and fee >= 0 -> min(fee, price_cents)
+      _ -> min(SkillsX402Promo.diagnostic_fee_cents(), price_cents)
+    end
+  end
+
+  defp resolve_x402_agent_wallet(changeset, payer) do
+    case Ash.Changeset.get_attribute(changeset, :agent_wallet) do
+      w when is_binary(w) and w != "" -> String.downcase(String.trim(w))
+      _ -> payer
+    end
+  end
+
+  defp trimmed_attribute_or_default(changeset, attr, fallback) do
+    case Ash.Changeset.get_attribute(changeset, attr) do
+      value when is_binary(value) ->
+        trimmed = String.trim(value)
+        if trimmed == "", do: fallback, else: trimmed
+
+      _ ->
+        fallback
+    end
+  end
+
+  defp optional_trimmed_argument(changeset, arg) do
+    case Ash.Changeset.get_argument(changeset, arg) do
+      val when is_binary(val) and val != "" -> String.trim(val)
+      _ -> nil
+    end
+  end
+
+  defp maybe_force_change_attribute(changeset, attr, val) when is_binary(val),
+    do: Ash.Changeset.force_change_attribute(changeset, attr, val)
+
+  defp maybe_force_change_attribute(changeset, _attr, _val), do: changeset
 
   code_interface do
     define :save_legacy_payment,

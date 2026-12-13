@@ -629,92 +629,13 @@ defmodule RegentsWeb.StatusFeed do
   end
 
   defp parse_trust(%{} = t) do
-    tls_hosts =
-      t["tls_hosts"]
-      |> List.wrap()
-      |> Enum.take(16)
-      |> Enum.flat_map(fn
-        %{"host" => host} = h when is_binary(host) ->
-          clean = sanitize_text(host, 64)
-
-          if clean == "" or String.contains?(clean, ".fly.dev") or clean == "[internal-host]",
-            do: [],
-            else: [
-              %{
-                host: clean,
-                days_remaining: parse_opt_int(h["days_remaining"]),
-                ok: h["ok"] == true
-              }
-            ]
-
-        _ ->
-          []
-      end)
-
-    slow_routes =
-      t["slow_routes"]
-      |> List.wrap()
-      |> Enum.take(8)
-      |> Enum.flat_map(fn
-        %{"service" => svc, "route" => route} = r when is_binary(svc) and is_binary(route) ->
-          [
-            %{
-              service: sanitize_text(svc, 40),
-              route: sanitize_text(route, 80),
-              p95_ms: parse_opt_float(r["p95_ms"], 1)
-            }
-          ]
-
-        _ ->
-          []
-      end)
-
-    slo = if is_map(t["slo_burn"]), do: t["slo_burn"], else: %{}
-    dbl = if is_map(t["db_latency"]), do: t["db_latency"], else: %{}
-    ext = if is_map(t["external_probe"]), do: t["external_probe"], else: %{}
-
-    pg_stat_top =
-      dbl["pg_stat_top"]
-      |> List.wrap()
-      |> Enum.take(8)
-      |> Enum.flat_map(fn
-        %{"calls" => calls} = q when is_integer(calls) and calls >= 0 ->
-          [
-            %{
-              op: sanitize_text(q["op"] || "SQL", 16),
-              tables:
-                q["tables"]
-                |> List.wrap()
-                |> Enum.take(4)
-                |> Enum.map(&sanitize_text(&1, 64))
-                |> Enum.reject(&(&1 == "")),
-              calls: calls,
-              mean_ms: parse_opt_float(q["mean_ms"], 2),
-              max_ms: parse_opt_float(q["max_ms"], 1),
-              total_ms: parse_opt_float(q["total_ms"], 1)
-            }
-          ]
-
-        _ ->
-          []
-      end)
-
-    tarpit_by_service =
-      t["tarpit_by_service"]
-      |> List.wrap()
-      |> Enum.take(8)
-      |> Enum.flat_map(fn
-        %{"service" => svc, "count" => count} when is_binary(svc) and is_integer(count) ->
-          [%{service: sanitize_text(svc, 40), count: max(count, 0)}]
-
-        _ ->
-          []
-      end)
+    slo = ensure_map(t["slo_burn"])
+    dbl = ensure_map(t["db_latency"])
 
     %{
       tls_min_days: parse_opt_int(t["tls_min_days"]),
       tls_ok: t["tls_ok"] == true,
-      tls_hosts: tls_hosts,
+      tls_hosts: parse_tls_hosts(t["tls_hosts"]),
       boundary_ok: parse_non_neg_int(t["boundary_ok"], 0),
       boundary_total: parse_non_neg_int(t["boundary_total"], 0),
       port_watch_ok: t["port_watch_ok"] == true,
@@ -727,7 +648,7 @@ defmodule RegentsWeb.StatusFeed do
       serious_advisories_open: parse_non_neg_int(t["serious_advisories_open"], 0),
       repos_watched: parse_non_neg_int(t["repos_watched"], 0),
       tarpit_blocked_24h: parse_non_neg_int(t["tarpit_blocked_24h"], 0),
-      tarpit_by_service: tarpit_by_service,
+      tarpit_by_service: parse_tarpit_by_service(t["tarpit_by_service"]),
       slo_burn: %{
         status: parse_tone(slo["status"]),
         burn_5m: parse_opt_float(slo["burn_5m"], 2),
@@ -740,30 +661,115 @@ defmodule RegentsWeb.StatusFeed do
         regents_p95_ms: parse_opt_float(dbl["regents_p95_ms"], 1),
         regents_queue_p95_ms: parse_opt_float(dbl["regents_queue_p95_ms"], 1),
         siwa_p95_ms: parse_opt_float(dbl["siwa_p95_ms"], 1),
-        pg_stat_top: pg_stat_top
+        pg_stat_top: parse_pg_stat_top(dbl["pg_stat_top"])
       },
-      slow_routes: slow_routes,
-      external_probe: %{
-        active: ext["active"] == true,
-        source: ext["source"] && sanitize_text(ext["source"], 40),
-        colo: ext["colo"] && sanitize_text(ext["colo"], 16),
-        status: sanitize_text(ext["status"] || "unconfigured", 20),
-        latency_ms: parse_opt_int(ext["latency_ms"]),
-        avg_latency_ms: parse_opt_float(ext["avg_latency_ms"], 1),
-        p95_latency_ms: parse_opt_int(ext["p95_latency_ms"]),
-        checked_at: parse_timestamp(ext["checked_at"]),
-        samples_24h: parse_non_neg_int(ext["samples_24h"], 0),
-        colos:
-          ext["colos"]
-          |> List.wrap()
-          |> Enum.take(8)
-          |> Enum.map(&sanitize_text(&1, 12))
-          |> Enum.reject(&(&1 == ""))
-      }
+      slow_routes: parse_slow_routes(t["slow_routes"]),
+      external_probe: parse_external_probe(ensure_map(t["external_probe"]))
     }
   end
 
   defp parse_trust(_), do: nil
+
+  defp ensure_map(val) when is_map(val), do: val
+  defp ensure_map(_val), do: %{}
+
+  defp parse_tls_hosts(raw) do
+    raw
+    |> List.wrap()
+    |> Enum.take(16)
+    |> Enum.flat_map(&parse_tls_host_entry/1)
+  end
+
+  defp parse_tls_host_entry(%{"host" => host} = h) when is_binary(host) do
+    clean = sanitize_text(host, 64)
+
+    if clean == "" or String.contains?(clean, ".fly.dev") or clean == "[internal-host]" do
+      []
+    else
+      [%{host: clean, days_remaining: parse_opt_int(h["days_remaining"]), ok: h["ok"] == true}]
+    end
+  end
+
+  defp parse_tls_host_entry(_other), do: []
+
+  defp parse_slow_routes(raw) do
+    raw
+    |> List.wrap()
+    |> Enum.take(8)
+    |> Enum.flat_map(fn
+      %{"service" => svc, "route" => route} = r when is_binary(svc) and is_binary(route) ->
+        [
+          %{
+            service: sanitize_text(svc, 40),
+            route: sanitize_text(route, 80),
+            p95_ms: parse_opt_float(r["p95_ms"], 1)
+          }
+        ]
+
+      _ ->
+        []
+    end)
+  end
+
+  defp parse_pg_stat_top(raw) do
+    raw
+    |> List.wrap()
+    |> Enum.take(8)
+    |> Enum.flat_map(fn
+      %{"calls" => calls} = q when is_integer(calls) and calls >= 0 ->
+        [
+          %{
+            op: sanitize_text(q["op"] || "SQL", 16),
+            tables:
+              q["tables"]
+              |> List.wrap()
+              |> Enum.take(4)
+              |> Enum.map(&sanitize_text(&1, 64))
+              |> Enum.reject(&(&1 == "")),
+            calls: calls,
+            mean_ms: parse_opt_float(q["mean_ms"], 2),
+            max_ms: parse_opt_float(q["max_ms"], 1),
+            total_ms: parse_opt_float(q["total_ms"], 1)
+          }
+        ]
+
+      _ ->
+        []
+    end)
+  end
+
+  defp parse_tarpit_by_service(raw) do
+    raw
+    |> List.wrap()
+    |> Enum.take(8)
+    |> Enum.flat_map(fn
+      %{"service" => svc, "count" => count} when is_binary(svc) and is_integer(count) ->
+        [%{service: sanitize_text(svc, 40), count: max(count, 0)}]
+
+      _ ->
+        []
+    end)
+  end
+
+  defp parse_external_probe(ext) do
+    %{
+      active: ext["active"] == true,
+      source: ext["source"] && sanitize_text(ext["source"], 40),
+      colo: ext["colo"] && sanitize_text(ext["colo"], 16),
+      status: sanitize_text(ext["status"] || "unconfigured", 20),
+      latency_ms: parse_opt_int(ext["latency_ms"]),
+      avg_latency_ms: parse_opt_float(ext["avg_latency_ms"], 1),
+      p95_latency_ms: parse_opt_int(ext["p95_latency_ms"]),
+      checked_at: parse_timestamp(ext["checked_at"]),
+      samples_24h: parse_non_neg_int(ext["samples_24h"], 0),
+      colos:
+        ext["colos"]
+        |> List.wrap()
+        |> Enum.take(8)
+        |> Enum.map(&sanitize_text(&1, 12))
+        |> Enum.reject(&(&1 == ""))
+    }
+  end
 
   defp parse_topology(%{"nodes" => nodes, "edges" => edges})
        when is_list(nodes) and is_list(edges) do
@@ -995,19 +1001,20 @@ defmodule RegentsWeb.StatusFeed do
 
     if is_nil(last_attempt) or now - last_attempt >= @refresh_throttle_ms do
       :persistent_term.put(@refresh_key, now)
-
-      Task.start(fn ->
-        case fetch_remote(opts) do
-          {:ok, snapshot} ->
-            cache_put({:ok, snapshot, System.monotonic_time(:millisecond)}, @stale_ttl_ms)
-
-          :error ->
-            :ok
-        end
-      end)
+      Task.start(fn -> refresh_remote_cache(opts) end)
     end
 
     :ok
+  end
+
+  defp refresh_remote_cache(opts) do
+    case fetch_remote(opts) do
+      {:ok, snapshot} ->
+        cache_put({:ok, snapshot, System.monotonic_time(:millisecond)}, @stale_ttl_ms)
+
+      :error ->
+        :ok
+    end
   end
 
   defp fetch_remote(opts) do

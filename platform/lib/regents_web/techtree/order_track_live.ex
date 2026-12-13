@@ -29,7 +29,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.PublicDocuments
   alias RegentsWeb.Showcase.BreakUi
-  alias RegentsWeb.Techtree.Components.{SkillInsights, UpliftProcess}
+
   alias RegentsWeb.Techtree.{
     BreakUiFixtures,
     Format,
@@ -38,6 +38,8 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
     Services,
     SkillsX402Controller
   }
+
+  alias RegentsWeb.Techtree.Components.{SkillInsights, UpliftProcess}
 
   @impl true
   def mount(%{"id" => id} = params, _session, socket) do
@@ -121,7 +123,8 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
   end
 
   def handle_event("authenticate_token", _params, socket) do
-    {:noreply, assign(socket, :token_error, "Paste your status_token from the 201 Created receipt.")}
+    {:noreply,
+     assign(socket, :token_error, "Paste your status_token from the 201 Created receipt.")}
   end
 
   def handle_event("set_diff_mode", %{"mode" => mode}, socket)
@@ -154,7 +157,8 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
            socket
            |> assign(
              auth_mode: :owner,
-             claim_notice: "Linked to your Regents account. This order now appears in Account → Orders."
+             claim_notice:
+               "Linked to your Regents account. This order now appears in Account → Orders."
            )
            |> load_unlocked_order(updated)}
 
@@ -175,32 +179,8 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
 
   @impl true
   def handle_info({:order_updated, updated_id}, socket) do
-    if socket.assigns.auth_mode in [:owner, :token] and updated_id == socket.assigns.order_id do
-      refreshed =
-        case socket.assigns.auth_mode do
-          :owner ->
-            case Outage.read(fn ->
-                   Factory.get_my_order(updated_id, actor: safe_human_actor(socket))
-                 end) do
-              {:ok, {:ok, %Order{} = order}} -> order
-              _ -> nil
-            end
-
-          :token ->
-            case Outage.read(fn -> Factory.get_x402_skills_order(updated_id) end) do
-              {:ok, {:ok, %Order{} = order}} -> order
-              _ -> nil
-            end
-        end
-
-      if refreshed do
-        {:noreply,
-         socket
-         |> load_unlocked_order(refreshed)
-         |> RegentsWeb.TabBadge.notify(reason: "order_updated")}
-      else
-        {:noreply, socket}
-      end
+    if authorized_update?(socket.assigns, updated_id) do
+      {:noreply, refresh_unlocked_order(socket, updated_id)}
     else
       {:noreply, socket}
     end
@@ -208,21 +188,44 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
 
   def handle_info(_msg, socket), do: {:noreply, socket}
 
-  defp maybe_unlock_for_signed_in_owner(socket, uuid) do
-    case safe_human_actor(socket) do
+  defp authorized_update?(%{auth_mode: auth_mode, order_id: order_id}, updated_id),
+    do: auth_mode in [:owner, :token] and updated_id == order_id
+
+  defp refresh_unlocked_order(socket, updated_id) do
+    case fetch_authorized_order(socket, updated_id) do
+      %Order{} = refreshed ->
+        socket
+        |> load_unlocked_order(refreshed)
+        |> RegentsWeb.TabBadge.notify(reason: "order_updated")
+
       nil ->
         socket
+    end
+  end
 
-      actor ->
-        case Outage.read(fn -> Factory.get_my_order(uuid, actor: actor) end) do
-          {:ok, {:ok, %Order{} = order}} ->
-            socket
-            |> assign(auth_mode: :owner, token_error: nil)
-            |> load_unlocked_order(order)
+  defp fetch_authorized_order(%{assigns: %{auth_mode: :owner}} = socket, updated_id) do
+    read_order(fn -> Factory.get_my_order(updated_id, actor: safe_human_actor(socket)) end)
+  end
 
-          _ ->
-            socket
-        end
+  defp fetch_authorized_order(%{assigns: %{auth_mode: :token}}, updated_id) do
+    read_order(fn -> Factory.get_x402_skills_order(updated_id) end)
+  end
+
+  defp read_order(fun) do
+    case Outage.read(fun) do
+      {:ok, {:ok, %Order{} = order}} -> order
+      _ -> nil
+    end
+  end
+
+  defp maybe_unlock_for_signed_in_owner(socket, uuid) do
+    with actor when not is_nil(actor) <- safe_human_actor(socket),
+         %Order{} = order <- read_order(fn -> Factory.get_my_order(uuid, actor: actor) end) do
+      socket
+      |> assign(auth_mode: :owner, token_error: nil)
+      |> load_unlocked_order(order)
+    else
+      _ -> socket
     end
   end
 
@@ -233,85 +236,90 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
 
   defp load_unlocked_order(socket, %Order{} = order) do
     socket = maybe_subscribe(socket, order.id)
-
-    artifacts =
-      case Outage.read(fn -> Factory.get_order_artifacts_for_insight(order.id) end) do
-        {:ok, {:ok, %Order{} = row}} -> row
-        _ -> nil
-      end
-
-    intake =
-      if artifacts && is_binary(artifacts.material_archive) do
-        case Package.inspect_skills_intake(artifacts.material_archive) do
-          {:ok, info} -> info
-          _ -> nil
-        end
-      end
-
-    intake_cases =
-      if artifacts && is_binary(artifacts.material_archive),
-        do: SkillDiff.extract_intake_cases(artifacts.material_archive),
-        else: %{}
-
-    delivered_pkg =
-      if order.state == :delivered and artifacts && is_binary(artifacts.staged_archive) do
-        case Package.read(artifacts.staged_archive) do
-          {:ok, verified} -> verified
-          _ -> nil
-        end
-      end
-
-    delivered_manifest =
-      if delivered_pkg do
-        delivered_pkg.manifest
-        |> maybe_put_map("original_skill_md", delivered_pkg.original_skill_md)
-        |> maybe_put_map("selected_skill_md", delivered_pkg.selected_skill_md)
-        |> maybe_put_map("skill_patch", delivered_pkg.skill_patch)
-        |> maybe_put_map("adoption_md", delivered_pkg.adoption_md)
-        |> maybe_put_map("env_evolution", delivered_pkg.env_evolution)
-      end
+    artifacts = read_order(fn -> Factory.get_order_artifacts_for_insight(order.id) end)
+    material_archive = artifacts && artifacts.material_archive
+    intake = inspect_material_intake(material_archive)
+    intake_cases = extract_material_cases(material_archive)
+    delivered_pkg = load_delivered_package(order, artifacts)
+    delivered_manifest = build_delivered_manifest(delivered_pkg)
 
     merged_intake_cases =
       Map.merge((delivered_pkg && delivered_pkg.final_cases) || %{}, intake_cases)
 
-    skill_diff =
-      if order.lane == :skills and delivered_manifest do
-        SkillDiff.build_for_delivery(
-          manifest: delivered_manifest,
-          material_archive: artifacts && artifacts.material_archive,
-          package_archive: artifacts && artifacts.staged_archive,
-          live_progress: order.live_progress || %{}
-        )
-      end
-
-    preflight = SkillPreflight.from_order(order, intake, delivered_manifest)
-
-    agent_name =
-      if is_binary(order.agent_wallet) and order.agent_wallet != "" do
-        case Map.get(Factory.paired_agent_names([order.agent_wallet]), String.downcase(order.agent_wallet)) do
-          %{name: name} -> name
-          _ -> nil
-        end
-      end
-
-    report_html =
-      if delivered_pkg && is_binary(delivered_pkg.report) do
-        PublicDocuments.html(delivered_pkg.report)
-      end
-
     assign(socket,
       page_title: "#{order.title} — Live Uplift Tracker",
       order: order,
-      preflight: preflight,
-      skill_diff: skill_diff,
+      preflight: SkillPreflight.from_order(order, intake, delivered_manifest),
+      skill_diff: build_order_skill_diff(order, delivered_manifest, artifacts),
       intake_cases: merged_intake_cases,
       delivered_manifest: delivered_manifest,
-      delivered_report_html: report_html,
+      delivered_report_html: render_delivered_report(delivered_pkg),
       delivered_sha256: delivered_pkg && delivered_pkg.sha256,
       delivered_size: delivered_pkg && delivered_pkg.size,
-      agent_name: agent_name
+      agent_name: resolve_paired_agent_name(order.agent_wallet)
     )
   end
+
+  defp inspect_material_intake(bytes) when is_binary(bytes) do
+    case Package.inspect_skills_intake(bytes) do
+      {:ok, info} -> info
+      _ -> nil
+    end
+  end
+
+  defp inspect_material_intake(_bytes), do: nil
+
+  defp extract_material_cases(bytes) when is_binary(bytes),
+    do: SkillDiff.extract_intake_cases(bytes)
+
+  defp extract_material_cases(_bytes), do: %{}
+
+  defp load_delivered_package(%Order{state: :delivered}, %{staged_archive: bytes})
+       when is_binary(bytes) do
+    case Package.read(bytes) do
+      {:ok, verified} -> verified
+      _ -> nil
+    end
+  end
+
+  defp load_delivered_package(_order, _artifacts), do: nil
+
+  defp build_delivered_manifest(nil), do: nil
+
+  defp build_delivered_manifest(pkg) do
+    pkg.manifest
+    |> maybe_put_map("original_skill_md", pkg.original_skill_md)
+    |> maybe_put_map("selected_skill_md", pkg.selected_skill_md)
+    |> maybe_put_map("skill_patch", pkg.skill_patch)
+    |> maybe_put_map("adoption_md", pkg.adoption_md)
+    |> maybe_put_map("env_evolution", pkg.env_evolution)
+  end
+
+  defp build_order_skill_diff(%Order{lane: :skills} = order, manifest, artifacts)
+       when not is_nil(manifest) do
+    SkillDiff.build_for_delivery(
+      manifest: manifest,
+      material_archive: artifacts && artifacts.material_archive,
+      package_archive: artifacts && artifacts.staged_archive,
+      live_progress: order.live_progress || %{}
+    )
+  end
+
+  defp build_order_skill_diff(_order, _manifest, _artifacts), do: nil
+
+  defp resolve_paired_agent_name(wallet) when is_binary(wallet) and wallet != "" do
+    case Map.get(Factory.paired_agent_names([wallet]), String.downcase(wallet)) do
+      %{name: name} -> name
+      _ -> nil
+    end
+  end
+
+  defp resolve_paired_agent_name(_wallet), do: nil
+
+  defp render_delivered_report(%{report: report}) when is_binary(report),
+    do: PublicDocuments.html(report)
+
+  defp render_delivered_report(_pkg), do: nil
 
   defp maybe_subscribe(socket, order_id) do
     if connected?(socket) and socket.assigns.subscribed_order_id != order_id do
@@ -348,328 +356,329 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
         <div id="route-content" class="account-shell__body">
           <article id="order-track-page" class="account-page rg-utility project-page">
             <div id="order-track-token-hook" phx-hook="OrderTrackToken" class="account-stack">
-        <section
-          :if={@auth_mode == :locked}
-          id="order-track-unlock"
-          class="account-panel"
-          aria-labelledby="order-track-unlock-title"
-        >
-          <h2 id="order-track-unlock-title">Unlock live tracker</h2>
-          <p class="project-note">
-            If you opened a <code>tracking_url</code> with <code>#token=…</code>, this page unlocks
-            automatically without sending the token in URL query strings. Otherwise paste your
-            <code>status_token</code> below.
-          </p>
-
-          <Primitives.notice :if={@token_error} id="order-track-error" tone="warning">
-            {@token_error}
-          </Primitives.notice>
-
-          <form
-            id="order-track-token-form"
-            phx-submit="authenticate_token"
-            class="project-form"
-          >
-            <div class="rg-field">
-              <label for="order-track-token-input">Order status token</label>
-              <input
-                id="order-track-token-input"
-                type="password"
-                name="token"
-                maxlength="512"
-                required
-                autocomplete="off"
-                placeholder="Paste status_token from 201 Created response"
-                class="rg-input"
-              />
-            </div>
-            <button type="submit" class="rg-button rg-button--primary">
-              Open live run
-            </button>
-          </form>
-        </section>
-
-        <div :if={@order} id="order-track-live-view" class="account-stack">
-          <section class="account-panel" aria-labelledby="track-status-title">
-            <div class="project-verdict__head">
-              <h2 id="track-status-title">Live order status</h2>
-              <Primitives.status tone={state_tone(@order.state)}>
-                {state_label(@order.state)}
-              </Primitives.status>
-              <span :if={Order.active?(@order)} class="skill-live-indicator">
-                Live updates active
-              </span>
-            </div>
-
-            <p :if={@order.agent_wallet} id="track-agent-attribution" class="project-note">
-              Submitted by paired agent
-              <strong :if={@agent_name}>{@agent_name}</strong>
-              <code title={@order.agent_wallet}>{short_wallet(@order.agent_wallet)}</code>
-            </p>
-
-            <Primitives.notice :if={@claim_notice} id="track-claim-notice" tone="info">
-              {@claim_notice}
-            </Primitives.notice>
-
-            <div class="project-download__action">
-              <a
-                :if={@auth_mode == :owner}
-                href={~p"/techtree/account/orders/#{@order.id}"}
-                class="rg-button rg-button--secondary"
+              <section
+                :if={@auth_mode == :locked}
+                id="order-track-unlock"
+                class="account-panel"
+                aria-labelledby="order-track-unlock-title"
               >
-                Open in Account → Orders
-              </a>
-              <a
-                :if={@auth_mode == :owner and is_binary(@order.delivered_project_id)}
-                href={~p"/techtree/account/projects/#{@order.delivered_project_id}"}
-                class="rg-button rg-button--primary"
-              >
-                Open delivered project
-              </a>
-              <button
-                :if={
-                  @auth_mode == :token and @signed_in_human? and
-                    is_nil(@order.human_account_id)
-                }
-                id="track-claim-account-btn"
-                type="button"
-                phx-click="claim_order"
-                class="rg-button rg-button--secondary"
-              >
-                Claim into my Regents account
-              </button>
-            </div>
+                <h2 id="order-track-unlock-title">Unlock live tracker</h2>
+                <p class="project-note">
+                  If you opened a <code>tracking_url</code>
+                  with <code>#token=…</code>, this page unlocks
+                  automatically without sending the token in URL query strings. Otherwise paste your
+                  <code>status_token</code>
+                  below.
+                </p>
 
-            <dl class="project-facts project-facts--row">
-              <div>
-                <dt>Lane</dt>
-                <dd>{Services.fetch!(@order.lane).name}</dd>
-              </div>
-              <div>
-                <dt>Preferred model</dt>
-                <dd>
-                  <code>{@order.preferred_model || "gemini-4-neon"}</code>
-                  <span
-                    :if={@order.runbook && is_binary(@order.runbook.target_effort)}
-                    class="project-note"
-                  >
-                    · {@order.runbook.target_effort} effort
-                  </span>
-                </dd>
-              </div>
-              <div :if={@order.runbook && is_binary(@order.runbook.env_mode)}>
-                <dt>Env mode</dt>
-                <dd><code>{@order.runbook.env_mode}</code></dd>
-              </div>
-              <div :if={@order.material_sha256}>
-                <dt>Input SHA-256</dt>
-                <dd>
-                  <code title={@order.material_sha256}>
-                    {String.slice(@order.material_sha256, 0, 14)}…
-                  </code>
-                </dd>
-              </div>
-              <div :if={@order.payment_transaction_hash}>
-                <dt>Payment tx</dt>
-                <dd>
-                  <code title={@order.payment_transaction_hash}>
-                    {String.slice(@order.payment_transaction_hash, 0, 14)}…
-                  </code>
-                </dd>
-              </div>
-            </dl>
-          </section>
+                <Primitives.notice :if={@token_error} id="order-track-error" tone="warning">
+                  {@token_error}
+                </Primitives.notice>
 
-          <section
-            class="account-panel"
-            aria-labelledby="track-process-title"
-          >
-            <h2 id="track-process-title">Pipeline &amp; search progress</h2>
-            <SkillInsights.live_telemetry_panel order={@order} id_prefix="track" />
-            <UpliftProcess.workbench
-              id={"track-uplift-#{@order.id}"}
-              model={UpliftProcess.from_order(@order)}
-              compact
-            />
-
-            <div :if={live_events(@order) != []} id="track-live-timeline" class="skill-timeline">
-              <h3>Recent events</h3>
-              <ul>
-                <li :for={ev <- Enum.reverse(live_events(@order))}>
-                  <strong>{ev["stage"]}</strong>
-                  <span> · {ev["message"]}</span>
-                  <% formatted_at = Format.format_iso_at(ev["at"]) %>
-                  <span :if={formatted_at} class="project-note"> ({formatted_at})</span>
-                </li>
-              </ul>
-            </div>
-          </section>
-
-          <SkillInsights.preflight_contract_card
-            :if={@preflight}
-            id="track-preflight-card"
-            preflight={@preflight}
-            lane={@order.lane}
-          />
-
-          <SkillInsights.env_evolution_card
-            :if={
-              @order.lane == :skills and
-                (is_map(@delivered_manifest && @delivered_manifest["env_evolution"]) or
-                   is_map((@order.live_progress || %{})["env_evolution"]))
-            }
-            id="track-env-evolution"
-            env_evolution={
-              (@delivered_manifest && @delivered_manifest["env_evolution"]) ||
-                (@order.live_progress || %{})["env_evolution"]
-            }
-          />
-
-          <section
-            :if={@order.input_fileverse_url || @order.output_fileverse_url}
-            id="track-fileverse-card"
-            class="account-panel"
-            aria-labelledby="track-fileverse-title"
-          >
-            <h2 id="track-fileverse-title">Fileverse.io artifacts</h2>
-            <div class="project-download__action">
-              <a
-                :if={@order.input_fileverse_url}
-                href={@order.input_fileverse_url}
-                target="_blank"
-                rel="noopener"
-                class="rg-button rg-button--secondary"
-              >
-                Open initial input on Fileverse.io ↗
-              </a>
-              <a
-                :if={@order.output_fileverse_url}
-                href={@order.output_fileverse_url}
-                target="_blank"
-                rel="noopener"
-                class="rg-button rg-button--primary"
-              >
-                Open final output on Fileverse.io ↗
-              </a>
-            </div>
-          </section>
-
-          <section
-            :if={@order.state == :delivered and @delivered_manifest}
-            id="track-delivered-summary"
-            class="account-panel"
-            aria-labelledby="track-delivered-title"
-          >
-            <div class="project-verdict__head">
-              <h2 id="track-delivered-title">Delivered verdict &amp; package</h2>
-              <Primitives.status tone={verdict_tone(@delivered_manifest["verdict"])}>
-                {verdict_label(@delivered_manifest["verdict"])}
-              </Primitives.status>
-            </div>
-
-            <p :if={@order.handoff_explanation} class="project-goal">
-              {@order.handoff_explanation}
-            </p>
-
-            <dl
-              :if={is_map(@delivered_manifest["summary"])}
-              class="project-facts project-facts--row"
-            >
-              <div>
-                <dt>Original</dt>
-                <dd>{summary_rate(@delivered_manifest["summary"], "original")}</dd>
-              </div>
-              <div>
-                <dt>Revised</dt>
-                <dd>{summary_rate(@delivered_manifest["summary"], "selected")}</dd>
-              </div>
-              <div>
-                <dt>Regressions</dt>
-                <dd>{Format.int(@delivered_manifest["summary"]["regressions"] || 0)}</dd>
-              </div>
-            </dl>
-
-            <div class="project-download__action">
-              <form
-                :if={@auth_mode == :token and is_binary(@status_token)}
-                method="post"
-                action={~p"/api/v1/techtree/skills/uplift/#{@order.id}/package"}
-              >
-                <input type="hidden" name="status_token" value={@status_token} />
-                <button
-                  id="track-download-package-btn"
-                  type="submit"
-                  class="rg-button rg-button--primary"
+                <form
+                  id="order-track-token-form"
+                  phx-submit="authenticate_token"
+                  class="project-form"
                 >
-                  Download verified .tar.gz
-                </button>
-              </form>
-              <a
-                :if={@auth_mode == :owner and is_binary(@order.delivered_project_id)}
-                id="track-owner-download-btn"
-                href={~p"/techtree/account/projects/#{@order.delivered_project_id}/package"}
-                class="rg-button rg-button--primary"
-                download
-              >
-                Download verified .tar.gz
-              </a>
-              <span :if={is_integer(@delivered_size)} class="project-note">
-                {format_bytes(@delivered_size)}
-              </span>
-            </div>
+                  <div class="rg-field">
+                    <label for="order-track-token-input">Order status token</label>
+                    <input
+                      id="order-track-token-input"
+                      type="password"
+                      name="token"
+                      maxlength="512"
+                      required
+                      autocomplete="off"
+                      placeholder="Paste status_token from 201 Created response"
+                      class="rg-input"
+                    />
+                  </div>
+                  <button type="submit" class="rg-button rg-button--primary">
+                    Open live run
+                  </button>
+                </form>
+              </section>
 
-            <dl :if={is_binary(@delivered_sha256)} class="project-facts">
-              <div>
-                <dt>Package SHA-256</dt>
-                <dd class="project-checksum">
-                  <code id="track-package-sha256">{@delivered_sha256}</code>
-                  <Primitives.copy_icon
-                    id="track-package-sha256-copy"
-                    text={@delivered_sha256}
-                    label="Copy package SHA-256"
+              <div :if={@order} id="order-track-live-view" class="account-stack">
+                <section class="account-panel" aria-labelledby="track-status-title">
+                  <div class="project-verdict__head">
+                    <h2 id="track-status-title">Live order status</h2>
+                    <Primitives.status tone={state_tone(@order.state)}>
+                      {state_label(@order.state)}
+                    </Primitives.status>
+                    <span :if={Order.active?(@order)} class="skill-live-indicator">
+                      Live updates active
+                    </span>
+                  </div>
+
+                  <p :if={@order.agent_wallet} id="track-agent-attribution" class="project-note">
+                    Submitted by paired agent <strong :if={@agent_name}>{@agent_name}</strong>
+                    <code title={@order.agent_wallet}>{short_wallet(@order.agent_wallet)}</code>
+                  </p>
+
+                  <Primitives.notice :if={@claim_notice} id="track-claim-notice" tone="info">
+                    {@claim_notice}
+                  </Primitives.notice>
+
+                  <div class="project-download__action">
+                    <a
+                      :if={@auth_mode == :owner}
+                      href={~p"/techtree/account/orders/#{@order.id}"}
+                      class="rg-button rg-button--secondary"
+                    >
+                      Open in Account → Orders
+                    </a>
+                    <a
+                      :if={@auth_mode == :owner and is_binary(@order.delivered_project_id)}
+                      href={~p"/techtree/account/projects/#{@order.delivered_project_id}"}
+                      class="rg-button rg-button--primary"
+                    >
+                      Open delivered project
+                    </a>
+                    <button
+                      :if={
+                        @auth_mode == :token and @signed_in_human? and
+                          is_nil(@order.human_account_id)
+                      }
+                      id="track-claim-account-btn"
+                      type="button"
+                      phx-click="claim_order"
+                      class="rg-button rg-button--secondary"
+                    >
+                      Claim into my Regents account
+                    </button>
+                  </div>
+
+                  <dl class="project-facts project-facts--row">
+                    <div>
+                      <dt>Lane</dt>
+                      <dd>{Services.fetch!(@order.lane).name}</dd>
+                    </div>
+                    <div>
+                      <dt>Preferred model</dt>
+                      <dd>
+                        <code>{@order.preferred_model || "gemini-4-neon"}</code>
+                        <span
+                          :if={@order.runbook && is_binary(@order.runbook.target_effort)}
+                          class="project-note"
+                        >
+                          · {@order.runbook.target_effort} effort
+                        </span>
+                      </dd>
+                    </div>
+                    <div :if={@order.runbook && is_binary(@order.runbook.env_mode)}>
+                      <dt>Env mode</dt>
+                      <dd><code>{@order.runbook.env_mode}</code></dd>
+                    </div>
+                    <div :if={@order.material_sha256}>
+                      <dt>Input SHA-256</dt>
+                      <dd>
+                        <code title={@order.material_sha256}>
+                          {String.slice(@order.material_sha256, 0, 14)}…
+                        </code>
+                      </dd>
+                    </div>
+                    <div :if={@order.payment_transaction_hash}>
+                      <dt>Payment tx</dt>
+                      <dd>
+                        <code title={@order.payment_transaction_hash}>
+                          {String.slice(@order.payment_transaction_hash, 0, 14)}…
+                        </code>
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <section
+                  class="account-panel"
+                  aria-labelledby="track-process-title"
+                >
+                  <h2 id="track-process-title">Pipeline &amp; search progress</h2>
+                  <SkillInsights.live_telemetry_panel order={@order} id_prefix="track" />
+                  <UpliftProcess.workbench
+                    id={"track-uplift-#{@order.id}"}
+                    model={UpliftProcess.from_order(@order)}
+                    compact
                   />
-                </dd>
+
+                  <div :if={live_events(@order) != []} id="track-live-timeline" class="skill-timeline">
+                    <h3>Recent events</h3>
+                    <ul>
+                      <li :for={ev <- Enum.reverse(live_events(@order))}>
+                        <strong>{ev["stage"]}</strong>
+                        <span> · {ev["message"]}</span>
+                        <% formatted_at = Format.format_iso_at(ev["at"]) %>
+                        <span :if={formatted_at} class="project-note"> ({formatted_at})</span>
+                      </li>
+                    </ul>
+                  </div>
+                </section>
+
+                <SkillInsights.preflight_contract_card
+                  :if={@preflight}
+                  id="track-preflight-card"
+                  preflight={@preflight}
+                  lane={@order.lane}
+                />
+
+                <SkillInsights.env_evolution_card
+                  :if={
+                    @order.lane == :skills and
+                      (is_map(@delivered_manifest && @delivered_manifest["env_evolution"]) or
+                         is_map((@order.live_progress || %{})["env_evolution"]))
+                  }
+                  id="track-env-evolution"
+                  env_evolution={
+                    (@delivered_manifest && @delivered_manifest["env_evolution"]) ||
+                      (@order.live_progress || %{})["env_evolution"]
+                  }
+                />
+
+                <section
+                  :if={@order.input_fileverse_url || @order.output_fileverse_url}
+                  id="track-fileverse-card"
+                  class="account-panel"
+                  aria-labelledby="track-fileverse-title"
+                >
+                  <h2 id="track-fileverse-title">Fileverse.io artifacts</h2>
+                  <div class="project-download__action">
+                    <a
+                      :if={@order.input_fileverse_url}
+                      href={@order.input_fileverse_url}
+                      target="_blank"
+                      rel="noopener"
+                      class="rg-button rg-button--secondary"
+                    >
+                      Open initial input on Fileverse.io ↗
+                    </a>
+                    <a
+                      :if={@order.output_fileverse_url}
+                      href={@order.output_fileverse_url}
+                      target="_blank"
+                      rel="noopener"
+                      class="rg-button rg-button--primary"
+                    >
+                      Open final output on Fileverse.io ↗
+                    </a>
+                  </div>
+                </section>
+
+                <section
+                  :if={@order.state == :delivered and @delivered_manifest}
+                  id="track-delivered-summary"
+                  class="account-panel"
+                  aria-labelledby="track-delivered-title"
+                >
+                  <div class="project-verdict__head">
+                    <h2 id="track-delivered-title">Delivered verdict &amp; package</h2>
+                    <Primitives.status tone={verdict_tone(@delivered_manifest["verdict"])}>
+                      {verdict_label(@delivered_manifest["verdict"])}
+                    </Primitives.status>
+                  </div>
+
+                  <p :if={@order.handoff_explanation} class="project-goal">
+                    {@order.handoff_explanation}
+                  </p>
+
+                  <dl
+                    :if={is_map(@delivered_manifest["summary"])}
+                    class="project-facts project-facts--row"
+                  >
+                    <div>
+                      <dt>Original</dt>
+                      <dd>{summary_rate(@delivered_manifest["summary"], "original")}</dd>
+                    </div>
+                    <div>
+                      <dt>Revised</dt>
+                      <dd>{summary_rate(@delivered_manifest["summary"], "selected")}</dd>
+                    </div>
+                    <div>
+                      <dt>Regressions</dt>
+                      <dd>{Format.int(@delivered_manifest["summary"]["regressions"] || 0)}</dd>
+                    </div>
+                  </dl>
+
+                  <div class="project-download__action">
+                    <form
+                      :if={@auth_mode == :token and is_binary(@status_token)}
+                      method="post"
+                      action={~p"/api/v1/techtree/skills/uplift/#{@order.id}/package"}
+                    >
+                      <input type="hidden" name="status_token" value={@status_token} />
+                      <button
+                        id="track-download-package-btn"
+                        type="submit"
+                        class="rg-button rg-button--primary"
+                      >
+                        Download verified .tar.gz
+                      </button>
+                    </form>
+                    <a
+                      :if={@auth_mode == :owner and is_binary(@order.delivered_project_id)}
+                      id="track-owner-download-btn"
+                      href={~p"/techtree/account/projects/#{@order.delivered_project_id}/package"}
+                      class="rg-button rg-button--primary"
+                      download
+                    >
+                      Download verified .tar.gz
+                    </a>
+                    <span :if={is_integer(@delivered_size)} class="project-note">
+                      {format_bytes(@delivered_size)}
+                    </span>
+                  </div>
+
+                  <dl :if={is_binary(@delivered_sha256)} class="project-facts">
+                    <div>
+                      <dt>Package SHA-256</dt>
+                      <dd class="project-checksum">
+                        <code id="track-package-sha256">{@delivered_sha256}</code>
+                        <Primitives.copy_icon
+                          id="track-package-sha256-copy"
+                          text={@delivered_sha256}
+                          label="Copy package SHA-256"
+                        />
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <SkillInsights.skill_diff_viewer
+                  :if={@skill_diff}
+                  id="track-skill-diff"
+                  diff={@skill_diff}
+                  mode={@diff_mode}
+                />
+
+                <SkillInsights.case_flip_matrix
+                  :if={@delivered_manifest && is_list(@delivered_manifest["cases"])}
+                  id="track-cases"
+                  cases={@delivered_manifest["cases"]}
+                  intake_cases={@intake_cases}
+                  filter={@case_filter}
+                  page={@cases_page}
+                  selected_case={@selected_case}
+                />
+
+                <SkillInsights.deployment_guardrails_card
+                  :if={@order.state == :delivered and @order.lane == :skills and @delivered_manifest}
+                  id="track-deployment-guardrails"
+                  verdict={@delivered_manifest["verdict"]}
+                  setup={@delivered_manifest["setup"] || %{}}
+                  summary={@delivered_manifest["summary"] || %{}}
+                  preflight={@preflight}
+                  live_progress={@order.live_progress || %{}}
+                />
+
+                <section
+                  :if={@delivered_report_html}
+                  class="account-panel"
+                  aria-labelledby="track-report-title"
+                >
+                  <h2 id="track-report-title">Verification report</h2>
+                  <div class="docs-prose project-report">{@delivered_report_html}</div>
+                </section>
               </div>
-            </dl>
-          </section>
-
-          <SkillInsights.skill_diff_viewer
-            :if={@skill_diff}
-            id="track-skill-diff"
-            diff={@skill_diff}
-            mode={@diff_mode}
-          />
-
-          <SkillInsights.case_flip_matrix
-            :if={@delivered_manifest && is_list(@delivered_manifest["cases"])}
-            id="track-cases"
-            cases={@delivered_manifest["cases"]}
-            intake_cases={@intake_cases}
-            filter={@case_filter}
-            page={@cases_page}
-            selected_case={@selected_case}
-          />
-
-          <SkillInsights.deployment_guardrails_card
-            :if={@order.state == :delivered and @order.lane == :skills and @delivered_manifest}
-            id="track-deployment-guardrails"
-            verdict={@delivered_manifest["verdict"]}
-            setup={@delivered_manifest["setup"] || %{}}
-            summary={@delivered_manifest["summary"] || %{}}
-            preflight={@preflight}
-            live_progress={@order.live_progress || %{}}
-          />
-
-          <section
-            :if={@delivered_report_html}
-            class="account-panel"
-            aria-labelledby="track-report-title"
-          >
-            <h2 id="track-report-title">Verification report</h2>
-            <div class="docs-prose project-report">{@delivered_report_html}</div>
-          </section>
-        </div>
-      </div>
+            </div>
           </article>
         </div>
       </div>
@@ -696,7 +705,9 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
   defp state_label(:delivered), do: "Delivered"
   defp state_label(:failed), do: "Failed"
   defp state_label(:cancelled), do: "Cancelled"
-  defp state_label(other), do: other |> Atom.to_string() |> String.replace("_", " ") |> String.capitalize()
+
+  defp state_label(other),
+    do: other |> Atom.to_string() |> String.replace("_", " ") |> String.capitalize()
 
   defp verdict_tone("improved"), do: "success"
   defp verdict_tone("pass_bar_met"), do: "success"
@@ -706,7 +717,10 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
   defp verdict_label("improved"), do: "Improved"
   defp verdict_label("not_improved"), do: "Not improved"
   defp verdict_label("inconclusive"), do: "Inconclusive"
-  defp verdict_label(other) when is_binary(other), do: String.replace(other, "_", " ") |> String.capitalize()
+
+  defp verdict_label(other) when is_binary(other),
+    do: String.replace(other, "_", " ") |> String.capitalize()
+
   defp verdict_label(_), do: "Verified"
 
   defp summary_rate(summary, key) when is_map(summary) do

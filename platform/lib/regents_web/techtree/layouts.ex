@@ -169,7 +169,8 @@ defmodule RegentsWeb.Techtree.Layouts do
       "One Skill Check result: the same tasks without the Skill and with it, scored task by task, from the example or a result file kept on GitHub."
 
   def description("/techtree/track/" <> _id),
-    do: "Live pipeline progress, search plateau curve, and verified Skill Uplift package tracking."
+    do:
+      "Live pipeline progress, search plateau curve, and verified Skill Uplift package tracking."
 
   def description(path)
       when path in ["/techtree", "/techtree/app", "/techtree/examples/tdd"],

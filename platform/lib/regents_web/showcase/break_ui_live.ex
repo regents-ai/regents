@@ -9,7 +9,8 @@ defmodule RegentsWeb.Showcase.BreakUiLive do
     {:ok,
      assign(socket,
        page_title: "Break-UI Harness",
-       page_description: "Dev-only Break-UI stress harness for Techtree, Patchbay, and Autolaunch.",
+       page_description:
+         "Dev-only Break-UI stress harness for Techtree, Patchbay, and Autolaunch.",
        mode: :demo,
        rtl?: false,
        apps: BreakUi.routes_by_app()

@@ -1,8 +1,10 @@
 defmodule RegentsWeb.Autolaunch.UpcomingLive do
   @moduledoc false
   use RegentsWeb, :live_view
+
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
     only: [grouped_int: 1, pluralize: 3, stock_identity: 1]
+
   import RegentsWeb.Autolaunch.Components.StockSelect, only: [stock_logo: 1]
   alias Regents.Autolaunch.Stocks.{Directory, UpcomingCatalog}
   alias RegentsWeb.Autolaunch.{BreakUiFixtures, StockLive}
@@ -156,7 +158,8 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
       <p id="stock-directory-count" role="status">
         {if @count == 0,
           do: "No stocks match these filters.",
-          else: "#{RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(@count)} #{if @count == 1, do: "stock", else: "stocks"}"}
+          else:
+            "#{RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(@count)} #{if @count == 1, do: "stock", else: "stocks"}"}
       </p>
 
       <section
@@ -252,7 +255,11 @@ defmodule RegentsWeb.Autolaunch.UpcomingLive do
       </ul>
       <div :if={@total_stocks > length(@visible_stocks)} class="upcoming__more market-list__more">
         <p>
-          Showing 1–{grouped_int(length(@visible_stocks))} of {grouped_int(@total_stocks)} {pluralize(@total_stocks, "stock", "stocks")}.
+          Showing 1–{grouped_int(length(@visible_stocks))} of {grouped_int(@total_stocks)} {pluralize(
+            @total_stocks,
+            "stock",
+            "stocks"
+          )}.
         </p>
         <Regent.Primitives.button
           type="button"

@@ -250,7 +250,10 @@ defmodule RegentsWeb.Patchbay.SiteDirectoryLive do
                     aria-controls={"tools-" <> site.host}
                   >
                     <span class="pb-directory-mark" aria-hidden="true">
-                      <% logo_src = RegentsWeb.Patchbay.Format.nonblank_src(site.logo_path && picture_url(site.logo_path)) %>
+                      <% logo_src =
+                        RegentsWeb.Patchbay.Format.nonblank_src(
+                          site.logo_path && picture_url(site.logo_path)
+                        ) %>
                       <img
                         :if={logo_src}
                         src={logo_src}

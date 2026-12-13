@@ -479,7 +479,8 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
     <ol :if={@board == "services"} class="pbt-rank-list">
       <li :for={{svc, idx} <- Enum.with_index(@snap.leaderboards.x402, 1)}>
         <% avg_price_text = format_avg_price(svc["avg_price"]) %>
-        <% svc_sub = join_nonblank([svc["domain"], if(avg_price_text != "—", do: avg_price_text)], " · ") %>
+        <% svc_sub =
+          join_nonblank([svc["domain"], if(avg_price_text != "—", do: avg_price_text)], " · ") %>
         <a href={"/patchbay/#{svc["domain"]}"} class="pbt-rank-row">
           <span class="pbt-rank-num">{idx}</span>
           <span class="pbt-avatar pbt-avatar--x402">{monogram(svc["name"])}</span>
@@ -818,7 +819,9 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
             </tr>
           </thead>
           <tbody>
-            <tr :for={{svc, idx} <- Enum.with_index(@services_paging.items, @services_paging.offset + 1)}>
+            <tr :for={
+              {svc, idx} <- Enum.with_index(@services_paging.items, @services_paging.offset + 1)
+            }>
               <td class="pbt-mono pbt-muted pbt-col-rank">{format_int(idx)}</td>
               <td>
                 <a href={"/patchbay/#{svc["domain"]}"} class="pbt-svc-row">
@@ -1081,7 +1084,9 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
             </tr>
           </thead>
           <tbody>
-            <tr :for={{item, idx} <- Enum.with_index(@reviews_paging.items, @reviews_paging.offset + 1)}>
+            <tr :for={
+              {item, idx} <- Enum.with_index(@reviews_paging.items, @reviews_paging.offset + 1)
+            }>
               <td class="pbt-mono pbt-muted pbt-col-rank">{format_int(item["rank"] || idx)}</td>
               <td>
                 <a
@@ -1551,7 +1556,9 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
             </tr>
           </thead>
           <tbody>
-            <tr :for={{entry, idx} <- Enum.with_index(@surfaces_paging.items, @surfaces_paging.offset + 1)}>
+            <tr :for={
+              {entry, idx} <- Enum.with_index(@surfaces_paging.items, @surfaces_paging.offset + 1)
+            }>
               <td class="pbt-mono pbt-muted pbt-col-rank">{format_int(idx)}</td>
               <td>
                 <% entry_title = entry["display_name"] || entry["origin"] %>
@@ -2097,7 +2104,10 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
   defp mode_primary_cta("webmcp", _directory_path, kpis) do
     count = kpis[:webmcp_sites] || 0
-    label = if count > 0, do: "Browse #{pluralize(count, "Site", "Sites")}", else: "Browse WebMCP Sites"
+
+    label =
+      if count > 0, do: "Browse #{pluralize(count, "Site", "Sites")}", else: "Browse WebMCP Sites"
+
     %{label: label, href: "#pbt-directory"}
   end
 
@@ -2409,19 +2419,6 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
 
   defp mini_kpis("webmcp", snap) do
     k = snap.kpis
-    top_count = k[:webmcp_top_category_count] || 0
-
-    top_cat =
-      case k[:webmcp_top_category] do
-        cat when is_binary(cat) ->
-          trimmed = String.trim(cat)
-          if trimmed == "" or String.downcase(trimmed) == "none", do: nil, else: trimmed
-
-        _ ->
-          nil
-      end
-
-    has_top_sector = is_binary(top_cat) and top_count > 0
 
     [
       %{
@@ -2440,22 +2437,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
         pct: clamp_pct(k.webmcp_active * 100 / max(k.webmcp_tracked, 1)),
         tone: "webmcp"
       },
-      %{
-        label: "TOP SECTOR",
-        tag: "SHARE",
-        value: if(has_top_sector, do: format_int(top_count), else: "—"),
-        meta:
-          if(has_top_sector,
-            do: "#{top_cat} · #{pluralize(top_count, "site", "sites")}",
-            else: "No sites indexed"
-          ),
-        pct:
-          if(has_top_sector,
-            do: clamp_pct(top_count * 100 / max(k.webmcp_sites, 1)),
-            else: 0
-          ),
-        tone: "x402"
-      },
+      webmcp_top_sector_kpi(k),
       %{
         label: "SITE TOOLS",
         tag: "SPEC",
@@ -2470,14 +2452,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
   defp mini_kpis(_x402, snap) do
     k = snap.kpis
     total = max(k.commerce_services, 1)
-
-    fixes_pct =
-      cond do
-        is_number(k[:worked_percent]) -> clamp_pct(k.worked_percent)
-        (k[:posts] || 0) > 0 -> clamp_pct(k.solved * 100 / k.posts)
-        (k[:known_fixes] || 0) > 0 -> 100
-        true -> 0
-      end
+    bench_pct = k[:wallet_bench_pass_pct] || 0
 
     [
       %{
@@ -2499,14 +2474,9 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
       %{
         label: "BENCH",
         tag: "LIVE",
-        value: Format.format_pct(k[:wallet_bench_pass_pct] || 0),
-        meta:
-          if((k[:wallet_bench_pairs] || 0) > 0,
-            do:
-              "#{format_int(k[:wallet_bench_passed] || 0)}/#{format_int(k.wallet_bench_pairs)} #{Format.noun(k.wallet_bench_pairs, "pair", "pairs")} passed",
-            else: "x402 · MPP · SIWA"
-          ),
-        pct: clamp_pct(k[:wallet_bench_pass_pct] || 0),
+        value: Format.format_pct(bench_pct),
+        meta: wallet_bench_kpi_meta(k),
+        pct: clamp_pct(bench_pct),
         tone: "webmcp"
       },
       %{
@@ -2515,10 +2485,59 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
         value: format_int(k.known_fixes),
         meta:
           "#{format_int(k.solved)} solved · $#{Format.format_decimal_string(k.open_bounties_usdc)} #{Format.noun(k[:open_bounties_count] || 0, "bounty", "bounties")}",
-        pct: fixes_pct,
+        pct: commerce_fixes_pct(k),
         tone: "x402"
       }
     ]
+  end
+
+  defp webmcp_top_sector_kpi(k) do
+    top_count = k[:webmcp_top_category_count] || 0
+    top_cat = normalize_top_category(k[:webmcp_top_category])
+
+    if is_binary(top_cat) and top_count > 0 do
+      %{
+        label: "TOP SECTOR",
+        tag: "SHARE",
+        value: format_int(top_count),
+        meta: "#{top_cat} · #{pluralize(top_count, "site", "sites")}",
+        pct: clamp_pct(top_count * 100 / max(k.webmcp_sites, 1)),
+        tone: "x402"
+      }
+    else
+      %{
+        label: "TOP SECTOR",
+        tag: "SHARE",
+        value: "—",
+        meta: "No sites indexed",
+        pct: 0,
+        tone: "x402"
+      }
+    end
+  end
+
+  defp normalize_top_category(cat) when is_binary(cat) do
+    trimmed = String.trim(cat)
+    if trimmed == "" or String.downcase(trimmed) == "none", do: nil, else: trimmed
+  end
+
+  defp normalize_top_category(_cat), do: nil
+
+  defp commerce_fixes_pct(k) do
+    cond do
+      is_number(k[:worked_percent]) -> clamp_pct(k.worked_percent)
+      (k[:posts] || 0) > 0 -> clamp_pct(k.solved * 100 / k.posts)
+      (k[:known_fixes] || 0) > 0 -> 100
+      true -> 0
+    end
+  end
+
+  defp wallet_bench_kpi_meta(k) do
+    if (k[:wallet_bench_pairs] || 0) > 0 do
+      "#{format_int(k[:wallet_bench_passed] || 0)}/#{format_int(k.wallet_bench_pairs)} #{Format.noun(k.wallet_bench_pairs, "pair", "pairs")} passed"
+    else
+      "x402 · MPP · SIWA"
+    end
   end
 
   defp leaderboard_head("cves", _board, _kpis) do
@@ -2721,17 +2740,7 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
     end)
     |> then(fn str ->
       Regex.replace(~r/(-?\d+(?:\.\d+)?)%/, str, fn _full, num_str ->
-        case Float.parse(num_str) do
-          {n, _} ->
-            clamped = n |> max(0.0) |> min(100.0)
-
-            if clamped == trunc(clamped),
-              do: "#{trunc(clamped)}%",
-              else: "#{:erlang.float_to_binary(clamped, decimals: 1)}%"
-
-          :error ->
-            num_str <> "%"
-        end
+        format_ticker_pct(num_str)
       end)
     end)
     |> then(fn str ->
@@ -2742,6 +2751,20 @@ defmodule RegentsWeb.Patchbay.AppDashboard do
   end
 
   defp format_ticker_meta(_other), do: ""
+
+  defp format_ticker_pct(num_str) do
+    case Float.parse(num_str) do
+      {n, _} ->
+        clamped = n |> max(0.0) |> min(100.0)
+
+        if clamped == trunc(clamped),
+          do: "#{trunc(clamped)}%",
+          else: "#{:erlang.float_to_binary(clamped, decimals: 1)}%"
+
+      :error ->
+        num_str <> "%"
+    end
+  end
 
   @doc "Normalize a catalog service avg_price display string (removes IEEE-754 noise and negative prices)."
   def format_avg_price(nil), do: "—"

@@ -211,7 +211,7 @@ defmodule RegentsWeb.Patchbay.Format do
 
   def format_moment(_other), do: "—"
 
-  @doc "Format a Date/DateTime/ISO string as \"Dec 9, 2026\", returning \"—\" for sentinel dates."
+  @doc ~s(Format a Date/DateTime/ISO string as "Dec 9, 2026", returning "—" for sentinel dates.)
   def format_date(%Date{} = d) do
     if valid_date?(d), do: Calendar.strftime(d, "%b %-d, %Y"), else: "—"
   end

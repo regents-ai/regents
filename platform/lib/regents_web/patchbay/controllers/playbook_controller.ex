@@ -76,54 +76,53 @@ defmodule RegentsWeb.Patchbay.PlaybookController do
   end
 
   def show(conn, %{"slug" => raw_slug}) do
-    {slug, md_ext?} =
-      if String.ends_with?(raw_slug, ".md"),
-        do: {String.replace_suffix(raw_slug, ".md", ""), true},
-        else: {raw_slug, false}
-
+    {slug, md_ext?} = split_markdown_slug(raw_slug)
     break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(conn), else: :demo
 
     if break_ui_mode != :demo and not md_ext? and get_format(conn) != "md" do
-      all = BreakUiFixtures.playbooks_index(if(break_ui_mode == :empty, do: :one, else: break_ui_mode))
-      playbook = Enum.find(all, &(&1.slug == slug)) || hd(all)
-
-      conn
-      |> merge_assigns(
-        [
-          page_title: playbook.title,
-          page_description: playbook.summary
-        ] ++ Layouts.frame(conn, [])
-      )
-      |> put_view(html: RegentsWeb.Patchbay.PlaybookHTML)
-      |> render(:show,
-        playbook: playbook,
-        others: Enum.reject(all, &(&1.slug == playbook.slug)) |> Enum.take(6)
-      )
+      render_break_ui_playbook(conn, break_ui_mode, slug)
     else
-      case Playbooks.get(slug) do
-        nil ->
-          raise RegentsWeb.NotFoundError
-
-        playbook ->
-          if md_ext? or get_format(conn) == "md" do
-            conn
-            |> put_resp_content_type("text/markdown")
-            |> send_resp(200, playbook.raw_markdown)
-          else
-            conn
-            |> merge_assigns(
-              [
-                page_title: playbook.title,
-                page_description: playbook.summary
-              ] ++ Layouts.frame(conn, [])
-            )
-            |> put_view(html: RegentsWeb.Patchbay.PlaybookHTML)
-            |> render(:show,
-              playbook: playbook,
-              others: Enum.reject(Playbooks.all(), &(&1.slug == slug))
-            )
-          end
-      end
+      render_live_playbook(conn, slug, md_ext?)
     end
+  end
+
+  defp split_markdown_slug(raw_slug) do
+    if String.ends_with?(raw_slug, ".md"),
+      do: {String.replace_suffix(raw_slug, ".md", ""), true},
+      else: {raw_slug, false}
+  end
+
+  defp render_break_ui_playbook(conn, break_ui_mode, slug) do
+    fixture_mode = if break_ui_mode == :empty, do: :one, else: break_ui_mode
+    all = BreakUiFixtures.playbooks_index(fixture_mode)
+    playbook = Enum.find(all, &(&1.slug == slug)) || hd(all)
+    others = all |> Enum.reject(&(&1.slug == playbook.slug)) |> Enum.take(6)
+    render_playbook_html(conn, playbook, others)
+  end
+
+  defp render_live_playbook(conn, slug, md_ext?) do
+    case Playbooks.get(slug) do
+      nil ->
+        raise RegentsWeb.NotFoundError
+
+      playbook ->
+        if md_ext? or get_format(conn) == "md" do
+          conn
+          |> put_resp_content_type("text/markdown")
+          |> send_resp(200, playbook.raw_markdown)
+        else
+          others = Enum.reject(Playbooks.all(), &(&1.slug == slug))
+          render_playbook_html(conn, playbook, others)
+        end
+    end
+  end
+
+  defp render_playbook_html(conn, playbook, others) do
+    conn
+    |> merge_assigns(
+      [page_title: playbook.title, page_description: playbook.summary] ++ Layouts.frame(conn, [])
+    )
+    |> put_view(html: RegentsWeb.Patchbay.PlaybookHTML)
+    |> render(:show, playbook: playbook, others: others)
   end
 end

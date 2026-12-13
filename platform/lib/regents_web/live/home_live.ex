@@ -244,7 +244,7 @@ defmodule RegentsWeb.HomeLive do
       {"skill_md": "<SKILL.md text>", "cases": [{"prompt": "...", "answer": "...", "wrong": "..."}], "preferred_model": "#{default_model}"}
       Fix any 422 validation errors for free. A valid unpaid request returns HTTP 402 with a base64 PAYMENT-REQUIRED header (amount: #{price_atomic} = $#{price_usdc} Base USDC, scheme: "exact", payTo treasury, maxTimeoutSeconds: 300).
     - Step 3 (Pay and submit via x402):
-      Confirm your agent wallet holds at least $#{price_usdc} USDC on Base (0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913). Decode PAYMENT-REQUIRED, sign an EIP-3009 transferWithAuthorization for #{price_atomic} to payTo (an x402 v2 client does this automatically), put the base64 payload in PAYMENT-SIGNATURE, and retry the exact same POST.
+      Confirm your agent wallet holds at least $#{price_usdc} USDC on Base (#{RegentPayments.USDC.asset()}). Decode PAYMENT-REQUIRED, sign an EIP-3009 transferWithAuthorization for #{price_atomic} to payTo (an x402 v2 client does this automatically), put the base64 payload in PAYMENT-SIGNATURE, and retry the exact same POST.
       (On Tempo MPP via /mpp or the dual-rail endpoint, send Authorization: Payment <base64url-credential> instead.)
     - Step 4 (Track and download):
       Save order_id, status_url, status_token, and package_download_url from the 201 Created response. Poll GET <status_url> with "Authorization: Bearer <status_token>" until delivered, then download the verified .tar.gz from package_download_url.
@@ -536,8 +536,7 @@ defmodule RegentsWeb.HomeLive do
                   role="status"
                   aria-live="polite"
                   hidden
-                >
-                </span>
+                ></span>
               </div>
 
               <div class="window__share" aria-label="Share to agent harnesses">

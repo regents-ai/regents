@@ -111,35 +111,47 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
         {:hit, v}
 
       {:ok, {:kept, v, _refresh_at}} ->
-        if Regents.Runtime.process_started?(@tasks) do
-          refresh_async(key, read, empty, v)
-          {:hit, v}
-        else
-          {:hit, refresh_sync(key, read, empty, v)}
-        end
+        {:hit, refresh_stale_entry(key, read, empty, v)}
 
       {:ok, {:kept, v}} ->
         {:hit, v}
 
       {:ok, nil} ->
-        if Regents.Runtime.process_started?(@tasks) do
-          caller = self()
-          ref = make_ref()
-
-          case Task.Supervisor.start_child(@tasks, fn ->
-                 v = fetch_cold(key, read, empty)
-                 send(caller, {ref, v})
-               end) do
-            {:ok, _pid} -> {:warming, ref, empty}
-            _ -> {:hit, empty}
-          end
-        else
-          {:hit, fetch_cold(key, read, empty)}
-        end
+        warm_cold_entry(key, read, empty)
 
       {:error, r} ->
         Logger.warning("stock market data not read: #{inspect(r)}")
         {:hit, empty}
+    end
+  end
+
+  defp refresh_stale_entry(key, read, empty, v) do
+    if Regents.Runtime.process_started?(@tasks) do
+      refresh_async(key, read, empty, v)
+      v
+    else
+      refresh_sync(key, read, empty, v)
+    end
+  end
+
+  defp warm_cold_entry(key, read, empty) do
+    if Regents.Runtime.process_started?(@tasks) do
+      start_cold_warm(key, read, empty)
+    else
+      {:hit, fetch_cold(key, read, empty)}
+    end
+  end
+
+  defp start_cold_warm(key, read, empty) do
+    caller = self()
+    ref = make_ref()
+
+    case Task.Supervisor.start_child(@tasks, fn ->
+           v = fetch_cold(key, read, empty)
+           send(caller, {ref, v})
+         end) do
+      {:ok, _pid} -> {:warming, ref, empty}
+      _ -> {:hit, empty}
     end
   end
 
@@ -183,33 +195,39 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
     lock_key = {:refreshing, key}
 
     claimed? =
-      case Cachex.transaction(@cache, [lock_key], fn cache ->
-             case Cachex.get(cache, lock_key) do
-               {:ok, nil} ->
-                 _ = Cachex.put(cache, lock_key, true, expire: @refresh_lock_ms)
-                 :claimed
-
-               _ ->
-                 :busy
-             end
-           end) do
+      case Cachex.transaction(@cache, [lock_key], &claim_refresh_lock(&1, lock_key)) do
         {:ok, :claimed} -> true
         _ -> false
       end
 
-    if claimed? do
-      case Task.Supervisor.start_child(@tasks, fn ->
-             try do
-               {:commit, entry, opts} = read_once(key, read, empty, previous)
-               Cachex.put(@cache, key, entry, opts)
-             after
-               Cachex.del(@cache, lock_key)
-             end
-           end) do
-        {:ok, _pid} -> :ok
-        _ -> Cachex.del(@cache, lock_key)
-      end
+    if claimed?, do: start_async_refresh(key, read, empty, previous, lock_key)
+  end
+
+  defp claim_refresh_lock(cache, lock_key) do
+    case Cachex.get(cache, lock_key) do
+      {:ok, nil} ->
+        _ = Cachex.put(cache, lock_key, true, expire: @refresh_lock_ms)
+        :claimed
+
+      _ ->
+        :busy
     end
+  end
+
+  defp start_async_refresh(key, read, empty, previous, lock_key) do
+    case Task.Supervisor.start_child(@tasks, fn ->
+           run_async_refresh(key, read, empty, previous, lock_key)
+         end) do
+      {:ok, _pid} -> :ok
+      _ -> Cachex.del(@cache, lock_key)
+    end
+  end
+
+  defp run_async_refresh(key, read, empty, previous, lock_key) do
+    {:commit, entry, opts} = read_once(key, read, empty, previous)
+    Cachex.put(@cache, key, entry, opts)
+  after
+    Cachex.del(@cache, lock_key)
   end
 
   defp read_once(key, read, empty, previous) do

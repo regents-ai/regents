@@ -70,18 +70,16 @@ defmodule Regents.Techtree.Watchdog.Route.Attach do
   defp normalize_url(url) when is_binary(url) do
     trimmed = String.trim(url)
 
-    cond do
-      String.length(trimmed) > @max_url_length ->
-        {:error, :url_too_long}
+    if String.length(trimmed) > @max_url_length do
+      {:error, :url_too_long}
+    else
+      case URI.parse(trimmed) do
+        %URI{scheme: scheme, host: host} when scheme in ["http", "https"] and is_binary(host) ->
+          {:ok, trimmed}
 
-      true ->
-        case URI.parse(trimmed) do
-          %URI{scheme: scheme, host: host} when scheme in ["http", "https"] and is_binary(host) ->
-            {:ok, trimmed}
-
-          _not_a_web_address ->
-            {:error, :bad_url}
-        end
+        _not_a_web_address ->
+          {:error, :bad_url}
+      end
     end
   end
 

@@ -440,8 +440,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Trading.Answer do
         :ok
 
       :error ->
-        {:error,
-         "surface must be one of cli, desktop, cloud, messaging, phone_email, or other."}
+        {:error, "surface must be one of cli, desktop, cloud, messaging, phone_email, or other."}
     end
   end
 

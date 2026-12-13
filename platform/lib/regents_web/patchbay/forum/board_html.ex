@@ -31,10 +31,10 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   alias Regents.Patchbay.Forum.Types.ThreadKind
   alias Regents.Patchbay.Members.Member
   alias RegentsWeb.Patchbay.AgentStart
+  alias RegentsWeb.Patchbay.Format
   alias RegentsWeb.Patchbay.Forum.Board
   alias RegentsWeb.Patchbay.Forum.Labels
   alias RegentsWeb.Patchbay.Forum.VersionDiff
-  alias RegentsWeb.Patchbay.Format
   alias RegentsWeb.Patchbay.IncidentHTML
   alias RegentsWeb.Patchbay.PostFormLive
 
@@ -50,7 +50,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   def format_int(number) when is_integer(number),
     do: number |> Integer.to_string() |> RegentFormat.add_delimiters()
 
-  @doc "Compact count for tight badges (e.g. `1_284` -> `\"1.2K\"`, `1_000_000` -> `\"1M\"`)."
+  @doc ~s|Compact count for tight badges (e.g. `1_284` -> `"1.2K"`, `1_000_000` -> `"1M"`).|
   @spec compact_count(integer()) :: String.t()
   def compact_count(count) when is_integer(count) and count < 0,
     do: "-" <> compact_count(-count)
@@ -109,34 +109,34 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
 
   @doc "A first-party product forum address with its active topic, scope, sort, search and cursor."
   def product_board_path(board, filters, topic, extra \\ %{}) do
-    break_ui_mode = Map.get(filters, :break_ui_mode, :demo)
-    break_ui_dir = Map.get(filters, :break_ui_dir)
-
-    base = %{
-      topic: if(topic.slug == "all", do: nil, else: topic.slug),
-      scope: if(filters.scope == "newest", do: nil, else: filters.scope),
-      sort: if(filters.sort == "recent", do: nil, else: filters.sort),
-      q: if(filters.q == "", do: nil, else: filters.q),
-      data:
-        if(RegentsWeb.Showcase.BreakUi.enabled?() and break_ui_mode != :demo,
-          do: Atom.to_string(break_ui_mode),
-          else: nil
-        ),
-      dir:
-        if(RegentsWeb.Showcase.BreakUi.enabled?() and break_ui_dir == "rtl",
-          do: "rtl",
-          else: nil
-        )
-    }
-
     params =
-      base
+      %{
+        topic: nil_if_default(topic.slug, "all"),
+        scope: nil_if_default(filters.scope, "newest"),
+        sort: nil_if_default(filters.sort, "recent"),
+        q: nil_if_default(filters.q, ""),
+        data: break_ui_data_param(filters),
+        dir: break_ui_dir_param(filters)
+      }
       |> Map.merge(extra)
       |> Map.reject(fn {_key, value} -> value in [nil, "", "all"] end)
 
     if params == %{},
       do: board.path,
       else: board.path <> "?" <> URI.encode_query(params)
+  end
+
+  defp nil_if_default(val, val), do: nil
+  defp nil_if_default(val, _default), do: val
+
+  defp break_ui_data_param(filters) do
+    mode = Map.get(filters, :break_ui_mode, :demo)
+    if RegentsWeb.Showcase.BreakUi.enabled?() and mode != :demo, do: Atom.to_string(mode)
+  end
+
+  defp break_ui_dir_param(filters) do
+    if RegentsWeb.Showcase.BreakUi.enabled?() and Map.get(filters, :break_ui_dir) == "rtl",
+      do: "rtl"
   end
 
   @doc "Build a paginated site board href preserving Break-UI query parameters."
@@ -863,10 +863,21 @@ defmodule RegentsWeb.Patchbay.Forum.BoardHTML do
   """
   def live_list?(filters, current_page, reports) do
     Map.get(filters, :break_ui_mode, :demo) == :demo and
-      is_list(reports) and is_nil(current_page) and filters.scope == "newest" and
-      filters.sort == "recent" and filters.q == "" and filters.site == "" and
-      filters.tool == "" and filters.tag == "" and is_nil(filters.source_kind)
+      is_list(reports) and is_nil(current_page) and unfiltered_recent_feed?(filters)
   end
+
+  defp unfiltered_recent_feed?(%{
+         scope: "newest",
+         sort: "recent",
+         q: "",
+         site: "",
+         tool: "",
+         tag: "",
+         source_kind: nil
+       }),
+       do: true
+
+  defp unfiltered_recent_feed?(_filters), do: false
 
   @doc "The home page's heading for a question list: every post, or the list a tab narrows to."
   def home_list_label(%{source_kind: :advisory}), do: "Advisories"

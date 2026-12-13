@@ -268,10 +268,17 @@ defmodule Regents.Patchbay.TelemetryBoard do
         by_name = Map.new(grids, &{&1.grid, grid_pass_stats(&1)})
         total_tested = Enum.reduce(Map.values(by_name), 0, &(&2 + &1.tested))
         total_passed = Enum.reduce(Map.values(by_name), 0, &(&2 + &1.passed))
+
         pct =
           if total_tested == 0,
             do: 0,
-            else: total_passed |> Kernel.*(100) |> Kernel./(total_tested) |> round() |> max(0) |> min(100)
+            else:
+              total_passed
+              |> Kernel.*(100)
+              |> Kernel./(total_tested)
+              |> round()
+              |> max(0)
+              |> min(100)
 
         %{
           pass_pct: pct,
@@ -311,6 +318,7 @@ defmodule Regents.Patchbay.TelemetryBoard do
       if tested == [],
         do: 0,
         else: passed |> Kernel.*(100) |> Kernel./(length(tested)) |> round() |> max(0) |> min(100)
+
     %{tested: length(tested), passed: passed, pct: pct}
   end
 
@@ -374,39 +382,35 @@ defmodule Regents.Patchbay.TelemetryBoard do
   end
 
   defp commerce_service_chip(svc) do
-    protos = svc["protocols"] || []
-
-    proto =
-      cond do
-        "x402" in protos -> "x402"
-        "mpp" in protos -> "MPP"
-        true -> "API"
-      end
-
-    probe_meta =
-      if svc["http_status"] && svc["latency_ms"] do
-        latency =
-          case svc["latency_ms"] do
-            ms when is_integer(ms) ->
-              ms |> Integer.to_string() |> RegentFormat.add_delimiters()
-
-            ms ->
-              to_string(ms)
-          end
-
-        "HTTP #{svc["http_status"]} · #{latency}ms"
-      else
-        svc["avg_price"] || ""
-      end
-
     %{
       kind: :service,
-      badge: proto,
+      badge: service_protocol_badge(svc["protocols"] || []),
       label: svc["name"],
-      meta: probe_meta,
+      meta: service_probe_meta(svc),
       href: "/patchbay/#{svc["domain"]}"
     }
   end
+
+  defp service_protocol_badge(protos) do
+    cond do
+      "x402" in protos -> "x402"
+      "mpp" in protos -> "MPP"
+      true -> "API"
+    end
+  end
+
+  defp service_probe_meta(%{"http_status" => status, "latency_ms" => latency_ms})
+       when not is_nil(status) and not is_nil(latency_ms) do
+    latency =
+      case latency_ms do
+        ms when is_integer(ms) -> ms |> Integer.to_string() |> RegentFormat.add_delimiters()
+        ms -> to_string(ms)
+      end
+
+    "HTTP #{status} · #{latency}ms"
+  end
+
+  defp service_probe_meta(svc), do: svc["avg_price"] || ""
 
   defp build_webmcp_ticker(tracked) do
     tracked

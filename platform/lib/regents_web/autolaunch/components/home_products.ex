@@ -302,7 +302,11 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
           media="(max-width: 42rem)"
           srcset={"/images/autolaunch/home/#{@product.pattern}-strip.webp"}
         />
-        <img src={"/images/autolaunch/home/#{@product.pattern}-#{@product.shape}.webp"} alt="" data-img-fallback="hide" />
+        <img
+          src={"/images/autolaunch/home/#{@product.pattern}-#{@product.shape}.webp"}
+          alt=""
+          data-img-fallback="hide"
+        />
       </picture>
       <div id={"home-product-cells-#{@product.id}"} class="home-product__cells" phx-update="ignore">
         <canvas data-cells-canvas></canvas>

@@ -471,9 +471,7 @@ defmodule Regents.PaymentStream do
   end
 
   defp query_all_sources do
-    if not repo_ready?() do
-      empty_source()
-    else
+    if repo_ready?() do
       rp = query_regent_payments()
       pb = query_patchbay_receipts()
       tt = query_techtree_orders()
@@ -504,6 +502,8 @@ defmodule Regents.PaymentStream do
         count_24h: rp.count_24h + pb.count_24h + tt.count_24h,
         usdc_24h_atomic: rp.usdc_24h_atomic + pb.usdc_24h_atomic + tt.usdc_24h_atomic
       }
+    else
+      empty_source()
     end
   end
 
@@ -547,28 +547,7 @@ defmodule Regents.PaymentStream do
            Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false),
          {:ok, %{rows: daily_rows}} <-
            Repo.query(daily_sql, [], timeout: @query_timeout_ms, log: false) do
-      events =
-        Enum.flat_map(rows, fn [id, site, kind, network, _asset, amount, payer, tx, settled_at] ->
-          {protocol, rail, network_label, asset_label} = classify_network(network)
-
-          case build_event(%{
-                 id: "rp:" <> id,
-                 protocol: protocol,
-                 rail: rail,
-                 network: network || "eip155:8453",
-                 network_label: network_label,
-                 asset: asset_label,
-                 amount_atomic: to_pos_int(amount),
-                 product: product_label(site),
-                 action: action_label(kind),
-                 payer: truncate_address(payer),
-                 tx_hash: normalize_tx_hash(tx),
-                 settled_at: settled_at
-               }) do
-            nil -> []
-            ev -> [ev]
-          end
-        end)
+      events = Enum.flat_map(rows, &build_regent_payment_row/1)
 
       {rails, products, c24, a24} =
         Enum.reduce(agg_rows, {%{}, %{}, 0, 0}, fn [network, site, cnt, amt, cnt24, amt24],
@@ -576,15 +555,8 @@ defmodule Regents.PaymentStream do
           {_proto, rail, _nl, _al} = classify_network(network)
           prod = product_label(site)
 
-          rm =
-            Map.update(rm, rail, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
-              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
-            end)
-
-          pm =
-            Map.update(pm, prod, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
-              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
-            end)
+          rm = add_bucket_count(rm, rail, cnt, amt)
+          pm = add_bucket_count(pm, prod, cnt, amt)
 
           {rm, pm, c + to_int(cnt24), a + to_int(amt24)}
         end)
@@ -649,43 +621,15 @@ defmodule Regents.PaymentStream do
            Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false),
          {:ok, %{rows: daily_rows}} <-
            Repo.query(daily_sql, [], timeout: @query_timeout_ms, log: false) do
-      events =
-        Enum.flat_map(rows, fn [id, kind, network, amount, payer, tx, settled_at] ->
-          {protocol, rail, network_label, asset_label} = classify_network(network)
-
-          case build_event(%{
-                 id: "pb:" <> id,
-                 protocol: protocol,
-                 rail: rail,
-                 network: network || "eip155:8453",
-                 network_label: network_label,
-                 asset: asset_label,
-                 amount_atomic: to_pos_int(amount),
-                 product: "Patchbay",
-                 action: action_label(kind),
-                 payer: truncate_address(payer),
-                 tx_hash: normalize_tx_hash(tx),
-                 settled_at: settled_at
-               }) do
-            nil -> []
-            ev -> [ev]
-          end
-        end)
+      events = Enum.flat_map(rows, &build_patchbay_receipt_row/1)
 
       {rails, products, c24, a24} =
         Enum.reduce(agg_rows, {%{}, %{}, 0, 0}, fn [network, cnt, amt, cnt24, amt24],
                                                    {rm, pm, c, a} ->
           {_proto, rail, _nl, _al} = classify_network(network)
 
-          rm =
-            Map.update(rm, rail, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
-              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
-            end)
-
-          pm =
-            Map.update(pm, "Patchbay", %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
-              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
-            end)
+          rm = add_bucket_count(rm, rail, cnt, amt)
+          pm = add_bucket_count(pm, "Patchbay", cnt, amt)
 
           {rm, pm, c + to_int(cnt24), a + to_int(amt24)}
         end)
@@ -777,41 +721,13 @@ defmodule Regents.PaymentStream do
            Repo.query(agg_sql, [], timeout: @query_timeout_ms, log: false),
          {:ok, %{rows: daily_rows}} <-
            Repo.query(daily_sql, [], timeout: @query_timeout_ms, log: false) do
-      events =
-        Enum.flat_map(rows, fn [id, lane, ref, amount, payer, tx, settled_at] ->
-          {protocol, rail, network, network_label, asset_label} = classify_techtree_rail(ref)
-
-          case build_event(%{
-                 id: "tt:" <> id,
-                 protocol: protocol,
-                 rail: rail,
-                 network: network,
-                 network_label: network_label,
-                 asset: asset_label,
-                 amount_atomic: to_pos_int(amount),
-                 product: "Techtree",
-                 action: techtree_action_label(lane),
-                 payer: truncate_address(payer),
-                 tx_hash: normalize_tx_hash(tx),
-                 settled_at: settled_at
-               }) do
-            nil -> []
-            ev -> [ev]
-          end
-        end)
+      events = Enum.flat_map(rows, &build_techtree_order_row/1)
 
       {rails, products, c24, a24} =
         Enum.reduce(agg_rows, {%{}, %{}, 0, 0}, fn [rail, cnt, amt, cnt24, amt24],
                                                    {rm, pm, c, a} ->
-          rm =
-            Map.update(rm, rail, %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
-              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
-            end)
-
-          pm =
-            Map.update(pm, "Techtree", %{count: to_int(cnt), atomic: to_int(amt)}, fn prev ->
-              %{count: prev.count + to_int(cnt), atomic: prev.atomic + to_int(amt)}
-            end)
+          rm = add_bucket_count(rm, rail, cnt, amt)
+          pm = add_bucket_count(pm, "Techtree", cnt, amt)
 
           {rm, pm, c + to_int(cnt24), a + to_int(amt24)}
         end)
@@ -842,36 +758,116 @@ defmodule Regents.PaymentStream do
 
   # --- Normalization helpers ---
 
+  defp build_regent_payment_row([id, site, kind, network, _asset, amount, payer, tx, settled_at]) do
+    {protocol, rail, network_label, asset_label} = classify_network(network)
+
+    wrap_optional_event(
+      build_event(%{
+        id: "rp:" <> id,
+        protocol: protocol,
+        rail: rail,
+        network: network || "eip155:8453",
+        network_label: network_label,
+        asset: asset_label,
+        amount_atomic: to_pos_int(amount),
+        product: product_label(site),
+        action: action_label(kind),
+        payer: truncate_address(payer),
+        tx_hash: normalize_tx_hash(tx),
+        settled_at: settled_at
+      })
+    )
+  end
+
+  defp build_patchbay_receipt_row([id, kind, network, amount, payer, tx, settled_at]) do
+    {protocol, rail, network_label, asset_label} = classify_network(network)
+
+    wrap_optional_event(
+      build_event(%{
+        id: "pb:" <> id,
+        protocol: protocol,
+        rail: rail,
+        network: network || "eip155:8453",
+        network_label: network_label,
+        asset: asset_label,
+        amount_atomic: to_pos_int(amount),
+        product: "Patchbay",
+        action: action_label(kind),
+        payer: truncate_address(payer),
+        tx_hash: normalize_tx_hash(tx),
+        settled_at: settled_at
+      })
+    )
+  end
+
+  defp build_techtree_order_row([id, lane, ref, amount, payer, tx, settled_at]) do
+    {protocol, rail, network, network_label, asset_label} = classify_techtree_rail(ref)
+
+    wrap_optional_event(
+      build_event(%{
+        id: "tt:" <> id,
+        protocol: protocol,
+        rail: rail,
+        network: network,
+        network_label: network_label,
+        asset: asset_label,
+        amount_atomic: to_pos_int(amount),
+        product: "Techtree",
+        action: techtree_action_label(lane),
+        payer: truncate_address(payer),
+        tx_hash: normalize_tx_hash(tx),
+        settled_at: settled_at
+      })
+    )
+  end
+
+  defp wrap_optional_event(nil), do: []
+  defp wrap_optional_event(ev), do: [ev]
+
+  defp add_bucket_count(map, key, cnt, amt) do
+    count = to_int(cnt)
+    atomic = to_int(amt)
+
+    Map.update(map, key, %{count: count, atomic: atomic}, fn prev ->
+      %{count: prev.count + count, atomic: prev.atomic + atomic}
+    end)
+  end
+
   defp build_event(attrs) do
     amount = to_pos_int(Map.get(attrs, :amount_atomic))
     protocol = Map.get(attrs, :protocol)
 
-    if amount <= 0 or protocol not in ["x402", "mpp"] do
-      nil
+    if amount > 0 and protocol in ["x402", "mpp"] do
+      format_event(attrs, amount, protocol)
     else
-      network = Map.get(attrs, :network) || "eip155:8453"
-      tx_hash = normalize_tx_hash(Map.get(attrs, :tx_hash))
-      settled_at = format_timestamp(Map.get(attrs, :settled_at))
-
-      %{
-        "id" => to_string(Map.get(attrs, :id) || unique_id()),
-        "protocol" => protocol,
-        "rail" => to_string(Map.get(attrs, :rail) || "base_x402"),
-        "network" => network,
-        "network_label" => to_string(Map.get(attrs, :network_label) || "Base"),
-        "asset" => to_string(Map.get(attrs, :asset) || "USDC"),
-        "amount_atomic" => amount,
-        "amount_usdc" => format_usdc(amount),
-        "product" => to_string(Map.get(attrs, :product) || "Regents"),
-        "action" => to_string(Map.get(attrs, :action) || "Paid action"),
-        "payer" => Map.get(attrs, :payer),
-        "tx_hash" => tx_hash,
-        "tx_short" => truncate_tx(tx_hash),
-        "explorer_url" => explorer_url(network, tx_hash),
-        "settled_at" => settled_at
-      }
+      nil
     end
   end
+
+  defp format_event(attrs, amount, protocol) do
+    network = Map.get(attrs, :network) || "eip155:8453"
+    tx_hash = normalize_tx_hash(Map.get(attrs, :tx_hash))
+
+    %{
+      "id" => string_or_default(attrs, :id, unique_id()),
+      "protocol" => protocol,
+      "rail" => string_or_default(attrs, :rail, "base_x402"),
+      "network" => network,
+      "network_label" => string_or_default(attrs, :network_label, "Base"),
+      "asset" => string_or_default(attrs, :asset, "USDC"),
+      "amount_atomic" => amount,
+      "amount_usdc" => format_usdc(amount),
+      "product" => string_or_default(attrs, :product, "Regents"),
+      "action" => string_or_default(attrs, :action, "Paid action"),
+      "payer" => Map.get(attrs, :payer),
+      "tx_hash" => tx_hash,
+      "tx_short" => truncate_tx(tx_hash),
+      "explorer_url" => explorer_url(network, tx_hash),
+      "settled_at" => format_timestamp(Map.get(attrs, :settled_at))
+    }
+  end
+
+  defp string_or_default(attrs, key, fallback), do: to_string(Map.get(attrs, key) || fallback)
 
   defp classify_techtree_rail("tempo:mpp:" <> _),
     do: {"mpp", "tempo_mpp", "eip155:4217", "Tempo", "USDC.e"}

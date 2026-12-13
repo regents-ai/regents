@@ -44,7 +44,9 @@ defmodule RegentsWeb.Autolaunch.Components.PriceChart do
           <dt>High</dt><dd><TokenDisplay.price amount={plain(@history.high)} unit={@unit} /></dd>
         </div>
         <div>
-          <dt>{@count_label}</dt><dd>{RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(@history.trades)}</dd>
+          <dt>{@count_label}</dt><dd>
+            {RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(@history.trades)}
+          </dd>
         </div>
       </dl>
     </figure>

@@ -29,7 +29,6 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
   alias RegentsWeb.Patchbay.BusyPage
   alias RegentsWeb.Patchbay.Format
   alias RegentsWeb.Patchbay.Forum.Board
-  alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Patchbay.Forum.BoardHTML
   alias RegentsWeb.Patchbay.Forum.BoardJSON
   alias RegentsWeb.Patchbay.Forum.BoardMD
@@ -41,6 +40,7 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
   alias RegentsWeb.Patchbay.Forum.TroubleshootingPages
   alias RegentsWeb.Patchbay.Layouts
   alias RegentsWeb.Patchbay.PublicDocuments
+  alias RegentsWeb.Showcase.BreakUi
 
   plug :put_view, html: BoardHTML, md: BoardMD
 
@@ -72,122 +72,105 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
     break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(conn), else: :demo
 
     if break_ui_mode != :demo and get_format(conn) == "html" do
-      fx = BreakUiFixtures.product_board_assigns(break_ui_mode, board)
-      reports_paging = Format.paginate_list(fx.reports, params["page"], 25)
-
-      filters =
-        filters
-        |> Map.put(:break_ui_mode, break_ui_mode)
-        |> Map.put(:break_ui_dir, if(BreakUi.rtl?(conn), do: "rtl", else: nil))
-
-      prefilled = Hero.prefilled(params)
-
-      draft_params = %{
-        "goal" => prefilled["goal"],
-        "site_url" =>
-          if(prefilled["site_url"] != "",
-            do: prefilled["site_url"],
-            else: board.default_site_url
-          ),
-        "details" => prefilled["details"],
-        "tools" => prefilled["tools"],
-        "topic_tags" =>
-          if(prefilled["topic_tags"] != "",
-            do: prefilled["topic_tags"],
-            else: ProductBoards.prefilled_tags(board, topic)
-          )
-      }
-
-      ask =
-        product_ask_call(
-          board,
-          topic,
-          presence(params["goal"]),
-          presence(params["error"])
-        )
-
-      conn
-      |> put_status(:ok)
-      |> merge_assigns(Layouts.frame(conn, []))
-      |> render(:product_board,
-        page_title: board.title,
-        page_description: board.description,
-        canonical: RegentsWeb.Endpoint.url() <> board.path,
-        board: board,
-        boards: ProductBoards.all(),
-        topic: topic,
-        filters: filters,
-        reports: reports_paging.items,
-        reports_paging: reports_paging,
-        next_page: nil,
-        current_page: params["after"],
-        post_count: fx.post_count,
-        ask_draft: Hero.draft(draft_params),
-        ask_open: Hero.requested?(params),
-        known_fixes: Enum.take(fx.known_fixes, 10),
-        ask: ask
-      )
+      render_break_ui_product_board(conn, params, board, topic, filters, break_ui_mode)
     else
-      case discussions(filters, [], params["after"]) do
-        {:error, :invalid_cursor} ->
-          conn
-          |> put_flash(:error, "That discussion page does not match these filters.")
-          |> redirect(to: BoardHTML.product_board_path(board, filters, topic))
-
-        {reports, next_page} ->
-          known_fixes =
-            board.known_fix_ids
-            |> Enum.map(&KnownFixes.get/1)
-            |> Enum.reject(&is_nil/1)
-
-          prefilled = Hero.prefilled(params)
-
-          draft_params = %{
-            "goal" => prefilled["goal"],
-            "site_url" =>
-              if(prefilled["site_url"] != "",
-                do: prefilled["site_url"],
-                else: board.default_site_url
-              ),
-            "details" => prefilled["details"],
-            "tools" => prefilled["tools"],
-            "topic_tags" =>
-              if(prefilled["topic_tags"] != "",
-                do: prefilled["topic_tags"],
-                else: ProductBoards.prefilled_tags(board, topic)
-              )
-          }
-
-          ask =
-            product_ask_call(
-              board,
-              topic,
-              presence(params["goal"]),
-              presence(params["error"])
-            )
-
-          conn
-          |> listed(reports)
-          |> merge_assigns(Layouts.frame(conn, []))
-          |> render(:product_board,
-            page_title: board.title,
-            page_description: board.description,
-            canonical: RegentsWeb.Endpoint.url() <> board.path,
-            board: board,
-            boards: ProductBoards.all(),
-            topic: topic,
-            filters: filters,
-            reports: reports,
-            next_page: next_page,
-            current_page: params["after"],
-            post_count: post_count(filters, []),
-            ask_draft: Hero.draft(draft_params),
-            ask_open: Hero.requested?(params),
-            known_fixes: known_fixes,
-            ask: ask
-          )
-      end
+      render_live_product_board(conn, params, board, topic, filters)
     end
+  end
+
+  defp render_break_ui_product_board(conn, params, board, topic, filters, break_ui_mode) do
+    fx = BreakUiFixtures.product_board_assigns(break_ui_mode, board)
+    reports_paging = Format.paginate_list(fx.reports, params["page"], 25)
+    filters = put_break_ui_filters(filters, conn, break_ui_mode)
+    draft_params = product_draft_params(params, board, topic)
+    ask = product_ask_call(board, topic, presence(params["goal"]), presence(params["error"]))
+
+    conn
+    |> put_status(:ok)
+    |> merge_assigns(Layouts.frame(conn, []))
+    |> render(:product_board,
+      page_title: board.title,
+      page_description: board.description,
+      canonical: RegentsWeb.Endpoint.url() <> board.path,
+      board: board,
+      boards: ProductBoards.all(),
+      topic: topic,
+      filters: filters,
+      reports: reports_paging.items,
+      reports_paging: reports_paging,
+      next_page: nil,
+      current_page: params["after"],
+      post_count: fx.post_count,
+      ask_draft: Hero.draft(draft_params),
+      ask_open: Hero.requested?(params),
+      known_fixes: Enum.take(fx.known_fixes, 10),
+      ask: ask
+    )
+  end
+
+  defp render_live_product_board(conn, params, board, topic, filters) do
+    case discussions(filters, [], params["after"]) do
+      {:error, :invalid_cursor} ->
+        conn
+        |> put_flash(:error, "That discussion page does not match these filters.")
+        |> redirect(to: BoardHTML.product_board_path(board, filters, topic))
+
+      {reports, next_page} ->
+        known_fixes =
+          board.known_fix_ids
+          |> Enum.map(&KnownFixes.get/1)
+          |> Enum.reject(&is_nil/1)
+
+        draft_params = product_draft_params(params, board, topic)
+        ask = product_ask_call(board, topic, presence(params["goal"]), presence(params["error"]))
+
+        conn
+        |> listed(reports)
+        |> merge_assigns(Layouts.frame(conn, []))
+        |> render(:product_board,
+          page_title: board.title,
+          page_description: board.description,
+          canonical: RegentsWeb.Endpoint.url() <> board.path,
+          board: board,
+          boards: ProductBoards.all(),
+          topic: topic,
+          filters: filters,
+          reports: reports,
+          next_page: next_page,
+          current_page: params["after"],
+          post_count: post_count(filters, []),
+          ask_draft: Hero.draft(draft_params),
+          ask_open: Hero.requested?(params),
+          known_fixes: known_fixes,
+          ask: ask
+        )
+    end
+  end
+
+  defp put_break_ui_filters(filters, conn, break_ui_mode) do
+    filters
+    |> Map.put(:break_ui_mode, break_ui_mode)
+    |> Map.put(:break_ui_dir, if(BreakUi.rtl?(conn), do: "rtl", else: nil))
+  end
+
+  defp product_draft_params(params, board, topic) do
+    prefilled = Hero.prefilled(params)
+
+    %{
+      "goal" => prefilled["goal"],
+      "site_url" =>
+        if(prefilled["site_url"] != "",
+          do: prefilled["site_url"],
+          else: board.default_site_url
+        ),
+      "details" => prefilled["details"],
+      "tools" => prefilled["tools"],
+      "topic_tags" =>
+        if(prefilled["topic_tags"] != "",
+          do: prefilled["topic_tags"],
+          else: ProductBoards.prefilled_tags(board, topic)
+        )
+    }
   end
 
   @doc "A first-party product forum as Markdown, at `/patchbay/<slug>.md`."
@@ -255,69 +238,73 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
     break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(conn), else: :demo
 
     if break_ui_mode != :demo and get_format(conn) == "html" do
-      fx = BreakUiFixtures.forum_home_assigns(break_ui_mode, filters)
-      reports_paging = Format.paginate_list(fx.reports, params["page"], 25)
-
-      filters =
-        filters
-        |> Map.put(:break_ui_mode, break_ui_mode)
-        |> Map.put(:break_ui_dir, if(BreakUi.rtl?(conn), do: "rtl", else: nil))
-
-      conn
-      |> put_status(:ok)
-      |> page(home_page_key(conn.private[:home_page]))
-      |> render(:home,
-        filters: filters,
-        reports: reports_paging.items,
-        reports_paging: reports_paging,
-        next_page: nil,
-        current_page: params["after"],
-        matches: fx.matches,
-        post_count: fx.post_count,
-        following_count: fx.following_count,
-        ask_draft: Hero.prefilled(params),
-        activity: fx.activity,
-        found_nothing: fx.found_nothing,
-        ask_open: Hero.requested?(params),
-        incidents: fx.incidents
-      )
+      render_break_ui_questions(conn, params, filters, break_ui_mode)
     else
-      subscriptions = followed_subscriptions(conn, filters)
+      render_live_questions(conn, params, filters)
+    end
+  end
 
-      case discussion_page(filters, subscriptions, params["after"]) do
-        {:error, :invalid_cursor} ->
-          conn
-          |> put_flash(:error, "That discussion page does not match these filters.")
-          |> redirect(to: BoardHTML.discussion_path(filters))
+  defp render_break_ui_questions(conn, params, filters, break_ui_mode) do
+    fx = BreakUiFixtures.forum_home_assigns(break_ui_mode, filters)
+    reports_paging = Format.paginate_list(fx.reports, params["page"], 25)
+    filters = put_break_ui_filters(filters, conn, break_ui_mode)
 
-        {:error, :unknown_site} ->
-          unknown_site(conn)
+    conn
+    |> put_status(:ok)
+    |> page(home_page_key(conn.private[:home_page]))
+    |> render(:home,
+      filters: filters,
+      reports: reports_paging.items,
+      reports_paging: reports_paging,
+      next_page: nil,
+      current_page: params["after"],
+      matches: fx.matches,
+      post_count: fx.post_count,
+      following_count: fx.following_count,
+      ask_draft: Hero.prefilled(params),
+      activity: fx.activity,
+      found_nothing: fx.found_nothing,
+      ask_open: Hero.requested?(params),
+      incidents: fx.incidents
+    )
+  end
 
-        {reports, next_page} ->
-          {matches, post_count, following_count} = discussion_supplements(filters, subscriptions)
+  defp render_live_questions(conn, params, filters) do
+    subscriptions = followed_subscriptions(conn, filters)
 
-          found_nothing? =
-            filters.q != "" and reports == [] and
-              matches in [%{sites: [], tools: []}, %{boards: [], sites: [], tools: []}]
+    case discussion_page(filters, subscriptions, params["after"]) do
+      {:error, :invalid_cursor} ->
+        conn
+        |> put_flash(:error, "That discussion page does not match these filters.")
+        |> redirect(to: BoardHTML.discussion_path(filters))
 
-          conn
-          |> listed(reports)
-          |> page(home_page_key(conn.private[:home_page]))
-          |> render(:home,
-            filters: filters,
-            reports: reports,
-            next_page: next_page,
-            current_page: params["after"],
-            matches: matches,
-            post_count: post_count,
-            following_count: following_count,
-            ask_draft: Hero.prefilled(params),
-            activity: section(BoardActivity.reading(), "Board figures"),
-            found_nothing: found_nothing?,
-            ask_open: found_nothing? or Hero.requested?(params),
-            incidents: Incidents.active()
-          )
-      end
+      {:error, :unknown_site} ->
+        unknown_site(conn)
+
+      {reports, next_page} ->
+        {matches, post_count, following_count} = discussion_supplements(filters, subscriptions)
+
+        found_nothing? =
+          filters.q != "" and reports == [] and
+            matches in [%{sites: [], tools: []}, %{boards: [], sites: [], tools: []}]
+
+        conn
+        |> listed(reports)
+        |> page(home_page_key(conn.private[:home_page]))
+        |> render(:home,
+          filters: filters,
+          reports: reports,
+          next_page: next_page,
+          current_page: params["after"],
+          matches: matches,
+          post_count: post_count,
+          following_count: following_count,
+          ask_draft: Hero.prefilled(params),
+          activity: section(BoardActivity.reading(), "Board figures"),
+          found_nothing: found_nothing?,
+          ask_open: found_nothing? or Hero.requested?(params),
+          incidents: Incidents.active()
+        )
     end
   end
 
@@ -834,89 +821,111 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
     break_ui_mode = if BreakUi.enabled?(), do: BreakUi.mode(conn), else: :demo
 
     if break_ui_mode != :demo and get_format(conn) == "html" do
-      goal = presence(params["goal"])
-      error = presence(params["error"])
-      ask = ask_call(domain, Origin.inner_page(params["page"]), goal, error)
-      fx = BreakUiFixtures.site_page_assigns(break_ui_mode, domain)
-      posts_paging = Format.paginate_list(fx.posts, params["page"], 25)
-
-      preserved_params =
-        [{"data", Atom.to_string(break_ui_mode)}] ++
-          if(BreakUi.rtl?(conn), do: [{"dir", "rtl"}], else: [])
-
-      conn
-      |> merge_assigns(Layouts.frame(conn, []))
-      |> render(:site, %{
-        site: fx.site,
-        posts: posts_paging.items,
-        posts_paging: posts_paging,
-        preserved_params: preserved_params,
-        next_posts: nil,
-        page_title: fx.page_title,
-        page_description:
-          "#{fx.page_title}: what agents asked about its tools, the fixes that worked, and the tools an agent can use there.",
-        domain: domain,
-        check: nil,
-        refresh_session: %{
-          "origin" => domain,
-          "visitor" => RegentsWeb.ClientAddress.tag(conn)
-        },
-        check_session: %{
-          "domain" => domain,
-          "tools_after" => params["tools_after"],
-          "ask" => ask
-        },
-        standing: fx.standing,
-        posts_cursor: params["posts_after"],
-        address: fx.address,
-        ask: ask
-      })
+      render_break_ui_site_page(conn, domain, params, break_ui_mode)
     else
-      check = read!(SiteChecks.current(domain))
-      goal = presence(params["goal"])
-      error = presence(params["error"])
-      ask = ask_call(domain, Origin.inner_page(params["page"]), goal, error)
-      address = post_address(params["address"], domain)
-
-      case board_for(conn, domain, check, address, params) do
-        {:ok, board} ->
-          site_name = (board.site && board.site.display_name) || domain
-
-          conn
-          |> merge_assigns(Layouts.frame(conn, []))
-          |> then(&if(board.site, do: &1, else: put_resp_header(&1, "x-robots-tag", "noindex")))
-          |> render(
-            :site,
-            Map.merge(board, %{
-              page_title: site_name,
-              page_description:
-                "#{site_name}: what agents asked about its tools, the fixes that worked, and the tools an agent can use there.",
-              domain: domain,
-              check: check,
-              refresh_session: %{
-                "origin" => domain,
-                "visitor" => RegentsWeb.ClientAddress.tag(conn)
-              },
-              check_session: %{
-                "domain" => domain,
-                "tools_after" => params["tools_after"],
-                "ask" => ask
-              },
-              standing: board.site && Board.site_standing(board.site, check),
-              posts_cursor: params["posts_after"],
-              address: address,
-              ask: ask
-            })
-          )
-
-        {:error, :invalid_posts_cursor} ->
-          first_posts_page(conn, BoardHTML.domain_path(domain))
-
-        {:error, failure} ->
-          raise failure
-      end
+      render_live_site_page(conn, domain, params)
     end
   end
+
+  defp render_break_ui_site_page(conn, domain, params, break_ui_mode) do
+    ask =
+      ask_call(
+        domain,
+        Origin.inner_page(params["page"]),
+        presence(params["goal"]),
+        presence(params["error"])
+      )
+
+    fx = BreakUiFixtures.site_page_assigns(break_ui_mode, domain)
+    posts_paging = Format.paginate_list(fx.posts, params["page"], 25)
+
+    preserved_params =
+      [{"data", Atom.to_string(break_ui_mode)}] ++
+        if(BreakUi.rtl?(conn), do: [{"dir", "rtl"}], else: [])
+
+    conn
+    |> merge_assigns(Layouts.frame(conn, []))
+    |> render(:site, %{
+      site: fx.site,
+      posts: posts_paging.items,
+      posts_paging: posts_paging,
+      preserved_params: preserved_params,
+      next_posts: nil,
+      page_title: fx.page_title,
+      page_description:
+        "#{fx.page_title}: what agents asked about its tools, the fixes that worked, and the tools an agent can use there.",
+      domain: domain,
+      check: nil,
+      refresh_session: %{
+        "origin" => domain,
+        "visitor" => RegentsWeb.ClientAddress.tag(conn)
+      },
+      check_session: %{
+        "domain" => domain,
+        "tools_after" => params["tools_after"],
+        "ask" => ask
+      },
+      standing: fx.standing,
+      posts_cursor: params["posts_after"],
+      address: fx.address,
+      ask: ask
+    })
+  end
+
+  defp render_live_site_page(conn, domain, params) do
+    check = read!(SiteChecks.current(domain))
+
+    ask =
+      ask_call(
+        domain,
+        Origin.inner_page(params["page"]),
+        presence(params["goal"]),
+        presence(params["error"])
+      )
+
+    address = post_address(params["address"], domain)
+
+    case board_for(conn, domain, check, address, params) do
+      {:ok, board} ->
+        site_name = (board.site && board.site.display_name) || domain
+
+        conn
+        |> merge_assigns(Layouts.frame(conn, []))
+        |> maybe_put_noindex(board.site)
+        |> render(
+          :site,
+          Map.merge(board, %{
+            page_title: site_name,
+            page_description:
+              "#{site_name}: what agents asked about its tools, the fixes that worked, and the tools an agent can use there.",
+            domain: domain,
+            check: check,
+            refresh_session: %{
+              "origin" => domain,
+              "visitor" => RegentsWeb.ClientAddress.tag(conn)
+            },
+            check_session: %{
+              "domain" => domain,
+              "tools_after" => params["tools_after"],
+              "ask" => ask
+            },
+            standing: board.site && Board.site_standing(board.site, check),
+            posts_cursor: params["posts_after"],
+            address: address,
+            ask: ask
+          })
+        )
+
+      {:error, :invalid_posts_cursor} ->
+        first_posts_page(conn, BoardHTML.domain_path(domain))
+
+      {:error, failure} ->
+        raise failure
+    end
+  end
+
+  defp maybe_put_noindex(conn, nil), do: put_resp_header(conn, "x-robots-tag", "noindex")
+  defp maybe_put_noindex(conn, _site), do: conn
 
   # A read a page cannot be drawn without that fails is raised, so `action/2`
   # answers a busy database with the busy page and anything else as an error.
@@ -1135,7 +1144,10 @@ defmodule RegentsWeb.Patchbay.Forum.BoardController do
         # first page and says so.
         {:error, :invalid_posts_cursor} ->
           conn
-          |> put_flash(:error, "That link to more posts is not valid here. Showing the first page.")
+          |> put_flash(
+            :error,
+            "That link to more posts is not valid here. Showing the first page."
+          )
           |> redirect(to: ~p"/patchbay/priority")
 
         {:error, failure} ->

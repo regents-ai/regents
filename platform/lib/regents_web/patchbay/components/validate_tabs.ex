@@ -31,6 +31,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
       )
 
     assigns = assign(assigns, :probe_checks_paging, probe_checks_paging)
+
     ~H"""
     <section class="pbt-panel pbt-diag-body">
       <form phx-submit="run_probe" phx-change="set_probe_form">
@@ -352,6 +353,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
       )
 
     assigns = assign(assigns, :matches_paging, matches_paging)
+
     ~H"""
     <section class="pbt-panel pbt-diag-body">
       <div class="pbt-stack-head">
@@ -441,8 +443,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
               @stack_result.cves_scanned,
               "mirrored cve.now critical",
               "mirrored cve.now criticals"
-            )}
-            · {format_int(@stack_result.kev_match_count)} KEV · {format_int(
+            )} · {format_int(@stack_result.kev_match_count)} KEV · {format_int(
               @stack_result.unfixed_match_count
             )} unfixed
             · {pluralize(@stack_result.cleared_count, "patched pin", "patched pins")} cleared

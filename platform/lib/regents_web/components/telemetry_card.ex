@@ -208,7 +208,7 @@ defmodule RegentsWeb.Components.TelemetryCard do
 
   defp clamp_pct(_), do: 0.0
 
-  defp build_sparkline(points, stepped?) when is_list(points) and length(points) >= 2 do
+  defp build_sparkline([_, _ | _] = points, stepped?) do
     nums = Enum.map(points, &(&1 * 1.0))
     min_v = Enum.min(nums)
     max_v = Enum.max(nums)

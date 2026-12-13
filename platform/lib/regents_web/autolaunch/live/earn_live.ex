@@ -1,6 +1,7 @@
 defmodule RegentsWeb.Autolaunch.EarnLive do
   @moduledoc false
   use RegentsWeb, :live_view
+
   import RegentsWeb.Autolaunch.Components.AutolaunchHelpers,
     only: [
       compact_amount: 1,
@@ -11,12 +12,13 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
       valid_datetime: 1,
       valid_timestamp?: 1
     ]
+
   alias Phoenix.LiveView.AsyncResult
   alias Regent.Primitives, as: P
   alias Regents.Autolaunch.Earn
   alias Regents.Autolaunch.Earn.{Answer, Catalog, SharedTerms}
-  alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.Autolaunch.{BreakUiFixtures, EarnComponent}
+  alias RegentsWeb.Autolaunch.Components.SwapForm
   alias RegentsWeb.NotFoundError
 
   @chains [{"all", "All chains"}, {"base", "Base"}, {"robinhood", "Robinhood Chain"}]
@@ -69,38 +71,45 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
   end
 
   def handle_params(params, _, socket) do
-    break_mode = BreakUiFixtures.resolve_mode(params, socket.assigns)
-
-    socket =
-      if BreakUiFixtures.active?(break_mode) and break_mode != socket.assigns[:break_ui_mode] do
-        socket
-        |> assign(break_ui_mode: break_mode)
-        |> assign(BreakUiFixtures.earn(break_mode))
-      else
-        socket
-      end
-
-    product_asset =
-      case Enum.find(socket.assigns.products, &(&1.id == params["product"])) do
-        %{asset: asset} -> asset
-        nil -> nil
-      end
-
-    asset_filter =
-      cond do
-        params["asset"] in socket.assigns.assets -> params["asset"]
-        product_asset in socket.assigns.assets -> product_asset
-        true -> "all"
-      end
+    socket = maybe_apply_earn_break_mode(socket, params)
 
     {:noreply,
      assign(socket,
        kind: if(params["tab"] == "withdraw", do: :withdraw, else: :deposit),
-       chain_filter:
-         if(List.keymember?(@chains, params["chain"], 0), do: params["chain"], else: "all"),
-       asset_filter: asset_filter,
+       chain_filter: resolve_earn_chain_filter(params["chain"]),
+       asset_filter: resolve_earn_asset_filter(params, socket.assigns),
        visible_limit: @page_size
      )}
+  end
+
+  defp maybe_apply_earn_break_mode(socket, params) do
+    break_mode = BreakUiFixtures.resolve_mode(params, socket.assigns)
+
+    if BreakUiFixtures.active?(break_mode) and break_mode != socket.assigns[:break_ui_mode] do
+      socket
+      |> assign(break_ui_mode: break_mode)
+      |> assign(BreakUiFixtures.earn(break_mode))
+    else
+      socket
+    end
+  end
+
+  defp resolve_earn_chain_filter(chain) do
+    if List.keymember?(@chains, chain, 0), do: chain, else: "all"
+  end
+
+  defp resolve_earn_asset_filter(params, assigns) do
+    product_asset =
+      case Enum.find(assigns.products, &(&1.id == params["product"])) do
+        %{asset: asset} -> asset
+        nil -> nil
+      end
+
+    cond do
+      params["asset"] in assigns.assets -> params["asset"]
+      product_asset in assigns.assets -> product_asset
+      true -> "all"
+    end
   end
 
   def handle_event("refresh", _, socket) do
@@ -301,11 +310,19 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
             current_human_id={@human_id}
           />
         </div>
-        <.market_details id={"earn-#{p.id}-market-details"} product={p} terms={Map.get(@terms, p.id, AsyncResult.loading()).result} />
+        <.market_details
+          id={"earn-#{p.id}-market-details"}
+          product={p}
+          terms={Map.get(@terms, p.id, AsyncResult.loading()).result}
+        />
       </section>
       <div :if={@has_more_products?} class="market-list__more">
         <p class="earn__note">
-          Showing 1–{grouped_int(length(@visible_products))} of {grouped_int(@total_visible_products)} {pluralize(@total_visible_products, "market", "markets")}.
+          Showing 1–{grouped_int(length(@visible_products))} of {grouped_int(@total_visible_products)} {pluralize(
+            @total_visible_products,
+            "market",
+            "markets"
+          )}.
         </p>
         <P.button type="button" variant="secondary" phx-click="show_more_markets">
           Show more markets
@@ -323,7 +340,9 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
       <div class="earn__rate">
         <dt>Rate</dt>
         <dd>
-          <strong>{if @terms, do: "#{grouped_decimal_str(Answer.yearly_percent(@terms.rate))}%", else: "—"}</strong>
+          <strong>{if @terms,
+            do: "#{grouped_decimal_str(Answer.yearly_percent(@terms.rate))}%",
+            else: "—"}</strong>
           <small :if={@terms && Map.get(@terms, :reward_rate, 0) > 0}>
             Base {grouped_decimal_str(Answer.yearly_percent(Map.get(@terms, :base_rate, @terms.rate)))}% + {grouped_decimal_str(
               Answer.yearly_percent(@terms.reward_rate)
@@ -336,7 +355,9 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
       </div>
       <div>
         <dt>Available to withdraw</dt>
-        <dd title={if @terms, do: EarnComponent.amount(@terms.available, @product.decimals, @product.asset)}>
+        <dd title={
+          if @terms, do: EarnComponent.amount(@terms.available, @product.decimals, @product.asset)
+        }>
           {if @terms,
             do: compact_earn_amount(@terms.available, @product.decimals, @product.asset),
             else: "—"}
@@ -370,7 +391,11 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
     <P.disclosure id={@id} summary="Market details" class="earn__details">
       <div class="earn__details-body">
         <p class="earn__line">{protocol_line(@product)}</p>
-        <p :if={@terms} class="earn__line" title={EarnComponent.amount(@terms.supplied, @product.decimals, @product.asset)}>
+        <p
+          :if={@terms}
+          class="earn__line"
+          title={EarnComponent.amount(@terms.supplied, @product.decimals, @product.asset)}
+        >
           Total supplied: {compact_earn_amount(@terms.supplied, @product.decimals, @product.asset)}.
         </p>
         <p :if={@terms} class="earn__line">
@@ -401,6 +426,7 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
     raw = Regents.Autolaunch.Earn.Amount.text(units, decimals)
     "#{compact_amount(raw)} #{asset}"
   end
+
   defp status_word(st), do: Map.fetch!(@status_words, st)
   defp matches_chain?(_, "all"), do: true
   defp matches_chain?(%{chain_id: 4663}, "robinhood"), do: true
@@ -423,7 +449,11 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
     do: "Borrowers on #{p} pay interest on the #{a} you lend."
 
   defp read_at(terms) do
-    case for(%{ok?: true, result: r} <- Map.values(terms), valid_timestamp?(r.block.timestamp), do: r.block.timestamp)
+    case for(
+           %{ok?: true, result: r} <- Map.values(terms),
+           valid_timestamp?(r.block.timestamp),
+           do: r.block.timestamp
+         )
          |> Enum.max(fn -> nil end) do
       nil -> nil
       at -> valid_datetime(at)

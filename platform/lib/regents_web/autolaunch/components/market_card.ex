@@ -421,7 +421,8 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         }
       end)
 
-    assigns = assign(assigns, rows: rows, total_records: total, shown_records: length(visible_records))
+    assigns =
+      assign(assigns, rows: rows, total_records: total, shown_records: length(visible_records))
 
     ~H"""
     <div class="market-list__scroll">
@@ -463,9 +464,16 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     </div>
     <div :if={@total_records > @shown_records} class="market-list__more">
       <p>
-        Showing 1–{AutolaunchHelpers.grouped_int(@shown_records)} of {AutolaunchHelpers.grouped_int(@total_records)} {AutolaunchHelpers.pluralize(@total_records, "auction", "auctions")}.
+        Showing 1–{AutolaunchHelpers.grouped_int(@shown_records)} of {AutolaunchHelpers.grouped_int(
+          @total_records
+        )} {AutolaunchHelpers.pluralize(@total_records, "auction", "auctions")}.
       </p>
-      <Regent.Primitives.button :if={@more_event} type="button" variant="secondary" phx-click={@more_event}>
+      <Regent.Primitives.button
+        :if={@more_event}
+        type="button"
+        variant="secondary"
+        phx-click={@more_event}
+      >
         Show more
       </Regent.Primitives.button>
     </div>
@@ -586,7 +594,8 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
         }
       end)
 
-    assigns = assign(assigns, rows: rows, total_records: total, shown_records: length(visible_records))
+    assigns =
+      assign(assigns, rows: rows, total_records: total, shown_records: length(visible_records))
 
     ~H"""
     <div class="market-list__scroll">
@@ -617,9 +626,16 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     </div>
     <div :if={@total_records > @shown_records} class="market-list__more">
       <p>
-        Showing 1–{AutolaunchHelpers.grouped_int(@shown_records)} of {AutolaunchHelpers.grouped_int(@total_records)} {AutolaunchHelpers.pluralize(@total_records, "token", "tokens")}.
+        Showing 1–{AutolaunchHelpers.grouped_int(@shown_records)} of {AutolaunchHelpers.grouped_int(
+          @total_records
+        )} {AutolaunchHelpers.pluralize(@total_records, "token", "tokens")}.
       </p>
-      <Regent.Primitives.button :if={@more_event} type="button" variant="secondary" phx-click={@more_event}>
+      <Regent.Primitives.button
+        :if={@more_event}
+        type="button"
+        variant="secondary"
+        phx-click={@more_event}
+      >
         Show more
       </Regent.Primitives.button>
     </div>
@@ -657,7 +673,10 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
     <span class="market-list__label">
       <span class="market-list__name">
         <strong title={@name}>{@name}</strong>
-        <small title={"#{@symbol}#{if @unit, do: " / #{@unit}"}"}><.token_pair symbol={@symbol} unit={@unit} /></small>
+        <small title={"#{@symbol}#{if @unit, do: " / #{@unit}"}"}><.token_pair
+          symbol={@symbol}
+          unit={@unit}
+        /></small>
       </span>
       <small :if={present?(@detail)} class="market-list__detail" title={@detail}>{@detail}</small>
     </span>

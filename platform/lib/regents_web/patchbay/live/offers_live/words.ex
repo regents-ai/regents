@@ -59,29 +59,26 @@ defmodule RegentsWeb.Patchbay.OffersLive.Words do
   @spec time_left(DateTime.t() | nil, DateTime.t()) :: String.t()
   def time_left(ends_at, now) do
     if Format.valid_datetime?(ends_at) do
-      minutes = max(DateTime.diff(ends_at, now), 0) |> div(60)
-
-      cond do
-        minutes >= 1440 ->
-          days = div(minutes, 1440) |> Integer.to_string() |> RegentFormat.add_delimiters()
-          hours = div(rem(minutes, 1440), 60)
-          if hours > 0, do: "#{days}d #{hours}h", else: "#{days}d"
-
-        minutes >= 60 ->
-          hours = div(minutes, 60)
-          mins = rem(minutes, 60)
-          if mins > 0, do: "#{hours}h #{mins}m", else: "#{hours}h"
-
-        minutes > 0 ->
-          "#{minutes}m"
-
-        true ->
-          "Ending"
-      end
+      ends_at |> DateTime.diff(now) |> max(0) |> div(60) |> format_time_left()
     else
       "—"
     end
   end
+
+  defp format_time_left(minutes) when minutes >= 1440 do
+    days = div(minutes, 1440) |> Integer.to_string() |> RegentFormat.add_delimiters()
+    hours = div(rem(minutes, 1440), 60)
+    if hours > 0, do: "#{days}d #{hours}h", else: "#{days}d"
+  end
+
+  defp format_time_left(minutes) when minutes >= 60 do
+    hours = div(minutes, 60)
+    mins = rem(minutes, 60)
+    if mins > 0, do: "#{hours}h #{mins}m", else: "#{hours}h"
+  end
+
+  defp format_time_left(minutes) when minutes > 0, do: "#{minutes}m"
+  defp format_time_left(_minutes), do: "Ending"
 
   @doc """
   Why Patchbay will not admit a purchase (`Regents.Patchbay.Offers.Admission.check/4`),

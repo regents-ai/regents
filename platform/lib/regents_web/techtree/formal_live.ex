@@ -458,9 +458,12 @@ defmodule RegentsWeb.Techtree.FormalLive do
                 <code>{proof.summary.target}</code>
                 —
                 verdict <code>{proof.summary.verdict}</code>
-                ({Format.int(proof.summary.passed_checks)}/{Format.int(proof.summary.total_checks)} {if proof.summary.total_checks == 1,
-                  do: "vector",
-                  else: "vectors"} confirmed).
+                ({Format.int(proof.summary.passed_checks)}/{Format.int(proof.summary.total_checks)} {if proof.summary.total_checks ==
+                                                                                                          1,
+                                                                                                        do:
+                                                                                                          "vector",
+                                                                                                        else:
+                                                                                                          "vectors"} confirmed).
               </p>
               <p :if={proof.report_kind == "StateMachineConformanceReport"}>
                 <code>{proof.summary.spec_module}</code>

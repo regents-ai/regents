@@ -52,7 +52,13 @@ defmodule Regents.Keyfleet.Onboarding do
       pass_hash = OnboardingPass.hash(trimmed_code)
       run_guarded_redemption(pass_hash, name, raw_harness, agent, normalized_meta, client_tag)
     else
-      _ = Guard.record_failure(OnboardingPass.hash(trimmed_code), client_tag, :invalid_onboarding_pass)
+      _ =
+        Guard.record_failure(
+          OnboardingPass.hash(trimmed_code),
+          client_tag,
+          :invalid_onboarding_pass
+        )
+
       {:error, :invalid_onboarding_pass}
     end
   end
@@ -358,7 +364,11 @@ defmodule Regents.Keyfleet.Onboarding do
   end
 
   defp ensure_pass_revoked(_actor, %OnboardingPass{revoked_at: %DateTime{}} = pass) do
-    Guard.mark_terminal(pass.pass_hash, if(pass.locked_at, do: :pass_locked_abuse, else: :pass_revoked))
+    Guard.mark_terminal(
+      pass.pass_hash,
+      if(pass.locked_at, do: :pass_locked_abuse, else: :pass_revoked)
+    )
+
     {:ok, pass}
   end
 
@@ -393,7 +403,8 @@ defmodule Regents.Keyfleet.Onboarding do
       {:ok, passes} ->
         Enum.filter(passes, fn pass ->
           OnboardingPass.active?(pass) or
-            (OnboardingPass.abuse_locked?(pass) and DateTime.compare(pass.issued_at, cutoff) == :gt) or
+            (OnboardingPass.abuse_locked?(pass) and
+               DateTime.compare(pass.issued_at, cutoff) == :gt) or
             ((pass.uses_count || 0) > 0 and DateTime.compare(pass.issued_at, cutoff) == :gt)
         end)
 
@@ -458,7 +469,10 @@ defmodule Regents.Keyfleet.Onboarding do
     harness = Map.get(agent, :harness) || :other
     defaults = PersonalAgentCatalog.defaults_for_harness(harness)
     surface = field_or(assignment, :surface, Map.get(agent, :surface), defaults.surface)
-    runtime_label = text_or(assignment, :runtime_label, Map.get(agent, :runtime_label), defaults.label)
+
+    runtime_label =
+      text_or(assignment, :runtime_label, Map.get(agent, :runtime_label), defaults.label)
+
     role_group = text_or(assignment, :role_group, Map.get(agent, :role_group), defaults.role)
     paused = assignment_paused?(assignment, agent)
     last_contact_at = Map.get(agent, :last_contact_at)
@@ -487,7 +501,8 @@ defmodule Regents.Keyfleet.Onboarding do
     }
   end
 
-  defp field_or(nil, _key, fallback, default), do: if(is_nil(fallback), do: default, else: fallback)
+  defp field_or(nil, _key, fallback, default),
+    do: if(is_nil(fallback), do: default, else: fallback)
 
   defp field_or(assignment, key, fallback, default) do
     case Map.get(assignment, key) do
@@ -598,7 +613,10 @@ defmodule Regents.Keyfleet.Onboarding do
 
   defp resolve_capabilities(nil, fallback), do: fallback
   defp resolve_capabilities(list, _fallback) when is_list(list), do: list
-  defp resolve_capabilities(str, _fallback) when is_binary(str), do: String.split(str, ",", trim: true)
+
+  defp resolve_capabilities(str, _fallback) when is_binary(str),
+    do: String.split(str, ",", trim: true)
+
   defp resolve_capabilities(_other, fallback), do: fallback
 
   defp resolve_paused(bool, _fallback) when is_boolean(bool), do: bool
@@ -641,7 +659,12 @@ defmodule Regents.Keyfleet.Onboarding do
   discover and cryptographically SIWA-pair all local, desktop, cloud, and
   messaging personal agents into `fleet` using `code` (`kfp_...`).
   """
-  @spec build_agent_prompt(Fleet.t() | map(), OnboardingPass.Issued.t() | map(), atom(), String.t()) ::
+  @spec build_agent_prompt(
+          Fleet.t() | map(),
+          OnboardingPass.Issued.t() | map(),
+          atom(),
+          String.t()
+        ) ::
           String.t()
   def build_agent_prompt(fleet, issued, transport \\ :auto, origin \\ "https://regents.sh") do
     code = issued.code

@@ -87,11 +87,7 @@ defmodule Regents.Patchbay.Forum.ReleaseAcceptedBounty do
         Repo.transact(fn -> retry_discarded(report, hash) end)
 
       {:error, :not_landed} ->
-        if expired_unlanded_job?(report) and match?({:ok, _}, escrow.operator_nonce()) do
-          Repo.transact(fn -> retry_discarded(report, hash) end)
-        else
-          {:ok, report}
-        end
+        retry_if_expired_unlanded(report, hash, escrow)
 
       _unresolved ->
         {:ok, report}
@@ -106,6 +102,14 @@ defmodule Regents.Patchbay.Forum.ReleaseAcceptedBounty do
   end
 
   def retry_reverted(%Report{} = report, _escrow), do: {:ok, report}
+
+  defp retry_if_expired_unlanded(report, hash, escrow) do
+    if expired_unlanded_job?(report) and match?({:ok, _}, escrow.operator_nonce()) do
+      Repo.transact(fn -> retry_discarded(report, hash) end)
+    else
+      {:ok, report}
+    end
+  end
 
   defp expired_unlanded_job?(report) do
     case payout_job(report) do
@@ -322,10 +326,9 @@ defmodule Regents.Patchbay.Forum.ReleaseAcceptedBounty do
     case escrow.operator_nonce() do
       {:ok, confirmed_nonce} when is_integer(confirmed_nonce) ->
         prepare_opts =
-          cond do
-            is_integer(saved_nonce) and confirmed_nonce <= saved_nonce -> [nonce: saved_nonce]
-            true -> []
-          end
+          if is_integer(saved_nonce) and confirmed_nonce <= saved_nonce,
+            do: [nonce: saved_nonce],
+            else: []
 
         with {:ok, {cleared_report, cleared_job}} <- clear_stale_submission(report, hash, job) do
           sign_and_broadcast(cleared_report, wallet, cleared_job, prepare_opts, escrow)

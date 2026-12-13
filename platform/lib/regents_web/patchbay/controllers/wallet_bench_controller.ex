@@ -28,24 +28,23 @@ defmodule RegentsWeb.Patchbay.WalletBenchController do
       redirect_to_techtree(conn)
     else
       case WalletBench.board_page(params, get_format(conn) == "md") do
-        {:ok, assigns} ->
-          if get_format(conn) == "json" do
-            render(conn, :index, assigns)
-          else
-            conn
-            |> merge_assigns(
-              RegentsWeb.Patchbay.PublicDocuments.page("/patchbay/wallet-bench") ++
-                RegentsWeb.Patchbay.Layouts.frame(conn, [])
-            )
-            |> render(:index, assigns ++ [page_data: [WalletBenchHTML.dataset(assigns[:matrix])]])
-          end
-
-        :not_found ->
-          raise NotFoundError
-
-        why when why in [:unread, :busy] ->
-          unavailable(conn, why)
+        {:ok, assigns} -> render_board_index(conn, assigns)
+        :not_found -> raise NotFoundError
+        why when why in [:unread, :busy] -> unavailable(conn, why)
       end
+    end
+  end
+
+  defp render_board_index(conn, assigns) do
+    if get_format(conn) == "json" do
+      render(conn, :index, assigns)
+    else
+      conn
+      |> merge_assigns(
+        RegentsWeb.Patchbay.PublicDocuments.page("/patchbay/wallet-bench") ++
+          RegentsWeb.Patchbay.Layouts.frame(conn, [])
+      )
+      |> render(:index, assigns ++ [page_data: [WalletBenchHTML.dataset(assigns[:matrix])]])
     end
   end
 
@@ -152,32 +151,31 @@ defmodule RegentsWeb.Patchbay.WalletBenchController do
       redirect_to_techtree(conn)
     else
       case WalletBench.pair_page(params) do
-        {:ok, assigns} ->
-          %{name: agent} = assigns[:harness]
-          %{name: wallet} = assigns[:wallet]
-
-          if get_format(conn) == "json" do
-            render(conn, :show, assigns)
-          else
-            render(
-              conn,
-              :show,
-              assigns ++
-                RegentsWeb.Patchbay.Layouts.frame(conn, []) ++
-                [
-                  page_title: "Can #{agent} use a #{wallet} wallet?",
-                  page_description:
-                    "How #{agent} did with #{wallet} on the Agent Wallet Bench: test by test, each run on a fresh machine."
-                ]
-            )
-          end
-
-        :not_found ->
-          raise NotFoundError
-
-        :unread ->
-          unavailable(conn, :unread)
+        {:ok, assigns} -> render_pair_show(conn, assigns)
+        :not_found -> raise NotFoundError
+        :unread -> unavailable(conn, :unread)
       end
+    end
+  end
+
+  defp render_pair_show(conn, assigns) do
+    if get_format(conn) == "json" do
+      render(conn, :show, assigns)
+    else
+      %{name: agent} = assigns[:harness]
+      %{name: wallet} = assigns[:wallet]
+
+      render(
+        conn,
+        :show,
+        assigns ++
+          RegentsWeb.Patchbay.Layouts.frame(conn, []) ++
+          [
+            page_title: "Can #{agent} use a #{wallet} wallet?",
+            page_description:
+              "How #{agent} did with #{wallet} on the Agent Wallet Bench: test by test, each run on a fresh machine."
+          ]
+      )
     end
   end
 

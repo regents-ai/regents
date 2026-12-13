@@ -235,7 +235,8 @@ defmodule Regents.Techtree.Factory do
   ownership (human account or valid HMAC `status_token`) before exposing derived
   fields.
   """
-  @spec get_order_artifacts_for_insight(Ecto.UUID.t()) :: {:ok, Order.t() | nil} | {:error, term()}
+  @spec get_order_artifacts_for_insight(Ecto.UUID.t()) ::
+          {:ok, Order.t() | nil} | {:error, term()}
   def get_order_artifacts_for_insight(id) when is_binary(id) do
     case Ecto.UUID.cast(id) do
       {:ok, uuid} -> Order.read_order_artifacts_for_insight(uuid, actor: %SystemActor{})
@@ -263,10 +264,13 @@ defmodule Regents.Techtree.Factory do
     end
   end
 
-  def claim_x402_order_for_human(_, _), do: {:error, "Sign in with a Regents account to claim this order."}
+  def claim_x402_order_for_human(_, _),
+    do: {:error, "Sign in with a Regents account to claim this order."}
 
   @doc "Resolves paired agent display names for a list of lowercase agent wallet addresses."
-  @spec paired_agent_names([String.t()]) :: %{optional(String.t()) => %{name: String.t(), harness: term()}}
+  @spec paired_agent_names([String.t()]) :: %{
+          optional(String.t()) => %{name: String.t(), harness: term()}
+        }
   def paired_agent_names(wallets) when is_list(wallets) do
     normalized =
       wallets
@@ -277,19 +281,23 @@ defmodule Regents.Techtree.Factory do
     if normalized == [] do
       %{}
     else
-      case Agents.pairings_by_wallets(normalized, actor: %SystemActor{}) do
-        {:ok, pairings} ->
-          Map.new(pairings, fn p ->
-            {String.downcase(p.wallet), %{name: p.name, harness: p.harness}}
-          end)
-
-        _ ->
-          %{}
-      end
+      lookup_pairings_by_wallets(normalized)
     end
   end
 
   def paired_agent_names(_), do: %{}
+
+  defp lookup_pairings_by_wallets(wallets) do
+    case Agents.pairings_by_wallets(wallets, actor: %SystemActor{}) do
+      {:ok, pairings} ->
+        Map.new(pairings, fn p ->
+          {String.downcase(p.wallet), %{name: p.name, harness: p.harness}}
+        end)
+
+      _ ->
+        %{}
+    end
+  end
 
   defp maybe_resolve_wallet_account(attrs, payer) when is_binary(payer) and payer != "" do
     if is_integer(field(attrs, :human_account_id)) do
@@ -354,29 +362,34 @@ defmodule Regents.Techtree.Factory do
   end
 
   defp classify_prepare_x402_error(payment_ref, req_digest, payer, sha, error) do
-    existing_lookup =
-      case find_existing_x402_by_payment_ref(payment_ref) do
-        {:ok, %Order{}} = found -> found
-        :none -> find_existing_x402_by_request_digest(req_digest)
-      end
-
-    case existing_lookup do
-      {:ok, %Order{paid_at: %DateTime{}} = existing} ->
-        if existing.payer_wallet == payer and existing.material_sha256 == sha,
-          do: {:already_paid, existing},
-          else: {:error, :payment_conflict}
-
-      {:ok, %Order{state: :awaiting_payment}} ->
-        {:error, :settlement_pending}
-
-      {:ok, %Order{}} ->
-        {:error, :payment_conflict}
-
-      :none ->
-        if duplicate_request_id_error?(error),
-          do: {:error, :duplicate_request_id},
-          else: {:error, error}
+    case find_existing_x402(payment_ref, req_digest) do
+      {:ok, %Order{} = existing} -> classify_existing_x402(existing, payer, sha)
+      :none -> classify_unmatched_x402_error(error)
     end
+  end
+
+  defp find_existing_x402(payment_ref, req_digest) do
+    case find_existing_x402_by_payment_ref(payment_ref) do
+      {:ok, %Order{}} = found -> found
+      :none -> find_existing_x402_by_request_digest(req_digest)
+    end
+  end
+
+  defp classify_existing_x402(%Order{paid_at: %DateTime{}} = existing, payer, sha) do
+    if existing.payer_wallet == payer and existing.material_sha256 == sha,
+      do: {:already_paid, existing},
+      else: {:error, :payment_conflict}
+  end
+
+  defp classify_existing_x402(%Order{state: :awaiting_payment}, _payer, _sha),
+    do: {:error, :settlement_pending}
+
+  defp classify_existing_x402(%Order{}, _payer, _sha), do: {:error, :payment_conflict}
+
+  defp classify_unmatched_x402_error(error) do
+    if duplicate_request_id_error?(error),
+      do: {:error, :duplicate_request_id},
+      else: {:error, error}
   end
 
   defp find_existing_x402_by_request_digest(digest) when is_binary(digest) and digest != "" do

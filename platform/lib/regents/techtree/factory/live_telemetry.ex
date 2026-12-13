@@ -101,27 +101,11 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
   @spec merge(map() | nil, map(), atom(), String.t()) :: map()
   def merge(existing, attrs, order_state, now_iso)
       when is_map(attrs) and is_binary(now_iso) do
-    existing = if is_map(existing), do: existing, else: %{}
-    existing_events = if is_list(existing["events"]), do: existing["events"], else: []
-
-    stage =
-      attrs
-      |> field(:stage)
-      |> to_trimmed_string(80) || existing["stage"] || Atom.to_string(order_state)
-
-    message =
-      attrs
-      |> field(:message)
-      |> to_trimmed_string(500) || "Running #{stage}."
-
-    event =
-      %{"stage" => stage, "message" => message, "at" => now_iso}
-      |> maybe_put_num("attempt", field(attrs, :attempt))
-      |> maybe_put_num("max_attempts", field(attrs, :max_attempts))
-      |> maybe_put_num("baseline_score", field(attrs, :baseline_score))
-      |> maybe_put_num("best_score", field(attrs, :best_score))
-      |> maybe_put_num("elapsed_seconds", field(attrs, :elapsed_seconds))
-
+    existing = ensure_map(existing)
+    existing_events = ensure_list(existing["events"])
+    stage = resolve_stage(attrs, existing, order_state)
+    message = resolve_message(attrs, stage)
+    event = build_heartbeat_event(stage, message, now_iso, attrs)
     merged_rounds = merge_rounds(existing["rounds"], attrs)
     plateau = sanitize_plateau(field(attrs, :plateau), merged_rounds, attrs, existing["plateau"])
 
@@ -129,28 +113,8 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
     |> Map.put("stage", stage)
     |> Map.put("message", message)
     |> Map.put("updated_at", now_iso)
-    |> maybe_put_num("attempt", field(attrs, :attempt))
-    |> maybe_put_num("max_attempts", field(attrs, :max_attempts))
-    |> maybe_put_num("baseline_score", field(attrs, :baseline_score))
-    |> maybe_put_num("baseline_attempts", field(attrs, :baseline_attempts))
-    |> maybe_put_num("baseline_rate", field(attrs, :baseline_rate))
-    |> maybe_put_num("best_score", field(attrs, :best_score))
-    |> maybe_put_num("best_rate", field(attrs, :best_rate))
-    |> maybe_put_num("elapsed_seconds", field(attrs, :elapsed_seconds))
-    |> maybe_put_string("stop_reason", field(attrs, :stop_reason), 80)
-    |> maybe_put_string(
-      "target_model",
-      field(attrs, :target_model) || field(attrs, :eval_model) || field(attrs, :eval_hf_model),
-      160
-    )
-    |> maybe_put_string("proposer_model", field(attrs, :proposer_model), 160)
-    |> maybe_put_string("gpu", field(attrs, :gpu), 32)
-    |> maybe_put_string("search_mode", field(attrs, :search_mode), 48)
-    |> maybe_put_string("eval_mode", field(attrs, :eval_mode), 32)
-    |> maybe_put_string("target_effort", field(attrs, :target_effort), 24)
-    |> maybe_put_string("env_mode", field(attrs, :env_mode), 40)
-    |> maybe_put_string("evaluation_mode", field(attrs, :evaluation_mode), 40)
-    |> maybe_put_string("detailed_verdict", field(attrs, :detailed_verdict), 48)
+    |> put_numeric_telemetry(attrs)
+    |> put_string_telemetry(attrs)
     |> maybe_put_non_empty("rounds", merged_rounds)
     |> maybe_put_map("plateau", plateau)
     |> maybe_put_sanitized_map("env_evolution", field(attrs, :env_evolution))
@@ -159,6 +123,62 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
     |> maybe_put_preflight(field(attrs, :preflight) || field(attrs, :verifier_checks))
     |> Map.put("events", Enum.take(existing_events ++ [event], -@max_events))
     |> strip_internal_keys()
+  end
+
+  defp ensure_map(val) when is_map(val), do: val
+  defp ensure_map(_val), do: %{}
+
+  defp ensure_list(val) when is_list(val), do: val
+  defp ensure_list(_val), do: []
+
+  defp resolve_stage(attrs, existing, order_state) do
+    attrs
+    |> field(:stage)
+    |> to_trimmed_string(80) || existing["stage"] || Atom.to_string(order_state)
+  end
+
+  defp resolve_message(attrs, stage) do
+    attrs
+    |> field(:message)
+    |> to_trimmed_string(500) || "Running #{stage}."
+  end
+
+  defp build_heartbeat_event(stage, message, now_iso, attrs) do
+    %{"stage" => stage, "message" => message, "at" => now_iso}
+    |> maybe_put_num("attempt", field(attrs, :attempt))
+    |> maybe_put_num("max_attempts", field(attrs, :max_attempts))
+    |> maybe_put_num("baseline_score", field(attrs, :baseline_score))
+    |> maybe_put_num("best_score", field(attrs, :best_score))
+    |> maybe_put_num("elapsed_seconds", field(attrs, :elapsed_seconds))
+  end
+
+  defp put_numeric_telemetry(progress, attrs) do
+    progress
+    |> maybe_put_num("attempt", field(attrs, :attempt))
+    |> maybe_put_num("max_attempts", field(attrs, :max_attempts))
+    |> maybe_put_num("baseline_score", field(attrs, :baseline_score))
+    |> maybe_put_num("baseline_attempts", field(attrs, :baseline_attempts))
+    |> maybe_put_num("baseline_rate", field(attrs, :baseline_rate))
+    |> maybe_put_num("best_score", field(attrs, :best_score))
+    |> maybe_put_num("best_rate", field(attrs, :best_rate))
+    |> maybe_put_num("elapsed_seconds", field(attrs, :elapsed_seconds))
+  end
+
+  defp put_string_telemetry(progress, attrs) do
+    target_model =
+      field(attrs, :target_model) || field(attrs, :eval_model) || field(attrs, :eval_hf_model)
+
+    progress
+    |> maybe_put_string("stop_reason", field(attrs, :stop_reason), 80)
+    |> maybe_put_string("target_model", target_model, 160)
+    |> maybe_put_string("proposer_model", field(attrs, :proposer_model), 160)
+    |> maybe_put_string("gpu", field(attrs, :gpu), 32)
+    |> maybe_put_string("search_mode", field(attrs, :search_mode), 48)
+    |> maybe_put_string("eval_mode", field(attrs, :eval_mode), 32)
+    |> maybe_put_string("target_effort", field(attrs, :target_effort), 24)
+    |> maybe_put_string("env_mode", field(attrs, :env_mode), 40)
+    |> maybe_put_string("evaluation_mode", field(attrs, :evaluation_mode), 40)
+    |> maybe_put_string("detailed_verdict", field(attrs, :detailed_verdict), 48)
   end
 
   @doc "Recursively strips any internal cost/COGS/CU keys from a map or list."
@@ -242,7 +262,8 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
       attempt: lp["attempt"],
       max_attempts: lp["max_attempts"],
       baseline_score: lp["baseline_score"],
-      baseline_rate: normalize_rate(lp["baseline_rate"], lp["baseline_score"], lp["baseline_attempts"]),
+      baseline_rate:
+        normalize_rate(lp["baseline_rate"], lp["baseline_score"], lp["baseline_attempts"]),
       best_score: lp["best_score"],
       best_rate: normalize_rate(lp["best_rate"], lp["best_score"], lp["baseline_attempts"]),
       rounds_completed: length(rounds),
@@ -270,149 +291,150 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
   def chart_series(nil), do: nil
 
   def chart_series(live_progress) when is_map(live_progress) do
-    rounds = if is_list(live_progress["rounds"]), do: live_progress["rounds"], else: []
+    points = build_chart_points(ensure_list(live_progress["rounds"]))
 
-    points =
-      rounds
-      |> Enum.with_index(1)
-      |> Enum.map(fn {item, idx} ->
-        r = item["round"] || idx
-        working = to_pct(item["working_rate"] || item["working_score"])
-        best = to_pct(item["best_working_rate"] || item["best_score"] || working)
-        selection = to_pct(item["selection_rate"] || item["selection_score"])
-
-        %{
-          round: r,
-          family: item["family"],
-          kept: item["kept"] == true,
-          status: item["status"] || if(item["kept"] == true, do: "improved", else: "explored"),
-          working_pct: working,
-          best_pct: best,
-          selection_pct: selection,
-          marginal_gain_pp: item["marginal_gain_pp"],
-          cumulative_gain_pp: item["cumulative_gain_pp"],
-          skill_token_delta: item["skill_token_delta"],
-          summary: item["summary"]
-        }
-      end)
-      |> Enum.filter(&(is_number(&1.working_pct) or is_number(&1.best_pct)))
-
-    if points == [] do
-      nil
-    else
-      baseline_pct =
-        to_pct(
-          live_progress["baseline_rate"] ||
-            normalize_rate(
-              nil,
-              live_progress["baseline_score"],
-              live_progress["baseline_attempts"]
-            )
-        )
-
-      width = 560.0
-      height = 160.0
-      pad_x = 32.0
-      pad_top = 14.0
-      pad_bottom = 24.0
-      plot_w = width - pad_x * 2
-      plot_h = height - pad_top - pad_bottom
-      count = length(points)
-
-      # Prepend Round 0 (baseline) when available so the curve starts at baseline.
-      series =
-        if is_number(baseline_pct) do
-          [
-            %{
-              round: 0,
-              family: "baseline",
-              kept: true,
-              status: "baseline",
-              working_pct: baseline_pct,
-              best_pct: baseline_pct,
-              selection_pct: nil,
-              marginal_gain_pp: 0.0,
-              cumulative_gain_pp: 0.0,
-              skill_token_delta: 0,
-              summary: "Baseline measurement"
-            }
-            | points
-          ]
-        else
-          points
-        end
-
-      total_n = length(series)
-
-      coords =
-        series
-        |> Enum.with_index()
-        |> Enum.map(fn {pt, idx} ->
-          x =
-            if total_n <= 1 do
-              pad_x + plot_w / 2
-            else
-              pad_x + idx / (total_n - 1) * plot_w
-            end
-
-          best_val = clamp_pct(pt.best_pct || pt.working_pct || 0.0)
-          work_val = clamp_pct(pt.working_pct || best_val)
-          y_best = pad_top + (1.0 - best_val / 100.0) * plot_h
-          y_work = pad_top + (1.0 - work_val / 100.0) * plot_h
-
-          Map.merge(pt, %{
-            x: Float.round(x, 1),
-            y_best: Float.round(y_best, 1),
-            y_work: Float.round(y_work, 1),
-            best_pct: Float.round(best_val, 1),
-            working_pct: Float.round(work_val, 1)
-          })
-        end)
-
-      best_polyline =
-        Enum.map_join(coords, " ", fn c -> "#{c.x},#{c.y_best}" end)
-
-      first_x = hd(coords).x
-      last_x = List.last(coords).x
-      bottom_y = Float.round(pad_top + plot_h, 1)
-
-      area_polygon =
-        "#{first_x},#{bottom_y} #{best_polyline} #{last_x},#{bottom_y}"
-
-      baseline_y =
-        if is_number(baseline_pct) do
-          Float.round(pad_top + (1.0 - clamp_pct(baseline_pct) / 100.0) * plot_h, 1)
-        else
-          nil
-        end
-
-      peak =
-        coords
-        |> Enum.reject(&(&1.round == 0))
-        |> Enum.max_by(& &1.best_pct, fn -> List.last(coords) end)
-
-      stop_reason =
-        live_progress["stop_reason"] || get_in(live_progress, ["plateau", "stop_reason"])
-
-      %{
-        width: trunc(width),
-        height: trunc(height),
-        pad_x: trunc(pad_x),
-        bottom_y: bottom_y,
-        rounds_count: count,
-        baseline_pct: if(is_number(baseline_pct), do: Float.round(baseline_pct * 1.0, 1)),
-        baseline_y: baseline_y,
-        peak_round: peak.round,
-        peak_pct: peak.best_pct,
-        peak_x: peak.x,
-        peak_y: peak.y_best,
-        stop_reason: stop_reason,
-        stop_label: stop_reason_label(stop_reason),
-        best_polyline: best_polyline,
-        area_polygon: area_polygon,
-        coords: coords
-      }
+    case points do
+      [] -> nil
+      _ -> build_chart_payload(points, live_progress)
     end
+  end
+
+  defp build_chart_points(rounds) do
+    rounds
+    |> Enum.with_index(1)
+    |> Enum.map(&chart_point/1)
+    |> Enum.filter(&(is_number(&1.working_pct) or is_number(&1.best_pct)))
+  end
+
+  defp chart_point({item, idx}) do
+    working = to_pct(item["working_rate"] || item["working_score"])
+    best = to_pct(item["best_working_rate"] || item["best_score"] || working)
+    kept? = item["kept"] == true
+
+    %{
+      round: item["round"] || idx,
+      family: item["family"],
+      kept: kept?,
+      status: item["status"] || if(kept?, do: "improved", else: "explored"),
+      working_pct: working,
+      best_pct: best,
+      selection_pct: to_pct(item["selection_rate"] || item["selection_score"]),
+      marginal_gain_pp: item["marginal_gain_pp"],
+      cumulative_gain_pp: item["cumulative_gain_pp"],
+      skill_token_delta: item["skill_token_delta"],
+      summary: item["summary"]
+    }
+  end
+
+  defp build_chart_payload(points, live_progress) do
+    baseline_pct = chart_baseline_pct(live_progress)
+
+    dims = %{
+      width: 560.0,
+      height: 160.0,
+      pad_x: 32.0,
+      pad_top: 14.0,
+      plot_w: 496.0,
+      plot_h: 122.0
+    }
+
+    series = prepend_baseline_point(points, baseline_pct)
+    coords = project_chart_coords(series, dims)
+    best_polyline = Enum.map_join(coords, " ", fn c -> "#{c.x},#{c.y_best}" end)
+    bottom_y = Float.round(dims.pad_top + dims.plot_h, 1)
+
+    area_polygon =
+      "#{hd(coords).x},#{bottom_y} #{best_polyline} #{List.last(coords).x},#{bottom_y}"
+
+    peak = peak_chart_coord(coords)
+
+    stop_reason =
+      live_progress["stop_reason"] || get_in(live_progress, ["plateau", "stop_reason"])
+
+    %{
+      width: trunc(dims.width),
+      height: trunc(dims.height),
+      pad_x: trunc(dims.pad_x),
+      bottom_y: bottom_y,
+      rounds_count: length(points),
+      baseline_pct: if(is_number(baseline_pct), do: Float.round(baseline_pct * 1.0, 1)),
+      baseline_y: baseline_y(baseline_pct, dims),
+      peak_round: peak.round,
+      peak_pct: peak.best_pct,
+      peak_x: peak.x,
+      peak_y: peak.y_best,
+      stop_reason: stop_reason,
+      stop_label: stop_reason_label(stop_reason),
+      best_polyline: best_polyline,
+      area_polygon: area_polygon,
+      coords: coords
+    }
+  end
+
+  defp chart_baseline_pct(live_progress) do
+    to_pct(
+      live_progress["baseline_rate"] ||
+        normalize_rate(nil, live_progress["baseline_score"], live_progress["baseline_attempts"])
+    )
+  end
+
+  defp prepend_baseline_point(points, baseline_pct) when is_number(baseline_pct) do
+    [
+      %{
+        round: 0,
+        family: "baseline",
+        kept: true,
+        status: "baseline",
+        working_pct: baseline_pct,
+        best_pct: baseline_pct,
+        selection_pct: nil,
+        marginal_gain_pp: 0.0,
+        cumulative_gain_pp: 0.0,
+        skill_token_delta: 0,
+        summary: "Baseline measurement"
+      }
+      | points
+    ]
+  end
+
+  defp prepend_baseline_point(points, _baseline_pct), do: points
+
+  defp project_chart_coords(series, dims) do
+    total_n = length(series)
+
+    series
+    |> Enum.with_index()
+    |> Enum.map(&project_chart_point(&1, total_n, dims))
+  end
+
+  defp project_chart_point({pt, idx}, total_n, dims) do
+    x = chart_x(idx, total_n, dims)
+    best_val = clamp_pct(pt.best_pct || pt.working_pct || 0.0)
+    work_val = clamp_pct(pt.working_pct || best_val)
+    y_best = dims.pad_top + (1.0 - best_val / 100.0) * dims.plot_h
+    y_work = dims.pad_top + (1.0 - work_val / 100.0) * dims.plot_h
+
+    Map.merge(pt, %{
+      x: Float.round(x, 1),
+      y_best: Float.round(y_best, 1),
+      y_work: Float.round(y_work, 1),
+      best_pct: Float.round(best_val, 1),
+      working_pct: Float.round(work_val, 1)
+    })
+  end
+
+  defp chart_x(_idx, total_n, dims) when total_n <= 1, do: dims.pad_x + dims.plot_w / 2
+  defp chart_x(idx, total_n, dims), do: dims.pad_x + idx / (total_n - 1) * dims.plot_w
+
+  defp baseline_y(pct, dims) when is_number(pct),
+    do: Float.round(dims.pad_top + (1.0 - clamp_pct(pct) / 100.0) * dims.plot_h, 1)
+
+  defp baseline_y(_pct, _dims), do: nil
+
+  defp peak_chart_coord(coords) do
+    coords
+    |> Enum.reject(&(&1.round == 0))
+    |> Enum.max_by(& &1.best_pct, fn -> List.last(coords) end)
   end
 
   @doc "Human-friendly explanation for a Skill search stopping condition."
@@ -433,25 +455,38 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
   end
 
   defp merge_rounds(existing_rounds, attrs) do
-    incoming =
-      cond do
-        is_list(field(attrs, :rounds)) ->
-          Enum.map(field(attrs, :rounds), &sanitize_round/1) |> Enum.reject(&is_nil/1)
-
-        is_list(field(attrs, :curve)) ->
-          Enum.map(field(attrs, :curve), &sanitize_round/1) |> Enum.reject(&is_nil/1)
-
-        is_map(field(attrs, :round_update)) ->
-          case sanitize_round(field(attrs, :round_update)) do
-            nil -> existing_rounds || []
-            entry -> upsert_round(existing_rounds || [], entry)
-          end
-
-        true ->
-          existing_rounds || []
-      end
-
+    existing = existing_rounds || []
+    incoming = resolve_incoming_rounds(existing, attrs)
     Enum.take(incoming, -@max_rounds)
+  end
+
+  defp resolve_incoming_rounds(existing, attrs) do
+    rounds = field(attrs, :rounds)
+    curve = field(attrs, :curve)
+    round_update = field(attrs, :round_update)
+
+    cond do
+      is_list(rounds) -> sanitize_round_list(rounds)
+      is_list(curve) -> sanitize_round_list(curve)
+      is_map(round_update) -> apply_round_update(existing, round_update)
+      true -> existing
+    end
+  end
+
+  defp sanitize_round_list(list) do
+    Enum.flat_map(list, fn item ->
+      case sanitize_round(item) do
+        nil -> []
+        entry -> [entry]
+      end
+    end)
+  end
+
+  defp apply_round_update(existing, update) do
+    case sanitize_round(update) do
+      nil -> existing
+      entry -> upsert_round(existing, entry)
+    end
   end
 
   defp upsert_round(existing, %{"round" => r} = entry) when is_integer(r) do
@@ -497,38 +532,39 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
   defp sanitize_round(_), do: nil
 
   defp sanitize_plateau(incoming, rounds, attrs, existing_plateau) do
-    base =
-      cond do
-        is_map(incoming) -> strip_internal_keys(incoming)
-        is_map(existing_plateau) -> strip_internal_keys(existing_plateau)
-        true -> %{}
-      end
-
-    stop =
-      to_trimmed_string(field(attrs, :stop_reason) || base["stop_reason"], 80)
+    base = base_plateau_map(incoming, existing_plateau)
+    stop = to_trimmed_string(field(attrs, :stop_reason) || base["stop_reason"], 80)
 
     peak_round =
       to_int(base["peak_reached_round"] || base["peak_round"]) || infer_peak_round(rounds)
 
-    first_gain_round =
-      to_int(base["first_gain_round"]) || infer_first_gain_round(rounds)
-
-    total_gain_pp =
-      if is_number(base["total_gain_pp"]),
-        do: Float.round(base["total_gain_pp"] * 1.0, 2),
-        else: infer_total_gain_pp(rounds)
+    first_gain_round = to_int(base["first_gain_round"]) || infer_first_gain_round(rounds)
 
     result =
       %{}
       |> maybe_put_num("peak_round", peak_round)
       |> maybe_put_num("first_gain_round", first_gain_round)
-      |> maybe_put_num("rounds_measured", if(rounds != [], do: length(rounds), else: base["rounds_measured"]))
-      |> maybe_put_num("total_gain_pp", total_gain_pp)
+      |> maybe_put_num("rounds_measured", plateau_rounds_measured(rounds, base))
+      |> maybe_put_num("total_gain_pp", plateau_total_gain_pp(base["total_gain_pp"], rounds))
       |> maybe_put_string("stop_reason", stop, 80)
       |> maybe_put_bool("plateaued", stop == "plateau" or base["plateaued"] == true)
 
     if map_size(result) == 0, do: nil, else: result
   end
+
+  defp base_plateau_map(incoming, _existing) when is_map(incoming),
+    do: strip_internal_keys(incoming)
+
+  defp base_plateau_map(_incoming, existing) when is_map(existing),
+    do: strip_internal_keys(existing)
+
+  defp base_plateau_map(_incoming, _existing), do: %{}
+
+  defp plateau_rounds_measured([_ | _] = rounds, _base), do: length(rounds)
+  defp plateau_rounds_measured([], base), do: base["rounds_measured"]
+
+  defp plateau_total_gain_pp(val, _rounds) when is_number(val), do: Float.round(val * 1.0, 2)
+  defp plateau_total_gain_pp(_val, rounds), do: infer_total_gain_pp(rounds)
 
   defp infer_peak_round([]), do: nil
 
@@ -604,7 +640,8 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
     Float.round(score / attempts, 4)
   end
 
-  defp normalize_rate(_rate, score, _attempts) when is_number(score) and score >= 0 and score <= 1 do
+  defp normalize_rate(_rate, score, _attempts)
+       when is_number(score) and score >= 0 and score <= 1 do
     Float.round(score * 1.0, 4)
   end
 
@@ -656,9 +693,8 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
     end
   end
 
+  defp maybe_put_non_empty(map, key, [_ | _] = list), do: Map.put(map, key, list)
   defp maybe_put_non_empty(map, _key, []), do: map
-  defp maybe_put_non_empty(map, key, list) when is_list(list), do: Map.put(map, key, list)
-  defp maybe_put_non_empty(map, _key, _), do: map
 
   defp maybe_put_map(map, _key, nil), do: map
   defp maybe_put_map(map, key, m) when is_map(m), do: Map.put(map, key, m)

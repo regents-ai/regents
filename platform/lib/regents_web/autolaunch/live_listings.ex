@@ -99,7 +99,13 @@ defmodule RegentsWeb.Autolaunch.LiveListings do
     socket =
       if append?,
         do: socket,
-        else: assign(socket, records: [], has_more: false, next_cursor: nil, visible_limit: @page_size)
+        else:
+          assign(socket,
+            records: [],
+            has_more: false,
+            next_cursor: nil,
+            visible_limit: @page_size
+          )
 
     socket = assign(socket, :append, append?)
 

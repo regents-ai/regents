@@ -10,8 +10,8 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Stocks.FeeSchedule
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
-  alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
   alias RegentsWeb.Autolaunch.{BreakUiFixtures, Paths, PublicDocuments, TokenDisplay, UsdValue}
+  alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
 
   @shown [filter: [auction: [hidden: false]]]
   @concurrency 4
@@ -91,11 +91,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         socket
         |> assign(active_tab: tab)
         |> assign(PublicDocuments.page(path_for(tab)))
-        |> then(fn s ->
-          if break_mode != s.assigns[:break_ui_mode],
-            do: s |> assign(break_ui_mode: break_mode) |> assign(BreakUiFixtures.regent(break_mode)),
-            else: s
-        end)
+        |> maybe_apply_regent_break_mode(break_mode)
 
       {:noreply, socket}
     else
@@ -104,6 +100,14 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
        |> assign(active_tab: tab)
        |> assign(PublicDocuments.page(path_for(tab)))
        |> ensure_tab_loaded(tab)}
+    end
+  end
+
+  defp maybe_apply_regent_break_mode(socket, break_mode) do
+    if break_mode != socket.assigns[:break_ui_mode] do
+      socket |> assign(break_ui_mode: break_mode) |> assign(BreakUiFixtures.regent(break_mode))
+    else
+      socket
     end
   end
 
@@ -179,7 +183,8 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     do: assign_async(s, k, fn -> with {:ok, v} <- fun.(), do: {:ok, %{k => v}} end)
 
   def render(assigns) do
-    active_tab = assigns[:active_tab] || if(assigns[:live_action] == :convert, do: :convert, else: :regent)
+    active_tab =
+      assigns[:active_tab] || if(assigns[:live_action] == :convert, do: :convert, else: :regent)
 
     if active_tab == :convert do
       render_convert(assign(assigns, active_tab: :convert))
@@ -189,7 +194,8 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
   end
 
   defp render_overview(assigns) do
-    assigns = assign(assigns, :sources_limit, Map.get(assigns, :sources_limit, @sources_page_size))
+    assigns =
+      assign(assigns, :sources_limit, Map.get(assigns, :sources_limit, @sources_page_size))
 
     ~H"""
     <div class="fact-page regent-next">
@@ -296,26 +302,26 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         <span style={"width: #{clamped_percent(@facts.staked_share_bps)}"}></span>
       </div>
       <div class="fact-table__scroll">
-      <table class="fact-table">
-        <thead>
-          <tr>
-            <th scope="col">Not circulating</th>
-            <th scope="col" class="fact-table__amount">Amount</th>
-            <th scope="col">When it circulates</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr :for={h <- holdings(@facts)}>
-            <th scope="row">
-              <.ext href={"https://basescan.org/address/#{h.address}"}>{h.name}</.ext>
-            </th>
-            <td data-label="Amount" class="fact-table__amount">
-              <TokenDisplay.amount amount={h.amount} unit="REGENT" />
-            </td>
-            <td data-label="When it circulates">{h.release}</td>
-          </tr>
-        </tbody>
-      </table>
+        <table class="fact-table">
+          <thead>
+            <tr>
+              <th scope="col">Not circulating</th>
+              <th scope="col" class="fact-table__amount">Amount</th>
+              <th scope="col">When it circulates</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr :for={h <- holdings(@facts)}>
+              <th scope="row">
+                <.ext href={"https://basescan.org/address/#{h.address}"}>{h.name}</.ext>
+              </th>
+              <td data-label="Amount" class="fact-table__amount">
+                <TokenDisplay.amount amount={h.amount} unit="REGENT" />
+              </td>
+              <td data-label="When it circulates">{h.release}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
       <p>
         Circulating REGENT is the total less these four. Read at Base block {grouped(
@@ -410,35 +416,41 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         {if @deposits.count == 1, do: "One deposit", else: "#{grouped(@deposits.count)} deposits"} recorded in the last seven days: blocks {@from} to {@to}.
       </p>
       <div class="regent-next-table__scroll">
-      <table class="regent-next-table">
-        <thead>
-          <tr>
-            <th scope="col">Source</th>
-            <th
-              :for={h <- ["Received", "To stakers", "To treasury"]}
-              scope="col"
-              class="regent-next-table__amount"
-            >
-              {h}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr :for={{src, alloc} <- @visible_sources}>
-            <th scope="row">{elem(source_copy(src), 0)}<small>{elem(source_copy(src), 1)}</small></th>
-            <.amount_cells alloc={alloc} />
-          </tr>
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">All deposits</th><.amount_cells alloc={@deposits.total} />
-          </tr>
-        </tfoot>
-      </table>
+        <table class="regent-next-table">
+          <thead>
+            <tr>
+              <th scope="col">Source</th>
+              <th
+                :for={h <- ["Received", "To stakers", "To treasury"]}
+                scope="col"
+                class="regent-next-table__amount"
+              >
+                {h}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr :for={{src, alloc} <- @visible_sources}>
+              <th scope="row">
+                {elem(source_copy(src), 0)}<small>{elem(source_copy(src), 1)}</small>
+              </th>
+              <.amount_cells alloc={alloc} />
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">All deposits</th><.amount_cells alloc={@deposits.total} />
+            </tr>
+          </tfoot>
+        </table>
       </div>
       <div :if={@total_sources > length(@visible_sources)} class="market-list__more">
         <p class="regent-next-muted">
-          Showing 1–{grouped(length(@visible_sources))} of {grouped(@total_sources)} {AutolaunchHelpers.pluralize(@total_sources, "source", "sources")}.
+          Showing 1–{grouped(length(@visible_sources))} of {grouped(@total_sources)} {AutolaunchHelpers.pluralize(
+            @total_sources,
+            "source",
+            "sources"
+          )}.
         </p>
         <Regent.Primitives.button type="button" variant="secondary" phx-click="show_more_sources">
           Show more sources
@@ -654,7 +666,11 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     ~H"""
     <.card id="regent-next-emissions" title="REGENT emissions" status="Paid in REGENT">
       <p>
-        Currently <strong title={"#{@facts.emission_apr_percent}%"}>{AutolaunchHelpers.round_decimal(@facts.emission_apr_percent, 2)}%</strong>
+        Currently
+        <strong title={"#{@facts.emission_apr_percent}%"}>{AutolaunchHelpers.round_decimal(
+          @facts.emission_apr_percent,
+          2
+        )}%</strong>
         a year, paid in REGENT while the reward supply lasts. The rate can change.
       </p>
       <dl class="regent-next-rows">
@@ -874,27 +890,29 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     """
   end
 
+  defp convert_chains(assigns) do
+    break_active? = BreakUiFixtures.active?(assigns[:break_ui_mode])
+    base_test? = Lab.test_chain?()
+    rh_test? = RobinhoodLab.test_chain?()
+
+    [
+      {"convert-base", if(base_test?, do: "Base test network", else: "Base"),
+       if(base_test?, do: "test", else: "base"), assigns[:convert_base] || %AsyncResult{},
+       assigns[:convert_base_names], StocksLab.configured?() or break_active?},
+      {"convert-robinhood", if(rh_test?, do: "Robinhood test network", else: "Robinhood Chain"),
+       if(rh_test?, do: "test", else: "robinhood"), assigns[:convert_robinhood] || %AsyncResult{},
+       assigns[:convert_robinhood_names], RobinhoodLab.configured?() or break_active?}
+    ]
+  end
+
   defp render_convert(assigns) do
     auth_assigns =
       Map.update(assigns, :account_control, %{kind: :signed_out}, &(&1 || %{kind: :signed_out}))
 
-    break_active? = BreakUiFixtures.active?(assigns[:break_ui_mode])
-
     assigns =
       assign(assigns,
         auth: wallet_auth(auth_assigns),
-        chains: [
-          {"convert-base",
-           if(Lab.test_chain?(), do: "Base test network", else: "Base"),
-           if(Lab.test_chain?(), do: "test", else: "base"),
-           assigns[:convert_base] || %AsyncResult{},
-           assigns[:convert_base_names], StocksLab.configured?() or break_active?},
-          {"convert-robinhood",
-           if(RobinhoodLab.test_chain?(), do: "Robinhood test network", else: "Robinhood Chain"),
-           if(RobinhoodLab.test_chain?(), do: "test", else: "robinhood"),
-           assigns[:convert_robinhood] || %AsyncResult{},
-           assigns[:convert_robinhood_names], RobinhoodLab.configured?() or break_active?}
-        ],
+        chains: convert_chains(assigns),
         convert_limits: assigns[:convert_limits] || %{}
       )
 
@@ -969,7 +987,11 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         <h3 class="autolaunch-convert__name">
           <.link navigate={row.href} title={"#{row.name} · #{row.symbol}"}>{row.name} · {row.symbol}</.link>
         </h3>
-        <p :if={match?({:ok, _}, row.pool)} class="autolaunch-convert__muted" title={waiting_exact(row.pool)}>
+        <p
+          :if={match?({:ok, _}, row.pool)}
+          class="autolaunch-convert__muted"
+          title={waiting_exact(row.pool)}
+        >
           {waiting(row.pool)}
         </p>
         <p :if={match?({:error, _}, row.pool)} class="autolaunch-convert__muted" role="alert">
@@ -987,7 +1009,9 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
       </div>
       <div :if={length(all_rows) > length(visible_rows)} class="market-list__more">
         <p class="autolaunch-convert__muted">
-          Showing 1–{AutolaunchHelpers.grouped_int(length(visible_rows))} of {AutolaunchHelpers.grouped_int(length(all_rows))} {AutolaunchHelpers.pluralize(length(all_rows), "launch", "launches")} by waiting fees.
+          Showing 1–{AutolaunchHelpers.grouped_int(length(visible_rows))} of {AutolaunchHelpers.grouped_int(
+            length(all_rows)
+          )} {AutolaunchHelpers.pluralize(length(all_rows), "launch", "launches")} by waiting fees.
         </p>
         <Regent.Primitives.button
           type="button"
