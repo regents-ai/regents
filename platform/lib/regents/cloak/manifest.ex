@@ -9,8 +9,8 @@ defmodule Regents.Cloak.Manifest do
   the verified `regents-ai/cloak` repository.
   """
 
-  @manifest_path Path.expand("../../../priv/cloak/capability-manifest.v1.json", __DIR__)
-  @catalog_path Path.expand("../../../priv/cloak/provider-catalog.v1.json", __DIR__)
+  @manifest_path Application.app_dir(:regents, "priv/cloak/capability-manifest.v1.json")
+  @catalog_path Application.app_dir(:regents, "priv/cloak/provider-catalog.v1.json")
 
   @external_resource @manifest_path
   @external_resource @catalog_path

@@ -90,7 +90,7 @@ Open **Settings → Status & Proofs** (`⌘,`) or run `cloak verify` / `cloak cr
   - **`6` Z3 SMT Checks:** Verifying guest microVM firewall, containment, and policy non-bypass properties.
 - **Bundled `cloak` CLI (`--json` on every subcommand):**
   - macOS path: `/Applications/Cloak.app/Contents/MacOS/cloak` (`sudo ln -sf /Applications/Cloak.app/Contents/MacOS/cloak /usr/local/bin/cloak`). Linux packages install `/usr/bin/cloak`; Windows ships `cloak.exe`.
-  - Commands: `cloak status`, `cloak start`, `cloak pause`, `cloak resume`, `cloak stop`, `cloak verify`, `cloak doctor`, `cloak crypto-status`, `cloak verify-release --checksums <file> --signature <sig>`, `cloak bench run|list|inspect|verify|submit --yes` (signed `cloak-bench/1` receipts, no-redirect, narrow-only `--profile`), `cloak pearl`, `cloak models check <file.gguf>` (advisory GGUF verification on Windows & Linux `0.11.0-beta.1`), `cloak siwa …`, `cloak taskmarket …`, `cloak record verify <file>`, and `cloak mcp-bridge`.
+  - Commands: `cloak status`, `cloak start`, `cloak pause`, `cloak resume`, `cloak stop`, `cloak verify`, `cloak doctor`, `cloak crypto-status`, `cloak capabilities --json` (mirrored at [`/cloak/capabilities.json`](/cloak/capabilities.json)), `cloak verify-release --checksums <file> --signature <sig>`, `cloak bench run|list|inspect|verify|submit --yes` (signed `cloak-bench/1` receipts, no-redirect, narrow-only `--profile`), `cloak pearl`, `cloak models check <file.gguf>` (advisory GGUF verification on Windows & Linux `0.11.0-beta.1`), `cloak siwa …`, `cloak taskmarket …`, `cloak record verify <file>`, and `cloak mcp-bridge`.
 - **Verify [Release {{cloak_tag}}]({{cloak_release_url}}).** Compare the Mac Stable disk image and installed binary with [SHA256SUMS.txt]({{cloak_sums_url}}) (or verify [Mac 0.11.0 Beta (985)](https://github.com/regents-ai/cloak/releases/tag/0.11.0-985) on the separate Beta feed `app/beta-appcast.xml`, [Windows 0.11.0-beta.1](https://github.com/regents-ai/cloak/releases/tag/windows-0.11.0-beta.1), or [Linux 0.11.0-beta.1](https://github.com/regents-ai/cloak/releases/tag/linux-0.11.0-beta.1)). The Mac app and disk image are signed with Apple Developer ID (team `367G3Z7G3J`) and notarized. Sparkle verifies the update signature. The optional ML-DSA-65 signature on the checksum files is inactive.
 
 ## Hardware & Memory Tiers
@@ -117,6 +117,8 @@ Separate proprietary local documents (**Local Access**, offline only), untrusted
 ## Try combining with…
 
 - [Overview & How Everything Fits Together](/docs/cloak) — high-level map of all 5 Cloak pillars and what's new in `0.10.6`.
+- [Trust, Receipts & Audit Roadmap](/docs/cloak/trust-and-receipts) — four-layer formal scope, bounded Observation Receipts, property-matched failover, and live [`/cloak/capabilities.json`](/cloak/capabilities.json).
+- [Your Devices & Mobile Companion](/docs/cloak/devices-and-mobile) — device pairing vs. scoped grants, `ApprovalBindingV3` hardware signing, and honest Tailscale/lockdown state.
 - [Security Profiles, Tor & Sandboxing](/docs/cloak/settings/security) — deep dive into `Local only`, `Anon only`, `tor 0.4.9.16`, Hyper-V, and Linux `bwrap`/Landlock/KVM.
 - [Wallet Security, Encrypted Backups & Recovery](/docs/cloak/wallets) — protect `.cloakvault` keys, Arc (`5042`) bridges, and 30-day `zkAPI` deposits.
 

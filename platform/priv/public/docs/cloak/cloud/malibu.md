@@ -17,3 +17,15 @@
 
 - [Malibu Work Host Workbench](/docs/cloak/work/malibu) — coordinate Malibu local provider serving under Cloak's `MemoryGovernor`.
 - [Cloud AI Overview](/docs/cloak/cloud) — compare Malibu against NEAR AI E2EE TEE, Orbio Incognito, Phala, Pearl, and zkAPI.
+
+<details class="docs-agent-details">
+<summary>More Details</summary>
+
+**Written for agents:**
+
+- **Upstream & local proxy contract:** `https://api.malibu.tech/v1` (OpenAI-compatible) accessed by local tools through Cloak Incognito at `http://127.0.0.1:8742` while keeping `mp_…` credentials sealed in Keychain (`sh.regents.cloak.malibu`).
+- **Observed privacy properties:** `plaintextAccess: gatewayAndServingHost`, `verificationStatus: none` (no TEE attestation or relay-blind encryption); strictly explicit opt-in and never auto-selected or failed over onto even after local Privacy Shield redaction.
+- **Posture & attribution gates:** Blocked fail-closed (`403 security_profile_blocked`) under `Local only`, `Anon only`, and `Strict Offline Session`. Cohort attribution is OFF by default, uses an application-cohort value (no persistent user or device ID), and is decoupled from route ranking and eligibility.
+- **Machine-readable status:** Check live capability `statusTier` and provider catalog metadata at `/cloak/capabilities.json` or locally via `cloak capabilities --json`.
+
+</details>

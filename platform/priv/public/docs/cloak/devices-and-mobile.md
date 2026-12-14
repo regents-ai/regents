@@ -30,3 +30,14 @@ Cloak Desktop revalidates `policyEpoch`, `postureHash`, artifact digest, and TTL
 
 - [Trust, Receipts & Audit Roadmap](/docs/cloak/trust-and-receipts) — review Cloak's formal scope and 5-stage audit order.
 - [Wallet Security & Recovery](/docs/cloak/wallets) — inspect `.cloakvault` format and clean-device recovery requirements.
+
+<details class="docs-agent-details">
+<summary>More Details</summary>
+
+**Written for agents:**
+
+- **Pairing vs. scoped grants:** Hardware-backed P-256 / Ed25519 pairing + SPKI pin establishes identity only; operational permissions (`approvals:sign`, `control:lockdown`, `work:monitor`, `chat:mesh`, `guardian:backup`) are granted and revoked separately. Remote posture changes are strictly monotonic (may narrow toward `Local only`, never widen to `All modes`).
+- **`ApprovalBindingV3` rollout boundary:** RFC 8785 JCS decision-bound payloads (`"v3|<decision>|<jcs>"`), hardware signing (iOS Secure Enclave / Android StrongBox), stage separation (`claimOrFund` vs. `finalPublish`), direct `GET /v1/approvals/:id` pull, and `409 policy_epoch_drift` checks are implemented contracts tracked at `/cloak/capabilities.json`; `0.10.x` mobile clients stay on v1/v2 until the coordinated `0.11.0` cutover ships.
+- **Honest push, egress & lockdown states:** Optional push wakeups under `All modes` carry only `{deviceFingerprint, proposalId}`; mobile-to-desktop chat is explicitly labeled `Your Desktop (Network Egress)`; Tailscale retains third-party coordination and possible DERP relay metadata; remote lockdown reports `queued_locally → sent → delivered → acknowledged → executed | unreachable_pending_connectivity | rejected_epoch_drift`.
+
+</details>

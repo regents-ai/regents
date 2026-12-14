@@ -44,3 +44,15 @@ A signed observation receipt proves **who signed the record** and **whether it c
 
 - [Architecture, CLI & Proofs](/docs/cloak/reference) — inspect the full trust-boundary comparison and CLI verification commands.
 - [Your Devices & Mobile Companion](/docs/cloak/devices-and-mobile) — see how `ApprovalBindingV3` extends exact-effect approvals to paired iOS and Android devices.
+
+<details class="docs-agent-details">
+<summary>More Details</summary>
+
+**Written for agents:**
+
+- **Canonical status separation:** Distinguish `documented`, `source-observed`, `implemented`, `released`, `active`, and `enforced` across every claim; read the machine-readable manifest at `GET /cloak/capabilities.json` or `cloak capabilities --json`.
+- **Formal verification limits (`formal/STATUS.md`):** 46 bounded TLA+ models (214 TLC configs) + 6 Z3 checks + 13 Lean 4 `CloakPPv2` theorems (`0` `sorryAx`) verify finite-state and abstract integer models, not `.circom` circuits, deployed Solidity contracts, Groth16/WHIR soundness, full implementation refinement, or shipped binaries.
+- **Observation receipts (`CloudReceiptBundle`):** Every receipt separates requested model, provider-reported model, verified execution evidence & scope, usage provenance (`measured` | `providerReported` | `estimated`), scrubbing limitations, and recording coverage; signing proves record integrity, not upstream non-retention.
+- **Implemented-contract vs. enforced rollout:** `route_eligibility.rs` (property-matched failover without coarse "Attested" downgrade), `pin_updates.rs` (TUF metadata validator awaiting threshold root provisioning), and `privacy_watcher.rs` are implemented contracts tracked in `/cloak/capabilities.json`; external audit order runs Gate A (Stages 1–2) before Gate B (Stages 3–5).
+
+</details>

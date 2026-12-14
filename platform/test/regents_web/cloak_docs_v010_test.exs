@@ -67,7 +67,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
        "/docs/cloak/cloud/deepinfra",
        "/docs/cloak/cloud/akashml",
        "/docs/cloak/cloud/phala",
-       "/docs/cloak/cloud/pearl"
+       "/docs/cloak/cloud/pearl",
+       "/docs/cloak/cloud/malibu"
      ]},
     {"Apps (Cloak Incognito)",
      ["/docs/cloak/apps", "/docs/cloak/claude-code", "/docs/cloak/firewall"]},
@@ -87,22 +88,29 @@ defmodule RegentsWeb.CloakDocsV010Test do
        "/docs/cloak/work/antseed",
        "/docs/cloak/work/bio-molecule",
        "/docs/cloak/work/yukon",
+       "/docs/cloak/work/malibu",
        "/docs/cloak/work/ecosystem"
      ]},
     {"Settings & Reference",
-     ["/docs/cloak/settings/security", "/docs/cloak/settings", "/docs/cloak/reference"]}
+     [
+       "/docs/cloak/settings/security",
+       "/docs/cloak/settings",
+       "/docs/cloak/trust-and-receipts",
+       "/docs/cloak/devices-and-mobile",
+       "/docs/cloak/reference"
+     ]}
   ]
 
   @all_cloak_paths Enum.flat_map(@expected_groups, &elem(&1, 1))
 
   describe "Cloak 0.11.0 Beta IA, routing, and backwards compatibility" do
-    test "mirrors Cloak 0.11.0 Beta app structure across 8 groups and 46 pages while preserving all 38 legacy canonical routes" do
+    test "mirrors Cloak 0.11.0 Beta app structure across 8 groups and 50 pages while preserving all 38 legacy canonical routes" do
       groups = Pages.groups_for("cloak")
 
       assert Enum.map(groups, fn g -> {g.name, Enum.map(g.pages, & &1.path)} end) ==
                @expected_groups
 
-      assert Enum.count(@all_cloak_paths) == 46
+      assert Enum.count(@all_cloak_paths) == 50
 
       for legacy <- [
             "/docs/cloak",
@@ -116,7 +124,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
       end
     end
 
-    test "resolves all 38 routes via RouteCatalog, HTML GET, and Markdown .md twin GET" do
+    test "resolves all 50 routes via RouteCatalog, HTML GET, and Markdown .md twin GET" do
       for {path, idx} <- Enum.with_index(@all_cloak_paths) do
         spec =
           case String.split(path, "/", trim: true) do
@@ -324,6 +332,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert llms_conn.status == 200
       assert llms_conn.resp_body =~ "# Regents Cloak"
       assert llms_conn.resp_body =~ "/cloak/benchmarks"
+      assert llms_conn.resp_body =~ "/cloak/capabilities.json"
+      assert llms_conn.resp_body =~ "Documentation hub (50 pages)"
 
       agents_conn =
         %{conn(:get, "/cloak/agents.md") | remote_ip: {10, 241, 90, 2}}
@@ -332,8 +342,34 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert agents_conn.status == 200
       assert agents_conn.resp_body =~ "127.0.0.1:8742"
       assert agents_conn.resp_body =~ "Rights interpretation: Not computed by Cloak"
+      assert agents_conn.resp_body =~ "cloak capabilities --json"
+      assert agents_conn.resp_body =~ "/cloak/capabilities.json"
       assert agents_conn.resp_body =~ "cloak bench run --suite speed-mem-v1"
       refute agents_conn.resp_body =~ "--trials 5"
+
+      prev_app_surfaces = Application.get_env(:regents, :app_surfaces)
+
+      try do
+        Application.put_env(:regents, :app_surfaces, false)
+
+        caps_conn =
+          %{conn(:get, "/cloak/capabilities.json") | remote_ip: {10, 241, 90, 3}}
+          |> put_req_header("accept", "application/json")
+          |> Endpoint.call(Endpoint.init([]))
+
+        assert caps_conn.status == 200
+        assert get_resp_header(caps_conn, "content-type") |> hd() =~ "application/json"
+        caps_json = Jason.decode!(caps_conn.resp_body)
+        assert caps_json["schemaVersion"] == 1
+        assert caps_json["formalSummary"]["tlaModels"] == 46
+        assert caps_json["providerSummary"]["totalRouteDefinitions"] >= 19
+      after
+        if is_nil(prev_app_surfaces) do
+          Application.delete_env(:regents, :app_surfaces)
+        else
+          Application.put_env(:regents, :app_surfaces, prev_app_surfaces)
+        end
+      end
 
       broker_md = DocsLive.read("/docs/cloak/local/secrets-broker").markdown
       assert broker_md =~ "nearai/op-broker"
@@ -341,7 +377,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert broker_md =~ "publickey-hostbound-v00@openssh.com"
     end
 
-    test "contains zero broken internal /docs/ links and zero overstated forbidden phrases across all 46 Cloak docs pages" do
+    test "contains zero broken internal /docs/ links and zero overstated forbidden phrases across all 50 Cloak docs pages" do
       forbidden = [
         "verified hack-free",
         "unlinkable zkapi",

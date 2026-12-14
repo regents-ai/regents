@@ -831,7 +831,11 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert manifest["schemaVersion"] == 1
       assert manifest["providerSummary"]["localRouteCount"] == 1
       assert manifest["providerSummary"]["totalRouteDefinitions"] >= 19
-      assert Enum.any?(manifest["capabilities"], &(&1["id"] == "exact_effect_approval_binding_v3"))
+
+      assert Enum.any?(
+               manifest["capabilities"],
+               &(&1["id"] == "exact_effect_approval_binding_v3")
+             )
 
       # Locked founder hero headline must stay intact.
       assert Cloak.heading() == ["Your computer can be your AI."]

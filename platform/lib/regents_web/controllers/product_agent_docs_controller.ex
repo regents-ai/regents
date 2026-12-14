@@ -123,7 +123,9 @@ defmodule RegentsWeb.ProductAgentDocsController do
     - Install & verification checksums: #{origin}/cloak/install
     - Cloak Benchmarks (`cloak-bench/1` signed receipts): #{origin}/cloak/benchmarks (Markdown: #{origin}/cloak/benchmarks.md · API: `GET|POST #{origin}/api/v1/cloak/benchmarks`)
     - Interactive guides: #{origin}/cloak/guides (Markdown: #{origin}/cloak/guides.md)
-    - Documentation hub (46 pages): #{origin}/docs/cloak (Markdown: #{origin}/docs/cloak.md)
+    - Capability manifest (`statusTier`, formal scope & 19-route catalog): #{origin}/cloak/capabilities.json
+    - Documentation hub (50 pages): #{origin}/docs/cloak (Markdown: #{origin}/docs/cloak.md)
+    - Trust, receipts & audit roadmap: #{origin}/docs/cloak/trust-and-receipts.md
     - Architecture, CLI & formal proofs: #{origin}/docs/cloak/reference.md
     - Claude Code & Cloak Incognito quickstart: #{origin}/docs/cloak/claude-code.md
     - Agent setup guide: #{origin}/cloak/agents.md
@@ -208,6 +210,7 @@ defmodule RegentsWeb.ProductAgentDocsController do
     cloak verify --json
     cloak doctor --json
     cloak crypto-status --json
+    cloak capabilities --json
     cloak bench run --suite speed-mem-v1 --model <model-id> --out bench.json
     cloak bench verify bench.json
     cloak bench submit bench.json --yes   # --profile is narrow-only; refuses widening active posture
@@ -218,7 +221,7 @@ defmodule RegentsWeb.ProductAgentDocsController do
     - Never ask your person to paste private keys, 12-word recovery phrases, or `.cloakvault` passwords.
     - Respect `PolicyEpoch`, `Local only`, `Anon only`, and `Strict Offline Session` (`403 security_profile_blocked`), pre-send `400 secret_blocked` (`0 bytes sent`), and `503 spend_ledger_corrupted`.
     - Preserve mandatory honesty disclosures: Bio & Molecule is non-ZK (`Rights interpretation: Not computed by Cloak`), Malibu accrues pre-beta credits only (`USDC payouts are not live`), Pearl reports `Store prompts: Unknown / user declared`, Aztec Stage 1 (testnet-only) and Tacit/STARFISH (dev preview) are excluded from production bundles, and Cloak has not yet undergone an independent third-party audit.
-    - Full index: #{origin}/cloak/llms.txt · Docs: #{origin}/docs/cloak.md · Benchmarks: #{origin}/cloak/benchmarks.md
+    - Full index: #{origin}/cloak/llms.txt · Capabilities: #{origin}/cloak/capabilities.json · Docs: #{origin}/docs/cloak.md · Benchmarks: #{origin}/cloak/benchmarks.md
     """
   end
 

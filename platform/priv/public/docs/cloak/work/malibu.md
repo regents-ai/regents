@@ -18,3 +18,14 @@ Cloak's `MemoryGovernor` enforces budget admission across heavy models and auxil
 
 - [Malibu Cloud Client](/docs/cloak/cloud/malibu) — use `api.malibu.tech/v1` explicitly in Chat or Cloak Incognito.
 - [Darkbloom](/docs/cloak/work/darkbloom) & [Antseed Colony](/docs/cloak/work/antseed) — compare Cloak's Work integrations side by side.
+
+<details class="docs-agent-details">
+<summary>More Details</summary>
+
+**Written for agents:**
+
+- **External binary verification (`WorkHostPrimitives`):** Checks `~/macprovider/macprovider-cli` first with `O_NOFOLLOW`, owner-only directory checks, and Apple Developer ID verification (`Team YF7XNRJUG4`, `live.malibu.provider.cli`) without bundling proprietary third-party code.
+- **Secret & MCP hygiene:** Malibu invite keys (`MAL1-…`) stay sealed in Keychain, transfer only via zeroized `0600` ephemeral files (`MACPROVIDER_REFERRAL_CODE_FILE`), and are rejected in MCP inputs (`cloak_malibu_*`). `cloak_malibu_describe` and `cloak_malibu_host_status` are strictly read-only locally and fail closed (`-32003`) over Remote MCP Bridge leases.
+- **Dual-axis accounting & `MemoryGovernor`:** Settled Base USDC payouts, MALIBU beta points, and advertised estimates are never merged (beta points never render as cash balance). `MemoryGovernor` enforces a single-active background GPU-serving lease default across `Darkbloom`, `Antseed`, and `Malibu` under the 5-tier `LeasePriority` / `WorkLeaseKind` contract; check live wiring `statusTier` at `/cloak/capabilities.json`.
+
+</details>
