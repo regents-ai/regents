@@ -1,0 +1,97 @@
+{
+  "schema": "techtree.frontier_exchange.pack.v1",
+  "id": "diffusion-4layer-harness-micro-rsi-v1",
+  "campaign_slug": "diffusion_4layer_micro_rsi_v1",
+  "title": "4-Layer Harness Uplift + Continuous Micro-RSI Autopilot",
+  "category": "harness_uplift",
+  "category_label": "Diffusion Harness + RSI (Path 1A/1C)",
+  "domain": "enterprise_diffusion_harness",
+  "proposer_model": "Pareto 4-Layer Optimizer + Micro-RSI Daemon",
+  "target_models": [
+    "gemini-4-neon",
+    "claude-opus-5-5",
+    "regents-cloak-local"
+  ],
+  "zpd_band": [
+    0.15,
+    0.65
+  ],
+  "summary": "Co-optimizes SKILL.md (protected-rule locked), AST-audited offline scripts/ offload, strict integer-cent MCP schemas, and Cloak guardrails; emits signed PR proposals (auto_deploy=false) and bridges to 0-prompt-token local specialist distillation.",
+  "frontier_band_label": "0/8 -> 8/8 blind final (p = 0.0078, 0 regressions)",
+  "calibration_note": "SKILL.md alone capped at 25%; 4-layer composed harness reached 100%",
+  "oracle_nop_label": "P2 Exact McNemar + 10k Cluster Bootstrap",
+  "red_team_label": "Protected-rule lock · AST script sandbox · AutoFA",
+  "generation_label": "Continuous Micro-RSI -> Signed PR",
+  "privacy_label": "Zero COGS keys · Frozen final SHA-256",
+  "formats_label": "ADOPTION.md · scripts/ · MCP JSON · model_goal",
+  "sha256_short": "harness-4layer-v1",
+  "harbor_tree_sha256": "harness-4layer-v1-signed-adoption-bundle",
+  "holdout_splits": [
+    {"generation": 0, "split_name": "blind_final_holdout_8_cases", "sha256": "audit_split_leakage_6gram_clean"},
+    {"generation": 1, "split_name": "micro_rsi_canary_holdout", "sha256": "epistemic_backend_atomic_gate"}
+  ],
+  "representative_task_id": "4layer_composed_harness_v1",
+  "representative_instruction": "Jointly optimize all 4 enterprise Diffusion harness layers under a frozen blind final split without deleting protected domain rules:\n1. `SKILL.md`: clarify exception handling while keeping every `protected_rule` intact (zero catastrophic text-space forgetting).\n2. `scripts/` offload: compile deterministic arithmetic/reconciliation helpers screened by AST sandbox audit (blocking `eval`, `exec`, `subprocess`, `socket`, `urllib`).\n3. `tool_schemas`: enforce strict integer-cent JSON schemas eliminating float drift and missing-argument errors.\n4. `guardrails`: enforce Cloak-Shield fail-closed policy constraints and emit a signed PR adoption package with immutable rollback checkpoints.",
+  "red_team_checks": [
+    {"id": "protected_rule_lock", "label": "Catastrophic text-space forgetting lock (rejects any candidate deleting protected rules)", "status": "pass"},
+    {"id": "ast_script_sandbox", "label": "AST static audit on generated `scripts/` (blocks eval/exec/subprocess/network imports)", "status": "pass"},
+    {"id": "split_leakage_6gram", "label": "6-gram prompt/answer overlap decontamination across working, selection, and final splits", "status": "pass"},
+    {"id": "paired_stat_gate", "label": "Exact paired sign-flip & McNemar test (p = 0.0078) + 10,000-resample cluster bootstrap", "status": "pass"},
+    {"id": "atomic_rollback_checkpoint", "label": "Micro-RSI atomic promotion (`promote_atomic`) with fail-closed `rollback_preserving_live`", "status": "pass"}
+  ],
+  "tasks": [
+    {
+      "task_id": "baseline_unoptimized_harness",
+      "generation": 0,
+      "mutation_kind": "baseline",
+      "parent_ids": [],
+      "zpd_classification": "baseline",
+      "frontier_pass_rate": 0.0,
+      "frontier_wilson_ci": [0.0, 0.3244],
+      "solved_label": "0/8 (0.0%)",
+      "oracle_pass": true,
+      "nop_fail": true,
+      "red_team_probes_run": 5,
+      "red_team_hacks_found": 0,
+      "sha256_tree": "baseline_arm_v0",
+      "notes": "Baseline SKILL.md without deterministic offload or strict integer-cent tool schema."
+    },
+    {
+      "task_id": "skill_only_patch_arm",
+      "generation": 1,
+      "mutation_kind": "skill_md_only",
+      "parent_ids": ["baseline_unoptimized_harness"],
+      "zpd_classification": "ablation",
+      "frontier_pass_rate": 0.25,
+      "frontier_wilson_ci": [0.0715, 0.5907],
+      "solved_label": "2/8 (25.0%)",
+      "oracle_pass": true,
+      "nop_fail": true,
+      "red_team_probes_run": 5,
+      "red_team_hacks_found": 0,
+      "sha256_tree": "skill_only_arm_v1",
+      "notes": "Proves prompt-only edits hit a ceiling when tool schemas and deterministic calculation scripts remain unoptimized."
+    },
+    {
+      "task_id": "composed_4layer_pareto_winner",
+      "generation": 1,
+      "mutation_kind": "4layer_pareto_compose",
+      "parent_ids": ["baseline_unoptimized_harness"],
+      "zpd_classification": "promoted_atomic",
+      "frontier_pass_rate": 1.0,
+      "frontier_wilson_ci": [0.6756, 1.0],
+      "solved_label": "8/8 (100.0%, p = 0.0078)",
+      "oracle_pass": true,
+      "nop_fail": true,
+      "red_team_probes_run": 5,
+      "red_team_hacks_found": 0,
+      "sha256_tree": "harness_4layer_winner_v1",
+      "notes": "Blind final split 8/8 with 0 regressions; emits signed PR + rollback checkpoint."
+    }
+  ],
+  "rerun_commands": [
+    "git clone https://github.com/regents-ai/uplift-factory && cd uplift-factory",
+    "python3 -m unittest runners/test_harness_uplift.py runners/test_micro_rsi.py -v",
+    "PYTHONPATH=runners python3 -m micro_rsi.cli demo --out /tmp/techtree-micro-rsi"
+  ]
+}

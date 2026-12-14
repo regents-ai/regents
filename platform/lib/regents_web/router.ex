@@ -918,6 +918,8 @@ defmodule RegentsWeb.Router do
     get "/environments/uplift/mpp/:id", SkillsX402Controller, :show
     get "/environments/uplift/stripe/:id", SkillsX402Controller, :show
     get "/environments/uplift/:id", SkillsX402Controller, :show
+    get "/environments", EnvironmentsController, :api_index
+    get "/environments/:id", EnvironmentsController, :api_show
     get "/skills/:root_digest", PublishedSkillController, :show
     get "/formal-proofs", FormalProofsController, :index
     get "/formal-proofs/:digest", FormalProofsController, :show
@@ -1366,6 +1368,7 @@ defmodule RegentsWeb.Router do
     RegentsWeb.Techtree.live_session :techtree do
       live "/app", HomeLive
       live "/environments", EnvironmentsLive
+      live "/environments/:id", EnvironmentShowLive
       live "/changelog", ChangelogLive
       live "/services/skills", ServiceLive, :skills
       live "/services/evals", ServiceLive, :evals
@@ -1447,6 +1450,7 @@ defmodule RegentsWeb.Router do
     get "/procedures.tex", ProceduresController, :latex
     get "/procedures.md", ProceduresController, :markdown
     get "/environments.md", EnvironmentsController, :markdown
+    get "/environments/:id/pack.md", EnvironmentsController, :pack_markdown
   end
 
   # Every Skill comparison, the Wallet Bench scores and one wallet test's record,
@@ -1457,6 +1461,7 @@ defmodule RegentsWeb.Router do
     get "/wallet-bench.json", WalletBenchController, :scores
     get "/wallet-bench/:id/results.json", WalletBenchEvidenceController, :summary
     get "/environments.json", EnvironmentsController, :json_catalog
+    get "/environments/:id/pack.json", EnvironmentsController, :pack_json
   end
 
   scope "/keyfleet", RegentsWeb.Keyfleet do

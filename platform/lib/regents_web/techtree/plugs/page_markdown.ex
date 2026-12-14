@@ -29,6 +29,7 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
     CampaignFacts,
     ClimbCopy,
     ClimbsLive,
+    EnvironmentShowLive,
     EnvironmentsLive,
     FormalLive,
     HomeLive,
@@ -60,6 +61,7 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
     FormalLive => :formal,
     BuildingOnLive => :building_on,
     EnvironmentsLive => :environments,
+    EnvironmentShowLive => :environment_show,
     ProceduresLive => :procedures,
     TddShowcaseLive => :tdd,
     SkillCheckLive => :skill_check,
@@ -184,6 +186,13 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
   defp markdown(:procedures, _conn), do: ProceduresLive.markdown()
 
   defp markdown(:environments, _conn), do: EnvironmentsLive.markdown()
+
+  defp markdown(:environment_show, %{path_params: %{"id" => id}}) do
+    case EnvironmentShowLive.markdown(id) do
+      {:ok, md} -> md
+      :error -> raise NotFoundError, "no environment exchange pack exists with that id"
+    end
+  end
 
   defp markdown(:formal, _conn) do
     PublicDocuments.formal()

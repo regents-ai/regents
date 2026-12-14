@@ -33,6 +33,7 @@ defmodule RegentsWeb.Techtree do
       Components.SkillInsights,
       CoreComponents,
       DocsLive,
+      EnvironmentShowLive,
       EnvironmentsController,
       EnvironmentsLive,
       ExperimentsController,

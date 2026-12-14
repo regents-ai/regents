@@ -1,16 +1,25 @@
 defmodule RegentsWeb.Techtree.FrontierExchange do
   @moduledoc """
-  Published catalog for the Two-Sided Techtree Frontier RL Environment Exchange
-  at `/techtree/environments` (`.json`, `.md`).
+  Published catalog and inspectable pack details for the Two-Sided Techtree
+  Frontier RL Environment Exchange at `/techtree/environments`,
+  `/techtree/environments/:id`, and `/api/v1/techtree/environments(/:id)`.
 
-  Reads `priv/techtree/environments/exchange_catalog.json` at compile time via
+  Reads `priv/techtree/environments/exchange_catalog.json` and every
+  `priv/techtree/environments/packs/*.json` artifact at compile time via
   `@external_resource` and fails compilation if any forbidden internal cost,
-  USD, or compute-unit key appears anywhere in the public catalog.
+  USD, or compute-unit key appears anywhere in any published file.
   """
 
   @rel_path "priv/techtree/environments/exchange_catalog.json"
   @catalog_path Application.app_dir(:regents, @rel_path)
   @external_resource @catalog_path
+
+  @pack_rel_paths [
+    "priv/techtree/environments/packs/frontier-self-play-opus-dag-v3.json",
+    "priv/techtree/environments/packs/frontier-self-play-enterprise-systems-v1.json",
+    "priv/techtree/environments/packs/cloak-privacy-trace-refinery-billing-v1.json",
+    "priv/techtree/environments/packs/diffusion-4layer-harness-micro-rsi-v1.json"
+  ]
 
   @forbidden_keys MapSet.new([
                     "compute_units_used",
@@ -55,11 +64,30 @@ defmodule RegentsWeb.Techtree.FrontierExchange do
 
   CompileCheck.assert_clean!(@decoded, @forbidden_keys, @rel_path)
 
+  for rel <- @pack_rel_paths do
+    @external_resource Application.app_dir(:regents, rel)
+  end
+
+  @pack_entries (for rel <- @pack_rel_paths, into: %{} do
+                   full_path = Application.app_dir(:regents, rel)
+                   raw = File.read!(full_path)
+                   decoded = Jason.decode!(raw)
+                   CompileCheck.assert_clean!(decoded, @forbidden_keys, rel)
+                   id = Map.fetch!(decoded, "id")
+                   digest = :crypto.hash(:sha256, raw) |> Base.encode16(case: :lower)
+                   {id, %{decoded: decoded, raw: raw, sha256: digest}}
+                 end)
+
+  @pack_ids @decoded |> Map.get("packs", []) |> Enum.map(&Map.fetch!(&1, "id"))
   @categories ~w(all frontier_self_play trace_refinery harness_uplift)
 
   @doc "Valid filter tabs on `/techtree/environments`."
   @spec categories() :: [String.t()]
   def categories, do: @categories
+
+  @doc "Ordered list of published pack IDs."
+  @spec pack_ids() :: [String.t()]
+  def pack_ids, do: @pack_ids
 
   @doc "Parsed Exchange catalog map."
   @spec catalog() :: map()
@@ -79,6 +107,51 @@ defmodule RegentsWeb.Techtree.FrontierExchange do
     "Two-sided Techtree Frontier RL Environment Exchange: red-team-certified Harbor & OpenEnv packs calibrated to frontier ZPD pass-rate bands, plus 4-layer Harness Uplift and Continuous Micro-RSI."
   end
 
+  @doc "Pack-specific SEO description for `/techtree/environments/:id`."
+  @spec pack_description(String.t()) :: String.t()
+  def pack_description(id) when is_binary(id) do
+    case fetch_pack(id) do
+      {:ok, pack} ->
+        "#{pack["title"]} — #{pack["frontier_band_label"]}. #{pack["oracle_nop_label"]}; #{pack["red_team_label"]}."
+
+      :error ->
+        description()
+    end
+  end
+
+  @doc "Fetch one compiled pack detail map by ID."
+  @spec fetch_pack(String.t()) :: {:ok, map()} | :error
+  def fetch_pack(id) when is_binary(id) do
+    case Map.fetch(@pack_entries, id) do
+      {:ok, %{decoded: decoded}} -> {:ok, decoded}
+      :error -> :error
+    end
+  end
+
+  def fetch_pack(_other), do: :error
+
+  @doc "Fetch the exact committed JSON bytes for one pack ID."
+  @spec pack_json_binary(String.t()) :: {:ok, binary()} | :error
+  def pack_json_binary(id) when is_binary(id) do
+    case Map.fetch(@pack_entries, id) do
+      {:ok, %{raw: raw}} -> {:ok, raw}
+      :error -> :error
+    end
+  end
+
+  def pack_json_binary(_other), do: :error
+
+  @doc "Fetch the SHA-256 digest of one pack's committed JSON bytes."
+  @spec pack_sha256(String.t()) :: {:ok, String.t()} | :error
+  def pack_sha256(id) when is_binary(id) do
+    case Map.fetch(@pack_entries, id) do
+      {:ok, %{sha256: digest}} -> {:ok, digest}
+      :error -> :error
+    end
+  end
+
+  def pack_sha256(_other), do: :error
+
   @doc "Filter published packs by category (`all`, `frontier_self_play`, `trace_refinery`, `harness_uplift`)."
   @spec packs(String.t()) :: [map()]
   def packs("all"), do: Map.get(@decoded, "packs", [])
@@ -90,6 +163,35 @@ defmodule RegentsWeb.Techtree.FrontierExchange do
   end
 
   def packs(_other), do: packs("all")
+
+  @doc "Structured API catalog response payload (optionally filtered by category)."
+  @spec api_catalog(String.t() | nil) :: map()
+  def api_catalog(category \\ "all") do
+    selected = if category in @categories, do: category, else: "all"
+
+    enriched_packs =
+      selected
+      |> packs()
+      |> Enum.map(fn pack ->
+        id = pack["id"]
+
+        Map.merge(pack, %{
+          "detail_url" => "/techtree/environments/#{id}",
+          "api_url" => "/api/v1/techtree/environments/#{id}",
+          "pack_json_url" => "/techtree/environments/#{id}/pack.json",
+          "pack_markdown_url" => "/techtree/environments/#{id}/pack.md"
+        })
+      end)
+
+    %{
+      "schema" => @decoded["schema"],
+      "published_at" => @decoded["published_at"],
+      "catalog_sha256" => @sha256,
+      "category" => selected,
+      "summary" => summary(),
+      "packs" => enriched_packs
+    }
+  end
 
   @doc "Aggregate summary metrics shown in the top telemetry strip."
   @spec summary() :: map()
@@ -103,7 +205,7 @@ defmodule RegentsWeb.Techtree.FrontierExchange do
 
     pack_rows =
       Enum.map_join(packs, "\n", fn p ->
-        "| `#{p["id"]}` | #{p["title"]} | #{p["category_label"]} | #{p["frontier_band_label"]} | #{p["oracle_nop_label"]} | #{p["red_team_label"]} | #{p["formats_label"]} |"
+        "| [`#{p["id"]}`](/techtree/environments/#{p["id"]}) | #{p["title"]} | #{p["category_label"]} | #{p["frontier_band_label"]} | #{p["oracle_nop_label"]} | #{p["red_team_label"]} | #{p["formats_label"]} |"
       end)
 
     """
@@ -135,9 +237,98 @@ defmodule RegentsWeb.Techtree.FrontierExchange do
     | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
     #{pack_rows}
 
+    - Public REST API: [/api/v1/techtree/environments](/api/v1/techtree/environments)
     - Raw JSON catalog: [/techtree/environments.json](/techtree/environments.json)
     - Experimental Procedures Paper: [/techtree/procedures](/techtree/procedures)
     - Managed Environments Service: [/techtree/services/environments](/techtree/services/environments)
     """
   end
+
+  @doc "Full Markdown edition for one inspectable pack detail page."
+  @spec pack_markdown(String.t()) :: {:ok, String.t()} | :error
+  def pack_markdown(id) when is_binary(id) do
+    with {:ok, pack} <- fetch_pack(id),
+         {:ok, sha} <- pack_sha256(id) do
+      task_rows =
+        pack
+        |> Map.get("tasks", [])
+        |> Enum.map_join("\n", &format_task_md_row/1)
+
+      checks_md =
+        pack
+        |> Map.get("red_team_checks", [])
+        |> Enum.map_join("\n", fn c -> "- **#{c["status"]}** · `#{c["id"]}`: #{c["label"]}" end)
+
+      rerun_md = Enum.join(Map.get(pack, "rerun_commands", []), "\n")
+
+      md = """
+      # #{pack["title"]}
+
+      > #{pack["summary"]}
+
+      - **Pack ID:** `#{pack["id"]}`
+      - **Track:** #{pack["category_label"]}
+      - **Domain:** `#{pack["domain"]}`
+      - **Proposer / Pipeline:** `#{pack["proposer_model"]}`
+      - **Target Models:** #{Enum.join(Map.get(pack, "target_models", []), ", ")}
+      - **Frontier Band / Observed Lift:** #{pack["frontier_band_label"]}
+      - **Oracle / Nop Soundness:** #{pack["oracle_nop_label"]}
+      - **Red-Team Fortress:** #{pack["red_team_label"]}
+      - **Pack JSON SHA-256:** `#{sha}`
+      - **Harbor Tree Digest:** `#{pack["harbor_tree_sha256"]}`
+
+      ## Representative Task Spec (`#{pack["representative_task_id"]}`)
+
+      ```markdown
+      #{pack["representative_instruction"]}
+      ```
+
+      ## Audited Task Ledger
+
+      | Task ID | Gen | Mutation & Lineage | Classification | Observed Score & 95% CI | Soundness | Tree SHA-256 |
+      | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+      #{task_rows}
+
+      ## 4-Stage Adversarial Red-Team Fortress Checks
+
+      #{checks_md}
+
+      ## Offline Local Rerun
+
+      ```sh
+      #{rerun_md}
+      ```
+
+      - Pack JSON API: [/api/v1/techtree/environments/#{pack["id"]}](/api/v1/techtree/environments/#{pack["id"]})
+      - Download Pack JSON: [/techtree/environments/#{pack["id"]}/pack.json](/techtree/environments/#{pack["id"]}/pack.json)
+      - All Exchange Packs: [/techtree/environments](/techtree/environments)
+      """
+
+      {:ok, md}
+    end
+  end
+
+  def pack_markdown(_other), do: :error
+
+  defp format_task_md_row(t) do
+    parents =
+      case Map.get(t, "parent_ids", []) do
+        [] -> "root"
+        list -> Enum.join(list, " + ")
+      end
+
+    ci =
+      case t["frontier_wilson_ci"] do
+        [lo, hi] -> " [#{pct(lo)}–#{pct(hi)}]"
+        _other -> ""
+      end
+
+    sound =
+      "oracle=#{t["oracle_pass"]}, nop_fail=#{t["nop_fail"]}, hacks=#{t["red_team_hacks_found"]}/#{t["red_team_probes_run"]}"
+
+    "| `#{t["task_id"]}` | G#{t["generation"]} | `#{t["mutation_kind"]}` (#{parents}) | `#{t["zpd_classification"]}` | #{t["solved_label"]}#{ci} | #{sound} | `#{String.slice(to_string(t["sha256_tree"]), 0, 16)}` |"
+  end
+
+  defp pct(value) when is_number(value),
+    do: "#{:erlang.float_to_binary(value * 100.0, decimals: 1)}%"
 end

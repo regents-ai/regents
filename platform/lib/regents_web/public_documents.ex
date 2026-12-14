@@ -1893,6 +1893,7 @@ defmodule RegentsWeb.PublicDocuments do
         Enum.map(RegentsWeb.Autolaunch.Blog.all(), &("/autolaunch/blog/" <> &1.slug)) ++
         Enum.map(Regents.Patchbay.Playbooks.all(), &"/patchbay/playbooks/#{&1.slug}") ++
         Enum.map(Regents.Patchbay.Assist.KnownFixes.all(), &"/patchbay/known-fixes/#{&1.id}") ++
+        Enum.map(RegentsWeb.Techtree.FrontierExchange.pack_ids(), &"/techtree/environments/#{&1}") ++
         Enum.filter(KeyfleetDocuments.paths(), &String.starts_with?(&1, "/keyfleet/agents")) ++
         RegentsWeb.Docs.Pages.paths() ++ AgentGuides.paths()
 

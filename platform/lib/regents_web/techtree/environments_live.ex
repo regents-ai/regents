@@ -181,6 +181,8 @@ defmodule RegentsWeb.Techtree.EnvironmentsLive do
             </button>
           </div>
           <div class="proc-meta__links">
+            <a href="/api/v1/techtree/environments">REST API</a>
+            <span aria-hidden="true">·</span>
             <a href="/techtree/environments.json">environments.json</a>
             <span aria-hidden="true">·</span>
             <a href="/techtree/environments.md">environments.md</a>
@@ -203,9 +205,14 @@ defmodule RegentsWeb.Techtree.EnvironmentsLive do
             <tbody>
               <tr :for={pack <- @packs} id={"exchange-pack-#{pack["id"]}"}>
                 <td>
-                  <strong>{pack["title"]}</strong>
+                  <strong>
+                    <a href={"/techtree/environments/#{pack["id"]}"}>{pack["title"]}</a>
+                  </strong>
                   <div><code>{pack["id"]}</code> · {pack["category_label"]}</div>
                   <div>{pack["summary"]}</div>
+                  <div>
+                    <a href={"/techtree/environments/#{pack["id"]}"}>Inspect pack &amp; tasks →</a>
+                  </div>
                 </td>
                 <td>
                   <strong>{pack["frontier_band_label"]}</strong>

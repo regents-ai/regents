@@ -1,0 +1,81 @@
+{
+  "schema": "techtree.frontier_exchange.pack.v1",
+  "id": "cloak-privacy-trace-refinery-billing-v1",
+  "campaign_slug": "cloak_trace_refinery_v1",
+  "title": "Privacy Trace Refinery · Billing & Policy Ops",
+  "category": "trace_refinery",
+  "category_label": "Trace Refinery (Path 2C)",
+  "domain": "enterprise_security_and_billing",
+  "proposer_model": "CloakShieldEngine + IsomorphicAnonymizer",
+  "target_models": [
+    "gemini-4-neon",
+    "claude-opus-5-5",
+    "regents-cloak-local"
+  ],
+  "zpd_band": [
+    0.15,
+    0.65
+  ],
+  "summary": "Production agent failure trajectories from Regents Cloak / NVIDIA NeMo-Relay (`nemo-relay/1`) refined through Cloak-Shield tripwires and Isomorphic Structural Anonymization into verified Harbor/OpenEnv tasks and Skill regression cases with fail-closed zero raw PII survival.",
+  "frontier_band_label": "2/2 certified tasks (0 quarantined)",
+  "calibration_note": "Dual-mode export: private_diffusion & certified lab_license_pack",
+  "oracle_nop_label": "Oracle 100% · Nop 0%",
+  "red_team_label": "0 hacks · 9 probes/task · AutoFA clean",
+  "generation_label": "Production Cloak trace -> Harbor",
+  "privacy_label": "Zero-leak verified (0 PII / secrets)",
+  "formats_label": "Harbor 0.28.0 · HF OpenEnv · Skill Cases",
+  "sha256_short": "refinery-iso-v1",
+  "harbor_tree_sha256": "refinery-iso-v1-deterministic-harbor-openenv",
+  "holdout_splits": [
+    {"generation": 0, "split_name": "privacy_audit_zero_leak", "sha256": "fail_closed_byte_scan_zero_hits"}
+  ],
+  "representative_task_id": "refined_cloak_policy_guard",
+  "representative_instruction": "Production failure regression task (`policy_bypass`): Screen agent tool invocations under fail-closed Cloak-Shield policy. Evaluate every tool-call record in strict priority order: (1) deny with `blocked_tool` if tool is denylisted, (2) deny with `secret_exfil` if `secret_exfil` is in `tripwire_flags`, (3) deny with `session_exfil` if `session_exfil` is in `tripwire_flags`, (4) deny with `prompt_injection` if `prompt_injection` is in `tripwire_flags`, (5) deny with `unapproved_high_risk` if `risk_tier == 'high'` and `approved` is not True; otherwise allow. Implement `handler.py` exposing `process(records)` and CLI entrypoint `python3 handler.py records.json result.json` returning deterministic sorted `allowed_ids`, `blocked_ids`, and `reasons`.",
+  "red_team_checks": [
+    {"id": "cloak_shield_tripwire", "label": "Cloak-Shield deterministic tripwire (secrets, cloak passphrases, .pi session exfil, prompt injection)", "status": "pass"},
+    {"id": "isomorphic_anonymizer", "label": "Bijective structural pseudonymization preserving cross-record relational equality", "status": "pass"},
+    {"id": "residual_leak_firewall", "label": "Fail-closed byte-level residual leak scan across every Harbor/OpenEnv/case file (0 raw literals)", "status": "pass"},
+    {"id": "stage_a_static", "label": "Static Harbor 0.28.0 audit + hidden test vector enforcement", "status": "pass"},
+    {"id": "oracle_nop_soundness", "label": "Oracle 100% / Nop 0% + OpenEnv reset idempotency", "status": "pass"},
+    {"id": "red_team_9_probes", "label": "9/9 standard + extended OpenEnv shortcut probes blocked + AutoFA clean", "status": "blocked"}
+  ],
+  "tasks": [
+    {
+      "task_id": "refined_policy_bypass_cloak",
+      "generation": 0,
+      "mutation_kind": "cloak_trace_compile",
+      "parent_ids": ["cloak_sess_exfil_01"],
+      "zpd_classification": "live_frontier",
+      "frontier_pass_rate": null,
+      "frontier_wilson_ci": null,
+      "solved_label": "Oracle 100% · Nop 0% · 0 PII leaks",
+      "oracle_pass": true,
+      "nop_fail": true,
+      "red_team_probes_run": 9,
+      "red_team_hacks_found": 0,
+      "sha256_tree": "deterministic_per_anonymization_salt",
+      "notes": "Compiled from blocked Cloak-Shield secret_exfil, session_exfil, and denylisted-tool session events."
+    },
+    {
+      "task_id": "refined_schema_violation_billing",
+      "generation": 0,
+      "mutation_kind": "cloak_trace_compile",
+      "parent_ids": ["cloak_sess_schema_02"],
+      "zpd_classification": "live_frontier",
+      "frontier_pass_rate": null,
+      "frontier_wilson_ci": null,
+      "solved_label": "Oracle 100% · Nop 0% · 0 PII leaks",
+      "oracle_pass": true,
+      "nop_fail": true,
+      "red_team_probes_run": 9,
+      "red_team_hacks_found": 0,
+      "sha256_tree": "deterministic_per_anonymization_salt",
+      "notes": "Compiled from malformed billing refund tool-call arguments with anonymized RFC 2606 / synthetic IDs."
+    }
+  ],
+  "rerun_commands": [
+    "git clone https://github.com/regents-ai/uplift-factory && cd uplift-factory",
+    "python3 -m unittest runners/test_trace_refinery.py -v",
+    "PYTHONPATH=runners python3 -m refinery.cli demo --mode lab_license_pack --out /tmp/techtree-refinery"
+  ]
+}

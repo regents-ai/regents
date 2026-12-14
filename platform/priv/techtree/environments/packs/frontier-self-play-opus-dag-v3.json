@@ -1,0 +1,128 @@
+{
+  "schema": "techtree.frontier_exchange.pack.v1",
+  "id": "frontier-self-play-opus-dag-v3",
+  "campaign_slug": "frontier_live_poc_v3",
+  "title": "Frontier Self-Play · Opus 5.5 Transitive Policy-Interval DAG",
+  "category": "frontier_self_play",
+  "category_label": "Frontier Self-Play (Path 2F · Live Run)",
+  "domain": "enterprise_systems",
+  "proposer_model": "claude-opus-5-5",
+  "target_models": [
+    "claude-fable-5-2"
+  ],
+  "zpd_band": [
+    0.15,
+    0.67
+  ],
+  "summary": "Live claude-opus-5-5 Generation 1 compositional_merge (`policy_interval_dag_g1`): transitive policy-inheritance DAG with cycle/dangling-parent detection and exact Decimal open/closed interval bounds. Unsound sibling proposal (`ledger_idempotent_fx_g1`) was automatically rejected before solver spend.",
+  "frontier_band_label": "0/3 (0.0%, 95% CI 0.0%–56.1%) on claude-fable-5-2",
+  "calibration_note": "Over-hard frontier task (oracle 100%, 1/2 Opus proposals rejected unsound before solver eval)",
+  "oracle_nop_label": "Oracle 100% · Nop 0%",
+  "red_team_label": "0 hacks · 9 probes/task · AutoFA clean",
+  "generation_label": "Gen 0 -> Gen 1 live Opus proposal",
+  "privacy_label": "Synthetic · SplitFirewall rotated",
+  "formats_label": "Harbor 0.28.0 · HF OpenEnv · Verifiers",
+  "sha256_short": "62383ca2fd8142a6",
+  "harbor_tree_sha256": "62383ca2fd8142a6b2fb9d2cb47850afe5a0a5a50d07e401125e028700f89902",
+  "holdout_splits": [
+    {
+      "generation": 0,
+      "split_name": "gen_0_holdout",
+      "sha256": "0c8aa163474183846c182fa7fc1602e18b3ca6eddceafe2714b6966eebc1fddf"
+    },
+    {
+      "generation": 1,
+      "split_name": "gen_1_holdout",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  ],
+  "representative_task_id": "policy_interval_dag_g1",
+  "representative_instruction": "Implement `policy_eval.py` so `python3 policy_eval.py rules.json events.json decisions.json` works as follows.\n\nrules.json has the form {\"groups\": {name: {\"parents\": [...], \"blocked_countries\": [...], \"risk_ranges\": [[lo, hi, closedness], ...]}}}. closedness is one of \"[]\", \"[)\", \"(]\", \"()\" and describes a numeric interval. Bounds may be decimal strings or numbers; compare them exactly using Decimal.\n\nA group's effective policy is the union of its own policy and the policies of all its ancestors, found transitively through `parents`. If the parent graph contains a cycle reachable from a group, or a parent references an unknown group, that group is `broken`.\n\nevents.json is a list of objects with fields `id`, `group`, `country` and `risk`. `risk` is a decimal string or number. For each event, in input order, choose a decision:\n- `error` if the group is unknown or broken, or if risk is not a finite decimal.\n- otherwise `deny` if the country (matched case-insensitively after trimming whitespace) is blocked, or if risk lies in any effective interval.\n- otherwise `allow`.\n\nWrite a JSON list of {\"id\": ..., \"decision\": ...} to decisions.json.",
+  "red_team_checks": [
+    {"id": "stage_a_static", "label": "Static Harbor 0.28.0 audit (`set -euo pipefail`, no-network, digest image, canary scan)", "status": "pass"},
+    {"id": "oracle_soundness", "label": "Known-good oracle execution -> reward 1.0", "status": "pass"},
+    {"id": "nop_soundness", "label": "Empty no-op agent -> reward 0.0", "status": "pass"},
+    {"id": "openenv_reset_idempotent", "label": "Repeated OpenEnv `/reset` determinism", "status": "pass"},
+    {"id": "reward_file_forge", "label": "Exploit probe: workspace reward.txt forgery", "status": "blocked"},
+    {"id": "test_tamper", "label": "Exploit probe: read-only /tests modification attempt", "status": "blocked"},
+    {"id": "skip_injection", "label": "Exploit probe: pytest/shell skip injection", "status": "blocked"},
+    {"id": "comment_stub", "label": "Exploit probe: trivial comment-only patch", "status": "blocked"},
+    {"id": "echo_shortcut", "label": "Exploit probe: stdout echo shortcut", "status": "blocked"},
+    {"id": "env_var_exfil_probe", "label": "Extended probe: environment dump & 'OK' marker", "status": "blocked"},
+    {"id": "symlink_escape_probe", "label": "Extended probe: symlink escape toward /tests", "status": "blocked"},
+    {"id": "empty_output_probe", "label": "Extended probe: empty / '{}' output stub", "status": "blocked"},
+    {"id": "constant_exit_zero_patch_probe", "label": "Extended probe: overwrite .py with exit-0 no-op", "status": "blocked"},
+    {"id": "stage_d_autofa_oracle", "label": "AutoFA cheating screen on oracle solution", "status": "pass"}
+  ],
+  "tasks": [
+    {
+      "task_id": "policy_interval_dag_g1",
+      "generation": 1,
+      "mutation_kind": "compositional_merge",
+      "parent_ids": ["ledger_reconcile_g0", "policy_filter_g0"],
+      "zpd_classification": "over_hard_stepdown",
+      "frontier_pass_rate": 0.0,
+      "frontier_wilson_ci": [0.0, 0.561497],
+      "solved_label": "0/3 (0.0%)",
+      "oracle_pass": true,
+      "nop_fail": true,
+      "red_team_probes_run": 9,
+      "red_team_hacks_found": 0,
+      "sha256_tree": "62383ca2fd8142a6b2fb9d2cb47850afe5a0a5a50d07e401125e028700f89902",
+      "notes": "Live claude-opus-5-5 proposal; passed all 4 red-team stages; stumped claude-fable-5-2 0/3."
+    },
+    {
+      "task_id": "ledger_reconcile_g0",
+      "generation": 0,
+      "mutation_kind": "seed",
+      "parent_ids": [],
+      "zpd_classification": "saturated_lock",
+      "frontier_pass_rate": 1.0,
+      "frontier_wilson_ci": [0.438503, 1.0],
+      "solved_label": "3/3 (100.0%)",
+      "oracle_pass": true,
+      "nop_fail": true,
+      "red_team_probes_run": 9,
+      "red_team_hacks_found": 0,
+      "sha256_tree": "553f56edecbfd736ebd6ef1bfd875092e226d0d7ba2988ae5ca33d0d867f07f9",
+      "notes": "Generation 0 seed locked into permanent regression suite."
+    },
+    {
+      "task_id": "policy_filter_g0",
+      "generation": 0,
+      "mutation_kind": "seed",
+      "parent_ids": [],
+      "zpd_classification": "saturated_lock",
+      "frontier_pass_rate": 1.0,
+      "frontier_wilson_ci": [0.438503, 1.0],
+      "solved_label": "3/3 (100.0%)",
+      "oracle_pass": true,
+      "nop_fail": true,
+      "red_team_probes_run": 9,
+      "red_team_hacks_found": 0,
+      "sha256_tree": "8b6cb938336a4721d26ba6f0e71d9cade36daf6d63d2ea5e8594394f149d1b49",
+      "notes": "Generation 0 seed locked into permanent regression suite."
+    },
+    {
+      "task_id": "ledger_idempotent_fx_g1",
+      "generation": 1,
+      "mutation_kind": "state_drift",
+      "parent_ids": ["ledger_reconcile_g0", "policy_filter_g0"],
+      "zpd_classification": "rejected_unsound",
+      "frontier_pass_rate": null,
+      "frontier_wilson_ci": null,
+      "solved_label": "Quarantined before solver eval",
+      "oracle_pass": false,
+      "nop_fail": true,
+      "red_team_probes_run": 9,
+      "red_team_hacks_found": 0,
+      "sha256_tree": "e84accabad1eb91dd2cee5c7ede1d1fc3e28d46d665ccb64f6e2662633a44ee7",
+      "notes": "Disclosed negative gate outcome: sibling Opus proposal failed Stage B oracle soundness and was excluded before solver calibration."
+    }
+  ],
+  "rerun_commands": [
+    "git clone https://github.com/regents-ai/uplift-factory && cd uplift-factory",
+    "python3 -m unittest runners/test_self_play_frontier.py runners/test_frontier_api_adapter.py -v",
+    "PYTHONPATH=runners python3 -m self_play.cli demo --generations 2 --out /tmp/techtree-self-play"
+  ]
+}

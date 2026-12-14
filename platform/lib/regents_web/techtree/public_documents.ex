@@ -178,6 +178,7 @@ defmodule RegentsWeb.Techtree.PublicDocuments do
 
     - `GET #{origin}/api/v1/techtree/capabilities`
     - `GET #{origin}/api/v1/techtree/catalog`
+    - `GET #{origin}/api/v1/techtree/environments` and `GET #{origin}/api/v1/techtree/environments/{id}`
     - `GET #{origin}/api/v1/techtree/experiments`
     - `GET #{origin}/api/v1/techtree/bootstrap`
     - `GET #{origin}/api/v1/techtree/climbs/{slug}`

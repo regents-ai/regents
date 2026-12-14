@@ -130,6 +130,9 @@ defmodule RegentsWeb.Techtree.Layouts do
   def description("/techtree/environments"),
     do: FrontierExchange.description()
 
+  def description("/techtree/environments/" <> id),
+    do: FrontierExchange.pack_description(id)
+
   def description("/techtree/changelog"),
     do: "Techtree release notes: new features, fixes, and the limits of each release."
 
