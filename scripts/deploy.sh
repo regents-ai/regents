@@ -157,13 +157,18 @@ if ee.get("oom_killed") is True:
 if ee.get("requested_stop") is True:
     print("ERROR: migrator machine stopped by external request", file=sys.stderr)
     sys.exit(1)
-# Fly Machines API serializes MachineExitEvent with Go json omitempty, so clean
-# zero values (exit_code=0, signal=0, guest_exit_code=0, guest_signal=0) are
-# omitted from exit_event while any non-zero failure value is emitted explicitly.
-for field in ("exit_code", "guest_exit_code", "signal", "guest_signal"):
+# Fly Machines API serializes MachineExitEvent with Go json omitempty (omitting
+# exit_code=0 on clean exit) and uses signal=-1 / guest_signal=-1 when the
+# process exited normally without a signal (POSIX signals are > 0).
+for field in ("exit_code", "guest_exit_code"):
     val = ee.get(field, 0)
     if type(val) is not int or val != 0:
         print(f"ERROR: migration exited with non-zero {field}={val!r}", file=sys.stderr)
+        sys.exit(1)
+for field in ("signal", "guest_signal"):
+    val = ee.get(field, -1)
+    if type(val) is not int or val > 0:
+        print(f"ERROR: migration terminated by {field}={val!r}", file=sys.stderr)
         sys.exit(1)
 ' <<<"$status_json"; then
     echo "==> Migration failed; recent logs from $migrator_machine_id:" >&2
