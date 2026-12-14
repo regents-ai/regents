@@ -59,17 +59,24 @@ if site_url, do: config(:regents, :site_origin, site_url)
 # The reader key for each paired agent's activity across the Regent sites.
 config :regent_agents, activity_read_token: System.get_env("SIWA_ACTIVITY_READ_TOKEN")
 
+migrating? = System.get_env("REGENTS_RELEASE_COMMAND") == "migrate"
+
 # Production must say out loud whether the product surfaces are open. Anything
-# but "on" keeps them closed, so a typo closes rather than opens.
+# but "on" keeps them closed, so a typo closes rather than opens. Release
+# commands (`REGENTS_RELEASE_COMMAND=migrate`) run on the isolated migrator app
+# with no web server and fail closed to `"off"`.
 app_surfaces_setting =
-  case {config_env(), System.get_env("REGENTS_APP_SURFACES")} do
-    {:prod, nil} ->
+  case {config_env(), migrating?, System.get_env("REGENTS_APP_SURFACES")} do
+    {:prod, true, nil} ->
+      "off"
+
+    {:prod, false, nil} ->
       raise ~s(REGENTS_APP_SURFACES must be set to "on" or "off")
 
-    {_env, nil} ->
+    {_env, _migrating?, nil} ->
       "on"
 
-    {_env, setting} ->
+    {_env, _migrating?, setting} ->
       setting
   end
 
@@ -425,7 +432,7 @@ case System.get_env("AUTOLAUNCH_LAUNCHES_OPEN") do
   other -> raise "AUTOLAUNCH_LAUNCHES_OPEN must be true or unset, got #{inspect(other)}"
 end
 
-migrating_check? = System.get_env("REGENTS_RELEASE_COMMAND") == "migrate"
+migrating_check? = migrating?
 
 if System.get_env("AUTOLAUNCH_COVERED_CALLS") == "true" and not migrating_check? do
   path =
@@ -578,8 +585,6 @@ if admins = System.get_env("REGENTS_ADMINS") do
   config :regents, :admins, admins
   config :regent_agents, admins: admins
 end
-
-migrating? = System.get_env("REGENTS_RELEASE_COMMAND") == "migrate"
 
 # The read-only venue: either the `reader` database role (Regents.DatabaseConfig)
 # or an explicit `REGENTS_READ_ONLY=true` serving toggle (e.g. a staging preview
