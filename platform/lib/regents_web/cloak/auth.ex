@@ -170,9 +170,14 @@ defmodule RegentsWeb.Cloak.Auth do
 
   defp authenticate_browser_session(conn) do
     case conn.private[:plug_session_fetch] do
-      :done -> resolve_browser_session(conn)
-      fetch_fn when is_function(fetch_fn, 1) -> conn |> fetch_session() |> resolve_browser_session()
-      _other -> {:error, :unauthenticated}
+      :done ->
+        resolve_browser_session(conn)
+
+      fetch_fn when is_function(fetch_fn, 1) ->
+        conn |> fetch_session() |> resolve_browser_session()
+
+      _other ->
+        {:error, :unauthenticated}
     end
   end
 

@@ -224,7 +224,7 @@ defmodule RegentsWeb.Cloak.TrioApiTest do
           "linkedDevices" => summary_devices
         } = Jason.decode!(summary_conn.resp_body)
 
-        assert length(summary_wallets) >= 1
+        assert [_ | _] = summary_wallets
         assert Enum.all?(summary_wallets, &(&1["readOnly"] == true))
         assert Enum.any?(summary_devices, &(&1["deviceId"] == device_id))
 
@@ -616,6 +616,22 @@ defmodule RegentsWeb.Cloak.TrioApiTest do
                    "activeAtKeyboard" => true
                  }
                ] = paired_devices
+
+        # 9. Bearer-only Privy access token (without Privy-Id-Token, used by iOS/Android apps)
+        #    also resolves /api/v1/mobile/account with pairedDevices intact.
+        {bearer_access, _identity} = build_privy_pair(jwk, app_id, alice)
+
+        mobile_bearer_conn =
+          json_request(:get, "/api/v1/mobile/account", nil, bearer: bearer_access)
+
+        assert mobile_bearer_conn.status == 200
+
+        assert %{
+                 "account" => %{
+                   "privyUserId" => ^mobile_did,
+                   "pairedDevices" => [%{"id" => ^device_id, "deviceId" => ^device_id}]
+                 }
+               } = Jason.decode!(mobile_bearer_conn.resp_body)
       end)
     end
 
