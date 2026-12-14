@@ -353,6 +353,8 @@ defmodule RegentsWeb.Cloak.GuidesLive do
             <span aria-hidden="true">·</span>
             <.link navigate={~p"/cloak/install"}>Install &amp; checksums</.link>
             <span aria-hidden="true">·</span>
+            <.link navigate={~p"/cloak/benchmarks"}>Benchmarks</.link>
+            <span aria-hidden="true">·</span>
             <a href={Cloak.docs_path()}>Developer docs</a>
           </nav>
         </section>

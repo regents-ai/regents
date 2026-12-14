@@ -711,6 +711,8 @@ defmodule RegentsWeb.Router do
 
     get "/keyfleet/share/:file", Keyfleet.ShareCardController, :show
     get "/keyfleet/share/projects/:fleet_id/:file", Keyfleet.ShareCardController, :project
+    get "/cloak/benchmarks.md", Cloak.BenchmarksCardController, :index_md
+    get "/cloak/benchmarks/card/:file", Cloak.BenchmarksCardController, :show
   end
 
   scope "/", RegentsWeb do
@@ -745,6 +747,8 @@ defmodule RegentsWeb.Router do
     get "/site-tools", RegentsWeb.SiteToolsController, :index
     get "/regents/:slug", RegentsWeb.Account.PublicRegentController, :show
     get "/site-tools/:site", RegentsWeb.SiteToolsController, :show
+    get "/cloak/benchmarks", RegentsWeb.Cloak.BenchmarksApiController, :index
+    post "/cloak/benchmarks", RegentsWeb.Cloak.BenchmarksApiController, :create
 
     for product <- ~w(patchbay techtree autolaunch keyfleet) do
       get "/#{product}/capabilities", RegentsWeb.ProductCapabilitiesController, :show,
@@ -1192,6 +1196,9 @@ defmodule RegentsWeb.Router do
       live "/cloak/install", MarketingProductLive, :cloak_install
       live "/cloak/guides", Cloak.GuidesLive, :index
       live "/cloak/guides/:slug", Cloak.GuidesLive, :show
+      live "/cloak/benchmarks", Cloak.BenchmarksLive, :index
+      live "/cloak/benchmarks/machines/:id", Cloak.BenchmarksLive, :show
+      live "/cloak/benchmarks/:id", Cloak.BenchmarksLive, :show
     end
   end
 

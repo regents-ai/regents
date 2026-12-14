@@ -35,6 +35,12 @@ defmodule RegentsWeb.Plugs.LaunchGate do
 
   def call(%Plug.Conn{method: "POST", path_info: ["visit-log"]} = conn, _opts), do: conn
 
+  def call(
+        %Plug.Conn{method: "POST", path_info: ["api", "v1", "cloak", "benchmarks"]} = conn,
+        _opts
+      ),
+      do: conn
+
   def call(%Plug.Conn{method: "DELETE", path_info: ["auth", "privy", "session"]} = conn, _opts),
     do: conn
 
@@ -54,6 +60,9 @@ defmodule RegentsWeb.Plugs.LaunchGate do
   defp public_read?(["cloak", "install"]), do: true
   defp public_read?(["cloak", "download"]), do: true
   defp public_read?(["cloak", "download", "mac"]), do: true
+  defp public_read?(["cloak", "benchmarks.md"]), do: true
+  defp public_read?(["cloak", "benchmarks" | _]), do: true
+  defp public_read?(["api", "v1", "cloak", "benchmarks"]), do: true
   defp public_read?(["siwa", "security"]), do: true
   defp public_read?(["siwa", "pq"]), do: true
   defp public_read?(["auth", "csrf"]), do: true

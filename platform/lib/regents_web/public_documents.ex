@@ -78,7 +78,7 @@ defmodule RegentsWeb.PublicDocuments do
   | --- | --- | --- |
   #{Enum.map_join(@tools, "\n", &"| `#{&1["name"]}` | #{Map.fetch!(@needs, &1["requires"])} | #{&1["description"]} |")}\
   """
-  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/taskmarket /cloak/guides/taskmarket-advanced /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /mobile /techtree /autolaunch /keyfleet /patchbay /siwa /siwa/security /siwa/pq /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
+  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/benchmarks /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/taskmarket /cloak/guides/taskmarket-advanced /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /mobile /techtree /autolaunch /keyfleet /patchbay /siwa /siwa/security /siwa/pq /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
                RegentsWeb.Docs.Pages.paths()
   alias RegentsWeb.{AgentGuides, Changelog}
   alias RegentsWeb.Autolaunch.PublicDocuments, as: AutolaunchDocuments
@@ -145,6 +145,9 @@ defmodule RegentsWeb.PublicDocuments do
     "/cloak/install" =>
       {"Cloak · Install",
        "Download the latest signed Regents-Cloak DMG, drag Regents Cloak into Applications, pick an Allowed connections Security Profile, and verify the SHA-256 checksum."},
+    "/cloak/benchmarks" =>
+      {"Cloak · Benchmarks",
+       "Hardware-matched local AI benchmarks for Mac, Windows, and Linux with Ed25519 Cloak receipts, IQR medians, and shareable machine cards."},
     "/cloak/guides" =>
       {"Cloak · Guides",
        "Practical walkthroughs for Regents Cloak — anonymous cloud AI (Vitalik's paranoid mode), Android install & pairing, idle earn with Darkbloom, Taskmarket & Taskmarket (Advanced), Local AI & Library, the Radial Command Wheel, and Privacy Pools v2 over per-tx Tor."},
@@ -260,6 +263,13 @@ defmodule RegentsWeb.PublicDocuments do
   def document("/cloak/download"), do: %{markdown: RegentsWeb.Cloak.download_hub_markdown()}
   def document("/cloak/download/mac"), do: %{markdown: RegentsWeb.Cloak.download_markdown()}
   def document("/cloak/install"), do: %{markdown: RegentsWeb.Cloak.install_markdown()}
+
+  def document("/cloak/benchmarks") do
+    %{
+      title: "Cloak · Benchmarks",
+      markdown: RegentsWeb.Cloak.BenchmarksCard.index_markdown()
+    }
+  end
 
   def document("/cloak/guides") do
     guides = Regents.Cloak.list_guides!()
@@ -1871,7 +1881,7 @@ defmodule RegentsWeb.PublicDocuments do
     paths =
       ~w(
           / /about /contact /pricing /status /privacy /terms /start /math /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
-          /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /cloak/guides /mobile /siwa /siwa/security /siwa/pq
+          /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /cloak/benchmarks /cloak/guides /mobile /siwa /siwa/security /siwa/pq
           /techtree /techtree/app /techtree/environments /techtree/procedures /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia /techtree/skill-check
           /keyfleet /keyfleet/app /keyfleet/classic/1 /keyfleet/trading /keyfleet/trading/1 /keyfleet/app/fleets/regents_club /keyfleet/personal /keyfleet/leader /keyfleet/automations /keyfleet/about /keyfleet/opportunities /keyfleet/changelog /keyfleet/privacy /keyfleet/terms /docs/keyfleet
           /autolaunch /autolaunch/app /autolaunch/auctions /autolaunch/tokens /autolaunch/stocks /autolaunch/trade /autolaunch/earn /autolaunch/stock/covered-call /autolaunch/stock/isolated-afters /autolaunch/how-it-works /autolaunch/blog /autolaunch/convert /autolaunch/regent /autolaunch/changelog /autolaunch/agents /autolaunch/about /docs/autolaunch /autolaunch/feed.xml
@@ -1938,6 +1948,7 @@ defmodule RegentsWeb.PublicDocuments do
     "/cloak/download" => ~D[2026-12-07],
     "/cloak/download/mac" => ~D[2026-12-07],
     "/cloak/install" => ~D[2026-12-07],
+    "/cloak/benchmarks" => ~D[2026-12-13],
     "/cloak/guides" => ~D[2026-12-08],
     "/mobile" => ~D[2026-12-11],
     "/docs" => ~D[2026-11-30],
