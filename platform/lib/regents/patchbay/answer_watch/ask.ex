@@ -11,13 +11,14 @@ defmodule Regents.Patchbay.AnswerWatch.Ask do
   Starting the week twice asks nothing twice: an ask is unique while it
   waits, and an answer already recorded for that week is never asked for
   again, so a retry or a second start pays once. A question no longer
-  tracked, or an engine whose key this deployment lacks, ends the ask for
-  good; any other failure is tried again.
+  tracked, an engine whose key this deployment lacks, or an upstream
+  billing/spend-limit refusal (HTTP 402 or spend-limit 400) ends the ask for
+  good without burning retries; any other failure is tried again.
 
   ChatGPT is asked through OpenAI's Responses API with its web search tool;
   Perplexity through OpenRouter's chat completions, which hands back
   Perplexity's sources as URL citations on the message. Where each is and
-  which model answers are set in `config :patchbay, :answer_watch`; the keys
+  which model answers are set in `config :regents, :answer_watch`; the keys
   come from `config/runtime.exs`. The request carries a key, so what went
   wrong is reduced to a status or a reason before anything is returned.
   """
@@ -80,16 +81,26 @@ defmodule Regents.Patchbay.AnswerWatch.Ask do
 
         :ok
 
-      {:error, :api_key_missing} ->
-        {:cancel, :api_key_missing}
-
-      {:error, {:rate_limited, wait_s}} ->
-        handle_rate_limit(engine, wait_s, job)
-
       {:error, reason} ->
-        {:error, reason}
+        handle_failure(engine, reason, job)
     end
   end
+
+  @doc false
+  def handle_failure(_engine, :api_key_missing, _job), do: {:cancel, :api_key_missing}
+
+  def handle_failure(engine, {:billing_limit, status, message}, _job) do
+    Logger.warning(
+      "AnswerWatch #{engine} refused by upstream billing/spend limit (HTTP #{status}): #{message}"
+    )
+
+    {:cancel, {:billing_limit, status}}
+  end
+
+  def handle_failure(engine, {:rate_limited, wait_s}, job),
+    do: handle_rate_limit(engine, wait_s, job)
+
+  def handle_failure(_engine, reason, _job), do: {:error, reason}
 
   @doc false
   def handle_rate_limit(engine, wait_s, %Oban.Job{meta: meta}) do
@@ -201,6 +212,18 @@ defmodule Regents.Patchbay.AnswerWatch.Ask do
       {:ok, %Req.Response{status: 429} = response} ->
         {:error, {:rate_limited, retry_after_s(response)}}
 
+      {:ok, %Req.Response{status: 402, body: body}} ->
+        {:error, {:billing_limit, 402, extract_error_message(body) || "payment required"}}
+
+      {:ok, %Req.Response{status: 400, body: body}} ->
+        message = extract_error_message(body)
+
+        if billing_limit_message?(message) do
+          {:error, {:billing_limit, 400, message}}
+        else
+          {:error, {:http_status, 400}}
+        end
+
       {:ok, %Req.Response{status: status}} ->
         {:error, {:http_status, status}}
 
@@ -211,6 +234,30 @@ defmodule Regents.Patchbay.AnswerWatch.Ask do
         {:error, :request_failed}
     end
   end
+
+  defp extract_error_message(%{"error" => %{"message" => message}}) when is_binary(message),
+    do: sanitize_upstream_message(message)
+
+  defp extract_error_message(%{"message" => message}) when is_binary(message),
+    do: sanitize_upstream_message(message)
+
+  defp extract_error_message(_body), do: nil
+
+  defp sanitize_upstream_message(message) do
+    message
+    |> String.trim()
+    |> String.replace(~r/(Bearer\s+\S+|sk-[A-Za-z0-9_-]+)/i, "[REDACTED]")
+    |> String.slice(0, 240)
+  end
+
+  defp billing_limit_message?(message) when is_binary(message) do
+    Regex.match?(
+      ~r/spend limit|insufficient credits|credit limit|quota exceeded|payment required|billing/i,
+      message
+    )
+  end
+
+  defp billing_limit_message?(_), do: false
 
   defp retry_after_s(response) do
     case RegentHttp.retry_after_ms(response, max_ms: :timer.seconds(@max_rate_limit_wait_s)) do
