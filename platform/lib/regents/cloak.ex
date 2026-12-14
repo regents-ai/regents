@@ -7,7 +7,7 @@ defmodule Regents.Cloak do
   use Boundary,
     top_level?: true,
     deps: [Regents],
-    exports: [Benchmarks, BenchmarkSubmission, Guide, GuideOptions]
+    exports: [Benchmarks, BenchmarkSubmission, Guide, GuideOptions, Manifest]
 
   use Ash.Domain
   import Regents.AshDomain

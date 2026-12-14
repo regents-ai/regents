@@ -819,5 +819,40 @@ defmodule RegentsWeb.CloakHardeningTest do
         assert resp.resp_body =~ "cloak-stage-tab-work"
       end
     end
+
+    test "GET /cloak/capabilities.json serves synced capability manifest and Cloak docs enforce honesty boundaries" do
+      resp =
+        conn(:get, "/cloak/capabilities.json")
+        |> put_req_header("accept", "application/json")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert resp.status == 200
+      manifest = Jason.decode!(resp.resp_body)
+      assert manifest["schemaVersion"] == 1
+      assert manifest["providerSummary"]["localRouteCount"] == 1
+      assert manifest["providerSummary"]["totalRouteDefinitions"] >= 19
+      assert Enum.any?(manifest["capabilities"], &(&1["id"] == "exact_effect_approval_binding_v3"))
+
+      # Locked founder hero headline must stay intact.
+      assert Cloak.heading() == ["Your computer can be your AI."]
+
+      # New consolidation docs pages render cleanly with zero overstated claims.
+      for path <- [
+            "/docs/cloak/trust-and-receipts",
+            "/docs/cloak/cloud/malibu",
+            "/docs/cloak/work/malibu",
+            "/docs/cloak/devices-and-mobile"
+          ] do
+        doc_resp =
+          conn(:get, path)
+          |> put_req_header("accept", "text/html")
+          |> Endpoint.call(Endpoint.init([]))
+
+        assert doc_resp.status == 200
+        refute String.downcase(doc_resp.resp_body) =~ "zero-secret-leak proof"
+        refute String.downcase(doc_resp.resp_body) =~ "lock-free c-abi"
+        refute String.downcase(doc_resp.resp_body) =~ "zero third-party cloud"
+      end
+    end
   end
 end

@@ -713,6 +713,7 @@ defmodule RegentsWeb.Router do
     get "/keyfleet/share/projects/:fleet_id/:file", Keyfleet.ShareCardController, :project
     get "/cloak/llms.txt", ProductAgentDocsController, :llms, private: %{product: "cloak"}
     get "/cloak/agents.md", ProductAgentDocsController, :agents, private: %{product: "cloak"}
+    get "/cloak/capabilities.json", Cloak.CapabilitiesController, :show
     get "/cloak/benchmarks.md", Cloak.BenchmarksCardController, :index_md
     get "/cloak/benchmarks/card/:file", Cloak.BenchmarksCardController, :show
   end

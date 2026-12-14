@@ -1,0 +1,577 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/generate_capability_manifest.py",
+  "releases": {
+    "macos": {
+      "version": "0.11.0",
+      "channel": "beta",
+      "betaUpdateFeed": "https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml",
+      "stableUpdateFeed": "https://github.com/regents-ai/cloak/releases/latest/download/appcast.xml"
+    },
+    "windows": {
+      "version": "0.11.0",
+      "channel": "beta"
+    },
+    "linux": {
+      "version": "0.11.0",
+      "channel": "beta"
+    }
+  },
+  "providerSummary": {
+    "catalogSchemaVersion": 1,
+    "catalogRevision": "2026-12-09.1",
+    "totalRouteDefinitions": 19,
+    "localRouteCount": 1,
+    "cloudRouteCount": 18,
+    "cloudProviderGroupCount": 17,
+    "cloudProviderGroups": [
+      "akashml",
+      "chutes",
+      "deepinfra",
+      "engy",
+      "malibu",
+      "near",
+      "opengradient_private",
+      "opengradient_verified",
+      "openrouter",
+      "orbio",
+      "pearl",
+      "phala",
+      "prime_inference",
+      "surplus",
+      "tempo",
+      "venice",
+      "zkapi"
+    ]
+  },
+  "formalSummary": {
+    "tlaModels": 46,
+    "tlaConfigs": 214,
+    "statusDoc": "formal/STATUS.md",
+    "honestyScope": "Bounded TLA+ models, partial trace conformance, and scoped Lean 4 abstract theorems; no full-implementation or shipped-binary proof."
+  },
+  "capabilities": [
+    {
+      "id": "strict_offline_pauses_updates",
+      "pillar": "Security & Updates",
+      "platform": "macos",
+      "release": "0.11.0-beta",
+      "featureGate": "none",
+      "runtimePackDependency": null,
+      "defaultState": "enabled_when_offline_session_active",
+      "enforcementSite": "app/Sources/RegentsCloak/Updates.swift:profileAllowsClearnetUpdates",
+      "verificationEvidence": [
+        "source_inspection",
+        "scripts/test_capability_manifest.py"
+      ],
+      "statusTier": "enforced",
+      "releaseDeltaNote": "0.10.x Stable README documented Strict Offline Session as separate from Sparkle updates; 0.11.0-beta explicitly pauses clearnet update checks while Strict Offline Session is enforced."
+    },
+    {
+      "id": "memory_benchmark_live_gate",
+      "pillar": "Verification & Resource Control",
+      "platform": "cross_platform",
+      "release": "0.11.0-beta",
+      "featureGate": "none",
+      "runtimePackDependency": null,
+      "defaultState": "fail_closed_on_missing_sample",
+      "enforcementSite": "scripts/bench_memory.py:sample_process",
+      "verificationEvidence": [
+        "scripts/test_bench_memory.py"
+      ],
+      "statusTier": "enforced",
+      "releaseDeltaNote": "Static source checks (--static-checks / --smoke) are explicitly separated from runtime memory sampling (--live-pid / --live-tree-pid), which fails closed on missing samples."
+    },
+    {
+      "id": "authoritative_policy_hash",
+      "pillar": "Personal Agent Home & Policy",
+      "platform": "cross_platform",
+      "release": "0.11.0-beta",
+      "featureGate": "none",
+      "runtimePackDependency": null,
+      "defaultState": "rust_jcs_authoritative",
+      "enforcementSite": "core/crates/cloak-core/src/agent_home.rs:PolicyDimensions::canonical_hash",
+      "verificationEvidence": [
+        "core/crates/cloak-core/src/jcs.rs",
+        "reference/fixtures/jcs-policy-vectors.v1.json"
+      ],
+      "statusTier": "implemented",
+      "releaseDeltaNote": "Rust RFC 8785 JCS produces authoritative hashes; Swift AuthoritativePolicyHash & throwing localPreviewDigest() boundary is implemented and verified against shared fixtures (pending full live Rust/Swift build slot)."
+    },
+    {
+      "id": "exact_effect_approval_binding_v3",
+      "pillar": "Approvals & Mobile Companion",
+      "platform": "cross_platform",
+      "release": "0.11.0-beta",
+      "featureGate": "none",
+      "runtimePackDependency": null,
+      "defaultState": "contract_implemented_pending_full_dispatch_cutover",
+      "enforcementSite": "core/crates/cloak-core/src/approval_contract.rs",
+      "verificationEvidence": [
+        "handoff/companion_v3_test.go",
+        "reference/fixtures/jcs-policy-vectors.v1.json"
+      ],
+      "statusTier": "implemented",
+      "releaseDeltaNote": "Contract implemented across Rust, Swift, Go handoff (decision-bound v3 verifier), iOS, and Android; desktop UI/caller cutover from v1/v2 to v3 execution-time revalidation is queued after compiled verification."
+    },
+    {
+      "id": "universal_memory_governor",
+      "pillar": "Local AI & Work Serving",
+      "platform": "cross_platform",
+      "release": "0.11.0-beta",
+      "featureGate": "none",
+      "runtimePackDependency": null,
+      "defaultState": "heavy_and_auxiliary_admission_enforced_work_leases_implemented",
+      "enforcementSite": "core/crates/cloak-core/src/memory_governor.rs",
+      "verificationEvidence": [
+        "core/crates/cloak-core/src/memory_governor.rs#tests"
+      ],
+      "statusTier": "implemented",
+      "releaseDeltaNote": "Closed auxiliary and heavy reacquire-resize bypasses in MemoryGovernor and implemented 5-tier LeasePriority, single-GPU WorkLeaseKind default, and ModelEvictionOwnershipRegistry; Work-host caller wiring and live compiled tests are queued."
+    },
+    {
+      "id": "property_matched_route_failover",
+      "pillar": "Private Cloud & Cloak Incognito",
+      "platform": "cross_platform",
+      "release": "0.11.0-beta",
+      "featureGate": "none",
+      "runtimePackDependency": null,
+      "defaultState": "contract_implemented_pending_router_wiring",
+      "enforcementSite": "core/crates/cloak-core/src/route_eligibility.rs",
+      "verificationEvidence": [
+        "reference/provider-catalog.v1.json",
+        "core/crates/cloak-core/src/route_eligibility.rs#tests"
+      ],
+      "statusTier": "implemented",
+      "releaseDeltaNote": "Two-stage property-matched eligibility & pre/post-accept retry engine implemented in cloak-core (preventing NEAR E2EE -> Phala gateway downgrade); runtime SmartPrivateRouter/cloak-door wiring is queued."
+    },
+    {
+      "id": "bounded_observation_receipts_v2",
+      "pillar": "Trust, Receipts & Research",
+      "platform": "cross_platform",
+      "release": "0.11.0-beta",
+      "featureGate": "none",
+      "runtimePackDependency": null,
+      "defaultState": "cross_platform_bounds_implemented",
+      "enforcementSite": "app/Sources/CloakChat/CloudReceiptBundle.swift",
+      "verificationEvidence": [
+        "core/crates/cloak-core/src/trust_bundle.rs",
+        "core/crates/cloak-core/src/observation_receipt.rs"
+      ],
+      "statusTier": "implemented",
+      "releaseDeltaNote": "Added bounded ObservationBounds across Swift CloudReceiptBundle and Rust trust_bundle.rs plus standalone ObservationReceiptV2 / hardware-probe / sanitized-media schemas; awaiting compiled cross-platform verification."
+    },
+    {
+      "id": "tuf_signed_attestation_pin_updates",
+      "pillar": "Trust & Verification",
+      "platform": "cross_platform",
+      "release": "0.11.0-beta",
+      "featureGate": "none",
+      "runtimePackDependency": null,
+      "defaultState": "metadata_validator_implemented_pending_crypto_root_wiring",
+      "enforcementSite": "core/crates/cloak-core/src/pin_updates.rs",
+      "verificationEvidence": [
+        "core/crates/cloak-core/src/pin_updates.rs#tests"
+      ],
+      "statusTier": "implemented",
+      "releaseDeltaNote": "Metadata rollback, expiry/freshness, root-epoch rotation, min verifier version, and append-only measurement log validator implemented; cryptographic threshold signature verification awaits TUF root key provisioning."
+    },
+    {
+      "id": "local_server_discovery_read_only",
+      "pillar": "Local AI",
+      "platform": "macos",
+      "release": "0.11.0-beta",
+      "featureGate": "none",
+      "runtimePackDependency": null,
+      "defaultState": "read_only_discovery",
+      "enforcementSite": "app/Sources/CloakChat/LocalServerDiscovery.swift",
+      "verificationEvidence": [
+        "app/Sources/CloakChat/SecurityProfile.swift"
+      ],
+      "statusTier": "enforced",
+      "releaseDeltaNote": "Probes 127.0.0.1 read-only by default; loopback binding does not prove an external local server keeps traffic on-device."
+    },
+    {
+      "id": "model_artifact_clone_reuse",
+      "pillar": "Local AI & Work Serving",
+      "platform": "cross_platform",
+      "release": "0.11.0-beta",
+      "featureGate": "none",
+      "runtimePackDependency": null,
+      "defaultState": "apfs_clone_or_reflink_with_copy_fallback",
+      "enforcementSite": "core/crates/cloak-core/src/models.rs",
+      "verificationEvidence": [
+        "core/crates/cloak-core/src/models.rs#tests"
+      ],
+      "statusTier": "enforced",
+      "releaseDeltaNote": "APFS clones / Linux reflinks share unmodified blocks on the same volume with SHA-256 verification; additional storage allocates on divergence and resident/GPU memory is not shared."
+    }
+  ],
+  "routes": [
+    {
+      "id": "local",
+      "displayName": "Local AI",
+      "doorRoute": "local",
+      "protocol": "localLoopback",
+      "requiredProfile": "localOnly",
+      "torSupport": "notApplicable",
+      "plaintextAccess": "deviceOnly",
+      "verificationStatus": "localRuntime",
+      "executionLocation": "thisDevice",
+      "accountLinkage": "none",
+      "retentionKind": "localOnly",
+      "cancellationSemantics": "localImmediate",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "near",
+      "displayName": "NEAR AI",
+      "doorRoute": "near",
+      "protocol": "nearTeeE2ee",
+      "requiredProfile": "privateCloud",
+      "torSupport": "testedSupported",
+      "plaintextAccess": "enclaveAfterAttestedE2ee",
+      "verificationStatus": "hardwareAttestedVerified",
+      "executionLocation": "directCloudHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "zeroRetentionContract",
+      "cancellationSemantics": "providerDependent",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "venice",
+      "displayName": "Venice",
+      "doorRoute": "venice",
+      "protocol": "veniceX402",
+      "requiredProfile": "privateCloud",
+      "torSupport": "testedSupported",
+      "plaintextAccess": "servingHostOnly",
+      "verificationStatus": "none",
+      "executionLocation": "directCloudHost",
+      "accountLinkage": "singleWallet",
+      "retentionKind": "zeroRetentionContract",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "tempo",
+      "displayName": "Boundless",
+      "doorRoute": "tempo",
+      "protocol": "tempoMpp",
+      "requiredProfile": "privateCloud",
+      "torSupport": "testedSupported",
+      "plaintextAccess": "servingHostOnly",
+      "verificationStatus": "none",
+      "executionLocation": "directCloudHost",
+      "accountLinkage": "singleWallet",
+      "retentionKind": "providerStandard",
+      "cancellationSemantics": "nonCancellableOnceAccepted",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "surplus",
+      "displayName": "Surplus",
+      "doorRoute": "surplus",
+      "protocol": "surplusX402",
+      "requiredProfile": "privateCloud",
+      "torSupport": "testedSupported",
+      "plaintextAccess": "gatewayAndServingHost",
+      "verificationStatus": "none",
+      "executionLocation": "routedGatewayAndHost",
+      "accountLinkage": "singleWallet",
+      "retentionKind": "zeroRetentionContract",
+      "cancellationSemantics": "nonCancellableOnceAccepted",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "zkapi",
+      "displayName": "zkAPI",
+      "doorRoute": "zkapi",
+      "protocol": "zkapiUnlinkable",
+      "requiredProfile": "anonCloud",
+      "torSupport": "required",
+      "plaintextAccess": "servingHostOnly",
+      "verificationStatus": "none",
+      "executionLocation": "directCloudHost",
+      "accountLinkage": "unlinkableZkTicket",
+      "retentionKind": "providerStandard",
+      "cancellationSemantics": "nonCancellableOnceAccepted",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "prime_inference",
+      "displayName": "Prime Inference",
+      "doorRoute": "primeInference",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "gatewayAndServingHost",
+      "verificationStatus": "none",
+      "executionLocation": "routedGatewayAndHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "providerStandard",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "openrouter",
+      "displayName": "OpenRouter",
+      "doorRoute": "openRouter",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "gatewayAndServingHost",
+      "verificationStatus": "none",
+      "executionLocation": "routedGatewayAndHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "safetyRetentionPossible",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "engy",
+      "displayName": "Engy (SN53)",
+      "doorRoute": "engy",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "servingHostOnly",
+      "verificationStatus": "proofReceivedUnverified",
+      "executionLocation": "directCloudHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "zeroRetentionContract",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "deepinfra",
+      "displayName": "DeepInfra",
+      "doorRoute": "deepInfra",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "servingHostOnly",
+      "verificationStatus": "none",
+      "executionLocation": "directCloudHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "providerStandard",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "akashml",
+      "displayName": "AkashML",
+      "doorRoute": "akashMl",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "servingHostOnly",
+      "verificationStatus": "none",
+      "executionLocation": "directCloudHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": {
+        "transientWithErrorLogException": {
+          "days": 30
+        }
+      },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "malibu",
+      "displayName": "Malibu",
+      "doorRoute": "malibu",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "gatewayAndServingHost",
+      "verificationStatus": "none",
+      "executionLocation": "routedGatewayAndHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "providerStandard",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "chutes",
+      "displayName": "Chutes (SN64)",
+      "doorRoute": "chutes",
+      "protocol": "chutesAttestedE2ee",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "servingHostOnly",
+      "verificationStatus": "none",
+      "executionLocation": "directCloudHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "providerStandard",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": false
+      }
+    },
+    {
+      "id": "phala",
+      "displayName": "Phala",
+      "doorRoute": "phala",
+      "protocol": "phalaAciAttested",
+      "requiredProfile": "privateCloud",
+      "torSupport": "testedSupported",
+      "plaintextAccess": "gatewayAndServingHost",
+      "verificationStatus": "hardwareAttestedVerified",
+      "executionLocation": "routedGatewayAndHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "zeroRetentionContract",
+      "cancellationSemantics": "providerDependent",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "pearl",
+      "displayName": "Pearl Inference Platform",
+      "doorRoute": "pearl",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "servingHostOnly",
+      "verificationStatus": "none",
+      "executionLocation": "directCloudHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "unknown",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "orbio_incognito",
+      "displayName": "Orbio Incognito",
+      "doorRoute": "orbioIncognito",
+      "protocol": "orbioIncognitoV1",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "enclaveAfterAttestedE2ee",
+      "verificationStatus": "hardwareAttestedVerified",
+      "executionLocation": "routedGatewayAndHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "zeroRetentionContract",
+      "cancellationSemantics": "nonCancellableOnceAccepted",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "orbio_gateway",
+      "displayName": "Orbio Gateway",
+      "doorRoute": "orbioGateway",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "gatewayAndServingHost",
+      "verificationStatus": "none",
+      "executionLocation": "routedGatewayAndHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "providerStandard",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "opengradient_private",
+      "displayName": "OpenGradient Private (OHTTP)",
+      "doorRoute": "openGradientPrivate",
+      "protocol": "openGradientOhttp",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "gatewayAndServingHost",
+      "verificationStatus": "signatureVerified",
+      "executionLocation": "routedGatewayAndHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "providerStandard",
+      "cancellationSemantics": "nonCancellableOnceAccepted",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "opengradient_verified",
+      "displayName": "OpenGradient Verified ($OPG x402)",
+      "doorRoute": "openGradientVerified",
+      "protocol": "openGradientX402",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "gatewayAndServingHost",
+      "verificationStatus": "signatureVerified",
+      "executionLocation": "routedGatewayAndHost",
+      "accountLinkage": "singleWallet",
+      "retentionKind": "providerStandard",
+      "cancellationSemantics": "nonCancellableOnceAccepted",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    }
+  ]
+}
