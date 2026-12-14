@@ -15,12 +15,15 @@ defmodule Regents.Legal do
   @priv Application.app_dir(:regents, "priv/legal")
   @privacy_path Path.join(@priv, "privacy.md")
   @terms_path Path.join(@priv, "terms.md")
+  @delete_account_path Path.join(@priv, "delete_account.md")
   @external_resource @privacy_path
   @external_resource @terms_path
+  @external_resource @delete_account_path
 
   @sources %{
     privacy: %{title: "Privacy Policy", markdown: File.read!(@privacy_path)},
-    terms: %{title: "Terms of Use", markdown: File.read!(@terms_path)}
+    terms: %{title: "Terms of Use", markdown: File.read!(@terms_path)},
+    delete_account: %{title: "Account and Data Deletion", markdown: File.read!(@delete_account_path)}
   }
 
   def markdown(id) when is_map_key(@sources, id), do: @sources[id].markdown

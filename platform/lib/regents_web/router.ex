@@ -646,6 +646,10 @@ defmodule RegentsWeb.Router do
         PublicPagesController,
         :apple_app_site_association
 
+    get "/.well-known/assetlinks.json",
+        PublicPagesController,
+        :assetlinks
+
     get "/.well-known/api-catalog", PublicPagesController, :api_catalog
     get "/.well-known/ard.json", PublicPagesController, :ard_catalog
     get "/.well-known/ai-catalog.json", PublicPagesController, :ai_catalog
@@ -1229,6 +1233,8 @@ defmodule RegentsWeb.Router do
     pipe_through :browser
 
     get "/privacy", LegalController, :privacy
+    get "/privacy/delete-account", LegalController, :delete_account
+    get "/account/delete", LegalController, :redirect_delete_account
     get "/terms", LegalController, :terms
     get "/qr-auth", Account.MobileQrController, :landing
     get "/paper-pro-daily/map.md", PaperPageController, :show

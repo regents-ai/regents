@@ -78,7 +78,7 @@ defmodule RegentsWeb.PublicDocuments do
   | --- | --- | --- |
   #{Enum.map_join(@tools, "\n", &"| `#{&1["name"]}` | #{Map.fetch!(@needs, &1["requires"])} | #{&1["description"]} |")}\
   """
-  @documents ~w(/ /app /about /contact /pricing /privacy /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/benchmarks /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/taskmarket /cloak/guides/taskmarket-advanced /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /mobile /techtree /autolaunch /keyfleet /patchbay /siwa /siwa/security /siwa/pq /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
+  @documents ~w(/ /app /about /contact /pricing /privacy /privacy/delete-account /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/benchmarks /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/taskmarket /cloak/guides/taskmarket-advanced /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /mobile /techtree /autolaunch /keyfleet /patchbay /siwa /siwa/security /siwa/pq /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
                RegentsWeb.Docs.Pages.paths()
   alias RegentsWeb.{AgentGuides, Changelog}
   alias RegentsWeb.Autolaunch.PublicDocuments, as: AutolaunchDocuments
@@ -228,6 +228,9 @@ defmodule RegentsWeb.PublicDocuments do
     "/privacy" =>
       {"Privacy",
        "How Regents Labs collects, uses, shares and protects personal information across its services."},
+    "/privacy/delete-account" =>
+      {"Account and Data Deletion",
+       "How to request deletion of your Regents Mobile or regents.sh account and associated personal data."},
     "/terms" =>
       {"Terms",
        "The terms that apply when you use the Regents Labs websites, tools and services."},
@@ -257,6 +260,7 @@ defmodule RegentsWeb.PublicDocuments do
   def document("/"), do: %{markdown: RegentsWeb.HomeLive.agent_markdown()}
   def document("/app"), do: %{title: "Overview", markdown: RegentsWeb.RegentOpsLive.markdown()}
   def document("/privacy"), do: %{markdown: Regents.Legal.markdown(:privacy)}
+  def document("/privacy/delete-account"), do: %{markdown: Regents.Legal.markdown(:delete_account)}
   def document("/terms"), do: %{markdown: Regents.Legal.markdown(:terms)}
   def document("/start"), do: %{markdown: RegentsWeb.Account.AgentStart.markdown()}
   def document("/cloak"), do: %{markdown: RegentsWeb.Cloak.markdown()}
@@ -687,7 +691,7 @@ defmodule RegentsWeb.PublicDocuments do
 
   def site_type(_), do: "business"
 
-  @content_exact ~w(/docs /about /contact /pricing /changelog /status /privacy /terms /articles /paper-pro-daily /literature /agents /autolaunch/agents /patchbay/incidents)
+  @content_exact ~w(/docs /about /contact /pricing /changelog /status /privacy /privacy/delete-account /terms /articles /paper-pro-daily /literature /agents /autolaunch/agents /patchbay/incidents)
   @content_prefixes ~w(/changelog/ /docs/ /articles/ /paper-pro-daily/ /agents/ /patchbay/incidents/)
   @content_suffixes ~w(/docs /about)
   @content_segments ~w(/docs/ /blog)
@@ -749,6 +753,48 @@ defmodule RegentsWeb.PublicDocuments do
         "apps" => ["367G3Z7G3J.com.regentslabs.mobile"]
       }
     }
+  end
+
+  @android_package_name "com.regentslabs.mobile"
+  @android_upload_cert_sha256 "C0:80:D0:46:0C:B8:8D:3F:F6:5B:81:19:55:75:72:93:16:03:AE:ED:52:23:85:04:9C:F2:31:CC:C1:8C:08:5A"
+  @sha256_cert_pattern ~r/\A(?:[0-9A-F]{2}:){31}[0-9A-F]{2}\z/
+
+  @doc """
+  Android Digital Asset Links (`/.well-known/assetlinks.json`) for Regents Mobile
+  (`com.regentslabs.mobile`), enabling Android App Links and Credential Manager /
+  Passkeys verification.
+
+  Always includes Regents Mobile's release upload certificate SHA-256 and merges
+  any Google Play App Signing certificate SHA-256 fingerprint(s) configured via
+  `ANDROID_PLAY_SIGNING_SHA256` (`:android_assetlinks_sha256`).
+  """
+  def android_assetlinks do
+    configured =
+      case Application.get_env(:regents, :android_assetlinks_sha256, []) do
+        list when is_list(list) -> list
+        str when is_binary(str) -> String.split(str, [",", "\n", " ", "\t"], trim: true)
+        _ -> []
+      end
+
+    fingerprints =
+      (configured ++ [@android_upload_cert_sha256])
+      |> Enum.map(&(&1 |> to_string() |> String.trim() |> String.upcase()))
+      |> Enum.filter(&Regex.match?(@sha256_cert_pattern, &1))
+      |> Enum.uniq()
+
+    [
+      %{
+        "relation" => [
+          "delegate_permission/common.handle_all_urls",
+          "delegate_permission/common.get_login_creds"
+        ],
+        "target" => %{
+          "namespace" => "android_app",
+          "package_name" => @android_package_name,
+          "sha256_cert_fingerprints" => fingerprints
+        }
+      }
+    ]
   end
 
   # The HTML is MDEx-sanitized (or rendered with `unsafe: false`) from committed public markdown.
@@ -1880,7 +1926,7 @@ defmodule RegentsWeb.PublicDocuments do
   def sitemap do
     paths =
       ~w(
-          / /about /contact /pricing /status /privacy /terms /start /math /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
+          / /about /contact /pricing /status /privacy /privacy/delete-account /terms /start /math /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
           /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /cloak/benchmarks /cloak/guides /mobile /siwa /siwa/security /siwa/pq
           /techtree /techtree/app /techtree/environments /techtree/procedures /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia /techtree/skill-check
           /keyfleet /keyfleet/app /keyfleet/classic/1 /keyfleet/trading /keyfleet/trading/1 /keyfleet/app/fleets/regents_club /keyfleet/personal /keyfleet/leader /keyfleet/automations /keyfleet/about /keyfleet/opportunities /keyfleet/changelog /keyfleet/privacy /keyfleet/terms /docs/keyfleet
@@ -1933,7 +1979,8 @@ defmodule RegentsWeb.PublicDocuments do
     "/patchbay/wallet-bench/how-it-works" => ~D[2026-12-05],
     "/pricing" => ~D[2026-12-10],
     "/status" => ~D[2026-12-07],
-    "/privacy" => ~D[2026-11-03],
+    "/privacy" => ~D[2026-12-09],
+    "/privacy/delete-account" => ~D[2026-12-09],
     "/terms" => ~D[2026-11-03],
     "/start" => ~D[2026-12-01],
     "/articles" => ~D[2026-12-01],

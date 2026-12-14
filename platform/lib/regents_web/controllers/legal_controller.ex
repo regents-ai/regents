@@ -7,6 +7,13 @@ defmodule RegentsWeb.LegalController do
 
   def privacy(conn, _params), do: show(conn, :privacy)
   def terms(conn, _params), do: show(conn, :terms)
+  def delete_account(conn, _params), do: show(conn, :delete_account)
+
+  def redirect_delete_account(conn, _params) do
+    conn
+    |> put_status(:moved_permanently)
+    |> redirect(to: ~p"/privacy/delete-account")
+  end
 
   defp show(conn, id) do
     document = Regents.Legal.document(id)
@@ -44,6 +51,12 @@ defmodule RegentsWeb.LegalHTML do
             Privacy
           </a>
           <a href={~p"/terms"} aria-current={if(@document.id == :terms, do: "page")}>Terms</a>
+          <a
+            href={~p"/privacy/delete-account"}
+            aria-current={if(@document.id == :delete_account, do: "page")}
+          >
+            Delete Account
+          </a>
         </nav>
       </header>
       <main class="legal-page">

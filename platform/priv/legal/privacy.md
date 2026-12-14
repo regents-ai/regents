@@ -339,6 +339,10 @@ Depending on where you live, you may have the right to:
 
 To make a request, email **[privacy@regents.sh](mailto:privacy@regents.sh)** with the subject “Privacy Request.”
 
+### Account and data deletion
+
+To delete your Regents account (including **Regents Mobile** on Android and iOS) and associated personal data, follow the instructions at **[https://regents.sh/privacy/delete-account](https://regents.sh/privacy/delete-account)** or email **[privacy@regents.sh](mailto:privacy@regents.sh)** with the subject “Account Deletion Request.” You may also delete local on-device chats, models, and credentials immediately by clearing app storage or uninstalling the app.
+
 We may need to verify your identity and authority. For a wallet-linked account, verification may include asking you to sign a non-transactional message or authenticate through the same method used for the account. We will not ask for a private key or recovery phrase.
 
 You may use an authorized agent where law permits. We may request proof of authorization and may verify your identity directly.

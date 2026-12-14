@@ -6,6 +6,20 @@ config :regents, :privy,
   app_id: System.get_env("PRIVY_APP_ID"),
   verification_key: System.get_env("PRIVY_VERIFICATION_KEY")
 
+# Optional Google Play App Signing SHA-256 certificate fingerprint(s) merged into
+# `/.well-known/assetlinks.json` alongside Regents Mobile's upload key fingerprint.
+# Accepts one or more comma- or whitespace-separated colon-delimited SHA-256 strings.
+if play_sha256 = System.get_env("ANDROID_PLAY_SIGNING_SHA256") do
+  fingerprints =
+    play_sha256
+    |> String.split([",", "\n", " ", "\t"], trim: true)
+    |> Enum.map(&String.upcase/1)
+
+  if fingerprints != [] do
+    config :regents, :android_assetlinks_sha256, fingerprints
+  end
+end
+
 # Without its Privy settings a local server answers every page while nobody can
 # sign in, so it refuses to start. A worktree holds no settings files of its own.
 # Other mix tasks, such as migrations and code generation, run without them.

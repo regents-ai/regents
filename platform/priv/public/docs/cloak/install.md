@@ -132,7 +132,7 @@ TestFlight shows which build you can install. Check the [iPhone guide](/docs/iph
 
 ### Android (`Android 11+ ARM64` — Open APK Beta)
 
-1. Download the `arm64-v8a` APK and its matching `SHA256SUMS.txt` from [Regents Mobile](/mobile). Both files are also available for [beta 7 on GitHub](https://github.com/regents-ai/android/releases/tag/v3.0.0-beta.7).
+1. Download the `arm64-v8a` APK and its matching `SHA256SUMS.txt` from [Regents Mobile](/mobile). Both files are also available for [beta 8 on GitHub](https://github.com/regents-ai/android/releases/tag/v3.0.0-beta.8).
 2. Compare the APK’s SHA-256 with the entry for that exact filename. If they differ, discard that download. See the [Android install guide](/cloak/guides/install-android) for installation and updates.
 3. For a phone with 4–6 GB of RAM, start with Qwen 2.5 1.5B. On phones with 8 GB or more, try Gemma 4 E2B. Check available memory in the app before loading a model.
 

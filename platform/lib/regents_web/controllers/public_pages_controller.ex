@@ -308,6 +308,14 @@ defmodule RegentsWeb.PublicPagesController do
     )
   end
 
+  def assetlinks(conn, _params) do
+    send_cached(
+      conn,
+      "application/json",
+      Jason.encode!(PublicDocuments.android_assetlinks())
+    )
+  end
+
   # The body is JSON built from this site's own addresses, sent as a linkset with
   # the RFC 9727 profile and RFC 8288 discovery Link headers.
   def api_catalog(conn, _params) do
