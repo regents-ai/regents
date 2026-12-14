@@ -2,6 +2,8 @@
 
 Open **Local → Models** to choose a model for **Local Chat**. If you already run a model in Ollama or LM Studio, look under **Local Servers** first. You may be able to use it without downloading another copy.
 
+Start with the **[Mac, Windows and Linux inference matrix](/docs/cloak/inference)** to see the engine and GPU or CPU route for your computer, then use this page to install and manage a model.
+
 **Switching local servers with photos.** Cloak can infer image support from a model’s name—confirm support in the server before attaching photos. On **Windows and Linux `0.11.0-beta.1`**, changing the model or server address leaves earlier photos out of the next request while earlier text can still follow. On **Mac builds 878 and 919** (and older Windows/Linux `0.10.7-beta.1`), a new request after switching servers can still include earlier photos—start a new chat before switching if you want to leave earlier text and photos behind.
 
 See [Photos in Local Chat](/docs/cloak/chat) for server changes and retries.
@@ -109,7 +111,7 @@ This comparison leaves your files alone. Use **Verify** on Mac builds 878 and 91
 
 ## Built-in inference workers
 
-Apple silicon Macs use MLX for supported models and llama.cpp for GGUF. Windows and Linux use llama.cpp for GGUF. An engine download is separate from the model files. The **Prompt Rewriter** also needs its own model.
+Apple silicon Macs use MLX for supported models and llama.cpp with Metal for GGUF. Windows and Linux use llama.cpp for GGUF; standard packaging provides Vulkan with CPU fallback. CUDA and ROCm need a compatible installed runtime and driver. See the [inference matrix](/docs/cloak/inference) before assuming a GPU backend is included. An engine download is separate from the model files. The **Prompt Rewriter** also needs its own model.
 
 If Mac Chat says **“Cloak can't open this model. This version of Cloak may not support it. Choose another model, or update Cloak.”**, try a supported model or update the app. Repeated downloads will not add support for a format the engine cannot open.
 

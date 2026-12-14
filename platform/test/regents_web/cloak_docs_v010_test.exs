@@ -37,7 +37,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
   end
 
   @expected_groups [
-    {"Start", ["/docs/cloak", "/docs/cloak/install", "/docs/cloak/quick-controls"]},
+    {"Start",
+     ["/docs/cloak", "/docs/cloak/inference", "/docs/cloak/install", "/docs/cloak/quick-controls"]},
     {"Chat", ["/docs/cloak/chat"]},
     {"Local",
      [
@@ -104,13 +105,34 @@ defmodule RegentsWeb.CloakDocsV010Test do
   @all_cloak_paths Enum.flat_map(@expected_groups, &elem(&1, 1))
 
   describe "Cloak 0.11.0 Beta IA, routing, and backwards compatibility" do
-    test "mirrors Cloak 0.11.0 Beta app structure across 8 groups and 50 pages while preserving all 38 legacy canonical routes" do
+    test "starts the end-user inference guide with the platform matrix and separates voice and candidate engines" do
+      read = DocsLive.read("/docs/cloak/inference")
+      [first_section | _] = read.toc
+      assert first_section.title == "Inference matrix: what runs on your computer"
+
+      html = Floki.parse_fragment!(Phoenix.HTML.safe_to_string(read.html))
+      [matrix | _] = Floki.find(html, "table")
+      matrix_text = Floki.text(matrix)
+
+      for platform <- ["Apple silicon", "Windows 11", "Linux"] do
+        assert matrix_text =~ platform
+      end
+
+      assert matrix_text =~ "Vulkan"
+      assert matrix_text =~ "CPU fallback"
+      assert matrix_text =~ "CUDA and ROCm require a compatible installed runtime"
+      assert read.markdown =~ "English recognizer"
+      assert read.markdown =~ "Offline speech recognition is not yet available"
+      assert read.markdown =~ "evaluation candidates, not bundled Cloak choices"
+    end
+
+    test "mirrors Cloak 0.11.0 Beta app structure across 8 groups and 51 pages while preserving all 38 legacy canonical routes" do
       groups = Pages.groups_for("cloak")
 
       assert Enum.map(groups, fn g -> {g.name, Enum.map(g.pages, & &1.path)} end) ==
                @expected_groups
 
-      assert Enum.count(@all_cloak_paths) == 50
+      assert Enum.count(@all_cloak_paths) == 51
 
       for legacy <- [
             "/docs/cloak",
@@ -124,7 +146,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
       end
     end
 
-    test "resolves all 50 routes via RouteCatalog, HTML GET, and Markdown .md twin GET" do
+    test "resolves all 51 routes via RouteCatalog, HTML GET, and Markdown .md twin GET" do
       for {path, idx} <- Enum.with_index(@all_cloak_paths) do
         spec =
           case String.split(path, "/", trim: true) do
@@ -368,7 +390,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert llms_conn.resp_body =~ "# Regents Cloak"
       assert llms_conn.resp_body =~ "/cloak/benchmarks"
       assert llms_conn.resp_body =~ "/cloak/capabilities.json"
-      assert llms_conn.resp_body =~ "Documentation hub (50 pages)"
+      assert llms_conn.resp_body =~ "Documentation hub (51 pages)"
+      assert llms_conn.resp_body =~ "/docs/cloak/inference.md"
 
       agents_conn =
         %{conn(:get, "/cloak/agents.md") | remote_ip: {10, 241, 90, 2}}
@@ -443,7 +466,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert wallets_md =~ "hardware_derived_software"
     end
 
-    test "contains zero broken internal /docs/ links and zero overstated forbidden phrases across all 50 Cloak docs pages" do
+    test "contains zero broken internal /docs/ links and zero overstated forbidden phrases across all 51 Cloak docs pages" do
       forbidden = [
         "verified hack-free",
         "unlinkable zkapi",
