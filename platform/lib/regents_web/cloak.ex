@@ -9,15 +9,21 @@ defmodule RegentsWeb.Cloak do
   use Boundary,
     deps: [Regents, Regents.Cloak, RegentsWeb],
     exports: [
+      AccountController,
+      Auth,
       BenchmarksApiController,
       BenchmarksCard,
       BenchmarksCardController,
       BenchmarksLive,
       CapabilitiesController,
       CloakLive,
+      DeviceLinkController,
+      DeviceLinkLive,
+      DirectoryController,
       Guides,
-      GuidesLive,
       GuidesController,
+      GuidesLive,
+      InboxController,
       Journey
     ]
 
