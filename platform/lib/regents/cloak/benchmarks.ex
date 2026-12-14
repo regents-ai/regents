@@ -28,8 +28,10 @@ defmodule Regents.Cloak.Benchmarks do
 
   @hex64_regex ~r/\A[0-9a-f]{64}\z/
   @slug_regex ~r/\A[a-z0-9][a-z0-9-]{1,79}\z/
+  @control_char_regex ~r/[\x{0000}-\x{001F}\x{007F}-\x{009F}\x{FFFE}\x{FFFF}]/u
   @ipv4_regex ~r/(?:^|[^\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:[^\d.]|$)/
   @serial_regex ~r/(?i)(?:\bserial(?:[_\s-]*number)?\b|\bhardware[_\s-]*uuid\b|\bioplatformuuid\b|\bdevice[_\s-]*serial\b)/
+  @max_featured_machines 12
 
   @path_markers ["/Users/", "/home/", "C:\\Users\\", "c:\\users\\", "/var/folders/", "~/"]
   @secret_markers ["sk-", "ghp_", "gho_", "AKIA", "xoxb-", "-----BEGIN ", "Bearer ", "bearer "]
@@ -64,6 +66,37 @@ defmodule Regents.Cloak.Benchmarks do
     "cloak_signed" => 3,
     "curated_reference" => 2,
     "self_reported" => 1
+  }
+
+  @curated_slug_hardware %{
+    "apple-m5-pro-64gb" => %{
+      chip: "Apple M5 Pro",
+      chip_family: "M5 Pro",
+      ram_gib: 64,
+      os: "macOS",
+      arch: "arm64"
+    },
+    "apple-m4-max-128gb" => %{
+      chip: "Apple M4 Max",
+      chip_family: "M4 Max",
+      ram_gib: 128,
+      os: "macOS",
+      arch: "arm64"
+    },
+    "linux-rtx-5090-32gb" => %{
+      chip: "NVIDIA RTX 5090",
+      chip_family: "RTX 5090",
+      ram_gib: 64,
+      os: "Linux",
+      arch: "x86_64"
+    },
+    "apple-m3-pro-36gb" => %{
+      chip: "Apple M3 Pro",
+      chip_family: "M3 Pro",
+      ram_gib: 36,
+      os: "macOS",
+      arch: "arm64"
+    }
   }
 
   @doc "Schema identifier for `cloak-bench/1` envelopes."
@@ -194,16 +227,49 @@ defmodule Regents.Cloak.Benchmarks do
     stored ++ curated
   end
 
-  @doc "Fetches a single submission by UUID or curated reference id."
+  @doc "Fetches a single full submission by UUID or curated reference id (direct PK lookup on DB)."
   @spec get_submission(String.t()) :: {:ok, map()} | {:error, :not_found}
   def get_submission(id) when is_binary(id) and id != "" do
-    case Enum.find(list_all_submissions(), &(&1.id == id)) do
-      nil -> {:error, :not_found}
-      sub -> {:ok, sub}
+    case fetch_stored_submission_by_id(id) do
+      {:ok, sub} ->
+        {:ok, sub}
+
+      :not_found ->
+        case Enum.find(curated_submissions(), &(&1.id == id)) do
+          nil -> {:error, :not_found}
+          sub -> {:ok, sub}
+        end
     end
   end
 
   def get_submission(_other), do: {:error, :not_found}
+
+  @doc """
+  Hydrates `payload_canonical_json`, `public_key_b64`, and `signature_b64` on a
+  summary submission when omitted by list queries.
+  """
+  @spec hydrate_submission(map()) :: map()
+  def hydrate_submission(%{payload_canonical_json: json} = sub)
+      when is_binary(json) and json != "" do
+    sub
+  end
+
+  def hydrate_submission(%{id: id} = sub) when is_binary(id) do
+    case get_submission(id) do
+      {:ok, full} -> full
+      {:error, :not_found} -> sub
+    end
+  end
+
+  def hydrate_submission(sub), do: sub
+
+  @doc "Hydrates `profile.selected_submission` with full canonical receipt bytes when needed."
+  @spec hydrate_profile_receipt(map()) :: map()
+  def hydrate_profile_receipt(%{selected_submission: selected} = profile) when is_map(selected) do
+    %{profile | selected_submission: hydrate_submission(selected)}
+  end
+
+  def hydrate_profile_receipt(profile), do: profile
 
   @doc "Clears the DB-less ETS store (for deterministic test isolation)."
   @spec reset_memory_store() :: :ok
@@ -302,7 +368,21 @@ defmodule Regents.Cloak.Benchmarks do
       {:ok, profile} = machine_profile(slug, pool)
       profile
     end)
-    |> Enum.sort_by(fn p -> {-p.signed_count, -p.benchmark_count, p.machine_slug} end)
+    |> Enum.sort_by(&featured_sort_key/1)
+    |> Enum.take(@max_featured_machines)
+  end
+
+  defp featured_sort_key(profile) do
+    trust = profile.trust_summary
+
+    bucket =
+      cond do
+        trust.curated_count > 0 -> 0
+        trust.corroborated? -> 1
+        true -> 2
+      end
+
+    {bucket, -trust.distinct_signers, -profile.benchmark_count, profile.machine_slug}
   end
 
   @doc "Formats a human-readable error message for API 422 JSON responses."
@@ -347,6 +427,16 @@ defmodule Regents.Cloak.Benchmarks do
     do:
       {"privacy_violation",
        "Payload rejected by privacy sanitizer (#{kind}). Remove local paths, secrets, IPs, or device serials."}
+
+  def format_error({:suite_digest_mismatch, suite_id}),
+    do:
+      {"suite_digest_mismatch",
+       "Field `suite.digest_sha256` does not match the pinned digest for built-in suite `#{suite_id}`."}
+
+  def format_error({:machine_slug_mismatch, slug}),
+    do:
+      {"machine_slug_mismatch",
+       "Hardware fields do not match the canonical hardware profile reserved for `#{slug}`."}
 
   def format_error({:invalid_field, field, detail}),
     do: {"invalid_field", "Invalid field `#{field}`: #{detail}"}
@@ -445,6 +535,7 @@ defmodule Regents.Cloak.Benchmarks do
     with {:ok, recorded_at} <- validate_recorded_at(payload["recorded_at"]),
          {:ok, machine_slug} <- validate_slug(payload["machine_slug"]),
          {:ok, hw} <- validate_hardware(payload["hardware"]),
+         :ok <- validate_curated_slug_hardware(machine_slug, hw),
          {:ok, model} <- validate_model(payload["model"]),
          {:ok, runtime} <- validate_runtime(payload["runtime"]),
          {:ok, suite} <- validate_suite(payload["suite"]),
@@ -463,6 +554,30 @@ defmodule Regents.Cloak.Benchmarks do
        |> Map.merge(attr)}
     end
   end
+
+  defp validate_curated_slug_hardware(machine_slug, hw) do
+    case Map.get(@curated_slug_hardware, machine_slug) do
+      nil ->
+        :ok
+
+      canonical ->
+        if same_text?(hw.chip, canonical.chip) and
+             same_text?(hw.chip_family, canonical.chip_family) and
+             hw.ram_gib == canonical.ram_gib and
+             hw.os == canonical.os and
+             hw.arch == canonical.arch do
+          :ok
+        else
+          {:error, {:machine_slug_mismatch, machine_slug}}
+        end
+    end
+  end
+
+  defp same_text?(left, right) when is_binary(left) and is_binary(right) do
+    String.downcase(String.trim(left)) == String.downcase(String.trim(right))
+  end
+
+  defp same_text?(_, _), do: false
 
   defp validate_recorded_at(val) when is_binary(val) do
     case DateTime.from_iso8601(val) do
@@ -563,6 +678,7 @@ defmodule Regents.Cloak.Benchmarks do
          {:ok, id} <- req_str(suite, "id", 80),
          {:ok, version} <- req_str(suite, "version", 32),
          {:ok, digest} <- req_hex64(suite, "digest_sha256"),
+         :ok <- validate_pinned_suite_digest(id, digest),
          {:ok, category} <- req_enum(suite, "category", @allowed_categories),
          {:ok, used_for} <- req_str(suite, "used_for", 80) do
       {:ok,
@@ -578,6 +694,14 @@ defmodule Regents.Cloak.Benchmarks do
 
   defp validate_suite(_),
     do: {:error, {:invalid_field, "suite", "must be an object"}}
+
+  defp validate_pinned_suite_digest(id, digest) do
+    case suite_digest(id) do
+      nil -> :ok
+      expected when expected == digest -> :ok
+      _expected -> {:error, {:suite_digest_mismatch, id}}
+    end
+  end
 
   defp validate_metrics(m) when is_map(m) do
     with :ok <- check_allowed_keys(m, @allowed_metrics_keys),
@@ -736,10 +860,15 @@ defmodule Regents.Cloak.Benchmarks do
       val when is_binary(val) ->
         trimmed = String.trim(val)
 
-        if trimmed != "" and String.length(trimmed) <= max_len do
-          {:ok, trimmed}
-        else
-          {:error, {:invalid_field, key, "must be a non-empty string up to #{max_len} chars"}}
+        cond do
+          Regex.match?(@control_char_regex, val) ->
+            {:error, {:invalid_field, key, "must not contain control characters"}}
+
+          trimmed != "" and String.length(trimmed) <= max_len ->
+            {:ok, trimmed}
+
+          true ->
+            {:error, {:invalid_field, key, "must be a non-empty string up to #{max_len} chars"}}
         end
 
       _ ->
@@ -756,9 +885,17 @@ defmodule Regents.Cloak.Benchmarks do
         trimmed = String.trim(val)
 
         cond do
-          trimmed == "" -> {:ok, nil}
-          String.length(trimmed) <= max_len -> {:ok, trimmed}
-          true -> {:error, {:invalid_field, key, "exceeds #{max_len} chars"}}
+          Regex.match?(@control_char_regex, val) ->
+            {:error, {:invalid_field, key, "must not contain control characters"}}
+
+          trimmed == "" ->
+            {:ok, nil}
+
+          String.length(trimmed) <= max_len ->
+            {:ok, trimmed}
+
+          true ->
+            {:error, {:invalid_field, key, "exceeds #{max_len} chars"}}
         end
 
       _ ->
@@ -923,9 +1060,36 @@ defmodule Regents.Cloak.Benchmarks do
     end
   end
 
+  defp fetch_stored_submission_by_id(id) do
+    if Runtime.repo_started?() do
+      fetch_db_submission_by_id(id)
+    else
+      fetch_ets_submission_by_id(id)
+    end
+  end
+
+  defp fetch_db_submission_by_id(id) do
+    with {:ok, uuid} <- Ecto.UUID.cast(id),
+         {:ok, %BenchmarkSubmission{} = record} <-
+           BenchmarkSubmission.get_benchmark_submission(uuid) do
+      {:ok, submission_from_struct(record)}
+    else
+      _ -> :not_found
+    end
+  end
+
+  defp fetch_ets_submission_by_id(id) do
+    with tid when tid != :undefined <- :ets.whereis(@mem_table),
+         [{^id, record}] <- :ets.lookup(tid, id) do
+      {:ok, record}
+    else
+      _ -> :not_found
+    end
+  end
+
   defp load_stored_submissions do
     if Runtime.repo_started?() do
-      case BenchmarkSubmission.list_benchmark_submissions() do
+      case BenchmarkSubmission.list_recent_benchmark_submissions() do
         {:ok, %Ash.Page.Keyset{results: rows}} -> Enum.map(rows, &submission_from_struct/1)
         {:ok, rows} when is_list(rows) -> Enum.map(rows, &submission_from_struct/1)
         _ -> []
@@ -944,7 +1108,14 @@ defmodule Regents.Cloak.Benchmarks do
   end
 
   defp submission_from_struct(%BenchmarkSubmission{} = sub) do
-    Map.from_struct(sub) |> Map.delete(:__meta__) |> Map.delete(:__metadata__)
+    sub
+    |> Map.from_struct()
+    |> Map.delete(:__meta__)
+    |> Map.delete(:__metadata__)
+    |> Map.new(fn
+      {k, %Ash.NotLoaded{}} -> {k, nil}
+      {k, v} -> {k, v}
+    end)
   end
 
   # --- Aggregation & Tukey IQR Fence ---
@@ -1029,7 +1200,8 @@ defmodule Regents.Cloak.Benchmarks do
       sub.model_display_name,
       sub.quantization || "",
       sub.engine,
-      sub.suite_id
+      sub.suite_id,
+      sub.suite_digest_sha256
     }
   end
 
@@ -1080,6 +1252,7 @@ defmodule Regents.Cloak.Benchmarks do
       engine: rep.engine,
       setup_label: rep.setup_label || default_setup_label(rep),
       suite_id: rep.suite_id,
+      suite_digest_sha256: rep.suite_digest_sha256,
       suite_category: rep.suite_category,
       suite_used_for: rep.suite_used_for,
       headline_unit: rep.headline_unit,
@@ -1150,7 +1323,9 @@ defmodule Regents.Cloak.Benchmarks do
   end
 
   defp group_id(rep) do
-    "#{rep.machine_slug}-#{rep.suite_id}-#{slugify(rep.model_display_name)}-#{slugify(rep.engine)}"
+    digest_tag = String.slice(rep.suite_digest_sha256 || "", 0, 8)
+
+    "#{rep.machine_slug}-#{rep.suite_id}-#{digest_tag}-#{slugify(rep.model_display_name)}-#{slugify(rep.engine)}"
   end
 
   defp default_setup_label(sub) do
@@ -1204,8 +1379,27 @@ defmodule Regents.Cloak.Benchmarks do
       nil ->
         case Enum.filter(pool, &(&1.machine_slug == id_or_slug)) do
           [] -> {:error, :not_found}
-          rows -> {:ok, id_or_slug, List.first(rows), rows}
+          rows -> {:ok, id_or_slug, pick_machine_anchor(rows), rows}
         end
+    end
+  end
+
+  defp pick_machine_anchor(rows) do
+    case Enum.find(rows, &(&1.evidence_tier == "curated_reference")) do
+      %{} = curated ->
+        curated
+
+      nil ->
+        non_self = Enum.reject(rows, &(&1.evidence_tier == "self_reported"))
+        candidates = if non_self == [], do: rows, else: non_self
+        Enum.min_by(candidates, &{row_timestamp_us(&1), &1.id})
+    end
+  end
+
+  defp row_timestamp_us(row) do
+    case row[:inserted_at] || row[:recorded_at] do
+      %DateTime{} = dt -> DateTime.to_unix(dt, :microsecond)
+      _ -> 0
     end
   end
 
@@ -1217,6 +1411,10 @@ defmodule Regents.Cloak.Benchmarks do
       end
 
     display_rows = if visible == [], do: rows, else: visible
+
+    header_anchor =
+      Enum.find(rows, &(&1.evidence_tier == "curated_reference")) ||
+        pick_machine_anchor(display_rows)
 
     {gen_rows, task_rows} =
       Enum.split_with(display_rows, &(&1.suite_category == "generation_speed"))
@@ -1236,7 +1434,7 @@ defmodule Regents.Cloak.Benchmarks do
     curated_count = Enum.count(display_rows, &(&1.evidence_tier == "curated_reference"))
     self_reported_count = Enum.count(display_rows, &(&1.evidence_tier == "self_reported"))
 
-    form = selected.form_factor || "#{selected.os} Machine"
+    form = header_anchor.form_factor || "#{header_anchor.os} Machine"
     count = length(display_rows)
 
     headline_banner =
@@ -1246,17 +1444,17 @@ defmodule Regents.Cloak.Benchmarks do
       id: selected.id,
       machine_slug: machine_slug,
       headline_banner: headline_banner,
-      machine_title: "#{selected.chip} · #{selected.ram_gib} GB",
-      subtitle: build_machine_subtitle(selected),
+      machine_title: "#{header_anchor.chip} · #{header_anchor.ram_gib} GB",
+      subtitle: build_machine_subtitle(header_anchor),
       hardware: %{
-        chip: selected.chip,
-        chip_family: selected.chip_family,
-        ram_gib: selected.ram_gib,
-        gpu_vram_gib: selected.gpu_vram_gib,
-        os: selected.os,
-        os_version: selected.os_version,
-        arch: selected.arch,
-        form_factor: selected.form_factor
+        chip: header_anchor.chip,
+        chip_family: header_anchor.chip_family,
+        ram_gib: header_anchor.ram_gib,
+        gpu_vram_gib: header_anchor.gpu_vram_gib,
+        os: header_anchor.os,
+        os_version: header_anchor.os_version,
+        arch: header_anchor.arch,
+        form_factor: header_anchor.form_factor
       },
       selected_submission: selected,
       submissions: display_rows,
@@ -1294,8 +1492,8 @@ defmodule Regents.Cloak.Benchmarks do
 
   defp build_head_to_head(rows) do
     rows
-    |> Enum.group_by(&{&1.model_display_name, &1.suite_id})
-    |> Enum.flat_map(fn {{model_name, suite_id}, group} ->
+    |> Enum.group_by(&{&1.model_display_name, &1.suite_id, &1.suite_digest_sha256})
+    |> Enum.flat_map(fn {{model_name, suite_id, _digest}, group} ->
       distinct_setups = Enum.uniq_by(group, &(&1.setup_label || default_setup_label(&1)))
 
       case distinct_setups do

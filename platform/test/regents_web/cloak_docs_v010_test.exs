@@ -297,6 +297,13 @@ defmodule RegentsWeb.CloakDocsV010Test do
       bench_md = DocsLive.read("/docs/cloak/local/benchmarks").markdown
       assert bench_md =~ "cloak-bench/1"
       assert bench_md =~ "/cloak/benchmarks"
+      assert bench_md =~ "cloak bench submit bench.json --yes"
+      assert bench_md =~ "community_corroborated"
+      assert bench_md =~ "curated_reference"
+      assert bench_md =~ "self_reported"
+      refute bench_md =~ "--trials 5"
+      refute bench_md =~ "cloak bench publish"
+      refute bench_md =~ "--latest"
 
       llms_conn =
         %{conn(:get, "/cloak/llms.txt") | remote_ip: {10, 241, 90, 1}}
@@ -313,6 +320,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert agents_conn.status == 200
       assert agents_conn.resp_body =~ "127.0.0.1:8742"
       assert agents_conn.resp_body =~ "Rights interpretation: Not computed by Cloak"
+      assert agents_conn.resp_body =~ "cloak bench run --suite speed-mem-v1"
+      refute agents_conn.resp_body =~ "--trials 5"
 
       broker_md = DocsLive.read("/docs/cloak/local/secrets-broker").markdown
       assert broker_md =~ "nearai/op-broker"

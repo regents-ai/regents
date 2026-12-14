@@ -18,10 +18,11 @@ defmodule RegentsWeb.Cloak.BenchmarksApiController do
   @submit_window_seconds 60
 
   def index(conn, params) do
-    board = Benchmarks.leaderboard(params)
+    pool = Benchmarks.list_all_submissions()
+    board = Benchmarks.aggregate_leaderboard(pool, params)
 
     featured =
-      Benchmarks.featured_machines()
+      Benchmarks.featured_machines(pool)
       |> Enum.map(fn machine ->
         %{
           machine_slug: machine.machine_slug,

@@ -208,7 +208,8 @@ defmodule RegentsWeb.ProductAgentDocsController do
     cloak verify --json
     cloak doctor --json
     cloak crypto-status --json
-    cloak bench run --model <model-id> --trials 5 --out bench.json
+    cloak bench run --suite speed-mem-v1 --model <model-id> --out bench.json
+    cloak bench verify bench.json
     ```
 
     ## 3. Respect Security Profiles & Honesty Boundaries

@@ -161,10 +161,75 @@ defmodule Regents.Cloak.BenchmarkSubmission do
     identity :unique_payload_sha256, [:payload_sha256]
   end
 
+  @summary_fields [
+    :id,
+    :schema_version,
+    :evidence_tier,
+    :payload_sha256,
+    :signer_key_id,
+    :recorded_at,
+    :machine_slug,
+    :chip,
+    :chip_family,
+    :ram_gib,
+    :gpu_vram_gib,
+    :os,
+    :os_version,
+    :arch,
+    :form_factor,
+    :model_id,
+    :model_display_name,
+    :model_maker,
+    :quantization,
+    :weights_sha256,
+    :adapter_name,
+    :draft_model,
+    :engine,
+    :engine_version,
+    :cloak_version,
+    :cloak_channel,
+    :setup_label,
+    :suite_id,
+    :suite_version,
+    :suite_digest_sha256,
+    :suite_category,
+    :suite_used_for,
+    :headline_value,
+    :headline_numeric,
+    :headline_unit,
+    :decode_tok_s,
+    :prefill_tok_s,
+    :ttft_ms,
+    :peak_ram_gb,
+    :context_tokens,
+    :duration_ms,
+    :cases_ok,
+    :cases_total,
+    :tokens_used,
+    :thermal_state,
+    :thinking_enabled,
+    :anonymous,
+    :attribution_handle,
+    :attribution_x_handle,
+    :attribution_source_url,
+    :inserted_at,
+    :updated_at
+  ]
+
+  @max_recent_rows 2000
+
   actions do
     read :read do
       primary? true
       pagination keyset?: true, required?: false
+    end
+
+    read :list_recent do
+      prepare build(
+                select: @summary_fields,
+                sort: [inserted_at: :desc],
+                limit: @max_recent_rows
+              )
     end
 
     create :record do
@@ -185,6 +250,7 @@ defmodule Regents.Cloak.BenchmarkSubmission do
 
   code_interface do
     define :list_benchmark_submissions, action: :read
+    define :list_recent_benchmark_submissions, action: :list_recent
     define :get_benchmark_submission, action: :read, get_by: [:id]
     define :get_benchmark_submission_by_sha256, action: :read, get_by: [:payload_sha256]
     define :record_benchmark_submission, action: :record

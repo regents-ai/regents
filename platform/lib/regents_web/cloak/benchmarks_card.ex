@@ -10,7 +10,10 @@ defmodule RegentsWeb.Cloak.BenchmarksCard do
     into Task benchmarks, Generation speed, and Head-to-head runs.
   """
 
+  require Logger
+
   alias Regents.Cloak.Benchmarks
+  alias Regents.EtsOwner
   alias RegentsWeb.PublicDocuments
   alias Vix.Vips.Operation
 
@@ -18,6 +21,10 @@ defmodule RegentsWeb.Cloak.BenchmarksCard do
   @card_height 630
   @poster_width 1200
   @poster_height 1360
+  @png_cache_table :cloak_benchmarks_png_cache
+  @png_cache_ttl_ms 300_000
+  @max_png_cache_entries 128
+  @xml_illegal_control_regex ~r/[\x{0000}-\x{001F}\x{007F}-\x{009F}\x{FFFE}\x{FFFF}]+/u
 
   @canvas_bg "#F5F4F0"
   @card_bg "#FFFFFF"
@@ -33,7 +40,7 @@ defmodule RegentsWeb.Cloak.BenchmarksCard do
   @amber "#B45309"
   @amber_soft "#FFFBEB"
 
-  @doc "Renders a 1200x630 X/iMessage PNG share card for a machine profile."
+  @doc "Renders a 1200x630 X/iMessage PNG share card or 1200x1360 poster for a machine profile."
   @spec render_png(map(), :card | :poster) :: binary()
   def render_png(profile, :poster) do
     profile
@@ -47,11 +54,95 @@ defmodule RegentsWeb.Cloak.BenchmarksCard do
     |> svg_to_png()
   end
 
-  @doc "Canonical Markdown twin for `/cloak/benchmarks.md`."
-  @spec index_markdown() :: String.t()
-  def index_markdown do
-    board = Benchmarks.leaderboard(%{})
-    featured = Benchmarks.featured_machines()
+  @doc "Safely renders a PNG share card without raising on unexpected libvips failures."
+  @spec render_png_safe(map(), :card | :poster) :: {:ok, binary()} | {:error, term()}
+  def render_png_safe(profile, format) do
+    svg = if format == :poster, do: poster_svg(profile), else: social_card_svg(profile)
+
+    with {:ok, {image, _flags}} <- Operation.svgload_buffer(svg),
+         {:ok, png} <- Operation.pngsave_buffer(image, compression: 9, effort: 7) do
+      {:ok, png}
+    else
+      {:error, reason} ->
+        Logger.warning("Cloak benchmark PNG render failed: #{inspect(reason)}")
+        {:error, reason}
+    end
+  rescue
+    err ->
+      Logger.warning("Cloak benchmark PNG render raised: #{Exception.message(err)}")
+      {:error, err}
+  end
+
+  @doc "Looks up a rendered PNG card in the bounded ETS cache using a content-addressed profile fingerprint."
+  @spec fetch_cached_png(map(), :card | :poster) :: {:ok, binary()} | :miss
+  def fetch_cached_png(profile, format) do
+    case :ets.whereis(@png_cache_table) do
+      :undefined ->
+        :miss
+
+      tid ->
+        key = png_cache_key(profile, format)
+        now = System.monotonic_time(:millisecond)
+
+        case :ets.lookup(tid, key) do
+          [{^key, png, expires_at}] when expires_at > now ->
+            {:ok, png}
+
+          [{^key, _png, _expired}] ->
+            :ets.delete(tid, key)
+            :miss
+
+          _ ->
+            :miss
+        end
+    end
+  end
+
+  @doc "Stores a rendered PNG card in the bounded ETS cache."
+  @spec put_cached_png(map(), :card | :poster, binary()) :: :ok
+  def put_cached_png(profile, format, png) when is_binary(png) do
+    if Process.whereis(EtsOwner) do
+      tid =
+        EtsOwner.ensure_table(@png_cache_table, [
+          :named_table,
+          :public,
+          :set,
+          read_concurrency: true
+        ])
+
+      now = System.monotonic_time(:millisecond)
+      prune_png_cache(tid, now)
+      :ets.insert(tid, {png_cache_key(profile, format), png, now + @png_cache_ttl_ms})
+    end
+
+    :ok
+  end
+
+  @doc "Clears the bounded PNG render cache (for test isolation)."
+  @spec clear_png_cache() :: :ok
+  def clear_png_cache do
+    case :ets.whereis(@png_cache_table) do
+      :undefined ->
+        :ok
+
+      tid ->
+        :ets.delete_all_objects(tid)
+        :ok
+    end
+  end
+
+  @doc "Canonical Markdown twin for `/cloak/benchmarks.md` (accepts optional pre-fetched submissions pool)."
+  @spec index_markdown([map()] | nil) :: String.t()
+  def index_markdown(submissions \\ nil) do
+    pool = submissions || Benchmarks.list_all_submissions()
+    board = Benchmarks.aggregate_leaderboard(pool, %{})
+    featured = Benchmarks.featured_machines(pool)
+    index_markdown(board, featured)
+  end
+
+  @doc "Canonical Markdown twin built from pre-aggregated leaderboard and featured machines."
+  @spec index_markdown(map(), [map()]) :: String.t()
+  def index_markdown(board, featured) when is_map(board) and is_list(featured) do
     canonical = PublicDocuments.url("/cloak/benchmarks")
 
     rows_md =
@@ -107,10 +198,12 @@ defmodule RegentsWeb.Cloak.BenchmarksCard do
     2. Or run from Terminal with the Cloak CLI:
 
     ```bash
-    cloak bench run --suite speed-mem-v1
-    cloak bench run --suite tool-call-v1
-    cloak bench inspect --latest
-    cloak bench submit --latest
+    cloak bench run --suite speed-mem-v1 --model <model-id> --out bench.json
+    cloak bench run --suite tool-call-v1 --model <model-id> --out tool-bench.json
+    cloak bench list
+    cloak bench inspect bench.json
+    cloak bench verify bench.json
+    cloak bench submit bench.json --yes
     ```
 
     ## Honest Trust Boundaries
@@ -172,7 +265,7 @@ defmodule RegentsWeb.Cloak.BenchmarksCard do
   @doc "Pretty-printed exportable JSON receipt bundle for a machine profile."
   @spec export_json(map()) :: String.t()
   def export_json(profile) do
-    sel = profile.selected_submission
+    sel = Benchmarks.hydrate_submission(profile.selected_submission)
 
     payload = %{
       "schema" => Benchmarks.schema_version(),
@@ -387,11 +480,61 @@ defmodule RegentsWeb.Cloak.BenchmarksCard do
   defp tier_colors("curated_reference"), do: {@surface_soft, @muted}
   defp tier_colors(_other), do: {@amber_soft, @amber}
 
-  defp esc(text) do
+  @doc "Escapes text for safe XML 1.0 SVG PCDATA, stripping illegal XML control characters."
+  @spec escape_xml(term()) :: String.t()
+  def escape_xml(text) do
     text
     |> to_string()
+    |> String.replace(@xml_illegal_control_regex, "")
     |> Phoenix.HTML.html_escape()
     |> Phoenix.HTML.safe_to_string()
+  end
+
+  defp esc(text), do: escape_xml(text)
+
+  defp png_cache_key(profile, format) do
+    row_hashes =
+      (profile.generation_speed ++ profile.task_benchmarks)
+      |> Enum.take(12)
+      |> Enum.map(& &1.payload_sha256)
+
+    digest =
+      :erlang.term_to_binary({
+        format,
+        profile.machine_slug,
+        profile.headline_banner,
+        profile.subtitle,
+        profile.evidence_tier,
+        profile.selected_submission.payload_sha256,
+        row_hashes
+      })
+      |> Benchmarks.sha256_hex()
+
+    {format, digest}
+  end
+
+  defp prune_png_cache(tid, now) do
+    if :ets.info(tid, :size) >= @max_png_cache_entries do
+      entries = :ets.tab2list(tid)
+      delete_expired_png_entries(tid, entries, now)
+      evict_overflow_png_entries(tid, entries)
+    end
+  end
+
+  defp delete_expired_png_entries(tid, entries, now) do
+    Enum.each(entries, fn
+      {k, _png, exp} when exp <= now -> :ets.delete(tid, k)
+      _ -> :ok
+    end)
+  end
+
+  defp evict_overflow_png_entries(tid, entries) do
+    if :ets.info(tid, :size) >= @max_png_cache_entries do
+      entries
+      |> Enum.sort_by(&elem(&1, 2))
+      |> Enum.take(div(@max_png_cache_entries, 4) + 1)
+      |> Enum.each(fn {k, _png, _exp} -> :ets.delete(tid, k) end)
+    end
   end
 
   defp truncate(text, max_len) do

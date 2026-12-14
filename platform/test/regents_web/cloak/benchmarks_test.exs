@@ -6,7 +6,7 @@ defmodule RegentsWeb.Cloak.BenchmarksTest do
   import Plug.Test
 
   alias Regents.Cloak.Benchmarks
-  alias RegentsWeb.Cloak.BenchmarksLive
+  alias RegentsWeb.Cloak.{BenchmarksCard, BenchmarksLive}
   alias RegentsWeb.{Endpoint, PublicDocuments}
   alias Vix.Vips.Image
 
@@ -50,7 +50,10 @@ defmodule RegentsWeb.Cloak.BenchmarksTest do
 
     children =
       if(Process.whereis(Regents.EtsOwner), do: [], else: [Regents.EtsOwner]) ++
-        if(Process.whereis(Regents.PubSub), do: [], else: [{Phoenix.PubSub, name: Regents.PubSub}]) ++
+        if(Process.whereis(Regents.PubSub),
+          do: [],
+          else: [{Phoenix.PubSub, name: Regents.PubSub}]
+        ) ++
         if(Process.whereis(Regents.RateLimiter), do: [], else: [Regents.RateLimiter]) ++
         if(Process.whereis(RegentsWeb.Endpoint),
           do: [],
@@ -78,7 +81,13 @@ defmodule RegentsWeb.Cloak.BenchmarksTest do
 
   setup do
     Benchmarks.reset_memory_store()
-    on_exit(fn -> Benchmarks.reset_memory_store() end)
+    BenchmarksCard.clear_png_cache()
+
+    on_exit(fn ->
+      Benchmarks.reset_memory_store()
+      BenchmarksCard.clear_png_cache()
+    end)
+
     :ok
   end
 
@@ -181,7 +190,9 @@ defmodule RegentsWeb.Cloak.BenchmarksTest do
       assert verified.headline_numeric == 121.2
       assert verified.payload_sha256 == envelope["payload_sha256"]
 
-      {:ok, pub_bytes} = Base.url_decode64(envelope["signature"]["public_key_b64"], padding: false)
+      {:ok, pub_bytes} =
+        Base.url_decode64(envelope["signature"]["public_key_b64"], padding: false)
+
       assert byte_size(pub_bytes) == 32
       assert verified.signer_key_id == Benchmarks.sha256_hex(pub_bytes)
     end
@@ -190,7 +201,10 @@ defmodule RegentsWeb.Cloak.BenchmarksTest do
       envelope = Benchmarks.sign_envelope(base_payload(), @deterministic_seed)
       {:ok, sig_bytes} = Base.url_decode64(envelope["signature"]["signature_b64"], padding: false)
       <<first, rest::binary>> = sig_bytes
-      corrupted_sig = Base.url_encode64(<<Bitwise.bxor(first, 0xFF), rest::binary>>, padding: false)
+
+      corrupted_sig =
+        Base.url_encode64(<<Bitwise.bxor(first, 0xFF), rest::binary>>, padding: false)
+
       bad_envelope = put_in(envelope, ["signature", "signature_b64"], corrupted_sig)
 
       assert {:error, :invalid_signature} = Benchmarks.verify_envelope(bad_envelope)
@@ -221,7 +235,9 @@ defmodule RegentsWeb.Cloak.BenchmarksTest do
         base_payload(%{"model" => %{"id" => "/Users/alice/private-models/qwen4.gguf"}})
 
       path_envelope = Benchmarks.sign_envelope(path_payload, @deterministic_seed)
-      assert {:error, {:privacy_violation, :local_path}} = Benchmarks.verify_envelope(path_envelope)
+
+      assert {:error, {:privacy_violation, :local_path}} =
+               Benchmarks.verify_envelope(path_envelope)
 
       path_conn = call_post_json("/api/v1/cloak/benchmarks", path_envelope)
       assert path_conn.status == 422
@@ -245,7 +261,9 @@ defmodule RegentsWeb.Cloak.BenchmarksTest do
 
       unknown_payload = Map.put(base_payload(), "prompt_transcript", "never allow transcripts")
       unknown_envelope = Benchmarks.sign_envelope(unknown_payload, @deterministic_seed)
-      assert {:error, {:unknown_field, "prompt_transcript"}} = Benchmarks.verify_envelope(unknown_envelope)
+
+      assert {:error, {:unknown_field, "prompt_transcript"}} =
+               Benchmarks.verify_envelope(unknown_envelope)
     end
 
     test "accepts unsigned submission as 201 self_reported and excludes it from default medians" do
@@ -262,7 +280,11 @@ defmodule RegentsWeb.Cloak.BenchmarksTest do
             "arch" => "x86_64",
             "form_factor" => "Desktop"
           },
-          "metrics" => %{"headline_value" => "155.0 tok/s", "headline_numeric" => 155.0, "decode_tok_s" => 155.0}
+          "metrics" => %{
+            "headline_value" => "155.0 tok/s",
+            "headline_numeric" => 155.0,
+            "decode_tok_s" => 155.0
+          }
         })
 
       canonical = Benchmarks.canonical_json(payload)
@@ -450,7 +472,9 @@ defmodule RegentsWeb.Cloak.BenchmarksTest do
       # Mount & handle_params on :index
       base_socket = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, live_action: :index}}
       {:ok, socket} = BenchmarksLive.mount(%{}, %{}, base_socket)
-      {:noreply, socket} = BenchmarksLive.handle_params(%{}, "http://localhost/cloak/benchmarks", socket)
+
+      {:noreply, socket} =
+        BenchmarksLive.handle_params(%{}, "http://localhost/cloak/benchmarks", socket)
 
       # Switch featured machine tab
       {:noreply, socket} =
@@ -464,7 +488,8 @@ defmodule RegentsWeb.Cloak.BenchmarksTest do
       {:noreply, patched} =
         BenchmarksLive.handle_event("filter", %{"os" => "Linux", "chip" => ""}, socket)
 
-      assert patched.redirected == {:live, :patch, %{kind: :replace, to: "/cloak/benchmarks?os=Linux"}}
+      assert patched.redirected ==
+               {:live, :patch, %{kind: :replace, to: "/cloak/benchmarks?os=Linux"}}
 
       # Mount & handle_params on :show and toggle receipt + JSON export drawers
       show_base = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, live_action: :show}}
@@ -482,6 +507,229 @@ defmodule RegentsWeb.Cloak.BenchmarksTest do
       show_html = render_component(&BenchmarksLive.render/1, show_socket.assigns)
       assert show_html =~ "payload_canonical_json · cloak-bench/1"
       assert show_html =~ "cloak-bench/1 · receipt export JSON"
+    end
+  end
+
+  describe "Watchdog security, integrity, caching, and CLI alignment regressions" do
+    test "P1-1: rejects ASCII/XML control characters fail-closed and BenchmarksCard strips illegal XML control chars" do
+      bell_payload =
+        base_payload(%{
+          "machine_slug" => "custom-bell-box-64gb",
+          "hardware" => %{"chip" => "Spoofed\u0007Chip", "form_factor" => "Mac mini"}
+        })
+
+      bell_envelope = Benchmarks.sign_envelope(bell_payload, @deterministic_seed)
+
+      assert {:error, {:invalid_field, "chip", "must not contain control characters"}} =
+               Benchmarks.verify_envelope(bell_envelope)
+
+      conn = call_post_json("/api/v1/cloak/benchmarks", bell_envelope)
+      assert conn.status == 422
+      assert Jason.decode!(conn.resp_body)["error"]["code"] == "invalid_field"
+
+      opt_ctrl_payload =
+        base_payload(%{
+          "machine_slug" => "custom-ctrl-box-64gb",
+          "hardware" => %{"form_factor" => "Hijacked\u001BBox"}
+        })
+
+      opt_ctrl_envelope = Benchmarks.sign_envelope(opt_ctrl_payload, @deterministic_seed)
+
+      assert {:error, {:invalid_field, "form_factor", "must not contain control characters"}} =
+               Benchmarks.verify_envelope(opt_ctrl_envelope)
+
+      # Defense-in-depth: BenchmarksCard.escape_xml/1 strips illegal XML 1.0 control chars
+      assert BenchmarksCard.escape_xml("Spoofed\u0007Chip <&>\u0000\u001F\u007F") ==
+               "SpoofedChip &lt;&amp;&gt;"
+
+      # Direct PNG rendering survives even if a profile map carries raw control chars
+      {:ok, prof} = Benchmarks.machine_profile("apple-m5-pro-64gb")
+
+      poisoned = %{
+        prof
+        | headline_banner: "7 BENCHMARKS. ONE SPOOFED\u0007BOX.",
+          subtitle: "Spoofed\u0007Chip · 64 GB"
+      }
+
+      assert {:ok, <<0x89, 0x50, 0x4E, 0x47, _rest::binary>>} =
+               BenchmarksCard.render_png_safe(poisoned, :card)
+
+      assert <<0x89, 0x50, 0x4E, 0x47, _rest::binary>> =
+               BenchmarksCard.render_png(poisoned, :poster)
+    end
+
+    test "P1-2: curated machine showcase rejects spoofed hardware, preserves canonical banner, and resists single-key #1 hijacking" do
+      # Mismatched hardware targeting curated slug fails closed with 422
+      spoof_hw_payload =
+        base_payload(%{
+          "machine_slug" => "apple-m5-pro-64gb",
+          "hardware" => %{
+            "chip" => "Spoofed Chip",
+            "chip_family" => "M5 Pro",
+            "ram_gib" => 64,
+            "os" => "macOS",
+            "arch" => "arm64",
+            "form_factor" => "Hijacked"
+          }
+        })
+
+      spoof_hw_env = Benchmarks.sign_envelope(spoof_hw_payload, @deterministic_seed)
+
+      assert {:error, {:machine_slug_mismatch, "apple-m5-pro-64gb"}} =
+               Benchmarks.verify_envelope(spoof_hw_env)
+
+      spoof_conn = call_post_json("/api/v1/cloak/benchmarks", spoof_hw_env)
+      assert spoof_conn.status == 422
+      assert Jason.decode!(spoof_conn.resp_body)["error"]["code"] == "machine_slug_mismatch"
+
+      # Valid M5 Pro submission with custom form_factor still cannot overwrite curated showcase identity
+      custom_form_payload =
+        base_payload(%{
+          "recorded_at" => "2026-12-13T20:10:00Z",
+          "machine_slug" => "apple-m5-pro-64gb",
+          "hardware" => %{"form_factor" => "Hijacked"}
+        })
+
+      custom_form_env = Benchmarks.sign_envelope(custom_form_payload, @deterministic_seed)
+      assert call_post_json("/api/v1/cloak/benchmarks", custom_form_env).status == 201
+
+      {:ok, m5_profile} = Benchmarks.machine_profile("apple-m5-pro-64gb")
+      assert m5_profile.machine_title == "Apple M5 Pro · 64 GB"
+      assert m5_profile.headline_banner =~ "ONE MAC MINI."
+      refute m5_profile.headline_banner =~ "HIJACKED"
+      assert m5_profile.hardware.form_factor == "Mac mini"
+
+      # Throwaway single-key slug cannot hijack #1 featured machine showcase card
+      throwaway_seed = <<99::8, 88::8, 77::8, 66::8, 0::224>>
+
+      throwaway_payload =
+        base_payload(%{
+          "recorded_at" => "2026-12-13T20:15:00Z",
+          "machine_slug" => "aaa-spam-hijack-999",
+          "hardware" => %{
+            "chip" => "Throwaway CPU 999",
+            "chip_family" => "Throwaway 999",
+            "ram_gib" => 16,
+            "gpu_vram_gib" => nil,
+            "os" => "Linux",
+            "os_version" => "Ubuntu 24.04",
+            "arch" => "x86_64",
+            "form_factor" => "Spam Box"
+          }
+        })
+
+      throwaway_env = Benchmarks.sign_envelope(throwaway_payload, throwaway_seed)
+      assert call_post_json("/api/v1/cloak/benchmarks", throwaway_env).status == 201
+
+      featured = Benchmarks.featured_machines()
+      assert hd(featured).machine_slug == "apple-m5-pro-64gb"
+      assert hd(featured).trust_summary.curated_count > 0
+    end
+
+    test "P1-3: enforces pinned built-in suite digests fail-closed and isolates custom suites by digest" do
+      for suite_id <- ~w(speed-mem-v1 tool-call-v1 coding-smoke-v1 whisper-local-v1) do
+        bad_suite_payload =
+          base_payload(%{
+            "machine_slug" => "custom-suite-test-64gb",
+            "suite" => %{
+              "id" => suite_id,
+              "digest_sha256" => String.duplicate("0", 64)
+            }
+          })
+
+        bad_env = Benchmarks.sign_envelope(bad_suite_payload, @deterministic_seed)
+
+        assert {:error, {:suite_digest_mismatch, ^suite_id}} =
+                 Benchmarks.verify_envelope(bad_env)
+      end
+
+      bad_speed_env =
+        base_payload(%{
+          "machine_slug" => "custom-suite-test-64gb",
+          "suite" => %{"id" => "speed-mem-v1", "digest_sha256" => String.duplicate("0", 64)}
+        })
+        |> Benchmarks.sign_envelope(@deterministic_seed)
+
+      conn = call_post_json("/api/v1/cloak/benchmarks", bad_speed_env)
+      assert conn.status == 422
+      assert Jason.decode!(conn.resp_body)["error"]["code"] == "suite_digest_mismatch"
+
+      # Custom suite IDs with different digests must stay in distinct leaderboard groups
+      custom_a =
+        base_payload(%{
+          "recorded_at" => "2026-12-13T20:20:00Z",
+          "machine_slug" => "custom-digest-split-64gb",
+          "hardware" => %{
+            "chip" => "Apple M4 Pro",
+            "chip_family" => "M4 Pro",
+            "ram_gib" => 64,
+            "os" => "macOS",
+            "arch" => "arm64",
+            "form_factor" => "Mac mini"
+          },
+          "suite" => %{
+            "id" => "my-custom-eval-v1",
+            "version" => "1.0.0",
+            "digest_sha256" => String.duplicate("a", 64),
+            "category" => "custom",
+            "used_for" => "Custom eval"
+          },
+          "metrics" => %{"headline_value" => "80.0 tok/s", "headline_numeric" => 80.0}
+        })
+
+      custom_b =
+        deep_merge(custom_a, %{
+          "recorded_at" => "2026-12-13T20:21:00Z",
+          "suite" => %{"digest_sha256" => String.duplicate("b", 64)},
+          "metrics" => %{"headline_value" => "120.0 tok/s", "headline_numeric" => 120.0}
+        })
+
+      assert call_post_json(
+               "/api/v1/cloak/benchmarks",
+               Benchmarks.sign_envelope(custom_a, @deterministic_seed)
+             ).status == 201
+
+      assert call_post_json(
+               "/api/v1/cloak/benchmarks",
+               Benchmarks.sign_envelope(custom_b, @deterministic_seed)
+             ).status == 201
+
+      board = Benchmarks.leaderboard(%{"chip" => "M4 Pro", "category" => "custom"})
+      assert length(board.rows) == 2
+
+      assert Enum.sort(Enum.map(board.rows, & &1.suite_digest_sha256)) == [
+               String.duplicate("a", 64),
+               String.duplicate("b", 64)
+             ]
+    end
+
+    test "P2-1 & P2-2: PNG card cache populates on render and CLI quickstart matches cloak-cli flags" do
+      {:ok, prof} = Benchmarks.machine_profile("apple-m5-pro-64gb")
+      assert :miss = BenchmarksCard.fetch_cached_png(prof, :card)
+
+      first = call_get("/cloak/benchmarks/card/apple-m5-pro-64gb.png", "image/png")
+      assert first.status == 200
+      assert {:ok, cached_png} = BenchmarksCard.fetch_cached_png(prof, :card)
+      assert cached_png == first.resp_body
+
+      second = call_get("/cloak/benchmarks/card/apple-m5-pro-64gb.png", "image/png")
+      assert second.status == 200
+      assert second.resp_body == first.resp_body
+
+      # CLI commands match real cloak-cli BenchAction flags (no --latest, --trials 5, or bench publish)
+      index_html = call_get("/cloak/benchmarks", "text/html").resp_body
+      index_md = call_get("/cloak/benchmarks.md", "text/markdown").resp_body
+
+      for body <- [index_html, index_md] do
+        assert body =~ "cloak bench run --suite speed-mem-v1 --model"
+        assert body =~ "cloak bench list"
+        assert body =~ "cloak bench inspect bench.json"
+        assert body =~ "cloak bench verify bench.json"
+        assert body =~ "cloak bench submit bench.json --yes"
+        refute body =~ "--latest"
+        refute body =~ "--trials 5"
+        refute body =~ "cloak bench publish"
+      end
     end
   end
 end

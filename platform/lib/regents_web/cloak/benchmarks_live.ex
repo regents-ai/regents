@@ -37,14 +37,16 @@ defmodule RegentsWeb.Cloak.BenchmarksLive do
 
   @cli_quickstart """
                   # Run pinned offline suites locally (0 bytes leave your machine)
-                  cloak bench run --suite speed-mem-v1
-                  cloak bench run --suite tool-call-v1
+                  cloak bench run --suite speed-mem-v1 --model <model-id> --out bench.json
+                  cloak bench run --suite tool-call-v1 --model <model-id> --out tool-bench.json
 
-                  # Inspect exact redacted payload + Ed25519 receipt before sharing
-                  cloak bench inspect --latest
+                  # List, inspect, and verify local receipts before sharing
+                  cloak bench list
+                  cloak bench inspect bench.json
+                  cloak bench verify bench.json
 
-                  # Opt-in signed submission to regents.sh/cloak/benchmarks
-                  cloak bench submit --latest
+                  # Opt-in signed submission to regents.sh/cloak/benchmarks (requires --yes)
+                  cloak bench submit bench.json --yes
                   """
                   |> String.trim()
 
@@ -75,12 +77,20 @@ defmodule RegentsWeb.Cloak.BenchmarksLive do
 
   @impl true
   def handle_params(params, _uri, %{assigns: %{live_action: :index}} = socket) do
-    board = Benchmarks.leaderboard(params)
-    featured = Benchmarks.featured_machines()
+    pool = Benchmarks.list_all_submissions()
+    board = Benchmarks.aggregate_leaderboard(pool, params)
+    featured = Benchmarks.featured_machines(pool)
     selected_slug = params["machine"]
 
     active_machine =
       Enum.find(featured, List.first(featured), &(&1.machine_slug == selected_slug))
+
+    markdown =
+      if has_active_filters?(board.filters) do
+        BenchmarksCard.index_markdown(pool)
+      else
+        BenchmarksCard.index_markdown(board, featured)
+      end
 
     socket =
       socket
@@ -91,7 +101,7 @@ defmodule RegentsWeb.Cloak.BenchmarksLive do
         featured_machines: featured,
         active_machine: active_machine,
         profile: nil,
-        markdown: BenchmarksCard.index_markdown(),
+        markdown: markdown,
         export_json: if(active_machine, do: BenchmarksCard.export_json(active_machine), else: ""),
         json_open: false
       )
@@ -101,7 +111,8 @@ defmodule RegentsWeb.Cloak.BenchmarksLive do
 
   def handle_params(%{"id" => id}, _uri, %{assigns: %{live_action: :show}} = socket) do
     case Benchmarks.machine_profile(id) do
-      {:ok, profile} ->
+      {:ok, raw_profile} ->
+        profile = Benchmarks.hydrate_profile_receipt(raw_profile)
         card_url = PublicDocuments.url(profile.card_png_url)
 
         socket =
