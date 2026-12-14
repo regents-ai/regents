@@ -14,6 +14,10 @@ defmodule Regents.Chain do
       NameResolver,
       Refresh,
       Rpc,
+      Signer,
+      Signer.CdpServerWallet,
+      Signer.EthersAdapter,
+      Signer.Local,
       SignerPolicy
     ]
 end

@@ -80,7 +80,7 @@ defmodule RegentPayments.FeeForward do
     staking = Keyword.fetch!(opts, :staking)
     signer = Keyword.fetch!(opts, :signer)
     tag = opts |> Keyword.fetch!(:source_tag) |> source_tag()
-    send_opts = Keyword.take(opts, [:authorize, :chain_id])
+    send_opts = Keyword.take(opts, [:authorize, :chain_id, :signer_module, :signer_opts])
 
     with {:ok, fee} <- payment(intent_id, kind, signer.address),
          {:ok, approval} <- approved(fee.amount, staking, signer, send_opts) do

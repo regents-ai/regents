@@ -479,14 +479,84 @@ for {env_name, key, required_dep} <- [
   config :regents, key, :on
 end
 
-if System.get_env("AUTOLAUNCH_FINISHER_ON") == "true" and not migrating_check? do
-  finisher_key = System.fetch_env!("AUTOLAUNCH_FINISHER_KEY")
+# Pluggable operational EVM signers (default `:local`, optional per-role `:cdp`
+# cutover to Coinbase CDP Server Wallet v2 TEEs). Never logs secrets.
+cdp_signer_api_key_id = String.trim(System.get_env("CDP_API_KEY_ID") || "")
+cdp_signer_api_key_secret = String.trim(System.get_env("CDP_API_KEY_SECRET") || "")
+cdp_wallet_secret = String.trim(System.get_env("CDP_WALLET_SECRET") || "")
+cdp_api_base_url = String.trim(System.get_env("CDP_API_BASE_URL") || "")
 
-  if Regents.Autolaunch.AuctionFinish.Wallet.private_key(finisher_key) == :error do
-    raise "AUTOLAUNCH_FINISHER_KEY must be 0x and the 64 hex digits of a private key"
+parse_signer_role = fn role_env_prefix ->
+  mode_env = "#{role_env_prefix}_SIGNER_MODE"
+  addr_env = "#{role_env_prefix}_CDP_ADDRESS"
+
+  case String.downcase(String.trim(System.get_env(mode_env) || "")) do
+    "" ->
+      [mode: :local]
+
+    "local" ->
+      [mode: :local]
+
+    "cdp" ->
+      raw_addr = String.trim(System.get_env(addr_env) || "")
+
+      normalized_addr =
+        case Regents.Chain.Address.normalize(raw_addr) do
+          {:ok, addr} ->
+            addr
+
+          :error ->
+            unless migrating_check? do
+              raise "#{addr_env} must be a valid 0x EVM address when #{mode_env}=cdp"
+            end
+
+            nil
+        end
+
+      if not migrating_check? and
+           (cdp_signer_api_key_id == "" or cdp_signer_api_key_secret == "" or
+              cdp_wallet_secret == "") do
+        raise "CDP_API_KEY_ID, CDP_API_KEY_SECRET, and CDP_WALLET_SECRET must be set when #{mode_env}=cdp"
+      end
+
+      [mode: :cdp, cdp_address: normalized_addr]
+
+    other ->
+      raise ~s(#{mode_env} must be "local" or "cdp", got #{inspect(other)})
+  end
+end
+
+signer_roles = %{
+  autolaunch_finisher: parse_signer_role.("AUTOLAUNCH_FINISHER"),
+  keyfleet_presence_timer: parse_signer_role.("KEYFLEET_PRESENCE_TIMER"),
+  patchbay_escrow: parse_signer_role.("PATCHBAY_ESCROW"),
+  patchbay_offers_publisher: parse_signer_role.("PATCHBAY_OFFERS_PUBLISHER")
+}
+
+cdp_signer_opts =
+  [
+    api_key_id: if(cdp_signer_api_key_id != "", do: cdp_signer_api_key_id),
+    api_key_secret: if(cdp_signer_api_key_secret != "", do: cdp_signer_api_key_secret),
+    wallet_secret: if(cdp_wallet_secret != "", do: cdp_wallet_secret),
+    base_url: if(cdp_api_base_url != "", do: cdp_api_base_url)
+  ]
+  |> Enum.reject(fn {_k, v} -> is_nil(v) end)
+
+config :regents, Regents.Chain.Signer,
+  cdp: cdp_signer_opts,
+  roles: signer_roles
+
+if System.get_env("AUTOLAUNCH_FINISHER_ON") == "true" and not migrating_check? do
+  if signer_roles[:autolaunch_finisher][:mode] == :local do
+    finisher_key = System.fetch_env!("AUTOLAUNCH_FINISHER_KEY")
+
+    if Regents.Autolaunch.AuctionFinish.Wallet.private_key(finisher_key) == :error do
+      raise "AUTOLAUNCH_FINISHER_KEY must be 0x and the 64 hex digits of a private key"
+    end
+
+    config :regents, :auction_finisher_key, finisher_key
   end
 
-  config :regents, :auction_finisher_key, finisher_key
   config :regents, Oban, queues: [autolaunch_auction_finishing: [limit: 1, paused: false]]
 end
 

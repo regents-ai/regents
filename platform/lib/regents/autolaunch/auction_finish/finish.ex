@@ -1,22 +1,29 @@
 defmodule Regents.Autolaunch.AuctionFinish.Wallet do
   @moduledoc false
   alias RegentChain.Transaction
-  alias Regents.Chain.SignerPolicy
+  alias Regents.Chain.Signer
 
-  @derive {Inspect, only: [:address]}
-  @enforce_keys [:address, :private_key]
-  defstruct [:address, :private_key]
+  @derive {Inspect, only: [:address, :mode]}
+  @enforce_keys [:address]
+  defstruct [:address, :private_key, mode: :local, signer_opts: []]
   @curve_order 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
 
   def configured! do
-    {:ok, wallet} = new(Application.fetch_env!(:regents, :auction_finisher_key))
-    wallet
+    case Signer.mode(:autolaunch_finisher) do
+      :cdp ->
+        {:ok, addr} = Signer.address(:autolaunch_finisher)
+        %__MODULE__{address: addr, mode: :cdp}
+
+      :local ->
+        {:ok, wallet} = new(Application.fetch_env!(:regents, :auction_finisher_key))
+        wallet
+    end
   end
 
   def new(key) do
     with {:ok, pk} <- private_key(key),
          {:ok, addr} <- Transaction.address(pk),
-         do: {:ok, %__MODULE__{address: addr, private_key: pk}},
+         do: {:ok, %__MODULE__{address: addr, private_key: pk, mode: :local}},
          else: (_ -> {:error, :malformed_key})
   end
 
@@ -29,32 +36,34 @@ defmodule Regents.Autolaunch.AuctionFinish.Wallet do
 
   def private_key(_), do: :error
 
-  def sign(%__MODULE__{private_key: pk}, tx) do
-    SignerPolicy.authorize!(:autolaunch_finisher, %{
+  def sign(%__MODULE__{} = wallet, tx) do
+    {:ok, signed} = sign_tx(wallet, tx)
+    signed
+  end
+
+  def sign_tx(%__MODULE__{mode: mode, private_key: pk, signer_opts: extra_opts}, tx) do
+    opts =
+      extra_opts
+      |> Keyword.put(:mode, mode)
+      |> then(&if(mode == :local, do: Keyword.put(&1, :private_key, pk), else: &1))
+
+    tx_params = %{
       chain_id: tx.chain_id,
+      nonce: tx.nonce,
+      max_priority_fee_per_gas: tx.max_priority_fee,
+      max_fee_per_gas: tx.max_fee,
+      gas: tx.gas_limit,
       to: tx.to,
-      data: tx.data,
       value: 0,
+      data: tx.data,
       allowed_targets: Map.get(tx, :allowed_targets, []),
       allow_local_testnets: Map.get(tx, :allow_local_testnets, false)
-    })
+    }
 
-    {:ok, %{raw: raw, hash: hash}} =
-      Transaction.sign(
-        %{
-          chain_id: tx.chain_id,
-          nonce: tx.nonce,
-          max_priority_fee_per_gas: tx.max_priority_fee,
-          max_fee_per_gas: tx.max_fee,
-          gas: tx.gas_limit,
-          to: tx.to,
-          value: 0,
-          data: tx.data
-        },
-        pk
-      )
-
-    {raw, hash}
+    with {:ok, %{raw: raw, hash: hash}} <-
+           Signer.sign_transaction(:autolaunch_finisher, tx_params, opts) do
+      {:ok, {raw, hash}}
+    end
   end
 end
 
@@ -223,7 +232,7 @@ defmodule Regents.Autolaunch.AuctionFinish.Finish do
       with {:ok, pending} <- quantity("eth_getTransactionCount", [w.address, "pending"], pad.opts),
            {:ok, rec} <- highest_recorded(pad.chain_id, w.address),
            nonce = max(pending, rec + 1),
-           {raw, hash} = Wallet.sign(w, Map.put(call, :nonce, nonce)),
+           {:ok, {raw, hash}} <- Wallet.sign_tx(w, Map.put(call, :nonce, nonce)),
            {:ok, tx} <-
              Regents.Autolaunch.record_auction_finish_transaction(
                %{

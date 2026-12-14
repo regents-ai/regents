@@ -17,7 +17,6 @@ defmodule Regents.Patchbay.Offers.Admission do
   and nothing here writes it anywhere: not into a log, an error or a result.
   """
 
-  alias Regents.Chain.SignerPolicy
   alias Regents.Patchbay.Offers
   alias Regents.Patchbay.Offers.{Campaign, Eligibility, Publisher}
 
@@ -89,14 +88,13 @@ defmodule Regents.Patchbay.Offers.Admission do
       buyer = campaign.advertiser
       typed = typed_data(purchase, placement.source_id, buyer)
 
-      SignerPolicy.authorize_typed_data!(:patchbay_offers_publisher, typed,
-        chain_id: Offers.chain().chain_id,
-        verifying_contract: Offers.market()
-      )
-
-      {:ok, digest} = RegentChain.Typed.digest(typed)
-
-      {:ok, %{purchase: purchase, buyer: buyer, permit: Publisher.sign(publisher, digest)}}
+      with {:ok, permit} <-
+             Publisher.sign_typed_data(publisher, typed,
+               chain_id: Offers.chain().chain_id,
+               verifying_contract: Offers.market()
+             ) do
+        {:ok, %{purchase: purchase, buyer: buyer, permit: permit}}
+      end
     end
   end
 

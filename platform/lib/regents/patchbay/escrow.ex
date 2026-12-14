@@ -30,6 +30,8 @@ defmodule Regents.Patchbay.Escrow do
   differently.
   """
 
+  alias Regents.Chain.Signer, as: ChainSigner
+  alias Regents.Chain.Signer.EthersAdapter
   alias Regents.Chain.SignerPolicy
   alias Regents.Patchbay.Escrow.{Contract, Signer}
 
@@ -231,8 +233,8 @@ defmodule Regents.Patchbay.Escrow do
              to: operator.contract_address,
              chain_id: 8453,
              nonce: nonce,
-             signer: Ethers.Signer.Local,
-             signer_opts: [private_key: operator.private_key],
+             signer: EthersAdapter,
+             signer_opts: escrow_signer_opts(operator),
              rpc_opts: [url: operator.rpc_url]
            ) do
       hash = raw |> Ethers.Utils.hex_decode!() |> Ethers.keccak_module().hash_256()
@@ -305,8 +307,8 @@ defmodule Regents.Patchbay.Escrow do
         chain_id: 8453,
         from: operator.address,
         to: operator.contract_address,
-        signer: Ethers.Signer.Local,
-        signer_opts: [private_key: operator.private_key],
+        signer: EthersAdapter,
+        signer_opts: escrow_signer_opts(operator),
         rpc_opts: [url: operator.rpc_url]
       )
     end
@@ -342,13 +344,48 @@ defmodule Regents.Patchbay.Escrow do
   def signer do
     settings = settings()
 
-    with rpc_url when is_binary(rpc_url) <- present(settings[:rpc_url]),
-         private_key when is_binary(private_key) <- private_key(settings[:operator_private_key]),
-         {:ok, [address]} <- Ethers.Signer.Local.accounts(private_key: private_key) do
-      {:ok, %Signer{address: address, private_key: private_key, rpc_url: rpc_url}}
+    with rpc_url when is_binary(rpc_url) <- present(settings[:rpc_url]) do
+      case ChainSigner.mode(:patchbay_escrow) do
+        :cdp ->
+          case ChainSigner.address(:patchbay_escrow) do
+            {:ok, address} ->
+              {:ok, %Signer{address: address, rpc_url: rpc_url, mode: :cdp}}
+
+            {:error, _reason} ->
+              {:error, :not_configured}
+          end
+
+        :local ->
+          with private_key when is_binary(private_key) <-
+                 private_key(settings[:operator_private_key]),
+               {:ok, address} <-
+                 ChainSigner.address(:patchbay_escrow, mode: :local, private_key: private_key) do
+            {:ok,
+             %Signer{address: address, private_key: private_key, rpc_url: rpc_url, mode: :local}}
+          else
+            _missing -> {:error, :not_configured}
+          end
+      end
     else
       _missing -> {:error, :not_configured}
     end
+  end
+
+  defp escrow_signer_opts(%Signer{} = operator) do
+    base = [
+      role: :patchbay_escrow,
+      mode: operator.mode,
+      policy: %{allowed_targets: [operator.contract_address]}
+    ]
+
+    base =
+      if operator.mode == :local do
+        Keyword.put(base, :private_key, operator.private_key)
+      else
+        base
+      end
+
+    Keyword.merge(base, operator.signer_opts)
   end
 
   # The operator as configured for the escrow contract, or `:not_configured`

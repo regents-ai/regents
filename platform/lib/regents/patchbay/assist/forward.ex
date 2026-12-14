@@ -27,6 +27,7 @@ defmodule Regents.Patchbay.Assist.Forward do
   require Logger
 
   alias RegentPayments.FeeForward
+  alias Regents.Chain.Signer.EthersAdapter
   alias Regents.Chain.SignerPolicy
   alias Regents.Patchbay.Assist
   alias Regents.Patchbay.Escrow
@@ -55,10 +56,25 @@ defmodule Regents.Patchbay.Assist.Forward do
   end
 
   defp forward(run, staking, signer) do
+    signer_opts =
+      [
+        role: :patchbay_fee_forward,
+        mode: Map.get(signer, :mode, :local),
+        policy: %{staking_contract: staking}
+      ]
+      |> then(fn opts ->
+        if opts[:mode] == :local,
+          do: Keyword.put(opts, :private_key, signer.private_key),
+          else: opts
+      end)
+      |> Keyword.merge(Map.get(signer, :signer_opts, []))
+
     case FeeForward.submit(run.payment_intent_id,
            kind: :jev_assist,
            staking: staking,
            signer: signer,
+           signer_module: EthersAdapter,
+           signer_opts: signer_opts,
            source_tag: @source_tag,
            authorize: fn tx ->
              SignerPolicy.authorize!(

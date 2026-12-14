@@ -6,14 +6,16 @@ defmodule Regents.Patchbay.Escrow.Signer do
   address, so an error or a report that carries it never carries the key.
   """
 
-  @derive {Inspect, only: [:address]}
-  @enforce_keys [:address, :private_key, :rpc_url]
-  defstruct [:address, :private_key, :rpc_url, :contract_address]
+  @derive {Inspect, only: [:address, :mode]}
+  @enforce_keys [:address, :rpc_url]
+  defstruct [:address, :private_key, :rpc_url, :contract_address, mode: :local, signer_opts: []]
 
   @type t :: %__MODULE__{
           address: String.t(),
-          private_key: String.t(),
+          private_key: String.t() | nil,
           rpc_url: String.t(),
-          contract_address: String.t() | nil
+          contract_address: String.t() | nil,
+          mode: :local | :cdp,
+          signer_opts: keyword()
         }
 end

@@ -15,7 +15,11 @@ defmodule RegentPayments.Operator do
   @receipt_tries 30
 
   @typedoc "The wallet that signs, and the Base endpoint it sends through."
-  @type signer :: %{address: String.t(), private_key: String.t(), rpc_url: String.t()}
+  @type signer :: %{
+          required(:address) => String.t(),
+          required(:rpc_url) => String.t(),
+          optional(:private_key) => String.t() | nil
+        }
 
   @doc """
   Hands `tx_data` for `to` to the chain, signed by `signer`, and returns its
@@ -40,6 +44,9 @@ defmodule RegentPayments.Operator do
       })
     end
 
+    signer_module = Keyword.get(opts, :signer_module, Ethers.Signer.Local)
+    signer_opts = Keyword.get(opts, :signer_opts, private_key: Map.get(signer, :private_key))
+
     with {:ok, nonce} <-
            Ethers.get_transaction_count(signer.address, block: "pending", rpc_opts: rpc_opts) do
       Ethers.send_transaction(tx_data,
@@ -47,8 +54,8 @@ defmodule RegentPayments.Operator do
         from: signer.address,
         to: to,
         nonce: nonce,
-        signer: Ethers.Signer.Local,
-        signer_opts: [private_key: signer.private_key],
+        signer: signer_module,
+        signer_opts: signer_opts,
         rpc_opts: rpc_opts
       )
     end
