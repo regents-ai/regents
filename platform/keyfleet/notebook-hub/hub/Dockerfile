@@ -141,6 +141,11 @@ RUN git apply /tmp/sweep-transient-408-warn.patch
 # SERVICE_UNAVAILABLE instead of 500 so HubClient.wait_while_away snoozes cleanly.
 COPY marimohub/transient-503-slowdown.patch /tmp/transient-503-slowdown.patch
 RUN git apply /tmp/transient-503-slowdown.patch
+# Walk error cause chains in isTransientStoreError so wrapped DomainErrors
+# (such as IdentityService.loadSuspension throwing UnavailableError with a
+# Tigris 408/503 cause) log at warn instead of paging Sentinel as error.
+COPY marimohub/wrapped-transient-store-warn.patch /tmp/wrapped-transient-store-warn.patch
+RUN git apply /tmp/wrapped-transient-store-warn.patch
 COPY compute-fly packages/compute-fly
 RUN pnpm install --frozen-lockfile
 RUN pnpm exec vp run --filter @marimo-hub/web --filter @marimo-hub/server build
