@@ -632,7 +632,7 @@ defmodule RegentsWeb.PublicDocuments do
           Fetch per-product guides or individual Markdown documentation pages directly:
 
           - Trust boundaries & evidence taxonomy: #{origin}/docs/trust-boundaries.md
-          - Regents Cloak guide & reference: #{origin}/docs/cloak.md · #{origin}/docs/cloak/reference.md
+          - Regents Cloak guide, reference & benchmarks: #{origin}/cloak/llms.txt · #{origin}/docs/cloak.md · #{origin}/docs/cloak/reference.md · #{origin}/cloak/benchmarks.md
           - Techtree guide: #{origin}/techtree/llms.txt
           - Keyfleet guide: #{origin}/keyfleet/llms.txt
           - Patchbay guide: #{origin}/patchbay/llms.txt
@@ -1944,22 +1944,22 @@ defmodule RegentsWeb.PublicDocuments do
     "/siwa" => ~D[2026-12-12],
     "/siwa/security" => ~D[2026-12-12],
     "/siwa/pq" => ~D[2026-12-12],
-    "/cloak" => ~D[2026-12-07],
-    "/cloak/download" => ~D[2026-12-07],
-    "/cloak/download/mac" => ~D[2026-12-07],
-    "/cloak/install" => ~D[2026-12-07],
-    "/cloak/benchmarks" => ~D[2026-12-13],
-    "/cloak/guides" => ~D[2026-12-08],
-    "/mobile" => ~D[2026-12-11],
-    "/docs" => ~D[2026-11-30],
+    "/cloak" => ~D[2026-12-14],
+    "/cloak/download" => ~D[2026-12-14],
+    "/cloak/download/mac" => ~D[2026-12-14],
+    "/cloak/install" => ~D[2026-12-14],
+    "/cloak/benchmarks" => ~D[2026-12-14],
+    "/cloak/guides" => ~D[2026-12-14],
+    "/mobile" => ~D[2026-12-14],
+    "/docs" => ~D[2026-12-14],
     "/docs/agent-reads" => ~D[2026-11-25],
     "/docs/claims" => ~D[2026-10-29],
     "/docs/cli" => ~D[2026-11-30],
-    "/docs/cloak" => ~D[2026-12-10],
-    "/docs/cloak/reference" => ~D[2026-12-10],
-    "/docs/cloak/claude-code" => ~D[2026-12-10],
-    "/docs/cloak/install" => ~D[2026-12-10],
-    "/docs/cloak/wallets" => ~D[2026-12-10],
+    "/docs/cloak" => ~D[2026-12-14],
+    "/docs/cloak/reference" => ~D[2026-12-14],
+    "/docs/cloak/claude-code" => ~D[2026-12-14],
+    "/docs/cloak/install" => ~D[2026-12-14],
+    "/docs/cloak/wallets" => ~D[2026-12-14],
     "/docs/contracts" => ~D[2026-11-23],
     "/docs/cutover" => ~D[2026-11-24],
     "/docs/errors" => ~D[2026-11-20],
@@ -1988,7 +1988,7 @@ defmodule RegentsWeb.PublicDocuments do
     {["/autolaunch/tokens/", "/autolaunch/auctions/"], ~D[2026-12-01]},
     {["/autolaunch"], ~D[2026-12-01]},
     {["/agents"], ~D[2026-11-30]},
-    {["/docs/cloak"], ~D[2026-12-10]}
+    {["/docs/cloak"], ~D[2026-12-14]}
   ]
 
   defp static_entry("/docs/changes" = path), do: {path, @changelog_date}

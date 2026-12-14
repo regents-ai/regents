@@ -14,16 +14,17 @@ Traditional wallets and AI accounts leak metadata in opposite directions:
 
 Cloak's **Private** sphere closes that loop cleanly—giving you shielded custody, strict identity separation, Tor-isolated RPC brokers, and guided anti-footgun guardrails in one place.
 
-## What Lives in the Private Workspace (`0.10.6` Status)
+## What Lives in the Private Workspace (`0.11.0` Beta Status)
 
-| Subsystem | What it does | Honest `0.10.6` availability |
+| Subsystem | What it does | Honest `0.11.0` availability |
 | --- | --- | --- |
-| **[Privacy Pools v2](/docs/cloak/private/privacy-pools-v2)** | Compliant ZK deposit/transfer/unshield across **Base**, **Ethereum**, and **Sepolia** (`ppUSDC`, `ppETH`, native `ETH`) via 0xbow's ASP sets & `ragequit` failsafe, with inline `anon_funds_ppv2` pack installation inside Deposit/Withdraw/Transfer, per-tx rotating Tor circuits, best-fit note selection, inbound note discovery, unified ETH recovery, and Lean 4 `CloakPPv2` verification (`13` theorems). | **Live-capable** behind Beta Terms acceptance + on-demand `91 MB` `anon_funds_ppv2` pack (`PROD_EXCLUSION_OK` keeps JS/Node/ZK out of main app). |
+| **[Privacy Pools v2](/docs/cloak/private/privacy-pools-v2)** | Compliant ZK deposit/transfer/unshield across **Base**, **Ethereum**, and **Sepolia** (`ppUSDC`, `ppETH`, native `ETH`) via 0xbow's ASP sets, **ASP-independent `ragequit`** failsafe, **unconditional deposit + ragequit verifier codehash checks**, **Base/L2 ENS over Tor**, inline `anon_funds_ppv2` pack install, per-tx rotating Tor circuits, best-fit note selection, inbound note discovery, unified ETH recovery, and Lean 4 `CloakPPv2` verification (`13` theorems). | **Live-capable** behind Beta Terms acceptance + on-demand `91 MB` `anon_funds_ppv2` pack (`PROD_EXCLUSION_OK` keeps JS/Node/ZK out of main app). |
 | **[RAILGUN](/docs/cloak/private/railgun)** | `0zk` shielded UTXO note privacy, Spending vs scoped Viewing Keys, Private Proofs of Innocence (`1h` standby + ZK exclusion proofs), and relayer/broadcaster design. | **Preview & Stealth active:** shielded balance/viewing architecture & `ERC-5564` stealth active; mainnet swaps and shielded AI execution remain **quote-preview gated** pending atomic RelayAdapt/broadcaster rails. |
-| **Offline EVM & `ERC-5564` Stealth** | Offline EVM wallet creation/import, stealth address announcements, Chainlink oracle sanity heartbeats (`1h` ETH/USD, `24h` USDC/USD), and `.cloakvault` backup/restore. | **Active** in `0.10.6` across desktop builds. |
+| **Shielded Wallet Hardening (`6` Integrations + Hardware Policy)** | Offline EVM wallet creation/import, `ERC-5564` stealth, Chainlink oracle sanity heartbeats (`1h` ETH/USD, `24h` USDC/USD), `.cloakvault` backup/restore, and hardened state machines + hardware custody policy across 6 private integrations (`4dfe3895`..`67c7cc7f`). | **Active** in `0.11.0` across desktop builds (physical USB Ledger/Trezor Gate 2 regression pending). |
 | **Cloud & Work Funding Hub** | Gasless **Tor `EIP-3009` Work → Private** bridge (from Taskmarket / Darkbloom Base `USDC` into Private Funds) and private withdrawal directly into fresh isolated **Venice**, **Surplus**, **OpenGradient (`$OPG`)**, **Taskmarket Requester**, or **zkAPI (`ETH`)** wallets. | **Active** on Base (`8453`), Ethereum (`1`), and Sepolia (`11155111`). |
 | **Zcash (`ZEC`) Isolated Vault** | Dedicated 24-word ZIP-32 mnemonic & SQLCipher shielded sync worker (`anon_funds_zcash` Apple-notarized on-demand pack) with inline pack installation over Tor, strict `.stalePin`/missing-pack creation guards, 1-click **Get Testnet ZEC** faucet on empty Testnet wallets, and isolated `.cloakzcash` recovery (`ZcashWalletLifecycle.tla`). | **Testnet Beta:** active on testnet with strict **mainnet gated** until Phase 4 audit completes. |
-| **USB Hardware Wallets** | macOS/Desktop HID derivation path integration for **Ledger** and **Trezor** signing. | **Implemented behind feature/hardware readiness:** code compiles (`ShieldedWalletHardwareHID.swift`); physical USB hardware regression suite awaits **Gate 2** sign-off. |
+| **[Aztec Stage 1](/docs/cloak/private/aztec-tacit)** | Sandboxed macOS adapter (`AztecWalletEngine.swift`), Darwin `realpath` Seatbelt containment, `0o700` dirs, SSRF checks, and `AztecBrokerPolicy` posture gating (`2dc590a7`..`bea32a9b`). | **Sandboxed, testnet-only, and strictly excluded from production bundles** (`verify_prod_exclusion.py`; `isMainnetEnabled == false`). |
+| **[Tacit & STARFISH V2](/docs/cloak/private/aztec-tacit)** | Dual-leg STARFISH archive verifier, Swarm prover status, contract registry inspection, and ERC-8810 PQ readiness (`feat/tacit-starfish-v2-macos`). | **Dev preview with Aztec-compatible production bundle exclusion** (`0` symbols in Stable production bundles). |
 | **[Kohaku & PQAI Devnets](/docs/cloak/private/kohaku-pq-ethereum)** | Ethereum Foundation **Kohaku** integration, stateless **`LeanSPHINCS`** Keccak signing, **`EIP-8141` Frame Tx (`0x06`)**, and **`LeanPCS` WHIR** experiments targeting Daisugi / PQAI devnets. | **Strictly dev-gated (`-DCLOAK_SHIELDED_WALLET_DEV`):** `0` symbols/artifacts in production `Cloak.app`, disabled fail-closed on Mainnet/Base/Sepolia. |
 
 ## Anti-Footgun Guardrails & Formal State Machines (`SM-1`–`SM-7`)
@@ -59,8 +60,9 @@ Isolate shielded balances from browser extension wallets completely while keepin
 
 ## Try combining with…
 
-- [Privacy Pools v2 Explained](/docs/cloak/private/privacy-pools-v2) — deep walkthrough of ASPs, inclusion proofs, `ragequit`, and Lean 4 formal proofs.
+- [Privacy Pools v2 Explained](/docs/cloak/private/privacy-pools-v2) — deep walkthrough of ASPs, inclusion proofs, ASP-independent `ragequit`, Base/L2 Tor ENS, and Lean 4 formal proofs.
 - [RAILGUN Explained](/docs/cloak/private/railgun) — deep walkthrough of `0zk` addresses, viewing keys, Private Proofs of Innocence, and broadcasters.
+- [Aztec Stage 1 & Tacit / STARFISH V2](/docs/cloak/private/aztec-tacit) — sandboxed testnet-only Aztec adapter and dev-preview Tacit/STARFISH archive verifier (both prod-excluded).
 - [Kohaku, PQAI Devnets & Agent-Native Private Money](/docs/cloak/private/kohaku-pq-ethereum) — understand why agent-native private money + local AI inside one shell creates a distinct category.
 - [Wallet Security, Encrypted Backups & Recovery](/docs/cloak/wallets) — master `.cloakvault` recovery, per-chain deposit rules, and the 30-day zkAPI rule.
 

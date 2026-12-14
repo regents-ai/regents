@@ -118,10 +118,10 @@ defmodule RegentsWeb.AgentTools.Public do
     end
 
     action :docs_search, :map do
-      description "Find published Regents documentation by topic."
+      description "Find published Regents documentation by topic, including Cloak 0.11.0 Beta guides, local benchmarks, 14-Cloud providers, Bio/Molecule, OpenFace Swarm, Private Funds, SIWA, Techtree, Keyfleet, Patchbay, and Autolaunch."
 
       argument :query, :string do
-        description "A topic to look for in the published guides, such as pairing or Keyfleet."
+        description "A topic to look for in the published guides, such as pairing, Cloak, PolicyEpoch, Privacy Pools, Pearl, Bio, Benchmarks, or Keyfleet."
         allow_nil? false
         constraints min_length: 1, max_length: 160
       end
@@ -183,7 +183,7 @@ defmodule RegentsWeb.AgentTools.Public do
     end
 
     action :products, :map do
-      description "List the products in the Regents family."
+      description "List the products in the Regents family, including Cloak (macOS-first 0.10.10 Stable / 0.11.0 Beta + Windows/Linux), Techtree, Keyfleet, Patchbay, Autolaunch, and Defend."
 
       run fn _input, _context ->
         {:ok, %{products: ProductDirectory.list()}}
@@ -191,7 +191,7 @@ defmodule RegentsWeb.AgentTools.Public do
     end
 
     action :product, :map do
-      description "Read one Regents product by slug."
+      description "Read one Regents product by slug (e.g. cloak, techtree, keyfleet, patchbay, autolaunch, defend)."
 
       argument :slug, :string, allow_nil?: false, constraints: [min_length: 1, max_length: 32]
 

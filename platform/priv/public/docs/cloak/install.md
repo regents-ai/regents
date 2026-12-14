@@ -52,13 +52,14 @@ spctl --assess --type execute -vv "/Applications/Cloak.app"
 
 **Mac runtime pack updates.** When a pack needs updating, open **Settings → General → Runtime Pack Updates**. Choose **Cancel** during download or verification to keep the previous installation. If a replacement fails, Cloak tries to restore the previous files. Keep any backup folder named in the error. Check your connection and available storage, then choose **Retry**. You can also open **Settings → Status & Proofs → Runtimes** to see the pack size and retry a failed download. Pack downloads are unavailable in **Local only**.
 
-### Mac 0.11.0 Beta (985) — separate Beta feed
+### Mac 0.11.0 Beta (985) & `0.11.0` Beta Footprint Improvements — separate Beta feed
 
 To preview [Mac 0.11.0 Beta (985)](https://github.com/regents-ai/cloak/releases/tag/0.11.0-985) without waiting for Stable promotion, either switch **Settings → General → Update Channel** to **Beta** in **All modes** (receives the `15 MB` `Cloak985-919.delta` from build 919 via [beta-appcast.xml](https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml)) or verify and install the signed `107 MB` disk image manually:
 
 - **DMG:** `Regents-Cloak-0.11.0-985.dmg` (`111,852,505` bytes / `107 MB`), SHA-256 `c4b54f2b39595d4b234f05a46a358216040076c22ffccb909abfa477f3a876fd`
 - **App binary SHA-256:** `8498acb403b0ff99959e333be92a17aade0342986f6a7c85b6f4333c7cae524c`
 - **Apple Code Signature CDHash:** `6c9627e8f1505f0d03fe8aadc514db77e6f01db8` (`Team ID 367G3Z7G3J`)
+- **Slim footprint & RAM cuts (`0.11.0` Beta line, `849bbbff`):** Release binary stripping + thin LTO (`-130+ MB`) and decoupled `588 KB` `CloakWidgets` (`-32 MB`) cut **`-165+ MB`** from the bundle, while APFS `clonefile` initrd boot saves **`-270..570 MiB`** VM boot RAM on macOS.
 - **Five notarized runtime packs:** `Cloak-Runtime-linux-vm-c7a64c51.tar.gz`, `Cloak-Runtime-vmlx-89a2fe8b.tar.gz`, `Cloak-Runtime-anon-funds-ppv2-8e63c1df.tar.gz`, `Cloak-Runtime-anon-funds-zcash-3938d1ab.tar.gz`, `Cloak-Runtime-orbio-incognito-edf47695.tar.gz`
 
 Mac Stable and GitHub Latest remain **0.10.10 (919)** and Homebrew remains **0.10.8 (774)**.
@@ -140,7 +141,7 @@ TestFlight shows which build you can install. Check the [iPhone guide](/docs/iph
 When you launch Cloak for the first time, the **Welcome Tour** (`⌘/` to reopen anytime) walks you through four choices that set up every downstream pillar:
 
 1. **Review the combined offline Beta Terms (Optional for Wallets):** Accepting the offline Beta Terms once unlocks optional Private Cloud wallet creation (`Venice`, `Boundless`, `Surplus`, `OpenGradient $OPG`, `zkAPI`) and **Private Funds** without requiring you to deposit money first.
-2. **Choose your starting Security Profile (`Connections`):** Pick **`Local only`** (zero internet for models/wallets), **`Anon only`** (`Local` + `zkAPI` over Tor + cover traffic + prompt rewriter), or **`All modes`** (default — unlocks all 13 cloud providers, Private Funds, Taskmarket, and signed auto-updates).
+2. **Choose your starting Security Profile (`Connections`):** Pick **`Local only`** (zero internet for models/wallets), **`Anon only`** (`Local` + `zkAPI` over Tor + cover traffic + prompt rewriter), or **`All modes`** (default — unlocks all 14 core cloud providers, Private Funds, Taskmarket, and signed auto-updates).
 3. **Pick a Local Everyday Model (Optional):** Let Cloak match a model to your exact RAM/VRAM in [Models & Studio](/docs/cloak/local/models) — for example **Qwen 3.5 4B** on 8 GB Macs, **Inkling 2 Mini Fast MLX** on 16–24 GB Macs, **Qwen4-35B-A3B** MoE on 32 GB+ Macs, or **Qwen 3.5 9B / Inkling Ora** on Windows/Linux GPUs — or attach an existing **Ollama** or **LM Studio** server at `$0`.
 4. **Optionally connect your coding agents & phone:** Open [Connected Apps & Cloak Incognito](/docs/cloak/apps) for 1-click wiring to Claude Code, Codex, OpenCode, or Hermes 1.0, and check [Quick Controls](/docs/cloak/quick-controls) to bind your global **Quick Bar** and **Radial Command Wheel** shortcuts.
 

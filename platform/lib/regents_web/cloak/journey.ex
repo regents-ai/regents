@@ -43,17 +43,17 @@ defmodule RegentsWeb.Cloak.Journey do
     }
   ]
 
-  @local_models ["Qwen 4", "Inkling-2-mini", "Offline Packs"]
+  @local_models ["Qwen 4", "Inkling-2-mini", "OpenFace Swarm"]
 
   @cloud_providers [
-    %{name: "NEAR AI", detail: "Intel TDX TEE"},
-    %{name: "Venice · Surplus", detail: "Zero retention"},
+    %{name: "NEAR AI · Phala", detail: "TEE · Proofs"},
+    %{name: "Venice · Pearl", detail: "ZDR · EU"},
     %{name: "Boundless · zkAPI", detail: "Tor · E2EE"}
   ]
 
   @earn_peers [
     %{name: "Darkbloom", tag: "MLX"},
-    %{name: "Antseed", tag: "Soon"},
+    %{name: "Antseed", tag: "Colony"},
     %{name: "Taskmarket", tag: "Jobs"}
   ]
 
@@ -87,7 +87,8 @@ defmodule RegentsWeb.Cloak.Journey do
         <p>
           Run the best, recent models offline on your own hardware. Freely use AI that you own.
           Simple downloads of recommended models for your machine, including optimized
-          Inkling-2-mini and Qwen 4.
+          Inkling-2-mini and Qwen 4. In 0.11.0 Beta: OpenFace Model Swarm, first-class marimo
+          Notebooks, local BioEmu2-MLX, and signed Cloak Benchmarks.
         </p>
         <div class="ckj-links">
           <a class="go" href={if(@on_cloak_page, do: "/cloak/download", else: "/cloak")}>
@@ -99,8 +100,9 @@ defmodule RegentsWeb.Cloak.Journey do
       <:chapter index="02" title="Private Cloud">
         <p>
           Your chats or personal agents can now act more safely and more privately. With Cloak on,
-          you have guarantees of secret credential blocking, PII masking, and private access to AI
-          with NEAR AI, Venice, Boundless, Surplus, or zkAPI over Tor.
+          PolicyEpoch, secret credential blocking, and PII masking sit ahead of 14 cloud providers —
+          including NEAR AI, Venice, Boundless, Surplus, Phala, and zkAPI over Tor, plus Pearl
+          Inference in 0.11.0 Beta.
         </p>
         <div class="ckj-links">
           <a class="go" href="/docs/cloak/claude-code">
@@ -111,7 +113,9 @@ defmodule RegentsWeb.Cloak.Journey do
       <:chapter index="03" title="P2P Work to Earn">
         <p>
           Put idle Apple Silicon or GPU cycles to work on Darkbloom, Antseed (soon*), and
-          Taskmarket. The first app to combine all services into one simple UI.
+          Taskmarket. The first app to combine all services into one simple UI. In 0.11.0 Beta:
+          Bio &amp; Molecule, Yukon Workbench, Arkhai SCM, IMD, POIDH, and Malibu (pre-beta credits
+          only).
         </p>
         <div class="ckj-links">
           <a class="go" href={if(@on_cloak_page, do: "/cloak/install", else: "/cloak/download")}>
@@ -125,9 +129,10 @@ defmodule RegentsWeb.Cloak.Journey do
       </:chapter>
       <:chapter index="04" title="Private Payments">
         <p>
-          Shield balances and pay APIs or agents privately across RAILGUN, Privacy Pools v2, Zcash,
-          and zkAPI credentials. Public Base x402 and Tempo MPP rails stay separate, with Touch ID
-          and formal spend guardrails.
+          Shield balances and pay APIs or agents privately across RAILGUN, Privacy Pools v2
+          (ASP-independent ragequit &amp; Base Tor ENS), Zcash Testnet, and zkAPI credentials.
+          Public Base x402 and Tempo MPP rails stay separate, with Touch ID, 44+ TLA+ models, and
+          13 Lean 4 theorems.
         </p>
         <div class="ckj-links">
           <a class="go" href="/docs/trust-boundaries">

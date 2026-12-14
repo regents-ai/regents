@@ -31,15 +31,16 @@ On **Base Mainnet (`8453`)** and **Ethereum (`1`)**, direct plain `USDC` transfe
 - Deposits automatically wrap underlying Base `USDC` into **18-decimal `ppUSDC` Aave yield-bearing shares** via **`PPRouter`** and **`PPYieldTokenZap`**, meaning shielded funds enter and exit transparently as `ppUSDC` / `ppETH` shares (with **0 bps** Base vetting fee on standard enabled assets!).
 - When funding **Private Cloud AI** (**Venice** or **Surplus** Base `USDC` x402, or **OpenGradient `$OPG`**) or **Taskmarket Requester** directly from **Private → Cloud / Work Funding**, Cloak automatically unwraps `ppUSDC → USDC` via `PPRouter.withdrawToUnderlying` straight into a fresh ephemeral target wallet **allocated before broadcast** (`allocated_unfunded`), so you never manage manual zap transactions or lose track of intermediate keys.
 
-## Cloak `0.10.6` Privacy Pools Hardenings
+## Cloak `0.11.0` Privacy Pools Hardenings
 
-Cloak adds heavy defense-in-depth protections around 0xbow's core contracts:
+Cloak adds heavy defense-in-depth protections around 0xbow's core contracts (`d6d3b8bd`..`156b2628`):
 
-1. **Per-Transaction Rotating Tor Circuits (`97643144`):** When Tor is active (`Use Tor for Cloak Private Funds`), Cloak rotates Tor exit circuits per relayer/ASP submission and handles Cloudflare/edge HTML challenges cleanly instead of leaking your real IP when an exit node gets rate-limited.
-2. **Bulk-Only ASP Query Firewall (`pp asp bulk-only`):** Cloak downloads full public ASP sets over Tor instead of asking an ASP *"is my specific commitment X approved?"*—preventing timing or membership-query oracle leaks.
-3. **Best-Fit Note Selection & Inbound Note Discovery:** Automatically picks clean change/merge note combinations (`1x1` through `5x5` circuits) to minimize leftover "dust" commitments and scans for incoming private stealth transfers cleanly.
-4. **Unified ETH Recovery & Oracle Sanity Guards:** Surfaces both standard `withdraw` and emergency `ragequit` paths accurately (including unified recovery for stale Base/Ethereum native ETH commitments) and checks **Chainlink oracle heartbeats** (`1h` ETH/USD, `24h` USDC/USD) before executing value-denominated relayer quotes.
-5. **Lean 4 Mathematical Verification (`CloakPPv2`):** Cloak formally verifies spent-nullifier monotonicity across verifier upgrades (`cannot_accept_spent_note`, `spend_then_upgrade_rejects_replay`) and integer BN254 value conservation across 3-output splits (`integer_value_conservation`, `output_label_inheritance`) in **13 Lean 4 theorems with zero `sorryAx`**.
+1. **ASP-Independent `Ragequit` & Unconditional Verifier Codehash Checks:** `Ragequit` stays available even if an ASP is unreachable, and Cloak verifies **both** the deposit verifier and ragequit verifier on-chain codehashes unconditionally before signing (`ea832280`).
+2. **Base & L2 ENS Resolution Over Tor:** Resolve `.eth` recipient names (including Base/L2 ENS) exclusively through Cloak's isolated Tor transport across macOS, Windows, and Linux without leaking DNS or clearnet RPC lookups.
+3. **Per-Transaction Rotating Tor Circuits (`97643144`):** When Tor is active (`Use Tor for Cloak Private Funds`), Cloak rotates Tor exit circuits per relayer/ASP submission and handles Cloudflare/edge HTML challenges cleanly instead of leaking your real IP when an exit node gets rate-limited.
+4. **Bulk-Only ASP Query Firewall (`pp asp bulk-only`):** Cloak downloads full public ASP sets over Tor instead of asking an ASP *"is my specific commitment X approved?"*—preventing timing or membership-query oracle leaks.
+5. **Best-Fit Note Selection, Inbound Discovery & Unified ETH Recovery:** Automatically picks clean change/merge note combinations (`1x1` through `5x5` circuits) to minimize leftover "dust" commitments, scans for incoming private stealth transfers, surfaces unified ETH recovery, and checks **Chainlink oracle heartbeats** (`1h` ETH/USD, `24h` USDC/USD).
+6. **Lean 4 Mathematical Verification (`CloakPPv2`):** Cloak formally verifies spent-nullifier monotonicity across verifier upgrades (`cannot_accept_spent_note`, `spend_then_upgrade_rejects_replay`) and integer BN254 value conservation across 3-output splits (`integer_value_conservation`, `output_label_inheritance`) in **13 Lean 4 theorems with zero `sorryAx`**.
 
 ## Step-by-Step Setup & Workflow in Cloak
 

@@ -187,7 +187,7 @@ defmodule RegentsWeb.Docs.Pages do
       id: "cloak",
       name: "Cloak",
       tagline:
-        "Offline local AI, 13 private cloud AI providers, Cloak Incognito firewall, private payments, and idle earn across macOS, Windows, Linux, iOS, and Android.",
+        "Offline local AI, OpenFace Swarm, 14 private cloud providers (+ Pearl & Malibu Beta), Cloak Incognito, Personal Agent Home, private payments, and Local Work across macOS, Windows, Linux, iOS, and Android.",
       home_path: "/docs/cloak",
       app_path: "/cloak",
       app_label: "Open Cloak",
@@ -273,6 +273,20 @@ defmodule RegentsWeb.Docs.Pages do
              description:
                "Touch ID, Windows Hello, and Polkit approval for 1Password secrets (op-remote) and OpenSSH 8.9+ hostbound SSH keys for local agents and remote Linux cloud VMs (nearai/op-broker).",
              source: {:cloak_file, "local/secrets-broker"}
+           },
+           %{
+             key: "cloak/local/openface-swarm",
+             name: "OpenFace & Model Swarm",
+             description:
+               "Decentralized HF client, Pirate Face Spotlight, offline catalog snapshots, Tor .onion routing, selective quant downloads, SHA-256 pinning, and confined P2P sharing.",
+             source: {:cloak_file, "local/openface-swarm"}
+           },
+           %{
+             key: "cloak/local/benchmarks",
+             name: "Cloak Benchmarks",
+             description:
+               "Run local throughput and memory trials and publish Ed25519-signed cloak-bench/1 receipts to regents.sh/cloak/benchmarks with zero prompt upload.",
+             source: {:cloak_file, "local/benchmarks"}
            }
          ]},
         {"Cloud AI",
@@ -281,7 +295,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/cloud",
              name: "Cloud AI, Credits & Bridges",
              description:
-               "How Private Cloud AI complements Local AI across 13 providers, Local Rewriter, Tor vs Direct routing, offline EVM wallets, Arc/CCTP bridging, and 30-day spend charts.",
+               "How Private Cloud AI complements Local AI across 14 core providers (+ Pearl Inference & Malibu in 0.11.0 Beta), Local Rewriter, Tor vs Direct routing, offline EVM wallets, Arc/CCTP bridging, and 30-day spend charts.",
              source: {:cloak_file, "cloud/overview"}
            },
            %{
@@ -374,6 +388,20 @@ defmodule RegentsWeb.Docs.Pages do
              description:
                "Managed Akash decentralized GPU credits with OpenAI-compatible tooling and explicit 30-day error-log exception disclosure.",
              source: {:cloak_file, "cloud/akashml"}
+           },
+           %{
+             key: "cloak/cloud/phala",
+             name: "Phala",
+             description:
+               "Direct BYO-key Phala Private AI Gateway (#14 in Cloak's 14-Cloud taxonomy) with gateway attestation proof and fail-closed signed reply receipt verification.",
+             source: {:cloak_file, "cloud/phala"}
+           },
+           %{
+             key: "cloak/cloud/pearl",
+             name: "Pearl Inference (0.11.0 Beta)",
+             description:
+               "Prepaid USD Global, strict Enterprise EU, and HTTPS custom Pearl endpoints with dynamic GET /models, local JSON Schema validation, and honest prompt-storage disclosure.",
+             source: {:cloak_file, "cloud/pearl"}
            }
          ]},
         {"Apps (Cloak Incognito)",
@@ -432,6 +460,13 @@ defmodule RegentsWeb.Docs.Pages do
              source: {:cloak_file, "private/kohaku-pq-ethereum"}
            },
            %{
+             key: "cloak/private/aztec-tacit",
+             name: "Aztec Stage 1 & Tacit / STARFISH",
+             description:
+               "Sandboxed, testnet-only Aztec Stage 1 adapter and dev-preview Tacit & STARFISH V2 archive verifier / ERC-8810 PQ (both excluded from production bundles).",
+             source: {:cloak_file, "private/aztec-tacit"}
+           },
+           %{
              key: "cloak/wallets",
              name: "Wallet security & recovery",
              title: "Cloak Wallet Security · Docs",
@@ -458,10 +493,31 @@ defmodule RegentsWeb.Docs.Pages do
            },
            %{
              key: "cloak/work/antseed",
-             name: "Antseed P2P coordination",
+             name: "Antseed Colony",
              description:
-               "How Antseed's P2P USDC marketplace sits alongside Darkbloom and Taskmarket in the Work workspace (currently holding for Antseed Colony OSS).",
+               "Compare Antscan Network offers across desktops and coordinate Antseed Use, Colony, and Serve on macOS.",
              source: {:cloak_file, "work/antseed"}
+           },
+           %{
+             key: "cloak/work/bio-molecule",
+             name: "Bio & Molecule + marimo",
+             description:
+               "Literature-only Bio Protocol, honest non-ZK Molecule Labs airlock, first-class marimo Notebooks, and local BioEmu2-MLX with 3D Metal PDB viewing.",
+             source: {:cloak_file, "work/bio-molecule"}
+           },
+           %{
+             key: "cloak/work/yukon",
+             name: "Yukon Research Workbench",
+             description:
+               "Benchmark charts, read-only O_NOFOLLOW repo inspection, offline Privacy Shield pre-flight, hypothesis ledger, and Cross-Cloak navigation.",
+             source: {:cloak_file, "work/yukon"}
+           },
+           %{
+             key: "cloak/work/ecosystem",
+             name: "Arkhai, IMD, POIDH & Malibu",
+             description:
+               "Arkhai SCM / Alkahest GPU quotes & escrow, IMD worker/job inspection, POIDH proof bounty drafts, and Malibu (pre-beta credits only; USDC payouts not live).",
+             source: {:cloak_file, "work/ecosystem"}
            }
          ]},
         {"Settings & Reference",

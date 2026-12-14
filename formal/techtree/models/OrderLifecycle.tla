@@ -18,9 +18,6 @@
 (*   LockCancel       = FALSE -> CE2a (stale cancel overwrites :paid)      *)
 (*   LockDeliver      = FALSE -> CE2b (double-deliver creates 2 projects)  *)
 (*   EnforceLane      = FALSE -> CE1  (cross-lane package hijack)          *)
-(*                                                                         *)
-(* Read-only insight projection (`get_order_artifacts_for_insight` selects *)
-(* `:runbook` for R07 synthesis-mode readers) does not alter transitions.  *)
 (***************************************************************************)
 EXTENDS Naturals
 

@@ -234,7 +234,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
             </span>
           </div>
           <p class="cloak-gallery__sub">
-            Local models, private cloud providers, idle-compute networks, and shielded payment rails in one app.
+            Local models, OpenFace Swarm, 14 private cloud providers (+ Pearl &amp; Malibu Beta), P2P work &amp; science workbenches, and shielded payment rails in one app.
           </p>
         </div>
 
@@ -293,8 +293,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
             id={"cloak-ig-#{item.id}"}
             class="cloak-gallery__card"
             href={item.href}
-            target="_blank"
-            rel="noopener noreferrer"
+            target={if(String.starts_with?(item.href, "http"), do: "_blank")}
+            rel={if(String.starts_with?(item.href, "http"), do: "noopener noreferrer")}
             data-ig-card={item.id}
             data-ig-card-group={item.group}
             data-ig-card-tags={Enum.join(item.tags, ",")}
@@ -631,9 +631,12 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-split__copy">
           <h2 id="cloak-boundaries-heading">Boundaries you control</h2>
           <p>
-            Choose what Cloak can connect to: <code>Local Mac only</code>, <code>zkAPI only</code>,
-            or <code>Cloud allowed</code>. Every Start checks your binaries, Tor circuit, local
-            rewriter, and isolated Linux VM before sending a byte.
+            Choose what Cloak can connect to: <code>Local only</code>, <code>Anon only</code>
+            (Tor-only), or <code>All modes</code>
+            — plus <code>Strict Offline Session</code>
+            enforced
+            synchronously via <code>PolicyEpoch</code>. Every Start checks your binaries, Tor circuit,
+            local rewriter, and isolated Linux VM before sending a byte.
           </p>
           <figure class="cloak-startup-shot">
             <img
@@ -724,11 +727,15 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
         <div class="cloak-bento">
           <article class="cloak-card cloak-bento__card">
-            <h3>~74 tok/s local MLX</h3>
+            <h3>~74 tok/s local MLX &amp; Benchmarks</h3>
             <p>
-              Sandboxed pure-Swift Apple MLX (RAM-only paged KV cache, Fast/Balanced/Deep effort),
-              Metal llama.cpp, or loopback-only (<code>127.0.0.1</code>) auto-discovery for LM
-              Studio, Ollama, mlx-serve, Splash, and TensorFold.
+              Sandboxed pure-Swift Apple MLX (RAM-only paged KV cache, Fast/Balanced/Deep effort,
+              MLX LoRA, hardened Ollama/HF caches), Metal llama.cpp, OpenFace / Model Swarm +
+              Pirate Face, or loopback-only (<code>127.0.0.1</code>) auto-discovery for LM Studio,
+              Ollama, <code>mlx-serve</code>, Splash, and TensorFold — with signed <.link
+                navigate={~p"/cloak/benchmarks"}
+                class="cloak-text-link"
+              >Cloak Benchmarks</.link>.
             </p>
             <div class="cloak-sizes">
               <div class="cloak-sizes__row">
@@ -773,9 +780,11 @@ defmodule RegentsWeb.Cloak.CloakLive do
           </article>
 
           <article class="cloak-card cloak-bento__card">
-            <h3>Unloads when idle</h3>
+            <h3>Slim bundle &amp; APFS clonefile</h3>
             <p>
-              The local rewriter loads on demand and automatically frees unified memory after 15 minutes idle.
+              The local rewriter unloads automatically after 15 minutes idle. In 0.11.0 Beta, stripped
+              binaries + thin LTO and decoupled 588 KB <code>CloakWidgets</code> cut 165+ MB from the
+              bundle, while APFS <code>clonefile</code> initrd boot saves 270–570 MiB of VM boot RAM.
             </p>
             <div class="cloak-chart" aria-hidden="true">
               <svg viewBox="0 0 280 96" fill="none">
@@ -1880,12 +1889,14 @@ defmodule RegentsWeb.Cloak.CloakLive do
                 checks are blocked.
               </li>
               <li>
-                <strong>Anon only:</strong> Local models plus unlinkable <code>zkAPI</code> over
-                bundled Tor, cover traffic, and local style rewriting.
+                <strong>Anon only:</strong>
+                Local models plus one-time per-turn <code>zkAPI</code>
+                credentials over bundled Tor, cover traffic, and local style rewriting.
               </li>
               <li>
-                <strong>All modes:</strong> Adds opt-in TEE / ZDR cloud providers (NEAR AI, Venice,
-                Boundless, Surplus, Chutes) with per-thread switching.
+                <strong>All modes:</strong> Adds opt-in TEE / ZDR cloud providers (14 providers
+                including NEAR AI, Venice, Boundless, Surplus, Phala, Chutes — plus Pearl Inference
+                &amp; Malibu in 0.11.0 Beta) with per-thread switching.
               </li>
             </ul>
             <div class="cloak-hub__secondary-links">
@@ -1906,9 +1917,12 @@ defmodule RegentsWeb.Cloak.CloakLive do
               inside Cloak’s Sealed Linux MicroVM.
             </p>
             <p class="cloak-hub__trust-note">
-              Our <strong>44 TLA+ formal models</strong> and <strong>6 Z3 proofs</strong> check
-              wallet spend invariants, Security Profile lockouts, and firewall rules — they verify
-              those modeled properties, not an independent code audit.
+              Our <strong>44 TLA+ formal models</strong>
+              on main (46 in 0.11.0 Beta), <strong>13 Lean 4 theorems</strong>, and
+              <strong>6 Z3 proofs</strong>
+              check
+              wallet spend invariants, PolicyEpoch &amp; Security Profile lockouts, and firewall
+              rules — they verify those modeled properties, not an independent code audit.
             </p>
             <div class="cloak-hub__secondary-links">
               <.link
@@ -3069,6 +3083,221 @@ defmodule RegentsWeb.Cloak.CloakLive do
   defp integration_mark(%{id: "tempo"} = assigns) do
     ~H"""
     <.partner_mark id="tempo" />
+    """
+  end
+
+  defp integration_mark(%{id: "phala"} = assigns) do
+    ~H"""
+    <svg class="cloak-ig-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect
+        x="4"
+        y="4"
+        width="16"
+        height="16"
+        rx="3"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      />
+      <path
+        d="M9 17V7h4.2a2.8 2.8 0 0 1 0 5.6H9"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+    """
+  end
+
+  defp integration_mark(%{id: "pearl"} = assigns) do
+    ~H"""
+    <svg class="cloak-ig-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2" />
+      <circle cx="12" cy="12" r="3.2" fill="currentColor" />
+    </svg>
+    """
+  end
+
+  defp integration_mark(%{id: "malibu"} = assigns) do
+    ~H"""
+    <svg class="cloak-ig-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M3 15.5c2-2 4-2 6 0s4 2 6 0 4-2 6 0M5 10.5 9 6.5l3 3.5 3-3.5 4 4"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+    """
+  end
+
+  defp integration_mark(%{id: "openface"} = assigns) do
+    ~H"""
+    <svg class="cloak-ig-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="5.5" r="2.2" fill="currentColor" />
+      <circle cx="5.5" cy="17.5" r="2.2" fill="currentColor" />
+      <circle cx="18.5" cy="17.5" r="2.2" fill="currentColor" />
+      <path
+        d="M12 7.7v4.3m0 0-5 4.2m5-4.2 5 4.2"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+      />
+    </svg>
+    """
+  end
+
+  defp integration_mark(%{id: "marimo"} = assigns) do
+    ~H"""
+    <svg class="cloak-ig-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect
+        x="4"
+        y="4"
+        width="16"
+        height="6"
+        rx="1.6"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+      />
+      <rect
+        x="4"
+        y="14"
+        width="16"
+        height="6"
+        rx="1.6"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+      />
+      <path d="M12 10v4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+    </svg>
+    """
+  end
+
+  defp integration_mark(%{id: "benchmarks"} = assigns) do
+    ~H"""
+    <svg class="cloak-ig-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M4 19h16M7 16v-5m5 5V6m5 10v-8"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.1"
+        stroke-linecap="round"
+      />
+    </svg>
+    """
+  end
+
+  defp integration_mark(%{id: "bio-molecule"} = assigns) do
+    ~H"""
+    <svg class="cloak-ig-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <polygon
+        points="12,3.5 19,7.5 19,16.5 12,20.5 5,16.5 5,7.5"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linejoin="round"
+      />
+      <circle cx="12" cy="12" r="2.4" fill="currentColor" />
+    </svg>
+    """
+  end
+
+  defp integration_mark(%{id: "yukon"} = assigns) do
+    ~H"""
+    <svg class="cloak-ig-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M3.5 18 9.5 8l4 6 2.5-3.5 4.5 7.5z"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linejoin="round"
+      />
+    </svg>
+    """
+  end
+
+  defp integration_mark(%{id: "arkhai"} = assigns) do
+    ~H"""
+    <svg class="cloak-ig-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M12 3.5 20 8v8l-8 4.5L4 16V8z"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linejoin="round"
+      />
+      <path d="M4 8l8 4.5L20 8M12 12.5V20.5" fill="none" stroke="currentColor" stroke-width="1.7" />
+    </svg>
+    """
+  end
+
+  defp integration_mark(%{id: "imd"} = assigns) do
+    ~H"""
+    <svg class="cloak-ig-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.9" />
+      <path
+        d="M8 12h2.5l1.5-3 2 6 1.5-3H18"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+    """
+  end
+
+  defp integration_mark(%{id: "poidh"} = assigns) do
+    ~H"""
+    <svg class="cloak-ig-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect
+        x="3.5"
+        y="5.5"
+        width="17"
+        height="13"
+        rx="2.5"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+      />
+      <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.9" />
+    </svg>
+    """
+  end
+
+  defp integration_mark(%{id: "aztec"} = assigns) do
+    ~H"""
+    <svg class="cloak-ig-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M12 3.5 20.5 19h-17z"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linejoin="round"
+      />
+      <path d="M8.5 14h7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+    </svg>
+    """
+  end
+
+  defp integration_mark(%{id: "tacit"} = assigns) do
+    ~H"""
+    <svg class="cloak-ig-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M12 3.5v17M3.5 12h17M6.2 6.2l11.6 11.6M17.8 6.2 6.2 17.8"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+      />
+    </svg>
     """
   end
 

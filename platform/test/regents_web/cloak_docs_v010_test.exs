@@ -46,7 +46,9 @@ defmodule RegentsWeb.CloakDocsV010Test do
        "/docs/cloak/local/access",
        "/docs/cloak/local/projects",
        "/docs/cloak/local/offline-data",
-       "/docs/cloak/local/secrets-broker"
+       "/docs/cloak/local/secrets-broker",
+       "/docs/cloak/local/openface-swarm",
+       "/docs/cloak/local/benchmarks"
      ]},
     {"Cloud AI",
      [
@@ -63,7 +65,9 @@ defmodule RegentsWeb.CloakDocsV010Test do
        "/docs/cloak/cloud/openrouter",
        "/docs/cloak/cloud/engy",
        "/docs/cloak/cloud/deepinfra",
-       "/docs/cloak/cloud/akashml"
+       "/docs/cloak/cloud/akashml",
+       "/docs/cloak/cloud/phala",
+       "/docs/cloak/cloud/pearl"
      ]},
     {"Apps (Cloak Incognito)",
      ["/docs/cloak/apps", "/docs/cloak/claude-code", "/docs/cloak/firewall"]},
@@ -73,24 +77,32 @@ defmodule RegentsWeb.CloakDocsV010Test do
        "/docs/cloak/private/railgun",
        "/docs/cloak/private/privacy-pools-v2",
        "/docs/cloak/private/kohaku-pq-ethereum",
+       "/docs/cloak/private/aztec-tacit",
        "/docs/cloak/wallets"
      ]},
     {"Work",
-     ["/docs/cloak/work/darkbloom", "/docs/cloak/work/taskmarket", "/docs/cloak/work/antseed"]},
+     [
+       "/docs/cloak/work/darkbloom",
+       "/docs/cloak/work/taskmarket",
+       "/docs/cloak/work/antseed",
+       "/docs/cloak/work/bio-molecule",
+       "/docs/cloak/work/yukon",
+       "/docs/cloak/work/ecosystem"
+     ]},
     {"Settings & Reference",
      ["/docs/cloak/settings/security", "/docs/cloak/settings", "/docs/cloak/reference"]}
   ]
 
   @all_cloak_paths Enum.flat_map(@expected_groups, &elem(&1, 1))
 
-  describe "Cloak 0.10.6 IA, routing, and backwards compatibility" do
-    test "mirrors Cloak 0.10.6 app structure across 8 groups and 38 pages while preserving canonical routes" do
+  describe "Cloak 0.11.0 Beta IA, routing, and backwards compatibility" do
+    test "mirrors Cloak 0.11.0 Beta app structure across 8 groups and 46 pages while preserving all 38 legacy canonical routes" do
       groups = Pages.groups_for("cloak")
 
       assert Enum.map(groups, fn g -> {g.name, Enum.map(g.pages, & &1.path)} end) ==
                @expected_groups
 
-      assert Enum.count(@all_cloak_paths) == 38
+      assert Enum.count(@all_cloak_paths) == 46
 
       for legacy <- [
             "/docs/cloak",
@@ -244,9 +256,63 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert kohaku_md =~ "EIP-8141"
 
       ref_md = DocsLive.read("/docs/cloak/reference").markdown
-      assert ref_md =~ "43"
-      assert ref_md =~ "199"
+      assert ref_md =~ "44"
+      assert ref_md =~ "205"
+      assert ref_md =~ "46"
+      assert ref_md =~ "214"
       assert ref_md =~ "CloakPPv2"
+      assert ref_md =~ "588 KB"
+      assert ref_md =~ "-165+ MB"
+      assert ref_md =~ "-270..570 MiB"
+
+      bio_md = DocsLive.read("/docs/cloak/work/bio-molecule").markdown
+      assert bio_md =~ "Rights interpretation: Not computed by Cloak"
+      assert bio_md =~ "BioEmu2-MLX"
+      assert bio_md =~ "marimo"
+      assert bio_md =~ "Wallet Signing: Forbidden (Proposals Only)"
+
+      eco_md = DocsLive.read("/docs/cloak/work/ecosystem").markdown
+      assert eco_md =~ "Pre-beta credits only; USDC payouts are not live"
+      assert eco_md =~ "Arkhai SCM"
+      assert eco_md =~ "POIDH"
+      assert eco_md =~ "IMD"
+
+      pearl_md = DocsLive.read("/docs/cloak/cloud/pearl").markdown
+      assert pearl_md =~ "Store prompts: Unknown / user declared"
+      assert pearl_md =~ "Enterprise EU"
+
+      aztec_md = DocsLive.read("/docs/cloak/private/aztec-tacit").markdown
+      assert aztec_md =~ "testnet-only"
+      assert aztec_md =~ "excluded from production"
+      assert aztec_md =~ "Tacit & STARFISH V2"
+
+      yukon_md = DocsLive.read("/docs/cloak/work/yukon").markdown
+      assert yukon_md =~ "Actual solver model: Unknown"
+      assert yukon_md =~ "O_NOFOLLOW"
+
+      swarm_md = DocsLive.read("/docs/cloak/local/openface-swarm").markdown
+      assert swarm_md =~ "Pirate Face"
+      assert swarm_md =~ ".onion"
+
+      bench_md = DocsLive.read("/docs/cloak/local/benchmarks").markdown
+      assert bench_md =~ "cloak-bench/1"
+      assert bench_md =~ "/cloak/benchmarks"
+
+      llms_conn =
+        %{conn(:get, "/cloak/llms.txt") | remote_ip: {10, 241, 90, 1}}
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert llms_conn.status == 200
+      assert llms_conn.resp_body =~ "# Regents Cloak"
+      assert llms_conn.resp_body =~ "/cloak/benchmarks"
+
+      agents_conn =
+        %{conn(:get, "/cloak/agents.md") | remote_ip: {10, 241, 90, 2}}
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert agents_conn.status == 200
+      assert agents_conn.resp_body =~ "127.0.0.1:8742"
+      assert agents_conn.resp_body =~ "Rights interpretation: Not computed by Cloak"
 
       broker_md = DocsLive.read("/docs/cloak/local/secrets-broker").markdown
       assert broker_md =~ "nearai/op-broker"
@@ -254,7 +320,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert broker_md =~ "publickey-hostbound-v00@openssh.com"
     end
 
-    test "contains zero broken internal /docs/ links and zero overstated forbidden phrases across all 38 Cloak docs pages" do
+    test "contains zero broken internal /docs/ links and zero overstated forbidden phrases across all 46 Cloak docs pages" do
       forbidden = [
         "verified hack-free",
         "unlinkable zkapi",

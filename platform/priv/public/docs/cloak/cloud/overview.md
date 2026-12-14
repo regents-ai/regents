@@ -15,11 +15,9 @@ Cloak intentionally separates **Local AI** from **Private Cloud AI** rather than
 
 In **Cloud AI → Overview**, filter by privacy mode to see which routes you can use. Choose **Configure…** to check the connection settings. See [Secrets & SSH Broker](/docs/cloak/local/secrets-broker) for remote host credentials.
 
-**`0.11.0` Cloud gallery & Phala (macOS, Windows, Linux).** In **All modes**, the unfiltered gallery starts with Anon Inference, NEAR AI, Venice, and Orbio, and includes direct **Phala** across Mac (`0.11.0 Beta 985`), Windows, and Linux (`0.11.0-beta.1`). Cloud provider taxonomy gates honor Chutes E2EE and required Tor status, and OpenAI-compatible connection tests report live catalog counts. The table below compares the core 13 providers (its order differs from the gallery).
+**`0.11.0` 14-Cloud taxonomy, Phala, Pearl Inference & Malibu.** In **All modes**, Cloak's core **14-Cloud taxonomy** starts with Anon Inference, NEAR AI, Venice, and Orbio, and includes direct **[Phala](/docs/cloak/cloud/phala)** (#14) across Mac (`0.10.10` / `0.11.0 Beta`), Windows, and Linux (`0.11.0-beta.1`). Cloud provider taxonomy gates honor Chutes E2EE and required Tor status, OpenAI-compatible connection tests report live catalog counts, Surplus defaults `:zdr` on, and Phala/compat usage receipts propagate cleanly into Spend Analytics (`feat/cloud-14-quickwins`). On the macOS-first `0.11.0` Beta track, **[Pearl Inference](/docs/cloak/cloud/pearl)** adds Global, strict Enterprise EU, and custom HTTPS prepaid USD endpoints, and **[Malibu](/docs/cloak/work/ecosystem)** adds an OpenAI-compatible Cloud/Chat route (with explicit disclosure: **Pre-beta credits only; USDC payouts are not live**).
 
-For direct access to Phala, open **Cloud → Phala** with your own API key. This route is separate from [Orbio](/docs/cloak/cloud/orbio). Cloak verifies the gateway proof before sending and the signed receipt before showing a reply (it cannot verify the model). Cloak follows your Tor setting for paid providers. If the receipt check fails, the reply stays hidden and the provider may already have charged for the request. Paid exchanges remain unverified.
-
-### Group A: Private Cloud & zkAPI (8 Providers)
+### Group A: Private Cloud & zkAPI (9 Core Providers)
 
 | Provider | What It Offers in Cloak | Transport & Rewriting | Auth / Payment Rail | Privacy & Verification Reality |
 | --- | --- | --- | --- | --- |
@@ -30,9 +28,10 @@ For direct access to Phala, open **Cloud → Phala** with your own API key. This
 | **[Surplus](/docs/cloak/cloud/surplus)** | Dynamic pricing + `:zdr` Zero Data Retention path | **Tor** or Direct HTTPS + `Qwen 3.5 9B` rewrite | Base `USDC` (`x402` bounded Permit2 `upto`) or API key | Routed gateway + serving host; explicit `:zdr` endpoint option |
 | **[Orbio](/docs/cloak/cloud/orbio)** | `Incognito` E2EE + `Gateway` (737+ models) + Tools/Infra | HTTPS or optional **Tor** | PKCE OAuth 2.1 (`0` stored client secrets) | **Incognito** verifies Phala v2 / NEAR v3 / Orbio-Private enclave quotes; **Gateway** is standard cloud |
 | **[OpenGradient](/docs/cloak/cloud/opengradient)** | Confidential **OHTTP** + Base **`$OPG` x402** on Nitro TEE | HTTPS or **Tor** + pinned X.509 DER (Track 2) | Dev API key (Track 1) or Base `$OPG` Permit2 (Track 2) | Proxy TEE **RSA-PSS** verified locally; upstream commercial LLM receives plaintext from proxy enclave |
-| **[Chutes](/docs/cloak/cloud/chutes)** | Decentralized inference + **Attested ML-KEM-768 E2EE** | HTTPS or opt-in **Tor** (**macOS & Linux only**) | Chutes API key | **E2EE endpoint fails closed** with attested `ML-KEM-768`; standard HTTPS is NOT E2EE |
+| **[Chutes](/docs/cloak/cloud/chutes)** | Decentralized inference + **Attested ML-KEM-768 E2EE** | HTTPS or opt-in **Tor** (**E2EE on macOS & Linux**; Windows standard HTTPS) | Chutes API key | **E2EE endpoint fails closed** with attested `ML-KEM-768`; standard HTTPS is NOT E2EE |
+| **[Phala](/docs/cloak/cloud/phala)** | Direct BYO-key Private AI Gateway (separate from Orbio) | HTTPS or opt-in **Tor** | Phala API key | Verifies **gateway attestation proof** & **signed reply receipt** (cannot verify model weights); hides reply on failed receipt check |
 
-### Group B: Other Cloud Providers (5 Providers)
+### Group B: Other Cloud Providers & `0.11.0` Beta Additions (5 Core + 2 Beta)
 
 | Provider | What It Offers in Cloak | Transport & Verification | Auth / Payment Rail | Key Cloak Safeguards |
 | --- | --- | --- | --- | --- |
@@ -41,6 +40,8 @@ For direct access to Phala, open **Cloud → Phala** with your own API key. This
 | **[Engy](/docs/cloak/cloud/engy)** | Bittensor SN53 inference with ZDR/region/TOPLOC headers | HTTPS or opt-in **Tor**; fail-closed `503` | Prepaid Engy credits (no TAO wallet needed) | Honors `x-engy-zdr`, `x-engy-region`, `x-engy-proof`; TOPLOC proofs tagged unverified |
 | **[DeepInfra](/docs/cloak/cloud/deepinfra)** | Direct low-latency open-weight host | HTTPS or opt-in **Tor**; direct host | DeepInfra API key | No gateway middleman; in-memory ZDR claimed on open models |
 | **[AkashML](/docs/cloak/cloud/akashml)** | Managed Akash decentralized GPU inference | HTTPS or opt-in **Tor**; direct host | AkashML credits (no AKT wallet needed) | Transparent disclosure of documented 30-day error-log retention exception |
+| **[Pearl Inference](/docs/cloak/cloud/pearl)** *(0.11.0 Beta)* | Global, strict Enterprise EU, or HTTPS custom inference + local JSON Schema | HTTPS or opt-in **Tor**; zero EU→Global fallback | Prepaid USD (`sk-prl-infapi-…`; hard `402` stop) | Excludes Pearl L1/mining/`$PRL`; always reports `Store prompts: Unknown / user declared` |
+| **[Malibu](/docs/cloak/work/ecosystem)** *(0.11.0 Beta)* | OpenAI-compatible Cloud/Chat + Work host workbench | HTTPS or opt-in **Tor**; PolicyEpoch gated | Pre-beta credits only (**USDC payouts not live**) | Mandatory disclosure: pre-beta credits only; no guaranteed yield, cashout, or ROI |
 
 ## Credits, Offline EVM Wallets & Cross-Rail Bridge
 
@@ -56,7 +57,7 @@ Click **Cloud AI → Overview** (or **Credits** in the toolbar) to manage keys, 
 - **Local Prompt Rewriter (`Qwen 3.5 9B`):** On Tor-routed cloud rails (`zkAPI`, `Venice`, `Boundless`, `Surplus`, and Tor-routed Connected Apps), Cloak runs a sandboxed `llama.cpp` GBNF-constrained rewriter that strips stylistic tics, filler, and personal framing while preserving code, filenames, paths, URLs, and numbers verbatim. It **fails closed** on error and automatically unloads from RAM after 15 minutes idle.
 - **Tor vs. Direct HTTPS:** `Anon Inference (zkAPI)` locks Tor **ON** (compulsory). Other providers allow choosing **Tor** (per-session/per-conversation circuits hiding your IP, slower TLS/proof latency) or **Direct HTTPS** (faster, especially for streaming coding agents, while the provider sees your network IP).
 
-> **Windows & Linux Note:** Of the 13 providers in the table, 12 support all three desktop platforms. **Chutes** (`SN64` attested `ML-KEM-768` E2EE) is currently **macOS and Linux only** (`windows: false` in `provider-catalog.v1.json`). Windows and Linux store Cloud API keys and EVM wallet secrets in **DPAPI** and **Freedesktop Secret Service** respectively.
+> **Windows & Linux Note (`0.11.0-beta.1`):** All 14 core providers are wired across desktops with honest platform gating: **Chutes** attested `ML-KEM-768` E2EE is **macOS and Linux only** (while standard HTTPS Chutes stays runnable on Windows with E2EE gated), and direct **Phala** BYO-key gateway verification runs across macOS, Windows, and Linux. Windows and Linux store Cloud API keys and EVM wallet secrets in **DPAPI** and **Freedesktop Secret Service** respectively. **Pearl Inference** and **Malibu** roll out macOS-first on `0.11.0` Beta over shared Rust `cloak-core` / `cloak-door` layers.
 
 ## Use Cases
 
@@ -81,9 +82,9 @@ Bind **OpenRouter** (`allow_fallbacks: false`) or **DeepInfra** as primary in [C
 
 **Written for agents:**
 
-- **Catalog source of truth:** `reference/provider-catalog.v1.json` (`13` cloud providers + `local`; `Orbio` exposes two distinct route profiles `orbio_incognito` + `orbio_gateway`, and `OpenGradient` exposes `opengradient_private` + `opengradient_verified`).
+- **Catalog source of truth:** `reference/provider-catalog.v1.json` (`14` core cloud providers + `local`, plus `pearl` and `malibu` on `0.11.0` Beta; `Orbio` exposes `orbio_incognito` + `orbio_gateway`, and `OpenGradient` exposes `opengradient_private` + `opengradient_verified`).
 - **Privacy Fact Matrix fields per provider:** `executionLocation` (`thisDevice`, `directCloudHost`, `routedGatewayAndHost`), `accountLinkage` (`none`, `accountApiKey`, `singleWallet`, `unlinkableZkTicket`), `retentionPolicy` (`localOnly`, `zeroRetentionContract`, `providerStandard`, `safetyRetentionPossible`, `transientWithErrorLogException`), `plaintextAccess`, `verificationStatus` (`localRuntime`, `hardwareAttestedVerified`, `signatureVerified`, `proofReceivedUnverified`, `none`).
 - **Cross-Rail Bridge pairs:** 12 directed pairs across **Arc Mainnet `USDC`** (`5042`), **Base `USDC`** (`8453`, gasless `EIP-3009`), **Tempo `USDC.e`**, and **Ethereum `ETH`** (`1`) via Relay.link + Circle CCTP V2 (`ArcBridgeJournal` + `CircleGatewayAndTempoPersistence.tla`).
-- **4-state status:** All 13 cloud provider integrations, 6-tag mode-first privacy filters, live API key probes, offline EVM key gen/import, `.cloakvault`, 12-pair Cross-Rail Bridge, and 30-day Spend Analytics are active in `0.10.6` (`chutes` excludes Windows). Wait for live user API keys/balances to unlock provider calls.
+- **4-state status:** All 14 core cloud provider integrations (including Phala), 6-tag mode-first privacy filters, live API key probes, offline EVM key gen/import, `.cloakvault`, 12-pair Cross-Rail Bridge, and 30-day Spend Analytics are active in `0.11.0` (`chutes` E2EE excludes Windows); Pearl Inference and Malibu land on macOS-first `0.11.0` Beta branches.
 
 </details>

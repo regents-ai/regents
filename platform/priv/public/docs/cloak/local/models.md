@@ -33,7 +33,7 @@ Turn on **Strict Offline Session** to block online model lookups, weight downloa
 
 ## Download and check a model in Mac 0.10.10 Stable / 0.11.0 Beta and Desktop 0.11.0-beta.1
 
-Windows and Linux `0.11.0-beta.1` add catalog fallback on failed refresh, grouped publisher change checks, OpenFace signer updates, non-blocking transfer status, confined Linux P2P sharing (Landlock ABI 4+), and advisory CLI checking (`cloak models check <file.gguf>`). If you see **Continue** on Mac or cannot find **Verify**, check your installed version.
+Mac `0.11.0` Beta (`origin/main` + `origin/beta`) hardens local model storage and workflows—fixing Ollama blob imports, Hugging Face symlinks, sibling GGUF pins, unique profile IDs, Codex import, recipe splits, tool-call schema validation, single-owner MLX LoRA training drain, experimental `EXL3` evaluation catalog entries, loopback `mlx-serve` (`:11234`, `v26.11.4+` / `v26.12.4+`) + `Splash` + `TensorFold` + `LM Studio` + `Ollama` + `Darkbloom Local` discovery, **[OpenFace / Model Swarm + Pirate Face](/docs/cloak/local/openface-swarm)** (offline snapshot, Tor `.onion`, selective quant, SHA-256 verification), and **[Cloak Benchmarks](/docs/cloak/local/benchmarks)** (`Local → Models → Benchmarks` + `cloak bench` publishing signed `cloak-bench/1` receipts to `/cloak/benchmarks`). Windows and Linux `0.11.0-beta.1` add catalog fallback on failed refresh, grouped publisher change checks, OpenFace signer updates, non-blocking transfer status, confined Linux P2P sharing (Landlock ABI 4+), and advisory CLI checking (`cloak models check <file.gguf>`). If you see **Continue** on Mac or cannot find **Verify**, check your installed version.
 
 ### Check or repair a built-in model
 
@@ -171,6 +171,8 @@ In **LoRA Train**, select **Stop** in the window that started the run. Wait for 
 
 ## Try combining with…
 
+- [OpenFace & Model Swarm](/docs/cloak/local/openface-swarm) — decentralized HF mirrors, Pirate Face Spotlight, Tor `.onion`, selective quant downloads, and confined P2P sharing.
+- [Cloak Benchmarks](/docs/cloak/local/benchmarks) — run repeatable local speed trials and publish signed `cloak-bench/1` receipts to `/cloak/benchmarks`.
 - [Voice Notes](/docs/cloak/local/voice-notes) — summarize a transcript with a compatible local model.
 - [Connected Apps & Cloak Incognito](/docs/cloak/apps) — choose a local route for a connected app.
 - [Taskmarket](/docs/cloak/work/taskmarket) — check the model and task requirements before starting work.

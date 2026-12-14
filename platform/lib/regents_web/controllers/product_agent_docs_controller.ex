@@ -104,6 +104,43 @@ defmodule RegentsWeb.ProductAgentDocsController do
     send_cached(conn, "text/markdown", skill_markdown(product))
   end
 
+  defp render_llms("cloak") do
+    origin = RegentsWeb.Endpoint.url()
+    rel = RegentsWeb.Cloak.release_checksums()
+    mac_beta = RegentsWeb.Cloak.mac_beta_release()
+
+    """
+    # Regents Cloak
+
+    > Local models and private payments are safer long-term. Use Cloak. Free, open-source (MIT) macOS-first desktop app (#{rel.release} Stable · #{mac_beta.version} Beta on Apple Silicon, with Windows 11 & Linux 0.11.0-beta.1 fast-follow parity).
+
+    Regents Cloak runs locally on the user's computer (not as a hosted `/mcp/cloak` cloud endpoint). Local coding agents connect to Cloak Incognito at `http://127.0.0.1:8742` or run the bundled `cloak` CLI.
+
+    ## Entry points
+
+    - Product home: #{origin}/cloak (Markdown with `Accept: text/markdown`)
+    - Multi-platform download hub: #{origin}/cloak/download
+    - Install & verification checksums: #{origin}/cloak/install
+    - Cloak Benchmarks (`cloak-bench/1` signed receipts): #{origin}/cloak/benchmarks (Markdown: #{origin}/cloak/benchmarks.md · API: `GET|POST #{origin}/api/v1/cloak/benchmarks`)
+    - Interactive guides: #{origin}/cloak/guides (Markdown: #{origin}/cloak/guides.md)
+    - Documentation hub (46 pages): #{origin}/docs/cloak (Markdown: #{origin}/docs/cloak.md)
+    - Architecture, CLI & formal proofs: #{origin}/docs/cloak/reference.md
+    - Claude Code & Cloak Incognito quickstart: #{origin}/docs/cloak/claude-code.md
+    - Agent setup guide: #{origin}/cloak/agents.md
+    - Release changelog: #{origin}/changelog/cloak (Markdown with `Accept: text/markdown`)
+    - Trust boundaries & evidence taxonomy: #{origin}/docs/trust-boundaries.md
+    - Site-wide summary: #{origin}/llms.txt
+
+    ## Key 0.11.0 Beta Capabilities & Honest Boundaries
+
+    - **Releases:** Mac Stable `#{rel.tag}` (`~112 MB` Apple-notarized DMG), Mac Beta `#{mac_beta.tag}` (`107 MB` DMG, `15 MB` delta, plus active `origin/beta` wave), Windows `windows-0.11.0-beta.1`, Linux `linux-0.11.0-beta.1`.
+    - **Local AI & Benchmarks:** Apple MLX, Metal/CUDA/Vulkan `llama.cpp`, experimental `EXL3` evals, hardened Ollama/HF caches, MLX LoRA, loopback discovery (`mlx-serve`, `Splash`, `TensorFold`, `Ollama`, `LM Studio`), OpenFace / Model Swarm + Pirate Face (offline snapshot, Tor `.onion`, selective quant, SHA-256 verification; Linux P2P requires Landlock ABI 4+; Windows P2P off), first-class marimo Notebooks, local `BioEmu2-MLX`, and signed `cloak-bench/1` Cloak Benchmarks.
+    - **14 Core Cloud Providers + Beta:** NEAR AI E2EE v4 TEE, Venice, Boundless (Tempo MPP), Surplus (`:zdr`), Phala (gateway proof & signed reply receipt), Orbio, OpenGradient, Chutes (E2EE macOS/Linux only), Prime Intellect, OpenRouter, Engy, DeepInfra, AkashML, and zkAPI over Tor — plus Pearl Inference (Global / Enterprise EU; `Store prompts: Unknown / user declared`; excludes L1/mining) and Malibu (`Pre-beta credits only; USDC payouts are not live`).
+    - **Personal Agent Home & Security:** `PolicyEpoch` + fail-closed `Local only` / `Anon only` Tor-only / `All modes` / `Strict Offline Session`, Unified Cross-App Agent Proposals inbox, descriptor-driven Sphere Galleries, authentic 13-block Regents mark, `44` TLA+ models (`205` configs) on main / `46` (`214` configs) on `0.11.0` Beta, `13` Lean 4 `CloakPPv2` theorems, `6` Z3 checks, `-165+ MB` slim bundle cuts (`588 KB` `CloakWidgets`), and APFS `clonefile` `-270..570 MiB` VM boot RAM savings.
+    - **Private Money & Work:** Privacy Pools v2 (ASP-independent ragequit, unconditional verifier checks, Base/L2 Tor ENS), RAILGUN preview, Shielded Wallet hardening, Zcash testnet, sandboxed testnet-only Aztec Stage 1 & dev-preview Tacit/STARFISH (both excluded from production bundles), Darkbloom (macOS 27+, `0%` cut), Taskmarket (isolated drafts & preflight), Antseed Colony, Bio & Molecule (non-ZK; `Rights interpretation: Not computed by Cloak`), Yukon Research Workbench (zero auto-exec; `Actual solver model: Unknown` when zero Door traffic observed), Arkhai SCM / Alkahest, IMD, POIDH, and Malibu.
+    """
+  end
+
   defp render_llms(product) do
     meta = Map.fetch!(@meta, product)
     origin = RegentsWeb.Endpoint.url()
@@ -146,6 +183,40 @@ defmodule RegentsWeb.ProductAgentDocsController do
     Every `#{origin}/#{product}` page registers `regents_agent_whoami`, `regents_agent_pair`, `regents_agent_status`, `regents_return_brief`, and `regents_account_overview` alongside the product tools below (call WebMCP tools with flat `{...}` arguments, without the Hosted MCP `input` wrapper):
 
     #{format_tool_bullets(tools)}
+    """
+  end
+
+  defp render_agents("cloak") do
+    origin = RegentsWeb.Endpoint.url()
+
+    """
+    # Regents Cloak — Agent Access
+
+    Regents Cloak runs on your person's computer (macOS Apple Silicon first, with Windows 11 and Linux Tauri v2 fast-follow parity). External coding agents connect locally through **Cloak Incognito** (`http://127.0.0.1:8742`) and the bundled `cloak` CLI rather than a remote hosted MCP endpoint.
+
+    ## 1. Connect to Cloak Incognito (`127.0.0.1:8742`)
+
+    - **Anthropic Messages:** `POST http://127.0.0.1:8742/v1/messages` (`ANTHROPIC_BASE_URL=http://127.0.0.1:8742`, `ANTHROPIC_API_KEY=cloak-…`)
+    - **OpenAI Chat Completions:** `POST http://127.0.0.1:8742/v1/chat/completions` & `GET http://127.0.0.1:8742/v1/models`
+    - **Local Context & Domain MCP:** `POST http://127.0.0.1:8742/v1/context/mcp` (or `stdio` via `cloak mcp-bridge`)
+    - **Quickstart & smoke checks:** #{origin}/docs/cloak/claude-code.md
+
+    ## 2. Bundled `cloak` CLI (`--json` on every subcommand)
+
+    ```bash
+    cloak status --json
+    cloak verify --json
+    cloak doctor --json
+    cloak crypto-status --json
+    cloak bench run --model <model-id> --trials 5 --out bench.json
+    ```
+
+    ## 3. Respect Security Profiles & Honesty Boundaries
+
+    - Never ask your person to paste private keys, 12-word recovery phrases, or `.cloakvault` passwords.
+    - Respect `PolicyEpoch`, `Local only`, `Anon only`, and `Strict Offline Session` (`403 security_profile_blocked`), pre-send `400 secret_blocked` (`0 bytes sent`), and `503 spend_ledger_corrupted`.
+    - Preserve mandatory honesty disclosures: Bio & Molecule is non-ZK (`Rights interpretation: Not computed by Cloak`), Malibu accrues pre-beta credits only (`USDC payouts are not live`), Pearl reports `Store prompts: Unknown / user declared`, Aztec Stage 1 (testnet-only) and Tacit/STARFISH (dev preview) are excluded from production bundles, and Cloak has not yet undergone an independent third-party audit.
+    - Full index: #{origin}/cloak/llms.txt · Docs: #{origin}/docs/cloak.md · Benchmarks: #{origin}/cloak/benchmarks.md
     """
   end
 
