@@ -1313,7 +1313,7 @@ defmodule RegentsWeb.Cloak do
     if is_nil(last_attempt) or now - last_attempt >= @github_stars_throttle_ms do
       cache_put(@github_stars_refresh_key, now)
 
-      Regents.BoundedTask.start(fn ->
+      Regents.BoundedTask.start_child(fn ->
         refresh_github_stars()
       end)
     end
@@ -1398,7 +1398,7 @@ defmodule RegentsWeb.Cloak do
     if is_nil(last_attempt) or now - last_attempt >= @latest_release_throttle_ms do
       cache_put(@latest_release_refresh_key, now)
 
-      Regents.BoundedTask.start(fn ->
+      Regents.BoundedTask.start_child(fn ->
         refresh_latest_release()
       end)
     end

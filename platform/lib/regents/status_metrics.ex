@@ -82,7 +82,7 @@ defmodule Regents.StatusMetrics do
     if is_nil(last) or now - last >= @refresh_throttle_ms do
       :ets.insert(@state_table, {@refresh_key, now})
 
-      BoundedTask.start(fn ->
+      BoundedTask.start_child(fn ->
         payload = compute(Date.utc_today())
         cache_put({:ok, payload, System.monotonic_time(:millisecond)}, @stale_ttl_ms)
       end)

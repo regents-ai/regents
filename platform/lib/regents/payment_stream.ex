@@ -533,7 +533,8 @@ defmodule Regents.PaymentStream do
   end
 
   @doc false
-  def maybe_refresh_async(now_ms, starter \\ &BoundedTask.start/1) when is_integer(now_ms) do
+  def maybe_refresh_async(now_ms, starter \\ &BoundedTask.start_child/1)
+      when is_integer(now_ms) do
     ensure_table()
 
     last =

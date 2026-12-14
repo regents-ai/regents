@@ -30,6 +30,25 @@ defmodule Regents.BoundedTask do
     fun |> start() |> await(timeout)
   end
 
+  @doc """
+  Starts an unlinked fire-and-forget background task under `Regents.TaskSupervisor`
+  (falling back to `Task.start/1` when the supervisor is not running).
+
+  Unlike `start/1`, this does not monitor the task or send `{ref, result}` /
+  `:DOWN` messages back to the caller's mailbox — use it for SWR cache
+  refreshes and other background work triggered from LiveViews or GenServers.
+  """
+  @spec start_child((-> any())) :: {:ok, pid()} | {:error, term()}
+  def start_child(fun) when is_function(fun, 0) do
+    case Regents.Runtime.whereis(@supervisor) do
+      pid when is_pid(pid) ->
+        Task.Supervisor.start_child(@supervisor, fun)
+
+      nil ->
+        Task.start(fun)
+    end
+  end
+
   @doc "Starts `fun` in an unlinked task for concurrent work; finish with `await/2` or `cancel/1`."
   @spec start((-> any())) :: t()
   def start(fun) when is_function(fun, 0) do

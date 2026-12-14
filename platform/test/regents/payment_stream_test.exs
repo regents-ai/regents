@@ -634,5 +634,8 @@ defmodule Regents.PaymentStreamTest do
 
     assert [{:last_refresh_attempt, ^negative_now}] =
              :ets.lookup(:regents_payment_stream, :last_refresh_attempt)
+
+    # Background SWR refresh must not leak {ref, %{events: ...}} or :DOWN into a LiveView mailbox.
+    refute_receive _, 50
   end
 end
