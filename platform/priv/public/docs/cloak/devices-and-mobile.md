@@ -8,9 +8,11 @@ Cloak's **Your Devices** architecture connects Cloak Desktop (macOS, Windows, Li
 - **Scoped Device Grants:** Operational permissions (`approvals:sign`, `control:lockdown`, `work:monitor`, `chat:mesh`, `guardian:backup`) are scoped separately from pairing and revocable individually. Syncing projects or transcripts never silently syncs spending authority, active grants, or desktop security settings.
 - **Monotonic Remote Posture:** Mobile can request **narrowing** desktop connections (`Local only` emergency lock, pause apps, pause Work serving) and can **never** remotely widen `Local only` to `All modes`.
 
-## 2. Exact-Effect Mobile Approvals (`ApprovalBindingV3`) & Minimal-Info Push
+## 2. Exact-Effect Mobile Approvals (`ApprovalBindingV3`) & Minimal-Info Push *(Contract Implemented)*
 
-Every consequential mobile approval signs a canonical RFC 8785 JCS **`ApprovalBindingV3`** payload inside iOS Secure Enclave (Face ID / Touch ID) or Android StrongBox / Keystore (`BiometricPrompt`) binding:
+> **Honesty note:** Check [`/cloak/capabilities.json`](/cloak/capabilities.json) for current rollout tier. `ApprovalBindingV3` RFC 8785 JCS verification (decision-bound `"v3|<decision>|<jcs>"`), direct `GET /v1/approvals/:id` pull, and `409 policy_epoch_drift` checks are implemented across Rust, Go `handoff`, iOS, and Android; existing `0.10.x` mobile clients continue using v1/v2 until the coordinated `0.11.0` desktop + mobile cutover ships.
+
+When signing an **`ApprovalBindingV3`** proposal inside iOS Secure Enclave (Face ID / Touch ID) or Android StrongBox / Keystore (`BiometricPrompt`), the signature binds:
 - Operation kind and explicit stage (`claimOrFund` is strictly separate from `finalPublish`),
 - Exact destination, canonical artifact/arguments SHA-256 digest, maximum micro-USD cost and currency,
 - Expiry timestamp, desktop `policyEpoch`, Rust JCS `postureHash`, challenge nonce, and approving device ID.

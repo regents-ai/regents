@@ -9,10 +9,10 @@
 
 ## Universal Resource Coordination (`MemoryGovernor`)
 
-Malibu serving runs at **Priority Tier 4 (`BackgroundWork`)** under Cloak's unified `MemoryGovernor`:
-- **Conservative Single-Lease Default:** At most **1 active background GPU-serving lease** (`Darkbloom`, `Antseed`, or `Malibu`) runs at once by default.
-- **Checkpoint-Aware Preemption:** Foreground Chat (`ForegroundUser`) and active coding agents (`InteractiveAgent`) can cleanly pause and drain Malibu before loading a local model, while non-preemptible provers and reserved policy/approval headroom remain protected.
-- **Local-Only MCP (`cloak_malibu_describe`, `cloak_malibu_host_status`):** Strictly read-only locally and fail-closed (`-32003`) over Remote MCP Bridge leases.
+Cloak's `MemoryGovernor` enforces budget admission across heavy models and auxiliary runtimes, and implements the 5-tier `LeasePriority` / `WorkLeaseKind` coordination contract (Work-host caller wiring queued in `0.11.0` Beta; see [`/cloak/capabilities.json`](/cloak/capabilities.json)):
+- **Conservative Single-Lease Default:** At most **1 active background GPU-serving lease** (`Darkbloom`, `Antseed`, or `Malibu`) runs at once under the `WorkLeaseKind` policy.
+- **Checkpoint-Aware Preemption:** Foreground Chat (`ForegroundUser`) and active coding agents (`InteractiveAgent`) can preempt only checkpointable lower-priority leases, while non-preemptible provers and reserved policy/approval headroom remain protected.
+- **Local-Only MCP (`cloak_malibu_describe`, `cloak_malibu_host_status`):** Strictly read-only locally and enforced fail-closed (`-32003`) over Remote MCP Bridge leases.
 
 ## Try combining with…
 

@@ -22,11 +22,13 @@ A signed observation receipt proves **who signed the record** and **whether it c
 - **Scrubbing result & limitations:** Detector version, redactions/blocks, and explicit reminder that no detected secret does not establish absence of disclosure.
 - **Recording coverage:** Observed interfaces (e.g. `cloak-door:127.0.0.1:8742`) and whether execution was confined; unconfined processes under the user's OS account remain outside Cloak's observation scope.
 
-## 3. Property-Matched Failover & TUF-Grade Attestation Pin Updates
+## 3. Property-Matched Failover & TUF-Grade Attestation Pin Updates *(Implemented Contracts)*
 
-- **No coarse "Attested" failover:** Cloak filters eligible routes by explicit properties (`plaintextAccess`, `attestationScope`, `retentionBasis`, `accountLinkage`, `torSupport`, `capabilities`, and evidence freshness) before optimizing cost or latency. An E2EE enclave requirement (`NEAR`) never silently downgrades to a gateway-vouched route (`Phala`) or a free plaintext host (`Malibu`), and successful local redaction never widens route eligibility.
+> **Honesty note (`implemented` != `enforced`):** Check [`/cloak/capabilities.json`](/cloak/capabilities.json) for each capability's live `statusTier`. The Rust property-matched failover (`route_eligibility.rs`) and TUF pin metadata validator (`pin_updates.rs`) contracts are implemented and unit-tested in `cloak-core`; live `SmartPrivateRouter` wiring and TUF cryptographic root key provisioning are queued ahead of `0.11.0` GA.
+
+- **No coarse "Attested" failover:** The `route_eligibility.rs` contract filters eligible routes by explicit properties (`plaintextAccess`, `attestationScope`, `retentionBasis`, `accountLinkage`, `torSupport`, `capabilities`, and evidence freshness) before optimizing cost or latency. An E2EE enclave requirement (`NEAR`) never silently downgrades to a gateway-vouched route (`Phala`) or a free plaintext host (`Malibu`), and successful local redaction never widens route eligibility.
 - **Retry safety:** Pre-accept transport errors are separated from post-accept / streamed / tool-effectful requests so paid or side-effectful calls are never blindly replayed.
-- **Pin updates & privacy watcher:** Attestation pin updates enforce monotonic rollback protection, expiry/freshness, trusted-root epoch rotation, minimum verifier version, and an append-only log of newly accepted measurements. Upstream privacy-terms monitoring alerts on changes and never silently strengthens a provider's trust tier on unchanged pages.
+- **Pin updates & privacy watcher:** `pin_updates.rs` validates monotonic rollback protection, expiry/freshness, trusted-root epoch rotation, minimum verifier version, and an append-only log of newly accepted measurements (awaiting TUF root key threshold wiring). `privacy_watcher.rs` alerts on detected upstream terms/config diffs and never silently strengthens a provider's trust tier on unchanged pages.
 
 ## 4. Release-Specific Behavior & 5-Stage External Audit Roadmap
 
