@@ -2,6 +2,7 @@ defmodule Regents.Chain.SignerCdpTest do
   use ExUnit.Case, async: false
 
   alias Ethers.Transaction.Eip1559
+  alias Mix.Tasks.Regents.CdpCutoverCheck
   alias RegentChain.{Transaction, Typed}
   alias Regents.Autolaunch.AuctionFinish.Wallet, as: FinisherWallet
   alias Regents.Chain.Signer
@@ -12,6 +13,8 @@ defmodule Regents.Chain.SignerCdpTest do
   alias Regents.Patchbay.Offers.Publisher
 
   @test_privkey_hex "0x4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318"
+  @other_privkey_hex "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  @secp256k1_n 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
   @escrow_contract "0x1111111111111111111111111111111111111111"
   @staking_contract "0x2222222222222222222222222222222222222222"
   @launchpad_contract "0x3333333333333333333333333333333333333333"
@@ -24,20 +27,28 @@ defmodule Regents.Chain.SignerCdpTest do
   setup do
     original_signer_env = Application.get_env(:regents, Regents.Chain.Signer)
     original_escrow_env = Application.get_env(:regents, :escrow)
+    original_assist_env = Application.get_env(:regents, :assist)
     original_offers_env = Application.get_env(:regents, Regents.Patchbay.Offers)
+    original_finisher_key = Application.get_env(:regents, :auction_finisher_key)
+    original_presence_env = Application.get_env(:regents, Regents.Keyfleet.Keys.PresenceTimer)
 
     on_exit(fn ->
       restore_env(:regents, Regents.Chain.Signer, original_signer_env)
       restore_env(:regents, :escrow, original_escrow_env)
+      restore_env(:regents, :assist, original_assist_env)
       restore_env(:regents, Regents.Patchbay.Offers, original_offers_env)
+      restore_env(:regents, :auction_finisher_key, original_finisher_key)
+      restore_env(:regents, Regents.Keyfleet.Keys.PresenceTimer, original_presence_env)
     end)
 
     {:ok, evm_address} = Local.address(private_key: @test_privkey_hex)
     {:ok, raw_pk} = Local.decode_private_key(@test_privkey_hex)
+    {:ok, other_raw_pk} = Local.decode_private_key(@other_privkey_hex)
 
     %{
       evm_address: evm_address,
       raw_pk: raw_pk,
+      other_raw_pk: other_raw_pk,
       ed25519: generate_ed25519_keypair(),
       ec_api: generate_p256_keypair(),
       ec_wallet: generate_p256_keypair()
@@ -723,6 +734,470 @@ defmodule Regents.Chain.SignerCdpTest do
                  %{wallet | signer_opts: [req_options: [plug: {Req.Test, stub_name}]]},
                  tx
                )
+    end
+  end
+
+  describe "Signer.posture/0 observability and zero-secret guarantees" do
+    test "reports all 5 operational EVM roles with accurate mode/configured?/address and never leaks secrets",
+         %{evm_address: evm_address, ed25519: ed, ec_wallet: wallet_ec} do
+      Application.put_env(:regents, :auction_finisher_key, @test_privkey_hex)
+      Application.delete_env(:regents, Regents.Keyfleet.Keys.PresenceTimer)
+      Application.put_env(:regents, :escrow, operator_private_key: nil)
+
+      Application.put_env(:regents, Regents.Patchbay.Offers,
+        market_address: @market_contract,
+        publisher_private_key: @other_privkey_hex
+      )
+
+      configure_cdp_role(
+        :patchbay_escrow,
+        evm_address,
+        ed.base64_secret,
+        wallet_ec.pkcs8_der_base64
+      )
+
+      {:ok, other_addr} = Local.address(private_key: @other_privkey_hex)
+      posture = Signer.posture()
+
+      assert Map.keys(posture) |> Enum.sort() == [
+               :autolaunch_finisher,
+               :keyfleet_presence_timer,
+               :patchbay_escrow,
+               :patchbay_fee_forward,
+               :patchbay_offers_publisher
+             ]
+
+      assert posture.autolaunch_finisher == %{
+               mode: :local,
+               configured?: true,
+               address: evm_address,
+               policy_enforced?: true
+             }
+
+      assert posture.keyfleet_presence_timer == %{
+               mode: :local,
+               configured?: false,
+               address: nil,
+               policy_enforced?: true
+             }
+
+      assert posture.patchbay_escrow == %{
+               mode: :cdp,
+               configured?: true,
+               address: evm_address,
+               policy_enforced?: true
+             }
+
+      # :patchbay_fee_forward inherits :patchbay_escrow CDP config
+      assert posture.patchbay_fee_forward == %{
+               mode: :cdp,
+               configured?: true,
+               address: evm_address,
+               policy_enforced?: true
+             }
+
+      assert posture.patchbay_offers_publisher == %{
+               mode: :local,
+               configured?: true,
+               address: other_addr,
+               policy_enforced?: true
+             }
+
+      # Ensure zero secrets or private keys appear anywhere in posture
+      inspected = inspect(posture)
+      refute inspected =~ @test_privkey_hex
+      refute inspected =~ @other_privkey_hex
+      refute inspected =~ ed.base64_secret
+      refute inspected =~ wallet_ec.pkcs8_der_base64
+
+      # Missing CDP wallet secret reports configured?: false even if cdp_address is set
+      Application.put_env(:regents, Regents.Chain.Signer,
+        cdp: [api_key_id: "kid", api_key_secret: ed.base64_secret],
+        roles: %{patchbay_escrow: [mode: :cdp, cdp_address: evm_address]}
+      )
+
+      assert %{mode: :cdp, configured?: false, address: ^evm_address, policy_enforced?: true} =
+               Signer.role_posture(:patchbay_escrow)
+    end
+  end
+
+  describe "hardened CDP response verification (signedTransaction, EIP-2 low-s, EthersAdapter)" do
+    test "rejects non-0x02, corrupted RLP, altered tx fields, wrong signer, and high-s signedTransaction",
+         %{
+           evm_address: evm_address,
+           raw_pk: raw_pk,
+           other_raw_pk: other_raw_pk,
+           ed25519: ed,
+           ec_wallet: wallet_ec
+         } do
+      tx = valid_presence_tx()
+      tx_fields = Map.delete(tx, :allowed_targets)
+
+      configure_cdp_role(
+        :keyfleet_presence_timer,
+        evm_address,
+        ed.base64_secret,
+        wallet_ec.pkcs8_der_base64
+      )
+
+      # 1. Non-0x02 legacy prefix
+      Req.Test.stub(:cdp_non_eip1559, fn conn ->
+        Req.Test.json(conn, %{"signedTransaction" => "0xf86c808504a817c80082520894"})
+      end)
+
+      assert {:error, :malformed_cdp_response} =
+               Signer.sign_transaction(:keyfleet_presence_timer, tx,
+                 req_options: [plug: {Req.Test, :cdp_non_eip1559}]
+               )
+
+      # 2. Corrupted 0x02 RLP bytes
+      Req.Test.stub(:cdp_corrupt_rlp, fn conn ->
+        Req.Test.json(conn, %{"signedTransaction" => "0x02deadbeef"})
+      end)
+
+      assert {:error, :malformed_cdp_response} =
+               Signer.sign_transaction(:keyfleet_presence_timer, tx,
+                 req_options: [plug: {Req.Test, :cdp_corrupt_rlp}]
+               )
+
+      # 3. Valid EIP-1559 signed by expected wallet, but CDP altered nonce (transaction mismatch)
+      {:ok, %{raw: altered_tx_raw}} = Transaction.sign(%{tx_fields | nonce: 999}, raw_pk)
+
+      Req.Test.stub(:cdp_altered_tx, fn conn ->
+        Req.Test.json(conn, %{"signedTransaction" => altered_tx_raw})
+      end)
+
+      assert {:error, :cdp_transaction_mismatch} =
+               Signer.sign_transaction(:keyfleet_presence_timer, tx,
+                 req_options: [plug: {Req.Test, :cdp_altered_tx}]
+               )
+
+      # 4. Exact tx fields, but signed by a DIFFERENT wallet (signer mismatch)
+      {:ok, %{raw: wrong_signer_raw}} = Transaction.sign(tx_fields, other_raw_pk)
+
+      Req.Test.stub(:cdp_wrong_signer_tx, fn conn ->
+        Req.Test.json(conn, %{"signedTransaction" => wrong_signer_raw})
+      end)
+
+      assert {:error, :cdp_signer_mismatch} =
+               Signer.sign_transaction(:keyfleet_presence_timer, tx,
+                 req_options: [plug: {Req.Test, :cdp_wrong_signer_tx}]
+               )
+
+      # 5. High-s malleable EIP-1559 signature rejected
+      {:ok, %{raw: valid_raw}} = Transaction.sign(tx_fields, raw_pk)
+      {:ok, signed_struct} = Ethers.Transaction.decode(valid_raw)
+      high_s_int = @secp256k1_n - :binary.decode_unsigned(signed_struct.signature_s)
+
+      malleated_struct = %{
+        signed_struct
+        | signature_s: :binary.encode_unsigned(high_s_int),
+          signature_y_parity_or_v: Bitwise.bxor(signed_struct.signature_y_parity_or_v, 1)
+      }
+
+      malleated_raw =
+        "0x" <> Base.encode16(Ethers.Transaction.encode(malleated_struct), case: :lower)
+
+      Req.Test.stub(:cdp_high_s_tx, fn conn ->
+        Req.Test.json(conn, %{"signedTransaction" => malleated_raw})
+      end)
+
+      assert {:error, :high_s_signature} =
+               Signer.sign_transaction(:keyfleet_presence_timer, tx,
+                 req_options: [plug: {Req.Test, :cdp_high_s_tx}]
+               )
+    end
+
+    test "rejects high-s malleable and wrong-signer EIP-712 typed-data signatures from CDP",
+         %{
+           evm_address: evm_address,
+           raw_pk: raw_pk,
+           other_raw_pk: other_raw_pk,
+           ed25519: ed,
+           ec_wallet: wallet_ec
+         } do
+      typed = sample_eligibility_permit()
+      {:ok, digest} = Typed.digest(typed)
+
+      configure_cdp_role(
+        :patchbay_offers_publisher,
+        evm_address,
+        ed.base64_secret,
+        wallet_ec.pkcs8_der_base64
+      )
+
+      # 1. High-s malleable signature (s' = n - s, flipped v)
+      {:ok, {r, <<s_int::256>>, rec}} = ExSecp256k1.sign(digest, raw_pk)
+      high_s = <<@secp256k1_n - s_int::256>>
+      flipped_v = Bitwise.bxor(rec, 1) + 27
+      high_s_sig = "0x" <> Base.encode16(r <> high_s <> <<flipped_v>>, case: :lower)
+
+      Req.Test.stub(:cdp_typed_high_s, fn conn ->
+        Req.Test.json(conn, %{"signature" => high_s_sig})
+      end)
+
+      assert {:error, :high_s_signature} =
+               Signer.sign_typed_data(:patchbay_offers_publisher, typed,
+                 chain_id: 8453,
+                 verifying_contract: @market_contract,
+                 req_options: [plug: {Req.Test, :cdp_typed_high_s}]
+               )
+
+      # 2. Valid low-s signature from a different key (signer mismatch)
+      {:ok, {r2, s2, rec2}} = ExSecp256k1.sign(digest, other_raw_pk)
+      wrong_signer_sig = "0x" <> Base.encode16(r2 <> s2 <> <<rec2 + 27>>, case: :lower)
+
+      Req.Test.stub(:cdp_typed_wrong_signer, fn conn ->
+        Req.Test.json(conn, %{"signature" => wrong_signer_sig})
+      end)
+
+      assert {:error, :cdp_signer_mismatch} =
+               Signer.sign_typed_data(:patchbay_offers_publisher, typed,
+                 chain_id: 8453,
+                 verifying_contract: @market_contract,
+                 req_options: [plug: {Req.Test, :cdp_typed_wrong_signer}]
+               )
+    end
+
+    test "EthersAdapter.accounts/1 works for :local and :cdp and rejects mismatched :from",
+         %{evm_address: evm_address, ed25519: ed, ec_wallet: wallet_ec} do
+      # Local via Application env (no explicit private_key override needed)
+      Application.delete_env(:regents, Regents.Chain.Signer)
+
+      Application.put_env(:regents, :escrow,
+        contract_address: @escrow_contract,
+        operator_private_key: @test_privkey_hex
+      )
+
+      assert {:ok, [^evm_address]} = EthersAdapter.accounts(role: :patchbay_escrow)
+      assert {:ok, [^evm_address]} = EthersAdapter.accounts(role: :patchbay_fee_forward)
+
+      # Rejects mismatched :from address before signing
+      push_data = Base.decode16!(SignerPolicy.selector("pushRevenue()"), case: :lower)
+
+      ethers_tx = %Eip1559{
+        chain_id: 8453,
+        nonce: 0,
+        max_priority_fee_per_gas: 1_000_000,
+        max_fee_per_gas: 10_000_000,
+        gas: 90_000,
+        to: @escrow_contract,
+        value: 0,
+        input: push_data
+      }
+
+      assert {:error, :wrong_signer_address} =
+               EthersAdapter.sign_transaction(ethers_tx,
+                 role: :patchbay_escrow,
+                 from: @attacker_contract,
+                 policy: %{allowed_targets: [@escrow_contract]}
+               )
+
+      # Works in :cdp mode too
+      configure_cdp_role(
+        :patchbay_escrow,
+        evm_address,
+        ed.base64_secret,
+        wallet_ec.pkcs8_der_base64
+      )
+
+      assert {:ok, [^evm_address]} = EthersAdapter.accounts(role: :patchbay_escrow)
+    end
+  end
+
+  describe "CdpServerWallet.account_status/1 read-only verification" do
+    test "fetches account via GET with API Bearer JWT only (no X-Wallet-Auth) and parses metadata",
+         %{evm_address: evm_address, ed25519: ed} do
+      stub_name = :cdp_account_status_ok
+
+      Req.Test.stub(stub_name, fn conn ->
+        assert conn.method == "GET"
+        assert conn.request_path == "/platform/v2/evm/accounts/#{evm_address}"
+
+        ["Bearer " <> api_jwt] = Plug.Conn.get_req_header(conn, "authorization")
+        assert Plug.Conn.get_req_header(conn, "x-wallet-auth") == []
+
+        {_hdr, claims, input, sig} = decode_jwt!(api_jwt)
+        assert claims["uris"] == ["GET api.cdp.coinbase.com" <> conn.request_path]
+        assert :crypto.verify(:eddsa, :none, input, sig, [ed.public_key, :ed25519])
+
+        Req.Test.json(conn, %{
+          "address" => String.upcase(evm_address) |> String.replace("0X", "0x"),
+          "name" => "regents-patchbay-escrow",
+          "policies" => ["pol-1234"],
+          "createdAt" => "2026-12-01T00:00:00Z",
+          "updatedAt" => "2026-12-10T00:00:00Z"
+        })
+      end)
+
+      # Notice: wallet_secret is intentionally omitted — GET account_status is read-only!
+      assert {:ok, status} =
+               CdpServerWallet.account_status(
+                 cdp_address: evm_address,
+                 api_key_id: "organizations/org-1/apiKeys/key-1",
+                 api_key_secret: ed.base64_secret,
+                 req_options: [plug: {Req.Test, stub_name}]
+               )
+
+      assert status == %{
+               address: evm_address,
+               name: "regents-patchbay-escrow",
+               policies: ["pol-1234"],
+               created_at: "2026-12-01T00:00:00Z",
+               updated_at: "2026-12-10T00:00:00Z"
+             }
+    end
+
+    test "fails closed on 404, address mismatch, and malformed payload",
+         %{evm_address: evm_address, ed25519: ed} do
+      Req.Test.stub(:cdp_account_404, fn conn ->
+        conn |> Plug.Conn.put_status(404) |> Req.Test.json(%{"errorType" => "not_found"})
+      end)
+
+      assert {:error, {:cdp_http_error, 404}} =
+               CdpServerWallet.account_status(
+                 cdp_address: evm_address,
+                 api_key_id: "kid",
+                 api_key_secret: ed.base64_secret,
+                 req_options: [plug: {Req.Test, :cdp_account_404}]
+               )
+
+      Req.Test.stub(:cdp_account_wrong_addr, fn conn ->
+        Req.Test.json(conn, %{"address" => @attacker_contract, "name" => "wrong"})
+      end)
+
+      assert {:error, :cdp_address_mismatch} =
+               CdpServerWallet.account_status(
+                 cdp_address: evm_address,
+                 api_key_id: "kid",
+                 api_key_secret: ed.base64_secret,
+                 req_options: [plug: {Req.Test, :cdp_account_wrong_addr}]
+               )
+    end
+  end
+
+  describe "Mix.Tasks.Regents.CdpCutoverCheck read-only helper verification" do
+    test "parses role filters, checks CDP credentials/JWT self-check, and queries Base ETH balance",
+         %{evm_address: evm_address, ed25519: ed, ec_wallet: wallet_ec} do
+      assert {:ok, roles} = CdpCutoverCheck.parse_role_filter(nil)
+      assert length(roles) == 5
+      assert {:ok, [:patchbay_escrow]} = CdpCutoverCheck.parse_role_filter("patchbay_escrow")
+      assert {:error, msg} = CdpCutoverCheck.parse_role_filter("unknown_role")
+      assert msg =~ "Unknown role"
+
+      assert {:unconfigured, _} = CdpCutoverCheck.check_cdp_credentials([])
+
+      assert {:ok, %{api_alg: "EdDSA", wallet_alg: "ES256", jwt_self_check: :passed}} =
+               CdpCutoverCheck.check_cdp_credentials(
+                 api_key_id: "kid",
+                 api_key_secret: ed.base64_secret,
+                 wallet_secret: wallet_ec.pkcs8_der_base64
+               )
+
+      assert {:error, :invalid_cdp_wallet_secret} =
+               CdpCutoverCheck.check_cdp_credentials(
+                 api_key_id: "kid",
+                 api_key_secret: ed.base64_secret,
+                 wallet_secret: "bad-wallet-secret"
+               )
+
+      # Read-only eth_getBalance via Req.Test
+      Req.Test.stub(:base_rpc_balance, fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        decoded = Jason.decode!(body)
+        assert decoded["method"] == "eth_getBalance"
+        assert decoded["params"] == [evm_address, "latest"]
+        Req.Test.json(conn, %{"jsonrpc" => "2.0", "id" => 1, "result" => "0x2386f26fc10000"})
+      end)
+
+      assert {:ok, 10_000_000_000_000_000} =
+               CdpCutoverCheck.fetch_eth_balance_wei(
+                 evm_address,
+                 "https://base-rpc.example",
+                 plug: {Req.Test, :base_rpc_balance}
+               )
+    end
+
+    test "build_report/1 runs read-only --live checks across roles, flags low gas and CDP 404 failures",
+         %{evm_address: evm_address, ed25519: ed, ec_wallet: wallet_ec} do
+      {:ok, other_addr} = Local.address(private_key: @other_privkey_hex)
+
+      Application.put_env(:regents, :escrow, contract_address: @escrow_contract)
+      Application.put_env(:regents, Regents.Patchbay.Offers, market_address: @market_contract)
+
+      Application.put_env(:regents, Regents.Chain.Signer,
+        cdp: [
+          api_key_id: "kid",
+          api_key_secret: ed.base64_secret,
+          wallet_secret: wallet_ec.pkcs8_der_base64
+        ],
+        roles: %{
+          patchbay_escrow: [mode: :cdp, cdp_address: evm_address],
+          patchbay_offers_publisher: [mode: :cdp, cdp_address: evm_address],
+          autolaunch_finisher: [mode: :cdp, cdp_address: other_addr]
+        }
+      )
+
+      Req.Test.stub(:cutover_cdp_live, fn conn ->
+        assert conn.method == "GET"
+
+        cond do
+          conn.request_path == "/platform/v2/evm/accounts/#{evm_address}" ->
+            Req.Test.json(conn, %{
+              "address" => evm_address,
+              "name" => "patchbay-operator",
+              "policies" => ["pol-1"]
+            })
+
+          conn.request_path == "/platform/v2/evm/accounts/#{other_addr}" ->
+            conn |> Plug.Conn.put_status(404) |> Req.Test.json(%{"errorType" => "not_found"})
+        end
+      end)
+
+      # Return 0.0001 ETH (below 0.001 ETH recommended gas threshold)
+      Req.Test.stub(:cutover_rpc_live, fn conn ->
+        Req.Test.json(conn, %{"jsonrpc" => "2.0", "id" => 1, "result" => "0x5af3107a4000"})
+      end)
+
+      report =
+        CdpCutoverCheck.build_report(
+          roles: [:patchbay_escrow, :patchbay_offers_publisher, :autolaunch_finisher],
+          live?: true,
+          rpc_url: "https://base-rpc.example",
+          cdp_req_options: [plug: {Req.Test, :cutover_cdp_live}],
+          rpc_req_options: [plug: {Req.Test, :cutover_rpc_live}]
+        )
+
+      assert {:ok, %{api_alg: "EdDSA", wallet_alg: "ES256", jwt_self_check: :passed}} =
+               report.credentials
+
+      by_role = Map.new(report.roles, &{&1.role, &1})
+
+      assert {:ok,
+              %{
+                cdp_account: %{name: "patchbay-operator"},
+                eth_balance: {:ok, 100_000_000_000_000},
+                gas_warning?: true
+              }} =
+               by_role.patchbay_escrow.live_check
+
+      assert by_role.patchbay_escrow.target_contract == @escrow_contract
+
+      assert {:ok,
+              %{
+                cdp_account: %{name: "patchbay-operator"},
+                eth_balance: :not_required,
+                gas_warning?: false
+              }} =
+               by_role.patchbay_offers_publisher.live_check
+
+      assert {:error, {:cdp_http_error, 404}} = by_role.autolaunch_finisher.live_check
+      assert report.live_failures == [{:autolaunch_finisher, {:cdp_http_error, 404}}]
+
+      # Ensure zero secrets in report
+      inspected = inspect(report)
+      refute inspected =~ ed.base64_secret
+      refute inspected =~ wallet_ec.pkcs8_der_base64
     end
   end
 

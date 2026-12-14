@@ -15,8 +15,23 @@ defmodule Regents.Chain.Signer do
   alias Regents.Chain.Signer.{CdpServerWallet, Local}
   alias Regents.Chain.SignerPolicy
 
+  @operational_evm_roles [
+    :autolaunch_finisher,
+    :keyfleet_presence_timer,
+    :patchbay_escrow,
+    :patchbay_fee_forward,
+    :patchbay_offers_publisher
+  ]
+
   @type mode :: :local | :cdp
   @type config :: keyword() | map()
+
+  @type role_posture :: %{
+          mode: mode(),
+          configured?: boolean(),
+          address: String.t() | nil,
+          policy_enforced?: true
+        }
 
   @type tx_request :: %{
           required(:chain_id) => pos_integer(),
@@ -91,13 +106,75 @@ defmodule Regents.Chain.Signer do
       if effective_mode == :cdp do
         global_cdp_config()
       else
-        []
+        local_default_config(role)
       end
 
     base
     |> Keyword.merge(role_kw)
     |> Keyword.merge(overrides_kw)
     |> Keyword.put(:mode, effective_mode)
+  end
+
+  @doc """
+  Returns the ordered list of all operational EVM signer roles managed by
+  `Regents.Chain.Signer`.
+  """
+  @spec operational_roles() :: [SignerPolicy.role()]
+  def operational_roles, do: @operational_evm_roles
+
+  @doc """
+  Returns a strictly public, zero-secret security posture map across all
+  operational EVM signer roles.
+
+  Each role entry contains only:
+    * `:mode` — `:local` or `:cdp`
+    * `:configured?` — whether valid credentials/keys and a valid address are present
+    * `:address` — public lowercase `0x` EVM address or `nil`
+    * `:policy_enforced?` — always `true`
+
+  Never returns private keys, API secrets, wallet secrets, or tokens.
+  """
+  @spec posture() :: %{SignerPolicy.role() => role_posture()}
+  def posture do
+    Map.new(@operational_evm_roles, fn role ->
+      {role, role_posture(role)}
+    end)
+  end
+
+  @doc """
+  Returns the public, zero-secret posture map for a single operational EVM role.
+  """
+  @spec role_posture(SignerPolicy.role()) :: role_posture()
+  def role_posture(role) when role in @operational_evm_roles do
+    config = role_config(role)
+    role_mode = Keyword.fetch!(config, :mode)
+
+    case role_mode do
+      :cdp ->
+        {address, addr_ok?} =
+          case CdpServerWallet.address(config) do
+            {:ok, addr} -> {addr, true}
+            {:error, _reason} -> {nil, false}
+          end
+
+        creds_ok? = match?({:ok, _creds}, CdpServerWallet.validate_credentials(config))
+
+        %{
+          mode: :cdp,
+          configured?: addr_ok? and creds_ok?,
+          address: address,
+          policy_enforced?: true
+        }
+
+      :local ->
+        case Local.address(config) do
+          {:ok, addr} ->
+            %{mode: :local, configured?: true, address: addr, policy_enforced?: true}
+
+          {:error, _reason} ->
+            %{mode: :local, configured?: false, address: nil, policy_enforced?: true}
+        end
+    end
   end
 
   @doc """
@@ -154,6 +231,42 @@ defmodule Regents.Chain.Signer do
     |> Keyword.get(:cdp, [])
     |> to_keyword()
   end
+
+  defp local_default_config(:autolaunch_finisher) do
+    maybe_private_key_opt(Application.get_env(:regents, :auction_finisher_key))
+  end
+
+  defp local_default_config(:keyfleet_presence_timer) do
+    key =
+      :regents
+      |> Application.get_env(:"Elixir.Regents.Keyfleet.Keys.PresenceTimer", [])
+      |> get_opt(:key)
+
+    maybe_private_key_opt(key)
+  end
+
+  defp local_default_config(role) when role in [:patchbay_escrow, :patchbay_fee_forward] do
+    key =
+      :regents
+      |> Application.get_env(:escrow, [])
+      |> get_opt(:operator_private_key)
+
+    maybe_private_key_opt(key)
+  end
+
+  defp local_default_config(:patchbay_offers_publisher) do
+    key =
+      :regents
+      |> Application.get_env(:"Elixir.Regents.Patchbay.Offers", [])
+      |> get_opt(:publisher_private_key)
+
+    maybe_private_key_opt(key)
+  end
+
+  defp local_default_config(_role), do: []
+
+  defp maybe_private_key_opt(key) when is_binary(key) and key != "", do: [private_key: key]
+  defp maybe_private_key_opt(_unset), do: []
 
   defp raw_role_config(role) do
     roles =

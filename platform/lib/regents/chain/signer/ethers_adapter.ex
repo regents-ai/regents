@@ -18,7 +18,7 @@ defmodule Regents.Chain.Signer.EthersAdapter do
   @behaviour Ethers.Signer
 
   alias Ethers.Transaction.Eip1559
-  alias Regents.Chain.Signer
+  alias Regents.Chain.{Address, Signer}
 
   @impl Ethers.Signer
   def accounts(opts) do
@@ -31,6 +31,8 @@ defmodule Regents.Chain.Signer.EthersAdapter do
   @impl Ethers.Signer
   def sign_transaction(%Eip1559{} = tx, opts) do
     with {:ok, role} <- fetch_role(opts),
+         overrides = signer_overrides(opts),
+         :ok <- verify_from_address(role, Keyword.get(opts, :from), overrides),
          tx_map = %{
            chain_id: tx.chain_id,
            nonce: tx.nonce,
@@ -41,12 +43,20 @@ defmodule Regents.Chain.Signer.EthersAdapter do
            value: tx.value || 0,
            data: tx.input || <<>>
          },
-         {:ok, %{raw: raw}} <- Signer.sign_transaction(role, tx_map, signer_overrides(opts)) do
+         {:ok, %{raw: raw}} <- Signer.sign_transaction(role, tx_map, overrides) do
       {:ok, raw}
     end
   end
 
   def sign_transaction(_unsupported_tx, _opts), do: {:error, :unsupported_transaction_type}
+
+  defp verify_from_address(_role, nil, _overrides), do: :ok
+
+  defp verify_from_address(role, from, overrides) do
+    with {:ok, signer_addr} <- Signer.address(role, overrides) do
+      if Address.equal?(signer_addr, from), do: :ok, else: {:error, :wrong_signer_address}
+    end
+  end
 
   defp fetch_role(opts) when is_list(opts) do
     case Keyword.get(opts, :role) do

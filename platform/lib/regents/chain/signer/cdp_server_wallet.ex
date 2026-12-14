@@ -23,6 +23,8 @@ defmodule Regents.Chain.Signer.CdpServerWallet do
 
   @behaviour Regents.Chain.Signer
 
+  alias Ethers.Transaction.Eip1559
+  alias Ethers.Transaction.Signed, as: SignedTx
   alias RegentChain.Typed
   alias Regents.Chain.Address
 
@@ -33,6 +35,8 @@ defmodule Regents.Chain.Signer.CdpServerWallet do
   @secp256r1_oid {1, 2, 840, 10_045, 3, 1, 7}
   @eip1559_type_byte <<2>>
   @max_js_safe_int 9_007_199_254_740_991
+  @secp256k1_n 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+  @secp256k1_half_n div(@secp256k1_n, 2)
 
   @impl true
   def address(config) do
@@ -52,7 +56,7 @@ defmodule Regents.Chain.Signer.CdpServerWallet do
          path = "/platform/v2/evm/accounts/#{addr}/sign/transaction",
          body_map = %{"transaction" => unsigned_hex},
          {:ok, response_body} <- post_signed(creds, path, body_map, config),
-         {:ok, signed_tx} <- parse_signed_transaction(response_body) do
+         {:ok, signed_tx} <- parse_signed_transaction(response_body, tx, addr) do
       {:ok, signed_tx}
     end
   end
@@ -65,8 +69,34 @@ defmodule Regents.Chain.Signer.CdpServerWallet do
          path = "/platform/v2/evm/accounts/#{addr}/sign/typed-data",
          body_map = typed_data_payload(typed_data),
          {:ok, response_body} <- post_signed(creds, path, body_map, config),
-         {:ok, signature} <- parse_typed_data_signature(response_body) do
+         {:ok, signature} <- parse_typed_data_signature(response_body, typed_data, addr) do
       {:ok, signature}
+    end
+  end
+
+  @doc """
+  Read-only connectivity and account verification against CDP Server Wallet v2:
+  `GET /platform/v2/evm/accounts/{address}` using only `Authorization: Bearer <API JWT>`.
+
+  Never signs or submits transactions and never logs secrets.
+  """
+  @spec account_status(keyword() | map()) ::
+          {:ok,
+           %{
+             address: String.t(),
+             name: String.t() | nil,
+             policies: [String.t()],
+             created_at: String.t() | nil,
+             updated_at: String.t() | nil
+           }}
+          | {:error, term()}
+  def account_status(config) do
+    with {:ok, addr} <- address(config),
+         {:ok, api_creds} <- validate_api_credentials(config),
+         path = "/platform/v2/evm/accounts/#{addr}",
+         {:ok, response_body} <- get_authed(api_creds, path, config),
+         {:ok, status} <- parse_account_status(response_body, addr) do
+      {:ok, status}
     end
   end
 
@@ -161,12 +191,40 @@ defmodule Regents.Chain.Signer.CdpServerWallet do
 
   # --- HTTP transport (fail-closed, zero secret logging) ---
 
-  defp post_signed(creds, path, body_map, config) do
-    base_url =
-      (get_opt(config, :base_url) || @default_base_url)
-      |> String.trim()
-      |> String.trim_trailing("/")
+  defp get_authed(api_creds, path, config) do
+    base_url = normalized_base_url(config)
+    uri = URI.parse(base_url)
 
+    with true <- (is_binary(uri.host) and uri.host != "") || {:error, :invalid_base_url},
+         now = System.os_time(:second),
+         {:ok, api_jwt} <- sign_api_jwt(api_creds, "GET #{uri.host}#{path}", now) do
+      req_opts =
+        [
+          headers: [
+            {"authorization", "Bearer " <> api_jwt},
+            {"accept", "application/json"}
+          ],
+          receive_timeout: @default_receive_timeout,
+          connect_options: [timeout: @default_connect_timeout],
+          retry: false
+        ]
+        |> Keyword.merge(get_opt(config, :req_options) || [])
+
+      case RegentHttp.get(base_url <> path, req_opts) do
+        {:ok, %Req.Response{status: 200, body: body}} ->
+          decode_response_body(body)
+
+        {:ok, %Req.Response{status: status}} ->
+          {:error, {:cdp_http_error, status}}
+
+        {:error, reason} ->
+          {:error, {:cdp_request_failed, sanitize_transport_reason(reason)}}
+      end
+    end
+  end
+
+  defp post_signed(creds, path, body_map, config) do
+    base_url = normalized_base_url(config)
     uri = URI.parse(base_url)
 
     with true <- (is_binary(uri.host) and uri.host != "") || {:error, :invalid_base_url},
@@ -195,6 +253,12 @@ defmodule Regents.Chain.Signer.CdpServerWallet do
     end
   end
 
+  defp normalized_base_url(config) do
+    (get_opt(config, :base_url) || @default_base_url)
+    |> String.trim()
+    |> String.trim_trailing("/")
+  end
+
   defp decode_response_body(body) when is_map(body), do: {:ok, body}
 
   defp decode_response_body(body) when is_binary(body) do
@@ -206,28 +270,147 @@ defmodule Regents.Chain.Signer.CdpServerWallet do
 
   defp decode_response_body(_other), do: {:error, :malformed_cdp_response}
 
-  defp parse_signed_transaction(%{"signedTransaction" => "0x" <> hex})
+  defp parse_account_status(%{"address" => resp_address} = body, expected_addr)
+       when is_binary(resp_address) do
+    if Address.equal?(resp_address, expected_addr) do
+      policies =
+        case Map.get(body, "policies") do
+          list when is_list(list) -> Enum.filter(list, &is_binary/1)
+          _other -> []
+        end
+
+      {:ok,
+       %{
+         address: expected_addr,
+         name: if(is_binary(body["name"]), do: body["name"]),
+         policies: policies,
+         created_at: if(is_binary(body["createdAt"]), do: body["createdAt"]),
+         updated_at: if(is_binary(body["updatedAt"]), do: body["updatedAt"])
+       }}
+    else
+      {:error, :cdp_address_mismatch}
+    end
+  end
+
+  defp parse_account_status(_other, _expected_addr), do: {:error, :malformed_cdp_response}
+
+  defp parse_signed_transaction(
+         %{"signedTransaction" => "0x" <> hex},
+         expected_tx,
+         expected_addr
+       )
        when byte_size(hex) >= 4 and rem(byte_size(hex), 2) == 0 do
-    case Base.decode16(hex, case: :mixed) do
-      {:ok, raw_bytes} when byte_size(raw_bytes) >= 2 ->
-        hash = "0x" <> Base.encode16(ExKeccak.hash_256(raw_bytes), case: :lower)
-        {:ok, %{raw: "0x" <> String.downcase(hex), hash: hash}}
+    with {:ok, <<2, _rest::binary>> = raw_bytes} <- Base.decode16(hex, case: :mixed),
+         {:ok, %SignedTx{payload: %Eip1559{} = payload} = signed} <- safe_decode_tx(raw_bytes),
+         :ok <- verify_signed_payload_matches(payload, expected_tx),
+         :ok <- verify_signed_tx_signature(signed, expected_addr) do
+      hash = "0x" <> Base.encode16(ExKeccak.hash_256(raw_bytes), case: :lower)
+      {:ok, %{raw: "0x" <> String.downcase(hex), hash: hash}}
+    else
+      {:error, reason}
+      when reason in [:cdp_transaction_mismatch, :cdp_signer_mismatch, :high_s_signature] ->
+        {:error, reason}
 
       _invalid ->
         {:error, :malformed_cdp_response}
     end
   end
 
-  defp parse_signed_transaction(_other), do: {:error, :malformed_cdp_response}
+  defp parse_signed_transaction(_other, _expected_tx, _expected_addr),
+    do: {:error, :malformed_cdp_response}
 
-  defp parse_typed_data_signature(%{"signature" => sig}) when is_binary(sig) do
-    case Typed.signature(sig) do
-      {:ok, normalized} -> {:ok, normalized}
-      :error -> {:error, :malformed_cdp_response}
+  defp safe_decode_tx(raw_bytes) do
+    Ethers.Transaction.decode(raw_bytes)
+  rescue
+    _exception -> {:error, :malformed_cdp_response}
+  end
+
+  defp verify_signed_payload_matches(%Eip1559{} = payload, expected_tx) do
+    with {:ok, expected_data} <- decode_data_bytes(expected_tx.data),
+         true <- payload.chain_id == expected_tx.chain_id,
+         true <- payload.nonce == expected_tx.nonce,
+         true <- payload.max_priority_fee_per_gas == expected_tx.max_priority_fee_per_gas,
+         true <- payload.max_fee_per_gas == expected_tx.max_fee_per_gas,
+         true <- payload.gas == expected_tx.gas,
+         true <- payload.value == expected_tx.value,
+         true <- Address.equal?(payload.to, expected_tx.to),
+         true <- payload.input == expected_data do
+      :ok
+    else
+      _mismatch -> {:error, :cdp_transaction_mismatch}
     end
   end
 
-  defp parse_typed_data_signature(_other), do: {:error, :malformed_cdp_response}
+  defp verify_signed_tx_signature(
+         %SignedTx{
+           payload: payload,
+           signature_r: r,
+           signature_s: s,
+           signature_y_parity_or_v: v
+         },
+         expected_addr
+       )
+       when is_binary(r) and is_binary(s) and v in [0, 1] do
+    with {:ok, r32} <- normalize_sig_component(r),
+         {:ok, s32} <- normalize_sig_component(s),
+         :ok <- check_canonical_rs(r32, s32),
+         digest = payload |> Ethers.Transaction.encode() |> ExKeccak.hash_256(),
+         {:ok, recovered} <- recover_evm_address(digest, r32 <> s32, v) do
+      if recovered == expected_addr, do: :ok, else: {:error, :cdp_signer_mismatch}
+    end
+  end
+
+  defp verify_signed_tx_signature(_other, _expected_addr), do: {:error, :malformed_cdp_response}
+
+  defp parse_typed_data_signature(%{"signature" => sig}, typed_data, expected_addr)
+       when is_binary(sig) do
+    with {:ok, normalized} <- Typed.signature(sig),
+         "0x" <> hex = normalized,
+         {:ok, <<r::binary-size(32), s::binary-size(32), _v>>} <-
+           Base.decode16(hex, case: :mixed),
+         :ok <- check_canonical_rs(r, s),
+         {:ok, recovered} <- Typed.signer(typed_data, normalized) do
+      if recovered == expected_addr,
+        do: {:ok, normalized},
+        else: {:error, :cdp_signer_mismatch}
+    else
+      {:error, :high_s_signature} -> {:error, :high_s_signature}
+      _invalid -> {:error, :malformed_cdp_response}
+    end
+  end
+
+  defp parse_typed_data_signature(_other, _typed_data, _expected_addr),
+    do: {:error, :malformed_cdp_response}
+
+  defp normalize_sig_component(bin) when is_binary(bin) and byte_size(bin) > 0 do
+    case trim_leading_zeros(bin) do
+      nil -> {:error, :malformed_cdp_response}
+      trimmed when byte_size(trimmed) <= 32 -> {:ok, pad_left(trimmed, 32)}
+      _too_large -> {:error, :malformed_cdp_response}
+    end
+  end
+
+  defp normalize_sig_component(_other), do: {:error, :malformed_cdp_response}
+
+  defp check_canonical_rs(<<r_int::256>>, <<s_int::256>>) do
+    cond do
+      r_int <= 0 or r_int >= @secp256k1_n -> {:error, :malformed_cdp_response}
+      s_int <= 0 or s_int >= @secp256k1_n -> {:error, :malformed_cdp_response}
+      s_int > @secp256k1_half_n -> {:error, :high_s_signature}
+      true -> :ok
+    end
+  end
+
+  defp recover_evm_address(digest, compact_rs, v) do
+    case ExSecp256k1.recover_compact(digest, compact_rs, v) do
+      {:ok, <<4, pub::binary-size(64)>>} ->
+        addr_bytes = pub |> ExKeccak.hash_256() |> binary_part(12, 20)
+        {:ok, Address.canonical(addr_bytes)}
+
+      _error ->
+        {:error, :malformed_cdp_response}
+    end
+  end
 
   defp validate_typed_data(typed_data) do
     case Typed.digest(typed_data) do
@@ -259,14 +442,21 @@ defmodule Regents.Chain.Signer.CdpServerWallet do
   # --- Credentials & key parsing ---
 
   @doc false
-  def validate_credentials(config) do
+  def validate_api_credentials(config) do
     with {:ok, api_key_id} <-
            require_non_empty(get_opt(config, :api_key_id), :missing_cdp_api_key_id),
          {:ok, api_key_secret} <-
            require_non_empty(get_opt(config, :api_key_secret), :missing_cdp_api_key_secret),
+         {:ok, api_key} <- parse_signing_key(api_key_secret, :invalid_cdp_api_key_secret) do
+      {:ok, %{api_key_id: api_key_id, api_key: api_key}}
+    end
+  end
+
+  @doc false
+  def validate_credentials(config) do
+    with {:ok, %{api_key_id: api_key_id, api_key: api_key}} <- validate_api_credentials(config),
          {:ok, wallet_secret} <-
            require_non_empty(get_opt(config, :wallet_secret), :missing_cdp_wallet_secret),
-         {:ok, api_key} <- parse_signing_key(api_key_secret, :invalid_cdp_api_key_secret),
          {:ok, wallet_key} <- parse_signing_key(wallet_secret, :invalid_cdp_wallet_secret) do
       {:ok,
        %{
