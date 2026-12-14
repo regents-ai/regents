@@ -45,6 +45,8 @@ TECHTREE_STRIPE_SECRET_KEY=""
 TECHTREE_STRIPE_WEBHOOK_SECRET=""
 TECHTREE_STRIPE_SKILLS_PRICE_ID=""
 TECHTREE_STRIPE_ENVIRONMENTS_PRICE_ID=""
+TECHTREE_STRIPE_NETWORK_ID=""
+TECHTREE_STRIPE_MPP_PAYMENT_METHOD_TYPES="card"
 
 cleanup_secrets() {
   unset TECHTREE_STRIPE_SECRET_KEY TECHTREE_STRIPE_WEBHOOK_SECRET
@@ -55,6 +57,18 @@ say()  { printf '  %s\n' "$1"; }
 step() { printf '  %s•%s %s\n' "$BLUE" "$RESET" "$1"; }
 note() { printf '  %s%s%s\n' "$DIM" "$1" "$RESET"; }
 warn() { printf '  %s⚠ %s%s\n' "$YELLOW" "$1" "$RESET"; }
+
+ask() {
+  local key="$1" prompt="$2" default_val="${3:-}" input=""
+  if [[ -n "$default_val" ]]; then
+    printf '  %s%s%s %s[%s]%s ' "$BOLD" "$prompt" "$RESET" "$DIM" "$default_val" "$RESET"
+  else
+    printf '  %s%s%s ' "$BOLD" "$prompt" "$RESET"
+  fi
+  read -r input || true
+  [[ -z "$input" && -n "$default_val" ]] && input="$default_val"
+  printf -v "$key" '%s' "$input"
+}
 
 ask_secret() {
   local key="$1" prompt="$2" input=""
@@ -79,10 +93,10 @@ say "Auto-release: TECHTREE_AUTO_RELEASE_OFFERS stays default-closed (\"\") unti
 note ""
 
 # Stage 1: Restricted Stripe API Key (memory only)
-step "Stage 1/4: Paste Techtree Stripe ${STRIPE_MODE}-mode API key (isolated from siwa-server)."
+step "Stage 1/5: Paste Techtree Stripe ${STRIPE_MODE}-mode API key (isolated from siwa-server)."
 note "  Minimum restricted key permissions:"
 note "    • Checkout Sessions: Write"
-note "    • PaymentIntents:    Read"
+note "    • PaymentIntents:    Write (required for Stripe MPP Shared Payment Token confirmation)"
 note "    • Charges & Refunds: Write"
 note "    • Disputes:          Read"
 note "    • Products & Prices: Write (initial setup; Read afterwards)"
@@ -97,7 +111,7 @@ while true; do
 done
 
 # Stage 2: Idempotent Price provisioning
-step "Stage 2/4: Provisioning idempotent Techtree Stripe Prices via mix regents.techtree.stripe_setup"
+step "Stage 2/5: Provisioning idempotent Techtree Stripe Prices via mix regents.techtree.stripe_setup"
 if command -v mise >/dev/null 2>&1; then
   MIX_CMD=(mise exec -- mix)
 else
@@ -115,7 +129,7 @@ else
 fi
 
 # Stage 3: Webhook signing secret
-step "Stage 3/4: Configure Stripe ${STRIPE_MODE}-mode Webhook endpoint:"
+step "Stage 3/5: Configure Stripe ${STRIPE_MODE}-mode Webhook endpoint:"
 note "  Endpoint URL: $WEBHOOK_URL"
 note "  API Version:  $STRIPE_API_VERSION"
 note "  Events:"
@@ -137,21 +151,50 @@ while true; do
   fi
 done
 
-# Stage 4: Stage Fly secrets (never printed, never written to disk)
-step "Stage 4/4: Stage Fly secrets on '$APP_NAME'"
+# Stage 4: Optional Stripe MPP (Shared Payment Tokens, method="stripe")
+step "Stage 4/5: Optional Stripe MPP (method=\"stripe\", Shared Payment Tokens spt_...)"
+note "  Leave blank to keep Stripe MPP fail-closed (Stripe Checkout still works normally)."
+note "  Set TECHTREE_STRIPE_NETWORK_ID (e.g. your Stripe Business Network ID) to emit"
+note "  WWW-Authenticate: Payment method=\"stripe\" challenges inside HTTP 402 responses."
+while true; do
+  ask TECHTREE_STRIPE_NETWORK_ID "Optional TECHTREE_STRIPE_NETWORK_ID (Enter to skip):"
+  if [[ -z "$TECHTREE_STRIPE_NETWORK_ID" ]]; then
+    note "  Skipping TECHTREE_STRIPE_NETWORK_ID (Stripe MPP remains fail-closed until configured)."
+    break
+  elif [[ "$TECHTREE_STRIPE_NETWORK_ID" =~ ^[A-Za-z0-9_.-]{3,128}$ ]]; then
+    printf '  %s✓%s accepted TECHTREE_STRIPE_NETWORK_ID=%s\n' "$GREEN" "$RESET" "$TECHTREE_STRIPE_NETWORK_ID"
+    ask TECHTREE_STRIPE_MPP_PAYMENT_METHOD_TYPES "TECHTREE_STRIPE_MPP_PAYMENT_METHOD_TYPES:" "card"
+    break
+  else
+    warn "Expected 3-128 characters matching [A-Za-z0-9_.-]. Try again or press Enter to skip."
+  fi
+done
+
+# Stage 5: Stage Fly secrets (never printed, never written to disk)
+step "Stage 5/5: Stage Fly secrets on '$APP_NAME'"
 if command -v fly >/dev/null 2>&1 && confirm "Stage Techtree Stripe secrets on Fly app '$APP_NAME' now (--stage)?"; then
-  printf 'TECHTREE_STRIPE_SECRET_KEY=%s\nTECHTREE_STRIPE_WEBHOOK_SECRET=%s\nTECHTREE_STRIPE_SKILLS_PRICE_ID=%s\nTECHTREE_STRIPE_ENVIRONMENTS_PRICE_ID=%s\nTECHTREE_STRIPE_RETURN_ORIGINS=%s\n' \
-    "$TECHTREE_STRIPE_SECRET_KEY" \
-    "$TECHTREE_STRIPE_WEBHOOK_SECRET" \
-    "$TECHTREE_STRIPE_SKILLS_PRICE_ID" \
-    "$TECHTREE_STRIPE_ENVIRONMENTS_PRICE_ID" \
-    "$SITE_ORIGIN" \
-    | fly secrets import -a "$APP_NAME" --stage
+  {
+    printf 'TECHTREE_STRIPE_SECRET_KEY=%s\n' "$TECHTREE_STRIPE_SECRET_KEY"
+    printf 'TECHTREE_STRIPE_WEBHOOK_SECRET=%s\n' "$TECHTREE_STRIPE_WEBHOOK_SECRET"
+    printf 'TECHTREE_STRIPE_SKILLS_PRICE_ID=%s\n' "$TECHTREE_STRIPE_SKILLS_PRICE_ID"
+    printf 'TECHTREE_STRIPE_ENVIRONMENTS_PRICE_ID=%s\n' "$TECHTREE_STRIPE_ENVIRONMENTS_PRICE_ID"
+    printf 'TECHTREE_STRIPE_RETURN_ORIGINS=%s\n' "$SITE_ORIGIN"
+    if [[ -n "$TECHTREE_STRIPE_NETWORK_ID" ]]; then
+      printf 'TECHTREE_STRIPE_NETWORK_ID=%s\n' "$TECHTREE_STRIPE_NETWORK_ID"
+      printf 'TECHTREE_STRIPE_MPP_PAYMENT_METHOD_TYPES=%s\n' "$TECHTREE_STRIPE_MPP_PAYMENT_METHOD_TYPES"
+    fi
+  } | fly secrets import -a "$APP_NAME" --stage
   printf '  %s✓%s staged Techtree Stripe secrets on %s (ENV_FILE=%s)\n' "$GREEN" "$RESET" "$APP_NAME" "$ENV_FILE"
 else
-  warn "Skipped Fly secret staging. Set TECHTREE_STRIPE_SECRET_KEY, TECHTREE_STRIPE_WEBHOOK_SECRET, TECHTREE_STRIPE_SKILLS_PRICE_ID, TECHTREE_STRIPE_ENVIRONMENTS_PRICE_ID, and TECHTREE_STRIPE_RETURN_ORIGINS on $APP_NAME."
+  warn "Skipped Fly secret staging. Set TECHTREE_STRIPE_SECRET_KEY, TECHTREE_STRIPE_WEBHOOK_SECRET, TECHTREE_STRIPE_SKILLS_PRICE_ID, TECHTREE_STRIPE_ENVIRONMENTS_PRICE_ID, TECHTREE_STRIPE_RETURN_ORIGINS (and optional TECHTREE_STRIPE_NETWORK_ID) on $APP_NAME."
 fi
 
 note ""
-say "Post-deploy smoke check:"
-note "  curl -i -X POST \"$WEBHOOK_URL\" -H 'content-type: application/json' -d '{}'  # expect HTTP 400 stripe_signature_invalid"
+say "Post-deploy \$0 smoke checks (zero charges):"
+note "  1. Unsigned webhook rejected (expect HTTP 400 stripe_signature_invalid):"
+note "     curl -i -X POST \"$WEBHOOK_URL\" -H 'content-type: application/json' -d '{}'"
+note "  2. Skills & Environments discovery show stripe_enabled (and stripe_mpp_enabled if network_id set):"
+note "     curl -sS \"${SITE_ORIGIN%/}/api/v1/techtree/skills/uplift\" | jq '{available, stripe_enabled, stripe_mpp_enabled, rails: [.rails[].id]}'"
+note "     curl -sS \"${SITE_ORIGIN%/}/api/v1/techtree/environments/uplift\" | jq '{lane, available, stripe_enabled, stripe_mpp_enabled, rails: [.rails[].id]}'"
+note "  3. \$0 HTTP 402 MPP challenge probe (shows WWW-Authenticate: Payment method=\"stripe\" when network_id set):"
+note "     curl -i -X POST \"${SITE_ORIGIN%/}/api/v1/techtree/skills/uplift/mpp\" -H 'content-type: application/json' -d '{}'"

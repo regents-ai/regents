@@ -15,6 +15,14 @@ defmodule RegentsWeb.Techtree.McpUpliftDispatch do
 
   @header_only_keys ~w(rail payment_signature mpp_credential)
   @valid_rails ~w(dual x402 mpp stripe)
+  @rail_aliases %{
+    "base_x402" => "x402",
+    "arc_x402" => "x402",
+    "tempo_mpp" => "mpp",
+    "stripe_mpp" => "mpp",
+    "arc_mpp" => "mpp",
+    "stripe_checkout" => "stripe"
+  }
 
   defmodule InMemoryAdapter do
     @moduledoc false
@@ -169,6 +177,7 @@ defmodule RegentsWeb.Techtree.McpUpliftDispatch do
     cond do
       trimmed == "" -> {:ok, "dual"}
       trimmed in @valid_rails -> {:ok, trimmed}
+      Map.has_key?(@rail_aliases, trimmed) -> {:ok, Map.fetch!(@rail_aliases, trimmed)}
       true -> :error
     end
   end

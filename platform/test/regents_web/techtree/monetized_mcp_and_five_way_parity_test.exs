@@ -291,6 +291,45 @@ defmodule RegentsWeb.Techtree.MonetizedMcpAndFiveWayParityTest do
         assert Map.has_key?(openapi["paths"], full_path), "Missing OpenAPI path #{full_path}"
       end
     end
+
+    test "McpUpliftDispatch accepts canonical discovery rail IDs (stripe_mpp, tempo_mpp, base_x402, stripe_checkout)" do
+      alias RegentsWeb.Techtree.McpUpliftDispatch
+
+      for {alias_rail, expected_rail} <- [
+            {"stripe_mpp", "mpp"},
+            {"tempo_mpp", "mpp"},
+            {"base_x402", "x402"}
+          ] do
+        assert {:ok, %{http_status: 402, rail: ^expected_rail}} =
+                 McpUpliftDispatch.submit(
+                   :environments,
+                   %{
+                     rail: alias_rail,
+                     repo_url: "https://github.com/regents-ai/example-env",
+                     target_harness: "harbor",
+                     expected_nop_reward: 0.0
+                   },
+                   %{}
+                 )
+      end
+
+      stub_stripe_checkout_session("cs_test_mcp_alias_001")
+
+      assert {:ok, %{http_status: 201, rail: "stripe", body: %{"checkout_url" => url}}} =
+               McpUpliftDispatch.submit(
+                 :environments,
+                 %{
+                   rail: "stripe_checkout",
+                   title: "Phase6 MCP alias checkout",
+                   repo_url: "https://github.com/regents-ai/example-env",
+                   target_harness: "harbor",
+                   expected_nop_reward: 0.0
+                 },
+                 %{}
+               )
+
+      assert url == "https://checkout.stripe.com/c/pay/cs_test_mcp_alias_001"
+    end
   end
 
   defp stub_stripe_payment_intent(pi_id, expected_spt, expected_cents) do

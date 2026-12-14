@@ -34,6 +34,9 @@ defmodule Mix.Tasks.Regents.Techtree.StripeSetup do
         TECHTREE_STRIPE_ENVIRONMENTS_PRICE_ID=#{envs.price_id}
         # skills:       #{skills.lookup_key} (#{skills.unit_amount} #{skills.currency}, product=#{skills.product_id})
         # environments: #{envs.lookup_key} (#{envs.unit_amount} #{envs.currency}, product=#{envs.product_id})
+        # optional Stripe MPP (method="stripe" Shared Payment Tokens):
+        #   TECHTREE_STRIPE_NETWORK_ID=<your-stripe-business-network-id>
+        #   TECHTREE_STRIPE_MPP_PAYMENT_METHOD_TYPES=card
         """)
 
       {:error, {code, message}} ->
