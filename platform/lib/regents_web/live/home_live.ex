@@ -13,9 +13,9 @@ defmodule RegentsWeb.HomeLive do
   alias RegentsWeb.{PublicDocuments, RegentOpsLive, RouteCatalog}
   alias RegentsWeb.Techtree.Journey, as: TechtreeJourney
 
-  @mission "Your computer can be your AI home base"
-  # LOCKED COPY (Sean, 2026-12-07): Do NOT change this hero title without explicit founder approval.
-  @mission_note "Personal agents upgrade here"
+  @mission "Run AI locally or in the cloud, connect to peer-to-peer AI apps, and use private payments and onchain rails—all in one open-source app."
+  # LOCKED COPY (Sean, 2026-12-14): Do NOT change this hero title without explicit founder approval.
+  @mission_note "Local AI. Cloud power. Private money."
 
   @context_share_harnesses [
     %{

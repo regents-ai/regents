@@ -180,8 +180,11 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       {:ok, socket} = HomeLive.mount(%{}, %{}, %Phoenix.LiveView.Socket{})
       html = render_component(&HomeLive.render/1, socket.assigns)
 
-      assert html =~ "Personal agents upgrade here"
-      assert html =~ "Your computer can be your AI home base"
+      assert html =~ "Local AI. Cloud power. Private money."
+
+      assert html =~
+               "Run AI locally or in the cloud, connect to peer-to-peer AI apps, and use private payments and onchain rails—all in one open-source app."
+
       refute html =~ "Local models and private payments are safer long-term. Use Cloak."
 
       assert html =~ ~s(href="/app")

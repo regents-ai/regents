@@ -96,10 +96,10 @@ defmodule RegentsWeb.PublicDocuments do
   # place. A title names the page alone; `metadata/3` adds the site name once.
   @pages %{
     # Browser tab title is strictly "Regents" (Sean, 2026-12-08); keep the on-page
-    # homepage <h1> hero ("Personal agents upgrade here") untouched.
+    # homepage <h1> hero ("Local AI. Cloud power. Private money.") aligned.
     "/" =>
       {"Regents",
-       "Your computer can be your AI home base. Private local AI with Cloak and verifiable Skills, Models, and Evals uplift with Techtree."},
+       "Run AI locally or in the cloud, connect to peer-to-peer AI apps, and use private payments and onchain rails—all in one open-source app."},
     "/app" =>
       {"Overview",
        "Local models and private payments are safer long-term. Use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree — alongside Keyfleet, Patchbay, Autolaunch, REGENT staking, and SIWA."},

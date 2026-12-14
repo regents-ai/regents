@@ -135,10 +135,12 @@ defmodule RegentsWeb.TrustBoundariesTest do
       {:ok, socket} = HomeLive.mount(%{}, %{}, %Phoenix.LiveView.Socket{})
       home_html = render_component(&HomeLive.render/1, socket.assigns)
 
-      assert home_html =~ "Personal agents upgrade here"
+      assert home_html =~ "Local AI. Cloud power. Private money."
 
       assert Keyword.fetch!(PublicDocuments.page("/"), :page_title) == "Regents"
-      assert home_html =~ "Your computer can be your AI home base"
+
+      assert home_html =~
+               "Run AI locally or in the cloud, connect to peer-to-peer AI apps, and use private payments and onchain rails—all in one open-source app."
 
       assert home_html =~ "Block leaked secrets from Claude Code &amp; Codex."
       assert home_html =~ "Improve one agent workflow with before/after proof."

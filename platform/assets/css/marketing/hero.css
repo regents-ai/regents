@@ -157,7 +157,7 @@
     display: grid;
     justify-items: center;
     gap: clamp(0.75rem, 1.4vw, 1rem);
-    max-inline-size: 36rem;
+    max-inline-size: 38rem;
     padding: clamp(1.125rem, 2.2vw, 1.625rem) clamp(0.875rem, 1.8vw, 1.25rem);
     text-align: center;
     background: radial-gradient(
@@ -172,14 +172,15 @@
     font-size: 0.6875rem;
   }
   .hero__title {
-    font-size: clamp(2rem, 4.4vw, 3.75rem);
+    max-inline-size: 8.8em;
+    font-size: clamp(2.125rem, 4.4vw, 3.75rem);
     font-weight: 400;
     line-height: 1.04;
     letter-spacing: -0.035em;
     text-wrap: balance;
   }
   .hero__sentence {
-    max-inline-size: 34rem;
+    max-inline-size: 36rem;
     color: var(--color-fg-muted);
     font-size: clamp(1rem, 1.35vw, 1.15rem);
     line-height: 1.45;
