@@ -12,6 +12,7 @@ defmodule Regents.Techtree.Factory.SkillDiff do
   alias Regents.Techtree.Projects.Package
 
   @max_render_lines 600
+  @hunk_header ~r/\A@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/
 
   @doc """
   Extracts original `SKILL.md`, revised `SKILL.md`, `SKILL.md.patch`, and
@@ -20,7 +21,8 @@ defmodule Regents.Techtree.Factory.SkillDiff do
   @spec build_for_delivery(keyword()) :: map() | nil
   def build_for_delivery(opts) when is_list(opts) do
     manifest = Keyword.get(opts, :manifest) || %{}
-    intake = read_intake(Keyword.get(opts, :material_archive))
+    intake_opts = [allow_synthesized_env: Keyword.get(opts, :allow_synthesized_env, false)]
+    intake = read_intake(Keyword.get(opts, :material_archive), intake_opts)
     package = read_package(Keyword.get(opts, :package_archive), manifest)
 
     original = manifest["original_skill_md"] || package.original_skill_md || intake.skill_md
@@ -31,8 +33,8 @@ defmodule Regents.Techtree.Factory.SkillDiff do
     delivery_diff(original, revised, patch, rationale)
   end
 
-  defp read_intake(bytes) do
-    case Package.inspect_skills_intake(bytes) do
+  defp read_intake(bytes, opts) do
+    case Package.inspect_skills_intake(bytes, opts) do
       {:ok, intake} -> intake
       _ -> %{skill_md: nil, cases: []}
     end
@@ -82,15 +84,15 @@ defmodule Regents.Techtree.Factory.SkillDiff do
   @doc "Builds a visual diff structure from a unified `SKILL.md.patch` fallback."
   @spec from_patch(String.t(), keyword()) :: map()
   def from_patch(patch_text, opts \\ []) when is_binary(patch_text) do
-    rows = patch_text |> split_lines() |> Enum.flat_map(&patch_line/1)
+    rows = patch_text |> split_lines() |> parse_patch_lines()
     result(:patch, nil, Keyword.get(opts, :revised_md), rows, opts)
   end
 
   @doc "Extracts original intake cases keyed by case ID (stem of `cases/<id>.json`)."
-  @spec extract_intake_cases(binary() | nil) :: %{optional(String.t()) => map()}
-  def extract_intake_cases(bytes) do
+  @spec extract_intake_cases(binary() | nil, keyword()) :: %{optional(String.t()) => map()}
+  def extract_intake_cases(bytes, opts \\ []) do
     bytes
-    |> read_intake()
+    |> read_intake(opts)
     |> Map.get(:cases)
     |> list_or_empty()
     |> Map.new(fn c ->
@@ -145,13 +147,71 @@ defmodule Regents.Techtree.Factory.SkillDiff do
   defp number_line(:del, text, {old, new}), do: {row(:del, text, old), {old + 1, new}}
   defp number_line(:ins, text, {old, new}), do: {row(:ins, text, nil, new), {old, new + 1}}
 
-  defp patch_line("---" <> _), do: []
-  defp patch_line("+++" <> _), do: []
-  defp patch_line("@@" <> _ = line), do: [row(:hunk, line)]
-  defp patch_line("+" <> _ = line), do: [row(:ins, String.slice(line, 1..-1//1))]
-  defp patch_line("-" <> _ = line), do: [row(:del, String.slice(line, 1..-1//1))]
-  defp patch_line(" " <> _ = line), do: [row(:eq, String.slice(line, 1..-1//1))]
-  defp patch_line(line), do: [row(:eq, line)]
+  defp parse_patch_lines(lines) do
+    {rows, _state} = Enum.flat_map_reduce(lines, :header, &parse_patch_line/2)
+    rows
+  end
+
+  defp parse_patch_line("@@" <> _ = line, _state),
+    do: {[row(:hunk, line)], parse_hunk_state(line)}
+
+  defp parse_patch_line("diff --git " <> _, _state), do: {[], :header}
+  defp parse_patch_line("--- " <> _, :header), do: {[], :header}
+  defp parse_patch_line("---\t" <> _, :header), do: {[], :header}
+  defp parse_patch_line("+++ " <> _, :header), do: {[], :header}
+  defp parse_patch_line("+++\t" <> _, :header), do: {[], :header}
+
+  defp parse_patch_line("+" <> rest, {:hunk, old_rem, new_rem}),
+    do: {[row(:ins, rest)], advance_hunk(old_rem, max(new_rem - 1, 0))}
+
+  defp parse_patch_line("-" <> rest, {:hunk, old_rem, new_rem}),
+    do: {[row(:del, rest)], advance_hunk(max(old_rem - 1, 0), new_rem)}
+
+  defp parse_patch_line(" " <> rest, {:hunk, old_rem, new_rem}),
+    do: {[row(:eq, rest)], advance_hunk(max(old_rem - 1, 0), max(new_rem - 1, 0))}
+
+  defp parse_patch_line("\\" <> _ = line, {:hunk, _old_rem, _new_rem} = state),
+    do: {[row(:eq, line)], state}
+
+  defp parse_patch_line("", {:hunk, old_rem, new_rem}) when old_rem > 0 and new_rem > 0,
+    do: {[row(:eq, "")], advance_hunk(old_rem - 1, new_rem - 1)}
+
+  defp parse_patch_line("+" <> rest, {:hunk, :unbounded}),
+    do: {[row(:ins, rest)], {:hunk, :unbounded}}
+
+  defp parse_patch_line("-" <> rest, {:hunk, :unbounded}),
+    do: {[row(:del, rest)], {:hunk, :unbounded}}
+
+  defp parse_patch_line(" " <> rest, {:hunk, :unbounded}),
+    do: {[row(:eq, rest)], {:hunk, :unbounded}}
+
+  defp parse_patch_line(line, {:hunk, :unbounded}),
+    do: {[row(:eq, line)], {:hunk, :unbounded}}
+
+  defp parse_patch_line("+" <> rest, :header), do: {[row(:ins, rest)], :header}
+  defp parse_patch_line("-" <> rest, :header), do: {[row(:del, rest)], :header}
+  defp parse_patch_line(" " <> rest, :header), do: {[row(:eq, rest)], :header}
+  defp parse_patch_line("", :header), do: {[], :header}
+  defp parse_patch_line(line, :header), do: {[row(:eq, line)], :header}
+
+  defp parse_hunk_state(line) do
+    case Regex.run(@hunk_header, line) do
+      [_, _old_start, old_count, _new_start, new_count] ->
+        advance_hunk(parse_hunk_count(old_count), parse_hunk_count(new_count))
+
+      [_, _old_start, old_count, _new_start] ->
+        advance_hunk(parse_hunk_count(old_count), 1)
+
+      _ ->
+        {:hunk, :unbounded}
+    end
+  end
+
+  defp parse_hunk_count(""), do: 1
+  defp parse_hunk_count(str), do: String.to_integer(str)
+
+  defp advance_hunk(0, 0), do: :header
+  defp advance_hunk(old_rem, new_rem), do: {:hunk, old_rem, new_rem}
 
   # Replacements can span the unified display limit. Pair only full diffs before truncating.
   defp side_rows(:full, rows), do: Stream.unfold({[], rows}, &next_pair/1)

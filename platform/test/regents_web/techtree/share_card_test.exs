@@ -131,7 +131,10 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
       ShareMedia.clear()
 
       conn =
-        %{Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}") | remote_ip: {10, 249, 1, 1}}
+        %{
+          Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}")
+          | remote_ip: {10, 249, 1, 1}
+        }
         |> Endpoint.call(Endpoint.init([]))
 
       assert conn.status == 200
@@ -145,7 +148,10 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
       assert html =~ "/techtree/share/experiment/#{@improved_exp_id}/share.gif?download=1"
 
       player_conn =
-        %{Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}/player") | remote_ip: {10, 249, 1, 2}}
+        %{
+          Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}/player")
+          | remote_ip: {10, 249, 1, 2}
+        }
         |> Endpoint.call(Endpoint.init([]))
 
       assert player_conn.status == 200
@@ -156,7 +162,10 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
       assert Plug.Conn.get_resp_header(player_conn, "x-frame-options") == []
 
       png_conn =
-        %{Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}/share.png") | remote_ip: {10, 249, 1, 3}}
+        %{
+          Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}/share.png")
+          | remote_ip: {10, 249, 1, 3}
+        }
         |> Endpoint.call(Endpoint.init([]))
 
       assert png_conn.status == 200
@@ -202,7 +211,10 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
             "/techtree/share/p/not-a-valid-token"
           ] do
         assert_raise RegentsWeb.NotFoundError, fn ->
-          %{Plug.Test.conn(:get, path) | remote_ip: {10, 249, 2, rem(System.unique_integer([:positive]), 250) + 1}}
+          %{
+            Plug.Test.conn(:get, path)
+            | remote_ip: {10, 249, 2, rem(System.unique_integer([:positive]), 250) + 1}
+          }
           |> Endpoint.call(Endpoint.init([]))
         end
       end
@@ -219,7 +231,10 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
       refute results_conn.resp_body =~ "share-experiment-#{@mixed_exp_id}-open"
 
       train_ok =
-        %{Plug.Test.conn(:get, "/techtree/train/#{@improved_train_slug}") | remote_ip: {10, 249, 3, 2}}
+        %{
+          Plug.Test.conn(:get, "/techtree/train/#{@improved_train_slug}")
+          | remote_ip: {10, 249, 3, 2}
+        }
         |> Endpoint.call(Endpoint.init([]))
 
       assert train_ok.status == 200
@@ -227,11 +242,46 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
       assert train_ok.resp_body =~ "/techtree/share/train/#{@improved_train_slug}/share.png"
 
       train_inc =
-        %{Plug.Test.conn(:get, "/techtree/train/#{@inconclusive_train_slug}") | remote_ip: {10, 249, 3, 3}}
+        %{
+          Plug.Test.conn(:get, "/techtree/train/#{@inconclusive_train_slug}")
+          | remote_ip: {10, 249, 3, 3}
+        }
         |> Endpoint.call(Endpoint.init([]))
 
       assert train_inc.status == 200
       refute train_inc.resp_body =~ "share-train-#{@inconclusive_train_slug}-open"
+    end
+
+    test "R08: returns stable render_failed JSON without crashing when media render fails with a tuple reason" do
+      defmodule TupleFailingShareRenderer do
+        def render_both(_story), do: {:error, {:ffmpeg_failed, 1, "boom"}}
+      end
+
+      prev = Application.fetch_env(:regents, :share_media_renderer)
+      Application.put_env(:regents, :share_media_renderer, TupleFailingShareRenderer)
+      ShareMedia.clear()
+
+      try do
+        conn =
+          %{
+            Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}/share.mp4")
+            | remote_ip: {10, 249, 4, 1}
+          }
+          |> Endpoint.call(Endpoint.init([]))
+
+        assert conn.status == 500
+        assert Plug.Conn.get_resp_header(conn, "cache-control") == ["no-store"]
+        body = Jason.decode!(conn.resp_body)
+        assert body["error"] == "render_failed"
+        assert is_binary(body["message"])
+      after
+        ShareMedia.clear()
+
+        case prev do
+          {:ok, old} -> Application.put_env(:regents, :share_media_renderer, old)
+          :error -> Application.delete_env(:regents, :share_media_renderer)
+        end
+      end
     end
   end
 

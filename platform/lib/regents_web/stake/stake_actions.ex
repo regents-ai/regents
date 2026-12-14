@@ -247,8 +247,14 @@ defmodule RegentsWeb.Stake.StakeActions do
 
   defp prepare(%{assigns: %{review: nil}} = socket, _name), do: {:reply, %{}, socket}
 
+  # An approval the form no longer needs is not in its review, so that press
+  # sends the step the primary button now stands for.
   defp prepare(%{assigns: %{review: review}} = socket, name) do
-    send = if name in ["approve" | @claim_steps], do: name, else: next_step(socket.assigns)
+    send =
+      if name in @claim_steps or (name == "approve" and Review.find(review, "approve")),
+        do: name,
+        else: next_step(socket.assigns)
+
     {:reply, %{review: review, send: send}, socket}
   end
 
@@ -574,6 +580,7 @@ defmodule RegentsWeb.Stake.StakeActions do
     <section
       id={@id}
       phx-hook="OnchainSteps"
+      data-onchain-prepare
       class="stake-actions rg-panel rg-panel--surface rg-panel__body"
       aria-labelledby="staking-actions-heading"
       data-staking-mode={@action}

@@ -1571,6 +1571,7 @@ defmodule Regents.Techtree.Factory.Order do
                   :state,
                   :offer,
                   :preferred_model,
+                  :runbook,
                   :payer_wallet,
                   :agent_wallet,
                   :human_account_id,

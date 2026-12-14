@@ -828,6 +828,25 @@ if config_env() == :prod do
       primary: event_secret_primary,
       fallbacks: event_secret_fallbacks
 
+    siwa_token_primary =
+      case System.get_env("SIWA_CONTROL_TOKEN_SECRET") do
+        nil ->
+          secret_key_base
+
+        "" ->
+          secret_key_base
+
+        key when byte_size(key) >= 64 ->
+          key
+
+        _short ->
+          raise "SIWA_CONTROL_TOKEN_SECRET must be at least 64 bytes"
+      end
+
+    config :regents, :siwa_control_token_keyring,
+      primary: siwa_token_primary,
+      fallbacks: Enum.reject([secret_key_base], &(&1 == siwa_token_primary))
+
     # The commit the image was built from, and the Fly image this machine runs.
     config :regents, :build, %{
       commit: System.fetch_env!("SOURCE_COMMIT"),
