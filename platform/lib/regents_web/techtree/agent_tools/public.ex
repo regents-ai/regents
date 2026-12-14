@@ -21,6 +21,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
   alias RegentsWeb.Techtree.{
     ClimbController,
     FrontierExchange,
+    McpUpliftDispatch,
     Outage,
     PublicDocuments,
     TrainController,
@@ -173,6 +174,73 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
            fileverse_enabled: Fileverse.configured?(),
            supported_models: SkillsX402Promo.supported_models()
          }}
+      end
+    end
+
+    action :environments_uplift_discovery, :map do
+      description "Inspect permissionless Environment Uplift pricing, 3-rail endpoints (Base x402, Tempo MPP, Stripe MPP SPT, Stripe Checkout), target harnesses (harbor, openenv, verifiers), soundness contract (oracle=1.0, nop=0.0), and refund policy."
+
+      run fn _input, _context ->
+        McpUpliftDispatch.discovery(:environments)
+      end
+    end
+
+    action :skills_uplift_submit, :map do
+      description "Preflight ($0 -> HTTP 402 challenges) or submit a paid 3-rail Skill Uplift order across Base x402, Tempo MPP, Stripe MPP SPT, or Stripe Checkout."
+
+      argument :rail, :string, allow_nil?: true, constraints: [max_length: 32]
+      argument :skill_md, :string, allow_nil?: true
+      argument :cases, {:array, :map}, allow_nil?: true
+      argument :synthesize_env, :boolean, allow_nil?: true
+      argument :material_archive_base64, :string, allow_nil?: true
+      argument :material_sha256, :string, allow_nil?: true, constraints: [max_length: 64]
+      argument :preferred_model, :string, allow_nil?: true, constraints: [max_length: 120]
+      argument :target_effort, :string, allow_nil?: true, constraints: [max_length: 32]
+      argument :repo_url, :string, allow_nil?: true, constraints: [max_length: 500]
+      argument :title, :string, allow_nil?: true, constraints: [max_length: 200]
+      argument :success, :string, allow_nil?: true, constraints: [max_length: 2000]
+      argument :request_id, :string, allow_nil?: true, constraints: [max_length: 128]
+      argument :payment_signature, :string, allow_nil?: true
+      argument :mpp_credential, :string, allow_nil?: true
+      argument :success_url, :string, allow_nil?: true, constraints: [max_length: 1000]
+      argument :cancel_url, :string, allow_nil?: true, constraints: [max_length: 1000]
+
+      run fn %{arguments: args}, context ->
+        case McpUpliftDispatch.submit(:skills, args, context) do
+          {:ok, result} -> {:ok, result}
+          {:error, %{code: code, message: msg, hint: hint}} -> refused(code, msg, hint)
+        end
+      end
+    end
+
+    action :environments_uplift_submit, :map do
+      description "Preflight ($0 -> HTTP 402 challenges) or submit a paid 3-rail Environment Uplift order across Base x402, Tempo MPP, Stripe MPP SPT, or Stripe Checkout."
+
+      argument :rail, :string, allow_nil?: true, constraints: [max_length: 32]
+      argument :repo_url, :string, allow_nil?: true, constraints: [max_length: 500]
+      argument :target_harness, :string, allow_nil?: true, constraints: [max_length: 32]
+      argument :description_md, :string, allow_nil?: true
+      argument :skill_md, :string, allow_nil?: true
+      argument :harbor_tasks, {:array, :map}, allow_nil?: true
+      argument :wanted_tasks, :integer, allow_nil?: true, constraints: [min: 1, max: 100]
+      argument :expected_nop_reward, :float, allow_nil?: true
+      argument :material_archive_base64, :string, allow_nil?: true
+      argument :material_sha256, :string, allow_nil?: true, constraints: [max_length: 64]
+      argument :preferred_model, :string, allow_nil?: true, constraints: [max_length: 120]
+      argument :target_effort, :string, allow_nil?: true, constraints: [max_length: 32]
+      argument :title, :string, allow_nil?: true, constraints: [max_length: 200]
+      argument :success, :string, allow_nil?: true, constraints: [max_length: 2000]
+      argument :request_id, :string, allow_nil?: true, constraints: [max_length: 128]
+      argument :payment_signature, :string, allow_nil?: true
+      argument :mpp_credential, :string, allow_nil?: true
+      argument :success_url, :string, allow_nil?: true, constraints: [max_length: 1000]
+      argument :cancel_url, :string, allow_nil?: true, constraints: [max_length: 1000]
+
+      run fn %{arguments: args}, context ->
+        case McpUpliftDispatch.submit(:environments, args, context) do
+          {:ok, result} -> {:ok, result}
+          {:error, %{code: code, message: msg, hint: hint}} -> refused(code, msg, hint)
+        end
       end
     end
 

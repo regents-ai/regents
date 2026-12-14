@@ -4650,6 +4650,1306 @@
         },
         "security": []
       }
+    },
+    "/api/v1/techtree/skills/uplift": {
+      "get": {
+        "operationId": "discoverTechtreeSkillsUplift",
+        "summary": "Inspect permissionless $1.00 Skill Uplift 3-rail pricing, harnesses/models, and refund policy",
+        "responses": {
+          "200": {
+            "description": "Live 3-rail Skill Uplift discovery metadata (Base x402, Tempo MPP, Stripe MPP SPT, Stripe Checkout)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "submitTechtreeSkillsUplift",
+        "summary": "Preflight ($0 -> HTTP 402 challenges) or settle a Skill Uplift order across Base x402, Tempo MPP, or Stripe MPP SPT",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rail": {
+                    "type": "string",
+                    "enum": [
+                      "dual",
+                      "x402",
+                      "mpp",
+                      "stripe"
+                    ]
+                  },
+                  "skill_md": {
+                    "type": "string"
+                  },
+                  "cases": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "synthesize_env": {
+                    "type": "boolean"
+                  },
+                  "material_archive_base64": {
+                    "type": "string"
+                  },
+                  "material_sha256": {
+                    "type": "string"
+                  },
+                  "preferred_model": {
+                    "type": "string"
+                  },
+                  "target_effort": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high",
+                      "xhigh",
+                      "max"
+                    ]
+                  },
+                  "repo_url": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "success": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "payment_signature": {
+                    "type": "string"
+                  },
+                  "mpp_credential": {
+                    "type": "string"
+                  },
+                  "success_url": {
+                    "type": "string"
+                  },
+                  "cancel_url": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Settled Skill Uplift order created (or Stripe Checkout session started) with signed status_token and tracking_url",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required \u2014 carries PAYMENT-REQUIRED (Base x402) and HMAC-bound WWW-Authenticate: Payment challenges (Tempo MPP & Stripe MPP method=\"stripe\")",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid intake payload rejected at $0 cost before payment settlement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/skills/uplift/x402": {
+      "get": {
+        "operationId": "discoverTechtreeSkillsUpliftX402",
+        "summary": "Inspect Base Mainnet x402 v2 Skill Uplift pricing and requirements",
+        "responses": {
+          "200": {
+            "description": "Live 3-rail Skill Uplift discovery metadata (Base x402, Tempo MPP, Stripe MPP SPT, Stripe Checkout)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "submitTechtreeSkillsUpliftX402",
+        "summary": "Preflight or settle a Skill Uplift order via Base Mainnet x402 v2 (PAYMENT-SIGNATURE)",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rail": {
+                    "type": "string",
+                    "enum": [
+                      "dual",
+                      "x402",
+                      "mpp",
+                      "stripe"
+                    ]
+                  },
+                  "skill_md": {
+                    "type": "string"
+                  },
+                  "cases": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "synthesize_env": {
+                    "type": "boolean"
+                  },
+                  "material_archive_base64": {
+                    "type": "string"
+                  },
+                  "material_sha256": {
+                    "type": "string"
+                  },
+                  "preferred_model": {
+                    "type": "string"
+                  },
+                  "target_effort": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high",
+                      "xhigh",
+                      "max"
+                    ]
+                  },
+                  "repo_url": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "success": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "payment_signature": {
+                    "type": "string"
+                  },
+                  "mpp_credential": {
+                    "type": "string"
+                  },
+                  "success_url": {
+                    "type": "string"
+                  },
+                  "cancel_url": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Settled Skill Uplift order created (or Stripe Checkout session started) with signed status_token and tracking_url",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required \u2014 carries PAYMENT-REQUIRED (Base x402) and HMAC-bound WWW-Authenticate: Payment challenges (Tempo MPP & Stripe MPP method=\"stripe\")",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid intake payload rejected at $0 cost before payment settlement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/skills/uplift/mpp": {
+      "get": {
+        "operationId": "discoverTechtreeSkillsUpliftMpp",
+        "summary": "Inspect Tempo Mainnet MPP and Stripe MPP (Shared Payment Token) Skill Uplift terms",
+        "responses": {
+          "200": {
+            "description": "Live 3-rail Skill Uplift discovery metadata (Base x402, Tempo MPP, Stripe MPP SPT, Stripe Checkout)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "submitTechtreeSkillsUpliftMpp",
+        "summary": "Preflight or settle a Skill Uplift order via Tempo MPP or Stripe MPP method=\"stripe\" SPT (Authorization: Payment)",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rail": {
+                    "type": "string",
+                    "enum": [
+                      "dual",
+                      "x402",
+                      "mpp",
+                      "stripe"
+                    ]
+                  },
+                  "skill_md": {
+                    "type": "string"
+                  },
+                  "cases": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "synthesize_env": {
+                    "type": "boolean"
+                  },
+                  "material_archive_base64": {
+                    "type": "string"
+                  },
+                  "material_sha256": {
+                    "type": "string"
+                  },
+                  "preferred_model": {
+                    "type": "string"
+                  },
+                  "target_effort": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high",
+                      "xhigh",
+                      "max"
+                    ]
+                  },
+                  "repo_url": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "success": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "payment_signature": {
+                    "type": "string"
+                  },
+                  "mpp_credential": {
+                    "type": "string"
+                  },
+                  "success_url": {
+                    "type": "string"
+                  },
+                  "cancel_url": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Settled Skill Uplift order created (or Stripe Checkout session started) with signed status_token and tracking_url",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required \u2014 carries PAYMENT-REQUIRED (Base x402) and HMAC-bound WWW-Authenticate: Payment challenges (Tempo MPP & Stripe MPP method=\"stripe\")",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid intake payload rejected at $0 cost before payment settlement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/skills/uplift/stripe": {
+      "get": {
+        "operationId": "discoverTechtreeSkillsUpliftStripe",
+        "summary": "Inspect Stripe Checkout and Stripe MPP Skill Uplift terms",
+        "responses": {
+          "200": {
+            "description": "Live 3-rail Skill Uplift discovery metadata (Base x402, Tempo MPP, Stripe MPP SPT, Stripe Checkout)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "submitTechtreeSkillsUpliftStripe",
+        "summary": "Start an idempotent hosted Stripe Checkout session for Skill Uplift (card / Apple Pay / Link)",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rail": {
+                    "type": "string",
+                    "enum": [
+                      "dual",
+                      "x402",
+                      "mpp",
+                      "stripe"
+                    ]
+                  },
+                  "skill_md": {
+                    "type": "string"
+                  },
+                  "cases": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "synthesize_env": {
+                    "type": "boolean"
+                  },
+                  "material_archive_base64": {
+                    "type": "string"
+                  },
+                  "material_sha256": {
+                    "type": "string"
+                  },
+                  "preferred_model": {
+                    "type": "string"
+                  },
+                  "target_effort": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high",
+                      "xhigh",
+                      "max"
+                    ]
+                  },
+                  "repo_url": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "success": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "payment_signature": {
+                    "type": "string"
+                  },
+                  "mpp_credential": {
+                    "type": "string"
+                  },
+                  "success_url": {
+                    "type": "string"
+                  },
+                  "cancel_url": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Settled Skill Uplift order created (or Stripe Checkout session started) with signed status_token and tracking_url",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid intake payload rejected at $0 cost before payment settlement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/skills/uplift/{id}": {
+      "get": {
+        "operationId": "getTechtreeSkillsUpliftOrder",
+        "summary": "Poll private Skill Uplift order status using the signed status_token Bearer credential",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order state, live progress, payment receipt, and delivery links",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/skills/uplift/{id}/events": {
+      "get": {
+        "operationId": "streamTechtreeSkillsUpliftEvents",
+        "summary": "Stream live Server-Sent Events progress for a Skill Uplift order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Live SSE stream (text/event-stream)",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/skills/uplift/{id}/package": {
+      "get": {
+        "operationId": "downloadTechtreeSkillsUpliftPackage",
+        "summary": "Download the SHA-256-verified delivered .tar.gz package for a Skill Uplift order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified .tar.gz deliverable with X-Package-SHA256 header",
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/environments/uplift": {
+      "get": {
+        "operationId": "discoverTechtreeEnvironmentsUplift",
+        "summary": "Inspect permissionless $10.00 Environment Uplift 3-rail pricing, harnesses/models, and refund policy",
+        "responses": {
+          "200": {
+            "description": "Live 3-rail Environment Uplift discovery metadata (Base x402, Tempo MPP, Stripe MPP SPT, Stripe Checkout)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "submitTechtreeEnvironmentsUplift",
+        "summary": "Preflight ($0 -> HTTP 402 challenges) or settle a Environment Uplift order across Base x402, Tempo MPP, or Stripe MPP SPT",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rail": {
+                    "type": "string",
+                    "enum": [
+                      "dual",
+                      "x402",
+                      "mpp",
+                      "stripe"
+                    ]
+                  },
+                  "repo_url": {
+                    "type": "string"
+                  },
+                  "target_harness": {
+                    "type": "string",
+                    "enum": [
+                      "harbor",
+                      "openenv",
+                      "verifiers"
+                    ]
+                  },
+                  "description_md": {
+                    "type": "string"
+                  },
+                  "skill_md": {
+                    "type": "string"
+                  },
+                  "harbor_tasks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "wanted_tasks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "expected_nop_reward": {
+                    "type": "number"
+                  },
+                  "material_archive_base64": {
+                    "type": "string"
+                  },
+                  "material_sha256": {
+                    "type": "string"
+                  },
+                  "preferred_model": {
+                    "type": "string"
+                  },
+                  "target_effort": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high",
+                      "xhigh",
+                      "max"
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "success": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "payment_signature": {
+                    "type": "string"
+                  },
+                  "mpp_credential": {
+                    "type": "string"
+                  },
+                  "success_url": {
+                    "type": "string"
+                  },
+                  "cancel_url": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Settled Environment Uplift order created (or Stripe Checkout session started) with signed status_token and tracking_url",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required \u2014 carries PAYMENT-REQUIRED (Base x402) and HMAC-bound WWW-Authenticate: Payment challenges (Tempo MPP & Stripe MPP method=\"stripe\")",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid intake payload rejected at $0 cost before payment settlement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/environments/uplift/x402": {
+      "get": {
+        "operationId": "discoverTechtreeEnvironmentsUpliftX402",
+        "summary": "Inspect Base Mainnet x402 v2 Environment Uplift pricing and requirements",
+        "responses": {
+          "200": {
+            "description": "Live 3-rail Environment Uplift discovery metadata (Base x402, Tempo MPP, Stripe MPP SPT, Stripe Checkout)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "submitTechtreeEnvironmentsUpliftX402",
+        "summary": "Preflight or settle a Environment Uplift order via Base Mainnet x402 v2 (PAYMENT-SIGNATURE)",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rail": {
+                    "type": "string",
+                    "enum": [
+                      "dual",
+                      "x402",
+                      "mpp",
+                      "stripe"
+                    ]
+                  },
+                  "repo_url": {
+                    "type": "string"
+                  },
+                  "target_harness": {
+                    "type": "string",
+                    "enum": [
+                      "harbor",
+                      "openenv",
+                      "verifiers"
+                    ]
+                  },
+                  "description_md": {
+                    "type": "string"
+                  },
+                  "skill_md": {
+                    "type": "string"
+                  },
+                  "harbor_tasks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "wanted_tasks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "expected_nop_reward": {
+                    "type": "number"
+                  },
+                  "material_archive_base64": {
+                    "type": "string"
+                  },
+                  "material_sha256": {
+                    "type": "string"
+                  },
+                  "preferred_model": {
+                    "type": "string"
+                  },
+                  "target_effort": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high",
+                      "xhigh",
+                      "max"
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "success": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "payment_signature": {
+                    "type": "string"
+                  },
+                  "mpp_credential": {
+                    "type": "string"
+                  },
+                  "success_url": {
+                    "type": "string"
+                  },
+                  "cancel_url": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Settled Environment Uplift order created (or Stripe Checkout session started) with signed status_token and tracking_url",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required \u2014 carries PAYMENT-REQUIRED (Base x402) and HMAC-bound WWW-Authenticate: Payment challenges (Tempo MPP & Stripe MPP method=\"stripe\")",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid intake payload rejected at $0 cost before payment settlement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/environments/uplift/mpp": {
+      "get": {
+        "operationId": "discoverTechtreeEnvironmentsUpliftMpp",
+        "summary": "Inspect Tempo Mainnet MPP and Stripe MPP (Shared Payment Token) Environment Uplift terms",
+        "responses": {
+          "200": {
+            "description": "Live 3-rail Environment Uplift discovery metadata (Base x402, Tempo MPP, Stripe MPP SPT, Stripe Checkout)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "submitTechtreeEnvironmentsUpliftMpp",
+        "summary": "Preflight or settle a Environment Uplift order via Tempo MPP or Stripe MPP method=\"stripe\" SPT (Authorization: Payment)",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rail": {
+                    "type": "string",
+                    "enum": [
+                      "dual",
+                      "x402",
+                      "mpp",
+                      "stripe"
+                    ]
+                  },
+                  "repo_url": {
+                    "type": "string"
+                  },
+                  "target_harness": {
+                    "type": "string",
+                    "enum": [
+                      "harbor",
+                      "openenv",
+                      "verifiers"
+                    ]
+                  },
+                  "description_md": {
+                    "type": "string"
+                  },
+                  "skill_md": {
+                    "type": "string"
+                  },
+                  "harbor_tasks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "wanted_tasks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "expected_nop_reward": {
+                    "type": "number"
+                  },
+                  "material_archive_base64": {
+                    "type": "string"
+                  },
+                  "material_sha256": {
+                    "type": "string"
+                  },
+                  "preferred_model": {
+                    "type": "string"
+                  },
+                  "target_effort": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high",
+                      "xhigh",
+                      "max"
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "success": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "payment_signature": {
+                    "type": "string"
+                  },
+                  "mpp_credential": {
+                    "type": "string"
+                  },
+                  "success_url": {
+                    "type": "string"
+                  },
+                  "cancel_url": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Settled Environment Uplift order created (or Stripe Checkout session started) with signed status_token and tracking_url",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required \u2014 carries PAYMENT-REQUIRED (Base x402) and HMAC-bound WWW-Authenticate: Payment challenges (Tempo MPP & Stripe MPP method=\"stripe\")",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid intake payload rejected at $0 cost before payment settlement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/environments/uplift/stripe": {
+      "get": {
+        "operationId": "discoverTechtreeEnvironmentsUpliftStripe",
+        "summary": "Inspect Stripe Checkout and Stripe MPP Environment Uplift terms",
+        "responses": {
+          "200": {
+            "description": "Live 3-rail Environment Uplift discovery metadata (Base x402, Tempo MPP, Stripe MPP SPT, Stripe Checkout)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "submitTechtreeEnvironmentsUpliftStripe",
+        "summary": "Start an idempotent hosted Stripe Checkout session for Environment Uplift (card / Apple Pay / Link)",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rail": {
+                    "type": "string",
+                    "enum": [
+                      "dual",
+                      "x402",
+                      "mpp",
+                      "stripe"
+                    ]
+                  },
+                  "repo_url": {
+                    "type": "string"
+                  },
+                  "target_harness": {
+                    "type": "string",
+                    "enum": [
+                      "harbor",
+                      "openenv",
+                      "verifiers"
+                    ]
+                  },
+                  "description_md": {
+                    "type": "string"
+                  },
+                  "skill_md": {
+                    "type": "string"
+                  },
+                  "harbor_tasks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "wanted_tasks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "expected_nop_reward": {
+                    "type": "number"
+                  },
+                  "material_archive_base64": {
+                    "type": "string"
+                  },
+                  "material_sha256": {
+                    "type": "string"
+                  },
+                  "preferred_model": {
+                    "type": "string"
+                  },
+                  "target_effort": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high",
+                      "xhigh",
+                      "max"
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "success": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "payment_signature": {
+                    "type": "string"
+                  },
+                  "mpp_credential": {
+                    "type": "string"
+                  },
+                  "success_url": {
+                    "type": "string"
+                  },
+                  "cancel_url": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Settled Environment Uplift order created (or Stripe Checkout session started) with signed status_token and tracking_url",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid intake payload rejected at $0 cost before payment settlement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/environments/uplift/{id}": {
+      "get": {
+        "operationId": "getTechtreeEnvironmentsUpliftOrder",
+        "summary": "Poll private Environment Uplift order status using the signed status_token Bearer credential",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order state, live progress, payment receipt, and delivery links",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/environments/uplift/{id}/events": {
+      "get": {
+        "operationId": "streamTechtreeEnvironmentsUpliftEvents",
+        "summary": "Stream live Server-Sent Events progress for a Environment Uplift order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Live SSE stream (text/event-stream)",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/environments/uplift/{id}/package": {
+      "get": {
+        "operationId": "downloadTechtreeEnvironmentsUpliftPackage",
+        "summary": "Download the SHA-256-verified delivered .tar.gz package for a Environment Uplift order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified .tar.gz deliverable with X-Package-SHA256 header",
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

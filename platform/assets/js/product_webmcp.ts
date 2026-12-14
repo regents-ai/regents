@@ -68,6 +68,7 @@ type ToolSpec = {
   accept?: "application/json" | "text/markdown"
   manifestText?: boolean
   path: (input: Record<string, unknown>) => string
+  headers?: (input: Record<string, unknown>) => Record<string, string>
   body?: (input: Record<string, unknown>) => Record<string, unknown>
 }
 
@@ -160,6 +161,36 @@ const OFFLINE_TRADE_READS = new Set([
   "autolaunch_trade_assets", "autolaunch_trade_quote", ...RESEARCH_READS,
 ])
 
+function upliftRailPath(lane: "skills" | "environments", input: Record<string, unknown>): string {
+  const base = `/api/v1/techtree/${lane}/uplift`
+  const rail = typeof input.rail === "string" ? input.rail.trim().toLowerCase() : ""
+  if (rail === "x402" || rail === "mpp" || rail === "stripe") return `${base}/${rail}`
+  return base
+}
+
+function upliftPaymentHeaders(input: Record<string, unknown>): Record<string, string> {
+  const hdrs: Record<string, string> = {}
+  if (typeof input.payment_signature === "string" && input.payment_signature.trim() !== "") {
+    hdrs["PAYMENT-SIGNATURE"] = input.payment_signature.trim()
+  }
+  if (typeof input.mpp_credential === "string" && input.mpp_credential.trim() !== "") {
+    const val = input.mpp_credential.trim()
+    hdrs.Authorization = val.toLowerCase().startsWith("payment ") ? val : `Payment ${val}`
+  }
+  if (typeof input.request_id === "string" && input.request_id.trim() !== "") {
+    hdrs["Idempotency-Key"] = input.request_id.trim()
+  }
+  return hdrs
+}
+
+function stripUpliftHeaderFields(input: Record<string, unknown>): Record<string, unknown> {
+  const copy = {...input}
+  delete copy.rail
+  delete copy.payment_signature
+  delete copy.mpp_credential
+  return copy
+}
+
 export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
   techtree: [
     {
@@ -220,8 +251,76 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
       name: "techtree_skills_uplift_discovery",
       title: "Inspect Skill Uplift models and rails",
       description:
-        "Inspect the permissionless $1.00 USDC Skill Uplift API rails (Base x402, Tempo MPP, Arc), coupled Skill + Initial/Final Env deliverable contract, and target model catalog. Default & recommended target: gemini-4-neon (high effort); also supports claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, and qwen4-35b-a3b.",
+        "Inspect the permissionless $1.00 Skill Uplift 3-rail API (Base x402, Tempo MPP, Stripe MPP Shared Payment Tokens, and Stripe Checkout), coupled Skill + Initial/Final Env deliverable contract, and target model catalog. Default & recommended target: gemini-4-neon (high effort); also supports claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, and qwen4-35b-a3b.",
       path: () => "/api/v1/techtree/skills/uplift",
+    },
+    {
+      name: "techtree_environments_uplift_discovery",
+      title: "Inspect Environment Uplift harnesses and rails",
+      description:
+        "Inspect the permissionless $10.00 Environment Uplift 3-rail API (Base x402, Tempo MPP, Stripe MPP Shared Payment Tokens, and Stripe Checkout), target harnesses (harbor, openenv, verifiers), soundness contract (oracle=1.0, nop=0.0, max_tamper_passes=0), and refund policy.",
+      path: () => "/api/v1/techtree/environments/uplift",
+    },
+    {
+      name: "techtree_skills_uplift_submit",
+      title: "Preflight or submit a 3-rail Skill Uplift order",
+      description:
+        "Validate a Skill Uplift submission at $0 to retrieve signed HTTP 402 payment challenges (Base x402, Tempo MPP, Stripe MPP SPT), or settle directly with payment_signature, mpp_credential, or rail: 'stripe' (hosted Stripe Checkout).",
+      method: "POST",
+      annotations: {readOnlyHint: false, untrustedContentHint: false, consequentialHint: true},
+      properties: {
+        rail: {type: "string", enum: ["dual", "x402", "mpp", "stripe"], description: "Target payment rail"},
+        skill_md: {type: "string", description: "Inline SKILL.md markdown content"},
+        cases: {type: "array", description: "Inline array of >= 3 evaluation cases"},
+        synthesize_env: {type: "boolean", description: "Zero-case Skill2Env auto-synthesis mode"},
+        material_archive_base64: {type: "string", description: "Base64-encoded .tar.gz Skill archive"},
+        material_sha256: {type: "string", description: "Optional fail-closed SHA-256 hex digest of raw archive bytes"},
+        preferred_model: {type: "string", description: "Target model (default: gemini-4-neon)"},
+        target_effort: {type: "string", enum: ["low", "medium", "high", "xhigh", "max"], description: "Reasoning effort level"},
+        repo_url: {type: "string", description: "Optional public https:// repository URL for Repo2RLEnv context"},
+        title: {type: "string", description: "Short order title"},
+        success: {type: "string", description: "Success criteria note"},
+        request_id: {type: "string", description: "Idempotency UUID for safe retry and recovery"},
+        payment_signature: {type: "string", description: "Base64 x402 v2 PAYMENT-SIGNATURE header (Base USDC)"},
+        mpp_credential: {type: "string", description: "MPP Authorization: Payment credential (Tempo pull tx or Stripe MPP SPT)"},
+        success_url: {type: "string", description: "Optional Stripe Checkout success redirect URL"},
+        cancel_url: {type: "string", description: "Optional Stripe Checkout cancel redirect URL"},
+      },
+      path: input => upliftRailPath("skills", input),
+      headers: input => upliftPaymentHeaders(input),
+      body: input => stripUpliftHeaderFields(input),
+    },
+    {
+      name: "techtree_environments_uplift_submit",
+      title: "Preflight or submit a 3-rail Environment Uplift order",
+      description:
+        "Validate an Environment Uplift submission at $0 to retrieve signed HTTP 402 payment challenges (Base x402, Tempo MPP, Stripe MPP SPT), or settle directly with payment_signature, mpp_credential, or rail: 'stripe' (hosted Stripe Checkout).",
+      method: "POST",
+      annotations: {readOnlyHint: false, untrustedContentHint: false, consequentialHint: true},
+      properties: {
+        rail: {type: "string", enum: ["dual", "x402", "mpp", "stripe"], description: "Target payment rail"},
+        repo_url: {type: "string", description: "Public https:// repository URL for Repo2RLEnv"},
+        target_harness: {type: "string", enum: ["harbor", "openenv", "verifiers"], description: "Target environment harness"},
+        description_md: {type: "string", description: "Markdown specification of tasks and verifier contracts"},
+        skill_md: {type: "string", description: "Optional coupled SKILL.md"},
+        harbor_tasks: {type: "array", description: "Optional inline Harbor task objects"},
+        wanted_tasks: {type: "integer", minimum: 1, maximum: 100, description: "Requested number of sound tasks"},
+        expected_nop_reward: {type: "number", description: "Expected nop reward floor (default: 0.0)"},
+        material_archive_base64: {type: "string", description: "Base64-encoded .tar.gz environment bundle"},
+        material_sha256: {type: "string", description: "Optional fail-closed SHA-256 hex digest of raw archive bytes"},
+        preferred_model: {type: "string", description: "Target model (default: gemini-4-neon)"},
+        target_effort: {type: "string", enum: ["low", "medium", "high", "xhigh", "max"], description: "Reasoning effort level"},
+        title: {type: "string", description: "Short order title"},
+        success: {type: "string", description: "Success criteria note"},
+        request_id: {type: "string", description: "Idempotency UUID for safe retry and recovery"},
+        payment_signature: {type: "string", description: "Base64 x402 v2 PAYMENT-SIGNATURE header (Base USDC)"},
+        mpp_credential: {type: "string", description: "MPP Authorization: Payment credential (Tempo pull tx or Stripe MPP SPT)"},
+        success_url: {type: "string", description: "Optional Stripe Checkout success redirect URL"},
+        cancel_url: {type: "string", description: "Optional Stripe Checkout cancel redirect URL"},
+      },
+      path: input => upliftRailPath("environments", input),
+      headers: input => upliftPaymentHeaders(input),
+      body: input => stripUpliftHeaderFields(input),
     },
     {
       name: "techtree_bootstrap",
@@ -948,6 +1047,7 @@ export async function runSpec(
   const headers: Record<string, string> = {
     Accept: accept,
     ...clientHeaders(spec.name),
+    ...(spec.headers ? spec.headers(input) : {}),
   }
   let body: string | undefined
   if (method === "POST") {

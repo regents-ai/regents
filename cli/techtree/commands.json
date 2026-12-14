@@ -548,13 +548,257 @@
     },
     {
       "command": "skills uplift-discovery",
-      "description": "Inspect permissionless $1.00 USDC Skill Uplift rails (Base x402, Tempo MPP, Arc), coupled Skill + Initial/Final Env deliverables, and target models (default & recommended: gemini-4-neon at high effort; also claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, qwen4-35b-a3b).",
+      "description": "Inspect permissionless $1.00 Skill Uplift 3-rail API (Base x402, Tempo MPP, Stripe MPP Shared Payment Tokens, Stripe Checkout), coupled Skill + Initial/Final Env deliverables, and target models (default & recommended: gemini-4-neon at high effort).",
       "operation_id": "discoverTechtreeSkillsUplift",
       "webmcp": "techtree_skills_uplift_discovery",
       "method": "GET",
       "path": "/api/v1/techtree/skills/uplift",
       "authority": "public",
       "effect": "read"
+    },
+    {
+      "command": "skills uplift-submit",
+      "description": "Preflight ($0 -> HTTP 402 challenges) or submit a paid 3-rail Skill Uplift order across Base x402, Tempo MPP, Stripe MPP SPT, or Stripe Checkout.",
+      "operation_id": "submitTechtreeSkillsUplift",
+      "webmcp": "techtree_skills_uplift_submit",
+      "method": "POST",
+      "path": "/api/v1/techtree/skills/uplift",
+      "authority": "public",
+      "effect": "write",
+      "stdin_fields": [
+        {
+          "field": "rail",
+          "type": "string",
+          "required": false,
+          "description": "Target rail (dual, x402, mpp, stripe)."
+        },
+        {
+          "field": "skill_md",
+          "type": "string",
+          "required": false,
+          "description": "Inline SKILL.md markdown content."
+        },
+        {
+          "field": "cases",
+          "type": "array",
+          "required": false,
+          "description": "Inline array of >= 3 evaluation cases."
+        },
+        {
+          "field": "synthesize_env",
+          "type": "boolean",
+          "required": false,
+          "description": "Zero-case Skill2Env auto-synthesis flag."
+        },
+        {
+          "field": "material_archive_base64",
+          "type": "string",
+          "required": false,
+          "description": "Base64-encoded .tar.gz Skill archive."
+        },
+        {
+          "field": "material_sha256",
+          "type": "string",
+          "required": false,
+          "description": "Optional fail-closed SHA-256 hex digest."
+        },
+        {
+          "field": "preferred_model",
+          "type": "string",
+          "required": false,
+          "description": "Target model (default: gemini-4-neon)."
+        },
+        {
+          "field": "target_effort",
+          "type": "string",
+          "required": false,
+          "description": "Target reasoning effort (low, medium, high, xhigh, max)."
+        },
+        {
+          "field": "repo_url",
+          "type": "string",
+          "required": false,
+          "description": "Optional public https:// repository URL."
+        },
+        {
+          "field": "title",
+          "type": "string",
+          "required": false,
+          "description": "Short order title."
+        },
+        {
+          "field": "success",
+          "type": "string",
+          "required": false,
+          "description": "Success criteria note."
+        },
+        {
+          "field": "request_id",
+          "type": "string",
+          "required": false,
+          "description": "Idempotency UUID."
+        },
+        {
+          "field": "payment_signature",
+          "type": "string",
+          "required": false,
+          "description": "Base64 x402 v2 PAYMENT-SIGNATURE header."
+        },
+        {
+          "field": "mpp_credential",
+          "type": "string",
+          "required": false,
+          "description": "MPP Authorization: Payment credential (Tempo pull tx or Stripe MPP SPT)."
+        },
+        {
+          "field": "success_url",
+          "type": "string",
+          "required": false,
+          "description": "Optional Stripe Checkout success redirect URL."
+        },
+        {
+          "field": "cancel_url",
+          "type": "string",
+          "required": false,
+          "description": "Optional Stripe Checkout cancel redirect URL."
+        }
+      ]
+    },
+    {
+      "command": "environments uplift-discovery",
+      "description": "Inspect permissionless $10.00 Environment Uplift 3-rail API (Base x402, Tempo MPP, Stripe MPP Shared Payment Tokens, Stripe Checkout), target harnesses (harbor, openenv, verifiers), and soundness contract (oracle=1.0, nop=0.0).",
+      "operation_id": "discoverTechtreeEnvironmentsUplift",
+      "webmcp": "techtree_environments_uplift_discovery",
+      "method": "GET",
+      "path": "/api/v1/techtree/environments/uplift",
+      "authority": "public",
+      "effect": "read"
+    },
+    {
+      "command": "environments uplift-submit",
+      "description": "Preflight ($0 -> HTTP 402 challenges) or submit a paid 3-rail Environment Uplift order across Base x402, Tempo MPP, Stripe MPP SPT, or Stripe Checkout.",
+      "operation_id": "submitTechtreeEnvironmentsUplift",
+      "webmcp": "techtree_environments_uplift_submit",
+      "method": "POST",
+      "path": "/api/v1/techtree/environments/uplift",
+      "authority": "public",
+      "effect": "write",
+      "stdin_fields": [
+        {
+          "field": "rail",
+          "type": "string",
+          "required": false,
+          "description": "Target rail (dual, x402, mpp, stripe)."
+        },
+        {
+          "field": "repo_url",
+          "type": "string",
+          "required": false,
+          "description": "Public https:// repository URL for Repo2RLEnv."
+        },
+        {
+          "field": "target_harness",
+          "type": "string",
+          "required": false,
+          "description": "Target harness (harbor, openenv, verifiers)."
+        },
+        {
+          "field": "description_md",
+          "type": "string",
+          "required": false,
+          "description": "Markdown specification of tasks and verifier contracts."
+        },
+        {
+          "field": "skill_md",
+          "type": "string",
+          "required": false,
+          "description": "Optional coupled SKILL.md content."
+        },
+        {
+          "field": "harbor_tasks",
+          "type": "array",
+          "required": false,
+          "description": "Optional inline Harbor task objects."
+        },
+        {
+          "field": "wanted_tasks",
+          "type": "integer",
+          "required": false,
+          "description": "Requested number of sound tasks (1..100)."
+        },
+        {
+          "field": "expected_nop_reward",
+          "type": "number",
+          "required": false,
+          "description": "Expected nop reward floor (default: 0.0)."
+        },
+        {
+          "field": "material_archive_base64",
+          "type": "string",
+          "required": false,
+          "description": "Base64-encoded .tar.gz environment bundle."
+        },
+        {
+          "field": "material_sha256",
+          "type": "string",
+          "required": false,
+          "description": "Optional fail-closed SHA-256 hex digest."
+        },
+        {
+          "field": "preferred_model",
+          "type": "string",
+          "required": false,
+          "description": "Target model (default: gemini-4-neon)."
+        },
+        {
+          "field": "target_effort",
+          "type": "string",
+          "required": false,
+          "description": "Target reasoning effort (low, medium, high, xhigh, max)."
+        },
+        {
+          "field": "title",
+          "type": "string",
+          "required": false,
+          "description": "Short order title."
+        },
+        {
+          "field": "success",
+          "type": "string",
+          "required": false,
+          "description": "Success criteria note."
+        },
+        {
+          "field": "request_id",
+          "type": "string",
+          "required": false,
+          "description": "Idempotency UUID."
+        },
+        {
+          "field": "payment_signature",
+          "type": "string",
+          "required": false,
+          "description": "Base64 x402 v2 PAYMENT-SIGNATURE header."
+        },
+        {
+          "field": "mpp_credential",
+          "type": "string",
+          "required": false,
+          "description": "MPP Authorization: Payment credential (Tempo pull tx or Stripe MPP SPT)."
+        },
+        {
+          "field": "success_url",
+          "type": "string",
+          "required": false,
+          "description": "Optional Stripe Checkout success redirect URL."
+        },
+        {
+          "field": "cancel_url",
+          "type": "string",
+          "required": false,
+          "description": "Optional Stripe Checkout cancel redirect URL."
+        }
+      ]
     },
     {
       "command": "experiments list",

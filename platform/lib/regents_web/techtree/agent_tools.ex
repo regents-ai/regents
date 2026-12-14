@@ -59,9 +59,39 @@ defmodule RegentsWeb.Techtree.AgentTools do
          :skills_uplift_discovery do
       title("Inspect Skill Uplift models and rails")
 
-      description "Inspect the permissionless $1.00 USDC Skill Uplift API rails (Base x402, Tempo MPP, Arc), refund policy, coupled Skill + Initial/Final Env deliverable contract, and target model catalog. Ask your person which model the Skill will be used with most — default and recommended is gemini-4-neon (high effort); also supports claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, and qwen4-35b-a3b."
+      description "Inspect the permissionless $1.00 Skill Uplift 3-rail API (Base x402, Tempo MPP, Stripe MPP Shared Payment Tokens, and Stripe Checkout), refund policy, coupled Skill + Initial/Final Env deliverable contract, and target model catalog. Ask your person which model the Skill will be used with most — default and recommended is gemini-4-neon (high effort); also supports claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, and qwen4-35b-a3b."
 
       annotations(tool_hints(:read))
+    end
+
+    tool :techtree_environments_uplift_discovery,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :environments_uplift_discovery do
+      title("Inspect Environment Uplift harnesses and rails")
+
+      description "Inspect the permissionless $10.00 Environment Uplift 3-rail API (Base x402, Tempo MPP, Stripe MPP Shared Payment Tokens, and Stripe Checkout), target harnesses (harbor, openenv, verifiers), soundness contract (oracle=1.0, nop=0.0, max_tamper_passes=0), refund policy, and inline/archive intake schemas."
+
+      annotations(tool_hints(:read))
+    end
+
+    tool :techtree_skills_uplift_submit,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :skills_uplift_submit do
+      title("Preflight or submit a 3-rail Skill Uplift order")
+
+      description "Validate a Skill Uplift submission at $0 to retrieve signed HTTP 402 payment challenges (Base x402, Tempo MPP, Stripe MPP SPT), or settle directly with payment_signature (Base x402), mpp_credential (Tempo MPP or Stripe MPP SPT), or rail: \"stripe\" (hosted Stripe Checkout). Accepts inline skill_md + cases[] or synthesize_env: true (zero-case Skill2Env) or base64 .tar.gz material_archive_base64."
+
+      annotations(tool_hints(:repeatable, open_world: true))
+    end
+
+    tool :techtree_environments_uplift_submit,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :environments_uplift_submit do
+      title("Preflight or submit a 3-rail Environment Uplift order")
+
+      description "Validate an Environment Uplift submission at $0 to retrieve signed HTTP 402 payment challenges (Base x402, Tempo MPP, Stripe MPP SPT), or settle directly with payment_signature (Base x402), mpp_credential (Tempo MPP or Stripe MPP SPT), or rail: \"stripe\" (hosted Stripe Checkout). Accepts inline repo_url, target_harness (harbor|openenv|verifiers), description_md, harbor_tasks, or base64 .tar.gz material_archive_base64."
+
+      annotations(tool_hints(:repeatable, open_world: true))
     end
 
     tool :techtree_bootstrap, resource_ref(RegentsWeb.Techtree.AgentTools.Public), :bootstrap do

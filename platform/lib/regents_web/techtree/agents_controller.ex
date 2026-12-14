@@ -309,6 +309,9 @@ defmodule RegentsWeb.Techtree.AgentsController do
     any of the six lanes (`skills`, `evals`, `environments`, `models`, `forecasting`, `model_climb`) via:
 
     - Signed HTTP (`{{origin}}/techtree/openapi.json`):
+      - Permissionless 3-rail self-serve uplift (no Regents account required; Base x402 v2, Tempo MPP, Stripe MPP `method="stripe"` Shared Payment Tokens `spt_...`, and hosted Stripe Checkout):
+        - `GET/POST /api/v1/techtree/skills/uplift` (plus `/x402`, `/mpp`, `/stripe`, `/{id}`, `/{id}/events`, `/{id}/package`) — `$1.00` Skill Uplift (`skills-pilot-x402-v1`).
+        - `GET/POST /api/v1/techtree/environments/uplift` (plus `/x402`, `/mpp`, `/stripe`, `/{id}`, `/{id}/events`, `/{id}/package`) — `$10.00` Environment Uplift (`environments-uplift-v1`, Harbor/OpenEnv/Verifiers, `oracle=1.0`, `nop=0.0`).
       - `POST /api/v1/techtree/upload-preflight` (public stateless preflight checking raw `.tar.gz` `size_bytes`, optional `sha256`, and `transport` limits before encoding)
       - `POST /api/v1/techtree/account/orders` (managed order with `lane`, `title`, `success`, optional `adoption_*`, optional `runbook`, optional `material_archive_base64`, optional fail-closed `material_archive_sha256`)
       - `POST /api/v1/techtree/account/orders/skills-promo` (at-cost Skills promotion order with `material_archive_base64`, optional fail-closed `material_archive_sha256`, and optional `request_id` UUID)
@@ -318,6 +321,8 @@ defmodule RegentsWeb.Techtree.AgentsController do
       - `POST /api/v1/techtree/account/orders/{id}/adoption-report` (`adoption_status`: `"revised"` | `"test"` | `"none"`, optional `return_trigger`)
       - `POST /api/v1/techtree/account/orders/{id}/materials` (accepts optional `material_archive_sha256`), `authorize-payment`, `confirm-payment`, and `cancel`
     - Hosted MCP (`POST {{origin}}/mcp/techtree` or `POST {{origin}}/mcp`, wrapping fields under `{"input": {...}}`):
+      `techtree_skills_uplift_discovery`, `techtree_environments_uplift_discovery`,
+      `techtree_skills_uplift_submit`, `techtree_environments_uplift_submit`,
       `techtree_orders_list`, `techtree_orders_active`, `techtree_orders_past`,
       `techtree_orders_show`, `techtree_orders_track`, `techtree_orders_trace`,
       `techtree_orders_create`, `techtree_orders_create_skills_promo`,
@@ -325,8 +330,8 @@ defmodule RegentsWeb.Techtree.AgentsController do
       `techtree_orders_submit_materials`, `techtree_orders_authorize_payment`,
       `techtree_orders_confirm_payment`, `techtree_orders_cancel`, plus
       `techtree_account_projects`, `techtree_account_project`,
-      `techtree_account_project_package`, public `techtree_experiments`, and
-      public `techtree_skills_uplift_discovery`.
+      `techtree_account_project_package`, public `techtree_experiments`,
+      `techtree_environments`, and `techtree_environment_show`.
     - CLI (`regents-cli >= 2.0.1` + optional `regents-techtree` plugin):
       - Local archive packing & verified package downloads: `regents techtree orders create`,
         `regents techtree orders create-skills-promo --materials <path>` (automatically computes

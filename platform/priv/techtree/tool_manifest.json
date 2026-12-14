@@ -234,7 +234,7 @@
     {
       "name": "techtree_skills_uplift_discovery",
       "title": "Inspect Skill Uplift models and rails",
-      "description": "Inspect the permissionless $1.00 USDC Skill Uplift rails (Base x402, Tempo MPP, Arc), coupled Skill + Initial/Final Env deliverables, and target model catalog. Ask which model the Skill is used with most — default and recommended is gemini-4-neon (high effort); also supports claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, and qwen4-35b-a3b.",
+      "description": "Inspect the permissionless $1.00 Skill Uplift 3-rail API (Base x402, Tempo MPP, Stripe MPP Shared Payment Tokens, and Stripe Checkout), coupled Skill + Initial/Final Env deliverables, and target model catalog. Ask which model the Skill is used with most — default and recommended is gemini-4-neon (high effort); also supports claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, and qwen4-35b-a3b.",
       "input_schema": {
         "type": "object",
         "properties": {},
@@ -267,6 +267,320 @@
       "http": {
         "method": "GET",
         "path": "/api/v1/techtree/skills/uplift",
+        "accept": "application/json"
+      }
+    },
+    {
+      "name": "techtree_environments_uplift_discovery",
+      "title": "Inspect Environment Uplift harnesses and rails",
+      "description": "Inspect the permissionless $10.00 Environment Uplift 3-rail API (Base x402, Tempo MPP, Stripe MPP Shared Payment Tokens, and Stripe Checkout), target harnesses (harbor, openenv, verifiers), soundness contract (oracle=1.0, nop=0.0, max_tamper_passes=0), and refund policy.",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false,
+        "consequentialHint": false
+      },
+      "requires": "none",
+      "state_changing": false,
+      "payment": "none",
+      "route": "GET /api/v1/techtree/environments/uplift",
+      "scope": "site",
+      "operation_id": "discoverTechtreeEnvironmentsUplift",
+      "authentication": "public",
+      "pairing_required": false,
+      "availability": "available",
+      "effect": "read",
+      "interfaces": {
+        "webmcp": "techtree_environments_uplift_discovery",
+        "mcp": "techtree_environments_uplift_discovery",
+        "http": "GET /api/v1/techtree/environments/uplift",
+        "cli": {
+          "command": "environments uplift-discovery"
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/techtree/environments/uplift",
+        "accept": "application/json"
+      }
+    },
+    {
+      "name": "techtree_skills_uplift_submit",
+      "title": "Preflight or submit a 3-rail Skill Uplift order",
+      "description": "Validate a Skill Uplift submission at $0 to retrieve signed HTTP 402 payment challenges (Base x402, Tempo MPP, Stripe MPP SPT), or settle directly with payment_signature (Base x402), mpp_credential (Tempo MPP or Stripe MPP SPT), or rail: \"stripe\" (hosted Stripe Checkout). Accepts inline skill_md + cases[] or synthesize_env: true (zero-case Skill2Env) or base64 .tar.gz material_archive_base64.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "rail": {
+            "type": "string",
+            "enum": [
+              "dual",
+              "x402",
+              "mpp",
+              "stripe"
+            ],
+            "description": "Target payment rail (default: dual)."
+          },
+          "skill_md": {
+            "type": "string",
+            "description": "Inline SKILL.md markdown content."
+          },
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Inline array of >= 3 classic {prompt, answer, wrong} or Skill2Env {prompt, checks} evaluation cases."
+          },
+          "synthesize_env": {
+            "type": "boolean",
+            "description": "Zero-case Skill2Env auto-synthesis mode from skill_md."
+          },
+          "material_archive_base64": {
+            "type": "string",
+            "description": "Base64-encoded .tar.gz Skill archive."
+          },
+          "material_sha256": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Optional fail-closed SHA-256 hex digest of raw archive bytes."
+          },
+          "preferred_model": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Target model (default: gemini-4-neon)."
+          },
+          "target_effort": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "description": "Target reasoning effort level."
+          },
+          "repo_url": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Optional public https:// repository URL for Repo2RLEnv context."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Short order title."
+          },
+          "success": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Success criteria note."
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Idempotency UUID (Idempotency-Key) for safe retry and recovery."
+          },
+          "payment_signature": {
+            "type": "string",
+            "description": "Base64 x402 v2 PAYMENT-SIGNATURE header (Base Mainnet USDC)."
+          },
+          "mpp_credential": {
+            "type": "string",
+            "description": "MPP Authorization: Payment credential (Tempo pull tx or Stripe MPP Shared Payment Token)."
+          },
+          "success_url": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Optional Stripe Checkout success redirect URL (only used with rail: stripe)."
+          },
+          "cancel_url": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Optional Stripe Checkout cancel redirect URL (only used with rail: stripe)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "untrustedContentHint": false,
+        "consequentialHint": true
+      },
+      "requires": "none",
+      "state_changing": true,
+      "payment": "x402_or_mpp_or_stripe",
+      "route": "POST /api/v1/techtree/skills/uplift",
+      "scope": "site",
+      "operation_id": "submitTechtreeSkillsUplift",
+      "authentication": "public",
+      "pairing_required": false,
+      "availability": "available",
+      "effect": "write",
+      "interfaces": {
+        "webmcp": "techtree_skills_uplift_submit",
+        "mcp": "techtree_skills_uplift_submit",
+        "http": "POST /api/v1/techtree/skills/uplift",
+        "cli": {
+          "command": "skills uplift-submit"
+        }
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/v1/techtree/skills/uplift",
+        "accept": "application/json"
+      }
+    },
+    {
+      "name": "techtree_environments_uplift_submit",
+      "title": "Preflight or submit a 3-rail Environment Uplift order",
+      "description": "Validate an Environment Uplift submission at $0 to retrieve signed HTTP 402 payment challenges (Base x402, Tempo MPP, Stripe MPP SPT), or settle directly with payment_signature (Base x402), mpp_credential (Tempo MPP or Stripe MPP SPT), or rail: \"stripe\" (hosted Stripe Checkout). Accepts inline repo_url, target_harness (harbor|openenv|verifiers), description_md, harbor_tasks, or base64 .tar.gz material_archive_base64.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "rail": {
+            "type": "string",
+            "enum": [
+              "dual",
+              "x402",
+              "mpp",
+              "stripe"
+            ],
+            "description": "Target payment rail (default: dual)."
+          },
+          "repo_url": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Public https:// Git repository URL to turn into a verified RL environment."
+          },
+          "target_harness": {
+            "type": "string",
+            "enum": [
+              "harbor",
+              "openenv",
+              "verifiers"
+            ],
+            "description": "Target RL environment harness."
+          },
+          "description_md": {
+            "type": "string",
+            "description": "Markdown specification of tasks and verifier contracts."
+          },
+          "skill_md": {
+            "type": "string",
+            "description": "Optional coupled SKILL.md content."
+          },
+          "harbor_tasks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Optional inline Harbor task objects."
+          },
+          "wanted_tasks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Requested number of sound tasks (1..100)."
+          },
+          "expected_nop_reward": {
+            "type": "number",
+            "description": "Expected nop reward floor (default: 0.0)."
+          },
+          "material_archive_base64": {
+            "type": "string",
+            "description": "Base64-encoded .tar.gz environment bundle."
+          },
+          "material_sha256": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Optional fail-closed SHA-256 hex digest of raw archive bytes."
+          },
+          "preferred_model": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Target model (default: gemini-4-neon)."
+          },
+          "target_effort": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "description": "Target reasoning effort level."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Short order title."
+          },
+          "success": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Success criteria note."
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Idempotency UUID (Idempotency-Key) for safe retry and recovery."
+          },
+          "payment_signature": {
+            "type": "string",
+            "description": "Base64 x402 v2 PAYMENT-SIGNATURE header (Base Mainnet USDC)."
+          },
+          "mpp_credential": {
+            "type": "string",
+            "description": "MPP Authorization: Payment credential (Tempo pull tx or Stripe MPP Shared Payment Token)."
+          },
+          "success_url": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Optional Stripe Checkout success redirect URL (only used with rail: stripe)."
+          },
+          "cancel_url": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Optional Stripe Checkout cancel redirect URL (only used with rail: stripe)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "untrustedContentHint": false,
+        "consequentialHint": true
+      },
+      "requires": "none",
+      "state_changing": true,
+      "payment": "x402_or_mpp_or_stripe",
+      "route": "POST /api/v1/techtree/environments/uplift",
+      "scope": "site",
+      "operation_id": "submitTechtreeEnvironmentsUplift",
+      "authentication": "public",
+      "pairing_required": false,
+      "availability": "available",
+      "effect": "write",
+      "interfaces": {
+        "webmcp": "techtree_environments_uplift_submit",
+        "mcp": "techtree_environments_uplift_submit",
+        "http": "POST /api/v1/techtree/environments/uplift",
+        "cli": {
+          "command": "environments uplift-submit"
+        }
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/v1/techtree/environments/uplift",
         "accept": "application/json"
       }
     },
