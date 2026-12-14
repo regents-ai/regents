@@ -4,15 +4,15 @@ Regents Cloak ships native installers for **macOS** (Apple silicon), **Windows**
 
 ## Install on macOS (Apple silicon, macOS 26+)
 
-**Mac 0.10.10 Stable (build 919)** is the current public Stable release (the same signed and notarized app as Beta build 919). **Mac 0.11.0 Beta (build 985)** is also live on the separate Beta feed (`app/beta-appcast.xml`).
+**Mac 0.10.10 Stable (build 919)** is the current public Stable release (the same signed and notarized app as Beta build 919). **Mac 0.11.0 Beta (build 1188)** is also live on the separate Beta feed (`app/beta-appcast.xml`).
 
 - **On 0.10.8 (774)**, open the Cloak menu and choose **Check for Updates** or **Update Available**. Either channel can receive 919. Choose **Install Update** and relaunch Cloak.
 - **On 0.10.9 Beta (878)**, open **Settings → General** and choose **Check Now**. Both channels offer build 919.
-- **Already on 919?** Keep **Stable** for public releases (no download needed), or switch **Update Channel** to **Beta** in **All modes** to receive **Mac 0.11.0 Beta (985)** via a `15 MB` binary delta (`Cloak985-919.delta`).
+- **Already on 919 or Beta 1115?** Keep **Stable** for public releases (no download needed), or switch **Update Channel** to **Beta** in **All modes** to receive **Mac 0.11.0 Beta (1188)** (`9.6 MB` binary delta `Cloak1188-1115.delta` from build `1115`).
 
 **No update showing?** Cloak checks for updates in **All modes**. If you use **Local only** or **Anon only**, or previously chose **Skip This Version**, install the signed disk image below.
 
-After restarting, open **Settings → General** and confirm **0.10.10 (919)** (Stable) or **0.11.0 (985)** (Beta). In **All modes**, choose **Stable** for public releases or **Beta** for previews under **Update Channel**. Switching channels keeps your installed version.
+After restarting, open **Settings → General** and confirm **0.10.10 (919)** (Stable) or **0.11.0 (1188)** (Beta). In **All modes**, choose **Stable** for public releases or **Beta** for previews under **Update Channel**. Switching channels keeps your installed version.
 
 ### Homebrew
 
@@ -52,15 +52,15 @@ spctl --assess --type execute -vv "/Applications/Cloak.app"
 
 **Mac runtime pack updates.** When a pack needs updating, open **Settings → General → Runtime Pack Updates**. Choose **Cancel** during download or verification to keep the previous installation. If a replacement fails, Cloak tries to restore the previous files. Keep any backup folder named in the error. Check your connection and available storage, then choose **Retry**. You can also open **Settings → Status & Proofs → Runtimes** to see the pack size and retry a failed download. Pack downloads are unavailable in **Local only**.
 
-### Mac 0.11.0 Beta (985) & `0.11.0` Beta Footprint Improvements — separate Beta feed
+### Mac 0.11.0 Beta (1188) & `0.11.0` Beta Footprint Improvements — separate Beta feed
 
-To preview [Mac 0.11.0 Beta (985)](https://github.com/regents-ai/cloak/releases/tag/0.11.0-985) without waiting for Stable promotion, either switch **Settings → General → Update Channel** to **Beta** in **All modes** (receives the `15 MB` `Cloak985-919.delta` from build 919 via [beta-appcast.xml](https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml)) or verify and install the signed `107 MB` disk image manually:
+To preview [Mac 0.11.0 Beta (1188)](https://github.com/regents-ai/cloak/releases/tag/0.11.0-1188) without waiting for Stable promotion, either switch **Settings → General → Update Channel** to **Beta** in **All modes** (receives the `9.6 MB` `Cloak1188-1115.delta` from build 1115 via [beta-appcast.xml](https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml)) or verify and install the signed `84 MB` disk image manually:
 
-- **DMG:** `Regents-Cloak-0.11.0-985.dmg` (`111,852,505` bytes / `107 MB`), SHA-256 `c4b54f2b39595d4b234f05a46a358216040076c22ffccb909abfa477f3a876fd`
-- **App binary SHA-256:** `8498acb403b0ff99959e333be92a17aade0342986f6a7c85b6f4333c7cae524c`
-- **Apple Code Signature CDHash:** `6c9627e8f1505f0d03fe8aadc514db77e6f01db8` (`Team ID 367G3Z7G3J`)
+- **DMG:** `Regents-Cloak-0.11.0-1188.dmg` (`87,883,229` bytes / `84 MB`), SHA-256 `2c9e6688c48a622b313f70fa743e8622f4d63a3ffa5cd8434ea61b31cbe7797f`
+- **App binary SHA-256:** `77c434d61c23a5067de08f824df1d184bb7e8b702b162cd308f94dbe941fd37a`
+- **Apple Code Signature CDHash:** `8fb17b9311fe0a55bd07fbcd5cbaf749dfb1b795` (`Team ID 367G3Z7G3J`)
 - **Slim footprint & RAM cuts (`0.11.0` Beta line, `849bbbff`):** Release binary stripping + thin LTO (`-130+ MB`) and decoupled `588 KB` `CloakWidgets` (`-32 MB`) cut **`-165+ MB`** from the bundle, while APFS `clonefile` initrd boot saves **`-270..570 MiB`** VM boot RAM on macOS.
-- **Five notarized runtime packs:** `Cloak-Runtime-linux-vm-c7a64c51.tar.gz`, `Cloak-Runtime-vmlx-89a2fe8b.tar.gz`, `Cloak-Runtime-anon-funds-ppv2-8e63c1df.tar.gz`, `Cloak-Runtime-anon-funds-zcash-3938d1ab.tar.gz`, `Cloak-Runtime-orbio-incognito-edf47695.tar.gz`
+- **Five notarized runtime packs:** `Cloak-Runtime-linux-vm-8fba3e0b.tar.gz`, `Cloak-Runtime-vmlx-9df8467f.tar.gz`, `Cloak-Runtime-anon-funds-ppv2-eae0c6eb.tar.gz`, `Cloak-Runtime-anon-funds-zcash-ef9f1d87.tar.gz`, `Cloak-Runtime-orbio-incognito-04618f6b.tar.gz`
 
 Mac Stable and GitHub Latest remain **0.10.10 (919)** and Homebrew remains **0.10.8 (774)**.
 

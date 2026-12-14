@@ -45,8 +45,8 @@
     ]
   },
   "formalSummary": {
-    "tlaModels": 46,
-    "tlaConfigs": 214,
+    "tlaModels": 47,
+    "tlaConfigs": 219,
     "statusDoc": "formal/STATUS.md",
     "honestyScope": "Bounded TLA+ models, partial trace conformance, and scoped Lean 4 abstract theorems; no full-implementation or shipped-binary proof."
   },

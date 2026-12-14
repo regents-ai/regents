@@ -6,7 +6,7 @@ Cloak separates **documented**, **source-observed**, **implemented**, **released
 
 | Evidence Layer | Status | What It Establishes | What It Does NOT Establish |
 | :--- | :--- | :--- | :--- |
-| **Bounded TLA+ & Z3 Containment** | Active & CI-checked (46 models / 214 configs + 6 Z3 checks) | Stated invariants & temporal liveness hold within finite model bounds; planted-bug configs fail as expected. | Does not prove unbounded states, cryptographic soundness, or bug-free Swift/Rust/TypeScript/Go code. |
+| **Bounded TLA+ & Z3 Containment** | Active & CI-checked (47 models / 219 configs + 6 Z3 checks) | Stated invariants & temporal liveness hold within finite model bounds; planted-bug configs fail as expected. | Does not prove unbounded states, cryptographic soundness, or bug-free Swift/Rust/TypeScript/Go code. |
 | **Implementation Trace Conformance** | Partial / targeted | Recorded valid and adversarial traces conform to or violate modeled TLA+ actions. | Not a full refinement proof between source code and TLA+. |
 | **Scoped Lean 4 Models (`CloakPPv2`)** | Active & CI-checked (13 theorems, `0` `sorryAx`) | Unbounded abstract integer value conservation, label inheritance, and spent-nullifier replay prevention in hand-written transition models. | Does not verify `.circom` circuits, deployed Solidity contracts, Poseidon collision resistance, or Groth16/WHIR soundness. |
 | **Shipped Binaries** | Not formally proven | Signed & notarized Apple Developer ID + Sparkle Ed25519 (with `ML-DSA-65` co-signing activation path). | No CompCert/seL4-level compiler or binary-to-source proof. |
@@ -51,7 +51,7 @@ A signed observation receipt proves **who signed the record** and **whether it c
 **Written for agents:**
 
 - **Canonical status separation:** Distinguish `documented`, `source-observed`, `implemented`, `released`, `active`, and `enforced` across every claim; read the machine-readable manifest at `GET /cloak/capabilities.json` or `cloak capabilities --json`.
-- **Formal verification limits (`formal/STATUS.md`):** 46 bounded TLA+ models (214 TLC configs) + 6 Z3 checks + 13 Lean 4 `CloakPPv2` theorems (`0` `sorryAx`) verify finite-state and abstract integer models, not `.circom` circuits, deployed Solidity contracts, Groth16/WHIR soundness, full implementation refinement, or shipped binaries.
+- **Formal verification limits (`formal/STATUS.md`):** 47 bounded TLA+ models (219 TLC configs) + 6 Z3 checks + 13 Lean 4 `CloakPPv2` theorems (`0` `sorryAx`) verify finite-state and abstract integer models, not `.circom` circuits, deployed Solidity contracts, Groth16/WHIR soundness, full implementation refinement, or shipped binaries.
 - **Observation receipts (`CloudReceiptBundle`):** Every receipt separates requested model, provider-reported model, verified execution evidence & scope, usage provenance (`measured` | `providerReported` | `estimated`), scrubbing limitations, and recording coverage; signing proves record integrity, not upstream non-retention.
 - **Implemented-contract vs. enforced rollout:** `route_eligibility.rs` (property-matched failover without coarse "Attested" downgrade), `pin_updates.rs` (TUF metadata validator awaiting threshold root provisioning), and `privacy_watcher.rs` are implemented contracts tracked in `/cloak/capabilities.json`; external audit order runs Gate A (Stages 1–2) before Gate B (Stages 3–5).
 

@@ -266,8 +266,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
       ref_md = DocsLive.read("/docs/cloak/reference").markdown
       assert ref_md =~ "44"
       assert ref_md =~ "205"
-      assert ref_md =~ "46"
-      assert ref_md =~ "214"
+      assert ref_md =~ "47"
+      assert ref_md =~ "219"
       assert ref_md =~ "CloakPPv2"
       assert ref_md =~ "588 KB"
       assert ref_md =~ "-165+ MB"
@@ -361,7 +361,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
         assert get_resp_header(caps_conn, "content-type") |> hd() =~ "application/json"
         caps_json = Jason.decode!(caps_conn.resp_body)
         assert caps_json["schemaVersion"] == 1
-        assert caps_json["formalSummary"]["tlaModels"] == 46
+        assert caps_json["formalSummary"]["tlaModels"] == 47
+        assert caps_json["formalSummary"]["tlaConfigs"] == 219
         assert caps_json["providerSummary"]["totalRouteDefinitions"] >= 19
       after
         if is_nil(prev_app_surfaces) do
