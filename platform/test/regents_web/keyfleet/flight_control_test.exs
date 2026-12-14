@@ -720,6 +720,248 @@ defmodule RegentsWeb.Keyfleet.FlightControlTest do
     end
   end
 
+  describe "Review findings R11, R12, and R15 regressions" do
+    test "R11: dependency-blocked newest-first verifier does not starve runnable fanout branches",
+         %{fleet: fleet, agent_a: agent_a} do
+      {:ok, %{branches: branches, verifier: verifier}} =
+        Flight.spawn_fanout(
+          %{
+            fleet_id: fleet.id,
+            template: "pr_hardening",
+            title: "Ship R11 fix"
+          },
+          actor: agent_a
+        )
+
+      # Radar sorts updated_at DESC, so the blocked verifier is first.
+      {:ok, snap} = Flight.radar(fleet.id, actor: agent_a)
+      assert hd(snap.work_units).id == verifier.id
+
+      # Claimable list excludes the dependency-blocked verifier while keeping runnable branches.
+      {:ok, claimable} = Flight.list_claimable_work_units(fleet.id, actor: agent_a)
+      claimable_ids = Enum.map(claimable, & &1.id)
+      refute verifier.id in claimable_ids
+
+      for branch <- branches do
+        assert branch.id in claimable_ids
+      end
+
+      # Claiming next runnable work succeeds on a runnable branch without stalling on the verifier.
+      {:ok, %{work_unit: claimed}} =
+        Flight.claim_next_work_unit(fleet.id, %{ttl_seconds: 120}, actor: agent_a, mode: :build)
+
+      assert claimed.stage == :execute
+      assert claimed.id != verifier.id
+      assert claimed.id in Enum.map(branches, & &1.id)
+    end
+
+    test "R12: released, reaped, and expired execute-stage units are recoverable while active/review/terminal units are excluded",
+         %{fleet: fleet, owner: owner, agent_a: agent_a, agent_b: agent_b} do
+      # 1. Released execute unit
+      {:ok, released_src} =
+        Flight.spawn_unit(%{fleet_id: fleet.id, title: "Released exec unit", mode: :build},
+          actor: agent_a
+        )
+
+      {:ok, %{work_unit: claimed_for_release}} =
+        Flight.claim_with_context(released_src, %{ttl_seconds: 300}, actor: agent_a)
+
+      {:ok, released} = Flight.release_work_unit(claimed_for_release, %{}, actor: agent_a)
+      assert released.stage == :execute
+      assert is_nil(released.lease_holder_id)
+
+      # 2. Expired (unreaped) execute unit
+      {:ok, expired_src} =
+        Flight.spawn_unit(%{fleet_id: fleet.id, title: "Expired exec unit", mode: :build},
+          actor: agent_a
+        )
+
+      {:ok, %{work_unit: claimed_for_expiry}} =
+        Flight.claim_with_context(expired_src, %{ttl_seconds: 300}, actor: agent_a)
+
+      past = DateTime.add(DateTime.utc_now(), -120, :second)
+
+      Regents.Repo.query!(
+        "UPDATE keyfleet_app.flight_work_units SET lease_expires_at = $1 WHERE id = $2",
+        [past, Ecto.UUID.dump!(claimed_for_expiry.id)]
+      )
+
+      # 3. Active execute unit (must stay excluded)
+      {:ok, active_src} =
+        Flight.spawn_unit(%{fleet_id: fleet.id, title: "Active exec unit", mode: :build},
+          actor: agent_a
+        )
+
+      {:ok, %{work_unit: active_exec}} =
+        Flight.claim_with_context(active_src, %{ttl_seconds: 300}, actor: agent_a)
+
+      # 4. Verification and terminal stages (must stay excluded AND reject claim)
+      {:ok, review_src} =
+        Flight.spawn_unit(%{fleet_id: fleet.id, title: "In review unit", mode: :build},
+          actor: agent_a
+        )
+
+      {:ok, %{work_unit: in_review}} =
+        Flight.submit_work(review_src, %{verification_receipt: %{"tests_passed" => true}},
+          actor: agent_a
+        )
+
+      assert in_review.stage == :review
+
+      {:ok, shipped_src} =
+        Flight.spawn_unit(%{fleet_id: fleet.id, title: "Shipped unit", mode: :build},
+          actor: agent_a
+        )
+
+      {:ok, shipped} = Flight.approve_ship_work_unit(shipped_src, %{}, actor: owner)
+      assert shipped.stage == :shipped
+
+      {:ok, dead_src} =
+        Flight.spawn_unit(%{fleet_id: fleet.id, title: "Dead end unit", mode: :build},
+          actor: agent_a
+        )
+
+      {:ok, dead_end} =
+        Flight.mark_work_unit_dead_end(dead_src, %{dead_end_reason: "Regressed"}, actor: agent_a)
+
+      {:ok, claimable} = Flight.list_claimable_work_units(fleet.id, actor: agent_b)
+      claimable_ids = Enum.map(claimable, & &1.id)
+
+      assert released.id in claimable_ids
+      assert claimed_for_expiry.id in claimable_ids
+      refute active_exec.id in claimable_ids
+      refute in_review.id in claimable_ids
+      refute shipped.id in claimable_ids
+      refute dead_end.id in claimable_ids
+
+      # Agent B cleanly reclaims BOTH the released execute unit and the expired execute unit.
+      {:ok, %{work_unit: reclaimed_released}} =
+        Flight.claim_with_context(released, %{ttl_seconds: 180}, actor: agent_b)
+
+      assert reclaimed_released.stage == :execute
+      assert reclaimed_released.lease_holder_id == "agent:#{@agent_b_wallet}"
+
+      {:ok, expired_reloaded} =
+        Flight.get_work_unit(fleet.id, claimed_for_expiry.id, actor: agent_b)
+
+      {:ok, %{work_unit: reclaimed_expired}} =
+        Flight.claim_with_context(expired_reloaded, %{ttl_seconds: 180}, actor: agent_b)
+
+      assert reclaimed_expired.stage == :execute
+      assert reclaimed_expired.lease_holder_id == "agent:#{@agent_b_wallet}"
+
+      # Claiming verification or terminal units is rejected by the WorkUnit state machine.
+      assert {:error, %Ash.Error.Invalid{}} =
+               Flight.claim_with_context(in_review, %{ttl_seconds: 180}, actor: agent_b)
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               Flight.claim_with_context(shipped, %{ttl_seconds: 180}, actor: agent_b)
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               Flight.claim_with_context(dead_end, %{ttl_seconds: 180}, actor: agent_b)
+    end
+
+    test "R15: consecutive hooks with same external_ref reuse one open unit while explicit work_unit_id takes precedence",
+         %{fleet: fleet, owner: owner, agent_a: agent_a} do
+      # First hook call without work_unit_id spawns an ephemeral unit tagged with external_ref.
+      conn_1 =
+        controller_call(
+          :hook,
+          %{
+            "fleet_id" => fleet.id,
+            "harness" => "claude-code",
+            "event" => "PostToolUse",
+            "tool_name" => "Read",
+            "step" => "PostToolUse: Read",
+            "external_ref" => "claude-session-r15",
+            "cost_delta_micro_usdc" => 10_000
+          },
+          agent_a
+        )
+
+      assert conn_1.status == 200
+      body_1 = Jason.decode!(conn_1.resp_body)
+      unit_id = body_1["work_unit_id"]
+      assert is_binary(unit_id)
+
+      # Owner leaves a live steer note on that session's work unit.
+      {:ok, unit_1} = Flight.get_work_unit(fleet.id, unit_id, actor: owner)
+      {:ok, _} = Flight.steer_unit(unit_1, "Keep tests deterministic.", actor: owner)
+
+      # Second consecutive hook call omits work_unit_id and sends only the same external_ref.
+      conn_2 =
+        controller_call(
+          :hook,
+          %{
+            "fleet_id" => fleet.id,
+            "harness" => "claude-code",
+            "event" => "PostToolUse",
+            "tool_name" => "Bash",
+            "step" => "PostToolUse: Bash",
+            "external_ref" => "claude-session-r15",
+            "retry_delta" => 1,
+            "cost_delta_micro_usdc" => 25_000
+          },
+          agent_a
+        )
+
+      assert conn_2.status == 200
+      body_2 = Jason.decode!(conn_2.resp_body)
+      assert body_2["work_unit_id"] == unit_id
+      assert body_2["work_unit"]["current_step"] == "PostToolUse: Bash"
+      assert body_2["work_unit"]["retry_count"] == 1
+      assert body_2["work_unit"]["estimated_cost_micro_usdc"] == 35_000
+      assert Enum.any?(body_2["steer_notes"], &(&1["note"] =~ "Keep tests deterministic."))
+
+      # Explicit work_unit_id (e.g., KF_WORK_UNIT_ID) takes precedence over matching external_ref.
+      {:ok, explicit_unit} =
+        Flight.spawn_unit(%{fleet_id: fleet.id, title: "Explicit target unit", mode: :build},
+          actor: agent_a
+        )
+
+      conn_3 =
+        controller_call(
+          :hook,
+          %{
+            "fleet_id" => fleet.id,
+            "work_unit_id" => explicit_unit.id,
+            "harness" => "claude-code",
+            "step" => "PostToolUse: Edit",
+            "external_ref" => "claude-session-r15"
+          },
+          agent_a
+        )
+
+      assert conn_3.status == 200
+      body_3 = Jason.decode!(conn_3.resp_body)
+      assert body_3["work_unit_id"] == explicit_unit.id
+
+      # Once the original session unit is closed (:shipped), a subsequent hook starts a fresh unit.
+      {:ok, unit_1_fresh} = Flight.get_work_unit(fleet.id, unit_id, actor: owner)
+      {:ok, _shipped} = Flight.approve_ship_work_unit(unit_1_fresh, %{}, actor: owner)
+
+      # Also ship explicit_unit so no open unit holds external_ref "claude-session-r15".
+      {:ok, explicit_fresh} = Flight.get_work_unit(fleet.id, explicit_unit.id, actor: owner)
+      {:ok, _shipped_2} = Flight.approve_ship_work_unit(explicit_fresh, %{}, actor: owner)
+
+      conn_4 =
+        controller_call(
+          :hook,
+          %{
+            "fleet_id" => fleet.id,
+            "harness" => "claude-code",
+            "step" => "PostToolUse: Grep",
+            "external_ref" => "claude-session-r15"
+          },
+          agent_a
+        )
+
+      assert conn_4.status == 200
+      body_4 = Jason.decode!(conn_4.resp_body)
+      refute body_4["work_unit_id"] in [unit_id, explicit_unit.id]
+    end
+  end
+
   # --- Helpers ---
 
   defp ensure_human_account!(privy_did, wallet, display_name) do

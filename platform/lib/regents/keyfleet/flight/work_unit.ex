@@ -33,6 +33,7 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
   @modes [:probe, :spec, :build, :verify, :ops]
   @scales [:ephemeral, :durable]
   @stages [:plan, :execute, :review, :approve, :shipped, :dead_end, :canceled]
+  @recoverable_stages [:plan, :execute]
   @default_gate_policy %{
     "plan" => "auto",
     "execute" => "auto",
@@ -51,6 +52,19 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
 
   @doc "Allowed work unit stages."
   def stages, do: @stages
+
+  @doc "Stages eligible for claiming and lease recovery."
+  def recoverable_stages, do: @recoverable_stages
+
+  @doc "Returns true when `unit` is in a claimable/recoverable stage (`:plan` or `:execute`)."
+  def recoverable_stage?(%__MODULE__{stage: stage}), do: stage in @recoverable_stages
+  def recoverable_stage?(_other), do: false
+
+  @doc "Returns true when `unit` has no active lease (unleased or expired at `now`)."
+  def lease_available?(%__MODULE__{} = unit, now \\ DateTime.utc_now()) do
+    is_nil(unit.lease_holder_id) or
+      (not is_nil(unit.lease_expires_at) and DateTime.compare(unit.lease_expires_at, now) != :gt)
+  end
 
   @doc "Default per-stage gate contract."
   def default_gate_policy, do: @default_gate_policy
@@ -179,6 +193,25 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
       filter expr(fleet_id == ^arg(:fleet_id) and id == ^arg(:id))
     end
 
+    read :find_open_by_external_ref do
+      argument :fleet_id, :string, allow_nil?: false
+      argument :external_ref, :string, allow_nil?: false
+
+      validate KnownFleet
+
+      filter expr(
+               fleet_id == ^arg(:fleet_id) and
+                 stage in [:plan, :execute, :review, :approve] and
+                 fragment("(? ->> 'ref') = ?", external_refs, ^arg(:external_ref))
+             )
+
+      prepare fn query, _context ->
+        query
+        |> Ash.Query.sort(updated_at: :desc)
+        |> Ash.Query.limit(1)
+      end
+    end
+
     create :spawn do
       accept [
         :fleet_id,
@@ -249,16 +282,12 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
             )
           )
         else
-          cs =
-            changeset
-            |> Ash.Changeset.force_change_attribute(:lease_holder_id, actor_id)
-            |> Ash.Changeset.force_change_attribute(:lease_holder_name, actor_name)
-            |> Ash.Changeset.force_change_attribute(:lease_expires_at, expires)
-            |> Ash.Changeset.force_change_attribute(:heartbeat_at, now)
-
-          if data.stage == :plan,
-            do: AshStateMachine.transition_state(cs, :execute),
-            else: cs
+          changeset
+          |> Ash.Changeset.force_change_attribute(:lease_holder_id, actor_id)
+          |> Ash.Changeset.force_change_attribute(:lease_holder_name, actor_name)
+          |> Ash.Changeset.force_change_attribute(:lease_expires_at, expires)
+          |> Ash.Changeset.force_change_attribute(:heartbeat_at, now)
+          |> AshStateMachine.transition_state(:execute)
         end
       end
     end
@@ -543,7 +572,13 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
   end
 
   policies do
-    policy action([:read, :in_fleet, :dead_ends_in_fleet, :get_in_fleet]) do
+    policy action([
+             :read,
+             :in_fleet,
+             :dead_ends_in_fleet,
+             :get_in_fleet,
+             :find_open_by_external_ref
+           ]) do
       authorize_if {Regents.Keyfleet.Access.Check, read: :workspace, scope: :fleet_id}
       authorize_if actor_attribute_equals(:role, :system)
     end
@@ -666,6 +701,11 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
     define :list_work_units, action: :in_fleet, args: [:fleet_id]
     define :list_dead_ends, action: :dead_ends_in_fleet, args: [:fleet_id]
     define :get_work_unit, action: :get_in_fleet, args: [:fleet_id, :id], not_found_error?: false
+
+    define :find_open_work_units_by_external_ref,
+      action: :find_open_by_external_ref,
+      args: [:fleet_id, :external_ref]
+
     define :spawn_work_unit, action: :spawn
     define :claim_work_unit, action: :claim
     define :renew_work_unit, action: :renew

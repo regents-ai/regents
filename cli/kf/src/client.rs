@@ -64,9 +64,13 @@ pub struct WorkUnit {
     #[serde(default)]
     pub project: Option<String>,
     #[serde(default)]
+    pub lease_holder_id: Option<String>,
+    #[serde(default)]
     pub lease_holder_name: Option<String>,
     #[serde(default)]
     pub lease_expires_at: Option<String>,
+    #[serde(default)]
+    pub lease_remaining_seconds: Option<u64>,
     #[serde(default)]
     pub current_step: Option<String>,
     #[serde(default)]
@@ -190,7 +194,8 @@ impl FlightClient {
         } else {
             format!("/api/v1/keyfleet/agent/fleets/{}/flight/units", fleet_id)
         };
-        self.post_json(&path, body)
+        let payload = prepare_spawn_payload(body, via_board);
+        self.post_json(&path, &payload)
     }
 
     pub fn claim_unit(&self, fleet_id: &str, unit_id: &str, ttl_seconds: u64, step: Option<&str>) -> Result<Value, String> {
@@ -407,6 +412,42 @@ impl FlightClient {
     }
 }
 
+/// Translates a Flight `spawn_unit` payload to the Vercel Board bridge schema
+/// when `via_board` is true (`project` -> `channel`, `summary` -> `body`,
+/// `depends_on_ids` -> `depends_on`), preserving direct payloads unchanged.
+pub fn prepare_spawn_payload(body: &Value, via_board: bool) -> Value {
+    if !via_board {
+        return body.clone();
+    }
+    let Some(obj) = body.as_object() else {
+        return body.clone();
+    };
+    let mut translated = serde_json::Map::new();
+    for (k, v) in obj {
+        match k.as_str() {
+            "project" => {
+                if !obj.contains_key("channel") {
+                    translated.insert("channel".to_string(), v.clone());
+                }
+            }
+            "summary" => {
+                if !obj.contains_key("body") {
+                    translated.insert("body".to_string(), v.clone());
+                }
+            }
+            "depends_on_ids" => {
+                if !obj.contains_key("depends_on") {
+                    translated.insert("depends_on".to_string(), v.clone());
+                }
+            }
+            _ => {
+                translated.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    Value::Object(translated)
+}
+
 fn load_siwa_receipt_from_env() -> Option<String> {
     let base = std::env::var("SIWA_AGENT_HOME")
         .ok()
@@ -450,5 +491,133 @@ fn parse_response(resp: &mut ureq::http::Response<ureq::Body>) -> Result<Value, 
             .or_else(|| parsed.get("message").and_then(|v| v.as_str()))
             .unwrap_or(&text);
         Err(format!("HTTP {} ({}): {}", status, code, message))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::mpsc;
+
+    fn spawn_capture_server() -> (String, mpsc::Receiver<(String, Value)>) {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind ephemeral port");
+        let addr = listener.local_addr().unwrap();
+        let (tx, rx) = mpsc::channel();
+
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(2) {
+                let mut stream = stream.expect("accept");
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 4096];
+                let mut header_end = None;
+                let mut content_length = 0usize;
+
+                loop {
+                    let n = stream.read(&mut chunk).expect("read");
+                    if n == 0 {
+                        break;
+                    }
+                    buf.extend_from_slice(&chunk[..n]);
+                    if header_end.is_none() {
+                        if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                            header_end = Some(pos + 4);
+                            let headers = String::from_utf8_lossy(&buf[..pos]);
+                            for line in headers.lines() {
+                                if let Some((k, v)) = line.split_once(':') {
+                                    if k.eq_ignore_ascii_case("content-length") {
+                                        content_length = v.trim().parse().unwrap_or(0);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if let Some(start) = header_end {
+                        if buf.len() >= start + content_length {
+                            break;
+                        }
+                    }
+                }
+
+                let start = header_end.unwrap_or(buf.len());
+                let head = String::from_utf8_lossy(&buf[..start]);
+                let request_line = head.lines().next().unwrap_or_default();
+                let path = request_line.split_whitespace().nth(1).unwrap_or_default().to_string();
+                let body_bytes = &buf[start..start.saturating_add(content_length).min(buf.len())];
+                let body_val: Value = serde_json::from_slice(body_bytes).unwrap_or_else(|_| json!({}));
+                let _ = tx.send((path, body_val));
+
+                let resp = r#"{"ok":true}"#;
+                let wire = format!(
+                    "HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    resp.len(),
+                    resp
+                );
+                let _ = stream.write_all(wire.as_bytes());
+                let _ = stream.flush();
+            }
+        });
+
+        (format!("http://{}", addr), rx)
+    }
+
+    #[test]
+    fn spawn_unit_serializes_direct_and_via_board_payloads_accurately() {
+        let base_body = json!({
+            "title": "Fix Metal stride",
+            "mode": "build",
+            "scale": "durable",
+            "project": "kernels",
+            "summary": "Align KV cache stride to 128 bytes"
+        });
+
+        // Pure serialization assertions for both paths.
+        assert_eq!(
+            prepare_spawn_payload(&base_body, false),
+            json!({
+                "title": "Fix Metal stride",
+                "mode": "build",
+                "scale": "durable",
+                "project": "kernels",
+                "summary": "Align KV cache stride to 128 bytes"
+            })
+        );
+        assert_eq!(
+            prepare_spawn_payload(&base_body, true),
+            json!({
+                "title": "Fix Metal stride",
+                "mode": "build",
+                "scale": "durable",
+                "channel": "kernels",
+                "body": "Align KV cache stride to 128 bytes"
+            })
+        );
+
+        // End-to-end HTTP serialization assertions against a local capture server.
+        let (base_url, rx) = spawn_capture_server();
+        let client = FlightClient::new(base_url, None, None, 2000);
+
+        client.spawn_unit("pf_test", &base_body, false).unwrap();
+        let (direct_path, direct_json) = rx.recv().unwrap();
+        assert_eq!(direct_path, "/api/v1/keyfleet/agent/fleets/pf_test/flight/units");
+        assert_eq!(direct_json["project"], "kernels");
+        assert_eq!(direct_json["summary"], "Align KV cache stride to 128 bytes");
+        assert!(direct_json.get("channel").is_none());
+        assert!(direct_json.get("body").is_none());
+
+        client.spawn_unit("pf_test", &base_body, true).unwrap();
+        let (board_path, board_json) = rx.recv().unwrap();
+        assert_eq!(
+            board_path,
+            "/api/v1/keyfleet/agent/fleets/pf_test/bridges/board/threads"
+        );
+        assert_eq!(board_json["channel"], "kernels");
+        assert_eq!(board_json["body"], "Align KV cache stride to 128 bytes");
+        assert_eq!(board_json["title"], "Fix Metal stride");
+        assert_eq!(board_json["mode"], "build");
+        assert_eq!(board_json["scale"], "durable");
+        assert!(board_json.get("project").is_none());
+        assert!(board_json.get("summary").is_none());
     }
 }

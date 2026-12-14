@@ -178,7 +178,7 @@ enum Commands {
         harness: String,
         #[arg(long, env = "KF_FLEET_ID")]
         fleet: String,
-        #[arg(long)]
+        #[arg(long, alias = "work-unit-id", env = "KF_WORK_UNIT_ID")]
         unit: Option<String>,
         #[arg(long, default_value = "general")]
         project: String,
@@ -213,7 +213,13 @@ enum Commands {
         #[arg(long, default_value = ".")]
         dir: PathBuf,
         /// Install Claude Code PostToolUse & Stop hooks into .claude/settings.local.json
-        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        #[arg(
+            long,
+            default_value_t = true,
+            default_missing_value = "true",
+            num_args = 0..=1,
+            action = clap::ArgAction::Set
+        )]
         claude_code: bool,
         /// Also install non-blocking .git/hooks/post-commit async hook
         #[arg(long)]
@@ -455,19 +461,22 @@ fn main() {
         } => {
             let mut stdin_raw = String::new();
             let _ = std::io::stdin().read_to_string(&mut stdin_raw);
-            let payload = hooks::build_hook_payload(
-                &harness,
-                &stdin_raw,
-                unit.as_deref(),
-                Some(&project),
-            );
             let hook_client = FlightClient::new(
                 client.base_url,
                 client.bearer_token,
                 client.siwa_receipt,
                 client.timeout.as_millis().min(1500) as u64,
             );
-            match hook_client.ingest_hook(&fleet, &payload) {
+            let cache_dir = hooks::default_session_cache_dir();
+            match hooks::execute_hook(
+                &hook_client,
+                &fleet,
+                &harness,
+                &stdin_raw,
+                unit.as_deref(),
+                Some(&project),
+                &cache_dir,
+            ) {
                 Ok(resp) => {
                     if as_json {
                         println!("{}", serde_json::to_string_pretty(&resp).unwrap_or_default());
@@ -593,4 +602,118 @@ fn print_json(res: Result<serde_json::Value, String>) -> Result<(), String> {
     let val = res?;
     println!("{}", serde_json::to_string_pretty(&val).unwrap_or_default());
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_init_claude_code_flag_variants() {
+        // Bare --claude-code followed by --git-hook (documented in README & repair hints)
+        let bare = Cli::try_parse_from([
+            "kf",
+            "init",
+            "--fleet",
+            "pf_1",
+            "--claude-code",
+            "--git-hook",
+        ])
+        .expect("bare --claude-code --git-hook should parse");
+        match bare.command {
+            Commands::Init {
+                fleet,
+                claude_code,
+                git_hook,
+                replace,
+                ..
+            } => {
+                assert_eq!(fleet, "pf_1");
+                assert!(claude_code);
+                assert!(git_hook);
+                assert!(!replace);
+            }
+            other => panic!("unexpected command: {other:?}"),
+        }
+
+        // Explicit space-separated false value
+        let explicit_false =
+            Cli::try_parse_from(["kf", "init", "--fleet", "pf_1", "--claude-code", "false"])
+                .expect("--claude-code false should parse");
+        match explicit_false.command {
+            Commands::Init {
+                claude_code,
+                git_hook,
+                ..
+            } => {
+                assert!(!claude_code);
+                assert!(!git_hook);
+            }
+            other => panic!("unexpected command: {other:?}"),
+        }
+
+        // Explicit equals false value with --git-hook
+        let eq_false = Cli::try_parse_from([
+            "kf",
+            "init",
+            "--fleet",
+            "pf_1",
+            "--claude-code=false",
+            "--git-hook",
+        ])
+        .expect("--claude-code=false --git-hook should parse");
+        match eq_false.command {
+            Commands::Init {
+                claude_code,
+                git_hook,
+                ..
+            } => {
+                assert!(!claude_code);
+                assert!(git_hook);
+            }
+            other => panic!("unexpected command: {other:?}"),
+        }
+
+        // Default (omitted --claude-code) remains enabled
+        let default_init = Cli::try_parse_from(["kf", "init", "--fleet", "pf_1"])
+            .expect("default kf init should parse");
+        match default_init.command {
+            Commands::Init {
+                claude_code,
+                git_hook,
+                ..
+            } => {
+                assert!(claude_code);
+                assert!(!git_hook);
+            }
+            other => panic!("unexpected command: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_hook_work_unit_id_alias() {
+        let cli = Cli::try_parse_from([
+            "kf",
+            "hook",
+            "claude-code",
+            "--fleet",
+            "pf_1",
+            "--work-unit-id",
+            "wu-42",
+        ])
+        .expect("--work-unit-id alias should parse");
+        match cli.command {
+            Commands::Hook {
+                harness,
+                fleet,
+                unit,
+                ..
+            } => {
+                assert_eq!(harness, "claude-code");
+                assert_eq!(fleet, "pf_1");
+                assert_eq!(unit.as_deref(), Some("wu-42"));
+            }
+            other => panic!("unexpected command: {other:?}"),
+        }
+    }
 }

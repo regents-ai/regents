@@ -2,10 +2,13 @@
 """Path-scoped golden-path test & formal proof runner (ADR-0001 & ADR-0003).
 
 Maps changed files via golden-paths.json:
-  - Touches 0 golden paths and 0 core/guard files -> runs fast guards only (< 2s).
-  - Touches N golden paths (no core/guard files)  -> runs formal specs, drift lock,
-    seeded-DB E2E, fuzz, and unit tests ONLY for those N paths.
-  - Touches any core or protected guard file (or --all) -> runs ALL 8 golden paths
+  - Touches only documentation/non-executable files outside golden paths and
+    core/guard files -> runs fast guards only (< 2s, fast_noop=true).
+  - Touches N golden paths (no core/guard or unmapped executable files)
+    -> runs formal specs, drift lock, seeded-DB E2E, fuzz, and unit tests ONLY
+    for those N paths.
+  - Touches any core or protected guard file, any unmapped non-doc/executable
+    file (conservative fallback), or --all -> runs ALL 8 golden paths
     (all formal specs, all seeded-DB E2E + fuzz suites, and full `mix precommit`).
 
 Usage:
@@ -25,6 +28,113 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+NON_EXECUTABLE_EXTENSIONS: frozenset[str] = frozenset(
+    {
+        ".md",
+        ".markdown",
+        ".mdx",
+        ".txt",
+        ".rst",
+        ".adoc",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".webp",
+        ".avif",
+        ".svg",
+        ".ico",
+        ".pdf",
+    }
+)
+
+NON_EXECUTABLE_FILENAMES: frozenset[str] = frozenset(
+    {
+        "LICENSE",
+        "LICENSE.md",
+        "LICENSE.txt",
+        "CHANGELOG",
+        "CHANGELOG.md",
+        "README",
+        "README.md",
+        "AGENTS.md",
+        "FEATURES.md",
+        "CONTRIBUTING.md",
+        "CODE_OF_CONDUCT.md",
+        "SECURITY.md",
+        ".gitignore",
+        ".gitattributes",
+        ".editorconfig",
+        ".mailmap",
+    }
+)
+
+# Directories containing purely documentation or editorial assets (protected
+# subtrees like docs/adr/ are caught earlier by protected_guards, and executable
+# file extensions are still treated as runtime source below).
+NON_EXECUTABLE_PREFIXES: tuple[str, ...] = (
+    "docs/",
+    "blog/",
+)
+
+EXECUTABLE_EXTENSIONS: frozenset[str] = frozenset(
+    {
+        ".ex",
+        ".exs",
+        ".heex",
+        ".leex",
+        ".eex",
+        ".ts",
+        ".tsx",
+        ".js",
+        ".jsx",
+        ".mjs",
+        ".cjs",
+        ".py",
+        ".rs",
+        ".sol",
+        ".sh",
+        ".bash",
+        ".zsh",
+        ".sql",
+        ".tla",
+        ".cfg",
+        ".c",
+        ".h",
+        ".cpp",
+        ".go",
+        ".rb",
+        ".pl",
+        ".lua",
+        ".wasm",
+    }
+)
+
+
+def is_non_executable_doc(rel_path: str) -> bool:
+    """Return True only when rel_path is clearly docs or non-executable media.
+
+    Fail-closed by design: any unmatched executable source, config, build, or
+    runtime file returns False so it triggers conservative validation instead
+    of silently becoming fast_noop.
+    """
+    normalized = rel_path.strip().lstrip("./")
+    if not normalized:
+        return True
+    if normalized.startswith("platform/priv/"):
+        return False
+    p = Path(normalized)
+    suffix = p.suffix.lower()
+    if suffix in EXECUTABLE_EXTENSIONS:
+        return False
+    if p.name in NON_EXECUTABLE_FILENAMES:
+        return True
+    if suffix in NON_EXECUTABLE_EXTENSIONS:
+        return True
+    if normalized.startswith(NON_EXECUTABLE_PREFIXES):
+        return True
+    return False
 
 
 def matches(rel_path: str, patterns: list[str]) -> bool:
@@ -60,19 +170,38 @@ def git_changed_files(base_ref: str) -> list[str]:
     return sorted(files)
 
 
-def classify_changes(registry: dict, changed_files: list[str]) -> tuple[bool, list[dict]]:
+def classify_changes(
+    registry: dict, changed_files: list[str]
+) -> tuple[bool, list[dict], list[str]]:
     core_patterns = registry.get("core_patterns", []) + registry.get("protected_guards", [])
     full_run = any(matches(f, core_patterns) for f in changed_files)
 
     if full_run:
-        return True, registry.get("paths", [])
+        return True, registry.get("paths", []), []
 
-    affected: list[dict] = []
-    for item in registry.get("paths", []):
-        owners = item.get("owners", []) + [item["e2e_test"], item["fuzz_test"]] + item.get("unit_tests", [])
-        if any(matches(f, owners) for f in changed_files):
-            affected.append(item)
-    return False, affected
+    paths = registry.get("paths", [])
+    path_patterns = [
+        item.get("owners", []) + [item["e2e_test"], item["fuzz_test"]] + item.get("unit_tests", [])
+        for item in paths
+    ]
+
+    affected_indices: set[int] = set()
+    unmapped_runtime_files: list[str] = []
+
+    for f in changed_files:
+        matched_any = False
+        for idx, owners in enumerate(path_patterns):
+            if matches(f, owners):
+                affected_indices.add(idx)
+                matched_any = True
+        if not matched_any and not is_non_executable_doc(f):
+            unmapped_runtime_files.append(f)
+
+    if unmapped_runtime_files:
+        return True, paths, unmapped_runtime_files
+
+    affected = [paths[idx] for idx in sorted(affected_indices)]
+    return False, affected, []
 
 
 def run_step(label: str, cmd: list[str], cwd: Path) -> None:
@@ -100,6 +229,7 @@ def main() -> int:
         changed_files: list[str] = []
         full_run = True
         affected = registry["paths"]
+        unmapped_runtime_files: list[str] = []
     else:
         if args.files is not None:
             changed_files = args.files
@@ -107,7 +237,7 @@ def main() -> int:
             changed_files = git_changed_files(args.base)
         else:
             changed_files = git_changed_files("HEAD")
-        full_run, affected = classify_changes(registry, changed_files)
+        full_run, affected, unmapped_runtime_files = classify_changes(registry, changed_files)
 
     affected_ids = [p["id"] for p in affected]
     test_files: list[str] = []
@@ -124,12 +254,20 @@ def main() -> int:
         "full_run": full_run,
         "affected_paths": affected_ids,
         "test_files": test_files,
+        "unmapped_runtime_files": unmapped_runtime_files,
         "fast_noop": (not full_run and len(affected_ids) == 0),
     }
 
     if args.dry_run:
         print(json.dumps(plan, indent=2))
         return 0
+
+    if unmapped_runtime_files:
+        print(
+            "CONSERVATIVE_FALLBACK: unmapped runtime/source file(s) "
+            f"({', '.join(unmapped_runtime_files)}); running full golden-path validation.",
+            flush=True,
+        )
 
     # Always run fast unbypassable guards first
     guard_cmd = ["python3", "scripts/check-guards.py"]
