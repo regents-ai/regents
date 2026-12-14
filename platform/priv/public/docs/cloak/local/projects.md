@@ -34,7 +34,7 @@ Click **`+` (New Project)** to open the **Project Editor** (`ProjectProfileEdito
 ## Use Cases
 
 ### Use Case 1: Consulting Across Competing Clients Without Cross-Bleed
-Create one Project per client (`Client Alpha`, `Client Beta`), each with its own local repository folders and **Private Words**. Switching projects guarantees Client Alpha's documents never surface in Client Beta's Local RAG answers, and Client Beta's internal codenames never leak unmasked in cloud queries.
+Create one Project per client (`Client Alpha`, `Client Beta`), each with its own local repository folders and **Private Words**. Switching projects scopes Client Alpha's folders strictly to Client Alpha's Local RAG answers, and masks configured Client Beta Private Words before proxied cloud inference requests leave `http://127.0.0.1:8742` (note that an external coding agent's own host shell commands and non-proxy network calls remain outside Cloak's inference proxy).
 
 ### Use Case 2: Zero-Setup Redaction for Pre-Launch Codenames
 Standard regexes catch emails and API keys, not proprietary product names like `Project Quicksilver`. Adding `Project Quicksilver` to **Private Words** masks it cleanly to `[TERM_1]` across both Cloud Chat and Connected Apps (Cloak Incognito), rehydrating locally only in human-facing reply prose (never in raw shell/tool arguments).

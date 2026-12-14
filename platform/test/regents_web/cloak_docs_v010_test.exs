@@ -236,8 +236,43 @@ defmodule RegentsWeb.CloakDocsV010Test do
       end
 
       chutes_md = DocsLive.read("/docs/cloak/cloud/chutes").markdown
-      assert chutes_md =~ "macOS and Linux only"
-      assert chutes_md =~ "ML-KEM-768"
+      assert chutes_md =~ "501 chutes_e2ee_not_configured"
+      assert chutes_md =~ "macOS, Windows, and Linux"
+      refute chutes_md =~ "supportedPlatforms.windows = false"
+      refute chutes_md =~ "connects straight to confidential miner enclaves"
+
+      near_md = DocsLive.read("/docs/cloak/cloud/near-ai").markdown
+      assert near_md =~ "buffers the complete response before verifying"
+      assert near_md =~ "streaming: false"
+
+      venice_md = DocsLive.read("/docs/cloak/cloud/venice").markdown
+      assert venice_md =~ "Venice's Official Client"
+      assert venice_md =~ "SpendLedger"
+
+      zkapi_md = DocsLive.read("/docs/cloak/cloud/zkapi").markdown
+      assert zkapi_md =~ "macOS-Only Today"
+      assert zkapi_md =~ "zkapi_supported_on_platform == false"
+
+      apps_md_trust = DocsLive.read("/docs/cloak/apps").markdown
+      assert apps_md_trust =~ "outside Cloak's inference proxy"
+
+      firewall_md = DocsLive.read("/docs/cloak/firewall").markdown
+      assert firewall_md =~ "outside Cloak's inference proxy"
+
+      claude_md = DocsLive.read("/docs/cloak/claude-code").markdown
+      assert claude_md =~ "outside Cloak's inference proxy"
+      refute claude_md =~ "physically unable to reach upstream providers"
+
+      surplus_md = DocsLive.read("/docs/cloak/cloud/surplus").markdown
+      assert surplus_md =~ "outside Cloak's inference proxy"
+
+      install_md = DocsLive.read("/docs/cloak/install").markdown
+      assert install_md =~ "Published Desktop Support Matrix"
+      assert install_md =~ "Ubuntu 24.04 LTS / Fedora 41+"
+      assert install_md =~ "cloak-win-sandbox"
+
+      private_md = DocsLive.read("/docs/cloak/private").markdown
+      assert private_md =~ "Do NOT Send Funds to `ERC-5564` Stealth"
 
       darkbloom_md = DocsLive.read("/docs/cloak/work/darkbloom").markdown
       assert darkbloom_md =~ "macOS only"
@@ -364,6 +399,22 @@ defmodule RegentsWeb.CloakDocsV010Test do
         assert caps_json["formalSummary"]["tlaModels"] == 47
         assert caps_json["formalSummary"]["tlaConfigs"] == 219
         assert caps_json["providerSummary"]["totalRouteDefinitions"] >= 19
+
+        chutes_cap = Enum.find(caps_json["routes"], &(&1["id"] == "chutes"))
+
+        assert chutes_cap["supportedPlatforms"] == %{
+                 "macos" => true,
+                 "linux" => true,
+                 "windows" => true
+               }
+
+        zkapi_cap = Enum.find(caps_json["routes"], &(&1["id"] == "zkapi"))
+
+        assert zkapi_cap["supportedPlatforms"] == %{
+                 "macos" => true,
+                 "linux" => false,
+                 "windows" => false
+               }
       after
         if is_nil(prev_app_surfaces) do
           Application.delete_env(:regents, :app_surfaces)
@@ -399,7 +450,9 @@ defmodule RegentsWeb.CloakDocsV010Test do
         "source code never leaves your machine",
         "zero-leakage distillation",
         "local mode only (100% offline)",
-        "/releases/latest/"
+        "/releases/latest/",
+        "connects straight to confidential miner enclaves",
+        "supportedplatforms.windows = false"
       ]
 
       for path <- @all_cloak_paths do

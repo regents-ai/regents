@@ -350,7 +350,7 @@ defmodule RegentsWeb.Cloak.Guides do
 
     # #{guide.title}
 
-    > **Included in Cloak `#{checksums.release}` #{checksums.channel}:** Cloak `#{checksums.release}` ships with bundled Tor, global **Anon only** mode, and **Private Funds** (Privacy Pools v2, RAILGUN, and ERC-5564 Stealth) on Mac. On first use, accept the local **Cloak Private Funds Beta Terms**; on macOS, Cloak downloads the signed, Apple-notarized `anon_funds_ppv2` proving pack on demand.
+    > **Included in Cloak `#{checksums.release}` #{checksums.channel}:** Cloak `#{checksums.release}` ships with bundled Tor, global **Anon only** mode (macOS), and **Private Funds** (Privacy Pools v2 and RAILGUN testnet preview) on Mac. On first use, accept the local **Cloak Private Funds Beta Terms**; on macOS, Cloak downloads the signed, Apple-notarized `anon_funds_ppv2` proving pack on demand. *(Do not send funds to `ERC-5564` `st:` stealth addresses—incoming announcement scanning and sweeping are not implemented yet.)*
 
     ## 1. Install Cloak (macOS — No Account Needed)
 
@@ -596,7 +596,7 @@ defmodule RegentsWeb.Cloak.Guides do
 
     ### Withdraw or Pay Privately
 
-    1. Choose **Withdraw / Pay** and enter a fresh recipient address (**never** your original funding EOA — or generate a one-time ephemeral / ERC-5564 stealth address).
+    1. Choose **Withdraw / Pay** and enter a fresh recipient `0x` address (**never** your original funding EOA, and **do not** send to `ERC-5564` `st:` stealth addresses—scanning and sweeping are not implemented yet; use a fresh Cloak ephemeral wallet instead).
     2. Review the relayer fee cap and confirm with **Touch ID**.
     3. Cloak generates the Groth16 proof locally inside a **zero-network sandbox** and submits it to the Privacy Pools v2 relayer over a brand-new isolated Tor circuit separate from earlier RPC and ASP syncs.
 

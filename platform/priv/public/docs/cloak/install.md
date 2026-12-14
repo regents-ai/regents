@@ -2,6 +2,19 @@
 
 Regents Cloak ships native installers for **macOS** (Apple silicon), **Windows** (`x64`), and **Linux** (`x64` and `ARM64`), plus **iOS** and **Android** mobile companions. Choose your platform on the [download page](/cloak/download). Before opening a file, check its exact name and SHA-256 against the matching [release on GitHub](https://github.com/regents-ai/cloak/releases).
 
+## Published Desktop Support Matrix & Scope Boundaries
+
+Cloak separates **portable 3-OS desktop capabilities** from OS-specific or experimental modules so you know exactly what qualifies on your machine before installing:
+
+- **macOS:** Apple Silicon (`arm64`) — **macOS 15+** (full native Local MLX/GGUF + Seatbelt + Touch ID; `SpeechAnalyzer` dictation requires **macOS 26+**; Darkbloom host serving requires **macOS 27+**).
+- **Windows:** **Windows 11 (`x86_64`)** — Tauri v2 + WebView2 + DPAPI + Windows Hello + `cloak-win-sandbox` AppContainer.
+- **Linux:** **Ubuntu 24.04 LTS / Fedora 41+ (`x86_64`, kernel `>= 6.7` for Landlock ABI v4)** + `bubblewrap` + Freedesktop Secret Service (`oo7`) + Polkit; `.deb`, `.rpm`, and `.AppImage` packages (ARM64 `.deb`/`.rpm` also published).
+- **Portable across macOS, Windows, and Linux:** Local GGUF/MLX models, Cloak Incognito (`127.0.0.1:8742`), 3-OS cloud providers (NEAR AI TEE, Phala, Venice, Surplus, OpenGradient, Boundless, Orbio, Chutes Standard HTTPS, Prime, OpenRouter, Engy, DeepInfra, AkashML), Privacy Pools v2 core, and Taskmarket core.
+- **Excluded from the 3-OS common support promise today:**
+  - *macOS-only:* **`zkAPI` (`Anon only` / Anon Cloud)**, **Darkbloom** host serving (`macOS 27+`), **Malibu Host**, **POIDH**, **IMD**, and full **Antseed** Serve/Colony.
+  - *Specialized science & simulated/unvalidated markets:* **Bio / Molecule / BioEmu2-MLX / marimo Notebooks**, simulated **Arkhai SCM**, **Yukon**, and **Pearl** (pending live-key QA).
+  - *Dev-gated, compile-excluded, or incomplete financial/PQ rails:* **SEAL**, **Zama**, **Aztec**, **Tacit/STARFISH**, **PQAI / LeanSPHINCS / LeanPCS**, **CoW / Across** mainnet swaps, **Zcash** mainnet, **RAILGUN** mainnet, **Hardware HID** live I/O, and **`ERC-5564` stealth address receive/sweep** (do **not** send funds to `st:` stealth addresses — scanning and sweeping are not implemented yet).
+
 ## Install on macOS (Apple silicon, macOS 26+)
 
 **Mac 0.10.10 Stable (build 919)** is the current public Stable release (the same signed and notarized app as Beta build 919). **Mac 0.11.0 Beta (build 1188)** is also live on the separate Beta feed (`app/beta-appcast.xml`).
@@ -141,7 +154,7 @@ TestFlight shows which build you can install. Check the [iPhone guide](/docs/iph
 When you launch Cloak for the first time, the **Welcome Tour** (`⌘/` to reopen anytime) walks you through four choices that set up every downstream pillar:
 
 1. **Review the combined offline Beta Terms (Optional for Wallets):** Accepting the offline Beta Terms once unlocks optional Private Cloud wallet creation (`Venice`, `Boundless`, `Surplus`, `OpenGradient $OPG`, `zkAPI`) and **Private Funds** without requiring you to deposit money first.
-2. **Choose your starting Security Profile (`Connections`):** Pick **`Local only`** (zero internet for models/wallets), **`Anon only`** (`Local` + `zkAPI` over Tor + cover traffic + prompt rewriter), or **`All modes`** (default — unlocks all 14 core cloud providers, Private Funds, Taskmarket, and signed auto-updates).
+2. **Choose your starting Security Profile (`Connections`):** Pick **`Local only`** (zero internet for models/wallets), **`Anon only`** (*macOS-only today:* `Local` + `zkAPI` over Tor + cover traffic + prompt rewriter), or **`All modes`** (default — unlocks cross-OS cloud providers, Private Funds, Taskmarket, and signed auto-updates).
 3. **Pick a Local Everyday Model (Optional):** Let Cloak match a model to your exact RAM/VRAM in [Models & Studio](/docs/cloak/local/models) — for example **Qwen 3.5 4B** on 8 GB Macs, **Inkling 2 Mini Fast MLX** on 16–24 GB Macs, **Qwen4-35B-A3B** MoE on 32 GB+ Macs, or **Qwen 3.5 9B / Inkling Ora** on Windows/Linux GPUs — or attach an existing **Ollama** or **LM Studio** server at `$0`.
 4. **Optionally connect your coding agents & phone:** Open [Connected Apps & Cloak Incognito](/docs/cloak/apps) for 1-click wiring to Claude Code, Codex, OpenCode, or Hermes 1.0, and check [Quick Controls](/docs/cloak/quick-controls) to bind your global **Quick Bar** and **Radial Command Wheel** shortcuts.
 
@@ -183,8 +196,8 @@ Install Cloak on your Mac Studio (or Windows GPU desktop) for heavy local `Qwen4
   - App data dir: `~/Library/Application Support/Regents Cloak/` (`0o700`, excluded from Spotlight/Time Machine where supported; contains `models/`, `pay/disk.img`, `wallet/`, `taskmarket/`, `rag/`, `control/boot/`).
   - On-demand runtime packs: `vmlx` (Apple MLX), `linux_vm` (`2048 MiB` demand-paged boot / `512 MiB` idle virtio-balloon Sealed Linux MicroVM), `anon_funds_ppv2` (`~91 MB` Apple-notarized `@0xbow/privacy-pools-v2-sdk@1.1.0` worker, `PROD_EXCLUSION_OK`), `orbio_incognito` (Apple-notarized sandboxed zero-network Orbio Incognito E2EE worker), and optional `anon_funds_zcash` (Zcash Testnet Beta).
 - **Windows / Linux differences:**
-  - Windows (`Tauri v2`): `.exe` (NSIS) / `.msi`, DPAPI secret storage, Hyper-V `amd64` microVM, `tauri-plugin-updater`.
-  - Linux (`Tauri v2`): `.deb` and `.rpm` (`x64` and `ARM64`), AppImage (`x64` only), `bubblewrap` (`--unshare-net`) + Landlock LSM worker sandbox, Freedesktop Secret Service (`oo7`), `systemd --user` expiry timers.
+  - Windows (`Tauri v2`, Windows 11 `x86_64`): `.exe` (NSIS) / `.msi`, WebView2, DPAPI secret storage, Windows Hello, `cloak-win-sandbox` AppContainer, `tauri-plugin-updater`. (`zkAPI`, `Darkbloom`, and `Malibu Host` are macOS-only.)
+  - Linux (`Tauri v2`, Ubuntu 24.04 LTS / Fedora 41+ `x86_64` kernel `>= 6.7` + `ARM64` `.deb`/`.rpm`): `.deb`, `.rpm`, and `x64` `.AppImage`, `bubblewrap` (`--unshare-net`) + Landlock ABI v4 worker sandbox, Freedesktop Secret Service (`oo7`), Polkit. (`zkAPI`, `Darkbloom`, and `Malibu Host` are macOS-only.)
 - See the [download page](/cloak/download) for current platform versions. The public Mac release uses Apple Developer ID, notarization and Sparkle. The optional ML-DSA-65 checksum signature is inactive.
 
 </details>

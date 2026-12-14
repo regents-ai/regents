@@ -5,6 +5,8 @@ This quickstart gets **Claude Code**, **Codex**, **OpenCode**, **Goose**, **Herm
 > **Terminology map:** **Local AI** is Cloak's offline chat mode (`⌘1`), **Local ($0)** is the zero-cost Cloak Incognito rail, and **`Local Mac only`** / **`Local only`** is the master Security Profile (**Settings → General → Allowed connections**) that hard-blocks all cloud chat modes, cloud Cloak Incognito rails, wallets, and network serving.
 
 > **How this connects Cloak's five pillars:** Wiring your coding CLI once to `127.0.0.1:8742` ties **Local AI** (`$0` local models), **Private Cloud AI** (multi-provider switching & failover), **Cloak Incognito** (unified tool wiring + Context MCP + Hermes + Yukon), **Security Settings** (instant profile locks + Tor/microVM isolation), and **Private Payments** (`SpendLedger` + `ShieldedGrantLedger`) into one controllable local control point.
+>
+> **Honest External-Agent Trust Boundary:** Cloak controls inference requests sent through **`http://127.0.0.1:8742`** and workspace calls through **`/v1/context/mcp`**. Your external coding agent's own host shell commands, filesystem access, and direct non-proxy network calls remain **outside Cloak's inference proxy** unless separately confined by the OS or agent.
 
 ## Your First 5 Minutes
 
@@ -153,8 +155,8 @@ curl -i http://127.0.0.1:8742/v1/messages \
 
 ## Use Cases
 
-### Use Case 1: Safe Claude Code Refactoring Inside Sensitive Repos
-Wire Claude Code in 1 click, set a `$10/day` Spend Guardrail, bind your repo's [Project Profile](/docs/cloak/local/projects), and keep `.env` secrets physically unable to reach upstream providers.
+### Use Case 1: Guarded Claude Code Refactoring Inside Sensitive Repos
+Wire Claude Code in 1 click, set a `$10/day` Spend Guardrail, bind your repo's [Project Profile](/docs/cloak/local/projects), and block `.env` secrets pre-send across all inference requests routed through `http://127.0.0.1:8742` (remembering that Claude Code's own host shell commands and non-proxy network tools remain outside Cloak's inference proxy).
 
 ### Use Case 2: Running Hermes 1.0 With `$0` Local Context Compaction
 Let Cloak compress long Hermes coding sessions locally on `$0` models and enforce a clean Cloud Migration Audit before any escalation touches a paid cloud API.

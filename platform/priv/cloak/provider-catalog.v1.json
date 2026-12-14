@@ -150,7 +150,7 @@
       "supportsLiveModels": true,
       "capabilities": { "streaming": false, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": false, "regionFilter": false, "proofParameter": false, "upstreamCancellation": false },
       "cancellationSemantics": "nonCancellableOnceAccepted",
-      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "supportedPlatforms": { "macos": true, "linux": false, "windows": false },
       "privacyMatrix": {
         "executionLocation": "directCloudHost",
         "accountLinkage": "unlinkableZkTicket",
@@ -332,11 +332,11 @@
       "supportsLiveModels": true,
       "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": false, "regionFilter": false, "proofParameter": true, "upstreamCancellation": false },
       "cancellationSemantics": "streamAbortBestEffort",
-      "supportedPlatforms": { "macos": true, "linux": true, "windows": false },
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
       "privacyMatrix": {
         "executionLocation": "directCloudHost",
         "accountLinkage": "accountApiKey",
-        "retentionPolicy": { "kind": "providerStandard", "policySource": "https://chutes.ai (Standard HTTPS active; Attested ML-KEM-768 E2EE session negotiation is not yet wired and fails closed if enabled)", "checkedAt": "2026-12-10" },
+        "retentionPolicy": { "kind": "providerStandard", "policySource": "https://chutes.ai (Standard HTTPS active across macOS, Windows, and Linux; Attested ML-KEM-768 E2EE session negotiation is not yet wired and fails closed with HTTP 501 chutes_e2ee_not_configured if enabled)", "checkedAt": "2026-12-14" },
         "plaintextAccess": "servingHostOnly",
         "verificationStatus": "none",
         "paymentVisibility": { "accountBilled": { "meteringDelayNote": "Billed to your Chutes account; gateway sees routing & billing metadata." } }

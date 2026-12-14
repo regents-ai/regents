@@ -351,7 +351,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/cloud/chutes",
              name: "Chutes",
              description:
-               "Bittensor SN64 inference with attested ML-KEM-768 E2EE instances and zero HTTPS fallback (macOS & Linux only).",
+               "Bittensor SN64 Standard HTTPS inference across macOS, Windows, and Linux; attested E2EE is not yet wired and fails closed (HTTP 501 chutes_e2ee_not_configured).",
              source: {:cloak_file, "cloud/chutes"}
            },
            %{

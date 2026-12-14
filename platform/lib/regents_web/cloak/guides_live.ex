@@ -527,7 +527,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
                       <strong>Cloak {@checksums.release}</strong>
                       includes bundled Tor, global <code>Anon only</code>
                       mode, and <strong>Private Funds</strong>
-                      (Privacy Pools v2, RAILGUN, and ERC-5564 Stealth) on Mac. On first use, accept the local <strong>Cloak Private Funds Beta Terms</strong>; on macOS, Cloak downloads the signed, Apple-notarized
+                      (Privacy Pools v2 and RAILGUN testnet preview) on Mac. On first use, accept the local <strong>Cloak Private Funds Beta Terms</strong>; on macOS, Cloak downloads the signed, Apple-notarized
                       <code>anon_funds_ppv2</code>
                       proving pack on demand.
                     </p>
@@ -1770,7 +1770,9 @@ defmodule RegentsWeb.Cloak.GuidesLive do
           <li>
             <strong>Withdraw or Pay Privately:</strong>
             Choose <strong>Withdraw / Pay</strong>, enter a fresh recipient address (<em>never</em>
-            your original funding EOA — or use Cloak’s one-time ephemeral / ERC-5564 stealth address), review the relayer fee cap, and confirm with <strong>Touch ID</strong>. Cloak proves the withdrawal locally inside a
+            your original funding EOA — use a fresh Cloak one-time ephemeral <code>0x</code>
+            address, and do not send to <code>ERC-5564</code> <code>st:</code>
+            stealth addresses since scanning and sweeping are not implemented yet), review the relayer fee cap, and confirm with <strong>Touch ID</strong>. Cloak proves the withdrawal locally inside a
             <strong>zero-network sandbox</strong>
             and submits it to the Privacy Pools v2 relayer over a brand-new isolated Tor circuit separate from earlier RPC and ASP syncs.
           </li>
@@ -2093,7 +2095,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
 
         <rect x="562" y="24" width="186" height="62" rx="8" class="cg-svg-box cg-svg-box--ok" />
         <text x="574" y="48" class="cg-svg-label">4. Relayed Withdraw</text>
-        <text x="574" y="67" class="cg-svg-sub">Fresh / stealth recipient</text>
+        <text x="574" y="67" class="cg-svg-sub">Fresh 0x recipient</text>
 
         <%!-- Emergency Ragequit Branch --%>
         <path

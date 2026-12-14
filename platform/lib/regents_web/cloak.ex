@@ -929,7 +929,7 @@ defmodule RegentsWeb.Cloak do
       name: "Anon Inference",
       group: "cloud",
       group_label: "Cloud AI",
-      subtitle: "One-time ZK ETH proofs over Tor",
+      subtitle: "One-time ZK ETH proofs over Tor (macOS)",
       href: "https://zkapi.openanonymity.ai",
       icon: "zkapi",
       tags: ["unlinkable", "anon_net"]
@@ -959,7 +959,7 @@ defmodule RegentsWeb.Cloak do
       name: "Chutes",
       group: "cloud",
       group_label: "Cloud AI",
-      subtitle: "Attested ML-KEM-768 E2EE / HTTPS",
+      subtitle: "Standard HTTPS (E2EE fails closed 501)",
       href: "https://chutes.ai",
       icon: "chutes",
       tags: []

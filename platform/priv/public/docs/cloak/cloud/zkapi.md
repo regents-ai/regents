@@ -2,7 +2,9 @@
 
 **Anon Inference (`zkAPI`)** lets you pay for frontier cloud AI (including Anthropic Claude Sonnet and Opus tiers) from a single Ethereum Mainnet `ETH` deposit—**without giving the inference provider an email, account, reusable wallet address, or static API key**. Inspired by Vitalik Buterin's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793) private AI stack and built on [Open Anonymity's zkAPI](https://zkapi.openanonymity.ai) ([github.com/ethereum/zkapi](https://github.com/ethereum/zkapi)), every single turn proves deposit ownership in zero knowledge inside a NIC-less Sealed Linux MicroVM and leases a brand-new one-time API key over an isolated Tor circuit.
 
-> **How `zkAPI` fits into Cloak's unified system:** It is the only cloud provider permitted under the strict **`Anon only`** [Security Profile](/docs/cloak/settings/security), which locks **Tor**, **Live Cover Traffic**, and the **`Qwen 3.5 9B` Local Prompt Rewriter** **ON** across both [Chat](/docs/cloak/chat) (`⌘4`) and [Connected Apps (Cloak Incognito)](/docs/cloak/apps). Combine it with [Private Data Mask](/docs/cloak/firewall) pre-send secret blocking, fund `ETH` cleanly from [Cross-Rail Bridge](/docs/cloak/cloud), or shield-withdraw ETH via [Private Funds](/docs/cloak/private) before depositing.
+> **Platform Scope (macOS-Only Today):** **Anon Inference (`zkAPI` / `Anon only`) is currently supported on macOS (Apple Silicon) only (`zkapi_supported_on_platform == true` on macOS; `false` on Windows and Linux).** It is excluded from Cloak's 3-OS common desktop release promise until a verified Windows/Linux Sealed VM ships. Windows and Linux users should use [Local AI](/docs/cloak/local/models) or cross-OS cloud routes ([NEAR AI](/docs/cloak/cloud/near-ai), [Phala](/docs/cloak/cloud/phala), [Venice](/docs/cloak/cloud/venice), [Surplus](/docs/cloak/cloud/surplus), or [OpenGradient](/docs/cloak/cloud/opengradient)).
+
+> **How `zkAPI` fits into Cloak's unified system:** On macOS, it is the only cloud provider permitted under the strict **`Anon only`** [Security Profile](/docs/cloak/settings/security), which locks **Tor**, **Live Cover Traffic**, and the **`Qwen 3.5 9B` Local Prompt Rewriter** **ON** across both [Chat](/docs/cloak/chat) (`⌘4`) and [Connected Apps (Cloak Incognito)](/docs/cloak/apps). Combine it with [Private Data Mask](/docs/cloak/firewall) pre-send secret blocking, fund `ETH` cleanly from [Cross-Rail Bridge](/docs/cloak/cloud), or shield-withdraw ETH via [Private Funds](/docs/cloak/private) before depositing.
 
 ## Why It Exists & What It Protects Against
 
@@ -29,11 +31,11 @@ Even when an API claims "no logs," traditional cloud billing ties every prompt t
 
 Cloak builds overlapping safeguards so you never lose deposits by surprise:
 - Live expiry countdown and escalating warning badges in **Cloud AI → Anon Inference** and **Settings → Status & Proofs → Expiry Alerts**.
-- Scheduled OS notifications at **Days 20, 25, 28, and 29 (24-hour urgent notice)**—backed by `systemd --user` timers on Linux and **Enable Alerts / Test Alert** controls on macOS.
+- Scheduled macOS notifications at **Days 20, 25, 28, and 29 (24-hour urgent notice)**—with **Enable Alerts / Test Alert** controls inside **Settings → Status & Proofs → Expiry Alerts**.
 - Optional **Auto-withdraw 3 days before expiry** toggle (keep enough ETH outside the deposit for withdrawal gas).
-- **Mac/PC must be awake:** Expiry notifications and auto-withdraw can only fire if your computer is powered on, awake, and running Cloak before day 30.
+- **Mac must be awake:** Expiry notifications and auto-withdraw can only fire if your Mac is powered on, awake, and running Cloak before day 30.
 
-> **Windows & Linux Note:** Both Windows (`Hyper-V` `amd64` VM when available + `cloak-pay`) and Linux (`cloak-pay` + `bwrap`/Landlock + `systemd --user` day-20/25/28 expiry timers) support full `zkAPI` inference and 30-day withdrawal alerts. Remember to withdraw active `zkAPI` deposits and **Transfer…** ETH out before wiping a disk, because `zkAPI` intentionally avoids portable seed exports (`disk.img` custody model).
+> **Windows & Linux Note:** **`zkAPI` (`Anon Cloud`) is macOS-only today** (`zkapi_supported_on_platform == false` on Windows and Linux in `cloak @ 7233aef9`). Windows and Linux builds fail closed on `zkAPI` calls and exclude `zkAPI` from the common 3-OS release promise until Sealed VM execution ships across those OSes. On macOS, always withdraw active `zkAPI` deposits and **Transfer…** ETH out before wiping a disk, because `zkAPI` intentionally avoids portable seed exports (`disk.img` custody model).
 
 ## Use Cases
 
@@ -63,6 +65,6 @@ Leave `$10–$20` in your deposit with **Auto-withdraw 3 days before expiry** tu
 - **Escrow tiers:** `$1.00` (Tier 1), `$2.00` (Tier 3), `$3.00` (Tier 5), `$4.50` (Tier 25 — unlocks Anthropic Claude Sonnet/Opus), `$6.00` (Tier 100); settles to actual token cost per sequential turn (`~35–78s` turnaround).
 - **Custody & expiry:** LUKS2 1 GiB sparse disk image (`~/Library/Application Support/Regents Cloak/pay/disk.img` on macOS) unlocked inside microVM for `cloak-pay` only. Single active deposit cap; 30-day protocol `claimExpired` window; `ExpiryGuard` warns Days 20/25/28/29 with opt-in Day 27 auto-withdraw.
 - **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "unlinkableZkTicket"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "servingHostOnly"`, `verificationStatus: "none"`, `paymentVisibility: "unlinkableEthDeposit"`. Does **not** hide text/history/timing correlation.
-- **4-state status:** Active and released across macOS, Windows, and Linux in `0.10.6` (`requirements`: `16 GB+` RAM recommended for rewriter + microVM).
+- **4-state status:** Active on **macOS (Apple Silicon) only** (`supportedPlatforms: macos = true, windows = false, linux = false`; `zkapi_supported_on_platform == false` on Windows/Linux; `16 GB+` RAM recommended for rewriter + microVM). Excluded from the 3-OS common desktop release promise until Win/Linux Sealed VMs ship.
 
 </details>
