@@ -148,15 +148,23 @@ def event_ts(ev):
 latest = max(exits, key=event_ts)
 req = latest.get("request") if isinstance(latest.get("request"), dict) else {}
 ee = req.get("exit_event") if isinstance(req.get("exit_event"), dict) else {}
+if not ee or not ee.get("exited_at"):
+    print(f"ERROR: migrator exit event missing exit_event.exited_at: {latest!r}", file=sys.stderr)
+    sys.exit(1)
 if ee.get("oom_killed") is True:
     print("ERROR: migrator machine was OOM-killed", file=sys.stderr)
     sys.exit(1)
-exit_code = ee.get("exit_code")
-if exit_code is None and "exit_code" in latest:
-    exit_code = latest.get("exit_code")
-if type(exit_code) is not int or exit_code != 0:
-    print(f"ERROR: migration exited with non-zero code {exit_code!r}", file=sys.stderr)
+if ee.get("requested_stop") is True:
+    print("ERROR: migrator machine stopped by external request", file=sys.stderr)
     sys.exit(1)
+# Fly Machines API serializes MachineExitEvent with Go json omitempty, so clean
+# zero values (exit_code=0, signal=0, guest_exit_code=0, guest_signal=0) are
+# omitted from exit_event while any non-zero failure value is emitted explicitly.
+for field in ("exit_code", "guest_exit_code", "signal", "guest_signal"):
+    val = ee.get(field, 0)
+    if type(val) is not int or val != 0:
+        print(f"ERROR: migration exited with non-zero {field}={val!r}", file=sys.stderr)
+        sys.exit(1)
 ' <<<"$status_json"; then
     echo "==> Migration failed; recent logs from $migrator_machine_id:" >&2
     fly logs --app "$migrator_app" --machine "$migrator_machine_id" --no-tail >&2 || true
