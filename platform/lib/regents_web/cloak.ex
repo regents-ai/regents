@@ -288,9 +288,9 @@ defmodule RegentsWeb.Cloak do
     },
     %{
       name: "Private Cloud",
-      tag: "TEE · Tor · 14+",
+      tag: "TEE · Tor · 19 defs",
       meta: "NEAR · Venice · Phala · Pearl · zkAPI",
-      badge: "14 providers"
+      badge: "16 cloud"
     },
     %{
       name: "Private Money",
@@ -409,10 +409,10 @@ defmodule RegentsWeb.Cloak do
     },
     %{
       id: "private-cloud",
-      ram: "14 Cloud providers + Pearl & Malibu (0.11.0 Beta)",
+      ram: "19 Provider defs · 16 Cloud providers (0.11.0 Beta)",
       name: "Private cloud AI aggregator",
       body:
-        "Unites 14 cloud providers (NEAR AI E2EE v4 TEE, Venice Private/TEE + DIEM, Boundless Tempo MPP, Surplus :zdr, Phala gateway proofs, Orbio, OpenGradient, Chutes, Prime, OpenRouter, Engy, DeepInfra, AkashML, and zkAPI over Tor) plus Pearl Inference (Global & Enterprise EU) and Malibu (pre-beta credits only) in 0.11.0 Beta — governed by PolicyEpoch, Local only / Anon only / All modes, Strict Offline Session, and Cloak Incognito (127.0.0.1:8742).",
+        "Unites 19 provider definitions (local + 16 cloud taxonomy providers: 14 core providers — NEAR AI E2EE v4 TEE, Venice Private/TEE + DIEM, Boundless Tempo MPP, Surplus :zdr, Phala gateway proofs, Orbio, OpenGradient, Chutes, Prime, OpenRouter, Engy, DeepInfra, AkashML, and zkAPI over Tor — plus Pearl Inference Global/Enterprise EU and Malibu pre-beta credits on 0.11.0 Beta) governed by PolicyEpoch, Local only / Anon only / All modes, Strict Offline Session, and Cloak Incognito (127.0.0.1:8742).",
       credit: [
         {:link, "NEAR AI", "https://cloud.near.ai"},
         {:text, " · "},
@@ -453,8 +453,8 @@ defmodule RegentsWeb.Cloak do
 
   @api_bullets [
     "Localhost-only http://127.0.0.1:8742 with per-app bearer keys, 1-click Test Connection, Unified Cross-App Agent Proposals inbox, and setup presets for 14+ tools (Claude Code, Codex, Grok Build, OpenCode, Goose, Hermes 1.0, Pi, Prime Agent, Aider, Cline, Continue, Zed)",
-    "Speaks Anthropic Messages (/v1/messages, streaming, tools, Claude aliases), OpenAI (/v1/chat/completions, /v1/models), and Local Context MCP (/v1/context/mcp)",
-    "Routes across Local ($0) and 14 Private Cloud providers (plus Pearl Inference & Malibu in 0.11.0 Beta) with opt-in Smart Private Cloud failover and PolicyEpoch / Strict Offline Session enforcement",
+    "Speaks Anthropic Messages (/v1/messages, streaming, tools, Claude aliases), OpenAI (/v1/chat/completions, /v1/models), and Local Context/Domain MCP (/v1/context/mcp — 79 live MCP tools across 9 app_platform domains in 0.11.0 Beta)",
+    "Routes across Local ($0) and 16 Private Cloud taxonomy providers (19 provider definitions incl. Pearl Inference & Malibu in 0.11.0 Beta) with opt-in Smart Private Cloud failover and PolicyEpoch / Strict Offline Session enforcement",
     "Private Data Mask: pre-send credential catching, Rewrite + Rehydration placeholder masking, and opt-in fail-closed Neural PII (NewmeanPII) with explicit Degraded (regex-only) mode",
     "Fail-closed Spend Guardrails: per-request, daily & monthly USD caps plus corrupt-ledger quarantine (503 spend_ledger_corrupted, never resets allowance)",
     "Built-in Pi coding agent inside an ephemeral NIC-less Linux microVM (APFS clonefile boot saves -270..570 MiB RAM), native cloak CLI (including cloak bench), Trust & Proofs receipts, and Secrets & SSH Broker"

@@ -273,6 +273,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
 
       eco_md = DocsLive.read("/docs/cloak/work/ecosystem").markdown
       assert eco_md =~ "Pre-beta credits only; USDC payouts are not live"
+      assert eco_md =~ "WorkHostPrimitives"
       assert eco_md =~ "Arkhai SCM"
       assert eco_md =~ "POIDH"
       assert eco_md =~ "IMD"
@@ -280,6 +281,16 @@ defmodule RegentsWeb.CloakDocsV010Test do
       pearl_md = DocsLive.read("/docs/cloak/cloud/pearl").markdown
       assert pearl_md =~ "Store prompts: Unknown / user declared"
       assert pearl_md =~ "Enterprise EU"
+      assert pearl_md =~ "systemPromptDraft"
+      assert pearl_md =~ "pearl_residency"
+
+      apps_md = DocsLive.read("/docs/cloak/apps").markdown
+      assert apps_md =~ "79"
+      assert apps_md =~ "DOMAIN_REGISTRY"
+
+      cloud_md = DocsLive.read("/docs/cloak/cloud").markdown
+      assert cloud_md =~ "19"
+      assert cloud_md =~ "16"
 
       aztec_md = DocsLive.read("/docs/cloak/private/aztec-tacit").markdown
       assert aztec_md =~ "testnet-only"
@@ -298,6 +309,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert bench_md =~ "cloak-bench/1"
       assert bench_md =~ "/cloak/benchmarks"
       assert bench_md =~ "cloak bench submit bench.json --yes"
+      assert bench_md =~ "narrow-only"
       assert bench_md =~ "community_corroborated"
       assert bench_md =~ "curated_reference"
       assert bench_md =~ "self_reported"

@@ -23,11 +23,11 @@ Every connected app has independent **Rules…** controls so you never need to d
 
 ## Personal Agent Home, Unified Proposals, Context MCP, Hermes 1.0 & Yukon
 
-In **`0.11.0` Beta**, Cloak Incognito expands into **Personal Agent Home + App Platform Primitives** (`origin/beta` & `feat/app-platform-primitives`):
+In **`0.11.0` Beta (`origin/beta`)**, Cloak Incognito expands into **Personal Agent Home + App Platform Primitives**:
 
-- **Unified Cross-App Agent Proposals Inbox & Sphere Galleries:** Review pending agent actions across Taskmarket, Notebooks (`Wallet Signing: Forbidden (Proposals Only)`), Bio/Molecule, Arkhai, IMD, and Connected Apps in one unified proposals inbox (`UnifiedAgentProposalsStore`, badged in the left rail), alongside descriptor-driven **Sphere Galleries** across Cloud, Private, Work, and Regents (`⌘⌥7` / `Ctrl+Alt+7`) featuring the authentic 13-block Regents crown mark.
+- **Unified Cross-App Agent Proposals Inbox & Sphere Galleries:** Review pending agent actions across Taskmarket, Notebooks (`Wallet Signing: Forbidden (Proposals Only)`), Bio/Molecule, Arkhai, IMD, Yukon, Malibu, and Connected Apps in one unified proposals inbox (`UnifiedAgentProposalsStore`, badged in the left rail), alongside descriptor-driven **Sphere Galleries** across Cloud, Private, Work, and Regents (`⌘⌥7` / `Ctrl+Alt+7`) featuring the authentic 13-block Regents crown mark.
 - **PolicyEpoch Authority Kernel & LocalOnly Two-Agent Handoff (`46` TLA+ models / `214` configs):** Enforces monotonic `PolicyEpoch` snapshots across all 8 canonical DTOs and owner-only (`O_CREAT|O_EXCL|O_NOFOLLOW`, `0600`) LocalOnly handoffs, while blocking Remote MCP Bridge under **`Anon only`** as well as **`Local only`** and **`Strict Offline Session`** (`849bbbff`).
-- **Local Context & Domain MCP (`POST /v1/context/mcp`):** Exposes 5 opt-in workspace context tools (`cloak_get_profile`, `cloak_search_library`, `cloak_get_memory`, `cloak_get_projects`, `cloak_write_draft`), 13 `cloak_tm_*` Taskmarket tools, `cloak_regents_describe` / `cloak_regents_prepare`, plus `0.11.0` Beta domain tools for `cloak_imd_*`, Arkhai SCM (5 tools), and Pearl Inference.
+- **Local Context & Domain MCP (`POST /v1/context/mcp`, `79` live MCP tools):** Exposes the 5 opt-in workspace context tools (`cloak_get_profile`, `cloak_search_library`, `cloak_get_memory`, `cloak_get_projects`, `cloak_write_draft`) plus descriptor-driven domain tools across all 9 `app_platform::DOMAIN_REGISTRY` domains (`taskmarket`, `science` Bio & Molecule, `notebooks`, `local_ai`, `imd`, `arkhai`, `pearl`, `regents`, and `malibu`)—enforcing `PolicyEpoch` and `offlineSessionEnforced` fail-closed.
 - **Hermes 1.0 Integration & Remote MCP Bridge:** Auto-syncs portable memory (`USER.md` / `MEMORY.md`), runs `$0` local context compaction, checks prompts with the **Cloud Migration Audit**, accepts `cloak`, `regents-cloak`, and `cloak-incognito` aliases, and mints expiring **`cloak-rmcp-…`** scoped leases with `domain_grants` (strictly disabled in `Local only`, `Anon only`, or `Strict Offline Session`).
 - **Yukon Research Workbench & Compete on Yukon:** Inspect local `labinius.fast` repos offline with Privacy Shield pre-flight ([Yukon Research Workbench](/docs/cloak/work/yukon)) and route solver runs through `http://127.0.0.1:8742` with live `Door.requests` attribution.
 
@@ -63,10 +63,10 @@ Issue a time-limited **`cloak-rmcp-…`** Remote MCP lease scoped strictly to `c
 **Written for agents:**
 
 - **Listen address & transport:** `http://127.0.0.1:8742` (configurable in **Settings → Developer**; `acceptLocalOnly = true`, CORS browser `Origin` headers rejected). Guest Pi microVM connects via `vsock:8742` to the identical host handler.
-- **API surface:** Anthropic Messages (`POST /v1/messages`, `?beta=true`, local `POST /v1/messages/count_tokens`), OpenAI Chat Completions (`GET /v1/models`, `POST /v1/chat/completions`), and Context/Taskmarket MCP (`POST /v1/context/mcp`, 18 tools: 5 context + 13 `cloak_tm_*`; `stdio` bridge via `cloak mcp-bridge`). `POST /v1/responses` returns `HTTP 404`.
+- **API surface:** Anthropic Messages (`POST /v1/messages`, `?beta=true`, local `POST /v1/messages/count_tokens`), OpenAI Chat Completions (`GET /v1/models`, `POST /v1/chat/completions`), and Context/Domain MCP (`POST /v1/context/mcp`, `79` live MCP tools on `0.11.0` Beta across 5 context tools + 9 `app_platform::DOMAIN_REGISTRY` domains: `taskmarket`, `science`, `notebooks`, `local_ai`, `imd`, `arkhai`, `pearl`, `regents`, `malibu`; `stdio` bridge via `cloak mcp-bridge`). `POST /v1/responses` returns `HTTP 404`.
 - **Auth & hashing:** Per-app bearer keys `cloak-<64 hex>` (`x-api-key` or `Authorization: Bearer`); stored SHA-256 hashed on disk.
 - **Tool detector (`14` tools):** `claudeCode`, `antigravity`, `opencode`, `goose`, `grokBuild` (Cursor compat), `codex`, `pi`, `primeAgent`, `fx`, `hermes`, `aider`, `cline`, `continue`, `zed`.
 - **Limits:** `8 MiB` body (`413 request_too_large`), `4,096` messages max, `8 MiB` rewritten transcript max, `256`-byte model ID cap, buffered SSE (`stream: true` waits for full atomic placeholder restore & `SpendLedger` accounting before streaming chunks).
-- **4-state status:** Active across macOS, Windows, and Linux in `0.10.6`.
+- **4-state status:** Active across macOS, Windows, and Linux in `0.11.0` Beta (`origin/beta` adds full `79`-tool `app_platform::DOMAIN_REGISTRY` + Unified Proposals inbox).
 
 </details>

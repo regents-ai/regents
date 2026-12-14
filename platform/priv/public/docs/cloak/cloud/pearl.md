@@ -5,7 +5,7 @@
 > **Honest scope & retention boundary (`0.11.0` Beta):**
 > - **Strictly inference only:** Cloak's Pearl integration strictly excludes Pearl Protocol L1 PoUW blockchain, node operation, `$PRL` wallets, SPV clients, mining, and dedicated compute provisioning.
 > - **Retention disclosure:** Cloak cannot verify your Pearl account's `Store prompts` setting via API and always surfaces **`Store prompts: Unknown / user declared`**.
-> - **Platform rollout:** Implemented on the macOS-first `0.11.0` Beta track (`feat/pearl-inference-macos`) over shared Rust `cloak-core::pearl`, `cloak-door`, FFI, CLI (`cloak pearl`), and Tauri compatibility layers.
+> - **Platform rollout:** Live on Cloak `0.11.0` Beta (`origin/beta`, macOS-first) over shared Rust `cloak-core::pearl`, `cloak-door`, `app_platform::DOMAIN_REGISTRY` (`cloak_pearl_*`), FFI, CLI (`cloak pearl`), and Tauri compatibility layers.
 
 ## Key Safeguards in Cloak's Pearl Integration
 
@@ -16,7 +16,7 @@
 2. **Dynamic Model Catalog (`GET /models`):** Zero hardcoded model IDs. If an upstream model returns `404`, Cloak refreshes the catalog and fails closed requiring explicit reselection rather than silently switching models.
 3. **Prepaid USD Credits & Hard `402` Stop:** Funded directly at [platform.pearlresearch.ai](https://platform.pearlresearch.ai) (opened through `ExternalBrowserConfirmSheet`). On HTTP `402` (insufficient prepaid credit), Cloak stops immediately with zero auto-retry and zero cross-provider failover.
 4. **Local JSON Schema Validation & Tool-Call Approval Gate:** Validate structured outputs locally against bounded JSON Schemas and review agent tool calls before execution, while routing OpenCode, Aider, Continue, Cline, or Claude Code through `127.0.0.1:8742` with your `sk-prl-infapi-…` key sealed in macOS Keychain.
-5. **PolicyEpoch & Tor Compliance:** Blocked immediately under `Local only`, `Anon only`, and **Strict Offline Session**; when configured for Tor, requires an active bundled Tor circuit before sending.
+5. **PolicyEpoch, Privacy Shield, Persistence & Tor Compliance:** Blocked immediately under `Local only`, `Anon only`, and **Strict Offline Session** (including fail-closed `offlineSessionEnforced` enforcement in Pearl MCP); scans `systemPromptDraft` through Privacy Shield before send; persists `pearl_residency`, custom URL, and `pearl_tor` cleanly across `CloakConfig` and `CloudRouteSettings`; and when configured for Tor, requires an active bundled Tor circuit before sending.
 
 ## Setup & CLI Usage (`0.11.0` Beta)
 
@@ -35,9 +35,9 @@
 
 **Written for agents:**
 
-- **Code paths:** `core/crates/cloak-core/src/pearl/{mod.rs, catalog.rs, schema_tools.rs, mcp.rs}`, `core/crates/cloak-door/src/providers/pearl.rs`, `core/crates/cloak-ffi/src/dispatch.rs` (`pearl.*`), `cloak pearl` CLI, macOS SwiftUI (`PearlStore.swift`, `PearlWorkspaceView.swift`).
-- **Endpoints:** `https://inference.pearlresearch.ai/v1` (Global), `https://inference-eu.pearlresearch.ai/v1` (Enterprise EU), explicit HTTPS Enterprise Custom (no HTTP, no userinfo, no private/loopback IPs, no redirects, zero EU-to-Global fallback).
+- **Code paths:** `core/crates/cloak-core/src/pearl/{mod.rs, catalog.rs, schema_tools.rs, mcp.rs}`, `core/crates/cloak-core/src/app_platform.rs` (`DOMAIN_REGISTRY` `cloak_pearl_*`), `core/crates/cloak-door/src/providers/pearl.rs`, `core/crates/cloak-ffi/src/dispatch.rs` (`pearl.*`), `cloak pearl` CLI, macOS SwiftUI (`PearlStore.swift`, `PearlWorkspaceView.swift`).
+- **Endpoints:** `https://inference.pearlresearch.ai/v1` (Global), `https://inference-eu.pearlresearch.ai/v1` (Enterprise EU), explicit HTTPS Enterprise Custom (no HTTP, no userinfo, no private/loopback IPs, no redirects, zero EU-to-Global fallback). `pearl_residency`, custom URL, and `pearl_tor` persist in `CloakConfig` and `CloudRouteSettings`; `systemPromptDraft` scans through Privacy Shield and MCP enforces `offlineSessionEnforced` fail-closed.
 - **Mandatory honesty disclosures:** Always report `Store prompts: Unknown / user declared`; hard stop on HTTP `402` with zero cross-provider failover; excludes Pearl L1 blockchain, mining, SPV, and `$PRL` wallets.
-- **Status:** Implemented & Watchdog-verified on macOS-first `0.11.0` Beta branch (`feat/pearl-inference-macos`); not yet in Mac Stable `0.10.10`.
+- **Status:** Live on Cloak `0.11.0` Beta (`origin/beta`); not yet in Mac Stable `0.10.10`.
 
 </details>

@@ -2,7 +2,7 @@
 
 **Cloak Benchmarks** lets you measure real local AI speed, peak memory, time-to-first-token, and optional task evals on your own computer—then publish a cryptographically signed **`cloak-bench/1`** receipt to the public leaderboard at **[regents.sh/cloak/benchmarks](/cloak/benchmarks)** with zero prompt data uploaded.
 
-> **Status (`0.11.0` Beta):** The public leaderboard, API (`GET|POST /api/v1/cloak/benchmarks`), machine cards, and PNG share cards live on `regents.sh/cloak/benchmarks`; the desktop runner (**Local → Models → Benchmarks** on macOS and `cloak bench` in the shared Rust CLI) lands on the Cloak `0.11.0` Beta track (`feat/cloak-benchmarks-v1`).
+> **Status (`0.11.0` Beta):** The public leaderboard, API (`GET|POST /api/v1/cloak/benchmarks`), machine cards, and PNG share cards live on `regents.sh/cloak/benchmarks`; the desktop runner (**Local → Models → Benchmarks** on macOS and `cloak bench` in the shared Rust CLI) is live on Cloak `0.11.0` Beta (`origin/beta`).
 
 ## How `cloak-bench/1` Verification Works
 
@@ -15,7 +15,7 @@ Every submission carries a canonical JSON envelope (`schema: "cloak-bench/1"`) c
    - **`cloak_signed`:** Signed locally by a Cloak instance's Ed25519 key (`cloak-bench/1:<payload_sha256>` verified in `Regents.Cloak.Benchmarks.verify_envelope/1`) with a non-empty `runtime.cloak_version`.
    - **`curated_reference`:** Embedded reference baseline snapshots published by Regents for canonical hardware profiles.
    - **`self_reported`:** Unsigned external `cloak-bench/1` submissions excluded from default leaderboard medians unless explicitly toggled.
-4. **Zero-account publishing & shareable cards:** Publishing requires no Regents account, respects Cloak's **Security Profile** (`Local only` and **Strict Offline Session** keep benchmarks strictly on-device until you explicitly submit in `All modes`), and generates a `1200×630` PNG share card at `/cloak/benchmarks/card/:id.png`, a `1200×1360` poster at `/cloak/benchmarks/card/:id.png?format=poster`, and per-machine showcases at `/cloak/benchmarks/machines/:id`.
+4. **Zero-account publishing, narrow-only `--profile`, & shareable cards:** Publishing requires no Regents account, enforces **no HTTP redirects**, and respects Cloak's **Security Profile** (`Local only` and **Strict Offline Session** keep benchmarks strictly on-device until you explicitly submit in `All modes`). Passing `--profile` on `cloak bench submit` can only **narrow** the active posture (never widen `Local only`, `Anon only`, or `Strict Offline Session`). Accepted runs generate a `1200×630` PNG share card at `/cloak/benchmarks/card/:id.png`, a `1200×1360` poster at `/cloak/benchmarks/card/:id.png?format=poster`, and per-machine showcases at `/cloak/benchmarks/machines/:id`.
 
 ## Run and Submit from Cloak or the CLI
 
@@ -54,7 +54,7 @@ cloak bench submit bench.json --yes --api-url https://regents.sh/api/v1/cloak/be
 
 - **Public endpoints:** HTML leaderboard `/cloak/benchmarks`, detail `/cloak/benchmarks/:id`, machine rollup `/cloak/benchmarks/machines/:id`, Markdown index `/cloak/benchmarks.md`, PNG share card `/cloak/benchmarks/card/:id.png`, JSON API `GET|POST /api/v1/cloak/benchmarks`.
 - **Receipt schema (`cloak-bench/1`):** Canonical Ed25519 signature over sorted JSON payload verified server-side (`Regents.Cloak.Benchmarks.verify_envelope/1`); cross-language parity verified between Rust `cloak-core` signer and Elixir verifier.
-- **Privacy boundary:** Strictly excludes prompts, outputs, local paths, and user identifiers. Publishing is always explicit opt-in and blocked under `Local only` or `Strict Offline Session`.
-- **Honest status:** Web leaderboard & API are live on the beta track; desktop SwiftUI tab and `cloak bench` CLI land in `0.11.0` Beta (`feat/cloak-benchmarks-v1`). Benchmarks measure local hardware throughput under the reported thermal posture and are not independent third-party audits.
+- **Privacy boundary:** Strictly excludes prompts, outputs, local paths, and user identifiers. Publishing is always explicit opt-in (`--yes`), enforces no-redirect HTTPS, and is blocked under `Local only`, `Anon only`, or `Strict Offline Session` (CLI `--profile` is strictly narrow-only and refuses widening active posture).
+- **Honest status:** Web leaderboard, API, macOS SwiftUI tab, and `cloak bench` CLI (`run`, `list`, `inspect`, `verify`, `submit --yes`) are live on `0.11.0` Beta (`origin/beta`). Benchmarks measure local hardware throughput under the reported thermal posture and are not independent third-party audits.
 
 </details>

@@ -5,12 +5,12 @@ Alongside [Darkbloom](/docs/cloak/work/darkbloom), [Taskmarket](/docs/cloak/work
 ## 1. Arkhai SCM & Alkahest (`Work → Arkhai SCM`)
 
 - **Local GPU Quote Planner (`Mac 0.11.0 Beta`, `Windows/Linux 0.11.0-beta.1`):** Compare up to three manually supplied GPU rental quotes (`1–9,999` hours, `1–999` A100/H100/H200/B200 GPUs, `4,096`-byte bound) with UTC expiry checks, gross revenue estimation (**Sell**), and unsent Local Chat briefs (**Agents & activity**) that strip seller references. Drafts stay local by project and privacy mode.
-- **Alkahest Escrow Cockpit & 5 MCP Tools (`0.11.0` Beta track, `feat/arkhai-scm-wow-fabric`):** Adds the Alkahest escrow cockpit, 5 scoped local MCP tools, cross-Cloak fabric navigation, and pagination/validation hardening—while keeping signing and fund movement strictly behind explicit human review.
+- **Alkahest Escrow Cockpit & 5 MCP Tools (`0.11.0` Beta `origin/beta`):** Adds the Alkahest escrow cockpit, 5 scoped local MCP tools (`cloak_arkhai_*`), cross-Cloak fabric navigation, and pagination/validation hardening—while keeping signing and fund movement strictly behind explicit human review.
 
 ## 2. IMD (`Work → IMD`)
 
 - **Public Worker, Job & Goal Inspector (`Mac 0.11.0 Beta`):** Reads `api.imd.fun` in **All modes** with **Strict Offline Session** off (direct HTTPS or waiting for Tor when required), comparing refreshed status snapshots against previous results, flagging stale snapshots (`Last known`), honoring `429` wait timers, and preparing unsent **Draft in Chat** status summaries that omit remote text and identifiers. Looking up a worker seat or public address discloses that identifier to `api.imd.fun`; there is no device pairing, account link, job execution, or payment.
-- **MCP Tools, Offline Disk Cache & Deliverable Quarantine (`0.11.0` Beta track, `feat/imd-pr2b-mcp-cache`):** Adds shared `cloak-core::imd`, `cloak_imd_*` MCP tools, offline disk caching, and deliverable quarantine protections.
+- **MCP Tools, Offline Disk Cache & Deliverable Quarantine (`0.11.0` Beta `origin/beta`):** Adds shared `cloak-core::imd`, `cloak_imd_*` MCP tools, offline disk caching, and deliverable quarantine protections.
 
 ## 3. POIDH (`Work → POIDH`)
 
@@ -22,7 +22,7 @@ Alongside [Darkbloom](/docs/cloak/work/darkbloom), [Taskmarket](/docs/cloak/work
 > **Mandatory pre-beta credits disclosure (`MalibuContract.swift`):**
 > **Pre-beta credits only; USDC payouts are not live. Do not expect guaranteed yield or cashout. No ROI or projected-earnings claims.**
 
-- **What it does (`0.11.0` Beta track, `feat/malibu-work-and-cloud`):** Combines a **Malibu Work** host workbench with an **OpenAI-compatible Cloud/Chat** integration behind Cloak's Security Profiles, **Strict Offline Session**, MCP routing guards, and zero unapproved command execution (hardened across Watchdog P0/P1/P2 audit checks).
+- **What it does (`0.11.0` Beta `origin/beta`):** Combines a **Malibu Work** host workbench (built on generic **`WorkHostPrimitives`** with owner-only directories, socket/secret/repair hardening, and `cloak_malibu_*` read-only MCP descriptors) with an **OpenAI-compatible Cloud/Chat** integration behind Cloak's Security Profiles, **Strict Offline Session**, MCP routing guards, and zero unapproved command execution.
 - **Honest status:** Malibu host participation accrues **pre-beta credits only**; USDC payouts are not live, and Cloak never projects earnings or ROI.
 
 ## Try combining with…
@@ -36,7 +36,7 @@ Alongside [Darkbloom](/docs/cloak/work/darkbloom), [Taskmarket](/docs/cloak/work
 
 **Written for agents:**
 
-- **Code paths:** Arkhai (`ArkhaiDraft.swift`, `windows/src/lib/arkhai.ts`, `feat/arkhai-scm-wow-fabric`), IMD (`IMDClient.swift`, `IMDStore.swift`, `core/crates/cloak-core/src/imd.rs`, `feat/imd-pr2b-mcp-cache`), POIDH (`PoidhWorkspaceView.swift`), Malibu (`MalibuContract.swift`, `MalibuWorkspaceView.swift`, `feat/malibu-work-and-cloud`).
+- **Code paths:** Arkhai (`ArkhaiDraft.swift`, `windows/src/lib/arkhai.ts`, `cloak_arkhai_*`), IMD (`IMDClient.swift`, `IMDStore.swift`, `core/crates/cloak-core/src/imd.rs`, `cloak_imd_*`), POIDH (`PoidhWorkspaceView.swift`), Malibu (`MalibuContract.swift`, `MalibuWorkspaceView.swift`, `WorkHostPrimitives`, `cloak_malibu_*` — all live on `origin/beta`).
 - **Mandatory honesty notices:**
   - Malibu: `"Pre-beta credits only; USDC payouts are not live. Do not expect guaranteed yield or cashout."`
   - POIDH: Read-only index lookup + unsent local brief; no chain confirmation, media upload, or proof submission.

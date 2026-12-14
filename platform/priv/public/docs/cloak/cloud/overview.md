@@ -15,7 +15,7 @@ Cloak intentionally separates **Local AI** from **Private Cloud AI** rather than
 
 In **Cloud AI → Overview**, filter by privacy mode to see which routes you can use. Choose **Configure…** to check the connection settings. See [Secrets & SSH Broker](/docs/cloak/local/secrets-broker) for remote host credentials.
 
-**`0.11.0` 14-Cloud taxonomy, Phala, Pearl Inference & Malibu.** In **All modes**, Cloak's core **14-Cloud taxonomy** starts with Anon Inference, NEAR AI, Venice, and Orbio, and includes direct **[Phala](/docs/cloak/cloud/phala)** (#14) across Mac (`0.10.10` / `0.11.0 Beta`), Windows, and Linux (`0.11.0-beta.1`). Cloud provider taxonomy gates honor Chutes E2EE and required Tor status, OpenAI-compatible connection tests report live catalog counts, Surplus defaults `:zdr` on, and Phala/compat usage receipts propagate cleanly into Spend Analytics (`feat/cloud-14-quickwins`). On the macOS-first `0.11.0` Beta track, **[Pearl Inference](/docs/cloak/cloud/pearl)** adds Global, strict Enterprise EU, and custom HTTPS prepaid USD endpoints, and **[Malibu](/docs/cloak/work/ecosystem)** adds an OpenAI-compatible Cloud/Chat route (with explicit disclosure: **Pre-beta credits only; USDC payouts are not live**).
+**`0.11.0` Beta Provider Catalog (`19` definitions · `16` Cloud Taxonomy Providers).** In **All modes**, Cloak `0.11.0` Beta (`origin/beta`) registers **`19` provider definitions** (`local` + **`16` cloud taxonomy providers**, with Orbio and OpenGradient each split into two modes). The 14 core cloud providers start with Anon Inference, NEAR AI, Venice, and Orbio, and include direct **[Phala](/docs/cloak/cloud/phala)** across Mac, Windows, and Linux (`0.11.0-beta.1`). Cloud taxonomy gates honor Chutes E2EE and required Tor status, OpenAI-compatible connection tests report live catalog counts, Surplus defaults `:zdr` on, and Phala/compat usage receipts propagate cleanly into Spend Analytics. Live on `0.11.0` Beta (`origin/beta`), **[Pearl Inference](/docs/cloak/cloud/pearl)** adds Global, strict Enterprise EU, and custom HTTPS prepaid USD endpoints (persisted `pearl_residency` / custom URL / `pearl_tor`, `systemPromptDraft` Privacy Shield scan, `app_platform` MCP), and **[Malibu](/docs/cloak/work/ecosystem)** adds an OpenAI-compatible Cloud/Chat route (with explicit disclosure: **Pre-beta credits only; USDC payouts are not live**).
 
 ### Group A: Private Cloud & zkAPI (9 Core Providers)
 
@@ -67,13 +67,13 @@ Use **NEAR AI** (`E2EE v4` + local DCAP Intel TDX/NVIDIA verification) when quer
 ### Use Case 2: Privacy-Preserving Wallet Funding Without Cross-Chain Correlation
 Fund Base `USDC` privately from a [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2) exit (unwrapping `ppUSDC → USDC` over Tor into an isolated Venice wallet), or bridge Base `USDC ↔ Tempo USDC.e ↔ Ethereum ETH` via the built-in **Cross-Rail Bridge** without reusing the same address across chains or copying hex private keys into web dApps.
 
-### Use Case 3: Keeping Coding Agent Costs Predictable Across 13 Providers
+### Use Case 3: Keeping Coding Agent Costs Predictable Across Cloud Providers
 Bind **OpenRouter** (`allow_fallbacks: false`) or **DeepInfra** as primary in [Connected Apps](/docs/cloak/apps) with a **$5 daily cap** and automatic Smart Failover onto **Boundless** or **`Local ($0)`**—watching exact per-provider spend on the 30-day analytics chart.
 
 ## Try combining with…
 
 - [Connected Apps & Cloak Incognito](/docs/cloak/apps) — assign different cloud providers per coding tool (`Claude Code`, `Hermes`, `OpenCode`) with Smart Failover.
-- [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — catch secrets and mask PII before prompts reach any of the 13 providers.
+- [Private Data Mask, Disclosure Firewall & Spend Guardrails](/docs/cloak/firewall) — catch secrets and mask PII before prompts reach any cloud provider.
 - [Privacy Pools v2 Explained](/docs/cloak/private/privacy-pools-v2) — fund Venice, Surplus, or Work/Cloud wallets cleanly over per-tx rotating Tor circuits.
 - [Wallet Security & Recovery](/docs/cloak/wallets) — back up your offline EVM wallets to `.cloakvault` before funding.
 
@@ -82,9 +82,9 @@ Bind **OpenRouter** (`allow_fallbacks: false`) or **DeepInfra** as primary in [C
 
 **Written for agents:**
 
-- **Catalog source of truth:** `reference/provider-catalog.v1.json` (`14` core cloud providers + `local`, plus `pearl` and `malibu` on `0.11.0` Beta; `Orbio` exposes `orbio_incognito` + `orbio_gateway`, and `OpenGradient` exposes `opengradient_private` + `opengradient_verified`).
+- **Catalog source of truth:** `reference/provider-catalog.v1.json` (`19` provider definitions on `0.11.0` Beta `origin/beta`: `local` + `16` cloud taxonomy providers—`14` core plus `pearl` and `malibu`—where `Orbio` exposes `orbio_incognito` + `orbio_gateway` and `OpenGradient` exposes `opengradient_private` + `opengradient_verified`).
 - **Privacy Fact Matrix fields per provider:** `executionLocation` (`thisDevice`, `directCloudHost`, `routedGatewayAndHost`), `accountLinkage` (`none`, `accountApiKey`, `singleWallet`, `unlinkableZkTicket`), `retentionPolicy` (`localOnly`, `zeroRetentionContract`, `providerStandard`, `safetyRetentionPossible`, `transientWithErrorLogException`), `plaintextAccess`, `verificationStatus` (`localRuntime`, `hardwareAttestedVerified`, `signatureVerified`, `proofReceivedUnverified`, `none`).
 - **Cross-Rail Bridge pairs:** 12 directed pairs across **Arc Mainnet `USDC`** (`5042`), **Base `USDC`** (`8453`, gasless `EIP-3009`), **Tempo `USDC.e`**, and **Ethereum `ETH`** (`1`) via Relay.link + Circle CCTP V2 (`ArcBridgeJournal` + `CircleGatewayAndTempoPersistence.tla`).
-- **4-state status:** All 14 core cloud provider integrations (including Phala), 6-tag mode-first privacy filters, live API key probes, offline EVM key gen/import, `.cloakvault`, 12-pair Cross-Rail Bridge, and 30-day Spend Analytics are active in `0.11.0` (`chutes` E2EE excludes Windows); Pearl Inference and Malibu land on macOS-first `0.11.0` Beta branches.
+- **4-state status:** All `14` core cloud provider integrations (including Phala), 6-tag mode-first privacy filters, live API key probes, offline EVM key gen/import, `.cloakvault`, 12-pair Cross-Rail Bridge, and 30-day Spend Analytics are active across desktop `0.11.0` (`chutes` E2EE excludes Windows); Pearl Inference and Malibu are live on `0.11.0` Beta (`origin/beta`, macOS-first).
 
 </details>

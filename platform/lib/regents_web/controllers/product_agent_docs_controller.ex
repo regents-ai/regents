@@ -134,9 +134,9 @@ defmodule RegentsWeb.ProductAgentDocsController do
     ## Key 0.11.0 Beta Capabilities & Honest Boundaries
 
     - **Releases:** Mac Stable `#{rel.tag}` (`~112 MB` Apple-notarized DMG), Mac Beta `#{mac_beta.tag}` (`107 MB` DMG, `15 MB` delta, plus active `origin/beta` wave), Windows `windows-0.11.0-beta.1`, Linux `linux-0.11.0-beta.1`.
-    - **Local AI & Benchmarks:** Apple MLX, Metal/CUDA/Vulkan `llama.cpp`, experimental `EXL3` evals, hardened Ollama/HF caches, MLX LoRA, loopback discovery (`mlx-serve`, `Splash`, `TensorFold`, `Ollama`, `LM Studio`), OpenFace / Model Swarm + Pirate Face (offline snapshot, Tor `.onion`, selective quant, SHA-256 verification; Linux P2P requires Landlock ABI 4+; Windows P2P off), first-class marimo Notebooks, local `BioEmu2-MLX`, and signed `cloak-bench/1` Cloak Benchmarks.
-    - **14 Core Cloud Providers + Beta:** NEAR AI E2EE v4 TEE, Venice, Boundless (Tempo MPP), Surplus (`:zdr`), Phala (gateway proof & signed reply receipt), Orbio, OpenGradient, Chutes (E2EE macOS/Linux only), Prime Intellect, OpenRouter, Engy, DeepInfra, AkashML, and zkAPI over Tor — plus Pearl Inference (Global / Enterprise EU; `Store prompts: Unknown / user declared`; excludes L1/mining) and Malibu (`Pre-beta credits only; USDC payouts are not live`).
-    - **Personal Agent Home & Security:** `PolicyEpoch` + fail-closed `Local only` / `Anon only` Tor-only / `All modes` / `Strict Offline Session`, Unified Cross-App Agent Proposals inbox, descriptor-driven Sphere Galleries, authentic 13-block Regents mark, `44` TLA+ models (`205` configs) on main / `46` (`214` configs) on `0.11.0` Beta, `13` Lean 4 `CloakPPv2` theorems, `6` Z3 checks, `-165+ MB` slim bundle cuts (`588 KB` `CloakWidgets`), and APFS `clonefile` `-270..570 MiB` VM boot RAM savings.
+    - **Local AI & Benchmarks:** Apple MLX, Metal/CUDA/Vulkan `llama.cpp`, experimental `EXL3` evals, hardened Ollama/HF caches, MLX LoRA, loopback discovery (`mlx-serve`, `Splash`, `TensorFold`, `Ollama`, `LM Studio`), OpenFace / Model Swarm + Pirate Face (offline snapshot, Tor `.onion`, selective quant, SHA-256 verification; Linux P2P requires Landlock ABI 4+; Windows P2P off), first-class marimo Notebooks, local `BioEmu2-MLX`, and signed `cloak-bench/1` Cloak Benchmarks (`cloak bench run|list|inspect|verify|submit --yes`, no-redirect, narrow-only `--profile`).
+    - **19 Provider Definitions (`16` Cloud Taxonomy Providers on `0.11.0` Beta):** `local` + 14 core cloud providers (NEAR AI E2EE v4 TEE, Venice, Boundless Tempo MPP, Surplus `:zdr`, Phala gateway proof & signed reply receipt, Orbio Incognito/Gateway, OpenGradient Private/Verified, Chutes E2EE macOS/Linux only, Prime Intellect, OpenRouter, Engy, DeepInfra, AkashML, and zkAPI over Tor) + Pearl Inference (Global / Enterprise EU / custom HTTPS with persisted residency/Tor, `systemPromptDraft` Privacy Shield scan, `app_platform` MCP; `Store prompts: Unknown / user declared`; excludes L1/mining) + Malibu (`WorkHostPrimitives`; `Pre-beta credits only; USDC payouts are not live`).
+    - **Personal Agent Home & Security:** `PolicyEpoch` + fail-closed `Local only` / `Anon only` Tor-only / `All modes` / `Strict Offline Session`, **`79` live MCP tools** across 5 context tools + 9 `app_platform::DOMAIN_REGISTRY` domains, Unified Cross-App Agent Proposals inbox, descriptor-driven Sphere Galleries, authentic 13-block Regents mark, `44` TLA+ models (`205` configs) on main / `46` (`214` configs) on `0.11.0` Beta, `13` Lean 4 `CloakPPv2` theorems, `6` Z3 checks, `-165+ MB` slim bundle cuts (`588 KB` `CloakWidgets`), and APFS `clonefile` `-270..570 MiB` VM boot RAM savings.
     - **Private Money & Work:** Privacy Pools v2 (ASP-independent ragequit, unconditional verifier checks, Base/L2 Tor ENS), RAILGUN preview, Shielded Wallet hardening, Zcash testnet, sandboxed testnet-only Aztec Stage 1 & dev-preview Tacit/STARFISH (both excluded from production bundles), Darkbloom (macOS 27+, `0%` cut), Taskmarket (isolated drafts & preflight), Antseed Colony, Bio & Molecule (non-ZK; `Rights interpretation: Not computed by Cloak`), Yukon Research Workbench (zero auto-exec; `Actual solver model: Unknown` when zero Door traffic observed), Arkhai SCM / Alkahest, IMD, POIDH, and Malibu.
     """
   end
@@ -198,7 +198,7 @@ defmodule RegentsWeb.ProductAgentDocsController do
 
     - **Anthropic Messages:** `POST http://127.0.0.1:8742/v1/messages` (`ANTHROPIC_BASE_URL=http://127.0.0.1:8742`, `ANTHROPIC_API_KEY=cloak-…`)
     - **OpenAI Chat Completions:** `POST http://127.0.0.1:8742/v1/chat/completions` & `GET http://127.0.0.1:8742/v1/models`
-    - **Local Context & Domain MCP:** `POST http://127.0.0.1:8742/v1/context/mcp` (or `stdio` via `cloak mcp-bridge`)
+    - **Local Context & Domain MCP (`79` live tools on `0.11.0` Beta):** `POST http://127.0.0.1:8742/v1/context/mcp` (or `stdio` via `cloak mcp-bridge`) across 5 context tools + 9 `app_platform::DOMAIN_REGISTRY` domains (`taskmarket`, `science`, `notebooks`, `local_ai`, `imd`, `arkhai`, `pearl`, `regents`, `malibu`)
     - **Quickstart & smoke checks:** #{origin}/docs/cloak/claude-code.md
 
     ## 2. Bundled `cloak` CLI (`--json` on every subcommand)
@@ -210,6 +210,7 @@ defmodule RegentsWeb.ProductAgentDocsController do
     cloak crypto-status --json
     cloak bench run --suite speed-mem-v1 --model <model-id> --out bench.json
     cloak bench verify bench.json
+    cloak bench submit bench.json --yes   # --profile is narrow-only; refuses widening active posture
     ```
 
     ## 3. Respect Security Profiles & Honesty Boundaries
