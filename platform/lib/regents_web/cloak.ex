@@ -7,7 +7,7 @@ defmodule RegentsWeb.Cloak do
   this single source of truth.
   """
   use Boundary,
-    deps: [Regents, Regents.Cloak, RegentsWeb],
+    deps: [Regents, Regents.Cloak, RegentsWeb, RegentsWeb.Autolaunch],
     exports: [
       BenchmarksApiController,
       BenchmarksCard,
@@ -15,10 +15,19 @@ defmodule RegentsWeb.Cloak do
       BenchmarksLive,
       CapabilitiesController,
       CloakLive,
+      Components.ShareDialog,
+      FitLive,
+      ForLive,
       Guides,
       GuidesLive,
       GuidesController,
-      Journey
+      Journey,
+      ShareCard,
+      ShareCardController,
+      ShareCatalog,
+      ShareFilm,
+      ShareFilmController,
+      StackLive
     ]
 
   # The heading's two lines (the second is set smaller) and the subtitle: change their words here.

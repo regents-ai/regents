@@ -15,6 +15,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
   alias Phoenix.LiveView.JS
   alias RegentsWeb.Cloak
   alias RegentsWeb.Cloak.Journey, as: CloakJourney
+  alias RegentsWeb.Cloak.ShareCatalog
   alias RegentsWeb.Components.{ValueCardCatalog, ValueCards}
 
   def page(assigns) do
@@ -64,7 +65,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
         mode_cards: Cloak.mode_cards(),
         cost_rows: Cloak.cost_rows(),
         checksums: checksums,
-        facts: download_cta.facts
+        facts: download_cta.facts,
+        share_use_cases: ShareCatalog.use_cases()
       )
 
     ~H"""
@@ -485,6 +487,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <.link navigate={~p"/cloak/install"}>Install &amp; checksums</.link>
           <span aria-hidden="true">·</span>
           <.link navigate={~p"/cloak/benchmarks"}>Benchmarks</.link>
+          <span aria-hidden="true">·</span>
+          <.link navigate={~p"/cloak/fit"}>Hardware fit</.link>
+          <span aria-hidden="true">·</span>
+          <.link navigate={~p"/cloak/stack"}>My Cloak Stack</.link>
           <span aria-hidden="true">·</span>
           <.link navigate={~p"/cloak/guides"}>Guides</.link>
           <span aria-hidden="true">·</span>
@@ -916,6 +922,37 @@ defmodule RegentsWeb.Cloak.CloakLive do
               </tbody>
             </table>
           </div>
+        </div>
+      </section>
+
+      <%!-- Quiet share links to clean, UTM-free Cloak routes --%>
+      <section
+        id="cloak-share-bar"
+        class="cloak-section cloak-share-bar"
+        aria-labelledby="cloak-share-bar-heading"
+      >
+        <div class="cloak-share-bar__inner">
+          <div class="cloak-share-bar__head">
+            <h2 id="cloak-share-bar-heading">Share a clean link</h2>
+            <p>
+              Focused pages with live 1200×630 cards and zero tracking parameters.
+            </p>
+          </div>
+          <nav class="cloak-share-bar__links" aria-label="Shareable Cloak routes">
+            <.link navigate={~p"/cloak/fit"} class="cloak-share-bar__chip">
+              <span>What can my Mac / GPU run?</span>
+            </.link>
+            <.link navigate={~p"/cloak/stack"} class="cloak-share-bar__chip">
+              <span>My Cloak Stack</span>
+            </.link>
+            <.link
+              :for={uc <- @share_use_cases}
+              navigate={ShareCatalog.for_path(uc)}
+              class="cloak-share-bar__chip"
+            >
+              <span>Share: {uc.label}</span>
+            </.link>
+          </nav>
         </div>
       </section>
 

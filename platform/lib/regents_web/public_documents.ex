@@ -148,6 +148,27 @@ defmodule RegentsWeb.PublicDocuments do
     "/cloak/benchmarks" =>
       {"Cloak · Benchmarks",
        "Hardware-matched local AI benchmarks for Mac, Windows, and Linux with Ed25519 Cloak receipts, IQR medians, and shareable machine cards."},
+    "/cloak/fit" =>
+      {"Cloak · Hardware Fit",
+       "Pick your Mac, GPU, or phone to see recommended offline open-weight local AI models in Cloak with zero telemetry."},
+    "/cloak/stack" =>
+      {"Cloak · My Cloak Stack",
+       "Build and share a stateless local AI, private cloud, coding agent, and local work stack card for Regents Cloak."},
+    "/cloak/for/claude-code" =>
+      {"Cloak · Claude Code & Hermes",
+       "Private Data Mask + daily spend caps for Claude Code & Hermes via Cloak Incognito (127.0.0.1:8742)."},
+    "/cloak/for/anon-ai" =>
+      {"Cloak · Anonymous Cloud AI",
+       "Tor + zero-knowledge cloud AI — no account, no IP, local prompt rewriting, and hardware-attested TEEs in Cloak."},
+    "/cloak/for/idle-mac" =>
+      {"Cloak · Idle Mac Compute",
+       "Earn while your Mac sleeps with Darkbloom (0% cut), Antseed Colony, and Malibu behind thermal and battery guardrails."},
+    "/cloak/for/bio" =>
+      {"Cloak · Bio & marimo Notebooks",
+       "Explore proteins with BioEmu2-MLX and offline reactive marimo notebooks directly on Apple Silicon in Cloak."},
+    "/cloak/for/benchmarks" =>
+      {"Cloak · Signed Local Benchmarks",
+       "Signed local AI benchmarks for Apple Silicon & GPUs with offline suites, Ed25519 receipts, and shareable speed films."},
     "/cloak/guides" =>
       {"Cloak · Guides",
        "Practical walkthroughs for Regents Cloak — anonymous cloud AI (Vitalik's paranoid mode), Android install & pairing, idle earn with Darkbloom, Taskmarket & Taskmarket (Advanced), Local AI & Library, the Radial Command Wheel, and Privacy Pools v2 over per-tx Tor."},
@@ -1881,7 +1902,7 @@ defmodule RegentsWeb.PublicDocuments do
     paths =
       ~w(
           / /about /contact /pricing /status /privacy /terms /start /math /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
-          /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /cloak/benchmarks /cloak/guides /mobile /siwa /siwa/security /siwa/pq
+          /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /cloak/benchmarks /cloak/fit /cloak/stack /cloak/for/claude-code /cloak/for/anon-ai /cloak/for/idle-mac /cloak/for/bio /cloak/for/benchmarks /cloak/guides /mobile /siwa /siwa/security /siwa/pq
           /techtree /techtree/app /techtree/environments /techtree/procedures /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia /techtree/skill-check
           /keyfleet /keyfleet/app /keyfleet/classic/1 /keyfleet/trading /keyfleet/trading/1 /keyfleet/app/fleets/regents_club /keyfleet/personal /keyfleet/leader /keyfleet/automations /keyfleet/about /keyfleet/opportunities /keyfleet/changelog /keyfleet/privacy /keyfleet/terms /docs/keyfleet
           /autolaunch /autolaunch/app /autolaunch/auctions /autolaunch/tokens /autolaunch/stocks /autolaunch/trade /autolaunch/earn /autolaunch/stock/covered-call /autolaunch/stock/isolated-afters /autolaunch/how-it-works /autolaunch/blog /autolaunch/convert /autolaunch/regent /autolaunch/changelog /autolaunch/agents /autolaunch/about /docs/autolaunch /autolaunch/feed.xml
@@ -1950,6 +1971,13 @@ defmodule RegentsWeb.PublicDocuments do
     "/cloak/download/mac" => ~D[2026-12-14],
     "/cloak/install" => ~D[2026-12-14],
     "/cloak/benchmarks" => ~D[2026-12-14],
+    "/cloak/fit" => ~D[2026-12-14],
+    "/cloak/stack" => ~D[2026-12-14],
+    "/cloak/for/claude-code" => ~D[2026-12-14],
+    "/cloak/for/anon-ai" => ~D[2026-12-14],
+    "/cloak/for/idle-mac" => ~D[2026-12-14],
+    "/cloak/for/bio" => ~D[2026-12-14],
+    "/cloak/for/benchmarks" => ~D[2026-12-14],
     "/cloak/guides" => ~D[2026-12-14],
     "/mobile" => ~D[2026-12-14],
     "/docs" => ~D[2026-12-14],

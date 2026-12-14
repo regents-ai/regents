@@ -716,6 +716,11 @@ defmodule RegentsWeb.Router do
     get "/cloak/capabilities.json", Cloak.CapabilitiesController, :show
     get "/cloak/benchmarks.md", Cloak.BenchmarksCardController, :index_md
     get "/cloak/benchmarks/card/:file", Cloak.BenchmarksCardController, :show
+    get "/cloak/share-card/fit/:file", Cloak.ShareCardController, :fit
+    get "/cloak/share-card/for/:file", Cloak.ShareCardController, :for_use_case
+    get "/cloak/share-card/stack.png", Cloak.ShareCardController, :stack
+    get "/cloak/share-film/:kind/:file", Cloak.ShareFilmController, :show
+    get "/cloak/share-film/:file", Cloak.ShareFilmController, :default
   end
 
   scope "/", RegentsWeb do
@@ -1204,6 +1209,10 @@ defmodule RegentsWeb.Router do
       live "/cloak/benchmarks", Cloak.BenchmarksLive, :index
       live "/cloak/benchmarks/machines/:id", Cloak.BenchmarksLive, :show
       live "/cloak/benchmarks/:id", Cloak.BenchmarksLive, :show
+      live "/cloak/fit", Cloak.FitLive, :index
+      live "/cloak/fit/:profile", Cloak.FitLive, :show
+      live "/cloak/for/:slug", Cloak.ForLive, :show
+      live "/cloak/stack", Cloak.StackLive, :index
     end
   end
 

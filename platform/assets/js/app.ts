@@ -88,8 +88,9 @@ import {arriveAt, installShellPanels} from "./shell_panels"
 import {VerifiedConnections} from "./hooks/verified_connections"
 import {installVisitLog} from "./visit_log"
 import {installThemeSwitchFallback, syncTheme} from "./theme"
-// Cloak's 4-mode scroll journey (`RegentsWeb.Cloak.Journey`).
+// Cloak's 4-mode scroll journey (`RegentsWeb.Cloak.Journey`) and ShareDialog.
 import {CloakJourney} from "./cloak/journey"
+import {installCloakShareDialogs} from "./cloak/share_dialog"
 // SIWA's 4-chapter scroll journey (`RegentsWeb.Siwa.Journey`).
 import {SiwaJourney} from "./siwa/journey"
 // Techtree's pages (`RegentsWeb.Techtree`): the Docs' Copy page control, the
@@ -135,6 +136,7 @@ installAvatarFallback()
 installCookieConsent()
 installPublicHeader()
 installTechtreeShareDialogs()
+installCloakShareDialogs()
 
 type ShellHook = Hook & {
   el: HTMLElement
