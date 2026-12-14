@@ -1,0 +1,901 @@
+{
+  "schemaVersion": 1,
+  "catalogRevision": "2026-12-09.1",
+  "generatedAt": "2026-12-09T08:00:00Z",
+  "expiresAt": "2027-06-09T08:00:00Z",
+  "providers": [
+    {
+      "id": "local",
+      "displayName": "Local AI",
+      "doorRoute": "local",
+      "protocol": "localLoopback",
+      "baseUrl": "http://127.0.0.1",
+      "allowedOrigins": ["http://127.0.0.1", "http://localhost"],
+      "allowedPathPrefixes": ["/v1/models", "/v1/chat/completions", "/v1/embeddings"],
+      "authType": "none",
+      "optionalHeaders": [],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "localOnly",
+      "torSupport": "notApplicable",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": true, "promptCaching": true, "zdrParameter": false, "regionFilter": false, "proofParameter": false, "upstreamCancellation": true },
+      "cancellationSemantics": "localImmediate",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "thisDevice",
+        "accountLinkage": "none",
+        "retentionPolicy": { "kind": "localOnly", "policySource": "On-device execution only", "checkedAt": "2026-12-09" },
+        "plaintextAccess": "deviceOnly",
+        "verificationStatus": "localRuntime",
+        "paymentVisibility": "freeLocal"
+      }
+    },
+    {
+      "id": "near",
+      "displayName": "NEAR AI",
+      "doorRoute": "near",
+      "protocol": "nearTeeE2ee",
+      "baseUrl": "https://cloud-api.near.ai/v1",
+      "allowedOrigins": ["https://cloud-api.near.ai"],
+      "allowedPathPrefixes": ["/v1/models", "/v1/chat/completions", "/v1/attestation"],
+      "authType": "bearerApiKey",
+      "optionalHeaders": [],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "testedSupported",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": false, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": false, "regionFilter": false, "proofParameter": true, "upstreamCancellation": false },
+      "cancellationSemantics": "providerDependent",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "directCloudHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": { "kind": "zeroRetentionContract", "policySource": "https://cloud.near.ai", "checkedAt": "2026-12-09" },
+        "plaintextAccess": "enclaveAfterAttestedE2ee",
+        "verificationStatus": "hardwareAttestedVerified",
+        "paymentVisibility": { "accountBilled": { "meteringDelayNote": "Billed to your NEAR AI account." } }
+      }
+    },
+    {
+      "id": "venice",
+      "displayName": "Venice",
+      "doorRoute": "venice",
+      "protocol": "veniceX402",
+      "baseUrl": "https://api.venice.ai/api/v1",
+      "allowedOrigins": ["https://api.venice.ai"],
+      "allowedPathPrefixes": ["/api/v1/models", "/api/v1/chat/completions", "/api/v1/api_keys/rate_limits", "/api/v1/x402/"],
+      "authType": "keyOrWallet",
+      "optionalHeaders": [],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "testedSupported",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": false, "regionFilter": false, "proofParameter": false, "upstreamCancellation": false },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "directCloudHost",
+        "accountLinkage": "singleWallet",
+        "retentionPolicy": { "kind": "zeroRetentionContract", "policySource": "https://venice.ai/privacy", "checkedAt": "2026-12-09" },
+        "plaintextAccess": "servingHostOnly",
+        "verificationStatus": "none",
+        "paymentVisibility": "onchainWallet"
+      }
+    },
+    {
+      "id": "tempo",
+      "displayName": "Boundless",
+      "doorRoute": "tempo",
+      "protocol": "tempoMpp",
+      "baseUrl": "https://api.boundless.computer/v1",
+      "allowedOrigins": ["https://api.boundless.computer"],
+      "allowedPathPrefixes": ["/v1/models", "/v1/chat/completions"],
+      "authType": "wallet",
+      "optionalHeaders": [],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "testedSupported",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": false, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": false, "regionFilter": false, "proofParameter": false, "upstreamCancellation": false },
+      "cancellationSemantics": "nonCancellableOnceAccepted",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "directCloudHost",
+        "accountLinkage": "singleWallet",
+        "retentionPolicy": { "kind": "providerStandard", "policySource": "https://boundless.computer (Tempo MPP removes API accounts, but wallet/channel remains linkable and no contractual ZDR is verified)", "checkedAt": "2026-12-10" },
+        "plaintextAccess": "servingHostOnly",
+        "verificationStatus": "none",
+        "paymentVisibility": "onchainWallet"
+      }
+    },
+    {
+      "id": "surplus",
+      "displayName": "Surplus",
+      "doorRoute": "surplus",
+      "protocol": "surplusX402",
+      "baseUrl": "https://api.surplusintelligence.ai/v1",
+      "allowedOrigins": ["https://api.surplusintelligence.ai"],
+      "allowedPathPrefixes": ["/v1/models", "/v1/prices", "/v1/chat/completions", "/zdr/v1/chat/completions", "/api/providers"],
+      "authType": "keyOrWallet",
+      "optionalHeaders": [],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "testedSupported",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": false, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": true, "regionFilter": false, "proofParameter": false, "upstreamCancellation": false },
+      "cancellationSemantics": "nonCancellableOnceAccepted",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "routedGatewayAndHost",
+        "accountLinkage": "singleWallet",
+        "retentionPolicy": { "kind": "zeroRetentionContract", "policySource": "https://surplusintelligence.ai", "checkedAt": "2026-12-09" },
+        "plaintextAccess": "gatewayAndServingHost",
+        "verificationStatus": "none",
+        "paymentVisibility": "onchainWallet"
+      }
+    },
+    {
+      "id": "zkapi",
+      "displayName": "zkAPI",
+      "doorRoute": "zkapi",
+      "protocol": "zkapiUnlinkable",
+      "baseUrl": "https://zkapi.regents.sh/v1",
+      "allowedOrigins": ["https://zkapi.regents.sh"],
+      "allowedPathPrefixes": ["/v1/models", "/v1/chat/completions"],
+      "authType": "zkTicket",
+      "optionalHeaders": [],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "anonCloud",
+      "torSupport": "required",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": false, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": false, "regionFilter": false, "proofParameter": false, "upstreamCancellation": false },
+      "cancellationSemantics": "nonCancellableOnceAccepted",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "directCloudHost",
+        "accountLinkage": "unlinkableZkTicket",
+        "retentionPolicy": { "kind": "providerStandard", "policySource": "https://regents.sh/docs/trust-boundaries (One-time ZK credentials over Tor prevent account/IP linkage; upstream model host retention varies by model)", "checkedAt": "2026-12-10" },
+        "plaintextAccess": "servingHostOnly",
+        "verificationStatus": "none",
+        "paymentVisibility": "unlinkableEthDeposit"
+      }
+    },
+    {
+      "id": "prime_inference",
+      "displayName": "Prime Inference",
+      "doorRoute": "primeInference",
+      "protocol": "openAiCompat",
+      "baseUrl": "https://api.pinference.ai/api/v1",
+      "allowedOrigins": ["https://api.pinference.ai"],
+      "allowedPathPrefixes": ["/api/v1/models", "/api/v1/chat/completions"],
+      "authType": "bearerApiKey",
+      "optionalHeaders": ["x-prime-team-id"],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": true, "zdrParameter": false, "regionFilter": false, "proofParameter": false, "upstreamCancellation": false },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "routedGatewayAndHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": { "kind": "providerStandard", "policySource": "https://docs.primeintellect.ai (Prime Hosted vs Prime Gateway; non-TEE)", "checkedAt": "2026-12-09" },
+        "plaintextAccess": "gatewayAndServingHost",
+        "verificationStatus": "none",
+        "paymentVisibility": { "accountBilled": { "meteringDelayNote": "Cloak-side local spending cap only; does not limit your Prime Intellect account outside Cloak." } }
+      }
+    },
+    {
+      "id": "openrouter",
+      "displayName": "OpenRouter",
+      "doorRoute": "openRouter",
+      "protocol": "openAiCompat",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "allowedOrigins": ["https://openrouter.ai"],
+      "allowedPathPrefixes": ["/api/v1/models", "/api/v1/providers", "/api/v1/chat/completions", "/api/v1/key", "/api/v1/auth/keys", "/api/v1/generation"],
+      "authType": "bearerApiKey",
+      "optionalHeaders": ["http-referer", "x-title"],
+      "modelDiscovery": "openRouterCatalog",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": true, "zdrParameter": true, "regionFilter": false, "proofParameter": false, "upstreamCancellation": false },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "routedGatewayAndHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": { "kind": "safetyRetentionPossible", "policySource": "https://openrouter.ai/docs/features/zdr (verify Safety Retention disabled in account)", "checkedAt": "2026-12-09" },
+        "plaintextAccess": "gatewayAndServingHost",
+        "verificationStatus": "none",
+        "paymentVisibility": { "accountBilled": { "meteringDelayNote": "Billed to your OpenRouter account; interrupted streams remain CostPending until reconciled." } }
+      }
+    },
+    {
+      "id": "engy",
+      "displayName": "Engy (SN53)",
+      "doorRoute": "engy",
+      "protocol": "openAiCompat",
+      "baseUrl": "https://api.engy.ai/v1",
+      "allowedOrigins": ["https://api.engy.ai"],
+      "allowedPathPrefixes": ["/v1/models", "/v1/chat/completions"],
+      "authType": "bearerApiKey",
+      "optionalHeaders": ["x-engy-region", "x-engy-zdr", "x-engy-proof"],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": true, "regionFilter": true, "proofParameter": true, "upstreamCancellation": false },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "directCloudHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": { "kind": "zeroRetentionContract", "policySource": "https://engy.ai (certified ZDR includes TEE workers and Engy-operated no-log workers)", "checkedAt": "2026-12-09" },
+        "plaintextAccess": "servingHostOnly",
+        "verificationStatus": "proofReceivedUnverified",
+        "paymentVisibility": { "accountBilled": { "meteringDelayNote": "Prepaid Engy account credits; no Bittensor TAO wallet required." } }
+      }
+    },
+    {
+      "id": "deepinfra",
+      "displayName": "DeepInfra",
+      "doorRoute": "deepInfra",
+      "protocol": "openAiCompat",
+      "baseUrl": "https://api.deepinfra.com/v1/openai",
+      "allowedOrigins": ["https://api.deepinfra.com"],
+      "allowedPathPrefixes": ["/v1/openai/models", "/v1/openai/chat/completions"],
+      "authType": "bearerApiKey",
+      "optionalHeaders": [],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": false, "regionFilter": false, "proofParameter": false, "upstreamCancellation": false },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "directCloudHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": { "kind": "providerStandard", "policySource": "https://deepinfra.com/privacy (Direct hosted models document ZDR with exceptions, but third-party models are excluded; Cloak does not yet filter non-direct models)", "checkedAt": "2026-12-10" },
+        "plaintextAccess": "servingHostOnly",
+        "verificationStatus": "none",
+        "paymentVisibility": { "accountBilled": { "meteringDelayNote": "Direct DeepInfra account billing; no gateway intermediary." } }
+      }
+    },
+    {
+      "id": "akashml",
+      "displayName": "AkashML",
+      "doorRoute": "akashMl",
+      "protocol": "openAiCompat",
+      "baseUrl": "https://api.akashml.com/v1",
+      "allowedOrigins": ["https://api.akashml.com"],
+      "allowedPathPrefixes": ["/v1/models", "/v1/chat/completions"],
+      "authType": "bearerApiKey",
+      "optionalHeaders": [],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": false, "regionFilter": false, "proofParameter": false, "upstreamCancellation": false },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "directCloudHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": { "kind": { "transientWithErrorLogException": { "days": 30 } }, "policySource": "https://akashml.com/docs (transient inputs with up to 30-day error-log retention exception)", "checkedAt": "2026-12-09" },
+        "plaintextAccess": "servingHostOnly",
+        "verificationStatus": "none",
+        "paymentVisibility": { "accountBilled": { "meteringDelayNote": "Managed AkashML account credits; no AKT wallet required." } }
+      }
+    },
+    {
+      "id": "malibu",
+      "displayName": "Malibu",
+      "doorRoute": "malibu",
+      "protocol": "openAiCompat",
+      "baseUrl": "https://api.malibu.tech/v1",
+      "allowedOrigins": ["https://api.malibu.tech"],
+      "allowedPathPrefixes": ["/v1/models", "/v1/chat/completions", "/v1/status", "/v1/stats/models"],
+      "authType": "bearerApiKey",
+      "optionalHeaders": ["x-macprovider-conversation", "http-referer", "x-title", "x-cloak-referral"],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": true, "zdrParameter": false, "regionFilter": false, "proofParameter": false, "upstreamCancellation": false },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "routedGatewayAndHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": { "kind": "providerStandard", "policySource": "https://get.malibu.tech/skill.md (Apple Silicon provider network; serving hosts read plaintext requests, relay-blind encryption is currently unavailable, weight hashes are verified but compute integrity proofs are unavailable)", "checkedAt": "2026-12-13" },
+        "plaintextAccess": "gatewayAndServingHost",
+        "verificationStatus": "none",
+        "paymentVisibility": { "accountBilled": { "meteringDelayNote": "Malibu API key (mp_...); 1M free tokens/day on GLM 5.3 Flash Uncensored, no wallet required." } }
+      }
+    },
+    {
+      "id": "chutes",
+      "displayName": "Chutes (SN64)",
+      "doorRoute": "chutes",
+      "protocol": "chutesAttestedE2ee",
+      "baseUrl": "https://llm.chutes.ai/v1",
+      "allowedOrigins": ["https://llm.chutes.ai"],
+      "allowedPathPrefixes": ["/v1/models", "/v1/chat/completions", "/v1/e2ee/instances", "/v1/e2ee/nonce", "/v1/e2ee/attestation", "/v1/e2ee/chat/completions"],
+      "authType": "bearerApiKey",
+      "optionalHeaders": ["x-chutes-instance-id", "x-chutes-nonce"],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": false, "regionFilter": false, "proofParameter": true, "upstreamCancellation": false },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": false },
+      "privacyMatrix": {
+        "executionLocation": "directCloudHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": { "kind": "providerStandard", "policySource": "https://chutes.ai (Standard HTTPS active; Attested ML-KEM-768 E2EE session negotiation is not yet wired and fails closed if enabled)", "checkedAt": "2026-12-10" },
+        "plaintextAccess": "servingHostOnly",
+        "verificationStatus": "none",
+        "paymentVisibility": { "accountBilled": { "meteringDelayNote": "Billed to your Chutes account; gateway sees routing & billing metadata." } }
+      }
+    },
+    {
+      "id": "phala",
+      "displayName": "Phala",
+      "doorRoute": "phala",
+      "protocol": "phalaAciAttested",
+      "baseUrl": "https://inference.phala.com/v1",
+      "allowedOrigins": ["https://inference.phala.com"],
+      "allowedPathPrefixes": ["/v1/models", "/v1/chat/completions", "/v1/aci/attestation", "/v1/aci/receipts", "/v1/aci/sessions"],
+      "authType": "bearerApiKey",
+      "optionalHeaders": [],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "testedSupported",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": false, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": true, "regionFilter": false, "proofParameter": true, "upstreamCancellation": false },
+      "cancellationSemantics": "providerDependent",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "routedGatewayAndHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": { "kind": "zeroRetentionContract", "policySource": "https://phala.com (no-retention is requested on every message; it is Phala's contract promise, not proven)", "checkedAt": "2026-12-11" },
+        "plaintextAccess": "gatewayAndServingHost",
+        "verificationStatus": "hardwareAttestedVerified",
+        "paymentVisibility": { "accountBilled": { "meteringDelayNote": "Billed to your Phala account balance." } }
+      }
+    },
+    {
+      "id": "pearl",
+      "displayName": "Pearl Inference Platform",
+      "doorRoute": "pearl",
+      "protocol": "openAiCompat",
+      "baseUrl": "https://inference.pearlresearch.ai/v1",
+      "allowedOrigins": ["https://inference.pearlresearch.ai", "https://inference-eu.pearlresearch.ai"],
+      "allowedPathPrefixes": ["/v1/models", "/v1/chat/completions", "/v1/completions"],
+      "authType": "bearerApiKey",
+      "optionalHeaders": [],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": true, "promptCaching": true, "zdrParameter": false, "regionFilter": true, "proofParameter": false, "upstreamCancellation": false },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "directCloudHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": { "kind": "unknown", "policySource": "https://platform.pearlresearch.ai (Store prompts: Unknown / user declared — Cloak cannot verify account-level retention via API)", "checkedAt": "2026-12-13" },
+        "plaintextAccess": "servingHostOnly",
+        "verificationStatus": "none",
+        "paymentVisibility": { "accountBilled": { "meteringDelayNote": "Prepaid USD balance billed by Pearl (Stripe top-up at platform.pearlresearch.ai; hard HTTP 402 when exhausted)." } }
+      }
+    },
+    {
+      "id": "orbio_incognito",
+      "displayName": "Orbio Incognito",
+      "doorRoute": "orbioIncognito",
+      "protocol": "orbioIncognitoV1",
+      "baseUrl": "https://api.orbio.so/api/v1",
+      "allowedOrigins": ["https://api.orbio.so", "https://www.orbio.so"],
+      "allowedPathPrefixes": [
+        "/api/v1/incognito/",
+        "/api/v1/key",
+        "/api/oauth/",
+        "/oauth/authorize",
+        "/.well-known/openid-configuration"
+      ],
+      "authType": "oAuthPkceRotating",
+      "optionalHeaders": [],
+      "modelDiscovery": "orbioIncognitoCatalog",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": true,
+      "capabilities": {
+        "streaming": false,
+        "tools": false,
+        "structuredOutputs": false,
+        "vision": false,
+        "promptCaching": false,
+        "zdrParameter": false,
+        "regionFilter": false,
+        "proofParameter": true,
+        "upstreamCancellation": false
+      },
+      "cancellationSemantics": "nonCancellableOnceAccepted",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "routedGatewayAndHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": {
+          "kind": "zeroRetentionContract",
+          "policySource": "https://www.orbio.so/privacy (account, payment & usage retained; prompts encrypted to attested Phala v2 / NEAR v3 / Orbio-Private enclave; keyCustodyAppraised=false)",
+          "checkedAt": "2026-12-09"
+        },
+        "plaintextAccess": "enclaveAfterAttestedE2ee",
+        "verificationStatus": "hardwareAttestedVerified",
+        "paymentVisibility": {
+          "accountBilled": {
+            "meteringDelayNote": "Billed to your Orbio balance via Cloak local spend cap. Interrupted verification remains Charge status pending until reconciled."
+          }
+        }
+      }
+    },
+    {
+      "id": "orbio_gateway",
+      "displayName": "Orbio Gateway",
+      "doorRoute": "orbioGateway",
+      "protocol": "openAiCompat",
+      "baseUrl": "https://api.orbio.so/api/v1",
+      "allowedOrigins": ["https://api.orbio.so", "https://www.orbio.so"],
+      "allowedPathPrefixes": [
+        "/api/v1/models",
+        "/api/v1/chat/completions",
+        "/api/v1/messages",
+        "/api/v1/key",
+        "/api/v1/tools",
+        "/api/v1/infra/tools",
+        "/api/oauth/",
+        "/oauth/authorize",
+        "/.well-known/openid-configuration"
+      ],
+      "authType": "oAuthPkceRotating",
+      "optionalHeaders": [],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": true,
+      "capabilities": {
+        "streaming": true,
+        "tools": true,
+        "structuredOutputs": true,
+        "vision": true,
+        "promptCaching": true,
+        "zdrParameter": false,
+        "regionFilter": false,
+        "proofParameter": false,
+        "upstreamCancellation": false
+      },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "routedGatewayAndHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": {
+          "kind": "providerStandard",
+          "policySource": "https://www.orbio.so/privacy (standard cloud gateway; non-attested; plaintext visible to Orbio gateway and serving host)",
+          "checkedAt": "2026-12-09"
+        },
+        "plaintextAccess": "gatewayAndServingHost",
+        "verificationStatus": "none",
+        "paymentVisibility": {
+          "accountBilled": {
+            "meteringDelayNote": "Billed to your Orbio balance (Cloak local spending cap only; interrupted streams remain CostPending)."
+          }
+        }
+      }
+    },
+    {
+      "id": "opengradient_private",
+      "displayName": "OpenGradient Private (OHTTP)",
+      "doorRoute": "openGradientPrivate",
+      "protocol": "openGradientOhttp",
+      "baseUrl": "https://chat-api.memchat.io/api/v1/developer/ohttp",
+      "allowedOrigins": ["https://chat-api.memchat.io", "https://chat-api.opengradient.ai", "https://ogevmdevnet.opengradient.ai", "https://chat.opengradient.ai", "https://www.dreamfort.ai"],
+      "allowedPathPrefixes": ["/api/v1/developer/ohttp", "/api/v1/chat/ohttp", "/cli-auth", "/"],
+      "authType": "bearerApiKey",
+      "optionalHeaders": ["x-tee-id", "x-ohttp-stream"],
+      "modelDiscovery": "signedCatalogOverlay",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": false,
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": false, "regionFilter": false, "proofParameter": true, "upstreamCancellation": false },
+      "cancellationSemantics": "nonCancellableOnceAccepted",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "routedGatewayAndHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": { "kind": "providerStandard", "policySource": "https://docs.opengradient.ai (OHTTP hides prompt from relay & hides client IP from enclave, but commercial upstream model provider receives plaintext from the proxy enclave)", "checkedAt": "2026-12-09" },
+        "plaintextAccess": "gatewayAndServingHost",
+        "verificationStatus": "signatureVerified",
+        "paymentVisibility": { "accountBilled": { "meteringDelayNote": "Billed to your OpenGradient account via OHTTP relay (no user wallet required)." } }
+      }
+    },
+    {
+      "id": "opengradient_verified",
+      "displayName": "OpenGradient Verified ($OPG x402)",
+      "doorRoute": "openGradientVerified",
+      "protocol": "openGradientX402",
+      "baseUrl": "https://ogevmdevnet.opengradient.ai",
+      "allowedOrigins": ["https://ogevmdevnet.opengradient.ai", "https://base-rpc.publicnode.com", "https://llm.opengradient.ai"],
+      "allowedPathPrefixes": ["/", "/v1/chat/completions"],
+      "authType": "wallet",
+      "optionalHeaders": ["x-settlement-type", "payment-signature"],
+      "modelDiscovery": "signedCatalogOverlay",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": false,
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": false, "regionFilter": false, "proofParameter": true, "upstreamCancellation": false },
+      "cancellationSemantics": "nonCancellableOnceAccepted",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "routedGatewayAndHost",
+        "accountLinkage": "singleWallet",
+        "retentionPolicy": { "kind": "providerStandard", "policySource": "https://docs.opengradient.ai (Registry-pinned TLS + local RSA-PSS verification + Base $OPG Permit2 x402; default PRIVATE settlement avoids on-chain hashes, but commercial upstream provider receives plaintext from proxy TEE)", "checkedAt": "2026-12-09" },
+        "plaintextAccess": "gatewayAndServingHost",
+        "verificationStatus": "signatureVerified",
+        "paymentVisibility": "onchainWallet"
+      }
+    }
+  ],
+  "models": [
+    {
+      "stableId": "prime_inference:qwen/qwen3-235b-a22b",
+      "upstreamModelId": "qwen/qwen3-235b-a22b",
+      "providerId": "prime_inference",
+      "servingProvider": "prime_intellect",
+      "gateway": null,
+      "hostClass": "primeHosted",
+      "displayName": "Qwen3 235B A22B",
+      "contextWindow": 131072,
+      "maxOutput": 16384,
+      "modalities": ["text"],
+      "tools": true,
+      "reasoning": true,
+      "pricing": { "inputUsdPerMtok": 0.45, "outputUsdPerMtok": 1.80, "cachedInputUsdPerMtok": 0.11 }
+    },
+    {
+      "stableId": "prime_inference:deepseek/deepseek-r1",
+      "upstreamModelId": "deepseek/deepseek-r1",
+      "providerId": "prime_inference",
+      "servingProvider": "third_party_gateway",
+      "gateway": "prime_gateway",
+      "hostClass": "primeGateway",
+      "displayName": "DeepSeek R1 (Prime Gateway)",
+      "contextWindow": 128000,
+      "maxOutput": 16384,
+      "modalities": ["text"],
+      "tools": true,
+      "reasoning": true,
+      "pricing": { "inputUsdPerMtok": 0.55, "outputUsdPerMtok": 2.19, "cachedInputUsdPerMtok": 0.14 }
+    },
+    {
+      "stableId": "openrouter:anthropic/claude-sonnet-4.5",
+      "upstreamModelId": "anthropic/claude-sonnet-4.5",
+      "providerId": "openrouter",
+      "servingProvider": "anthropic",
+      "gateway": "openrouter",
+      "hostClass": null,
+      "displayName": "Claude Sonnet 4.5",
+      "contextWindow": 200000,
+      "maxOutput": 16384,
+      "modalities": ["text"],
+      "tools": true,
+      "reasoning": true,
+      "pricing": { "inputUsdPerMtok": 3.00, "outputUsdPerMtok": 15.00, "cachedInputUsdPerMtok": 0.30 }
+    },
+    {
+      "stableId": "engy:deepseek-ai/DeepSeek-V3",
+      "upstreamModelId": "deepseek-ai/DeepSeek-V3",
+      "providerId": "engy",
+      "servingProvider": "engy_sn53",
+      "gateway": null,
+      "hostClass": null,
+      "displayName": "DeepSeek V3 (Engy SN53)",
+      "contextWindow": 131072,
+      "maxOutput": 8192,
+      "modalities": ["text"],
+      "tools": true,
+      "reasoning": false,
+      "pricing": { "inputUsdPerMtok": 0.30, "outputUsdPerMtok": 0.90, "cachedInputUsdPerMtok": null }
+    },
+    {
+      "stableId": "deepinfra:Qwen/Qwen3-235B-A22B",
+      "upstreamModelId": "Qwen/Qwen3-235B-A22B",
+      "providerId": "deepinfra",
+      "servingProvider": "deepinfra",
+      "gateway": null,
+      "hostClass": null,
+      "displayName": "Qwen3 235B A22B (DeepInfra)",
+      "contextWindow": 131072,
+      "maxOutput": 16384,
+      "modalities": ["text"],
+      "tools": true,
+      "reasoning": true,
+      "pricing": { "inputUsdPerMtok": 0.25, "outputUsdPerMtok": 0.95, "cachedInputUsdPerMtok": null }
+    },
+    {
+      "stableId": "akashml:meta-llama/Llama-3.3-70B-Instruct",
+      "upstreamModelId": "meta-llama/Llama-3.3-70B-Instruct",
+      "providerId": "akashml",
+      "servingProvider": "akashml",
+      "gateway": null,
+      "hostClass": null,
+      "displayName": "Llama 3.3 70B (AkashML)",
+      "contextWindow": 131072,
+      "maxOutput": 8192,
+      "modalities": ["text"],
+      "tools": true,
+      "reasoning": false,
+      "pricing": { "inputUsdPerMtok": 0.20, "outputUsdPerMtok": 0.60, "cachedInputUsdPerMtok": null }
+    },
+    {
+      "stableId": "malibu:glm-5.3-flash-uncensored",
+      "upstreamModelId": "glm-5.3-flash-uncensored",
+      "providerId": "malibu",
+      "servingProvider": "malibu_apple_silicon",
+      "gateway": "malibu",
+      "hostClass": "apple_silicon_mlx",
+      "displayName": "GLM 5.3 Flash Uncensored (Malibu)",
+      "contextWindow": 131072,
+      "maxOutput": 8192,
+      "modalities": ["text"],
+      "tools": true,
+      "reasoning": false,
+      "pricing": { "inputUsdPerMtok": 0.0, "outputUsdPerMtok": 0.0, "cachedInputUsdPerMtok": 0.0 }
+    },
+    {
+      "stableId": "chutes:deepseek-ai/DeepSeek-R1-TEE",
+      "upstreamModelId": "deepseek-ai/DeepSeek-R1-TEE",
+      "providerId": "chutes",
+      "servingProvider": "chutes_sn64_tee",
+      "gateway": null,
+      "hostClass": null,
+      "displayName": "DeepSeek R1 TEE (Chutes E2EE)",
+      "contextWindow": 131072,
+      "maxOutput": 16384,
+      "modalities": ["text"],
+      "tools": true,
+      "reasoning": true,
+      "pricing": { "inputUsdPerMtok": 0.50, "outputUsdPerMtok": 2.00, "cachedInputUsdPerMtok": null }
+    },
+    {
+      "stableId": "orbio_incognito:phala/deepseek/deepseek-v3.2",
+      "upstreamModelId": "deepseek/deepseek-v3.2",
+      "providerId": "orbio_incognito",
+      "servingProvider": "phala",
+      "gateway": "orbio",
+      "hostClass": "phala_attested_gateway",
+      "displayName": "DeepSeek V3.2 (Orbio Incognito · Phala)",
+      "contextWindow": 131072,
+      "maxOutput": 8192,
+      "modalities": ["text"],
+      "tools": false,
+      "reasoning": true,
+      "pricing": { "inputUsdPerMtok": 0.35, "outputUsdPerMtok": 1.10, "cachedInputUsdPerMtok": null }
+    },
+    {
+      "stableId": "orbio_incognito:near/deepseek-ai/DeepSeek-V3.1",
+      "upstreamModelId": "deepseek-ai/DeepSeek-V3.1",
+      "providerId": "orbio_incognito",
+      "servingProvider": "near",
+      "gateway": "orbio",
+      "hostClass": "near_model_enclave",
+      "displayName": "DeepSeek V3.1 (Orbio Incognito · NEAR)",
+      "contextWindow": 128000,
+      "maxOutput": 8192,
+      "modalities": ["text"],
+      "tools": false,
+      "reasoning": false,
+      "pricing": { "inputUsdPerMtok": 0.40, "outputUsdPerMtok": 1.25, "cachedInputUsdPerMtok": null }
+    },
+    {
+      "stableId": "orbio_incognito:orbio-private/qwen/qwen3-32b",
+      "upstreamModelId": "qwen/qwen3-32b",
+      "providerId": "orbio_incognito",
+      "servingProvider": "orbio-private",
+      "gateway": "orbio",
+      "hostClass": "orbio_operated_enclave",
+      "displayName": "Qwen3 32B (Orbio Incognito · Orbio-Private)",
+      "contextWindow": 65536,
+      "maxOutput": 8192,
+      "modalities": ["text"],
+      "tools": false,
+      "reasoning": true,
+      "pricing": { "inputUsdPerMtok": 0.30, "outputUsdPerMtok": 0.90, "cachedInputUsdPerMtok": null }
+    },
+    {
+      "stableId": "orbio_gateway:anthropic/claude-sonnet-4.5",
+      "upstreamModelId": "anthropic/claude-sonnet-4.5",
+      "providerId": "orbio_gateway",
+      "servingProvider": "anthropic",
+      "gateway": "orbio",
+      "hostClass": "standard_cloud",
+      "displayName": "Claude Sonnet 4.5 (Orbio Gateway)",
+      "contextWindow": 200000,
+      "maxOutput": 16384,
+      "modalities": ["text", "image"],
+      "tools": true,
+      "reasoning": true,
+      "pricing": { "inputUsdPerMtok": 3.00, "outputUsdPerMtok": 15.00, "cachedInputUsdPerMtok": 0.30 }
+    },
+    {
+      "stableId": "opengradient_private:anthropic/claude-haiku-4-5",
+      "upstreamModelId": "anthropic/claude-haiku-4-5",
+      "providerId": "opengradient_private",
+      "servingProvider": "anthropic_via_og_tee",
+      "gateway": "opengradient_ohttp",
+      "hostClass": null,
+      "displayName": "Claude Haiku 4.5 (OpenGradient OHTTP)",
+      "contextWindow": 200000,
+      "maxOutput": 8192,
+      "modalities": ["text"],
+      "tools": true,
+      "reasoning": false,
+      "pricing": { "inputUsdPerMtok": 1.00, "outputUsdPerMtok": 5.00, "cachedInputUsdPerMtok": null }
+    },
+    {
+      "stableId": "opengradient_verified:anthropic/claude-haiku-4-5",
+      "upstreamModelId": "anthropic/claude-haiku-4-5",
+      "providerId": "opengradient_verified",
+      "servingProvider": "anthropic_via_og_tee",
+      "gateway": "opengradient_x402",
+      "hostClass": null,
+      "displayName": "Claude Haiku 4.5 (OpenGradient $OPG x402)",
+      "contextWindow": 200000,
+      "maxOutput": 8192,
+      "modalities": ["text"],
+      "tools": true,
+      "reasoning": false,
+      "pricing": { "inputUsdPerMtok": 1.00, "outputUsdPerMtok": 5.00, "cachedInputUsdPerMtok": null }
+    }
+  ],
+  "privacyTaxonomy": {
+    "tags": [
+      { "id": "unlinkable", "label": "Unlinkable", "tooltip": "Cloak does not send a reusable account, API key, or wallet identity with each inference request.", "lightHex": "#CC79A7", "darkHex": "#E6A4D0" },
+      { "id": "anonNet", "label": "Anon Net", "tooltip": "The inference endpoint does not directly learn your source IP because Cloak routes through Tor or an oblivious relay.", "lightHex": "#E69F00", "darkHex": "#F4B942" },
+      { "id": "e2ee", "label": "E2EE", "tooltip": "Your prompt is encrypted on your device to the model-serving enclave, not merely protected by website TLS.", "lightHex": "#0072B2", "darkHex": "#56B4E9" },
+      { "id": "attested", "label": "Attested", "tooltip": "Cloak locally verifies hardware-backed evidence binding the protected execution environment to the key it trusts.", "lightHex": "#009E73", "darkHex": "#35C49A" },
+      { "id": "zdr", "label": "ZDR", "tooltip": "This mode is configured not to retain prompt or response content after processing, failing closed if unavailable.", "lightHex": "#D55E00", "darkHex": "#FF7A59" },
+      { "id": "standard", "label": "Standard", "tooltip": "Normal account or API inference over HTTPS; no stronger privacy property above is enforced by Cloak for this mode.", "lightHex": "#6B7280", "darkHex": "#AAB2BF" }
+    ],
+    "providers": [
+      {
+        "providerId": "zkapi",
+        "catalogIds": ["zkapi"],
+        "modes": [
+          { "id": "anon", "label": "Anon Inference (Tor)", "baseEnforcedTags": ["unlinkable", "anonNet"], "upstreamTags": [], "torGate": "required", "runnableByDefault": true, "caveat": "One-time ZK credentials prevent account/wallet linkage over Tor, but do not encrypt prompts away from the upstream model host." }
+        ]
+      },
+      {
+        "providerId": "near",
+        "catalogIds": ["near"],
+        "modes": [
+          { "id": "confidential", "label": "Confidential TEE", "baseEnforcedTags": ["e2ee", "attested", "zdr"], "upstreamTags": [], "torGate": "nearTor", "runnableByDefault": true, "caveat": "Cloak excludes non-TEE third-party models and verifies Intel TDX/GPU attestation locally. API key remains account-linked." }
+        ]
+      },
+      {
+        "providerId": "orbio",
+        "catalogIds": ["orbio_incognito", "orbio_gateway"],
+        "modes": [
+          { "id": "incognito", "label": "Incognito (TEE)", "baseEnforcedTags": ["e2ee", "attested", "zdr"], "upstreamTags": [], "torGate": "orbioTor", "runnableByDefault": true, "caveat": "Account billing stays linked to Orbio; key custody is not appraised. Fails closed on unsupported features." },
+          { "id": "gateway", "label": "737-Model Gateway", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "orbioTor", "runnableByDefault": true, "caveat": "Standard cloud gateway over TLS; plaintext visible to Orbio gateway and serving host." }
+        ]
+      },
+      {
+        "providerId": "opengradient",
+        "catalogIds": ["opengradient_private", "opengradient_verified"],
+        "modes": [
+          { "id": "private-ohttp", "label": "Private (OHTTP)", "baseEnforcedTags": ["anonNet"], "upstreamTags": [], "torGate": "none", "runnableByDefault": true, "nonPrivacyBadge": "Signature Verified", "caveat": "OHTTP hides your IP/account from the proxy enclave, but commercial upstreams (Anthropic, OpenAI, Google, xAI) receive plaintext. Cloak verifies the registry RSA-PSS signature, not a local TDX quote." },
+          { "id": "verified-x402", "label": "Verified ($OPG x402)", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "tokenTor", "runnableByDefault": true, "nonPrivacyBadge": "Signature Verified", "caveat": "Pinned TLS + local RSA-PSS verification over Base $OPG x402; commercial upstreams receive plaintext and wallet is linkable." }
+        ]
+      },
+      {
+        "providerId": "venice",
+        "catalogIds": ["venice"],
+        "modes": [
+          { "id": "private", "label": "Private (ZDR)", "baseEnforcedTags": ["zdr"], "upstreamTags": [], "torGate": "tokenTor", "runnableByDefault": true, "caveat": "Contract-enforced ZDR; Venice proxy sees plaintext over TLS." },
+          { "id": "tee", "label": "TEE (Provider-Declared)", "baseEnforcedTags": ["zdr"], "upstreamTags": ["attested"], "torGate": "tokenTor", "runnableByDefault": true, "caveat": "Cloak does not independently verify Venice TEE quotes yet; Venice proxy still handles plaintext." },
+          { "id": "e2ee", "label": "E2EE", "baseEnforcedTags": [], "upstreamTags": ["e2ee", "attested", "zdr"], "torGate": "none", "runnableByDefault": false, "caveat": "Supported upstream by Venice; not yet wired in Cloak." },
+          { "id": "anonymized", "label": "Anonymized (All Tiers)", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "tokenTor", "toggleGate": "veniceAllTiers", "runnableByDefault": false, "caveat": "Upstream model company can read and may retain messages." }
+        ]
+      },
+      {
+        "providerId": "surplus",
+        "catalogIds": ["surplus"],
+        "modes": [
+          { "id": "zdr", "label": "Zero Retention (:zdr)", "baseEnforcedTags": ["zdr"], "upstreamTags": [], "torGate": "tokenTor", "toggleGate": "surplusRequireZdr", "runnableByDefault": true, "caveat": "Fail-closed /zdr route with x-si-require: data.zdr; gateway and serving host see plaintext." },
+          { "id": "standard", "label": "Standard Order-Book", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "tokenTor", "toggleGate": "notSurplusRequireZdr", "runnableByDefault": false, "caveat": "Standard order-book routing without ZDR pinning." }
+        ]
+      },
+      {
+        "providerId": "chutes",
+        "catalogIds": ["chutes"],
+        "modes": [
+          { "id": "https", "label": "Standard HTTPS", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "none", "runnableByDefault": true, "caveat": "Selecting a TEE model over standard HTTPS does not enable client-side encryption." },
+          { "id": "e2ee-tee", "label": "Attested ML-KEM-768 E2EE", "baseEnforcedTags": [], "upstreamTags": ["e2ee", "attested"], "torGate": "none", "runnableByDefault": false, "caveat": "Live ML-KEM-768 E2EE session negotiation is not yet wired; enabling E2EE fails closed without HTTPS downgrade." }
+        ]
+      },
+      {
+        "providerId": "boundless",
+        "catalogIds": ["tempo"],
+        "modes": [
+          { "id": "mpp", "label": "Tempo MPP (USDC.e)", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "tokenTor", "runnableByDefault": true, "caveat": "Accountless pay-per-prompt, but Tempo wallet/channel remains linkable and no contractual ZDR is verified." }
+        ]
+      },
+      {
+        "providerId": "engy",
+        "catalogIds": ["engy"],
+        "modes": [
+          { "id": "certified-zdr", "label": "Certified ZDR (fail-closed 503)", "baseEnforcedTags": ["zdr"], "upstreamTags": [], "torGate": "none", "toggleGate": "engyRequireZdr", "runnableByDefault": true, "nonPrivacyBadge": "TOPLOC Model Proof (Unverified)", "caveat": "Routes via provider.zdr=true to certified TEE or Engy no-log workers; fails 503 if unavailable. TOPLOC checks model math, not hardware privacy." },
+          { "id": "default", "label": "Standard Worker Pool", "baseEnforcedTags": [], "upstreamTags": ["zdr"], "torGate": "none", "toggleGate": "notEngyRequireZdr", "runnableByDefault": false, "nonPrivacyBadge": "TOPLOC Model Proof (Unverified)", "caveat": "Enable Require Certified ZDR to enforce provider.zdr=true fail-closed." }
+        ]
+      },
+      {
+        "providerId": "openrouter",
+        "catalogIds": ["openrouter"],
+        "modes": [
+          { "id": "zdr-pinned", "label": "ZDR (allow_fallbacks: false)", "baseEnforcedTags": ["zdr"], "upstreamTags": [], "torGate": "none", "toggleGate": "openrouterRequireZdr", "runnableByDefault": false, "caveat": "Sends provider.zdr=true and allow_fallbacks=false with plugins disabled. Verify Safety Retention is disabled in your OpenRouter account for strict ZDR." },
+          { "id": "default", "label": "Standard Router", "baseEnforcedTags": [], "upstreamTags": ["zdr"], "torGate": "none", "toggleGate": "notOpenrouterRequireZdr", "runnableByDefault": true, "caveat": "Enable Request ZDR endpoints to enforce provider.zdr=true and allow_fallbacks=false." }
+        ]
+      },
+      {
+        "providerId": "prime_inference",
+        "catalogIds": ["prime_inference"],
+        "modes": [
+          { "id": "hosted", "label": "Prime Hosted", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "primeTor", "runnableByDefault": true, "caveat": "Direct Prime-hosted models over HTTPS; non-TEE." },
+          { "id": "gateway", "label": "Prime Gateway", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "primeTor", "toggleGate": "primeShowGateway", "runnableByDefault": true, "caveat": "Third-party models routed through Prime Gateway; retention is provider-dependent." }
+        ]
+      },
+      {
+        "providerId": "deepinfra",
+        "catalogIds": ["deepinfra"],
+        "modes": [
+          { "id": "direct", "label": "Direct API", "baseEnforcedTags": [], "upstreamTags": ["zdr"], "torGate": "none", "runnableByDefault": true, "caveat": "Direct hosted models document ZDR with exceptions, but third-party models are excluded and not yet filtered by Cloak." }
+        ]
+      },
+      {
+        "providerId": "akashml",
+        "catalogIds": ["akashml"],
+        "modes": [
+          { "id": "default", "label": "Direct API", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "none", "runnableByDefault": true, "caveat": "Transient inputs with up to 30-day error-log retention exception (not ZDR)." }
+        ]
+      },
+      {
+        "providerId": "malibu",
+        "catalogIds": ["malibu"],
+        "modes": [
+          { "id": "default", "label": "Direct API (Apple Silicon Pool)", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "none", "runnableByDefault": true, "nonPrivacyBadge": "Weight Hashes Verified (No Compute Proof)", "caveat": "Routes through api.malibu.tech to Apple Silicon hosts. Serving hosts see plaintext, relay-blind encryption is currently unavailable, and compute integrity proofs are unavailable." }
+        ]
+      },
+      {
+        "providerId": "phala",
+        "catalogIds": ["phala"],
+        "modes": [
+          { "id": "verified", "label": "Verified TEE", "baseEnforcedTags": ["attested", "zdr"], "upstreamTags": [], "torGate": "tokenTor", "runnableByDefault": true, "caveat": "Cloak verifies Phala's gateway hardware locally and checks a signed receipt for every reply. Hosts behind the gateway are vouched for by that gateway, not re-checked by Cloak. No-retention is requested on every message and is Phala's contract promise. API key remains account-linked." }
+        ]
+      },
+      {
+        "providerId": "pearl",
+        "catalogIds": ["pearl"],
+        "modes": [
+          { "id": "global", "label": "Global HTTPS", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "none", "runnableByDefault": true, "caveat": "Dynamic GET /models catalog on inference.pearlresearch.ai. Store prompts is Unknown / user declared; verify at platform.pearlresearch.ai." },
+          { "id": "enterprise-eu", "label": "Enterprise EU", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "none", "runnableByDefault": true, "caveat": "Strict EU host pinning on inference-eu.pearlresearch.ai — never falls back to Global." }
+        ]
+      }
+    ]
+  }
+}

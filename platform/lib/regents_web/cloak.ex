@@ -13,6 +13,7 @@ defmodule RegentsWeb.Cloak do
       BenchmarksCard,
       BenchmarksCardController,
       BenchmarksLive,
+      CapabilitiesController,
       CloakLive,
       Guides,
       GuidesLive,

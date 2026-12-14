@@ -402,6 +402,13 @@ defmodule RegentsWeb.Docs.Pages do
              description:
                "Prepaid USD Global, strict Enterprise EU, and HTTPS custom Pearl endpoints with dynamic GET /models, local JSON Schema validation, and honest prompt-storage disclosure.",
              source: {:cloak_file, "cloud/pearl"}
+           },
+           %{
+             key: "cloak/cloud/malibu",
+             name: "Malibu (0.11.0 Beta)",
+             description:
+               "Opt-in OpenAI-compatible Apple Silicon inference network with honest non-TEE plaintext disclosure, Keychain sealing, and default-off cohort attribution.",
+             source: {:cloak_file, "cloud/malibu"}
            }
          ]},
         {"Apps (Cloak Incognito)",
@@ -513,6 +520,13 @@ defmodule RegentsWeb.Docs.Pages do
              source: {:cloak_file, "work/yukon"}
            },
            %{
+             key: "cloak/work/malibu",
+             name: "Malibu Work Host (0.11.0 Beta)",
+             description:
+               "Manage macprovider-cli through WorkHostPrimitives, dual-axis USDC vs points accounting, universal MemoryGovernor 5-tier priority, and local-only MCP.",
+             source: {:cloak_file, "work/malibu"}
+           },
+           %{
              key: "cloak/work/ecosystem",
              name: "Arkhai, IMD, POIDH & Malibu",
              description:
@@ -535,6 +549,20 @@ defmodule RegentsWeb.Docs.Pages do
              description:
                "Find update controls, connection settings, keyboard shortcuts and notifications in Cloak’s ten Settings panes.",
              source: {:cloak_file, "settings/overview"}
+           },
+           %{
+             key: "cloak/trust-and-receipts",
+             name: "Trust, Receipts & Audit Roadmap",
+             description:
+               "Four-layer formal verification scope, bounded Observation Receipts v2, property-matched failover, TUF pin updates, and the 5-stage audit roadmap.",
+             source: {:cloak_file, "trust-and-receipts"}
+           },
+           %{
+             key: "cloak/devices-and-mobile",
+             name: "Your Devices & Mobile Companion",
+             description:
+               "Pairing vs. scoped grants, ApprovalBindingV3 hardware signing, minimal-info push, honest Tailscale & remote-lockdown state, and Vault Guardian restore rehearsal.",
+             source: {:cloak_file, "devices-and-mobile"}
            },
            %{
              key: "cloak/reference",

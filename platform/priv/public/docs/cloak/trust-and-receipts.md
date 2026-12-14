@@ -1,0 +1,44 @@
+> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
+
+Cloak separates **documented**, **source-observed**, **implemented**, **released**, **active**, and **enforced** claims across every security surface. Inspect the machine-readable manifest anytime at [`/cloak/capabilities.json`](/cloak/capabilities.json) or locally via `cloak capabilities --json`.
+
+## 1. Four-Layer Formal Verification Scope (`formal/STATUS.md`)
+
+| Evidence Layer | Status | What It Establishes | What It Does NOT Establish |
+| :--- | :--- | :--- | :--- |
+| **Bounded TLA+ & Z3 Containment** | Active & CI-checked (46 models / 214 configs + 6 Z3 checks) | Stated invariants & temporal liveness hold within finite model bounds; planted-bug configs fail as expected. | Does not prove unbounded states, cryptographic soundness, or bug-free Swift/Rust/TypeScript/Go code. |
+| **Implementation Trace Conformance** | Partial / targeted | Recorded valid and adversarial traces conform to or violate modeled TLA+ actions. | Not a full refinement proof between source code and TLA+. |
+| **Scoped Lean 4 Models (`CloakPPv2`)** | Active & CI-checked (13 theorems, `0` `sorryAx`) | Unbounded abstract integer value conservation, label inheritance, and spent-nullifier replay prevention in hand-written transition models. | Does not verify `.circom` circuits, deployed Solidity contracts, Poseidon collision resistance, or Groth16/WHIR soundness. |
+| **Shipped Binaries** | Not formally proven | Signed & notarized Apple Developer ID + Sparkle Ed25519 (with `ML-DSA-65` co-signing activation path). | No CompCert/seL4-level compiler or binary-to-source proof. |
+
+## 2. Bounded Observation Receipts (`CloudReceiptBundle`)
+
+A signed observation receipt proves **who signed the record** and **whether it changed** — it does **not** prove upstream non-retention (`trace_capture=off` is a client setting) or guarantee zero secret disclosure. Every Cloak observation receipt separates six fields:
+
+- **Requested model:** Exact model identifier sent by the client.
+- **Provider-reported model:** Exact identifier returned upstream (explicitly omitted if the provider did not report it).
+- **Verified execution evidence & scope:** Independently verified evidence with its exact scope (e.g., NEAR end-to-end TDX/GPU enclave verification vs. Phala gateway hardware attestation where downstream hosts are vouched for by the gateway).
+- **Usage provenance:** Explicitly marked `measured`, `providerReported`, or `estimated`.
+- **Scrubbing result & limitations:** Detector version, redactions/blocks, and explicit reminder that no detected secret does not establish absence of disclosure.
+- **Recording coverage:** Observed interfaces (e.g. `cloak-door:127.0.0.1:8742`) and whether execution was confined; unconfined processes under the user's OS account remain outside Cloak's observation scope.
+
+## 3. Property-Matched Failover & TUF-Grade Attestation Pin Updates
+
+- **No coarse "Attested" failover:** Cloak filters eligible routes by explicit properties (`plaintextAccess`, `attestationScope`, `retentionBasis`, `accountLinkage`, `torSupport`, `capabilities`, and evidence freshness) before optimizing cost or latency. An E2EE enclave requirement (`NEAR`) never silently downgrades to a gateway-vouched route (`Phala`) or a free plaintext host (`Malibu`), and successful local redaction never widens route eligibility.
+- **Retry safety:** Pre-accept transport errors are separated from post-accept / streamed / tool-effectful requests so paid or side-effectful calls are never blindly replayed.
+- **Pin updates & privacy watcher:** Attestation pin updates enforce monotonic rollback protection, expiry/freshness, trusted-root epoch rotation, minimum verifier version, and an append-only log of newly accepted measurements. Upstream privacy-terms monitoring alerts on changes and never silently strengthens a provider's trust tier on unchanged pages.
+
+## 4. Release-Specific Behavior & 5-Stage External Audit Roadmap
+
+- **Strict Offline Session vs. App Updates:** Release-specific — `0.10.x` Stable kept Strict Offline Session separate from Sparkle update checks in **All modes**, whereas `0.11.0` Beta (`Updates.swift`) pauses clearnet update checks while Strict Offline Session is enforced.
+- **External Audit Sequence:**
+  1. **Gate A (Stage 1):** Policy engine, grants, `ApprovalBindingV3`, IPC/FFI boundaries, and owner authentication.
+  2. **Gate A (Stage 2):** Release signing, update gates, runtime packs, and TUF pin updates.
+  3. **Gate B (Stage 3):** Cloak Incognito gateway, MCP Firewall, Secrets & SSH Brokers, and worker/VM/Linux sandbox isolation.
+  4. **Gate B (Stage 4):** Supported wallet integrations, clean-device backup/restore, reorg handling, and interrupted-tx reconciliation (mandatory before expanding custody).
+  5. **Gate B (Stage 5):** Mobile pairing, scoped grants, `ApprovalBindingV3` hardware signing, minimal-info push, and remote lockdown honesty.
+
+## Try combining with…
+
+- [Architecture, CLI & Proofs](/docs/cloak/reference) — inspect the full trust-boundary comparison and CLI verification commands.
+- [Your Devices & Mobile Companion](/docs/cloak/devices-and-mobile) — see how `ApprovalBindingV3` extends exact-effect approvals to paired iOS and Android devices.
