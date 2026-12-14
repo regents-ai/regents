@@ -42,20 +42,84 @@
         is running and polling <code>/api/v1/techtree/factory/orders?state=paid</code>.
       </Primitives.notice>
       <Primitives.notice
-        :if={@quarantined_webhooks_count > 0}
-        id="pilot-quarantined-webhooks-alert"
+        :if={@overdue_refund_orders != []}
+        id="pilot-overdue-refunds-alert"
         tone="warning"
       >
         <strong>
-          {Format.plural(
-            @quarantined_webhooks_count,
-            "quarantined Stripe webhook",
-            "quarantined Stripe webhooks"
-          )} pending replay.
+          {Format.plural(length(@overdue_refund_orders), "overdue refund", "overdue refunds")} unpaid &gt;24h.
         </strong>
-        Verify <code>TECHTREE_STRIPE_WEBHOOK_SECRET</code>
-        and run <code>mix regents.techtree.replay_stripe_webhooks --dry-run</code>.
+        Inspect and settle immediately:
+        <span :for={overdue <- Enum.take(@overdue_refund_orders, 5)}>
+          <.link navigate={~p"/admin/techtree/pilots/#{overdue.id}"}>
+            {overdue.title} ({money(overdue.refund_cents)})
+          </.link>
+        </span>
       </Primitives.notice>
+      <section
+        :if={@quarantined_webhooks_count > 0 || @quarantined_webhooks != []}
+        id="pilot-quarantined-webhooks-panel"
+        aria-labelledby="pilot-quarantined-heading"
+        class="pilot-desk__section"
+      >
+        <Primitives.notice id="pilot-quarantined-webhooks-alert" tone="warning">
+          <strong id="pilot-quarantined-heading">
+            {Format.plural(
+              @quarantined_webhooks_count,
+              "quarantined Stripe webhook",
+              "quarantined Stripe webhooks"
+            )} pending replay.
+          </strong>
+          Verify <code>TECHTREE_STRIPE_WEBHOOK_SECRET</code>, dry-run replay, or run <code>mix regents.techtree.replay_stripe_webhooks --dry-run</code>.
+        </Primitives.notice>
+        <div class="pilot-desk__actions">
+          <button
+            id="pilot-quarantine-dry-run"
+            type="button"
+            class="rg-button rg-button--secondary"
+            phx-click="replay_quarantine_dry_run"
+          >
+            Dry-run replay
+          </button>
+          <button
+            id="pilot-quarantine-replay-live"
+            type="button"
+            class="rg-button rg-button--primary"
+            phx-click="replay_quarantine_live"
+            data-confirm="Re-verify and replay all pending quarantined Stripe webhooks?"
+          >
+            Replay all pending
+          </button>
+        </div>
+        <ul
+          :if={@quarantined_webhooks != []}
+          id="pilot-quarantined-webhooks-list"
+          class="pilot-desk__list"
+        >
+          <li :for={row <- @quarantined_webhooks} id={"quarantine-#{row.id}"}>
+            <span>
+              <strong>{row.event_type || "unknown_event"}</strong>
+              <code :if={present?(row.event_id)}>{row.event_id}</code>
+              · {row.error_reason} · {Format.plural(row.attempt_count || 0, "attempt", "attempts")} · {stamp(
+                row.received_at
+              )}
+              <span :if={present?(row.replay_error)} class="pilot-desk__meta">
+                · Last error: {row.replay_error}
+              </span>
+            </span>
+            <button
+              id={"discard-quarantine-#{row.id}"}
+              type="button"
+              class="rg-button rg-button--secondary"
+              phx-click="discard_quarantined_webhook"
+              phx-value-id={row.id}
+              data-confirm="Permanently discard this quarantined webhook?"
+            >
+              Discard
+            </button>
+          </li>
+        </ul>
+      </section>
       <dl id="promo-status-bar" class="pilot-desk__facts">
         <div>
           <dt>Skills Self-Serve</dt>
@@ -223,6 +287,12 @@
                 <span :if={order.refunded_at} class="pilot-desk__pill">
                   Refunded
                   <span class="pilot-desk__num" dir="ltr">{money(order.refund_cents)}</span>
+                </span>
+                <span :if={overdue_refund?(order)} class="pilot-desk__pill">
+                  Refund overdue &gt;24h
+                </span>
+                <span :if={order.disputed_at} class="pilot-desk__pill">
+                  Disputed
                 </span>
               </div>
               <div class="pilot-desk__meta">
@@ -1031,6 +1101,14 @@
           <Primitives.notice :if={@order.disputed_at} id="pilot-dispute-banner" tone="warning">
             Stripe dispute opened on {stamp(@order.disputed_at)}. Auto-release is disabled until resolved.
           </Primitives.notice>
+          <Primitives.notice
+            :if={overdue_refund?(@order)}
+            id="pilot-overdue-refund-banner"
+            tone="warning"
+          >
+            Refund of <span dir="ltr">{money(@order.refund_cents)}</span>
+            is overdue (&gt;24h past close). Settle promptly.
+          </Primitives.notice>
           <dl
             :if={Order.stripe_rail?(@order) || @order.refund_state != :not_due}
             id="pilot-stripe-settlement-meta"
@@ -1055,9 +1133,24 @@
           </dl>
           <div
             :if={
-              Order.stripe_rail?(@order) && !@skills_promo? && @order.paid_at &&
-                !@order.refunded_at
+              Order.stripe_rail?(@order) && @order.state == :awaiting_payment &&
+                is_nil(@order.paid_at) &&
+                present?(@order.stripe_checkout_session_id)
             }
+            id="pilot-stripe-reconcile-box"
+            class="pilot-desk__actions"
+          >
+            <button
+              id="pilot-reconcile-stripe-button"
+              type="button"
+              phx-click="reconcile_stripe_order"
+              class="rg-button rg-button--secondary"
+            >
+              Reconcile with Stripe
+            </button>
+          </div>
+          <div
+            :if={automated_stripe_refund_eligible?(@order, @skills_promo?)}
             id="pilot-stripe-auto-refund-box"
             class="pilot-desk__actions"
           >
@@ -1068,7 +1161,11 @@
               class="rg-button rg-button--primary"
               data-confirm="Cancel if open and queue an automatic Stripe refund via Oban?"
             >
-              Queue Stripe refund ({money(@order.refund_cents || quoted_price(@order) || 100)})
+              {if @order.refund_state == :refund_failed,
+                do: "Retry Stripe refund",
+                else: "Queue Stripe refund"} ({money(
+                @order.refund_cents || quoted_price(@order) || 100
+              )})
             </button>
           </div>
           <div

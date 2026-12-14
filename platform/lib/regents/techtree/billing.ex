@@ -22,7 +22,7 @@ defmodule Regents.Techtree.Billing do
   end
 
   delegate_interface(Regents.Techtree.Billing.PaymentSettlement, [
-    {1..2, [:reserve_settlement]},
+    {1..2, [:reserve_settlement, :get_latest_settlement_for_order]},
     {2..3,
      [
        :mark_settlement_pending_broadcast,

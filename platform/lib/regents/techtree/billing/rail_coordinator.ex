@@ -15,7 +15,7 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
 
   alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Techtree.Billing
-  alias Regents.Techtree.Billing.{SelfServe, Stripe, StripeConfig}
+  alias Regents.Techtree.Billing.{SelfServe, Stripe, StripeConfig, StripeReconcileWorker}
   alias Regents.Techtree.Factory
   alias Regents.Techtree.Factory.{Order, PaymentRails}
 
@@ -71,6 +71,160 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
   end
 
   def active_digest?(_, _), do: false
+
+  @doc """
+  Marks an order's settlement as `"settled"` in `techtree_app.payment_settlements`.
+
+  If this exact `order.id` already has a `"reserved"`, `"pending_broadcast"`, or
+  `"settled"` row matching `(rail, external_id)` or `(rail, credential_digest)`,
+  transitions that existing row in place (preventing false self-collisions on
+  `payment_settlements_credential_digest_uidx` after `pending_broadcast`).
+  If the same `(rail, external_id)` or `(rail, credential_digest)` belongs to a
+  different order, returns `:already_claimed`.
+  """
+  @spec settle_settlement(Order.t(), map()) :: {:ok, map()} | :already_claimed | {:error, term()}
+  def settle_settlement(%Order{} = order, attrs) when is_map(attrs) do
+    rail = Map.fetch!(attrs, :rail)
+    external_id = Map.fetch!(attrs, :external_id)
+    digest = Map.get(attrs, :credential_digest)
+
+    case locate_settlement_for_settle(order.id, rail, external_id, digest) do
+      :already_claimed ->
+        :already_claimed
+
+      {:ok, existing} ->
+        update_existing_to_settled(existing, order, attrs, external_id)
+
+      :none ->
+        reserve_settlement(order, Map.put(attrs, :status, "settled"))
+    end
+  end
+
+  @doc """
+  Transitions an unsettled `"reserved"` or `"pending_broadcast"` settlement row
+  belonging to `order` into `"cancelled"` or `"failed"`, cleanly releasing its
+  `credential_digest` partial unique index slot.
+  """
+  @spec cancel_settlement(Order.t(), String.t()) :: {:ok, map() | :none} | {:error, term()}
+  def cancel_settlement(%Order{} = order, target_status \\ "cancelled")
+      when target_status in ["cancelled", "failed"] do
+    case Billing.get_latest_settlement_for_order(order.id, actor: @sys) do
+      {:ok, %{status: status} = existing} when status in ["reserved", "pending_broadcast"] ->
+        Billing.mark_settlement_status(
+          existing,
+          %{status: target_status, fetched_at: DateTime.utc_now()},
+          actor: @sys
+        )
+
+      {:ok, _other} ->
+        {:ok, :none}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  @doc """
+  Updates the latest `PaymentSettlement` row for `order` (e.g. to `"refunded"`
+  or `"disputed"` after Stripe webhook/worker transitions).
+  """
+  @spec update_settlement_status_for_order(Order.t(), String.t(), map()) ::
+          {:ok, map() | :none} | {:error, term()}
+  def update_settlement_status_for_order(%Order{} = order, status, extra_receipt \\ %{})
+      when is_binary(status) and is_map(extra_receipt) do
+    case Billing.get_latest_settlement_for_order(order.id, actor: @sys) do
+      {:ok, %{} = existing} ->
+        merged_receipt = Map.merge(existing.raw_receipt || %{}, extra_receipt)
+
+        Billing.mark_settlement_status(
+          existing,
+          %{status: status, raw_receipt: merged_receipt, fetched_at: DateTime.utc_now()},
+          actor: @sys
+        )
+
+      {:ok, nil} ->
+        {:ok, :none}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  @settleable_statuses ["reserved", "pending_broadcast", "settled"]
+
+  defp locate_settlement_for_settle(order_id, rail, external_id, digest) do
+    ext_match = match_settlement_owner(lookup_by_external_id(rail, external_id), order_id)
+    dig_match = match_settlement_owner(lookup_by_digest(rail, digest), order_id)
+
+    cond do
+      ext_match == :already_claimed or dig_match == :already_claimed ->
+        :already_claimed
+
+      match?({:ok, _}, ext_match) ->
+        ext_match
+
+      match?({:ok, _}, dig_match) ->
+        dig_match
+
+      true ->
+        lookup_active_for_order(order_id, rail)
+    end
+  end
+
+  defp lookup_by_external_id(rail, external_id) do
+    case Billing.get_settlement_by_rail_external_id(rail, external_id, actor: @sys) do
+      {:ok, %{} = found} -> {:ok, found}
+      _ -> :none
+    end
+  end
+
+  defp lookup_by_digest(rail, digest) when is_binary(digest) and digest != "" do
+    case Billing.get_active_settlement_by_digest(rail, digest, actor: @sys) do
+      {:ok, %{} = found} -> {:ok, found}
+      _ -> :none
+    end
+  end
+
+  defp lookup_by_digest(_rail, _digest), do: :none
+
+  defp lookup_active_for_order(order_id, rail) do
+    case Billing.get_latest_settlement_for_order(order_id, actor: @sys) do
+      {:ok, %{rail: ^rail, status: status} = found} when status in @settleable_statuses ->
+        {:ok, found}
+
+      _ ->
+        :none
+    end
+  end
+
+  defp match_settlement_owner(:none, _order_id), do: :none
+  defp match_settlement_owner({:ok, %{order_id: id} = found}, id), do: {:ok, found}
+  defp match_settlement_owner({:ok, _other}, _order_id), do: :already_claimed
+
+  defp update_existing_to_settled(%{status: status}, _order, _attrs, _external_id)
+       when status not in @settleable_statuses do
+    {:error, {:terminal_settlement, status}}
+  end
+
+  defp update_existing_to_settled(existing, order, attrs, external_id) do
+    merged_receipt = Map.merge(existing.raw_receipt || %{}, Map.get(attrs, :raw_receipt, %{}))
+
+    update_attrs = %{
+      external_id: external_id,
+      payer_ref: Map.get(attrs, :payer_ref) || order.payer_wallet || existing.payer_ref,
+      raw_receipt: merged_receipt,
+      fetched_at: DateTime.utc_now(),
+      settled_at: Map.get(attrs, :settled_at) || order.paid_at || DateTime.utc_now()
+    }
+
+    case Billing.mark_settlement_settled(existing, update_attrs, actor: @sys) do
+      {:ok, settled} ->
+        {:ok, settled}
+
+      {:error, error} ->
+        if unique_violation?(error), do: :already_claimed, else: {:error, error}
+    end
+  end
 
   @doc """
   Creates an `:awaiting_payment` order and opens a Stripe Checkout Session
@@ -255,13 +409,22 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
          _expires_dt
        )
        when is_binary(sid) and is_binary(link) do
-    if StripeConfig.valid_checkout_url?(link, sid) and
-         StripeConfig.session_mode_matches?(sid, cfg.livemode) do
-      {:ok, existing, link, true}
-    else
-      {:error, :checkout_session_expired,
-       "The existing checkout session for this request_id is no longer active.",
-       "Submit a fresh request_id to start a new Stripe Checkout session."}
+    cond do
+      stripe_session_expired?(existing) ->
+        _ = StripeReconcileWorker.enqueue(existing.id)
+
+        {:error, :checkout_session_expired,
+         "The existing checkout session for this request_id has expired.",
+         "Submit a fresh request_id to start a new Stripe Checkout session."}
+
+      StripeConfig.valid_checkout_url?(link, sid) and
+          StripeConfig.session_mode_matches?(sid, cfg.livemode) ->
+        {:ok, existing, link, true}
+
+      true ->
+        {:error, :checkout_session_expired,
+         "The existing checkout session for this request_id is no longer active.",
+         "Submit a fresh request_id to start a new Stripe Checkout session."}
     end
   end
 
@@ -280,6 +443,12 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
     {:error, :order_closed, "This request_id belongs to a closed order.",
      "Use a new request_id to open a new order."}
   end
+
+  defp stripe_session_expired?(%Order{stripe_expires_at: %DateTime{} = expires_at}) do
+    DateTime.compare(expires_at, DateTime.utc_now()) != :gt
+  end
+
+  defp stripe_session_expired?(_order), do: false
 
   @doc "Unified `payment` map serialized across all 3 rails and both lanes."
   @spec serialize_payment(Order.t(), String.t() | nil) :: map()
@@ -378,6 +547,7 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
   defp payment_status(%Order{refund_state: :refunded}), do: "refunded"
   defp payment_status(%Order{refund_state: :refund_due}), do: "refund_due"
   defp payment_status(%Order{refund_state: :refund_submitted}), do: "refund_due"
+  defp payment_status(%Order{refund_state: :refund_failed}), do: "refund_failed"
   defp payment_status(%Order{paid_at: %DateTime{}}), do: "paid"
   defp payment_status(%Order{state: :expired}), do: "expired"
   defp payment_status(%Order{state: :cancelled}), do: "cancelled"

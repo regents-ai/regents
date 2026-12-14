@@ -249,6 +249,9 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     end
   end
 
+  defp normalize_string_keys(struct) when is_struct(struct),
+    do: struct |> Map.from_struct() |> normalize_string_keys()
+
   defp normalize_string_keys(map) when is_map(map),
     do: Map.new(map, fn {k, v} -> {to_string(k), v} end)
 

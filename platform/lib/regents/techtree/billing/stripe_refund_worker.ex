@@ -21,9 +21,11 @@ defmodule Regents.Techtree.Billing.StripeRefundWorker do
       states: [:available, :scheduled, :executing, :retryable]
     ]
 
+  require Logger
+
   alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Repo
-  alias Regents.Techtree.Billing.{Stripe, StripeConfig}
+  alias Regents.Techtree.Billing.{RailCoordinator, Stripe, StripeConfig}
   alias Regents.Techtree.Factory
   alias Regents.Techtree.Factory.Order
 
@@ -121,19 +123,25 @@ defmodule Regents.Techtree.Billing.StripeRefundWorker do
         {:error, {:stripe_refund_failed, status}}
 
       {:error, {400, msg}} ->
-        if String.contains?(String.downcase(msg), "already been refunded") do
-          finalize_refund_succeeded(
-            order.id,
-            order.stripe_refund_reference || "re_already_refunded",
-            order.refund_cents
-          )
-        else
-          finalize_refund_failed(order.id, order.stripe_refund_reference)
-          {:cancel, {400, msg}}
-        end
+        handle_stripe_400(order, msg)
 
       {:error, reason} ->
         {:error, reason}
+    end
+  end
+
+  defp handle_stripe_400(order, msg) do
+    if String.contains?(String.downcase(msg), "already been refunded") do
+      finalize_refund_succeeded(
+        order.id,
+        order.stripe_refund_reference || "re_already_refunded",
+        order.refund_cents
+      )
+    else
+      case finalize_refund_failed(order.id, order.stripe_refund_reference) do
+        :ok -> {:cancel, {400, msg}}
+        {:error, reason} -> {:error, reason}
+      end
     end
   end
 
@@ -155,65 +163,118 @@ defmodule Regents.Techtree.Billing.StripeRefundWorker do
   end
 
   defp finalize_refund_succeeded(order_id, refund_id, amount_cents) do
-    now = DateTime.utc_now()
+    now = db_clock_timestamp()
 
-    {:ok, updated} =
-      Repo.transaction(fn ->
-        order = Order.lock_for_update!(Factory, order_id)
+    case Repo.transaction(fn ->
+           order_id
+           |> lock_order()
+           |> apply_refund_succeeded(refund_id, amount_cents, now)
+         end) do
+      {:ok, {:updated, updated}} ->
+        Factory.broadcast_order_update(updated)
 
-        {:ok, done} =
-          Order.mark_stripe_refunded(
-            order,
-            %{
-              stripe_refund_reference: refund_id,
-              refund_cents: amount_cents,
-              stripe_synced_at: now
-            },
-            actor: @sys
-          )
+        :telemetry.execute(
+          [:regents, :techtree, :billing, :refund],
+          %{amount_cents: amount_cents},
+          %{rail: "stripe_checkout", status: "succeeded", offer: updated.offer}
+        )
 
-        done
-      end)
+        :ok
 
-    Factory.broadcast_order_update(updated)
+      {:ok, :already_refunded} ->
+        :ok
 
-    :telemetry.execute(
-      [:regents, :techtree, :billing, :refund],
-      %{amount_cents: amount_cents},
-      %{rail: "stripe_checkout", status: "succeeded", offer: updated.offer}
-    )
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
 
-    :ok
+  defp apply_refund_succeeded(nil, _refund_id, _amount_cents, _now), do: :already_refunded
+
+  defp apply_refund_succeeded(%Order{refunded_at: %DateTime{}}, _refund_id, _amount_cents, _now),
+    do: :already_refunded
+
+  defp apply_refund_succeeded(%Order{} = order, refund_id, amount_cents, now) do
+    case Order.mark_stripe_refunded(
+           order,
+           %{
+             stripe_refund_reference: refund_id,
+             refund_cents: amount_cents,
+             stripe_synced_at: now
+           },
+           actor: @sys
+         ) do
+      {:ok, done} ->
+        _ =
+          RailCoordinator.update_settlement_status_for_order(done, "refunded", %{
+            "refund_id" => refund_id,
+            "refund_cents" => amount_cents
+          })
+
+        {:updated, done}
+
+      {:error, reason} ->
+        Repo.rollback(reason)
+    end
   end
 
   defp finalize_refund_failed(order_id, refund_id) do
-    now = DateTime.utc_now()
+    now = db_clock_timestamp()
 
-    {:ok, updated} =
-      Repo.transaction(fn ->
-        order = Order.lock_for_update!(Factory, order_id)
+    case Repo.transaction(fn ->
+           order_id
+           |> lock_order()
+           |> apply_refund_failed(refund_id, now)
+         end) do
+      {:ok, {:updated, updated}} ->
+        Factory.broadcast_order_update(updated)
 
-        {:ok, failed} =
-          Order.mark_stripe_refund_failed(
-            order,
-            %{
-              stripe_refund_reference: refund_id,
-              stripe_synced_at: now
-            },
-            actor: @sys
-          )
+        :telemetry.execute(
+          [:regents, :techtree, :billing, :refund],
+          %{amount_cents: updated.refund_cents || 0},
+          %{rail: "stripe_checkout", status: "failed", offer: updated.offer}
+        )
 
-        failed
-      end)
+        :ok
 
-    Factory.broadcast_order_update(updated)
+      {:ok, :ignored} ->
+        :ok
 
-    :telemetry.execute(
-      [:regents, :techtree, :billing, :refund],
-      %{amount_cents: updated.refund_cents || 0},
-      %{rail: "stripe_checkout", status: "failed", offer: updated.offer}
-    )
+      {:error, reason} ->
+        Logger.warning(
+          "techtree stripe finalize_refund_failed failed order=#{order_id}: #{inspect(reason)}"
+        )
 
-    :ok
+        {:error, reason}
+    end
+  end
+
+  defp apply_refund_failed(nil, _refund_id, _now), do: :ignored
+  defp apply_refund_failed(%Order{refunded_at: %DateTime{}}, _refund_id, _now), do: :ignored
+  defp apply_refund_failed(%Order{refund_state: :refund_failed}, _refund_id, _now), do: :ignored
+
+  defp apply_refund_failed(%Order{state: state}, _refund_id, _now)
+       when state not in @refundable_states,
+       do: :ignored
+
+  defp apply_refund_failed(%Order{} = order, refund_id, now) do
+    case Order.mark_stripe_refund_failed(
+           order,
+           %{
+             stripe_refund_reference: refund_id || order.stripe_refund_reference,
+             stripe_synced_at: now
+           },
+           actor: @sys
+         ) do
+      {:ok, failed} -> {:updated, failed}
+      {:error, reason} -> Repo.rollback(reason)
+    end
+  end
+
+  defp lock_order(order_id), do: Order.lock_for_update!(Factory, order_id)
+
+  defp db_clock_timestamp do
+    %{rows: [[ts]]} = Repo.query!("SELECT clock_timestamp()")
+    ts
   end
 end

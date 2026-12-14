@@ -8,6 +8,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
     domain: RegentsWeb.Techtree.AgentTools,
     authorizers: [Ash.Policy.Authorizer]
 
+  alias Regents.Techtree.Billing.{SelfServe, StripeConfig}
   alias Regents.Techtree.Catalog.Digest
   alias Regents.Techtree.Catalog.Query, as: CatalogQuery
   alias Regents.Techtree.Experiments
@@ -105,7 +106,26 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
            endpoints: %{
              dual: origin <> "/api/v1/techtree/skills/uplift",
              base_x402: origin <> "/api/v1/techtree/skills/uplift/x402",
-             tempo_mpp: origin <> "/api/v1/techtree/skills/uplift/mpp"
+             tempo_mpp: origin <> "/api/v1/techtree/skills/uplift/mpp",
+             stripe: origin <> "/api/v1/techtree/skills/uplift/stripe"
+           },
+           stripe_configured: StripeConfig.configured?(),
+           environments_uplift: %{
+             offer: SelfServe.offer_for_lane(:environments),
+             lane: "environments",
+             price_usdc: SelfServe.price_usdc(:environments),
+             stripe_configured: StripeConfig.configured?(),
+             endpoints: %{
+               dual: origin <> "/api/v1/techtree/environments/uplift",
+               base_x402: origin <> "/api/v1/techtree/environments/uplift/x402",
+               tempo_mpp: origin <> "/api/v1/techtree/environments/uplift/mpp",
+               stripe: origin <> "/api/v1/techtree/environments/uplift/stripe"
+             },
+             soundness_contract: %{
+               oracle_reward: 1.0,
+               nop_reward: 0.0,
+               max_tamper_passes: 0
+             }
            },
            pay_to: PilotInvoice.treasury(),
            fileverse_enabled: Fileverse.configured?(),

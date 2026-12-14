@@ -3,7 +3,7 @@ defmodule RegentsWeb.AdminPilotsLive do
   use RegentsWeb, :live_view
 
   alias Regent.Primitives
-  alias Regents.Techtree.Billing.{SelfServe, WebhookQuarantine}
+  alias Regents.Techtree.Billing.{SelfServe, StripeConfig, StripeSync, WebhookQuarantine}
   alias Regents.Techtree.{Enquiries, Factory}
   alias Regents.Techtree.Projects.Package
   alias RegentsWeb.Showcase.BreakUi
@@ -48,6 +48,9 @@ defmodule RegentsWeb.AdminPilotsLive do
        promo_slots: SkillsX402Promo.slot_summary(0),
        envs_slots: SelfServe.slot_summary(:environments, 0),
        quarantined_webhooks_count: 0,
+       quarantined_webhooks: [],
+       overdue_refund_orders: [],
+       stripe_configured?: StripeConfig.configured?(),
        fileverse_enabled?: Fileverse.configured?(),
        state_filter: "all",
        filtered_orders: [],
@@ -108,9 +111,12 @@ defmodule RegentsWeb.AdminPilotsLive do
           state_filter: filter,
           filtered_orders: filter_orders(orders, filter),
           stalled_paid_orders: stalled_paid_orders(orders),
+          overdue_refund_orders: overdue_refund_orders(orders),
           promo_slots: fetch_promo_slots(),
           envs_slots: fetch_envs_slots(),
           quarantined_webhooks_count: WebhookQuarantine.pending_count(),
+          quarantined_webhooks: WebhookQuarantine.list_pending(limit: 25),
+          stripe_configured?: StripeConfig.configured?(),
           fileverse_enabled?: Fileverse.configured?(),
           outreach: outreach,
           figures: figures(orders, outreach),
@@ -500,6 +506,41 @@ defmodule RegentsWeb.AdminPilotsLive do
     )
   end
 
+  def handle_event("reconcile_stripe_order", _params, socket) do
+    case reconcile_selected_stripe_order(socket) do
+      {:ok, outcome} ->
+        {:noreply,
+         socket
+         |> load_order(socket.assigns.order.id)
+         |> note(:info, "Stripe reconciliation finished: #{format_sync_outcome(outcome)}.")}
+
+      {:error, message} ->
+        {:noreply, note(socket, :error, message)}
+    end
+  end
+
+  def handle_event("replay_quarantine_dry_run", _params, socket) do
+    {:noreply, run_quarantine_replay(socket, true)}
+  end
+
+  def handle_event("replay_quarantine_live", _params, socket) do
+    {:noreply, run_quarantine_replay(socket, false)}
+  end
+
+  def handle_event("discard_quarantined_webhook", %{"id" => id}, socket) do
+    with :ok <- require_founder_write(socket),
+         :ok <- WebhookQuarantine.discard(id) do
+      {:noreply,
+       socket
+       |> load_desk()
+       |> note(:info, "Quarantined webhook discarded.")}
+    else
+      {:error, msg} when is_binary(msg) -> {:noreply, note(socket, :error, msg)}
+      :not_found -> {:noreply, note(socket, :error, "Quarantined webhook was already resolved.")}
+      _ -> {:noreply, note(socket, :error, "Invalid quarantined webhook ID.")}
+    end
+  end
+
   def handle_event("sync_fileverse", _params, socket) do
     apply_action(
       socket,
@@ -578,7 +619,8 @@ defmodule RegentsWeb.AdminPilotsLive do
         model_tier: order.model_tier || "standard",
         attempt_notes: Factory.pilot_review_notes(order, actor: socket.assigns.admin),
         staged_env_evolution: resolve_env_evolution(order, socket.assigns.admin),
-        refund: Factory.pilot_refund(order)
+        refund: Factory.pilot_refund(order),
+        stripe_configured?: StripeConfig.configured?()
       )
     else
       _ -> assign(socket, order: nil, staged_env_evolution: nil)
@@ -1061,6 +1103,109 @@ defmodule RegentsWeb.AdminPilotsLive do
         DateTime.compare(o.started_at, cutoff) == :lt
     end)
   end
+
+  defp overdue_refund_orders(orders) do
+    Enum.filter(orders, &overdue_refund?/1)
+  end
+
+  defp overdue_refund?(
+         %Order{
+           state: state,
+           paid_at: %DateTime{},
+           refunded_at: nil,
+           refund_cents: cents
+         } = order
+       )
+       when state in [:delivered, :failed, :cancelled] and is_integer(cents) and cents > 0 do
+    closed_at = order.delivered_at || order.cancelled_at || order.requested_at
+    cutoff = DateTime.add(DateTime.utc_now(), -86_400, :second)
+    match?(%DateTime{}, closed_at) and DateTime.compare(closed_at, cutoff) == :lt
+  end
+
+  defp overdue_refund?(_order), do: false
+
+  defp automated_stripe_refund_eligible?(%Order{} = order, skills_promo?) do
+    Order.stripe_rail?(order) and not is_nil(order.paid_at) and is_nil(order.refunded_at) and
+      (not skills_promo? or present?(order.stripe_payment_intent_id))
+  end
+
+  defp automated_stripe_refund_eligible?(_, _), do: false
+
+  defp require_founder_write(socket) do
+    cond do
+      Regents.read_only?() ->
+        {:error, "Site is currently in read-only mode."}
+
+      not Regents.pilot_founder?(socket.assigns[:admin]) ->
+        {:error, "Founder access required."}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp reconcile_selected_stripe_order(socket) do
+    order = socket.assigns[:order]
+
+    with :ok <- require_founder_write(socket),
+         true <- match?(%Order{}, order) || {:error, "Order not loaded."},
+         true <-
+           Order.stripe_rail?(order) || {:error, "Reconciliation applies only to Stripe orders."},
+         true <-
+           present?(order.stripe_checkout_session_id) ||
+             {:error, "No Stripe Checkout Session ID is bound to this order."},
+         true <- StripeConfig.configured?() || {:error, "Stripe billing is not configured."} do
+      case StripeSync.sync_checkout_session(order.stripe_checkout_session_id) do
+        {:ok, outcome} -> {:ok, outcome}
+        {:error, {_status, msg}} -> {:error, "Stripe sync failed: #{msg}"}
+        {:error, reason} -> {:error, "Stripe sync failed: #{inspect(reason)}"}
+      end
+    end
+  end
+
+  defp run_quarantine_replay(socket, dry_run?) do
+    case require_founder_write(socket) do
+      {:error, msg} ->
+        note(socket, :error, msg)
+
+      :ok ->
+        result = WebhookQuarantine.replay_all(dry_run: dry_run?)
+        summary = format_quarantine_replay_summary(result, dry_run?)
+        updated = if dry_run?, do: socket, else: load_desk(socket)
+        note(updated, :info, summary)
+    end
+  end
+
+  defp format_quarantine_replay_summary(%{quarantine: {:ok, q}, dead_letters: dlq}, dry_run?) do
+    prefix = if dry_run?, do: "Dry-run", else: "Replay"
+    dlq_note = format_dlq_summary(dlq)
+
+    "#{prefix}: checked #{q.checked}, replayed #{q.replayed}, recorded #{q.recorded}, " <>
+      "still invalid #{q.still_invalid}#{dlq_note}."
+  end
+
+  defp format_quarantine_replay_summary(
+         %{quarantine: {:error, :billing_not_configured}},
+         _dry_run?
+       ) do
+    "Stripe webhook secret is not configured; cannot verify quarantined payloads."
+  end
+
+  defp format_quarantine_replay_summary(_other, _dry_run?),
+    do: "Quarantine replay completed."
+
+  defp format_dlq_summary({:ok, %{retried: n}}) when is_integer(n) and n > 0,
+    do: " · retried #{n} Oban DLQ jobs"
+
+  defp format_dlq_summary(_), do: ""
+
+  defp format_sync_outcome(:paid), do: "paid (order funded)"
+  defp format_sync_outcome(:already_paid), do: "already paid"
+  defp format_sync_outcome(:late_payment_refund_due), do: "late payment captured — refund queued"
+  defp format_sync_outcome(:expired), do: "checkout expired (slot released)"
+  defp format_sync_outcome(:mismatch), do: "session mismatch rejected (see logs)"
+  defp format_sync_outcome(:older), do: "skipped older sync"
+  defp format_sync_outcome(other), do: to_string(other)
 
   defp rail_label(%Order{payment_rail: "stripe_checkout"}), do: "Stripe Checkout"
   defp rail_label(%Order{offer: "skills-pilot-card-v1"}), do: "Stripe card"

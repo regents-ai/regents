@@ -2560,6 +2560,9 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       promo_slots: %{price_usdc: "1.00", slots_used: 0, max_slots: 100, open: true},
       envs_slots: %{price_usdc: "10.00", slots_used: 0, max_slots: 100, open: true},
       quarantined_webhooks_count: 0,
+      quarantined_webhooks: [],
+      overdue_refund_orders: [],
+      stripe_configured?: false,
       fileverse_enabled?: false,
       outreach: [],
       figures: [],
@@ -2621,6 +2624,19 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       promo_slots: %{price_usdc: "1.00", slots_used: 1, max_slots: 1, open: false},
       envs_slots: %{price_usdc: "10.00", slots_used: 1, max_slots: 1, open: false},
       quarantined_webhooks_count: 1,
+      quarantined_webhooks: [
+        %{
+          id: uuid(5, 1),
+          event_id: "evt_one_001",
+          event_type: "checkout.session.completed",
+          error_reason: "signature_invalid",
+          received_at: ~U[2026-01-01 07:35:00Z],
+          attempt_count: 1,
+          replay_error: nil
+        }
+      ],
+      overdue_refund_orders: [],
+      stripe_configured?: true,
       fileverse_enabled?: true,
       outreach: outreach,
       figures: [
@@ -2676,6 +2692,9 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       promo_slots: %{price_usdc: "1.00", slots_used: 12, max_slots: 100, open: true},
       envs_slots: %{price_usdc: "10.00", slots_used: 4, max_slots: 100, open: true},
       quarantined_webhooks_count: 0,
+      quarantined_webhooks: [],
+      overdue_refund_orders: [],
+      stripe_configured?: true,
       fileverse_enabled?: true,
       outreach: [],
       figures: [
@@ -2763,6 +2782,19 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
         open: true
       },
       quarantined_webhooks_count: cat.huge_int,
+      quarantined_webhooks: [
+        %{
+          id: uuid(5, 1),
+          event_id: "evt_#{cat.german_compound}",
+          event_type: "checkout.session.async_payment_succeeded",
+          error_reason: "signature_invalid",
+          received_at: cat.epoch_dt,
+          attempt_count: 999,
+          replay_error: "#{cat.xss_literal} · #{cat.long_url}"
+        }
+      ],
+      overdue_refund_orders: Enum.take(orders, 2),
+      stripe_configured?: true,
       fileverse_enabled?: true,
       outreach: outreach,
       figures: [
@@ -2836,6 +2868,9 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       promo_slots: %{price_usdc: "1.00", slots_used: 1_000, max_slots: 10_000, open: true},
       envs_slots: %{price_usdc: "10.00", slots_used: 500, max_slots: 10_000, open: true},
       quarantined_webhooks_count: 1_284,
+      quarantined_webhooks: [],
+      overdue_refund_orders: [],
+      stripe_configured?: true,
       fileverse_enabled?: true,
       outreach: outreach,
       figures: [
@@ -2870,6 +2905,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       attempt_notes: [],
       staged_env_evolution: nil,
       refund: nil,
+      stripe_configured?: false,
       fileverse_enabled?: false
     }
   end
@@ -2898,6 +2934,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       attempt_notes: [],
       staged_env_evolution: nil,
       refund: nil,
+      stripe_configured?: true,
       fileverse_enabled?: true
     }
   end
@@ -2925,6 +2962,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       attempt_notes: [],
       staged_env_evolution: nil,
       refund: nil,
+      stripe_configured?: true,
       fileverse_enabled?: true
     }
   end
@@ -3000,6 +3038,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       attempt_notes: notes,
       staged_env_evolution: env_evo,
       refund: nil,
+      stripe_configured?: true,
       fileverse_enabled?: true
     }
   end

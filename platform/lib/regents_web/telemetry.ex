@@ -32,6 +32,7 @@ defmodule RegentsWeb.Telemetry do
   require Logger
 
   alias Regents.Patchbay.OperatorWallet
+  alias Regents.Techtree.Billing.{StripeSweepWorker, WebhookQuarantine}
   alias RegentsWeb.Telemetry.Buckets
 
   @reporter :regents_prometheus
@@ -78,10 +79,41 @@ defmodule RegentsWeb.Telemetry do
      measurements: [
        {__MODULE__, :oldest_waiting_jobs, []},
        {__MODULE__, :operator_wallet_waiting, []},
-       {__MODULE__, :oldest_unconfirmed_sends, []}
+       {__MODULE__, :oldest_unconfirmed_sends, []},
+       {__MODULE__, :techtree_billing_health, []}
      ],
      period: 10_000,
      name: :regents_site_poller}
+  end
+
+  @doc false
+  def techtree_billing_health do
+    pending = WebhookQuarantine.pending_count()
+    %{crypto: crypto_overdue, stripe: stripe_overdue} = StripeSweepWorker.overdue_refund_counts()
+
+    :telemetry.execute(
+      [:regents, :techtree, :billing, :health],
+      %{quarantined_pending: pending},
+      %{}
+    )
+
+    :telemetry.execute(
+      [:regents, :techtree, :billing, :overdue_refunds],
+      %{count: crypto_overdue},
+      %{rail: "crypto"}
+    )
+
+    :telemetry.execute(
+      [:regents, :techtree, :billing, :overdue_refunds],
+      %{count: stripe_overdue},
+      %{rail: "stripe"}
+    )
+
+    :ok
+  rescue
+    error -> not_measured("techtree billing health", inspect(error.__struct__))
+  catch
+    :exit, reason -> not_measured("techtree billing health", exit_class(reason))
   end
 
   # Age in seconds of the oldest available, running or retrying job per running
@@ -350,6 +382,60 @@ defmodule RegentsWeb.Telemetry do
         description:
           "Size of the last reading each kind was offered, as a percent of the kind's limit; " <>
             "past 100 it is refused and the last one held stays"
+      ),
+      counter("regents.techtree.billing.check_failures.total",
+        event_name: [:regents, :techtree, :billing, :check_failures],
+        tags: [:check],
+        description:
+          "Techtree billing integrity checks that failed (session/amount/livemode mismatch or chargeback dispute)"
+      ),
+      sum("regents.techtree.billing.webhook_quarantined.total",
+        event_name: [:regents, :techtree, :billing, :webhook_quarantined],
+        measurement: :count,
+        tags: [:source, :outcome],
+        description:
+          "Inbound Techtree Stripe webhooks routed through signature-failure quarantine, by source and outcome"
+      ),
+      sum("regents.techtree.billing.webhook_replayed.total",
+        event_name: [:regents, :techtree, :billing, :webhook_replayed],
+        measurement: :count,
+        tags: [:kind],
+        description:
+          "Quarantined or dead-lettered Techtree Stripe webhooks replayed by an operator"
+      ),
+      counter("regents.techtree.billing.settled.total",
+        event_name: [:regents, :techtree, :billing, :settled],
+        tags: [:rail, :lane, :offer],
+        description: "Settled Techtree Uplift orders across x402, MPP, and Stripe Checkout"
+      ),
+      sum("regents.techtree.billing.settled.cents.total",
+        event_name: [:regents, :techtree, :billing, :settled],
+        measurement: :amount_cents,
+        tags: [:rail, :lane, :offer],
+        description: "Settled Techtree Uplift revenue in integer cents by rail, lane, and offer"
+      ),
+      counter("regents.techtree.billing.refund.total",
+        event_name: [:regents, :techtree, :billing, :refund],
+        tags: [:rail, :status, :offer],
+        description: "Techtree Uplift refunds completed or failed, by rail, status, and offer"
+      ),
+      sum("regents.techtree.billing.refund.cents.total",
+        event_name: [:regents, :techtree, :billing, :refund],
+        measurement: :amount_cents,
+        tags: [:rail, :status, :offer],
+        description: "Techtree Uplift refund volume in integer cents by rail, status, and offer"
+      ),
+      last_value("health.techtree_webhook_quarantine.pending",
+        event_name: [:regents, :techtree, :billing, :health],
+        measurement: :quarantined_pending,
+        description: "Pending Techtree Stripe webhooks awaiting operator replay in quarantine"
+      ),
+      last_value("health.techtree_overdue_refunds.count",
+        event_name: [:regents, :techtree, :billing, :overdue_refunds],
+        measurement: :count,
+        tags: [:rail],
+        description:
+          "Unpaid Techtree Uplift refunds older than 24 hours, split by crypto vs stripe"
       ),
       last_value("vm.memory.total.bytes", event_name: [:vm, :memory], measurement: :total),
       last_value("vm.memory.processes.bytes",

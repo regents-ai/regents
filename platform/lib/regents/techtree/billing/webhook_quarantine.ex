@@ -158,6 +158,76 @@ defmodule Regents.Techtree.Billing.WebhookQuarantine do
   end
 
   @doc """
+  Lists pending quarantined webhook metadata (never raw body or HMAC signature
+  header) for operator inspection in `AdminPilotsLive`.
+  """
+  @spec list_pending(keyword()) :: [map()]
+  def list_pending(opts \\ []) when is_list(opts) do
+    source = Keyword.get(opts, :source, @default_source)
+    limit = clamp_limit(Keyword.get(opts, :limit, 25))
+
+    # Non-Ash dead-letter quarantine metadata read for AdminPilotsLive.
+    Repo.all(
+      from(q in "webhook_quarantine",
+        where: q.source == ^source and q.status == "pending",
+        order_by: [asc: q.received_at, asc: q.id],
+        limit: ^limit,
+        select: %{
+          id: q.id,
+          event_id: q.event_id,
+          event_type: q.event_type,
+          error_reason: q.error_reason,
+          received_at: q.received_at,
+          attempt_count: q.attempt_count,
+          replay_error: q.replay_error
+        }
+      ),
+      prefix: "techtree_app"
+    )
+    |> Enum.map(fn row ->
+      case Ecto.UUID.load(row.id) do
+        {:ok, uuid} -> %{row | id: uuid}
+        _ -> row
+      end
+    end)
+  rescue
+    _ -> []
+  end
+
+  @doc """
+  Atomically marks a single pending quarantined webhook row as `"discarded"`.
+  """
+  @spec discard(Ecto.UUID.t(), String.t()) :: :ok | :not_found | {:error, :invalid_id}
+  def discard(id, reason \\ "operator_discarded") when is_binary(id) and is_binary(reason) do
+    case Ecto.UUID.dump(id) do
+      {:ok, raw_id} ->
+        now = DateTime.utc_now()
+        trimmed_reason = String.slice(reason, 0, 240)
+
+        # Atomic CAS discard on non-Ash `techtree_app.webhook_quarantine`.
+        {updated, _} =
+          Repo.update_all(
+            from(q in "webhook_quarantine",
+              where: q.id == ^raw_id and q.status == "pending"
+            ),
+            [
+              set: [
+                status: "discarded",
+                replay_error: trimmed_reason,
+                updated_at: now
+              ]
+            ],
+            prefix: "techtree_app"
+          )
+
+        if updated == 1, do: :ok, else: :not_found
+
+      :error ->
+        {:error, :invalid_id}
+    end
+  end
+
+  @doc """
   Re-verifies pending quarantined webhooks against the current signing secret
   using each row's original `received_at` for the `±300s` window, recording
   verified events via `Notice.record/1` in the same transaction that stamps

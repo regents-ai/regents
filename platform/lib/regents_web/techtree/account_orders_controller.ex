@@ -14,6 +14,7 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
 
   use RegentsWeb, :controller
 
+  alias Regents.Techtree.Billing.RailCoordinator
   alias Regents.Techtree.Factory
 
   alias Regents.Techtree.Factory.{
@@ -351,6 +352,11 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
       state: order.state,
       active: Order.active?(order),
       offer: order.offer,
+      payment_rail: RailCoordinator.resolve_rail_string(order),
+      refund_state: order.refund_state,
+      disputed_at: order.disputed_at,
+      payment: RailCoordinator.serialize_payment(order),
+      entitlement: RailCoordinator.serialize_entitlement(order),
       preferred_model: order.preferred_model,
       target_effort: order.runbook && order.runbook.target_effort,
       env_mode: (order.runbook && order.runbook.env_mode) || "supplied_cases",
@@ -430,6 +436,11 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
       payment_authorized_at: order.payment_authorized_at,
       request_id: order.request_id,
       offer: order.offer,
+      payment_rail: RailCoordinator.resolve_rail_string(order),
+      refund_state: order.refund_state,
+      disputed_at: order.disputed_at,
+      payment: RailCoordinator.serialize_payment(order),
+      entitlement: RailCoordinator.serialize_entitlement(order),
       accepted_max_cents: order.accepted_max_cents,
       amount_due_cents: order.amount_due_cents,
       payment_transaction_hash: order.payment_transaction_hash,
@@ -553,10 +564,31 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
 
   defp trace_url(_order), do: nil
 
-  defp card_checkout_ready?(order) do
-    Order.skills_promo?(order) and order.state == :awaiting_payment and
-      not is_nil(order.invoice_sent_at) and is_nil(order.paid_at)
+  defp card_checkout_ready?(%Order{state: :awaiting_payment, paid_at: nil} = order) do
+    stripe_checkout_ready?(order) or manual_card_promo_ready?(order)
   end
+
+  defp card_checkout_ready?(_order), do: false
+
+  defp stripe_checkout_ready?(order) do
+    Order.stripe_rail?(order) and is_binary(Order.stripe_checkout_url(order)) and
+      not stripe_checkout_expired?(order)
+  end
+
+  defp manual_card_promo_ready?(order) do
+    Order.skills_promo?(order) and not is_nil(order.invoice_sent_at)
+  end
+
+  defp expired_unpaid_stripe_checkout?(%Order{state: :awaiting_payment, paid_at: nil} = order) do
+    Order.stripe_rail?(order) and stripe_checkout_expired?(order)
+  end
+
+  defp expired_unpaid_stripe_checkout?(_order), do: false
+
+  defp stripe_checkout_expired?(%Order{stripe_expires_at: %DateTime{} = expires_at}),
+    do: DateTime.compare(expires_at, DateTime.utc_now()) != :gt
+
+  defp stripe_checkout_expired?(_order), do: false
 
   defp delivered_project_url(id) when is_binary(id), do: url(~p"/techtree/account/projects/#{id}")
   defp delivered_project_url(_), do: nil
@@ -584,10 +616,22 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
     "Call techtree_account_project and techtree_account_project_package with id #{id} to inspect the measured verdict, report, ADOPTION.md, and download the verified .tar.gz archive."
   end
 
+  defp order_next_step(%Order{disputed_at: %DateTime{}}) do
+    "A Stripe payment dispute is recorded on this order. Auto-release is paused until resolved."
+  end
+
+  defp order_next_step(%Order{state: state})
+       when state in [:paid, :running, :awaiting_decision, :review] do
+    "Order is in progress (#{state}). Poll techtree_orders_show until state reaches delivered."
+  end
+
   defp order_next_step(%Order{} = order) do
     cond do
       card_checkout_ready?(order) ->
         "Share #{url(~p"/techtree/account/orders/#{order.id}")} with your person so they can pay by card."
+
+      expired_unpaid_stripe_checkout?(order) ->
+        "The Stripe Checkout session expired. Open a fresh order with a new request_id to pay by card."
 
       order.state == :intake and Order.skills_promo?(order) ->
         "Share #{url(~p"/techtree/account/orders/#{order.id}")} with your person; Techtree is preparing the card checkout link."
@@ -597,9 +641,6 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
 
       order.state in [:requested, :checking, :intake] ->
         "Order received. Optionally save an adoption plan with techtree_orders_plan_adoption while Sean prepares the pilot invoice."
-
-      order.state in [:paid, :running, :awaiting_decision, :review] ->
-        "Order is in progress (#{order.state}). Poll techtree_orders_show until state reaches delivered."
 
       true ->
         nil
@@ -640,8 +681,6 @@ defmodule RegentsWeb.Techtree.AccountOrdersController do
       }
     end
   end
-
-  defp serialize_adoption(_order), do: nil
 
   @max_intake_bytes 5_242_880
   @max_intake_base64 4 * div(@max_intake_bytes + 2, 3) + 64

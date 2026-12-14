@@ -26,6 +26,7 @@ defmodule Regents.Techtree.Billing.StripeSweepWorker do
   alias Regents.Repo
 
   alias Regents.Techtree.Billing.{
+    RailCoordinator,
     SelfServe,
     StripeConfig,
     StripeReconcileWorker,
@@ -99,6 +100,8 @@ defmodule Regents.Techtree.Billing.StripeSweepWorker do
             },
             actor: @sys
           )
+
+        _ = RailCoordinator.cancel_settlement(order, "cancelled")
       end
     end)
   end
@@ -154,30 +157,69 @@ defmodule Regents.Techtree.Billing.StripeSweepWorker do
     end)
   end
 
-  # Read-only aggregate count for overdue crypto refund telemetry.
+  @doc """
+  Returns read-only counts of unpaid refunds older than `hours` (default 24h),
+  split between `crypto` (x402/MPP/manual USDC) and `stripe` (`stripe_checkout`).
+  """
+  @spec overdue_refund_counts(pos_integer()) :: %{
+          crypto: non_neg_integer(),
+          stripe: non_neg_integer()
+        }
+  def overdue_refund_counts(hours \\ @overdue_refund_hours)
+      when is_integer(hours) and hours > 0 do
+    cutoff = DateTime.add(DateTime.utc_now(), -hours * 3600, :second)
+
+    %{
+      crypto: count_overdue_crypto_refunds(cutoff),
+      stripe: count_overdue_stripe_refunds(cutoff)
+    }
+  end
+
+  defp base_overdue_refund_query(cutoff) do
+    from(o in "job_orders")
+    |> where([o], o.state in ["delivered", "failed", "cancelled"])
+    |> where([o], not is_nil(o.paid_at))
+    |> where([o], is_nil(o.refunded_at))
+    |> where([o], o.refund_cents > 0)
+    |> where([o], coalesce(o.delivered_at, coalesce(o.cancelled_at, o.requested_at)) < ^cutoff)
+    |> select([o], count(o.id))
+  end
+
+  # Read-only aggregate count for 24h overdue crypto refund SLA telemetry.
+  defp count_overdue_crypto_refunds(cutoff) do
+    query =
+      cutoff
+      |> base_overdue_refund_query()
+      |> where([o], is_nil(o.payment_rail) or o.payment_rail != "stripe_checkout")
+
+    Repo.one(query, prefix: "techtree_app") || 0
+  end
+
+  # Read-only aggregate count for 24h overdue Stripe refund SLA telemetry.
+  defp count_overdue_stripe_refunds(cutoff) do
+    query =
+      cutoff
+      |> base_overdue_refund_query()
+      |> where([o], o.payment_rail == "stripe_checkout")
+
+    Repo.one(query, prefix: "techtree_app") || 0
+  end
+
+  # Always emit both `crypto` and `stripe` overdue gauges (including 0) so
+  # Prometheus `last_value` metrics clear cleanly once refunds are settled.
   defp emit_overdue_crypto_refund_metrics do
-    cutoff = DateTime.add(DateTime.utc_now(), -@overdue_refund_hours * 3600, :second)
+    %{crypto: crypto, stripe: stripe} = overdue_refund_counts()
 
-    overdue =
-      Repo.one(
-        from(o in "job_orders",
-          where:
-            (is_nil(o.payment_rail) or o.payment_rail != "stripe_checkout") and
-              o.state in ["delivered", "failed", "cancelled"] and
-              not is_nil(o.paid_at) and is_nil(o.refunded_at) and
-              o.refund_cents > 0 and
-              coalesce(o.delivered_at, coalesce(o.cancelled_at, o.requested_at)) < ^cutoff,
-          select: count(o.id)
-        ),
-        prefix: "techtree_app"
-      ) || 0
+    :telemetry.execute(
+      [:regents, :techtree, :billing, :overdue_refunds],
+      %{count: crypto},
+      %{rail: "crypto"}
+    )
 
-    if overdue > 0 do
-      :telemetry.execute(
-        [:regents, :techtree, :billing, :overdue_refunds],
-        %{count: overdue},
-        %{rail: "crypto"}
-      )
-    end
+    :telemetry.execute(
+      [:regents, :techtree, :billing, :overdue_refunds],
+      %{count: stripe},
+      %{rail: "stripe"}
+    )
   end
 end

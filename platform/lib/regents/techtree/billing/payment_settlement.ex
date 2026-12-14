@@ -98,6 +98,19 @@ defmodule Regents.Techtree.Billing.PaymentSettlement do
 
     update :mark_settled do
       accept [:external_id, :payer_ref, :raw_receipt, :fetched_at, :settled_at]
+      require_atomic? false
+
+      validate fn changeset, _context ->
+        if changeset.data.status in ["reserved", "pending_broadcast", "settled"] do
+          :ok
+        else
+          {:error,
+           field: :status,
+           message:
+             "cannot transition terminal settlement status #{changeset.data.status} to settled"}
+        end
+      end
+
       change set_attribute(:status, "settled")
     end
 
@@ -122,7 +135,14 @@ defmodule Regents.Techtree.Billing.PaymentSettlement do
                  status in ["reserved", "pending_broadcast", "settled"]
              )
 
-      prepare build(sort: [inserted_at: :desc], limit: 1)
+      prepare build(sort: [inserted_at: :desc, id: :desc], limit: 1)
+    end
+
+    read :by_order_id do
+      get? true
+      argument :order_id, :uuid, allow_nil?: false
+      filter expr(order_id == ^arg(:order_id))
+      prepare build(sort: [inserted_at: :desc, id: :desc], limit: 1)
     end
   end
 
@@ -205,6 +225,13 @@ defmodule Regents.Techtree.Billing.PaymentSettlement do
     define :get_active_settlement_by_digest,
       action: :active_by_digest,
       args: [:rail, :credential_digest],
+      get?: true,
+      not_found_error?: false,
+      functions: [:action, :action!]
+
+    define :get_latest_settlement_for_order,
+      action: :by_order_id,
+      args: [:order_id],
       get?: true,
       not_found_error?: false,
       functions: [:action, :action!]

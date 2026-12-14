@@ -28,7 +28,8 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
   alias Regents.Test.GoldenPathDB
   alias RegentsWeb.Endpoint
   alias RegentsWeb.Plugs.ScannerTarpit
-  alias RegentsWeb.Techtree.SkillsX402Controller
+  alias RegentsWeb.Techtree.{AccountOrdersController, BreakUiFixtures, SkillsX402Controller}
+  alias RegentsWeb.Techtree.AgentTools.Public, as: TechtreePublicTools
   alias X402.Extensions.PaymentIdentifier.ETSCache
 
   @endpoint RegentsWeb.Endpoint
@@ -799,6 +800,220 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
         render_component(&RegentsWeb.AdminPilotsLive.render/1, Map.from_struct(crypto_show).assigns)
 
       assert crypto_html =~ "name=\"refund[cancel_job]\""
+    end
+
+    test "AdminPilotsLive ops desk supports quarantine dry-run/discard, Stripe reconcile, retry refund, overdue SLA, and BreakUiFixtures" do
+      {:ok, order} =
+        Factory.prepare_stripe_order(%{
+          lane: :environments,
+          offer: "environments-uplift-v1",
+          title: "3rail admin reconcile test",
+          price_cents: 1_000,
+          diagnostic_fee_cents: 0,
+          cogs_cap_cents: 2_500,
+          material_archive: <<1, 2, 3>>,
+          material_sha256: String.duplicate("a", 64),
+          material_size: 3,
+          stripe_expires_at: DateTime.add(DateTime.utc_now(), 1_800, :second)
+        })
+
+      {:ok, awaiting} =
+        Order.attach_stripe_checkout_session(
+          order,
+          %{
+            stripe_checkout_session_id: "cs_test_admin_reconcile_001",
+            stripe_payment_link: "https://checkout.stripe.com/c/pay/cs_test_admin_reconcile_001",
+            payment_reference: "stripe:cs:cs_test_admin_reconcile_001",
+            stripe_expires_at: DateTime.add(DateTime.utc_now(), 1_800, :second)
+          },
+          actor: @sys
+        )
+
+      # Seed an overdue (>24h) unpaid crypto refund order
+      {:ok, overdue_crypto} = Factory.open_x402_skills_order(base_paid_order_attrs(:skills))
+      old_ts = DateTime.add(DateTime.utc_now(), -30 * 3600, :second)
+
+      Repo.query!(
+        "UPDATE techtree_app.job_orders SET state = 'failed', refund_cents = 100, cancelled_at = $2, requested_at = $2 WHERE id = $1::uuid",
+        [Ecto.UUID.dump!(overdue_crypto.id), old_ts]
+      )
+
+      # Seed a quarantined Stripe webhook
+      q_body =
+        Jason.encode!(%{
+          "id" => "evt_admin_ops_001",
+          "type" => "checkout.session.completed",
+          "data" => %{
+            "object" => %{"object" => "checkout.session", "id" => "cs_test_admin_reconcile_001"}
+          }
+        })
+
+      q_sig = "t=#{System.os_time(:second)},v1=" <> String.duplicate("d", 64)
+
+      assert {:ok, :stored} ==
+               WebhookQuarantine.quarantine("techtree_stripe", q_body, [q_sig],
+                 reason: "invalid_signature"
+               )
+
+      [q_row] = WebhookQuarantine.list_pending(limit: 5)
+
+      admin = %Admin{privy_user_id: @founder_did}
+
+      base_socket = %Phoenix.LiveView.Socket{
+        assigns: %{__changed__: %{}, flash: %{}, live_action: :index, admin: admin}
+      }
+
+      {:ok, mounted} = RegentsWeb.AdminPilotsLive.mount(%{}, %{}, base_socket)
+      {:noreply, desk_socket} = RegentsWeb.AdminPilotsLive.handle_params(%{}, "", mounted)
+
+      desk_html =
+        render_component(&RegentsWeb.AdminPilotsLive.render/1, Map.from_struct(desk_socket).assigns)
+
+      assert desk_html =~ "pilot-overdue-refunds-alert"
+      assert desk_html =~ "Refund overdue &gt;24h"
+      assert desk_html =~ "pilot-quarantined-webhooks-panel"
+      assert desk_html =~ "evt_admin_ops_001"
+      refute desk_html =~ q_sig
+
+      # Dry-run quarantine replay reports check count cleanly
+      {:noreply, dry_socket} =
+        RegentsWeb.AdminPilotsLive.handle_event("replay_quarantine_dry_run", %{}, desk_socket)
+
+      assert {"info", dry_msg} = dry_socket.assigns.notice
+      assert dry_msg =~ "Dry-run: checked 1"
+
+      # Discard removes the poisoned row cleanly
+      {:noreply, discarded_socket} =
+        RegentsWeb.AdminPilotsLive.handle_event(
+          "discard_quarantined_webhook",
+          %{"id" => q_row.id},
+          desk_socket
+        )
+
+      assert {"info", "Quarantined webhook discarded."} = discarded_socket.assigns.notice
+      assert discarded_socket.assigns.quarantined_webhooks_count == 0
+
+      # Show view on awaiting_payment Stripe order shows Reconcile with Stripe button
+      show_socket = %{mounted | assigns: Map.put(mounted.assigns, :live_action, :show)}
+
+      {:noreply, loaded_show} =
+        RegentsWeb.AdminPilotsLive.handle_params(%{"id" => awaiting.id}, "", show_socket)
+
+      show_html =
+        render_component(&RegentsWeb.AdminPilotsLive.render/1, Map.from_struct(loaded_show).assigns)
+
+      assert show_html =~ "pilot-reconcile-stripe-button"
+      assert show_html =~ "Reconcile with Stripe"
+
+      # Stub Stripe GET so clicking Reconcile with Stripe transitions order to :paid
+      Application.put_env(:regents, Stripe,
+        req_options: [
+          plug: fn conn ->
+            Req.Test.json(conn, %{
+              "id" => "cs_test_admin_reconcile_001",
+              "object" => "checkout.session",
+              "livemode" => false,
+              "status" => "complete",
+              "payment_status" => "paid",
+              "currency" => "usd",
+              "amount_total" => 1_000,
+              "client_reference_id" => awaiting.id,
+              "payment_intent" => %{
+                "id" => "pi_test_admin_reconcile_001",
+                "latest_charge" => "ch_test_admin_reconcile_001"
+              },
+              "metadata" => %{
+                "order_id" => awaiting.id,
+                "offer" => awaiting.offer,
+                "material_sha256" => awaiting.material_sha256
+              }
+            })
+          end
+        ]
+      )
+
+      {:noreply, synced_socket} =
+        RegentsWeb.AdminPilotsLive.handle_event("reconcile_stripe_order", %{}, loaded_show)
+
+      assert {"info", sync_msg} = synced_socket.assigns.notice
+      assert sync_msg =~ "paid"
+      assert synced_socket.assigns.order.state == :paid
+
+      # BreakUiFixtures still render cleanly across every mode
+      for mode <- [:empty, :one, :demo, :worst, :huge] do
+        idx_assigns =
+          mounted.assigns
+          |> Map.merge(BreakUiFixtures.admin_pilots_index_assigns(mode, %{}))
+          |> Map.put(:live_action, :index)
+
+        assert is_binary(render_component(&RegentsWeb.AdminPilotsLive.render/1, idx_assigns))
+      end
+    end
+
+    test "AccountOrdersController and Techtree MCP discovery expose unified 3-rail payment & Env Uplift metadata" do
+      {:ok, order} =
+        Factory.prepare_stripe_order(%{
+          lane: :environments,
+          offer: "environments-uplift-v1",
+          title: "3rail serializer test",
+          price_cents: 1_000,
+          diagnostic_fee_cents: 0,
+          cogs_cap_cents: 2_500,
+          material_archive: <<1, 2, 3>>,
+          material_sha256: String.duplicate("c", 64),
+          material_size: 3,
+          stripe_expires_at: DateTime.add(DateTime.utc_now(), 1_800, :second)
+        })
+
+      {:ok, bound} =
+        Order.attach_stripe_checkout_session(
+          order,
+          %{
+            stripe_checkout_session_id: "cs_test_serializer_001",
+            stripe_payment_link: "https://checkout.stripe.com/c/pay/cs_test_serializer_001",
+            payment_reference: "stripe:cs:cs_test_serializer_001",
+            stripe_expires_at: DateTime.add(DateTime.utc_now(), 1_800, :second)
+          },
+          actor: @sys
+        )
+
+      serialized = AccountOrdersController.serialize_order(bound)
+      assert serialized.payment_rail == "stripe_checkout"
+      assert serialized.payment.rail == "stripe_checkout"
+      assert serialized.payment.status == "awaiting_payment"
+      assert serialized.payment.amount_usd == "10.00"
+      assert serialized.payment.currency == "USD"
+      assert serialized.payment.checkout_url == "https://checkout.stripe.com/c/pay/cs_test_serializer_001"
+      assert serialized.entitlement.subject_type == "permissionless_token"
+      assert serialized.card_checkout_ready == true
+      assert serialized.next_step =~ "pay by card"
+
+      status_payload = AccountOrdersController.serialize_order_status(bound)
+      assert status_payload.payment.rail == "stripe_checkout"
+      assert status_payload.entitlement.can_track == true
+
+      # Expired Stripe session flips card_checkout_ready to false and surfaces expiry next_step
+      expired_order = %{bound | stripe_expires_at: DateTime.add(DateTime.utc_now(), -60, :second)}
+      expired_serialized = AccountOrdersController.serialize_order(expired_order)
+      assert expired_serialized.card_checkout_ready == false
+      assert expired_serialized.next_step =~ "expired"
+
+      # Hosted MCP discovery tool exposes Stripe + Environments Uplift 3-rail endpoints
+      assert {:ok, discovery} =
+               Ash.ActionInput.for_action(TechtreePublicTools, :skills_uplift_discovery, %{})
+               |> Ash.run_action()
+
+      assert discovery.endpoints.stripe =~ "/api/v1/techtree/skills/uplift/stripe"
+      assert discovery.stripe_configured == true
+      assert discovery.environments_uplift.offer == "environments-uplift-v1"
+      assert discovery.environments_uplift.endpoints.base_x402 =~ "/api/v1/techtree/environments/uplift/x402"
+      assert discovery.environments_uplift.endpoints.tempo_mpp =~ "/api/v1/techtree/environments/uplift/mpp"
+      assert discovery.environments_uplift.endpoints.stripe =~ "/api/v1/techtree/environments/uplift/stripe"
+      assert discovery.environments_uplift.soundness_contract == %{
+               oracle_reward: 1.0,
+               nop_reward: 0.0,
+               max_tamper_passes: 0
+             }
     end
   end
 

@@ -992,7 +992,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
       {:ok, %{status: status, body: %{"isValid" => false} = body}} when status in 200..299 ->
         release_replay_keys(ctx.replay_keys)
-        reason = refusal_message(body["invalidReason"], "Payment verification was rejected.")
+
+        reason =
+          refusal_message(body["invalidReason"], "Payment verification was rejected.", ctx.lane)
 
         send_payment_rejected(
           conn,
@@ -1013,7 +1015,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
        }}
       when status in 400..499 ->
         release_replay_keys(ctx.replay_keys)
-        reason = refusal_message(body["invalidReason"], "Payment verification was rejected.")
+
+        reason =
+          refusal_message(body["invalidReason"], "Payment verification was rejected.", ctx.lane)
 
         send_payment_rejected(
           conn,
@@ -1034,7 +1038,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
        }}
       when status in 400..499 and is_binary(invalid_reason) ->
         release_replay_keys(ctx.replay_keys)
-        reason = refusal_message(invalid_reason, "Payment verification was rejected.")
+        reason = refusal_message(invalid_reason, "Payment verification was rejected.", ctx.lane)
 
         send_payment_rejected(
           conn,
@@ -1173,7 +1177,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       match?({:rejected, _}, x402_settlement_rejection(result)) ->
         {:rejected, error_reason} = x402_settlement_rejection(result)
         cancel_prepared_x402_order(prepared_order)
-        reason = refusal_message(error_reason, "Payment settlement was rejected.")
+        reason = refusal_message(error_reason, "Payment settlement was rejected.", ctx.lane)
 
         send_payment_rejected(
           conn,
@@ -1476,6 +1480,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp cancel_prepared_x402_order(prepared_order) do
     _ = Outage.read(fn -> Factory.cancel_unsettled_x402_order(prepared_order) end)
+    _ = Outage.read(fn -> RailCoordinator.cancel_settlement(prepared_order, "cancelled") end)
     :ok
   end
 
@@ -2081,7 +2086,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         send_replay_conflict(
           conn,
           "This on-chain payment transaction has already been redeemed for an order.",
-          "Do not reuse an already-redeemed transaction hash. Send a fresh $#{SkillsX402Promo.price_usdc()} transfer for a new order."
+          "Do not reuse an already-redeemed transaction hash. Send a fresh $#{SelfServe.price_usdc(sub.lane)} transfer for a new order."
         )
 
       :replay_cache_unavailable ->
@@ -2480,13 +2485,12 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp record_durable_settled_payment(order, settlement) do
     Outage.read(fn ->
-      RailCoordinator.reserve_settlement(order, %{
+      RailCoordinator.settle_settlement(order, %{
         rail: canonical_settlement_rail(settlement[:rail]),
         external_id: order.payment_reference || settlement[:payment_reference] || order.id,
         credential_digest: settlement[:request_digest] || order.request_digest,
         payer_ref: order.payer_wallet,
         amount_cents: order.accepted_max_cents || 100,
-        status: "settled",
         settled_at: order.paid_at || DateTime.utc_now()
       })
     end)
@@ -3859,8 +3863,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp emit_x402_mpp_settled_telemetry(order, lane) do
-    amount_atomic =
-      PaymentRails.price_atomic_int(order.accepted_max_cents || SelfServe.price_cents(lane))
+    amount_cents = order.accepted_max_cents || SelfServe.price_cents(lane)
+    amount_atomic = PaymentRails.price_atomic_int(amount_cents)
 
     :telemetry.execute(
       [:regents, :techtree, :x402_mpp_settled],
@@ -3872,6 +3876,16 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         payer_wallet: order.payer_wallet,
         transaction_hash: order.payment_transaction_hash,
         paid_at: order.paid_at || DateTime.utc_now()
+      }
+    )
+
+    :telemetry.execute(
+      [:regents, :techtree, :billing, :settled],
+      %{amount_cents: amount_cents},
+      %{
+        rail: RailCoordinator.resolve_rail_string(order),
+        lane: order.lane || lane,
+        offer: order.offer || SelfServe.offer_for_lane(lane)
       }
     )
   end
@@ -4235,25 +4249,24 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  defp refusal_message(reason, _fallback)
+  defp refusal_message(reason, _fallback, lane)
        when reason in ["insufficient_funds", "invalid_exact_evm_insufficient_balance"],
-       do:
-         "The wallet does not hold enough USDC for this $#{SkillsX402Promo.price_usdc()} payment."
+       do: "The wallet does not hold enough USDC for this $#{SelfServe.price_usdc(lane)} payment."
 
-  defp refusal_message("invalid_exact_evm_payload_authorization_valid_before", _fallback),
+  defp refusal_message("invalid_exact_evm_payload_authorization_valid_before", _fallback, _lane),
     do: "That payment authorization has expired. Sign a new one."
 
-  defp refusal_message("invalid_exact_evm_payload_authorization_valid_after", _fallback),
+  defp refusal_message("invalid_exact_evm_payload_authorization_valid_after", _fallback, _lane),
     do: "That payment authorization is not valid yet."
 
-  defp refusal_message("invalid_exact_evm_nonce_already_used", _fallback),
+  defp refusal_message("invalid_exact_evm_nonce_already_used", _fallback, _lane),
     do: "That payment authorization nonce has already been used. Sign a new one."
 
-  defp refusal_message(reason, _fallback)
+  defp refusal_message(reason, _fallback, _lane)
        when reason in ["invalid_exact_evm_signature", "invalid_exact_evm_payload_signature"],
        do: "That payment signature could not be verified."
 
-  defp refusal_message(_reason, fallback), do: fallback
+  defp refusal_message(_reason, fallback, _lane), do: fallback
 
   defp unavailable(conn) do
     ExactResponse.send_error(

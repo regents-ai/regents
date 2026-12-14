@@ -3,8 +3,10 @@ defmodule Regents.Techtree.Billing.StripeAndWorkersTest do
 
   alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Repo
+  alias Regents.Techtree.Billing
   alias Regents.Techtree.Billing.{
     Notice,
+    RailCoordinator,
     Stripe,
     StripeConfig,
     StripeNoticeWorker,
@@ -720,6 +722,436 @@ defmodule Regents.Techtree.Billing.StripeAndWorkersTest do
 
       assert {:error, {:different_terms, msg}} = StripeSetup.ensure_lane_price(:skills)
       assert String.contains?(msg, "price_wrong")
+    end
+  end
+
+  describe "Settlement ledger transitions, expiry, quarantine ops & Prometheus export" do
+    test "RailCoordinator.settle_settlement transitions pending_broadcast -> settled without self-collision and blocks cross-order replay" do
+      order1 = create_stripe_order(:environments, "cs_test_settle_001", 1_000)
+      order2 = create_stripe_order(:environments, "cs_test_settle_002", 1_000)
+      digest = "mpp:rawtx:" <> String.duplicate("9", 40)
+
+      assert {:ok, pending} =
+               RailCoordinator.reserve_settlement(order1, %{
+                 rail: "tempo_mpp",
+                 external_id: "tempo_mpp:tx:0xabc",
+                 credential_digest: digest,
+                 amount_cents: 1_000,
+                 status: "pending_broadcast"
+               })
+
+      assert pending.status == "pending_broadcast"
+      assert RailCoordinator.active_digest?("tempo_mpp", digest)
+
+      # Cross-order replay with same digest MUST fail closed
+      assert :already_claimed ==
+               RailCoordinator.settle_settlement(order2, %{
+                 rail: "tempo_mpp",
+                 external_id: "tempo:mpp:usdc_e:0xdef",
+                 credential_digest: digest,
+                 amount_cents: 1_000
+               })
+
+      # Same order transitioning pending_broadcast -> settled MUST succeed cleanly in place
+      assert {:ok, settled} =
+               RailCoordinator.settle_settlement(order1, %{
+                 rail: "tempo_mpp",
+                 external_id: "tempo:mpp:usdc_e:0xabc",
+                 credential_digest: digest,
+                 payer_ref: "0x1111111111111111111111111111111111111111",
+                 amount_cents: 1_000
+               })
+
+      assert settled.id == pending.id
+      assert settled.status == "settled"
+      assert settled.external_id == "tempo:mpp:usdc_e:0xabc"
+
+      # Watchdog P1-1a: even when external_id matches order1, presenting a foreign
+      # active credential_digest owned by order2 MUST return :already_claimed.
+      foreign_digest = "mpp:rawtx:" <> String.duplicate("7", 40)
+
+      assert {:ok, _order2_row} =
+               RailCoordinator.reserve_settlement(order2, %{
+                 rail: "tempo_mpp",
+                 external_id: "tempo_mpp:tx:0x999",
+                 credential_digest: foreign_digest,
+                 amount_cents: 1_000,
+                 status: "pending_broadcast"
+               })
+
+      assert :already_claimed ==
+               RailCoordinator.settle_settlement(order1, %{
+                 rail: "tempo_mpp",
+                 external_id: "tempo:mpp:usdc_e:0xabc",
+                 credential_digest: foreign_digest,
+                 amount_cents: 1_000
+               })
+
+      # Watchdog P1-1b: terminal statuses (refunded, disputed, cancelled, failed)
+      # MUST NEVER be resurrected back to "settled" via RailCoordinator or direct Ash update.
+      for terminal <- ["refunded", "disputed", "cancelled", "failed"] do
+        ext = "tempo:mpp:usdc_e:0x#{terminal}"
+
+        assert {:ok, row} =
+                 RailCoordinator.reserve_settlement(order1, %{
+                   rail: "tempo_mpp",
+                   external_id: ext,
+                   amount_cents: 1_000,
+                   status: terminal
+                 })
+
+        assert {:error, {:terminal_settlement, ^terminal}} =
+                 RailCoordinator.settle_settlement(order1, %{
+                   rail: "tempo_mpp",
+                   external_id: ext,
+                   amount_cents: 1_000
+                 })
+
+        assert {:error, _invalid} =
+                 Billing.mark_settlement_settled(
+                   row,
+                   %{external_id: ext, fetched_at: DateTime.utc_now()},
+                   actor: @sys
+                 )
+
+        assert {:ok, reloaded} =
+                 Billing.get_settlement_by_rail_external_id("tempo_mpp", ext, actor: @sys)
+
+        assert reloaded.status == terminal
+      end
+
+      # Cancelling a reserved settlement on order2 releases its digest slot
+      digest2 = "x402:auth:" <> String.duplicate("8", 40)
+
+      assert {:ok, reserved2} =
+               RailCoordinator.reserve_settlement(order2, %{
+                 rail: "base_x402",
+                 external_id: "base_x402:auth:0x1",
+                 credential_digest: digest2,
+                 amount_cents: 1_000,
+                 status: "reserved"
+               })
+
+      assert reserved2.status == "reserved"
+      assert RailCoordinator.active_digest?("base_x402", digest2)
+      assert {:ok, cancelled2} = RailCoordinator.cancel_settlement(order2, "cancelled")
+      assert cancelled2.status == "cancelled"
+      refute RailCoordinator.active_digest?("base_x402", digest2)
+    end
+
+    test "RailCoordinator.start_stripe_checkout rejects locally expired Stripe Checkout sessions on resume" do
+      req_id = Ecto.UUID.generate()
+      past = DateTime.add(DateTime.utc_now(), -300, :second)
+      sha = Base.encode16(:crypto.hash(:sha256, <<1, 2, 3>>), case: :lower)
+
+      {:ok, order} =
+        Factory.prepare_stripe_order(%{
+          request_id: req_id,
+          lane: :skills,
+          offer: "skills-pilot-x402-v1",
+          title: "Stripe test expired resume",
+          price_cents: 100,
+          diagnostic_fee_cents: 0,
+          cogs_cap_cents: 2_000,
+          material_archive: <<1, 2, 3>>,
+          material_sha256: sha,
+          material_size: 3,
+          stripe_expires_at: past
+        })
+
+      {:ok, _bound} =
+        Order.attach_stripe_checkout_session(
+          order,
+          %{
+            stripe_checkout_session_id: "cs_test_expired_resume_001",
+            stripe_payment_link: "https://checkout.stripe.com/c/pay/cs_test_expired_resume_001",
+            payment_reference: "stripe:cs:cs_test_expired_resume_001",
+            stripe_expires_at: past
+          },
+          actor: @sys
+        )
+
+      {:ok, cfg} = StripeConfig.get()
+
+      assert {:error, :checkout_session_expired, msg, _hint} =
+               RailCoordinator.start_stripe_checkout(
+                 :skills,
+                 cfg,
+                 %{bytes: <<1, 2, 3>>, sha256: sha, size: 3},
+                 %{request_id: req_id, title: "Stripe test expired resume"},
+                 "https://regents.sh/techtree/track/{ORDER_ID}",
+                 "https://regents.sh/techtree/track/{ORDER_ID}"
+               )
+
+      assert msg =~ "expired"
+    end
+
+    test "StripeSync & StripeRefundWorker sync PaymentSettlement on refund/dispute and emit telemetry cleanly" do
+      parent = self()
+      handler_id = "billing-telemetry-test-#{System.unique_integer([:positive])}"
+
+      :telemetry.attach_many(
+        handler_id,
+        [
+          [:regents, :techtree, :billing, :refund],
+          [:regents, :techtree, :billing, :check_failures],
+          [:regents, :techtree, :billing, :overdue_refunds]
+        ],
+        fn event, meas, meta, _ -> send(parent, {:telemetry_event, event, meas, meta}) end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler_id) end)
+
+      order = create_stripe_order(:skills, "cs_test_settlement_sync_001", 100)
+
+      {:ok, paid} =
+        Order.complete_stripe_order(
+          order,
+          %{
+            payment_reference: "stripe:pi:pi_test_settle_sync_001",
+            stripe_checkout_session_id: "cs_test_settlement_sync_001",
+            stripe_payment_intent_id: "pi_test_settle_sync_001",
+            stripe_charge_id: "ch_test_settle_sync_001",
+            stripe_synced_at: DateTime.add(DateTime.utc_now(), -10, :second)
+          },
+          actor: @sys
+        )
+
+      {:ok, _} =
+        RailCoordinator.reserve_settlement(paid, %{
+          rail: "stripe_checkout",
+          external_id: "stripe:pi:pi_test_settle_sync_001",
+          credential_digest: "cs_test_settlement_sync_001",
+          status: "settled",
+          settled_at: paid.paid_at
+        })
+
+      # Dispute sets settlement status = "disputed" and emits check_failures telemetry
+      stub_stripe(fn conn ->
+        case {conn.method, conn.request_path} do
+          {"GET", "/v1/disputes/dp_test_settle_001"} ->
+            Req.Test.json(conn, %{
+              "id" => "dp_test_settle_001",
+              "payment_intent" => "pi_test_settle_sync_001",
+              "status" => "needs_response"
+            })
+
+          {"GET", "/v1/refunds/re_test_settle_001"} ->
+            Req.Test.json(conn, %{
+              "id" => "re_test_settle_001",
+              "payment_intent" => "pi_test_settle_sync_001",
+              "amount" => 100,
+              "status" => "succeeded"
+            })
+
+          {"GET", "/v1/charges/ch_test_settle_sync_001"} ->
+            Req.Test.json(conn, %{
+              "id" => "ch_test_settle_sync_001",
+              "payment_intent" => "pi_test_settle_sync_001",
+              "amount_refunded" => 100,
+              "refunds" => %{"data" => [%{"id" => "re_test_settle_001"}]}
+            })
+        end
+      end)
+
+      assert {:ok, :created} == StripeSync.sync_dispute("dp_test_settle_001", :created)
+
+      assert_receive {:telemetry_event, [:regents, :techtree, :billing, :check_failures],
+                      %{count: 1}, %{check: "stripe_dispute_opened"}}
+
+      {:ok, first_disputed} = Factory.get_x402_skills_order(paid.id)
+      first_disputed_at = first_disputed.disputed_at
+      assert %DateTime{} = first_disputed_at
+
+      # Watchdog P1-2: duplicate/replayed dispute webhook MUST preserve original
+      # disputed_at and MUST NOT double-count stripe_dispute_opened telemetry.
+      assert {:ok, :already_disputed} == StripeSync.sync_dispute("dp_test_settle_001", :created)
+
+      refute_receive {:telemetry_event, [:regents, :techtree, :billing, :check_failures], _,
+                      %{check: "stripe_dispute_opened"}}
+
+      {:ok, replayed_disputed} = Factory.get_x402_skills_order(paid.id)
+      assert replayed_disputed.disputed_at == first_disputed_at
+
+      {:ok, disputed_settlement} = Billing.get_latest_settlement_for_order(paid.id, actor: @sys)
+      assert disputed_settlement.status == "disputed"
+
+      # Webhook refund transitions settlement status = "refunded" and emits refund telemetry once
+      assert {:ok, :refunded} == StripeSync.sync_refund("re_test_settle_001")
+
+      assert_receive {:telemetry_event, [:regents, :techtree, :billing, :refund],
+                      %{amount_cents: 100},
+                      %{rail: "stripe_checkout", status: "succeeded", offer: "skills-pilot-x402-v1"}}
+
+      # Watchdog P1-2: subsequent charge.refunded / charge.refund.updated webhooks MUST
+      # short-circuit as :already_refunded with zero duplicate refund metrics.
+      assert {:ok, :already_refunded} == StripeSync.sync_refund("re_test_settle_001")
+      assert {:ok, :already_refunded} == StripeSync.sync_charge_refund("ch_test_settle_sync_001")
+      refute_receive {:telemetry_event, [:regents, :techtree, :billing, :refund], _, _}
+
+      {:ok, refunded_settlement} = Billing.get_latest_settlement_for_order(paid.id, actor: @sys)
+      assert refunded_settlement.status == "refunded"
+
+      # Re-running StripeRefundWorker after webhook already refunded is a clean idempotent :ok
+      assert :ok == StripeRefundWorker.perform(%Oban.Job{args: %{"order_id" => paid.id}})
+      refute_receive {:telemetry_event, [:regents, :techtree, :billing, :refund], _, _}
+
+      # Watchdog P1-2: duplicate refund_failed webhooks short-circuit without double emission
+      fail_order = create_stripe_order(:skills, "cs_test_fail_dedup_001", 100)
+
+      {:ok, fail_paid} =
+        Order.complete_stripe_order(
+          fail_order,
+          %{
+            payment_reference: "stripe:pi:pi_test_fail_dedup_001",
+            stripe_checkout_session_id: "cs_test_fail_dedup_001",
+            stripe_payment_intent_id: "pi_test_fail_dedup_001",
+            stripe_charge_id: "ch_test_fail_dedup_001",
+            stripe_synced_at: DateTime.add(DateTime.utc_now(), -10, :second)
+          },
+          actor: @sys
+        )
+
+      {:ok, _cancelled} = Order.cancel_stripe_order_for_refund(fail_paid, %{}, actor: @sys)
+
+      stub_stripe(fn conn ->
+        Req.Test.json(conn, %{
+          "id" => "re_test_fail_dedup_001",
+          "payment_intent" => "pi_test_fail_dedup_001",
+          "amount" => 100,
+          "status" => "failed"
+        })
+      end)
+
+      assert {:ok, :refund_failed} == StripeSync.sync_refund("re_test_fail_dedup_001")
+
+      assert_receive {:telemetry_event, [:regents, :techtree, :billing, :refund],
+                      %{amount_cents: 100},
+                      %{rail: "stripe_checkout", status: "failed", offer: "skills-pilot-x402-v1"}}
+
+      assert {:ok, :already_refund_failed} == StripeSync.sync_refund("re_test_fail_dedup_001")
+      refute_receive {:telemetry_event, [:regents, :techtree, :billing, :refund], _, _}
+
+      # StripeSweepWorker ALWAYS emits both crypto and stripe overdue gauges (0 when clear)
+      assert :ok == StripeSweepWorker.perform(%Oban.Job{args: %{}})
+
+      assert_receive {:telemetry_event, [:regents, :techtree, :billing, :overdue_refunds],
+                      %{count: 0}, %{rail: "crypto"}}
+
+      assert_receive {:telemetry_event, [:regents, :techtree, :billing, :overdue_refunds],
+                      %{count: 0}, %{rail: "stripe"}}
+    end
+
+    test "StripeRefundWorker propagates DB errors on Stripe 400 instead of cancelling and stranding :refund_submitted" do
+      order = create_stripe_order(:skills, "cs_test_400_retry_001", 100)
+
+      {:ok, paid} =
+        Order.complete_stripe_order(
+          order,
+          %{
+            payment_reference: "stripe:pi:pi_test_400_retry_001",
+            stripe_checkout_session_id: "cs_test_400_retry_001",
+            stripe_payment_intent_id: "pi_test_400_retry_001",
+            stripe_charge_id: "ch_test_400_retry_001",
+            stripe_synced_at: DateTime.add(DateTime.utc_now(), -10, :second)
+          },
+          actor: @sys
+        )
+
+      {:ok, _cancelled} = Order.cancel_stripe_order_for_refund(paid, %{}, actor: @sys)
+
+      # During the Stripe 400 response, simulate a finalize_refund_failed DB error by
+      # putting an oversized stripe_refund_reference (>240 chars) on the order so
+      # Order.mark_stripe_refund_failed rolls back instead of persisting :refund_failed.
+      stub_stripe(fn conn ->
+        Repo.query!(
+          "UPDATE techtree_app.job_orders SET stripe_refund_reference = repeat('r', 250) WHERE id = $1::uuid",
+          [Ecto.UUID.dump!(paid.id)]
+        )
+
+        conn
+        |> Plug.Conn.put_resp_content_type("application/json")
+        |> Plug.Conn.send_resp(400, Jason.encode!(%{"error" => %{"message" => "charge expired"}}))
+      end)
+
+      assert {:error, _reason} =
+               StripeRefundWorker.perform(%Oban.Job{args: %{"order_id" => paid.id}})
+
+      # Once the transient DB error clears, retrying marks :refund_failed and cancels cleanly
+      Repo.query!(
+        "UPDATE techtree_app.job_orders SET stripe_refund_reference = NULL WHERE id = $1::uuid",
+        [Ecto.UUID.dump!(paid.id)]
+      )
+
+      stub_stripe(fn conn ->
+        conn
+        |> Plug.Conn.put_resp_content_type("application/json")
+        |> Plug.Conn.send_resp(400, Jason.encode!(%{"error" => %{"message" => "charge expired"}}))
+      end)
+
+      assert {:cancel, {400, "charge expired"}} ==
+               StripeRefundWorker.perform(%Oban.Job{args: %{"order_id" => paid.id}})
+
+      {:ok, failed} = Factory.get_x402_skills_order(paid.id)
+      assert failed.refund_state == :refund_failed
+    end
+
+    test "WebhookQuarantine.list_pending redacts secrets and discard marks row discarded" do
+      body =
+        Jason.encode!(%{
+          "id" => "evt_q_ops_001",
+          "type" => "checkout.session.completed",
+          "data" => %{"object" => %{"object" => "checkout.session", "id" => "cs_test_q_ops_001"}}
+        })
+
+      sig = "t=#{System.os_time(:second)},v1=" <> String.duplicate("c", 64)
+
+      assert {:ok, :stored} ==
+               WebhookQuarantine.quarantine("techtree_stripe", body, [sig],
+                 reason: "invalid_signature"
+               )
+
+      [row] = WebhookQuarantine.list_pending(limit: 10)
+      assert row.event_id == "evt_q_ops_001"
+      assert row.event_type == "checkout.session.completed"
+      assert row.error_reason == "invalid_signature"
+      refute Map.has_key?(row, :body)
+      refute Map.has_key?(row, :signature_header)
+
+      assert :ok == WebhookQuarantine.discard(row.id, "operator_verified_noise")
+      assert WebhookQuarantine.pending_count() == 0
+      assert :not_found == WebhookQuarantine.discard(row.id)
+    end
+
+    test "RegentsWeb.Telemetry exports Techtree billing Prometheus series and health gauges" do
+      assert :ok == RegentsWeb.Telemetry.techtree_billing_health()
+
+      :telemetry.execute(
+        [:regents, :techtree, :billing, :settled],
+        %{amount_cents: 1_000},
+        %{rail: "tempo_mpp", lane: :environments, offer: "environments-uplift-v1"}
+      )
+
+      :telemetry.execute(
+        [:regents, :techtree, :billing, :refund],
+        %{amount_cents: 100},
+        %{rail: "stripe_checkout", status: "succeeded", offer: "skills-pilot-x402-v1"}
+      )
+
+      :telemetry.execute(
+        [:regents, :techtree, :billing, :check_failures],
+        %{count: 1},
+        %{check: "stripe_session_mismatch"}
+      )
+
+      scraped = RegentsWeb.Telemetry.scrape()
+      assert scraped =~ "regents_techtree_billing_settled_total"
+      assert scraped =~ "regents_techtree_billing_settled_cents_total"
+      assert scraped =~ "regents_techtree_billing_refund_total"
+      assert scraped =~ "regents_techtree_billing_check_failures_total"
+      assert scraped =~ "health_techtree_webhook_quarantine_pending"
+      assert scraped =~ "health_techtree_overdue_refunds_count"
     end
   end
 

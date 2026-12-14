@@ -26,7 +26,7 @@ defmodule Regents.Techtree.Billing.StripeSync do
   alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Repo
   alias Regents.Techtree.Billing
-  alias Regents.Techtree.Billing.{Stripe, StripeConfig, StripeRefundWorker}
+  alias Regents.Techtree.Billing.{RailCoordinator, Stripe, StripeConfig, StripeRefundWorker}
   alias Regents.Techtree.Factory
   alias Regents.Techtree.Factory.Order
 
@@ -289,6 +289,9 @@ defmodule Regents.Techtree.Billing.StripeSync do
   defp mark_refund_succeeded(%Order{paid_at: nil}, _refund_id, _amount_cents, _fetched_at),
     do: :ignored
 
+  defp mark_refund_succeeded(%Order{refunded_at: %DateTime{}}, _refund_id, _amount_cents, _now),
+    do: :already_refunded
+
   defp mark_refund_succeeded(
          %Order{state: state, payment_rail: "stripe_checkout", refunded_at: nil} = order,
          refund_id,
@@ -327,6 +330,12 @@ defmodule Regents.Techtree.Billing.StripeSync do
            actor: @sys
          ) do
       {:ok, updated} ->
+        _ =
+          RailCoordinator.update_settlement_status_for_order(updated, "refunded", %{
+            "refund_id" => refund_id || updated.stripe_refund_reference,
+            "refund_cents" => amount_cents
+          })
+
         {:broadcast, :refunded, updated, false}
 
       {:error, reason} ->
@@ -340,6 +349,9 @@ defmodule Regents.Techtree.Billing.StripeSync do
 
   defp mark_refund_failed(%Order{refunded_at: %DateTime{}}, _refund_id, _fetched_at),
     do: :ignored
+
+  defp mark_refund_failed(%Order{refund_state: :refund_failed}, _refund_id, _fetched_at),
+    do: :already_refund_failed
 
   defp mark_refund_failed(%Order{paid_at: nil}, _refund_id, _fetched_at), do: :ignored
 
@@ -390,7 +402,8 @@ defmodule Regents.Techtree.Billing.StripeSync do
     if stale_sync?(order, fetched_at) do
       :older
     else
-      disputed_at = if event_kind == :created, do: fetched_at, else: order.disputed_at
+      disputed_at = preserve_disputed_at(order, event_kind, fetched_at)
+      outcome = dispute_outcome(order, event_kind)
       note = "Stripe dispute #{dispute["id"]} (#{dispute["status"] || event_kind})"
 
       case Order.record_dispute_state(
@@ -399,7 +412,8 @@ defmodule Regents.Techtree.Billing.StripeSync do
              actor: @sys
            ) do
         {:ok, updated} ->
-          {:broadcast, event_kind, updated, false}
+          maybe_mark_settlement_disputed(updated, outcome, dispute)
+          {:broadcast, outcome, updated, false}
 
         {:error, reason} ->
           Logger.warning(
@@ -411,15 +425,64 @@ defmodule Regents.Techtree.Billing.StripeSync do
     end
   end
 
+  defp preserve_disputed_at(%Order{disputed_at: existing}, :created, fetched_at),
+    do: existing || fetched_at
+
+  defp preserve_disputed_at(%Order{disputed_at: existing}, _event_kind, _fetched_at),
+    do: existing
+
+  defp dispute_outcome(%Order{disputed_at: nil}, :created), do: :created
+  defp dispute_outcome(%Order{}, :created), do: :already_disputed
+  defp dispute_outcome(%Order{}, event_kind), do: event_kind
+
+  defp maybe_mark_settlement_disputed(updated, :created, dispute) do
+    _ =
+      RailCoordinator.update_settlement_status_for_order(updated, "disputed", %{
+        "dispute_id" => dispute["id"],
+        "dispute_status" => dispute["status"] || "created"
+      })
+
+    :ok
+  end
+
+  defp maybe_mark_settlement_disputed(_updated, _event_kind, _dispute), do: :ok
+
   defp lock_order(order_id), do: Order.lock_for_update!(Factory, order_id)
 
   defp broadcast_tx_outcome({:ok, {:broadcast, outcome, %Order{} = updated, _}}) do
     Factory.broadcast_order_update(updated)
+    emit_post_sync_metric(outcome, updated)
     {:ok, outcome}
   end
 
   defp broadcast_tx_outcome({:ok, outcome}), do: {:ok, outcome}
   defp broadcast_tx_outcome({:error, reason}), do: {:error, reason}
+
+  defp emit_post_sync_metric(:refunded, order) do
+    :telemetry.execute(
+      [:regents, :techtree, :billing, :refund],
+      %{amount_cents: order.refund_cents || 0},
+      %{rail: "stripe_checkout", status: "succeeded", offer: order.offer}
+    )
+  end
+
+  defp emit_post_sync_metric(:refund_failed, order) do
+    :telemetry.execute(
+      [:regents, :techtree, :billing, :refund],
+      %{amount_cents: order.refund_cents || 0},
+      %{rail: "stripe_checkout", status: "failed", offer: order.offer}
+    )
+  end
+
+  defp emit_post_sync_metric(:created, _order) do
+    :telemetry.execute(
+      [:regents, :techtree, :billing, :check_failures],
+      %{count: 1},
+      %{check: "stripe_dispute_opened"}
+    )
+  end
+
+  defp emit_post_sync_metric(_outcome, _order), do: :ok
 
   # --- Validation & helpers ---
 
