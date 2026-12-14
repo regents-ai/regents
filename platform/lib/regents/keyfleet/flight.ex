@@ -134,6 +134,43 @@ defmodule Regents.Keyfleet.Flight do
   end
 
   @doc """
+  Returns work units in `fleet_id` that are currently claimable: in a
+  recoverable stage (`:plan` or `:execute`), unleased or with an expired lease,
+  and with every `depends_on_ids` dependency already `:shipped`.
+  """
+  def list_claimable_work_units(fleet_id, opts \\ []) when is_binary(fleet_id) do
+    actor = Keyword.get(opts, :actor)
+    include_ephemeral = Keyword.get(opts, :include_ephemeral, true)
+    mode = Keyword.get(opts, :mode)
+
+    with {:ok, all_units} <- list_work_units(fleet_id, %{include_ephemeral: true}, actor: actor) do
+      now = DateTime.utc_now()
+      shipped_ids = shipped_unit_ids(all_units)
+
+      claimable =
+        Enum.filter(all_units, fn unit ->
+          WorkUnit.recoverable_stage?(unit) and
+            WorkUnit.lease_available?(unit, now) and
+            (include_ephemeral or unit.scale == :durable) and
+            (is_nil(mode) or unit.mode == mode) and
+            dependencies_satisfied?(unit, shipped_ids)
+        end)
+
+      {:ok, claimable}
+    end
+  end
+
+  @doc """
+  Claims the first runnable work unit in `fleet_id`, skipping blocked or
+  concurrently claimed candidates rather than stalling on a blocked head unit.
+  """
+  def claim_next_work_unit(fleet_id, params \\ %{}, opts \\ []) when is_binary(fleet_id) do
+    with {:ok, candidates} <- list_claimable_work_units(fleet_id, opts) do
+      claim_first_available(candidates, params, opts)
+    end
+  end
+
+  @doc """
   Board-style atomic claim with dependency check and automatic context-packet
   injection (parent unit + fleet/project `dead_end`s + pending `steer_notes`).
   """
@@ -577,7 +614,7 @@ defmodule Regents.Keyfleet.Flight do
     step = hook_step(params)
 
     result =
-      case find_hook_unit(fleet_id, params["work_unit_id"], actor) do
+      case find_hook_unit(fleet_id, params["work_unit_id"], params["external_ref"], actor) do
         {:ok, existing} ->
           heartbeat(
             existing,
@@ -615,14 +652,67 @@ defmodule Regents.Keyfleet.Flight do
     |> String.slice(0, 240)
   end
 
-  defp find_hook_unit(fleet_id, id, actor) when is_binary(id) and id != "" do
-    case get_work_unit(fleet_id, id, actor: actor) do
-      {:ok, %WorkUnit{fleet_id: ^fleet_id} = existing} -> {:ok, existing}
-      _other -> :none
+  defp find_hook_unit(fleet_id, id, external_ref, actor) do
+    case find_hook_unit_by_id(fleet_id, id, actor) do
+      {:ok, existing} -> {:ok, existing}
+      :none -> find_hook_unit_by_external_ref(fleet_id, external_ref, actor)
     end
   end
 
-  defp find_hook_unit(_fleet_id, _id, _actor), do: :none
+  defp find_hook_unit_by_id(fleet_id, id, actor) when is_binary(id) do
+    trimmed = String.trim(id)
+
+    if trimmed != "" do
+      case get_work_unit(fleet_id, trimmed, actor: actor) do
+        {:ok, %WorkUnit{fleet_id: ^fleet_id} = existing} -> {:ok, existing}
+        _other -> :none
+      end
+    else
+      :none
+    end
+  end
+
+  defp find_hook_unit_by_id(_fleet_id, _id, _actor), do: :none
+
+  defp find_hook_unit_by_external_ref(fleet_id, external_ref, actor)
+       when is_binary(external_ref) do
+    trimmed = String.trim(external_ref)
+
+    if trimmed != "" do
+      case find_open_work_units_by_external_ref(fleet_id, trimmed, actor: actor) do
+        {:ok, [%WorkUnit{fleet_id: ^fleet_id} = existing | _]} -> {:ok, existing}
+        _other -> :none
+      end
+    else
+      :none
+    end
+  end
+
+  defp find_hook_unit_by_external_ref(_fleet_id, _external_ref, _actor), do: :none
+
+  defp shipped_unit_ids(units) do
+    units
+    |> Enum.filter(&(&1.stage == :shipped))
+    |> MapSet.new(& &1.id)
+  end
+
+  defp dependencies_satisfied?(%WorkUnit{depends_on_ids: deps}, shipped_ids)
+       when is_list(deps) and deps != [] do
+    Enum.all?(deps, &MapSet.member?(shipped_ids, &1))
+  end
+
+  defp dependencies_satisfied?(_unit, _shipped_ids), do: true
+
+  defp claim_first_available([], _params, _opts), do: {:error, :no_claimable_work_units}
+
+  defp claim_first_available([unit | rest], params, opts) do
+    case claim_with_context(unit, params, opts) do
+      {:ok, ctx} -> {:ok, ctx}
+      {:error, %DependenciesUnmetError{}} -> claim_first_available(rest, params, opts)
+      {:error, %Ash.Error.Invalid{}} -> claim_first_available(rest, params, opts)
+      {:error, other} -> {:error, other}
+    end
+  end
 
   defp spawn_ephemeral_from_hook(fleet_id, harness, step, params, actor) do
     title =
@@ -867,7 +957,15 @@ defmodule Regents.Keyfleet.Flight do
 
   defp merge_ext(existing, harness, ref) do
     base = Map.put(existing || %{}, "harness", harness)
-    if is_binary(ref) and ref != "", do: Map.put(base, "ref", ref), else: base
+
+    case ref do
+      value when is_binary(value) ->
+        trimmed = String.trim(value)
+        if trimmed != "", do: Map.put(base, "ref", trimmed), else: base
+
+      _other ->
+        base
+    end
   end
 
   delegate_interface(WorkUnit, [
@@ -889,6 +987,9 @@ defmodule Regents.Keyfleet.Flight do
     {:get_work_unit!, 2},
     {:get_work_unit!, 3},
     {:get_work_unit!, 4},
+    {:find_open_work_units_by_external_ref, 2},
+    {:find_open_work_units_by_external_ref, 3},
+    {:find_open_work_units_by_external_ref, 4},
     {:spawn_work_unit, 1},
     {:spawn_work_unit, 2},
     {:spawn_work_unit!, 1},

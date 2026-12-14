@@ -301,12 +301,12 @@ defmodule Regents.PaymentStream do
   @spec snapshot(keyword()) :: map()
   def snapshot(opts \\ []) do
     ensure_table()
-    now_ms = System.monotonic_time(:millisecond)
+    now_ms = Keyword.get_lazy(opts, :now_ms, fn -> System.monotonic_time(:millisecond) end)
     live = read_live_buffer()
 
     db =
       if Keyword.get(opts, :fresh, false) do
-        refresh_db(now_ms)
+        refresh_db(now_ms, live)
       else
         case read_cached_db_entry() do
           {:ok, data, fetched_at} when now_ms - fetched_at < @fresh_ttl_ms ->
@@ -317,7 +317,7 @@ defmodule Regents.PaymentStream do
             data
 
           _miss_or_expired ->
-            refresh_db(now_ms)
+            refresh_db(now_ms, live)
         end
       end
 
@@ -397,7 +397,8 @@ defmodule Regents.PaymentStream do
 
   defp compose_snapshot(db, live) do
     db_events = Map.get(db, :events, [])
-    db_keys = MapSet.new(db_events, &dedup_key/1)
+    persisted_keys = Map.get(db, :persisted_keys, MapSet.new())
+    db_keys = MapSet.union(MapSet.new(db_events, &dedup_key/1), persisted_keys)
 
     extra_live =
       Enum.reject(live, fn ev -> MapSet.member?(db_keys, dedup_key(ev)) end)
@@ -524,41 +525,51 @@ defmodule Regents.PaymentStream do
 
   # --- Database readers (all read-only, fault-isolated) ---
 
-  defp refresh_db(now_ms) do
-    data = query_all_sources()
+  defp refresh_db(now_ms, live_events \\ nil) do
+    live = live_events || read_live_buffer()
+    data = query_all_sources(live)
     :ets.insert(@table, {:db_snapshot, data, now_ms})
     data
   end
 
-  defp maybe_refresh_async(now_ms) do
+  @doc false
+  def maybe_refresh_async(now_ms, starter \\ &BoundedTask.start/1) when is_integer(now_ms) do
+    ensure_table()
+
     last =
       case :ets.lookup(@table, :last_refresh_attempt) do
         [{:last_refresh_attempt, ts}] -> ts
-        _ -> 0
+        _ -> nil
       end
 
-    if now_ms - last >= @refresh_throttle_ms do
+    if is_nil(last) or now_ms - last >= @refresh_throttle_ms do
       :ets.insert(@table, {:last_refresh_attempt, now_ms})
 
-      BoundedTask.start(fn ->
+      starter.(fn ->
         refresh_db(System.monotonic_time(:millisecond))
       end)
-    end
 
-    :ok
+      :triggered
+    else
+      :throttled
+    end
   end
 
-  defp query_all_sources do
+  defp query_all_sources(live_events) do
     if repo_ready?() do
       rp = query_regent_payments()
       pb = query_patchbay_receipts()
       tt = query_techtree_orders()
 
-      events =
+      all_recent =
         (rp.events ++ pb.events ++ tt.events)
         |> dedup_events()
         |> Enum.sort_by(& &1["settled_at"], :desc)
-        |> Enum.take(@max_events)
+
+      events = Enum.take(all_recent, @max_events)
+      recent_keys = MapSet.new(all_recent, &dedup_key/1)
+      unmatched_live = Enum.reject(live_events, &MapSet.member?(recent_keys, dedup_key(&1)))
+      persisted_keys = MapSet.union(recent_keys, query_persisted_live_keys(unmatched_live))
 
       rails =
         [rp.rails, pb.rails, tt.rails]
@@ -574,6 +585,7 @@ defmodule Regents.PaymentStream do
 
       %{
         events: events,
+        persisted_keys: persisted_keys,
         rails: rails,
         products: products,
         daily: daily,
@@ -582,6 +594,164 @@ defmodule Regents.PaymentStream do
       }
     else
       empty_source()
+    end
+  end
+
+  defp query_persisted_live_keys([]), do: MapSet.new()
+
+  defp query_persisted_live_keys(live_events) do
+    %{rp_ids: rp_ids, pb_ids: pb_ids, tt_ids: tt_ids, tx_hashes: tx_hashes} =
+      partition_live_lookups(live_events)
+
+    [
+      query_persisted_regent_payment_keys(rp_ids, tx_hashes),
+      query_persisted_patchbay_keys(pb_ids, tx_hashes),
+      query_persisted_techtree_keys(tt_ids, tx_hashes)
+    ]
+    |> Enum.reduce(MapSet.new(), &MapSet.union/2)
+  end
+
+  defp partition_live_lookups(live_events) do
+    acc = %{rp_ids: [], pb_ids: [], tt_ids: [], tx_hashes: []}
+
+    raw =
+      Enum.reduce(live_events, acc, fn ev, state ->
+        state = put_prefixed_id(state, ev["id"])
+
+        case ev["tx_hash"] do
+          tx when is_binary(tx) and tx != "" ->
+            %{state | tx_hashes: [String.downcase(tx) | state.tx_hashes]}
+
+          _ ->
+            state
+        end
+      end)
+
+    %{
+      rp_ids: Enum.uniq(raw.rp_ids),
+      pb_ids: Enum.uniq(raw.pb_ids),
+      tt_ids: Enum.uniq(raw.tt_ids),
+      tx_hashes: Enum.uniq(raw.tx_hashes)
+    }
+  end
+
+  defp put_prefixed_id(state, "rp:" <> id) when id != "",
+    do: %{state | rp_ids: [id | state.rp_ids]}
+
+  defp put_prefixed_id(state, "pb:" <> id) when id != "",
+    do: %{state | pb_ids: [id | state.pb_ids]}
+
+  defp put_prefixed_id(state, "tt:" <> id) when id != "",
+    do: %{state | tt_ids: [id | state.tt_ids]}
+
+  defp put_prefixed_id(state, _id), do: state
+
+  defp query_persisted_regent_payment_keys([], []), do: MapSet.new()
+
+  defp query_persisted_regent_payment_keys(ids, tx_hashes) do
+    case Repo.query(
+           """
+           SELECT r.id::text, r.network, r.transaction_hash
+           FROM regent_payments.payment_receipts r
+           WHERE r.paid_with = 'usdc'
+             AND (r.id::text = ANY($1) OR LOWER(r.transaction_hash) = ANY($2))
+           """,
+           [ids, tx_hashes],
+           timeout: @query_timeout_ms,
+           log: false
+         ) do
+      {:ok, %{rows: rows}} ->
+        rows_to_persisted_keys(rows, "rp:", &classify_public_network(&1, true))
+
+      _ ->
+        MapSet.new()
+    end
+  rescue
+    _ -> MapSet.new()
+  catch
+    :exit, _ -> MapSet.new()
+  end
+
+  defp query_persisted_patchbay_keys([], []), do: MapSet.new()
+
+  defp query_persisted_patchbay_keys(ids, tx_hashes) do
+    case Repo.query(
+           """
+           SELECT r.id::text, r.network, r.transaction_hash
+           FROM patchbay_app.payment_receipts r
+           WHERE r.id::text = ANY($1) OR LOWER(r.transaction_hash) = ANY($2)
+           """,
+           [ids, tx_hashes],
+           timeout: @query_timeout_ms,
+           log: false
+         ) do
+      {:ok, %{rows: rows}} ->
+        rows_to_persisted_keys(rows, "pb:", &classify_public_network(&1, true))
+
+      _ ->
+        MapSet.new()
+    end
+  rescue
+    _ -> MapSet.new()
+  catch
+    :exit, _ -> MapSet.new()
+  end
+
+  defp query_persisted_techtree_keys([], []), do: MapSet.new()
+
+  defp query_persisted_techtree_keys(ids, tx_hashes) do
+    case Repo.query(
+           """
+           SELECT id::text, payment_reference, payment_transaction_hash
+           FROM techtree_app.job_orders
+           WHERE payment_transaction_hash IS NOT NULL
+             AND (payment_rail IS NULL OR payment_rail != 'stripe_checkout')
+             AND (payment_reference IS NULL OR payment_reference NOT LIKE 'stripe:%')
+             AND (
+               (offer IN ('skills-pilot-x402-v1', 'environments-uplift-v1') AND (payment_reference IS NULL OR payment_reference = ''))
+               OR payment_reference LIKE 'base:x402:%'
+               OR payment_reference LIKE 'tempo:mpp:%'
+               OR payment_reference LIKE 'arc:x402:%'
+               OR payment_reference LIKE 'arc:mpp:%'
+               OR payment_reference LIKE 'arc:usdc:%'
+             )
+             AND (id::text = ANY($1) OR LOWER(payment_transaction_hash) = ANY($2))
+           """,
+           [ids, tx_hashes],
+           timeout: @query_timeout_ms,
+           log: false
+         ) do
+      {:ok, %{rows: rows}} ->
+        rows_to_persisted_keys(rows, "tt:", &classify_techtree_rail(&1, true))
+
+      _ ->
+        MapSet.new()
+    end
+  rescue
+    _ -> MapSet.new()
+  catch
+    :exit, _ -> MapSet.new()
+  end
+
+  defp rows_to_persisted_keys(rows, prefix, classifier) do
+    rows
+    |> Enum.flat_map(&row_to_persisted_keys(&1, prefix, classifier))
+    |> MapSet.new()
+  end
+
+  defp row_to_persisted_keys([id, net_or_ref, tx], prefix, classifier) do
+    case classifier.(net_or_ref) do
+      {:ok, {_proto, _rail, net, _nl, _al}} -> persisted_key_entries(prefix, id, net, tx)
+      :error -> []
+    end
+  end
+
+  defp persisted_key_entries(prefix, id, net, tx) do
+    id_entry = {:id, prefix <> to_string(id)}
+
+    case normalize_tx_hash(tx) do
+      nil -> [id_entry]
+      norm_tx -> [id_entry, {:tx, net, norm_tx}]
     end
   end
 
@@ -1391,7 +1561,15 @@ defmodule Regents.PaymentStream do
   end
 
   defp empty_source do
-    %{events: [], rails: %{}, products: %{}, daily: %{}, count_24h: 0, usdc_24h_atomic: 0}
+    %{
+      events: [],
+      persisted_keys: MapSet.new(),
+      rails: %{},
+      products: %{},
+      daily: %{},
+      count_24h: 0,
+      usdc_24h_atomic: 0
+    }
   end
 
   defp to_pos_int(n) when is_integer(n) and n > 0, do: n

@@ -602,4 +602,37 @@ defmodule Regents.PaymentStreamTest do
     assert length(snap["payments"]) == 20
     assert snap["summary"]["total_count"] == 20
   end
+
+  test "R05: nil refresh sentinel allows first async refresh under negative monotonic time" do
+    negative_now = -576_460_752_303
+    parent = self()
+    starter = fn _fun -> send(parent, :refresh_started) end
+
+    # First stale refresh with negative monotonic time must trigger immediately
+    assert :triggered == PaymentStream.maybe_refresh_async(negative_now, starter)
+    assert_received :refresh_started
+
+    # Second attempt within throttle window (5_000 ms) is throttled
+    assert :throttled == PaymentStream.maybe_refresh_async(negative_now + 1_000, starter)
+    refute_received :refresh_started
+
+    # Attempt after throttle window triggers again
+    assert :triggered == PaymentStream.maybe_refresh_async(negative_now + 5_000, starter)
+    assert_received :refresh_started
+  end
+
+  test "R05: snapshot stale-while-revalidate records negative monotonic refresh attempt" do
+    PaymentStream.clear_cache()
+    negative_now = -576_460_700_000
+    stale_fetched_at = negative_now - 45_000
+
+    # Prime a stale cached DB snapshot directly in ETS (age 45s: > 30s fresh, < 5m stale)
+    _ = PaymentStream.snapshot(now_ms: stale_fetched_at)
+    :ets.delete(:regents_payment_stream, :last_refresh_attempt)
+
+    _ = PaymentStream.snapshot(now_ms: negative_now)
+
+    assert [{:last_refresh_attempt, ^negative_now}] =
+             :ets.lookup(:regents_payment_stream, :last_refresh_attempt)
+  end
 end

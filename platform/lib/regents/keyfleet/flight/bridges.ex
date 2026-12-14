@@ -203,8 +203,13 @@ defmodule Regents.Keyfleet.Flight.Bridges do
 
     lease_remaining_s =
       case u.lease_expires_at do
-        %DateTime{} = exp -> max(0, DateTime.diff(exp, now, :second))
-        _ -> 0
+        %DateTime{} = exp ->
+          if DateTime.compare(exp, now) == :gt,
+            do: max(1, DateTime.diff(exp, now, :second)),
+            else: 0
+
+        _ ->
+          0
       end
 
     %{

@@ -17,7 +17,7 @@ interface NavigatorWithUAData extends Navigator {
   }
 }
 
-function detectBrowserOs(): OsKey {
+export function detectBrowserOs(): OsKey | null {
   const nav = navigator as NavigatorWithUAData
   const hint = (nav.userAgentData?.platform ?? "").toLowerCase()
   const ua = (navigator.userAgent ?? "").toLowerCase()
@@ -27,17 +27,22 @@ function detectBrowserOs(): OsKey {
   if (hint === "android") return "android"
   if (hint === "ios" || hint === "ipados") return "ios"
   if (hint === "linux" || hint === "chrome os" || hint === "chromeos") return "linux"
-  if (hint === "macos") return "mac"
 
   // iPadOS 13+ reports Macintosh + touch points
-  const isTouchMac = platform === "macintel" && navigator.maxTouchPoints > 1
-  if (isTouchMac || ua.includes("iphone") || ua.includes("ipad") || ua.includes("ipod")) return "ios"
+  const isTouchMac =
+    (platform === "macintel" || (!platform && ua.includes("macintosh"))) &&
+    (navigator.maxTouchPoints ?? 0) > 1
+  if (isTouchMac || ua.includes("iphone") || ua.includes("ipad") || ua.includes("ipod")) {
+    return "ios"
+  }
+  if (hint === "macos") return "mac"
   if (ua.includes("android")) return "android"
   if (ua.includes("windows") || platform.includes("win")) return "windows"
   if (ua.includes("linux") || ua.includes("x11") || ua.includes("cros") || platform.includes("linux")) {
     return "linux"
   }
-  return "mac"
+  if (ua.includes("macintosh") || ua.includes("mac os") || platform.includes("mac")) return "mac"
+  return null
 }
 
 type CloakOsDownloadHook = Hook & {
@@ -74,9 +79,11 @@ function mountOsDownload(el: HTMLElement, initialSelected?: OsKey): {
     return {cleanup: () => {}, getSelected: () => "mac"}
   }
 
+  const serverFallback: OsKey = isOsKey(el.dataset.osInitial) ? el.dataset.osInitial : "mac"
   let selectedOs: OsKey =
-    initialSelected ?? (isOsKey(el.dataset.osSelected) ? el.dataset.osSelected : detectBrowserOs())
-  if (!targets[selectedOs]) selectedOs = "mac"
+    initialSelected ??
+    (isOsKey(el.dataset.osSelected) ? el.dataset.osSelected : (detectBrowserOs() ?? serverFallback))
+  if (!targets[selectedOs]) selectedOs = targets[serverFallback] ? serverFallback : "mac"
   el.dataset.osSelected = selectedOs
 
   const platformsEl = document.getElementById("cloak-hero-platforms")
@@ -495,10 +502,15 @@ function mountStage(root: HTMLElement): () => void {
   })
 
   const onVisibilityChange = () => {
-    if (reducedMotion) return
     if (document.hidden) {
-      video.pause()
-    } else if (inView && hasEnteredView && !userPaused) {
+      if (!video.paused) {
+        if (reducedMotion) {
+          userPaused = true
+          setToggleVisual(true)
+        }
+        video.pause()
+      }
+    } else if (!reducedMotion && inView && hasEnteredView && !userPaused) {
       playActiveChapter(false)
     }
   }
@@ -529,7 +541,13 @@ function mountStage(root: HTMLElement): () => void {
             }
           } else if (!entry.isIntersecting) {
             inView = false
-            if (!video.paused) video.pause()
+            if (!video.paused) {
+              if (reducedMotion) {
+                userPaused = true
+                setToggleVisual(true)
+              }
+              video.pause()
+            }
           }
         },
         {threshold: [0, 0.2, 0.4]},
@@ -538,7 +556,9 @@ function mountStage(root: HTMLElement): () => void {
     } else {
       inView = true
       hasEnteredView = true
-      playActiveChapter(true)
+      if (!reducedMotion) {
+        playActiveChapter(true)
+      }
     }
   }
 
@@ -577,8 +597,8 @@ function mountStage(root: HTMLElement): () => void {
     showStillFor(chapters[0], false)
     setActive(chapters[0].id, 0)
     setStageState(false)
-    attachObserver()
   }
+  attachObserver()
 
   const cleanup = () => {
     observer?.disconnect()
@@ -781,20 +801,27 @@ interface LinuxArchConfig {
 type CloakDownloadHubHook = Hook & {
   el: HTMLElement
   selectedOs?: OsKey
+  userSelectedOs?: OsKey
   selectedLinuxArch?: "x64" | "arm64"
   cleanup?: () => void
 }
 
+type DownloadHubState = {
+  os: OsKey
+  userSelectedOs?: OsKey
+  linuxArch: "x64" | "arm64"
+}
+
 const boundDownloadHubs = new WeakMap<
   HTMLElement,
-  {cleanup: () => void; getState: () => {os: OsKey; linuxArch: "x64" | "arm64"}}
+  {cleanup: () => void; getState: () => DownloadHubState}
 >()
 
 function mountDownloadHub(
   root: HTMLElement,
-  initialOs?: OsKey,
+  initialUserOs?: OsKey,
   initialLinuxArch?: "x64" | "arm64",
-): {cleanup: () => void; getState: () => {os: OsKey; linuxArch: "x64" | "arm64"}} {
+): {cleanup: () => void; getState: () => DownloadHubState} {
   const existing = boundDownloadHubs.get(root)
   if (existing) return existing
 
@@ -810,9 +837,16 @@ function mountDownloadHub(
     return {cleanup: () => {}, getState: () => ({os: "mac", linuxArch: "x64"})}
   }
 
-  let selectedOs: OsKey =
-    initialOs ?? (isOsKey(root.dataset.hubOs) ? root.dataset.hubOs : detectBrowserOs())
-  if (!releases[selectedOs]) selectedOs = "mac"
+  const serverFallback: OsKey = isOsKey(root.dataset.hubOs) ? root.dataset.hubOs : "mac"
+  const storedUserOs = isOsKey(root.dataset.hubOsSelected)
+    ? root.dataset.hubOsSelected
+    : undefined
+  let userSelectedOs: OsKey | undefined = initialUserOs ?? storedUserOs
+  let selectedOs: OsKey = userSelectedOs ?? detectBrowserOs() ?? serverFallback
+  if (!releases[selectedOs]) {
+    selectedOs = releases[serverFallback] ? serverFallback : "mac"
+    if (userSelectedOs && !releases[userSelectedOs]) userSelectedOs = undefined
+  }
 
   let selectedLinuxArch: "x64" | "arm64" = initialLinuxArch ?? "x64"
 
@@ -827,11 +861,15 @@ function mountDownloadHub(
   const metaSigningEl = root.querySelector<HTMLElement>("[data-hub-meta-signing]")
   const platformCards = Array.from(root.querySelectorAll<HTMLElement>("[data-platform-card]"))
 
-  const applyOs = (os: OsKey) => {
+  const applyOs = (os: OsKey, fromUser = false) => {
     const target = releases[os] ?? releases.mac
     if (!target) return
     selectedOs = target.id
     root.dataset.hubOs = selectedOs
+    if (fromUser) {
+      userSelectedOs = selectedOs
+      root.dataset.hubOsSelected = selectedOs
+    }
 
     if (ctaEl && ctaLabelEl) {
       ctaEl.href = target.primary_href
@@ -917,7 +955,7 @@ function mountDownloadHub(
   for (const btn of osBtns) {
     const os = btn.dataset.hubOsBtn
     if (!isOsKey(os)) continue
-    listen(btn, () => applyOs(os))
+    listen(btn, () => applyOs(os, true))
   }
 
   for (const btn of linuxArchBtns) {
@@ -926,11 +964,11 @@ function mountDownloadHub(
     listen(btn, () => applyLinuxArch(arch))
   }
 
-  applyOs(selectedOs)
+  applyOs(selectedOs, userSelectedOs !== undefined)
   applyLinuxArch(selectedLinuxArch)
 
   const binding = {
-    getState: () => ({os: selectedOs, linuxArch: selectedLinuxArch}),
+    getState: () => ({os: selectedOs, userSelectedOs, linuxArch: selectedLinuxArch}),
     cleanup: () => {
       cleanups.forEach((off) => off())
       boundDownloadHubs.delete(root)
@@ -949,23 +987,27 @@ export const CloakDownloadHub: Hook = {
     const binding = mountDownloadHub(this.el)
     const state = binding.getState()
     this.selectedOs = state.os
+    this.userSelectedOs = state.userSelectedOs
     this.selectedLinuxArch = state.linuxArch
     this.cleanup = () => {
       const next = binding.getState()
       this.selectedOs = next.os
+      this.userSelectedOs = next.userSelectedOs
       this.selectedLinuxArch = next.linuxArch
       binding.cleanup()
     }
   },
   updated(this: CloakDownloadHubHook) {
     this.cleanup?.()
-    const binding = mountDownloadHub(this.el, this.selectedOs, this.selectedLinuxArch)
+    const binding = mountDownloadHub(this.el, this.userSelectedOs, this.selectedLinuxArch)
     const state = binding.getState()
     this.selectedOs = state.os
+    this.userSelectedOs = state.userSelectedOs
     this.selectedLinuxArch = state.linuxArch
     this.cleanup = () => {
       const next = binding.getState()
       this.selectedOs = next.os
+      this.userSelectedOs = next.userSelectedOs
       this.selectedLinuxArch = next.linuxArch
       binding.cleanup()
     }
@@ -973,6 +1015,9 @@ export const CloakDownloadHub: Hook = {
   destroyed(this: CloakDownloadHubHook) {
     this.cleanup?.()
     this.cleanup = undefined
+    this.selectedOs = undefined
+    this.userSelectedOs = undefined
+    this.selectedLinuxArch = undefined
   },
 }
 

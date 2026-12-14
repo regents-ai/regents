@@ -290,8 +290,8 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
 
   defp order_preflight(_order, _intake, _delivered_manifest), do: nil
 
-  defp merge_intake_cases(%Order{lane: :skills}, material_archive, delivered_pkg) do
-    intake_cases = extract_material_cases(material_archive)
+  defp merge_intake_cases(%Order{lane: :skills} = order, material_archive, delivered_pkg) do
+    intake_cases = extract_material_cases(order, material_archive)
     Map.merge((delivered_pkg && delivered_pkg.final_cases) || %{}, intake_cases)
   end
 
@@ -324,10 +324,11 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
 
   defp inspect_material_intake(_order, _bytes), do: nil
 
-  defp extract_material_cases(bytes) when is_binary(bytes),
-    do: SkillDiff.extract_intake_cases(bytes)
+  defp extract_material_cases(%Order{} = order, bytes) when is_binary(bytes),
+    do:
+      SkillDiff.extract_intake_cases(bytes, allow_synthesized_env: Order.synthesized_env?(order))
 
-  defp extract_material_cases(_bytes), do: %{}
+  defp extract_material_cases(_order, _bytes), do: %{}
 
   defp load_delivered_package(%Order{state: :delivered}, %{staged_archive: bytes})
        when is_binary(bytes) do
@@ -356,7 +357,8 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
       manifest: manifest,
       material_archive: artifacts && artifacts.material_archive,
       package_archive: artifacts && artifacts.staged_archive,
-      live_progress: order.live_progress || %{}
+      live_progress: order.live_progress || %{},
+      allow_synthesized_env: Order.synthesized_env?(order)
     )
   end
 

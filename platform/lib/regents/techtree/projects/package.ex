@@ -186,7 +186,7 @@ defmodule Regents.Techtree.Projects.Package do
          true <- Enum.any?(entries, fn {_path, kind} -> kind == :file end),
          true <- map_size(files) <= 200,
          :ok <- check_skills_pilot_files(files, allow_synth?) do
-      {:ok, build_skills_intake_inspection(bytes, files)}
+      {:ok, build_skills_intake_inspection(bytes, files, allow_synth?)}
     else
       false ->
         {:error, "The material archive holds no files or exceeds 200 files."}
@@ -196,7 +196,7 @@ defmodule Regents.Techtree.Projects.Package do
     end
   end
 
-  defp build_skills_intake_inspection(bytes, files) do
+  defp build_skills_intake_inspection(bytes, files, allow_synth?) do
     [skill_path] = for {path, _} <- files, Path.basename(path) == "SKILL.md", do: path
     root = archive_root(skill_path)
     sorted_files = Enum.sort_by(files, &elem(&1, 0))
@@ -204,7 +204,12 @@ defmodule Regents.Techtree.Projects.Package do
     cases = inspect_intake_cases(sorted_files, root)
     collateral_files = inspect_collateral_files(sorted_files, root)
     trace_files = inspect_trace_files(sorted_files, root)
-    env_mode = resolve_intake_env_mode(cases)
+
+    synth_declared? =
+      allow_synth? or
+        (is_map(env_request) and env_request["env_mode"] == "synthesized_skill2env")
+
+    env_mode = resolve_intake_env_mode(cases, synth_declared?)
 
     %{
       sha256: sha256(bytes),
@@ -283,8 +288,9 @@ defmodule Regents.Techtree.Projects.Package do
     end
   end
 
-  defp resolve_intake_env_mode([]), do: "synthesized_skill2env"
-  defp resolve_intake_env_mode(_cases), do: "supplied_cases"
+  defp resolve_intake_env_mode(_cases, true), do: "synthesized_skill2env"
+  defp resolve_intake_env_mode([], _synth?), do: "synthesized_skill2env"
+  defp resolve_intake_env_mode(_cases, _synth?), do: "supplied_cases"
 
   defp strip_root(path, ""), do: path
   defp strip_root(path, root), do: String.replace_prefix(path, root, "")

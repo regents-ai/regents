@@ -372,18 +372,25 @@ fn extract_fleet_from_command(command: &str, harness: &str) -> Option<String> {
     None
 }
 
-fn is_kf_claude_hook_entry(item: &Value) -> bool {
-    item.get("hooks")
-        .and_then(|h| h.as_array())
-        .map(|inner| {
-            inner.iter().any(|cmd| {
-                cmd.get("command")
-                    .and_then(|c| c.as_str())
-                    .and_then(|s| extract_fleet_from_command(s, "claude-code"))
-                    .is_some()
-            })
-        })
-        .unwrap_or(false)
+fn is_kf_claude_command(cmd: &Value) -> bool {
+    cmd.get("command")
+        .and_then(|c| c.as_str())
+        .and_then(|s| extract_fleet_from_command(s, "claude-code"))
+        .is_some()
+}
+
+/// Removes only Keyfleet commands from a Claude hook group's `hooks` array,
+/// preserving sibling user commands and group settings (e.g., `matcher`).
+/// Returns `false` (dropping the outer group) only when Keyfleet command(s)
+/// were removed and the group's `hooks` array became empty.
+fn retain_non_kf_claude_commands(item: &mut Value) -> bool {
+    let Some(inner) = item.get_mut("hooks").and_then(|h| h.as_array_mut()) else {
+        return true;
+    };
+    let before = inner.len();
+    inner.retain(|cmd| !is_kf_claude_command(cmd));
+    let removed_any = inner.len() < before;
+    !(removed_any && inner.is_empty())
 }
 
 #[cfg(test)]
@@ -409,15 +416,19 @@ pub fn merge_claude_hooks_with_replace(mut root: Value, fleet_id: &str, replace:
     }
 
     let hooks_obj = hooks.as_object_mut().unwrap();
+    if replace {
+        for list in hooks_obj.values_mut() {
+            if let Some(arr) = list.as_array_mut() {
+                arr.retain_mut(retain_non_kf_claude_commands);
+            }
+        }
+    }
     for event_name in ["PostToolUse", "Stop"] {
         let list = hooks_obj.entry(event_name).or_insert_with(|| json!([]));
         if !list.is_array() {
             *list = json!([]);
         }
         let arr = list.as_array_mut().unwrap();
-        if replace {
-            arr.retain(|item| !is_kf_claude_hook_entry(item));
-        }
         let already = arr.iter().any(|item| {
             item.get("hooks")
                 .and_then(|h| h.as_array())
@@ -441,7 +452,7 @@ pub fn merge_claude_hooks_with_replace(mut root: Value, fleet_id: &str, replace:
 
 fn git_hook_snippet(fleet_id: &str) -> String {
     format!(
-        "kf hook git --fleet {} <<< \"{{\\\"event\\\":\\\"post-commit\\\",\\\"commit_sha\\\":\\\"$(git rev-parse --short HEAD)\\\",\\\"commit_message\\\":\\\"$(git log -1 --pretty=%s)\\\"}}\" >/dev/null 2>&1 || true",
+        "printf '{{\"event\":\"post-commit\",\"commit_sha\":\"%s\",\"commit_message\":\"%s\"}}\\n' \"$(git rev-parse --short HEAD 2>/dev/null || true)\" \"$(git log -1 --pretty=%s 2>/dev/null | tr '\\011\\015' '  ' | sed 's/\\\\/\\\\\\\\/g; s/\"/\\\\\"/g' || true)\" | kf hook git --fleet {} >/dev/null 2>&1 || true",
         fleet_id
     )
 }
@@ -596,6 +607,136 @@ mod tests {
         assert_eq!(unified.claude_hook.as_ref().unwrap().fleet_id, "fleet_alpha");
         assert_eq!(unified.git_hook.as_ref().unwrap().fleet_id, "fleet_alpha");
         assert_eq!(unified.git_hook.as_ref().unwrap().status, "replaced");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn generated_git_hook_is_valid_posix_sh_and_escapes_commit_json() {
+        let dir = make_temp_repo("posix-sh");
+        install_hooks(&dir, "fleet_posix_1", false, true, false).unwrap();
+
+        let hook_path = dir.join(".git/hooks/post-commit");
+        let content = fs::read_to_string(&hook_path).unwrap();
+        assert!(content.starts_with("#!/bin/sh\n"));
+        assert!(!content.contains("<<<"), "hook must not contain bash here-string: {content}");
+        assert_eq!(detect_git_hook_fleets(&content), vec!["fleet_posix_1"]);
+
+        // Syntax-check the generated hook directly with POSIX /bin/sh -n.
+        let sh_check = std::process::Command::new("/bin/sh")
+            .arg("-n")
+            .arg(&hook_path)
+            .output()
+            .expect("failed to invoke /bin/sh -n");
+        assert!(
+            sh_check.status.success(),
+            "/bin/sh -n rejected generated hook (stderr: {}):\n{}",
+            String::from_utf8_lossy(&sh_check.stderr),
+            content
+        );
+
+        // Also execute the JSON printf pipeline in /bin/sh against a tricky commit message
+        // (quotes, backslash, percent specifier, tab) to prove valid JSON reaches `kf hook git`.
+        let json_producer = content
+            .lines()
+            .find(|line| line.contains("kf hook git"))
+            .expect("missing kf hook git line")
+            .split(" | kf hook git")
+            .next()
+            .expect("missing pipe to kf hook git");
+
+        let stub_bin = dir.join("stub-bin");
+        fs::create_dir_all(&stub_bin).unwrap();
+        let fake_git = stub_bin.join("git");
+        fs::write(
+            &fake_git,
+            "#!/bin/sh\nif [ \"$1\" = \"rev-parse\" ]; then printf 'abc1234\\n'; else printf 'fix \"quotes\" \\\\ path %%s\\tnow\\n'; fi\n",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&fake_git, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let path_env = format!(
+            "{}:{}",
+            stub_bin.display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
+        let run = std::process::Command::new("/bin/sh")
+            .args(["-c", json_producer])
+            .env("PATH", path_env)
+            .output()
+            .expect("failed to execute json producer under /bin/sh");
+        assert!(
+            run.status.success(),
+            "json producer failed: {}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        let parsed: Value = serde_json::from_slice(&run.stdout).expect("producer must emit valid JSON");
+        assert_eq!(parsed["event"], "post-commit");
+        assert_eq!(parsed["commit_sha"], "abc1234");
+        assert_eq!(parsed["commit_message"], "fix \"quotes\" \\ path %s now");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn replace_preserves_user_commands_and_matcher_in_mixed_claude_hook_group() {
+        let dir = make_temp_repo("mixed-group");
+        let claude_dir = dir.join(".claude");
+        fs::create_dir_all(&claude_dir).unwrap();
+        let settings_path = claude_dir.join("settings.local.json");
+
+        let mixed = json!({
+            "hooks": {
+                "PostToolUse": [
+                    {
+                        "matcher": "Bash",
+                        "hooks": [
+                            { "type": "command", "command": "echo user-audit" },
+                            { "type": "command", "command": "kf hook claude-code --fleet fleet_alpha" }
+                        ]
+                    }
+                ],
+                "Stop": [
+                    {
+                        "hooks": [
+                            { "type": "command", "command": "kf hook claude-code --fleet fleet_alpha" }
+                        ]
+                    }
+                ]
+            }
+        });
+        fs::write(&settings_path, serde_json::to_string_pretty(&mixed).unwrap()).unwrap();
+
+        let report = install_hooks(&dir, "fleet_beta", true, false, true).unwrap();
+        assert_eq!(report.claude_hook.as_ref().unwrap().status, "replaced");
+        assert_eq!(report.claude_hook.as_ref().unwrap().fleet_id, "fleet_beta");
+
+        let after: Value =
+            serde_json::from_str(&fs::read_to_string(&settings_path).unwrap()).unwrap();
+        assert_eq!(detect_claude_fleets(&after), vec!["fleet_beta"]);
+
+        // Mixed PostToolUse group must preserve its matcher and unrelated user command.
+        let post_tool = after["hooks"]["PostToolUse"].as_array().unwrap();
+        assert_eq!(post_tool.len(), 2);
+        assert_eq!(post_tool[0]["matcher"], "Bash");
+        let preserved_cmds = post_tool[0]["hooks"].as_array().unwrap();
+        assert_eq!(preserved_cmds.len(), 1);
+        assert_eq!(preserved_cmds[0]["command"], "echo user-audit");
+        assert_eq!(
+            post_tool[1]["hooks"][0]["command"],
+            "kf hook claude-code --fleet fleet_beta"
+        );
+
+        // Pure Keyfleet Stop group was removed when emptied and replaced with the new fleet group.
+        let stop = after["hooks"]["Stop"].as_array().unwrap();
+        assert_eq!(stop.len(), 1);
+        assert_eq!(
+            stop[0]["hooks"][0]["command"],
+            "kf hook claude-code --fleet fleet_beta"
+        );
+
         let _ = fs::remove_dir_all(&dir);
     }
 }

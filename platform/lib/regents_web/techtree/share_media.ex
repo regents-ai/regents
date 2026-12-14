@@ -217,7 +217,9 @@ defmodule RegentsWeb.Techtree.ShareMedia do
   defp maybe_start_next(state), do: state
 
   defp run_render(%{cache_key: key} = story) do
-    case Film.render_both(story) do
+    renderer = Application.get_env(:regents, :share_media_renderer, Film)
+
+    case renderer.render_both(story) do
       {:ok, %{mp4: mp4, gif: gif, metrics: metrics}} ->
         store({:mp4, key}, mp4)
         store({:gif, key}, gif)

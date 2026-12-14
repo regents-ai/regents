@@ -36,7 +36,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   alias Regent.Primitives
   alias Regents.Limits
   alias Regents.Techtree.{Factory, Projects}
-  alias Regents.Techtree.Factory.{SkillDiff, SkillPreflight}
+  alias Regents.Techtree.Factory.{Order, SkillDiff, SkillPreflight}
   alias Regents.Techtree.Projects.Package
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.Showcase.BreakUi
@@ -188,29 +188,25 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
   defp load_skill_insights(%{line: :skills} = project, actor) do
     manifest = project.manifest || %{}
     artifacts = skill_artifacts(project.id, actor)
+    allow_synth? = synthesized_env_for_project?(artifacts, manifest)
+    intake = inspect_project_intake(artifacts.material_archive, allow_synth?)
 
-    intake =
-      case Package.inspect_skills_intake(artifacts.material_archive) do
-        {:ok, info} -> info
-        _ -> %{case_count: nil, skill_md: nil}
-      end
+    intake_cases =
+      SkillDiff.extract_intake_cases(artifacts.material_archive,
+        allow_synthesized_env: allow_synth?
+      )
 
-    intake_cases = SkillDiff.extract_intake_cases(artifacts.material_archive)
-
-    final_cases =
-      case Package.read(artifacts.staged_archive) do
-        {:ok, %{final_cases: cases}} when is_map(cases) -> cases
-        _ -> %{}
-      end
-
+    final_cases = read_staged_final_cases(artifacts.staged_archive)
     live_progress = artifacts.live_progress || %{}
+    runbook = normalize_string_keys(Map.get(artifacts, :runbook))
 
     skill_diff =
       SkillDiff.build_for_delivery(
         manifest: manifest,
         material_archive: artifacts.material_archive,
         package_archive: artifacts.staged_archive,
-        live_progress: live_progress
+        live_progress: live_progress,
+        allow_synthesized_env: allow_synth?
       )
 
     skill_preflight =
@@ -218,6 +214,11 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
         case_count: intake.case_count,
         skill_md: intake.skill_md,
         preferred_model: artifacts.preferred_model,
+        target_effort: runbook["target_effort"],
+        env_mode: runbook["env_mode"] || intake[:env_mode],
+        case_format: runbook["case_format"] || intake[:case_format],
+        repo_url: runbook["repo_url"],
+        trace_count: intake[:trace_count],
         live_progress: live_progress,
         setup: manifest["setup"]
       })
@@ -234,6 +235,30 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     %{skill_diff: nil, intake_cases: %{}, skill_preflight: nil, order_live_progress: %{}}
   end
 
+  defp inspect_project_intake(material_archive, allow_synth?) do
+    case Package.inspect_skills_intake(material_archive, allow_synthesized_env: allow_synth?) do
+      {:ok, info} -> info
+      _ -> %{case_count: nil, skill_md: nil, env_mode: nil, case_format: nil, trace_count: nil}
+    end
+  end
+
+  defp read_staged_final_cases(staged_archive) do
+    case Package.read(staged_archive) do
+      {:ok, %{final_cases: cases}} when is_map(cases) -> cases
+      _ -> %{}
+    end
+  end
+
+  defp normalize_string_keys(map) when is_map(map),
+    do: Map.new(map, fn {k, v} -> {to_string(k), v} end)
+
+  defp normalize_string_keys(_other), do: %{}
+
+  defp synthesized_env_for_project?(artifacts, manifest) do
+    Order.synthesized_env?(artifacts) or
+      get_in(manifest, ["setup", "env_mode"]) == "synthesized_skill2env"
+  end
+
   defp skill_artifacts(project_id, actor) do
     with {:ok, %{id: order_id}} <-
            Outage.read(fn -> Factory.get_order_for_project!(project_id, actor: actor) end),
@@ -242,7 +267,14 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
            Outage.read(fn -> Factory.get_order_artifacts_for_insight(order_id) end) do
       row
     else
-      _ -> %{material_archive: nil, staged_archive: nil, preferred_model: nil, live_progress: nil}
+      _ ->
+        %{
+          material_archive: nil,
+          staged_archive: nil,
+          preferred_model: nil,
+          live_progress: nil,
+          runbook: nil
+        }
     end
   end
 

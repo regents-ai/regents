@@ -9,6 +9,10 @@ config :regents, :event_secret_keyring,
   primary: "test-only-event-secret-key-0123456789abcdefghijklmnopqrstuvwxyzA",
   fallbacks: ["test-only-secret-key-base-0123456789abcdefghijklmnopqrstuvwxyzAB"]
 
+config :regents, :siwa_control_token_keyring,
+  primary: "test-only-siwa-control-key-0123456789abcdefghijklmnopqrstuvwxyzA",
+  fallbacks: ["test-only-secret-key-base-0123456789abcdefghijklmnopqrstuvwxyzAB"]
+
 config :phoenix, :plug_init_mode, :runtime
 
 config :regents, Regents.Autolaunch.Stocks.Stock,

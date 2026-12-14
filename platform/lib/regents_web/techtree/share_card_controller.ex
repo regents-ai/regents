@@ -220,12 +220,12 @@ defmodule RegentsWeb.Techtree.ShareCardController do
           message: "Your animated card is still rendering. Try again in a moment."
         })
 
-      {:error, reason} ->
+      {:error, _reason} ->
         conn
         |> put_resp_header("cache-control", "no-store")
         |> put_status(:internal_server_error)
         |> json(%{
-          error: to_string(reason),
+          error: "render_failed",
           message: "Your animated card couldn't be rendered just now. Try again in a moment."
         })
     end

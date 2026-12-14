@@ -60,14 +60,50 @@ jobs:
 
       - name: Determine diff base ref
         id: base
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
-          elif git rev-parse HEAD~1 >/dev/null 2>&1; then
-            echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          ZERO_SHA="0000000000000000000000000000000000000000"
+          force_all="false"
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base_ref="origin/${PR_BASE_REF}"
+            echo "Pull request event: diffing against ${base_ref}"
+          elif [ "$EVENT_NAME" = "push" ]; then
+            if [ -z "$PUSH_BEFORE" ] || [ "$PUSH_BEFORE" = "$ZERO_SHA" ]; then
+              echo "Initial push detected (before=${PUSH_BEFORE:-<empty>}); forcing full golden-path run."
+              force_all="true"
+              if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+                base_ref="HEAD~1"
+              else
+                base_ref="HEAD"
+              fi
+            elif git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null && git merge-base --is-ancestor "$PUSH_BEFORE" HEAD 2>/dev/null; then
+              base_ref="$PUSH_BEFORE"
+              echo "Push event: diffing full push range ${base_ref}..HEAD"
+            else
+              echo "Push before commit '${PUSH_BEFORE}' is unreachable or not an ancestor of HEAD (force-push/history rewrite); forcing full golden-path run."
+              force_all="true"
+              if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+                base_ref="HEAD~1"
+              else
+                base_ref="HEAD"
+              fi
+            fi
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            base_ref="HEAD~1"
+            echo "Non-PR/non-push event (${EVENT_NAME}): diffing against HEAD~1"
           else
-            echo "ref=HEAD" >> "$GITHUB_OUTPUT"
+            base_ref="HEAD"
+            force_all="true"
+            echo "Single-commit repository fallback: forcing full golden-path run."
           fi
+
+          echo "ref=${base_ref}" >> "$GITHUB_OUTPUT"
+          echo "force_all=${force_all}" >> "$GITHUB_OUTPUT"
 
       - name: Fast Guard & Drift Lock Check (runs on every commit)
         run: |
@@ -77,7 +113,11 @@ jobs:
       - name: Plan Affected Golden Paths
         id: plan
         run: |
-          plan_json="$(python3 scripts/run-affected-tests.py --base "${{ steps.base.outputs.ref }}" --dry-run)"
+          if [ "${{ steps.base.outputs.force_all }}" = "true" ]; then
+            plan_json="$(python3 scripts/run-affected-tests.py --all --dry-run)"
+          else
+            plan_json="$(python3 scripts/run-affected-tests.py --base "${{ steps.base.outputs.ref }}" --dry-run)"
+          fi
           echo "$plan_json"
           fast_noop="$(python3 -c 'import json,sys; print("true" if json.loads(sys.argv[1])["fast_noop"] else "false")' "$plan_json")"
           echo "fast_noop=$fast_noop" >> "$GITHUB_OUTPUT"
@@ -99,4 +139,9 @@ jobs:
 
       - name: Run Affected Formal Proofs, Seeded-DB E2E, Fuzz & Precommit
         if: steps.plan.outputs.fast_noop != 'true'
-        run: python3 scripts/run-affected-tests.py --base "${{ steps.base.outputs.ref }}"
+        run: |
+          if [ "${{ steps.base.outputs.force_all }}" = "true" ]; then
+            python3 scripts/run-affected-tests.py --all --base "${{ steps.base.outputs.ref }}"
+          else
+            python3 scripts/run-affected-tests.py --base "${{ steps.base.outputs.ref }}"
+          fi
