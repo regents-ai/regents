@@ -124,7 +124,8 @@ defmodule RegentsWeb.ProductAgentDocsController do
     - Cloak Benchmarks (`cloak-bench/1` signed receipts): #{origin}/cloak/benchmarks (Markdown: #{origin}/cloak/benchmarks.md · API: `GET|POST #{origin}/api/v1/cloak/benchmarks`)
     - Interactive guides: #{origin}/cloak/guides (Markdown: #{origin}/cloak/guides.md)
     - Capability manifest (`statusTier`, formal scope & 19-route catalog): #{origin}/cloak/capabilities.json
-    - Documentation hub (50 pages): #{origin}/docs/cloak (Markdown: #{origin}/docs/cloak.md)
+    - Documentation hub (#{RegentsWeb.Docs.Pages.product("cloak").page_count} pages): #{origin}/docs/cloak (Markdown: #{origin}/docs/cloak.md)
+    - Local inference matrix, voice & offline setup: #{origin}/docs/cloak/inference.md
     - Trust, receipts & audit roadmap: #{origin}/docs/cloak/trust-and-receipts.md
     - Architecture, CLI & formal proofs: #{origin}/docs/cloak/reference.md
     - Claude Code & Cloak Incognito quickstart: #{origin}/docs/cloak/claude-code.md

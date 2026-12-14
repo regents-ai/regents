@@ -4,6 +4,12 @@ Regents Cloak is a free, open-source desktop app inspired by Vitalik's ['paranoi
 
 Check the [download page](/cloak/download) for the version available on your platform. [Release notes](/changelog/cloak) list each desktop build separately.
 
+## Start here: local AI on your computer
+
+The **[Cloak inference guide](/docs/cloak/inference)** starts with a Mac, Windows and Linux matrix: which engine runs your model, when the GPU is used, what works on CPU, and which voice features are available. It also explains how to prepare for offline use.
+
+On Apple silicon, supported MLX models use **MLX**, while GGUF models use **llama.cpp with Metal**. Standard Windows and Linux packages use **llama.cpp with Vulkan or CPU fallback**. CUDA and ROCm depend on the installed runtime; owning a compatible GPU alone does not establish which backend is running.
+
 ## Top Stories (Human + Agent)
 
 Cloak brings local models, coding-agent protection, supervised work, and private funds into one desktop app where your agents do the heavy lifting and you keep one clear switch over privacy and money.
@@ -50,15 +56,15 @@ Cloak shares one Rust core (`cloak-core`, `cloak-door`, `wallet/engine`) across 
 > - **Specialized science & simulated/unvalidated markets:** **Bio / Molecule / BioEmu2-MLX / marimo Notebooks**, simulated **Arkhai SCM**, **Yukon**, and **Pearl** (pending live-key QA).
 > - **Dev-gated / experimental / incomplete financial & PQ rails:** **SEAL**, **Zama**, **Aztec**, **Tacit/STARFISH**, **PQAI / LeanSPHINCS / LeanPCS**, **CoW / Across** mainnet, **Zcash** mainnet, **RAILGUN** mainnet, **Hardware HID** live I/O, and **`ERC-5564` stealth address receive/sweep** (do **not** send funds to `st:` stealth addresses — scanning and sweeping are not implemented yet).
 
-> **Windows Note:** **Windows 11 (`x86_64`)** ships as a Tauri v2 desktop app (`Regents Cloak`) supporting Local GGUF (`CUDA`, `Vulkan`, CPU `llama.cpp`), Cloak Incognito (`127.0.0.1:8742`), Tor, DPAPI wallet sealing, Windows Hello, Windows Speech Recognition offline dictation + **Supertonic 3** ONNX TTS, Privacy Pools v2 core, Taskmarket core, and 13 cross-OS cloud providers including **Chutes Standard HTTPS** (**Chutes E2EE** fails closed with `HTTP 501 chutes_e2ee_not_configured` on all OSes until wired; **`zkAPI`**, **Darkbloom**, and **Malibu Host** are macOS-only).
+> **Windows Note:** **Windows 11 (`x86_64`)** ships as a Tauri v2 desktop app (`Regents Cloak`) supporting Local GGUF (`llama.cpp`, standard `Vulkan` / CPU packaging; CUDA requires a compatible installed runtime), Cloak Incognito (`127.0.0.1:8742`), Tor, DPAPI wallet sealing, Windows Hello, Windows Speech Recognition offline dictation + **Supertonic 3** ONNX TTS, Privacy Pools v2 core, Taskmarket core, and 13 cross-OS cloud providers including **Chutes Standard HTTPS** (**Chutes E2EE** fails closed with `HTTP 501 chutes_e2ee_not_configured` on all OSes until wired; **`zkAPI`**, **Darkbloom**, and **Malibu Host** are macOS-only).
 
-> **Linux Note:** Cloak offers `.deb` and `.rpm` packages (`x64` and `ARM64`, targeting Ubuntu 24.04 LTS / Fedora 41+ with kernel `>= 6.7`) and a portable AppImage (`x64` only). Linux features include `CUDA`, `ROCm`, `Vulkan`, and CPU `llama.cpp`, `bubblewrap` + **Landlock ABI v4** worker sandboxing, Freedesktop Secret Service (`oo7` / GNOME Keyring / KWallet) key storage, Polkit, **Supertonic 3** ONNX TTS (microphone STT transcription is currently macOS and Windows only), Privacy Pools v2 core, Taskmarket core, and 13 cross-OS cloud providers including **Chutes Standard HTTPS** and **Phala** (**Chutes E2EE** fails closed `501` on all OSes; **`zkAPI`**, **Darkbloom**, and **Malibu Host** are macOS-only).
+> **Linux Note:** Cloak offers `.deb` and `.rpm` packages (`x64` and `ARM64`, targeting Ubuntu 24.04 LTS / Fedora 41+ with kernel `>= 6.7`) and a portable AppImage (`x64` only). Linux uses `llama.cpp` with `Vulkan` / CPU in standard packaging; `CUDA` and `ROCm` require a compatible installed runtime and driver. Other features include `bubblewrap` + **Landlock ABI v4** worker sandboxing, Freedesktop Secret Service (`oo7` / GNOME Keyring / KWallet) key storage, Polkit, **Supertonic 3** ONNX TTS (microphone STT transcription is currently macOS and Windows only), Privacy Pools v2 core, Taskmarket core, and 13 cross-OS cloud providers including **Chutes Standard HTTPS** and **Phala** (**Chutes E2EE** fails closed `501` on all OSes; **`zkAPI`**, **Darkbloom**, and **Malibu Host** are macOS-only).
 
 > **Mobile** — Follow the [iPhone guide](/docs/iphone) for the current TestFlight build. For Android, use the Android link on the [download page](/cloak/download). Phone models, desktop pairing and desktop Work providers have separate requirements.
 
 | Capability | macOS (Apple silicon, 15+; Speech 26+) | Windows 11 (`x86_64`) | Linux (`x64` / `ARM64`, kernel `>= 6.7`) | iOS / Android Companion |
 | --- | --- | --- | --- | --- |
-| **Local LLM runtime** | `vmlx-swift` MLX, `llama.cpp` Metal, `nanoattention` | `llama.cpp` (CUDA/Vulkan/CPU) | `llama.cpp` (CUDA/ROCm/Vulkan/CPU) | MLX (iOS 8 GB+) / LiteRT-LM (Android) |
+| **Local LLM runtime** | `vmlx-swift` MLX, `llama.cpp` Metal, selected `nanoattention` models | `llama.cpp` (standard Vulkan/CPU; CUDA depends on installed runtime) | `llama.cpp` (standard Vulkan/CPU; CUDA/ROCm depend on installed runtime) | MLX (iOS 8 GB+) / LiteRT-LM (Android) |
 | **Local AI (`Chat`, `Files`, `Projects`, `Memory`)** | Full | Full | Full | Paired chat & mobile RAG/models |
 | **Voice Notes & Dictation** | Apple `SpeechAnalyzer` (`macOS 26+`) + Supertonic 3 CoreML | Windows Speech + Supertonic 3 ONNX | Supertonic 3 ONNX TTS (STT on macOS/Win) | System voice / paired |
 | **Private Cloud AI (Providers)** | 13 cross-OS providers (incl. [Phala](/docs/cloak/cloud/phala) & Chutes Standard HTTPS; E2EE fails closed `501`) + **macOS-only `zkAPI`**; [Pearl](/docs/cloak/cloud/pearl) & [Malibu](/docs/cloak/work/ecosystem) (`0.11.0` Beta) | 13 cross-OS providers (incl. Chutes Standard HTTPS; E2EE fails closed `501`; **`zkAPI` macOS-only**) | 13 cross-OS providers (incl. Chutes Standard HTTPS & Phala; E2EE fails closed `501`; **`zkAPI` macOS-only**) | Venice & Boundless + Desktop relay |

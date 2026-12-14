@@ -717,7 +717,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
       quick_facts: [
         {"Workspace", "5 pillars in Local"},
         {"Mac engines", "vMLX, nanoattention, llama.cpp"},
-        {"Win / Linux", "llama.cpp (CUDA / Vulkan / CPU)"},
+        {"Win / Linux", "llama.cpp (standard Vulkan / CPU)"},
         {"External servers", "Ollama, LM Studio, oMLX"},
         {"Backup format", "Encrypted .cloaklibrary"}
       ],
@@ -730,6 +730,8 @@ defmodule RegentsWeb.Cloak.GuideContent do
             {:md,
              """
              Open **Local → Models** (or press `⌥⇧Space` → **OPEN → Library**). Cloak detects your exact chip tier and memory (or GPU VRAM on Windows/Linux) and ranks models into three roles — **Everyday**, **Fast Small**, and **Coding & Tools** — showing download size, working memory (weights + KV cache), and tested context length separately so nothing OOMs your machine.
+
+             Start with the [Mac, Windows and Linux inference matrix](/docs/cloak/inference) for the engine, GPU or CPU route, voice support and offline preparation on your computer. Standard Windows and Linux packaging uses Vulkan with CPU fallback; CUDA and ROCm depend on the installed runtime.
 
              - **Built-in open-source engines:** On Apple Silicon Macs, Cloak runs `vmlx-swift` (RAM-only KV cache), `nanoattention` (Zig + Metal with DFlash 2 acceleration), and `llama.cpp` (GGUF models and the dedicated **Prompt Rewriter**). On Windows and Linux, Cloak manages `llama.cpp` with GPU acceleration and automatic CPU fallback.
              - **Pin & switch fast:** Pin favorite models to the top of **Installed Models**, pick **Thinking** depth for reasoning models, and check for model updates whenever you aren't in `Local only`.

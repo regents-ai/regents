@@ -206,6 +206,13 @@ defmodule RegentsWeb.Docs.Pages do
              source: {:cloak_file, "overview"}
            },
            %{
+             key: "cloak/inference",
+             name: "Local AI on Mac, Windows & Linux",
+             description:
+               "Compare Cloak's local engines, GPU and CPU routes, voice support and offline setup. Start with the inference matrix for your computer.",
+             source: {:cloak_file, "inference"}
+           },
+           %{
              key: "cloak/install",
              name: "Install & first-time setup",
              description:
