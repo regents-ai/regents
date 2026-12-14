@@ -217,6 +217,148 @@
         }
       }
     },
+    "/api/v1/techtree/environments": {
+      "get": {
+        "operationId": "listTechtreeEnvironments",
+        "summary": "List red-team-certified Techtree Frontier RL Environment Exchange packs (strictly COGS-free)",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "frontier_self_play",
+                "trace_refinery",
+                "harness_uplift"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Certified Frontier RL Environment Exchange catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "schema",
+                    "catalog_sha256",
+                    "category",
+                    "summary",
+                    "packs"
+                  ],
+                  "properties": {
+                    "schema": {
+                      "type": "string"
+                    },
+                    "catalog_sha256": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "object"
+                    },
+                    "packs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/environments/{id}": {
+      "get": {
+        "operationId": "showTechtreeEnvironment",
+        "summary": "Inspect one certified Techtree Frontier RL Environment Exchange pack by ID",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Certified pack detail JSON including verbatim representative instruction.md, task ledger, and 4-stage Red-Team checks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "schema",
+                    "id",
+                    "title",
+                    "pack_sha256",
+                    "tasks",
+                    "red_team_checks"
+                  ],
+                  "properties": {
+                    "schema": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "pack_sha256": {
+                      "type": "string"
+                    },
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "red_team_checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown Exchange pack ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/techtree/experiments": {
       "get": {
         "operationId": "listTechtreeExperiments",

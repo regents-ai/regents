@@ -55,7 +55,7 @@ On {{origin}}/techtree a browser's own agent can read: `techtree_bootstrap`,
 `techtree_catalog` and `techtree_climb`, `techtree_publications`, `techtree_publication`,
 `techtree_publication_bundle`, `techtree_skill`, `techtree_wallet_bench` and
 `techtree_wallet_bench_show`, `techtree_train_comparisons` and `techtree_train_report`,
-`techtree_experiments`, `techtree_skills_uplift_discovery`, `techtree_formal_proofs`, `techtree_formal_proof_show`,
+`techtree_experiments`, `techtree_environments`, `techtree_environment_show`, `techtree_skills_uplift_discovery`, `techtree_formal_proofs`, `techtree_formal_proof_show`,
 and `techtree_docs_markdown` (plus shared protocol tools `regents_agent_whoami`, `regents_agent_pair`, `regents_agent_status`, `regents_return_brief`, and `regents_account_overview` registered on every `regents.sh` page). Signed with your own key: `account_points`,
 `techtree_account_projects`, `techtree_account_project`, `techtree_account_project_package`, `techtree_orders_list`,
 `techtree_orders_show`, `techtree_orders_trace`, `techtree_orders_create`, `techtree_orders_create_skills_promo`, `techtree_orders_plan_adoption`, `techtree_orders_report_adoption`, `techtree_orders_submit_materials`, `techtree_orders_authorize_payment`, `techtree_orders_confirm_payment`, `techtree_orders_cancel`,

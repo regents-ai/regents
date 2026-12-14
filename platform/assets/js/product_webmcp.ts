@@ -194,6 +194,29 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
       path: manifestPathBuilder("/api/v1/techtree/experiments"),
     },
     {
+      name: "techtree_environments",
+      title: "List Techtree Frontier RL Environment Exchange packs",
+      description:
+        "List red-team-certified Techtree Frontier RL Environment Exchange packs across Frontier ZPD Self-Play, Privacy-Preserving Trace Refinery, and 4-Layer Harness Uplift + Continuous Micro-RSI.",
+      properties: {
+        category: {
+          type: "string",
+          enum: ["all", "frontier_self_play", "trace_refinery", "harness_uplift"],
+          description: "Filter by Exchange track category",
+        },
+      },
+      path: manifestPathBuilder("/api/v1/techtree/environments"),
+    },
+    {
+      name: "techtree_environment_show",
+      title: "Inspect one Techtree Environment Exchange pack",
+      description:
+        "Read one certified Techtree Frontier RL Environment Exchange pack by ID, including verbatim representative instruction.md, per-task Wilson 95% CIs, lineage, 4-stage Red-Team checks, and offline rerun commands.",
+      properties: {id: {type: "string", description: "Published Exchange pack ID"}},
+      required: ["id"],
+      path: input => `/api/v1/techtree/environments/${encodeURIComponent(String(input.id ?? ""))}`,
+    },
+    {
       name: "techtree_skills_uplift_discovery",
       title: "Inspect Skill Uplift models and rails",
       description:

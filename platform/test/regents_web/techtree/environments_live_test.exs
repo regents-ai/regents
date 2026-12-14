@@ -10,11 +10,10 @@ defmodule RegentsWeb.Techtree.EnvironmentsLiveTest do
       assert catalog["schema"] == "techtree.frontier_exchange.v1"
       assert byte_size(FrontierExchange.sha256()) == 64
 
-      all_packs = FrontierExchange.packs("all")
-      assert length(all_packs) >= 3
-      assert length(FrontierExchange.packs("frontier_self_play")) >= 1
-      assert length(FrontierExchange.packs("trace_refinery")) >= 1
-      assert length(FrontierExchange.packs("harness_uplift")) >= 1
+      assert [_, _, _ | _] = FrontierExchange.packs("all")
+      assert [_ | _] = FrontierExchange.packs("frontier_self_play")
+      assert [_ | _] = FrontierExchange.packs("trace_refinery")
+      assert [_ | _] = FrontierExchange.packs("harness_uplift")
 
       raw_json = FrontierExchange.json_binary()
       refute raw_json =~ "compute_units_used"
@@ -88,8 +87,7 @@ defmodule RegentsWeb.Techtree.EnvironmentsLiveTest do
 
       assert conn.status == 200
       assert {:ok, doc} = Floki.parse_document(conn.resp_body)
-      rows = Floki.find(doc, "#exchange-packs-table tbody tr")
-      assert length(rows) == 2
+      assert [_, _] = rows = Floki.find(doc, "#exchange-packs-table tbody tr")
       assert Floki.text(rows) =~ "Opus 5.5 Transitive Policy-Interval DAG"
       assert Floki.text(rows) =~ "Frontier ZPD Self-Play"
     end
@@ -192,7 +190,7 @@ defmodule RegentsWeb.Techtree.EnvironmentsLiveTest do
 
       assert {:ok, decoded} = Jason.decode(json_conn.resp_body)
       assert decoded["id"] == id
-      assert length(decoded["tasks"]) == 7
+      assert Enum.count(decoded["tasks"]) == 7
       refute json_conn.resp_body =~ "spent_usd"
       refute json_conn.resp_body =~ "compute_units_used"
 
@@ -218,7 +216,7 @@ defmodule RegentsWeb.Techtree.EnvironmentsLiveTest do
       assert index_conn.status == 200
       assert {:ok, idx} = Jason.decode(index_conn.resp_body)
       assert idx["category"] == "frontier_self_play"
-      assert length(idx["packs"]) == 2
+      assert [_, _] = idx["packs"]
 
       assert Enum.all?(
                idx["packs"],
@@ -260,6 +258,62 @@ defmodule RegentsWeb.Techtree.EnvironmentsLiveTest do
 
       llms = RegentsWeb.Techtree.PublicDocuments.llms("https://regents.sh")
       assert llms =~ "GET https://regents.sh/api/v1/techtree/environments"
+    end
+
+    test "4-way parity for techtree_environments and techtree_environment_show across MCP, WebMCP manifest, CLI, and OpenAPI" do
+      mcp_names =
+        RegentsWeb.Techtree.AgentTools
+        |> AshAi.Info.tools()
+        |> Enum.map(&Atom.to_string(&1.name))
+        |> MapSet.new()
+
+      manifest = File.read!("priv/techtree/tool_manifest.json") |> Jason.decode!()
+      commands = File.read!("../cli/techtree/commands.json") |> Jason.decode!()
+      openapi = File.read!("priv/techtree/openapi.json") |> Jason.decode!()
+
+      for tool_name <- ~w(techtree_environments techtree_environment_show) do
+        assert MapSet.member?(mcp_names, tool_name), "Missing #{tool_name} in AgentTools"
+
+        manifest_entry = Enum.find(manifest["tools"], &(&1["name"] == tool_name))
+        assert manifest_entry != nil, "Missing #{tool_name} in priv/techtree/tool_manifest.json"
+        assert manifest_entry["interfaces"]["webmcp"] == tool_name
+        assert manifest_entry["interfaces"]["mcp"] == tool_name
+
+        cmd_entry = Enum.find(commands["commands"], &(&1["webmcp"] == tool_name))
+        assert cmd_entry != nil, "Missing #{tool_name} in cli/techtree/commands.json"
+        assert cmd_entry["path"] == manifest_entry["http"]["path"]
+        assert cmd_entry["operation_id"] == manifest_entry["operation_id"]
+
+        path_spec = openapi["paths"][manifest_entry["http"]["path"]]
+        assert path_spec != nil, "Missing OpenAPI path #{manifest_entry["http"]["path"]}"
+        assert path_spec["get"]["operationId"] == manifest_entry["operation_id"]
+      end
+
+      # Directly execute the read-only Ash MCP actions
+      assert {:ok, list_res} =
+               RegentsWeb.Techtree.AgentTools.Public
+               |> Ash.ActionInput.for_action(:environments, %{category: "frontier_self_play"})
+               |> Ash.run_action()
+
+      assert list_res["category"] == "frontier_self_play"
+      assert [_, _] = list_res["packs"]
+
+      assert {:ok, show_res} =
+               RegentsWeb.Techtree.AgentTools.Public
+               |> Ash.ActionInput.for_action(:environment_show, %{
+                 id: "frontier-self-play-opus-dag-v3"
+               })
+               |> Ash.run_action()
+
+      assert show_res["id"] == "frontier-self-play-opus-dag-v3"
+      assert byte_size(show_res["pack_sha256"]) == 64
+
+      assert {:error, %Ash.Error.Invalid{errors: [err]}} =
+               RegentsWeb.Techtree.AgentTools.Public
+               |> Ash.ActionInput.for_action(:environment_show, %{id: "missing-pack"})
+               |> Ash.run_action()
+
+      assert err.body.error.code == "pack_not_found"
     end
   end
 end

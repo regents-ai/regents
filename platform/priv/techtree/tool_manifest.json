@@ -134,6 +134,104 @@
       }
     },
     {
+      "name": "techtree_environments",
+      "title": "List Techtree Frontier RL Environment Exchange packs",
+      "description": "List red-team-certified Techtree Frontier RL Environment Exchange packs (Frontier ZPD Self-Play, Privacy-Preserving Trace Refinery, and 4-Layer Harness Uplift + Continuous Micro-RSI) with optional category filter (all, frontier_self_play, trace_refinery, harness_uplift). Strictly COGS-free public telemetry.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "all",
+              "frontier_self_play",
+              "trace_refinery",
+              "harness_uplift"
+            ],
+            "description": "Filter Exchange packs by track category."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false,
+        "consequentialHint": false
+      },
+      "requires": "none",
+      "state_changing": false,
+      "payment": "none",
+      "route": "GET /api/v1/techtree/environments",
+      "scope": "site",
+      "operation_id": "listTechtreeEnvironments",
+      "authentication": "public",
+      "pairing_required": false,
+      "availability": "available",
+      "effect": "read",
+      "interfaces": {
+        "webmcp": "techtree_environments",
+        "mcp": "techtree_environments",
+        "http": "GET /api/v1/techtree/environments",
+        "cli": {
+          "command": "environments list"
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/techtree/environments",
+        "accept": "application/json"
+      }
+    },
+    {
+      "name": "techtree_environment_show",
+      "title": "Inspect one Techtree Environment Exchange pack",
+      "description": "Read one certified Techtree Frontier RL Environment Exchange pack by ID, including verbatim representative instruction.md, per-task Wilson 95% CIs, lineage, 4-stage Red-Team Fortress checks, SHA-256 digests, and offline rerun commands.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Published Exchange pack ID from techtree_environments."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false,
+        "consequentialHint": false
+      },
+      "requires": "none",
+      "state_changing": false,
+      "payment": "none",
+      "route": "GET /api/v1/techtree/environments/{id}",
+      "scope": "site",
+      "operation_id": "showTechtreeEnvironment",
+      "authentication": "public",
+      "pairing_required": false,
+      "availability": "available",
+      "effect": "read",
+      "interfaces": {
+        "webmcp": "techtree_environment_show",
+        "mcp": "techtree_environment_show",
+        "http": "GET /api/v1/techtree/environments/{id}",
+        "cli": {
+          "command": "environments show"
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/techtree/environments/{id}",
+        "accept": "application/json"
+      }
+    },
+    {
       "name": "techtree_skills_uplift_discovery",
       "title": "Inspect Skill Uplift models and rails",
       "description": "Inspect the permissionless $1.00 USDC Skill Uplift rails (Base x402, Tempo MPP, Arc), coupled Skill + Initial/Final Env deliverables, and target model catalog. Ask which model the Skill is used with most — default and recommended is gemini-4-neon (high effort); also supports claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, and qwen4-35b-a3b.",

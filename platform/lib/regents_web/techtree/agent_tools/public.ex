@@ -20,6 +20,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
 
   alias RegentsWeb.Techtree.{
     ClimbController,
+    FrontierExchange,
     Outage,
     PublicDocuments,
     TrainController,
@@ -62,6 +63,36 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
 
       run fn %{arguments: args}, _context ->
         {:ok, Experiments.api_payload(args, RegentsWeb.Endpoint.url())}
+      end
+    end
+
+    action :environments, :map do
+      description "List red-team-certified Techtree Frontier RL Environment Exchange packs (optional category filter: all, frontier_self_play, trace_refinery, harness_uplift)."
+
+      argument :category, :string, allow_nil?: true, constraints: [max_length: 32]
+
+      run fn %{arguments: args}, _context ->
+        {:ok, FrontierExchange.api_catalog(Map.get(args, :category))}
+      end
+    end
+
+    action :environment_show, :map do
+      description "Read one certified Techtree Frontier RL Environment Exchange pack by ID, including verbatim representative instruction.md, per-task Wilson 95% CIs, lineage, 4-stage Red-Team checks, and offline rerun commands."
+
+      argument :id, :string, allow_nil?: false, constraints: [min_length: 1, max_length: 120]
+
+      run fn %{arguments: %{id: id}}, _context ->
+        with {:ok, pack} <- FrontierExchange.fetch_pack(id),
+             {:ok, sha} <- FrontierExchange.pack_sha256(id) do
+          {:ok, Map.put(pack, "pack_sha256", sha)}
+        else
+          :error ->
+            refused(
+              "pack_not_found",
+              "No certified Frontier RL Environment Exchange pack exists with that id.",
+              "Call techtree_environments to list published Exchange pack IDs."
+            )
+        end
       end
     end
 

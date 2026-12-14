@@ -597,6 +597,44 @@
       ]
     },
     {
+      "command": "environments list",
+      "description": "List red-team-certified Techtree Frontier RL Environment Exchange packs across Frontier ZPD Self-Play, Privacy-Preserving Trace Refinery, and 4-Layer Harness Uplift + Continuous Micro-RSI.",
+      "operation_id": "listTechtreeEnvironments",
+      "webmcp": "techtree_environments",
+      "method": "GET",
+      "path": "/api/v1/techtree/environments",
+      "authority": "public",
+      "effect": "read",
+      "flags": [
+        {
+          "name": "category",
+          "type": "string",
+          "in": "query",
+          "field": "category",
+          "description": "Filter by Exchange track category (all, frontier_self_play, trace_refinery, harness_uplift)."
+        }
+      ]
+    },
+    {
+      "command": "environments show",
+      "description": "Read one certified Techtree Frontier RL Environment Exchange pack by ID, including verbatim representative instruction.md, per-task Wilson 95% CIs, lineage, 4-stage Red-Team checks, and offline rerun commands.",
+      "operation_id": "showTechtreeEnvironment",
+      "webmcp": "techtree_environment_show",
+      "method": "GET",
+      "path": "/api/v1/techtree/environments/{id}",
+      "authority": "public",
+      "effect": "read",
+      "args": [
+        {
+          "name": "id",
+          "type": "string",
+          "in": "path",
+          "field": "id",
+          "description": "Published Exchange pack ID, such as frontier-self-play-opus-dag-v3."
+        }
+      ]
+    },
+    {
       "command": "bootstrap",
       "description": "Read Techtree CLI bootstrap and install metadata for the active release channel.",
       "operation_id": "getTechtreeBootstrap",

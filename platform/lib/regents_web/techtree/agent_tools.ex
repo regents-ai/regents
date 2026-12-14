@@ -34,6 +34,26 @@ defmodule RegentsWeb.Techtree.AgentTools do
       annotations(tool_hints(:read))
     end
 
+    tool :techtree_environments,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :environments do
+      title("List Techtree Frontier RL Environment Exchange packs")
+
+      description "List red-team-certified Techtree Frontier RL Environment Exchange packs (Frontier ZPD Self-Play, Privacy-Preserving Trace Refinery, and 4-Layer Harness Uplift + Continuous Micro-RSI) with optional category filter (all, frontier_self_play, trace_refinery, harness_uplift). Strictly COGS-free public telemetry."
+
+      annotations(tool_hints(:read))
+    end
+
+    tool :techtree_environment_show,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :environment_show do
+      title("Inspect one Techtree Environment Exchange pack")
+
+      description "Read one certified Techtree Frontier RL Environment Exchange pack by ID, including verbatim representative instruction.md, per-task Wilson 95% CIs, lineage, 4-stage Red-Team Fortress checks, SHA-256 digests, and offline rerun commands."
+
+      annotations(tool_hints(:read))
+    end
+
     tool :techtree_skills_uplift_discovery,
          resource_ref(RegentsWeb.Techtree.AgentTools.Public),
          :skills_uplift_discovery do
