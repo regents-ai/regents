@@ -33,4 +33,3 @@ jobs:
           skill: techtree/skill-check/example/tdd
           evidence: techtree/skill-check/example/comparison.json
           fail-on: regressed,stale,missing
-

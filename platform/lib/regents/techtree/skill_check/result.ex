@@ -15,6 +15,7 @@ defmodule Regents.Techtree.SkillCheck.Result do
   """
 
   @schema_version "techtree.forge-comparison.v1alpha5"
+  @digest ~r/\Asha256:[0-9a-f]{64}\z/
 
   @verdicts %{
     "improved" => :improved,
@@ -76,8 +77,8 @@ defmodule Regents.Techtree.SkillCheck.Result do
         }
   @type regression :: %{
           task_id: String.t(),
-          attempts_lost: [integer()],
-          attempts_won: [integer()]
+          attempts_lost: [pos_integer()],
+          attempts_won: [pos_integer()]
         }
   @type t :: %{
           skill: skill(),
@@ -109,9 +110,8 @@ defmodule Regents.Techtree.SkillCheck.Result do
           }
         }
 
-  defguardp text?(value) when is_binary(value) and byte_size(value) > 0
   defguardp count?(value) when is_integer(value) and value >= 0
-  defguardp reward?(value) when is_float(value) or is_nil(value)
+  defguardp reward?(value) when is_number(value) or is_nil(value)
   defguardp count_or_nil?(value) when count?(value) or is_nil(value)
 
   @doc """
@@ -141,8 +141,9 @@ defmodule Regents.Techtree.SkillCheck.Result do
       )
       when is_binary(created_at) and is_boolean(controlled) and reward?(mean_delta) and
              is_integer(repetitions) and repetitions >= 1 and is_map_key(@verdicts, verdict) and
-             text?(summary) do
-    with {:ok, created_at, 0} <- DateTime.from_iso8601(created_at),
+             is_binary(summary) do
+    with true <- non_empty_text?(summary),
+         {:ok, created_at, 0} <- DateTime.from_iso8601(created_at),
          {:ok, skill} <- skill(candidate_skill),
          {:ok, baseline_skill} <- baseline_skill(baseline_skill),
          {:ok, baseline} <- arm(baseline),
@@ -168,7 +169,7 @@ defmodule Regents.Techtree.SkillCheck.Result do
          created_at: created_at,
          baseline: baseline,
          candidate: candidate,
-         mean_delta: mean_delta,
+         mean_delta: to_float(mean_delta),
          counts: counts,
          repetitions: repetitions,
          held_out: held_out,
@@ -212,13 +213,26 @@ defmodule Regents.Techtree.SkillCheck.Result do
       candidate_setup: candidate_setup
     }
 
-    with {:ok, _values} <- texts(Map.values(records)), do: {:ok, records}
+    with {:ok, _values} <-
+           texts([comparison_id, baseline_run_id, candidate_run_id, collection_id]),
+         true <-
+           Enum.all?(
+             [collection_digest, membership_digest, baseline_setup, candidate_setup],
+             &digest?/1
+           ) do
+      {:ok, records}
+    else
+      _other -> :error
+    end
   end
 
   defp records(_data), do: :error
 
-  defp skill(%{"name" => name, "digest" => digest}) when text?(name) and text?(digest),
-    do: {:ok, %{name: name, digest: digest}}
+  defp skill(%{"name" => name, "digest" => digest}) do
+    if non_empty_text?(name) and digest?(digest),
+      do: {:ok, %{name: name, digest: digest}},
+      else: :error
+  end
 
   defp skill(_skill), do: :error
 
@@ -231,12 +245,12 @@ defmodule Regents.Techtree.SkillCheck.Result do
          "api_calls" => api_calls,
          "total_tokens" => total_tokens
        })
-       when reward?(mean_reward) and is_float(agent_seconds) and agent_seconds >= 0 and
+       when reward?(mean_reward) and is_number(agent_seconds) and agent_seconds >= 0 and
               count_or_nil?(api_calls) and count_or_nil?(total_tokens) do
     {:ok,
      %{
-       mean_reward: mean_reward,
-       agent_seconds: agent_seconds,
+       mean_reward: to_float(mean_reward),
+       agent_seconds: to_float(agent_seconds),
        api_calls: api_calls,
        total_tokens: total_tokens
      }}
@@ -253,7 +267,8 @@ defmodule Regents.Techtree.SkillCheck.Result do
          "pairs_planned" => planned
        })
        when count?(wins) and count?(losses) and count?(ties) and count?(unresolved) and
-              count?(graded) and count?(planned) do
+              count?(graded) and count?(planned) and graded <= planned and
+              wins + losses + ties == graded and graded + unresolved == planned do
     {:ok,
      %{
        wins: wins,
@@ -287,9 +302,9 @@ defmodule Regents.Techtree.SkillCheck.Result do
       {:ok,
        %{
          verdict: Map.fetch!(@verdicts, verdict),
-         baseline_mean_reward: baseline_mean_reward,
-         candidate_mean_reward: candidate_mean_reward,
-         mean_delta: mean_delta,
+         baseline_mean_reward: to_float(baseline_mean_reward),
+         candidate_mean_reward: to_float(candidate_mean_reward),
+         mean_delta: to_float(mean_delta),
          counts: counts
        }, MapSet.new(task_ids)}
     else
@@ -312,20 +327,23 @@ defmodule Regents.Techtree.SkillCheck.Result do
          held_out_ids,
          study_ids
        )
-       when text?(task_id) and is_integer(attempt) and attempt >= 1 and
+       when is_binary(task_id) and is_integer(attempt) and attempt >= 1 and
               reward?(baseline_reward) and reward?(candidate_reward) and
               is_map_key(@results, result) do
-    with {:ok, baseline_outcome} <- outcome(baseline_outcome),
+    with true <- non_empty_text?(task_id),
+         {:ok, baseline_outcome} <- outcome(baseline_outcome),
          {:ok, candidate_outcome} <- outcome(candidate_outcome) do
       {:ok,
        %{
          task_id: task_id,
          part: task_part(task_id, held_out_ids, study_ids),
          attempt: attempt,
-         baseline: %{reward: baseline_reward, outcome: baseline_outcome},
-         candidate: %{reward: candidate_reward, outcome: candidate_outcome},
+         baseline: %{reward: to_float(baseline_reward), outcome: baseline_outcome},
+         candidate: %{reward: to_float(candidate_reward), outcome: candidate_outcome},
          result: Map.fetch!(@results, result)
        }}
+    else
+      _other -> :error
     end
   end
 
@@ -352,19 +370,29 @@ defmodule Regents.Techtree.SkillCheck.Result do
          "attempts_lost" => [_ | _] = attempts_lost,
          "attempts_won" => attempts_won
        })
-       when text?(task_id) and is_list(attempts_won) do
-    if Enum.all?(attempts_lost ++ attempts_won, &is_integer/1),
-      do: {:ok, %{task_id: task_id, attempts_lost: attempts_lost, attempts_won: attempts_won}},
-      else: :error
+       when is_binary(task_id) and is_list(attempts_won) do
+    if non_empty_text?(task_id) and
+         Enum.all?(attempts_lost ++ attempts_won, &(is_integer(&1) and &1 >= 1)),
+       do: {:ok, %{task_id: task_id, attempts_lost: attempts_lost, attempts_won: attempts_won}},
+       else: :error
   end
 
   defp regression(_regression), do: :error
 
   defp texts(values) when is_list(values) do
-    if Enum.all?(values, &text?/1), do: {:ok, values}, else: :error
+    if Enum.all?(values, &non_empty_text?/1), do: {:ok, values}, else: :error
   end
 
   defp texts(_values), do: :error
+
+  defp non_empty_text?(value) when is_binary(value), do: String.trim(value) != ""
+  defp non_empty_text?(_value), do: false
+
+  defp digest?(value) when is_binary(value), do: Regex.match?(@digest, value)
+  defp digest?(_value), do: false
+
+  defp to_float(nil), do: nil
+  defp to_float(value) when is_number(value), do: value / 1
 
   defp each(values, read) when is_list(values) do
     Enum.reduce_while(values, {:ok, []}, fn value, {:ok, read_so_far} ->

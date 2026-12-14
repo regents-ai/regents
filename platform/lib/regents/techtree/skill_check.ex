@@ -33,8 +33,10 @@ defmodule Regents.Techtree.SkillCheck do
   """
   @spec open(String.t()) :: {:ok, Result.t(), String.t()} | {:error, :not_opened | :not_a_result}
   def open(src) when is_binary(src) do
-    with {:ok, host} <- host(src),
-         {:ok, body} <- fetch(src) do
+    trimmed = String.trim(src)
+
+    with {:ok, host} <- host(trimmed),
+         {:ok, body} <- fetch(trimmed) do
       case read(body) do
         {:ok, result} -> {:ok, result, host}
         :error -> {:error, :not_a_result}
@@ -44,7 +46,8 @@ defmodule Regents.Techtree.SkillCheck do
 
   defp host(src) do
     case URI.new(src) do
-      {:ok, %URI{scheme: "https", host: host, userinfo: nil, port: 443}} when host in @hosts ->
+      {:ok, %URI{scheme: "https", host: host, userinfo: nil, port: 443, path: path}}
+      when host in @hosts and is_binary(path) and path != "" and path != "/" ->
         {:ok, host}
 
       _other ->
