@@ -45,7 +45,7 @@ run_migrations() {
   local run_output
   if ! run_output="$(fly machine run "$image" /app/bin/migrate \
     --app "$migrator_app" --region iad --vm-cpu-kind shared --vm-cpus 1 --vm-memory 1024 \
-    --env REGENTS_DEPLOYMENT_ROLE=production --restart no --detach 2>&1)"; then
+    --env REGENTS_DEPLOYMENT_ROLE=production --env REGENTS_APP_SURFACES=off --restart no --detach 2>&1)"; then
     echo "$run_output" >&2
     echo "ERROR: failed to start migration machine on $migrator_app" >&2
     return 1
