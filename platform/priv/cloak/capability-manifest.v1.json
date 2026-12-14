@@ -318,8 +318,8 @@
       "cancellationSemantics": "nonCancellableOnceAccepted",
       "supportedPlatforms": {
         "macos": true,
-        "linux": false,
-        "windows": false
+        "linux": true,
+        "windows": true
       }
     },
     {
@@ -456,7 +456,7 @@
       "supportedPlatforms": {
         "macos": true,
         "linux": true,
-        "windows": true
+        "windows": false
       }
     },
     {
