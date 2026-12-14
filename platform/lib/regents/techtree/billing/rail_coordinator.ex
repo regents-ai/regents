@@ -64,13 +64,20 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
   @doc "Checks whether `credential_digest` is already actively reserved or settled in Postgres."
   @spec active_digest?(String.t(), String.t()) :: boolean()
   def active_digest?(rail, digest) when is_binary(rail) and is_binary(digest) and digest != "" do
-    case Billing.get_active_settlement_by_digest(rail, digest, actor: @sys) do
-      {:ok, %{} = _found} -> true
-      _ -> false
-    end
+    match?({:ok, %{}}, find_active_settlement_by_digest(rail, digest))
   end
 
   def active_digest?(_, _), do: false
+
+  @doc "Finds an active (`reserved`, `pending_broadcast`, or `settled`) settlement row by `(rail, credential_digest)`."
+  @spec find_active_settlement_by_digest(String.t(), String.t()) ::
+          {:ok, map() | nil} | {:error, term()}
+  def find_active_settlement_by_digest(rail, digest)
+      when is_binary(rail) and is_binary(digest) and digest != "" do
+    Billing.get_active_settlement_by_digest(rail, digest, actor: @sys)
+  end
+
+  def find_active_settlement_by_digest(_, _), do: {:ok, nil}
 
   @doc """
   Marks an order's settlement as `"settled"` in `techtree_app.payment_settlements`.
@@ -225,6 +232,349 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
         if unique_violation?(error), do: :already_claimed, else: {:error, error}
     end
   end
+
+  @doc """
+  Executes a synchronous MPP `method="stripe"` Shared Payment Token (`spt_...`)
+  settlement for either `:skills` or `:environments`:
+
+  1. Checks durable Postgres `PaymentSettlement` by `credential_digest` for
+     cross-machine replay protection and idempotent lost-201 recovery.
+  2. Checks lane promo slot availability before touching Stripe.
+  3. Reserves an `:awaiting_payment` order and `"reserved"` settlement row.
+  4. Confirms `POST /v1/payment_intents` with `payment_method_data[shared_payment_granted_token]`.
+  5. Verifies `status == "succeeded"`, `livemode`, `currency == "usd"`, and exact cents,
+     then transitions the order `:awaiting_payment -> :paid` and settles the ledger.
+  """
+  @spec execute_stripe_spt(SelfServe.lane(), StripeConfig.t(), map(), map(), map()) ::
+          {:ok, :settled | :recovered, Order.t()}
+          | {:error, :payment_replayed | :settlement_pending | :duplicate_request_id}
+          | {:error, {:promo_sold_out, map()}}
+          | {:error, {:payment_rejected, String.t()}}
+          | {:error, {:provider_unavailable, String.t()}}
+          | {:error, {:order_failed, String.t()}}
+  def execute_stripe_spt(lane, %StripeConfig{} = cfg, cred, material, buyer_attrs)
+      when lane in [:skills, :environments] and is_map(cred) do
+    offer = SelfServe.offer_for_lane(lane)
+    spt_hash = :crypto.hash(:sha256, cred.spt) |> Base.encode16(case: :lower)
+    spt_digest = "stripe_spt:" <> spt_hash
+
+    case lookup_existing_spt_settlement(spt_digest, offer, material, buyer_attrs) do
+      {:recovered, existing} ->
+        {:ok, :recovered, existing}
+
+      {:retry_pending, existing, settlement} ->
+        call_and_finalize_spt(existing, settlement, lane, cfg, cred, spt_hash, spt_digest)
+
+      :proceed ->
+        reserve_and_charge_spt(lane, cfg, cred, material, buyer_attrs, spt_hash, spt_digest)
+
+      error ->
+        error
+    end
+  end
+
+  defp lookup_existing_spt_settlement(spt_digest, offer, material, buyer_attrs) do
+    case find_active_settlement_by_digest("stripe_checkout", spt_digest) do
+      {:ok, %{status: "settled", order_id: order_id}} ->
+        recover_settled_spt_order(order_id, offer, material, buyer_attrs)
+
+      {:ok, %{status: "pending_broadcast", order_id: order_id} = settlement} ->
+        maybe_retry_pending_spt_order(order_id, settlement, offer, material, buyer_attrs)
+
+      {:ok, %{status: "reserved"}} ->
+        {:error, :settlement_pending}
+
+      {:ok, nil} ->
+        :proceed
+
+      {:error, _reason} ->
+        {:error, {:provider_unavailable, "Settlement ledger is temporarily unavailable."}}
+    end
+  end
+
+  defp maybe_retry_pending_spt_order(order_id, settlement, offer, material, buyer_attrs) do
+    req_id = buyer_attrs[:request_id]
+
+    case Factory.get_x402_skills_order(order_id) do
+      {:ok, %Order{paid_at: %DateTime{}} = existing} ->
+        if spt_recovery_matches?(existing, req_id, offer, material),
+          do: {:recovered, existing},
+          else: {:error, :payment_replayed}
+
+      {:ok, %Order{state: :awaiting_payment, paid_at: nil} = existing} ->
+        if spt_recovery_matches?(existing, req_id, offer, material),
+          do: {:retry_pending, existing, settlement},
+          else: {:error, :settlement_pending}
+
+      _ ->
+        {:error, :settlement_pending}
+    end
+  end
+
+  defp spt_recovery_matches?(existing, req_id, offer, material) do
+    is_binary(req_id) and req_id != "" and
+      existing.request_id == req_id and
+      existing.offer == offer and
+      existing.material_sha256 == material.sha256
+  end
+
+  defp recover_settled_spt_order(order_id, offer, material, buyer_attrs) do
+    req_id = buyer_attrs[:request_id]
+
+    case Factory.get_x402_skills_order(order_id) do
+      {:ok, %Order{paid_at: %DateTime{}} = existing}
+      when is_binary(req_id) and req_id != "" ->
+        if existing.request_id == req_id and existing.offer == offer and
+             existing.material_sha256 == material.sha256 do
+          {:recovered, existing}
+        else
+          {:error, :payment_replayed}
+        end
+
+      _ ->
+        {:error, :payment_replayed}
+    end
+  end
+
+  defp reserve_and_charge_spt(lane, cfg, cred, material, buyer_attrs, spt_hash, spt_digest) do
+    with {:ok, slot_status} <- check_lane_slots(lane),
+         true <- slot_status.open || {:promo_sold_out, slot_status},
+         {:ok, order, newly_created?} <- prepare_spt_order(lane, material, buyer_attrs) do
+      charge_prepared_spt_order(order, newly_created?, lane, cfg, cred, spt_hash, spt_digest)
+    else
+      {:promo_sold_out, promo} ->
+        {:error, {:promo_sold_out, promo}}
+
+      {:recovered, existing} ->
+        {:ok, :recovered, existing}
+
+      {:error, code} when code in [:duplicate_request_id, :payment_replayed] ->
+        {:error, code}
+
+      {:error, reason} ->
+        {:error, {:order_failed, Factory.format_error(reason, "Could not reserve order.")}}
+    end
+  end
+
+  defp prepare_spt_order(lane, material, buyer_attrs) do
+    offer = SelfServe.offer_for_lane(lane)
+    price_cents = SelfServe.price_cents(lane)
+    diag_cents = SelfServe.diagnostic_fee_cents(lane)
+    cogs_cap = SelfServe.cogs_cap_cents(lane)
+    expires_dt = DateTime.add(DateTime.utc_now(), @checkout_ttl_seconds, :second)
+
+    reserve_attrs =
+      buyer_attrs
+      |> Map.merge(%{
+        lane: lane,
+        offer: offer,
+        price_cents: price_cents,
+        diagnostic_fee_cents: diag_cents,
+        cogs_cap_cents: cogs_cap,
+        material_archive: material.bytes,
+        material_sha256: material.sha256,
+        material_size: material.size,
+        stripe_expires_at: expires_dt,
+        env_mode: material[:env_mode],
+        repo_url: material[:repo_url] || buyer_attrs[:repo_url],
+        case_format: material[:case_format]
+      })
+
+    case Factory.prepare_stripe_order(reserve_attrs) do
+      {:ok, %Order{} = order} ->
+        {:ok, order, true}
+
+      {:existing, %Order{paid_at: %DateTime{}} = existing} ->
+        {:recovered, existing}
+
+      {:existing, %Order{state: :awaiting_payment, stripe_checkout_session_id: nil} = existing} ->
+        {:ok, existing, false}
+
+      {:existing, _other} ->
+        {:error, :duplicate_request_id}
+
+      {:error, :request_conflict} ->
+        {:error, :duplicate_request_id}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp charge_prepared_spt_order(order, newly_created?, lane, cfg, cred, spt_hash, spt_digest) do
+    payer_ref = order.customer_contact_email || "stripe_spt:" <> String.slice(spt_hash, 0, 12)
+
+    reserve_res =
+      reserve_settlement(order, %{
+        rail: "stripe_checkout",
+        external_id: "pending:stripe_spt:" <> spt_hash,
+        credential_digest: spt_digest,
+        payer_ref: payer_ref,
+        amount_cents: order.accepted_max_cents,
+        currency: "usd",
+        status: "reserved",
+        raw_receipt: %{"protocol" => "mpp_spt", "challenge_id" => cred.challenge_id}
+      })
+
+    case reserve_res do
+      {:ok, settlement} ->
+        call_and_finalize_spt(order, settlement, lane, cfg, cred, spt_hash, spt_digest)
+
+      :already_claimed ->
+        if newly_created?, do: _ = Factory.cancel_unsettled_x402_order(order)
+        {:error, :payment_replayed}
+
+      {:error, reason} ->
+        if newly_created?, do: _ = Factory.cancel_unsettled_x402_order(order)
+        {:error, {:order_failed, Factory.format_error(reason, "Could not reserve settlement.")}}
+    end
+  end
+
+  defp call_and_finalize_spt(order, settlement, lane, cfg, cred, spt_hash, spt_digest) do
+    pi_params = %{
+      order_id: order.id,
+      offer: order.offer,
+      lane: lane,
+      amount_cents: order.accepted_max_cents,
+      material_sha256: order.material_sha256,
+      description: SelfServe.description(lane, order.accepted_max_cents),
+      spt: cred.spt,
+      payment_method_types: cfg.payment_method_types,
+      challenge_id: cred.challenge_id,
+      external_id: cred[:external_id],
+      api_version: cfg.spt_api_version,
+      idempotency_key: "techtree-spt-#{order.id}-#{String.slice(spt_hash, 0, 24)}"
+    }
+
+    case Stripe.create_spt_payment_intent(pi_params) do
+      {:ok, pi} ->
+        handle_spt_payment_intent_response(order, pi, cfg, cred, spt_digest)
+
+      {:error, {status, msg}} when is_integer(status) and status in 400..499 ->
+        abort_spt_reservation(order)
+        {:error, {:payment_rejected, "Stripe declined the Shared Payment Token (#{msg})."}}
+
+      {:error, {_status, msg}} ->
+        _ = mark_spt_settlement_pending_retry(settlement, msg)
+
+        {:error,
+         {:provider_unavailable,
+          "Stripe could not confirm the Shared Payment Token right now (#{msg})."}}
+    end
+  end
+
+  defp mark_spt_settlement_pending_retry(settlement, msg) do
+    merged =
+      Map.merge(settlement.raw_receipt || %{}, %{
+        "last_error" => String.slice(to_string(msg), 0, 240)
+      })
+
+    Billing.mark_settlement_pending_broadcast(
+      settlement,
+      %{
+        external_id: settlement.external_id,
+        raw_receipt: merged,
+        fetched_at: DateTime.utc_now()
+      },
+      actor: @sys
+    )
+  end
+
+  defp handle_spt_payment_intent_response(
+         order,
+         %{"status" => "succeeded"} = pi,
+         cfg,
+         cred,
+         digest
+       ) do
+    if spt_payment_intent_matches?(pi, order, cfg) do
+      complete_spt_paid_order(order, pi, cred, digest)
+    else
+      :telemetry.execute(
+        [:regents, :techtree, :billing, :check_failures],
+        %{count: 1},
+        %{check: "spt_integrity_mismatch"}
+      )
+
+      {:error,
+       {:provider_unavailable,
+        "Stripe returned a PaymentIntent whose mode, currency, or amount did not match order terms."}}
+    end
+  end
+
+  defp handle_spt_payment_intent_response(order, pi, _cfg, _cred, _digest) do
+    status = Map.get(pi, "status", "unknown")
+    abort_spt_reservation(order)
+
+    {:error, {:payment_rejected, "Stripe PaymentIntent did not succeed (status: #{status})."}}
+  end
+
+  defp complete_spt_paid_order(order, pi, cred, spt_digest) do
+    pi_id = pi["id"]
+    charge_id = extract_pi_charge_id(pi)
+    now = DateTime.utc_now()
+
+    complete_attrs = %{
+      payment_reference: "stripe:pi:" <> pi_id,
+      stripe_checkout_session_id: "spt:" <> pi_id,
+      stripe_payment_intent_id: pi_id,
+      stripe_charge_id: charge_id,
+      stripe_synced_at: now
+    }
+
+    case Order.complete_stripe_order(order, complete_attrs, actor: @sys) do
+      {:ok, paid} ->
+        _ =
+          settle_settlement(paid, %{
+            rail: "stripe_checkout",
+            external_id: "stripe:pi:" <> pi_id,
+            credential_digest: spt_digest,
+            payer_ref: paid.customer_contact_email || "stripe:pi:" <> pi_id,
+            amount_cents: paid.accepted_max_cents,
+            currency: "usd",
+            settled_at: paid.paid_at || now,
+            raw_receipt: %{
+              "protocol" => "mpp_spt",
+              "challenge_id" => cred.challenge_id,
+              "payment_intent_id" => pi_id,
+              "charge_id" => charge_id,
+              "external_id" => cred[:external_id]
+            }
+          })
+
+        Factory.broadcast_order_update(paid)
+        {:ok, :settled, paid}
+
+      {:error, reason} ->
+        {:error,
+         {:order_failed,
+          Factory.format_error(
+            reason,
+            "Stripe PaymentIntent #{pi_id} succeeded but could not finalize the order."
+          )}}
+    end
+  end
+
+  defp abort_spt_reservation(order) do
+    _ = Factory.cancel_unsettled_x402_order(order)
+    _ = cancel_settlement(order, "cancelled")
+    :ok
+  end
+
+  defp spt_payment_intent_matches?(pi, order, cfg) do
+    pi_id = pi["id"]
+    currency = pi["currency"]
+    amount = pi["amount_received"] || pi["amount"]
+
+    is_binary(pi_id) and String.starts_with?(pi_id, "pi_") and
+      pi["livemode"] == cfg.livemode and
+      is_binary(currency) and String.downcase(currency) == "usd" and
+      amount == order.accepted_max_cents
+  end
+
+  defp extract_pi_charge_id(%{"latest_charge" => %{"id" => id}}) when is_binary(id), do: id
+  defp extract_pi_charge_id(%{"latest_charge" => id}) when is_binary(id) and id != "", do: id
+  defp extract_pi_charge_id(_), do: nil
 
   @doc """
   Creates an `:awaiting_payment` order and opens a Stripe Checkout Session
@@ -467,7 +817,7 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
       currency: rail_currency_label(rail),
       reference: loaded_binary(order.payment_reference),
       tx_hash: loaded_binary(order.payment_transaction_hash),
-      stripe_checkout_session_id: loaded_binary(order.stripe_checkout_session_id),
+      stripe_checkout_session_id: visible_checkout_session_id(order.stripe_checkout_session_id),
       stripe_payment_intent_id: loaded_binary(order.stripe_payment_intent_id),
       checkout_url:
         loaded_binary(checkout_url) || loaded_binary(Order.stripe_checkout_url(order)),
@@ -526,6 +876,12 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
 
   @doc "Determines the canonical rail string for any order."
   @spec resolve_rail_string(Order.t()) :: String.t()
+  def resolve_rail_string(%Order{
+        payment_rail: "stripe_checkout",
+        stripe_checkout_session_id: "spt:" <> _
+      }),
+      do: "stripe_mpp"
+
   def resolve_rail_string(%Order{payment_rail: rail}) when is_binary(rail) and rail != "",
     do: rail
 
@@ -554,12 +910,17 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
   defp payment_status(_), do: "awaiting_payment"
 
   defp rail_currency_label("stripe_checkout"), do: "USD"
+  defp rail_currency_label("stripe_mpp"), do: "USD"
   defp rail_currency_label("tempo_mpp"), do: "USDC.e"
   defp rail_currency_label(_), do: "USDC"
 
   defp default_currency("stripe_checkout"), do: "usd"
+  defp default_currency("stripe_mpp"), do: "usd"
   defp default_currency("tempo_mpp"), do: "usdc_e"
   defp default_currency(_), do: "usdc"
+
+  defp visible_checkout_session_id("cs_" <> _ = sid), do: sid
+  defp visible_checkout_session_id(_), do: nil
 
   defp check_lane_slots(:skills), do: Factory.x402_promo_slot_status()
   defp check_lane_slots(:environments), do: Factory.self_serve_slot_status(:environments)

@@ -203,137 +203,65 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     price_usdc = SelfServe.price_usdc(lane, price_cents)
     price_atomic = PaymentRails.price_atomic(price_cents)
     stripe_configured? = StripeConfig.configured?()
+    stripe_mpp = current_stripe_mpp_config()
     {dual_url, x402_url, mpp_url, stripe_url} = lane_endpoint_urls(lane)
 
-    available? = discovery_available?(mode, treasury, stripe_configured?, promo)
+    available? =
+      discovery_available?(mode, treasury, stripe_configured?, not is_nil(stripe_mpp), promo)
 
-    body = %{
-      available: available?,
-      offer: offer,
-      lane: Atom.to_string(lane),
-      mode: Atom.to_string(mode),
-      x402_version: 2,
-      scheme: "exact",
-      price_usdc: price_usdc,
-      price_atomic: price_atomic,
-      stripe_enabled: stripe_configured?,
-      promo: promo,
-      fileverse_enabled: Fileverse.configured?(),
-      network: discovery_network(mode),
-      asset: discovery_asset(mode),
-      pay_to: treasury,
-      signing_domain: USDC.signing_domain(),
-      max_timeout_seconds: @max_timeout_seconds,
-      endpoint: endpoint,
-      endpoints: %{
-        dual: dual_url,
-        base_x402: x402_url,
-        tempo_mpp: mpp_url,
-        stripe: stripe_url
-      },
-      recipient_account_required: false,
-      authentication: %{
-        required: false,
-        optional: true,
-        reason:
-          "Permissionless pay-per-call via Base x402, Tempo MPP, or Stripe Checkout. No Regents account is required—the 201 Created response returns a signed status_token for status polling, Fileverse links, and verified .tar.gz package downloads. Signed-in accounts or paired SIWA agents are optionally linked automatically.",
-        methods: ["none_wallet_only", "paired_siwa_agent", "signed_in_session"]
-      },
-      input_modes: %{
-        json_inline: %{
-          description:
-            "Supplied cases JSON: POST skill_md and cases (array of >= 3 classic {prompt, answer, wrong} OR Skill2Env rubric {prompt, checks: [...]} objects). Techtree deterministically packs and verifies the .tar.gz server-side.",
-          required: ["skill_md", "cases"],
-          optional: [
-            "preferred_model",
-            "target_effort",
-            "repo_url",
-            "traces",
-            "collateral_urls",
-            "references",
-            "title",
-            "success"
-          ]
+    body =
+      %{
+        available: available?,
+        offer: offer,
+        lane: Atom.to_string(lane),
+        mode: Atom.to_string(mode),
+        x402_version: 2,
+        scheme: "exact",
+        price_usdc: price_usdc,
+        price_atomic: price_atomic,
+        stripe_enabled: stripe_configured?,
+        stripe_mpp_enabled: not is_nil(stripe_mpp),
+        promo: promo,
+        fileverse_enabled: Fileverse.configured?(),
+        network: discovery_network(mode),
+        asset: discovery_asset(mode),
+        pay_to: treasury,
+        signing_domain: USDC.signing_domain(),
+        max_timeout_seconds: @max_timeout_seconds,
+        endpoint: endpoint,
+        endpoints: %{
+          dual: dual_url,
+          base_x402: x402_url,
+          tempo_mpp: mpp_url,
+          stripe_mpp: mpp_url,
+          stripe: stripe_url
         },
-        skill_only_skill2env: %{
-          description:
-            "Zero-case Skill2Env auto-synthesis: POST skill_md with synthesize_env: true (or env_mode: \"synthesized_skill2env\") and optional repo_url (Repo2RLEnv), traces (NeMo-Relay JSONL), or references. Techtree synthesizes & qualifies Initial Env (oracle=1.0, no-op=0.0), locks frozen_final by SHA-256, optimizes SKILL.md via GEPA Pareto + SkillOpt, and ships Final Env with targeted regression probes.",
-          required: ["skill_md", "synthesize_env"],
-          optional: [
-            "cases",
-            "preferred_model",
-            "target_effort",
-            "repo_url",
-            "traces",
-            "collateral_urls",
-            "references",
-            "title",
-            "success"
-          ]
+        recipient_account_required: false,
+        authentication: %{
+          required: false,
+          optional: true,
+          reason:
+            "Permissionless pay-per-call via Base x402, Tempo MPP, Stripe MPP (Shared Payment Tokens), or Stripe Checkout. No Regents account is required—the 201 Created response returns a signed status_token for status polling, Fileverse links, and verified .tar.gz package downloads. Signed-in accounts or paired SIWA agents are optionally linked automatically.",
+          methods: ["none_wallet_only", "paired_siwa_agent", "signed_in_session"]
         },
-        tar_gz_base64: %{
-          description:
-            "Archive option: POST material_archive_base64 (<= 5 MiB .tar.gz containing SKILL.md beside >= 3 cases/*.json or env_request.json / synthesize_env: true, plus optional references/, collateral/, and traces/*.jsonl).",
-          required: ["material_archive_base64"],
-          optional: [
-            "material_sha256",
-            "synthesize_env",
-            "preferred_model",
-            "target_effort",
-            "repo_url",
-            "collateral_urls",
-            "title",
-            "success"
-          ]
-        }
-      },
-      coupled_env_deliverables: %{
-        schema: "techtree.skill-env.v1",
-        snapshots: ["env/initial/", "env/final/"],
-        description:
-          "Every completed Skill Uplift package bundles both the revised SKILL.md (plus SKILL.md.patch and ADOPTION.md) and coupled Initial Env -> Final Env snapshots (env_manifest.json, skillevaluator_report.json, untouched frozen_final SHA-256 proof, and targeted Final Env boundary regression probes)."
-      },
-      required_fields: %{
-        skill_md_or_archive:
-          "Provide inline JSON (skill_md + >= 3 classic {prompt, answer, wrong} or Skill2Env rubric {prompt, checks} cases), OR bare skill_md with synthesize_env: true, OR material_archive_base64 (<= 5 MiB .tar.gz).",
-        preferred_model: %{
-          description:
-            "Declare which model this Skill will be used with most so Techtree optimizes and tests directly against that target profile. Default and recommended: #{SkillsX402Promo.default_model_id()} (#{SkillsX402Promo.default_effort()} effort). Supports top frontier agents (gemini-4-neon, claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol) and latest open-weight checkpoints (inkling-2-mini, qwen4-35b-a3b / qwen4).",
-          default: SkillsX402Promo.default_model_id(),
-          recommended: SkillsX402Promo.default_model_id(),
-          recommended_effort: SkillsX402Promo.default_effort(),
-          allowed_values: SkillsX402Promo.supported_model_ids(),
-          catalog: SkillsX402Promo.supported_models()
-        },
-        collateral_urls:
-          "Optional array of public https:// collateral URLs (up to 10) or \"none\" (defaults to [])."
-      },
-      rails:
-        discovery_rails_for_mode(mode, treasury, price_cents, stripe_configured?, stripe_url),
-      archive_requirements: archive_requirements(),
-      refund_policy: refund_policy(lane),
-      bazaar: bazaar_extension(),
-      instructions: %{
-        step_1: %{
-          method: "POST",
-          url: endpoint,
-          description:
-            "Send an empty POST {} to inspect HTTP 402 payment challenges, or POST your Skill JSON ({skill_md, cases} or {material_archive_base64}) without payment headers to validate at $0 cost and receive HTTP 402 with PAYMENT-REQUIRED (Base x402 v2) and/or WWW-Authenticate: Payment (Tempo MPP) headers."
-        },
-        step_2: %{
-          method: "POST",
-          url: endpoint,
-          description:
-            "Retry the same POST with either: (a) PAYMENT-SIGNATURE / X-PAYMENT for Base USDC (eip155:8453, #{price_usdc} USDC) x402 v2; (b) Authorization: Payment <base64url-credential> for Tempo USDC.e (eip155:4217, #{price_usdc} USDC.e) MPP pull charge (type: transaction for memo-bound challenges per draft-tempo-charge-00, compatible with wevm/mppx); or (c) Arc USDC x402 / MPP / X-Arc-Tx-Hash. Include a client-generated UUID in request_id (or Idempotency-Key) to enable safe lost-response recovery. Returns HTTP 201 with PAYMENT-RESPONSE or Payment-Receipt, order_id, status_url, status_token, package_download_url, and Fileverse.io input link."
-        },
-        step_3: %{
-          method: "GET",
-          url: "#{endpoint}/:id/package",
-          description:
-            "Poll status_url with Authorization: Bearer <status_token> (or x-order-status-token) for live progress, Fileverse.io input/output links, and delivery state. Once delivered, download the verified .tar.gz package from delivery.package_download_url or open final_output_url on Fileverse.io."
-        }
+        input_modes: discovery_input_modes(lane),
+        required_fields: discovery_required_fields(lane),
+        rails:
+          discovery_rails_for_mode(
+            mode,
+            treasury,
+            price_cents,
+            stripe_configured?,
+            stripe_url,
+            stripe_mpp
+          ),
+        archive_requirements: archive_requirements(lane),
+        refund_policy: refund_policy(lane),
+        bazaar: bazaar_extension(lane),
+        instructions: discovery_instructions(lane, endpoint, stripe_url, price_usdc),
+        examples: discovery_examples(lane, endpoint, mpp_url, stripe_url)
       }
-    }
+      |> put_lane_deliverables(lane)
 
     conn
     |> ExactResponse.put_api_headers()
@@ -342,13 +270,16 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     |> json(body)
   end
 
-  defp discovery_available?(:stripe, _treasury, stripe_configured?, promo),
+  defp discovery_available?(:stripe, _treasury, stripe_configured?, _stripe_mpp?, promo),
     do: stripe_configured? and promo.open
 
-  defp discovery_available?(:dual, treasury, stripe_configured?, promo),
-    do: (not is_nil(treasury) or stripe_configured?) and promo.open
+  defp discovery_available?(:mpp, treasury, _stripe_configured?, stripe_mpp?, promo),
+    do: (not is_nil(treasury) or stripe_mpp?) and promo.open
 
-  defp discovery_available?(_crypto, treasury, _stripe_configured?, promo),
+  defp discovery_available?(:dual, treasury, stripe_configured?, stripe_mpp?, promo),
+    do: (not is_nil(treasury) or stripe_configured? or stripe_mpp?) and promo.open
+
+  defp discovery_available?(_crypto, treasury, _stripe_configured?, _stripe_mpp?, promo),
     do: not is_nil(treasury) and promo.open
 
   defp discovery_network(:mpp), do: PaymentRails.tempo_network()
@@ -491,9 +422,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp handle_unpaid_probe(conn, lane, mode) do
     with :ok <- admit_rate_limit(conn),
-         {:ok, treasury} <- fetch_treasury(),
+         {:ok, treasury, stripe_mpp} <- fetch_rail_config(mode),
          {:ok, promo} <- check_promo_slots(lane) do
-      {payment_required, mpp_challenges} = build_mode_challenges(conn, lane, mode, treasury)
+      {payment_required, mpp_challenges} =
+        build_mode_challenges(conn, lane, mode, treasury, stripe_mpp: stripe_mpp)
 
       send_payment_required(
         conn,
@@ -506,7 +438,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         promo
       )
     else
-      error -> send_create_error(conn, error)
+      error -> send_create_error(conn, error, lane)
     end
   end
 
@@ -514,16 +446,23 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     price_cents = SelfServe.price_cents(lane)
 
     with :ok <- admit_rate_limit(conn),
-         {:ok, treasury} <- fetch_treasury(),
+         {:ok, treasury, stripe_mpp} <- fetch_rail_config(mode),
          {:ok, material} <- validate_archive(lane, params),
          {:ok, buyer_attrs} <- validate_buyer_fields(lane, params, material, conn) do
       buyer_attrs = attach_optional_recipient(buyer_attrs, conn)
 
       {payment_required, mpp_challenges} =
-        build_mode_challenges(conn, lane, mode, treasury, material_sha256: material.sha256)
+        build_mode_challenges(conn, lane, mode, treasury,
+          material_sha256: material.sha256,
+          stripe_mpp: stripe_mpp
+        )
 
       all_x402_requirements =
-        PaymentRails.x402_requirements(treasury, @max_timeout_seconds, price_cents)
+        if is_binary(treasury) do
+          PaymentRails.x402_requirements(treasury, @max_timeout_seconds, price_cents)
+        else
+          []
+        end
 
       sub = %{
         lane: lane,
@@ -533,6 +472,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         cogs_cap_cents: SelfServe.cogs_cap_cents(lane),
         mode: mode,
         treasury: treasury,
+        stripe_mpp: stripe_mpp,
         requirements: all_x402_requirements,
         payment_required: payment_required,
         mpp_challenges: mpp_challenges,
@@ -541,23 +481,30 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         params: params
       }
 
-      case payment_submission do
-        :none ->
-          handle_unpaid_challenge(conn, sub)
-
-        {:x402, raw_payment} ->
-          handle_x402_submission(conn, raw_payment, sub)
-
-        {:mpp, raw_token} ->
-          handle_mpp_submission(conn, raw_token, sub)
-
-        {:arc_tx_hash, raw_hash} ->
-          dispatch_arc_tx_submission(conn, raw_hash, sub)
-      end
+      dispatch_payment_submission(conn, payment_submission, sub)
     else
-      error -> send_create_error(conn, error)
+      error -> send_create_error(conn, error, lane)
     end
   end
+
+  defp dispatch_payment_submission(conn, :none, sub), do: handle_unpaid_challenge(conn, sub)
+
+  defp dispatch_payment_submission(conn, {:x402, raw_payment}, %{treasury: t} = sub)
+       when is_binary(t),
+       do: handle_x402_submission(conn, raw_payment, sub)
+
+  defp dispatch_payment_submission(conn, {:x402, _raw_payment}, sub),
+    do: send_create_error(conn, :treasury_unconfigured, sub.lane)
+
+  defp dispatch_payment_submission(conn, {:mpp, raw_token}, sub),
+    do: handle_mpp_submission(conn, raw_token, sub)
+
+  defp dispatch_payment_submission(conn, {:arc_tx_hash, raw_hash}, %{treasury: t} = sub)
+       when is_binary(t),
+       do: dispatch_arc_tx_submission(conn, raw_hash, sub)
+
+  defp dispatch_payment_submission(conn, {:arc_tx_hash, _raw_hash}, sub),
+    do: send_create_error(conn, :treasury_unconfigured, sub.lane)
 
   defp handle_unpaid_challenge(conn, sub) do
     case check_promo_slots(sub.lane) do
@@ -589,32 +536,42 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  defp send_create_error(conn, {tag, retry_after}) when tag in [:limited, :rate_limited] do
+  defp send_create_error(conn, error, lane \\ :skills)
+
+  defp send_create_error(conn, {tag, retry_after}, lane) when tag in [:limited, :rate_limited] do
+    label = lane_label(lane)
+
     conn
     |> put_resp_header("retry-after", Integer.to_string(retry_after))
     |> ExactResponse.send_error(
       429,
       :rate_limited,
-      "Too many Skill Uplift requests from this address.",
+      "Too many #{label} requests from this address.",
       "Wait #{retry_after} seconds and try again."
     )
   end
 
-  defp send_create_error(conn, :treasury_unconfigured) do
+  defp send_create_error(conn, :treasury_unconfigured, lane) do
+    label = lane_label(lane)
+    {dual_url, _, _, _} = lane_endpoint_urls(lane)
+
     ExactResponse.send_error(
       conn,
       503,
       :x402_not_configured,
-      "Call-less Skill Uplift payments are not configured on this host.",
-      "Configure TECHTREE_SKILLS_PILOT_TREASURY or use GET /api/v1/techtree/skills/uplift to check availability."
+      "Call-less #{label} payments are not configured on this host.",
+      "Configure TECHTREE_SKILLS_PILOT_TREASURY (or TECHTREE_STRIPE_NETWORK_ID for Stripe MPP) or check GET #{dual_url}."
     )
   end
 
-  defp send_create_error(conn, {:unprocessable, code, message, hint}) do
+  defp send_create_error(conn, {:unprocessable, code, message, hint}, _lane) do
     ExactResponse.send_error(conn, 422, code, message, hint)
   end
 
-  defp send_create_error(conn, {:promo_sold_out, promo}) do
+  defp send_create_error(conn, {:promo_sold_out, promo}, lane) do
+    label = lane_label(lane)
+    {dual_url, _, _, _} = lane_endpoint_urls(lane)
+
     conn
     |> put_resp_header("cache-control", "no-store")
     |> put_status(410)
@@ -622,15 +579,17 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       error: %{
         code: "promo_sold_out",
         message:
-          "All #{promo.max_slots} promotional $#{promo.price_usdc} Skill Uplift slots are currently filled.",
-        hint:
-          "No payment was charged. Check GET /api/v1/techtree/skills/uplift later or contact build@regents.sh."
+          "All #{promo.max_slots} self-serve $#{promo.price_usdc} #{label} slots are currently filled.",
+        hint: "No payment was charged. Check GET #{dual_url} later or contact build@regents.sh."
       },
       promo: promo
     })
   end
 
-  defp send_create_error(conn, :database_down), do: unavailable(conn)
+  defp send_create_error(conn, :database_down, _lane), do: unavailable(conn)
+
+  defp lane_label(:environments), do: "Environment Uplift"
+  defp lane_label(_), do: "Skill Uplift"
 
   def show(conn, %{"id" => id}) do
     conn =
@@ -1543,14 +1502,15 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  # --- MPP payment pipeline (Tempo & Arc) ---
+  # --- MPP payment pipeline (Tempo, Arc & Stripe SPT) ---
 
   defp handle_mpp_submission(conn, raw_token, sub) do
     case PaymentRails.decode_and_verify_mpp_credential(
            raw_token,
            sub.treasury,
            mpp_secret(),
-           price_cents: sub.price_cents
+           price_cents: sub.price_cents,
+           stripe_mpp: sub.stripe_mpp
          ) do
       {:error, reason} ->
         send_payment_rejected(
@@ -1570,9 +1530,22 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           conn,
           403,
           :payer_mismatch,
-          "MPP challenge memo does not match the submitted Skill archive digest.",
-          "Request a fresh 402 challenge for this Skill archive before submitting payment."
+          "MPP challenge memo does not match the submitted archive digest.",
+          "Request a fresh 402 challenge for this archive before submitting payment."
         )
+
+      {:ok, %{challenge_material_sha256: sha}}
+      when is_binary(sha) and sha != sub.material.sha256 ->
+        ExactResponse.send_error(
+          conn,
+          403,
+          :payer_mismatch,
+          "Stripe MPP challenge metadata digest does not match the submitted archive.",
+          "Request a fresh 402 challenge for this archive before submitting a Shared Payment Token."
+        )
+
+      {:ok, %{payload_type: :spt} = cred} ->
+        handle_stripe_mpp_spt(conn, cred, sub)
 
       {:ok, %{payload_type: :hash} = cred} ->
         handle_mpp_hash_credential(conn, cred, sub)
@@ -1580,6 +1553,123 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       {:ok, %{payload_type: :transaction} = cred} ->
         broadcast_and_record_mpp_tx(conn, cred, sub)
     end
+  end
+
+  defp handle_stripe_mpp_spt(conn, cred, sub) do
+    case StripeConfig.get() do
+      {:ok, %StripeConfig{} = cfg} ->
+        execute_stripe_mpp_spt(conn, cfg, cred, sub)
+
+      :error ->
+        ExactResponse.send_error(
+          conn,
+          503,
+          :stripe_not_configured,
+          "Stripe MPP billing is not configured on this host.",
+          "Retry via Base x402 or Tempo MPP, or configure Techtree Stripe billing."
+        )
+    end
+  end
+
+  defp execute_stripe_mpp_spt(conn, cfg, cred, sub) do
+    spt_hash = :crypto.hash(:sha256, cred.spt) |> Base.encode16(case: :lower)
+    spt_key = "stripe:spt:" <> spt_hash
+
+    case Outage.read(fn ->
+           RailCoordinator.execute_stripe_spt(sub.lane, cfg, cred, sub.material, sub.buyer_attrs)
+         end) do
+      {:ok, {:ok, _outcome, order}} ->
+        _ = claim_replay_keys([spt_key], sub.material.sha256)
+        send_stripe_spt_order_created(conn, order, cred, sub.material)
+
+      {:ok, {:error, reason}} ->
+        send_stripe_spt_error(conn, reason, sub)
+
+      :database_down ->
+        unavailable(conn)
+    end
+  end
+
+  defp send_stripe_spt_error(conn, :payment_replayed, _sub) do
+    send_replay_conflict(
+      conn,
+      "This Stripe Shared Payment Token has already been redeemed for an order.",
+      "Mint a fresh single-use Shared Payment Token (spt_...) for a new order, or retry with the exact same request_id and archive to recover your receipt."
+    )
+  end
+
+  defp send_stripe_spt_error(conn, :settlement_pending, _sub), do: send_settlement_pending(conn)
+
+  defp send_stripe_spt_error(conn, :duplicate_request_id, _sub) do
+    ExactResponse.send_error(
+      conn,
+      409,
+      :duplicate_request_id,
+      "This request_id is already bound to a different order or Stripe Checkout session.",
+      "Use a fresh UUID request_id for a new submission."
+    )
+  end
+
+  defp send_stripe_spt_error(conn, {:promo_sold_out, promo}, sub),
+    do: send_create_error(conn, {:promo_sold_out, promo}, sub.lane)
+
+  defp send_stripe_spt_error(conn, {:payment_rejected, reason}, sub) do
+    send_payment_rejected(
+      conn,
+      sub.lane,
+      sub.mode,
+      sub.payment_required,
+      sub.mpp_challenges,
+      sub.treasury,
+      sub.material,
+      reason
+    )
+  end
+
+  defp send_stripe_spt_error(conn, {:provider_unavailable, message}, _sub) do
+    ExactResponse.send_error(
+      conn,
+      502,
+      :billing_provider_failed,
+      message,
+      "Retry with the same request_id and Shared Payment Token to reconcile safely."
+    )
+  end
+
+  defp send_stripe_spt_error(conn, {:order_failed, message}, _sub) do
+    ExactResponse.send_error(
+      conn,
+      409,
+      :order_creation_failed,
+      message,
+      "Contact build@regents.sh if your card was charged."
+    )
+  end
+
+  defp send_stripe_spt_order_created(conn, order, cred, material) do
+    reference = order.stripe_payment_intent_id || order.payment_reference || order.id
+
+    receipt_header_value =
+      PaymentRails.encode_payment_receipt(%{
+        method: "stripe",
+        reference: reference,
+        amount: Integer.to_string(order.accepted_max_cents || SelfServe.price_cents(order.lane)),
+        challenge_id: cred.challenge_id,
+        external_id: cred[:external_id],
+        timestamp: order.paid_at || DateTime.utc_now()
+      })
+
+    send_order_created(
+      conn,
+      order,
+      %{
+        rail: "stripe_mpp",
+        network: "stripe",
+        asset: "usd",
+        receipt_header: {"payment-receipt", receipt_header_value}
+      },
+      material
+    )
   end
 
   defp handle_mpp_hash_credential(conn, cred, sub) do
@@ -3487,56 +3577,57 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     }
   end
 
-  defp discovery_rails_for_mode(:x402, treasury, cents, _stripe?, _stripe_url) do
+  defp discovery_rails_for_mode(:x402, treasury, cents, _stripe?, _stripe_url, _stripe_mpp) do
     PaymentRails.discovery_rails(treasury, cents)
     |> Enum.filter(&(&1.id in ["base_x402", "arc_usdc"]))
   end
 
-  defp discovery_rails_for_mode(:mpp, treasury, cents, _stripe?, _stripe_url) do
-    PaymentRails.discovery_rails(treasury, cents)
-    |> Enum.filter(&(&1.id in ["tempo_mpp", "arc_usdc"]))
+  defp discovery_rails_for_mode(:mpp, treasury, cents, _stripe?, _stripe_url, stripe_mpp) do
+    PaymentRails.discovery_rails(treasury, cents, stripe_mpp: stripe_mpp)
+    |> Enum.filter(&(&1.id in ["tempo_mpp", "arc_usdc", "stripe_mpp"]))
   end
 
-  defp discovery_rails_for_mode(:stripe, treasury, cents, stripe?, stripe_url) do
+  defp discovery_rails_for_mode(:stripe, treasury, cents, stripe?, stripe_url, stripe_mpp) do
     PaymentRails.discovery_rails(treasury, cents,
       stripe_configured: stripe?,
-      stripe_endpoint: stripe_url
+      stripe_endpoint: stripe_url,
+      stripe_mpp: stripe_mpp
     )
-    |> Enum.filter(&(&1.id == "stripe_checkout"))
+    |> Enum.filter(&(&1.id in ["stripe_checkout", "stripe_mpp"]))
   end
 
-  defp discovery_rails_for_mode(:dual, treasury, cents, stripe?, stripe_url) do
+  defp discovery_rails_for_mode(:dual, treasury, cents, stripe?, stripe_url, stripe_mpp) do
     PaymentRails.discovery_rails(treasury, cents,
       stripe_configured: stripe?,
-      stripe_endpoint: stripe_url
+      stripe_endpoint: stripe_url,
+      stripe_mpp: stripe_mpp
     )
   end
-
-  defp build_mode_challenges(conn, lane, mode, treasury, opts \\ [])
 
   defp build_mode_challenges(conn, lane, :x402, treasury, _opts) do
     cents = SelfServe.price_cents(lane)
 
     reqs =
-      PaymentRails.x402_requirements(
-        treasury,
-        @max_timeout_seconds,
-        cents,
-        networks: [:base]
-      )
+      if is_binary(treasury) do
+        PaymentRails.x402_requirements(treasury, @max_timeout_seconds, cents, networks: [:base])
+      else
+        []
+      end
 
-    {build_payment_required(conn, lane, reqs), []}
+    {if(reqs == [], do: nil, else: build_payment_required(conn, lane, reqs)), []}
   end
 
   defp build_mode_challenges(_conn, lane, :mpp, treasury, opts) do
     cents = SelfServe.price_cents(lane)
+    stripe_mpp = Keyword.get(opts, :stripe_mpp)
 
     mpp =
       PaymentRails.build_mpp_challenges(treasury, mpp_secret(),
         price_cents: cents,
         description: SelfServe.description(lane, cents),
         ttl_seconds: @max_timeout_seconds,
-        methods: ["tempo"],
+        methods: ["tempo", "stripe"],
+        stripe_mpp: stripe_mpp,
         material_sha256: Keyword.get(opts, :material_sha256)
       )
 
@@ -3545,23 +3636,31 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp build_mode_challenges(conn, lane, _mode, treasury, opts) do
     cents = SelfServe.price_cents(lane)
-    reqs = PaymentRails.x402_requirements(treasury, @max_timeout_seconds, cents)
+    stripe_mpp = Keyword.get(opts, :stripe_mpp)
+
+    reqs =
+      if is_binary(treasury) do
+        PaymentRails.x402_requirements(treasury, @max_timeout_seconds, cents)
+      else
+        []
+      end
 
     mpp =
       PaymentRails.build_mpp_challenges(treasury, mpp_secret(),
         price_cents: cents,
         description: SelfServe.description(lane, cents),
         ttl_seconds: @max_timeout_seconds,
-        methods: ["tempo", "arc"],
+        methods: ["tempo", "arc", "stripe"],
+        stripe_mpp: stripe_mpp,
         material_sha256: Keyword.get(opts, :material_sha256)
       )
 
-    {build_payment_required(conn, lane, reqs), mpp}
+    {if(reqs == [], do: nil, else: build_payment_required(conn, lane, reqs)), mpp}
   end
 
   defp build_payment_required(conn, lane, requirements) do
     cents = SelfServe.price_cents(lane)
-    label = if lane == :environments, do: "Environment Uplift", else: "Skill Uplift"
+    label = lane_label(lane)
 
     %{
       "x402Version" => 2,
@@ -3573,12 +3672,76 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       },
       "accepts" => requirements,
       "extensions" => %{
-        "bazaar" => bazaar_extension()
+        "bazaar" => bazaar_extension(lane)
       }
     }
   end
 
-  defp bazaar_extension do
+  defp bazaar_extension(:environments) do
+    Bazaar.build_extension(
+      method: :post,
+      body_type: "json",
+      input: %{
+        "repo_url" => "https://github.com/org/repo",
+        "target_harness" => "harbor",
+        "expected_nop_reward" => 0.0,
+        "harbor_tasks" => [
+          %{
+            "id" => "fix-parser-edge-case",
+            "prompt" => "Fix the edge case in parse_header/1 so all unit tests pass.",
+            "checks" => [%{"type" => "pytest", "path" => "tests/test_parser.py"}]
+          }
+        ],
+        "title" => "Environment Uplift"
+      },
+      input_schema: %{
+        "type" => "object",
+        "properties" => %{
+          "repo_url" => %{"type" => "string", "format" => "uri"},
+          "target_harness" => %{
+            "type" => "string",
+            "enum" => ["harbor", "openenv", "verifiers"]
+          },
+          "expected_nop_reward" => %{"type" => "number", "const" => 0},
+          "wanted_tasks" => %{"type" => "integer", "minimum" => 1, "maximum" => 100},
+          "harbor_tasks" => %{
+            "type" => "array",
+            "maxItems" => 100,
+            "items" => %{
+              "type" => "object",
+              "required" => ["prompt"],
+              "properties" => %{
+                "id" => %{"type" => "string"},
+                "prompt" => %{"type" => "string"},
+                "checks" => %{"type" => "array"}
+              }
+            }
+          },
+          "description_md" => %{"type" => "string"},
+          "skill_md" => %{"type" => "string"},
+          "material_archive_base64" => %{"type" => "string"},
+          "material_sha256" => %{"type" => "string"},
+          "title" => %{"type" => "string"},
+          "success" => %{"type" => "string"}
+        }
+      },
+      output: [
+        type: "json",
+        example: %{
+          "order_id" => "00000000-0000-4000-8000-000000000000",
+          "offer" => SelfServe.offer_for_lane(:environments),
+          "lane" => "environments",
+          "state" => "paid",
+          "status_url" => "https://regents.sh/api/v1/techtree/environments/uplift/...",
+          "package_download_url" =>
+            "https://regents.sh/api/v1/techtree/environments/uplift/.../package",
+          "status_token" => "<signed-token>"
+        }
+      ]
+    )
+  end
+
+  defp bazaar_extension(_skills) do
     Bazaar.build_extension(
       method: :post,
       body_type: "json",
@@ -3671,6 +3834,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
        ) do
     cents = SelfServe.price_cents(lane)
     stripe? = StripeConfig.configured?()
+    stripe_mpp = current_stripe_mpp_config()
     {_d, _x, _m, stripe_url} = lane_endpoint_urls(lane)
 
     body =
@@ -3684,10 +3848,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         promo: promo,
         payment_required: payment_required,
         mpp_challenges: serialize_mpp_challenges(mpp_challenges),
-        rails: discovery_rails_for_mode(mode, treasury, cents, stripe?, stripe_url),
+        rails: discovery_rails_for_mode(mode, treasury, cents, stripe?, stripe_url, stripe_mpp),
         refund_policy: refund_policy(lane)
       }
-      |> maybe_put_material_digest(material)
+      |> maybe_put_material_digest(lane, material)
 
     conn
     |> maybe_put_x402_header(payment_required)
@@ -3710,6 +3874,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
        ) do
     cents = SelfServe.price_cents(lane)
     stripe? = StripeConfig.configured?()
+    stripe_mpp = current_stripe_mpp_config()
     {_d, _x, _m, stripe_url} = lane_endpoint_urls(lane)
 
     rejected_terms =
@@ -3723,7 +3888,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           code: "payment_rejected",
           message: reason,
           hint:
-            "Retry with PAYMENT-SIGNATURE (Base x402 v2), Authorization: Payment (Tempo MPP), or X-Arc-Tx-Hash (Arc Mainnet USDC)."
+            "Retry with PAYMENT-SIGNATURE (Base x402 v2), Authorization: Payment (Tempo MPP or Stripe MPP Shared Payment Token), or X-Arc-Tx-Hash (Arc Mainnet USDC)."
         },
         offer: SelfServe.offer_for_lane(lane),
         lane: Atom.to_string(lane),
@@ -3732,10 +3897,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         promo: current_slot_summary(lane),
         payment_required: rejected_terms,
         mpp_challenges: serialize_mpp_challenges(mpp_challenges),
-        rails: discovery_rails_for_mode(mode, treasury, cents, stripe?, stripe_url),
+        rails: discovery_rails_for_mode(mode, treasury, cents, stripe?, stripe_url, stripe_mpp),
         refund_policy: refund_policy(lane)
       }
-      |> maybe_put_material_digest(material)
+      |> maybe_put_material_digest(lane, material)
 
     conn
     |> maybe_put_x402_header(rejected_terms)
@@ -3753,9 +3918,22 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     put_resp_header(conn, "payment-required", encoded)
   end
 
-  defp maybe_put_material_digest(body, nil), do: body
+  defp maybe_put_material_digest(body, _lane, nil), do: body
 
-  defp maybe_put_material_digest(body, %{sha256: sha, size: size} = material) do
+  defp maybe_put_material_digest(body, :environments, %{sha256: sha, size: size} = material) do
+    body
+    |> Map.put(:material_sha256, sha)
+    |> Map.put(:material_size, size)
+    |> Map.put(:preflight, %{
+      lane: "environments",
+      target_harness: material[:target_harness] || "harbor",
+      env_mode: material[:env_mode] || "environment_bundle",
+      repo_url: material[:repo_url],
+      soundness_gate: %{oracle_reward: 1.0, nop_reward: 0.0, max_tamper_passes: 0}
+    })
+  end
+
+  defp maybe_put_material_digest(body, _skills, %{sha256: sha, size: size} = material) do
     preflight =
       SkillPreflight.assess(%{
         case_count: material[:case_count],
@@ -4032,7 +4210,28 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp format_cents_usdc(_), do: nil
 
-  defp archive_requirements do
+  defp archive_requirements(:environments) do
+    %{
+      format: "tar.gz",
+      encoding: "base64",
+      field: "material_archive_base64",
+      optional_sha256_field: "material_sha256",
+      max_bytes: @max_intake_bytes,
+      max_files: 200,
+      allowed_harnesses: ["harbor", "openenv", "verifiers"],
+      default_harness: "harbor",
+      required_files: [
+        "env_request.json OR tasks/<id>/task.json OR repository snapshot files (no symlinks, submodules, Git LFS pointers, or secrets); inline JSON packs env-pack/env_request.json automatically"
+      ],
+      soundness_gate: %{
+        oracle_reward: 1.0,
+        nop_reward: 0.0,
+        max_tamper_passes: 0
+      }
+    }
+  end
+
+  defp archive_requirements(_skills) do
     %{
       format: "tar.gz",
       encoding: "base64",
@@ -4063,6 +4262,234 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         }
       },
       summary: Order.pilot_intake()
+    }
+  end
+
+  defp discovery_input_modes(:environments) do
+    %{
+      inline_json: %{
+        description:
+          "Inline Environment Uplift JSON: POST repo_url, harbor_tasks (array of {id, prompt, checks/oracle_spec}), description_md, or skill_md with target_harness (harbor | openenv | verifiers) and expected_nop_reward: 0.0. Techtree deterministically packs env-pack/env_request.json and validates at $0 before any charge.",
+        required_any_of: ["repo_url", "harbor_tasks", "description_md", "skill_md"],
+        optional: [
+          "target_harness",
+          "expected_nop_reward",
+          "wanted_tasks",
+          "oracle_spec",
+          "baseline_mode",
+          "preferred_model",
+          "collateral_urls",
+          "title",
+          "success"
+        ]
+      },
+      tar_gz_base64: %{
+        description:
+          "Archive option: POST material_archive_base64 (<= 5 MiB .tar.gz containing Harbor, OpenEnv, or Verifiers task packs, env_request.json, or repo snapshots) plus optional repo_url and target_harness.",
+        required: ["material_archive_base64"],
+        optional: [
+          "material_sha256",
+          "repo_url",
+          "target_harness",
+          "preferred_model",
+          "collateral_urls",
+          "title",
+          "success"
+        ]
+      }
+    }
+  end
+
+  defp discovery_input_modes(_skills) do
+    %{
+      json_inline: %{
+        description:
+          "Supplied cases JSON: POST skill_md and cases (array of >= 3 classic {prompt, answer, wrong} OR Skill2Env rubric {prompt, checks: [...]} objects). Techtree deterministically packs and verifies the .tar.gz server-side.",
+        required: ["skill_md", "cases"],
+        optional: [
+          "preferred_model",
+          "target_effort",
+          "repo_url",
+          "traces",
+          "collateral_urls",
+          "references",
+          "title",
+          "success"
+        ]
+      },
+      skill_only_skill2env: %{
+        description:
+          "Zero-case Skill2Env auto-synthesis: POST skill_md with synthesize_env: true (or env_mode: \"synthesized_skill2env\") and optional repo_url (Repo2RLEnv), traces (NeMo-Relay JSONL), or references. Techtree synthesizes & qualifies Initial Env (oracle=1.0, no-op=0.0), locks frozen_final by SHA-256, optimizes SKILL.md via GEPA Pareto + SkillOpt, and ships Final Env with targeted regression probes.",
+        required: ["skill_md", "synthesize_env"],
+        optional: [
+          "cases",
+          "preferred_model",
+          "target_effort",
+          "repo_url",
+          "traces",
+          "collateral_urls",
+          "references",
+          "title",
+          "success"
+        ]
+      },
+      tar_gz_base64: %{
+        description:
+          "Archive option: POST material_archive_base64 (<= 5 MiB .tar.gz containing SKILL.md beside >= 3 cases/*.json or env_request.json / synthesize_env: true, plus optional references/, collateral/, and traces/*.jsonl).",
+        required: ["material_archive_base64"],
+        optional: [
+          "material_sha256",
+          "synthesize_env",
+          "preferred_model",
+          "target_effort",
+          "repo_url",
+          "collateral_urls",
+          "title",
+          "success"
+        ]
+      }
+    }
+  end
+
+  defp put_lane_deliverables(body, :environments) do
+    body
+    |> Map.put(:soundness_contract, %{
+      oracle_reward: 1.0,
+      nop_reward: 0.0,
+      max_tamper_passes: 0,
+      target_harnesses: ["harbor", "openenv", "verifiers"]
+    })
+    |> Map.put(:deliverables, %{
+      schema: "techtree.environment-uplift.v1",
+      artifacts: [
+        "tasks/",
+        "oracle/",
+        "tests/",
+        "env_manifest.json",
+        "soundness_report.json",
+        "ADOPTION.md"
+      ],
+      description:
+        "Every completed Environment Uplift package bundles runnable Harbor, OpenEnv, or Verifiers tasks verified against oracle=1.0, nop=0.0, 0/N tamper probes, and zero-leakage split integrity."
+    })
+  end
+
+  defp put_lane_deliverables(body, _skills) do
+    Map.put(body, :coupled_env_deliverables, %{
+      schema: "techtree.skill-env.v1",
+      snapshots: ["env/initial/", "env/final/"],
+      description:
+        "Every completed Skill Uplift package bundles both the revised SKILL.md (plus SKILL.md.patch and ADOPTION.md) and coupled Initial Env -> Final Env snapshots (env_manifest.json, skillevaluator_report.json, untouched frozen_final SHA-256 proof, and targeted Final Env boundary regression probes)."
+    })
+  end
+
+  defp discovery_required_fields(:environments) do
+    %{
+      environment_source:
+        "Provide material_archive_base64 (<= 5 MiB .tar.gz) OR inline JSON with at least one of repo_url, harbor_tasks, description_md, or skill_md.",
+      target_harness: %{
+        description: "Target benchmark/RL environment harness format.",
+        default: "harbor",
+        allowed_values: ["harbor", "openenv", "verifiers"]
+      },
+      expected_nop_reward:
+        "Optional numeric guard; when supplied, must equal 0.0 to enforce zero no-op leakage.",
+      collateral_urls:
+        "Optional array of public https:// collateral URLs (up to 10) or \"none\" (defaults to [])."
+    }
+  end
+
+  defp discovery_required_fields(_skills) do
+    %{
+      skill_md_or_archive:
+        "Provide inline JSON (skill_md + >= 3 classic {prompt, answer, wrong} or Skill2Env rubric {prompt, checks} cases), OR bare skill_md with synthesize_env: true, OR material_archive_base64 (<= 5 MiB .tar.gz).",
+      preferred_model: %{
+        description:
+          "Declare which model this Skill will be used with most so Techtree optimizes and tests directly against that target profile. Default and recommended: #{SkillsX402Promo.default_model_id()} (#{SkillsX402Promo.default_effort()} effort). Supports top frontier agents (gemini-4-neon, claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol) and latest open-weight checkpoints (inkling-2-mini, qwen4-35b-a3b / qwen4).",
+        default: SkillsX402Promo.default_model_id(),
+        recommended: SkillsX402Promo.default_model_id(),
+        recommended_effort: SkillsX402Promo.default_effort(),
+        allowed_values: SkillsX402Promo.supported_model_ids(),
+        catalog: SkillsX402Promo.supported_models()
+      },
+      collateral_urls:
+        "Optional array of public https:// collateral URLs (up to 10) or \"none\" (defaults to [])."
+    }
+  end
+
+  defp discovery_instructions(:environments, endpoint, stripe_url, price_usdc) do
+    %{
+      step_1: %{
+        method: "POST",
+        url: endpoint,
+        description:
+          "Send an empty POST {} to inspect HTTP 402 challenges, or POST your Environment JSON ({repo_url, target_harness, harbor_tasks} or {material_archive_base64}) without payment headers to validate at $0 cost and receive HTTP 402 with PAYMENT-REQUIRED (Base x402 v2) and WWW-Authenticate: Payment (Tempo MPP + Stripe MPP) headers."
+      },
+      step_2: %{
+        method: "POST",
+        url: endpoint,
+        description:
+          "Retry the same POST with: (a) PAYMENT-SIGNATURE / X-PAYMENT for Base USDC (eip155:8453, #{price_usdc} USDC) x402 v2; (b) Authorization: Payment <base64url-credential> for Tempo USDC.e MPP pull charge OR Stripe MPP Shared Payment Token (method=\"stripe\", payload.spt=\"spt_...\"); (c) Arc USDC; or (d) POST #{stripe_url} for a browser Stripe Checkout session ($#{price_usdc} USD). Pass a UUID in request_id (or Idempotency-Key) for safe lost-response recovery."
+      },
+      step_3: %{
+        method: "GET",
+        url: "#{endpoint}/:id/package",
+        description:
+          "Poll status_url with Authorization: Bearer <status_token> (or open tracking_url) for live oracle=1.0 / nop=0.0 soundness progress. Once delivered, download the verified .tar.gz package from delivery.package_download_url and verify X-Package-SHA256."
+      }
+    }
+  end
+
+  defp discovery_instructions(_skills, endpoint, stripe_url, price_usdc) do
+    %{
+      step_1: %{
+        method: "POST",
+        url: endpoint,
+        description:
+          "Send an empty POST {} to inspect HTTP 402 payment challenges, or POST your Skill JSON ({skill_md, cases} or {material_archive_base64}) without payment headers to validate at $0 cost and receive HTTP 402 with PAYMENT-REQUIRED (Base x402 v2) and WWW-Authenticate: Payment (Tempo MPP + Stripe MPP) headers."
+      },
+      step_2: %{
+        method: "POST",
+        url: endpoint,
+        description:
+          "Retry the same POST with: (a) PAYMENT-SIGNATURE / X-PAYMENT for Base USDC (eip155:8453, #{price_usdc} USDC) x402 v2; (b) Authorization: Payment <base64url-credential> for Tempo USDC.e MPP pull charge OR Stripe MPP Shared Payment Token (method=\"stripe\", payload.spt=\"spt_...\"); (c) Arc USDC; or (d) POST #{stripe_url} for a browser Stripe Checkout session ($#{price_usdc} USD). Include a client-generated UUID in request_id (or Idempotency-Key) to enable safe lost-response recovery."
+      },
+      step_3: %{
+        method: "GET",
+        url: "#{endpoint}/:id/package",
+        description:
+          "Poll status_url with Authorization: Bearer <status_token> (or x-order-status-token) for live progress, Fileverse.io input/output links, and delivery state. Once delivered, download the verified .tar.gz package from delivery.package_download_url or open final_output_url on Fileverse.io."
+      }
+    }
+  end
+
+  defp discovery_examples(:environments, endpoint, mpp_url, stripe_url) do
+    sample_body =
+      ~s({"repo_url":"https://github.com/org/repo","target_harness":"harbor","expected_nop_reward":0.0,"title":"Harbor Environment Uplift"})
+
+    %{
+      probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
+      preflight_dry_run_curl:
+        "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '#{sample_body}'",
+      stripe_mpp_spt:
+        "POST #{mpp_url} with Authorization: Payment <base64url({challenge, payload: {spt: \"spt_...\"}})>",
+      stripe_checkout_curl:
+        "curl -X POST #{stripe_url} -H 'content-type: application/json' -d '#{sample_body}'"
+    }
+  end
+
+  defp discovery_examples(_skills, endpoint, mpp_url, stripe_url) do
+    sample_body =
+      ~s({"skill_md":"# My Skill\\nValidate inputs before tool calls.","synthesize_env":true,"preferred_model":"gemini-4-neon","target_effort":"high"})
+
+    %{
+      probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
+      preflight_dry_run_curl:
+        "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '#{sample_body}'",
+      stripe_mpp_spt:
+        "POST #{mpp_url} with Authorization: Payment <base64url({challenge, payload: {spt: \"spt_...\"}})>",
+      stripe_checkout_curl:
+        "curl -X POST #{stripe_url} -H 'content-type: application/json' -d '#{sample_body}'"
     }
   end
 
@@ -4188,10 +4615,29 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     Regents.Limits.admit(:techtree_skills_x402, ClientAddress.key(conn))
   end
 
-  defp fetch_treasury do
-    case PilotInvoice.treasury() do
-      nil -> :treasury_unconfigured
-      address -> {:ok, address}
+  defp fetch_rail_config(mode) do
+    treasury = PilotInvoice.treasury()
+    stripe_mpp = current_stripe_mpp_config()
+
+    case mode do
+      :x402 when is_binary(treasury) ->
+        {:ok, treasury, nil}
+
+      :x402 ->
+        :treasury_unconfigured
+
+      m when m in [:mpp, :dual] and (is_binary(treasury) or is_map(stripe_mpp)) ->
+        {:ok, treasury, stripe_mpp}
+
+      _ ->
+        :treasury_unconfigured
+    end
+  end
+
+  defp current_stripe_mpp_config do
+    case StripeConfig.mpp_config() do
+      {:ok, cfg} -> cfg
+      :error -> nil
     end
   end
 

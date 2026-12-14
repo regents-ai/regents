@@ -17,7 +17,10 @@ defmodule Regents.Techtree.Billing.StripeConfig do
     :environments_price_id,
     :accepted_price_ids,
     :return_origins,
-    :livemode
+    :livemode,
+    :network_id,
+    :payment_method_types,
+    :spt_api_version
   ]
 
   @type t :: %__MODULE__{
@@ -27,7 +30,10 @@ defmodule Regents.Techtree.Billing.StripeConfig do
           environments_price_id: String.t() | nil,
           accepted_price_ids: [String.t()],
           return_origins: [String.t(), ...],
-          livemode: boolean()
+          livemode: boolean(),
+          network_id: String.t() | nil,
+          payment_method_types: [String.t()],
+          spt_api_version: String.t()
         }
 
   @origin_regex ~r/\Ahttps:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?\z/
@@ -36,6 +42,10 @@ defmodule Regents.Techtree.Billing.StripeConfig do
   @live_key_regex ~r/\A(?:sk|rk)_live_[A-Za-z0-9_]{8,}\z/
   @whsec_regex ~r/\Awhsec_[A-Za-z0-9_]{8,}\z/
   @checkout_path_regex ~r/\A\/[cg]\/pay\/cs_(?:test|live)_[A-Za-z0-9_]+\z/
+  @network_id_regex ~r/\A[A-Za-z0-9_.-]{3,128}\z/
+  @default_spt_api_version "2026-09-30.preview"
+  @default_mpp_payment_method_types ["card"]
+  @allowed_mpp_payment_method_types ~w(card link us_bank_account)
 
   @doc """
   Returns `{:ok, %StripeConfig{}}` when Techtree Stripe billing is fully and
@@ -67,7 +77,10 @@ defmodule Regents.Techtree.Billing.StripeConfig do
          environments_price_id: envs_price_id,
          accepted_price_ids: accepted,
          return_origins: origins,
-         livemode: livemode
+         livemode: livemode,
+         network_id: parse_network_id(raw[:network_id]),
+         payment_method_types: parse_payment_method_types(raw[:payment_method_types]),
+         spt_api_version: normalize_binary(raw[:spt_api_version]) || @default_spt_api_version
        }}
     else
       _ -> :error
@@ -77,6 +90,37 @@ defmodule Regents.Techtree.Billing.StripeConfig do
   @doc "True when Techtree Stripe billing is configured and ready to accept requests."
   @spec configured?() :: boolean()
   def configured?, do: match?({:ok, _}, get())
+
+  @doc "Default Stripe-Version header for Shared Payment Token (`method=\"stripe\"`) charges."
+  @spec default_spt_api_version() :: String.t()
+  def default_spt_api_version, do: @default_spt_api_version
+
+  @doc """
+  Returns `{:ok, %{network_id, payment_method_types, spt_api_version, livemode}}`
+  when Techtree Stripe billing AND `TECHTREE_STRIPE_NETWORK_ID` are both validly
+  configured for MPP `method="stripe"` Shared Payment Token charges, or `:error`
+  (fail-closed) otherwise.
+  """
+  @spec mpp_config() :: {:ok, map()} | :error
+  def mpp_config do
+    case get() do
+      {:ok, %__MODULE__{network_id: network_id} = cfg} when is_binary(network_id) ->
+        {:ok,
+         %{
+           network_id: network_id,
+           payment_method_types: cfg.payment_method_types,
+           spt_api_version: cfg.spt_api_version,
+           livemode: cfg.livemode
+         }}
+
+      _ ->
+        :error
+    end
+  end
+
+  @doc "True when Stripe MPP (`method=\"stripe\"` with Shared Payment Tokens) is enabled."
+  @spec mpp_enabled?() :: boolean()
+  def mpp_enabled?, do: match?({:ok, _}, mpp_config())
 
   @doc "The configured Stripe secret key, or `nil` when unset."
   @spec secret_key() :: String.t() | nil
@@ -275,6 +319,36 @@ defmodule Regents.Techtree.Billing.StripeConfig do
     Regex.match?(@origin_regex, origin) or
       (allow_local? and Regex.match?(@local_origin_regex, origin))
   end
+
+  defp parse_network_id(value) do
+    case normalize_binary(value) do
+      id when is_binary(id) ->
+        if Regex.match?(@network_id_regex, id), do: id, else: nil
+
+      _ ->
+        nil
+    end
+  end
+
+  defp parse_payment_method_types(types) when is_list(types) do
+    parsed =
+      types
+      |> Enum.map(&normalize_binary/1)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.map(&String.downcase/1)
+      |> Enum.filter(&(&1 in @allowed_mpp_payment_method_types))
+      |> Enum.uniq()
+
+    if parsed == [], do: @default_mpp_payment_method_types, else: parsed
+  end
+
+  defp parse_payment_method_types(raw) when is_binary(raw) do
+    raw
+    |> String.split(",", trim: true)
+    |> parse_payment_method_types()
+  end
+
+  defp parse_payment_method_types(_), do: @default_mpp_payment_method_types
 
   defp normalize_binary(value) when is_binary(value) do
     trimmed = String.trim(value)

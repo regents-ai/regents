@@ -79,7 +79,8 @@ defmodule Regents.Techtree.Billing.StripeSweepWorker do
         from(o in "job_orders",
           where:
             o.offer in ^offers and o.state == "awaiting_payment" and is_nil(o.paid_at) and
-              (is_nil(o.payment_rail) or o.payment_rail != "stripe_checkout") and
+              (is_nil(o.payment_rail) or o.payment_rail != "stripe_checkout" or
+                 is_nil(o.stripe_checkout_session_id)) and
               is_nil(o.payment_transaction_hash) and
               o.requested_at < ^cutoff,
           select: o.id,
@@ -116,7 +117,7 @@ defmodule Regents.Techtree.Billing.StripeSweepWorker do
         from(o in "job_orders",
           where:
             o.payment_rail == "stripe_checkout" and o.state == "awaiting_payment" and
-              is_nil(o.paid_at) and not is_nil(o.stripe_checkout_session_id) and
+              is_nil(o.paid_at) and like(o.stripe_checkout_session_id, "cs_%") and
               o.requested_at < ^cutoff,
           select: o.id,
           limit: 100

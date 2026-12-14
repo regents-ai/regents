@@ -39,8 +39,7 @@ defmodule Regents.Techtree.Billing.StripeReconcileWorker do
 
   defp reconcile_order(order_id) do
     case Factory.get_bridge_order(order_id, actor: @sys) do
-      {:ok, %Order{stripe_checkout_session_id: session_id} = order}
-      when is_binary(session_id) and session_id != "" ->
+      {:ok, %Order{stripe_checkout_session_id: "cs_" <> _ = session_id} = order} ->
         maybe_expire_and_sync(order, session_id)
 
       {:ok, _other} ->

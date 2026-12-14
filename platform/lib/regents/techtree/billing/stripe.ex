@@ -18,7 +18,8 @@ defmodule Regents.Techtree.Billing.Stripe do
   @version "2026-10-28.endive"
   @receive_timeout_ms 15_000
   @connect_timeout_ms 5_000
-  @key_shape ~r/\b(sk|rk|rkcs|pk|whsec)_(test_|live_)?[A-Za-z0-9*._]+/
+  @key_shape ~r/\b(?:(sk|rk|rkcs|pk|whsec)_(test_|live_)?[A-Za-z0-9*._]+|spt_[A-Za-z0-9_]+)/
+  @spt_shape ~r/\Aspt_[A-Za-z0-9_]{8,}\z/
 
   @type error :: {:error, {pos_integer() | :unreachable | :unconfigured, String.t()}}
   @type answer :: {:ok, map()} | error()
@@ -26,6 +27,77 @@ defmodule Regents.Techtree.Billing.Stripe do
   @doc "The pinned Stripe API version sent on every request."
   @spec version() :: String.t()
   def version, do: @version
+
+  @doc "Whether `token` matches Stripe's Shared Payment Token (`spt_...`) format."
+  @spec valid_spt?(term()) :: boolean()
+  def valid_spt?(token) when is_binary(token) and byte_size(token) in 12..256 do
+    Regex.match?(@spt_shape, String.trim(token))
+  end
+
+  def valid_spt?(_), do: false
+
+  @doc """
+  Creates and immediately confirms a one-time Stripe `PaymentIntent` funded by
+  a client-supplied Shared Payment Token (`spt_...`) for MPP `method="stripe"`
+  machine payments. Never emits internal COGS or compute keys into metadata.
+  """
+  @spec create_spt_payment_intent(map()) :: answer()
+  def create_spt_payment_intent(
+        %{
+          order_id: order_id,
+          offer: offer,
+          lane: lane,
+          amount_cents: amount_cents,
+          material_sha256: material_sha256,
+          description: description,
+          spt: spt
+        } = attrs
+      )
+      when is_binary(order_id) and is_integer(amount_cents) and amount_cents > 0 do
+    if valid_spt?(spt) do
+      trimmed_spt = String.trim(spt)
+
+      payment_method_types =
+        case Map.get(attrs, :payment_method_types) do
+          [_ | _] = types -> types
+          _ -> ["card"]
+        end
+
+      metadata =
+        %{
+          order_id: order_id,
+          offer: offer,
+          lane: to_string(lane),
+          material_sha256: material_sha256,
+          amount_cents: Integer.to_string(amount_cents),
+          machine_payment: "true"
+        }
+        |> maybe_put_metadata(:mpp_challenge_id, Map.get(attrs, :challenge_id))
+        |> maybe_put_metadata(:external_id, Map.get(attrs, :external_id))
+
+      params = %{
+        amount: amount_cents,
+        currency: "usd",
+        confirm: true,
+        payment_method_types: payment_method_types,
+        payment_method_data: %{shared_payment_granted_token: trimmed_spt},
+        description: String.slice(to_string(description), 0, 240),
+        metadata: metadata
+      }
+
+      idempotency_key =
+        Map.get(attrs, :idempotency_key) || "techtree-spt-#{order_id}-#{material_sha256}"
+
+      api_version = Map.get(attrs, :api_version) || StripeConfig.default_spt_api_version()
+
+      call(:post, "/v1/payment_intents", params,
+        idempotency_key: idempotency_key,
+        api_version: api_version
+      )
+    else
+      {:error, {400, "Invalid Stripe Shared Payment Token format."}}
+    end
+  end
 
   @doc """
   Creates a one-time `mode: "payment"` Stripe Checkout Session bound to a single
@@ -187,10 +259,12 @@ defmodule Regents.Techtree.Billing.Stripe do
         _get_or_delete -> {build_url(path, pairs), nil}
       end
 
+    api_version = Keyword.get(opts, :api_version) || @version
+
     headers =
       [
         {"authorization", "Bearer " <> key},
-        {"stripe-version", @version},
+        {"stripe-version", api_version},
         {"content-type", "application/x-www-form-urlencoded"}
       ] ++ idempotency_header(opts[:idempotency_key])
 
@@ -269,4 +343,12 @@ defmodule Regents.Techtree.Billing.Stripe do
 
   defp idempotency_header(nil), do: []
   defp idempotency_header(key), do: [{"idempotency-key", key}]
+
+  defp maybe_put_metadata(map, _key, nil), do: map
+  defp maybe_put_metadata(map, _key, ""), do: map
+
+  defp maybe_put_metadata(map, key, val) when is_binary(val),
+    do: Map.put(map, key, String.slice(String.trim(val), 0, 128))
+
+  defp maybe_put_metadata(map, _key, _val), do: map
 end

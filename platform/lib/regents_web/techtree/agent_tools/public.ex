@@ -138,20 +138,31 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
              dual: origin <> "/api/v1/techtree/skills/uplift",
              base_x402: origin <> "/api/v1/techtree/skills/uplift/x402",
              tempo_mpp: origin <> "/api/v1/techtree/skills/uplift/mpp",
+             stripe_mpp: origin <> "/api/v1/techtree/skills/uplift/mpp",
              stripe: origin <> "/api/v1/techtree/skills/uplift/stripe"
            },
            stripe_configured: StripeConfig.configured?(),
+           stripe_mpp_enabled: StripeConfig.mpp_enabled?(),
            environments_uplift: %{
              offer: SelfServe.offer_for_lane(:environments),
              lane: "environments",
              price_usdc: SelfServe.price_usdc(:environments),
              stripe_configured: StripeConfig.configured?(),
+             stripe_mpp_enabled: StripeConfig.mpp_enabled?(),
              endpoints: %{
                dual: origin <> "/api/v1/techtree/environments/uplift",
                base_x402: origin <> "/api/v1/techtree/environments/uplift/x402",
                tempo_mpp: origin <> "/api/v1/techtree/environments/uplift/mpp",
+               stripe_mpp: origin <> "/api/v1/techtree/environments/uplift/mpp",
                stripe: origin <> "/api/v1/techtree/environments/uplift/stripe"
              },
+             input_modes: %{
+               inline_json:
+                 "POST JSON with repo_url, harbor_tasks, description_md, or skill_md + target_harness (harbor|openenv|verifiers) + expected_nop_reward: 0.0.",
+               tar_gz_base64:
+                 "POST JSON with material_archive_base64 (<= 5 MiB .tar.gz Harbor/OpenEnv/Verifiers pack) + optional repo_url and target_harness."
+             },
+             target_harnesses: ["harbor", "openenv", "verifiers"],
              soundness_contract: %{
                oracle_reward: 1.0,
                nop_reward: 0.0,

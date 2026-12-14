@@ -18,11 +18,13 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
   alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.PaymentStream
   alias Regents.Repo
+
   alias Regents.Techtree.Billing.{
     Notice,
     Stripe,
     WebhookQuarantine
   }
+
   alias Regents.Techtree.Factory
   alias Regents.Techtree.Factory.{Order, PaymentRails, PilotInvoice}
   alias Regents.Test.GoldenPathDB
@@ -107,15 +109,32 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
           {:ok, nil}
 
         :reverted ->
-          {:ok, %{"status" => "0x0", "transactionHash" => tx_hash, "blockNumber" => "0x10", "logs" => []}}
+          {:ok,
+           %{
+             "status" => "0x0",
+             "transactionHash" => tx_hash,
+             "blockNumber" => "0x10",
+             "logs" => []
+           }}
 
         :wrong_transfer ->
-          {:ok, %{"status" => "0x1", "transactionHash" => tx_hash, "blockNumber" => "0x10", "logs" => []}}
+          {:ok,
+           %{
+             "status" => "0x1",
+             "transactionHash" => tx_hash,
+             "blockNumber" => "0x10",
+             "logs" => []
+           }}
 
         :ok_transfer ->
-          payer_topic = "0x" <> String.duplicate("0", 24) <> String.trim_leading(state.payer, "0x")
-          to_topic = "0x" <> String.duplicate("0", 24) <> String.trim_leading(state.recipient, "0x")
-          data_hex = "0x" <> (state.amount_atomic |> Integer.to_string(16) |> String.pad_leading(64, "0"))
+          payer_topic =
+            "0x" <> String.duplicate("0", 24) <> String.trim_leading(state.payer, "0x")
+
+          to_topic =
+            "0x" <> String.duplicate("0", 24) <> String.trim_leading(state.recipient, "0x")
+
+          data_hex =
+            "0x" <> (state.amount_atomic |> Integer.to_string(16) |> String.pad_leading(64, "0"))
 
           {:ok,
            %{
@@ -408,7 +427,11 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
       assert {:ok, refunded} =
                Factory.issue_manual_refund(
                  claimed,
-                 %{refund_cents: 100, cancel_job: true, manual_refund_note: "Cancelled by founder"},
+                 %{
+                   refund_cents: 100,
+                   cancel_job: true,
+                   manual_refund_note: "Cancelled by founder"
+                 },
                  actor: admin
                )
 
@@ -515,7 +538,8 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
       assert Jason.decode!(c.resp_body)["error"]["code"] == "settlement_uncertain"
 
       expected_tx =
-        "0x" <> Base.encode16(:crypto.hash(:sha256, "3rail:#{USDC.network()}:#{nonce}"), case: :lower)
+        "0x" <>
+          Base.encode16(:crypto.hash(:sha256, "3rail:#{USDC.network()}:#{nonce}"), case: :lower)
 
       {:ok, %{rows: [[state, saved_tx]]}} =
         Repo.query(
@@ -545,6 +569,7 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
       })
 
       payload = valid_skill_payload()
+
       challenge_conn =
         conn(:post, "/api/v1/techtree/skills/uplift/mpp", Jason.encode!(payload))
         |> put_req_header("content-type", "application/json")
@@ -765,7 +790,10 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
       {:noreply, desk_socket} = RegentsWeb.AdminPilotsLive.handle_params(%{}, "", mounted)
 
       desk_html =
-        render_component(&RegentsWeb.AdminPilotsLive.render/1, Map.from_struct(desk_socket).assigns)
+        render_component(
+          &RegentsWeb.AdminPilotsLive.render/1,
+          Map.from_struct(desk_socket).assigns
+        )
 
       assert desk_html =~ "quarantined Stripe webhook"
       assert desk_html =~ "3rail admin stripe test"
@@ -777,7 +805,10 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
         RegentsWeb.AdminPilotsLive.handle_params(%{"id" => paid.id}, "", show_socket)
 
       show_html =
-        render_component(&RegentsWeb.AdminPilotsLive.render/1, Map.from_struct(loaded_show).assigns)
+        render_component(
+          &RegentsWeb.AdminPilotsLive.render/1,
+          Map.from_struct(loaded_show).assigns
+        )
 
       assert show_html =~ "Stripe Checkout"
       assert show_html =~ "6. Refund &amp; Settlement"
@@ -797,7 +828,10 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
         RegentsWeb.AdminPilotsLive.handle_params(%{"id" => running_crypto.id}, "", show_socket)
 
       crypto_html =
-        render_component(&RegentsWeb.AdminPilotsLive.render/1, Map.from_struct(crypto_show).assigns)
+        render_component(
+          &RegentsWeb.AdminPilotsLive.render/1,
+          Map.from_struct(crypto_show).assigns
+        )
 
       assert crypto_html =~ "name=\"refund[cancel_job]\""
     end
@@ -867,7 +901,10 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
       {:noreply, desk_socket} = RegentsWeb.AdminPilotsLive.handle_params(%{}, "", mounted)
 
       desk_html =
-        render_component(&RegentsWeb.AdminPilotsLive.render/1, Map.from_struct(desk_socket).assigns)
+        render_component(
+          &RegentsWeb.AdminPilotsLive.render/1,
+          Map.from_struct(desk_socket).assigns
+        )
 
       assert desk_html =~ "pilot-overdue-refunds-alert"
       assert desk_html =~ "Refund overdue &gt;24h"
@@ -900,7 +937,10 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
         RegentsWeb.AdminPilotsLive.handle_params(%{"id" => awaiting.id}, "", show_socket)
 
       show_html =
-        render_component(&RegentsWeb.AdminPilotsLive.render/1, Map.from_struct(loaded_show).assigns)
+        render_component(
+          &RegentsWeb.AdminPilotsLive.render/1,
+          Map.from_struct(loaded_show).assigns
+        )
 
       assert show_html =~ "pilot-reconcile-stripe-button"
       assert show_html =~ "Reconcile with Stripe"
@@ -983,7 +1023,10 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
       assert serialized.payment.status == "awaiting_payment"
       assert serialized.payment.amount_usd == "10.00"
       assert serialized.payment.currency == "USD"
-      assert serialized.payment.checkout_url == "https://checkout.stripe.com/c/pay/cs_test_serializer_001"
+
+      assert serialized.payment.checkout_url ==
+               "https://checkout.stripe.com/c/pay/cs_test_serializer_001"
+
       assert serialized.entitlement.subject_type == "permissionless_token"
       assert serialized.card_checkout_ready == true
       assert serialized.next_step =~ "pay by card"
@@ -1006,9 +1049,21 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
       assert discovery.endpoints.stripe =~ "/api/v1/techtree/skills/uplift/stripe"
       assert discovery.stripe_configured == true
       assert discovery.environments_uplift.offer == "environments-uplift-v1"
-      assert discovery.environments_uplift.endpoints.base_x402 =~ "/api/v1/techtree/environments/uplift/x402"
-      assert discovery.environments_uplift.endpoints.tempo_mpp =~ "/api/v1/techtree/environments/uplift/mpp"
-      assert discovery.environments_uplift.endpoints.stripe =~ "/api/v1/techtree/environments/uplift/stripe"
+
+      assert discovery.environments_uplift.endpoints.base_x402 =~
+               "/api/v1/techtree/environments/uplift/x402"
+
+      assert discovery.environments_uplift.endpoints.tempo_mpp =~
+               "/api/v1/techtree/environments/uplift/mpp"
+
+      assert discovery.environments_uplift.endpoints.stripe =~
+               "/api/v1/techtree/environments/uplift/stripe"
+
+      assert discovery.environments_uplift.endpoints.stripe_mpp =~
+               "/api/v1/techtree/environments/uplift/mpp"
+
+      assert discovery.environments_uplift.target_harnesses == ["harbor", "openenv", "verifiers"]
+
       assert discovery.environments_uplift.soundness_contract == %{
                oracle_reward: 1.0,
                nop_reward: 0.0,
@@ -1017,7 +1072,495 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
     end
   end
 
+  describe "Phase 3 — Stripe MPP SPT E2E, lane-accurate Env discovery, and ServiceLive workbench" do
+    test "GET /api/v1/techtree/environments/uplift returns genuine Environment discovery metadata (no Skill leakage)" do
+      enable_stripe_mpp()
+
+      conn =
+        conn(:get, "/api/v1/techtree/environments/uplift")
+        |> RegentsWeb.Endpoint.call([])
+
+      assert conn.status == 200
+      body = Jason.decode!(conn.resp_body)
+
+      assert body["lane"] == "environments"
+      assert body["offer"] == "environments-uplift-v1"
+      assert body["stripe_enabled"] == true
+      assert body["stripe_mpp_enabled"] == true
+      assert body["endpoints"]["stripe_mpp"] =~ "/api/v1/techtree/environments/uplift/mpp"
+
+      # Must expose Environment input modes and soundness contract — NOT Skill2Env / skill_md_or_archive
+      assert Map.has_key?(body["input_modes"], "inline_json")
+      assert Map.has_key?(body["input_modes"], "tar_gz_base64")
+      refute Map.has_key?(body["input_modes"], "skill_only_skill2env")
+      refute Map.has_key?(body, "coupled_env_deliverables")
+
+      assert body["soundness_contract"]["oracle_reward"] == 1.0
+      assert body["soundness_contract"]["nop_reward"] == 0.0
+      assert body["soundness_contract"]["max_tamper_passes"] == 0
+      assert body["deliverables"]["schema"] == "techtree.environment-uplift.v1"
+
+      assert body["required_fields"]["target_harness"]["allowed_values"] == [
+               "harbor",
+               "openenv",
+               "verifiers"
+             ]
+
+      assert body["archive_requirements"]["allowed_harnesses"] == [
+               "harbor",
+               "openenv",
+               "verifiers"
+             ]
+
+      assert body["bazaar"]["info"]["input"]["body"]["target_harness"] == "harbor"
+      assert body["examples"]["probe_402_curl"] =~ "/api/v1/techtree/environments/uplift"
+
+      rail_ids = Enum.map(body["rails"], & &1["id"])
+      assert "stripe_mpp" in rail_ids
+      assert "stripe_checkout" in rail_ids
+      assert "base_x402" in rail_ids
+      assert "tempo_mpp" in rail_ids
+    end
+
+    test "Stripe MPP (method=\"stripe\", SPT) settles end-to-end on BOTH Skills and Environments, even without crypto treasury" do
+      enable_stripe_mpp()
+      prev_treasury = Application.get_env(:regents, :techtree_skills_pilot_treasury)
+      Application.delete_env(:regents, :techtree_skills_pilot_treasury)
+      on_exit(fn -> restore(:techtree_skills_pilot_treasury, prev_treasury) end)
+
+      for {lane, path, payload, expected_cents} <- [
+            {:skills, "/api/v1/techtree/skills/uplift/mpp", valid_skill_payload(), 100},
+            {:environments, "/api/v1/techtree/environments/uplift/mpp", valid_env_payload(),
+             1_000}
+          ] do
+        # 1. $0 preflight probe returns HTTP 402 with WWW-Authenticate: Payment method="stripe"
+        probe_conn =
+          conn(:post, path, Jason.encode!(payload))
+          |> put_req_header("content-type", "application/json")
+          |> RegentsWeb.Endpoint.call([])
+
+        assert probe_conn.status == 402
+        probe_body = Jason.decode!(probe_conn.resp_body)
+        stripe_ch = Enum.find(probe_body["mpp_challenges"], &(&1["method"] == "stripe"))
+        assert stripe_ch
+        assert stripe_ch["request"]["amount"] == Integer.to_string(expected_cents)
+        assert stripe_ch["request"]["currency"] == "usd"
+        assert stripe_ch["request"]["methodDetails"]["networkId"] == "internal_techtree_test"
+
+        assert stripe_ch["request"]["methodDetails"]["metadata"]["material_sha256"] ==
+                 probe_body["material_sha256"]
+
+        www_auth = get_resp_header(probe_conn, "www-authenticate") |> Enum.join(" ")
+        assert www_auth =~ ~s(method="stripe")
+
+        # 2. Stub Stripe PaymentIntents API and submit Authorization: Payment with single-use spt_...
+        pi_id = "pi_test_spt_#{lane}_001"
+        spt_token = "spt_test_#{lane}_1234567890abcdef"
+        req_id = Ecto.UUID.generate()
+
+        Application.put_env(:regents, Stripe,
+          req_options: [
+            plug: fn conn ->
+              assert conn.request_path == "/v1/payment_intents"
+              {:ok, form_body, conn} = Plug.Conn.read_body(conn)
+              decoded = URI.decode_query(form_body)
+              assert decoded["payment_method_data[shared_payment_granted_token]"] == spt_token
+              assert decoded["amount"] == Integer.to_string(expected_cents)
+              assert decoded["confirm"] == "true"
+
+              conn
+              |> Plug.Conn.put_resp_content_type("application/json")
+              |> Plug.Conn.send_resp(
+                200,
+                Jason.encode!(%{
+                  "id" => pi_id,
+                  "status" => "succeeded",
+                  "livemode" => false,
+                  "currency" => "usd",
+                  "amount" => expected_cents,
+                  "amount_received" => expected_cents,
+                  "latest_charge" => "ch_test_spt_#{lane}_001"
+                })
+              )
+            end
+          ]
+        )
+
+        cred_header = build_stripe_mpp_header(stripe_ch, spt_token, "ext-#{lane}")
+
+        paid_conn =
+          conn(:post, path, Jason.encode!(payload))
+          |> put_req_header("content-type", "application/json")
+          |> put_req_header("idempotency-key", req_id)
+          |> put_req_header("authorization", cred_header)
+          |> RegentsWeb.Endpoint.call([])
+
+        assert paid_conn.status == 201
+        paid_body = Jason.decode!(paid_conn.resp_body)
+        assert paid_body["state"] == "paid"
+        assert paid_body["lane"] == Atom.to_string(lane)
+        assert paid_body["payment_rail"] == "stripe_mpp"
+        assert paid_body["payment"]["rail"] == "stripe_mpp"
+        assert paid_body["payment"]["status"] == "paid"
+        assert paid_body["payment"]["stripe_checkout_session_id"] == nil
+        assert paid_body["payment"]["stripe_payment_intent_id"] == pi_id
+        assert is_binary(paid_body["status_token"])
+
+        [receipt_b64] = get_resp_header(paid_conn, "payment-receipt")
+        receipt = receipt_b64 |> Base.url_decode64!(padding: false) |> Jason.decode!()
+        assert receipt["status"] == "success"
+        assert receipt["method"] == "stripe"
+        assert receipt["reference"] == pi_id
+        assert receipt["externalId"] == "ext-#{lane}"
+
+        # 3. Verify signed status_token reads status cleanly
+        status_conn =
+          conn(:get, "#{path}/#{paid_body["order_id"]}")
+          |> put_req_header("authorization", "Bearer #{paid_body["status_token"]}")
+          |> RegentsWeb.Endpoint.call([])
+
+        assert status_conn.status == 200
+        status_body = Jason.decode!(status_conn.resp_body)
+        assert status_body["payment"]["rail"] == "stripe_mpp"
+        assert status_body["payment"]["stripe_payment_intent_id"] == pi_id
+
+        # 4. Lost-201 idempotent recovery with SAME request_id + SAME SPT does NOT call Stripe again
+        Application.put_env(:regents, Stripe,
+          req_options: [
+            plug: fn _conn -> flunk("Recovery must not call Stripe a second time") end
+          ]
+        )
+
+        recover_conn =
+          conn(:post, path, Jason.encode!(payload))
+          |> put_req_header("content-type", "application/json")
+          |> put_req_header("idempotency-key", req_id)
+          |> put_req_header("authorization", cred_header)
+          |> RegentsWeb.Endpoint.call([])
+
+        assert recover_conn.status == 201
+        assert Jason.decode!(recover_conn.resp_body)["order_id"] == paid_body["order_id"]
+
+        # 5. Replay of same SPT with a DIFFERENT request_id returns 409 :payment_replayed
+        replay_conn =
+          conn(:post, path, Jason.encode!(payload))
+          |> put_req_header("content-type", "application/json")
+          |> put_req_header("idempotency-key", Ecto.UUID.generate())
+          |> put_req_header("authorization", cred_header)
+          |> RegentsWeb.Endpoint.call([])
+
+        assert replay_conn.status == 409
+        assert Jason.decode!(replay_conn.resp_body)["error"]["code"] == "payment_replayed"
+      end
+    end
+
+    test "Stripe MPP rejects mismatched material_sha256 (403), cancels on 402 decline, and safely retries after 503 outage" do
+      enable_stripe_mpp()
+      path = "/api/v1/techtree/environments/uplift/mpp"
+      payload = valid_env_payload()
+
+      probe_conn =
+        conn(:post, path, Jason.encode!(payload))
+        |> put_req_header("content-type", "application/json")
+        |> RegentsWeb.Endpoint.call([])
+
+      assert probe_conn.status == 402
+
+      stripe_ch =
+        probe_conn.resp_body
+        |> Jason.decode!()
+        |> Map.fetch!("mpp_challenges")
+        |> Enum.find(&(&1["method"] == "stripe"))
+
+      # 1. Tampered body against challenge bound to original archive -> 403 payer_mismatch before Stripe
+      Application.put_env(:regents, Stripe,
+        req_options: [plug: fn _conn -> flunk("Mismatched digest must reject before Stripe") end]
+      )
+
+      other_payload = Map.put(payload, "repo_url", "https://github.com/regents-ai/different-repo")
+
+      mismatch_conn =
+        conn(:post, path, Jason.encode!(other_payload))
+        |> put_req_header("content-type", "application/json")
+        |> put_req_header(
+          "authorization",
+          build_stripe_mpp_header(stripe_ch, "spt_test_mismatch_12345678")
+        )
+        |> RegentsWeb.Endpoint.call([])
+
+      assert mismatch_conn.status == 403
+      assert Jason.decode!(mismatch_conn.resp_body)["error"]["code"] == "payer_mismatch"
+
+      # 2. Stripe 402 card decline cancels order, releases settlement digest, and scrubs spt token
+      declined_spt = "spt_test_declined_1234567890"
+
+      Application.put_env(:regents, Stripe,
+        req_options: [
+          plug: fn conn ->
+            conn
+            |> Plug.Conn.put_resp_content_type("application/json")
+            |> Plug.Conn.send_resp(
+              402,
+              Jason.encode!(%{"error" => %{"message" => "Card declined for #{declined_spt}"}})
+            )
+          end
+        ]
+      )
+
+      decline_conn =
+        conn(:post, path, Jason.encode!(payload))
+        |> put_req_header("content-type", "application/json")
+        |> put_req_header("idempotency-key", Ecto.UUID.generate())
+        |> put_req_header("authorization", build_stripe_mpp_header(stripe_ch, declined_spt))
+        |> RegentsWeb.Endpoint.call([])
+
+      assert decline_conn.status == 402
+      decline_body = Jason.decode!(decline_conn.resp_body)
+      assert decline_body["error"]["code"] == "payment_rejected"
+      refute String.contains?(decline_body["error"]["message"], declined_spt)
+
+      # 3. Transient Stripe 503 outage marks settlement pending_broadcast -> 502; retry with same request_id + SPT settles to 201!
+      retry_spt = "spt_test_retry503_1234567890"
+      retry_req_id = Ecto.UUID.generate()
+      retry_header = build_stripe_mpp_header(stripe_ch, retry_spt)
+      {:ok, attempts} = Agent.start_link(fn -> [] end)
+
+      Application.put_env(:regents, Stripe,
+        req_options: [
+          plug: fn conn ->
+            idem = Plug.Conn.get_req_header(conn, "idempotency-key") |> List.first()
+
+            count =
+              Agent.get_and_update(attempts, fn list -> {length(list) + 1, list ++ [idem]} end)
+
+            if count == 1 do
+              conn
+              |> Plug.Conn.put_resp_content_type("application/json")
+              |> Plug.Conn.send_resp(
+                503,
+                Jason.encode!(%{"error" => %{"message" => "Temporary Stripe outage"}})
+              )
+            else
+              conn
+              |> Plug.Conn.put_resp_content_type("application/json")
+              |> Plug.Conn.send_resp(
+                200,
+                Jason.encode!(%{
+                  "id" => "pi_test_spt_retry_ok",
+                  "status" => "succeeded",
+                  "livemode" => false,
+                  "currency" => "usd",
+                  "amount" => 1_000,
+                  "amount_received" => 1_000,
+                  "latest_charge" => "ch_test_spt_retry_ok"
+                })
+              )
+            end
+          end
+        ]
+      )
+
+      first_conn =
+        conn(:post, path, Jason.encode!(payload))
+        |> put_req_header("content-type", "application/json")
+        |> put_req_header("idempotency-key", retry_req_id)
+        |> put_req_header("authorization", retry_header)
+        |> RegentsWeb.Endpoint.call([])
+
+      assert first_conn.status == 502
+      assert Jason.decode!(first_conn.resp_body)["error"]["code"] == "billing_provider_failed"
+
+      # Retry with same request_id + same SPT -> replays exact same Stripe Idempotency-Key and settles cleanly!
+      second_conn =
+        conn(:post, path, Jason.encode!(payload))
+        |> put_req_header("content-type", "application/json")
+        |> put_req_header("idempotency-key", retry_req_id)
+        |> put_req_header("authorization", retry_header)
+        |> RegentsWeb.Endpoint.call([])
+
+      assert second_conn.status == 201
+
+      assert Jason.decode!(second_conn.resp_body)["payment"]["stripe_payment_intent_id"] ==
+               "pi_test_spt_retry_ok"
+
+      [idem1, idem2] = Agent.get(attempts, & &1)
+      assert is_binary(idem1)
+      assert idem1 == idem2
+    end
+
+    test "ServiceLive /techtree/services/skills & /environments render 3-rail workbench tabs, live 402 preview, and Env self-serve Stripe Checkout form" do
+      alias Regents.Account.AccessContext
+      alias RegentsWeb.Techtree.{ServiceLive, Services}
+      alias RegentsWeb.Techtree.Components.AgentQuickstart
+
+      enable_stripe_mpp()
+
+      # 1. Public GET /techtree/services/skills & /environments render full workbench & Env browser form
+      skills_conn = conn(:get, "/techtree/services/skills") |> RegentsWeb.Endpoint.call([])
+      assert skills_conn.status == 200
+      assert skills_conn.resp_body =~ "Permissionless 3-rail API"
+      assert skills_conn.resp_body =~ "Stripe SPT (MPP)"
+      assert skills_conn.resp_body =~ "synthesize_env: true"
+
+      env_conn = conn(:get, "/techtree/services/environments") |> RegentsWeb.Endpoint.call([])
+      assert env_conn.status == 200
+      assert env_conn.resp_body =~ "Submit an Environment by browser or 3-rail API"
+      assert env_conn.resp_body =~ "Start by card (Stripe Checkout)"
+      assert env_conn.resp_body =~ "Stripe SPT (MPP)"
+
+      # 2. AgentQuickstart renders all 5 rail tabs and live $0 HTTP 402 header preview
+      spt_html =
+        render_component(&AgentQuickstart.workbench/1, %{
+          id: "skills-qs",
+          lane: :skills,
+          active_tab: "stripe_spt",
+          show_preview: true
+        })
+
+      assert spt_html =~ "STRIPE_SPT"
+      assert spt_html =~ "/api/v1/techtree/skills/uplift/mpp"
+      assert spt_html =~ "HTTP/1.1 402 Payment Required"
+      assert spt_html =~ ~s(method=&quot;stripe&quot;)
+
+      tempo_html =
+        render_component(&AgentQuickstart.workbench/1, %{
+          id: "env-qs",
+          lane: :environments,
+          active_tab: "tempo_mpp",
+          show_preview: false
+        })
+
+      assert tempo_html =~ "mppx/client"
+      assert tempo_html =~ "/api/v1/techtree/environments/uplift/mpp"
+
+      # 3. Direct ServiceLive mount + events for :environments self-serve Checkout form
+      base_socket = %Phoenix.LiveView.Socket{
+        endpoint: RegentsWeb.Endpoint,
+        assigns: %{
+          __changed__: %{},
+          live_action: :environments,
+          access_context: AccessContext.anonymous(),
+          flash: %{}
+        }
+      }
+
+      {:ok, env_socket} = ServiceLive.mount(%{}, %{}, base_socket)
+      assert env_socket.assigns.quickstart_tab == "probe"
+      assert env_socket.assigns.show_challenge_preview == false
+
+      {:noreply, env_socket} =
+        ServiceLive.handle_event("select_quickstart_tab", %{"tab" => "stripe_spt"}, env_socket)
+
+      assert env_socket.assigns.quickstart_tab == "stripe_spt"
+
+      {:noreply, env_socket} =
+        ServiceLive.handle_event("toggle_challenge_preview", %{}, env_socket)
+
+      assert env_socket.assigns.show_challenge_preview == true
+
+      # Empty submission fails at $0 with validation error
+      {:noreply, err_socket} =
+        ServiceLive.handle_event("submit_env_self_serve", %{}, env_socket)
+
+      assert err_socket.assigns.env_form_error =~ "Environment Uplift requires"
+      assert is_nil(err_socket.assigns.env_checkout_result)
+
+      # Valid submission creates Stripe Checkout session and populates receipt + status_token
+      Application.put_env(:regents, Stripe,
+        req_options: [
+          plug: fn conn ->
+            assert conn.request_path == "/v1/checkout/sessions"
+
+            conn
+            |> Plug.Conn.put_resp_content_type("application/json")
+            |> Plug.Conn.send_resp(
+              200,
+              Jason.encode!(%{
+                "id" => "cs_test_env_liveview_001",
+                "status" => "open",
+                "url" => "https://checkout.stripe.com/c/pay/cs_test_env_liveview_001",
+                "expires_at" => System.system_time(:second) + 1_800
+              })
+            )
+          end
+        ]
+      )
+
+      {:noreply, filled_socket} =
+        ServiceLive.handle_event(
+          "env_form_change",
+          %{
+            "repo_url" => "https://github.com/regents-ai/example-env",
+            "target_harness" => "openenv",
+            "title" => "3rail liveview env",
+            "description_md" => "Verify oracle=1.0 and nop=0.0",
+            "customer_contact_email" => "buyer@example.com"
+          },
+          env_socket
+        )
+
+      {:noreply, ok_socket} =
+        ServiceLive.handle_event("submit_env_self_serve", %{}, filled_socket)
+
+      assert is_nil(ok_socket.assigns.env_form_error)
+      receipt = ok_socket.assigns.env_checkout_result
+      assert receipt.checkout_url == "https://checkout.stripe.com/c/pay/cs_test_env_liveview_001"
+      assert receipt.tracking_url =~ "/techtree/track/#{receipt.order_id}#token="
+      assert is_binary(receipt.status_token)
+
+      # Reset button clears checkout receipt and generates a fresh request_id
+      {:noreply, reset_socket} =
+        ServiceLive.handle_event("reset_env_checkout", %{}, ok_socket)
+
+      assert is_nil(reset_socket.assigns.env_checkout_result)
+      assert reset_socket.assigns.env_request_id != ok_socket.assigns.env_request_id
+
+      # BreakUiFixtures worst mode for :environments returns stressed form fields cleanly
+      worst_env = BreakUiFixtures.service_assigns(:worst, Services.fetch!(:environments))
+      assert is_binary(worst_env.env_repo_url)
+      assert is_binary(worst_env.env_form_error)
+
+      # Discovery JSON for :environments also has zero internal cost/cents keys
+      env_disc_conn =
+        conn(:get, "/api/v1/techtree/environments/uplift")
+        |> RegentsWeb.Endpoint.call([])
+
+      refute Regents.Techtree.Factory.PilotTrace.contains_cost_key?(
+               Jason.decode!(env_disc_conn.resp_body)
+             )
+    end
+  end
+
   # --- Helpers ---
+
+  defp enable_stripe_mpp do
+    Application.put_env(:regents, :techtree_stripe,
+      secret_key: @test_secret,
+      webhook_secret: @test_whsec,
+      return_origins: ["https://regents.sh", "http://localhost:4002"],
+      network_id: "internal_techtree_test",
+      payment_method_types: ["card"]
+    )
+  end
+
+  defp build_stripe_mpp_header(challenge, spt, external_id \\ nil) do
+    payload =
+      %{"spt" => spt}
+      |> then(fn p -> if external_id, do: Map.put(p, "externalId", external_id), else: p end)
+
+    cred = %{
+      "challenge" => %{
+        "id" => challenge["id"],
+        "method" => "stripe",
+        "intent" => "charge",
+        "expires" => challenge["expires"],
+        "request" => challenge["request_base64url"]
+      },
+      "payload" => payload
+    }
+
+    "Payment " <> (cred |> Jason.encode!() |> Base.url_encode64(padding: false))
+  end
 
   defp valid_skill_payload do
     %{
@@ -1090,7 +1633,10 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
   end
 
   defp cleanup do
-    Repo.query!("TRUNCATE techtree_app.payment_settlements, techtree_app.stripe_events, techtree_app.webhook_quarantine CASCADE")
+    Repo.query!(
+      "TRUNCATE techtree_app.payment_settlements, techtree_app.stripe_events, techtree_app.webhook_quarantine CASCADE"
+    )
+
     Repo.query!("DELETE FROM techtree_app.job_orders WHERE title LIKE '3rail %'")
   end
 

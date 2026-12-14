@@ -31,12 +31,20 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
   import RegentsWeb.Techtree.Components.Marketing, only: [field: 1, opening: 1]
 
-  alias Regents.Techtree.Billing.SelfServe
+  alias Regents.Techtree.Billing.{Intake, RailCoordinator, SelfServe, StripeConfig}
   alias Regents.Techtree.Factory
   alias Regents.Techtree.Factory.{Order, SkillsX402Promo}
   alias Regents.Techtree.Train.Comparisons
-  alias RegentsWeb.Techtree.Components.{BookCall, Enquiry, SwarmVerifyPlayground, UpliftProcess}
-  alias RegentsWeb.Techtree.Services
+
+  alias RegentsWeb.Techtree.Components.{
+    AgentQuickstart,
+    BookCall,
+    Enquiry,
+    SwarmVerifyPlayground,
+    UpliftProcess
+  }
+
+  alias RegentsWeb.Techtree.{Services, SkillsX402Controller}
 
   @quoted "Contact us for a managed project quote."
   @tools_line "Open-source libraries and hosted services for your project, each named with its maker."
@@ -64,35 +72,58 @@ defmodule RegentsWeb.Techtree.ServiceLive do
         comparisons: Comparisons.list(),
         comparisons_page: 1,
         status_line: Services.status_line(),
-        terms: Services.terms()
+        terms: Services.terms(),
+        quickstart_tab: "probe",
+        show_challenge_preview: false
       )
 
     socket =
-      if service.id == :skills do
-        socket
-        |> assign(
-          page_title: service.name,
-          skills_title: @skills_title,
-          skills_line: @skills_line,
-          skills_promo: @skills_promo,
-          skills_upload: @skills_upload,
-          skills_quote: @skills_quote,
-          skills_outcome: @skills_outcome,
-          terms: skills_terms(),
-          skills_request_id: Ecto.UUID.generate(),
-          skills_preferred_model: SkillsX402Promo.default_model_id(),
-          skills_target_effort: SkillsX402Promo.default_effort(),
-          skills_synthesize_env: false,
-          skills_repo_url: "",
-          skills_upload_error: nil
-        )
-        |> allow_upload(:skills_materials,
-          accept: [".gz"],
-          max_entries: 1,
-          max_file_size: 5_242_880
-        )
-      else
-        socket
+      case service.id do
+        :skills ->
+          socket
+          |> assign(
+            page_title: service.name,
+            skills_title: @skills_title,
+            skills_line: @skills_line,
+            skills_promo: @skills_promo,
+            skills_upload: @skills_upload,
+            skills_quote: @skills_quote,
+            skills_outcome: @skills_outcome,
+            terms: skills_terms(),
+            skills_request_id: Ecto.UUID.generate(),
+            skills_preferred_model: SkillsX402Promo.default_model_id(),
+            skills_target_effort: SkillsX402Promo.default_effort(),
+            skills_synthesize_env: false,
+            skills_repo_url: "",
+            skills_upload_error: nil
+          )
+          |> allow_upload(:skills_materials,
+            accept: [".gz"],
+            max_entries: 1,
+            max_file_size: 5_242_880
+          )
+
+        :environments ->
+          socket
+          |> assign(
+            env_request_id: Ecto.UUID.generate(),
+            env_repo_url: "",
+            env_target_harness: "harbor",
+            env_title: "",
+            env_description_md: "",
+            env_contact_email: "",
+            env_form_error: nil,
+            env_checkout_result: nil,
+            stripe_configured?: StripeConfig.configured?()
+          )
+          |> allow_upload(:env_materials,
+            accept: [".gz"],
+            max_entries: 1,
+            max_file_size: 5_242_880
+          )
+
+        _other ->
+          socket
       end
 
     {:ok, socket}
@@ -128,6 +159,80 @@ defmodule RegentsWeb.Techtree.ServiceLive do
   @impl true
   def handle_event("comparisons_page", %{"page" => page}, socket) do
     {:noreply, assign(socket, :comparisons_page, Format.parse_page(page))}
+  end
+
+  def handle_event("select_quickstart_tab", %{"tab" => tab}, socket) do
+    {:noreply, assign(socket, :quickstart_tab, AgentQuickstart.normalize_tab(tab))}
+  end
+
+  def handle_event("toggle_challenge_preview", _params, socket) do
+    {:noreply, assign(socket, :show_challenge_preview, not socket.assigns.show_challenge_preview)}
+  end
+
+  def handle_event("env_form_change", params, %{assigns: %{live_action: :environments}} = socket) do
+    harness =
+      case params["target_harness"] do
+        v when v in ["harbor", "openenv", "verifiers"] -> v
+        _ -> socket.assigns.env_target_harness
+      end
+
+    {:noreply,
+     assign(socket,
+       env_repo_url: String.trim(params["repo_url"] || ""),
+       env_target_harness: harness,
+       env_title: String.slice(params["title"] || "", 0, 200),
+       env_description_md: params["description_md"] || "",
+       env_contact_email: String.trim(params["customer_contact_email"] || ""),
+       env_form_error: nil
+     )}
+  end
+
+  def handle_event(
+        "env_upload_remove",
+        %{"ref" => ref},
+        %{assigns: %{live_action: :environments}} = socket
+      ),
+      do: {:noreply, cancel_upload(socket, :env_materials, ref)}
+
+  def handle_event(
+        "reset_env_checkout",
+        _params,
+        %{assigns: %{live_action: :environments}} = socket
+      ) do
+    {:noreply,
+     assign(socket,
+       env_request_id: Ecto.UUID.generate(),
+       env_checkout_result: nil,
+       env_form_error: nil
+     )}
+  end
+
+  def handle_event(
+        "submit_env_self_serve",
+        _params,
+        %{assigns: %{live_action: :environments}} = socket
+      ) do
+    with false <- Regents.read_only?(),
+         {:ok, cfg} <- StripeConfig.get(),
+         {:ok, material} <- extract_env_form_material(socket),
+         {:ok, checkout} <- start_env_form_checkout(socket, cfg, material) do
+      {:noreply, assign(socket, env_checkout_result: checkout, env_form_error: nil)}
+    else
+      true ->
+        {:noreply,
+         assign(socket, :env_form_error, "Self-serve orders are temporarily unavailable.")}
+
+      :error ->
+        {:noreply,
+         assign(
+           socket,
+           :env_form_error,
+           "Stripe Checkout is not configured on this host. Use the 3-rail API below or contact us."
+         )}
+
+      {:error, message} when is_binary(message) ->
+        {:noreply, assign(socket, :env_form_error, message)}
+    end
   end
 
   def handle_event("skills_upload_change", params, %{assigns: %{live_action: :skills}} = socket) do
@@ -193,11 +298,9 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
-  # LiveView supplies this temporary path after enforcing the upload limit.
-  # sobelow_skip ["Traversal.FileModule"]
   defp open_skills_promo(%{path: path}, socket, actor) do
     result =
-      with {:ok, bytes} <- File.read(path) do
+      with {:ok, bytes} <- read_live_upload_bytes(path) do
         repo =
           case String.trim(socket.assigns.skills_repo_url || "") do
             "" -> nil
@@ -219,6 +322,103 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
     {:ok, result}
   end
+
+  defp extract_env_form_material(socket) do
+    params = %{
+      "repo_url" => socket.assigns.env_repo_url,
+      "target_harness" => socket.assigns.env_target_harness,
+      "description_md" => socket.assigns.env_description_md,
+      "expected_nop_reward" => 0.0
+    }
+
+    case uploaded_entries(socket, :env_materials) do
+      {[entry], []} -> extract_uploaded_env_archive(socket, entry, params)
+      {[], []} -> run_env_intake(params)
+      _ -> {:error, "Fix or remove the invalid .tar.gz file before submitting."}
+    end
+  end
+
+  defp extract_uploaded_env_archive(socket, entry, params) do
+    case consume_uploaded_entry(socket, entry, &read_uploaded_entry_bytes/1) do
+      {:ok, bytes} ->
+        params
+        |> Map.put("material_archive_base64", Base.encode64(bytes))
+        |> run_env_intake()
+
+      {:error, _reason} ->
+        {:error, "Could not read the uploaded .tar.gz file. Try selecting it again."}
+    end
+  end
+
+  defp read_uploaded_entry_bytes(%{path: path}), do: {:ok, read_live_upload_bytes(path)}
+
+  # LiveView supplies this temporary path after enforcing the 5 MiB upload limit.
+  # sobelow_skip ["Traversal.FileModule"]
+  defp read_live_upload_bytes(path), do: File.read(path)
+
+  defp run_env_intake(params) do
+    case Intake.extract_environment_material(params) do
+      {:ok, material} -> {:ok, material}
+      {:error, _code, message, _hint} -> {:error, message}
+    end
+  end
+
+  defp start_env_form_checkout(socket, cfg, material) do
+    default_origin = List.first(cfg.return_origins) || RegentsWeb.Endpoint.url()
+    success_url = "#{default_origin}/techtree/track/{ORDER_ID}?checkout=success"
+    cancel_url = "#{default_origin}/techtree/track/{ORDER_ID}?checkout=cancelled"
+
+    buyer_attrs =
+      %{
+        request_id: socket.assigns.env_request_id,
+        title: blank_to_nil(socket.assigns.env_title),
+        customer_contact_email: blank_to_nil(socket.assigns.env_contact_email),
+        repo_url: blank_to_nil(socket.assigns.env_repo_url)
+      }
+      |> maybe_put_env_human_account(Identity.human_actor(socket))
+
+    case Outage.read(fn ->
+           RailCoordinator.start_stripe_checkout(
+             :environments,
+             cfg,
+             material,
+             buyer_attrs,
+             success_url,
+             cancel_url
+           )
+         end) do
+      {:ok, {:ok, order, checkout_url, _resumed?}} ->
+        token = SkillsX402Controller.sign_status_token(order)
+
+        {:ok,
+         %{
+           order_id: order.id,
+           checkout_url: checkout_url,
+           status_token: token,
+           tracking_url: "/techtree/track/#{order.id}#token=#{token}",
+           material_sha256: order.material_sha256,
+           expires_at: order.stripe_expires_at
+         }}
+
+      {:ok, {:error, _code, message, _hint}} ->
+        {:error, message}
+
+      :database_down ->
+        {:error, "Self-serve checkout is temporarily unavailable. Try again shortly."}
+    end
+  end
+
+  defp maybe_put_env_human_account(attrs, %{id: id}) when is_integer(id),
+    do: Map.put(attrs, :human_account_id, id)
+
+  defp maybe_put_env_human_account(attrs, _), do: attrs
+
+  defp blank_to_nil(v) when is_binary(v) do
+    trimmed = String.trim(v)
+    if trimmed == "", do: nil, else: trimmed
+  end
+
+  defp blank_to_nil(_), do: nil
 
   defp request_link(id),
     do: "[Contact us](/techtree/services/#{id}#contact)"
@@ -265,14 +465,14 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
     [Upload a Skill](/techtree/services/skills#service-enquiry-skills)
 
-    ## Call-less API (Base x402, Tempo MPP & Stripe Checkout)
+    ## Call-less API (Base x402, Tempo MPP, Stripe MPP & Stripe Checkout)
 
     Any developer or AI agent can submit directly without an account or sales call for **$#{SkillsX402Promo.price_usdc()}** (#{SkillsX402Promo.max_slots()} promo slots):
 
     - **Base x402 v2:** `POST /api/v1/techtree/skills/uplift/x402` (`#{SkillsX402Promo.price_usdc()} USDC` on Base `eip155:8453`)
-    - **Tempo MPP:** `POST /api/v1/techtree/skills/uplift/mpp` (`#{SkillsX402Promo.price_usdc()} USDC.e` on Tempo `eip155:4217`)
+    - **Tempo MPP & Stripe MPP (SPT):** `POST /api/v1/techtree/skills/uplift/mpp` (`#{SkillsX402Promo.price_usdc()} USDC.e` on Tempo `eip155:4217` or `$#{SkillsX402Promo.price_usdc()} USD` via Stripe `method="stripe"` Shared Payment Token)
     - **Stripe Checkout:** `POST /api/v1/techtree/skills/uplift/stripe` (`$#{SkillsX402Promo.price_usdc()} USD` card / Apple Pay / Link)
-    - **Dual-rail (crypto):** `POST /api/v1/techtree/skills/uplift` (Base x402, Tempo MPP, and Arc USDC)
+    - **Dual-rail (x402 + MPP):** `POST /api/v1/techtree/skills/uplift` (Base x402, Tempo MPP, Stripe MPP, and Arc USDC)
 
     Send plain JSON (`skill_md` + at least 3 `{prompt, answer, wrong}` or `Skill2Env` `{prompt, checks}` `cases`, OR bare `skill_md` with `synthesize_env: true` so Techtree builds the Initial Env automatically), or `material_archive_base64` (`.tar.gz`). Always declare `preferred_model` (defaults to and recommends **`gemini-4-neon` at `high` effort** via `target_effort`; also supports `claude-opus-5-5`, `claude-fable-5-2`, `gpt-6.2-astra`, `gpt-6.2-sol`, and latest open-weight `inkling-2-mini` / `qwen4-35b-a3b`), plus optional `repo_url` (`Repo2RLEnv`), `traces` (`NeMo-Relay`), and `collateral_urls`. Every completed run delivers both the revised `SKILL.md` and coupled `Initial Env` → `Final Env` evaluation suites on Fileverse.io with live status tracking, signed `status_token` package downloads, and full $#{SkillsX402Promo.price_usdc()} refund support. Read rails, terms, and schema at [GET /api/v1/techtree/skills/uplift](/api/v1/techtree/skills/uplift).
 
@@ -404,14 +604,14 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
     #{service.promise}
 
-    ## Call-less Environment Uplift API (Base x402, Tempo MPP & Stripe Checkout)
+    ## Call-less Environment Uplift API (Base x402, Tempo MPP, Stripe MPP & Stripe Checkout)
 
     Submit a Harbor, OpenEnv, or Verifiers environment bundle (`.tar.gz`) or inline JSON (`repo_url`, `skill_md`, `description_md`, or `harbor_tasks`) directly without an account or sales call for **$#{env_price}** (#{env_slots} self-serve slots):
 
     - **Base x402 v2:** `POST /api/v1/techtree/environments/uplift/x402` (`#{env_price} USDC` on Base `eip155:8453`)
-    - **Tempo MPP:** `POST /api/v1/techtree/environments/uplift/mpp` (`#{env_price} USDC.e` on Tempo `eip155:4217`)
+    - **Tempo MPP & Stripe MPP (SPT):** `POST /api/v1/techtree/environments/uplift/mpp` (`#{env_price} USDC.e` on Tempo `eip155:4217` or `$#{env_price} USD` via Stripe `method="stripe"` Shared Payment Token)
     - **Stripe Checkout:** `POST /api/v1/techtree/environments/uplift/stripe` (`$#{env_price} USD` card / Apple Pay / Link)
-    - **Dual-rail (crypto):** `POST /api/v1/techtree/environments/uplift` (Base x402, Tempo MPP, and Arc USDC)
+    - **Dual-rail (x402 + MPP):** `POST /api/v1/techtree/environments/uplift` (Base x402, Tempo MPP, Stripe MPP, and Arc USDC)
 
     Read rails, schema, and soundness requirements (`oracle=1.0`, `nop=0.0`) at [GET /api/v1/techtree/environments/uplift](/api/v1/techtree/environments/uplift).
 
@@ -880,61 +1080,12 @@ defmodule RegentsWeb.Techtree.ServiceLive do
           </Primitives.button>
         </form>
 
-        <div id="skills-x402-callout" class="skills-promo__upload">
-          <h3>Permissionless 3-Rail API (Base x402, Tempo MPP &amp; Stripe)</h3>
-          <p>
-            Submit directly from any CLI, <code>x402</code>
-            client, <code>mppx</code>
-            agent, or card checkout — no Regents account required — for
-            <strong>${SkillsX402Promo.price_usdc()}</strong>
-            ({Format.plural(SkillsX402Promo.max_slots(), "promo slot", "promo slots")}):
-          </p>
-          <ul>
-            <li>
-              <strong>Base x402 v2:</strong>
-              <code>POST /api/v1/techtree/skills/uplift/x402</code>
-            </li>
-            <li>
-              <strong>Tempo MPP:</strong>
-              <code>POST /api/v1/techtree/skills/uplift/mpp</code>
-            </li>
-            <li>
-              <strong>Stripe Checkout (USD card):</strong>
-              <code>POST /api/v1/techtree/skills/uplift/stripe</code>
-            </li>
-            <li>
-              <strong>Dual-rail (Base x402 + Tempo MPP + Arc):</strong>
-              <code>POST /api/v1/techtree/skills/uplift</code>
-            </li>
-          </ul>
-          <p>
-            Send inline JSON (<code>skill_md</code>
-            + at least 3 classic or <code>Skill2Env</code>
-            rubric <code>cases</code>, OR bare <code>skill_md</code>
-            with <code>synthesize_env: true</code>) or a
-            <code>material_archive_base64</code> <code>.tar.gz</code>, with
-            <code>preferred_model</code>
-            (defaults to and recommends <code>gemini-4-neon</code>
-            at <code>high</code>
-            effort via <code>target_effort</code>; also supports <code>claude-opus-5-5</code>, <code>claude-fable-5-2</code>, <code>gpt-6.2-astra</code>, <code>gpt-6.2-sol</code>, <code>inkling-2-mini</code>, and <code>qwen4-35b-a3b</code>) and optional
-            <code>repo_url</code>
-            (<code>Repo2RLEnv</code>), <code>traces</code>
-            (<code>NeMo-Relay</code>), and <code>collateral_urls</code>. Completed runs deliver the revised Skill plus coupled
-            <code>Initial Env</code>
-            <span class="tt-dir-arrow" aria-hidden="true">→</span>
-            <code>Final Env</code>
-            evaluation suites on Fileverse.io with
-            live status polling, signed <code>status_token</code>
-            package downloads, and full
-            ${SkillsX402Promo.price_usdc()} refund support.
-          </p>
-          <p>
-            <a class="text-link" href="/api/v1/techtree/skills/uplift">
-              Inspect discovery metadata &amp; rails
-              <span class="tt-dir-arrow" aria-hidden="true">→</span>
-            </a>
-          </p>
-        </div>
+        <AgentQuickstart.workbench
+          id="skills-x402-callout"
+          lane={:skills}
+          active_tab={@quickstart_tab}
+          show_preview={@show_challenge_preview}
+        />
       </section>
 
       <section
@@ -999,11 +1150,21 @@ defmodule RegentsWeb.Techtree.ServiceLive do
         book_call={false}
       >
         <:actions>
+          <a
+            :if={@service.id == :environments}
+            class="rg-button rg-button--primary"
+            href="#environments-self-serve"
+          >
+            Order self-serve (${SelfServe.price_usdc(:environments)})
+          </a>
           <BookCall.book_call />
           <a
             class={[
               "rg-button",
-              if(is_nil(BookCall.address()), do: "rg-button--primary", else: "rg-button--secondary")
+              if(@service.id != :environments and is_nil(BookCall.address()),
+                do: "rg-button--primary",
+                else: "rg-button--secondary"
+              )
             ]}
             href={@mailto}
           >
@@ -1018,18 +1179,18 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
       <section
         :if={@service.id == :environments}
-        id="environments-3rail-callout"
+        id="environments-self-serve"
         class="mk-section"
         aria-labelledby="environments-3rail-title"
       >
         <header class="mk-section__head">
-          <p class="mk-eyebrow">Self-serve API</p>
+          <p class="mk-eyebrow">Self-serve uplift</p>
           <h2 id="environments-3rail-title">
-            3-Rail Environment Uplift API (Base x402, Tempo MPP &amp; Stripe)
+            Submit an Environment by browser or 3-rail API
           </h2>
           <p>
             Submit Harbor, OpenEnv, or Verifiers tasks directly — no Regents account required —
-            for <strong>${SelfServe.price_usdc(:environments)}</strong>
+            for <strong class="tt-num">${SelfServe.price_usdc(:environments)}</strong>
             ({Format.plural(
               SelfServe.max_slots(:environments),
               "self-serve slot",
@@ -1039,31 +1200,178 @@ defmodule RegentsWeb.Techtree.ServiceLive do
             soundness gates.
           </p>
         </header>
-        <div class="skills-promo__upload">
-          <ul>
-            <li>
-              <strong>Base x402 v2:</strong>
-              <code>POST /api/v1/techtree/environments/uplift/x402</code>
-            </li>
-            <li>
-              <strong>Tempo MPP:</strong>
-              <code>POST /api/v1/techtree/environments/uplift/mpp</code>
-            </li>
-            <li>
-              <strong>Stripe Checkout (USD card):</strong>
-              <code>POST /api/v1/techtree/environments/uplift/stripe</code>
-            </li>
-            <li>
-              <strong>Dual-rail (Base x402 + Tempo MPP + Arc):</strong>
-              <code>POST /api/v1/techtree/environments/uplift</code>
-            </li>
-          </ul>
-          <p>
-            <a class="text-link" href="/api/v1/techtree/environments/uplift">
-              Inspect Environment Uplift discovery metadata &amp; rails
-              <span class="tt-dir-arrow" aria-hidden="true">→</span>
-            </a>
-          </p>
+
+        <div class="tt-env-grid">
+          <div id="environments-browser-checkout" class="tt-env-form">
+            <h3>Start by card (Stripe Checkout)</h3>
+            <p class="tt-quickstart__lead">
+              Validate your repository URL, task spec, or <code>.tar.gz</code> archive at $0 before
+              paying. Full automatic refund if soundness gates fail.
+            </p>
+
+            <div :if={@env_checkout_result} id="env-checkout-receipt" class="tt-env-receipt">
+              <Primitives.notice tone="success">
+                Order reserved and verified at $0. Open Stripe Checkout to fund your run, and keep
+                your private status token to track progress without signing in.
+              </Primitives.notice>
+              <dl class="tt-quickstart__rails">
+                <div>
+                  <dt>Order ID</dt>
+                  <dd><code class="tt-num">{@env_checkout_result.order_id}</code></dd>
+                </div>
+                <div>
+                  <dt>Archive SHA-256</dt>
+                  <dd><code class="tt-num">{@env_checkout_result.material_sha256}</code></dd>
+                </div>
+              </dl>
+              <div class="tt-env-receipt__actions">
+                <a
+                  :if={@env_checkout_result.checkout_url}
+                  id="env-checkout-continue"
+                  class="rg-button rg-button--primary"
+                  href={@env_checkout_result.checkout_url}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  Continue to Stripe Checkout <span aria-hidden="true">↗</span>
+                </a>
+                <a
+                  id="env-checkout-track"
+                  class="rg-button rg-button--secondary"
+                  href={@env_checkout_result.tracking_url}
+                >
+                  Open live tracker
+                </a>
+                <Primitives.copy_button
+                  id="env-checkout-copy-token"
+                  variant="secondary"
+                  text={@env_checkout_result.status_token}
+                >
+                  Copy status token
+                </Primitives.copy_button>
+                <Primitives.button
+                  type="button"
+                  variant="secondary"
+                  phx-click="reset_env_checkout"
+                >
+                  Start another
+                </Primitives.button>
+              </div>
+            </div>
+
+            <form
+              :if={!@env_checkout_result and !Regents.read_only?()}
+              id="env-self-serve-form"
+              class="skills-promo__upload tt-env-form__inner"
+              phx-change="env_form_change"
+              phx-submit="submit_env_self_serve"
+              phx-drop-target={@uploads.env_materials.ref}
+            >
+              <Primitives.notice :if={!@stripe_configured?} tone="info">
+                Stripe Checkout is not enabled on this host. Use the 3-rail API workbench or request
+                an invoice below.
+              </Primitives.notice>
+              <Primitives.notice :if={@env_form_error} tone="warning">
+                {@env_form_error}
+              </Primitives.notice>
+
+              <label for="env-repo-url" class="skills-promo__label">
+                GitHub repository URL (optional if uploading archive or spec)
+              </label>
+              <input
+                id="env-repo-url"
+                type="url"
+                name="repo_url"
+                maxlength="2048"
+                value={@env_repo_url}
+                placeholder="https://github.com/org/repo"
+              />
+
+              <label for="env-target-harness" class="skills-promo__label">
+                Target harness
+              </label>
+              <select id="env-target-harness" name="target_harness">
+                <option value="harbor" selected={@env_target_harness == "harbor"}>
+                  Harbor (default)
+                </option>
+                <option value="openenv" selected={@env_target_harness == "openenv"}>OpenEnv</option>
+                <option value="verifiers" selected={@env_target_harness == "verifiers"}>
+                  Verifiers
+                </option>
+              </select>
+
+              <label for="env-title" class="skills-promo__label">
+                Project title (optional)
+              </label>
+              <input
+                id="env-title"
+                type="text"
+                name="title"
+                maxlength="200"
+                value={@env_title}
+                placeholder="Parser Harbor environment"
+              />
+
+              <label for="env-description" class="skills-promo__label">
+                Task specification or prompt notes (optional)
+              </label>
+              <textarea
+                id="env-description"
+                name="description_md"
+                rows="3"
+                placeholder="Describe target tasks, oracle check commands, and failure modes."
+              >{@env_description_md}</textarea>
+
+              <label for={@uploads.env_materials.ref} class="skills-promo__label">
+                Optional environment archive (.tar.gz, up to 5 MB)
+              </label>
+              <.live_file_input upload={@uploads.env_materials} />
+              <p :for={error <- upload_errors(@uploads.env_materials)} role="alert">
+                {skills_upload_message(error)}
+              </p>
+              <div :for={entry <- @uploads.env_materials.entries} class="skills-promo__entry">
+                <p :for={error <- upload_errors(@uploads.env_materials, entry)} role="alert">
+                  {skills_upload_message(error)}
+                </p>
+                <Primitives.button
+                  type="button"
+                  variant="secondary"
+                  phx-click="env_upload_remove"
+                  phx-value-ref={entry.ref}
+                >
+                  Remove file
+                </Primitives.button>
+              </div>
+
+              <label for="env-contact-email" class="skills-promo__label">
+                Receipt email (optional)
+              </label>
+              <input
+                id="env-contact-email"
+                type="email"
+                name="customer_contact_email"
+                maxlength="320"
+                value={@env_contact_email}
+                placeholder="you@company.com"
+              />
+
+              <Primitives.button
+                id="env-self-serve-submit"
+                type="submit"
+                disabled={!@stripe_configured?}
+                phx-disable-with="Validating at $0…"
+              >
+                Validate &amp; open Stripe Checkout (${SelfServe.price_usdc(:environments)})
+              </Primitives.button>
+            </form>
+          </div>
+
+          <AgentQuickstart.workbench
+            id="environments-3rail-callout"
+            lane={:environments}
+            active_tab={@quickstart_tab}
+            show_preview={@show_challenge_preview}
+          />
         </div>
       </section>
 

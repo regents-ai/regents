@@ -3055,7 +3055,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
   def service_assigns(:worst, service) do
     cat = BreakUi.catalog()
 
-    %{
+    base = %{
       service: %{
         service
         | name: "#{service.name} · #{cat.german_compound} · #{cat.rtl_name}",
@@ -3063,6 +3063,17 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       },
       comparisons: worst_comparisons()
     }
+
+    if service.id == :environments do
+      Map.merge(base, %{
+        env_repo_url: cat.long_url,
+        env_title: "#{cat.german_compound} · #{cat.rtl_name}",
+        env_contact_email: cat.long_email,
+        env_form_error: "#{cat.xss_literal} · #{cat.long_paragraph}"
+      })
+    else
+      base
+    end
   end
 
   def service_assigns(:huge, _service) do

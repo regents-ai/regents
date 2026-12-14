@@ -325,7 +325,14 @@ techtree_stripe_opts =
       Regents.Techtree.Billing.StripeConfig.parse_return_origins!(
         System.get_env("TECHTREE_STRIPE_RETURN_ORIGINS"),
         allow_local?: config_env() != :prod
-      )
+      ),
+    network_id: System.get_env("TECHTREE_STRIPE_NETWORK_ID"),
+    payment_method_types:
+      (System.get_env("TECHTREE_STRIPE_MPP_PAYMENT_METHOD_TYPES") || "")
+      |> String.split(",", trim: true)
+      |> Enum.map(&String.trim/1)
+      |> Enum.reject(&(&1 == "")),
+    spt_api_version: System.get_env("TECHTREE_STRIPE_SPT_API_VERSION")
   ]
   |> Enum.reject(fn {_k, v} -> v in [nil, "", []] end)
 

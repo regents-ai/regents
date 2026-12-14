@@ -4,6 +4,7 @@ defmodule Regents.Techtree.Billing.StripeAndWorkersTest do
   alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Repo
   alias Regents.Techtree.Billing
+
   alias Regents.Techtree.Billing.{
     Notice,
     RailCoordinator,
@@ -17,6 +18,7 @@ defmodule Regents.Techtree.Billing.StripeAndWorkersTest do
     StripeSync,
     WebhookQuarantine
   }
+
   alias Regents.Techtree.Factory
   alias Regents.Techtree.Factory.Order
   alias Regents.Techtree.Factory.Order.SelfServeAutoRelease
@@ -231,7 +233,13 @@ defmodule Regents.Techtree.Billing.StripeAndWorkersTest do
 
       assert {:ok, :recorded} == Notice.record(payload)
       assert {:ok, :repeat} == Notice.record(payload)
-      assert {:ok, :ignored} == Notice.record(%{"id" => "evt_x", "type" => "customer.created", "data" => %{"object" => %{}}})
+
+      assert {:ok, :ignored} ==
+               Notice.record(%{
+                 "id" => "evt_x",
+                 "type" => "customer.created",
+                 "data" => %{"object" => %{}}
+               })
     end
 
     test "quarantines plausible failed webhooks with dedup, cap, and replays after secret fix" do
@@ -252,8 +260,13 @@ defmodule Regents.Techtree.Billing.StripeAndWorkersTest do
 
       # Fails against old secret -> quarantine stores once, then deduplicates
       assert :error == Notice.verify(raw, [sig_with_new], @test_whsec, now)
-      assert {:ok, :stored} == WebhookQuarantine.quarantine("techtree_stripe", raw, [sig_with_new], now: now)
-      assert {:ok, :duplicate} == WebhookQuarantine.quarantine("techtree_stripe", raw, [sig_with_new], now: now)
+
+      assert {:ok, :stored} ==
+               WebhookQuarantine.quarantine("techtree_stripe", raw, [sig_with_new], now: now)
+
+      assert {:ok, :duplicate} ==
+               WebhookQuarantine.quarantine("techtree_stripe", raw, [sig_with_new], now: now)
+
       assert WebhookQuarantine.pending_count() == 1
 
       # Cap reached rejects second distinct event when max_pending: 1
@@ -267,9 +280,15 @@ defmodule Regents.Techtree.Billing.StripeAndWorkersTest do
                )
 
       # Unactionable payload is ignored without DB write
-      unactionable = Jason.encode!(%{"id" => "evt_bad", "type" => "ping", "data" => %{"object" => %{}}})
+      unactionable =
+        Jason.encode!(%{"id" => "evt_bad", "type" => "ping", "data" => %{"object" => %{}}})
+
       sig_unact = "t=#{now},v1=#{Notice.signature(unactionable, now, new_secret)}"
-      assert {:ok, :ignored} == WebhookQuarantine.quarantine("techtree_stripe", unactionable, [sig_unact], now: now)
+
+      assert {:ok, :ignored} ==
+               WebhookQuarantine.quarantine("techtree_stripe", unactionable, [sig_unact],
+                 now: now
+               )
 
       # Dry run with rotated secret reports replayable without mutating
       assert {:ok, %{checked: 1, replayed: 1, dry_run: true}} =
@@ -982,7 +1001,11 @@ defmodule Regents.Techtree.Billing.StripeAndWorkersTest do
 
       assert_receive {:telemetry_event, [:regents, :techtree, :billing, :refund],
                       %{amount_cents: 100},
-                      %{rail: "stripe_checkout", status: "succeeded", offer: "skills-pilot-x402-v1"}}
+                      %{
+                        rail: "stripe_checkout",
+                        status: "succeeded",
+                        offer: "skills-pilot-x402-v1"
+                      }}
 
       # Watchdog P1-2: subsequent charge.refunded / charge.refund.updated webhooks MUST
       # short-circuit as :already_refunded with zero duplicate refund metrics.
@@ -1155,6 +1178,271 @@ defmodule Regents.Techtree.Billing.StripeAndWorkersTest do
     end
   end
 
+  describe "Phase 3 — Stripe MPP (method=\"stripe\" Shared Payment Tokens)" do
+    test "StripeConfig.mpp_config/0 fails closed without network_id and parses options when set" do
+      assert :error == StripeConfig.mpp_config()
+      refute StripeConfig.mpp_enabled?()
+
+      Application.put_env(:regents, :techtree_stripe,
+        secret_key: @test_secret,
+        webhook_secret: @test_whsec,
+        return_origins: @test_origins,
+        network_id: "bad network with spaces!"
+      )
+
+      assert :error == StripeConfig.mpp_config()
+
+      Application.put_env(:regents, :techtree_stripe,
+        secret_key: @test_secret,
+        webhook_secret: @test_whsec,
+        return_origins: @test_origins,
+        network_id: "internal_techtree_net",
+        payment_method_types: ["card", "link", "bogus_pm"],
+        spt_api_version: "2026-09-30.preview"
+      )
+
+      assert {:ok, mpp_cfg} = StripeConfig.mpp_config()
+      assert StripeConfig.mpp_enabled?()
+      assert mpp_cfg.network_id == "internal_techtree_net"
+      assert mpp_cfg.payment_method_types == ["card", "link"]
+      assert mpp_cfg.spt_api_version == "2026-09-30.preview"
+      assert mpp_cfg.livemode == false
+    end
+
+    test "Stripe.create_spt_payment_intent/1 encodes SPT params, preview version, scrubs secrets, and omits COGS" do
+      parent = self()
+
+      stub_stripe(fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        send(parent, {:spt_req, conn.method, conn.request_path, conn.req_headers, body})
+
+        conn
+        |> Plug.Conn.put_resp_content_type("application/json")
+        |> Plug.Conn.send_resp(
+          200,
+          Jason.encode!(%{
+            "id" => "pi_test_spt_001",
+            "status" => "succeeded",
+            "livemode" => false,
+            "currency" => "usd",
+            "amount" => 100,
+            "amount_received" => 100,
+            "latest_charge" => "ch_test_spt_001"
+          })
+        )
+      end)
+
+      assert Stripe.valid_spt?("spt_test_1234567890abcdef")
+      refute Stripe.valid_spt?("pm_card_visa")
+
+      refute String.contains?(
+               Stripe.scrub("failed for spt_test_secret12345", nil),
+               "spt_test_secret12345"
+             )
+
+      assert {:error, {400, _}} =
+               Stripe.create_spt_payment_intent(%{
+                 order_id: Ecto.UUID.generate(),
+                 offer: "skills-pilot-x402-v1",
+                 lane: :skills,
+                 amount_cents: 100,
+                 material_sha256: String.duplicate("a", 64),
+                 description: "Techtree Skill Uplift",
+                 spt: "not_an_spt"
+               })
+
+      assert {:ok, %{"id" => "pi_test_spt_001"}} =
+               Stripe.create_spt_payment_intent(%{
+                 order_id: "00000000-0000-4000-8000-000000000001",
+                 offer: "skills-pilot-x402-v1",
+                 lane: :skills,
+                 amount_cents: 100,
+                 material_sha256: String.duplicate("a", 64),
+                 description: "Techtree Skill Uplift",
+                 spt: "spt_test_1234567890abcdef",
+                 payment_method_types: ["card"],
+                 challenge_id: "mpp_ch_123",
+                 external_id: "agent-run-42"
+               })
+
+      assert_receive {:spt_req, "POST", "/v1/payment_intents", headers, body}
+      headers_map = Map.new(headers)
+      assert headers_map["stripe-version"] == "2026-09-30.preview"
+      assert headers_map["idempotency-key"] =~ "techtree-spt-00000000-0000-4000-8000-000000000001"
+
+      decoded = URI.decode_query(body)
+      assert decoded["amount"] == "100"
+      assert decoded["currency"] == "usd"
+      assert decoded["confirm"] == "true"
+      assert decoded["payment_method_types[0]"] == "card"
+
+      assert decoded["payment_method_data[shared_payment_granted_token]"] ==
+               "spt_test_1234567890abcdef"
+
+      assert decoded["metadata[machine_payment]"] == "true"
+      assert decoded["metadata[mpp_challenge_id]"] == "mpp_ch_123"
+      assert decoded["metadata[external_id]"] == "agent-run-42"
+      refute Map.has_key?(decoded, "metadata[cogs_cap_cents]")
+      refute Map.has_key?(decoded, "metadata[cogs_limit_cents]")
+    end
+
+    test "PaymentRails builds and verifies HMAC-bound method=\"stripe\" MPP challenges and Payment-Receipt" do
+      alias Regents.Techtree.Factory.PaymentRails
+
+      secret = "test-mpp-secret-key"
+      sha = String.duplicate("d", 64)
+      stripe_mpp = %{network_id: "internal_net_1", payment_method_types: ["card"]}
+
+      [ch] =
+        PaymentRails.build_mpp_challenges(nil, secret,
+          price_cents: 1_000,
+          description: "Techtree Environment Uplift",
+          methods: ["stripe"],
+          stripe_mpp: stripe_mpp,
+          material_sha256: sha
+        )
+
+      assert ch.method == "stripe"
+      assert ch.intent == "charge"
+      assert ch.request["amount"] == "1000"
+      assert ch.request["currency"] == "usd"
+      assert ch.request["decimals"] == 2
+      assert ch.request["methodDetails"]["networkId"] == "internal_net_1"
+      assert ch.request["methodDetails"]["metadata"]["material_sha256"] == sha
+      assert ch.header =~ ~s(method="stripe")
+
+      cred_token =
+        %{
+          "challenge" => %{
+            "id" => ch.id,
+            "method" => "stripe",
+            "intent" => "charge",
+            "expires" => ch.expires,
+            "request" => ch.request_b64
+          },
+          "payload" => %{"spt" => "spt_test_abcdef1234567890", "externalId" => "ext-9"}
+        }
+        |> Jason.encode!()
+        |> Base.url_encode64(padding: false)
+
+      assert {:ok, verified} =
+               PaymentRails.decode_and_verify_mpp_credential(cred_token, nil, secret,
+                 price_cents: 1_000,
+                 stripe_mpp: stripe_mpp
+               )
+
+      assert verified.payload_type == :spt
+      assert verified.spt == "spt_test_abcdef1234567890"
+      assert verified.external_id == "ext-9"
+      assert verified.challenge_material_sha256 == sha
+
+      # Fail closed if stripe_mpp config is absent or network_id mismatches
+      assert {:error, _} =
+               PaymentRails.decode_and_verify_mpp_credential(cred_token, nil, secret,
+                 price_cents: 1_000,
+                 stripe_mpp: nil
+               )
+
+      assert {:error, _} =
+               PaymentRails.decode_and_verify_mpp_credential(cred_token, nil, secret,
+                 price_cents: 1_000,
+                 stripe_mpp: %{network_id: "other_net"}
+               )
+
+      # Payment-Receipt encoding for method="stripe"
+      receipt_b64 =
+        PaymentRails.encode_payment_receipt(%{
+          method: "stripe",
+          reference: "pi_test_999",
+          amount: "1000",
+          challenge_id: ch.id,
+          external_id: "ext-9"
+        })
+
+      receipt = receipt_b64 |> Base.url_decode64!(padding: false) |> Jason.decode!()
+      assert receipt["status"] == "success"
+      assert receipt["method"] == "stripe"
+      assert receipt["reference"] == "pi_test_999"
+      assert receipt["currency"] == "usd"
+      assert receipt["amount"] == "1000"
+      assert receipt["externalId"] == "ext-9"
+    end
+
+    test "StripeRefundWorker refunds an SPT-settled order and StripeReconcileWorker safely skips spt: orders" do
+      {:ok, order} =
+        Factory.prepare_stripe_order(%{
+          lane: :skills,
+          offer: "skills-pilot-x402-v1",
+          title: "Stripe test spt refund",
+          price_cents: 100,
+          diagnostic_fee_cents: 0,
+          cogs_cap_cents: 2_500,
+          material_archive: <<1, 2, 3>>,
+          material_sha256: String.duplicate("e", 64),
+          material_size: 3,
+          stripe_expires_at: DateTime.add(DateTime.utc_now(), 1_800, :second)
+        })
+
+      {:ok, paid} =
+        Order.complete_stripe_order(
+          order,
+          %{
+            payment_reference: "stripe:pi:pi_test_spt_ref_1",
+            stripe_checkout_session_id: "spt:pi_test_spt_ref_1",
+            stripe_payment_intent_id: "pi_test_spt_ref_1",
+            stripe_charge_id: "ch_test_spt_ref_1",
+            stripe_synced_at: DateTime.utc_now()
+          },
+          actor: @sys
+        )
+
+      assert RailCoordinator.resolve_rail_string(paid) == "stripe_mpp"
+      serialized = RailCoordinator.serialize_payment(paid)
+      assert serialized.rail == "stripe_mpp"
+      assert serialized.stripe_checkout_session_id == nil
+      assert serialized.stripe_payment_intent_id == "pi_test_spt_ref_1"
+
+      # Reconcile worker must NOT call Stripe Checkout Sessions API for spt: orders
+      stub_stripe(fn _conn ->
+        flunk("StripeReconcileWorker should not call Stripe for spt: orders")
+      end)
+
+      assert :ok == StripeReconcileWorker.perform(%Oban.Job{args: %{"order_id" => paid.id}})
+
+      # Now close as failed (100% refund due) and verify StripeRefundWorker refunds pi_test_spt_ref_1
+      {:ok, failed} =
+        Factory.fail_order(
+          paid,
+          %{external_job_id: "job-spt-fail-1"},
+          actor: @sys
+        )
+
+      assert failed.refund_cents == 100
+      assert failed.refund_state == :refund_due
+
+      stub_stripe(fn conn ->
+        assert conn.request_path == "/v1/refunds"
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        decoded = URI.decode_query(body)
+        assert decoded["payment_intent"] == "pi_test_spt_ref_1"
+        assert decoded["amount"] == "100"
+
+        conn
+        |> Plug.Conn.put_resp_content_type("application/json")
+        |> Plug.Conn.send_resp(
+          200,
+          Jason.encode!(%{"id" => "re_test_spt_001", "status" => "succeeded"})
+        )
+      end)
+
+      assert :ok == StripeRefundWorker.perform(%Oban.Job{args: %{"order_id" => failed.id}})
+      {:ok, refunded} = Factory.get_bridge_order(failed.id, actor: @sys)
+      assert refunded.refund_state == :refunded
+      assert refunded.stripe_refund_reference == "re_test_spt_001"
+      assert %DateTime{} = refunded.refunded_at
+    end
+  end
+
   # --- Helpers ---
 
   defp configure_test_stripe do
@@ -1171,7 +1459,9 @@ defmodule Regents.Techtree.Billing.StripeAndWorkersTest do
 
   defp create_stripe_order(lane, session_id, price_cents, overrides \\ []) do
     offer = if lane == :environments, do: "environments-uplift-v1", else: "skills-pilot-x402-v1"
-    expires_at = Keyword.get(overrides, :stripe_expires_at, DateTime.add(DateTime.utc_now(), 1_800, :second))
+
+    expires_at =
+      Keyword.get(overrides, :stripe_expires_at, DateTime.add(DateTime.utc_now(), 1_800, :second))
 
     {:ok, order} =
       Factory.prepare_stripe_order(%{
@@ -1203,7 +1493,10 @@ defmodule Regents.Techtree.Billing.StripeAndWorkersTest do
   end
 
   defp cleanup_billing_rows do
-    Repo.query!("TRUNCATE techtree_app.payment_settlements, techtree_app.stripe_events, techtree_app.webhook_quarantine CASCADE")
+    Repo.query!(
+      "TRUNCATE techtree_app.payment_settlements, techtree_app.stripe_events, techtree_app.webhook_quarantine CASCADE"
+    )
+
     Repo.query!("DELETE FROM techtree_app.job_orders WHERE title LIKE 'Stripe test %'")
   end
 

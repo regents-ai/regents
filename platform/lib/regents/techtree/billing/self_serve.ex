@@ -218,9 +218,8 @@ defmodule Regents.Techtree.Billing.SelfServe do
     %{
       offer: @environments_offer,
       lane: "environments",
-      price_cents: cents,
       price_usdc: SkillsX402Promo.format_cents_usdc(cents),
-      diagnostic_fee_cents: diagnostic_fee_cents(:environments),
+      diagnostic_fee_usdc: SkillsX402Promo.format_cents_usdc(diagnostic_fee_cents(:environments)),
       max_slots: max_s,
       slots_used: used,
       slots_remaining: remaining,

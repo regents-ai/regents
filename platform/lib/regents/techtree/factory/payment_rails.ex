@@ -13,6 +13,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
 
   alias RegentPayments.{CanonicalJSON, USDC}
   alias Regents.Chain.Address
+  alias Regents.Techtree.Billing.Stripe
   alias Regents.Techtree.Factory.SkillsX402Promo
 
   @tempo_chain_id 4217
@@ -126,6 +127,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     native_wei = Integer.to_string(arc_native_wei(cents))
     stripe_enabled? = Keyword.get(opts, :stripe_configured, false)
     stripe_endpoint = Keyword.get(opts, :stripe_endpoint)
+    stripe_mpp = Keyword.get(opts, :stripe_mpp)
 
     crypto_rails = [
       %{
@@ -206,8 +208,34 @@ defmodule Regents.Techtree.Factory.PaymentRails do
       }
     ]
 
-    if stripe_enabled? do
-      crypto_rails ++
+    stripe_mpp_rails =
+      case stripe_mpp do
+        %{network_id: network_id} = cfg when is_binary(network_id) ->
+          [
+            %{
+              id: "stripe_mpp",
+              label: "Stripe Machine Payments (MPP method=\"stripe\", Shared Payment Token)",
+              protocol: "mpp",
+              method: "stripe",
+              intent: "charge",
+              currency: "usd",
+              decimals: 2,
+              price_usd: usdc,
+              amount_minor: Integer.to_string(cents),
+              network_id: network_id,
+              payment_method_types: cfg[:payment_method_types] || ["card"],
+              request_headers: ["Authorization: Payment <base64url-credential>"],
+              response_headers: ["WWW-Authenticate", "Payment-Receipt"],
+              auto_refund: true
+            }
+          ]
+
+        _ ->
+          []
+      end
+
+    stripe_checkout_rails =
+      if stripe_enabled? do
         [
           %{
             id: "stripe_checkout",
@@ -220,9 +248,11 @@ defmodule Regents.Techtree.Factory.PaymentRails do
             auto_refund: true
           }
         ]
-    else
-      crypto_rails
-    end
+      else
+        []
+      end
+
+    crypto_rails ++ stripe_mpp_rails ++ stripe_checkout_rails
   end
 
   @spec x402_requirements(String.t(), pos_integer(), pos_integer(), keyword()) :: [map()]
@@ -349,34 +379,69 @@ defmodule Regents.Techtree.Factory.PaymentRails do
 
   def material_memo(_), do: nil
 
-  @spec build_mpp_challenges(String.t(), String.t(), keyword()) :: [map()]
+  @spec build_mpp_challenges(String.t() | nil, String.t(), keyword()) :: [map()]
   def build_mpp_challenges(treasury, secret, opts \\ [])
-      when is_binary(treasury) and is_binary(secret) do
+      when (is_binary(treasury) or is_nil(treasury)) and is_binary(secret) do
     cents = Keyword.get(opts, :price_cents, price_cents())
     atomic = price_atomic(cents)
     now = Keyword.get(opts, :now) || DateTime.utc_now()
     ttl = Keyword.get(opts, :ttl_seconds, @default_ttl_seconds)
     description = Keyword.get(opts, :description, SkillsX402Promo.description(cents))
-    memo = material_memo(Keyword.get(opts, :material_sha256))
+    material_sha256 = normalize_sha256(Keyword.get(opts, :material_sha256))
+    memo = material_memo(material_sha256)
+    stripe_mpp = Keyword.get(opts, :stripe_mpp)
 
     expires =
       now |> DateTime.add(ttl, :second) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
     methods = Keyword.get(opts, :methods, ["tempo", "arc"])
 
+    []
+    |> maybe_append_tempo_challenge(
+      "tempo" in methods and is_binary(treasury),
+      treasury,
+      atomic,
+      description,
+      memo,
+      expires,
+      secret
+    )
+    |> maybe_append_arc_challenge(
+      "arc" in methods and is_binary(treasury),
+      treasury,
+      atomic,
+      description,
+      memo,
+      expires,
+      secret
+    )
+    |> maybe_append_stripe_challenge(
+      "stripe" in methods,
+      stripe_mpp,
+      cents,
+      description,
+      material_sha256,
+      expires,
+      secret
+    )
+  end
+
+  defp maybe_append_tempo_challenge(acc, false, _, _, _, _, _, _), do: acc
+
+  defp maybe_append_tempo_challenge(
+         acc,
+         true,
+         treasury,
+         atomic,
+         description,
+         memo,
+         expires,
+         secret
+       ) do
     tempo_details =
       %{"chainId" => @tempo_chain_id, "feePayer" => false}
       |> maybe_put_memo(memo)
       |> maybe_put_tempo_supported_modes(memo)
-
-    arc_details =
-      %{
-        "chainId" => @arc_chain_id,
-        "feePayer" => false,
-        "nativeDecimals" => 18,
-        "erc20Decimals" => 6
-      }
-      |> maybe_put_memo(memo)
 
     tempo_request = %{
       "amount" => atomic,
@@ -388,6 +453,30 @@ defmodule Regents.Techtree.Factory.PaymentRails do
       "methodDetails" => tempo_details
     }
 
+    acc ++ [sign_mpp_challenge("tempo", "charge", expires, tempo_request, secret)]
+  end
+
+  defp maybe_append_arc_challenge(acc, false, _, _, _, _, _, _), do: acc
+
+  defp maybe_append_arc_challenge(
+         acc,
+         true,
+         treasury,
+         atomic,
+         description,
+         memo,
+         expires,
+         secret
+       ) do
+    arc_details =
+      %{
+        "chainId" => @arc_chain_id,
+        "feePayer" => false,
+        "nativeDecimals" => 18,
+        "erc20Decimals" => 6
+      }
+      |> maybe_put_memo(memo)
+
     arc_request = %{
       "amount" => atomic,
       "currency" => @arc_asset,
@@ -398,18 +487,39 @@ defmodule Regents.Techtree.Factory.PaymentRails do
       "methodDetails" => arc_details
     }
 
-    []
-    |> then(fn acc ->
-      if "tempo" in methods,
-        do: acc ++ [sign_mpp_challenge("tempo", "charge", expires, tempo_request, secret)],
-        else: acc
-    end)
-    |> then(fn acc ->
-      if "arc" in methods,
-        do: acc ++ [sign_mpp_challenge("arc", "charge", expires, arc_request, secret)],
-        else: acc
-    end)
+    acc ++ [sign_mpp_challenge("arc", "charge", expires, arc_request, secret)]
   end
+
+  defp maybe_append_stripe_challenge(
+         acc,
+         true,
+         %{network_id: network_id} = stripe_mpp,
+         cents,
+         description,
+         material_sha256,
+         expires,
+         secret
+       )
+       when is_binary(network_id) and network_id != "" do
+    stripe_details =
+      %{
+        "networkId" => network_id,
+        "paymentMethodTypes" => stripe_mpp[:payment_method_types] || ["card"]
+      }
+      |> maybe_put_stripe_metadata(material_sha256)
+
+    stripe_request = %{
+      "amount" => Integer.to_string(cents),
+      "currency" => "usd",
+      "decimals" => 2,
+      "description" => description,
+      "methodDetails" => stripe_details
+    }
+
+    acc ++ [sign_mpp_challenge("stripe", "charge", expires, stripe_request, secret)]
+  end
+
+  defp maybe_append_stripe_challenge(acc, _, _, _, _, _, _, _), do: acc
 
   defp sign_mpp_challenge(method, intent, expires, request_map, secret) do
     request_b64 = request_map |> CanonicalJSON.encode() |> Base.url_encode64(padding: false)
@@ -438,14 +548,16 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     "mpp_" <> Base.url_encode64(mac, padding: false)
   end
 
-  @spec decode_and_verify_mpp_credential(String.t(), String.t(), String.t(), keyword()) ::
+  @spec decode_and_verify_mpp_credential(String.t(), String.t() | nil, String.t(), keyword()) ::
           {:ok, map()} | {:error, String.t()}
   def decode_and_verify_mpp_credential(raw_token, treasury, secret, opts \\ [])
 
   def decode_and_verify_mpp_credential(raw_token, treasury, secret, opts)
-      when is_binary(raw_token) and is_binary(treasury) and is_binary(secret) do
+      when is_binary(raw_token) and (is_binary(treasury) or is_nil(treasury)) and
+             is_binary(secret) do
     cents = Keyword.get(opts, :price_cents, price_cents())
     now = Keyword.get(opts, :now) || DateTime.utc_now()
+    stripe_mpp = Keyword.get(opts, :stripe_mpp)
     trimmed = String.trim(raw_token)
 
     with :ok <- check_credential_size(trimmed),
@@ -456,13 +568,23 @@ defmodule Regents.Techtree.Factory.PaymentRails do
          :ok <- verify_challenge_not_expired(challenge["expires"], now),
          {:ok, req} <- decode_b64_json(challenge["request"]),
          :ok <-
-           verify_challenge_request(req, treasury, expected_network, expected_currency, cents),
-         {:ok, payload} <- validate_mpp_payload(decoded["payload"]) do
+           verify_challenge_request(
+             method,
+             req,
+             treasury,
+             stripe_mpp,
+             expected_network,
+             expected_currency,
+             cents
+           ),
+         {:ok, payload} <- validate_mpp_payload(method, decoded["payload"]) do
       {:ok,
        Map.merge(payload, %{
          method: method,
          challenge_id: challenge["id"],
          challenge_memo: normalize_memo(get_in(req, ["methodDetails", "memo"])),
+         challenge_material_sha256:
+           normalize_sha256(get_in(req, ["methodDetails", "metadata", "material_sha256"])),
          supported_modes: get_in(req, ["methodDetails", "supportedModes"]),
          network: expected_network,
          asset: expected_currency
@@ -511,11 +633,14 @@ defmodule Regents.Techtree.Factory.PaymentRails do
   defp validate_mpp_method(%{"method" => "arc", "intent" => "charge"}),
     do: {:ok, "arc", @arc_network, @arc_asset}
 
+  defp validate_mpp_method(%{"method" => "stripe", "intent" => "charge"}),
+    do: {:ok, "stripe", "stripe", "usd"}
+
   defp validate_mpp_method(%{"intent" => intent}) when intent != "charge",
     do: {:error, "Unsupported MPP intent; only intent=\"charge\" is accepted."}
 
   defp validate_mpp_method(_),
-    do: {:error, "Unsupported MPP method; expected \"tempo\" or \"arc\"."}
+    do: {:error, "Unsupported MPP method; expected \"tempo\", \"arc\", or \"stripe\"."}
 
   defp verify_challenge_hmac(challenge, secret) do
     expected =
@@ -547,8 +672,44 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     end
   end
 
-  defp verify_challenge_request(req, treasury, expected_network, expected_currency, cents)
-       when is_map(req) do
+  defp verify_challenge_request(
+         "stripe",
+         req,
+         _treasury,
+         %{network_id: expected_network_id},
+         _expected_network,
+         "usd",
+         cents
+       )
+       when is_map(req) and is_binary(expected_network_id) do
+    expected_cents = Integer.to_string(cents)
+
+    with true <- req["amount"] == expected_cents,
+         currency when is_binary(currency) <- req["currency"],
+         true <- String.downcase(String.trim(currency)) == "usd",
+         true <- req["decimals"] == 2,
+         true <- get_in(req, ["methodDetails", "networkId"]) == expected_network_id do
+      :ok
+    else
+      _ ->
+        {:error,
+         "Stripe MPP challenge request does not match current $#{price_usdc(cents)} USD payment terms."}
+    end
+  end
+
+  defp verify_challenge_request("stripe", _req, _treasury, _stripe_mpp, _, _, _),
+    do: {:error, "Stripe MPP is not configured on this host."}
+
+  defp verify_challenge_request(
+         _evm_method,
+         req,
+         treasury,
+         _stripe_mpp,
+         expected_network,
+         expected_currency,
+         cents
+       )
+       when is_map(req) and is_binary(treasury) do
     expected_atomic = price_atomic(cents)
 
     expected_chain_id =
@@ -572,7 +733,29 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     end
   end
 
-  defp validate_mpp_payload(%{"type" => "hash", "hash" => hash}) do
+  defp verify_challenge_request(_evm_method, _req, nil, _stripe_mpp, _, _, _),
+    do: {:error, "On-chain MPP treasury is not configured on this host."}
+
+  defp validate_mpp_payload("stripe", %{"spt" => spt} = payload) when is_binary(spt) do
+    trimmed = String.trim(spt)
+
+    if Stripe.valid_spt?(trimmed) do
+      external_id =
+        case payload["externalId"] do
+          v when is_binary(v) and byte_size(v) in 1..128 -> String.trim(v)
+          _ -> nil
+        end
+
+      {:ok, %{payload_type: :spt, spt: trimmed, external_id: external_id}}
+    else
+      {:error, "Stripe MPP payload must carry a valid Shared Payment Token (spt_...)."}
+    end
+  end
+
+  defp validate_mpp_payload("stripe", _),
+    do: {:error, "Stripe MPP payload must carry a Shared Payment Token in payload.spt."}
+
+  defp validate_mpp_payload(_evm_method, %{"type" => "hash", "hash" => hash}) do
     if valid_tx_hash?(hash) do
       {:ok, %{payload_type: :hash, tx_hash: String.downcase(hash)}}
     else
@@ -580,7 +763,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     end
   end
 
-  defp validate_mpp_payload(%{"type" => "transaction"} = payload) do
+  defp validate_mpp_payload(_evm_method, %{"type" => "transaction"} = payload) do
     raw_tx = payload["signature"] || payload["transaction"]
 
     if valid_raw_tx?(raw_tx) do
@@ -590,7 +773,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
     end
   end
 
-  defp validate_mpp_payload(_),
+  defp validate_mpp_payload(_evm_method, _),
     do: {:error, "MPP payload must have type \"hash\" or \"transaction\"."}
 
   # --- On-chain RPC verification (Tempo & Arc) ---
@@ -837,6 +1020,27 @@ defmodule Regents.Techtree.Factory.PaymentRails do
   # --- Payment-Receipt encoding ---
 
   @spec encode_payment_receipt(map()) :: String.t()
+  def encode_payment_receipt(%{method: "stripe", reference: reference} = attrs)
+      when is_binary(reference) and reference != "" do
+    timestamp = receipt_timestamp(attrs)
+    amount = Map.get(attrs, :amount) || Integer.to_string(price_cents())
+
+    payload =
+      %{
+        "status" => "success",
+        "method" => "stripe",
+        "reference" => reference,
+        "timestamp" => timestamp,
+        "network" => "stripe",
+        "currency" => "usd",
+        "amount" => amount
+      }
+      |> maybe_put("challengeId", Map.get(attrs, :challenge_id))
+      |> maybe_put("externalId", Map.get(attrs, :external_id))
+
+    payload |> Jason.encode!() |> Base.url_encode64(padding: false)
+  end
+
   def encode_payment_receipt(
         %{
           method: method,
@@ -846,13 +1050,7 @@ defmodule Regents.Techtree.Factory.PaymentRails do
           payer: payer
         } = attrs
       ) do
-    timestamp =
-      case Map.get(attrs, :timestamp) do
-        %DateTime{} = dt -> dt |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-        iso when is_binary(iso) -> iso
-        _ -> DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-      end
-
+    timestamp = receipt_timestamp(attrs)
     amount = Map.get(attrs, :amount) || price_atomic()
 
     payload =
@@ -869,6 +1067,14 @@ defmodule Regents.Techtree.Factory.PaymentRails do
       |> maybe_put("challengeId", Map.get(attrs, :challenge_id))
 
     payload |> Jason.encode!() |> Base.url_encode64(padding: false)
+  end
+
+  defp receipt_timestamp(attrs) do
+    case Map.get(attrs, :timestamp) do
+      %DateTime{} = dt -> dt |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+      iso when is_binary(iso) -> iso
+      _ -> DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    end
   end
 
   defp maybe_put(map, _key, nil), do: map
@@ -1055,6 +1261,18 @@ defmodule Regents.Techtree.Factory.PaymentRails do
 
   defp maybe_put_memo(details, memo) when is_binary(memo), do: Map.put(details, "memo", memo)
   defp maybe_put_memo(details, _nil), do: details
+
+  defp maybe_put_stripe_metadata(details, sha) when is_binary(sha),
+    do: Map.put(details, "metadata", %{"material_sha256" => sha})
+
+  defp maybe_put_stripe_metadata(details, _nil), do: details
+
+  defp normalize_sha256(val) when is_binary(val) do
+    trimmed = String.downcase(String.trim(val))
+    if Regex.match?(@sha256_pattern, trimmed), do: trimmed, else: nil
+  end
+
+  defp normalize_sha256(_), do: nil
 
   defp maybe_put_tempo_supported_modes(details, memo) when is_binary(memo) do
     if SkillsX402Promo.tempo_pull_only?(),

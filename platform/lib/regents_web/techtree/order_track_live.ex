@@ -869,6 +869,12 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
   defp package_download_path(%Order{id: id}),
     do: ~p"/api/v1/techtree/skills/uplift/#{id}/package"
 
+  defp track_rail_label(%Order{
+         payment_rail: "stripe_checkout",
+         stripe_checkout_session_id: "spt:" <> _
+       }),
+       do: "Stripe MPP (USD)"
+
   defp track_rail_label(%Order{payment_rail: "stripe_checkout"}), do: "Stripe Checkout (USD)"
   defp track_rail_label(%Order{payment_rail: "tempo_mpp"}), do: "Tempo MPP (USDC.e)"
   defp track_rail_label(%Order{payment_rail: "base_x402"}), do: "Base x402 (USDC)"
