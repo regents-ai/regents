@@ -4,6 +4,14 @@ Regents Cloak is a free, open-source desktop app inspired by Vitalik's ['paranoi
 
 Check the [download page](/cloak/download) for the version available on your platform. [Release notes](/changelog/cloak) list each desktop build separately.
 
+## Top Stories (Human + Agent)
+
+Cloak brings local models, coding-agent protection, supervised work, and private funds into one desktop app where your agents do the heavy lifting and you keep one clear switch over privacy and money.
+
+1. **Hand off work between your agents completely offline (`Apps → Agent Home`):** Save approved folders, private terms, and notes once in a **Project Context Pack** (macOS `0.11.0-1188` Beta; `cloak home` CLI and backend live on Windows and Linux). Claude Code can rehearse a handoff without overwriting workspace files; Cloak scans it locally for secrets, lets you approve the exact bytes, writes a signed owner-only (`0600`) file, and verifies it before Codex reads a word—even in **Local only** mode.
+2. **Let agents propose, while one privacy switch rules every tool (`Apps → Cloak Incognito`):** Wire up to 14 coding tools through `127.0.0.1:8742` without scattering API keys across dotfiles. Every connected tool obeys one live **Allowed connections** switch (**Local only**, **Anon only**, **All modes**, **Pause apps**, or **Offline Session**). Proposals from every connected tool land in one **Proposals Inbox**, and tightening your privacy posture immediately turns older proposals **Stale** so nothing executes out of date.
+3. **Run local AI, private work, and private funds from one calm shell:** Pick a hardware-matched local model (`vmlx-worker` / `llama-worker` / `nano-worker`, zero Python) or sync an Ed25519-verified [OpenFace Model Swarm](/docs/cloak/local/openface-swarm) snapshot offline. Step up to **Private Cloud** or supervised **Work** ([Taskmarket](/docs/cloak/work/taskmarket), [Darkbloom](/docs/cloak/work/darkbloom), [Bio & Molecule](/docs/cloak/work/bio-molecule), [Yukon](/docs/cloak/work/yukon), [Arkhai SCM, POIDH & IMD](/docs/cloak/work/ecosystem)) only when you choose, move earnings through [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2) over Tor, and pair [Regents Mobile](/docs/cloak/devices-and-mobile) (iOS and Android) to monitor jobs or approve high-trust actions with biometrics. Open the **Regents** sphere (`⌘⌥7` / `Ctrl+Alt+7`) to check Today, agent identities (SIWA), and mobile pairing under the same security switch.
+
 ## How Cloak's Five Pillars Work Together
 
 Every screen in Cloak maps cleanly to the left navigation rail inside the main window (`⌘⌥1`–`⌘⌥6` on macOS, `Ctrl+Alt+1`–`6` on Windows and Linux):

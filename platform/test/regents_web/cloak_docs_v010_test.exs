@@ -376,6 +376,20 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert broker_md =~ "nearai/op-broker"
       assert broker_md =~ "op-remote"
       assert broker_md =~ "publickey-hostbound-v00@openssh.com"
+      assert broker_md =~ "cloak-core::secrets_broker"
+
+      # Honesty & product-story regression assertions across refreshed Cloak docs.
+      assert darkbloom_md =~ "My apps"
+      assert darkbloom_md =~ "Dashboard & Payouts"
+      assert eco_md =~ "Verify on chain"
+      assert eco_md =~ "Check Proof File"
+      assert eco_md =~ "Run Disclosure Check"
+      assert aztec_md =~ "Zama Confidential Tokens"
+      assert aztec_md =~ "SEAL"
+
+      wallets_md = DocsLive.read("/docs/cloak/wallets").markdown
+      assert wallets_md =~ "Live scan · preview revoke"
+      assert wallets_md =~ "hardware_derived_software"
     end
 
     test "contains zero broken internal /docs/ links and zero overstated forbidden phrases across all 50 Cloak docs pages" do

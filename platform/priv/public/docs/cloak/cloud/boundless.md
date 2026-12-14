@@ -4,6 +4,12 @@
 
 > **How Boundless connects Cloak's five pillars:** Boundless is one of Cloak's flagship frontier coding rails inside [Connected Apps (Cloak Incognito)](/docs/cloak/apps) and [Chat](/docs/cloak/chat). Prompts pass pre-send through [Private Data Mask](/docs/cloak/firewall), rephrase style locally via `Qwen 3.5 9B`, route over per-conversation **Tor** circuits (`vsock:8020` in the Sealed Linux MicroVM, or Direct HTTPS when Tor is turned off), and settle smoothly from an isolated **Tempo `USDC.e`** wallet that you can fund in 1 tap from Base `USDC` or Arc `USDC` via the [Cross-Rail Bridge](/docs/cloak/cloud).
 
+## Top Stories & `0.11.0-1188` Mac Beta Hardening
+
+1. **Pay per token for frontier Claude coding sessions inside local spend caps:** Your **Boundless** wallet (`Tempo USDC.e`, `chainID: 4217`) stays isolated from your Base and Arc wallets, and **Connected Apps** settles each agent turn to the exact voucher delta inside your local **Spend Guardrails** (`$5/day`, `$50/month`, `$0.50/request` defaults).
+2. **Explicit local rewriter guard and reliable `Close` / `Withdraw` tracking:** When sending over Direct HTTPS without Tor, Cloak requires the local prompt rewriter to be ready (or **Never reword** explicitly enabled) and notifies you if a rewrite is skipped instead of silently sending unmodified text. After triggering a unilateral 15-minute **Withdraw**, Cloak polls settlement status on a bounded `5s–15s` schedule so your returned `USDC.e` updates cleanly without hammering RPCs.
+3. **Gas-protected 1-tap funding and instant offline lockout:** Fund Tempo `USDC.e` from Base `USDC` or Arc `USDC` via **Cloud AI → Overview → Inspect, Bridge & Backup → Bridge…** (Relay preserves a `$0.01` native Tempo gas reserve so future channel closes never strand). Switching to **Local only** or **Strict Offline Session** pauses Tempo wallet reads, deposits, and Boundless requests immediately, and key exports zeroize temporary buffers after use.
+
 ## Key Strengths & Tempo `MPP` Channel Architecture
 
 1. **Frontier Catalog Including Native Anthropic Claude Models:** Unlike open-weight-only relays, Boundless serves live frontier models (`/v1/models`) so `Claude Code`, `Hermes`, and `OpenCode` routed through Cloak Incognito can invoke real Claude Sonnet/Opus IDs directly—while protected on your side by Private Data Mask, Spend Guardrails, and Tor.
@@ -57,6 +63,6 @@ Fund only $5–$15 into your Tempo channel for a sprint; when done, click **Clos
 - **Capabilities:** `streaming: false`, `tools: true`, `structuredOutputs: true`, `cancellationSemantics: "nonCancellableOnceAccepted"`, `torSupport: "testedSupported"`, `requiredProfile: "privateCloud"`.
 - **Custody & channel guarantees (`CircleGatewayAndTempoPersistence.tla`):** Isolated OS keychain/DPAPI/Secret Service wallet (`sh.regents.cloak.wallet`). Corrupt `tempo-deposit.json` fails closed (`CorruptDepositNeverOpensSecondChannel`), cancellation locks prevent concurrent channel writes (`NoConcurrentDepositWriteAfterCancel`). Supports cooperative instant **Close** and unilateral **Withdraw** (15-min grace period).
 - **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "singleWallet"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "servingHostOnly"`, `verificationStatus: "none"`, `paymentVisibility: "onchainWallet"`.
-- **4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
+- **4-state status:** Active in `0.10.6` and hardened in `0.11.0-1188` Mac Beta across macOS, Windows, and Linux (`WalletView.swift` enforces `effectiveSecurityProfile` across offline sessions, zeroizes exported keys in `ExportPrivateKeyButton`, bounds post-withdraw refreshes to `[5s, 15s]`, and `Chat+Submit.swift` surfaces explicit notices whenever local rewording is skipped).
 
 </details>

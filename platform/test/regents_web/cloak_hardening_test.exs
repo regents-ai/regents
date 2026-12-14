@@ -848,6 +848,21 @@ defmodule RegentsWeb.CloakHardeningTest do
       # Locked founder hero headline must stay intact.
       assert Cloak.heading() == ["Your computer can be your AI."]
 
+      # Flagship route stories section renders all 18 verified human+agent route stories with honest status bounds.
+      page_html = render_component(&CloakLive.page/1, %{})
+      assert page_html =~ ~s(id="cloak-route-stories")
+      assert page_html =~ "Real workflows across every Cloak route"
+      assert Enum.count(Cloak.route_stories()) == 18
+
+      for story <- Cloak.route_stories() do
+        assert page_html =~ ~s(id="cloak-story-#{story.id}")
+        assert page_html =~ story.title
+        assert page_html =~ story.href
+      end
+
+      assert Cloak.markdown() =~ "## Real workflows across every Cloak route"
+      refute String.contains?(page_html, "ML-DSA-65")
+
       # New consolidation docs pages render cleanly with zero overstated claims.
       for path <- [
             "/docs/cloak/trust-and-receipts",

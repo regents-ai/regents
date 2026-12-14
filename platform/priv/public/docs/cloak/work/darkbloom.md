@@ -1,10 +1,17 @@
 > **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
-> **macOS only:** **Darkbloom Inference Serving** (`Darkbloom Earn`) runs exclusively on **Apple silicon Macs running macOS 27 or later**. On Windows, Linux, and macOS 26 or earlier, the Work tab highlights Taskmarket and keeps Darkbloom disabled cleanly.
+> **macOS only:** **Darkbloom Inference Serving** (`Darkbloom Earn`) runs exclusively on **Apple silicon Macs running macOS 27 or later**. Older macOS versions display **Needs macOS 27**, and Windows and Linux builds keep Darkbloom excluded cleanly.
 
-**[Darkbloom](https://darkbloom.dev)** ([console.darkbloom.dev](https://console.darkbloom.dev), built by Eigen Labs / `Layr-Labs/d-inference` in the EigenLayer ecosystem) turns idle Apple silicon memory into distributed open-weight AI inference capacity. Regents Cloak integrates Darkbloom natively inside the **Work** workspace (`⌘⌥6` → **Darkbloom**), taking **`0%` Cloak platform cut** while giving you Instant Handoff, hardware QoS protection, and direct 1-click **Tor → Private Funds** payout routing.
+**[Darkbloom ↗](https://darkbloom.dev)** ([console.darkbloom.dev ↗](https://console.darkbloom.dev), built by Eigen Labs / `Layr-Labs/d-inference`) turns idle Apple Silicon memory into open-weight AI inference—either strictly for your own Mac apps or to earn from idle compute—while Cloak enforces your RAM, battery, thermal, quiet-hour, and offline limits with **`0%` Cloak platform fee**.
 
-> **How Darkbloom connects Cloak's five pillars:** Darkbloom sits in the **Work** sphere right alongside **Taskmarket**, displays an **Earn-to-Spend** comparison against your **Private Cloud AI** usage, yields completely to **Local AI** (`--me-first` **Instant Handoff** pauses serving the millisecond you send a local prompt or fire up **Cloak Incognito `Local ($0)`**), obeys **Security Settings** (`Network + Local` unlocks only in **`All modes`**, while `Local only` / `Anon only` lock you to `Local Only` loopback serving), and feeds payouts cleanly into **Private Funds** ([Privacy Pools v2](/docs/cloak/private/privacy-pools-v2)).
+## Top Stories (Human + Agent): Use Idle Mac Power Without Slowing Your Work
+
+1. **Three plain serving modes (`Off` / `My apps` / `Earn`):**
+   - **`Off`:** Stops serving; zero compute shared.
+   - **`My apps`:** Serves Darkbloom locally on this Mac only (`127.0.0.1`). Requires no Darkbloom account and works locally without exposing your Mac to the network.
+   - **`Earn`:** Connects outbound to Darkbloom's confidential coordinator (`AMD SEV`) so approved network jobs use your idle memory. Strictly gated to **All modes** in **Settings → General** with **Offline Session** turned off—turning on **Offline Session** or switching to **Local only** or **Anon only** stops **Earn** right away.
+2. **Your own prompts always go first (`Instant Handoff` & live OS guardrails):** Enable **Instant Handoff** (`--me-first`) so requests from [Connected Apps (Cloak Incognito)](/docs/cloak/apps) reuse Darkbloom's loaded model without loading a second copy into RAM, and yield whenever your interactive local work needs memory. Event-driven macOS watchers (`IOPSNotificationCreateRunLoopSource`, `thermalState`, Low Power Mode, sleep/wake, Quiet Hours) pause automatically on battery, heat, or sleep and show plain-English pause reasons directly in the Monitor section. Adjusting your **Idle RAM limit** (`servingIdleMaxRAMGB`) updates live, and over-RAM models can be removed cleanly.
+3. **Honest verification, trust model, and payout boundaries:** Before connecting to Darkbloom's local control API, Cloak verifies `~/.darkbloom/bin/darkbloom` against Darkbloom's pinned Apple Developer ID **Team ID (`SLDQ2GJ6TL`)**. Darkbloom is **not requester-to-provider E2EE** (requests pass through Darkbloom's `AMD SEV` coordinator to meter and route jobs before being sealed over `X25519` to the serving Mac's in-memory MLX process). Earnings accrue to your linked `console.darkbloom.dev` account and are managed via **Dashboard & Payouts ↗** (confirmed browser link); experimental in-app `Deposit into Private Funds` flows are compiled out of signed Release and `0.11.0-1188` public Beta builds.
 
 ## How EigenLayer Darkbloom Actually Works (Architecture & Honest Trust Model)
 
@@ -12,8 +19,8 @@ Understanding Darkbloom's official architecture (`darkbloom.dev`) ensures both i
 
 - **Three Serving Modes Inside Cloak:**
   1. **`Off`:** Daemon idle/stopped; zero compute shared.
-  2. **`Local Only`:** Runs Darkbloom locally over loopback for your own Mac apps (`$0`, no `console.darkbloom.dev` account needed, allowed even in **`Local only`** Security Profile).
-  3. **`Network + Local`:** Connects your Mac via outbound WebSocket to Darkbloom's coordinator inside **GCP Confidential Computing (`AMD SEV`)** so approved network buyers can route open-weight requests (such as Gemma and GPT-OSS models) through your idle MLX GPU/unified memory. Requires **`All modes` (`privateCloud`)**.
+  2. **`My apps`:** Runs Darkbloom locally over loopback (`127.0.0.1`) for your own Mac apps (`$0`, no `console.darkbloom.dev` account needed).
+  3. **`Earn`:** Connects your Mac via outbound WebSocket to Darkbloom's coordinator inside **GCP Confidential Computing (`AMD SEV`)** so approved network buyers can route open-weight requests through your idle MLX GPU/unified memory. Requires **`All modes`** with **Offline Session** turned off.
 - **Hardware Attestation (`Apple Silicon Secure Enclave`):** Before Darkbloom's coordinator assigns live network traffic, your Mac uses Apple Silicon **Secure Enclave** device attestation to verify software/device identity, while Cloak verifies `~/.darkbloom/bin/darkbloom` against Darkbloom's pinned Apple Developer ID **Team ID (`SLDQ2GJ6TL`)** and leaf certificate SHA-256 hash before talking to its loopback control API.
 - **Cryptographic Hop Model (Important Transparency Note):** As documented openly by Darkbloom (`darkbloom.dev`), the Darkbloom network is **not true requester-to-provider E2EE**:
   - Client → Coordinator: optional `X25519` payload sealing to the coordinator's confidential VM key (or standard TLS).
@@ -37,8 +44,8 @@ Sharing your Mac's memory should never freeze your active coding session or cook
 2. Set Cloak's **Security Profile** to **`All modes`** (or **`Local only`** if you only want `Local Only` loopback serving).
 3. Open **Work (`⌘⌥6`) → Darkbloom**, inspect `~/.darkbloom/bin/darkbloom` verification status (`Team ID SLDQ2GJ6TL`, manual Apple-signed installation only — remote `curl | bash` was removed in `0.10.6`), and follow **Link Console** if joining `Network + Local`.
 4. Set your **Max Idle RAM** ceiling and **Mac QoS** toggles (`On Battery`, `Thermal`, `Quiet Hours`).
-5. Pick a high-payout fitting model (ranked automatically by your unified RAM) and switch Serving Mode to **`Network + Local`**. Stop serving instantly from anywhere in **Work** using the 1-click **Stop Darkbloom** button in the tab bar.
-6. View your **Earn-to-Spend** balance offset and click **Deposit into Private Funds** (labeled **Send to Private Funds (`Tor`)** in initial `0.10.4` builds) whenever you want payouts routed into [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2). Remember this is a **2-step flow** (**Step 1 of 2: Public transfer** to an isolated staging address → **Step 2 of 2: Shield into pool**, required for privacy)—always complete Step 2 inside **Private Funds** rather than leaving funds at the public staging step.
+5. Pick a high-payout fitting model (ranked automatically by your unified RAM) and switch Serving Mode to **`My apps`** or **`Earn`**. Stop serving instantly from anywhere in **Work** using the 1-click **Stop Darkbloom** button in the tab bar.
+6. Manage accrued earnings on your linked `console.darkbloom.dev` account via **Dashboard & Payouts ↗** (opens your browser only after confirmation). Experimental in-app Private Funds deposit flows are compiled out of signed Release and public Beta builds; to shield withdrawn payouts afterward, deposit them inside [Private Funds](/docs/cloak/private/privacy-pools-v2).
 
 ## Use Cases
 
@@ -65,7 +72,8 @@ Use Cloak's 1-click **Tor → Private Funds** payout flow to bridge accrued earn
 - **OS & entitlement gate:** `#if DARKBLOOM`, **macOS 27+ on Apple silicon only** (`DarkbloomMode.State.unsupported` on macOS 26 and non-macOS builds; `0%` Cloak fee).
 - **Binary trust & IPC:** Verifies `~/.darkbloom/bin/darkbloom` Team ID `SLDQ2GJ6TL` + leaf certificate hash before loopback control API (`Off`, `Local Only`, `Network + Local`).
 - **Darkbloom network architecture (`darkbloom.dev`):** GCP `AMD SEV` confidential coordinator (optional client→coordinator X25519 sealing; mandatory coordinator→provider X25519 WebSocket; provider Apple Silicon MLX + Secure Enclave attestation; provider sees plaintext in-memory to execute inference).
-- **Guardrails & formal verification (`DarkbloomAndSglQoS.tla`):** Event-driven OS QoS watchers (`IOPSNotificationCreateRunLoopSource`, `thermalState`, `LowPowerMode`, sleep/wake, Quiet Hours), `--me-first` local handoff, `SecurityProfile` `allowsNetworkServing` enforcement, and 2-step Tor payout deposit flow (`Step 1` public staging → `Step 2` shield into Privacy Pools v2 / RAILGUN).
-- **4-state status:** Active in `0.10.6` on macOS 27+ (Apple silicon) with fail-closed manual binary verification and 1-click Work-bar stop; excluded on Windows and Linux.
+- **Release compilation gate (`0.11.0-1188` Mac Beta):** `SendToPrivateWalletSheet` / `Deposit into Private Funds` is strictly wrapped in `#if DEBUG || CLOAK_SHIELDED_WALLET_DEV` and absent from signed Release and public Beta object files; payouts are managed via `Dashboard & Payouts ↗` on `console.darkbloom.dev`.
+- **Guardrails & formal verification (`DarkbloomAndSglQoS.tla`):** Serving modes `Off` / `My apps` / `Earn`, event-driven OS QoS watchers (`IOPSNotificationCreateRunLoopSource`, `thermalState`, `LowPowerMode`, sleep/wake, Quiet Hours), `--me-first` Instant Handoff, live `servingIdleMaxRAMGB` updates, over-RAM model removal, and fail-closed `Earn` blocking while `offlineSessionEnforced == true`.
+- **4-state status (`0.11.0-1188` Mac Beta):** Active and enforced on macOS 27+ Apple Silicon; unsupported / excluded on macOS <= 26 (`Needs macOS 27`), Windows, and Linux.
 
 </details>

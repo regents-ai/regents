@@ -768,8 +768,13 @@ export const CloakIntegrations: Hook = {
 
 export function installCloakIntegrations() {
   const run = () => {
-    const el = document.getElementById("cloak-integrations")
-    if (el) mountIntegrations(el)
+    const roots = new Set<HTMLElement>()
+    const primary = document.getElementById("cloak-integrations")
+    if (primary) roots.add(primary)
+    document
+      .querySelectorAll<HTMLElement>("[data-cloak-filter-root]")
+      .forEach((el) => roots.add(el))
+    roots.forEach((el) => mountIntegrations(el))
   }
   run()
   window.addEventListener("phx:page-loading-stop", run)

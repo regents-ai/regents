@@ -19,6 +19,16 @@ When signing an **`ApprovalBindingV3`** proposal inside iOS Secure Enclave (Face
 
 Cloak Desktop revalidates `policyEpoch`, `postureHash`, artifact digest, and TTL immediately before execution (rejecting drifted proposals with `409 policy_epoch_drift`). When opt-in push wakeups are enabled under **All modes**, push payloads carry only an opaque `{deviceFingerprint, proposalId}` wakeup — **never** amounts, destinations, titles, or prompts — and Regents Mobile pulls the signed proposal directly from your paired desktop.
 
+## Top Stories (Human + Agent): Stay in Control of Agent Work From Your Phone
+
+Pairing **Regents Mobile** (iOS and Android) over your local network or Tailscale lets you step away from your desk without handing autonomous authority to your agents:
+
+1. **Approve high-trust actions with biometrics:** When an agent proposes a Taskmarket claim, submission, escrow release, or spend over your desktop cap, the proposal routes to your paired phone with the exact amount, destination, and artifact digest. You review it plainly and confirm with Face ID, Touch ID, or Android biometrics—never blind auto-sign.
+2. **Monitor Work status without leaking local secrets:** Your phone receives a signed summary of active Work runtimes (including Darkbloom and Taskmarket status, active tasks, and formatted earnings) with all local file paths, API keys, and raw secrets stripped before leaving your desktop.
+3. **Tighten posture, never weaken it:** From your phone you can pause connected apps, pause Work, or lock desktop connections down to **Local only**—and if your desktop is asleep or unreachable, Regents Mobile reports plainly that lockdown is queued instead of claiming it already ran. Your phone can never widen a **Local only** desktop back to **All modes**.
+
+> **Rollout note:** The signed Taskmarket remote-control contract (`/v1/control/status`, `/v1/control/taskmarket`, `/v1/control/taskmarket/tasks/{taskId}/action`) and `ApprovalBindingV3` (`409 policy_epoch_drift`) are implemented across desktop and mobile codebases; `0.10.x` mobile installs continue using v1/v2 approvals until the coordinated `0.11.0` mobile release ships.
+
 ## 3. Honest Network, Tailscale & Lockdown Boundaries
 
 - **Remote Desktop Inference Is Network Egress:** Sending a chat prompt from Regents Mobile to your own paired Mac/PC still traverses the network and is explicitly labeled **Your Desktop (Network Egress)** — it does **not** inherit on-device `Local only` semantics.

@@ -887,6 +887,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   min-height: 24px;
   padding: 0 9px;
   border-radius: var(--radius-full);
@@ -897,6 +898,7 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  white-space: nowrap;
 }
 
 .cloak-gallery__sub {
@@ -1983,6 +1985,144 @@
 
 .cloak-card--tight {
   padding: 18px;
+}
+
+/* ---- Route product stories strip (below desktop stage, above pillars) ---- */
+
+.cloak-stories {
+  padding-block: 64px 28px;
+}
+
+.cloak-stories__head {
+  max-width: none;
+  margin-block-end: 20px;
+}
+
+.cloak-stories__head p {
+  max-width: 58ch;
+}
+
+.cloak-stories__controls {
+  margin-block-end: 18px;
+}
+
+.cloak-stories__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cloak-stories__grid[hidden],
+.cloak-stories__card[hidden] {
+  display: none;
+}
+
+.cloak-stories__card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cloak-stories__card:hover {
+    border-color: color-mix(in srgb, var(--cloak-highlight) 38%, var(--color-fg) 14%);
+    background: color-mix(in srgb, var(--color-fg) 4.5%, var(--color-bg));
+  }
+}
+
+.cloak-stories__card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.cloak-stories__route {
+  font-family: var(--cloak-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--color-fg-muted);
+}
+
+.cloak-stories__status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  border: 1px solid color-mix(in srgb, var(--color-fg) 14%, transparent);
+  background: color-mix(in srgb, var(--color-fg) 5%, transparent);
+  color: var(--color-fg-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.cloak-stories__status--live {
+  border-color: color-mix(in srgb, var(--rg-cloak-live-dot) 38%, transparent);
+  background: color-mix(in srgb, var(--rg-cloak-live-dot) 12%, transparent);
+  color: var(--color-fg);
+}
+
+.cloak-stories__status--preview {
+  border-color: color-mix(in srgb, var(--rg-cloak-tok-amber) 42%, transparent);
+  background: color-mix(in srgb, var(--rg-cloak-tok-amber) 12%, transparent);
+  color: var(--color-fg);
+}
+
+.cloak-stories__status--dev {
+  border-color: color-mix(in srgb, var(--color-fg) 18%, transparent);
+  background: color-mix(in srgb, var(--color-fg) 7%, transparent);
+  color: var(--color-fg-muted);
+}
+
+.cloak-stories__title {
+  margin: 0;
+  font-family: var(--cloak-sans);
+  font-size: 1.03125rem;
+  font-weight: 600;
+  line-height: 1.28;
+  letter-spacing: -0.02em;
+  color: var(--color-fg);
+  text-wrap: balance;
+}
+
+.cloak-stories__body {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.52;
+  color: var(--color-fg-muted);
+  text-wrap: pretty;
+}
+
+.cloak-stories__foot {
+  margin-block-start: auto;
+  padding-block-start: 4px;
+}
+
+.cloak-stories__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.84375rem;
+  font-weight: 500;
+}
+
+@media (max-width: 64rem) {
+  .cloak-stories__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 38rem) {
+  .cloak-stories__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .cloak-eyebrow {

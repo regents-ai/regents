@@ -4,6 +4,14 @@
 
 > **Status (`0.11.0` Beta):** The public leaderboard, API (`GET|POST /api/v1/cloak/benchmarks`), machine cards, and PNG share cards live on `regents.sh/cloak/benchmarks`; the desktop runner (**Local → Models → Benchmarks** on macOS and `cloak bench` in the shared Rust CLI) is live on Cloak `0.11.0` Beta (`origin/beta`).
 
+## Top Stories (Human + Agent): Real Numbers for Your Mac
+
+Public local-AI charts often report total non-streaming latency as TTFT or quote batched throughput from a 256 GB workstation. Cloak measures what actually determines whether a local model feels fast and finishes real work on your hardware:
+
+1. **Streaming phase timings (`smoke-v2`) instead of one blended number:** When you run **Quick Smoke Check** in **Local → Models**, Cloak streams over loopback and records five separate monotonic phases—**Model load**, **Prefill**, **First generated token** (including hidden reasoning), **First visible token**, and **Decode (excl. prefill)**—while keeping older `smoke-v1` checks separate rather than relabeling history.
+2. **Exact format identity and honest working-memory budgets:** Cloak separates container format from tensor encoding (`GGUF` quants, `MLX` affine bit-width/group size, `oQh` trellis preview attachments, and `EXL3 V2 + MLX Q6` overlay tensor counts/SHA-256), invalidates stale comparisons whenever a pin or runtime changes, and calculates usable working memory as `min(Metal recommendedMaxWorkingSetSize, physical RAM - max(4 GiB, 15% of RAM))`—marking oversized models **Needs X GB** before you waste bandwidth.
+3. **Side-by-side comparison, scrubbed datasets, and Mac MLX LoRA limits:** Select two pinned or connected targets for **Compare responses**, scrub and export JSONL traces locally under **Datasets…**, or inspect Apple Silicon MLX QLoRA memory fit under **Power Tools…** (driving your local `mlx_lm` Python environment with a live **Stop** control). *Honest limit today:* post-quantization evaluation remains manual—never assume a fine-tuned adapter behaves identically after quantization or across a different runtime.
+
 ## How `cloak-bench/1` Verification Works
 
 Every submission carries a canonical JSON envelope (`schema: "cloak-bench/1"`) checked fail-closed server-side before acceptance:

@@ -1,25 +1,40 @@
 > **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
-Cloak's **Private** workspace tracks two emerging shielded-execution and post-quantum verification tracks behind strict sandbox and production-exclusion gates: **Aztec Stage 1** (sandboxed, testnet-only) and **Tacit & STARFISH V2** (dev preview).
+Cloak's **Private** workspace tracks four emerging shielded-execution and post-quantum verification tracks strictly behind compile-time dev flags and production-exclusion gates—**Zama Confidential Tokens**, **SEAL (Sepolia)**, **Aztec Stage 1**, and **Tacit & STARFISH V2**—while shipping honest post-quantum hardening in production `Cloak.app` today.
 
-> **Strict production exclusion & testnet honesty (`0.11.0` Beta):**
-> - **Aztec Stage 1** is **sandboxed and testnet-only** (`AztecNetwork.isMainnetEnabled == false` unless built with an audited mainnet flag) and **strictly excluded from production `Cloak.app` bundles** (`scripts/verify_prod_exclusion.py`). Never send mainnet funds to a sandbox or testnet Aztec adapter.
-> - **Tacit & STARFISH V2** is a **developer preview** using Aztec-compatible production bundle exclusion (`origin/feat/tacit-starfish-v2-macos`). Neither track has completed an independent third-party cryptographic audit.
+> **Strict production exclusion & testnet honesty (`0.11.0-1188` Mac Beta):**
+> - Every dev-preview rail below (`Zama`, `SEAL`, `Aztec Stage 1`, and `Tacit & STARFISH V2`) is **strictly excluded from production `Cloak.app` bundles** (`0` preview symbols or artifacts, audited by `scripts/verify_prod_exclusion.py`). None of these four tracks has completed an independent third-party audit, and mainnet execution is compile-locked off across all four.
+> - **What IS active in Production `Cloak.app` today:** Inline December 6, 2026 [Ethereum Foundation BN254 advisory ↗](https://blog.ethereum.org/2026/12/06/bn254-security-warning), dual **Ed25519 + ML-DSA-65** verification on Private Funds **Sync Cache v2** (with RPC quorum anchoring), 3-stage **EdDSA + ML-DSA-65** Sparkle auto-update verification, hybrid post-quantum TLS where supported by private cloud enclaves, and ZIP-32 quantum-safe key derivation in Zcash Testnet Beta.
 
-## 1. Aztec Stage 1 (Sandboxed, Testnet-Only)
+## 1. Zama Confidential Tokens (`Private → Zama`, Dev-Gated Sepolia Preview)
 
-Landed on Cloak `origin/main` (`2dc590a7`..`bea32a9b`) for macOS Apple Silicon:
+> **Availability:** Dev-gated Sepolia preview (`dev-private-funds` / `CLOAK_DEV_PRIVATE_FUNDS`), **excluded from production `Cloak.app`**, mainnet compile-locked off (`CLOAK_ZAMA_MAINNET_AUDITED`). Registry checks, agent proposals, balance-disclosure grants, Touch ID posture-bound review, restart-safe Activity journaling, and the zero-network macOS Seatbelt worker are implemented; live Sepolia signing/broadcast and client-side TFHE encryption fail closed until Cloak's EVM signer is linked and the pinned `@zama-fhe/sdk` runtime pack ships.
 
-- **Sandboxed adapter & runtime pack (`AztecWalletEngine.swift`):** Runs out-of-process behind Darwin `realpath` Seatbelt path containment, `0o700` canonical state directories, bounded `64 KiB` poll/read caps, octal/IPv4 `inet_ntop` SSRF checks, and explicit memory zeroization on random key material (`Places.zeroize`).
-- **Posture policy (`AztecBrokerPolicy`):** Enforces `effectiveSecurityProfile` and `Strict Offline Session` fail-closed (`Local only` and **Strict Offline Session** block all Aztec network access; `sandbox` allows loopback HTTP only, while `testnet` requires verified HTTPS / Tor transport policy with zero credentials in URLs).
-- **Production exclusion (`verify_prod_exclusion.py`):** Mainnet is disabled at compile time (`#if CLOAK_AZTEC_MAINNET_AUDITED` off by default), and CI checks confirm zero unapproved Aztec artifacts ship inside production `Cloak.app` bundles.
+1. **Draft a confidential payment without sharing your balance:** Local connected agents inspect public token policies (`cloak_zama_status`), read non-secret activity (`cloak_zama_list_activity`), and draft payment proposals (`cloak_zama_propose_payment`) for your review in **Assets**—without seeing your decrypted balance, changing permissions, or signing. Reading a decrypted balance (`cloak_zama_read_balance_status`) fails closed (`403`) until you grant temporary per-token read access in **Access** (revocable in one click).
+2. **See who can actually see or spend your tokens (and why Zama stays off under `Anon only`):** Zama encrypts token balances and transfer amounts, while wallet addresses, transaction activity, and public/confidential conversions remain visible on-chain—so Cloak allows live Zama in **All modes** only and blocks it under **Anon only**, **Local only**, and **Offline Session**. **Access** separates **People or services allowed to read**, **Apps allowed to spend**, and **Token-level observers** checked against Zama's official on-chain registry (`isValid`), refusing revoked wrappers and reporting **Unknown** whenever an on-chain check has not run.
+3. **Restart-safe conversions and clean teardown:** Two-step **Make confidential** and **Convert to public** flows persist non-secret operation state in an owner-only **Activity** journal, marking interrupted conversions **Needs reconcile** and blocking duplicate submissions. Locking or switching privacy modes stops the zero-network Seatbelt worker and clears revealed balances from RAM immediately. Reference: [Zama Confidential Wrapper Docs ↗](https://docs.zama.org/protocol/protocol-apps/confidential-tokens/confidential-wrapper).
 
-## 2. Tacit & STARFISH V2 (Dev Preview)
+## 2. SEAL (`Private → SEAL`, Dev-Gated Sepolia Preview)
 
-Implemented on Cloak's `0.11.0` Beta dev-preview track (`origin/feat/tacit-starfish-v2-macos`):
+> **Availability:** Dev-gated Sepolia testnet preview (`chainId 11155111`, `dev-private-funds` / `CLOAK_DEV_PRIVATE_FUNDS`), **excluded from production `Cloak.app`**, Ethereum mainnet compile-locked off (`CLOAK_SEAL_MAINNET_AUDITED`). Requires verifying a local SHA-256-pinned `seal` executable before **Send Privately** or **Export Backup** enables.
 
-- **Capabilities:** Surfaces a dedicated **Private → Tacit & STARFISH V2** workspace featuring a dual-leg **STARFISH** archive verifier (`StarfishArchiveReportDTO`), Swarm prover status, contract registry inspection (`TacitRegistrySnapshotDTO`), and **ERC-8810** post-quantum readiness checks.
-- **Security & posture alignment:** Follows `effectiveSecurityProfile`, routes external links through `ExternalBrowserConfirmSheet`, integrates with Settings search (`priv.tacit`) and the descriptor-driven Private sphere gallery, and enforces **Aztec-compatible production bundle exclusion** so preview tooling never ships into production Stable builds.
+1. **Send a private Sepolia payment with 7-day recovery:** Private sends default to **Reclaimable (7 days)** so if a recipient never claims funds privately, you can reclaim them after 7 days (switch to **Final (no reclaim)** under **Advanced & Worker Details** only when desired). Cloak validates `SEAL_…` addresses locally, translates atomic base units into plain token amounts, checks Tor and `>= 750 MiB` prover memory headroom, and requires Touch ID inside macOS `sandbox-exec` restricted to Cloak's loopback Tor bridge. Agents can run **Dry-Run Plan Check (No Send)** locally without touching Touch ID or keys.
+2. **Track Private Cash and Private Aave Earn side by side:** Displays **Private Cash** (`ETH`, `USDC`, `USDT`, `DAI`, `WBTC`) alongside **Private Aave Earn** (`USDC`, `USDT`, `DAI`, `WBTC`) across 9 pinned Sepolia positions (21 pinned deployment contract code hashes), funding directly from Cloak's built-in EVM wallet with zero browser extensions. Deposits and withdrawals stay public on Sepolia, while shielded transfers use post-quantum hash-based proofs with zero ASPs and zero protocol viewing keys.
+3. **Back up what 24 recovery words miss:** Your 24 recovery words alone do **not** recover off-chain private swap quotes, peer payment memos, or pending outgoing payments. **Export Backup** requires Touch ID, runs verified `seal account export` inside an offline network-denied sandbox, verifies the AES-256-GCM envelope, and writes atomically with `0600` permissions—never fabricating placeholder backups.
+
+## 3. Aztec Stage 1 (Sandboxed, Testnet-Only Dev Alpha)
+
+Landed on Cloak `origin/main` behind `DEBUG` / `CLOAK_SHIELDED_WALLET_DEV` for macOS Apple Silicon (**sandboxed, testnet-only, excluded from production `Cloak.app`**, mainnet compile-locked off via `CLOAK_AZTEC_MAINNET_AUDITED`):
+
+- **Sandboxed adapter & runtime pack (`AztecWalletEngine.swift`):** Runs out-of-process behind Darwin `realpath` Seatbelt path containment (zero direct worker sockets), `0o700` canonical state directories, SHA-256 binary pinning (`anon_funds_aztec` optional dev pack), bounded `64 KiB` poll/read caps, octal/IPv4 `inet_ntop` SSRF checks, and explicit memory zeroization (`Places.zeroize`).
+- **Single-use receive requests & explicit disclosure:** Avoids reusing bare addresses where possible, requires explicit opt-in before any public handshake or public Fee Juice step, keeps its own isolated Keychain namespace with passphrase-protected backup/restore, and enforces `effectiveSecurityProfile` + `Strict Offline Session` fail-closed (`AztecBrokerPolicy`). Reference: [Aztec Docs ↗](https://docs.aztec.network).
+
+## 4. Tacit & STARFISH V2 (Dev Preview)
+
+Implemented on Cloak's dev-preview track (`CLOAK_DEV_PRIVATE_FUNDS`, **excluded from production `Cloak.app`**; live shielded STARFISH deposits/sends are not active yet):
+
+- **Offline archive continuity & live Tor inspection:** [Tacit STARFISH V2 ↗](https://tacit.finance/starfish/) pairs a hash-based STARK leg (**Ziren / WHIR** over KoalaBear and Poseidon2) with an **SP1 Groth16** leg and hybrid **ML-KEM-768 + secp256k1** memos. In Cloak dev builds, verify STARFISH V2 archive JSON structure, SHA-256 commitments, and state-chain continuity offline *(checks archive integrity/continuity only—does not verify SP1 or Ziren ZK proofs)*, inspect Ethereum mainnet contracts (`TacitBlocksV2`, `TacitSeatsV2`, `ZirenBlockVerifier`, `SP1BlockVerifier`) and 4-chain **ERC-8810** ML-DSA-44 `PQRecoveryRegistry` coverage over Tor, run local Seatbelt-confined Swarm pre-flight (`>= 22 GB` disk, QoS, pinned binary SHA-256), and let local agents prepare read-only reviews via `cloak_tacit_review` with zero wallet access.
+- **Honest quantum notice:** Per Tacit's published quantum status, Ziren block proofs are hash-based with no known quantum attack under stated assumptions, a complete quantum security proof does not exist yet, and standard ECDSA exit accounts remain outside post-quantum scope.
 
 ## Try combining with…
 
@@ -32,8 +47,11 @@ Implemented on Cloak's `0.11.0` Beta dev-preview track (`origin/feat/tacit-starf
 
 **Written for agents:**
 
-- **Aztec Stage 1A code paths (`origin/main`):** `app/Sources/CloakChat/AztecWalletEngine.swift`, `app/Sources/CloakSupervisor/{Manifest,RuntimePackManager}.swift`, `scripts/verify_prod_exclusion.py`. Compile flag: `CLOAK_AZTEC_MAINNET_AUDITED` (off in all builds).
-- **Tacit & STARFISH V2 code paths (`feat/tacit-starfish-v2-macos`):** `PrivateFundsLifecycle.swift` (`.tacit`), `TacitSession.swift`, `ShieldedWalletView.swift`, `SettingsChrome.swift` (`priv.tacit`).
-- **Honest status:** Aztec Stage 1 is sandboxed, testnet-only, and excluded from production `Cloak.app` bundles. Tacit & STARFISH V2 is a dev preview with Aztec-compatible production exclusion. Neither track supports live production mainnet custody.
+- **Dev-gated code paths & prod exclusion (`scripts/verify_prod_exclusion.py`, `0` prod symbols):**
+  - **Zama (`dev-private-funds` / `CLOAK_DEV_PRIVATE_FUNDS`, `CLOAK_ZAMA_MAINNET_AUDITED` off):** `core/crates/cloak-core/src/zama/{policy,mcp,registry,journal}.rs`, `wallet/zama-worker/src/worker.mjs`, `app/Sources/CloakChat/ZamaWalletEngine.swift`, `app/Sources/RegentsCloak/Zama/ZamaWallet.swift`. Local-only MCP tools: `cloak_zama_status`, `cloak_zama_list_activity`, `cloak_zama_propose_payment`, `cloak_zama_read_balance_status` (`403` without per-token owner grant).
+  - **SEAL (`dev-private-funds` / `CLOAK_DEV_PRIVATE_FUNDS`, `CLOAK_SEAL_MAINNET_AUDITED` off):** `SealWorkspaceView.swift`, `SealSession.swift`, `seal_gate.rs` (21 pinned Sepolia contract hashes, 9 positions, offline `seal account export` AES-256-GCM verification).
+  - **Aztec (`DEBUG` / `CLOAK_SHIELDED_WALLET_DEV`, `CLOAK_AZTEC_MAINNET_AUDITED` off):** `app/Sources/CloakChat/AztecWalletEngine.swift`, `app/Sources/RegentsCloak/AztecWalletView.swift`.
+  - **Tacit & STARFISH V2 (`CLOAK_DEV_PRIVATE_FUNDS`):** `PrivateFundsLifecycle.swift` (`.tacit`), `TacitSession.swift`, `SettingsChrome.swift` (`priv.tacit`), `cloak_tacit_review`.
+- **Honest status:** All four tracks are testnet-only or preview-only and strictly excluded from production `Cloak.app` bundles; none supports live production mainnet custody.
 
 </details>

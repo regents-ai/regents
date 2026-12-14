@@ -1,6 +1,14 @@
 > **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
-[Antseed](https://antseed.com) matches buyers of AI inference with providers. The full walkthrough below covers **Mac 0.11.0 Beta (985)**, **Mac 0.10.10 Stable (919)**, and **Mac 0.10.9 Beta (878)**. **Windows and Linux `0.11.0-beta.1`** add read-only **Antscan Network** offer browsing under Local Work (while full Antseed Use, Colony, and Serve controls remain Mac-only). Mac 0.10.8 shows a placeholder, and mobile does not have this workspace yet.
+[Antseed ↗](https://antseed.com) matches buyers of AI inference with providers. Full `Colony`, `Network`, `Use`, `Serve`, and `ANTS` tabs are live in **Mac `0.11.0-1188` Beta** (and earlier `0.10.9` / `0.10.10` Mac builds). **Windows and Linux `0.11.0-beta.1`** add read-only **Antscan Network** offer browsing under Local Work, and mobile does not include Antseed yet.
+
+## Top Stories (Human + Agent)
+
+1. **Compare real job costs before you spend (`Work → Antseed → Network`):** Search up to 5,000 live peer offers locally across **Offers**, **Models**, and **Providers**, pin up to three listings with one shared input/output token size, sort by **Job cost**, and select **Review in Use** to inspect seller pricing and route health with zero prompts sent. **Local only**, **Anon only**, and **Offline Session** pause external Antseed network actions automatically rather than pretending an external CLI runs over Tor.
+2. **Share an idle local model—and take your Mac back in one click (`Work → Antseed → Colony`):** Pick a verified model from [Local Models](/docs/cloak/local/models), run **Test Model**, enter a pool, and click **Start Sharing**—then click **Stop and Chat** whenever you want that same model back in Cloak Chat, or **Stop Sharing** to shut down the worker. Pool earnings in **Get Report** are estimates only, and Colony never claims payouts or moves funds on its own.
+3. **Keep long-running work honest across pauses and restarts:** Stop active Cloak-started roles from one **Started by Cloak** control list and wait for confirmed shutdown before closing Cloak (with **Retry Stop** if confirmation fails). If an offer disappears or changes between refreshes, Cloak asks you to refresh rather than routing blindly, and **`Process only`** tells you plainly when a seller process is running without confirmed health.
+
+> **Transport & agent-layer honesty:** Running the external `antseed` CLI or Colony worker executes outside Tor and Cloak's sandbox (blocked fail-closed in `Local only`, `Anon only`, and `Offline Session`). Financial-isolation DTOs, failover recipient bounds, and durable checkpoint contracts are implemented and unit-tested in `CloakAntseed`, while live external MCP tools (`cloak_antseed_*`) are not yet wired to coding agents.
 
 ## Compare offers before setup
 
@@ -24,6 +32,9 @@ In the Mac preview, changing the Colony model clears its previous revision. Chec
 <details class="docs-agent-details">
 <summary>More Details</summary>
 
-The preview loads a public snapshot of up to 5,000 offers. Search and sorting run on the Mac. A pinned offer records the comparison choice only. A price estimate, a selected route and approval to spend are separate decisions.
+**Written for agents:**
+
+- **Live in Mac `0.11.0-1188` Beta:** Full `Colony`, `Network`, `Use`, `Serve`, and `ANTS` tabs (`app/Sources/RegentsCloak/Antseed/`), loading up to 5,000 public offers with local search/sort (`Job cost`), `Review in Use`, `Start Sharing`, `Stop and Chat`, and `Started by Cloak`. Windows and Linux `0.11.0-beta.1` ship read-only **Antscan Network** offer browsing.
+- **Implemented contracts in `CloakAntseed` (unit-tested, awaiting live MCP/UI caller wiring):** Plane A financial-isolation DTOs (`AntseedOperationalHealthDTO`, `TaskAllowanceStatusDTO`), `PermittedRecipientSet` failover bounds, durable `AntseedBuildReserveBatchJob` checkpoints, `AntseedBatchCostTracker`, and `AntseedServingYieldLease` (`app/Sources/CloakAntseed/`). Live external `cloak_antseed_*` MCP tools are not wired yet.
 
 </details>

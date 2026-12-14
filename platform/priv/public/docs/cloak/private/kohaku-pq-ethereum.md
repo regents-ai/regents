@@ -6,6 +6,12 @@ Ethereum is shifting toward **wallet-native privacy** ([Kohaku](https://ethereum
 
 > **How this connects Cloak's five pillars:** Kohaku and PQAI security protect the bottom layers (**Private Payments** and **Security Settings**), while putting them inside the exact same desktop shell as **Local AI**, **Private Cloud AI**, and **Cloak Incognito** enables something browser-extension wallets cannot do alone: **private intelligence deciding *when*, *where*, and *under what firewall/budget policy* your money moves.**
 
+## Top Stories (Human + Agent): Isolated Proving Hygiene & Zcash Testnet Beta
+
+1. **Sandboxed local proving (`SandboxedWalletProcess`, Live in `0.11.0-1188` Mac Beta):** Both Cloak's Rust `cloak-wallet` engine (powered by Kohaku's RAILGUN prover) and the on-demand Zcash worker (`anon_funds_zcash`) launch under macOS `sandbox-exec` with direct network access denied except through Cloak's loopback allowlisted Tor tunnel. Every proving artifact is SHA-256 verified before private witness material touches it.
+2. **Send shielded Zcash with memos your AI never sees (`Zcash Testnet Beta`):** Switch to **Zcash (ZEC)** inside **Private Funds** to create or restore a dedicated 24-word ZIP-32 wallet stored in its own encrypted SQLCipher database (completely separate from your 12-word EVM wallet and `.cloakvault` v1 backups, supporting ZIP-32 quantum-safe key derivation). Cloak issues shielded-only Orchard Unified Addresses (`utest1…`, never a transparent `t-address`), computes balances and fees in exact integer zatoshis, reconciles uncertain broadcasts after crashes, and keeps encrypted memos strictly inert on your device—never shared with Chat, Local Context, or MCP tools. Both EVM and Zcash wallets lock automatically on sleep or after 60 minutes idle. *(Mainnet remains locked until Phase 4 audit.)*
+3. **Inspect Ethereum post-quantum devnets without risking real funds (`Dev-Gated`):** In developer builds only (`-DCLOAK_SHIELDED_WALLET_DEV`, `0` symbols in production `Cloak.app`), inspect Daisugi Devnet-0 (`chainId 701563864`) EIP-8141/8250 Frames & LeanSPHINCS plans (fail-closed blocked on Mainnet, Base, and Sepolia; disposable software devnet keys only) and run non-ZK synthetic `leanPCS` WHIR (`EvidenceLevel::PcsOpeningVerified`) benchmarks where real wallet notes are blocked.
+
 ## Part 1: Why Ethereum Built Kohaku & PQAI Devnets
 
 ### 1. The Kohaku Privacy Wallet Framework
@@ -62,6 +68,6 @@ Adopt Cloak's Layer 3 network hygiene (`tor 0.4.9.16`, minimal RPC metadata, off
 
 - **Ethereum references:** Kohaku privacy wallet framework (`@kohaku-eth/pq-account`, `ethereum/kohaku` PR `#258`), `leanEthereum/leanVM` (`crates/lean_sphincs`, pinned `PROTOCOL_VERSION = 5`, `KeccakN16W2V64T128H8810F24A10`: `32B` `SK.seed`, `32B` `PK`, `7,740B` sig, `515` Keccak permutations, `2^30` lifetime), `EIP-8141` Frame Tx (`FRAME_TX_TYPE = 0x06`, `DEFAULT/VERIFY/SENDER/PROOF`, 2D gas `EIP-8037`), `DaisugiDemo` (`chainId: 701563864`).
 - **Cloak dev gate & security invariants:** Compiled strictly under `-DCLOAK_SHIELDED_WALLET_DEV`; `0` symbols/artifacts in production `Cloak.app` (`scripts/verify_prod_exclusion.py`). Fails closed (`frames profile_not_activated`) on Mainnet (`1`), Base (`8453`), and Sepolia (`11155111`). `CSW2` AEAD+AAD `0o600` keystore + `PqTxJournal` intent-hash immutability. Formal models: `PqFramesAccountLifecycle.tla`, `ShieldedWalletLeanPcs.tla`.
-- **4-state status:** **Dev-gated / Experimental (`0.10.6`):** implemented behind `-DCLOAK_SHIELDED_WALLET_DEV` for Daisugi / PQAI devnet research; not active in public production binaries.
+- **4-state status (`0.11.0-1188` Mac Beta):** `SandboxedWalletProcess` isolation and Zcash Shielded Orchard **Testnet Beta** (inert local memos, 60-min idle + sleep lock, mainnet locked until Phase 4 audit) are live in Mac Beta; Daisugi `EIP-8141` / `LeanSPHINCS` / non-ZK `leanPCS` WHIR (`EvidenceLevel::PcsOpeningVerified`) remain strictly dev-gated behind `-DCLOAK_SHIELDED_WALLET_DEV` with `0` symbols in public production `Cloak.app` binaries.
 
 </details>

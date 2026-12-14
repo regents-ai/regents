@@ -4,6 +4,12 @@
 
 > **How Venice connects Cloak's five pillars:** Inside Cloak, **Venice** powers private open-weight turns in [Chat](/docs/cloak/chat), streaming tool calls inside [Connected Apps (Cloak Incognito)](/docs/cloak/apps), and **Privacy Pools v2 → Venice AI** funding inside [Private Funds](/docs/cloak/private/privacy-pools-v2) (`ppUSDC → USDC` unwrapped cleanly into an isolated Venice Base wallet over Tor). Every prompt passes **Private Data Mask** and (when Tor is on) **`Qwen 3.5 9B`** local style rephrasing before leaving your machine.
 
+## Top Stories & `0.11.0-1188` Mac Beta Hardening
+
+1. **Pre-Touch-ID balance, minimum, and policy checks on Base `USDC` `x402`:** Before prompting for Touch ID on a Base `USDC` `x402` top-up, Cloak verifies your live Base `USDC` balance, confirms the amount meets Venice's live minimum top-up, and checks your local **Spend Guardrails** (Base enabled + case-insensitive recipient match)—telling you immediately if a top-up would fail instead of asking you to sign.
+2. **Gasless Base outbound, fail-closed interruption recovery, and clear DIEM separation:** Signed `EIP-3009` authorizations let you top up Venice or bridge out of Base `USDC` with `$0` Base `ETH` for gas. If a top-up is interrupted mid-flight or Cloak restarts while settlement is uncertain, **`VeniceTopUpGuard`** pauses new top-ups until balance state is confirmed so you are never double-charged. Cloak displays daily `DIEM` credits, USD account balances, and read-only Base staking watch balances separately from your Base `USDC` `x402` wallet.
+3. **Honest E2EE & offline boundaries:** Venice forces `enable_web_search: "off"`, keeps **Venice E2EE** explicitly marked non-runnable until upstream ships, keeps **Venice TEE** attestation labeled provider-declared only (not locally verified by Cloak), and pauses all Venice balance checks, `x402` top-ups, and requests immediately in **Local only** or **Strict Offline Session**.
+
 ## Key Features & Privacy Safeguards Inside Cloak
 
 1. **Strict `Private` & `TEE` Tier Lock (No Silent Downgrades):** Cloak defaults Venice to its provider-designated **`Private`** and **`TEE`** open-weight model catalog and blocks silent mid-conversation downgrades to third-party routes. (If you ever explicitly want Venice's third-party `Anonymous` catalog, you must opt into **Settings → Advanced → Venice Anonymous**.)
@@ -53,6 +59,6 @@ Run defensive vulnerability triage, fiction writing, or red-team brainstorming a
 - **Capabilities:** `streaming: true`, `tools: true`, `structuredOutputs: true`, `cancellationSemantics: "streamAbortBestEffort"`, `torSupport: "testedSupported"`, `requiredProfile: "privateCloud"`.
 - **Auth & custody:** Separate Base wallet (`sh.regents.cloak.venice-wallet`), `EIP-4361` SIWE auth, `EIP-3009` `x402` `$5+` minimum top-up, or Venice API key / `$DIEM`. Default hides third-party `Anonymous` tier unless `settings.veniceAllTiers == true` (**Settings → Advanced → Venice Anonymous**).
 - **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "singleWallet"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "servingHostOnly"`, `verificationStatus: "none"`, `paymentVisibility: "onchainWallet"`.
-- **4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
+- **4-state status:** Active in `0.10.6` and hardened in `0.11.0-1188` Mac Beta across macOS, Windows, and Linux (`VeniceMode.swift` checks live balance, minimum, and `SpendPolicy` before `OwnerAuth`; `VeniceTopUpGuard` fails closed across restarts; `SecRandomCopyBytes` nonces; `Venice E2EE` explicitly non-runnable).
 
 </details>

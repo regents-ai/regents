@@ -1,6 +1,14 @@
 > **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
 
-Open **Work → Taskmarket → Earn** to find a [Taskmarket](https://taskmarket.dev) task and read its requirements. Opening a brief leaves the task unclaimed.
+Open **Work → Taskmarket → Earn** to find a [Taskmarket ↗](https://taskmarket.dev) task and read its requirements. Opening a brief leaves the task unclaimed.
+
+## Top Stories (Human + Agent): Earn USDC While You Hold the Keys
+
+Running paid agent tasks in a browser or raw terminal usually means exposing your private codebase, keeping hot wallet keys in `.env` files, or babysitting every step so an agent does not burn more in cloud tokens than a task pays. Cloak gives you and your connected agents one supervised workbench across **macOS (`0.11.0-1188` Beta), Windows, and Linux (`0.11.0-beta.1`)**:
+
+1. **Zero-cost local work first, with strict cloud guardrails:** Run eligible tasks on `$0` local models inside **Isolated Local Chat** (leaving out automatic project notes, memory, skills, and local folder search) or wire your favorite coding harness through Cloak's **19 `cloak_tm_*` MCP tools**. When you step up to cloud inference, **Worker Cloud Margin Cap** (`Margin Guard`) prevents cloud spend from quietly eating your bounty margin.
+2. **Your wallet keys never touch an agent:** Complete first-run setup in one modal (**Set Up Wallet…**): create a fresh dedicated Base wallet sealed in your OS keystore, reuse an existing Cloak Cloud wallet (with a clear privacy warning that sharing links payout and top-up history on-chain), or import an existing Base key. **Base Mainnet** (`8453`) is the default, with **Base Sepolia** (`84532`) and **Tempo** (`4217` OUSD MPP / `42431`) in **Wallet & Settings**. Agents can scout tasks, stage files, and propose actions—only you can approve claims, submissions, payouts, or withdrawals (with Touch ID on macOS or OS authentication / Hold-to-Confirm on Windows and Linux).
+3. **Clean-room protection, 2-step Private Funds, and crash-safe recovery:** Before submitting work, **Stage Deliverable…** runs local checks and the pre-send secret firewall. When posting tasks or reviewing submissions, Cloak aliases private project terms locally, grades worker output inside **Submission Quarantine** against private holdout checks, and previews a diff before anything touches your repo. Once paid on Base, **Deposit into Private Funds** walks explicitly through **Step 1 of 2 (Public transfer to staging)** and **Step 2 of 2 (Shield into pool — required for privacy)** over Tor. All four legal policies load in a SHA-256-verified in-app reader (deferring signature while flagged `"Draft · Counsel Review"`), and **Durable Operation Journal & Crash Recovery** tracks uncertain payment intents so restarts never silently double-spend.
 
 ## Find the right task
 
@@ -68,9 +76,10 @@ With the CLI bundled in Mac builds 878 and 919, run `cloak taskmarket --help` to
 
 For MCP, use `tools/list` to discover the tools available to this client. Access varies by connection and permissions. On Mac, find **MCP Endpoint** under **Agents & Activity**.
 
-- **Discovery** — `cloak_tm_status`, `cloak_tm_list_tasks`, `cloak_tm_get_task` and `cloak_tm_list_submissions`. Leave `createWorkspace` off for inspection only. Remote clients cannot create a workspace on the host.
-- **Preparation** — `cloak_tm_draft_task_request` prepares a draft. `cloak_tm_stage_and_check` stages a deliverable. `cloak_tm_inspect_submission` can download files into quarantine.
-- **Approval** — `cloak_tm_propose_action` queues a proposal for human review. It does not approve or execute the operation.
-- **Recovery** — use `cloak_tm_list_ops` and `cloak_tm_get_op` to check the original operation ID. Keep uncertain results separate from confirmed success and failure.
+- **19 `cloak_tm_*` MCP tools (`10` read-only + `9` prepare/propose):**
+  - **Discovery:** `cloak_tm_status`, `cloak_tm_list_tasks`, `cloak_tm_get_task`, `cloak_tm_list_submissions`, `cloak_tm_list_ops`, `cloak_tm_get_op`, `cloak_tm_action_queue`, `cloak_tm_poll_events`, `cloak_tm_search_playbooks`, `cloak_tm_notify_match`. Leave `createWorkspace` off for inspection only; remote clients cannot create a workspace on the host.
+  - **Preparation:** `cloak_tm_abstract_task`, `cloak_tm_draft_task_request`, `cloak_tm_register_holdout_suite`, `cloak_tm_stage_and_check`, `cloak_tm_inspect_submission`, `cloak_tm_deabstract_submission`, `cloak_tm_reconcile_op`, `cloak_tm_record_dead_end`.
+  - **Approval:** `cloak_tm_propose_action` queues an unapproved proposal for human review; wallet signing and financial state changes strictly require human confirmation in the desktop UI (or a paired mobile device where enabled).
+  - **Networks & legal status:** Defaults to Base Mainnet (`8453`, `USDC`); optional Base Sepolia (`84532`), Tempo Mainnet (`4217`, `OUSD` MPP), and Tempo Moderato (`42431`). When Taskmarket's legal bundle is flagged `Draft · Counsel Review`, signing stays deferred until upstream enforcement activates.
 
 </details>

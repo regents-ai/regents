@@ -29,9 +29,16 @@ defmodule RegentsWeb.Cloak.CloakLive do
     integration_groups = Cloak.integration_groups()
     integration_tags = Cloak.integration_tags()
     integration_tags_by_id = Map.new(integration_tags, &{&1.id, &1})
+    route_stories = Cloak.route_stories()
+    story_groups = Cloak.story_groups()
 
     group_counts =
       Enum.reduce(integrations_gallery, %{"all" => length(integrations_gallery)}, fn item, acc ->
+        Map.update(acc, item.group, 1, &(&1 + 1))
+      end)
+
+    story_group_counts =
+      Enum.reduce(route_stories, %{"all" => length(route_stories)}, fn item, acc ->
         Map.update(acc, item.group, 1, &(&1 + 1))
       end)
 
@@ -43,6 +50,9 @@ defmodule RegentsWeb.Cloak.CloakLive do
         integration_tags: integration_tags,
         integration_tags_by_id: integration_tags_by_id,
         integration_group_counts: group_counts,
+        route_stories: route_stories,
+        story_groups: story_groups,
+        story_group_counts: story_group_counts,
         window: Cloak.window(),
         stage_areas: stage_areas,
         first_stage_area: first_stage_area,
@@ -490,6 +500,78 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <span aria-hidden="true">·</span>
           <a href={Cloak.source_url()} target="_blank" rel="noopener noreferrer">GitHub</a>
         </nav>
+      </section>
+
+      <%!-- Top #1 human + agent product stories across every Cloak route --%>
+      <section
+        id="cloak-route-stories"
+        class="cloak-section cloak-stories"
+        phx-hook="CloakIntegrations"
+        data-cloak-filter-root
+        aria-labelledby="cloak-stories-heading"
+      >
+        <div class="cloak-section__head cloak-stories__head">
+          <div class="cloak-gallery__title-row">
+            <h2 id="cloak-stories-heading">Real workflows across every Cloak route</h2>
+            <span class="cloak-gallery__count" data-ig-count>
+              {length(@route_stories)}
+            </span>
+          </div>
+          <p>
+            One private desktop home where your local models, connected coding agents, and working
+            funds obey the same switch. Every card labels what is live today and what stays
+            preview-only or dev-gated.
+          </p>
+        </div>
+
+        <div class="cloak-gallery__controls cloak-stories__controls">
+          <div
+            class="cloak-gallery__groups"
+            role="group"
+            aria-label="Filter product stories by Cloak area"
+          >
+            <button
+              :for={{group, idx} <- Enum.with_index(@story_groups)}
+              id={"cloak-story-group-#{group.id}"}
+              type="button"
+              class="cloak-gallery__group-btn"
+              data-ig-group={group.id}
+              data-active={if(idx == 0, do: "true", else: "false")}
+              aria-pressed={to_string(idx == 0)}
+            >
+              <span>{group.label}</span>
+              <span class="cloak-gallery__group-count">
+                {Map.get(@story_group_counts, group.id, 0)}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="cloak-stories__grid" data-ig-grid>
+          <article
+            :for={story <- @route_stories}
+            id={"cloak-story-#{story.id}"}
+            class="cloak-card cloak-stories__card"
+            data-ig-card={story.id}
+            data-ig-card-group={story.group}
+            data-ig-card-tags=""
+          >
+            <div class="cloak-stories__card-meta">
+              <span class="cloak-stories__route">{story.route}</span>
+              <span class={"cloak-stories__status cloak-stories__status--#{story.status_tone}"}>
+                {story.status}
+              </span>
+            </div>
+            <h3 class="cloak-stories__title">{story.title}</h3>
+            <p class="cloak-stories__body">{story.body}</p>
+            <div class="cloak-stories__foot">
+              <a class="cloak-text-link cloak-stories__link" href={story.href}>
+                <span>{story.cta}</span>
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
+          </article>
+        </div>
       </section>
 
       <%!-- Four pillars --%>
