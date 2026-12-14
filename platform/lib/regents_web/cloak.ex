@@ -234,25 +234,25 @@ defmodule RegentsWeb.Cloak do
       "8 GB+ RAM (iPhone 15 Pro / iPhone 16+) & 13 GB free storage (offline Inkling 2 Mini MLX)"
   }
   @android_beta_release %{
-    version: "3.0.0-beta.6",
+    version: "3.0.0-beta.7",
     channel: "Beta",
-    tag: "v3.0.0-beta.6",
+    tag: "v3.0.0-beta.7",
     min_os: "Android 11+ (API 30+)",
     arch: "ARM64 (arm64-v8a)",
-    apk_filename: "regents-android-v3.0.0-beta.6-arm64.apk",
-    apk_size_mb: 36.6,
+    apk_filename: "regents-android-v3.0.0-beta.7-arm64.apk",
+    apk_size_mb: 36.7,
     apk_size_label: "37 MB",
     apk_url:
-      "https://github.com/regents-ai/android/releases/download/v3.0.0-beta.6/regents-android-v3.0.0-beta.6-arm64.apk",
-    apk_sha256: "9600de86a8ac9062a5abc15f205a634f5f5d18fe67d8109351ff06cec6e53de0",
+      "https://github.com/regents-ai/android/releases/download/v3.0.0-beta.7/regents-android-v3.0.0-beta.7-arm64.apk",
+    apk_sha256: "fd9747843077f9682025b2bc1dcb96803b6b3110c749124a6665180cb5d012b0",
     signing: "Signed APK v2 · SHA256SUMS.txt · Zero Firebase",
     guide_path: "/cloak/guides/install-android",
     app_requirements:
       "Android 11+ · ARM64 · 4 GB+ RAM (cloud chat, Base USDC wallet, desktop pairing)",
     local_ai_requirements: "7.5 GB+ RAM & 4–8 GB free storage (on-device LiteRT-LM models)",
     sums_url:
-      "https://github.com/regents-ai/android/releases/download/v3.0.0-beta.6/SHA256SUMS.txt",
-    release_url: "https://github.com/regents-ai/android/releases/tag/v3.0.0-beta.6"
+      "https://github.com/regents-ai/android/releases/download/v3.0.0-beta.7/SHA256SUMS.txt",
+    release_url: "https://github.com/regents-ai/android/releases/tag/v3.0.0-beta.7"
   }
   @source_url "https://github.com/regents-ai/cloak"
   @docs_path "/docs/cloak/reference"
