@@ -23,27 +23,17 @@ impl RawTerminalGuard {
 impl Drop for RawTerminalGuard {
     fn drop(&mut self) {
         let _ = Command::new("stty").arg("sane").status();
-        let _ = write!(io::stdout(), "\x1b[?25h\x1b[0m\n");
+        let _ = writeln!(io::stdout(), "\x1b[?25h\x1b[0m");
         let _ = io::stdout().flush();
     }
 }
 
+#[derive(Default)]
 pub struct TuiState {
     pub mode_idx: usize,
     pub hide_ephemeral: bool,
     pub selected_decision: usize,
     pub notice: Option<String>,
-}
-
-impl Default for TuiState {
-    fn default() -> Self {
-        Self {
-            mode_idx: 0,
-            hide_ephemeral: false,
-            selected_decision: 0,
-            notice: None,
-        }
-    }
 }
 
 pub fn render_snapshot_string(snap: &RadarSnapshot, state: &TuiState) -> String {
@@ -372,8 +362,10 @@ pub fn demo_snapshot(fleet_id: &str) -> RadarSnapshot {
                 scale: "durable".to_string(),
                 stage: "execute".to_string(),
                 project: Some("general".to_string()),
+                lease_holder_id: Some("agent:codex-builder".to_string()),
                 lease_holder_name: Some("codex-builder".to_string()),
                 lease_expires_at: None,
+                lease_remaining_seconds: None,
                 current_step: Some("re-running integration test #3".to_string()),
                 retry_count: 3,
                 estimated_cost_micro_usdc: 420_000,
@@ -389,8 +381,10 @@ pub fn demo_snapshot(fleet_id: &str) -> RadarSnapshot {
                 scale: "durable".to_string(),
                 stage: "approve".to_string(),
                 project: Some("general".to_string()),
+                lease_holder_id: Some("agent:claude-metal".to_string()),
                 lease_holder_name: Some("claude-metal".to_string()),
                 lease_expires_at: None,
+                lease_remaining_seconds: None,
                 current_step: Some("awaiting human ship gate".to_string()),
                 retry_count: 0,
                 estimated_cost_micro_usdc: 890_000,
@@ -406,8 +400,10 @@ pub fn demo_snapshot(fleet_id: &str) -> RadarSnapshot {
                 scale: "durable".to_string(),
                 stage: "execute".to_string(),
                 project: Some("general".to_string()),
+                lease_holder_id: Some("agent:goose-profiler".to_string()),
                 lease_holder_name: Some("goose-profiler".to_string()),
                 lease_expires_at: None,
+                lease_remaining_seconds: None,
                 current_step: Some("capturing Metal counters".to_string()),
                 retry_count: 0,
                 estimated_cost_micro_usdc: 180_000,
@@ -423,8 +419,10 @@ pub fn demo_snapshot(fleet_id: &str) -> RadarSnapshot {
                 scale: "ephemeral".to_string(),
                 stage: "execute".to_string(),
                 project: Some("general".to_string()),
+                lease_holder_id: Some("agent:claude-local".to_string()),
                 lease_holder_name: Some("claude-local".to_string()),
                 lease_expires_at: None,
+                lease_remaining_seconds: None,
                 current_step: Some("PostToolUse: Grep".to_string()),
                 retry_count: 0,
                 estimated_cost_micro_usdc: 30_000,
@@ -440,8 +438,10 @@ pub fn demo_snapshot(fleet_id: &str) -> RadarSnapshot {
                 scale: "durable".to_string(),
                 stage: "shipped".to_string(),
                 project: Some("general".to_string()),
+                lease_holder_id: None,
                 lease_holder_name: None,
                 lease_expires_at: None,
+                lease_remaining_seconds: None,
                 current_step: Some("shipped".to_string()),
                 retry_count: 0,
                 estimated_cost_micro_usdc: 110_000,
