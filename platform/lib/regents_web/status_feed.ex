@@ -27,6 +27,19 @@ defmodule RegentsWeb.StatusFeed do
   @allowed_service_ids ~w(regents siwa media mobile chainagent)
   @allowed_product_ids ~w(regents siwa keyfleet patchbay techtree autolaunch cloak chainagent)
   @allowed_series_roles ~w(bar line)
+  @route_repo "regents-ai/regents"
+  @sentinel_repo "regents-ai/fly-sentinel"
+  @sha_re ~r/\A[0-9a-f]{40}\z/i
+  @route_commit_key {__MODULE__, :route_commit}
+  @status_route_paths [
+    "platform/lib/regents_web/status_page.ex",
+    "platform/lib/regents_web/status_feed.ex",
+    "platform/lib/regents_web/controllers/public_pages_controller.ex",
+    "platform/lib/regents/status_metrics.ex",
+    "platform/lib/regents/payment_stream.ex",
+    "platform/assets/css/pages/status.css",
+    "platform/assets/js/status_board.ts"
+  ]
 
   @doc "Independent fallback status page URL hosted outside `regents.sh`."
   @spec fallback_url() :: String.t()
@@ -68,12 +81,91 @@ defmodule RegentsWeb.StatusFeed do
   @spec clear_cache() :: :ok
   def clear_cache do
     :persistent_term.erase(@refresh_key)
+    :persistent_term.erase(@route_commit_key)
 
     if Process.whereis(@cache_name) do
       Cachex.del(@cache_name, @cache_key)
     end
 
     :ok
+  end
+
+  @doc """
+  Returns metadata for the most recent commit affecting `regents.sh/status`
+  (`%{repo, sha, short_sha, pushed_at, url}`), reading deploy-time
+  `STATUS_ROUTE_COMMIT` / `STATUS_ROUTE_PUSHED_AT` environment variables and
+  falling back to local `git log` in development.
+  """
+  @spec route_commit() :: map() | nil
+  def route_commit do
+    cfg = Application.get_env(:regents, __MODULE__, [])
+
+    case Keyword.fetch(cfg, :route_commit) do
+      {:ok, override} ->
+        override
+
+      :error ->
+        case :persistent_term.get(@route_commit_key, :unset) do
+          :unset ->
+            value =
+              parse_route_commit(
+                @route_repo,
+                System.get_env("STATUS_ROUTE_COMMIT"),
+                System.get_env("STATUS_ROUTE_PUSHED_AT")
+              ) || read_git_route_commit()
+
+            :persistent_term.put(@route_commit_key, value)
+            value
+
+          cached ->
+            cached
+        end
+    end
+  end
+
+  @doc "Validates a repo slug, 40-char commit SHA, and ISO-8601 timestamp into GitHub commit metadata."
+  @spec parse_route_commit(String.t(), term(), term()) :: map() | nil
+  def parse_route_commit(repo, sha, pushed_at)
+      when repo in [@route_repo, @sentinel_repo] and is_binary(sha) and is_binary(pushed_at) do
+    sha = sha |> String.trim() |> String.downcase()
+    pushed_at = String.trim(pushed_at)
+
+    with true <- Regex.match?(@sha_re, sha),
+         {:ok, dt, _offset} <- DateTime.from_iso8601(pushed_at) do
+      utc = DateTime.truncate(dt, :second)
+
+      %{
+        repo: repo,
+        sha: sha,
+        short_sha: String.slice(sha, 0, 7),
+        pushed_at: DateTime.to_iso8601(utc),
+        url: "https://github.com/#{repo}/commit/#{sha}"
+      }
+    else
+      _ -> nil
+    end
+  end
+
+  def parse_route_commit(_repo, _sha, _pushed_at), do: nil
+
+  defp read_git_route_commit do
+    with git when is_binary(git) <- System.find_executable("git"),
+         root when is_binary(root) <- find_git_root(),
+         {out, 0} <-
+           System.cmd(
+             git,
+             ["-C", root, "log", "-1", "--format=%H|%cI", "--" | @status_route_paths],
+             stderr_to_stdout: true
+           ),
+         [sha, iso] <- String.split(String.trim(out), "|", parts: 2) do
+      parse_route_commit(@route_repo, sha, iso)
+    else
+      _ -> nil
+    end
+  end
+
+  defp find_git_root do
+    Enum.find([".", ".."], fn dir -> File.exists?(Path.join(dir, ".git")) end)
   end
 
   @doc """
@@ -117,7 +209,8 @@ defmodule RegentsWeb.StatusFeed do
          uptime_calendar: parse_uptime_calendar(payload["uptime_calendar"]),
          trust: parse_trust(payload["trust"]),
          topology: parse_topology(payload["topology"]),
-         product_metrics: parse_product_metrics(payload["product_metrics"])
+         product_metrics: parse_product_metrics(payload["product_metrics"]),
+         route_commit: parse_sentinel_route_commit(payload["route_commit"])
        }}
     end
   end
@@ -178,6 +271,12 @@ defmodule RegentsWeb.StatusFeed do
   end
 
   defp parse_fleet(_), do: nil
+
+  defp parse_sentinel_route_commit(%{"repo" => @sentinel_repo, "sha" => sha, "pushed_at" => at}) do
+    parse_route_commit(@sentinel_repo, sha, at)
+  end
+
+  defp parse_sentinel_route_commit(_), do: nil
 
   defp parse_charts(%{} = c) do
     %{

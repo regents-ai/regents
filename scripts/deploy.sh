@@ -12,6 +12,18 @@ cd "$root"
 app="regents-sh-web"
 commit="$(git rev-parse HEAD)"
 
+status_route_paths=(
+  platform/lib/regents_web/status_page.ex
+  platform/lib/regents_web/status_feed.ex
+  platform/lib/regents_web/controllers/public_pages_controller.ex
+  platform/lib/regents/status_metrics.ex
+  platform/lib/regents/payment_stream.ex
+  platform/assets/css/pages/status.css
+  platform/assets/js/status_board.ts
+)
+status_route_commit="$(git log -1 --format=%H -- "${status_route_paths[@]}")"
+status_route_pushed_at="$(git log -1 --format=%cI -- "${status_route_paths[@]}")"
+
 git fetch --quiet origin main
 if ! git merge-base --is-ancestor "$commit" origin/main; then
   echo "Refusing to deploy: ${commit:0:7} is not on origin/main. Push it to main first." >&2
@@ -197,6 +209,8 @@ release() {
     --build-only --push --remote-only --image-label "$tag" \
     --ignorefile platform/Dockerfile.dockerignore \
     --build-arg SOURCE_COMMIT="$commit" \
+    --build-arg STATUS_ROUTE_COMMIT="$status_route_commit" \
+    --build-arg STATUS_ROUTE_PUSHED_AT="$status_route_pushed_at" \
     --label "org.opencontainers.image.revision=$commit")
   switch
 }
@@ -204,6 +218,6 @@ release() {
 # One regents.sh deploy at a time; other sites' deploys never wait on it.
 lock="/tmp/regent-release-$app.lock"
 echo "==> Waiting for any other regents.sh deploy holding $lock"
-export app commit tag context
+export app commit tag context status_route_commit status_route_pushed_at
 export -f release switch run_migrations
 lockf -k "$lock" bash -euo pipefail -c release

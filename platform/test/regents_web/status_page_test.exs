@@ -544,6 +544,66 @@ defmodule RegentsWeb.StatusPageTest do
     assert conn.resp_body =~ "https://sentinel.regents.sh/status"
   end
 
+  test "GET /status renders top route-commit provenance with GitHub links and rejects forged Sentinel repos" do
+    regents_sha = "1111111122222222333333334444444455555555"
+    sentinel_sha = "aaaaaaaabbbbbbbbccccccccddddddddeeeeeeee"
+
+    route_commit =
+      StatusFeed.parse_route_commit(
+        "regents-ai/regents",
+        regents_sha,
+        "2026-12-15T00:40:00-05:00"
+      )
+
+    assert route_commit.pushed_at == "2026-12-15T05:40:00Z"
+    assert route_commit.short_sha == "1111111"
+    assert route_commit.url == "https://github.com/regents-ai/regents/commit/#{regents_sha}"
+
+    assert StatusFeed.parse_route_commit("evil/repo", regents_sha, "2026-12-15T05:40:00Z") == nil
+
+    assert StatusFeed.parse_route_commit("regents-ai/regents", "short", "2026-12-15T05:40:00Z") ==
+             nil
+
+    payload = %{
+      "status" => "operational",
+      "checked_at" => "2026-12-15T05:41:00Z",
+      "generated_at" => "2026-12-15T05:41:00Z",
+      "window_hours" => 24,
+      "route_commit" => %{
+        "repo" => "regents-ai/fly-sentinel",
+        "sha" => sentinel_sha,
+        "pushed_at" => "2026-12-15T05:38:00Z",
+        "url" => "https://evil.example/should-be-ignored"
+      },
+      "services" => [
+        %{
+          "id" => "regents",
+          "name" => "Regents",
+          "summary" => "Web platform",
+          "url" => "https://regents.sh",
+          "status" => "operational",
+          "uptime_percent" => 100.0,
+          "history" => []
+        }
+      ]
+    }
+
+    Application.put_env(:regents, StatusFeed,
+      route_commit: route_commit,
+      fetcher: fn -> {:ok, payload} end
+    )
+
+    conn = Endpoint.call(conn(:get, "/status"), Endpoint.init([]))
+    assert conn.status == 200
+    assert conn.resp_body =~ "data-status-provenance"
+    assert conn.resp_body =~ "Last push affecting <code>/status</code>:"
+    assert conn.resp_body =~ "https://github.com/regents-ai/regents/commit/#{regents_sha}"
+    assert conn.resp_body =~ "regents-ai/regents@1111111"
+    assert conn.resp_body =~ "https://github.com/regents-ai/fly-sentinel/commit/#{sentinel_sha}"
+    assert conn.resp_body =~ "regents-ai/fly-sentinel@aaaaaaa"
+    refute conn.resp_body =~ "evil.example"
+  end
+
   test "GET /api/v1/status/product-metrics serves cached strictly aggregate 90-day product counts" do
     Regents.StatusMetrics.clear_cache()
 

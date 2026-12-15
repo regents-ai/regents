@@ -97,6 +97,48 @@
   text-wrap: pretty;
 }
 
+.status-page__header .status-page__provenance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-1-5, .625rem);
+  max-inline-size: none;
+  margin-block-start: var(--space-0-5, .25rem);
+  font-size: .8125rem;
+  color: var(--color-fg-muted);
+}
+
+.status-page__provenance-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem;
+}
+
+.status-page__provenance-sep {
+  color: color-mix(in srgb, var(--color-fg-muted) 55%, transparent);
+}
+
+.status-page__commit-link {
+  display: inline-flex;
+  align-items: center;
+  padding: .125rem .5rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-family: var(--font-family-mono);
+  font-size: .75rem;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.status-page__commit-link:hover {
+  border-color: var(--color-link);
+  color: var(--color-link);
+  text-decoration: underline;
+}
+
 /* Status dots & tones */
 
 .status-dot {

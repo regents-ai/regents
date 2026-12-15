@@ -21,10 +21,18 @@ defmodule RegentsWeb.StatusPage do
   attr :payments, :map, default: nil
 
   def page(assigns) do
+    sentinel_route_commit =
+      case assigns.feed do
+        {:ok, %{route_commit: %{} = commit}} -> commit
+        _ -> nil
+      end
+
     assigns =
       assign(assigns,
         fallback_url: StatusFeed.fallback_url(),
-        json_url: StatusFeed.json_url()
+        json_url: StatusFeed.json_url(),
+        route_commit: StatusFeed.route_commit(),
+        sentinel_route_commit: sentinel_route_commit
       )
 
     ~H"""
@@ -66,6 +74,47 @@ defmodule RegentsWeb.StatusPage do
         <p>
           Live server telemetry, 24-hour resource and traffic graphs, releases, and scrubbed error
           visibility across Regents Labs infrastructure.
+        </p>
+        <p
+          :if={@route_commit || @sentinel_route_commit}
+          class="status-page__provenance"
+          data-status-provenance
+        >
+          <span :if={@route_commit} class="status-page__provenance-item">
+            Last push affecting <code>/status</code>:
+            <time datetime={@route_commit.pushed_at}>
+              {format_checked_at(@route_commit.pushed_at)}
+            </time>
+            <a
+              class="status-page__commit-link"
+              href={@route_commit.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {@route_commit.repo}@{@route_commit.short_sha}
+            </a>
+          </span>
+          <span
+            :if={@route_commit && @sentinel_route_commit}
+            class="status-page__provenance-sep"
+            aria-hidden="true"
+          >
+            ·
+          </span>
+          <span :if={@sentinel_route_commit} class="status-page__provenance-item">
+            Sentinel mirror:
+            <time datetime={@sentinel_route_commit.pushed_at}>
+              {format_checked_at(@sentinel_route_commit.pushed_at)}
+            </time>
+            <a
+              class="status-page__commit-link"
+              href={@sentinel_route_commit.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {@sentinel_route_commit.repo}@{@sentinel_route_commit.short_sha}
+            </a>
+          </span>
         </p>
       </header>
 
