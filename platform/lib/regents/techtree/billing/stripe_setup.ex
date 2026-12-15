@@ -28,11 +28,17 @@ defmodule Regents.Techtree.Billing.StripeSetup do
       lookup_key: "techtree_environments_uplift_v1",
       product_name: "Techtree Environment Uplift",
       nickname: "Techtree Environment Uplift (one-time, v1)"
+    },
+    %{
+      lane: :evals,
+      lookup_key: "techtree_personal_agent_bench_v1",
+      product_name: "Techtree Personal Agent Setup Judgment",
+      nickname: "Techtree Personal Agent Setup Judgment (one-time, v1)"
     }
   ]
 
   @type price_result :: %{
-          lane: :skills | :environments,
+          lane: :skills | :environments | :evals,
           lookup_key: String.t(),
           price_id: String.t(),
           product_id: String.t(),
@@ -50,10 +56,10 @@ defmodule Regents.Techtree.Billing.StripeSetup do
     end
   end
 
-  @doc "Finds or creates the Stripe Price for one lane (`:skills` or `:environments`)."
-  @spec ensure_lane_price(:skills | :environments, keyword()) ::
+  @doc "Finds or creates the Stripe Price for one lane (`:skills`, `:environments`, or `:evals`)."
+  @spec ensure_lane_price(:skills | :environments | :evals, keyword()) ::
           {:ok, price_result()} | {:error, term()}
-  def ensure_lane_price(lane, opts \\ []) when lane in [:skills, :environments] do
+  def ensure_lane_price(lane, opts \\ []) when lane in [:skills, :environments, :evals] do
     spec = Enum.find(@specs, &(&1.lane == lane))
     expected_cents = Keyword.get(opts, :unit_amount, SelfServe.price_cents(lane))
 

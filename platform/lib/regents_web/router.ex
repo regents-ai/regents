@@ -984,6 +984,18 @@ defmodule RegentsWeb.Router do
     get "/environments/uplift/mpp/:id", SkillsX402Controller, :show
     get "/environments/uplift/stripe/:id", SkillsX402Controller, :show
     get "/environments/uplift/:id", SkillsX402Controller, :show
+    get "/agent-bench", SkillsX402Controller, :discovery
+    options "/agent-bench", SkillsX402Controller, :preflight
+    get "/agent-bench/x402", SkillsX402Controller, :discovery
+    options "/agent-bench/x402", SkillsX402Controller, :preflight
+    get "/agent-bench/mpp", SkillsX402Controller, :discovery
+    options "/agent-bench/mpp", SkillsX402Controller, :preflight
+    get "/agent-bench/stripe", SkillsX402Controller, :discovery
+    options "/agent-bench/stripe", SkillsX402Controller, :preflight
+    get "/agent-bench/x402/:id", SkillsX402Controller, :show
+    get "/agent-bench/mpp/:id", SkillsX402Controller, :show
+    get "/agent-bench/stripe/:id", SkillsX402Controller, :show
+    get "/agent-bench/:id", SkillsX402Controller, :show
     get "/environments", EnvironmentsController, :api_index
     get "/environments/:id", EnvironmentsController, :api_show
     get "/skills/:root_digest", PublishedSkillController, :show
@@ -1021,6 +1033,18 @@ defmodule RegentsWeb.Router do
     post "/environments/uplift/mpp/:id/package", SkillsX402Controller, :download_package
     post "/environments/uplift/stripe/:id/package", SkillsX402Controller, :download_package
     post "/environments/uplift/:id/package", SkillsX402Controller, :download_package
+    get "/agent-bench/x402/:id/events", SkillsX402Controller, :events
+    get "/agent-bench/mpp/:id/events", SkillsX402Controller, :events
+    get "/agent-bench/stripe/:id/events", SkillsX402Controller, :events
+    get "/agent-bench/:id/events", SkillsX402Controller, :events
+    get "/agent-bench/x402/:id/package", SkillsX402Controller, :package
+    get "/agent-bench/mpp/:id/package", SkillsX402Controller, :package
+    get "/agent-bench/stripe/:id/package", SkillsX402Controller, :package
+    get "/agent-bench/:id/package", SkillsX402Controller, :package
+    post "/agent-bench/x402/:id/package", SkillsX402Controller, :download_package
+    post "/agent-bench/mpp/:id/package", SkillsX402Controller, :download_package
+    post "/agent-bench/stripe/:id/package", SkillsX402Controller, :download_package
+    post "/agent-bench/:id/package", SkillsX402Controller, :download_package
   end
 
   # Permissionless formal proof submission and signed Stripe webhooks: refused
@@ -1045,6 +1069,10 @@ defmodule RegentsWeb.Router do
     post "/environments/uplift/x402", SkillsX402Controller, :create
     post "/environments/uplift/mpp", SkillsX402Controller, :create
     post "/environments/uplift/stripe", SkillsX402Controller, :create_stripe
+    post "/agent-bench", SkillsX402Controller, :create
+    post "/agent-bench/x402", SkillsX402Controller, :create
+    post "/agent-bench/mpp", SkillsX402Controller, :create
+    post "/agent-bench/stripe", SkillsX402Controller, :create_stripe
   end
 
   # Techtree's signed publication and withdrawal endpoint: paired agent only,

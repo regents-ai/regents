@@ -170,6 +170,36 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
                max_tamper_passes: 0
              }
            },
+           personal_agent_bench: %{
+             offer: SelfServe.offer_for_lane(:evals),
+             lane: "evals",
+             price_usdc: SelfServe.price_usdc(:evals),
+             benchmark: "personal-agent-bench",
+             upstream_repo: "https://github.com/traceroot-ai/personal-agent-bench",
+             license: "MIT",
+             stripe_configured: StripeConfig.configured?(),
+             stripe_mpp_enabled: StripeConfig.mpp_enabled?(),
+             endpoints: %{
+               dual: origin <> "/api/v1/techtree/agent-bench",
+               base_x402: origin <> "/api/v1/techtree/agent-bench/x402",
+               tempo_mpp: origin <> "/api/v1/techtree/agent-bench/mpp",
+               stripe_mpp: origin <> "/api/v1/techtree/agent-bench/mpp",
+               stripe: origin <> "/api/v1/techtree/agent-bench/stripe"
+             },
+             packs: ["quick_5", "public_14", "full_20"],
+             harnesses: [
+               "claude-code",
+               "codex",
+               "pi",
+               "openclaw",
+               "hermes",
+               "nanobot",
+               "cloak",
+               "custom"
+             ],
+             secret_blocking:
+               "Blocks live API keys, private keys, and wallet seed phrases at $0 before payment."
+           },
            pay_to: PilotInvoice.treasury(),
            fileverse_enabled: Fileverse.configured?(),
            supported_models: SkillsX402Promo.supported_models()

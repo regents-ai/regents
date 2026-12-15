@@ -1,8 +1,8 @@
 defmodule Regents.Techtree.Billing.SelfServe do
   @moduledoc """
   Canonical offer catalog, pricing, COGS ceilings, and default-closed
-  auto-release policy for self-serve 3-rail Techtree Uplift (`:skills` and
-  `:environments`).
+  auto-release policy for self-serve 3-rail Techtree Uplift (`:skills`,
+  `:environments`, and `:evals` Personal Agent Setup Judgment).
 
   Strictly separates buyer price (`accepted_max_cents`, `diagnostic_fee_cents`)
   from internal factory COGS ceilings (`cogs_cap_cents`), and keeps
@@ -13,32 +13,43 @@ defmodule Regents.Techtree.Billing.SelfServe do
 
   @skills_offer "skills-pilot-x402-v1"
   @environments_offer "environments-uplift-v1"
+  @agent_bench_offer "personal-agent-bench-v1"
   @default_envs_price_cents 1_000
   @default_envs_diagnostic_fee_cents 0
   @default_envs_cogs_cap_cents 7_500
   @max_envs_cogs_cap_cents 7_500
   @default_envs_max_slots 20
+  @default_agent_bench_price_cents 50
+  @default_agent_bench_diagnostic_fee_cents 0
+  @default_agent_bench_cogs_cap_cents 200
+  @max_agent_bench_cogs_cap_cents 500
+  @default_agent_bench_max_slots 500
 
-  @type lane :: :skills | :environments
+  @type lane :: :skills | :environments | :evals
 
   @doc "Canonical self-serve offer ID for a lane."
   @spec offer_for_lane(lane()) :: String.t()
   def offer_for_lane(:skills), do: @skills_offer
   def offer_for_lane(:environments), do: @environments_offer
+  def offer_for_lane(:evals), do: @agent_bench_offer
 
   @doc "All canonical self-serve offer IDs."
   @spec offers() :: [String.t()]
-  def offers, do: [@skills_offer, @environments_offer]
+  def offers, do: [@skills_offer, @environments_offer, @agent_bench_offer]
 
   @doc "Whether `offer` is a canonical self-serve 3-rail uplift offer."
   @spec self_serve_offer?(term()) :: boolean()
-  def self_serve_offer?(offer) when offer in [@skills_offer, @environments_offer], do: true
+  def self_serve_offer?(offer)
+      when offer in [@skills_offer, @environments_offer, @agent_bench_offer],
+      do: true
+
   def self_serve_offer?(_), do: false
 
   @doc "Returns the lane atom for a self-serve offer ID."
   @spec lane_for_offer(String.t()) :: lane() | nil
   def lane_for_offer(@skills_offer), do: :skills
   def lane_for_offer(@environments_offer), do: :environments
+  def lane_for_offer(@agent_bench_offer), do: :evals
   def lane_for_offer(_), do: nil
 
   @doc "Buyer price in USD cents for a self-serve lane."
@@ -53,6 +64,17 @@ defmodule Regents.Techtree.Billing.SelfServe do
          ) do
       cents when is_integer(cents) and cents >= 1 and cents <= 89_900 -> cents
       _ -> @default_envs_price_cents
+    end
+  end
+
+  def price_cents(:evals) do
+    case Application.get_env(
+           :regents,
+           :techtree_agent_bench_price_cents,
+           @default_agent_bench_price_cents
+         ) do
+      cents when is_integer(cents) and cents >= 1 and cents <= 5_000 -> cents
+      _ -> @default_agent_bench_price_cents
     end
   end
 
@@ -76,6 +98,22 @@ defmodule Regents.Techtree.Billing.SelfServe do
     end
   end
 
+  def diagnostic_fee_cents(:evals) do
+    price = price_cents(:evals)
+
+    raw =
+      Application.get_env(
+        :regents,
+        :techtree_agent_bench_diagnostic_fee_cents,
+        @default_agent_bench_diagnostic_fee_cents
+      )
+
+    case raw do
+      fee when is_integer(fee) and fee >= 0 -> min(fee, price)
+      _ -> min(@default_agent_bench_diagnostic_fee_cents, price)
+    end
+  end
+
   @doc "Internal factory COGS cap in USD cents (never exposed in public responses)."
   @spec cogs_cap_cents(lane()) :: pos_integer()
   def cogs_cap_cents(:skills), do: SkillsX402Promo.cogs_cap_cents()
@@ -91,10 +129,22 @@ defmodule Regents.Techtree.Billing.SelfServe do
     end
   end
 
+  def cogs_cap_cents(:evals) do
+    case Application.get_env(
+           :regents,
+           :techtree_agent_bench_cogs_cap_cents,
+           @default_agent_bench_cogs_cap_cents
+         ) do
+      cap when is_integer(cap) and cap >= 1 and cap <= @max_agent_bench_cogs_cap_cents -> cap
+      _ -> @default_agent_bench_cogs_cap_cents
+    end
+  end
+
   @doc "Hard maximum internal COGS limit in USD cents."
   @spec max_cogs_cap_cents(lane()) :: pos_integer()
   def max_cogs_cap_cents(:skills), do: SkillsX402Promo.max_cogs_cap_cents()
   def max_cogs_cap_cents(:environments), do: @max_envs_cogs_cap_cents
+  def max_cogs_cap_cents(:evals), do: @max_agent_bench_cogs_cap_cents
 
   @doc "Maximum concurrent/completed self-serve slots for a lane."
   @spec max_slots(lane()) :: non_neg_integer()
@@ -111,6 +161,17 @@ defmodule Regents.Techtree.Billing.SelfServe do
     end
   end
 
+  def max_slots(:evals) do
+    case Application.get_env(
+           :regents,
+           :techtree_agent_bench_max_slots,
+           @default_agent_bench_max_slots
+         ) do
+      n when is_integer(n) and n >= 0 and n <= 100_000 -> n
+      _ -> @default_agent_bench_max_slots
+    end
+  end
+
   @doc "Campaign-level aggregate internal COGS ceiling for a self-serve lane."
   @spec campaign_cogs_ceiling_cents(lane()) :: pos_integer()
   def campaign_cogs_ceiling_cents(:skills), do: SkillsX402Promo.campaign_cogs_ceiling_cents()
@@ -119,6 +180,13 @@ defmodule Regents.Techtree.Billing.SelfServe do
     case Application.get_env(:regents, :techtree_envs_uplift_campaign_cogs_ceiling_cents, 150_000) do
       cap when is_integer(cap) and cap >= 1 and cap <= 2_000_000 -> cap
       _ -> 150_000
+    end
+  end
+
+  def campaign_cogs_ceiling_cents(:evals) do
+    case Application.get_env(:regents, :techtree_agent_bench_campaign_cogs_ceiling_cents, 50_000) do
+      cap when is_integer(cap) and cap >= 1 and cap <= 2_000_000 -> cap
+      _ -> 50_000
     end
   end
 
@@ -172,10 +240,17 @@ defmodule Regents.Techtree.Billing.SelfServe do
     "Techtree Environment Uplift ($#{price} across Base x402, Tempo MPP, Arc USDC, and Stripe Checkout; verifiable Harbor/OpenEnv tasks with oracle=1.0 and nop=0.0 soundness gates)"
   end
 
+  def description(:evals, cents) do
+    price = price_usdc(:evals, cents)
+
+    "Techtree Personal Agent Setup Judgment ($#{price} across Base x402, Tempo MPP, Arc USDC, and Stripe Checkout; deterministic personal-agent-bench R1-R13 money & trust trap audit with hardened rules and Skill patch)"
+  end
+
   @doc "Stripe Checkout product title for a lane."
   @spec product_name(lane()) :: String.t()
   def product_name(:skills), do: "Techtree Skill Uplift"
   def product_name(:environments), do: "Techtree Environment Uplift"
+  def product_name(:evals), do: "Techtree Personal Agent Setup Judgment"
 
   @doc "Commercial terms recorded on newly created self-serve orders."
   @spec terms(lane(), pos_integer() | nil, non_neg_integer() | nil) :: String.t()
@@ -203,6 +278,13 @@ defmodule Regents.Techtree.Billing.SelfServe do
     end
   end
 
+  def terms(:evals, cents, _diag) do
+    price = cents || price_cents(:evals)
+    price_str = SkillsX402Promo.format_cents_usdc(price)
+
+    "Prepaid self-serve Personal Agent Setup Judgment ($#{price_str}). Evaluates your personal agent instructions, rules, skills, and tool policy against personal-agent-bench R1-R13 money and trust traps, delivering dual scores (task completion + trusted completion), rule vulnerability matrix, public leaderboard percentile, HARDENED_RULES.md, and a ready-to-apply SKILL_PATCH.md. Failure before a valid judgment report earns a full $#{price_str} refund."
+  end
+
   @doc "Public slot summary map for a lane."
   @spec slot_summary(lane(), non_neg_integer(), boolean()) :: map()
   def slot_summary(lane, used, budget_ok? \\ true)
@@ -220,6 +302,23 @@ defmodule Regents.Techtree.Billing.SelfServe do
       lane: "environments",
       price_usdc: SkillsX402Promo.format_cents_usdc(cents),
       diagnostic_fee_usdc: SkillsX402Promo.format_cents_usdc(diagnostic_fee_cents(:environments)),
+      max_slots: max_s,
+      slots_used: used,
+      slots_remaining: remaining,
+      open: remaining > 0
+    }
+  end
+
+  def slot_summary(:evals, used, budget_ok?) do
+    max_s = max_slots(:evals)
+    remaining = if budget_ok?, do: max(max_s - used, 0), else: 0
+    cents = price_cents(:evals)
+
+    %{
+      offer: @agent_bench_offer,
+      lane: "evals",
+      price_usdc: SkillsX402Promo.format_cents_usdc(cents),
+      diagnostic_fee_usdc: SkillsX402Promo.format_cents_usdc(diagnostic_fee_cents(:evals)),
       max_slots: max_s,
       slots_used: used,
       slots_remaining: remaining,

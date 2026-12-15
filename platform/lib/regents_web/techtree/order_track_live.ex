@@ -865,6 +865,9 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
   defp package_download_path(%Order{lane: :environments, id: id}),
     do: ~p"/api/v1/techtree/environments/uplift/#{id}/package"
 
+  defp package_download_path(%Order{lane: :evals, offer: "personal-agent-bench-v1", id: id}),
+    do: ~p"/api/v1/techtree/agent-bench/#{id}/package"
+
   defp package_download_path(%Order{id: id}),
     do: ~p"/api/v1/techtree/skills/uplift/#{id}/package"
 

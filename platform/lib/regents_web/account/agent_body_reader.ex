@@ -152,6 +152,19 @@ defmodule RegentsWeb.Account.AgentBodyReader do
        when lane in ["skills", "environments"] and rail in ["x402", "mpp", "stripe"],
        do: true
 
+  defp techtree_order_post?(%{
+         method: "POST",
+         path_info: ["api", "v1", "techtree", "agent-bench"]
+       }),
+       do: true
+
+  defp techtree_order_post?(%{
+         method: "POST",
+         path_info: ["api", "v1", "techtree", "agent-bench", rail]
+       })
+       when rail in ["x402", "mpp", "stripe"],
+       do: true
+
   defp techtree_order_post?(_conn), do: false
 
   # Verify the operator Bearer token before raising a result's body limit,

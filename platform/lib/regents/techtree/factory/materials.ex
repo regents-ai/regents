@@ -15,6 +15,17 @@ defmodule Regents.Techtree.Factory.Materials do
       else: {:error, Offer.details(:environments, nil).intake}
   end
 
+  def check(:agent_bench, files) do
+    has_text_setup? =
+      Enum.any?(files, fn {_path, bytes} -> text?(bytes) end)
+
+    if has_text_setup? and not Enum.any?(files, &external_source?/1),
+      do: :ok,
+      else:
+        {:error,
+         "Include at least one non-empty UTF-8 personal agent setup file (INSTRUCTIONS.md, SOUL.md, AGENTS.md, RULES.md, CLAUDE.md, SKILL.md, or tool_policy.json) without submodules, Git LFS pointers, or secrets."}
+  end
+
   def check(lane, files) do
     with {:ok, root} <- material_root(files, "description.md"),
          true <- text?(files[root <> "description.md"]),

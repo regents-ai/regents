@@ -253,7 +253,7 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
           | {:error, {:provider_unavailable, String.t()}}
           | {:error, {:order_failed, String.t()}}
   def execute_stripe_spt(lane, %StripeConfig{} = cfg, cred, material, buyer_attrs)
-      when lane in [:skills, :environments] and is_map(cred) do
+      when lane in [:skills, :environments, :evals] and is_map(cred) do
     offer = SelfServe.offer_for_lane(lane)
     spt_hash = :crypto.hash(:sha256, cred.spt) |> Base.encode16(case: :lower)
     spt_digest = "stripe_spt:" <> spt_hash
@@ -603,7 +603,7 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
         success_url,
         cancel_url
       )
-      when lane in [:skills, :environments] do
+      when lane in [:skills, :environments, :evals] do
     offer = SelfServe.offer_for_lane(lane)
     price_cents = SelfServe.price_cents(lane)
     diag_cents = SelfServe.diagnostic_fee_cents(lane)
@@ -677,6 +677,7 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
       case lane do
         :skills -> cfg.skills_price_id
         :environments -> cfg.environments_price_id
+        :evals -> cfg.evals_price_id
       end
 
     session_params = %{
@@ -923,7 +924,9 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
   defp visible_checkout_session_id(_), do: nil
 
   defp check_lane_slots(:skills), do: Factory.x402_promo_slot_status()
-  defp check_lane_slots(:environments), do: Factory.self_serve_slot_status(:environments)
+
+  defp check_lane_slots(lane) when lane in [:environments, :evals],
+    do: Factory.self_serve_slot_status(lane)
 
   defp validate_return(url, cfg) when is_binary(url) do
     probe =

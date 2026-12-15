@@ -141,6 +141,7 @@ defmodule Regents.Techtree.Projects.Package do
              :intake,
              :skills_pilot,
              :skills_pilot_synthesized,
+             :agent_bench,
              :evals,
              :environments,
              :models,
