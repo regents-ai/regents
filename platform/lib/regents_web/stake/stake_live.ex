@@ -138,12 +138,7 @@ defmodule RegentsWeb.Stake.StakeLive do
         </header>
       </div>
 
-      <section
-        id="staking-value-cards-section"
-        class="stake-products"
-        aria-labelledby="staking-value-cards-heading"
-      >
-        <h2 id="staking-value-cards-heading">How $REGENT works</h2>
+      <div id="staking-value-cards-section" class="stake-products">
         <ValueCards.value_cards
           id="staking-value-cards"
           label="REGENT staking"
@@ -156,7 +151,7 @@ defmodule RegentsWeb.Stake.StakeLive do
             ])
           }
         />
-      </section>
+      </div>
 
       <Regent.Structure.dialog
         :if={@dashboard}

@@ -12,7 +12,7 @@
           "summary": "See recent payments beside the staking overview and explore how six products earn or could earn revenue.",
           "improvements": [
             "Hover over a payment or focus its link to see View Tx. Touchscreens show the link directly.",
-            "The staking cards appear before the wallet form. Choose Tour when you want a walkthrough."
+            "The three staking cards sit directly below the introduction. Choose Tour when you want a walkthrough."
           ],
           "fixes": [
             "The Deposits card now opens the Payouts section."
