@@ -328,6 +328,7 @@ defmodule RegentsWeb.Components.AppSidebar do
       {"cloak", "Cloak", "shield",
        [
          {"Overview", "/cloak"},
+         {"Compare", "/cloak/vs"},
          {"Guides", "/cloak/guides"},
          {"Install", "/cloak/install"},
          {"Docs", "/docs/cloak"}

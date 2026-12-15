@@ -622,6 +622,8 @@ defmodule RegentsWeb.Cloak.BenchmarksLive do
             <span aria-hidden="true">·</span>
             <.link navigate={~p"/cloak/guides"}>Guides</.link>
             <span aria-hidden="true">·</span>
+            <.link navigate={~p"/cloak/vs"}>Compare</.link>
+            <span aria-hidden="true">·</span>
             <a href={Cloak.trust_boundaries_path()}>Trust boundaries</a>
           </nav>
         </section>

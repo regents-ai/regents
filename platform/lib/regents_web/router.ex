@@ -726,6 +726,23 @@ defmodule RegentsWeb.Router do
     get "/cloak/capabilities.json", Cloak.CapabilitiesController, :show
     get "/cloak/benchmarks.md", Cloak.BenchmarksCardController, :index_md
     get "/cloak/benchmarks/card/:file", Cloak.BenchmarksCardController, :show
+    get "/cloak/vs.md", Cloak.ComparisonsController, :index_md
+
+    for slug <- ~w(
+          llama-app
+          unsloth
+          hermes-desktop
+          official-websites
+          company-web-platforms
+          railoxide-wallet
+          ollama-open-webui
+          lm-studio
+          openrouter
+        ) do
+      get "/cloak/vs/#{slug}.md", Cloak.ComparisonsController, :show_md, private: %{slug: slug}
+    end
+
+    get "/cloak/vs/:slug/index.md", Cloak.ComparisonsController, :show_md
   end
 
   scope "/", RegentsWeb do
@@ -1245,6 +1262,8 @@ defmodule RegentsWeb.Router do
       live "/cloak/install", MarketingProductLive, :cloak_install
       live "/cloak/guides", Cloak.GuidesLive, :index
       live "/cloak/guides/:slug", Cloak.GuidesLive, :show
+      live "/cloak/vs", Cloak.ComparisonsLive, :index
+      live "/cloak/vs/:slug", Cloak.ComparisonsLive, :show
       live "/cloak/benchmarks", Cloak.BenchmarksLive, :index
       live "/cloak/benchmarks/machines/:id", Cloak.BenchmarksLive, :show
       live "/cloak/benchmarks/:id", Cloak.BenchmarksLive, :show

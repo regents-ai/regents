@@ -65,6 +65,8 @@ defmodule RegentsWeb.Plugs.LaunchGate do
   defp public_read?(["cloak", "capabilities.json"]), do: true
   defp public_read?(["cloak", "benchmarks.md"]), do: true
   defp public_read?(["cloak", "benchmarks" | _]), do: true
+  defp public_read?(["cloak", "vs.md"]), do: true
+  defp public_read?(["cloak", "vs" | _]), do: true
   defp public_read?(["api", "v1", "cloak", "benchmarks"]), do: true
   defp public_read?(["siwa", "security"]), do: true
   defp public_read?(["siwa", "pq"]), do: true

@@ -2,7 +2,7 @@
 
 Regents Cloak is a free, open-source desktop app inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793). Run AI locally, connect coding tools through Cloak Incognito and choose when to use a cloud provider.
 
-Check the [download page](/cloak/download) for the version available on your platform. [Release notes](/changelog/cloak) list each desktop build separately.
+Check the [download page](/cloak/download) for the version available on your platform, read [honest comparisons vs. Llama.app, Unsloth, Official Websites, and RailOxide Wallet](/cloak/vs), or inspect [release notes](/changelog/cloak) for each desktop build.
 
 Agents can read the [Cloak manifest](/cloak/capabilities.json). Use the tag under `releases` for each platform. A build target can be ahead of the download. A feature marked `source` still needs evidence that it shipped and worked on that platform.
 

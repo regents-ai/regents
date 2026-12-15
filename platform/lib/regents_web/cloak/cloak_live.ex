@@ -481,6 +481,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <.link navigate={~p"/mobile"}>Mobile Companion</.link>
           <.link navigate={~p"/cloak/install"}>Install &amp; checksums</.link>
           <.link navigate={~p"/cloak/benchmarks"}>Benchmarks</.link>
+          <.link navigate={~p"/cloak/vs"}>Compare</.link>
           <.link navigate={~p"/cloak/guides"}>Guides</.link>
           <a href={Cloak.docs_path()}>Docs</a>
           <a href={Cloak.claude_code_docs_path()}>Coding agents</a>
@@ -908,6 +909,34 @@ defmodule RegentsWeb.Cloak.CloakLive do
         </div>
       </section>
 
+      <%!-- Honest Comparisons Strip --%>
+      <section class="cloak-compare-strip" aria-labelledby="cloak-compare-heading">
+        <div class="cloak-compare-strip__head">
+          <h2 id="cloak-compare-heading">How Cloak compares</h2>
+          <.link navigate={~p"/cloak/vs"} class="cloak-compare-strip__all">
+            All 9 comparisons →
+          </.link>
+        </div>
+        <div class="cloak-compare-strip__grid">
+          <.link navigate={~p"/cloak/vs/llama-app"} class="cloak-compare-strip__card">
+            <strong>Cloak vs. Llama.app</strong>
+            <span>1 MB local launcher vs. MLX, private cloud, firewall, and wallets.</span>
+          </.link>
+          <.link navigate={~p"/cloak/vs/unsloth"} class="cloak-compare-strip__card">
+            <strong>Cloak vs. Unsloth</strong>
+            <span>Local training studio vs. daily privacy and agent runtime (pair both).</span>
+          </.link>
+          <.link navigate={~p"/cloak/vs/official-websites"} class="cloak-compare-strip__card">
+            <strong>Cloak vs. Official AI Websites</strong>
+            <span>Logged-in browser tabs vs. offline models and accountless private cloud.</span>
+          </.link>
+          <.link navigate={~p"/cloak/vs/railoxide-wallet"} class="cloak-compare-strip__card">
+            <strong>Cloak vs. RailOxide Wallet</strong>
+            <span>RAILGUN-only hardware wallet vs. private money wired to AI and work.</span>
+          </.link>
+        </div>
+      </section>
+
       <%!-- Closing CTA --%>
       <section class="cloak-closing" aria-labelledby="cloak-closing-heading">
         <h2 id="cloak-closing-heading">Private AI starts here</h2>
@@ -941,7 +970,9 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
         <p class="cloak-closing__note">
           {Cloak.caution()}
-          <.link navigate={~p"/cloak/install"}>Install &amp; checksums</.link>, <a href={
+          <.link navigate={~p"/cloak/install"}>Install &amp; checksums</.link>, <.link navigate={
+            ~p"/cloak/vs"
+          }>Compare</.link>, <a href={
             Cloak.docs_path()
           }>Docs</a>, <a href={Cloak.trust_boundaries_path()}>Trust boundaries</a>, <a href="/docs/cloak/wallets">Wallet security</a>, <a href="/docs/iphone">iPhone beta</a>, <a
             href={Cloak.feedback().href}

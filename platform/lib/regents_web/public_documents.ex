@@ -78,7 +78,7 @@ defmodule RegentsWeb.PublicDocuments do
   | --- | --- | --- |
   #{Enum.map_join(@tools, "\n", &"| `#{&1["name"]}` | #{Map.fetch!(@needs, &1["requires"])} | #{&1["description"]} |")}\
   """
-  @documents ~w(/ /app /about /contact /pricing /privacy /privacy/delete-account /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/benchmarks /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/taskmarket /cloak/guides/taskmarket-advanced /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /mobile /techtree /autolaunch /keyfleet /patchbay /siwa /siwa/security /siwa/pq /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
+  @documents ~w(/ /app /about /contact /pricing /privacy /privacy/delete-account /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/benchmarks /cloak/vs /cloak/vs/llama-app /cloak/vs/unsloth /cloak/vs/hermes-desktop /cloak/vs/official-websites /cloak/vs/company-web-platforms /cloak/vs/railoxide-wallet /cloak/vs/ollama-open-webui /cloak/vs/lm-studio /cloak/vs/openrouter /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/taskmarket /cloak/guides/taskmarket-advanced /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /mobile /techtree /autolaunch /keyfleet /patchbay /siwa /siwa/security /siwa/pq /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
                RegentsWeb.Docs.Pages.paths()
   alias RegentsWeb.{AgentGuides, Changelog}
   alias RegentsWeb.Autolaunch.PublicDocuments, as: AutolaunchDocuments
@@ -148,6 +148,36 @@ defmodule RegentsWeb.PublicDocuments do
     "/cloak/benchmarks" =>
       {"Cloak · Benchmarks",
        "Hardware-matched local AI benchmarks for Mac, Windows, and Linux with Ed25519 Cloak receipts, IQR medians, and shareable machine cards."},
+    "/cloak/vs" =>
+      {"Cloak · Compare",
+       "Plain-English comparisons of Regents Cloak vs. Llama.app, Unsloth, Hermes Desktop (+ Plugins), Official AI Websites, Official Company Web Platforms (MCP, WebMCP & protocol CLIs), RailOxide Wallet, Ollama & Open WebUI, LM Studio, and OpenRouter."},
+    "/cloak/vs/llama-app" =>
+      {"Cloak · vs Llama.app",
+       "Compare Regents Cloak and Llama.app: a 1 MB menu-bar launcher for GGUF models vs. Apple MLX, private cloud models, a coding-agent firewall, and built-in wallets."},
+    "/cloak/vs/unsloth" =>
+      {"Cloak · vs Unsloth",
+       "Compare Regents Cloak and Unsloth Desktop & Studio: local model training and diffusion vs. daily private AI, secret protection, and self-custodial wallets."},
+    "/cloak/vs/hermes-desktop" =>
+      {"Cloak · vs Hermes Desktop",
+       "Compare Regents Cloak and Hermes Desktop (+ Plugins): an extensible autonomous agent workspace vs. the privacy runtime, firewall, and wallet layer underneath it."},
+    "/cloak/vs/official-websites" =>
+      {"Cloak · vs Official AI Websites",
+       "Compare Regents Cloak and ChatGPT, Claude.ai, and Gemini websites: logged-in browser tabs vs. offline local models, secret blocking, Tor, and pay-per-prompt cloud."},
+    "/cloak/vs/company-web-platforms" =>
+      {"Cloak · vs Company Web Platforms",
+       "Compare Regents Cloak and official company web platforms (browser apps, hosted MCP, WebMCP, and protocol CLIs): how Cloak adds offline AI, biometric secret brokering, and MCP firewalling underneath them."},
+    "/cloak/vs/railoxide-wallet" =>
+      {"Cloak · vs RailOxide Wallet",
+       "Compare Regents Cloak and RailOxide Wallet: a pure-Rust RAILGUN hardware wallet vs. private money wired directly to private AI, agent spend caps, and local work."},
+    "/cloak/vs/ollama-open-webui" =>
+      {"Cloak · vs Ollama & Open WebUI",
+       "Compare Regents Cloak and Ollama + Open WebUI: a self-hosted team web stack vs. one native desktop app with Apple MLX, private cloud, secret blocking, and Ollama discovery."},
+    "/cloak/vs/lm-studio" =>
+      {"Cloak · vs LM Studio",
+       "Compare Regents Cloak and LM Studio: a polished closed-source local GUI vs. an MIT open-source privacy app with private cloud failover, secret blocking, and LM Studio discovery."},
+    "/cloak/vs/openrouter" =>
+      {"Cloak · vs OpenRouter",
+       "Compare Regents Cloak and OpenRouter or direct API keys: a cloud multi-model API vs. a local firewall that seals keys in Keychain, hardens OpenRouter, and adds offline AI."},
     "/cloak/guides" =>
       {"Cloak · Guides",
        "Practical walkthroughs for Regents Cloak — anonymous cloud AI (Vitalik's paranoid mode), Android install & pairing, idle earn with Darkbloom, Taskmarket & Taskmarket (Advanced), Local AI & Library, the Radial Command Wheel, and Privacy Pools v2 over per-tx Tor."},
@@ -279,6 +309,26 @@ defmodule RegentsWeb.PublicDocuments do
       title: "Cloak · Benchmarks",
       markdown: RegentsWeb.Cloak.BenchmarksCard.index_markdown()
     }
+  end
+
+  def document("/cloak/vs") do
+    %{
+      title: "Cloak · Compare",
+      markdown: RegentsWeb.Cloak.Comparisons.index_markdown()
+    }
+  end
+
+  def document("/cloak/vs/" <> slug) do
+    case RegentsWeb.Cloak.Comparisons.fetch(slug) do
+      {:ok, comp} ->
+        %{
+          title: comp.title,
+          markdown: RegentsWeb.Cloak.Comparisons.markdown(comp)
+        }
+
+      :error ->
+        nil
+    end
   end
 
   def document("/cloak/guides") do
@@ -1936,7 +1986,7 @@ defmodule RegentsWeb.PublicDocuments do
     paths =
       ~w(
           / /about /contact /pricing /status /status/feedback /privacy /privacy/delete-account /terms /start /math /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
-          /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /cloak/benchmarks /cloak/guides /mobile /siwa /siwa/security /siwa/pq
+          /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /cloak/benchmarks /cloak/vs /cloak/guides /mobile /siwa /siwa/security /siwa/pq
           /techtree /techtree/app /techtree/environments /techtree/procedures /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia /techtree/skill-check
           /keyfleet /keyfleet/app /keyfleet/classic/1 /keyfleet/trading /keyfleet/trading/1 /keyfleet/app/fleets/regents_club /keyfleet/personal /keyfleet/leader /keyfleet/automations /keyfleet/about /keyfleet/opportunities /keyfleet/changelog /keyfleet/privacy /keyfleet/terms /docs/keyfleet
           /autolaunch /autolaunch/app /autolaunch/auctions /autolaunch/tokens /autolaunch/stocks /autolaunch/trade /autolaunch/earn /autolaunch/stock/covered-call /autolaunch/stock/isolated-afters /autolaunch/how-it-works /autolaunch/blog /autolaunch/convert /autolaunch/regent /autolaunch/changelog /autolaunch/agents /autolaunch/about /docs/autolaunch /autolaunch/feed.xml
@@ -1963,8 +2013,15 @@ defmodule RegentsWeb.PublicDocuments do
         {"/cloak/guides/#{guide.slug}", guide.published_on}
       end)
 
+    cloak_comparison_entries =
+      Enum.map(RegentsWeb.Cloak.Comparisons.all(), fn comp ->
+        {"/cloak/vs/#{comp.slug}", comp.published_on}
+      end)
+
     locations =
-      (changelogs ++ Enum.map(paths, &static_entry/1) ++ cloak_guide_entries ++ reading_entries())
+      (changelogs ++
+         Enum.map(paths, &static_entry/1) ++
+         cloak_guide_entries ++ cloak_comparison_entries ++ reading_entries())
       |> Enum.reject(fn {path, _} -> private_route?(path) end)
       |> Enum.uniq_by(&elem(&1, 0))
       |> Enum.map_join("\n", &sitemap_entry/1)
@@ -2006,6 +2063,7 @@ defmodule RegentsWeb.PublicDocuments do
     "/cloak/download/mac" => ~D[2026-12-14],
     "/cloak/install" => ~D[2026-12-14],
     "/cloak/benchmarks" => ~D[2026-12-14],
+    "/cloak/vs" => ~D[2026-12-14],
     "/cloak/guides" => ~D[2026-12-14],
     "/mobile" => ~D[2026-12-14],
     "/docs" => ~D[2026-12-14],
