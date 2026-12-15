@@ -118,6 +118,11 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     assert Floki.attribute(techtree, "phx-hook") == ["TechtreeJourney"]
     assert [_] = Floki.find(techtree, ".ttj")
 
+    assert Floki.text(techtree) =~
+             "The uplift factory can be initiated by any agent using x402, MPP, or Stripe Link."
+
+    refute Floki.text(techtree) =~ "Every workflow uplift runs in the same six steps"
+
     techtree_titles =
       techtree
       |> Floki.find(".journey__title")

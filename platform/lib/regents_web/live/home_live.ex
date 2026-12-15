@@ -138,7 +138,7 @@ defmodule RegentsWeb.HomeLive do
 
     ## Techtree
 
-    Every workflow uplift runs in the same six steps: Intake, Success, Baseline, Improve, Final test, and Handover.
+    The uplift factory can be initiated by any agent using x402, MPP, or Stripe Link. Six steps: Intake, Success, Baseline, Improve, Final test, and Handover.
 
     [Explore Techtree](#{PublicDocuments.url("/techtree")}) · [Explore the product map](#{PublicDocuments.url("/app")})
 
@@ -436,7 +436,7 @@ defmodule RegentsWeb.HomeLive do
             reading={@techtree_journey}
             id="home-techtree"
             title="Techtree"
-            lede="Every workflow uplift runs in the same six steps."
+            lede="The uplift factory can be initiated by any agent using x402, MPP, or Stripe Link."
           />
 
           <section class="section" id="products" aria-labelledby="products-title">
