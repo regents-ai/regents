@@ -14,7 +14,7 @@ Public local-AI charts often report total non-streaming latency as TTFT or quote
 
 ## How `cloak-bench/1` Verification Works
 
-Every submission carries a canonical JSON envelope (`schema: "cloak-bench/1"`) checked fail-closed server-side before acceptance:
+Every submission carries a canonical JSON envelope (`schema: "cloak-bench/1"`) verified strictly on the server before acceptance (invalid receipts are rejected):
 
 1. **Deterministic local suites with pinned digests:** Cloak runs pinned offline suites (`speed-mem-v1` and 12-case `tool-call-v1`, plus `coding-smoke-v1` and `whisper-local-v1` digest pins) against your chosen local runtime (`vmlx-swift` MLX, Metal/CUDA/Vulkan `llama.cpp`, `mlx-serve`, `Splash`, `TensorFold`, `Ollama`, or `LM Studio`), measuring decode speed (`tok/s`), prompt prefill (`tok/s`), TTFT (`ms`), peak memory (`GB`), and task accuracy. Built-in suite IDs require their exact pinned `suite.digest_sha256` server-side.
 2. **Hardware & environment honesty:** Captures chip/GPU model, unified/VRAM memory, OS & arch, thermal state, optional model weight SHA-256 fingerprint, quantization, and context length—strictly rejecting local paths, secrets, IPs, device serials, unknown fields, and control characters.

@@ -35,7 +35,7 @@ Engy combines Bittensor Subnet 53's verifiable inference infrastructure with cle
 ## Use Cases
 
 ### Use Case 1: Jurisdiction-Pinned & ZDR-Constrained Open-Weight Queries
-Combine **`x-engy-region`** with **`x-engy-zdr`** so sensitive engineering or compliance analysis runs only on qualifying zero-retention workers in your chosen geography—failing closed rather than spilling across arbitrary regions.
+Combine **`x-engy-region`** with **`x-engy-zdr`** so sensitive engineering or compliance analysis runs only on qualifying zero-retention workers in your chosen geography—stopping the request rather than spilling across arbitrary regions.
 
 ### Use Case 2: Coding Tool Routing With Decentralized SN53 Compute
 Route `OpenCode`, `Goose`, or `Aider` via `http://127.0.0.1:8742` to **Engy**, capturing proof metadata receipts and keeping `.env` credentials blocked pre-send.

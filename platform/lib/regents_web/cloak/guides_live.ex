@@ -1049,7 +1049,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
         <%!-- Shared guardrail foundation --%>
         <rect x="12" y="232" width="736" height="44" rx="8" class="cg-svg-pill" />
         <text x="380" y="250" text-anchor="middle" class="cg-svg-label">
-          Cloak Supervised Gate · Dedicated Wallet · Fail-Closed SpendLedger
+          Cloak Supervised Gate · Dedicated Wallet · SpendLedger Guardrails
         </text>
         <text x="380" y="266" text-anchor="middle" class="cg-svg-mono-sm">
           All modes (Local compute) · Optional isolated Tor · Crash-safe Durable Operation Journal
@@ -1441,7 +1441,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
         <li>
           Enforces a <strong>bulk-only ASP firewall</strong>
           (blocks individual note <code>/labels</code>
-          lookups) and fails closed if Tor drops.
+          lookups) and stops requests if Tor drops.
         </li>
       </ul>
 
@@ -1460,7 +1460,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
         <div class="cg-subcard">
           <div class="cg-subcard__head">
             <strong>Multi-RPC Quorum Enabled</strong>
-            <span class="cg-badge cg-badge--ok">Fail-closed quorum</span>
+            <span class="cg-badge cg-badge--ok">Verified quorum</span>
           </div>
           <p class="cg-p">
             Under <strong>Privacy &amp; Nodes → Configure…</strong>, add
@@ -1493,7 +1493,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
           </button>
           above to add 2+ independent HTTPS RPC URLs under
           <strong>Privacy &amp; Nodes → Configure…</strong>
-          for fail-closed finalized block-hash checks.
+          for verified finalized block-hash checks.
         </p>
       <% end %>
     </section>
@@ -2024,7 +2024,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
         <text x="272" y="111" class="cg-svg-mono">IsolateSOCKSAuth</text>
         <text x="272" y="130" class="cg-svg-mono">Remote DNS (ATYP=3)</text>
         <text x="272" y="154" class="cg-svg-sub">Fresh 128-bit creds / req</text>
-        <text x="272" y="170" class="cg-svg-sub">Fail-closed if Tor drops</text>
+        <text x="272" y="170" class="cg-svg-sub">Blocks if Tor drops</text>
 
         <%!-- Three isolated exit circuits --%>
         <path d="M 430 82 C 472 82, 470 42, 516 42" class="cg-svg-line" marker-end="url(#cg-arrow)" />

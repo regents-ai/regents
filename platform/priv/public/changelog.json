@@ -242,14 +242,14 @@
           "id": "design-tokens-security-and-agent-parity",
           "date": "2026-12-06",
           "version": "Web v553–v556",
-          "title": "Unified design tokens, fail-closed security hardening, and five-surface agent parity",
-          "summary": "Every page runs on canonical design tokens verified to WCAG AA, security and session boundaries fail closed, and docs, MCP, WebMCP, OpenAPI, and CLI manifests stay aligned.",
+          "title": "Unified design tokens, strict default-deny security hardening, and five-surface agent parity",
+          "summary": "Every page runs on canonical design tokens verified to WCAG AA, security and session checks reject unverified requests automatically, and docs, MCP, WebMCP, OpenAPI, and CLI manifests stay aligned.",
           "improvements": [
             "Aligned documentation, MCP, WebMCP, OpenAPI, and CLI manifests across Regents, Keyfleet, Patchbay, Techtree, and Autolaunch so agents see consistent tool names, inputs, and guides on every surface.",
             "Unified all platform stylesheets onto canonical design tokens with automated dark/light, 320px mobile, and 200% text-zoom WCAG AA contrast verification."
           ],
           "fixes": [
-            "Hardened fail-closed authorization, rate-limiting, CSV export, and SSRF boundaries across all domains, MCP connectors, and admin routes with whole-app security invariant proofs.",
+            "Hardened strict authorization, rate-limiting, CSV export, and SSRF boundaries across all domains, MCP connectors, and admin routes with whole-app security invariant proofs.",
             "Indexed hot account and reading queries and decoupled compile-time domain edges for faster builds and page loads."
           ]
         },
@@ -262,7 +262,7 @@
           "improvements": [],
           "fixes": [
             "Serialized A2A task updates and cancellations so an in-flight async run cannot overwrite a canceled or finished task, and unexpected worker errors mark tasks failed instead of leaving them running.",
-            "Tightened browser session bind and refresh checks so expired, revoked, or out-of-range session claims fail closed."
+            "Tightened browser session bind and refresh checks so expired, revoked, or out-of-range session claims are rejected automatically."
           ]
         },
         {
@@ -2142,7 +2142,7 @@
             "Published the Uplift Factory competitive-loops reference note (/techtree/blog/uplift-factory-competitive-loops)."
           ],
           "fixes": [
-            "Required a verified recipient account before call-less x402 Skill Uplift settlement (fail-closed 401 when missing)."
+            "Required a verified recipient account before call-less x402 Skill Uplift settlement (returns 401 when missing)."
           ]
         },
         {
@@ -3436,16 +3436,16 @@
           "date": "2026-12-11",
           "version": "Mac 0.10.6 Beta (728)",
           "title": "Security hardening (sidecar integrity, zeroized IPC auth, Touch ID signing, OS keyring), native SIWA identity, 5 UX wins & strict Zcash pack guard",
-          "summary": "Published Regents Cloak 0.10.6 Beta (0.10.6-728, commit 3b79c7b7, ~95 MB Apple-notarized DMG, SHA-256 6f32e3f4fced49121c8a97cd050080f5f5c4445011339e78b9606f5c7b813c61) with P0/P1 security hardening across Darkbloom install, sidecar SHA-256/Authenticode integrity, zeroized custody IPC, macOS OwnerAuth Touch ID wallet signing, OS keyring SecretStore migration, and 40-char SHA-pinned CI workflows; native SIWA identity, pairing, and grant-controlled typed signing; five desktop UX wins across Local, Cloud, Private Funds, Work, and Settings; and a strict fail-closed Zcash runtime-pack creation guard.",
+          "summary": "Published Regents Cloak 0.10.6 Beta (0.10.6-728, commit 3b79c7b7, ~95 MB Apple-notarized DMG, SHA-256 6f32e3f4fced49121c8a97cd050080f5f5c4445011339e78b9606f5c7b813c61) with P0/P1 security hardening across Darkbloom install, sidecar SHA-256/Authenticode integrity, zeroized custody IPC, macOS OwnerAuth Touch ID wallet signing, OS keyring SecretStore migration, and 40-char SHA-pinned CI workflows; native SIWA identity, pairing, and grant-controlled typed signing; five desktop UX wins across Local, Cloud, Private Funds, Work, and Settings; and a strict Zcash runtime-pack creation guard that blocks missing or outdated helpers.",
           "improvements": [
-            "Hardened custody, sidecars, and supply chain (P0-3, P0-4, P1-6, P1-9): removed the remote curl | bash Darkbloom installer in favor of manual Apple-signed install verification, restricted release sidecar resolution to install-adjacent binaries with fail-closed SHA-256 manifest.json and Windows WinVerifyTrust Authenticode checks (sidecar_integrity.rs), zeroized EVM private keys and IPC buffers in guest/sender with per-session 256-bit CLOAK_SENDER_AUTH_TOKEN + getpeereid/SO_PEERCRED peer UID checks, added macOS LAContext OwnerAuth Touch ID wallet signing + memset_s recovery key zeroization, migrated Unix SecretStore master keys into macOS Keychain and Linux Freedesktop Secret Service (oo7), and pinned all third-party GitHub Actions to 40-char commit SHAs.",
+            "Hardened custody, sidecars, and supply chain (P0-3, P0-4, P1-6, P1-9): removed the remote curl | bash Darkbloom installer in favor of manual Apple-signed install verification, restricted release sidecar resolution to install-adjacent binaries requiring verified SHA-256 manifest.json and Windows WinVerifyTrust Authenticode checks (sidecar_integrity.rs), zeroized EVM private keys and IPC buffers in guest/sender with per-session 256-bit CLOAK_SENDER_AUTH_TOKEN + getpeereid/SO_PEERCRED peer UID checks, added macOS LAContext OwnerAuth Touch ID wallet signing + memset_s recovery key zeroization, migrated Unix SecretStore master keys into macOS Keychain and Linux Freedesktop Secret Service (oo7), and pinned all third-party GitHub Actions to 40-char commit SHAs.",
             "Implemented native Sign-In With Agents (SIWA) identity creation, pairing, and grant-controlled typed signing in core/crates/cloak-core/src/siwa_identity.rs and cloak-cli with end-to-end CLI test coverage.",
             "Local & Cloud quick wins: auto-installs/updates the notarized vmlx runtime pack whenever downloading .vmlx MLX models with inline progress and clickable GitHub source URLs, adds a 1-click Chat button on installed local model rows, adds a live 1-click Test probe (GET /models latency + model count) on Cloud API key rows, and adds 1-click Enable ZDR and Switch to All modes unlocks in Cloud privacy filters.",
             "Private Funds, Work & Settings quick wins: embeds inline anon_funds_ppv2 install/update with progress and auto-activation directly inside Privacy Pools v2 Deposit/Withdraw/Transfer, adds a 1-click Get Testnet ZEC faucet button with explicit privacy notice on empty Zcash Testnet wallets, surfaces a live Net P&L pill + 1-click Deposit into Private Funds CTA in Taskmarket's header, adds a 1-click Stop Darkbloom kill-switch in Work, and adds a single-click Update All stale-pin runtime-pack banner plus a zero-Keychain-prompt 3-boundary Wallet Backup Boundaries card in Settings -> General.",
             "Synced all 38 /docs/cloak pages, /changelog/cloak, /cloak/download, and /cloak/install to 0.10.6 Beta (0.10.6-728)."
           ],
           "fixes": [
-            "Hardened ZcashWallet.hasLocalHelperBinary to require SHA-256-verified runtimePacks.state(for: .zcash).isReady (catching missing and .stalePin on-disk binaries) and enforced fail-closed packNotInstalled guards in generateNewSeedForBackup(), saveVerifiedNewWallet(), and restoreWallet() with stale-pin regression tests.",
+            "Hardened ZcashWallet.hasLocalHelperBinary to require SHA-256-verified runtimePacks.state(for: .zcash).isReady (catching missing and .stalePin on-disk binaries) and enforced strict packNotInstalled blocks in generateNewSeedForBackup(), saveVerifiedNewWallet(), and restoreWallet() with stale-pin regression tests.",
             "Formatted menu-bar and system-tray update rows cleanly as Update Available vX.Y.Z without parentheses or trailing ellipsis across macOS, Windows, and Linux.",
             "Fixed Windows/Linux providers.privacy_taxonomy evaluation to read token_tor/near_tor from firewall_snapshot and tor_manager.socks_addr."
           ]
@@ -3538,13 +3538,13 @@
           "title": "Privacy Pools v2 cluster repair, Full Orbio Suite + notarized runtime pack, dual-track OpenGradient (OHTTP + $OPG x402), Taskmarket hardening & exact-target routing evidence",
           "summary": "Published Regents Cloak 0.10.0 Beta for Mac (0.10.0-636, commit 7c0d3b51) completing a full Privacy Pools v2 cluster repair verified on a live Base mainnet Anvil fork, launching the Full Orbio Suite (orbio_incognito Apple-notarized on-demand runtime pack + 737-model Gateway) and pure-Rust dual-track OpenGradient (OHTTP + Base $OPG Permit2 x402), shipping Taskmarket and cross-OS security hardening, Cloud AI gallery and Welcome 3-step tours, exact-target capability evidence, and moving Singularity Layer (SGL Node) out to its own feature branch.",
           "improvements": [
-            "Shipped Full Orbio Suite (OAuth 2.1 PKCE with single-authority serialized refresh, fail-closed Phala/NEAR/Orbio-Private attestation verification, sandboxed zero-network orbio_incognito Apple-notarized on-demand runtime pack, 737-model Gateway, and Tools & Infra).",
+            "Shipped Full Orbio Suite (OAuth 2.1 PKCE with single-authority serialized refresh, strict Phala/NEAR/Orbio-Private attestation verification that blocks unverified replies, sandboxed zero-network orbio_incognito Apple-notarized on-demand runtime pack, 737-model Gateway, and Tools & Infra).",
             "Shipped pure-Rust dual-track OpenGradient (RFC 9180 HPKE / chunked-OHTTP-08 confidential inference and direct TEERegistry-pinned Base $OPG Permit2 x402 with local RSA-PSS verification and isolated WalletKind::OpenGradient).",
             "Added Cloud AI gallery with real marks and external-link confirmation modals, 3-step Welcome tours, topbar Work navigation, exact-target TargetEvidence capability probes (Ollama / LM Studio / llama-server loopback reads), 7-variant RoutingOutcomeKind failover taxonomy, and non-transitive ApprovedDeviceScope + RFC 2104 HMAC-SHA256 verification on CloakMeshClient."
           ],
           "fixes": [
             "Fixed all 15 audited Privacy Pools v2 bugs plus 7 live-protocol defects (spentNullifiers uint256 ABI decode, /withdrawal relay endpoint, PPRouter validation, spender-pinned ERC-20 approve, decryptNoteData, and TOCTOU-guarded dropped-tx reconciliation), proven end-to-end on a live Base mainnet Anvil fork (8453).",
-            "Landed Taskmarket and cross-OS critical security fixes (PEM/multiline seed scrubbing, fail-closed JSONC agent config backups, Permission Center gate on cloak_tm_stage_and_check, macOS Keychain wallet migration, .cloakvault Taskmarket inclusion, 402 asset-contract validation, and verify_prod_exclusion.py gating) and moved Singularity Layer (SGL Node) out of desktop builds to feat/sgl-network-node-macos."
+            "Landed Taskmarket and cross-OS critical security fixes (PEM/multiline seed scrubbing, atomic JSONC agent config backups that abort on parse error, Permission Center gate on cloak_tm_stage_and_check, macOS Keychain wallet migration, .cloakvault Taskmarket inclusion, 402 asset-contract validation, and verify_prod_exclusion.py gating) and moved Singularity Layer (SGL Node) out of desktop builds to feat/sgl-network-node-macos."
           ]
         },
         {
@@ -3552,11 +3552,11 @@
           "date": "2026-12-08",
           "version": "Mac 0.9.6 Beta (594)",
           "title": "Singularity Layer (SGL Node), Taskmarket vault wallet & requester studio, all 3 runtime packs, minimum window floors, and UI polish",
-          "summary": "Published Regents Cloak 0.9.6 Beta for Mac (0.9.6-594, commit 02864927) shipping all 3 SHA-256-pinned notarized runtime packs (vmlx, linux-vm, and 91 MB anon_funds_ppv2) with fail-closed build/release guards; adding Singularity Layer (SGL Node) as a sandboxed Local Work peer earn provider with external Solana wallet linking, 1-click vault-sealed Taskmarket wallets with recovery banners and requester studio, unbreakable minimum window sizes, a circular main-window shortcut in the Settings sidebar, and a full native UI QA polish pass.",
+          "summary": "Published Regents Cloak 0.9.6 Beta for Mac (0.9.6-594, commit 02864927) shipping all 3 SHA-256-pinned notarized runtime packs (vmlx, linux-vm, and 91 MB anon_funds_ppv2) with strict build/release verification guards; adding Singularity Layer (SGL Node) as a sandboxed Local Work peer earn provider with external Solana wallet linking, 1-click vault-sealed Taskmarket wallets with recovery banners and requester studio, unbreakable minimum window sizes, a circular main-window shortcut in the Settings sidebar, and a full native UI QA polish pass.",
           "improvements": [
             "Added Singularity Layer (SGL Node) as a sandboxed Local Work peer earn provider with external Solana wallet linking.",
             "Added 1-click vault-sealed Taskmarket wallets (0600 keyfile, zero plaintext keys), recovery banners, requester studio, and unbreakable minimum window layouts (860x540 main, 700x480 settings, 480x460 pop-out chat).",
-            "Added RAM + live Disk Free badges to Local Recommended models, a circular Liquid Glass main-window shortcut in the Settings sidebar titlebar, and fail-closed guards guaranteeing all 3 runtime packs (vmlx, linux_vm, anon_funds_ppv2) ship on every macOS slim release."
+            "Added RAM + live Disk Free badges to Local Recommended models, a circular Liquid Glass main-window shortcut in the Settings sidebar titlebar, and strict release checks guaranteeing all 3 runtime packs (vmlx, linux_vm, anon_funds_ppv2) ship on every macOS slim release."
           ],
           "fixes": [
             "Fixed Local Recommended model cards showing a blue checkmark instead of the Install button when the default model was not yet downloaded, and removed the menu bar popover title badge so Cloak never wraps.",
@@ -3661,15 +3661,15 @@
           "date": "2026-12-07",
           "version": "Mac 0.9.2 Beta (548)",
           "title": "On-demand Privacy Pools v2 runtime pack, Compete on Yukon, and live USDC/USD oracle heartbeats",
-          "summary": "Added the signed on-demand Privacy Pools v2 runtime pack with stale-pin update alerts and Cloak Private Funds usability polish, fixed live Mainnet and Base Chainlink USDC/USD 24-hour oracle heartbeats, and added the fail-closed Compete on Yukon tile in Connected Apps alongside cross-platform Linux and Windows parity updates.",
+          "summary": "Added the signed on-demand Privacy Pools v2 runtime pack with stale-pin update alerts and Cloak Private Funds usability polish, fixed live Mainnet and Base Chainlink USDC/USD 24-hour oracle heartbeats, and added the guarded Compete on Yukon tile in Connected Apps alongside cross-platform Linux and Windows parity updates.",
           "improvements": [
             "Added slim-build Runtime Pack 3 (anon_funds_ppv2: Apple-notarized arm64 Node.js and symlink-stripped @0xbow/privacy-pools-v2-sdk worker fetched on demand with SHA-256 verification and inline install, update, progress, and cancel controls) while keeping Cloak.app free of JS, Node, and ZK artifacts, plus async SHA-256 stale runtime-pin detection.",
             "Completed the Cloak Private Funds and menu usability pass: collapsible EIP-7702 section, separated destructive Forget wallet control, ERC-5564 stealth address shortening, centered segmented tabs, inline Sync now, positive Use Tor for Cloak Private Funds confirmation toggle, and menu label cleanup.",
-            "Added the fail-closed Compete on Yukon tile in Connected Apps for idle-Mac mlx.fast runs enforcing CloakDoor localhost routing, Daily spend cap, Secret Tripwire, battery and thermal throttling, overnight windows, atomic regents-yukon/SKILL.md install, and Keyfleet Personal Fleet ActiveGraph dead_end logging.",
+            "Added the guarded Compete on Yukon tile in Connected Apps for idle-Mac mlx.fast runs enforcing CloakDoor localhost routing, Daily spend cap, Secret Tripwire, battery and thermal throttling, overnight windows, atomic regents-yukon/SKILL.md install, and Keyfleet Personal Fleet ActiveGraph dead_end logging.",
             "Shipped cross-platform Linux and Windows parity updates (amd64 guest build support, systemd --user expiry timers, Freedesktop D-Bus alerts, Linux Trust Proofs, /proc and coredumpctl telemetry, glibc <= 2.39 floor checks, linux-release.yml, and -9.2k LOC consolidation) and added SyzygyResearch/Majorana-1 to the model catalog."
           ],
           "fixes": [
-            "Split OracleFeeds into per-feed Chainlink freshness caps (1h + 5m slack for ETH/USD, 24h + 5m slack for USDC/USD) across Ethereum, Arbitrum, Polygon, and Base so live Mainnet and Base privacyAudit and quotes no longer fail closed after one hour."
+            "Split OracleFeeds into per-feed Chainlink freshness caps (1h + 5m slack for ETH/USD, 24h + 5m slack for USDC/USD) across Ethereum, Arbitrum, Polygon, and Base so live Mainnet and Base privacyAudit and quotes no longer block after one hour."
           ]
         },
         {
@@ -3684,7 +3684,7 @@
             "Wired direct destinations with one-time arrival glow and HUD pills across all 16 radial Command Wheel actions, added a live interactive Firewall Test sheet, and added one-click redacted Sentinel feedback and screenshot submission."
           ],
           "fixes": [
-            "Upgraded railoxide (0.3.0-rc.3) offline TLS, fail-closed HTTPS_PROXY, bounded eth_feeHistory, and EIP-7702 delegate self-call guards, and fixed 14 audited Private Funds edge cases including decimal parsing, dead-Tor auto-recovery, and live SecurityProfile reload.",
+            "Upgraded railoxide (0.3.0-rc.3) offline TLS, strict HTTPS_PROXY routing that blocks direct fallback, bounded eth_feeHistory, and EIP-7702 delegate self-call guards, and fixed 14 audited Private Funds edge cases including decimal parsing, dead-Tor auto-recovery, and live SecurityProfile reload.",
             "Hardened Privacy Pools v2 fund safety, Companion v3 signed approvals, Linux bubblewrap/Landlock sandboxing, compressed IPv6 diagnostic redaction, and UI/model-download main-thread responsiveness."
           ]
         },
@@ -3749,7 +3749,7 @@
           "title": "Surplus Intelligence Private Cloud, 120Hz Mac UI, Private Inbox, and Local Context API",
           "summary": "Route Private Cloud prompts through Surplus Intelligence with keyless Base USDC x402 billing, enjoy a ~128 ms cold-start 120Hz Mac UI, capture into Private Inbox, and govern Connected App access through the Local Context API and Personal Permission Center.",
           "improvements": [
-            "Added Surplus Intelligence (@AskSurplus) in Private Cloud on api.surplusintelligence.ai with either a Surplus buyer API key or keyless Base USDC x402 payments (gasless EIP-3009 exact billing and opt-in Permit2 upto exact-usage billing with bounded allowances), strict Zero Data Retention (:zdr) and privacy-level fail-closed enforcement, live per-turn routing and savings receipts, secret-free model-mismatch reports, and cross-platform Rust core parity.",
+            "Added Surplus Intelligence (@AskSurplus) in Private Cloud on api.surplusintelligence.ai with either a Surplus buyer API key or keyless Base USDC x402 payments (gasless EIP-3009 exact billing and opt-in Permit2 upto exact-usage billing with bounded allowances), strict Zero Data Retention (:zdr) and privacy-level enforcement that stops instead of downgrading, live per-turn routing and savings receipts, secret-free model-mismatch reports, and cross-platform Rust core parity.",
             "Delivered a zero-wait 120Hz Mac interface with ~128 ms cold start-up to menu bar ready, ~8 ms/frame smooth streaming, ~14x faster switching across long rewritten threads via cached word diffs, and instant warm tab switches across Settings and Local AI & Data via AppKitPaneDeck.",
             "Added Private Inbox (notes, clipboard, screenshots with Vision OCR, PDFs, documents, and offline voice notes), Unified Activity (local/cloud turns, Firewall blocks, and Context API grants with zero-network Test Secret Block verification), Local Context API & Personal Permission Center (floating Deny / Allow once / Allow for 1 hour prompts over local REST/MCP), and opt-in on-device macOS 26+ Apple Foundation Models for zero-download Library answers, Profile extraction, and Recipe drafting.",
             "Verified 14 Everystate TLA+ state machines (61 configs) and 6 OpenShell Z3 checks covering SurplusPaymentAndPrivacy, SpendLedger, ArcBridgeJournal, SecurityProfileGate, and KeychainKeySafety, fixing every uncovered counterexample and integrating cross-platform Windows & Linux core parity."
@@ -4586,7 +4586,7 @@
             "Faster cold start: moved pre-frame-1 XPC capability probes after first frame, made Inkling background URLSession, disk inspection, and Private Cloud clients lazy, skipped Coinbase CDP startup when signed out, and eliminated duplicate launch/foreground refresh storms.",
             "Airplane Mode & offline continuity: added backup-excluded, completeFileProtection local snapshots for Wallet balances, Receive QR, Agents, Payment Requests, Cloud catalogs, and Cloak Companion, plus instant 0 ms offline fail-fast and offline-aware Hybrid Auto routing.",
             "Low-bandwidth resilience: added gzip response compression, strictly idempotent GET-only transient retry with jittered backoff, tiered coalesced sync, adaptive download concurrency, and mid-segment checkpoint resume.",
-            "Added Pillar 3 Private Money remote approvals for RAILGUN Shielded, Privacy Pools v2 (fail-closed ASP check), zkAPI anonymous credentials, and Post-Quantum Frames (fail-closed clearnet guard)."
+            "Added Pillar 3 Private Money remote approvals for RAILGUN Shielded, Privacy Pools v2 (strict ASP check that blocks unverified sets), zkAPI anonymous credentials, and Post-Quantum Frames (strict clearnet block)."
           ],
           "fixes": [
             "Enforced Wait-for-Wi-Fi by default across Inkling Download, Resume, and Retry with explicit Download Anyway opt-in and typed RangeProbeResult so cellular links or transient HEAD errors never wipe paused .part.json checkpoints."
@@ -4600,7 +4600,7 @@
           "summary": "Approved by Apple Beta App Review for Public TestFlight (2.0.0 build 22). Adds resumable 4-segment HTTP range downloads for Inkling 2 Mini, live Cloak Mesh SSE token streaming and model discovery, Hybrid Auto inference routing, and BaseScan/CSV/Redis hardening.",
           "improvements": [
             "Approved for Public External TestFlight (2.0.0 build 22) via https://testflight.apple.com/join/3m3VVGjF with Direct APNs live on regents-mobile-server.",
-            "Added 4-way parallel HTTP 206 checkpoint downloads with .part.json resume state, fail-closed Content-Range checks, and streaming SHA-256 verification for faster Inkling 2 Mini installs.",
+            "Added 4-way parallel HTTP 206 checkpoint downloads with .part.json resume state, strict Content-Range verification that aborts on mismatch, and streaming SHA-256 verification for faster Inkling 2 Mini installs.",
             "Added Cloak Mesh SSE token streaming over /v1/chat/stream (with automatic fallback to /v1/chat/turn) and /v1/models discovery sorted with loaded models first.",
             "Added Hybrid Auto inference routing across on-device Inkling 2 Mini, paired Cloak Desktop mesh, and Private Cloud (Venice Private/TEE and Boundless MPP)."
           ],
@@ -4617,7 +4617,7 @@
           "improvements": [
             "Added macOS, Windows, and Linux Cloak desktop platform detection and iconography across Bonjour discovery, QR invites, Control Deck, Connected Vaults, Screenshot Search, and Vault Guardian.",
             "Added remote CloakDoor start and stop switches across Control Deck, Connected Vaults, and the Quick Actions palette, plus live Darkbloom idle compute earn monitoring and Antseed P2P USDC provider slot.",
-            "Added one-way Lock Desktop to Local Only emergency action with fail-closed desktop enforcement rejecting remote security escalation."
+            "Added one-way Lock Desktop to Local Only emergency action with strict desktop enforcement rejecting remote security escalation."
           ],
           "fixes": []
         },

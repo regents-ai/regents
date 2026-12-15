@@ -75,11 +75,11 @@ In Lane 6C, applying `rsLoRA` to both the hybrid Mamba-2 `in_proj` projections a
 
 In Lane 4A, training `Qwen3-8B` against live SQLite execution on `xlangai/spider` cleared the Z3 OpenShell check and beat `Qwen3-32B-AWQ` by ten percentage points across 20 unseen databases while cutting serving cost by `3.72x`. In Lane 5A, combining `Chronos-3-Large` with causal ACI-CQR on `Salesforce/GiftEval` (`electricity/H`) reproduced bit-for-bit offline and moved 80% prediction interval coverage from `73.63%` to `79.95%`.
 
-The VRC Rust-to-WASM control campaign illustrates why staged confirmatory protocols earn their keep. Our initial `ColabPool` 8-candidate screen and 2-finalist ABBA tournament lifted `baseline_pd` (`0.0048`, `0/4` solves) to `adaptive_grip_circle_pro` (`1.0381`, `4/4` solves on two held-out tracks), but two tracks gave only `p_CMH = 0.066`. Instead of stopping there, we wrote a custom CUDA batch simulator (`vrc_fast_cuda.cu`) and a fail-closed 30-track confirmatory harness (`confirmatory_protocol.py`, backed by `7/7` proof-of-concept tests) requiring Holm-adjusted significance, WASM ABI v3 allocator-overflow safety, bit-exact determinism, and zero wall hits under severe out-of-distribution ice (`mu_eff = 0.552`). All three Wave 3 finalists cleared every gate in an independent reproduction on locked `held_out_30_v2.json`, led by `wave3_cuda_w3b_mpc_shield` at `25.8 us/step`, `30/30` clean wins, and `10/10` zero-wall icy completions.
+The VRC Rust-to-WASM control campaign illustrates why staged confirmatory protocols earn their keep. Our initial `ColabPool` 8-candidate screen and 2-finalist ABBA tournament lifted `baseline_pd` (`0.0048`, `0/4` solves) to `adaptive_grip_circle_pro` (`1.0381`, `4/4` solves on two held-out tracks), but two tracks gave only `p_CMH = 0.066`. Instead of stopping there, we wrote a custom CUDA batch simulator (`vrc_fast_cuda.cu`) and a strict 30-track confirmatory harness (`confirmatory_protocol.py`, backed by `7/7` proof-of-concept tests) requiring Holm-adjusted significance, WASM ABI v3 allocator-overflow safety, bit-exact determinism, and zero wall hits under severe out-of-distribution ice (`mu_eff = 0.552`). All three Wave 3 finalists cleared every gate in an independent reproduction on locked `held_out_30_v2.json`, led by `wave3_cuda_w3b_mpc_shield` at `25.8 us/step`, `30/30` clean wins, and `10/10` zero-wall icy completions.
 
 ## What blind review caught and broke
 
-Across five active research tracks, blind reviewers and fail-closed gates rejected candidates and caught bugs that ordinary benchmark sweeps miss.
+Across five active research tracks, blind reviewers and strict promotion gates rejected candidates and caught bugs that ordinary benchmark sweeps miss.
 
 ### Harbor verifier zero-days (Track T6)
 
@@ -89,7 +89,7 @@ We then built `Harbor-Hardened-100` (100 tasks x 13 live exploit probes) and dro
 
 ### Writing specialists vs. live BF16 `cadence-9b` (Track T2)
 
-Training 9B writing specialists against live BF16 `abhisheke203/cadence-9b` on Colab L4 produced strong blind preference wins, yet fail-closed gates blocked premature promotion twice for concrete reasons:
+Training 9B writing specialists against live BF16 `abhisheke203/cadence-9b` on Colab L4 produced strong blind preference wins, yet strict verification gates blocked premature promotion twice for concrete reasons:
 
 - Wave 1 Seed 4 (`unsloth/gemma-2-9b-it`) scored `73.61%` blind length-controlled win rate (`95% CI [64.6%, 81.3%]`, `p < 1e-9`; `69.26%` cross-family; `75.23%` on `Qwen2.5-7B`, `cadence-9b`'s own family) and cut the slop index from `6.51` to `1.424` (`-78%`). The gates blocked it because it over-compressed (`fact_preservation = 0.696`, `format_compliance = 0.70`) and because `Mistral-7B-v0.3` XML judging exhibited a `30.8%` position-flip rate.
 - Wave 2 Seed 1 (`Qwen/Qwen3.5-9B` SFT+DPO) climbed to **`87.82%`** full four-family LC win rate (`95% CI [82.5%, 92.3%]`, `p_CMH = 0.0`; `86.53%` strictly cross-family: Gemma `98.98%`, Llama `88.50%`, Mistral `72.82%`), with a clean `0.2167` flip rate, `0` subgroup regressions, and `4.32` slop versus `6.51`. It cleared `12/14` gates, missing only `fact_preservation = 0.778` and `format_compliance = 0.567` (where `10` of `13` format misses were stray em dashes). Wave 2 Seed 2 (`Qwen3.5-9B` Dr.GRPO) confirmed `reward_red_team` clean (`all_exploits_zero = true`) and pushed `fact_preservation` to `0.829` at an `83.44%` LC win rate (`81.59%` cross-family), though outputs ran `+83.6` words longer.

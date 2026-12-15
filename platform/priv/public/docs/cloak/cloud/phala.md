@@ -6,19 +6,19 @@
 
 ## Top Stories (Human + Agent): Verify Gateway Proofs & Export Portable Receipts
 
-1. **Pre-send gateway check + fail-closed signed replies:** Click **Check** in **Cloud AI → Phala** (or let Cloak check before sending) to verify Phala's gateway attestation and public code commit. Phala runs non-streaming in Cloak so Cloak validates the signed response receipt before releasing output into Chat or Connected Apps.
+1. **Pre-send gateway check + verified signed replies:** Click **Check** in **Cloud AI → Phala** (or let Cloak check before sending) to verify Phala's gateway attestation and public code commit. Phala runs non-streaming in Cloak so Cloak validates the signed response receipt before releasing output into Chat or Connected Apps.
 2. **Portable `Phala ACI · <commit>` receipts across macOS, Windows, and Linux:** Every completed Phala turn records a redacted entry in **Trust & Proofs** tagged with a green **`Phala ACI · <commit>`** pill (showing gateway app ID and signed receipt ID on hover). Export a `CloudReceiptBundle` on macOS and verify its canonical SHA-256 integrity on Windows, Linux, or `cloak trust verify <file>`—without exposing prompt text.
-3. **Strict privacy posture & automatic cleanup:** Available only in **All modes** with **Offline Session** off, following your Tor setting (failing closed if Tor is enabled and stopped) and clearing cached Phala proof state whenever you remove your key or change security posture.
+3. **Strict privacy posture & automatic cleanup:** Available only in **All modes** with **Offline Session** off, following your Tor setting (blocking requests if Tor is enabled and stopped) and clearing cached Phala proof state whenever you remove your key or change security posture.
 
 ## How Phala Works in Cloak (`0.11.1`)
 
 - **Availability:** Available across **macOS** (`0.11.1` Stable), **Windows 11** (`windows-0.11.1` Beta), and **Linux** (`linux-0.11.1` Beta) in **All modes** with **Strict Offline Session** off.
 - **Auth & billing:** Bring your own Phala API key (stored in macOS Keychain / Windows DPAPI / Linux Freedesktop Secret Service). Cloak adds zero markup.
 - **Pre-send & transport posture:**
-  - Runs Cloak's **Private Data Mask** (`400 secret_blocked`, reversible placeholder masking, optional fail-closed `NewmeanPII`) before sending.
-  - Follows your Tor preference for paid cloud providers (failing closed when Tor is required and stopped).
+  - Runs Cloak's **Private Data Mask** (`400 secret_blocked`, reversible placeholder masking, optional `NewmeanPII` blocking on error) before sending.
+  - Follows your Tor preference for paid cloud providers (blocking requests when Tor is required and stopped).
   - Runs **Check** in **Cloud AI → Phala** to verify the gateway and its public code before chatting, and propagates TEE proof/receipt telemetry through `cloak-door` into Chat receipts and Cloud Spend Analytics (`feat/cloud-14-quickwins`).
-- **Fail-closed receipt check:** Non-streaming responses verify the signed receipt before releasing reply text to the UI; mismatched or missing signatures hide the output rather than silently showing unverified text.
+- **Strict receipt check:** Non-streaming responses verify the signed receipt before releasing reply text to the UI; mismatched or missing signatures hide the output rather than silently showing unverified text.
 
 ## Setup Steps
 

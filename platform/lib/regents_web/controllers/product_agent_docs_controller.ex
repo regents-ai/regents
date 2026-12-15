@@ -179,7 +179,7 @@ defmodule RegentsWeb.ProductAgentDocsController do
     uv tool install --python 3.14 'regents-cli[browser,mcp]'
     regents auth login --site regents
     #{Enum.join(meta.cli_examples, "\n")}
-    ```#{if product == "techtree", do: "\n    Preflight archive size/SHA-256 limits before uploading at `POST #{origin}/api/v1/techtree/upload-preflight`, and pass optional fail-closed `material_archive_sha256` alongside `material_archive_base64` (`regents techtree orders create-skills-promo --materials` computes and attaches it automatically).\n", else: ""}
+    ```#{if product == "techtree", do: "\n    Preflight archive size/SHA-256 limits before uploading at `POST #{origin}/api/v1/techtree/upload-preflight`, and pass optional verified `material_archive_sha256` alongside `material_archive_base64` (rejected on mismatch; `regents techtree orders create-skills-promo --materials` computes and attaches it automatically).\n", else: ""}
 
     ## Browser WebMCP tools (#{length(tools)} available product tools + shared `regents_*` protocol tools on every `regents.sh` page)
 

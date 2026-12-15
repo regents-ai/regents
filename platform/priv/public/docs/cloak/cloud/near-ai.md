@@ -6,11 +6,11 @@
 
 ## What Makes NEAR AI Strong (and How Cloak Verifies It)
 
-Most "confidential" cloud APIs simply ask you to trust a marketing checkbox on a web dashboard. NEAR AI exposes live hardware quotes and signed responses—and Cloak checks every layer fail-closed on your device before releasing a single prompt byte:
+Most "confidential" cloud APIs simply ask you to trust a marketing checkbox on a web dashboard. NEAR AI exposes live hardware quotes and signed responses—and Cloak verifies every layer on your device before releasing a single prompt byte (stopping on any error):
 
-1. **Live Intel TDX Quote + Compose Measurement Pinning:** `cloak-near` fetches live attestation from `cloud-api.near.ai`, verifies the **Intel TDX quote** locally using `dcap-qvl`, and validates `app_compose` against pinned measurements compiled into Cloak (with clock-rollback protection and fail-closed allowlists).
+1. **Live Intel TDX Quote + Compose Measurement Pinning:** `cloak-near` fetches live attestation from `cloud-api.near.ai`, verifies the **Intel TDX quote** locally using `dcap-qvl`, and validates `app_compose` against pinned measurements compiled into Cloak (with clock-rollback protection and strict allowlists that block unknown measurements).
 2. **NVIDIA GPU Attestation Verdict (`PS384` JWT):** Independently verifies GPU enclave integrity via **Intel Trust Authority** (`PS384` JWT + strict nonce binding) so neither CPU memory nor GPU VRAM goes unchecked.
-3. **End-to-End Encryption (**`E2EE v4`**) + Hybrid Post-Quantum TLS 1.3:** Seals the entire request (`X25519 + HKDF-SHA256 + XChaCha20-Poly1305`) specifically to the enclave's attested Ed25519/X25519 public key over TLS 1.3 (preferring hybrid **`X25519MLKEM768`**, with opt-in fail-closed `require_pq` posture verification).
+3. **End-to-End Encryption (**`E2EE v4`**) + Hybrid Post-Quantum TLS 1.3:** Seals the entire request (`X25519 + HKDF-SHA256 + XChaCha20-Poly1305`) specifically to the enclave's attested Ed25519/X25519 public key over TLS 1.3 (preferring hybrid **`X25519MLKEM768`**, with opt-in `require_pq` blocking non-PQ handshakes).
 4. **Verified Enclave Response Signatures (Complete-Response Buffering, No "Verified Streaming"):** Per NEAR AI's verification protocol, Cloak **buffers the complete response before verifying the enclave's cryptographic signature and displaying it (`streaming: false`)**. Cloak deliberately does **not** stream unverified partial tokens or claim "verified streaming"—expect a brief full-response wait in exchange for cryptographic verification (`Settings → Trust & Proofs` / `cloak crypto-status`). You can configure **Mandatory Signatures** (block unsigned replies) or **Warn if missing; block if invalid**, plus **Proof Freshness** (`Every message`, `10 minutes`, or `1 hour` in **Settings → Advanced**).
 5. **Dual-Circuit Tor Option:** Keep Tor off for instant latency, or switch **Route through Tor** on inside **Cloud AI → NEAR AI**—in which case Cloak spins up **two separate Tor circuits** per launch (one to `cloud-api.near.ai` and one to Intel Trust Authority, adding ~30s during initial attestation checks).
 
@@ -18,7 +18,7 @@ Most "confidential" cloud APIs simply ask you to trust a marketing checkbox on a
 
 - **Strength:** Hardware attestation proves the remote server software stack and its enclave key match pinned public measurements; **zero gateway plaintext access** (`enclaveAfterAttestedE2ee`), and NEAR AI Cloud commits to **Zero Data Retention (`zeroRetentionContract`)** on private models (`Qwen 3.8 27B`, `GLM 5.3 Flash`, `DeepSeek V4.1 Flash`, `Qwen 3.6 35B A3B`, NEAR AI Red). Note third-party unattested incognito listings are filtered out of Cloak's verified catalog.
 - **Honest Latency & Distinction Tradeoffs (Mandatory in Cloak UI):** *"Hardware attestation proves the enclave server and its key, not model weights."* Because NEAR AI signs complete responses, Cloak waits for the full reply and verifies its signature before rendering (`streaming: false`; no token-by-token "verified streaming"). And because authentication uses **your own NEAR AI Cloud API key** (`cloud.near.ai`, stored strictly in device-only OS Keychain/DPAPI/Secret Service with zero iCloud sync), NEAR AI Cloud still knows which NEAR API account billed the tokens. When Tor is off, NEAR and Intel Trust Authority also observe your network IP.
-- **Fail-Closed Pin Rotation Protection:** If NEAR AI rotates its Dstack server software before Cloak ships updated pinned measurements, Cloak fails closed rather than silently accepting unknown enclaves.
+- **Strict Pin Rotation Protection:** If NEAR AI rotates its Dstack server software before Cloak ships updated pinned measurements, Cloak stops the request rather than silently accepting unknown enclaves.
 
 ## Opt-In Traces Export (100% Local Unless You Submit Elsewhere)
 
@@ -40,7 +40,7 @@ Toggle **Share traces** in **Cloud AI → NEAR AI** to write clean **Letta Traje
 Need frontier-class coding help (`Qwen 3.8 27B`, `DeepSeek V4.1 Flash`) on an 8 GB MacBook Air or slim ultrabook that cannot fit 30+ GB local weights? **NEAR AI (`⌘2`)** uses **0 GB** of model storage, verifies the Intel TDX + NVIDIA GPU enclave before uploading a byte, and seals your code inside E2EE v4 + Private Data Mask.
 
 ### Use Case 2: Coding Agents Requiring Strict Verified Hardware Evidence
-Bind a sensitive repository's `Connected Apps` rule or `TaskGrant` (`EvidenceRequirement::HardwareAttestedVerified`) to **NEAR TEE**. Any attestation mismatch or invalid enclave response signature fails closed before exposing your repo context.
+Bind a sensitive repository's `Connected Apps` rule or `TaskGrant` (`EvidenceRequirement::HardwareAttestedVerified`) to **NEAR TEE**. Any attestation mismatch or invalid enclave response signature blocks the request before exposing your repo context.
 
 ### Use Case 3: Contributing Curated Open Trajectories on Your Own Schedule
 Turn on **Share traces** for clean exploratory threads, strip any sensitive fragments locally, and selectively upload sanitized trajectories via NEAR AI Gateway to help open-weight model post-training—with zero silent background uploads.

@@ -35,7 +35,7 @@ Cloak builds overlapping safeguards so you never lose deposits by surprise:
 - Optional **Auto-withdraw 3 days before expiry** toggle (keep enough ETH outside the deposit for withdrawal gas).
 - **Mac must be awake:** Expiry notifications and auto-withdraw can only fire if your Mac is powered on, awake, and running Cloak before day 30.
 
-> **Windows & Linux Note:** **`zkAPI` (`Anon Cloud`) is macOS-only today** (`zkapi_supported_on_platform == false` on Windows and Linux in `cloak @ 7233aef9`). Windows and Linux builds fail closed on `zkAPI` calls and exclude `zkAPI` from the common 3-OS release promise until Sealed VM execution ships across those OSes. On macOS, always withdraw active `zkAPI` deposits and **Transfer…** ETH out before wiping a disk, because `zkAPI` intentionally avoids portable seed exports (`disk.img` custody model).
+> **Windows & Linux Note:** **`zkAPI` (`Anon Cloud`) is macOS-only today** (`zkapi_supported_on_platform == false` on Windows and Linux in `cloak @ 7233aef9`). Windows and Linux builds block `zkAPI` calls and exclude `zkAPI` from the common 3-OS release promise until Sealed VM execution ships across those OSes. On macOS, always withdraw active `zkAPI` deposits and **Transfer…** ETH out before wiping a disk, because `zkAPI` intentionally avoids portable seed exports (`disk.img` custody model).
 
 ## Use Cases
 

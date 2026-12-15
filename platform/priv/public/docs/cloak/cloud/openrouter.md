@@ -36,7 +36,7 @@ Calling OpenRouter through Cloak differs meaningfully from pasting an OpenRouter
 ## Use Cases
 
 ### Use Case 1: Broad Frontier Model Selection With Strict Non-Fallback Rules
-Use OpenRouter inside Cloak when you need access to frontier or specialized models unavailable elsewhere—knowing `allow_fallbacks: false` will fail closed instead of silently switching providers mid-task.
+Use OpenRouter inside Cloak when you need access to frontier or specialized models unavailable elsewhere—knowing `allow_fallbacks: false` stops the request instead of silently switching providers mid-task.
 
 ### Use Case 2: Protecting OpenRouter Keys From Raw `.env` Leaks in Multi-Repo Coding
 Store one OpenRouter key safely inside Cloak's Keychain/DPAPI/`oo7` vault instead of scattering raw keys across ten repo `.env` files, letting every tool call `http://127.0.0.1:8742` with per-app budgets.

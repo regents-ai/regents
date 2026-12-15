@@ -587,7 +587,7 @@ defmodule RegentsWeb.Cloak.BenchmarksLive do
               <h2>What a signed receipt proves — and does not</h2>
               <p class="cb-panel__body">
                 Every <strong>Cloak Signed</strong>
-                receipt verifies an Ed25519 signature over <code>cloak-bench/1:&lt;payload_sha256&gt;</code>, pins the suite digest, and strips local paths, secrets, IPs, and device serials fail-closed.
+                receipt verifies an Ed25519 signature over <code>cloak-bench/1:&lt;payload_sha256&gt;</code>, pins the suite digest, and strips local paths, secrets, IPs, and device serials automatically (blocking on any leak).
               </p>
               <ul class="cb-trust-points">
                 <li>

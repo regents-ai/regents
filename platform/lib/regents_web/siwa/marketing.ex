@@ -57,7 +57,7 @@ defmodule RegentsWeb.Siwa.Marketing do
       q: "What uptime SLA, availability guarantee, or service credits does SIWA include?",
       paragraphs: [
         "Hosted verification at `siwa.regents.sh` is provided on a best-effort, commercially reasonable basis with no guaranteed uptime percentage, no response-time commitment, and no financial SLA credits or liquidated damages.",
-        "Planned maintenance, emergency security patches, and upstream dependencies (including Base/Ethereum RPC providers, World ID, and Stripe) may occasionally interrupt verification without prior notice. Your server must fail closed (`503 Service Unavailable` with `Retry-After`) whenever `siwa.regents.sh` is unreachable or returns `503`.",
+        "Planned maintenance, emergency security patches, and upstream dependencies (including Base/Ethereum RPC providers, World ID, and Stripe) may occasionally interrupt verification without prior notice. Your server must reject requests (`503 Service Unavailable` with `Retry-After`) whenever `siwa.regents.sh` is unreachable or returns `503`.",
         "If your workload requires dedicated uptime commitments or custom latency guarantees, you can self-host the open-source MIT `siwa-server` on your own infrastructure at any time."
       ]
     },
@@ -593,7 +593,7 @@ defmodule RegentsWeb.Siwa.Marketing do
                   <li>Per-site agent subject and World AgentBook <code>humanId</code> denylists</li>
                   <li>7-day Live Request Inspector with 1-click blocking from Console</li>
                   <li>
-                    Refused requests fail closed (<code>403</code>) before replay or billing counts
+                    Refused requests are blocked immediately (<code>403</code>) before replay or billing counts
                   </li>
                 </ul>
                 <div class="siwa-tier__actions">

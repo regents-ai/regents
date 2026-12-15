@@ -198,7 +198,7 @@ defmodule RegentsWeb.Ios do
       title: "Spend Guardrails & Kill Switch",
       summary:
         "Set per-transaction and daily USD ceilings for every paired agent and Cloak Desktop instance. Watch live spend meters fill in real time and pause Cloak Incognito connected coding agents immediately with a single tap.",
-      stage_badge: "Fail-Closed Policy",
+      stage_badge: "Strict Policy Gate",
       stage_title: "Live Daily Budget Meters",
       stage_meters: [
         %{name: "Hermes Coder", used: "$9.40", cap: "$30.00", pct: "31%"},

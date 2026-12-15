@@ -6,7 +6,7 @@
 
 ## Top Stories & `0.11.0-1188` Track 2 (`$OPG x402`) Hardening
 
-1. **Touch ID on every Permit2 change, one-click `0 OPG` revoke, and revert detection:** Approving a bounded `$OPG` Permit2 cap (**Approve Permit2 Cap**), revoking it back to `0 OPG` with one click (**Revoke**), exporting keys, or running **Test Verified `$OPG x402` Prompt** requires Touch ID (`OwnerAuth`) and blocks duplicate clicks while in flight. After broadcasting on Base, Cloak polls `eth_getTransactionReceipt` for up to 12 seconds (`8 × 1.5s`) and fails closed if the mined transaction reverts—never marking a reverted broadcast approved.
+1. **Touch ID on every Permit2 change, one-click `0 OPG` revoke, and revert detection:** Approving a bounded `$OPG` Permit2 cap (**Approve Permit2 Cap**), revoking it back to `0 OPG` with one click (**Revoke**), exporting keys, or running **Test Verified `$OPG x402` Prompt** requires Touch ID (`OwnerAuth`) and blocks duplicate clicks while in flight. After broadcasting on Base, Cloak polls `eth_getTransactionReceipt` for up to 12 seconds (`8 × 1.5s`) and stops with an error if the mined transaction reverts—never marking a reverted broadcast approved.
 2. **Spend Guardrails and pending reconciliation protection:** Every HTTP `402` `$OPG` challenge is checked against your local **Spend Guardrails** (Base enabled, recipient allowlist, per-call cap). If an `$OPG` settlement outcome is uncertain, Cloak holds new paid prompts until you inspect your balance and click **I Checked My Balance — Clear Guard**.
 3. **Pinned proxy-free transport and instant offline lockout:** Cloak's pinned TEE client disables ambient system proxies (`.no_proxy()`), isolates per-request Tor SOCKS5 circuits when **Route through Tor** is enabled, and locks both OpenGradient tracks immediately when you switch to **Local only** or **Strict Offline Session**.
 
@@ -58,7 +58,7 @@ Run tool-calling research or DeFi analysis agents via Cloak Incognito on **OpenG
 ### Use Case 2: IP-Separated Developer Access via Oblivious HTTP
 Use **OpenGradient Private (`OHTTP`)** from trusted developer sessions when you want HPKE transport sealing between client IP and the inference enclave without managing `$OPG` tokens.
 
-### Use Case 3: Safe Multi-Provider Coding Loops With Fail-Closed Secrets
+### Use Case 3: Safe Multi-Provider Coding Loops With Automatic Secret Blocking
 Route Claude Code or OpenCode tool calls through `http://127.0.0.1:8742` with OpenGradient as your selected rail while **Private Data Mask** guarantees local `.env` secrets never reach OHTTP envelopes or upstream model APIs.
 
 ## Try combining with…
@@ -77,6 +77,6 @@ Route Claude Code or OpenCode tool calls through `http://127.0.0.1:8742` with Op
   - `opengradient_verified`: `doorRoute: "openGradientVerified"`, `protocol: "openGradientX402"`, `baseUrl: "https://ogevmdevnet.opengradient.ai"`, `authType: "wallet"` (Base `$OPG` Permit2 x402), `optionalHeaders: ["x-settlement-type", "payment-signature"]`, `modelDiscovery: "signedCatalogOverlay"`.
 - **Capabilities & limits:** `streaming: true`, `tools: true`, `structuredOutputs: true`, `vision: false`, `promptCaching: false`, `upstreamCancellation: false`, `cancellationSemantics: "nonCancellableOnceAccepted"`, `requiredProfile: "privateCloud"`, `torSupport: "optInExperimental"`.
 - **Privacy matrix & formal model:** `executionLocation: "routedGatewayAndHost"`, `plaintextAccess: "gatewayAndServingHost"`, `verificationStatus: "signatureVerified"` (local `RSA-PSS-SHA256` verification + X.509 DER pin check + PCR inspector). Formal model: `OpenGradientOhttpAndX402.tla` (`7` configs).
-- **Platform parity & 4-state status:** Active in `0.10.6` and hardened in `0.11.0-1188` Mac Beta / `origin/main` across macOS, Windows, and Linux (`OpenGradientMode.swift`, `OpenGradientPane.swift`, `core/crates/cloak-core/src/opengradient/{x402,service}.rs`: `OwnerAuth` on Permit2 approve/`0 OPG` revoke & verified test prompt, `.no_proxy()` pinned rustls client, bounded 12s Base receipt polling + fail-closed revert classification, `effectiveSecurityProfile` offline lockout).
+- **Platform parity & 4-state status:** Active in `0.10.6` and hardened in `0.11.0-1188` Mac Beta / `origin/main` across macOS, Windows, and Linux (`OpenGradientMode.swift`, `OpenGradientPane.swift`, `core/crates/cloak-core/src/opengradient/{x402,service}.rs`: `OwnerAuth` on Permit2 approve/`0 OPG` revoke & verified test prompt, `.no_proxy()` pinned rustls client, bounded 12s Base receipt polling + strict revert classification, `effectiveSecurityProfile` offline lockout).
 
 </details>

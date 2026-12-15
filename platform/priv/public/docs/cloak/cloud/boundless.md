@@ -17,7 +17,7 @@
 3. **Unilateral Escape Hatch (`Close` vs. `Withdraw`):**
    - **Cooperative `Close`:** Settles spent balance cleanly with Boundless and refunds unspent channel `USDC.e` instantly to your Tempo wallet.
    - **Unilateral `Withdraw` Escape Hatch:** If the remote server is ever unreachable, Tempo's channel contract enforces a **15-minute grace window** after which your unilateral withdrawal settles your unspent `USDC.e` on-chain without server cooperation.
-4. **Crash-Safe Channel Persistence (`CircleGatewayAndTempoPersistence.tla`):** Corrupt `tempo-deposit.json` state fails closed rather than silently opening duplicate channels or double-spending (`NoConcurrentDepositWriteAfterCancel`).
+4. **Crash-Safe Channel Persistence (`CircleGatewayAndTempoPersistence.tla`):** Corrupt `tempo-deposit.json` state blocks new channel opens rather than silently opening duplicate channels or double-spending (`NoConcurrentDepositWriteAfterCancel`).
 
 ## Security & Privacy Profile (Honest Boundaries)
 
@@ -61,7 +61,7 @@ Fund only $5–$15 into your Tempo channel for a sprint; when done, click **Clos
 
 - **Catalog ID & Cloak Incognito route:** `id: "tempo"`, `displayName: "Boundless"`, `doorRoute: "tempo"`, `protocol: "tempoMpp"`, `baseUrl: "https://api.boundless.computer/v1"`.
 - **Capabilities:** `streaming: false`, `tools: true`, `structuredOutputs: true`, `cancellationSemantics: "nonCancellableOnceAccepted"`, `torSupport: "testedSupported"`, `requiredProfile: "privateCloud"`.
-- **Custody & channel guarantees (`CircleGatewayAndTempoPersistence.tla`):** Isolated OS keychain/DPAPI/Secret Service wallet (`sh.regents.cloak.wallet`). Corrupt `tempo-deposit.json` fails closed (`CorruptDepositNeverOpensSecondChannel`), cancellation locks prevent concurrent channel writes (`NoConcurrentDepositWriteAfterCancel`). Supports cooperative instant **Close** and unilateral **Withdraw** (15-min grace period).
+- **Custody & channel guarantees (`CircleGatewayAndTempoPersistence.tla`):** Isolated OS keychain/DPAPI/Secret Service wallet (`sh.regents.cloak.wallet`). Corrupt `tempo-deposit.json` blocks channel creation (`CorruptDepositNeverOpensSecondChannel`), cancellation locks prevent concurrent channel writes (`NoConcurrentDepositWriteAfterCancel`). Supports cooperative instant **Close** and unilateral **Withdraw** (15-min grace period).
 - **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "singleWallet"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "servingHostOnly"`, `verificationStatus: "none"`, `paymentVisibility: "onchainWallet"`.
 - **4-state status:** Active in `0.10.6` and hardened in `0.11.0-1188` Mac Beta across macOS, Windows, and Linux (`WalletView.swift` enforces `effectiveSecurityProfile` across offline sessions, zeroizes exported keys in `ExportPrivateKeyButton`, bounds post-withdraw refreshes to `[5s, 15s]`, and `Chat+Submit.swift` surfaces explicit notices whenever local rewording is skipped).
 

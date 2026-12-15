@@ -82,7 +82,7 @@ defmodule RegentsWeb.Siwa.Security do
       id: "verifier-dependency",
       title: "Central verifier dependency, timeouts & read-only leases",
       paragraphs: [
-        "Hosted verification at siwa.regents.sh keeps nonce, receipt, PQ policy, denylist, and replay state in one place. Both starter helpers default to a 10-second safety ceiling; for latency-sensitive production APIs we recommend setting timeoutMs: 2000 (Node) or timeout=2.0 (Python) and failing closed (503 + Retry-After) on timeout.",
+        "Hosted verification at siwa.regents.sh keeps nonce, receipt, PQ policy, denylist, and replay state in one place. Both starter helpers default to a 10-second safety ceiling; for latency-sensitive production APIs we recommend setting timeoutMs: 2000 (Node) or timeout=2.0 (Python) and rejecting requests (503 + Retry-After) on timeout.",
         "The Node and Python starter helpers send every request to POST /api/shared/siwa/http-verify, including reads. The optional Node verifier @regents-ai/siwa-verify is available as source in sdk/siwa-verify and is unpublished on npm.",
         "For eligible GET and HEAD requests, the verifier can use a signed lease for up to 60 seconds. It checks each fresh signature and rejects local replays. With startPolicySync() enabled, it checks GET /api/shared/siwa/lease-state for policy and denylist updates every 30 seconds by default. Writes and smart-wallet requests always use http-verify.",
         "Zero vendor lock-in: siwa-server is MIT open source. Regulated or latency-critical teams can self-host the entire verifier on their own infrastructure with zero change to agent caller IDs."

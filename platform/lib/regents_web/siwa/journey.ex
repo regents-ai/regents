@@ -232,7 +232,7 @@ defmodule RegentsWeb.Siwa.Journey do
         <Journey.lit />
         <div class="swj-verifier__head">
           <span class="swj-label">Verifier</span>
-          <span class="swj-pill">Fail-Closed</span>
+          <span class="swj-pill">Strict Block</span>
         </div>
         <ul class="swj-checks">
           <li :for={c <- @verifier_checks} class="swj-check">

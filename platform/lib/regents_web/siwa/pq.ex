@@ -227,7 +227,7 @@ defmodule RegentsWeb.Siwa.Pq do
               <p class="shead__lede">
                 Policies move strictly upward: <code>ecc_only (0) &lt; hybrid_both (1) &lt; pq_only (2)</code>.
                 Once an agent enrolls a post-quantum key, any ECC-only request or lower algorithm
-                version fails closed with <code>401 algorithm_downgrade_refused</code>.
+                version is rejected with <code>401 algorithm_downgrade_refused</code>.
               </p>
             </div>
             <div class="siwa-doc-prose">

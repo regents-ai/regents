@@ -2588,7 +2588,7 @@ defmodule RegentsWeb.Siwa.ConsoleLive do
       <div class="siwa-title-row">
         <h2 id="siwa-policies-title">Trust policies</h2>
         <P.tip id="siwa-tip-policies" label="About trust policies">
-          Evaluated fail-closed before replay checks or monthly active-agent counting.
+          Evaluated strictly before replay checks or monthly active-agent counting (blocked automatically on denial).
         </P.tip>
       </div>
       <p class="rg-muted">

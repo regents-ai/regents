@@ -367,7 +367,7 @@ defmodule RegentsWeb.Cloak.Guides do
     - Runs its bundled `tor` daemon on an owner-only Unix socket with `IsolateSOCKSAuth` and remote DNS (`ATYP=0x03`).
     - Mints fresh random 128-bit SOCKS5 credentials on every RPC, ASP, and relayer request — so every transaction and quote uses its own Tor circuit.
     - Disables TLS session resumption (`Resumption::disabled()`) and HTTP connection pooling (`pool_max_idle_per_host(0)`) so relayers and RPCs cannot correlate two circuits via TLS session tickets.
-    - Enforces a bulk-only ASP firewall (blocks individual note `/labels` lookups) and fails closed if Tor drops.
+    - Enforces a bulk-only ASP firewall (blocks individual note `/labels` lookups) and stops requests if Tor drops.
     #{tor_math_markdown(opts.show_math)}#{quorum_markdown(opts, net)}
 
     ## 3. Create or Import a Wallet
@@ -475,7 +475,7 @@ defmodule RegentsWeb.Cloak.Guides do
 
     ### Multi-RPC Quorum (Enabled)
 
-    Under **Privacy & Nodes → Configure…**, add **2+ independent HTTPS RPC URLs** for #{net.name} so Cloak verifies finalized block hashes across independent providers over separate Tor circuits and fails closed on quorum disagreement:
+    Under **Privacy & Nodes → Configure…**, add **2+ independent HTTPS RPC URLs** for #{net.name} so Cloak verifies finalized block hashes across independent providers over separate Tor circuits and stops if providers disagree:
 
     ```json
     {

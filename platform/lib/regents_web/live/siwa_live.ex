@@ -65,7 +65,7 @@ defmodule RegentsWeb.SiwaLive do
     %{
       title: "Service Terms & SLA Boundaries",
       paragraphs: [
-        "Best-effort availability: Hosted `siwa.regents.sh` is provided on a commercially reasonable, best-effort basis with no guaranteed uptime percentage and no financial SLA credits. Sites must fail closed (`503` + `Retry-After`) if verification is unavailable, or self-host the MIT-licensed `siwa-server` for dedicated SLA control.",
+        "Best-effort availability: Hosted `siwa.regents.sh` is provided on a commercially reasonable, best-effort basis with no guaranteed uptime percentage and no financial SLA credits. Sites must reject requests (`503` + `Retry-After`) if verification is unavailable, or self-host the MIT-licensed `siwa-server` for dedicated SLA control.",
         "Default limits per minute are `6,000` checks per site, `3,000` per calling server IP address and `600` per agent. Regents Labs may throttle or immediately suspend sites or keys generating abusive, malformed, or DoS traffic without prior notice or refund.",
         "Non-custodial responsibility & notice: SIWA verifies cryptographic signatures and observed signals only; your site remains solely responsible for authorization, spend limits, and actions taken on verified requests. Regents Labs' aggregate liability is limited to fees paid in the preceding 30 days. Pricing, free-tier thresholds, and terms may be updated with 30 days' advance notice; paid usage charges are non-refundable except where required by law."
       ]

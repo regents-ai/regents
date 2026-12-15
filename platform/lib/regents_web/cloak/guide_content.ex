@@ -159,7 +159,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
       Browse & Screen (Eligibility + Prompt Risk + $0 Local Model) -> Isolated Chat & Stage (Narrow Checks + Leak Scan + frozen_sha256) -> Submit & Withdraw (Pinned 0x)
 
     SHARED CLOAK GUARDRAILS
-      Work tab (Local Work) · All modes (Compute stays Local only) · Single-Computer Wallet · Fail-Closed SpendLedger · Durable Operation Journal
+      Work tab (Local Work) · All modes (Compute stays Local only) · Single-Computer Wallet · SpendLedger Guardrails · Durable Operation Journal
     ```
     """
     |> String.trim()
@@ -234,7 +234,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
                  "**Cloak Incognito** at `http://127.0.0.1:8742` (Anthropic + OpenAI compatible) for Claude Code, Codex, OpenCode, Grok Build, and Goose"
                ],
                [
-                 "**Fail-closed posture**",
+                 "**Strict block-on-error posture**",
                  "No silent fallback to clearnet or accounts",
                  "**Anon only** security profile blocks clearnet traffic and forbids disabling Tor, cover traffic, or rewriting"
                ]
@@ -1089,7 +1089,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
              """},
             {:diagram, :taskmarket_flow},
             {:callout, :ok, "Built for supervised execution, never blind autonomy",
-             "Taskmarket connects to `https://api.taskmarket.dev/api` (Direct HTTP API by default, or an allowlisted Bundled CLI adapter). Every spend, claim, submission, acceptance, and withdrawal goes through Cloak's fail-closed `SpendLedger` and Durable Operation Journal — no background agent can spend funds or withdraw without your explicit confirmation."}
+             "Taskmarket connects to `https://api.taskmarket.dev/api` (Direct HTTP API by default, or an allowlisted Bundled CLI adapter). Every spend, claim, submission, acceptance, and withdrawal goes through Cloak's guarded `SpendLedger` and Durable Operation Journal — no background agent can spend funds or withdraw without your explicit confirmation."}
           ]
         },
         %{
@@ -1200,7 +1200,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
              Click **Poll Events** to track settlement (`task.settled`). When you are ready to move earned USDC out of your dedicated Taskmarket wallet:
 
              1. Enter your destination `0x…` address for the active chain and click **Pin** (biometric/owner confirmation required).
-             2. Click **Verify** to confirm the server's registered withdrawal address matches your local pin — any mismatch fails closed (`WithdrawalPinMismatch`).
+             2. Click **Verify** to confirm the server's registered withdrawal address matches your local pin — any mismatch blocks the withdrawal (`WithdrawalPinMismatch`).
              3. Click **Withdraw** and approve with biometric confirmation. Withdrawals are strictly **OwnerOnly** and can never be initiated or proposed by an AI agent or MCP tool.
              """}
           ]
@@ -1267,7 +1267,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
 
              > *"The payment may have completed. Cloak is checking this action before trying again."*
 
-             Each journal entry tracks four independent outcome states — **`Payment`**, **`Action`**, **`Indexing`**, and **`Refund`** — alongside its frozen `X-Taskmarket-Idempotency-Key`. Click **Resume Safely (Same Idempotency Key)** in the recovery banner (or **Resume / Reconcile** / `cloak taskmarket retry <op-id>`) to replay the exact same idempotency key safely until the server confirms completion or refund. If disk persistence fails for either the journal or `SpendLedger`, Cloak halts **fail-closed** before signing a single cent.
+             Each journal entry tracks four independent outcome states — **`Payment`**, **`Action`**, **`Indexing`**, and **`Refund`** — alongside its frozen `X-Taskmarket-Idempotency-Key`. Click **Resume Safely (Same Idempotency Key)** in the recovery banner (or **Resume / Reconcile** / `cloak taskmarket retry <op-id>`) to replay the exact same idempotency key safely until the server confirms completion or refund. If disk persistence fails for either the journal or `SpendLedger`, Cloak halts **immediately** before signing a single cent.
              """}
           ]
         },
@@ -1436,8 +1436,8 @@ defmodule RegentsWeb.Cloak.GuideContent do
              [
                {"Zero key exposure over MCP",
                 "MCP handlers never call `load_vault_signer()` for signing paid writes and never read or return `wallet.seal`."},
-               {"Fail-closed secret blocking",
-                "If `cloak_tm_stage_and_check` detects any API key, private key, or secret (`secretCount > 0`), approval is blocked fail-closed in the controller even if an agent proposes submission."}
+               {"Automatic secret blocking",
+                "If `cloak_tm_stage_and_check` detects any API key, private key, or secret (`secretCount > 0`), approval is blocked automatically in the controller even if an agent proposes submission."}
              ]}
           ]
         },
@@ -1575,13 +1575,13 @@ defmodule RegentsWeb.Cloak.GuideContent do
                {"Lost response & app restart after PAYMENT-SIGNATURE",
                 "Marks the `SpendLedger` reservation `Ambiguous`, transitions the op to `Reconciling`, survives restart from disk, and replays the exact frozen `X-Taskmarket-Idempotency-Key` & body on resume with zero double-spend."},
                {"Post-approval artifact tampering",
-                "Re-hashes the staged file right before upload; any byte change aborts fail-closed with `ArtifactModified` before touching the network."},
+                "Re-hashes the staged file right before upload; any byte change aborts immediately with `ArtifactModified` before touching the network."},
                {"402 price escalation or wrong-chain challenge",
                 "Any challenge exceeding `approvedMaxMicroUsd` or mismatched `chainId` aborts with `SpendGuardRejected` before signing."},
                {"Withdrawal destination tampering",
-                "`verify_withdrawal` compares the server-reported address against your local chain pin and halts fail-closed on any mismatch."},
+                "`verify_withdrawal` compares the server-reported address against your local chain pin and halts immediately on any mismatch."},
                {"Journal or SpendLedger disk persistence error",
-                "Rolls back in-memory reservations and blocks subsequent authorizations fail-closed until storage is healthy."}
+                "Rolls back in-memory reservations and blocks subsequent authorizations automatically until storage is healthy."}
              ]}
           ]
         }

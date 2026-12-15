@@ -1,7 +1,9 @@
 # Regents structural design integration
 
-Regents consumes the current `design-system/STYLE.md` and top-level contract in
-`CONSUMERS.md`. Historical homepage/background exceptions are superseded.
+Regents consumes the current `design-system/STYLE.md`, the top-level contract in
+`CONSUMERS.md`, and the calm editorial developer-tool visual standard in
+[docs/design/STYLE.md](design/STYLE.md) for Light + Dark onboarding, setup, choice
+cards, empty states, and product pages. Historical homepage/background exceptions are superseded.
 
 ## Ownership
 

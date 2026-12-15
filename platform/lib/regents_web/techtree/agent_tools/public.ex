@@ -128,7 +128,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
              final_env:
                "env/final/ (env_manifest.json, skillevaluator_report.json, byte-identical frozen_final/, regression_probes/*.json)",
              frozen_final_immutability:
-               "Enforced fail-closed at package staging: frozen_final_sha256 must match across Initial Env and Final Env with frozen_final_untouched: true."
+               "Enforced strictly at package staging (rejected on mismatch): frozen_final_sha256 must match across Initial Env and Final Env with frozen_final_untouched: true."
            },
            deliverables: [
              "improved SKILL.md + SKILL.md.patch",

@@ -1,6 +1,6 @@
 > **Updated for Cloak {{cloak_docs_release}} (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**
 
-In Cloak **0.10.6**, Secret Tripwire has been unified and renamed **Private Data Mask**—paired with a **3-Layer Two-Way Disclosure Firewall** and fail-closed **Spend Guardrails (`SpendLedger`)** across Cloud Chat, Connected Apps (Cloak Incognito), Guest Agent microVMs, and Taskmarket deliverables.
+In Cloak **0.10.6**, Secret Tripwire has been unified and renamed **Private Data Mask**—paired with a **3-Layer Two-Way Disclosure Firewall** and automatic **Spend Guardrails (`SpendLedger`)** across Cloud Chat, Connected Apps (Cloak Incognito), Guest Agent microVMs, and Taskmarket deliverables.
 
 > **How Privacy Firewall connects Cloak's five pillars:** Every layer runs **strictly on your local computer** before a prompt or file routed through Cloak ever reaches **Private Cloud AI** or **Work (Taskmarket)**, automatically follows your **Security Settings** (`Local only` skips remote dispatch completely), governs every **Cloak Incognito** request on `127.0.0.1:8742`, protects on-device secrets from touching **Local Access**, and pairs with **Spend Guardrails** + **Shielded Grant Ledger** so proxied data and spend stay bounded.
 >
@@ -17,9 +17,9 @@ When data crosses outbound to cloud inference or external Taskmarket endpoints�
    - Replaces deterministic PII and environment artifacts—absolute local file paths (such as `/Users/name/…`), email addresses, Ethereum/EVM wallet addresses, ENS names, non-loopback IP addresses, and custom **Global + Project Private Words**—with consistent temporary in-memory placeholders (`[PATH_1]`, `[EMAIL_1]`, `[TERM_1]`).
    - **Strict Asymmetric Rehydration:** When the model responds, Cloak restores `[PATH_1]` and `[EMAIL_1]` **only inside human-facing prose replies**, **never** inside structured `tool_calls` arguments or for blocked secrets—preventing prompt-injected tool calls from exfiltrating hidden originals.
    - Normalization passes catch obfuscated host paths, home directories, and wallet substrings even across encodings (`taskmarket_disclosure.rs`).
-3. **Layer 3 — On-Device Neural PII (`NewmeanPII`, Fail-Closed) & Submission Quarantine:**
+3. **Layer 3 — On-Device Neural PII (`NewmeanPII`, Blocks on Error) & Submission Quarantine:**
    - Opt-in **NewmeanPII** (`12.1 MB`, SHA-256 verified) runs pure-native CPU/NEON named-entity recognition locally (~10–15 ms) to catch names, organizations, and freeform personal details missed by regex rules.
-   - **Fail-Closed Default:** If `NewmeanPII` fails to initialize or isn't loaded while enabled, cloud requests halt (`HTTP 503 neural_pii_unavailable`) rather than leaking uninspected text. Only if you explicitly switch **When unavailable** to **Degraded (regex-only)** does Cloak fall back to Layers 1–2 and attach response header `X-Cloak-Privacy-Mode: degraded-regex-only`. Automatically skipped on `Local ($0)` so local offline chats never stall.
+   - **Blocks by Default on Error:** If `NewmeanPII` fails to initialize or isn't loaded while enabled, cloud requests halt (`HTTP 503 neural_pii_unavailable`) rather than leaking uninspected text. Only if you explicitly switch **When unavailable** to **Degraded (regex-only)** does Cloak fall back to Layers 1–2 and attach response header `X-Cloak-Privacy-Mode: degraded-regex-only`. Automatically skipped on `Local ($0)` so local offline chats never stall.
    - **Inbound Submission Quarantine (Work / Taskmarket):** External worker submissions are downloaded into isolated quarantine (`cloak_tm_inspect_submission`), checked against executable/hostile prompt-injection signatures (`IndirectPromptInjection`), and displayed framed as untrusted data.
 
 ## Firewall Presets & Built-In Firewall Test Sheet
@@ -29,14 +29,14 @@ Under **Settings → General → Firewall** or **Apps → Cloak Firewall**:
 - Use the interactive **Firewall Test Sheet** right inside Settings to paste synthetic test secrets, Private Words, or paths and watch exactly what gets **Blocked**, **Masked & Rehydrated**, or **Flagged by Neural PII**—without hitting any remote server.
 - Review live **Original vs. Sent** diffs in **Live Traffic (`CloudRequestInspectorSheet`)** across the latest in-memory inspected turns (`0` prompt logs written to disk).
 
-## Fail-Closed Spend Guardrails (`SpendLedger`) & Shielded Grant Ledger
+## Spend Guardrails (`SpendLedger`) & Shielded Grant Ledger
 
 Privacy without budget protection lets a stuck agent loop burn your balance in minutes:
 - **Global & Per-App USD Caps:** Configure **per-request**, **daily**, and **calendar-month** USD ceilings globally and inside every Connected App's **Rules…**.
 - **Corrupt-Ledger Quarantine (`503 spend_ledger_corrupted`):** If `spend-receipts.json` is unreadable or tampered with, Cloak refuses to invent a fresh allowance—it quarantines the corrupted file to an owner-only `.corrupt-*.json` backup, drops remaining budget to `$0`, blocks paid routes (`HTTP 503 spend_ledger_corrupted`), and requires explicit **Reveal Backup** / **Reset Ledger & Resume** confirmation.
 - **Taskmarket Margin Guard & Shielded Grant Ledger:** Automatically tracks real API token cost vs bounty payout in Work and enforces host-derived grant locks (`ShieldedGrantLedger.tla`) so agent requests cannot silently exceed approved grants.
 
-> **Windows & Linux Note:** Cloak `0.10.6` shares the exact same Rust 3-layer firewall (`cloak-core`), `NewmeanPII` detector, **Firewall Test Sheet**, and fail-closed `SpendLedger` logic across **macOS, Windows, and Linux**. Note that `Neural PII` CPU SIMD paths run cleanly on x64 and ARM64 across all three desktop OSes.
+> **Windows & Linux Note:** Cloak `0.10.6` shares the exact same Rust 3-layer firewall (`cloak-core`), `NewmeanPII` detector, **Firewall Test Sheet**, and strict `SpendLedger` guardrails across **macOS, Windows, and Linux**. Note that `Neural PII` CPU SIMD paths run cleanly on x64 and ARM64 across all three desktop OSes.
 
 ## Use Cases
 
@@ -63,7 +63,7 @@ Before reviewing an untrusted file submitted on Taskmarket, Cloak's inbound fire
 - **Three firewall layers:**
   1. Deterministic secret/credential hard-block (`HTTP 400 secret_blocked`, `0 bytes sent`) + binary/UTF-8 safety (`taskmarket_disclosure.rs`).
   2. Reversible Rewrite + Rehydration alias placeholders (`paths`, `emails`, `EVM addresses`, `ENS`, non-loopback `IPs`, `Private Words`), restored strictly in assistant prose—never `tool_calls` arguments or blocked secrets.
-  3. On-device `NewmeanPII` NER (`12.1 MB`, SHA-256 verified, fail-closed `503 neural_pii_unavailable`; opt-in **Degraded (regex-only)** sets response header `X-Cloak-Privacy-Mode: degraded-regex-only`; bypassed on `Local ($0)`).
+  3. On-device `NewmeanPII` NER (`12.1 MB`, SHA-256 verified, blocks with `503 neural_pii_unavailable` on error; opt-in **Degraded (regex-only)** sets response header `X-Cloak-Privacy-Mode: degraded-regex-only`; bypassed on `Local ($0)`).
 - **Ledger & Grant invariants (`SpendLedger`, `ShieldedGrantLedger.tla`):** Corrupt ledger quarantine → `$0` allowance (`503 spend_ledger_corrupted`); host-derived `GuardrailInput`; non-eviction of `Reserved`/`OutcomeUnknown`.
 - **4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
 

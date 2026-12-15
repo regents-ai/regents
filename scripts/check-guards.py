@@ -32,6 +32,10 @@ BYPASS_FLAG_RE = re.compile(
     r"(?:--no-verify\b|\bSKIP_CI\b|\bSKIP_CHECKS\b|\bBYPASS_GUARDS\b|\bHUSKY=0\b|--exclude\s+golden_path\b)"
 )
 DIALYZER_NOWARN_RE = re.compile(r"@dialyzer\s*\{?:nowarn_function")
+PUBLIC_COPY_JARGON_RE = re.compile(
+    r"\bfail[- ]?closed\b|\bfails\s+closed\b|\bfailing\s+closed\b",
+    re.IGNORECASE,
+)
 
 SELF_EXCLUDED = {
     "scripts/check-guards.py",
@@ -327,6 +331,222 @@ def check_guard_weakening_against_base(base_ref: str) -> list[str]:
     return errors
 
 
+def _strip_line_comment(line: str, prefix: str) -> str:
+    """Strip a trailing comment marker when outside single/double quotes."""
+    in_single = False
+    in_double = False
+    escaped = False
+    plen = len(prefix)
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if escaped:
+            escaped = False
+            i += 1
+            continue
+        if ch == "\\" and (in_single or in_double):
+            escaped = True
+            i += 1
+            continue
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif not in_single and not in_double and line[i : i + plen] == prefix:
+            return line[:i]
+        i += 1
+    return line
+
+
+def _strip_heex_comments(line: str, in_heex_comment: bool) -> tuple[str, bool]:
+    """Strip <%!-- ... --%> HEEx comments on a single line while preserving # text."""
+    out: list[str] = []
+    i = 0
+    n = len(line)
+    while i < n:
+        if in_heex_comment:
+            end = line.find("--%>", i)
+            if end == -1:
+                return "".join(out), True
+            i = end + 4
+            in_heex_comment = False
+            continue
+        start = line.find("<%!--", i)
+        if start == -1:
+            out.append(line[i:])
+            break
+        out.append(line[i:start])
+        i = start + 5
+        in_heex_comment = True
+    return "".join(out), in_heex_comment
+
+
+def _iter_heex_non_comment_lines(text: str):
+    """Yield (lineno, line) from a .heex template excluding <%!-- ... --%> comments."""
+    in_heex_comment = False
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        cleaned, in_heex_comment = _strip_heex_comments(raw, in_heex_comment)
+        if cleaned.strip():
+            yield lineno, cleaned
+
+
+def _iter_elixir_non_doc_lines(text: str):
+    """Yield (lineno, code_line) excluding # comments, HEEx comments, and @moduledoc/@doc strings."""
+    in_doc_heredoc = False
+    in_text_heredoc = False
+    in_heex_heredoc = False
+    in_heex_comment = False
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        stripped = raw.strip()
+        if in_doc_heredoc:
+            if stripped.startswith('"""') or stripped.endswith('"""'):
+                in_doc_heredoc = False
+            continue
+        if in_text_heredoc:
+            if stripped.startswith('"""'):
+                in_text_heredoc = False
+                in_heex_heredoc = False
+                in_heex_comment = False
+                continue
+            if in_heex_heredoc:
+                cleaned, in_heex_comment = _strip_heex_comments(raw, in_heex_comment)
+                if cleaned.strip():
+                    yield lineno, cleaned
+            else:
+                yield lineno, raw
+            continue
+        if stripped.startswith("#"):
+            continue
+        if re.match(r'^@(?:module)?doc\s+(?:~[sS])?"""', stripped):
+            rest = stripped.split('"""', 1)[1]
+            if '"""' not in rest:
+                in_doc_heredoc = True
+            continue
+        if re.match(r'^@(?:module)?doc\s+(?:~[sS])?"', stripped):
+            continue
+        code = _strip_line_comment(raw, "#")
+        if code.count('"""') % 2 == 1 and re.search(r'(?:~[A-Za-z])?"""\s*$', code):
+            in_text_heredoc = True
+            in_heex_heredoc = bool(re.search(r'~H"""\s*$', code))
+            in_heex_comment = False
+            continue
+        yield lineno, code
+
+
+def _iter_js_non_comment_lines(text: str):
+    """Yield (lineno, code_line) excluding // and /* ... */ comments (quote- and template-aware)."""
+    in_block = False
+    in_template = False
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        out: list[str] = []
+        in_single = False
+        in_double = False
+        escaped = False
+        i = 0
+        n = len(raw)
+        while i < n:
+            ch = raw[i]
+            nxt = raw[i + 1] if i + 1 < n else ""
+            if in_block:
+                if ch == "*" and nxt == "/":
+                    in_block = False
+                    i += 2
+                else:
+                    i += 1
+                continue
+            if escaped:
+                out.append(ch)
+                escaped = False
+                i += 1
+                continue
+            if in_single or in_double or in_template:
+                out.append(ch)
+                if ch == "\\":
+                    escaped = True
+                elif in_single and ch == "'":
+                    in_single = False
+                elif in_double and ch == '"':
+                    in_double = False
+                elif in_template and ch == "`":
+                    in_template = False
+                i += 1
+                continue
+            if ch == "/" and nxt == "/":
+                break
+            if ch == "/" and nxt == "*":
+                in_block = True
+                i += 2
+                continue
+            if ch == "'":
+                in_single = True
+            elif ch == '"':
+                in_double = True
+            elif ch == "`":
+                in_template = True
+            out.append(ch)
+            i += 1
+        code = "".join(out)
+        if code.strip():
+            yield lineno, code
+
+
+def check_public_copy_jargon() -> list[str]:
+    """Reject internal fail-closed systems jargon in public-facing web copy and docs."""
+    errors: list[str] = []
+    fix_hint = (
+        "  Fix: replace internal jargon with plain-English concrete behavior "
+        "(e.g. 'blocks requests before sending', 'stops instead of downgrading', "
+        "'blocks on error', 'automatic secret blocking')."
+    )
+
+    # 1. Public markdown, JSON, text, HTML, XML, and YAML docs/changelogs/blogs
+    public_files = iter_tracked_or_existing(
+        ["README.md", "CHANGELOG.md", "platform/priv/public", "blog"],
+        (".md", ".json", ".txt", ".html", ".xml", ".yaml", ".yml"),
+    )
+    for p in public_files:
+        rel = p.relative_to(ROOT).as_posix()
+        text = p.read_text(encoding="utf-8", errors="replace")
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if PUBLIC_COPY_JARGON_RE.search(line):
+                errors.append(
+                    f"[PUBLIC-COPY] Internal jargon forbidden in public document at {rel}:{lineno}\n"
+                    f"  Line: {line.strip()[:140]}\n"
+                    f"{fix_hint}"
+                )
+
+    # 2. User-facing Elixir web modules and HEEx templates (excluding #/HEEx comments & @moduledoc/@doc)
+    for p in iter_tracked_or_existing(["platform/lib/regents_web"], (".ex", ".heex")):
+        rel = p.relative_to(ROOT).as_posix()
+        text = p.read_text(encoding="utf-8", errors="replace")
+        lines = (
+            _iter_heex_non_comment_lines(text)
+            if p.suffix == ".heex"
+            else _iter_elixir_non_doc_lines(text)
+        )
+        for lineno, line in lines:
+            if PUBLIC_COPY_JARGON_RE.search(line):
+                errors.append(
+                    f"[PUBLIC-COPY] Internal jargon forbidden in web UI/copy at {rel}:{lineno}\n"
+                    f"  Line: {line.strip()[:140]}\n"
+                    f"{fix_hint}"
+                )
+
+    # 3. Frontend WebMCP/UI strings (excluding JS/TS comments)
+    for p in iter_tracked_or_existing(["platform/assets/js"], (".ts", ".tsx", ".js", ".mjs", ".cjs")):
+        rel = p.relative_to(ROOT).as_posix()
+        text = p.read_text(encoding="utf-8", errors="replace")
+        for lineno, line in _iter_js_non_comment_lines(text):
+            if PUBLIC_COPY_JARGON_RE.search(line):
+                errors.append(
+                    f"[PUBLIC-COPY] Internal jargon forbidden in frontend UI/WebMCP copy at {rel}:{lineno}\n"
+                    f"  Line: {line.strip()[:140]}\n"
+                    f"{fix_hint}"
+                )
+
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify unbypassable ADR-0004 guards.")
     parser.add_argument("--base", default=None, help="Optional git base ref for guard-weakening diff checks")
@@ -337,6 +557,7 @@ def main() -> int:
     errors.extend(check_disable_and_skip_comments())
     errors.extend(check_sobelow_ratchet())
     errors.extend(check_ast_grep())
+    errors.extend(check_public_copy_jargon())
     if not args.skip_registry_files:
         errors.extend(check_registry_and_adrs())
     if args.base:
@@ -348,7 +569,10 @@ def main() -> int:
             print(err + "\n", file=sys.stderr)
         return 1
 
-    print("GUARDS_OK: 0 disable comments, 0 skipped tests, 0 bypass flags, ast-grep & sobelow ratchet clean.")
+    print(
+        "GUARDS_OK: 0 disable comments, 0 skipped tests, 0 bypass flags, "
+        "0 public-copy jargon leaks, ast-grep & sobelow ratchet clean."
+    )
     return 0
 
 

@@ -579,7 +579,7 @@ defmodule RegentsWeb.Ios.IosLive do
                   data-active="false"
                   hidden
                 >
-                  <span class="ios-stage-badge">Fail-Closed Policy</span>
+                  <span class="ios-stage-badge">Strict Policy Gate</span>
                   <div class="ios-stage-card">
                     <p class="ios-stage-card__kicker">Per-agent ceilings</p>
                     <h3 class="ios-stage-card__title">Live Daily Guardrails</h3>

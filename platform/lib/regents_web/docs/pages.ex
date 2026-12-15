@@ -351,7 +351,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/cloud/chutes",
              name: "Chutes",
              description:
-               "Bittensor SN64 Standard HTTPS inference across macOS, Windows, and Linux; attested E2EE is not yet wired and fails closed (HTTP 501 chutes_e2ee_not_configured).",
+               "Bittensor SN64 Standard HTTPS inference across macOS, Windows, and Linux; attested E2EE is not yet wired and blocks requests with HTTP 501 chutes_e2ee_not_configured.",
              source: {:cloak_file, "cloud/chutes"}
            },
            %{
@@ -393,7 +393,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/cloud/phala",
              name: "Phala",
              description:
-               "Direct BYO-key Phala Private AI Gateway (#14 in Cloak's 14-Cloud taxonomy) with gateway attestation proof and fail-closed signed reply receipt verification.",
+               "Direct BYO-key Phala Private AI Gateway (#14 in Cloak's 14-Cloud taxonomy) with gateway attestation proof and verified signed reply receipts (blocks unverified responses).",
              source: {:cloak_file, "cloud/phala"}
            },
            %{
@@ -425,7 +425,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/firewall",
              name: "Private Data Mask & Guardrails",
              description:
-               "3-layer Two-Way Disclosure Firewall, pre-send secret blocking (0 bytes sent), reversible PII masking, fail-closed NewmeanPII, Firewall Test Sheet, and Spend Guardrails.",
+               "3-layer Two-Way Disclosure Firewall, pre-send secret blocking (0 bytes sent), reversible PII masking, opt-in NewmeanPII protection (blocks on error), Firewall Test Sheet, and Spend Guardrails.",
              source: {:cloak_file, "firewall"}
            }
          ]},

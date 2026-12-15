@@ -421,7 +421,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
         allow_nil?: true,
         constraints: [min_length: 64, max_length: 64],
         description:
-          "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz bytes before base64 encoding; verified fail-closed against decoded material_archive_base64."
+          "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz bytes before base64 encoding; verified against decoded material_archive_base64 (rejected on mismatch)."
 
       run fn %{arguments: args}, context ->
         params =
@@ -457,7 +457,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
         allow_nil?: true,
         constraints: [min_length: 64, max_length: 64],
         description:
-          "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz bytes before base64 encoding; verified fail-closed against decoded material_archive_base64."
+          "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz bytes before base64 encoding; verified against decoded material_archive_base64 (rejected on mismatch)."
 
       argument :request_id, :uuid,
         allow_nil?: true,
@@ -608,7 +608,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
         allow_nil?: true,
         constraints: [min_length: 64, max_length: 64],
         description:
-          "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz bytes before base64 encoding; verified fail-closed against decoded material_archive_base64."
+          "Optional lowercase 64-char hex SHA-256 of the raw .tar.gz bytes before base64 encoding; verified against decoded material_archive_base64 (rejected on mismatch)."
 
       run fn %{arguments: args}, context ->
         params = %{
