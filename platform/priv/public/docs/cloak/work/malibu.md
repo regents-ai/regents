@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**
 
 **Work → Malibu** in Cloak `0.11.0` Beta wraps the external Malibu Apple Silicon provider CLI (`macprovider-cli`) inside Cloak's shared **`WorkHostPrimitives`** verification, posture enforcement, resource arbitration, and owner-approval framework — without bundling proprietary third-party code into Cloak.
 

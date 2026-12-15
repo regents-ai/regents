@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**
 
 Open **Local → Models** to choose a model for **Local Chat**. If you already run a model in Ollama or LM Studio, look under **Local Servers** first. You may be able to use it without downloading another copy.
 
@@ -98,8 +98,20 @@ Run `cloak models check <file.gguf>` on Windows or Linux to check a local GGUF a
 | Mac with 8 GB | Look for Qwen 3.5 4B. Check for a Photos label if you need image input. |
 | Mac with 16–24 GB | Compare Inkling 2 Mini for text with Qwen 3.5 4B for a smaller download. |
 | Mac with more memory | Check the fit estimate for Qwen4-35B-A3B or another larger model. Inkling 2 Small needs a separate local server and at least 192 GB. |
+| Mac / Workstation with 64 GB+ RAM (opt-in) | On Cloak `0.11.2` Mac Beta (`origin/main` across macOS, Windows, and Linux), opt into **DeepSeek-V4.1-Flash-1214** (1-bit Engram GGUF, ~233–250 GB SSD). |
 | Windows or Linux | Start with a smaller GGUF on CPU. On a GPU, compare available video memory with the model and context requirements. Check that any required vision projector is present. |
 | iOS or Android | Use the catalog in the mobile app. The desktop controls and engine packs on this page apply only to desktops. |
+
+### Opt-in 64 GB+ local model: DeepSeek-V4.1-Flash-1214 (1-bit Engram GGUF)
+
+Available in **Cloak `0.11.2` Mac Beta (`0.11.2-1398`)** and `origin/main` across macOS, Windows, and Linux, **DeepSeek-V4.1-Flash-1214** (`unsloth/DeepSeek-V4.1-Flash-1214-GGUF`, MIT license) is an opt-in frontier local reasoning and coding GGUF gated to **64 GB+ RAM** machines. Cloak pins every shard by SHA-256 in `reference/models.json` and runs it through the bundled sandboxed `llama.cpp b12858` worker with native **Engram lazy-`mmap` streaming** (`--load-mode mmap`, `--lazy-mode on`) and CPU-pinned `per_layer_token_embd.weight` so the 110.6 GB Engram n-gram table streams on demand from SSD instead of holding the full ~250 GB archive in memory.
+
+| Catalog variant | Model ID | Download size | Working memory | Best for |
+| --- | --- | --- | --- | --- |
+| **`UD-IQ1_M`** (Unsloth Dynamic 3.0 1-bit) | `deepseek-v41-flash-1214-iq1m` | `250.40 GB` (5 shards) | `~48 GB` RAM (64 GB+ system RAM, ~255 GB free SSD) | Highest quality 1-bit local tier on 64 GB+ workstations. |
+| **`UD-IQ1_S`** (Compact 1-bit) | `deepseek-v41-flash-1214-iq1s` | `232.98 GB` (5 shards) | `~46 GB` RAM (64 GB+ system RAM, ~240 GB free SSD) | Tighter SSD budgets on 64 GB+ machines. |
+
+**Opt-in evaluation status:** DeepSeek-V4.1-Flash-1214 is marked as an **evaluation candidate** awaiting live 64 GB+ hardware benchmark verification. Machines with under 64 GB of RAM should stay with **Qwen 3.5 4B**, **Inkling 2 Mini**, or **Qwen4-35B-A3B**.
 
 **Refresh List** checks the model catalog. In the desktop preview, **Offline** or **Refresh unavailable** means Cloak is using its saved or bundled list. You can keep browsing. Retry when the connection returns. **List unchanged** means Cloak checked the catalog and found the same version.
 
@@ -192,6 +204,6 @@ In **LoRA Train**, select **Stop** in the window that started the run. Wait for 
 - Record the platform, app version, connection setting, offline status and selected model. Distinguish a verified archive, an installed built-in, an active Studio pin and a running Chat worker.
 - Identify an OpenFace selection by its mirror, repository type and name, exact revision, part and file hashes. If the listing changes, have the user review it again. Never infer permission to upload from a download.
 - For a benchmark, record the actual server endpoint and served model ID for each run. For a failed transfer, record the phase and error without including prompts or private file contents.
-- Catalog sources include `reference/model-matrix-recommended.v1.json`, `reference/models.json`, and optional `models.user.toml` overrides. Built-in workers: `vmlx-worker`, `llama-worker`, `nano-worker`, plus Stage 1B opt-in Seatbelt-confined `MlxServeManagedRuntime.swift` (implemented on `origin/main`, awaiting signed runtime-pack binary staging; default remains `vmlx-worker`). Shared `MemoryGovernor` (`core/crates/cloak-core/src/memory_governor.rs`) enforces mutual exclusion and 4-state cancel quiescence. Desktop views: `LlamaPane.swift`, `LocalModelStudioSection.swift`, and `LocalModelsView.tsx`.
+- Catalog sources include `reference/model-matrix-recommended.v1.json`, `reference/models.json` (including opt-in 64 GB+ `deepseek-v41-flash-1214-iq1m` `250.40 GB` and `deepseek-v41-flash-1214-iq1s` `232.98 GB` Unsloth Dynamic 3.0 1-bit Engram GGUF entries with `llama.cpp b12858` lazy `mmap` and CPU-pinned `per_layer_token_embd.weight`), and optional `models.user.toml` overrides. Built-in workers: `vmlx-worker`, `llama-worker`, `nano-worker`, plus Stage 1B opt-in Seatbelt-confined `MlxServeManagedRuntime.swift` (implemented on `origin/main`, awaiting signed runtime-pack binary staging; default remains `vmlx-worker`). Shared `MemoryGovernor` (`core/crates/cloak-core/src/memory_governor.rs`) enforces mutual exclusion and 4-state cancel quiescence. Desktop views: `LlamaPane.swift`, `LocalModelStudioSection.swift`, and `LocalModelsView.tsx`.
 
 </details>

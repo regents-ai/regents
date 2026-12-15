@@ -125,9 +125,9 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, "# Download Regents Cloak")
 
       mac_beta = Cloak.mac_beta_release()
-      assert mac_beta.tag == "0.11.0-1188"
-      assert mac_beta.dmg_size_label == "84 MB"
-      assert mac_beta.delta_size_label == "9.6 MB"
+      assert mac_beta.tag == "0.11.2-1398"
+      assert mac_beta.dmg_size_label == "90 MB"
+      assert mac_beta.delta_size_label == "18.2 MB"
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, mac_beta.dmg_sha256)
       assert String.contains?(hub_md, mac_beta.tag)
       assert String.contains?(hub_md, mac_beta.dmg_sha256)
@@ -642,6 +642,8 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert html_conn.status == 200
+      assert html_conn.resp_body =~ "Mac 0.11.2 Beta (1398)"
+      assert html_conn.resp_body =~ "DeepSeek-V4.1-Flash-1214"
       assert html_conn.resp_body =~ "Mac 0.11.1 Stable (1277)"
       assert html_conn.resp_body =~ "Mac 0.11.0 Beta (1188)"
       assert html_conn.resp_body =~ "Mac 0.11.0 Beta (985)"
@@ -679,6 +681,8 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert md_conn.status == 200
+      assert md_conn.resp_body =~ "Mac 0.11.2 Beta (1398)"
+      assert md_conn.resp_body =~ "DeepSeek-V4.1-Flash-1214"
       assert md_conn.resp_body =~ "Mac 0.11.1 Stable (1277)"
       assert md_conn.resp_body =~ "Mac 0.11.0 Beta (1188)"
       assert md_conn.resp_body =~ "Mac 0.11.0 Beta (985)"
@@ -718,22 +722,22 @@ defmodule RegentsWeb.CloakHardeningTest do
                "29ad7656a18ed749c34e84bc5ad1172629294ddf6d4f91245220d57c995f0804"
 
       mac_beta = Cloak.mac_beta_release()
-      assert mac_beta.version == "0.11.0"
-      assert mac_beta.build == "1188"
+      assert mac_beta.version == "0.11.2"
+      assert mac_beta.build == "1398"
       assert mac_beta.channel == "Beta"
-      assert mac_beta.tag == "0.11.0-1188"
+      assert mac_beta.tag == "0.11.2-1398"
       assert mac_beta.tag != rel.tag
 
       assert mac_beta.dmg_sha256 ==
-               "2c9e6688c48a622b313f70fa743e8622f4d63a3ffa5cd8434ea61b31cbe7797f"
+               "d5e919b55e0d8d4f766a3c654aca5fa18beb6c93a5366403ef30cdeb54da4ecc"
 
       assert mac_beta.app_binary_sha256 ==
-               "77c434d61c23a5067de08f824df1d184bb7e8b702b162cd308f94dbe941fd37a"
+               "3700b1b6c6415a7a549fb1cf79f6e49cfe9be037431933f86a312bfef1854e68"
 
-      assert mac_beta.cdhash == "8fb17b9311fe0a55bd07fbcd5cbaf749dfb1b795"
-      assert mac_beta.delta_filename == "Cloak1188-1115.delta"
-      assert mac_beta.dmg_size_label == "84 MB"
-      assert mac_beta.delta_size_label == "9.6 MB"
+      assert mac_beta.cdhash == "b9903f1fe4229658c18fa35808c6a6ce5742e277"
+      assert mac_beta.delta_filename == "Cloak1398-1277.delta"
+      assert mac_beta.dmg_size_label == "90 MB"
+      assert mac_beta.delta_size_label == "18.2 MB"
       assert mac_beta.feed_url =~ "beta-appcast.xml"
 
       win = Cloak.windows_beta_release()
@@ -842,8 +846,8 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert manifest["schemaVersion"] == 2
       assert manifest["releases"]["macos"]["version"] == "0.11.1"
       assert manifest["releases"]["macos"]["channel"] == "stable"
-      assert manifest["formalSummary"]["tlaModels"] == 47
-      assert manifest["formalSummary"]["tlaConfigs"] == 219
+      assert manifest["formalSummary"]["tlaModels"] == 50
+      assert manifest["formalSummary"]["tlaConfigs"] == 233
       assert manifest["providerSummary"]["localRouteCount"] == 1
       assert manifest["providerSummary"]["totalRouteDefinitions"] >= 19
 

@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**
 
 Regents Cloak is a free, open-source desktop app inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793). Run AI locally, connect coding tools through Cloak Incognito and choose when to use a cloud provider.
 

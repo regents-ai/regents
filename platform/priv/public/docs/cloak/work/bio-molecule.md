@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**
 
 Cloak `0.11.0` Beta introduces a dedicated **Science & Bio** workspace (**Work → Bio & Molecule**, plus first-class **marimo Notebooks** and local **`BioEmu2-MLX`** protein sampling on Apple Silicon)—designed for offline-first computational biology with explicit legal and encryption honesty boundaries.
 

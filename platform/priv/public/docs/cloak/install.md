@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**
 
 Regents Cloak ships native installers for **macOS** (Apple silicon), **Windows** (`x64`), and **Linux** (`x64` and `ARM64`), plus **iOS** and **Android** mobile companions. Choose your platform on the [download page](/cloak/download). Before opening a file, check its exact name and SHA-256 against the matching [release on GitHub](https://github.com/regents-ai/cloak/releases).
 
@@ -19,7 +19,7 @@ Cloak separates **portable 3-OS desktop capabilities** from OS-specific or exper
 
 **Mac 0.11.1 Stable (build 1277)** is the current public Stable release (signed with Apple Developer ID, notarized by Apple, and served over the Stable Sparkle feed with EdDSA-signed LZMA deltas from builds `1188`, `919`, and `774`).
 
-- **Stable or Beta?** Both channels offer **0.11.1 (1277)**. Keep your current channel.
+- **Stable or Beta?** **Stable** offers **0.11.1 (1277)** (the primary public Mac download). The opt-in **Beta** channel offers **[0.11.2 Beta (1398)](https://github.com/regents-ai/cloak/releases/tag/0.11.2-1398)** (`90 MB` Apple-notarized DMG, SHA-256 `d5e919b55e0d8d4f766a3c654aca5fa18beb6c93a5366403ef30cdeb54da4ecc`, `18.2 MB` Sparkle delta `Cloak1398-1277.delta` from build `1277`). Keep Stable for everyday use unless you want early Cycle 5 Beta features.
 - **Update Cloak.** In **All modes** with **Strict Offline Session** off, choose **Cloak → Check for Updates…**. Choose **Install Update** and relaunch.
 - **Checks paused or no offer?** Use the [signed Mac disk image](/cloak/download/mac). Copy Cloak to Applications and open it there. You can keep **Local only**, **Anon only** or **Strict Offline Session** enabled.
 
@@ -70,7 +70,7 @@ spctl --assess --type execute -vv "/Applications/Cloak.app"
 
 ### Choosing a Mac update channel
 
-To try future previews, choose **Beta** under **Settings → General → Update Channel** in **All modes**. The [Beta feed](https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml) is separate from Stable. Both now offer **0.11.1 (1277)**, which replaces [0.11.0 Beta (1188)](https://github.com/regents-ai/cloak/releases/tag/0.11.0-1188).
+To try Cycle 5 previews ahead of Stable, choose **Beta** under **Settings → General → Update Channel** in **All modes**. The [Beta feed](https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml) is separate from Stable: **Stable** stays on **0.11.1 (1277)**, while **Beta** now offers **[0.11.2 Beta (1398)](https://github.com/regents-ai/cloak/releases/tag/0.11.2-1398)** (with an `18.2 MB` delta from `1277`, replacing [0.11.0 Beta (1188)](https://github.com/regents-ai/cloak/releases/tag/0.11.0-1188)).
 
 ### Developing Side-by-Side (`Cloak Dev A`–`Z`)
 

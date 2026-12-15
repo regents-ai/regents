@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**
 
 This quickstart gets **Claude Code**, **Codex**, **OpenCode**, **Goose**, **Hermes 1.0**, **Prime Agent**, **Grok Build**, or any OpenAI/Anthropic SDK running safely through **Cloak Incognito** (`http://127.0.0.1:8742`, `acceptLocalOnly = true`, cross-site browser `Origin` headers rejected) with **Private Data Mask**, per-app **Spend Guardrails**, and all built-in local and cloud routing rails (`Local ($0)`, `NEAR TEE`, `Venice`, `Boundless / Tempo`, `zkAPI Anon`, plus Cloak `0.10.6`'s expanded cloud providers).
 

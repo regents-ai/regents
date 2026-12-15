@@ -3216,6 +3216,28 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "mac-0-11-2-beta-1398",
+          "date": "2026-12-15",
+          "version": "Mac 0.11.2 Beta (1398)",
+          "title": "Mac 0.11.2 Beta: DeepSeek-V4.1-Flash-1214 (64 GB+), Darkbloom 10x Console, Bio/marimo, Arkhai SCM, Pearl B9-B11, NEAR E2EE v4, Yukon, POIDH 10x, IMD, and 50 TLA+ models",
+          "summary": "Published signed, Apple-notarized Mac 0.11.2 Beta (tag 0.11.2-1398, commit 55e46e559, 90 MB DMG, SHA-256 d5e919b55e0d8d4f766a3c654aca5fa18beb6c93a5366403ef30cdeb54da4ecc, app binary SHA-256 3700b1b6c6415a7a549fb1cf79f6e49cfe9be037431933f86a312bfef1854e68, CDHash b9903f1fe4229658c18fa35808c6a6ce5742e277, Team 367G3Z7G3J, Sparkle EdDSA LZMA deltas from builds 1277 [18.2 MB Cloak1398-1277.delta], 919 [47.2 MB], and 774 [48.1 MB], and 4 notarized runtime packs) on the separate Beta Sparkle feed (app/beta-appcast.xml). Mac Stable remains 0.11.1 (1277) and Windows/Linux Beta remain windows-0.11.1 / linux-0.11.1 as the primary public downloads.",
+          "improvements": [
+            "Opt-in 64 GB+ local model — DeepSeek-V4.1-Flash-1214 (macOS, Windows & Linux): Added SHA-256-pinned Unsloth Dynamic 3.0 1-bit UD-IQ1_M (250.40 GB, 5 shards) and compact UD-IQ1_S (232.98 GB, 5 shards) MIT-licensed GGUF entries in reference/models.json, gated to 64 GB+ RAM machines with native llama.cpp b12858 lazy mmap Engram streaming and CPU-pinned per_layer_token_embd.weight (evaluation candidate awaiting live 64 GB+ hardware benchmark verification).",
+            "Darkbloom 10x Native Console (macOS + Rust MCP): Added a 4-tab native console (Serve, Models, Activity, Hardware) with demand-driven 1 Hz hardware telemetry, 24h median by_chip payout ranking, Autopilot enrollment and pinning with MemoryGovernor leases, 7d/30d Insights charts, Multi-Mac Fleet view, custom fan curves, verified zero-shell installer (SLDQ2GJ6TL leaf pin), and 6 local-only cloak_darkbloom_* MCP tools gated on WriteDrafts and owner-only connection.json.",
+            "Bio, Molecule Labs & marimo Notebooks (macOS + shared Rust): Upgraded Bio/Molecule funding and IP workflows, notebook hub templates and publish proposals, requireTor propagation through LocalContextAPI, expanded cloak_bio_* / cloak_mol_* / cloak_notebook_* MCP coverage, and 15 state-machine hardening fixes.",
+            "Arkhai SCM 3B / 4A / 4B (macOS, Windows & Linux): Completed Alkahest escrow supervision, hardware truth receipts, live orderbook comparison, funding plan checks, and 12 state-machine fixes with cross-OS UI polish.",
+            "NEAR AI E2EE v4 authenticated streaming & Pearl B9-B11 spend accounting (macOS, Windows & Linux): Upgraded NEAR AI confidential inference to E2EE v4 authenticated streaming with verified enclave attestation checks and offline helper shutdown teardown, hardened Pearl durable spend reservations and concurrent turn accounting across Rust Door and Tauri IPC (pearl_tor_patch and was_offline), and added plain-English Tor status copy (Via Tor, blocks if Tor is stopped).",
+            "Yukon Phase 2-3 Research Workbench & POIDH 10x Waves A-C: Added frozen Yukon candidate staging with ApprovalBindingV3 exact-effect review, at-most-once dispatch and ambiguous-outcome reconciliation (YukonPublishFSM.tla), and 6 local-only cloak_yukon_* MCP tools; added supervised POIDH v3 transaction preparation, biometric review sheets, weighted voting and pull-payment invariants (PoidhTxIntentAndSupervision.tla, PoidhVoteAndAcceptance.tla), and expanded cloak_poidh_* MCP tools.",
+            "IMD paid core & official integration logos: Implemented EIP-712 signing, durable paid-flow journaling, and wallet settlement primitives in cloak-core::imd, replaced hand-drawn inline marks with bundled official brand assets across Cloud, Work, and Private rails (preserving the circle-framed Ethereum mark for zkAPI and excluding dev-only rail assets from production builds), and reconciled 30 Cloud UI polish fixes alongside compile-time dev-gated private rail previews (Tacit/STARFISH V2/PQAI, Zama Sepolia, SEAL Phase 3, excluded from production builds).",
+            "Formal verification expansion to 50 Everystate TLA+ models (233 configs): Expanded formal/ and reference/formal-catalog.json to 50 TLA+ models (233 TLC configs), 6 OpenShell Z3 containment checks, 13 Lean 4 CloakPPv2 theorems, and 196 trace conformance checks."
+          ],
+          "fixes": [
+            "OwnerAuth, Secrets Broker & Agent Home PolicyEpoch hardening (P0-1 through P0-5): Tightened OwnerAuth and Secrets Broker re-authentication, Windows Hello cancellation and locked-credential recovery, strict offline session enforcement across lib.rs and Regents/Agent Home PolicyEpoch checks, IMD isolation (SM-B1 through SM-B3), and verified Techtree uplift download checks.",
+            "State-machine & headless safety hardening across Cycle 5 lanes: Resolved 15 Bio/Molecule/marimo, 12 Arkhai SCM, 10 Pearl, 9 NEAR AI, 11 Yukon, and POIDH P1-1 through P1-4 state-machine findings; added headless stderr exit in Launch.stop so automated runs never pop desktop modals; and fixed cli_e2e curated model count parity.",
+            "Refreshed signed Mac 0.11.2 Beta (1398) bundle & 4 notarized runtime packs: 90 MB DMG with 18.2 MB Sparkle delta from build 1277 (Cloak1398-1277.delta) and SHA-256-pinned runtime packs (Cloak-Runtime-linux-vm-71081cc1.tar.gz, Cloak-Runtime-vmlx-75571766.tar.gz, Cloak-Runtime-anon-funds-ppv2-6e47725b.tar.gz, Cloak-Runtime-orbio-incognito-6557ca55.tar.gz)."
+          ]
+        },
+        {
           "id": "mac-0-11-1-stable-1277",
           "date": "2026-12-14",
           "version": "Mac 0.11.1 Stable (1277) · Windows & Linux 0.11.1 Beta",

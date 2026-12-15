@@ -357,31 +357,30 @@ defmodule RegentsWeb.Cloak do
   @download_hub_path "/cloak/download"
   @download_page_path "/cloak/download/mac"
   @mac_beta_release %{
-    version: "0.11.0",
-    build: "1188",
+    version: "0.11.2",
+    build: "1398",
     channel: "Beta",
-    tag: "0.11.0-1188",
-    dmg_filename: "Regents-Cloak-0.11.0-1188.dmg",
-    dmg_size_mb: 83.8,
-    dmg_size_label: "84 MB",
+    tag: "0.11.2-1398",
+    dmg_filename: "Regents-Cloak-0.11.2-1398.dmg",
+    dmg_size_mb: 89.7,
+    dmg_size_label: "90 MB",
     dmg_url:
-      "https://github.com/regents-ai/cloak/releases/download/0.11.0-1188/Regents-Cloak-0.11.0-1188.dmg",
-    dmg_sha256: "2c9e6688c48a622b313f70fa743e8622f4d63a3ffa5cd8434ea61b31cbe7797f",
-    app_binary_sha256: "77c434d61c23a5067de08f824df1d184bb7e8b702b162cd308f94dbe941fd37a",
-    cdhash: "8fb17b9311fe0a55bd07fbcd5cbaf749dfb1b795",
+      "https://github.com/regents-ai/cloak/releases/download/0.11.2-1398/Regents-Cloak-0.11.2-1398.dmg",
+    dmg_sha256: "d5e919b55e0d8d4f766a3c654aca5fa18beb6c93a5366403ef30cdeb54da4ecc",
+    app_binary_sha256: "3700b1b6c6415a7a549fb1cf79f6e49cfe9be037431933f86a312bfef1854e68",
+    cdhash: "b9903f1fe4229658c18fa35808c6a6ce5742e277",
     team_id: "367G3Z7G3J",
-    delta_filename: "Cloak1188-1115.delta",
-    delta_size_label: "9.6 MB",
+    delta_filename: "Cloak1398-1277.delta",
+    delta_size_label: "18.2 MB",
     runtime_packs: [
-      "Cloak-Runtime-linux-vm-8fba3e0b.tar.gz",
-      "Cloak-Runtime-vmlx-9df8467f.tar.gz",
-      "Cloak-Runtime-anon-funds-ppv2-eae0c6eb.tar.gz",
-      "Cloak-Runtime-anon-funds-zcash-ef9f1d87.tar.gz",
-      "Cloak-Runtime-orbio-incognito-04618f6b.tar.gz"
+      "Cloak-Runtime-linux-vm-71081cc1.tar.gz",
+      "Cloak-Runtime-vmlx-75571766.tar.gz",
+      "Cloak-Runtime-anon-funds-ppv2-6e47725b.tar.gz",
+      "Cloak-Runtime-orbio-incognito-6557ca55.tar.gz"
     ],
     feed_url: "https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.11.0-1188",
-    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.11.0-1188/SHA256SUMS.txt"
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.11.2-1398",
+    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.11.2-1398/SHA256SUMS.txt"
   }
   @windows_beta_release %{
     version: "0.11.1",
@@ -2910,7 +2909,7 @@ defmodule RegentsWeb.Cloak do
     ## Desktop apps
 
     - **macOS (#{version_label(checksums)} · Apple silicon · macOS 26+ · #{mac_size} DMG):** [Download #{checksums.dmg_filename}](#{dl_url}) · [Mac download page](#{RegentsWeb.PublicDocuments.url(@download_page_path)}) · [Install & verify guide](#{RegentsWeb.PublicDocuments.url(@install_path)})
-      - **Earlier Mac preview (#{mac_beta.version} Beta (#{mac_beta.build}) · #{mac_beta.dmg_size_label} DMG · #{mac_beta.delta_size_label} delta from 1115):** [Release #{mac_beta.tag}](#{mac_beta.release_url}) · [Download #{mac_beta.dmg_filename}](#{mac_beta.dmg_url}) (SHA-256 `#{mac_beta.dmg_sha256}`) · [Beta Sparkle feed](#{mac_beta.feed_url})
+      - **Mac Beta preview (#{mac_beta.version} Beta (#{mac_beta.build}) · #{mac_beta.dmg_size_label} DMG · #{mac_beta.delta_size_label} delta from 1277):** [Release #{mac_beta.tag}](#{mac_beta.release_url}) · [Download #{mac_beta.dmg_filename}](#{mac_beta.dmg_url}) (SHA-256 `#{mac_beta.dmg_sha256}`) · [Beta Sparkle feed](#{mac_beta.feed_url})
     - **Windows (Beta v#{win.version} · #{win.min_os} #{win.arch} · #{win.exe_size_label} .exe):** [Download #{win.exe_filename}](#{win.exe_url}) (SHA-256 `#{win.exe_sha256}`) · [MSI (#{win.msi_size_label})](#{win.msi_url}) (SHA-256 `#{win.msi_sha256}`) · [Signed update feed](#{win.update_feed_url}) · [Release notes](#{win.release_url})
     - **Linux (Beta v#{lin.version} · #{lin.min_os} · x64 & ARM64):**
       - x64 (`amd64`): [.deb (#{lin.deb_x64_size_label})](#{lin.deb_x64_url}) (SHA-256 `#{lin.deb_x64_sha256}`) · [.rpm (#{lin.rpm_x64_size_label})](#{lin.rpm_x64_url}) (SHA-256 `#{lin.rpm_x64_sha256}`) · [AppImage (#{lin.appimage_x64_size_label})](#{lin.appimage_x64_url}) (SHA-256 `#{lin.appimage_x64_sha256}`)
@@ -3035,7 +3034,7 @@ defmodule RegentsWeb.Cloak do
 
     #{@updates}
 
-    - **Earlier Mac preview (`#{@mac_beta_release.tag}`):** [#{@mac_beta_release.dmg_filename}](#{@mac_beta_release.dmg_url}) (#{@mac_beta_release.dmg_size_label}, SHA-256 `#{@mac_beta_release.dmg_sha256}`, app binary SHA-256 `#{@mac_beta_release.app_binary_sha256}`, CDHash `#{@mac_beta_release.cdhash}`, #{@mac_beta_release.delta_size_label} delta `#{@mac_beta_release.delta_filename}` from 1115) · [Release #{@mac_beta_release.tag}](#{@mac_beta_release.release_url}) · [Beta Sparkle feed](#{@mac_beta_release.feed_url})
+    - **Mac Beta preview (`#{@mac_beta_release.tag}`):** [#{@mac_beta_release.dmg_filename}](#{@mac_beta_release.dmg_url}) (#{@mac_beta_release.dmg_size_label}, SHA-256 `#{@mac_beta_release.dmg_sha256}`, app binary SHA-256 `#{@mac_beta_release.app_binary_sha256}`, CDHash `#{@mac_beta_release.cdhash}`, #{@mac_beta_release.delta_size_label} delta `#{@mac_beta_release.delta_filename}` from 1277) · [Release #{@mac_beta_release.tag}](#{@mac_beta_release.release_url}) · [Beta Sparkle feed](#{@mac_beta_release.feed_url})
 
     ## Caution
 

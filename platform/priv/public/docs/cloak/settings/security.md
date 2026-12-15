@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**
 
 Every privacy feature inside Cloak is only as trustworthy as the master switchboard enforcing what is allowed to touch the network—and the sandbox isolating what runs inside it. In Cloak `0.11.0` Beta, **`PolicyEpoch`** + fail-closed **Security Profiles** (`Local only`, `Anon only` Tor-only, `All modes`), **`Strict Offline Session`**, fail-closed **sidecar SHA-256/Authenticode integrity** (`sidecar_integrity.rs`), **per-session 256-bit authenticated & zeroized custody IPC** (`CLOAK_SENDER_AUTH_TOKEN` + peer UID checks + macOS `OwnerAuth` Touch ID signing), the bundled **Tor `0.4.9.16` engine + Cover Traffic**, and per-OS **Sealed Sandboxing** govern Chat, Connected Apps (Cloak Incognito), Personal Agent Home, Wallets, Private Funds, PhoneHandoff, and Work simultaneously (`849bbbff`, `ab561707`).
 

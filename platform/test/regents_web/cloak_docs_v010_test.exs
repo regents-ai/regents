@@ -159,7 +159,9 @@ defmodule RegentsWeb.CloakDocsV010Test do
 
         assert md_conn.status == 200, "expected Markdown 200 for #{path}.md"
         assert get_resp_header(md_conn, "content-type") |> hd() =~ "text/markdown"
-        assert md_conn.resp_body =~ "**Updated for Cloak 0.11.1 (Mac Stable · Win/Linux Beta)**"
+
+        assert md_conn.resp_body =~
+                 "**Updated for Cloak 0.11.2 (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**"
       end
     end
   end
@@ -170,8 +172,9 @@ defmodule RegentsWeb.CloakDocsV010Test do
         read = DocsLive.read(path)
         html = Phoenix.HTML.safe_to_string(read.html)
 
-        assert html =~ "<strong>Updated for Cloak 0.11.1 (Mac Stable · Win/Linux Beta)</strong>",
-               "missing rendered 0.11.1 release stamp on #{path}"
+        assert html =~
+                 "<strong>Updated for Cloak 0.11.2 (Mac Beta · 0.11.1 Mac Stable &amp; Win/Linux Beta)</strong>",
+               "missing rendered 0.11.2 release stamp on #{path}"
 
         frag = Floki.parse_fragment!(html)
         assert [detail] = Floki.find(frag, "details.docs-agent-details")
@@ -303,10 +306,22 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert ref_md =~ "205"
       assert ref_md =~ "47"
       assert ref_md =~ "219"
+      assert ref_md =~ "50"
+      assert ref_md =~ "233"
       assert ref_md =~ "CloakPPv2"
       assert ref_md =~ "588 KB"
       assert ref_md =~ "-165+ MB"
       assert ref_md =~ "-270..570 MiB"
+
+      models_md = DocsLive.read("/docs/cloak/local/models").markdown
+      assert models_md =~ "DeepSeek-V4.1-Flash-1214"
+      assert models_md =~ "UD-IQ1_M"
+      assert models_md =~ "250.40 GB"
+      assert models_md =~ "UD-IQ1_S"
+      assert models_md =~ "232.98 GB"
+      assert models_md =~ "64 GB+"
+      assert models_md =~ "Engram"
+      assert models_md =~ "per_layer_token_embd.weight"
 
       bio_md = DocsLive.read("/docs/cloak/work/bio-molecule").markdown
       assert bio_md =~ "Rights interpretation: Not computed by Cloak"
@@ -396,14 +411,14 @@ defmodule RegentsWeb.CloakDocsV010Test do
         assert get_resp_header(caps_conn, "content-type") |> hd() =~ "application/json"
         caps_json = Jason.decode!(caps_conn.resp_body)
         assert caps_json["schemaVersion"] == 2
-        assert caps_json["sourceTargets"]["macos"] == "0.11.1"
+        assert caps_json["sourceTargets"]["macos"] == "0.11.2"
         assert caps_json["releases"]["macos"]["version"] == "0.11.1"
         assert caps_json["releases"]["macos"]["tag"] == "0.11.1-1277"
         assert caps_json["releases"]["macos"]["channel"] == "stable"
         assert caps_json["releases"]["linux"]["tag"] == "linux-0.11.1"
         assert caps_json["releases"]["windows"]["tag"] == "windows-0.11.1"
-        assert caps_json["formalSummary"]["tlaModels"] == 47
-        assert caps_json["formalSummary"]["tlaConfigs"] == 219
+        assert caps_json["formalSummary"]["tlaModels"] == 50
+        assert caps_json["formalSummary"]["tlaConfigs"] == 233
         assert caps_json["providerSummary"]["totalRouteDefinitions"] >= 19
 
         chutes_cap = Enum.find(caps_json["routes"], &(&1["id"] == "chutes"))

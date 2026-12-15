@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**
 
 This technical reference covers the system architecture, isolated helper processes, formal verification coverage, `cloak` CLI, trust-boundary comparisons, and release verification instructions for **Regents Cloak (`{{cloak_version}}`, tag `{{cloak_tag}}`, docs updated for `{{cloak_docs_release}}`)**.
 
@@ -85,7 +85,7 @@ The Mac preview can save a signed record of a Sealed VM job. If recording fails,
 Open **Settings → Status & Proofs** (`⌘,`) or run `cloak verify` / `cloak crypto-status --json` to inspect live posture:
 
 - **Formal Verification Scope (CI-checked in `regents-ai/cloak/formal`):**
-  - **`47` TLA+ Models (`219` TLC configs) in `0.11.1` Stable (up from `44` / `205` in `0.10.10`):** Covering `SecurityProfile`, `PolicyEpoch` & Personal Agent Home (`CLOAK-AH-01` / `CLOAK-AH-02`), `CloakDoor` & `ShieldedGrantLedger`, `OpenGradientOhttpAndX402`, `OrbioOAuthAndPrivateText`, `PrivacyPoolsV2Lifecycle`, `PrivacyPoolsWorkerAndReconcile`, `EphemeralAllocationAndAck`, `ZcashWalletLifecycle`, `PqFramesAccountLifecycle`, `ShieldedWalletLeanPcs`, `DarkbloomAndSglQoS`, `TaskmarketSupervisionGate`, `TaskmarketExecutionAndGuardrails`, `TaskmarketArtifactUpload`, `TaskmarketOpPaymentIntent`, `RegentsAccountLink`, POIDH v3, and more—pairing positive safety invariants with deliberate negative mutation checks.
+  - **`50` TLA+ Models (`233` TLC configs) in `0.11.2` Mac Beta (up from `47` / `219` in `0.11.1` Stable and `44` / `205` in `0.10.10`):** Covering `SecurityProfile`, `PolicyEpoch` & Personal Agent Home (`CLOAK-AH-01` / `CLOAK-AH-02`), `CloakDoor` & `ShieldedGrantLedger`, `OpenGradientOhttpAndX402`, `OrbioOAuthAndPrivateText`, `PrivacyPoolsV2Lifecycle`, `PrivacyPoolsWorkerAndReconcile`, `EphemeralAllocationAndAck`, `ZcashWalletLifecycle`, `PqFramesAccountLifecycle`, `ShieldedWalletLeanPcs`, `DarkbloomAndSglQoS`, `TaskmarketSupervisionGate`, `TaskmarketExecutionAndGuardrails`, `TaskmarketArtifactUpload`, `TaskmarketOpPaymentIntent`, `RegentsAccountLink`, `YukonPublishFSM`, `PoidhTxIntentAndSupervision`, `PoidhVoteAndAcceptance`, and more—pairing positive safety invariants with deliberate negative mutation checks and `196` trace conformance checks.
   - **Lean 4 Proofs (`CloakPPv2`):** **`13` machine-checked theorems (`0` `sorryAx`)** across `SpentNullifierMonotonicity.lean` and `ValueConservation.lean` proving replay-resistance across verifier upgrades and integer BN254 value conservation.
   - **`6` Z3 SMT Checks:** Verifying guest microVM firewall, containment, and policy non-bypass properties.
 - **Bundled `cloak` CLI (`--json` on every subcommand):**
@@ -101,6 +101,7 @@ Open **Settings → Status & Proofs** (`⌘,`) or run `cloak verify` / `cloak cr
 | **Local AI (`Qwen 3.5 4B` MLX + Vision)** | `8 GB+` | `~2.9 GB` | No |
 | **Local AI (`Inkling 2 Mini` JANGH2 MLX / Ora GGUF)** | `16 GB+` | `~8.4–10.2 GB` (`~5.6 GB` working RAM) | No |
 | **Everyday MoE (`Qwen4-35B-A3B`) / `Qwen 3.8 Flash Next`** | `36–64 GB+` | Model-dependent | No |
+| **Opt-in 1-bit Engram GGUF (`DeepSeek-V4.1-Flash-1214`, `0.11.2` Beta)** | `64 GB+` (`~46–48 GB` working) | `232.98–250.40 GB` SSD (5 shards, lazy `mmap`) | No |
 | **Tor Cloud / `zkAPI` / Cloud Cloak Incognito / `Pi` VM** | `16 GB+` | `5.69 GB` (`Qwen 3.5 9B`) + VM pack | Yes |
 
 ## Use Cases
@@ -128,7 +129,7 @@ Separate proprietary local documents (**Local Access**, offline only), untrusted
 **Written for agents:**
 
 - **Release & artifact anchors:** `{{cloak_version}}`, `{{cloak_tag}}`, `{{cloak_dmg_filename}}`, `{{cloak_sums_url}}`, docs target `{{cloak_docs_release}}`. Zero floating "latest" release URLs.
-- **Formal totals (`formal/models` + `formal/lean`):** **`47` TLA+ models (`219` TLC configs)** in `0.11.1` Stable (up from **`44` / `205`** in `0.10.10`), **Lean 4 `CloakPPv2` (`13` theorems, `0` `sorryAx`)**, **`6` Z3 SMT checks**.
+- **Formal totals (`formal/models` + `formal/lean`):** **`50` TLA+ models (`233` TLC configs)** in `0.11.2` Mac Beta (up from **`47` / `219`** in `0.11.1` Stable and **`44` / `205`** in `0.10.10`), **Lean 4 `CloakPPv2` (`13` theorems, `0` `sorryAx`)**, **`6` Z3 SMT checks**, and **`196` trace conformance checks**.
 - **Required error/status codes:** `400 secret_blocked` (`0 bytes sent`), `403 security_profile_blocked`, `413 request_too_large` (`8 MiB`), `503 neural_pii_unavailable`, `503 spend_ledger_corrupted`, response header `X-Cloak-Privacy-Mode: degraded-regex-only`.
 - **4-state honesty posture:** Mac Stable `0.11.1 (1277)` (`86 MB` DMG, also live on Homebrew `0.11.1,1277`; optional ML-DSA-65 sidecars await interactive key enrollment), and Windows/Linux Beta builds pending clean-machine installer qualification; third-party external audit not yet completed; Linux confined P2P model sharing requires Landlock ABI 4+ (Linux 6.7+) while Windows P2P remains off pending worker staging; `Chutes` Standard HTTPS runs across macOS, Windows, and Linux while `Chutes` E2EE returns `501 chutes_e2ee_not_configured` on all OSes until wired; `zkAPI` (`Anon Cloud`) is macOS-only today; `NEAR AI` buffers complete responses before signature verification (`streaming: false`); `Darkbloom` macOS 27+ only; `Malibu Host` macOS-only; `Bio & Molecule` non-ZK with `"Rights interpretation: Not computed by Cloak"`; `Malibu` pre-beta credits only (`USDC` payouts not live); `Pearl` excludes L1/mining and reports `Store prompts: Unknown / user declared`; `Aztec Stage 1` / `Zama` / `SEAL` / `Tacit/STARFISH` dev-gated (excluded from prod bundles); `RAILGUN` mainnet execution & CoW/Across swaps gated; `Zcash` testnet beta (`mainnet` gated); `ERC-5564` stealth receive/sweep not implemented (do not send funds to `st:` addresses); `USB HID` Gate 2 pending; `Kohaku`/`PQ-Frames`/`LeanPCS` dev-gated (`-DCLOAK_SHIELDED_WALLET_DEV`, `0` prod symbols).
 
