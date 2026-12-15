@@ -23,7 +23,10 @@ defmodule Regents.Legal do
   @sources %{
     privacy: %{title: "Privacy Policy", markdown: File.read!(@privacy_path)},
     terms: %{title: "Terms of Use", markdown: File.read!(@terms_path)},
-    delete_account: %{title: "Account and Data Deletion", markdown: File.read!(@delete_account_path)}
+    delete_account: %{
+      title: "Account and Data Deletion",
+      markdown: File.read!(@delete_account_path)
+    }
   }
 
   def markdown(id) when is_map_key(@sources, id), do: @sources[id].markdown

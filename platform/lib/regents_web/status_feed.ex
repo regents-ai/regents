@@ -150,11 +150,11 @@ defmodule RegentsWeb.StatusFeed do
   def parse_route_commit(_repo, _sha, _pushed_at), do: nil
 
   defp read_git_route_commit do
-    with git when is_binary(git) <- System.find_executable("git"),
-         root when is_binary(root) <- find_git_root(),
+    with root when is_binary(root) <- find_git_root(),
+         git when is_binary(git) <- System.find_executable("git"),
          {out, 0} <-
            System.cmd(
-             git,
+             "git",
              ["-C", root, "log", "-1", "--format=%H|%cI", "--" | @status_route_paths],
              stderr_to_stdout: true
            ),

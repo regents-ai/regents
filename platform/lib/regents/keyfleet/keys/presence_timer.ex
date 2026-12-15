@@ -149,27 +149,29 @@ defmodule Regents.Keyfleet.Keys.PresenceTimer do
            quantity("eth_estimateGas", [%{from: wallet, to: step.to, data: step.data}, "latest"]),
          {:ok, tip} <- quantity("eth_maxPriorityFeePerGas", []),
          {:ok, %{base_fee: base_fee}} <- head() do
-      case Signer.sign_transaction(
-             :keyfleet_presence_timer,
-             %{
-               chain_id: chain_id,
-               nonce: nonce,
-               max_priority_fee_per_gas: tip,
-               max_fee_per_gas: 2 * base_fee + tip,
-               gas: div(gas * 12, 10),
-               to: step.to,
-               value: 0,
-               data: step.data,
-               allowed_targets: [fleet.votes_address]
-             },
-             signer_opts
-           ) do
-        {:ok, %{raw: raw, hash: hash}} ->
-          with {:ok, _hash} <- request("eth_sendRawTransaction", [raw]), do: {:ok, hash}
+      tx = %{
+        chain_id: chain_id,
+        nonce: nonce,
+        max_priority_fee_per_gas: tip,
+        max_fee_per_gas: 2 * base_fee + tip,
+        gas: div(gas * 12, 10),
+        to: step.to,
+        value: 0,
+        data: step.data,
+        allowed_targets: [fleet.votes_address]
+      }
 
-        {:error, _reason} ->
-          {:error, "the signer could not sign the presence transaction"}
-      end
+      sign_and_send(tx, signer_opts)
+    end
+  end
+
+  defp sign_and_send(tx, signer_opts) do
+    case Signer.sign_transaction(:keyfleet_presence_timer, tx, signer_opts) do
+      {:ok, %{raw: raw, hash: hash}} ->
+        with {:ok, _hash} <- request("eth_sendRawTransaction", [raw]), do: {:ok, hash}
+
+      {:error, _reason} ->
+        {:error, "the signer could not sign the presence transaction"}
     end
   end
 

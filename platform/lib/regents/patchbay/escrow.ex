@@ -344,28 +344,24 @@ defmodule Regents.Patchbay.Escrow do
   def signer do
     settings = settings()
 
-    with rpc_url when is_binary(rpc_url) <- present(settings[:rpc_url]) do
-      case ChainSigner.mode(:patchbay_escrow) do
-        :cdp ->
-          case ChainSigner.address(:patchbay_escrow) do
-            {:ok, address} ->
-              {:ok, %Signer{address: address, rpc_url: rpc_url, mode: :cdp}}
+    case present(settings[:rpc_url]) do
+      nil -> {:error, :not_configured}
+      rpc_url -> configured_signer(ChainSigner.mode(:patchbay_escrow), rpc_url, settings)
+    end
+  end
 
-            {:error, _reason} ->
-              {:error, :not_configured}
-          end
+  defp configured_signer(:cdp, rpc_url, _settings) do
+    case ChainSigner.address(:patchbay_escrow) do
+      {:ok, address} -> {:ok, %Signer{address: address, rpc_url: rpc_url, mode: :cdp}}
+      {:error, _reason} -> {:error, :not_configured}
+    end
+  end
 
-        :local ->
-          with private_key when is_binary(private_key) <-
-                 private_key(settings[:operator_private_key]),
-               {:ok, address} <-
-                 ChainSigner.address(:patchbay_escrow, mode: :local, private_key: private_key) do
-            {:ok,
-             %Signer{address: address, private_key: private_key, rpc_url: rpc_url, mode: :local}}
-          else
-            _missing -> {:error, :not_configured}
-          end
-      end
+  defp configured_signer(:local, rpc_url, settings) do
+    with private_key when is_binary(private_key) <- private_key(settings[:operator_private_key]),
+         {:ok, address} <-
+           ChainSigner.address(:patchbay_escrow, mode: :local, private_key: private_key) do
+      {:ok, %Signer{address: address, private_key: private_key, rpc_url: rpc_url, mode: :local}}
     else
       _missing -> {:error, :not_configured}
     end

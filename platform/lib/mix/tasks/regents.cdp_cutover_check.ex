@@ -143,7 +143,7 @@ defmodule Mix.Tasks.Regents.CdpCutoverCheck do
       |> Enum.filter(fn {_k, v} -> not is_binary(v) or String.trim(v) == "" end)
       |> Enum.map(&elem(&1, 0))
 
-    if length(missing) == 3 do
+    if missing == [:api_key_id, :api_key_secret, :wallet_secret] do
       {:unconfigured, missing}
     else
       with {:ok, creds} <- CdpServerWallet.validate_credentials(config),
@@ -256,41 +256,48 @@ defmodule Mix.Tasks.Regents.CdpCutoverCheck do
   @spec fetch_eth_balance_wei(String.t(), String.t(), keyword()) ::
           {:ok, non_neg_integer()} | {:error, term()}
   def fetch_eth_balance_wei(address, rpc_url, req_options \\ []) do
-    with {:ok, normalized} <- Address.normalize(address) do
-      payload = %{
-        "jsonrpc" => "2.0",
-        "id" => 1,
-        "method" => "eth_getBalance",
-        "params" => [normalized, "latest"]
-      }
-
-      req_opts =
-        [
-          json: payload,
-          receive_timeout: @rpc_timeout_ms,
-          connect_options: [timeout: 5_000],
-          retry: false
-        ]
-        |> Keyword.merge(req_options)
-
-      case RegentHttp.post(rpc_url, req_opts) do
-        {:ok, %Req.Response{status: 200, body: %{"result" => "0x" <> hex}}} ->
-          case Integer.parse(hex, 16) do
-            {wei, ""} when wei >= 0 -> {:ok, wei}
-            _invalid -> {:error, :invalid_balance_response}
-          end
-
-        {:ok, %Req.Response{status: 200, body: %{"error" => _}}} ->
-          {:error, :rpc_error}
-
-        {:ok, %Req.Response{status: status}} ->
-          {:error, {:rpc_http_error, status}}
-
-        {:error, _reason} ->
-          {:error, :rpc_unavailable}
-      end
-    else
+    case Address.normalize(address) do
+      {:ok, normalized} -> request_balance(normalized, rpc_url, req_options)
       :error -> {:error, :invalid_address}
+    end
+  end
+
+  defp request_balance(normalized, rpc_url, req_options) do
+    payload = %{
+      "jsonrpc" => "2.0",
+      "id" => 1,
+      "method" => "eth_getBalance",
+      "params" => [normalized, "latest"]
+    }
+
+    req_opts =
+      [
+        json: payload,
+        receive_timeout: @rpc_timeout_ms,
+        connect_options: [timeout: 5_000],
+        retry: false
+      ]
+      |> Keyword.merge(req_options)
+
+    case RegentHttp.post(rpc_url, req_opts) do
+      {:ok, %Req.Response{status: 200, body: %{"result" => "0x" <> hex}}} ->
+        parse_balance(hex)
+
+      {:ok, %Req.Response{status: 200, body: %{"error" => _}}} ->
+        {:error, :rpc_error}
+
+      {:ok, %Req.Response{status: status}} ->
+        {:error, {:rpc_http_error, status}}
+
+      {:error, _reason} ->
+        {:error, :rpc_unavailable}
+    end
+  end
+
+  defp parse_balance(hex) do
+    case Integer.parse(hex, 16) do
+      {wei, ""} when wei >= 0 -> {:ok, wei}
+      _invalid -> {:error, :invalid_balance_response}
     end
   end
 
@@ -435,52 +442,62 @@ defmodule Mix.Tasks.Regents.CdpCutoverCheck do
       shell.info("Live RPC host: #{report.rpc_host}")
     end
 
-    Enum.each(report.roles, fn r ->
-      shell.info("")
-      shell.info("[#{r.role}]")
+    Enum.each(report.roles, &print_role(shell, &1, report.live?))
+  end
 
-      shell.info(
-        "  mode:            #{r.mode} (configured: #{r.configured?}, policy_enforced: #{r.policy_enforced?})"
-      )
+  defp print_role(shell, r, live?) do
+    shell.info("")
+    shell.info("[#{r.role}]")
 
-      shell.info("  active_address:  #{r.active_address || "(none)"}")
-      shell.info("  cdp_address:     #{r.cdp_address || "(unset)"}")
-      shell.info("  target:          #{r.target_summary}")
+    shell.info(
+      "  mode:            #{r.mode} (configured: #{r.configured?}, policy_enforced: #{r.policy_enforced?})"
+    )
 
-      if r.target_contract do
-        shell.info("  pinned_contract: #{r.target_contract}")
-      end
+    shell.info("  active_address:  #{r.active_address || "(none)"}")
+    shell.info("  cdp_address:     #{r.cdp_address || "(unset)"}")
+    shell.info("  target:          #{r.target_summary}")
 
-      shell.info("  cutover_envs:    #{Enum.join(r.cutover_env_vars, ", ")}")
-      shell.info("  retire_after:    #{r.legacy_key_env}")
+    if r.target_contract do
+      shell.info("  pinned_contract: #{r.target_contract}")
+    end
 
-      case r.live_check do
-        :skipped ->
-          if report.live? do
-            shell.info("  live_check:      skipped (no CDP address configured for this role)")
-          end
+    shell.info("  cutover_envs:    #{Enum.join(r.cutover_env_vars, ", ")}")
+    shell.info("  retire_after:    #{r.legacy_key_env}")
 
-        {:ok, %{cdp_account: acct, eth_balance: bal, gas_warning?: warn?}} ->
-          shell.info(
-            "  cdp_account:     VERIFIED (name=#{acct.name || "unnamed"}, policies=#{length(acct.policies)})"
-          )
+    print_live_check(shell, r.live_check, live?)
+  end
 
-          case bal do
-            :not_required ->
-              shell.info("  base_eth_gas:    not required (off-chain EIP-712 signer)")
+  defp print_live_check(shell, check, live?) do
+    case check do
+      :skipped ->
+        if live? do
+          shell.info("  live_check:      skipped (no CDP address configured for this role)")
+        end
 
-            {:ok, wei} ->
-              eth = Float.round(wei / 1.0e18, 6)
-              suffix = if warn?, do: " [LOW GAS: fund >= 0.001 ETH]", else: " [OK]"
-              shell.info("  base_eth_gas:    #{eth} ETH (#{wei} wei)#{suffix}")
+      {:ok, %{cdp_account: acct, eth_balance: bal, gas_warning?: warn?}} ->
+        shell.info(
+          "  cdp_account:     VERIFIED (name=#{acct.name || "unnamed"}, policies=#{length(acct.policies)})"
+        )
 
-            {:error, reason} ->
-              shell.info("  base_eth_gas:    unavailable (#{inspect(reason)})")
-          end
+        print_balance(shell, bal, warn?)
 
-        {:error, reason} ->
-          shell.info("  live_check:      FAILED (#{inspect(reason)})")
-      end
-    end)
+      {:error, reason} ->
+        shell.info("  live_check:      FAILED (#{inspect(reason)})")
+    end
+  end
+
+  defp print_balance(shell, bal, warn?) do
+    case bal do
+      :not_required ->
+        shell.info("  base_eth_gas:    not required (off-chain EIP-712 signer)")
+
+      {:ok, wei} ->
+        eth = Float.round(wei / 1.0e18, 6)
+        suffix = if warn?, do: " [LOW GAS: fund >= 0.001 ETH]", else: " [OK]"
+        shell.info("  base_eth_gas:    #{eth} ETH (#{wei} wei)#{suffix}")
+
+      {:error, reason} ->
+        shell.info("  base_eth_gas:    unavailable (#{inspect(reason)})")
+    end
   end
 end

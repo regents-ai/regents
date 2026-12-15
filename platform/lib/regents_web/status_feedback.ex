@@ -271,20 +271,7 @@ defmodule RegentsWeb.StatusFeedback do
     raw_platform = params["platform"] |> to_trimmed_string() |> String.downcase()
     platform = if raw_platform in @allowed_platforms, do: raw_platform, else: "unknown"
 
-    raw_version = params["app_version"] |> to_trimmed_string()
-
-    app_version =
-      cond do
-        raw_version == "" ->
-          "web"
-
-        String.length(raw_version) > @max_version_chars ->
-          String.slice(raw_version, 0, @max_version_chars)
-
-        true ->
-          raw_version
-      end
-
+    app_version = params["app_version"] |> to_trimmed_string() |> normalize_version()
     message = params["message"] |> to_trimmed_string()
 
     cond do
@@ -308,6 +295,9 @@ defmodule RegentsWeb.StatusFeedback do
          }}
     end
   end
+
+  defp normalize_version(""), do: "web"
+  defp normalize_version(version), do: String.slice(version, 0, @max_version_chars)
 
   defp validate_receipt_query(params) do
     id = params["receipt_id"] |> to_trimmed_string()

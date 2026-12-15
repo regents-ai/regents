@@ -213,16 +213,10 @@ defmodule Regents.Patchbay.AnswerWatch.Ask do
         {:error, {:rate_limited, retry_after_s(response)}}
 
       {:ok, %Req.Response{status: 402, body: body}} ->
-        {:error, {:billing_limit, 402, extract_error_message(body) || "payment required"}}
+        billing_response(402, body)
 
       {:ok, %Req.Response{status: 400, body: body}} ->
-        message = extract_error_message(body)
-
-        if billing_limit_message?(message) do
-          {:error, {:billing_limit, 400, message}}
-        else
-          {:error, {:http_status, 400}}
-        end
+        billing_response(400, body)
 
       {:ok, %Req.Response{status: status}} ->
         {:error, {:http_status, status}}
@@ -232,6 +226,20 @@ defmodule Regents.Patchbay.AnswerWatch.Ask do
 
       {:error, _other} ->
         {:error, :request_failed}
+    end
+  end
+
+  defp billing_response(402, body) do
+    {:error, {:billing_limit, 402, extract_error_message(body) || "payment required"}}
+  end
+
+  defp billing_response(400, body) do
+    message = extract_error_message(body)
+
+    if billing_limit_message?(message) do
+      {:error, {:billing_limit, 400, message}}
+    else
+      {:error, {:http_status, 400}}
     end
   end
 

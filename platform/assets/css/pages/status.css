@@ -2468,7 +2468,7 @@
   min-block-size: 2.5rem;
   padding: .5rem .65rem;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-sm, 4px);
+  border-radius: var(--radius-sm);
   background: var(--color-bg);
   color: var(--color-fg);
   font: inherit;
@@ -2505,7 +2505,7 @@
   min-block-size: 2.75rem;
   padding-inline: 1rem;
   border: 1px solid var(--color-link);
-  border-radius: var(--radius-sm, 6px);
+  border-radius: var(--radius-sm);
   background: var(--color-link);
   color: var(--color-bg);
   font: inherit;
@@ -2529,7 +2529,7 @@
   gap: .4rem;
   padding: .75rem .875rem;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-sm, 6px);
+  border-radius: var(--radius-sm);
   background: var(--color-bg);
   font-size: .8375rem;
   line-height: 1.45;

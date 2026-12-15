@@ -55,9 +55,8 @@ defmodule Regents.Chain.Signer.CdpServerWallet do
          {:ok, unsigned_hex} <- serialize_unsigned_eip1559(tx),
          path = "/platform/v2/evm/accounts/#{addr}/sign/transaction",
          body_map = %{"transaction" => unsigned_hex},
-         {:ok, response_body} <- post_signed(creds, path, body_map, config),
-         {:ok, signed_tx} <- parse_signed_transaction(response_body, tx, addr) do
-      {:ok, signed_tx}
+         {:ok, response_body} <- post_signed(creds, path, body_map, config) do
+      parse_signed_transaction(response_body, tx, addr)
     end
   end
 
@@ -68,9 +67,8 @@ defmodule Regents.Chain.Signer.CdpServerWallet do
          {:ok, _digest} <- validate_typed_data(typed_data),
          path = "/platform/v2/evm/accounts/#{addr}/sign/typed-data",
          body_map = typed_data_payload(typed_data),
-         {:ok, response_body} <- post_signed(creds, path, body_map, config),
-         {:ok, signature} <- parse_typed_data_signature(response_body, typed_data, addr) do
-      {:ok, signature}
+         {:ok, response_body} <- post_signed(creds, path, body_map, config) do
+      parse_typed_data_signature(response_body, typed_data, addr)
     end
   end
 
@@ -94,9 +92,8 @@ defmodule Regents.Chain.Signer.CdpServerWallet do
     with {:ok, addr} <- address(config),
          {:ok, api_creds} <- validate_api_credentials(config),
          path = "/platform/v2/evm/accounts/#{addr}",
-         {:ok, response_body} <- get_authed(api_creds, path, config),
-         {:ok, status} <- parse_account_status(response_body, addr) do
-      {:ok, status}
+         {:ok, response_body} <- get_authed(api_creds, path, config) do
+      parse_account_status(response_body, addr)
     end
   end
 
@@ -160,12 +157,11 @@ defmodule Regents.Chain.Signer.CdpServerWallet do
         value: value,
         data: data
       })
-      when is_integer(chain_id) and chain_id > 0 and is_integer(gas) and gas > 0 and
-             is_integer(nonce) and nonce >= 0 and
-             is_integer(max_priority_fee_per_gas) and max_priority_fee_per_gas >= 0 and
-             is_integer(max_fee_per_gas) and max_fee_per_gas >= 0 and
-             is_integer(value) and value >= 0 do
-    with {:ok, to_bytes} <- Address.decode(to),
+      when is_integer(chain_id) and chain_id > 0 and is_integer(gas) and gas > 0 do
+    amounts = [nonce, max_priority_fee_per_gas, max_fee_per_gas, value]
+
+    with true <- Enum.all?(amounts, &(is_integer(&1) and &1 >= 0)),
+         {:ok, to_bytes} <- Address.decode(to),
          {:ok, data_bytes} <- decode_data_bytes(data) do
       rlp =
         [
@@ -481,12 +477,10 @@ defmodule Regents.Chain.Signer.CdpServerWallet do
   defp parse_signing_key(raw, error_tag) when is_binary(raw) do
     normalized = raw |> String.trim() |> String.replace("\\n", "\n")
 
-    cond do
-      String.starts_with?(normalized, "-----BEGIN") ->
-        parse_pem_key(normalized, error_tag)
-
-      true ->
-        parse_base64_key(normalized, error_tag)
+    if String.starts_with?(normalized, "-----BEGIN") do
+      parse_pem_key(normalized, error_tag)
+    else
+      parse_base64_key(normalized, error_tag)
     end
   end
 
