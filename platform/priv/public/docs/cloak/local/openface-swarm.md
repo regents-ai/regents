@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
 
 **OpenFace, Model Swarm & Pirate Face** (**Local → Models → Model Sharing** and **Local → Swarm** in `0.11.0` Beta) provide a decentralized, SHA-256-verified Hugging Face mirror and peer-to-peer weight distribution client built directly into Regents Cloak—supporting offline catalog snapshots, Tor `.onion` transport, selective quantization downloads, and confined P2P swarms.
 

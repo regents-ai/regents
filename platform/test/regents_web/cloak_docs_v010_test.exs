@@ -173,7 +173,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
         assert get_resp_header(md_conn, "content-type") |> hd() =~ "text/markdown"
 
         assert md_conn.resp_body =~
-                 "**Updated for Cloak 0.11.2 (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**"
+                 "**Updated for Cloak 0.11.2 (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**"
       end
     end
   end
@@ -185,7 +185,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
         html = Phoenix.HTML.safe_to_string(read.html)
 
         assert html =~
-                 "<strong>Updated for Cloak 0.11.2 (Mac Beta · 0.11.1 Mac Stable &amp; Win/Linux Beta)</strong>",
+                 "<strong>Updated for Cloak 0.11.2 (Mac Stable &amp; Beta · 0.11.1 Win/Linux Beta)</strong>",
                "missing rendered 0.11.2 release stamp on #{path}"
 
         frag = Floki.parse_fragment!(html)

@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
 
 In Cloak **0.10.6**, Secret Tripwire has been unified and renamed **Private Data Mask**—paired with a **3-Layer Two-Way Disclosure Firewall** and automatic **Spend Guardrails (`SpendLedger`)** across Cloud Chat, Connected Apps (Cloak Incognito), Guest Agent microVMs, and Taskmarket deliverables.
 

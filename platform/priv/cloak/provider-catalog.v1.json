@@ -44,8 +44,8 @@
       "requiredProfile": "privateCloud",
       "torSupport": "testedSupported",
       "supportsLiveModels": true,
-      "capabilities": { "streaming": false, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": false, "regionFilter": false, "proofParameter": true, "upstreamCancellation": false },
-      "cancellationSemantics": "providerDependent",
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": false, "regionFilter": false, "proofParameter": true, "upstreamCancellation": false },
+      "cancellationSemantics": "streamAbortBestEffort",
       "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
       "privacyMatrix": {
         "executionLocation": "directCloudHost",
@@ -336,7 +336,7 @@
       "privacyMatrix": {
         "executionLocation": "directCloudHost",
         "accountLinkage": "accountApiKey",
-        "retentionPolicy": { "kind": "providerStandard", "policySource": "https://chutes.ai (Standard HTTPS active; Attested ML-KEM-768 E2EE session negotiation is not yet wired and fails closed if enabled)", "checkedAt": "2026-12-10" },
+        "retentionPolicy": { "kind": "providerStandard", "policySource": "https://chutes.ai (Standard HTTPS active; Attested ML-KEM-768 E2EE session negotiation is not yet wired and stops requests if enabled)", "checkedAt": "2026-12-10" },
         "plaintextAccess": "servingHostOnly",
         "verificationStatus": "none",
         "paymentVisibility": { "accountBilled": { "meteringDelayNote": "Billed to your Chutes account; gateway sees routing & billing metadata." } }
@@ -769,7 +769,7 @@
       { "id": "anonNet", "label": "Anon Net", "tooltip": "The inference endpoint does not directly learn your source IP because Cloak routes through Tor or an oblivious relay.", "lightHex": "#E69F00", "darkHex": "#F4B942" },
       { "id": "e2ee", "label": "E2EE", "tooltip": "Your prompt is encrypted on your device to the model-serving enclave, not merely protected by website TLS.", "lightHex": "#0072B2", "darkHex": "#56B4E9" },
       { "id": "attested", "label": "Attested", "tooltip": "Cloak locally verifies hardware-backed evidence binding the protected execution environment to the key it trusts.", "lightHex": "#009E73", "darkHex": "#35C49A" },
-      { "id": "zdr", "label": "ZDR", "tooltip": "This mode is configured not to retain prompt or response content after processing, failing closed if unavailable.", "lightHex": "#D55E00", "darkHex": "#FF7A59" },
+      { "id": "zdr", "label": "ZDR", "tooltip": "This mode is configured not to retain prompt or response content after processing, blocking requests if unavailable.", "lightHex": "#D55E00", "darkHex": "#FF7A59" },
       { "id": "standard", "label": "Standard", "tooltip": "Normal account or API inference over HTTPS; no stronger privacy property above is enforced by Cloak for this mode.", "lightHex": "#6B7280", "darkHex": "#AAB2BF" }
     ],
     "providers": [
@@ -784,14 +784,14 @@
         "providerId": "near",
         "catalogIds": ["near"],
         "modes": [
-          { "id": "confidential", "label": "Confidential TEE", "baseEnforcedTags": ["e2ee", "attested", "zdr"], "upstreamTags": [], "torGate": "nearTor", "runnableByDefault": true, "caveat": "Cloak excludes non-TEE third-party models and verifies Intel TDX/GPU attestation locally. API key remains account-linked." }
+          { "id": "confidential", "label": "Confidential TEE · E2EE v4", "baseEnforcedTags": ["e2ee", "attested", "zdr"], "upstreamTags": [], "torGate": "nearTor", "runnableByDefault": true, "caveat": "Whole-body E2EE v4 (prompts, tools, parameters, and authenticated streaming replies) with Padme padding, local Intel TDX/GPU attestation, and exact wire-byte model TEE receipts. API key remains account-linked; default model keys are KMS-derived." }
         ]
       },
       {
         "providerId": "orbio",
         "catalogIds": ["orbio_incognito", "orbio_gateway"],
         "modes": [
-          { "id": "incognito", "label": "Incognito (TEE)", "baseEnforcedTags": ["e2ee", "attested", "zdr"], "upstreamTags": [], "torGate": "orbioTor", "runnableByDefault": true, "caveat": "Account billing stays linked to Orbio; key custody is not appraised. Fails closed on unsupported features." },
+          { "id": "incognito", "label": "Incognito (TEE)", "baseEnforcedTags": ["e2ee", "attested", "zdr"], "upstreamTags": [], "torGate": "orbioTor", "runnableByDefault": true, "caveat": "Account billing stays linked to Orbio; key custody is not appraised. Blocks unsupported features instead of downgrading." },
           { "id": "gateway", "label": "737-Model Gateway", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "orbioTor", "runnableByDefault": true, "caveat": "Standard cloud gateway over TLS; plaintext visible to Orbio gateway and serving host." }
         ]
       },
@@ -817,7 +817,7 @@
         "providerId": "surplus",
         "catalogIds": ["surplus"],
         "modes": [
-          { "id": "zdr", "label": "Zero Retention (:zdr)", "baseEnforcedTags": ["zdr"], "upstreamTags": [], "torGate": "tokenTor", "toggleGate": "surplusRequireZdr", "runnableByDefault": true, "caveat": "Fail-closed /zdr route with x-si-require: data.zdr; gateway and serving host see plaintext." },
+          { "id": "zdr", "label": "Zero Retention (:zdr)", "baseEnforcedTags": ["zdr"], "upstreamTags": [], "torGate": "tokenTor", "toggleGate": "surplusRequireZdr", "runnableByDefault": true, "caveat": "Strict /zdr route with x-si-require: data.zdr (stops if unavailable); gateway and serving host see plaintext." },
           { "id": "standard", "label": "Standard Order-Book", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "tokenTor", "toggleGate": "notSurplusRequireZdr", "runnableByDefault": false, "caveat": "Standard order-book routing without ZDR pinning." }
         ]
       },
@@ -826,7 +826,7 @@
         "catalogIds": ["chutes"],
         "modes": [
           { "id": "https", "label": "Standard HTTPS", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "none", "runnableByDefault": true, "caveat": "Selecting a TEE model over standard HTTPS does not enable client-side encryption." },
-          { "id": "e2ee-tee", "label": "Attested ML-KEM-768 E2EE", "baseEnforcedTags": [], "upstreamTags": ["e2ee", "attested"], "torGate": "none", "runnableByDefault": false, "caveat": "Live ML-KEM-768 E2EE session negotiation is not yet wired; enabling E2EE fails closed without HTTPS downgrade." }
+          { "id": "e2ee-tee", "label": "Attested ML-KEM-768 E2EE", "baseEnforcedTags": [], "upstreamTags": ["e2ee", "attested"], "torGate": "none", "runnableByDefault": false, "caveat": "Live ML-KEM-768 E2EE session negotiation is not yet wired; enabling E2EE stops requests without HTTPS downgrade." }
         ]
       },
       {
@@ -840,8 +840,8 @@
         "providerId": "engy",
         "catalogIds": ["engy"],
         "modes": [
-          { "id": "certified-zdr", "label": "Certified ZDR (fail-closed 503)", "baseEnforcedTags": ["zdr"], "upstreamTags": [], "torGate": "none", "toggleGate": "engyRequireZdr", "runnableByDefault": true, "nonPrivacyBadge": "TOPLOC Model Proof (Unverified)", "caveat": "Routes via provider.zdr=true to certified TEE or Engy no-log workers; fails 503 if unavailable. TOPLOC checks model math, not hardware privacy." },
-          { "id": "default", "label": "Standard Worker Pool", "baseEnforcedTags": [], "upstreamTags": ["zdr"], "torGate": "none", "toggleGate": "notEngyRequireZdr", "runnableByDefault": false, "nonPrivacyBadge": "TOPLOC Model Proof (Unverified)", "caveat": "Enable Require Certified ZDR to enforce provider.zdr=true fail-closed." }
+          { "id": "certified-zdr", "label": "Certified ZDR (strict 503)", "baseEnforcedTags": ["zdr"], "upstreamTags": [], "torGate": "none", "toggleGate": "engyRequireZdr", "runnableByDefault": true, "nonPrivacyBadge": "TOPLOC Model Proof (Unverified)", "caveat": "Routes via provider.zdr=true to certified TEE or Engy no-log workers; stops with HTTP 503 if unavailable. TOPLOC checks model math, not hardware privacy." },
+          { "id": "default", "label": "Standard Worker Pool", "baseEnforcedTags": [], "upstreamTags": ["zdr"], "torGate": "none", "toggleGate": "notEngyRequireZdr", "runnableByDefault": false, "nonPrivacyBadge": "TOPLOC Model Proof (Unverified)", "caveat": "Enable Require Certified ZDR to strictly enforce provider.zdr=true." }
         ]
       },
       {

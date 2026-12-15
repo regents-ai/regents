@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
 
 **IMD** (**Work → IMD**) lets you draft public AI briefs safely offline, check them against your private files before anything leaves your computer, and monitor public worker seats and jobs on `api.imd.fun` with zero wallet keys or local RAM overhead.
 

@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
 
 **Voice Notes** (**Local → Voice & Media → Voice Notes**, plus inline **Voice** dictation in **Chat** and **Quick Bar**) turns spoken thoughts, meetings, and imported audio or video files into searchable transcripts, structured summaries, and action items **100% offline**. Zero audio bytes and zero transcript bytes ever touch a cloud server unless you explicitly copy text into a cloud thread yourself.
 

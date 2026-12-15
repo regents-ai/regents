@@ -161,7 +161,7 @@ defmodule RegentsWeb.AuditAdversarialRegressionTest do
   end
 
   describe "Cloak ETS caching and factual parity" do
-    test "release_checksums and github_stars use ETS instead of :persistent_term and publish accurate 47 TLA+ / E2EE v4 facts" do
+    test "release_checksums and github_stars use ETS instead of :persistent_term and publish accurate 50 TLA+ / E2EE v4 facts" do
       checksums = Cloak.release_checksums()
       _stars = Cloak.github_stars()
 
@@ -183,7 +183,7 @@ defmodule RegentsWeb.AuditAdversarialRegressionTest do
           checksums: checksums
         )
 
-      assert hub_html =~ "47 TLA+ formal models"
+      assert hub_html =~ "50 TLA+ formal models"
     end
   end
 end

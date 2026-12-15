@@ -3216,6 +3216,24 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "mac-0-11-2-stable-1414",
+          "date": "2026-12-15",
+          "version": "Mac 0.11.2 Stable (1414)",
+          "title": "Mac 0.11.2 Stable (1414): public PQAI Ethereum, SEAL (Sepolia), Tacit/STARFISH V2 & Zama (Sepolia), macOS 26.0 Metal shaders, colored Regents Crowns & All Apps, and full Cycle 5 promotion",
+          "summary": "Promoted signed, Apple-notarized Mac 0.11.2 Stable (tag 0.11.2-1414, commit b2fccfd7cf, 92 MB DMG [96,350,173 bytes], SHA-256 05034fcd1f6c51f19ef29c0d39f1aa9d397d33fac428ae7d037b0918e9792034, installed app binary SHA-256 47d70a1aa32cb38baa04c6e5411e13f9677a21efb2b9a36593a40b4eb2326d40, Apple Code Signature CDHash 88c8a658c4e9d4e725b98635e6e901ed545a5d8f, Team 367G3Z7G3J, Sparkle EdDSA LZMA deltas Cloak1414-1398.delta [13.4 MB], Cloak1414-1277.delta [21.6 MB], and Cloak1414-774.delta [50.7 MB], and 4 notarized runtime packs) across Stable Sparkle appcast.xml, Beta app/beta-appcast.xml, and Homebrew Cask 0.11.2 (1414) (regents-ai/homebrew-tap a409a7c). Upgrades Mac Stable from 0.11.1 (1277) and Beta from 0.11.2 (1398); Windows and Linux remain on windows-0.11.1 / linux-0.11.1 Beta until their next cut.",
+          "improvements": [
+            "Promoted PQAI Ethereum, SEAL (Sepolia), Tacit/STARFISH V2, and Zama (Sepolia) to public Stable & Beta: Moved PQAI Ethereum (Daisugi / Hegota devnets; Mainnet, Base, and Sepolia remain blocked), SEAL (Sepolia testnet; mainnet compile-locked off), Tacit & STARFISH V2 (offline archive continuity and live Tor contract/ERC-8810 inspection), and Zama Confidential Tokens (Sepolia preview; mainnet compile-locked off) out of dev-only flags into public Mac 0.11.2 Stable and Beta builds. Only Aztec Stage 1 remains dev-gated and excluded from production bundles.",
+            "Full Cycle 5 Mac Stable promotion: Brings Arkhai SCM (dedicated Arkhai Wallet custody, Alkahest escrow supervision, hardware truth receipts, and live orderbook comparison), Darkbloom 10x Native Console (4 tabs, 1 Hz telemetry, Autopilot with MemoryGovernor leases, 7d/30d Insights, Multi-Mac Fleet, SLDQ2GJ6TL verified installer, and 6 local cloak_darkbloom_* MCP tools), Bio/Molecule Labs & marimo Notebooks, Pearl B9-B11 durable spend accounting & plain-English Tor copy, NEAR AI E2EE v4 authenticated streaming, Yukon Phase 2-3 Research Workbench, POIDH 10x Waves A-C, IMD paid core, and opt-in 64 GB+ DeepSeek-V4.1-Flash-1214 (Unsloth Dynamic 3.0 1-bit UD-IQ1_M / UD-IQ1_S with llama.cpp b12858 lazy mmap Engram streaming) to Mac Stable.",
+            "Colored Regents Crowns & All Apps gallery (macOS, Windows & Linux): Replaced Today with the All Apps colored-logo gallery and interactive Crown shader card, rendering distinct brand-colored 13-block Regents Crown logos for all 10 Regents products across sidebar, gallery cards, headers, and saved drafts.",
+            "macOS 26.0 Metal shader pipeline & zero-GPU occlusion pause: Compiled CloakShaders.metallib strictly for macosx26.0.0 (-mmacosx-version-min=26.0) via the Rust naga WGSL-to-Metal pipeline alongside the Incognito Token Conduit and Crown shaders, pausing shader rendering at 0% GPU whenever windows are hidden, minimized, detached, or occluded.",
+            "50 Everystate TLA+ models (233 configs) on Mac Stable: Promotes 50 bounded TLA+ models (233 TLC configs), 6 Z3 checks, 13 Lean 4 CloakPPv2 theorems, and 196 trace conformance checks to Stable alongside Tier 1 mechanical pre-push guards."
+          ],
+          "fixes": [
+            "Full-app 0.11.2 Screen QA & calm editorial UI polish: Cleared colored badge soup and capsule tab clutter across Local, Cloud, Work, and Private; fixed dark-mode Chat composer pills, CloudModelPickerRow badges, NetworkTrafficSigil unavailable state, 320 px narrow layouts, Darkbloom isVisible telemetry resume, Arkhai dedicated wallet isolation, and plain-English UI copy across macOS, Windows, and Linux.",
+            "Refreshed signed Mac 0.11.2 Stable (1414) installer & 4 notarized runtime packs: 92 MB Apple-notarized DMG with Sparkle deltas from builds 1398 (13.4 MB), 1277 (21.6 MB), and 774 (50.7 MB) and SHA-256-pinned runtime packs (Cloak-Runtime-linux-vm-9856a32b.tar.gz, Cloak-Runtime-vmlx-fab81bf5.tar.gz, Cloak-Runtime-anon-funds-ppv2-92cf1788.tar.gz, Cloak-Runtime-orbio-incognito-98e349f0.tar.gz)."
+          ]
+        },
+        {
           "id": "mac-0-11-2-beta-1398",
           "date": "2026-12-15",
           "version": "Mac 0.11.2 Beta (1398)",
