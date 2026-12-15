@@ -308,6 +308,18 @@ defmodule RegentsWeb.PublicPagesController do
 
   def redirect_ios_md(conn, _params), do: conn |> put_status(301) |> redirect(to: "/mobile.md")
 
+  def redirect_cloak_malibu(conn, _params),
+    do: conn |> put_status(301) |> redirect(to: "/docs/cloak/work/malibu")
+
+  def redirect_cloak_malibu_md(conn, _params),
+    do: conn |> put_status(301) |> redirect(to: "/docs/cloak/work/malibu.md")
+
+  def redirect_cloak_work_ecosystem(conn, _params),
+    do: conn |> put_status(301) |> redirect(to: "/docs/cloak/work/arkhai")
+
+  def redirect_cloak_work_ecosystem_md(conn, _params),
+    do: conn |> put_status(301) |> redirect(to: "/docs/cloak/work/arkhai.md")
+
   def openapi(conn, _params) do
     conn
     |> RegentsWeb.Plugs.ContractHeaders.link_deprecation_policy()

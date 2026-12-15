@@ -44,6 +44,7 @@ import {
 } from "./hooks/cloak_stage"
 import {CopyCommand} from "./hooks/copy_command"
 import {DatascapeHero} from "./hooks/datascape_hero"
+import {DocsGalleryInteractive, DocsHeroInteractive, DocsHeroShader} from "./hooks/docs_hero"
 import {PaperMap} from "./hooks/paper_map"
 import {HeroChevron} from "./hooks/hero_chevron"
 import {HomeHeroWords} from "./hooks/home_hero_words"
@@ -269,6 +270,9 @@ const hooks = {
   DatascapeHero,
   PaperMap,
   Docs,
+  DocsGalleryInteractive,
+  DocsHeroInteractive,
+  DocsHeroShader,
   EnquiryForm,
   HeroChevron,
   HomeHeroWords,

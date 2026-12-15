@@ -125,7 +125,7 @@ defmodule RegentsWeb.ProductAgentDocsController do
     - Interactive guides: #{origin}/cloak/guides (Markdown: #{origin}/cloak/guides.md)
     - Honest comparisons (Llama.app, Unsloth, Hermes Desktop + Plugins, Official AI Websites, Official Company Web Platforms / MCP / WebMCP / CLIs, RailOxide Wallet, Ollama & Open WebUI, LM Studio, OpenRouter): #{origin}/cloak/vs (Markdown: #{origin}/cloak/vs.md)
     - Capability manifest (`statusTier`, formal scope & 19-route catalog): #{origin}/cloak/capabilities.json
-    - Documentation hub (50 pages): #{origin}/docs/cloak (Markdown: #{origin}/docs/cloak.md)
+    - Documentation hub (#{RegentsWeb.Docs.Pages.product("cloak").page_count} pages): #{origin}/docs/cloak (Markdown: #{origin}/docs/cloak.md)
     - Trust, receipts & audit roadmap: #{origin}/docs/cloak/trust-and-receipts.md
     - Architecture, CLI & formal proofs: #{origin}/docs/cloak/reference.md
     - Claude Code & Cloak Incognito quickstart: #{origin}/docs/cloak/claude-code.md

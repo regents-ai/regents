@@ -67,8 +67,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
        "/docs/cloak/cloud/deepinfra",
        "/docs/cloak/cloud/akashml",
        "/docs/cloak/cloud/phala",
-       "/docs/cloak/cloud/pearl",
-       "/docs/cloak/cloud/malibu"
+       "/docs/cloak/cloud/pearl"
      ]},
     {"Apps (Cloak Incognito)",
      ["/docs/cloak/apps", "/docs/cloak/claude-code", "/docs/cloak/firewall"]},
@@ -89,7 +88,9 @@ defmodule RegentsWeb.CloakDocsV010Test do
        "/docs/cloak/work/bio-molecule",
        "/docs/cloak/work/yukon",
        "/docs/cloak/work/malibu",
-       "/docs/cloak/work/ecosystem"
+       "/docs/cloak/work/arkhai",
+       "/docs/cloak/work/imd",
+       "/docs/cloak/work/poidh"
      ]},
     {"Settings & Reference",
      [
@@ -104,13 +105,24 @@ defmodule RegentsWeb.CloakDocsV010Test do
   @all_cloak_paths Enum.flat_map(@expected_groups, &elem(&1, 1))
 
   describe "Cloak 0.11.0 Beta IA, routing, and backwards compatibility" do
-    test "mirrors Cloak 0.11.0 Beta app structure across 8 groups and 50 pages while preserving all 38 legacy canonical routes" do
+    test "mirrors Cloak app structure across 8 groups and 51 pages while preserving all legacy canonical routes" do
       groups = Pages.groups_for("cloak")
 
       assert Enum.map(groups, fn g -> {g.name, Enum.map(g.pages, & &1.path)} end) ==
                @expected_groups
 
-      assert Enum.count(@all_cloak_paths) == 50
+      assert Enum.count(@all_cloak_paths) == 51
+
+      # Exactly 1 Malibu page, and its title/name has no version number.
+      malibu_pages =
+        groups
+        |> Enum.flat_map(& &1.pages)
+        |> Enum.filter(&String.contains?(String.downcase(&1.name), "malibu"))
+
+      assert [malibu_page] = malibu_pages
+      assert malibu_page.path == "/docs/cloak/work/malibu"
+      assert malibu_page.name == "Malibu"
+      refute Regex.match?(~r/\d+\.\d+/, malibu_page.name)
 
       for legacy <- [
             "/docs/cloak",
@@ -124,7 +136,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
       end
     end
 
-    test "resolves all 50 routes via RouteCatalog, HTML GET, and Markdown .md twin GET" do
+    test "resolves all 51 routes via RouteCatalog, HTML GET, and Markdown .md twin GET" do
       for {path, idx} <- Enum.with_index(@all_cloak_paths) do
         spec =
           case String.split(path, "/", trim: true) do
@@ -329,12 +341,26 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert bio_md =~ "marimo"
       assert bio_md =~ "Wallet Signing: Forbidden (Proposals Only)"
 
-      eco_md = DocsLive.read("/docs/cloak/work/ecosystem").markdown
-      assert eco_md =~ "Pre-beta credits only; USDC payouts are not live"
-      assert eco_md =~ "WorkHostPrimitives"
-      assert eco_md =~ "Arkhai SCM"
-      assert eco_md =~ "POIDH"
-      assert eco_md =~ "IMD"
+      malibu_md = DocsLive.read("/docs/cloak/work/malibu").markdown
+      assert malibu_md =~ "Pre-beta credits only; USDC payouts are not live"
+      assert malibu_md =~ "WorkHostPrimitives"
+      assert malibu_md =~ "api.malibu.tech/v1"
+      assert malibu_md =~ "MemoryGovernor"
+
+      arkhai_md = DocsLive.read("/docs/cloak/work/arkhai").markdown
+      assert arkhai_md =~ "Arkhai SCM"
+      assert arkhai_md =~ "Compare 4 Rails"
+      assert arkhai_md =~ "Verify Hardware"
+
+      imd_md = DocsLive.read("/docs/cloak/work/imd").markdown
+      assert imd_md =~ "IMD"
+      assert imd_md =~ "Run Disclosure Check"
+      assert imd_md =~ "explorer.imd.fun"
+
+      poidh_md = DocsLive.read("/docs/cloak/work/poidh").markdown
+      assert poidh_md =~ "POIDH"
+      assert poidh_md =~ "Verify on chain"
+      assert poidh_md =~ "Check Proof File"
 
       pearl_md = DocsLive.read("/docs/cloak/cloud/pearl").markdown
       assert pearl_md =~ "Store prompts: Unknown / user declared"
@@ -383,7 +409,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert llms_conn.resp_body =~ "# Regents Cloak"
       assert llms_conn.resp_body =~ "/cloak/benchmarks"
       assert llms_conn.resp_body =~ "/cloak/capabilities.json"
-      assert llms_conn.resp_body =~ "Documentation hub (50 pages)"
+      assert llms_conn.resp_body =~ "Documentation hub (51 pages)"
 
       agents_conn =
         %{conn(:get, "/cloak/agents.md") | remote_ip: {10, 241, 90, 2}}
@@ -453,9 +479,9 @@ defmodule RegentsWeb.CloakDocsV010Test do
       # Honesty & product-story regression assertions across refreshed Cloak docs.
       assert darkbloom_md =~ "My apps"
       assert darkbloom_md =~ "Dashboard & Payouts"
-      assert eco_md =~ "Verify on chain"
-      assert eco_md =~ "Check Proof File"
-      assert eco_md =~ "Run Disclosure Check"
+      assert poidh_md =~ "Verify on chain"
+      assert poidh_md =~ "Check Proof File"
+      assert imd_md =~ "Run Disclosure Check"
       assert aztec_md =~ "Zama Confidential Tokens"
       assert aztec_md =~ "SEAL"
 
@@ -464,7 +490,49 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert wallets_md =~ "hardware_derived_software"
     end
 
-    test "contains zero broken internal /docs/ links and zero overstated forbidden phrases across all 50 Cloak docs pages" do
+    test "301-redirects retired duplicate Malibu and bundled ecosystem URLs" do
+      for {old_path, expected_loc} <- [
+            {"/docs/cloak/cloud/malibu", "/docs/cloak/work/malibu"},
+            {"/docs/cloak/cloud/malibu.md", "/docs/cloak/work/malibu.md"},
+            {"/docs/cloak/work/ecosystem", "/docs/cloak/work/arkhai"},
+            {"/docs/cloak/work/ecosystem.md", "/docs/cloak/work/arkhai.md"}
+          ] do
+        resp =
+          %{conn(:get, old_path) | remote_ip: {10, 241, 91, 1}}
+          |> Endpoint.call(Endpoint.init([]))
+
+        assert resp.status == 301, "expected 301 for #{old_path}, got #{resp.status}"
+        assert get_resp_header(resp, "location") == [expected_loc]
+      end
+    end
+
+    test "/docs renders the vGPU hero and colorful clickable company gallery where every card maps to a valid guide" do
+      docs_conn =
+        %{conn(:get, "/docs") | remote_ip: {10, 241, 91, 2}}
+        |> put_req_header("accept", "text/html")
+        |> Endpoint.call(Endpoint.init([]))
+
+      assert docs_conn.status == 200
+      assert docs_conn.resp_body =~ ~s(id="docs-hero")
+      assert docs_conn.resp_body =~ ~s(phx-hook="DocsHeroShader")
+      assert docs_conn.resp_body =~ ~s(phx-hook="DocsHeroInteractive")
+      assert docs_conn.resp_body =~ ~s(id="docs-company-gallery")
+      assert docs_conn.resp_body =~ ~s(phx-hook="DocsGalleryInteractive")
+
+      items = RegentsWeb.Cloak.integrations_gallery()
+      assert length(items) == 41
+
+      for item <- items do
+        assert Pages.page(item.guide_path) != nil,
+               "company card #{item.id} points to missing guide #{item.guide_path}"
+
+        assert docs_conn.resp_body =~ ~s(id="docs-company-#{item.id}")
+        assert docs_conn.resp_body =~ ~s(href="#{item.guide_path}")
+        assert docs_conn.resp_body =~ ~s(data-brand-mark="#{item.icon}")
+      end
+    end
+
+    test "contains zero broken internal /docs/ links and zero overstated forbidden phrases across all 51 Cloak docs pages" do
       forbidden = [
         "verified hack-free",
         "unlinkable zkapi",

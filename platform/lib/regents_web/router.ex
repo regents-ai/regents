@@ -622,6 +622,10 @@ defmodule RegentsWeb.Router do
     get "/security", PublicPagesController, :redirect_security
     get "/ios", PublicPagesController, :redirect_ios
     get "/ios.md", PublicPagesController, :redirect_ios_md
+    get "/docs/cloak/cloud/malibu", PublicPagesController, :redirect_cloak_malibu
+    get "/docs/cloak/cloud/malibu.md", PublicPagesController, :redirect_cloak_malibu_md
+    get "/docs/cloak/work/ecosystem", PublicPagesController, :redirect_cloak_work_ecosystem
+    get "/docs/cloak/work/ecosystem.md", PublicPagesController, :redirect_cloak_work_ecosystem_md
     get "/openapi.json", PublicPagesController, :openapi
     get "/sitemap.xml", PublicPagesController, :sitemap
     get "/robots.txt", PublicPagesController, :robots

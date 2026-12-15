@@ -265,7 +265,6 @@ defmodule RegentsWeb.Components.CloakBrandLogos do
     "/docs/cloak/cloud/akashml" => [%{id: "akashml", label: "AkashML"}],
     "/docs/cloak/cloud/phala" => [%{id: "phala", label: "Phala"}],
     "/docs/cloak/cloud/pearl" => [%{id: "pearl", label: "Pearl Inference"}],
-    "/docs/cloak/cloud/malibu" => [%{id: "malibu", label: "Malibu"}],
     "/docs/cloak/private" => [
       %{id: "privacy-pools", label: "Privacy Pools v2"},
       %{id: "railgun", label: "RAILGUN"},
@@ -295,12 +294,9 @@ defmodule RegentsWeb.Components.CloakBrandLogos do
     ],
     "/docs/cloak/work/yukon" => [%{id: "yukon", label: "Yukon"}],
     "/docs/cloak/work/malibu" => [%{id: "malibu", label: "Malibu"}],
-    "/docs/cloak/work/ecosystem" => [
-      %{id: "arkhai", label: "Arkhai"},
-      %{id: "imd", label: "IMD"},
-      %{id: "poidh", label: "POIDH"},
-      %{id: "malibu", label: "Malibu"}
-    ],
+    "/docs/cloak/work/arkhai" => [%{id: "arkhai", label: "Arkhai"}],
+    "/docs/cloak/work/imd" => [%{id: "imd", label: "IMD"}],
+    "/docs/cloak/work/poidh" => [%{id: "poidh", label: "POIDH"}],
     "/docs/cloak/local/openface-swarm" => [%{id: "openface", label: "OpenFace & Model Swarm"}],
     "/docs/cloak/local/benchmarks" => [%{id: "benchmarks", label: "Cloak Benchmarks"}],
     "/docs/techtree" => [%{id: "techtree", label: "Techtree"}]

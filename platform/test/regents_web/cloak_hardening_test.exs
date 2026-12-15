@@ -877,8 +877,10 @@ defmodule RegentsWeb.CloakHardeningTest do
       # New consolidation docs pages render cleanly with zero overstated claims.
       for path <- [
             "/docs/cloak/trust-and-receipts",
-            "/docs/cloak/cloud/malibu",
             "/docs/cloak/work/malibu",
+            "/docs/cloak/work/arkhai",
+            "/docs/cloak/work/imd",
+            "/docs/cloak/work/poidh",
             "/docs/cloak/devices-and-mobile"
           ] do
         doc_resp =

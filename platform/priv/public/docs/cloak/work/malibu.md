@@ -1,37 +1,63 @@
 > **Updated for Cloak {{cloak_docs_release}} (Mac Beta · 0.11.1 Mac Stable & Win/Linux Beta)**
 
-**Work → Malibu** in Cloak `0.11.0` Beta wraps the external Malibu Apple Silicon provider CLI (`macprovider-cli`) inside Cloak's shared **`WorkHostPrimitives`** verification, posture enforcement, resource arbitration, and owner-approval framework — without bundling proprietary third-party code into Cloak.
+**Malibu** connects Apple Silicon inference and local host coordination into one place inside Cloak—giving you both **Cloud AI → Malibu** (`api.malibu.tech/v1`) for OpenAI-compatible inference and **Work → Malibu** (`macprovider-cli`) for running a verified local Apple Silicon provider host under Cloak's security and memory controls.
 
-> **Honest Scope & Economics Boundary:**
-> - **Dual-Axis Accounting:** Cloak keeps **settled Base USDC payouts**, **MALIBU beta points**, and **advertised/estimated yields** strictly separated so beta points are never displayed as cash balance.
-> - **Hardware & Platform Verification:** Binary discovery checks `~/macprovider/macprovider-cli` first using `O_NOFOLLOW`, owner-only directory verification, and Apple Developer ID verification (`Team YF7XNRJUG4`, `live.malibu.provider.cli`) before executing any command.
-> - **Zero Raw Invite Leaks:** Malibu invite keys (`MAL1-…`) are stored in Keychain, passed only via zeroized `0600` ephemeral files (`MACPROVIDER_REFERRAL_CODE_FILE`), and blocked from MCP tool inputs (`cloak_malibu_*`).
+> **Mandatory Disclosure & Platform Scope:**
+> - **Pre-beta credits only; USDC payouts are not live.** Do not expect guaranteed yield or cashout. Cloak makes no ROI or projected-earnings claims and separates settled **USDC (Base)** payouts from **MALIBU beta points** so points never appear as cash balance.
+> - **No TEE / Plaintext Cloud Serving:** Serving hosts on Malibu read plaintext prompts (`plaintextAccess: gatewayAndServingHost`, `verificationStatus: none`). Cloak never silently fails over confidential or hardware-attested threads onto Malibu—even after Privacy Shield redaction.
+> - **macOS-First:** Both **Cloud AI → Malibu** and **Work → Malibu** are live on Apple Silicon macOS. Windows, Linux, and mobile do not ship the Malibu workspace yet.
 
-## Top Stories (Human + Agent)
+## Part 1: Malibu Cloud Inference (`Cloud AI → Malibu`)
 
-1. **Run a verified Apple Silicon Malibu host without blind installs:** Instead of piping an unverified shell script into `bash`, Cloak verifies `macprovider-cli` for Apple Developer ID signing (`Team YF7XNRJUG4`, `live.malibu.provider.cli`) and Hardened Runtime before running commands. Click **Fetch & Inspect install.sh** to save the installer to a private file, check its SHA-256 and `bash -n` syntax without executing it, and explicitly confirm **Run --dry-run** or **Run Verified Script**. Store your `MAL1-…` invite in **Save to Keychain** so Cloak never logs or echoes it.
-2. **Read live pool capacity with honest economics upfront:** Click **Refresh** on **Live Network Pool** to inspect ready hosts, free slots, median time to first token, decode speed, and 24-hour uptime directly from Malibu, alongside plain-English disclosures separating settled **USDC (Base)** payouts from **MALIBU Points** so beta points are never shown as cash balance. Jump directly to [Cloud AI → Malibu](/docs/cloak/cloud/malibu) with **Set Up Cloud API**.
-3. **Let local coding agents check host status without opening remote access:** Connected local coding agents can inspect host status through read-only local MCP tools (`cloak_malibu_describe`, `cloak_malibu_host_status`) while raw invite keys stay blocked from tool inputs and Remote MCP Bridge requests are denied fail-closed (`-32003`). `Work → Malibu` is macOS-first (`0.11.0-1188` Mac Beta; not shipped on Windows, Linux, or mobile).
+Connect Malibu's OpenAI-compatible Apple Silicon inference network (`https://api.malibu.tech/v1`) behind Cloak's Privacy Shield, Spend Guardrails, and localhost gateway (`127.0.0.1:8742`) without exposing your raw API key to coding tools.
 
-## Universal Resource Coordination (`MemoryGovernor`)
+### 1. Share one Keychain-sealed `mp_…` key across Chat and coding agents
 
-Cloak's `MemoryGovernor` enforces budget admission across heavy models and auxiliary runtimes, and implements the 5-tier `LeasePriority` / `WorkLeaseKind` coordination contract (Work-host caller wiring queued in `0.11.0` Beta; see [`/cloak/capabilities.json`](/cloak/capabilities.json)):
-- **Conservative Single-Lease Default:** At most **1 active background GPU-serving lease** (`Darkbloom`, `Antseed`, or `Malibu`) runs at once under the `WorkLeaseKind` policy.
-- **Checkpoint-Aware Preemption:** Foreground Chat (`ForegroundUser`) and active coding agents (`InteractiveAgent`) can preempt only checkpointable lower-priority leases, while non-preemptible provers and reserved policy/approval headroom remain protected.
-- **Local-Only MCP (`cloak_malibu_describe`, `cloak_malibu_host_status`):** Strictly read-only locally and enforced fail-closed (`-32003`) over Remote MCP Bridge leases.
+Store your Malibu `mp_…` API key once in macOS Keychain (`sh.regents.cloak.malibu`). Cloak Chat, Claude Code, Codex, OpenCode, Pi, and Hermes then call Malibu through Cloak Incognito (`127.0.0.1:8742`) with local secret blocking and spend caps—never reading your raw key. You can use Malibu models explicitly (including new accounts' 1M free tokens/day tier on `GLM 5.3 Flash Uncensored`) and move between **Work → Malibu** and **Cloud AI → Malibu** with **Set Up Cloud API** / **Cloud API Ready**.
+
+### 2. Explicit opt-in, clear receipts, and default-off attribution
+
+- **No Silent Free-Tier Fallback:** Cloak requires explicit opt-in and never auto-routes confidential threads onto Malibu. Exported [Observation Receipts](/docs/cloak/trust-and-receipts) record `verificationStatus: none` and non-TEE provenance transparently.
+- **Security Profile Enforcement:** Switching to **Local only**, **Anon only**, or turning on **Strict Offline Session** blocks Malibu immediately (`403 security_profile_blocked`). Optional Tor routing is available in **All modes**.
+- **Opt-In Cohort Attribution:** Referral attribution stays **OFF by default**, stays blocked under private or strict-ZDR policies, uses an app-level cohort value rather than a user or device ID, and never affects route ranking.
+
+## Part 2: Malibu Work Host (`Work → Malibu`)
+
+**Work → Malibu** manages the external Malibu provider CLI (`macprovider-cli`) through Cloak's shared **`WorkHostPrimitives`** verification, posture enforcement, resource arbitration, and owner-approval controls—without bundling proprietary third-party binaries inside Cloak.
+
+### 1. Verify binaries and inspect installers before running anything
+
+Instead of piping an unverified script into `bash`, Cloak checks `~/macprovider/macprovider-cli` first with `O_NOFOLLOW`, owner-only directory checks, Apple Developer ID verification (`Team YF7XNRJUG4`, `live.malibu.provider.cli`), and Hardened Runtime before running any command.
+
+- Click **Fetch & Inspect install.sh** to save the installer to a private file, inspect its SHA-256 hash and `bash -n` syntax check without executing it, and confirm **Run --dry-run** or **Run Verified Script** yourself.
+- Store your `MAL1-…` invite token with **Save to Keychain**. Cloak passes it only via zeroized `0600` ephemeral files (`MACPROVIDER_REFERRAL_CODE_FILE`), never logs or echoes it, and rejects raw invite tokens in MCP tool inputs.
+
+### 2. Live pool telemetry and honest dual-axis accounting
+
+Click **Refresh** on **Live Network Pool** to inspect ready hosts, free slots, median time to first token, decode speed, and 24-hour uptime directly from Malibu. Cloak keeps **settled Base USDC payouts**, **MALIBU beta points**, and **advertised/estimated yields** strictly separated.
+
+### 3. Universal memory arbitration (`MemoryGovernor`) & local-only MCP
+
+Cloak's `MemoryGovernor` enforces budget admission across heavy models and implements the 5-tier `LeasePriority` / `WorkLeaseKind` coordination contract (live Work-host caller wiring is queued; check [`/cloak/capabilities.json`](/cloak/capabilities.json)):
+- **Single-Lease Default:** At most **1 active background GPU-serving lease** (`Darkbloom`, `Antseed`, or `Malibu`) runs at once under `WorkLeaseKind`.
+- **Foreground Priority:** Interactive Chat (`ForegroundUser`) and active coding agents (`InteractiveAgent`) preempt checkpointable background leases while keeping non-preemptible provers and approval headroom protected.
+- **Local-Only MCP (`cloak_malibu_describe`, `cloak_malibu_host_status`):** Connected local coding agents can inspect host status read-only locally, while Remote MCP Bridge requests are blocked with `-32003` and raw invite keys are rejected in tool inputs.
 
 ## Try combining with…
 
-- [Malibu Cloud Client](/docs/cloak/cloud/malibu) — use `api.malibu.tech/v1` explicitly in Chat or Cloak Incognito.
-- [Darkbloom](/docs/cloak/work/darkbloom) & [Antseed Colony](/docs/cloak/work/antseed) — compare Cloak's Work integrations side by side.
+- [Cloud AI Overview](/docs/cloak/cloud) — compare Malibu against NEAR AI E2EE TEE, Orbio Incognito, Phala, Pearl Inference, and zkAPI.
+- [Darkbloom: Earn When Idle](/docs/cloak/work/darkbloom) & [Antseed Colony](/docs/cloak/work/antseed) — compare Cloak's other Apple Silicon serving and P2P work integrations.
+- [Arkhai SCM](/docs/cloak/work/arkhai), [IMD](/docs/cloak/work/imd) & [POIDH](/docs/cloak/work/poidh) — explore Cloak's other Work integrations.
 
 <details class="docs-agent-details">
 <summary>More Details</summary>
 
 **Written for agents:**
 
-- **External binary verification (`WorkHostPrimitives`):** Checks `~/macprovider/macprovider-cli` first with `O_NOFOLLOW`, owner-only directory checks, and Apple Developer ID verification (`Team YF7XNRJUG4`, `live.malibu.provider.cli`) without bundling proprietary third-party code.
-- **Secret & MCP hygiene:** Malibu invite keys (`MAL1-…`) stay sealed in Keychain, transfer only via zeroized `0600` ephemeral files (`MACPROVIDER_REFERRAL_CODE_FILE`), and are rejected in MCP inputs (`cloak_malibu_*`). `cloak_malibu_describe` and `cloak_malibu_host_status` are strictly read-only locally and fail closed (`-32003`) over Remote MCP Bridge leases.
-- **Dual-axis accounting & `MemoryGovernor`:** Settled Base USDC payouts, MALIBU beta points, and advertised estimates are never merged (beta points never render as cash balance). `MemoryGovernor::try_acquire_work_lease` single-lease arbitration across `Darkbloom`, `Antseed`, and `Malibu` is implemented and unit-tested in `core/crates/cloak-core/src/memory_governor.rs`, while live Work-host caller wiring is queued in `0.11.0` Beta (`implemented`, not yet `enforced` in `/cloak/capabilities.json`). Parse-only `bash -n` + SHA-256 staging is live for `Fetch & Inspect install.sh`.
+- **Code paths:** `MalibuContract.swift`, `MalibuWorkspaceView.swift`, `WorkHostPrimitives`, `core/crates/cloak-core/src/memory_governor.rs`, `core/crates/cloak-core/src/route_eligibility.rs`.
+- **Cloud contract:** `https://api.malibu.tech/v1` (OpenAI-compatible) via Cloak Incognito (`http://127.0.0.1:8742`), `mp_…` sealed in macOS Keychain (`sh.regents.cloak.malibu`), `plaintextAccess: gatewayAndServingHost`, `verificationStatus: none`, blocked (`403 security_profile_blocked`) under `Local only`, `Anon only`, and `Strict Offline Session`. Cohort attribution is OFF by default and decoupled from route ranking.
+- **Work host contract:** Verifies `~/macprovider/macprovider-cli` via `O_NOFOLLOW`, owner-only directory check, and Apple Developer ID (`Team YF7XNRJUG4`, `live.malibu.provider.cli`). Invite keys (`MAL1-…`) stay in Keychain and transfer only via zeroized `0600` `MACPROVIDER_REFERRAL_CODE_FILE`. Parse-only `bash -n` + SHA-256 staging is live for `Fetch & Inspect install.sh`.
+- **MCP tools (`malibu` domain):** `cloak_malibu_describe`, `cloak_malibu_host_status` (strictly read-only locally; blocked `-32003` over Remote MCP Bridge leases; raw invite keys rejected in inputs).
+- **Mandatory honesty notice:** `"Pre-beta credits only; USDC payouts are not live. Do not expect guaranteed yield or cashout. No ROI or projected-earnings claims."` `MemoryGovernor::try_acquire_work_lease` and two-stage property-matched failover (`route_eligibility.rs`) are implemented and unit-tested, queued for live router/caller wiring (`implemented`, not yet `enforced` in `/cloak/capabilities.json`).
 
 </details>

@@ -187,7 +187,7 @@ defmodule RegentsWeb.Docs.Pages do
       id: "cloak",
       name: "Cloak",
       tagline:
-        "Offline local AI, OpenFace Swarm, 14 private cloud providers (+ Pearl & Malibu Beta), Cloak Incognito, Personal Agent Home, private payments, and Local Work across macOS, Windows, Linux, iOS, and Android.",
+        "Offline local AI, OpenFace Swarm, 16 private cloud providers, Cloak Incognito, Personal Agent Home, private payments, and Work across macOS, Windows, Linux, iOS, and Android.",
       home_path: "/docs/cloak",
       app_path: "/cloak",
       app_label: "Open Cloak",
@@ -398,17 +398,10 @@ defmodule RegentsWeb.Docs.Pages do
            },
            %{
              key: "cloak/cloud/pearl",
-             name: "Pearl Inference (0.11.0 Beta)",
+             name: "Pearl Inference",
              description:
                "Prepaid USD Global, strict Enterprise EU, and HTTPS custom Pearl endpoints with dynamic GET /models, local JSON Schema validation, and honest prompt-storage disclosure.",
              source: {:cloak_file, "cloud/pearl"}
-           },
-           %{
-             key: "cloak/cloud/malibu",
-             name: "Malibu (0.11.0 Beta)",
-             description:
-               "Opt-in OpenAI-compatible Apple Silicon inference network with honest non-TEE plaintext disclosure, Keychain sealing, and default-off cohort attribution.",
-             source: {:cloak_file, "cloud/malibu"}
            }
          ]},
         {"Apps (Cloak Incognito)",
@@ -521,17 +514,31 @@ defmodule RegentsWeb.Docs.Pages do
            },
            %{
              key: "cloak/work/malibu",
-             name: "Malibu Work Host (0.11.0 Beta)",
+             name: "Malibu",
              description:
-               "Manage macprovider-cli through WorkHostPrimitives, dual-axis USDC vs points accounting, universal MemoryGovernor 5-tier priority, and local-only MCP.",
+               "Opt-in Apple Silicon cloud inference (api.malibu.tech/v1) and verified local macprovider-cli hosting with Keychain sealing, dual-axis USDC vs beta points accounting, MemoryGovernor arbitration, and local-only MCP.",
              source: {:cloak_file, "work/malibu"}
            },
            %{
-             key: "cloak/work/ecosystem",
-             name: "Arkhai, IMD, POIDH & Malibu",
+             key: "cloak/work/arkhai",
+             name: "Arkhai SCM",
              description:
-               "Arkhai SCM / Alkahest GPU quotes & escrow, IMD worker/job inspection, POIDH proof bounty drafts, and Malibu (pre-beta credits only; USDC payouts not live).",
-             source: {:cloak_file, "work/ecosystem"}
+               "Compare local Mac and external GPU quotes, scrub pasted quotes locally, stage two-step Touch ID Alkahest simulations, and verify delivered hardware truth.",
+             source: {:cloak_file, "work/arkhai"}
+           },
+           %{
+             key: "cloak/work/imd",
+             name: "IMD",
+             description:
+               "Run local disclosure checks on public AI briefs before browser handoff, inspect public workers and jobs on api.imd.fun, and connect 6 read/draft cloak_imd_* MCP tools.",
+             source: {:cloak_file, "work/imd"}
+           },
+           %{
+             key: "cloak/work/poidh",
+             name: "POIDH",
+             description:
+               "Verify POIDH v3 proof bounties directly on chain, scrub EXIF metadata and secrets from proof files locally, and inspect pull-payment withdrawals with zero wallet custody.",
+             source: {:cloak_file, "work/poidh"}
            }
          ]},
         {"Settings & Reference",

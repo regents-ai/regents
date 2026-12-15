@@ -315,6 +315,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
                 ]}
                 data-logo-surface={CloakBrandLogos.surface_for(item.icon)}
                 data-logo-pair={item.icon == "bio-molecule" && "true"}
+                data-brand-mark={item.icon}
                 aria-hidden="true"
               >
                 <.integration_mark id={item.icon} />
@@ -972,9 +973,9 @@ defmodule RegentsWeb.Cloak.CloakLive do
           {Cloak.caution()}
           <.link navigate={~p"/cloak/install"}>Install &amp; checksums</.link>, <.link navigate={
             ~p"/cloak/vs"
-          }>Compare</.link>, <a href={
-            Cloak.docs_path()
-          }>Docs</a>, <a href={Cloak.trust_boundaries_path()}>Trust boundaries</a>, <a href="/docs/cloak/wallets">Wallet security</a>, <a href="/docs/iphone">iPhone beta</a>, <a
+          }>Compare</.link>, <a href={Cloak.docs_path()}>Docs</a>, <a href={
+            Cloak.trust_boundaries_path()
+          }>Trust boundaries</a>, <a href="/docs/cloak/wallets">Wallet security</a>, <a href="/docs/iphone">iPhone beta</a>, <a
             href={Cloak.feedback().href}
             target="_blank"
             rel="noopener noreferrer"

@@ -1,8 +1,9 @@
 defmodule RegentsWeb.DocsLive do
   @moduledoc """
   Unified developer documentation for every Regents Labs product inside the
-  product shell: cross-product search, Ask AI, the page and its "On this page"
-  list. The shared shell holds the guide navigation.
+  product shell: cross-product search, Ask AI, the vGPU + Anime.js central hero
+  and clickable colorful company guides gallery on `/docs`, the guide prose,
+  and its "On this page" list. The shared shell holds the guide navigation.
 
   Words come from `RegentsWeb.Docs`. The `Docs` hook runs cross-product search,
   the table of contents and the Ask AI menu.
@@ -11,12 +12,28 @@ defmodule RegentsWeb.DocsLive do
   use RegentsWeb, :html
 
   alias Phoenix.LiveView.JS
+  alias RegentsWeb.{Cloak, Docs, PublicDocuments}
   alias RegentsWeb.Components.{CloakBrandLogos, RegentLinks, ValueCardCatalog, ValueCards}
-  alias RegentsWeb.{Docs, Docs.Pages, PublicDocuments}
+  alias RegentsWeb.Docs.Pages
 
   # Order of product cards on the `/docs` overview hub (products in canonical
   # marketing order, followed by the shared Regents platform docs).
   @hub_product_order ~w(cloak techtree keyfleet autolaunch patchbay regents)
+
+  @company_gallery_groups [
+    %{id: "all", label: "All companies"},
+    %{id: "local", label: "Local AI"},
+    %{id: "cloud", label: "Cloud AI"},
+    %{id: "work", label: "Work & Science"},
+    %{id: "private", label: "Private Money"}
+  ]
+
+  @hero_modes [
+    %{id: "all", label: "All Systems"},
+    %{id: "cloak", label: "Cloak"},
+    %{id: "techtree", label: "Techtree"},
+    %{id: "protocols", label: "Protocols"}
+  ]
 
   @doc "What the docs page at `path` shows."
   def read(path) do
@@ -29,6 +46,7 @@ defmodule RegentsWeb.DocsLive do
     {github_url, github_name} = github_source(page.path, product)
     ask = "Read #{PublicDocuments.url(page.path)} so you can answer questions about it."
     brand_logos = CloakBrandLogos.docs_brands_for_path(page.path)
+    company_gallery = company_gallery(page.path)
 
     %{
       page: page,
@@ -36,7 +54,12 @@ defmodule RegentsWeb.DocsLive do
       product: product,
       brand_logos: brand_logos,
       brand_logos_stacked?: CloakBrandLogos.stacked_header?(brand_logos),
+      is_home: page.path == "/docs",
       hub_cards: hub_cards(page.path),
+      company_gallery: company_gallery,
+      company_group_counts: company_group_counts(company_gallery),
+      company_groups: @company_gallery_groups,
+      hero_modes: @hero_modes,
       value_cards: ValueCardCatalog.for_docs_page(page.path),
       html: html,
       toc: toc,
@@ -77,6 +100,28 @@ defmodule RegentsWeb.DocsLive do
   end
 
   defp hub_cards(_path), do: []
+
+  defp company_gallery(path) when path in ["/docs", "/docs/cloak"] do
+    Enum.map(Cloak.integrations_gallery(), fn item ->
+      guide_path = Map.fetch!(item, :guide_path)
+
+      Map.merge(item, %{
+        guide_path: guide_path,
+        search_hay:
+          String.downcase("#{item.name} #{item.subtitle} #{item.group_label} #{item.id}")
+      })
+    end)
+  end
+
+  defp company_gallery(_path), do: []
+
+  defp company_group_counts([]), do: %{}
+
+  defp company_group_counts(items) do
+    Enum.reduce(items, %{"all" => length(items)}, fn item, acc ->
+      Map.update(acc, item.group, 1, &(&1 + 1))
+    end)
+  end
 
   defp page_count_label(1), do: "1 page"
   defp page_count_label(count), do: "#{count} pages"
@@ -130,9 +175,108 @@ defmodule RegentsWeb.DocsLive do
         </header>
       </div>
 
-      <div class="docs-body">
-        <article id="docs-article" class="docs-article" tabindex="-1">
-          <nav class="docs-crumbs" aria-label="Breadcrumb">
+      <div class={["docs-body", @docs.is_home && "docs-body--home"]}>
+        <article
+          id="docs-article"
+          class={["docs-article", @docs.is_home && "docs-article--home"]}
+          tabindex="-1"
+        >
+          <section
+            :if={@docs.is_home}
+            id="docs-hero"
+            class="docs-hero"
+            phx-hook="DocsHeroInteractive"
+            data-docs-hero-mode="all"
+            aria-labelledby="docs-hero-title"
+          >
+            <div
+              id="docs-hero-stage"
+              class="docs-hero__stage"
+              phx-hook="DocsHeroShader"
+              data-docs-hero-mode="all"
+            >
+              <div class="docs-hero__still" aria-hidden="true"></div>
+              <canvas
+                class="docs-hero__canvas"
+                phx-update="ignore"
+                id="docs-hero-canvas"
+                aria-hidden="true"
+              ></canvas>
+            </div>
+
+            <div class="docs-hero__chrome">
+              <div class="docs-hero__topbar" data-docs-hero-reveal>
+                <span class="docs-hero__eyebrow">
+                  <span class="docs-hero__pulse" aria-hidden="true"></span>
+                  <span>Regents Labs · Documentation</span>
+                </span>
+
+                <div class="docs-hero__controls">
+                  <div class="docs-hero__modes" role="group" aria-label="Spectrum focus">
+                    <button
+                      :for={{mode, idx} <- Enum.with_index(@docs.hero_modes)}
+                      type="button"
+                      class="docs-hero__mode-btn"
+                      data-docs-hero-mode={mode.id}
+                      data-active={to_string(idx == 0)}
+                      aria-pressed={to_string(idx == 0)}
+                    >
+                      {mode.label}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    class="docs-hero__motion-btn"
+                    data-docs-motion-toggle
+                    data-label-pause="Pause motion"
+                    data-label-resume="Play motion"
+                    aria-pressed="false"
+                  >
+                    <span data-docs-motion-label>Pause motion</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="docs-hero__content">
+                <h1 id="docs-hero-title" class="docs-hero__title" data-docs-hero-reveal>
+                  {@docs.heading}
+                </h1>
+                <p class="docs-hero__lede" data-docs-hero-reveal>
+                  {@docs.description}
+                </p>
+
+                <div class="docs-hero__actions" data-docs-hero-reveal>
+                  <.link navigate={~p"/docs/cloak"} class="docs-hero__cta docs-hero__cta--primary">
+                    Explore Cloak Docs
+                  </.link>
+                  <a href="#docs-company-gallery" class="docs-hero__cta docs-hero__cta--ghost">
+                    Company Guides
+                  </a>
+                  <.guide_tools docs={@docs} />
+                </div>
+              </div>
+
+              <div class="docs-hero__telemetry" data-docs-hero-reveal>
+                <span class="docs-hero__stat">
+                  <strong>6</strong> Product suites
+                </span>
+                <span class="docs-hero__stat">
+                  <strong>{length(@docs.company_gallery)}</strong> Ecosystem guides
+                </span>
+                <span class="docs-hero__stat">
+                  <a href={~p"/llms.txt"}>llms.txt</a>
+                </span>
+                <span class="docs-hero__stat">
+                  <a href={~p"/openapi.json"}>OpenAPI</a>
+                </span>
+                <span class="docs-hero__stat">
+                  <a href={@docs.product.app_path}>{@docs.product.app_label} →</a>
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <nav :if={!@docs.is_home} class="docs-crumbs" aria-label="Breadcrumb">
             <ol>
               <li><.link navigate={~p"/docs"}>Docs</.link></li>
               <li :if={@docs.page.path != "/docs"}>
@@ -143,7 +287,7 @@ defmodule RegentsWeb.DocsLive do
           </nav>
 
           <div
-            :if={@docs.brand_logos != []}
+            :if={!@docs.is_home && @docs.brand_logos != []}
             class={[
               "docs-title-row",
               @docs.brand_logos_stacked? && "docs-title-row--stacked"
@@ -152,8 +296,10 @@ defmodule RegentsWeb.DocsLive do
             <CloakBrandLogos.docs_header_logos brands={@docs.brand_logos} />
             <h1 class="docs-title">{@docs.heading}</h1>
           </div>
-          <h1 :if={@docs.brand_logos == []} class="docs-title">{@docs.heading}</h1>
-          <p class="docs-lede">{@docs.description}</p>
+          <h1 :if={!@docs.is_home && @docs.brand_logos == []} class="docs-title">
+            {@docs.heading}
+          </h1>
+          <p :if={!@docs.is_home} class="docs-lede">{@docs.description}</p>
 
           <div :if={@iphone_beta?} class="docs-actions">
             <a
@@ -165,7 +311,7 @@ defmodule RegentsWeb.DocsLive do
             </a>
           </div>
 
-          <div :if={!@iphone_beta?} class="docs-actions">
+          <div :if={!@iphone_beta? && !@docs.is_home} class="docs-actions">
             <.guide_tools docs={@docs} />
             <a
               :if={@docs.product.id in ~w(keyfleet patchbay techtree autolaunch)}
@@ -197,14 +343,13 @@ defmodule RegentsWeb.DocsLive do
             </.link>
           </section>
 
-          <nav
-            :if={@docs.page.path == "/docs"}
-            class="docs-resources"
-            aria-label="Developer resources"
-          >
-            <a href={~p"/llms.txt"}>llms.txt</a>
-            <a href={~p"/openapi.json"}>OpenAPI</a>
-          </nav>
+          <.company_gallery_section
+            :if={@docs.company_gallery != []}
+            items={@docs.company_gallery}
+            groups={@docs.company_groups}
+            counts={@docs.company_group_counts}
+            wide={@docs.is_home}
+          />
 
           <details
             :if={!@iphone_beta? && @docs.toc != []}
@@ -265,6 +410,118 @@ defmodule RegentsWeb.DocsLive do
         </aside>
       </div>
     </div>
+    """
+  end
+
+  attr :items, :list, required: true
+  attr :groups, :list, required: true
+  attr :counts, :map, required: true
+  attr :wide, :boolean, default: false
+
+  defp company_gallery_section(assigns) do
+    ~H"""
+    <section
+      id="docs-company-gallery"
+      class={["docs-gallery", @wide && "docs-gallery--wide"]}
+      phx-hook="DocsGalleryInteractive"
+      aria-labelledby="docs-company-gallery-heading"
+    >
+      <div class="docs-gallery__head">
+        <div class="docs-gallery__title-wrap">
+          <h2 id="docs-company-gallery-heading" class="docs-gallery__title">
+            Company &amp; Integration Guides
+          </h2>
+          <span class="docs-gallery__count" data-docs-gallery-count>
+            {length(@items)}
+          </span>
+        </div>
+        <p class="docs-gallery__sub">
+          Every model lab, local engine, private cloud provider, work network, and private payment rail integrated in Cloak — click any card to jump straight to its guide.
+        </p>
+      </div>
+
+      <div class="docs-gallery__toolbar">
+        <div class="docs-gallery__groups" role="group" aria-label="Filter guides by category">
+          <button
+            :for={{group, idx} <- Enum.with_index(@groups)}
+            type="button"
+            class="docs-gallery__group-btn"
+            data-docs-gallery-group={group.id}
+            data-active={to_string(idx == 0)}
+            aria-pressed={to_string(idx == 0)}
+          >
+            <span>{group.label}</span>
+            <span class="docs-gallery__group-count">
+              {Map.get(@counts, group.id, 0)}
+            </span>
+          </button>
+        </div>
+
+        <div class="docs-gallery__search-wrap">
+          <input
+            type="search"
+            class="docs-gallery__search"
+            placeholder="Filter companies or rails…"
+            aria-label="Filter company guides"
+            data-docs-gallery-search
+          />
+          <button
+            type="button"
+            class="docs-gallery__clear"
+            data-docs-gallery-clear
+            hidden
+          >
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <div class="docs-gallery__grid" data-docs-gallery-grid>
+        <.link
+          :for={item <- @items}
+          id={"docs-company-#{item.id}"}
+          navigate={item.guide_path}
+          class="docs-gallery__card"
+          data-docs-gallery-card={item.id}
+          data-docs-gallery-card-group={item.group}
+          data-docs-gallery-card-hay={item.search_hay}
+          data-brand-mark={item.icon}
+        >
+          <div class="docs-gallery__card-top">
+            <span
+              class={[
+                "docs-gallery__logo",
+                Map.get(item, :wide_icon) && "docs-gallery__logo--wide"
+              ]}
+              data-brand-mark={item.icon}
+              data-logo-surface={CloakBrandLogos.surface_for(item.icon)}
+              data-logo-pair={item.icon == "bio-molecule" && "true"}
+              aria-hidden="true"
+            >
+              <CloakBrandLogos.brand_mark id={item.icon} variant="gallery" />
+            </span>
+            <span class="docs-gallery__arrow" aria-hidden="true">→</span>
+          </div>
+
+          <div class="docs-gallery__card-body">
+            <strong class="docs-gallery__card-name">{item.name}</strong>
+            <span class="docs-gallery__card-sub">{item.subtitle}</span>
+          </div>
+
+          <div class="docs-gallery__card-foot">
+            <span class="docs-gallery__card-group">{item.group_label}</span>
+            <span class="docs-gallery__card-cta">Guide</span>
+          </div>
+        </.link>
+      </div>
+
+      <div class="docs-gallery__empty" data-docs-gallery-empty hidden>
+        <p>No company guides match that filter.</p>
+        <button type="button" class="docs-gallery__reset" data-docs-gallery-reset>
+          Show all guides
+        </button>
+      </div>
+    </section>
     """
   end
 
