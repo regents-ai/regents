@@ -676,7 +676,7 @@
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 6px 10px;
+  gap: 8px 18px;
   margin-block-start: 8px;
   font-size: 0.875rem;
   color: var(--color-fg-muted);

@@ -451,7 +451,7 @@ export const MarketingPage: Hook = {
         const statusEl = host?.querySelector<HTMLElement>("[data-share-status]") ?? null
         const message =
           shareUrl && text
-            ? `Opened ${label} · copied`
+            ? `Opened ${label}, copied`
             : outcome === "copied"
               ? `Copied for ${label}`
               : copyStatusMessage(outcome)

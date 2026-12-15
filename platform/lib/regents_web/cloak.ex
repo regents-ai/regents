@@ -137,7 +137,7 @@ defmodule RegentsWeb.Cloak do
       title: "Run fast AI on your Mac, no setup required",
       body:
         "Pick one model sized for your hardware and chat offline—no account, no Python setup, and no cloud bill. Your Mac apps and coding agents share that same local model while Cloak manages memory and frees it automatically when you stop.",
-      status: "Live · 0.11.0 Beta",
+      status: "Live (0.11.0 Beta)",
       status_tone: "live",
       href: "/docs/cloak/local/models",
       cta: "Read Local Models guide"
@@ -149,7 +149,7 @@ defmodule RegentsWeb.Cloak do
       title: "Find and verify open AI models privately",
       body:
         "Sync an Ed25519-verified OpenFace catalog snapshot once, search offline with zero query leaks, and download only the quantization your machine fits. Export verified bundles into your Hugging Face cache at zero extra disk space for local chat and coding agents.",
-      status: "Live · 0.11.0 Beta",
+      status: "Live (0.11.0 Beta)",
       status_tone: "live",
       href: "/docs/cloak/local/openface-swarm",
       cta: "Read Model Swarm guide"
@@ -161,7 +161,7 @@ defmodule RegentsWeb.Cloak do
       title: "Let agents use secrets without saving them",
       body:
         "Coding agents can read a 1Password secret, sign a Git commit, or open a timed SSH session without saving keys or .env files on disk. Every request pauses for Touch ID, Windows Hello, or Linux Polkit, and remote tunnels shut off automatically in Local only or Offline Session.",
-      status: "Live · Mac, Win & Linux",
+      status: "Live (Mac, Win & Linux)",
       status_tone: "live",
       href: "/docs/cloak/local/secrets-broker",
       cta: "Read Secrets & SSH guide"
@@ -173,7 +173,7 @@ defmodule RegentsWeb.Cloak do
       title: "Hand off work between your agents offline",
       body:
         "Save approved folders, private terms, and notes once in a Project Context Pack so Claude Code and Codex pick up where another agent left off—even offline. Agents rehearse drafts for your review, nothing writes until you approve, and every file is checked for secrets and tampering.",
-      status: "Live · Mac Beta & CLI",
+      status: "Live (Mac Beta & CLI)",
       status_tone: "live",
       href: "/docs/cloak/apps",
       cta: "Read Agent Home guide"
@@ -187,7 +187,7 @@ defmodule RegentsWeb.Cloak do
       title: "See and scrub what leaves your Mac before it sends",
       body:
         "When you or a coding agent calls any of Cloak's 16 cloud providers, Cloak catches leaked API keys and swaps names, emails, and private terms for placeholders locally first. Inspect the exact wire prompt and estimated cost in one calm review sheet, then get real details restored in the reply.",
-      status: "Live · 0.11.0 Beta",
+      status: "Live (0.11.0 Beta)",
       status_tone: "live",
       href: "/docs/cloak/cloud",
       cta: "Read Cloud AI guide"
@@ -199,7 +199,7 @@ defmodule RegentsWeb.Cloak do
       title: "Give your AI tools a daily spend cap, not a card",
       body:
         "Fund a small working balance once and let chat and coding tools pay per request across Venice, Surplus, Boundless, OpenGradient, and Taskmarket. Cloak enforces $5 daily, $50 monthly, and $0.50 per-request caps locally, requires Touch ID for wallet approvals, and locks spending in Local only mode.",
-      status: "Live · 0.11.0 Beta",
+      status: "Live (0.11.0 Beta)",
       status_tone: "live",
       href: "/docs/cloak/wallets",
       cta: "Read Wallets & Caps guide"
@@ -211,7 +211,7 @@ defmodule RegentsWeb.Cloak do
       title: "Let agents use Pearl while you hold the key and limits",
       body:
         "Save your prepaid USD Pearl API key once in macOS Keychain, pin Global or strict Enterprise EU residency with zero silent fallback, and wire OpenCode, Aider, Continue, or Cline in one click. Cloak validates JSON locally and holds risky tool calls for Touch ID approval.",
-      status: "Live · Mac Beta",
+      status: "Live (Mac Beta)",
       status_tone: "live",
       href: "/docs/cloak/cloud/pearl",
       cta: "Read Pearl guide"
@@ -225,7 +225,7 @@ defmodule RegentsWeb.Cloak do
       title: "Fund your AI without linking your personal wallet",
       body:
         "Move ETH or USDC from public balances or agent earnings into Privacy Pools v2 over Tor so your deposit and payout never link on-chain. Top up Venice, Surplus, OpenGradient, Taskmarket, or zkAPI through a fresh one-time address, with an unconditional Ragequit exit even if screening servers go offline.",
-      status: "Live · 0.11.0 Beta",
+      status: "Live (0.11.0 Beta)",
       status_tone: "live",
       href: "/docs/cloak/private/privacy-pools-v2",
       cta: "Read Privacy Pools v2 guide"
@@ -237,7 +237,7 @@ defmodule RegentsWeb.Cloak do
       title: "See what a transaction really does before signing",
       body:
         "Scan old ERC-20 token approvals over Tor and build exact revoke plans in plain English inside the native app—no browser proxy or mkcert root certificate. Cloak flags unlimited approvals and locks every field so nothing can change between your review and Touch ID.",
-      status: "Live scan · Preview revoke",
+      status: "Live scan, Preview revoke",
       status_tone: "preview",
       href: "/docs/cloak/wallets",
       cta: "Read Clear-Signing guide"
@@ -249,7 +249,7 @@ defmodule RegentsWeb.Cloak do
       title: "Verify every fee and keep private memos off AI",
       body:
         "Test RAILGUN 0zk viewing keys, fail-closed Chainlink oracle fee checks, and USB-only hardware-derived custody on Test Chain and Sepolia while mainnet RAILGUN stays locked pending audit. Send shielded-only Zcash Orchard memos on Testnet Beta that stay invisible to Chat and connected agents.",
-      status: "Testnet & Preview · Mac Beta",
+      status: "Testnet & Preview (Mac Beta)",
       status_tone: "preview",
       href: "/docs/cloak/private",
       cta: "Read Private Funds guide"
@@ -261,7 +261,7 @@ defmodule RegentsWeb.Cloak do
       title: "Preview next-generation privacy rails safely",
       body:
         "In compile-time dev builds only (excluded from public Cloak releases), inspect confidential Zama Sepolia payment drafts without exposing your balance, test 7-day reclaimable SEAL testnet sends, sandbox Aztec private notes, and verify Tacit STARFISH V2 archives locally.",
-      status: "Dev Preview · Not in public release",
+      status: "Dev Preview (Not in public release)",
       status_tone: "dev",
       href: "/docs/cloak/private/aztec-tacit",
       cta: "Read Dev-Preview rails guide"
@@ -275,7 +275,7 @@ defmodule RegentsWeb.Cloak do
       title: "Earn USDC with local agents while you hold the keys",
       body:
         "Let local models and coding agents browse paid Taskmarket bounties, work in isolated drafts, and scan deliverables for secrets before anything leaves your computer. You keep OS-sealed keys, approve every claim or payout yourself, and route earnings into Private Funds in a clear 2-step Tor flow.",
-      status: "Live · Mac, Win & Linux",
+      status: "Live (Mac, Win & Linux)",
       status_tone: "live",
       href: "/docs/cloak/work/taskmarket",
       cta: "Read Taskmarket guide"
@@ -287,7 +287,7 @@ defmodule RegentsWeb.Cloak do
       title: "Use idle Mac power without slowing your work",
       body:
         "Serve open-weight models for your own apps or earn from idle Apple Silicon memory while Cloak enforces RAM, battery, thermal, and quiet-hour limits. Instant Handoff puts your own prompts first, and turning on Offline Session stops network earning right away.",
-      status: "Live · macOS 27+ Apple Silicon",
+      status: "Live (macOS 27+ Apple Silicon)",
       status_tone: "live",
       href: "/docs/cloak/work/darkbloom",
       cta: "Read Darkbloom guide"
@@ -299,7 +299,7 @@ defmodule RegentsWeb.Cloak do
       title: "Compare peer compute or run a verified Mac host",
       body:
         "Price up to 5,000 Antseed peer offers side by side or share an idle local model with one-click Stop and Chat return. Or check Malibu live Apple Silicon pool capacity, inspect signed host installers before running, and keep invite and API keys sealed in Keychain.",
-      status: "Live · Mac Beta",
+      status: "Live (Mac Beta)",
       status_tone: "live",
       href: "/docs/cloak/work/antseed",
       cta: "Read Antseed & Malibu guides"
@@ -311,7 +311,7 @@ defmodule RegentsWeb.Cloak do
       title: "Explore proteins locally on your Mac",
       body:
         "Inspect 3D protein conformations locally with BioEmu2-MLX and jump straight into a local marimo notebook with network off so unpublished sequences stay on your Mac. Agents propose edits and literature summaries while Molecule Lab uploads wait for local leak scans and your approval.",
-      status: "Live · Mac Beta",
+      status: "Live (Mac Beta)",
       status_tone: "live",
       href: "/docs/cloak/work/bio-molecule",
       cta: "Read Bio & Molecule guide"
@@ -323,7 +323,7 @@ defmodule RegentsWeb.Cloak do
       title: "Run coding agents on Yukon without leaking keys",
       body:
         "Route Claude Code, Codex, OpenCode, or Pi through Cloak Incognito with live spend caps, zero-execution local checkout pre-flight checks, and a shared Research Ledger against Frontier and Pareto charts—with honest model attribution and zero hidden Yukon CLI calls.",
-      status: "Live · Mac Beta & Win/Linux",
+      status: "Live (Mac Beta & Win/Linux)",
       status_tone: "live",
       href: "/docs/cloak/work/yukon",
       cta: "Read Yukon guide"
@@ -335,7 +335,7 @@ defmodule RegentsWeb.Cloak do
       title: "Shop GPU power with your agent, approve with Touch ID",
       body:
         "Check whether a job fits on your Mac for $0 first, or paste messy GPU quotes to extract, scrub, and compare them locally. Coding agents propose bounded deals while you verify delivered hardware truth and approve in two Touch ID steps—currently in local simulation with zero on-chain spend.",
-      status: "Live · Local simulation",
+      status: "Live (Local simulation)",
       status_tone: "preview",
       href: "/docs/cloak/work/ecosystem",
       cta: "Read Arkhai SCM guide"
@@ -347,7 +347,7 @@ defmodule RegentsWeb.Cloak do
       title: "Verify proof bounties and scrub public AI briefs",
       body:
         "Verify POIDH v3 photo bounties directly on chain, strip EXIF metadata and scan proof files locally with zero uploads, or check IMD public AI briefs against your private notes and library before confirming a browser handoff—all with zero wallet custody.",
-      status: "Live · Read-only & zero-custody",
+      status: "Live (Read-only & zero-custody)",
       status_tone: "live",
       href: "/docs/cloak/work/ecosystem",
       cta: "Read POIDH & IMD guide"
@@ -634,38 +634,38 @@ defmodule RegentsWeb.Cloak do
   @mode_cards [
     %{
       id: "local",
-      ram: "8 GB–64 GB+ · macOS-first + Win/Linux · $0",
+      ram: "8 GB–64 GB+, macOS-first + Win/Linux, $0",
       name: "Offline, local AI",
       body:
         "Hardware-matched open models (Qwen 3.5 4B on 8 GB+, Inkling 2 Mini on Apple MLX at ~74 tok/s on M4 Max, Qwen4-35B-A3B, Qwen 3.8 27B & Qwen 3.8 Flash Next, experimental EXL3 evals, hardened Ollama/HF caches, MLX LoRA, and mlx-serve / LM Studio loopback discovery) at $0 — plus OpenFace / Model Swarm + Pirate Face, first-class marimo Notebooks, local BioEmu2-MLX, Local Voice Notes, offline RAG, and signed Cloak Benchmarks.",
       credit: [
         {:text, "Explore "},
         {:link, "Cloak Benchmarks", "/cloak/benchmarks"},
-        {:text, " · "},
+        {:text, ", "},
         {:link, "Thinking Machines", "https://thinkingmachines.ai"},
-        {:text, " · "},
+        {:text, ", "},
         {:link, "BenchLM vs GPT-5", "https://benchlm.ai/compare/gpt-5-vs-inkling-2-mini"}
       ]
     },
     %{
       id: "private-cloud",
-      ram: "19 Provider defs · 16 Cloud providers (0.11.0 Beta)",
+      ram: "19 Provider defs, 16 Cloud providers (0.11.0 Beta)",
       name: "Private cloud AI aggregator",
       body:
         "Unites 19 provider definitions (local + 16 cloud taxonomy providers: 14 core providers — NEAR AI E2EE v4 TEE, Venice Private/TEE + DIEM, Boundless Tempo MPP, Surplus :zdr, Phala gateway proofs, Orbio, OpenGradient, Chutes, Prime, OpenRouter, Engy, DeepInfra, AkashML, and zkAPI over Tor — plus Pearl Inference Global/Enterprise EU and Malibu pre-beta credits on 0.11.0 Beta) governed by PolicyEpoch, Local only / Anon only / All modes, Strict Offline Session, and Cloak Incognito (127.0.0.1:8742).",
       credit: [
         {:link, "NEAR AI", "https://cloud.near.ai"},
-        {:text, " · "},
+        {:text, ", "},
         {:link, "Venice", "https://venice.ai"},
-        {:text, " · "},
+        {:text, ", "},
         {:link, "Boundless", "https://boundless.network"},
-        {:text, " · "},
+        {:text, ", "},
         {:link, "Cloud Docs", "/docs/cloak/cloud"}
       ]
     },
     %{
       id: "private-money",
-      ram: "47 TLA+ (219 configs) · 13 Lean 4 · 6 Z3",
+      ram: "47 TLA+ (219 configs), 13 Lean 4, 6 Z3",
       name: "Private money for you and your agents",
       body:
         "Private crypto payments across Privacy Pools v2 (ASP-independent ragequit, unconditional verifier codehash checks, Base ppUSDC → x402 handoff, and Base/L2 ENS over Tor), RAILGUN, Shielded Wallet (sandboxed + hardware policy), one-time zkAPI credentials, keyless Base x402 USDC, Tempo MPP, and dev-gated LeanSPHINCS / EIP-8141 Frames — plus sandboxed testnet-only Aztec Stage 1 and dev-preview Tacit/STARFISH (excluded from prod bundles), Spend Guardrails, Relay.link bridging, and .cloakvault backups.",
@@ -676,7 +676,7 @@ defmodule RegentsWeb.Cloak do
     },
     %{
       id: "serving",
-      ram: "Darkbloom Earn (0% cut) · Taskmarket · Antseed · Science",
+      ram: "Darkbloom Earn (0% cut), Taskmarket, Antseed, Science",
       name: "Earn when your computer is idle",
       body:
         "Serve idle Apple Silicon on Darkbloom (0% Cloak cut, live on macOS 27+), complete local-first Taskmarket bounties (isolated drafts & preflight), browse and coordinate Antseed Colony offers, and work inside 0.11.0 Beta workbenches for Bio & Molecule (non-ZK, Rights interpretation: Not computed by Cloak), Yukon Research Workbench, Arkhai SCM / Alkahest, IMD, POIDH, and Malibu (pre-beta credits only; USDC payouts not live) with battery, thermal, and Quiet Hours guardrails.",
@@ -685,7 +685,7 @@ defmodule RegentsWeb.Cloak do
         {:link, "EigenLayer", "https://eigenlayer.xyz"},
         {:text, "'s "},
         {:link, "Darkbloom", "https://darkbloom.dev"},
-        {:text, " · "},
+        {:text, ", "},
         {:link, "Antseed", "https://antseed.com"}
       ]
     }
@@ -835,7 +835,7 @@ defmodule RegentsWeb.Cloak do
       name: "Thinking Machines",
       group: "local",
       group_label: "Local AI",
-      subtitle: "Inkling 2 Mini · Offline Apple MLX",
+      subtitle: "Inkling 2 Mini, Offline Apple MLX",
       href: "https://thinkingmachines.ai",
       icon: "thinking-machines",
       wide_icon: true,
@@ -846,7 +846,7 @@ defmodule RegentsWeb.Cloak do
       name: "Qwen",
       group: "local",
       group_label: "Local AI",
-      subtitle: "Qwen 4, 3.8 & 3.5 · Local & Rewriter",
+      subtitle: "Qwen 4, 3.8 & 3.5 — Local & Rewriter",
       href: "https://qwen.ai",
       icon: "qwen",
       tags: ["offline"]
@@ -895,7 +895,7 @@ defmodule RegentsWeb.Cloak do
       id: "openface-swarm",
       name: "OpenFace & Model Swarm",
       group: "local",
-      group_label: "Local AI · 0.11.0 Beta",
+      group_label: "Local AI (0.11.0 Beta)",
       subtitle: "Decentralized HF, Pirate Face & Tor .onion",
       href: "/docs/cloak/local/openface-swarm",
       icon: "openface",
@@ -905,7 +905,7 @@ defmodule RegentsWeb.Cloak do
       id: "marimo-notebooks",
       name: "marimo Notebooks",
       group: "local",
-      group_label: "Local AI · 0.11.0 Beta",
+      group_label: "Local AI (0.11.0 Beta)",
       subtitle: "First-class local notebooks & inline diffs",
       href: "/docs/cloak/work/bio-molecule",
       icon: "marimo",
@@ -915,7 +915,7 @@ defmodule RegentsWeb.Cloak do
       id: "cloak-benchmarks",
       name: "Cloak Benchmarks",
       group: "local",
-      group_label: "Local AI · 0.11.0 Beta",
+      group_label: "Local AI (0.11.0 Beta)",
       subtitle: "Ed25519 cloak-bench/1 local speed receipts",
       href: "/cloak/benchmarks",
       icon: "benchmarks",
@@ -938,7 +938,7 @@ defmodule RegentsWeb.Cloak do
       name: "NEAR AI",
       group: "cloud",
       group_label: "Cloud AI",
-      subtitle: "Hardware-verified TEE · API key",
+      subtitle: "Hardware-verified TEE, API key",
       href: "https://cloud.near.ai",
       icon: "near",
       tags: ["attested", "zdr"]
@@ -948,7 +948,7 @@ defmodule RegentsWeb.Cloak do
       name: "Venice",
       group: "cloud",
       group_label: "Cloud AI",
-      subtitle: "Base USDC or DIEM · Private ZDR",
+      subtitle: "Base USDC or DIEM, Private ZDR",
       href: "https://venice.ai",
       icon: "venice",
       tags: ["zdr"]
@@ -988,7 +988,7 @@ defmodule RegentsWeb.Cloak do
       name: "Boundless",
       group: "cloud",
       group_label: "Cloud AI",
-      subtitle: "Pay per message · Tempo USDC.e",
+      subtitle: "Pay per message, Tempo USDC.e",
       href: "https://boundless.network",
       icon: "boundless",
       tags: []
@@ -998,7 +998,7 @@ defmodule RegentsWeb.Cloak do
       name: "Surplus",
       group: "cloud",
       group_label: "Cloud AI",
-      subtitle: "500+ models · Base USDC x402",
+      subtitle: "500+ models, Base USDC x402",
       href: "https://surplusintelligence.ai",
       icon: "surplus",
       tags: ["zdr"]
@@ -1008,7 +1008,7 @@ defmodule RegentsWeb.Cloak do
       name: "Engy",
       group: "cloud",
       group_label: "Cloud AI",
-      subtitle: "Certified ZDR & TOPLOC · API key",
+      subtitle: "Certified ZDR & TOPLOC, API key",
       href: "https://engy.ai",
       icon: "engy",
       tags: ["zdr"]
@@ -1018,7 +1018,7 @@ defmodule RegentsWeb.Cloak do
       name: "OpenRouter",
       group: "cloud",
       group_label: "Cloud AI",
-      subtitle: "Hard allowlist & ZDR · API key",
+      subtitle: "Hard allowlist & ZDR, API key",
       href: "https://openrouter.ai",
       icon: "openrouter",
       tags: ["zdr"]
@@ -1028,7 +1028,7 @@ defmodule RegentsWeb.Cloak do
       name: "Prime",
       group: "cloud",
       group_label: "Cloud AI",
-      subtitle: "Prime Hosted & Gateway · API key",
+      subtitle: "Prime Hosted & Gateway, API key",
       href: "https://www.primeintellect.ai",
       icon: "prime",
       wide_icon: true,
@@ -1049,7 +1049,7 @@ defmodule RegentsWeb.Cloak do
       name: "AkashML",
       group: "cloud",
       group_label: "Cloud AI",
-      subtitle: "Direct AkashML host · API key",
+      subtitle: "Direct AkashML host, API key",
       href: "https://akashml.com",
       icon: "akashml",
       tags: []
@@ -1059,7 +1059,7 @@ defmodule RegentsWeb.Cloak do
       name: "Phala",
       group: "cloud",
       group_label: "Cloud AI",
-      subtitle: "Gateway proof & signed receipt · BYO key",
+      subtitle: "Gateway proof & signed receipt, BYO key",
       href: "/docs/cloak/cloud/phala",
       icon: "phala",
       tags: ["attested"]
@@ -1068,8 +1068,8 @@ defmodule RegentsWeb.Cloak do
       id: "pearl",
       name: "Pearl Inference",
       group: "cloud",
-      group_label: "Cloud AI · 0.11.0 Beta",
-      subtitle: "Global / Enterprise EU · Dynamic /models",
+      group_label: "Cloud AI (0.11.0 Beta)",
+      subtitle: "Global / Enterprise EU, Dynamic /models",
       href: "/docs/cloak/cloud/pearl",
       icon: "pearl",
       tags: []
@@ -1078,8 +1078,8 @@ defmodule RegentsWeb.Cloak do
       id: "malibu",
       name: "Malibu",
       group: "cloud",
-      group_label: "Cloud & Work · 0.11.0 Beta",
-      subtitle: "Pre-beta credits only · USDC not live",
+      group_label: "Cloud & Work (0.11.0 Beta)",
+      subtitle: "Pre-beta credits only, USDC not live",
       href: "/docs/cloak/work/ecosystem",
       icon: "malibu",
       tags: []
@@ -1091,7 +1091,7 @@ defmodule RegentsWeb.Cloak do
       name: "Darkbloom",
       group: "work",
       group_label: "P2P Work",
-      subtitle: "EigenLayer idle Mac serving · 0% cut",
+      subtitle: "EigenLayer idle Mac serving, 0% cut",
       href: "https://darkbloom.dev",
       icon: "darkbloom",
       tags: ["earn"]
@@ -1101,7 +1101,7 @@ defmodule RegentsWeb.Cloak do
       name: "Taskmarket",
       group: "work",
       group_label: "P2P Work",
-      subtitle: "USDC bounties · Isolated drafts & preflight",
+      subtitle: "USDC bounties, Isolated drafts & preflight",
       href: "https://taskmarket.dev",
       icon: "taskmarket",
       tags: ["earn"]
@@ -1120,7 +1120,7 @@ defmodule RegentsWeb.Cloak do
       id: "bio-molecule",
       name: "Bio & Molecule",
       group: "work",
-      group_label: "Science · 0.11.0 Beta",
+      group_label: "Science (0.11.0 Beta)",
       subtitle: "BioEmu2-MLX, Bio Protocol & non-ZK Molecule",
       href: "/docs/cloak/work/bio-molecule",
       icon: "bio-molecule",
@@ -1131,7 +1131,7 @@ defmodule RegentsWeb.Cloak do
       id: "yukon",
       name: "Yukon Workbench",
       group: "work",
-      group_label: "Research · 0.11.0 Beta",
+      group_label: "Research (0.11.0 Beta)",
       subtitle: "Charts, offline Privacy Shield & ledger",
       href: "/docs/cloak/work/yukon",
       icon: "yukon",
@@ -1141,7 +1141,7 @@ defmodule RegentsWeb.Cloak do
       id: "arkhai",
       name: "Arkhai SCM",
       group: "work",
-      group_label: "Work · 0.11.0 Beta",
+      group_label: "Work (0.11.0 Beta)",
       subtitle: "Alkahest escrow & GPU quote comparison",
       href: "/docs/cloak/work/ecosystem",
       icon: "arkhai",
@@ -1151,7 +1151,7 @@ defmodule RegentsWeb.Cloak do
       id: "imd",
       name: "IMD",
       group: "work",
-      group_label: "Work · 0.11.0 Beta",
+      group_label: "Work (0.11.0 Beta)",
       subtitle: "Worker/job inspection & offline cache",
       href: "/docs/cloak/work/ecosystem",
       icon: "imd",
@@ -1161,7 +1161,7 @@ defmodule RegentsWeb.Cloak do
       id: "poidh",
       name: "POIDH",
       group: "work",
-      group_label: "Work · 0.11.0 Beta",
+      group_label: "Work (0.11.0 Beta)",
       subtitle: "Proof bounty browser & unsent drafts",
       href: "/docs/cloak/work/ecosystem",
       icon: "poidh",
@@ -1184,7 +1184,7 @@ defmodule RegentsWeb.Cloak do
       name: "Privacy Pools v2",
       group: "private",
       group_label: "Private Money",
-      subtitle: "ASP-free ragequit · Base/L2 Tor ENS",
+      subtitle: "ASP-free ragequit, Base/L2 Tor ENS",
       href: "https://privacypools.com",
       icon: "privacy-pools",
       tags: ["unlinkable", "anon_net"]
@@ -1193,7 +1193,7 @@ defmodule RegentsWeb.Cloak do
       id: "zcash",
       name: "Zcash",
       group: "private",
-      group_label: "Private Money · Testnet",
+      group_label: "Private Money (Testnet)",
       subtitle: "Shielded ZEC Orchard balances",
       href: "https://z.cash",
       icon: "zcash",
@@ -1203,8 +1203,8 @@ defmodule RegentsWeb.Cloak do
       id: "aztec",
       name: "Aztec Stage 1",
       group: "private",
-      group_label: "Private · Testnet Only",
-      subtitle: "Sandboxed adapter · Prod-excluded",
+      group_label: "Private (Testnet Only)",
+      subtitle: "Sandboxed adapter, Prod-excluded",
       href: "/docs/cloak/private/aztec-tacit",
       icon: "aztec",
       tags: ["unlinkable"]
@@ -1213,8 +1213,8 @@ defmodule RegentsWeb.Cloak do
       id: "tacit-starfish",
       name: "Tacit & STARFISH",
       group: "private",
-      group_label: "Private · Dev Preview",
-      subtitle: "Archive verifier & ERC-8810 PQ · Prod-excluded",
+      group_label: "Private (Dev Preview)",
+      subtitle: "Archive verifier & ERC-8810 PQ, Prod-excluded",
       href: "/docs/cloak/private/aztec-tacit",
       icon: "tacit",
       tags: ["unlinkable"]
@@ -1303,7 +1303,7 @@ defmodule RegentsWeb.Cloak do
   @window %{
     title: "Chat",
     mode: "zkAPI Anon Inference",
-    mode_note: "Local rewrite · Tor · One-time zkAPI key",
+    mode_note: "Local rewrite, Tor, One-time zkAPI key",
     original_label: "Original (stays on your Mac)",
     original:
       "Ugh, totally fried after my train into Zurich—can you draft a short note pushing my 3pm review on PR #418 to Thursday?",
@@ -2462,7 +2462,7 @@ defmodule RegentsWeb.Cloak do
         href: win.exe_url,
         external: true,
         icon: "windows",
-        facts: "v#{win.version} Beta · #{win.min_os} · #{win.arch} · Open-source (MIT)"
+        facts: "v#{win.version} Beta, #{win.min_os} #{win.arch}, Open-source (MIT)"
       },
       "linux" => %{
         os: "linux",
@@ -2471,7 +2471,7 @@ defmodule RegentsWeb.Cloak do
         external: false,
         icon: "linux",
         facts:
-          "v#{lin.version} Beta · Linux · Ubuntu, Debian, Fedora, Arch · x64 & ARM64 · Open-source (MIT)"
+          "v#{lin.version} Beta, Linux (Ubuntu, Debian, Fedora, Arch), x64 & ARM64, Open-source (MIT)"
       },
       "ios" => %{
         os: "ios",
@@ -2480,7 +2480,7 @@ defmodule RegentsWeb.Cloak do
         external: false,
         icon: "apple",
         facts:
-          "iOS #{ios.version_label} Public TestFlight · #{ios.min_os} (8 GB+ RAM for offline AI) · Open-source (MIT)"
+          "iOS #{ios.version_label} Public TestFlight, #{ios.min_os} (8 GB+ RAM for offline AI), Open-source (MIT)"
       },
       "android" => %{
         os: "android",
@@ -2488,7 +2488,7 @@ defmodule RegentsWeb.Cloak do
         href: android.apk_url,
         external: true,
         icon: "android",
-        facts: "Android v#{android.version} · #{android.min_os} · ARM64 APK · Open-source (MIT)"
+        facts: "Android v#{android.version}, #{android.min_os}, ARM64 APK, Open-source (MIT)"
       }
     }
   end
@@ -2511,7 +2511,7 @@ defmodule RegentsWeb.Cloak do
   def facts, do: facts(latest_release())
 
   def facts(rel),
-    do: "#{version_label(rel)} · Apple silicon · macOS 26+ · Open-source (MIT)"
+    do: "#{version_label(rel)}, Apple silicon, macOS 26+, Open-source (MIT)"
 
   def ecosystem_heading, do: @ecosystem_heading
   def ecosystem, do: @ecosystem

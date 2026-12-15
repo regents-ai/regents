@@ -91,17 +91,10 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
              "Inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793)"
 
     cloak_text = Floki.text(cloak)
-    assert cloak_text =~ "Run the best, recent models offline on your own hardware."
-    assert cloak_text =~ "Inkling-2-mini and Qwen 4."
-
-    assert cloak_text =~
-             "Your chats or personal agents can now act more safely and more privately."
-
-    assert cloak_text =~ "Darkbloom, Antseed (soon*), and"
-    assert cloak_text =~ "Taskmarket. The first app to combine all services into one simple UI."
-
-    assert cloak_text =~
-             "Public Base x402 and Tempo MPP rails stay separate, with Touch ID"
+    assert cloak_text =~ "Pick a model sized for your computer and chat offline"
+    assert cloak_text =~ "Cloak Incognito puts"
+    assert cloak_text =~ "Earn USDC on Taskmarket, serve idle Apple Silicon on Darkbloom"
+    assert cloak_text =~ "Public Base x402, Tempo MPP, and Relay bridges stay clearly separated"
 
     private_rails =
       cloak
@@ -280,5 +273,72 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
       |> Floki.attribute("href")
 
     assert chapter_one_hrefs == ["/cloak/download"]
+  end
+
+  test "both / and /cloak render the real-screenshot Live Schematic Cloak scroll journey cleanly" do
+    for {path, octet} <- [
+          {"/", 30},
+          {"/cloak", 31},
+          {"/?cloak_journey=v2", 32},
+          {"/cloak?cloak_journey=v2", 33}
+        ] do
+      html = get_html(path, octet)
+      {:ok, doc} = Floki.parse_document(html)
+
+      cloak = Floki.find(doc, "section#cloak-journey")
+      assert Floki.attribute(cloak, "phx-hook") == ["CloakJourney"]
+      assert [_] = Floki.find(cloak, ".ckj-pic--v2")
+      assert [_] = Floki.find(cloak, ".ckj-v2-app")
+
+      # No preview switcher or mosaic theme chrome
+      assert Floki.find(cloak, "[data-variant-switcher]") == []
+      assert Floki.find(doc, ~s([data-marketing-page][data-design-theme="mosaic"])) == []
+      assert Floki.find(doc, "[data-mosaic-field]") == []
+
+      # No middot characters anywhere on `/` or `/cloak`
+      refute html =~ "·"
+
+      # No internal "fail-closed" jargon in the Cloak scroll journey copy
+      cloak_copy = cloak |> Floki.text() |> String.downcase()
+      refute cloak_copy =~ "fail-closed"
+      refute cloak_copy =~ "fail closed"
+
+      # Real Cloak macOS WebP screenshots wired into the schematic bench
+      shot_srcs =
+        cloak
+        |> Floki.find(".ckj-pic img")
+        |> Floki.attribute("src")
+
+      assert shot_srcs == [
+               "/images/cloak/journey/local-models.webp",
+               "/images/cloak/journey/cloud-firewall.webp",
+               "/images/cloak/journey/work-darkbloom.webp",
+               "/images/cloak/journey/private-shield.webp",
+               "/images/cloak/journey/local-chat.webp",
+               "/images/cloak/journey/cloud-providers.webp",
+               "/images/cloak/journey/private-bridge.webp"
+             ]
+
+      assert cloak |> Floki.find(".ckj-peer__name") |> Enum.map(&String.trim(Floki.text(&1))) == [
+               "Darkbloom",
+               "Antseed",
+               "Taskmarket"
+             ]
+
+      assert cloak
+             |> Floki.find(".ckj-vault .ckj-rail")
+             |> Enum.map(&String.trim(Floki.text(&1))) == [
+               "RAILGUN",
+               "Privacy Pools v2",
+               "Zcash",
+               "zkAPI"
+             ]
+
+      assert cloak
+             |> Floki.find(".ckj-public .ckj-public__rail")
+             |> Enum.map(&String.trim(Floki.text(&1))) == ["Base x402", "Tempo MPP"]
+
+      assert Floki.text(Floki.find(cloak, ".ckj-public")) =~ "Non-shielded"
+    end
   end
 end

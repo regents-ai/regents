@@ -74,7 +74,7 @@ defmodule RegentsWeb.Endpoint do
     at: "/",
     from: :regents,
     gzip: not code_reloading?,
-    cache_control_for_etags: "public, max-age=86400",
+    cache_control_for_etags: if(code_reloading?, do: "no-cache", else: "public, max-age=86400"),
     only: RegentsWeb.static_paths(),
     only_matching: RegentsWeb.digested_static_prefixes(),
     raise_on_missing_only: code_reloading?,

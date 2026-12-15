@@ -797,13 +797,13 @@ defmodule RegentsWeb.CloakHardeningTest do
     test "GET /cloak adapts the primary Download CTA and build facts line by OS profile, omits topbar CTA, and renders 5 platform logos + video showcase" do
       cases = [
         {"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)", nil, "Download for Mac",
-         "/cloak/download/mac", "Apple silicon · macOS 26+"},
+         "/cloak/download/mac", "Apple silicon, macOS 26+"},
         {"Mozilla/5.0 (Windows NT 10.0; Win64; x64)", ~s("Windows"), "Download for Windows",
-         Cloak.windows_beta_release().exe_url, "Windows 11 · x64"},
+         Cloak.windows_beta_release().exe_url, "Windows 11 x64"},
         {"Mozilla/5.0 (X11; Linux x86_64)", ~s("Linux"), "Download for Linux", "/cloak/download",
-         "Ubuntu, Debian, Fedora, Arch · x64 &amp; ARM64"},
+         "Ubuntu, Debian, Fedora, Arch), x64 &amp; ARM64"},
         {"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", nil, "Download for iPhone",
-         "/mobile", "iOS 2.0.0 (Build 24) Public TestFlight · iOS 18+"},
+         "/mobile", "iOS 2.0.0 (Build 24) Public TestFlight, iOS 18+"},
         {"Mozilla/5.0 (Linux; Android 15; Pixel 9)", ~s("Android"), "Download for Android",
          Cloak.android_beta_release().apk_url, "ARM64 APK"}
       ]

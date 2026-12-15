@@ -223,7 +223,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
       <%!-- 4-mode scroll journey (starts immediately above the fold) --%>
       <CloakJourney.story
         id="cloak-journey"
-        title="Four modes · scroll to explore"
+        title="Four modes — scroll to explore"
         on_cloak_page={true}
       />
 
@@ -396,7 +396,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
               <span class="cloak-showcase__badge">
                 <span class="cloak-showcase__dot" aria-hidden="true"></span>
                 <span>Cloak {@checksums.tag}</span>
-                <span aria-hidden="true">·</span>
                 <code>127.0.0.1:8742</code>
               </span>
               <button
@@ -479,25 +478,15 @@ defmodule RegentsWeb.Cloak.CloakLive do
         </div>
         <nav class="cloak-hero__links cloak-stage__links" aria-label="Cloak resources">
           <.link navigate={~p"/cloak/download"}>macOS, Windows &amp; Linux</.link>
-          <span aria-hidden="true">·</span>
           <.link navigate={~p"/mobile"}>Mobile Companion</.link>
-          <span aria-hidden="true">·</span>
           <.link navigate={~p"/cloak/install"}>Install &amp; checksums</.link>
-          <span aria-hidden="true">·</span>
           <.link navigate={~p"/cloak/benchmarks"}>Benchmarks</.link>
-          <span aria-hidden="true">·</span>
           <.link navigate={~p"/cloak/guides"}>Guides</.link>
-          <span aria-hidden="true">·</span>
           <a href={Cloak.docs_path()}>Docs</a>
-          <span aria-hidden="true">·</span>
           <a href={Cloak.claude_code_docs_path()}>Coding agents</a>
-          <span aria-hidden="true">·</span>
           <a href={Cloak.trust_boundaries_path()}>Trust boundaries</a>
-          <span aria-hidden="true">·</span>
           <a id="cloak-forum-link" href={~p"/patchbay/cloak"}>{Cloak.forum_label()}</a>
-          <span aria-hidden="true">·</span>
           <a href={Cloak.releases_url()} target="_blank" rel="noopener noreferrer">Releases</a>
-          <span aria-hidden="true">·</span>
           <a href={Cloak.source_url()} target="_blank" rel="noopener noreferrer">GitHub</a>
         </nav>
       </section>
@@ -631,7 +620,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <article class="cloak-card">
             <span class="cloak-eyebrow">For you</span>
             <h3 class="cloak-card__title">
-              Chat <span class="cloak-card__muted">· Local AI &amp; Private Cloud</span>
+              Chat <span class="cloak-card__muted">— Local AI &amp; Private Cloud</span>
             </h3>
             <div class="cloak-mini-chat" aria-label="Example Original to Sent local prompt rewrite">
               <div class="cloak-mini-chat__state">
@@ -657,7 +646,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
             <span class="cloak-eyebrow">For your apps &amp; agents</span>
             <h3 class="cloak-card__title">
               Cloak Incognito
-              <span class="cloak-card__muted">· Anthropic &amp; OpenAI API + Pi VM</span>
+              <span class="cloak-card__muted">— Anthropic &amp; OpenAI API + Pi VM</span>
             </h3>
             <div class="cloak-app-rows">
               <div class="cloak-app-row">
@@ -670,7 +659,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
               </div>
               <div class="cloak-app-row">
                 <span class="cloak-app-row__left">Private Data Mask</span>
-                <span class="cloak-app-row__right">Rewrite + Rehydration + opt-in fail-closed Neural PII</span>
+                <span class="cloak-app-row__right">Rewrite + Rehydration + opt-in Neural PII protection</span>
               </div>
               <div class="cloak-app-row">
                 <span class="cloak-app-row__left">Spend Guardrails &amp; 5 rails</span>
@@ -687,7 +676,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-shared-bar" aria-label={Cloak.ecosystem_heading()}>
           <div class="cloak-shared-bar__lead">
             <strong>One desktop app</strong>
-            <span>· offline local AI, private cloud, private money, and Darkbloom &amp; Antseed earn</span>
+            <span>— offline local AI, private cloud, private money, and Darkbloom &amp; Antseed earn</span>
           </div>
           <ul class="cloak-shared-bar__partners">
             <li :for={group <- @ecosystem} class="cloak-partner-chip">
@@ -823,7 +812,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
               <div class="cloak-sizes__row">
                 <div>
                   <strong>Inkling 2 Mini</strong>
-                  <span>Apple MLX · ~5.6 GB RAM</span>
+                  <span>Apple MLX, ~5.6 GB RAM</span>
                 </div>
                 <code>10.21 GB</code>
               </div>
@@ -856,7 +845,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
               </div>
               <div class="cloak-tree__box">
                 <strong>Encrypted store</strong>
-                <span>ChaCha20-Poly1305 · 0700 on this Mac</span>
+                <span>ChaCha20-Poly1305, 0700 on this Mac</span>
               </div>
             </div>
           </article>
@@ -952,15 +941,17 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
         <p class="cloak-closing__note">
           {Cloak.caution()}
-          <.link navigate={~p"/cloak/install"}>Install &amp; checksums</.link>
-          · <a href={Cloak.docs_path()}>Docs</a>
-          · <a href={Cloak.trust_boundaries_path()}>Trust boundaries</a>
-          · <a href="/docs/cloak/wallets">Wallet security</a>
-          · <a href="/docs/iphone">iPhone beta</a>
-          · <a href={Cloak.feedback().href} target="_blank" rel="noopener noreferrer">Cloak Forum</a>
-          ·
-          <a href={Cloak.feedback().github_href} target="_blank" rel="noopener noreferrer">GitHub</a>
-          ·
+          <.link navigate={~p"/cloak/install"}>Install &amp; checksums</.link>, <a href={
+            Cloak.docs_path()
+          }>Docs</a>, <a href={Cloak.trust_boundaries_path()}>Trust boundaries</a>, <a href="/docs/cloak/wallets">Wallet security</a>, <a href="/docs/iphone">iPhone beta</a>, <a
+            href={Cloak.feedback().href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >Cloak Forum</a>, <a
+            href={Cloak.feedback().github_href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >GitHub</a>,
           <a href={Cloak.feedback().social_href} target="_blank" rel="noopener noreferrer">@regents_sh</a>
         </p>
       </section>

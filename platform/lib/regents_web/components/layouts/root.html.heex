@@ -167,7 +167,7 @@
     <link
       rel="alternate"
       type="application/rss+xml"
-      title="Paper Pro Daily · Regents Labs"
+      title="Paper Pro Daily - Regents Labs"
       href={~p"/paper-pro-daily/feed.xml"}
     />
     <link
@@ -243,8 +243,22 @@
       type="font/woff2"
       crossorigin="anonymous"
     />
-    <link phx-track-static rel="stylesheet" href={~p"/assets/js/app.css"} />
-    <script defer phx-track-static type="module" src={~p"/assets/js/app.js"}>
+    <% dev_asset_v =
+      if RegentsWeb.Endpoint.config(:code_reloader) do
+        mtimes =
+          for rel <- ["priv/static/assets/js/app.css", "priv/static/assets/js/app.js"] do
+            case File.stat(Application.app_dir(:regents, rel)) do
+              {:ok, %{mtime: mtime}} -> mtime
+              _ -> nil
+            end
+          end
+
+        "?v=" <> Integer.to_string(:erlang.phash2(mtimes))
+      else
+        ""
+      end %>
+    <link phx-track-static rel="stylesheet" href={~p"/assets/js/app.css" <> dev_asset_v} />
+    <script defer phx-track-static type="module" src={~p"/assets/js/app.js" <> dev_asset_v}>
     </script>
   </head>
   <body class={[
