@@ -1053,5 +1053,173 @@ defmodule RegentsWeb.CloakHardeningTest do
         assert Cloak.parse_github_releases(bad) == :error
       end
     end
+
+    test "ETag is never persisted or sent on parse failure, sums failure, or partial platform maps, and LiveView pushes updated Windows/Linux DOM diffs" do
+      table = :regents_cloak_metadata_cache
+      Regents.EtsOwner.ensure_table(table, [:named_table, :public, :set, read_concurrency: true])
+
+      prev_cache = :ets.lookup(table, :platform_releases_live)
+      prev_etag = :ets.lookup(table, :platform_releases_etag)
+
+      sha = String.duplicate("a", 64)
+
+      win_rel = %{
+        "tag_name" => "windows-0.11.9",
+        "draft" => false,
+        "prerelease" => true,
+        "assets" => [
+          %{
+            "name" => "Regents.Cloak_0.11.9_x64-setup.exe",
+            "size" => 246_454_087,
+            "digest" => "sha256:#{sha}"
+          },
+          %{
+            "name" => "Regents.Cloak_0.11.9_x64_en-US.msi",
+            "size" => 307_130_368,
+            "digest" => "sha256:#{sha}"
+          }
+        ]
+      }
+
+      lin_rel = %{
+        "tag_name" => "linux-0.11.9",
+        "draft" => false,
+        "prerelease" => true,
+        "assets" => [
+          %{
+            "name" => "Regents.Cloak_0.11.9_amd64.deb",
+            "size" => 114_953_692,
+            "digest" => "sha256:#{sha}"
+          },
+          %{
+            "name" => "Regents.Cloak-0.11.9-1.x86_64.rpm",
+            "size" => 114_948_922,
+            "digest" => "sha256:#{sha}"
+          },
+          %{
+            "name" => "Regents.Cloak_0.11.9_amd64.AppImage",
+            "size" => 169_069_048,
+            "digest" => "sha256:#{sha}"
+          },
+          %{
+            "name" => "Regents.Cloak_0.11.9_arm64.deb",
+            "size" => 106_334_078,
+            "digest" => "sha256:#{sha}"
+          },
+          %{
+            "name" => "Regents.Cloak-0.11.9-1.aarch64.rpm",
+            "size" => 106_330_104,
+            "digest" => "sha256:#{sha}"
+          }
+        ]
+      }
+
+      resp = %{headers: %{"etag" => ["W/\"etag-v9\""]}}
+
+      try do
+        :ets.delete(table, :platform_releases_live)
+        :ets.delete(table, :platform_releases_etag)
+
+        # 1. Failed parse must not persist ETag
+        assert Cloak.apply_platform_releases_response([], resp, %{}, false) == :error
+        assert :ets.lookup(table, :platform_releases_etag) == []
+        assert Cloak.platform_releases_etag_for_request() == nil
+
+        # 2. Partial platform map (Windows only, Linux nil) must not persist or send ETag
+        assert {:ok, %{windows: win_only, linux: nil}} =
+                 Cloak.apply_platform_releases_response([win_rel], resp, %{}, false)
+
+        assert :ets.lookup(table, :platform_releases_etag) == []
+
+        :ets.insert(
+          table,
+          {:platform_releases_live,
+           {%{windows: win_only, linux: nil}, System.monotonic_time(:millisecond)}}
+        )
+
+        :ets.insert(table, {:platform_releases_etag, "W/\"stale\""})
+        assert Cloak.platform_releases_etag_for_request() == nil
+
+        # 3. Complete parse with transient SHA256SUMS fetch error must not persist ETag
+        assert {:ok, %{windows: %{tag: "windows-0.11.9"}, linux: %{tag: "linux-0.11.9"}}} =
+                 Cloak.apply_platform_releases_response([win_rel, lin_rel], resp, %{}, true)
+
+        assert :ets.lookup(table, :platform_releases_etag) == []
+
+        # 4. Complete parse with zero sums errors persists ETag and enables If-None-Match once cached
+        assert {:ok, %{windows: win_live, linux: lin_live} = complete} =
+                 Cloak.apply_platform_releases_response([win_rel, lin_rel], resp, %{}, false)
+
+        assert :ets.lookup(table, :platform_releases_etag) == [
+                 {:platform_releases_etag, "W/\"etag-v9\""}
+               ]
+
+        :ets.insert(
+          table,
+          {:platform_releases_live, {complete, System.monotonic_time(:millisecond)}}
+        )
+
+        assert Cloak.platform_releases_etag_for_request() == "W/\"etag-v9\""
+
+        # 5. LiveView handle_async(:cloak_platform_releases, ...) marks :cloak_platform_releases changed and renders new URLs
+        initial_platforms = %{
+          windows: %{win_live | tag: "windows-0.11.0-beta.1", version: "0.11.0"},
+          linux: %{lin_live | tag: "linux-0.11.0-beta.1", version: "0.11.0"}
+        }
+
+        hub_socket = %Phoenix.LiveView.Socket{
+          assigns: %{
+            __changed__: %{},
+            product: :cloak_download_hub,
+            cloak_checksums: Cloak.release_checksums(),
+            cloak_platform_releases: initial_platforms
+          }
+        }
+
+        assert {:noreply, updated_hub} =
+                 RegentsWeb.MarketingProductLive.handle_async(
+                   :cloak_platform_releases,
+                   {:ok, {:ok, complete}},
+                   hub_socket
+                 )
+
+        assert Map.has_key?(updated_hub.assigns.__changed__, :cloak_platform_releases)
+        assert updated_hub.assigns.cloak_platform_releases.windows.tag == "windows-0.11.9"
+        assert updated_hub.assigns.cloak_platform_releases.linux.tag == "linux-0.11.9"
+
+        hub_html =
+          render_component(&CloakLive.download_hub/1,
+            checksums: updated_hub.assigns.cloak_checksums,
+            platform_releases: updated_hub.assigns.cloak_platform_releases
+          )
+
+        assert hub_html =~ "Regents.Cloak_0.11.9_x64-setup.exe"
+        assert hub_html =~ "Regents.Cloak_0.11.9_amd64.deb"
+
+        # 6. Frozen :cloak_download route does not mutate platform releases on async completion
+        dl_socket = %Phoenix.LiveView.Socket{
+          assigns: %{
+            __changed__: %{},
+            product: :cloak_download,
+            cloak_platform_releases: initial_platforms
+          }
+        }
+
+        assert {:noreply, unchanged_dl} =
+                 RegentsWeb.MarketingProductLive.handle_async(
+                   :cloak_platform_releases,
+                   {:ok, {:ok, complete}},
+                   dl_socket
+                 )
+
+        assert unchanged_dl.assigns.cloak_platform_releases == initial_platforms
+        assert unchanged_dl.assigns.__changed__ == %{}
+      after
+        :ets.delete(table, :platform_releases_live)
+        :ets.delete(table, :platform_releases_etag)
+        for entry <- prev_cache, do: :ets.insert(table, entry)
+        for entry <- prev_etag, do: :ets.insert(table, entry)
+      end
+    end
   end
 end

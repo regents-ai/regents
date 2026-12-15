@@ -1814,22 +1814,76 @@ defmodule RegentsWeb.Cloak do
         {:ok, releases}
 
       :not_modified ->
-        case cache_get(@platform_releases_cache_key) do
-          {releases, _fetched_at} when is_map(releases) ->
-            cache_put(
-              @platform_releases_cache_key,
-              {releases, System.monotonic_time(:millisecond)}
-            )
-
-            {:ok, releases}
-
-          _ ->
-            :error
-        end
+        touch_cached_platform_releases()
 
       :error ->
         :error
     end
+  end
+
+  defp touch_cached_platform_releases do
+    case cache_get(@platform_releases_cache_key) do
+      {releases, _fetched_at} ->
+        if complete_platform_releases?(releases) do
+          cache_put(
+            @platform_releases_cache_key,
+            {releases, System.monotonic_time(:millisecond)}
+          )
+
+          {:ok, releases}
+        else
+          clear_platform_releases_etag()
+          :error
+        end
+
+      _ ->
+        clear_platform_releases_etag()
+        :error
+    end
+  end
+
+  @doc false
+  def platform_releases_etag_for_request do
+    with {releases, _fetched_at} <- cache_get(@platform_releases_cache_key),
+         true <- complete_platform_releases?(releases),
+         etag when is_binary(etag) and etag != "" <- cache_get(@platform_releases_etag_key) do
+      etag
+    else
+      _ -> nil
+    end
+  end
+
+  @doc false
+  def apply_platform_releases_response(body, resp, sums_by_tag, sums_failed? \\ false) do
+    case parse_github_releases(body, sums_by_tag) do
+      {:ok, releases} ->
+        if complete_platform_releases?(releases) and not sums_failed? do
+          maybe_store_etag(resp)
+        else
+          clear_platform_releases_etag()
+        end
+
+        {:ok, releases}
+
+      :error ->
+        clear_platform_releases_etag()
+        :error
+    end
+  end
+
+  defp complete_platform_releases?(%{windows: win, linux: lin})
+       when is_map(win) and is_map(lin),
+       do: true
+
+  defp complete_platform_releases?(_), do: false
+
+  defp clear_platform_releases_etag do
+    case :ets.whereis(@cache_table) do
+      :undefined -> :ok
+      _tid -> :ets.delete(@cache_table, @platform_releases_etag_key)
+    end
+
+    :ok
   end
 
   defp live_platform_release(platform_key, fallback) do
@@ -1872,9 +1926,9 @@ defmodule RegentsWeb.Cloak do
     ]
 
     headers =
-      case cache_get(@platform_releases_etag_key) do
-        etag when is_binary(etag) and etag != "" -> [{"if-none-match", etag} | base_headers]
-        _ -> base_headers
+      case platform_releases_etag_for_request() do
+        etag when is_binary(etag) -> [{"if-none-match", etag} | base_headers]
+        nil -> base_headers
       end
 
     case Req.get(@github_releases_api_url,
@@ -1888,9 +1942,8 @@ defmodule RegentsWeb.Cloak do
         :not_modified
 
       {:ok, %{status: 200, body: body} = resp} ->
-        maybe_store_etag(resp)
-        sums_by_tag = fetch_missing_sha256sums(body)
-        parse_github_releases(body, sums_by_tag)
+        {sums_by_tag, sums_failed?} = fetch_missing_sha256sums(body)
+        apply_platform_releases_response(body, resp, sums_by_tag, sums_failed?)
 
       _ ->
         :error
@@ -1924,15 +1977,15 @@ defmodule RegentsWeb.Cloak do
         assets_need_sums_fallback?(rel["assets"])
     end)
     |> Enum.take(2)
-    |> Enum.reduce(%{}, fn %{"tag_name" => tag}, acc ->
+    |> Enum.reduce({%{}, false}, fn %{"tag_name" => tag}, {acc, failed?} ->
       case fetch_release_sha256sums(tag) do
-        {:ok, sums} -> Map.put(acc, tag, sums)
-        :error -> acc
+        {:ok, sums} -> {Map.put(acc, tag, sums), failed?}
+        :error -> {acc, true}
       end
     end)
   end
 
-  defp fetch_missing_sha256sums(_), do: %{}
+  defp fetch_missing_sha256sums(_), do: {%{}, false}
 
   defp assets_need_sums_fallback?(assets) when is_list(assets) do
     has_sums =
@@ -2224,11 +2277,11 @@ defmodule RegentsWeb.Cloak do
   `/cloak/install`, and their Markdown endpoints so versions, channels, minimum OS,
   package sizes, checksums, and hardware requirements stay in lockstep.
   """
-  def platform_releases(rel \\ nil) do
+  def platform_releases(rel \\ nil, platform_overrides \\ nil) do
     mac = rel || release_checksums()
     mac_size = Map.get(mac, :dmg_size_label, @release_checksums.dmg_size_label)
-    win = windows_beta_release()
-    lin = linux_beta_release()
+    win = (platform_overrides && platform_overrides[:windows]) || windows_beta_release()
+    lin = (platform_overrides && platform_overrides[:linux]) || linux_beta_release()
     ios = @ios_beta_release
     android = @android_beta_release
 
@@ -2378,17 +2431,17 @@ defmodule RegentsWeb.Cloak do
   end
 
   @doc "Resolves the OS-matched primary Cloak download button metadata."
-  def download_cta(os, rel \\ nil) do
+  def download_cta(os, rel \\ nil, platform_overrides \\ nil) do
     checksums = rel || release_checksums()
-    ctas = download_ctas(checksums)
+    ctas = download_ctas(checksums, platform_overrides)
     Map.get(ctas, normalize_os(os), ctas["mac"])
   end
 
   @doc "All supported OS download targets for progressive client-side OS matching."
-  def download_ctas(rel \\ nil) do
+  def download_ctas(rel \\ nil, platform_overrides \\ nil) do
     checksums = rel || release_checksums()
-    win = windows_beta_release()
-    lin = linux_beta_release()
+    win = (platform_overrides && platform_overrides[:windows]) || windows_beta_release()
+    lin = (platform_overrides && platform_overrides[:linux]) || linux_beta_release()
     ios = @ios_beta_release
     android = @android_beta_release
 
@@ -2479,6 +2532,14 @@ defmodule RegentsWeb.Cloak do
   def mac_beta_release, do: @mac_beta_release
   def windows_beta_release, do: live_platform_release(:windows, @windows_beta_release)
   def linux_beta_release, do: live_platform_release(:linux, @linux_beta_release)
+
+  def platform_releases_snapshot do
+    %{
+      windows: windows_beta_release(),
+      linux: linux_beta_release()
+    }
+  end
+
   def ios_beta_release, do: @ios_beta_release
   def android_beta_release, do: @android_beta_release
   def install_heading, do: @install_heading

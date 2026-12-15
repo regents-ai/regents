@@ -34,6 +34,7 @@ defmodule RegentsWeb.MarketingProductLive do
     product = socket.assigns.live_action
     cloak_route? = product in [:cloak, :cloak_download_hub, :cloak_download, :cloak_install]
     cloak_checksums = if cloak_route?, do: Cloak.release_checksums(), else: nil
+    cloak_platform_releases = if cloak_route?, do: Cloak.platform_releases_snapshot(), else: nil
     ios_route? = product == :ios
 
     socket =
@@ -50,6 +51,7 @@ defmodule RegentsWeb.MarketingProductLive do
         cloak_hub_platform: nil,
         cloak_github_stars: if(cloak_route?, do: Cloak.github_stars(), else: 0),
         cloak_checksums: cloak_checksums,
+        cloak_platform_releases: cloak_platform_releases,
         cloak_release_tag: cloak_checksums && cloak_checksums.tag,
         cloak_visitor_os: Map.get(session, "visitor_os", "mac"),
         ios_testflight_url: if(ios_route?, do: Ios.testflight_url(), else: nil),
@@ -228,7 +230,7 @@ defmodule RegentsWeb.MarketingProductLive do
   end
 
   def handle_async(:cloak_platform_releases, {:ok, {:ok, _releases}}, socket) do
-    {:noreply, assign(socket, :cloak_checksums, Cloak.release_checksums())}
+    {:noreply, assign(socket, :cloak_platform_releases, Cloak.platform_releases_snapshot())}
   end
 
   def handle_async(_name, _result, socket) do
@@ -2261,7 +2263,11 @@ defmodule RegentsWeb.MarketingProductLive do
       assign(
         assigns,
         :cloak_cta,
-        Cloak.download_cta(assigns.cloak_visitor_os, assigns.cloak_checksums)
+        Cloak.download_cta(
+          assigns.cloak_visitor_os,
+          assigns.cloak_checksums,
+          assigns.cloak_platform_releases
+        )
       )
 
     ~H"""
@@ -2283,6 +2289,8 @@ defmodule RegentsWeb.MarketingProductLive do
       <main id="main" class="product-main cloak-marketing-main">
         <CloakLive.page
           release_tag={@cloak_release_tag}
+          checksums={@cloak_checksums}
+          platform_releases={@cloak_platform_releases}
           visitor_os={@cloak_visitor_os}
         />
         <div class="frame cloak-marketing-footer">
@@ -2314,6 +2322,7 @@ defmodule RegentsWeb.MarketingProductLive do
       <main id="main" class="product-main cloak-marketing-main cloak-hub-main">
         <CloakLive.download_hub
           checksums={@cloak_checksums}
+          platform_releases={@cloak_platform_releases}
           visitor_os={@cloak_visitor_os}
           modal={@cloak_hub_modal}
           modal_platform={@cloak_hub_platform}
@@ -2370,7 +2379,11 @@ defmodule RegentsWeb.MarketingProductLive do
       <CloakLive.product_sheet active="install" />
 
       <main id="main" class="product-main cloak-marketing-main">
-        <CloakLive.install release_tag={@cloak_release_tag} />
+        <CloakLive.install
+          release_tag={@cloak_release_tag}
+          checksums={@cloak_checksums}
+          platform_releases={@cloak_platform_releases}
+        />
         <div class="frame cloak-marketing-footer">
           <Marketing.footer current="cloak" huge="Cloak" />
         </div>

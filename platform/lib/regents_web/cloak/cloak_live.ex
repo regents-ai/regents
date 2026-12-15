@@ -18,10 +18,11 @@ defmodule RegentsWeb.Cloak.CloakLive do
   alias RegentsWeb.Components.{ValueCardCatalog, ValueCards}
 
   def page(assigns) do
-    checksums = Cloak.release_checksums()
+    checksums = Map.get(assigns, :checksums) || Cloak.release_checksums()
+    platform_releases = Map.get(assigns, :platform_releases)
     visitor_os = Map.get(assigns, :visitor_os, "mac")
-    download_cta = Cloak.download_cta(visitor_os, checksums)
-    download_ctas = Cloak.download_ctas(checksums)
+    download_cta = Cloak.download_cta(visitor_os, checksums, platform_releases)
+    download_ctas = Cloak.download_ctas(checksums, platform_releases)
 
     stage_areas = Cloak.stage_areas()
     first_stage_area = List.first(stage_areas)
@@ -1183,6 +1184,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
   end
 
   attr :checksums, :map, default: nil
+  attr :platform_releases, :map, default: nil
   attr :visitor_os, :string, default: "mac"
   attr :modal, :atom, default: nil
   attr :modal_platform, :string, default: nil
@@ -1192,15 +1194,19 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
   def download_hub(assigns) do
     checksums = assigns.checksums || Cloak.release_checksums()
-    releases = Cloak.platform_releases(checksums)
+    platform_releases = assigns.platform_releases
+    releases = Cloak.platform_releases(checksums, platform_releases)
 
     selected_os =
       if Map.has_key?(releases, assigns.visitor_os), do: assigns.visitor_os, else: "mac"
 
     active_release = Map.fetch!(releases, selected_os)
     mac_release = Map.fetch!(releases, "mac")
-    windows_beta = Cloak.windows_beta_release()
-    linux_beta = Cloak.linux_beta_release()
+
+    windows_beta =
+      (platform_releases && platform_releases[:windows]) || Cloak.windows_beta_release()
+
+    linux_beta = (platform_releases && platform_releases[:linux]) || Cloak.linux_beta_release()
     ios_beta = Cloak.ios_beta_release()
     android_beta = Cloak.android_beta_release()
     linux_arches = Map.fetch!(releases, "linux").architectures
@@ -2346,12 +2352,14 @@ defmodule RegentsWeb.Cloak.CloakLive do
   end
 
   def install(assigns) do
-    checksums = Cloak.release_checksums()
+    checksums = Map.get(assigns, :checksums) || Cloak.release_checksums()
+    platform_releases = Map.get(assigns, :platform_releases) || Cloak.platform_releases_snapshot()
 
     assigns =
       assign(assigns,
         steps: Enum.with_index(Cloak.install_steps(), 1),
         checksums: checksums,
+        platform_releases: platform_releases,
         facts: Cloak.facts(checksums)
       )
 
