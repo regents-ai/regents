@@ -396,8 +396,12 @@ defmodule RegentsWeb.CloakDocsV010Test do
         assert get_resp_header(caps_conn, "content-type") |> hd() =~ "application/json"
         caps_json = Jason.decode!(caps_conn.resp_body)
         assert caps_json["schemaVersion"] == 2
+        assert caps_json["sourceTargets"]["macos"] == "0.11.1"
         assert caps_json["releases"]["macos"]["version"] == "0.11.1"
+        assert caps_json["releases"]["macos"]["tag"] == "0.11.1-1277"
         assert caps_json["releases"]["macos"]["channel"] == "stable"
+        assert caps_json["releases"]["linux"]["tag"] == "linux-0.11.1"
+        assert caps_json["releases"]["windows"]["tag"] == "windows-0.11.1"
         assert caps_json["formalSummary"]["tlaModels"] == 47
         assert caps_json["formalSummary"]["tlaConfigs"] == 219
         assert caps_json["providerSummary"]["totalRouteDefinitions"] >= 19

@@ -132,6 +132,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
 
     assigns =
       assign(assigns,
+        published_results_href: assigns.results_path <> "#published-results",
         tasks_pagination: pagination,
         tasks_open: assigns.task_filter != :all or not is_nil(page)
       )
@@ -156,7 +157,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
           />
         </:actions>
         <p class="mk-links">
-          <a href={@results_path}>← Published Results</a>
+          <a href={@published_results_href}>← Published Results</a>
           <a
             :if={@github_url}
             id="run-github"
@@ -582,7 +583,7 @@ defmodule RegentsWeb.Techtree.RunsLive.Show do
       </section>
 
       <p class="mk-section mk-links">
-        <a href={@results_path} class="text-link">All Results</a>
+        <a href={@published_results_href} class="text-link">All Results</a>
         <a href={~p"/techtree/docs/verify"} class="text-link">How to check it</a>
       </p>
     </Layouts.page>

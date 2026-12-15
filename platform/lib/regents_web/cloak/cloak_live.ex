@@ -934,7 +934,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         </div>
 
         <div class="cloak-closing__pill-row">
-          <span class="cloak-closing__or">or install 0.10.8 via Homebrew</span>
+          <span class="cloak-closing__or">or install via Homebrew</span>
           <span class="cloak-cmd-pill">
             <code id="cloak-closing-brew-code"><span class="cloak-tok-cmd">brew</span>{" install --cask regents-ai/tap/regents-cloak"}</code>
             <button
@@ -1881,8 +1881,9 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <p>
             Homebrew installs Cloak 0.11.1 (1277) and adds <code>cloak</code>
             to your PATH.
-            Already installed an earlier build? Choose <strong>Check for Updates</strong>
-            in Cloak for a signed Sparkle delta.
+            Both update channels offer the same Mac build. Keep your current channel.
+            Choose <strong>Check for Updates</strong>
+            in the Cloak menu. If checks are paused, use the Mac installer.
           </p>
         </div>
         <div class="cloak-hub__cli-box">
@@ -1921,7 +1922,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-hub__section-head">
           <h2 id="cloak-hub-trust-heading">Verification &amp; trust boundaries</h2>
           <p>
-            Cloak is open-source beta software and has not yet undergone an independent third-party
+            Mac is on Stable. Windows and Linux are in beta. Cloak has not yet undergone an independent third-party
             security audit. Inspect the release hashes and routing boundaries directly before you
             rely on it.
           </p>

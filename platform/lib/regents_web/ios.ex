@@ -1,6 +1,6 @@
 defmodule RegentsWeb.Ios do
   @moduledoc """
-  Regents Mobile's shared metadata for iOS (TestFlight) and Android (Alpha
+  Regents Mobile's shared metadata for iOS (TestFlight) and Android (Beta
   direct APK download), live changelog metadata, Schema.org JSON-LD graph, and
   Markdown mirror for `/mobile`.
 
@@ -22,7 +22,7 @@ defmodule RegentsWeb.Ios do
 
   @heading_lead "Meet Regents Mobile."
   @heading_muted "Private AI, Base USDC, and Cloak Desktop in your pocket."
-  @subtitle "Native iOS 18+ (TestFlight) and Android 11+ (Alpha direct download) companion to Regents Cloak on macOS, Windows, and Linux: offline on-device AI chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, biometric Slide-to-Sign approvals, and zero-config Cloak Desktop companion control."
+  @subtitle "Native iOS 18+ (TestFlight) and Android 11+ (Beta direct download) companion to Regents Cloak on macOS, Windows, and Linux: offline on-device AI chat, gasless Base Smart Account USDC, Coinbase App2App and Apple Pay express funding, biometric Slide-to-Sign approvals, and zero-config Cloak Desktop companion control."
 
   @capabilities [
     "iOS 18+",
@@ -474,13 +474,13 @@ defmodule RegentsWeb.Ios do
   @spec build_label() :: String.t()
   def build_label do
     rel = latest_release()
-    "iOS #{rel.version} · Android Alpha"
+    "iOS #{rel.version} · Android Beta"
   end
 
   @doc """
   Schema.org JSON-LD graph for `/mobile`. Extends the site's `Organization` and
   `WebSite` graph with a dedicated `SoftwareApplication` node for Regents Mobile
-  (iOS 18+ TestFlight and Android 11+ Alpha direct APK).
+  (iOS 18+ TestFlight and Android 11+ Beta direct APK).
   """
   @spec structured_data() :: map()
   def structured_data do
@@ -511,7 +511,7 @@ defmodule RegentsWeb.Ios do
         "price" => "0",
         "priceCurrency" => "USD",
         "description" =>
-          "Free native iOS 18+ (TestFlight) and Android 11+ (Alpha direct APK) app with gasless Base USDC Smart Account and offline on-device AI chat."
+          "Free native iOS 18+ (TestFlight) and Android 11+ (Beta direct APK) app with gasless Base USDC Smart Account and offline on-device AI chat."
       }
     }
 
@@ -563,7 +563,7 @@ defmodule RegentsWeb.Ios do
     #{@subtitle}
 
     - [iOS — Get TestFlight](#{tf_url})
-    - [Android — Alpha testing: direct download (#{android.apk_filename}, #{android.apk_size_label})](#{android.apk_url}) (SHA-256 `#{android.apk_sha256}`)
+    - [Download Android beta (#{android.apk_filename}, #{android.apk_size_label})](#{android.apk_url}) (SHA-256 `#{android.apk_sha256}`)
     - [Android Install Guide](#{RegentsWeb.PublicDocuments.url(android.guide_path)})
     - [iOS Changelog (#{rel.version})](#{RegentsWeb.PublicDocuments.url(@changelog_path)})
     - [iPhone Installation & Compatibility Docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})
@@ -585,7 +585,7 @@ defmodule RegentsWeb.Ios do
     | --- | --- | --- |
     | **iOS App compatible** | iPhone running **iOS 18 or newer** | Cloud chat (Venice or Boundless), paired agent status & Face ID Slide-to-Sign payment review, gasless Base USDC Smart Account, Cloak Desktop Companion (macOS, Windows, Linux) |
     | **iOS Offline Inkling** | **iOS 18+**, at least **8 GB RAM** (iPhone 15 Pro / iPhone 16 series or newer), and **13 GB free storage** | Local on-device Inkling 2 Mini MLX chat (9.45 GB SHA-256 verified weights) without network access after downloading in Control Deck |
-    | **Android Alpha (Direct APK)** | **#{android.min_os}** · #{android.arch} · 4 GB+ RAM (7.5 GB+ RAM for offline LiteRT-LM models) | Signed APK direct download (`#{android.tag}` · #{android.apk_size_label}, Zero Firebase) with cloud chat, offline models, Base USDC wallet, and Cloak Desktop pairing |
+    | **Android Beta (Direct APK)** | **#{android.min_os}** · #{android.arch} · 4 GB+ RAM (7.5 GB+ RAM for offline LiteRT-LM models) | Signed APK direct download (`#{android.tag}` · #{android.apk_size_label}, Zero Firebase) with cloud chat, offline models, Base USDC wallet, and Cloak Desktop pairing |
 
     ## 60-Second First Dollar
 

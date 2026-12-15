@@ -2,20 +2,28 @@
   "schemaVersion": 2,
   "generatedBy": "scripts/generate_capability_manifest.py",
   "evidenceSource": "reference/verification-evidence.v1.json",
+  "sourceTargets": {
+    "macos": "0.11.1",
+    "windows": "0.11.1",
+    "linux": "0.11.1"
+  },
   "releases": {
     "macos": {
       "version": "0.11.1",
+      "tag": "0.11.1-1277",
       "channel": "stable",
       "betaUpdateFeed": "https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml",
       "stableUpdateFeed": "https://github.com/regents-ai/cloak/releases/latest/download/appcast.xml"
     },
     "windows": {
       "version": "0.11.1",
-      "channel": "beta"
+      "channel": "beta",
+      "tag": "windows-0.11.1"
     },
     "linux": {
       "version": "0.11.1",
-      "channel": "beta"
+      "channel": "beta",
+      "tag": "linux-0.11.1"
     }
   },
   "providerSummary": {
@@ -56,7 +64,7 @@
       "id": "strict_offline_pauses_updates",
       "pillar": "Security & Updates",
       "platform": "macos",
-      "release": "0.11.1-beta",
+      "release": "source",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "enabled_when_offline_session_active",
@@ -73,11 +81,11 @@
         "trackedFiles": [
           "app/Sources/RegentsCloak/Updates.swift"
         ],
-        "liveFilesSha256": "sha256:418857aa69c869fec5cb0acc35d03d2423d719abe5c90c6d4bb9bd222c87557e",
+        "liveFilesSha256": "sha256:e0ae9d0e3d3ca886e4ba76d85e9bb49edd721e673214fbcec8dab69f301885d7",
         "platforms": {
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:418857aa69c869fec5cb0acc35d03d2423d719abe5c90c6d4bb9bd222c87557e",
+            "expectedFilesSha256": "sha256:e0ae9d0e3d3ca886e4ba76d85e9bb49edd721e673214fbcec8dab69f301885d7",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -101,7 +109,7 @@
       "id": "memory_benchmark_live_gate",
       "pillar": "Verification & Resource Control",
       "platform": "cross_platform",
-      "release": "0.11.1-beta",
+      "release": "source",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "fail_closed_on_missing_sample",
@@ -148,7 +156,7 @@
       "id": "authoritative_policy_hash",
       "pillar": "Personal Agent Home & Policy",
       "platform": "macos_and_rust_core",
-      "release": "0.11.1-beta",
+      "release": "source",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "rust_jcs_authoritative_wired_awaiting_compiled_verification",
@@ -210,7 +218,7 @@
       "id": "exact_effect_approval_binding_v3",
       "pillar": "Approvals & Mobile Companion",
       "platform": "macos_and_rust_core",
-      "release": "0.11.1-beta",
+      "release": "source",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "handoff_v3_required_and_recoverable_awaiting_compiled_verification",
@@ -274,7 +282,7 @@
       "id": "universal_memory_governor",
       "pillar": "Local AI & Work Serving",
       "platform": "macos_and_rust_core",
-      "release": "0.11.1-beta",
+      "release": "source",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "acknowledged_preemption_and_fail_closed_readiness_wired_macos",
@@ -339,7 +347,7 @@
       "id": "property_matched_route_failover",
       "pillar": "Private Cloud & Cloak Incognito",
       "platform": "rust_core",
-      "release": "0.11.1-beta",
+      "release": "source",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "contract_implemented_pending_router_wiring",
@@ -378,7 +386,7 @@
       "id": "bounded_observation_receipts_v2",
       "pillar": "Trust, Receipts & Research",
       "platform": "macos_and_rust_core",
-      "release": "0.11.1-beta",
+      "release": "source",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "cross_platform_bounds_implemented",
@@ -419,7 +427,7 @@
       "id": "tuf_signed_attestation_pin_updates",
       "pillar": "Trust & Verification",
       "platform": "rust_core",
-      "release": "0.11.1-beta",
+      "release": "source",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "metadata_validator_implemented_pending_crypto_root_wiring",
@@ -457,7 +465,7 @@
       "id": "local_server_discovery_read_only",
       "pillar": "Local AI",
       "platform": "macos",
-      "release": "0.11.1-beta",
+      "release": "source",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "read_only_discovery",
@@ -493,7 +501,7 @@
       "id": "model_artifact_clone_reuse",
       "pillar": "Local AI & Work Serving",
       "platform": "rust_core",
-      "release": "0.11.1-beta",
+      "release": "source",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "apfs_clone_or_reflink_with_copy_fallback",

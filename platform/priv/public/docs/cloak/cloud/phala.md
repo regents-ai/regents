@@ -12,7 +12,7 @@
 
 ## How Phala Works in Cloak (`0.11.1`)
 
-- **Availability:** Available across **macOS** (`0.11.1` Stable), **Linux** (`linux-0.11.1` Beta), and **Windows 11** (`windows-0.11.0-beta.1`) in **All modes** with **Strict Offline Session** off.
+- **Availability:** Available across **macOS** (`0.11.1` Stable), **Windows 11** (`windows-0.11.1` Beta), and **Linux** (`linux-0.11.1` Beta) in **All modes** with **Strict Offline Session** off.
 - **Auth & billing:** Bring your own Phala API key (stored in macOS Keychain / Windows DPAPI / Linux Freedesktop Secret Service). Cloak adds zero markup.
 - **Pre-send & transport posture:**
   - Runs Cloak's **Private Data Mask** (`400 secret_blocked`, reversible placeholder masking, optional fail-closed `NewmeanPII`) before sending.

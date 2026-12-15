@@ -638,14 +638,12 @@ defmodule RegentsWeb.PublicDocuments do
 
           Fetch per-product guides or individual Markdown documentation pages directly:
 
-          - Trust boundaries & evidence taxonomy: #{origin}/docs/trust-boundaries.md
           - Regents Cloak guide, reference & benchmarks: #{origin}/cloak/llms.txt · #{origin}/docs/cloak.md · #{origin}/docs/cloak/reference.md · #{origin}/cloak/benchmarks.md
           - Techtree guide: #{origin}/techtree/llms.txt
           - Keyfleet guide: #{origin}/keyfleet/llms.txt
           - Patchbay guide: #{origin}/patchbay/llms.txt
           - Autolaunch guide: #{origin}/autolaunch/llms.txt
           - Product changelog: #{origin}/changelog.md
-          - API and contract change history: #{origin}/docs/changes.md
 
           ### Additional documentation pages (Markdown)
 

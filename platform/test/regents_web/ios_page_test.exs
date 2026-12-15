@@ -68,12 +68,12 @@ defmodule RegentsWeb.IosPageTest do
       assert conn.status == 200
       body = conn.resp_body
 
-      # Core heading, iOS TestFlight & Android Alpha direct download
+      # Core heading, iOS TestFlight & Android beta direct download
       assert body =~ ~s(id="ios-page")
       assert body =~ ~s(id="ios-hero-heading")
       assert body =~ "Meet Regents Mobile."
       assert body =~ "Private AI, Base USDC, and Cloak Desktop in your pocket."
-      assert body =~ "Android — Alpha testing: direct download"
+      assert body =~ "Download Android beta"
       assert body =~ ~s(id="mobile-hero-android-cta")
       assert body =~ ~s(id="mobile-cta-android-link")
       assert body =~ Ios.android_release().apk_url
@@ -261,7 +261,7 @@ defmodule RegentsWeb.IosPageTest do
              |> Enum.any?(&String.contains?(String.downcase(&1), "accept"))
 
       assert conn.resp_body =~ "# Meet Regents Mobile."
-      assert conn.resp_body =~ "Android — Alpha testing: direct download"
+      assert conn.resp_body =~ "Download Android beta"
       assert conn.resp_body =~ Ios.android_release().apk_url
       assert conn.resp_body =~ "Inkling 2 Mini"
       assert conn.resp_body =~ "Coinbase App2App"

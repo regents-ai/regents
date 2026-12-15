@@ -100,7 +100,7 @@ defmodule RegentsWeb.Ios.IosLive do
                 rel="noopener noreferrer"
               >
                 <.android_glyph />
-                <span>Android — Alpha testing: direct download</span>
+                <span>Download Android beta</span>
               </a>
 
               <a class="ios-pill-btn ios-pill-btn--dark" href={Ios.changelog_path()}>
@@ -765,7 +765,7 @@ defmodule RegentsWeb.Ios.IosLive do
         </div>
       </section>
 
-      <%!-- Section 7: Bottom iOS TestFlight & Android Alpha Conversion CTA --%>
+      <%!-- Section 7: Bottom iOS TestFlight & Android Beta Conversion CTA --%>
       <section
         id="ios-testflight-invite"
         class="ios-section ios-cta-section"
@@ -774,11 +774,11 @@ defmodule RegentsWeb.Ios.IosLive do
         <div class="ios-bento-card ios-cta">
           <.app_icon size="md" />
           <p class="ios-eyebrow">
-            iOS {@latest_release.version} ({Date.to_iso8601(@latest_release.date)}) · Android {@android_release.tag} Alpha
+            iOS {@latest_release.version} ({Date.to_iso8601(@latest_release.date)}) · Android {@android_release.tag}
           </p>
           <h2 id="ios-cta-heading" class="ios-cta__title">Try Regents Mobile on iOS &amp; Android</h2>
           <p class="ios-cta__lead">
-            iOS requires iOS 18+ (8 GB+ RAM iPhone for offline Inkling 2 Mini). Android Alpha requires Android 11+ ARM64 (7.5 GB+ RAM for offline models).
+            iOS requires iOS 18+ (8 GB+ RAM iPhone for offline Inkling 2 Mini). Android requires Android 11+ ARM64 (7.5 GB+ RAM for offline models).
           </p>
 
           <div class="ios-cta__actions">
@@ -802,7 +802,7 @@ defmodule RegentsWeb.Ios.IosLive do
               rel="noopener noreferrer"
             >
               <.android_glyph />
-              <span>Android — Alpha testing: direct download</span>
+              <span>Download Android beta</span>
             </a>
           </div>
 
@@ -811,7 +811,7 @@ defmodule RegentsWeb.Ios.IosLive do
             <a href={@android_release.guide_path}>Install guide</a>
             ·
             <a href={@android_release.sums_url} target="_blank" rel="noopener noreferrer">
-              SHA256SUMS.txt<span class="visually-hidden">, opens in a new tab</span>
+              APK SHA-256<span class="visually-hidden">, opens in a new tab</span>
             </a>
           </p>
 

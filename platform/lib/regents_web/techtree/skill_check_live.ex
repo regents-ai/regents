@@ -117,7 +117,6 @@ defmodule RegentsWeb.Techtree.SkillCheckLive do
               spellcheck="false"
               aria-describedby={f.described_by}
               aria-invalid={f.aria_invalid}
-              required
             />
             <:hint>Raw GitHub or gist link to comparison.json.</:hint>
           </Regent.Primitives.field>

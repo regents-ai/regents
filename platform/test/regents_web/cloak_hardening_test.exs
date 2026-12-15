@@ -134,7 +134,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, mac_beta.feed_url)
 
       win = Cloak.windows_beta_release()
-      assert win.tag == "windows-0.11.0-beta.1"
+      assert win.tag == "windows-0.11.1"
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, win.exe_sha256)
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, win.msi_sha256)
       assert String.contains?(hub_md, win.tag)
@@ -152,7 +152,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, lin.rpm_arm64_url)
 
       android = Cloak.android_beta_release()
-      assert android.tag == "v3.0.0-beta.8"
+      assert android.tag == "v3.0.0-beta.9"
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, android.apk_sha256)
       assert String.contains?(hub_md, android.tag)
       assert String.contains?(hub_md, android.apk_url)
@@ -735,15 +735,15 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert mac_beta.feed_url =~ "beta-appcast.xml"
 
       win = Cloak.windows_beta_release()
-      assert win.version == "0.11.0"
+      assert win.version == "0.11.1"
       assert win.channel == "Beta"
-      assert win.tag == "windows-0.11.0-beta.1"
+      assert win.tag == "windows-0.11.1"
 
       assert win.exe_sha256 ==
-               "cf5a61a1d796e576ff4d7270f38f977b990a037a9a2d6ed7ededd2e05ea96f8b"
+               "14f97c18d92954ed3858a68fe03738e484f4d82b4073bdf8e78c098a01531a61"
 
       assert win.msi_sha256 ==
-               "9c3ad7ff8f6964b0af110707da68ce54b5efa2c0961a96af47faf464c495663c"
+               "cd25f8cd17bd08583a4a7be6c263bf02c24999918309afb36b9e8d6d4dba15f4"
 
       assert win.update_feed_url =~ "windows/beta-update.json"
 

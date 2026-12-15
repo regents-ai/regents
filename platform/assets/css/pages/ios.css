@@ -1967,10 +1967,21 @@
 .ios-cta {
   padding: var(--space-7) var(--space-5);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   justify-items: center;
   text-align: center;
   gap: var(--space-2);
   background: var(--ios-surface);
+}
+
+.ios-cta p {
+  unicode-bidi: plaintext;
+}
+
+.ios-cta .ios-pill-btn {
+  padding-block: var(--space-1);
+  white-space: normal;
 }
 
 .ios-cta__title {
@@ -2016,6 +2027,7 @@
   padding-block-start: var(--space-3);
   border-block-start: 1px solid var(--ios-hairline);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -2171,6 +2183,12 @@
   .ios-surface-tab,
   .ios-motion-btn {
     min-block-size: 2.75rem;
+  }
+}
+
+@media (max-width: 12rem) {
+  .ios-cta {
+    padding-inline: var(--space-1);
   }
 }
 

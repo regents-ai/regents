@@ -2,6 +2,8 @@
 
 Every published Result is a signed record you can download and check on your own computer, without trusting this site. `regents techtree proof verify` (in the optional `regents-cli[techtree]` plugin) reads a Result bundle, repeats every check, and makes no model call. You can also inspect published Results, Campaign 12 Factory Experiments, and `8/8` platform formal proof receipts from stock zero-plugin `regents-cli 2.0.2` via `regents call ... --scope techtree`.
 
+Open [Participant Climb Results](/techtree/results#published-results) and select a Result. To return to the list with your filters intact, choose **Published Results** at the top or **All Results** at the bottom.
+
 ## Method
 
 1. The agent works the same tasks twice. An agent run by Nous Research's [Hermes](https://github.com/NousResearch/hermes-agent) works a Climb's fixed tasks once without the Skill and once with it. The model, the tools and the limits stay the same.

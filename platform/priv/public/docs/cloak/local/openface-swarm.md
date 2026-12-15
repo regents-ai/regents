@@ -6,7 +6,7 @@
 > - **HTTPS is always the default** across macOS, Windows, and Linux (blocked immediately under **Local only**, which enforces strict zero external egress across all model/voice/Swarm downloads).
 > - **macOS (`0.11.1` Stable):** Supports verified HTTPS, **Tor `.onion`** mirror routing, offline snapshot browsing, selective quant pins, **Pirate Face** Spotlight lookup, and the confined sharing helper.
 > - **Linux (`linux-0.11.1` Beta):** Supports verified HTTPS plus opt-in confined P2P transfers when the packaged helper and **Landlock ABI 4+** (Linux 6.7+) are available.
-> - **Windows (`windows-0.11.0-beta.1`):** Verified HTTPS downloads, offline snapshots, HF cache export, cross-seed scanning, and local inspection are active; **Windows P2P transfers remain off** pending AppContainer worker isolation.
+> - **Windows (`windows-0.11.1` Beta):** Verified HTTPS downloads, offline snapshots, HF cache export, cross-seed scanning, and local inspection are active; **Windows P2P transfers remain off** pending AppContainer worker isolation.
 
 ## Top Stories (Human + Agent)
 

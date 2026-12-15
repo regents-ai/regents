@@ -378,13 +378,13 @@ defmodule RegentsWeb.Cloak.GuideContent do
       cta_external?: true,
       hero_callout: %{
         tone: :ok,
-        title: "Open to everyone today — no tester cap",
+        title: "Direct Android download",
         body_md:
-          "Regents Mobile for Android (`#{android.tag}`) is available now as a direct signed `arm64-v8a` APK on [GitHub Releases](#{android.release_url}) with no 50-person limit. Google Play Store distribution is next; installing the signed APK today gives you the full app with zero Firebase SDKs."
+          "Download the signed `arm64-v8a` APK for [Regents Mobile `#{android.tag}`](#{android.release_url}). Public Google Play availability is unconfirmed."
       },
       quick_facts: [
         {"Current build", android.tag},
-        {"Package", "arm64-v8a APK (~37 MB)"},
+        {"Package", "arm64-v8a APK (#{android.apk_size_label})"},
         {"Android OS", "Android 11+ (API 30+)"},
         {"Local AI RAM", "7.5 GB+ recommended"},
         {"Firebase", "Zero Firebase SDKs"}
@@ -428,34 +428,32 @@ defmodule RegentsWeb.Cloak.GuideContent do
           blocks: [
             {:md,
              """
-             Always pull the APK from the pinned [GitHub Release (`#{android.tag}`)](#{android.release_url}) or [regents.sh/cloak/download](/cloak/download) and check its SHA-256 fingerprint before installing.
+             Compare the file’s SHA-256 with the APK entry in the [release notes](#{android.release_url}). If it differs, discard the file and download it again.
 
              - **APK file:** [`#{android.apk_filename}`](#{android.apk_url})
-             - **Checksums:** [`SHA256SUMS.txt`](#{android.sums_url})
              - **Expected SHA-256 (`#{android.tag}`):** `#{android.apk_sha256}`
 
              ### Option A — Install directly on your Android phone
 
              1. Open [regents.sh/cloak/download](/cloak/download) in your phone browser and tap **Download APK** (`#{android.apk_filename}`).
-             2. Tap the finished download in your Downloads list or Files app.
+             2. Check the SHA-256 with a file verification tool or use the computer instructions below. Open the APK only if the values match.
              3. If Android asks, tap **Settings → Allow from this source** for your browser or Files app, then go back and tap **Install**.
              4. Open **Regents**. *(You can turn "Allow from this source" back off right after installing.)*
 
              ### Option B — Verify and install over USB with ADB (Mac, Windows, or Linux)
 
-             If you prefer to verify the checksum on your computer first and push the APK over USB:
+             Download the APK and calculate its SHA-256 on your computer.
              """},
-            {:code, "android-verify-adb", "bash",
-             "Download, verify SHA-256, and install Regents Mobile via ADB",
+            {:code, "android-verify-adb", "bash", "Download and check the Android APK on Mac",
              """
              curl -fLO "#{android.apk_url}"
              shasum -a 256 "#{android.apk_filename}"
              # Expected (#{android.tag}): #{android.apk_sha256}
-
-             adb install -r "#{android.apk_filename}"
              """},
             {:callout, :info, "On Linux or Windows PowerShell",
-             "Use `sha256sum #{android.apk_filename}` on Linux, or `Get-FileHash .\\#{android.apk_filename} -Algorithm SHA256` in Windows PowerShell, and confirm it matches `#{android.apk_sha256}`."}
+             "Use `sha256sum #{android.apk_filename}` on Linux, or `Get-FileHash .\\#{android.apk_filename} -Algorithm SHA256` in Windows PowerShell, and confirm it matches `#{android.apk_sha256}`."},
+            {:md,
+             "Only after the SHA-256 matches, connect your phone and run `adb install -r #{android.apk_filename}`."}
           ]
         },
         %{
@@ -526,7 +524,7 @@ defmodule RegentsWeb.Cloak.GuideContent do
         id: "android-updates-and-help",
         title: "Updating & what's next",
         body_md:
-          "Until the Google Play Store listing goes live, update by downloading the next signed APK from GitHub Releases and installing over your existing app (your encrypted local history and pairings stay intact).",
+          "To update, verify the new APK and install it over your existing app. If Android rejects the update, keep your current installation and check the version and download source.",
         links: [
           {"Android #{android.tag} on GitHub Releases", android.release_url},
           {"All Cloak desktop & mobile downloads", "/cloak/download"},

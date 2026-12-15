@@ -6,7 +6,7 @@ Regents Cloak ships native installers for **macOS** (Apple silicon), **Windows**
 
 Cloak separates **portable 3-OS desktop capabilities** from OS-specific or experimental modules so you know exactly what qualifies on your machine before installing:
 
-- **macOS:** Apple Silicon (`arm64`) — **macOS 15+** (full native Local MLX/GGUF + Seatbelt + Touch ID; `SpeechAnalyzer` dictation requires **macOS 26+**; Darkbloom host serving requires **macOS 27+**).
+- **Mac.** Cloak needs Apple silicon and **macOS 26 or later**. Hosting Darkbloom requires **macOS 27 or later**.
 - **Windows:** **Windows 11 (`x86_64`)** — Tauri v2 + WebView2 + DPAPI + Windows Hello + `cloak-win-sandbox` AppContainer.
 - **Linux:** **Ubuntu 24.04 LTS / Fedora 41+ (`x86_64`, kernel `>= 6.7` for Landlock ABI v4)** + `bubblewrap` + Freedesktop Secret Service (`oo7`) + Polkit; `.deb`, `.rpm`, and `.AppImage` packages (ARM64 `.deb`/`.rpm` also published).
 - **Portable across macOS, Windows, and Linux:** Local GGUF/MLX models, Cloak Incognito (`127.0.0.1:8742`), 3-OS cloud providers (NEAR AI TEE, Phala, Venice, Surplus, OpenGradient, Boundless, Orbio, Chutes Standard HTTPS, Prime, OpenRouter, Engy, DeepInfra, AkashML), Privacy Pools v2 core, and Taskmarket core.
@@ -15,14 +15,15 @@ Cloak separates **portable 3-OS desktop capabilities** from OS-specific or exper
   - *Specialized science & simulated/unvalidated markets:* **Bio / Molecule / BioEmu2-MLX / marimo Notebooks**, simulated **Arkhai SCM**, **Yukon**, and **Pearl** (pending live-key QA).
   - *Dev-gated, compile-excluded, or incomplete financial/PQ rails:* **SEAL**, **Zama**, **Aztec**, **Tacit/STARFISH**, **PQAI / LeanSPHINCS / LeanPCS**, **CoW / Across** mainnet swaps, **Zcash** mainnet, **RAILGUN** mainnet, **Hardware HID** live I/O, and **`ERC-5564` stealth address receive/sweep** (do **not** send funds to `st:` stealth addresses — scanning and sweeping are not implemented yet).
 
-## Install on macOS (Apple silicon, macOS 15+; Speech 26+)
+## Install on macOS (Apple silicon, macOS 26+)
 
 **Mac 0.11.1 Stable (build 1277)** is the current public Stable release (signed with Apple Developer ID, notarized by Apple, and served over the Stable Sparkle feed with EdDSA-signed LZMA deltas from builds `1188`, `919`, and `774`).
 
-- **Already on `0.11.0 Beta (1188)`, `0.10.10 (919)`, or `0.10.8 (774)`?** Open the Cloak menu and choose **Check for Updates…** (or **Settings → General → Check Now**). Manual checks clear `SUSkippedVersion`, so previously skipped releases never stay stuck on **Up to Date**. Choose **Install Update** and relaunch Cloak to receive the signed binary delta to build `1277`.
-- **No update showing?** Cloak checks for updates in **All modes**. If you use **Local only** or **Anon only**, install the signed disk image below.
+- **Stable or Beta?** Both channels offer **0.11.1 (1277)**. Keep your current channel.
+- **Update Cloak.** In **All modes** with **Strict Offline Session** off, choose **Cloak → Check for Updates…**. Choose **Install Update** and relaunch.
+- **Checks paused or no offer?** Use the [signed Mac disk image](/cloak/download/mac). Copy Cloak to Applications and open it there. You can keep **Local only**, **Anon only** or **Strict Offline Session** enabled.
 
-After restarting, open **Settings → General** and confirm **0.11.1 (1277)** (Stable). In **All modes**, choose **Stable** for public releases or **Beta** for future previews under **Update Channel**. Switching channels keeps your installed version.
+After restarting, open **Settings → General** and confirm **0.11.1 (1277)**.
 
 ### Homebrew
 
@@ -67,9 +68,9 @@ spctl --assess --type execute -vv "/Applications/Cloak.app"
 
 **Mac runtime pack updates.** When a pack needs updating, open **Settings → General → Runtime Pack Updates**. Choose **Cancel** during download or verification to keep the previous installation. If a replacement fails, Cloak tries to restore the previous files. Keep any backup folder named in the error. Check your connection and available storage, then choose **Retry**. You can also open **Settings → Status & Proofs → Runtimes** to see the pack size and retry a failed download. Pack downloads are unavailable in **Local only**.
 
-### Separate Beta feed (prior `0.11.0-1188` preview)
+### Choosing a Mac update channel
 
-If you want future pre-release previews ahead of Stable promotion, switch **Settings → General → Update Channel** to **Beta** in **All modes** (subscribed to [beta-appcast.xml](https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml)). The current public Stable release **0.11.1 (1277)** already supersedes the earlier [Mac 0.11.0 Beta (1188)](https://github.com/regents-ai/cloak/releases/tag/0.11.0-1188) build and is live on both GitHub Releases and Homebrew.
+To try future previews, choose **Beta** under **Settings → General → Update Channel** in **All modes**. The [Beta feed](https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml) is separate from Stable. Both now offer **0.11.1 (1277)**, which replaces [0.11.0 Beta (1188)](https://github.com/regents-ai/cloak/releases/tag/0.11.0-1188).
 
 ### Developing Side-by-Side (`Cloak Dev A`–`Z`)
 
@@ -83,19 +84,19 @@ Copy the signed bundle to `/Applications/Cloak Dev A.app` and remove the build-t
 
 ## Install on Windows (Windows 11 x64)
 
-For [Windows 0.11.0-beta.1](https://github.com/regents-ai/cloak/releases/tag/windows-0.11.0-beta.1), download **Setup** (`235 MB`) or **MSI** (`293 MB`) for Windows 11 x64. These installers lack a Windows Authenticode code signature, so SmartScreen may prompt you. The matching `.sig` files sign in-app updates via [windows/beta-update.json](https://raw.githubusercontent.com/regents-ai/cloak/main/windows/beta-update.json).
+For [Windows 0.11.1 Beta (`windows-0.11.1`)](https://github.com/regents-ai/cloak/releases/tag/windows-0.11.1), download **Setup** (`240 MB`) or **MSI** (`300 MB`) for Windows 11 x64. These installers lack a Windows Authenticode code signature, so SmartScreen may prompt you. The matching `.sig` files sign in-app updates via [windows/beta-update.json](https://raw.githubusercontent.com/regents-ai/cloak/main/windows/beta-update.json), and [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/windows-0.11.1/SHA256SUMS.txt) publishes both checksums.
 
 In PowerShell, run the line for your installer if you saved it in Downloads:
 
 ```powershell
-Get-FileHash "$HOME\Downloads\Regents.Cloak_0.11.0_x64-setup.exe" -Algorithm SHA256
-Get-FileHash "$HOME\Downloads\Regents.Cloak_0.11.0_x64_en-US.msi" -Algorithm SHA256
+Get-FileHash "$HOME\Downloads\Regents.Cloak_0.11.1_x64-setup.exe" -Algorithm SHA256
+Get-FileHash "$HOME\Downloads\Regents.Cloak_0.11.1_x64_en-US.msi" -Algorithm SHA256
 ```
 
 Expected SHA-256 digests:
 
-- `Regents.Cloak_0.11.0_x64-setup.exe` (`246,454,087` bytes / `235 MB`): `cf5a61a1d796e576ff4d7270f38f977b990a037a9a2d6ed7ededd2e05ea96f8b`
-- `Regents.Cloak_0.11.0_x64_en-US.msi` (`307,130,368` bytes / `293 MB`): `9c3ad7ff8f6964b0af110707da68ce54b5efa2c0961a96af47faf464c495663c`
+- `Regents.Cloak_0.11.1_x64-setup.exe` (`252,105,371` bytes / `240 MB`): `14f97c18d92954ed3858a68fe03738e484f4d82b4073bdf8e78c098a01531a61`
+- `Regents.Cloak_0.11.1_x64_en-US.msi` (`314,482,688` bytes / `300 MB`): `cd25f8cd17bd08583a4a7be6c263bf02c24999918309afb36b9e8d6d4dba15f4`
 
 Compare the result with the SHA-256 above and in the linked release’s checksum table. Stop if it differs. Run the matching installer, then open Cloak.
 
@@ -116,18 +117,22 @@ Quit Cloak before upgrading. Use the command for your distribution and processor
 - **Fedora on x64 (`110 MB`)** — `sudo dnf install ./Regents.Cloak-0.11.1-1.x86_64.rpm` (SHA-256 `545aa7aec6f591b6340e95a6875914b8ef2632cf9eb654a4d8f85f76e08b4043`)
 - **Fedora on ARM64 (`101 MB`)** — `sudo dnf install ./Regents.Cloak-0.11.1-1.aarch64.rpm` (SHA-256 `4712ce58fc1af221064742f2de750e15289f4187e63a4fab30f8469e8bdc008f`)
 
-The **portable AppImage (`161 MB`, SHA-256 `df24240f02c322eca8eddf32491e9dca61bb8ca9a4dce26ac74bd59986a46604`)** runs on x64 only, including Arch Linux. If you're upgrading, replace the previous AppImage with the verified file. Run these commands in the folder where you keep it:
+The **portable AppImage (`161 MB`, SHA-256 `df24240f02c322eca8eddf32491e9dca61bb8ca9a4dce26ac74bd59986a46604`)** runs on x64 only, including Arch Linux. Keep the previous AppImage until the new one opens. Quit Cloak and run these commands from the folder containing the verified download. If your browser renamed the file, use its exact name in both commands.
 
 ```bash
 chmod +x Regents.Cloak_0.11.1_amd64.AppImage
 ./Regents.Cloak_0.11.1_amd64.AppImage
 ```
 
+If the new file fails to open, reopen the previous copy.
+
 Linux workers use Landlock and bubblewrap for isolation; opt-in confined P2P model sharing requires the sharing helper and **Landlock ABI 4+** (Linux 6.7+). Cloak uses Freedesktop Secret Service with GNOME Keyring or KWallet for secrets.
 
 On Ubuntu 24.04+ where `kernel.apparmor_restrict_unprivileged_userns=1` is active, install `bubblewrap` from your distro repositories so AppArmor user-namespace profiles permit unprivileged sandboxed workers cleanly; Cloak probes both Landlock ABI and a live `bwrap` check at runtime and surfaces exact capabilities in **Settings → Status & Proofs**.
 
 ## Mobile Companions: iOS TestFlight & Android
+
+On [Regents Mobile](/mobile#ios-testflight-invite), you can keep larger text turned on. Below the download buttons, choose **APK SHA-256** to find the checksum. For the next TestFlight wave, enter your Apple ID email and choose **Request Invite**.
 
 ### iPhone & iPad (`iOS 18+` — Public TestFlight Beta)
 
@@ -139,8 +144,8 @@ TestFlight shows which build you can install. Check the [iPhone guide](/docs/iph
 
 ### Android (`Android 11+ ARM64` — Open APK Beta)
 
-1. Download the `arm64-v8a` APK and its matching `SHA256SUMS.txt` from [Regents Mobile](/mobile). Both files are also available for [beta 8 on GitHub](https://github.com/regents-ai/android/releases/tag/v3.0.0-beta.8).
-2. Compare the APK’s SHA-256 with the entry for that exact filename. If they differ, discard that download. See the [Android install guide](/cloak/guides/install-android) for installation and updates.
+1. Download `regents-android-v3.0.0-beta.9-arm64.apk` from [Regents Mobile](/mobile). This beta is a direct download. Public Google Play availability is unconfirmed.
+2. Check the APK’s SHA-256 against `cf1a6dfb62e2e8311a6d03d9f2edbc40faecb9c9392e43d4b29fb0e5f4823e3b` in the [beta 9 release notes](https://github.com/regents-ai/android/releases/tag/v3.0.0-beta.9). If it differs, discard the file and download it again. See the [Android install guide](/cloak/guides/install-android) for verification commands and updates.
 3. For a phone with 4–6 GB of RAM, start with Qwen 2.5 1.5B. On phones with 8 GB or more, try Gemma 4 E2B. Check available memory in the app before loading a model.
 
 ## First-Time Tour & Initial Setup Checklist

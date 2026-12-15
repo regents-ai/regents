@@ -5,6 +5,20 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "mobile-downloads-and-guide-index",
+          "date": "2026-12-15",
+          "version": "Website update",
+          "title": "Mobile downloads and guide links",
+          "summary": "Keep larger text on your phone when downloading Regents or requesting an invite.",
+          "improvements": [],
+          "fixes": [
+            "The iPhone guide explains how to resume an interrupted download and check that Inkling can answer offline before a trip.",
+            "The TestFlight and Android buttons, APK checksum link and invite form fit on narrow screens at larger text sizes.",
+            "The reference index in llms-full.txt now lists Trust boundaries and Changes once each.",
+            "The desktop download manifest for agents now identifies the published build for each platform, even when the Windows and Linux versions differ."
+          ]
+        },
+        {
           "id": "public-layout-and-account-polish",
           "date": "2026-12-13",
           "version": "Website update",
@@ -1982,6 +1996,19 @@
       "label": "Techtree",
       "releases": [
         {
+          "id": "return-to-participant-results",
+          "date": "2026-12-15",
+          "version": "Website update",
+          "title": "Result links and Skill Check",
+          "summary": "Return to your filtered results and recover from an empty comparison address.",
+          "improvements": [],
+          "fixes": [
+            "Published Results and All Results now take you to Participant Climb Results with your filters intact.",
+            "Opening a blank address in Skill Check clears the previous score and explains which link to use.",
+            "On narrow screens, tabbing to Open in Skill Check brings the button into view above the cookie panel."
+          ]
+        },
+        {
           "id": "techtree-journey-motion",
           "date": "2026-12-13",
           "version": "Website update",
@@ -3191,9 +3218,9 @@
         {
           "id": "mac-0-11-1-stable-1277",
           "date": "2026-12-14",
-          "version": "Mac 0.11.1 Stable (1277) · Linux 0.11.1 Beta",
-          "title": "0.11.1 Stable (Mac) & Linux 0.11.1 Beta: strict Local-only zero-egress, 3-OS Agent Home SIWA auth, wallet safety, Surplus SSE streaming, and 47 TLA+ models",
-          "summary": "Published signed, Apple-notarized Mac 0.11.1 Stable (tag 0.11.1-1277, commit 36f9fc40, 86 MB DMG, SHA-256 29ad7656a18ed749c34e84bc5ad1172629294ddf6d4f91245220d57c995f0804, app binary SHA-256 1d2f7b96f9fe68551d7a687393ffb91f9e952f733175786493e2f61886c75c5d, CDHash 4151a7325cfdd5afa82a768275cbb452e1374299, Team 367G3Z7G3J, Sparkle EdDSA LZMA deltas from builds 1188, 919, and 774, and 5 notarized runtime packs) alongside Homebrew Cask 0.11.1 (1277) and Linux 0.11.1 Beta (tag linux-0.11.1: x64 .deb c41cb164c0d98b3997f0de81d63e93a945f2a53b311fcdcc235057b6e0bb8879, x64 .rpm 545aa7aec6f591b6340e95a6875914b8ef2632cf9eb654a4d8f85f76e08b4043, x64 AppImage df24240f02c322eca8eddf32491e9dca61bb8ca9a4dce26ac74bd59986a46604, arm64 .deb 95dfed35c028110a7ff502a368c1aeae7c0ef0c0c59e2466c029dbb2b1233504, arm64 .rpm 4712ce58fc1af221064742f2de750e15289f4187e63a4fab30f8469e8bdc008f). Mac is signed with Apple Developer ID + Apple Notarization + Sparkle Ed25519 (optional ML-DSA-65 checksum sidecars await interactive key enrollment). Linux and Windows builds remain labeled Beta pending clean-machine installer qualification.",
+          "version": "Mac 0.11.1 Stable (1277) · Windows & Linux 0.11.1 Beta",
+          "title": "0.11.1 Stable (Mac) & Windows/Linux 0.11.1 Beta: strict Local-only zero-egress, 3-OS Agent Home SIWA auth, wallet safety, Surplus SSE streaming, and 47 TLA+ models",
+          "summary": "Published signed, Apple-notarized Mac 0.11.1 Stable (tag 0.11.1-1277, commit 36f9fc40, 86 MB DMG, SHA-256 29ad7656a18ed749c34e84bc5ad1172629294ddf6d4f91245220d57c995f0804, app binary SHA-256 1d2f7b96f9fe68551d7a687393ffb91f9e952f733175786493e2f61886c75c5d, CDHash 4151a7325cfdd5afa82a768275cbb452e1374299, Team 367G3Z7G3J, Sparkle EdDSA LZMA deltas from builds 1188, 919, and 774, and 5 notarized runtime packs) alongside Homebrew Cask 0.11.1 (1277), Windows 0.11.1 Beta (tag windows-0.11.1: x64 setup.exe 240 MB 14f97c18d92954ed3858a68fe03738e484f4d82b4073bdf8e78c098a01531a61, x64 .msi 300 MB cd25f8cd17bd08583a4a7be6c263bf02c24999918309afb36b9e8d6d4dba15f4), and Linux 0.11.1 Beta (tag linux-0.11.1: x64 .deb c41cb164c0d98b3997f0de81d63e93a945f2a53b311fcdcc235057b6e0bb8879, x64 .rpm 545aa7aec6f591b6340e95a6875914b8ef2632cf9eb654a4d8f85f76e08b4043, x64 AppImage df24240f02c322eca8eddf32491e9dca61bb8ca9a4dce26ac74bd59986a46604, arm64 .deb 95dfed35c028110a7ff502a368c1aeae7c0ef0c0c59e2466c029dbb2b1233504, arm64 .rpm 4712ce58fc1af221064742f2de750e15289f4187e63a4fab30f8469e8bdc008f). Mac is signed with Apple Developer ID + Apple Notarization + Sparkle Ed25519 (optional ML-DSA-65 checksum sidecars await interactive key enrollment). Windows and Linux builds remain labeled Beta pending clean-machine installer qualification.",
           "improvements": [
             "Strict Local only zero external egress across macOS, Windows, and Linux: Hugging Face, voice, and OpenFace/Swarm downloads terminate in-flight HTTPS requests immediately when switching into Local only, with an inline mode switcher beside blocked download controls.",
             "3-OS Personal Agent Home & SIWA auth hardening: closed the cloak siwa grant CLI direct-mint bypass (CLI grants are now propose-only with RFC 8785 JCS SHA-256 verification against state.json tampering) and shipped full 3-OS Personal Agent Home SIWA biometric approval UI.",
@@ -3222,6 +3249,19 @@
           ],
           "fixes": [
             "Slimmer 84 MB signed & notarized Apple Silicon DMG with 9.6 MB Sparkle binary delta (`Cloak1188-1115.delta`) and refreshed SHA-256-pinned runtime packs (`linux-vm-8fba3e0b`, `vmlx-9df8467f`, `anon-funds-ppv2-eae0c6eb`, `anon-funds-zcash-ef9f1d87`, `orbio-incognito-04618f6b`)."
+          ]
+        },
+        {
+          "id": "android-3-0-0-beta-9",
+          "date": "2026-12-14",
+          "version": "Android 3.0.0 Beta 9",
+          "title": "Review OpenFace models on your desktop",
+          "summary": "Android Beta 9 is a direct APK download for ARM64 phones running Android 11 or later. The release notes include the APK’s SHA-256.",
+          "improvements": [
+            "Browse OpenFace through a compatible paired Cloak desktop and send a model there for review. The model stays off your phone."
+          ],
+          "fixes": [
+            "Regents checks for missing desktop approval details before showing a biometric prompt. It checks expiry again before sending an approval."
           ]
         },
         {

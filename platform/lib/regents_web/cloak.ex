@@ -382,35 +382,35 @@ defmodule RegentsWeb.Cloak do
     sums_url: "https://github.com/regents-ai/cloak/releases/download/0.11.0-1188/SHA256SUMS.txt"
   }
   @windows_beta_release %{
-    version: "0.11.0",
+    version: "0.11.1",
     channel: "Beta",
-    tag: "windows-0.11.0-beta.1",
+    tag: "windows-0.11.1",
     min_os: "Windows 11",
     arch: "x64",
-    exe_filename: "Regents.Cloak_0.11.0_x64-setup.exe",
-    exe_size_mb: 235.0,
-    exe_size_label: "235 MB",
+    exe_filename: "Regents.Cloak_0.11.1_x64-setup.exe",
+    exe_size_mb: 240.4,
+    exe_size_label: "240 MB",
     exe_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.0-beta.1/Regents.Cloak_0.11.0_x64-setup.exe",
-    exe_sha256: "cf5a61a1d796e576ff4d7270f38f977b990a037a9a2d6ed7ededd2e05ea96f8b",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.1/Regents.Cloak_0.11.1_x64-setup.exe",
+    exe_sha256: "14f97c18d92954ed3858a68fe03738e484f4d82b4073bdf8e78c098a01531a61",
     exe_sig_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.0-beta.1/Regents.Cloak_0.11.0_x64-setup.exe.sig",
-    msi_filename: "Regents.Cloak_0.11.0_x64_en-US.msi",
-    msi_size_mb: 292.9,
-    msi_size_label: "293 MB",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.1/Regents.Cloak_0.11.1_x64-setup.exe.sig",
+    msi_filename: "Regents.Cloak_0.11.1_x64_en-US.msi",
+    msi_size_mb: 299.9,
+    msi_size_label: "300 MB",
     msi_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.0-beta.1/Regents.Cloak_0.11.0_x64_en-US.msi",
-    msi_sha256: "9c3ad7ff8f6964b0af110707da68ce54b5efa2c0961a96af47faf464c495663c",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.1/Regents.Cloak_0.11.1_x64_en-US.msi",
+    msi_sha256: "cd25f8cd17bd08583a4a7be6c263bf02c24999918309afb36b9e8d6d4dba15f4",
     msi_sig_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.0-beta.1/Regents.Cloak_0.11.0_x64_en-US.msi.sig",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.1/Regents.Cloak_0.11.1_x64_en-US.msi.sig",
     update_feed_url:
       "https://raw.githubusercontent.com/regents-ai/cloak/main/windows/beta-update.json",
     signing: "NSIS & MSI · SHA-256 + .sig",
     guide_path: "/docs/cloak/install#install-on-windows-windows-11-x64",
-    app_requirements: "Windows 11 (x64) · 235 MB installer",
+    app_requirements: "Windows 11 (x64) · 240 MB installer",
     local_ai_requirements:
       "8 GB+ RAM (16 GB+ recommended) · CUDA/Vulkan GPU or CPU fallback · optional multi-GB local models",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.11.0-beta.1"
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.11.1"
   }
   @linux_beta_release %{
     version: "0.11.1",
@@ -474,25 +474,24 @@ defmodule RegentsWeb.Cloak do
       "8 GB+ RAM (iPhone 15 Pro / iPhone 16+) & 13 GB free storage (offline Inkling 2 Mini MLX)"
   }
   @android_beta_release %{
-    version: "3.0.0-beta.8",
+    version: "3.0.0-beta.9",
     channel: "Beta",
-    tag: "v3.0.0-beta.8",
+    tag: "v3.0.0-beta.9",
     min_os: "Android 11+ (API 30+)",
     arch: "ARM64 (arm64-v8a)",
-    apk_filename: "regents-android-v3.0.0-beta.8-arm64.apk",
-    apk_size_mb: 36.7,
+    apk_filename: "regents-android-v3.0.0-beta.9-arm64.apk",
+    apk_size_mb: 36.8,
     apk_size_label: "37 MB",
     apk_url:
-      "https://github.com/regents-ai/android/releases/download/v3.0.0-beta.8/regents-android-v3.0.0-beta.8-arm64.apk",
-    apk_sha256: "a6ce7d737d1e6b92b78c4867a61e0e5fb3cb4bb7af1949630bd366414dd2a473",
-    signing: "Signed APK v2 · SHA256SUMS.txt · Zero Firebase",
+      "https://github.com/regents-ai/android/releases/download/v3.0.0-beta.9/regents-android-v3.0.0-beta.9-arm64.apk",
+    apk_sha256: "cf1a6dfb62e2e8311a6d03d9f2edbc40faecb9c9392e43d4b29fb0e5f4823e3b",
+    signing: "Signed APK v2 · SHA-256 in release notes · Zero Firebase",
     guide_path: "/cloak/guides/install-android",
     app_requirements:
       "Android 11+ · ARM64 · 4 GB+ RAM (cloud chat, Base USDC wallet, desktop pairing)",
     local_ai_requirements: "7.5 GB+ RAM & 4–8 GB free storage (on-device LiteRT-LM models)",
-    sums_url:
-      "https://github.com/regents-ai/android/releases/download/v3.0.0-beta.8/SHA256SUMS.txt",
-    release_url: "https://github.com/regents-ai/android/releases/tag/v3.0.0-beta.8"
+    sums_url: "https://github.com/regents-ai/android/releases/tag/v3.0.0-beta.9",
+    release_url: "https://github.com/regents-ai/android/releases/tag/v3.0.0-beta.9"
   }
   @source_url "https://github.com/regents-ai/cloak"
   @docs_path "/docs/cloak/reference"
@@ -1403,7 +1402,7 @@ defmodule RegentsWeb.Cloak do
       id: "requirements-and-install",
       summary: "Requirements, slim footprint, downloads & Trust & Proofs",
       body:
-        "Apple silicon Mac, macOS 15+ (macOS 26+ for SpeechAnalyzer; macOS 27+ for Darkbloom serving), with Windows 11 x64 and Linux x64/ARM64 Beta desktop shells. Mac 0.11.1 Stable (build 1277) ships as an 86 MB Apple-notarized DMG (with EdDSA-signed Sparkle deltas from builds 1188, 919, and 774; release stripping & LTO plus decoupled 588 KB CloakWidgets cut -165+ MB total bundle size, while APFS clonefile initrd boot saves -270..570 MiB VM boot RAM) with on-demand MLX, Sealed Linux MicroVM, Privacy Pools v2, Zcash Testnet, and Orbio Incognito runtime packs verified by SHA-256. 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B). Signed, notarized DMGs (Team 367G3Z7G3J), Sparkle appcast.xml / beta-appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases (optional ML-DSA-65 checksum sidecars await interactive key enrollment); open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, 47 TLA+ models (219 configs), 13 Lean 4 theorems, 6 Z3 checks, and redacted cloud audit receipts."
+        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving), with Windows 11 x64 and Linux x64/ARM64 Beta desktop shells. Mac 0.11.1 Stable (build 1277) ships as an 86 MB Apple-notarized DMG (with EdDSA-signed Sparkle deltas from builds 1188, 919, and 774; release stripping & LTO plus decoupled 588 KB CloakWidgets cut -165+ MB total bundle size, while APFS clonefile initrd boot saves -270..570 MiB VM boot RAM) with on-demand MLX, Sealed Linux MicroVM, Privacy Pools v2, Zcash Testnet, and Orbio Incognito runtime packs verified by SHA-256. 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B). Signed, notarized DMGs (Team 367G3Z7G3J), Sparkle appcast.xml / beta-appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases (optional ML-DSA-65 checksum sidecars await interactive key enrollment); open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, 47 TLA+ models (219 configs), 13 Lean 4 theorems, 6 Z3 checks, and redacted cloud audit receipts."
     },
     %{
       id: "agent-discovery",
@@ -1429,7 +1428,7 @@ defmodule RegentsWeb.Cloak do
     "Local AI, direct NEAR AI Gateway, direct Venice HTTPS, and the free Local Cloak Incognito route work with Tor off. Press Start in the menu bar for Tor, zkAPI, the Pi agent, or connected apps that require Tor.",
     "To pin an app, go to Settings → Connected Apps and click Pin. Use Cloak's menu to switch private cloud on or off for that app and select a provider if prompted."
   ]
-  @updates "Mac Stable is 0.11.1 (1277) — also live on Homebrew. On 0.11.0 Beta (1188), 0.10.10 (919), or 0.10.8 (774), choose Check for Updates in the Cloak menu to receive a signed Sparkle EdDSA LZMA delta to build 1277 (manual Check for Updates clears any previously skipped version). After restarting, confirm 0.11.1 (1277) in Settings → General."
+  @updates "Mac Stable, Beta and Homebrew offer 0.11.1 (1277). Keep your update channel. In All modes with Strict Offline Session off, choose Check for Updates in the Cloak menu. If checks are paused, use the signed Mac disk image. After restarting, confirm 0.11.1 (1277) in Settings → General."
 
   # Fallback release metadata when GitHub Releases has not yet been fetched or
   # is unreachable. Live metadata is refreshed every 5 minutes from GitHub
@@ -2789,7 +2788,7 @@ defmodule RegentsWeb.Cloak do
     - [Claude Code & Cloak Incognito Quickstart](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)})
     - [Trust boundaries & evidence taxonomy](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)})
     - [Install or update the iPhone beta (invited testers)](#{RegentsWeb.PublicDocuments.url("/docs/iphone")})
-    - Homebrew Cask (Mac 0.10.8): `#{@brew_command}`
+    - Homebrew Cask (Mac Stable): `#{@brew_command}`
     - [#{@watch_label} (#{@watch_time})](#{film})
     - [Install & checksums](#{RegentsWeb.PublicDocuments.url(@install_path)})
     - [Release #{checksums.tag}](#{checksums.release_url})
@@ -2907,7 +2906,7 @@ defmodule RegentsWeb.Cloak do
     ## Desktop apps
 
     - **macOS (#{version_label(checksums)} · Apple silicon · macOS 26+ · #{mac_size} DMG):** [Download #{checksums.dmg_filename}](#{dl_url}) · [Mac download page](#{RegentsWeb.PublicDocuments.url(@download_page_path)}) · [Install & verify guide](#{RegentsWeb.PublicDocuments.url(@install_path)})
-      - **Separate Beta feed (Mac #{mac_beta.version} Beta (#{mac_beta.build}) · #{mac_beta.dmg_size_label} DMG · #{mac_beta.delta_size_label} delta from 1115):** [Release #{mac_beta.tag}](#{mac_beta.release_url}) · [Download #{mac_beta.dmg_filename}](#{mac_beta.dmg_url}) (SHA-256 `#{mac_beta.dmg_sha256}`) · [Beta Sparkle feed](#{mac_beta.feed_url})
+      - **Earlier Mac preview (#{mac_beta.version} Beta (#{mac_beta.build}) · #{mac_beta.dmg_size_label} DMG · #{mac_beta.delta_size_label} delta from 1115):** [Release #{mac_beta.tag}](#{mac_beta.release_url}) · [Download #{mac_beta.dmg_filename}](#{mac_beta.dmg_url}) (SHA-256 `#{mac_beta.dmg_sha256}`) · [Beta Sparkle feed](#{mac_beta.feed_url})
     - **Windows (Beta v#{win.version} · #{win.min_os} #{win.arch} · #{win.exe_size_label} .exe):** [Download #{win.exe_filename}](#{win.exe_url}) (SHA-256 `#{win.exe_sha256}`) · [MSI (#{win.msi_size_label})](#{win.msi_url}) (SHA-256 `#{win.msi_sha256}`) · [Signed update feed](#{win.update_feed_url}) · [Release notes](#{win.release_url})
     - **Linux (Beta v#{lin.version} · #{lin.min_os} · x64 & ARM64):**
       - x64 (`amd64`): [.deb (#{lin.deb_x64_size_label})](#{lin.deb_x64_url}) (SHA-256 `#{lin.deb_x64_sha256}`) · [.rpm (#{lin.rpm_x64_size_label})](#{lin.rpm_x64_url}) (SHA-256 `#{lin.rpm_x64_sha256}`) · [AppImage (#{lin.appimage_x64_size_label})](#{lin.appimage_x64_url}) (SHA-256 `#{lin.appimage_x64_sha256}`)
@@ -2925,7 +2924,7 @@ defmodule RegentsWeb.Cloak do
     - **Android (Beta v#{android.version} · #{android.apk_size_label} signed APK):**
       - App compatible: #{android.app_requirements}
       - Offline Local AI: #{android.local_ai_requirements}
-      - [Download #{android.apk_filename}](#{android.apk_url}) (SHA-256 `#{android.apk_sha256}`) · [Install guide](#{RegentsWeb.PublicDocuments.url(android.guide_path)}) · [SHA256SUMS.txt](#{android.sums_url}) · [Release notes](#{android.release_url})
+      - [Download #{android.apk_filename}](#{android.apk_url}) (SHA-256 `#{android.apk_sha256}`) · [Install guide](#{RegentsWeb.PublicDocuments.url(android.guide_path)}) · [Release notes and SHA-256](#{android.release_url})
 
     ## CLI & Verification
 
@@ -3032,7 +3031,7 @@ defmodule RegentsWeb.Cloak do
 
     #{@updates}
 
-    - **Mac Beta channel (`#{@mac_beta_release.tag}` · separate Beta feed only):** [#{@mac_beta_release.dmg_filename}](#{@mac_beta_release.dmg_url}) (#{@mac_beta_release.dmg_size_label}, SHA-256 `#{@mac_beta_release.dmg_sha256}`, app binary SHA-256 `#{@mac_beta_release.app_binary_sha256}`, CDHash `#{@mac_beta_release.cdhash}`, #{@mac_beta_release.delta_size_label} delta `#{@mac_beta_release.delta_filename}` from 1115) · [Release #{@mac_beta_release.tag}](#{@mac_beta_release.release_url}) · [Beta Sparkle feed](#{@mac_beta_release.feed_url})
+    - **Earlier Mac preview (`#{@mac_beta_release.tag}`):** [#{@mac_beta_release.dmg_filename}](#{@mac_beta_release.dmg_url}) (#{@mac_beta_release.dmg_size_label}, SHA-256 `#{@mac_beta_release.dmg_sha256}`, app binary SHA-256 `#{@mac_beta_release.app_binary_sha256}`, CDHash `#{@mac_beta_release.cdhash}`, #{@mac_beta_release.delta_size_label} delta `#{@mac_beta_release.delta_filename}` from 1115) · [Release #{@mac_beta_release.tag}](#{@mac_beta_release.release_url}) · [Beta Sparkle feed](#{@mac_beta_release.feed_url})
 
     ## Caution
 
