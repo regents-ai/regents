@@ -75,7 +75,6 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   @offer "skills-pilot-x402-v1"
   @max_timeout_seconds 300
 
-  plug RegentsWeb.Techtree.Plugs.BillingConfigured when action in [:create_stripe]
   @max_intake_bytes 5_242_880
   @max_intake_base64 4 * div(@max_intake_bytes + 2, 3) + 64
   @max_inline_skill_md_bytes 524_288
@@ -312,11 +311,11 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       |> put_cors_headers()
 
     lane = endpoint_lane(conn)
-    cfg = conn.assigns.techtree_stripe
 
     with :ok <- admit_rate_limit(conn),
          {:ok, material} <- validate_archive(lane, params),
-         {:ok, buyer_attrs} <- validate_buyer_fields(lane, params, material, conn) do
+         {:ok, buyer_attrs} <- validate_buyer_fields(lane, params, material, conn),
+         {:ok, cfg} <- fetch_stripe_config(conn) do
       buyer_attrs = attach_optional_recipient(buyer_attrs, conn)
       default_origin = hd(cfg.return_origins)
 
@@ -330,7 +329,24 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
       run_stripe_checkout_start(conn, lane, cfg, material, buyer_attrs, success_url, cancel_url)
     else
-      error -> send_create_error(conn, error)
+      :billing_not_configured ->
+        RegentsWeb.Techtree.Plugs.BillingConfigured.call(conn, [])
+
+      error ->
+        send_create_error(conn, error, lane)
+    end
+  end
+
+  defp fetch_stripe_config(conn) do
+    case Map.get(conn.assigns, :techtree_stripe) do
+      %StripeConfig{} = cfg ->
+        {:ok, cfg}
+
+      _ ->
+        case StripeConfig.get() do
+          {:ok, cfg} -> {:ok, cfg}
+          :error -> :billing_not_configured
+        end
     end
   end
 

@@ -248,6 +248,21 @@ defmodule RegentsWeb.Techtree.ThreeRailUpliftAndStateMachinesTest do
       assert conn1.status == 503
       assert Jason.decode!(conn1.resp_body)["error"]["code"] == "billing_not_configured"
 
+      # Malformed/scanner POSTs fail 422 before hitting billing_not_configured 503
+      invalid_skill =
+        conn(:post, "/api/v1/techtree/skills/uplift/stripe", Jason.encode!(%{}))
+        |> put_req_header("content-type", "application/json")
+        |> Endpoint.call([])
+
+      assert invalid_skill.status == 422
+
+      invalid_env =
+        conn(:post, "/api/v1/techtree/environments/uplift/stripe", Jason.encode!(%{}))
+        |> put_req_header("content-type", "application/json")
+        |> Endpoint.call([])
+
+      assert invalid_env.status == 422
+
       conn2 =
         conn(:post, "/api/v1/techtree/stripe/webhook", "{}")
         |> put_req_header("content-type", "application/json")

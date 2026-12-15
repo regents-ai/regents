@@ -23,6 +23,7 @@ defmodule RegentsWeb.Plugs.ScannerTarpit do
   @behind_fly_proxy Application.compile_env(:regents, :behind_fly_proxy, false)
 
   @recon_regex ~r/(?:^|\/)(?:\.env(?:\.[^\/]*)?|\.git(?:\/|$)|\.aws(?:\/|$)|\.ssh(?:\/|$)|\.ds_store|wp-login\.php|wp-admin(?:\/|$)|xmlrpc\.php|phpmyadmin(?:\/|$)|cgi-bin(?:\/|$)|vendor\/phpunit|etc\/passwd)(?:$|\/|\?)/i
+  @sqli_probe_regex ~r/(?:pg_sleep\s*\(|pg_sleep_\d+|waitfor\s+delay|benchmark\s*\(\s*\d+|union\s+(?:all\s+)?select\b|extractvalue\s*\(|updatexml\s*\()/i
 
   defmodule Store do
     @moduledoc false
@@ -118,7 +119,7 @@ defmodule RegentsWeb.Plugs.ScannerTarpit do
           &reject_malformed_utf8/1
         )
 
-      recon_probe?(conn.request_path) ->
+      recon_probe?(conn) ->
         handle_heavy_strike(conn, key, now, :recon_probe, :recon_probe_refused, &reject_404/1)
 
       true ->
@@ -137,7 +138,8 @@ defmodule RegentsWeb.Plugs.ScannerTarpit do
     end
   end
 
-  defp record_response_strike(%{status: status} = conn, key) when status in [401, 404] do
+  defp record_response_strike(%{status: status} = conn, key)
+       when status in [400, 401, 404, 422] do
     now = System.monotonic_time(:second)
     if add_strike(:status, key, now) >= @status_threshold, do: ban(key, now)
     conn
@@ -146,16 +148,26 @@ defmodule RegentsWeb.Plugs.ScannerTarpit do
   defp record_response_strike(conn, _key), do: conn
 
   defp malformed_utf8_request?(conn) do
-    not String.valid?(conn.request_path) or
-      not String.valid?(conn.query_string) or
+    not valid_utf8_uri?(conn.request_path) or
+      not valid_utf8_uri?(conn.query_string) or
       Enum.any?(conn.req_headers, fn {name, value} ->
         String.starts_with?(name, "x-siwa-") and not String.valid?(value)
       end)
   end
 
-  defp recon_probe?(path) do
-    String.contains?(path, ["\0", "%00", "../", "..%2f", "..%2F"]) or
-      Regex.match?(@recon_regex, path)
+  defp valid_utf8_uri?(value) do
+    String.valid?(value) and String.valid?(URI.decode(value))
+  end
+
+  defp recon_probe?(conn) do
+    path = URI.decode(conn.request_path)
+    query = URI.decode(conn.query_string)
+
+    String.contains?(conn.request_path, ["\0", "%00", "../", "..%2f", "..%2F"]) or
+      String.contains?(path, ["\0", "../"]) or
+      Regex.match?(@recon_regex, path) or
+      Regex.match?(@sqli_probe_regex, path) or
+      Regex.match?(@sqli_probe_regex, query)
   end
 
   defp exempt_path?(path)

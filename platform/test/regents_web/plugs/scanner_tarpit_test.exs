@@ -130,4 +130,35 @@ defmodule RegentsWeb.Plugs.ScannerTarpitTest do
       refute c.halted
     end
   end
+
+  test "catches percent-encoded invalid UTF-8 and SQLi DAST probes and sheds repeat offenders with 429" do
+    opts = ScannerTarpit.init(enabled: true)
+    ip = {198, 51, 100, 123}
+
+    c1 =
+      conn(:get, "/patchbay/known-fixes%c0%a7%c0%a2")
+      |> Map.put(:remote_ip, ip)
+      |> ScannerTarpit.call(opts)
+
+    assert c1.halted
+    assert c1.status == 404
+
+    for _ <- 2..5 do
+      c =
+        conn(:get, "/techtree/train/foo%20OR%20PG_SLEEP_15/report.json")
+        |> Map.put(:remote_ip, ip)
+        |> ScannerTarpit.call(opts)
+
+      assert c.halted
+      assert c.status == 404
+    end
+
+    banned =
+      conn(:get, "/docs?q=1%20waitfor%20delay%20'0:0:5'")
+      |> Map.put(:remote_ip, ip)
+      |> ScannerTarpit.call(opts)
+
+    assert banned.halted
+    assert banned.status == 429
+  end
 end
