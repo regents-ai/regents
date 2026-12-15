@@ -283,8 +283,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
           Official Wallet Bench x402 v2 exact EVM endpoint settled on Base (<code>eip155:8453</code>). Returns a real
           <code>PAYMENT-REQUIRED</code>
           header with Bazaar v2 discovery schema on unpaid requests and
-          <code>{"{\"message\":\"test passed\"}"}</code>
-          once settled.
+          <code>{"{\"message\":\"test passed\"}"}</code> once settled.
         </p>
         <pre class="pbt-code-snippet"><code>curl -i {@origin}/patchbay/bench/x402-test</code></pre>
         <div class="pbt-pill-group">
@@ -309,8 +308,7 @@ defmodule RegentsWeb.Patchbay.ValidateTabs do
           challenge (<code>method="tempo"</code>, <code>eip155:4217</code>) supporting both one-shot
           <code>charge</code>
           and metered <code>?intent=session</code>
-          flows, plus structural validation of <code>Authorization: Payment</code>
-          credentials.
+          flows, plus structural validation of <code>Authorization: Payment</code> credentials.
         </p>
         <pre class="pbt-code-snippet"><code>{"curl -i #{@origin}/patchbay/bench/mpp-test\ncurl -i \"#{@origin}/patchbay/bench/mpp-test?intent=session\""}</code></pre>
         <div class="pbt-pill-group">

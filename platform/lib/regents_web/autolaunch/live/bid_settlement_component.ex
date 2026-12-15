@@ -334,8 +334,7 @@ defmodule RegentsWeb.Autolaunch.BidSettlementComponent do
       >
         The auction for <span class="ticker">{@auction.token_symbol}</span>
         did not meet its minimum raise, so your whole bid comes back in
-        <span class="ticker">{@auction.quote_token_symbol}</span>
-        to the wallet above.
+        <span class="ticker">{@auction.quote_token_symbol}</span> to the wallet above.
       </p>
       <.link :if={@stake_path && @claimed} navigate={@stake_path} class="rg-button rg-button--primary">
         {if @auction.kind == :agent, do: "Revstake", else: "Memestock"} {@auction.token_symbol}

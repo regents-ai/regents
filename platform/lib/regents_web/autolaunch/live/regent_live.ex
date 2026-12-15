@@ -670,8 +670,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
         <strong title={"#{@facts.emission_apr_percent}%"}>{AutolaunchHelpers.round_decimal(
           @facts.emission_apr_percent,
           2
-        )}%</strong>
-        a year, paid in REGENT while the reward supply lasts. The rate can change.
+        )}%</strong> a year, paid in REGENT while the reward supply lasts. The rate can change.
       </p>
       <dl class="regent-next-rows">
         <div>

@@ -869,8 +869,7 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
         tone="info"
       >
         <strong>Prompt Alignment Law (<code>with_skill</code>):</strong>
-        This adapter was trained with <code>SKILL.md</code>
-        attached. Keep the exact training Skill
+        This adapter was trained with <code>SKILL.md</code> attached. Keep the exact training Skill
         prompt attached at inference.
       </Primitives.notice>
       <dl>

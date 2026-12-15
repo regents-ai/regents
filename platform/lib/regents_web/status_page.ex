@@ -2193,8 +2193,7 @@ defmodule RegentsWeb.StatusPage do
             class="status-feedback__notice status-feedback__notice--error"
           >
             Public Cloak threads could not be loaded just now. You can still submit feedback or visit
-            <a href={@board.board_path}>/patchbay/cloak</a>
-            directly.
+            <a href={@board.board_path}>/patchbay/cloak</a> directly.
           </div>
 
           <ol :if={not @board.unavailable? and @board.items != []} class="status-feedback__list">

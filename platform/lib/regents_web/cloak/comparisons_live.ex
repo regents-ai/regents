@@ -307,8 +307,7 @@ defmodule RegentsWeb.Cloak.ComparisonsLive do
               <h2 id="cv-combo-heading">Four parts that work better together</h2>
               <p>
                 Running separate local chat, cloud API, wallet, and agent tools forces you to copy secrets between windows and trust unguarded config files. Putting them in one app under one
-                <code>PolicyEpoch</code>
-                switch removes that friction.
+                <code>PolicyEpoch</code> switch removes that friction.
               </p>
             </div>
 

@@ -147,8 +147,7 @@ defmodule RegentsWeb.Techtree.EnvironmentsLive do
             <dt>Diffusion Side · Path 1A &amp; 1C</dt>
             <dd>
               <strong>4-Layer Harness Uplift + Continuous Micro-RSI + Local Distillation.</strong>
-              Co-optimizes <code>SKILL.md</code>, AST-audited offline <code>scripts/</code>
-              offload,
+              Co-optimizes <code>SKILL.md</code>, AST-audited offline <code>scripts/</code> offload,
               MCP tool schemas, and Cloak guardrails. Emits signed PR packages (never silent
               production edits) and compiles verified frontier trajectories into 0-prompt-token
               local/mobile specialists.

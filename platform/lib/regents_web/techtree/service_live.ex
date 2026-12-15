@@ -1067,8 +1067,7 @@ defmodule RegentsWeb.Techtree.ServiceLive do
               to upload a bare <code>SKILL.md</code>
               archive.
               Optional <code>traces/*.jsonl</code>
-              (<code>NeMo-Relay</code>) and <code>references/</code>
-              files are also supported.
+              (<code>NeMo-Relay</code>) and <code>references/</code> files are also supported.
             </p>
           </details>
           <Primitives.button
@@ -1196,8 +1195,7 @@ defmodule RegentsWeb.Techtree.ServiceLive do
               "self-serve slot",
               "self-serve slots"
             )}) with automatic <code>oracle=1.0</code>
-            and <code>nop=0.0</code>
-            soundness gates.
+            and <code>nop=0.0</code> soundness gates.
           </p>
         </header>
 

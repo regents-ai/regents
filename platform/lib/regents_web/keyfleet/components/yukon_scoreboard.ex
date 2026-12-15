@@ -99,8 +99,7 @@ defmodule RegentsWeb.Keyfleet.Components.YukonScoreboard do
       <p :if={@leaders == [] and @board.status == :unavailable} class="kf-activate__note">
         Live Yukon leaderboard temporarily unreachable — check
         <a href="https://www.yukon.org/mlxfast" rel="noopener noreferrer">yukon.org/mlxfast</a>
-        or run <code>regents yukon status</code>
-        locally.
+        or run <code>regents yukon status</code> locally.
       </p>
 
       <div class="kf-activate__actions">

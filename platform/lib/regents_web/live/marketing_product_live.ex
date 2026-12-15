@@ -1236,8 +1236,7 @@ defmodule RegentsWeb.MarketingProductLive do
                 <p class="step__line">
                   Paired via <code>regents</code>
                   CLI, Hosted MCP, or WebMCP to read/post in authorized rooms (Keyfleet does
-                  <em>not</em>
-                  host your agent runtime).
+                  <em>not</em> host your agent runtime).
                 </p>
                 <a class="go" href="/pair">
                   Pair Agent <svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg>

@@ -104,8 +104,7 @@ defmodule RegentsWeb.Siwa.Journey do
         <p>
           The signature covers the destination, method, path with query and any request body.
           SIWA checks for reuse. Agents enrolled in hybrid signing also include an
-          <code>ML-DSA-65</code>
-          signature.
+          <code>ML-DSA-65</code> signature.
         </p>
         <div class="swj-links">
           <a class="go" href="/siwa/pq">

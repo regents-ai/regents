@@ -684,8 +684,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
             zero DAO treasury, zero governance). Every buy and sell splits <strong>5%</strong>:
             <code>2%</code>
             Leader · <code>2%</code>
-            Active Key Holders · <code>1%</code> <code>REGENT</code>
-            Stakers.
+            Active Key Holders · <code>1%</code> <code>REGENT</code> Stakers.
           </p>
           <p class="kf-activate__note">
             Deterministic Base Factory: <code>{@deploy_config.factory_address}</code>
@@ -952,8 +951,7 @@ defmodule RegentsWeb.Keyfleet.InfluencerLive do
           <p class="kf-activate__note">
             Deployed directly via Foundry or Etherscan? Paste the contract address below — Regents verifies
             <code>isInfluencerFleet(address)</code>
-            against <code>{@deploy_config.factory_address}</code>
-            before indexing.
+            against <code>{@deploy_config.factory_address}</code> before indexing.
           </p>
           <form id="influencer-verify-form" phx-submit="verify_existing_fleet" class="kf-form">
             <label class="kf-form__field">

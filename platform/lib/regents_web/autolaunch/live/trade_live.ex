@@ -1272,8 +1272,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           <p>
             Every quote and non-custodial Builder-Code step on this page is exposed identically via <code>autolaunch_trade_assets</code>, <code>autolaunch_trade_quote</code>, and
             <code>autolaunch_trade_prepare</code>
-            on <code>/mcp/autolaunch</code>
-            and browser WebMCP.
+            on <code>/mcp/autolaunch</code> and browser WebMCP.
           </p>
           <pre><code>regents call autolaunch_trade_quote --scope autolaunch -a chain={@chain} -a sell={@sell} -a buy={@buy} -a amount={@amount} -a slippage_bps={@slippage_bps} --json</code></pre>
         </section>

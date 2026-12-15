@@ -45,8 +45,7 @@ defmodule RegentsWeb.Account.AgentStartLive do
           <div class="agent-start__option-body">
             <p>
               For anonymous public doc reads with no sign-in, connect to
-              <code>https://regents.sh/mcp/docs</code>
-              first. For authorized account and product
+              <code>https://regents.sh/mcp/docs</code> first. For authorized account and product
               tools (Bearer auth / OAuth required), add the unified connector below.
             </p>
             <div class="agent-start__actions">

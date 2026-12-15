@@ -235,8 +235,7 @@ defmodule RegentsWeb.Siwa.Pq do
                 Site operators can also enforce a site-wide
                 <strong>Require SIWA v3 ML-DSA-65 Hybrid</strong>
                 gate in the <a href="/siwa/console">SIWA Console</a>. Non-enrolled agents are refused
-                with <code>403 site_policy_pq_required</code>
-                before replay consumption or billing
+                with <code>403 site_policy_pq_required</code> before replay consumption or billing
                 counts.
               </p>
               <p>

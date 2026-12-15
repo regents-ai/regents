@@ -545,8 +545,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
           <dt>Bids are paid in</dt>
           <dd :if={@rh?}>
             <span class="ticker">USDG</span>, converted into
-            <span class="ticker">{@r.quote_token_symbol}</span>
-            inside each bid
+            <span class="ticker">{@r.quote_token_symbol}</span> inside each bid
           </dd>
           <dd :if={!@rh?}>
             <span class="ticker">{@r.quote_token_symbol}</span><span :if={@r.quote_token_decimals}> · {@r.quote_token_decimals} decimal {if @r.quote_token_decimals ==

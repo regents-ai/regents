@@ -530,8 +530,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
                       includes bundled Tor, global <code>Anon only</code>
                       mode, and <strong>Private Funds</strong>
                       (Privacy Pools v2 and RAILGUN testnet preview) on Mac. On first use, accept the local <strong>Cloak Private Funds Beta Terms</strong>; on macOS, Cloak downloads the signed, Apple-notarized
-                      <code>anon_funds_ppv2</code>
-                      proving pack on demand.
+                      <code>anon_funds_ppv2</code> proving pack on demand.
                     </p>
                   </div>
                 <% end %>
@@ -907,8 +906,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
       </svg>
       <figcaption>
         Every prompt (from Cloak Chat or coding agents on <code>127.0.0.1:8742</code>) is scrubbed and rewritten locally, routed over a fresh Tor circuit with cover traffic, and paid with a zero-knowledge
-        <code>zkAPI</code>
-        credential.
+        <code>zkAPI</code> credential.
       </figcaption>
     </figure>
     """
@@ -1100,8 +1098,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
       </div>
       <p class="cg-config-card__sub">
         {@posture.detail} Switching any choice below updates the steps, terminal commands, URL query string, and
-        <strong>Copy for Agent</strong>
-        payload live.
+        <strong>Copy for Agent</strong> payload live.
       </p>
 
       <.form
@@ -1440,8 +1437,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
         </li>
         <li>
           Enforces a <strong>bulk-only ASP firewall</strong>
-          (blocks individual note <code>/labels</code>
-          lookups) and stops requests if Tor drops.
+          (blocks individual note <code>/labels</code> lookups) and stops requests if Tor drops.
         </li>
       </ul>
 
@@ -1492,8 +1488,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
             Multi-RPC quorum
           </button>
           above to add 2+ independent HTTPS RPC URLs under
-          <strong>Privacy &amp; Nodes → Configure…</strong>
-          for verified finalized block-hash checks.
+          <strong>Privacy &amp; Nodes → Configure…</strong> for verified finalized block-hash checks.
         </p>
       <% end %>
     </section>
@@ -1587,8 +1582,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
               </li>
               <li>
                 No spending keys are stored on this Mac. Switch to <strong>Create New</strong>, <strong>Import Seed</strong>, or
-                <strong>USB Hardware</strong>
-                when you want to sign deposits or private withdrawals.
+                <strong>USB Hardware</strong> when you want to sign deposits or private withdrawals.
               </li>
             </ul>
           </div>
@@ -1603,8 +1597,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
                 Click <strong>USB Hardware…</strong>
                 and connect your <strong>Ledger</strong>
                 or <strong>Trezor</strong>
-                over USB (<strong>Bluetooth is blocked</strong>
-                by policy).
+                over USB (<strong>Bluetooth is blocked</strong> by policy).
               </li>
               <li>
                 Cloak derives shielded wallet keys deterministically from a hardware signature while keeping your hardware root seed offline.
@@ -1618,8 +1611,7 @@ defmodule RegentsWeb.Cloak.GuidesLive do
         Local wallet state is encrypted on disk with <code>CSW2</code>
         AEAD (<code>0600</code>, opaque HMAC filename), and any copied secrets auto-clear from the macOS clipboard after
         <strong>30 seconds</strong>
-        with <code>.currentHostOnly</code>
-        so they never sync via Universal Clipboard.
+        with <code>.currentHostOnly</code> so they never sync via Universal Clipboard.
       </p>
     </section>
 

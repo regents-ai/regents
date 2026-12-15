@@ -141,8 +141,7 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.FlightTab do
         decide · <span class="kf-flight__kbd">g</span>
         Radar/DAG · <span class="kf-flight__kbd">/</span>
         search · <span class="kf-flight__kbd">e</span>
-        quick runs · <span class="kf-flight__kbd">n</span>
-        spawn
+        quick runs · <span class="kf-flight__kbd">n</span> spawn
       </p>
 
       <%!-- 1. DECISION QUEUE (Shared core, adapted copy per lens) --%>

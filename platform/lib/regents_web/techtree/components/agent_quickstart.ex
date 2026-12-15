@@ -97,15 +97,13 @@ defmodule RegentsWeb.Techtree.Components.AgentQuickstart do
             (<code>NeMo-Relay</code>), delivering the revised <code>SKILL.md</code>
             plus coupled <code>Initial Env</code>
             <span class="tt-dir-arrow" aria-hidden="true">→</span>
-            <code>Final Env</code>
-            snapshots.
+            <code>Final Env</code> snapshots.
           </p>
           <p :if={@lane == :environments} class="tt-quickstart__lead">
             Submit a <code>repo_url</code>, <code>harbor_tasks</code>, <code>description_md</code>,
             or <code>.tar.gz</code>
             pack for Harbor, OpenEnv, or Verifiers with <code>oracle=1.0</code>, <code>nop=0.0</code>,
-            and <code>0/N</code>
-            tamper soundness gates.
+            and <code>0/N</code> tamper soundness gates.
           </p>
         </div>
         <div class="tt-quickstart__badges" aria-label="Supported payment rails">

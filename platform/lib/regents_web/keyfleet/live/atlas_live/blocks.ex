@@ -123,8 +123,7 @@ defmodule RegentsWeb.Keyfleet.AtlasLive.Blocks do
             </p>
             <p class="atlas-blocks__note atlas-blocks__still">
               Your browser can’t draw this picture.
-              <.link patch={AtlasLive.moved(@atlas, show: :list)}>List</.link>
-              has all of it.
+              <.link patch={AtlasLive.moved(@atlas, show: :list)}>List</.link> has all of it.
             </p>
             <div class="atlas-blocks__card" data-blocks-card hidden>
               <span class="atlas-pill" data-card-kind></span>

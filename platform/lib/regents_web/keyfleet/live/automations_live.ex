@@ -169,8 +169,7 @@ defmodule RegentsWeb.Keyfleet.AutomationsLive do
           <code id="return-installer">{@installer}</code>
           <p :if={@transport == "mcp"} class="kf-activate__note">
             Using Claude.ai or ChatGPT without a terminal? Add <code>{SkillPacks.server(@pack)}</code>
-            as a custom MCP server and upload the downloaded <code>SKILL.md</code>
-            playbook.
+            as a custom MCP server and upload the downloaded <code>SKILL.md</code> playbook.
           </p>
           <div class="agent-return__choices">
             <Regent.Primitives.copy_button id="copy-installer" target="return-installer">Copy installer</Regent.Primitives.copy_button>

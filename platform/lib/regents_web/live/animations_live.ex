@@ -336,8 +336,7 @@ defmodule RegentsWeb.AnimationsLive do
                 <svg class="motion-tick" viewBox="0 0 24 24" aria-hidden="true"><path
                   pathLength="1"
                   d="M4 12.5l5 5L20 6.5"
-                /></svg>
-                Done
+                /></svg> Done
               </div>
               <P.button variant="secondary" phx-click={if @done?, do: "reopen", else: "finish"}>
                 {if @done?, do: "Reopen", else: "Mark as done"}

@@ -26,8 +26,7 @@ defmodule RegentsWeb.Patchbay.PlaybookHTML do
           <h1>Composable Prompts for Commerce & Security</h1>
           <p>
             Copyable multi-step agent prompts and verification checklists covering x402, MPP (Tempo), Agentic Commerce, and live
-            <code>cve.now</code>
-            critical CVE triage.
+            <code>cve.now</code> critical CVE triage.
           </p>
         </div>
         <a class="pbt-btn pbt-btn--ghost" href={~p"/patchbay/app"}>← Back to Terminal</a>

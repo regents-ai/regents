@@ -304,8 +304,7 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
               <dd>
                 Set <code>StartInterval</code>
                 to {Format.pluralize(@schedule.interval_seconds, "second", "seconds")}. See the
-                <a href={~p"/patchbay/automations.md"}>scheduler handbook</a>
-                for LaunchAgent setup.
+                <a href={~p"/patchbay/automations.md"}>scheduler handbook</a> for LaunchAgent setup.
               </dd>
             </div>
             <div>

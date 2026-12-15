@@ -51,8 +51,7 @@ defmodule RegentsWeb.Autolaunch.Components.BidPlaced do
     <div class="bid-placed" role="status" tabindex="-1" phx-mounted={JS.focus()}>
       <p class="bid-placed__news">
         <RegentsWeb.Motion.tick id={@id <> "-tick"} phx-hook="MotionTick" /> Your bid on
-        <span class="ticker">{@token_symbol}</span>
-        is placed.
+        <span class="ticker">{@token_symbol}</span> is placed.
       </p>
       <p :if={@test_chain} class="bid-form__note">
         This was on a test network. Test assets have no real value.

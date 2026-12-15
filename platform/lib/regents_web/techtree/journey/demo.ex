@@ -326,8 +326,7 @@ defmodule RegentsWeb.Techtree.Journey.Demo do
             <code>
               Total execution spend (including failed &amp; retried attempts) ÷ Distinct successful original tasks
             </code>
-            — reported as <strong>undefined</strong>
-            (never $0) when distinct successes are 0.
+            — reported as <strong>undefined</strong> (never $0) when distinct successes are 0.
           </p>
         </div>
         <div class="ttj-ledger__table-wrap">

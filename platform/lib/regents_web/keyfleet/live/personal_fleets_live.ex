@@ -2339,8 +2339,7 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
               zero governance). Every buy and sell routes an exact <strong>5% fee split</strong>:
               <code>2%</code>
               Leader · <code>2%</code>
-              Active Key Holders · <code>1%</code> <code>REGENT</code>
-              Stakers.
+              Active Key Holders · <code>1%</code> <code>REGENT</code> Stakers.
             </p>
 
             <p

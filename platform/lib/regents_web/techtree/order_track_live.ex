@@ -424,8 +424,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                   If you opened a <code>tracking_url</code>
                   with <code>#token=…</code>, this page unlocks
                   automatically without sending the token in URL query strings. Otherwise paste your
-                  <code>status_token</code>
-                  below.
+                  <code>status_token</code> below.
                 </p>
 
                 <Primitives.notice :if={@token_error} id="order-track-error" tone="warning">
