@@ -73,7 +73,7 @@ Engineered for power users, contributors, and coding-agent debugging:
 
 ### 10. Feedback
 Submit clean, safe bug reports without leaking secrets:
-- **Feedback.** Review the redacted diagnostic report and any screenshots before sending. Draft attachments can total 25 MB (on Windows & Linux `0.11.0-beta.1`, the attachment limit includes the screen image). **Send** allows four images including the screen image, up to 4 MB each and 10 MB total, and sends up to 8,000 characters while keeping the full draft and any edits you make during Send.
+- **Feedback.** Review the redacted diagnostic report and any screenshots before sending. Draft attachments can total 25 MB (on Windows & Linux `0.11.1` Beta, the attachment limit includes the screen image). **Send** allows four images including the screen image, up to 4 MB each and 10 MB total, and sends up to 8,000 characters while keeping the full draft and any edits you make during Send.
 - **Patchbay Agent Prompt (`agentPrompt`) Copy:** 1-click copy of structured issue prompts formatted for [Patchbay](https://regents.sh/patchbay/cloak) or coding-agent triage, plus direct links to `build@regents.sh`, `@regents_sh`, and `github.com/regents-ai/cloak`.
 
 > **Windows and Linux (`0.11.1` Beta)** use the shared desktop Settings layout. Windows reflects your saved automatic check preference via `windows/beta-update.json` and explains installation failures. On Linux, updates remain manual and Settings + tray menus point to instructions for your installed package.

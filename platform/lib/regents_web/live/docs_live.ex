@@ -11,7 +11,7 @@ defmodule RegentsWeb.DocsLive do
   use RegentsWeb, :html
 
   alias Phoenix.LiveView.JS
-  alias RegentsWeb.Components.{RegentLinks, ValueCardCatalog, ValueCards}
+  alias RegentsWeb.Components.{CloakBrandLogos, RegentLinks, ValueCardCatalog, ValueCards}
   alias RegentsWeb.{Docs, Docs.Pages, PublicDocuments}
 
   # Order of product cards on the `/docs` overview hub (products in canonical
@@ -28,11 +28,14 @@ defmodule RegentsWeb.DocsLive do
     {previous, next} = Pages.neighbours(page)
     {github_url, github_name} = github_source(page.path, product)
     ask = "Read #{PublicDocuments.url(page.path)} so you can answer questions about it."
+    brand_logos = CloakBrandLogos.docs_brands_for_path(page.path)
 
     %{
       page: page,
       dom_id: "docs-page-" <> String.replace(page.key || "overview", "/", "-"),
       product: product,
+      brand_logos: brand_logos,
+      brand_logos_stacked?: CloakBrandLogos.stacked_header?(brand_logos),
       hub_cards: hub_cards(page.path),
       value_cards: ValueCardCatalog.for_docs_page(page.path),
       html: html,
@@ -139,7 +142,17 @@ defmodule RegentsWeb.DocsLive do
             </ol>
           </nav>
 
-          <h1 class="docs-title">{@docs.heading}</h1>
+          <div
+            :if={@docs.brand_logos != []}
+            class={[
+              "docs-title-row",
+              @docs.brand_logos_stacked? && "docs-title-row--stacked"
+            ]}
+          >
+            <CloakBrandLogos.docs_header_logos brands={@docs.brand_logos} />
+            <h1 class="docs-title">{@docs.heading}</h1>
+          </div>
+          <h1 :if={@docs.brand_logos == []} class="docs-title">{@docs.heading}</h1>
           <p class="docs-lede">{@docs.description}</p>
 
           <div :if={@iphone_beta?} class="docs-actions">

@@ -1030,6 +1030,7 @@ defmodule RegentsWeb.Cloak do
       subtitle: "Prime Hosted & Gateway · API key",
       href: "https://www.primeintellect.ai",
       icon: "prime",
+      wide_icon: true,
       tags: []
     },
     %{
@@ -1122,6 +1123,7 @@ defmodule RegentsWeb.Cloak do
       subtitle: "BioEmu2-MLX, Bio Protocol & non-ZK Molecule",
       href: "/docs/cloak/work/bio-molecule",
       icon: "bio-molecule",
+      wide_icon: true,
       tags: ["offline"]
     },
     %{

@@ -1,0 +1,290 @@
+/* Shared official brand logo marks for Regents Cloak (/cloak) and
+   integration documentation pages (/docs/cloak/* and /docs/techtree). */
+
+.cloak-brand-logo__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cloak-brand-logo__img--light {
+  display: none;
+}
+
+.cloak-brand-logo__img--dark {
+  display: block;
+}
+
+:root[data-theme="light"] .cloak-brand-logo__img--light {
+  display: block;
+}
+
+:root[data-theme="light"] .cloak-brand-logo__img--dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .cloak-brand-logo__img--light {
+    display: block;
+  }
+
+  :root:not([data-theme]) .cloak-brand-logo__img--dark {
+    display: none;
+  }
+}
+
+/* ---- /cloak integrations gallery tile fills ---- */
+
+.cloak-gallery__icon[data-logo-surface="full"] {
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  border: 1px solid var(--hairline);
+}
+
+.cloak-gallery__icon[data-logo-surface="dark"] {
+  padding: 5px;
+  background: var(--palette-obsidian);
+  border: 1px solid color-mix(in srgb, var(--palette-white) 14%, transparent);
+  color: var(--palette-white);
+}
+
+.cloak-gallery__icon[data-logo-surface="adaptive"] {
+  padding: 6px;
+}
+
+.cloak-gallery__icon--wide[data-logo-surface="adaptive"] {
+  padding: 6px 10px;
+}
+
+.cloak-gallery__icon[data-logo-pair="true"] {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.cloak-brand-gallery-fill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.cloak-brand-gallery-fill[data-logo-surface="full"] .cloak-brand-logo__img {
+  object-fit: cover;
+}
+
+.cloak-brand-gallery-fill--wide {
+  width: auto;
+  height: 20px;
+}
+
+.cloak-brand-gallery-fill--wide .cloak-brand-logo__img {
+  width: auto;
+  height: 100%;
+  max-width: 128px;
+  object-fit: contain;
+}
+
+.cloak-brand-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cloak-brand-pair__slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline);
+}
+
+.cloak-brand-pair__slot[data-logo-surface="full"] {
+  padding: 0;
+  background: transparent;
+}
+
+.cloak-brand-pair__slot[data-logo-surface="full"] .cloak-brand-logo__img {
+  object-fit: cover;
+}
+
+.cloak-brand-pair__slot[data-logo-surface="adaptive"] {
+  padding: 5px;
+  background: color-mix(in srgb, var(--color-fg) 6.5%, transparent);
+}
+
+/* ---- /cloak ecosystem partner strip inline marks ---- */
+
+.cloak-brand-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+}
+
+.cloak-brand-inline[data-logo-surface="full"] .cloak-brand-logo__img {
+  object-fit: cover;
+}
+
+.cloak-brand-inline[data-logo-surface="dark"] {
+  padding: 2px;
+  background: var(--palette-obsidian);
+}
+
+/* ---- Standalone brand tiles & /docs header integration strip ---- */
+
+.cloak-brand-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  color: var(--color-fg);
+}
+
+.cloak-brand-tile--sm {
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  border-radius: var(--radius-xs);
+}
+
+.cloak-brand-tile--md {
+  width: 36px;
+  height: 36px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+}
+
+.cloak-brand-tile--lg {
+  width: 48px;
+  height: 48px;
+  padding: 8px;
+  border-radius: var(--radius-md);
+}
+
+.cloak-brand-tile--sm svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.cloak-brand-tile--md svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.cloak-brand-tile--lg svg {
+  width: 26px;
+  height: 26px;
+  display: block;
+}
+
+.cloak-brand-tile[data-logo-surface="adaptive"] {
+  background: var(--color-surface);
+}
+
+.cloak-brand-tile[data-logo-surface="full"] {
+  padding: 0;
+  background: transparent;
+}
+
+.cloak-brand-tile[data-logo-surface="full"] .cloak-brand-logo__img {
+  object-fit: cover;
+}
+
+.cloak-brand-tile[data-logo-surface="dark"] {
+  background: var(--palette-obsidian);
+  border-color: color-mix(in srgb, var(--palette-white) 14%, transparent);
+  color: var(--palette-white);
+}
+
+.cloak-brand-tile--wide {
+  width: auto;
+  height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+}
+
+.cloak-brand-tile--wide .cloak-brand-logo__img {
+  width: auto;
+  height: 100%;
+  max-width: 196px;
+  object-fit: contain;
+}
+
+.docs-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 var(--space-1);
+}
+
+.docs-title-row .docs-title {
+  margin: 0;
+}
+
+.docs-title-row--stacked {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.docs-brand-header {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.docs-brand-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-brand-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.6rem 0.25rem 0.3rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-family: var(--font-family-ui);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.docs-brand-chip__label {
+  white-space: nowrap;
+}
+
+@media (max-width: 36rem) {
+  .docs-title-row:not(.docs-title-row--stacked) {
+    gap: var(--space-2);
+  }
+
+  .cloak-brand-tile--lg {
+    width: 40px;
+    height: 40px;
+    padding: 6px;
+  }
+}

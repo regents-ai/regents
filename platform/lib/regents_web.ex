@@ -44,6 +44,7 @@ defmodule RegentsWeb do
       Components.AgentReturnKit,
       Components.AgentReturnLoop,
       Components.Avatar,
+      Components.CloakBrandLogos,
       # The scroll journey's kit and the marketing pieces a product's journey draws.
       Components.Journey,
       Components.KeyfleetActivationBanner,
