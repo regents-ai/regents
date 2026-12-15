@@ -342,24 +342,43 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   defp reconcile_form(_existing, true, builder), do: builder.()
 
   defp orders(socket, actor) do
+    account = socket.assigns[:current_human_account]
+
     with :ok <- admit(socket),
-         {:ok, orders} <- Outage.read(fn -> Factory.list_my_orders!(actor: actor) end) do
+         {:ok, orders} <- Outage.read(fn -> fetch_orders_for(account, actor) end) do
       orders
     else
       _limited_or_down -> :unreadable
     end
   end
 
+  defp fetch_orders_for(nil, actor), do: Factory.list_my_orders!(actor: actor)
+
+  defp fetch_orders_for(account, _actor) do
+    {:ok, orders} = Factory.list_account_orders(account)
+    orders
+  end
+
   defp order(socket, actor, id) do
+    account = socket.assigns[:current_human_account]
+
     with {:ok, uuid} <- Ecto.UUID.cast(id),
          :ok <- admit(socket),
-         {:ok, %Order{} = order} <-
-           Outage.read(fn -> Factory.get_my_order!(uuid, actor: actor) end) do
+         {:ok, %Order{} = order} <- Outage.read(fn -> fetch_order_for(account, actor, uuid) end) do
       order
     else
       :error -> nil
       {:ok, nil} -> nil
       _limited_or_down -> :unreadable
+    end
+  end
+
+  defp fetch_order_for(nil, actor, uuid), do: Factory.get_my_order!(uuid, actor: actor)
+
+  defp fetch_order_for(account, _actor, uuid) do
+    case Factory.get_account_order(account, uuid) do
+      {:ok, found} -> found
+      _ -> nil
     end
   end
 
@@ -830,6 +849,15 @@ defmodule RegentsWeb.Techtree.OrdersLive do
             )}</span><span :if={live_stage_text(order)}> · {live_stage_text(order)}</span>
           </span>
         </.link>
+        <a
+          :if={order.state == :delivered}
+          id={"order-download-#{order.id}"}
+          href={~p"/techtree/account/orders/#{order.id}/package"}
+          class="rg-button rg-button--quiet"
+          download
+        >
+          Download .tar.gz
+        </a>
         <.order_state state={customer_state(order)} />
       </li>
     </ol>
@@ -954,12 +982,24 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         Refund {if @order.refunded_at, do: "confirmed", else: "due"}
         <span dir="ltr">{format_cents(@order.refund_cents)}</span> to your card.
       </p>
-      <div :if={@order.delivered_project_id || @cancellable?} class="project-download__action">
+      <div
+        :if={@order.state == :delivered || @order.delivered_project_id || @cancellable?}
+        class="project-download__action"
+      >
+        <a
+          :if={@order.state == :delivered}
+          id="order-download-package-link"
+          href={~p"/techtree/account/orders/#{@order.id}/package"}
+          class="rg-button rg-button--primary"
+          download
+        >
+          <span class="rg-button__label">Download package (.tar.gz)</span>
+        </a>
         <.link
           :if={@order.delivered_project_id}
           id="order-delivered-project-link"
           navigate={~p"/techtree/account/projects/#{@order.delivered_project_id}"}
-          class="rg-button rg-button--primary"
+          class="rg-button rg-button--secondary"
         >
           <span class="rg-button__label">Open delivered project</span>
         </.link>

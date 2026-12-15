@@ -50,6 +50,7 @@ defmodule RegentsWeb.Techtree do
       ObjectController,
       OrderTrackLive,
       OrdersLive,
+      Outage,
       Plugs.BillingConfigured,
       Plugs.PageMarkdown,
       PilotTraceController,

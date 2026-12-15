@@ -49,7 +49,10 @@ defmodule RegentsWeb.Cloak.Auth do
   end
 
   @doc "Authenticates a request using one of `allowed_modes`."
-  @spec authenticate(Plug.Conn.t(), [:privy_pair | :device_token | :browser_session]) ::
+  @spec authenticate(
+          Plug.Conn.t(),
+          [:privy_pair | :device_token | :privy_bearer | :browser_session]
+        ) ::
           {:ok, map()} | {:error, atom()}
   def authenticate(conn, allowed_modes) when is_list(allowed_modes) do
     has_auth_header? = get_req_header(conn, "authorization") != []
@@ -57,21 +60,35 @@ defmodule RegentsWeb.Cloak.Auth do
 
     cond do
       has_auth_header? and has_privy_id_token? ->
-        if :privy_pair in allowed_modes do
-          authenticate_privy_pair(conn)
-        else
-          {:error, :unauthenticated}
-        end
+        if :privy_pair in allowed_modes,
+          do: authenticate_privy_pair(conn),
+          else: {:error, :unauthenticated}
 
       has_auth_header? ->
-        if :device_token in allowed_modes do
-          authenticate_device_token(conn)
-        else
-          {:error, :unauthenticated}
-        end
+        authenticate_bearer(conn, allowed_modes)
 
       :browser_session in allowed_modes ->
         authenticate_browser_session(conn)
+
+      true ->
+        {:error, :unauthenticated}
+    end
+  end
+
+  defp authenticate_bearer(conn, allowed_modes) do
+    cond do
+      :device_token in allowed_modes and :privy_bearer in allowed_modes ->
+        case authenticate_device_token(conn) do
+          {:ok, auth} -> {:ok, auth}
+          {:error, :unauthenticated} -> authenticate_privy_bearer(conn)
+          {:error, reason} -> {:error, reason}
+        end
+
+      :device_token in allowed_modes ->
+        authenticate_device_token(conn)
+
+      :privy_bearer in allowed_modes ->
+        authenticate_privy_bearer(conn)
 
       true ->
         {:error, :unauthenticated}
@@ -147,6 +164,56 @@ defmodule RegentsWeb.Cloak.Auth do
          device: nil,
          privy_session: session
        }}
+    end
+  end
+
+  defp authenticate_privy_bearer(conn) do
+    with {:ok, session} <- verify_privy_bearer_token(conn),
+         {:ok, account, human} <- resolve_account_for_privy_session(session) do
+      {:ok,
+       %{
+         auth_mode: :privy_bearer,
+         human: human,
+         account: account,
+         device: nil,
+         privy_session: session
+       }}
+    end
+  end
+
+  defp verify_privy_bearer_token(conn) do
+    privy_opts = Application.get_env(:regents, :privy, [])
+
+    with {:ok, access} <- extract_privy_jwt(conn),
+         :ok <- ensure_privy_configured(privy_opts),
+         {:ok, verified} <- RegentPrivy.verify_token(access, privy_opts),
+         true <- get_req_header(conn, "x-privy-user-id") in [[], [verified.privy_user_id]] do
+      {:ok, verified}
+    else
+      {:error, :unconfigured} -> {:error, :unconfigured}
+      {:error, :invalid_verification_key} -> {:error, :unconfigured}
+      _ -> {:error, :unauthenticated}
+    end
+  end
+
+  defp extract_privy_jwt(conn) do
+    with [header] <- get_req_header(conn, "authorization"),
+         [scheme, token] <- String.split(header, " ", parts: 2),
+         true <- String.downcase(scheme) == "bearer",
+         trimmed <- String.trim(token),
+         true <- byte_size(trimmed) in 16..32_768 do
+      {:ok, trimmed}
+    else
+      _ -> {:error, :unauthenticated}
+    end
+  end
+
+  defp ensure_privy_configured(privy_opts) do
+    if is_binary(privy_opts[:app_id]) and privy_opts[:app_id] != "" and
+         is_binary(privy_opts[:verification_key]) and privy_opts[:verification_key] != "" do
+      :ok
+    else
+      {:error, :unconfigured}
     end
   end
 

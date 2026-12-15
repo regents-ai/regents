@@ -987,19 +987,27 @@ defmodule RegentsWeb.Account.AccountLive do
   end
 
   defp techtree_card(assigns) do
+    recent_orders = Map.get(assigns.data, :recent_orders, [])
+    orders_count = Map.get(assigns.data, :orders_count, 0)
+    assigns = assign(assigns, recent_orders: recent_orders, orders_count: orders_count)
+
     ~H"""
     <article id="account-techtree" class="account-product-card">
       <div class="account-product-card__head">
         <h3>Techtree</h3>
         <span class={[
           "account-pill",
-          @data.has_projects && "account-pill--active"
+          (@data.has_projects or @orders_count > 0) && "account-pill--active"
         ]}>
-          {if @data.has_projects, do: "Projects ready", else: "No projects"}
+          {techtree_card_pill(@data.has_projects, @orders_count)}
         </span>
       </div>
 
       <dl class="account-product-card__stats">
+        <div>
+          <dt>Orders</dt>
+          <dd>{TokenDisplay.count(@orders_count)}</dd>
+        </div>
         <div>
           <dt>Projects</dt>
           <dd>{TokenDisplay.count(@data.projects_count)}</dd>
@@ -1014,18 +1022,50 @@ defmodule RegentsWeb.Account.AccountLive do
         </div>
       </dl>
 
+      <ul
+        :if={@recent_orders != []}
+        id="account-techtree-orders"
+        class="account-product-card__list"
+      >
+        <li :for={order <- Enum.take(@recent_orders, 5)} id={"account-order-#{order.id}"}>
+          <a href={order.path}>
+            <span title={order.title}>{order.title}</span>
+            <span class="account-kicker">
+              {techtree_order_meta(order)}
+            </span>
+          </a>
+          <a
+            :if={order.package_ready && order.download_path}
+            id={"account-order-download-#{order.id}"}
+            class="rg-button rg-button--quiet"
+            href={order.download_path}
+            download
+          >
+            Download .tar.gz
+          </a>
+        </li>
+      </ul>
+
       <ul :if={@data.projects != []} class="account-product-card__list">
         <li :for={project <- Enum.take(@data.projects, 4)}>
           <a href={project.path}>
             <span title={project.title}>{project.title}</span>
             <span class="account-kicker">{project.verdict || project.line}</span>
           </a>
+          <a
+            :if={project[:download_path]}
+            class="rg-button rg-button--quiet"
+            href={project.download_path}
+            download
+          >
+            Download .tar.gz
+          </a>
         </li>
       </ul>
 
-      <p :if={!@data.has_projects} class="account-product-card__summary">
-        No delivered Techtree projects on this account yet. Explore Skills, Evals, Environments,
-        Models, or set up Watchdog monitoring.
+      <p :if={!@data.has_projects and @recent_orders == []} class="account-product-card__summary">
+        No Techtree uplift orders or delivered projects on this account yet. Explore Skills, Evals,
+        Environments, Models, or set up Watchdog monitoring.
       </p>
 
       <div class="account-product-card__actions">
@@ -1049,6 +1089,32 @@ defmodule RegentsWeb.Account.AccountLive do
     </article>
     """
   end
+
+  defp techtree_card_pill(true, _orders), do: "Deliverables ready"
+  defp techtree_card_pill(false, count) when count > 0, do: "Orders active"
+  defp techtree_card_pill(_, _), do: "No orders"
+
+  @techtree_rail_labels %{
+    "base_x402" => "Base x402",
+    "tempo_mpp" => "Tempo MPP",
+    "arc_x402" => "Arc x402",
+    "arc_mpp" => "Arc MPP",
+    "stripe_mpp" => "Stripe MPP",
+    "stripe_checkout" => "Stripe"
+  }
+
+  defp techtree_order_meta(order) do
+    rail = techtree_rail_label(order[:payment_rail])
+
+    [rail, order[:verdict] || order[:state]]
+    |> Enum.reject(&(is_nil(&1) or &1 == ""))
+    |> Enum.join(" · ")
+  end
+
+  defp techtree_rail_label(rail) when is_binary(rail) and rail != "",
+    do: Map.get(@techtree_rail_labels, rail, rail)
+
+  defp techtree_rail_label(_rail), do: nil
 
   # The sign-in names which linked wallet Privy made for the person and which is
   # their own. A name for a wallet the account no longer holds is not shown, so

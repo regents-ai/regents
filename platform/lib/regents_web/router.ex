@@ -788,6 +788,19 @@ defmodule RegentsWeb.Router do
     post "/mobile/qr-auth/approve", RegentsWeb.Account.MobileAccountController, :confirm_challenge
   end
 
+  # Unified Privy-authenticated Techtree Uplift orders & verified `.tar.gz`
+  # package downloads for Cloak Desktop (macOS/Windows/Linux) and Regents Mobile
+  # (iOS/Android), supporting device tokens, paired Privy tokens, and Bearer JWTs.
+  scope "/api/v1/account/techtree", RegentsWeb.Account do
+    pipe_through :cloak_api
+    get "/orders", TechtreeOrdersController, :index
+  end
+
+  scope "/api/v1/account/techtree", RegentsWeb.Account do
+    pipe_through :techtree_api_download
+    get "/orders/:id/package", TechtreeOrdersController, :package
+  end
+
   # Cloak Trio identity, device-link, directory, presence, and unified inbox endpoints.
   scope "/api/v1/cloak", RegentsWeb.Cloak do
     pipe_through :cloak_api
@@ -1373,6 +1386,11 @@ defmodule RegentsWeb.Router do
     get "/account/projects/:id/share.mp4", ShareCardController, :account_project_video
     get "/account/projects/:id/share.gif", ShareCardController, :account_project_gif
     get "/account/orders/:id/trace", PilotTraceController, :show
+  end
+
+  scope "/techtree", RegentsWeb.Account do
+    pipe_through :techtree_download
+    get "/account/orders/:id/package", TechtreeOrdersController, :browser_package
   end
 
   # Crossing the playground boundary must fetch a new document and its CSP.

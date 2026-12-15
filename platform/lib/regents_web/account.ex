@@ -3,7 +3,16 @@ defmodule RegentsWeb.Account do
   The Account pages, controllers, components, plugs and shell features.
   """
   use Boundary,
-    deps: [RegentsWeb, RegentsWeb.Chain, Regents.Cloak, Regents.Products, Regents.Keyfleet],
+    deps: [
+      RegentsWeb,
+      RegentsWeb.Chain,
+      RegentsWeb.Cloak,
+      RegentsWeb.Techtree,
+      Regents.Cloak,
+      Regents.Products,
+      Regents.Keyfleet,
+      Regents.Techtree
+    ],
     exports: [
       AccountLive,
       AgentPictureController,
@@ -33,6 +42,7 @@ defmodule RegentsWeb.Account do
       ProfileOwner,
       PublicRegentController,
       RegentProfileLive,
+      TechtreeOrdersController,
       VerifiedConnections
     ]
 end

@@ -632,31 +632,36 @@ defmodule Regents.Products.AccountOverview.Summary do
 
   defp read_techtree(actor, human_actor, account) do
     projects = Projects.list_my_projects(actor: actor) |> read_rows!()
-    orders = Factory.list_my_orders(actor: actor) |> read_rows_soft()
+    orders = Factory.list_account_orders(account) |> read_rows_soft()
     active_orders = Enum.filter(orders, &Order.active?/1)
+    delivered_orders = Enum.filter(orders, &(&1.state == :delivered))
     watchdog_hosts = Watchdog.list_my_hosts(actor: human_actor) |> read_rows!()
     model_climb_reports = fetch_model_climb_reports(account.privy_user_id)
     has_projects = projects != []
     has_active_orders = active_orders != []
+    has_delivered_orders = delivered_orders != []
 
     %{
       status: "ready",
       state:
         cond do
           has_active_orders -> "active_orders"
-          has_projects -> "has_projects"
+          has_projects or has_delivered_orders -> "has_projects"
           true -> "no_projects"
         end,
-      has_projects: has_projects,
+      has_projects: has_projects or has_delivered_orders,
       projects_count: length(projects),
       orders_count: length(orders),
       active_orders_count: length(active_orders),
+      delivered_orders_count: length(delivered_orders),
       watchdog_hosts_count: length(watchdog_hosts),
       model_climb_reports_count: length(model_climb_reports),
       projects: projects |> Enum.take(@preview_limit) |> Enum.map(&techtree_project_item/1),
       active_orders:
         active_orders |> Enum.take(@preview_limit) |> Enum.map(&techtree_order_item/1),
-      primary_action: techtree_primary_action(has_projects, has_active_orders)
+      recent_orders: orders |> Enum.take(6) |> Enum.map(&techtree_order_item/1),
+      primary_action:
+        techtree_primary_action(has_projects or has_delivered_orders, has_active_orders)
     }
   rescue
     _ -> unavailable_techtree()
@@ -667,14 +672,20 @@ defmodule Regents.Products.AccountOverview.Summary do
 
   defp techtree_order_item(order) do
     summary = LiveTelemetry.summary(order.state, order.live_progress)
+    package_ready? = order.state == :delivered and is_binary(order.staged_sha256)
 
     %{
       id: order.id,
       title: order.title,
       lane: to_string(order.lane),
       state: to_string(order.state),
+      payment_rail: order.payment_rail,
       stage: summary.stage,
       progress_percent: summary.progress_percent,
+      verdict: order.staged_verdict,
+      package_ready: package_ready?,
+      download_path: if(package_ready?, do: "/techtree/account/orders/#{order.id}/package"),
+      fileverse_output_url: order.output_fileverse_url,
       submitted_by_agent_wallet: order.agent_wallet,
       path: "/techtree/account/orders/#{order.id}"
     }
@@ -693,7 +704,8 @@ defmodule Regents.Products.AccountOverview.Summary do
       line: to_string(project.line),
       verdict: project.verdict && to_string(project.verdict),
       delivered_at: project.delivered_at && DateTime.to_iso8601(project.delivered_at),
-      path: "/techtree/account/projects/#{project.id}"
+      path: "/techtree/account/projects/#{project.id}",
+      download_path: "/techtree/account/projects/#{project.id}/package"
     }
   end
 
@@ -714,10 +726,12 @@ defmodule Regents.Products.AccountOverview.Summary do
       projects_count: 0,
       orders_count: 0,
       active_orders_count: 0,
+      delivered_orders_count: 0,
       watchdog_hosts_count: 0,
       model_climb_reports_count: 0,
       projects: [],
       active_orders: [],
+      recent_orders: [],
       primary_action: %{label: "Open Techtree", path: "/techtree/app"}
     }
   end

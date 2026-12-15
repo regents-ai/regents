@@ -311,6 +311,138 @@ defmodule Regents.Techtree.Factory do
   end
 
   @doc """
+  Lists all non-intake Techtree orders owned by `account`, including both
+  account-bound orders (`human_account_id == account.id`) and unclaimed
+  self-serve x402/MPP orders whose `payer_wallet` matches a verified wallet
+  linked to `account`.
+  """
+  @spec list_account_orders(map() | nil) :: {:ok, [Order.t()]} | {:error, term()}
+  def list_account_orders(%{id: account_id} = account) when is_integer(account_id) do
+    Order.read_account_orders_with_wallets(account_id, account_wallets(account),
+      actor: %SystemActor{}
+    )
+  end
+
+  def list_account_orders(_), do: {:ok, []}
+
+  @doc """
+  Reads one Techtree order owned by `account` (directly via `human_account_id`
+  or via a verified linked wallet on an unclaimed self-serve x402/MPP order).
+  """
+  @spec get_account_order(map() | nil, Ecto.UUID.t()) :: {:ok, Order.t() | nil} | {:error, term()}
+  def get_account_order(%{id: account_id} = account, id)
+      when is_integer(account_id) and is_binary(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, uuid} ->
+        Order.read_account_order_with_wallets(uuid, account_id, account_wallets(account),
+          actor: %SystemActor{}
+        )
+
+      :error ->
+        {:ok, nil}
+    end
+  end
+
+  def get_account_order(_, _), do: {:ok, nil}
+
+  @doc """
+  Returns true when `account` owns `order` directly (`human_account_id`) or via
+  a verified linked wallet on an unclaimed self-serve order.
+  """
+  @spec account_owns_order?(map() | nil, Order.t() | nil) :: boolean()
+  def account_owns_order?(%{id: account_id}, %Order{human_account_id: owner_id})
+      when is_integer(account_id) and is_integer(owner_id),
+      do: account_id == owner_id
+
+  def account_owns_order?(
+        %{id: account_id} = account,
+        %Order{human_account_id: nil, payer_wallet: payer} = order
+      )
+      when is_integer(account_id) and is_binary(payer) and payer != "" do
+    Order.self_serve?(order) and String.downcase(String.trim(payer)) in account_wallets(account)
+  end
+
+  def account_owns_order?(_, _), do: false
+
+  @doc """
+  Loads the verified downloadable `.tar.gz` package for an order owned by
+  `account` (either from its materialized `Project` or from the delivered
+  self-serve `staged_archive`).
+  """
+  @spec load_account_order_package(map(), Ecto.UUID.t()) ::
+          {:ok, map()} | {:not_delivered, atom()} | :not_found | {:error, term()}
+  def load_account_order_package(%{id: account_id} = account, id)
+      when is_integer(account_id) and is_binary(id) do
+    case get_account_order(account, id) do
+      {:ok, nil} ->
+        :not_found
+
+      {:ok, %Order{state: :delivered} = order} ->
+        load_delivered_package_for_order(account, order)
+
+      {:ok, %Order{state: state}} ->
+        {:not_delivered, state}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  def load_account_order_package(_, _), do: :not_found
+
+  defp load_delivered_package_for_order(
+         %{id: account_id} = account,
+         %Order{delivered_project_id: project_id, human_account_id: account_id} = order
+       )
+       when is_binary(project_id) do
+    case Regents.Techtree.Projects.get_my_package!(project_id, actor: Human.for_account(account)) do
+      %{package: bytes, package_sha256: sha} = project when is_binary(bytes) ->
+        {:ok,
+         %{
+           id: order.id,
+           title: project.title || order.title || "skill-uplift",
+           package: bytes,
+           package_sha256: sha || Package.sha256(bytes)
+         }}
+
+      _ ->
+        load_staged_order_package(order)
+    end
+  end
+
+  defp load_delivered_package_for_order(_account, %Order{} = order),
+    do: load_staged_order_package(order)
+
+  defp load_staged_order_package(%Order{id: order_id, title: title}) do
+    case get_x402_delivered_package(order_id) do
+      {:ok, %{staged_archive: bytes, staged_sha256: sha}}
+      when is_binary(bytes) and is_binary(sha) ->
+        {:ok,
+         %{
+           id: order_id,
+           title: title || "skill-uplift",
+           package: bytes,
+           package_sha256: sha
+         }}
+
+      {:ok, _} ->
+        :not_found
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp account_wallets(%{wallet_addresses: wallets}) when is_list(wallets) do
+    wallets
+    |> Enum.filter(&(is_binary(&1) and String.trim(&1) != ""))
+    |> Enum.map(&(&1 |> String.trim() |> String.downcase()))
+    |> Enum.uniq()
+  end
+
+  defp account_wallets(_), do: []
+
+  @doc """
   Reads an order's intake and staged archives for server-side Skill diff,
   preflight case inspection, and delivered tracking views. Callers MUST verify
   ownership (human account or valid HMAC `status_token`) before exposing derived

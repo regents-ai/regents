@@ -719,11 +719,14 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp authorize_authenticated_owner(conn, id) do
+    account = conn.assigns[:current_human_account]
+
     case recipient_human_account_id(conn.assigns) do
       owner_id when is_integer(owner_id) ->
         with {:ok, uuid} <- cast_uuid(id),
              {:ok, order} <- fetch_x402_order(uuid),
-             true <- order.human_account_id == owner_id do
+             true <-
+               order.human_account_id == owner_id or Factory.account_owns_order?(account, order) do
           {:ok, order}
         end
 
@@ -1058,6 +1061,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         cogs_cap_cents: ctx.cogs_cap_cents
       })
       |> maybe_put_signed_in_human(conn)
+      |> maybe_put_wallet_matched_human(payer)
 
     case Outage.read(fn -> Factory.prepare_x402_skills_order(prepare_attrs) end) do
       {:ok, {:ok, prepared_order}} ->
@@ -1468,12 +1472,14 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp complete_settled_x402_order(conn, prepared_order, settlement, material) do
-    complete_attrs = %{
-      payment_transaction_hash: String.downcase(settlement.tx_hash),
-      payment_log_index: settlement.log_index,
-      payment_reference: settlement.payment_reference,
-      payer_wallet: settlement.payer
-    }
+    complete_attrs =
+      %{
+        payment_transaction_hash: String.downcase(settlement.tx_hash),
+        payment_log_index: settlement.log_index,
+        payment_reference: settlement.payment_reference,
+        payer_wallet: settlement.payer
+      }
+      |> maybe_put_completed_wallet_human(prepared_order, settlement.payer)
 
     case Outage.read(fn -> Factory.complete_x402_skills_order(prepared_order, complete_attrs) end) do
       {:ok, {:ok, order}} ->
@@ -2549,6 +2555,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         cogs_cap_cents: settlement[:cogs_cap_cents] || SelfServe.cogs_cap_cents(lane)
       })
       |> maybe_put_signed_in_human(conn)
+      |> maybe_put_wallet_matched_human(settlement.payer)
 
     case Outage.read(fn -> Factory.open_x402_skills_order(order_attrs) end) do
       {:ok, {:ok, order}} ->
@@ -3539,6 +3546,44 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       nil -> attrs
     end
   end
+
+  defp maybe_put_wallet_matched_human(%{human_account_id: id} = attrs, _payer)
+       when is_integer(id),
+       do: attrs
+
+  defp maybe_put_wallet_matched_human(attrs, payer) do
+    case resolve_human_account_id_for_wallet(payer) do
+      id when is_integer(id) -> Map.put(attrs, :human_account_id, id)
+      nil -> attrs
+    end
+  end
+
+  defp maybe_put_completed_wallet_human(attrs, %{human_account_id: id}, _payer)
+       when is_integer(id),
+       do: attrs
+
+  defp maybe_put_completed_wallet_human(attrs, _prepared_order, payer) do
+    case resolve_human_account_id_for_wallet(payer) do
+      id when is_integer(id) -> Map.put(attrs, :human_account_id, id)
+      nil -> attrs
+    end
+  end
+
+  defp resolve_human_account_id_for_wallet(wallet)
+       when is_binary(wallet) and wallet != "" and wallet != @zero_address do
+    normalized = String.downcase(String.trim(wallet))
+
+    case Regents.Account.Accounts.accounts_holding_wallets([normalized],
+           actor: %Regents.Account.Actors.System{}
+         ) do
+      {:ok, [%{id: id}]} when is_integer(id) -> id
+      _ -> nil
+    end
+  rescue
+    _ -> nil
+  end
+
+  defp resolve_human_account_id_for_wallet(_), do: nil
 
   # --- Challenge, response & serialization helpers ---
 

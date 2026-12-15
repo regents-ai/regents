@@ -1539,6 +1539,40 @@ defmodule Regents.Techtree.Factory.Order do
       prepare build(select: [:stripe_payment_link | @public_fields])
     end
 
+    read :account_orders_with_wallets do
+      argument :human_account_id, :integer, allow_nil?: false
+      argument :wallets, {:array, :string}, default: []
+
+      filter expr(
+               state != :intake and
+                 (human_account_id == ^arg(:human_account_id) or
+                    (is_nil(human_account_id) and offer in ^@self_serve_offers and
+                       payer_wallet in ^arg(:wallets)))
+             )
+
+      prepare build(
+                select: [:staged_sha256, :staged_verdict | @public_fields],
+                sort: [requested_at: :desc, id: :desc],
+                limit: 100
+              )
+    end
+
+    read :account_order_with_wallets do
+      get? true
+      argument :id, :uuid, allow_nil?: false
+      argument :human_account_id, :integer, allow_nil?: false
+      argument :wallets, {:array, :string}, default: []
+
+      filter expr(
+               id == ^arg(:id) and state != :intake and
+                 (human_account_id == ^arg(:human_account_id) or
+                    (is_nil(human_account_id) and offer in ^@self_serve_offers and
+                       payer_wallet in ^arg(:wallets)))
+             )
+
+      prepare build(select: [:staged_sha256, :staged_verdict | @public_fields])
+    end
+
     read :x402_delivered_package do
       get? true
       filter expr(offer in ^@self_serve_offers and state == :delivered)
@@ -2050,6 +2084,8 @@ defmodule Regents.Techtree.Factory.Order do
              :record_pending_x402_tx_hash,
              :cancel_unsettled_x402_order,
              :x402_skills_order,
+             :account_orders_with_wallets,
+             :account_order_with_wallets,
              :x402_delivered_package,
              :order_artifacts_for_insight,
              :claim_x402_owner,
@@ -2917,6 +2953,18 @@ defmodule Regents.Techtree.Factory.Order do
     define :read_x402_skills_order,
       action: :x402_skills_order,
       get_by: [:id],
+      get?: true,
+      not_found_error?: false,
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_account_orders_with_wallets,
+      action: :account_orders_with_wallets,
+      args: [:human_account_id, :wallets],
+      functions: [:subject, :can, :can?, :action, :action!]
+
+    define :read_account_order_with_wallets,
+      action: :account_order_with_wallets,
+      args: [:id, :human_account_id, :wallets],
       get?: true,
       not_found_error?: false,
       functions: [:subject, :can, :can?, :action, :action!]
