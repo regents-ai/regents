@@ -23,7 +23,7 @@ export type DocsHeroRenderer = IslandRenderer & {
 }
 
 const POINTER_EASE = 0.14
-const MODE_EASE = 0.12
+const MODE_EASE = 0.2
 const EPSILON = 0.0015
 const MAX_DT_SECONDS = 0.05
 
@@ -77,6 +77,7 @@ async function createWebGpuRenderer(
     const output = stage
     let width = size[0]
     let height = size[1]
+    let compact = canvas.clientWidth <= 740
     let time = 1.8
     let lastTickMs: number | undefined
     let paused = options.paused
@@ -95,7 +96,7 @@ async function createWebGpuRenderer(
         presence: pointerNow.presence,
         pointer: [pointerNow.x, pointerNow.y],
         mode: modeNow,
-        compact: width < 720 ? 1 : 0,
+        compact: compact ? 1 : 0,
       },
     })
 
@@ -111,6 +112,7 @@ async function createWebGpuRenderer(
         if (disposed || (nextWidth === width && nextHeight === height)) return
         width = nextWidth
         height = nextHeight
+        compact = canvas.clientWidth <= 740
         output.resize([width, height])
         dirty = true
       },
@@ -144,15 +146,15 @@ async function createWebGpuRenderer(
         let moved = dirty
         dirty = false
 
-        const px = dampValue(pointerNow.x, pointerTarget.x, POINTER_EASE, snap)
+        const px = dampValue(pointerNow.x, pointerTarget.x, POINTER_EASE, snap || paused)
         pointerNow.x = px.value
-        const py = dampValue(pointerNow.y, pointerTarget.y, POINTER_EASE, snap)
+        const py = dampValue(pointerNow.y, pointerTarget.y, POINTER_EASE, snap || paused)
         pointerNow.y = py.value
-        const pp = dampValue(pointerNow.presence, pointerTarget.presence, POINTER_EASE, snap)
+        const pp = dampValue(pointerNow.presence, pointerTarget.presence, POINTER_EASE, snap || paused)
         pointerNow.presence = pp.value
         if (px.moved || py.moved || pp.moved) moved = true
 
-        const dm = dampValue(modeNow, modeTarget, MODE_EASE, snap)
+        const dm = dampValue(modeNow, modeTarget, MODE_EASE, snap || paused)
         modeNow = dm.value
         if (dm.moved) moved = true
 
@@ -198,11 +200,8 @@ async function createWebGpuRenderer(
   }
 }
 
-/**
- * Crisp Canvas 2D fallback renderer for browsers without WebGPU hardware
- * adapters, preserving the exact obsidian console + sweeping crimson-gold-
- * white-violet spectral prism + crystalline shatter aesthetic.
- */
+// Keep the same console visible on older browsers. Only the moving grains
+// and channel lights need to be painted over the server-rendered still.
 function createCanvas2dFallbackRenderer(
   canvas: HTMLCanvasElement,
   size: readonly [number, number],
@@ -223,171 +222,43 @@ function createCanvas2dFallbackRenderer(
   let dirty = true
   let disposed = false
 
+  let compact = canvas.clientWidth <= 740
+  const particles = Array.from({length: 1200}, (_, i) => {
+    const seed = Math.sin(i * 127.1) * 43758.5453
+    const depth = seed - Math.floor(seed)
+    return {
+      depth,
+      phase: (i * 0.618034) % 1,
+      speed: 0.46 + 0.28 * depth,
+      offset: 0.34 + 0.78 * ((i * 0.414214) % 1),
+    }
+  })
+
   const draw = () => {
-    if (!ctx || disposed || width <= 0 || height <= 0) return
-    const compact = width < 720
-    const railX = compact ? 0 : Math.round(width * 0.19)
-    const horizonY = Math.round(height * (compact ? 0.7 : 0.66))
-
-    // 1. Deep obsidian backdrop.
-    ctx.fillStyle = "#040509"
-    ctx.fillRect(0, 0, width, height)
-
-    // 2. Left precision instrument rail.
-    if (!compact && railX > 24) {
-      ctx.fillStyle = "#080A12"
-      ctx.fillRect(0, 0, railX, height)
-
-      // Upper patch matrix ticks.
-      const padX = Math.round(railX * 0.1)
-      const cols = 4
-      const rows = 9
-      const cellW = (railX - padX * 2) / cols
-      const cellH = (horizonY - 36) / rows
-      for (let r = 0; r < rows; r += 1) {
-        for (let c = 0; c < cols; c += 1) {
-          const seed = Math.sin(r * 12.9898 + c * 78.233) * 43758.5453
-          const frac = seed - Math.floor(seed)
-          const pulse = 0.35 + 0.65 * Math.sin(time * (1.2 + frac) + r + c)
-          ctx.fillStyle =
-            frac > 0.85
-              ? `rgba(249, 115, 22, ${0.4 + 0.5 * pulse})`
-              : frac > 0.68
-                ? `rgba(82, 229, 216, ${0.28 + 0.35 * pulse})`
-                : `rgba(180, 192, 215, ${0.14 + 0.22 * pulse})`
-          ctx.fillRect(
-            padX + c * cellW + 3,
-            18 + r * cellH + cellH * 0.4,
-            Math.max(4, (cellW - 8) * (0.4 + 0.55 * frac)),
-            3,
-          )
-        }
-      }
-      // Master accent bar at foot of upper rail.
-      ctx.fillStyle = "rgba(249, 115, 22, 0.9)"
-      ctx.fillRect(railX * 0.44, horizonY - 22, railX * 0.3, 6)
-
-      // Lower chromatic spectral equalizer heatmap.
-      const eqColors = [
-        "#4B6BFF",
-        "#6E88FF",
-        "#F8CE46",
-        "#E6D84A",
-        "#EF4444",
-        "#F97316",
-        "#22C55E",
-        "#15803D",
-        "#A97BF0",
-      ]
-      const eqTop = horizonY + 14
-      const eqH = height - eqTop - 14
-      const rowH = eqH / eqColors.length
-      eqColors.forEach((color, idx) => {
-        const w =
-          (railX - padX * 2) *
-          (0.36 + 0.54 * (0.5 + 0.5 * Math.sin(time * (1.1 + idx * 0.19) + idx * 1.3)))
-        ctx.fillStyle = color
-        ctx.globalAlpha = 0.85
-        ctx.fillRect(padX + 6, eqTop + idx * rowH + 2, w, Math.max(4, rowH - 4))
-      })
-      ctx.globalAlpha = 1
+    if (!ctx || disposed) return
+    const rail = compact ? 0.247 : 0.145
+    const horizon = height * (compact ? 0.57 : 0.715)
+    const top = compact ? 0.58 : 0.69
+    const tail = mode === "techtree" ? "#84F6CA" : mode === "protocols" ? "#74CFFF" : "#D0BBFF"
+    ctx.clearRect(0, 0, width, height)
+    for (const {depth, phase, speed, offset} of particles) {
+      const y = (phase + time * speed) % 1
+      const rise = Math.sqrt(1 - y)
+      const edge = top - (top - rail - 0.014) * Math.exp(-4.8 * rise) - 0.036 * y * y
+      const x = edge + offset * ((compact ? 0.36 : 0.295) + 0.1 * y * y)
+      const focus = pointerPresence * Math.max(0, 1 - Math.abs(x - pointerX) * 6)
+      const size = Math.max(1, (0.8 + 2.4 * depth) * width / 910)
+      ctx.fillStyle = depth > 0.55 ? "#FFFFFF" : tail
+      ctx.globalAlpha = Math.min(1, (0.2 + depth * 0.53 + focus * 0.3) * rise * 1.4)
+      ctx.fillRect(x * width, y * horizon, size, size)
     }
-
-    // 3. Sweeping spectral prism wave (upper right).
-    const stageW = width - railX
-    const slices = Math.max(48, Math.min(180, Math.round(horizonY / 3)))
-    const violetHex =
-      mode === "techtree" ? "#4ADE80" : mode === "protocols" ? "#60A5FA" : "#A97BF0"
-
-    for (let i = 0; i < slices; i += 1) {
-      const h = i / slices
-      const y = horizonY - h * horizonY
-      const sliceH = horizonY / slices + 1.2
-      const sway = Math.sin(h * 5.2 - time * 0.85) * 0.009
-      const ptrShift = (pointerX - 0.55) * 0.04 * pointerPresence * h
-      const base = compact ? 0.42 : 0.54
-      const span = compact ? 0.28 : 0.24
-      const edgeU = base - 0.34 * Math.exp(-h * 7.8) + span * Math.pow(h, 0.56) * 0.46 + sway + ptrShift
-      const tooth = (Math.sin(i * 1.9 + time * 4.5) * 0.5 + 0.5) * 8 * Math.min(1, h * 7)
-      const xStart = railX + edgeU * stageW - tooth
-      const bandW = stageW * (0.28 + 0.05 * h)
-
-      const grad = ctx.createLinearGradient(xStart, y, xStart + bandW, y)
-      grad.addColorStop(0, "rgba(185, 43, 28, 0.0)")
-      grad.addColorStop(0.05, "#D9381E")
-      grad.addColorStop(0.18, "#F97316")
-      grad.addColorStop(0.36, "#FBBF24")
-      grad.addColorStop(0.55, "#F8FAFC")
-      grad.addColorStop(0.76, violetHex)
-      grad.addColorStop(1, "rgba(124, 93, 242, 0.0)")
-
-      ctx.fillStyle = grad
-      ctx.fillRect(xStart, y - sliceH, bandW, sliceH)
-    }
-
-    // 4. Drifting crystalline diamond/square bokeh particles.
-    const count = compact ? 90 : 180
-    for (let i = 0; i < count; i += 1) {
-      const s1 = Math.sin(i * 127.1) * 43758.5453
-      const r1 = s1 - Math.floor(s1)
-      const s2 = Math.sin(i * 269.5 + 11.3) * 43758.5453
-      const r2 = s2 - Math.floor(s2)
-      const h = (r2 + time * 0.03 * (0.4 + r1)) % 1
-      const y = horizonY - h * horizonY
-      const base = compact ? 0.42 : 0.54
-      const span = compact ? 0.28 : 0.24
-      const edgeU = base - 0.34 * Math.exp(-h * 7.8) + span * Math.pow(h, 0.56) * 0.46
-      const spread = 0.15 + Math.pow(r1, 0.72) * 0.34
-      const x = railX + (edgeU + spread) * stageW
-      const sz = 2 + (1 - r1) * 5.5
-      const alpha = (1 - r1 * 0.75) * (0.45 + 0.55 * Math.sin(time * 2.4 + i))
-
-      ctx.save()
-      ctx.translate(x, y)
-      ctx.rotate(r1 * Math.PI * 0.5)
-      ctx.fillStyle =
-        r1 < 0.28
-          ? `rgba(248, 250, 252, ${alpha})`
-          : r1 < 0.72
-            ? `rgba(176, 155, 255, ${alpha})`
-            : `rgba(251, 191, 36, ${alpha * 0.8})`
-      ctx.fillRect(-sz * 0.5, -sz * 0.5, sz, sz)
-      ctx.restore()
-    }
-
-    // 5. Lower-right scrolling syntax-highlighted telemetry lines.
-    const linePalette = ["#D84A4A", "#E8A845", "#48C988", "#5BC8EC", "#7F8CA3"]
-    const lineCount = Math.max(8, Math.floor((height - horizonY - 12) / 8))
-    const scrollOffset = (time * 12) % 8
-    for (let row = 0; row < lineCount; row += 1) {
-      const y = horizonY + 8 + row * 8 - scrollOffset
-      if (y <= horizonY + 2 || y >= height - 4) continue
-      const indent = ((row * 3) % 5) * 18 + 16
-      let cursor = railX + indent
-      const segs = 3 + (row % 5)
-      for (let s = 0; s < segs; s += 1) {
-        const segW = 14 + (((row + 1) * (s + 3) * 17) % 54)
-        if (cursor + segW > width - 16) break
-        ctx.fillStyle = linePalette[(row + s * 2) % linePalette.length]
-        ctx.globalAlpha = 0.42 * (1 - (y - horizonY) / (height - horizonY))
-        ctx.fillRect(cursor, y, segW, 2.5)
-        cursor += segW + 8
-      }
+    ctx.fillStyle = "#FF5C24"
+    for (let channel = 0; channel < 6; channel++) {
+      const row = Math.floor(time * 5 + channel * 7) % 16
+      ctx.globalAlpha = 0.4 + 0.4 * Math.sin(time * 6 + channel)
+      ctx.fillRect(rail * width * (0.07 + channel * 0.145), horizon * (0.24 + row * 0.04), rail * width * 0.07, 2)
     }
     ctx.globalAlpha = 1
-
-    // 6. Iridescent horizon seam + crisp 1px architectural hairline dividers.
-    const seamGrad = ctx.createLinearGradient(railX, horizonY, width, horizonY)
-    seamGrad.addColorStop(0, "rgba(169, 123, 240, 0.15)")
-    seamGrad.addColorStop(0.45, "rgba(248, 250, 252, 0.85)")
-    seamGrad.addColorStop(0.75, "rgba(169, 123, 240, 0.55)")
-    seamGrad.addColorStop(1, "rgba(169, 123, 240, 0.0)")
-    ctx.fillStyle = seamGrad
-    ctx.fillRect(railX, horizonY - 1, width - railX, 2)
-
-    ctx.fillStyle = "rgba(148, 163, 198, 0.32)"
-    if (!compact) ctx.fillRect(railX, 0, 1, height)
-    ctx.fillRect(0, horizonY, width, 1)
   }
 
   return {
@@ -395,6 +266,7 @@ function createCanvas2dFallbackRenderer(
       if (disposed || (nextWidth === width && nextHeight === height)) return
       width = nextWidth
       height = nextHeight
+      compact = canvas.clientWidth <= 740
       canvas.width = width
       canvas.height = height
       dirty = true

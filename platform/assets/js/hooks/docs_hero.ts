@@ -52,6 +52,7 @@ function pointerAcross(
 export const DocsHeroShader: Hook = {
   mounted(this: DocsHeroShaderHook) {
     const root = this.el
+    const hero = root.closest<HTMLElement>(".docs-hero") ?? root
     let mode: DocsHeroMode = readMode(root.dataset.docsHeroMode)
     let paused = isMotionPaused(root)
     let strained = false
@@ -68,7 +69,8 @@ export const DocsHeroShader: Hook = {
         readyFlag: "docsHeroReady",
         motionSensitive: true,
         continuous: true,
-        maxDevicePixelRatio: 1.5,
+        maxDevicePixelRatio: 2,
+        maxDrawingBufferPixels: 2_000_000,
         browserLoad: async (canvas, size, onDeviceLost) => {
           const {createDocsHeroRenderer} = await import("../docs_hero/renderer")
           return createDocsHeroRenderer(canvas, size, onDeviceLost, {
@@ -94,10 +96,10 @@ export const DocsHeroShader: Hook = {
             apply()
           }
 
-          root.addEventListener(
+          hero.addEventListener(
             "pointermove",
             (event: PointerEvent) => {
-              if (event.pointerType !== "mouse") return
+              if (paused || event.pointerType !== "mouse") return
               const pos = pointerAcross(event, canvas())
               if (!pos) return
               renderer()?.point(pos)
@@ -106,9 +108,10 @@ export const DocsHeroShader: Hook = {
             passive,
           )
 
-          root.addEventListener(
+          hero.addEventListener(
             "pointerleave",
             () => {
+              if (paused) return
               renderer()?.point(null)
               nudge()
             },

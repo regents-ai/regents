@@ -193,6 +193,7 @@ defmodule RegentsWeb.DocsLive do
               id="docs-hero-stage"
               class="docs-hero__stage"
               phx-hook="DocsHeroShader"
+              phx-mounted={JS.ignore_attributes(["data-docs-hero-ready", "data-docs-hero-mode"])}
               data-docs-hero-mode="all"
             >
               <div class="docs-hero__still" aria-hidden="true"></div>

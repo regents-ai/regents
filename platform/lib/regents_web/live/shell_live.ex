@@ -316,7 +316,6 @@ defmodule RegentsWeb.ShellLive do
           shared_reading={@staking_shared_reading}
           payment_stream={@payment_stream}
           payment_stream_filter={@payment_stream_filter}
-          payment_stream_expanded={@payment_stream_expanded}
         />
 
         <.live_component

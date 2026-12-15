@@ -379,7 +379,7 @@ defmodule RegentsWeb.Components.ValueCardCatalog do
       line: "Eligible USDC deposits are allocated by stake share.",
       tint: "#ff5fa2",
       action: "See staking",
-      href: "/stake#staking-how"
+      href: "/stake#staking-how-it-pays"
     },
     rg_token: %{
       id: "regent/coin",

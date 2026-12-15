@@ -28,6 +28,7 @@ export type DocsMotionController = {
 
 export function createDocsHeroMotion(root: HTMLElement): DocsMotionController {
   let scope: Scope | undefined
+  let userPaused = false
 
   return {
     mount() {
@@ -47,10 +48,10 @@ export function createDocsHeroMotion(root: HTMLElement): DocsMotionController {
         const motionToggles = [...root.querySelectorAll<HTMLButtonElement>("[data-docs-motion-toggle]")]
         const modeButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-docs-hero-mode]")]
 
-        const defaultPaused = Boolean(nextScope.matches.reduced) || still(root)
+        const defaultPaused = userPaused || Boolean(nextScope.matches.reduced) || still(root.parentElement ?? root)
         let motionPaused = defaultPaused
 
-        const syncMotionState = (paused: boolean, emit: boolean) => {
+        const syncMotionState = (paused: boolean) => {
           motionPaused = paused
           if (paused) {
             root.dataset.motion = "reduced"
@@ -70,20 +71,17 @@ export function createDocsHeroMotion(root: HTMLElement): DocsMotionController {
             }
           }
 
-          if (emit) {
-            window.dispatchEvent(
-              new CustomEvent("docs:motion-toggle", {detail: {paused}}),
-            )
-          }
+          window.dispatchEvent(new CustomEvent("docs:motion-toggle", {detail: {paused}}))
         }
 
-        syncMotionState(defaultPaused, false)
+        syncMotionState(defaultPaused)
 
         for (const btn of motionToggles) {
           btn.addEventListener(
             "click",
             () => {
-              syncMotionState(!motionPaused, true)
+              userPaused = !motionPaused
+              syncMotionState(userPaused)
             },
             listen,
           )
@@ -122,9 +120,9 @@ export function createDocsHeroMotion(root: HTMLElement): DocsMotionController {
           if (items.length > 0) {
             animate(items, {
               opacity: [0, 1],
-              translateY: [10, 0],
-              duration: 340,
-              delay: stagger(48, {start: 30}),
+              translateY: [6, 0],
+              duration: 240,
+              delay: stagger(28),
               ease: REVEAL_EASE,
               onComplete: anim => utils.cleanInlineStyles(anim),
             })

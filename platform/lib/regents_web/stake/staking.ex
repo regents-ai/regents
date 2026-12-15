@@ -43,7 +43,6 @@ defmodule RegentsWeb.Stake.Staking do
       staking_follow: nil,
       payment_stream: nil,
       payment_stream_filter: "all",
-      payment_stream_expanded: false,
       payment_stream_followed: false
     )
   end
@@ -299,9 +298,7 @@ defmodule RegentsWeb.Stake.Staking do
 
   def payment_stream_event(socket, _event, _summary), do: socket
 
-  def handles?(event),
-    do:
-      event in ~w(refresh_shared_snapshot refresh_data filter_payment_stream toggle_payment_stream_expanded)
+  def handles?(event), do: event in ~w(refresh_shared_snapshot refresh_data filter_payment_stream)
 
   def handle_event("filter_payment_stream", %{"protocol" => protocol}, socket)
       when protocol in ~w(all x402 mpp) do
@@ -309,10 +306,6 @@ defmodule RegentsWeb.Stake.Staking do
   end
 
   def handle_event("filter_payment_stream", _params, socket), do: socket
-
-  def handle_event("toggle_payment_stream_expanded", _params, socket) do
-    assign(socket, payment_stream_expanded: not socket.assigns.payment_stream_expanded)
-  end
 
   def handle_event(event, _params, socket), do: handle_event(event, socket)
 

@@ -5,6 +5,33 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "staking-payment-overview",
+          "date": "2026-12-15",
+          "version": "Website update",
+          "title": "Staking and product payments",
+          "summary": "See recent payments beside the staking overview and explore how six products earn or could earn revenue.",
+          "improvements": [
+            "Hover over a payment or focus its link to see View Tx. Touchscreens show the link directly.",
+            "The staking cards appear before the wallet form. Choose Tour when you want a walkthrough."
+          ],
+          "fixes": [
+            "The Deposits card now opens the Payouts section."
+          ]
+        },
+        {
+          "id": "docs-home-animation",
+          "date": "2026-12-15",
+          "version": "Website update",
+          "title": "A clearer docs homepage",
+          "summary": "The docs animation now moves faster and shows finer detail on high-resolution screens.",
+          "improvements": [
+            "With reduced motion turned on, you see a still frame of the same artwork."
+          ],
+          "fixes": [
+            "On narrow screens, the artwork sits above the title and controls so they stay in view."
+          ]
+        },
+        {
           "id": "mobile-downloads-and-guide-index",
           "date": "2026-12-15",
           "version": "Website update",

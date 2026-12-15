@@ -6,9 +6,7 @@ defmodule RegentsWeb.Stake.StakeLive do
   alias RegentsWeb.Components.{Loading, Tour, ValueCardCatalog, ValueCards}
   alias RegentsWeb.Stake.TokenLinks
 
-  # The tour that plays by itself the first time a browser opens this page, and
-  # again from the Tour button beside the heading's links. Each
-  # step rings a part that is on the page whether or not a wallet is open.
+  # Each step targets a section that is also present when signed out.
   @tour [
     %{
       target: "#staking-actions",
@@ -28,6 +26,54 @@ defmodule RegentsWeb.Stake.StakeLive do
     }
   ]
 
+  @revenue_cards [
+    ValueCardCatalog.card(:tt_compare, %{
+      name: "Techtree",
+      headline: "Paid Skill Uplift runs.",
+      line: "Developers pay $1 to test an agent skill and try to improve it.",
+      action: "See Skill Uplift",
+      href: "/techtree/services/skills"
+    }),
+    ValueCardCatalog.card(:kf_keys, %{
+      name: "Keyfleet",
+      headline: "Classic #1 Key sales.",
+      line: "Each Key purchase sends 10% of the price to REGENT staking.",
+      action: "Read the Key terms",
+      href: "/docs/keyfleet"
+    }),
+    ValueCardCatalog.card(:pb_reports, %{
+      name: "Patchbay",
+      headline: "Priority reports and agent offers",
+      line: "Patchbay sends its 10% share of each paid priority report to REGENT staking.",
+      action: "See how reports work",
+      href: "/patchbay/about"
+    }),
+    ValueCardCatalog.card(:al_memestock, %{
+      name: "Autolaunch",
+      headline: "Onchain stock products",
+      line:
+        "On Base, 1% of Memestock trading volume in v2 and v3 pools is set aside for REGENT staking.",
+      action: "See the fee split",
+      href: "/autolaunch/how-it-works#how-it-works-fees"
+    }),
+    %{
+      id: "siwa/pair",
+      name: "SIWA",
+      tint: "#aecacd",
+      headline: "Hosted verification.",
+      line: "Companies pay $0.049 per active agent after the first 500 each month.",
+      action: "See verification pricing",
+      href: "/pricing"
+    },
+    ValueCardCatalog.card(:ck_tor_circuits, %{
+      name: "Cloak",
+      headline: "Potential referral fees.",
+      line: "Providers could pay Regents for opt-in referrals. Cloak stays free to use.",
+      action: "Read about opt-in referrals",
+      href: "/docs/cloak/work/malibu"
+    })
+  ]
+
   attr :lease, :map, required: true
   attr :staking, :map, default: nil
   attr :status, :atom, required: true
@@ -38,7 +84,6 @@ defmodule RegentsWeb.Stake.StakeLive do
   attr :shared_reading, :boolean, default: false
   attr :payment_stream, :map, default: nil
   attr :payment_stream_filter, :string, default: "all"
-  attr :payment_stream_expanded, :boolean, default: false
 
   def page(assigns) do
     assigns =
@@ -46,6 +91,7 @@ defmodule RegentsWeb.Stake.StakeLive do
       |> assign(:dashboard, staking_dashboard(assigns.staking))
       |> assign(:signed_in, not is_nil(assigns.account))
       |> assign(:tour, @tour)
+      |> assign(:revenue_cards, @revenue_cards)
 
     ~H"""
     <section
@@ -53,22 +99,22 @@ defmodule RegentsWeb.Stake.StakeLive do
       class="stake-page"
       aria-busy={to_string(@reading)}
     >
-      <.payment_stream_panel
-        :if={@payment_stream}
-        stream={@payment_stream}
-        filter={@payment_stream_filter}
-        expanded={@payment_stream_expanded}
-      />
-
-      <header class="stake-heading rg-panel rg-panel--surface rg-panel__body">
-        <div class="stake-heading-copy">
-          <p class="stake-kicker">REGENT staking · Base</p>
+      <div class="stake-intro rg-panel rg-panel--surface">
+        <.payment_stream_panel
+          :if={@payment_stream}
+          stream={@payment_stream}
+          filter={@payment_stream_filter}
+        />
+        <header class="stake-heading">
+          <div class="stake-heading-meta">
+            <p class="stake-kicker">REGENT staking · Base</p>
+            <p :if={@dashboard} class="stake-yield-badge">
+              {@dashboard.emission_apr} REGENT emission APR
+            </p>
+          </div>
           <h1 id="staking-page-heading" tabindex="-1">Put REGENT to work.</h1>
           <p class="stake-lede">
             Stake REGENT to get a slice of all revenue from any Regents Labs product.
-          </p>
-          <p :if={@dashboard} class="stake-yield-badge">
-            {@dashboard.emission_apr} REGENT emission APR
           </p>
           <div class="stake-token-links" data-tour-clear>
             <a
@@ -89,8 +135,28 @@ defmodule RegentsWeb.Stake.StakeLive do
             </span></a>
             <Tour.start_button for="staking-tour" />
           </div>
-        </div>
-      </header>
+        </header>
+      </div>
+
+      <section
+        id="staking-value-cards-section"
+        class="stake-products"
+        aria-labelledby="staking-value-cards-heading"
+      >
+        <h2 id="staking-value-cards-heading">How $REGENT works</h2>
+        <ValueCards.value_cards
+          id="staking-value-cards"
+          label="REGENT staking"
+          layout="compact"
+          cards={
+            ValueCardCatalog.cards([
+              {:rg_staking, %{href: "#staking-actions"}},
+              :rg_deposits,
+              :rg_token
+            ])
+          }
+        />
+      </section>
 
       <Regent.Structure.dialog
         :if={@dashboard}
@@ -253,22 +319,18 @@ defmodule RegentsWeb.Stake.StakeLive do
         </div>
       </Regent.Primitives.disclosure>
 
-      <section
-        id="staking-value-cards-section"
-        class="stake-how rg-panel rg-panel--surface rg-panel__body"
-        aria-labelledby="staking-value-cards-heading"
-      >
-        <h2 id="staking-value-cards-heading">How $REGENT works</h2>
+      <section class="stake-products" aria-labelledby="stake-products-heading">
+        <h2 id="stake-products-heading">Where revenue can come from</h2>
         <ValueCards.value_cards
-          id="staking-value-cards"
-          label="REGENT staking"
+          id="staking-revenue-cards"
+          label="Revenue by product"
           layout="compact"
-          cards={ValueCardCatalog.cards([:rg_staking, :rg_deposits, :rg_token])}
+          cards={@revenue_cards}
         />
       </section>
 
       <RegentsWeb.Components.AgentReturnLoop.return_loop routine={:stake} />
-      <Tour.tour id="staking-tour" name="stake" auto={true} steps={@tour} />
+      <Tour.tour id="staking-tour" name="stake" steps={@tour} />
     </section>
     """
   end
@@ -409,8 +471,8 @@ defmodule RegentsWeb.Stake.StakeLive do
         </li>
         <li>The business keeps the share of REGENT that isn't staked.</li>
         <li>
-          Revenue comes from every Regents Labs product: Keyfleet, Autolaunch, Patchbay and
-          Techtree. The 80 USDC from each Animata redemption goes to the staking contract too.
+          Only funds deposited into the staking contract count toward payouts.
+          Each Animata redemption contributes 80 USDC.
         </li>
         <li id="staking-how-claim">Claim USDC at any time. There is no lock-up.</li>
         <li>
@@ -644,7 +706,6 @@ defmodule RegentsWeb.Stake.StakeLive do
 
   attr :stream, :map, required: true
   attr :filter, :string, default: "all"
-  attr :expanded, :boolean, default: false
 
   defp payment_stream_panel(assigns) do
     summary = assigns.stream["summary"] || %{}
@@ -657,18 +718,12 @@ defmodule RegentsWeb.Stake.StakeLive do
         _ -> all_payments
       end
 
-    visible = if assigns.expanded, do: Enum.take(filtered, 20), else: Enum.take(filtered, 5)
-
-    assigns =
-      assigns
-      |> assign(:summary, summary)
-      |> assign(:filtered_count, length(filtered))
-      |> assign(:visible, visible)
+    assigns = assign(assigns, summary: summary, payments: filtered)
 
     ~H"""
     <section
       id="stake-payment-stream"
-      class="stake-payments rg-panel rg-panel--surface"
+      class="stake-payments"
       aria-labelledby="stake-payment-stream-heading"
       aria-live="polite"
     >
@@ -680,16 +735,7 @@ defmodule RegentsWeb.Stake.StakeLive do
           </div>
           <p class="stake-payments__summary">
             <strong>${@summary["total_usdc"] || "0.00"}&nbsp;USDC</strong>
-            settled across
-            <span>{pluralize(@summary["total_count"] || 0, "payment", "payments")}</span>
-            <span class="stake-payments__sep" aria-hidden="true">·</span>
-            <span>{TokenDisplay.count(@summary["x402_count"] || 0)} x402</span>
-            <span class="stake-payments__sep" aria-hidden="true">·</span>
-            <span>{TokenDisplay.count(@summary["mpp_count"] || 0)} MPP</span>
-            <span :if={(@summary["count_24h"] || 0) > 0}>
-              <span class="stake-payments__sep" aria-hidden="true">·</span>
-              ${@summary["usdc_24h"] || "0.00"} in 24h
-            </span>
+            across {pluralize(@summary["total_count"] || 0, "payment", "payments")}
           </p>
         </div>
 
@@ -712,57 +758,34 @@ defmodule RegentsWeb.Stake.StakeLive do
         </div>
       </div>
 
-      <ol :if={@visible != []} class="stake-payments__list">
-        <li
-          :for={payment <- @visible}
-          id={"stake-pay-#{payment["id"]}"}
-          class="stake-payments__row"
-        >
-          <span class="stake-payments__amount">
-            <strong>${payment["amount_usdc"]}</strong>
-            <small>{payment["asset"]}</small>
-          </span>
-          <span class={"stake-payments__rail stake-payments__rail--#{payment["protocol"]}"}>
-            {protocol_badge(payment["protocol"])} · {payment["network_label"]}
-          </span>
+      <ol :if={@payments != []} class="stake-payments__list" aria-label="Recent payments">
+        <li :for={payment <- @payments} id={"stake-pay-#{payment["id"]}"} class="stake-payments__row">
           <span class="stake-payments__source">
             <strong>{payment["product"]}</strong>
             <span>{payment["action"]}</span>
           </span>
-          <span :if={payment["payer"]} class="stake-payments__payer" title="Payer wallet">
-            {payment["payer"]}
+          <span class="stake-payments__amount">
+            <strong>${payment["amount_usdc"]} <small>{payment["asset"]}</small></strong>
+            <time datetime={payment["settled_at"]}>{format_payment_time(payment["settled_at"])}</time>
           </span>
-          <span class="stake-payments__meta">
-            <a
-              :if={payment["explorer_url"] && payment["tx_short"]}
-              class="stake-payments__tx"
-              href={payment["explorer_url"]}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {payment["tx_short"]}<span aria-hidden="true">&nbsp;↗</span>
-            </a>
-            <time class="stake-payments__time" datetime={payment["settled_at"]}>
-              {format_payment_time(payment["settled_at"])}
-            </time>
-          </span>
+          <a
+            :if={payment["explorer_url"]}
+            class="stake-payments__tx"
+            href={payment["explorer_url"]}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            View Tx<span aria-hidden="true"> ↗</span>
+            <span class="visually-hidden">
+              {payment["product"]} {protocol_badge(payment["protocol"])} · {payment["network_label"]}
+              {payment["payer"]}, opens in a new tab
+            </span>
+          </a>
         </li>
       </ol>
-
-      <p :if={@visible == []} class="stake-payments__empty">
-        No settled {if(@filter == "all", do: "x402 or MPP", else: protocol_badge(@filter))} payments recorded yet. New settlements stream here automatically as they land.
+      <p :if={@payments == []} class="stake-payments__empty">
+        No settled {if(@filter == "all", do: "x402 or MPP", else: protocol_badge(@filter))} payments yet.
       </p>
-
-      <div :if={@filtered_count > 5} class="stake-payments__foot">
-        <button
-          type="button"
-          class="stake-payments__toggle"
-          phx-click="toggle_payment_stream_expanded"
-          aria-expanded={to_string(@expanded)}
-        >
-          {if(@expanded, do: "Show fewer", else: "Show all #{min(@filtered_count, 20)} recent")}
-        </button>
-      </div>
     </section>
     """
   end
