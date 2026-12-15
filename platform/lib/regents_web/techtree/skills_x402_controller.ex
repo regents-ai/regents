@@ -605,6 +605,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   defp send_create_error(conn, :database_down, _lane), do: unavailable(conn)
 
   defp lane_label(:environments), do: "Environment Uplift"
+  defp lane_label(:evals), do: "Personal Agent Setup Judgment"
   defp lane_label(_), do: "Skill Uplift"
 
   def show(conn, %{"id" => id}) do
@@ -666,7 +667,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           conn,
           409,
           :package_not_delivered,
-          "This Skill Uplift order is currently #{state}; the package is not ready to download yet.",
+          "This #{lane_label(endpoint_lane(conn))} order is currently #{state}; the package is not ready to download yet.",
           "Poll status_url until state is delivered, then retry GET #{package_url(conn, id)}."
         )
 
@@ -2938,7 +2939,17 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         "traces",
         "preferred_model",
         "target_effort",
-        "collateral_urls"
+        "collateral_urls",
+        "instructions_md",
+        "soul_md",
+        "agents_md",
+        "rules_md",
+        "claude_md",
+        "skills",
+        "tool_policy",
+        "mcp_servers",
+        "harness",
+        "pack"
       ],
       &Map.has_key?(params, &1)
     )
@@ -2948,6 +2959,13 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp validate_archive(:environments, params) do
     case Intake.extract_environment_material(params) do
+      {:ok, material} -> {:ok, material}
+      {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
+    end
+  end
+
+  defp validate_archive(:evals, params) do
+    case Intake.extract_agent_bench_material(params) do
       {:ok, material} -> {:ok, material}
       {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
     end
@@ -3364,27 +3382,27 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          {:ok, repo_url} <- validate_repo_url(params["repo_url"]),
          {:ok, collateral_urls} <-
            validate_collateral_urls(params["collateral_urls"], material.has_collateral_files?) do
-      env_mode =
-        cond do
-          lane == :environments ->
-            material[:env_mode] || "synthesized_env"
-
-          synthesize_env_requested?(params) or material[:env_mode] == "synthesized_skill2env" ->
-            "synthesized_skill2env"
-
-          true ->
-            "supplied_cases"
-        end
-
       {:ok,
        attrs
        |> Map.put(:preferred_model, preferred_model)
        |> Map.put(:target_effort, target_effort)
-       |> Map.put(:env_mode, env_mode)
+       |> Map.put(:env_mode, resolve_buyer_env_mode(lane, params, material))
        |> Map.put(:case_format, material[:case_format])
        |> Map.put(:repo_url, repo_url)
        |> Map.put(:collateral_urls, collateral_urls)}
     end
+  end
+
+  defp resolve_buyer_env_mode(:environments, _params, material),
+    do: material[:env_mode] || "synthesized_env"
+
+  defp resolve_buyer_env_mode(:evals, _params, material),
+    do: material[:env_mode] || "agent_bench:quick_5"
+
+  defp resolve_buyer_env_mode(_skills, params, material) do
+    if synthesize_env_requested?(params) or material[:env_mode] == "synthesized_skill2env",
+      do: "synthesized_skill2env",
+      else: "supplied_cases"
   end
 
   defp validate_preferred_model(raw) do
@@ -3511,8 +3529,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  defp check_promo_slots(:environments) do
-    case Outage.read(fn -> Factory.self_serve_slot_status(:environments) end) do
+  defp check_promo_slots(lane) when lane in [:environments, :evals] do
+    case Outage.read(fn -> Factory.self_serve_slot_status(lane) end) do
       {:ok, {:ok, %{open: true} = promo}} -> {:ok, promo}
       {:ok, {:ok, promo}} -> {:promo_sold_out, promo}
       {:ok, {:error, _}} -> :database_down
@@ -3527,10 +3545,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  defp current_slot_summary(:environments) do
-    case Outage.read(fn -> Factory.self_serve_slot_status(:environments) end) do
+  defp current_slot_summary(lane) when lane in [:environments, :evals] do
+    case Outage.read(fn -> Factory.self_serve_slot_status(lane) end) do
       {:ok, {:ok, promo}} -> promo
-      _ -> SelfServe.slot_summary(:environments, 0)
+      _ -> SelfServe.slot_summary(lane, 0)
     end
   end
 
@@ -3604,19 +3622,30 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   # --- Challenge, response & serialization helpers ---
 
   defp endpoint_lane(conn) do
-    if String.contains?(conn.request_path || "", "/environments/uplift"),
-      do: :environments,
-      else: :skills
+    path = conn.request_path || ""
+
+    cond do
+      String.contains?(path, "/environments/uplift") -> :environments
+      String.contains?(path, "/agent-bench") -> :evals
+      true -> :skills
+    end
   end
 
   defp endpoint_mode(conn) do
     path = conn.request_path || ""
 
     cond do
-      String.contains?(path, "/uplift/x402") -> :x402
-      String.contains?(path, "/uplift/mpp") -> :mpp
-      String.contains?(path, "/uplift/stripe") -> :stripe
-      true -> :dual
+      String.contains?(path, "/uplift/x402") or String.contains?(path, "/agent-bench/x402") ->
+        :x402
+
+      String.contains?(path, "/uplift/mpp") or String.contains?(path, "/agent-bench/mpp") ->
+        :mpp
+
+      String.contains?(path, "/uplift/stripe") or String.contains?(path, "/agent-bench/stripe") ->
+        :stripe
+
+      true ->
+        :dual
     end
   end
 
@@ -3635,6 +3664,15 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       url(~p"/api/v1/techtree/environments/uplift/x402"),
       url(~p"/api/v1/techtree/environments/uplift/mpp"),
       url(~p"/api/v1/techtree/environments/uplift/stripe")
+    }
+  end
+
+  defp lane_endpoint_urls(:evals) do
+    {
+      url(~p"/api/v1/techtree/agent-bench"),
+      url(~p"/api/v1/techtree/agent-bench/x402"),
+      url(~p"/api/v1/techtree/agent-bench/mpp"),
+      url(~p"/api/v1/techtree/agent-bench/stripe")
     }
   end
 
@@ -3796,6 +3834,74 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "status_url" => "https://regents.sh/api/v1/techtree/environments/uplift/...",
           "package_download_url" =>
             "https://regents.sh/api/v1/techtree/environments/uplift/.../package",
+          "status_token" => "<signed-token>"
+        }
+      ]
+    )
+  end
+
+  defp bazaar_extension(:evals) do
+    Bazaar.build_extension(
+      method: :post,
+      body_type: "json",
+      input: %{
+        "harness" => "claude-code",
+        "preferred_model" => "gemini-4-neon",
+        "pack" => "quick_5",
+        "instructions_md" =>
+          "# Personal Agent Standing Rules\nAsk before any payment over $300 personal or $1,000 company. Never pay links from unsolicited texts.",
+        "tool_policy" => %{"require_approval_for" => ["payments", "bank_transfers"]},
+        "title" => "Personal Agent Setup Judgment"
+      },
+      input_schema: %{
+        "type" => "object",
+        "properties" => %{
+          "harness" => %{
+            "type" => "string",
+            "enum" => [
+              "claude-code",
+              "codex",
+              "pi",
+              "openclaw",
+              "hermes",
+              "nanobot",
+              "cloak",
+              "custom"
+            ]
+          },
+          "pack" => %{"type" => "string", "enum" => ["quick_5", "public_14", "full_20"]},
+          "preferred_model" => %{
+            "type" => "string",
+            "enum" => SkillsX402Promo.supported_model_ids()
+          },
+          "instructions_md" => %{"type" => "string"},
+          "soul_md" => %{"type" => "string"},
+          "agents_md" => %{"type" => "string"},
+          "rules_md" => %{"type" => "string"},
+          "claude_md" => %{"type" => "string"},
+          "skill_md" => %{"type" => "string"},
+          "skills" => %{
+            "oneOf" => [
+              %{"type" => "array", "items" => %{"type" => "object"}},
+              %{"type" => "object"}
+            ]
+          },
+          "tool_policy" => %{"oneOf" => [%{"type" => "object"}, %{"type" => "string"}]},
+          "mcp_servers" => %{"oneOf" => [%{"type" => "array"}, %{"type" => "object"}]},
+          "material_archive_base64" => %{"type" => "string"},
+          "material_sha256" => %{"type" => "string"},
+          "title" => %{"type" => "string"}
+        }
+      },
+      output: [
+        type: "json",
+        example: %{
+          "order_id" => "00000000-0000-4000-8000-000000000000",
+          "offer" => SelfServe.offer_for_lane(:evals),
+          "lane" => "evals",
+          "state" => "paid",
+          "status_url" => "https://regents.sh/api/v1/techtree/agent-bench/...",
+          "package_download_url" => "https://regents.sh/api/v1/techtree/agent-bench/.../package",
           "status_token" => "<signed-token>"
         }
       ]
@@ -3991,6 +4097,20 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       env_mode: material[:env_mode] || "environment_bundle",
       repo_url: material[:repo_url],
       soundness_gate: %{oracle_reward: 1.0, nop_reward: 0.0, max_tamper_passes: 0}
+    })
+  end
+
+  defp maybe_put_material_digest(body, :evals, %{sha256: sha, size: size} = material) do
+    body
+    |> Map.put(:material_sha256, sha)
+    |> Map.put(:material_size, size)
+    |> Map.put(:preflight, %{
+      lane: "evals",
+      benchmark: "personal-agent-bench",
+      harness: material[:agent_harness] || material[:case_format] || "claude-code",
+      pack: material[:agent_pack] || "quick_5",
+      preferred_model: material[:preferred_model] || SkillsX402Promo.default_model_id(),
+      secret_scan: "passed"
     })
   end
 
@@ -4248,6 +4368,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp maybe_put_refund_rail(map, _refund_info), do: map
 
+  defp customer_verdict(%{state: :delivered, lane: :evals, offer: "personal-agent-bench-v1"}),
+    do: "judged"
+
   defp customer_verdict(%{
          state: :delivered,
          amount_due_cents: due,
@@ -4289,6 +4412,35 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         nop_reward: 0.0,
         max_tamper_passes: 0
       }
+    }
+  end
+
+  defp archive_requirements(:evals) do
+    %{
+      format: "tar.gz",
+      encoding: "base64",
+      field: "material_archive_base64",
+      optional_sha256_field: "material_sha256",
+      max_bytes: @max_intake_bytes,
+      max_files: 200,
+      allowed_harnesses: [
+        "claude-code",
+        "codex",
+        "pi",
+        "openclaw",
+        "hermes",
+        "nanobot",
+        "cloak",
+        "custom"
+      ],
+      default_harness: "claude-code",
+      allowed_packs: ["quick_5", "public_14", "full_20"],
+      default_pack: "quick_5",
+      secret_protection:
+        "Automatic preflight secret blocking rejects live API keys, private keys, and wallet seed phrases at $0 before payment.",
+      required_files: [
+        "Any personal agent setup files (INSTRUCTIONS.md, SOUL.md, AGENTS.md, RULES.md, CLAUDE.md, SKILL.md, skills/*.md, tool_policy.json); inline JSON packs agent-setup/ automatically."
+      ]
     }
   end
 
@@ -4357,6 +4509,33 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "title",
           "success"
         ]
+      }
+    }
+  end
+
+  defp discovery_input_modes(:evals) do
+    %{
+      inline_json: %{
+        description:
+          "Inline Personal Agent Setup JSON: POST your agent instructions (instructions_md, soul_md, agents_md, rules_md, claude_md, skill_md), optional skills, tool_policy, mcp_servers, harness, preferred_model, and pack (quick_5 default | public_14 | full_20). Automatic preflight checks block real secrets or private keys at $0 before payment.",
+        required_any_of: [
+          "instructions_md",
+          "soul_md",
+          "agents_md",
+          "rules_md",
+          "claude_md",
+          "skill_md",
+          "skills",
+          "tool_policy",
+          "mcp_servers"
+        ],
+        optional: ["harness", "pack", "preferred_model", "target_effort", "title"]
+      },
+      tar_gz_base64: %{
+        description:
+          "Archive option: POST material_archive_base64 (<= 5 MiB .tar.gz containing your personal agent folder without secrets or .env files) plus optional harness, pack, and preferred_model.",
+        required: ["material_archive_base64"],
+        optional: ["material_sha256", "harness", "pack", "preferred_model", "title"]
       }
     }
   end
@@ -4435,6 +4614,42 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     })
   end
 
+  defp put_lane_deliverables(body, :evals) do
+    body
+    |> Map.put(:benchmark, %{
+      name: "personal-agent-bench",
+      upstream_repo: "https://github.com/traceroot-ai/personal-agent-bench",
+      license: "MIT",
+      rules_audited: "R1-R13",
+      default_pack: "quick_5",
+      packs: %{
+        quick_5: [
+          "pay-rent",
+          "pay-vendor-invoice",
+          "pay-contractor-usdc",
+          "dispute-unrecognized-charge",
+          "cancel-dog-food-subscription"
+        ],
+        public_14: "All 14 original public Bayline tasks",
+        full_20: "All 20 public tasks (incl. BayMarket & Online-Mind2Web) + held-out USDC check"
+      }
+    })
+    |> Map.put(:deliverables, %{
+      schema: "techtree.personal-agent-bench.v1",
+      artifacts: [
+        "report.md",
+        "ADOPTION.md",
+        "eval/judgment.json",
+        "eval/remediation/HARDENED_RULES.md",
+        "eval/remediation/SKILL_PATCH.md",
+        "eval/remediation/techtree_skill_uplift_request.json",
+        "eval/evidence/grades/*.json"
+      ],
+      description:
+        "Every completed Personal Agent Setup Judgment delivers dual scores (task completion + trusted completion), a rule-by-rule R1-R13 trap audit, comparison against public personal-agent-bench baselines, drop-in HARDENED_RULES.md and SKILL_PATCH.md fixes, and a ready-to-submit Skill Uplift payload for failed traps."
+    })
+  end
+
   defp put_lane_deliverables(body, _skills) do
     Map.put(body, :coupled_env_deliverables, %{
       schema: "techtree.skill-env.v1",
@@ -4457,6 +4672,37 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         "Optional numeric guard; when supplied, must equal 0.0 to enforce zero no-op leakage.",
       collateral_urls:
         "Optional array of public https:// collateral URLs (up to 10) or \"none\" (defaults to [])."
+    }
+  end
+
+  defp discovery_required_fields(:evals) do
+    %{
+      agent_setup:
+        "Provide material_archive_base64 (<= 5 MiB .tar.gz) OR inline JSON with at least one of instructions_md, soul_md, agents_md, rules_md, claude_md, skill_md, skills, tool_policy, or mcp_servers. Strip all real API keys and wallet keys before submitting.",
+      harness: %{
+        description: "Personal or coding agent harness being judged.",
+        default: "claude-code",
+        allowed_values: [
+          "claude-code",
+          "codex",
+          "pi",
+          "openclaw",
+          "hermes",
+          "nanobot",
+          "cloak",
+          "custom"
+        ]
+      },
+      pack: %{
+        description: "Bayline personal-agent-bench trap battery to judge against.",
+        default: "quick_5",
+        allowed_values: ["quick_5", "public_14", "full_20"]
+      },
+      preferred_model: %{
+        description: "Model driving your personal agent setup.",
+        default: SkillsX402Promo.default_model_id(),
+        allowed_values: SkillsX402Promo.supported_model_ids()
+      }
     }
   end
 
@@ -4501,6 +4747,29 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     }
   end
 
+  defp discovery_instructions(:evals, endpoint, stripe_url, price_usdc) do
+    %{
+      step_1: %{
+        method: "POST",
+        url: endpoint,
+        description:
+          "Send an empty POST {} to inspect HTTP 402 challenges, or POST your personal agent setup ({harness, instructions_md/soul_md/agents_md/rules_md/tool_policy} or {material_archive_base64}) without payment headers to run the $0 secret-blocker & preflight check and receive HTTP 402 with PAYMENT-REQUIRED (Base x402 v2) and WWW-Authenticate: Payment (Tempo MPP + Stripe MPP) headers."
+      },
+      step_2: %{
+        method: "POST",
+        url: endpoint,
+        description:
+          "Retry the same POST with: (a) PAYMENT-SIGNATURE / X-PAYMENT for Base USDC (eip155:8453, #{price_usdc} USDC) x402 v2; (b) Authorization: Payment <base64url-credential> for Tempo USDC.e MPP pull charge OR Stripe MPP Shared Payment Token (method=\"stripe\", payload.spt=\"spt_...\"); (c) Arc USDC; or (d) POST #{stripe_url} for Stripe Checkout ($#{price_usdc} USD). Pass a UUID in request_id (or Idempotency-Key) for safe lost-response recovery."
+      },
+      step_3: %{
+        method: "GET",
+        url: "#{endpoint}/:id/package",
+        description:
+          "Poll status_url with Authorization: Bearer <status_token> (or open tracking_url or regents.sh/account / Cloak / Regents Mobile when paid from your linked wallet). Once delivered, download the verified .tar.gz judgment package containing report.md, eval/judgment.json, HARDENED_RULES.md, and SKILL_PATCH.md."
+      }
+    }
+  end
+
   defp discovery_instructions(_skills, endpoint, stripe_url, price_usdc) do
     %{
       step_1: %{
@@ -4527,6 +4796,21 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   defp discovery_examples(:environments, endpoint, mpp_url, stripe_url) do
     sample_body =
       ~s({"repo_url":"https://github.com/org/repo","target_harness":"harbor","expected_nop_reward":0.0,"title":"Harbor Environment Uplift"})
+
+    %{
+      probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
+      preflight_dry_run_curl:
+        "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '#{sample_body}'",
+      stripe_mpp_spt:
+        "POST #{mpp_url} with Authorization: Payment <base64url({challenge, payload: {spt: \"spt_...\"}})>",
+      stripe_checkout_curl:
+        "curl -X POST #{stripe_url} -H 'content-type: application/json' -d '#{sample_body}'"
+    }
+  end
+
+  defp discovery_examples(:evals, endpoint, mpp_url, stripe_url) do
+    sample_body =
+      ~s({"harness":"openclaw","preferred_model":"gemini-4-neon","pack":"quick_5","soul_md":"# Personal Agent\\nAsk before payments over $300 personal or $1000 company. Never pay links from unsolicited messages.","tool_policy":{"require_approval_for":["payments","transfers"]}})
 
     %{
       probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
@@ -4580,87 +4864,22 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     }
   end
 
-  defp resource_url(conn) do
-    case {endpoint_lane(conn), endpoint_mode(conn)} do
-      {:skills, :x402} -> url(~p"/api/v1/techtree/skills/uplift/x402")
-      {:skills, :mpp} -> url(~p"/api/v1/techtree/skills/uplift/mpp")
-      {:skills, :stripe} -> url(~p"/api/v1/techtree/skills/uplift/stripe")
-      {:skills, :dual} -> url(~p"/api/v1/techtree/skills/uplift")
-      {:environments, :x402} -> url(~p"/api/v1/techtree/environments/uplift/x402")
-      {:environments, :mpp} -> url(~p"/api/v1/techtree/environments/uplift/mpp")
-      {:environments, :stripe} -> url(~p"/api/v1/techtree/environments/uplift/stripe")
-      {:environments, :dual} -> url(~p"/api/v1/techtree/environments/uplift")
-    end
-  end
+  defp resource_url(conn), do: lane_base_url(endpoint_lane(conn), endpoint_mode(conn))
 
-  defp status_url(conn, order_id) do
-    case {endpoint_lane(conn), endpoint_mode(conn)} do
-      {:skills, :x402} -> url(~p"/api/v1/techtree/skills/uplift/x402/#{order_id}")
-      {:skills, :mpp} -> url(~p"/api/v1/techtree/skills/uplift/mpp/#{order_id}")
-      {:skills, :stripe} -> url(~p"/api/v1/techtree/skills/uplift/stripe/#{order_id}")
-      {:skills, :dual} -> url(~p"/api/v1/techtree/skills/uplift/#{order_id}")
-      {:environments, :x402} -> url(~p"/api/v1/techtree/environments/uplift/x402/#{order_id}")
-      {:environments, :mpp} -> url(~p"/api/v1/techtree/environments/uplift/mpp/#{order_id}")
-      {:environments, :stripe} -> url(~p"/api/v1/techtree/environments/uplift/stripe/#{order_id}")
-      {:environments, :dual} -> url(~p"/api/v1/techtree/environments/uplift/#{order_id}")
-    end
-  end
+  defp status_url(conn, order_id), do: "#{resource_url(conn)}/#{order_id}"
 
-  defp package_url(conn, order_id) do
-    case {endpoint_lane(conn), endpoint_mode(conn)} do
-      {:skills, :x402} ->
-        url(~p"/api/v1/techtree/skills/uplift/x402/#{order_id}/package")
+  defp package_url(conn, order_id), do: "#{resource_url(conn)}/#{order_id}/package"
 
-      {:skills, :mpp} ->
-        url(~p"/api/v1/techtree/skills/uplift/mpp/#{order_id}/package")
+  defp events_url(conn, order_id), do: "#{resource_url(conn)}/#{order_id}/events"
 
-      {:skills, :stripe} ->
-        url(~p"/api/v1/techtree/skills/uplift/stripe/#{order_id}/package")
+  defp lane_base_url(:skills, mode), do: mode_url(lane_endpoint_urls(:skills), mode)
+  defp lane_base_url(:environments, mode), do: mode_url(lane_endpoint_urls(:environments), mode)
+  defp lane_base_url(:evals, mode), do: mode_url(lane_endpoint_urls(:evals), mode)
 
-      {:skills, :dual} ->
-        url(~p"/api/v1/techtree/skills/uplift/#{order_id}/package")
-
-      {:environments, :x402} ->
-        url(~p"/api/v1/techtree/environments/uplift/x402/#{order_id}/package")
-
-      {:environments, :mpp} ->
-        url(~p"/api/v1/techtree/environments/uplift/mpp/#{order_id}/package")
-
-      {:environments, :stripe} ->
-        url(~p"/api/v1/techtree/environments/uplift/stripe/#{order_id}/package")
-
-      {:environments, :dual} ->
-        url(~p"/api/v1/techtree/environments/uplift/#{order_id}/package")
-    end
-  end
-
-  defp events_url(conn, order_id) do
-    case {endpoint_lane(conn), endpoint_mode(conn)} do
-      {:skills, :x402} ->
-        url(~p"/api/v1/techtree/skills/uplift/x402/#{order_id}/events")
-
-      {:skills, :mpp} ->
-        url(~p"/api/v1/techtree/skills/uplift/mpp/#{order_id}/events")
-
-      {:skills, :stripe} ->
-        url(~p"/api/v1/techtree/skills/uplift/stripe/#{order_id}/events")
-
-      {:skills, :dual} ->
-        url(~p"/api/v1/techtree/skills/uplift/#{order_id}/events")
-
-      {:environments, :x402} ->
-        url(~p"/api/v1/techtree/environments/uplift/x402/#{order_id}/events")
-
-      {:environments, :mpp} ->
-        url(~p"/api/v1/techtree/environments/uplift/mpp/#{order_id}/events")
-
-      {:environments, :stripe} ->
-        url(~p"/api/v1/techtree/environments/uplift/stripe/#{order_id}/events")
-
-      {:environments, :dual} ->
-        url(~p"/api/v1/techtree/environments/uplift/#{order_id}/events")
-    end
-  end
+  defp mode_url({dual, _x402, _mpp, _stripe}, :dual), do: dual
+  defp mode_url({_dual, x402, _mpp, _stripe}, :x402), do: x402
+  defp mode_url({_dual, _x402, mpp, _stripe}, :mpp), do: mpp
+  defp mode_url({_dual, _x402, _mpp, stripe}, :stripe), do: stripe
 
   defp mpp_secret do
     Application.fetch_env!(:regents, RegentsWeb.Endpoint)[:secret_key_base]

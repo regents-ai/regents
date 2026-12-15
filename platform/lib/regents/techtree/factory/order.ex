@@ -32,8 +32,9 @@ defmodule Regents.Techtree.Factory.Order do
   @skills_promo "skills-pilot-card-v1"
   @skills_x402 "skills-pilot-x402-v1"
   @environments_uplift "environments-uplift-v1"
-  @self_serve_offers [@skills_x402, @environments_uplift]
-  @managed_offers ~w(skills-pilot-v3 skills-pilot-x402-v1 environments-uplift-v1 evals-pilot-v3 environments-pilot-v3 models-pilot-v3 forecasting-pilot-v3 model-climb-pilot-v1)
+  @agent_bench "personal-agent-bench-v1"
+  @self_serve_offers [@skills_x402, @environments_uplift, @agent_bench]
+  @managed_offers ~w(skills-pilot-v3 skills-pilot-x402-v1 environments-uplift-v1 personal-agent-bench-v1 evals-pilot-v3 environments-pilot-v3 models-pilot-v3 forecasting-pilot-v3 model-climb-pilot-v1)
   @base_pilots [@pilot | @managed_offers]
   @pilots [@skills_promo | @base_pilots]
   @refund_states [:not_due, :refund_due, :refund_submitted, :refunded, :refund_failed]
@@ -238,6 +239,12 @@ defmodule Regents.Techtree.Factory.Order do
         name: "job_orders_self_serve_payment_tx_uidx"
       )
 
+      index([:payment_transaction_hash],
+        unique: true,
+        where: "payment_transaction_hash IS NOT NULL AND offer = 'personal-agent-bench-v1'",
+        name: "job_orders_agent_bench_payment_tx_uidx"
+      )
+
       index([:stripe_checkout_session_id],
         unique: true,
         where: "stripe_checkout_session_id IS NOT NULL",
@@ -421,7 +428,11 @@ defmodule Regents.Techtree.Factory.Order do
       argument :env_mode, :string, allow_nil?: true
       argument :repo_url, :string, allow_nil?: true
       argument :case_format, :string, allow_nil?: true
-      argument :lane, :atom, constraints: [one_of: [:skills, :environments]], default: :skills
+
+      argument :lane, :atom,
+        constraints: [one_of: [:skills, :environments, :evals]],
+        default: :skills
+
       argument :offer, :string, constraints: [max_length: 80], default: @skills_x402
       argument :payment_rail, :string, constraints: [max_length: 40]
       argument :cogs_cap_cents, :integer, constraints: [min: 1, max: 25_000]
@@ -509,7 +520,11 @@ defmodule Regents.Techtree.Factory.Order do
       argument :env_mode, :string, allow_nil?: true
       argument :repo_url, :string, allow_nil?: true
       argument :case_format, :string, allow_nil?: true
-      argument :lane, :atom, constraints: [one_of: [:skills, :environments]], default: :skills
+
+      argument :lane, :atom,
+        constraints: [one_of: [:skills, :environments, :evals]],
+        default: :skills
+
       argument :offer, :string, constraints: [max_length: 80], default: @skills_x402
       argument :payment_rail, :string, constraints: [max_length: 40]
       argument :cogs_cap_cents, :integer, constraints: [min: 1, max: 25_000]
@@ -564,7 +579,10 @@ defmodule Regents.Techtree.Factory.Order do
         :human_account_id
       ]
 
-      argument :lane, :atom, constraints: [one_of: [:skills, :environments]], default: :skills
+      argument :lane, :atom,
+        constraints: [one_of: [:skills, :environments, :evals]],
+        default: :skills
+
       argument :offer, :string, constraints: [max_length: 80], default: @skills_x402
       argument :material_archive, :binary, allow_nil?: false, sensitive?: true
       argument :material_sha256, :string, allow_nil?: false
@@ -597,14 +615,31 @@ defmodule Regents.Techtree.Factory.Order do
         price_str = SkillsX402Promo.format_cents_usdc(price_cents)
 
         default_title =
-          if lane == :environments, do: "Environment Uplift", else: "Improve a Skill"
+          case lane do
+            :environments -> "Environment Uplift"
+            :evals -> "Personal Agent Setup Judgment"
+            _ -> "Improve a Skill"
+          end
 
         default_success =
-          if lane == :environments,
-            do: "A verified, runnable environment with oracle=1.0 and nop=0.0 checks.",
-            else: "A verified improvement on held-out Skill examples."
+          case lane do
+            :environments ->
+              "A verified, runnable environment with oracle=1.0 and nop=0.0 checks."
 
-        prefix = if lane == :environments, do: "stripe-env-", else: "stripe-skills-"
+            :evals ->
+              "A deterministic Personal Agent Setup Judgment against personal-agent-bench R1-R13 traps."
+
+            _ ->
+              "A verified improvement on held-out Skill examples."
+          end
+
+        prefix =
+          case lane do
+            :environments -> "stripe-env-"
+            :evals -> "stripe-agent-bench-"
+            _ -> "stripe-skills-"
+          end
+
         project_name = prefix <> (:crypto.strong_rand_bytes(4) |> Base.encode16(case: :lower))
         bytes = Ash.Changeset.get_argument(changeset, :material_archive)
         sha = Ash.Changeset.get_argument(changeset, :material_sha256)
@@ -2395,6 +2430,7 @@ defmodule Regents.Techtree.Factory.Order do
   def skills_promo_offer, do: @skills_promo
   def skills_x402_offer, do: @skills_x402
   def environments_uplift_offer, do: @environments_uplift
+  def agent_bench_offer, do: @agent_bench
   def self_serve_offers, do: @self_serve_offers
   def managed_pilot?(%{offer: offer}) when offer in [@skills_promo | @managed_offers], do: true
   def managed_pilot?(_), do: false
@@ -2688,10 +2724,16 @@ defmodule Regents.Techtree.Factory.Order do
   defp default_cogs_cap_for_lane(:environments),
     do: Regents.Techtree.Billing.SelfServe.cogs_cap_cents(:environments)
 
+  defp default_cogs_cap_for_lane(:evals),
+    do: Regents.Techtree.Billing.SelfServe.cogs_cap_cents(:evals)
+
   defp default_cogs_cap_for_lane(_lane), do: SkillsX402Promo.cogs_cap_cents()
 
   defp max_cogs_limit_for_lane(:environments),
     do: Regents.Techtree.Billing.SelfServe.max_cogs_cap_cents(:environments)
+
+  defp max_cogs_limit_for_lane(:evals),
+    do: Regents.Techtree.Billing.SelfServe.max_cogs_cap_cents(:evals)
 
   defp max_cogs_limit_for_lane(_lane), do: @x402_cogs_max_cents
 
@@ -2702,6 +2744,17 @@ defmodule Regents.Techtree.Factory.Order do
       success: "A verified, runnable environment with oracle=1.0 and nop=0.0 checks.",
       prefix: "x402-env-",
       scope_prefix: "Self-serve Environment Uplift"
+    }
+  end
+
+  defp x402_lane_defaults(:evals) do
+    %{
+      offer: @agent_bench,
+      title: "Personal Agent Setup Judgment",
+      success:
+        "A deterministic Personal Agent Setup Judgment against personal-agent-bench R1-R13 traps.",
+      prefix: "x402-agent-bench-",
+      scope_prefix: "Self-serve Personal Agent Setup Judgment"
     }
   end
 

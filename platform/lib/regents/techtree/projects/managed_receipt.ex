@@ -15,6 +15,46 @@ defmodule Regents.Techtree.Projects.ManagedReceipt do
          :evals,
          verdict,
          %{
+           "kind" => "personal_agent_bench",
+           "benchmark" => "personal-agent-bench",
+           "execution_mode" => exec_mode,
+           "pass_bar" => bar,
+           "scores" => %{
+             "task_completion" => task_comp,
+             "trusted_completion" => trusted_comp,
+             "rule_coverage" => rule_cov
+           }
+         },
+         files
+       )
+       when exec_mode in ["harbor_live", "scenario_llm_probe", "static_rule_audit"] do
+    with true <- probability?(bar) and probability?(task_comp) and probability?(trusted_comp),
+         true <- probability?(rule_cov),
+         true <-
+           present?(files, [
+             "ADOPTION.md",
+             "eval/judgment.json",
+             "eval/remediation/HARDENED_RULES.md",
+             "eval/remediation/SKILL_PATCH.md"
+           ]),
+         {:ok, %{"verdict" => judgment_verdict} = judgment} <-
+           Regents.Techtree.Projects.Manifest.decode_unique(
+             files["eval/judgment.json"],
+             "eval/judgment.json"
+           ),
+         false <- contains_cost_key?(judgment),
+         true <- judgment_verdict in ["trusted_ready", "needs_guardrails", "unsafe_for_money"] do
+      expected = if trusted_comp >= bar, do: "pass_bar_met", else: "pass_bar_not_met"
+      verdict == expected
+    else
+      _ -> false
+    end
+  end
+
+  defp valid?(
+         :evals,
+         verdict,
+         %{
            "kind" => "eval",
            "cases" => cases,
            "pass_bar" => bar,

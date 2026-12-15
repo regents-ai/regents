@@ -15,6 +15,7 @@ defmodule Regents.Techtree.Billing.StripeConfig do
     :webhook_secret,
     :skills_price_id,
     :environments_price_id,
+    :evals_price_id,
     :accepted_price_ids,
     :return_origins,
     :livemode,
@@ -28,6 +29,7 @@ defmodule Regents.Techtree.Billing.StripeConfig do
           webhook_secret: String.t(),
           skills_price_id: String.t() | nil,
           environments_price_id: String.t() | nil,
+          evals_price_id: String.t() | nil,
           accepted_price_ids: [String.t()],
           return_origins: [String.t(), ...],
           livemode: boolean(),
@@ -58,13 +60,14 @@ defmodule Regents.Techtree.Billing.StripeConfig do
     webhook_secret = normalize_binary(raw[:webhook_secret])
     skills_price_id = normalize_binary(raw[:skills_price_id])
     envs_price_id = normalize_binary(raw[:environments_price_id])
+    evals_price_id = normalize_binary(raw[:evals_price_id])
 
     with {:ok, livemode} <- classify_key_mode(secret_key),
          true <- valid_webhook_secret?(webhook_secret),
          {:ok, [_ | _] = origins} <-
            resolve_and_validate_return_origins(raw[:return_origins], not livemode) do
       accepted =
-        ([skills_price_id, envs_price_id] ++ List.wrap(raw[:accepted_price_ids]))
+        ([skills_price_id, envs_price_id, evals_price_id] ++ List.wrap(raw[:accepted_price_ids]))
         |> Enum.filter(&(is_binary(&1) and String.trim(&1) != ""))
         |> Enum.map(&String.trim/1)
         |> Enum.uniq()
@@ -75,6 +78,7 @@ defmodule Regents.Techtree.Billing.StripeConfig do
          webhook_secret: webhook_secret,
          skills_price_id: skills_price_id,
          environments_price_id: envs_price_id,
+         evals_price_id: evals_price_id,
          accepted_price_ids: accepted,
          return_origins: origins,
          livemode: livemode,
@@ -259,6 +263,7 @@ defmodule Regents.Techtree.Billing.StripeConfig do
   @spec lookup_key_for_offer(String.t()) :: String.t() | nil
   def lookup_key_for_offer("skills-pilot-x402-v1"), do: "techtree_skills_uplift_v1"
   def lookup_key_for_offer("environments-uplift-v1"), do: "techtree_environments_uplift_v1"
+  def lookup_key_for_offer("personal-agent-bench-v1"), do: "techtree_personal_agent_bench_v1"
   def lookup_key_for_offer(_), do: nil
 
   defp resolve_and_validate_return_origins(origins, allow_local?)

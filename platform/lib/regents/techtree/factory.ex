@@ -66,9 +66,10 @@ defmodule Regents.Techtree.Factory do
   @spec x402_promo_slot_status() :: {:ok, map()} | {:error, term()}
   def x402_promo_slot_status, do: self_serve_slot_status(:skills)
 
-  @doc "Returns live self-serve slot usage for `:skills` or `:environments`."
-  @spec self_serve_slot_status(:skills | :environments) :: {:ok, map()} | {:error, term()}
-  def self_serve_slot_status(lane) when lane in [:skills, :environments] do
+  @doc "Returns live self-serve slot usage for `:skills`, `:environments`, or `:evals`."
+  @spec self_serve_slot_status(:skills | :environments | :evals) ::
+          {:ok, map()} | {:error, term()}
+  def self_serve_slot_status(lane) when lane in [:skills, :environments, :evals] do
     offer = SelfServe.offer_for_lane(lane)
 
     case list_x402_promo_slots(%{offer: offer}, actor: %SystemActor{}) do

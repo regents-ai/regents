@@ -216,17 +216,23 @@ defmodule RegentsWeb.Techtree.Components.AgentQuickstart do
   end
 
   defp lane_base_path(:environments), do: "/api/v1/techtree/environments/uplift"
+  defp lane_base_path(:evals), do: "/api/v1/techtree/agent-bench"
   defp lane_base_path(_skills), do: "/api/v1/techtree/skills/uplift"
 
   defp tab_meta(lane, "probe", base_path) do
     %{
       title: "POST #{base_path} ($0 validation + 402 challenges)",
       note:
-        if(lane == :environments,
-          do:
-            "Validates repo_url, target_harness, and expected_nop_reward=0.0 before any charge.",
-          else: "Validates skill_md, cases, or synthesize_env=true before any charge."
-        )
+        case lane do
+          :environments ->
+            "Validates repo_url, target_harness, and expected_nop_reward=0.0 before any charge."
+
+          :evals ->
+            "Validates your agent setup and blocks live secrets or keys at $0 before any charge."
+
+          _ ->
+            "Validates skill_md, cases, or synthesize_env=true before any charge."
+        end
     }
   end
 

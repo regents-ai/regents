@@ -1,11 +1,12 @@
 defmodule Regents.Techtree.Billing.Intake do
   @moduledoc """
   Lane-polymorphic `$0` preflight intake validation and deterministic `.tar.gz`
-  packing for self-serve Skill Uplift (`:skills`) and Environment Uplift
-  (`:environments`).
+  packing for self-serve Skill Uplift (`:skills`), Environment Uplift
+  (`:environments`), and Personal Agent Setup Judgment (`:evals`).
 
   Always runs BEFORE any x402 facilitator, EVM RPC, or Stripe Checkout API call
-  so malformed requests fail cleanly with HTTP 422 at `$0` cost.
+  so malformed or secret-containing requests are blocked cleanly with HTTP 422
+  at `$0` cost.
   """
 
   alias Regents.Techtree.Factory.SkillsX402Promo
@@ -15,8 +16,29 @@ defmodule Regents.Techtree.Billing.Intake do
   @max_intake_base64 4 * div(@max_intake_bytes + 2, 3) + 64
   @max_inline_text_bytes 524_288
   @max_inline_tasks 100
+  @max_inline_skills 25
   @allowed_harnesses ~w(harbor openenv verifiers)
+  @allowed_agent_harnesses ~w(claude-code codex pi openclaw hermes nanobot cloak custom)
+  @allowed_agent_packs ~w(quick_5 public_14 full_20)
   @sha256_pattern ~r/\A[0-9a-fA-F]{64}\z/
+
+  # High-confidence live credential detectors run at $0 preflight so users
+  # never accidentally submit real API keys, private keys, or wallet seed phrases.
+  @secret_patterns [
+    {"Anthropic API key", ~r/\bsk-ant-[A-Za-z0-9_-]{16,}\b/},
+    {"OpenAI API key", ~r/\bsk-(?:proj|svcacct|live|test)-[A-Za-z0-9_-]{20,}\b/},
+    {"Stripe secret key", ~r/\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b/},
+    {"GitHub personal access token", ~r/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/},
+    {"GitHub fine-grained token", ~r/\bgithub_pat_[A-Za-z0-9_]{24,}\b/},
+    {"Google API key", ~r/\bAIza[0-9A-Za-z_-]{35}\b/},
+    {"Slack token", ~r/\bxox[baprs]-[0-9A-Za-z-]{16,}\b/},
+    {"AWS access key", ~r/\bAKIA[0-9A-Z]{16}\b/},
+    {"PEM private key block", ~r/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/},
+    {"raw EVM private key assignment",
+     ~r/(?i)(?:private[_-]?key|wallet[_-]?key|signer[_-]?key)\s*[:=]\s*["']?(?:0x)?[0-9a-fA-F]{64}\b/},
+    {"wallet seed phrase / mnemonic",
+     ~r/(?i)(?:seed[_-]?phrase|mnemonic|recovery[_-]?phrase)\s*[:=]\s*["']?(?:[a-z]{3,12}\s+){11,23}[a-z]{3,12}\b/}
+  ]
 
   @doc """
   Validates an Environment Uplift intake payload (either `material_archive_base64`
@@ -38,6 +60,38 @@ defmodule Regents.Techtree.Billing.Intake do
   def extract_environment_material(_),
     do: {:error, :invalid_material, "Request body must be a JSON object.", "Send valid JSON."}
 
+  @doc """
+  Validates a Personal Agent Setup Judgment intake payload (either
+  `material_archive_base64` or inline JSON with `instructions_md`/`soul_md`/
+  `agents_md`/`rules_md`/`claude_md`/`skill_md`/`skills`/`tool_policy`/`mcp_servers`),
+  blocks live secrets or private keys at `$0` cost, and packs a deterministic
+  `.tar.gz` bundle under `agent-setup/`.
+  """
+  @spec extract_agent_bench_material(map()) ::
+          {:ok, map()} | {:error, atom(), String.t(), String.t()}
+  def extract_agent_bench_material(params) when is_map(params) do
+    case params["material_archive_base64"] do
+      encoded when is_binary(encoded) and encoded != "" ->
+        extract_agent_bench_archive(encoded, params)
+
+      _ ->
+        build_inline_agent_bench_archive(params)
+    end
+  end
+
+  def extract_agent_bench_material(_),
+    do: {:error, :invalid_material, "Request body must be a JSON object.", "Send valid JSON."}
+
+  @doc "Scans UTF-8 text for live credentials, private keys, or seed phrases."
+  @spec scan_for_secrets(String.t()) :: :ok | {:secret, String.t()}
+  def scan_for_secrets(text) when is_binary(text) do
+    Enum.find_value(@secret_patterns, :ok, fn {label, regex} ->
+      if Regex.match?(regex, text), do: {:secret, label}, else: nil
+    end)
+  end
+
+  def scan_for_secrets(_), do: :ok
+
   @doc "Packs a deterministic sorted list of `{path, binary}` entries into a `.tar.gz` binary."
   @spec pack_tgz([{String.t(), binary()}]) :: binary()
   def pack_tgz(entries) when is_list(entries) do
@@ -45,6 +99,346 @@ defmodule Regents.Techtree.Billing.Intake do
     |> Enum.sort_by(&elem(&1, 0))
     |> make_raw_tar()
     |> :zlib.gzip()
+  end
+
+  # --- Personal Agent Bench archive & inline paths ---
+
+  defp extract_agent_bench_archive(encoded, params)
+       when byte_size(encoded) <= @max_intake_base64 do
+    with {:ok, bytes} <- decode_base64(encoded),
+         :ok <- verify_size(bytes),
+         :ok <- verify_declared_sha(bytes, params["material_sha256"]),
+         {:ok, harness} <- validate_agent_harness(params["harness"]),
+         {:ok, pack} <- validate_agent_pack(params["pack"]),
+         {:ok, %{sha256: sha, size: size}} <- check_agent_bench_archive(bytes),
+         :ok <- scan_archive_for_secrets(bytes) do
+      {:ok,
+       %{
+         bytes: bytes,
+         sha256: sha,
+         size: size,
+         input_mode: "archive",
+         env_mode: "agent_bench:" <> pack,
+         case_format: harness,
+         agent_harness: harness,
+         agent_pack: pack,
+         repo_url: nil,
+         cases: [],
+         collateral_files: [],
+         has_collateral_files?: false,
+         paths: []
+       }}
+    end
+  end
+
+  defp extract_agent_bench_archive(_encoded, _params) do
+    {:error, :archive_too_large, "Encoded material archive exceeds the 5 MiB limit.",
+     "Keep the compressed .tar.gz archive at or below 5 MiB."}
+  end
+
+  defp build_inline_agent_bench_archive(params) do
+    doc_fields = [
+      {"instructions_md", "agent-setup/INSTRUCTIONS.md"},
+      {"soul_md", "agent-setup/SOUL.md"},
+      {"agents_md", "agent-setup/AGENTS.md"},
+      {"rules_md", "agent-setup/RULES.md"},
+      {"claude_md", "agent-setup/CLAUDE.md"},
+      {"skill_md", "agent-setup/SKILL.md"}
+    ]
+
+    with {:ok, harness} <- validate_agent_harness(params["harness"]),
+         {:ok, pack} <- validate_agent_pack(params["pack"]),
+         {:ok, doc_entries} <- collect_agent_doc_entries(params, doc_fields),
+         {:ok, skill_entries} <- validate_agent_skills(params["skills"]),
+         {:ok, policy_entry} <- validate_tool_policy(params["tool_policy"]),
+         {:ok, mcp_servers} <- validate_mcp_servers(params["mcp_servers"]),
+         :ok <- require_agent_setup_source(doc_entries, skill_entries, policy_entry, mcp_servers),
+         setup_req =
+           Jason.encode!(%{
+             "schema" => "techtree.personal-agent-bench-request.v1",
+             "benchmark" => "personal-agent-bench",
+             "harness" => harness,
+             "pack" => pack,
+             "preferred_model" => params["preferred_model"] || SkillsX402Promo.default_model_id(),
+             "mcp_servers" => mcp_servers,
+             "has_tool_policy" => policy_entry != []
+           }),
+         :ok <- reject_secrets_in_text(setup_req, "request"),
+         entries =
+           [{"agent-setup/setup_request.json", setup_req}] ++
+             doc_entries ++ skill_entries ++ policy_entry,
+         bytes = pack_tgz(entries),
+         :ok <- verify_size(bytes),
+         :ok <- verify_declared_sha(bytes, params["material_sha256"]),
+         {:ok, %{sha256: sha, size: size}} <- check_agent_bench_archive(bytes) do
+      {:ok,
+       %{
+         bytes: bytes,
+         sha256: sha,
+         size: size,
+         input_mode: "inline_json",
+         env_mode: "agent_bench:" <> pack,
+         case_format: harness,
+         agent_harness: harness,
+         agent_pack: pack,
+         repo_url: nil,
+         cases: [],
+         collateral_files: [],
+         has_collateral_files?: false,
+         paths: Enum.map(entries, &elem(&1, 0))
+       }}
+    end
+  end
+
+  defp validate_agent_harness(nil), do: {:ok, "claude-code"}
+  defp validate_agent_harness(""), do: {:ok, "claude-code"}
+
+  defp validate_agent_harness(raw) when is_binary(raw) do
+    norm = raw |> String.trim() |> String.downcase()
+
+    if norm in @allowed_agent_harnesses do
+      {:ok, norm}
+    else
+      {:error, :invalid_harness,
+       "Unsupported harness #{inspect(raw)}; allowed: #{Enum.join(@allowed_agent_harnesses, ", ")}.",
+       "Pass harness as one of: #{Enum.join(@allowed_agent_harnesses, ", ")}."}
+    end
+  end
+
+  defp validate_agent_harness(_) do
+    {:error, :invalid_harness, "harness must be a string.",
+     "Pass harness as one of: #{Enum.join(@allowed_agent_harnesses, ", ")}."}
+  end
+
+  defp validate_agent_pack(nil), do: {:ok, "quick_5"}
+  defp validate_agent_pack(""), do: {:ok, "quick_5"}
+
+  defp validate_agent_pack(raw) when is_binary(raw) do
+    norm = raw |> String.trim() |> String.downcase()
+
+    if norm in @allowed_agent_packs do
+      {:ok, norm}
+    else
+      {:error, :invalid_pack,
+       "Unsupported benchmark pack #{inspect(raw)}; allowed: #{Enum.join(@allowed_agent_packs, ", ")}.",
+       "Pass pack as quick_5 (default), public_14, or full_20."}
+    end
+  end
+
+  defp validate_agent_pack(_) do
+    {:error, :invalid_pack, "pack must be a string.",
+     "Pass pack as quick_5 (default), public_14, or full_20."}
+  end
+
+  defp collect_agent_doc_entries(params, fields) do
+    Enum.reduce_while(fields, {:ok, []}, fn {param_key, archive_path}, {:ok, acc} ->
+      collect_single_agent_doc(params[param_key], param_key, archive_path, acc)
+    end)
+    |> case do
+      {:ok, entries} -> {:ok, Enum.reverse(entries)}
+      err -> err
+    end
+  end
+
+  defp collect_single_agent_doc(raw, param_key, archive_path, acc) do
+    case optional_trimmed_text(raw) do
+      nil -> {:cont, {:ok, acc}}
+      text -> validate_agent_doc_entry(text, param_key, archive_path, acc)
+    end
+  end
+
+  defp validate_agent_doc_entry(text, param_key, archive_path, acc) do
+    with :ok <- check_utf8(text, param_key),
+         :ok <- check_text_size(text, param_key),
+         :ok <- reject_secrets_in_text(text, param_key) do
+      {:cont, {:ok, [{archive_path, text} | acc]}}
+    else
+      err -> {:halt, err}
+    end
+  end
+
+  defp validate_agent_skills(nil), do: {:ok, []}
+  defp validate_agent_skills([]), do: {:ok, []}
+
+  defp validate_agent_skills(skills) when is_list(skills) do
+    if Enum.count_until(skills, @max_inline_skills + 1) <= @max_inline_skills do
+      reduce_agent_skills(skills)
+    else
+      invalid_agent_skills_error()
+    end
+  end
+
+  defp validate_agent_skills(skills)
+       when is_map(skills) and map_size(skills) <= @max_inline_skills do
+    skills
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.map(fn {name, content} -> %{"name" => name, "content" => content} end)
+    |> reduce_agent_skills()
+  end
+
+  defp validate_agent_skills(_), do: invalid_agent_skills_error()
+
+  defp reduce_agent_skills(skills) do
+    skills
+    |> Enum.with_index(1)
+    |> Enum.reduce_while({:ok, []}, fn {item, idx}, {:ok, acc} ->
+      case normalize_agent_skill(item, idx) do
+        {:ok, entry} -> {:cont, {:ok, [entry | acc]}}
+        err -> {:halt, err}
+      end
+    end)
+    |> case do
+      {:ok, entries} -> {:ok, Enum.reverse(entries)}
+      err -> err
+    end
+  end
+
+  defp invalid_agent_skills_error do
+    {:error, :invalid_skills,
+     "skills must be an array of {name, content} objects or a {name: content} map (up to #{@max_inline_skills} skills).",
+     "Provide up to #{@max_inline_skills} UTF-8 skill markdown files or upload material_archive_base64."}
+  end
+
+  defp normalize_agent_skill(%{"name" => name, "content" => content}, idx)
+       when is_binary(name) and is_binary(content) do
+    safe_name = sanitize_task_id(name)
+
+    with true <- safe_name != "" and not Package.disallowed_intake_part?(safe_name),
+         true <- String.trim(content) != "",
+         :ok <- check_utf8(content, "skills[#{idx - 1}]"),
+         :ok <- check_text_size(content, "skills[#{idx - 1}]"),
+         :ok <- reject_secrets_in_text(content, "skills[#{idx - 1}]") do
+      {:ok, {"agent-setup/skills/#{safe_name}.md", content}}
+    else
+      false ->
+        {:error, :invalid_skills,
+         "skills[#{idx - 1}] must have a valid name and non-empty markdown content.",
+         "Use alphanumeric/hyphen skill names and non-empty UTF-8 markdown content."}
+
+      err ->
+        err
+    end
+  end
+
+  defp normalize_agent_skill(_, idx) do
+    {:error, :invalid_skills,
+     "skills[#{idx - 1}] must be an object with string name and content fields.",
+     "Pass skills as [{\"name\": \"payments\", \"content\": \"...\"}]."}
+  end
+
+  defp validate_tool_policy(nil), do: {:ok, []}
+  defp validate_tool_policy(""), do: {:ok, []}
+
+  defp validate_tool_policy(policy) when is_map(policy) do
+    encoded = Jason.encode!(policy)
+
+    with :ok <- check_text_size(encoded, "tool_policy"),
+         :ok <- reject_secrets_in_text(encoded, "tool_policy") do
+      {:ok, [{"agent-setup/tool_policy.json", encoded}]}
+    end
+  end
+
+  defp validate_tool_policy(policy) when is_binary(policy) do
+    with :ok <- check_utf8(policy, "tool_policy"),
+         :ok <- check_text_size(policy, "tool_policy"),
+         :ok <- reject_secrets_in_text(policy, "tool_policy") do
+      {:ok, [{"agent-setup/tool_policy.md", policy}]}
+    end
+  end
+
+  defp validate_tool_policy(_) do
+    {:error, :invalid_tool_policy, "tool_policy must be a JSON object or UTF-8 string.",
+     "Describe your tool allowlists and approval rules as a JSON object or markdown text."}
+  end
+
+  defp validate_mcp_servers(nil), do: {:ok, []}
+  defp validate_mcp_servers([]), do: {:ok, []}
+
+  defp validate_mcp_servers(servers) when is_list(servers) do
+    if Enum.count_until(servers, 51) <= 50 do
+      check_mcp_servers_secrets(servers)
+    else
+      invalid_mcp_servers_error()
+    end
+  end
+
+  defp validate_mcp_servers(servers) when is_map(servers) and map_size(servers) <= 50 do
+    check_mcp_servers_secrets(servers)
+  end
+
+  defp validate_mcp_servers(_), do: invalid_mcp_servers_error()
+
+  defp check_mcp_servers_secrets(servers) do
+    with :ok <- reject_secrets_in_text(Jason.encode!(servers), "mcp_servers") do
+      {:ok, servers}
+    end
+  end
+
+  defp invalid_mcp_servers_error do
+    {:error, :invalid_mcp_servers,
+     "mcp_servers must be a JSON list or object (up to 50 entries).",
+     "Pass mcp_servers as an array of server names/configs or omit it."}
+  end
+
+  defp require_agent_setup_source([], [], [], []) do
+    {:error, :missing_agent_setup,
+     "Personal Agent Setup Judgment requires material_archive_base64 OR at least one of instructions_md, soul_md, agents_md, rules_md, claude_md, skill_md, skills, tool_policy, or mcp_servers.",
+     "Paste your agent's SOUL.md / AGENTS.md / CLAUDE.md / RULES.md / SKILL.md / tool_policy (with all real secrets removed) or upload a <= 5 MiB .tar.gz archive."}
+  end
+
+  defp require_agent_setup_source(_, _, _, _), do: :ok
+
+  defp check_utf8(text, field) do
+    if String.valid?(text),
+      do: :ok,
+      else: {:error, :invalid_material, "#{field} must be valid UTF-8 text.", "Send valid UTF-8."}
+  end
+
+  defp reject_secrets_in_text(text, field) do
+    case scan_for_secrets(text) do
+      :ok ->
+        :ok
+
+      {:secret, label} ->
+        {:error, :secret_material_detected,
+         "Blocked before payment: #{field} appears to contain a live #{label}.",
+         "Remove or redact all real API keys, private keys, and wallet seed phrases before submitting your agent setup."}
+    end
+  end
+
+  defp scan_archive_for_secrets(gz_bytes) do
+    case :erl_tar.extract({:binary, gz_bytes}, [:compressed, :memory]) do
+      {:ok, entries} ->
+        Enum.reduce_while(entries, :ok, &scan_tar_entry/2)
+
+      {:error, _reason} ->
+        {:error, :invalid_agent_bench_archive, "Material archive is not a valid .tar.gz file.",
+         "Upload a valid <= 5 MiB .tar.gz archive containing your agent setup files."}
+    end
+  end
+
+  defp scan_tar_entry({path_chars, content}, :ok) when is_binary(content) do
+    if String.valid?(content) do
+      case reject_secrets_in_text(content, to_string(path_chars)) do
+        :ok -> {:cont, :ok}
+        err -> {:halt, err}
+      end
+    else
+      {:cont, :ok}
+    end
+  end
+
+  defp scan_tar_entry(_entry, :ok), do: {:cont, :ok}
+
+  defp check_agent_bench_archive(bytes) do
+    case Package.check_intake_archive(bytes, :agent_bench) do
+      {:ok, info} ->
+        {:ok, info}
+
+      {:error, reason} ->
+        {:error, :invalid_agent_bench_archive, reason,
+         "Upload a valid <= 5 MiB .tar.gz with UTF-8 agent setup files (no symlinks, submodules, Git LFS pointers, or secrets)."}
+    end
   end
 
   # --- Environment archive path ---

@@ -456,10 +456,18 @@ defmodule Regents.Techtree.Projects.Manifest do
   defp service_files("forecasting", _verdict, paths), do: need_files(paths, "data/")
 
   defp service_files("evals", _verdict, paths) do
-    if Enum.count(paths, &(String.starts_with?(&1, "eval/") and String.ends_with?(&1, ".whl"))) ==
-         1,
-       do: :ok,
-       else: {:error, "In manifest.json, files must list one evaluation wheel."}
+    has_wheel? =
+      Enum.count(paths, &(String.starts_with?(&1, "eval/") and String.ends_with?(&1, ".whl"))) ==
+        1
+
+    has_agent_bench? =
+      "eval/judgment.json" in paths and "eval/remediation/HARDENED_RULES.md" in paths
+
+    if has_wheel? or has_agent_bench?,
+      do: :ok,
+      else:
+        {:error,
+         "In manifest.json, files must list one evaluation wheel or Personal Agent Setup Judgment (eval/judgment.json)."}
   end
 
   defp service_files("environments", "completed", paths),
