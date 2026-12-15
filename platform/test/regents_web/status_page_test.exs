@@ -3,7 +3,7 @@ defmodule RegentsWeb.StatusPageTest do
 
   import Plug.Test
 
-  alias RegentsWeb.{Endpoint, PublicDocuments, StatusFeed}
+  alias RegentsWeb.{Endpoint, PublicDocuments, StatusFeed, StatusFeedback}
 
   setup_all do
     {:ok, _} = Application.ensure_all_started(:phoenix)
@@ -25,6 +25,7 @@ defmodule RegentsWeb.StatusPageTest do
 
   setup do
     original = Application.get_env(:regents, StatusFeed)
+    original_feedback = Application.get_env(:regents, StatusFeedback)
     StatusFeed.clear_cache()
 
     on_exit(fn ->
@@ -34,6 +35,12 @@ defmodule RegentsWeb.StatusPageTest do
         Application.delete_env(:regents, StatusFeed)
       else
         Application.put_env(:regents, StatusFeed, original)
+      end
+
+      if original_feedback == nil do
+        Application.delete_env(:regents, StatusFeedback)
+      else
+        Application.put_env(:regents, StatusFeedback, original_feedback)
       end
     end)
 
@@ -637,5 +644,214 @@ defmodule RegentsWeb.StatusPageTest do
              "replies",
              "agent_offers"
            ]
+  end
+
+  test "GET /status renders hero tabs with /status/feedback link" do
+    Application.put_env(:regents, StatusFeed, fetcher: fn -> :error end)
+    Application.put_env(:regents, StatusFeedback, count_loader: fn -> 7 end)
+
+    conn = Endpoint.call(conn(:get, "/status"), Endpoint.init([]))
+    assert conn.status == 200
+
+    assert Plug.Conn.get_resp_header(conn, "cache-control") == [
+             "public, max-age=15, stale-while-revalidate=60"
+           ]
+
+    doc = Floki.parse_document!(conn.resp_body)
+    tabs = Floki.find(doc, "[data-status-tabs] a.status-tabs__tab")
+    assert Floki.attribute(tabs, "href") == ["/status", "/status/feedback"]
+    assert Floki.attribute(Enum.at(tabs, 0), "aria-current") == ["page"]
+    assert Floki.attribute(Enum.at(tabs, 1), "aria-current") == []
+    assert Floki.text(Enum.at(tabs, 1)) =~ "Cloak Feedback"
+    assert Floki.text(Enum.at(tabs, 1)) =~ "7"
+    assert PublicDocuments.sitemap() =~ "/status/feedback</loc>"
+  end
+
+  test "GET /status/feedback renders public Cloak board, hero tabs, and submission form" do
+    Application.put_env(:regents, StatusFeed, fetcher: fn -> :error end)
+
+    Application.put_env(:regents, StatusFeedback,
+      board_loader: fn _params ->
+        %{
+          board_path: "/patchbay/cloak",
+          topics: [
+            %{slug: "all", label: "All", tag: nil},
+            %{slug: "privacy", label: "Privacy", tag: "privacy"}
+          ],
+          topic: %{slug: "all", label: "All", tag: nil},
+          scope: "newest",
+          total_count: 1,
+          items: [
+            %{
+              id: "t-1",
+              title: "Masking indicator clarity in menubar",
+              summary: "Show active private-mask count directly in the macOS menu bar.",
+              href: "/patchbay/threads/t-1",
+              kind_label: "Feature request",
+              solved: true,
+              reply_count: 3,
+              like_count: 5,
+              tags: ["cloak", "macos"],
+              author_name: "alice",
+              inserted_at: ~U[2026-12-15 12:00:00Z]
+            }
+          ],
+          next_page: nil,
+          unavailable?: false
+        }
+      end
+    )
+
+    conn = Endpoint.call(conn(:get, "/status/feedback"), Endpoint.init([]))
+    assert conn.status == 200
+    assert Plug.Conn.get_resp_header(conn, "cache-control") == ["private, no-store"]
+
+    doc = Floki.parse_document!(conn.resp_body)
+    tabs = Floki.find(doc, "[data-status-tabs] a.status-tabs__tab")
+    assert Floki.attribute(Enum.at(tabs, 0), "aria-current") == []
+    assert Floki.attribute(Enum.at(tabs, 1), "aria-current") == ["page"]
+
+    assert conn.resp_body =~ "Masking indicator clarity in menubar"
+    assert conn.resp_body =~ "/patchbay/threads/t-1"
+    assert conn.resp_body =~ "Submit Cloak feedback"
+    assert conn.resp_body =~ "Check a feedback receipt"
+  end
+
+  test "POST /status/feedback validates, absorbs honeypot, forwards to Sentinel, and checks receipts safely" do
+    Application.put_env(:regents, StatusFeed, fetcher: fn -> :error end)
+    test_pid = self()
+
+    board_loader = fn _params ->
+      %{
+        board_path: "/patchbay/cloak",
+        topics: [%{slug: "all", label: "All", tag: nil}],
+        topic: %{slug: "all", label: "All", tag: nil},
+        scope: "newest",
+        total_count: 0,
+        items: [],
+        next_page: nil,
+        unavailable?: false
+      }
+    end
+
+    http_client = fn url, payload ->
+      send(test_pid, {:sentinel_post, url, payload})
+
+      if String.ends_with?(url, "/api/feedback") do
+        {:ok,
+         %{
+           status: 201,
+           body: %{
+             "ok" => true,
+             "id" => "fb_0123456789abcdef",
+             "status_token" => "tok_secret_receipt_12345",
+             "secrets_redacted" => true
+           }
+         }}
+      else
+        {:ok,
+         %{
+           status: 200,
+           body: %{
+             "statuses" => [
+               %{
+                 "id" => "fb_0123456789abcdef",
+                 "acknowledged" => true,
+                 "acknowledged_at" => "2026-12-15T16:00:00Z",
+                 "acknowledgment_note" => "Shipped in 0.11.3 beta",
+                 "patchbay_thread_url" => "https://regents.sh/patchbay/threads/t-99",
+                 "patchbay_posted_at" => "2026-12-15T16:05:00Z"
+               }
+             ]
+           }
+         }}
+      end
+    end
+
+    Application.put_env(:regents, StatusFeedback,
+      board_loader: board_loader,
+      http_client: http_client
+    )
+
+    get_conn = Endpoint.call(conn(:get, "/status/feedback"), Endpoint.init([]))
+    doc = Floki.parse_document!(get_conn.resp_body)
+
+    [csrf_token] =
+      Floki.find(doc, "form[action='/status/feedback'] input[name='_csrf_token']")
+      |> Floki.attribute("value")
+
+    cookie_header =
+      get_conn.resp_cookies |> Enum.map_join("; ", fn {k, v} -> "#{k}=#{v.value}" end)
+
+    # Empty message rejected 422 without hitting Sentinel
+    empty_conn =
+      conn(:post, "/status/feedback", %{
+        "_csrf_token" => csrf_token,
+        "kind" => "feedback",
+        "platform" => "macos",
+        "message" => "   "
+      })
+      |> Plug.Conn.put_req_header("cookie", cookie_header)
+      |> Endpoint.call(Endpoint.init([]))
+
+    assert empty_conn.status == 422
+    assert empty_conn.resp_body =~ "Please enter your Cloak feedback"
+    refute_received {:sentinel_post, _, _}
+
+    # Honeypot bot absorbed silently without hitting Sentinel
+    bot_conn =
+      conn(:post, "/status/feedback", %{
+        "_csrf_token" => csrf_token,
+        "website" => "https://spam.invalid",
+        "message" => "buy cheap links"
+      })
+      |> Plug.Conn.put_req_header("cookie", cookie_header)
+      |> Endpoint.call(Endpoint.init([]))
+
+    assert bot_conn.status == 200
+    assert bot_conn.resp_body =~ "Feedback received."
+    refute_received {:sentinel_post, _, _}
+
+    # Legitimate submission forwards to Sentinel and renders receipt + token
+    ok_conn =
+      conn(:post, "/status/feedback", %{
+        "_csrf_token" => csrf_token,
+        "kind" => "bug_report",
+        "platform" => "macos",
+        "app_version" => "0.11.2-1398",
+        "message" => "Proxy toggle lags slightly after wake from sleep"
+      })
+      |> Plug.Conn.put_req_header("cookie", cookie_header)
+      |> Endpoint.call(Endpoint.init([]))
+
+    assert ok_conn.status == 200
+    assert Plug.Conn.get_resp_header(ok_conn, "cache-control") == ["private, no-store"]
+    assert ok_conn.resp_body =~ "fb_0123456789abcdef"
+    assert ok_conn.resp_body =~ "tok_secret_receipt_12345"
+    assert ok_conn.resp_body =~ "Sensitive tokens were automatically masked"
+
+    assert_received {:sentinel_post, "https://sentinel.regents.sh/api/feedback",
+                     %{
+                       "kind" => "bug_report",
+                       "platform" => "macos",
+                       "app_version" => "0.11.2-1398",
+                       "active_view" => "regents.sh/status/feedback",
+                       "message" => "Proxy toggle lags slightly after wake from sleep"
+                     }}
+
+    # Receipt check displays acknowledgement note and Patchbay link
+    check_conn =
+      conn(:post, "/status/feedback/check", %{
+        "_csrf_token" => csrf_token,
+        "receipt_id" => "fb_0123456789abcdef",
+        "status_token" => "tok_secret_receipt_12345"
+      })
+      |> Plug.Conn.put_req_header("cookie", cookie_header)
+      |> Endpoint.call(Endpoint.init([]))
+
+    assert check_conn.status == 200
+    assert check_conn.resp_body =~ "Published to Cloak board"
+    assert check_conn.resp_body =~ "Shipped in 0.11.3 beta"
+    assert check_conn.resp_body =~ "https://regents.sh/patchbay/threads/t-99"
   end
 end

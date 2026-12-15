@@ -15,6 +15,7 @@ commit="$(git rev-parse HEAD)"
 status_route_paths=(
   platform/lib/regents_web/status_page.ex
   platform/lib/regents_web/status_feed.ex
+  platform/lib/regents_web/status_feedback.ex
   platform/lib/regents_web/controllers/public_pages_controller.ex
   platform/lib/regents/status_metrics.ex
   platform/lib/regents/payment_stream.ex

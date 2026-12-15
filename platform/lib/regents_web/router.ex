@@ -734,6 +734,9 @@ defmodule RegentsWeb.Router do
     get "/changelog", PublicPagesController, :changelog
     get "/changelog/:product", PublicPagesController, :changelog
     get "/status", PublicPagesController, :status
+    get "/status/feedback", PublicPagesController, :status_feedback
+    post "/status/feedback", PublicPagesController, :submit_status_feedback
+    post "/status/feedback/check", PublicPagesController, :check_status_feedback
     get "/math", PublicPagesController, :math
     get "/agents", PublicPagesController, :show
     get "/agents/:agent", PublicPagesController, :show

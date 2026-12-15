@@ -213,6 +213,9 @@ defmodule RegentsWeb.PublicDocuments do
     "/status" =>
       {"Status",
        "Live read-only uptime and 24-hour service health across Regents, SIWA, Media, Mobile API, and Chainagent."},
+    "/status/feedback" =>
+      {"Cloak Feedback",
+       "Public Cloak feedback board, bug reports, and privacy-preserving submission intake on Regents Labs System Status."},
     "/math" =>
       {"Math Results",
        "Research papers, offline reproducibility bundles, and live browser verification labs from Regents Labs covering cross-model representation alignment and 1 GiB obfuscation cryptanalysis."},
@@ -692,7 +695,7 @@ defmodule RegentsWeb.PublicDocuments do
 
   def site_type(_), do: "business"
 
-  @content_exact ~w(/docs /about /contact /pricing /changelog /status /privacy /privacy/delete-account /terms /articles /paper-pro-daily /literature /agents /autolaunch/agents /patchbay/incidents)
+  @content_exact ~w(/docs /about /contact /pricing /changelog /status /status/feedback /privacy /privacy/delete-account /terms /articles /paper-pro-daily /literature /agents /autolaunch/agents /patchbay/incidents)
   @content_prefixes ~w(/changelog/ /docs/ /articles/ /paper-pro-daily/ /agents/ /patchbay/incidents/)
   @content_suffixes ~w(/docs /about)
   @content_segments ~w(/docs/ /blog)
@@ -1007,6 +1010,7 @@ defmodule RegentsWeb.PublicDocuments do
     "/redeem" => "redeem",
     "/pricing" => "pricing",
     "/status" => "status",
+    "/status/feedback" => "status",
     "/changelog" => "changelog",
     "/articles" => "articles",
     "/start" => "agents",
@@ -1236,6 +1240,10 @@ defmodule RegentsWeb.PublicDocuments do
   defp share_image_alt("/status"),
     do:
       "Regents Labs System Status: live read-only uptime and 24-hour service health across Regents, SIWA, Media, Mobile API, and Chainagent"
+
+  defp share_image_alt("/status/feedback"),
+    do:
+      "Cloak Public Feedback on Regents Labs System Status: community discussions, bug reports, and private feedback intake"
 
   defp share_image_alt("/pricing"),
     do:
@@ -1927,7 +1935,7 @@ defmodule RegentsWeb.PublicDocuments do
   def sitemap do
     paths =
       ~w(
-          / /about /contact /pricing /status /privacy /privacy/delete-account /terms /start /math /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
+          / /about /contact /pricing /status /status/feedback /privacy /privacy/delete-account /terms /start /math /articles /articles/feed.xml /paper-pro-daily /paper-pro-daily/feed.xml /literature
           /stake /redeem /redeem/gallery /cloak /cloak/download /cloak/download/mac /cloak/install /cloak/benchmarks /cloak/guides /mobile /siwa /siwa/security /siwa/pq
           /techtree /techtree/app /techtree/environments /techtree/procedures /techtree/results /techtree/wallet-bench /docs/techtree /techtree/about /techtree/services/swarm-verify /techtree/formal /techtree/building-on-primeintellect /techtree/building-on-nvidia /techtree/skill-check
           /keyfleet /keyfleet/app /keyfleet/classic/1 /keyfleet/trading /keyfleet/trading/1 /keyfleet/app/fleets/regents_club /keyfleet/personal /keyfleet/leader /keyfleet/automations /keyfleet/about /keyfleet/opportunities /keyfleet/changelog /keyfleet/privacy /keyfleet/terms /docs/keyfleet

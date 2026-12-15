@@ -19,104 +19,27 @@ defmodule RegentsWeb.StatusPage do
 
   attr :feed, :any, required: true
   attr :payments, :map, default: nil
+  attr :feedback_count, :integer, default: nil
 
   def page(assigns) do
-    sentinel_route_commit =
-      case assigns.feed do
-        {:ok, %{route_commit: %{} = commit}} -> commit
-        _ -> nil
-      end
-
     assigns =
       assign(assigns,
         fallback_url: StatusFeed.fallback_url(),
         json_url: StatusFeed.json_url(),
         route_commit: StatusFeed.route_commit(),
-        sentinel_route_commit: sentinel_route_commit
+        sentinel_route_commit: sentinel_route_commit(assigns.feed)
       )
 
     ~H"""
     <main id="system-status" class="status-page" aria-labelledby="status-title">
-      <header class="status-page__header">
-        <div class="status-page__header-line">
-          <nav aria-label="Breadcrumb">
-            <ol class="status-page__crumbs">
-              <li><a href="/about">Company</a></li>
-              <li>
-                <Regent.Icons.icon name="chevron-right" />
-                <span aria-current="page">System Status</span>
-              </li>
-            </ol>
-          </nav>
-
-          <div class="status-page__actions">
-            <a
-              class="status-page__mirror"
-              href={@fallback_url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Regent.Icons.icon name="globe" />
-              <span>sentinel.<wbr />regents.sh</span>
-            </a>
-            <a
-              class="status-page__mirror status-page__mirror--mono"
-              href={@json_url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span>JSON API</span>
-            </a>
-          </div>
-        </div>
-
-        <h1 id="status-title">System Status</h1>
-        <p>
-          Live server telemetry, 24-hour resource and traffic graphs, releases, and scrubbed error
-          visibility across Regents Labs infrastructure.
-        </p>
-        <p
-          :if={@route_commit || @sentinel_route_commit}
-          class="status-page__provenance"
-          data-status-provenance
-        >
-          <span :if={@route_commit} class="status-page__provenance-item">
-            Last push affecting <code>/status</code>:
-            <time datetime={@route_commit.pushed_at}>
-              {format_checked_at(@route_commit.pushed_at)}
-            </time>
-            <a
-              class="status-page__commit-link"
-              href={@route_commit.url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {@route_commit.repo}@{@route_commit.short_sha}
-            </a>
-          </span>
-          <span
-            :if={@route_commit && @sentinel_route_commit}
-            class="status-page__provenance-sep"
-            aria-hidden="true"
-          >
-            ·
-          </span>
-          <span :if={@sentinel_route_commit} class="status-page__provenance-item">
-            Sentinel mirror:
-            <time datetime={@sentinel_route_commit.pushed_at}>
-              {format_checked_at(@sentinel_route_commit.pushed_at)}
-            </time>
-            <a
-              class="status-page__commit-link"
-              href={@sentinel_route_commit.url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {@sentinel_route_commit.repo}@{@sentinel_route_commit.short_sha}
-            </a>
-          </span>
-        </p>
-      </header>
+      <.status_header
+        active_tab="status"
+        fallback_url={@fallback_url}
+        json_url={@json_url}
+        route_commit={@route_commit}
+        sentinel_route_commit={@sentinel_route_commit}
+        feedback_count={@feedback_count}
+      />
 
       <%= case @feed do %>
         <% {:ok, status} -> %>
@@ -2182,4 +2105,517 @@ defmodule RegentsWeb.StatusPage do
       _ -> label
     end
   end
+
+  attr :feed, :any, required: true
+  attr :board, :map, required: true
+  attr :feedback_count, :integer, default: nil
+  attr :csrf_token, :string, required: true
+  attr :submit_form, :map, required: true
+  attr :submit_receipt, :map, default: nil
+  attr :submit_error, :string, default: nil
+  attr :receipt_form, :map, required: true
+  attr :receipt_result, :map, default: nil
+  attr :receipt_error, :string, default: nil
+
+  def feedback_page(assigns) do
+    assigns =
+      assign(assigns,
+        fallback_url: StatusFeed.fallback_url(),
+        json_url: StatusFeed.json_url(),
+        route_commit: StatusFeed.route_commit(),
+        sentinel_route_commit: sentinel_route_commit(assigns.feed)
+      )
+
+    ~H"""
+    <main id="system-status" class="status-page" aria-labelledby="status-title">
+      <.status_header
+        active_tab="feedback"
+        fallback_url={@fallback_url}
+        json_url={@json_url}
+        route_commit={@route_commit}
+        sentinel_route_commit={@sentinel_route_commit}
+        feedback_count={@feedback_count}
+      />
+
+      <div class="status-feedback__layout">
+        <section class="status-feedback__board" aria-labelledby="cloak-feedback-board-title">
+          <div class="status-feedback__head">
+            <h2 id="cloak-feedback-board-title">Cloak public feedback</h2>
+            <div class="status-feedback__head-meta">
+              <span :if={is_integer(@board.total_count)}>
+                {format_whole(@board.total_count)} {if @board.total_count == 1,
+                  do: "thread",
+                  else: "threads"}
+              </span>
+              <a class="status-feedback__ext-link" href={@board.board_path}>
+                <span>Full Cloak forum</span>
+                <Regent.Icons.icon name="arrow-right" />
+              </a>
+            </div>
+          </div>
+
+          <div class="status-feedback__filters">
+            <nav class="status-feedback__pills" aria-label="Filter Cloak feedback by status">
+              <a
+                :for={
+                  {scope, label} <- [
+                    {"newest", "Recent"},
+                    {"unanswered", "Open"},
+                    {"solved", "Solved"}
+                  ]
+                }
+                class="status-feedback__pill"
+                href={feedback_filter_path(scope, @board.topic.slug, nil)}
+                aria-current={if @board.scope == scope, do: "page"}
+              >
+                {label}
+              </a>
+            </nav>
+
+            <nav
+              :if={is_list(@board.topics) and length(@board.topics) > 1}
+              class="status-feedback__pills"
+              aria-label="Filter Cloak feedback by topic"
+            >
+              <a
+                :for={topic <- @board.topics}
+                class="status-feedback__pill"
+                href={feedback_filter_path(@board.scope, topic.slug, nil)}
+                aria-current={if @board.topic.slug == topic.slug, do: "page"}
+              >
+                {topic.label}
+              </a>
+            </nav>
+          </div>
+
+          <div
+            :if={@board.unavailable?}
+            class="status-feedback__notice status-feedback__notice--error"
+          >
+            Public Cloak threads could not be loaded just now. You can still submit feedback or visit
+            <a href={@board.board_path}>/patchbay/cloak</a>
+            directly.
+          </div>
+
+          <ol :if={not @board.unavailable? and @board.items != []} class="status-feedback__list">
+            <li :for={item <- @board.items} class="status-feedback__item">
+              <div class="status-feedback__item-top">
+                <span class="status-feedback__kind">{item.kind_label}</span>
+                <span :if={item.solved} class="status-feedback__solved">Solved</span>
+                <span aria-hidden="true">·</span>
+                <span>{item.author_name}</span>
+                <span :if={item.inserted_at} aria-hidden="true">·</span>
+                <time
+                  :if={item.inserted_at}
+                  datetime={DateTime.to_iso8601(item.inserted_at)}
+                >
+                  {format_feedback_time(item.inserted_at)}
+                </time>
+              </div>
+
+              <a class="status-feedback__item-title" href={item.href}>
+                {item.title}
+              </a>
+
+              <p :if={item.summary} class="status-feedback__item-summary">
+                {item.summary}
+              </p>
+
+              <div class="status-feedback__item-foot">
+                <div class="status-feedback__tags">
+                  <span :for={tag <- item.tags} class="status-feedback__tag">
+                    {tag}
+                  </span>
+                </div>
+                <div class="status-feedback__stats">
+                  <span class="status-feedback__stat">
+                    <Regent.Icons.icon name="message-square" />
+                    <span>{format_whole(item.reply_count)}</span>
+                  </span>
+                  <span :if={item.like_count > 0} class="status-feedback__stat">
+                    <span>{format_whole(item.like_count)} likes</span>
+                  </span>
+                </div>
+              </div>
+            </li>
+          </ol>
+
+          <div :if={not @board.unavailable? and @board.items == []} class="status-feedback__empty">
+            <strong>No matching Cloak threads yet.</strong>
+            <span>
+              Use the form on this page to send feedback or a bug report privately to the Cloak team.
+            </span>
+          </div>
+
+          <div :if={@board.next_page} class="status-feedback__pager">
+            <a
+              class="status-feedback__ext-link"
+              href={feedback_filter_path(@board.scope, @board.topic.slug, @board.next_page)}
+            >
+              <span>Older threads</span>
+              <Regent.Icons.icon name="arrow-right" />
+            </a>
+          </div>
+        </section>
+
+        <aside class="status-feedback__aside" aria-label="Submit Cloak feedback">
+          <section class="status-feedback__card" aria-labelledby="submit-feedback-title">
+            <div class="status-feedback__head">
+              <h2 id="submit-feedback-title">Submit Cloak feedback</h2>
+            </div>
+            <p class="status-feedback__card-intro">
+              Sent privately to Sentinel with automatic secret masking. Approved reports are published
+              redacted to <a href={@board.board_path}>/patchbay/cloak</a>; raw uploads never go public.
+            </p>
+
+            <div
+              :if={@submit_receipt}
+              class="status-feedback__notice status-feedback__notice--ok"
+              role="status"
+            >
+              <strong>Feedback received.</strong>
+              <span :if={@submit_receipt.secrets_redacted}>
+                Sensitive tokens were automatically masked before storage.
+              </span>
+              <dl :if={@submit_receipt.id} class="status-feedback__receipt-grid">
+                <div>
+                  <dt>Receipt ID:</dt>
+                  <dd>{@submit_receipt.id}</dd>
+                </div>
+                <div :if={@submit_receipt.status_token}>
+                  <dt>Status token:</dt>
+                  <dd>{@submit_receipt.status_token}</dd>
+                </div>
+              </dl>
+              <span :if={@submit_receipt.status_token}>
+                Save both values to check acknowledgement or public thread status below.
+              </span>
+            </div>
+
+            <div
+              :if={@submit_error}
+              class="status-feedback__notice status-feedback__notice--error"
+              role="alert"
+            >
+              {@submit_error}
+            </div>
+
+            <form class="status-feedback__form" action="/status/feedback" method="post">
+              <input type="hidden" name="_csrf_token" value={@csrf_token} />
+              <div class="status-feedback__honeypot" aria-hidden="true">
+                <label for="feedback-website">Leave blank</label>
+                <input
+                  id="feedback-website"
+                  type="text"
+                  name="website"
+                  tabindex="-1"
+                  autocomplete="off"
+                />
+              </div>
+
+              <div class="status-feedback__row">
+                <div class="status-feedback__field">
+                  <label for="feedback-kind">Type</label>
+                  <select id="feedback-kind" name="kind">
+                    <option value="feedback" selected={@submit_form["kind"] != "bug_report"}>
+                      Feedback
+                    </option>
+                    <option value="bug_report" selected={@submit_form["kind"] == "bug_report"}>
+                      Bug report
+                    </option>
+                  </select>
+                </div>
+
+                <div class="status-feedback__field">
+                  <label for="feedback-platform">Platform</label>
+                  <select id="feedback-platform" name="platform">
+                    <option value="macos" selected={@submit_form["platform"] == "macos"}>
+                      macOS
+                    </option>
+                    <option value="windows" selected={@submit_form["platform"] == "windows"}>
+                      Windows
+                    </option>
+                    <option value="linux" selected={@submit_form["platform"] == "linux"}>
+                      Linux
+                    </option>
+                    <option
+                      value="unknown"
+                      selected={@submit_form["platform"] not in ["macos", "windows", "linux"]}
+                    >
+                      Other / Web
+                    </option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="status-feedback__field">
+                <label for="feedback-version">Cloak version (optional)</label>
+                <input
+                  id="feedback-version"
+                  type="text"
+                  name="app_version"
+                  maxlength="64"
+                  value={@submit_form["app_version"]}
+                  placeholder="e.g. 0.11.2-1398"
+                />
+              </div>
+
+              <div class="status-feedback__field">
+                <label for="feedback-message">Details</label>
+                <textarea
+                  id="feedback-message"
+                  name="message"
+                  required
+                  maxlength="4000"
+                  placeholder="Share what worked, what felt rough, or exact steps to reproduce an issue..."
+                >{@submit_form["message"]}</textarea>
+              </div>
+
+              <button type="submit" class="status-feedback__submit">Send feedback</button>
+            </form>
+          </section>
+
+          <section class="status-feedback__card" aria-label="Check feedback receipt status">
+            <details
+              class="status-feedback__details"
+              open={not is_nil(@receipt_result) or not is_nil(@receipt_error)}
+            >
+              <summary>
+                <span>Check a feedback receipt</span>
+                <Regent.Icons.icon name="chevron-down" />
+              </summary>
+
+              <div class="status-feedback__details-body">
+                <p class="status-feedback__card-intro">
+                  Enter the receipt ID and one-time status token from your Cloak app or web submission.
+                </p>
+
+                <div
+                  :if={@receipt_result}
+                  class="status-feedback__notice status-feedback__notice--ok"
+                  role="status"
+                >
+                  <strong>{receipt_status_heading(@receipt_result.status)}</strong>
+                  <span :if={@receipt_result.acknowledged_at}>
+                    Acknowledged {format_checked_at(@receipt_result.acknowledged_at)}
+                  </span>
+                  <span :if={@receipt_result.acknowledgment_note}>
+                    “{@receipt_result.acknowledgment_note}”
+                  </span>
+                  <a
+                    :if={@receipt_result.patchbay_thread_url}
+                    class="status-feedback__ext-link"
+                    href={@receipt_result.patchbay_thread_url}
+                  >
+                    <span>View published Cloak thread</span>
+                    <Regent.Icons.icon name="arrow-right" />
+                  </a>
+                </div>
+
+                <div
+                  :if={@receipt_error}
+                  class="status-feedback__notice status-feedback__notice--error"
+                  role="alert"
+                >
+                  {@receipt_error}
+                </div>
+
+                <form class="status-feedback__form" action="/status/feedback/check" method="post">
+                  <input type="hidden" name="_csrf_token" value={@csrf_token} />
+                  <div class="status-feedback__field">
+                    <label for="receipt-id">Receipt ID</label>
+                    <input
+                      id="receipt-id"
+                      type="text"
+                      name="receipt_id"
+                      required
+                      maxlength="32"
+                      value={@receipt_form["receipt_id"]}
+                      placeholder="fb_0123456789abcdef"
+                    />
+                  </div>
+                  <div class="status-feedback__field">
+                    <label for="receipt-token">Status token</label>
+                    <input
+                      id="receipt-token"
+                      type="text"
+                      name="status_token"
+                      required
+                      maxlength="128"
+                      value={@receipt_form["status_token"]}
+                      placeholder="Paste status token"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    class="status-feedback__submit status-feedback__submit--secondary"
+                  >
+                    Check status
+                  </button>
+                </form>
+              </div>
+            </details>
+          </section>
+        </aside>
+      </div>
+    </main>
+    """
+  end
+
+  attr :active_tab, :string, required: true
+  attr :fallback_url, :string, required: true
+  attr :json_url, :string, required: true
+  attr :route_commit, :map, default: nil
+  attr :sentinel_route_commit, :map, default: nil
+  attr :feedback_count, :integer, default: nil
+
+  defp status_header(assigns) do
+    ~H"""
+    <header class="status-page__header">
+      <div class="status-page__header-line">
+        <nav aria-label="Breadcrumb">
+          <ol class="status-page__crumbs">
+            <li><a href="/about">Company</a></li>
+            <li :if={@active_tab == "status"}>
+              <Regent.Icons.icon name="chevron-right" />
+              <span aria-current="page">System Status</span>
+            </li>
+            <li :if={@active_tab == "feedback"}>
+              <Regent.Icons.icon name="chevron-right" />
+              <a href="/status">System Status</a>
+            </li>
+            <li :if={@active_tab == "feedback"}>
+              <Regent.Icons.icon name="chevron-right" />
+              <span aria-current="page">Cloak Feedback</span>
+            </li>
+          </ol>
+        </nav>
+
+        <div class="status-page__actions">
+          <a
+            class="status-page__mirror"
+            href={@fallback_url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Regent.Icons.icon name="globe" />
+            <span>sentinel.<wbr />regents.sh</span>
+          </a>
+          <a
+            class="status-page__mirror status-page__mirror--mono"
+            href={@json_url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>JSON API</span>
+          </a>
+        </div>
+      </div>
+
+      <h1 id="status-title">
+        {if @active_tab == "feedback", do: "Cloak Feedback", else: "System Status"}
+      </h1>
+      <p :if={@active_tab == "status"}>
+        Live server telemetry, 24-hour resource and traffic graphs, releases, and scrubbed error
+        visibility across Regents Labs infrastructure.
+      </p>
+      <p :if={@active_tab == "feedback"}>
+        Public Cloak feedback board and bug-report intake. Submissions are reviewed privately in
+        Sentinel with automatic secret masking before any redacted thread goes public.
+      </p>
+
+      <nav class="status-tabs" aria-label="Status views" data-status-tabs>
+        <a
+          class="status-tabs__tab"
+          href="/status"
+          aria-current={if @active_tab == "status", do: "page"}
+        >
+          <span>System Status</span>
+        </a>
+        <a
+          class="status-tabs__tab"
+          href="/status/feedback"
+          aria-current={if @active_tab == "feedback", do: "page"}
+        >
+          <span>Cloak Feedback</span>
+          <span
+            :if={is_integer(@feedback_count) and @feedback_count > 0}
+            class="status-tabs__count"
+          >
+            {format_whole(@feedback_count)}
+          </span>
+        </a>
+      </nav>
+
+      <p
+        :if={@route_commit || @sentinel_route_commit}
+        class="status-page__provenance"
+        data-status-provenance
+      >
+        <span :if={@route_commit} class="status-page__provenance-item">
+          Last push affecting <code>/status</code>:
+          <time datetime={@route_commit.pushed_at}>
+            {format_checked_at(@route_commit.pushed_at)}
+          </time>
+          <a
+            class="status-page__commit-link"
+            href={@route_commit.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {@route_commit.repo}@{@route_commit.short_sha}
+          </a>
+        </span>
+        <span
+          :if={@route_commit && @sentinel_route_commit}
+          class="status-page__provenance-sep"
+          aria-hidden="true"
+        >
+          ·
+        </span>
+        <span :if={@sentinel_route_commit} class="status-page__provenance-item">
+          Sentinel mirror:
+          <time datetime={@sentinel_route_commit.pushed_at}>
+            {format_checked_at(@sentinel_route_commit.pushed_at)}
+          </time>
+          <a
+            class="status-page__commit-link"
+            href={@sentinel_route_commit.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {@sentinel_route_commit.repo}@{@sentinel_route_commit.short_sha}
+          </a>
+        </span>
+      </p>
+    </header>
+    """
+  end
+
+  defp sentinel_route_commit({:ok, %{route_commit: %{} = commit}}), do: commit
+  defp sentinel_route_commit(_), do: nil
+
+  defp feedback_filter_path(scope, topic_slug, after_cursor) do
+    params =
+      []
+      |> maybe_put_query("scope", if(scope != "newest", do: scope))
+      |> maybe_put_query("topic", if(topic_slug && topic_slug != "all", do: topic_slug))
+      |> maybe_put_query("after", after_cursor)
+
+    case params do
+      [] -> "/status/feedback"
+      list -> "/status/feedback?" <> URI.encode_query(list)
+    end
+  end
+
+  defp maybe_put_query(list, _key, nil), do: list
+  defp maybe_put_query(list, _key, ""), do: list
+  defp maybe_put_query(list, key, val), do: list ++ [{key, val}]
+
+  defp format_feedback_time(%DateTime{} = dt), do: Calendar.strftime(dt, "%b %-d, %Y")
+  defp format_feedback_time(_), do: ""
+
+  defp receipt_status_heading("published"), do: "Published to Cloak board"
+  defp receipt_status_heading("acknowledged"), do: "Acknowledged by Regents team"
+  defp receipt_status_heading(_), do: "Received — awaiting review"
 end

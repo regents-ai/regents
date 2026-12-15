@@ -756,7 +756,10 @@ config :regents, :limits,
   techtree_skills_x402: [limit: 30, window_seconds: 60],
   # Unauthenticated Cloak desktop device-link start & poll budgets per client address.
   cloak_device_link_start: [limit: 30, window_seconds: 60],
-  cloak_device_link_poll: [limit: 120, window_seconds: 60]
+  cloak_device_link_poll: [limit: 120, window_seconds: 60],
+  # Public Cloak web feedback intake & receipt lookup on /status/feedback.
+  cloak_web_feedback: [limit: 10, window_seconds: 900],
+  cloak_web_feedback_status: [limit: 30, window_seconds: 60]
 
 # Patchbay domain configuration (OpenRouter, AnswerWatch, Offers, Incidents, WalletBench, Assist).
 config :regents, :openrouter,

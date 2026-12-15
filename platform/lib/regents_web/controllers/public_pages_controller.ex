@@ -37,10 +37,103 @@ defmodule RegentsWeb.PublicPagesController do
   def status(conn, _params) do
     feed = RegentsWeb.StatusFeed.read()
     payments = Regents.PaymentStream.snapshot()
+    feedback_count = RegentsWeb.StatusFeedback.public_count()
 
     conn
     |> put_resp_header("cache-control", "public, max-age=15, stale-while-revalidate=60")
-    |> render(:status, [feed: feed, payments: payments] ++ PublicDocuments.page("/status"))
+    |> render(
+      :status,
+      [feed: feed, payments: payments, feedback_count: feedback_count] ++
+        PublicDocuments.page("/status")
+    )
+  end
+
+  def status_feedback(conn, params) do
+    render_status_feedback(conn, params, %{})
+  end
+
+  def submit_status_feedback(conn, params) do
+    form = %{
+      "kind" => params["kind"] || "feedback",
+      "platform" => params["platform"] || "macos",
+      "app_version" => params["app_version"] || "",
+      "message" => params["message"] || ""
+    }
+
+    case RegentsWeb.StatusFeedback.submit(conn, params) do
+      {:ok, receipt} ->
+        render_status_feedback(conn, %{}, %{
+          submit_receipt: receipt,
+          submit_form: %{
+            "kind" => "feedback",
+            "platform" => form["platform"],
+            "app_version" => "",
+            "message" => ""
+          },
+          receipt_form: %{
+            "receipt_id" => receipt.id || "",
+            "status_token" => receipt.status_token || ""
+          }
+        })
+
+      {:error, reason} ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> render_status_feedback(%{}, %{submit_error: reason, submit_form: form})
+    end
+  end
+
+  def check_status_feedback(conn, params) do
+    receipt_form = %{
+      "receipt_id" => params["receipt_id"] || "",
+      "status_token" => params["status_token"] || ""
+    }
+
+    case RegentsWeb.StatusFeedback.check_receipt(conn, params) do
+      {:ok, result} ->
+        render_status_feedback(conn, %{}, %{
+          receipt_result: result,
+          receipt_form: receipt_form
+        })
+
+      {:error, reason} ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> render_status_feedback(%{}, %{
+          receipt_error: reason,
+          receipt_form: receipt_form
+        })
+    end
+  end
+
+  defp render_status_feedback(conn, query_params, state) do
+    feed = RegentsWeb.StatusFeed.read()
+    board = RegentsWeb.StatusFeedback.load_board(query_params)
+    feedback_count = board.total_count || RegentsWeb.StatusFeedback.public_count()
+
+    assigns =
+      [
+        feed: feed,
+        board: board,
+        feedback_count: feedback_count,
+        csrf_token: Phoenix.Controller.get_csrf_token(),
+        submit_form:
+          Map.get(state, :submit_form, %{
+            "kind" => "feedback",
+            "platform" => "macos",
+            "app_version" => "",
+            "message" => ""
+          }),
+        submit_receipt: Map.get(state, :submit_receipt),
+        submit_error: Map.get(state, :submit_error),
+        receipt_form: Map.get(state, :receipt_form, %{"receipt_id" => "", "status_token" => ""}),
+        receipt_result: Map.get(state, :receipt_result),
+        receipt_error: Map.get(state, :receipt_error)
+      ] ++ PublicDocuments.page("/status/feedback")
+
+    conn
+    |> put_resp_header("cache-control", "private, no-store")
+    |> render(:status_feedback, assigns)
   end
 
   def product_metrics(conn, _params) do
@@ -451,7 +544,29 @@ defmodule RegentsWeb.PublicPagesHTML do
   def status(assigns) do
     ~H"""
     <Shell.site_bar product="regents" current_path={@conn.request_path} />
-    <RegentsWeb.StatusPage.page feed={@feed} payments={@payments} />
+    <RegentsWeb.StatusPage.page
+      feed={@feed}
+      payments={@payments}
+      feedback_count={@feedback_count}
+    />
+    """
+  end
+
+  def status_feedback(assigns) do
+    ~H"""
+    <Shell.site_bar product="regents" current_path={@conn.request_path} />
+    <RegentsWeb.StatusPage.feedback_page
+      feed={@feed}
+      board={@board}
+      feedback_count={@feedback_count}
+      csrf_token={@csrf_token}
+      submit_form={@submit_form}
+      submit_receipt={@submit_receipt}
+      submit_error={@submit_error}
+      receipt_form={@receipt_form}
+      receipt_result={@receipt_result}
+      receipt_error={@receipt_error}
+    />
     """
   end
 
