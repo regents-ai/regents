@@ -27,12 +27,14 @@ defmodule RegentsWeb.Cloak do
       Journey
     ]
 
-  # The heading's two lines (the second is set smaller) and the subtitle: change their words here.
+  # The heading's stacked lines and the subtitle: change their words here.
   # The subtitle's first sentence is also the page's description in `RegentsWeb.PublicDocuments`;
   # change it there too.
-  # LOCKED COPY (Sean, 2026-12-09): Do NOT change this hero headline without explicit founder approval.
+  # LOCKED COPY (Sean, 2026-12-14): Do NOT change this hero headline without explicit founder approval.
   @heading [
-    "Your computer can be your AI."
+    "Local AI.",
+    "Cloud power.",
+    "Private money."
   ]
   @subtitle "Free, open-source (MIT) macOS, Windows & Linux desktop app (0.11.1 Stable on Apple Silicon · Windows 11 & Linux Beta) uniting four pillars: offline local AI matched to your RAM and GPU (plus OpenFace / Model Swarm, marimo Notebooks, BioEmu2-MLX, and signed Cloak Benchmarks), a private cloud AI aggregator (NEAR AI E2EE v4 TEE, Venice AI, Boundless Tempo MPP, Surplus :zdr SSE, Phala, Orbio, OpenGradient, Chutes Standard HTTPS, macOS-only zkAPI over Tor, plus Pearl Inference & Malibu) + Cloak Incognito (127.0.0.1:8742) & 3-OS Personal Agent Home, private money (Privacy Pools v2 with ASP-independent ragequit & Base Tor ENS, RAILGUN testnet preview, Shielded Wallet, macOS-only zkAPI credentials, Base x402, Tempo MPP), and Local Work (Darkbloom on macOS 27+, Taskmarket, Antseed Colony, Bio & Molecule, Yukon Workbench, Arkhai SCM, IMD, POIDH, and Malibu)."
 

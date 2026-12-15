@@ -83,10 +83,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
             />
           </picture>
           <h1 id="cloak-heading" tabindex="-1">
-            <span class="cloak-hero__first">{List.first(Cloak.heading())}</span>
-            <span :if={length(Cloak.heading()) > 1} class="cloak-hero__second">
-              {List.last(Cloak.heading())}
-            </span>
+            <span :for={line <- Cloak.heading()} class="cloak-hero__line">{line}</span>
           </h1>
         </div>
         <p class="cloak-hero__subtitle"><.inline_parts parts={Cloak.hero_compact()} /></p>

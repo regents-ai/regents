@@ -100,7 +100,7 @@ defmodule RegentsWeb.SocialShareCardsTest do
       assert String.ends_with?(meta.share_image.url, ".jpg")
 
       assert PublicDocuments.metadata("/cloak", "Cloak", "Desc").social_title ==
-               "Cloak — Your computer can be your AI."
+               "Cloak — Local AI. Cloud power. Private money."
 
       cloak_page = PublicDocuments.page("/cloak")
       cloak_desc = Keyword.fetch!(cloak_page, :page_description)

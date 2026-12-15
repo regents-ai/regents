@@ -141,7 +141,10 @@ defmodule Regents.GoldenPaths.PublicDistributionCloakReadingE2ETest do
             call_endpoint(:get, "/api/v1/reading/articles", [{"accept", "application/json"}])
 
           assert articles_list.status == 200
-          listed_slugs = Enum.map(Jason.decode!(articles_list.resp_body)["articles"], & &1["slug"])
+
+          listed_slugs =
+            Enum.map(Jason.decode!(articles_list.resp_body)["articles"], & &1["slug"])
+
           assert published_slug in listed_slugs
           refute draft_slug in listed_slugs
           refute future_slug in listed_slugs
@@ -387,12 +390,16 @@ defmodule Regents.GoldenPaths.PublicDistributionCloakReadingE2ETest do
               },
               %{
                 "action" => "RejectNoOp",
-                "state" => %{"launchGateOpen" => LaunchGate.app_surfaces_enabled?(), "utcDay" => 2}
+                "state" => %{
+                  "launchGateOpen" => LaunchGate.app_surfaces_enabled?(),
+                  "utcDay" => 2
+                }
               }
             ]
         end)
 
-      assert :ok == GoldenPathDB.assert_trace_conforms!("public-distribution-cloak-reading", trace)
+      assert :ok ==
+               GoldenPathDB.assert_trace_conforms!("public-distribution-cloak-reading", trace)
     end
   end
 
@@ -413,7 +420,9 @@ defmodule Regents.GoldenPaths.PublicDistributionCloakReadingE2ETest do
       cloak_html = call_endpoint(:get, "/cloak", [{"accept", "text/html"}])
       assert cloak_html.status == 200
       assert cloak_html.resp_body =~ "Regents Cloak"
-      assert cloak_html.resp_body =~ "Your computer can be your AI."
+      assert cloak_html.resp_body =~ "Local AI."
+      assert cloak_html.resp_body =~ "Cloud power."
+      assert cloak_html.resp_body =~ "Private money."
       assert vary_has_accept?(cloak_html.resp_headers)
 
       changelog_html = call_endpoint(:get, "/changelog/cloak", [{"accept", "text/html"}])

@@ -60,13 +60,15 @@ defmodule RegentsWeb.TrustBoundariesTest do
   end
 
   describe "/cloak hero, scroll journey, and Docs handoff" do
-    test "leads with Your computer can be your AI. and places scroll journey before blue showcase" do
+    test "leads with Local AI. / Cloud power. / Private money. and places scroll journey before blue showcase" do
       resp = call_get("/cloak", "text/html", 10)
       assert resp.status == 200
       html = resp.resp_body
 
       for required <- [
-            "Your computer can be your AI.",
+            "Local AI.",
+            "Cloud power.",
+            "Private money.",
             "Download for Mac",
             "Watch the intro",
             ~s(id="cloak-journey"),
@@ -124,7 +126,7 @@ defmodule RegentsWeb.TrustBoundariesTest do
       assert ref_docs_md =~ "Local Rewriter"
 
       md = Cloak.markdown()
-      assert md =~ "Your computer can be your AI."
+      assert md =~ "Local AI. Cloud power. Private money."
       assert md =~ "## Your first 5 minutes"
       assert md =~ "/docs/trust-boundaries"
     end
@@ -135,12 +137,15 @@ defmodule RegentsWeb.TrustBoundariesTest do
       {:ok, socket} = HomeLive.mount(%{}, %{}, %Phoenix.LiveView.Socket{})
       home_html = render_component(&HomeLive.render/1, socket.assigns)
 
-      assert home_html =~ "Local AI. Cloud power. Private money."
+      assert home_html =~ "Personal agents upgrade here."
 
       assert Keyword.fetch!(PublicDocuments.page("/"), :page_title) == "Regents"
 
       assert home_html =~
-               "Run AI locally or in the cloud, connect to peer-to-peer AI apps, and use private payments and onchain rails—all in one open-source app."
+               "Local models and private payments are safer long-term. Use Cloak."
+
+      assert home_html =~
+               "Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
 
       assert home_html =~ "Block leaked secrets from Claude Code &amp; Codex."
       assert home_html =~ "Improve one agent workflow with before/after proof."

@@ -321,6 +321,10 @@
   gap: clamp(14px, 1.6vw, 22px);
 }
 
+.cloak-hero--editorial .cloak-hero__headline {
+  align-items: flex-start;
+}
+
 .cloak-hero__icon-wrap {
   display: block;
   margin-block-end: 20px;
@@ -338,7 +342,7 @@
 
 .cloak-hero--editorial .cloak-hero__icon-wrap {
   flex: none;
-  margin-block-end: 0;
+  margin-block: 0.18em 0;
 }
 
 .cloak-hero--editorial .cloak-hero__icon {
@@ -470,6 +474,7 @@
   outline-offset: 2px;
 }
 
+.cloak-hero__line,
 .cloak-hero__first,
 .cloak-hero__second {
   display: block;

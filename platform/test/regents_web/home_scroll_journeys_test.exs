@@ -153,7 +153,9 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     html = get_html("/cloak", 12)
     {:ok, doc} = Floki.parse_document(html)
 
-    assert html =~ "Your computer can be your AI."
+    assert html =~ "Local AI."
+    assert html =~ "Cloud power."
+    assert html =~ "Private money."
     refute html =~ "Regents Cloak · Free macOS, Windows &amp; Linux app · MIT open source"
 
     assert html =~
@@ -235,7 +237,8 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
           "Zcash",
           "The Tor Project"
         ] do
-      assert expected in integration_names, "missing integration #{expected} in #cloak-integrations"
+      assert expected in integration_names,
+             "missing integration #{expected} in #cloak-integrations"
     end
 
     # Stage video must not autoplay off-screen; CloakStage starts it when scrolled into view.

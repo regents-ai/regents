@@ -13,9 +13,11 @@ defmodule RegentsWeb.HomeLive do
   alias RegentsWeb.{PublicDocuments, RegentOpsLive, RouteCatalog}
   alias RegentsWeb.Techtree.Journey, as: TechtreeJourney
 
-  @mission "Run AI locally or in the cloud, connect to peer-to-peer AI apps, and use private payments and onchain rails—all in one open-source app."
+  @mission_line_1 "Local models and private payments are safer long-term. Use Cloak."
+  @mission_line_2 "Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
+  @mission "#{@mission_line_1} #{@mission_line_2}"
   # LOCKED COPY (Sean, 2026-12-14): Do NOT change this hero title without explicit founder approval.
-  @mission_note "Local AI. Cloud power. Private money."
+  @mission_note "Personal agents upgrade here."
 
   @context_share_harnesses [
     %{
@@ -118,7 +120,8 @@ defmodule RegentsWeb.HomeLive do
 
     #{@mission_note}
 
-    #{@mission}
+    #{@mission_line_1}
+    #{@mission_line_2}
 
     [Try Cloak](#{PublicDocuments.url("/cloak")}) · [Explore Techtree](#{PublicDocuments.url("/techtree")}) · [Connect an Agent](#{PublicDocuments.url("/start")})
 
@@ -265,6 +268,8 @@ defmodule RegentsWeb.HomeLive do
        agent_prompt: agent_prompt(),
        context_share_harnesses: @context_share_harnesses,
        mission: @mission,
+       mission_line_1: @mission_line_1,
+       mission_line_2: @mission_line_2,
        mission_note: @mission_note,
        reading_links: @reading_links,
        primary_products: primary_products,
@@ -355,8 +360,38 @@ defmodule RegentsWeb.HomeLive do
             </span>
           </p>
           <div class="hero__words">
-            <h1 class="hero__title" id="hero-title">{@mission_note}</h1>
-            <p class="hero__sentence">{@mission}</p>
+            <h1
+              class="hero__title"
+              id="hero-title"
+              phx-hook="HomeHeroWords"
+              data-glitch-words="Personal,Persistent,Private,Sovereign"
+              data-roll-words="upgrade,uplift,collaborate,work"
+            >
+              <span class="visually-hidden">{@mission_note}</span>
+              <span
+                id="hero-title-visual"
+                class="hero__title-visual"
+                aria-hidden="true"
+                phx-update="ignore"
+              >
+                <span class="hero__title-line">
+                  <span class="hero__word hero__word--glitch" data-hero-glitch data-text="Personal">
+                    <span class="hero__word-text" data-hero-glitch-text>Personal</span>
+                  </span>
+                  <span class="hero__title-static">agents</span>
+                </span>
+                <span class="hero__title-line">
+                  <span class="hero__word hero__word--roll" data-hero-roll>
+                    <span class="hero__roll-current" data-hero-roll-current>upgrade</span>
+                    <span class="hero__roll-out" data-hero-roll-out aria-hidden="true"></span>
+                  </span>
+                  <span class="hero__title-static">here.</span>
+                </span>
+              </span>
+            </h1>
+            <p class="hero__sentence">
+              {@mission_line_1}<br />{@mission_line_2}
+            </p>
             <div class="hero__actions actions">
               <Marketing.cta_button label="Try Cloak" href="/cloak" />
               <a class="btn btn--secondary" href="/techtree">Explore Techtree</a>

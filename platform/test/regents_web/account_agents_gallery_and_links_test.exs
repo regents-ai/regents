@@ -180,12 +180,17 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       {:ok, socket} = HomeLive.mount(%{}, %{}, %Phoenix.LiveView.Socket{})
       html = render_component(&HomeLive.render/1, socket.assigns)
 
-      assert html =~ "Local AI. Cloud power. Private money."
+      assert html =~ "Personal agents upgrade here."
 
       assert html =~
-               "Run AI locally or in the cloud, connect to peer-to-peer AI apps, and use private payments and onchain rails—all in one open-source app."
+               "Local models and private payments are safer long-term. Use Cloak."
 
-      refute html =~ "Local models and private payments are safer long-term. Use Cloak."
+      assert html =~
+               "Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
+
+      assert html =~ ~s(phx-hook="HomeHeroWords")
+      assert html =~ ~s(data-glitch-words="Personal,Persistent,Private,Sovereign")
+      assert html =~ ~s(data-roll-words="upgrade,uplift,collaborate,work")
 
       assert html =~ ~s(href="/app")
       assert html =~ "Enter App"
@@ -214,7 +219,10 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       assert Floki.find(dialog, "a") == []
       assert length(Floki.find(dialog, "button[data-copy-from='agent-context-code']")) == 1
       assert Floki.text(Floki.find(dialog, ".window__share-label")) |> String.trim() == "Share to"
-      share_buttons = Floki.find(dialog, "button.window__share-btn[data-share-from='agent-context-code']")
+
+      share_buttons =
+        Floki.find(dialog, "button.window__share-btn[data-share-from='agent-context-code']")
+
       assert length(share_buttons) == 9
       assert "claude_code" in Floki.attribute(share_buttons, "data-share-harness")
       assert "chatgpt" in Floki.attribute(share_buttons, "data-share-harness")

@@ -147,10 +147,10 @@ defmodule RegentsWeb.TabsFaviconsTechtreeLoginTest do
       end
     end
 
-    test "homepage preserves the on-page Local AI. Cloud power. Private money. hero headline" do
+    test "homepage preserves the on-page Personal agents upgrade here. hero headline" do
       conn = call_get("/")
       assert conn.status == 200
-      assert conn.resp_body =~ "Local AI. Cloud power. Private money."
+      assert conn.resp_body =~ "Personal agents upgrade here."
     end
 
     test "/autolaunch/app resolves to Autolaunch · App with autolaunch favicon" do

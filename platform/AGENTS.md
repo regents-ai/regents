@@ -20,7 +20,7 @@ the repository's own `../shared` folders, named by path in `mix.exs`; `siwa`,
 library commit the copies come from; a newer one is taken in by copying the packages
 again from it and moving that commit.
 
-- **Locked homepage hero title:** Do NOT change the homepage hero title `"Local AI. Cloud power. Private money."` in `lib/regents_web/live/home_live.ex` (`@mission_note`) or `lib/regents_web/public_documents.ex` (`"/"`), nor `#regent-ops-heading` (`"Personal agents upgrade here"`) in `lib/regents_web/live/regent_ops_live.ex`, without explicit founder approval.
+- **Locked hero titles:** Do NOT change the homepage hero title `"Personal agents upgrade here."` (or its Cloak/Techtree two-line mission) in `lib/regents_web/live/home_live.ex` / `lib/regents_web/public_documents.ex` (`"/"`), `#regent-ops-heading` (`"Personal agents upgrade here"`) in `lib/regents_web/live/regent_ops_live.ex`, or `/cloak`'s 3-line hero heading (`["Local AI.", "Cloud power.", "Private money."]`) in `lib/regents_web/cloak.ex` without explicit founder approval.
 
 ## Dec 2026 Engineering Posture & Ops Locks
 
