@@ -3189,6 +3189,27 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "mac-0-11-1-stable-1277",
+          "date": "2026-12-14",
+          "version": "Mac 0.11.1 Stable (1277) · Linux 0.11.1 Beta",
+          "title": "0.11.1 Stable (Mac) & Linux 0.11.1 Beta: strict Local-only zero-egress, 3-OS Agent Home SIWA auth, wallet safety, Surplus SSE streaming, and 47 TLA+ models",
+          "summary": "Published signed, Apple-notarized Mac 0.11.1 Stable (tag 0.11.1-1277, commit 36f9fc40, 86 MB DMG, SHA-256 29ad7656a18ed749c34e84bc5ad1172629294ddf6d4f91245220d57c995f0804, app binary SHA-256 1d2f7b96f9fe68551d7a687393ffb91f9e952f733175786493e2f61886c75c5d, CDHash 4151a7325cfdd5afa82a768275cbb452e1374299, Team 367G3Z7G3J, Sparkle EdDSA LZMA deltas from builds 1188, 919, and 774, and 5 notarized runtime packs) alongside Homebrew Cask 0.11.1 (1277) and Linux 0.11.1 Beta (tag linux-0.11.1: x64 .deb c41cb164c0d98b3997f0de81d63e93a945f2a53b311fcdcc235057b6e0bb8879, x64 .rpm 545aa7aec6f591b6340e95a6875914b8ef2632cf9eb654a4d8f85f76e08b4043, x64 AppImage df24240f02c322eca8eddf32491e9dca61bb8ca9a4dce26ac74bd59986a46604, arm64 .deb 95dfed35c028110a7ff502a368c1aeae7c0ef0c0c59e2466c029dbb2b1233504, arm64 .rpm 4712ce58fc1af221064742f2de750e15289f4187e63a4fab30f8469e8bdc008f). Mac is signed with Apple Developer ID + Apple Notarization + Sparkle Ed25519 (optional ML-DSA-65 checksum sidecars await interactive key enrollment). Linux and Windows builds remain labeled Beta pending clean-machine installer qualification.",
+          "improvements": [
+            "Strict Local only zero external egress across macOS, Windows, and Linux: Hugging Face, voice, and OpenFace/Swarm downloads terminate in-flight HTTPS requests immediately when switching into Local only, with an inline mode switcher beside blocked download controls.",
+            "3-OS Personal Agent Home & SIWA auth hardening: closed the cloak siwa grant CLI direct-mint bypass (CLI grants are now propose-only with RFC 8785 JCS SHA-256 verification against state.json tampering) and shipped full 3-OS Personal Agent Home SIWA biometric approval UI.",
+            "End-to-end Surplus SSE streaming through Cloak Incognito (cloak-door) and macOS/Windows/Linux clients, DoorRoute::from_cli_slug(), Cloud Model 7-day New & Private badges with honest serving disclosures, and reconciled catalog truthfulness (Chutes Standard HTTPS across 3 OSes with fail-closed HTTP 501 E2EE; zkAPI macOS-only).",
+            "Durable Agent Home & memory admission hardening (Cloud Audit B1-B8): confirmed macOS Supervisor evictions without MlxServeManagedRuntime deadlock, fail-closed Windows/Linux HeavyLeaseGuard admission, side-effect-free JobJournal::open reconciliation, and 47 TLA+ models (219 configs).",
+            "Promoted Mac Chat chunked SSE streaming for compatible external local servers, complete multi-turn tool-call validation in Connected Apps, the cross-platform Regents workspace & SIWA pairing flow, and the cross-platform Work -> Yukon Research Workbench."
+          ],
+          "fixes": [
+            "Linux Secret Service locked-keyring data-loss fix: prevented unix_unprotect() from overwriting CLKSEC02 when the keyring is locked or cancelled, replaced blocking oo7 probes with non-interactive is_locked() checks, preserved CLKSEC03 passphrase-backed Zcash vaults, and closed Secrets & SSH Broker stop/revoke races.",
+            "Wallet post-owner-auth posture re-reads & double-broadcast prevention: enforced Windows Hello / Linux Polkit owner authorization across all value-moving wallet, Surplus, Relay, OpenGradient, USB HID, Zcash, and Taskmarket actions; re-verified posture, Tor, and SpendPolicy after OS biometric prompts across all 7 macOS flows; persisted pre-broadcast journals with single-use ClearSignReviewBinding; and gated broken PROD Allowances... and unsweepable ERC-5564 stealth RPC entries.",
+            "23 parser, archive, and import resource-limit fixes bounding PDF /FlateDecode expansion, GGUF array skipping, bencode node counts, RAG directory depth, WAV durations, .tar.gz extraction flags, and 100 MP image IHDR pre-checks across Rust and Swift.",
+            "macOS Updates skip-recovery fix: manual Check for Updates / Check Now clears SUSkippedVersion so previously skipped releases are no longer stuck on Up to Date.",
+            "Stable Audit Wave & Cloud Audit hardening across DeepInfra/AkashML/Prime/Chutes/Engy, Pearl redirect refusal (pearl_redirect_refused), Local Voice blank/<think> output handling, Zcash shielded UX & USB HID safety, and Phone Companion P-256 verification."
+          ]
+        },
+        {
           "id": "mac-0-11-0-beta-1188",
           "date": "2026-12-14",
           "version": "Mac 0.11.0 Beta (1188)",

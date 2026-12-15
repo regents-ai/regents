@@ -1873,8 +1873,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-hub__cli-copy">
           <h2 id="cloak-hub-cli-heading">Install via Homebrew &amp; CLI</h2>
           <p>
-            Homebrew installs Cloak 0.10.8 and adds <code>cloak</code> to your PATH.
-            Choose <strong>Check for Updates</strong> in Cloak to get 0.10.10.
+            Homebrew installs Cloak 0.11.1 (1277) and adds <code>cloak</code>
+            to your PATH.
+            Already installed an earlier build? Choose <strong>Check for Updates</strong>
+            in Cloak for a signed Sparkle delta.
           </p>
         </div>
         <div class="cloak-hub__cli-box">
@@ -1999,9 +2001,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
               inside Cloak’s Sealed Linux MicroVM.
             </p>
             <p class="cloak-hub__trust-note">
-              Our <strong>44 TLA+ formal models</strong>
-              on main (46 in 0.11.0 Beta), <strong>13 Lean 4 theorems</strong>, and
-              <strong>6 Z3 proofs</strong>
+              Our <strong>47 TLA+ formal models</strong>
+              (219 configs), <strong>13 Lean 4 theorems</strong>, and <strong>6 Z3 proofs</strong>
               check
               wallet spend invariants, PolicyEpoch &amp; Security Profile lockouts, and firewall
               rules — they verify those modeled properties, not an independent code audit.

@@ -78,7 +78,9 @@ defmodule RegentsWeb.AuditAdversarialRegressionTest do
       "0x" <> attacker_hex = @attacker_contract
       spender_word = String.pad_leading(attacker_hex, 64, "0")
       amount_word = String.duplicate("00", 31) <> "01"
-      attacker_approve = "0x" <> SignerPolicy.selector("approve(address,uint256)") <> spender_word <> amount_word
+
+      attacker_approve =
+        "0x" <> SignerPolicy.selector("approve(address,uint256)") <> spender_word <> amount_word
 
       assert {:error, :disallowed_target} =
                SignerPolicy.authorize(:patchbay_fee_forward, %{
@@ -159,7 +161,7 @@ defmodule RegentsWeb.AuditAdversarialRegressionTest do
   end
 
   describe "Cloak ETS caching and factual parity" do
-    test "release_checksums and github_stars use ETS instead of :persistent_term and publish accurate 44 TLA+ / E2EE v4 facts" do
+    test "release_checksums and github_stars use ETS instead of :persistent_term and publish accurate 47 TLA+ / E2EE v4 facts" do
       checksums = Cloak.release_checksums()
       _stars = Cloak.github_stars()
 
@@ -181,7 +183,7 @@ defmodule RegentsWeb.AuditAdversarialRegressionTest do
           checksums: checksums
         )
 
-      assert hub_html =~ "44 TLA+ formal models"
+      assert hub_html =~ "47 TLA+ formal models"
     end
   end
 end

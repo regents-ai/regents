@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
 
 **Connected Apps (Cloak Incognito)** is Regents Cloak's localhost-only AI gateway at **`http://127.0.0.1:8742`** (`acceptLocalOnly = true`, cross-origin browser `Origin` requests rejected). Instead of scattering raw cloud API keys across fourteen IDE configs, shell profiles, and `.env` files, you wire every coding agent and SDK once to Cloak Incognito—and keep your keys, privacy firewall, Tor transport, and spend limits under one inspectable switchboard.
 

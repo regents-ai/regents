@@ -34,7 +34,7 @@ defmodule RegentsWeb.Cloak do
   @heading [
     "Your computer can be your AI."
   ]
-  @subtitle "Free, open-source (MIT) macOS-first app (0.10.10 Stable · 0.11.0 Beta on Apple Silicon, with Windows 11 & Linux 0.11.0-beta.1 fast-follow parity) uniting four pillars: offline local AI matched to your RAM and GPU (plus OpenFace / Model Swarm, marimo Notebooks, BioEmu2-MLX, and signed Cloak Benchmarks), a 14-provider private cloud AI aggregator (NEAR AI E2EE v4 TEE, Venice AI, Boundless Tempo MPP, Surplus :zdr, Phala, zkAPI over Tor, plus Pearl Inference & Malibu in 0.11.0 Beta) + Cloak Incognito (127.0.0.1:8742) & Personal Agent Home primitives, private money (RAILGUN, Privacy Pools v2 with ASP-independent ragequit & Base Tor ENS, Shielded Wallet, zkAPI credentials, Base x402, Tempo MPP, LeanSPHINCS Frames, plus testnet-only Aztec Stage 1 & dev-preview Tacit/STARFISH), and Local Work (Darkbloom, Taskmarket, Antseed Colony, Bio & Molecule, Yukon Workbench, Arkhai SCM, IMD, POIDH, and Malibu)."
+  @subtitle "Free, open-source (MIT) macOS, Windows & Linux desktop app (0.11.1 Stable on Apple Silicon · Windows 11 & Linux Beta) uniting four pillars: offline local AI matched to your RAM and GPU (plus OpenFace / Model Swarm, marimo Notebooks, BioEmu2-MLX, and signed Cloak Benchmarks), a private cloud AI aggregator (NEAR AI E2EE v4 TEE, Venice AI, Boundless Tempo MPP, Surplus :zdr SSE, Phala, Orbio, OpenGradient, Chutes Standard HTTPS, macOS-only zkAPI over Tor, plus Pearl Inference & Malibu) + Cloak Incognito (127.0.0.1:8742) & 3-OS Personal Agent Home, private money (Privacy Pools v2 with ASP-independent ragequit & Base Tor ENS, RAILGUN testnet preview, Shielded Wallet, macOS-only zkAPI credentials, Base x402, Tempo MPP), and Local Work (Darkbloom on macOS 27+, Taskmarket, Antseed Colony, Bio & Molecule, Yukon Workbench, Arkhai SCM, IMD, POIDH, and Malibu)."
 
   @hero_compact [
     {:text,
@@ -413,49 +413,48 @@ defmodule RegentsWeb.Cloak do
     release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.11.0-beta.1"
   }
   @linux_beta_release %{
-    version: "0.11.0",
+    version: "0.11.1",
     channel: "Beta",
-    tag: "linux-0.11.0-beta.1",
+    tag: "linux-0.11.1",
     min_os: "Ubuntu 24.04+, Debian 13, Fedora, Arch",
     arch: "x64 & ARM64",
-    deb_x64_filename: "Regents.Cloak_0.11.0_amd64.deb",
-    deb_x64_size_mb: 108.1,
-    deb_x64_size_label: "108 MB",
+    deb_x64_filename: "Regents.Cloak_0.11.1_amd64.deb",
+    deb_x64_size_mb: 109.6,
+    deb_x64_size_label: "110 MB",
     deb_x64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.0-beta.1/Regents.Cloak_0.11.0_amd64.deb",
-    deb_x64_sha256: "a9eeb47a230d848c96c1b542800654c948b18af5a417d2e12d7f9d37477f0894",
-    rpm_x64_filename: "Regents.Cloak-0.11.0-1.x86_64.rpm",
-    rpm_x64_size_mb: 108.1,
-    rpm_x64_size_label: "108 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.1/Regents.Cloak_0.11.1_amd64.deb",
+    deb_x64_sha256: "c41cb164c0d98b3997f0de81d63e93a945f2a53b311fcdcc235057b6e0bb8879",
+    rpm_x64_filename: "Regents.Cloak-0.11.1-1.x86_64.rpm",
+    rpm_x64_size_mb: 109.6,
+    rpm_x64_size_label: "110 MB",
     rpm_x64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.0-beta.1/Regents.Cloak-0.11.0-1.x86_64.rpm",
-    rpm_x64_sha256: "8ca6abf479dff3072c810d251e4170e8c7eeb8cbd1bc59cc628dc8a0b1ee1d45",
-    appimage_x64_filename: "Regents.Cloak_0.11.0_amd64.AppImage",
-    appimage_x64_size_mb: 159.8,
-    appimage_x64_size_label: "160 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.1/Regents.Cloak-0.11.1-1.x86_64.rpm",
+    rpm_x64_sha256: "545aa7aec6f591b6340e95a6875914b8ef2632cf9eb654a4d8f85f76e08b4043",
+    appimage_x64_filename: "Regents.Cloak_0.11.1_amd64.AppImage",
+    appimage_x64_size_mb: 161.2,
+    appimage_x64_size_label: "161 MB",
     appimage_x64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.0-beta.1/Regents.Cloak_0.11.0_amd64.AppImage",
-    appimage_x64_sha256: "eeb8ead40ff7801d711dc31c3427f5e6064ff37b1e5c96be5bc9afd61c22d410",
-    deb_arm64_filename: "Regents.Cloak_0.11.0_arm64.deb",
-    deb_arm64_size_mb: 100.0,
-    deb_arm64_size_label: "100 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.1/Regents.Cloak_0.11.1_amd64.AppImage",
+    appimage_x64_sha256: "df24240f02c322eca8eddf32491e9dca61bb8ca9a4dce26ac74bd59986a46604",
+    deb_arm64_filename: "Regents.Cloak_0.11.1_arm64.deb",
+    deb_arm64_size_mb: 101.4,
+    deb_arm64_size_label: "101 MB",
     deb_arm64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.0-beta.1/Regents.Cloak_0.11.0_arm64.deb",
-    deb_arm64_sha256: "2962d76ff8affabc22a76334002a155a87c6efba3d6f8e3ef3c27c2812b6312f",
-    rpm_arm64_filename: "Regents.Cloak-0.11.0-1.aarch64.rpm",
-    rpm_arm64_size_mb: 99.9,
-    rpm_arm64_size_label: "100 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.1/Regents.Cloak_0.11.1_arm64.deb",
+    deb_arm64_sha256: "95dfed35c028110a7ff502a368c1aeae7c0ef0c0c59e2466c029dbb2b1233504",
+    rpm_arm64_filename: "Regents.Cloak-0.11.1-1.aarch64.rpm",
+    rpm_arm64_size_mb: 101.4,
+    rpm_arm64_size_label: "101 MB",
     rpm_arm64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.0-beta.1/Regents.Cloak-0.11.0-1.aarch64.rpm",
-    rpm_arm64_sha256: "74e639bc54b35825000bdc5502e307cb134870daae83538100172a722d622d7d",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.1/Regents.Cloak-0.11.1-1.aarch64.rpm",
+    rpm_arm64_sha256: "4712ce58fc1af221064742f2de750e15289f4187e63a4fab30f8469e8bdc008f",
     signing: "SHA256SUMS.txt · bwrap + Landlock",
     guide_path: "/docs/cloak/install#install-on-linux-x64-arm64",
     app_requirements: "Ubuntu 24.04+, Debian 13, Fedora, Arch · x64 or ARM64",
     local_ai_requirements:
       "8 GB+ RAM (16 GB+ recommended) · CUDA/Vulkan GPU or CPU · optional multi-GB local models",
-    sums_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.0-beta.1/SHA256SUMS.txt",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/linux-0.11.0-beta.1"
+    sums_url: "https://github.com/regents-ai/cloak/releases/download/linux-0.11.1/SHA256SUMS.txt",
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/linux-0.11.1"
   }
   @ios_beta_release %{
     version: "2.0.0",
@@ -587,7 +586,7 @@ defmodule RegentsWeb.Cloak do
       icon: "tee",
       title: "Trust & Proofs, TEE & TLS 1.3",
       detail:
-        "Verifies Intel TDX quotes, NVIDIA verdicts, Phala gateway proofs, and unconditional Privacy Pools v2 verifier codehashes; inspect 44 TLA+ models on main (46 in 0.11.0 Beta), 13 Lean 4 theorems, and 6 Z3 checks",
+        "Verifies Intel TDX quotes, NVIDIA verdicts, Phala gateway proofs, and unconditional Privacy Pools v2 verifier codehashes; inspect 47 TLA+ models (219 configs), 13 Lean 4 theorems, and 6 Z3 checks",
       status: "Pinned"
     },
     %{
@@ -666,7 +665,7 @@ defmodule RegentsWeb.Cloak do
     },
     %{
       id: "private-money",
-      ram: "44 TLA+ main (46 Beta) · 13 Lean 4 · 6 Z3",
+      ram: "47 TLA+ (219 configs) · 13 Lean 4 · 6 Z3",
       name: "Private money for you and your agents",
       body:
         "Private crypto payments across Privacy Pools v2 (ASP-independent ragequit, unconditional verifier codehash checks, Base ppUSDC → x402 handoff, and Base/L2 ENS over Tor), RAILGUN, Shielded Wallet (sandboxed + hardware policy), one-time zkAPI credentials, keyless Base x402 USDC, Tempo MPP, and dev-gated LeanSPHINCS / EIP-8141 Frames — plus sandboxed testnet-only Aztec Stage 1 and dev-preview Tacit/STARFISH (excluded from prod bundles), Spend Guardrails, Relay.link bridging, and .cloakvault backups.",
@@ -1325,7 +1324,7 @@ defmodule RegentsWeb.Cloak do
     "Private cloud AI aggregator" =>
       "14 cloud providers (NEAR AI E2EE v4 TEE, Venice, Boundless, Surplus :zdr, Phala, Orbio, OpenGradient, Chutes, Prime, OpenRouter, Engy, DeepInfra, AkashML, zkAPI over Tor) + Pearl Inference & Malibu (0.11.0 Beta) + Cloak Incognito (127.0.0.1:8742)",
     "Private money for you and your agents" =>
-      "Privacy Pools v2 (ASP-free ragequit + Base Tor ENS), RAILGUN, Shielded Wallet, zkAPI credentials, Base x402, Tempo MPP, dev-gated LeanSPHINCS / EIP-8141, testnet-only Aztec Stage 1, dev-preview Tacit/STARFISH, 44 TLA+ main (46 Beta) + 13 Lean 4 + 6 Z3",
+      "Privacy Pools v2 (ASP-free ragequit + Base Tor ENS), RAILGUN, Shielded Wallet, zkAPI credentials, Base x402, Tempo MPP, dev-gated LeanSPHINCS / EIP-8141, testnet-only Aztec Stage 1, dev-preview Tacit/STARFISH, 47 TLA+ (219 configs) + 13 Lean 4 + 6 Z3",
     "Earn when your computer is idle" =>
       "Darkbloom (0% cut, macOS 27+), Taskmarket, Antseed Colony, Bio & Molecule (non-ZK), Yukon, Arkhai SCM, IMD, POIDH, and Malibu (pre-beta credits only)"
   }
@@ -1386,7 +1385,7 @@ defmodule RegentsWeb.Cloak do
       id: "runtime-boundary",
       summary: "Runtime boundary, PolicyEpoch & 3-tier Security Profiles",
       body:
-        "Regents Cloak is a macOS-first native app (0.10.10 Stable, 0.11.0 Beta on Apple silicon) with Windows 11 and Linux 0.11.0-beta.1 fast-follow Tauri v2 desktop shells; this page is product documentation, not a live chat endpoint. A master Security Profile (Local only, Anon only, or All modes) plus Strict Offline Session is enforced synchronously via PolicyEpoch inside Supervisor and CloakDoor across Chat, Cloak Incognito, Personal Agent Home / Unified Cross-App Agent Proposals, Wallets, Tor/VM controls, PhoneHandoff, Remote MCP, CLI, AppleScript, and Serving. Threads lock to their mode on turn 1, and opt-in Local Access stays offline in Local AI."
+        "Regents Cloak is an open-source desktop app (0.11.1 Stable on Apple Silicon macOS, with Windows 11 & Linux Beta Tauri v2 desktop shells); this page is product documentation, not a live chat endpoint. A master Security Profile (Local only, Anon only on macOS, or All modes) plus Strict Offline Session is enforced synchronously via PolicyEpoch inside Supervisor and CloakDoor across Chat, Cloak Incognito, Personal Agent Home / Unified Cross-App Agent Proposals, Wallets, Tor/VM controls, PhoneHandoff, Remote MCP, CLI, AppleScript, and Serving. Threads lock to their mode on turn 1, and opt-in Local Access stays offline in Local AI."
     },
     %{
       id: "modes-and-payments",
@@ -1404,7 +1403,7 @@ defmodule RegentsWeb.Cloak do
       id: "requirements-and-install",
       summary: "Requirements, slim footprint, downloads & Trust & Proofs",
       body:
-        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving), with Windows 11 x64 and Linux x64/ARM64 0.11.0-beta.1 fast-follow desktop shells. Mac 0.10.10 Stable ships as a ~112 MB Apple-notarized DMG (Mac 0.11.0 Beta build 1188 is 84 MB with a 9.6 MB binary delta from build 1115; 0.11.0 release stripping & LTO plus decoupled 588 KB CloakWidgets cut -165+ MB total bundle size, while APFS clonefile initrd boot saves -270..570 MiB VM boot RAM) with on-demand MLX, Sealed Linux MicroVM, Privacy Pools v2, Zcash Testnet, and Orbio Incognito runtime packs verified by SHA-256. 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B). Signed, notarized DMGs (Team 367G3Z7G3J), Sparkle appcast.xml / beta-appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases; open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, 44 TLA+ models on 0.10.10 Stable (47 models / 219 configs in 0.11.0 Beta), 13 Lean 4 theorems, 6 Z3 checks, and redacted cloud audit receipts."
+        "Apple silicon Mac, macOS 15+ (macOS 26+ for SpeechAnalyzer; macOS 27+ for Darkbloom serving), with Windows 11 x64 and Linux x64/ARM64 Beta desktop shells. Mac 0.11.1 Stable (build 1277) ships as an 86 MB Apple-notarized DMG (with EdDSA-signed Sparkle deltas from builds 1188, 919, and 774; release stripping & LTO plus decoupled 588 KB CloakWidgets cut -165+ MB total bundle size, while APFS clonefile initrd boot saves -270..570 MiB VM boot RAM) with on-demand MLX, Sealed Linux MicroVM, Privacy Pools v2, Zcash Testnet, and Orbio Incognito runtime packs verified by SHA-256. 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B). Signed, notarized DMGs (Team 367G3Z7G3J), Sparkle appcast.xml / beta-appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases (optional ML-DSA-65 checksum sidecars await interactive key enrollment); open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, 47 TLA+ models (219 configs), 13 Lean 4 theorems, 6 Z3 checks, and redacted cloud audit receipts."
     },
     %{
       id: "agent-discovery",
@@ -1425,43 +1424,51 @@ defmodule RegentsWeb.Cloak do
     {"Chat", "Open Chat from the Cloak menu. Choose Local AI to chat offline."}
   ]
   @install_options [
-    "Homebrew installs 0.10.8 (774) and the cloak command. Use Check for Updates in Cloak to get 0.10.10 (919). The signed, Apple-notarized disk image is ~112 MB. Optional MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs download on demand and are verified against notarized SHA-256 pins.",
+    "Homebrew installs 0.11.1 (1277) and adds the cloak command to your PATH. The signed, Apple-notarized disk image is 86 MB. Optional MLX, Sealed Linux MicroVM, Privacy Pools v2, Zcash Testnet, and Orbio Incognito runtime packs download on demand and are verified against notarized SHA-256 pins.",
     "Choose Local only, Anon only, or All modes in Settings. Local AI can use an existing Ollama or LM Studio server, or download Qwen 3.5 4B (~3.1 GB) on 8 GB+ RAM Macs, Inkling 2 Mini MLX (~10.2 GB) or Ora vision models (8.4–9.1 GB) on 16 GB+ RAM Macs. NEAR AI Gateway works on 8 GB+ RAM Macs with no model download. Tor modes download a 5.69 GB rewriter.",
     "Local AI, direct NEAR AI Gateway, direct Venice HTTPS, and the free Local Cloak Incognito route work with Tor off. Press Start in the menu bar for Tor, zkAPI, the Pi agent, or connected apps that require Tor.",
     "To pin an app, go to Settings → Connected Apps and click Pin. Use Cloak's menu to switch private cloud on or off for that app and select a provider if prompted."
   ]
-  @updates "Mac Stable is 0.10.10 (919); on 0.10.8, choose Check for Updates in the Cloak menu. After restarting, confirm build 919 in Settings → General. Keep Stable for public releases, or switch Update Channel to Beta in All modes to receive Mac 0.11.0 Beta (1188) on the separate Beta feed (with a 9.6 MB binary delta from build 1115)."
+  @updates "Mac Stable is 0.11.1 (1277) — also live on Homebrew. On 0.11.0 Beta (1188), 0.10.10 (919), or 0.10.8 (774), choose Check for Updates in the Cloak menu to receive a signed Sparkle EdDSA LZMA delta to build 1277 (manual Check for Updates clears any previously skipped version). After restarting, confirm 0.11.1 (1277) in Settings → General."
 
   # Fallback release metadata when GitHub Releases has not yet been fetched or
   # is unreachable. Live metadata is refreshed every 5 minutes from GitHub
   # Releases and pinned atomically to one immutable release tag so the DMG URL,
   # SHA256SUMS.txt URL, release page URL, and displayed SHA-256 can never drift.
   @release_checksums %{
-    release: "0.10.10",
+    release: "0.11.1",
     channel: "Stable",
-    tag: "0.10.10-919",
-    dmg_filename: "Regents-Cloak-0.10.10-919.dmg",
-    dmg_size_mb: 111.7,
-    dmg_size_label: "~112 MB",
+    tag: "0.11.1-1277",
+    dmg_filename: "Regents-Cloak-0.11.1-1277.dmg",
+    dmg_size_mb: 85.6,
+    dmg_size_label: "86 MB",
     dmg_url:
-      "https://github.com/regents-ai/cloak/releases/download/0.10.10-919/Regents-Cloak-0.10.10-919.dmg",
-    dmg_sha256: "109feb4d36d7c5a81b55178a5d18ab1dad9e48e8f97d2d28242195d97217144b",
+      "https://github.com/regents-ai/cloak/releases/download/0.11.1-1277/Regents-Cloak-0.11.1-1277.dmg",
+    dmg_sha256: "29ad7656a18ed749c34e84bc5ad1172629294ddf6d4f91245220d57c995f0804",
     extra_hashes: [
       {"Installed app binary SHA-256 (Cloak.app/Contents/MacOS/RegentsCloak)",
-       "212db7592356231b6b6aeb64eaf3cd7b14e034bf1696635d0ba780b4049ad99c"},
-      {"Apple Code Signature CDHash", "1abc04d1f06397a61bae0c4e7a8a0b1b070a0b02"}
+       "1d2f7b96f9fe68551d7a687393ffb91f9e952f733175786493e2f61886c75c5d"},
+      {"Apple Code Signature CDHash", "4151a7325cfdd5afa82a768275cbb452e1374299"}
     ],
     team_id: "367G3Z7G3J",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.10.10-919",
-    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.10.10-919/SHA256SUMS.txt"
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.11.1-1277",
+    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.11.1-1277/SHA256SUMS.txt"
   }
 
   @cache_table :regents_cloak_metadata_cache
   @latest_checksums_url "https://github.com/regents-ai/cloak/releases/latest/download/checksums.json"
-  @latest_release_ttl_ms :timer.minutes(5)
+  @latest_release_ttl_ms :timer.minutes(4)
   @latest_release_throttle_ms :timer.seconds(30)
   @latest_release_cache_key :latest_release
   @latest_release_refresh_key :latest_release_refresh_at
+
+  @github_releases_api_url "https://api.github.com/repos/regents-ai/cloak/releases?per_page=15"
+  @platform_releases_ttl_ms :timer.minutes(4)
+  @platform_releases_throttle_ms :timer.seconds(30)
+  @platform_releases_cache_key :platform_releases_live
+  @platform_releases_refresh_key :platform_releases_refresh_at
+  @platform_releases_etag_key :platform_releases_etag
+  @max_sha256sums_bytes 65_536
 
   @github_api_url "https://api.github.com/repos/regents-ai/cloak"
   @github_stars_ttl_ms :timer.minutes(10)
@@ -1784,6 +1791,404 @@ defmodule RegentsWeb.Cloak do
 
   defp maybe_add_hash(list, _label, _value), do: list
 
+  def platform_releases_fresh? do
+    now = System.monotonic_time(:millisecond)
+
+    case cache_get(@platform_releases_cache_key) do
+      {releases, fetched_at}
+      when is_map(releases) and now - fetched_at < @platform_releases_ttl_ms ->
+        true
+
+      _ ->
+        false
+    end
+  end
+
+  def refresh_platform_releases do
+    now = System.monotonic_time(:millisecond)
+    cache_put(@platform_releases_refresh_key, now)
+
+    case fetch_platform_releases() do
+      {:ok, releases} ->
+        cache_put(@platform_releases_cache_key, {releases, System.monotonic_time(:millisecond)})
+        {:ok, releases}
+
+      :not_modified ->
+        case cache_get(@platform_releases_cache_key) do
+          {releases, _fetched_at} when is_map(releases) ->
+            cache_put(
+              @platform_releases_cache_key,
+              {releases, System.monotonic_time(:millisecond)}
+            )
+
+            {:ok, releases}
+
+          _ ->
+            :error
+        end
+
+      :error ->
+        :error
+    end
+  end
+
+  defp live_platform_release(platform_key, fallback) do
+    now = System.monotonic_time(:millisecond)
+
+    case cache_get(@platform_releases_cache_key) do
+      {releases, fetched_at}
+      when is_map(releases) and now - fetched_at < @platform_releases_ttl_ms ->
+        Map.get(releases, platform_key) || fallback
+
+      {releases, _fetched_at} when is_map(releases) ->
+        refresh_platform_releases_async()
+        Map.get(releases, platform_key) || fallback
+
+      _ ->
+        refresh_platform_releases_async()
+        fallback
+    end
+  end
+
+  defp refresh_platform_releases_async do
+    now = System.monotonic_time(:millisecond)
+    last_attempt = cache_get(@platform_releases_refresh_key)
+
+    if is_nil(last_attempt) or now - last_attempt >= @platform_releases_throttle_ms do
+      cache_put(@platform_releases_refresh_key, now)
+
+      Regents.BoundedTask.start_child(fn ->
+        refresh_platform_releases()
+      end)
+    end
+
+    :ok
+  end
+
+  defp fetch_platform_releases do
+    base_headers = [
+      {"user-agent", "regents-sh"},
+      {"accept", "application/vnd.github+json"}
+    ]
+
+    headers =
+      case cache_get(@platform_releases_etag_key) do
+        etag when is_binary(etag) and etag != "" -> [{"if-none-match", etag} | base_headers]
+        _ -> base_headers
+      end
+
+    case Req.get(@github_releases_api_url,
+           headers: headers,
+           max_redirects: 0,
+           connect_options: [timeout: 2_000],
+           receive_timeout: 3_000,
+           retry: false
+         ) do
+      {:ok, %{status: 304}} ->
+        :not_modified
+
+      {:ok, %{status: 200, body: body} = resp} ->
+        maybe_store_etag(resp)
+        sums_by_tag = fetch_missing_sha256sums(body)
+        parse_github_releases(body, sums_by_tag)
+
+      _ ->
+        :error
+    end
+  rescue
+    _ -> :error
+  catch
+    :exit, _ -> :error
+  end
+
+  defp maybe_store_etag(%{headers: headers}) when is_map(headers) do
+    case Map.get(headers, "etag") do
+      [etag | _] when is_binary(etag) and etag != "" ->
+        cache_put(@platform_releases_etag_key, etag)
+
+      etag when is_binary(etag) and etag != "" ->
+        cache_put(@platform_releases_etag_key, etag)
+
+      _ ->
+        :ok
+    end
+  end
+
+  defp maybe_store_etag(_), do: :ok
+
+  defp fetch_missing_sha256sums(releases) when is_list(releases) do
+    releases
+    |> Enum.filter(fn rel ->
+      is_map(rel) and rel["draft"] != true and
+        (valid_windows_tag?(rel["tag_name"]) or valid_linux_tag?(rel["tag_name"])) and
+        assets_need_sums_fallback?(rel["assets"])
+    end)
+    |> Enum.take(2)
+    |> Enum.reduce(%{}, fn %{"tag_name" => tag}, acc ->
+      case fetch_release_sha256sums(tag) do
+        {:ok, sums} -> Map.put(acc, tag, sums)
+        :error -> acc
+      end
+    end)
+  end
+
+  defp fetch_missing_sha256sums(_), do: %{}
+
+  defp assets_need_sums_fallback?(assets) when is_list(assets) do
+    has_sums =
+      Enum.any?(assets, fn a -> is_map(a) and a["name"] == "SHA256SUMS.txt" end)
+
+    missing_digest =
+      Enum.any?(assets, fn a ->
+        is_map(a) and is_binary(a["name"]) and a["name"] != "SHA256SUMS.txt" and
+          is_nil(extract_sha256_digest(a["digest"]))
+      end)
+
+    has_sums and missing_digest
+  end
+
+  defp assets_need_sums_fallback?(_), do: false
+
+  defp fetch_release_sha256sums(tag) do
+    if valid_windows_tag?(tag) or valid_linux_tag?(tag) do
+      url = "https://github.com/regents-ai/cloak/releases/download/#{tag}/SHA256SUMS.txt"
+
+      case Req.get(url,
+             headers: [{"user-agent", "regents-sh"}, {"accept", "text/plain"}],
+             max_redirects: 3,
+             connect_options: [timeout: 2_000],
+             receive_timeout: 3_000,
+             retry: false
+           ) do
+        {:ok, %{status: 200, body: body}}
+        when is_binary(body) and byte_size(body) <= @max_sha256sums_bytes ->
+          {:ok, parse_sha256sums(body)}
+
+        _ ->
+          :error
+      end
+    else
+      :error
+    end
+  rescue
+    _ -> :error
+  catch
+    :exit, _ -> :error
+  end
+
+  @doc false
+  def parse_sha256sums(body) when is_binary(body) and byte_size(body) <= @max_sha256sums_bytes do
+    body
+    |> String.split(~r/\r?\n/, trim: true)
+    |> Enum.reduce(%{}, fn line, acc ->
+      case Regex.run(
+             ~r/\A([0-9a-fA-F]{64})\s+\*?([A-Za-z0-9][A-Za-z0-9._-]{0,127})\z/,
+             String.trim(line)
+           ) do
+        [_, hex, name] -> Map.put(acc, name, String.downcase(hex))
+        _ -> acc
+      end
+    end)
+  end
+
+  def parse_sha256sums(_), do: %{}
+
+  @doc false
+  def parse_github_releases(body, sums_by_tag \\ %{})
+
+  def parse_github_releases(body, sums_by_tag) when is_binary(body) do
+    case Jason.decode(body) do
+      {:ok, list} when is_list(list) -> parse_github_releases(list, sums_by_tag)
+      _ -> :error
+    end
+  end
+
+  def parse_github_releases(releases, sums_by_tag)
+      when is_list(releases) and is_map(sums_by_tag) do
+    published = Enum.filter(releases, &published_github_release?/1)
+    windows = find_parsed_release(published, sums_by_tag, &parse_windows_release/2)
+    linux = find_parsed_release(published, sums_by_tag, &parse_linux_release/2)
+
+    if is_nil(windows) and is_nil(linux) do
+      :error
+    else
+      {:ok, %{windows: windows, linux: linux}}
+    end
+  end
+
+  def parse_github_releases(_, _), do: :error
+
+  defp published_github_release?(%{"tag_name" => tag, "assets" => assets} = rel)
+       when is_binary(tag) and is_list(assets),
+       do: rel["draft"] != true
+
+  defp published_github_release?(_), do: false
+
+  defp find_parsed_release(published, sums_by_tag, parser) do
+    Enum.find_value(published, fn rel ->
+      case parser.(rel, Map.get(sums_by_tag, rel["tag_name"], %{})) do
+        {:ok, parsed} -> parsed
+        :error -> nil
+      end
+    end)
+  end
+
+  defp parse_windows_release(%{"tag_name" => tag, "assets" => assets} = rel, sums) do
+    with {:ok, version} <- extract_windows_version(tag),
+         {:ok, exe} <-
+           find_verified_asset(assets, ~r/\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}-setup\.exe\z/, sums),
+         {:ok, msi} <-
+           find_verified_asset(assets, ~r/\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.msi\z/, sums) do
+      base = "https://github.com/regents-ai/cloak/releases"
+      channel = if rel["prerelease"] == true, do: "Beta", else: "Stable"
+
+      {:ok,
+       Map.merge(@windows_beta_release, %{
+         version: version,
+         channel: channel,
+         tag: tag,
+         exe_filename: exe.name,
+         exe_size_mb: exe.size_mb,
+         exe_size_label: exe.size_label,
+         exe_url: "#{base}/download/#{tag}/#{exe.name}",
+         exe_sha256: exe.sha256,
+         exe_sig_url: "#{base}/download/#{tag}/#{exe.name}.sig",
+         msi_filename: msi.name,
+         msi_size_mb: msi.size_mb,
+         msi_size_label: msi.size_label,
+         msi_url: "#{base}/download/#{tag}/#{msi.name}",
+         msi_sha256: msi.sha256,
+         msi_sig_url: "#{base}/download/#{tag}/#{msi.name}.sig",
+         app_requirements: "Windows 11 (x64) · #{exe.size_label} installer",
+         release_url: "#{base}/tag/#{tag}"
+       })}
+    else
+      _ -> :error
+    end
+  end
+
+  defp parse_linux_release(%{"tag_name" => tag, "assets" => assets} = rel, sums) do
+    with {:ok, version} <- extract_linux_version(tag),
+         {:ok, deb_x64} <-
+           find_verified_asset(assets, ~r/\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}_amd64\.deb\z/, sums),
+         {:ok, rpm_x64} <-
+           find_verified_asset(
+             assets,
+             ~r/\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.x86_64\.rpm\z/,
+             sums
+           ),
+         {:ok, appimage} <-
+           find_verified_asset(
+             assets,
+             ~r/\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}_amd64\.AppImage\z/,
+             sums
+           ),
+         {:ok, deb_arm64} <-
+           find_verified_asset(assets, ~r/\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}_arm64\.deb\z/, sums),
+         {:ok, rpm_arm64} <-
+           find_verified_asset(
+             assets,
+             ~r/\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.aarch64\.rpm\z/,
+             sums
+           ) do
+      base = "https://github.com/regents-ai/cloak/releases"
+      channel = if rel["prerelease"] == true, do: "Beta", else: "Stable"
+
+      {:ok,
+       Map.merge(@linux_beta_release, %{
+         version: version,
+         channel: channel,
+         tag: tag,
+         deb_x64_filename: deb_x64.name,
+         deb_x64_size_mb: deb_x64.size_mb,
+         deb_x64_size_label: deb_x64.size_label,
+         deb_x64_url: "#{base}/download/#{tag}/#{deb_x64.name}",
+         deb_x64_sha256: deb_x64.sha256,
+         rpm_x64_filename: rpm_x64.name,
+         rpm_x64_size_mb: rpm_x64.size_mb,
+         rpm_x64_size_label: rpm_x64.size_label,
+         rpm_x64_url: "#{base}/download/#{tag}/#{rpm_x64.name}",
+         rpm_x64_sha256: rpm_x64.sha256,
+         appimage_x64_filename: appimage.name,
+         appimage_x64_size_mb: appimage.size_mb,
+         appimage_x64_size_label: appimage.size_label,
+         appimage_x64_url: "#{base}/download/#{tag}/#{appimage.name}",
+         appimage_x64_sha256: appimage.sha256,
+         deb_arm64_filename: deb_arm64.name,
+         deb_arm64_size_mb: deb_arm64.size_mb,
+         deb_arm64_size_label: deb_arm64.size_label,
+         deb_arm64_url: "#{base}/download/#{tag}/#{deb_arm64.name}",
+         deb_arm64_sha256: deb_arm64.sha256,
+         rpm_arm64_filename: rpm_arm64.name,
+         rpm_arm64_size_mb: rpm_arm64.size_mb,
+         rpm_arm64_size_label: rpm_arm64.size_label,
+         rpm_arm64_url: "#{base}/download/#{tag}/#{rpm_arm64.name}",
+         rpm_arm64_sha256: rpm_arm64.sha256,
+         sums_url: "#{base}/download/#{tag}/SHA256SUMS.txt",
+         release_url: "#{base}/tag/#{tag}"
+       })}
+    else
+      _ -> :error
+    end
+  end
+
+  defp find_verified_asset(assets, pattern, sums) do
+    Enum.find_value(assets, :error, &match_verified_asset(&1, pattern, sums))
+  end
+
+  defp match_verified_asset(%{"name" => name, "size" => size} = asset, pattern, sums)
+       when is_binary(name) and is_integer(size) and size > 0 and size < 2_000_000_000 do
+    with true <- Regex.match?(pattern, name),
+         sha <- extract_sha256_digest(asset["digest"]) || Map.get(sums, name),
+         true <- valid_sha256?(sha) do
+      {:ok,
+       %{
+         name: name,
+         size_mb: Float.round(size / 1_048_576, 1),
+         size_label: "#{round(size / 1_048_576)} MB",
+         sha256: String.downcase(sha)
+       }}
+    else
+      _ -> nil
+    end
+  end
+
+  defp match_verified_asset(_, _, _), do: nil
+
+  defp extract_sha256_digest("sha256:" <> hex) do
+    if valid_sha256?(hex), do: String.downcase(hex), else: nil
+  end
+
+  defp extract_sha256_digest(_), do: nil
+
+  defp valid_windows_tag?(tag) when is_binary(tag),
+    do: Regex.match?(~r/\Awindows-[0-9]+(?:\.[0-9]+)+(?:-[A-Za-z0-9._-]+)?\z/, tag)
+
+  defp valid_windows_tag?(_), do: false
+
+  defp valid_linux_tag?(tag) when is_binary(tag),
+    do: Regex.match?(~r/\Alinux-[0-9]+(?:\.[0-9]+)+(?:-[A-Za-z0-9._-]+)?\z/, tag)
+
+  defp valid_linux_tag?(_), do: false
+
+  defp extract_windows_version(tag) when is_binary(tag) do
+    case Regex.run(~r/\Awindows-([0-9]+(?:\.[0-9]+)+)(?:-[A-Za-z0-9._-]+)?\z/, tag) do
+      [_, version] -> {:ok, version}
+      _ -> :error
+    end
+  end
+
+  defp extract_windows_version(_), do: :error
+
+  defp extract_linux_version(tag) when is_binary(tag) do
+    case Regex.run(~r/\Alinux-([0-9]+(?:\.[0-9]+)+)(?:-[A-Za-z0-9._-]+)?\z/, tag) do
+      [_, version] -> {:ok, version}
+      _ -> :error
+    end
+  end
+
+  defp extract_linux_version(_), do: :error
+
   def heading, do: @heading
   def subtitle, do: @subtitle
   def hero_compact, do: @hero_compact
@@ -1822,8 +2227,8 @@ defmodule RegentsWeb.Cloak do
   def platform_releases(rel \\ nil) do
     mac = rel || release_checksums()
     mac_size = Map.get(mac, :dmg_size_label, @release_checksums.dmg_size_label)
-    win = @windows_beta_release
-    lin = @linux_beta_release
+    win = windows_beta_release()
+    lin = linux_beta_release()
     ios = @ios_beta_release
     android = @android_beta_release
 
@@ -1982,8 +2387,8 @@ defmodule RegentsWeb.Cloak do
   @doc "All supported OS download targets for progressive client-side OS matching."
   def download_ctas(rel \\ nil) do
     checksums = rel || release_checksums()
-    win = @windows_beta_release
-    lin = @linux_beta_release
+    win = windows_beta_release()
+    lin = linux_beta_release()
     ios = @ios_beta_release
     android = @android_beta_release
 
@@ -2072,8 +2477,8 @@ defmodule RegentsWeb.Cloak do
   def install_path, do: @install_path
   def download_hub_path, do: @download_hub_path
   def mac_beta_release, do: @mac_beta_release
-  def windows_beta_release, do: @windows_beta_release
-  def linux_beta_release, do: @linux_beta_release
+  def windows_beta_release, do: live_platform_release(:windows, @windows_beta_release)
+  def linux_beta_release, do: live_platform_release(:linux, @linux_beta_release)
   def ios_beta_release, do: @ios_beta_release
   def android_beta_release, do: @android_beta_release
   def install_heading, do: @install_heading
@@ -2422,8 +2827,8 @@ defmodule RegentsWeb.Cloak do
     dl_url = download_url(checksums)
     mac_size = Map.get(checksums, :dmg_size_label, @release_checksums.dmg_size_label)
     mac_beta = @mac_beta_release
-    win = @windows_beta_release
-    lin = @linux_beta_release
+    win = windows_beta_release()
+    lin = linux_beta_release()
     ios = @ios_beta_release
     android = @android_beta_release
 
@@ -2463,11 +2868,11 @@ defmodule RegentsWeb.Cloak do
 
     ## CLI & Verification
 
-    - **Homebrew (Mac 0.10.8):** `#{@brew_command}`
-    - **Did I obtain the intended release?** Pinned release `#{checksums.tag}` · Apple Developer ID Team `#{checksums.team_id}` · DMG SHA-256 `#{checksums.dmg_sha256}` · [GitHub Release](#{checksums.release_url}) · [SHA256SUMS.txt](#{checksums.sums_url}) · [Full install & verification commands](#{RegentsWeb.PublicDocuments.url(@install_path <> "#verify")}). Not yet independently audited.
-    - **What happens to my requests?** Choose `Local only` (0 bytes out), `Anon only` (Tor + unlinkable zkAPI + local rewriter), or `All modes` (opt-in TEE / ZDR cloud providers). See [Trust boundaries](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)}).
-    - **What protection applies to my existing tools?** External coding agents retain their own local OS and filesystem permissions unless routed through Cloak Incognito (`127.0.0.1:8742`) or run inside the Sealed Linux MicroVM. Formal models (44 TLA+ models on main / 46 in 0.11.0 Beta, 13 Lean 4 theorems, and 6 Z3 proofs) verify wallet spend guardrails, PolicyEpoch & Security Profile lockouts, and firewall rules — not every line of app code.
-    - **Performance & slim footprint (`0.11.0` Beta):** Stripped release binaries + thin LTO (`-130+ MB`) and decoupled `588 KB` `CloakWidgets` (`-32 MB`) cut `-165+ MB` total bundle size, while zero-copy APFS `clonefile` initrd boot saves `-270..570 MiB` VM boot RAM on macOS.
+    - **Homebrew (Mac 0.11.1-1277):** `#{@brew_command}`
+    - **Did I obtain the intended release?** Pinned release `#{checksums.tag}` · Apple Developer ID Team `#{checksums.team_id}` · DMG SHA-256 `#{checksums.dmg_sha256}` · [GitHub Release](#{checksums.release_url}) · [SHA256SUMS.txt](#{checksums.sums_url}) · [Full install & verification commands](#{RegentsWeb.PublicDocuments.url(@install_path <> "#verify")}). Signed with Apple Developer ID + Apple Notarization + Sparkle Ed25519 (optional ML-DSA-65 sidecars await interactive key enrollment). Not yet independently audited.
+    - **What happens to my requests?** Choose `Local only` (0 bytes out), `Anon only` (macOS-only Tor + unlinkable zkAPI + local rewriter), or `All modes` (opt-in TEE / ZDR cloud providers). See [Trust boundaries](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)}).
+    - **What protection applies to my existing tools?** External coding agents retain their own local OS and filesystem permissions outside Cloak Incognito (`127.0.0.1:8742`) and `/v1/context/mcp`. Formal models (47 TLA+ models / 219 configs, 13 Lean 4 theorems, and 6 Z3 proofs) verify wallet spend guardrails, PolicyEpoch & Security Profile lockouts, and firewall rules — not every line of app code.
+    - **Performance & slim footprint (`0.11.1` Stable):** Stripped release binaries + thin LTO (`-130+ MB`) and decoupled `588 KB` `CloakWidgets` (`-32 MB`) cut `-165+ MB` total bundle size, while zero-copy APFS `clonefile` initrd boot saves `-270..570 MiB` VM boot RAM on macOS.
     - [Cloak Benchmarks (`/cloak/benchmarks`)](#{RegentsWeb.PublicDocuments.url("/cloak/benchmarks")}) · [Source on GitHub](#{@source_url}) · [Cloak reference docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})
     """
   end

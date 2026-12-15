@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
 
 Regents Cloak ships native installers for **macOS** (Apple silicon), **Windows** (`x64`), and **Linux** (`x64` and `ARM64`), plus **iOS** and **Android** mobile companions. Choose your platform on the [download page](/cloak/download). Before opening a file, check its exact name and SHA-256 against the matching [release on GitHub](https://github.com/regents-ai/cloak/releases).
 
@@ -15,21 +15,18 @@ Cloak separates **portable 3-OS desktop capabilities** from OS-specific or exper
   - *Specialized science & simulated/unvalidated markets:* **Bio / Molecule / BioEmu2-MLX / marimo Notebooks**, simulated **Arkhai SCM**, **Yukon**, and **Pearl** (pending live-key QA).
   - *Dev-gated, compile-excluded, or incomplete financial/PQ rails:* **SEAL**, **Zama**, **Aztec**, **Tacit/STARFISH**, **PQAI / LeanSPHINCS / LeanPCS**, **CoW / Across** mainnet swaps, **Zcash** mainnet, **RAILGUN** mainnet, **Hardware HID** live I/O, and **`ERC-5564` stealth address receive/sweep** (do **not** send funds to `st:` stealth addresses — scanning and sweeping are not implemented yet).
 
-## Install on macOS (Apple silicon, macOS 26+)
+## Install on macOS (Apple silicon, macOS 15+; Speech 26+)
 
-**Mac 0.10.10 Stable (build 919)** is the current public Stable release (the same signed and notarized app as Beta build 919). **Mac 0.11.0 Beta (build 1188)** is also live on the separate Beta feed (`app/beta-appcast.xml`).
+**Mac 0.11.1 Stable (build 1277)** is the current public Stable release (signed with Apple Developer ID, notarized by Apple, and served over the Stable Sparkle feed with EdDSA-signed LZMA deltas from builds `1188`, `919`, and `774`).
 
-- **On 0.10.8 (774)**, open the Cloak menu and choose **Check for Updates** or **Update Available**. Either channel can receive 919. Choose **Install Update** and relaunch Cloak.
-- **On 0.10.9 Beta (878)**, open **Settings → General** and choose **Check Now**. Both channels offer build 919.
-- **Already on 919 or Beta 1115?** Keep **Stable** for public releases (no download needed), or switch **Update Channel** to **Beta** in **All modes** to receive **Mac 0.11.0 Beta (1188)** (`9.6 MB` binary delta `Cloak1188-1115.delta` from build `1115`).
+- **Already on `0.11.0 Beta (1188)`, `0.10.10 (919)`, or `0.10.8 (774)`?** Open the Cloak menu and choose **Check for Updates…** (or **Settings → General → Check Now**). Manual checks clear `SUSkippedVersion`, so previously skipped releases never stay stuck on **Up to Date**. Choose **Install Update** and relaunch Cloak to receive the signed binary delta to build `1277`.
+- **No update showing?** Cloak checks for updates in **All modes**. If you use **Local only** or **Anon only**, install the signed disk image below.
 
-**No update showing?** Cloak checks for updates in **All modes**. If you use **Local only** or **Anon only**, or previously chose **Skip This Version**, install the signed disk image below.
-
-After restarting, open **Settings → General** and confirm **0.10.10 (919)** (Stable) or **0.11.0 (1188)** (Beta). In **All modes**, choose **Stable** for public releases or **Beta** for previews under **Update Channel**. Switching channels keeps your installed version.
+After restarting, open **Settings → General** and confirm **0.11.1 (1277)** (Stable). In **All modes**, choose **Stable** for public releases or **Beta** for future previews under **Update Channel**. Switching channels keeps your installed version.
 
 ### Homebrew
 
-Homebrew still installs **0.10.8 (774)** and adds `cloak` to your `PATH`. Choose **Check for Updates** in Cloak after installation.
+Homebrew installs **0.11.1 (1277)** directly (`regents-ai/homebrew-tap`, SHA-256 `29ad7656a18ed749c34e84bc5ad1172629294ddf6d4f91245220d57c995f0804`) and adds `cloak` to your `PATH`:
 
 ```bash
 brew install --cask regents-ai/tap/regents-cloak
@@ -37,11 +34,16 @@ brew install --cask regents-ai/tap/regents-cloak
 
 ### Signed disk image
 
-1. Download [the Mac installer](/cloak/download/mac) or open the [signed release on GitHub](https://github.com/regents-ai/cloak/releases/tag/0.10.10-919).
-2. Before opening it, compare the SHA-256 with [the build 919 checksums](https://github.com/regents-ai/cloak/releases/download/0.10.10-919/SHA256SUMS.txt). The signing team must be `367G3Z7G3J` and Gatekeeper should report `Notarized Developer ID`.
+1. Download [the Mac installer](/cloak/download/mac) or open the [signed 0.11.1-1277 release on GitHub](https://github.com/regents-ai/cloak/releases/tag/0.11.1-1277).
+2. Before opening it, compare the SHA-256 with [the build 1277 checksums](https://github.com/regents-ai/cloak/releases/download/0.11.1-1277/SHA256SUMS.txt). The signing team must be `367G3Z7G3J` and Gatekeeper should report `Notarized Developer ID`:
+   - **DMG (`Regents-Cloak-0.11.1-1277.dmg`, `89,802,205` bytes / `86 MB`):** SHA-256 `29ad7656a18ed749c34e84bc5ad1172629294ddf6d4f91245220d57c995f0804`
+   - **Installed app binary (`Cloak.app/Contents/MacOS/RegentsCloak`):** SHA-256 `1d2f7b96f9fe68551d7a687393ffb91f9e952f733175786493e2f61886c75c5d`
+   - **Apple Code Signature `CDHash`:** `4151a7325cfdd5afa82a768275cbb452e1374299` (`Team ID 367G3Z7G3J`; optional ML-DSA-65 checksum sidecars await interactive key enrollment)
+   - **Sparkle EdDSA deltas:** `Cloak1277-1188.delta` (`13.4 MB`), `Cloak1277-919.delta` (`31.2 MB`), `Cloak1277-774.delta` (`32.1 MB`)
+   - **Five notarized runtime packs:** `Cloak-Runtime-linux-vm-22a23f00.tar.gz`, `Cloak-Runtime-vmlx-64255786.tar.gz`, `Cloak-Runtime-anon-funds-ppv2-e0fd1c84.tar.gz`, `Cloak-Runtime-anon-funds-zcash-03cfbe03.tar.gz`, `Cloak-Runtime-orbio-incognito-6a76a77f.tar.gz`
 
 ```bash
-dmg="$HOME/Downloads/Regents-Cloak-0.10.10-919.dmg"
+dmg="$HOME/Downloads/Regents-Cloak-0.11.1-1277.dmg"
 shasum -a 256 "$dmg"
 codesign --verify --strict --verbose=2 "$dmg"
 codesign -dvv "$dmg"
@@ -56,26 +58,18 @@ codesign -dvv "/Applications/Cloak.app"
 spctl --assess --type execute -vv "/Applications/Cloak.app"
 ```
 
-3. Launch **Cloak.app** from `/Applications`. Cloak ships as a signed ~112 MB installer and downloads **five SHA-256-pinned on-demand runtime packs** (`vmlx` Apple MLX engine, `linux_vm` Sealed Linux MicroVM, `anon_funds_ppv2` for Privacy Pools v2, `anon_funds_zcash` for Zcash Testnet Beta, and `orbio_incognito` for sandboxed Orbio Incognito E2EE) only when you first enable a feature that needs them—showing full clickable GitHub source URLs inline, verifying every archive and sidecar against Cloak's embedded manifest (plus Windows Authenticode in `sidecar_integrity.rs`), and offering single-click **Update All** in **Settings → General** whenever a pack is `.stalePin`.
-4. **Check for updates** in **Settings → General**. On Mac, **All modes** permits update checks. **Local only** and **Anon only** pause them. Both the Stable and Beta disk images and the apps inside them are signed with Apple Developer ID and notarized. Sparkle checks the update signature. See [Settings](/docs/cloak/settings) for beta enrollment and [the verification instructions](/cloak/install) for checksums.
+3. Launch **Cloak.app** from `/Applications`. Cloak `0.11.1` ships as a slimmed signed `86 MB` installer (release stripping + thin LTO + decoupled `588 KB` `CloakWidgets` cut **`-165+ MB`** from earlier bundles, while APFS `clonefile` initrd boot saves **`-270..570 MiB`** VM boot RAM) and downloads its **five SHA-256-pinned on-demand runtime packs** (`vmlx` Apple MLX engine, `linux_vm` Sealed Linux MicroVM, `anon_funds_ppv2` for Privacy Pools v2, `anon_funds_zcash` for Zcash Testnet Beta, and `orbio_incognito` for sandboxed Orbio Incognito E2EE) only when you first enable a feature that needs them—showing full clickable GitHub source URLs inline, verifying every archive and sidecar against Cloak's embedded manifest (plus Windows Authenticode in `sidecar_integrity.rs`), and offering single-click **Update All** in **Settings → General** whenever a pack is `.stalePin`.
+4. **Check for updates** in **Settings → General**. On Mac, **All modes** permits update checks; **Local only**, **Anon only**, and **Strict Offline Session** pause them. Both the Stable and Beta disk images and the apps inside them are signed with Apple Developer ID and notarized, and Sparkle checks the Ed25519 update signature. See [Settings](/docs/cloak/settings) for channel switching and [the verification instructions](/cloak/install) for checksums.
 
-**If Cloak cannot open the control channel.** Mac 0.10.9 Beta fixes a startup issue with long home folder names. Very long paths can still exceed the macOS limit. If the problem persists, include your build number when reporting it. Keep your home folder path private.
+**If Cloak cannot open the control channel.** Mac 0.10.9+ fixes a startup issue with long home folder names. Very long paths can still exceed the macOS limit. If the problem persists, include your build number when reporting it. Keep your home folder path private.
 
-**Choosing when to restart.** **Remind Me Later** defers the offer. If you see **Install on Quit**, the update is already queued. Closing the prompt leaves it queued. Keep Cloak open to delay the restart. **Skip This Version**, when available, cancels that installation.
+**Choosing when to restart.** **Remind Me Later** defers the offer. If you see **Install on Quit**, the update is already queued. Closing the prompt leaves it queued. Keep Cloak open to delay the restart. **Skip This Version**, when available, cancels that installation; clicking **Check for Updates…** / **Check Now** later clears the skip flag cleanly.
 
 **Mac runtime pack updates.** When a pack needs updating, open **Settings → General → Runtime Pack Updates**. Choose **Cancel** during download or verification to keep the previous installation. If a replacement fails, Cloak tries to restore the previous files. Keep any backup folder named in the error. Check your connection and available storage, then choose **Retry**. You can also open **Settings → Status & Proofs → Runtimes** to see the pack size and retry a failed download. Pack downloads are unavailable in **Local only**.
 
-### Mac 0.11.0 Beta (1188) & `0.11.0` Beta Footprint Improvements — separate Beta feed
+### Separate Beta feed (prior `0.11.0-1188` preview)
 
-To preview [Mac 0.11.0 Beta (1188)](https://github.com/regents-ai/cloak/releases/tag/0.11.0-1188) without waiting for Stable promotion, either switch **Settings → General → Update Channel** to **Beta** in **All modes** (receives the `9.6 MB` `Cloak1188-1115.delta` from build 1115 via [beta-appcast.xml](https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml)) or verify and install the signed `84 MB` disk image manually:
-
-- **DMG:** `Regents-Cloak-0.11.0-1188.dmg` (`87,883,229` bytes / `84 MB`), SHA-256 `2c9e6688c48a622b313f70fa743e8622f4d63a3ffa5cd8434ea61b31cbe7797f`
-- **App binary SHA-256:** `77c434d61c23a5067de08f824df1d184bb7e8b702b162cd308f94dbe941fd37a`
-- **Apple Code Signature CDHash:** `8fb17b9311fe0a55bd07fbcd5cbaf749dfb1b795` (`Team ID 367G3Z7G3J`)
-- **Slim footprint & RAM cuts (`0.11.0` Beta line, `849bbbff`):** Release binary stripping + thin LTO (`-130+ MB`) and decoupled `588 KB` `CloakWidgets` (`-32 MB`) cut **`-165+ MB`** from the bundle, while APFS `clonefile` initrd boot saves **`-270..570 MiB`** VM boot RAM on macOS.
-- **Five notarized runtime packs:** `Cloak-Runtime-linux-vm-8fba3e0b.tar.gz`, `Cloak-Runtime-vmlx-9df8467f.tar.gz`, `Cloak-Runtime-anon-funds-ppv2-eae0c6eb.tar.gz`, `Cloak-Runtime-anon-funds-zcash-ef9f1d87.tar.gz`, `Cloak-Runtime-orbio-incognito-04618f6b.tar.gz`
-
-Mac Stable and GitHub Latest remain **0.10.10 (919)** and Homebrew remains **0.10.8 (774)**.
+If you want future pre-release previews ahead of Stable promotion, switch **Settings → General → Update Channel** to **Beta** in **All modes** (subscribed to [beta-appcast.xml](https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml)). The current public Stable release **0.11.1 (1277)** already supersedes the earlier [Mac 0.11.0 Beta (1188)](https://github.com/regents-ai/cloak/releases/tag/0.11.0-1188) build and is live on both GitHub Releases and Homebrew.
 
 ### Developing Side-by-Side (`Cloak Dev A`–`Z`)
 
@@ -107,7 +101,7 @@ Compare the result with the SHA-256 above and in the linked release’s checksum
 
 ## Install on Linux (`x64` & `ARM64`)
 
-Linux updates are manual. For [Linux 0.11.0-beta.1](https://github.com/regents-ai/cloak/releases/tag/linux-0.11.0-beta.1), run `uname -m` to identify your processor. Choose **x64** for `x86_64` or **ARM64** for `aarch64`. Download one [Linux package](/cloak/download#platform-linux) and the matching [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/linux-0.11.0-beta.1/SHA256SUMS.txt) into an empty folder.
+Linux updates are manual. For [Linux 0.11.1 Beta (`linux-0.11.1`)](https://github.com/regents-ai/cloak/releases/tag/linux-0.11.1), run `uname -m` to identify your processor. Choose **x64** for `x86_64` or **ARM64** for `aarch64`. Download one [Linux package](/cloak/download#platform-linux) and the matching [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/linux-0.11.1/SHA256SUMS.txt) into an empty folder.
 
 From that folder, verify the download. Continue only if the exact file you downloaded reports `OK`.
 
@@ -117,16 +111,16 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 
 Quit Cloak before upgrading. Use the command for your distribution and processor, then reopen Cloak:
 
-- **Debian 13 or Ubuntu 24.04+ on x64 (`108 MB`)** — `sudo apt install ./Regents.Cloak_0.11.0_amd64.deb` (SHA-256 `a9eeb47a230d848c96c1b542800654c948b18af5a417d2e12d7f9d37477f0894`)
-- **Debian 13 or Ubuntu 24.04+ on ARM64 (`100 MB`)** — `sudo apt install ./Regents.Cloak_0.11.0_arm64.deb` (SHA-256 `2962d76ff8affabc22a76334002a155a87c6efba3d6f8e3ef3c27c2812b6312f`)
-- **Fedora on x64 (`108 MB`)** — `sudo dnf install ./Regents.Cloak-0.11.0-1.x86_64.rpm` (SHA-256 `8ca6abf479dff3072c810d251e4170e8c7eeb8cbd1bc59cc628dc8a0b1ee1d45`)
-- **Fedora on ARM64 (`100 MB`)** — `sudo dnf install ./Regents.Cloak-0.11.0-1.aarch64.rpm` (SHA-256 `74e639bc54b35825000bdc5502e307cb134870daae83538100172a722d622d7d`)
+- **Debian 13 or Ubuntu 24.04+ on x64 (`110 MB`)** — `sudo apt install ./Regents.Cloak_0.11.1_amd64.deb` (SHA-256 `c41cb164c0d98b3997f0de81d63e93a945f2a53b311fcdcc235057b6e0bb8879`)
+- **Debian 13 or Ubuntu 24.04+ on ARM64 (`101 MB`)** — `sudo apt install ./Regents.Cloak_0.11.1_arm64.deb` (SHA-256 `95dfed35c028110a7ff502a368c1aeae7c0ef0c0c59e2466c029dbb2b1233504`)
+- **Fedora on x64 (`110 MB`)** — `sudo dnf install ./Regents.Cloak-0.11.1-1.x86_64.rpm` (SHA-256 `545aa7aec6f591b6340e95a6875914b8ef2632cf9eb654a4d8f85f76e08b4043`)
+- **Fedora on ARM64 (`101 MB`)** — `sudo dnf install ./Regents.Cloak-0.11.1-1.aarch64.rpm` (SHA-256 `4712ce58fc1af221064742f2de750e15289f4187e63a4fab30f8469e8bdc008f`)
 
-The **portable AppImage (`160 MB`, SHA-256 `eeb8ead40ff7801d711dc31c3427f5e6064ff37b1e5c96be5bc9afd61c22d410`)** runs on x64 only, including Arch Linux. If you're upgrading, replace the previous AppImage with the verified file. Run these commands in the folder where you keep it:
+The **portable AppImage (`161 MB`, SHA-256 `df24240f02c322eca8eddf32491e9dca61bb8ca9a4dce26ac74bd59986a46604`)** runs on x64 only, including Arch Linux. If you're upgrading, replace the previous AppImage with the verified file. Run these commands in the folder where you keep it:
 
 ```bash
-chmod +x Regents.Cloak_0.11.0_amd64.AppImage
-./Regents.Cloak_0.11.0_amd64.AppImage
+chmod +x Regents.Cloak_0.11.1_amd64.AppImage
+./Regents.Cloak_0.11.1_amd64.AppImage
 ```
 
 Linux workers use Landlock and bubblewrap for isolation; opt-in confined P2P model sharing requires the sharing helper and **Landlock ABI 4+** (Linux 6.7+). Cloak uses Freedesktop Secret Service with GNOME Keyring or KWallet for secrets.

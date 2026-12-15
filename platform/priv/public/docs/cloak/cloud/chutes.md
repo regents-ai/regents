@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
 
 **[Chutes](https://chutes.ai)** (`llm.chutes.ai`, Bittensor **Subnet 64 / SN64**) provides serverless decentralized GPU inference over an OpenAI-compatible API. Inside Cloak (`origin/main @ 7233aef9`), **Chutes runs over Standard HTTPS across macOS, Windows, and Linux** (with optional Tor routing). **Attested `ML-KEM-768` E2EE is not wired yet**—if you enable the **Require Attested E2EE** toggle, Cloak intentionally **fails closed with `HTTP 501 chutes_e2ee_not_configured`** rather than silently downgrading to plaintext HTTPS.
 

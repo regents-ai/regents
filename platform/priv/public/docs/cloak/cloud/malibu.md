@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
 
 **Malibu (`api.malibu.tech/v1`)** (**Cloud AI → Malibu** in Cloak `0.11.0` Beta) connects Malibu's OpenAI-compatible Apple Silicon inference network through Cloak's local Privacy Shield, Spend Guardrails, and localhost gateway (`127.0.0.1:8742`) without exposing your `mp_…` API key to local coding agents.
 

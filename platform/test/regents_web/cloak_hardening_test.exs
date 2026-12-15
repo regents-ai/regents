@@ -142,7 +142,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, win.exe_sha256)
 
       lin = Cloak.linux_beta_release()
-      assert lin.tag == "linux-0.11.0-beta.1"
+      assert lin.tag == "linux-0.11.1"
       assert String.contains?(hub_md, lin.tag)
       assert String.contains?(hub_md, lin.deb_x64_url)
       assert String.contains?(hub_md, lin.deb_x64_sha256)
@@ -167,7 +167,8 @@ defmodule RegentsWeb.CloakHardeningTest do
       refute String.contains?(hub_md, "26 MB")
       refute String.contains?(cloak_md, "26 MB")
       refute String.contains?(install_md, "26 MB")
-      assert String.contains?(install_md, "~112 MB")
+      refute String.contains?(install_md, "~112 MB")
+      assert String.contains?(install_md, "86 MB")
 
       releases = Cloak.platform_releases(rel)
       assert Map.keys(releases) |> Enum.sort() == ~w(android ios linux mac windows)
@@ -214,7 +215,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert hub_html =~ "Did I obtain the intended release?"
       assert hub_html =~ "What happens to my requests?"
       assert hub_html =~ "What protection applies to my existing tools?"
-      assert hub_html =~ "44 TLA+ formal models"
+      assert hub_html =~ "47 TLA+ formal models"
       assert hub_html =~ "/cloak/download/mac"
       assert hub_html =~ "/cloak/install#verify"
       refute hub_html =~ "/releases/latest/"
@@ -639,6 +640,7 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert html_conn.status == 200
+      assert html_conn.resp_body =~ "Mac 0.11.1 Stable (1277)"
       assert html_conn.resp_body =~ "Mac 0.11.0 Beta (1188)"
       assert html_conn.resp_body =~ "Mac 0.11.0 Beta (985)"
       assert html_conn.resp_body =~ "Mac 0.10.10 Stable (919)"
@@ -675,6 +677,7 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert md_conn.status == 200
+      assert md_conn.resp_body =~ "Mac 0.11.1 Stable (1277)"
       assert md_conn.resp_body =~ "Mac 0.11.0 Beta (1188)"
       assert md_conn.resp_body =~ "Mac 0.11.0 Beta (985)"
       assert md_conn.resp_body =~ "Mac 0.10.10 Stable (919)"
@@ -703,14 +706,14 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert md_conn.resp_body =~ "Mac 0.7.2 Beta (451)"
     end
 
-    test "fallback Cloak release pin matches 0.10.10-919 and /server.json links GitHub repository" do
+    test "fallback Cloak release pin matches 0.11.1-1277 and /server.json links GitHub repository" do
       rel = Cloak.release_checksums()
-      assert rel.tag == "0.10.10-919"
-      assert rel.release == "0.10.10"
+      assert rel.tag == "0.11.1-1277"
+      assert rel.release == "0.11.1"
       assert rel.channel == "Stable"
 
       assert rel.dmg_sha256 ==
-               "109feb4d36d7c5a81b55178a5d18ab1dad9e48e8f97d2d28242195d97217144b"
+               "29ad7656a18ed749c34e84bc5ad1172629294ddf6d4f91245220d57c995f0804"
 
       mac_beta = Cloak.mac_beta_release()
       assert mac_beta.version == "0.11.0"
@@ -745,24 +748,24 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert win.update_feed_url =~ "windows/beta-update.json"
 
       lin = Cloak.linux_beta_release()
-      assert lin.version == "0.11.0"
+      assert lin.version == "0.11.1"
       assert lin.channel == "Beta"
-      assert lin.tag == "linux-0.11.0-beta.1"
+      assert lin.tag == "linux-0.11.1"
 
       assert lin.deb_x64_sha256 ==
-               "a9eeb47a230d848c96c1b542800654c948b18af5a417d2e12d7f9d37477f0894"
+               "c41cb164c0d98b3997f0de81d63e93a945f2a53b311fcdcc235057b6e0bb8879"
 
       assert lin.rpm_x64_sha256 ==
-               "8ca6abf479dff3072c810d251e4170e8c7eeb8cbd1bc59cc628dc8a0b1ee1d45"
+               "545aa7aec6f591b6340e95a6875914b8ef2632cf9eb654a4d8f85f76e08b4043"
 
       assert lin.appimage_x64_sha256 ==
-               "eeb8ead40ff7801d711dc31c3427f5e6064ff37b1e5c96be5bc9afd61c22d410"
+               "df24240f02c322eca8eddf32491e9dca61bb8ca9a4dce26ac74bd59986a46604"
 
       assert lin.deb_arm64_sha256 ==
-               "2962d76ff8affabc22a76334002a155a87c6efba3d6f8e3ef3c27c2812b6312f"
+               "95dfed35c028110a7ff502a368c1aeae7c0ef0c0c59e2466c029dbb2b1233504"
 
       assert lin.rpm_arm64_sha256 ==
-               "74e639bc54b35825000bdc5502e307cb134870daae83538100172a722d622d7d"
+               "4712ce58fc1af221064742f2de750e15289f4187e63a4fab30f8469e8bdc008f"
 
       install_md = Cloak.install_markdown()
       assert install_md =~ rel.tag
@@ -834,7 +837,9 @@ defmodule RegentsWeb.CloakHardeningTest do
 
       assert resp.status == 200
       manifest = Jason.decode!(resp.resp_body)
-      assert manifest["schemaVersion"] == 1
+      assert manifest["schemaVersion"] == 2
+      assert manifest["releases"]["macos"]["version"] == "0.11.1"
+      assert manifest["releases"]["macos"]["channel"] == "stable"
       assert manifest["formalSummary"]["tlaModels"] == 47
       assert manifest["formalSummary"]["tlaConfigs"] == 219
       assert manifest["providerSummary"]["localRouteCount"] == 1
@@ -879,6 +884,173 @@ defmodule RegentsWeb.CloakHardeningTest do
         refute String.downcase(doc_resp.resp_body) =~ "zero-secret-leak proof"
         refute String.downcase(doc_resp.resp_body) =~ "lock-free c-abi"
         refute String.downcase(doc_resp.resp_body) =~ "zero third-party cloud"
+      end
+    end
+
+    test "parse_github_releases/2 and parse_sha256sums/1 validate live Windows/Linux releases and reject malformed/draft/moving payloads" do
+      sha_a = String.duplicate("a", 64)
+      sha_b = String.duplicate("b", 64)
+      sha_c = String.duplicate("c", 64)
+      sha_d = String.duplicate("d", 64)
+      sha_e = String.duplicate("e", 64)
+      sha_f = String.duplicate("f", 64)
+      sha_1 = String.duplicate("1", 64)
+
+      sums =
+        Cloak.parse_sha256sums("""
+        #{sha_c}  Regents.Cloak_0.11.2_amd64.deb
+        #{sha_d} *Regents.Cloak-0.11.2-1.x86_64.rpm
+        #{sha_e}  Regents.Cloak_0.11.2_amd64.AppImage
+        #{sha_f}  Regents.Cloak_0.11.2_arm64.deb
+        #{sha_1}  Regents.Cloak-0.11.2-1.aarch64.rpm
+        not-a-hash  ../evil.deb
+        """)
+
+      assert map_size(sums) == 5
+      assert sums["Regents.Cloak_0.11.2_amd64.deb"] == sha_c
+      assert sums["Regents.Cloak-0.11.2-1.x86_64.rpm"] == sha_d
+      refute Map.has_key?(sums, "../evil.deb")
+
+      payload = [
+        %{
+          "tag_name" => "windows-9.9.9",
+          "draft" => true,
+          "prerelease" => false,
+          "assets" => [
+            %{
+              "name" => "Regents.Cloak_9.9.9_x64-setup.exe",
+              "size" => 240_000_000,
+              "digest" => "sha256:#{sha_a}"
+            },
+            %{
+              "name" => "Regents.Cloak_9.9.9_x64_en-US.msi",
+              "size" => 300_000_000,
+              "digest" => "sha256:#{sha_b}"
+            }
+          ]
+        },
+        %{
+          "tag_name" => "windows-0.11.2",
+          "draft" => false,
+          "prerelease" => true,
+          "assets" => [
+            %{
+              "name" => "Regents.Cloak_0.11.2_x64-setup.exe",
+              "size" => 246_454_087,
+              "digest" => "sha256:#{String.upcase(sha_a)}",
+              "browser_download_url" => "https://evil.example/setup.exe"
+            },
+            %{
+              "name" => "Regents.Cloak_0.11.2_x64_en-US.msi",
+              "size" => 307_130_368,
+              "digest" => "sha256:#{sha_b}",
+              "browser_download_url" => "https://evil.example/app.msi"
+            }
+          ]
+        },
+        %{
+          "tag_name" => "linux-0.11.2",
+          "draft" => false,
+          "prerelease" => true,
+          "assets" => [
+            %{"name" => "Regents.Cloak_0.11.2_amd64.deb", "size" => 114_953_692},
+            %{"name" => "Regents.Cloak-0.11.2-1.x86_64.rpm", "size" => 114_948_922},
+            %{"name" => "Regents.Cloak_0.11.2_amd64.AppImage", "size" => 169_069_048},
+            %{"name" => "Regents.Cloak_0.11.2_arm64.deb", "size" => 106_334_078},
+            %{"name" => "Regents.Cloak-0.11.2-1.aarch64.rpm", "size" => 106_330_104}
+          ]
+        }
+      ]
+
+      assert {:ok, %{windows: win, linux: lin}} =
+               Cloak.parse_github_releases(payload, %{"linux-0.11.2" => sums})
+
+      assert win.tag == "windows-0.11.2"
+      assert win.version == "0.11.2"
+      assert win.channel == "Beta"
+      assert win.exe_sha256 == sha_a
+      assert win.msi_sha256 == sha_b
+      assert win.exe_size_label == "235 MB"
+      assert win.msi_size_label == "293 MB"
+
+      assert win.exe_url ==
+               "https://github.com/regents-ai/cloak/releases/download/windows-0.11.2/Regents.Cloak_0.11.2_x64-setup.exe"
+
+      refute win.exe_url =~ "evil.example"
+      refute win.exe_url =~ "/releases/latest/"
+
+      assert lin.tag == "linux-0.11.2"
+      assert lin.version == "0.11.2"
+      assert lin.channel == "Beta"
+      assert lin.deb_x64_sha256 == sha_c
+      assert lin.rpm_x64_sha256 == sha_d
+      assert lin.appimage_x64_sha256 == sha_e
+      assert lin.deb_arm64_sha256 == sha_f
+      assert lin.rpm_arm64_sha256 == sha_1
+      assert lin.deb_x64_size_label == "110 MB"
+      assert lin.appimage_x64_size_label == "161 MB"
+
+      assert lin.deb_x64_url ==
+               "https://github.com/regents-ai/cloak/releases/download/linux-0.11.2/Regents.Cloak_0.11.2_amd64.deb"
+
+      for bad <- [
+            [],
+            [
+              %{
+                "tag_name" => "windows-latest",
+                "draft" => false,
+                "assets" => [
+                  %{
+                    "name" => "Regents.Cloak_0.11.2_x64-setup.exe",
+                    "size" => 100,
+                    "digest" => "sha256:#{sha_a}"
+                  },
+                  %{
+                    "name" => "Regents.Cloak_0.11.2_x64_en-US.msi",
+                    "size" => 100,
+                    "digest" => "sha256:#{sha_b}"
+                  }
+                ]
+              }
+            ],
+            [
+              %{
+                "tag_name" => "windows-0.11.2",
+                "draft" => false,
+                "assets" => [
+                  %{
+                    "name" => "../evil-setup.exe",
+                    "size" => 100,
+                    "digest" => "sha256:#{sha_a}"
+                  },
+                  %{
+                    "name" => "Regents.Cloak_0.11.2_x64_en-US.msi",
+                    "size" => 100,
+                    "digest" => "sha256:#{sha_b}"
+                  }
+                ]
+              }
+            ],
+            [
+              %{
+                "tag_name" => "windows-0.11.2",
+                "draft" => false,
+                "assets" => [
+                  %{
+                    "name" => "Regents.Cloak_0.11.2_x64-setup.exe",
+                    "size" => 0,
+                    "digest" => "sha256:#{sha_a}"
+                  },
+                  %{
+                    "name" => "Regents.Cloak_0.11.2_x64_en-US.msi",
+                    "size" => 100,
+                    "digest" => "sha256:short"
+                  }
+                ]
+              }
+            ]
+          ] do
+        assert Cloak.parse_github_releases(bad) == :error
       end
     end
   end

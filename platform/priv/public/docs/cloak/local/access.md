@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
 
 **Local Access** (**Local → Offline Packs → Local Access** and **Local → Files / Inbox & Profile**) gives your offline Local AI chat rich context from your own folders, PDFs, codebases, personal memory, Apple PIM connectors, and **Portable AI Profile**—while building a **hard code-level wall** between your private files and every external network rail.
 

@@ -88,7 +88,7 @@ defmodule RegentsWeb.PublicDocuments do
   alias RegentsWeb.Techtree.PublicDocuments, as: TechtreeDocuments
 
   @paper_share_heading "Daily Research Papers Reviewed by ChatGPT Pro"
-  @cloak_docs_release "0.11.0"
+  @cloak_docs_release "0.11.1"
   @site_name "Regents Labs"
   @description "The community-owned agentic product lab behind Patchbay, Autolaunch, Techtree, Keyfleet and Cloak. Explore REGENT staking, redemption and developer documentation."
 
@@ -260,7 +260,10 @@ defmodule RegentsWeb.PublicDocuments do
   def document("/"), do: %{markdown: RegentsWeb.HomeLive.agent_markdown()}
   def document("/app"), do: %{title: "Overview", markdown: RegentsWeb.RegentOpsLive.markdown()}
   def document("/privacy"), do: %{markdown: Regents.Legal.markdown(:privacy)}
-  def document("/privacy/delete-account"), do: %{markdown: Regents.Legal.markdown(:delete_account)}
+
+  def document("/privacy/delete-account"),
+    do: %{markdown: Regents.Legal.markdown(:delete_account)}
+
   def document("/terms"), do: %{markdown: Regents.Legal.markdown(:terms)}
   def document("/start"), do: %{markdown: RegentsWeb.Account.AgentStart.markdown()}
   def document("/cloak"), do: %{markdown: RegentsWeb.Cloak.markdown()}

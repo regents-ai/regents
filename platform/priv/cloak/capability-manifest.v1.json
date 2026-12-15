@@ -1,19 +1,20 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "generatedBy": "scripts/generate_capability_manifest.py",
+  "evidenceSource": "reference/verification-evidence.v1.json",
   "releases": {
     "macos": {
-      "version": "0.11.0",
-      "channel": "beta",
+      "version": "0.11.1",
+      "channel": "stable",
       "betaUpdateFeed": "https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml",
       "stableUpdateFeed": "https://github.com/regents-ai/cloak/releases/latest/download/appcast.xml"
     },
     "windows": {
-      "version": "0.11.0",
+      "version": "0.11.1",
       "channel": "beta"
     },
     "linux": {
-      "version": "0.11.0",
+      "version": "0.11.1",
       "channel": "beta"
     }
   },
@@ -55,89 +56,317 @@
       "id": "strict_offline_pauses_updates",
       "pillar": "Security & Updates",
       "platform": "macos",
-      "release": "0.11.0-beta",
+      "release": "0.11.1-beta",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "enabled_when_offline_session_active",
       "enforcementSite": "app/Sources/RegentsCloak/Updates.swift:profileAllowsClearnetUpdates",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "macos": "wired"
+      },
+      "behavioralVerification": {
+        "overallStatus": "awaiting_behavioral_verification",
+        "requiredPlatforms": [
+          "macos"
+        ],
+        "trackedFiles": [
+          "app/Sources/RegentsCloak/Updates.swift"
+        ],
+        "liveFilesSha256": "sha256:418857aa69c869fec5cb0acc35d03d2423d719abe5c90c6d4bb9bd222c87557e",
+        "platforms": {
+          "macos": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:418857aa69c869fec5cb0acc35d03d2423d719abe5c90c6d4bb9bd222c87557e",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          }
+        }
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Not yet bound to a signed shipped release artifact; source-tree version strings do not establish release availability."
+      },
       "verificationEvidence": [
         "source_inspection",
         "scripts/test_capability_manifest.py"
       ],
-      "statusTier": "enforced",
-      "releaseDeltaNote": "0.10.x Stable README documented Strict Offline Session as separate from Sparkle updates; 0.11.0-beta explicitly pauses clearnet update checks while Strict Offline Session is enforced."
+      "statusTier": "implemented",
+      "releaseDeltaNote": "0.10.x Stable README documented Strict Offline Session as separate from Sparkle updates; 0.11.0-beta source pauses clearnet update checks while Strict Offline Session is enforced (awaits compiled macOS behavioral record to graduate beyond implemented)."
     },
     {
       "id": "memory_benchmark_live_gate",
       "pillar": "Verification & Resource Control",
       "platform": "cross_platform",
-      "release": "0.11.0-beta",
+      "release": "0.11.1-beta",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "fail_closed_on_missing_sample",
       "enforcementSite": "scripts/bench_memory.py:sample_process",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "cross_platform": "wired"
+      },
+      "behavioralVerification": {
+        "overallStatus": "passed",
+        "requiredPlatforms": [
+          "cross_platform"
+        ],
+        "trackedFiles": [
+          "scripts/bench_memory.py",
+          "scripts/test_bench_memory.py"
+        ],
+        "liveFilesSha256": "sha256:47709b3d7ce3bc972b1b003c77590e61908e1fcb3c705ef547dd92455e404c9a",
+        "platforms": {
+          "cross_platform": {
+            "status": "passed",
+            "verifiedFilesSha256": "sha256:47709b3d7ce3bc972b1b003c77590e61908e1fcb3c705ef547dd92455e404c9a",
+            "expectedFilesSha256": "sha256:47709b3d7ce3bc972b1b003c77590e61908e1fcb3c705ef547dd92455e404c9a",
+            "command": "python3 -m unittest scripts/test_bench_memory.py -v",
+            "suite": "scripts/test_bench_memory.py",
+            "configuration": "python3-unittest",
+            "candidateCommitSha": "7bdab2fa40adc062895a464c0973849730c81efd",
+            "recordedAt": "2026-12-14T19:15:00Z"
+          }
+        }
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Developer/CI benchmark gate; not a shipped end-user binary."
+      },
       "verificationEvidence": [
         "scripts/test_bench_memory.py"
       ],
       "statusTier": "enforced",
-      "releaseDeltaNote": "Static source checks (--static-checks / --smoke) are explicitly separated from runtime memory sampling (--live-pid / --live-tree-pid), which fails closed on missing samples."
+      "releaseDeltaNote": "Static source checks (--static-checks / --smoke) are explicitly separated from runtime memory sampling (--live-pid / --live-tree-pid), which fails closed on missing samples and is behaviorally verified by scripts/test_bench_memory.py."
     },
     {
       "id": "authoritative_policy_hash",
       "pillar": "Personal Agent Home & Policy",
-      "platform": "cross_platform",
-      "release": "0.11.0-beta",
+      "platform": "macos_and_rust_core",
+      "release": "0.11.1-beta",
       "featureGate": "none",
       "runtimePackDependency": null,
-      "defaultState": "rust_jcs_authoritative",
+      "defaultState": "rust_jcs_authoritative_wired_awaiting_compiled_verification",
       "enforcementSite": "core/crates/cloak-core/src/agent_home.rs:PolicyDimensions::canonical_hash",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "rustCore": "wired",
+        "macos": "wired",
+        "windows": "pending",
+        "linux": "pending",
+        "ios": "pending",
+        "android": "pending"
+      },
+      "behavioralVerification": {
+        "overallStatus": "awaiting_behavioral_verification",
+        "requiredPlatforms": [
+          "rust_core",
+          "macos"
+        ],
+        "trackedFiles": [
+          "app/Sources/CloakControl/PersonalAgentHome.swift",
+          "app/Sources/RegentsCloak/ConnectedApps/AgentHomeView.swift",
+          "core/crates/cloak-core/src/agent_home.rs"
+        ],
+        "liveFilesSha256": "sha256:be924361fa94cca3cbf8dea0b8a65c0dab786772e254ae95222dfc91f05d7324",
+        "platforms": {
+          "rust_core": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:be924361fa94cca3cbf8dea0b8a65c0dab786772e254ae95222dfc91f05d7324",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "macos": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:be924361fa94cca3cbf8dea0b8a65c0dab786772e254ae95222dfc91f05d7324",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          }
+        }
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Not yet bound to a signed shipped release artifact; source-tree version strings do not establish release availability."
+      },
       "verificationEvidence": [
         "core/crates/cloak-core/src/jcs.rs",
-        "reference/fixtures/jcs-policy-vectors.v1.json"
+        "reference/fixtures/jcs-policy-vectors.v1.json",
+        "app/Sources/RegentsCloak/ConnectedApps/AgentHomeView.swift"
       ],
       "statusTier": "implemented",
-      "releaseDeltaNote": "Rust RFC 8785 JCS produces authoritative hashes; Swift AuthoritativePolicyHash & throwing localPreviewDigest() boundary is implemented and verified against shared fixtures (pending full live Rust/Swift build slot)."
+      "releaseDeltaNote": "Rust RFC 8785 JCS produces authoritative posture hashes and macOS AgentHomeView wires requireAuthoritativeHash(); Windows/Linux/mobile callers remain pending, and enforced promotion requires passing rust_core + macos compiled verification bound to the live source hash."
     },
     {
       "id": "exact_effect_approval_binding_v3",
       "pillar": "Approvals & Mobile Companion",
-      "platform": "cross_platform",
-      "release": "0.11.0-beta",
+      "platform": "macos_and_rust_core",
+      "release": "0.11.1-beta",
       "featureGate": "none",
       "runtimePackDependency": null,
-      "defaultState": "contract_implemented_pending_full_dispatch_cutover",
-      "enforcementSite": "core/crates/cloak-core/src/approval_contract.rs",
+      "defaultState": "handoff_v3_required_and_recoverable_awaiting_compiled_verification",
+      "enforcementSite": "core/crates/cloak-core/src/agent_home.rs:Proposal::verify_approval_binding_v3",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "rustCore": "wired",
+        "macos": "wired",
+        "windows": "pending",
+        "linux": "pending",
+        "ios": "pending",
+        "android": "pending"
+      },
+      "behavioralVerification": {
+        "overallStatus": "awaiting_behavioral_verification",
+        "requiredPlatforms": [
+          "rust_core",
+          "macos"
+        ],
+        "trackedFiles": [
+          "app/Sources/CloakControl/PersonalAgentHome.swift",
+          "app/Sources/RegentsCloak/ConnectedApps/AgentHomeView.swift",
+          "core/crates/cloak-core/src/agent_home.rs",
+          "core/crates/cloak-core/src/approval_contract.rs"
+        ],
+        "liveFilesSha256": "sha256:2de4831ff18189d1b10b9065fbe9bc068082d7f18a5344eaf8a86f9f17cfdb0f",
+        "platforms": {
+          "rust_core": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:2de4831ff18189d1b10b9065fbe9bc068082d7f18a5344eaf8a86f9f17cfdb0f",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "macos": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:2de4831ff18189d1b10b9065fbe9bc068082d7f18a5344eaf8a86f9f17cfdb0f",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          }
+        }
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Not yet bound to a signed shipped release artifact; source-tree version strings do not establish release availability."
+      },
       "verificationEvidence": [
+        "core/crates/cloak-core/src/agent_home.rs#approval_binding_v3_enforcement_tests",
+        "core/crates/cloak-core/src/approval_contract.rs#tests",
         "handoff/companion_v3_test.go",
         "reference/fixtures/jcs-policy-vectors.v1.json"
       ],
       "statusTier": "implemented",
-      "releaseDeltaNote": "Contract implemented across Rust, Swift, Go handoff (decision-bound v3 verifier), iOS, and Android; desktop UI/caller cutover from v1/v2 to v3 execution-time revalidation is queued after compiled verification."
+      "releaseDeltaNote": "Explicit V3 requirement enforced in Rust + macOS preflight for cloak_pack_save_handoff (legacy pre-V3 drafts preserved for re-rehearsal; recoverable durable handoff commits via JobJournal). Non-handoff domains (Taskmarket/Arkhai/Science/Mobile dispatch) remain separate follow-ups, and enforced promotion requires compiled rust_core + macos behavioral evidence."
     },
     {
       "id": "universal_memory_governor",
       "pillar": "Local AI & Work Serving",
-      "platform": "cross_platform",
-      "release": "0.11.0-beta",
+      "platform": "macos_and_rust_core",
+      "release": "0.11.1-beta",
       "featureGate": "none",
       "runtimePackDependency": null,
-      "defaultState": "heavy_and_auxiliary_admission_enforced_work_leases_implemented",
-      "enforcementSite": "core/crates/cloak-core/src/memory_governor.rs",
+      "defaultState": "acknowledged_preemption_and_fail_closed_readiness_wired_macos",
+      "enforcementSite": "core/crates/cloak-ffi/src/handles.rs:MemoryGovernor",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "rustCore": "wired",
+        "macos": "wired",
+        "windows": "pending",
+        "linux": "pending"
+      },
+      "behavioralVerification": {
+        "overallStatus": "awaiting_behavioral_verification",
+        "requiredPlatforms": [
+          "rust_core",
+          "macos"
+        ],
+        "trackedFiles": [
+          "app/Sources/CloakAntseed/ColonyWorker.swift",
+          "app/Sources/CloakDarkbloom/DarkbloomMode.swift",
+          "app/Sources/CloakSupervisor/MlxServeManagedRuntime.swift",
+          "app/Sources/CloakSupervisor/Supervisor.swift",
+          "app/Sources/RegentsCloak/App/AppDelegate.swift",
+          "app/Sources/RegentsCloak/LocalWork/MalibuStore.swift",
+          "core/crates/cloak-core/src/memory_governor.rs",
+          "core/crates/cloak-ffi/src/handles.rs"
+        ],
+        "liveFilesSha256": "sha256:3f78835bff25003e1b2776a673013ecba21e2a3684131334df130249b098b206",
+        "platforms": {
+          "rust_core": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:3f78835bff25003e1b2776a673013ecba21e2a3684131334df130249b098b206",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "macos": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:3f78835bff25003e1b2776a673013ecba21e2a3684131334df130249b098b206",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          }
+        }
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Not yet bound to a signed shipped release artifact; source-tree version strings do not establish release availability."
+      },
       "verificationEvidence": [
-        "core/crates/cloak-core/src/memory_governor.rs#tests"
+        "core/crates/cloak-core/src/memory_governor.rs#tests",
+        "core/crates/cloak-ffi/src/handles.rs#work_lease_tests",
+        "app/Sources/CloakSupervisor/Supervisor.swift"
       ],
       "statusTier": "implemented",
-      "releaseDeltaNote": "Closed auxiliary and heavy reacquire-resize bypasses in MemoryGovernor and implemented 5-tier LeasePriority, single-GPU WorkLeaseKind default, and ModelEvictionOwnershipRegistry; Work-host caller wiring and live compiled tests are queued."
+      "releaseDeltaNote": "MemoryGovernor retains preempted Work reservations until confirmed stop with monotonic lease tokens, fails closed when governor init/config/RPC is unavailable, auto-preempts Darkbloom and Antseed Colony on macOS, and tracks Malibu honestly as nonPreemptible. Windows/Linux Work leases and unmanaged auxiliaries (AgentBox VM/Voice/LoRA/Notebooks/Provers) remain pending, and enforced promotion requires compiled rust_core + macos verification."
     },
     {
       "id": "property_matched_route_failover",
       "pillar": "Private Cloud & Cloak Incognito",
-      "platform": "cross_platform",
-      "release": "0.11.0-beta",
+      "platform": "rust_core",
+      "release": "0.11.1-beta",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "contract_implemented_pending_router_wiring",
       "enforcementSite": "core/crates/cloak-core/src/route_eligibility.rs",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "rustCore": "pending",
+        "macos": "pending",
+        "windows": "pending",
+        "linux": "pending"
+      },
+      "behavioralVerification": {
+        "overallStatus": "awaiting_caller_wiring",
+        "requiredPlatforms": [
+          "rust_core"
+        ],
+        "trackedFiles": [
+          "core/crates/cloak-core/src/route_eligibility.rs"
+        ],
+        "liveFilesSha256": "sha256:b69b52179efac1be4259cd0be3ef9c9333c59a701f4249b02154cf15e8f17e30",
+        "platforms": {}
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Not yet bound to a signed shipped release artifact; source-tree version strings do not establish release availability."
+      },
       "verificationEvidence": [
         "reference/provider-catalog.v1.json",
         "core/crates/cloak-core/src/route_eligibility.rs#tests"
@@ -148,28 +377,76 @@
     {
       "id": "bounded_observation_receipts_v2",
       "pillar": "Trust, Receipts & Research",
-      "platform": "cross_platform",
-      "release": "0.11.0-beta",
+      "platform": "macos_and_rust_core",
+      "release": "0.11.1-beta",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "cross_platform_bounds_implemented",
       "enforcementSite": "app/Sources/CloakChat/CloudReceiptBundle.swift",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "rustCore": "pending",
+        "macos": "pending",
+        "windows": "pending",
+        "linux": "pending"
+      },
+      "behavioralVerification": {
+        "overallStatus": "awaiting_caller_wiring",
+        "requiredPlatforms": [
+          "rust_core",
+          "macos"
+        ],
+        "trackedFiles": [
+          "core/crates/cloak-core/src/observation_receipt.rs",
+          "app/Sources/CloakChat/CloudReceiptBundle.swift"
+        ],
+        "liveFilesSha256": "sha256:5db6c8d0d0a5a2d40bdce2ba0cf19acc7e41ca41f4aadccc3ce8f68d8d4ca43b",
+        "platforms": {}
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Not yet bound to a signed shipped release artifact; source-tree version strings do not establish release availability."
+      },
       "verificationEvidence": [
         "core/crates/cloak-core/src/trust_bundle.rs",
         "core/crates/cloak-core/src/observation_receipt.rs"
       ],
       "statusTier": "implemented",
-      "releaseDeltaNote": "Added bounded ObservationBounds across Swift CloudReceiptBundle and Rust trust_bundle.rs plus standalone ObservationReceiptV2 / hardware-probe / sanitized-media schemas; awaiting compiled cross-platform verification."
+      "releaseDeltaNote": "Added bounded ObservationBounds across Swift CloudReceiptBundle and Rust trust_bundle.rs plus standalone ObservationReceiptV2 / hardware-probe / sanitized-media schemas; awaiting caller wiring and compiled verification."
     },
     {
       "id": "tuf_signed_attestation_pin_updates",
       "pillar": "Trust & Verification",
-      "platform": "cross_platform",
-      "release": "0.11.0-beta",
+      "platform": "rust_core",
+      "release": "0.11.1-beta",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "metadata_validator_implemented_pending_crypto_root_wiring",
       "enforcementSite": "core/crates/cloak-core/src/pin_updates.rs",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "rustCore": "pending",
+        "macos": "pending",
+        "windows": "pending",
+        "linux": "pending"
+      },
+      "behavioralVerification": {
+        "overallStatus": "awaiting_caller_wiring",
+        "requiredPlatforms": [
+          "rust_core"
+        ],
+        "trackedFiles": [
+          "core/crates/cloak-core/src/pin_updates.rs"
+        ],
+        "liveFilesSha256": "sha256:4bfc68c0425bf025b0e34cecebd57f8b0c35478487370101d481d1d4c3f47457",
+        "platforms": {}
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Not yet bound to a signed shipped release artifact; source-tree version strings do not establish release availability."
+      },
       "verificationEvidence": [
         "core/crates/cloak-core/src/pin_updates.rs#tests"
       ],
@@ -180,30 +457,71 @@
       "id": "local_server_discovery_read_only",
       "pillar": "Local AI",
       "platform": "macos",
-      "release": "0.11.0-beta",
+      "release": "0.11.1-beta",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "read_only_discovery",
       "enforcementSite": "app/Sources/CloakChat/LocalServerDiscovery.swift",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "macos": "wired"
+      },
+      "behavioralVerification": {
+        "overallStatus": "awaiting_behavioral_verification",
+        "requiredPlatforms": [
+          "macos"
+        ],
+        "trackedFiles": [
+          "app/Sources/CloakChat/LocalServerDiscovery.swift",
+          "app/Sources/CloakChat/SecurityProfile.swift"
+        ],
+        "liveFilesSha256": "sha256:5a4d874fa5b74bf7927a8b74e03ed815db7107ecf971b8dd752b9e7c5b37de27",
+        "platforms": {}
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Not yet bound to a signed shipped release artifact; source-tree version strings do not establish release availability."
+      },
       "verificationEvidence": [
         "app/Sources/CloakChat/SecurityProfile.swift"
       ],
-      "statusTier": "enforced",
+      "statusTier": "implemented",
       "releaseDeltaNote": "Probes 127.0.0.1 read-only by default; loopback binding does not prove an external local server keeps traffic on-device."
     },
     {
       "id": "model_artifact_clone_reuse",
       "pillar": "Local AI & Work Serving",
-      "platform": "cross_platform",
-      "release": "0.11.0-beta",
+      "platform": "rust_core",
+      "release": "0.11.1-beta",
       "featureGate": "none",
       "runtimePackDependency": null,
       "defaultState": "apfs_clone_or_reflink_with_copy_fallback",
       "enforcementSite": "core/crates/cloak-core/src/models.rs",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "rustCore": "wired"
+      },
+      "behavioralVerification": {
+        "overallStatus": "awaiting_behavioral_verification",
+        "requiredPlatforms": [
+          "rust_core"
+        ],
+        "trackedFiles": [
+          "core/crates/cloak-core/src/models.rs"
+        ],
+        "liveFilesSha256": "sha256:65d0fdec179806a94e0a5ec505a1db782d96de61ed59c1318f34d69d01f6f12c",
+        "platforms": {}
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Not yet bound to a signed shipped release artifact; source-tree version strings do not establish release availability."
+      },
       "verificationEvidence": [
         "core/crates/cloak-core/src/models.rs#tests"
       ],
-      "statusTier": "enforced",
+      "statusTier": "implemented",
       "releaseDeltaNote": "APFS clones / Linux reflinks share unmodified blocks on the same volume with SHA-256 verification; additional storage allocates on divergence and resident/GPU memory is not shared."
     }
   ],
@@ -296,7 +614,7 @@
       "executionLocation": "routedGatewayAndHost",
       "accountLinkage": "singleWallet",
       "retentionKind": "zeroRetentionContract",
-      "cancellationSemantics": "nonCancellableOnceAccepted",
+      "cancellationSemantics": "streamAbortBestEffort",
       "supportedPlatforms": {
         "macos": true,
         "linux": true,

@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
 
 [Antseed ↗](https://antseed.com) matches buyers of AI inference with providers. Full `Colony`, `Network`, `Use`, `Serve`, and `ANTS` tabs are live in **Mac `0.11.0-1188` Beta** (and earlier `0.10.9` / `0.10.10` Mac builds). **Windows and Linux `0.11.0-beta.1`** add read-only **Antscan Network** offer browsing under Local Work, and mobile does not include Antseed yet.
 

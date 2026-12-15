@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
 
 Cloak separates **documented**, **source-observed**, **implemented**, **released**, **active**, and **enforced** claims across every security surface. Inspect the machine-readable manifest anytime at [`/cloak/capabilities.json`](/cloak/capabilities.json) or locally via `cloak capabilities --json`.
 

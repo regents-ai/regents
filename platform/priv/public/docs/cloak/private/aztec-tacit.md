@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
 
 Cloak's **Private** workspace tracks four emerging shielded-execution and post-quantum verification tracks strictly behind compile-time dev flags and production-exclusion gates—**Zama Confidential Tokens**, **SEAL (Sepolia)**, **Aztec Stage 1**, and **Tacit & STARFISH V2**—while shipping honest post-quantum hardening in production `Cloak.app` today.
 

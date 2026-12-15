@@ -178,8 +178,12 @@ defmodule RegentsWeb.MarketingProductLive do
   defp maybe_refresh_cloak_release(socket, product)
        when product in [:cloak, :cloak_download_hub, :cloak_install] do
     if connected?(socket) do
-      maybe_start_async(socket, :cloak_latest_release, not Cloak.latest_release_fresh?(), fn ->
+      socket
+      |> maybe_start_async(:cloak_latest_release, not Cloak.latest_release_fresh?(), fn ->
         Cloak.refresh_latest_release()
+      end)
+      |> maybe_start_async(:cloak_platform_releases, not Cloak.platform_releases_fresh?(), fn ->
+        Cloak.refresh_platform_releases()
       end)
     else
       socket
@@ -213,6 +217,18 @@ defmodule RegentsWeb.MarketingProductLive do
        cloak_release_tag: release.tag,
        structured_data: Cloak.structured_data(checksums)
      )}
+  end
+
+  def handle_async(
+        :cloak_platform_releases,
+        {:ok, {:ok, _releases}},
+        %{assigns: %{product: :cloak_download}} = socket
+      ) do
+    {:noreply, socket}
+  end
+
+  def handle_async(:cloak_platform_releases, {:ok, {:ok, _releases}}, socket) do
+    {:noreply, assign(socket, :cloak_checksums, Cloak.release_checksums())}
   end
 
   def handle_async(_name, _result, socket) do

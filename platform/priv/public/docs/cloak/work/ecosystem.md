@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} Beta (Mac Stable: 0.10.10)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable · Win/Linux Beta)**
 
 Alongside [Darkbloom](/docs/cloak/work/darkbloom), [Taskmarket](/docs/cloak/work/taskmarket), [Antseed Colony](/docs/cloak/work/antseed), [Bio & Molecule](/docs/cloak/work/bio-molecule), and [Yukon Research Workbench](/docs/cloak/work/yukon), Cloak `0.11.0-1188` Mac Beta unites four additional **Work** surfaces—**Arkhai SCM / Alkahest**, **IMD**, **POIDH**, and **Malibu**—inside one supervised 10-integration Work cockpit where agents do the legwork and you remain the sole authority for money, uploads, and external browser links (`↗`).
 
