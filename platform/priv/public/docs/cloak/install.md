@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
 
 Regents Cloak ships native installers for **macOS** (Apple silicon), **Windows** (`x64`), and **Linux** (`x64` and `ARM64`), plus **iOS** and **Android** mobile companions. Choose your platform on the [download page](/cloak/download). Before opening a file, check its exact name and SHA-256 against the matching [release on GitHub](https://github.com/regents-ai/cloak/releases).
 
@@ -85,25 +85,25 @@ Copy the signed bundle to `/Applications/Cloak Dev A.app` and remove the build-t
 
 ## Install on Windows (Windows 11 x64)
 
-For [Windows 0.11.1 Beta (`windows-0.11.1`)](https://github.com/regents-ai/cloak/releases/tag/windows-0.11.1), download **Setup** (`240 MB`) or **MSI** (`300 MB`) for Windows 11 x64. These installers lack a Windows Authenticode code signature, so SmartScreen may prompt you. The matching `.sig` files sign in-app updates via [windows/beta-update.json](https://raw.githubusercontent.com/regents-ai/cloak/main/windows/beta-update.json), and [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/windows-0.11.1/SHA256SUMS.txt) publishes both checksums.
+For [Windows 0.11.3 Beta (`windows-0.11.3`)](https://github.com/regents-ai/cloak/releases/tag/windows-0.11.3), download **Setup** (`242 MB`) or **MSI** (`302 MB`) for Windows 11 x64. These installers lack a Windows Authenticode code signature, so SmartScreen may prompt you. The matching Tauri minisign `.sig` files sign in-app updates via [windows/beta-update.json](https://raw.githubusercontent.com/regents-ai/cloak/main/windows/beta-update.json), and [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/windows-0.11.3/SHA256SUMS.txt) publishes both checksums.
 
 In PowerShell, run the line for your installer if you saved it in Downloads:
 
 ```powershell
-Get-FileHash "$HOME\Downloads\Regents.Cloak_0.11.1_x64-setup.exe" -Algorithm SHA256
-Get-FileHash "$HOME\Downloads\Regents.Cloak_0.11.1_x64_en-US.msi" -Algorithm SHA256
+Get-FileHash "$HOME\Downloads\Regents.Cloak_0.11.3_x64-setup.exe" -Algorithm SHA256
+Get-FileHash "$HOME\Downloads\Regents.Cloak_0.11.3_x64_en-US.msi" -Algorithm SHA256
 ```
 
 Expected SHA-256 digests:
 
-- `Regents.Cloak_0.11.1_x64-setup.exe` (`252,105,371` bytes / `240 MB`): `14f97c18d92954ed3858a68fe03738e484f4d82b4073bdf8e78c098a01531a61`
-- `Regents.Cloak_0.11.1_x64_en-US.msi` (`314,482,688` bytes / `300 MB`): `cd25f8cd17bd08583a4a7be6c263bf02c24999918309afb36b9e8d6d4dba15f4`
+- `Regents.Cloak_0.11.3_x64-setup.exe` (`253,798,422` bytes / `242 MB`): `fd413cf3a2d5abea3b99cc9cbd6aecf03b5fe9b3db0b002be05fe8e5f96d3708`
+- `Regents.Cloak_0.11.3_x64_en-US.msi` (`316,846,080` bytes / `302 MB`): `46ca7116d64c6034d70008bc97bbc81dfec7eef50f2a2a32942b6f0107a25efa`
 
 Compare the result with the SHA-256 above and in the linked release’s checksum table. Stop if it differs. Run the matching installer, then open Cloak.
 
 ## Install on Linux (`x64` & `ARM64`)
 
-Linux updates are manual. For [Linux 0.11.1 Beta (`linux-0.11.1`)](https://github.com/regents-ai/cloak/releases/tag/linux-0.11.1), run `uname -m` to identify your processor. Choose **x64** for `x86_64` or **ARM64** for `aarch64`. Download one [Linux package](/cloak/download#platform-linux) and the matching [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/linux-0.11.1/SHA256SUMS.txt) into an empty folder.
+Linux updates are manual. For [Linux 0.11.3 Beta (`linux-0.11.3`, Vulkan `llama.cpp`)](https://github.com/regents-ai/cloak/releases/tag/linux-0.11.3), run `uname -m` to identify your processor. Choose **x64** for `x86_64` or **ARM64** for `aarch64`. Download one [Linux package](/cloak/download#platform-linux) and the matching [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/linux-0.11.3/SHA256SUMS.txt) into an empty folder.
 
 From that folder, verify the download. Continue only if the exact file you downloaded reports `OK`.
 
@@ -113,16 +113,16 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 
 Quit Cloak before upgrading. Use the command for your distribution and processor, then reopen Cloak:
 
-- **Debian 13 or Ubuntu 24.04+ on x64 (`110 MB`)** — `sudo apt install ./Regents.Cloak_0.11.1_amd64.deb` (SHA-256 `c41cb164c0d98b3997f0de81d63e93a945f2a53b311fcdcc235057b6e0bb8879`)
-- **Debian 13 or Ubuntu 24.04+ on ARM64 (`101 MB`)** — `sudo apt install ./Regents.Cloak_0.11.1_arm64.deb` (SHA-256 `95dfed35c028110a7ff502a368c1aeae7c0ef0c0c59e2466c029dbb2b1233504`)
-- **Fedora on x64 (`110 MB`)** — `sudo dnf install ./Regents.Cloak-0.11.1-1.x86_64.rpm` (SHA-256 `545aa7aec6f591b6340e95a6875914b8ef2632cf9eb654a4d8f85f76e08b4043`)
-- **Fedora on ARM64 (`101 MB`)** — `sudo dnf install ./Regents.Cloak-0.11.1-1.aarch64.rpm` (SHA-256 `4712ce58fc1af221064742f2de750e15289f4187e63a4fab30f8469e8bdc008f`)
+- **Debian 13 or Ubuntu 24.04+ on x64 (`112 MB`, `117,347,558` B)** — `sudo apt install ./Regents.Cloak_0.11.3_amd64.deb` (SHA-256 `dac3088a7e0955f0aa8a711a28303f18fdaf27ffccbb472db52f8b4e367a239b`)
+- **Debian 13 or Ubuntu 24.04+ on ARM64 (`104 MB`, `108,598,612` B)** — `sudo apt install ./Regents.Cloak_0.11.3_arm64.deb` (SHA-256 `37514657da634770ad294041aa65043bdf10abf414a1b0199e3d1085b240577f`)
+- **Fedora on x64 (`112 MB`, `117,323,460` B)** — `sudo dnf install ./Regents.Cloak-0.11.3-1.x86_64.rpm` (SHA-256 `8723f2bc7c58dfa27a4399e359f82191e86e3c746018b19db859b8213df6fc71`)
+- **Fedora on ARM64 (`104 MB`, `108,584,207` B)** — `sudo dnf install ./Regents.Cloak-0.11.3-1.aarch64.rpm` (SHA-256 `8dc4649e55e58b975d69cf8538b96eda479d74a3c1dd1c93524b7d21cb45b272`)
 
-The **portable AppImage (`161 MB`, SHA-256 `df24240f02c322eca8eddf32491e9dca61bb8ca9a4dce26ac74bd59986a46604`)** runs on x64 only, including Arch Linux. Keep the previous AppImage until the new one opens. Quit Cloak and run these commands from the folder containing the verified download. If your browser renamed the file, use its exact name in both commands.
+The **portable AppImage (`163 MB`, `171,182,584` B, SHA-256 `c5c646c3730456ed338eedc95fd2b073685aa4e961d75aa50597e44d615fa77b`)** runs on x64 only, including Arch Linux. Keep the previous AppImage until the new one opens. Quit Cloak and run these commands from the folder containing the verified download. If your browser renamed the file, use its exact name in both commands.
 
 ```bash
-chmod +x Regents.Cloak_0.11.1_amd64.AppImage
-./Regents.Cloak_0.11.1_amd64.AppImage
+chmod +x Regents.Cloak_0.11.3_amd64.AppImage
+./Regents.Cloak_0.11.3_amd64.AppImage
 ```
 
 If the new file fails to open, reopen the previous copy.

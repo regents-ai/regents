@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
 
 **Cloud AI** (`⌘⌥3` / `Ctrl+Alt+3`) lets you compare remote providers and choose how to connect. Each provider has its own billing, account and privacy terms.
 

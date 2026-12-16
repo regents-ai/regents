@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
 
 **[Venice](https://venice.ai)** (`api.venice.ai/api/v1`) is built around permissionless, uncensored open-weight inference with flexible privacy-first billing: pay via **Base `USDC` HTTP `x402` (`EIP-3009`)**, a **Venice API key** / **$DIEM** balance, or a **self-custodial card / Stripe Link / Apple Pay** top-up straight into your Base wallet—all without locking yourself into centralized model filters or surveillance subscriptions.
 

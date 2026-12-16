@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
 
 **[Engy](https://engy.ai)** (`api.engy.ai/v1`, Bittensor **Subnet 53 / SN53**) focuses on **verified, zero-data-retention inference** across frontier open models—exposing per-request toggles for **certified Zero Data Retention (`x-engy-zdr`)**, **regional routing (`x-engy-region`)**, and **TOPLOC cryptographic verification (`x-engy-proof`)** using straightforward prepaid credits with no TAO wallet setup.
 

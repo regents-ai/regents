@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
 
 **[OpenGradient](https://docs.opengradient.ai)** brings cryptographically verifiable AI execution and decentralized agent infrastructure—powering ecosystems like BitQuant and MemSync—into Regents Cloak through **two distinct, explicitly separated tracks**: **OpenGradient Private (`OHTTP`)** for oblivious HTTP relay routing with your account API key, and **OpenGradient Verified (`$OPG x402`)** for hardware-attested Base `$OPG` Permit2 settlements with local receipt signature verification.
 

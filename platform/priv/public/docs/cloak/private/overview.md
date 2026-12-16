@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
 
 The **Private** workspace (`⌘⌥5` on macOS, `Ctrl+Alt+5` on Windows/Linux) is Regents Cloak's multi-protocol private money hub. It unites **Privacy Pools v2** (compliant ZK privacy), **RAILGUN** (`0zk` shielded notes on Test Chain / Sepolia; mainnet compile-locked), offline **EVM & Zcash (`ZEC` testnet)** custody, **USB Hardware Wallets** (`hardware_derived_software`), **Anti-Footgun Guardrails**, and 1-click **Cloud AI & Work Bridges** inside one isolated desktop Rust engine (`wallet/engine`).
 

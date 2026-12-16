@@ -39,7 +39,7 @@ defmodule RegentsWeb.Cloak do
     "Cloud power.",
     "Private money."
   ]
-  @subtitle "Free, open-source (MIT) macOS, Windows & Linux desktop app (0.11.3 Stable on Apple Silicon · Windows 11 & Linux 0.11.1 Beta) uniting four pillars: offline local AI matched to your RAM and GPU (4-category Local Models tabs, NVIDIA Nemotron-3.5-Decision-8B-NVFP4, opt-in 64 GB+ DeepSeek-V4.1-Flash-1214, OpenFace 10x Hub, Local PQC Audit, marimo Notebooks, BioEmu2-MLX, and signed Cloak Benchmarks), 1-Click Paranoid Mode Phase 2 & a 20-route private cloud AI aggregator (NEAR AI E2EE v4 streaming TEE, Venice AI, Boundless Tempo MPP, Surplus :zdr SSE, Phala, Orbio, OpenGradient, Chutes Standard HTTPS, macOS-only zkAPI over Tor, Pearl B9–B11, Malibu & Antseed) + Cloak Incognito (127.0.0.1:8742) & 3-OS Personal Agent Home, private money (Privacy Pools v2 with ASP-independent ragequit & Base Tor ENS, RAILGUN & Zcash testnets, public Aztec Private preview [zk.money] / PQAI Ethereum with live hegota-devnet-0 + EIP-8182 / SEAL Sepolia / Tacit STARFISH V2 / Zama Sepolia previews with mainnet locked, macOS-only zkAPI credentials, Base x402, Tempo MPP), and Local Work (Darkbloom 10x on macOS 27+, Taskmarket, Native Antseed Colony Worker, Bio & Molecule, Yukon Workbench, Arkhai SCM, IMD Phase 2C/2D with virtualized scrolling, POIDH 10x, and Malibu)."
+  @subtitle "Free, open-source (MIT) macOS, Windows & Linux desktop app (0.11.3 Stable on Apple Silicon · Windows 11 & Linux 0.11.3 Beta) uniting four pillars: offline local AI matched to your RAM and GPU (4-category Local Models tabs, NVIDIA Nemotron-3.5-Decision-8B-NVFP4, opt-in 64 GB+ DeepSeek-V4.1-Flash-1214, OpenFace 10x Hub, Local PQC Audit, marimo Notebooks, BioEmu2-MLX, and signed Cloak Benchmarks), 1-Click Paranoid Mode Phase 2 & a 20-route private cloud AI aggregator (NEAR AI E2EE v4 streaming TEE, Venice AI, Boundless Tempo MPP, Surplus :zdr SSE, Phala, Orbio, OpenGradient, Chutes Standard HTTPS, macOS-only zkAPI over Tor, Pearl B9–B11, Malibu & Antseed) + Cloak Incognito (127.0.0.1:8742) & 3-OS Personal Agent Home, private money (Privacy Pools v2 with ASP-independent ragequit & Base Tor ENS, RAILGUN & Zcash testnets, public Aztec Private preview [zk.money] / PQAI Ethereum with live hegota-devnet-0 + EIP-8182 / SEAL Sepolia / Tacit STARFISH V2 / Zama Sepolia previews with mainnet locked, macOS-only zkAPI credentials, Base x402, Tempo MPP), and Local Work (Darkbloom 10x on macOS 27+, Taskmarket, Native Antseed Colony Worker, Bio & Molecule, Yukon Workbench, Arkhai SCM, IMD Phase 2C/2D with virtualized scrolling, POIDH 10x, and Malibu)."
 
   @hero_compact [
     {:text,
@@ -386,79 +386,79 @@ defmodule RegentsWeb.Cloak do
     sums_url: "https://github.com/regents-ai/cloak/releases/download/0.11.3-1474/SHA256SUMS.txt"
   }
   @windows_beta_release %{
-    version: "0.11.1",
+    version: "0.11.3",
     channel: "Beta",
-    tag: "windows-0.11.1",
+    tag: "windows-0.11.3",
     min_os: "Windows 11",
     arch: "x64",
-    exe_filename: "Regents.Cloak_0.11.1_x64-setup.exe",
-    exe_size_mb: 240.4,
-    exe_size_label: "240 MB",
+    exe_filename: "Regents.Cloak_0.11.3_x64-setup.exe",
+    exe_size_mb: 242.0,
+    exe_size_label: "242 MB",
     exe_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.1/Regents.Cloak_0.11.1_x64-setup.exe",
-    exe_sha256: "14f97c18d92954ed3858a68fe03738e484f4d82b4073bdf8e78c098a01531a61",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.3/Regents.Cloak_0.11.3_x64-setup.exe",
+    exe_sha256: "fd413cf3a2d5abea3b99cc9cbd6aecf03b5fe9b3db0b002be05fe8e5f96d3708",
     exe_sig_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.1/Regents.Cloak_0.11.1_x64-setup.exe.sig",
-    msi_filename: "Regents.Cloak_0.11.1_x64_en-US.msi",
-    msi_size_mb: 299.9,
-    msi_size_label: "300 MB",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.3/Regents.Cloak_0.11.3_x64-setup.exe.sig",
+    msi_filename: "Regents.Cloak_0.11.3_x64_en-US.msi",
+    msi_size_mb: 302.2,
+    msi_size_label: "302 MB",
     msi_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.1/Regents.Cloak_0.11.1_x64_en-US.msi",
-    msi_sha256: "cd25f8cd17bd08583a4a7be6c263bf02c24999918309afb36b9e8d6d4dba15f4",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.3/Regents.Cloak_0.11.3_x64_en-US.msi",
+    msi_sha256: "46ca7116d64c6034d70008bc97bbc81dfec7eef50f2a2a32942b6f0107a25efa",
     msi_sig_url:
-      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.1/Regents.Cloak_0.11.1_x64_en-US.msi.sig",
+      "https://github.com/regents-ai/cloak/releases/download/windows-0.11.3/Regents.Cloak_0.11.3_x64_en-US.msi.sig",
     update_feed_url:
       "https://raw.githubusercontent.com/regents-ai/cloak/main/windows/beta-update.json",
     signing: "NSIS & MSI · SHA-256 + .sig",
     guide_path: "/docs/cloak/install#install-on-windows-windows-11-x64",
-    app_requirements: "Windows 11 (x64) · 240 MB installer",
+    app_requirements: "Windows 11 (x64) · 242 MB installer",
     local_ai_requirements:
       "8 GB+ RAM (16 GB+ recommended) · CUDA/Vulkan GPU or CPU fallback · optional multi-GB local models",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.11.1"
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/windows-0.11.3"
   }
   @linux_beta_release %{
-    version: "0.11.1",
+    version: "0.11.3",
     channel: "Beta",
-    tag: "linux-0.11.1",
+    tag: "linux-0.11.3",
     min_os: "Ubuntu 24.04+, Debian 13, Fedora, Arch",
     arch: "x64 & ARM64",
-    deb_x64_filename: "Regents.Cloak_0.11.1_amd64.deb",
-    deb_x64_size_mb: 109.6,
-    deb_x64_size_label: "110 MB",
+    deb_x64_filename: "Regents.Cloak_0.11.3_amd64.deb",
+    deb_x64_size_mb: 111.9,
+    deb_x64_size_label: "112 MB",
     deb_x64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.1/Regents.Cloak_0.11.1_amd64.deb",
-    deb_x64_sha256: "c41cb164c0d98b3997f0de81d63e93a945f2a53b311fcdcc235057b6e0bb8879",
-    rpm_x64_filename: "Regents.Cloak-0.11.1-1.x86_64.rpm",
-    rpm_x64_size_mb: 109.6,
-    rpm_x64_size_label: "110 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.3/Regents.Cloak_0.11.3_amd64.deb",
+    deb_x64_sha256: "dac3088a7e0955f0aa8a711a28303f18fdaf27ffccbb472db52f8b4e367a239b",
+    rpm_x64_filename: "Regents.Cloak-0.11.3-1.x86_64.rpm",
+    rpm_x64_size_mb: 111.9,
+    rpm_x64_size_label: "112 MB",
     rpm_x64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.1/Regents.Cloak-0.11.1-1.x86_64.rpm",
-    rpm_x64_sha256: "545aa7aec6f591b6340e95a6875914b8ef2632cf9eb654a4d8f85f76e08b4043",
-    appimage_x64_filename: "Regents.Cloak_0.11.1_amd64.AppImage",
-    appimage_x64_size_mb: 161.2,
-    appimage_x64_size_label: "161 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.3/Regents.Cloak-0.11.3-1.x86_64.rpm",
+    rpm_x64_sha256: "8723f2bc7c58dfa27a4399e359f82191e86e3c746018b19db859b8213df6fc71",
+    appimage_x64_filename: "Regents.Cloak_0.11.3_amd64.AppImage",
+    appimage_x64_size_mb: 163.3,
+    appimage_x64_size_label: "163 MB",
     appimage_x64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.1/Regents.Cloak_0.11.1_amd64.AppImage",
-    appimage_x64_sha256: "df24240f02c322eca8eddf32491e9dca61bb8ca9a4dce26ac74bd59986a46604",
-    deb_arm64_filename: "Regents.Cloak_0.11.1_arm64.deb",
-    deb_arm64_size_mb: 101.4,
-    deb_arm64_size_label: "101 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.3/Regents.Cloak_0.11.3_amd64.AppImage",
+    appimage_x64_sha256: "c5c646c3730456ed338eedc95fd2b073685aa4e961d75aa50597e44d615fa77b",
+    deb_arm64_filename: "Regents.Cloak_0.11.3_arm64.deb",
+    deb_arm64_size_mb: 103.6,
+    deb_arm64_size_label: "104 MB",
     deb_arm64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.1/Regents.Cloak_0.11.1_arm64.deb",
-    deb_arm64_sha256: "95dfed35c028110a7ff502a368c1aeae7c0ef0c0c59e2466c029dbb2b1233504",
-    rpm_arm64_filename: "Regents.Cloak-0.11.1-1.aarch64.rpm",
-    rpm_arm64_size_mb: 101.4,
-    rpm_arm64_size_label: "101 MB",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.3/Regents.Cloak_0.11.3_arm64.deb",
+    deb_arm64_sha256: "37514657da634770ad294041aa65043bdf10abf414a1b0199e3d1085b240577f",
+    rpm_arm64_filename: "Regents.Cloak-0.11.3-1.aarch64.rpm",
+    rpm_arm64_size_mb: 103.6,
+    rpm_arm64_size_label: "104 MB",
     rpm_arm64_url:
-      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.1/Regents.Cloak-0.11.1-1.aarch64.rpm",
-    rpm_arm64_sha256: "4712ce58fc1af221064742f2de750e15289f4187e63a4fab30f8469e8bdc008f",
+      "https://github.com/regents-ai/cloak/releases/download/linux-0.11.3/Regents.Cloak-0.11.3-1.aarch64.rpm",
+    rpm_arm64_sha256: "8dc4649e55e58b975d69cf8538b96eda479d74a3c1dd1c93524b7d21cb45b272",
     signing: "SHA256SUMS.txt · bwrap + Landlock",
     guide_path: "/docs/cloak/install#install-on-linux-x64-arm64",
     app_requirements: "Ubuntu 24.04+, Debian 13, Fedora, Arch · x64 or ARM64",
     local_ai_requirements:
       "8 GB+ RAM (16 GB+ recommended) · CUDA/Vulkan GPU or CPU · optional multi-GB local models",
-    sums_url: "https://github.com/regents-ai/cloak/releases/download/linux-0.11.1/SHA256SUMS.txt",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/linux-0.11.1"
+    sums_url: "https://github.com/regents-ai/cloak/releases/download/linux-0.11.3/SHA256SUMS.txt",
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/linux-0.11.3"
   }
   @ios_beta_release %{
     version: "2.0.0",
@@ -1449,7 +1449,7 @@ defmodule RegentsWeb.Cloak do
       id: "requirements-and-install",
       summary: "Requirements, slim footprint, downloads & Trust & Proofs",
       body:
-        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving), with Windows 11 x64 and Linux x64/ARM64 0.11.1 Beta desktop shells. Mac 0.11.3 Stable (build 1474) ships as a 95 MB Apple-notarized DMG (with EdDSA-signed Sparkle deltas from builds 1414 [18.8 MB], 1398 [21.6 MB], and 1277 [28.2 MB], 1-Click Paranoid Mode Phase 2, 4-category Local Models tabs + Nemotron-3.5-Decision-8B-NVFP4, OpenFace 10x Hub, Local PQC Audit, Native Antseed Colony, IMD Phase 2C/2D with virtualized scrolling, macosx26.0.0 Metal shaders with 0% GPU occlusion pause, colored Regents Crowns & All Apps gallery, and APFS clonefile initrd boot saving -270..570 MiB VM boot RAM) with 4 SHA-256-pinned on-demand runtime packs (vmlx, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito). 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B); 64 GB+ RAM for opt-in DeepSeek-V4.1-Flash-1214 (1-bit Engram streaming). Signed, notarized DMGs (Team 367G3Z7G3J), synchronized Sparkle appcast.xml / beta-appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases; open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, 50 TLA+ models (233 configs), 13 Lean 4 theorems, 6 Z3 checks, and redacted cloud audit receipts."
+        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving), with Windows 11 x64 and Linux x64/ARM64 0.11.3 Beta desktop shells (full 3-OS 0.11.3 parity). Mac 0.11.3 Stable (build 1474) ships as a 95 MB Apple-notarized DMG (with EdDSA-signed Sparkle deltas from builds 1414 [18.8 MB], 1398 [21.6 MB], and 1277 [28.2 MB], 1-Click Paranoid Mode Phase 2, 4-category Local Models tabs + Nemotron-3.5-Decision-8B-NVFP4, OpenFace 10x Hub, Local PQC Audit, Native Antseed Colony, IMD Phase 2C/2D with virtualized scrolling, macosx26.0.0 Metal shaders with 0% GPU occlusion pause, colored Regents Crowns & All Apps gallery, and APFS clonefile initrd boot saving -270..570 MiB VM boot RAM) with 4 SHA-256-pinned on-demand runtime packs (vmlx, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito). 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B); 64 GB+ RAM for opt-in DeepSeek-V4.1-Flash-1214 (1-bit Engram streaming). Signed, notarized DMGs (Team 367G3Z7G3J), synchronized Sparkle appcast.xml / beta-appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases; open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, 50 TLA+ models (233 configs), 13 Lean 4 theorems, 6 Z3 checks, and redacted cloud audit receipts."
     },
     %{
       id: "agent-discovery",

@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
 
 Open **Work → Taskmarket → Earn** to find a [Taskmarket ↗](https://taskmarket.dev) task and read its requirements. Opening a brief leaves the task unclaimed.
 

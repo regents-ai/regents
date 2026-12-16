@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
 
 **Phala Private AI Gateway** (**Cloud AI → Phala**, #14 in Cloak's 14-Cloud taxonomy) lets you connect your own Phala API key directly through Cloak—verifying the **gateway attestation proof** before sending and checking the **signed reply receipt** before displaying output, completely separate from [Orbio](/docs/cloak/cloud/orbio).
 
@@ -10,9 +10,9 @@
 2. **Portable `Phala ACI · <commit>` receipts across macOS, Windows, and Linux:** Every completed Phala turn records a redacted entry in **Trust & Proofs** tagged with a green **`Phala ACI · <commit>`** pill (showing gateway app ID and signed receipt ID on hover). Export a `CloudReceiptBundle` on macOS and verify its canonical SHA-256 integrity on Windows, Linux, or `cloak trust verify <file>`—without exposing prompt text.
 3. **Strict privacy posture & automatic cleanup:** Available only in **All modes** with **Offline Session** off, following your Tor setting (blocking requests if Tor is enabled and stopped) and clearing cached Phala proof state whenever you remove your key or change security posture.
 
-## How Phala Works in Cloak (`0.11.1`)
+## How Phala Works in Cloak (`0.11.3`)
 
-- **Availability:** Available across **macOS** (`0.11.1` Stable), **Windows 11** (`windows-0.11.1` Beta), and **Linux** (`linux-0.11.1` Beta) in **All modes** with **Strict Offline Session** off.
+- **Availability:** Available across **macOS** (`0.11.3` Stable), **Windows 11** (`windows-0.11.3` Beta), and **Linux** (`linux-0.11.3` Beta) in **All modes** with **Strict Offline Session** off.
 - **Auth & billing:** Bring your own Phala API key (stored in macOS Keychain / Windows DPAPI / Linux Freedesktop Secret Service). Cloak adds zero markup.
 - **Pre-send & transport posture:**
   - Runs Cloak's **Private Data Mask** (`400 secret_blocked`, reversible placeholder masking, optional `NewmeanPII` blocking on error) before sending.

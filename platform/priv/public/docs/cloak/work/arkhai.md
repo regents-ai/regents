@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
 
 **Arkhai SCM** (**Work → Arkhai SCM**) helps you compare GPU rental quotes, check whether a job already fits on your own machine for `$0`, and verify delivered hardware specs—while coding agents prepare deal drafts under your two-step Touch ID approval.
 

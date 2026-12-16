@@ -134,7 +134,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, mac_beta.feed_url)
 
       win = Cloak.windows_beta_release()
-      assert win.tag == "windows-0.11.1"
+      assert win.tag == "windows-0.11.3"
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, win.exe_sha256)
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, win.msi_sha256)
       assert String.contains?(hub_md, win.tag)
@@ -142,7 +142,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, win.exe_sha256)
 
       lin = Cloak.linux_beta_release()
-      assert lin.tag == "linux-0.11.1"
+      assert lin.tag == "linux-0.11.3"
       assert String.contains?(hub_md, lin.tag)
       assert String.contains?(hub_md, lin.deb_x64_url)
       assert String.contains?(hub_md, lin.deb_x64_sha256)
@@ -643,6 +643,7 @@ defmodule RegentsWeb.CloakHardeningTest do
 
       assert html_conn.status == 200
       assert html_conn.resp_body =~ "Mac 0.11.3 Stable (1474)"
+      assert html_conn.resp_body =~ "Windows &amp; Linux 0.11.3 Beta"
       assert html_conn.resp_body =~ "Mac 0.11.2 Stable (1414)"
       assert html_conn.resp_body =~ "Mac 0.11.2 Beta (1398)"
       assert html_conn.resp_body =~ "DeepSeek-V4.1-Flash-1214"
@@ -684,6 +685,7 @@ defmodule RegentsWeb.CloakHardeningTest do
 
       assert md_conn.status == 200
       assert md_conn.resp_body =~ "Mac 0.11.3 Stable (1474)"
+      assert md_conn.resp_body =~ "Windows & Linux 0.11.3 Beta"
       assert md_conn.resp_body =~ "Mac 0.11.2 Stable (1414)"
       assert md_conn.resp_body =~ "Mac 0.11.2 Beta (1398)"
       assert md_conn.resp_body =~ "DeepSeek-V4.1-Flash-1214"
@@ -745,37 +747,37 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert mac_beta.feed_url =~ "beta-appcast.xml"
 
       win = Cloak.windows_beta_release()
-      assert win.version == "0.11.1"
+      assert win.version == "0.11.3"
       assert win.channel == "Beta"
-      assert win.tag == "windows-0.11.1"
+      assert win.tag == "windows-0.11.3"
 
       assert win.exe_sha256 ==
-               "14f97c18d92954ed3858a68fe03738e484f4d82b4073bdf8e78c098a01531a61"
+               "fd413cf3a2d5abea3b99cc9cbd6aecf03b5fe9b3db0b002be05fe8e5f96d3708"
 
       assert win.msi_sha256 ==
-               "cd25f8cd17bd08583a4a7be6c263bf02c24999918309afb36b9e8d6d4dba15f4"
+               "46ca7116d64c6034d70008bc97bbc81dfec7eef50f2a2a32942b6f0107a25efa"
 
       assert win.update_feed_url =~ "windows/beta-update.json"
 
       lin = Cloak.linux_beta_release()
-      assert lin.version == "0.11.1"
+      assert lin.version == "0.11.3"
       assert lin.channel == "Beta"
-      assert lin.tag == "linux-0.11.1"
+      assert lin.tag == "linux-0.11.3"
 
       assert lin.deb_x64_sha256 ==
-               "c41cb164c0d98b3997f0de81d63e93a945f2a53b311fcdcc235057b6e0bb8879"
+               "dac3088a7e0955f0aa8a711a28303f18fdaf27ffccbb472db52f8b4e367a239b"
 
       assert lin.rpm_x64_sha256 ==
-               "545aa7aec6f591b6340e95a6875914b8ef2632cf9eb654a4d8f85f76e08b4043"
+               "8723f2bc7c58dfa27a4399e359f82191e86e3c746018b19db859b8213df6fc71"
 
       assert lin.appimage_x64_sha256 ==
-               "df24240f02c322eca8eddf32491e9dca61bb8ca9a4dce26ac74bd59986a46604"
+               "c5c646c3730456ed338eedc95fd2b073685aa4e961d75aa50597e44d615fa77b"
 
       assert lin.deb_arm64_sha256 ==
-               "95dfed35c028110a7ff502a368c1aeae7c0ef0c0c59e2466c029dbb2b1233504"
+               "37514657da634770ad294041aa65043bdf10abf414a1b0199e3d1085b240577f"
 
       assert lin.rpm_arm64_sha256 ==
-               "4712ce58fc1af221064742f2de750e15289f4187e63a4fab30f8469e8bdc008f"
+               "8dc4649e55e58b975d69cf8538b96eda479d74a3c1dd1c93524b7d21cb45b272"
 
       install_md = Cloak.install_markdown()
       assert install_md =~ rel.tag

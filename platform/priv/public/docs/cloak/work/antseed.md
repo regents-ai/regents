@@ -1,6 +1,6 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
 
-[Antseed ↗](https://antseed.com) matches buyers of AI inference with providers. In **Mac `0.11.3 (1474)` Stable & Beta** (with shared Rust core and cross-OS parity on `origin/main`), Cloak ships a **native zero-app Antseed Colony worker** built directly into Cloak alongside `DoorRoute::Antseed` (the 20th provider route on `127.0.0.1:8377`), 4 local-only `cloak_antseed_*` MCP tools, `ApprovalBindingV3`, dynamic leases, host sensors, 14 state-machine fixes, and a unified human/agent action graph across `Colony`, `Network`, `Use`, `Serve`, and `ANTS`. **Windows and Linux `0.11.1` Beta** include Antscan Network offer browsing under Local Work ahead of the next Windows/Linux build cut, and mobile does not include Antseed yet.
+[Antseed ↗](https://antseed.com) matches buyers of AI inference with providers. In **Mac `0.11.3 (1474)` Stable & Beta** (with shared Rust core and cross-OS parity in **Windows `windows-0.11.3`** and **Linux `linux-0.11.3`** Beta), Cloak ships a **native zero-app Antseed Colony worker** built directly into Cloak alongside `DoorRoute::Antseed` (the 20th provider route on `127.0.0.1:8377`), 4 local-only `cloak_antseed_*` MCP tools, `ApprovalBindingV3`, dynamic leases, host sensors, 14 state-machine fixes, and a unified human/agent action graph across `Colony`, `Network`, `Use`, `Serve`, and `ANTS`. Mobile does not include Antseed yet.
 
 ## Top Stories (Human + Agent)
 
