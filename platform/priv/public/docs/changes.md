@@ -1,6 +1,10 @@
+## 2026-12-16
+
+- [Cloak]({{origin}}/changelog/cloak) shipped full 3-OS **`0.11.4`** (**Mac `0.11.4 Stable (1496)`** `96 MB` DMG, synced Beta, Homebrew `0.11.4,1496`, 3 deltas, 4 runtime packs; **Windows `windows-0.11.4` Beta** `242 MB` `.exe` / `302 MB` `.msi` + `.sig`; **Linux `linux-0.11.4` Beta** `x64`/`ARM64` `.deb`/`.rpm`/`.AppImage`): 6-sector Apps Radial Command Wheel (`Ask`/`Local`/`Cloud`/`Private`/`Work`/`Regents`), Wave C virtualized POIDH/Pearl/Yukon with Action-Graph UX, `0.0px` 320px narrow-pane polish, Antseed/pack principal binding, `SandboxedLinePipe` & Zcash Tor teardown hardening, and `-4,407` LOC deduplication.
+
 ## 2026-12-15
 
-- [Cloak]({{origin}}/changelog/cloak) shipped full 3-OS **`0.11.3`** (**Mac `0.11.3 Stable (1474)`** `95 MB` DMG, synced Beta, Homebrew `0.11.3,1474`, 4 runtime packs; **Windows `windows-0.11.3` Beta** `242 MB` `.exe` / `302 MB` `.msi` + `.sig`; **Linux `linux-0.11.3` Beta** Vulkan `llama.cpp` `x64`/`ARM64` `.deb`/`.rpm`/`.AppImage`): 1-Click Paranoid Mode Phase 2, public Aztec Private preview (`zk.money`), live `hegota-devnet-0` + `EIP-8182`, Nemotron-3.5-Decision-8B-NVFP4 & 4-category Local Models tabs, OpenFace 10x Hub, Local PQC Audit, Native Antseed Colony (`20` routes), IMD Phase 2C/2D + virtualized scrolling, and hardened Arkhai/Darkbloom/Bio/Tacit action graphs (preview mainnet locks active).
+- [Cloak]({{origin}}/changelog/cloak) shipped 3-OS **`0.11.3`** (**Mac `0.11.3 (1474)`**, `windows-0.11.3`, `linux-0.11.3`): 1-Click Paranoid Mode Phase 2, Aztec Private preview (`zk.money`), live `hegota-devnet-0` + `EIP-8182`, Nemotron-3.5-Decision-8B-NVFP4 & 4-category Local Models, OpenFace 10x Hub, Local PQC Audit, Native Antseed Colony (`20` routes), and IMD Phase 2C/2D.
 - [Cloak]({{origin}}/changelog/cloak) promoted **Mac `0.11.2 Stable (1414)`** (`0.11.2-1414`, `92 MB` DMG, Homebrew `0.11.2,1414`): public PQAI/SEAL/Tacit/Zama previews, Arkhai SCM, Darkbloom 10x, Bio/marimo, Pearl B9–B11, NEAR E2EE v4 streaming, Yukon, POIDH 10x, IMD, 64 GB+ `DeepSeek-V4.1-Flash-1214`, colored Regents Crowns & All Apps, `macosx26.0.0` Metal shaders, and `50` TLA+ models (`233` configs).
 
 ## 2026-12-14

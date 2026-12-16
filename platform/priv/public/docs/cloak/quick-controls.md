@@ -1,6 +1,6 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.4 Win/Linux Beta)**
 
-Cloak is built so you do not have to switch windows or copy sensitive text into a browser every time you have a quick question or want to check your clipboard before pasting. Three lightweight surfaces keep Local AI, Private Cloud AI, Cloak Incognito status, and your active Security Profile one click or keystroke away: the **Menu Bar Popover**, the **Floating Quick Bar**, and the **2-Ring Radial Command Wheel**.
+Cloak is built so you do not have to switch windows or copy sensitive text into a browser every time you have a quick question or want to check your clipboard before pasting. Three lightweight surfaces keep Local AI, Private Cloud AI, Cloak Incognito status, and your active Security Profile one click or keystroke away: the **Menu Bar Popover**, the **Floating Quick Bar**, and the **6-Sector Apps Radial Command Wheel** (upgraded in `0.11.4` across macOS, Windows, and Linux).
 
 > **Unified safety across every surface:** Triggering a command from the Menu Bar, Quick Bar, or Radial Command Wheel hits the exact same `Supervisor`, **Private Data Mask**, and **Security Profile** rules as the main workspace. Changing to **`Local only`** or clicking **Scrub Clipboard** updates Connected Apps (`127.0.0.1:8742`) and Chat immediately.
 
@@ -30,28 +30,16 @@ Summon the **Floating Quick Bar** from anywhere—over your editor, terminal, br
 
 > **Linux Note:** On X11, global hotkeys register natively via Tauri; on Wayland compositors that restrict global key-grabbing by apps, bind your compositor's custom shortcut command or click the system tray icon / **Settings → Shortcuts → Open** buttons directly.
 
-## 3. Two-Ring Radial Command Wheel (`⌥⇧Space` / `Alt+Shift+Space`)
+## 3. Six-Sector Apps Radial Command Wheel (`⌥⇧Space` / `Alt+Shift+Space`, Upgraded in `0.11.4`)
 
-Hold or tap **`Option + Shift + Space`** on macOS—or **`Alt + Shift + Space`** on Windows/Linux—anywhere on your desktop to pop open Cloak's **two-ring Radial Command Wheel**. Look for a hub organized around **point-and-click quadrants** (click any inner quadrant or outer wedge directly, or hover/release safely inside the center cancel ring to dismiss cleanly):
+Hold or tap **`Option + Shift + Space`** on macOS—or **`Alt + Shift + Space`** on Windows/Linux—anywhere on your desktop to open Cloak's **6-sector Apps Radial Command Wheel** across macOS, Windows, and Linux. Select any sector directly (or release inside the center cancel ring to dismiss cleanly) with double-enforced **Strict Offline Session** guards:
 
-```text
-                       ASK (North)
-         Quick Bar · Local Chat · Cloud Chat · Voice Note
-                              │
-    OPEN (West)  ───────  [ Center ]  ───────  POSTURE (East)
-    Connected Apps          Cancel             Local only
-    Cloud & Funds                              Anon only
-    Local / Library                            All modes
-    Settings                                   Pause / Resume Apps
-                              │
-                     PROTECT (South)
-      Scrub Clipboard · Test Secret Block · Live Activity · Trust & Proofs
-```
-
-- **ASK (North):** Jump straight into Quick Bar, a new **Local Chat**, a new **Cloud Chat**, or a new offline **Voice Note**.
-- **POSTURE (East):** Flip Cloak's master Security Profile instantaneously between **`Local only`**, **`Anon only`**, and **`All modes`**, or **Pause / Resume Apps** across Cloak Incognito.
-- **PROTECT (South):** Run **Scrub Clipboard** (redacts detected secrets/API keys out of your pasteboard in place), trigger a synthetic **Test Secret Block**, inspect **Live Activity**, or open **Trust & Proofs**.
-- **OPEN (West):** Jump straight to **Connected Apps**, **Cloud & Funds**, **Local / Library**, or **Settings**.
+- **`Ask`:** Jump straight into Quick Bar, a new **Local Chat**, a new **Cloud Chat**, or a new offline **Voice Note**.
+- **`Local`:** Open **Local Models**, **Library / Local Access**, **OpenFace 10x Hub**, **Secrets & SSH / Local PQC Audit**, or **Cloak Benchmarks**.
+- **`Cloud`:** Jump directly into **Cloud AI Overview**, **Connected Apps (Cloak Incognito)**, **Paranoid Mode**, or your active cloud providers.
+- **`Private`:** Open **Private Funds** (Privacy Pools v2, RAILGUN, Zcash, Aztec `zk.money`, PQAI, SEAL, Tacit, Zama) or **Trust & Proofs**.
+- **`Work`:** Jump into **Taskmarket**, **Darkbloom**, **Antseed**, **Yukon**, **POIDH**, **IMD**, **Arkhai SCM**, **Bio/Molecule**, or **Malibu**.
+- **`Regents`:** Deep-navigate directly into Regents products (**Techtree**, **Keyfleet**, **Patchbay**, **Autolaunch**, **SIWA**) and **All Apps** (automatically guarded whenever **Strict Offline Session** or **Local only** is active).
 
 ## Keyboard Shortcuts Across macOS, Windows & Linux
 

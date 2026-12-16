@@ -1,12 +1,12 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.4 Win/Linux Beta)**
 
 **OpenFace 10x Hub, Model Swarm & Pirate Face** (**Local → Swarm** and **Local → Models → Model Sharing** in Cloak `0.11.3` Stable) provide a decentralized, SHA-256-verified Hugging Face mirror and peer-to-peer weight distribution hub (`ModelSwarmHub`) built directly into Regents Cloak—supporting SQLite FTS5 instant offline catalog search, FastFetch, serverless mirrors, Tor `.onion` transport, selective quantization downloads, Copy-on-Write storage deduplication & Hugging Face cache export, 6 local-only `cloak_swarm_*` MCP tools, and confined P2P swarms.
 
-> **Platform & P2P honesty (`0.11.3` 3-OS Parity):**
+> **Platform & P2P honesty (`0.11.4` 3-OS Parity):**
 > - **HTTPS is always the default** across macOS, Windows, and Linux (blocked immediately under **Local only**, which enforces strict zero external egress across all model/voice/Swarm downloads).
-> - **macOS (`0.11.3` Stable):** Supports verified HTTPS, **Tor `.onion`** mirror routing, offline snapshot browsing, selective quant pins, **Pirate Face** Spotlight lookup, and the confined sharing helper.
-> - **Linux (`linux-0.11.3` Beta):** Supports verified HTTPS plus opt-in confined P2P transfers when the packaged helper and **Landlock ABI 4+** (Linux 6.7+) are available.
-> - **Windows (`windows-0.11.3` Beta):** Verified HTTPS downloads, offline snapshots, HF cache export, cross-seed scanning, and local inspection are active; **Windows P2P transfers remain off** pending AppContainer worker isolation.
+> - **macOS (`0.11.4` Stable):** Supports verified HTTPS, **Tor `.onion`** mirror routing, offline snapshot browsing, selective quant pins, **Pirate Face** Spotlight lookup, `0.0px` narrow-pane responsive layout (`320px`), and the confined sharing helper.
+> - **Linux (`linux-0.11.4` Beta):** Supports verified HTTPS plus opt-in confined P2P transfers when the packaged helper and **Landlock ABI 4+** (Linux 6.7+) are available.
+> - **Windows (`windows-0.11.4` Beta):** Verified HTTPS downloads, offline snapshots, HF cache export, cross-seed scanning, and local inspection are active; **Windows P2P transfers remain off** pending AppContainer worker isolation.
 
 ## Top Stories (Human + Agent)
 

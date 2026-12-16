@@ -3243,6 +3243,23 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "three-os-0-11-4-1496",
+          "date": "2026-12-16",
+          "version": "Mac 0.11.4 Stable (1496) · Windows & Linux 0.11.4 Beta",
+          "title": "3-OS Cloak 0.11.4 (Mac 1496 Stable + Windows & Linux 0.11.4 Beta): 6-Sector Apps Radial Command Wheel, Wave C Virtualized POIDH/Pearl/Yukon, 0.0px Narrow Panes, and Subprocess & Tor Hardening",
+          "summary": "Published full 3-OS Cloak 0.11.4 parity (commit 4e971593c): signed, Apple-notarized Mac 0.11.4 Stable (tag 0.11.4-1496, 96 MB DMG [100,152,285 bytes], SHA-256 91e0f487742d9129ab1202a5a1038d05f793b1d3b59cf80003821dfb133a92b8, installed app binary SHA-256 ce578aeb17a37e3bb5c61e1d9cbffbe1c9be024d4e4a7cc0c6d501409a414975, Apple Code Signature CDHash 1ff607c66240116f0b3141bd23b3e88fc333c51f, Team 367G3Z7G3J, Sparkle EdDSA LZMA deltas Cloak1496-1474.delta [16.2 MB], Cloak1496-1414.delta [22.4 MB], and Cloak1496-1398.delta [24.7 MB], 4 notarized runtime packs, synced Beta app/beta-appcast.xml, and Homebrew Cask 0.11.4,1496 [6b078b4]) alongside Windows 11 Beta (tag windows-0.11.4, Tauri minisign .sig: x64 setup.exe 242 MB [253,853,700 B] 6c574be9143586a1621c1bde307fba3a1576fd4bc4696e7d5fec583e685de3bc, x64 .msi 302 MB [316,891,136 B] e99da23d0f19484c886877ea9473b0c5136be5d3cf52fc8fd630c303f143b5da) and Linux Beta (tag linux-0.11.4, Vulkan llama.cpp: x64 .deb 112 MB a1ffbdd3853ba724ef613a3df44ba2cea81e539a9fac5e8431baaca6e39b574d, x64 .rpm 112 MB 341e8113de97ff1a9d297a2daaaf9a302145327078fc2efd500271e52ff3c2ec, x64 AppImage 163 MB a7ccf70a7c71fd54cd8d8ce9b0a484af718761cd1f35c2cb80c7282a3bf2ae1b, arm64 .deb 104 MB 4bf29bc174205c4fab2c8f072a3b8ac9c5ea60298b81835bb85c088cdec15818, arm64 .rpm 104 MB 20c6ac314261623af400eb0800f530badc74522665347a00a57ddc909290b02b). Aztec, PQAI Ethereum, SEAL (Sepolia), Tacit/STARFISH, and Zama (Sepolia) mainnet locks remain active pending independent audit.",
+          "improvements": [
+            "6-Sector Apps Radial Command Wheel & Cleaner Native App Icon (macOS, Windows & Linux): Upgraded the Radial Command Wheel to 6 sectors (Ask, Local, Cloud, Private, Work, Regents) with deep navigation into Regents products, double-enforced Strict Offline Session guards, and removed redundant icon picker clutter.",
+            "Wave C Flagship Polish for POIDH, Pearl Inference & Yukon (macOS, Windows & Linux): Upgraded POIDH, Pearl Inference, and Yukon with native virtualized scrolling, inline filters, Action-Graph UX (zero pagination footers), hardened Pearl pre-await concurrency and EU/Global residency checks, fixed React 19 Yukon ledger synchronization and macOS mirrorLedger race conditions, and added a collapsible Yukon readiness disclosure.",
+            "0.0px Narrow-Width (320px) Layout Polish: Cleared all 5 flagship narrow-width overflows (OpenFace 10x Hub, PQAI Ethereum, Wallet Allowances, SEAL Phase 3, and Wallet Clear-Sign Sheet) to 0.0px horizontal overflow across 56 verified snapshots.",
+            "Cross-Repo Deduplication (-4,407 LOC) & Guardrails: Reclaimed 4,407 lines of structural duplication across Rust core, cloak-ffi, Tauri, Swift, wallet, and React/TypeScript while restoring 100% macOS Swift test health, clearing Rust 1.100.1 Clippy warnings, and keeping 50 Everystate TLA+ models (233 configs)."
+          ],
+          "fixes": [
+            "MCP Authorization, Subprocess Reaping & Tor Teardown Hardening: Enforced WriteDrafts and caller-principal binding on cloak_antseed_propose_action and cloak_pack_* MCP tools, split SandboxedLinePipe closed vs. terminated lifecycle states to reliably reap child processes on overflow/EOF, and hardened Zcash Tor tunnel teardown when switching to Local only or Offline Session.",
+            "Refreshed signed Mac 0.11.4 Stable (1496) installer & 4 notarized runtime packs: 96 MB Apple-notarized DMG with Sparkle deltas from builds 1474 (16.2 MB), 1414 (22.4 MB), and 1398 (24.7 MB) and SHA-256-pinned runtime packs (Cloak-Runtime-linux-vm-40a27adc.tar.gz, Cloak-Runtime-vmlx-f781e649.tar.gz, Cloak-Runtime-anon-funds-ppv2-9f39c0c8.tar.gz, Cloak-Runtime-orbio-incognito-57d21e57.tar.gz)."
+          ]
+        },
+        {
           "id": "mac-0-11-3-stable-1474",
           "date": "2026-12-15",
           "version": "Mac 0.11.3 Stable (1474) · Windows & Linux 0.11.3 Beta",

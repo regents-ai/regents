@@ -1901,7 +1901,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-hub__cli-copy">
           <h2 id="cloak-hub-cli-heading">Install via Homebrew &amp; CLI</h2>
           <p>
-            Homebrew installs Cloak 0.11.3 (1474) and adds <code>cloak</code>
+            Homebrew installs Cloak 0.11.4 (1496) and adds <code>cloak</code>
             to your PATH.
             Both update channels offer the same Mac build. Keep your current channel.
             Choose <strong>Check for Updates</strong>

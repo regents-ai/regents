@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.4 Win/Linux Beta)**
 
 Cloak's **Your Devices** architecture connects Cloak Desktop (macOS, Windows, Linux) with **Regents Mobile** (iOS & Android) over direct LAN or Tailscale using strict separation between **device identity pairing**, **short-lived scoped grants**, and **exact-effect approvals (`ApprovalBindingV3`)**.
 

@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.4 Win/Linux Beta)**
 
 Cloak's **Private** workspace includes four public testnet/preview rails in **Mac `0.11.3 (1474)` Stable & Beta**—**Aztec Private preview (`zk.money`)**, **Zama Confidential Tokens (Sepolia)**, **SEAL (Sepolia)**, and **Tacit & STARFISH V2**—while keeping **mainnet execution compile-locked off** across every preview rail and keeping optional Aztec/SEAL/PQ runtime-pack binaries strictly excluded from production `Cloak.app` bundles (`scripts/verify_prod_exclusion.py`).
 

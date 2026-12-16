@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.4 Win/Linux Beta)**
 
 **Cloak Benchmarks** lets you measure real local AI speed, peak memory, time-to-first-token, and optional task evals on your own computer—then publish a cryptographically signed **`cloak-bench/1`** receipt to the public leaderboard at **[regents.sh/cloak/benchmarks](/cloak/benchmarks)** with zero prompt data uploaded.
 

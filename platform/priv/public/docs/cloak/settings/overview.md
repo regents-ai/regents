@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.3 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.4 Win/Linux Beta)**
 
 Settings (`⌘,` on macOS, `Ctrl+,` on Windows/Linux) uses a clean **Rex-style unified settings window** with **Search Settings**, back/forward navigation (`⌘[` / `⌘]`), and **ten focused General panes** plus quick jump links to Local Models, Cloud AI, Private Funds, and Connected Apps. You can customize everything from your App Icon style, Liquid Glass translucency, custom color themes, Tor controls, and global keyboard shortcuts to cryptographic hardware proofs, Cover Traffic, KV cache shredding, 1-click stale runtime-pack updates, wallet backup boundary health, and redacted bug reports.
 
@@ -10,8 +10,8 @@ Open **Settings** (`⌘,` / `Ctrl+,`) to inspect every pane:
 
 ### 1. General
 Your primary workspace preferences and master guardrails:
-- **Updates** shows the installed build and lets you check for updates. Mac checks pause in **Local only** and **Anon only**. Windows (`windows-0.11.3` Beta) reflects the saved automatic check preference via `windows/beta-update.json` and explains installation failures. Linux updates (`linux-0.11.3` Beta) remain manual—Settings and tray menus point to instructions for your package on [Cloak releases](https://github.com/regents-ai/cloak/releases).
-- **Mac update channel.** Stable and Beta both offer **0.11.3 (1474)**. Keep your current channel and choose **Cloak → Check for Updates**. Choose **Beta** under **Settings → General → Update Channel** for future previews. After restarting, confirm **1474** in General. If checks are paused, follow the [signed disk image instructions](/docs/cloak/install).
+- **Updates** shows the installed build and lets you check for updates. Mac checks pause in **Local only** and **Anon only**. Windows (`windows-0.11.4` Beta) reflects the saved automatic check preference via `windows/beta-update.json` and explains installation failures. Linux updates (`linux-0.11.4` Beta) remain manual—Settings and tray menus point to instructions for your package on [Cloak releases](https://github.com/regents-ai/cloak/releases).
+- **Mac update channel.** Stable and Beta both offer **0.11.4 (1496)**. Keep your current channel and choose **Cloak → Check for Updates**. Choose **Beta** under **Settings → General → Update Channel** for future previews. After restarting, confirm **1496** in General. If checks are paused, follow the [signed disk image instructions](/docs/cloak/install).
 - **Wallet Backup Boundaries (Zero Keychain Prompts):** Inspects the readiness of all 3 isolated backup domains at a glance — **Operating EVM Wallets** (`.cloakvault`), **Private Funds · EVM** (12-word phrase), and **Private Funds · Zcash** (24-word `.cloakzcash`) — using in-memory state with zero Keychain prompts.
 - **Tor Controls & Menu-Bar Onion Toggle:** Configure bundled Tor directly in **Settings → General** or toggle Tor instantly from the round onion button in the menu bar popover.
 - **App Icon (`macOS`):** Switch dynamically between **Dynamic**, **Classic**, **Stealth**, and **Obsidian** app icons right inside General.

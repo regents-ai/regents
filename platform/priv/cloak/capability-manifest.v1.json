@@ -3,9 +3,9 @@
   "generatedBy": "scripts/generate_capability_manifest.py",
   "evidenceSource": "reference/verification-evidence.v1.json",
   "sourceTargets": {
-    "macos": "0.11.3",
-    "windows": "0.11.3",
-    "linux": "0.11.3"
+    "macos": "0.11.4",
+    "windows": "0.11.4",
+    "linux": "0.11.4"
   },
   "releases": {
     "macos": {
@@ -182,11 +182,11 @@
           "app/Sources/RegentsCloak/ConnectedApps/AgentHomeView.swift",
           "core/crates/cloak-core/src/agent_home.rs"
         ],
-        "liveFilesSha256": "sha256:eb86a60f828d116f1e75b67a11b93985fe3c23d778c27af07f87795c7990447e",
+        "liveFilesSha256": "sha256:c25c146fe40b9bcc1a759fd517f8b1594af5020f6c26dcf720708857af917930",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:eb86a60f828d116f1e75b67a11b93985fe3c23d778c27af07f87795c7990447e",
+            "expectedFilesSha256": "sha256:c25c146fe40b9bcc1a759fd517f8b1594af5020f6c26dcf720708857af917930",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -194,7 +194,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:eb86a60f828d116f1e75b67a11b93985fe3c23d778c27af07f87795c7990447e",
+            "expectedFilesSha256": "sha256:c25c146fe40b9bcc1a759fd517f8b1594af5020f6c26dcf720708857af917930",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -245,11 +245,11 @@
           "core/crates/cloak-core/src/agent_home.rs",
           "core/crates/cloak-core/src/approval_contract.rs"
         ],
-        "liveFilesSha256": "sha256:614d1750d897d381440fd84875b94c4ae07ba525e2033dbdaa24a5137a3ecd56",
+        "liveFilesSha256": "sha256:36c0c9b9fd5e67ff1233091c5ca1fcf1e99664e4da5dafca2e425acfa10eea3d",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:614d1750d897d381440fd84875b94c4ae07ba525e2033dbdaa24a5137a3ecd56",
+            "expectedFilesSha256": "sha256:36c0c9b9fd5e67ff1233091c5ca1fcf1e99664e4da5dafca2e425acfa10eea3d",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -257,7 +257,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:614d1750d897d381440fd84875b94c4ae07ba525e2033dbdaa24a5137a3ecd56",
+            "expectedFilesSha256": "sha256:36c0c9b9fd5e67ff1233091c5ca1fcf1e99664e4da5dafca2e425acfa10eea3d",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -311,11 +311,11 @@
           "core/crates/cloak-core/src/memory_governor.rs",
           "core/crates/cloak-ffi/src/handles.rs"
         ],
-        "liveFilesSha256": "sha256:8abb4e8602320d6c2b45ca876d84f976ec180e07c31c0eba58b929607fb7c59d",
+        "liveFilesSha256": "sha256:9a378898ad57a630559ebdb617ffa3fe30735a15a29eff045af0fc2a708ff671",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:8abb4e8602320d6c2b45ca876d84f976ec180e07c31c0eba58b929607fb7c59d",
+            "expectedFilesSha256": "sha256:9a378898ad57a630559ebdb617ffa3fe30735a15a29eff045af0fc2a708ff671",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -323,7 +323,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:8abb4e8602320d6c2b45ca876d84f976ec180e07c31c0eba58b929607fb7c59d",
+            "expectedFilesSha256": "sha256:9a378898ad57a630559ebdb617ffa3fe30735a15a29eff045af0fc2a708ff671",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -484,7 +484,7 @@
           "app/Sources/CloakChat/LocalServerDiscovery.swift",
           "app/Sources/CloakChat/SecurityProfile.swift"
         ],
-        "liveFilesSha256": "sha256:5421a51a9f70ad8a32262957933dfb311b12574b36df9c12254de813686ac983",
+        "liveFilesSha256": "sha256:62cb74cdb2be4e1bd995130d6a6b68684d97a629385282a83facbdba3c8f8b65",
         "platforms": {}
       },
       "releasedArtifactAvailability": {
@@ -565,11 +565,11 @@
           "core/crates/cloak-door/src/server.rs",
           "windows/src/views/ChatView.tsx"
         ],
-        "liveFilesSha256": "sha256:db577021aff7033dabec8e11284b749c8b0b4eeb3d4718eb3d286a18d0e8da69",
+        "liveFilesSha256": "sha256:4164a0c21637524200d044ee280fd0981876ba5bf962fdf601eac507de4f231c",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:db577021aff7033dabec8e11284b749c8b0b4eeb3d4718eb3d286a18d0e8da69",
+            "expectedFilesSha256": "sha256:4164a0c21637524200d044ee280fd0981876ba5bf962fdf601eac507de4f231c",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -577,7 +577,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:db577021aff7033dabec8e11284b749c8b0b4eeb3d4718eb3d286a18d0e8da69",
+            "expectedFilesSha256": "sha256:4164a0c21637524200d044ee280fd0981876ba5bf962fdf601eac507de4f231c",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -585,7 +585,7 @@
           },
           "windows": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:db577021aff7033dabec8e11284b749c8b0b4eeb3d4718eb3d286a18d0e8da69",
+            "expectedFilesSha256": "sha256:4164a0c21637524200d044ee280fd0981876ba5bf962fdf601eac507de4f231c",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -593,7 +593,7 @@
           },
           "linux": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:db577021aff7033dabec8e11284b749c8b0b4eeb3d4718eb3d286a18d0e8da69",
+            "expectedFilesSha256": "sha256:4164a0c21637524200d044ee280fd0981876ba5bf962fdf601eac507de4f231c",
             "command": null,
             "suite": null,
             "configuration": null,
