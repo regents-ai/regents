@@ -125,9 +125,9 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, "# Download Regents Cloak")
 
       mac_beta = Cloak.mac_beta_release()
-      assert mac_beta.tag == "0.11.2-1414"
-      assert mac_beta.dmg_size_label == "92 MB"
-      assert mac_beta.delta_size_label == "13.4 MB"
+      assert mac_beta.tag == "0.11.3-1474"
+      assert mac_beta.dmg_size_label == "95 MB"
+      assert mac_beta.delta_size_label == "18.8 MB"
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, mac_beta.dmg_sha256)
       assert String.contains?(hub_md, mac_beta.tag)
       assert String.contains?(hub_md, mac_beta.dmg_sha256)
@@ -168,7 +168,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       refute String.contains?(cloak_md, "26 MB")
       refute String.contains?(install_md, "26 MB")
       refute String.contains?(install_md, "~112 MB")
-      assert String.contains?(install_md, "92 MB")
+      assert String.contains?(install_md, "95 MB")
 
       releases = Cloak.platform_releases(rel)
       assert Map.keys(releases) |> Enum.sort() == ~w(android ios linux mac windows)
@@ -642,6 +642,7 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert html_conn.status == 200
+      assert html_conn.resp_body =~ "Mac 0.11.3 Stable (1474)"
       assert html_conn.resp_body =~ "Mac 0.11.2 Stable (1414)"
       assert html_conn.resp_body =~ "Mac 0.11.2 Beta (1398)"
       assert html_conn.resp_body =~ "DeepSeek-V4.1-Flash-1214"
@@ -682,6 +683,7 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert md_conn.status == 200
+      assert md_conn.resp_body =~ "Mac 0.11.3 Stable (1474)"
       assert md_conn.resp_body =~ "Mac 0.11.2 Stable (1414)"
       assert md_conn.resp_body =~ "Mac 0.11.2 Beta (1398)"
       assert md_conn.resp_body =~ "DeepSeek-V4.1-Flash-1214"
@@ -714,32 +716,32 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert md_conn.resp_body =~ "Mac 0.7.2 Beta (451)"
     end
 
-    test "fallback Cloak release pin matches 0.11.2-1414 and /server.json links GitHub repository" do
+    test "fallback Cloak release pin matches 0.11.3-1474 and /server.json links GitHub repository" do
       rel = Cloak.release_checksums()
-      assert rel.tag == "0.11.2-1414"
-      assert rel.release == "0.11.2"
+      assert rel.tag == "0.11.3-1474"
+      assert rel.release == "0.11.3"
       assert rel.channel == "Stable"
 
       assert rel.dmg_sha256 ==
-               "05034fcd1f6c51f19ef29c0d39f1aa9d397d33fac428ae7d037b0918e9792034"
+               "693ed9b230b42f74c0c1d84c0c06077125b89f11a5e02bbc400908c8b38fe5e2"
 
       mac_beta = Cloak.mac_beta_release()
-      assert mac_beta.version == "0.11.2"
-      assert mac_beta.build == "1414"
+      assert mac_beta.version == "0.11.3"
+      assert mac_beta.build == "1474"
       assert mac_beta.channel == "Beta"
-      assert mac_beta.tag == "0.11.2-1414"
+      assert mac_beta.tag == "0.11.3-1474"
       assert mac_beta.tag == rel.tag
 
       assert mac_beta.dmg_sha256 ==
-               "05034fcd1f6c51f19ef29c0d39f1aa9d397d33fac428ae7d037b0918e9792034"
+               "693ed9b230b42f74c0c1d84c0c06077125b89f11a5e02bbc400908c8b38fe5e2"
 
       assert mac_beta.app_binary_sha256 ==
-               "47d70a1aa32cb38baa04c6e5411e13f9677a21efb2b9a36593a40b4eb2326d40"
+               "4df6c5201a5add312130c8840e31083af0e65eef7615480f56735f5135b62907"
 
-      assert mac_beta.cdhash == "88c8a658c4e9d4e725b98635e6e901ed545a5d8f"
-      assert mac_beta.delta_filename == "Cloak1414-1398.delta"
-      assert mac_beta.dmg_size_label == "92 MB"
-      assert mac_beta.delta_size_label == "13.4 MB"
+      assert mac_beta.cdhash == "cc75939443e86a5ac44cd89c5f00642ea67791a3"
+      assert mac_beta.delta_filename == "Cloak1474-1414.delta"
+      assert mac_beta.dmg_size_label == "95 MB"
+      assert mac_beta.delta_size_label == "18.8 MB"
       assert mac_beta.feed_url =~ "beta-appcast.xml"
 
       win = Cloak.windows_beta_release()
@@ -851,7 +853,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert manifest["formalSummary"]["tlaModels"] == 50
       assert manifest["formalSummary"]["tlaConfigs"] == 233
       assert manifest["providerSummary"]["localRouteCount"] == 1
-      assert manifest["providerSummary"]["totalRouteDefinitions"] >= 19
+      assert manifest["providerSummary"]["totalRouteDefinitions"] >= 20
 
       assert Enum.any?(
                manifest["capabilities"],

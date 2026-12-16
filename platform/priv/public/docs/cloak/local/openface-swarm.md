@@ -1,6 +1,6 @@
 > **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**
 
-**OpenFace, Model Swarm & Pirate Face** (**Local → Models → Model Sharing** and **Local → Swarm** in `0.11.0` Beta) provide a decentralized, SHA-256-verified Hugging Face mirror and peer-to-peer weight distribution client built directly into Regents Cloak—supporting offline catalog snapshots, Tor `.onion` transport, selective quantization downloads, and confined P2P swarms.
+**OpenFace 10x Hub, Model Swarm & Pirate Face** (**Local → Swarm** and **Local → Models → Model Sharing** in Cloak `0.11.3` Stable) provide a decentralized, SHA-256-verified Hugging Face mirror and peer-to-peer weight distribution hub (`ModelSwarmHub`) built directly into Regents Cloak—supporting SQLite FTS5 instant offline catalog search, FastFetch, serverless mirrors, Tor `.onion` transport, selective quantization downloads, Copy-on-Write storage deduplication & Hugging Face cache export, 6 local-only `cloak_swarm_*` MCP tools, and confined P2P swarms.
 
 > **Platform & P2P honesty (`0.11.1`):**
 > - **HTTPS is always the default** across macOS, Windows, and Linux (blocked immediately under **Local only**, which enforces strict zero external egress across all model/voice/Swarm downloads).
@@ -16,12 +16,12 @@
 
 > **Current transport scope:** Cloak verifies and packs canonical BEP-52 hybrid v1+v2 metainfo (`infohash_v1`, `infohash_v2`) while running BitTorrent v1 wire transfers via `librqbit 9.1.0`. Serverless BEP-44 DHT catalog pointers are not yet implemented.
 
-## What's New in `0.11.0` Beta (Wave B1 & Model Swarm)
+## What's New in `0.11.3` Stable (`OpenFace 10x Hub`)
 
-1. **Offline Snapshot & Selective Quant Downloads:** Browse a local snapshot of OpenFace and Pirate Face listings completely offline, filter by quantization pattern (downloading only the exact quant files you want rather than full multi-hundred-GB repositories), and carry the exact repository, revision, subset, part, and manifest fingerprints through review and retry. If a listing drifts between inspection and download (`pirateface_catalog_changed`), Cloak halts and requires a fresh review.
-2. **Tor `.onion` Transport & Strict Local-Only Policy:** Route OpenFace and Pirate Face metadata lookups over Cloak's bundled Tor SOCKS5 socket (`.onion` mirror support included) with SSRF control-plane guards. Offline SHA-256 inspection **never** triggers an automatic remote Pirate Face POST, and **Strict Offline Session** / **Local only** policies block remote control-plane requests before they leave your device.
-3. **Witness Verification & SHA-256 Pinning:** OpenFace witness signatures are checked against pinned witness keys (`DefaultTrustedWitnessKeys` for `openface.co` and its subdomains only). Custom mirrors use HTTPS only. Every downloaded shard is verified against its expected SHA-256 digest before entering **Verified local bundles**.
-4. **Confined Seeding & Ownership Locks:** One Cloak process owns a data folder's transfers via an OS file lock (other processes read the journal only). Downloading leaves seeding **off** by default. Seeding requires an explicit redistribution-rights record captured at install (`model-share/rights/<sha256>.json`), enforces a `1 MiB/s` upload cap, and stops automatically at **24 hours or 10 GiB uploaded**, whichever comes first.
+1. **Dedicated `ModelSwarmHub` with SQLite FTS5 Search, FastFetch & Serverless Mirrors:** Instant full-text catalog search over verified local snapshots (`SQLite FTS5`), accelerated **FastFetch** HTTPS transfers, and resilient serverless mirror failover with automatic `403`/`451` and Tor `.onion` routing.
+2. **Copy-on-Write Deduplication & Hugging Face Cache Export:** Reuse verified local weight files across Hugging Face Hub, Ollama, LM Studio, llama.cpp, ComfyUI, and ModelScope via isolated CoW clones (`clonefile` on APFS, `FICLONE` on Linux) without duplicating disk space or letting external caches mutate Cloak's verified bundles.
+3. **Six Local-Only `cloak_swarm_*` MCP Tools:** Connected coding agents can query and stage models through Personal Agent Home without widening permissions: `cloak_swarm_search`, `cloak_swarm_status`, `cloak_swarm_inspect_sha256`, `cloak_swarm_dedupe_scan`, `cloak_swarm_propose_download`, and `cloak_swarm_export_hf_cache`.
+4. **Offline Snapshot, Selective Quant Downloads, Witness Verification & Confined Seeding:** Browse verified snapshots completely offline, download only the exact quant files you need (`pirateface_catalog_changed` halts on drift), verify Ed25519 witness signatures (`DefaultTrustedWitnessKeys`) and per-shard SHA-256 hashes, and keep seeding **off** by default (enforcing recorded redistribution rights, `1 MiB/s` cap, and `24h` / `10 GiB` auto-stop).
 
 ## Step-by-Step: Inspect and Download Safely
 
@@ -42,8 +42,8 @@
 
 **Written for agents:**
 
-- **Core modules:** `core/crates/cloak-model-share/src/{openface.rs, pirateface.rs, orgs.rs, snapshot.rs, storage_interop.rs, runtime.rs}`, `app/Sources/CloakControl/SwarmClientLogic.swift`, `app/Sources/RegentsCloak/Settings/LlamaPane.swift`, `windows/src/views/LocalModelsView.tsx`.
+- **Core modules & MCP tools (`0.11.3` Stable):** `core/crates/cloak-model-share/src/{openface.rs, pirateface.rs, orgs.rs, snapshot.rs, storage_interop.rs, runtime.rs}`, `ModelSwarmHub` (`SQLite FTS5`, FastFetch, serverless mirrors, CoW deduplication), `app/Sources/CloakControl/SwarmClientLogic.swift`, `app/Sources/RegentsCloak/Settings/LlamaPane.swift`, `windows/src/views/LocalModelsView.tsx`. Six local-only MCP tools in `model_swarm` domain (`remoteAllowedByDefault: false`): `cloak_swarm_search`, `cloak_swarm_status`, `cloak_swarm_inspect_sha256`, `cloak_swarm_dedupe_scan`, `cloak_swarm_propose_download`, `cloak_swarm_export_hf_cache`.
 - **Invariants:** Offline SHA-256 inspect never fires remote Pirate Face POST (`offlineSha256InspectIncludesPirateFace() == false`); catalog drift returns `pirateface_catalog_changed`; isolated CoW exports (`CLONE_NOFOLLOW` on APFS, `FICLONE` on Linux, atomic copy fallback) use independent inodes so mutating external caches cannot corrupt Cloak bundles; selective quant patterns persist across retries; OS file lock prevents concurrent writers; seed sessions require recorded redistribution rights and stop at `24h` / `10 GiB` with `1 MiB/s` cap.
-- **Honest status:** Active offline Ed25519 snapshots, Tor `.onion` failover, Pirate Face Spotlight, selective quant HTTPS WebSeed, HF Cache CoW export, and Cross-Seed Local Weights across macOS (`0.11.0-1188` Beta), Linux, and Windows (`origin/main`); confined P2P active on macOS (Seatbelt SBPL) and Linux (Landlock ABI 4+ / Linux 6.7+); Windows P2P stays disabled pending AppContainer IPC; BEP-44 DHT catalog pointers not yet implemented.
+- **Honest status:** OpenFace 10x Hub (`ModelSwarmHub`, FTS5, FastFetch, serverless mirrors, Tor `.onion` failover, Pirate Face Spotlight, selective quant HTTPS WebSeed, HF Cache CoW export, Cross-Seed Local Weights, and 6 `cloak_swarm_*` MCP tools) is active in Mac `0.11.3 (1474)` Stable & Beta and `origin/main` for Linux and Windows; confined P2P active on macOS (Seatbelt SBPL) and Linux (Landlock ABI 4+ / Linux 6.7+); Windows P2P stays disabled pending AppContainer IPC; BEP-44 DHT catalog pointers not yet implemented.
 
 </details>

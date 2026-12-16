@@ -3,7 +3,7 @@
   "generatedBy": "scripts/generate_capability_manifest.py",
   "evidenceSource": "reference/verification-evidence.v1.json",
   "sourceTargets": {
-    "macos": "0.11.2",
+    "macos": "0.11.3",
     "windows": "0.11.1",
     "linux": "0.11.1"
   },
@@ -29,12 +29,13 @@
   "providerSummary": {
     "catalogSchemaVersion": 1,
     "catalogRevision": "2026-12-09.1",
-    "totalRouteDefinitions": 19,
+    "totalRouteDefinitions": 20,
     "localRouteCount": 1,
-    "cloudRouteCount": 18,
-    "cloudProviderGroupCount": 17,
+    "cloudRouteCount": 19,
+    "cloudProviderGroupCount": 18,
     "cloudProviderGroups": [
       "akashml",
+      "antseed",
       "chutes",
       "deepinfra",
       "engy",
@@ -181,11 +182,11 @@
           "app/Sources/RegentsCloak/ConnectedApps/AgentHomeView.swift",
           "core/crates/cloak-core/src/agent_home.rs"
         ],
-        "liveFilesSha256": "sha256:11994b695daebf07defbe1b41d9827bf51a7c12cebd13359f6d8daf9e1d787d7",
+        "liveFilesSha256": "sha256:120f1543c592f2a6ed6a687da97034e98a172a66bfbd4d0c82586eeece1d3f0b",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:11994b695daebf07defbe1b41d9827bf51a7c12cebd13359f6d8daf9e1d787d7",
+            "expectedFilesSha256": "sha256:120f1543c592f2a6ed6a687da97034e98a172a66bfbd4d0c82586eeece1d3f0b",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -193,7 +194,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:11994b695daebf07defbe1b41d9827bf51a7c12cebd13359f6d8daf9e1d787d7",
+            "expectedFilesSha256": "sha256:120f1543c592f2a6ed6a687da97034e98a172a66bfbd4d0c82586eeece1d3f0b",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -244,11 +245,11 @@
           "core/crates/cloak-core/src/agent_home.rs",
           "core/crates/cloak-core/src/approval_contract.rs"
         ],
-        "liveFilesSha256": "sha256:1f7735330d26143fa6ad183af36d83a9727b4bcb0a93b78f55f57d16bc429ebf",
+        "liveFilesSha256": "sha256:4548d005b4723ea8451c598d6f482a983f4d10778ab99166524d87c4574b9190",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:1f7735330d26143fa6ad183af36d83a9727b4bcb0a93b78f55f57d16bc429ebf",
+            "expectedFilesSha256": "sha256:4548d005b4723ea8451c598d6f482a983f4d10778ab99166524d87c4574b9190",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -256,7 +257,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:1f7735330d26143fa6ad183af36d83a9727b4bcb0a93b78f55f57d16bc429ebf",
+            "expectedFilesSha256": "sha256:4548d005b4723ea8451c598d6f482a983f4d10778ab99166524d87c4574b9190",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -310,11 +311,11 @@
           "core/crates/cloak-core/src/memory_governor.rs",
           "core/crates/cloak-ffi/src/handles.rs"
         ],
-        "liveFilesSha256": "sha256:f4d784b3fc5924435fd725f3437ca237a6c5e4f0185f76f7a492b1c7e8e41e65",
+        "liveFilesSha256": "sha256:7e987d3f8266a138faa441198e40069e588a5aae08a51884c657580e80494c14",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:f4d784b3fc5924435fd725f3437ca237a6c5e4f0185f76f7a492b1c7e8e41e65",
+            "expectedFilesSha256": "sha256:7e987d3f8266a138faa441198e40069e588a5aae08a51884c657580e80494c14",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -322,7 +323,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:f4d784b3fc5924435fd725f3437ca237a6c5e4f0185f76f7a492b1c7e8e41e65",
+            "expectedFilesSha256": "sha256:7e987d3f8266a138faa441198e40069e588a5aae08a51884c657580e80494c14",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -483,7 +484,7 @@
           "app/Sources/CloakChat/LocalServerDiscovery.swift",
           "app/Sources/CloakChat/SecurityProfile.swift"
         ],
-        "liveFilesSha256": "sha256:5a4d874fa5b74bf7927a8b74e03ed815db7107ecf971b8dd752b9e7c5b37de27",
+        "liveFilesSha256": "sha256:5421a51a9f70ad8a32262957933dfb311b12574b36df9c12254de813686ac983",
         "platforms": {}
       },
       "releasedArtifactAvailability": {
@@ -518,7 +519,7 @@
         "trackedFiles": [
           "core/crates/cloak-core/src/models.rs"
         ],
-        "liveFilesSha256": "sha256:72750db950d937f5856db58fa017fbd685c1fdec009c96be8a44e9f64a6996e1",
+        "liveFilesSha256": "sha256:8af988c189d3d07c8090a17fdb8b0a6c6521e3e5b37903250dc49419888e7e65",
         "platforms": {}
       },
       "releasedArtifactAvailability": {
@@ -531,6 +532,88 @@
       ],
       "statusTier": "implemented",
       "releaseDeltaNote": "APFS clones / Linux reflinks share unmodified blocks on the same volume with SHA-256 verification; additional storage allocates on divergence and resident/GPU memory is not shared."
+    },
+    {
+      "id": "paranoid_local_first_consultation",
+      "pillar": "Local AI & Private Cloud",
+      "platform": "cross_platform_desktop",
+      "release": "source",
+      "featureGate": "none",
+      "runtimePackDependency": null,
+      "defaultState": "local_first_single_abstract_question_with_review",
+      "enforcementSite": "core/crates/cloak-core/src/paranoid.rs:evaluate_paranoid_status",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "rustCore": "wired",
+        "macos": "wired",
+        "windows": "wired",
+        "linux": "wired",
+        "ios": "pending",
+        "android": "pending"
+      },
+      "behavioralVerification": {
+        "overallStatus": "awaiting_behavioral_verification",
+        "requiredPlatforms": [
+          "rust_core",
+          "macos",
+          "windows",
+          "linux"
+        ],
+        "trackedFiles": [
+          "app/Sources/RegentsCloak/Chat/ChatComposer.swift",
+          "core/crates/cloak-core/src/paranoid.rs",
+          "core/crates/cloak-door/src/server.rs",
+          "windows/src/views/ChatView.tsx"
+        ],
+        "liveFilesSha256": "sha256:bdc3827e55a1f9f76d77536cff1f19bc1f37ef198af33f7e95536be933c63dcc",
+        "platforms": {
+          "rust_core": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:bdc3827e55a1f9f76d77536cff1f19bc1f37ef198af33f7e95536be933c63dcc",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "macos": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:bdc3827e55a1f9f76d77536cff1f19bc1f37ef198af33f7e95536be933c63dcc",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "windows": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:bdc3827e55a1f9f76d77536cff1f19bc1f37ef198af33f7e95536be933c63dcc",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "linux": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:bdc3827e55a1f9f76d77536cff1f19bc1f37ef198af33f7e95536be933c63dcc",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          }
+        }
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Not yet bound to a signed shipped release artifact; source-tree version strings do not establish release availability."
+      },
+      "verificationEvidence": [
+        "core/crates/cloak-core/src/paranoid.rs#tests",
+        "core/crates/cloak-door/tests/paranoid_mode_e2e.rs",
+        "app/Tests/CloakTests/ParanoidModeTests.swift",
+        "scripts/bench_paranoid_comparison.py"
+      ],
+      "statusTier": "implemented",
+      "releaseDeltaNote": "Shared local-first Paranoid Mode status, single abstract question consultation, quasi-identifier disclosure review with interactive fact removal, single-worker bounded cover traffic, ApprovalBindingV3 spend lifecycle, and ObservationReceiptV2 local receipts wired across Rust, macOS, Windows 11, and Linux. Anonymous zkAPI payments remain macOS-only with no weaker substitute on Windows or Linux."
     }
   ],
   "routes": [
@@ -758,6 +841,25 @@
       "verificationStatus": "none",
       "executionLocation": "routedGatewayAndHost",
       "accountLinkage": "accountApiKey",
+      "retentionKind": "providerStandard",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "antseed",
+      "displayName": "Antseed (P2P Buyer)",
+      "doorRoute": "antseed",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "blockedByProvider",
+      "plaintextAccess": "gatewayAndServingHost",
+      "verificationStatus": "none",
+      "executionLocation": "externalLoopback",
+      "accountLinkage": "singleWallet",
       "retentionKind": "providerStandard",
       "cancellationSemantics": "streamAbortBestEffort",
       "supportedPlatforms": {

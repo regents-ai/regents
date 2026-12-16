@@ -173,7 +173,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
         assert get_resp_header(md_conn, "content-type") |> hd() =~ "text/markdown"
 
         assert md_conn.resp_body =~
-                 "**Updated for Cloak 0.11.2 (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**"
+                 "**Updated for Cloak 0.11.3 (Mac Stable & Beta · 0.11.1 Win/Linux Beta)**"
       end
     end
   end
@@ -185,8 +185,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
         html = Phoenix.HTML.safe_to_string(read.html)
 
         assert html =~
-                 "<strong>Updated for Cloak 0.11.2 (Mac Stable &amp; Beta · 0.11.1 Win/Linux Beta)</strong>",
-               "missing rendered 0.11.2 release stamp on #{path}"
+                 "<strong>Updated for Cloak 0.11.3 (Mac Stable &amp; Beta · 0.11.1 Win/Linux Beta)</strong>",
+               "missing rendered 0.11.3 release stamp on #{path}"
 
         frag = Floki.parse_fragment!(html)
         assert [detail] = Floki.find(frag, "details.docs-agent-details")
@@ -312,6 +312,13 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert kohaku_md =~ "Kohaku"
       assert kohaku_md =~ "LeanSPHINCS"
       assert kohaku_md =~ "EIP-8141"
+      assert kohaku_md =~ "hegota-devnet-0"
+      assert kohaku_md =~ "EIP-8182"
+
+      security_md = DocsLive.read("/docs/cloak/settings/security").markdown
+      assert security_md =~ "1-Click Paranoid Mode Phase 2"
+      assert security_md =~ "Consult Remote (Abstract)"
+      assert security_md =~ "/v1/cloak/paranoid/status"
 
       ref_md = DocsLive.read("/docs/cloak/reference").markdown
       assert ref_md =~ "44"
@@ -334,6 +341,11 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert models_md =~ "64 GB+"
       assert models_md =~ "Engram"
       assert models_md =~ "per_layer_token_embd.weight"
+      assert models_md =~ "nvidia-nemotron-3.5-decision-8b-nvfp4"
+      assert models_md =~ "Fast Decisions"
+      assert models_md =~ "Everyday, Agentic"
+      assert models_md =~ "Smarter, Slower"
+      assert models_md =~ "Scientific"
 
       bio_md = DocsLive.read("/docs/cloak/work/bio-molecule").markdown
       assert bio_md =~ "Rights interpretation: Not computed by Cloak"
@@ -356,6 +368,13 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert imd_md =~ "IMD"
       assert imd_md =~ "Run Disclosure Check"
       assert imd_md =~ "explorer.imd.fun"
+      assert imd_md =~ "WalletKind::Imd"
+      assert imd_md =~ "cloak_imd_propose_request"
+      assert imd_md =~ "cloak_imd_reconcile_order"
+
+      antseed_md = DocsLive.read("/docs/cloak/work/antseed").markdown
+      assert antseed_md =~ "DoorRoute::Antseed"
+      assert antseed_md =~ "cloak_antseed_propose_action"
 
       poidh_md = DocsLive.read("/docs/cloak/work/poidh").markdown
       assert poidh_md =~ "POIDH"
@@ -373,12 +392,13 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert apps_md =~ "DOMAIN_REGISTRY"
 
       cloud_md = DocsLive.read("/docs/cloak/cloud").markdown
-      assert cloud_md =~ "19"
-      assert cloud_md =~ "16"
+      assert cloud_md =~ "20"
+      assert cloud_md =~ "18"
 
       aztec_md = DocsLive.read("/docs/cloak/private/aztec-tacit").markdown
       assert aztec_md =~ "testnet-only"
       assert aztec_md =~ "excluded from production"
+      assert aztec_md =~ "zk.money"
       assert aztec_md =~ "Tacit & STARFISH V2"
 
       yukon_md = DocsLive.read("/docs/cloak/work/yukon").markdown
@@ -388,6 +408,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
       swarm_md = DocsLive.read("/docs/cloak/local/openface-swarm").markdown
       assert swarm_md =~ "Pirate Face"
       assert swarm_md =~ ".onion"
+      assert swarm_md =~ "ModelSwarmHub"
+      assert swarm_md =~ "cloak_swarm_search"
 
       bench_md = DocsLive.read("/docs/cloak/local/benchmarks").markdown
       assert bench_md =~ "cloak-bench/1"
@@ -437,7 +459,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
         assert get_resp_header(caps_conn, "content-type") |> hd() =~ "application/json"
         caps_json = Jason.decode!(caps_conn.resp_body)
         assert caps_json["schemaVersion"] == 2
-        assert caps_json["sourceTargets"]["macos"] == "0.11.2"
+        assert caps_json["sourceTargets"]["macos"] == "0.11.3"
         assert caps_json["releases"]["macos"]["version"] == "0.11.1"
         assert caps_json["releases"]["macos"]["tag"] == "0.11.1-1277"
         assert caps_json["releases"]["macos"]["channel"] == "stable"
@@ -445,7 +467,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
         assert caps_json["releases"]["windows"]["tag"] == "windows-0.11.1"
         assert caps_json["formalSummary"]["tlaModels"] == 50
         assert caps_json["formalSummary"]["tlaConfigs"] == 233
-        assert caps_json["providerSummary"]["totalRouteDefinitions"] >= 19
+        assert caps_json["providerSummary"]["totalRouteDefinitions"] >= 20
 
         chutes_cap = Enum.find(caps_json["routes"], &(&1["id"] == "chutes"))
 
@@ -475,6 +497,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert broker_md =~ "op-remote"
       assert broker_md =~ "publickey-hostbound-v00@openssh.com"
       assert broker_md =~ "cloak-core::secrets_broker"
+      assert broker_md =~ "cloak-core::pqc_audit"
+      assert broker_md =~ "X25519MLKEM768"
 
       # Honesty & product-story regression assertions across refreshed Cloak docs.
       assert darkbloom_md =~ "My apps"

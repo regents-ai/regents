@@ -22,6 +22,13 @@ Instead of giving a local agent or cloud devbox a long-lived 1Password service t
 4. **Hardened Reverse SSH Tunnel for Remote Cloud VMs:** Enter an SSH host alias from `~/.ssh/config` (for example, `devbox`) and click **Start Tunnel** (or **Install on Remote Host** to deploy `op-remote` and `git-ssh-sign` to `~/.local/bin` on the VM). Cloak forwards `secrets.sock` and `ssh-agent.sock` into `~/.op-broker/` on the remote Linux VM with `-T -a -x`, `ForwardAgent=no`, `PermitLocalCommand=no`, atomic symlink swaps, and automatic exponential-backoff reconnect—and terminates the tunnel automatically if you switch to **`Local only`** mode.
 5. **Strict Default-Deny Policy & Secret-Free Rotating Audit Log:** Any malformed or unreadable `policy.json` blocks all access automatically (zero allowed vaults, zero SSH keys, zero timed approvals). Every approval, denial, vault block, key block, and revocation writes a secret-free JSONL entry to `audit.log` (automatically rotated at 10 MiB, `0600` permissions).
 
+## Offline-First Local Post-Quantum Audit (`0.11.3` Stable)
+
+Nested directly under **Local → Secrets & SSH**, Cloak `0.11.3` adds an **offline-first Local Post-Quantum Audit** powered by shared Rust (`cloak-core::pqc_audit` + `reference/pqc-audit-catalog.v1.json`) across macOS, Windows 11, and Linux:
+
+- **Zero Egress by Default:** Runs strictly read-only local checks against your installed OpenSSL library, OpenSSH client/server `KexAlgorithms` (treating SSH config files as immutable), local runtime versions, and selected project manifests—never sending source code, keys, or host inventory off your device.
+- **Opt-In Live TLS Endpoint Checks (`X25519MLKEM768`):** Optionally probe a specific HTTPS endpoint for hybrid post-quantum TLS key exchange (`X25519MLKEM768`) when you explicitly request it. Live TLS checks are **hard-blocked under `Local only` and `Strict Offline Session`** so offline posture is never broken.
+
 ## Platform Notes
 
 > **Windows Note:** Windows runs the shared Rust `cloak-core::secrets_broker` engine behind owner-restricted local Named Pipes with **Windows Hello** (`UserConsentVerifier`) biometric approval, installs `op-remote` / `git-ssh-sign` helpers, and supports remote Linux devbox reverse SSH tunnels (`All modes` / `Anon only`).
@@ -66,6 +73,7 @@ Run `op-remote run --env-file .env --reason "Run staging migration" -- ./migrate
 - **Sockets & state paths:** `~/.local/share/op-broker/{policy.json,known_hosts,audit.log,secrets.sock,agent.sock}` (`0700` dir, `0600` files/sockets) with compatibility symlinks in `~/.op-broker/{secrets.sock,ssh-agent.sock}`.
 - **Wire actions (`secrets.sock`, newline-delimited JSON):** `ping`, `read` (`refs`: 1–20 validated `op://Vault/Item/field` strings, `<= 320` chars prompt budget), `ssh-request` (`hosts`, `minutes`, `why <= 100` chars, optional `user`/`keys`), `ssh-done` (`id`).
 - **SSH agent proxy (`agent.sock`):** Filters `SSH_AGENTC_REQUEST_IDENTITIES` (`11`) to `policy.ssh_keys`; parses `SSHSIG` namespace (`"git"` enforced for `git_signing_only`), OpenSSH 8.9+ `publickey-hostbound-v00@openssh.com` (`SSH2_MSG_USERAUTH_REQUEST = 50`), and `session-bind@openssh.com` (`27`) to detect and refuse caching for `ssh -A` forwarded requests.
-- **4-state status (`0.11.0-1188` Mac Beta / `origin/main`):** Implemented, released, active, and enforced across macOS, Windows, and Linux; remote SSH tunnels and remote `ssh-keyscan` enforce `allows_cloud_integrations() && !offline_session_enforced` (automatically torn down in `Local only`, `Anon only`, and `Offline Session`).
+- **Offline-first Local Post-Quantum Audit (`0.11.3` Stable):** `core/crates/cloak-core/src/pqc_audit` + `reference/pqc-audit-catalog.v1.json` nested under **Local → Secrets & SSH** across macOS, Windows, and Linux; read-only inspection of OpenSSL, OpenSSH `KexAlgorithms` (immutable `ssh_cfgs`), local runtimes, and project manifests with zero network egress by default; opt-in `X25519MLKEM768` live TLS probe blocked under `Local only` and `Strict Offline Session`.
+- **4-state status (`0.11.3` Stable / `origin/main`):** Implemented, released, active, and enforced across macOS, Windows, and Linux; remote SSH tunnels, remote `ssh-keyscan`, and opt-in PQC live TLS checks enforce `allows_cloud_integrations() && !offline_session_enforced` (automatically torn down or blocked in `Local only`, `Anon only`, and `Offline Session`).
 
 </details>

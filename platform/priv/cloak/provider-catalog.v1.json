@@ -317,6 +317,32 @@
       }
     },
     {
+      "id": "antseed",
+      "displayName": "Antseed (P2P Buyer)",
+      "doorRoute": "antseed",
+      "protocol": "openAiCompat",
+      "baseUrl": "http://127.0.0.1:8377/v1",
+      "allowedOrigins": ["http://127.0.0.1:8377", "http://localhost:8377"],
+      "allowedPathPrefixes": ["/v1/models", "/v1/chat/completions"],
+      "authType": "none",
+      "optionalHeaders": ["x-antseed-peer", "x-antseed-service"],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "blockedByProvider",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": false, "promptCaching": false, "zdrParameter": false, "regionFilter": false, "proofParameter": false, "upstreamCancellation": false },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "externalLoopback",
+        "accountLinkage": "singleWallet",
+        "retentionPolicy": { "kind": "providerStandard", "policySource": "https://antseed.ai (Local loopback Antseed P2P buyer proxy on 127.0.0.1:8377; forwards over P2P clearnet to remote serving peers who read request plaintext; no GPU TEE attestation)", "checkedAt": "2026-12-15" },
+        "plaintextAccess": "gatewayAndServingHost",
+        "verificationStatus": "none",
+        "paymentVisibility": "onchainWallet"
+      }
+    },
+    {
       "id": "chutes",
       "displayName": "Chutes (SN64)",
       "doorRoute": "chutes",

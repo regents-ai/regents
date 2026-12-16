@@ -87,9 +87,23 @@ Choose **Stop** for one transfer or **Stop All** for all transfers. Wait for con
 
 Run `cloak models check <file.gguf>` on Windows or Linux to check a local GGUF against known fingerprints. Cloak reports **Verified** for a matching file fingerprint, or **Flagged** / **Unsigned** otherwise and explains any checks it skipped. This scan is advisory and does not block loading.
 
-## Best Local Models and the hardware-matched catalog
+## Best Local Models, 4-Category Tabs & Hardware-Matched Catalog (`0.11.3`)
 
-**Best Local Models** appears in the welcome tour. The catalog recommends models for everyday chat, quick replies, coding and specialist tasks. Use the recommendations on your own device. A file that fits on disk can still need more memory than you have available.
+**Best Local Models** appears in the welcome tour. In Cloak `0.11.3` across macOS, Windows 11, and Linux, **Available Local Models** is organized into **4 purpose-built tabs** so you can match speed, reasoning depth, and specialized tasks directly to your hardware:
+
+- **`Fast Decisions`** — low-latency routing, triage, and quick decision models (including SHA-256-pinned **`NVIDIA Nemotron-3.5-Decision-8B-NVFP4`**)
+- **`Everyday, Agentic`** — balanced daily chat, coding, and tool-calling models (`Qwen 3.5 4B`, `Inkling 2 Mini`, `Qwen4-35B-A3B`)
+- **`Smarter, Slower`** — frontier deep-reasoning and larger coding models (including opt-in 64 GB+ `DeepSeek-V4.1-Flash-1214`)
+- **`Scientific`** — specialized research and biology/science models alongside `BioEmu2-MLX` and marimo workflows
+
+Use the recommendations on your own device. A file that fits on disk can still need more memory than you have available.
+
+### NVIDIA Nemotron-3.5-Decision-8B-NVFP4 (`Fast Decisions`)
+
+Added in Cloak `0.11.3` across macOS, Windows, and Linux, **`nvidia-nemotron-3.5-decision-8b-nvfp4`** is a SHA-256-pinned catalog entry staged cleanly for local **`vllm` / `sglang`** serving:
+
+- Displays an explicit **`Staged on disk`** indicator once verified shards are ready locally.
+- Auto-discovers loopback **`/v1/systemone`** and **`/v1/decisions`** endpoints under **Local Servers** so local decision routing integrates cleanly with Cloak Chat and Connected Apps without duplicating downloads.
 
 ### Models by platform
 
@@ -204,6 +218,6 @@ In **LoRA Train**, select **Stop** in the window that started the run. Wait for 
 - Record the platform, app version, connection setting, offline status and selected model. Distinguish a verified archive, an installed built-in, an active Studio pin and a running Chat worker.
 - Identify an OpenFace selection by its mirror, repository type and name, exact revision, part and file hashes. If the listing changes, have the user review it again. Never infer permission to upload from a download.
 - For a benchmark, record the actual server endpoint and served model ID for each run. For a failed transfer, record the phase and error without including prompts or private file contents.
-- Catalog sources include `reference/model-matrix-recommended.v1.json`, `reference/models.json` (including opt-in 64 GB+ `deepseek-v41-flash-1214-iq1m` `250.40 GB` and `deepseek-v41-flash-1214-iq1s` `232.98 GB` Unsloth Dynamic 3.0 1-bit Engram GGUF entries with `llama.cpp b12858` lazy `mmap` and CPU-pinned `per_layer_token_embd.weight`), and optional `models.user.toml` overrides. Built-in workers: `vmlx-worker`, `llama-worker`, `nano-worker`, plus Stage 1B opt-in Seatbelt-confined `MlxServeManagedRuntime.swift` (implemented on `origin/main`, awaiting signed runtime-pack binary staging; default remains `vmlx-worker`). Shared `MemoryGovernor` (`core/crates/cloak-core/src/memory_governor.rs`) enforces mutual exclusion and 4-state cancel quiescence. Desktop views: `LlamaPane.swift`, `LocalModelStudioSection.swift`, and `LocalModelsView.tsx`.
+- Catalog sources include `reference/model-matrix-recommended.v1.json`, `reference/models.json` (including `nvidia-nemotron-3.5-decision-8b-nvfp4` under the `Fast Decisions` tab with `vllm/sglang` staging + `/v1/systemone` & `/v1/decisions` loopback discovery, 4-category tabs [`Fast Decisions`, `Everyday, Agentic`, `Smarter, Slower`, `Scientific`], and opt-in 64 GB+ `deepseek-v41-flash-1214-iq1m` `250.40 GB` and `deepseek-v41-flash-1214-iq1s` `232.98 GB` Unsloth Dynamic 3.0 1-bit Engram GGUF entries with `llama.cpp b12858` lazy `mmap` and CPU-pinned `per_layer_token_embd.weight`), and optional `models.user.toml` overrides. Built-in workers: `vmlx-worker`, `llama-worker`, `nano-worker`, plus Stage 1B opt-in Seatbelt-confined `MlxServeManagedRuntime.swift` (implemented on `origin/main`, awaiting signed runtime-pack binary staging; default remains `vmlx-worker`). Shared `MemoryGovernor` (`core/crates/cloak-core/src/memory_governor.rs`) enforces mutual exclusion and 4-state cancel quiescence. Desktop views: `LlamaPane.swift`, `LocalModelStudioSection.swift`, and `LocalModelsView.tsx`.
 
 </details>
