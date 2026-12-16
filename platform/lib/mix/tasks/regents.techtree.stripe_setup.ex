@@ -27,18 +27,23 @@ defmodule Mix.Tasks.Regents.Techtree.StripeSetup do
 
     {:ok, _} = Application.ensure_all_started(:req)
 
-    case StripeSetup.run() do
-      {:ok, %{skills: skills, environments: envs}} ->
-        Mix.shell().info("""
-        TECHTREE_STRIPE_SKILLS_PRICE_ID=#{skills.price_id}
-        TECHTREE_STRIPE_ENVIRONMENTS_PRICE_ID=#{envs.price_id}
-        # skills:       #{skills.lookup_key} (#{skills.unit_amount} #{skills.currency}, product=#{skills.product_id})
-        # environments: #{envs.lookup_key} (#{envs.unit_amount} #{envs.currency}, product=#{envs.product_id})
-        # optional Stripe MPP (method="stripe" Shared Payment Tokens):
-        #   TECHTREE_STRIPE_NETWORK_ID=<your-stripe-business-network-id>
-        #   TECHTREE_STRIPE_MPP_PAYMENT_METHOD_TYPES=card
-        """)
-
+    with {:ok, %{skills: skills, environments: envs}} <- StripeSetup.run(),
+         {:ok, evals} <- StripeSetup.ensure_lane_price(:evals),
+         {:ok, autofa} <- StripeSetup.ensure_lane_price(:trace_autofa) do
+      Mix.shell().info("""
+      TECHTREE_STRIPE_SKILLS_PRICE_ID=#{skills.price_id}
+      TECHTREE_STRIPE_ENVIRONMENTS_PRICE_ID=#{envs.price_id}
+      TECHTREE_STRIPE_EVALS_PRICE_ID=#{evals.price_id}
+      TECHTREE_STRIPE_TRACE_AUTOFA_PRICE_ID=#{autofa.price_id}
+      # skills:       #{skills.lookup_key} (#{skills.unit_amount} #{skills.currency}, product=#{skills.product_id})
+      # environments: #{envs.lookup_key} (#{envs.unit_amount} #{envs.currency}, product=#{envs.product_id})
+      # evals:        #{evals.lookup_key} (#{evals.unit_amount} #{evals.currency}, product=#{evals.product_id})
+      # trace_autofa: #{autofa.lookup_key} (#{autofa.unit_amount} #{autofa.currency}, product=#{autofa.product_id})
+      # optional Stripe MPP (method="stripe" Shared Payment Tokens):
+      #   TECHTREE_STRIPE_NETWORK_ID=<your-stripe-business-network-id>
+      #   TECHTREE_STRIPE_MPP_PAYMENT_METHOD_TYPES=card
+      """)
+    else
       {:error, {code, message}} ->
         Mix.raise("Techtree Stripe setup failed (#{inspect(code)}): #{message}")
     end
