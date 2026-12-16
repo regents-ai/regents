@@ -3243,6 +3243,22 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "three-os-0-11-5-1517",
+          "date": "2026-12-16",
+          "version": "Mac 0.11.5 Stable (1517) · Windows & Linux 0.11.5 Beta",
+          "title": "3-OS Cloak 0.11.5 (Mac 1517 Stable + Windows & Linux 0.11.5 Beta): Cloak Agent v1, Taskmarket 10x Workbench, and Privacy Shield, MCP Bridge & Agent Wirers Hardening",
+          "summary": "Published full 3-OS Cloak 0.11.5 parity: signed, Apple-notarized Mac 0.11.5 Stable (tag 0.11.5-1517, commit f9a5d9605, 102 MB DMG [106,785,266 bytes], SHA-256 f4672158138fc3907211bee9a31cbf7477a97e3e929dc4b730b422a1d81f7656, installed app binary SHA-256 9a6d2317accc5ad1c36fcfce42c813a325b4a2195fde084a4c29bf4377d949c3, Apple Code Signature CDHash c2034dd91c25d7eef3f272748688031c4e5716b9, Team 367G3Z7G3J, 4 notarized runtime packs, synced Beta app/beta-appcast.xml, and Homebrew Cask 0.11.5,1517 [7646d33]) alongside Windows 11 x64 Beta (tag windows-0.11.5, commit 4dff71014, Tauri minisign .sig: x64 setup.exe 219 MB [229,517,933 B] 6c53bceb99fd6ec62b50e13208c4acd8e797724f64902771d314fa3f70b6fa24, x64 .msi 269 MB [282,537,984 B] 8e6ef5b4ff2e73c31cf88b22138ba7cb3d34aae78bd0352307cf9a1d2e3a1ab2) and Linux Beta (tag linux-0.11.5, commit f9a5d9605, Vulkan llama.cpp: x64 .deb 118 MB aaafdf9c6eda1d520d0110d8dbc7683045bd99ba65ae57b0ecdca4c2968272ae, x64 .rpm 118 MB 5e5c5fe55a824235b09511c1ea31b8a0d878255d0fec451af21cd7409fc66e48, x64 AppImage 168 MB 4d2648f9d5d8c9872a5b42ddf3bedc8aefaad7409e58d06ae244b4e8bd131437, arm64 .deb 109 MB 6913e0019c61ca541934800abcf163c25ac08e03778c7207d715bc9adb54c372, arm64 .rpm 109 MB b32faa13b087a5f0423cec394e496d5a4efd59aa6d5daf2cf910cd2d102abbe6). Aztec, PQAI Ethereum, SEAL (Sepolia), Tacit/STARFISH, and Zama (Sepolia) mainnet locks remain active pending independent audit.",
+          "improvements": [
+            "Cloak Agent v1 (macOS, Windows & Linux): Shipped the isolated workspace agent runtime (cloak-agent) with native llama-worker structured tool calling across all 10/10 built-in .llama models (supportsTools: true), live PolicyEpochStore::observe posture sync, durable OperationLedger reconciliation, monotonic (generation, revision) snapshot ordering, and native Windows spawn_in_appcontainer confinement for isolated passage-selection workers.",
+            "Taskmarket 10x Workbench (macOS, Windows & Linux): Upgraded the Taskmarket workbench with a cleaner zero-badge-soup hierarchy, Action-Graph readiness guidance, native virtualized scrolling across long task and submission lists, end-to-end link parsing and lookup, prompt-injection plus secret preflight scanning, and P0-P2 durable task state-machine fixes.",
+            "Privacy Shield, mcp-proxy / mcp-bridge & Agent Wirers Hardening: Closed P0-1..7 and P1-8..12 hardening findings across secret scanning (including trailing-period home path regexes and alphabetic RFC 1123 email TLDs so semver package specs are never mis-redacted), remote MCP response scrubbing, explicit --config path validation in cloak mcp-bridge before falling back to defaults, YAML sequence indentation matching for Continue MCP configs, macOS Hermes active-model routing status (Model not routed), and plain-English error messages while keeping 50 Everystate TLA+ models (233 configs) and 6 Z3 VM boundary checks."
+          ],
+          "fixes": [
+            "Windows AppContainer confinement & native-x64 verification: Fixed cloak-agent-client to invoke cloak_win_sandbox::spawn_in_appcontainer natively alongside Hyper-V Sealed VM Tor verification and zero-orphan Job Object reaping (verified across 27/27 Windows 11 native-x64 functional checks; ARM64 Prism emulation remains unsupported pending a native ARM64 cut).",
+            "Refreshed signed Mac 0.11.5 Stable (1517) installer & 4 notarized runtime packs: 102 MB Apple-notarized DMG (106,785,266 B, Ed25519-signed Sparkle appcast.xml & beta-appcast.xml, Homebrew Cask 0.11.5,1517) and SHA-256-pinned runtime packs (Cloak-Runtime-linux-vm-af4e6bf5.tar.gz, Cloak-Runtime-vmlx-1ed514e7.tar.gz, Cloak-Runtime-anon-funds-ppv2-f1799ac5.tar.gz, Cloak-Runtime-orbio-incognito-3e826557.tar.gz)."
+          ]
+        },
+        {
           "id": "three-os-0-11-4-1496",
           "date": "2026-12-16",
           "version": "Mac 0.11.4 Stable (1496) · Windows & Linux 0.11.4 Beta",

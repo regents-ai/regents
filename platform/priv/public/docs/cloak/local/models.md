@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.4 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
 
 Open **Local → Models** to choose a model for **Local Chat**. If you already run a model in Ollama or LM Studio, look under **Local Servers** first. You may be able to use it without downloading another copy.
 
@@ -87,9 +87,9 @@ Choose **Stop** for one transfer or **Stop All** for all transfers. Wait for con
 
 Run `cloak models check <file.gguf>` on Windows or Linux to check a local GGUF against known fingerprints. Cloak reports **Verified** for a matching file fingerprint, or **Flagged** / **Unsigned** otherwise and explains any checks it skipped. This scan is advisory and does not block loading.
 
-## Best Local Models, 4-Category Tabs & Hardware-Matched Catalog (`0.11.3`)
+## Best Local Models, 4-Category Tabs & Hardware-Matched Catalog (`0.11.5`)
 
-**Best Local Models** appears in the welcome tour. In Cloak `0.11.3` across macOS, Windows 11, and Linux, **Available Local Models** is organized into **4 purpose-built tabs** so you can match speed, reasoning depth, and specialized tasks directly to your hardware:
+**Best Local Models** appears in the welcome tour. In Cloak `0.11.5` across macOS, Windows 11, and Linux, **Available Local Models** is organized into **4 purpose-built tabs** so you can match speed, reasoning depth, and specialized tasks directly to your hardware, and all **10/10 built-in `.llama` models** support native `llama-worker` structured tool calling (`supportsTools: true`) for **Cloak Agent v1**:
 
 - **`Fast Decisions`** — low-latency routing, triage, and quick decision models (including SHA-256-pinned **`NVIDIA Nemotron-3.5-Decision-8B-NVFP4`**)
 - **`Everyday, Agentic`** — balanced daily chat, coding, and tool-calling models (`Qwen 3.5 4B`, `Inkling 2 Mini`, `Qwen4-35B-A3B`)
@@ -100,7 +100,7 @@ Use the recommendations on your own device. A file that fits on disk can still n
 
 ### NVIDIA Nemotron-3.5-Decision-8B-NVFP4 (`Fast Decisions`)
 
-Added in Cloak `0.11.3` across macOS, Windows, and Linux, **`nvidia-nemotron-3.5-decision-8b-nvfp4`** is a SHA-256-pinned catalog entry staged cleanly for local **`vllm` / `sglang`** serving:
+Available in Cloak `0.11.5` across macOS, Windows, and Linux, **`nvidia-nemotron-3.5-decision-8b-nvfp4`** is a SHA-256-pinned catalog entry staged cleanly for local **`vllm` / `sglang`** serving:
 
 - Displays an explicit **`Staged on disk`** indicator once verified shards are ready locally.
 - Auto-discovers loopback **`/v1/systemone`** and **`/v1/decisions`** endpoints under **Local Servers** so local decision routing integrates cleanly with Cloak Chat and Connected Apps without duplicating downloads.

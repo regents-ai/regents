@@ -1,11 +1,11 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.4 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
 
 **Pearl Inference Platform** (**Cloud AI → Pearl** in Cloak `0.11.0` Beta) connects prepaid USD Pearl Inference endpoints—**Global**, strict **Enterprise EU**, or explicit HTTPS custom enterprise hosts—through Cloak's local Privacy Shield, dynamic `GET /models` catalog, local bounded JSON Schema validation, safe tool-call approval gate, and localhost OpenAI-compatible broker without ever exposing `sk-prl-infapi-…` keys to coding agents.
 
-> **Honest scope & retention boundary (`0.11.4` Wave C Polish):**
+> **Honest scope & retention boundary (`0.11.5` 3-OS Parity):**
 > - **Strictly inference only:** Cloak's Pearl integration strictly excludes Pearl Protocol L1 PoUW blockchain, node operation, `$PRL` wallets, SPV clients, mining, and dedicated compute provisioning.
 > - **Retention & privacy posture:** Direct cloud host (`servingHostOnly` plaintext access), persistent API key (`sk-prl-infapi-…`), no hardware TEE attestation (`verificationStatus: none`). Cloak cannot verify your Pearl account's `Store prompts` setting via API and always surfaces **`Store prompts: Unknown / user declared`** (check your setting at [platform.pearlresearch.ai ↗](https://platform.pearlresearch.ai) via confirmed browser link).
-> - **Platform rollout & `0.11.4` upgrades:** Upgraded in `0.11.4` with native virtualized scrolling, inline filters, Action-Graph UX (zero pagination footers), hardened pre-await concurrency, and stricter EU/Global residency checks over shared Rust `cloak-core::pearl`, `cloak-door`, `app_platform::DOMAIN_REGISTRY` (`cloak_pearl_*`), FFI, CLI (`cloak pearl`), and cross-OS Tauri layers.
+> - **Platform rollout & `0.11.5` upgrades:** Ships across macOS `0.11.5` Stable and Windows/Linux `0.11.5` Beta with native virtualized scrolling, inline filters, Action-Graph UX (zero pagination footers), hardened pre-await concurrency, and stricter EU/Global residency checks over shared Rust `cloak-core::pearl`, `cloak-door`, `app_platform::DOMAIN_REGISTRY` (`cloak_pearl_*`), FFI, CLI (`cloak pearl`), and cross-OS Tauri layers.
 
 ## Top Stories (Human + Agent)
 

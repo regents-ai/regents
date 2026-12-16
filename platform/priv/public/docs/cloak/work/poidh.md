@@ -1,10 +1,10 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.4 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
 
 **POIDH** (**Work → POIDH**) lets you browse open proof bounties, verify them directly against POIDH v3 contracts on Ethereum, Base, and Arbitrum, and scrub metadata and secrets from your proof files on your computer—all with zero wallet custody.
 
-> **Availability & Zero-Custody Boundary (`0.11.4` Wave C Polish):**
-> - **macOS (`0.11.4` Stable):** Full POIDH workspace upgraded with **native virtualized scrolling**, inline filters, and Action-Graph UX (zero pagination footers) alongside side-by-side comparison, direct on-chain v3 verification, local EXIF/secret proof scrubbing, and withdrawable ETH lookup.
-> - **Cross-Platform Core:** Shared Rust core and 4 strictly read-only `cloak_poidh_*` MCP tools ship across macOS, Windows, and Linux (`0.11.4`).
+> **Availability & Zero-Custody Boundary (`0.11.5` 3-OS Parity):**
+> - **macOS (`0.11.5` Stable):** Full POIDH workspace with **native virtualized scrolling**, inline filters, and Action-Graph UX (zero pagination footers) alongside side-by-side comparison, direct on-chain v3 verification, local EXIF/secret proof scrubbing, and withdrawable ETH lookup.
+> - **Cross-Platform Core:** Shared Rust core and 4 strictly read-only `cloak_poidh_*` MCP tools ship across macOS, Windows, and Linux (`0.11.5`).
 > - **Strictly Read-Only & Zero Custody:** Cloak never holds signing keys for POIDH, never uploads proof files, never submits claims automatically, and never broadcasts withdrawals.
 
 ## How POIDH Works in Cloak

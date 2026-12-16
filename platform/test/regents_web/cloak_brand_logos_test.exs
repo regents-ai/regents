@@ -145,11 +145,12 @@ defmodule RegentsWeb.CloakBrandLogosTest do
       end
     end
 
-    test "Cloak settings docs reflect Windows and Linux 0.11.4 Beta consistently" do
+    test "Cloak settings docs reflect Windows and Linux 0.11.5 Beta consistently and omit removed AppIconStyle" do
       body = get_html("/docs/cloak/settings")
-      assert body =~ "0.11.4"
-      assert body =~ "windows-0.11.4"
+      assert body =~ "0.11.5"
+      assert body =~ "windows-0.11.5"
       refute body =~ "0.11.0-beta.1"
+      refute body =~ "AppIconStyle"
     end
   end
 end

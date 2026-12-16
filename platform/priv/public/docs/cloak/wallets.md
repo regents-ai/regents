@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.4 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
 
 > **Unaudited software (`{{cloak_version}}`, tag `{{cloak_tag}}`):** Regents Cloak (`{{cloak_docs_release}}`) has **not** completed an independent third-party security audit. Treat Cloak's built-in wallets as **small working balances only** (for example, `$5–$50`), not cold storage.
 

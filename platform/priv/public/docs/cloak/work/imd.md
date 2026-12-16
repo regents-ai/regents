@@ -1,9 +1,9 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.4 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
 
 **IMD** (**Work → IMD**) lets you draft public AI briefs safely offline, check them against your private files before anything leaves your computer, run **Phase 2C/2D paid checkout** through a dedicated isolated **`WalletKind::Imd`** wallet with bounded Permit2 approvals and `clear_sign` previews, and browse workers and activity smoothly with **native virtualized scrolling** (zero pagination footers).
 
-> **Availability & Honest Scope (`0.11.3` Stable):**
-> - **macOS (`0.11.3-1474` Stable & Beta):** Public `api.imd.fun` inspection, offline disclosure checks, confirmed browser handoff (`explorer.imd.fun ↗`), cached offline snapshots, **Phase 2C/2D paid checkout** (`WalletKind::Imd` included in encrypted `.cloakvault v1` backups, `clear_sign`, bounded Permit2 approve/revoke with post-auth policy re-checks, quote expiry guards, and order reconciliation), native virtualized `LazyVStack` scrolling, unified human/agent action graph, and **8 local-only `cloak_imd_*` MCP tools**.
+> **Availability & Honest Scope (`0.11.5` Stable):**
+> - **macOS (`0.11.5-1517` Stable & Beta):** Public `api.imd.fun` inspection, offline disclosure checks, confirmed browser handoff (`explorer.imd.fun ↗`), cached offline snapshots, **Phase 2C/2D paid checkout** (`WalletKind::Imd` included in encrypted `.cloakvault v1` backups, `clear_sign`, bounded Permit2 approve/revoke with post-auth policy re-checks, quote expiry guards, and order reconciliation), native virtualized `LazyVStack` scrolling, unified human/agent action graph, and **8 local-only `cloak_imd_*` MCP tools**.
 > - **Windows & Linux:** Shared Rust core (`core/crates/cloak-core/src/imd/`, including local deliverable quarantine and MCP handlers) compiles cross-platform; desktop UI catches up in the next Windows/Linux build cut.
 > - **No Local Worker Hosting:** Local IMD worker hosting remains disabled until upstream clears its `UNLICENSED` license status.
 > - **Public Identifier Boundary:** Clicking **Inspect** or **View** sends that public seat number, address, or job ID to `api.imd.fun`. Cloak does not verify ownership, admission, runtime access, or payment on public reads.
@@ -51,7 +51,7 @@ Tools route over Tor when enabled and never sign transactions or widen permissio
 
 **Written for agents:**
 
-- **Code paths (`0.11.3` Stable):** `core/crates/cloak-core/src/imd/{mod,models,client,mcp}.rs`, `WalletKind::Imd` (9 operating EVM wallets in `.cloakvault v1`), `clear_sign` + bounded Permit2 approve/revoke, `app/Sources/RegentsCloak/LocalWork/{IMDModels,IMDStore,IMDWorkspaceView}.swift` (native virtualized `LazyVStack` scrolling, unified human/agent action graph).
+- **Code paths (`0.11.5` Stable):** `core/crates/cloak-core/src/imd/{mod,models,client,mcp}.rs`, `WalletKind::Imd` (9 operating EVM wallets in `.cloakvault v1`), `clear_sign` + bounded Permit2 approve/revoke, `app/Sources/RegentsCloak/LocalWork/{IMDModels,IMDStore,IMDWorkspaceView}.swift` (native virtualized `LazyVStack` scrolling, unified human/agent action graph).
 - **MCP tools (`imd` domain, `remoteAllowedByDefault: false`):** `cloak_imd_status`, `cloak_imd_list_workers`, `cloak_imd_get_worker`, `cloak_imd_list_activity`, `cloak_imd_get_work_detail`, `cloak_imd_draft_request` (`403 disclosure_blocked` on private-note overlap), `cloak_imd_propose_request`, and `cloak_imd_reconcile_order`.
 - **Network & storage bounds:** Fixed endpoint `https://api.imd.fun`, redirects disabled, `4 MiB` response limit, local cache at `<data_dir>/imd/cache.json`, deliverable quarantine (`quarantine_deliverable_bytes`), post-auth policy re-checks, and quote-expiry enforcement. No local worker hosting (`UNLICENSED` upstream). Requires `All modes` with `Strict Offline Session` off for live fetches.
 

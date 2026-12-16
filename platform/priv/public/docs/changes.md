@@ -1,6 +1,7 @@
 ## 2026-12-16
 
-- [Cloak]({{origin}}/changelog/cloak) shipped full 3-OS **`0.11.4`** (**Mac `0.11.4 Stable (1496)`** `96 MB` DMG, synced Beta, Homebrew `0.11.4,1496`, 3 deltas, 4 runtime packs; **Windows `windows-0.11.4` Beta** `242 MB` `.exe` / `302 MB` `.msi` + `.sig`; **Linux `linux-0.11.4` Beta** `x64`/`ARM64` `.deb`/`.rpm`/`.AppImage`): 6-sector Apps Radial Command Wheel (`Ask`/`Local`/`Cloud`/`Private`/`Work`/`Regents`), Wave C virtualized POIDH/Pearl/Yukon with Action-Graph UX, `0.0px` 320px narrow-pane polish, Antseed/pack principal binding, `SandboxedLinePipe` & Zcash Tor teardown hardening, and `-4,407` LOC deduplication.
+- [Cloak]({{origin}}/changelog/cloak) shipped full 3-OS **`0.11.5`** (**Mac `0.11.5 (1517)`** `102 MB` DMG, synced Beta, Homebrew `0.11.5,1517`, 4 packs; **Windows `windows-0.11.5` Beta** `219 MB` `.exe` / `269 MB` `.msi` + `.sig`; **Linux `linux-0.11.5` Beta** `x64`/`ARM64` `.deb`/`.rpm`/`.AppImage`): **Cloak Agent v1** (`llama-worker` tool calling across 10/10 models, live `PolicyEpoch` sync, Windows `spawn_in_appcontainer`), **Taskmarket 10x Workbench** (Action-Graph readiness, virtualized lists, state-machine & safety fixes), and **Privacy Shield / `mcp-proxy` / agent wirer** hardening.
+- [Cloak]({{origin}}/changelog/cloak) shipped 3-OS **`0.11.4`** (**Mac `0.11.4 (1496)`**, `windows-0.11.4`, `linux-0.11.4`): 6-sector Apps Radial Command Wheel, Wave C virtualized POIDH/Pearl/Yukon, `0.0px` 320px polish, Antseed/pack principal binding, and `-4,407` LOC deduplication.
 
 ## 2026-12-15
 

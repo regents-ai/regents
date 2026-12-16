@@ -1,11 +1,11 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.4 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
 
 **Yukon Research Workbench** (**Work → Yukon** in Cloak `0.11.0` Beta) brings reproducible benchmark analysis, read-only local repository inspection, offline **Privacy Shield** secret scanning, and Cross-Cloak navigation directly into Regents Cloak—without ever auto-executing coding agents or spawning the `yukon` CLI in the background.
 
 > **Strict non-execution & attribution honesty (`0.11.0` Beta):**
 > - Cloak **never** spawns `yukon` CLI subprocesses automatically (even passive CLI status checks can trigger background transcript syncs), **never** auto-executes coding agents, and **never** submits code or spends funds automatically.
 > - Whenever zero matching Cloak Incognito (`127.0.0.1:8742`) traffic has been observed for a session, Cloak explicitly reports **`Trace capture: Unknown`**, **`CLI telemetry: Unknown`**, and **`Actual solver model: Unknown`** rather than guessing.
-> - **Cross-platform availability (`0.11.4` Wave C Polish):** Full **Work → Yukon** (`Challenges`, `Runs`, `Submissions`, `Settings`) ships across **macOS `0.11.4` Stable** and **Windows/Linux `0.11.4` Beta** with native virtualized scrolling, inline filters, Action-Graph UX (zero pagination footers), fixed React 19 ledger sync and macOS `mirrorLedger` concurrency, and a collapsible readiness disclosure (live `Door.requests` attribution and thermal/power pills remain macOS-only today, so Windows and Linux always report `Actual solver model: Unknown`).
+> - **Cross-platform availability (`0.11.5` 3-OS Parity):** Full **Work → Yukon** (`Challenges`, `Runs`, `Submissions`, `Settings`) ships across **macOS `0.11.5` Stable** and **Windows/Linux `0.11.5` Beta** with native virtualized scrolling, inline filters, Action-Graph UX (zero pagination footers), fixed React 19 ledger sync and macOS `mirrorLedger` concurrency, and a collapsible readiness disclosure (live `Door.requests` attribution and thermal/power pills remain macOS-only today, so Windows and Linux always report `Actual solver model: Unknown`).
 
 ## Top Stories (Human + Agent)
 
