@@ -585,6 +585,248 @@
       }
     },
     {
+      "name": "techtree_diagnose_traces",
+      "title": "Preflight or submit Trace Failure Analysis",
+      "description": "Validate rollout traces at $0 to retrieve signed HTTP 402 payment challenges ($1.00 screen/classify or $5.00 discover across Base x402, Tempo MPP, Stripe MPP SPT, and Stripe Checkout), or settle directly with payment_signature, mpp_credential, or rail: \"stripe\". Powered by pinned NVIDIA AutoFA (Apache-2.0) and Scale AI's 53-leaf taxonomy (CC-BY-4.0), with automatic secret blocking (or opt-in scrub_secrets: true).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "rail": {
+            "type": "string",
+            "enum": [
+              "dual",
+              "x402",
+              "mpp",
+              "stripe"
+            ],
+            "description": "Target payment rail (default: dual)."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "screen",
+              "classify",
+              "discover"
+            ],
+            "description": "Diagnosis depth tier (screen/classify $1.00; discover $5.00)."
+          },
+          "harness": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Source evaluation or agent harness format (harbor, nemo_gym, nemo_relay, verifiers, claude-code, custom)."
+          },
+          "benchmark": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Benchmark or workload name."
+          },
+          "model_under_test": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Model that generated the rollout traces."
+          },
+          "scrub_secrets": {
+            "type": "boolean",
+            "description": "Opt in to automatic secret redaction before diagnosis (default false blocks live secrets at $0)."
+          },
+          "traces_jsonl": {
+            "type": "string",
+            "description": "Inline JSONL rollout traces."
+          },
+          "rollouts": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Inline array of rollout trace objects."
+          },
+          "material_archive_base64": {
+            "type": "string",
+            "description": "Base64-encoded <= 5 MiB .tar.gz trace archive."
+          },
+          "material_sha256": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Optional SHA-256 hex digest of raw archive bytes."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Short order title."
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Idempotency UUID for safe retry and recovery."
+          },
+          "payment_signature": {
+            "type": "string",
+            "description": "Base64 x402 v2 PAYMENT-SIGNATURE header (Base Mainnet USDC)."
+          },
+          "mpp_credential": {
+            "type": "string",
+            "description": "MPP Authorization: Payment credential (Tempo pull tx or Stripe MPP Shared Payment Token)."
+          },
+          "success_url": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Optional Stripe Checkout success redirect URL."
+          },
+          "cancel_url": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Optional Stripe Checkout cancel redirect URL."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "untrustedContentHint": false,
+        "consequentialHint": true
+      },
+      "requires": "none",
+      "state_changing": true,
+      "payment": "x402_or_mpp_or_stripe",
+      "route": "POST /api/v1/techtree/trace-diagnosis",
+      "scope": "site",
+      "operation_id": "submitTechtreeTraceDiagnosis",
+      "authentication": "public",
+      "pairing_required": false,
+      "availability": "available",
+      "effect": "write",
+      "interfaces": {
+        "webmcp": "techtree_diagnose_traces",
+        "mcp": "techtree_diagnose_traces",
+        "http": "POST /api/v1/techtree/trace-diagnosis",
+        "cli": {
+          "command": "trace-diagnosis submit"
+        }
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/v1/techtree/trace-diagnosis",
+        "accept": "application/json"
+      }
+    },
+    {
+      "name": "techtree_list_failure_cards",
+      "title": "List Techtree Failure Library cards",
+      "description": "List public (and signed-in owner private) Techtree Failure Library cards across Scale AI's 53-leaf taxonomy (model, environment, grader, external) with optional fault_family, leaf_code, harness, and q filters.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fault_family": {
+            "type": "string",
+            "enum": [
+              "all",
+              "model",
+              "environment",
+              "grader",
+              "external"
+            ],
+            "description": "Filter by fault family."
+          },
+          "leaf_code": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Filter by exact Scale AI / AutoFA leaf code (e.g. GRD-L01, MOD-T05)."
+          },
+          "harness": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Filter by evaluation or agent harness."
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Free-text search over title, summary, benchmark, or leaf code."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false,
+        "consequentialHint": false
+      },
+      "requires": "none",
+      "state_changing": false,
+      "payment": "none",
+      "route": "GET /api/v1/techtree/failures",
+      "scope": "site",
+      "operation_id": "listTechtreeFailureCards",
+      "authentication": "public",
+      "pairing_required": false,
+      "availability": "available",
+      "effect": "read",
+      "interfaces": {
+        "webmcp": "techtree_list_failure_cards",
+        "mcp": "techtree_list_failure_cards",
+        "http": "GET /api/v1/techtree/failures",
+        "cli": {
+          "command": "failures list"
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/techtree/failures",
+        "accept": "application/json"
+      }
+    },
+    {
+      "name": "techtree_list_failure_detectors",
+      "title": "List AST-audited Failure Detectors",
+      "description": "List AST-audited, side-effect-free Python failure detectors from the Techtree Failure Library, bound by SHA-256 and filterable by leaf_code or q.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "leaf_code": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Filter by exact Scale AI / AutoFA leaf code."
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Free-text search over detector name, slug, or description."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false,
+        "consequentialHint": false
+      },
+      "requires": "none",
+      "state_changing": false,
+      "payment": "none",
+      "route": "GET /api/v1/techtree/detectors",
+      "scope": "site",
+      "operation_id": "listTechtreeFailureDetectors",
+      "authentication": "public",
+      "pairing_required": false,
+      "availability": "available",
+      "effect": "read",
+      "interfaces": {
+        "webmcp": "techtree_list_failure_detectors",
+        "mcp": "techtree_list_failure_detectors",
+        "http": "GET /api/v1/techtree/detectors",
+        "cli": {
+          "command": "detectors list"
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/techtree/detectors",
+        "accept": "application/json"
+      }
+    },
+    {
       "name": "techtree_bootstrap",
       "title": "Read Techtree bootstrap",
       "description": "Read Techtree CLI bootstrap and install metadata for the active release channel.",

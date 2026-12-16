@@ -205,7 +205,8 @@ defmodule Regents.PaymentStream do
       Map.get(metadata, :offer) in [
         "skills-pilot-x402-v1",
         "environments-uplift-v1",
-        "personal-agent-bench-v1"
+        "personal-agent-bench-v1",
+        "trace-autofa-v1"
       ] and
         payment_rail != "stripe_checkout"
 
@@ -713,7 +714,7 @@ defmodule Regents.PaymentStream do
              AND (payment_rail IS NULL OR payment_rail != 'stripe_checkout')
              AND (payment_reference IS NULL OR payment_reference NOT LIKE 'stripe:%')
              AND (
-               (offer IN ('skills-pilot-x402-v1', 'environments-uplift-v1', 'personal-agent-bench-v1') AND (payment_reference IS NULL OR payment_reference = ''))
+               (offer IN ('skills-pilot-x402-v1', 'environments-uplift-v1', 'personal-agent-bench-v1', 'trace-autofa-v1') AND (payment_reference IS NULL OR payment_reference = ''))
                OR payment_reference LIKE 'base:x402:%'
                OR payment_reference LIKE 'tempo:mpp:%'
                OR payment_reference LIKE 'arc:x402:%'
@@ -997,7 +998,7 @@ defmodule Regents.PaymentStream do
                AND (payment_rail IS NULL OR payment_rail != 'stripe_checkout')
                AND (payment_reference IS NULL OR payment_reference NOT LIKE 'stripe:%')
                AND (
-                 (offer IN ('skills-pilot-x402-v1', 'environments-uplift-v1', 'personal-agent-bench-v1') AND (payment_reference IS NULL OR payment_reference = ''))
+                 (offer IN ('skills-pilot-x402-v1', 'environments-uplift-v1', 'personal-agent-bench-v1', 'trace-autofa-v1') AND (payment_reference IS NULL OR payment_reference = ''))
                  OR payment_reference LIKE 'base:x402:%'
                  OR payment_reference LIKE 'tempo:mpp:%'
                  OR payment_reference LIKE 'arc:x402:%'
@@ -1032,7 +1033,7 @@ defmodule Regents.PaymentStream do
                AND (payment_rail IS NULL OR payment_rail != 'stripe_checkout')
                AND (payment_reference IS NULL OR payment_reference NOT LIKE 'stripe:%')
                AND (
-                 (offer IN ('skills-pilot-x402-v1', 'environments-uplift-v1', 'personal-agent-bench-v1') AND (payment_reference IS NULL OR payment_reference = ''))
+                 (offer IN ('skills-pilot-x402-v1', 'environments-uplift-v1', 'personal-agent-bench-v1', 'trace-autofa-v1') AND (payment_reference IS NULL OR payment_reference = ''))
                  OR payment_reference LIKE 'base:x402:%'
                  OR payment_reference LIKE 'tempo:mpp:%'
                  OR payment_reference LIKE 'arc:x402:%'
@@ -1060,7 +1061,7 @@ defmodule Regents.PaymentStream do
                AND (payment_rail IS NULL OR payment_rail != 'stripe_checkout')
                AND (payment_reference IS NULL OR payment_reference NOT LIKE 'stripe:%')
                AND (
-                 (offer IN ('skills-pilot-x402-v1', 'environments-uplift-v1', 'personal-agent-bench-v1') AND (payment_reference IS NULL OR payment_reference = ''))
+                 (offer IN ('skills-pilot-x402-v1', 'environments-uplift-v1', 'personal-agent-bench-v1', 'trace-autofa-v1') AND (payment_reference IS NULL OR payment_reference = ''))
                  OR payment_reference LIKE 'base:x402:%'
                  OR payment_reference LIKE 'tempo:mpp:%'
                  OR payment_reference LIKE 'arc:x402:%'

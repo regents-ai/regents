@@ -73,6 +73,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
           skill_diff: nil,
           intake_cases: %{},
           delivered_manifest: nil,
+          autofa_diagnosis: nil,
           delivered_report_html: nil,
           delivered_sha256: nil,
           delivered_size: nil,
@@ -278,6 +279,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
       skill_diff: build_order_skill_diff(order, delivered_manifest, artifacts),
       intake_cases: merge_intake_cases(order, material_archive, delivered_pkg),
       delivered_manifest: delivered_manifest,
+      autofa_diagnosis: extract_autofa_diagnosis(order, artifacts),
       delivered_report_html: render_delivered_report(delivered_pkg),
       delivered_sha256: resolve_delivered_sha256(delivered_pkg, artifacts, order),
       delivered_size: resolve_delivered_size(delivered_pkg, artifacts),
@@ -363,6 +365,55 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
   end
 
   defp build_order_skill_diff(_order, _manifest, _artifacts), do: nil
+
+  defp extract_autofa_diagnosis(%Order{state: :delivered, offer: "trace-autofa-v1"}, %{
+         staged_archive: bytes
+       })
+       when is_binary(bytes) do
+    case :erl_tar.extract({:binary, bytes}, [:compressed, :memory]) do
+      {:ok, entries} ->
+        files = Map.new(entries, fn {path, content} -> {to_string(path), content} end)
+
+        with raw when is_binary(raw) <- files["eval/autofa/summary.json"],
+             {:ok, %{} = summary} <- Jason.decode(raw) do
+          routing =
+            case files["eval/autofa/uplift_routing.json"] do
+              r when is_binary(r) ->
+                case Jason.decode(r) do
+                  {:ok, %{} = map} -> map
+                  _ -> %{}
+                end
+
+              _ ->
+                %{}
+            end
+
+          recs =
+            case routing do
+              %{"recommendations" => list} when is_list(list) and list != [] ->
+                list
+
+              %{"recommended_lane" => lane} when is_binary(lane) and lane != "" ->
+                [%{"lane" => lane, "action" => routing["rationale"] || lane}]
+
+              _ ->
+                []
+            end
+
+          %{
+            summary: summary,
+            recommendations: recs
+          }
+        else
+          _ -> nil
+        end
+
+      _ ->
+        nil
+    end
+  end
+
+  defp extract_autofa_diagnosis(_order, _artifacts), do: nil
 
   defp resolve_paired_agent_name(wallet) when is_binary(wallet) and wallet != "" do
     case Map.get(Factory.paired_agent_names([wallet]), String.downcase(wallet)) do
@@ -702,6 +753,44 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                     </div>
                   </dl>
 
+                  <div
+                    :if={is_map(@autofa_diagnosis)}
+                    id="track-autofa-diagnosis-card"
+                    class="skill-timeline"
+                  >
+                    <h3>Automated Failure Analysis Summary</h3>
+                    <dl class="project-facts project-facts--row">
+                      <div>
+                        <dt>Rollouts</dt>
+                        <dd>{Format.int(@autofa_diagnosis.summary["rollout_count"] || 0)}</dd>
+                      </div>
+                      <div>
+                        <dt>Pass Rate</dt>
+                        <dd>{pct(@autofa_diagnosis.summary["pass_rate"])}</dd>
+                      </div>
+                      <div>
+                        <dt>Cheating Preflight</dt>
+                        <dd>
+                          <code>{@autofa_diagnosis.summary["cheating_status"] || "clean"}</code>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Execution Mode</dt>
+                        <dd>
+                          <code>{@autofa_diagnosis.summary["execution_mode"] || "deterministic_screen"}</code>
+                        </dd>
+                      </div>
+                    </dl>
+                    <ul :if={@autofa_diagnosis.recommendations != []}>
+                      <li :for={rec <- Enum.take(@autofa_diagnosis.recommendations, 4)}>
+                        <strong>{rec["lane"]}</strong> · {rec["action"]}
+                      </li>
+                    </ul>
+                    <p class="project-note">
+                      <a href="/techtree/failures">Browse Techtree Failure Library &amp; AST-audited detectors →</a>
+                    </p>
+                  </div>
+
                   <div class="project-download__action">
                     <form
                       :if={@auth_mode == :token and is_binary(@status_token)}
@@ -867,6 +956,9 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
 
   defp package_download_path(%Order{lane: :evals, offer: "personal-agent-bench-v1", id: id}),
     do: ~p"/api/v1/techtree/agent-bench/#{id}/package"
+
+  defp package_download_path(%Order{lane: :evals, offer: "trace-autofa-v1", id: id}),
+    do: ~p"/api/v1/techtree/trace-diagnosis/#{id}/package"
 
   defp package_download_path(%Order{id: id}),
     do: ~p"/api/v1/techtree/skills/uplift/#{id}/package"

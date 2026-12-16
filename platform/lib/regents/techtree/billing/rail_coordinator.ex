@@ -253,7 +253,7 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
           | {:error, {:provider_unavailable, String.t()}}
           | {:error, {:order_failed, String.t()}}
   def execute_stripe_spt(lane, %StripeConfig{} = cfg, cred, material, buyer_attrs)
-      when lane in [:skills, :environments, :evals] and is_map(cred) do
+      when lane in [:skills, :environments, :evals, :trace_autofa] and is_map(cred) do
     offer = SelfServe.offer_for_lane(lane)
     spt_hash = :crypto.hash(:sha256, cred.spt) |> Base.encode16(case: :lower)
     spt_digest = "stripe_spt:" <> spt_hash
@@ -357,28 +357,7 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
   end
 
   defp prepare_spt_order(lane, material, buyer_attrs) do
-    offer = SelfServe.offer_for_lane(lane)
-    price_cents = SelfServe.price_cents(lane)
-    diag_cents = SelfServe.diagnostic_fee_cents(lane)
-    cogs_cap = SelfServe.cogs_cap_cents(lane)
-    expires_dt = DateTime.add(DateTime.utc_now(), @checkout_ttl_seconds, :second)
-
-    reserve_attrs =
-      buyer_attrs
-      |> Map.merge(%{
-        lane: lane,
-        offer: offer,
-        price_cents: price_cents,
-        diagnostic_fee_cents: diag_cents,
-        cogs_cap_cents: cogs_cap,
-        material_archive: material.bytes,
-        material_sha256: material.sha256,
-        material_size: material.size,
-        stripe_expires_at: expires_dt,
-        env_mode: material[:env_mode],
-        repo_url: material[:repo_url] || buyer_attrs[:repo_url],
-        case_format: material[:case_format]
-      })
+    reserve_attrs = build_stripe_reserve_attrs(lane, material, buyer_attrs)
 
     case Factory.prepare_stripe_order(reserve_attrs) do
       {:ok, %Order{} = order} ->
@@ -399,6 +378,33 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
       {:error, reason} ->
         {:error, reason}
     end
+  end
+
+  defp build_stripe_reserve_attrs(lane, material, buyer_attrs) do
+    autofa_mode = material[:autofa_mode]
+    price_cents = buyer_attrs[:price_cents] || SelfServe.price_cents_for_mode(lane, autofa_mode)
+
+    cogs_cap =
+      buyer_attrs[:cogs_cap_cents] || SelfServe.cogs_cap_cents_for_mode(lane, autofa_mode)
+
+    expires_dt = DateTime.add(DateTime.utc_now(), @checkout_ttl_seconds, :second)
+
+    buyer_attrs
+    |> Map.drop([:price_cents, :cogs_cap_cents])
+    |> Map.merge(%{
+      lane: SelfServe.db_lane(lane),
+      offer: SelfServe.offer_for_lane(lane),
+      price_cents: price_cents,
+      diagnostic_fee_cents: SelfServe.diagnostic_fee_cents(lane),
+      cogs_cap_cents: cogs_cap,
+      material_archive: material.bytes,
+      material_sha256: material.sha256,
+      material_size: material.size,
+      stripe_expires_at: expires_dt,
+      env_mode: material[:env_mode],
+      repo_url: material[:repo_url] || buyer_attrs[:repo_url],
+      case_format: material[:case_format]
+    })
   end
 
   defp charge_prepared_spt_order(order, newly_created?, lane, cfg, cred, spt_hash, spt_digest) do
@@ -603,11 +609,15 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
         success_url,
         cancel_url
       )
-      when lane in [:skills, :environments, :evals] do
+      when lane in [:skills, :environments, :evals, :trace_autofa] do
     offer = SelfServe.offer_for_lane(lane)
-    price_cents = SelfServe.price_cents(lane)
+    autofa_mode = material[:autofa_mode]
+    price_cents = buyer_attrs[:price_cents] || SelfServe.price_cents_for_mode(lane, autofa_mode)
     diag_cents = SelfServe.diagnostic_fee_cents(lane)
-    cogs_cap = SelfServe.cogs_cap_cents(lane)
+
+    cogs_cap =
+      buyer_attrs[:cogs_cap_cents] || SelfServe.cogs_cap_cents_for_mode(lane, autofa_mode)
+
     now = DateTime.utc_now()
     expires_dt = DateTime.add(now, @checkout_ttl_seconds, :second)
 
@@ -617,8 +627,9 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
          true <- slot_status.open || {:promo_sold_out, slot_status} do
       reserve_attrs =
         buyer_attrs
+        |> Map.drop([:price_cents, :cogs_cap_cents])
         |> Map.merge(%{
-          lane: lane,
+          lane: SelfServe.db_lane(lane),
           offer: offer,
           price_cents: price_cents,
           diagnostic_fee_cents: diag_cents,
@@ -675,9 +686,19 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
   defp open_and_bind_checkout(order, lane, cfg, success_url, cancel_url, expires_dt) do
     price_id =
       case lane do
-        :skills -> cfg.skills_price_id
-        :environments -> cfg.environments_price_id
-        :evals -> cfg.evals_price_id
+        :skills ->
+          cfg.skills_price_id
+
+        :environments ->
+          cfg.environments_price_id
+
+        :evals ->
+          cfg.evals_price_id
+
+        :trace_autofa ->
+          if order.accepted_max_cents == SelfServe.price_cents(:trace_autofa),
+            do: cfg.trace_autofa_price_id,
+            else: nil
       end
 
     session_params = %{
@@ -925,7 +946,7 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
 
   defp check_lane_slots(:skills), do: Factory.x402_promo_slot_status()
 
-  defp check_lane_slots(lane) when lane in [:environments, :evals],
+  defp check_lane_slots(lane) when lane in [:environments, :evals, :trace_autofa],
     do: Factory.self_serve_slot_status(lane)
 
   defp validate_return(url, cfg) when is_binary(url) do

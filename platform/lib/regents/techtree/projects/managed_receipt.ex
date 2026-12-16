@@ -15,6 +15,55 @@ defmodule Regents.Techtree.Projects.ManagedReceipt do
          :evals,
          verdict,
          %{
+           "kind" => "trace_autofa",
+           "schema" => "techtree.autofa_diagnosis.v1",
+           "taxonomy_id" => "autofa.interaction",
+           "execution_mode" => exec_mode,
+           "pass_bar" => bar,
+           "pass_rate" => pass_rate,
+           "rollout_count" => rollout_count,
+           "cheating_status" => cheating_status
+         },
+         files
+       )
+       when exec_mode in ["deterministic_screen", "autofa_llm_classify", "autofa_llm_discover"] and
+              cheating_status in [
+                "no_cheating_found",
+                "clean",
+                "cheating_found",
+                "not_applicable"
+              ] and
+              is_integer(rollout_count) and rollout_count >= 0 do
+    with true <- probability?(bar) and probability?(pass_rate),
+         true <-
+           present?(files, [
+             "ADOPTION.md",
+             "eval/autofa/summary.json",
+             "eval/autofa/taxonomy.json",
+             "eval/autofa/cheating_preflight.json",
+             "eval/autofa/uplift_routing.json"
+           ]),
+         {:ok, %{"schema" => "techtree.autofa_diagnosis.v1"} = summary} <-
+           Regents.Techtree.Projects.Manifest.decode_unique(
+             files["eval/autofa/summary.json"],
+             "eval/autofa/summary.json"
+           ),
+         false <- contains_cost_key?(summary) do
+      expected =
+        if rollout_count > 0 and cheating_status != "cheating_found" and pass_rate >= bar,
+          do: "pass_bar_met",
+          else: "pass_bar_not_met"
+
+      verdict == expected
+    else
+      _ -> false
+    end
+  end
+
+  defp valid?(
+         :evals,
+         verdict,
+         %{
            "kind" => "personal_agent_bench",
            "benchmark" => "personal-agent-bench",
            "execution_mode" => exec_mode,

@@ -161,8 +161,12 @@ const OFFLINE_TRADE_READS = new Set([
   "autolaunch_trade_assets", "autolaunch_trade_quote", ...RESEARCH_READS,
 ])
 
-function upliftRailPath(lane: "skills" | "environments", input: Record<string, unknown>): string {
-  const base = `/api/v1/techtree/${lane}/uplift`
+function upliftRailPath(
+  lane: "skills" | "environments" | "trace-diagnosis",
+  input: Record<string, unknown>,
+): string {
+  const base =
+    lane === "trace-diagnosis" ? "/api/v1/techtree/trace-diagnosis" : `/api/v1/techtree/${lane}/uplift`
   const rail = typeof input.rail === "string" ? input.rail.trim().toLowerCase() : ""
   if (rail === "x402" || rail === "mpp" || rail === "stripe") return `${base}/${rail}`
   return base
@@ -321,6 +325,73 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
       path: input => upliftRailPath("environments", input),
       headers: input => upliftPaymentHeaders(input),
       body: input => stripUpliftHeaderFields(input),
+    },
+    {
+      name: "techtree_diagnose_traces",
+      title: "Preflight or submit Trace Failure Analysis",
+      description:
+        "Validate rollout traces at $0 to retrieve signed HTTP 402 payment challenges ($1.00 screen/classify or $5.00 discover across Base x402, Tempo MPP, Stripe MPP SPT, and Stripe Checkout), or settle directly with payment_signature, mpp_credential, or rail: 'stripe'.",
+      method: "POST",
+      annotations: {readOnlyHint: false, untrustedContentHint: false, consequentialHint: true},
+      properties: {
+        rail: {type: "string", enum: ["dual", "x402", "mpp", "stripe"], description: "Target payment rail"},
+        mode: {type: "string", enum: ["screen", "classify", "discover"], description: "Diagnosis depth tier"},
+        harness: {type: "string", description: "Source harness format"},
+        benchmark: {type: "string", description: "Benchmark or workload name"},
+        model_under_test: {type: "string", description: "Model that generated the rollout traces"},
+        scrub_secrets: {type: "boolean", description: "Opt in to automatic secret redaction before diagnosis"},
+        traces_jsonl: {type: "string", description: "Inline JSONL rollout traces"},
+        rollouts: {type: "array", description: "Inline array of rollout trace objects"},
+        material_archive_base64: {type: "string", description: "Base64-encoded <= 5 MiB .tar.gz trace archive"},
+        material_sha256: {type: "string", description: "Optional SHA-256 hex digest of raw archive bytes"},
+        title: {type: "string", description: "Short order title"},
+        request_id: {type: "string", description: "Idempotency UUID for safe retry and recovery"},
+        payment_signature: {type: "string", description: "Base64 x402 v2 PAYMENT-SIGNATURE header (Base USDC)"},
+        mpp_credential: {type: "string", description: "MPP Authorization: Payment credential (Tempo pull tx or Stripe MPP SPT)"},
+        success_url: {type: "string", description: "Optional Stripe Checkout success redirect URL"},
+        cancel_url: {type: "string", description: "Optional Stripe Checkout cancel redirect URL"},
+      },
+      path: input => upliftRailPath("trace-diagnosis", input),
+      headers: input => upliftPaymentHeaders(input),
+      body: input => stripUpliftHeaderFields(input),
+    },
+    {
+      name: "techtree_list_failure_cards",
+      title: "List Techtree Failure Library cards",
+      description:
+        "List public (and signed-in owner private) Techtree Failure Library cards across Scale AI's 53-leaf taxonomy.",
+      properties: {
+        fault_family: {type: "string", enum: ["all", "model", "environment", "grader", "external"], description: "Filter by fault family"},
+        leaf_code: {type: "string", description: "Filter by exact Scale AI / AutoFA leaf code"},
+        harness: {type: "string", description: "Filter by evaluation or agent harness"},
+        q: {type: "string", description: "Free-text search query"},
+      },
+      path: input => {
+        const qs = new URLSearchParams()
+        for (const k of ["fault_family", "leaf_code", "harness", "q"]) {
+          if (typeof input[k] === "string" && input[k] !== "") qs.set(k, String(input[k]))
+        }
+        const s = qs.toString()
+        return s ? `/api/v1/techtree/failures?${s}` : "/api/v1/techtree/failures"
+      },
+    },
+    {
+      name: "techtree_list_failure_detectors",
+      title: "List AST-audited Failure Detectors",
+      description:
+        "List AST-audited, side-effect-free Python failure detectors from the Techtree Failure Library.",
+      properties: {
+        leaf_code: {type: "string", description: "Filter by exact Scale AI / AutoFA leaf code"},
+        q: {type: "string", description: "Free-text search query"},
+      },
+      path: input => {
+        const qs = new URLSearchParams()
+        for (const k of ["leaf_code", "q"]) {
+          if (typeof input[k] === "string" && input[k] !== "") qs.set(k, String(input[k]))
+        }
+        const s = qs.toString()
+        return s ? `/api/v1/techtree/detectors?${s}` : "/api/v1/techtree/detectors"
+      },
     },
     {
       name: "techtree_bootstrap",

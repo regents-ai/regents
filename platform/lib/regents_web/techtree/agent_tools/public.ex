@@ -20,6 +20,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
 
   alias RegentsWeb.Techtree.{
     ClimbController,
+    FailureLibraryController,
     FrontierExchange,
     McpUpliftDispatch,
     Outage,
@@ -200,6 +201,28 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
              secret_blocking:
                "Blocks live API keys, private keys, and wallet seed phrases at $0 before payment."
            },
+           trace_autofa: %{
+             offer: SelfServe.offer_for_lane(:trace_autofa),
+             lane: "evals",
+             price_usdc: SelfServe.price_usdc(:trace_autofa),
+             discover_price_usdc:
+               SelfServe.price_usdc(
+                 :trace_autofa,
+                 SelfServe.price_cents_for_mode(:trace_autofa, "discover")
+               ),
+             engine: "NVIDIA AutoFA (Apache-2.0) + Scale AI 53-leaf taxonomy (CC-BY-4.0)",
+             endpoints: %{
+               dual: origin <> "/api/v1/techtree/trace-diagnosis",
+               base_x402: origin <> "/api/v1/techtree/trace-diagnosis/x402",
+               tempo_mpp: origin <> "/api/v1/techtree/trace-diagnosis/mpp",
+               stripe_mpp: origin <> "/api/v1/techtree/trace-diagnosis/mpp",
+               stripe: origin <> "/api/v1/techtree/trace-diagnosis/stripe",
+               failure_library: origin <> "/techtree/failures"
+             },
+             modes: ["screen", "classify", "discover"],
+             secret_blocking:
+               "Blocks live API keys, private keys, and wallet seed phrases at $0 before payment (opt in with scrub_secrets: true to redact automatically)."
+           },
            pay_to: PilotInvoice.treasury(),
            fileverse_enabled: Fileverse.configured?(),
            supported_models: SkillsX402Promo.supported_models()
@@ -271,6 +294,74 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
           {:ok, result} -> {:ok, result}
           {:error, %{code: code, message: msg, hint: hint}} -> refused(code, msg, hint)
         end
+      end
+    end
+
+    action :diagnose_traces, :map do
+      description "Preflight ($0 -> HTTP 402 challenges) or submit a paid 3-rail Trace Failure Analysis order ($1.00 screen/classify or $5.00 discover) powered by pinned NVIDIA AutoFA."
+
+      argument :rail, :string, allow_nil?: true, constraints: [max_length: 32]
+      argument :mode, :string, allow_nil?: true, constraints: [max_length: 32]
+      argument :harness, :string, allow_nil?: true, constraints: [max_length: 64]
+      argument :benchmark, :string, allow_nil?: true, constraints: [max_length: 120]
+      argument :model_under_test, :string, allow_nil?: true, constraints: [max_length: 160]
+      argument :scrub_secrets, :boolean, allow_nil?: true
+      argument :traces_jsonl, :string, allow_nil?: true
+      argument :rollouts, {:array, :map}, allow_nil?: true
+      argument :material_archive_base64, :string, allow_nil?: true
+      argument :material_sha256, :string, allow_nil?: true, constraints: [max_length: 64]
+      argument :title, :string, allow_nil?: true, constraints: [max_length: 200]
+      argument :request_id, :string, allow_nil?: true, constraints: [max_length: 128]
+      argument :payment_signature, :string, allow_nil?: true
+      argument :mpp_credential, :string, allow_nil?: true
+      argument :success_url, :string, allow_nil?: true, constraints: [max_length: 1000]
+      argument :cancel_url, :string, allow_nil?: true, constraints: [max_length: 1000]
+
+      run fn %{arguments: args}, context ->
+        case McpUpliftDispatch.submit(:trace_autofa, args, context) do
+          {:ok, result} -> {:ok, result}
+          {:error, %{code: code, message: msg, hint: hint}} -> refused(code, msg, hint)
+        end
+      end
+    end
+
+    action :list_failure_cards, :map do
+      description "List public (and signed-in owner private) Techtree Failure Library cards filterable by fault_family, leaf_code, harness, and q."
+
+      argument :fault_family, :string, allow_nil?: true, constraints: [max_length: 32]
+      argument :leaf_code, :string, allow_nil?: true, constraints: [max_length: 32]
+      argument :harness, :string, allow_nil?: true, constraints: [max_length: 64]
+      argument :q, :string, allow_nil?: true, constraints: [max_length: 200]
+
+      run fn %{arguments: args}, context ->
+        actor = Map.get(context, :actor)
+        cards = FailureLibraryController.list_cards(args, actor)
+
+        {:ok,
+         %{
+           schema: "techtree.failure_library.v1",
+           count: length(cards),
+           cards: cards
+         }}
+      end
+    end
+
+    action :list_failure_detectors, :map do
+      description "List AST-audited Python failure detectors from the Techtree Failure Library filterable by leaf_code and q."
+
+      argument :leaf_code, :string, allow_nil?: true, constraints: [max_length: 32]
+      argument :q, :string, allow_nil?: true, constraints: [max_length: 200]
+
+      run fn %{arguments: args}, context ->
+        actor = Map.get(context, :actor)
+        detectors = FailureLibraryController.list_detectors(args, actor)
+
+        {:ok,
+         %{
+           schema: "techtree.failure_detectors.v1",
+           count: length(detectors),
+           detectors: detectors
+         }}
       end
     end
 

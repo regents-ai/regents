@@ -996,6 +996,20 @@ defmodule RegentsWeb.Router do
     get "/agent-bench/mpp/:id", SkillsX402Controller, :show
     get "/agent-bench/stripe/:id", SkillsX402Controller, :show
     get "/agent-bench/:id", SkillsX402Controller, :show
+    get "/trace-diagnosis", SkillsX402Controller, :discovery
+    options "/trace-diagnosis", SkillsX402Controller, :preflight
+    get "/trace-diagnosis/x402", SkillsX402Controller, :discovery
+    options "/trace-diagnosis/x402", SkillsX402Controller, :preflight
+    get "/trace-diagnosis/mpp", SkillsX402Controller, :discovery
+    options "/trace-diagnosis/mpp", SkillsX402Controller, :preflight
+    get "/trace-diagnosis/stripe", SkillsX402Controller, :discovery
+    options "/trace-diagnosis/stripe", SkillsX402Controller, :preflight
+    get "/trace-diagnosis/x402/:id", SkillsX402Controller, :show
+    get "/trace-diagnosis/mpp/:id", SkillsX402Controller, :show
+    get "/trace-diagnosis/stripe/:id", SkillsX402Controller, :show
+    get "/trace-diagnosis/:id", SkillsX402Controller, :show
+    get "/failures", FailureLibraryController, :index
+    get "/detectors", FailureLibraryController, :detectors
     get "/environments", EnvironmentsController, :api_index
     get "/environments/:id", EnvironmentsController, :api_show
     get "/skills/:root_digest", PublishedSkillController, :show
@@ -1045,6 +1059,18 @@ defmodule RegentsWeb.Router do
     post "/agent-bench/mpp/:id/package", SkillsX402Controller, :download_package
     post "/agent-bench/stripe/:id/package", SkillsX402Controller, :download_package
     post "/agent-bench/:id/package", SkillsX402Controller, :download_package
+    get "/trace-diagnosis/x402/:id/events", SkillsX402Controller, :events
+    get "/trace-diagnosis/mpp/:id/events", SkillsX402Controller, :events
+    get "/trace-diagnosis/stripe/:id/events", SkillsX402Controller, :events
+    get "/trace-diagnosis/:id/events", SkillsX402Controller, :events
+    get "/trace-diagnosis/x402/:id/package", SkillsX402Controller, :package
+    get "/trace-diagnosis/mpp/:id/package", SkillsX402Controller, :package
+    get "/trace-diagnosis/stripe/:id/package", SkillsX402Controller, :package
+    get "/trace-diagnosis/:id/package", SkillsX402Controller, :package
+    post "/trace-diagnosis/x402/:id/package", SkillsX402Controller, :download_package
+    post "/trace-diagnosis/mpp/:id/package", SkillsX402Controller, :download_package
+    post "/trace-diagnosis/stripe/:id/package", SkillsX402Controller, :download_package
+    post "/trace-diagnosis/:id/package", SkillsX402Controller, :download_package
   end
 
   # Permissionless formal proof submission and signed Stripe webhooks: refused
@@ -1073,6 +1099,10 @@ defmodule RegentsWeb.Router do
     post "/agent-bench/x402", SkillsX402Controller, :create
     post "/agent-bench/mpp", SkillsX402Controller, :create
     post "/agent-bench/stripe", SkillsX402Controller, :create_stripe
+    post "/trace-diagnosis", SkillsX402Controller, :create
+    post "/trace-diagnosis/x402", SkillsX402Controller, :create
+    post "/trace-diagnosis/mpp", SkillsX402Controller, :create
+    post "/trace-diagnosis/stripe", SkillsX402Controller, :create_stripe
   end
 
   # Techtree's signed publication and withdrawal endpoint: paired agent only,
@@ -1482,6 +1512,7 @@ defmodule RegentsWeb.Router do
       live "/app", HomeLive
       live "/environments", EnvironmentsLive
       live "/environments/:id", EnvironmentShowLive
+      live "/failures", FailureLibraryLive
       live "/changelog", ChangelogLive
       live "/services/skills", ServiceLive, :skills
       live "/services/evals", ServiceLive, :evals

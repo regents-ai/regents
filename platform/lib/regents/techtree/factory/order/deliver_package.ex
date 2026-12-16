@@ -32,9 +32,11 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
              managed_lane?: Order.managed_pilot?(order) and order.lane != :skills
            ),
          :ok <- check_job(order, verified, job_id) do
-      Ash.Changeset.before_action(changeset, fn changeset ->
+      changeset
+      |> Ash.Changeset.before_action(fn changeset ->
         deliver_locked(changeset, verified, job_id)
       end)
+      |> maybe_ingest_trace_autofa(order, bytes)
     else
       {:error, message} ->
         Ash.Changeset.add_error(changeset, field: :package_bytes, message: message)
@@ -183,6 +185,30 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
   defp parse_verdict_atom("completed"), do: :completed
   defp parse_verdict_atom("insufficient_tasks"), do: :insufficient_tasks
   defp parse_verdict_atom(_), do: :inconclusive
+
+  defp maybe_ingest_trace_autofa(changeset, %Order{offer: "trace-autofa-v1"}, bytes)
+       when is_binary(bytes) do
+    Ash.Changeset.after_action(changeset, fn _cs, delivered ->
+      safe_ingest_trace_autofa(delivered, bytes)
+      {:ok, delivered}
+    end)
+  end
+
+  defp maybe_ingest_trace_autofa(changeset, _order, _bytes), do: changeset
+
+  defp safe_ingest_trace_autofa(order, bytes) do
+    case :erl_tar.extract({:binary, bytes}, [:compressed, :memory]) do
+      {:ok, entries} ->
+        files = Map.new(entries, fn {path, content} -> {to_string(path), content} end)
+        _ = Regents.Techtree.Diagnostics.Ingest.ingest_from_package(order, files)
+        :ok
+
+      _ ->
+        :ok
+    end
+  rescue
+    _ -> :ok
+  end
 
   defp deliver_project(order, verified) do
     customer_name =

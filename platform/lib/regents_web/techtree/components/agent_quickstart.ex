@@ -216,6 +216,7 @@ defmodule RegentsWeb.Techtree.Components.AgentQuickstart do
   end
 
   defp lane_base_path(:environments), do: "/api/v1/techtree/environments/uplift"
+  defp lane_base_path(:trace_autofa), do: "/api/v1/techtree/trace-diagnosis"
   defp lane_base_path(:evals), do: "/api/v1/techtree/agent-bench"
   defp lane_base_path(_skills), do: "/api/v1/techtree/skills/uplift"
 
@@ -226,6 +227,9 @@ defmodule RegentsWeb.Techtree.Components.AgentQuickstart do
         case lane do
           :environments ->
             "Validates repo_url, target_harness, and expected_nop_reward=0.0 before any charge."
+
+          :trace_autofa ->
+            "Validates rollout traces and blocks (or scrubs) live secrets at $0 before any charge."
 
           :evals ->
             "Validates your agent setup and blocks live secrets or keys at $0 before any charge."

@@ -463,11 +463,17 @@ defmodule Regents.Techtree.Projects.Manifest do
     has_agent_bench? =
       "eval/judgment.json" in paths and "eval/remediation/HARDENED_RULES.md" in paths
 
-    if has_wheel? or has_agent_bench?,
+    has_trace_autofa? =
+      "eval/autofa/summary.json" in paths and
+        "eval/autofa/taxonomy.json" in paths and
+        "eval/autofa/cheating_preflight.json" in paths and
+        "eval/autofa/uplift_routing.json" in paths
+
+    if has_wheel? or has_agent_bench? or has_trace_autofa?,
       do: :ok,
       else:
         {:error,
-         "In manifest.json, files must list one evaluation wheel or Personal Agent Setup Judgment (eval/judgment.json)."}
+         "In manifest.json, files must list one evaluation wheel, Personal Agent Setup Judgment (eval/judgment.json), or Trace Failure Analysis (eval/autofa/summary.json)."}
   end
 
   defp service_files("environments", "completed", paths),

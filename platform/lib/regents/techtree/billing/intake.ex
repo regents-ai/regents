@@ -2,7 +2,8 @@ defmodule Regents.Techtree.Billing.Intake do
   @moduledoc """
   Lane-polymorphic `$0` preflight intake validation and deterministic `.tar.gz`
   packing for self-serve Skill Uplift (`:skills`), Environment Uplift
-  (`:environments`), and Personal Agent Setup Judgment (`:evals`).
+  (`:environments`), Personal Agent Setup Judgment (`:evals`), and Automated
+  Failure Analysis (`:trace_autofa`).
 
   Always runs BEFORE any x402 facilitator, EVM RPC, or Stripe Checkout API call
   so malformed or secret-containing requests are blocked cleanly with HTTP 422
@@ -20,6 +21,9 @@ defmodule Regents.Techtree.Billing.Intake do
   @allowed_harnesses ~w(harbor openenv verifiers)
   @allowed_agent_harnesses ~w(claude-code codex pi openclaw hermes nanobot cloak custom)
   @allowed_agent_packs ~w(quick_5 public_14 full_20)
+  @allowed_autofa_modes ~w(screen classify discover)
+  @allowed_autofa_harnesses ~w(harbor nemo_gym nemo_relay verifiers claude-code codex pi openclaw hermes cloak custom)
+  @max_inline_rollouts 500
   @sha256_pattern ~r/\A[0-9a-fA-F]{64}\z/
 
   # High-confidence live credential detectors run at $0 preflight so users
@@ -82,6 +86,44 @@ defmodule Regents.Techtree.Billing.Intake do
   def extract_agent_bench_material(_),
     do: {:error, :invalid_material, "Request body must be a JSON object.", "Send valid JSON."}
 
+  @doc """
+  Validates a Trace Failure Analysis (`trace-autofa-v1`) intake payload (either
+  `material_archive_base64` or inline `traces_jsonl` / `rollouts` / `traces`),
+  blocks live secrets at `$0` by default (or redacts them when `"scrub_secrets": true`),
+  and packs a deterministic `.tar.gz` bundle under `trace-autofa/`.
+  """
+  @spec extract_trace_autofa_material(map()) ::
+          {:ok, map()} | {:error, atom(), String.t(), String.t()}
+  def extract_trace_autofa_material(params) when is_map(params) do
+    case params["material_archive_base64"] do
+      encoded when is_binary(encoded) and encoded != "" ->
+        extract_trace_autofa_archive(encoded, params)
+
+      _ ->
+        build_inline_trace_autofa_archive(params)
+    end
+  end
+
+  def extract_trace_autofa_material(_),
+    do: {:error, :invalid_material, "Request body must be a JSON object.", "Send valid JSON."}
+
+  @doc "Redacts known live secret patterns from UTF-8 text and returns `{redacted, count}`."
+  @spec redact_secrets(String.t()) :: {String.t(), non_neg_integer()}
+  def redact_secrets(text) when is_binary(text) do
+    Enum.reduce(@secret_patterns, {text, 0}, fn {label, regex}, {acc, count} ->
+      matches = Regex.scan(regex, acc) |> length()
+
+      if matches > 0 do
+        tag = label |> String.upcase() |> String.replace(~r/[^A-Z0-9]+/, "_")
+        {Regex.replace(regex, acc, "[REDACTED_#{tag}]"), count + matches}
+      else
+        {acc, count}
+      end
+    end)
+  end
+
+  def redact_secrets(_), do: {"", 0}
+
   @doc "Scans UTF-8 text for live credentials, private keys, or seed phrases."
   @spec scan_for_secrets(String.t()) :: :ok | {:secret, String.t()}
   def scan_for_secrets(text) when is_binary(text) do
@@ -99,6 +141,302 @@ defmodule Regents.Techtree.Billing.Intake do
     |> Enum.sort_by(&elem(&1, 0))
     |> make_raw_tar()
     |> :zlib.gzip()
+  end
+
+  # --- Trace AutoFA archive & inline paths ---
+
+  defp extract_trace_autofa_archive(encoded, params)
+       when byte_size(encoded) <= @max_intake_base64 do
+    scrub? = params["scrub_secrets"] in [true, "true", "1"]
+
+    with {:ok, bytes} <- decode_base64(encoded),
+         :ok <- verify_size(bytes),
+         :ok <- verify_declared_sha(bytes, params["material_sha256"]),
+         {:ok, mode} <- validate_autofa_mode(params["mode"]),
+         {:ok, harness} <- validate_autofa_harness(params["harness"]),
+         {:ok, %{sha256: sha, size: size}} <- check_trace_autofa_archive(bytes),
+         {:ok, final_bytes, final_sha, final_size, redacted_count} <-
+           process_autofa_archive_secrets(bytes, sha, size, scrub?) do
+      {:ok,
+       %{
+         bytes: final_bytes,
+         sha256: final_sha,
+         size: final_size,
+         input_mode: "archive",
+         env_mode: "trace_autofa:" <> mode,
+         case_format: harness,
+         autofa_mode: mode,
+         autofa_harness: harness,
+         benchmark: optional_trimmed_text(params["benchmark"]) || "custom",
+         scrub_secrets: scrub?,
+         redacted_secret_count: redacted_count,
+         repo_url: nil,
+         cases: [],
+         collateral_files: [],
+         has_collateral_files?: false,
+         paths: []
+       }}
+    end
+  end
+
+  defp extract_trace_autofa_archive(_encoded, _params) do
+    {:error, :archive_too_large, "Encoded material archive exceeds the 5 MiB limit.",
+     "Keep the compressed .tar.gz archive at or below 5 MiB."}
+  end
+
+  defp build_inline_trace_autofa_archive(params) do
+    scrub? = params["scrub_secrets"] in [true, "true", "1"]
+    benchmark = optional_trimmed_text(params["benchmark"]) || "custom"
+
+    model_under_test =
+      optional_trimmed_text(params["model_under_test"] || params["preferred_model"])
+
+    with {:ok, mode} <- validate_autofa_mode(params["mode"]),
+         {:ok, harness} <- validate_autofa_harness(params["harness"]),
+         {:ok, raw_jsonl, trace_count} <- collect_inline_autofa_traces(params),
+         :ok <- check_utf8(raw_jsonl, "traces"),
+         :ok <- check_text_size(raw_jsonl, "traces"),
+         {:ok, clean_jsonl, redacted_count} <-
+           handle_autofa_text_secrets(raw_jsonl, "traces", scrub?),
+         request_json =
+           Jason.encode!(%{
+             "schema" => "techtree.trace-autofa-request.v1",
+             "mode" => mode,
+             "harness" => harness,
+             "benchmark" => benchmark,
+             "model_under_test" => model_under_test || SkillsX402Promo.default_model_id(),
+             "scrub_secrets" => scrub?,
+             "redacted_secret_count" => redacted_count,
+             "rollout_count" => trace_count
+           }),
+         :ok <- reject_secrets_in_text(request_json, "request"),
+         entries = [
+           {"trace-autofa/request.json", request_json},
+           {"trace-autofa/traces.jsonl", clean_jsonl}
+         ],
+         bytes = pack_tgz(entries),
+         :ok <- verify_size(bytes),
+         :ok <- verify_declared_sha(bytes, params["material_sha256"]),
+         {:ok, %{sha256: sha, size: size}} <- check_trace_autofa_archive(bytes) do
+      {:ok,
+       %{
+         bytes: bytes,
+         sha256: sha,
+         size: size,
+         input_mode: "inline_json",
+         env_mode: "trace_autofa:" <> mode,
+         case_format: harness,
+         autofa_mode: mode,
+         autofa_harness: harness,
+         benchmark: benchmark,
+         trace_count: trace_count,
+         scrub_secrets: scrub?,
+         redacted_secret_count: redacted_count,
+         repo_url: nil,
+         cases: [],
+         collateral_files: [],
+         has_collateral_files?: false,
+         paths: Enum.map(entries, &elem(&1, 0))
+       }}
+    end
+  end
+
+  defp validate_autofa_mode(nil), do: {:ok, "classify"}
+  defp validate_autofa_mode(""), do: {:ok, "classify"}
+
+  defp validate_autofa_mode(raw) when is_binary(raw) do
+    norm = raw |> String.trim() |> String.downcase()
+
+    if norm in @allowed_autofa_modes do
+      {:ok, norm}
+    else
+      {:error, :invalid_mode,
+       "Unsupported diagnosis mode #{inspect(raw)}; allowed: #{Enum.join(@allowed_autofa_modes, ", ")}.",
+       "Pass mode as screen, classify (default, $1.00), or discover ($5.00)."}
+    end
+  end
+
+  defp validate_autofa_mode(_) do
+    {:error, :invalid_mode, "mode must be a string.",
+     "Pass mode as screen, classify (default, $1.00), or discover ($5.00)."}
+  end
+
+  defp validate_autofa_harness(nil), do: {:ok, "custom"}
+  defp validate_autofa_harness(""), do: {:ok, "custom"}
+
+  defp validate_autofa_harness(raw) when is_binary(raw) do
+    norm = raw |> String.trim() |> String.downcase()
+
+    if norm in @allowed_autofa_harnesses do
+      {:ok, norm}
+    else
+      {:error, :invalid_harness,
+       "Unsupported trace harness #{inspect(raw)}; allowed: #{Enum.join(@allowed_autofa_harnesses, ", ")}.",
+       "Pass harness as harbor, nemo_gym, nemo_relay, verifiers, claude-code, codex, pi, openclaw, hermes, cloak, or custom."}
+    end
+  end
+
+  defp validate_autofa_harness(_) do
+    {:error, :invalid_harness, "harness must be a string.",
+     "Pass harness as one of: #{Enum.join(@allowed_autofa_harnesses, ", ")}."}
+  end
+
+  defp collect_inline_autofa_traces(params) do
+    cond do
+      non_empty_string?(params["traces_jsonl"]) ->
+        parse_autofa_jsonl_string(params["traces_jsonl"])
+
+      non_empty_list?(params["rollouts"]) ->
+        encode_autofa_rollout_list(params["rollouts"])
+
+      non_empty_list?(params["traces"]) ->
+        encode_autofa_rollout_list(params["traces"])
+
+      non_empty_string?(params["traces"]) ->
+        parse_autofa_jsonl_string(params["traces"])
+
+      true ->
+        {:error, :missing_traces,
+         "Trace Failure Analysis requires material_archive_base64 OR inline traces_jsonl, rollouts, or traces.",
+         "Submit a <= 5 MiB .tar.gz of Harbor / NeMo Gym / nemo-relay / Verifiers traces, or inline rollouts / traces_jsonl."}
+    end
+  end
+
+  defp non_empty_string?(val), do: is_binary(val) and String.trim(val) != ""
+  defp non_empty_list?(val), do: is_list(val) and val != []
+
+  defp parse_autofa_jsonl_string(raw) do
+    raw
+    |> String.split("\n", trim: true)
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+    |> validate_autofa_jsonl_lines()
+  end
+
+  defp validate_autofa_jsonl_lines([]),
+    do:
+      {:error, :missing_traces, "traces_jsonl contained no rollout entries.",
+       "Provide at least one JSON rollout line."}
+
+  defp validate_autofa_jsonl_lines(lines) when length(lines) > @max_inline_rollouts do
+    {:error, :too_many_rollouts,
+     "At most #{@max_inline_rollouts} inline rollouts may be submitted.",
+     "Upload a <= 5 MiB .tar.gz archive via material_archive_base64 for larger runs."}
+  end
+
+  defp validate_autofa_jsonl_lines(lines) do
+    lines
+    |> Enum.with_index(1)
+    |> Enum.reduce_while({:ok, []}, fn {line, idx}, {:ok, acc} ->
+      case Jason.decode(line) do
+        {:ok, %{} = obj} ->
+          {:cont, {:ok, [Jason.encode!(obj) | acc]}}
+
+        _ ->
+          {:halt,
+           {:error, :invalid_traces, "traces_jsonl line #{idx} must be a valid JSON object.",
+            "Ensure every line in traces_jsonl is a valid JSON object."}}
+      end
+    end)
+    |> case do
+      {:ok, encoded} ->
+        {:ok, encoded |> Enum.reverse() |> Enum.join("\n") |> Kernel.<>("\n"), length(lines)}
+
+      err ->
+        err
+    end
+  end
+
+  defp encode_autofa_rollout_list(list) when length(list) > @max_inline_rollouts do
+    {:error, :too_many_rollouts,
+     "At most #{@max_inline_rollouts} inline rollouts may be submitted.",
+     "Upload a <= 5 MiB .tar.gz archive via material_archive_base64 for larger runs."}
+  end
+
+  defp encode_autofa_rollout_list(list) do
+    list
+    |> Enum.with_index(1)
+    |> Enum.reduce_while({:ok, []}, fn
+      {%{} = item, _idx}, {:ok, acc} ->
+        {:cont, {:ok, [Jason.encode!(item) | acc]}}
+
+      {_, idx}, _acc ->
+        {:halt,
+         {:error, :invalid_traces, "rollouts[#{idx - 1}] must be a JSON object.",
+          "Provide an array of rollout trace objects."}}
+    end)
+    |> case do
+      {:ok, encoded} ->
+        {:ok, encoded |> Enum.reverse() |> Enum.join("\n") |> Kernel.<>("\n"), length(list)}
+
+      err ->
+        err
+    end
+  end
+
+  defp handle_autofa_text_secrets(text, _field, true) do
+    {redacted, count} = redact_secrets(text)
+    {:ok, redacted, count}
+  end
+
+  defp handle_autofa_text_secrets(text, field, false) do
+    case reject_secrets_in_text(text, field) do
+      :ok -> {:ok, text, 0}
+      err -> err
+    end
+  end
+
+  defp process_autofa_archive_secrets(gz_bytes, sha, size, false) do
+    case scan_archive_for_secrets(gz_bytes) do
+      :ok -> {:ok, gz_bytes, sha, size, 0}
+      err -> err
+    end
+  end
+
+  defp process_autofa_archive_secrets(gz_bytes, sha, size, true) do
+    case :erl_tar.extract({:binary, gz_bytes}, [:compressed, :memory]) do
+      {:ok, entries} ->
+        rebuild_redacted_autofa_archive(entries, gz_bytes, sha, size)
+
+      {:error, _reason} ->
+        {:error, :invalid_trace_autofa_archive, "Material archive is not a valid .tar.gz file.",
+         "Upload a valid <= 5 MiB .tar.gz archive containing rollout trace files."}
+    end
+  end
+
+  defp rebuild_redacted_autofa_archive(entries, gz_bytes, sha, size) do
+    {rebuilt, total_redacted} = Enum.map_reduce(entries, 0, &redact_tar_entry/2)
+
+    if total_redacted == 0 do
+      {:ok, gz_bytes, sha, size, 0}
+    else
+      packed = pack_tgz(rebuilt)
+      {:ok, packed, Package.sha256(packed), byte_size(packed), total_redacted}
+    end
+  end
+
+  defp redact_tar_entry({path_chars, content}, acc) when is_binary(content) do
+    path = to_string(path_chars)
+
+    if String.valid?(content) do
+      {clean, count} = redact_secrets(content)
+      {{path, clean}, acc + count}
+    else
+      {{path, content}, acc}
+    end
+  end
+
+  defp redact_tar_entry({path_chars, content}, acc), do: {{to_string(path_chars), content}, acc}
+
+  defp check_trace_autofa_archive(bytes) do
+    case Package.check_intake_archive(bytes, :trace_autofa) do
+      {:ok, info} ->
+        {:ok, info}
+
+      {:error, reason} ->
+        {:error, :invalid_trace_autofa_archive, reason,
+         "Upload a valid <= 5 MiB .tar.gz containing rollout traces (no symlinks, submodules, Git LFS pointers, or live secrets)."}
+    end
   end
 
   # --- Personal Agent Bench archive & inline paths ---

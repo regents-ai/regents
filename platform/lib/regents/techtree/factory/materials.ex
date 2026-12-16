@@ -26,6 +26,20 @@ defmodule Regents.Techtree.Factory.Materials do
          "Include at least one non-empty UTF-8 personal agent setup file (INSTRUCTIONS.md, SOUL.md, AGENTS.md, RULES.md, CLAUDE.md, SKILL.md, or tool_policy.json) without submodules, Git LFS pointers, or secrets."}
   end
 
+  def check(:trace_autofa, files) do
+    has_traces? =
+      Enum.any?(files, fn {path, bytes} ->
+        ext = Path.extname(path)
+        ext in [".jsonl", ".json", ".txt", ".parquet", ".yaml", ".yml"] and byte_size(bytes) > 0
+      end)
+
+    if has_traces? and not Enum.any?(files, &external_source?/1),
+      do: :ok,
+      else:
+        {:error,
+         "Include at least one non-empty Harbor, NeMo Gym, nemo-relay/1, Verifiers, or JSONL trace file without submodules, Git LFS pointers, or secrets."}
+  end
+
   def check(lane, files) do
     with {:ok, root} <- material_root(files, "description.md"),
          true <- text?(files[root <> "description.md"]),

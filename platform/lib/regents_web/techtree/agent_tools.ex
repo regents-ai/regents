@@ -94,6 +94,36 @@ defmodule RegentsWeb.Techtree.AgentTools do
       annotations(tool_hints(:repeatable, open_world: true))
     end
 
+    tool :techtree_diagnose_traces,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :diagnose_traces do
+      title("Preflight or submit Trace Failure Analysis")
+
+      description "Validate rollout traces at $0 to retrieve signed HTTP 402 payment challenges ($1.00 screen/classify or $5.00 discover across Base x402, Tempo MPP, Stripe MPP SPT, and Stripe Checkout), or settle directly with payment_signature, mpp_credential, or rail: \"stripe\". Powered by pinned NVIDIA AutoFA (Apache-2.0) and Scale AI's 53-leaf taxonomy (CC-BY-4.0), with automatic secret blocking (or opt-in scrub_secrets: true)."
+
+      annotations(tool_hints(:repeatable, open_world: true))
+    end
+
+    tool :techtree_list_failure_cards,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :list_failure_cards do
+      title("List Techtree Failure Library cards")
+
+      description "List public (and signed-in owner private) Techtree Failure Library cards across Scale AI's 53-leaf taxonomy (model, environment, grader, external) with optional fault_family, leaf_code, harness, and q filters."
+
+      annotations(tool_hints(:read))
+    end
+
+    tool :techtree_list_failure_detectors,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :list_failure_detectors do
+      title("List AST-audited Failure Detectors")
+
+      description "List AST-audited, side-effect-free Python failure detectors from the Techtree Failure Library, bound by SHA-256 and filterable by leaf_code or q."
+
+      annotations(tool_hints(:read))
+    end
+
     tool :techtree_bootstrap, resource_ref(RegentsWeb.Techtree.AgentTools.Public), :bootstrap do
       title("Read Techtree bootstrap")
 

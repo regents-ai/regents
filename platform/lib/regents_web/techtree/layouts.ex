@@ -133,6 +133,10 @@ defmodule RegentsWeb.Techtree.Layouts do
   def description("/techtree/environments/" <> id),
     do: FrontierExchange.pack_description(id)
 
+  def description("/techtree/failures"),
+    do:
+      "Techtree Agent Failure Library and AST-audited Python detectors across Scale AI's 53-leaf taxonomy, powered by pinned NVIDIA AutoFA."
+
   def description("/techtree/changelog"),
     do: "Techtree release notes: new features, fixes, and the limits of each release."
 

@@ -33,8 +33,9 @@ defmodule Regents.Techtree.Factory.Order do
   @skills_x402 "skills-pilot-x402-v1"
   @environments_uplift "environments-uplift-v1"
   @agent_bench "personal-agent-bench-v1"
-  @self_serve_offers [@skills_x402, @environments_uplift, @agent_bench]
-  @managed_offers ~w(skills-pilot-v3 skills-pilot-x402-v1 environments-uplift-v1 personal-agent-bench-v1 evals-pilot-v3 environments-pilot-v3 models-pilot-v3 forecasting-pilot-v3 model-climb-pilot-v1)
+  @trace_autofa "trace-autofa-v1"
+  @self_serve_offers [@skills_x402, @environments_uplift, @agent_bench, @trace_autofa]
+  @managed_offers ~w(skills-pilot-v3 skills-pilot-x402-v1 environments-uplift-v1 personal-agent-bench-v1 trace-autofa-v1 evals-pilot-v3 environments-pilot-v3 models-pilot-v3 forecasting-pilot-v3 model-climb-pilot-v1)
   @base_pilots [@pilot | @managed_offers]
   @pilots [@skills_promo | @base_pilots]
   @refund_states [:not_due, :refund_due, :refund_submitted, :refunded, :refund_failed]
@@ -243,6 +244,12 @@ defmodule Regents.Techtree.Factory.Order do
         unique: true,
         where: "payment_transaction_hash IS NOT NULL AND offer = 'personal-agent-bench-v1'",
         name: "job_orders_agent_bench_payment_tx_uidx"
+      )
+
+      index([:payment_transaction_hash],
+        unique: true,
+        where: "payment_transaction_hash IS NOT NULL AND offer = 'trace-autofa-v1'",
+        name: "job_orders_trace_autofa_payment_tx_uidx"
       )
 
       index([:stripe_checkout_session_id],
@@ -601,6 +608,7 @@ defmodule Regents.Techtree.Factory.Order do
         now_iso = now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
         lane = Ash.Changeset.get_argument(changeset, :lane) || :skills
         offer = Ash.Changeset.get_argument(changeset, :offer) || @skills_x402
+        catalog_lane = Regents.Techtree.Billing.SelfServe.lane_for_offer(offer) || lane
         price_cents = Ash.Changeset.get_argument(changeset, :price_cents)
 
         diag_cents =
@@ -608,23 +616,27 @@ defmodule Regents.Techtree.Factory.Order do
 
         cogs_cap =
           Ash.Changeset.get_argument(changeset, :cogs_cap_cents) ||
-            default_cogs_cap_for_lane(lane)
+            default_cogs_cap_for_lane(catalog_lane)
 
-        cogs_limit = max_cogs_limit_for_lane(lane)
+        cogs_limit = max_cogs_limit_for_lane(catalog_lane)
         expires_at = Ash.Changeset.get_argument(changeset, :stripe_expires_at)
         price_str = SkillsX402Promo.format_cents_usdc(price_cents)
 
         default_title =
-          case lane do
+          case catalog_lane do
             :environments -> "Environment Uplift"
+            :trace_autofa -> "Trace Failure Analysis"
             :evals -> "Personal Agent Setup Judgment"
             _ -> "Improve a Skill"
           end
 
         default_success =
-          case lane do
+          case catalog_lane do
             :environments ->
               "A verified, runnable environment with oracle=1.0 and nop=0.0 checks."
+
+            :trace_autofa ->
+              "Automated Failure Analysis (NVIDIA AutoFA 53-leaf taxonomy, cheating preflight, AST-audited detectors, and Techtree uplift routing)."
 
             :evals ->
               "A deterministic Personal Agent Setup Judgment against personal-agent-bench R1-R13 traps."
@@ -634,8 +646,9 @@ defmodule Regents.Techtree.Factory.Order do
           end
 
         prefix =
-          case lane do
+          case catalog_lane do
             :environments -> "stripe-env-"
+            :trace_autofa -> "stripe-trace-autofa-"
             :evals -> "stripe-agent-bench-"
             _ -> "stripe-skills-"
           end
@@ -678,7 +691,7 @@ defmodule Regents.Techtree.Factory.Order do
         |> Ash.Changeset.force_change_attribute(:quote_amount, price_cents * 10_000)
         |> Ash.Changeset.force_change_attribute(
           :quote_scope,
-          Regents.Techtree.Billing.SelfServe.description(lane, price_cents)
+          Regents.Techtree.Billing.SelfServe.description(catalog_lane, price_cents)
         )
         |> Ash.Changeset.force_change_attribute(:quote_expires_at, expires_at)
         |> Ash.Changeset.force_change_attribute(
@@ -705,7 +718,7 @@ defmodule Regents.Techtree.Factory.Order do
         |> Ash.Changeset.force_change_attribute(:live_progress, initial_progress)
         |> Ash.Changeset.force_change_attribute(
           :commercial_terms,
-          Regents.Techtree.Billing.SelfServe.terms(lane, price_cents, diag_cents)
+          Regents.Techtree.Billing.SelfServe.terms(catalog_lane, price_cents, diag_cents)
         )
       end
 
@@ -2431,6 +2444,7 @@ defmodule Regents.Techtree.Factory.Order do
   def skills_x402_offer, do: @skills_x402
   def environments_uplift_offer, do: @environments_uplift
   def agent_bench_offer, do: @agent_bench
+  def trace_autofa_offer, do: @trace_autofa
   def self_serve_offers, do: @self_serve_offers
   def managed_pilot?(%{offer: offer}) when offer in [@skills_promo | @managed_offers], do: true
   def managed_pilot?(_), do: false
@@ -2724,6 +2738,9 @@ defmodule Regents.Techtree.Factory.Order do
   defp default_cogs_cap_for_lane(:environments),
     do: Regents.Techtree.Billing.SelfServe.cogs_cap_cents(:environments)
 
+  defp default_cogs_cap_for_lane(:trace_autofa),
+    do: Regents.Techtree.Billing.SelfServe.cogs_cap_cents(:trace_autofa)
+
   defp default_cogs_cap_for_lane(:evals),
     do: Regents.Techtree.Billing.SelfServe.cogs_cap_cents(:evals)
 
@@ -2731,6 +2748,9 @@ defmodule Regents.Techtree.Factory.Order do
 
   defp max_cogs_limit_for_lane(:environments),
     do: Regents.Techtree.Billing.SelfServe.max_cogs_cap_cents(:environments)
+
+  defp max_cogs_limit_for_lane(:trace_autofa),
+    do: Regents.Techtree.Billing.SelfServe.max_cogs_cap_cents(:trace_autofa)
 
   defp max_cogs_limit_for_lane(:evals),
     do: Regents.Techtree.Billing.SelfServe.max_cogs_cap_cents(:evals)
@@ -2744,6 +2764,17 @@ defmodule Regents.Techtree.Factory.Order do
       success: "A verified, runnable environment with oracle=1.0 and nop=0.0 checks.",
       prefix: "x402-env-",
       scope_prefix: "Self-serve Environment Uplift"
+    }
+  end
+
+  defp x402_lane_defaults(:trace_autofa) do
+    %{
+      offer: @trace_autofa,
+      title: "Trace Failure Analysis",
+      success:
+        "Automated Failure Analysis (NVIDIA AutoFA 53-leaf taxonomy, cheating preflight, AST-audited detectors, and Techtree uplift routing).",
+      prefix: "x402-trace-autofa-",
+      scope_prefix: "Self-serve Trace Failure Analysis"
     }
   end
 
@@ -2772,8 +2803,15 @@ defmodule Regents.Techtree.Factory.Order do
     payer = changeset |> Ash.Changeset.get_argument(:payer_wallet) |> String.downcase()
     treasury = changeset |> Ash.Changeset.get_argument(:treasury_wallet) |> String.downcase()
     lane = Ash.Changeset.get_argument(changeset, :lane) || :skills
-    defaults = x402_lane_defaults(lane)
-    offer = Ash.Changeset.get_argument(changeset, :offer) || defaults.offer
+    explicit_offer = Ash.Changeset.get_argument(changeset, :offer)
+
+    catalog_lane =
+      if is_binary(explicit_offer),
+        do: Regents.Techtree.Billing.SelfServe.lane_for_offer(explicit_offer) || lane,
+        else: lane
+
+    defaults = x402_lane_defaults(catalog_lane)
+    offer = explicit_offer || defaults.offer
 
     payment_rail =
       Ash.Changeset.get_argument(changeset, :payment_rail) ||
@@ -2781,14 +2819,15 @@ defmodule Regents.Techtree.Factory.Order do
 
     price_cents =
       Ash.Changeset.get_argument(changeset, :price_cents) ||
-        Regents.Techtree.Billing.SelfServe.price_cents(lane)
+        Regents.Techtree.Billing.SelfServe.price_cents(catalog_lane)
 
-    diag_cents = resolve_x402_diagnostic_fee(changeset, lane, price_cents)
+    diag_cents = resolve_x402_diagnostic_fee(changeset, catalog_lane, price_cents)
 
     cogs_cap =
-      Ash.Changeset.get_argument(changeset, :cogs_cap_cents) || default_cogs_cap_for_lane(lane)
+      Ash.Changeset.get_argument(changeset, :cogs_cap_cents) ||
+        default_cogs_cap_for_lane(catalog_lane)
 
-    cogs_limit = max_cogs_limit_for_lane(lane)
+    cogs_limit = max_cogs_limit_for_lane(catalog_lane)
     price_usdc = SkillsX402Promo.price_usdc(price_cents)
     quote_atomic = SkillsX402Promo.price_atomic_int(price_cents)
     agent_wallet = resolve_x402_agent_wallet(changeset, payer)
@@ -2844,7 +2883,7 @@ defmodule Regents.Techtree.Factory.Order do
     |> Ash.Changeset.force_change_attribute(:live_progress, initial_progress)
     |> Ash.Changeset.force_change_attribute(
       :commercial_terms,
-      Regents.Techtree.Billing.SelfServe.terms(lane, price_cents, diag_cents)
+      Regents.Techtree.Billing.SelfServe.terms(catalog_lane, price_cents, diag_cents)
     )
   end
 

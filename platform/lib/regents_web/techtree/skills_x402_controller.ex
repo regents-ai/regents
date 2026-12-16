@@ -298,7 +298,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     payment_submission = extract_payment(conn, params)
 
     if payment_submission == :none and not has_submission_input?(params) do
-      handle_unpaid_probe(conn, lane, mode)
+      handle_unpaid_probe(conn, lane, mode, params)
     else
       handle_submission(conn, lane, params, mode, payment_submission)
     end
@@ -316,7 +316,11 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          {:ok, material} <- validate_archive(lane, params),
          {:ok, buyer_attrs} <- validate_buyer_fields(lane, params, material, conn),
          {:ok, cfg} <- fetch_stripe_config(conn) do
-      buyer_attrs = attach_optional_recipient(buyer_attrs, conn)
+      buyer_attrs =
+        buyer_attrs
+        |> attach_optional_recipient(conn)
+        |> maybe_put_lane_mode_pricing(lane, material)
+
       default_origin = hd(cfg.return_origins)
 
       success_url =
@@ -436,22 +440,27 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     ExactResponse.send_error(conn, 503, code, message, hint)
   end
 
-  defp handle_unpaid_probe(conn, lane, mode) do
+  defp handle_unpaid_probe(conn, lane, mode, params) do
+    price_cents = resolve_lane_price_cents(lane, params)
+
     with :ok <- admit_rate_limit(conn),
          {:ok, treasury, stripe_mpp} <- fetch_rail_config(mode),
          {:ok, promo} <- check_promo_slots(lane) do
       {payment_required, mpp_challenges} =
-        build_mode_challenges(conn, lane, mode, treasury, stripe_mpp: stripe_mpp)
+        build_mode_challenges(conn, lane, mode, treasury,
+          stripe_mpp: stripe_mpp,
+          price_cents: price_cents
+        )
 
       send_payment_required(
         conn,
         lane,
         mode,
-        payment_required,
-        mpp_challenges,
+        {payment_required, mpp_challenges},
         treasury,
         nil,
-        promo
+        promo,
+        price_cents
       )
     else
       error -> send_create_error(conn, error, lane)
@@ -459,18 +468,24 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp handle_submission(conn, lane, params, mode, payment_submission) do
-    price_cents = SelfServe.price_cents(lane)
+    price_cents = resolve_lane_price_cents(lane, params)
+    autofa_mode = autofa_mode_from_params(lane, params)
+    cogs_cap_cents = SelfServe.cogs_cap_cents_for_mode(lane, autofa_mode)
 
     with :ok <- admit_rate_limit(conn),
          {:ok, treasury, stripe_mpp} <- fetch_rail_config(mode),
          {:ok, material} <- validate_archive(lane, params),
          {:ok, buyer_attrs} <- validate_buyer_fields(lane, params, material, conn) do
-      buyer_attrs = attach_optional_recipient(buyer_attrs, conn)
+      buyer_attrs =
+        buyer_attrs
+        |> attach_optional_recipient(conn)
+        |> maybe_put_lane_mode_pricing(lane, material)
 
       {payment_required, mpp_challenges} =
         build_mode_challenges(conn, lane, mode, treasury,
           material_sha256: material.sha256,
-          stripe_mpp: stripe_mpp
+          stripe_mpp: stripe_mpp,
+          price_cents: price_cents
         )
 
       all_x402_requirements =
@@ -485,7 +500,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         offer: SelfServe.offer_for_lane(lane),
         price_cents: price_cents,
         diagnostic_fee_cents: SelfServe.diagnostic_fee_cents(lane),
-        cogs_cap_cents: SelfServe.cogs_cap_cents(lane),
+        cogs_cap_cents: cogs_cap_cents,
         mode: mode,
         treasury: treasury,
         stripe_mpp: stripe_mpp,
@@ -502,6 +517,27 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       error -> send_create_error(conn, error, lane)
     end
   end
+
+  defp resolve_lane_price_cents(:trace_autofa, params) do
+    SelfServe.price_cents_for_mode(:trace_autofa, autofa_mode_from_params(:trace_autofa, params))
+  end
+
+  defp resolve_lane_price_cents(lane, _params), do: SelfServe.price_cents(lane)
+
+  defp autofa_mode_from_params(:trace_autofa, %{"mode" => mode}) when is_binary(mode),
+    do: mode |> String.trim() |> String.downcase()
+
+  defp autofa_mode_from_params(_, _), do: nil
+
+  defp maybe_put_lane_mode_pricing(buyer_attrs, :trace_autofa, material) do
+    mode = material[:autofa_mode]
+
+    buyer_attrs
+    |> Map.put(:price_cents, SelfServe.price_cents_for_mode(:trace_autofa, mode))
+    |> Map.put(:cogs_cap_cents, SelfServe.cogs_cap_cents_for_mode(:trace_autofa, mode))
+  end
+
+  defp maybe_put_lane_mode_pricing(buyer_attrs, _lane, _material), do: buyer_attrs
 
   defp dispatch_payment_submission(conn, :none, sub), do: handle_unpaid_challenge(conn, sub)
 
@@ -529,15 +565,15 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           conn,
           sub.lane,
           sub.mode,
-          sub.payment_required,
-          sub.mpp_challenges,
+          {sub.payment_required, sub.mpp_challenges},
           sub.treasury,
           sub.material
           |> Map.put(:preferred_model, sub.buyer_attrs[:preferred_model])
           |> Map.put(:target_effort, sub.buyer_attrs[:target_effort])
           |> Map.put(:env_mode, sub.buyer_attrs[:env_mode])
           |> Map.put(:repo_url, sub.buyer_attrs[:repo_url]),
-          promo
+          promo,
+          sub.price_cents
         )
 
       error ->
@@ -605,6 +641,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   defp send_create_error(conn, :database_down, _lane), do: unavailable(conn)
 
   defp lane_label(:environments), do: "Environment Uplift"
+  defp lane_label(:trace_autofa), do: "Trace Failure Analysis"
   defp lane_label(:evals), do: "Personal Agent Setup Judgment"
   defp lane_label(_), do: "Skill Uplift"
 
@@ -1062,8 +1099,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
     prepare_attrs =
       buyer_attrs
+      |> Map.drop([:price_cents, :cogs_cap_cents])
       |> Map.merge(%{
-        lane: ctx.lane,
+        lane: SelfServe.db_lane(ctx.lane),
         offer: ctx.offer,
         payment_rail: Atom.to_string(ctx.rail),
         payer_wallet: payer,
@@ -1676,7 +1714,11 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       PaymentRails.encode_payment_receipt(%{
         method: "stripe",
         reference: reference,
-        amount: Integer.to_string(order.accepted_max_cents || SelfServe.price_cents(order.lane)),
+        amount:
+          Integer.to_string(
+            order.accepted_max_cents ||
+              SelfServe.price_cents(SelfServe.lane_for_offer(order.offer) || order.lane)
+          ),
         challenge_id: cred.challenge_id,
         external_id: cred[:external_id],
         timestamp: order.paid_at || DateTime.utc_now()
@@ -1847,8 +1889,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp build_mpp_prepare_attrs(conn, sub, pending_ref, cred_digest) do
     sub.buyer_attrs
+    |> Map.drop([:price_cents, :cogs_cap_cents])
     |> Map.merge(%{
-      lane: sub.lane,
+      lane: SelfServe.db_lane(sub.lane),
       offer: sub.offer,
       payer_wallet: @zero_address,
       treasury_wallet: sub.treasury,
@@ -2554,8 +2597,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
     order_attrs =
       buyer_attrs
+      |> Map.drop([:price_cents, :cogs_cap_cents])
       |> Map.merge(%{
-        lane: lane,
+        lane: SelfServe.db_lane(lane),
         offer: settlement[:offer] || SelfServe.offer_for_lane(lane),
         payment_rail: canonical_settlement_rail(settlement.rail),
         payer_wallet: settlement.payer,
@@ -2949,7 +2993,12 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         "tool_policy",
         "mcp_servers",
         "harness",
-        "pack"
+        "pack",
+        "traces_jsonl",
+        "rollouts",
+        "benchmark",
+        "model_under_test",
+        "scrub_secrets"
       ],
       &Map.has_key?(params, &1)
     )
@@ -2966,6 +3015,13 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp validate_archive(:evals, params) do
     case Intake.extract_agent_bench_material(params) do
+      {:ok, material} -> {:ok, material}
+      {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
+    end
+  end
+
+  defp validate_archive(:trace_autofa, params) do
+    case Intake.extract_trace_autofa_material(params) do
       {:ok, material} -> {:ok, material}
       {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
     end
@@ -3399,6 +3455,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   defp resolve_buyer_env_mode(:evals, _params, material),
     do: material[:env_mode] || "agent_bench:quick_5"
 
+  defp resolve_buyer_env_mode(:trace_autofa, _params, material),
+    do: material[:env_mode] || "trace_autofa:classify"
+
   defp resolve_buyer_env_mode(_skills, params, material) do
     if synthesize_env_requested?(params) or material[:env_mode] == "synthesized_skill2env",
       do: "synthesized_skill2env",
@@ -3529,7 +3588,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  defp check_promo_slots(lane) when lane in [:environments, :evals] do
+  defp check_promo_slots(lane) when lane in [:environments, :evals, :trace_autofa] do
     case Outage.read(fn -> Factory.self_serve_slot_status(lane) end) do
       {:ok, {:ok, %{open: true} = promo}} -> {:ok, promo}
       {:ok, {:ok, promo}} -> {:promo_sold_out, promo}
@@ -3545,7 +3604,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  defp current_slot_summary(lane) when lane in [:environments, :evals] do
+  defp current_slot_summary(lane) when lane in [:environments, :evals, :trace_autofa] do
     case Outage.read(fn -> Factory.self_serve_slot_status(lane) end) do
       {:ok, {:ok, promo}} -> promo
       _ -> SelfServe.slot_summary(lane, 0)
@@ -3626,6 +3685,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
     cond do
       String.contains?(path, "/environments/uplift") -> :environments
+      String.contains?(path, "/trace-diagnosis") -> :trace_autofa
       String.contains?(path, "/agent-bench") -> :evals
       true -> :skills
     end
@@ -3635,17 +3695,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     path = conn.request_path || ""
 
     cond do
-      String.contains?(path, "/uplift/x402") or String.contains?(path, "/agent-bench/x402") ->
-        :x402
-
-      String.contains?(path, "/uplift/mpp") or String.contains?(path, "/agent-bench/mpp") ->
-        :mpp
-
-      String.contains?(path, "/uplift/stripe") or String.contains?(path, "/agent-bench/stripe") ->
-        :stripe
-
-      true ->
-        :dual
+      Regex.match?(~r{/(?:uplift|agent-bench|trace-diagnosis)/x402(?:/|\z)}, path) -> :x402
+      Regex.match?(~r{/(?:uplift|agent-bench|trace-diagnosis)/mpp(?:/|\z)}, path) -> :mpp
+      Regex.match?(~r{/(?:uplift|agent-bench|trace-diagnosis)/stripe(?:/|\z)}, path) -> :stripe
+      true -> :dual
     end
   end
 
@@ -3676,6 +3729,15 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     }
   end
 
+  defp lane_endpoint_urls(:trace_autofa) do
+    {
+      url(~p"/api/v1/techtree/trace-diagnosis"),
+      url(~p"/api/v1/techtree/trace-diagnosis/x402"),
+      url(~p"/api/v1/techtree/trace-diagnosis/mpp"),
+      url(~p"/api/v1/techtree/trace-diagnosis/stripe")
+    }
+  end
+
   defp discovery_rails_for_mode(:x402, treasury, cents, _stripe?, _stripe_url, _stripe_mpp) do
     PaymentRails.discovery_rails(treasury, cents)
     |> Enum.filter(&(&1.id in ["base_x402", "arc_usdc"]))
@@ -3703,8 +3765,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     )
   end
 
-  defp build_mode_challenges(conn, lane, :x402, treasury, _opts) do
-    cents = SelfServe.price_cents(lane)
+  defp build_mode_challenges(conn, lane, :x402, treasury, opts) do
+    cents = Keyword.get(opts, :price_cents) || SelfServe.price_cents(lane)
 
     reqs =
       if is_binary(treasury) do
@@ -3713,11 +3775,11 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         []
       end
 
-    {if(reqs == [], do: nil, else: build_payment_required(conn, lane, reqs)), []}
+    {if(reqs == [], do: nil, else: build_payment_required(conn, lane, reqs, cents)), []}
   end
 
   defp build_mode_challenges(_conn, lane, :mpp, treasury, opts) do
-    cents = SelfServe.price_cents(lane)
+    cents = Keyword.get(opts, :price_cents) || SelfServe.price_cents(lane)
     stripe_mpp = Keyword.get(opts, :stripe_mpp)
 
     mpp =
@@ -3734,7 +3796,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp build_mode_challenges(conn, lane, _mode, treasury, opts) do
-    cents = SelfServe.price_cents(lane)
+    cents = Keyword.get(opts, :price_cents) || SelfServe.price_cents(lane)
     stripe_mpp = Keyword.get(opts, :stripe_mpp)
 
     reqs =
@@ -3754,11 +3816,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         material_sha256: Keyword.get(opts, :material_sha256)
       )
 
-    {if(reqs == [], do: nil, else: build_payment_required(conn, lane, reqs)), mpp}
+    {if(reqs == [], do: nil, else: build_payment_required(conn, lane, reqs, cents)), mpp}
   end
 
-  defp build_payment_required(conn, lane, requirements) do
-    cents = SelfServe.price_cents(lane)
+  defp build_payment_required(conn, lane, requirements, cents) do
     label = lane_label(lane)
 
     %{
@@ -3908,6 +3969,73 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     )
   end
 
+  defp bazaar_extension(:trace_autofa) do
+    Bazaar.build_extension(
+      method: :post,
+      body_type: "json",
+      input: %{
+        "mode" => "classify",
+        "harness" => "harbor",
+        "benchmark" => "my-agent-eval",
+        "model_under_test" => "gemini-4-neon",
+        "rollouts" => [
+          %{
+            "instance_id" => "task-001",
+            "reward" => 0.0,
+            "prompt" => "Fix parser bug",
+            "messages" => [
+              %{"role" => "assistant", "content" => "Timed out calling tool."}
+            ]
+          }
+        ],
+        "title" => "Trace Failure Analysis"
+      },
+      input_schema: %{
+        "type" => "object",
+        "properties" => %{
+          "mode" => %{"type" => "string", "enum" => ["screen", "classify", "discover"]},
+          "harness" => %{
+            "type" => "string",
+            "enum" => [
+              "harbor",
+              "nemo_gym",
+              "nemo_relay",
+              "verifiers",
+              "claude-code",
+              "codex",
+              "pi",
+              "openclaw",
+              "hermes",
+              "cloak",
+              "custom"
+            ]
+          },
+          "benchmark" => %{"type" => "string"},
+          "model_under_test" => %{"type" => "string"},
+          "scrub_secrets" => %{"type" => "boolean"},
+          "traces_jsonl" => %{"type" => "string"},
+          "rollouts" => %{"type" => "array", "items" => %{"type" => "object"}},
+          "material_archive_base64" => %{"type" => "string"},
+          "material_sha256" => %{"type" => "string"},
+          "title" => %{"type" => "string"}
+        }
+      },
+      output: [
+        type: "json",
+        example: %{
+          "order_id" => "00000000-0000-4000-8000-000000000000",
+          "offer" => SelfServe.offer_for_lane(:trace_autofa),
+          "lane" => "evals",
+          "state" => "paid",
+          "status_url" => "https://regents.sh/api/v1/techtree/trace-diagnosis/...",
+          "package_download_url" =>
+            "https://regents.sh/api/v1/techtree/trace-diagnosis/.../package",
+          "status_token" => "<signed-token>"
+        }
+      ]
+    )
+  end
+
   defp bazaar_extension(_skills) do
     Bazaar.build_extension(
       method: :post,
@@ -3993,13 +4121,13 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          conn,
          lane,
          mode,
-         payment_required,
-         mpp_challenges,
+         {payment_required, mpp_challenges},
          treasury,
          material,
-         promo
+         promo,
+         price_cents
        ) do
-    cents = SelfServe.price_cents(lane)
+    cents = price_cents || SelfServe.price_cents(lane)
     stripe? = StripeConfig.configured?()
     stripe_mpp = current_stripe_mpp_config()
     {_d, _x, _m, stripe_url} = lane_endpoint_urls(lane)
@@ -4114,6 +4242,22 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     })
   end
 
+  defp maybe_put_material_digest(body, :trace_autofa, %{sha256: sha, size: size} = material) do
+    body
+    |> Map.put(:material_sha256, sha)
+    |> Map.put(:material_size, size)
+    |> Map.put(:preflight, %{
+      lane: "trace_autofa",
+      offer: "trace-autofa-v1",
+      mode: material[:autofa_mode] || "classify",
+      harness: material[:autofa_harness] || material[:case_format] || "custom",
+      benchmark: material[:benchmark] || "custom",
+      scrub_secrets: material[:scrub_secrets] == true,
+      redacted_secret_count: material[:redacted_secret_count] || 0,
+      secret_scan: if(material[:scrub_secrets] == true, do: "redacted", else: "passed")
+    })
+  end
+
   defp maybe_put_material_digest(body, _skills, %{sha256: sha, size: size} = material) do
     preflight =
       SkillPreflight.assess(%{
@@ -4172,6 +4316,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     refund_map = build_status_refund_map(order)
     safe_progress = LiveTelemetry.strip_internal_keys(order.live_progress || %{})
     lane = order.lane || :skills
+    catalog_lane = SelfServe.lane_for_offer(order.offer) || lane
     runbook_meta = runbook_metadata(order.runbook)
 
     %{
@@ -4217,7 +4362,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       disputed_at: order.disputed_at,
       delivery: build_delivery_status_map(order, conn),
       refund: refund_map,
-      refund_policy: refund_policy(lane)
+      refund_policy: refund_policy(catalog_lane)
     }
   end
 
@@ -4371,6 +4516,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   defp customer_verdict(%{state: :delivered, lane: :evals, offer: "personal-agent-bench-v1"}),
     do: "judged"
 
+  defp customer_verdict(%{state: :delivered, lane: :evals, offer: "trace-autofa-v1"}),
+    do: "diagnosed"
+
   defp customer_verdict(%{
          state: :delivered,
          amount_due_cents: due,
@@ -4440,6 +4588,30 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         "Automatic preflight secret blocking rejects live API keys, private keys, and wallet seed phrases at $0 before payment.",
       required_files: [
         "Any personal agent setup files (INSTRUCTIONS.md, SOUL.md, AGENTS.md, RULES.md, CLAUDE.md, SKILL.md, skills/*.md, tool_policy.json); inline JSON packs agent-setup/ automatically."
+      ]
+    }
+  end
+
+  defp archive_requirements(:trace_autofa) do
+    %{
+      format: "tar.gz",
+      encoding: "base64",
+      field: "material_archive_base64",
+      optional_sha256_field: "material_sha256",
+      max_bytes: @max_intake_bytes,
+      max_files: 200,
+      allowed_modes: ["screen", "classify", "discover"],
+      default_mode: "classify",
+      pricing_tiers: %{
+        screen:
+          "$1.00 (deterministic cheating preflight, efficiency metrics, trace rubrics, 53-leaf mapping)",
+        classify: "$1.00 (NVIDIA AutoFA 53-leaf taxonomy classification + remediation routing)",
+        discover: "$5.00 (deep failure discovery + AST-audited Python detector verification)"
+      },
+      secret_protection:
+        "Automatic preflight secret blocking rejects live API keys, private keys, and wallet seed phrases at $0 before payment (pass scrub_secrets: true to redact automatically).",
+      required_files: [
+        "Harbor runs (config.json + trial result.json/trajectory.json), NeMo Gym JSONL, nemo-relay/1 JSONL, Verifiers rollouts, or generic JSON/JSONL trace records."
       ]
     }
   end
@@ -4536,6 +4708,39 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "Archive option: POST material_archive_base64 (<= 5 MiB .tar.gz containing your personal agent folder without secrets or .env files) plus optional harness, pack, and preferred_model.",
         required: ["material_archive_base64"],
         optional: ["material_sha256", "harness", "pack", "preferred_model", "title"]
+      }
+    }
+  end
+
+  defp discovery_input_modes(:trace_autofa) do
+    %{
+      inline_json: %{
+        description:
+          "Inline Trace Diagnosis JSON: POST rollouts (array of rollout objects) or traces_jsonl (JSONL string) with optional mode (screen | classify $1.00 | discover $5.00), harness, benchmark, model_under_test, and scrub_secrets: true. Automatic secret blocking rejects live credentials at $0 before payment.",
+        required_any_of: ["traces_jsonl", "rollouts", "traces"],
+        optional: [
+          "mode",
+          "harness",
+          "benchmark",
+          "model_under_test",
+          "scrub_secrets",
+          "preferred_model",
+          "title"
+        ]
+      },
+      tar_gz_base64: %{
+        description:
+          "Archive option: POST material_archive_base64 (<= 5 MiB .tar.gz containing Harbor, NeMo Gym, nemo-relay/1, or Verifiers rollout traces) plus optional mode, harness, benchmark, and scrub_secrets: true.",
+        required: ["material_archive_base64"],
+        optional: [
+          "material_sha256",
+          "mode",
+          "harness",
+          "benchmark",
+          "model_under_test",
+          "scrub_secrets",
+          "title"
+        ]
       }
     }
   end
@@ -4650,6 +4855,38 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     })
   end
 
+  defp put_lane_deliverables(body, :trace_autofa) do
+    body
+    |> Map.put(:pricing_tiers, %{
+      screen: %{price_usdc: "1.00", price_cents: 100},
+      classify: %{price_usdc: "1.00", price_cents: 100},
+      discover: %{price_usdc: "5.00", price_cents: 500}
+    })
+    |> Map.put(:attribution, %{
+      engine: "NVIDIA AutoFA (Apache-2.0 code; CC-BY-4.0 docs/prompts/taxonomy)",
+      upstream_repo: "https://github.com/NVIDIA/AutoFA",
+      pinned_commit: "70980d4e42882adb6a7b264117b4305f4369a1cc",
+      taxonomy:
+        "Scale AI Interaction-Centric Agent Failure Taxonomy v1 (53 leaves across 4 fault families, arXiv:2607.28802, CC-BY-4.0)"
+    })
+    |> Map.put(:deliverables, %{
+      schema: "techtree.autofa_diagnosis.v1",
+      artifacts: [
+        "report.md",
+        "ADOPTION.md",
+        "eval/autofa/summary.json",
+        "eval/autofa/taxonomy.json",
+        "eval/autofa/cheating_preflight.json",
+        "eval/autofa/efficiency.json",
+        "eval/autofa/rubric_detections.json",
+        "eval/autofa/uplift_routing.json",
+        "eval/autofa/detectors/*.py"
+      ],
+      description:
+        "Every completed Trace Failure Analysis package delivers 53-leaf failure taxonomy breakdown, Harbor/verifier cheating preflight, passed-vs-failed efficiency statistics, trace-only rubric flags, AST-audited Python detectors, and ready-to-POST Techtree remediation routing into Skill, Environment, or Model Uplift."
+    })
+  end
+
   defp put_lane_deliverables(body, _skills) do
     Map.put(body, :coupled_env_deliverables, %{
       schema: "techtree.skill-env.v1",
@@ -4702,6 +4939,35 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         description: "Model driving your personal agent setup.",
         default: SkillsX402Promo.default_model_id(),
         allowed_values: SkillsX402Promo.supported_model_ids()
+      }
+    }
+  end
+
+  defp discovery_required_fields(:trace_autofa) do
+    %{
+      traces:
+        "Provide material_archive_base64 (<= 5 MiB .tar.gz) OR inline rollouts / traces_jsonl. Live API keys and wallet keys are blocked at $0 unless scrub_secrets: true is set.",
+      mode: %{
+        description: "Diagnosis depth tier.",
+        default: "classify",
+        allowed_values: ["screen", "classify", "discover"]
+      },
+      harness: %{
+        description: "Source evaluation or agent harness format.",
+        default: "custom",
+        allowed_values: [
+          "harbor",
+          "nemo_gym",
+          "nemo_relay",
+          "verifiers",
+          "claude-code",
+          "codex",
+          "pi",
+          "openclaw",
+          "hermes",
+          "cloak",
+          "custom"
+        ]
       }
     }
   end
@@ -4770,6 +5036,29 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     }
   end
 
+  defp discovery_instructions(:trace_autofa, endpoint, stripe_url, price_usdc) do
+    %{
+      step_1: %{
+        method: "POST",
+        url: endpoint,
+        description:
+          "Send POST {} (for $#{price_usdc} classify) or POST {\"mode\":\"discover\"} (for $5.00 discover) to inspect HTTP 402 challenges, or POST your rollouts / traces_jsonl / material_archive_base64 without payment headers for $0 secret screening & preflight validation."
+      },
+      step_2: %{
+        method: "POST",
+        url: endpoint,
+        description:
+          "Retry the same POST with PAYMENT-SIGNATURE (Base x402 v2), Authorization: Payment (Tempo MPP pull or Stripe MPP Shared Payment Token), Arc USDC, or POST #{stripe_url} for hosted Stripe Checkout. Pass request_id (UUID) for safe lost-response recovery."
+      },
+      step_3: %{
+        method: "GET",
+        url: "#{endpoint}/:id/package",
+        description:
+          "Poll status_url with Authorization: Bearer <status_token>. Once delivered, download the verified .tar.gz package containing report.md, ADOPTION.md, eval/autofa/taxonomy.json, cheating_preflight.json, AST-audited detectors/*.py, and uplift_routing.json."
+      }
+    }
+  end
+
   defp discovery_instructions(_skills, endpoint, stripe_url, price_usdc) do
     %{
       step_1: %{
@@ -4814,6 +5103,23 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
     %{
       probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
+      preflight_dry_run_curl:
+        "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '#{sample_body}'",
+      stripe_mpp_spt:
+        "POST #{mpp_url} with Authorization: Payment <base64url({challenge, payload: {spt: \"spt_...\"}})>",
+      stripe_checkout_curl:
+        "curl -X POST #{stripe_url} -H 'content-type: application/json' -d '#{sample_body}'"
+    }
+  end
+
+  defp discovery_examples(:trace_autofa, endpoint, mpp_url, stripe_url) do
+    sample_body =
+      ~s({"mode":"classify","harness":"harbor","benchmark":"my-agent-eval","rollouts":[{"instance_id":"task-001","reward":0.0,"prompt":"Fix parser","messages":[{"role":"assistant","content":"Timed out"}]}]})
+
+    %{
+      probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
+      probe_discover_402_curl:
+        "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{\"mode\":\"discover\"}'",
       preflight_dry_run_curl:
         "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '#{sample_body}'",
       stripe_mpp_spt:
@@ -4875,6 +5181,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   defp lane_base_url(:skills, mode), do: mode_url(lane_endpoint_urls(:skills), mode)
   defp lane_base_url(:environments, mode), do: mode_url(lane_endpoint_urls(:environments), mode)
   defp lane_base_url(:evals, mode), do: mode_url(lane_endpoint_urls(:evals), mode)
+  defp lane_base_url(:trace_autofa, mode), do: mode_url(lane_endpoint_urls(:trace_autofa), mode)
 
   defp mode_url({dual, _x402, _mpp, _stripe}, :dual), do: dual
   defp mode_url({_dual, x402, _mpp, _stripe}, :x402), do: x402

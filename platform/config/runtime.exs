@@ -297,6 +297,32 @@ if campaign_ceiling = parse_non_neg_int.("TECHTREE_AGENT_BENCH_CAMPAIGN_COGS_CEI
     do: config(:regents, :techtree_agent_bench_campaign_cogs_ceiling_cents, campaign_ceiling)
 end
 
+# Self-serve Automated Failure Analysis (trace-autofa-v1) pricing, slots & COGS caps.
+if cents = parse_non_neg_int.("TECHTREE_TRACE_AUTOFA_PRICE_CENTS") do
+  if cents >= 1, do: config(:regents, :techtree_trace_autofa_price_cents, cents)
+end
+
+if cents = parse_non_neg_int.("TECHTREE_TRACE_AUTOFA_DISCOVER_PRICE_CENTS") do
+  if cents >= 1, do: config(:regents, :techtree_trace_autofa_discover_price_cents, cents)
+end
+
+if fee = parse_non_neg_int.("TECHTREE_TRACE_AUTOFA_DIAGNOSTIC_FEE_CENTS") do
+  config(:regents, :techtree_trace_autofa_diagnostic_fee_cents, fee)
+end
+
+if max_slots = parse_non_neg_int.("TECHTREE_TRACE_AUTOFA_MAX_SLOTS") do
+  config(:regents, :techtree_trace_autofa_max_slots, max_slots)
+end
+
+if cogs_cap = parse_non_neg_int.("TECHTREE_TRACE_AUTOFA_COGS_CAP_CENTS") do
+  if cogs_cap >= 1, do: config(:regents, :techtree_trace_autofa_cogs_cap_cents, cogs_cap)
+end
+
+if campaign_ceiling = parse_non_neg_int.("TECHTREE_TRACE_AUTOFA_CAMPAIGN_COGS_CEILING_CENTS") do
+  if campaign_ceiling >= 1,
+    do: config(:regents, :techtree_trace_autofa_campaign_cogs_ceiling_cents, campaign_ceiling)
+end
+
 if auto_release_offers = System.get_env("TECHTREE_AUTO_RELEASE_OFFERS") do
   offers =
     auto_release_offers
@@ -339,6 +365,7 @@ techtree_stripe_opts =
     skills_price_id: System.get_env("TECHTREE_STRIPE_SKILLS_PRICE_ID"),
     environments_price_id: System.get_env("TECHTREE_STRIPE_ENVIRONMENTS_PRICE_ID"),
     evals_price_id: System.get_env("TECHTREE_STRIPE_AGENT_BENCH_PRICE_ID"),
+    trace_autofa_price_id: System.get_env("TECHTREE_STRIPE_TRACE_AUTOFA_PRICE_ID"),
     accepted_price_ids:
       (System.get_env("TECHTREE_STRIPE_ACCEPTED_PRICE_IDS") || "")
       |> String.split(",", trim: true)

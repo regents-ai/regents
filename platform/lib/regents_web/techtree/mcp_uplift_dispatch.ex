@@ -63,9 +63,9 @@ defmodule RegentsWeb.Techtree.McpUpliftDispatch do
     def get_http_protocol(_state), do: :"HTTP/1.1"
   end
 
-  @doc "Runs the live `SkillsX402Controller.discovery/2` action for `:skills` or `:environments`."
-  @spec discovery(:skills | :environments) :: {:ok, map()} | {:error, map()}
-  def discovery(lane) when lane in [:skills, :environments] do
+  @doc "Runs the live `SkillsX402Controller.discovery/2` action for a self-serve lane."
+  @spec discovery(:skills | :environments | :trace_autofa) :: {:ok, map()} | {:error, map()}
+  def discovery(lane) when lane in [:skills, :environments, :trace_autofa] do
     path = lane_path(lane, "dual")
     conn = build_conn("GET", path, %{}, [{"accept", "application/json"}], %{})
     resp = SkillsX402Controller.discovery(conn, %{})
@@ -83,8 +83,10 @@ defmodule RegentsWeb.Techtree.McpUpliftDispatch do
   - `{:error, %{code, message, hint}}` on any other error response (`400`, `403`,
     `409`, `410`, `422`, `429`, `502`, `503`).
   """
-  @spec submit(:skills | :environments, map(), map()) :: {:ok, map()} | {:error, map()}
-  def submit(lane, args, context) when lane in [:skills, :environments] and is_map(args) do
+  @spec submit(:skills | :environments | :trace_autofa, map(), map()) ::
+          {:ok, map()} | {:error, map()}
+  def submit(lane, args, context)
+      when lane in [:skills, :environments, :trace_autofa] and is_map(args) do
     normalized = stringify_keys(args)
 
     case normalize_rail(Map.get(normalized, "rail")) do
@@ -168,6 +170,8 @@ defmodule RegentsWeb.Techtree.McpUpliftDispatch do
   defp lane_path(:skills, rail), do: "/api/v1/techtree/skills/uplift/" <> rail
   defp lane_path(:environments, "dual"), do: "/api/v1/techtree/environments/uplift"
   defp lane_path(:environments, rail), do: "/api/v1/techtree/environments/uplift/" <> rail
+  defp lane_path(:trace_autofa, "dual"), do: "/api/v1/techtree/trace-diagnosis"
+  defp lane_path(:trace_autofa, rail), do: "/api/v1/techtree/trace-diagnosis/" <> rail
 
   defp normalize_rail(nil), do: {:ok, "dual"}
 
