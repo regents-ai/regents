@@ -66,26 +66,27 @@ contract AfterHoursDemo is Script {
     /// @notice How long after the script is simulated the pool transactions may still land.
     uint256 internal constant SEED_WINDOW = 1 hours;
 
-    /// @notice Records and applies every print whose recording time has come, in order. A print the
-    ///         feed cannot give (its value is too old) stops the run; once that print's recording
-    ///         deadline has passed, it ends the series at its last values instead.
+    /// @notice Applies prints finalized by their deadlines, even when settlement runs later.
+    ///         A stale feed waits for the deadline. A missed print ends the series at its last values.
     function recordAndSettle(ExposureSeriesV1 series) external {
         ChainlinkPrintOracleV2 oracle = ChainlinkPrintOracleV2(series.oracle());
         vm.startBroadcast();
         while (series.status() != ExposureSeriesV1.Status.Ended) {
             uint256 index = series.settled();
             uint64 at = series.boundaries(index);
-            if (block.timestamp < uint256(at) + oracle.RECORD_DELAY()) break;
             bool isOpen = index % 2 == 1;
-            if (oracle.getPrint(oracle.feedId(), at, isOpen).finalizedAt == 0) {
+            uint256 deadline = uint256(at) + series.maxReportDelay();
+            uint64 finalizedAt = oracle.getPrint(oracle.feedId(), at, isOpen).finalizedAt;
+            if (block.timestamp > deadline && (finalizedAt == 0 || finalizedAt > deadline)) {
+                series.endOnMissingPrint();
+                console.log("missed deadline; series ended at print", index);
+                break;
+            }
+            if (finalizedAt == 0) {
+                if (block.timestamp < uint256(at) + oracle.RECORD_DELAY()) break;
                 uint64 round = roundInForce(oracle, at);
                 if (at - _updatedAt(oracle, round) > oracle.MAX_STALENESS()) {
-                    if (block.timestamp > uint256(at) + series.maxReportDelay()) {
-                        series.endOnMissingPrint();
-                        console.log("feed too old; series ended at print", index);
-                    } else {
-                        console.log("feed too old for print", index, "- waiting");
-                    }
+                    console.log("feed too old for print", index, "- waiting");
                     break;
                 }
                 oracle.record(at, isOpen, round);
