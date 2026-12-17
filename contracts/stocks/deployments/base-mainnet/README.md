@@ -1,5 +1,21 @@
 # Base mainnet: the Memestake ceremony
 
+## Verify the saved deployment
+
+From the Regents repository root, run the offline check for the installed record.
+
+```sh
+cd contracts/stocks
+python3 bin/ceremony.py render
+```
+
+This command recomputes the packet digest, checks that the recorded source trees
+exist and compares the saved manifest with the packet. The shipped tool has no
+`prepare` mode or replacement for creating a new founder-selected packet.
+The procedure below describes the original deployment and its historical inputs.
+
+## Historical deployment
+
 **Deployed on Base on 23 September 2026.** The founder approved packet digest
 `0x26c7cb27f97e35915c27e9ede752c8dc63c6268a5b8ef1b6b0852eacb4f847a5` and sent its twelve creations from deployer
 `0x9b2C414614aEE294202c1219520955EF3B596031` (nonces 5–16, Base blocks 51673079–51673339);
@@ -56,8 +72,7 @@ Two files live in this directory, and keeping them apart is the point.
 
 - `mainnet-no-go-packet.json` is a **proposal**, and the sole committed ceremony authority. It
   carries the frozen code identity of every contract the ceremony creates, the build that produced
-  it, the `src/` tree it was rendered from, and, once `bin/ceremony.py prepare` has run for the
-  founder's selection and a human has installed its candidate, the deployer, its starting nonce, the
+  it, the `src/` tree it was rendered from, the selected deployer, its starting nonce, the
   mined hook salt, the UERC20 factory the launchpad binds, the admitted stocks with their pools and
   feeds, every predicted address, the observed external state, and the creation topology.
   While the manifest was the empty record, `bin/ceremony.py render` rendered it deterministically,
@@ -78,7 +93,7 @@ Two files live in this directory, and keeping them apart is the point.
 
 Two fixed creations and then one route per admitted stock, sent one after another by one
 founder-selected deployer, each a plain zero-value contract creation. `n` is the packet's
-`selection.starting_nonce`, which `prepare` reads off the chain as the deployer's live nonce.
+`selection.starting_nonce`, the deployer's nonce when the original packet was prepared.
 
 | # | Deployer nonce | Contract | What it is |
 | --- | --- | --- | --- |
@@ -115,41 +130,17 @@ purchase landed near it, and the purchased stock moved through the bid adapter's
 allowance path with both allowances back at zero. Those rehearsals ran through the V1 routes; the
 Safe admitted the V2 routes.
 
-## The values the ceremony consumes
+## Original selection
 
-`prepare` takes the founder's public choices on its command line and reads the rest off the chain
-through a read-only endpoint it never prints:
+The installed packet records the selected deployer and starting nonce, the
+token factory, the hook salt and the stock, pool and feed for each admission.
+The nonce and addresses belong to that deployment. The saved selection cannot
+be reused to prepare another one.
 
-```bash
-python3 bin/ceremony.py prepare \
-  --deployer 0x... \
-  --uerc20-factory 0x... \
-  --admission 0xSTOCK:0xPOOL:0xFEED \
-  --admission 0xSTOCK:0xPOOL:0xFEED
-```
+## Historical checks before sending
 
-- `--deployer`: the founder-selected deployer. Its live nonce becomes the starting nonce, so a
-  deployer that has ever sent a transaction yields a packet that is only valid until it sends
-  another. A completed ceremony moves it past its starting nonce, so an installed selection is
-  single-use.
-- `--uerc20-factory`: the token factory the launchpad binds. The launchpad constructor requires its
-  runtime hash to equal the frozen constant, and `prepare` refuses a factory whose live code hash
-  differs before it mines anything.
-- `--admission`: one admitted stock per flag, in ceremony order. `prepare` proves the pool's
-  `token0()` is USDC and `token1()` is the stock, and records the stock's symbol and decimals and
-  the feed's decimals.
-
-The hook salt is mined once, offline, by `test-deployment/DeploymentSelection.t.sol` against the
-predicted launchpad, and frozen into the packet. The deployment script imports no miner and can
-only consume a pinned salt.
-
-## What the tool proves before anything is sent
-
-- `render` (offline): the hermetic ceremony suite passes under the `deployment` profile; the
-  installed packet's digest recomputes from its own content and the `src/` tree it names exists in
-  the repository; the deployed manifest is a deployed record for that digest. (Before the
-  deployment, while the manifest was the empty record, it re-derived the committed selection and
-  rendered the packet byte for byte instead.)
+- Before deployment, `render` compared the candidate with the installed packet.
+  The current offline check verifies the deployed record as described above.
 - `rehearse` (read-only endpoint under `REGENT_BASE_RPC_URL`): the deployer's live nonce still
   equals the committed one; every committed external fact (binding code hashes, the Safe's owners
   and threshold, the live staking owner and paused flag, each pool's tokens, each stock's and
@@ -164,7 +155,7 @@ only consume a pinned salt.
 Both refuse to run beside any signing, keystore, sender or hardware-wallet environment variable, or
 beside a `.env`, `.env.local` or `.envrc` file.
 
-## Sending the ceremony by hand
+## Historical sending procedure
 
 The founder sends each creation from a signer of their own, confirms its receipt against the packet
 (sender, nonce, created address, status) and only then sends the next. If any creation lands
