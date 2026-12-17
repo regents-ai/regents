@@ -56,7 +56,7 @@ We pin these upstream revisions:
 
 | Route | Chain | Status | Price control on `swapExactIn` | `quoteExactIn` |
 |---|---|---|---|---|
-| [`AerodromeStockRouteV1`](https://github.com/regents-ai/autolaunch/blob/8b3d0ebeba83ac93a42a90b5e24228da26b98e6a/contracts/stocks/src/routes/AerodromeStockRouteV1.sol) | Base | Retired. Its ten deployed instances were never admitted. | a 5% Chainlink check, plus the caller's `minAmountOut` | Chainlink price |
+| [`AerodromeStockRouteV1`](https://github.com/regents-ai/regents/blob/69154e29d147e8a8c7c4842091dfbb04c3fddd8a/contracts/stocks/src/routes/AerodromeStockRouteV1.sol) | Base | Retired. Its ten deployed instances were never admitted. | a 5% Chainlink check, plus the caller's `minAmountOut` | Chainlink price |
 | [`AerodromeStockRouteV2`](stocks-v2/src/routes/AerodromeStockRouteV2.sol) | Base | Current; admitted for ten stocks | the caller's `minAmountOut` only; the price feed is not read | Chainlink price; reverts on a stale or non-positive answer |
 | [`UniswapV3StockRouteV1`](robinhood-v2/src/routes/UniswapV3StockRouteV1.sol) | Robinhood Chain | Current; admitted for 25 stocks | the caller's `minAmountOut` only; the price feed is not read | Chainlink price; reverts on a stale or non-positive answer |
 
