@@ -1,0 +1,6 @@
+*
+!graph_host/.python-version
+!graph_host/uv.lock
+!graph_host/pyproject.toml
+!graph_host/src/**
+!graph_host/third_party/**
