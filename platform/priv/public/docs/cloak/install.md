@@ -85,7 +85,7 @@ The four on-demand packs for build 1636 are notarized and signed with ML-DSA-65.
 
 To try early previews ahead of Stable when the next cycle opens, choose **Beta** under **Settings → General → Update Channel** in **All modes**. Right now both **Stable** and the [Beta feed](https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml) are synchronized on **[0.11.7 (1636)](https://github.com/regents-ai/cloak/releases/tag/0.11.7-1636)** (`107 MB` Ed25519-signed DMG).
 
-The Sparkle feed lists this disk image with publication date `Thu, 17 Dec 2026 13:23:51 -0500` and Ed25519 signature `k+AOSyPDhZzKpCsO3BcHX2OzGBVmODjCeMjiRYGu48ufMXWtF4k6CnGmdTsZ5YTnaofO97ArxRjSUUU5S23WDQ==`. Sparkle can download a smaller update if you have one of these earlier builds.
+The Sparkle feed lists this full disk image with publication date `Thu, 17 Dec 2026 13:23:51 -0500` and Ed25519 signature `k+AOSyPDhZzKpCsO3BcHX2OzGBVmODjCeMjiRYGu48ufMXWtF4k6CnGmdTsZ5YTnaofO97ArxRjSUUU5S23WDQ==`. Sparkle delivers the full `107 MB` DMG for `0.11.7` (delta patches remain attached on the GitHub release and in `SHA256SUMS.txt` only):
 
 - From build `1634` · `Cloak1636-1634.delta` (`45,115,891` bytes) · SHA-256 `3cc7688f23eefb2323c8fad6d8c6a6474adc5f6570812be67573f53d123fa706`
 - From build `1632` · `Cloak1636-1632.delta` (`45,126,764` bytes) · SHA-256 `69eadcc19afda2e84e5fcae91260f35f7bb623ee1346b593d355aab7fd695b0d`

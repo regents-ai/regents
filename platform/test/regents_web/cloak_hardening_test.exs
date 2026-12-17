@@ -127,7 +127,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       mac_beta = Cloak.mac_beta_release()
       assert mac_beta.tag == "0.11.7-1636"
       assert mac_beta.dmg_size_label == "107 MB"
-      assert mac_beta.delta_size_label == "43.0 MB"
+      assert mac_beta.delta_size_label == nil
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, mac_beta.dmg_sha256)
       assert String.contains?(hub_md, mac_beta.tag)
       assert String.contains?(hub_md, mac_beta.dmg_sha256)
@@ -751,9 +751,9 @@ defmodule RegentsWeb.CloakHardeningTest do
                "66e4f414261676ebecf345f4bcbdf4902f7e2fb171373102b924bd48ed1ba56d"
 
       assert mac_beta.cdhash == "a12ef751e27fc09861aa87623663e899536441e0"
-      assert mac_beta.delta_filename == "Cloak1636-1634.delta"
+      assert mac_beta.delta_filename == nil
       assert mac_beta.dmg_size_label == "107 MB"
-      assert mac_beta.delta_size_label == "43.0 MB"
+      assert mac_beta.delta_size_label == nil
       assert mac_beta.feed_url =~ "beta-appcast.xml"
 
       win = Cloak.windows_beta_release()
