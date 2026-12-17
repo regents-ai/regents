@@ -1,0 +1,135 @@
+# Autolaunch Stocks: security posture and invariants
+
+Status: deployed on Base on 23 September 2026
+(`deployments/base-mainnet/README.md`), launches open since 24 September 2026; ten stocks admitted with
+`AerodromeStockRouteV2` routes, which carry no execution price guard.
+
+## Design rules applied everywhere
+
+- Checks-effects-interactions in every state-changing function; terminal lifecycles are written
+  before the first external call (`_graduate`, `_retire`), lanes are debited before any token moves
+  (`settleRegentLane`, `settleStakerLane`), and the splitter writes its accounting before it routes
+  the protocol share.
+- Explicit reentrancy guard (Solady `ReentrancyGuardTransient`) on `launch`, `migrate`, both hook
+  settlements, `bidWithUsdc`, the locker's `collect` and every state-changing splitter function. Hook callbacks are additionally bounded by `BaseHook`'s PoolManager-only check and by
+  v4's own lock.
+- No `tx.origin`, no `delegatecall`, no caller-supplied calldata or router. Every external call goes
+  to a pinned binding, to a contract this component created, to the governance-admitted route of the
+  STOCK in question, or to the splitter the launchpad itself cloned for that launch.
+- Every transfer is verified by a balance delta; every temporary allowance is proved back at zero.
+- Pinned `pragma solidity 0.8.26`, custom errors only, an event for every state change.
+- Governance mutators are `GOVERNANCE_AND_REGENT_SAFE`-only; no launch has an administrator; the
+  hook executor has exactly one power (`settleRegentLane`, with `minUsdcOut`). `settleStakerLane`,
+  the locker's `collect` and the splitter's revenue recognition are permissionless because none of
+  them chooses an amount, a price or a destination.
+- The splitter has no owner, no pause, no upgrade path and no parameter: tokens are bound once at
+  `initialize`, the implementation itself can never be initialized, the 2% protocol share and its
+  destinations (live REGENT staking for USDC, the Safe for MEMESTOCK and STOCK) are constants.
+  Staked principal and owed revenue are never counted as new revenue; only tokens outside the three
+  recognized assets can be swept, and only to the Safe.
+- No function anywhere can move LP principal, the reserve, or bidder funds: the launchpad has no
+  transfer, sweep, rescue or approve surface for NEW or STOCK; both position NFTs are minted to the
+  `MemestockLPLocker`, which has no transfer, approve or burn surface, only ever decreases liquidity
+  by exactly zero, and sends what it collects to the splitter registered once for that position;
+  bidder STOCK sits only in the CCA and leaves only through the CCA's own `exitBid`/
+  `claimTokens`. REGENT never touches the launchpad: a launch costs nothing and `launch` makes no
+  call to the staking contract.
+- The launchpad exposes the cross-component interface (`IStocksLaunchpadV1`) and nothing else: no
+  helper views, no binding getters. Its runtime is 22,976 bytes against the EIP-170 limit of 24,576;
+  additions must still be weighed in size.
+- Hook callbacks are authenticated three ways: `onlyPoolManager` (BaseHook), the registered pool
+  record, and `beforeInitialize`'s `sender == launchpad`.
+- The production route (`AerodromeStockRouteV2`) is pinned at construction to one Slipstream pool
+  (`token0 == USDC`, `token1 == STOCK` read back) and one Chainlink feed, has no owner and no
+  parameter, and calls the pool directly with the widest price limit. The price control is the
+  minimum each caller sets: `swapExactIn` never reads the feed, and `quoteExactIn` (the feed price,
+  refused when the answer is not positive or older than 7 days) is the review quote a caller
+  chooses that minimum from. Its pull callback accepts the pinned pool only; `swapExactIn` is
+  `nonReentrant`; unconsumed input goes back to the recipient in the same call, so the route holds
+  nothing between calls.
+
+### Hook permission set (deviation from the brief's "afterSwap only")
+
+Uniswap v4 lets an `afterSwap` return delta charge only the *unspecified* currency. Two of the four
+swap forms specify STOCK (exact-input STOCK→NEW, exact-output NEW→STOCK), so an afterSwap-only hook
+could not charge STOCK on them at all — a 100% fee bypass on the most common trade. The interface's
+requirement ("STOCK-side hook fees on every swap") therefore needs `beforeSwap` +
+`beforeSwapReturnDelta` as well. The hook declares `beforeInitialize, beforeSwap, afterSwap,
+beforeSwapReturnDelta, afterSwapReturnDelta`; the address is CREATE2-mined for exactly those bits.
+STOCK-specified swaps whose fill is cut short by the trader's own price limit revert
+(`PartialFillNotSupported`) rather than charging an inexact pre-committed fee; STOCK-unspecified swaps
+fill partially as usual.
+
+## Invariants (numbered as in README "Money and custody rules")
+
+| # | Rule | Where enforced |
+| --- | --- | --- |
+| 1 | Exactly `S0` minted, to the launchpad, once; `inventory + reserve == S0`; launchpad holds only the reserve after `launch` | `_createNew` (supply and balance read-back), `launch` (exact inventory delivery, `ReserveMismatch`) |
+| 2 | CCA `currency == stock`, both recipients the launchpad, `protocolFeeController == 0` | `_createAuction` reads back 11 bindings; `launch` refuses a nonzero controller |
+| 3 | `migrate` classifies with the final checkpoint; graduation sweeps, registers, initializes, clones the splitter, mints two positions to the locker in one PositionManager call and registers both to that splitter — the full range from the whole reserve and the STOCK it pairs, then a one-sided STOCK position from every remaining unit of net STOCK — with exact settlement amounts, so `lpStockUsed + lpStockOnlyUsed + dust == netStock` and `dust` is the planner's rounding residue (`< sqrt(clearingPrice)` base units); retires unsold NEW; routes the residue; failure retires reserve and inventory and never touches bidder STOCK | `migrate`, `_graduate`, `_retire`, `_mintLockedPositions`, `_stockOnlyDefinition`, `_exactlyFundedPlan`; geometry in `StocksPreset.STOCK_ONLY_*` |
+| 4 | Refunds and claims go through the CCA and depend on nothing here | The launchpad never calls `exitBid`/`claimTokens`; it never holds bidder STOCK |
+| 5 | The hook only accrues; the REGENT lane leaves only through `settleRegentLane` (executor-only, admitted route, `minUsdcOut`) and the staker lane only through `settleStakerLane` (anyone, whole lane, STOCK in kind, into the pool's fixed splitter); a failing settlement reverts only itself | `_afterSwap` only `take`s to itself and increments the two lanes; each settlement debits first, measures deltas, requires the reported amount to equal the measured one and the allowance back at zero |
+| 6 | A pool's splitter is fixed at registration and nothing redirects either lane; the splitter pays out exactly what it recognized (`gross == protocolShare + stakerShare`, 2% to the protocol route, 98% wholly to stakers, everything to the protocol route while nothing is staked); staked principal is never revenue; the locker never moves liquidity | `registerPool` (launchpad-only, write-once, zero splitter refused); `MemestockSplitterCore._recognize`, `_routeProtocolShare`, the one-block exit rule; `MemestockLPLocker.register` (launchpad-only, write-once, ownership/pool/splitter checked) and `collect` (zero-liquidity decrease, invocation deltas only) |
+| 7 | The adapter uses invocation deltas only, restores every allowance to zero, bids as `owner = msg.sender` | `bidWithUsdc`: before/after balances, exact allowance consumption, ERC-20 and Permit2 allowances asserted zero, residue returned |
+| 8 | A launch costs nothing beyond gas and opens on a fixed clock: no REGENT is pulled, no allowance is needed, the staking contract is not called at creation (a paused staking contract cannot stop a launch) and the launchpad never holds REGENT; the start block is the creation block plus `START_LEAD_BLOCKS` (300), read back from the created auction and carried by the event; the required raise is the launcher's STOCK amount, refused at zero or above what the inventory can settle on | `launch` has no fee path and no staking call; `_createAuction` binds `startBlock` (field 5) and `endBlock` (field 6) to the created auction; `UnreachableRequiredRaise` in `launch` |
+
+### Additional properties
+
+- Each launchpad mines its own hook, and a fresh launchpad is born paused.
+- Splitter provenance: every splitter is a clone the launchpad made inside `migrate`; the hook and
+  the locker accept a splitter only from the launchpad.
+
+## Known limits (not defects)
+
+- Revenue is shared among whoever is staked when it is recognized, and both the staker lane and the
+  locked positions' LP fees arrive in lumps (when someone calls `settleStakerLane` or `collect`). A
+  holder can therefore stake just before a large settlement. The one-block exit rule removes the
+  same-block version of this; frequent settlement keeps the lumps small. The rule reads the chain's
+  native `block.number`; on the Robinhood chain (an Arbitrum Orbit rollup) that is the Ethereum
+  block the rollup last observed, so the wait there is until the next Ethereum block, about twelve
+  seconds, not one 0.1-second Robinhood block (verified read-only on chain 4663, 21 September 2026). No contract rule removes
+  it entirely. The same applies to the "everything to the protocol route while nothing is staked"
+  rule: it holds only until anyone stakes any amount, so a one-unit stake placed just before a
+  settlement of an unstaked market's accrual takes the 98% share of that lump (independent review
+  2026-09-19, L-1).
+- A holder's entitlement can be one base unit short per recognition when the stake does not divide
+  the amount evenly; the remainder is carried forward to the next recognition, never lost and never
+  paid to anyone else.
+
+- The fixture STOCK (`FixtureStockToken`) stands in for Base-native `0xb2…` tokens whose `0xef` code
+  Anvil cannot run, so the lab never runs the live tokens (AT04, AT48). They were exercised on a
+  Base node instead (read-only simulation, 23 September 2026, all ten admitted stocks): each moved
+  through the bid adapter's exact Permit2 allowance path (ERC-20 allowance to Permit2, Permit2
+  allowance to a puller, `transferFrom`) with both allowances back at zero, and each deployed route
+  bought and sold it against its live pool near the Chainlink price. Every STOCK recognition transfers the protocol share to the Safe in the same call,
+  and `collect` deposits both currencies of a position together, so a STOCK whose transfer policy
+  refused the Safe would stall `collect` and `settleStakerLane` for every market on that STOCK
+  (funds stay in the hook and the position; nothing is lost) with no recipient change or partial
+  collect available (independent review 2026-09-19, M-1). A live-token observation on 2026-09-19
+  showed ordinary and contract addresses transferring AAPLc around the clock, and a read-only
+  simulation on Base the same day (`eth_call` of `transfer` from each stock's Slipstream pool, two
+  independent RPCs) delivered all ten admittable stocks to the Safe and to a never-used address,
+  while an over-balance control reverted. No recipient allowlist blocks the Safe today; the issuer
+  changing the policy later is not ruled out. Accepted as a known limit (founder decision
+  2026-09-19).
+- `FixtureStockRoute` is a fixed-price lab fixture; the lab uses it. The production route is
+  `AerodromeStockRouteV2`. Admitting a route is still a governance call.
+- The route has no price guard of its own. The Chainlink feeds hold the last close outside market
+  hours while the pools trade around the clock, so the feed quote and the pool price drift apart
+  over a weekend or holiday; the price control is the minimum each caller sets, and nothing else
+  refuses an execution under the feed. The executor's `minUsdcOut` is what protects REGENT's share
+  of every REGENT-lane settlement, so the executor key must be kept safe and sales should be split
+  into pieces small enough for the pool at hand in a thin market; the website offers bidders a
+  minimum at 95% of the Chainlink price. The staker lane settles in kind and never prices. `launch`
+  does not quote: the required raise is the launcher's STOCK amount and the CCA's raise test never
+  reads the dollar.
+- The one-sided STOCK position's width (adjacent tick-spacing boundary out to the last usable tick on
+  the STOCK side) and the destination of the rounding residue (REGENT lane) are the founder's
+  decision of 9 September 2026. The
+  residue bound is a property of the pinned planner's arithmetic; it is not a guarantee about a
+  different planner or tick spacing. Per-tick liquidity is not checked in code: the CCA's own
+  maximum bid price keeps each position's liquidity under 2^107, and the spacing-60 cap is about
+  2^113.
+- `depositUSDC` on the live staking contract was permissionless at Base block 50984591; that reading
+  is not a guarantee about future upgrades. Nothing at creation depends on the
+  staking contract; only settlement of the REGENT lane and the splitter's USDC share reach it.
