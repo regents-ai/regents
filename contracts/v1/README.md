@@ -116,9 +116,13 @@ foundryup --install "$(frozen "['toolchain']['forge_version']" | sed 's/-stable$
 export PATH="$HOME/.foundry/bin:$PATH"
 
 # 2. The pinned ledger-check interpreter and the pinned Slither running on it.
-uv python install "$(frozen "['toolchain']['python_version']")"
-uv tool install --python "$(frozen "['toolchain']['python_version']")" \
+python_version=$(frozen "['toolchain']['python_version']")
+uv python install "$python_version"
+interpreter=$(uv python find --managed-python "$python_version")
+uv tool install --python "$interpreter" \
   "slither-analyzer==$(frozen "['toolchain']['slither_version']")"
+export PATH="$(dirname "$interpreter"):$(uv tool dir --bin):$PATH"
+python3 --version
 
 # 3. The pinned Solidity compiler, materialized outside this repository so the gate stays
 #    offline. Foundry caches it in ~/.svm, where the gate's build then finds it.
