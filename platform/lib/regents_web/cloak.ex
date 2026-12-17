@@ -39,7 +39,7 @@ defmodule RegentsWeb.Cloak do
     "Cloud power.",
     "Private money."
   ]
-  @subtitle "Free, open-source (MIT) macOS, Windows & Linux desktop app (Apple silicon Mac 0.11.6-1634 on Stable and Beta, Windows 11 and Linux 0.11.5 Beta) uniting four pillars: offline local AI matched to your RAM and GPU (Cloak Agent v1 with native llama-worker structured tool calling across 10/10 built-in models, 4-category Local Models tabs, NVIDIA Nemotron-3.5-Decision-8B-NVFP4, opt-in 64 GB+ DeepSeek-V4.1-Flash-1214, OpenFace 10x Hub, Local PQC Audit, marimo Notebooks, BioEmu2-MLX, and signed Cloak Benchmarks), 1-Click Paranoid Mode Phase 2, 6-sector Apps Radial Command Wheel & a 22-route private cloud AI aggregator (1 local + 21 cloud routes / 20 groups: NEAR AI 10x E2EE v4 two-stage streaming TEE, Venice 10x, Boundless Tempo MPP, Surplus :zdr, Phala, Orbio, OpenGradient, Chutes Standard HTTPS, macOS-only zkAPI over Tor, Pearl 10x, Arcium Blackthorn, MegaETH Gray.ai, Malibu 10x & Antseed 10x) + Cloak Incognito (127.0.0.1:8742, 165 MCP tools / 23 domains) & 3-OS Personal Agent Home, private money (Privacy Pools v2 with ASP-independent ragequit, ENSIP-10 over Tor & 21 Lean 4 theorems, RAILGUN & Zcash testnets, Gnosis VPN HOPR mixnet, Monerium SEPA Instant to EURe, public Aztec zk.money [Revolut zkTLS handoff] / PQAI Ethereum / SEAL Sepolia / Tacit STARFISH V2 / Zama Sepolia previews with mainnet locked, macOS-only zkAPI credentials, Base x402, Tempo MPP), and Local Work (Darkbloom 10x on macOS 27+, Taskmarket + Visa TAP, Antseed 10x Colony, Bio & Molecule 3-OS 10x, Yukon, POIDH, IMD, Arkhai SCM, and Malibu 10x)."
+  @subtitle "Free, open-source (MIT) macOS, Windows & Linux desktop app (Apple silicon Mac 0.11.7-1636 on Stable and Beta, Windows 11 and Linux 0.11.5 Beta) uniting four pillars: offline local AI matched to your RAM and GPU (Cloak Agent v1 with native llama-worker structured tool calling across 10/10 built-in models, 4-category Local Models tabs, NVIDIA Nemotron-3.5-Decision-8B-NVFP4, opt-in 64 GB+ DeepSeek-V4.1-Flash-1214, OpenFace 10x Hub, Local PQC Audit, marimo Notebooks, BioEmu2-MLX, and signed Cloak Benchmarks), 1-Click Paranoid Mode Phase 2, 6-sector Apps Radial Command Wheel & a 22-route private cloud AI aggregator (1 local + 21 cloud routes / 20 groups: NEAR AI 10x E2EE v4 two-stage streaming TEE, Venice 10x, Boundless Tempo MPP, Surplus :zdr, Phala, Orbio, OpenGradient, Chutes Standard HTTPS, macOS-only zkAPI over Tor, Pearl 10x, Arcium Blackthorn, MegaETH Gray.ai, Malibu 10x & Antseed 10x) + Cloak Incognito (127.0.0.1:8742, 165 MCP tools / 23 domains) & 3-OS Personal Agent Home, private money (Privacy Pools v2 with ASP-independent ragequit, ENSIP-10 over Tor & 21 Lean 4 theorems, RAILGUN & Zcash testnets, Gnosis VPN HOPR mixnet, Monerium SEPA Instant to EURe, public Aztec zk.money [Revolut zkTLS handoff] / PQAI Ethereum / SEAL Sepolia / Tacit STARFISH V2 / Zama Sepolia previews with mainnet locked, macOS-only zkAPI credentials, Base x402, Tempo MPP), and Local Work (Darkbloom 10x on macOS 27+, Taskmarket + Visa TAP, Antseed 10x Colony, Bio & Molecule 3-OS 10x, Yukon, POIDH, IMD, Arkhai SCM, and Malibu 10x)."
 
   @hero_compact [
     {:text,
@@ -264,7 +264,7 @@ defmodule RegentsWeb.Cloak do
       title: "Preview next-generation privacy rails safely",
       body:
         "Preview Aztec Private (zk.money, with Revolut zkTLS handoff in 0.11.6) using the on-demand anon_funds_aztec pack pipeline, inspect Zama Sepolia confidential token drafts without exposing your balance, test 7-day reclaimable SEAL Sepolia sends, verify Tacit STARFISH V2 archives locally, and inspect live hegota-devnet-0 + offline EIP-8182 in PQAI Ethereum—while mainnet execution remains compile-locked off across every preview rail.",
-      status: "Testnet & Preview (0.11.6)",
+      status: "Testnet & Preview (0.11.7)",
       status_tone: "preview",
       href: "/docs/cloak/private/aztec-tacit",
       cta: "Read Next-Gen Privacy rails guide"
@@ -360,30 +360,30 @@ defmodule RegentsWeb.Cloak do
   @download_hub_path "/cloak/download"
   @download_page_path "/cloak/download/mac"
   @mac_beta_release %{
-    version: "0.11.6",
-    build: "1634",
+    version: "0.11.7",
+    build: "1636",
     channel: "Beta",
-    tag: "0.11.6-1634",
-    dmg_filename: "Regents-Cloak-0.11.6-1634.dmg",
-    dmg_size_mb: 105.6,
-    dmg_size_label: "106 MB",
+    tag: "0.11.7-1636",
+    dmg_filename: "Regents-Cloak-0.11.7-1636.dmg",
+    dmg_size_mb: 106.6,
+    dmg_size_label: "107 MB",
     dmg_url:
-      "https://github.com/regents-ai/cloak/releases/download/0.11.6-1634/Regents-Cloak-0.11.6-1634.dmg",
-    dmg_sha256: "949d458f189d3cad7d6cfb8e376881540bd4c31b03d4594931c19b6daff02313",
-    app_binary_sha256: "c93592f3cc2e6e47505928d2fe10d3384d8afd52888a55456350a1d74620b571",
-    cdhash: "72a0b3128f8563be229100e2be4454e5c4fb8687",
+      "https://github.com/regents-ai/cloak/releases/download/0.11.7-1636/Regents-Cloak-0.11.7-1636.dmg",
+    dmg_sha256: "1d249355843cce139ecd5bcd0c2f68b0cc440bf6e92e75811a730de39db4d9f3",
+    app_binary_sha256: "66e4f414261676ebecf345f4bcbdf4902f7e2fb171373102b924bd48ed1ba56d",
+    cdhash: "a12ef751e27fc09861aa87623663e899536441e0",
     team_id: "367G3Z7G3J",
-    delta_filename: nil,
-    delta_size_label: nil,
+    delta_filename: "Cloak1636-1634.delta",
+    delta_size_label: "43.0 MB",
     runtime_packs: [
-      "Cloak-Runtime-linux-vm-ed4e3962.tar.gz",
-      "Cloak-Runtime-vmlx-a96500b5.tar.gz",
-      "Cloak-Runtime-anon-funds-ppv2-d6043a62.tar.gz",
-      "Cloak-Runtime-orbio-incognito-35fdab01.tar.gz"
+      "Cloak-Runtime-linux-vm-7f16b237.tar.gz",
+      "Cloak-Runtime-vmlx-6dafb14f.tar.gz",
+      "Cloak-Runtime-anon-funds-ppv2-acb831d5.tar.gz",
+      "Cloak-Runtime-orbio-incognito-a60df42b.tar.gz"
     ],
     feed_url: "https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.11.6-1634",
-    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.11.6-1634/SHA256SUMS.txt"
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.11.7-1636",
+    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.11.7-1636/SHA256SUMS.txt"
   }
   @windows_beta_release %{
     version: "0.11.5",
@@ -696,7 +696,7 @@ defmodule RegentsWeb.Cloak do
 
   @api_bullets [
     "Localhost-only http://127.0.0.1:8742 with per-app bearer keys, 1-click Test Connection, Unified Cross-App Agent Proposals inbox, and setup presets for 14+ tools (Claude Code, Codex, Grok Build, OpenCode, Goose, Hermes 1.0, Pi, Prime Agent, Aider, Cline, Continue, Zed)",
-    "Speaks Anthropic Messages (/v1/messages, streaming, tools, Claude aliases), OpenAI (/v1/chat/completions, /v1/models), and Local Context/Domain MCP (/v1/context/mcp — 165 MCP tools across 23 authz domains in 0.11.6, incl. macOS-only cloak_aztec_status)",
+    "Speaks Anthropic Messages (/v1/messages, streaming, tools, Claude aliases), OpenAI (/v1/chat/completions, /v1/models), and Local Context/Domain MCP (/v1/context/mcp — 165 MCP tools across 23 authz domains in Mac 0.11.7, incl. macOS-only cloak_aztec_status)",
     "Routes across Local ($0) and 21 Private Cloud routes (22 route definitions / 20 groups incl. Pearl Inference, Arcium Blackthorn, MegaETH Gray.ai, Malibu & Antseed) with opt-in Smart Private Cloud failover and PolicyEpoch / Strict Offline Session enforcement",
     "Private Data Mask: pre-send credential catching, Rewrite + Rehydration placeholder masking, and opt-in Neural PII (NewmeanPII, blocks on error) with explicit Degraded (regex-only) mode",
     "Strict Spend Guardrails: per-request, daily & monthly USD caps plus corrupt-ledger quarantine (503 spend_ledger_corrupted, never resets allowance)",
@@ -1286,7 +1286,7 @@ defmodule RegentsWeb.Cloak do
       id: "aztec",
       name: "Aztec Private",
       group: "private",
-      group_label: "Private (0.11.6 Preview)",
+      group_label: "Private (0.11.7 Preview)",
       subtitle: "zk.money preview & Revolut zkTLS handoff",
       href: "/docs/cloak/private/aztec-tacit",
       guide_path: "/docs/cloak/private/aztec-tacit",
@@ -1297,7 +1297,7 @@ defmodule RegentsWeb.Cloak do
       id: "tacit-starfish",
       name: "Tacit & STARFISH",
       group: "private",
-      group_label: "Private (0.11.6 Preview)",
+      group_label: "Private (0.11.7 Preview)",
       subtitle: "Archive verifier & ERC-8810 PQ inspection",
       href: "/docs/cloak/private/aztec-tacit",
       guide_path: "/docs/cloak/private/aztec-tacit",
@@ -1475,7 +1475,7 @@ defmodule RegentsWeb.Cloak do
       id: "runtime-boundary",
       summary: "Runtime boundary, PolicyEpoch & 3-tier Security Profiles",
       body:
-        "Regents Cloak is an open-source desktop app. Mac Stable and Beta both ship 0.11.6-1634. Windows 11 and Linux remain on 0.11.5 Beta while their 0.11.6 installers are queued. This page documents the app. Chat runs on your device. A master Security Profile (Local only, Anon only on macOS, or All modes) plus Strict Offline Session is enforced synchronously via PolicyEpoch inside Supervisor and CloakDoor across Chat, Cloak Incognito, Personal Agent Home / Unified Cross-App Agent Proposals, Wallets, Tor/VM controls, PhoneHandoff, Remote MCP, CLI, AppleScript, and Serving. Threads lock to their mode on turn 1, and opt-in Local Access stays offline in Local AI."
+        "Regents Cloak is an open-source desktop app. Mac Stable and Beta both ship 0.11.7-1636. Windows 11 and Linux remain on 0.11.5 Beta while their 0.11.6 installers are queued. This page documents the app. Chat runs on your device. A master Security Profile (Local only, Anon only on macOS, or All modes) plus Strict Offline Session is enforced synchronously via PolicyEpoch inside Supervisor and CloakDoor across Chat, Cloak Incognito, Personal Agent Home / Unified Cross-App Agent Proposals, Wallets, Tor/VM controls, PhoneHandoff, Remote MCP, CLI, AppleScript, and Serving. Threads lock to their mode on turn 1, and opt-in Local Access stays offline in Local AI."
     },
     %{
       id: "modes-and-payments",
@@ -1493,7 +1493,7 @@ defmodule RegentsWeb.Cloak do
       id: "requirements-and-install",
       summary: "Requirements, slim footprint, downloads & Trust & Proofs",
       body:
-        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving), with Windows 11 x64 and Linux x64/ARM64 desktop shells. Cloak 0.11.6 is the final frozen legacy release before the GPUI rewrite (165 MCP tools / 23 domains, 22 route definitions / 21 cloud / 20 groups, MegaETH Gray.ai, Arcium Blackthorn, Gnosis VPN, Monerium, Visa TAP, and 21 Lean 4 theorems). Mac Stable, Beta and Homebrew offer 0.11.6 (build 1634, 106 MB Apple-notarized DMG). Windows and Linux still offer 0.11.5 Beta while their 0.11.6 installers are queued. Mac features include Cloak Agent v1 native llama-worker structured tool calling across 10/10 built-in models, Taskmarket 10x Workbench, Privacy Shield & mcp-proxy/bridge/Hermes wirer hardening, 6-sector Apps Radial Command Wheel, 1-Click Paranoid Mode Phase 2, 4-category Local Models tabs + Nemotron-3.5-Decision-8B-NVFP4, OpenFace 10x Hub, Local PQC Audit, Native Antseed Colony, IMD Phase 2C/2D, macosx26.0.0 Metal shaders with 0% GPU occlusion pause, and APFS clonefile initrd boot saving -270..570 MiB VM boot RAM. Mac also offers 4 SHA-256-pinned on-demand runtime packs (vmlx, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito). 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B); 64 GB+ RAM for opt-in DeepSeek-V4.1-Flash-1214 (1-bit Engram streaming). Signed, notarized DMGs (Team 367G3Z7G3J), synchronized Sparkle appcast.xml / beta-appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases; open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, 50 TLA+ models (233 configs), 21 Lean 4 theorems, 6 Z3 checks, and redacted cloud audit receipts."
+        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving), with Windows 11 x64 and Linux x64/ARM64 desktop shells. Mac Stable, Beta and Homebrew offer 0.11.7 (build 1636, 107 MB Apple-notarized DMG). This Mac update makes gallery controls easier to find with the keyboard and lets you open pending proposals from the Work sidebar. It builds on 0.11.6 (165 MCP tools / 23 domains, 22 route definitions / 21 cloud / 20 groups, MegaETH Gray.ai, Arcium Blackthorn, Gnosis VPN, Monerium, Visa TAP, and 21 Lean 4 theorems). Windows and Linux still offer 0.11.5 Beta while their 0.11.6 installers are queued. Mac features include Cloak Agent v1 native llama-worker structured tool calling across 10/10 built-in models, Taskmarket 10x Workbench, Privacy Shield & mcp-proxy/bridge/Hermes wirer hardening, 6-sector Apps Radial Command Wheel, 1-Click Paranoid Mode Phase 2, 4-category Local Models tabs + Nemotron-3.5-Decision-8B-NVFP4, OpenFace 10x Hub, Local PQC Audit, Native Antseed Colony, IMD Phase 2C/2D, macosx26.0.0 Metal shaders with 0% GPU occlusion pause, and APFS clonefile initrd boot saving -270..570 MiB VM boot RAM. Mac also offers 4 SHA-256-pinned on-demand runtime packs (vmlx, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito). 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B); 64 GB+ RAM for opt-in DeepSeek-V4.1-Flash-1214 (1-bit Engram streaming). Signed, notarized DMGs (Team 367G3Z7G3J), synchronized Sparkle appcast.xml / beta-appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases; open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, 50 TLA+ models (233 configs), 21 Lean 4 theorems, 6 Z3 checks, and redacted cloud audit receipts."
     },
     %{
       id: "agent-discovery",
@@ -1514,35 +1514,35 @@ defmodule RegentsWeb.Cloak do
     {"Chat", "Open Chat from the Cloak menu. Choose Local AI to chat offline."}
   ]
   @install_options [
-    "Homebrew installs 0.11.6 (1634) and adds the cloak command to your PATH. The signed, Apple-notarized disk image is 106 MB. Optional MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs download on demand and are verified against notarized SHA-256 pins.",
+    "Homebrew installs 0.11.7 (1636) and adds the cloak command to your PATH. The signed, Apple-notarized disk image is 107 MB. Optional MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs download on demand and are verified against notarized SHA-256 pins.",
     "Choose Local only, Anon only, All modes, or 1-Click Paranoid Mode in Settings. Local AI organizes models into 4 tabs (Fast Decisions, Everyday, Agentic, Smarter, Slower, and Scientific), can attach an existing Ollama or LM Studio server, or download Qwen 3.5 4B (~3.1 GB) on 8 GB+ RAM Macs, Inkling 2 Mini MLX (~10.2 GB) or Ora vision models (8.4–9.1 GB) on 16 GB+ RAM Macs, NVIDIA Nemotron-3.5-Decision-8B-NVFP4, or opt-in DeepSeek-V4.1-Flash-1214 (1-bit Engram streaming) on 64 GB+ RAM Macs. NEAR AI Gateway works on 8 GB+ RAM Macs with no model download. Tor modes download a 5.69 GB rewriter.",
     "Local AI, direct NEAR AI Gateway, direct Venice HTTPS, and the free Local Cloak Incognito route work with Tor off. Press Start in the menu bar for Tor, zkAPI, Paranoid Mode, the Pi agent, or connected apps that require Tor.",
     "To pin an app, go to Settings → Connected Apps and click Pin. Use Cloak's menu to switch private cloud on or off for that app and select a provider if prompted."
   ]
-  @updates "Mac Stable, Beta and Homebrew all offer 0.11.6 (1634). Keep your update channel. In All modes with Strict Offline Session off, choose Check for Updates in the Cloak menu. If checks are paused, use the signed Mac disk image. After restarting, confirm 0.11.6 (1634) in Settings → General."
+  @updates "Mac Stable, Beta and Homebrew all offer 0.11.7 (1636). Keep your update channel. In All modes with Strict Offline Session off, choose Check for Updates in the Cloak menu. If checks are paused, use the signed Mac disk image. After restarting, confirm 0.11.7 (1636) in Settings → General."
 
   # Fallback release metadata when GitHub Releases has not yet been fetched or
   # is unreachable. Live metadata is refreshed every 5 minutes from GitHub
   # Releases and pinned atomically to one immutable release tag so the DMG URL,
   # SHA256SUMS.txt URL, release page URL, and displayed SHA-256 can never drift.
   @release_checksums %{
-    release: "0.11.6",
+    release: "0.11.7",
     channel: "Stable",
-    tag: "0.11.6-1634",
-    dmg_filename: "Regents-Cloak-0.11.6-1634.dmg",
-    dmg_size_mb: 105.6,
-    dmg_size_label: "106 MB",
+    tag: "0.11.7-1636",
+    dmg_filename: "Regents-Cloak-0.11.7-1636.dmg",
+    dmg_size_mb: 106.6,
+    dmg_size_label: "107 MB",
     dmg_url:
-      "https://github.com/regents-ai/cloak/releases/download/0.11.6-1634/Regents-Cloak-0.11.6-1634.dmg",
-    dmg_sha256: "949d458f189d3cad7d6cfb8e376881540bd4c31b03d4594931c19b6daff02313",
+      "https://github.com/regents-ai/cloak/releases/download/0.11.7-1636/Regents-Cloak-0.11.7-1636.dmg",
+    dmg_sha256: "1d249355843cce139ecd5bcd0c2f68b0cc440bf6e92e75811a730de39db4d9f3",
     extra_hashes: [
       {"Installed app binary SHA-256 (Cloak.app/Contents/MacOS/RegentsCloak)",
-       "c93592f3cc2e6e47505928d2fe10d3384d8afd52888a55456350a1d74620b571"},
-      {"Apple Code Signature CDHash", "72a0b3128f8563be229100e2be4454e5c4fb8687"}
+       "66e4f414261676ebecf345f4bcbdf4902f7e2fb171373102b924bd48ed1ba56d"},
+      {"Apple Code Signature CDHash", "a12ef751e27fc09861aa87623663e899536441e0"}
     ],
     team_id: "367G3Z7G3J",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.11.6-1634",
-    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.11.6-1634/SHA256SUMS.txt"
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.11.7-1636",
+    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.11.7-1636/SHA256SUMS.txt"
   }
 
   @cache_table :regents_cloak_metadata_cache
@@ -2997,7 +2997,7 @@ defmodule RegentsWeb.Cloak do
     ## Desktop apps
 
     - **macOS (#{version_label(checksums)} · Apple silicon · macOS 26+ · #{mac_size} DMG):** [Download #{checksums.dmg_filename}](#{dl_url}) · [Mac download page](#{RegentsWeb.PublicDocuments.url(@download_page_path)}) · [Install & verify guide](#{RegentsWeb.PublicDocuments.url(@install_path)})
-      - **Mac Beta channel (synchronized at #{mac_beta.version} (#{mac_beta.build}) · #{mac_beta.dmg_size_label} signed DMG):** [Release #{mac_beta.tag}](#{mac_beta.release_url}) · [Download #{mac_beta.dmg_filename}](#{mac_beta.dmg_url}) (SHA-256 `#{mac_beta.dmg_sha256}`) · [Beta Sparkle feed](#{mac_beta.feed_url})
+      - **Mac Beta channel (synchronized at #{mac_beta.version} (#{mac_beta.build}) · #{mac_beta.dmg_size_label} signed DMG · #{mac_beta.delta_size_label} delta from build 1634 or 1632):** [Release #{mac_beta.tag}](#{mac_beta.release_url}) · [Download #{mac_beta.dmg_filename}](#{mac_beta.dmg_url}) (SHA-256 `#{mac_beta.dmg_sha256}`) · [Beta Sparkle feed](#{mac_beta.feed_url})
     - **Windows (Beta v#{win.version} · #{win.min_os} #{win.arch} · #{win.exe_size_label} .exe):** [Download #{win.exe_filename}](#{win.exe_url}) (SHA-256 `#{win.exe_sha256}`) · [MSI (#{win.msi_size_label})](#{win.msi_url}) (SHA-256 `#{win.msi_sha256}`) · [Signed update feed](#{win.update_feed_url}) · [Release notes](#{win.release_url})
     - **Linux (Beta v#{lin.version} · #{lin.min_os} · x64 & ARM64):**
       - x64 (`amd64`): [.deb (#{lin.deb_x64_size_label})](#{lin.deb_x64_url}) (SHA-256 `#{lin.deb_x64_sha256}`) · [.rpm (#{lin.rpm_x64_size_label})](#{lin.rpm_x64_url}) (SHA-256 `#{lin.rpm_x64_sha256}`) · [AppImage (#{lin.appimage_x64_size_label})](#{lin.appimage_x64_url}) (SHA-256 `#{lin.appimage_x64_sha256}`)
@@ -3019,11 +3019,11 @@ defmodule RegentsWeb.Cloak do
 
     ## CLI & Verification
 
-    - **Homebrew (Mac 0.11.6-1634):** `#{@brew_command}`
+    - **Homebrew (Mac 0.11.7-1636):** `#{@brew_command}`
     - **Did I obtain the intended release?** Pinned release `#{checksums.tag}` · Apple Developer ID Team `#{checksums.team_id}` · DMG SHA-256 `#{checksums.dmg_sha256}` · [GitHub Release](#{checksums.release_url}) · [SHA256SUMS.txt](#{checksums.sums_url}) · [Full install & verification commands](#{RegentsWeb.PublicDocuments.url(@install_path <> "#verify")}). Apple notarized the Developer ID–signed DMG. Sparkle verifies the Ed25519 update signature. The release includes verified ML-DSA-65 signatures for `checksums.json` and `SHA256SUMS.txt`. Not yet independently audited.
     - **What happens to my requests?** Choose `Local only` (0 bytes out), `Anon only` / `1-Click Paranoid Mode` (macOS-only Tor + cover traffic + local rewriter + unlinkable zkAPI), or `All modes` (opt-in TEE / ZDR cloud providers). See [Trust boundaries](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)}).
     - **What protection applies to my existing tools?** External coding agents retain their own local OS and filesystem permissions outside Cloak Incognito (`127.0.0.1:8742`) and `/v1/context/mcp`. Formal models (50 TLA+ models / 233 configs, 21 Lean 4 theorems, and 6 Z3 proofs) verify wallet spend guardrails, PolicyEpoch & Security Profile lockouts, and firewall rules — not every line of app code.
-    - **Performance & slim footprint (`0.11.6` Stable):** Cloak Agent v1 (`llama-worker` structured tool calling across 10/10 built-in models + live `PolicyEpoch` sync), Taskmarket 10x Workbench, 6-sector Apps Radial Command Wheel, native virtualized scrolling across POIDH, Pearl, Yukon, and IMD with `0.0px` 320px narrow-pane polish, `macosx26.0.0` Metal shaders with `0%` GPU occlusion pause, stripped release binaries + thin LTO, and zero-copy APFS `clonefile` initrd boot saving `-270..570 MiB` VM boot RAM on macOS.
+    - **Performance & slim footprint (`0.11.7` Stable):** Cloak Agent v1 (`llama-worker` structured tool calling across 10/10 built-in models + live `PolicyEpoch` sync), Taskmarket 10x Workbench, 6-sector Apps Radial Command Wheel, native virtualized scrolling across POIDH, Pearl, Yukon, and IMD with `0.0px` 320px narrow-pane polish, `macosx26.0.0` Metal shaders with `0%` GPU occlusion pause, stripped release binaries + thin LTO, and zero-copy APFS `clonefile` initrd boot saving `-270..570 MiB` VM boot RAM on macOS.
     - [Cloak Benchmarks (`/cloak/benchmarks`)](#{RegentsWeb.PublicDocuments.url("/cloak/benchmarks")}) · [Source on GitHub](#{@source_url}) · [Cloak reference docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})
     """
   end
@@ -3122,7 +3122,7 @@ defmodule RegentsWeb.Cloak do
 
     #{@updates}
 
-    - **Mac Beta channel (synchronized at `#{@mac_beta_release.tag}`):** [#{@mac_beta_release.dmg_filename}](#{@mac_beta_release.dmg_url}) (#{@mac_beta_release.dmg_size_label} Sparkle Ed25519 signed DMG, SHA-256 `#{@mac_beta_release.dmg_sha256}`, app binary SHA-256 `#{@mac_beta_release.app_binary_sha256}`, CDHash `#{@mac_beta_release.cdhash}`) · [Release #{@mac_beta_release.tag}](#{@mac_beta_release.release_url}) · [Beta Sparkle feed](#{@mac_beta_release.feed_url})
+    - **Mac Beta channel (synchronized at `#{@mac_beta_release.tag}`):** [#{@mac_beta_release.dmg_filename}](#{@mac_beta_release.dmg_url}) (#{@mac_beta_release.dmg_size_label} Sparkle Ed25519 signed DMG, SHA-256 `#{@mac_beta_release.dmg_sha256}`, app binary SHA-256 `#{@mac_beta_release.app_binary_sha256}`, CDHash `#{@mac_beta_release.cdhash}`). Sparkle offers `#{@mac_beta_release.delta_filename}` from build 1634 and `Cloak1636-1632.delta` from build 1632 (#{@mac_beta_release.delta_size_label} each). [Release #{@mac_beta_release.tag}](#{@mac_beta_release.release_url}) · [Beta Sparkle feed](#{@mac_beta_release.feed_url})
 
     ## Caution
 

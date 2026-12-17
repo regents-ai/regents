@@ -33,6 +33,8 @@ Switch to a **Cloud AI** mode to choose:
 
 If your active **Security Profile** is **`Local only`**, cloud providers show as locked with a clear explanation; under **`Anon only`**, only **`Local`** and **`Anon Inference (zkAPI)`** are unlocked.
 
+On Mac, the **Anon Inference** privacy dots stay visible when Tor is paused. Check Tor’s status before sending. The dots alone don’t mean Tor is running.
+
 ## Diverse Startup Suggestions, Attachments, Voice & Pop-Outs
 
 - **Diverse Empty-State Suggestions:** New blank chats surface curated, non-repetitive starter prompts spanning code review, document synthesis, local privacy checks, and math/reasoning—adapted to whether you are in Local or Cloud mode.

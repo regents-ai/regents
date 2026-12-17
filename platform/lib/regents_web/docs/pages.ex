@@ -400,7 +400,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/cloud/pearl",
              name: "Pearl Inference",
              description:
-               "Prepaid USD Global, strict Enterprise EU, and HTTPS custom Pearl endpoints with dynamic GET /models, local JSON Schema validation, and honest prompt-storage disclosure.",
+               "Run open-weight inference with Pearl using prepaid credits and a local spending limit. Cloak cannot verify whether Pearl stores your prompts.",
              source: {:cloak_file, "cloud/pearl"}
            },
            %{
@@ -530,7 +530,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/work/antseed",
              name: "Antseed Colony",
              description:
-               "Compare Antscan Network offers across desktops and coordinate Antseed Use, Colony, and Serve on macOS.",
+               "Serve inference with Antseed Colony on your Mac, or compare peer offers across desktops before sending a request.",
              source: {:cloak_file, "work/antseed"}
            },
            %{

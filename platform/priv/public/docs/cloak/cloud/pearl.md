@@ -1,6 +1,6 @@
 > **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · {{cloak_docs_release}} Win/Linux Beta)**
 
-**Pearl Inference Platform** (**Cloud AI → Pearl**) connects prepaid USD Pearl Inference endpoints—**Global**, strict **Enterprise EU**, or explicit HTTPS custom enterprise hosts—through Cloak's local Privacy Shield, dynamic `GET /models` catalog, local bounded JSON Schema validation, safe tool-call approval gate, and localhost OpenAI-compatible broker without ever exposing `sk-prl-infapi-…` keys to coding agents.
+Run open-weight inference with **Pearl** in **Cloud AI → Pearl**. Choose **Global**, **Enterprise EU** or a custom HTTPS endpoint, then set a spending limit for your prepaid USD credits. Cloak keeps your API key out of coding agents and checks prompts locally with Privacy Shield. The serving host can read your prompts, and Cloak cannot verify whether Pearl stores them.
 
 > **Honest scope & retention boundary (`0.11.6` Pearl 10x · 3-OS Parity):**
 > - **Strictly inference only:** Cloak's Pearl integration strictly excludes Pearl Protocol L1 PoUW blockchain, node operation, `$PRL` wallets, SPV clients, mining, and dedicated compute provisioning.

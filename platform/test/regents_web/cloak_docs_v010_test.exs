@@ -178,7 +178,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
         assert get_resp_header(md_conn, "content-type") |> hd() =~ "text/markdown"
 
         assert md_conn.resp_body =~
-                 "**Updated for Cloak 0.11.6 (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**"
+                 "**Updated for Cloak 0.11.7 (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**"
       end
     end
   end
@@ -190,8 +190,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
         html = Phoenix.HTML.safe_to_string(read.html)
 
         assert html =~
-                 "<strong>Updated for Cloak 0.11.6 (Mac Stable &amp; Beta · 0.11.5 Win/Linux Beta)</strong>",
-               "missing rendered 0.11.6 release stamp on #{path}"
+                 "<strong>Updated for Cloak 0.11.7 (Mac Stable &amp; Beta · 0.11.5 Win/Linux Beta)</strong>",
+               "missing rendered 0.11.7 release stamp on #{path}"
 
         frag = Floki.parse_fragment!(html)
         assert [detail] = Floki.find(frag, "details.docs-agent-details")
@@ -464,7 +464,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
         assert get_resp_header(caps_conn, "content-type") |> hd() =~ "application/json"
         caps_json = Jason.decode!(caps_conn.resp_body)
         assert caps_json["schemaVersion"] == 2
-        assert caps_json["sourceTargets"]["macos"] == "0.11.6"
+        assert caps_json["sourceTargets"]["macos"] == "0.11.7"
         assert caps_json["sourceTargets"]["windows"] == "0.11.6"
         assert caps_json["sourceTargets"]["linux"] == "0.11.6"
         assert caps_json["releases"]["macos"]["version"] == "0.11.1"

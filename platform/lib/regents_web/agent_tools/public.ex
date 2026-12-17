@@ -118,7 +118,7 @@ defmodule RegentsWeb.AgentTools.Public do
     end
 
     action :docs_search, :map do
-      description "Find published Regents documentation by topic, including Cloak 0.11.6 guides, Cloak Agent v1, Taskmarket + Visa TAP, 6-sector Command Wheel, Paranoid Mode, local benchmarks, 22-route Cloud providers (incl. MegaETH Gray.ai & Arcium Blackthorn), Bio/Molecule, OpenFace 10x Hub, Local PQC Audit, Private Funds (incl. Gnosis VPN, Monerium & Zcash), SIWA, Techtree, Keyfleet, Patchbay, and Autolaunch."
+      description "Find published Regents documentation by topic, including Cloak 0.11.7 guides, Cloak Agent v1, Taskmarket + Visa TAP, 6-sector Command Wheel, Paranoid Mode, local benchmarks, 22-route Cloud providers (incl. MegaETH Gray.ai & Arcium Blackthorn), Bio/Molecule, OpenFace 10x Hub, Local PQC Audit, Private Funds (incl. Gnosis VPN, Monerium & Zcash), SIWA, Techtree, Keyfleet, Patchbay, and Autolaunch."
 
       argument :query, :string do
         description "A topic to look for in the published guides, such as pairing, Cloak, PolicyEpoch, Privacy Pools, Pearl, Bio, Benchmarks, or Keyfleet."
@@ -183,7 +183,7 @@ defmodule RegentsWeb.AgentTools.Public do
     end
 
     action :products, :map do
-      description "List the products in the Regents family, including Cloak (macOS 0.11.6-1634 Stable and Beta, Windows/Linux 0.11.5 Beta), Techtree, Keyfleet, Patchbay, Autolaunch, and Defend."
+      description "List the products in the Regents family, including Cloak (macOS 0.11.7-1636 Stable and Beta, Windows/Linux 0.11.5 Beta), Techtree, Keyfleet, Patchbay, Autolaunch, and Defend."
 
       run fn _input, _context ->
         {:ok, %{products: ProductDirectory.list()}}

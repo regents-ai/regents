@@ -125,9 +125,9 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, "# Download Regents Cloak")
 
       mac_beta = Cloak.mac_beta_release()
-      assert mac_beta.tag == "0.11.6-1634"
-      assert mac_beta.dmg_size_label == "106 MB"
-      assert mac_beta.delta_size_label == nil
+      assert mac_beta.tag == "0.11.7-1636"
+      assert mac_beta.dmg_size_label == "107 MB"
+      assert mac_beta.delta_size_label == "43.0 MB"
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, mac_beta.dmg_sha256)
       assert String.contains?(hub_md, mac_beta.tag)
       assert String.contains?(hub_md, mac_beta.dmg_sha256)
@@ -168,7 +168,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       refute String.contains?(cloak_md, "26 MB")
       refute String.contains?(install_md, "26 MB")
       refute String.contains?(install_md, "~112 MB")
-      assert String.contains?(install_md, "106 MB")
+      assert String.contains?(install_md, "107 MB")
 
       releases = Cloak.platform_releases(rel)
       assert Map.keys(releases) |> Enum.sort() == ~w(android ios linux mac windows)
@@ -642,6 +642,7 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert html_conn.status == 200
+      assert html_conn.resp_body =~ "Mac 0.11.7 Stable (1636)"
       assert html_conn.resp_body =~ "Mac 0.11.6 Stable (1634)"
       assert html_conn.resp_body =~ "Windows &amp; Linux 0.11.5 Beta"
       assert html_conn.resp_body =~ "Mac 0.11.4 Stable (1496)"
@@ -688,6 +689,7 @@ defmodule RegentsWeb.CloakHardeningTest do
         |> Endpoint.call(Endpoint.init([]))
 
       assert md_conn.status == 200
+      assert md_conn.resp_body =~ "Mac 0.11.7 Stable (1636)"
       assert md_conn.resp_body =~ "Mac 0.11.6 Stable (1634)"
       assert md_conn.resp_body =~ "Windows & Linux 0.11.5 Beta"
       assert md_conn.resp_body =~ "Mac 0.11.4 Stable (1496)"
@@ -726,32 +728,32 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert md_conn.resp_body =~ "Mac 0.7.2 Beta (451)"
     end
 
-    test "fallback Cloak release pin matches 0.11.6-1634 and /server.json links GitHub repository" do
+    test "fallback Cloak release pin matches 0.11.7-1636 and /server.json links GitHub repository" do
       rel = Cloak.release_checksums()
-      assert rel.tag == "0.11.6-1634"
-      assert rel.release == "0.11.6"
+      assert rel.tag == "0.11.7-1636"
+      assert rel.release == "0.11.7"
       assert rel.channel == "Stable"
 
       assert rel.dmg_sha256 ==
-               "949d458f189d3cad7d6cfb8e376881540bd4c31b03d4594931c19b6daff02313"
+               "1d249355843cce139ecd5bcd0c2f68b0cc440bf6e92e75811a730de39db4d9f3"
 
       mac_beta = Cloak.mac_beta_release()
-      assert mac_beta.version == "0.11.6"
-      assert mac_beta.build == "1634"
+      assert mac_beta.version == "0.11.7"
+      assert mac_beta.build == "1636"
       assert mac_beta.channel == "Beta"
-      assert mac_beta.tag == "0.11.6-1634"
+      assert mac_beta.tag == "0.11.7-1636"
       assert mac_beta.tag == rel.tag
 
       assert mac_beta.dmg_sha256 ==
-               "949d458f189d3cad7d6cfb8e376881540bd4c31b03d4594931c19b6daff02313"
+               "1d249355843cce139ecd5bcd0c2f68b0cc440bf6e92e75811a730de39db4d9f3"
 
       assert mac_beta.app_binary_sha256 ==
-               "c93592f3cc2e6e47505928d2fe10d3384d8afd52888a55456350a1d74620b571"
+               "66e4f414261676ebecf345f4bcbdf4902f7e2fb171373102b924bd48ed1ba56d"
 
-      assert mac_beta.cdhash == "72a0b3128f8563be229100e2be4454e5c4fb8687"
-      assert mac_beta.delta_filename == nil
-      assert mac_beta.dmg_size_label == "106 MB"
-      assert mac_beta.delta_size_label == nil
+      assert mac_beta.cdhash == "a12ef751e27fc09861aa87623663e899536441e0"
+      assert mac_beta.delta_filename == "Cloak1636-1634.delta"
+      assert mac_beta.dmg_size_label == "107 MB"
+      assert mac_beta.delta_size_label == "43.0 MB"
       assert mac_beta.feed_url =~ "beta-appcast.xml"
 
       win = Cloak.windows_beta_release()
@@ -860,7 +862,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert manifest["schemaVersion"] == 2
 
       assert manifest["sourceTargets"] == %{
-               "macos" => "0.11.6",
+               "macos" => "0.11.7",
                "windows" => "0.11.6",
                "linux" => "0.11.6"
              }

@@ -3256,6 +3256,25 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "mac-0-11-7-stable-1636",
+          "date": "2026-12-17",
+          "version": "Mac 0.11.7 Stable (1636) · Windows & Linux 0.11.5 Beta",
+          "title": "Cloak 0.11.7 for Mac simplifies gallery cards and puts pending proposals one click away",
+          "summary": "Mac Stable, Beta and Homebrew now offer 0.11.7-1636. This Mac-only update builds on 0.11.6 with clearer gallery controls, a Pinned list in Work and fixes for Chat and runtime updates. Windows and Linux installers remain on 0.11.5 Beta (windows-0.11.5 and linux-0.11.5).",
+          "improvements": [
+            "In the Cloud, Work, Private and Regents galleries, hover over a card or focus it with the keyboard to see the pin toggle, external link arrow and Open button. The arrow’s clickable area matches its rounded square. Pinned cards always show a blue notch in the upper-right corner.",
+            "The Work sidebar replaces Pinned & Active with Pinned. Only integrations you pin appear there. Click the blue dot beside an integration to open its first pending notification or proposal for review.",
+            "Antseed now leads with serving inference with Antseed Colony and displays the Antseed logo. The Antseed and Darkbloom links open antseed.com and darkbloom.dev. Pearl now leads with running open-weight inference.",
+            "The runtime pack banner shows (+ N over Tor) when additional updates use Tor.",
+            "Published the Apple-notarized Mac disk image (commit b79aa3fdb, 107 MB, 111,793,651 bytes, SHA-256 1d249355843cce139ecd5bcd0c2f68b0cc440bf6e92e75811a730de39db4d9f3, Team ID 367G3Z7G3J). Homebrew pins 0.11.7,1636. Sparkle offers smaller updates from builds 1634 and 1632. All four on-demand runtime packs are notarized and signed with ML-DSA-65. Both checksums.json and SHA256SUMS.txt have verified ML-DSA-65 signatures."
+          ],
+          "fixes": [
+            "Aligned the ETH deposit setup card with the other Chat cards and left room for the feedback button beside the message composer.",
+            "Kept the Anon Inference privacy dots visible when Tor is paused.",
+            "Cloak diagnostics now ignore cloak-desktop crash logs in the Mac app (sh.regents.cloak)."
+          ]
+        },
+        {
           "id": "three-os-0-11-6-freeze",
           "date": "2026-12-17",
           "version": "Mac 0.11.6 Stable (1634) · Windows & Linux 0.11.5 Beta",
