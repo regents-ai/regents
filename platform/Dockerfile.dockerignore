@@ -3,6 +3,14 @@
 !platform/config/**
 !platform/contracts/**
 !platform/lib/**
+!platform/keyfleet/lib/**
+!platform/keyfleet/priv/**
+!platform/keyfleet/assets/**
+!platform/keyfleet/static/**
+!platform/autolaunch/lib/**
+!platform/autolaunch/priv/**
+!platform/autolaunch/assets/**
+!platform/autolaunch/static/**
 !platform/priv/**
 !platform/rel/**
 !platform/mix.exs
