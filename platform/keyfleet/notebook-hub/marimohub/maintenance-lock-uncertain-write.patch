@@ -1,0 +1,148 @@
+diff --git a/packages/core/src/services/catalog/MaintenanceLock.test.ts b/packages/core/src/services/catalog/MaintenanceLock.test.ts
+index 25e68fb2..6825b94b 100644
+--- a/packages/core/src/services/catalog/MaintenanceLock.test.ts
++++ b/packages/core/src/services/catalog/MaintenanceLock.test.ts
+@@ -221,6 +221,60 @@ describe('MaintenanceLock', () => {
+ 		});
+ 	});
+ 
++	it('keeps a stolen lease whose write landed before a 408 RequestCanceled', async () => {
++		expect(await lock.acquire('A', 1000)).toEqual(ACQUIRED);
++		clock.set(2000);
++		const originalPut = bucket.put.bind(bucket);
++		vi.spyOn(bucket, 'put').mockImplementation(async (key, value, opts) => {
++			const written = await originalPut(key, value, opts);
++			if (opts?.onlyIfEtagMatches) {
++				throw Object.assign(new Error('Request is canceled.'), {
++					name: 'RequestCanceled',
++					$metadata: { httpStatusCode: 408 },
++				});
++			}
++			return written;
++		});
++
++		expect(await lock.acquire('B', 10_000)).toEqual(ACQUIRED);
++	});
++
++	it('keeps a new lease whose create landed before a 408 RequestCanceled', async () => {
++		const originalPut = bucket.put.bind(bucket);
++		vi.spyOn(bucket, 'put').mockImplementation(async (key, value, opts) => {
++			const written = await originalPut(key, value, opts);
++			if (opts?.onlyIfNotExists) {
++				throw Object.assign(new Error('Request is canceled.'), {
++					name: 'RequestCanceled',
++					$metadata: { httpStatusCode: 408 },
++				});
++			}
++			return written;
++		});
++
++		expect(await lock.acquire('A', 10_000)).toEqual(ACQUIRED);
++	});
++
++	it('propagates a 408 RequestCanceled when the lease write did not land', async () => {
++		expect(await lock.acquire('A', 1000)).toEqual(ACQUIRED);
++		clock.set(2000);
++		const originalPut = bucket.put.bind(bucket);
++		vi.spyOn(bucket, 'put').mockImplementation(async (key, value, opts) => {
++			if (opts?.onlyIfEtagMatches) {
++				throw Object.assign(new Error('Request is canceled.'), {
++					name: 'RequestCanceled',
++					$metadata: { httpStatusCode: 408 },
++				});
++			}
++			return originalPut(key, value, opts);
++		});
++
++		await expect(lock.acquire('B', 10_000)).rejects.toMatchObject({
++			name: 'RequestCanceled',
++			$metadata: { httpStatusCode: 408 },
++		});
++	});
++
+ 	it('release does not delete a lease another holder stole after a TTL overrun', async () => {
+ 		expect(await lock.acquire('A', 1000)).toEqual(ACQUIRED);
+ 		clock.set(2000); // A overran its TTL
+diff --git a/packages/core/src/services/catalog/MaintenanceLock.ts b/packages/core/src/services/catalog/MaintenanceLock.ts
+index b95182cb..a200fe8b 100644
+--- a/packages/core/src/services/catalog/MaintenanceLock.ts
++++ b/packages/core/src/services/catalog/MaintenanceLock.ts
+@@ -48,6 +48,15 @@ function refused(current: LockRecord | null): LeaseAcquisition {
+ 	};
+ }
+ 
++function isUncertainWriteError(err: unknown): boolean {
++	if (!err || typeof err !== 'object') return false;
++	const { name, $metadata } = err as {
++		name?: unknown;
++		$metadata?: { httpStatusCode?: unknown };
++	};
++	return $metadata?.httpStatusCode === 408 || name === 'RequestCanceled' || name === 'TimeoutError';
++}
++
+ export class MaintenanceLock {
+ 	constructor(
+ 		private bucket: Bucket,
+@@ -73,7 +82,7 @@ export class MaintenanceLock {
+ 		const body = JSON.stringify(record);
+ 
+ 		// Fast path: no lock yet.
+-		if (await this.tryCreate(body)) return ACQUIRED;
++		if (await this.tryCreate(record, body)) return ACQUIRED;
+ 
+ 		// A lock exists — read it. Renew if we already hold it, steal if it's
+ 		// expired, otherwise back off. The write is CAS on the current ETag so two
+@@ -81,7 +90,7 @@ export class MaintenanceLock {
+ 		const existing = await this.bucket.get(this.key);
+ 		if (!existing) {
+ 			// Vanished between the failed create and this read — one more create try.
+-			return (await this.tryCreate(body)) ? ACQUIRED : this.afterConflict(record);
++			return (await this.tryCreate(record, body)) ? ACQUIRED : this.afterConflict(record);
+ 		}
+ 
+ 		const current = this.parse(await existing.text(), 'maintenance_lock.acquire');
+@@ -97,8 +106,9 @@ export class MaintenanceLock {
+ 			await this.bucket.put(this.key, body, { onlyIfEtagMatches: existing.etag });
+ 			return ACQUIRED;
+ 		} catch (err) {
+-			if (!(err instanceof PreconditionFailedError)) throw err;
+-			return this.afterConflict(record);
++			if (err instanceof PreconditionFailedError) return this.afterConflict(record);
++			if (isUncertainWriteError(err) && (await this.landed(record))) return ACQUIRED;
++			throw err;
+ 		}
+ 	}
+ 
+@@ -117,6 +127,16 @@ export class MaintenanceLock {
+ 		return refused(current);
+ 	}
+ 
++	private async landed(written: LockRecord): Promise<boolean> {
++		try {
++			const stored = await this.bucket.get(this.key);
++			const current = stored ? this.parse(await stored.text(), 'maintenance_lock.acquire') : null;
++			return current?.holder === written.holder && current.expires_at === written.expires_at;
++		} catch {
++			return false;
++		}
++	}
++
+ 	/**
+ 	 * Release the lease (best-effort) by expiring it in place. The write is CAS on
+ 	 * the ETag read here, so a lease another replica stole after this holder's TTL
+@@ -140,8 +160,13 @@ export class MaintenanceLock {
+ 			});
+ 	}
+ 
+-	private tryCreate(body: string): Promise<boolean> {
+-		return putIfAbsent(this.bucket, this.key, body);
++	private async tryCreate(record: LockRecord, body: string): Promise<boolean> {
++		try {
++			return await putIfAbsent(this.bucket, this.key, body);
++		} catch (err) {
++			if (isUncertainWriteError(err) && (await this.landed(record))) return true;
++			throw err;
++		}
+ 	}
+ 
+ 	private parse(text: string, operation: string): LockRecord | null {

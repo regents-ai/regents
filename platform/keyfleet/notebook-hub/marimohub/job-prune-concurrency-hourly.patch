@@ -1,0 +1,249 @@
+diff --git a/apps/server/src/cron.test.ts b/apps/server/src/cron.test.ts
+index 375555dd..fdfbe8d9 100644
+--- a/apps/server/src/cron.test.ts
++++ b/apps/server/src/cron.test.ts
+@@ -296,6 +296,34 @@ describe('startMaintenance', () => {
+ 		expect(await deps.services.jobRuns.listRuns(project.id, notebook.id, job.id)).toEqual([]);
+ 	});
+ 
++	it('prunes per-job history at most hourly while pruning stale markers every tick', async () => {
++		const project = await deps.services.projects.createProject(
++			{ name: 'p', description: '' },
++			ACTOR,
++		);
++		const notebook = await deps.services.notebooks.createNotebook(
++			project.id,
++			{ title: 'nb', description: '', code: 'import marimo' },
++			ACTOR,
++		);
++		await deps.services.jobs.createJob(project.id, notebook.id, { name: 'j' }, ACTOR);
++		const pruneJob = vi.spyOn(deps.services.jobRuns, 'pruneJob');
++		const pruneMarkers = vi.spyOn(deps.services.jobRuns, 'pruneStaleMarkers');
++
++		h.track(startMaintenance(deps, metrics));
++		await flushRun();
++		expect(pruneJob).toHaveBeenCalledTimes(1);
++		expect(pruneMarkers).toHaveBeenCalledTimes(1);
++
++		await vi.advanceTimersByTimeAsync(FIVE_MINUTES_MS);
++		expect(pruneJob).toHaveBeenCalledTimes(1);
++		expect(pruneMarkers).toHaveBeenCalledTimes(2);
++
++		await vi.advanceTimersByTimeAsync(11 * FIVE_MINUTES_MS);
++		expect(pruneJob).toHaveBeenCalledTimes(2);
++		expect(pruneMarkers).toHaveBeenCalledTimes(13);
++	});
++
+ 	it('skips job pruning when jobs are off', async () => {
+ 		const prune = vi.spyOn(deps.services.jobRuns, 'pruneJob');
+ 		h.track(startMaintenance({ ...deps, jobs: undefined }, metrics));
+diff --git a/apps/server/src/cron.ts b/apps/server/src/cron.ts
+index 4f4a1ebb..d8af53e8 100644
+--- a/apps/server/src/cron.ts
++++ b/apps/server/src/cron.ts
+@@ -119,6 +119,7 @@ export function startMaintenance(
+ 		},
+ 	);
+ 	const jobs = deps.jobs ? createJobScheduler(deps, metrics, deps.jobs) : undefined;
++	let lastJobHistoryPruneAt = -Infinity;
+ 	const lock = maintenanceLock(deps);
+ 	return loops.start({
+ 		name: 'maintenance',
+@@ -159,7 +160,17 @@ export function startMaintenance(
+ 			const projectsSwept = await step(() => projects.sweepDeletedProjects());
+ 			const notebooksSwept = await step(() => notebooks.sweepDeletedNotebooks());
+ 			const jobsPruned = jobs
+-				? await step(() => jobs.prune(deps.jobs!.runRetentionMs))
++				? await step(async () => {
++						// Job runs are retained for days; scanning every job hourly cuts 11/12
++						// of per-job bucket listings while stale markers still prune every tick.
++						const now = Date.now();
++						if (now - lastJobHistoryPruneAt >= Millis.hours(1)) {
++							const pruned = await jobs.prune(deps.jobs!.runRetentionMs);
++							lastJobHistoryPruneAt = now;
++							return pruned;
++						}
++						return { runsPruned: 0, markersPruned: await jobs.pruneStaleMarkers() };
++					})
+ 				: { runsPruned: 0, markersPruned: 0 };
+ 
+ 			// The purged notebooks' snapshot ids live in CoreWeave, not the bucket, so
+diff --git a/packages/core/src/services/jobs/JobScheduler.test.ts b/packages/core/src/services/jobs/JobScheduler.test.ts
+index 54fd7163..c249efac 100644
+--- a/packages/core/src/services/jobs/JobScheduler.test.ts
++++ b/packages/core/src/services/jobs/JobScheduler.test.ts
+@@ -1,4 +1,5 @@
+ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { BUCKET_SCAN_CONCURRENCY } from '../../constants';
+ import { Millis } from '../../duration';
+ import { createRunId, SandboxId } from '../../ids';
+ import type { NotebookId, ProjectId } from '../../ids';
+@@ -762,6 +763,55 @@ describe('JobScheduler', () => {
+ 		expect(await env.jobRuns.listRuns(pid, nid, job.id)).toEqual([]);
+ 	});
+ 
++	it('prunes jobs in parallel up to BUCKET_SCAN_CONCURRENCY', async () => {
++		const count = BUCKET_SCAN_CONCURRENCY + 4;
++		for (let i = 0; i < count; i++) await createJob({ name: `job-${i}`, schedule: undefined });
++		let inFlight = 0;
++		let peak = 0;
++		const orig = env.jobRuns.pruneJob.bind(env.jobRuns);
++		vi.spyOn(env.jobRuns, 'pruneJob').mockImplementation(async (...args) => {
++			peak = Math.max(peak, ++inFlight);
++			await new Promise((resolve) => setTimeout(resolve, 5));
++			inFlight--;
++			return orig(...args);
++		});
++		const s = scheduler(fakeRunner(env));
++		expect(await s.prune(30 * 24 * 60 * MINUTE)).toEqual({ runsPruned: 0, markersPruned: 0 });
++		expect(peak).toBeGreaterThan(1);
++		expect(peak).toBeLessThanOrEqual(BUCKET_SCAN_CONCURRENCY);
++	});
++
++	it('logs transient 408 RequestCanceled during prune as warn instead of error', async () => {
++		const job = await createJob({ schedule: undefined });
++		vi.spyOn(env.jobRuns, 'pruneJob').mockRejectedValueOnce(
++			Object.assign(new Error('Request is canceled.'), {
++				name: 'RequestCanceled',
++				$metadata: { httpStatusCode: 408, requestId: 'req-prune-408', attempts: 5 },
++				$call: { command: 'ListObjectsV2Command', key: 'projects/p/occurrences/' },
++			}),
++		);
++		const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
++		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
++		try {
++			const s = scheduler(fakeRunner(env));
++			expect(await s.prune(30 * 24 * 60 * MINUTE)).toEqual({ runsPruned: 0, markersPruned: 0 });
++			expect(errors).not.toHaveBeenCalled();
++			const events = logs.mock.calls.map(([line]) => JSON.parse(String(line)));
++			expect(events).toContainEqual(
++				expect.objectContaining({
++					level: 'warn',
++					event: 'job_prune_failed',
++					job_id: job.id,
++					name: 'RequestCanceled',
++					storage: expect.objectContaining({ http_status: 408, request_id: 'req-prune-408' }),
++				}),
++			);
++		} finally {
++			logs.mockRestore();
++			errors.mockRestore();
++		}
++	});
++
+ 	it('derives the run timeout from the job under the deployment ceiling', () => {
+ 		const s = scheduler(fakeRunner(env));
+ 		expect(
+diff --git a/packages/core/src/services/jobs/JobScheduler.ts b/packages/core/src/services/jobs/JobScheduler.ts
+index fbc335c1..9d91cb35 100644
+--- a/packages/core/src/services/jobs/JobScheduler.ts
++++ b/packages/core/src/services/jobs/JobScheduler.ts
+@@ -3,13 +3,14 @@ import { noopMetrics } from '../../ports/metrics';
+ import type { Metrics } from '../../ports/metrics';
+ import type { ProjectAlertDispatcher } from '../../ports/projectAlerts';
+ import type { SandboxProvider } from '../../ports/sandbox';
+-import { InFlightWork } from '../../concurrency';
++import { InFlightWork, mapWithConcurrency } from '../../concurrency';
++import { BUCKET_SCAN_CONCURRENCY } from '../../constants';
+ import { Millis } from '../../duration';
+ import { NotFoundError, UnavailableError } from '../../errors';
+ import { createRunId, SandboxId, SYSTEM_ACTOR } from '../../ids';
+ import type { JobId, NotebookId, ProjectId, RunId, VersionId } from '../../ids';
+ import { logEvent } from '../../logs';
+-import { logOperationalError } from '../../operationalLog';
++import { logOperationalError, storageMetadata } from '../../operationalLog';
+ import { notificationRouter } from '../../notifications';
+ import type { JobDefinition, JobRun, NotebookMeta, Project, SnapshotJobEntry } from '../../schema';
+ import type { CatalogService } from '../catalog/CatalogService';
+@@ -150,6 +151,15 @@ export function admit(
+ 	return admitted;
+ }
+ 
++function isTransientStoreCancel(err: unknown): boolean {
++	if (!err || typeof err !== 'object') return false;
++	const { name, $metadata } = err as {
++		name?: unknown;
++		$metadata?: { httpStatusCode?: unknown };
++	};
++	return $metadata?.httpStatusCode === 408 || name === 'RequestCanceled';
++}
++
+ function isDueInSnapshot(entry: SnapshotJobEntry, now: number, catchupWindowMs: number): boolean {
+ 	if (!entry.enabled || !entry.schedule) return false;
+ 	try {
+@@ -656,29 +666,53 @@ export class JobScheduler {
+ 	async prune(retentionMs: number): Promise<{ runsPruned: number; markersPruned: number }> {
+ 		const now = this.now();
+ 		const snapshot = await this.deps.catalog.getCurrentSnapshot();
+-		let runsPruned = 0;
+-		for (const { projectId, notebookId, entry } of indexedJobs(snapshot)) {
+-			try {
+-				runsPruned += await this.deps.runs.pruneJob(
+-					{ project_id: projectId, notebook_id: notebookId, id: entry.id },
+-					retentionMs,
+-					now,
+-					Math.max(retentionMs, Number(this.deps.config.catchupWindowMs)),
+-				);
+-			} catch (err) {
+-				logOperationalError(
+-					'job_prune_failed',
+-					{
+-						operation: 'job.scheduler.prune',
+-						project_id: projectId,
+-						notebook_id: notebookId,
+-						job_id: entry.id,
+-					},
+-					err,
+-				);
+-			}
+-		}
++		const counts = await mapWithConcurrency(
++			indexedJobs(snapshot),
++			BUCKET_SCAN_CONCURRENCY,
++			async ({ projectId, notebookId, entry }) => {
++				try {
++					return await this.deps.runs.pruneJob(
++						{ project_id: projectId, notebook_id: notebookId, id: entry.id },
++						retentionMs,
++						now,
++						Math.max(retentionMs, Number(this.deps.config.catchupWindowMs)),
++					);
++				} catch (err) {
++					if (isTransientStoreCancel(err)) {
++						const storage = storageMetadata(err);
++						logEvent({
++							level: 'warn',
++							event: 'job_prune_failed',
++							operation: 'job.scheduler.prune',
++							project_id: projectId,
++							notebook_id: notebookId,
++							job_id: entry.id,
++							name: err instanceof Error ? err.name : undefined,
++							...(storage ? { storage } : {}),
++						});
++					} else {
++						logOperationalError(
++							'job_prune_failed',
++							{
++								operation: 'job.scheduler.prune',
++								project_id: projectId,
++								notebook_id: notebookId,
++								job_id: entry.id,
++							},
++							err,
++						);
++					}
++					return 0;
++				}
++			},
++		);
++		const runsPruned = counts.reduce((sum, n) => sum + n, 0);
+ 		const markersPruned = await this.deps.runs.pruneStaleMarkers(now);
+ 		return { runsPruned, markersPruned };
+ 	}
++
++	/** Prune dangling active-run markers without scanning every job's run history. */
++	pruneStaleMarkers(): Promise<number> {
++		return this.deps.runs.pruneStaleMarkers(this.now());
++	}
+ }
