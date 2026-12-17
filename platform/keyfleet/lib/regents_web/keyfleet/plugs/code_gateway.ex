@@ -441,8 +441,7 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
 
   ## Forwarding
 
-  # `done` is told the start of the answer once the store has answered in
-  # full and the answer reached the client.
+  # Record a complete store response even if the pushing client stopped reading.
   defp forward(conn, repository, path, pass, body, done) do
     %URI{scheme: scheme, host: host, port: port} = URI.parse(Code.config()[:node])
 
@@ -466,8 +465,9 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
          {:ok, node, ref} <- Mint.HTTP.request(node, conn.method, path, headers, request_body),
          {:ok, node} <- stream(node, ref, request_body, body) do
       case answer(conn, node, ref, %{status: nil, response: ""}) do
-        {:done, conn, %{status: 200, response: response}} ->
+        {:done, conn, %{status: 200, response: response} = report} ->
           done.(response)
+          if error = report[:header_error], do: raise(error)
           conn
 
         {:done, conn, %{status: status}} when status in 500..599 ->
@@ -552,17 +552,36 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
       end)
 
     {:cont, {:open, send_chunked(conn, answer.status), answer}}
+  rescue
+    error in Bandit.TransportError -> client_gone(conn, Map.put(answer, :header_error, error))
+  end
+
+  defp part(ref, {:data, ref, data}, {:open, conn, %{client_gone: true} = answer}) do
+    {:cont, {:open, conn, %{answer | response: capture(answer.response, data)}}}
   end
 
   defp part(ref, {:data, ref, data}, {:open, conn, answer}) do
+    answer = %{answer | response: capture(answer.response, data)}
+
     case chunk(conn, data) do
-      {:ok, conn} -> {:cont, {:open, conn, %{answer | response: capture(answer.response, data)}}}
-      {:error, _closed} -> {:halt, {:client_gone, conn, answer}}
+      {:ok, conn} -> {:cont, {:open, conn, answer}}
+      {:error, _closed} -> client_gone(conn, answer)
     end
   end
 
   defp part(ref, {:done, ref}, {:open, conn, answer}), do: {:halt, {:done, conn, answer}}
   defp part(_ref, _other, state), do: {:cont, state}
+
+  # A receive-pack result may span several chunks. Keep the bounded report
+  # through the store's final packet, but stop streaming a disconnected clone.
+  defp client_gone(
+         %Plug.Conn{method: "POST", path_info: [_, "git-receive-pack"]} = conn,
+         %{status: 200} = answer
+       ),
+       do: {:cont, {:open, conn, Map.put(answer, :client_gone, true)}}
+
+  defp client_gone(_conn, %{header_error: error}), do: raise(error)
+  defp client_gone(conn, answer), do: {:halt, {:client_gone, conn, answer}}
 
   defp capture(kept, _data) when byte_size(kept) >= @captured, do: kept
 
