@@ -44,6 +44,13 @@ SELF_EXCLUDED = {
 }
 
 
+SITE_ROOTS = ("platform", "platform/autolaunch", "platform/keyfleet")
+
+
+def site_dirs(path: str) -> list[str]:
+    return [f"{root}/{path}" for root in SITE_ROOTS if (ROOT / root / path).is_dir()]
+
+
 def iter_tracked_or_existing(subdirs: list[str], suffixes: tuple[str, ...]) -> list[Path]:
     files: list[Path] = []
     for sub in subdirs:
@@ -68,10 +75,10 @@ def check_disable_and_skip_comments() -> list[str]:
     errors: list[str] = []
 
     # 1. Elixir source & tests: zero credo:disable, zero @dialyzer nowarn, zero skipped tests
-    for p in iter_tracked_or_existing(["platform/lib", "platform/test", "platform/credo_checks"], (".ex", ".exs")):
+    for p in iter_tracked_or_existing(site_dirs("lib") + site_dirs("test") + ["platform/credo_checks"], (".ex", ".exs")):
         rel = p.relative_to(ROOT).as_posix()
         text = p.read_text(encoding="utf-8", errors="replace")
-        is_test = rel.startswith("platform/test/")
+        is_test = rel.startswith(tuple(f"{root}/test/" for root in SITE_ROOTS))
         for lineno, line in enumerate(text.splitlines(), 1):
             if CREDO_DISABLE_RE.search(line):
                 errors.append(
@@ -90,7 +97,7 @@ def check_disable_and_skip_comments() -> list[str]:
                 )
 
     # 2. TypeScript / JavaScript: zero lint/type bypass comments, zero skipped tests
-    for p in iter_tracked_or_existing(["platform/assets/js", "scripts"], (".ts", ".tsx", ".js", ".mjs", ".cjs")):
+    for p in iter_tracked_or_existing(site_dirs("assets/js") + ["scripts"], (".ts", ".tsx", ".js", ".mjs", ".cjs")):
         rel = p.relative_to(ROOT).as_posix()
         if rel in SELF_EXCLUDED:
             continue
@@ -109,7 +116,7 @@ def check_disable_and_skip_comments() -> list[str]:
 
     # 3. Bypass flags in scripts, Makefile, workflows, mix tasks
     for p in iter_tracked_or_existing(
-        ["scripts", "Makefile", ".github/workflows", "platform/lib/mix"],
+        ["scripts", "Makefile", ".github/workflows", *site_dirs("lib/mix")],
         (".sh", ".py", ".exs", ".ex", ".yml", ".yaml", ".mjs", ""),
     ):
         rel = p.relative_to(ROOT).as_posix()
@@ -140,7 +147,7 @@ def check_sobelow_ratchet() -> list[str]:
     max_total: int = allow.get("max_total", 0)
 
     total = 0
-    for p in iter_tracked_or_existing(["platform/lib"], (".ex",)):
+    for p in iter_tracked_or_existing(site_dirs("lib"), (".ex",)):
         rel = p.relative_to(ROOT).as_posix()
         text = p.read_text(encoding="utf-8", errors="replace")
         count = len(SOBELOW_SKIP_RE.findall(text))
@@ -175,7 +182,7 @@ def check_ast_grep() -> list[str]:
             "  Fix: restore guards/ast-grep/sgconfig.yml and guards/ast-grep/rules/*.yml."
         ]
     proc = subprocess.run(
-        [sg, "scan", "-c", str(cfg), "platform/assets/js", "scripts"],
+        [sg, "scan", "-c", str(cfg), *site_dirs("assets/js"), "scripts"],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -239,6 +246,22 @@ def git_show(ref: str, rel: str) -> str | None:
     return proc.stdout if proc.returncode == 0 else None
 
 
+def prior_allowance(fname: str, old: dict[str, int], new: dict[str, int]) -> int:
+    # An exact product move (or its reversal) carries its existing allowance once.
+    if fname in old:
+        return old[fname]
+    for product in ("autolaunch", "keyfleet"):
+        for namespace in ("regents", "regents_web"):
+            suffix = f"lib/{namespace}/{product}/"
+            before, after = f"platform/{suffix}", f"platform/{product}/{suffix}"
+            for src, dst in ((before, after), (after, before)):
+                if fname.startswith(dst):
+                    prior = src + fname[len(dst):]
+                    if prior not in new and not (ROOT / prior).exists():
+                        return old.get(prior, 0)
+    return 0
+
+
 def check_guard_weakening_against_base(base_ref: str) -> list[str]:
     """Fail if protected guard configs were weakened relative to base_ref."""
     errors: list[str] = []
@@ -265,7 +288,7 @@ def check_guard_weakening_against_base(base_ref: str) -> list[str]:
                     "  Fix: never increase sobelow_skip baseline; fix the underlying Sobelow warning."
                 )
             for fname, new_cnt in new_allow.get("files", {}).items():
-                old_cnt = old_allow.get("files", {}).get(fname, 0)
+                old_cnt = prior_allowance(fname, old_allow.get("files", {}), new_allow["files"])
                 if new_cnt > old_cnt:
                     errors.append(
                         f"[ADR-0004] guards/sobelow-allowlist.json increased allowlist for {fname} ({old_cnt} -> {new_cnt})\n"
@@ -501,7 +524,7 @@ def check_public_copy_jargon() -> list[str]:
 
     # 1. Public markdown, JSON, text, HTML, XML, and YAML docs/changelogs/blogs
     public_files = iter_tracked_or_existing(
-        ["README.md", "CHANGELOG.md", "platform/priv/public", "blog"],
+        ["README.md", "CHANGELOG.md", "platform/priv/public", "blog", "platform/autolaunch/priv/public", "platform/keyfleet/priv/public"],
         (".md", ".json", ".txt", ".html", ".xml", ".yaml", ".yml"),
     )
     for p in public_files:
@@ -516,7 +539,7 @@ def check_public_copy_jargon() -> list[str]:
                 )
 
     # 2. User-facing Elixir web modules and HEEx templates (excluding #/HEEx comments & @moduledoc/@doc)
-    for p in iter_tracked_or_existing(["platform/lib/regents_web"], (".ex", ".heex")):
+    for p in iter_tracked_or_existing(site_dirs("lib/regents_web"), (".ex", ".heex")):
         rel = p.relative_to(ROOT).as_posix()
         text = p.read_text(encoding="utf-8", errors="replace")
         lines = (
@@ -533,7 +556,7 @@ def check_public_copy_jargon() -> list[str]:
                 )
 
     # 3. Frontend WebMCP/UI strings (excluding JS/TS comments)
-    for p in iter_tracked_or_existing(["platform/assets/js"], (".ts", ".tsx", ".js", ".mjs", ".cjs")):
+    for p in iter_tracked_or_existing(site_dirs("assets/js"), (".ts", ".tsx", ".js", ".mjs", ".cjs")):
         rel = p.relative_to(ROOT).as_posix()
         text = p.read_text(encoding="utf-8", errors="replace")
         for lineno, line in _iter_js_non_comment_lines(text):

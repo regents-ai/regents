@@ -65,6 +65,7 @@ config :regents, RegentsWeb.Endpoint,
       # Static assets, except user uploads
       ~r"priv/static/(?!uploads/).*\.(js|css|png|jpeg|jpg|gif|svg)$"E,
       # Router, Controllers, LiveViews and LiveComponents
+      ~r"(autolaunch|keyfleet)/lib/regents_web/.*\.(ex|heex)$"E,
       ~r"lib/regents_web/router\.ex$"E,
       ~r"lib/regents_web/(controllers|live|components)/.*\.(ex|heex)$"E
     ]

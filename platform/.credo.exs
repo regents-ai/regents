@@ -3,7 +3,7 @@
     %{
       name: "default",
       files: %{
-        included: ["mix.exs", "config/", "lib/"],
+        included: ["mix.exs", "config/", "lib/", "autolaunch/lib/", "keyfleet/lib/"],
         excluded: [
           # Build artifacts are generated and are not application source.
           ~r"/_build/",

@@ -56,8 +56,8 @@ defmodule Mix.Tasks.Regents.CheckLinks do
     pat =
       ~r/(?:href|navigate|patch)\s*=\s*"(\/[^"{}#]*)"|(?:href|url):\s*"((?:https:\/\/regents\.sh)?\/[^"{}#\s]*)"/
 
-    "lib/regents_web/**/*.{ex,heex}"
-    |> Path.wildcard()
+    ~w(lib autolaunch/lib keyfleet/lib)
+    |> Enum.flat_map(&Path.wildcard("#{&1}/regents_web/**/*.{ex,heex}"))
     |> Enum.flat_map(&check_template_file(&1, pat))
   end
 
