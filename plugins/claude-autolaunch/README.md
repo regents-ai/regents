@@ -2,7 +2,7 @@
 
 GitHub-hosted Claude Code / Cowork plugin bundle connecting Claude to the scoped **Autolaunch** remote MCP server (`https://regents.sh/mcp/autolaunch`) with non-custodial AiFi execution guardrails and `/autolaunch` + `/earn` slash commands.
 
-Run `/autolaunch opportunities` to find available markets, `/autolaunch stocks NVDA` to compare stock tokens across chains, `/autolaunch spreads NVDA` for live buy quotes, or `/autolaunch strategies` to preview a plan. In the CLI, use `regents autolaunch trade spreads` and `regents autolaunch strategies plan`.
+Run `/autolaunch opportunities` to find available markets, `/autolaunch stocks NVDA` to compare stock tokens across chains, `/autolaunch spreads NVDA` for live buy quotes, or `/autolaunch strategies` to preview a plan. For public reads in a terminal, use `regents call autolaunch_auctions --scope autolaunch --json`. The [Regents CLI guide](../../platform/autolaunch/README.md#move-scripts-to-regents-cli) maps all seven standalone operations and explains the JSON changes.
 
 `/autolaunch automations` lists UTC schedules and a downloadable SKILL.md for each. Follow market entries through [RSS](https://regents.sh/autolaunch/feed.xml) or [JSON Feed](https://regents.sh/api/v1/autolaunch/feed.json).
 
