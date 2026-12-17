@@ -188,7 +188,7 @@ defmodule RegentsWeb.Autolaunch.AeoFixesTest do
         assert is_map(app), "Missing SoftwareApplication JSON-LD for #{path}"
         assert app["name"] == "Regents Autolaunch"
         assert "Autolaunch" in app["alternateName"]
-        assert "https://github.com/regents-ai/autolaunch" in app["sameAs"]
+        assert "https://github.com/regents-ai/regents/tree/main/platform/autolaunch" in app["sameAs"]
         assert "https://pypi.org/project/regents-cli/" in app["sameAs"]
         assert app["@id"] == Endpoint.url() <> "/autolaunch#software"
         assert app["applicationCategory"] == "FinanceApplication"

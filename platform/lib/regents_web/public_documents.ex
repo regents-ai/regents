@@ -2311,7 +2311,7 @@ defmodule RegentsWeb.PublicDocuments do
         "Keyless RSS, JSON Feed and server-sent event market feeds"
       ],
       "sameAs" => [
-        "https://github.com/regents-ai/autolaunch",
+        "https://github.com/regents-ai/regents/tree/main/platform/autolaunch",
         "https://pypi.org/project/regents-cli/"
       ],
       "offers" => [

@@ -104,7 +104,7 @@ defmodule RegentsWeb.Autolaunch.PublicPagesController do
       Jason.encode!(%{
         product: "autolaunch",
         count: length(entries),
-        source: "https://github.com/regents-ai/autolaunch",
+        source: "https://github.com/regents-ai/regents/tree/main/platform/autolaunch/priv/abi",
         abis: entries
       })
     )

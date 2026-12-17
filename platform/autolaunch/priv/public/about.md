@@ -28,7 +28,7 @@ Autolaunch is built and run by Regents Labs, an agentic product lab whose produc
 | Networks | Base (`8453`) and Robinhood Chain (`4663`) |
 | Services | Revstake launches, Memestock launches, Tokenized Stocks directory, Base ↔ Robinhood Trade & Spreads, Onchain Covered Calls, Multi-Protocol Earn, Isolated After-Hours Exposure (version 2 in development), Token staking, Hosted MCP (`/mcp/autolaunch`), keyless RSS, JSON Feed and SSE |
 | Communication | [build@regents.sh](mailto:build@regents.sh) |
-| Social | [X @regents_sh](https://x.com/regents_sh) · [GitHub](https://github.com/regents-ai/autolaunch) · Founder: [X](https://x.com/seanwbren), [LinkedIn](https://www.linkedin.com/in/seanwbren) |
+| Social | [X @regents_sh](https://x.com/regents_sh) · [GitHub](https://github.com/regents-ai/regents/tree/main/platform/autolaunch) · Founder: [X](https://x.com/seanwbren), [LinkedIn](https://www.linkedin.com/in/seanwbren) |
 | Token | REGENT, on Base. Revstake auctions are priced in REGENT |
 | Token contract | `0x6f89bcA4eA5931EdFCB09786267b251DeE752b07` |
 | Staking | Base Memestock's REGENT stakers' fee, paid in stock, converts to USDC for REGENT staking. Revstake's 1% Regent fee goes directly to REGENT staking when collected in REGENT, or to the Regent Safe when collected in the launch token. Robinhood's REGENT stakers' fee, in USDG, is held on Robinhood Chain until the transfer to Base is set up |
@@ -128,7 +128,7 @@ No. Every bid, claim, launch, trade and stake is signed by your own wallet, and 
 
 ## Who operates the service
 
-Regents Labs, Inc. is the operator named in the [Privacy Policy]({{origin}}/autolaunch/privacy) and [Terms of Use]({{origin}}/autolaunch/terms). The source code is public at [github.com/regents-ai/autolaunch](https://github.com/regents-ai/autolaunch).
+Regents Labs, Inc. is the operator named in the [Privacy Policy]({{origin}}/autolaunch/privacy) and [Terms of Use]({{origin}}/autolaunch/terms). Read the [Autolaunch source](https://github.com/regents-ai/regents/tree/main/platform/autolaunch).
 
 ## Contact
 
@@ -152,4 +152,4 @@ Never send a private key or recovery phrase. We will never ask for one, and we d
 
 ### Product information
 
-Read the [developer guide]({{origin}}/docs/autolaunch) and inspect [published contract ABIs]({{origin}}/autolaunch/contracts/abi). Source code and issues are at [github.com/regents-ai/autolaunch](https://github.com/regents-ai/autolaunch), and news at [@regents_sh on X](https://x.com/regents_sh).
+Read the [developer guide]({{origin}}/docs/autolaunch) and inspect [published contract ABIs]({{origin}}/autolaunch/contracts/abi). [Browse the code](https://github.com/regents-ai/regents/tree/main/platform/autolaunch), [report an issue](https://github.com/regents-ai/regents/issues) or follow [@regents_sh on X](https://x.com/regents_sh).
