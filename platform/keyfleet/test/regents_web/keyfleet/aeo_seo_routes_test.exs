@@ -222,7 +222,7 @@ defmodule RegentsWeb.Keyfleet.AeoSeoRoutesTest do
         assert app["url"] == Endpoint.url() <> "/keyfleet"
 
         assert app["sameAs"] == [
-                 "https://github.com/regents-ai/keyfleet",
+                 "https://github.com/regents-ai/regents/tree/main/platform/keyfleet",
                  "https://pypi.org/project/regents-cli/"
                ]
 

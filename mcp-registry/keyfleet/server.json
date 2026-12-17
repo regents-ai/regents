@@ -6,9 +6,10 @@
   "version": "8.2.0",
   "websiteUrl": "https://regents.sh/keyfleet",
   "repository": {
-    "url": "https://github.com/regents-ai/keyfleet",
+    "url": "https://github.com/regents-ai/regents",
     "source": "github",
-    "id": "1391404741"
+    "id": "1299913580",
+    "subfolder": "platform/keyfleet"
   },
   "remotes": [
     {
