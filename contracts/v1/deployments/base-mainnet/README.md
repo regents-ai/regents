@@ -1,5 +1,27 @@
 # Base mainnet
 
+## Check the saved records in Regents
+
+The deployment history below refers to the original checkout. Regents does not
+include `bin/deployment-gate.sh`. The required V1 check in `bin/gate.sh` verifies
+the component and its frozen build. It does not reconcile this manifest with
+the packet. From `contracts/v1`, run the preserved offline comparison separately.
+
+```sh
+python3 -B - <<'PYTHON'
+import sys
+sys.path.insert(0, "bin")
+import ceremony as c
+print(c.verify_manifest(c.load_json(c.MANIFEST), c.load_json(c.PACKET)))
+PYTHON
+```
+
+For the deployed record, this checks the approved digest, selection, five
+transactions and eight addresses against the saved packet. It does not contact
+Base, verify live state or reproduce the original deployment procedure.
+
+## Historical deployment record
+
 **Deployed on Base on 22 September 2026.** The founder approved packet digest
 `0x5ba245ed0af9de1c1749f0b50cd54919a8084faf580d92282ef0592144f35327` and sent its five creations from deployer
 `0x9b2C414614aEE294202c1219520955EF3B596031`; `deployed-manifest.json` records them. The factory was
@@ -60,24 +82,15 @@ Two files live in this directory, and keeping them apart is the point.
 
 - `mainnet-no-go-packet.json` is a **proposal**, and the sole committed ceremony authority. It
   describes what the five-transaction ceremony would do, using code identity and deployability
-  margins measured by a run that touched no network. `bin/deployment-gate.sh` renders it
-  deterministically and compares it byte for byte against this committed copy; it can fail an
-  installed packet and can write a reviewable candidate to `reports/generated/deployment/`, but it
-  can never install one. Its `selection` and `external_observation` sections hold the founder's
-  public deployer choice and the mutable external control surface; they are populated only by a
-  candidate written by `--prepare <deployer>` and installed by a human, and every other mode renders
-  them forward from the committed packet unchanged. Until `--prepare` runs again for the current
-  identity, this packet cannot claim the exact ceremony was rehearsed. Every value in it is public;
-  no key, mnemonic, keystore path, endpoint or credential belongs here.
+  margins measured offline. The historical deployment tool rendered a candidate
+  and compared it with the installed copy. A human installed the selection and
+  external observations after preparation.
 
-- `deployed-manifest.json` is a **record**, written once by `bin/ceremony.py record` from the five
-  confirmed Base receipts after the founder approved the packet's exact digest and the ceremony ran. No simulated fact may reach it — not
-  a fork address, not a rehearsal transaction hash, not a fork block number. The gate admits exactly
-  two states, defined once in `bin/ceremony.py` and proved on every run: the empty record, or a
-  deployed record whose approved digest is the installed packet's and whose five transactions and
-  eight contracts carry exactly the packet's predicted addresses. Anything else fails the gate.
+- `deployed-manifest.json` records the five confirmed receipts after the founder
+  approved the packet digest. The original deployment tool accepted an empty
+  record or a deployed record matching the approved packet.
 
-## Recording
+## Historical recording procedure
 
 With every receipt confirmed on Base, list the five transaction hashes in ceremony order in a JSON
 file (`{"transactions": ["0xHASH_1", "0xHASH_2", "0xHASH_3", "0xHASH_4", "0xHASH_5"]}`) and run,
@@ -100,18 +113,18 @@ binding back through the tool (fourteen readbacks, the strategy's `lpLocker()` a
 `strategy()` among them, and the factory's paused state); checks the deployer's nonce is now
 exactly five higher; and writes the deployed-manifest candidate, with each transaction's block
 number and gas used, to `reports/generated/deployment/deployed-manifest.json`. A human installs it
-here on the founder's word. The gate then holds it to the packet on every run.
+here on the founder's word. The original deployment check compared it with the packet.
 
 The recorder was proved without any Base transaction: a fresh local Anvil started as chain 8453 on
 a free loopback port, with the packet's deployer impersonated at nonce 0, received the five creation
 initcodes as unsigned `eth_sendTransaction` calls (no key, no keystore, no `cast send`, no
 `forge script --broadcast`), and created the packet's eight addresses exactly. `record` run against
 that node with `REGENT_BASE_RPC_URL` pointed at it accepted the five hashes and wrote a manifest
-the gate's check admits; the same run with a wrong approved digest, with the hashes reordered, and
+the original deployment check accepted; the same run with a wrong approved digest, with the hashes reordered, and
 with the resulting manifest tampered in its addresses, digest, status, keys or nonces was refused.
 The Anvil endpoint was a loopback URL that existed only for that proof.
 
-## The website's file
+## Historical website configuration
 
 Once the deployed manifest is installed, from `contracts/v1`:
 
@@ -125,8 +138,4 @@ frozen `cca_factory`, `governance_safe`, `permit2`, `pool_manager`, `position_ma
 from this build's bindings, all lowercase; `abis` for `auction`, `escrow`, `factory`, `hook`,
 `lp_locker`, `permit2`, `receiver`, `splitter`, `strategy` and `token` from the frozen build. It
 refuses to run while the manifest is the empty record, carries the endpoints passed on the command
-line, never prints them, and is never committed; the gate wipes `reports/generated/deployment/` on
-every run.
-
-`docs/audit/deployment-ceremony.md` describes the ceremony, the gate modes, the endpoint boundary,
-the external-state preflight, and the approval boundary in full.
+line and never prints them. The generated file stays out of Git.
