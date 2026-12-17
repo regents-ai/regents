@@ -370,50 +370,35 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
          staged_archive: bytes
        })
        when is_binary(bytes) do
-    case :erl_tar.extract({:binary, bytes}, [:compressed, :memory]) do
-      {:ok, entries} ->
-        files = Map.new(entries, fn {path, content} -> {to_string(path), content} end)
-
-        with raw when is_binary(raw) <- files["eval/autofa/summary.json"],
-             {:ok, %{} = summary} <- Jason.decode(raw) do
-          routing =
-            case files["eval/autofa/uplift_routing.json"] do
-              r when is_binary(r) ->
-                case Jason.decode(r) do
-                  {:ok, %{} = map} -> map
-                  _ -> %{}
-                end
-
-              _ ->
-                %{}
-            end
-
-          recs =
-            case routing do
-              %{"recommendations" => list} when is_list(list) and list != [] ->
-                list
-
-              %{"recommended_lane" => lane} when is_binary(lane) and lane != "" ->
-                [%{"lane" => lane, "action" => routing["rationale"] || lane}]
-
-              _ ->
-                []
-            end
-
-          %{
-            summary: summary,
-            recommendations: recs
-          }
-        else
-          _ -> nil
-        end
-
-      _ ->
-        nil
+    with {:ok, entries} <- :erl_tar.extract({:binary, bytes}, [:compressed, :memory]),
+         files = Map.new(entries, fn {path, content} -> {to_string(path), content} end),
+         %{} = summary <- decode_map(files["eval/autofa/summary.json"]) do
+      routing = decode_map(files["eval/autofa/uplift_routing.json"])
+      %{summary: summary, recommendations: recommendations(routing)}
+    else
+      _ -> nil
     end
   end
 
   defp extract_autofa_diagnosis(_order, _artifacts), do: nil
+
+  defp decode_map(raw) when is_binary(raw) do
+    case Jason.decode(raw) do
+      {:ok, %{} = map} -> map
+      _ -> nil
+    end
+  end
+
+  defp decode_map(_raw), do: nil
+
+  defp recommendations(%{"recommendations" => [_ | _] = list}), do: list
+
+  defp recommendations(%{"recommended_lane" => lane} = routing)
+       when is_binary(lane) and lane != "" do
+    [%{"lane" => lane, "action" => routing["rationale"] || lane}]
+  end
+
+  defp recommendations(_routing), do: []
 
   defp resolve_paired_agent_name(wallet) when is_binary(wallet) and wallet != "" do
     case Map.get(Factory.paired_agent_names([wallet]), String.downcase(wallet)) do

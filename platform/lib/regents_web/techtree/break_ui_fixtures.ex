@@ -1915,6 +1915,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       preflight: nil,
       skill_diff: nil,
       intake_cases: %{},
+      autofa_diagnosis: nil,
       delivered_manifest: nil,
       delivered_report_html: nil,
       delivered_sha256: nil,
@@ -1964,6 +1965,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
         SkillPreflight.from_order(order, %{case_count: 1, skill_md: "# Skill\n"}, manifest),
       skill_diff: diff,
       intake_cases: %{"case-1" => %{prompt: "One prompt.", answer: "1", wrong: "0"}},
+      autofa_diagnosis: nil,
       delivered_manifest: manifest,
       delivered_report_html: PublicDocuments.html("## Report\n\n1 case verified."),
       delivered_sha256: @sha_a,
@@ -2006,6 +2008,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       preflight: nil,
       skill_diff: nil,
       intake_cases: %{},
+      autofa_diagnosis: nil,
       delivered_manifest: nil,
       delivered_report_html: nil,
       delivered_sha256: @sha_b,
@@ -2054,6 +2057,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       preflight: preflight,
       skill_diff: diff,
       intake_cases: intake_cases,
+      autofa_diagnosis: nil,
       delivered_manifest: manifest,
       delivered_report_html: PublicDocuments.html(worst_report_markdown()),
       delivered_sha256: @sha_a,
@@ -2113,6 +2117,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
           rationale: [%{label: "Batch verification", detail: "Validated across 1,000 cases."}]
         ),
       intake_cases: %{},
+      autofa_diagnosis: nil,
       delivered_manifest: manifest,
       delivered_report_html:
         PublicDocuments.html(

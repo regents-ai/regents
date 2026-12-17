@@ -46,6 +46,8 @@ defmodule Regents.Techtree do
       Catalog.Error,
       Catalog.Query,
       Catalog.Route,
+      Diagnostics,
+      Diagnostics.Ingest,
       Enquiries,
       Enquiries.Enquiry,
       Experiments,

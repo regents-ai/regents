@@ -38,6 +38,8 @@ defmodule RegentsWeb.Techtree do
       EnvironmentsLive,
       ExperimentsController,
       FactoryOrdersController,
+      FailureLibraryController,
+      FailureLibraryLive,
       FormalLive,
       FormalProofsController,
       Format,

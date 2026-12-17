@@ -700,7 +700,7 @@ defmodule RegentsWeb.PublicDocuments do
 
           ### Additional documentation pages (Markdown)
 
-          #{Enum.map_join(indexed, "\n", fn page -> "- [#{page.title}](#{origin}#{page.path}.md) — #{page.description}" end)}
+          #{Enum.map_join(indexed, "\n", fn page -> "- [#{String.trim_trailing(page.title, " · Docs")}](#{origin}#{page.path}.md) — #{page.description}" end)}
           """
 
         body = llms() <> "\n\n---\n\n" <> docs_sections <> "\n\n---\n\n" <> reference_index
