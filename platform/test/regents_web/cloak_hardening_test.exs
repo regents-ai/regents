@@ -10,6 +10,21 @@ defmodule RegentsWeb.CloakHardeningTest do
   setup_all do
     {:ok, _} = Application.ensure_all_started(:phoenix)
 
+    # Exercise the pinned fallbacks even when a newer release is already cached.
+    table = :regents_cloak_metadata_cache
+    Regents.EtsOwner.ensure_table(table)
+    refresh = [:latest_release_refresh_at, :platform_releases_refresh_at]
+    keys = [:latest_release, :platform_releases_live, :platform_releases_etag | refresh]
+    saved = Enum.flat_map(keys, &:ets.take(table, &1))
+    now = System.monotonic_time(:millisecond)
+    :ets.insert(table, Enum.map(refresh, &{&1, now}))
+
+    on_exit(fn ->
+      Regents.EtsOwner.ensure_table(table)
+      Enum.each(keys, &:ets.delete(table, &1))
+      :ets.insert(table, saved)
+    end)
+
     children =
       if(Process.whereis(Regents.PubSub), do: [], else: [{Phoenix.PubSub, name: Regents.PubSub}]) ++
         if(Process.whereis(Regents.RateLimiter), do: [], else: [Regents.RateLimiter]) ++
