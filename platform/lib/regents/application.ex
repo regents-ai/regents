@@ -22,6 +22,13 @@ defmodule Regents.Application do
 
   @impl true
   def start(_type, _args) do
+    case Application.get_env(:regents, :keyfleet_service) do
+      nil -> start_site()
+      role -> Regents.Application.Keyfleet.start(role)
+    end
+  end
+
+  defp start_site do
     # Every outbound TLS connection trusts castore's list, not the operating
     # system's: castore drops a compromised root as soon as Mozilla does, which a
     # Debian image can lag by weeks. Req, Finch and Mint read this list through

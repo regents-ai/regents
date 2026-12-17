@@ -16,6 +16,11 @@ defmodule Regents.MixProject do
     [
       app: :regents,
       version: "0.1.0",
+      default_release: :regents,
+      releases: [
+        regents: [],
+        keyfleet: [runtime_config_path: "config/keyfleet.exs", rel_templates_path: "keyfleet/rel"]
+      ],
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       test_paths: ~w(test autolaunch/test keyfleet/test),
