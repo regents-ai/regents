@@ -602,7 +602,7 @@ seed `seed`:
   be drawn.
 
 The site draws traits with this rule in `platform/lib/keyfleet/traits.ex`.
-The table's file format is in [../docs/deployment.md](../docs/deployment.md).
+The table's file format is in [../docs/deployment.md](docs/deployment.md).
 
 The operator writes a known VRF subscription id into the manifest before deployment.
 Funding, consumer setup and Safe ownership may be deferred while all minted Keys
@@ -1674,7 +1674,7 @@ A manifest holds the Safe, the keeper, REGENT revenue staking, the Autolaunch
 factory, the Regents Club Pass, the collection's name, symbol, metadata base and collection metadata
 address, the VRF coordinator, subscription and gas lane, the trait table hash,
 the REGENT buyer's route, and the deck and profile of each founding fleet.
-[../docs/deployment.md](../docs/deployment.md) is how to run each step and what
+[../docs/deployment.md](docs/deployment.md) is how to run each step and what
 each refuses.
 
 Every step refuses a manifest for another chain (`WrongChain`), a gas lane the
@@ -1798,7 +1798,7 @@ Nothing below can be fixed after the fact unless it says so.
    0.25 ETH. One answer can cost up to about 0.001 ETH at the
    lane's cap, and a key whose one request waits unanswered for 24 hours never
    gets a seed (see "Keeping the subscription funded" in
-   [../docs/deployment.md](../docs/deployment.md)). The Safe can move the
+   [../docs/deployment.md](docs/deployment.md)). The Safe can move the
    collection to another subscription or gas lane later with `setRandomness`,
    and to another coordinator once no key waits for its answer.
 6. **Add the collection as a VRF consumer.** This may wait during fixed-deck
