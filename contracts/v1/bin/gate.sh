@@ -29,7 +29,7 @@ for git_context in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
 done
 unset git_context_value
 
-# The V1 project is the contracts/v1 component of the Autolaunch repository. The script root is
+# The V1 project is the contracts/v1 component of the Regents repository. The script root is
 # proved to be exactly that directory under the Git top level. Nothing is discovered from the
 # layout: a repository rooted at the component, a copy of this tree at the top level, or any other
 # directory is rejected here, before Git is consulted for anything else.
@@ -262,7 +262,7 @@ if flagged:
 digest = hashlib.sha256()
 verify_tracked_bytes(".", "ticket repository", digest)
 
-submodule_status = run(["git", "submodule", "status", "--recursive"], text=True)
+submodule_status = run(["git", "submodule", "status", "--recursive", "--", component], text=True)
 for line in submodule_status.splitlines():
     if not line or line[0] != " ":
         problems.append("recursive submodule identity mismatch: " + line)
@@ -368,7 +368,7 @@ section "Recursive dependency closure"
 # Offline materialization only. Anything not already present fails closed; nothing is
 # fetched, and no expected commit is invented here — each one comes from the pinned parent
 # that records it.
-git submodule update --init --recursive --no-fetch >/dev/null 2>&1 ||
+git submodule update --init --recursive --no-fetch -- . >/dev/null 2>&1 ||
     fail "the pinned recursive closure is not materialized offline; materialize it before the gate"
 
 # ---------------------------------------------------------------------------

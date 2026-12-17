@@ -26,7 +26,7 @@ docker build --platform "linux/$ARCH" --target keyfleet \
 
 The default Docker target remains the website. The Keyfleet target runs `bin/keyfleet start`. Its [runtime configuration](../config/keyfleet.exs) selects one process with `KEYFLEET_PROCESS`. Both need the approved Regents database connection and the same notebook signing configuration. Use disposable inputs for rehearsals.
 
-Keep `graph` private. Give it a writable copy of the fleet logs at `/data/graph`. A second writer must never use the active volume. The gateway uses `PORT`, the website's `PHX_HOST` and session configuration, the shared SIWA verifier, `KEYFLEET_CODE_NODE` and the `KEYFLEET_HUB_FLEETS` mapping. It publishes the existing verification keys at `/.well-known/hub-jwks.json`. Agents need a request for the `regents` audience. A legacy `keyfleet` receipt cannot authorize a Regents account.
+Keep `graph` private. Give it a writable copy of the fleet logs at `/data/graph`. A second writer must never use the active volume. The gateway uses `PORT`, the website's `PHX_HOST`, `PRIVY_APP_ID` and session configuration, the shared SIWA verifier, `KEYFLEET_CODE_NODE` and the `KEYFLEET_HUB_FLEETS` mapping. It publishes the existing verification keys at `/.well-known/hub-jwks.json`. For an open notebook, the gateway listens on the session's digest topic through PostgreSQL and rechecks the sign-in when the website revokes it. Use the same database for both services. Agents need a request for the `regents` audience. A legacy `keyfleet` receipt cannot authorize a Regents account.
 
 ## Switching and recovery
 

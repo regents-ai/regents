@@ -509,9 +509,15 @@ defmodule Regents.Account.Accounts.SessionAuthority do
   end
 
   defp revoke!(%{revoked_at: nil} = row) do
-    row
-    |> Ash.Changeset.for_update(:revoke, %{}, actor: @actor)
-    |> Ash.update!()
+    revoked =
+      row
+      |> Ash.Changeset.for_update(:revoke, %{}, actor: @actor)
+      |> Ash.update!()
+
+    # The separate notebook gateway shares the database, not this node's PubSub.
+    # PostgreSQL delivers this notice only after the revocation commits.
+    Repo.query!("SELECT pg_notify($1, 'revoked')", [digest_topic(row.lineage_digest)])
+    revoked
   end
 
   defp revoke!(terminal), do: terminal

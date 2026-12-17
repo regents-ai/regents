@@ -487,9 +487,9 @@ defmodule Regents.Keyfleet.Graph.Object do
     # review" is the graph host's rule for a review (`_plan_review` in
     # graph_host/src/keyfleet_graph/host.py), and this read keeps to it: a
     # task not archived, in a project that is active, that
-    # neither the Key nor the wallet submitted, that the Key has not joined
-    # at its current ownership, and that the Key did not change or submit
-    # (`sys.worked`, which never lists the task's creator). A task awaiting
+    # neither the Key nor the wallet submitted, and that the Key has
+    # never joined or worked on. The host also checks earlier joins that
+    # predate the task's persistent worker list. A task awaiting
     # review has no review of its current version, so the Key has not
     # reviewed it either. A task never submitted has no `submitted` to
     # compare, so it is left out.

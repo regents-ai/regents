@@ -90,9 +90,11 @@ defmodule RegentsWeb.Keyfleet.NotebookSocket do
     # A vote that restricts the Key's edits closes the connection.
     :ok = Phoenix.PubSub.subscribe(Regents.PubSub, Regents.Keyfleet.Keys.topic(state.fleet_id))
 
-    # A person's Keyfleet sign-in also ends when they sign out there.
-    if state.sign_in_topic,
-      do: :ok = Phoenix.PubSub.subscribe(Regents.PubSub, state.sign_in_topic)
+    # Listen before the sign-in recheck so a concurrent logout cannot fall in between.
+    if state.sign_in_topic do
+      :ok = Phoenix.PubSub.subscribe(Regents.PubSub, state.sign_in_topic)
+      Postgrex.Notifications.listen!(Regents.Notifications, state.sign_in_topic)
+    end
 
     case state.holder do
       {:agent, agent} ->
@@ -168,6 +170,10 @@ defmodule RegentsWeb.Keyfleet.NotebookSocket do
 
   def handle_info(:open_longest, state),
     do: {:stop, :normal, {1008, @longest_reason}, state}
+
+  # The database notice is a hint. Only the sign-in and membership records decide.
+  def handle_info({:notification, _, _, topic, "revoked"}, %{sign_in_topic: topic} = state),
+    do: recheck(state)
 
   def handle_info({Regents.Account.Accounts.SessionAuthority, :revoked}, state),
     do: {:stop, :normal, {1008, @signed_out_reason}, state}
