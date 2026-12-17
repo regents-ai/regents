@@ -1901,7 +1901,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-hub__cli-copy">
           <h2 id="cloak-hub-cli-heading">Install via Homebrew &amp; CLI</h2>
           <p>
-            Homebrew installs Cloak 0.11.5 (1517) and adds <code>cloak</code>
+            Homebrew installs Cloak 0.11.7 (1636) and adds <code>cloak</code>
             to your PATH.
             Both update channels offer the same Mac build. Keep your current channel.
             Choose <strong>Check for Updates</strong>
@@ -2007,9 +2007,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
                 credentials over bundled Tor, cover traffic, and local style rewriting.
               </li>
               <li>
-                <strong>All modes:</strong> Adds opt-in TEE / ZDR cloud providers (14 providers
-                including NEAR AI, Venice, Boundless, Surplus, Phala, Chutes — plus Pearl Inference
-                &amp; Malibu in 0.11.0 Beta) with per-thread switching.
+                <strong>All modes:</strong> Adds opt-in TEE / ZDR cloud providers (21 cloud routes
+                across 20 groups, including NEAR AI, Venice, Boundless, Surplus, Phala, Chutes,
+                Pearl Inference, Arcium Blackthorn, MegaETH Gray.ai, Malibu &amp; Antseed) with
+                per-thread switching.
               </li>
             </ul>
             <div class="cloak-hub__secondary-links">
@@ -2031,7 +2032,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
             </p>
             <p class="cloak-hub__trust-note">
               Our <strong>50 TLA+ formal models</strong>
-              (233 configs), <strong>13 Lean 4 theorems</strong>, and <strong>6 Z3 proofs</strong>
+              (233 configs), <strong>21 Lean 4 theorems</strong>, and <strong>6 Z3 proofs</strong>
               check
               wallet spend invariants, PolicyEpoch &amp; Security Profile lockouts, and firewall
               rules — they verify those modeled properties, not an independent code audit.

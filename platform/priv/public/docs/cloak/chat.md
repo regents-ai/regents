@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · {{cloak_docs_release}} Win/Linux Beta)**
 
 Open **Chat** with `⌘⌥1` on Mac or `Ctrl+Alt+1` on Windows and Linux. Check the selected model and where it runs before sending a message.
 
@@ -32,6 +32,8 @@ Switch to a **Cloud AI** mode to choose:
 2. **Right pill — Model:** Pick from the provider's live `/v1/models` catalog (or signed overlay) with context length, reasoning/tool tags, and per-million-token pricing shown upfront.
 
 If your active **Security Profile** is **`Local only`**, cloud providers show as locked with a clear explanation; under **`Anon only`**, only **`Local`** and **`Anon Inference (zkAPI)`** are unlocked.
+
+On Mac, the **Anon Inference** privacy dots stay visible when Tor is paused. Check Tor’s status before sending. The dots alone don’t mean Tor is running.
 
 ## Diverse Startup Suggestions, Attachments, Voice & Pop-Outs
 

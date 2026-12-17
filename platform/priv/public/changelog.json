@@ -3256,6 +3256,45 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "mac-0-11-7-stable-1636",
+          "date": "2026-12-17",
+          "version": "Mac 0.11.7 Stable (1636) · Windows & Linux 0.11.5 Beta",
+          "title": "Cloak 0.11.7 for Mac simplifies gallery cards and puts pending proposals one click away",
+          "summary": "Mac Stable, Beta and Homebrew now offer 0.11.7-1636. This Mac-only update builds on 0.11.6 with clearer gallery controls, a Pinned list in Work and fixes for Chat and runtime updates. Windows and Linux installers remain on 0.11.5 Beta (windows-0.11.5 and linux-0.11.5).",
+          "improvements": [
+            "In the Cloud, Work, Private and Regents galleries, hover over a card or focus it with the keyboard to see the pin toggle, external link arrow and Open button. The arrow’s clickable area matches its rounded square. Pinned cards always show a blue notch in the upper-right corner.",
+            "The Work sidebar replaces Pinned & Active with Pinned. Only integrations you pin appear there. Click the blue dot beside an integration to open its first pending notification or proposal for review.",
+            "Antseed now leads with serving inference with Antseed Colony and displays the Antseed logo. The Antseed and Darkbloom links open antseed.com and darkbloom.dev. Pearl now leads with running open-weight inference.",
+            "The runtime pack banner shows (+ N over Tor) when additional updates use Tor.",
+            "Published the Apple-notarized Mac disk image (commit b79aa3fdb, 107 MB, 111,793,651 bytes, SHA-256 1d249355843cce139ecd5bcd0c2f68b0cc440bf6e92e75811a730de39db4d9f3, Team ID 367G3Z7G3J). Homebrew pins 0.11.7,1636. Sparkle offers smaller updates from builds 1634 and 1632. All four on-demand runtime packs are notarized and signed with ML-DSA-65. Both checksums.json and SHA256SUMS.txt have verified ML-DSA-65 signatures."
+          ],
+          "fixes": [
+            "Aligned the ETH deposit setup card with the other Chat cards and left room for the feedback button beside the message composer.",
+            "Kept the Anon Inference privacy dots visible when Tor is paused.",
+            "Cloak diagnostics now ignore cloak-desktop crash logs in the Mac app (sh.regents.cloak)."
+          ]
+        },
+        {
+          "id": "three-os-0-11-6-freeze",
+          "date": "2026-12-17",
+          "version": "Mac 0.11.6 Stable (1634) · Windows & Linux 0.11.5 Beta",
+          "title": "Cloak 0.11.6 for Mac adds MegaETH Gray.ai, Arcium Blackthorn, Gnosis VPN, Monerium and Visa TAP",
+          "summary": "Mac Stable, Beta and Homebrew now offer 0.11.6-1634, the final legacy release before the GPUI rewrite. The Windows and Linux installers remain on 0.11.5 Beta (windows-0.11.5 and linux-0.11.5) while their 0.11.6 builds are queued. Cloak 0.11.6 includes 165 MCP tools across 23 authorization domains (including macOS-only cloak_aztec_status) and 22 routes (1 local and 21 cloud across 20 groups). Verification covers 50 TLA+ models (233 configurations), 21 Lean 4 CloakPPv2 theorems (3 models, 0 sorryAx), 6 Z3 checks and 196 trace checks. Mainnet use remains locked for Aztec, PQAI Ethereum, SEAL, Tacit/STARFISH, Zama, RAILGUN and Zcash pending independent audit.",
+          "improvements": [
+            "Published the Apple-notarized Mac 0.11.6-1634 disk image (commit e23307a91, 106 MB, 110,722,546 bytes, SHA-256 949d458f189d3cad7d6cfb8e376881540bd4c31b03d4594931c19b6daff02313, Team ID 367G3Z7G3J) and four on-demand runtime packs. The Beta feed (f6f7b94c5) and Homebrew cask 0.11.6,1634 (8a9a1aa) match Stable. Verified ML-DSA-65 signatures are available for checksums.json and SHA256SUMS.txt.",
+            "New Cloud AI routes — MegaETH Gray.ai & Arcium Blackthorn: Added MegaETH Gray.ai (api.gray.ai/v1, zero-retention Intel TDX confidential VM gateway, signed x-receipt-id receipts tagged proofReceivedUnverified for local gray-lane-verify, Trusted Hosts vs Open Market x-gray-routing, 4 catalog models, gCREDIT billing on MegaETH chain 4326, Direct API Standard v2.9 supplier validator, and 4 local-only cloak_gray_* MCP tools) and Arcium Blackthorn (confidential GPU-only inference splitting trust across NVIDIA H100/B300 CC GPUs and Arcium's pinned 3-party Ed25519 MPC roster via a local loopback blackthorn serve sealing bridge, and 5 read-only cloak_blackthorn_* MCP tools).",
+            "New Private rails — Gnosis VPN & Monerium: Added Gnosis VPN (HOPR incentivized mixnet protocol v10, SHA-256-pinned gnosis_vpn-ctl/root/worker binaries, Gnosis Chain 100 Safe wxHOPR & node xDai exact u128 wei formatting, Tor-vs-HOPR boundary separation, unconditional Local only / Offline Session teardown, and 4 local-only cloak_gnosis_vpn_* MCP tools) and Monerium (API v2 SEPA Instant IBAN <-> EURe across Gnosis, Base, Ethereum, and Polygon, OAuth 2.0 PKCE + EIP-4361 SIWE linking, local ERC-7730 clear-signing, pre-broadcast anti-double-send journaling, independent durable daily spend accounting, and 4 local-only cloak_monerium_* MCP tools).",
+            "Taskmarket & Visa TAP (26 cloak_tm_* + 5 cloak_visa_*): Expanded Taskmarket to 26 cloak_tm_* MCP tools and added Visa TAP / Work -> Visa integration with 5 cloak_visa_* MCP tools (cloak_visa_status, cloak_visa_list_tasks, cloak_visa_draft_save, cloak_visa_review_draft, cloak_visa_propose_submission), folding the redundant Visa Wallet sub-tab into Overview and locking CLI pin & HTTPS checks.",
+            "Spotlight 10x upgrades — Antseed, Pearl, NEAR AI, Venice, POIDH & Yukon: Shipped Antseed 10x (extracted antseed Tauri module, antscan.co 5,000-offer marketplace parity), Pearl 10x (full 3-OS parity, viaTor receipt stamping, concurrency & residency audit fixes), NEAR AI 10x (E2EE v4 two-stage streaming with honest unverified-until-complete indicator, strict streaming: false buffering when require_signature is set, sanitize_near_door_body coding-agent schema sanitizer, and persisted model_key / gateway_tls_key_sha256 receipt proofs), Venice 10x (topUp wedge fix, pre-charge SpendLedger, and offline holdings), plus updated POIDH (8 cloak_poidh_* tools incl. cloak_poidh_propose_tx) and Yukon (6 cloak_yukon_* tools) coverage.",
+            "RAILGUN / Privacy Pools v2 & 21 Lean 4 theorems: Expanded Lean 4 CloakPPv2 verification from 13 to 21 machine-checked theorems (3 models, 0 sorryAx), adding the GF(2) carry-witness gadget, ENSIP-10 resolution over Tor, a SIGKILL crash-recovery harness, parser deduplication with nonzero tx hash enforcement, and hardened RAILGUN/PPv2 state machines and action-graph UX.",
+            "Cross-integration 0.11.6 lanes — SIWA, Arkhai, Bio/Molecule, Aztec, Tacit & Malibu: Added 4 cloak_siwa_* MCP tools (MCP tool-call grants, Wall check-in, custody hint), Arkhai SCM ERC-7730 clear-sign / ApprovalBindingV3 / batch reconcile, Bio/Molecule 3-OS 10x parity (zero-alloc 3D studio, virtualized lists), Aztec Revolut zkTLS -> zk.money desktop-mobile handoff v1, Tacit 10x with cloak_tacit_journal_status and starfish journal hardening, and Malibu 10x live pool telemetry with 3-OS Cloud Client parity and +2 MCP tools."
+          ],
+          "fixes": [
+            "Watchdog freeze-wave hardening across Antseed, Pearl, NEAR AI, Venice, RAILGUN/PPv2, Taskmarket/Visa, Arcium Blackthorn, Gnosis VPN, Monerium, SIWA, Arkhai, Bio/Molecule, Aztec, Tacit, and Malibu (monotonic revision/generation checks, lock-free vault reads, strict bare-origin/HTTPS enforcement, and unconditional offline teardown).",
+            "Updated the installation guide with Mac build 1634 checksums and signing details. Added guides for MegaETH Gray.ai, Arcium Blackthorn, Gnosis VPN, Monerium and Zcash."
+          ]
+        },
+        {
           "id": "three-os-0-11-5-1517",
           "date": "2026-12-16",
           "version": "Mac 0.11.5 Stable (1517) · Windows & Linux 0.11.5 Beta",

@@ -88,7 +88,8 @@ defmodule RegentsWeb.PublicDocuments do
   alias RegentsWeb.Techtree.PublicDocuments, as: TechtreeDocuments
 
   @paper_share_heading "Daily Research Papers Reviewed by ChatGPT Pro"
-  @cloak_docs_release "0.11.5"
+  @cloak_docs_release "0.11.7"
+  @cloak_docs_windows_linux_beta "0.11.5"
   @site_name "Regents Labs"
   @description "The community-owned agentic product lab behind Patchbay, Autolaunch, Techtree, Keyfleet and Cloak. Explore REGENT staking, redemption and developer documentation."
 
@@ -2576,6 +2577,10 @@ defmodule RegentsWeb.PublicDocuments do
       markdown
       |> String.replace("{{key_facts}}", @key_facts)
       |> String.replace("{{tools}}", @tool_table)
+      |> String.replace(
+        "{{cloak_docs_release}} Win/Linux Beta",
+        "#{@cloak_docs_windows_linux_beta} Win/Linux Beta"
+      )
       |> String.replace("{{cloak_docs_release}}", @cloak_docs_release)
 
     filled =

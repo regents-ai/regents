@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · {{cloak_docs_release}} Win/Linux Beta)**
 
 **[Venice](https://venice.ai)** (`api.venice.ai/api/v1`) is built around permissionless, uncensored open-weight inference with flexible privacy-first billing: pay via **Base `USDC` HTTP `x402` (`EIP-3009`)**, a **Venice API key** / **$DIEM** balance, or a **self-custodial card / Stripe Link / Apple Pay** top-up straight into your Base wallet—all without locking yourself into centralized model filters or surveillance subscriptions.
 
@@ -6,7 +6,7 @@
 
 > **How Venice connects Cloak's five pillars:** Inside Cloak, **Venice** powers private open-weight turns in [Chat](/docs/cloak/chat), streaming tool calls inside [Connected Apps (Cloak Incognito)](/docs/cloak/apps), and **Privacy Pools v2 → Venice AI** funding inside [Private Funds](/docs/cloak/private/privacy-pools-v2) (`ppUSDC → USDC` unwrapped cleanly into an isolated Venice Base wallet over Tor). Every prompt passes **Private Data Mask** and (when Tor is on) **`Qwen 3.5 9B`** local style rephrasing before leaving your machine.
 
-## Top Stories & `0.11.0-1188` Mac Beta Hardening
+## Top Stories & `0.11.6` Venice 10x Hardening
 
 1. **Pre-Touch-ID balance, minimum, and policy checks on Base `USDC` `x402`:** Before prompting for Touch ID on a Base `USDC` `x402` top-up, Cloak verifies your live Base `USDC` balance, confirms the amount meets Venice's live minimum top-up, and checks your local **Spend Guardrails** (Base enabled + case-insensitive recipient match)—telling you immediately if a top-up would fail instead of asking you to sign.
 2. **Gasless Base outbound, safe interruption recovery, and clear DIEM separation:** Signed `EIP-3009` authorizations let you top up Venice or bridge out of Base `USDC` with `$0` Base `ETH` for gas. If a top-up is interrupted mid-flight or Cloak restarts while settlement is uncertain, **`VeniceTopUpGuard`** pauses new top-ups until balance state is confirmed so you are never double-charged. Cloak displays daily `DIEM` credits, USD account balances, and read-only Base staking watch balances separately from your Base `USDC` `x402` wallet.
@@ -61,6 +61,6 @@ Run defensive vulnerability triage, fiction writing, or red-team brainstorming a
 - **Capabilities:** `streaming: true`, `tools: true`, `structuredOutputs: true`, `cancellationSemantics: "streamAbortBestEffort"`, `torSupport: "testedSupported"`, `requiredProfile: "privateCloud"`.
 - **Auth & custody:** Separate Base wallet (`sh.regents.cloak.venice-wallet`), `EIP-4361` SIWE auth, `EIP-3009` `x402` `$5+` minimum top-up, or Venice API key / `$DIEM`. Default hides third-party `Anonymous` tier unless `settings.veniceAllTiers == true` (**Settings → Advanced → Venice Anonymous**).
 - **Privacy matrix:** `executionLocation: "directCloudHost"`, `accountLinkage: "singleWallet"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "servingHostOnly"`, `verificationStatus: "none"`, `paymentVisibility: "onchainWallet"`.
-- **4-state status:** Active in `0.10.6` and hardened in `0.11.0-1188` Mac Beta across macOS, Windows, and Linux (`VeniceMode.swift` checks live balance, minimum, and `SpendPolicy` before `OwnerAuth`; `VeniceTopUpGuard` blocks duplicate top-ups across restarts until confirmed; `SecRandomCopyBytes` nonces; `Venice E2EE` explicitly non-runnable).
+- **4-state status (`0.11.6`):** Venice 10x active across macOS, Windows, and Linux (`VeniceMode.swift` checks live balance, minimum, and `SpendPolicy` before `OwnerAuth`; `VeniceTopUpGuard` blocks duplicate top-ups across restarts until confirmed; `0.11.6` fixes the `topUp` wedge, pre-charge `SpendLedger` accounting, deallocation cleanup, and offline holdings handling; `SecRandomCopyBytes` nonces; `Venice E2EE` explicitly non-runnable).
 
 </details>

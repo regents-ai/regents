@@ -1,6 +1,6 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · {{cloak_docs_release}} Win/Linux Beta)**
 
-Cloak `0.11.0` Beta introduces a dedicated **Science & Bio** workspace (**Work → Bio & Molecule**, plus first-class **marimo Notebooks** and local **`BioEmu2-MLX`** protein sampling on Apple Silicon)—designed for offline-first computational biology with explicit legal and encryption honesty boundaries.
+Cloak `0.11.6` (**Bio & Molecule 3-OS 10x**) delivers a dedicated **Science & Bio** workspace (**Work → Bio & Molecule**, plus first-class **marimo Notebooks** and local **`BioEmu2-MLX`** protein sampling on Apple Silicon)—designed for offline-first computational biology with explicit legal and encryption honesty boundaries, cross-OS parity, zero-alloc 3D studio rendering, and virtualized lists.
 
 > **Mandatory honesty disclosures (shown in-app and enforced in `cloak-core::science`):**
 > - **Legal / IP boundary:** Cloak never equates token balances with legal patent ownership and always displays **`Rights interpretation: Not computed by Cloak`**.
@@ -14,7 +14,7 @@ Cloak `0.11.0` Beta introduces a dedicated **Science & Bio** workspace (**Work �
 2. **Analyze in local `marimo` notebooks with one `Run` button (`Local → Notebooks`):** Click **Open BioEmu2 Notebook** to launch a built-in reactive Python notebook (`.py` with PEP 723 metadata) with network **Off** and **`Wallet Signing: Forbidden (Proposals Only)`**, then click **Run** to open an authenticated local `127.0.0.1` session—or export `wasmHtml`, `html`, `pdf`, `ipynb`, `script`, `markdown`, or `sessionSnapshot`. *Runtime honesty:* live preview on macOS runs local `marimo` with network proxy off (needed for Apple Silicon Metal/MLX); **WASM Policy** checks WASM package compatibility for `wasmHtml` export, while true **Sealed VM** live notebook execution is planned and not yet live on macOS.
 3. **Collaborate with personal agents and cross the Molecule Lab Airlock safely (`Research` / `Labs`):** Connected coding agents (Claude Code, Codex, Hermes, Pi) access 24 typed local MCP tools (`12` Bio/Molecule/Science tools + `12` Notebook tools) to synthesize literature, inspect notebook cells, propose cell edits (`cloak_notebook_propose_cell_edit`), or stage a Molecule Lab file (`cloak_mol_stage_upload`)—never committing edits, running cells, or uploading without your review. Staging rejects symlinks, scans locally for secrets, PII, and private terms, strips file metadata, freezes the SHA-256 digest, and requires your approval. Observed Base Molecule Lab contracts remain read-only until verified against an official Molecule deployment registry.
 
-## What Ships in `0.11.0` Beta (`origin/beta`)
+## What Ships in `0.11.6` (Bio & Molecule 10x)
 
 1. **Literature-Only Bio Protocol & Honest Molecule Labs Airlock (`BioMoleculeAirlockView`):**
    - Browse public Bio Protocol literature and inspect Molecule Labs openlabs/projects with an **IP X-Ray Airlock** that surfaces explicit non-ZK encryption provenance and **`Rights interpretation: Not computed by Cloak`** before any external action.
@@ -25,10 +25,10 @@ Cloak `0.11.0` Beta introduces a dedicated **Science & Bio** workspace (**Work �
    - Open, inspect, and compare reactive Python **marimo Notebooks** directly inside Cloak with **inline notebook diffs** and an **Evidence Workbench** that links experiment artifacts cleanly to local analysis.
    - **Hard custody rule:** Notebooks are strictly partitioned from wallet signing (**`Wallet Signing: Forbidden (Proposals Only)`**); any proposed action routes through Cloak's human-approved **Unified Cross-App Agent Proposals** inbox.
 
-## Platform Availability
+## Platform Availability (`0.11.6` 3-OS 10x)
 
-- **macOS (`0.11.0` Beta, Apple Silicon):** Full **Bio & Molecule** workspace, 3D Metal PDB viewer, local `BioEmu2-MLX` runner, IP X-Ray airlock, Evidence Workbench, and first-class marimo Notebooks.
-- **Windows 11 & Linux (`0.11.0-beta.1`):** Shared Rust `cloak-core::science` invariants live in the monorepo; native 3D Metal viewer and `BioEmu2-MLX` are Apple Silicon macOS-first features.
+- **macOS (Apple Silicon):** Full **Bio & Molecule** workspace, zero-alloc 3D Metal PDB studio viewer, local `BioEmu2-MLX` runner, IP X-Ray airlock, Evidence Workbench, virtualized lists, live agent workflows, and first-class marimo Notebooks.
+- **Windows 11 & Linux (`0.11.6`):** Full **Bio & Molecule 3-OS 10x** cross-OS workspace parity (virtualized lists, hardened `BioView` async invalidation, live agent workflows, and shared Rust `cloak-core::science` invariants); native Apple Silicon Metal `BioEmu2-MLX` remains macOS-specific.
 
 ## Try combining with…
 
@@ -43,6 +43,6 @@ Cloak `0.11.0` Beta introduces a dedicated **Science & Bio** workspace (**Work �
 
 - **Code paths (`origin/beta` `abfed6d3`):** `core/crates/cloak-core/src/science.rs` (`RIGHTS_INTERPRETATION_NOT_COMPUTED = "Rights interpretation: Not computed by Cloak"`), `app/Sources/RegentsCloak/LocalWork/BioMoleculeAirlockView.swift`, `app/Sources/RegentsCloak/Notebooks/NotebookLibraryView.swift`.
 - **Mandatory invariants:** Always preserve `"Rights interpretation: Not computed by Cloak"` and non-ZK Molecule key-service disclosure; `Wallet Signing: Forbidden (Proposals Only)` in notebooks; 24 local MCP tools (`12` `cloak_bio_*`/`cloak_mol_*`/`cloak_science_*` + `12` `cloak_notebook_*`); bounded `O_NOFOLLOW` async PDB parsing; zero outbound traffic in `Local only` or `Strict Offline Session`; benign conformational/literature scope only.
-- **Status:** Landed on Cloak `origin/main` & `0.11.0-1188` Mac Beta (macOS Apple Silicon first; Windows/Linux UI parity and true Sealed VM / in-app browser WASM live notebook execution are planned, not yet shipped).
+- **Status (`0.11.6`):** Bio & Molecule 3-OS 10x parity (zero-alloc 3D studio, virtualized lists, live agent workflows, hardened `BioView` async invalidation) across macOS, Windows, and Linux; `BioEmu2-MLX` is Apple Silicon macOS-only, and true Sealed VM / in-app browser WASM live notebook execution remain planned.
 
 </details>

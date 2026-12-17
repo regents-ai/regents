@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · {{cloak_docs_release}} Win/Linux Beta)**
 
 **Anon Inference (`zkAPI`)** lets you pay for frontier cloud AI (including Anthropic Claude Sonnet and Opus tiers) from a single Ethereum Mainnet `ETH` deposit—**without giving the inference provider an email, account, reusable wallet address, or static API key**. Inspired by Vitalik Buterin's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793) private AI stack and built on [Open Anonymity's zkAPI](https://zkapi.openanonymity.ai) ([github.com/ethereum/zkapi](https://github.com/ethereum/zkapi)), every single turn proves deposit ownership in zero knowledge inside a NIC-less Sealed Linux MicroVM and leases a brand-new one-time API key over an isolated Tor circuit.
 

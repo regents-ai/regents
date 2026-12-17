@@ -1,8 +1,8 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · {{cloak_docs_release}} Win/Linux Beta)**
 
 **[RAILGUN](https://docs.railgun.org)** is a smart-contract zero-knowledge privacy system on Ethereum and EVM chains that lets users hold and transact ERC-20 tokens inside private **`0zk` balances** without revealing sender addresses, recipients, token types, or amounts on public block explorers. Inside Cloak, RAILGUN sits beside Privacy Pools v2 inside the **Private** workspace—with honest clear labeling of what is active on Test Chain / Sepolia vs compile-locked on mainnet. *(Note: `ERC-5564` stealth address scanning and sweeping are not implemented yet—do not send funds to `st:` stealth addresses.)*
 
-> **Honest `0.11.0-1188` Availability & Mainnet Lock:** RAILGUN mainnet execution (Ethereum, Arbitrum, Polygon) is **compile-time locked** in `0.11.0-1188` Mac Beta and Windows/Linux beta builds until independent cryptographic and protocol audit completes (mainnet CoW/Across swaps and RAILGUN-path AI funding stay quote-preview only). You can test full RAILGUN `0zk` flows today on **Test Chain** and **Sepolia**, or use [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2) for live relayed withdrawals on Base and Ethereum.
+> **Honest `0.11.6` Availability & Mainnet Lock:** RAILGUN mainnet execution (Ethereum, Arbitrum, Polygon) is **compile-time locked** across macOS, Windows, and Linux builds until independent cryptographic and protocol audit completes (mainnet CoW/Across swaps and RAILGUN-path AI funding stay quote-preview only). You can test full RAILGUN `0zk` flows today on **Test Chain** and **Sepolia**, or use [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2) for live relayed withdrawals on Base and Ethereum.
 
 ## Top Stories (Human + Agent): Verify Every Fee & Keep Custody Honest
 
@@ -67,6 +67,6 @@ Test `0zk` address formats, quote previews, and anti-footgun denomination checks
 
 - **Core primitives covered:** `0zk` stealth/UTXO address format, Groth16 zk-SNARK note commitments, Spending Key vs block-scoped Viewing Key, Private Proofs of Innocence (`PPOI`) zero-knowledge exclusion proofs after standby vetting, decentralized Broadcasters encrypting gas compensation inside the ZK proof.
 - **Cloak isolation:** `wallet/engine` routes RPC/relayer traffic via Tor (`IsolateSOCKSAuth`, `pool_max_idle_per_host(0)`), stores secrets inside Data Protection Keychain / DPAPI / Secret Service, exports via password-encrypted `.cloakvault`.
-- **4-state status (`0.11.0-1188` Mac Beta):** Full `0zk` flows open on Test Chain & Sepolia; Chainlink quorum oracle checks (blocking on `chainlink usdc missing`), `exportViewingKey` (30s clipboard auto-clear), and USB-only `hardware_derived_software` custody active; RAILGUN mainnet execution (Ethereum, Arbitrum, Polygon) and CoW/Across swaps remain compile-time locked / quote-preview pending independent audit. Use `privacy-pools-v2` for live shielded Base/Ethereum flows today.
+- **4-state status (`0.11.6`):** Full `0zk` flows open on Test Chain & Sepolia with hardened state machines, action-graph UX, and `effective_security_profile` guards (`0.11.6`); Chainlink quorum oracle checks (blocking on `chainlink usdc missing`), `exportViewingKey` (30s clipboard auto-clear), and USB-only `hardware_derived_software` custody active; RAILGUN mainnet execution (Ethereum, Arbitrum, Polygon) and CoW/Across swaps remain compile-time locked / quote-preview pending independent audit. Use `privacy-pools-v2` for live shielded Base/Ethereum flows today.
 
 </details>

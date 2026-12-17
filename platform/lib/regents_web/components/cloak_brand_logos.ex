@@ -18,6 +18,7 @@ defmodule RegentsWeb.Components.CloakBrandLogos do
     arkhai.svg
     aztec.svg
     bio.png
+    blackthorn.svg
     boundless-dark.svg
     boundless-light.svg
     chutes-dark.svg
@@ -28,6 +29,7 @@ defmodule RegentsWeb.Components.CloakBrandLogos do
     malibu.png
     molecule-dark.svg
     molecule-light.svg
+    monerium.svg
     near-ai.svg
     opengradient-dark.svg
     opengradient-light.svg
@@ -246,6 +248,18 @@ defmodule RegentsWeb.Components.CloakBrandLogos do
       dark: "chutes-dark.svg",
       surface: :adaptive,
       label: "Chutes"
+    },
+    "blackthorn" => %{
+      kind: :single,
+      file: "blackthorn.svg",
+      surface: :full,
+      label: "Arcium Blackthorn"
+    },
+    "monerium" => %{
+      kind: :single,
+      file: "monerium.svg",
+      surface: :full,
+      label: "Monerium"
     }
   }
 
@@ -265,6 +279,8 @@ defmodule RegentsWeb.Components.CloakBrandLogos do
     "/docs/cloak/cloud/akashml" => [%{id: "akashml", label: "AkashML"}],
     "/docs/cloak/cloud/phala" => [%{id: "phala", label: "Phala"}],
     "/docs/cloak/cloud/pearl" => [%{id: "pearl", label: "Pearl Inference"}],
+    "/docs/cloak/cloud/blackthorn" => [%{id: "blackthorn", label: "Arcium Blackthorn"}],
+    "/docs/cloak/cloud/gray" => [%{id: "gray", label: "MegaETH Gray.ai"}],
     "/docs/cloak/private" => [
       %{id: "privacy-pools", label: "Privacy Pools v2"},
       %{id: "railgun", label: "RAILGUN"},
@@ -274,6 +290,9 @@ defmodule RegentsWeb.Components.CloakBrandLogos do
     "/docs/cloak/private/privacy-pools-v2" => [
       %{id: "privacy-pools", label: "Privacy Pools v2"}
     ],
+    "/docs/cloak/private/zcash" => [%{id: "zcash", label: "Zcash"}],
+    "/docs/cloak/private/gnosis-vpn" => [%{id: "gnosis-vpn", label: "Gnosis VPN"}],
+    "/docs/cloak/private/monerium" => [%{id: "monerium", label: "Monerium"}],
     "/docs/cloak/private/kohaku-pq-ethereum" => [%{id: "ethereum", label: "Ethereum"}],
     "/docs/cloak/private/aztec-tacit" => [
       %{id: "aztec", label: "Aztec"},

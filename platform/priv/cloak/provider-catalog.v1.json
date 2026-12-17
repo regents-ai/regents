@@ -575,6 +575,83 @@
         "verificationStatus": "signatureVerified",
         "paymentVisibility": "onchainWallet"
       }
+    },
+    {
+      "id": "blackthorn",
+      "displayName": "Arcium Blackthorn",
+      "doorRoute": "blackthorn",
+      "protocol": "blackthornGpuMpcE2ee",
+      "baseUrl": "http://127.0.0.1:8000/v1",
+      "allowedOrigins": ["http://127.0.0.1:8000", "http://localhost:8000", "https://bt-api.arcium.com"],
+      "allowedPathPrefixes": [
+        "/v1/models",
+        "/v1/chat/completions",
+        "/v1/responses",
+        "/v1/messages",
+        "/v1/messages/count_tokens",
+        "/v1/attestation/policy"
+      ],
+      "authType": "bearerApiKey",
+      "optionalHeaders": [],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": true,
+      "capabilities": {
+        "streaming": true,
+        "tools": true,
+        "structuredOutputs": false,
+        "vision": false,
+        "promptCaching": true,
+        "zdrParameter": false,
+        "regionFilter": false,
+        "proofParameter": true,
+        "upstreamCancellation": false
+      },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "externalLoopback",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": {
+          "kind": "zeroRetentionContract",
+          "policySource": "https://docs.arcium.com/blackthorn/trust-model (Prompts and outputs are AES-256-GCM sealed on device to NVIDIA H100/B300 CC GPU memory with no CPU TEE; host sees ciphertext and traffic timing/size only; Arcium API counts tokens per key for billing)",
+          "checkedAt": "2026-12-16"
+        },
+        "plaintextAccess": "enclaveAfterAttestedE2ee",
+        "verificationStatus": "hardwareAttestedVerified",
+        "paymentVisibility": {
+          "accountBilled": {
+            "meteringDelayNote": "Prepaid credits at arcium.com/blackthorn/portal (HTTP 402 when exhausted); Cloak local daily cap."
+          }
+        }
+      }
+    },
+    {
+      "id": "gray",
+      "displayName": "MegaETH Gray.ai",
+      "doorRoute": "gray",
+      "protocol": "openAiCompat",
+      "baseUrl": "https://api.gray.ai/v1",
+      "allowedOrigins": ["https://api.gray.ai", "https://gray.ai"],
+      "allowedPathPrefixes": ["/v1/models", "/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1/key", "/api/v1/catalog", "/api/v1/incidents", "/api/v1/config"],
+      "authType": "bearerApiKey",
+      "optionalHeaders": ["x-gray-routing", "x-gray-client"],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": true,
+      "capabilities": { "streaming": true, "tools": true, "structuredOutputs": true, "vision": true, "promptCaching": true, "zdrParameter": false, "regionFilter": false, "proofParameter": true, "upstreamCancellation": false },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": { "macos": true, "linux": true, "windows": true },
+      "privacyMatrix": {
+        "executionLocation": "routedGatewayAndHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": { "kind": "zeroRetentionContract", "policySource": "https://gray.ai/docs/privacy-security-authenticity (Zero-retention Intel TDX confidential VM gateway hides account/IP; upstream hosts receive plaintext under their own terms; Responses continuation sealed up to 2h unless store:false)", "checkedAt": "2026-12-16" },
+        "plaintextAccess": "servingHostOnly",
+        "verificationStatus": "proofReceivedUnverified",
+        "paymentVisibility": { "accountBilled": { "meteringDelayNote": "Prepaid gCREDIT balance (1 gCREDIT = $1.00 USD on MegaETH chain 4326); instant USDm/Base USDC deposits or cards; failed turns never charged." } }
+      }
     }
   ],
   "models": [
@@ -787,6 +864,96 @@
       "tools": true,
       "reasoning": false,
       "pricing": { "inputUsdPerMtok": 1.00, "outputUsdPerMtok": 5.00, "cachedInputUsdPerMtok": null }
+    },
+    {
+      "stableId": "blackthorn:qwen4-35b-a3b-bllm",
+      "upstreamModelId": "qwen4-35b-a3b-bllm",
+      "providerId": "blackthorn",
+      "servingProvider": "arcium_blackthorn_gpu_cc",
+      "gateway": null,
+      "hostClass": "nvidia_gpu_cc_mpc",
+      "displayName": "Qwen4-35B-A3B Abliterated (Blackthorn GPU-CC)",
+      "contextWindow": 262144,
+      "maxOutput": 4096,
+      "modalities": ["text"],
+      "tools": true,
+      "reasoning": true,
+      "pricing": { "inputUsdPerMtok": 0.40, "outputUsdPerMtok": 1.20, "cachedInputUsdPerMtok": 0.10 }
+    },
+    {
+      "stableId": "blackthorn:qwen3.8-27b-bllm",
+      "upstreamModelId": "qwen3.8-27b-bllm",
+      "providerId": "blackthorn",
+      "servingProvider": "arcium_blackthorn_gpu_cc",
+      "gateway": null,
+      "hostClass": "nvidia_gpu_cc_mpc",
+      "displayName": "Qwen 3.8 27B Abliterated (Blackthorn GPU-CC)",
+      "contextWindow": 262144,
+      "maxOutput": 4096,
+      "modalities": ["text"],
+      "tools": true,
+      "reasoning": false,
+      "pricing": { "inputUsdPerMtok": 0.30, "outputUsdPerMtok": 0.90, "cachedInputUsdPerMtok": 0.08 }
+    },
+    {
+      "stableId": "gray:deepseek/deepseek-v4.1-flash",
+      "upstreamModelId": "deepseek/deepseek-v4.1-flash",
+      "providerId": "gray",
+      "servingProvider": "gray_market",
+      "gateway": "gray_tdx_gateway",
+      "hostClass": null,
+      "displayName": "DeepSeek V4.1 Flash (Gray.ai)",
+      "contextWindow": 131072,
+      "maxOutput": 16384,
+      "modalities": ["text"],
+      "tools": true,
+      "reasoning": true,
+      "pricing": { "inputUsdPerMtok": 0.17325, "outputUsdPerMtok": 0.693, "cachedInputUsdPerMtok": 0.003465 }
+    },
+    {
+      "stableId": "gray:anthropic/claude-sonnet-5.5",
+      "upstreamModelId": "anthropic/claude-sonnet-5.5",
+      "providerId": "gray",
+      "servingProvider": "gray_market",
+      "gateway": "gray_tdx_gateway",
+      "hostClass": null,
+      "displayName": "Claude Sonnet 5.5 (Gray.ai)",
+      "contextWindow": 1000000,
+      "maxOutput": 128000,
+      "modalities": ["text", "image"],
+      "tools": true,
+      "reasoning": true,
+      "pricing": { "inputUsdPerMtok": 0.588, "outputUsdPerMtok": 2.94, "cachedInputUsdPerMtok": 0.0294 }
+    },
+    {
+      "stableId": "gray:anthropic/claude-opus-5.5",
+      "upstreamModelId": "anthropic/claude-opus-5.5",
+      "providerId": "gray",
+      "servingProvider": "gray_market",
+      "gateway": "gray_tdx_gateway",
+      "hostClass": null,
+      "displayName": "Claude Opus 5.5 (Gray.ai)",
+      "contextWindow": 1000000,
+      "maxOutput": 128000,
+      "modalities": ["text", "image"],
+      "tools": true,
+      "reasoning": true,
+      "pricing": { "inputUsdPerMtok": 1.1865, "outputUsdPerMtok": 5.9325, "cachedInputUsdPerMtok": 0.059325 }
+    },
+    {
+      "stableId": "gray:openai/gpt-6.3-astra",
+      "upstreamModelId": "openai/gpt-6.3-astra",
+      "providerId": "gray",
+      "servingProvider": "gray_market",
+      "gateway": "gray_tdx_gateway",
+      "hostClass": null,
+      "displayName": "GPT-6.3 Astra (Gray.ai)",
+      "contextWindow": 400000,
+      "maxOutput": 128000,
+      "modalities": ["text", "image"],
+      "tools": true,
+      "reasoning": true,
+      "pricing": { "inputUsdPerMtok": 1.50, "outputUsdPerMtok": 6.00, "cachedInputUsdPerMtok": 0.15 }
     }
   ],
   "privacyTaxonomy": {
@@ -920,6 +1087,30 @@
         "modes": [
           { "id": "global", "label": "Global HTTPS", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "none", "runnableByDefault": true, "caveat": "Dynamic GET /models catalog on inference.pearlresearch.ai. Store prompts is Unknown / user declared; verify at platform.pearlresearch.ai." },
           { "id": "enterprise-eu", "label": "Enterprise EU", "baseEnforcedTags": [], "upstreamTags": [], "torGate": "none", "runnableByDefault": true, "caveat": "Strict EU host pinning on inference-eu.pearlresearch.ai — never falls back to Global." }
+        ]
+      },
+      {
+        "providerId": "blackthorn",
+        "catalogIds": ["blackthorn"],
+        "modes": [
+          {
+            "id": "gpu-mpc-e2ee",
+            "label": "GPU-Only CC + 3-Party MPC",
+            "baseEnforcedTags": ["e2ee", "attested"],
+            "upstreamTags": [],
+            "torGate": "none",
+            "runnableByDefault": true,
+            "nonPrivacyBadge": "No CPU TEE · Sigstore Rekor",
+            "caveat": "Removes CPU TEEs from the trust chain: prompts are AES-256-GCM sealed on device by blackthorn serve (127.0.0.1:8000) to NVIDIA H100/B300 GPU protected memory while 3 Arcium MPC parties hold SPDM channel key shares. Host sees ciphertext and traffic timing/size; API key remains account-linked."
+          }
+        ]
+      },
+      {
+        "providerId": "gray",
+        "catalogIds": ["gray"],
+        "modes": [
+          { "id": "trusted-hosts", "label": "Trusted Hosts Only (TDX Exit)", "baseEnforcedTags": [], "upstreamTags": ["attested", "zdr"], "torGate": "grayTor", "toggleGate": "grayTrustedHosts", "runnableByDefault": true, "nonPrivacyBadge": "TDX Exit · Signed Receipts (x-receipt-id)", "caveat": "Zero-retention Intel TDX gateway hides your account & IP and enforces TLS-verified official vendors / AWS Bedrock via x-gray-routing trusted_hosts:true. Upstream hosts receive plaintext under their own terms; verify x-receipt-id locally with gray-lane-verify." },
+          { "id": "open-market", "label": "Open Market (Multi-Provider)", "baseEnforcedTags": [], "upstreamTags": ["attested"], "torGate": "grayTor", "toggleGate": "notGrayTrustedHosts", "runnableByDefault": false, "nonPrivacyBadge": "TDX Gateway · Signed Receipts (x-receipt-id)", "caveat": "Zero-retention Intel TDX gateway routes across anonymous Provider <8-hex> hosts. Serving hosts read prompt plaintext (confidential GPU enclaves not live yet); keep Cloak Privacy Shield enabled." }
         ]
       }
     ]

@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · {{cloak_docs_release}} Win/Linux Beta)**
 
 **[Privacy Pools v2](https://docs.privacypools.com)** (pioneered by **[0xbow](https://0xbow.io)** from Ethereum privacy research) resolves an age-old dilemma in on-chain privacy: how do regular users separate their public wallet history from their ongoing payments **without losing self-custody OR sharing pools with illicit actors?** In Cloak **0.10.6**, Privacy Pools v2 is **live-capable** on **Base (`8453`)**, **Ethereum Mainnet (`1`)**, and **Sepolia (`11155111`)**—hardened with inline `anon_funds_ppv2` pack installation inside Deposit/Withdraw/Transfer, per-transaction rotating Tor circuits, best-fit note selection, inbound note discovery, unified ETH recovery, and Lean 4 formal proofs.
 
@@ -37,16 +37,16 @@ On **Base Mainnet (`8453`)** and **Ethereum (`1`)**, direct plain `USDC` transfe
 - Deposits automatically wrap underlying Base `USDC` into **18-decimal `ppUSDC` Aave yield-bearing shares** via **`PPRouter`** and **`PPYieldTokenZap`**, meaning shielded funds enter and exit transparently as `ppUSDC` / `ppETH` shares (with **0 bps** Base vetting fee on standard enabled assets!).
 - When funding **Private Cloud AI** (**Venice** or **Surplus** Base `USDC` x402, or **OpenGradient `$OPG`**) or **Taskmarket Requester** directly from **Private → Cloud / Work Funding**, Cloak automatically unwraps `ppUSDC → USDC` via `PPRouter.withdrawToUnderlying` straight into a fresh ephemeral target wallet **allocated before broadcast** (`allocated_unfunded`), so you never manage manual zap transactions or lose track of intermediate keys.
 
-## Cloak `0.11.0` Privacy Pools Hardenings
+## Cloak `0.11.6` Privacy Pools Hardenings
 
 Cloak adds heavy defense-in-depth protections around 0xbow's core contracts (`d6d3b8bd`..`156b2628`):
 
 1. **ASP-Independent `Ragequit` & Unconditional Verifier Codehash Checks:** `Ragequit` stays available even if an ASP is unreachable, and Cloak verifies **both** the deposit verifier and ragequit verifier on-chain codehashes unconditionally before signing (`ea832280`).
-2. **Base & L2 ENS Resolution Over Tor:** Resolve `.eth` recipient names (including Base/L2 ENS) exclusively through Cloak's isolated Tor transport across macOS, Windows, and Linux without leaking DNS or clearnet RPC lookups.
+2. **ENSIP-10 & Base / L2 ENS Resolution Over Tor (`0.11.6`):** Resolve `.eth` recipient names (including ENSIP-10 wildcard resolution and Base/L2 ENS) exclusively through Cloak's isolated Tor transport across macOS, Windows, and Linux without leaking DNS or clearnet RPC lookups.
 3. **Per-Transaction Rotating Tor Circuits (`97643144`):** When Tor is active (`Use Tor for Cloak Private Funds`), Cloak rotates Tor exit circuits per relayer/ASP submission and handles Cloudflare/edge HTML challenges cleanly instead of leaking your real IP when an exit node gets rate-limited.
 4. **Bulk-Only ASP Query Firewall (`pp asp bulk-only`):** Cloak downloads full public ASP sets over Tor instead of asking an ASP *"is my specific commitment X approved?"*—preventing timing or membership-query oracle leaks.
 5. **Best-Fit Note Selection, Inbound Note Discovery & Unified ETH Recovery:** Automatically picks clean change/merge note combinations (`1x1` through `5x5` circuits) to minimize leftover "dust" commitments, discovers incoming Privacy Pools v2 notes, surfaces unified ETH recovery, and checks **Chainlink oracle heartbeats** (`1h` ETH/USD, `24h` USDC/USD). *(Do **not** send funds to `ERC-5564` `st:` stealth addresses—incoming stealth Announcement scanning and sweeping are not implemented yet.)*
-6. **Lean 4 Mathematical Verification (`CloakPPv2`):** Cloak formally verifies spent-nullifier monotonicity across verifier upgrades (`cannot_accept_spent_note`, `spend_then_upgrade_rejects_replay`) and integer BN254 value conservation across 3-output splits (`integer_value_conservation`, `output_label_inheritance`) in **13 Lean 4 theorems with zero `sorryAx`**.
+6. **Lean 4 Mathematical Verification (`CloakPPv2`) & SIGKILL Recovery (`0.11.6`):** Cloak formally verifies spent-nullifier monotonicity across verifier upgrades (`cannot_accept_spent_note`, `spend_then_upgrade_rejects_replay`), integer BN254 value conservation across 3-output splits (`integer_value_conservation`, `output_label_inheritance`), and the **`GF(2)` carry-witness gadget** in **`21` Lean 4 theorems (`3` models, zero `sorryAx`)**. Cloak `0.11.6` also adds a **SIGKILL crash-recovery harness**, deduplicates Privacy Pools parsers with strict nonzero tx-hash enforcement, and hardens RAILGUN/PPv2 state machines and action-graph UX.
 
 ## Step-by-Step Setup & Workflow in Cloak
 
@@ -86,7 +86,7 @@ Verify upfront inside **Privacy Audit** that your deposit commitment and key mat
   - **Ethereum Mainnet (`1`):** `ETH` direct + `ppUSDC` / `ppETH` yield shares.
   - **Sepolia Testnet (`11155111`):** Phase 1 testing (`ETH`, `USDC`, `USDT` direct; distinct Sepolia `depositVerifier` `0x6b780f56…`).
 - **Package & runtime:** `@0xbow/privacy-pools-v2-sdk@1.1.0` (`snarkjs@0.7.5`, `circomlibjs@0.1.7`), isolated out-of-process worker (`91 MB` `anon_funds_ppv2`, `PROD_EXCLUSION_OK`), 27 SHA-256-pinned circuits (`deposit`, `ragequit`, `transact_1x1`..`5x5`).
-- **Formal guarantees:** TLA+ (`PrivacyPoolsV2Lifecycle.tla`, `PrivacyPoolsWorkerAndReconcile.tla`, `EphemeralAllocationAndAck.tla`) + **Lean 4 `CloakPPv2`** (`13` theorems across `SpentNullifierMonotonicity.lean` and `ValueConservation.lean`, `0` `sorryAx`).
-- **4-state status:** Live in `0.11.0-1188` Mac Beta (and Windows/Linux `0.11.0-beta.1`) behind in-app Beta Terms + on-demand `anon_funds_ppv2` pack (Base `8453`, Ethereum `1`, Sepolia `11155111`); BN254 Groth16 proofs remain subject to the December 6, 2026 Ethereum Foundation BN254 advisory.
+- **Formal guarantees:** TLA+ (`PrivacyPoolsV2Lifecycle.tla`, `PrivacyPoolsWorkerAndReconcile.tla`, `EphemeralAllocationAndAck.tla`) + **Lean 4 `CloakPPv2`** (`21` theorems across `3` models, `0` `sorryAx`, incl. `GF(2)` carry-witness gadget, `SpentNullifierMonotonicity.lean`, and `ValueConservation.lean`), plus `SIGKILL` crash-recovery harness and `ENSIP-10` over Tor (`0.11.6`).
+- **4-state status (`0.11.6`):** Live across macOS, Windows, and Linux behind in-app Beta Terms + on-demand `anon_funds_ppv2` pack (Base `8453`, Ethereum `1`, Sepolia `11155111`); BN254 Groth16 proofs remain subject to the December 6, 2026 Ethereum Foundation BN254 advisory.
 
 </details>
