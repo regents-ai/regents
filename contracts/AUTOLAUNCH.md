@@ -13,7 +13,7 @@ bin/gate.sh
 
 For the original generation substitute `stocks` for `stocks-v2`. Use `stocks-v3` for the third generation. Run the matching bootstrap once per clean checkout. Sibling projects use those libraries as described below. The original and second generation use Forge 1.5.1 at `b0a9dd9`. The third uses 1.8.6 at `6bad0a6`. Compare the exact inputs in each project's requirements before running its check.
 
-[Frozen V1](v1/README.md) is preserved at its original path from `regents-ai/autolaunch` commit `e23a55c595bc76646937dd9b23b94ddc94d1a170`. Its original verification covers the entire source repository. For that check restore the original Git archive at that commit in a separate directory, restore its recursive submodules, and run `contracts/v1/bin/gate.sh` there. Expect 254 dependency entries and V1 tree `944a3f6870dd840ad1c1822def67054175ce464c`. The library bootstrap above only needs Regents and upstream libraries.
+[V1 setup](v1/README.md#setup) restores the 254 pinned dependency locations and the original C4 capture from the included Git bundle. Run `bin/gate.sh` from `contracts/v1` in a clean Regents checkout. The original Autolaunch revision `e23a55c595bc76646937dd9b23b94ddc94d1a170` recorded V1 tree `944a3f6870dd840ad1c1822def67054175ce464c`. The library bootstrap above only needs Regents and upstream libraries.
 
 See the [Autolaunch license](AUTOLAUNCH-LICENSE) and [original Base records](v1/deployments/base-mainnet/README.md). Keep the earlier [Regents integration](src/autolaunch/) separate.
 

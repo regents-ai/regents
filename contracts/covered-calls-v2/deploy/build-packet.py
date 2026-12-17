@@ -128,7 +128,7 @@ def main() -> None:
         "chain_id": CHAIN_ID,
         "status": "prepared, not sent",
         "source": {
-            "repository": "regents-ai/autolaunch",
+            "repository": "regents-ai/regents",
             "commit": run("git", "log", "-1", "--format=%H", "--", *source_paths, cwd=REPO),
             "file": "contracts/covered-calls-v2/src/CoveredCallsV2.sol",
             "solady_revision": dependencies["solady"]["revision"],
