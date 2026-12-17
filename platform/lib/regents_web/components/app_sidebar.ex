@@ -8,7 +8,7 @@ defmodule RegentsWeb.Components.AppSidebar do
   @regents_paths ~w(/app /account /stake /redeem /pair /regents /docs /agents /start /siwa /admin)
   @autolaunch_paths ~w(/autolaunch/app /autolaunch/auctions /autolaunch/tokens
     /autolaunch/portfolio /autolaunch/create /autolaunch/earn /autolaunch/trade
-    /autolaunch/agent-business /autolaunch/stock /autolaunch/convert /autolaunch/stocks
+    /autolaunch/agent-business /autolaunch/stock /autolaunch/options /autolaunch/convert /autolaunch/stocks
     /autolaunch/regent /autolaunch/agents /autolaunch/how-it-works)
   @techtree_paths ~w(/techtree/app /techtree/environments /techtree/failures /techtree/results /techtree/wallet-bench /techtree/train
     /techtree/climbs /techtree/account/orders /techtree/account/projects /techtree/track
@@ -600,6 +600,7 @@ defmodule RegentsWeb.Components.AppSidebar do
     for {true, link} <- [
           {Regents.Autolaunch.CoveredCalls.Deployment.enabled?(),
            {"Covered Calls", "/autolaunch/stock/covered-call"}},
+          {Regents.Autolaunch.Options.Config.enabled?(), {"Options", "/autolaunch/options"}},
           {Regents.Autolaunch.Exposure.Deployment.enabled?(),
            {"After-hours", "/autolaunch/stock/isolated-afters"}}
         ],
@@ -715,6 +716,7 @@ defmodule RegentsWeb.Components.AppSidebar do
 
   defp inferred_section_path("/autolaunch/stocks" <> _), do: autolaunch_trade_root()
   defp inferred_section_path("/autolaunch/stock" <> _), do: autolaunch_trade_root()
+  defp inferred_section_path("/autolaunch/options" <> _), do: autolaunch_trade_root()
   defp inferred_section_path("/autolaunch/auctions" <> _), do: autolaunch_trade_root()
   defp inferred_section_path("/autolaunch/tokens" <> _), do: autolaunch_trade_root()
   defp inferred_section_path("/autolaunch/create" <> _), do: autolaunch_trade_root()

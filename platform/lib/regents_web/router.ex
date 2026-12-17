@@ -2051,6 +2051,8 @@ defmodule RegentsWeb.Router do
     post "/wallet/revoke/steps", WalletController, :revoke_steps
     get "/covered-calls/:symbol", MarketApiController, :covered_calls_book
     post "/covered-calls/:symbol/quote", MarketApiController, :covered_calls_quote
+    get "/options/markets", OptionsController, :markets
+    post "/options/preview", OptionsController, :preview
   end
 
   scope "/api/v1/autolaunch", RegentsWeb.Autolaunch do
@@ -2058,6 +2060,7 @@ defmodule RegentsWeb.Router do
 
     get "/me/positions", AgentApiController, :my_positions
     get "/me/covered-calls/:symbol", MarketApiController, :covered_calls_mine
+    get "/me/options", OptionsController, :my_positions
     get "/me/after-hour-stocks/:series", MarketApiController, :exposure_mine
     get "/me/earn", MarketApiController, :earn_mine
   end
@@ -2069,6 +2072,7 @@ defmodule RegentsWeb.Router do
     patch "/drafts/:kind", AgentApiController, :save_draft
     get "/positions", AgentApiController, :positions
     get "/covered-calls/:symbol/positions", AgentApiController, :covered_calls_positions
+    get "/options/positions", OptionsController, :agent_positions
     post "/covered-calls/:symbol/steps", AgentApiController, :covered_calls_prepare
     get "/after-hour-stocks/:series/holdings", AgentApiController, :exposure_holdings
     post "/after-hour-stocks/:series/steps", AgentApiController, :exposure_prepare
@@ -2185,6 +2189,7 @@ defmodule RegentsWeb.Router do
       live "/regent", RegentLive, :regent
       live "/convert", RegentLive, :convert
       live "/stock/covered-call", CoveredCallsLive, :index
+      live "/options", OptionsLive, :index
       live "/stock/isolated-afters", ExposureLive, :show
       live "/earn", EarnLive, :index
       live "/trade", TradeLive, :index

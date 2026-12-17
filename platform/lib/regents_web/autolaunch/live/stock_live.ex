@@ -127,6 +127,17 @@ defmodule RegentsWeb.Autolaunch.StockLive do
         >
           Write covered call
         </.link>
+        <.link
+          :if={
+            Regents.Autolaunch.Options.Config.enabled?() and @chain == :base and
+              is_binary(@stock.token_address) and @stock.token_address != ""
+          }
+          id="stock-options"
+          navigate={~p"/autolaunch/options?token=#{@stock.token_address}"}
+          class="rg-button rg-button--secondary"
+        >
+          Compare options
+        </.link>
         <.link :if={@stock.sibling} navigate={@stock.sibling.url} class="standalone-link">
           View {@stock.sibling.symbol} on {String.capitalize(@stock.sibling.chain)}
         </.link>

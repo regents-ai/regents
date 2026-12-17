@@ -83,6 +83,10 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
     "/autolaunch/trade" =>
       {"Trade",
        "Aggregate live Base DEX routes (native ETH, 1-hop & 2-hop Uniswap V3, Aerodrome Slipstream & V2, any ERC-20) and 24/7 tokenized stocks on Robinhood Chain."},
+    "/autolaunch/options" =>
+      {"Options",
+       "Compare Base covered calls and cash-secured puts across venues and inspect existing " <>
+         "positions and deadlines in a read-only preview."},
     "/autolaunch/blog" => {"Blog", "Articles and announcements from Autolaunch."},
     "/autolaunch/unavailable" =>
       {"Unavailable", "Autolaunch is not available in this jurisdiction."},

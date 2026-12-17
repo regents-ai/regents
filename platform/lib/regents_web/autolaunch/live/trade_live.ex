@@ -879,6 +879,9 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           <p>
             Compare live swap quotes on Base and Robinhood Chain.
             <.link navigate={~p"/autolaunch/stocks"}>Browse stocks</.link>
+            <span :if={Regents.Autolaunch.Options.Config.enabled?()}>
+              · <.link navigate={~p"/autolaunch/options"}>Compare options</.link>
+            </span>
           </p>
         </div>
         <P.last_read

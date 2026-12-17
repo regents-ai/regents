@@ -665,6 +665,26 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             session_lease={@session_lease}
             current_human_id={@human_id}
           />
+          <section
+            :if={Regents.Autolaunch.Options.Config.enabled?()}
+            id="portfolio-options-link"
+            class="portfolio__section"
+            aria-labelledby="portfolio-options-title"
+          >
+            <h2 id="portfolio-options-title" class="portfolio__title">Options &amp; deadlines</h2>
+            <p class="portfolio__hint">
+              Track options positions and exercise deadlines across venues. Covered Calls V2
+              balances stay listed above and are never double-counted.
+            </p>
+            <div class="portfolio__buttons">
+              <.link
+                navigate="/autolaunch/options?tab=positions"
+                class="rg-button rg-button--secondary"
+              >
+                Open Options positions
+              </.link>
+            </div>
+          </section>
           <.live_component
             :if={Regents.Autolaunch.Exposure.Deployment.enabled?()}
             module={RegentsWeb.Autolaunch.ExposurePortfolioComponent}
