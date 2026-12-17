@@ -455,11 +455,7 @@ defmodule Regents.Keyfleet.Chain.Scanner do
         Regents.Keyfleet.Code.end_access(fleet_id)
         Regents.Keyfleet.Notebooks.end_access(fleet_id)
 
-        Phoenix.PubSub.broadcast(
-          Regents.PubSub,
-          Keys.topic(fleet_id),
-          {:keys_changed, fleet_id, Enum.map(records, & &1.token_id)}
-        )
+        Regents.Keyfleet.AccessCache.keys_changed(fleet_id, Enum.map(records, & &1.token_id))
     end
 
     if present != [] do

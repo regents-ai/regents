@@ -2,7 +2,7 @@
 
 A Foundry workspace, built with forge 1.8.6, pinned to Solidity 0.8.26 with
 OpenZeppelin 5.7.0 and forge-std 1.9.7 vendored as git submodules under
-`contracts/lib`. Everything lives on Base (chain 8453).
+`contracts/keyfleet/lib`. Everything lives on Base (chain 8453).
 
 Every key of every fleet is a token of one ERC-721 collection, `KeyfleetKeys`,
 named "Keyfleet" with the symbol KEYFLEET. Each fleet is four contracts the
@@ -67,7 +67,7 @@ All live Keyfleet v1 contracts below are deployed and verified on Base Mainnet (
 | `AutolaunchFactory` (Revstake v2) | `0xf4F591E63f4B6d8240a150081C1CA7Edfaeb768E` | Fleet token launches bound via `bindLaunchToken` |
 | `RegentsClubPass` (ERC-721) | `0x2208aaDBdEcd47D3B4430b5b75a175f6d885D487` | 1:1 Pass eligibility for Regents Club Keys 1–1,998 |
 | Regents Safe (Base) | `0x9fa152B0EAdbFe9A7c5C0a8e1D11784f22669a3e` | Phase opener, keeper, and 2.5% ERC-2981 resale royalty recipient |
-| `KeyfleetInfluencerFactory` (v2) | `0x63F298495a3eBdD5A1DEC757cD16dd6E50640505` | Deterministic CREATE2 via Arachnid proxy (`0x4e59b44847b379578588920cA78FbF26c0B4956C`), salt `keccak256("keyfleet.influencer.factory.v2")` (`contracts/deployments/base.influencer-v2.json`; pre-broadcast on Base mainnet) |
+| `KeyfleetInfluencerFactory` (v2) | `0x63F298495a3eBdD5A1DEC757cD16dd6E50640505` | Deterministic CREATE2 via Arachnid proxy (`0x4e59b44847b379578588920cA78FbF26c0B4956C`), salt `keccak256("keyfleet.influencer.factory.v2")` (`contracts/keyfleet/deployments/base.influencer-v2.json`; pre-broadcast on Base mainnet) |
 
 ## Status
 
@@ -276,11 +276,11 @@ first step, never as a closed-form power, and every step rounds up:
   `classicPrice(keyNumber, start)` reads the cent value from
   `KeyfleetClassicPrices.CENTS`, a table of 1,024 two-byte cent values, and
   returns `ceilDiv(cents * start, 10,000,000) * 10,000`: the table scaled by the
-  starting price over 10 USDC and rounded up to the cent. The table is written by
-  `scripts/classic_prices.py` at the repository root, which also writes
-  `platform/lib/keyfleet/fleets/classic_key_prices.txt`, the same prices the
-  site shows; change the script and run `uv run scripts/classic_prices.py`,
-  never either file.
+  starting price over 10 USDC and rounded up to the cent. The same prices appear in
+  `platform/keyfleet/lib/regents/keyfleet/fleets/classic_key_prices.txt`.
+  To reproduce both files, run `python3 scripts/classic_prices.py` in a copy of
+  the original `regents-ai/keyfleet` checkout at `3abf69675984`. The generator
+  writes to the original paths. Keep both generated files unedited.
 
 Fibonacci level supplies are 2, 3, 5, 8, 13, ..., 17,711 at level 20, 28,657 at
 level 21, and so on without end. Key numbers are 1-based and contiguous across
@@ -340,7 +340,7 @@ Key/Shard membership. No trading collateral is custodied by Keyfleet contracts.
 
 ## Contracts v2: Classic v2 (Socialist Bleed) & Influencer Fleets
 
-`contracts/src/v2/` ships two governance-free, immutable architectures alongside
+`contracts/keyfleet/src/v2/` ships two governance-free, immutable architectures alongside
 v1 without modifying any v1 contract (full specification, math proofs, and
 EIP-170 size table in [`src/v2/README.md`](src/v2/README.md)):
 
@@ -362,7 +362,7 @@ EIP-170 size table in [`src/v2/README.md`](src/v2/README.md)):
 2. **Influencer Fleets (`KeyfleetInfluencer`, `KeyfleetInfluencerFactory`):**
    - Standalone sovereign-creator key markets deployed permissionlessly via
      `KeyfleetInfluencerFactory` (deterministic Base CREATE2
-     `0x63F298495a3eBdD5A1DEC757cD16dd6E50640505`; `contracts/deployments/base.influencer-v2.json`),
+     `0x63F298495a3eBdD5A1DEC757cD16dd6E50640505`; `contracts/keyfleet/deployments/base.influencer-v2.json`),
      with zero DAO treasury, zero governance, and a permanent non-sellable
      **Creator Genesis Key #1** (`totalKeys() == 1 + paidSupply >= 1`, rotatable
      via 2-step `proposeCreator` / `acceptCreator`).
@@ -526,7 +526,7 @@ keeps its keys unrevealed; they can still be traded.
 
 On a fleet anyone creates, each key is dealt a card from its fleet's
 remaining cards in on-chain reveal order, using the key's seed, by the rule in
-`platform/priv/decks/README.md`. Keys 1 to N of an N-card deck get deck cards;
+`platform/keyfleet/priv/decks/README.md`. Keys 1 to N of an N-card deck get deck cards;
 key N + 1 onward, on any fleet, uses the trait draw below.
 
 ### Key reveals
@@ -601,8 +601,8 @@ seed `seed`:
   that `u * total` fits in 64 bits and every value with a weight above zero can
   be drawn.
 
-The site draws traits with this rule in `platform/lib/keyfleet/traits.ex`.
-The table's file format is in [../docs/deployment.md](docs/deployment.md).
+The site draws traits with this rule in `platform/keyfleet/lib/regents/keyfleet/traits.ex`.
+The table's file format is in [the historical deployment guide](docs/deployment.md).
 
 The operator writes a known VRF subscription id into the manifest before deployment.
 Funding, consumer setup and Safe ownership may be deferred while all minted Keys
@@ -1674,8 +1674,7 @@ A manifest holds the Safe, the keeper, REGENT revenue staking, the Autolaunch
 factory, the Regents Club Pass, the collection's name, symbol, metadata base and collection metadata
 address, the VRF coordinator, subscription and gas lane, the trait table hash,
 the REGENT buyer's route, and the deck and profile of each founding fleet.
-[../docs/deployment.md](docs/deployment.md) is how to run each step and what
-each refuses.
+[The historical deployment guide](docs/deployment.md) describes the steps and their checks.
 
 Every step refuses a manifest for another chain (`WrongChain`), a gas lane the
 coordinator does not know (`VrfKeyHashUnknown`) and a subscription it does not
@@ -1798,7 +1797,7 @@ Nothing below can be fixed after the fact unless it says so.
    0.25 ETH. One answer can cost up to about 0.001 ETH at the
    lane's cap, and a key whose one request waits unanswered for 24 hours never
    gets a seed (see "Keeping the subscription funded" in
-   [../docs/deployment.md](docs/deployment.md)). The Safe can move the
+   [the historical deployment guide](docs/deployment.md)). The Safe can move the
    collection to another subscription or gas lane later with `setRandomness`,
    and to another coordinator once no key waits for its answer.
 6. **Add the collection as a VRF consumer.** This may wait during fixed-deck

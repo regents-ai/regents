@@ -7,14 +7,15 @@ defmodule Regents.Keyfleet.AccessCache do
   kept, with what the check found.
 
   `end_access/3` clears one subject at once and `end_fleet/2` everyone in one
-  place of a fleet, on this machine only; this process owns the table and
-  hears both. While a release runs two site machines, the other one keeps
-  what it let in until it checks again or stops: within `access_ttl_ms` (30
-  seconds) for notebooks and code, `editor_ttl_ms` (10 minutes) for a hub
-  editor.
+  place of a fleet on this machine. The independent gateway also listens for
+  changes to fleet keys through the database. Each notice clears local Git and
+  notebook admissions and prompts open notebooks to recheck membership.
   """
   use GenServer
 
+  require Logger
+
+  @key_changes "keyfleet_keys_changed"
   @table __MODULE__
   @topic "keyfleet:fleet_access"
   @sweep_interval_ms :timer.minutes(1)
@@ -45,8 +46,30 @@ defmodule Regents.Keyfleet.AccessCache do
   def end_fleet(place, fleet_id),
     do: Phoenix.PubSub.broadcast(Regents.PubSub, @topic, {:end_fleet, place, fleet_id})
 
+  @doc "Tell local readers which Keys changed and ask independent gateways to recheck the fleet."
+  def keys_changed(fleet_id, token_ids) do
+    broadcast(fleet_id, token_ids)
+
+    case Regents.Repo.query("SELECT pg_notify($1, $2)", [@key_changes, fleet_id]) do
+      {:ok, _} -> :ok
+      {:error, _} -> Logger.warning("Could not notify Keyfleet gateways of a membership change")
+    end
+  end
+
+  defp broadcast(fleet_id, token_ids) do
+    Phoenix.PubSub.broadcast(
+      Regents.PubSub,
+      Regents.Keyfleet.Keys.topic(fleet_id),
+      {:keys_changed, fleet_id, token_ids}
+    )
+  end
+
   @impl GenServer
   def init(nil) do
+    if Application.get_env(:regents, :keyfleet_service) == :gateway do
+      Postgrex.Notifications.listen!(Regents.Notifications, @key_changes)
+    end
+
     :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
     :ok = Phoenix.PubSub.subscribe(Regents.PubSub, @topic)
     schedule_sweep()
@@ -54,6 +77,14 @@ defmodule Regents.Keyfleet.AccessCache do
   end
 
   @impl GenServer
+  def handle_info({:notification, _, _, @key_changes, fleet_id}, state) do
+    for place <- [:code, :notebooks],
+        do: :ets.match_delete(@table, {{place, fleet_id, :_}, :_, :_})
+
+    broadcast(fleet_id, [])
+    {:noreply, state}
+  end
+
   def handle_info({:end_access, place, fleet_id, subject}, state) do
     :ets.delete(@table, {place, fleet_id, subject})
     {:noreply, state}
