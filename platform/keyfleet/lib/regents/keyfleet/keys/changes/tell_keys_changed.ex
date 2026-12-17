@@ -16,11 +16,7 @@ defmodule Regents.Keyfleet.Keys.Changes.TellKeysChanged do
       with {:ok, %{fleet_id: fleet_id, token_id: token_id}} <- saved(changeset, result) do
         token_ids = Enum.uniq([token_id | List.wrap(changeset.context[:left_token_id])])
 
-        Phoenix.PubSub.broadcast(
-          Regents.PubSub,
-          Regents.Keyfleet.Keys.topic(fleet_id),
-          {:keys_changed, fleet_id, token_ids}
-        )
+        Regents.Keyfleet.AccessCache.keys_changed(fleet_id, token_ids)
       end
 
       result
