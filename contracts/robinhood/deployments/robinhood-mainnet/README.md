@@ -1,5 +1,21 @@
 # Robinhood Chain: the Memestake ceremony
 
+## Verify the saved deployment
+
+From the Regents repository root, run the offline check for the installed record.
+
+```sh
+cd contracts/robinhood
+python3 ../stocks/bin/ceremony.py render
+```
+
+This command recomputes the packet digest, checks that the recorded source trees
+exist and compares the saved manifest with the packet. The shipped tool has no
+`prepare` mode or replacement for creating a new founder-selected packet.
+The procedure below describes the original deployment and its historical inputs.
+
+## Historical deployment
+
 **Deployed on 23–24 September 2026.** The founder approved packet digest
 `0x410d7a8a45b9b2e31ab0d96a74b56df1750f7cb66d9730d2a1e7d6cdfa8eb811` and sent its 32 creations from
 deployer `0x9b2C414614aEE294202c1219520955EF3B596031`: nonces 0–30 on Robinhood Chain (blocks
@@ -89,21 +105,11 @@ Two files live in this directory, and keeping them apart is the point.
 
 - `mainnet-no-go-packet.json` is a **proposal**, and the sole committed ceremony authority. It
   carries the frozen code identity of every contract the ceremony creates, the build that produced
-  it, the `src/` trees it was rendered from (this package's and the shared Base package's), and,
-  once `../stocks/bin/ceremony.py prepare` has run for the founder's selection and a human has
-  installed its candidate, the deployer, its starting nonce on each chain, the mined hook salt, the
-  six external bindings, the admitted stocks with their pools and feeds, every predicted address on
-  both chains, the observed external state, and the creation topology. `render` renders it deterministically, offline, and compares it byte for
-  byte with this committed copy; the tool never installs a candidate. Every value in it is public;
-  no key, mnemonic, keystore path, endpoint or credential belongs here.
-
-- `deployed-manifest.json` is a **record**. It is empty until the ceremony's receipts are
-  confirmed, and is then populated once, by `record`, from those receipts on both chains, after the
-  founder has named the packet's exact digest and sent the ceremony by hand. No simulated fact may
-  reach it.
-
-Run every tool command from this directory's package root, `contracts/robinhood`, as
-`python3 ../stocks/bin/ceremony.py <mode>`.
+  it, both `src/` trees, the selected deployer and the starting nonce on each chain.
+  It also records the hook salt, the external bindings, the stocks with their pools
+  and feeds, the predicted addresses and the creation order.
+- `deployed-manifest.json` is the **record** of the confirmed receipts for the
+  approved packet on both chains.
 
 ## The whole ceremony
 
@@ -146,50 +152,17 @@ hand, one transaction each:
 4. `setExecutor(address executor)` on the fee hook.
 5. `unpauseLaunches()` on the launchpad, last.
 
-## The values the ceremony consumes
+## Original selection
 
-```bash
-python3 ../stocks/bin/ceremony.py prepare \
-  --deployer 0x... \
-  --usdg 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168 \
-  --cca-factory 0x000000001F26a0044BaA66024e7b6599c61963F8 \
-  --pool-manager 0x8366a39cc670b4001a1121b8f6a443a643e40951 \
-  --position-manager 0x58daec3116aae6d93017baaea7749052e8a04fa7 \
-  --permit2 0x000000000022D473030F116dDEE9F6B43aC78BA3 \
-  --admin-safe 0x... \
-  --base-safe 0x... \
-  --swap-router 0x204FAca1764B154221e35c0d20aBb3c525710498 \
-  --quoter 0x8dc178efb8111bb0973dd9d722ebeff267c98f94 \
-  --admission 0xSTOCK:0xPOOL:0xFEED
-```
+The saved packet fixes the deployer and nonce on each chain, the hook salt,
+the protocol bindings and the admitted stocks. Each admission identifies the
+stock, its USDG pool and its price feed. The observation in the packet records
+the external state at preparation time.
 
-`--admission` repeats, one per admitted stock in ceremony order, each naming the stock token, its
-Uniswap v3 USDG/STOCK pool and its Chainlink USD feed. `prepare` proves each pool on chain: its two
-currencies are exactly USDG and the stock (in either order; the Robinhood pools sort both ways), it
-reports Uniswap's v3 factory (`0x1f7d7550B1b028f7571E69A784071F0205FD2EfA`), and that factory
-registers it for the pair at its fee. It records the stock's symbol, name and decimals, the feed's
-decimals and description, and the code hash of all three, and `rehearse` holds every one of them.
-Candidate pools and feeds, with measured depth, are in
-`artifacts/memestake-splitter/robinhood-route/venue-discovery-2026-09-23.md`.
+## Historical checks before sending
 
-The five protocol bindings above are the addresses verified on Robinhood Chain on 2026-09-22; the
-packet records their live code hashes and `rehearse` holds them. The router (Uniswap's Universal
-Router 2.1.2) and the V4 quoter are Uniswap's own deployments on Robinhood Chain, verified the same
-day; the graph never touches them, but the website trades through them, so `prepare` records them,
-proves each is bound to the selected pool manager, and `site-config` carries them. `prepare` also
-proves USDG reports six decimals, snapshots the admin Safe's owners and threshold, and on Base
-snapshots the USDC and live staking code hashes, the live staking owner and paused flag, and the
-Base Safe's owners and threshold. It reads through the endpoints under `REGENT_ROBINHOOD_RPC_URL`
-and `REGENT_BASE_RPC_URL`, which it never prints.
-
-The hook salt is mined once, offline, by `test-deployment/DeploymentSelection.t.sol` against the
-predicted hook factory, and frozen into the packet. The deployment script imports no miner.
-
-## What the tool proves before anything is sent
-
-- `render` (offline): the hermetic ceremony suite passes under the `deployment` profile; the
-  committed selection re-derives to the same salt and addresses; the packet renders byte for byte;
-  the deployed manifest is the empty record.
+- Before deployment, `render` compared the candidate with the installed packet.
+  The current offline check verifies the deployed record as described above.
 - `rehearse` (read-only endpoints): the deployer's live nonce on each chain still equals the
   committed one; every committed external fact matches the live chains exactly; then both
   deployment scripts are simulated against their chains with no signer and no broadcast, the
@@ -198,7 +171,7 @@ predicted hook factory, and frozen into the packet. The deployment script import
 Both refuse to run beside any signing, keystore, sender or hardware-wallet environment variable, or
 beside a `.env`, `.env.local` or `.envrc` file.
 
-## Sending the ceremony by hand
+## Historical sending procedure
 
 The founder sends each creation from a signer of his own, confirms its receipt against the packet
 (chain, sender, nonce, created address, status) and only then sends the next. If any creation lands
