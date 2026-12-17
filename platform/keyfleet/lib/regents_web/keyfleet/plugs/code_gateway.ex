@@ -465,10 +465,8 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
          {:ok, node, ref} <- Mint.HTTP.request(node, conn.method, path, headers, request_body),
          {:ok, node} <- stream(node, ref, request_body, body) do
       case answer(conn, node, ref, %{status: nil, response: ""}) do
-        {:done, conn, %{status: 200, response: response} = report} ->
-          done.(response)
-          if error = report[:header_error], do: raise(error)
-          conn
+        {:done, conn, %{status: 200} = report} ->
+          finish(conn, report, done)
 
         {:done, conn, %{status: status}} when status in 500..599 ->
           StoreDownError.report("The code store answered #{status} for #{repository}")
@@ -494,6 +492,13 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
 
         refuse(conn, 502, "code_unavailable")
     end
+  end
+
+  # Preserve the original transport failure after recording the store's result.
+  defp finish(conn, report, done) do
+    done.(report.response)
+    if error = report[:header_error], do: raise(error)
+    conn
   end
 
   # The checked body goes to the store from its file, a piece at a time.
