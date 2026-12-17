@@ -21,7 +21,7 @@ defmodule RegentsWeb.Cloak.Journey do
 
   @cloud_providers [
     %{name: "NEAR AI / Phala", detail: "TEE, Proofs"},
-    %{name: "Venice / Pearl", detail: "ZDR, EU"},
+    %{name: "Venice / Pearl", detail: "ZDR · EU Inference"},
     %{name: "Boundless / zkAPI", detail: "Tor, E2EE"}
   ]
 
@@ -115,8 +115,8 @@ defmodule RegentsWeb.Cloak.Journey do
         <p>
           Inspect and scrub cloud prompts before a byte leaves your computer. Cloak Incognito puts
           one PolicyEpoch switch, automatic secret blocking, reversible PII masking, and daily
-          spend caps ahead of 16 cloud providers—including NEAR AI, Venice, Boundless, Surplus,
-          Phala, Pearl, and zkAPI over Tor.
+          spend caps ahead of 20 cloud provider groups—including NEAR AI, Venice, Boundless, Surplus,
+          Phala, Pearl (open-weight inference), Blackthorn, Gray.ai, and zkAPI over Tor.
         </p>
         <div class="ckj-links">
           <a class="go" href="/docs/cloak/claude-code">
@@ -126,8 +126,8 @@ defmodule RegentsWeb.Cloak.Journey do
       </:chapter>
       <:chapter index="03" title="P2P Work to Earn">
         <p>
-          Earn USDC on Taskmarket, serve idle Apple Silicon on Darkbloom (macOS 27+), or compare
-          peer compute on Antseed—all in one supervised cockpit with Bio &amp; Molecule, Yukon,
+          Earn USDC on Taskmarket, serve idle Apple Silicon on Darkbloom (macOS 27+), or serve
+          inference with Antseed Colony—all in one supervised cockpit with Bio &amp; Molecule, Yukon,
           Arkhai SCM, POIDH, IMD, and Malibu (pre-beta credits only) while you hold keys and Touch ID.
         </p>
         <div class="ckj-links">
