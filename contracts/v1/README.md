@@ -8,12 +8,12 @@
 
 Clean Solidity implementation of the founder-frozen Autolaunch V1 system, written and
 maintained by Regents Labs. Autolaunch is the Regent token-launch system; this directory is the
-`contracts/v1` component of the [Autolaunch repository](https://github.com/regents-ai/autolaunch)
+`contracts/v1` component of the [Regents repository](https://github.com/regents-ai/regents)
 and holds the V1 contracts and the required gate that checks them.
 
 Every command below runs from this directory. The gate proves that its script root is exactly
-`contracts/v1` under the repository's Git top level and that the whole repository, not only this
-directory, is one clean Git object; a copy of this tree at another path, a repository rooted here,
+`contracts/v1` under the repository's Git top level and that the tracked repository and all V1 dependencies
+are clean; a copy of this tree at another path, a repository rooted here,
 or build output elsewhere in the checkout fails the gate before anything else runs.
 
 The current candidate adds a non-enumerable factory lookup from payment receiver to launch ID and
@@ -35,7 +35,7 @@ posture is otherwise governed by the required gate and the review described in t
 
 > [!IMPORTANT]
 > Evidence here is local by construction. A local `bin/gate.sh` is the whole evidence; the
-> repository runs no hosted checks, and no CI-green claim is made anywhere in this repository.
+> website checks do not verify this component.
 
 ## The required gate
 
@@ -132,10 +132,13 @@ scratch=$(mktemp -d) && mkdir -p "$scratch/src" \
 # 4. The complete recursive dependency closure, with real git metadata — never a copied
 #    lib/ tree, which leaves the files present but the submodule metadata absent. The roots
 #    are declared in the repository's top-level .gitmodules at contracts/v1/lib/...; this
-#    command may run from any directory in the repository. The URL rewrite is required: one
+#    command runs from contracts/v1. The URL rewrite is required because one
 #    pinned upstream declares an SSH remote for OpenZeppelin.
 git -c url."https://github.com/".insteadOf="git@github.com:" \
-    submodule update --init --recursive
+    submodule update --init --recursive -- .
+
+# 5. Restore the original C4 commit and its direct capture from the local Git bundle.
+git fetch --no-tags "$PWD/c4-capture.bundle" refs/heads/c4-capture:refs/autolaunch/c4-capture
 ```
 
 Step 4 fetches roughly 6 GB of git history and leaves about 1 GB checked out, because the
@@ -143,7 +146,12 @@ frozen closure includes the Optimism monorepo three times over — once under ea
 upstream that depends on it. That cost is the price of freezing the full recursive gitlink
 closure, and it is paid before the gate, not by it.
 
-Then run the gate from this directory:
+Step 5 imports the twelve original commits through the capture into a local reference.
+The source history imported under the Regents paths has different commit IDs. The gate
+still compares the original commit IDs, parent, source trees and baseline file against
+the frozen record. This step needs no access to the old repository.
+
+Then run the gate from this directory.
 
 ```sh
 cd contracts/v1 && bin/gate.sh
