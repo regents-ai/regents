@@ -14,9 +14,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const platformDir = process.argv[2] || "platform";
-const roots = [platformDir, join(platformDir, "autolaunch"), join(platformDir, "keyfleet")];
+
 function siteFiles(folder, ...args) {
-  return roots.map(root => join(root, folder)).filter(existsSync).flatMap(dir => walk(dir, ...args));
+  const files = walk(join(platformDir, folder), ...args);
+  for (const product of ["autolaunch", "keyfleet"]) {
+    const dir = join(platformDir, product, folder);
+    if (existsSync(dir)) files.push(...walk(dir, ...args));
+  }
+  return files;
 }
 
 function walk(dir, exts, ignoreDirNames = new Set()) {
