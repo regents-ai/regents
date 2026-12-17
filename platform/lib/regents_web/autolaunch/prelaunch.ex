@@ -20,6 +20,7 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
     RegentsWeb.Autolaunch.ExposureLive => ~w(refresh tab leg dismiss_done),
     RegentsWeb.Autolaunch.EarnLive => :all,
     RegentsWeb.Autolaunch.TradeLive => :all,
+    RegentsWeb.Autolaunch.StockLive => ~w(show_more_pools),
     RegentsWeb.Autolaunch.UpcomingLive => ~w(filter)
   }
 

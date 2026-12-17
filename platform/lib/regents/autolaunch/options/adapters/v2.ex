@@ -2,7 +2,7 @@ defmodule Regents.Autolaunch.Options.Adapters.V2 do
   @moduledoc false
 
   alias Regents.Autolaunch.CoveredCalls
-  alias Regents.Autolaunch.CoveredCalls.{Deployment, Terms}
+  alias Regents.Autolaunch.CoveredCalls.{Answer, Chain, Deployment, Terms}
   alias Regents.Autolaunch.Options.{Config, Math}
 
   @manage_url "/autolaunch/stock/covered-call"
@@ -25,7 +25,8 @@ defmodule Regents.Autolaunch.Options.Adapters.V2 do
       contract: ctx.contract,
       decimals: ctx.decimals,
       unit: raw_string(ctx.unit),
-      multiplier: ctx.multiplier,
+      multiplier: raw_string(raw["multiplier"]),
+      multiplier_change_at: to_int(raw["multiplier_change_at"]),
       expiries: raw["expiries"] || [],
       series: group_series(offers),
       offers: offers,
@@ -38,6 +39,24 @@ defmodule Regents.Autolaunch.Options.Adapters.V2 do
       read_at_s: ctx.read_at_s
     }
   end
+
+  def stock_exposure(%{stale: false} = book, amount) do
+    case to_int(book.multiplier) do
+      wad when is_integer(wad) and wad > 0 ->
+        %{
+          contract: book.contract,
+          multiplier: book.multiplier,
+          multiplier_change_at: book.multiplier_change_at,
+          shares_raw: raw_string(Chain.shares(amount, wad)),
+          source_time: book.source_time
+        }
+
+      _ ->
+        nil
+    end
+  end
+
+  def stock_exposure(_book, _amount), do: nil
 
   defp build_book_context(raw, now_s) do
     market = raw["market"] || %{}
@@ -55,7 +74,7 @@ defmodule Regents.Autolaunch.Options.Adapters.V2 do
       multiplier: raw_string(raw["multiplier"]) || @default_multiplier,
       quote_asset: Config.usdc_address(),
       read_at_s: read_at_s,
-      stale?: is_integer(read_at_s) and now_s - read_at_s > Config.native_max_age_s(),
+      stale?: is_nil(read_at_s) or now_s - read_at_s >= Config.native_max_age_s(),
       source_time: to_iso(read_at),
       window_s: Terms.exercise_window(),
       fee_bps: Terms.fee_bps()
@@ -86,7 +105,7 @@ defmodule Regents.Autolaunch.Options.Adapters.V2 do
       |> invoke_positions_reader(actor, opts)
       |> handle_positions_input(now_s)
     else
-      load_live_positions(actor, now_s)
+      load_live_positions(actor, opts[:verified_wallet], now_s)
     end
   end
 
@@ -106,7 +125,7 @@ defmodule Regents.Autolaunch.Options.Adapters.V2 do
     end
   end
 
-  defp load_live_positions(actor, now_s) do
+  defp load_live_positions(actor, wallet, now_s) do
     case Deployment.current() do
       {:ok, %{markets: []}} ->
         {:ok, %{positions: [], status: "ok", partial: false, source_time: nil}}
@@ -115,7 +134,7 @@ defmodule Regents.Autolaunch.Options.Adapters.V2 do
         results =
           read_concurrently(
             markets,
-            &CoveredCalls.covered_call_positions(&1.symbol, actor: actor)
+            &wallet_positions(&1.symbol, actor, wallet)
           )
 
         collect_position_results(results, now_s)
@@ -124,6 +143,34 @@ defmodule Regents.Autolaunch.Options.Adapters.V2 do
         {:disabled, %{positions: [], status: "disabled", partial: false, source_time: nil}}
     end
   end
+
+  # The R1 action has already resolved the wallet. Ask the existing Ash
+  # position read to verify it again and use its exact block for USDC.
+  defp wallet_positions(symbol, actor, wallet) do
+    with {:ok, raw} <-
+           CoveredCalls.read_covered_call_positions(symbol, %{wallet: wallet}, actor: actor),
+         {:ok, answer} <- Answer.positions({:ok, raw}) do
+      if Enum.any?(answer.holdings, &(&1.held > 0 and &1.exercise_closes_at > answer.now)) do
+        {:ok, Map.put(answer, :usdc_balance, usdc_balance(raw))}
+      else
+        {:ok, answer}
+      end
+    end
+  end
+
+  defp usdc_balance(raw) do
+    case Chain.balance(Config.usdc_address(), raw.wallet, raw.block,
+           expected_chain_id: Config.base_chain_id()
+         ) do
+      {:ok, balance} -> balance
+      _ -> nil
+    end
+  end
+
+  defp shortfall(payment, funds) when is_integer(payment) and is_integer(funds),
+    do: raw_string(max(payment - funds, 0))
+
+  defp shortfall(_, _), do: nil
 
   defp handle_books_input({:ok, books}, now_s), do: handle_books_input(books, now_s)
   defp handle_books_input({:error, reason}, _now_s), do: {:error, reason}
@@ -341,6 +388,10 @@ defmodule Regents.Autolaunch.Options.Adapters.V2 do
       underlying: Config.downcase_address(market["stock"]),
       contract: Config.downcase_address(market["contract"]),
       source_time: to_iso(raw["read_at"]),
+      unit: to_int(raw["unit"]),
+      chain_time_s: to_int(raw["now"]),
+      usdc_balance: to_int(raw["usdc_balance"]),
+      wallet_balance: raw_string(raw["balance"]),
       window_s: Terms.exercise_window()
     }
 
@@ -354,6 +405,8 @@ defmodule Regents.Autolaunch.Options.Adapters.V2 do
     exp_s = to_int(entry["expiry"])
     dl_s = to_int(entry["exercise_closes_at"]) || if(is_integer(exp_s), do: exp_s + ctx.window_s)
     id_val = raw_string(entry["id"] || entry["listing_id"])
+    payment = exercise_payment(to_int(entry["held"]), to_int(entry["strike_per_token"]), ctx.unit)
+    link = if kind == "bid", do: "tab=bid&bid", else: "listing"
 
     %{
       id: "v2:pos:#{ctx.chain_id}:#{ctx.contract}:#{kind}:#{id_val}",
@@ -366,6 +419,11 @@ defmodule Regents.Autolaunch.Options.Adapters.V2 do
       role: role,
       kind: kind,
       balance_raw: raw_string(entry["held"] || entry["amount"]),
+      wallet_balance_raw: ctx.wallet_balance,
+      chain_time_s: ctx.chain_time_s,
+      underlying_decimals: if(ctx.unit, do: unit_to_decimals(ctx.unit)),
+      exercise_payment_raw: raw_string(payment),
+      strike_due_raw: raw_string(entry["strike_due"]),
       filled_raw: raw_string(entry["filled"]),
       claimable_raw: raw_string(entry["claimable"]),
       refundable_raw: raw_string(entry["refundable"]),
@@ -378,12 +436,18 @@ defmodule Regents.Autolaunch.Options.Adapters.V2 do
       retired: false,
       new_orders_allowed: false,
       settlement_only: false,
-      funding_needed_raw: nil,
-      manage_url: @manage_url,
+      funding_needed_raw: shortfall(payment, ctx.usdc_balance),
+      manage_url: if(id_val, do: "#{@manage_url}?#{link}=#{id_val}", else: @manage_url),
       source_time: ctx.source_time,
       executable: false
     }
   end
+
+  defp exercise_payment(held, strike, unit)
+       when is_integer(held) and is_integer(strike) and is_integer(unit) and unit > 0,
+       do: Terms.usdc_for(held, strike, unit)
+
+  defp exercise_payment(_held, _strike, _unit), do: nil
 
   defp tag_v2_position(pos) when is_map(pos) do
     pos

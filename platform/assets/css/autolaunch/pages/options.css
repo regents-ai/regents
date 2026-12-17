@@ -1,5 +1,6 @@
 @scope (:root[data-product="autolaunch"]:not([data-marketing])) to (.regents-frame) {
 .options {
+  position: relative;
   display: grid;
   gap: var(--space-4);
   width: min(100%, 72rem);
@@ -65,14 +66,12 @@
 .options__panel-head h2,
 .options__list-head h2,
 .options__subsection h3,
-.options__structural h4,
 .options__position-card h3 { margin: 0; }
 
 .options__panel-head h2,
 .options__list-head h2 { font-size: 1.25rem; letter-spacing: -.015em; }
 .options__subsection h3,
 .options__position-card h3 { font-size: 1rem; font-weight: var(--font-weight-medium); }
-.options__structural h4 { font-size: .875rem; font-weight: var(--font-weight-medium); color: var(--color-fg-muted); }
 
 .options__network,
 .options__venue-tag {
@@ -361,6 +360,35 @@
 .options__num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .options__row-action { text-align: end; white-space: nowrap; }
 .options__row-btn { min-block-size: 2.75rem; }
+.options__market-detail > span[aria-hidden] { display: none; }
+
+@media (max-width: 48rem) {
+  .options__table--markets, .options__table--markets tbody { display: block; }
+  .options__table--markets thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .options__table--markets tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .5rem;
+    padding: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+  .options__table--markets tr + tr { border-top: 1px solid var(--hairline); }
+  .options__table--markets td { padding: 0; min-width: 0; border: 0; white-space: normal; }
+  .options__table--markets td:nth-child(2) { font-weight: var(--font-weight-semibold); }
+  .options__table--markets .options__num { margin-inline-start: auto; }
+  .options__table--markets .options__market-detail {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .25rem;
+    flex-basis: 100%;
+  }
+  .options__market-detail > span[aria-hidden] { display: block; color: var(--color-fg-muted); }
+  .options__table--markets td:nth-child(7) { flex-basis: 100%; }
+  .options__table--markets .options__row-action { width: 100%; }
+  .options__table--markets .options__row-btn { width: 100%; }
+}
 
 .options__offer-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 
@@ -381,7 +409,26 @@
 }
 
 .options__diff-headline { margin: 0; font-weight: var(--font-weight-medium); font-size: .9375rem; }
-.options__structural { display: grid; gap: .375rem; padding-top: var(--space-1); }
+#options-indication-result > p { margin: 0; }
+.options__details > .options__notes { margin: 0 var(--space-2) var(--space-2); }
+.options__outcomes table { table-layout: fixed; overflow-wrap: anywhere; }
+.options__outcomes thead th { white-space: normal; }
+.options__outcomes thead th:first-child { width: 31%; }
+.options__table-wrap:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.options__table caption { text-align: start; padding: var(--space-2); }
+.options__table .options__time { min-width: 9rem; }
+.options__offer-card, .options__banner, .options__position-card { overflow-wrap: anywhere; }
+.options__field select { text-overflow: ellipsis; }
+.options__details, .options__subsection { min-inline-size: 0; }
+.options__panel { container-type: inline-size; }
+@container (max-width: 22rem) {
+  .options__form-row, .options__intents { grid-template-columns: minmax(0, 1fr); }
+  .options__outcomes :is(tbody, tr, td, th) { display: block; width: 100%; }
+  .options__outcomes thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .options__outcomes tbody th { border-bottom: 0; padding-bottom: 0; }
+  .options__outcomes td { padding-top: .25rem; }
+  .options__figures dd { text-align: start; }
+}
 
 .options__details {
   border: 1px solid var(--hairline);
@@ -416,7 +463,7 @@
   min-width: 0;
 }
 
-.options__position-card { display: grid; gap: var(--space-2); padding: var(--space-3); min-width: 0; }
+.options__position-card { display: grid; align-content: start; gap: var(--space-2); padding: var(--space-3); min-width: 0; }
 
 .options__mono {
   font-family: var(--font-family-mono);

@@ -41,6 +41,7 @@ defmodule Regents.Autolaunch.Options.Compare do
     {"chain_id", "Chain", :exact},
     {"underlying", "Underlying asset", :lower},
     {"settlement_asset", "Settlement asset", :settlement},
+    {"quote_asset", "Quote asset", :lower},
     {"option_type", "Option type", :lower},
     {"direction", "Direction", :lower},
     {"amount_raw", "Amount", :string},
@@ -213,6 +214,7 @@ defmodule Regents.Autolaunch.Options.Compare do
     priced =
       for offer <- matched,
           norm = Config.stringify_keys(offer),
+          norm["stale"] != true and norm["retired"] != true,
           kind = norm["price_kind"],
           is_binary(kind) and kind != "none",
           {:ok, rat} <- [positive_price_rat(norm)] do

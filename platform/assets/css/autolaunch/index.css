@@ -10,6 +10,7 @@
 @import "./base.css";
 @import "./components/token_heading.css";
 @import "./components/figures.css";
+@import "./components/market_comparison.css";
 @import "./components/surfaces.css";
 @import "./components/stock_identity.css";
 @import "./shell/layout.css";

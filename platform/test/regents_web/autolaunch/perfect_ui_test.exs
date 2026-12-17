@@ -133,7 +133,7 @@ defmodule RegentsWeb.Autolaunch.PerfectUITest do
   end
 
   test "the picker filters by name, symbol, category and chain, and selecting the opposite leg swaps" do
-    opened = event(trade(%{}), "open_picker", %{"leg" => "sell"})
+    opened = event(trade(%{"tab" => "swap"}), "open_picker", %{"leg" => "sell"})
     assert [_] = Floki.find(trade_page(opened), "#trade-picker[phx-key=Escape]")
     assert Floki.attribute(trade_page(opened), "input[name=sell]", "value") == ["USDC"]
 
@@ -268,7 +268,7 @@ defmodule RegentsWeb.Autolaunch.PerfectUITest do
   test "an account wallet change clears the old balance and ignores a late response" do
     wallet = "0x" <> String.duplicate("1", 40)
     other = "0x" <> String.duplicate("2", 40)
-    socket = trade(%{})
+    socket = trade(%{"tab" => "swap"})
     {:noreply, linked} = TradeLive.handle_info({:trade_wallet, wallet}, socket)
     balances = %{sell: 5_000_000, buy: 0}
     {:noreply, funded} = TradeLive.handle_async(:balances, {:ok, {wallet, balances}}, linked)

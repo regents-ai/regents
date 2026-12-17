@@ -6,6 +6,9 @@ defmodule Regents.Autolaunch.Options.Config do
 
   @base_chain_id 8453
   @default_greek_url "https://api00.greek.fi"
+  # Greek SDK 37f68876, generated/deployments.ts. Verified on Base at 71640213.
+  @base_factory "0x999999999999c45b20e740009ae8aa33ddc50d55"
+  @legacy_factory "0x9999999999906a9a5b3cfb1151ac6812b3042191"
   @indicative_max_age_s 15
   @native_max_age_s 300
   @address_re ~r/\A0x[0-9a-fA-F]{40}\z/
@@ -31,8 +34,15 @@ defmodule Regents.Autolaunch.Options.Config do
     end
   end
 
-  def active_factories, do: address_list(:autolaunch_options_greek_active_factories)
-  def retired_factories, do: address_list(:autolaunch_options_greek_retired_factories)
+  def greek_factory_version(@base_factory), do: "Greek v1.4"
+  def greek_factory_version(@legacy_factory), do: "Greek v1.3"
+  def greek_factory_version(_address), do: "Unknown"
+
+  def active_factories,
+    do: address_list(:autolaunch_options_greek_active_factories, [@base_factory])
+
+  def retired_factories,
+    do: address_list(:autolaunch_options_greek_retired_factories, [@legacy_factory])
 
   def admitted_assets do
     case Application.get_env(:regents, :autolaunch_options_admitted_assets, %{}) do
@@ -85,8 +95,8 @@ defmodule Regents.Autolaunch.Options.Config do
 
   defp flag?(key), do: Application.get_env(:regents, key, :off) == :on
 
-  defp address_list(key) do
-    case Application.get_env(:regents, key, []) do
+  defp address_list(key, defaults) do
+    case Application.get_env(:regents, key, defaults) do
       items when is_list(items) ->
         for item <- items, is_binary(item), item != "", uniq: true, do: String.downcase(item)
 

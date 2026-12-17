@@ -975,16 +975,24 @@ function signedManifestEntries(
   prelaunchReadOnly = false,
 ): Array<{entry: ManifestTool; operation: SignedOperation}> {
   const signed: Array<{entry: ManifestTool; operation: SignedOperation}> = []
-  for (const [name, entry] of manifestTools.entries()) {
+  for (const [name, manifest] of manifestTools.entries()) {
     if (registered.has(name) || CORE_TOOL_NAMES.has(name)) continue
-    if (entry.authentication !== "siwa_per_request") continue
-    if (entry.availability && entry.availability !== "available") continue
-    if (prelaunchReadOnly && (entry.effect === "write" || entry.effect === "prepare")) continue
-    const target = entryRoute(entry)
+    if (manifest.authentication !== "siwa_per_request") continue
+    if (manifest.availability && manifest.availability !== "available") continue
+    if (prelaunchReadOnly && (manifest.effect === "write" || manifest.effect === "prepare")) continue
+    const target = entryRoute(manifest)
     if (!target) continue
     if (!["GET", "POST", "PATCH", "DELETE"].includes(target.method)) continue
     if (!target.path.startsWith("/") || target.path.startsWith("//")) continue
     registered.add(name)
+    // The browser signs this GET without a query. Only the default wallet is available here.
+    const entry = name === "autolaunch_options_positions"
+      ? {
+          ...manifest,
+          description: "Read positions, receipts and deadlines for the paired account’s default wallet across both venues, including retired markets. Use HTTP or hosted MCP to filter results.",
+          input_schema: {type: "object", properties: {}, required: [], additionalProperties: false},
+        }
+      : manifest
     const operation: SignedOperation = {
       name,
       route: `${target.method} ${target.path}`,

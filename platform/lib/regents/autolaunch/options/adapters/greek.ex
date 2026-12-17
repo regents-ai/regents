@@ -2,6 +2,7 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
   @moduledoc false
 
   alias Regents.Autolaunch.Chain.DeploymentLoader
+  alias Regents.Autolaunch.Options.Adapters.GreekHoldings
   alias Regents.Autolaunch.Options.{Config, Math}
 
   @default_limit 200
@@ -156,7 +157,7 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
     url = "#{resolve_base_url(opts)}/greek/v1/base/markets/preview"
 
     case request(:post, url, Config.stringify_keys(params), opts) do
-      {:ok, body} when is_map(body) ->
+      {:ok, %{"indicative" => true} = body} ->
         cleaned = body |> Config.stringify_keys() |> strip_forbidden()
 
         {:ok,
@@ -173,6 +174,66 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
       {:error, reason} ->
         {:error, reason}
     end
+  end
+
+  # An indication has no wallet, order or deployed series. Only attach a price
+  # when the maker echoed the requested terms.
+  def indicate_call(preview, opts) do
+    params = %{
+      "collateral" => preview.underlying,
+      "consideration" => Config.usdc_address(),
+      "expirationDate" => preview.expiry_s,
+      "strike" => preview.strike_raw,
+      "isPut" => false,
+      "isEuro" => true,
+      "windowSeconds" => 3_600
+    }
+
+    chain = Config.base_chain_id()
+
+    with {:ok,
+          %{
+            "chainId" => ^chain,
+            "params" => echoed,
+            "quotable" => true,
+            "price" => %{"bid" => bid}
+          } = response} <-
+           preview_market(%{"chainId" => chain, "params" => params}, opts),
+         true <- is_map(echoed) and same_call?(params, echoed),
+         false <- match?(%{"reference" => %{"stale" => true}}, response),
+         observed when is_integer(observed) <-
+           response |> extract_timestamp() |> parse_timestamp_s(),
+         true <-
+           (System.system_time(:second) - observed) in 0..(Config.indicative_max_age_s() - 1),
+         rate = stringify(bid),
+         true <- positive_decimal?(rate),
+         {:ok, gross} <-
+           Math.call_indication_premium_raw(
+             String.to_integer(preview.underlying_amount_raw),
+             preview.underlying_decimals,
+             rate
+           ) do
+      %{
+        status: :available,
+        gross_usdc_raw: Integer.to_string(gross),
+        expiry_s: preview.expiry_s,
+        exercise_deadline_s: preview.expiry_s + 3_600,
+        observed_at_s: observed
+      }
+    else
+      {:ok, %{"quotable" => true, "price" => %{"bid" => bid}}} when bid in [0, 0.0, "0", nil] ->
+        %{status: :no_bid}
+
+      _ ->
+        %{status: :unavailable}
+    end
+  end
+
+  defp same_call?(params, echoed) do
+    Enum.all?(params, fn
+      {k, v} when k in ["collateral", "consideration"] -> Config.downcase_address(echoed[k]) == v
+      {k, v} -> echoed[k] == v
+    end)
   end
 
   def fetch_wallet_positions(wallet, opts \\ [])
@@ -213,7 +274,50 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
   def strip_forbidden(list) when is_list(list), do: Enum.map(list, &strip_forbidden/1)
   def strip_forbidden(value), do: value
 
+  # Only an injected provider replay supplies pre-reconciled wallet rows.
+  # Live requests never send a signed-in person's address to the dealer.
   defp do_fetch_wallet_positions(wallet, opts) do
+    if opts[:transport] && !opts[:rpc_url] do
+      replay_wallet_positions(wallet, opts)
+    else
+      with {:ok, catalog} <- holdings_catalog(opts) do
+        GreekHoldings.read(wallet, catalog, opts)
+      end
+    end
+  end
+
+  # Retain public discovery metadata only. Even during an outage, current
+  # ownership must be read again at a canonical block.
+  defp holdings_catalog(opts) do
+    key = {resolve_base_url(opts), Config.active_factories(), Config.retired_factories()}
+    cache = Process.whereis(GreekHoldings) && !opts[:transport]
+
+    case fetch_instruments(Keyword.put(opts, :holdings, true)) do
+      {:ok, %{incomplete: false, series: [_ | _]} = catalog} ->
+        if cache, do: Cachex.put(GreekHoldings, key, catalog, expire: :timer.hours(24))
+        {:ok, catalog}
+
+      other ->
+        cached = if cache, do: Cachex.get(GreekHoldings, key)
+        partial_catalog(other, cached)
+    end
+  end
+
+  defp partial_catalog(result, {:ok, %{series: previous} = catalog}) do
+    recent =
+      case result do
+        {:ok, data} -> data.series
+        _ -> []
+      end
+
+    rows = Enum.uniq_by(recent ++ previous, & &1.instrument)
+    {:ok, Map.merge(catalog, %{series: rows, incomplete: true, dealer_offline: recent == []})}
+  end
+
+  defp partial_catalog({:ok, %{series: []}}, _), do: {:error, :source_unavailable}
+  defp partial_catalog(result, _), do: result
+
+  defp replay_wallet_positions(wallet, opts) do
     url = "#{resolve_base_url(opts)}/greek/v1/base/wallets/#{wallet}/positions"
     active = opts |> Keyword.get(:active_factories, Config.active_factories()) |> addr_set()
     retired = opts |> Keyword.get(:retired_factories, Config.retired_factories()) |> addr_set()
@@ -226,14 +330,58 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
 
         positions =
           items
+          |> Enum.filter(&wallet_position?(&1, wallet))
           |> Enum.map(&normalize_position(&1, wallet, active, retired, source_time))
           |> Enum.reject(&is_nil/1)
 
-        {:ok, %{positions: positions, source_time: source_time, dealer_offline: false}}
+        {positions, incomplete} = position_terms(positions, opts)
+        partial = incomplete or (is_map(raw) and is_binary(raw["nextCursor"]))
+
+        {:ok,
+         %{
+           positions: positions,
+           source_time: source_time,
+           dealer_offline: false,
+           partial: partial,
+           status: if(partial, do: "partial", else: "ok")
+         }}
 
       {:error, reason} ->
         {:error, reason}
     end
+  end
+
+  defp wallet_position?(item, wallet) do
+    is_map(item) and
+      (is_nil(item["takerAddress"]) or Config.downcase_address(item["takerAddress"]) == wallet) and
+      (is_nil(item["chainId"]) or to_int(item["chainId"]) == Config.base_chain_id())
+  end
+
+  # The wallet feed can identify a series by instrument alone. Its opening
+  # amount does not establish who owns the long or the Receipt today.
+  defp position_terms(positions, opts) do
+    with true <- Enum.any?(positions, &is_nil(&1.exercise_deadline_s)),
+         {:ok, catalog} <- fetch_instruments(opts) do
+      terms = Map.new(catalog.series, &{{&1.chain_id, &1.instrument}, &1})
+      enriched = Enum.map(positions, &with_series_terms(&1, terms[{&1.chain_id, &1.instrument}]))
+      {enriched, catalog.incomplete or Enum.any?(enriched, &is_nil(&1.exercise_deadline_s))}
+    else
+      false -> {positions, false}
+      {:error, _} -> {positions, true}
+    end
+  end
+
+  defp with_series_terms(pos, nil), do: pos
+
+  defp with_series_terms(pos, row) do
+    fields = ~w(underlying_symbol underlying_decimals option_type expiry_s exercise_deadline_s
+                strike_usdc_per_underlying underlying receipt factory)a
+
+    pos
+    |> Map.merge(Map.take(row, fields))
+    |> Map.put(:paused, pos.paused or row.paused)
+    |> Map.put(:retired, pos.retired or row.retired)
+    |> Map.put(:settlement_only, pos.retired or row.retired)
   end
 
   defp load_fixture_snapshot(data) when is_map(data),
@@ -280,8 +428,8 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
   defp load_live_snapshot(opts) do
     chains_res = fetch_chains(opts)
     inst_res = fetch_instruments(opts)
-    maker_res = fetch_maker_options(opts)
     assets_res = fetch_assets(opts)
+    maker_res = fetch_maker_options(opts)
 
     if match?({:error, _}, inst_res) do
       {:error, :source_unavailable}
@@ -291,10 +439,11 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
   end
 
   defp build_live_snapshot(chains_res, {:ok, inst}, maker_res, assets_res, opts) do
-    {merged, maker_reasons, maker_ts} = apply_maker_result(inst.series, maker_res, opts)
+    chain_reasons = deployment_reasons(chains_res, opts)
+    pricing = if chain_reasons == [], do: maker_res, else: {:error, :unverified_deployment}
+    {merged, maker_reasons, maker_ts} = apply_maker_result(inst.series, pricing, opts)
     {active, retired} = Enum.split_with(merged, &(not &1.retired))
     {quotable, asset_reasons} = extract_quotable_result(assets_res)
-    chain_reasons = if match?({:error, _}, chains_res), do: ["chains_unavailable"], else: []
     inst_reasons = if inst.incomplete and inst.reason, do: [inst.reason], else: []
     reasons = inst_reasons ++ maker_reasons ++ asset_reasons ++ chain_reasons
     partial? = reasons != []
@@ -312,19 +461,43 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
     }
   end
 
+  defp deployment_reasons({:ok, %{chains: chains}}, opts) do
+    active = Keyword.get(opts, :active_factories, Config.active_factories())
+    retired = Keyword.get(opts, :retired_factories, Config.retired_factories())
+
+    with %{} = chain <-
+           Enum.find(chains, &(is_map(&1) and &1["chainId"] == Config.base_chain_id())),
+         true <- Config.downcase_address(chain["factory"]) in normalize_addr_list(active),
+         true <- Config.downcase_address(chain["usdc"]) == Config.usdc_address(),
+         true <- addr_set(chain["retiredFactories"]) == addr_set(retired) do
+      []
+    else
+      _ -> ["deployment_mismatch"]
+    end
+  end
+
+  defp deployment_reasons(_, _), do: ["chains_unavailable"]
+
   defp apply_maker_result(series, {:ok, %{rows: rows, source_time: ts}}, opts) do
+    # Read the clock after all pages have arrived, not when the request started.
+    opts = if opts[:transport], do: opts, else: Keyword.delete(opts, :now_s)
     merged = merge_maker_indications(series, rows, Keyword.put_new(opts, :source_time, ts))
     {merged, [], ts}
   end
 
-  defp apply_maker_result(series, {:error, _reason}, _opts),
-    do: {series, ["maker_options_unavailable"], nil}
+  defp apply_maker_result(series, {:error, _reason}, opts),
+    do: {merge_maker_indications(series, [], opts), ["maker_options_unavailable"], nil}
 
   defp extract_quotable_result({:ok, %{quotable_assets: quotable}}), do: {quotable, []}
   defp extract_quotable_result({:error, _reason}), do: {[], ["assets_unavailable"]}
 
   defp paginate_instruments(state, cursor, page, seen, acc, prev_ts) do
     url = instruments_url(state.base_url, state.limit, cursor)
+
+    url =
+      if state.opts[:holdings],
+        do: url <> "&includeExpired=true&includeRetiredFactories=true",
+        else: url
 
     case request(:get, url, nil, state.opts) do
       {:ok, body} ->
@@ -590,7 +763,21 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
       underlying: cleaned |> fetch_any(["underlying"]) |> Config.downcase_address(),
       underlying_symbol: fetch_any(cleaned, ["underlyingSymbol", "underlying_symbol"]),
       option_type: normalize_side(fetch_any(cleaned, ["optionType", "option_type", "side"])),
-      role: fetch_any(cleaned, ["role", "positionType"]) || "holder",
+      role:
+        fetch_any(cleaned, ["role", "positionType"]) ||
+          if(cleaned["rtBalance"], do: "writer", else: "holder"),
+      underlying_decimals:
+        to_int(fetch_any(cleaned, ["underlyingDecimals", "underlying_decimals"])),
+      long_balance_raw: stringify(fetch_any(cleaned, ["longBalance", "long_balance_raw"])),
+      receipt_balance_raw:
+        stringify(fetch_any(cleaned, ["rtBalance", "receiptBalance", "receipt_balance_raw"])),
+      exercise_payment_raw:
+        stringify(fetch_any(cleaned, ["exercisePayment", "exercise_payment_raw"])),
+      redeemable_usdc_raw:
+        stringify(fetch_any(cleaned, ["redeemableUsdc", "redeemable_usdc_raw"])),
+      redeemable_underlying_raw:
+        stringify(fetch_any(cleaned, ["redeemableUnderlying", "redeemable_underlying_raw"])),
+      locked_backing_raw: stringify(fetch_any(cleaned, ["lockedBacking", "locked_backing_raw"])),
       balance_raw:
         stringify(fetch_any(cleaned, ["balance", "balanceRaw", "amount", "amount_raw"])),
       strike_usdc_per_underlying:
@@ -639,16 +826,17 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
   defp apply_maker_row(row, maker, ctx) do
     bid = fetch_any(maker, ["bid", "indicativeBid", "bestBid", "bidPrice"]) |> stringify()
     ask = fetch_any(maker, ["ask", "indicativeAsk", "bestAsk", "askPrice"]) |> stringify()
-    ts = extract_timestamp(maker) || ctx.fallback_ts || row.source_time
+    ts = extract_timestamp(maker) || ctx.fallback_ts
     ts_s = parse_timestamp_s(ts)
-    stale? = is_integer(ts_s) and ctx.now_s - ts_s > ctx.max_age_s
-    has_pos = positive_decimal?(bid)
+    stale? = is_nil(ts_s) or ctx.now_s - ts_s >= ctx.max_age_s or ts_s > ctx.now_s
+    current? = not row.retired and not stale?
+    has_pos = current? and positive_decimal?(bid)
     fee_bps = to_int(fetch_any(maker, ["redemptionFeeBps", "redemption_fee_bps"]))
 
     %{
       row
-      | indicative_bid: if(has_pos, do: bid, else: nil),
-        indicative_ask: ask,
+      | indicative_bid: if(has_pos, do: bid),
+        indicative_ask: current_ask(ask, current?),
         has_positive_indicative_bid: has_pos,
         price_kind: if(has_pos, do: "indicative_price", else: "none"),
         stale: stale?,
@@ -657,6 +845,9 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
         source_time: ts
     }
   end
+
+  defp current_ask(ask, true), do: if(positive_decimal?(ask), do: ask)
+  defp current_ask(_, false), do: nil
 
   defp merged_reason(true, _stale?, _has_pos), do: "retired_market"
   defp merged_reason(false, true, _has_pos), do: "stale_source"
@@ -746,6 +937,11 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
   defp http_request(:get, url, _body), do: Req.get(url, @req_opts)
   defp http_request(:post, url, body), do: Req.post(url, Keyword.put(@req_opts, :json, body))
 
+  defp decode_response({:ok, %Req.Response{status: status, body: body} = res})
+       when status in 200..299 and is_map(body) do
+    {:ok, Map.put_new(body, "responseTime", response_time(res))}
+  end
+
   defp decode_response({:ok, %{status: status, body: body}}) when status in 200..299 do
     if is_binary(body), do: Jason.decode(body), else: {:ok, body}
   end
@@ -754,6 +950,21 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
   defp decode_response({:ok, body}) when is_map(body) or is_list(body), do: {:ok, body}
   defp decode_response({:error, reason}), do: {:error, reason}
   defp decode_response(_other), do: {:error, :source_unavailable}
+
+  # The Base options feed has no row timestamp. Date identifies the HTTP
+  # representation. A cached response must never become younger on refresh.
+  defp response_time(res) do
+    with [date] <- Req.Response.get_header(res, "date"),
+         {:ok, time} <- Req.Utils.parse_http_date(date),
+         age when is_integer(age) and age >= 0 <-
+           to_int(List.first(Req.Response.get_header(res, "age"), "0")) do
+      min(DateTime.to_unix(time), System.system_time(:second) - age)
+      |> DateTime.from_unix!()
+      |> DateTime.to_iso8601()
+    else
+      _ -> nil
+    end
+  end
 
   defp extract_list(list, _keys) when is_list(list), do: list
 
@@ -767,7 +978,15 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
   defp extract_list(_other, _keys), do: []
 
   defp extract_timestamp(map) when is_map(map),
-    do: fetch_any(map, ["updatedAt", "updated_at", "timestamp", "observedAt", "asOf"])
+    do:
+      fetch_any(map, [
+        "updatedAt",
+        "updated_at",
+        "timestamp",
+        "observedAt",
+        "asOf",
+        "responseTime"
+      ])
 
   defp extract_timestamp(_other), do: nil
 
@@ -827,5 +1046,9 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
   defp stringify(nil), do: nil
   defp stringify(val) when is_binary(val), do: val
   defp stringify(val) when is_integer(val), do: Integer.to_string(val)
+
+  defp stringify(val) when is_float(val),
+    do: val |> Decimal.from_float() |> Decimal.to_string(:normal)
+
   defp stringify(_val), do: nil
 end

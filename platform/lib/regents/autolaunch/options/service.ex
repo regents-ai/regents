@@ -42,11 +42,28 @@ defmodule Regents.Autolaunch.Options.Service do
       response =
         req
         |> build_preview_response(asset, calc, loaded)
+        |> maybe_check_price(read_opts)
         |> assert_clean_preview!()
 
       {:ok, response}
     end
   end
+
+  defp maybe_check_price(
+         %{intent: "sell_covered_call", indicative_preview_supported: true, expiry_s: expiry} =
+           preview,
+         opts
+       )
+       when is_integer(expiry) do
+    if Keyword.get(opts, :check_indicative, false) and Config.greek_enabled?() and
+         expiry > opts[:now_s] do
+      Map.put(preview, :indication, Greek.indicate_call(preview, opts))
+    else
+      preview
+    end
+  end
+
+  defp maybe_check_price(preview, _opts), do: preview
 
   def positions(actor, params, opts \\ []) when is_map(params) do
     raw = Config.stringify_keys(params)
@@ -256,7 +273,16 @@ defmodule Regents.Autolaunch.Options.Service do
   defp resolve_underlying(req, loaded) do
     candidates = collect_asset_candidates(loaded)
     match = find_asset_match(candidates, req.underlying)
-    decimals = req.underlying_decimals || (match && match.decimals)
+    resolve_asset(req, match)
+  end
+
+  defp resolve_asset(_req, :ambiguous) do
+    {:error,
+     invalid_field("underlying", "More than one token uses that symbol. Choose its Base address.")}
+  end
+
+  defp resolve_asset(req, match) do
+    decimals = (match && match.decimals) || req.underlying_decimals
 
     if is_integer(decimals) do
       address = resolve_asset_address(req.underlying, match)
@@ -303,8 +329,20 @@ defmodule Regents.Autolaunch.Options.Service do
     lower = String.downcase(input)
 
     case Config.normalize_address(input) do
-      {:ok, addr} -> Enum.find(candidates, &(&1.address == addr))
-      :error -> Enum.find(candidates, &(&1.symbol == input or downcase_safe(&1.symbol) == lower))
+      {:ok, addr} ->
+        Enum.find(candidates, &(&1.address == addr))
+
+      :error ->
+        matches =
+          candidates
+          |> Enum.filter(&(downcase_safe(&1.symbol) == lower))
+          |> Enum.uniq_by(& &1.address)
+
+        case matches do
+          [] -> nil
+          [asset] -> asset
+          _ -> :ambiguous
+        end
     end
   end
 
@@ -393,8 +431,14 @@ defmodule Regents.Autolaunch.Options.Service do
     candidates = matching_asset_offers(loaded, asset, side_str, req.venue)
     target = preview_target(req, underlying_out, side_str, calc.underlying_raw)
     partitioned = partition_preview_offers(target, candidates, calc.underlying_raw)
-    empty_book? = empty_native_book?(loaded.v2, asset)
-    quotable? = quotable_asset?(loaded.greek, asset)
+
+    book =
+      Enum.find(get_in_data(loaded.v2, :books, []), &same_asset?(&1.underlying, &1.symbol, asset))
+
+    empty_book? =
+      req.option_type == :call and match?(%{stale: false, bids_total: 0, listings_total: 0}, book)
+
+    quotable? = req.option_type == :call and quotable_asset?(loaded.greek, asset)
     price_kind = preview_price_kind(req, calc.premium_raw, partitioned.matched)
     reasons = preview_reasons(loaded, empty_book?, partitioned.matched)
 
@@ -408,7 +452,9 @@ defmodule Regents.Autolaunch.Options.Service do
       underlying_symbol: asset.symbol,
       underlying_decimals: asset.decimals,
       underlying_amount_raw: Integer.to_string(calc.underlying_raw),
+      stock_exposure: V2.stock_exposure(book, calc.underlying_raw),
       collateral: calc.collateral,
+      collateral_symbol: if(req.option_type == :put, do: "USDC", else: asset.symbol),
       collateral_decimals: calc.collateral_decimals,
       collateral_amount_raw: Integer.to_string(calc.collateral_raw),
       strike_usdc_per_underlying: req.strike,
@@ -416,6 +462,7 @@ defmodule Regents.Autolaunch.Options.Service do
       style: "european",
       expiry_s: req.expiry_s,
       exercise_deadline_s: req.exercise_deadline_s,
+      exercise_window_s: target.exercise_window_s,
       gross_premium_usdc_raw: int_to_string(calc.premium_raw),
       redemption_fee_bps: req.redemption_fee_bps,
       effective_cost_before_fees_usdc_raw: int_to_string(calc.effective_cost_raw),
@@ -430,7 +477,7 @@ defmodule Regents.Autolaunch.Options.Service do
           calc.premium_raw
         ),
       fee_comparison: format_fee_comparison(calc.fee_comparison),
-      matching_offers: partitioned.matched,
+      matching_offers: Enum.map(partitioned.matched, &with_size_estimate(&1, calc)),
       different_terms: partitioned.different_terms,
       best_price_offer_id: partitioned.best_price_offer_id,
       empty_book_notice: if(empty_book?, do: "No funded bids for these terms", else: nil),
@@ -442,10 +489,22 @@ defmodule Regents.Autolaunch.Options.Service do
       },
       reasons: Enum.uniq(reasons),
       warnings: preview_warnings(loaded),
-      source_time: loaded.greek.source_time || loaded.v2.source_time,
+      source_time: loaded.v2.source_time || loaded.greek.source_time,
       executable: false
     }
   end
+
+  # A positive indicative bid prices one unit of collateral. It says
+  # nothing about the amount a buyer would take at that rate.
+  defp with_size_estimate(%{venue: "greek", indicative_bid: bid} = offer, calc)
+       when is_binary(bid) do
+    case Math.call_indication_premium_raw(calc.collateral_raw, calc.collateral_decimals, bid) do
+      {:ok, gross} -> Map.put(offer, :indicative_gross_usdc_raw, to_string(gross))
+      :error -> offer
+    end
+  end
+
+  defp with_size_estimate(offer, _), do: offer
 
   defp matching_asset_offers(loaded, asset, side_str, venue_filter) do
     v2_offers = get_in_data(loaded.v2, :offers, [])
@@ -461,8 +520,11 @@ defmodule Regents.Autolaunch.Options.Service do
   end
 
   defp same_asset?(addr, symbol, asset) do
-    (is_binary(asset.address) and addr == asset.address) or
-      (is_binary(symbol) and downcase_safe(symbol) == downcase_safe(asset.symbol))
+    if is_binary(asset.address) do
+      addr == asset.address
+    else
+      is_binary(symbol) and downcase_safe(symbol) == downcase_safe(asset.symbol)
+    end
   end
 
   defp preview_target(req, underlying_out, side_str, underlying_raw) do
@@ -507,7 +569,12 @@ defmodule Regents.Autolaunch.Options.Service do
 
     %{
       partitioned
-      | matched: restore_unsized(partitioned.matched, unsized_ids),
+      | best_price_offer_id:
+          if(MapSet.member?(unsized_ids, partitioned.best_price_offer_id),
+            do: nil,
+            else: partitioned.best_price_offer_id
+          ),
+        matched: restore_unsized(partitioned.matched, unsized_ids),
         different_terms: restore_unsized(partitioned.different_terms, unsized_ids)
     }
   end
@@ -518,16 +585,6 @@ defmodule Regents.Autolaunch.Options.Service do
     end)
   end
 
-  defp empty_native_book?(%{status: status, data: %{books: books}}, asset)
-       when status in ["ok", "partial"] do
-    case Enum.find(books, &same_asset?(&1.underlying, &1.symbol, asset)) do
-      nil -> false
-      book -> book.bids_total == 0 and book.listings_total == 0
-    end
-  end
-
-  defp empty_native_book?(_info, _asset), do: false
-
   defp quotable_asset?(%{status: status, data: %{quotable_assets: assets}}, asset)
        when status in ["ok", "partial"] do
     Enum.any?(assets, &(&1.quotable and same_asset?(&1.address, &1.symbol, asset)))
@@ -536,6 +593,8 @@ defmodule Regents.Autolaunch.Options.Service do
   defp quotable_asset?(_info, _asset), do: false
 
   defp preview_price_kind(req, premium_raw, matched) do
+    matched = Enum.reject(matched, & &1[:stale])
+
     cond do
       is_integer(premium_raw) or is_binary(req.indication) -> "indicative"
       Enum.any?(matched, &(&1.price_kind == "funded_bid")) -> "funded_bid"
@@ -569,7 +628,7 @@ defmodule Regents.Autolaunch.Options.Service do
     notional = Math.format_raw(calc.notional_raw, @usdc_decimals)
 
     "You lock #{col} #{asset.symbol}. If fully exercised, you deliver #{und} #{asset.symbol} " <>
-      "for #{notional} USDC before fees."
+      "for #{notional} USDC before fees. You give up gains above the strike and still bear losses if the price falls."
   end
 
   defp format_fee_comparison(fees) do
@@ -632,7 +691,9 @@ defmodule Regents.Autolaunch.Options.Service do
 
   defp load_position_venues(actor, wallet, venue, opts) do
     v2_res =
-      if venue in ["all", "covered_calls_v2"], do: V2.load_positions(actor, opts), else: :skipped
+      if venue in ["all", "covered_calls_v2"],
+        do: V2.load_positions(actor, Keyword.put(opts, :verified_wallet, wallet)),
+        else: :skipped
 
     greek_res =
       if venue in ["all", "greek"], do: load_greek_positions(wallet, opts), else: :skipped
@@ -649,7 +710,12 @@ defmodule Regents.Autolaunch.Options.Service do
          retryable: true
        )}
     else
-      {:ok, %{v2: v2_info, greek: greek_info}}
+      {:ok,
+       %{
+         v2: v2_info,
+         greek: greek_info,
+         chain_unavailable: greek_res == {:error, :chain_unavailable}
+       }}
     end
   end
 
@@ -672,7 +738,8 @@ defmodule Regents.Autolaunch.Options.Service do
 
   defp build_positions_response(wallet, query, loaded, now_s) do
     dealer_offline? =
-      loaded.greek.status == "unavailable" or get_in_data(loaded.greek, :dealer_offline, false)
+      (loaded.greek.status == "unavailable" and not loaded.chain_unavailable) or
+        get_in_data(loaded.greek, :dealer_offline, false)
 
     raw_positions =
       get_in_data(loaded.v2, :positions, []) ++ get_in_data(loaded.greek, :positions, [])
@@ -706,11 +773,12 @@ defmodule Regents.Autolaunch.Options.Service do
     paused? = Map.get(pos, :paused) == true
     retired? = Map.get(pos, :retired) == true
     venue = Map.get(pos, :venue, "greek")
+    now_s = pos[:chain_time_s] || now_s
     stage = position_stage(venue, expiry_s, deadline_s, now_s, paused?, Map.get(pos, :stage))
 
     pos
     |> Map.put(:exercise_stage, stage)
-    |> Map.put(:next_action, next_action_for(stage, retired?, paused?))
+    |> Map.put(:next_action, position_action(pos, stage, retired?, paused?))
     |> Map.put_new(:funding_needed_raw, nil)
     |> Map.put(:buyback_available, false)
     |> Map.put(:executable, false)
@@ -724,6 +792,16 @@ defmodule Regents.Autolaunch.Options.Service do
 
   defp position_stage(_venue, _exp, _dl, _now, _paused?, fallback), do: fallback || :unknown
 
+  defp position_action(%{role: "writer"}, _stage, _, _), do: "settle_or_redeem"
+
+  defp position_action(%{role: role}, _stage, _, _) when role in ["seller", "bidder"],
+    do: "inspect"
+
+  defp position_action(%{chain_time_s: t, role: "holder"}, stage, _, paused?) when is_integer(t),
+    do: next_action_for(stage, false, paused?)
+
+  defp position_action(_, stage, retired?, paused?), do: next_action_for(stage, retired?, paused?)
+
   defp next_action_for(_stage, true, _paused?), do: "settle_or_redeem"
   defp next_action_for(:exercise, false, true), do: "wait_for_unpause"
   defp next_action_for(:exercise, false, false), do: "exercise"
@@ -735,15 +813,27 @@ defmodule Regents.Autolaunch.Options.Service do
     for pos <- positions,
         dl = Map.get(pos, :exercise_deadline_s),
         is_integer(dl),
-        warning = deadline_warning(pos, dl, now_s),
+        pos[:role] not in ["writer", "seller", "bidder", "receipt"],
+        (pos[:long_balance_raw] || pos[:balance_raw]) != "0",
+        warning = deadline_warning(pos, dl, pos[:chain_time_s] || now_s),
         not is_nil(warning) do
-      warning
+      Map.merge(
+        warning,
+        Map.take(pos, [
+          :underlying_symbol,
+          :underlying_decimals,
+          :option_type,
+          :paused,
+          :funding_needed_raw,
+          :role
+        ])
+      )
     end
   end
 
   defp deadline_warning(pos, dl, now_s) do
     cond do
-      now_s <= dl and dl - now_s <= @deadline_warn_s ->
+      pos.exercise_stage != :closed and dl - now_s <= @deadline_warn_s ->
         %{
           position_id: Map.get(pos, :id),
           venue: Map.get(pos, :venue),
@@ -753,7 +843,7 @@ defmodule Regents.Autolaunch.Options.Service do
           message: "Exercise deadline is within 48 hours."
         }
 
-      now_s > dl and now_s - dl <= @recently_lapsed_s ->
+      pos.exercise_stage == :closed and now_s - dl <= @recently_lapsed_s ->
         %{
           position_id: Map.get(pos, :id),
           venue: Map.get(pos, :venue),
@@ -807,7 +897,7 @@ defmodule Regents.Autolaunch.Options.Service do
   defp incomplete_warnings(reasons, v2, greek) do
     w1 = if v2.status == "unavailable", do: ["CoveredCallsV2 data is unavailable."], else: []
     w2 = if greek.status == "unavailable", do: ["Greek data is unavailable."], else: []
-    w3 = Enum.map(reasons, &"Greek feed incomplete: #{&1}")
+    w3 = if reasons == [], do: [], else: ["Some Greek market data is missing."]
     w1 ++ w2 ++ w3
   end
 

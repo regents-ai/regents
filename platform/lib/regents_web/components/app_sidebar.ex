@@ -514,27 +514,9 @@ defmodule RegentsWeb.Components.AppSidebar do
 
   def submenu_sections("autolaunch", href)
       when href in ["/autolaunch/trade", "/autolaunch/stocks"] do
-    market_links =
-      if(Regents.Autolaunch.Trade.Catalog.enabled?(),
-        do: [{"Swap & Spreads", "/autolaunch/trade"}],
-        else: []
-      ) ++ [{"Stocks Directory", "/autolaunch/stocks"}]
-
-    strategy_sections =
-      case stock_product_links() do
-        [] -> []
-        links -> [%{title: "Stock strategies", links: links}]
-      end
-
-    launchpad_links =
-      [
-        {"Auctions", "/autolaunch/auctions"},
-        {"Launched Tokens", "/autolaunch/tokens"}
-      ] ++ create_links()
-
-    [%{title: "Markets", links: market_links}] ++
-      strategy_sections ++
-      [%{title: "Launchpad", links: launchpad_links}]
+    for {title, products} <- RegentsWeb.Components.TradeGallery.sections() do
+      %{title: title, links: Enum.map(products, &{&1.title, &1.path})}
+    end
   end
 
   def submenu_sections("autolaunch", "/autolaunch/portfolio") do
@@ -594,26 +576,6 @@ defmodule RegentsWeb.Components.AppSidebar do
     if Regents.Autolaunch.Trade.Catalog.enabled?(),
       do: {"Trade", "/autolaunch/trade"},
       else: {"Stocks", "/autolaunch/stocks"}
-  end
-
-  defp stock_product_links do
-    for {true, link} <- [
-          {Regents.Autolaunch.CoveredCalls.Deployment.enabled?(),
-           {"Covered Calls", "/autolaunch/stock/covered-call"}},
-          {Regents.Autolaunch.Options.Config.enabled?(), {"Options", "/autolaunch/options"}},
-          {Regents.Autolaunch.Exposure.Deployment.enabled?(),
-           {"After-hours", "/autolaunch/stock/isolated-afters"}}
-        ],
-        do: link
-  end
-
-  defp create_links do
-    if Regents.Autolaunch.Prelaunch.read_only?(),
-      do: [],
-      else: [
-        {"Launch Memestock", "/autolaunch/create"},
-        {"Launch Revstake", "/autolaunch/agent-business"}
-      ]
   end
 
   defp earn_links do

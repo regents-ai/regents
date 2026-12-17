@@ -164,7 +164,9 @@ defmodule RegentsWeb.Autolaunch.OptionsController do
   defp markets_cache_control(%{partial: true}), do: "no-store"
 
   defp markets_cache_control(result) when is_map(result) do
-    if degraded_venues?(Map.get(result, :venues)), do: "no-store", else: "public, max-age=15"
+    # A new HTTP cache lifetime would extend an upstream indication's age.
+    live_prices = Enum.any?(result.markets, &(&1[:indicative_bid] || &1[:indicative_ask]))
+    if live_prices or degraded_venues?(result.venues), do: "no-store", else: "public, max-age=15"
   end
 
   defp degraded_venues?(venues) when is_map(venues),
