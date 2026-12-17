@@ -40,9 +40,9 @@ packet's `creation_keccak256`, the rest is the packet's constructor arguments, a
 sent exactly these bytes in the rehearsal below.
 
 The tool is `bin/ceremony.py`, shared with Base Revstake version 3 and run from this package
-directory (`contracts/stocks-v3`). Version 3 builds on version 2's deployment: `prepare` reads the
-UERC20 factory and the ten admitted stocks with their routes from
-`../stocks-v2/deployments/base-mainnet/deployed-manifest.json`, and observes each of them on Base.
+directory (`contracts/stocks-v3`). The original preparation used
+the V2 deployment record in `../stocks-v2/deployments/base-mainnet/deployed-manifest.json`.
+The preserved tool verifies the existing packet and manifest. It has no `prepare` command.
 
 ## The whole ceremony
 
@@ -116,17 +116,17 @@ requires the data it would send to equal the transaction-data file byte for byte
 (`--broadcast --slow`, never `--resume`). The scripts themselves require Base, the packet's nonce
 and every predicted address before anything is signed.
 
-## Steps
+## Verify the recorded deployment
+
+From the repository root, check the committed packet and manifest offline.
 
 ```sh
 cd contracts/stocks-v3
-python3 bin/ceremony.py render                      # offline
-python3 bin/ceremony.py prepare --deployer 0x…      # read-only, REGENT_BASE_RPC_URL
-# review reports/generated/deployment/mainnet-no-go-packet.json, install it here, commit it
-python3 bin/ceremony.py rehearse                    # read-only
-python3 bin/ceremony.py preflight 0                 # right before each creation
-python3 bin/ceremony.py record --receipts receipts.json --approved-digest 0x…   # Foundry 1.5.1
+python3 bin/ceremony.py render
 ```
+
+The other modes operate on existing records. Use `python3 bin/ceremony.py --help` to inspect them.
+The historical rehearsal and recording procedure follows.
 
 `record` runs under Foundry 1.5.1, whose `cast --json` answers are the plain receipt and
 transaction; 1.8.6 wraps them in an envelope the tool does not read. It reads the readbacks at the
