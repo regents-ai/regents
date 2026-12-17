@@ -34,9 +34,9 @@ creations and the Safe batch, and how they are sent, are in
 `../../stocks-v3/deployments/base-mainnet/README.md`.
 
 The tool is `../stocks-v3/bin/ceremony.py`, shared with Base Memestake version 3 and run from this
-package directory (`contracts/revstake-v3`). Version 3 builds on version 2's deployment: `prepare`
-reads the four contracts it reuses from `../revstake-v2/deployments/base-mainnet/deployed-manifest.json`
-and proves on Base that each carries the frozen runtime code hash.
+package directory (`contracts/revstake-v3`). The original preparation used
+the V2 deployment record in `../revstake-v2/deployments/base-mainnet/deployed-manifest.json`.
+The preserved tool verifies the existing packet and manifest. It has no `prepare` command.
 
 ## The whole ceremony
 
@@ -58,17 +58,17 @@ paused, and the deployer holds no role anywhere afterwards. Opening launches is 
 Regent Safe's `unpauseLaunches()`, the last call of the Safe batch
 `../../stocks-v3/deployments/base-mainnet/safe-switch-on.json`. Version 2's factory stays paused.
 
-## Steps
+## Verify the recorded deployment
+
+From the repository root, check the committed packet and manifest offline.
 
 ```sh
-cd contracts/revstake-v3                                         # with ../stocks-v3/lib in place
-python3 ../stocks-v3/bin/ceremony.py render                      # offline
-python3 ../stocks-v3/bin/ceremony.py prepare --deployer 0x…      # read-only, REGENT_BASE_RPC_URL
-# review reports/generated/deployment/mainnet-no-go-packet.json, install it here, commit it
-python3 ../stocks-v3/bin/ceremony.py rehearse                    # read-only
-python3 ../stocks-v3/bin/ceremony.py preflight 0                 # right before the creation
-python3 ../stocks-v3/bin/ceremony.py record --receipts receipts.json --approved-digest 0x…   # Foundry 1.5.1
+cd contracts/revstake-v3
+python3 ../stocks-v3/bin/ceremony.py render
 ```
+
+The other modes operate on existing records. Use `python3 ../stocks-v3/bin/ceremony.py --help` to inspect them.
+The historical rehearsal and recording procedure follows.
 
 `record` runs under Foundry 1.5.1, whose `cast --json` answers are the plain receipt and
 transaction; 1.8.6 wraps them in an envelope the tool does not read. It reads the readbacks at the
