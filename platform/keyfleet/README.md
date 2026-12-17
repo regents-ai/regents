@@ -28,6 +28,8 @@ Create a Personal Fleet locally, add a task and reopen it. An unrelated account 
 
 The [notebook worker](notebook-hub/) builds separately. From this folder, use Node 24.22.1 and Docker to run `notebook-hub/scripts/check.sh`.
 
-The [card renderer](https://github.com/regents-ai/keyfleet/tree/main/key-art), [graph and gateway](https://github.com/regents-ai/keyfleet/tree/main/platform) and [installable skills](https://github.com/regents-ai/keyfleet/tree/main/skills) still build or install from the Keyfleet repository. The website ships from Regents.
+Build and check the [card renderer](key-art/) from this folder. It uses the [same trait table](priv/trait_tables/) as the site.
+
+The [graph and gateway](https://github.com/regents-ai/keyfleet/tree/main/platform) and [installable skills](https://github.com/regents-ai/keyfleet/tree/main/skills) still build or install from the Keyfleet repository. The website ships from Regents.
 
 Follow the [Keyfleet contracts](../../contracts/keyfleet/) for the product builds and [Regents contracts](../../contracts/) for shared source. Confirm the deployment record before using a contract address.

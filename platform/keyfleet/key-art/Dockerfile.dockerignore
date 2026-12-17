@@ -1,0 +1,9 @@
+# Only what the key-art image is built from.
+*
+!priv/trait_tables
+!key-art/key_card
+!key-art/package.json
+!key-art/package-lock.json
+!key-art/page
+!key-art/build.mjs
+!key-art/server.mjs
