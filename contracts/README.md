@@ -1,5 +1,23 @@
 # regent-contracts
 
+For product builds, open [Autolaunch](AUTOLAUNCH.md) or [Keyfleet](keyfleet/README.md).
+Each has separate compiler settings and library revisions. Run the commands below for the shared Regents project only.
+
+To check Keyfleet, run these commands in a clean Regents checkout with Foundry 1.8.6 and Solidity 0.8.26.
+
+```sh
+git submodule update --init -- contracts/keyfleet/lib/forge-std contracts/keyfleet/lib/openzeppelin-contracts
+cd contracts/keyfleet
+forge fmt --check
+forge build
+script/check_bytecode.sh
+forge test --offline
+```
+
+The [October 6 Revstake v2 record](revstake-v2/deployments/base-mainnet/README.md)
+explains the factory used by [Keyfleet treasuries](keyfleet/src/KeyfleetTreasury.sol).
+Check the matching deployment record before interpreting an address. A preparation packet alone does not establish deployment.
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 [![Solidity ^0.8.26](https://img.shields.io/badge/solidity-%5E0.8.26-lightgrey)](https://soliditylang.org)
 [![Built with Foundry](https://img.shields.io/badge/built%20with-foundry-lightgrey)](https://getfoundry.sh)

@@ -1,5 +1,24 @@
 # Autolaunch contracts
 
+## Reproduce a build
+
+Use a fresh checkout for each offline check. The original projects verify the working tree and some also check the precise Forge revision. From the repository root, populate the four upstream libraries and their nested dependencies.
+
+```sh
+git submodule update --init --recursive -- contracts/v1/lib
+python3 contracts/stocks-v2/bootstrap-deps.py "$PWD"
+cd contracts/stocks-v2
+bin/gate.sh
+```
+
+For the original generation substitute `stocks` for `stocks-v2`. Use `stocks-v3` for the third generation. Run the matching bootstrap once per clean checkout. Sibling projects use those libraries as described below. The original and second generation use Forge 1.5.1 at `b0a9dd9`. The third uses 1.8.6 at `6bad0a6`. Compare the exact inputs in each project's requirements before running its check.
+
+[Frozen V1](v1/README.md) is preserved at its original path from `regents-ai/autolaunch` commit `e23a55c595bc76646937dd9b23b94ddc94d1a170`. Its original verification covers the entire source repository. For that check restore the original Git archive at that commit in a separate directory, restore its recursive submodules, and run `contracts/v1/bin/gate.sh` there. Expect 254 dependency entries and V1 tree `944a3f6870dd840ad1c1822def67054175ce464c`. The library bootstrap above only needs Regents and upstream libraries.
+
+See the [Autolaunch license](AUTOLAUNCH-LICENSE) and [original Base records](v1/deployments/base-mainnet/README.md). Keep the earlier [Regents integration](src/autolaunch/) separate.
+
+## Projects
+
 Autolaunch launches tokens through Uniswap's Continuous Clearing Auction (CCA). There are two
 launch types: **Revstake** (an agent token auctioned for REGENT on Base) and **Memestake** (a new
 token auctioned for one admitted tokenised stock, on Base and on Robinhood Chain). Every launch is
