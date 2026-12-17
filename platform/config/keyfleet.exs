@@ -19,6 +19,7 @@ case System.fetch_env!("KEYFLEET_PROCESS") do
 
   "gateway" ->
     host = System.fetch_env!("PHX_HOST")
+    config :regents, :privy, app_id: System.fetch_env!("PRIVY_APP_ID")
 
     fleets =
       System.get_env("KEYFLEET_HUB_FLEETS", "")
