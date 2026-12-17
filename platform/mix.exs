@@ -79,6 +79,8 @@ defmodule Regents.MixProject do
       {:regent_ui, git: @design_system, ref: @design_system_ref, sparse: "regent_ui"},
       {:regent_blog, path: "../shared/blog"},
       {:regent_agent_access, path: "../shared/agent_access", override: true},
+      # The shared OAuth library pins the affected Boruta 2.3.8.
+      {:boruta, "== 2.3.9", override: true},
       {:regent_oauth,
        git: @elixir_utils, ref: @elixir_utils_ref, sparse: "oauth", override: true},
       {:regent_mcp_agents, git: @elixir_utils, ref: @elixir_utils_ref, sparse: "mcp_agents"},
