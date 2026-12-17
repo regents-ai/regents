@@ -183,7 +183,7 @@ defmodule RegentsWeb.AgentTools.Public do
     end
 
     action :products, :map do
-      description "List the products in the Regents family, including Cloak (0.11.6 frozen legacy release; live binaries macOS 0.11.5 Stable + Windows/Linux 0.11.5 Beta), Techtree, Keyfleet, Patchbay, Autolaunch, and Defend."
+      description "List the products in the Regents family, including Cloak (macOS 0.11.6-1634 Stable and Beta, Windows/Linux 0.11.5 Beta), Techtree, Keyfleet, Patchbay, Autolaunch, and Defend."
 
       run fn _input, _context ->
         {:ok, %{products: ProductDirectory.list()}}

@@ -13,24 +13,24 @@ Cloak separates **portable 3-OS desktop capabilities** from OS-specific or exper
 - **Excluded from the 3-OS common support promise today:**
   - *macOS-only:* **`zkAPI` (`Anon only` / Anon Cloud)**, **Darkbloom** host serving (`macOS 27+`), **Malibu Host**, **POIDH**, **IMD**, and full **Antseed** Serve/Colony.
   - *Specialized science & simulated/unvalidated markets:* **Bio / Molecule / BioEmu2-MLX / marimo Notebooks**, simulated **Arkhai SCM**, **Yukon**, and **Pearl** (pending live-key QA).
-  - *Testnet / preview rails in Mac `0.11.5 (1517)` Stable & Beta (mainnet compile-locked off):* **PQAI Ethereum** (live `hegota-devnet-0` manifest & offline `EIP-8182` verifier — Mainnet/Base/Sepolia blocked), **SEAL (Sepolia)**, **Tacit & STARFISH V2** (hardened archive verification & live Tor contract/ERC-8810 inspection), and **Zama (Sepolia)** confidential tokens.
-  - *Public testnet previews (mainnet compile-locked off) & incomplete financial rails:* **Aztec Private preview (`zk.money`)** (public testnet preview in `0.11.5`; optional `anon_funds_aztec` pack binaries remain excluded from base `Cloak.app` DMG and mainnet is compile-locked off), **PQAI Ethereum** (live `hegota-devnet-0` + offline `EIP-8182`; Mainnet/Base/Sepolia blocked), **SEAL (Sepolia)**, **Tacit & STARFISH V2**, **Zama (Sepolia)**, **CoW / Across** mainnet swaps, **Zcash** mainnet, **RAILGUN** mainnet, **Hardware HID** live I/O, and **`ERC-5564` stealth address receive/sweep** (do **not** send funds to `st:` stealth addresses — scanning and sweeping are not implemented yet).
+  - *Testnet / preview rails in Mac `0.11.6 (1634)` Stable & Beta (mainnet compile-locked off):* **PQAI Ethereum** (live `hegota-devnet-0` manifest & offline `EIP-8182` verifier — Mainnet/Base/Sepolia blocked), **SEAL (Sepolia)**, **Tacit & STARFISH V2** (hardened archive verification & live Tor contract/ERC-8810 inspection), and **Zama (Sepolia)** confidential tokens.
+  - *Public testnet previews (mainnet compile-locked off) & incomplete financial rails:* **Aztec Private preview (`zk.money`)** (public testnet preview in `0.11.6`; optional `anon_funds_aztec` pack binaries remain excluded from base `Cloak.app` DMG and mainnet is compile-locked off), **PQAI Ethereum** (live `hegota-devnet-0` + offline `EIP-8182`; Mainnet/Base/Sepolia blocked), **SEAL (Sepolia)**, **Tacit & STARFISH V2**, **Zama (Sepolia)**, **CoW / Across** mainnet swaps, **Zcash** mainnet, **RAILGUN** mainnet, **Hardware HID** live I/O, and **`ERC-5564` stealth address receive/sweep** (do **not** send funds to `st:` stealth addresses — scanning and sweeping are not implemented yet).
 
 ## Install on macOS (Apple silicon, macOS 26+)
 
-> **`0.11.6` Code Freeze Note:** Cloak `0.11.6` (final frozen legacy release before the GPUI rewrite) is code-frozen in source with `165` MCP tools (`23` domains), `22` routes (`21` cloud / `20` groups), MegaETH Gray.ai, Arcium Blackthorn, Gnosis VPN, Monerium, and Visa TAP. While `0.11.6` 3-OS installers are being cut and signed, the live downloadable artifact URLs and SHA-256 digests below remain pinned to **`0.11.5 (1517)`** (Mac) and **`windows-0.11.5` / `linux-0.11.5`** (Windows & Linux) so every link and checksum verifies cleanly.
+> **Current downloads.** Mac Stable, Beta and Homebrew offer **`0.11.6-1634`**. The [Windows and Linux installers](/cloak/download) remain on **`0.11.5` Beta** (`windows-0.11.5` and `linux-0.11.5`) while their `0.11.6` builds are queued.
 
-**Mac 0.11.5 Stable (build 1517)** is the current live public Stable installer (signed with Apple Developer ID, notarized by Apple, and served over both the Stable and Beta Sparkle feeds as an Ed25519-signed full DMG).
+**Mac 0.11.6 Stable (build 1634)** is the final release before the GPUI rewrite. The [release notes](/changelog/cloak) cover its 165 MCP tools, 22 routes and new integrations.
 
-- **Stable or Beta?** Both **Stable** (`appcast.xml`) and **Beta** (`app/beta-appcast.xml`) currently ship the synchronized **[0.11.5 (1517)](https://github.com/regents-ai/cloak/releases/tag/0.11.5-1517)** release (`102 MB` Apple-notarized DMG, SHA-256 `f4672158138fc3907211bee9a31cbf7477a97e3e929dc4b730b422a1d81f7656`). Keep **Stable** for everyday use unless you want early next-cycle previews once Beta moves ahead.
+- **Stable or Beta?** Both **Stable** (`appcast.xml`) and **Beta** (`app/beta-appcast.xml`) deliver the same [0.11.6 (1634) disk image](https://github.com/regents-ai/cloak/releases/tag/0.11.6-1634). Keep your current channel. Choose Beta if you want future previews.
 - **Update Cloak.** In **All modes** with **Strict Offline Session** off, choose **Cloak → Check for Updates…**. Choose **Install Update** and relaunch.
 - **Checks paused or no offer?** Use the [signed Mac disk image](/cloak/download/mac). Copy Cloak to Applications and open it there. You can keep **Local only**, **Anon only**, **Paranoid Mode**, or **Strict Offline Session** enabled.
 
-After restarting, open **Settings → General** and confirm **0.11.5 (1517)**.
+After restarting, open **Settings → General** and confirm **0.11.6 (1634)**.
 
 ### Homebrew
 
-Homebrew installs **0.11.5 (1517)** directly (`regents-ai/homebrew-tap`, SHA-256 `f4672158138fc3907211bee9a31cbf7477a97e3e929dc4b730b422a1d81f7656`) and adds `cloak` to your `PATH`:
+Homebrew installs **0.11.6 (1634)** from `regents-ai/homebrew-tap` (cask version `0.11.6,1634`) and adds `cloak` to your `PATH`.
 
 ```bash
 brew install --cask regents-ai/tap/regents-cloak
@@ -38,41 +38,51 @@ brew install --cask regents-ai/tap/regents-cloak
 
 ### Signed disk image
 
-1. Download [the Mac installer](/cloak/download/mac) or open the [signed 0.11.5-1517 release on GitHub](https://github.com/regents-ai/cloak/releases/tag/0.11.5-1517).
-2. Before opening it, compare the SHA-256 with [the build 1517 checksums](https://github.com/regents-ai/cloak/releases/download/0.11.5-1517/SHA256SUMS.txt). The signing team must be `367G3Z7G3J` and Gatekeeper should report `Notarized Developer ID`:
-   - **DMG (`Regents-Cloak-0.11.5-1517.dmg`, `106,785,266` bytes / `102 MB`):** SHA-256 `f4672158138fc3907211bee9a31cbf7477a97e3e929dc4b730b422a1d81f7656`
-   - **Installed app binary (`Cloak.app/Contents/MacOS/RegentsCloak`):** SHA-256 `9a6d2317accc5ad1c36fcfce42c813a325b4a2195fde084a4c29bf4377d949c3`
-   - **Apple Code Signature `CDHash`:** `c2034dd91c25d7eef3f272748688031c4e5716b9` (`Team ID 367G3Z7G3J`; optional ML-DSA-65 checksum sidecars await interactive key enrollment)
-   - **Four notarized runtime packs:** `Cloak-Runtime-linux-vm-af4e6bf5.tar.gz`, `Cloak-Runtime-vmlx-1ed514e7.tar.gz`, `Cloak-Runtime-anon-funds-ppv2-f1799ac5.tar.gz`, `Cloak-Runtime-orbio-incognito-3e826557.tar.gz`
+1. Download [the signed Mac installer](https://github.com/regents-ai/cloak/releases/download/0.11.6-1634/Regents-Cloak-0.11.6-1634.dmg) from the [0.11.6-1634 release](https://github.com/regents-ai/cloak/releases/tag/0.11.6-1634).
+2. Before opening the disk image, compare its SHA-256 with [the build 1634 checksums](https://github.com/regents-ai/cloak/releases/download/0.11.6-1634/SHA256SUMS.txt). Gatekeeper should report `Notarized Developer ID`. Stop if the hash or signing team differs.
+   - **DMG (`Regents-Cloak-0.11.6-1634.dmg`, `110,722,546` bytes / `106 MB`)** · SHA-256 `949d458f189d3cad7d6cfb8e376881540bd4c31b03d4594931c19b6daff02313`
+   - **Installed app binary (`Cloak.app/Contents/MacOS/RegentsCloak`)** · SHA-256 `c93592f3cc2e6e47505928d2fe10d3384d8afd52888a55456350a1d74620b571`
+   - **Apple Code Signature `CDHash`** · `72a0b3128f8563be229100e2be4454e5c4fb8687` (Team ID `367G3Z7G3J`)
+   - **Verified ML-DSA-65 signatures** · [`checksums.json.mldsa65.sig`](https://github.com/regents-ai/cloak/releases/download/0.11.6-1634/checksums.json.mldsa65.sig) and [`SHA256SUMS.txt.mldsa65.sig`](https://github.com/regents-ai/cloak/releases/download/0.11.6-1634/SHA256SUMS.txt.mldsa65.sig). The signing key’s SHA-256 fingerprint is `25dc086765d834f466633fb1e8d4c7560fb441c0cc1d5c32767b4e8d60478858`.
 
 ```bash
-dmg="$HOME/Downloads/Regents-Cloak-0.11.5-1517.dmg"
+dmg="$HOME/Downloads/Regents-Cloak-0.11.6-1634.dmg"
 shasum -a 256 "$dmg"
 codesign --verify --strict --verbose=2 "$dmg"
 codesign -dvv "$dmg"
 spctl --assess --type open --context context:primary-signature -vv "$dmg"
 ```
 
-Once the checks pass, open the disk image and drag **Cloak.app** to **Applications**. You can verify the installed app separately.
+Once the checks pass, open the disk image and drag **Cloak.app** to **Applications**. Check the installed binary’s SHA-256, `CDHash` and team ID against the values above.
 
 ```bash
+shasum -a 256 "/Applications/Cloak.app/Contents/MacOS/RegentsCloak"
 codesign --verify --strict --verbose=2 "/Applications/Cloak.app"
 codesign -dvv "/Applications/Cloak.app"
 spctl --assess --type execute -vv "/Applications/Cloak.app"
 ```
 
-3. Launch **Cloak.app** from `/Applications`. Cloak `0.11.5` ships as a slimmed signed `102 MB` installer (with Cloak Agent v1 native `llama-worker` tool calling across 10/10 built-in models, Taskmarket 10x Workbench, Privacy Shield & `mcp-proxy`/wirer hardening, the 6-sector Apps Radial Command Wheel, 1-Click Paranoid Mode Phase 2, native virtualized scrolling across POIDH/Pearl/Yukon/IMD, `0.0px` 320px narrow-pane polish, `macosx26.0.0` Metal shaders that pause at `0%` GPU when occluded, release stripping + thin LTO, and APFS `clonefile` initrd boot saving **`-270..570 MiB`** VM boot RAM) and downloads its **four SHA-256-pinned on-demand runtime packs** (`vmlx` Apple MLX engine, `linux_vm` Sealed Linux MicroVM, `anon_funds_ppv2` for Privacy Pools v2, and `orbio_incognito` for sandboxed Orbio Incognito E2EE) only when you first enable a feature that needs them—showing full clickable GitHub source URLs inline, verifying every archive and sidecar against Cloak's embedded manifest (plus Windows Authenticode in `sidecar_integrity.rs`), and offering single-click **Update All** in **Settings → General** whenever a pack is `.stalePin`.
+3. Launch **Cloak.app** from `/Applications`. The `106 MB` disk image contains the app. Cloak downloads each runtime pack when you first use a feature that needs it and checks the archive against the SHA-256 hash stored in the app. To update installed packs, choose **Settings → General → Runtime Pack Updates → Update All**.
 4. **Check for updates** in **Settings → General**. On Mac, **All modes** permits update checks; **Local only**, **Anon only**, and **Strict Offline Session** pause them. Both the Stable and Beta disk images and the apps inside them are signed with Apple Developer ID and notarized, and Sparkle checks the Ed25519 update signature. See [Settings](/docs/cloak/settings) for channel switching and [the verification instructions](/cloak/install) for checksums.
 
 **If Cloak cannot open the control channel.** Mac 0.10.9+ fixes a startup issue with long home folder names. Very long paths can still exceed the macOS limit. If the problem persists, include your build number when reporting it. Keep your home folder path private.
 
 **Choosing when to restart.** **Remind Me Later** defers the offer. If you see **Install on Quit**, the update is already queued. Closing the prompt leaves it queued. Keep Cloak open to delay the restart. **Skip This Version**, when available, cancels that installation; clicking **Check for Updates…** / **Check Now** later clears the skip flag cleanly.
 
+### Mac runtime packs
+
+The four on-demand packs for build 1634 are listed in [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/0.11.6-1634/SHA256SUMS.txt).
+
+- `Cloak-Runtime-linux-vm-ed4e3962.tar.gz` (`140,498,719` bytes / `134 MB`) · SHA-256 `ed4e3962339b35e90d2e865df2d8237fa42f181b63c9c5fbe15ab9d78f02aff9`
+- `Cloak-Runtime-vmlx-a96500b5.tar.gz` (`23,495,087` bytes / `22 MB`) · SHA-256 `a96500b5b0fc7ce3b77ab0555eb2340660c3557a8ece2ea761a43c2369a8b05f`
+- `Cloak-Runtime-anon-funds-ppv2-d6043a62.tar.gz` (`95,949,190` bytes / `92 MB`) · SHA-256 `d6043a628f9f9558cc6e7a0ca09c2aeef15e3b94130ea7d37eaa86b730272317`
+- `Cloak-Runtime-orbio-incognito-35fdab01.tar.gz` (`45,804,925` bytes / `44 MB`) · SHA-256 `35fdab01c5ce4565e4450a1198c3d1baf5e1c76e48ed396be839ab878e537e03`
+
 **Mac runtime pack updates.** When a pack needs updating, open **Settings → General → Runtime Pack Updates**. Choose **Cancel** during download or verification to keep the previous installation. If a replacement fails, Cloak tries to restore the previous files. Keep any backup folder named in the error. Check your connection and available storage, then choose **Retry**. You can also open **Settings → Status & Proofs → Runtimes** to see the pack size and retry a failed download. Pack downloads are unavailable in **Local only**.
 
 ### Choosing a Mac update channel
 
-To try early previews ahead of Stable when the next cycle opens, choose **Beta** under **Settings → General → Update Channel** in **All modes**. Right now both **Stable** and the [Beta feed](https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml) are synchronized on **[0.11.5 (1517)](https://github.com/regents-ai/cloak/releases/tag/0.11.5-1517)** (`102 MB` Ed25519-signed DMG).
+To try early previews ahead of Stable when the next cycle opens, choose **Beta** under **Settings → General → Update Channel** in **All modes**. Right now both **Stable** and the [Beta feed](https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml) are synchronized on **[0.11.6 (1634)](https://github.com/regents-ai/cloak/releases/tag/0.11.6-1634)** (`106 MB` Ed25519-signed DMG).
 
 ### Developing Side-by-Side (`Cloak Dev A`–`Z`)
 
@@ -190,15 +200,15 @@ Install Cloak on your Mac Studio (or Windows GPU desktop) for heavy local `Qwen4
 - **Canonical download & verification endpoints:**
   - Web hub & checksums: `https://regents.sh/cloak/download`, `https://regents.sh/cloak/install`, `https://regents.sh/cloak/download/mac`.
   - Release feed: `https://github.com/regents-ai/cloak/releases/download/<tag>/SHA256SUMS.txt` + `checksums.json` (never floating "latest" mutable download URLs).
-  - macOS Signing Team ID: `367G3Z7G3J` (Developer ID Application + Apple Notarization + Sparkle 2.8.1 EdDSA, plus `ML-DSA-65` FIPS 204 verification in `cloak verify-release` / `Updates.swift` once `pq_release_public_key` is enrolled).
+  - macOS signing team `367G3Z7G3J` uses Apple Developer ID and notarization. Sparkle verifies the Ed25519 update signature. Both Mac checksum files have verified `ML-DSA-65` signatures.
 - **Storage & runtime locations (macOS):**
   - App bundle: `/Applications/Cloak.app` (dev builds: `/Applications/Cloak Dev <Letter>.app`, bundle ID `sh.regents.cloak.dev.<letter>`).
   - CLI symlink target: `/Applications/Cloak.app/Contents/MacOS/cloak`.
   - App data dir: `~/Library/Application Support/Regents Cloak/` (`0o700`, excluded from Spotlight/Time Machine where supported; contains `models/`, `pay/disk.img`, `wallet/`, `taskmarket/`, `rag/`, `control/boot/`).
-  - On-demand runtime packs: `vmlx` (Apple MLX), `linux_vm` (`2048 MiB` demand-paged boot / `512 MiB` idle virtio-balloon Sealed Linux MicroVM), `anon_funds_ppv2` (`~91 MB` Apple-notarized `@0xbow/privacy-pools-v2-sdk@1.1.0` worker, `PROD_EXCLUSION_OK`), `orbio_incognito` (Apple-notarized sandboxed zero-network Orbio Incognito E2EE worker), and optional `anon_funds_zcash` (Zcash Testnet Beta).
+  - On-demand runtime packs: `vmlx` (Apple MLX), `linux_vm` (`2048 MiB` demand-paged boot / `512 MiB` idle virtio-balloon Sealed Linux MicroVM), `anon_funds_ppv2` (`92 MB` Apple-notarized `@0xbow/privacy-pools-v2-sdk@1.1.0` worker, `PROD_EXCLUSION_OK`), `orbio_incognito` (Apple-notarized sandboxed zero-network Orbio Incognito E2EE worker), and optional `anon_funds_zcash` (Zcash Testnet Beta).
 - **Windows / Linux differences:**
   - Windows (`Tauri v2`, Windows 11 `x86_64`): `.exe` (NSIS) / `.msi`, WebView2, DPAPI secret storage, Windows Hello, `cloak-win-sandbox` AppContainer, `tauri-plugin-updater`. (`zkAPI`, `Darkbloom`, and `Malibu Host` are macOS-only.)
   - Linux (`Tauri v2`, Ubuntu 24.04 LTS / Fedora 41+ `x86_64` kernel `>= 6.7` + `ARM64` `.deb`/`.rpm`): `.deb`, `.rpm`, and `x64` `.AppImage`, `bubblewrap` (`--unshare-net`) + Landlock ABI v4 worker sandbox, Freedesktop Secret Service (`oo7`), Polkit. (`zkAPI`, `Darkbloom`, and `Malibu Host` are macOS-only.)
-- See the [download page](/cloak/download) for current platform versions. The public Mac release uses Apple Developer ID, notarization and Sparkle. The optional ML-DSA-65 checksum signature is inactive.
+- See the [download page](/cloak/download) for current platform versions and the [Mac release](https://github.com/regents-ai/cloak/releases/tag/0.11.6-1634) for the signed checksum files.
 
 </details>
