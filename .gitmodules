@@ -25,3 +25,15 @@
 [submodule "lib/safe-smart-account"]
 	path = contracts/lib/safe-smart-account
 	url = https://github.com/safe-fndn/safe-smart-account
+[submodule "contracts/v1/lib/continuous-clearing-auction"]
+	path = contracts/v1/lib/continuous-clearing-auction
+	url = https://github.com/Uniswap/continuous-clearing-auction.git
+[submodule "contracts/v1/lib/liquidity-launcher"]
+	path = contracts/v1/lib/liquidity-launcher
+	url = https://github.com/Uniswap/liquidity-launcher.git
+[submodule "contracts/v1/lib/uerc20-factory"]
+	path = contracts/v1/lib/uerc20-factory
+	url = https://github.com/Uniswap/uerc20-factory.git
+[submodule "contracts/v1/lib/forge-std"]
+	path = contracts/v1/lib/forge-std
+	url = https://github.com/foundry-rs/forge-std.git

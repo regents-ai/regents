@@ -1,0 +1,30 @@
+{
+  "artifact": "regent-fork-check-receipt",
+  "executed_selectors": {
+    "later": 9,
+    "pinned": 18,
+    "total": 27
+  },
+  "reports": {
+    "compiled_test_list": {
+      "path": "reports/generated/fork/forge-test-list.json",
+      "sha256": "21cd56b89a58b16057cb73ca2814125866d519f0589e5cfe6371b9c4c6bdc4e3"
+    },
+    "later": {
+      "path": "reports/generated/fork/forge-test-later.json",
+      "sha256": "4e237fb490a0ea7d1877b6ddae3eeedb27637326516357f4ac39cc6a7a6e124f"
+    },
+    "pinned": {
+      "path": "reports/generated/fork/forge-test-pinned.json",
+      "sha256": "f3287014cddf4ede21f706edbd6f1f8ce6f9c3a00214c52291d89a4591928413"
+    }
+  },
+  "status": "passed",
+  "tested_identity": {
+    "commit": "4451c776f84fa904dd02b0c4360d360a45a945cb",
+    "src_tree": "eeeb1cedb315c97bf1a22658c02a5210a9c517c9",
+    "tree": "95b97d1fb3c9bd594f6494b82c412d934bf68b07"
+  },
+  "version": 1,
+  "worktree": "clean"
+}
