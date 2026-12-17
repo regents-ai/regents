@@ -67,6 +67,11 @@ own migration ledger, `regents_app.schema_migrations`, the same one the release 
 
 ## Product ownership
 
+| Product | Start with |
+| --- | --- |
+| [Keyfleet](keyfleet/) | Personal Fleet access, tasks, notebooks and Git |
+| [Autolaunch](autolaunch/) | Auctions, quotes, wallet review and contract records |
+
 See the [Regents monorepo overview](../README.md) for current components and related products.
 Techtree’s Results and Wallet Bench keep the selected view in the page address. A result link can be shared with its filters and task outcome, and a wallet test links back to its originating view.
 
