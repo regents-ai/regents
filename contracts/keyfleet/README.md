@@ -1918,11 +1918,18 @@ not in these figures; it is about half a US cent per key (see Status).
 
 ## Checks
 
-Run `make check-contracts` from the repository root. It runs, in `contracts/`,
-`forge fmt --check`, `forge build` and `script/check_bytecode.sh`. The contract
-tests, the audit's proofs and the fork and invariant suites were removed on
-19 November 2026; nothing else checks a new or changed contract before it is
-deployed, apart from review.
+Run the [Keyfleet checks](../README.md#regent-contracts) from a clean Regents checkout
+with Foundry 1.8.6 and Solidity 0.8.26. The root `make check-contracts` covers only
+the shared project.
+
+```sh
+git submodule update --init -- contracts/keyfleet/lib/forge-std contracts/keyfleet/lib/openzeppelin-contracts
+cd contracts/keyfleet
+forge fmt --check
+forge build
+script/check_bytecode.sh
+forge test --offline
+```
 
 `script/check_bytecode.sh` disassembles the deployed code of the collection, the
 factory, its four deployers, the REGENT buyer, the shard record, the Regents Club
@@ -1932,6 +1939,3 @@ following every jump target the code pushes, and fails if any of them can reach
 the Classic price table stored at the end of the manager's code, are data and
 are not judged. Foundry must be installed (forge 1.8.6); the compiler may be
 downloaded on first use.
-
-OpenZeppelin and forge-std are git submodules, so clone with submodules or run
-`git submodule update --init`.

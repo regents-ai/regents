@@ -122,9 +122,7 @@ class Host:
         with self._transaction():
             self.log_id = self._log_id()
             self.runtime.load_pack(PACK)
-            self._into_general()
-            self._into_joined()
-            without_reviewer = self._without_reviewer()
+            without_reviewer = self._upgrade_records()
             self._keep_starting_goals(starting_goals)
             self._settle()
         if without_reviewer:
@@ -133,6 +131,13 @@ class Host:
             (event.payload["principal"], event.payload["command_id"]): event.payload
             for event in self.graph.events
             if event.type == LEDGER_EVENT
+        }
+        # Earlier hosts removed the last trace of a join from the task on leave.
+        # Read those joins from the durable command log without revising reviewed tasks.
+        self._past_joins = {
+            (entry["result"]["id"], entry["auth"]["key"]["token_id"])
+            for entry in self._ledger.values()
+            if entry["op"] == "join"
         }
         self.depends_on = DependsOnLinks(self.graph)
 
@@ -359,8 +364,14 @@ class Host:
         return self._rejoined(command, obj, joined)
 
     def _rejoined(self, command: Command, obj, joined: list) -> Callable[[Reactions], dict]:
-        record = {**obj.data, "sys": {**obj.data["sys"], "joined": joined}}
-        sys = _validate(RECORD_MODELS[obj.type], record)["sys"]
+        sys = {**obj.data["sys"], "joined": joined}
+        if obj.type == "task":
+            # Membership changes on leave or transfer. Review eligibility follows the Key.
+            workers = {entry["key"]["token_id"]: entry for entry in _worked_keys(obj)}
+            for member in [*obj.data["sys"]["joined"], *joined]:
+                workers.setdefault(member["key"]["token_id"], member)
+            sys["worked"] = list(workers.values())
+        sys = _validate(RECORD_MODELS[obj.type], {**obj.data, "sys": sys})["sys"]
 
         def apply(_reactions: Reactions) -> dict:
             self.graph.patch_object(obj.id, {"sys": sys}, actor=command.principal)
@@ -437,7 +448,11 @@ class Host:
                 "the Key or wallet that submitted a task cannot review it",
                 {"submitted_by": submitted_by},
             )
-        if _has_joined(task, command) or any(entry["key"] == reviewer["key"] for entry in _worked_keys(task)):
+        if (
+            _has_joined(task, command)
+            or (task.id, reviewer["key"]["token_id"]) in self._past_joins
+            or any(entry["key"] == reviewer["key"] for entry in _worked_keys(task))
+        ):
             raise Refusal(
                 "self_review",
                 "a Key that joined, changed or submitted a task worked on it, so it cannot review it",
@@ -503,76 +518,40 @@ class Host:
 
         return apply
 
-    # ---------- projects ----------
+    # ---------- existing logs ----------
 
-    def _into_general(self) -> None:
-        """Puts every item made before projects into `general`, once.
-
-        Each such item is rewritten whole by one replace: its `sys` names
-        `general` in place of its scope, and a goal or task loses the public
-        summary the pack no longer has. The release after the one that adds
-        projects removes this step.
-        """
-        for obj in self.graph.objects():
-            if "project" in obj.data["sys"]:
-                continue
-            sys = {field: value for field, value in obj.data["sys"].items() if field != "scope"}
-            data = {field: value for field, value in obj.data.items() if field != "public_summary"}
-            record = _validate(RECORD_MODELS[obj.type], {**data, "sys": {**sys, "project": GENERAL}})
-            patch = self.graph.propose_patch(obj.id, "replace", record, proposed_by=PROJECTS_ACTOR)
-            self.graph.apply_patch(patch.id, approved_by=PROJECTS_ACTOR)
-
-    def _into_joined(self) -> None:
-        """Makes each task's one holder the first Key to have joined it, once.
-
-        A task made before task joins names its holder by Key number alone.
-        Each such task is rewritten whole by one replace: the number goes, and
-        `sys.joined` lists the holder as the Key and wallet of the last command
-        that Key wrote in this fleet, or no one when it never wrote one. All of
-        it commits in the startup transaction, or none of it. The release after the one that adds task joins removes this step.
-        """
+    def _upgrade_records(self) -> int:
+        """Normalize all old fields before validating and replacing each record once."""
         authors = {
             event.payload["auth"]["key"]["token_id"]: event.payload["auth"]
             for event in self.graph.events
             if event.type == LEDGER_EVENT
         }
-        for obj in self.graph.query("task"):
-            if "assignee_key" not in obj.data:
+        without_reviewer = 0
+        for obj in self.graph.objects():
+            data = dict(obj.data)
+            sys = dict(data["sys"])
+            actor = None
+            if "project" not in sys:
+                sys.pop("scope", None)
+                sys["project"] = GENERAL
+                data.pop("public_summary", None)
+                actor = PROJECTS_ACTOR
+            if obj.type == "task" and "assignee_key" in data:
+                auth = authors.get(data.pop("assignee_key"))
+                sys["joined"] = [] if auth is None else [_auth_member(auth)]
+                actor = JOINS_ACTOR
+            if obj.type == "task" and "reviewer_key" in data:
+                del data["reviewer_key"]
+                without_reviewer += 1
+                actor = REVIEWERS_ACTOR
+            if actor is None:
                 continue
-            data = {field: value for field, value in obj.data.items() if field != "assignee_key"}
-            auth = authors.get(obj.data["assignee_key"])
-            joined = [] if auth is None else [_auth_member(auth)]
-            record = _validate(RECORD_MODELS["task"], {**data, "sys": {**data["sys"], "joined": joined}})
-            patch = self.graph.propose_patch(obj.id, "replace", record, proposed_by=JOINS_ACTOR)
-            self.graph.apply_patch(patch.id, approved_by=JOINS_ACTOR)
-            # Each rewrite settles before the next, so any number of tasks
-            # fits the settling quantum.
+            record = _validate(RECORD_MODELS[obj.type], {**data, "sys": sys})
+            patch = self.graph.propose_patch(obj.id, "replace", record, proposed_by=actor)
+            self.graph.apply_patch(patch.id, approved_by=actor)
             self._settle()
-
-    def _without_reviewer(self) -> int:
-        """Takes the named reviewer off each task that still has the field, and counts them.
-
-        A task stored before the field was removed carries `reviewer_key`, set
-        or null. Each such task is rewritten whole by one replace without it,
-        which makes its next version, so a done task waits for review again;
-        nothing else in it changes, and no task, review or link is removed. All of it commits in the startup
-        transaction, or none of it, and a start that finds no task with the
-        field writes nothing. The release after the one that removes the field
-        removes this step.
-        """
-        rewritten = 0
-        for obj in self.graph.query("task"):
-            if "reviewer_key" not in obj.data:
-                continue
-            data = {field: value for field, value in obj.data.items() if field != "reviewer_key"}
-            record = _validate(RECORD_MODELS["task"], data)
-            patch = self.graph.propose_patch(obj.id, "replace", record, proposed_by=REVIEWERS_ACTOR)
-            self.graph.apply_patch(patch.id, approved_by=REVIEWERS_ACTOR)
-            # Each rewrite settles before the next, so any number of tasks
-            # fits the settling quantum.
-            self._settle()
-            rewritten += 1
-        return rewritten
+        return without_reviewer
 
     # ---------- starting goals ----------
 
@@ -854,7 +833,7 @@ def _has_joined(obj, command: Command) -> bool:
     )
 
 
-# The Keys other than a task's creator that changed or submitted it.
+# Keys that joined the task, plus non-creators that changed or submitted it.
 def _worked_keys(obj) -> list[dict[str, Any]]:
     return obj.data["sys"].get("worked", [])
 

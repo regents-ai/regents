@@ -4,6 +4,7 @@
 {"action":"StartLeaseRead","state":{"readerState":"loaded","readerAccount":"A","readerEpoch":0}}
 {"action":"StartProfileWrite","state":{"writerPending":true,"writerSnapGen":1}}
 {"action":"Revoke","state":{"rowState":"revoked","cachedLease":"none","cacheEpoch":1}}
+{"action":"GatewayObservesRevocation","state":{"rowState":"revoked","cachedLease":"none","cacheEpoch":1}}
 {"action":"FinishLeaseRead","state":{"readerState":"idle","cachedLease":"none"}}
 {"action":"CommitProfileWrite","state":{"writerPending":false,"postRevokeWriteOccurred":false}}
 {"action":"RejectNoOp","state":{"rowState":"revoked","cachedLease":"none"}}

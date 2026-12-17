@@ -33,8 +33,16 @@ npx playwright-core install chromium --only-shell
 PORT=4890 npm start
 ```
 
-The site's development settings point at `http://127.0.0.1:4890`. `npm run
-typecheck` checks the page against the site's TypeScript settings.
+The site has no default renderer URL. In another terminal, start Phoenix
+from `platform/` with the IPv6 loopback address so its picture jobs can reach
+the renderer.
+
+```sh
+KEY_ART_URL='http://[::1]:4890' mix phx.server
+```
+
+Restart any separate picture worker with the same `KEY_ART_URL`.
+`npm run typecheck` checks the page against the site's TypeScript settings.
 
 ## The homepage's shuffle
 
