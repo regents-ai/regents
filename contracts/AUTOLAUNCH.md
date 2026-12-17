@@ -276,8 +276,12 @@ The revenue mesh has no deployment script and no production address.
 - **No launch fee**, on any launch type (founder decision, 21–22 September 2026). A launch costs
   only gas. The Revstake factory moves no REGENT and takes no allowance; the Base Memestake
   launchpad pulls no REGENT and never holds it; the Robinhood launchpad pulls no USDG.
-- **The launcher chooses the required raise.** Every launchpad admits any raise above zero that the
-  fixed inventory can reach at the highest bid price, and there is no governance minimum.
+- **The current contracts fix the minimum raise.** Base Revstake V3 uses
+  [`REQUIRED_REGENT_RAISED`](revstake-v3/src/strategy/RegentLBPStrategyV3.sol).
+  Base Memestake V3 and Robinhood V2 use `REQUIRED_STOCK_RAISED` in the
+  [V3 preset](stocks-v3/src/StocksPreset.sol) and [V2 preset](stocks-v2/src/StocksPreset.sol)
+  respectively. Each requires the sale inventory at the floor price, rounded up.
+  The launcher cannot change this amount.
 - **Every auction opens on a fixed clock**: 3,000 blocks after the launch on Base's v3 contracts
   (300 on v2), ten minutes at Base's 0.2-second blocks, and 6,000 blocks on Robinhood Chain
   (ten minutes at 0.1-second blocks). The launcher does not choose it.
