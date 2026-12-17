@@ -11,7 +11,7 @@ import {
 } from "./product_webmcp.ts"
 
 const keyfleetManifest = JSON.parse(
-  readFileSync(new URL("../../priv/keyfleet/tool_manifest.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../../keyfleet/priv/tool_manifest.json", import.meta.url), "utf8"),
 )
 const manifestByName = new Map(keyfleetManifest.tools.map(tool => [tool.name, tool]))
 

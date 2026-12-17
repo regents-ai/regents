@@ -107,9 +107,9 @@ import {installTechtreeShareDialogs} from "./techtree/share_dialog"
 import {UpliftProcess, UpliftProcessField} from "./techtree/uplift_process"
 // Keyfleet's pages (`RegentsWeb.Keyfleet`): their frame, with its phone menu and the
 // bar while the next page loads, and the hooks their markup names.
-import {keyfleetHooks, installKeyfleet} from "./keyfleet"
-import {KeyfleetDemo, KeyfleetJourney} from "./keyfleet/journey"
-import {KeyfleetShell} from "./keyfleet/shell_behavior"
+import {keyfleetHooks, installKeyfleet} from "../../keyfleet/assets/js"
+import {KeyfleetDemo, KeyfleetJourney} from "../../keyfleet/assets/js/journey"
+import {KeyfleetShell} from "../../keyfleet/assets/js/shell_behavior"
 // Autolaunch's pages (`RegentsWeb.Autolaunch`): the phone menu of its frame and its hooks.
 import {autolaunchHooks} from "../../autolaunch/assets/js"
 import {AutolaunchDemo, AutolaunchJourney} from "../../autolaunch/assets/js/journey"

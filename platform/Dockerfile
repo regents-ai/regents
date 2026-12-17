@@ -43,6 +43,10 @@ COPY platform/config config
 RUN mix deps.compile
 
 COPY platform/lib lib
+COPY platform/keyfleet/lib keyfleet/lib
+COPY platform/keyfleet/assets keyfleet/assets
+COPY platform/keyfleet/priv keyfleet/priv
+COPY platform/keyfleet/static keyfleet/static
 COPY platform/autolaunch/lib autolaunch/lib
 COPY platform/autolaunch/assets autolaunch/assets
 COPY platform/autolaunch/priv autolaunch/priv

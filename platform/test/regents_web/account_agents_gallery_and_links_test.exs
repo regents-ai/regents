@@ -561,11 +561,11 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       # Passing opts directly into arity-2 upcoming_season/2 or running_season/2
       # binds the keyword list to `{:optional, :horizon}` and returns Invalid.
       # Passing `"3h"` explicitly before opts must not fail horizon validation.
-      panel_src = File.read!("lib/regents_web/keyfleet/live/season_panel.ex")
+      panel_src = File.read!("keyfleet/lib/regents_web/keyfleet/live/season_panel.ex")
       assert panel_src =~ ~s[Seasons.upcoming_season!(fleet_id, "3h", opts)]
       refute panel_src =~ "Seasons.upcoming_season!(fleet_id, opts)"
 
-      answer_src = File.read!("lib/regents_web/keyfleet/agent_tools/seasons/answer.ex")
+      answer_src = File.read!("keyfleet/lib/regents_web/keyfleet/agent_tools/seasons/answer.ex")
       assert answer_src =~ ~s|horizon = Seasons.normalize_horizon(params["horizon"])|
       assert answer_src =~ ~s[Seasons.running_season(fleet_id, horizon, actor: actor]
       assert answer_src =~ ~s[Seasons.upcoming_season(fleet_id, horizon, actor: actor]

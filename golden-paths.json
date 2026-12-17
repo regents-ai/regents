@@ -330,21 +330,21 @@
         "Regents.Keyfleet.AccessCache (ETS)"
       ],
       "owners": [
-        "platform/lib/regents/keyfleet.ex",
-        "platform/lib/regents/keyfleet/",
-        "platform/lib/regents_web/keyfleet.ex",
-        "platform/lib/regents_web/keyfleet/",
+        "platform/keyfleet/lib/regents/keyfleet.ex",
+        "platform/keyfleet/lib/regents/keyfleet/",
+        "platform/keyfleet/lib/regents_web/keyfleet.ex",
+        "platform/keyfleet/lib/regents_web/keyfleet/",
         "formal/keyfleet/"
       ],
       "formal_spec": "formal/keyfleet/models/WorkspaceLifecycle.tla",
       "e2e_test": "platform/test/golden_paths/keyfleet_workspace_loop_e2e_test.exs",
       "fuzz_test": "platform/test/golden_paths/keyfleet_workspace_loop_fuzz_test.exs",
       "unit_tests": [
-        "platform/test/regents/keyfleet/caches_and_hygiene_test.exs",
-        "platform/test/regents/keyfleet/personal_fleet_access_test.exs",
-        "platform/test/regents_web/keyfleet_agent_access_test.exs",
-        "platform/test/regents_web/keyfleet_personal_routes_test.exs",
-        "platform/test/regents_web/keyfleet/work_brief_ui_test.exs"
+        "platform/keyfleet/test/regents/keyfleet/caches_and_hygiene_test.exs",
+        "platform/keyfleet/test/regents/keyfleet/personal_fleet_access_test.exs",
+        "platform/keyfleet/test/regents_web/keyfleet_agent_access_test.exs",
+        "platform/keyfleet/test/regents_web/keyfleet_personal_routes_test.exs",
+        "platform/keyfleet/test/regents_web/keyfleet/work_brief_ui_test.exs"
       ]
     },
     {

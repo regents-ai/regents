@@ -928,7 +928,7 @@ config :regents,
 
 # Keyfleet's core (Regents.Keyfleet), with keyfleet.ai's own figures. No address of
 # another service, key or secret is set here: each is set by the slice that puts
-# its reader to use (lib/regents/keyfleet/SOURCE.json, "settings_unset").
+# its reader to use (keyfleet/lib/regents/keyfleet/SOURCE.json, "settings_unset").
 #
 # How long an agent's waiting request is held open with nothing new, before it
 # answers and the agent asks again: well inside the 60 seconds the proxy keeps an

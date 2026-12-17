@@ -209,7 +209,7 @@
                  "autolaunch/lib/regents/autolaunch/stocks/market_data.ex",
                  "autolaunch/lib/regents/autolaunch/stocks/stock.ex",
                  "autolaunch/lib/regents/autolaunch/trade/catalog.ex",
-                 "lib/regents_web/keyfleet/public_documents.ex"
+                 "keyfleet/lib/regents_web/keyfleet/public_documents.ex"
                ]
              }
            ]}
