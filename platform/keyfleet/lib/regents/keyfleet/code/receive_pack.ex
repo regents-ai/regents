@@ -10,57 +10,94 @@ defmodule Regents.Keyfleet.Code.ReceivePack do
   a deleted branch moved nothing anyone can read.
   """
 
-  @doc "The refs `request` moved that `response` reports done, each `%{ref:, head:}`."
-  def updates(request, response) do
-    with {:ok, lines} <- lines(request),
-         [first | rest] <- Enum.drop_while(lines, &String.starts_with?(&1, "shallow ")),
-         [command | caps] = String.split(first, <<0>>, parts: 2),
-         caps = caps |> Enum.join() |> String.split(),
-         true <- "report-status" in caps or "report-status-v2" in caps,
-         {:ok, report} <- report(response, caps) do
-      done = for "ok " <> ref <- report, into: MapSet.new(), do: String.trim_trailing(ref)
+  @doc "Stream the successful updates from an upload followed by its store report."
+  def updates(file, size) do
+    commands =
+      file
+      |> read_from(0)
+      |> packets()
+      |> Stream.take_while(&(&1 != :flush))
+      |> Stream.drop_while(&String.starts_with?(&1, "shallow "))
 
-      for line <- [command | rest],
-          [_old, new, ref] <- [String.split(String.trim_trailing(line), " ")],
-          ref in done and not deletion?(new),
-          do: %{ref: ref, head: new}
+    with first when is_binary(first) <- Enum.at(commands, 0),
+         [command, capabilities] <- String.split(first, <<0>>, parts: 2),
+         caps = String.split(capabilities),
+         true <- "report-status" in caps or "report-status-v2" in caps,
+         {:ok, done} <- report(read_from(file, size), caps) do
+      [command]
+      |> Stream.concat(Stream.drop(commands, 1))
+      |> Stream.flat_map(&update(&1, done))
     else
       _unreadable -> []
     end
   end
 
-  defp report(response, caps) do
-    if "side-band-64k" in caps or "side-band" in caps do
-      with {:ok, packets} <- lines(response) do
-        packets
-        |> Enum.flat_map(fn
+  defp update(line, done) do
+    with [_old, new, ref] <- String.split(String.trim_trailing(line), " "),
+         true <- ref in done and not deletion?(new) do
+      [%{ref: ref, head: new}]
+    else
+      _other -> []
+    end
+  end
+
+  defp report(chunks, caps) do
+    lines =
+      if "side-band-64k" in caps or "side-band" in caps do
+        chunks
+        |> packets()
+        |> Stream.flat_map(fn
           <<1, data::binary>> -> [data]
           _progress -> []
         end)
-        |> Enum.join()
-        |> lines()
+        |> packets()
+      else
+        packets(chunks)
       end
-    else
-      lines(response)
+
+    case Enum.reduce_while(lines, MapSet.new(), &status/2) do
+      {:ok, _refs} = result -> result
+      _incomplete -> :error
     end
   end
+
+  defp status(:flush, refs), do: {:halt, {:ok, refs}}
+  defp status("ok " <> ref, refs), do: {:cont, MapSet.put(refs, String.trim_trailing(ref))}
+  defp status(_other, refs), do: {:cont, refs}
 
   defp deletion?(head), do: head =~ ~r/\A0+\z/
 
-  # The packet lines up to the first flush packet, or `:error` when they
-  # don't reach one.
-  defp lines(data, acc \\ [])
+  # Commands and reports can each span many reads. Read by offset so parsing
+  # the report does not change where we resume reading the commands.
+  defp read_from(file, offset) do
+    Stream.unfold(offset, fn pos ->
+      case :file.pread(file, pos, 65_536) do
+        {:ok, bytes} -> {bytes, pos + byte_size(bytes)}
+        :eof -> nil
+      end
+    end)
+  end
 
-  defp lines("0000" <> _rest, acc), do: {:ok, Enum.reverse(acc)}
+  # Keep at most one unfinished packet between reads, even when the store
+  # splits a status packet across side bands. Stop before the pack contents.
+  defp packets(chunks) do
+    Stream.transform(chunks, "", fn
+      _chunk, :done -> {:halt, :done}
+      chunk, rest -> split(rest <> chunk, [])
+    end)
+  end
 
-  defp lines(<<size::binary-size(4), rest::binary>>, acc) do
+  defp split("0000" <> _rest, acc), do: {Enum.reverse([:flush | acc]), :done}
+
+  defp split(<<size::binary-size(4), rest::binary>> = data, acc) do
     with {length, ""} when length > 4 <- Integer.parse(size, 16),
          <<line::binary-size(^length - 4), rest::binary>> <- rest do
-      lines(rest, [line | acc])
+      split(rest, [line | acc])
     else
-      _broken -> :error
+      partial when is_binary(partial) -> {Enum.reverse(acc), data}
+      _broken -> {Enum.reverse(acc), :done}
     end
   end
 
-  defp lines(_data, _acc), do: :error
+  defp split(data, acc), do: {Enum.reverse(acc), data}
 end
