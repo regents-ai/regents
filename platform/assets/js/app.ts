@@ -53,6 +53,7 @@ import {MotionCount, MotionList, MotionNote, MotionRefusal, MotionStep, MotionTi
 import {MotionCascade, MotionTabs, ShellViews} from "./hooks/motion/reveals"
 import {MotionPanels} from "./hooks/motion/slides"
 import {TelemetryDeck} from "./hooks/motion/telemetry_deck"
+import {SemanticGrid} from "./hooks/semantic_grid"
 import {MotionTravel} from "./hooks/motion/travel"
 import {WorkspaceSearch} from "./hooks/workspace_search"
 import {InfoDialog} from "./hooks/info_dialog"
@@ -324,6 +325,7 @@ const hooks = {
   SiwaSegment,
   SwarmVerifyPlayground,
   TelemetryDeck,
+  SemanticGrid,
   TechtreeAscent,
   TechtreeDemo,
   TechtreeGlow,

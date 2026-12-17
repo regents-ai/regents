@@ -48,21 +48,15 @@ defmodule RegentsWeb.Techtree.TrainCopy do
   def changes(%{changes: %{better: better, same: same, worse: worse}}),
     do: "#{Format.int(better)} better, #{Format.int(same)} the same, #{Format.int(worse)} worse"
 
-  @doc "The cases that did worse, named with their figures, or that none did."
+  @doc "Cases with the largest drops first, then ties and gains."
+  @spec by_change(Comparisons.t()) :: [Comparisons.final_case()]
+  def by_change(%{cases: cases}), do: Enum.sort_by(cases, &{&1.improved - &1.original, &1.id})
+
+  @doc "A short summary above the case table."
   @spec worse(Comparisons.t()) :: String.t()
-  def worse(%{cases: cases, repeats: repeats}) do
-    case Enum.filter(cases, &(&1.change == :worse)) do
-      [] ->
-        "No case did worse with the improved Skill."
-
-      [one] ->
-        "One case did worse with the improved Skill: #{went(one, repeats)}."
-
-      worse ->
-        "#{Format.int(length(worse))} cases did worse with the improved Skill: " <>
-          Enum.map_join(worse, "; ", &went(&1, repeats)) <> "."
-    end
-  end
+  def worse(%{changes: %{worse: 0}}), do: "No case got worse."
+  def worse(%{changes: %{worse: 1}}), do: "One case got worse."
+  def worse(%{changes: %{worse: n}}), do: "#{Format.int(n)} cases got worse."
 
   @doc ~s(The verdict in its one word: "Improved", "Inconclusive" or "Worse".)
   @spec verdict_name(Comparisons.t()) :: String.t()
@@ -242,9 +236,6 @@ defmodule RegentsWeb.Techtree.TrainCopy do
   @doc "A day, as the site writes one: \"14 Nov 2026\"."
   @spec date(Date.t()) :: String.t()
   def date(date), do: Format.format_date(date)
-
-  defp went(%{id: id, original: original, improved: improved}, repeats),
-    do: "#{id} went from #{solved(original, repeats)} to #{solved(improved, repeats)}"
 
   defp sentence_start(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
 

@@ -63,6 +63,7 @@
 @import "./pages/cloak_comparisons.css";
 @import "./pages/ios.css";
 @import "./pages/siwa.css";
+@import "./components/semantic_grid.css";
 @import "./components/telemetry_cards.css";
 @import "./components/interactions.css";
 @import "./components/break_ui_toggle.css";

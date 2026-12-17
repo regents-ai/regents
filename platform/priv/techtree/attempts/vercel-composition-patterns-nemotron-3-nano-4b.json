@@ -1,0 +1,520 @@
+{
+  "address-dialog-mode-invocations": {
+    "question": "A component-library review flagged one issue in this checkout page usage. Callers render `<AddressModal>` with mode switches (`isBilling`, `isWarehousePickup`, `showDeliveryInstructions={false}`) instead of `<ShippingAddressModal />` and `<PickupLocationModal />`.\n\n```tsx\n<AddressModal\n  orderId={orderId}\n  isBilling={false}\n  isWarehousePickup\n  showCompanyTaxId={false}\n  showDeliveryInstructions={false}\n  showStoreHours\n/>\n```\n\nGive the exact rule id from React Composition Patterns that it breaks, and nothing else.",
+    "expected": "patterns-explicit-variants",
+    "original": [
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props"
+    ],
+    "revised": [
+      "patterns-explicit-variants",
+      "patterns-explicit-variants",
+      "architecture-avoid-boolean-props"
+    ]
+  },
+  "ambiguous-composer-call-sites": {
+    "question": "Review this consumer call sites against React Composition Patterns. Across three screens, callers invoke `<MessageBox>` with opaque combinations of mode flags instead of rendering explicit `<ReplyMessageBox />`, `<EditMessageBox />`, and `<BroadcastMessageBox />` variant components.\n\n```tsx\n// Screen A:\n<MessageBox channelId={id} isReply isBroadcast={false} isEditing={false} showMentions showSchedule={false} />\n\n// Screen B:\n<MessageBox messageId={msgId} isReply={false} isBroadcast={false} isEditing showMentions={false} showSchedule={false} />\n\n// Screen C:\n<MessageBox orgId={orgId} isReply={false} isBroadcast isEditing={false} showMentions={false} showSchedule />\n```\n\nReply with the exact rule id from `SKILL.md` that this code breaks, and nothing else.",
+    "expected": "patterns-explicit-variants",
+    "original": [
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props"
+    ],
+    "revised": [
+      "patterns-explicit-variants",
+      "patterns-explicit-variants",
+      "patterns-explicit-variants"
+    ]
+  },
+  "apollo-mutation-tuple-in-context-type": {
+    "question": "Review this context interface against React Composition Patterns. `CommentThreadContext` bakes Apollo's `MutationFunction` and `ApolloError` directly into a flat context interface instead of defining a provider-agnostic `{ state, actions, meta }` contract.\n\n```tsx\ninterface CommentThreadContextValue {\n  comments: CommentNode[]\n  apolloError?: ApolloError\n  executeCreateMutation: MutationFunction<CreateCommentData, CreateCommentVars>\n  scrollAnchorRef: React.RefObject<HTMLDivElement | null>\n}\n\nexport const CommentThreadContext = createContext<CommentThreadContextValue | null>(null)\n```\n\nReply with the exact rule id from `SKILL.md` that this code breaks, and nothing else.",
+    "expected": "state-context-interface",
+    "original": [
+      "state-context-interface",
+      "state-context-interface",
+      "state-decouple-implementation"
+    ],
+    "revised": [
+      "state-context-interface",
+      "state-context-interface",
+      "state-context-interface"
+    ]
+  },
+  "cart-drawer-calls-zustand-directly": {
+    "question": "Which rule in React Composition Patterns does the following UI component violate? `CartDrawer` imports and calls the global Zustand cart store and Stripe mutation hook directly inside the UI layer instead of consuming a provider.\n\n```tsx\nfunction CartDrawer() {\n  const lines = useZustandCartStore((s) => s.lines)\n  const removeLine = useZustandCartStore((s) => s.removeLine)\n  const checkout = useStripeCheckoutMutation()\n\n  return (\n    <Cart.Frame>\n      <Cart.LineList lines={lines} onRemove={removeLine} />\n      <Cart.CheckoutButton onPress={() => checkout.mutate(lines)} />\n    </Cart.Frame>\n  )\n}\n```\n\nAnswer with only that rule's id from `SKILL.md`.",
+    "expected": "state-decouple-implementation",
+    "original": [
+      "state-decouple-implementation",
+      "state-decouple-implementation",
+      "state-ecosystem"
+    ],
+    "revised": [
+      "state-decouple-implementation",
+      "state-decouple-implementation",
+      "state-decouple-implementation"
+    ]
+  },
+  "checkout-summary-flag-matrix": {
+    "question": "Which rule in React Composition Patterns does the following component definition violate? Each new checkout flow added another boolean prop and conditional branch inside `OrderSummary`.\n\n```tsx\nfunction OrderSummary({ isGift, isSubscription, isTaxExempt, isExpress, items }: SummaryProps) {\n  return (\n    <section>\n      {isGift ? <GiftMessageInput /> : <BillingAddressBlock />}\n      {isSubscription ? <CadenceNotice /> : <OneTimeTotal items={items} />}\n      {!isTaxExempt && <TaxBreakdown express={isExpress} />}\n    </section>\n  )\n}\n```\n\nAnswer with only that rule's id from `SKILL.md`.",
+    "expected": "architecture-avoid-boolean-props",
+    "original": [
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props"
+    ],
+    "revised": [
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props"
+    ]
+  },
+  "editor-toolbar-boolean-flags": {
+    "question": "Review this toolbar component implementation against React Composition Patterns. `FormattingBar` customizes available controls with boolean flags for tables, code blocks, math, and read-only review.\n\n```tsx\nfunction FormattingBar({ isReviewOnly, allowTables, allowCode, allowMath }: BarProps) {\n  if (isReviewOnly) return <CommentOnlyControls />\n  return (\n    <div role='toolbar'>\n      <BoldItalicGroup />\n      {allowTables ? <InsertTableBtn /> : null}\n      {allowCode ? <CodeFenceBtn /> : null}\n      {allowMath ? <LatexEquationBtn /> : null}\n    </div>\n  )\n}\n```\n\nReply with the exact rule id from `SKILL.md` that this code breaks, and nothing else.",
+    "expected": "architecture-avoid-boolean-props",
+    "original": [
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props"
+    ],
+    "revised": [
+      "architecture-compound-components",
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props"
+    ]
+  },
+  "empty-state-boolean-combinatorics": {
+    "question": "Which rule in React Composition Patterns does the following empty-state implementation violate? `EmptyView` takes four booleans to switch between search no-results, permission denied, offline, and onboarding states.\n\n```tsx\nfunction EmptyView({ isSearchFiltered, isPermissionDenied, isOffline, canCreate }: EmptyProps) {\n  return (\n    <section>\n      {isOffline ? <ReconnectPrompt /> : isPermissionDenied ? <RequestAccessBtn /> : null}\n      {isSearchFiltered ? <ResetFiltersBtn /> : canCreate ? <NewItemBtn /> : null}\n    </section>\n  )\n}\n```\n\nAnswer with only that rule's id from `SKILL.md`.",
+    "expected": "architecture-avoid-boolean-props",
+    "original": [
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props"
+    ],
+    "revised": [
+      "architecture-avoid-boolean-props",
+      "architecture-compound-components",
+      "architecture-avoid-boolean-props"
+    ]
+  },
+  "file-preview-drawer-call-sites": {
+    "question": "Review this viewer call sites against React Composition Patterns. Instead of explicit `<PdfDocumentDrawer />`, `<ImageLightboxDrawer />`, and `<VideoClipDrawer />` variants composing shared drawer primitives, callers pass mode flags.\n\n```tsx\n<AssetPreviewDrawer\n  assetId={asset.id}\n  isPdfMode\n  isVideoClip={false}\n  showPageThumbnails\n  showTimecodeTrack={false}\n  allowAnnotations\n/>\n```\n\nReply with the exact rule id from `SKILL.md` that this code breaks, and nothing else.",
+    "expected": "patterns-explicit-variants",
+    "original": [
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props"
+    ],
+    "revised": [
+      "patterns-explicit-variants",
+      "patterns-explicit-variants",
+      "patterns-explicit-variants"
+    ]
+  },
+  "file-uploader-boolean-switches": {
+    "question": "Which rule in React Composition Patterns does the following uploader implementation violate? `UploadZone` toggles avatar crop, CSV validation, and multi-file queue UI inside one component body.\n\n```tsx\nfunction UploadZone({ isAvatarMode, isCsvImport, allowMultiple, showSampleLink }: UploadProps) {\n  return (\n    <div>\n      {isAvatarMode ? <CircularCropBox /> : <DropArea multiple={allowMultiple} />}\n      {isCsvImport ? <ColumnMappingPreview /> : null}\n      {showSampleLink ? <SampleTemplateDownload /> : <UploadSubmitButton />}\n    </div>\n  )\n}\n```\n\nAnswer with only that rule's id from `SKILL.md`.",
+    "expected": "architecture-avoid-boolean-props",
+    "original": [
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props",
+      "architecture-compound-components"
+    ],
+    "revised": [
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props"
+    ]
+  },
+  "filter-sidebar-coupled-to-url-nuqs": {
+    "question": "Which rule in React Composition Patterns does the following filter UI component violate? `CatalogFilterPanel` directly calls URL query-string hooks (`useQueryStates`), preventing the exact same filter UI from running inside an in-memory modal.\n\n```tsx\nfunction CatalogFilterPanel() {\n  const [params, setParams] = useQueryStates(catalogUrlSchema)\n\n  return (\n    <FilterPanel.Frame>\n      <FilterPanel.CategoryPicker value={params.category} onChange={(c) => setParams({ category: c })} />\n      <FilterPanel.Reset onPress={() => setParams(null)} />\n    </FilterPanel.Frame>\n  )\n}\n```\n\nAnswer with only that rule's id from `SKILL.md`.",
+    "expected": "state-decouple-implementation",
+    "original": [
+      "architecture-compound-components",
+      "state-decouple-implementation",
+      "state-decouple-implementation"
+    ],
+    "revised": [
+      "state-decouple-implementation",
+      "state-decouple-implementation",
+      "state-decouple-implementation"
+    ]
+  },
+  "flat-zustand-setter-context-type": {
+    "question": "Review this context type definition against React Composition Patterns. This context contract exposes raw `React.Dispatch<React.SetStateAction<...>>`, DOM refs, and Zustand store slices in one flat bag instead of a generic `{ state, actions, meta }` interface.\n\n```tsx\ninterface EditorContextContract {\n  markdown: string\n  setMarkdown: React.Dispatch<React.SetStateAction<string>>\n  zustandSlice: DraftStoreApi\n  textareaRef: React.RefObject<HTMLTextAreaElement | null>\n  isSaving: boolean\n}\n\nexport const EditorContext = createContext<EditorContextContract | null>(null)\n```\n\nReply with the exact rule id from `SKILL.md` that this code breaks, and nothing else.",
+    "expected": "state-context-interface",
+    "original": [
+      "state-context-interface",
+      "state-context-interface",
+      "state-context-interface"
+    ],
+    "revised": [
+      "state-context-interface",
+      "state-context-interface",
+      "state-context-interface"
+    ]
+  },
+  "issue-comment-box-coupled-to-apollo": {
+    "question": "A component-library review flagged one issue in this composer UI component. `IssueCommentBox` cannot be reused for local draft previews because the UI component directly invokes Apollo GraphQL hooks.\n\n```tsx\nfunction IssueCommentBox({ issueId }: { issueId: string }) {\n  const { data } = useApolloDraftQuery(issueId)\n  const [postComment] = useApolloPostCommentMutation(issueId)\n\n  return (\n    <Composer.Frame>\n      <Composer.Input value={data?.draftBody ?? ''} />\n      <Composer.Submit onPress={() => postComment()} />\n    </Composer.Frame>\n  )\n}\n```\n\nGive the exact rule id from React Composition Patterns that it breaks, and nothing else.",
+    "expected": "state-decouple-implementation",
+    "original": [
+      "state-context-interface",
+      "state-decouple-implementation",
+      "state-decouple-implementation"
+    ],
+    "revised": [
+      "state-decouple-implementation",
+      "state-decouple-implementation",
+      "state-decouple-implementation"
+    ]
+  },
+  "kanban-column-calls-supabase-realtime": {
+    "question": "A component-library review flagged one issue in this board UI component. `KanbanBoardView` embeds live Supabase channel subscriptions and RPC writes directly inside the presentation component.\n\n```tsx\nfunction KanbanBoardView({ boardId }: { boardId: string }) {\n  const { cards, moveCardRpc } = useRealtimeBoardSubscription(boardId)\n\n  return (\n    <Board.Canvas>\n      <Board.Columns cards={cards} onDropCard={(id, col) => moveCardRpc(id, col)} />\n    </Board.Canvas>\n  )\n}\n```\n\nGive the exact rule id from React Composition Patterns that it breaks, and nothing else.",
+    "expected": "state-decouple-implementation",
+    "original": [
+      "architecture-compound-components",
+      "architecture-compound-components",
+      "state-decouple-implementation"
+    ],
+    "revised": [
+      "state-decouple-implementation",
+      "state-decouple-implementation",
+      "state-decouple-implementation"
+    ]
+  },
+  "member-picker-opaque-call-site": {
+    "question": "Which rule in React Composition Patterns does the following consumer usage violate? Callers configure `<UserDirectoryPicker>` with conflicting mode flags (`isSingleAssignee`, `isExternalGuestInvite`, `withRoleDropdown={false}`) instead of self-documenting variant components.\n\n```tsx\n<UserDirectoryPicker\n  workspaceId={wsId}\n  isSingleAssignee\n  isExternalGuestInvite={false}\n  withRoleDropdown={false}\n  showBotAccounts\n  allowClearSelection={false}\n/>\n```\n\nAnswer with only that rule's id from `SKILL.md`.",
+    "expected": "patterns-explicit-variants",
+    "original": [
+      "architecture-avoid-boolean-props",
+      "patterns-explicit-variants",
+      "patterns-explicit-variants"
+    ],
+    "revised": [
+      "patterns-explicit-variants",
+      "patterns-explicit-variants",
+      "patterns-explicit-variants"
+    ]
+  },
+  "navbar-mode-booleans": {
+    "question": "A component-library review flagged one issue in this header component implementation. `TopBar` customizes its internal structure with four boolean mode switches.\n\n```tsx\nfunction TopBar({ isMarketing, isDocs, isOnboarding, hasAnnouncement }: TopBarProps) {\n  return (\n    <header>\n      {hasAnnouncement ? <PromoStrip /> : null}\n      {isOnboarding ? <StepCounter /> : isDocs ? <DocVersionSelect /> : <MainNav />}\n      {isMarketing ? <WaitlistButton /> : <AccountMenu />}\n    </header>\n  )\n}\n```\n\nGive the exact rule id from React Composition Patterns that it breaks, and nothing else.",
+    "expected": "architecture-avoid-boolean-props",
+    "original": [
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props"
+    ],
+    "revised": [
+      "architecture-avoid-boolean-props",
+      "architecture-compound-components",
+      "architecture-avoid-boolean-props"
+    ]
+  },
+  "page-shell-render-header-footer-callbacks": {
+    "question": "Which rule in React Composition Patterns does the following layout component violate? `PageShell` accepts zero-argument `renderTopBar`, `renderSidebar`, and `renderFooter` callbacks to compose static UI slots instead of `children`.\n\n```tsx\nfunction PageShell({\n  renderTopBar,\n  renderSidebar,\n  renderMain,\n  renderFooter,\n}: {\n  renderTopBar?: () => React.ReactNode\n  renderSidebar?: () => React.ReactNode\n  renderMain: () => React.ReactNode\n  renderFooter?: () => React.ReactNode\n}) {\n  return (\n    <div className='shell'>\n      {renderTopBar?.()}\n      <div className='body'>{renderSidebar?.()}{renderMain()}</div>\n      {renderFooter?.()}\n    </div>\n  )\n}\n```\n\nAnswer with only that rule's id from `SKILL.md`.",
+    "expected": "patterns-children-over-render-props",
+    "original": [
+      "patterns-children-over-render-props",
+      "architecture-avoid-boolean-props",
+      "patterns-children-over-render-props"
+    ],
+    "revised": [
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props"
+    ]
+  },
+  "permission-matrix-calls-swr-inside-grid": {
+    "question": "A component-library review flagged one issue in this grid UI component. `RoleMatrixTable` fetches and mutates `/api/roles` via `useSWR` directly inside the table UI, so onboarding wizard previews cannot inject mock state.\n\n```tsx\nfunction RoleMatrixTable({ orgSlug }: { orgSlug: string }) {\n  const { data, mutate } = useSWR(`/api/orgs/${orgSlug}/roles`)\n\n  return (\n    <Matrix.Frame>\n      <Matrix.Cells roles={data?.roles ?? []} onToggle={(r, p) => mutate(togglePermission(r, p))} />\n    </Matrix.Frame>\n  )\n}\n```\n\nGive the exact rule id from React Composition Patterns that it breaks, and nothing else.",
+    "expected": "state-decouple-implementation",
+    "original": [
+      "state-context-interface",
+      "state-decouple-implementation",
+      "state-context-interface"
+    ],
+    "revised": [
+      "state-decouple-implementation",
+      "state-decouple-implementation",
+      "state-decouple-implementation"
+    ]
+  },
+  "playlist-queue-reads-redux-slice": {
+    "question": "Review this queue panel UI against React Composition Patterns. `QueuePanel` reaches directly into `useAppDispatch` and Redux selectors rather than letting a provider own how queue state is stored.\n\n```tsx\nfunction QueuePanel() {\n  const tracks = useAppSelector((root) => root.player.upNext)\n  const dispatch = useAppDispatch()\n\n  return (\n    <Queue.Frame>\n      <Queue.TrackList tracks={tracks} onReorder={( next ) => dispatch(playerSlice.actions.reorder(next))} />\n      <Queue.ClearButton onPress={() => dispatch(playerSlice.actions.clear())} />\n    </Queue.Frame>\n  )\n}\n```\n\nReply with the exact rule id from `SKILL.md` that this code breaks, and nothing else.",
+    "expected": "state-decouple-implementation",
+    "original": [
+      "state-decouple-implementation",
+      "state-decouple-implementation",
+      "state-context-interface"
+    ],
+    "revised": [
+      "state-decouple-implementation",
+      "state-decouple-implementation",
+      "state-decouple-implementation"
+    ]
+  },
+  "pricing-column-render-features-render-cta": {
+    "question": "Review this card composition against React Composition Patterns. `PricingColumn` uses `renderHeader`, `renderFeatureList`, and `renderCta` `() => ReactNode` props instead of `children`.\n\n```tsx\n<PricingColumn\n  renderHeader={() => <h4>Team</h4>}\n  renderFeatureList={() => (\n    <ul>\n      <li>Unlimited seats</li>\n      <li>SAML SSO</li>\n    </ul>\n  )}\n  renderCta={() => <StartTrialButton />}\n/>\n```\n\nReply with the exact rule id from `SKILL.md` that this code breaks, and nothing else.",
+    "expected": "patterns-children-over-render-props",
+    "original": [
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props"
+    ],
+    "revised": [
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props"
+    ]
+  },
+  "react19-accordion-panel-usecontext": {
+    "question": "A component-library review flagged one issue in this React 19 accordion item. This component library requires React 19 (`peerDependencies: { react: '^19.0.0' }`).\n\n```tsx\nimport { useContext } from 'react'\nimport { AccordionItemContext } from './accordion-context'\n\nexport function AccordionPanel({ children }: { children: React.ReactNode }) {\n  const item = useContext(AccordionItemContext)\n  if (!item?.state.expanded) return null\n  return <div role='region'>{children}</div>\n}\n```\n\nGive the exact rule id from React Composition Patterns that it breaks, and nothing else.",
+    "expected": "react19-no-forwardref",
+    "original": [
+      "architecture-avoid-boolean-props",
+      "react19-no-forwardref",
+      "react19-no-forwardref"
+    ],
+    "revised": [
+      "react19-no-forwardref",
+      "react19-no-forwardref",
+      "react19-no-forwardref"
+    ]
+  },
+  "react19-composer-submit-usecontext": {
+    "question": "Which rule in React Composition Patterns does the following React 19 context consumer violate? This compound subcomponent runs in a React 19 codebase and reads `ComposerContext` via `useContext` instead of `use()`.\n\n```tsx\nimport { useContext } from 'react'\nimport { ComposerContext } from './composer-context'\n\nexport function ComposerSubmitButton() {\n  const ctx = useContext(ComposerContext)\n  if (!ctx) throw new Error('Missing Composer.Provider')\n  return <button onClick={ctx.actions.submit} disabled={ctx.state.isSubmitting}>Post</button>\n}\n```\n\nAnswer with only that rule's id from `SKILL.md`.",
+    "expected": "react19-no-forwardref",
+    "original": [
+      "react19-no-forwardref",
+      "react19-no-context",
+      "react19-no-forwardref"
+    ],
+    "revised": [
+      "react19-no-forwardref",
+      "react19-no-forwardref",
+      "react19-no-forwardref"
+    ]
+  },
+  "react19-conditional-theme-usecontext": {
+    "question": "Which rule in React Composition Patterns does the following React 19 badge component violate? Running on React 19, `Badge` unconditionally calls `useContext(BadgeGroupContext)` at the top even when `standalone` is passed, instead of calling `use()`.\n\n```tsx\nimport { useContext } from 'react'\nimport { BadgeGroupContext } from './badge-group'\n\nexport function Badge({ children }: { children: React.ReactNode }) {\n  const group = useContext(BadgeGroupContext)\n  return <span data-tone={group?.state.tone ?? 'neutral'}>{children}</span>\n}\n```\n\nAnswer with only that rule's id from `SKILL.md`.",
+    "expected": "react19-no-forwardref",
+    "original": [
+      "react19-no-forwardref",
+      "react19-no-forwardref",
+      "react19-no-forwardref"
+    ],
+    "revised": [
+      "react19-no-forwardref",
+      "react19-no-forwardref",
+      "react19-no-forwardref"
+    ]
+  },
+  "react19-drawer-close-usecontext": {
+    "question": "Review this React 19 compound button against React Composition Patterns. In this React 19 app, `DrawerClose` still imports and calls `useContext(DrawerContext)`.\n\n```tsx\nimport { useContext } from 'react'\nimport { DrawerContext } from './drawer-context'\n\nexport function DrawerClose({ children }: { children: React.ReactNode }) {\n  const drawer = useContext(DrawerContext)\n  return <button type='button' onClick={() => drawer?.actions.close()}>{children}</button>\n}\n```\n\nReply with the exact rule id from `SKILL.md` that this code breaks, and nothing else.",
+    "expected": "react19-no-forwardref",
+    "original": [
+      "state-context-interface",
+      "state-decouple-implementation",
+      "architecture-compound-components"
+    ],
+    "revised": [
+      "react19-no-forwardref",
+      "react19-no-forwardref",
+      "react19-no-forwardref"
+    ]
+  },
+  "react19-menu-trigger-forwardref": {
+    "question": "Review this React 19 trigger component against React Composition Patterns. Built in a React 19 project (`\"react\": \"^19.1.0\"`).\n\n```tsx\nimport { forwardRef } from 'react'\n\nexport const PopoverTrigger = forwardRef<HTMLButtonElement, TriggerProps>(({ children, ...props }, ref) => (\n  <button ref={ref} {...props}>{children}</button>\n))\n```\n\nReply with the exact rule id from `SKILL.md` that this code breaks, and nothing else.",
+    "expected": "react19-no-forwardref",
+    "original": [
+      "react19-no-forwardref",
+      "react19-no-forwardref",
+      "react19-no-forwardref"
+    ],
+    "revised": [
+      "react19-no-forwardref",
+      "react19-no-forwardref",
+      "react19-no-forwardref"
+    ]
+  },
+  "react19-tabs-trigger-usecontext-call": {
+    "question": "A component-library review flagged one issue in this React 19 subcomponent. The repository targets React 19+ exclusively.\n\n```tsx\nimport { useContext } from 'react'\nimport { TabsContext } from './tabs-context'\n\nexport function TabsTrigger({ value, children }: { value: string; children: React.ReactNode }) {\n  const tabs = useContext(TabsContext)\n  return (\n    <button role='tab' aria-selected={tabs?.state.active === value} onClick={() => tabs?.actions.select(value)}>\n      {children}\n    </button>\n  )\n}\n```\n\nGive the exact rule id from React Composition Patterns that it breaks, and nothing else.",
+    "expected": "react19-no-forwardref",
+    "original": [
+      "react19-no-forwardref",
+      "react19-no-forwardref",
+      "react19-no-forwardref"
+    ],
+    "revised": [
+      "react19-no-forwardref",
+      "react19-no-forwardref",
+      "react19-no-forwardref"
+    ]
+  },
+  "search-bar-boolean-customization": {
+    "question": "A component-library review flagged one issue in this input component implementation. `SearchBox` branches on boolean props for AI mode, command-palette mode, and filter chips.\n\n```tsx\nfunction SearchBox({ isAiPrompt, isCommandBar, hasScopeChips, hasVoiceInput }: SearchProps) {\n  return (\n    <div className='search-shell'>\n      {hasScopeChips ? <ScopePills /> : null}\n      <input placeholder={isAiPrompt ? 'Ask anything' : 'Search'} />\n      {isCommandBar ? <ShortcutHint /> : hasVoiceInput ? <MicButton /> : <ClearButton />}\n    </div>\n  )\n}\n```\n\nGive the exact rule id from React Composition Patterns that it breaks, and nothing else.",
+    "expected": "architecture-avoid-boolean-props",
+    "original": [
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props"
+    ],
+    "revised": [
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props",
+      "architecture-compound-components"
+    ]
+  },
+  "settings-card-render-slots": {
+    "question": "A component-library review flagged one issue in this card component and usage. Consumers pass `renderTitle={() => ...}` and `renderActions={() => ...}` closures that receive no data from `SettingsSection`.\n\n```tsx\nfunction SettingsSection({\n  renderTitle,\n  renderBody,\n  renderActions,\n}: {\n  renderTitle: () => React.ReactNode\n  renderBody: () => React.ReactNode\n  renderActions?: () => React.ReactNode\n}) {\n  return (\n    <section>\n      <header>{renderTitle()}</header>\n      <div>{renderBody()}</div>\n      {renderActions && <footer>{renderActions()}</footer>}\n    </section>\n  )\n}\n```\n\nGive the exact rule id from React Composition Patterns that it breaks, and nothing else.",
+    "expected": "patterns-children-over-render-props",
+    "original": [
+      "architecture-compound-components",
+      "patterns-children-over-render-props",
+      "architecture-compound-components"
+    ],
+    "revised": [
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props"
+    ]
+  },
+  "split-pane-render-left-render-right": {
+    "question": "Review this two-column layout component against React Composition Patterns. `TwoColumnSplit` takes `renderLeft={() => ...}` and `renderRight={() => ...}` with zero callback arguments instead of `<Split.Left>{children}</Split.Left>`.\n\n```tsx\nfunction TwoColumnSplit({\n  renderLeft,\n  renderRight,\n}: {\n  renderLeft: () => React.ReactNode\n  renderRight: () => React.ReactNode\n}) {\n  return (\n    <div className='grid grid-cols-2 gap-6'>\n      <aside>{renderLeft()}</aside>\n      <section>{renderRight()}</section>\n    </div>\n  )\n}\n```\n\nReply with the exact rule id from `SKILL.md` that this code breaks, and nothing else.",
+    "expected": "patterns-children-over-render-props",
+    "original": [
+      "architecture-avoid-boolean-props",
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props"
+    ],
+    "revised": [
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props"
+    ]
+  },
+  "sql-console-trapped-query-state": {
+    "question": "Which rule in React Composition Patterns does the following split-pane workspace violate? `SqlCodePane` keeps `sqlText` inside its own `useState`, leaving the sibling `<HeaderRunButton />` and `<EstimatedCostPill />` in the top toolbar unable to read or run it without imperative refs.\n\n```tsx\nfunction SqlCodePane({ runTriggerRef }: { runTriggerRef: React.MutableRefObject<(() => void) | null> }) {\n  const [sqlText, setSqlText] = useState('SELECT 1')\n  runTriggerRef.current = () => executeSql(sqlText)\n  return <CodeMirror value={sqlText} onChange={setSqlText} />\n}\n\nfunction SqlWorkbench() {\n  const runTriggerRef = useRef<(() => void) | null>(null)\n  return (\n    <div>\n      <TopToolbar onRunClick={() => runTriggerRef.current?.()} />\n      <SqlCodePane runTriggerRef={runTriggerRef} />\n    </div>\n  )\n}\n```\n\nAnswer with only that rule's id from `SKILL.md`.",
+    "expected": "state-lift-state",
+    "original": [
+      "state-context-interface",
+      "state-lift-state",
+      "state-decouple-implementation"
+    ],
+    "revised": [
+      "state-lift-state",
+      "state-lift-state",
+      "state-lift-state"
+    ]
+  },
+  "stepper-wizard-flat-props": {
+    "question": "Review this wizard component against React Composition Patterns. `CheckoutWizard` drills step titles, subtitles, active step index, back/next labels, and handlers through one 9-prop component instead of compound subcomponents.\n\n```tsx\ninterface WizardProps {\n  stepTitles: string[]\n  stepCaptions: string[]\n  currentStep: number\n  onStepChange: (step: number) => void\n  backText: string\n  nextText: string\n  onBack: () => void\n  onNext: () => void\n}\n\nfunction CheckoutWizard(p: WizardProps) {\n  return (\n    <div>\n      <WizardRail titles={p.stepTitles} captions={p.stepCaptions} current={p.currentStep} onJump={p.onStepChange} />\n      <WizardButtons backText={p.backText} nextText={p.nextText} onBack={p.onBack} onNext={p.onNext} />\n    </div>\n  )\n}\n```\n\nReply with the exact rule id from `SKILL.md` that this code breaks, and nothing else.",
+    "expected": "architecture-compound-components",
+    "original": [
+      "architecture-compound-components",
+      "architecture-compound-components",
+      "state-context-interface"
+    ],
+    "revised": [
+      "architecture-compound-components",
+      "architecture-compound-components",
+      "architecture-compound-components"
+    ]
+  },
+  "theme-studio-panel-wired-to-localstorage": {
+    "question": "Review this editor panel UI against React Composition Patterns. `PaletteInspector` reads and writes `window.localStorage` via a custom storage hook inside the UI component, so server-saved themes cannot reuse it.\n\n```tsx\nfunction PaletteInspector() {\n  const [tokens, saveTokens] = useLocalStorageJson('studio:palette', defaultTokens)\n\n  return (\n    <Inspector.Frame>\n      <Inspector.Swatches tokens={tokens} onPick={(next) => saveTokens(next)} />\n      <Inspector.ResetButton onPress={() => saveTokens(defaultTokens)} />\n    </Inspector.Frame>\n  )\n}\n```\n\nReply with the exact rule id from `SKILL.md` that this code breaks, and nothing else.",
+    "expected": "state-decouple-implementation",
+    "original": [
+      "state-decouple-implementation",
+      "state-impl-coupled-localstorage",
+      "architecture-compound-components"
+    ],
+    "revised": [
+      "state-decouple-implementation",
+      "state-decouple-implementation",
+      "state-decouple-implementation"
+    ]
+  },
+  "ticket-modal-boolean-branches": {
+    "question": "Review this component implementation against React Composition Patterns. A single modal component implementation branches internally across create, escalate, and merge flows via boolean flags.\n\n```tsx\nfunction TicketModal({ isEscalating, isMerging, isInternalNote, targetId, onSave }: Props) {\n  return (\n    <dialog open>\n      {isMerging ? <MergeTargetPicker id={targetId} /> : <TicketSubjectField />}\n      {isInternalNote ? <PrivateBanner /> : null}\n      {isEscalating ? <SeveritySelector /> : <StandardFooter onSave={onSave} />}\n    </dialog>\n  )\n}\n```\n\nReply with the exact rule id from `SKILL.md` that this code breaks, and nothing else.",
+    "expected": "architecture-avoid-boolean-props",
+    "original": [
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props"
+    ],
+    "revised": [
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props",
+      "architecture-avoid-boolean-props"
+    ]
+  },
+  "timeline-item-render-badge-render-detail": {
+    "question": "Which rule in React Composition Patterns does the following activity item component violate? `ActivityEntry` composes static sub-trees through `renderIcon`, `renderSummary`, and `renderMetadata` zero-arg callbacks rather than `children`.\n\n```tsx\n<ActivityEntry\n  renderIcon={() => <GitMergeIcon />}\n  renderSummary={() => <p>Merged pull request #418</p>}\n  renderMetadata={() => <time dateTime='2026-11-18'>2h ago</time>}\n/>\n```\n\nAnswer with only that rule's id from `SKILL.md`.",
+    "expected": "patterns-children-over-render-props",
+    "original": [
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props"
+    ],
+    "revised": [
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props"
+    ]
+  },
+  "timer-controls-wired-to-jotai-atoms": {
+    "question": "Review this widget subcomponent against React Composition Patterns. `PomodoroButtons` imports concrete Jotai atoms directly, coupling the UI buttons to one global atom store.\n\n```tsx\nfunction PomodoroButtons() {\n  const [secondsLeft, setSecondsLeft] = useAtom(pomodoroSecondsAtom)\n  const [, sendTickMetric] = useAtom(recordPomodoroTelemetryAtom)\n\n  return (\n    <div>\n      <span>{secondsLeft}s</span>\n      <button onClick={() => { setSecondsLeft(1500); sendTickMetric('reset') }}>Reset</button>\n    </div>\n  )\n}\n```\n\nReply with the exact rule id from `SKILL.md` that this code breaks, and nothing else.",
+    "expected": "state-decouple-implementation",
+    "original": [
+      "state-decouple-implementation",
+      "state-decouple-implementation",
+      "state-context-interface"
+    ],
+    "revised": [
+      "state-decouple-implementation",
+      "state-decouple-implementation",
+      "state-decouple-implementation"
+    ]
+  },
+  "toastcard-monolithic-prop-surface": {
+    "question": "A component-library review flagged one issue in this toast widget. `NotificationToast` requires passing category badge, title, body, timestamp, undo text, and callbacks into one prop bag.\n\n```tsx\ninterface NotificationToastProps {\n  categoryLabel: string\n  title: string\n  description: string\n  relativeTime: string\n  undoLabel: string\n  onUndo: () => void\n  onDismiss: () => void\n}\n\nfunction NotificationToast(p: NotificationToastProps) {\n  return (\n    <output>\n      <ToastHeader category={p.categoryLabel} time={p.relativeTime} onClose={p.onDismiss} />\n      <h4>{p.title}</h4>\n      <p>{p.description}</p>\n      <button onClick={p.onUndo}>{p.undoLabel}</button>\n    </output>\n  )\n}\n```\n\nGive the exact rule id from React Composition Patterns that it breaks, and nothing else.",
+    "expected": "architecture-compound-components",
+    "original": [
+      "architecture-compound-components",
+      "architecture-compound-components",
+      "patterns-children-over-render-props"
+    ],
+    "revised": [
+      "architecture-compound-components",
+      "architecture-compound-components",
+      "architecture-compound-components"
+    ]
+  },
+  "toolbar-group-render-start-render-end": {
+    "question": "A component-library review flagged one issue in this header bar component. `SubheaderBar` takes `renderBreadcrumbs`, `renderCenter`, and `renderControls` `() => ReactNode` props without passing any parent state back.\n\n```tsx\nfunction SubheaderBar({\n  renderBreadcrumbs,\n  renderCenter,\n  renderControls,\n}: {\n  renderBreadcrumbs?: () => React.ReactNode\n  renderCenter?: () => React.ReactNode\n  renderControls?: () => React.ReactNode\n}) {\n  return (\n    <div className='subheader'>\n      <div>{renderBreadcrumbs?.()}</div>\n      <div>{renderCenter?.()}</div>\n      <div>{renderControls?.()}</div>\n    </div>\n  )\n}\n```\n\nGive the exact rule id from React Composition Patterns that it breaks, and nothing else.",
+    "expected": "patterns-children-over-render-props",
+    "original": [
+      "state-context-interface",
+      "state-context-interface",
+      "state-context-interface"
+    ],
+    "revised": [
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props",
+      "patterns-children-over-render-props"
+    ]
+  },
+  "unstructured-upload-context-bag": {
+    "question": "A component-library review flagged one issue in this TypeScript context definition. `UploadContextValue` mixes values, callbacks, and imperative file-input refs at the top level instead of separating `state`, `actions`, and `meta` for dependency injection.\n\n```tsx\ninterface UploadContextValue {\n  files: File[]\n  progressPct: number\n  enqueueFiles: (incoming: File[]) => void\n  abortAll: () => void\n  hiddenInputRef: React.RefObject<HTMLInputElement | null>\n}\n\nexport const UploadContext = createContext<UploadContextValue | null>(null)\n```\n\nGive the exact rule id from React Composition Patterns that it breaks, and nothing else.",
+    "expected": "state-context-interface",
+    "original": [
+      "state-context-interface",
+      "state-context-interface",
+      "state-context-interface"
+    ],
+    "revised": [
+      "state-context-interface",
+      "state-context-interface",
+      "state-context-interface"
+    ]
+  }
+}

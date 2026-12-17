@@ -1,0 +1,548 @@
+{
+  "backend-style-guide-format": {
+    "question": "Pick the gitmoji for this commit. What changed:\n\nApplies the team's style guide to the backend code: trailing commas, consistent spaces around operators and one statement per line. Formatting only.\n\nAnswer with just the gitmoji shortcode, colons included.",
+    "expected": ":art:",
+    "original": [
+      ":art:",
+      ":art:",
+      ":art:"
+    ],
+    "revised": [
+      ":art:",
+      ":art:",
+      ":art:"
+    ]
+  },
+  "batched-price-lookups": {
+    "question": "Which gitmoji should this commit use?\n\nFetches the prices of all items on a page in one request instead of one request per item; the page now loads three times faster.\n\nReply with the gitmoji's shortcode only, in its :name: form, and nothing else.",
+    "expected": ":zap:",
+    "original": [
+      ":zap:",
+      ":zap:",
+      ":zap:"
+    ],
+    "revised": [
+      ":zap:",
+      ":zap:",
+      ":zap:"
+    ]
+  },
+  "c-implicit-conversion-warnings": {
+    "question": "Which gitmoji should this commit use?\n\nAdds explicit casts where the C compiler warned about implicit conversions under -Wall.\n\nReply with the gitmoji's shortcode only, in its :name: form, and nothing else.",
+    "expected": ":rotating_light:",
+    "original": [
+      ":bug:",
+      ":recycle:",
+      ":bug:"
+    ],
+    "revised": [
+      ":rotating_light:",
+      ":rotating_light:",
+      ":rotating_light:"
+    ]
+  },
+  "cart-count-stale": {
+    "question": "Which gitmoji should this commit use?\n\nAfter removing an item, the cart icon kept showing the old number of items until the page was reloaded.\n\nReply with the gitmoji's shortcode only, in its :name: form, and nothing else.",
+    "expected": ":bug:",
+    "original": [
+      ":bug:",
+      ":bug:",
+      ":bug:"
+    ],
+    "revised": [
+      ":bug:",
+      ":bug:",
+      ":bug:"
+    ]
+  },
+  "checkout-down-empty-url": {
+    "question": "Pick the gitmoji for this commit. What changed:\n\nCheckout on the live site has failed for every customer since this morning's release, because the payment client was given an empty address. This patch restores the address and goes to production right away.\n\nAnswer with just the gitmoji shortcode, colons included.",
+    "expected": ":ambulance:",
+    "original": [
+      ":ambulance:",
+      ":ambulance:",
+      ":bug:"
+    ],
+    "revised": [
+      ":ambulance:",
+      ":ambulance:",
+      ":ambulance:"
+    ]
+  },
+  "cli-config-toml": {
+    "question": "Pick the gitmoji for this commit. What changed:\n\nThe CLI now reads its configuration from TOML instead of INI, and existing INI configuration files are no longer read.\n\nAnswer with just the gitmoji shortcode, colons included.",
+    "expected": ":boom:",
+    "original": [
+      ":wrench:",
+      ":sparkles:",
+      ":sparkles:"
+    ],
+    "revised": [
+      ":wrench:",
+      ":art:",
+      ":sparkles:"
+    ]
+  },
+  "config-parse-cached": {
+    "question": "Pick the gitmoji for this commit. What changed:\n\nKeeps the parsed configuration in memory instead of reading and parsing the YAML file again on every request.\n\nAnswer with just the gitmoji shortcode, colons included.",
+    "expected": ":zap:",
+    "original": [
+      ":sparkles:",
+      ":zap:",
+      ":zap:"
+    ],
+    "revised": [
+      ":recycle:",
+      ":zap:",
+      ":zap:"
+    ]
+  },
+  "dark-theme-tokens": {
+    "question": "Which gitmoji should this commit use?\n\nUpdates the dark theme's colour tokens for backgrounds and borders.\n\nReply with the gitmoji's shortcode only, in its :name: form, and nothing else.",
+    "expected": ":lipstick:",
+    "original": [
+      ":lipstick:",
+      ":art:",
+      ":art:"
+    ],
+    "revised": [
+      ":lipstick:",
+      ":lipstick:",
+      ":lipstick:"
+    ]
+  },
+  "dashboard-migration-guide": {
+    "question": "Which gitmoji should this commit use?\n\nAdds a page to the docs site that walks through moving projects from the old dashboard to the new one, step by step.\n\nReply with the gitmoji's shortcode only, in its :name: form, and nothing else.",
+    "expected": ":memo:",
+    "original": [
+      ":memo:",
+      ":memo:",
+      ":book:"
+    ],
+    "revised": [
+      ":memo:",
+      ":sparkles:",
+      ":memo:"
+    ]
+  },
+  "discount-calculator-tests": {
+    "question": "Which gitmoji should this commit use?\n\nAdds unit tests for the discount calculator that cover zero, negative and very large quantities. They all pass.\n\nReply with the gitmoji's shortcode only, in its :name: form, and nothing else.",
+    "expected": ":white_check_mark:",
+    "original": [
+      ":white_check_mark:",
+      ":white_check_mark:",
+      ":white_check_mark:"
+    ],
+    "revised": [
+      ":white_check_mark:",
+      ":white_check_mark:",
+      ":white_check_mark:"
+    ]
+  },
+  "download-path-traversal": {
+    "question": "Which gitmoji should this commit use?\n\nThe file download endpoint accepted paths such as ../../etc/passwd. Requested paths are now resolved and refused when they point outside the uploads folder.\n\nReply with the gitmoji's shortcode only, in its :name: form, and nothing else.",
+    "expected": ":lock:",
+    "original": [
+      ":lock:",
+      ":lock:",
+      ":lock:"
+    ],
+    "revised": [
+      ":lock:",
+      ":lock:",
+      ":lock:"
+    ]
+  },
+  "duplicate-project-action": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nNew 'Duplicate project' action that copies a project, with all of its tasks and settings, into a new project.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":sparkles:",
+    "original": [
+      ":sparkles:",
+      ":sparkles:",
+      ":sparkles:"
+    ],
+    "revised": [
+      ":sparkles:",
+      ":sparkles:",
+      ":sparkles:"
+    ]
+  },
+  "editorconfig-markdown": {
+    "question": "Pick the gitmoji for this commit. What changed:\n\nChanges .editorconfig so Markdown files keep their trailing whitespace.\n\nAnswer with just the gitmoji shortcode, colons included.",
+    "expected": ":wrench:",
+    "original": [
+      ":art:",
+      ":wrench:",
+      ":art:"
+    ],
+    "revised": [
+      ":wrench:",
+      ":wrench:",
+      ": wrench :"
+    ]
+  },
+  "eslint-no-console-rule": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nAdds the `no-console` rule to the ESLint configuration file.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":wrench:",
+    "original": [
+      ":wrench:",
+      ":bug:",
+      ":art:"
+    ],
+    "revised": [
+      ":wrench:",
+      ":wrench:",
+      ":wrench:"
+    ]
+  },
+  "eu-region-timeouts": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nProduction is down for every EU customer: since last night's deploy, requests time out because the region was read from the wrong variable. Patching production now.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":ambulance:",
+    "original": [
+      ":bug:",
+      ":ambulance:",
+      ":ambulance:"
+    ],
+    "revised": [
+      ":ambulance:",
+      ":ambulance:",
+      ":ambulance:"
+    ]
+  },
+  "gallery-resize-on-upload": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nGallery images are now resized once when they are uploaded instead of on every view, so the gallery opens much faster.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":zap:",
+    "original": [
+      ":zap:",
+      ":zap:",
+      ":zap:"
+    ],
+    "revised": [
+      ":zap:",
+      ":zap:",
+      ":zap:"
+    ]
+  },
+  "go-line-wrapping": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nWraps lines longer than 100 characters across the Go services and evens out the blank lines between functions; no logic changes.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":art:",
+    "original": [
+      ":recycle:",
+      ":art:",
+      ":art:"
+    ],
+    "revised": [
+      ":art:",
+      ":art:",
+      ":lipstick:"
+    ]
+  },
+  "heading-brand-font": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nSwitches headings to the new brand typeface and adjusts their sizes in the CSS.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":lipstick:",
+    "original": [
+      ":lipstick:",
+      ":lipstick:",
+      ":lipstick:"
+    ],
+    "revised": [
+      ":lipstick:",
+      ":lipstick:",
+      ":lipstick:"
+    ]
+  },
+  "import-command-reference": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nDescribes every option of the `import` command in docs/cli.md, with an example for each one.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":memo:",
+    "original": [
+      ":memo:",
+      ":memo:",
+      ":memo:"
+    ],
+    "revised": [
+      ":memo:",
+      ":memo:",
+      ":memo:"
+    ]
+  },
+  "kotlin-coroutines-1-8": {
+    "question": "Pick the gitmoji for this commit. What changed:\n\nBumps kotlinx-coroutines from 1.7.3 to 1.8.1.\n\nAnswer with just the gitmoji shortcode, colons included.",
+    "expected": ":arrow_up:",
+    "original": [
+      "",
+      ":white_check_mark:",
+      ":recycle:"
+    ],
+    "revised": [
+      ":arrow_up:",
+      ":arrow_up:",
+      ":arrow_up:"
+    ]
+  },
+  "last-active-sort-order": {
+    "question": "Pick the gitmoji for this commit. What changed:\n\nSorting the team table by 'Last active' put people who have never signed in at the top instead of the bottom.\n\nAnswer with just the gitmoji shortcode, colons included.",
+    "expected": ":bug:",
+    "original": [
+      ":recycle:",
+      ":sparkles:",
+      ":recycle:"
+    ],
+    "revised": [
+      ":lipstick:",
+      ":bug:",
+      ":art:"
+    ]
+  },
+  "login-open-redirect": {
+    "question": "Which gitmoji should this commit use?\n\nAfter signing in, the app followed any `next` address, including other websites, which made phishing links possible. Only paths on our own site are followed now.\n\nReply with the gitmoji's shortcode only, in its :name: form, and nothing else.",
+    "expected": ":lock:",
+    "original": [
+      ":lock:",
+      ":lock:",
+      ":lock:"
+    ],
+    "revised": [
+      ":lock:",
+      ":lock:",
+      ":lock:"
+    ]
+  },
+  "notification-retry-tests": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nCovers the retry and unsubscribe paths of the notifications module with new tests.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":white_check_mark:",
+    "original": [
+      ":white_check_mark:",
+      ":sparkles:",
+      ":white_check_mark:"
+    ],
+    "revised": [
+      ":white_check_mark:",
+      ":white_check_mark:",
+      ":white_check_mark:"
+    ]
+  },
+  "order-export-deletes-file": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nSince the 2.3 release, the production export job deletes each store's daily order file before uploading it, so no store has received its orders. Shipping this fix now, outside the normal release schedule.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":ambulance:",
+    "original": [
+      ":fire:",
+      ":ambulance:",
+      ":bug:"
+    ],
+    "revised": [
+      ":ambulance:",
+      ":ambulance:",
+      ":ambulance:"
+    ]
+  },
+  "prettier-frontend": {
+    "question": "Pick the gitmoji for this commit. What changed:\n\nRuns Prettier over the whole frontend. Only indentation, quotes and line breaks change.\n\nAnswer with just the gitmoji shortcode, colons included.",
+    "expected": ":art:",
+    "original": [
+      ":art:",
+      ":art:",
+      ":art:"
+    ],
+    "revised": [
+      ":art:",
+      ":art:",
+      ":art:"
+    ]
+  },
+  "pricing-table-restyle": {
+    "question": "Pick the gitmoji for this commit. What changed:\n\nRestyles the pricing table: striped rows, bolder plan names and a softer border colour.\n\nAnswer with just the gitmoji shortcode, colons included.",
+    "expected": ":lipstick:",
+    "original": [
+      ":art:",
+      ":lipstick:",
+      ":lipstick:"
+    ],
+    "revised": [
+      ":lipstick:",
+      ":lipstick:",
+      ":lipstick:"
+    ]
+  },
+  "pylint-billing-warnings": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nFixes the warnings pylint reported in the billing package.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":rotating_light:",
+    "original": [
+      ":bug:",
+      ":bug:",
+      ":bug:"
+    ],
+    "revised": [
+      ":rotating_light:",
+      ":rotating_light:",
+      ":rotating_light:"
+    ]
+  },
+  "react-18-3-bump": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nBumps React from 18.2.0 to 18.3.1.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":arrow_up:",
+    "original": [
+      ":zap:",
+      ":arrow_up:",
+      ":wrench:"
+    ],
+    "revised": [
+      ":arrow_up:",
+      ":arrow_up:",
+      ":arrow_up:"
+    ]
+  },
+  "remove-compact-view-setting": {
+    "question": "Which gitmoji should this commit use?\n\nDeletes the 'compact view' setting and all the code behind it, as the product team asked.\n\nReply with the gitmoji's shortcode only, in its :name: form, and nothing else.",
+    "expected": ":fire:",
+    "original": [
+      ":fire:",
+      ":fire:",
+      ":boom:"
+    ],
+    "revised": [
+      ":fire:",
+      ":fire:",
+      ":fire:"
+    ]
+  },
+  "remove-pdf-preview": {
+    "question": "Pick the gitmoji for this commit. What changed:\n\nRemoves the built-in PDF preview from the file browser and its code; files now open in the browser's own viewer.\n\nAnswer with just the gitmoji shortcode, colons included.",
+    "expected": ":fire:",
+    "original": [
+      ":b:",
+      ":fire:",
+      ":fire:"
+    ],
+    "revised": [
+      ":fire:",
+      ":fire:",
+      ":fire:"
+    ]
+  },
+  "require-node-20": {
+    "question": "Which gitmoji should this commit use?\n\nDrops support for Node.js 16: the package now refuses to install on anything older than Node.js 20.\n\nReply with the gitmoji's shortcode only, in its :name: form, and nothing else.",
+    "expected": ":boom:",
+    "original": [
+      ":boom:",
+      ":boom:",
+      ":fire:"
+    ],
+    "revised": [
+      "➖",
+      ":boom:",
+      ":heavy_minus_sign:"
+    ]
+  },
+  "sdk-region-required": {
+    "question": "Which gitmoji should this commit use?\n\nCreating a client in the SDK now requires a `region` argument; code that left it out no longer compiles.\n\nReply with the gitmoji's shortcode only, in its :name: form, and nothing else.",
+    "expected": ":boom:",
+    "original": [
+      ":bug:",
+      ":boom:",
+      ":boom:"
+    ],
+    "revised": [
+      ":bug:",
+      ":boom:",
+      ":bug:"
+    ]
+  },
+  "search-pagination-offset": {
+    "question": "Pick the gitmoji for this commit. What changed:\n\nPaging through search results skipped one result between pages because the offset was computed as page times size plus one. Pages now follow on from each other.\n\nAnswer with just the gitmoji shortcode, colons included.",
+    "expected": ":bug:",
+    "original": [
+      "🐛",
+      ":bug:",
+      ":bug:"
+    ],
+    "revised": [
+      ":bug:",
+      ":bug:",
+      ":bug:"
+    ]
+  },
+  "session-cookie-flags": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nSession cookies were sent without the Secure and HttpOnly flags; both flags are now set.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":lock:",
+    "original": [
+      ":lock:",
+      ":lock:",
+      ":lock:"
+    ],
+    "revised": [
+      ":lock:",
+      ":lock:",
+      ":lock:"
+    ]
+  },
+  "shared-price-formatter": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nTakes the price-formatting code that was copied into three components and puts it in one shared helper they all call; the output is the same.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":recycle:",
+    "original": [
+      ":recycle:",
+      ":recycle:",
+      ":recycle:"
+    ],
+    "revised": [
+      ":recycle:",
+      ":art:",
+      ":art:"
+    ]
+  },
+  "shared-retry-wrapper": {
+    "question": "Pick the gitmoji for this commit. What changed:\n\nThe retry logic was copied into four API clients; it now lives in one wrapper that all four use, and requests behave exactly as before.\n\nAnswer with just the gitmoji shortcode, colons included.",
+    "expected": ":recycle:",
+    "original": [
+      ":recycle:",
+      ":recycle:",
+      ":art:"
+    ],
+    "revised": [
+      ":recycle:",
+      ":recycle:",
+      ":recycle:"
+    ]
+  },
+  "split-report-service": {
+    "question": "Which gitmoji should this commit use?\n\nSplits the 900-line ReportService class into three smaller classes that keep the same public methods. Behaviour is unchanged.\n\nReply with the gitmoji's shortcode only, in its :name: form, and nothing else.",
+    "expected": ":recycle:",
+    "original": [
+      ":recycle:",
+      ":recycle:",
+      ":recycle:"
+    ],
+    "revised": [
+      ":art:",
+      ":recycle:",
+      "recycle:"
+    ]
+  },
+  "streaming-log-parser": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nThe log parser now reads the file line by line instead of loading all of it into memory, so 2 GB logs parse quickly and with little memory.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":zap:",
+    "original": [
+      ":zap:",
+      ":zap:",
+      ":zap:"
+    ],
+    "revised": [
+      ":zap:",
+      ":zap:",
+      ":zap:"
+    ]
+  },
+  "webpack-5-94": {
+    "question": "I'm committing this change in a repository whose history uses gitmoji shortcodes:\n\nUpdates webpack from 5.88.2 to 5.94.0.\n\nWhich gitmoji fits it? Reply with the shortcode only (the :name: form), nothing else.",
+    "expected": ":arrow_up:",
+    "original": [
+      ":arrow_up:",
+      ":arrow_up:",
+      ":arrow_up:"
+    ],
+    "revised": [
+      "arrow_up",
+      ":arrow_up:",
+      ":arrow_up:"
+    ]
+  }
+}

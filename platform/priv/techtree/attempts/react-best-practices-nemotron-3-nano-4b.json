@@ -1,0 +1,520 @@
+{
+  "activity-feed-items": {
+    "question": "Review this React component and its CSS (the feed usually holds over 2,000 entries) against Vercel's React and Next.js performance rules. It breaks exactly one of them.\n\n```tsx\nfunction ActivityFeed({ events }: { events: FeedEvent[] }) {\n  return (\n    <div className=\"feed\">\n      {events.map((e) => (\n        <article key={e.id} className=\"feed-item\">\n          <Avatar user={e.actor} />\n          <p>{e.summary}</p>\n        </article>\n      ))}\n    </div>\n  )\n}\n\n/* styles.css */\n/* .feed-item { padding: 12px; border-bottom: 1px solid #eee; } */\n```\n\nThe rule it breaks is one of:\n- async-parallel\n- rerender-derived-state-no-effect\n- rendering-content-visibility\n- rerender-memo\n- server-after-nonblocking\n\nReply with that rule's id and nothing else.",
+    "expected": "rendering-content-visibility",
+    "original": [
+      "rendering-content-visibility",
+      "rendering-content-visibility",
+      "rendering-content-visibility"
+    ],
+    "revised": [
+      "rendering-content-visibility",
+      "rendering-content-visibility",
+      "rendering-content-visibility"
+    ]
+  },
+  "archive-project-action": {
+    "question": "Review this Next.js server actions file against Vercel's React and Next.js performance rules. It breaks exactly one of them.\n\n```tsx\n'use server'\nimport { db } from '@/lib/db'\nimport { revalidatePath } from 'next/cache'\n\nexport async function archiveProject(projectId: string) {\n  await db.project.update({ where: { id: projectId }, data: { archived: true } })\n  revalidatePath('/projects')\n}\n```\n\nThe rule it breaks is one of:\n- js-flatmap-filter\n- server-serialization\n- js-combine-iterations\n- rerender-defer-reads\n- server-auth-actions\n\nReply with that rule's id and nothing else.",
+    "expected": "server-auth-actions",
+    "original": [
+      "js-combine-iterations",
+      "server-serialization",
+      "js-combine-iterations"
+    ],
+    "revised": [
+      "js-serialization",
+      "server-serialization",
+      "js-combine-iterations"
+    ]
+  },
+  "avatar-menu-account": {
+    "question": "Review this Server Component and the client component it renders against Vercel's React and Next.js performance rules. It breaks exactly one of them.\n\n```tsx\n// app/settings/page.tsx (Server Component)\nexport default async function SettingsPage() {\n  const account = await getAccount() // about 60 fields, including billing history\n  return <AvatarMenu account={account} />\n}\n\n// components/avatar-menu.tsx\n'use client'\nexport function AvatarMenu({ account }: { account: Account }) {\n  return <button className=\"avatar\">{account.initials}</button>\n}\n```\n\nThe rule it breaks is one of:\n- rerender-memo\n- js-batch-dom-css\n- server-serialization\n- server-no-shared-module-state\n- server-dedup-props\n\nReply with that rule's id and nothing else.",
+    "expected": "server-serialization",
+    "original": [
+      "server-serialization",
+      "server-serialization",
+      "server-serialization"
+    ],
+    "revised": [
+      "server-serialization",
+      "server-serialization",
+      "server-serialization"
+    ]
+  },
+  "back-to-top-scroll": {
+    "question": "Review this React component against Vercel's React and Next.js performance rules. It breaks exactly one of them.\n\n```tsx\nfunction BackToTop() {\n  const scrollY = useScrollY() // updates on every scroll event\n  const visible = scrollY > 600\n  return visible ? <button onClick={() => window.scrollTo({ top: 0 })}>Back to top</button> : null\n}\n```\n\nThe rule it breaks is one of:\n- rerender-use-ref-transient-values\n- rerender-derived-state\n- rerender-split-combined-hooks\n- bundle-preload\n- advanced-init-once\n\nReply with that rule's id and nothing else.",
+    "expected": "rerender-derived-state",
+    "original": [
+      "rerender-use-ref-transient-values",
+      "rerender-derived-state",
+      "rerender-use-ref-transient-values"
+    ],
+    "revised": [
+      "rerender-derived-state",
+      "rerender-derive",
+      "rerender-use-ref-transient-values"
+    ]
+  },
+  "billing-email-action": {
+    "question": "A teammate wrote this Next.js server actions file:\n\n```tsx\n'use server'\nimport { z } from 'zod'\nimport { db } from '@/lib/db'\n\nconst input = z.object({ teamId: z.string().uuid(), email: z.string().email() })\n\nexport async function setBillingEmail(values: unknown) {\n  const { teamId, email } = input.parse(values)\n  await db.team.update({ where: { id: teamId }, data: { billingEmail: email } })\n  return { ok: true }\n}\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- js-length-check-first\n- rerender-functional-setstate\n- server-cache-react\n- server-auth-actions\n- async-defer-await\n\nAnswer with the rule id only.",
+    "expected": "server-auth-actions",
+    "original": [
+      "async-defer-await",
+      "server-auth-actions",
+      "server-auth-actions"
+    ],
+    "revised": [
+      "async-defer-await",
+      "server-auth-actions",
+      "async-defer-await"
+    ]
+  },
+  "carousel-touch-tracking": {
+    "question": "Which rule from the Vercel React best practices does this client component break?\n\n```tsx\n'use client'\nimport { useEffect, useRef } from 'react'\n\nexport function Carousel({ slides }: { slides: Slide[] }) {\n  const trackRef = useRef<HTMLDivElement>(null)\n  useEffect(() => {\n    const track = trackRef.current\n    if (!track) return\n    const onTouchStart = (e: TouchEvent) => metrics.count('carousel_touch', e.touches.length)\n    track.addEventListener('touchstart', onTouchStart)\n    return () => track.removeEventListener('touchstart', onTouchStart)\n  }, [])\n  return (\n    <div ref={trackRef} className=\"track\">\n      {slides.map((s) => <SlideCard key={s.id} slide={s} />)}\n    </div>\n  )\n}\n```\n\nIt is one of these:\n- client-passive-event-listeners\n- async-parallel\n- bundle-barrel-imports\n- rerender-use-deferred-value\n- client-event-listeners\n\nReply with the rule's id only, nothing else.",
+    "expected": "client-passive-event-listeners",
+    "original": [
+      "client-event-listeners",
+      "client-event-listeners",
+      "client-event-listeners"
+    ],
+    "revised": [
+      "client-event-listeners",
+      "client-event-listeners",
+      "client-event-listeners"
+    ]
+  },
+  "catalog-grid-products": {
+    "question": "A teammate wrote this Server Component and the client component it renders:\n\n```tsx\n// app/catalog/page.tsx (Server Component)\nexport default async function CatalogPage() {\n  const products = await getProducts() // each has a long description, specs, stock history and supplier notes\n  return <ProductGrid products={products} />\n}\n\n// components/product-grid.tsx\n'use client'\nexport function ProductGrid({ products }: { products: Product[] }) {\n  return (\n    <ul>\n      {products.map((p) => (\n        <li key={p.id}>{p.name} · {p.price}</li>\n      ))}\n    </ul>\n  )\n}\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- js-hoist-regexp\n- server-serialization\n- server-dedup-props\n- async-suspense-boundaries\n- rerender-lazy-state-init\n\nAnswer with the rule id only.",
+    "expected": "server-serialization",
+    "original": [
+      "server-serialization",
+      "server-serialization",
+      "server-serialization"
+    ],
+    "revised": [
+      "server-serialization",
+      "server-serialization",
+      "server-serialization"
+    ]
+  },
+  "comment-emoji-data": {
+    "question": "Which rule from the Vercel React best practices does this Next.js client component break?\n\n```tsx\n'use client'\nimport { useState } from 'react'\nimport { EMOJI_INDEX } from './emoji-index' // 1.2 MB of emoji names and keywords\n\nexport function CommentBox() {\n  const [pickerOpen, setPickerOpen] = useState(false)\n  const [text, setText] = useState('')\n  return (\n    <div>\n      <textarea value={text} onChange={(e) => setText(e.target.value)} />\n      <button onClick={() => setPickerOpen((open) => !open)}>Emoji</button>\n      {pickerOpen ? <EmojiGrid index={EMOJI_INDEX} onPick={(emoji) => setText((t) => t + emoji)} /> : null}\n    </div>\n  )\n}\n```\n\nIt is one of these:\n- bundle-preload\n- bundle-conditional\n- rerender-use-deferred-value\n- client-swr-dedup\n- js-cache-storage\n\nReply with the rule's id only, nothing else.",
+    "expected": "bundle-conditional",
+    "original": [
+      "bundle-conditional",
+      "bundle-conditional",
+      "bundle-conditional"
+    ],
+    "revised": [
+      "bundle-conditional",
+      "bundle-conditional",
+      "bundle-dynamic-imports"
+    ]
+  },
+  "consent-cookie-parse": {
+    "question": "Which rule from the Vercel React best practices does this browser utility (every tracking and embed helper on the page calls it) break?\n\n```tsx\nexport function hasConsent(category: string): boolean {\n  const cookies = Object.fromEntries(document.cookie.split('; ').map((c) => c.split('=')))\n  return cookies[`consent_${category}`] === 'yes'\n}\n```\n\nIt is one of these:\n- js-set-map-lookups\n- js-cache-storage\n- rerender-derived-state-no-effect\n- rendering-usetransition-loading\n- client-localstorage-schema\n\nReply with the rule's id only, nothing else.",
+    "expected": "js-cache-storage",
+    "original": [
+      "rerender-derived-state-no-effect",
+      "js-set-map-lookups",
+      "js-cache-storage"
+    ],
+    "revised": [
+      "js-set-map-lookups",
+      "js-cache-storage",
+      "js-index-maps"
+    ]
+  },
+  "data-table-hidden-columns": {
+    "question": "A teammate wrote this React component:\n\n```tsx\nconst DataTable = memo(function DataTable({\n  rows,\n  hiddenColumns = [],\n}: {\n  rows: Row[]\n  hiddenColumns?: string[]\n}) {\n  const columns = useMemo(() => columnsWithout(hiddenColumns), [hiddenColumns])\n  return <Table columns={columns} rows={rows} />\n})\n\n// used as <DataTable rows={rows} />\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- rendering-hoist-jsx\n- rerender-defer-reads\n- rerender-memo-with-default-value\n- rerender-simple-expression-in-memo\n- rerender-memo\n\nAnswer with the rule id only.",
+    "expected": "rerender-memo-with-default-value",
+    "original": [
+      "rerender-memo-with-default-value",
+      "",
+      "rerender-memo-with-default-value"
+    ],
+    "revised": [
+      "rerender-memo",
+      "rendering-hoist-jsx",
+      "rerender-memo-with-default-value"
+    ]
+  },
+  "digest-dry-run": {
+    "question": "Review this background job against Vercel's React and Next.js performance rules. It breaks exactly one of them.\n\n```tsx\nexport async function sendDigest(userId: string, dryRun: boolean) {\n  const digest = await buildDigest(userId)\n  if (dryRun) {\n    logger.info('dry run, nothing sent')\n    return { sent: false }\n  }\n  await mailer.send(userId, digest)\n  return { sent: true }\n}\n```\n\nThe rule it breaks is one of:\n- rerender-derived-state-no-effect\n- async-parallel\n- rendering-svg-precision\n- client-passive-event-listeners\n- async-defer-await\n\nReply with that rule's id and nothing else.",
+    "expected": "async-defer-await",
+    "original": [
+      "async-parallel",
+      "async-dependencies",
+      "async-parallel"
+    ],
+    "revised": [
+      "async-parallel",
+      "async-defer-await",
+      "async-defer-await"
+    ]
+  },
+  "discount-rate-loop": {
+    "question": "A teammate wrote this utility:\n\n```tsx\nexport function applyDiscount(lines: CartLine[], store: Store) {\n  for (let i = 0; i < lines.length; i++) {\n    lines[i].total = lines[i].price * lines[i].quantity * (1 - store.settings.pricing.discountRate)\n  }\n}\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- js-cache-property-access\n- js-flatmap-filter\n- server-serialization\n- js-batch-dom-css\n- js-combine-iterations\n\nAnswer with the rule id only.",
+    "expected": "js-cache-property-access",
+    "original": [
+      "js-cache-property-access",
+      "js-cache-property-access",
+      "server-serialization"
+    ],
+    "revised": [
+      "js-cache-property-access",
+      "js-combine-iterations",
+      "server-serialization"
+    ]
+  },
+  "draft-save-handler": {
+    "question": "A teammate wrote this click handler in the browser:\n\n```tsx\nfunction handleSave(draft: Draft) {\n  saveDraftLocally(draft)\n  setStatus('saved')\n  telemetry.record('draft_saved', { words: countWords(draft.body) })\n  refreshRecentDocuments(draft.id)\n}\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- server-after-nonblocking\n- advanced-effect-event-deps\n- rerender-simple-expression-in-memo\n- server-hoist-static-io\n- js-request-idle-callback\n\nAnswer with the rule id only.",
+    "expected": "js-request-idle-callback",
+    "original": [
+      "js-request-idle-callback",
+      "js-request-idle-callback",
+      "js-request-idle-callback"
+    ],
+    "revised": [
+      "js-request-idle-callback",
+      "js-request-idle-callback",
+      "js-request-idle-callback"
+    ]
+  },
+  "drag-handle-pointer": {
+    "question": "Which rule from the Vercel React best practices does this React component break?\n\n```tsx\nfunction DragHandle({ onDrop }: { onDrop: (dx: number) => void }) {\n  const [startX, setStartX] = useState(0)\n  const [currentX, setCurrentX] = useState(0)\n  return (\n    <div\n      className=\"handle\"\n      onPointerDown={(e) => {\n        setStartX(e.clientX)\n        setCurrentX(e.clientX)\n      }}\n      onPointerMove={(e) => setCurrentX(e.clientX)}\n      onPointerUp={() => onDrop(currentX - startX)}\n    />\n  )\n}\n```\n\nIt is one of these:\n- rerender-defer-reads\n- rerender-split-combined-hooks\n- rerender-use-ref-transient-values\n- bundle-preload\n- rendering-conditional-render\n\nReply with the rule's id only, nothing else.",
+    "expected": "rerender-use-ref-transient-values",
+    "original": [
+      "rerender-use-ref-transient-values",
+      "rerender-split-combined-hooks",
+      "rerender-use-ref-transient-values"
+    ],
+    "revised": [
+      "rerender-split-combined-hooks",
+      "rerender-defer-reads",
+      "rerender-use-ref-transient-values"
+    ]
+  },
+  "editor-toolbar-icons": {
+    "question": "Review this component in a Vite + React app against Vercel's React and Next.js performance rules. It breaks exactly one of them.\n\n```tsx\nimport { Bold, Italic, Underline, Link } from 'lucide-react'\n\nexport function Toolbar({ onFormat }: { onFormat: (kind: string) => void }) {\n  return (\n    <div role=\"toolbar\">\n      <button onClick={() => onFormat('bold')}><Bold /></button>\n      <button onClick={() => onFormat('italic')}><Italic /></button>\n      <button onClick={() => onFormat('underline')}><Underline /></button>\n      <button onClick={() => onFormat('link')}><Link /></button>\n    </div>\n  )\n}\n```\n\nThe rule it breaks is one of:\n- bundle-barrel-imports\n- client-swr-dedup\n- rerender-dependencies\n- bundle-dynamic-imports\n- rendering-usetransition-loading\n\nReply with that rule's id and nothing else.",
+    "expected": "bundle-barrel-imports",
+    "original": [
+      "rerender-dependencies",
+      "bundle-barrel-imports",
+      "rerender-dependencies"
+    ],
+    "revised": [
+      "bundle-barrel-imports",
+      "bundle-barrel-imports",
+      "bundle-barrel-imports"
+    ]
+  },
+  "inbox-empty-illustration": {
+    "question": "Which rule from the Vercel React best practices does this React component break?\n\n```tsx\nfunction InboxList({ messages }: { messages: Message[] }) {\n  const emptyIllustration = (\n    <svg width=\"120\" height=\"80\" viewBox=\"0 0 120 80\" aria-hidden>\n      <rect x=\"10\" y=\"20\" width=\"100\" height=\"50\" rx=\"6\" fill=\"#eef\" />\n      <path d=\"M10 26 L60 52 L110 26\" stroke=\"#99c\" fill=\"none\" />\n    </svg>\n  )\n  if (messages.length === 0) {\n    return <div className=\"empty\">{emptyIllustration}<p>No messages</p></div>\n  }\n  return <ul>{messages.map((m) => <MessageRow key={m.id} message={m} />)}</ul>\n}\n```\n\nIt is one of these:\n- advanced-init-once\n- rerender-no-inline-components\n- server-dedup-props\n- server-hoist-static-io\n- rendering-hoist-jsx\n\nReply with the rule's id only, nothing else.",
+    "expected": "rendering-hoist-jsx",
+    "original": [
+      "rendering-no-inline-components",
+      "rerender-no-inline-components",
+      "rerender-no-inline-components"
+    ],
+    "revised": [
+      "rerender-no-inline-components",
+      "rerender-no-inline-components",
+      "rerender-no-inline-components"
+    ]
+  },
+  "inbox-messages-wait": {
+    "question": "Review this Next.js App Router page against Vercel's React and Next.js performance rules. It breaks exactly one of them.\n\n```tsx\nexport default async function InboxPage() {\n  const folders = await getFolders()\n  return (\n    <div className=\"inbox\">\n      <FolderList folders={folders} />\n      <MessageList />\n    </div>\n  )\n}\n\nasync function MessageList() {\n  const messages = await getMessages()\n  return <ul>{messages.map((m) => <li key={m.id}>{m.subject}</li>)}</ul>\n}\n```\n\nThe rule it breaks is one of:\n- rerender-memo\n- async-suspense-boundaries\n- bundle-dynamic-imports\n- server-parallel-fetching\n- rendering-content-visibility\n\nReply with that rule's id and nothing else.",
+    "expected": "server-parallel-fetching",
+    "original": [
+      "async-suspense-boundaries",
+      "server-parallel-fetching",
+      "async-parallel-fetching"
+    ],
+    "revised": [
+      "server-parallel-fetching",
+      "server-parallel-fetching",
+      "bundle-dynamic-imports"
+    ]
+  },
+  "layout-speed-insights": {
+    "question": "A teammate wrote this Next.js root layout:\n\n```tsx\nimport { SpeedInsights } from '@vercel/speed-insights/next'\n\nexport default function RootLayout({ children }: { children: React.ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body>\n        {children}\n        <SpeedInsights />\n      </body>\n    </html>\n  )\n}\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- rerender-memo\n- rendering-hydration-no-flicker\n- rerender-use-deferred-value\n- bundle-defer-third-party\n- bundle-dynamic-imports\n\nAnswer with the rule id only.",
+    "expected": "bundle-defer-third-party",
+    "original": [
+      "bundle-defer-third-party",
+      "rendering-hydration-no-flicker",
+      "rendering-hydration-no-flicker"
+    ],
+    "revised": [
+      "bundle-defer-third-party",
+      "bundle-defer-third-party",
+      "bundle-dynamic-imports"
+    ]
+  },
+  "log-filter-typing": {
+    "question": "A teammate wrote this React component (it often receives 50,000 lines):\n\n```tsx\nfunction LogViewer({ lines }: { lines: LogLine[] }) {\n  const [filter, setFilter] = useState('')\n  const shown = lines.filter((line) => line.text.includes(filter))\n  return (\n    <>\n      <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder=\"Filter\" />\n      <LogTable lines={shown} />\n    </>\n  )\n}\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- rendering-usetransition-loading\n- bundle-dynamic-imports\n- rerender-derived-state\n- rerender-split-combined-hooks\n- rerender-use-deferred-value\n\nAnswer with the rule id only.",
+    "expected": "rerender-use-deferred-value",
+    "original": [
+      "",
+      "rerender-derived-state",
+      "rerender-derived-state-no-effect"
+    ],
+    "revised": [
+      "rerender-use-deferred-value",
+      "rerender-derived-state-no-effect",
+      "rerender-derived-state"
+    ]
+  },
+  "map-wheel-hint": {
+    "question": "Review this client component against Vercel's React and Next.js performance rules. It breaks exactly one of them.\n\n```tsx\n'use client'\nimport { useEffect, useRef, useState } from 'react'\n\nexport function MapCanvas() {\n  const canvasRef = useRef<HTMLCanvasElement>(null)\n  const [showHint, setShowHint] = useState(false)\n  useEffect(() => {\n    const canvas = canvasRef.current\n    if (!canvas) return\n    const onWheel = (e: WheelEvent) => {\n      if (!e.ctrlKey) setShowHint(true)\n    }\n    canvas.addEventListener('wheel', onWheel)\n    return () => canvas.removeEventListener('wheel', onWheel)\n  }, [])\n  return (\n    <div className=\"map\">\n      <canvas ref={canvasRef} />\n      {showHint ? <p className=\"hint\">Hold Ctrl to zoom</p> : null}\n    </div>\n  )\n}\n```\n\nThe rule it breaks is one of:\n- client-passive-event-listeners\n- rerender-functional-setstate\n- rendering-conditional-render\n- rerender-use-ref-transient-values\n- rerender-derived-state\n\nReply with that rule's id and nothing else.",
+    "expected": "client-passive-event-listeners",
+    "original": [
+      "",
+      "client-passive-event-listeners",
+      "client-passive-event-listeners"
+    ],
+    "revised": [
+      "client-passive-event-listeners",
+      "client-passive-event-listeners",
+      "client-passive-event-listeners"
+    ]
+  },
+  "orders-page-layout": {
+    "question": "A teammate wrote this Next.js App Router page:\n\n```tsx\nexport default async function OrdersPage() {\n  const orders = await getRecentOrders()\n  return (\n    <main>\n      <header className=\"site-header\">Acme Store</header>\n      <nav className=\"account-nav\">Profile · Orders · Addresses</nav>\n      <section>\n        <OrdersTable orders={orders} />\n      </section>\n      <footer>Need help? Contact support.</footer>\n    </main>\n  )\n}\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- js-tosorted-immutable\n- async-parallel\n- server-parallel-fetching\n- async-suspense-boundaries\n- bundle-conditional\n\nAnswer with the rule id only.",
+    "expected": "async-suspense-boundaries",
+    "original": [
+      "async-parallel",
+      "async-parallel",
+      "async-suspense-boundaries"
+    ],
+    "revised": [
+      "async-suspense-boundaries",
+      "async-suspense-boundaries",
+      "async-parallel"
+    ]
+  },
+  "pages-app-recorder": {
+    "question": "Which rule from the Vercel React best practices does this Next.js pages/_app.tsx break?\n\n```tsx\nimport type { AppProps } from 'next/app'\nimport { SessionRecorder } from '@acme/session-recorder/react'\nimport '../styles/globals.css'\n\nexport default function App({ Component, pageProps }: AppProps) {\n  return (\n    <>\n      <Component {...pageProps} />\n      <SessionRecorder project=\"shop-web\" />\n    </>\n  )\n}\n```\n\nIt is one of these:\n- bundle-dynamic-imports\n- js-early-exit\n- bundle-defer-third-party\n- client-swr-dedup\n- rerender-derived-state\n\nReply with the rule's id only, nothing else.",
+    "expected": "bundle-defer-third-party",
+    "original": [
+      "bundle-defer-third-party",
+      "bundle-defer-third-party",
+      "bundle-dynamic-imports"
+    ],
+    "revised": [
+      "bundle-dynamic-imports",
+      "bundle-dynamic-imports",
+      "bundle-dynamic-imports"
+    ]
+  },
+  "photo-editor-click": {
+    "question": "Review this Next.js client component (people notice a pause of about a second after pressing Edit photo, while the editor downloads) against Vercel's React and Next.js performance rules. It breaks exactly one of them.\n\n```tsx\n'use client'\nimport dynamic from 'next/dynamic'\nimport { useState } from 'react'\n\nconst ImageEditor = dynamic(() => import('./image-editor'), { ssr: false })\n\nexport function PhotoCard({ photo }: { photo: Photo }) {\n  const [editing, setEditing] = useState(false)\n  return (\n    <figure>\n      <img src={photo.url} alt={photo.alt} />\n      <button onClick={() => setEditing(true)}>Edit photo</button>\n      {editing ? <ImageEditor photo={photo} onClose={() => setEditing(false)} /> : null}\n    </figure>\n  )\n}\n```\n\nThe rule it breaks is one of:\n- bundle-preload\n- js-cache-property-access\n- bundle-dynamic-imports\n- js-cache-function-results\n- server-serialization\n\nReply with that rule's id and nothing else.",
+    "expected": "bundle-preload",
+    "original": [
+      "bundle-preload",
+      "bundle-preload",
+      "bundle-dynamic-imports"
+    ],
+    "revised": [
+      "bundle-dynamic-imports",
+      "bundle-dynamic-imports",
+      ""
+    ]
+  },
+  "place-order-effect": {
+    "question": "Review this React component against Vercel's React and Next.js performance rules. It breaks exactly one of them.\n\n```tsx\nfunction PlaceOrderButton({ cartId }: { cartId: string }) {\n  const [placed, setPlaced] = useState(false)\n  useEffect(() => {\n    if (placed) {\n      placeOrder(cartId)\n      track('order_placed')\n    }\n  }, [placed, cartId])\n  return <button onClick={() => setPlaced(true)}>Place order</button>\n}\n```\n\nThe rule it breaks is one of:\n- js-length-check-first\n- client-localstorage-schema\n- rerender-derived-state-no-effect\n- js-min-max-loop\n- rerender-move-effect-to-event\n\nReply with that rule's id and nothing else.",
+    "expected": "rerender-move-effect-to-event",
+    "original": [
+      "rerender-derived-state-no-effect",
+      "rerender-move-effect-to-event",
+      "rerender-move-effect-to-event"
+    ],
+    "revised": [
+      "js-length-check-first",
+      "rerender-move-effect-to-event",
+      "rerender-move-effect-to-event"
+    ]
+  },
+  "project-activity-wait": {
+    "question": "A teammate wrote this Next.js App Router page:\n\n```tsx\nexport default async function ProjectPage({ params }: { params: { id: string } }) {\n  const project = await getProject(params.id)\n  return (\n    <article>\n      <h1>{project.name}</h1>\n      <p>{project.summary}</p>\n      <ActivityTimeline />\n    </article>\n  )\n}\n\nasync function ActivityTimeline() {\n  const events = await getRecentActivity()\n  return <ol>{events.map((e) => <li key={e.id}>{e.text}</li>)}</ol>\n}\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- bundle-preload\n- advanced-init-once\n- async-suspense-boundaries\n- rerender-move-effect-to-event\n- server-parallel-fetching\n\nAnswer with the rule id only.",
+    "expected": "server-parallel-fetching",
+    "original": [
+      "async-suspense-boundaries",
+      "server-parallel-fetching",
+      "async-suspense-boundaries"
+    ],
+    "revised": [
+      "async-suspense-boundaries",
+      "server-parallel-fetching",
+      "async-suspense-boundaries"
+    ]
+  },
+  "purge-cdn-regions": {
+    "question": "A teammate wrote this deploy script:\n\n```tsx\nexport async function purgeEverywhere(regions: string[], path: string) {\n  for (const region of regions) {\n    await cdn.purge(region, path)\n  }\n  return regions.length\n}\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- async-dependencies\n- rendering-hoist-jsx\n- js-cache-storage\n- async-parallel\n- bundle-conditional\n\nAnswer with the rule id only.",
+    "expected": "async-parallel",
+    "original": [
+      "async-parallel",
+      "async-parallel",
+      "async-parallel"
+    ],
+    "revised": [
+      "async-parallel",
+      "async-parallel",
+      "async-parallel"
+    ]
+  },
+  "ranked-players-prop": {
+    "question": "Which rule from the Vercel React best practices does this React component break?\n\n```tsx\nfunction RankedPlayers({ players }: { players: Player[] }) {\n  const ranked = useMemo(() => players.sort((a, b) => b.score - a.score), [players])\n  return <ol>{ranked.map((p) => <li key={p.id}>{p.name}</li>)}</ol>\n}\n```\n\nIt is one of these:\n- server-serialization\n- js-tosorted-immutable\n- js-min-max-loop\n- server-parallel-fetching\n- server-cache-react\n\nReply with the rule's id only, nothing else.",
+    "expected": "js-tosorted-immutable",
+    "original": [
+      "js-tosorted-immutable",
+      "js-tosorted-immutable",
+      "js-tosorted-immutable"
+    ],
+    "revised": [
+      "js-tosorted-immutable",
+      "js-tosorted-immutable",
+      "js-tosorted-immutable"
+    ]
+  },
+  "refund-order-action": {
+    "question": "Which rule from the Vercel React best practices does this Next.js server actions file break?\n\n```tsx\n'use server'\nimport { payments } from '@/lib/payments'\n\nexport async function refundOrder(orderId: string, amountCents: number) {\n  const refund = await payments.refund({ orderId, amountCents })\n  return { refundId: refund.id }\n}\n```\n\nIt is one of these:\n- server-after-nonblocking\n- server-auth-actions\n- js-tosorted-immutable\n- bundle-preload\n- async-parallel\n\nReply with the rule's id only, nothing else.",
+    "expected": "server-auth-actions",
+    "original": [
+      "server-after-nonblocking",
+      "server-after-nonblocking",
+      "server-after-nonblocking"
+    ],
+    "revised": [
+      "server-after-nonblocking",
+      "server-after-nonblocking",
+      "server-parallel-fetching"
+    ]
+  },
+  "rename-form-saving": {
+    "question": "A teammate wrote this React component:\n\n```tsx\nfunction RenameForm({ fileId, name }: { fileId: string; name: string }) {\n  const [value, setValue] = useState(name)\n  const [saving, setSaving] = useState(false)\n  const save = async () => {\n    setSaving(true)\n    await renameFile(fileId, value)\n    setSaving(false)\n  }\n  return (\n    <>\n      <input value={value} onChange={(e) => setValue(e.target.value)} />\n      <button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>\n    </>\n  )\n}\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- rerender-lazy-state-init\n- async-parallel\n- advanced-init-once\n- rerender-use-deferred-value\n- rendering-usetransition-loading\n\nAnswer with the rule id only.",
+    "expected": "rendering-usetransition-loading",
+    "original": [
+      "rerender-lazy-state-init",
+      "rerender-lazy-state-init",
+      "rendering-usetransition-loading"
+    ],
+    "revised": [
+      "rerender-lazy-state-init",
+      "rendering-usetransition-loading",
+      ""
+    ]
+  },
+  "submit-disabled-memo": {
+    "question": "A teammate wrote this React component:\n\n```tsx\nfunction SubmitButton({ form }: { form: FormState }) {\n  const disabled = useMemo(() => form.submitting || !form.valid, [form.submitting, form.valid])\n  return <button disabled={disabled}>Save</button>\n}\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- js-tosorted-immutable\n- rerender-memo\n- rendering-hydration-suppress-warning\n- rerender-simple-expression-in-memo\n- advanced-effect-event-deps\n\nAnswer with the rule id only.",
+    "expected": "rerender-simple-expression-in-memo",
+    "original": [
+      "rerender-memo",
+      "",
+      "rerender-simple-expression-in-memo"
+    ],
+    "revised": [
+      "rerender-simple-expression-in-memo",
+      "rerender-memo",
+      "rerender-simple-expression-in-memo"
+    ]
+  },
+  "sync-icon-spin": {
+    "question": "A teammate wrote this React component and its CSS:\n\n```tsx\nexport function SyncIcon({ syncing }: { syncing: boolean }) {\n  return (\n    <svg className={syncing ? 'spin' : undefined} width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" aria-hidden>\n      <path d=\"M8 1a7 7 0 1 0 7 7\" stroke=\"currentColor\" fill=\"none\" />\n    </svg>\n  )\n}\n\n/* styles.css */\n/* .spin { animation: rotate 1s linear infinite; } */\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- js-batch-dom-css\n- rendering-animate-svg-wrapper\n- advanced-init-once\n- rendering-hydration-suppress-warning\n- rendering-svg-precision\n\nAnswer with the rule id only.",
+    "expected": "rendering-animate-svg-wrapper",
+    "original": [
+      "rendering-animate-svg-wrapper",
+      "rendering-animate-svg-wrapper",
+      "rendering-animate-svg-wrapper"
+    ],
+    "revised": [
+      "rendering-animate-svg-wrapper",
+      "rendering-animate-svg-wrapper",
+      "rendering-animate-svg-wrapper"
+    ]
+  },
+  "sync-settings-controls": {
+    "question": "A teammate wrote this component in a Vite + React app:\n\n```tsx\nimport { Switch, FormControlLabel, Slider } from '@mui/material'\nimport { CloudUpload } from '@mui/icons-material'\n\nexport function SyncSettings({ settings, onChange }: SyncSettingsProps) {\n  return (\n    <form>\n      <CloudUpload />\n      <FormControlLabel\n        label=\"Sync automatically\"\n        control={<Switch checked={settings.auto} onChange={(e) => onChange({ auto: e.target.checked })} />}\n      />\n      <Slider value={settings.minutes} min={5} max={60} onChange={(_, v) => onChange({ minutes: v as number })} />\n    </form>\n  )\n}\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- bundle-conditional\n- rendering-hydration-suppress-warning\n- rerender-use-ref-transient-values\n- bundle-barrel-imports\n- async-suspense-boundaries\n\nAnswer with the rule id only.",
+    "expected": "bundle-barrel-imports",
+    "original": [
+      "rerender-use-ref-transient-values",
+      "rendering-hydration-suppress-warning",
+      "rendering-hydration-suppress-warning"
+    ],
+    "revised": [
+      "rendering-hydration-suppress-warning",
+      "rendering-hydration-suppress-warning",
+      "bundle-dynamic-imports"
+    ]
+  },
+  "tag-selection-compare": {
+    "question": "A teammate wrote this utility (it runs on every keystroke in the tag picker):\n\n```tsx\nexport function selectionChanged(next: string[], previous: string[]) {\n  return JSON.stringify(next.toSorted()) !== JSON.stringify(previous.toSorted())\n}\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- js-early-exit\n- js-length-check-first\n- server-dedup-props\n- rerender-simple-expression-in-memo\n- rendering-hydration-suppress-warning\n\nAnswer with the rule id only.",
+    "expected": "js-length-check-first",
+    "original": [
+      "js-length-check-first",
+      "rerender-simple-expression-in-memo",
+      "js-early-exit"
+    ],
+    "revised": [
+      "rerender-simple-expression-in-memo",
+      "js-early-exit",
+      "js-length-check-first"
+    ]
+  },
+  "team-lookup-object-arg": {
+    "question": "A teammate wrote this server module:\n\n```tsx\nimport { cache } from 'react'\nimport { db } from '@/lib/db'\n\nexport const getTeam = cache(async (query: { slug: string }) => {\n  return db.team.findUnique({ where: { slug: query.slug } })\n})\n\n// app/[team]/layout.tsx and app/[team]/page.tsx both call:\n//   const team = await getTeam({ slug: params.team })\n```\n\nWhich one of these Vercel React best-practices rules does it break?\n- client-swr-dedup\n- rendering-hydration-suppress-warning\n- rerender-split-combined-hooks\n- server-dedup-props\n- server-cache-react\n\nAnswer with the rule id only.",
+    "expected": "server-cache-react",
+    "original": [
+      "",
+      "server-cache-react",
+      "server-cache-react"
+    ],
+    "revised": [
+      "server-dedup-props",
+      "server-dedup-props",
+      "client-swr-dedup"
+    ]
+  },
+  "tenant-module-variable": {
+    "question": "Which rule from the Vercel React best practices does this server module (each page calls resolveTenant() first, and components read tenantName() later in the same render) break?\n\n```tsx\nlet currentTenant: Tenant | null = null\n\nexport async function resolveTenant(host: string) {\n  currentTenant = await db.tenant.findUnique({ where: { host } })\n  return currentTenant\n}\n\nexport function tenantName() {\n  return currentTenant?.name ?? 'Unknown'\n}\n```\n\nIt is one of these:\n- server-cache-react\n- server-no-shared-module-state\n- client-passive-event-listeners\n- rerender-derived-state-no-effect\n- bundle-barrel-imports\n\nReply with the rule's id only, nothing else.",
+    "expected": "server-no-shared-module-state",
+    "original": [
+      "",
+      "server-no-shared-module-state",
+      "server-no-shared-module-state"
+    ],
+    "revised": [
+      "server-no-shared-module-state",
+      "server-no-shared-module-state",
+      "server-no-shared-module-state"
+    ]
+  },
+  "ticket-counts-filters": {
+    "question": "Review this utility against Vercel's React and Next.js performance rules. It breaks exactly one of them.\n\n```tsx\nexport function ticketCounts(tickets: Ticket[]) {\n  const open = tickets.filter((t) => t.status === 'open')\n  const urgent = tickets.filter((t) => t.priority === 'urgent')\n  const unassigned = tickets.filter((t) => !t.assignee)\n  return { open: open.length, urgent: urgent.length, unassigned: unassigned.length }\n}\n```\n\nThe rule it breaks is one of:\n- rendering-conditional-render\n- js-combine-iterations\n- client-swr-dedup\n- js-flatmap-filter\n- rerender-move-effect-to-event\n\nReply with that rule's id and nothing else.",
+    "expected": "js-combine-iterations",
+    "original": [
+      "js-combine-iterations",
+      "js-combine-iterations",
+      "js-combine-iterations"
+    ],
+    "revised": [
+      "js-combine-iterations",
+      "js-combine-iterations",
+      "js-combine-iterations"
+    ]
+  },
+  "viewer-lookup-per-request": {
+    "question": "Review this server module (the root layout, the header and the page all call getViewer() while rendering the same request) against Vercel's React and Next.js performance rules. It breaks exactly one of them.\n\n```tsx\nimport { auth } from '@/lib/auth'\nimport { db } from '@/lib/db'\n\nexport async function getViewer() {\n  const session = await auth()\n  if (!session) return null\n  return db.user.findUnique({ where: { id: session.userId } })\n}\n```\n\nThe rule it breaks is one of:\n- js-length-check-first\n- rerender-move-effect-to-event\n- server-auth-actions\n- server-hoist-static-io\n- server-cache-react\n\nReply with that rule's id and nothing else.",
+    "expected": "server-cache-react",
+    "original": [
+      "server-cache-react",
+      "server-cache-react",
+      "server-cache-react"
+    ],
+    "revised": [
+      "server-auth-actions",
+      "server-auth-actions",
+      "js-length-check-first"
+    ]
+  }
+}

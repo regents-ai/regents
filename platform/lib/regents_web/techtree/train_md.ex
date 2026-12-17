@@ -28,8 +28,10 @@ defmodule RegentsWeb.Techtree.TrainMD do
       end)
 
     cases =
-      Enum.map_join(comparison.cases, "\n", fn item ->
-        "| `#{item.id}` | #{Copy.solved(item.original, repeats)} | " <>
+      Enum.map_join(Copy.by_change(comparison), "\n", fn item ->
+        path = url(~p"/techtree/train/#{comparison.slug}/cases/#{item.id}")
+
+        "| [`#{item.id}`](#{path}) | #{Copy.solved(item.original, repeats)} | " <>
           "#{Copy.solved(item.improved, repeats)} | #{Copy.change(item)} |"
       end)
 

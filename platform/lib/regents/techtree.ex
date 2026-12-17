@@ -90,6 +90,7 @@ defmodule Regents.Techtree do
       SkillCheck,
       SkillCheck.Result,
       Supervisor,
+      Train.CaseMap,
       Train.Comparisons,
       WalletBench,
       WalletBench.BaseRpc,

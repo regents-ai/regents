@@ -65,6 +65,7 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
     ProceduresLive => :procedures,
     TddShowcaseLive => :tdd,
     SkillCheckLive => :skill_check,
+    TrainLive.Case => :train_case,
     TrainLive.Show => :train_comparison
   }
 
@@ -169,6 +170,8 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
     |> SkillCheckLive.reading()
     |> SkillCheckLive.markdown()
   end
+
+  defp markdown(:train_case, %{path_params: params}), do: TrainLive.Case.markdown(params)
 
   defp markdown(:train_comparison, %{path_params: %{"slug" => slug}}) do
     case Comparisons.fetch(slug) do

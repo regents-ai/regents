@@ -15,7 +15,7 @@ defmodule RegentsWeb.Techtree.TrainLive.Show do
   alias RegentsWeb.Techtree.{Format, Layouts}
 
   alias Regents.Techtree.Train.Comparisons
-  alias RegentsWeb.Techtree.Components.{ShareDialog, UpliftProcess}
+  alias RegentsWeb.Techtree.Components.{CaseMap, ShareDialog, UpliftProcess}
   alias RegentsWeb.Techtree.ShareCard.{Poster, Story}
   alias RegentsWeb.Techtree.TrainCopy, as: Copy
 
@@ -53,7 +53,7 @@ defmodule RegentsWeb.Techtree.TrainLive.Show do
     end
   end
 
-  # The page takes no presses; one sent by hand changes nothing.
+  # The map handles its own events.
   @impl true
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
@@ -70,6 +70,7 @@ defmodule RegentsWeb.Techtree.TrainLive.Show do
           <p class="lede">{@comparison.skill.summary}</p>
           <p class="train-provenance">{Copy.provenance(@comparison)}</p>
           <p class="mk-links">
+            <a class="text-link" href="#cases">Explore cases ↓</a>
             <a
               :if={@comparison.skill.improved_github_url}
               href={@comparison.skill.improved_github_url}
@@ -179,7 +180,15 @@ defmodule RegentsWeb.Techtree.TrainLive.Show do
 
         <section id="cases" class="section" aria-labelledby="cases-title">
           <h2 id="cases-title">Cases</h2>
-          <p class="train-reading">{Copy.worse(@comparison)}</p>
+          <.live_component
+            module={CaseMap}
+            id={"case-map-#{@comparison.slug}"}
+            comparison={@comparison}
+          />
+          <h3>Cases by change · {Copy.date(@comparison.date)}</h3>
+          <p class="train-note">
+            {Copy.worse(@comparison)} Select a case to inspect the question and responses.
+          </p>
           <div class="train-table" role="region" aria-labelledby="cases-title" tabindex="0">
             <table>
               <thead>
@@ -191,8 +200,19 @@ defmodule RegentsWeb.Techtree.TrainLive.Show do
                 </tr>
               </thead>
               <tbody>
-                <tr :for={item <- @comparison.cases} id={"case-#{item.id}"} data-change={item.change}>
-                  <th scope="row"><bdi>{item.id}</bdi></th>
+                <tr
+                  :for={item <- Copy.by_change(@comparison)}
+                  id={"case-#{item.id}"}
+                  data-change={item.change}
+                >
+                  <th scope="row">
+                    <.link
+                      class="text-link"
+                      navigate={~p"/techtree/train/#{@comparison.slug}/cases/#{item.id}"}
+                    >
+                      <bdi>{item.id}</bdi>
+                    </.link>
+                  </th>
                   <td>{Copy.solved(item.original, @comparison.repeats)}</td>
                   <td>{Copy.solved(item.improved, @comparison.repeats)}</td>
                   <td>

@@ -1524,6 +1524,7 @@ defmodule RegentsWeb.Router do
       live "/building-on-primeintellect", BuildingOnLive, :primeintellect
       live "/building-on-nvidia", BuildingOnLive, :nvidia
       live "/train/:slug", TrainLive.Show
+      live "/train/:slug/cases/:case_id", TrainLive.Case
       live "/results", RunsLive.Index
       live "/results/:bundle_digest", RunsLive.Show
       live "/examples/tdd", TddShowcaseLive

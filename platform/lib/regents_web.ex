@@ -54,6 +54,7 @@ defmodule RegentsWeb do
       Components.PaidOfferBanner,
       Components.PostMath,
       Components.RegentLinks,
+      Components.SemanticGrid,
       # The account control and theme switch a product's own header draws.
       Components.Shell,
       Components.SiteFooter,

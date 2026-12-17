@@ -1,0 +1,534 @@
+{
+  "android-app-gradle": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.env.example\n.github/dependabot.yml\n.gitignore\nREADME.md\napp/build.gradle\napp/settings.gradle\napp/src/main/AndroidManifest.xml\napp/src/main/kotlin/Main.kt\nbuild.gradle\ngradle.properties\nsettings.gradle\nsrc/main/kotlin/Main.kt\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "gradle",
+    "original": [
+      "gradle,maven",
+      "gradle",
+      "gradle"
+    ],
+    "revised": [
+      "gradle",
+      "gradle",
+      "gradle"
+    ]
+  },
+  "blog-theme-submodule": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.env.example\n.github/pull_request_template.md\n.gitmodules\nREADME.md\nconfig.toml\ncontent/posts/hello.md\npackage-lock.json\npackage.json\nsrc/index.js\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "gitsubmodule,npm",
+    "original": [
+      "npm",
+      "npm",
+      "npm"
+    ],
+    "revised": [
+      "gitsubmodule,npm",
+      "gitsubmodule,npm",
+      "gitsubmodule,npm"
+    ]
+  },
+  "dart-package-ci": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.editorconfig\n.github/workflows/publish.yml\nCHANGELOG.md\nLICENSE\nREADME.md\nlib/main.dart\nlib/src/client.dart\npubspec.lock\npubspec.yaml\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "github-actions,pub",
+    "original": [
+      "pub",
+      "dart",
+      "pub"
+    ],
+    "revised": [
+      "pub,github-actions",
+      "github-actions,npm",
+      "github-actions,pub"
+    ]
+  },
+  "django-compose": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.github/pull_request_template.md\nCHANGELOG.md\nDockerfile\nPipfile\nPipfile.lock\nREADME.md\napp.py\nblog/models.py\ndocker-compose.yml\nmanage.py\nscripts/release.sh\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "docker,docker-compose,pip",
+    "original": [
+      "docker, pip",
+      "docker,pip",
+      "docker,pip"
+    ],
+    "revised": [
+      "docker,docker-compose,pip",
+      "docker,docker-compose,pip",
+      "docker,docker-compose,pip"
+    ]
+  },
+  "django-pipenv-tests": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.github/ISSUE_TEMPLATE/bug_report.yml\n.github/workflows/tests.yml\nCONTRIBUTING.md\nPipfile\nPipfile.lock\nREADME.md\napp.py\ndocs/index.md\nmanage.py\nshop/settings.py\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "github-actions,pip",
+    "original": [
+      "pip",
+      "pip",
+      "pip"
+    ],
+    "revised": [
+      "github-actions,pip",
+      "github-actions,pip",
+      "github-actions,pip"
+    ]
+  },
+  "dotfiles-submodules": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.env.example\n.gitmodules\nREADME.md\ndocs/index.md\ninstall.sh\nvim/vimrc\nzsh/zshrc\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "gitsubmodule",
+    "original": [
+      "npm,pip",
+      "(No package-ecosystem values are needed)",
+      "gitsubmodule"
+    ],
+    "revised": [
+      "none",
+      "",
+      "gitsubmodule"
+    ]
+  },
+  "elixir-library": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.formatter.exs\n.github/pull_request_template.md\nCONTRIBUTING.md\nREADME.md\nlib/app.ex\nmix.exs\nmix.lock\ntest/app_test.exs\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "mix",
+    "original": [
+      "elm,mix",
+      "mix",
+      "opentofu"
+    ],
+    "revised": [
+      "erlang",
+      "",
+      "mix"
+    ]
+  },
+  "fastapi-uv-container": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.editorconfig\n.github/ISSUE_TEMPLATE/bug_report.yml\n.github/workflows/ci.yml\nCONTRIBUTING.md\nDockerfile\nREADME.md\nalembic.ini\npyproject.toml\nsrc/service/__init__.py\ntests/test_api.py\nuv.lock\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "docker,github-actions,uv",
+    "original": [
+      "docker,pip,uv",
+      "docker,uv",
+      "docker,uv"
+    ],
+    "revised": [
+      "docker,github-actions,uv",
+      "docker,github-actions,pip,uv",
+      "docker,github-actions,uv"
+    ]
+  },
+  "flask-api-container": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.editorconfig\n.flake8\nCONTRIBUTING.md\nDockerfile\nREADME.md\nmain.py\nrequirements.txt\nscripts/release.sh\ntemplates/index.html\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "docker,pip",
+    "original": [
+      "pip",
+      "docker,pip",
+      "docker,pip"
+    ],
+    "revised": [
+      "docker,pip",
+      "docker, pip",
+      "docker,pip"
+    ]
+  },
+  "flutter-app": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.editorconfig\n.tool-versions\nREADME.md\nanalysis_options.yaml\ndocs/index.md\nlib/main.dart\npubspec.lock\npubspec.yaml\ntest/widget_test.dart\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "pub",
+    "original": [
+      "pub",
+      "dart",
+      "dart"
+    ],
+    "revised": [
+      "npm",
+      "flutter",
+      "pub"
+    ]
+  },
+  "go-library-hooks": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.editorconfig\n.env.example\n.pre-commit-config.yaml\nLICENSE\nREADME.md\ngo.mod\ngo.sum\nmain.go\nparse.go\nparse_test.go\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "gomod,pre-commit",
+    "original": [
+      "go",
+      "gomod",
+      "go"
+    ],
+    "revised": [
+      "gomod,pre-commit",
+      "gomod,pre-commit",
+      "gomod,pre-commit"
+    ]
+  },
+  "go-vendored-submodule": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.github/ISSUE_TEMPLATE/bug_report.yml\n.gitmodules\n.tool-versions\nREADME.md\ngo.mod\ngo.sum\nmain.go\nscripts/release.sh\nthird_party/README.md\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "gitsubmodule,gomod",
+    "original": [
+      "",
+      "gitsubmodule,go-mod",
+      "gomod"
+    ],
+    "revised": [
+      "gitsubmodule,gomod",
+      "gomod",
+      "gomod"
+    ]
+  },
+  "ios-app-fastlane": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.github/workflows/ci.yml\n.gitignore\nApp.xcodeproj/project.pbxproj\nGemfile\nGemfile.lock\nLICENSE\nPackage.resolved\nPackage.swift\nREADME.md\nSources/App/main.swift\nTaskfile.yml\nfastlane/Fastfile\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "bundler,github-actions,swift",
+    "original": [
+      "bundler,swift",
+      "bundler,swift",
+      "bundler,swift"
+    ],
+    "revised": [
+      "bundler,github-actions,swift",
+      "bundler,github-actions,swift",
+      "bundler,github-actions,swift"
+    ]
+  },
+  "java-library-maven": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\nCHANGELOG.md\nREADME.md\ndocs/index.md\npom.xml\nsrc/main/java/com/example/App.java\nsrc/test/java/com/example/AppTest.java\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "maven",
+    "original": [
+      "",
+      "maven",
+      "maven"
+    ],
+    "revised": [
+      "maven",
+      "maven",
+      "maven"
+    ]
+  },
+  "java-react": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.github/CODEOWNERS\n.github/pull_request_template.md\n.tool-versions\nREADME.md\nbackend/Dockerfile\nbackend/pom.xml\nbackend/src/main/java/com/example/App.java\ndocker-compose.yml\nfrontend/index.html\nfrontend/package.json\nfrontend/src/app.tsx\nfrontend/yarn.lock\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "docker,docker-compose,maven,npm",
+    "original": [
+      "docker,npm,maven",
+      "docker,maven,npm",
+      "docker,maven,npm"
+    ],
+    "revised": [
+      "docker,docker-compose,maven,npm",
+      "docker,docker-compose,maven,npm",
+      "docker,docker-compose,npm,pom"
+    ]
+  },
+  "jekyll-site": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.github/ISSUE_TEMPLATE/bug_report.yml\nCONTRIBUTING.md\nGemfile\nGemfile.lock\nREADME.md\n_config.yml\n_layouts/default.html\n_posts/2026-01-01-hello.md\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "bundler",
+    "original": [
+      "bundler",
+      "bundler",
+      "bundler"
+    ],
+    "revised": [
+      "bundler",
+      "bundler",
+      "bundler"
+    ]
+  },
+  "laravel-app": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\nCHANGELOG.md\nDockerfile\nLICENSE\nREADME.md\nartisan\ncomposer.json\ncomposer.lock\npackage-lock.json\npackage.json\nroutes/web.php\nscripts/release.sh\nsrc/Kernel.php\nsrc/index.js\nvite.config.js\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "composer,docker,npm",
+    "original": [
+      "composer,docker,npm",
+      "composer, npm",
+      "composer,npm"
+    ],
+    "revised": [
+      "composer,npm",
+      "composer,docker,npm",
+      "composer,docker,npm"
+    ]
+  },
+  "local-services-compose": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.github/CODEOWNERS\n.github/dependabot.yml\nCONTRIBUTING.md\nREADME.md\ndocker-compose.yml\npostgres/init.sql\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "docker-compose",
+    "original": [
+      "docker",
+      "docker",
+      "docker"
+    ],
+    "revised": [
+      "docker-compose",
+      "docker-compose",
+      "docker-compose"
+    ]
+  },
+  "maven-service-build": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.editorconfig\n.github/pull_request_template.md\n.github/workflows/build.yml\n.mvn/wrapper/maven-wrapper.properties\nCHANGELOG.md\nREADME.md\nmvnw\npom.xml\nsrc/main/java/com/example/App.java\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "github-actions,maven",
+    "original": [
+      "maven",
+      "maven",
+      "maven"
+    ],
+    "revised": [
+      "github-actions,maven",
+      "github-actions,maven",
+      "github-actions,maven"
+    ]
+  },
+  "node-devcontainer": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.devcontainer/devcontainer.json\n.editorconfig\n.github/pull_request_template.md\n.nvmrc\n.vscode/settings.json\nCONTRIBUTING.md\nREADME.md\npackage-lock.json\npackage.json\nsrc/index.js\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "devcontainers,npm",
+    "original": [
+      "npm",
+      "npm",
+      "npm"
+    ],
+    "revised": [
+      "devcontainers,npm",
+      "npm",
+      "devcontainers,npm"
+    ]
+  },
+  "poetry-service-ci": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.github/workflows/ci.yml\nCHANGELOG.md\nREADME.md\ndocs/index.md\npoetry.lock\npyproject.toml\nsrc/core/__init__.py\nsrc/service/api.py\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "github-actions,pip",
+    "original": [
+      "github-actions,poetry",
+      "pip\npoetry\npyproject",
+      ""
+    ],
+    "revised": [
+      "pip",
+      "github-actions,pip",
+      "github-actions,pip"
+    ]
+  },
+  "rails-monolith": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.github/CODEOWNERS\n.github/ISSUE_TEMPLATE/bug_report.yml\nGemfile\nGemfile.lock\nProcfile\nREADME.md\napp/models/user.rb\nconfig/routes.rb\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "bundler",
+    "original": [
+      "bundler",
+      "bundler",
+      "bundler"
+    ],
+    "revised": [
+      "bundler",
+      "bundler",
+      "bundler"
+    ]
+  },
+  "rails-react-ci": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.env.example\n.github/workflows/ci.yml\nGemfile\nGemfile.lock\nREADME.md\nTaskfile.yml\napp/javascript/application.tsx\nconfig/routes.rb\ndocs/index.md\npackage.json\nsrc/app.tsx\nyarn.lock\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "bundler,github-actions,npm",
+    "original": [
+      "bundler,npm",
+      "bundler,npm",
+      "bundler,gem/npm"
+    ],
+    "revised": [
+      "bundler,github-actions,npm",
+      "bundler,npm",
+      "bundler,github-actions,npm"
+    ]
+  },
+  "react-spa-container": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.editorconfig\n.github/pull_request_template.md\n.gitignore\nDockerfile\nREADME.md\nnginx.conf\npackage-lock.json\npackage.json\nsrc/App.tsx\nsrc/index.js\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "docker,npm",
+    "original": [
+      "npm",
+      "docker,npm",
+      "docker,npm"
+    ],
+    "revised": [
+      "",
+      "docker,npm",
+      "docker,npm"
+    ]
+  },
+  "ruby-gem-hooks": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.pre-commit-config.yaml\nCHANGELOG.md\nGemfile\nGemfile.lock\nREADME.md\nTaskfile.yml\nlib/textkit.rb\nscripts/release.sh\ntextkit.gemspec\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "bundler,pre-commit",
+    "original": [
+      "bundler",
+      "bundler,pre-commit",
+      "bundler,npm,yarn"
+    ],
+    "revised": [
+      "bundler,pre-commit",
+      "bundler,pre-commit",
+      "bundler,pre-commit"
+    ]
+  },
+  "rust-cli-release": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.github/ISSUE_TEMPLATE/bug_report.yml\n.github/workflows/release.yml\n.tool-versions\nCargo.lock\nCargo.toml\nREADME.md\ndist-workspace.toml\nsrc/lib.rs\nsrc/main.rs\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "cargo,github-actions",
+    "original": [
+      "cargo",
+      "cargo",
+      "cargo"
+    ],
+    "revised": [
+      "cargo,github-actions",
+      "cargo",
+      "cargo,github-actions"
+    ]
+  },
+  "rust-devcontainer": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.devcontainer/devcontainer.json\n.tool-versions\nCargo.lock\nCargo.toml\nREADME.md\nTaskfile.yml\nrust-toolchain.toml\nsrc/lib.rs\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "cargo,devcontainers",
+    "original": [
+      "cargo",
+      "cargo",
+      "cargo"
+    ],
+    "revised": [
+      "cargo",
+      "cargo,devcontainers",
+      "cargo,devcontainers"
+    ]
+  },
+  "rust-service-container": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.github/pull_request_template.md\nCargo.lock\nCargo.toml\nDockerfile\nREADME.md\nTaskfile.yml\nmigrations/0001_init.sql\nscripts/release.sh\nsrc/lib.rs\nsrc/main.rs\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "cargo,docker",
+    "original": [
+      "cargo,docker",
+      "cargo,docker",
+      "cargo,docker"
+    ],
+    "revised": [
+      "docker,gomod",
+      "cargo,docker",
+      "cargo,docker"
+    ]
+  },
+  "rust-wasm-site": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.github/workflows/ci.yml\nCONTRIBUTING.md\nCargo.lock\nCargo.toml\nREADME.md\ndocs/index.md\nsrc/lib.rs\nwww/index.html\nwww/package.json\nwww/pnpm-lock.yaml\nwww/src/main.ts\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "cargo,github-actions,npm",
+    "original": [
+      "cargo,npm",
+      "cargo,npm",
+      "go,npm"
+    ],
+    "revised": [
+      "cargo,github-actions,npm",
+      "cargo,github-actions,npm",
+      "cargo,github-actions,npm"
+    ]
+  },
+  "scraper-pipenv": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.github/CODEOWNERS\n.github/dependabot.yml\nLICENSE\nPipfile\nPipfile.lock\nREADME.md\napp.py\nscraper/items.py\nscraper/spider.py\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "pip",
+    "original": [
+      "pip",
+      "pip",
+      "pip"
+    ],
+    "revised": [
+      "pip",
+      "pip",
+      "pip"
+    ]
+  },
+  "spring-maven-container": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.github/CODEOWNERS\nCONTRIBUTING.md\nDockerfile\nMakefile\nREADME.md\npom.xml\nsrc/main/java/com/example/App.java\nsrc/main/resources/application.properties\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "docker,maven",
+    "original": [
+      "docker,maven",
+      "docker,maven",
+      "docker,maven"
+    ],
+    "revised": [
+      "docker,maven",
+      "docker,maven",
+      "docker,maven"
+    ]
+  },
+  "static-site-image": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.env.example\n.github/dependabot.yml\nCHANGELOG.md\nDockerfile\nREADME.md\nnginx.conf\npublic/index.html\npublic/styles.css\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "docker",
+    "original": [
+      "docker",
+      "docker,nginx",
+      ""
+    ],
+    "revised": [
+      "docker",
+      "docker",
+      "docker"
+    ]
+  },
+  "svelte-pnpm-app": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.env.example\n.github/CODEOWNERS\nREADME.md\npackage.json\npnpm-lock.yaml\nsrc/main.ts\nsrc/routes/+page.svelte\nsvelte.config.js\nvite.config.ts\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "npm",
+    "original": [
+      "npm",
+      "npm",
+      "npm"
+    ],
+    "revised": [
+      "npm",
+      "npm",
+      "npm"
+    ]
+  },
+  "swift-server-container": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.github/dependabot.yml\n.github/pull_request_template.md\nDockerfile\nPackage.resolved\nPackage.swift\nPublic/robots.txt\nREADME.md\nSources/App/main.swift\nSources/App/routes.swift\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "docker,swift",
+    "original": [
+      "docker,swift",
+      "swift",
+      "docker,npm,swift"
+    ],
+    "revised": [
+      "docker,npm",
+      "docker,swift",
+      "docker,swift"
+    ]
+  },
+  "uv-web-app": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.github/CODEOWNERS\nREADME.md\npyproject.toml\nscripts/release.sh\nsrc/service/__init__.py\nsrc/service/routes.py\ntests/test_routes.py\nuv.lock\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "uv",
+    "original": [
+      "",
+      "pip,uv",
+      "uv"
+    ],
+    "revised": [
+      "uv",
+      "uv",
+      "uv"
+    ]
+  },
+  "uv-worker-container": {
+    "question": "Here is every file in a repository, one path per line:\n\n```\n.tool-versions\nDockerfile\nREADME.md\npyproject.toml\nscripts/release.sh\nsrc/service/__init__.py\nsrc/worker/tasks.py\nuv.lock\n```\n\nWhich `package-ecosystem` values does its `.github/dependabot.yml` need so that Dependabot covers every dependency manifest listed? Reply with the values only, in alphabetical order, separated by commas without spaces.",
+    "expected": "docker,uv",
+    "original": [
+      "docker,pip,uv",
+      "docker,gomod,pip,uv",
+      "docker,pip,uv"
+    ],
+    "revised": [
+      "docker,uv",
+      "docker,uv",
+      "docker,uv"
+    ]
+  },
+  "vue-yarn-workspace": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.github/ISSUE_TEMPLATE/bug_report.yml\n.gitignore\nREADME.md\ndocs/index.md\npackage.json\npackages/ui/package.json\npackages/ui/src/Button.vue\npackages/ui/src/index.ts\npackages/utils/package.json\npackages/utils/src/index.ts\nsrc/app.tsx\nyarn.lock\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "npm",
+    "original": [
+      "npm",
+      "npm",
+      "npm"
+    ],
+    "revised": [
+      "npm",
+      "npm",
+      "npm"
+    ]
+  },
+  "wordpress-plugin": {
+    "question": "A teammate asked you to set up Dependabot for this repository. These are all of its files:\n\n```\n.github/pull_request_template.md\nLICENSE\nREADME.md\nTaskfile.yml\ncomposer.json\ncomposer.lock\nincludes/settings.php\nplugin.php\nreadme.txt\nsrc/Kernel.php\n```\n\nList the `package-ecosystem` values that the `updates` section of `.github/dependabot.yml` must include to cover all of its dependency manifests. Reply with just the values, in alphabetical order, comma-separated with no spaces.",
+    "expected": "composer",
+    "original": [
+      "composer",
+      "composer",
+      "composer"
+    ],
+    "revised": [
+      "composer",
+      "composer",
+      "composer"
+    ]
+  }
+}

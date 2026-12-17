@@ -1,0 +1,520 @@
+{
+  "abandoned-open-transactions-hours": {
+    "question": "Review this Postgres runtime configuration against Supabase Postgres Best Practices. Crashed client pods leave sessions stuck in `idle in transaction` for 6+ hours, holding row locks and blocking vacuum cleanup.\n\n```sql\nSHOW idle_in_transaction_session_timeout; -- 0\nSHOW idle_session_timeout;                -- 0\n\nSELECT pid, state, now() - state_change AS age\nFROM pg_stat_activity\nWHERE state = 'idle in transaction';\n```\n\nReply with the exact `Prefix` from the Skill's Rule Categories table (including the trailing `-`) for the category whose rule this breaks, and nothing else.",
+    "expected": "conn-",
+    "original": [
+      "lock-",
+      "conn-",
+      "lock-"
+    ],
+    "revised": [
+      "conn-",
+      "lock-",
+      "conn-"
+    ]
+  },
+  "audit-log-export-offset-walk": {
+    "question": "A database review flagged one issue in this Postgres paginated export. Walking a 5-million-row audit table in chunks of 100 via increasing `OFFSET` slows down quadratically as the offset grows.\n\n```sql\nSELECT id, actor_email, action_name, created_at\nFROM compliance_events\nORDER BY created_at DESC, id DESC\nLIMIT 100 OFFSET 450000;\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "data-",
+    "original": [
+      "query-",
+      "query-",
+      "query-"
+    ],
+    "revised": [
+      "data-",
+      "query-",
+      "data-"
+    ]
+  },
+  "author-posts-per-row-roundtrip": {
+    "question": "A database review flagged one issue in this Postgres GraphQL resolver SQL. Fetching a feed of 50 posts triggers 50 follow-up queries to load each post's tags instead of batching with `= ANY($1::bigint[])`.\n\n```sql\nSELECT id, headline FROM posts ORDER BY published_at DESC LIMIT 50;\n-- Followed by 50 individual queries:\nSELECT tag_slug FROM post_tags WHERE post_id = 9001;\nSELECT tag_slug FROM post_tags WHERE post_id = 9002;\n-- ... 48 more round-trips\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "data-",
+    "original": [
+      "query-",
+      "query-",
+      "query-"
+    ],
+    "revised": [
+      "data-",
+      "data-",
+      "data-"
+    ]
+  },
+  "cascade-delete-unindexed-child-fk": {
+    "question": "Which rule category in Supabase Postgres Best Practices does the following Postgres foreign key schema violate? Deleting a single row from `workspaces` takes 14 seconds and stalls concurrent writes because `workspace_files.workspace_id` has no index.\n\n```sql\nCREATE TABLE workspace_files (\n  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  workspace_id bigint NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,\n  byte_size bigint NOT NULL\n);\n```\n\nAnswer with only that category's `Prefix` from `SKILL.md` (with its trailing hyphen).",
+    "expected": "schema-",
+    "original": [
+      "query-",
+      "query-",
+      "lock-"
+    ],
+    "revised": [
+      "schema-",
+      "schema-",
+      "schema-"
+    ]
+  },
+  "changelog-multi-keyword-like-filter": {
+    "question": "Which rule category in Supabase Postgres Best Practices does the following Postgres release notes search violate? Searching release notes for two terms uses chained `LIKE '%...%'` predicates that cannot use any B-tree index and offer no relevance ranking.\n\n```sql\nSELECT version_tag, published_on, notes\nFROM release_notes\nWHERE lower(notes) LIKE '%replication%' OR lower(notes) LIKE '%failover%';\n```\n\nAnswer with only that category's `Prefix` from `SKILL.md` (with its trailing hyphen).",
+    "expected": "advanced-",
+    "original": [
+      "query-",
+      "query-",
+      "query-"
+    ],
+    "revised": [
+      "query-",
+      "advanced-",
+      "advanced-"
+    ]
+  },
+  "dummy-table-for-singleton-cron": {
+    "question": "A database review flagged one issue in this Postgres leader election pattern. To prevent two instances from running the nightly settlement job at once, the app maintains a dedicated single-row table just to lock on.\n\n```sql\nCREATE TABLE job_mutexes (job_name text PRIMARY KEY);\nINSERT INTO job_mutexes VALUES ('nightly_settlement');\n\nBEGIN;\nSELECT * FROM job_mutexes WHERE job_name = 'nightly_settlement' FOR UPDATE;\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "lock-",
+    "original": [
+      "lock-",
+      "lock-",
+      "lock-"
+    ],
+    "revised": [
+      "lock-",
+      "lock-",
+      "lock-"
+    ]
+  },
+  "excessive-work-mem-per-backend": {
+    "question": "A database review flagged one issue in this Postgres memory and connection limit tuning. The server has 8 GB RAM and allows 500 direct client backends while granting 64 MB of sort memory per operation.\n\n```sql\nALTER SYSTEM SET max_connections = 500;\nALTER SYSTEM SET work_mem = '64MB';\nSELECT pg_reload_conf();\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "conn-",
+    "original": [
+      "query-",
+      "query-",
+      "conn-"
+    ],
+    "revised": [
+      "conn-",
+      "conn-",
+      "conn-"
+    ]
+  },
+  "feature-flag-select-then-insert-race": {
+    "question": "Which rule category in Supabase Postgres Best Practices does the following Postgres preference write violate? Two simultaneous requests for the same `(account_id, flag_key)` both see zero rows in `SELECT` and one crashes with a unique constraint violation on `INSERT`.\n\n```sql\n-- Step 1 in app:\nSELECT value FROM feature_overrides WHERE account_id = 42 AND flag_key = 'beta_nav';\n-- If 0 rows returned, Step 2 in app:\nINSERT INTO feature_overrides (account_id, flag_key, value)\nVALUES (42, 'beta_nav', true);\n```\n\nAnswer with only that category's `Prefix` from `SKILL.md` (with its trailing hyphen).",
+    "expected": "data-",
+    "original": [
+      "schema-",
+      "query-",
+      "schema-"
+    ],
+    "revised": [
+      "data-",
+      "data-",
+      "data-"
+    ]
+  },
+  "feature-manifest-jsonb-tag-containment": {
+    "question": "A database review flagged one issue in this Postgres JSONB containment query. `integrations` stores `capabilities jsonb` with no `GIN` (`jsonb_ops` or `jsonb_path_ops`) index, causing full heap scans whenever users filter by capability.\n\n```sql\nCREATE TABLE integrations (\n  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  slug text NOT NULL,\n  capabilities jsonb NOT NULL\n);\n\nSELECT slug FROM integrations WHERE capabilities @> '{\"oauth2\": true, \"webhooks\": true}';\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "advanced-",
+    "original": [
+      "query-",
+      "query-",
+      "query-"
+    ],
+    "revised": [
+      "advanced-",
+      "advanced-",
+      "advanced-"
+    ]
+  },
+  "half-billion-row-unpartitioned-logs": {
+    "question": "A database review flagged one issue in this Postgres large table architecture. `http_request_logs` holds 450 million rows in a single heap; monthly `DELETE FROM http_request_logs WHERE ts < ...` runs for hours and bloats disk.\n\n```sql\nCREATE TABLE http_request_logs (\n  id bigint GENERATED ALWAYS AS IDENTITY,\n  ts timestamptz NOT NULL,\n  status_code smallint NOT NULL,\n  duration_ms integer NOT NULL\n);\n\nDELETE FROM http_request_logs WHERE ts < now() - interval '90 days';\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "schema-",
+    "original": [
+      "schema-",
+      "query-",
+      "query-"
+    ],
+    "revised": [
+      "schema-",
+      "schema-",
+      "schema-"
+    ]
+  },
+  "high-churn-queue-dead-tuple-bloat": {
+    "question": "A database review flagged one issue in this Postgres table maintenance config. `job_heartbeats` has 5 million rows updated every minute; waiting for the default 20% dead-tuple threshold (`autovacuum_vacuum_scale_factor = 0.2`) lets 1 million dead tuples accumulate before vacuum runs.\n\n```sql\nSELECT relname, n_live_tup, n_dead_tup, last_autovacuum, last_autoanalyze\nFROM pg_stat_user_tables\nWHERE relname = 'job_heartbeats';\n-- n_live_tup = 5000000, n_dead_tup = 940000, default scale factors untouched\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "monitor-",
+    "original": [
+      "data-",
+      "query-",
+      "query-"
+    ],
+    "revised": [
+      "monitor-",
+      "monitor-",
+      "monitor-"
+    ]
+  },
+  "idempotent-fk-invalid-alter-syntax": {
+    "question": "A database review flagged one issue in this Postgres repeatable migration. The author assumed `ADD CONSTRAINT IF NOT EXISTS` works like `ADD COLUMN IF NOT EXISTS`, breaking deployment.\n\n```sql\nALTER TABLE public.team_invites\nADD CONSTRAINT IF NOT EXISTS team_invites_positive_seats CHECK (seat_count > 0);\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "schema-",
+    "original": [
+      "schema-",
+      "schema-",
+      "schema-"
+    ],
+    "revised": [
+      "schema-",
+      "schema-",
+      "schema-"
+    ]
+  },
+  "inventory-swap-unsorted-row-locks": {
+    "question": "Which rule category in Supabase Postgres Best Practices does the following Postgres warehouse stock movement violate? Concurrent bin-to-bin transfers lock `bin_stock` rows in caller-supplied `(from_bin, to_bin)` order instead of canonical ascending ID order.\n\n```sql\nBEGIN;\nUPDATE bin_stock SET qty = qty - $3 WHERE bin_id = $1;\nUPDATE bin_stock SET qty = qty + $3 WHERE bin_id = $2;\nCOMMIT;\n```\n\nAnswer with only that category's `Prefix` from `SKILL.md` (with its trailing hyphen).",
+    "expected": "lock-",
+    "original": [
+      "lock-",
+      "lock-",
+      "lock-"
+    ],
+    "revised": [
+      "lock-",
+      "lock-",
+      "lock-"
+    ]
+  },
+  "iot-billion-row-timestamp-btree": {
+    "question": "A database review flagged one issue in this Postgres time-series index. `sensor_readings` is an append-only 1.5-billion-row table inserted strictly in `captured_at` order; the 42 GB B-tree index on `captured_at` no longer fits in RAM.\n\n```sql\nCREATE INDEX sensor_readings_captured_idx ON sensor_readings (captured_at);\n\nSELECT sensor_id, celsius\nFROM sensor_readings\nWHERE captured_at >= '2026-11-01T00:00:00Z';\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "query-",
+    "original": [
+      "query-",
+      "query-",
+      "query"
+    ],
+    "revised": [
+      "query-",
+      "query-",
+      "query-"
+    ]
+  },
+  "jdbc-threshold-transaction-pooler": {
+    "question": "Which rule category in Supabase Postgres Best Practices does the following Postgres pooled statement execution violate? After 5 executions through a transaction-mode connection pooler, the driver switches to server-side named statements that fail on swapped backends.\n\n```sql\nPREPARE load_cart (uuid) AS\n  SELECT item_id, qty FROM cart_items WHERE cart_id = $1;\n\nEXECUTE load_cart('018f3b2c-7d10-7000-8000-112233445566');\n```\n\nAnswer with only that category's `Prefix` from `SKILL.md` (with its trailing hyphen).",
+    "expected": "conn-",
+    "original": [
+      "conn-",
+      "conn-",
+      "conn-"
+    ],
+    "revised": [
+      "conn-",
+      "conn-",
+      "conn-"
+    ]
+  },
+  "medical-notes-app-filter-only": {
+    "question": "Review this Postgres patient table access against Supabase Postgres Best Practices. Browser clients query `public.visit_notes` directly; forgetting the `WHERE patient_id = ...` clause in one endpoint returned every patient's notes.\n\n```sql\nCREATE TABLE public.visit_notes (\n  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  patient_id uuid NOT NULL,\n  clinician_note text NOT NULL\n);\n\nSELECT * FROM public.visit_notes WHERE patient_id = $1;\n```\n\nReply with the exact `Prefix` from the Skill's Rule Categories table (including the trailing `-`) for the category whose rule this breaks, and nothing else.",
+    "expected": "security-",
+    "original": [
+      "security-",
+      "security-",
+      "security-"
+    ],
+    "revised": [
+      "query-",
+      "query-",
+      "query-"
+    ]
+  },
+  "missing-top-total-exec-time-visibility": {
+    "question": "A database review flagged one issue in this Postgres workload profiling. A fast 4 ms query running 3,000 times per second is saturating CPU, and ad-hoc `slow_query_log` (>500 ms) completely misses it because aggregate call statistics aren't tracked.\n\n```sql\n-- Relying only on log_min_duration_statement = '500ms'; extension missing:\nSELECT extname FROM pg_extension WHERE extname = 'pg_stat_statements';\n-- (0 rows)\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "monitor-",
+    "original": [
+      "monitor-",
+      "query-",
+      "monitor-"
+    ],
+    "revised": [
+      "monitor-",
+      "monitor-",
+      "monitor-"
+    ]
+  },
+  "outbox-pending-dispatch-index": {
+    "question": "Which rule category in Supabase Postgres Best Practices does the following Postgres index setup violate? Outbox rows transition to `sent` within seconds and stay in the table for 90 days, so `state = 'queued'` is under 0.2% of the table.\n\n```sql\nCREATE INDEX webhook_outbox_state_next_idx ON webhook_outbox (state, next_attempt_at);\n\nSELECT id, endpoint_url\nFROM webhook_outbox\nWHERE state = 'queued' AND next_attempt_at <= now();\n```\n\nAnswer with only that category's `Prefix` from `SKILL.md` (with its trailing hyphen).",
+    "expected": "query-",
+    "original": [
+      "query-partial-",
+      "query-",
+      "schema-"
+    ],
+    "revised": [
+      "query-",
+      "query-",
+      "query-"
+    ]
+  },
+  "overnight-idle-client-slots": {
+    "question": "Which rule category in Supabase Postgres Best Practices does the following Postgres timeout settings violate? Desktop admin tools and leaked scripts hold 70% of backend slots completely idle all weekend because no session or pooler idle timeout is set.\n\n```sql\nSHOW idle_session_timeout; -- 0\nSHOW idle_in_transaction_session_timeout; -- 0\n\nSELECT count(*) FROM pg_stat_activity WHERE state = 'idle' AND state_change < now() - interval '12 hours';\n```\n\nAnswer with only that category's `Prefix` from `SKILL.md` (with its trailing hyphen).",
+    "expected": "conn-",
+    "original": [
+      "conn-",
+      "conn-",
+      "conn-"
+    ],
+    "revised": [
+      "conn-",
+      "conn-",
+      "conn-"
+    ]
+  },
+  "payroll-slips-no-force-rls": {
+    "question": "A database review flagged one issue in this Postgres access control setup. Multi-tenant `public.payslips` has no database-enforced row policy; any bug in application SQL exposes other employees' salary records.\n\n```sql\nSELECT employee_id, gross_pay_cents, tax_withheld_cents\nFROM public.payslips\nWHERE company_id = $1 AND employee_id = $2;\n-- Table public.payslips has relrowsecurity = false\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "security-",
+    "original": [
+      "security-",
+      "security-",
+      "security-"
+    ],
+    "revised": [
+      "security-",
+      "security-",
+      "security-"
+    ]
+  },
+  "pgbouncer-transaction-mode-prepare": {
+    "question": "A database review flagged one issue in this Postgres pooled query protocol. The app connects through PgBouncer in `transaction` pool mode on port 6543 and intermittently crashes with `ERROR: prepared statement \"fetch_member\" does not exist`.\n\n```sql\nPREPARE fetch_member (bigint) AS\n  SELECT id, email, role FROM members WHERE id = $1;\n\n-- Next HTTP request borrows a different backend connection from the pool:\nEXECUTE fetch_member(42);\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "conn-",
+    "original": [
+      "query-",
+      "conn-",
+      "conn-"
+    ],
+    "revised": [
+      "conn-",
+      "conn-",
+      "conn-"
+    ]
+  },
+  "prisma-named-statements-port-6543": {
+    "question": "Review this Postgres pooled client session against Supabase Postgres Best Practices. Traffic goes through Supavisor transaction mode (port 6543), and second calls throw `prepared statement \"s1\" already exists` or `does not exist`.\n\n```sql\nPREPARE s1 (text) AS\n  SELECT id, plan FROM organizations WHERE slug = $1;\n\nEXECUTE s1('acme-corp');\n```\n\nReply with the exact `Prefix` from the Skill's Rule Categories table (including the trailing `-`) for the category whose rule this breaks, and nothing else.",
+    "expected": "conn-",
+    "original": [
+      "query-",
+      "query-",
+      "lock-"
+    ],
+    "revised": [
+      "conn-",
+      "conn-",
+      "conn-"
+    ]
+  },
+  "private-documents-table-exposed": {
+    "question": "Which rule category in Supabase Postgres Best Practices does the following Postgres table definition violate? `public.deal_documents` stores confidential M&A files per `workspace_id`, with table-level grants to `authenticated` and row-level security left disabled.\n\n```sql\nCREATE TABLE public.deal_documents (\n  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  workspace_id uuid NOT NULL,\n  storage_key text NOT NULL\n);\nGRANT SELECT ON public.deal_documents TO authenticated;\n```\n\nAnswer with only that category's `Prefix` from `SKILL.md` (with its trailing hyphen).",
+    "expected": "security-",
+    "original": [
+      "security-",
+      "security-",
+      "security-"
+    ],
+    "revised": [
+      "security-",
+      "security-",
+      "security-"
+    ]
+  },
+  "project-board-cards-loop-queries": {
+    "question": "Which rule category in Supabase Postgres Best Practices does the following Postgres API loader violate? Rendering a workspace loads 60 board columns and then fires 60 separate SQL queries to fetch each column's cards.\n\n```sql\nSELECT id, title FROM board_columns WHERE board_id = 77;\n-- Application loops over the 60 returned column IDs:\nSELECT * FROM board_cards WHERE column_id = 101;\nSELECT * FROM board_cards WHERE column_id = 102;\n-- ... 58 more queries\n```\n\nAnswer with only that category's `Prefix` from `SKILL.md` (with its trailing hyphen).",
+    "expected": "data-",
+    "original": [
+      "data-",
+      "query-",
+      "query-"
+    ],
+    "revised": [
+      "data-",
+      "data-",
+      "data-"
+    ]
+  },
+  "quoted-camelcase-table-and-columns": {
+    "question": "Review this Postgres DDL naming against Supabase Postgres Best Practices. Unquoted SQL queries in psql and BI tools fail with `relation \"customeraccounts\" does not exist` because identifiers were created with quoted mixed case.\n\n```sql\nCREATE TABLE \"CustomerAccounts\" (\n  \"customerId\" bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  \"companyName\" text NOT NULL,\n  \"billingTier\" text NOT NULL\n);\n```\n\nReply with the exact `Prefix` from the Skill's Rule Categories table (including the trailing `-`) for the category whose rule this breaks, and nothing else.",
+    "expected": "schema-",
+    "original": [
+      "schema-",
+      "schema-",
+      "schema-"
+    ],
+    "revised": [
+      "schema-",
+      "schema-",
+      "schema-"
+    ]
+  },
+  "ram-overcommitted-max-connections": {
+    "question": "Review this Postgres server configuration against Supabase Postgres Best Practices. This Postgres VM has 4 GB of RAM in total, and the Linux OOM killer terminated the postmaster during peak traffic.\n\n```sql\nALTER SYSTEM SET max_connections = 900;\nALTER SYSTEM SET work_mem = '32MB';\nSELECT pg_reload_conf();\n```\n\nReply with the exact `Prefix` from the Skill's Rule Categories table (including the trailing `-`) for the category whose rule this breaks, and nothing else.",
+    "expected": "conn-",
+    "original": [
+      "conn-",
+      "conn-",
+      "conn-"
+    ],
+    "revised": [
+      "conn-",
+      "conn-",
+      "conn-"
+    ]
+  },
+  "sentinel-row-lock-report-builder": {
+    "question": "Review this Postgres application coordination against Supabase Postgres Best Practices. Application nodes insert and `FOR UPDATE` synthetic rows in `mutex_tokens` instead of using lightweight Postgres session/transaction coordination functions.\n\n```sql\nCREATE TABLE mutex_tokens (key text PRIMARY KEY);\nINSERT INTO mutex_tokens VALUES ('monthly_vat_export') ON CONFLICT DO NOTHING;\n\nSELECT key FROM mutex_tokens WHERE key = 'monthly_vat_export' FOR UPDATE;\n```\n\nReply with the exact `Prefix` from the Skill's Rule Categories table (including the trailing `-`) for the category whose rule this breaks, and nothing else.",
+    "expected": "lock-",
+    "original": [
+      "lock-",
+      "conn-",
+      "query-"
+    ],
+    "revised": [
+      "lock-",
+      "lock-",
+      "lock-"
+    ]
+  },
+  "serverless-direct-port-exhaustion": {
+    "question": "Review this Postgres connection setup against Supabase Postgres Best Practices. 600 Vercel serverless functions connect directly to Postgres port 5432 on each cold invocation without PgBouncer or Supavisor, hitting `sorry, too many clients already`.\n\n```sql\n-- Serverless handler connects directly to primary port 5432 per request\nSELECT count(*) FROM pg_stat_activity;\n-- Returns 498 active/idle backend processes\n```\n\nReply with the exact `Prefix` from the Skill's Rule Categories table (including the trailing `-`) for the category whose rule this breaks, and nothing else.",
+    "expected": "conn-",
+    "original": [
+      "conn-",
+      "conn-",
+      "conn-"
+    ],
+    "revised": [
+      "conn-",
+      "conn-",
+      "conn-"
+    ]
+  },
+  "shipment-join-carrier-code": {
+    "question": "Which rule category in Supabase Postgres Best Practices does the following Postgres join query violate? `shipments` has 9 million rows and no index on `carrier_code` (`carrier_code` is a plain text column with no foreign key constraint).\n\n```sql\nSELECT c.display_name, s.tracking_number, s.dispatched_at\nFROM carriers c\nJOIN shipments s ON s.carrier_code = c.code\nWHERE c.region = 'eu-west';\n```\n\nAnswer with only that category's `Prefix` from `SKILL.md` (with its trailing hyphen).",
+    "expected": "query-",
+    "original": [
+      "query-",
+      "query-",
+      "query-"
+    ],
+    "revised": [
+      "query-",
+      "query-",
+      "query-"
+    ]
+  },
+  "support-ticket-ilike-body-search": {
+    "question": "A database review flagged one issue in this Postgres search endpoint. Agents searching historical support transcripts run leading-wildcard `ILIKE` filters across 2 million messages without `tsvector` or ranking.\n\n```sql\nSELECT ticket_id, created_at\nFROM support_messages\nWHERE message_text ILIKE '%refund%' AND message_text ILIKE '%chargeback%';\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "advanced-",
+    "original": [
+      "query-",
+      "query-",
+      "query-"
+    ],
+    "revised": [
+      "advanced-",
+      "advanced-",
+      "advanced-"
+    ]
+  },
+  "telemetry-flush-one-insert-per-metric": {
+    "question": "A database review flagged one issue in this Postgres metrics writer. Every 500-event flush sends 500 separate `INSERT` commands instead of a multi-row `VALUES` batch or `COPY`.\n\n```sql\nINSERT INTO metric_samples (host, metric, val) VALUES ('web-1', 'cpu', 0.42);\nINSERT INTO metric_samples (host, metric, val) VALUES ('web-1', 'mem', 0.71);\n-- ... 498 more single-row INSERT round-trips\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "data-",
+    "original": [
+      "query-",
+      "query-",
+      "query-"
+    ],
+    "revised": [
+      "data-",
+      "data-",
+      "data-"
+    ]
+  },
+  "tenant-invoices-missing-rls": {
+    "question": "A database review flagged one issue in this Postgres multi-tenant table setup. `public.tenant_invoices` is exposed via the Supabase Data API (`anon` and `authenticated`), and the team relies solely on frontend `.eq('org_id', orgId)` filters.\n\n```sql\nCREATE TABLE public.tenant_invoices (\n  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  org_id uuid NOT NULL,\n  amount_cents bigint NOT NULL\n);\n-- No ALTER TABLE ... ENABLE ROW LEVEL SECURITY\n```\n\nGive the `Prefix` of the violated category from Supabase Postgres Best Practices (ending in `-`), and nothing else.",
+    "expected": "security-",
+    "original": [
+      "security-",
+      "security-",
+      "security-"
+    ],
+    "revised": [
+      "security-",
+      "security-",
+      "security-"
+    ]
+  },
+  "unindexed-rls-policy-subquery": {
+    "question": "Review this Postgres team RLS policy against Supabase Postgres Best Practices. Even small `SELECT ... LIMIT 10` queries on `deployments` take 1.8 s because the RLS policy calls `auth.uid()` directly and joins `team_memberships` per row.\n\n```sql\nCREATE POLICY deployments_team_read ON public.deployments\n  FOR SELECT\n  TO authenticated\n  USING (\n    team_id IN (\n      SELECT team_id FROM public.team_memberships WHERE member_id = auth.uid()\n    )\n  );\n```\n\nReply with the exact `Prefix` from the Skill's Rule Categories table (including the trailing `-`) for the category whose rule this breaks, and nothing else.",
+    "expected": "security-",
+    "original": [
+      "query-",
+      "security-",
+      ""
+    ],
+    "revised": [
+      "security-",
+      "security-",
+      "security-"
+    ]
+  },
+  "unique-bookmark-check-before-insert": {
+    "question": "Review this Postgres bookmark endpoint against Supabase Postgres Best Practices. Double-clicking 'Save' runs two `SELECT` checks that both return empty, causing the second `INSERT` to throw `23505` instead of idempotently succeeding.\n\n```sql\nSELECT 1 FROM saved_articles WHERE user_id = $1 AND article_id = $2;\n-- App branches on empty result:\nINSERT INTO saved_articles (user_id, article_id) VALUES ($1, $2);\n```\n\nReply with the exact `Prefix` from the Skill's Rule Categories table (including the trailing `-`) for the category whose rule this breaks, and nothing else.",
+    "expected": "data-",
+    "original": [
+      "data-",
+      "query-",
+      "schema-"
+    ],
+    "revised": [
+      "query-",
+      "lock-",
+      "data-"
+    ]
+  },
+  "unread-alerts-full-index": {
+    "question": "Review this Postgres index and query against Supabase Postgres Best Practices. Almost all rows in `notifications` have `read_at` populated; the badge endpoint only ever checks unread rows.\n\n```sql\nCREATE INDEX notifications_recipient_idx ON notifications (recipient_id, created_at);\n\nSELECT id, title\nFROM notifications\nWHERE recipient_id = $1 AND read_at IS NULL\nORDER BY created_at DESC;\n```\n\nReply with the exact `Prefix` from the Skill's Rule Categories table (including the trailing `-`) for the category whose rule this breaks, and nothing else.",
+    "expected": "query-",
+    "original": [
+      "query-partial-indexes-",
+      "query-partial-indexes-",
+      "query-partial-indexes"
+    ],
+    "revised": [
+      "advanced-",
+      "query-",
+      "query-"
+    ]
+  },
+  "video-transcode-claim-contention": {
+    "question": "Which rule category in Supabase Postgres Best Practices does the following Postgres job claiming SQL violate? Adding more worker pods did not increase throughput because concurrent `FOR UPDATE` claims wait on the same oldest pending job row.\n\n```sql\nBEGIN;\nSELECT id, source_s3_key\nFROM transcode_jobs\nWHERE state = 'pending'\nORDER BY priority DESC, id ASC\nLIMIT 1\nFOR UPDATE;\n```\n\nAnswer with only that category's `Prefix` from `SKILL.md` (with its trailing hyphen).",
+    "expected": "lock-",
+    "original": [
+      "lock-",
+      "lock-",
+      "lock-"
+    ],
+    "revised": [
+      "lock-",
+      "lock-",
+      "lock-"
+    ]
+  },
+  "webhook-payload-jsonb-key-scan": {
+    "question": "Review this Postgres JSONB key lookup against Supabase Postgres Best Practices. `incoming_events` has 5 million rows and zero indexes on `payload jsonb`; filtering by nested key or `?` operator performs a sequential scan every time.\n\n```sql\nCREATE TABLE incoming_events (\n  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  payload jsonb NOT NULL\n);\n\nSELECT id, payload->>'event_type'\nFROM incoming_events\nWHERE payload @> '{\"livemode\": true}' AND payload ? 'customer_id';\n```\n\nReply with the exact `Prefix` from the Skill's Rule Categories table (including the trailing `-`) for the category whose rule this breaks, and nothing else.",
+    "expected": "advanced-",
+    "original": [
+      "query-",
+      "query-",
+      "query-"
+    ],
+    "revised": [
+      "query-",
+      "advanced-",
+      "advanced-"
+    ]
+  }
+}

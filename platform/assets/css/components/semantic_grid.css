@@ -1,0 +1,37 @@
+/* Point-up hexagons. The half-column offsets preserve each item's position under filtering. */
+.semantic-grid {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--columns) / calc(var(--rows) * 1.1547);
+  container-type: inline-size;
+}
+.semantic-grid__cell {
+  --hex: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  position: absolute;
+  top: calc(var(--y) * 75% / var(--rows));
+  left: calc(var(--x) * 50% / var(--columns));
+  width: calc(100% / var(--columns));
+  height: calc(100% / var(--rows));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 2px;
+  border: 0;
+  clip-path: var(--hex);
+  color: var(--color-fg);
+  background: transparent;
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+.semantic-grid__cell > * { clip-path: var(--hex); }
+.semantic-grid__cell:disabled { cursor: default; opacity: .17; }
+.semantic-grid__cell:enabled:hover { background: var(--color-fg-muted); }
+.semantic-grid__cell[aria-pressed="true"] { background: var(--color-fg); }
+.semantic-grid__cell:focus-visible { background: var(--color-fg); padding: 4px; }
+.semantic-grid__cell:focus-visible > * { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) {
+  .semantic-grid__cell { transition: none; }
+}
+@media (forced-colors: active) {
+  .semantic-grid__cell[aria-pressed="true"] { background: Highlight; forced-color-adjust: none; }
+  .semantic-grid__cell > * { forced-color-adjust: auto; }
+}

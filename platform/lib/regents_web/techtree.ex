@@ -79,6 +79,7 @@ defmodule RegentsWeb.Techtree do
       Supervisor,
       TddShowcaseLive,
       TrainController,
+      TrainLive.Case,
       TrainLive.Show,
       WalletBenchController,
       WalletBenchEvidenceController,

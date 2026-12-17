@@ -113,6 +113,37 @@ defmodule Regents.Techtree.Train.Comparisons do
          do: {:ok, comparison(slug, report(folder, slug))}
   end
 
+  @doc "Look up the public question and recorded replies for one published result."
+  def fetch_case(slug, id) do
+    with {:ok, report} <- fetch(slug),
+         %{} = item <- Enum.find(report.cases, &(&1.id == id)) do
+      folder = Application.app_dir(:regents, "priv/techtree/attempts")
+      record = folder |> report(report.slug) |> Jason.decode!() |> Map.fetch!(id)
+      expected = Map.fetch!(record, "expected")
+
+      sides = [
+        side("Original", item.original, Map.get(record, "original", []), expected),
+        side("Revised", item.improved, Map.get(record, "revised", []), expected)
+      ]
+
+      {:ok,
+       %{
+         report: report,
+         id: id,
+         question: Map.fetch!(record, "question"),
+         expected: expected,
+         sides: sides
+       }}
+    else
+      _ -> :error
+    end
+  end
+
+  defp side(label, solved, replies, expected) do
+    graded = for reply <- replies, do: %{text: reply, passed: reply == expected}
+    %{label: label, solved: solved, replies: graded}
+  end
+
   @doc "The exact bytes of one comparison's file with the digest of those bytes."
   @spec download(String.t(), Path.t()) :: {:ok, binary(), String.t()} | :error
   def download(slug, folder \\ folder()) do

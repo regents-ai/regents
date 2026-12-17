@@ -2023,6 +2023,19 @@
       "label": "Techtree",
       "releases": [
         {
+          "id": "techtree-skill-case-map",
+          "date": "2026-12-17",
+          "version": "Website update",
+          "title": "Explore Skill results by case",
+          "summary": "Find related cases on a map and compare the original and revised scores.",
+          "improvements": [
+            "Search a Skill comparison by case name. Related cases stay close together as you filter.",
+            "Open any case to see its question, expected answer and results. Seven reports include individual replies. The Cloudflare Qwen3 run kept only scores.",
+            "Switch between the two React Best Practices reports to see which cases got worse both times and which changed direction."
+          ],
+          "fixes": []
+        },
+        {
           "id": "return-to-participant-results",
           "date": "2026-12-15",
           "version": "Website update",
