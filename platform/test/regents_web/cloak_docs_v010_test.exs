@@ -67,7 +67,9 @@ defmodule RegentsWeb.CloakDocsV010Test do
        "/docs/cloak/cloud/deepinfra",
        "/docs/cloak/cloud/akashml",
        "/docs/cloak/cloud/phala",
-       "/docs/cloak/cloud/pearl"
+       "/docs/cloak/cloud/pearl",
+       "/docs/cloak/cloud/blackthorn",
+       "/docs/cloak/cloud/gray"
      ]},
     {"Apps (Cloak Incognito)",
      ["/docs/cloak/apps", "/docs/cloak/claude-code", "/docs/cloak/firewall"]},
@@ -76,6 +78,9 @@ defmodule RegentsWeb.CloakDocsV010Test do
        "/docs/cloak/private",
        "/docs/cloak/private/railgun",
        "/docs/cloak/private/privacy-pools-v2",
+       "/docs/cloak/private/zcash",
+       "/docs/cloak/private/gnosis-vpn",
+       "/docs/cloak/private/monerium",
        "/docs/cloak/private/kohaku-pq-ethereum",
        "/docs/cloak/private/aztec-tacit",
        "/docs/cloak/wallets"
@@ -105,13 +110,13 @@ defmodule RegentsWeb.CloakDocsV010Test do
   @all_cloak_paths Enum.flat_map(@expected_groups, &elem(&1, 1))
 
   describe "Cloak 0.11.0 Beta IA, routing, and backwards compatibility" do
-    test "mirrors Cloak app structure across 8 groups and 51 pages while preserving all legacy canonical routes" do
+    test "mirrors Cloak app structure across 8 groups and 56 pages while preserving all legacy canonical routes" do
       groups = Pages.groups_for("cloak")
 
       assert Enum.map(groups, fn g -> {g.name, Enum.map(g.pages, & &1.path)} end) ==
                @expected_groups
 
-      assert Enum.count(@all_cloak_paths) == 51
+      assert Enum.count(@all_cloak_paths) == 56
 
       # Exactly 1 Malibu page, and its title/name has no version number.
       malibu_pages =
@@ -173,7 +178,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
         assert get_resp_header(md_conn, "content-type") |> hd() =~ "text/markdown"
 
         assert md_conn.resp_body =~
-                 "**Updated for Cloak 0.11.5 (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**"
+                 "**Updated for Cloak 0.11.6 (Mac Stable & Beta · 0.11.6 Win/Linux Beta)**"
       end
     end
   end
@@ -185,8 +190,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
         html = Phoenix.HTML.safe_to_string(read.html)
 
         assert html =~
-                 "<strong>Updated for Cloak 0.11.5 (Mac Stable &amp; Beta · 0.11.5 Win/Linux Beta)</strong>",
-               "missing rendered 0.11.5 release stamp on #{path}"
+                 "<strong>Updated for Cloak 0.11.6 (Mac Stable &amp; Beta · 0.11.6 Win/Linux Beta)</strong>",
+               "missing rendered 0.11.6 release stamp on #{path}"
 
         frag = Floki.parse_fragment!(html)
         assert [detail] = Floki.find(frag, "details.docs-agent-details")
@@ -392,8 +397,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert apps_md =~ "DOMAIN_REGISTRY"
 
       cloud_md = DocsLive.read("/docs/cloak/cloud").markdown
+      assert cloud_md =~ "22"
       assert cloud_md =~ "20"
-      assert cloud_md =~ "18"
 
       aztec_md = DocsLive.read("/docs/cloak/private/aztec-tacit").markdown
       assert aztec_md =~ "testnet-only"
@@ -431,7 +436,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert llms_conn.resp_body =~ "# Regents Cloak"
       assert llms_conn.resp_body =~ "/cloak/benchmarks"
       assert llms_conn.resp_body =~ "/cloak/capabilities.json"
-      assert llms_conn.resp_body =~ "Documentation hub (51 pages)"
+      assert llms_conn.resp_body =~ "Documentation hub (56 pages)"
 
       agents_conn =
         %{conn(:get, "/cloak/agents.md") | remote_ip: {10, 241, 90, 2}}
@@ -546,7 +551,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert docs_conn.resp_body =~ ~s(phx-hook="DocsGalleryInteractive")
 
       items = RegentsWeb.Cloak.integrations_gallery()
-      assert length(items) == 41
+      assert length(items) == 45
 
       for item <- items do
         assert Pages.page(item.guide_path) != nil,

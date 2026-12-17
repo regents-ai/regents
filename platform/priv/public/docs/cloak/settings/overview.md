@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · {{cloak_docs_release}} Win/Linux Beta)**
 
 Settings (`⌘,` on macOS, `Ctrl+,` on Windows/Linux) uses a clean **Rex-style unified settings window** with **Search Settings**, back/forward navigation (`⌘[` / `⌘]`), and **ten focused General panes** plus quick jump links to Local Models, Cloud AI, Private Funds, and Connected Apps. You can customize everything from Liquid Glass translucency, custom color themes, Tor controls, and global keyboard shortcuts to cryptographic hardware proofs, Cover Traffic, KV cache shredding, 1-click stale runtime-pack updates, wallet backup boundary health, and redacted bug reports.
 

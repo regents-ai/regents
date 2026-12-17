@@ -39,7 +39,7 @@ defmodule RegentsWeb.Cloak do
     "Cloud power.",
     "Private money."
   ]
-  @subtitle "Free, open-source (MIT) macOS, Windows & Linux desktop app (0.11.5 Stable on Apple Silicon · Windows 11 & Linux 0.11.5 Beta) uniting four pillars: offline local AI matched to your RAM and GPU (Cloak Agent v1 with native llama-worker structured tool calling across 10/10 built-in models, 4-category Local Models tabs, NVIDIA Nemotron-3.5-Decision-8B-NVFP4, opt-in 64 GB+ DeepSeek-V4.1-Flash-1214, OpenFace 10x Hub, Local PQC Audit, marimo Notebooks, BioEmu2-MLX, and signed Cloak Benchmarks), 1-Click Paranoid Mode Phase 2, 6-sector Apps Radial Command Wheel & a 20-route private cloud AI aggregator (NEAR AI E2EE v4 streaming TEE, Venice AI, Boundless Tempo MPP, Surplus :zdr SSE, Phala, Orbio, OpenGradient, Chutes Standard HTTPS, macOS-only zkAPI over Tor, Pearl, Malibu & Antseed) + Cloak Incognito (127.0.0.1:8742) & 3-OS Personal Agent Home, private money (Privacy Pools v2 with ASP-independent ragequit & Base Tor ENS, RAILGUN & Zcash testnets, public Aztec Private preview [zk.money] / PQAI Ethereum with live hegota-devnet-0 + EIP-8182 / SEAL Sepolia / Tacit STARFISH V2 / Zama Sepolia previews with mainnet locked, macOS-only zkAPI credentials, Base x402, Tempo MPP), and Local Work (Darkbloom 10x on macOS 27+, Taskmarket 10x Workbench, Native Antseed Colony Worker, Bio & Molecule, virtualized Yukon/POIDH/IMD, Arkhai SCM, and Malibu)."
+  @subtitle "Free, open-source (MIT) macOS, Windows & Linux desktop app (0.11.6 final frozen legacy release before the GPUI rewrite; live installers remain 0.11.5 Stable on Apple Silicon & Windows 11 / Linux 0.11.5 Beta until 0.11.6 binaries are cut) uniting four pillars: offline local AI matched to your RAM and GPU (Cloak Agent v1 with native llama-worker structured tool calling across 10/10 built-in models, 4-category Local Models tabs, NVIDIA Nemotron-3.5-Decision-8B-NVFP4, opt-in 64 GB+ DeepSeek-V4.1-Flash-1214, OpenFace 10x Hub, Local PQC Audit, marimo Notebooks, BioEmu2-MLX, and signed Cloak Benchmarks), 1-Click Paranoid Mode Phase 2, 6-sector Apps Radial Command Wheel & a 22-route private cloud AI aggregator (1 local + 21 cloud routes / 20 groups: NEAR AI 10x E2EE v4 two-stage streaming TEE, Venice 10x, Boundless Tempo MPP, Surplus :zdr, Phala, Orbio, OpenGradient, Chutes Standard HTTPS, macOS-only zkAPI over Tor, Pearl 10x, Arcium Blackthorn, MegaETH Gray.ai, Malibu 10x & Antseed 10x) + Cloak Incognito (127.0.0.1:8742, 165 MCP tools / 23 domains) & 3-OS Personal Agent Home, private money (Privacy Pools v2 with ASP-independent ragequit, ENSIP-10 over Tor & 21 Lean 4 theorems, RAILGUN & Zcash testnets, Gnosis VPN HOPR mixnet, Monerium SEPA Instant to EURe, public Aztec zk.money [Revolut zkTLS handoff] / PQAI Ethereum / SEAL Sepolia / Tacit STARFISH V2 / Zama Sepolia previews with mainnet locked, macOS-only zkAPI credentials, Base x402, Tempo MPP), and Local Work (Darkbloom 10x on macOS 27+, Taskmarket + Visa TAP, Antseed 10x Colony, Bio & Molecule 3-OS 10x, Yukon, POIDH, IMD, Arkhai SCM, and Malibu 10x)."
 
   @hero_compact [
     {:text,
@@ -101,7 +101,7 @@ defmodule RegentsWeb.Cloak do
       label: "Cloud",
       title: "Pre-send Privacy Shield & Cloak Incognito",
       summary:
-        "Inspect and scrub every cloud prompt before a single byte leaves your Mac across 16 cloud providers (NEAR AI TEE, Venice, Boundless, Surplus :zdr, Phala, Orbio, OpenGradient, Chutes, zkAPI, plus Pearl Inference & Malibu in 0.11.0 Beta). Wire coding agents to 127.0.0.1:8742 with automatic secret blocking, local spend caps, and Unified Cross-App Agent Proposals.",
+        "Inspect and scrub every cloud prompt before a single byte leaves your device across 21 cloud routes (22 total defs / 20 groups: NEAR AI TEE, Venice, Boundless, Surplus :zdr, Phala, Orbio, OpenGradient, Chutes, zkAPI, Pearl Inference, Arcium Blackthorn, MegaETH Gray.ai, Malibu & Antseed). Wire coding agents to 127.0.0.1:8742 with automatic secret blocking, local spend caps, and Unified Cross-App Agent Proposals.",
       start: 5.5,
       finish: 11.0,
       still: "/images/cloak/cloak-app-cloud.jpg",
@@ -140,7 +140,7 @@ defmodule RegentsWeb.Cloak do
       title: "Run fast AI on your Mac, no setup required",
       body:
         "Pick one model sized for your hardware and chat offline—no account, no Python setup, and no cloud bill. Your Mac apps and coding agents share that same local model while Cloak manages memory and frees it automatically when you stop.",
-      status: "Live (0.11.0 Beta)",
+      status: "Live (Mac, Win & Linux)",
       status_tone: "live",
       href: "/docs/cloak/local/models",
       cta: "Read Local Models guide"
@@ -152,7 +152,7 @@ defmodule RegentsWeb.Cloak do
       title: "Find and verify open AI models privately",
       body:
         "Sync an Ed25519-verified OpenFace catalog snapshot once, search offline with zero query leaks, and download only the quantization your machine fits. Export verified bundles into your Hugging Face cache at zero extra disk space for local chat and coding agents.",
-      status: "Live (0.11.0 Beta)",
+      status: "Live (Mac, Win & Linux)",
       status_tone: "live",
       href: "/docs/cloak/local/openface-swarm",
       cta: "Read Model Swarm guide"
@@ -189,8 +189,8 @@ defmodule RegentsWeb.Cloak do
       route: "Cloud → Privacy Shield",
       title: "See and scrub what leaves your Mac before it sends",
       body:
-        "When you or a coding agent calls any of Cloak's 16 cloud providers, Cloak catches leaked API keys and swaps names, emails, and private terms for placeholders locally first. Inspect the exact wire prompt and estimated cost in one calm review sheet, then get real details restored in the reply.",
-      status: "Live (0.11.0 Beta)",
+        "When you or a coding agent calls any of Cloak's 21 cloud routes (20 groups), Cloak catches leaked API keys and swaps names, emails, and private terms for placeholders locally first. Inspect the exact wire prompt and estimated cost in one calm review sheet, then get real details restored in the reply.",
+      status: "Live (Mac, Win & Linux)",
       status_tone: "live",
       href: "/docs/cloak/cloud",
       cta: "Read Cloud AI guide"
@@ -202,7 +202,7 @@ defmodule RegentsWeb.Cloak do
       title: "Give your AI tools a daily spend cap, not a card",
       body:
         "Fund a small working balance once and let chat and coding tools pay per request across Venice, Surplus, Boundless, OpenGradient, and Taskmarket. Cloak enforces $5 daily, $50 monthly, and $0.50 per-request caps locally, requires Touch ID for wallet approvals, and locks spending in Local only mode.",
-      status: "Live (0.11.0 Beta)",
+      status: "Live (Mac, Win & Linux)",
       status_tone: "live",
       href: "/docs/cloak/wallets",
       cta: "Read Wallets & Caps guide"
@@ -228,7 +228,7 @@ defmodule RegentsWeb.Cloak do
       title: "Fund your AI without linking your personal wallet",
       body:
         "Move ETH or USDC from public balances or agent earnings into Privacy Pools v2 over Tor so your deposit and payout never link on-chain. Top up Venice, Surplus, OpenGradient, Taskmarket, or zkAPI through a fresh one-time address, with an unconditional Ragequit exit even if screening servers go offline.",
-      status: "Live (0.11.0 Beta)",
+      status: "Live (Mac, Win & Linux)",
       status_tone: "live",
       href: "/docs/cloak/private/privacy-pools-v2",
       cta: "Read Privacy Pools v2 guide"
@@ -263,8 +263,8 @@ defmodule RegentsWeb.Cloak do
       route: "Private → PQAI, SEAL, Tacit & Zama",
       title: "Preview next-generation privacy rails safely",
       body:
-        "Now available in Mac 0.11.5 Stable & Beta: preview Aztec Private (zk.money) with the on-demand anon_funds_aztec pack pipeline, inspect Zama Sepolia confidential token drafts without exposing your balance, test 7-day reclaimable SEAL Sepolia sends, verify Tacit STARFISH V2 archives locally, and inspect live hegota-devnet-0 + offline EIP-8182 in PQAI Ethereum—while mainnet execution remains compile-locked off across every preview rail.",
-      status: "Testnet & Preview (0.11.5 Stable)",
+        "Preview Aztec Private (zk.money, with Revolut zkTLS handoff in 0.11.6) using the on-demand anon_funds_aztec pack pipeline, inspect Zama Sepolia confidential token drafts without exposing your balance, test 7-day reclaimable SEAL Sepolia sends, verify Tacit STARFISH V2 archives locally, and inspect live hegota-devnet-0 + offline EIP-8182 in PQAI Ethereum—while mainnet execution remains compile-locked off across every preview rail.",
+      status: "Testnet & Preview (0.11.6)",
       status_tone: "preview",
       href: "/docs/cloak/private/aztec-tacit",
       cta: "Read Next-Gen Privacy rails guide"
@@ -531,9 +531,9 @@ defmodule RegentsWeb.Cloak do
     },
     %{
       name: "Private Cloud",
-      tag: "TEE · Tor · 19 defs",
-      meta: "NEAR · Venice · Phala · Pearl · zkAPI",
-      badge: "16 cloud"
+      tag: "TEE · Tor · 22 defs",
+      meta: "NEAR · Venice · Gray.ai · Blackthorn · zkAPI",
+      badge: "21 cloud"
     },
     %{
       name: "Private Money",
@@ -589,7 +589,7 @@ defmodule RegentsWeb.Cloak do
       icon: "tee",
       title: "Trust & Proofs, TEE & TLS 1.3",
       detail:
-        "Verifies Intel TDX quotes, NVIDIA verdicts, Phala gateway proofs, and unconditional Privacy Pools v2 verifier codehashes; inspect 47 TLA+ models (219 configs), 13 Lean 4 theorems, and 6 Z3 checks",
+        "Verifies Intel TDX quotes, NVIDIA verdicts, Phala gateway proofs, and unconditional Privacy Pools v2 verifier codehashes; inspect 50 TLA+ models (233 configs), 21 Lean 4 theorems, and 6 Z3 checks",
       status: "Pinned"
     },
     %{
@@ -652,10 +652,10 @@ defmodule RegentsWeb.Cloak do
     },
     %{
       id: "private-cloud",
-      ram: "19 Provider defs, 16 Cloud providers (0.11.0 Beta)",
+      ram: "22 Route defs, 21 Cloud routes (20 groups)",
       name: "Private cloud AI aggregator",
       body:
-        "Unites 19 provider definitions (local + 16 cloud taxonomy providers: 14 core providers — NEAR AI E2EE v4 TEE, Venice Private/TEE + DIEM, Boundless Tempo MPP, Surplus :zdr, Phala gateway proofs, Orbio, OpenGradient, Chutes, Prime, OpenRouter, Engy, DeepInfra, AkashML, and zkAPI over Tor — plus Pearl Inference Global/Enterprise EU and Malibu pre-beta credits on 0.11.0 Beta) governed by PolicyEpoch, Local only / Anon only / All modes, Strict Offline Session, and Cloak Incognito (127.0.0.1:8742).",
+        "Unites 22 route definitions (1 local + 21 cloud routes across 20 groups: 14 core providers — NEAR AI E2EE v4 TEE, Venice Private/TEE + DIEM, Boundless Tempo MPP, Surplus :zdr, Phala gateway proofs, Orbio, OpenGradient, Chutes, Prime, OpenRouter, Engy, DeepInfra, AkashML, and zkAPI over Tor — plus Pearl Inference Global/Enterprise EU, Arcium Blackthorn, MegaETH Gray.ai, Malibu pre-beta credits, and Antseed) governed by PolicyEpoch, Local only / Anon only / All modes, Strict Offline Session, and Cloak Incognito (127.0.0.1:8742).",
       credit: [
         {:link, "NEAR AI", "https://cloud.near.ai"},
         {:text, ", "},
@@ -668,10 +668,10 @@ defmodule RegentsWeb.Cloak do
     },
     %{
       id: "private-money",
-      ram: "47 TLA+ (219 configs), 13 Lean 4, 6 Z3",
+      ram: "50 TLA+ (233 configs), 21 Lean 4, 6 Z3",
       name: "Private money for you and your agents",
       body:
-        "Private crypto payments across Privacy Pools v2 (ASP-independent ragequit, unconditional verifier codehash checks, Base ppUSDC → x402 handoff, and Base/L2 ENS over Tor), RAILGUN, Shielded Wallet (sandboxed + hardware policy), one-time zkAPI credentials, keyless Base x402 USDC, Tempo MPP, and dev-gated LeanSPHINCS / EIP-8141 Frames — plus sandboxed testnet-only Aztec Stage 1 and dev-preview Tacit/STARFISH (excluded from prod bundles), Spend Guardrails, Relay.link bridging, and .cloakvault backups.",
+        "Private crypto payments across Privacy Pools v2 (ASP-independent ragequit, unconditional verifier codehash checks, Base ppUSDC → x402 handoff, ENSIP-10 over Tor, SIGKILL recovery harness), RAILGUN, Zcash Testnet Beta, Gnosis VPN (HOPR mixnet), Monerium (SEPA Instant → EURe), Shielded Wallet, one-time zkAPI credentials, keyless Base x402 USDC, Tempo MPP, and PQAI devnet previews (LeanSPHINCS / EIP-8141 Frames) — plus public testnet/preview Aztec zk.money, Zama Sepolia, SEAL Sepolia, and Tacit/STARFISH V2 (mainnet locked), Spend Guardrails, Relay.link bridging, and .cloakvault backups.",
       credit: [
         {:text, "Companion mobile control in "},
         {:link, "Regents Mobile", "/mobile"}
@@ -682,7 +682,7 @@ defmodule RegentsWeb.Cloak do
       ram: "Darkbloom Earn (0% cut), Taskmarket, Antseed, Science",
       name: "Earn when your computer is idle",
       body:
-        "Serve idle Apple Silicon on Darkbloom (0% Cloak cut, live on macOS 27+), complete local-first Taskmarket bounties (isolated drafts & preflight), browse and coordinate Antseed Colony offers, and work inside 0.11.0 Beta workbenches for Bio & Molecule (non-ZK, Rights interpretation: Not computed by Cloak), Yukon Research Workbench, Arkhai SCM / Alkahest, IMD, POIDH, and Malibu (pre-beta credits only; USDC payouts not live) with battery, thermal, and Quiet Hours guardrails.",
+        "Serve idle Apple Silicon on Darkbloom (0% Cloak cut, live on macOS 27+), complete local-first Taskmarket bounties (plus Visa TAP & Work → Visa), browse and coordinate Antseed 10x Colony offers, and work inside Bio & Molecule 3-OS 10x (non-ZK, Rights interpretation: Not computed by Cloak), Yukon Research Workbench, Arkhai SCM / Alkahest, IMD, POIDH, and Malibu 10x (pre-beta credits only; USDC payouts not live) with battery, thermal, and Quiet Hours guardrails.",
       credit: [
         {:text, "Powered by "},
         {:link, "EigenLayer", "https://eigenlayer.xyz"},
@@ -696,8 +696,8 @@ defmodule RegentsWeb.Cloak do
 
   @api_bullets [
     "Localhost-only http://127.0.0.1:8742 with per-app bearer keys, 1-click Test Connection, Unified Cross-App Agent Proposals inbox, and setup presets for 14+ tools (Claude Code, Codex, Grok Build, OpenCode, Goose, Hermes 1.0, Pi, Prime Agent, Aider, Cline, Continue, Zed)",
-    "Speaks Anthropic Messages (/v1/messages, streaming, tools, Claude aliases), OpenAI (/v1/chat/completions, /v1/models), and Local Context/Domain MCP (/v1/context/mcp — 79 live MCP tools across 9 app_platform domains in 0.11.0 Beta)",
-    "Routes across Local ($0) and 16 Private Cloud taxonomy providers (19 provider definitions incl. Pearl Inference & Malibu in 0.11.0 Beta) with opt-in Smart Private Cloud failover and PolicyEpoch / Strict Offline Session enforcement",
+    "Speaks Anthropic Messages (/v1/messages, streaming, tools, Claude aliases), OpenAI (/v1/chat/completions, /v1/models), and Local Context/Domain MCP (/v1/context/mcp — 165 MCP tools across 23 authz domains in 0.11.6, incl. macOS-only cloak_aztec_status)",
+    "Routes across Local ($0) and 21 Private Cloud routes (22 route definitions / 20 groups incl. Pearl Inference, Arcium Blackthorn, MegaETH Gray.ai, Malibu & Antseed) with opt-in Smart Private Cloud failover and PolicyEpoch / Strict Offline Session enforcement",
     "Private Data Mask: pre-send credential catching, Rewrite + Rehydration placeholder masking, and opt-in Neural PII (NewmeanPII, blocks on error) with explicit Degraded (regex-only) mode",
     "Strict Spend Guardrails: per-request, daily & monthly USD caps plus corrupt-ledger quarantine (503 spend_ledger_corrupted, never resets allowance)",
     "Built-in Pi coding agent inside an ephemeral NIC-less Linux microVM (APFS clonefile boot saves -270..570 MiB RAM), native cloak CLI (including cloak bench), Trust & Proofs receipts, and Secrets & SSH Broker"
@@ -1102,6 +1102,28 @@ defmodule RegentsWeb.Cloak do
       tags: []
     },
     %{
+      id: "blackthorn",
+      name: "Arcium Blackthorn",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "GPU-only CC + 3-party MPC sealing",
+      href: "/docs/cloak/cloud/blackthorn",
+      guide_path: "/docs/cloak/cloud/blackthorn",
+      icon: "blackthorn",
+      tags: ["attested"]
+    },
+    %{
+      id: "gray",
+      name: "MegaETH Gray.ai",
+      group: "cloud",
+      group_label: "Cloud AI",
+      subtitle: "TDX gateway, signed x-receipt-id, gCREDIT",
+      href: "/docs/cloak/cloud/gray",
+      guide_path: "/docs/cloak/cloud/gray",
+      icon: "gray",
+      tags: []
+    },
+    %{
       id: "malibu",
       name: "Malibu",
       group: "cloud",
@@ -1234,16 +1256,38 @@ defmodule RegentsWeb.Cloak do
       group_label: "Private Money (Testnet)",
       subtitle: "Shielded ZEC Orchard balances",
       href: "https://z.cash",
-      guide_path: "/docs/cloak/private",
+      guide_path: "/docs/cloak/private/zcash",
       icon: "zcash",
       tags: ["unlinkable"]
+    },
+    %{
+      id: "gnosis-vpn",
+      name: "Gnosis VPN",
+      group: "private",
+      group_label: "Private Money",
+      subtitle: "HOPR incentivized mixnet (protocol v10)",
+      href: "/docs/cloak/private/gnosis-vpn",
+      guide_path: "/docs/cloak/private/gnosis-vpn",
+      icon: "gnosis-vpn",
+      tags: ["anon_net"]
+    },
+    %{
+      id: "monerium",
+      name: "Monerium",
+      group: "private",
+      group_label: "Private Money",
+      subtitle: "SEPA Instant IBAN to EURe rail",
+      href: "/docs/cloak/private/monerium",
+      guide_path: "/docs/cloak/private/monerium",
+      icon: "monerium",
+      tags: []
     },
     %{
       id: "aztec",
       name: "Aztec Private",
       group: "private",
-      group_label: "Private (0.11.5 Preview)",
-      subtitle: "zk.money preview & on-demand pack",
+      group_label: "Private (0.11.6 Preview)",
+      subtitle: "zk.money preview & Revolut zkTLS handoff",
       href: "/docs/cloak/private/aztec-tacit",
       guide_path: "/docs/cloak/private/aztec-tacit",
       icon: "aztec",
@@ -1253,7 +1297,7 @@ defmodule RegentsWeb.Cloak do
       id: "tacit-starfish",
       name: "Tacit & STARFISH",
       group: "private",
-      group_label: "Private (0.11.5 Preview)",
+      group_label: "Private (0.11.6 Preview)",
       subtitle: "Archive verifier & ERC-8810 PQ inspection",
       href: "/docs/cloak/private/aztec-tacit",
       guide_path: "/docs/cloak/private/aztec-tacit",
@@ -1317,7 +1361,7 @@ defmodule RegentsWeb.Cloak do
      "Hardware-matched open models (Qwen 3.5 4B on 8 GB+, Inkling 2 Mini on Apple MLX at ~74 tok/s on M4 Max, Qwen4-35B-A3B, Qwen 3.8 27B & Qwen 3.8 Flash Next, experimental EXL3 evals, hardened Ollama/HF caches, MLX LoRA, and mlx-serve / LM Studio loopback discovery) plus OpenFace / Model Swarm + Pirate Face, marimo Notebooks, local BioEmu2-MLX, and signed Cloak Benchmarks at $0 with 0 bytes leaving your machine."},
     {"Private cloud AI aggregator",
      [
-       {:text, "Unites 14 providers including "},
+       {:text, "Unites 21 cloud routes (22 defs / 20 groups) including "},
        {:link, "NEAR AI", "https://cloud.near.ai"},
        {:text, ", "},
        {:link, "Venice", "https://venice.ai"},
@@ -1325,11 +1369,11 @@ defmodule RegentsWeb.Cloak do
        {:link, "Boundless", "https://boundless.network"},
        {:text, ", Surplus (:zdr), Phala, and "},
        {:link, "zkAPI", "https://x.com/VitalikButerin/status/2111046730959433793"},
-       {:text, " (plus Pearl Inference & Malibu in 0.11.0 Beta)."}
+       {:text, ", plus Pearl Inference, Arcium Blackthorn, MegaETH Gray.ai, Malibu & Antseed."}
      ],
-     "One app uniting 14 private cloud providers (plus Pearl Inference and Malibu in 0.11.0 Beta) behind PolicyEpoch, Local only / Anon only / All modes, Strict Offline Session, and Cloak Incognito (127.0.0.1:8742) with Unified Cross-App Agent Proposals."},
+     "One app uniting 21 private cloud routes across 20 groups (22 total route definitions incl. Local) behind PolicyEpoch, Local only / Anon only / All modes, Strict Offline Session, and Cloak Incognito (127.0.0.1:8742) with Unified Cross-App Agent Proposals."},
     {"Private money for you and your agents", nil,
-     "Private crypto payments across Privacy Pools v2 (ASP-independent ragequit, unconditional verifier codehash checks, Base ppUSDC -> x402 handoff, Base/L2 ENS over Tor), RAILGUN, Shielded Wallet, one-time zkAPI credentials, keyless Base x402 USDC, Tempo MPP, dev-gated LeanSPHINCS / EIP-8141 Frames, sandboxed testnet-only Aztec Stage 1, and dev-preview Tacit/STARFISH (prod-excluded), bounded by Spend Guardrails and 44 Everystate TLA+ models on main (46 in 0.11.0 Beta), 13 Lean 4 theorems, and 6 Z3 checks."},
+     "Private crypto payments across Privacy Pools v2 (ASP-independent ragequit, unconditional verifier codehash checks, Base ppUSDC -> x402 handoff, ENSIP-10 over Tor, SIGKILL recovery harness), RAILGUN, Zcash Testnet Beta, Gnosis VPN (HOPR mixnet), Monerium (SEPA Instant -> EURe), Shielded Wallet, one-time zkAPI credentials, keyless Base x402 USDC, Tempo MPP, and public testnet/preview Aztec zk.money, Zama Sepolia, SEAL Sepolia, PQAI Ethereum, and Tacit/STARFISH V2 (mainnet locked), bounded by Spend Guardrails and 50 TLA+ models (233 configs), 21 Lean 4 theorems, 6 Z3 checks, and 196 trace checks."},
     {"Earn when your computer is idle",
      [
        {:text, "Native "},
@@ -1338,7 +1382,7 @@ defmodule RegentsWeb.Cloak do
        {:link, "Antseed", "https://antseed.com"},
        {:text, ", Bio & Molecule, Yukon, Arkhai, IMD, POIDH & Malibu."}
      ],
-     "Serve idle Apple Silicon on Darkbloom (0% cut, macOS 27+), complete isolated Taskmarket bounties, coordinate Antseed Colony offers, and run 0.11.0 Beta workbenches for Bio & Molecule (non-ZK), Yukon, Arkhai SCM, IMD, POIDH, and Malibu (pre-beta credits only; USDC payouts not live) with battery, thermal, and Quiet Hours guardrails."}
+     "Serve idle Apple Silicon on Darkbloom (0% cut, macOS 27+), complete isolated Taskmarket bounties (with Visa TAP & Work -> Visa), coordinate Antseed 10x Colony offers, and run Bio & Molecule 3-OS 10x (non-ZK), Yukon, Arkhai SCM, IMD, POIDH, and Malibu 10x (pre-beta credits only; USDC payouts not live) with battery, thermal, and Quiet Hours guardrails."}
   ]
 
   # The drawn chat window: a synthetic Original -> Sent exchange that shows both
@@ -1368,9 +1412,9 @@ defmodule RegentsWeb.Cloak do
     "Offline, local AI" =>
       "Free built-in models (Qwen 3.5 4B, Inkling 2 Mini, Qwen4-35B-A3B, Qwen 3.8 27B, Qwen 3.8 Flash Next), OpenFace / Model Swarm + Pirate Face, marimo Notebooks, BioEmu2-MLX, Cloak Benchmarks, or Ollama / LM Studio / mlx-serve",
     "Private cloud AI aggregator" =>
-      "14 cloud providers (NEAR AI E2EE v4 TEE, Venice, Boundless, Surplus :zdr, Phala, Orbio, OpenGradient, Chutes, Prime, OpenRouter, Engy, DeepInfra, AkashML, zkAPI over Tor) + Pearl Inference & Malibu (0.11.0 Beta) + Cloak Incognito (127.0.0.1:8742)",
+      "21 cloud routes across 20 groups (22 defs incl. Local: NEAR AI E2EE v4 TEE, Venice, Boundless, Surplus :zdr, Phala, Orbio, OpenGradient, Chutes, Prime, OpenRouter, Engy, DeepInfra, AkashML, zkAPI over Tor, Pearl Inference, Arcium Blackthorn, MegaETH Gray.ai, Malibu & Antseed) + Cloak Incognito (127.0.0.1:8742)",
     "Private money for you and your agents" =>
-      "Privacy Pools v2 (ASP-free ragequit + Base Tor ENS), RAILGUN, Shielded Wallet, zkAPI credentials, Base x402, Tempo MPP, dev-gated LeanSPHINCS / EIP-8141, testnet-only Aztec Stage 1, dev-preview Tacit/STARFISH, 47 TLA+ (219 configs) + 13 Lean 4 + 6 Z3",
+      "Privacy Pools v2 (ASP-free ragequit + ENSIP-10 over Tor), RAILGUN, Zcash Testnet Beta, Gnosis VPN (HOPR), Monerium (SEPA Instant -> EURe), Shielded Wallet, zkAPI credentials, Base x402, Tempo MPP, PQAI/Aztec/Zama/SEAL/Tacit previews, 50 TLA+ (233 configs) + 21 Lean 4 + 6 Z3",
     "Earn when your computer is idle" =>
       "Darkbloom (0% cut, macOS 27+), Taskmarket, Antseed Colony, Bio & Molecule (non-ZK), Yukon, Arkhai SCM, IMD, POIDH, and Malibu (pre-beta credits only)"
   }
@@ -1431,13 +1475,13 @@ defmodule RegentsWeb.Cloak do
       id: "runtime-boundary",
       summary: "Runtime boundary, PolicyEpoch & 3-tier Security Profiles",
       body:
-        "Regents Cloak is an open-source desktop app (0.11.1 Stable on Apple Silicon macOS, with Windows 11 & Linux Beta Tauri v2 desktop shells); this page is product documentation, not a live chat endpoint. A master Security Profile (Local only, Anon only on macOS, or All modes) plus Strict Offline Session is enforced synchronously via PolicyEpoch inside Supervisor and CloakDoor across Chat, Cloak Incognito, Personal Agent Home / Unified Cross-App Agent Proposals, Wallets, Tor/VM controls, PhoneHandoff, Remote MCP, CLI, AppleScript, and Serving. Threads lock to their mode on turn 1, and opt-in Local Access stays offline in Local AI."
+        "Regents Cloak is an open-source desktop app (0.11.6 final frozen legacy release before the GPUI rewrite; live installers remain 0.11.5 Stable on Apple Silicon macOS and Windows 11 / Linux 0.11.5 Beta until 0.11.6 binaries are cut); this page is product documentation, not a live chat endpoint. A master Security Profile (Local only, Anon only on macOS, or All modes) plus Strict Offline Session is enforced synchronously via PolicyEpoch inside Supervisor and CloakDoor across Chat, Cloak Incognito, Personal Agent Home / Unified Cross-App Agent Proposals, Wallets, Tor/VM controls, PhoneHandoff, Remote MCP, CLI, AppleScript, and Serving. Threads lock to their mode on turn 1, and opt-in Local Access stays offline in Local AI."
     },
     %{
       id: "modes-and-payments",
-      summary: "4 pillars, 14-Cloud taxonomy, Cloak Incognito & Local Work",
+      summary: "4 pillars, 22-route cloud catalog, Cloak Incognito & Local Work",
       body:
-        "1) Local AI: Apple MLX (Inkling 2 Mini, 10.21 GB download · ~5.6 GB RAM, ~74 tok/s on M4 Max), Metal llama.cpp GGUF (including Ora Computing 2.6bpw & 2.4bpw with libmtmd Photos Q&A, experimental EXL3 evals, hardened Ollama/HF caches, and MLX LoRA), loopback 127.0.0.1 discovery (LM Studio, Ollama, mlx-serve, Splash, TensorFold), OpenFace / Model Swarm + Pirate Face (offline snapshot, Tor .onion, selective quant, SHA-256 verification), first-class marimo Notebooks, local BioEmu2-MLX, and signed Cloak Benchmarks (/cloak/benchmarks). 2) Private Cloud Inference: 14-Cloud taxonomy (NEAR AI E2EE v4 TEE, Venice AI, Boundless Tempo MPP, Surplus :zdr, Phala gateway proofs, Orbio, OpenGradient, Chutes, Prime, OpenRouter, Engy, DeepInfra, AkashML, and zkAPI over Tor) plus Pearl Inference (Global & Enterprise EU) and Malibu (pre-beta credits only; USDC payouts not live) in 0.11.0 Beta, alongside Privacy Pools v2 (ASP-independent ragequit, unconditional verifier codehash checks, Base/L2 ENS over Tor), Shielded Wallet, sandboxed testnet-only Aztec Stage 1, dev-preview Tacit/STARFISH (prod-excluded), Relay.link + CCTP V2 cross-rail bridging, and .cloakvault recovery. 3) Local Work & Science: Darkbloom (macOS 27+, 0% cut), Taskmarket (isolated drafts & preflight), Antseed Colony, Bio & Molecule (non-ZK; Rights interpretation: Not computed by Cloak), Yukon Research Workbench, Arkhai SCM / Alkahest, IMD, POIDH, and Malibu. Cloak Incognito (http://127.0.0.1:8742) serves Anthropic Messages (/v1/messages), OpenAI (/v1/chat/completions), and Context MCP across Local ($0) and Cloud rails with strict Spend Guardrails."
+        "1) Local AI: Apple MLX (Inkling 2 Mini, 10.21 GB download · ~5.6 GB RAM, ~74 tok/s on M4 Max), Metal llama.cpp GGUF (including Ora Computing 2.6bpw & 2.4bpw with libmtmd Photos Q&A, experimental EXL3 evals, hardened Ollama/HF caches, and MLX LoRA), loopback 127.0.0.1 discovery (LM Studio, Ollama, mlx-serve, Splash, TensorFold), OpenFace / Model Swarm + Pirate Face (offline snapshot, Tor .onion, selective quant, SHA-256 verification), first-class marimo Notebooks, local BioEmu2-MLX, and signed Cloak Benchmarks (/cloak/benchmarks). 2) Private Cloud Inference: 22 route definitions (1 local + 21 cloud routes across 20 groups: NEAR AI 10x E2EE v4 TEE, Venice 10x, Boundless Tempo MPP, Surplus :zdr, Phala gateway proofs, Orbio, OpenGradient, Chutes, Prime, OpenRouter, Engy, DeepInfra, AkashML, zkAPI over Tor, Pearl 10x, Arcium Blackthorn, MegaETH Gray.ai, Malibu 10x, and Antseed 10x), alongside Privacy Pools v2 (ASP-independent ragequit, unconditional verifier codehash checks, ENSIP-10 over Tor, SIGKILL recovery harness), Shielded Wallet, Zcash Testnet Beta, Gnosis VPN (HOPR mixnet), Monerium (SEPA Instant to EURe), public testnet/preview Aztec zk.money / Zama Sepolia / SEAL Sepolia / PQAI / Tacit STARFISH V2 (mainnet locked), Relay.link + CCTP V2 cross-rail bridging, and .cloakvault recovery. 3) Local Work & Science: Darkbloom (macOS 27+, 0% cut), Taskmarket (26 cloak_tm_* + 5 cloak_visa_* tools, Visa TAP & Work -> Visa), Antseed 10x Colony, Bio & Molecule 3-OS 10x (non-ZK; Rights interpretation: Not computed by Cloak), Yukon Research Workbench (6 tools), Arkhai SCM / Alkahest, IMD, POIDH (8 tools), and Malibu 10x. Cloak Incognito (http://127.0.0.1:8742) serves Anthropic Messages (/v1/messages), OpenAI (/v1/chat/completions), and Context MCP (165 tools / 23 domains) across Local ($0) and Cloud rails with strict Spend Guardrails."
     },
     %{
       id: "privacy-boundaries",
@@ -1449,7 +1493,7 @@ defmodule RegentsWeb.Cloak do
       id: "requirements-and-install",
       summary: "Requirements, slim footprint, downloads & Trust & Proofs",
       body:
-        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving), with Windows 11 x64 and Linux x64/ARM64 0.11.5 Beta desktop shells (full 3-OS 0.11.5 parity). Mac 0.11.5 Stable (build 1517) ships as a 102 MB Apple-notarized DMG (with Cloak Agent v1 native llama-worker structured tool calling across 10/10 built-in models, Taskmarket 10x Workbench, Privacy Shield & mcp-proxy/bridge/Hermes wirer hardening, 6-sector Apps Radial Command Wheel, Wave C virtualized POIDH/Pearl/Yukon upgrades with Action-Graph UX, 0.0px 320px narrow-pane polish, 1-Click Paranoid Mode Phase 2, 4-category Local Models tabs + Nemotron-3.5-Decision-8B-NVFP4, OpenFace 10x Hub, Local PQC Audit, Native Antseed Colony, IMD Phase 2C/2D, macosx26.0.0 Metal shaders with 0% GPU occlusion pause, colored Regents Crowns & All Apps gallery, and APFS clonefile initrd boot saving -270..570 MiB VM boot RAM) with 4 SHA-256-pinned on-demand runtime packs (vmlx, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito). 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B); 64 GB+ RAM for opt-in DeepSeek-V4.1-Flash-1214 (1-bit Engram streaming). Signed, notarized DMGs (Team 367G3Z7G3J), synchronized Sparkle appcast.xml / beta-appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases; open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, 50 TLA+ models (233 configs), 13 Lean 4 theorems, 6 Z3 checks, and redacted cloud audit receipts."
+        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving), with Windows 11 x64 and Linux x64/ARM64 desktop shells. Cloak 0.11.6 is the final frozen legacy release before the GPUI rewrite (165 MCP tools / 23 domains, 22 route definitions / 21 cloud / 20 groups, MegaETH Gray.ai, Arcium Blackthorn, Gnosis VPN, Monerium, Visa TAP, and 21 Lean 4 theorems); while 0.11.6 3-OS binary cuts are queued, the live downloadable release remains Mac 0.11.5 Stable (build 1517, 102 MB Apple-notarized DMG) and Windows/Linux 0.11.5 Beta (with Cloak Agent v1 native llama-worker structured tool calling across 10/10 built-in models, Taskmarket 10x Workbench, Privacy Shield & mcp-proxy/bridge/Hermes wirer hardening, 6-sector Apps Radial Command Wheel, 1-Click Paranoid Mode Phase 2, 4-category Local Models tabs + Nemotron-3.5-Decision-8B-NVFP4, OpenFace 10x Hub, Local PQC Audit, Native Antseed Colony, IMD Phase 2C/2D, macosx26.0.0 Metal shaders with 0% GPU occlusion pause, and APFS clonefile initrd boot saving -270..570 MiB VM boot RAM) plus 4 SHA-256-pinned on-demand runtime packs (vmlx, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito). 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B); 64 GB+ RAM for opt-in DeepSeek-V4.1-Flash-1214 (1-bit Engram streaming). Signed, notarized DMGs (Team 367G3Z7G3J), synchronized Sparkle appcast.xml / beta-appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases; open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, 50 TLA+ models (233 configs), 21 Lean 4 theorems, 6 Z3 checks, and redacted cloud audit receipts."
     },
     %{
       id: "agent-discovery",
@@ -2978,7 +3022,7 @@ defmodule RegentsWeb.Cloak do
     - **Homebrew (Mac 0.11.5-1517):** `#{@brew_command}`
     - **Did I obtain the intended release?** Pinned release `#{checksums.tag}` · Apple Developer ID Team `#{checksums.team_id}` · DMG SHA-256 `#{checksums.dmg_sha256}` · [GitHub Release](#{checksums.release_url}) · [SHA256SUMS.txt](#{checksums.sums_url}) · [Full install & verification commands](#{RegentsWeb.PublicDocuments.url(@install_path <> "#verify")}). Signed with Apple Developer ID + Apple Notarization + Sparkle Ed25519 (optional ML-DSA-65 sidecars await interactive key enrollment). Not yet independently audited.
     - **What happens to my requests?** Choose `Local only` (0 bytes out), `Anon only` / `1-Click Paranoid Mode` (macOS-only Tor + cover traffic + local rewriter + unlinkable zkAPI), or `All modes` (opt-in TEE / ZDR cloud providers). See [Trust boundaries](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)}).
-    - **What protection applies to my existing tools?** External coding agents retain their own local OS and filesystem permissions outside Cloak Incognito (`127.0.0.1:8742`) and `/v1/context/mcp`. Formal models (50 TLA+ models / 233 configs, 13 Lean 4 theorems, and 6 Z3 proofs) verify wallet spend guardrails, PolicyEpoch & Security Profile lockouts, and firewall rules — not every line of app code.
+    - **What protection applies to my existing tools?** External coding agents retain their own local OS and filesystem permissions outside Cloak Incognito (`127.0.0.1:8742`) and `/v1/context/mcp`. Formal models (50 TLA+ models / 233 configs, 21 Lean 4 theorems, and 6 Z3 proofs) verify wallet spend guardrails, PolicyEpoch & Security Profile lockouts, and firewall rules — not every line of app code.
     - **Performance & slim footprint (`0.11.5` Stable):** Cloak Agent v1 (`llama-worker` structured tool calling across 10/10 built-in models + live `PolicyEpoch` sync), Taskmarket 10x Workbench, 6-sector Apps Radial Command Wheel, native virtualized scrolling across POIDH, Pearl, Yukon, and IMD with `0.0px` 320px narrow-pane polish, `macosx26.0.0` Metal shaders with `0%` GPU occlusion pause, stripped release binaries + thin LTO, and zero-copy APFS `clonefile` initrd boot saving `-270..570 MiB` VM boot RAM on macOS.
     - [Cloak Benchmarks (`/cloak/benchmarks`)](#{RegentsWeb.PublicDocuments.url("/cloak/benchmarks")}) · [Source on GitHub](#{@source_url}) · [Cloak reference docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})
     """

@@ -1,11 +1,11 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · {{cloak_docs_release}} Win/Linux Beta)**
 
 **POIDH** (**Work → POIDH**) lets you browse open proof bounties, verify them directly against POIDH v3 contracts on Ethereum, Base, and Arbitrum, and scrub metadata and secrets from your proof files on your computer—all with zero wallet custody.
 
-> **Availability & Zero-Custody Boundary (`0.11.5` 3-OS Parity):**
-> - **macOS (`0.11.5` Stable):** Full POIDH workspace with **native virtualized scrolling**, inline filters, and Action-Graph UX (zero pagination footers) alongside side-by-side comparison, direct on-chain v3 verification, local EXIF/secret proof scrubbing, and withdrawable ETH lookup.
-> - **Cross-Platform Core:** Shared Rust core and 4 strictly read-only `cloak_poidh_*` MCP tools ship across macOS, Windows, and Linux (`0.11.5`).
-> - **Strictly Read-Only & Zero Custody:** Cloak never holds signing keys for POIDH, never uploads proof files, never submits claims automatically, and never broadcasts withdrawals.
+> **Availability & Supervision Boundary (`0.11.6` 3-OS Parity):**
+> - **macOS (`0.11.6`):** Full POIDH workspace with **native virtualized scrolling**, inline filters, and Action-Graph UX (zero pagination footers) alongside side-by-side comparison, direct on-chain v3 verification, local EXIF/secret proof scrubbing, withdrawable ETH lookup, and supervised transaction preparation with human review.
+> - **Cross-Platform Core:** Shared Rust core and **`8` `cloak_poidh_*` MCP tools** (`7` read/preflight + `cloak_poidh_propose_tx`, propose-only) ship across macOS, Windows, and Linux (`0.11.6`).
+> - **Human-Approved Only:** Agents can never sign or broadcast POIDH transactions autonomously, and proof file scrubbing runs locally with zero automatic uploads.
 
 ## How POIDH Works in Cloak
 
@@ -30,7 +30,7 @@ Cloak inspects supported PNG, JPEG, WebP, and PDF files locally (`25 MiB` cap, `
 
 Expand **Check withdrawable ETH (v3 pull-payment)** to read `pendingWithdrawals` directly from the Ethereum, Base, or Arbitrum v3 contracts without connecting a browser wallet.
 
-Four strictly read-only MCP tools (`cloak_poidh_status`, `cloak_poidh_verify_bounty`, `cloak_poidh_pending_withdrawals`, `cloak_poidh_preflight_proof`) allow local coding agents to verify bounties and run local proof checks while keeping `canSign: false`, `canSubmit: false`, and `remoteAllowedByDefault: false` (and refusing remote `filePath` reads with `403 remote_host_path_forbidden`).
+Eight local-only MCP tools (`cloak_poidh_status`, `cloak_poidh_account_summary`, `cloak_poidh_list_bounties`, `cloak_poidh_list_claims`, `cloak_poidh_verify_bounty`, `cloak_poidh_pending_withdrawals`, `cloak_poidh_preflight_proof`, and `cloak_poidh_propose_tx`) allow connected coding agents to inspect bounties/claims, verify v3 contracts, run local proof checks, and stage an unapproved transaction proposal while keeping `remoteAllowedByDefault: false` and requiring human review before any signing or broadcast (and refusing remote `filePath` reads with `403 remote_host_path_forbidden`).
 
 ## Network & Privacy Boundaries
 
@@ -51,7 +51,7 @@ Four strictly read-only MCP tools (`cloak_poidh_status`, `cloak_poidh_verify_bou
 
 - **Code paths:** `core/crates/cloak-core/src/poidh/{mod,rpc,mcp}.rs`, `app/Sources/CloakChat/Poidh{Bounty,Store}.swift`, `app/Sources/RegentsCloak/LocalWork/PoidhWorkspaceView.swift`.
 - **Verified v3 contracts:** Ethereum `0xE731…232`, Base & Arbitrum `0x5555…1719` (batched `eth_call` for `Verify on chain` and `pendingWithdrawals`; retired Degen and legacy v2 entries skipped).
-- **MCP tools (`poidh` domain):** `cloak_poidh_status`, `cloak_poidh_verify_bounty`, `cloak_poidh_pending_withdrawals`, `cloak_poidh_preflight_proof` (`canSign: false`, `canSubmit: false`, `remoteAllowedByDefault: false`; remote host `filePath` reads return `403 remote_host_path_forbidden`).
+- **MCP tools (`poidh` domain, `8` tools):** `cloak_poidh_status`, `cloak_poidh_account_summary`, `cloak_poidh_list_bounties`, `cloak_poidh_list_claims`, `cloak_poidh_verify_bounty`, `cloak_poidh_pending_withdrawals`, `cloak_poidh_preflight_proof` (read/preflight), and `cloak_poidh_propose_tx` (propose-only; `canSign: false`, `remoteAllowedByDefault: false`; remote host `filePath` reads return `403 remote_host_path_forbidden`).
 - **Local scrubber limits:** `25 MiB` file cap, `O_NOFOLLOW | O_NONBLOCK`, strips EXIF/document metadata from PNG/JPEG/WebP/PDF, blocks secret paths (`.env`, SSH keys, cloud credentials, wallet vaults), writes `0600` scrubbed output locally with zero network uploads. Remote lookups require `All modes` with `Strict Offline Session` off.
 
 </details>

@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · {{cloak_docs_release}} Win/Linux Beta)**
 
 Regents Cloak ships native installers for **macOS** (Apple silicon), **Windows** (`x64`), and **Linux** (`x64` and `ARM64`), plus **iOS** and **Android** mobile companions. Choose your platform on the [download page](/cloak/download). Before opening a file, check its exact name and SHA-256 against the matching [release on GitHub](https://github.com/regents-ai/cloak/releases).
 
@@ -18,7 +18,9 @@ Cloak separates **portable 3-OS desktop capabilities** from OS-specific or exper
 
 ## Install on macOS (Apple silicon, macOS 26+)
 
-**Mac 0.11.5 Stable (build 1517)** is the current public Stable release (signed with Apple Developer ID, notarized by Apple, and served over both the Stable and Beta Sparkle feeds as an Ed25519-signed full DMG).
+> **`0.11.6` Code Freeze Note:** Cloak `0.11.6` (final frozen legacy release before the GPUI rewrite) is code-frozen in source with `165` MCP tools (`23` domains), `22` routes (`21` cloud / `20` groups), MegaETH Gray.ai, Arcium Blackthorn, Gnosis VPN, Monerium, and Visa TAP. While `0.11.6` 3-OS installers are being cut and signed, the live downloadable artifact URLs and SHA-256 digests below remain pinned to **`0.11.5 (1517)`** (Mac) and **`windows-0.11.5` / `linux-0.11.5`** (Windows & Linux) so every link and checksum verifies cleanly.
+
+**Mac 0.11.5 Stable (build 1517)** is the current live public Stable installer (signed with Apple Developer ID, notarized by Apple, and served over both the Stable and Beta Sparkle feeds as an Ed25519-signed full DMG).
 
 - **Stable or Beta?** Both **Stable** (`appcast.xml`) and **Beta** (`app/beta-appcast.xml`) currently ship the synchronized **[0.11.5 (1517)](https://github.com/regents-ai/cloak/releases/tag/0.11.5-1517)** release (`102 MB` Apple-notarized DMG, SHA-256 `f4672158138fc3907211bee9a31cbf7477a97e3e929dc4b730b422a1d81f7656`). Keep **Stable** for everyday use unless you want early next-cycle previews once Beta moves ahead.
 - **Update Cloak.** In **All modes** with **Strict Offline Session** off, choose **Cloak → Check for Updates…**. Choose **Install Update** and relaunch.

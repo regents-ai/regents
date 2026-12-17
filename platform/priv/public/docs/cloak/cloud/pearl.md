@@ -1,11 +1,11 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · {{cloak_docs_release}} Win/Linux Beta)**
 
-**Pearl Inference Platform** (**Cloud AI → Pearl** in Cloak `0.11.0` Beta) connects prepaid USD Pearl Inference endpoints—**Global**, strict **Enterprise EU**, or explicit HTTPS custom enterprise hosts—through Cloak's local Privacy Shield, dynamic `GET /models` catalog, local bounded JSON Schema validation, safe tool-call approval gate, and localhost OpenAI-compatible broker without ever exposing `sk-prl-infapi-…` keys to coding agents.
+**Pearl Inference Platform** (**Cloud AI → Pearl**) connects prepaid USD Pearl Inference endpoints—**Global**, strict **Enterprise EU**, or explicit HTTPS custom enterprise hosts—through Cloak's local Privacy Shield, dynamic `GET /models` catalog, local bounded JSON Schema validation, safe tool-call approval gate, and localhost OpenAI-compatible broker without ever exposing `sk-prl-infapi-…` keys to coding agents.
 
-> **Honest scope & retention boundary (`0.11.5` 3-OS Parity):**
+> **Honest scope & retention boundary (`0.11.6` Pearl 10x · 3-OS Parity):**
 > - **Strictly inference only:** Cloak's Pearl integration strictly excludes Pearl Protocol L1 PoUW blockchain, node operation, `$PRL` wallets, SPV clients, mining, and dedicated compute provisioning.
 > - **Retention & privacy posture:** Direct cloud host (`servingHostOnly` plaintext access), persistent API key (`sk-prl-infapi-…`), no hardware TEE attestation (`verificationStatus: none`). Cloak cannot verify your Pearl account's `Store prompts` setting via API and always surfaces **`Store prompts: Unknown / user declared`** (check your setting at [platform.pearlresearch.ai ↗](https://platform.pearlresearch.ai) via confirmed browser link).
-> - **Platform rollout & `0.11.5` upgrades:** Ships across macOS `0.11.5` Stable and Windows/Linux `0.11.5` Beta with native virtualized scrolling, inline filters, Action-Graph UX (zero pagination footers), hardened pre-await concurrency, and stricter EU/Global residency checks over shared Rust `cloak-core::pearl`, `cloak-door`, `app_platform::DOMAIN_REGISTRY` (`cloak_pearl_*`), FFI, CLI (`cloak pearl`), and cross-OS Tauri layers.
+> - **Platform rollout & `0.11.6` Pearl 10x upgrades:** Ships across macOS, Windows, and Linux with native virtualized scrolling, inline filters, Action-Graph UX (zero pagination footers), hardened pre-await concurrency, stricter EU/Global residency checks, `viaTor` stamping on macOS Chat receipts, and Watchdog P1/P2 audit fixes over shared Rust `cloak-core::pearl`, `cloak-door`, `app_platform::DOMAIN_REGISTRY` (`cloak_pearl_*`), FFI, CLI (`cloak pearl`), and cross-OS Tauri layers.
 
 ## Top Stories (Human + Agent)
 
@@ -24,7 +24,7 @@
 4. **Local JSON Schema Validation & Tool-Call Approval Gate:** Validate structured outputs locally against bounded JSON Schemas and review agent tool calls before execution, while routing OpenCode, Aider, Continue, Cline, or Claude Code through `127.0.0.1:8742` with your `sk-prl-infapi-…` key sealed in macOS Keychain.
 5. **PolicyEpoch, Privacy Shield, Persistence & Tor Compliance:** Blocked immediately under `Local only`, `Anon only`, and **Strict Offline Session** (including automatic `offlineSessionEnforced` blocking in Pearl MCP); scans `systemPromptDraft` through Privacy Shield before send; persists `pearl_residency`, custom URL, and `pearl_tor` cleanly across `CloakConfig` and `CloudRouteSettings`; and when configured for Tor, requires an active bundled Tor circuit before sending.
 
-## Setup & CLI Usage (`0.11.0` Beta)
+## Setup & CLI Usage
 
 1. Set **Connections** to **All modes** and confirm **Strict Offline Session** is off.
 2. Open **Cloud AI → Pearl**, choose your region (**Global**, **Enterprise EU**, or **Enterprise Custom**), store your `sk-prl-infapi-…` key in Keychain, and click **Refresh Models**.
@@ -44,6 +44,6 @@
 - **Code paths & 6 MCP tools (`cloak_pearl_*`):** `core/crates/cloak-core/src/pearl/{mod.rs, catalog.rs, schema_tools.rs, mcp.rs}`, `core/crates/cloak-core/src/app_platform.rs` (`DOMAIN_REGISTRY`), `core/crates/cloak-door/src/providers/pearl.rs`, `core/crates/cloak-ffi/src/dispatch.rs` (`pearl.*`), `cloak pearl` CLI (`status`, `models`, `validate-json`, `receipts` with `--json`), macOS SwiftUI (`PearlStore.swift`, `PearlWorkspaceView.swift`). Read tools (`cloak_pearl_status`, `cloak_pearl_list_models`, `cloak_pearl_validate_json`, `cloak_pearl_check_tool_call`, `cloak_pearl_audit_receipts`) are local + remote-safe; `cloak_pearl_propose_run` is strictly local-only and blocked under Offline Session.
 - **Endpoints & persistence:** `https://inference.pearlresearch.ai/v1` (Global), `https://inference-eu.pearlresearch.ai/v1` (Enterprise EU), explicit HTTPS Enterprise Custom (no HTTP, no userinfo, no private/loopback IPs, no redirects, zero EU-to-Global fallback). `pearl_residency`, custom URL, and `pearl_tor` persist in `CloakConfig` and `CloudRouteSettings`; `systemPromptDraft` scans through Privacy Shield and MCP enforces `offlineSessionEnforced` by blocking all calls when offline.
 - **Mandatory honesty disclosures:** Always report `Store prompts: Unknown / user declared`; hard stop on HTTP `402` with zero cross-provider failover; excludes Pearl L1 blockchain, mining, SPV, and `$PRL` wallets; local JSON validation is badged `Validated by Cloak` (not upstream grammar enforcement); clicking Stop (`Esc`) aborts locally while upstream may settle tokens already generated.
-- **Status:** Live on Cloak `0.11.0-1188` Mac Beta (`origin/beta`, Pearl v2); shared Rust core/door/CLI compile cross-platform while Windows/Linux UI follows macOS stabilization.
+- **Status (`0.11.6`):** Full Pearl 10x parity ships across macOS, Windows, and Linux (shared Rust core/door/CLI, macOS SwiftUI, and Windows/Linux Tauri + React UI with `viaTor` receipt stamping, virtualized lists, and residency/concurrency hardening).
 
 </details>

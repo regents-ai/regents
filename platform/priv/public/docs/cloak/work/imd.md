@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · {{cloak_docs_release}} Win/Linux Beta)**
 
 **IMD** (**Work → IMD**) lets you draft public AI briefs safely offline, check them against your private files before anything leaves your computer, run **Phase 2C/2D paid checkout** through a dedicated isolated **`WalletKind::Imd`** wallet with bounded Permit2 approvals and `clear_sign` previews, and browse workers and activity smoothly with **native virtualized scrolling** (zero pagination footers).
 

@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · {{cloak_docs_release}} Win/Linux Beta)**
 
 **[Surplus](https://surplusintelligence.ai)** (`@AskSurplus`, `api.surplusintelligence.ai/v1`) routes inference dynamically across wholesale compute liquidity to optimize price-per-token—while offering a dedicated **Zero Data Retention (`:zdr` / `/zdr/v1/chat/completions`)** lane and **Base `USDC` HTTP `x402` (bounded Permit2 `upto`)** micro-payments alongside standard Surplus API keys.
 
@@ -52,6 +52,6 @@ Top up $15 Base `USDC` from Privacy Pools, authorize a strictly bounded Permit2 
 - **Capabilities:** `streaming: false`, `tools: true`, `structuredOutputs: true`, `zdrParameter: true`, `cancellationSemantics: "nonCancellableOnceAccepted"`, `torSupport: "testedSupported"`, `requiredProfile: "privateCloud"`.
 - **Custody:** Isolated OS Keychain/DPAPI/Secret Service Base wallet (`surplus.base` + bounded Permit2 `upto`) or Surplus API key.
 - **Privacy matrix:** `executionLocation: "routedGatewayAndHost"`, `accountLinkage: "singleWallet"`, `retentionPolicy: "zeroRetentionContract"`, `plaintextAccess: "gatewayAndServingHost"`, `verificationStatus: "none"`, `paymentVisibility: "onchainWallet"`.
-- **4-state status:** Active in `0.10.6` across macOS, Windows, and Linux.
+- **4-state status (`0.11.6`):** Active across macOS, Windows, and Linux under **All modes** (with `:zdr` routing enabled by default, bounded Permit2 `upto` allowances, and zero-PII health probe).
 
 </details>

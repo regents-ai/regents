@@ -50,7 +50,7 @@ defmodule RegentsWeb.CloakBrandLogosTest do
       on_disk = @logos_dir |> File.ls!() |> Enum.sort()
 
       assert on_disk == canonical
-      assert length(canonical) == 40
+      assert length(canonical) == 42
 
       for filename <- canonical do
         path = Path.join(@logos_dir, filename)
@@ -114,6 +114,7 @@ defmodule RegentsWeb.CloakBrandLogosTest do
       {"/docs/cloak/cloud/engy", ["engy.svg"]},
       {"/docs/cloak/cloud/phala", ["phala.svg"]},
       {"/docs/cloak/cloud/pearl", ["pearl-light.svg", "pearl-dark.svg"]},
+      {"/docs/cloak/cloud/blackthorn", ["blackthorn.svg"]},
       {"/docs/cloak/work/darkbloom", ["darkbloom.svg"]},
       {"/docs/cloak/work/taskmarket", ["taskmarket.svg"]},
       {"/docs/cloak/work/antseed", ["antseed-light.svg", "antseed-dark.svg"]},
@@ -127,6 +128,8 @@ defmodule RegentsWeb.CloakBrandLogosTest do
       {"/docs/cloak/private/railgun", ["railgun.png"]},
       {"/docs/cloak/private/privacy-pools-v2",
        ["privacy-pools-light.svg", "privacy-pools-dark.svg"]},
+      {"/docs/cloak/private/zcash", ["zcash.svg"]},
+      {"/docs/cloak/private/monerium", ["monerium.svg"]},
       {"/docs/cloak/private/aztec-tacit",
        ["aztec.svg", "tacit-light.svg", "tacit-dark.svg", "seal.png"]},
       {"/docs/cloak/wallets", ["privacy-pools-light.svg", "railgun.png", "zcash.svg"]},

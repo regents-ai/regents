@@ -1,10 +1,10 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · {{cloak_docs_release}} Win/Linux Beta)**
 
 **Arkhai SCM** (**Work → Arkhai SCM**) helps you compare GPU rental quotes, check whether a job already fits on your own machine for `$0`, and verify delivered hardware specs—while coding agents prepare deal drafts under your two-step Touch ID approval.
 
-> **Availability & Simulation Boundary:**
-> - **macOS:** Full 4-tab workspace (**Market**, **My deals**, **Sell**, **Agents & activity**), Compute Intent Router, Smart Quote Extractor, two-step Touch ID local Alkahest simulation, Hardware Truth Verifier, and 5 `cloak_arkhai_*` MCP tools.
-> - **Windows & Linux (`0.11.1` Beta):** Local quote planner, seller revenue estimator, and isolated Local Chat review brief, with full cockpit parity planned next.
+> **Availability & Simulation Boundary (`0.11.6`):**
+> - **macOS:** Full 4-tab workspace (**Market**, **My deals**, **Sell**, **Agents & activity**), Compute Intent Router, Smart Quote Extractor, two-step Touch ID local Alkahest simulation with **ERC-7730 clear-sign**, **`ApprovalBindingV3`**, epoch guards, **batch reconcile**, virtualized lists, Hardware Truth Verifier, and 5 `cloak_arkhai_*` MCP tools.
+> - **Windows & Linux (`0.11.6`):** Shared Rust `cloak-core::arkhai` core, local quote planner, seller revenue estimator, isolated Local Chat review brief, and ERC-7730 clear-sign / batch reconcile invariants.
 > - **Zero Live On-Chain Spend Today:** Alkahest contracts are not yet pinned. Every deal, signature step, settlement, and reclaim runs in **local simulation** (`0o600` journal `arkhai_deals.json`), and any live broadcast request stops with `unpinned_contract`.
 
 ## How Arkhai SCM Works in Cloak
@@ -50,6 +50,6 @@ Paste a VM hardware probe—or try **Sample Spoofed GPU** and **Sample Matching 
 
 - **Code paths:** `core/crates/cloak-core/src/arkhai/{mod,mcp}.rs`, `app/Sources/RegentsCloak/Arkhai/{ArkhaiView,ArkhaiCockpitSections,ArkhaiDealComponents}.swift`, `windows/src/{views/ArkhaiView.tsx,lib/arkhai.ts}`.
 - **MCP tools (`arkhai` domain):** `cloak_arkhai_route_intent`, `cloak_arkhai_compare_quotes`, `cloak_arkhai_propose_deal`, `cloak_arkhai_verify_hardware`, `cloak_arkhai_deal_status` (zero wallet balance access; proposals queue in `Pending Agent Proposals`).
-- **Simulation & security bounds:** Local Alkahest simulation only (`0o600` journal `arkhai_deals.json`); live on-chain broadcasts return `unpinned_contract` until contracts are pinned. Quote extractor enforces `16,384 B` cap with local Disclosure Firewall scrubbing. Remote lookups require `All modes` with `Strict Offline Session` off.
+- **Simulation & security bounds (`0.11.6`):** Local Alkahest simulation only (`0o600` journal `arkhai_deals.json`); live on-chain broadcasts return `unpinned_contract` until contracts are pinned. Quote extractor enforces `16,384 B` cap with local Disclosure Firewall scrubbing. `0.11.6` adds ERC-7730 clear-sign binding, `ApprovalBindingV3` & `PolicyEpoch` guards, batch reconcile, and virtualized lists. Remote lookups require `All modes` with `Strict Offline Session` off.
 
 </details>

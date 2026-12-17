@@ -187,7 +187,7 @@ defmodule RegentsWeb.Docs.Pages do
       id: "cloak",
       name: "Cloak",
       tagline:
-        "Offline local AI, OpenFace Swarm, 16 private cloud providers, Cloak Incognito, Personal Agent Home, private payments, and Work across macOS, Windows, Linux, iOS, and Android.",
+        "Offline local AI, OpenFace Swarm, 21 private cloud routes, Cloak Incognito, Personal Agent Home, private payments, and Work across macOS, Windows, Linux, iOS, and Android.",
       home_path: "/docs/cloak",
       app_path: "/cloak",
       app_label: "Open Cloak",
@@ -295,7 +295,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/cloud",
              name: "Cloud AI, Credits & Bridges",
              description:
-               "How Private Cloud AI complements Local AI across 14 core providers (+ Pearl Inference & Malibu in 0.11.0 Beta), Local Rewriter, Tor vs Direct routing, offline EVM wallets, Arc/CCTP bridging, and 30-day spend charts.",
+               "How Private Cloud AI complements Local AI across 22 route definitions (21 cloud routes / 20 groups, incl. Arcium Blackthorn & MegaETH Gray.ai), Local Rewriter, Tor vs Direct routing, offline EVM wallets, Arc/CCTP bridging, and 30-day spend charts.",
              source: {:cloak_file, "cloud/overview"}
            },
            %{
@@ -402,6 +402,20 @@ defmodule RegentsWeb.Docs.Pages do
              description:
                "Prepaid USD Global, strict Enterprise EU, and HTTPS custom Pearl endpoints with dynamic GET /models, local JSON Schema validation, and honest prompt-storage disclosure.",
              source: {:cloak_file, "cloud/pearl"}
+           },
+           %{
+             key: "cloak/cloud/blackthorn",
+             name: "Arcium Blackthorn",
+             description:
+               "Confidential GPU-only inference splitting trust across NVIDIA H100/B300 CC GPUs and Arcium's 3-party MPC network via a local loopback sealing bridge.",
+             source: {:cloak_file, "cloud/blackthorn"}
+           },
+           %{
+             key: "cloak/cloud/gray",
+             name: "MegaETH Gray.ai",
+             description:
+               "Zero-retention Intel TDX confidential VM gateway with signed x-receipt-id receipts, Trusted Hosts vs Open Market routing, gCREDIT billing, and Direct API Standard v2.9 checks.",
+             source: {:cloak_file, "cloud/gray"}
            }
          ]},
         {"Apps (Cloak Incognito)",
@@ -449,8 +463,29 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/private/privacy-pools-v2",
              name: "Privacy Pools v2 explained",
              description:
-               "0xbow Privacy Pools v2 ASPs, ZK inclusion proofs, ragequit failsafe, Base ppUSDC yield wrapping, per-tx rotating Tor circuits, and Lean 4 CloakPPv2 theorems.",
+               "0xbow Privacy Pools v2 ASPs, ZK inclusion proofs, ragequit failsafe, Base ppUSDC yield wrapping, per-tx rotating Tor circuits, ENSIP-10 over Tor, and 21 Lean 4 CloakPPv2 theorems.",
              source: {:cloak_file, "private/privacy-pools-v2"}
+           },
+           %{
+             key: "cloak/private/zcash",
+             name: "Zcash (ZEC)",
+             description:
+               "Isolated, shielded-only Zcash Orchard Testnet Beta wallet with a 24-word ZIP-32 seed, encrypted SQLCipher storage, Tor-first routing, and mainnet compile-locked pending audit.",
+             source: {:cloak_file, "private/zcash"}
+           },
+           %{
+             key: "cloak/private/gnosis-vpn",
+             name: "Gnosis VPN",
+             description:
+               "HOPR incentivized mixnet private rail (protocol v10) with SHA-256 binary pinning, Gnosis Chain Safe wxHOPR/xDai funding, and 4 local-only cloak_gnosis_vpn_* MCP tools.",
+             source: {:cloak_file, "private/gnosis-vpn"}
+           },
+           %{
+             key: "cloak/private/monerium",
+             name: "Monerium",
+             description:
+               "Monerium API v2 SEPA Instant IBAN to EURe rail across Gnosis, Base, Ethereum, and Polygon with ERC-7730 clear-signing and 4 local-only cloak_monerium_* MCP tools.",
+             source: {:cloak_file, "private/monerium"}
            },
            %{
              key: "cloak/private/kohaku-pq-ethereum",
@@ -461,9 +496,9 @@ defmodule RegentsWeb.Docs.Pages do
            },
            %{
              key: "cloak/private/aztec-tacit",
-             name: "Aztec Stage 1 & Tacit / STARFISH",
+             name: "Aztec, Zama, SEAL & Tacit",
              description:
-               "Sandboxed, testnet-only Aztec Stage 1 adapter and dev-preview Tacit & STARFISH V2 archive verifier / ERC-8810 PQ (both excluded from production bundles).",
+               "Public testnet/preview rails in Cloak: Aztec zk.money (with Revolut zkTLS handoff), Zama Sepolia, SEAL Sepolia, and Tacit / STARFISH V2 (mainnet compile-locked off).",
              source: {:cloak_file, "private/aztec-tacit"}
            },
            %{
@@ -488,7 +523,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/work/taskmarket",
              name: "Taskmarket: Request & Earn",
              description:
-               "Request paid work or earn USDC on Daydreams Taskmarket with vault-sealed wallets, Margin Guard, Disclosure Firewall, submission quarantine, and 13 cloak_tm_* MCP tools.",
+               "Request paid work or earn USDC on Daydreams Taskmarket with vault-sealed wallets, Margin Guard, Disclosure Firewall, submission quarantine, Visa TAP / Work -> Visa, 26 cloak_tm_* and 5 cloak_visa_* MCP tools.",
              source: {:cloak_file, "work/taskmarket"}
            },
            %{
