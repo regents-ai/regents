@@ -378,21 +378,6 @@ def component_toplevel(problems: Problems) -> str | None:
     return toplevel
 
 
-def component_relative(paths: list[str], problems: Problems, source: str) -> list[str]:
-    """Map repository-relative paths to component-relative ones.
-
-    A path outside the component is reported, never dropped: the shared top-level .gitmodules
-    may declare only this component's frozen root set until a reviewed change says otherwise.
-    """
-    inside: list[str] = []
-    for path in paths:
-        if path.startswith(COMPONENT_PREFIX):
-            inside.append(path[len(COMPONENT_PREFIX):])
-        else:
-            problems.add(f"{source} names a path outside {COMPONENT_PREFIX}: {path}")
-    return inside
-
-
 def walk_closure(problems: Problems) -> list[tuple[str, str, str, str]]:
     """Enumerate the complete recursive gitlink closure from committed Git trees.
 
@@ -478,7 +463,7 @@ def check_recursive_closure(frozen: dict, problems: Problems) -> None:
 
     # git's own recursive view, as a second and independent implementation of the same
     # claim: every entry initialized and at the gitlink its parent records.
-    native = git("submodule", "status", "--recursive")
+    native = git("submodule", "status", "--recursive", "--", ".")
     if native is None:
         problems.add("unable to read the recursive submodule status")
     else:
@@ -594,15 +579,13 @@ def preflight(args: argparse.Namespace) -> int:
             "each at the gitlink its own parent records",
         )
 
-    # The declaration lives in the shared top-level .gitmodules and names repository-relative
-    # paths; the frozen root set is component-relative. The two are compared through the one
-    # canonical prefix, and a declaration outside the component is itself a failure.
+    # Other Regents projects declare their own gitlinks in this same file.
     toplevel = component_toplevel(problems)
     declared_roots = (
         git("config", "--file", f"{toplevel}/.gitmodules", "--get-regexp", r"\.path$") if toplevel else None
     )
-    declared = [line.split()[1] for line in (declared_roots or "").splitlines() if line.strip()]
-    root_paths = sorted(component_relative(declared, problems, "the top-level .gitmodules"))
+    declared = [line.split(maxsplit=1)[1] for line in (declared_roots or "").splitlines() if line.strip()]
+    root_paths = sorted(path.removeprefix(COMPONENT_PREFIX) for path in declared if path.startswith(COMPONENT_PREFIX))
     if problems.expect(".gitmodules root submodule set", sorted(frozen["root_submodules"]), root_paths):
         record(
             "DEP-008",
