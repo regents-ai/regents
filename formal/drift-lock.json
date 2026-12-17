@@ -410,14 +410,14 @@
         }
       ],
       "modeled_files": [
-        "platform/lib/regents/autolaunch/stocks/launch_operation.ex",
-        "platform/lib/regents/autolaunch/auction.ex",
-        "platform/lib/regents/autolaunch/auction/market_state.ex",
-        "platform/lib/regents/autolaunch/token.ex",
-        "platform/lib/regents/autolaunch/bid.ex",
-        "platform/lib/regents/autolaunch/bid_settlement.ex",
-        "platform/lib/regents/autolaunch/launches_open.ex",
-        "platform/lib/regents_web/autolaunch/prelaunch.ex"
+        "platform/autolaunch/lib/regents/autolaunch/stocks/launch_operation.ex",
+        "platform/autolaunch/lib/regents/autolaunch/auction.ex",
+        "platform/autolaunch/lib/regents/autolaunch/auction/market_state.ex",
+        "platform/autolaunch/lib/regents/autolaunch/token.ex",
+        "platform/autolaunch/lib/regents/autolaunch/bid.ex",
+        "platform/autolaunch/lib/regents/autolaunch/bid_settlement.ex",
+        "platform/autolaunch/lib/regents/autolaunch/launches_open.ex",
+        "platform/autolaunch/lib/regents_web/autolaunch/prelaunch.ex"
       ]
     },
     "public-distribution-cloak-reading": {

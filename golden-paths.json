@@ -371,20 +371,20 @@
         "autolaunch_app.covered_call_sales"
       ],
       "owners": [
-        "platform/lib/regents/autolaunch.ex",
-        "platform/lib/regents/autolaunch/",
-        "platform/lib/regents_web/autolaunch.ex",
-        "platform/lib/regents_web/autolaunch/",
+        "platform/autolaunch/lib/regents/autolaunch.ex",
+        "platform/autolaunch/lib/regents/autolaunch/",
+        "platform/autolaunch/lib/regents_web/autolaunch.ex",
+        "platform/autolaunch/lib/regents_web/autolaunch/",
         "formal/autolaunch/"
       ],
       "formal_spec": "formal/autolaunch/models/ClearingLoop.tla",
       "e2e_test": "platform/test/golden_paths/autolaunch_clearing_loop_e2e_test.exs",
       "fuzz_test": "platform/test/golden_paths/autolaunch_clearing_loop_fuzz_test.exs",
       "unit_tests": [
-        "platform/test/regents/autolaunch/valim_refactor_test.exs",
-        "platform/test/regents/autolaunch/live_streams_test.exs",
-        "platform/test/regents/autolaunch/prelaunch_policy_test.exs",
-        "platform/test/regents_web/autolaunch/signed_in_and_paired_agent_regression_test.exs"
+        "platform/autolaunch/test/regents/autolaunch/valim_refactor_test.exs",
+        "platform/autolaunch/test/regents/autolaunch/live_streams_test.exs",
+        "platform/autolaunch/test/regents/autolaunch/prelaunch_policy_test.exs",
+        "platform/autolaunch/test/regents_web/autolaunch/signed_in_and_paired_agent_regression_test.exs"
       ]
     },
     {
