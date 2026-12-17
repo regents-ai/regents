@@ -95,7 +95,7 @@ things:
 3. Builds the three images:
    - `keyfleet/marimo-sandbox:626ec14`, marimohub's notebook image, about 3 GB;
    - `keyfleet/notebook-runner:626ec14`;
-   - `keyfleet/notebook-hub:626ec14-08f080a`, about 83 MB. The part after
+   - `keyfleet/notebook-hub:<hub-tag>`, about 83 MB. The part after
      the dash names the patches in `marimohub/` and `hub/Dockerfile`, so any patch or
      Dockerfile change gives a new tag. `build-images.sh` prints the tag it built on its last line.
 
@@ -138,8 +138,8 @@ Keyfleet's server reaches it. Every other app on that network can reach that
 address too: what keeps them out of a fleet's notebooks is the signed note
 Keyfleet's server puts on each request, which the hub checks.
 
-1. **Check and build the images**: run `make check-notebook-hub` from the
-   repository root. It must succeed before anything is pushed.
+1. **Check and build the images.** From the repository root, run
+   `platform/keyfleet/notebook-hub/scripts/check.sh` before pushing any images.
 2. **Create both apps on the fleet's own network**:
    - `fly apps create kf-nb-<fleet> --org <org> --network kf-nb-<fleet>-net`
    - `fly apps create kf-nbk-<fleet> --org <org> --network kf-nb-<fleet>-net`
@@ -148,9 +148,10 @@ Keyfleet's server puts on each request, which the hub checks.
    Fly first: `DOCKER_DEFAULT_PLATFORM=linux/amd64 platform/keyfleet/notebook-hub/scripts/build-images.sh`
    (same tags). Then run `fly auth docker` and:
    - tag `keyfleet/notebook-runner:626ec14` as `registry.fly.io/kf-nbk-<fleet>:626ec14` and push it;
-   - tag `keyfleet/notebook-hub:626ec14-08f080a` as `registry.fly.io/kf-nb-<fleet>:626ec14-08f080a`
-     and push it, then set the same tag in `[build] image` of
-     `hub/fleets/<fleet>.hub.toml`.
+   - use the full hub tag printed on the last line of `build-images.sh` for
+     `<hub-tag>`. Tag `keyfleet/notebook-hub:<hub-tag>` as
+     `registry.fly.io/kf-nb-<fleet>:<hub-tag>` and push it. Set `[build] image`
+     in `hub/fleets/<fleet>.hub.toml` to that same registry image, including the tag.
 4. **Create the fleet's bucket on the hub app. Sean runs this one himself**:
    `fly storage create --app kf-nb-<fleet> --name <bucket>`. Fly sets the
    bucket's key on the hub app itself, as the secrets `AWS_ACCESS_KEY_ID` and
