@@ -64,7 +64,7 @@ ABI_ARTIFACTS = {
     "bid_adapter": Path("out/RobinhoodStockBidAdapterV1.sol/RobinhoodStockBidAdapterV1.json"),
     "stock_route": Path("out/FixtureUsdgStockRoute.sol/FixtureUsdgStockRoute.json"),
     "auction": Path("out/ContinuousClearingAuction.sol/ContinuousClearingAuction.json"),
-    "erc20": Path("out/mocks/MockERC20.sol/MockERC20.json"),
+    "erc20": Path("out/MockERC20.sol/MockERC20.json"),
 }
 GRAPH_LABELS = {
     "stocks_hook_salt",
