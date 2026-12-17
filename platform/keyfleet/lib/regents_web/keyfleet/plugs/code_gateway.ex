@@ -67,8 +67,6 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
   @kept_request ~w(accept accept-encoding content-encoding content-type git-protocol user-agent)
   @kept_response ~w(cache-control content-encoding content-type expires pragma)
 
-  # Enough of each side of a push to read its commands and the store's report.
-  @captured 65_536
   # The most branches and tags one push records; a push of more (`--all`,
   # `--tags`) records the first of them.
   @recorded 20
@@ -137,7 +135,7 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
       _saved_or_logged = listed(actor)
 
       forward(conn, project.repository, path, pass(project.repository, holder, need), body, fn
-        response -> sent(conn, project, holder, actor, body.head, response)
+        file -> sent(project, holder, actor, body.size, file)
       end)
     else
       refused -> refused(conn, refused)
@@ -245,15 +243,10 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
 
   # When the store took a push, what it moved is recorded under the holder,
   # and an agent's push as its latest contribution.
-  defp sent(
-         %Plug.Conn{method: "POST", path_info: [_repository, "git-receive-pack"]},
-         project,
-         holder,
-         actor,
-         request,
-         response
-       ) do
-    case request |> ReceivePack.updates(response) |> Enum.take(@recorded) do
+  defp sent(_project, _holder, _actor, _size, nil), do: :ok
+
+  defp sent(project, holder, actor, size, file) do
+    case file |> ReceivePack.updates(size) |> Enum.take(@recorded) do
       [] ->
         :ok
 
@@ -262,8 +255,6 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
         Regents.Keyfleet.Agents.record_contribution(actor, project.fleet_id, :code)
     end
   end
-
-  defp sent(_conn, _project, _holder, _actor, _request, _response), do: :ok
 
   ## What is asked
 
@@ -368,7 +359,7 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
 
     try do
       conn
-      |> fill(file, %{file: file, size: 0, sha256: :crypto.hash_init(:sha256), head: ""})
+      |> fill(file, %{file: file, size: 0, sha256: :crypto.hash_init(:sha256)})
       |> declared()
     after
       :timer.cancel(deadline)
@@ -390,8 +381,7 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
     body = %{
       body
       | size: body.size + byte_size(data),
-        sha256: :crypto.hash_update(body.sha256, data),
-        head: capture(body.head, data)
+        sha256: :crypto.hash_update(body.sha256, data)
     }
 
     cond do
@@ -464,7 +454,7 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
            ),
          {:ok, node, ref} <- Mint.HTTP.request(node, conn.method, path, headers, request_body),
          {:ok, node} <- stream(node, ref, request_body, body) do
-      case answer(conn, node, ref, %{status: nil, response: ""}) do
+      case answer(conn, node, ref, %{status: nil, file: report_file(conn, body)}) do
         {:done, conn, %{status: 200} = report} ->
           finish(conn, report, done)
 
@@ -494,9 +484,14 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
     end
   end
 
+  defp report_file(%Plug.Conn{method: "POST", path_info: [_, "git-receive-pack"]}, body),
+    do: body.file
+
+  defp report_file(_conn, _body), do: nil
+
   # Preserve the original transport failure after recording the store's result.
   defp finish(conn, report, done) do
-    done.(report.response)
+    done.(report.file)
     if error = report[:header_error], do: raise(error)
     conn
   end
@@ -562,11 +557,12 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
   end
 
   defp part(ref, {:data, ref, data}, {:open, conn, %{client_gone: true} = answer}) do
-    {:cont, {:open, conn, %{answer | response: capture(answer.response, data)}}}
+    capture(answer, data)
+    {:cont, {:open, conn, answer}}
   end
 
   defp part(ref, {:data, ref, data}, {:open, conn, answer}) do
-    answer = %{answer | response: capture(answer.response, data)}
+    capture(answer, data)
 
     case chunk(conn, data) do
       {:ok, conn} -> {:cont, {:open, conn, answer}}
@@ -577,19 +573,18 @@ defmodule RegentsWeb.Keyfleet.Plugs.CodeGateway do
   defp part(ref, {:done, ref}, {:open, conn, answer}), do: {:halt, {:done, conn, answer}}
   defp part(_ref, _other, state), do: {:cont, state}
 
-  # A receive-pack result may span several chunks. Keep the bounded report
+  # A receive-pack result may span several chunks. Keep the report
   # through the store's final packet, but stop streaming a disconnected clone.
-  defp client_gone(
-         %Plug.Conn{method: "POST", path_info: [_, "git-receive-pack"]} = conn,
-         %{status: 200} = answer
-       ),
-       do: {:cont, {:open, conn, Map.put(answer, :client_gone, true)}}
+  defp client_gone(conn, %{status: 200, file: file} = answer) when not is_nil(file),
+    do: {:cont, {:open, conn, Map.put(answer, :client_gone, true)}}
 
   defp client_gone(_conn, %{header_error: error}), do: raise(error)
   defp client_gone(conn, answer), do: {:halt, {:client_gone, conn, answer}}
 
-  defp capture(kept, _data) when byte_size(kept) >= @captured, do: kept
+  # The upload is already at EOF. Append only the push report to that same
+  # private file. Neither the pack nor the response needs to fit in memory.
+  defp capture(%{status: 200, file: file}, data) when not is_nil(file),
+    do: :ok = IO.binwrite(file, data)
 
-  defp capture(kept, data),
-    do: kept <> binary_part(data, 0, min(byte_size(data), @captured - byte_size(kept)))
+  defp capture(_answer, _data), do: :ok
 end
