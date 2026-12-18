@@ -294,8 +294,10 @@ hook flags the deploy script mines for, and the content digest of every dependen
 
 The fork lab (`bin/local-stocks-lab.py`) requires an active `contracts/v1/bin/local-base-lab.py`
 run and writes `stocks-site-config.json` (and its own `stocks-state.json`) next to that run's
-`site-config.json`; the website reads the config through `AUTOLAUNCH_STOCKS_LAB_CONFIG`. It never
-writes the Agent run record. `--agent-lab-dir` points it at a run in another checkout.
+`site-config.json`. The controller leaves the Agent run record unchanged.
+The original site used `AUTOLAUNCH_STOCKS_LAB_CONFIG`. This lab file is a historical
+fixture. Regents reads `AUTOLAUNCH_BASE_STOCKS_DEPLOYMENT` alongside the Base deployment
+in [runtime.exs](../../platform/config/runtime.exs). `--agent-lab-dir` points it at a run in another checkout.
 
 A launch costs nothing on either launchpad, so `fund` grants REGENT only for Revstake bids; the
 controller checks the Safe's balance first.

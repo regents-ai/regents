@@ -373,7 +373,7 @@ defmodule Regents.Keyfleet.Code do
   def record_pushes(fleet_id, project, holder, updates) do
     case Ash.transact([Push], fn -> record(fleet_id, project, holder, updates) end) do
       {:ok, :ok} ->
-        Phoenix.PubSub.broadcast(Regents.PubSub, topic(fleet_id), {:code_pushed, fleet_id})
+        Regents.Keyfleet.Graph.Notices.code_pushed(fleet_id)
 
       {:error, errors} ->
         RecordsDownError.report(
