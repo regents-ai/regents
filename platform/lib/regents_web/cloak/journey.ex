@@ -1,7 +1,7 @@
 defmodule RegentsWeb.Cloak.Journey do
   @moduledoc """
   Cloak's 4-mode Live Schematic scroll journey (`#cloak-journey`): Local AI,
-  Private Cloud, P2P Work to Earn, and Private Payments.
+  Private Cloud AI, P2P, Onchain and AI Apps, and Desktop Wallet.
 
   Wires real Cloak macOS app windows directly into the animated SVG circuit bench
   (airgap loop, `127.0.0.1:8742` firewall gate, `Idle Cap` peer fan-out, and split
@@ -35,10 +35,10 @@ defmodule RegentsWeb.Cloak.Journey do
   @public_rails ["Base x402", "Tempo MPP"]
 
   @screens [
-    %{n: 1, tone: "local", code: "LOCAL ONLY", detail: "0 BYTES OUT", nav: "Local"},
+    %{n: 1, tone: "local", code: "LOCAL AI", detail: "ON DEVICE", nav: "Local"},
     %{n: 2, tone: "cloud", code: "CLOAK INCOGNITO", detail: "127.0.0.1:8742", nav: "Cloud"},
-    %{n: 3, tone: "earn", code: "IDLE EARN", detail: "0% CUT, USDC", nav: "Work"},
-    %{n: 4, tone: "pay", code: "PRIVATE MONEY", detail: "TLA+ SHIELDED", nav: "Private"}
+    %{n: 3, tone: "earn", code: "WORK", detail: "COMPUTE & JOBS", nav: "Work"},
+    %{n: 4, tone: "pay", code: "DESKTOP WALLET", detail: "PRIVATE FUNDS", nav: "Private"}
   ]
 
   @wires [
@@ -99,10 +99,9 @@ defmodule RegentsWeb.Cloak.Journey do
     >
       <:chapter index="01" title="Local AI">
         <p>
-          Pick a model sized for your computer and chat offline—no account, no Python setup, and no
-          cloud bill. Your apps and coding agents share that same managed model alongside OpenFace
-          Model Swarm, Secrets &amp; SSH Broker, marimo Notebooks, BioEmu2-MLX, and signed Cloak
-          Benchmarks.
+          Pick a model sized for your computer and chat offline once it’s installed. Ask it
+          to find a notice period in a contract and quote the passage. Check the original
+          before relying on the answer. No Cloak account or subscription required.
         </p>
         <div class="ckj-links">
           <a class="go" href={if(@on_cloak_page, do: "/cloak/download", else: "/cloak")}>
@@ -111,45 +110,38 @@ defmodule RegentsWeb.Cloak.Journey do
           </a>
         </div>
       </:chapter>
-      <:chapter index="02" title="Private Cloud">
+      <:chapter index="02" title="Private Cloud AI">
         <p>
-          Inspect and scrub cloud prompts before a byte leaves your computer. Cloak Incognito puts
-          one PolicyEpoch switch, automatic secret blocking, reversible PII masking, and daily
-          spend caps ahead of 16 cloud providers—including NEAR AI, Venice, Boundless, Surplus,
-          Phala, Pearl, and zkAPI over Tor.
+          Need a second opinion? Start a fresh chat and share just the excerpt.
+          Check who can read the text, how long they keep it and what the request costs.
         </p>
         <div class="ckj-links">
-          <a class="go" href="/docs/cloak/claude-code">
-            Connect coding agents <Regent.Icons.icon name="arrow-right" class="icon" />
+          <a class="go" href="/docs/cloak/cloud">
+            Compare providers <Regent.Icons.icon name="arrow-right" class="icon" />
           </a>
         </div>
       </:chapter>
-      <:chapter index="03" title="P2P Work to Earn">
+      <:chapter index="03" title="P2P, Onchain and AI Apps">
         <p>
-          Earn USDC on Taskmarket, serve idle Apple Silicon on Darkbloom (macOS 27+), or compare
-          peer compute on Antseed—all in one supervised cockpit with Bio &amp; Molecule, Yukon,
-          Arkhai SCM, POIDH, IMD, and Malibu (pre-beta credits only) while you hold keys and Touch ID.
+          Compare compute offers on Antseed, share idle capacity with Darkbloom or
+          inspect a Taskmarket job. Check the acceptance test and estimate the cost
+          of retries before you commit.
         </p>
         <div class="ckj-links">
-          <a class="go" href={if(@on_cloak_page, do: "/cloak/install", else: "/cloak/download")}>
-            {if(@on_cloak_page,
-              do: "Install & checksums",
-              else: "Download for Mac, Windows & Linux"
-            )}
-            <Regent.Icons.icon name="arrow-right" class="icon" />
+          <a class="go" href="/docs/cloak/work/taskmarket">
+            Review a job <Regent.Icons.icon name="arrow-right" class="icon" />
           </a>
         </div>
       </:chapter>
-      <:chapter index="04" title="Private Payments">
+      <:chapter index="04" title="Desktop Wallet">
         <p>
-          Fund cloud AI or pay agents privately over Tor with Privacy Pools v2 (bulk screening,
-          ENS over Tor, and ASP-free Ragequit), RAILGUN preview, Zcash Testnet Beta, and zkAPI.
-          Public Base x402, Tempo MPP, and Relay bridges stay clearly separated behind Touch ID and
-          47 TLA+ models.
+          Base x402, Tempo MPP and Relay transfers are public. Check the network,
+          recipient and fees before signing. If a payment is interrupted, look up
+          the original transaction before trying again.
         </p>
         <div class="ckj-links">
-          <a class="go" href="/docs/trust-boundaries">
-            Read trust boundaries <Regent.Icons.icon name="arrow-right" class="icon" />
+          <a class="go" href="/docs/cloak/wallets">
+            Check wallet backups <Regent.Icons.icon name="arrow-right" class="icon" />
           </a>
         </div>
       </:chapter>
@@ -369,8 +361,8 @@ defmodule RegentsWeb.Cloak.Journey do
             </div>
             <div class="ckj-vault__body">
               <div class="ckj-vault__head">
-                <span class="ckj-label">Private Payments</span>
-                <span class="ckj-vault__status">TLA+ Shielded</span>
+                <span class="ckj-label">Desktop Wallet</span>
+                <span class="ckj-vault__status">Private Funds</span>
               </div>
               <div class="ckj-rails">
                 <span :for={rail <- @private_rails} class="ckj-rail">{rail}</span>

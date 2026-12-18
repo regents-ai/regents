@@ -2,7 +2,7 @@
 
 **[AkashML](https://akashml.com/docs)** (`api.akashml.com/v1`) brings managed decentralized GPU inference from the Akash compute network into Regents Cloak with clean OpenAI compatibility and simple prepaid credits—no AKT wallet, node leases, or deployment SDL manifests required.
 
-> **How AkashML connects Cloak's five pillars:** AkashML sits alongside the other providers in **Private Cloud AI**, selectable per thread in [Chat](/docs/cloak/chat) and per coding tool in [Connected Apps (Cloak Incognito)](/docs/cloak/apps). Before requests reach `api.akashml.com`, [Private Data Mask](/docs/cloak/firewall) inspects them for credentials and PII, **Local Rewriter** optionally paraphrases style, and **Security Settings** enforces `All modes` (`privateCloud`) plus optional **Tor** transport (`settings.akashMlTor`).
+> Choose the model for the [chat](/docs/cloak/chat) or [coding tool](/docs/cloak/apps) you are using. Review the text going to AkashML, including any project information the tool added.
 
 ## Key Features Inside Cloak
 

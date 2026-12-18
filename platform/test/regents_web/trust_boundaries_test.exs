@@ -76,7 +76,7 @@ defmodule RegentsWeb.TrustBoundariesTest do
             "127.0.0.1:8742",
             ~s(href="/docs/cloak/claude-code"),
             ~s(href="/docs/trust-boundaries"),
-            "Four pillars, one desktop app",
+            "Where to start",
             "Cost &amp; payment methods"
           ] do
         assert String.contains?(html, required), "missing #{inspect(required)} on /cloak"

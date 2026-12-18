@@ -1,124 +1,60 @@
 > **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
 
-Regents Cloak is a free, open-source desktop app inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793). Run AI locally, connect coding tools through Cloak Incognito and choose when to use a cloud provider.
+Cloak is a free, open-source desktop app for working with AI. Start with a file on your computer. You can check an answer against the original, get a second opinion from a cloud model or prepare a piece of work for someone else.
 
-Check the [download page](/cloak/download) for the version available on your platform, read [honest comparisons vs. Llama.app, Unsloth, Official Websites, and RailOxide Wallet](/cloak/vs), or inspect [release notes](/changelog/cloak) for each desktop build.
+**New to Cloak?** [Download the app](/cloak/download) and follow the [setup guide](/docs/cloak/install). The version above identifies the guide. Check the download page for the latest build on your platform.
 
-Agents can read the [Cloak manifest](/cloak/capabilities.json). Use the tag under `releases` for each platform. A build target can be ahead of the download. A feature marked `source` still needs evidence that it shipped and worked on that platform.
+## Four modes
 
-## Top Stories (Human + Agent)
+- **[Local AI](/docs/cloak/local/models)** runs on your computer. Choose the model and the files it can use.
+- **[Private Cloud AI](/docs/cloak/cloud)** gives you access to remote models. Choose a provider according to who can read the request, what it keeps and what it charges.
+- **P2P, Onchain and AI Apps** brings together [connected tools](/docs/cloak/apps), [compute offers](/docs/cloak/work/antseed) and [paid work](/docs/cloak/work/taskmarket). Inspect a proposal before committing.
+- **[Desktop Wallet](/docs/cloak/wallets)** lets you check balances and review payments. Operating wallets and [Private Funds](/docs/cloak/private) have different recovery methods.
 
-Cloak brings local models, coding-agent protection, supervised work, and private funds into one desktop app where your agents do the heavy lifting and you keep one clear switch over privacy and money.
+## Try a document review offline
 
-1. **Hand off work between your agents completely offline (`Apps → Agent Home`):** Save approved folders, private terms, and notes once in a **Project Context Pack** (macOS `0.11.0-1188` Beta; `cloak home` CLI and backend live on Windows and Linux). Claude Code can rehearse a handoff without overwriting workspace files; Cloak scans it locally for secrets, lets you approve the exact bytes, writes a signed owner-only (`0600`) file, and verifies it before Codex reads a word—even in **Local only** mode.
-2. **Let agents propose, while one privacy switch rules every tool (`Apps → Cloak Incognito`):** Wire up to 14 coding tools through `127.0.0.1:8742` without scattering API keys across dotfiles. Every connected tool obeys one live **Allowed connections** switch (**Local only**, **Anon only** on macOS, **All modes**, **Pause apps**, or **Offline Session**). Proposals from every connected tool land in one **Proposals Inbox**, and tightening your privacy posture immediately turns older proposals **Stale** so nothing executes out of date. *Honest external-agent boundary:* Cloak controls inference traffic through `127.0.0.1:8742` and context calls through `/v1/context/mcp`, while an external coding agent's own host shell commands, filesystem reads, and direct non-proxy network activity remain outside Cloak's inference proxy.
-3. **Run local AI, private work, and private funds from one calm shell:** Pick a hardware-matched local model (`vmlx-worker` / `llama-worker` / `nano-worker`, zero Python) or sync an Ed25519-verified [OpenFace Model Swarm](/docs/cloak/local/openface-swarm) snapshot offline. Step up to **Private Cloud** or supervised **Work** ([Taskmarket](/docs/cloak/work/taskmarket), [Darkbloom](/docs/cloak/work/darkbloom), [Bio & Molecule](/docs/cloak/work/bio-molecule), [Yukon](/docs/cloak/work/yukon), [Malibu](/docs/cloak/work/malibu), [Arkhai SCM](/docs/cloak/work/arkhai), [IMD](/docs/cloak/work/imd), [POIDH](/docs/cloak/work/poidh)) only when you choose, move earnings through [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2) over Tor, and pair [Regents Mobile](/docs/cloak/devices-and-mobile) (iOS and Android) to monitor jobs or approve high-trust actions with biometrics. Open the **Regents** sphere (`⌘⌥7` / `Ctrl+Alt+7`) to check Today, agent identities (SIWA), and mobile pairing under the same security switch.
+Imagine you have a supplier agreement and want to know when you need to give notice. You can try this with a sample before opening any private files.
 
-## How Cloak's Five Pillars Work Together
+1. Open [Local → Models](/docs/cloak/local/models). Choose a model that fits your computer. Install the model and its runtime while connected. Once both are ready, local chat works offline without a Cloak account or subscription.
+2. Start a [local chat](/docs/cloak/chat). Paste this example agreement. *“This agreement renews annually unless either party gives at least 30 days’ written notice before the renewal date.”*
+3. Ask **“How much notice do I need to give, and in what form? Quote the words that support each answer.”**
+4. Compare the answer with the agreement. A complete answer includes **at least 30 days**, **in writing** and **before renewal**. The passage gives no renewal date, so the model cannot tell you a calendar deadline.
 
-Every screen in Cloak maps cleanly to the left navigation rail inside the main window (`⌘⌥1`–`⌘⌥6` on macOS, `Ctrl+Alt+1`–`6` on Windows and Linux):
+For your own documents, use [Local Access](/docs/cloak/local/access) to choose a folder. Open the cited passage and check the latest version, including any amendments. If a scan produces no matches, check whether the text is readable before concluding the clause is missing.
 
-| Pillar | Where it lives in Cloak | What it does | How it connects to the other pillars |
-| --- | --- | --- | --- |
-| **1. Local AI** | **Chat** (`Local`) & **Local** workspace (`Models`, `Swarm`, `Benchmarks`, `Files`, `Notebooks`, `Voice & Media`, `Inbox & Profile`, `Offline Packs`) | Runs hardware-matched MLX and `llama.cpp` GGUF models, [OpenFace / Model Swarm + Pirate Face](/docs/cloak/local/openface-swarm), [Cloak Benchmarks](/docs/cloak/local/benchmarks), first-class **marimo Notebooks**, local **`BioEmu2-MLX`**, voice, Library RAG, Memory (`USER.md`/`MEMORY.md`), Projects, and Offline Packs completely on-device. | Supplies `$0` local models to **Chat**, **`Local ($0)`** Connected Apps, Voice Notes summarization, and `$0` **Taskmarket** work—with **zero** cloud code path to your Local Access folders. |
-| **2. Private Cloud AI** | **Chat** (Cloud picker) & **Cloud AI** workspace (`Overview` and provider tabs) | Connects per thread across **`20` provider definitions (`18` cloud provider groups on `0.11.5`)**: core cloud providers (**Anon Inference `zkAPI`**, **NEAR AI E2EE v4 streaming**, **Boundless**, **Venice**, **Surplus**, **Orbio**, **OpenGradient**, **Chutes**, **Prime Intellect**, **OpenRouter**, **Engy**, **DeepInfra**, **AkashML**, and **[Phala](/docs/cloak/cloud/phala)**) plus **[Pearl B9–B11](/docs/cloak/cloud/pearl)**, **[Malibu](/docs/cloak/work/malibu)** (pre-beta credits only), and **[Antseed](/docs/cloak/work/antseed)** (`DoorRoute::Antseed` P2P buyer). | Reuses the same Cloak Incognito policy engine, **1-Click Paranoid Mode**, **Private Data Mask**, **Local Rewriter** (`Qwen 3.5 9B`), Tor circuits, and **Credits / Cross-Rail Bridge**. |
-| **3. Cloak Incognito & Personal Agent Home** | **Apps** workspace (`http://127.0.0.1:8742`) + **Regents** (`⌘⌥7` / `Ctrl+Alt+7`) | Exposes one localhost Anthropic + OpenAI + Context/Domain MCP gateway (`cloak_swarm_*`, `cloak_antseed_*`, `cloak_imd_*`, `cloak_darkbloom_*`, `cloak_bio_*`, `cloak_yukon_*`, `cloak_poidh_*`, plus `GET /v1/cloak/paranoid/status`) for 14+ coding tools alongside **Unified Cross-App Agent Proposals**, colored 13-block Regents Crowns & **All Apps** gallery, native virtualized scrolling, and `macosx26.0.0` Metal shaders with `0%` GPU occlusion pause. | Intercepts leaked credentials **pre-send (`0 bytes sent`)**, masks PII reversibly, enforces per-app USD caps, and enforces **`PolicyEpoch`** across every proposal and agent handoff. |
-| **4. Security Settings, Tor & Paranoid Mode** | Left-rail Security Pill + **Settings → General**, **Advanced**, **Status & Proofs** | Enforces **1-Click Paranoid Mode Phase 2** (5 Vitalik pillars, local-first prompt rewriting, Tor & bounded cover traffic lock, zkAPI privacy receipts), three master Security Profiles (`Local only`, `Anon only` Tor-only, `All modes`) + **`Strict Offline Session`** via **`PolicyEpoch`**, offline-first **Local PQC Audit** (`Local → Secrets & SSH`), NIC-less Sealed Linux MicroVMs (APFS `clonefile` saves `-270..570 MiB` VM boot RAM), `50` TLA+ models (`233` configs), and `4` SHA-256-pinned on-demand runtime packs. | Governs every subsystem at once inside `Supervisor` and `cloak-door`: turning on `Local only` or `Strict Offline Session` immediately blocks cloud chats, cloud tool calls, PhoneHandoff LAN binds, Remote MCP, wallets, and idle network serving. |
-| **5. Work & Science** | **Work** (`⌘⌥6` / `Ctrl+Alt+6`) | Run [Darkbloom 10x](/docs/cloak/work/darkbloom) (macOS 27+), [Taskmarket](/docs/cloak/work/taskmarket), [Native Antseed Colony](/docs/cloak/work/antseed), [Bio & Molecule + marimo + BioEmu2-MLX](/docs/cloak/work/bio-molecule), [Yukon Research Workbench](/docs/cloak/work/yukon), [Malibu](/docs/cloak/work/malibu), [Arkhai SCM](/docs/cloak/work/arkhai), [IMD Phase 2C/2D](/docs/cloak/work/imd), and [POIDH 10x](/docs/cloak/work/poidh). | Availability depends on OS and connection settings; every integration carries explicit honesty disclosures and unified human/agent action graphs. |
+## Get a second opinion
 
-## Mac 0.11.5 Stable (Build 1517) + Desktop Beta Builds
+For a question that needs a larger model, open a new cloud chat. A continuing conversation can include earlier messages or a summary. Copy only the passage you want to share and ask **“Which facts would I still need to calculate a deadline?”**
 
-- **Mac 0.11.5 Stable (`0.11.5-1517`, Apple Silicon, also live on Homebrew & Beta):** [Mac 0.11.5 Stable (1517)](https://github.com/regents-ai/cloak/releases/tag/0.11.5-1517) ships signed & Apple-notarized (`102 MB` Ed25519-signed DMG and 4 notarized runtime packs; Homebrew Cask `0.11.5,1517`). New in `0.11.5`: **Cloak Agent v1** (`cloak-agent`) with native `llama-worker` structured tool calling across all 10/10 built-in `.llama` models (`supportsTools: true`), live `PolicyEpochStore::observe` sync, durable `OperationLedger` reconciliation, and monotonic `(generation, revision)` snapshot ordering; **Taskmarket 10x Workbench** with Action-Graph readiness, native virtualized scrolling, end-to-end link lookup, prompt-injection + secret safety scanning, and P0–P2 state-machine fixes; and **Privacy Shield, `mcp-proxy` / `mcp-bridge`, and coding-agent wirer hardening** (trailing-period path & semver validation, explicit `--config` path validation, Continue YAML indentation, and Hermes active-model routing status) — building atop the 6-sector Apps Radial Command Wheel, Wave C virtualized POIDH/Pearl/Yukon, 1-Click Paranoid Mode Phase 2, public Aztec Private preview (`zk.money`), live `hegota-devnet-0` + offline `EIP-8182`, Nemotron-3.5-Decision-8B-NVFP4 + 4-category Local Models tabs, OpenFace 10x Hub, Local PQC Audit, Native Antseed Colony (`20` routes / `18` groups), IMD Phase 2C/2D, and **`50` TLA+ models (`233` configs)**.
-- **Windows 11 & Linux `0.11.5` Beta (`windows-0.11.5` & `linux-0.11.5`, full 3-OS `0.11.5` parity):** [Windows (`windows-0.11.5`)](https://github.com/regents-ai/cloak/releases/tag/windows-0.11.5) (native `x64` Setup `219 MB` `.exe` & `269 MB` `.msi`, Tauri minisign `.sig`, signed `windows/beta-update.json`, plus native `spawn_in_appcontainer` worker confinement) and [Linux (`linux-0.11.5`)](https://github.com/regents-ai/cloak/releases/tag/linux-0.11.5) (Vulkan `llama.cpp`; DEB and RPM for x64 and ARM64, AppImage for x64 only) ship full 3-OS `0.11.5` parity: **Cloak Agent v1**, **Taskmarket 10x Workbench**, hardened **Privacy Shield / `mcp-proxy` / agent wirers**, **6-sector Apps Radial Command Wheel**, **Wave C virtualized POIDH/Pearl/Yukon**, `0.0px` 320px narrow-pane polish, **1-Click Paranoid Mode Phase 2** (with honest macOS-only `zkAPI` disclosure), **4-category Local Models tabs + `Nemotron-3.5-Decision-8B-NVFP4`**, **OpenFace 10x Hub**, offline-first **Local PQC Audit**, **`DoorRoute::Antseed`**, strict `Local only` zero egress, Linux Secret Service locked-keyring protection, **confined Linux P2P model sharing** via Landlock ABI 4+ (Linux 6.7+; **Windows P2P stays off**), and Cloak Incognito parity.
+Check [who can read the request and how you’ll be billed](/docs/cloak/cloud). A provider can verify parts of a model run and still receive readable text. Review the outgoing message for details that identify a person or company. Keep the original local if the provider’s terms don’t fit the material.
 
-## Earlier Mac 0.11.x / 0.10.x Releases
+## Connect an app or review a job
 
-Choose **Cloak → Check for Updates**. Both Stable and Beta offer **0.11.5 (1517)**. If checks are paused, [download Cloak for Mac](/cloak/download/mac). Follow the [installation guide](/docs/cloak/install) to verify the new build.
+- **Bring a coding assistant.** [Cloak Incognito](/docs/cloak/apps) handles requests a client sends to it. Start with a harmless prompt. Choose file access separately and review proposed edits before applying them. [Connect Claude Code](/docs/cloak/claude-code).
+- **Evaluate paid work.** Open a [Taskmarket brief](/docs/cloak/work/taskmarket). Identify what the requester will test, how you will prove the result and what retries might cost. Preparing a draft leaves the decision to submit with you.
+- **Compare compute.** Check the price and who receives your prompt when using [Antseed](/docs/cloak/work/antseed). If you want to offer capacity on supported Macs, review [Darkbloom’s limits](/docs/cloak/work/darkbloom). Earnings depend on demand.
+- **Check evidence.** Inspect a [POIDH bounty](/docs/cloak/work/poidh), compare [Yukon trials](/docs/cloak/work/yukon) or review [Arkhai terms](/docs/cloak/work/arkhai). Checking a file, recording a local trial and simulating a rental each stop before an external commitment.
 
-## Platform Support & Feature Availability
+## Before moving money
 
-Cloak shares one Rust core (`cloak-core`, `cloak-door`, `wallet/engine`) across desktop operating systems while adapting UI, sandboxing, and accelerators to each OS:
+You can finish the document review without creating a wallet. If you use one, check [what each backup covers](/docs/cloak/wallets) first. The encrypted `.cloakvault` archive covers supported operating wallets. [Private Funds](/docs/cloak/private) has separate recovery instructions.
 
-> **Scope & Platform Honesty (Common Desktop Release Contract):** A shared Rust backend does **not** establish 3-OS parity where desktop UI or installers are missing. Cloak separates **portable 3-OS capabilities** (Local AI, Cloak Incognito `:8742`, cross-OS Cloud routes including NEAR AI, Phala, Venice, Surplus, OpenGradient, and Chutes Standard HTTPS, Privacy Pools v2 core, and Taskmarket core) from items **excluded from the 3-OS common support promise today**:
-> - **macOS-only:** `zkAPI` (`Anon only` / Anon Cloud), **Darkbloom** host serving (`macOS 27+`), **Malibu Host**, **POIDH**, **IMD**, and full **Antseed** Serve/Colony.
-> - **Specialized science & simulated/unvalidated markets:** **Bio / Molecule / BioEmu2-MLX / marimo Notebooks**, simulated **Arkhai SCM**, **Yukon**, and **Pearl** (pending live-key QA).
-> - **Public testnet/preview rails in Mac `0.11.5 (1517)` (mainnet compile-locked off):** **PQAI Ethereum** (live `hegota-devnet-0` manifest & offline `EIP-8182` verifier), **SEAL (Sepolia)**, **Tacit & STARFISH V2**, and **Zama (Sepolia)**.
-> - **Public preview / mainnet-locked / incomplete financial rails:** **Aztec Private preview (`zk.money`)** (public testnet preview in `0.11.5`; optional `anon_funds_aztec` pack binaries remain excluded from base `Cloak.app` DMG and mainnet is compile-locked off), **PQAI Ethereum / SEAL (Sepolia) / Tacit & STARFISH V2 / Zama (Sepolia)** (mainnet locked), **CoW / Across** mainnet, **Zcash** mainnet, **RAILGUN** mainnet, **Hardware HID** live I/O, and **`ERC-5564` stealth address receive/sweep** (do **not** send funds to `st:` stealth addresses — scanning and sweeping are not implemented yet).
+Check the network, asset, recipient, amount and fee. Review any change before signing. If a payment’s status is unclear, look up the original transaction or receipt before retrying. A second attempt could pay twice.
 
-> **Windows Note:** **Windows 11 (`x86_64`)** ships as a Tauri v2 desktop app (`Regents Cloak`) supporting Local GGUF (`CUDA`, `Vulkan`, CPU `llama.cpp`), Cloak Incognito (`127.0.0.1:8742`), Tor, DPAPI wallet sealing, Windows Hello, Windows Speech Recognition offline dictation + **Supertonic 3** ONNX TTS, Privacy Pools v2 core, Taskmarket core, and 13 cross-OS cloud providers including **Chutes Standard HTTPS** (**Chutes E2EE** blocks requests with `HTTP 501 chutes_e2ee_not_configured` on all OSes until wired; **`zkAPI`**, **Darkbloom**, and **Malibu Host** are macOS-only).
+## Find the right guide for your device
 
-> **Linux Note:** Cloak offers `.deb` and `.rpm` packages (`x64` and `ARM64`, targeting Ubuntu 24.04 LTS / Fedora 41+ with kernel `>= 6.7`) and a portable AppImage (`x64` only). Linux features include `CUDA`, `ROCm`, `Vulkan`, and CPU `llama.cpp`, `bubblewrap` + **Landlock ABI v4** worker sandboxing, Freedesktop Secret Service (`oo7` / GNOME Keyring / KWallet) key storage, Polkit, **Supertonic 3** ONNX TTS (microphone STT transcription is currently macOS and Windows only), Privacy Pools v2 core, Taskmarket core, and 13 cross-OS cloud providers including **Chutes Standard HTTPS** and **Phala** (**Chutes E2EE** blocks with `501` on all OSes; **`zkAPI`**, **Darkbloom**, and **Malibu Host** are macOS-only).
+The Mac, Windows and Linux builds differ. For example, serving requests through Darkbloom requires Apple silicon and macOS 27 or later. Check the [desktop support matrix](/docs/cloak/install), [mobile companion guide](/docs/cloak/devices-and-mobile) and [capability manifest](/cloak/capabilities.json) for your build. A testnet uses test funds. A preview may let you inspect a step without completing it.
 
-> **Mobile** — Follow the [iPhone guide](/docs/iphone) for the current TestFlight build. For Android, use the Android link on the [download page](/cloak/download). Phone models, desktop pairing and desktop Work providers have separate requirements.
-
-| Capability | macOS (Apple silicon, 15+; Speech 26+) | Windows 11 (`x86_64`) | Linux (`x64` / `ARM64`, kernel `>= 6.7`) | iOS / Android Companion |
-| --- | --- | --- | --- | --- |
-| **Local LLM runtime** | `vmlx-swift` MLX, `llama.cpp` Metal, `nanoattention` | `llama.cpp` (CUDA/Vulkan/CPU) | `llama.cpp` (CUDA/ROCm/Vulkan/CPU) | MLX (iOS 8 GB+) / LiteRT-LM (Android) |
-| **Local AI (`Chat`, `Files`, `Projects`, `Memory`)** | Full | Full | Full | Paired chat & mobile RAG/models |
-| **Voice Notes & Dictation** | Apple `SpeechAnalyzer` (`macOS 26+`) + Supertonic 3 CoreML | Windows Speech + Supertonic 3 ONNX | Supertonic 3 ONNX TTS (STT on macOS/Win) | System voice / paired |
-| **Private Cloud AI (Providers)** | 13 cross-OS providers (incl. [Phala](/docs/cloak/cloud/phala) & Chutes Standard HTTPS; E2EE returns `501` until wired) + **macOS-only `zkAPI`**; [Pearl](/docs/cloak/cloud/pearl) & [Malibu](/docs/cloak/work/malibu) | 13 cross-OS providers (incl. Chutes Standard HTTPS; E2EE returns `501` until wired; **`zkAPI` macOS-only**) | 13 cross-OS providers (incl. Chutes Standard HTTPS & Phala; E2EE returns `501` until wired; **`zkAPI` macOS-only**) | Venice & Boundless + Desktop relay |
-| **Cloak Incognito (`127.0.0.1:8742`)** | Full (`14+` tools, Agent Home GUI, Unified Proposals, `PolicyEpoch`, Hermes, MCP) | Full (`cloak-door` + `cloak home` CLI; Agent Home GUI in progress) | Full (`bwrap` + Landlock + `cloak home` CLI; Agent Home GUI in progress) | Connects to desktop over E2EE tunnel |
-| **Sealed Sandbox VM / Isolation** | `Virtualization.framework` NIC-less VM (APFS `clonefile` `-270..570 MiB` RAM) | `cloak-win-sandbox` AppContainer + Job Objects | `bwrap` + Landlock ABI 4+ | OS app sandbox |
-| **Private Funds (Experimental / Beta)** | PPv2 core (Base/Eth/Sepolia), RAILGUN preview (`Test Chain`/`Sepolia`; mainnet locked), ZEC testnet, public Aztec (`zk.money`) / PQAI / SEAL / Tacit / Zama previews (mainnet locked; optional Aztec pack binaries excluded from base DMG); `ERC-5564` receive/sweep not implemented | Shared `wallet/engine` Rust core + PPv2 Tor ENS; mainnet/dev rails gated | Shared `wallet/engine` Rust core + PPv2 Tor ENS; mainnet/dev rails gated | Face ID / biometric co-signing |
-| **Work & Science** | [Taskmarket](/docs/cloak/work/taskmarket) (3-OS core); Mac-only/specialized: [Darkbloom](/docs/cloak/work/darkbloom) (`macOS 27+`), [Malibu](/docs/cloak/work/malibu), [Bio/Molecule/marimo](/docs/cloak/work/bio-molecule), [Antseed](/docs/cloak/work/antseed), [Yukon](/docs/cloak/work/yukon), simulated [Arkhai SCM](/docs/cloak/work/arkhai), [IMD](/docs/cloak/work/imd), [POIDH](/docs/cloak/work/poidh) | [Taskmarket](/docs/cloak/work/taskmarket) core; simulated [Arkhai SCM](/docs/cloak/work/arkhai) quotes, read-only Antscan | [Taskmarket](/docs/cloak/work/taskmarket) core; simulated [Arkhai SCM](/docs/cloak/work/arkhai) quotes, read-only Antscan | Push approvals & monitoring |
-
-## Where to Start (Pick Your Path)
-
-1. **Want completely offline, zero-account AI first?** Follow [Install & First-Time Setup](/docs/cloak/install), stay on **`Local only`** or **`All modes`**, download your matched local model in [Models & Studio](/docs/cloak/local/models), and start in [Private Chat Workspace](/docs/cloak/chat).
-2. **Want Claude Code, Codex, OpenCode, or Hermes behind a secret firewall?** Jump straight to [Connected Apps & Cloak Incognito](/docs/cloak/apps) and the 5-minute [Claude Code, Hermes & Yukon Quickstart](/docs/cloak/claude-code).
-3. **Want anonymous or hardware-verified cloud AI?** Compare how [NEAR AI](/docs/cloak/cloud/near-ai), [Anon Inference (`zkAPI`)](/docs/cloak/cloud/zkapi), [Venice](/docs/cloak/cloud/venice), [Boundless](/docs/cloak/cloud/boundless), and the rest of the [Cloud AI Overview](/docs/cloak/cloud) protect IP, payment, and prompt text differently.
-4. **Looking for work?** Compare the [Taskmarket guide](/docs/cloak/work/taskmarket) with [Darkbloom](/docs/cloak/work/darkbloom) for Mac.
-
-## Choose where to work
-
-For an offline review, download a model first. Choose **Local only**, open a local chat and use [Local Access](/docs/cloak/local/access) to select the folders you want to include.
-
-For coding tools, follow the [Cloak Incognito setup guide](/docs/cloak/apps). Check the selected provider and review [Private Data Mask](/docs/cloak/firewall) before sending a prompt. Keep sensitive information out of cloud requests.
-
-## Preview the next Work tools
-
-These instructions cover Mac builds 878, 919, and 985 (`0.11.0 Beta`), plus Windows and Linux `0.11.0-beta.1` for Arkhai SCM and read-only Antscan Network offer browsing (POIDH, IMD, and full Antseed Use/Colony/Serve remain Mac-only). Check your [desktop build](/changelog/cloak) first. On Mac, public lookups require **All modes** with **Strict Offline Session** off. Review any draft in Chat before sending it.
-
-### Compare GPU quotes in Arkhai SCM
-
-In the Mac preview, open **Work → Arkhai SCM → Market**. Enter the rental term and up to three public quotes. Use the hourly price for the whole virtual machine and the total fees for the term. Enter expiry times in UTC. If a quote expires or you edit the terms, review it again.
-
-**My deals** keeps a local review. **Sell** estimates gross revenue. **Agents & activity** prepares an unsent comparison in Local Chat. No capacity is reserved.
-
-### Compare proof bounties on Mac
-
-In **Work → POIDH**, choose **Load bounties**. Pin one listing and choose **Compare** on another. Match the network and bounty number before reading the requirements. If details are unavailable, refresh them before drafting.
-
-For an open bounty with requirements, choose **Open unsent brief in Chat**. If Chat is closed, open it first and return to POIDH to choose the brief. Cloak uses indexed listings and does not submit proof.
-
-### Check worker activity on Mac
-
-In **Work → IMD → Workers**, enter a seat number or a public address and choose **Inspect**. IMD receives the identifier. In **Activity**, enter a job ID or a public job or goal link from `explorer.imd.fun` and choose **View**.
-
-**Refresh** compares the new status with the previous one. If it fails, check the time on the last result and choose **Retry** when available. **Draft in Chat** prepares a status summary without starting a job.
-
-To compare inference prices, follow the [Antseed walkthrough](/docs/cloak/work/antseed).
-
-## Try combining with…
-
-- [Install & First-Time Setup](/docs/cloak/install) — verify binary checksums and run the 5-minute welcome checklist before loading models.
-- [Security Profiles, Tor & Sandboxing](/docs/cloak/settings/security) — understand how **`Local only`**, **`Anon only`**, and **`All modes`** enforce rules across Chat, CLI, and Cloak Incognito simultaneously.
-- [Cloud AI Overview, Credits & Bridges](/docs/cloak/cloud) — fund or bridge across Base, Arc, Tempo, and Ethereum without touching browser wallet extensions.
-- [Architecture, CLI & Formal Proofs](/docs/cloak/reference) — inspect the 4-layer trust boundary evidence, `cloak` CLI, and formal TLA+/Lean/Z3 scope.
+Cloak’s [connection settings](/docs/cloak/settings/security) were inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793). See [what each check establishes](/docs/cloak/trust-and-receipts), [compare alternatives](/cloak/vs) or open the [technical reference](/docs/cloak/reference).
 
 <details class="docs-agent-details">
 <summary>More Details</summary>
 
-**Written for agents:**
+**For connected agents**
 
-- **Product identity:** Regents Cloak (`github.com/regents-ai/cloak`, MIT license), release docs target `{{cloak_docs_release}}`. Separate from unrelated third-party projects using the word "Cloak".
-- **Canonical local gateway (Cloak Incognito):** `http://127.0.0.1:8742` (`acceptLocalOnly = true`, cross-origin browser `Origin` headers rejected). Serves Anthropic `/v1/messages`, `/v1/messages/count_tokens`, OpenAI `/v1/chat/completions`, `/v1/models`, and Context MCP `/v1/context/mcp`.
-- **Left-rail workspace spheres (`CloakSphere`):** `.chat` (`⌘⌥1`), `.local` (`⌘⌥2`), `.cloudAndCredits` (`⌘⌥3`), `.connectedApps` (`⌘⌥4`), `.privateFunds` (`⌘⌥5`), `.localWork` (`⌘⌥6`), plus `.settings` (`⌘,`).
-- **Master Security Profiles (`SecurityProfile`):**
-  1. `localOnly` (UI: `Local only`): Allows local models, loopback servers (`127.0.0.1`), Local Access, Voice Notes, Offline Packs, Cloak Incognito `Local ($0)`. Hard-blocks all cloud chat, cloud Cloak Incognito (`403 security_profile_blocked`), Tor/VM launch, wallets, remote MCP, and Darkbloom `Network + Local`.
-  2. `anonCloud` (UI: `Anon only`): Allows Local AI + `zkAPI` Anon Inference (and Privacy-gated Wallets view) with **Tor**, **Live Cover Traffic**, and **Local Prompt Rewriter** locked **ON**; blocks account-linked providers (`NEAR`, `Venice`, `Boundless`, `Surplus`, `Orbio`, `OpenGradient`, `Chutes`, `Prime`, `OpenRouter`, `Engy`, `DeepInfra`, `AkashML`) and network serving.
-  3. `privateCloud` (UI: `All modes`): Enables available cloud providers, Smart Failover, wallets/bridges, Private Funds, Taskmarket, Darkbloom, and explicit Update checks.
-- **Release status** — Check [platform downloads](/cloak/download) before relying on a feature. Mac Stable is `0.11.1 (1277)` (also live on Homebrew `0.11.1,1277`), and Windows/Linux builds remain labeled **Beta** pending clean-machine installer qualification. Windows P2P model sharing remains off pending AppContainer worker staging; Linux P2P requires Landlock ABI 4+ (Linux 6.7+); `zkAPI`, `Darkbloom`, and `Malibu Host` are macOS-only; Chutes Standard HTTPS works across all 3 OSes while Chutes E2EE returns `501 chutes_e2ee_not_configured` until wired. See the [Antseed walkthrough](/docs/cloak/work/antseed) for Mac and read-only Antscan Network browsing on Windows/Linux Beta.
-- **Limits** — Private Funds remains experimental and has no independent external audit. Zcash is testnet only; `ERC-5564` stealth address scanning/sweeping is not implemented yet (do not send funds to `st:` addresses). Installing a runtime pack does not establish approval to use live funds. External coding agents' own host shell commands, filesystem reads, and direct non-proxy network calls remain outside Cloak's `127.0.0.1:8742` inference proxy.
+- Read the [capability manifest](/cloak/capabilities.json) for platform support and the [technical reference](/docs/cloak/reference) for commands. Compare the installed version with the guide’s {{cloak_docs_release}} baseline.
+- Cloak Incognito listens on `http://127.0.0.1:8742`. [Model requests and context grants](/docs/cloak/apps) carry different permissions. Ask for only the project material needed for the current task.
+- Check the active connection profile. `Local only` limits Cloak to local work. `Anon only` permits supported Tor routes on Mac. `All modes` can include direct provider connections.
+- Report whether a result is a draft, pending approval, submitted or confirmed. For an unknown payment result, keep the original reference and check its status before another attempt. Never ask for recovery words.
 
 </details>

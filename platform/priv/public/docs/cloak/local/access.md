@@ -1,8 +1,16 @@
 > **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
 
-**Local Access** (**Local → Offline Packs → Local Access** and **Local → Files / Inbox & Profile**) gives your offline Local AI chat rich context from your own folders, PDFs, codebases, personal memory, Apple PIM connectors, and **Portable AI Profile**—while building a **hard code-level wall** between your private files and every external network rail.
+Start with the smallest folder that contains the material you need. In **Local → Offline Packs → Local Access**, approve the folder for a local chat. Check the active [project](/docs/cloak/local/projects) before searching.
 
-> **Zero cloud code path (architectural guarantee):** Everything enabled under **Local Access** (`Folders`, `Portable AI Profile`, `Memory USER.md/MEMORY.md`, `Mac info`, `Apple Foundation Models`, and macOS `Calendar`/`Reminders`/`Contacts`) runs **exclusively inside Local AI chat**. Private Cloud Inference (`NEAR AI`, `Venice`, `Boundless`, `Surplus`, `Orbio`, `OpenGradient`, `Chutes`, `Prime`, `OpenRouter`, `Engy`, `DeepInfra`, `AkashML`, `zkAPI`), the Sealed Linux MicroVM, and **Connected Apps (Cloak Incognito, even on `Local ($0)`)** have **zero code path** to read Local Access sources automatically. When you intentionally share selected local context with an external coding agent via **Context MCP**, every single folder or profile read is gated through **Permission Center** with explicit grants and budgets.
+## Find the actual source
+
+Suppose your supplier agreement has changed. Search for **renewal**, **notice** and **termination** in **Local → Files**. Open the relevant passage and check the filename, date and surrounding paragraph. A later amendment can change the answer.
+
+- **No matches?** Wait for indexing to finish. Check the project’s folder list and whether you can select text in the PDF. A scanned page may need text recognition.
+- **A file changed?** Search again and reopen the passage before relying on an earlier answer.
+- **Want a consistent format?** Save a preference such as “Quote the source, then list unanswered questions” in **AI Profile**. Keep the contract itself in the approved folder.
+
+Local Access supplies context to local chat. Copying a passage to a provider or granting a [connected app](/docs/cloak/apps) access through Context MCP is a separate sharing decision.
 
 ## What You Can Enable Under Local Access
 

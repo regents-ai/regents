@@ -2,7 +2,7 @@
 
 **[Orbio](https://www.orbio.so)** (`api.orbio.so/api/v1`) gives Cloak users an OAuth 2.1 unified AI workspace combining **attested End-to-End Encrypted inference (`Orbio Incognito`)** alongside a broad **737+ model cloud router (`Orbio Gateway`)**, **Hosted Tools** (including web search), and **Managed Infra**. Inside Cloak, Orbio runs behind an isolated OAuth PKCE client (`OrbioOAuthAndPrivateText.tla`) that **strictly forbids silent fallback** from attested Incognito E2EE onto standard Gateway servers.
 
-> **How Orbio connects Cloak's five pillars:** Orbio connects to Cloak using **public PKCE OAuth** (storing zero client secrets in the app) and integrates with [Chat](/docs/cloak/chat), [Connected Apps (Cloak Incognito)](/docs/cloak/apps), and [Private Data Mask](/docs/cloak/firewall). **Security Settings** (`All modes`) enforces strict isolation: disconnected when switched to `Local only`, optional **Tor** routing (`settings.orbioTor`) in **Cloud AI → Orbio**, and local hardware quote verification inside Cloak before Private Text payloads leave your machine.
+> Check whether the selected model supports Incognito and whether the required helper is ready. Your account can still link charges to you. [Check what a receipt verifies](/docs/cloak/trust-and-receipts).
 
 ## Four Surfaces Inside Orbio Suite
 

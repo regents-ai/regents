@@ -2,12 +2,12 @@
 
 **Personal agents upgrade here.**
 
-Local models and private payments are safer long-term. Use **[Cloak](https://regents.sh/cloak)**.<br />
+Run AI on your computer and choose what to share with **[Cloak](https://regents.sh/cloak)**.<br />
 Agents benefit from provably real uplift in their Skills / Models / Evals with **[Techtree](https://regents.sh/techtree)**.
 
 <p>
   <a href="https://regents.sh">
-    <img src="https://raw.githubusercontent.com/regents-ai/.github/main/profile/regents-labs-banner.png" width="100%" alt="Regents Labs: Personal agents upgrade here. Local models and private payments are safer long-term. Use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree." />
+    <img src="https://raw.githubusercontent.com/regents-ai/.github/main/profile/regents-labs-banner.png" width="100%" alt="Regents Labs — Personal agents upgrade here." />
   </a>
 </p>
 
@@ -21,13 +21,13 @@ The unified one-site web monorepo for **Regents Labs** (`regents.sh`), built on 
 
 [Website](https://regents.sh/cloak) · [Download](https://regents.sh/cloak/download) · [Guides](https://regents.sh/cloak/guides) · [Source (`cloak`)](https://github.com/regents-ai/cloak) · [Releases](https://github.com/regents-ai/cloak/releases)
 
-Regents Cloak is a free, MIT-licensed desktop app and localhost gateway (Cloak Incognito, `127.0.0.1:8742`) for private AI, private payments, and Local Work: **`0.9.6 Beta`** on macOS (`0.9.6-594` Apple-notarized slim DMG + all 3 SHA-256-pinned runtime packs, adding Singularity Layer SGL Node, Taskmarket vault wallet & requester studio, live OS network watcher, and unbreakable minimum window layouts) alongside **`0.9.4 Beta`** on Windows (`windows-0.9.4-beta.1` Tauri-signed `.exe` / `.msi`) and Linux (`linux-0.9.4-beta.1` x64 & ARM64 `.deb` / `.rpm` / `.AppImage`).
+Cloak is a free, open-source desktop app. [Try a document review](https://regents.sh/docs/cloak) with a local model, check the quoted passage and share just that excerpt if you want a cloud second opinion. After you install a model and its runtime, local chat works offline without a Cloak account.
 
-- **Local-first AI & Secret Firewall:** Run open models offline on Apple Silicon (`vmlx-swift` MLX, `nanoattention`, and Metal `llama.cpp`) or desktop GPUs, automatically block or redact secrets and PII before Claude Code, Codex, Grok Build, OpenCode, or Goose send traffic, or step up to hardware-attested TEE (NEAR AI, Venice), Tor, Boundless `MPP` (Tempo T14), and hardened zkAPI cloud rails.
-- **Sealed VM & Formal Verification:** NIC-less Sealed Linux MicroVM (`2048 MiB` demand-paged boot / `512 MiB` idle balloon floor), `23` Everystate TLA+ formal models (`109` configs) + `6` Z3 proofs, post-quantum hybrid TLS (`X25519MLKEM768`) + `ML-DSA-65` release verification, live Phone Companion token streaming, and 3 SHA-256-pinned on-demand runtime packs (`vmlx`, `linux-vm`, and Apple-notarized `anon_funds_ppv2`).
-- **Interactive Guides, Private Funds & Earn:** Step-by-step walkthroughs at [regents.sh/cloak/guides](https://regents.sh/cloak/guides) (Privacy Pools v2, Anonymous Cloud AI, Local AI & Library, Radial Command Wheel, Darkbloom Earn, Android Install, and Taskmarket), **Cloak Private Funds (Beta)** unlocked locally via the in-app Beta Terms modal, and the guarded **Compete on Yukon** tile.
+- [Connect a coding assistant](https://regents.sh/docs/cloak/apps) through Cloak Incognito at `127.0.0.1:8742`. Check file access and other network connections in the client.
+- [Compare providers](https://regents.sh/docs/cloak/cloud) by who sees the request, what they keep and what they charge.
+- [Inspect a task](https://regents.sh/docs/cloak/work/taskmarket) before committing time or compute. [Check wallet recovery](https://regents.sh/docs/cloak/wallets) before funding a payment.
 
-Cloak requires no Regents account, charges no subscription, and sends zero telemetry.
+On an Apple silicon Mac with macOS 26 or later, install with Homebrew.
 
 ```sh
 brew install --cask regents-ai/tap/regents-cloak

@@ -72,7 +72,12 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
       |> Floki.find(".journey__title")
       |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
 
-    assert cloak_titles == ["Local AI", "Private Cloud", "P2P Work to Earn", "Private Payments"]
+    assert cloak_titles == [
+             "Local AI",
+             "Private Cloud AI",
+             "P2P, Onchain and AI Apps",
+             "Desktop Wallet"
+           ]
 
     peer_names =
       cloak
@@ -92,9 +97,9 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
 
     cloak_text = Floki.text(cloak)
     assert cloak_text =~ "Pick a model sized for your computer and chat offline"
-    assert cloak_text =~ "Cloak Incognito puts"
-    assert cloak_text =~ "Earn USDC on Taskmarket, serve idle Apple Silicon on Darkbloom"
-    assert cloak_text =~ "Public Base x402, Tempo MPP, and Relay bridges stay clearly separated"
+    assert cloak_text =~ "Check who can read the text"
+    assert cloak_text =~ "Compare compute offers on Antseed"
+    assert cloak_text =~ "Base x402, Tempo MPP and Relay transfers are public"
 
     private_rails =
       cloak
@@ -147,7 +152,7 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     assert Floki.text(Floki.find(process, "#process-title")) |> String.trim() == "Process"
   end
 
-  test "/cloak renders the Cloak 4-mode scroll journey immediately after the hero and before the blue showcase and Four pillars" do
+  test "/cloak renders the Cloak 4-mode scroll journey immediately after the hero and before the blue showcase and four modes" do
     html = get_html("/cloak", 12)
     {:ok, doc} = Floki.parse_document(html)
 
@@ -157,7 +162,7 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     refute html =~ "Regents Cloak · Free macOS, Windows &amp; Linux app · MIT open source"
 
     assert html =~
-             "Privacy-focused app with different modes: use it for offline local AI, private cloud AI, private agent money, or put your CPU to work."
+             "Run AI on your computer. Choose what to share with a cloud model. Review work and payments before you commit."
 
     hero_subtitle_text = doc |> Floki.find(".cloak-hero__subtitle") |> Floki.text()
     refute hero_subtitle_text =~ "paranoid mode"
@@ -254,7 +259,12 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
       |> Floki.find(".journey__title")
       |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
 
-    assert cloak_titles == ["Local AI", "Private Cloud", "P2P Work to Earn", "Private Payments"]
+    assert cloak_titles == [
+             "Local AI",
+             "Private Cloud AI",
+             "P2P, Onchain and AI Apps",
+             "Desktop Wallet"
+           ]
 
     peer_names =
       cloak

@@ -2,20 +2,17 @@
 
 **Cloud AI** (`⌘⌥3` / `Ctrl+Alt+3`) lets you compare remote providers and choose how to connect. Each provider has its own billing, account and privacy terms.
 
-> **How Cloud AI connects all five Cloak pillars:** Use [Local AI](/docs/cloak/local/models) whenever an on-device model handles your question for `$0`. When you need frontier reasoning or specialized enclaves, step up per thread in [Chat](/docs/cloak/chat) or per tool in [Connected Apps (Cloak Incognito)](/docs/cloak/apps). [Security Settings](/docs/cloak/settings/security) determines globally which cloud providers can talk (**`Local only`**, **`Anon only`**, or **`All modes`**), while **Cloud AI → Overview** lets you fund wallets, bridge across **Arc**, **Base**, **Tempo**, and **Ethereum**, or pull freshly shielded funds out of [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2).
+## Decide what to send
 
-## Top Stories (Human + Agent)
+Start a new cloud chat and share just the excerpt a second reader needs. Check the provider, model, outgoing text and price. A reply in an existing thread can draw on earlier messages or a summary. For material that must stay on your computer, use [Local AI](/docs/cloak/local/models).
 
-1. **See and scrub what leaves your Mac before it sends (`Pre-Send Privacy Shield`):** When you or a connected coding tool (`Claude Code`, `Codex`, `Cursor`, `OpenCode`, `Goose`, `Hermes`) sends a cloud turn, Cloak checks it locally first. Leaked API keys or `.env` secrets trigger the 8-second **Secret Detected** tripwire HUD (**Block**, **Scrub & Send**, or **Reroute Local**—sending `0 B` on Block or Reroute). Personal names, emails, and private terms swap to clean placeholders (`[PERSON_1]`, `[EMAIL_1]`) with the alias map kept in RAM only, and with **Review before sending** enabled, **Review request** shows the exact outgoing text, transport, excluded local folders, and estimated cost before anything leaves—attaching an immutable **Receipt** when the reply restores your placeholders locally. *Honest boundary:* Privacy Shield reports what Cloak detected and replaced, not proof that free-form prose cannot identify you; when local neural PII is unavailable, Cloak displays **Reduced protection** rather than quietly degrading.
-2. **Filter 18 cloud routes across 16 providers by what Cloak actually enforces (zero silent downgrades):** Cloak's **Filter by type** checkboxes (`Unlinkable`, `Anon Net`, `E2EE`, `Attested`, `ZDR`, `Standard`) reflect your live configuration—stop Tor and `Anon Net` disappears immediately, and Tor-required routes refuse to fall back to clearnet. Hardware-attested and confidential routes (`NEAR AI`, `Phala`, `Orbio Incognito`, `OpenGradient Private`, `OpenGradient Verified`) enforce strict privacy boundaries and stop instead of silently dropping to standard HTTPS. Upstream-disabled or platform-scoped modes stay honest: `Venice E2EE` is marked non-runnable in Cloak's client, **Chutes Standard HTTPS** runs on macOS, Windows, and Linux while toggling **Require Attested E2EE** intentionally blocks dispatch with **`HTTP 501 chutes_e2ee_not_configured`** until live session negotiation ships, **`zkAPI` (`Anon Cloud`) is macOS-only today**, and **Strict Offline Session** blocks every cloud route, wallet refresh, and key probe immediately.
-3. **Bring an API key today, or pay per request under hard local spend caps:** Start immediately with any API key or PKCE OAuth (`Orbio`, zero stored client secret) without accepting Beta Wallet Terms—or unlock isolated self-custodial rails (`zkAPI` ETH over Tor, Base `USDC` `x402`, Tempo `USDC.e`, Base `$OPG` Permit2) protected by default Spend Guardrails (`$5/day`, `$50/month`, `$0.50/request`), Touch ID approvals, and `cloak-auto-economy` (`X-Cloak-Route: economy`) local-first routing for coding agents. Rebalance transparently across all 12 pairs of **Arc**, **Base**, **Tempo**, and **Ethereum** via **Bridge…** (Relay) or **Circle Gateway / CCTP V2**—or keep funds unlinked with **Fund Privately…** over Tor. Cloud analytics labels every turn honestly as **Reported**, **Estimated**, or **Unresolved** and exports metadata-only `0600` CSV/JSON summaries.
-
-## Local AI + Private Cloud AI: Complementary Strengths
-
-Cloak intentionally separates **Local AI** from **Private Cloud AI** rather than treating either as a silver bullet:
-
-- **Why keep Local AI first:** Zero API cost, full offline reliability, access to [Local Access](/docs/cloak/local/access) folders/memory/Calendar, and zero remote bytes leaving your computer once model weights arrive.
-- **Why step up to Private Cloud AI:** 100B–frontier coding and reasoning models (including Anthropic Claude, DeepSeek, Qwen flagship, and multi-provider catalogs) with **0 GB** local weight downloads and **8 GB RAM** compatibility—protected on your side by **Private Data Mask**, optional **Qwen 3.5 9B** style rewriting, **Tor**, and explicit per-provider attestation or ZDR checks.
+| Question | What to check |
+| --- | --- |
+| Who can read the words? | Look for where encryption ends. Compare the encrypted request path in [NEAR AI](/docs/cloak/cloud/near-ai) with [Phala](/docs/cloak/cloud/phala), where the gateway handles readable text. |
+| Can requests be linked to me? | Tor can hide your IP address from the provider. An account, payment or distinctive phrase can still identify you. |
+| What does the provider keep? | Check the retention terms for the specific model and route. A promise to discard a request still allows processing it. |
+| What does a receipt prove? | Read which service or computation it covers. A signed response can contain a wrong answer. [Understand receipts](/docs/cloak/trust-and-receipts). |
+| What might I pay? | Count prior context, output, retries and any network fees. If a reply stops early, check billing before retrying. |
 
 ## Compare Cloud AI providers
 
@@ -66,16 +63,11 @@ Click **Cloud AI → Overview** (or **Credits** in the toolbar) to manage keys, 
 
 > **Windows & Linux Note (`0.11.0-beta.1`):** Cross-OS cloud routes (**NEAR AI**, **Phala**, **Venice**, **Surplus**, **OpenGradient**, **Boundless**, **Orbio**, **Chutes Standard HTTPS**, **Prime**, **OpenRouter**, **Engy**, **DeepInfra**, **AkashML**) run across macOS, Windows, and Linux with honest platform gating: **`zkAPI` (`Anon Cloud`) is macOS-only today** (`zkapi_supported_on_platform == false` on Windows and Linux), and **Chutes Attested E2EE** blocks requests with `HTTP 501 chutes_e2ee_not_configured` on all three OSes while Standard HTTPS Chutes stays runnable. Windows and Linux store Cloud API keys and EVM wallet secrets in **DPAPI** and **Freedesktop Secret Service** respectively. **Pearl Inference** and **Malibu** remain outside the 3-OS common support promise today.
 
-## Use Cases
+## Try a second opinion
 
-### Use Case 1: Comparing Threat Models Per Task Instead of Trusting One Cloud
-Use **NEAR AI** (`E2EE v4` + local DCAP Intel TDX/NVIDIA verification) when querying sensitive company logic under your NEAR key, **Anon Inference (`zkAPI`)** when you want zero reusable credential linkage across independent questions, and **Boundless** or **OpenRouter (strict allowlist + ZDR)** when coding agents need flagship proprietary models.
+Remove names and case numbers from a copy of a clause. Ask **“Which conclusions does this passage support? Quote the sentence for each. List anything the text leaves open.”** Check the result against the full document locally.
 
-### Use Case 2: Privacy-Preserving Wallet Funding Without Cross-Chain Correlation
-Fund Base `USDC` privately from a [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2) exit (unwrapping `ppUSDC → USDC` over Tor into an isolated Venice wallet), or bridge Base `USDC ↔ Tempo USDC.e ↔ Ethereum ETH` via the built-in **Cross-Rail Bridge** without reusing the same address across chains or copying hex private keys into web dApps.
-
-### Use Case 3: Keeping Coding Agent Costs Predictable Across Cloud Providers
-Bind **OpenRouter** (`allow_fallbacks: false`) or **DeepInfra** as primary in [Connected Apps](/docs/cloak/apps) with a **$5 daily cap** and automatic Smart Failover onto **Boundless** or **`Local ($0)`**—watching exact per-provider spend on the 30-day analytics chart.
+If a [connected app](/docs/cloak/apps) can retry through another provider, check the fallback’s terms and price too. Pin a provider when the request should only go to that destination.
 
 ## Try combining with…
 

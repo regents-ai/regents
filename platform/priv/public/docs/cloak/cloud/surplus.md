@@ -2,7 +2,7 @@
 
 **[Surplus](https://surplusintelligence.ai)** (`@AskSurplus`, `api.surplusintelligence.ai/v1`) routes inference dynamically across wholesale compute liquidity to optimize price-per-token—while offering a dedicated **Zero Data Retention (`:zdr` / `/zdr/v1/chat/completions`)** lane and **Base `USDC` HTTP `x402` (bounded Permit2 `upto`)** micro-payments alongside standard Surplus API keys.
 
-> **How Surplus connects Cloak's five pillars:** Surplus pairs cost-efficient multi-provider cloud routing with Cloak's local **Private Data Mask**, **`Qwen 3.5 9B`** prompt rewriting, per-thread **Tor** vs Direct routing, and strict **Spend Guardrails**. You can fund Surplus directly in Base `USDC` via `x402` or unshield cleanly out of [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2) inside **Private Funds**.
+> Check the selected model’s retention terms and how you will pay. A retention policy concerns what happens after processing. Review the outgoing [request](/docs/cloak/chat) separately.
 
 ## Key Features & `:zdr` / Permit2 Design
 

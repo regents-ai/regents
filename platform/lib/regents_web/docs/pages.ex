@@ -187,7 +187,7 @@ defmodule RegentsWeb.Docs.Pages do
       id: "cloak",
       name: "Cloak",
       tagline:
-        "Offline local AI, OpenFace Swarm, 16 private cloud providers, Cloak Incognito, Personal Agent Home, private payments, and Work across macOS, Windows, Linux, iOS, and Android.",
+        "Run AI on your computer, choose what to share with a provider, connect apps, review jobs and manage wallets.",
       home_path: "/docs/cloak",
       app_path: "/cloak",
       app_label: "Open Cloak",
@@ -202,14 +202,14 @@ defmodule RegentsWeb.Docs.Pages do
              name: "Overview & how it fits",
              title: "Cloak · Docs",
              description:
-               "See how Local AI, Private Cloud AI, Cloak Incognito, security settings, private payments and Work fit together.",
+               "Try a document review offline, get a cloud second opinion and check what leaves your device.",
              source: {:cloak_file, "overview"}
            },
            %{
              key: "cloak/install",
              name: "Install & first-time setup",
              description:
-               "Download, verify SHA-256 checksums & signatures, and complete first-run setup on macOS (DMG/Homebrew/Sparkle), Windows, Linux, iOS TestFlight, and Android, plus Cloak Dev A–Z.",
+               "Choose the right installer, verify its checksum and prepare a local model for offline use.",
              source: {:cloak_file, "install"}
            },
            %{
@@ -226,7 +226,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/chat",
              name: "Private Chat workspace",
              description:
-               "Encrypted local threads, 2-part Cloud Provider + Model picker, hover local downloads, startup Suggestions, attachments, Voice Dictation, Pop-Out Windows, and Phone Handoff.",
+               "Choose a local or cloud model, check the context you share and inspect the sent request.",
              source: {:cloak_file, "chat"}
            }
          ]},
@@ -250,7 +250,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/local/access",
              name: "Local Access, Library & Memory",
              description:
-               "Connect opt-in Library RAG folders, Portable AI Profile, USER.md/MEMORY.md, Private Inbox, and Permission Center strictly inside offline Local AI.",
+               "Choose a project folder, find a cited passage and decide which instructions to reuse.",
              source: {:cloak_file, "local/access"}
            },
            %{
@@ -295,7 +295,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/cloud",
              name: "Cloud AI, Credits & Bridges",
              description:
-               "How Private Cloud AI complements Local AI across 14 core providers (+ Pearl Inference & Malibu in 0.11.0 Beta), Local Rewriter, Tor vs Direct routing, offline EVM wallets, Arc/CCTP bridging, and 30-day spend charts.",
+               "Compare who can read a request, how it travels, what a receipt proves and what the provider charges.",
              source: {:cloak_file, "cloud/overview"}
            },
            %{
@@ -410,7 +410,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/apps",
              name: "Connected Apps & Cloak Incognito",
              description:
-               "Localhost gateway (127.0.0.1:8742) with unified app cards, 14+ coding tools, Context MCP, Hermes Remote MCP Bridge, Smart Failover, and Shielded Grant Ledger.",
+               "Connect a coding tool, check its model route and decide what project context it can read.",
              source: {:cloak_file, "apps"}
            },
            %{
@@ -442,7 +442,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/private/railgun",
              name: "RAILGUN explained",
              description:
-               "How RAILGUN 0zk addresses, UTXO shielded notes, Spending vs Viewing Keys, Private Proofs of Innocence, and Broadcasters work in Cloak.",
+               "Understand the difference between viewing and spending keys, wallet recovery and test network support.",
              source: {:cloak_file, "private/railgun"}
            },
            %{
@@ -471,7 +471,7 @@ defmodule RegentsWeb.Docs.Pages do
              name: "Wallet security & recovery",
              title: "Cloak Wallet Security · Docs",
              description:
-               "Offline EVM wallet creation/import, device-only Keychain/DPAPI/oo7 custody, .cloakvault encrypted recovery, failure modes, and the 30-day zkAPI deposit limit.",
+               "Check what your wallet backup includes, review a payment and resolve an uncertain result before trying again.",
              source: {:cloak_file, "wallets"}
            }
          ]},
@@ -488,7 +488,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/work/taskmarket",
              name: "Taskmarket: Request & Earn",
              description:
-               "Request paid work or earn USDC on Daydreams Taskmarket with vault-sealed wallets, Margin Guard, Disclosure Firewall, submission quarantine, and 13 cloak_tm_* MCP tools.",
+               "Inspect a job, estimate the cost and draft a response before claiming or submitting work.",
              source: {:cloak_file, "work/taskmarket"}
            },
            %{
@@ -554,7 +554,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/settings",
              name: "Complete Settings reference",
              description:
-               "Find update controls, connection settings, keyboard shortcuts and notifications in Cloak’s ten Settings panes.",
+               "Find connection settings, check a receipt or review wallet backups before changing devices.",
              source: {:cloak_file, "settings/overview"}
            },
            %{

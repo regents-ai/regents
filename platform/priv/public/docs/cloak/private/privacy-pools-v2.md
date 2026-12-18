@@ -1,24 +1,18 @@
 > **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
 
-**[Privacy Pools v2](https://docs.privacypools.com)** (pioneered by **[0xbow](https://0xbow.io)** from Ethereum privacy research) resolves an age-old dilemma in on-chain privacy: how do regular users separate their public wallet history from their ongoing payments **without losing self-custody OR sharing pools with illicit actors?** In Cloak **0.10.6**, Privacy Pools v2 is **live-capable** on **Base (`8453`)**, **Ethereum Mainnet (`1`)**, and **Sepolia (`11155111`)**—hardened with inline `anon_funds_ppv2` pack installation inside Deposit/Withdraw/Transfer, per-transaction rotating Tor circuits, best-fit note selection, inbound note discovery, unified ETH recovery, and Lean 4 formal proofs.
+[Privacy Pools v2](https://docs.privacypools.com/introduction/what-is-pp-v2) lets you prove a deposit belongs to an eligible set without naming that deposit in a normal withdrawal. Funding and withdrawal transactions still leave public records.
 
 > **Beta Terms, BN254 Advisory & On-Demand Runtime:** Privacy Pools v2 activates only after accepting Cloak's offline **Beta Terms** modal and verifying the on-demand `91 MB` **`anon_funds_ppv2`** runtime pack (`@0xbow/privacy-pools-v2-sdk@1.1.0`, SHA-256 + Apple-notarized). Keeping the Groth16 node worker external preserves `Cloak.app`'s clean production posture (`PROD_EXCLUSION_OK`). Because Privacy Pools v2 uses Groth16 proofs over BN254, Cloak surfaces the December 6, 2026 [Ethereum Foundation BN254 security warning ↗](https://blog.ethereum.org/2026/12/06/bn254-security-warning) directly in the wallet and recommends keeping shielded balances modest.
 
-## Top Stories (Human + Agent): Pay Privately Without Linking Your Wallet
+## What a withdrawal reveals
 
-1. **Shield earnings and fund AI through a one-time address (`Private → Privacy Pools → Fund AI`, Live in `0.11.0-1188` Mac Beta):** Move ETH or USDC on Base, Ethereum, or Sepolia into Privacy Pools v2 over Tor (or bridge Work/Cloud balances via the explicit 2-step flow: Step 1 public staging transfer → Step 2 shield into pool). Wait for bulk **ASP Screening** to clear, then open **Fund AI**, choose **Venice**, **Surplus**, **OpenGradient**, **Taskmarket Requester** (Base), or **zkAPI** (Ethereum), pick a standard bucket preset (or use the zero-network **Offline Split & Delay Planner**), and confirm with Touch ID. Cloak allocates a fresh zero-ETH ephemeral address, checks anti-footgun guardrails, generates the proof inside a network-denied sandbox, and broadcasts over a fresh Tor circuit. Inspect or re-shield leftover funds anytime under **Ephemeral vaults → Manage…**.
-2. **Pay any `0x` address or `.eth` name privately over Tor:** On **Withdraw**, enter a `0x` address or type an `.eth` name resolved through Ethereum Mainnet ENS over an isolated Tor circuit with explicit on-screen confirmation before signing. Cloak downloads the entire Association Set in bulk—never querying a server with your individual deposit commitment.
-3. **Keep an unconditional self-custodial exit with `Ragequit`:** Even if an Association Set Provider goes offline or declines to include your deposit, **Ragequit** returns your deposit straight back to your original depositor address without ASP approval. Because Ragequit is a public exit that links the withdrawal to your original deposit address on-chain, Cloak labels it clearly and requires an explicit acknowledgment checkbox before signing.
+A public observer can compare amounts, addresses and timing. A small pool or a distinctive transfer can make two transactions easier to connect. Using a private payment method also leaves any prompt you send subject to the [provider’s terms](/docs/cloak/cloud).
 
-> **How Privacy Pools v2 connects Cloak's five pillars:** This is the central **Private Payments** bridge in Cloak. You can earn Base `USDC` in **Work** ([Darkbloom](/docs/cloak/work/darkbloom) or [Taskmarket](/docs/cloak/work/taskmarket)), move funds through Cloak's **gasless Tor Work → Private** bridge into `ppUSDC`, unshield cleanly into a brand-new isolated **Private Cloud AI** wallet ([Venice](/docs/cloak/cloud/venice), [Surplus](/docs/cloak/cloud/surplus), [OpenGradient](/docs/cloak/cloud/opengradient), or [zkAPI](/docs/cloak/cloud/zkapi)), and govern RPC + Tor isolation under **Security Settings**.
-
-## How Privacy Pools v2 Works (Educational Guide)
-
-Traditional mixers forced users into an all-or-nothing choice: trust a centralized custodian, or share an unfiltered anonymity set with hackers and exploiters. Privacy Pools v2 replaces blind mixing with three cooperative primitives:
+Check the selected network and asset, current eligibility, destination and fees. If a result is unclear, keep the transaction reference and check its status before retrying. [Review wallet recovery](/docs/cloak/wallets) before switching devices.
 
 ### 1. Association Set Providers (`ASP`) & Compliance Without Surveillance
 - **What an ASP does:** An off-chain Association Set Provider (such as 0xbow's ASP service) screens incoming deposits against public illicit/exploit lists and periodically publishes a **Merkle root of approved deposits** on-chain (`ASPRegistry`).
-- **Privacy guarantee:** The ASP decides *which deposit labels belong to the clean set*, **never who owns a withdrawn note or where it moves later**. Even 0xbow's ASP cannot deanonymize valid transfers or withdrawals inside an approved set.
+- **What screening covers.** The provider determines which deposits appear in the eligible set. Public observations can still reveal information about the people involved.
 
 ### 2. Zero-Knowledge Inclusion Proofs (`transact_1x1` … `5x5`)
 - When you spend or withdraw shielded funds inside Privacy Pools v2, Cloak runs a **Groth16 zero-knowledge proof** completely on your own computer (checking all 27 pinned circuit `.wasm` / `.zkey` / `vkey` SHA-256 hashes before proving!).
@@ -26,10 +20,9 @@ Traditional mixers forced users into an all-or-nothing choice: trust a centraliz
   1. Your note derives validly from unspent commitments inside the pool.
   2. Your note's ancestor deposit appears inside the ASP-approved Association Set root.
 
-### 3. `Ragequit` — The Censorship-Resistant Failsafe
-What if an ASP goes offline, delays vetting indefinitely, or removes a root while your funds sit inside the pool?
-- **Your funds can never be frozen or seized by an ASP:** The protocol guarantees every original depositor a permissionless emergency exit circuit called **`Ragequit` (`RagequitProof`)** right on the smart contract.
-- **Critical Privacy Trade-Off (Honest Disclosure):** Using `Ragequit` bypasses ASP permission completely and returns funds safely to your depositor wallet—**but exposes the exact deposit label publicly on-chain**, sacrificing privacy for that note in exchange for 100% self-custodial safety. Never hit `Ragequit` casually when ordinary ASP approval or timing cooldowns resolve cleanly!
+### 3. The public Ragequit exit
+
+An eligible original depositor can use **Ragequit** to exit without approval from the Association Set Provider. This path publicly identifies the deposit and sends funds back to its original depositor address. Check that you still control that address and can access the required recovery material.
 
 ## Base `ppUSDC` / `ppETH` Yield-Token Mechanics (Why `0x8335…` Direct Is Disabled)
 
@@ -58,16 +51,9 @@ Cloak adds heavy defense-in-depth protections around 0xbow's core contracts (`d6
 
 > **Windows & Linux Note (`0.11.0-beta.1`):** Privacy Pools v2 runs identically across **macOS, Windows, and Linux** using the shared Rust `PrivacyPoolsBroker` + Groth16 proving worker, Chainlink heartbeat validation, `PPRouter` Base `ppUSDC`/`ppETH` unwrapping, Tor ENS `.eth` recipient resolution, settlement/sweep/rounding/quote-expiry hardening, and anti-footgun `PrivacyAudit`. Only the runtime pack artifact matches your desktop OS & architecture cleanly (`arm64` macOS, `x64` Windows, `x64`/`arm64` Linux).
 
-## Use Cases
+## Check your understanding first
 
-### Use Case 1: Separating Taskmarket / Darkbloom Work Earnings From Cloud AI Spending
-Collect Base `USDC` rewards in **Work**, send via **gasless Tor Work → Private** into `ppUSDC`, allow normal pool deposits to accumulate, and exit to a completely new isolated **Venice** or **Surplus** wallet so public bounty history never links to your AI queries.
-
-### Use Case 2: Safe Practice on Sepolia Testnet Before Touching Mainnet Capital
-Switch the network dropdown inside **Private → Privacy Pools v2** to **Sepolia** (`chainId: 11155111`) first to experience ASP roots, local Groth16 proving times, best-fit note selection, and fresh destination allocation with `$0` real value at risk.
-
-### Use Case 3: Retaining 100% Exit Sovereignty Under Worst-Case Relayer/ASP Failure
-Verify upfront inside **Privacy Audit** that your deposit commitment and key material allow permissionless **`Ragequit`** recovery directly on-chain even if every third-party ASP or relayer vanishes—while using clean ASP inclusion proofs for private day-to-day transfers.
+Use test funds on a supported test network to compare the normal withdrawal review with the public Ragequit path. Check the destination on each screen. If the network, recipient or fee changes, review the new terms.
 
 ## Try combining with…
 

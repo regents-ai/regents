@@ -2,7 +2,7 @@
 
 **Offline Data & Backups** (**Local → Offline Packs**) turns Cloak into a self-contained offline research station—letting you progressively download public encyclopedias, developer documentation, and legal/medical archives straight onto your drive, back up your encrypted Local knowledge to portable `.cloaklibrary` archives, and verify that everything works before you go off-grid.
 
-> **How Offline Data & Backups connects Cloak's five pillars:** Downloaded packs in **Offline Packs** link with one click into **Local Access** so your offline **Local AI** models (`Inkling 2 Mini`, `Qwen4-35B-A3B`, `Qwen 3.8 Flash Next`) cite DevDocs or legal corpora during **Chat** with zero internet. **Backup & Restore** packages your Portable AI Profile, `USER.md`/`MEMORY.md` memory, Projects, and Local Knowledge history into an owner-only encrypted `.cloaklibrary` file separate from your [crypto `.cloakvault`](/docs/cloak/wallets) key backups—and **Local Model Studio → Datasets…** exports Privacy-Shield-scrubbed training traces (`ChatML`, `ShareGPT`, `DPO`, `GRPO`, or Taskmarket `LoRA JSONL`) for local fine-tuning.
+> Download the references you need while online. Add them to [Local Access](/docs/cloak/local/access), then open a cited passage offline. A library backup and a [wallet backup](/docs/cloak/wallets) cover different data.
 
 ## 1. Progressive Offline Knowledge Packs
 

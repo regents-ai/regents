@@ -5,6 +5,19 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "cloak-guide-update",
+          "date": "2026-12-18",
+          "version": "Website update",
+          "title": "A practical guide to Cloak",
+          "summary": "Try reviewing a document offline and choose what to share for a second opinion.",
+          "improvements": [
+            "The Cloak guides explain how to check a source, estimate the cost of a task and review a payment."
+          ],
+          "fixes": [
+            "Wallet instructions now distinguish the encrypted wallet archive from separate shielded wallet backups."
+          ]
+        },
+        {
           "id": "homepage-shortcuts",
           "date": "2026-12-18",
           "version": "Website update",

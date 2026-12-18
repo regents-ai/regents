@@ -107,12 +107,13 @@ defmodule RegentsWeb.ProductAgentDocsController do
   defp render_llms("cloak") do
     origin = RegentsWeb.Endpoint.url()
     rel = RegentsWeb.Cloak.release_checksums()
-    mac_beta = RegentsWeb.Cloak.mac_beta_release()
 
     """
     # Regents Cloak
 
-    > Local models and private payments are safer long-term. Use Cloak. Free, open-source (MIT) desktop app (#{rel.release} Stable on Apple Silicon macOS, with Windows 11 & Linux Beta builds).
+    > #{RegentsWeb.Cloak.subtitle()}
+
+    Start with a local draft. Before sharing an excerpt, identify the provider, the included context and the likely cost. A draft, a signed request and a confirmed result are separate steps. Check the original receipt before retrying a payment.
 
     Regents Cloak runs locally on the user's computer (not as a hosted `/mcp/cloak` cloud endpoint). Local coding agents connect to Cloak Incognito at `http://127.0.0.1:8742` or run the bundled `cloak` CLI.
 
@@ -134,15 +135,14 @@ defmodule RegentsWeb.ProductAgentDocsController do
     - Trust boundaries & evidence taxonomy: #{origin}/docs/trust-boundaries.md
     - Site-wide summary: #{origin}/llms.txt
 
-    ## Key 0.11.5 Stable Capabilities & Honest Boundaries
+    ## Check support before acting
 
-    - **Releases:** Mac Stable `#{rel.tag}` (`#{rel.dmg_size_label}` Apple-notarized DMG + Homebrew `0.11.5,1517` + Sparkle Ed25519 full signed DMG + 4 notarized runtime packs; optional ML-DSA-65 sidecars await interactive key enrollment), synchronized Mac Beta feed `#{mac_beta.tag}`, Linux Beta `#{RegentsWeb.Cloak.linux_beta_release().tag}` (`x64`/`ARM64` `.deb`/`.rpm`/`.AppImage`), and Windows Beta `#{RegentsWeb.Cloak.windows_beta_release().tag}` (`x64` `.exe`/`.msi` + Tauri minisign `.sig`).
-    - **Cloak Agent v1, Taskmarket 10x Workbench & Hardening (`0.11.5` 3-OS Parity):** Ships **Cloak Agent v1** (`cloak-agent`) with native `llama-worker` structured tool calling across all 10/10 built-in `.llama` models, live `PolicyEpochStore::observe` sync, durable `OperationLedger` reconciliation, monotonic `(generation, revision)` snapshot ordering, and native Windows `spawn_in_appcontainer` worker confinement; upgrades **Taskmarket 10x Workbench** with Action-Graph readiness, native virtualized scrolling, end-to-end link parsing, prompt-injection & secret preflight scanning, and P0–P2 state-machine fixes; and hardens **Privacy Shield** (trailing-period path & semver validation), `mcp-proxy`/`mcp-bridge` explicit `--config` validation, Continue YAML indentation, and macOS Hermes active-model routing checks — building atop the 6-sector **Apps Radial Command Wheel** and Wave C virtualized **POIDH**, **Pearl Inference**, and **Yukon** (`0.0px` 320px narrow panes).
-    - **1-Click Paranoid Mode Phase 2:** Implementing the 5 Vitalik privacy pillars across Settings & Chat — locking `AnonCloud` (Tor), bounded Cover Traffic (`16 MiB` / `60` req cap), and mandatory Prompt Rewriting (`Review before sending`) on in UI and backend, advancing `PolicyEpoch`, enforcing SHA-256 preview-matches-wire in `cloak-door`, live **Consult Remote (Abstract)** side-by-side preview with interactive **Remove** controls, `GET /v1/cloak/paranoid/status`, `ApprovalBindingV3`, and non-certifying `ObservationReceiptV2` zkAPI privacy receipts, while restoring prior settings when turned off.
-    - **Local AI, Models, OpenFace 10x Hub & Local PQC Audit:** 4-category Available Local Models tabs (`Fast Decisions`, `Everyday, Agentic`, `Smarter, Slower`, `Scientific`), SHA-256-pinned `nvidia-nemotron-3.5-decision-8b-nvfp4` (`vllm/sglang` staging + `/v1/systemone` & `/v1/decisions` loopback discovery), opt-in 64 GB+ `DeepSeek-V4.1-Flash-1214` (1-bit Engram streaming), Apple MLX (`vmlx` + managed `mlx-serve`), Metal/CUDA/Vulkan `llama.cpp`, **OpenFace 10x Hub** (`ModelSwarmHub`, SQLite FTS5 search, FastFetch, serverless mirrors, CoW deduplication & HF cache export, 6 local-only `cloak_swarm_*` MCP tools), offline-first **Local Post-Quantum Audit** (nested under **Local → Secrets & SSH**, zero egress by default + opt-in `X25519MLKEM768` live TLS checks), marimo Notebooks v2, `BioEmu2-MLX`, and signed `cloak-bench/1` Cloak Benchmarks FFI.
-    - **20 Provider Definitions (`18` Cloud Provider Groups on `0.11.5` Stable):** `local` + core cloud providers (NEAR AI E2EE v4 authenticated streaming TEE, Venice, Boundless Tempo MPP, Surplus `:zdr` SSE streaming, Phala gateway proof & signed reply receipt, Orbio Incognito/Gateway, OpenGradient Private/Verified, Chutes Standard HTTPS across macOS/Windows/Linux [E2EE toggle returns `HTTP 501 chutes_e2ee_not_configured` until wired], Prime Intellect, OpenRouter, Engy, DeepInfra, AkashML, and macOS-only `zkAPI` over Tor) + Pearl Inference + Malibu (`WorkHostPrimitives`; pre-beta credits only) + **Antseed (`DoorRoute::Antseed`)** P2P buyer loopback proxy (`127.0.0.1:8377`, clearnet P2P, no GPU TEE).
-    - **Personal Agent Home, UI & Security:** `PolicyEpoch` + strict `Local only` / `Anon only` / `All modes` / `Strict Offline Session` + 1-Click Paranoid Mode, 3-OS Personal Agent Home (`cloak home` + propose-only `cloak siwa grant`), local context + `app_platform::DOMAIN_REGISTRY` MCP tools (incl. `cloak_swarm_*`, `cloak_antseed_*`, `cloak_imd_propose_request` / `cloak_imd_reconcile_order`, `cloak_darkbloom_*`, `cloak_bio_*`, `cloak_mol_*`, `cloak_notebook_*`, `cloak_yukon_*`, `cloak_poidh_*`), native virtualized scrolling (zero pagination footers), colored 13-block Regents Crowns & **All Apps** gallery, `macosx26.0.0` Metal shaders with `0%` GPU occlusion pause, **`50` TLA+ models (`233` configs)**, `13` Lean 4 `CloakPPv2` theorems, `6` Z3 checks, and `196` trace conformance checks.
-    - **Private Money & Work:** Privacy Pools v2 (ASP-independent ragequit, unconditional verifier checks, Base/L2 Tor ENS), RAILGUN & Zcash testnets, public **Aztec Private preview (`zk.money`)** (with on-demand `anon_funds_aztec` pack pipeline; optional Aztec pack binaries excluded from base DMG and mainnet locked), **PQAI Ethereum** (live `hegota-devnet-0` manifest & offline `EIP-8182` verifier; Mainnet/Base/Sepolia blocked), **SEAL (Sepolia)** (mainnet locked), **Tacit & STARFISH V2** (hardened state machines & MCP registry), and **Zama (Sepolia)** (mainnet locked) — alongside Darkbloom 10x Console (macOS 27+, `0%` cut), Taskmarket, **Native Antseed Colony Worker**, Bio & Molecule + marimo (non-ZK; `Rights interpretation: Not computed by Cloak`), Yukon Phase 2–3, Arkhai SCM, **IMD Phase 2C/2D** (dedicated `WalletKind::Imd`, `clear_sign`, bounded Permit2), POIDH 10x, and Malibu.
+    - Mac Stable `#{rel.tag}` (#{rel.dmg_size_label}). Match the installer and checksums to the same release. Check the manifest for platform, preview and testnet limits.
+    - Local chat needs an installed model and runtime. Review the selected folder and cite the original passage. #{origin}/docs/cloak/local/access.md
+    - A connected app can make its own network requests. Inspect its model route, fallback provider and context permissions separately. #{origin}/docs/cloak/apps.md
+    - Check who can see the request, retention terms and what the receipt verifies. An interrupted response may still be billed. #{origin}/docs/cloak/cloud.md
+    - Inspect the brief, acceptance test, deadline and budget before committing. Preparing a draft does not submit it. #{origin}/docs/cloak/work/taskmarket.md
+    - Review the exact payment with the owner. Check wallet-specific recovery instructions and never request a seed phrase. #{origin}/docs/cloak/wallets.md
     """
   end
 

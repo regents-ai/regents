@@ -1,8 +1,10 @@
 > **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
 
-Settings (`⌘,` on macOS, `Ctrl+,` on Windows/Linux) uses a clean **Rex-style unified settings window** with **Search Settings**, back/forward navigation (`⌘[` / `⌘]`), and **ten focused General panes** plus quick jump links to Local Models, Cloud AI, Private Funds, and Connected Apps. You can customize everything from Liquid Glass translucency, custom color themes, Tor controls, and global keyboard shortcuts to cryptographic hardware proofs, Cover Traffic, KV cache shredding, 1-click stale runtime-pack updates, wallet backup boundary health, and redacted bug reports.
+Open **Settings** with `⌘,` on Mac or `Ctrl+,` on Windows and Linux. Search for the setting that matches your task.
 
-> **How Settings connects Cloak's five pillars:** **Settings** is the control deck for the whole app: **General** anchors your **Allowed connections Security Profile**, **Firewall** presets, **Connections** (Cloak Incognito), **Voice**, and live **Updates** (with the optional menu bar **Blue Update Dot**); **Remote Hosts** bridges **Local AI** across LAN/SSH workstations and mobile companions; **Status & Proofs** inspects **Private Cloud AI** TLS/TEE proofs, **Private Payments** expiry alerts, and formal verification models; and **Developer** surfaces live Cloak Incognito diagnostics (`127.0.0.1:8742`).
+- **Working offline?** Check [Allowed connections](/docs/cloak/settings/security) and install the model and runtime you’ll need.
+- **Reviewing a cloud request?** Open **Status & Proofs** and check [what the receipt covers](/docs/cloak/trust-and-receipts).
+- **Changing devices?** Open **General → Wallet Backup Boundaries** on Mac. [Check each wallet](/docs/cloak/wallets) before retiring the old device.
 
 ## All 10 Settings Panes (`GeneralSubTab` Reference)
 
@@ -11,8 +13,8 @@ Open **Settings** (`⌘,` / `Ctrl+,`) to inspect every pane:
 ### 1. General
 Your primary workspace preferences and master guardrails:
 - **Updates** shows the installed build and lets you check for updates. Mac checks pause in **Local only** and **Anon only**. Windows (`windows-0.11.5` Beta) reflects the saved automatic check preference via `windows/beta-update.json` and explains installation failures. Linux updates (`linux-0.11.5` Beta) remain manual—Settings and tray menus point to instructions for your package on [Cloak releases](https://github.com/regents-ai/cloak/releases).
-- **Mac update channel.** Stable and Beta both offer **0.11.5 (1517)**. Keep your current channel and choose **Cloak → Check for Updates**. Choose **Beta** under **Settings → General → Update Channel** for future previews. After restarting, confirm **1517** in General. If checks are paused, follow the [signed disk image instructions](/docs/cloak/install).
-- **Wallet Backup Boundaries (Zero Keychain Prompts):** Inspects the readiness of all 3 isolated backup domains at a glance — **Operating EVM Wallets** (`.cloakvault`), **Private Funds · EVM** (12-word phrase), and **Private Funds · Zcash** (24-word `.cloakzcash`) — using in-memory state with zero Keychain prompts.
+- **Mac update channel.** Choose Stable or Beta in **Settings → General → Update Channel**. Use **Cloak → Check for Updates**. After restarting, match the installed version to your channel on the [download page](/cloak/download). If checks are paused, follow the [signed disk image instructions](/docs/cloak/install).
+- **Wallet Backup Boundaries** shows which wallets need attention. Check the operating wallet archive (`.cloakvault`), the separate shielded EVM phrase and the Zcash recovery words and birthday height. [Review each backup](/docs/cloak/wallets).
 - **Tor Controls & Menu-Bar Onion Toggle:** Configure bundled Tor directly in **Settings → General** or toggle Tor instantly from the round onion button in the menu bar popover.
 - **Visibility & Startup:** Toggle **Show in Dock**, **Show in Menu Bar**, and **Launch at login** independently.
 - **Device Label & Remote Control:** Name this machine cleanly (displayed in **Phone Handoff**, paired devices, and Remote Hosts) and toggle remote companion control permissions.

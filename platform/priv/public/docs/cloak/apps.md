@@ -1,10 +1,15 @@
 > **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
 
-**Connected Apps (Cloak Incognito)** is Regents Cloak's localhost-only AI gateway at **`http://127.0.0.1:8742`** (`acceptLocalOnly = true`, cross-origin browser `Origin` requests rejected). Instead of scattering raw cloud API keys across fourteen IDE configs, shell profiles, and `.env` files, you wire every coding agent and SDK once to Cloak Incognito—and keep your keys, privacy firewall, Tor transport, and spend limits under one inspectable switchboard.
+**Cloak Incognito** lets a coding assistant use a local model or a cloud provider through `http://127.0.0.1:8742`. It accepts local clients only. An assistant can still contact other services outside Cloak's inference proxy.
 
-> **How Cloak Incognito connects Cloak's five pillars:** Cloak Incognito sits right at the junction of all five pillars. Each connected tool can run completely offline at **`$0`** on [Local Models](/docs/cloak/local/models) (**Local AI**), route through any of Cloak's **14 core Private Cloud AI providers** (plus **[Pearl Inference](/docs/cloak/cloud/pearl)** and **[Malibu](/docs/cloak/work/malibu)**, with per-app rail overrides and Smart Failover), scrub every proxied inference turn through [Private Data Mask & Spend Guardrails](/docs/cloak/firewall), answer synchronously to **`PolicyEpoch`** & **Security Settings** (`Local only`, `Anon only` on macOS, and `Strict Offline Session` shut down blocked routes and Remote MCP immediately with `HTTP 403 security_profile_blocked`), and enforce per-grant budgets with [Shielded Ledger](/docs/cloak/private) protections.
->
-> **Honest External-Agent Trust Boundary:** Cloak inspects and controls inference traffic sent through **`http://127.0.0.1:8742`** and context calls through **`/v1/context/mcp`**. An external coding agent's own host shell commands, filesystem reads, and direct non-proxy network activity remain **outside Cloak's inference proxy** unless separately sandboxed by the OS or agent.
+## Connect one tool first
+
+1. Choose a model for the client in **Apps**. Start with a local model and check its connection settings. See the [Claude Code walkthrough](/docs/cloak/claude-code) for a worked example.
+2. Send a harmless prompt such as “Reply with the word ready.” Check the route in Cloak before opening a private project. If you don’t see the request, check the client’s endpoint.
+3. Decide separately what the client can read. Check its own folder permissions and any grants to `/v1/context/mcp`. A request routed through Cloak can contain text the client already read.
+4. Ask for a proposed change. Compare the changes with the current file before applying them. Connecting a model gives the client no wallet authority. Review publishing, signing or spending separately.
+
+For cloud routes, check fallback providers and spending limits. An interrupted response may still cost money. [Review how provider access works](/docs/cloak/cloud).
 
 ## Unified App Containers & 14+ Auto-Detected Coding Tools
 
@@ -23,7 +28,7 @@ Every connected app has independent **Rules…** controls so you never need to d
 - **Menu Bar Pinning & Global Panic Pause:** Click **Pin** next to any app to promote an instant **`Local ($0)` ↔ `Private Cloud`** toggle right inside Cloak's menu bar / system tray popover, or hit **Pause apps** to block every connected app immediately without deleting keys.
 - **Project Binding:** Bind an app to a saved [Project Profile](/docs/cloak/local/projects) so its custom redaction terms automatically protect every request that tool makes.
 
-## Personal Agent Home: One Safe Home for Every Agent You Use
+## Manage shared project context in Agent Home
 
 Most people already switch between coding tools—Claude Code to plan a change, Codex to write tests, and a local model or Hermes to review. Without a shared local workspace, handing work from one tool to another means copy-pasting markdown files, risking leaked `.env` secrets, or handing repo context to a cloud memory service.
 
@@ -35,7 +40,7 @@ Most people already switch between coding tools—Claude Code to plan a change, 
 3. **You review exact bytes and approve:** Cloak scans the draft locally for credentials and private terms, saves an owner-only (`0600`) staged copy bound to its SHA-256 digest, and adds a plain-English card to **Proposals Inbox**. Select **Review…** → **Approve & Save (0600)** (or run `cloak home approve`) to write a non-overwriting file and record an Ed25519-signed receipt.
 4. **The next agent receives verified truth:** When Codex or another harness reads the handoff, Cloak re-verifies its SHA-256 hash without following symlinks and scans again for secrets—even completely offline in **Local only** mode.
 
-### 2. Agents propose, you dispose — and one switch rules every agent
+### 2. Review proposed changes
 - **Unified Cross-App Agent Proposals Inbox & Sphere Galleries:** Pending actions across Personal Agent Home, Taskmarket, Notebooks (`Wallet Signing: Forbidden (Proposals Only)`), Bio & Molecule, Arkhai SCM, Yukon, and Malibu land in one review queue (`UnifiedAgentProposalsStore`). Agents can never approve their own proposals, and descriptor-driven **Sphere Galleries** span Cloud, Private, Work, and **Regents** (`⌘⌥7` / `Ctrl+Alt+7`).
 - **Instant stale-proofing on posture change (`PolicyEpoch`) & Cloak Agent v1 (`0.11.5`):** Every rehearsed proposal and **Cloak Agent v1** (`cloak-agent`) workspace operation binds to the live `PolicyEpochStore::observe` posture and monotonic `(generation, revision)` snapshot order (`50` TLA+ models / `233` configs), paired with durable `OperationLedger` reconciliation and native `llama-worker` structured tool calling across all 10/10 built-in `.llama` models. Tighten **Allowed connections**, pause apps, or turn on **Offline Session**, and older pending proposals immediately turn **Stale** and refuse to run until rehearsed again. Remote MCP Bridge is blocked under **Anon only**, **Local only**, and **Strict Offline Session**, `cloak mcp-bridge` validates explicit `--config` paths before falling back to defaults, and `cloak_pack_rehearse_handoff` stays strictly local-only.
 - **Durable jobs and verifiable receipts:** Long-running agent jobs survive restarts without silently resuming after a posture change, and completed actions leave local Ed25519-signed receipts inspectable in **Durable Jobs & Signed Receipts** or via `cloak home receipts`.

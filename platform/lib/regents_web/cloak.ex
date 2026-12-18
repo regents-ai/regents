@@ -31,7 +31,7 @@ defmodule RegentsWeb.Cloak do
     ]
 
   # The heading's stacked lines and the subtitle: change their words here.
-  # The subtitle's first sentence is also the page's description in `RegentsWeb.PublicDocuments`;
+  # The subtitle's opening description is also the page's description in `RegentsWeb.PublicDocuments`;
   # change it there too.
   # LOCKED COPY (Sean, 2026-12-14): Do NOT change this hero headline without explicit founder approval.
   @heading [
@@ -39,11 +39,11 @@ defmodule RegentsWeb.Cloak do
     "Cloud power.",
     "Private money."
   ]
-  @subtitle "Free, open-source (MIT) macOS, Windows & Linux desktop app (0.11.5 Stable on Apple Silicon · Windows 11 & Linux 0.11.5 Beta) uniting four pillars: offline local AI matched to your RAM and GPU (Cloak Agent v1 with native llama-worker structured tool calling across 10/10 built-in models, 4-category Local Models tabs, NVIDIA Nemotron-3.5-Decision-8B-NVFP4, opt-in 64 GB+ DeepSeek-V4.1-Flash-1214, OpenFace 10x Hub, Local PQC Audit, marimo Notebooks, BioEmu2-MLX, and signed Cloak Benchmarks), 1-Click Paranoid Mode Phase 2, 6-sector Apps Radial Command Wheel & a 20-route private cloud AI aggregator (NEAR AI E2EE v4 streaming TEE, Venice AI, Boundless Tempo MPP, Surplus :zdr SSE, Phala, Orbio, OpenGradient, Chutes Standard HTTPS, macOS-only zkAPI over Tor, Pearl, Malibu & Antseed) + Cloak Incognito (127.0.0.1:8742) & 3-OS Personal Agent Home, private money (Privacy Pools v2 with ASP-independent ragequit & Base Tor ENS, RAILGUN & Zcash testnets, public Aztec Private preview [zk.money] / PQAI Ethereum with live hegota-devnet-0 + EIP-8182 / SEAL Sepolia / Tacit STARFISH V2 / Zama Sepolia previews with mainnet locked, macOS-only zkAPI credentials, Base x402, Tempo MPP), and Local Work (Darkbloom 10x on macOS 27+, Taskmarket 10x Workbench, Native Antseed Colony Worker, Bio & Molecule, virtualized Yukon/POIDH/IMD, Arkhai SCM, and Malibu)."
+  @subtitle "Run AI locally on Mac, Windows, and Linux. Compare cloud providers, review Taskmarket jobs and check wallet support for privacy coins. Cloak is free and open source. Cloud services and network transactions can cost money."
 
   @hero_compact [
     {:text,
-     "Privacy-focused app with different modes: use it for offline local AI, private cloud AI, private agent money, or put your CPU to work."}
+     "Run AI on your computer. Choose what to share with a cloud model. Review work and payments before you commit."}
   ]
 
   @pill "Regents Cloak · Free macOS, Windows & Linux app · MIT open source"
@@ -53,24 +53,24 @@ defmodule RegentsWeb.Cloak do
   @proof_strip [
     %{
       step: "01",
-      title: "Connect",
+      title: "Choose a local model",
       detail:
-        "Copy the 3-line env snippet for Claude Code, Codex, OpenCode, Grok Build, or Goose (127.0.0.1:8742) — no wallet, VM, or account required.",
-      code: "BASE_URL=http://127.0.0.1:8742"
+        "Install a model that fits your memory and disk space. Download the runtime while you have a connection.",
+      code: "Local → Models"
     },
     %{
       step: "02",
-      title: "Intercept",
+      title: "Try a sample",
       detail:
-        "Trigger a synthetic Stripe/AWS credential leak and watch Cloak hard-block it pre-send with the Private Data Mask alert.",
-      code: "400 secret_blocked · 0 bytes sent"
+        "Start a local chat. Paste this fictional clause and ask how much notice it requires.",
+      code: "This agreement renews annually unless either party gives 30 days’ written notice."
     },
     %{
       step: "03",
-      title: "Inspect",
+      title: "Check the answer",
       detail:
-        "View the exact masked outbound prompt (with local PII redaction) vs. locally restored reply in CloudRequestInspectorSheet.",
-      code: "Original vs. Sent · audit receipt"
+        "Look for both the notice period and the requirement to give notice in writing. Compare the quote with the original.",
+      code: "30 days’ written notice"
     }
   ]
 
@@ -86,9 +86,9 @@ defmodule RegentsWeb.Cloak do
       id: "local",
       n: "01",
       label: "Local",
-      title: "Fast offline AI & Agent Home",
+      title: "Ask about a document offline",
       summary:
-        "Pick a hardware-matched MLX or GGUF model (Inkling 2 Mini, Qwen4-35B-A3B, Qwen 3.8 Flash Next) and chat offline at $0—no account, no Python setup. Share verified OpenFace Model Swarm weights, marimo Notebooks, BioEmu2-MLX, Secrets & SSH Broker, signed Cloak Benchmarks, and offline Agent Home handoffs with 0 bytes leaving your computer.",
+        "Choose a local model that fits your computer. Give it one folder to search, then check the passage it quotes.",
       start: 0.0,
       finish: 5.5,
       still: "/images/cloak/cloak-app-local.jpg",
@@ -99,9 +99,9 @@ defmodule RegentsWeb.Cloak do
       id: "cloud",
       n: "02",
       label: "Cloud",
-      title: "Pre-send Privacy Shield & Cloak Incognito",
+      title: "Get a second opinion",
       summary:
-        "Inspect and scrub every cloud prompt before a single byte leaves your Mac across 16 cloud providers (NEAR AI TEE, Venice, Boundless, Surplus :zdr, Phala, Orbio, OpenGradient, Chutes, zkAPI, plus Pearl Inference & Malibu in 0.11.0 Beta). Wire coding agents to 127.0.0.1:8742 with automatic secret blocking, local spend caps, and Unified Cross-App Agent Proposals.",
+        "Start a fresh chat with a cloud model. Check who can read the request and what it costs before sharing an excerpt.",
       start: 5.5,
       finish: 11.0,
       still: "/images/cloak/cloak-app-cloud.jpg",
@@ -112,9 +112,9 @@ defmodule RegentsWeb.Cloak do
       id: "work",
       n: "03",
       label: "Work",
-      title: "Supervised agent work & idle earn",
+      title: "Decide if a job is worth taking",
       summary:
-        "Put idle Apple Silicon to work with Darkbloom (macOS 27+), compare Antseed offers, earn USDC on Taskmarket, explore proteins in Bio & Molecule, benchmark on Yukon, compare GPU quotes in Arkhai SCM, and check POIDH, IMD, and Malibu (pre-beta credits only; USDC payouts not live)—while you hold keys, spend limits, and Touch ID.",
+        "Read the brief, check what counts as proof and estimate your costs. Draft a response before you commit.",
       start: 11.0,
       finish: 18.0,
       still: "/images/cloak/cloak-app-work.jpg",
@@ -124,7 +124,7 @@ defmodule RegentsWeb.Cloak do
   ]
 
   @story_groups [
-    %{id: "all", label: "All routes"},
+    %{id: "all", label: "All"},
     %{id: "local", label: "Local & Agents"},
     %{id: "cloud", label: "Cloud & Funding"},
     %{id: "private", label: "Private Money"},
@@ -137,49 +137,49 @@ defmodule RegentsWeb.Cloak do
       id: "local-models",
       group: "local",
       route: "Local → Models",
-      title: "Run fast AI on your Mac, no setup required",
+      title: "Quote the renewal clause",
       body:
-        "Pick one model sized for your hardware and chat offline—no account, no Python setup, and no cloud bill. Your Mac apps and coding agents share that same local model while Cloak manages memory and frees it automatically when you stop.",
-      status: "Live (0.11.0 Beta)",
+        "Give a local model one contract. Ask how much notice you need to give, then check the exact wording in the original.",
+      status: "Local",
       status_tone: "live",
       href: "/docs/cloak/local/models",
-      cta: "Read Local Models guide"
+      cta: "Choose a model"
     },
     %{
       id: "openface-swarm",
       group: "local",
       route: "Local → Swarm",
-      title: "Find and verify open AI models privately",
+      title: "Find a model that fits",
       body:
-        "Sync an Ed25519-verified OpenFace catalog snapshot once, search offline with zero query leaks, and download only the quantization your machine fits. Export verified bundles into your Hugging Face cache at zero extra disk space for local chat and coding agents.",
-      status: "Live (0.11.0 Beta)",
+        "Sync the OpenFace catalog once. Search it offline and compare file sizes before downloading a model.",
+      status: "Local catalog",
       status_tone: "live",
       href: "/docs/cloak/local/openface-swarm",
-      cta: "Read Model Swarm guide"
+      cta: "Browse models"
     },
     %{
       id: "secrets-broker",
       group: "local",
       route: "Local → Secrets & SSH",
-      title: "Let agents use secrets without saving them",
+      title: "Give a tool access to one service",
       body:
-        "Coding agents can read a 1Password secret, sign a Git commit, or open a timed SSH session without saving keys or .env files on disk. Every request pauses for Touch ID, Windows Hello, or Linux Polkit, and remote tunnels shut off automatically in Local only or Offline Session.",
-      status: "Live (Mac, Win & Linux)",
+        "Choose which app may request a credential. Check the destination and permission before allowing a connection.",
+      status: "Desktop",
       status_tone: "live",
       href: "/docs/cloak/local/secrets-broker",
-      cta: "Read Secrets & SSH guide"
+      cta: "Manage access"
     },
     %{
       id: "agent-home",
       group: "local",
       route: "Apps → Agent Home",
-      title: "Hand off work between your agents offline",
+      title: "Hand a project to another assistant",
       body:
-        "Save approved folders, private terms, and notes once in a Project Context Pack so Claude Code and Codex pick up where another agent left off—even offline. Agents rehearse drafts for your review, nothing writes until you approve, and every file is checked for secrets and tampering.",
-      status: "Live (Mac Beta & CLI)",
+        "Save the folders and notes a project needs. Review what the next assistant can read and any edits it proposes.",
+      status: "Mac beta and CLI",
       status_tone: "live",
       href: "/docs/cloak/apps",
-      cta: "Read Agent Home guide"
+      cta: "Set up Agent Home"
     },
 
     # Cloud & Funding (3)
@@ -187,37 +187,37 @@ defmodule RegentsWeb.Cloak do
       id: "cloud-privacy-shield",
       group: "cloud",
       route: "Cloud → Privacy Shield",
-      title: "See and scrub what leaves your Mac before it sends",
+      title: "Check what a provider sees",
       body:
-        "When you or a coding agent calls any of Cloak's 16 cloud providers, Cloak catches leaked API keys and swaps names, emails, and private terms for placeholders locally first. Inspect the exact wire prompt and estimated cost in one calm review sheet, then get real details restored in the reply.",
-      status: "Live (0.11.0 Beta)",
+        "Review the outgoing text for names, code and other details. Masking can miss context that identifies you.",
+      status: "Cloud AI",
       status_tone: "live",
       href: "/docs/cloak/cloud",
-      cta: "Read Cloud AI guide"
+      cta: "Compare providers"
     },
     %{
       id: "cloud-funding-caps",
       group: "cloud",
       route: "Cloud → Wallets & Funding",
-      title: "Give your AI tools a daily spend cap, not a card",
+      title: "Set a budget for AI",
       body:
-        "Fund a small working balance once and let chat and coding tools pay per request across Venice, Surplus, Boundless, OpenGradient, and Taskmarket. Cloak enforces $5 daily, $50 monthly, and $0.50 per-request caps locally, requires Touch ID for wallet approvals, and locks spending in Local only mode.",
-      status: "Live (0.11.0 Beta)",
+        "Use Spend Guardrails to limit supported requests. Include retries and check the provider’s billing record if a reply stops early.",
+      status: "Cloud AI",
       status_tone: "live",
       href: "/docs/cloak/wallets",
-      cta: "Read Wallets & Caps guide"
+      cta: "Set spending limits"
     },
     %{
       id: "pearl-inference",
       group: "cloud",
       route: "Cloud & Work → Pearl",
-      title: "Let agents use Pearl while you hold the key and limits",
+      title: "Compare a Pearl offer",
       body:
-        "Save your prepaid USD Pearl API key once in macOS Keychain, pin Global or strict Enterprise EU residency with zero silent fallback, and wire OpenCode, Aider, Continue, or Cline in one click. Cloak validates JSON locally and holds risky tool calls for Touch ID approval.",
-      status: "Live (Mac Beta)",
+        "Check the model, price and terms before sending a prompt. Make sure you are comfortable sharing the text with the service.",
+      status: "Mac beta",
       status_tone: "live",
       href: "/docs/cloak/cloud/pearl",
-      cta: "Read Pearl guide"
+      cta: "Explore Pearl"
     },
 
     # Private Money (4)
@@ -225,49 +225,49 @@ defmodule RegentsWeb.Cloak do
       id: "privacy-pools-v2",
       group: "private",
       route: "Private → Privacy Pools v2",
-      title: "Fund your AI without linking your personal wallet",
+      title: "Trace a deposit",
       body:
-        "Move ETH or USDC from public balances or agent earnings into Privacy Pools v2 over Tor so your deposit and payout never link on-chain. Top up Venice, Surplus, OpenGradient, Taskmarket, or zkAPI through a fresh one-time address, with an unconditional Ragequit exit even if screening servers go offline.",
-      status: "Live (0.11.0 Beta)",
+        "Check the network, asset and fees. A deposit into Privacy Pools v2 is public. Timing and amounts can still link activity.",
+      status: "Private Funds",
       status_tone: "live",
       href: "/docs/cloak/private/privacy-pools-v2",
-      cta: "Read Privacy Pools v2 guide"
+      cta: "Understand deposits"
     },
     %{
       id: "clear-signing",
       group: "private",
       route: "Wallets → Clear-Signing",
-      title: "See what a transaction really does before signing",
+      title: "Check what you are signing",
       body:
-        "Scan old ERC-20 token approvals over Tor and build exact revoke plans in plain English inside the native app—no browser proxy or mkcert root certificate. Cloak flags unlimited approvals and locks every field so nothing can change between your review and Touch ID.",
-      status: "Live scan, Preview revoke",
+        "Compare the recipient, asset, amount and permissions with your intent. You can scan approvals here. Revoking them is still a preview.",
+      status: "Scan only, revoke in preview",
       status_tone: "preview",
       href: "/docs/cloak/wallets",
-      cta: "Read Clear-Signing guide"
+      cta: "Review permissions"
     },
     %{
       id: "railgun-zcash",
       group: "private",
       route: "Private → RAILGUN & Zcash",
-      title: "Verify every fee and keep private memos off AI",
+      title: "Check the network first",
       body:
-        "Test RAILGUN 0zk viewing keys, verified Chainlink oracle fee checks, and USB-only hardware-derived custody on Test Chain and Sepolia while mainnet RAILGUN stays locked pending audit. Send shielded-only Zcash Orchard memos on Testnet Beta that stay invisible to Chat and connected agents.",
-      status: "Testnet & Preview (Mac Beta)",
+        "Review the separate recovery instructions for RAILGUN and Zcash. Use test funds on test networks.",
+      status: "Testnet and preview",
       status_tone: "preview",
       href: "/docs/cloak/private",
-      cta: "Read Private Funds guide"
+      cta: "Check wallet support"
     },
     %{
       id: "dev-preview-private",
       group: "private",
       route: "Private → PQAI, SEAL, Tacit & Zama",
-      title: "Preview next-generation privacy rails safely",
+      title: "Explore experimental wallets",
       body:
-        "Now available in Mac 0.11.5 Stable & Beta: preview Aztec Private (zk.money) with the on-demand anon_funds_aztec pack pipeline, inspect Zama Sepolia confidential token drafts without exposing your balance, test 7-day reclaimable SEAL Sepolia sends, verify Tacit STARFISH V2 archives locally, and inspect live hegota-devnet-0 + offline EIP-8182 in PQAI Ethereum—while mainnet execution remains compile-locked off across every preview rail.",
-      status: "Testnet & Preview (0.11.5 Stable)",
+        "See which operations you can try in a preview or on a test network before choosing a wallet for real funds.",
+      status: "Preview",
       status_tone: "preview",
       href: "/docs/cloak/private/aztec-tacit",
-      cta: "Read Next-Gen Privacy rails guide"
+      cta: "Check availability"
     },
 
     # Work & Science (7)
@@ -275,85 +275,85 @@ defmodule RegentsWeb.Cloak do
       id: "taskmarket",
       group: "work",
       route: "Work → Taskmarket",
-      title: "Earn USDC with local agents while you hold the keys",
+      title: "Read a job before accepting",
       body:
-        "Let local models and coding agents browse paid Taskmarket bounties, work in isolated drafts, and scan deliverables for secrets before anything leaves your computer. You keep OS-sealed keys, approve every claim or payout yourself, and route earnings into Private Funds in a clear 2-step Tor flow.",
-      status: "Live (Mac, Win & Linux)",
+        "Open a Taskmarket brief. Compare the reward with the cost of model calls, retries and your time. Draft the work locally first.",
+      status: "Desktop",
       status_tone: "live",
       href: "/docs/cloak/work/taskmarket",
-      cta: "Read Taskmarket guide"
+      cta: "Inspect a task"
     },
     %{
       id: "darkbloom",
       group: "work",
       route: "Work → Darkbloom",
-      title: "Use idle Mac power without slowing your work",
+      title: "Set limits on idle compute",
       body:
-        "Serve open-weight models for your own apps or earn from idle Apple Silicon memory while Cloak enforces RAM, battery, thermal, and quiet-hour limits. Instant Handoff puts your own prompts first, and turning on Offline Session stops network earning right away.",
-      status: "Live (macOS 27+ Apple Silicon)",
+        "Choose how much capacity Darkbloom Earn can use while you work or step away. Demand and earnings vary.",
+      status: "Apple silicon, macOS 27+",
       status_tone: "live",
       href: "/docs/cloak/work/darkbloom",
-      cta: "Read Darkbloom guide"
+      cta: "Review hosting limits"
     },
     %{
       id: "antseed-malibu",
       group: "work",
       route: "Work → Antseed & Malibu",
-      title: "Compare peer compute or run a verified Mac host",
+      title: "Compare compute offers",
       body:
-        "Price up to 5,000 Antseed peer offers side by side or share an idle local model with one-click Stop and Chat return. Or check Malibu live Apple Silicon pool capacity, inspect signed host installers before running, and keep invite and API keys sealed in Keychain.",
-      status: "Live (Mac Beta)",
+        "Check an Antseed peer’s price and availability. Send only text you are willing to share with that peer.",
+      status: "Mac beta",
       status_tone: "live",
       href: "/docs/cloak/work/antseed",
-      cta: "Read Antseed & Malibu guides"
+      cta: "Compare Antseed offers"
     },
     %{
       id: "bio-molecule",
       group: "work",
       route: "Work → Bio & Molecule",
-      title: "Explore proteins locally on your Mac",
+      title: "Inspect a research notebook",
       body:
-        "Inspect 3D protein conformations locally with BioEmu2-MLX and jump straight into a local marimo notebook with network off so unpublished sequences stay on your Mac. Agents propose edits and literature summaries while Molecule Lab uploads wait for local leak scans and your approval.",
-      status: "Live (Mac Beta)",
+        "Review the inputs, code and network settings before running an analysis. Save the source alongside your results.",
+      status: "Mac beta",
       status_tone: "live",
       href: "/docs/cloak/work/bio-molecule",
-      cta: "Read Bio & Molecule guide"
+      cta: "Explore Bio and Molecule"
     },
     %{
       id: "yukon",
       group: "work",
       route: "Work → Yukon",
-      title: "Run coding agents on Yukon without leaking keys",
+      title: "Compare a local trial",
       body:
-        "Route Claude Code, Codex, OpenCode, or Pi through Cloak Incognito with live spend caps, zero-execution local checkout pre-flight checks, and a shared Research Ledger against Frontier and Pareto charts—with honest model attribution and zero hidden Yukon CLI calls.",
-      status: "Live (Mac Beta & Win/Linux)",
+        "Use a public Yukon result as a baseline. Record what changed and how long your own run took before publishing anything.",
+      status: "Desktop",
       status_tone: "live",
       href: "/docs/cloak/work/yukon",
-      cta: "Read Yukon guide"
+      cta: "Explore Yukon"
     },
     %{
       id: "arkhai-scm",
       group: "work",
       route: "Work → Arkhai SCM",
-      title: "Shop GPU power with your agent, approve with Touch ID",
+      title: "Estimate the cost of rented compute",
       body:
-        "Check whether a job fits on your Mac for $0 first, or paste messy GPU quotes to extract, scrub, and compare them locally. Coding agents propose bounded deals while you verify delivered hardware truth and approve in two Touch ID steps—currently in local simulation with zero on-chain spend.",
-      status: "Live (Local simulation)",
+        "Enter the capacity and duration you need. Compare the staged terms without booking a machine or moving funds.",
+      status: "Local simulation",
       status_tone: "preview",
       href: "/docs/cloak/work/arkhai",
-      cta: "Read Arkhai SCM guide"
+      cta: "Review Arkhai terms"
     },
     %{
       id: "poidh-imd",
       group: "work",
       route: "Work → POIDH & IMD",
-      title: "Verify proof bounties and scrub public AI briefs",
+      title: "Check a bounty’s evidence",
       body:
-        "Verify POIDH v3 photo bounties directly on chain, strip EXIF metadata and scan proof files locally with zero uploads, or check IMD public AI briefs against your private notes and library before confirming a browser handoff—all with zero wallet custody.",
-      status: "Live (Read-only & zero-custody)",
+        "Read the proof requirements and check the file for private details. A local file check leaves the submission up to you.",
+      status: "Read-only review",
       status_tone: "live",
       href: "/docs/cloak/work/poidh",
-      cta: "Read POIDH guide"
+      cta: "Review a POIDH bounty"
     }
   ]
   @releases_url "https://github.com/regents-ai/cloak/releases"
@@ -554,50 +554,50 @@ defmodule RegentsWeb.Cloak do
       icon: "tee",
       title: "Private Data Mask",
       detail:
-        "Pre-send credential catching + Rewrite + Rehydration placeholders + opt-in NewmeanPII (12.1 MB on-device, blocks on error) across Chat, Cloak Incognito, and Agent Box",
-      status: "Blocks leaks"
+        "Checks for likely credentials and personal details. Optional NewmeanPII adds another check. Read the outgoing text for anything it missed.",
+      status: "Content"
     },
     %{
       icon: "keychain",
-      title: "3-tier Security Profiles & PolicyEpoch",
+      title: "Connection settings",
       detail:
-        "Local only, Anon only (Tor-only), or All modes plus Strict Offline Session enforced synchronously via PolicyEpoch inside Supervisor and CloakDoor (closing PhoneHandoff, Remote MCP, and pack leaks)",
-      status: "Enforced"
+        "Choose Local only for offline work. Tor can hide your IP address from a provider, while the text or account can still identify you.",
+      status: "Network"
     },
     %{
       icon: "rewrite",
-      title: "Local prompt rewriter",
+      title: "Local Rewriter",
       detail:
-        "Paraphrases user writing style via Qwen 3.5 9B (preserves identifiers, paths, and code verbatim); blocks on error",
-      status: "Style only"
+        "Removes filler or changes phrasing. A name, file path or ticket number may survive the rewrite.",
+      status: "Style"
     },
     %{
       icon: "keychain",
-      title: "Offline Local Access & Agent Home",
+      title: "Local Access",
       detail:
-        "Saved Project Profiles, approved folders, marimo Notebooks, BioEmu2-MLX, PDFs, OCR, Local Voice, and Unified Cross-App Agent Proposals stay strictly partitioned from cloud rails",
-      status: "Local Mode"
+        "Choose the folders and Local Voice Notes a local chat can use. Copying an excerpt into a cloud chat shares it with that service.",
+      status: "Files"
     },
     %{
       icon: "vm",
-      title: "NIC-less Linux microVM & Slim Footprint",
+      title: "Agent sandbox",
       detail:
-        "Zero virtual NICs, per-chat Tor vsock, APFS clonefile initrd boot (-270..570 MiB VM boot RAM), 588 KB decoupled CloakWidgets, and -165+ MB slim bundle savings",
-      status: "Isolated"
+        "The built-in Mac agent works in a temporary Linux environment. Check file access separately for tools you run on your computer.",
+      status: "Tools"
     },
     %{
       icon: "tee",
-      title: "Trust & Proofs, TEE & TLS 1.3",
+      title: "Trust & Proofs",
       detail:
-        "Verifies Intel TDX quotes, NVIDIA verdicts, Phala gateway proofs, and unconditional Privacy Pools v2 verifier codehashes; inspect 47 TLA+ models (219 configs), 13 Lean 4 theorems, and 6 Z3 checks",
-      status: "Pinned"
+        "Check which part of a request a receipt covers. A verified model run can still return an incorrect answer.",
+      status: "Evidence"
     },
     %{
       icon: "tor",
-      title: "Spend Guardrails, Cross-Rail Bridge & .cloakvault",
+      title: "Spend Guardrails",
       detail:
-        "Daily & monthly USD caps, automatic corrupt-ledger quarantine, 1-tap Relay.link + CCTP V2 bridging across all 4 rails, Base/L2 ENS over Tor, and encrypted .cloakvault wallet recovery",
-      status: "Guarded"
+        "Set limits on supported payments. Review separate costs such as network fees and transfers through Relay.link.",
+      status: "Costs"
     }
   ]
 
@@ -607,7 +607,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "privacy-shield",
       name: "Universal Privacy Shield",
-      scope: "All 4 Chat cloud rails · Cloak Incognito (127.0.0.1:8742) · Guest Agent Box",
+      scope: "Supported cloud requests, Cloak Incognito (127.0.0.1:8742) and the Guest Agent Box",
       does:
         "Hard-blocks leaked secrets (PEM private keys, API keys/tokens, JWTs, wallet keys, .env secrets) pre-send, masks deterministic patterns (paths, emails, ETH addresses, ENS names, non-loopback IPs) and Project/Private Terms via reversible in-memory aliases, and supports opt-in on-device Neural PII (NewmeanPII, 12.1 MB, SHA-256 verified) that blocks requests on error.",
       limit:
@@ -625,72 +625,49 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "local-access",
       name: "Local Access",
-      scope:
-        "Local Mode only (offline after explicit model/pack downloads; zero cloud-inference code path)",
-      does:
-        "Injects opt-in Saved Project Profile folders, PDFs, image OCR, on-device Local Voice, Hermes USER.md/MEMORY.md memory, and macOS Calendar/Reminders/Contacts strictly inside Local Mode.",
+      scope: "Local Mode only, once the required models and packs are installed",
+      does: "Supplies approved folders, project notes and selected local data to local chat.",
       limit:
-        "Never available in cloud modes — Private Cloud Inference (NEAR, Venice, Boundless, zkAPI), the Pi Agent microVM, and Connected Apps have zero code path to Local Access data."
+        "If you paste an excerpt into a cloud request or grant a connected client access to project data, that separate action can share it."
     }
   ]
 
   @mode_cards [
     %{
       id: "local",
-      ram: "8 GB–64 GB+, macOS-first + Win/Linux, $0",
-      name: "Offline, local AI",
+      label: "On your computer",
+      name: "Local AI",
       body:
-        "Hardware-matched open models (Qwen 3.5 4B on 8 GB+, Inkling 2 Mini on Apple MLX at ~74 tok/s on M4 Max, Qwen4-35B-A3B, Qwen 3.8 27B & Qwen 3.8 Flash Next, experimental EXL3 evals, hardened Ollama/HF caches, MLX LoRA, and mlx-serve / LM Studio loopback discovery) at $0 — plus OpenFace / Model Swarm + Pirate Face, first-class marimo Notebooks, local BioEmu2-MLX, Local Voice Notes, offline RAG, and signed Cloak Benchmarks.",
-      credit: [
-        {:text, "Explore "},
-        {:link, "Cloak Benchmarks", "/cloak/benchmarks"},
-        {:text, ", "},
-        {:link, "Thinking Machines", "https://thinkingmachines.ai"},
-        {:text, ", "},
-        {:link, "BenchLM vs GPT-5", "https://benchlm.ai/compare/gpt-5-vs-inkling-2-mini"}
-      ]
+        "Use an installed model offline without a Cloak account. Ask for a quote from one file, then check it against the original.",
+      action: "Choose a local model",
+      href: "/docs/cloak/local/models"
     },
     %{
       id: "private-cloud",
-      ram: "19 Provider defs, 16 Cloud providers (0.11.0 Beta)",
-      name: "Private cloud AI aggregator",
+      label: "With a provider",
+      name: "Private Cloud AI",
       body:
-        "Unites 19 provider definitions (local + 16 cloud taxonomy providers: 14 core providers — NEAR AI E2EE v4 TEE, Venice Private/TEE + DIEM, Boundless Tempo MPP, Surplus :zdr, Phala gateway proofs, Orbio, OpenGradient, Chutes, Prime, OpenRouter, Engy, DeepInfra, AkashML, and zkAPI over Tor — plus Pearl Inference Global/Enterprise EU and Malibu pre-beta credits on 0.11.0 Beta) governed by PolicyEpoch, Local only / Anon only / All modes, Strict Offline Session, and Cloak Incognito (127.0.0.1:8742).",
-      credit: [
-        {:link, "NEAR AI", "https://cloud.near.ai"},
-        {:text, ", "},
-        {:link, "Venice", "https://venice.ai"},
-        {:text, ", "},
-        {:link, "Boundless", "https://boundless.network"},
-        {:text, ", "},
-        {:link, "Cloud Docs", "/docs/cloak/cloud"}
-      ]
-    },
-    %{
-      id: "private-money",
-      ram: "47 TLA+ (219 configs), 13 Lean 4, 6 Z3",
-      name: "Private money for you and your agents",
-      body:
-        "Private crypto payments across Privacy Pools v2 (ASP-independent ragequit, unconditional verifier codehash checks, Base ppUSDC → x402 handoff, and Base/L2 ENS over Tor), RAILGUN, Shielded Wallet (sandboxed + hardware policy), one-time zkAPI credentials, keyless Base x402 USDC, Tempo MPP, and dev-gated LeanSPHINCS / EIP-8141 Frames — plus sandboxed testnet-only Aztec Stage 1 and dev-preview Tacit/STARFISH (excluded from prod bundles), Spend Guardrails, Relay.link bridging, and .cloakvault backups.",
-      credit: [
-        {:text, "Companion mobile control in "},
-        {:link, "Regents Mobile", "/mobile"}
-      ]
+        "Share a selected passage with a larger model. Check which provider can read it, what it keeps and what you’ll pay.",
+      action: "Compare providers",
+      href: "/docs/cloak/cloud"
     },
     %{
       id: "serving",
-      ram: "Darkbloom Earn (0% cut), Taskmarket, Antseed, Science",
-      name: "Earn when your computer is idle",
+      label: "Work and connected apps",
+      name: "P2P, Onchain and AI Apps",
       body:
-        "Serve idle Apple Silicon on Darkbloom (0% Cloak cut, live on macOS 27+), complete local-first Taskmarket bounties (isolated drafts & preflight), browse and coordinate Antseed Colony offers, and work inside 0.11.0 Beta workbenches for Bio & Molecule (non-ZK, Rights interpretation: Not computed by Cloak), Yukon Research Workbench, Arkhai SCM / Alkahest, IMD, POIDH, and Malibu (pre-beta credits only; USDC payouts not live) with battery, thermal, and Quiet Hours guardrails.",
-      credit: [
-        {:text, "Powered by "},
-        {:link, "EigenLayer", "https://eigenlayer.xyz"},
-        {:text, "'s "},
-        {:link, "Darkbloom", "https://darkbloom.dev"},
-        {:text, ", "},
-        {:link, "Antseed", "https://antseed.com"}
-      ]
+        "Connect a coding assistant, compare compute offers or inspect a paid task. Check the deliverable and the cost of producing it.",
+      action: "Inspect a Taskmarket brief",
+      href: "/docs/cloak/work/taskmarket"
+    },
+    %{
+      id: "private-money",
+      label: "Accounts and private funds",
+      name: "Desktop Wallet",
+      body:
+        "Check the recipient, network and fees before signing. Shielded wallets need separate backups. Keep the transaction ID to verify the outcome.",
+      action: "Check wallet backups",
+      href: "/docs/cloak/wallets"
     }
   ]
 
@@ -1296,50 +1273,20 @@ defmodule RegentsWeb.Cloak do
   ]
 
   @agent %{
-    title: "Agent Sandbox & Connected Apps",
+    title: "Connect a coding assistant",
     summary:
-      "Run Cloak's Pi coding agent inside a throwaway Linux microVM with no Mac file access, or connect Claude Code, Codex, Grok Build, OpenCode, Goose, Hermes, Cline, Aider, and any OpenAI/Anthropic SDK through Cloak Incognito at http://127.0.0.1:8742 across all 5 rails.",
+      "Point a supported client at Cloak Incognito on http://127.0.0.1:8742. Only requests the client sends there pass through Cloak.",
     bullets: [
-      "Anthropic & OpenAI parity: serves /v1/messages (streaming, tool calling, Claude aliases) and /v1/chat/completions across Local ($0), NEAR TEE, Venice (Base USDC), Boundless (Tempo USDC.e), and zkAPI Anon.",
-      "Private Data Mask & Spend Guardrails: pre-send credential catching, Rewrite + Rehydration placeholder masking, opt-in Neural PII (NewmeanPII, blocks on error) with explicit Degraded (regex-only) opt-in, plus per-request/daily USD caps and corrupt-ledger quarantine.",
-      "Isolated VM + Tor egress: built-in Pi shell and file tools stay inside an ephemeral arm64 Linux microVM (never touching macOS or Local Access); agent web calls route over Tor and user prompts paraphrase locally."
+      "Try a harmless prompt first and check the destination in the request inspector.",
+      "Check file permissions, plug-ins and other network connections in the client itself.",
+      "Review proposed edits, published material and payments separately."
     ],
-    docs_label: "Read the docs",
-    docs_href: "/docs/cloak/reference"
+    docs_label: "Read the connected apps guide",
+    docs_href: "/docs/cloak/apps"
   }
 
-  @modes_title "4 pillars"
-
-  # Four pillars: Offline local AI, Private cloud AI aggregator,
-  # Private money for you and your agents, and Earn when your computer is idle.
-  @modes [
-    {"Offline, local AI", nil,
-     "Hardware-matched open models (Qwen 3.5 4B on 8 GB+, Inkling 2 Mini on Apple MLX at ~74 tok/s on M4 Max, Qwen4-35B-A3B, Qwen 3.8 27B & Qwen 3.8 Flash Next, experimental EXL3 evals, hardened Ollama/HF caches, MLX LoRA, and mlx-serve / LM Studio loopback discovery) plus OpenFace / Model Swarm + Pirate Face, marimo Notebooks, local BioEmu2-MLX, and signed Cloak Benchmarks at $0 with 0 bytes leaving your machine."},
-    {"Private cloud AI aggregator",
-     [
-       {:text, "Unites 14 providers including "},
-       {:link, "NEAR AI", "https://cloud.near.ai"},
-       {:text, ", "},
-       {:link, "Venice", "https://venice.ai"},
-       {:text, ", "},
-       {:link, "Boundless", "https://boundless.network"},
-       {:text, ", Surplus (:zdr), Phala, and "},
-       {:link, "zkAPI", "https://x.com/VitalikButerin/status/2111046730959433793"},
-       {:text, " (plus Pearl Inference & Malibu in 0.11.0 Beta)."}
-     ],
-     "One app uniting 14 private cloud providers (plus Pearl Inference and Malibu in 0.11.0 Beta) behind PolicyEpoch, Local only / Anon only / All modes, Strict Offline Session, and Cloak Incognito (127.0.0.1:8742) with Unified Cross-App Agent Proposals."},
-    {"Private money for you and your agents", nil,
-     "Private crypto payments across Privacy Pools v2 (ASP-independent ragequit, unconditional verifier codehash checks, Base ppUSDC -> x402 handoff, Base/L2 ENS over Tor), RAILGUN, Shielded Wallet, one-time zkAPI credentials, keyless Base x402 USDC, Tempo MPP, dev-gated LeanSPHINCS / EIP-8141 Frames, sandboxed testnet-only Aztec Stage 1, and dev-preview Tacit/STARFISH (prod-excluded), bounded by Spend Guardrails and 44 Everystate TLA+ models on main (46 in 0.11.0 Beta), 13 Lean 4 theorems, and 6 Z3 checks."},
-    {"Earn when your computer is idle",
-     [
-       {:text, "Native "},
-       {:link, "Darkbloom", "https://darkbloom.dev"},
-       {:text, " (0% cut), Taskmarket, "},
-       {:link, "Antseed", "https://antseed.com"},
-       {:text, ", Bio & Molecule, Yukon, Arkhai, IMD, POIDH & Malibu."}
-     ],
-     "Serve idle Apple Silicon on Darkbloom (0% cut, macOS 27+), complete isolated Taskmarket bounties, coordinate Antseed Colony offers, and run 0.11.0 Beta workbenches for Bio & Molecule (non-ZK), Yukon, Arkhai SCM, IMD, POIDH, and Malibu (pre-beta credits only; USDC payouts not live) with battery, thermal, and Quiet Hours guardrails."}
-  ]
+  @modes_title "Where to start"
+  @modes Enum.map(@mode_cards, &{&1.name, [{:link, &1.action, &1.href}], &1.body})
 
   # The drawn chat window: a synthetic Original -> Sent exchange that shows both
   # what local rephrasing changes (style and irrelevant framing) and what it
@@ -1364,17 +1311,7 @@ defmodule RegentsWeb.Cloak do
   @hardware "Apple silicon Mac, macOS 26+. NEAR AI Gateway: 8 GB RAM (0 GB download). Local MLX (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB rewriter): 16 GB RAM."
   @needs "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving). NEAR AI Gateway needs 8 GB RAM; Local MLX (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB) need 16 GB."
 
-  @mode_access %{
-    "Offline, local AI" =>
-      "Free built-in models (Qwen 3.5 4B, Inkling 2 Mini, Qwen4-35B-A3B, Qwen 3.8 27B, Qwen 3.8 Flash Next), OpenFace / Model Swarm + Pirate Face, marimo Notebooks, BioEmu2-MLX, Cloak Benchmarks, or Ollama / LM Studio / mlx-serve",
-    "Private cloud AI aggregator" =>
-      "14 cloud providers (NEAR AI E2EE v4 TEE, Venice, Boundless, Surplus :zdr, Phala, Orbio, OpenGradient, Chutes, Prime, OpenRouter, Engy, DeepInfra, AkashML, zkAPI over Tor) + Pearl Inference & Malibu (0.11.0 Beta) + Cloak Incognito (127.0.0.1:8742)",
-    "Private money for you and your agents" =>
-      "Privacy Pools v2 (ASP-free ragequit + Base Tor ENS), RAILGUN, Shielded Wallet, zkAPI credentials, Base x402, Tempo MPP, dev-gated LeanSPHINCS / EIP-8141, testnet-only Aztec Stage 1, dev-preview Tacit/STARFISH, 47 TLA+ (219 configs) + 13 Lean 4 + 6 Z3",
-    "Earn when your computer is idle" =>
-      "Darkbloom (0% cut, macOS 27+), Taskmarket, Antseed Colony, Bio & Molecule (non-ZK), Yukon, Arkhai SCM, IMD, POIDH, and Malibu (pre-beta credits only)"
-  }
-  @caution "Beta software — not independently audited. Keep wallet balances small, back up keys with .cloakvault or withdraw before wiping your Mac (no iCloud sync), and note the 30-day limit on untouched zkAPI deposits."
+  @caution "Cloak has not had an independent security audit. Check which wallets your .cloakvault file covers. Back up shielded wallets separately before changing devices. Untouched zkAPI deposits have a 30-day limit."
   @feedback %{
     before: "Questions or bug reports? Post on ",
     link: "regents.sh/patchbay/cloak",
@@ -1425,37 +1362,37 @@ defmodule RegentsWeb.Cloak do
   # Expandable reference notes on `/cloak` written for agents reading the page
   # (Decision 391 c: kept beside the drawn Mac app chat illustration).
   @agent_docs_title "Docs for agents"
-  @agent_docs_intro "Structured reference for AI agents."
+  @agent_docs_intro "Check the installed build and the task’s permissions before suggesting an action."
   @agent_docs [
     %{
       id: "runtime-boundary",
-      summary: "Runtime boundary, PolicyEpoch & 3-tier Security Profiles",
+      summary: "Check the connection",
       body:
-        "Regents Cloak is an open-source desktop app (0.11.1 Stable on Apple Silicon macOS, with Windows 11 & Linux Beta Tauri v2 desktop shells); this page is product documentation, not a live chat endpoint. A master Security Profile (Local only, Anon only on macOS, or All modes) plus Strict Offline Session is enforced synchronously via PolicyEpoch inside Supervisor and CloakDoor across Chat, Cloak Incognito, Personal Agent Home / Unified Cross-App Agent Proposals, Wallets, Tor/VM controls, PhoneHandoff, Remote MCP, CLI, AppleScript, and Serving. Threads lock to their mode on turn 1, and opt-in Local Access stays offline in Local AI."
+        "Cloak runs on the user’s computer. Cloak Incognito handles model requests sent to http://127.0.0.1:8742. Check the active profile and selected provider. Other client traffic, project permissions and wallet approval are separate."
     },
     %{
       id: "modes-and-payments",
-      summary: "4 pillars, 14-Cloud taxonomy, Cloak Incognito & Local Work",
+      summary: "Distinguish drafts from results",
       body:
-        "1) Local AI: Apple MLX (Inkling 2 Mini, 10.21 GB download · ~5.6 GB RAM, ~74 tok/s on M4 Max), Metal llama.cpp GGUF (including Ora Computing 2.6bpw & 2.4bpw with libmtmd Photos Q&A, experimental EXL3 evals, hardened Ollama/HF caches, and MLX LoRA), loopback 127.0.0.1 discovery (LM Studio, Ollama, mlx-serve, Splash, TensorFold), OpenFace / Model Swarm + Pirate Face (offline snapshot, Tor .onion, selective quant, SHA-256 verification), first-class marimo Notebooks, local BioEmu2-MLX, and signed Cloak Benchmarks (/cloak/benchmarks). 2) Private Cloud Inference: 14-Cloud taxonomy (NEAR AI E2EE v4 TEE, Venice AI, Boundless Tempo MPP, Surplus :zdr, Phala gateway proofs, Orbio, OpenGradient, Chutes, Prime, OpenRouter, Engy, DeepInfra, AkashML, and zkAPI over Tor) plus Pearl Inference (Global & Enterprise EU) and Malibu (pre-beta credits only; USDC payouts not live) in 0.11.0 Beta, alongside Privacy Pools v2 (ASP-independent ragequit, unconditional verifier codehash checks, Base/L2 ENS over Tor), Shielded Wallet, sandboxed testnet-only Aztec Stage 1, dev-preview Tacit/STARFISH (prod-excluded), Relay.link + CCTP V2 cross-rail bridging, and .cloakvault recovery. 3) Local Work & Science: Darkbloom (macOS 27+, 0% cut), Taskmarket (isolated drafts & preflight), Antseed Colony, Bio & Molecule (non-ZK; Rights interpretation: Not computed by Cloak), Yukon Research Workbench, Arkhai SCM / Alkahest, IMD, POIDH, and Malibu. Cloak Incognito (http://127.0.0.1:8742) serves Anthropic Messages (/v1/messages), OpenAI (/v1/chat/completions), and Context MCP across Local ($0) and Cloud rails with strict Spend Guardrails."
+        "Identify whether a task is drafted, submitted or accepted. For payments, report the approved amount and the last known status separately. If a result is unknown, check the original transaction before retrying."
     },
     %{
       id: "privacy-boundaries",
-      summary: "Privacy boundaries: Local Rewriter, Private Data Mask, and Local Access",
+      summary: "Review the outgoing material",
       body:
-        "Each protection layer has a strict scope: 1) Local Rewriter (Qwen 3.5 9B) paraphrases user writing style only and preserves identifiers, names, paths, URLs, and code verbatim (blocks on error instead of sending raw text). 2) Private Data Mask (Universal Privacy Shield) runs across all 4 Chat cloud rails, Cloak Incognito, and the Guest Agent Box (and can be toggled off anytime): pre-send credential checks catch PEM keys, API tokens, JWTs, wallet keys, and .env secrets before upload (never rehydrated), while Rewrite + Rehydration masks emails, paths, wallets, and Project/Private Terms into temporary in-memory placeholders before cloud upload and rehydrates them locally in reply prose (never in tool-call arguments). Opt-in on-device Neural PII (NewmeanPII, 12.1 MB, SHA-256 verified) blocks requests on error by default (503 neural_pii_unavailable) unless you explicitly select Degraded (regex-only) in Settings → Connected Apps → Cloak Firewall (responses include header X-Cloak-Privacy-Mode: degraded-regex-only). 3) Local Access (Saved Project Profile folders, PDFs, OCR, Local Voice, memory, Calendar/Reminders/Contacts) is strictly Local Mode only with zero code path into cloud modes, the Pi VM, or Connected Apps."
+        "Check the excerpt, attachments and any context added by the client. NEAR AI’s E2EE v4 encrypts the request to a verified model key. The gateway can still see account and routing information. Keep recovery phrases, private keys and backup passwords out of prompts."
     },
     %{
       id: "requirements-and-install",
-      summary: "Requirements, slim footprint, downloads & Trust & Proofs",
+      summary: "Confirm the platform and release",
       body:
-        "Apple silicon Mac, macOS 26+ (macOS 27+ for Darkbloom serving), with Windows 11 x64 and Linux x64/ARM64 0.11.5 Beta desktop shells (full 3-OS 0.11.5 parity). Mac 0.11.5 Stable (build 1517) ships as a 102 MB Apple-notarized DMG (with Cloak Agent v1 native llama-worker structured tool calling across 10/10 built-in models, Taskmarket 10x Workbench, Privacy Shield & mcp-proxy/bridge/Hermes wirer hardening, 6-sector Apps Radial Command Wheel, Wave C virtualized POIDH/Pearl/Yukon upgrades with Action-Graph UX, 0.0px 320px narrow-pane polish, 1-Click Paranoid Mode Phase 2, 4-category Local Models tabs + Nemotron-3.5-Decision-8B-NVFP4, OpenFace 10x Hub, Local PQC Audit, Native Antseed Colony, IMD Phase 2C/2D, macosx26.0.0 Metal shaders with 0% GPU occlusion pause, colored Regents Crowns & All Apps gallery, and APFS clonefile initrd boot saving -270..570 MiB VM boot RAM) with 4 SHA-256-pinned on-demand runtime packs (vmlx, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito). 8 GB+ RAM for NEAR AI Gateway (0 GB model download) or Qwen 3.5 4B (~3.1 GB storage); 16 GB+ RAM for Local MLX Inkling 2 Mini (10.21 GB download · ~5.6 GB RAM) and Tor/rewriter modes (5.69 GB Qwen 3.5 9B); 64 GB+ RAM for opt-in DeepSeek-V4.1-Flash-1214 (1-bit Engram streaming). Signed, notarized DMGs (Team 367G3Z7G3J), synchronized Sparkle appcast.xml / beta-appcast.xml, and immutable per-tag SHA-256 checksums are published on https://github.com/regents-ai/cloak/releases; open Settings → Status → Trust & Proofs or run cloak crypto-status to inspect attestations, build hashes, 50 TLA+ models (233 configs), 13 Lean 4 theorems, 6 Z3 checks, and redacted cloud audit receipts."
+        "Use /cloak/download and /cloak/capabilities.json to match the platform, release channel and feature status. Check the installer against the checksums for its exact release. Local chat requires a compatible model and runtime."
     },
     %{
       id: "agent-discovery",
-      summary: "Markdown output, Benchmarks, Claude Code quickstart, pricing & bug reports",
+      summary: "Find the right guide",
       body:
-        "Request /cloak, /cloak/install, /cloak/benchmarks, /cloak/llms.txt, /cloak/agents.md, /pricing, /docs/cloak, /docs/cloak/reference, or /docs/cloak/claude-code with Accept: text/markdown. Read /llms.txt and /agents.md (or /mcp) for site-wide tools. Report bugs at https://regents.sh/patchbay/cloak, https://github.com/regents-ai/cloak, or build@regents.sh."
+        "Start with /cloak/llms.txt. Use /docs/cloak.md for the first local task, /docs/cloak/claude-code.md for coding tools and /docs/cloak/reference.md for the CLI. Read /cloak/benchmarks for hardware comparisons and /pricing for costs."
     }
   ]
 
@@ -1467,15 +1404,16 @@ defmodule RegentsWeb.Cloak do
   @install_steps [
     {"Drag", "Open the download and drag Cloak to Applications."},
     {"Open", "Open Cloak from Applications."},
-    {"Chat", "Open Chat from the Cloak menu. Choose Local AI to chat offline."}
+    {"Chat",
+     "Install a model and its runtime in Local → Models. Then open a local chat to work offline."}
   ]
   @install_options [
-    "Homebrew installs 0.11.5 (1517) and adds the cloak command to your PATH. The signed, Apple-notarized disk image is 102 MB. Optional MLX, Sealed Linux MicroVM, Privacy Pools v2, and Orbio Incognito runtime packs download on demand and are verified against notarized SHA-256 pins.",
+    "Homebrew adds the cloak command to your PATH. For a manual installation, download the signed disk image and checksums from the same release. Install your model and required runtime packs before going offline.",
     "Choose Local only, Anon only, All modes, or 1-Click Paranoid Mode in Settings. Local AI organizes models into 4 tabs (Fast Decisions, Everyday, Agentic, Smarter, Slower, and Scientific), can attach an existing Ollama or LM Studio server, or download Qwen 3.5 4B (~3.1 GB) on 8 GB+ RAM Macs, Inkling 2 Mini MLX (~10.2 GB) or Ora vision models (8.4–9.1 GB) on 16 GB+ RAM Macs, NVIDIA Nemotron-3.5-Decision-8B-NVFP4, or opt-in DeepSeek-V4.1-Flash-1214 (1-bit Engram streaming) on 64 GB+ RAM Macs. NEAR AI Gateway works on 8 GB+ RAM Macs with no model download. Tor modes download a 5.69 GB rewriter.",
     "Local AI, direct NEAR AI Gateway, direct Venice HTTPS, and the free Local Cloak Incognito route work with Tor off. Press Start in the menu bar for Tor, zkAPI, Paranoid Mode, the Pi agent, or connected apps that require Tor.",
     "To pin an app, go to Settings → Connected Apps and click Pin. Use Cloak's menu to switch private cloud on or off for that app and select a provider if prompted."
   ]
-  @updates "Mac Stable, Beta and Homebrew all offer 0.11.5 (1517). Keep your update channel. In All modes with Strict Offline Session off, choose Check for Updates in the Cloak menu. If checks are paused, use the signed Mac disk image. After restarting, confirm 0.11.5 (1517) in Settings → General."
+  @updates "On Mac, choose Check for Updates in the Cloak menu. If checks are paused, use the signed disk image for your channel. After restarting, check the version in Settings → General against the download page."
 
   # Fallback release metadata when GitHub Releases has not yet been fetched or
   # is unreachable. Live metadata is refreshed every 5 minutes from GitHub
@@ -2660,10 +2598,10 @@ defmodule RegentsWeb.Cloak do
       Enum.map(@mode_cards, fn card ->
         %{
           name: card.name,
-          headline: card.ram,
+          headline: card.label,
           line: card.body,
-          action: mode_card_action(card.id),
-          href: mode_card_href(card.id, page_url, docs_url)
+          action: card.action,
+          href: RegentsWeb.PublicDocuments.url(card.href)
         }
       end)
 
@@ -2677,15 +2615,15 @@ defmodule RegentsWeb.Cloak do
       domain: "regents.sh/cloak",
       site: page_url,
       github: @source_url,
-      kicker: "regents.sh/cloak · #{version} · Private AI, private money & idle earn for desktop",
+      kicker:
+        "regents.sh/cloak · #{version} · Local AI, cloud models, connected apps and a desktop wallet",
       headline: Enum.join(@heading, " "),
       summary: @subtitle,
       cards: cards,
       what_it_does: [
         %{
-          title: "Four pillars: #{Enum.map_join(@mode_cards, ", ", & &1.name)}",
-          copy:
-            Enum.map_join(@modes, " ", fn {name, _credit, sentence} -> "#{name}: #{sentence}" end),
+          title: "Four modes",
+          copy: Enum.map_join(@mode_cards, " ", & &1.body),
           status: "live",
           link: %{label: "Install Cloak", href: install_url}
         },
@@ -2710,17 +2648,17 @@ defmodule RegentsWeb.Cloak do
       about: [
         "#{facts(rel)}. #{@subtitle}",
         "Latest published release: #{rel.tag} (#{rel.dmg_filename}, SHA-256 #{rel.dmg_sha256}, pinned at #{rel.sums_url}).",
-        "Privacy boundaries are kept strictly separate: Local Rewriter paraphrases user writing style only, Private Data Mask runs pre-send credential catching + Rewrite + Rehydration placeholder masking + opt-in NewmeanPII (12.1 MB on-device, blocks on error; explicit degraded-regex-only opt-in) across Chat, Cloak Incognito, and Agent Box, and Local Access is strictly Local Mode only."
+        "A local rewrite can leave identifying details intact. Review what the provider will receive before sending a request."
       ],
       audience: [
-        "Mac users who want fast offline Local AI (Qwen 3.5 4B, Inkling 2 Mini, Qwen 3.8 27B, Qwen 3.8 Flash Next) or loopback local server discovery with Saved Project Profiles, Local Voice, and offline Local Access that never touches a cloud provider.",
-        "Developers and researchers who want Private Cloud across Boundless, NEAR AI, Venice, and zkAPI with hardware-verified TEEs, per-chat Tor circuits, local style paraphrasing, one-time per-turn zkAPI spend credentials over Tor (see Wallet Security for on-chain deposit correlation limits), or Arc/CCTP V2 + .cloakvault recovery.",
-        "Teams running Claude Code, OpenCode, Goose, Grok Build, or OpenAI/Anthropic SDKs who want one localhost endpoint (127.0.0.1:8742) with PII redaction, automatic Privacy Shield blocking, and Spend Guardrails, or Darkbloom Earn on Apple silicon."
+        "People who want to work offline with their own files.",
+        "Developers connecting Claude Code, OpenCode or other tools through Cloak Incognito.",
+        "People comparing a cloud model, rented compute or a paid task."
       ],
       family:
-        "Cloak is Regents Labs' native macOS private AI client (#{version}). Its source code and signed, tag-pinned releases are open on GitHub, and its privacy protections have not yet been independently audited.",
+        "Cloak is an open-source desktop app from Regents Labs. Platform support varies by release.",
       agent_line:
-        "Read regents.sh/docs/cloak/reference as Markdown and help me choose an Allowed connections setting and mode (Local AI, Private Cloud, or Darkbloom Earn) for my Mac.",
+        "Help me choose a model for my task. Explain which information would leave my computer, who could read it and what I would pay.",
       launch_notice: "#{version} (#{rel.tag}) · #{@needs} #{@caution}",
       tech_stack: [
         "Apple MLX (vmlx-swift · Inkling 2 Mini · Qwen 3.8 Flash Next)",
@@ -2739,40 +2677,11 @@ defmodule RegentsWeb.Cloak do
     }
   end
 
-  defp mode_card_action("local"), do: "Explore Offline Local AI"
-  defp mode_card_action("private-cloud"), do: "Compare cloud providers"
-  defp mode_card_action("private-money"), do: "Explore Private Money"
-  defp mode_card_action("serving"), do: "See Darkbloom & Antseed Earn"
-  defp mode_card_action(_), do: "Explore Cloak"
-
-  defp mode_card_href("local", page_url, _docs_url), do: page_url <> "#modes"
-
-  defp mode_card_href("private-cloud", _page_url, docs_url),
-    do: docs_url <> "#mode-2-private-cloud-inference-near-venice-boundless-zkapi"
-
-  defp mode_card_href("private-money", _page_url, _docs_url),
-    do: RegentsWeb.PublicDocuments.url("/docs/cloak/wallets")
-
-  defp mode_card_href("serving", _page_url, docs_url),
-    do: docs_url <> "#inference-serving-darkbloom"
-
-  defp mode_card_href(_, page_url, _docs_url), do: page_url <> "#modes"
-
   @doc "The page as Markdown, what `/cloak` answers when Markdown is asked for."
   def markdown do
     modes =
-      Enum.map_join(@modes, "\n", fn
-        {name, nil, sentence} ->
-          "| #{name} | #{sentence} | #{@mode_access[name]} |"
-
-        {name, credit_parts, sentence} ->
-          credit_md =
-            Enum.map_join(credit_parts, "", fn
-              {:text, text} -> text
-              {:link, label, href} -> "[#{label}](#{href})"
-            end)
-
-          "| #{name} | #{String.trim_trailing(sentence, ".")}. #{credit_md} | #{@mode_access[name]} |"
+      Enum.map_join(@mode_cards, "\n", fn card ->
+        "| #{card.name} | #{card.body} | [#{card.action}](#{RegentsWeb.PublicDocuments.url(card.href)}) |"
       end)
 
     ecosystem =
@@ -2839,7 +2748,7 @@ defmodule RegentsWeb.Cloak do
     - [#{@watch_label} (#{@watch_time})](#{film})
     - [Install & checksums](#{RegentsWeb.PublicDocuments.url(@install_path)})
     - [Release #{checksums.tag}](#{checksums.release_url})
-    - [Read docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})
+    - [Read docs](#{RegentsWeb.PublicDocuments.url("/docs/cloak")})
     - [Pricing](#{RegentsWeb.PublicDocuments.url("/pricing")})
     - [#{@forum_label}](#{RegentsWeb.PublicDocuments.url(@forum_path)})
     - [View source](#{@source_url})
@@ -2850,7 +2759,7 @@ defmodule RegentsWeb.Cloak do
 
     #{proof_steps}
 
-    ## Real workflows across every Cloak route
+    ## What you can do in Cloak
 
     #{route_stories_md}
 
@@ -2860,7 +2769,7 @@ defmodule RegentsWeb.Cloak do
 
     #{Enum.map_join(@agent.bullets, "\n", &"- #{&1}")}
 
-    [#{@agent.docs_label}](#{RegentsWeb.PublicDocuments.url(@docs_path)})
+    [#{@agent.docs_label}](#{RegentsWeb.PublicDocuments.url(@agent.docs_href)})
 
     ## Privacy boundaries (what each layer actually does)
 
@@ -2868,16 +2777,11 @@ defmodule RegentsWeb.Cloak do
 
     See [Trust boundaries](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)}) for the full evidence taxonomy and threat-model matrix.
 
-    ## Go further after setup
-
-    - Local, offline models on Apple silicon: run Qwen 3.5 4B (8 GB+), Inkling 2 Mini on MLX (~74 tok/s on M4 Max), Ora Computing 2.6/2.4bpw vision GGUFs, or nanoattention with vision and DFlash 2 (16–32 GB+), Qwen 3.8 27B (36 GB+), and Qwen 3.8 Flash Next for coding (64 GB+), or connect Ollama and LM Studio.
-    - Four optional private cloud rails—Boundless, NEAR AI, Venice, and zkAPI—behind clear Allowed connections rules (`Local Mac only`, `zkAPI only`, or `Cloud allowed`), automatic Privacy Shield blocking (with opt-in on-device Neural PII), and Spend Guardrails.
-
     ## #{@modes_title}
 
     Inspired by Vitalik's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793).
 
-    | Mode | Where the prompt is handled | What you need |
+    | Mode | What to try | Guide |
     | --- | --- | --- |
     #{modes}
 
@@ -2975,11 +2879,10 @@ defmodule RegentsWeb.Cloak do
 
     ## CLI & Verification
 
-    - **Homebrew (Mac 0.11.5-1517):** `#{@brew_command}`
+    - **Homebrew (Mac):** `#{@brew_command}`
     - **Did I obtain the intended release?** Pinned release `#{checksums.tag}` · Apple Developer ID Team `#{checksums.team_id}` · DMG SHA-256 `#{checksums.dmg_sha256}` · [GitHub Release](#{checksums.release_url}) · [SHA256SUMS.txt](#{checksums.sums_url}) · [Full install & verification commands](#{RegentsWeb.PublicDocuments.url(@install_path <> "#verify")}). Signed with Apple Developer ID + Apple Notarization + Sparkle Ed25519 (optional ML-DSA-65 sidecars await interactive key enrollment). Not yet independently audited.
-    - **What happens to my requests?** Choose `Local only` (0 bytes out), `Anon only` / `1-Click Paranoid Mode` (macOS-only Tor + cover traffic + local rewriter + unlinkable zkAPI), or `All modes` (opt-in TEE / ZDR cloud providers). See [Trust boundaries](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)}).
-    - **What protection applies to my existing tools?** External coding agents retain their own local OS and filesystem permissions outside Cloak Incognito (`127.0.0.1:8742`) and `/v1/context/mcp`. Formal models (50 TLA+ models / 233 configs, 13 Lean 4 theorems, and 6 Z3 proofs) verify wallet spend guardrails, PolicyEpoch & Security Profile lockouts, and firewall rules — not every line of app code.
-    - **Performance & slim footprint (`0.11.5` Stable):** Cloak Agent v1 (`llama-worker` structured tool calling across 10/10 built-in models + live `PolicyEpoch` sync), Taskmarket 10x Workbench, 6-sector Apps Radial Command Wheel, native virtualized scrolling across POIDH, Pearl, Yukon, and IMD with `0.0px` 320px narrow-pane polish, `macosx26.0.0` Metal shaders with `0%` GPU occlusion pause, stripped release binaries + thin LTO, and zero-copy APFS `clonefile` initrd boot saving `-270..570 MiB` VM boot RAM on macOS.
+    - **What happens to my requests?** Local only keeps Cloak inference on your computer. Anon only allows supported Tor connections on Mac. All modes can send requests directly to a provider. [Compare provider visibility](#{RegentsWeb.PublicDocuments.url("/docs/cloak/cloud")}).
+    - **What about other tools?** Cloak Incognito checks requests sent to `127.0.0.1:8742`. Review the client’s own network and file access separately.
     - [Cloak Benchmarks (`/cloak/benchmarks`)](#{RegentsWeb.PublicDocuments.url("/cloak/benchmarks")}) · [Source on GitHub](#{@source_url}) · [Cloak reference docs](#{RegentsWeb.PublicDocuments.url(@docs_path)})
     """
   end

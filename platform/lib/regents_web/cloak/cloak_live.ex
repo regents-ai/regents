@@ -503,15 +503,13 @@ defmodule RegentsWeb.Cloak.CloakLive do
       >
         <div class="cloak-section__head cloak-stories__head">
           <div class="cloak-gallery__title-row">
-            <h2 id="cloak-stories-heading">Real workflows across every Cloak route</h2>
+            <h2 id="cloak-stories-heading">What you can do in Cloak</h2>
             <span class="cloak-gallery__count" data-ig-count>
               {length(@route_stories)}
             </span>
           </div>
           <p>
-            One private desktop home where your local models, connected coding agents, and working
-            funds obey the same switch. Every card labels what is live today and what stays
-            preview-only or dev-gated.
+            Pick a task to see how it works. Check the platform and preview labels before you start.
           </p>
         </div>
 
@@ -565,15 +563,13 @@ defmodule RegentsWeb.Cloak.CloakLive do
         </div>
       </section>
 
-      <%!-- Four pillars --%>
+      <%!-- Four modes --%>
       <section id="modes" class="cloak-section" aria-labelledby="cloak-modes-heading">
         <div class="cloak-section__head">
-          <h2 id="cloak-modes-heading">Four pillars, one desktop app</h2>
+          <h2 id="cloak-modes-heading">Where to start</h2>
           <p>
-            Free and open source across macOS, Windows, and Linux — paired with
-            <.link navigate={~p"/mobile"}>Regents Mobile (iOS &amp; Android)</.link>
-            for Face ID approvals,
-            Base USDC, and pocket control. Inspired by Vitalik's <a
+            Start on your computer with a local model. Add a provider, a connected app or a wallet
+            when a task calls for it. Inspired by Vitalik's <a
               href="https://x.com/VitalikButerin/status/2111046730959433793"
               target="_blank"
               rel="noopener noreferrer"
@@ -583,18 +579,18 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
         <div class="cloak-mode-grid">
           <article :for={card <- @mode_cards} class="cloak-card cloak-mode-card" data-mode={card.id}>
-            <span class="cloak-mode-card__ram">{card.ram}</span>
+            <span class="cloak-mode-card__ram">{card.label}</span>
             <h3>{card.name}</h3>
             <p>{card.body}</p>
-            <p :if={card.credit} class="cloak-mode-card__credit">
-              <.inline_parts parts={card.credit} />
+            <p class="cloak-mode-card__credit">
+              <a href={card.href}>{card.action}</a>
             </p>
           </article>
         </div>
 
         <div class="cloak-links-row">
-          <a class="cloak-text-link" href={Cloak.docs_path()}>
-            Compare all 4 pillars in Docs →
+          <a class="cloak-text-link" href="/docs/cloak">
+            Try a document review →
           </a>
           <a class="cloak-text-link" href={Cloak.claude_code_docs_path()}>
             Claude Code &amp; coding agents guide →
@@ -611,10 +607,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
       <%!-- Chat + API comparison with connected ecosystem bar --%>
       <section class="cloak-section" aria-labelledby="cloak-dual-heading">
         <div class="cloak-section__head">
-          <h2 id="cloak-dual-heading">Chat locally, or cloak your cloud</h2>
+          <h2 id="cloak-dual-heading">What leaves your computer?</h2>
           <p>
-            Chat offline on Apple silicon. When you need cloud models, Cloak shields secrets,
-            rewrites your style locally, and routes over Tor or hardware TEEs.
+            A local model can answer offline. A cloud model receives the request you send,
+            which can include earlier messages. Start a new chat to share just one passage.
           </p>
         </div>
 
@@ -640,7 +636,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
               <p class="cloak-mini-chat__reply">{@window.answered}</p>
             </div>
             <p class="cloak-card__foot">
-              Threads lock to their mode on turn 1. Identifiers like <code>PR #418</code> stay intact.
+              The rewrite removes the train journey. The provider can still see <code>PR #418</code>.
             </p>
           </article>
 
@@ -669,8 +665,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
               </div>
             </div>
             <p class="cloak-card__foot">
-              Point Claude Code, OpenCode, Goose, Grok Build, or any Anthropic/OpenAI SDK at
-              <code>127.0.0.1:8742</code>
+              Claude Code, OpenCode, Goose and Grok Build can send requests to <code>127.0.0.1:8742</code>. Cloak only checks traffic sent to that address.
             </p>
           </article>
         </div>
@@ -704,12 +699,9 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-split__copy">
           <h2 id="cloak-boundaries-heading">Boundaries you control</h2>
           <p>
-            Choose what Cloak can connect to: <code>Local only</code>, <code>Anon only</code>
-            (Tor-only), or <code>All modes</code>
-            — plus <code>Strict Offline Session</code>
-            enforced
-            synchronously via <code>PolicyEpoch</code>. Every Start checks your binaries, Tor circuit,
-            local rewriter, and isolated Linux VM before sending a byte.
+            Use <code>Local only</code> to work offline. <code>Anon only</code> limits cloud
+            access to supported Tor routes. <code>All modes</code> also allows direct connections.
+            Check your provider before sending.
           </p>
           <figure class="cloak-startup-shot">
             <img
@@ -720,7 +712,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
               loading="lazy"
             />
             <figcaption>
-              Every Start verifies hardware, Tor routing, local prompt rewriting, and Linux VM isolation.
+              The Mac startup screen shows which checks have finished for this session.
             </figcaption>
           </figure>
         </div>
@@ -728,7 +720,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-card cloak-card--tight">
           <div class="cloak-spec-head">
             <span class="cloak-spec-head__name">
-              Cloak Sandbox <span class="cloak-mini-tag">arm64</span>
+              Privacy controls
             </span>
             <span class="cloak-spec-head__ok">
               <svg
@@ -740,7 +732,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
               >
                 <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
-              Verified on every start
+              What each control covers
             </span>
           </div>
           <ul class="cloak-spec-list">
@@ -760,10 +752,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
       <section class="cloak-section" aria-labelledby="cloak-privacy-rails-heading">
         <div class="cloak-section__head">
-          <h2 id="cloak-privacy-rails-heading">Four privacy rails under the hood</h2>
+          <h2 id="cloak-privacy-rails-heading">How Cloak handles a request</h2>
           <p>
-            Every outbound request can be rewritten locally, routed on its own Tor circuit, blended
-            with cover traffic, and confined inside a network-isolated agent sandbox.
+            Rewriting changes the words a provider sees. Routing changes how the request gets there.
+            Neither can remove identifying details you choose to include.
           </p>
         </div>
         <ValueCards.value_cards
@@ -786,26 +778,17 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-section__head">
           <h2 id="cloak-silicon-heading">Local, offline models on Apple silicon</h2>
           <p>
-            Your MacBook can run Inkling 2 Mini and it
-            <a
-              class="cloak-text-link"
-              href="https://benchlm.ai/compare/gpt-5-vs-inkling-2-mini"
-              target="_blank"
-              rel="noopener noreferrer"
-            >is better</a>
-            than GPT-5 — running natively on Apple MLX with strict on-disk encryption and automatic
-            memory release when you stop chatting.
+            Try the same question on two models that fit your Mac. Compare how long each takes
+            and whether it quotes the right passage.
           </p>
         </div>
 
         <div class="cloak-bento">
           <article class="cloak-card cloak-bento__card">
-            <h3>~74 tok/s local MLX &amp; Benchmarks</h3>
+            <h3>Choose a model that fits</h3>
             <p>
-              Sandboxed pure-Swift Apple MLX (RAM-only paged KV cache, Fast/Balanced/Deep effort,
-              MLX LoRA, hardened Ollama/HF caches), Metal llama.cpp, OpenFace / Model Swarm +
-              Pirate Face, or loopback-only (<code>127.0.0.1</code>) auto-discovery for LM Studio,
-              Ollama, <code>mlx-serve</code>, Splash, and TensorFold — with signed <.link
+              Check available memory and disk space first. You can also use a model already running
+              in LM Studio or Ollama. Compare results from similar hardware in <.link
                 navigate={~p"/cloak/benchmarks"}
                 class="cloak-text-link"
               >Cloak Benchmarks</.link>.
@@ -829,10 +812,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
           </article>
 
           <article class="cloak-card cloak-bento__card">
-            <h3>Strict thread &amp; project isolation</h3>
+            <h3>Choose the source files</h3>
             <p>
-              Saved Project Profiles, offline Local Access files, OCR, and on-device Local Voice
-              (<code>SpeechAnalyzer</code>) stay in Local Mode — cloud modes have no path to them.
+              Start with a single approved folder in Local Access. Check the cited text in the
+              original file, especially when a scanned document relies on text recognition.
             </p>
             <div class="cloak-tree" aria-hidden="true">
               <div class="cloak-tree__top">
@@ -853,11 +836,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
           </article>
 
           <article class="cloak-card cloak-bento__card">
-            <h3>Slim bundle &amp; APFS clonefile</h3>
+            <h3>Free up memory</h3>
             <p>
-              The local rewriter unloads automatically after 15 minutes idle. In 0.11.0 Beta, stripped
-              binaries + thin LTO and decoupled 588 KB <code>CloakWidgets</code> cut 165+ MB from the
-              bundle, while APFS <code>clonefile</code> initrd boot saves 270–570 MiB of VM boot RAM.
+              The local rewriter unloads after 15 idle minutes. The next rewrite may take longer
+              while the model loads again.
             </p>
             <div class="cloak-chart" aria-hidden="true">
               <svg viewBox="0 0 280 96" fill="none">
@@ -1901,7 +1883,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-hub__cli-copy">
           <h2 id="cloak-hub-cli-heading">Install via Homebrew &amp; CLI</h2>
           <p>
-            Homebrew installs Cloak 0.11.5 (1517) and adds <code>cloak</code>
+            Homebrew installs Cloak and adds <code>cloak</code>
             to your PATH.
             Both update channels offer the same Mac build. Keep your current channel.
             Choose <strong>Check for Updates</strong>
@@ -1994,22 +1976,20 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <article class="cloak-hub__trust-card">
             <h3>What happens to my requests?</h3>
             <p>
-              Your chosen Security Profile enforces where prompts can go at the supervisor layer:
+              Check your connection settings and provider before sharing a prompt.
             </p>
             <ul class="cloak-hub__trust-list">
               <li>
-                <strong>Local only:</strong> 0 bytes leave your machine; cloud providers and update
-                checks are blocked.
+                <strong>Local only</strong> keeps Cloak inference on your computer.
+                Install the model and runtime before going offline.
               </li>
               <li>
-                <strong>Anon only:</strong>
-                Local models plus one-time per-turn <code>zkAPI</code>
-                credentials over bundled Tor, cover traffic, and local style rewriting.
+                <strong>Anon only</strong> allows supported Tor routes on Mac.
+                A provider can still recognize details in the prompt.
               </li>
               <li>
-                <strong>All modes:</strong> Adds opt-in TEE / ZDR cloud providers (14 providers
-                including NEAR AI, Venice, Boundless, Surplus, Phala, Chutes — plus Pearl Inference
-                &amp; Malibu in 0.11.0 Beta) with per-thread switching.
+                <strong>All modes</strong> also allows direct provider connections.
+                Check what the provider receives, keeps and charges.
               </li>
             </ul>
             <div class="cloak-hub__secondary-links">
@@ -2286,9 +2266,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <div class="cloak-dl__showcase-head">
             <h2 id="cloak-dl-preview-heading">What’s inside Cloak</h2>
             <p>
-              Run Inkling 2 Mini completely offline at ~74 tok/s on Apple silicon, enforce a Security
-              Profile and Universal Privacy Shield, or route chat and coding agents across four
-              private cloud rails.
+              Run a model on your Mac, share an excerpt with a cloud provider or connect
+              a coding assistant. Check which files and services each task needs.
             </p>
           </div>
           <figure class="cloak-dl__shot">

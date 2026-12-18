@@ -2,7 +2,7 @@
 
 **[Boundless](https://boundless.network)** (`api.boundless.computer/v1`) gives Cloak users access to frontier inference models—including **Anthropic Claude (`claude-sonnet`, `claude-opus`)** and top reasoning models—settled over **[Tempo](https://tempo.xyz)** `USDC.e` streaming payment channels using the open **HTTP 402 Machine Payments Protocol (`MPP`)**. No credit card, SaaS subscription, or persistent email login is required.
 
-> **How Boundless connects Cloak's five pillars:** Boundless is one of Cloak's flagship frontier coding rails inside [Connected Apps (Cloak Incognito)](/docs/cloak/apps) and [Chat](/docs/cloak/chat). Prompts pass pre-send through [Private Data Mask](/docs/cloak/firewall), rephrase style locally via `Qwen 3.5 9B`, route over per-conversation **Tor** circuits (`vsock:8020` in the Sealed Linux MicroVM, or Direct HTTPS when Tor is turned off), and settle smoothly from an isolated **Tempo `USDC.e`** wallet that you can fund in 1 tap from Base `USDC` or Arc `USDC` via the [Cross-Rail Bridge](/docs/cloak/cloud).
+> Check the cost and payment channel before starting a long session. If a reply stops early, check the charge before retrying. Review [channel recovery](/docs/cloak/wallets) before changing computers.
 
 ## Top Stories & `0.11.0-1188` Mac Beta Hardening
 

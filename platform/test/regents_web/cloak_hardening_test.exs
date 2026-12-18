@@ -282,7 +282,7 @@ defmodule RegentsWeb.CloakHardeningTest do
   end
 
   describe "A3 & A5: Shared Cloak taxonomy, version sync, and honest privacy boundaries" do
-    test "/api/v1/products/cloak derives the 4 pillars and live version from RegentsWeb.Cloak and conforms to OpenAPI Product schema" do
+    test "/api/v1/products/cloak derives the four modes and live version from RegentsWeb.Cloak and conforms to OpenAPI Product schema" do
       rel = Cloak.release_checksums()
       {:ok, entry} = ProductDirectory.fetch("cloak")
 
@@ -293,10 +293,10 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(entry.launch_notice, rel.tag)
 
       assert Enum.map(entry.cards, & &1.name) == [
-               "Offline, local AI",
-               "Private cloud AI aggregator",
-               "Private money for you and your agents",
-               "Earn when your computer is idle"
+               "Local AI",
+               "Private Cloud AI",
+               "P2P, Onchain and AI Apps",
+               "Desktop Wallet"
              ]
 
       schema =
@@ -321,10 +321,10 @@ defmodule RegentsWeb.CloakHardeningTest do
       product_json = Map.fetch!(body, "product")
 
       assert Enum.map(product_json["cards"], & &1["name"]) == [
-               "Offline, local AI",
-               "Private cloud AI aggregator",
-               "Private money for you and your agents",
-               "Earn when your computer is idle"
+               "Local AI",
+               "Private Cloud AI",
+               "P2P, Onchain and AI Apps",
+               "Desktop Wallet"
              ]
 
       assert String.contains?(product_json["kicker"], Cloak.version_label(rel))
@@ -418,15 +418,15 @@ defmodule RegentsWeb.CloakHardeningTest do
             "Local AI.",
             "Cloud power.",
             "Private money.",
-            "Privacy-focused app with different modes: use it for offline local AI, private cloud AI, private agent money, or put your CPU to work.",
+            "Run AI on your computer. Choose what to share with a cloud model. Review work and payments before you commit.",
             "Inspired by Vitalik",
             "Grok Build",
-            "Qwen 3.8 Flash Next",
+            "Quote the renewal clause",
             "Darkbloom Earn",
             "Antseed",
             "RAILGUN",
             "Privacy Pools v2",
-            "LeanSPHINCS",
+            "Shielded wallets need separate backups",
             "Private Cloud",
             "Anthropic &amp; OpenAI",
             "Claude Code",
@@ -876,7 +876,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       # Flagship route stories section renders all 18 verified human+agent route stories with honest status bounds.
       page_html = render_component(&CloakLive.page/1, %{})
       assert page_html =~ ~s(id="cloak-route-stories")
-      assert page_html =~ "Real workflows across every Cloak route"
+      assert page_html =~ "What you can do in Cloak"
       assert Enum.count(Cloak.route_stories()) == 18
 
       for story <- Cloak.route_stories() do
@@ -885,7 +885,7 @@ defmodule RegentsWeb.CloakHardeningTest do
         assert page_html =~ story.href
       end
 
-      assert Cloak.markdown() =~ "## Real workflows across every Cloak route"
+      assert Cloak.markdown() =~ "## What you can do in Cloak"
       refute String.contains?(page_html, "ML-DSA-65")
 
       # New consolidation docs pages render cleanly with zero overstated claims.

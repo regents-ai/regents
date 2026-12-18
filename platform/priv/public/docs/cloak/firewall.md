@@ -2,7 +2,7 @@
 
 In Cloak **0.10.6**, Secret Tripwire has been unified and renamed **Private Data Mask**—paired with a **3-Layer Two-Way Disclosure Firewall** and automatic **Spend Guardrails (`SpendLedger`)** across Cloud Chat, Connected Apps (Cloak Incognito), Guest Agent microVMs, and Taskmarket deliverables.
 
-> **How Privacy Firewall connects Cloak's five pillars:** Every layer runs **strictly on your local computer** before a prompt or file routed through Cloak ever reaches **Private Cloud AI** or **Work (Taskmarket)**, automatically follows your **Security Settings** (`Local only` skips remote dispatch completely), governs every **Cloak Incognito** request on `127.0.0.1:8742`, protects on-device secrets from touching **Local Access**, and pairs with **Spend Guardrails** + **Shielded Grant Ledger** so proxied data and spend stay bounded.
+> Check the outgoing request even after masking. A project name, file path, screenshot or combination of details may still identify someone. Keep sensitive source material in [local chat](/docs/cloak/chat).
 >
 > **Honest External-Agent Trust Boundary:** Cloak's Privacy Firewall governs inference traffic routed through **`http://127.0.0.1:8742`** and context calls through **`/v1/context/mcp`**. An external coding agent's own host shell commands, filesystem reads, and direct non-proxy network calls remain **outside Cloak's inference proxy** unless separately sandboxed. Privacy Shield reports what Cloak detected and replaced—not a mathematical proof that freeform prose cannot identify you.
 

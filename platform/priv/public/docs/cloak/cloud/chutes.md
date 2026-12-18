@@ -4,7 +4,7 @@
 
 > **Current Availability & E2EE Boundary:** **Chutes Standard HTTPS (`chutes`) works on macOS, Windows, and Linux (`supportedPlatforms: macOS, Windows, Linux`)**. Toggling E2EE ON blocks requests on all three operating systems (`501 chutes_e2ee_not_configured`) until live Chutes E2EE session negotiation ships. If you need locally verified confidential cloud inference today, choose [NEAR AI](/docs/cloak/cloud/near-ai) or [Orbio Incognito](/docs/cloak/cloud/orbio).
 
-> **How Chutes connects Cloak's five pillars:** Chutes operates inside **Private Cloud AI** alongside **Cloak Incognito (`127.0.0.1:8742`)** and [Chat](/docs/cloak/chat), scrubbing prompts pre-send via [Private Data Mask](/docs/cloak/firewall) and applying optional **Tor** routing (`settings.chutesTor`) governed by **Security Settings** (`All modes` required; blocked immediately in `Local only` or `Strict Offline Session`).
+> Check which connection your build offers. A standard HTTPS request can be read by the service. For material that must stay on your computer, choose a [local model](/docs/cloak/local/models).
 
 ## Why Choose Chutes in Cloak
 

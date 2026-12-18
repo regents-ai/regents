@@ -133,10 +133,10 @@ defmodule RegentsWeb.PublicDocuments do
        "Read x402 prices, CVE advisories and WebMCP site tools before your agent calls anything. Find verified fixes, public threads and paid agent offers."},
     "/cloak" =>
       {"Cloak",
-       "Free, open-source app for Mac, Windows, and Linux. Run offline AI, use anonymous cloud AI, give agents privacy coins, earn on Taskmarket, and more."},
+       "Run AI locally on Mac, Windows, and Linux. Compare cloud providers, review Taskmarket jobs and check wallet support for privacy coins."},
     "/cloak/download" =>
       {"Cloak · Download",
-       "Download Cloak for Mac, Windows, Linux, iOS, and Android. Free, open-source app for offline AI, anonymous cloud AI, privacy coins for agents, and Taskmarket."},
+       "Download Cloak for Mac, Windows, Linux, iOS, and Android. Check platform support for offline AI, Taskmarket and privacy coins."},
     "/cloak/download/mac" =>
       {"Cloak · Download Mac",
        "Your download of Regents Cloak for Apple silicon Mac is starting. Drag Cloak to Applications and find it in the menu bar."},
@@ -1228,13 +1228,13 @@ defmodule RegentsWeb.PublicDocuments do
 
   defp share_image_alt("/cloak/download" <> _),
     do:
-      "Download Regents Cloak for Mac, Windows, Linux, iOS, and Android — free, open-source app for offline AI, anonymous cloud AI, privacy coins for agents, and Taskmarket"
+      "Download Cloak for Mac, Windows, Linux, iOS, and Android. Check platform support for offline AI, Taskmarket and privacy coins."
 
   defp share_image_alt("/cloak/install"), do: share_image_alt("/cloak/download")
 
   defp share_image_alt("/cloak" <> _),
     do:
-      "Regents Cloak: free, open-source app for Mac, Windows, and Linux with offline AI, anonymous cloud AI, privacy coins for agents, and Taskmarket"
+      "Run AI locally on Mac, Windows, and Linux. Compare cloud providers, review Taskmarket jobs and check wallet support for privacy coins."
 
   defp share_image_alt("/docs/cloak" <> _), do: share_image_alt("/cloak")
   defp share_image_alt("/changelog/cloak"), do: share_image_alt("/cloak")

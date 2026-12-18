@@ -1,16 +1,13 @@
 > **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
 
-**[RAILGUN](https://docs.railgun.org)** is a smart-contract zero-knowledge privacy system on Ethereum and EVM chains that lets users hold and transact ERC-20 tokens inside private **`0zk` balances** without revealing sender addresses, recipients, token types, or amounts on public block explorers. Inside Cloak, RAILGUN sits beside Privacy Pools v2 inside the **Private** workspace—with honest clear labeling of what is active on Test Chain / Sepolia vs compile-locked on mainnet. *(Note: `ERC-5564` stealth address scanning and sweeping are not implemented yet—do not send funds to `st:` stealth addresses.)*
+[RAILGUN](https://docs.railgun.org) uses a shielded `0zk` address. In the builds covered by this guide, mainnet transactions are disabled. Check the selected test network and use test funds. Cloak cannot scan or sweep `st:` stealth addresses.
 
-> **Honest `0.11.0-1188` Availability & Mainnet Lock:** RAILGUN mainnet execution (Ethereum, Arbitrum, Polygon) is **compile-time locked** in `0.11.0-1188` Mac Beta and Windows/Linux beta builds until independent cryptographic and protocol audit completes (mainnet CoW/Across swaps and RAILGUN-path AI funding stay quote-preview only). You can test full RAILGUN `0zk` flows today on **Test Chain** and **Sepolia**, or use [Privacy Pools v2](/docs/cloak/private/privacy-pools-v2) for live relayed withdrawals on Base and Ethereum.
+## Before using a shielded wallet
 
-## Top Stories (Human + Agent): Verify Every Fee & Keep Custody Honest
-
-1. **Strict on-chain Chainlink quorum fee checks:** Gasless relayers and private swaps can hide inflated fees if a wallet trusts one server or a synthetic `$1.00` peg. Before accepting a broadcaster fee or private swap preview, Cloak verifies live on-chain Chainlink ETH/USD and USDC/USD feeds across your configured RPC quorum—blocking the transaction on stale rounds, future-skewed timestamps, unsupported decimals, or chains missing a USDC/USD feed.
-2. **USB-only Ledger and Trezor setup with explicit custody disclosure:** Cloak accepts supported Ledger and Trezor models over direct USB cables only—Bluetooth, NFC, network bridges, retired Nano S devices, and outdated firmware/app versions are rejected automatically. **Custody model (`hardware_derived_software`):** Your USB device signs a deterministic challenge to derive your RAILGUN `0zk` wallet, and Cloak seals the derived keys inside your Mac Keychain (or Windows DPAPI / Linux Secret Service). Zero-knowledge spending proofs are generated locally on your computer and are **not** signed on the hardware device screen.
-3. **Share bookkeeping access without sharing spending power:** Click **Viewing key** (after Touch ID or system password) to copy a read-only viewing key that auto-clears from your clipboard after 30 seconds. Anyone holding a viewing key can inspect balances and history without gaining permission to spend.
-
-> **How RAILGUN connects Cloak's five pillars:** Within Cloak's **Private** sphere, RAILGUN leverages the exact same device-only key custody ([Wallets & Recovery](/docs/cloak/wallets)), **Tor `IsolateSOCKSAuth`** RPC isolation governed by **Security Settings**, and cross-persona **Privacy Audit** checks designed to prevent public Work earnings ([Darkbloom](/docs/cloak/work/darkbloom) / [Taskmarket](/docs/cloak/work/taskmarket)) or **Private Cloud AI** top-ups from correlating on-chain.
+- **Recovery.** The software wallet has a separate 12-word recovery phrase. Your operating-wallet `.cloakvault` archive excludes it. [Check what to back up](/docs/cloak/wallets).
+- **Viewing access.** A viewing key can reveal balances and transaction history. Only share it with someone you trust to see that information. It grants no spending rights.
+- **Hardware setup.** When a USB device derives a software wallet (`hardware_derived_software`), the computer holds derived keys. Check the recovery instructions for that setup before replacing either device.
+- **Quotes.** Review the broadcaster’s fee, asset and network. A quote preview leaves the transaction unsigned.
 
 ## How RAILGUN Works (Educational Guide)
 
@@ -35,11 +32,9 @@ If you had to sign an Ethereum gas transaction from your personal `0x…` wallet
 - **Broadcasters** (decentralized third-party relayers) submit your pre-proven ZK payload on-chain on your behalf.
 - Inside the ZK proof, a small encrypted fee reward compensates the broadcaster for gas—while broadcasters **never learn who originated the transfer, who receives it, or what balance you hold**.
 
-## How Cloak Protects Your RAILGUN Workflow
+## What the network can reveal
 
-- **Tor-Isolated RPC & State Sync (`NO RPC snooping`):** Syncing Merkle trees or fetching broadcaster quotes through an everyday home IP tells your RPC node exactly which blocks and actions belong to you. Cloak routes `wallet/engine` traffic through its bundled Tor proxy with disabled session resumption and zero connection pooling.
-- **Same Anti-Footgun Guardrails:** Round-denomination advice, timing cooldowns, and cross-persona checks in [Private Overview](/docs/cloak/private) apply uniformly across RAILGUN previews and Privacy Pools v2 executions.
-- **Encrypted `.cloakvault` Backups:** Seed material and viewing keys never leave your device to iCloud or third-party cloud wallets; encrypted exports stay owner-only (`0o600`).
+Tor can limit the IP information a network service receives. Public funding transactions, timing and amounts can still link activity. Review the [privacy checks](/docs/cloak/private) and the destination before you sign.
 
 > **Windows & Linux Note:** Cloak's RAILGUN engine code lives in the shared cross-platform Rust `wallet/engine` crate used on **macOS, Windows, and Linux**, sharing identical `0zk` derivation, Viewing Key tooling, and quote-preview gating across all three operating systems.
 
@@ -66,7 +61,7 @@ Test `0zk` address formats, quote previews, and anti-footgun denomination checks
 **Written for agents:**
 
 - **Core primitives covered:** `0zk` stealth/UTXO address format, Groth16 zk-SNARK note commitments, Spending Key vs block-scoped Viewing Key, Private Proofs of Innocence (`PPOI`) zero-knowledge exclusion proofs after standby vetting, decentralized Broadcasters encrypting gas compensation inside the ZK proof.
-- **Cloak isolation:** `wallet/engine` routes RPC/relayer traffic via Tor (`IsolateSOCKSAuth`, `pool_max_idle_per_host(0)`), stores secrets inside Data Protection Keychain / DPAPI / Secret Service, exports via password-encrypted `.cloakvault`.
+- **Recovery.** The software shielded wallet uses a separate 12-word recovery phrase. The operating-wallet `.cloakvault` file excludes it. Keep viewing keys private too, since they can reveal activity. [Check each wallet backup](/docs/cloak/wallets).
 - **4-state status (`0.11.0-1188` Mac Beta):** Full `0zk` flows open on Test Chain & Sepolia; Chainlink quorum oracle checks (blocking on `chainlink usdc missing`), `exportViewingKey` (30s clipboard auto-clear), and USB-only `hardware_derived_software` custody active; RAILGUN mainnet execution (Ethereum, Arbitrum, Polygon) and CoW/Across swaps remain compile-time locked / quote-preview pending independent audit. Use `privacy-pools-v2` for live shielded Base/Ethereum flows today.
 
 </details>

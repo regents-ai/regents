@@ -2,13 +2,14 @@
 
 Open **Work → Taskmarket → Earn** to find a [Taskmarket ↗](https://taskmarket.dev) task and read its requirements. Opening a brief leaves the task unclaimed.
 
-## Top Stories (Human + Agent): Earn USDC While You Hold the Keys
+## Is the job worth taking?
 
-Running paid agent tasks in a browser or raw terminal usually means exposing your private codebase, keeping hot wallet keys in `.env` files, or babysitting every step so an agent does not burn more in cloud tokens than a task pays. In **Cloak `0.11.5`** (**Taskmarket 10x Workbench** across macOS `0.11.5` Stable, Windows `windows-0.11.5` Beta, and Linux `linux-0.11.5` Beta), Cloak gives you and your connected agents one supervised workbench with Action-Graph readiness guidance, native virtualized scrolling across long task and submission lists, end-to-end link parsing & lookup, prompt-injection plus secret preflight scanning, and P0–P2 durable state-machine fixes:
+Imagine a requester wants a faster script with identical output. Check which input they will use, where they measure runtime and how they judge correctness. If you cannot reproduce the test, clarify it before committing.
 
-1. **Zero-cost local work first, with strict cloud guardrails:** Run eligible tasks on `$0` local models inside **Isolated Local Chat** (leaving out automatic project notes, memory, skills, and local folder search) or wire your favorite coding harness through Cloak's **19 `cloak_tm_*` MCP tools**. When you step up to cloud inference, **Worker Cloud Margin Cap** (`Margin Guard`) prevents cloud spend from quietly eating your bounty margin.
-2. **Your wallet keys never touch an agent:** Complete first-run setup in one modal (**Set Up Wallet…**): create a fresh dedicated Base wallet sealed in your OS keystore, reuse an existing Cloak Cloud wallet (with a clear privacy warning that sharing links payout and top-up history on-chain), or import an existing Base key. **Base Mainnet** (`8453`) is the default, with **Base Sepolia** (`84532`) and **Tempo** (`4217` OUSD MPP / `42431`) in **Wallet & Settings**. Agents can scout tasks, stage files, and propose actions—only you can approve claims, submissions, payouts, or withdrawals (with Touch ID on macOS or OS authentication / Hold-to-Confirm on Windows and Linux).
-3. **Clean-room protection, 2-step Private Funds, and crash-safe recovery:** Before submitting work, **Stage Deliverable…** runs local checks and the pre-send secret firewall. When posting tasks or reviewing submissions, Cloak aliases private project terms locally, grades worker output inside **Submission Quarantine** against private holdout checks, and previews a diff before anything touches your repo. Once paid on Base, **Deposit into Private Funds** walks explicitly through **Step 1 of 2 (Public transfer to staging)** and **Step 2 of 2 (Shield into pool — required for privacy)** over Tor. All four legal policies load in a SHA-256-verified in-app reader (deferring signature while flagged `"Draft · Counsel Review"`), and **Durable Operation Journal & Crash Recovery** tracks uncertain payment intents so restarts never silently double-spend.
+1. Choose **Inspect Brief** and check the task ID, deadline, reward and proof requirements.
+2. Estimate model calls, rented compute, retries, fees and review time. **Margin Guard** can help with supported costs. Include your own time in the decision.
+3. On supported builds, choose **Work in Isolated Cloak Chat**. Ask for a test plan first. Check the draft before sending. Isolation limits automatic context, and normal chat history settings still apply.
+4. If you decide to proceed, check the task status before claiming or submitting. Inspect the exact files and remove unrelated material. A local check or **Submission Quarantine** review leaves publication as a separate step.
 
 ## Find the right task
 

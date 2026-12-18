@@ -2,7 +2,7 @@
 
 **[DeepInfra](https://deepinfra.com/privacy)** (`api.deepinfra.com/v1/openai`) gives developers fast, low-latency serverless inference for frontier open-weight models directly from DeepInfra's own compute stack—eliminating intermediate multi-hop API gateways while offering a straightforward **zero-retention privacy policy** on serverless open model calls.
 
-> **How DeepInfra connects Cloak's five pillars:** DeepInfra integrates into Cloak's **Private Cloud AI** workspace, [Chat](/docs/cloak/chat), and [Connected Apps (Cloak Incognito)](/docs/cloak/apps), wrapped pre-send in [Private Data Mask](/docs/cloak/firewall), optional **Local Rewriter** paraphrasing, and **Security Settings** (`All modes` required; hard-blocked under `Local only` or `Anon only`).
+> A [connected coding assistant](/docs/cloak/apps) can send more than your latest message. Check the selected model and project context before sharing a prompt with DeepInfra.
 
 ## Why Choose DeepInfra in Cloak
 

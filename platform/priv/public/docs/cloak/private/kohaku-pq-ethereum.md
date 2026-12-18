@@ -4,7 +4,7 @@ Ethereum is shifting toward **wallet-native privacy** ([Kohaku](https://ethereum
 
 > **Honest Devnet Preview Posture (`0.11.5-1517` Stable & Beta):** Cloak's **PQAI Ethereum** workspace (**`LeanSPHINCS`**, **`EIP-8141` Frame Transactions (`0x06`)**, live **`hegota-devnet-0`** manifest + offline **`EIP-8182`** verifier, and **`LeanPCS` WHIR** targeting Daisugi / Hegota PQAI devnets) is live in public **Mac `0.11.5 (1517)` Stable & Beta** builds for devnet inspection and remains **hard-blocked on Ethereum Mainnet (`1`), Base (`8453`), and Sepolia (`11155111`)** (disposable software devnet keys only; unshipped `cloak-pq-frames` / `cloak-lean-bench` helper binaries remain excluded from production bundles). Production Cloak ships live-capable EVM custody, Privacy Pools v2, and macOS-only `zkAPI` today while preparing cleanly alongside Kohaku and Ethereum PQAI upgrades. *(Do not send funds to `ERC-5564` `st:` stealth addresses—incoming announcement scanning and sweeping are not implemented yet.)*
 
-> **How this connects Cloak's five pillars:** Kohaku and PQAI security protect the bottom layers (**Private Payments** and **Security Settings**), while putting them inside the exact same desktop shell as **Local AI**, **Private Cloud AI**, and **Cloak Incognito** enables something browser-extension wallets cannot do alone: **private intelligence deciding *when*, *where*, and *under what firewall/budget policy* your money moves.**
+> Check the network and the operation’s status before proceeding. A successful local validation or testnet trial provides no evidence of a completed mainnet payment. [Check wallet availability](/docs/cloak/private).
 
 ## Top Stories (Human + Agent): Isolated Proving Hygiene & Zcash Testnet Beta
 

@@ -18,17 +18,13 @@ Cloak separates **portable 3-OS desktop capabilities** from OS-specific or exper
 
 ## Install on macOS (Apple silicon, macOS 26+)
 
-**Mac 0.11.5 Stable (build 1517)** is the current public Stable release (signed with Apple Developer ID, notarized by Apple, and served over both the Stable and Beta Sparkle feeds as an Ed25519-signed full DMG).
+For a new installation, [choose a Mac download](/cloak/download/mac). A local model and its runtime are separate downloads. Install them before going offline.
 
-- **Stable or Beta?** Both **Stable** (`appcast.xml`) and **Beta** (`app/beta-appcast.xml`) currently ship the synchronized **[0.11.5 (1517)](https://github.com/regents-ai/cloak/releases/tag/0.11.5-1517)** release (`102 MB` Apple-notarized DMG, SHA-256 `f4672158138fc3907211bee9a31cbf7477a97e3e929dc4b730b422a1d81f7656`). Keep **Stable** for everyday use unless you want early next-cycle previews once Beta moves ahead.
-- **Update Cloak.** In **All modes** with **Strict Offline Session** off, choose **Cloak → Check for Updates…**. Choose **Install Update** and relaunch.
-- **Checks paused or no offer?** Use the [signed Mac disk image](/cloak/download/mac). Copy Cloak to Applications and open it there. You can keep **Local only**, **Anon only**, **Paranoid Mode**, or **Strict Offline Session** enabled.
-
-After restarting, open **Settings → General** and confirm **0.11.5 (1517)**.
+For an existing installation, choose **Cloak → Check for Updates** in **All modes** with **Strict Offline Session** off. If checks are paused, use a signed disk image and verify it below. After restarting, compare the version in **Settings → General** with the release you chose.
 
 ### Homebrew
 
-Homebrew installs **0.11.5 (1517)** directly (`regents-ai/homebrew-tap`, SHA-256 `f4672158138fc3907211bee9a31cbf7477a97e3e929dc4b730b422a1d81f7656`) and adds `cloak` to your `PATH`:
+Homebrew installs the app and adds `cloak` to your command path.
 
 ```bash
 brew install --cask regents-ai/tap/regents-cloak
@@ -36,8 +32,10 @@ brew install --cask regents-ai/tap/regents-cloak
 
 ### Signed disk image
 
-1. Download [the Mac installer](/cloak/download/mac) or open the [signed 0.11.5-1517 release on GitHub](https://github.com/regents-ai/cloak/releases/tag/0.11.5-1517).
-2. Before opening it, compare the SHA-256 with [the build 1517 checksums](https://github.com/regents-ai/cloak/releases/download/0.11.5-1517/SHA256SUMS.txt). The signing team must be `367G3Z7G3J` and Gatekeeper should report `Notarized Developer ID`:
+Download the image and `SHA256SUMS.txt` from the **same [GitHub release](https://github.com/regents-ai/cloak/releases)**. Compare the hash for your exact filename before opening the disk image. If it differs, stop.
+
+**Example for build 1517 only.** These values match [0.11.5-1517](https://github.com/regents-ai/cloak/releases/tag/0.11.5-1517) and its [checksums](https://github.com/regents-ai/cloak/releases/download/0.11.5-1517/SHA256SUMS.txt). For any other build, use its own filename and published values.
+
    - **DMG (`Regents-Cloak-0.11.5-1517.dmg`, `106,785,266` bytes / `102 MB`):** SHA-256 `f4672158138fc3907211bee9a31cbf7477a97e3e929dc4b730b422a1d81f7656`
    - **Installed app binary (`Cloak.app/Contents/MacOS/RegentsCloak`):** SHA-256 `9a6d2317accc5ad1c36fcfce42c813a325b4a2195fde084a4c29bf4377d949c3`
    - **Apple Code Signature `CDHash`:** `c2034dd91c25d7eef3f272748688031c4e5716b9` (`Team ID 367G3Z7G3J`; optional ML-DSA-65 checksum sidecars await interactive key enrollment)
@@ -59,8 +57,7 @@ codesign -dvv "/Applications/Cloak.app"
 spctl --assess --type execute -vv "/Applications/Cloak.app"
 ```
 
-3. Launch **Cloak.app** from `/Applications`. Cloak `0.11.5` ships as a slimmed signed `102 MB` installer (with Cloak Agent v1 native `llama-worker` tool calling across 10/10 built-in models, Taskmarket 10x Workbench, Privacy Shield & `mcp-proxy`/wirer hardening, the 6-sector Apps Radial Command Wheel, 1-Click Paranoid Mode Phase 2, native virtualized scrolling across POIDH/Pearl/Yukon/IMD, `0.0px` 320px narrow-pane polish, `macosx26.0.0` Metal shaders that pause at `0%` GPU when occluded, release stripping + thin LTO, and APFS `clonefile` initrd boot saving **`-270..570 MiB`** VM boot RAM) and downloads its **four SHA-256-pinned on-demand runtime packs** (`vmlx` Apple MLX engine, `linux_vm` Sealed Linux MicroVM, `anon_funds_ppv2` for Privacy Pools v2, and `orbio_incognito` for sandboxed Orbio Incognito E2EE) only when you first enable a feature that needs them—showing full clickable GitHub source URLs inline, verifying every archive and sidecar against Cloak's embedded manifest (plus Windows Authenticode in `sidecar_integrity.rs`), and offering single-click **Update All** in **Settings → General** whenever a pack is `.stalePin`.
-4. **Check for updates** in **Settings → General**. On Mac, **All modes** permits update checks; **Local only**, **Anon only**, and **Strict Offline Session** pause them. Both the Stable and Beta disk images and the apps inside them are signed with Apple Developer ID and notarized, and Sparkle checks the Ed25519 update signature. See [Settings](/docs/cloak/settings) for channel switching and [the verification instructions](/cloak/install) for checksums.
+Launch **Cloak.app** from `/Applications`. For a first check, [try a local document review](/docs/cloak).
 
 **If Cloak cannot open the control channel.** Mac 0.10.9+ fixes a startup issue with long home folder names. Very long paths can still exceed the macOS limit. If the problem persists, include your build number when reporting it. Keep your home folder path private.
 
@@ -70,7 +67,7 @@ spctl --assess --type execute -vv "/Applications/Cloak.app"
 
 ### Choosing a Mac update channel
 
-To try early previews ahead of Stable when the next cycle opens, choose **Beta** under **Settings → General → Update Channel** in **All modes**. Right now both **Stable** and the [Beta feed](https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml) are synchronized on **[0.11.5 (1517)](https://github.com/regents-ai/cloak/releases/tag/0.11.5-1517)** (`102 MB` Ed25519-signed DMG).
+In **Settings → General → Update Channel**, pick **Stable** for public releases or **Beta** for previews. Check the version and release notes for that channel before installing.
 
 ### Developing Side-by-Side (`Cloak Dev A`–`Z`)
 
@@ -157,14 +154,11 @@ When you launch Cloak for the first time, the **Welcome Tour** (`⌘/` to reopen
 3. **Pick a Local Everyday Model (Optional):** Let Cloak match a model to your exact RAM/VRAM in [Models & Studio](/docs/cloak/local/models) — for example **Qwen 3.5 4B** on 8 GB Macs, **Inkling 2 Mini Fast MLX** on 16–24 GB Macs, **Qwen4-35B-A3B** MoE on 32 GB+ Macs, or **Qwen 3.5 9B / Inkling Ora** on Windows/Linux GPUs — or attach an existing **Ollama** or **LM Studio** server at `$0`.
 4. **Optionally connect your coding agents & phone:** Open [Connected Apps & Cloak Incognito](/docs/cloak/apps) for 1-click wiring to Claude Code, Codex, OpenCode, or Hermes 1.0, and check [Quick Controls](/docs/cloak/quick-controls) to bind your global **Quick Bar** and **Radial Command Wheel** shortcuts.
 
-## How Install Ties All Five Pillars Together
-
-Installation creates the single local root that every Cloak subsystem shares: device-only encrypted storage (`0o700` owner-only folders excluded from Spotlight & Time Machine on macOS, DPAPI on Windows, Secret Service / `0o700` dirs on Linux), the Cloak Incognito local listener (`127.0.0.1:8742`), the offline OS speech & neural PII runtimes, and the isolated keychains separating chat keys, NEAR keys, EVM cloud wallets, Zcash seeds, and Privacy Pools notes. Updating or deleting `Cloak.app` never touches your local models, chats, or wallets—only explicitly resetting `Application Support` or OS keychain items removes local custody.
-
 ## Use Cases
 
-### Use Case 1: Five-Minute Zero-Account Local Laptop Setup
-Install via `brew install --cask regents-ai/tap/regents-cloak`, switch **Connections** to **`Local only`**, and download `Inkling 2 Mini` in **Local → Models**. Disconnect from Wi-Fi on a flight: local chat, voice dictation, and folder RAG work completely offline with zero telemetry.
+### Use Case 1: Prepare for offline work
+
+Install the app, then choose a model in [Local → Models](/docs/cloak/local/models). Finish downloading the model and any runtime it requires. Select **Local only** and try the [example agreement](/docs/cloak). Confirm you can get an answer without a connection before you travel.
 
 ### Use Case 2: Reproducible Security-Verified Workstation Rollout
 On an engineering workstation, download the pinned macOS DMG or Linux `.deb` alongside its `SHA256SUMS.txt`, verify both digests and Apple Developer ID `Team 367G3Z7G3J` (or Linux `bwrap` + Landlock probe in **Settings → Status & Proofs**), symlink `/usr/local/bin/cloak`, and run `cloak verify && cloak crypto-status --json` in an onboarding script.

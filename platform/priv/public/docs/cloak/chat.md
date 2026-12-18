@@ -43,13 +43,15 @@ If your active **Security Profile** is **`Local only`**, cloud providers show as
 - **Pop-Out Chat Windows (`⌘⇧P`):** Keep one chat floating beside your IDE or browser while working in **Local**, **Apps**, or **Private** spheres inside the main window.
 - **Built-in MicroVM Agent Box (Hammer Toggle):** Inside **Token Inference** or **zkAPI Anon Inference** threads on macOS/Hyper-V hosts, toggling the **Agent** hammer icon runs the built-in coding agent inside an ephemeral **NIC-less Sealed Linux MicroVM** (`vsock:8030` → `vsock:8742`), isolated from your host filesystem and Local Access folders, with tool web traffic forced through `torsocks` over Tor.
 
-## Pre-Send Cloud Review & Sent Receipts
+## Review a cloud request
 
-Before Cloak dispatches a turn to any Cloud rail (or when **Private Data Mask** catches an API key, `.env` credential, PEM key, or masked PII entity):
+A cloud request can include earlier messages, a summary or material from a connected tool. To ask about one passage, start a fresh chat and paste only that passage. Check the model, provider and attachments.
 
-1. You see the **Pre-Send Review** (or interactive **Private Data Mask** alert) showing what was blocked, masked (`[EMAIL_1]`, `[PATH_1]`, `[PROJECT_TERM_1]`), or locally paraphrased by **`Qwen 3.5 9B`**.
-2. Choose **Block**, **Scrub & Send**, **Reroute Local (`$0`)**, or confirm the clean masked payload.
-3. After the turn settles, click the turn's receipt pill (or open **Settings → Status & Proofs**) to inspect the **Sent Cloud Receipt** (`Original` vs. exact **Sent** body, destination host, TEE/RSA-PSS signature verification verdict, TLS cipher/PQ status, and token/cost telemetry—held in RAM only for the current session).
+1. If **Pre-Send Review** or **Private Data Mask** appears, read the outgoing text. A rewritten message can still contain a name, ticket number or distinctive detail.
+2. Remove anything you do not want to share. If the task needs the original material, keep it in a [local chat](/docs/cloak/local/access).
+3. Where available, open **Sent Cloud Receipt** or **Settings → Status & Proofs** to compare the original and sent text. Check the destination and the provider’s billing record if the reply was interrupted.
+
+[Compare what different providers can see](/docs/cloak/cloud).
 
 ## Phone Handoff & Companion (`Regents Mobile`)
 
@@ -62,11 +64,13 @@ Inside **Chat → Phone Companion** (and **Settings → General → Remote Contr
 
 ## Use Cases
 
-### Use Case 1: Comparing Two Reasoning Answers Without Data Exposure
-Open a **Local** thread (`⌘1`) using **Inkling 2 Mini** or **Qwen4-35B-A3B** to explore confidential product strategy with your **Portable AI Profile** active. Then open a fresh **Cloud** thread (`⌘N`) under **NEAR AI (`E2EE v4 TEE`)**—Cloak guarantees zero bleed from your local thread or Local Access into the cloud request.
+### Use Case 1: Compare two answers
 
-### Use Case 2: Analyzing Screenshots & Error Logs Safely
-Drag a stacktrace screenshot and paste terminal output into a **Cloud** chat. **Private Data Mask** catches a stray Bearer token or AWS key in the pasted log and masks internal file paths (`/Users/alice/…`) before calling a vision-capable route, then restores masked identifiers cleanly inside the readable answer.
+Ask a local model to quote the source of a claim. In a fresh cloud chat, share an excerpt you are comfortable disclosing and ask what it leaves unanswered. Check both replies against the original.
+
+### Use Case 2: Explain an error log
+
+Start locally. Remove keys, customer names and internal addresses from a copy before sharing any lines with a provider. Check screenshots separately. Text masking can miss information visible in an image.
 
 ### Use Case 3: Remote Desktop Chat From Your Couch
 Leave Cloak running on a 64 GB+ Mac Studio at home with `Qwen 3.8 Flash Next` loaded, pair your iPhone in **Phone Companion**, and prompt your desktop's full local model privately from your phone over encrypted Tailscale with `$0` token cost.

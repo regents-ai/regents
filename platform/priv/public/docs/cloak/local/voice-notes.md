@@ -2,7 +2,7 @@
 
 **Voice Notes** (**Local → Voice & Media → Voice Notes**, plus inline **Voice** dictation in **Chat** and **Quick Bar**) turns spoken thoughts, meetings, and imported audio or video files into searchable transcripts, structured summaries, and action items **100% offline**. Zero audio bytes and zero transcript bytes ever touch a cloud server unless you explicitly copy text into a cloud thread yourself.
 
-> **How Voice Notes connects Cloak's five pillars:** Voice Notes uses your computer's offline speech engine to transcribe audio locally, passes transcripts to a local model you installed under [Models & Studio](/docs/cloak/local/models) to extract summaries and action items, stores notes inside Cloak's owner-only encrypted local store alongside [Local Access](/docs/cloak/local/access), and respects [Security Settings](/docs/cloak/settings/security) strictly—working identically even under **`Local only`** with Wi-Fi turned off. Optional **Supertonic 3** read-aloud (`Settings → General → Voice`) gives Chat a natural 44.1 kHz neural voice offline.
+> Transcribe locally, then check names, dates and commitments against the recording. Review the audience and remove private details before sharing a summary.
 
 ## How Offline Transcription & Read-Aloud Work Per Platform
 

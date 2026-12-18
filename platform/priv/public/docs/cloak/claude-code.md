@@ -4,7 +4,7 @@ This quickstart gets **Claude Code**, **Codex**, **OpenCode**, **Goose**, **Herm
 
 > **Terminology map:** **Local AI** is Cloak's offline chat mode (`⌘1`), **Local ($0)** is the zero-cost Cloak Incognito rail, and **`Local Mac only`** / **`Local only`** is the master Security Profile (**Settings → General → Allowed connections**) that hard-blocks all cloud chat modes, cloud Cloak Incognito rails, wallets, and network serving.
 
-> **How this connects Cloak's five pillars:** Wiring your coding CLI once to `127.0.0.1:8742` ties **Local AI** (`$0` local models), **Private Cloud AI** (multi-provider switching & failover), **Cloak Incognito** (unified tool wiring + Context MCP + Hermes + Yukon), **Security Settings** (instant profile locks + Tor/microVM isolation), and **Private Payments** (`SpendLedger` + `ShieldedGrantLedger`) into one controllable local control point.
+> Start with a harmless prompt and verify the destination in Cloak. Connecting a client to `127.0.0.1:8742` gives it a route to a model. Check project permissions and other network activity in the client itself.
 >
 > **Honest External-Agent Trust Boundary:** Cloak controls inference requests sent through **`http://127.0.0.1:8742`** and workspace calls through **`/v1/context/mcp`**. Your external coding agent's own host shell commands, filesystem access, and direct non-proxy network calls remain **outside Cloak's inference proxy** unless separately confined by the OS or agent.
 

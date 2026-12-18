@@ -4,7 +4,7 @@
 
 > **Honest Baseline vs. Venice's Official Client:** Venice's own official web app and API already document strong built-in privacy features—including browser-local conversation storage, `Private`/`TEE` open-weight tiers, and E2EE capabilities. Cloak does **not** claim Venice lacks those features. Instead, Cloak's concrete incremental value is unifying Venice with your developer stack: **14-agent Cloak Incognito (`127.0.0.1:8742`)** proxy wiring (keeping raw Venice API keys out of dotfiles), on-device **Secret Tripwire + reversible Private Data Mask** pre-send screening, strict local **`SpendLedger`** USD caps, bundled **Tor exit rotation** (handling Cloudflare edge challenges without leaking your home IP), and direct **Privacy Pools v2 → Venice Base `USDC`** funding via isolated ephemeral wallets.
 
-> **How Venice connects Cloak's five pillars:** Inside Cloak, **Venice** powers private open-weight turns in [Chat](/docs/cloak/chat), streaming tool calls inside [Connected Apps (Cloak Incognito)](/docs/cloak/apps), and **Privacy Pools v2 → Venice AI** funding inside [Private Funds](/docs/cloak/private/privacy-pools-v2) (`ppUSDC → USDC` unwrapped cleanly into an isolated Venice Base wallet over Tor). Every prompt passes **Private Data Mask** and (when Tor is on) **`Qwen 3.5 9B`** local style rephrasing before leaving your machine.
+> Check the model’s privacy mode and your payment method separately. If you use a [connected app](/docs/cloak/apps), check what project material the client added to the request.
 
 ## Top Stories & `0.11.0-1188` Mac Beta Hardening
 
