@@ -6,6 +6,8 @@ All four backend products (`patchbay`, `techtree`, `autolaunch`, `keyfleet`) **m
 
 ---
 
+Use the [Keyfleet](../platform/keyfleet/) and [Autolaunch](../platform/autolaunch/) guides to locate product code, tests and independent builds. Both products share the Regents website.
+
 ## Cross-Product Alignment Rule (Canonical Contract)
 
 ### 1. Code

@@ -40,6 +40,8 @@ Canonical machine-readable registry: [golden-paths.json](golden-paths.json) · D
 - [ADR-0003](docs/adr/0003-golden-paths-require-living-proofs.md) — Golden paths change only with passing formal specs, mutants, conformance, E2E, and fuzz proofs.
 - [ADR-0004](docs/adr/0004-unbypassable-guards-and-lint.md) — Unbypassable lint, CI guards, and protected guard paths.
 
+Use the [Keyfleet](platform/keyfleet/) and [Autolaunch](platform/autolaunch/) guides to locate product code, tests and independent builds. Both products share the Regents website.
+
 ## Layout & Custody
 
 - `platform/`: Phoenix/Ash app ([platform/AGENTS.md](platform/AGENTS.md) for product/Ash conventions and `usage_rules`).

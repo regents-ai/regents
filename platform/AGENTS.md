@@ -31,6 +31,8 @@ again from it and moving that commit.
 - **LiveView SWR, payment idempotency & public-copy hygiene:** Keep all LiveView SWR background refreshes fire-and-forget via `BoundedTask.start_child` (short-circuiting on active `429` cooldowns, never blocking `mount`/`handle_info` on external APIs); keep every settlement/refund transition (`skills_x402_controller.ex`, `rail_coordinator.ex`, `stripe_refund_worker.ex`) replay-idempotent, terminal-state-preserving, DB-error-safe on submitted refunds, and bound to verified archive memo / session wallet / EIP-712 proof; and write concrete plain English instead of internal `"fail-closed"` jargon in all user-facing strings (enforced by `scripts/check-guards.py`).
 - **Private 6PN & serialized deploys:** Internal backend links (including Fileverse) use private Flycast IPv6 (`6PN`). Always honor the serialized `regents-sh-web` deploy lock (one deploy at a time from committed `origin/main`), preserve Fly JSON Go `omitempty` handling and `REGENTS_APP_SURFACES=off` in `../scripts/deploy.sh`, and never run `gh run watch` tight polling loops.
 
+Use the [Keyfleet](keyfleet/) and [Autolaunch](autolaunch/) guides to locate product code, tests and independent builds. Both products share the Regents website.
+
 ## Adding a product
 
 - Add one entry to the list in `products/0` in `lib/regents/products.ex`, the one list of

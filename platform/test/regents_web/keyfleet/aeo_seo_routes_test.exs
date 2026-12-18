@@ -347,9 +347,9 @@ defmodule RegentsWeb.Keyfleet.AeoSeoRoutesTest do
       assert about =~ "Classic #1"
     end
 
-    test "root README.md links Keyfleet source to github.com/regents-ai/keyfleet" do
+    test "root README.md links to the Keyfleet product directory" do
       readme = File.read!(Path.expand("../README.md", File.cwd!()))
-      assert readme =~ "[Keyfleet](https://github.com/regents-ai/keyfleet)"
+      assert readme =~ "[Keyfleet](platform/keyfleet/)"
 
       refute readme =~
                "| Keyfleet | A persistent team for your agent, owned by its Key holders | [regents.sh/keyfleet](https://regents.sh/keyfleet) | — |"
