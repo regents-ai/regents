@@ -1,0 +1,163 @@
+diff --git a/apps/server/src/backgroundLoops.ts b/apps/server/src/backgroundLoops.ts
+index 8683dc1..aadfafd 100644
+--- a/apps/server/src/backgroundLoops.ts
++++ b/apps/server/src/backgroundLoops.ts
+@@ -4,7 +4,7 @@ import { SpanStatusCode, trace } from '@opentelemetry/api';
+ import type { ApiDeps } from '@marimo-hub/api';
+ import { InFlightWork, withAbortSignal, withDeadline } from '@marimo-hub/core';
+ import type { MaintenanceLock, Metrics } from '@marimo-hub/core';
+-import { storageMetadata } from '@marimo-hub/core/operational-log';
++import { isTransientStoreError, storageMetadata } from '@marimo-hub/core/operational-log';
+ import { logEvent } from './log';
+ import { settleEach } from './promise';
+ 
+@@ -78,19 +78,7 @@ class LoopStoppedError extends Error {
+ }
+ 
+ function isTransientStoreCancel(error: unknown): boolean {
+-	if (!error || typeof error !== 'object') return false;
+-	const { name, $metadata } = error as {
+-		name?: unknown;
+-		$metadata?: { httpStatusCode?: unknown };
+-	};
+-	return (
+-		$metadata?.httpStatusCode === 408 ||
+-		$metadata?.httpStatusCode === 503 ||
+-		name === 'RequestCanceled' ||
+-		name === 'TimeoutError' ||
+-		name === 'SlowDown' ||
+-		name === 'ServiceUnavailable'
+-	);
++	return isTransientStoreError(error);
+ }
+ 
+ function logFailure(
+diff --git a/packages/api/src/createApi.test.ts b/packages/api/src/createApi.test.ts
+index 3544bb1..fae3986 100644
+--- a/packages/api/src/createApi.test.ts
++++ b/packages/api/src/createApi.test.ts
+@@ -161,6 +161,77 @@ describe('createApi onError mapping', () => {
+ 			},
+ 		});
+ 	});
++
++	it('logs warn when UnavailableError wraps a transient object-store 408 RequestCanceled cause', async () => {
++		const log = vi.spyOn(console, 'log').mockImplementation(() => {});
++		const { app } = createTestApi();
++		app.get('/api/v1/admin/_wrapped-408', () => {
++			const cause = Object.assign(new Error('Request canceled'), {
++				name: 'RequestCanceled',
++				$metadata: { httpStatusCode: 408, requestId: 'req-408-susp', attempts: 5 },
++				$call: { command: 'GetObjectCommand', key: '_system/suspensions/user.json' },
++			});
++			throw new UnavailableError('Unable to verify account suspension status', { cause });
++		});
++
++		const res = await app.request('/api/v1/admin/_wrapped-408', {
++			headers: { 'X-Request-Id': 'wrapped-408-req-1' },
++		});
++
++		expect(res.status).toBe(503);
++		expect(res.headers.get('Retry-After')).toBe('2');
++		expect(await res.json()).toEqual({
++			success: false,
++			error: {
++				code: 'SERVICE_UNAVAILABLE',
++				message: 'Unable to verify account suspension status',
++				request_id: 'wrapped-408-req-1',
++			},
++		});
++		expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toMatchObject({
++			level: 'warn',
++			event: 'request_error',
++			request_id: 'wrapped-408-req-1',
++			status: 503,
++			error: {
++				name: 'UnavailableError',
++				cause: {
++					name: 'RequestCanceled',
++					storage: {
++						http_status: 408,
++						request_id: 'req-408-susp',
++						attempts: 5,
++					},
++				},
++			},
++		});
++	});
++
++	it('keeps level error for non-transient UnavailableError including cyclic cause chains', async () => {
++		const log = vi.spyOn(console, 'log').mockImplementation(() => {});
++		const { app } = createTestApi();
++		app.get('/api/v1/admin/_cyclic-unavailable', () => {
++			const inner = new Error('Storage credentials invalid') as Error & { cause?: unknown };
++			const outer = new UnavailableError('Backend unavailable', { cause: inner });
++			inner.cause = outer;
++			throw outer;
++		});
++
++		const res = await app.request('/api/v1/admin/_cyclic-unavailable', {
++			headers: { 'X-Request-Id': 'cyclic-req-1' },
++		});
++
++		expect(res.status).toBe(503);
++		expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toMatchObject({
++			level: 'error',
++			event: 'request_error',
++			request_id: 'cyclic-req-1',
++			status: 503,
++			error: {
++				name: 'UnavailableError',
++			},
++		});
++	});
+ });
+ 
+ describe('createApi rejected request observability', () => {
+diff --git a/packages/api/src/createApi.ts b/packages/api/src/createApi.ts
+index d1fff6a..ae3bbb2 100644
+--- a/packages/api/src/createApi.ts
++++ b/packages/api/src/createApi.ts
+@@ -248,7 +248,7 @@ export function createApi(rawDeps: ApiDeps) {
+ 		if (err instanceof DomainError) {
+ 			if (err.status >= 500) {
+ 				logEvent({
+-					level: 'error',
++					level: isTransientStoreError(err) ? 'warn' : 'error',
+ 					event: 'request_error',
+ 					request_id: c.get('requestId') ?? null,
+ 					method: c.req.method,
+diff --git a/packages/core/src/operationalLog.ts b/packages/core/src/operationalLog.ts
+index f35e0ef..0faaf57 100644
+--- a/packages/core/src/operationalLog.ts
++++ b/packages/core/src/operationalLog.ts
+@@ -101,8 +101,7 @@ export function logOperationalError(
+ 	} catch {}
+ }
+ 
+-/** Whether an error is a transient object-store cancellation, throttle, or outage (e.g. Tigris 408/503 SlowDown). */
+-export function isTransientStoreError(err: unknown): boolean {
++function isDirectTransientStoreError(err: unknown): boolean {
+ 	if (!err || typeof err !== 'object') return false;
+ 	const { name, $metadata } = err as {
+ 		name?: unknown;
+@@ -118,6 +117,19 @@ export function isTransientStoreError(err: unknown): boolean {
+ 	);
+ }
+ 
++/** Whether an error (or a wrapped `cause` in its chain) is a transient object-store cancellation, throttle, or outage (e.g. Tigris 408/503 SlowDown). */
++export function isTransientStoreError(err: unknown): boolean {
++	let current: unknown = err;
++	const seen = new Set<unknown>();
++	for (let depth = 0; depth < 5 && current && typeof current === 'object'; depth++) {
++		if (seen.has(current)) return false;
++		seen.add(current);
++		if (isDirectTransientStoreError(current)) return true;
++		current = (current as { cause?: unknown }).cause;
++	}
++	return false;
++}
++
+ /**
+  * Emit a fail-open log for periodic background sweeps: transient store 408 /
+  * TimeoutError blips log at `warn` (preserving storage metadata) because the

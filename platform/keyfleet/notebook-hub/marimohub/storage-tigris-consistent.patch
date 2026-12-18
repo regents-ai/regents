@@ -1,0 +1,112 @@
+diff --git a/packages/storage-s3/src/index.ts b/packages/storage-s3/src/index.ts
+index 1eedd234..0a1d793a 100644
+--- a/packages/storage-s3/src/index.ts
++++ b/packages/storage-s3/src/index.ts
+@@ -89,6 +89,21 @@ const RETRIED_CANCELLED_READS = new Set([
+ 	'ListObjectsV2Command',
+ ]);
+ 
++export function isTigrisEndpoint(endpoint: string | undefined): boolean {
++	if (!endpoint) return false;
++	try {
++		const host = new URL(endpoint).hostname.toLowerCase();
++		return (
++			host === 'tigris.dev' ||
++			host.endsWith('.tigris.dev') ||
++			host === 'tigrisstorage.com' ||
++			host.endsWith('.tigrisstorage.com')
++		);
++	} catch {
++		return false;
++	}
++}
++
+ function* chunk<T>(items: T[], size: number): Generator<T[]> {
+ 	for (let i = 0; i < items.length; i += size) {
+ 		yield items.slice(i, i + size);
+@@ -119,6 +134,20 @@ export class S3Storage implements Bucket {
+ 			// seconds apart outlast a short one and still end well inside the deadline.
+ 			retryStrategy: new ConfiguredRetryStrategy(5, (attempt) => 1_000 * 2 ** (attempt - 1)),
+ 		});
++		if (isTigrisEndpoint(config.endpoint)) {
++			// Tigris global buckets can serve stale cached reads during regional failover;
++			// X-Tigris-Consistent enforces strong read-after-write consistency across regions.
++			this.client.middlewareStack.add(
++				(next) => async (args) => {
++					const request = args.request as { headers?: Record<string, string> } | undefined;
++					if (request?.headers) {
++						request.headers['x-tigris-consistent'] = 'true';
++					}
++					return next(args);
++				},
++				{ step: 'build', name: 'tigrisConsistent' },
++			);
++		}
+ 		// A failed call's log line names the call and its object (storageMetadata).
+ 		// Initialize runs outside the retries, so this sees only the final failure.
+ 		this.client.middlewareStack.add(
+diff --git a/packages/storage-s3/src/retries.test.ts b/packages/storage-s3/src/retries.test.ts
+index 38b0086a..6cc126b7 100644
+--- a/packages/storage-s3/src/retries.test.ts
++++ b/packages/storage-s3/src/retries.test.ts
+@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
+ import type { IncomingMessage, ServerResponse } from 'node:http';
+ import { once } from 'node:events';
+ import { afterEach, describe, expect, it } from 'vitest';
+-import { S3Storage } from './index';
++import { isTigrisEndpoint, S3Storage } from './index';
+ 
+ const config = {
+ 	bucket: 'test-bucket',
+@@ -81,3 +81,51 @@ describe('S3 cancelled requests', () => {
+ 		expect(requests).toEqual(['PUT']);
+ 	});
+ });
++
++describe('Tigris consistency header', () => {
++	it('matches Tigris endpoints and ignores other S3 endpoints', () => {
++		expect(isTigrisEndpoint('https://fly.storage.tigris.dev')).toBe(true);
++		expect(isTigrisEndpoint('https://t3.storage.tigrisstorage.com')).toBe(true);
++		expect(isTigrisEndpoint('https://s3.us-east-1.amazonaws.com')).toBe(false);
++		expect(isTigrisEndpoint('http://127.0.0.1:9000')).toBe(false);
++		expect(isTigrisEndpoint(undefined)).toBe(false);
++	});
++
++	it('signs x-tigris-consistent: true on Tigris endpoints and omits it elsewhere', async () => {
++		const tigris = new S3Storage({ ...config, endpoint: 'https://fly.storage.tigris.dev' });
++		const tigrisClient = (
++			tigris as unknown as {
++				client: {
++					middlewareStack: {
++						add: (
++							mw: (
++								next: (args: unknown) => Promise<unknown>,
++							) => (args: { request?: { headers?: Record<string, string> } }) => Promise<unknown>,
++							opts: { step: string; priority: string; name: string },
++						) => void;
++					};
++				};
++			}
++		).client;
++		let capturedHeaders: Record<string, string> | undefined;
++		tigrisClient.middlewareStack.add(
++			() => async (args) => {
++				capturedHeaders = { ...args.request?.headers };
++				throw new Error('short-circuit');
++			},
++			{ step: 'finalizeRequest', priority: 'low', name: 'captureSignedHeaders' },
++		);
++		await expect(tigris.get('key')).rejects.toThrow('short-circuit');
++		expect(capturedHeaders?.['x-tigris-consistent']).toBe('true');
++		expect(capturedHeaders?.authorization).toContain('x-tigris-consistent');
++
++		const seenHeaders: Record<string, string | string[] | undefined>[] = [];
++		const { bucket } = await cancellingStore(0, (request, response) => {
++			seenHeaders.push(request.headers);
++			response.writeHead(200, { 'Content-Length': '2', ETag: '"e"' });
++			response.end('ok');
++		});
++		await bucket.get('key');
++		expect(seenHeaders[0]?.['x-tigris-consistent']).toBeUndefined();
++	});
++});
