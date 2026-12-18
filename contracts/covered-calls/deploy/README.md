@@ -3,8 +3,8 @@
 Status: **deployed on Base** at [`0x0B2FE2810F9219bDd5e5e304DC8A1A4c84eA553E`](https://basescan.org/address/0x0B2FE2810F9219bDd5e5e304DC8A1A4c84eA553E), 29 October 2026,
 transaction [`0xaa52f5ca…d6ba3a`](https://basescan.org/tx/0xaa52f5ca91f01533779514b78011ba20e65fd1f0bf6477a2d936aa57a4d6ba3a) in block 53,230,752, sent by Sean
 from his own keystore (`0x9b2C414614aEE294202c1219520955EF3B596031`). Every check under "After it lands" passed against
-Base itself, and the source is verified on Basescan (exact match) and Sourcify; `deployed.json` is the record. Covered calls
-are switched on on autolaunch.sh by `platform/fly.toml` with `site-markets.json` (below).
+Base itself, and the source is verified on Basescan (exact match) and Sourcify; `deployed.json` is the record. The original site
+used the V1 market saved in `site-markets.json`. Regents uses the V2 market.
 
 ## What it is
 
@@ -82,12 +82,12 @@ if the address already holds the promised code, the contract is deployed and not
 - the source verifies on Basescan with `basescan_verify`, run from `contracts/covered-calls` with
   `ETHERSCAN_API_KEY` set and `../stocks-v2/lib` filled (`contracts/stocks-v2/bootstrap-deps.py`).
 
-## Switching the site on
+## Historical V1 market
 
-`site-markets.json` is the markets file the site read while it ran on this contract
-(`Autolaunch.CoveredCalls.Deployment`). The site now reads CoveredCallsV2 only
-(`contracts/covered-calls-v2`), so this file no longer switches it on: the markets file at
-`platform/deployment/covered-calls.json` must name a CoveredCallsV2 contract for each stock.
+Keep `site-markets.json` with the V1 record. The
+[Regents market file](../../../platform/autolaunch/priv/deployment/covered-calls.json)
+names CoveredCallsV2. See [the V2 checks](../../covered-calls-v2/deploy/README.md#check-the-regents-market-configuration)
+to verify the website configuration.
 
 ## A week on Base, without sending anything
 
