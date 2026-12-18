@@ -27,3 +27,5 @@
 **/.envrc
 platform/priv/autolaunch/**
 platform/priv/static/images/autolaunch/**
+platform/priv/keyfleet/**
+platform/priv/static/images/keyfleet/**

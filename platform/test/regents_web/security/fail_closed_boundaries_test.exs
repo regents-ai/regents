@@ -528,7 +528,7 @@ defmodule RegentsWeb.Security.FailClosedBoundariesTest do
     test "AnswerWatchController and AdminKeyfleetInactiveController enforce no-store and nosniff headers" do
       # Verify directly on the compiled source AST / module contracts without needing Postgres rows.
       answer_src = File.read!(Path.expand("../../../lib/regents_web/patchbay/controllers/answer_watch_controller.ex", __DIR__))
-      inactive_src = File.read!(Path.expand("../../../lib/regents_web/controllers/admin_keyfleet_inactive_controller.ex", __DIR__))
+      inactive_src = File.read!(Path.expand("../../../keyfleet/lib/regents_web/controllers/admin_keyfleet_inactive_controller.ex", __DIR__))
 
       for src <- [answer_src, inactive_src] do
         assert src =~ ~s|put_resp_header("cache-control", "private, no-store")|

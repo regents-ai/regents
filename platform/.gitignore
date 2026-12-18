@@ -102,3 +102,5 @@ Thumbs.db
 /.product-files/
 /priv/autolaunch/
 /priv/static/images/autolaunch/
+/priv/keyfleet/
+/priv/static/images/keyfleet/

@@ -355,14 +355,14 @@
         }
       ],
       "modeled_files": [
-        "platform/lib/regents/keyfleet/fleets/fleet.ex",
-        "platform/lib/regents/keyfleet/fleets/checks/fleet_visibility.ex",
-        "platform/lib/regents/keyfleet/fleets/changes/build_personal_fleet.ex",
-        "platform/lib/regents/keyfleet/fleets/changes/build_influencer_fleet.ex",
-        "platform/lib/regents/keyfleet/projects/project.ex",
-        "platform/lib/regents/keyfleet/projects/hold.ex",
-        "platform/lib/regents/keyfleet/graph/workspace.ex",
-        "platform/lib/regents/keyfleet/trading/validations/independent_reviewer.ex"
+        "platform/keyfleet/lib/regents/keyfleet/fleets/fleet.ex",
+        "platform/keyfleet/lib/regents/keyfleet/fleets/checks/fleet_visibility.ex",
+        "platform/keyfleet/lib/regents/keyfleet/fleets/changes/build_personal_fleet.ex",
+        "platform/keyfleet/lib/regents/keyfleet/fleets/changes/build_influencer_fleet.ex",
+        "platform/keyfleet/lib/regents/keyfleet/projects/project.ex",
+        "platform/keyfleet/lib/regents/keyfleet/projects/hold.ex",
+        "platform/keyfleet/lib/regents/keyfleet/graph/workspace.ex",
+        "platform/keyfleet/lib/regents/keyfleet/trading/validations/independent_reviewer.ex"
       ]
     },
     "autolaunch-clearing-loop": {

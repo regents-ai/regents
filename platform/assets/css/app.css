@@ -52,7 +52,7 @@
 @import "./components/paid_offer_banner.css";
 @import "./techtree/index.css";
 @import "./techtree/hero_glow.css";
-@import "./keyfleet/index.css";
+@import "../../keyfleet/assets/css/index.css";
 @import "../../autolaunch/assets/css/index.css";
 @import "./patchbay/index.css";
 @import "./marketing/index.css";

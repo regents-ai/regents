@@ -5,7 +5,7 @@ defmodule Regents.Security.FleetInvariantProofTest do
   Rather than checking isolated fixtures, these invariants walk every loaded
   Ash domain and resource (62 domains / 235+ resources), every hosted MCP
   connector, every `/admin` route in `RegentsWeb.Router`, every CSV export
-  controller, and every SSRF / authorization boundary across `platform/lib`
+  controller, and every SSRF / authorization boundary across the website and product source trees
   so regressions are blocked automatically in CI.
   """
 
@@ -223,12 +223,9 @@ defmodule Regents.Security.FleetInvariantProofTest do
     end
 
     test "every CSV export controller sets private, no-store and nosniff headers" do
-      web_root = Path.expand("../../../lib/regents_web", __DIR__)
-
       csv_files =
-        web_root
-        |> Path.join("**/*controller.ex")
-        |> Path.wildcard()
+        ~w(lib autolaunch/lib keyfleet/lib)
+        |> Enum.flat_map(&Path.wildcard("#{&1}/regents_web/**/*controller.ex"))
         |> Enum.filter(fn path ->
           src = File.read!(path)
           String.contains?(src, "text/csv")
@@ -249,13 +246,10 @@ defmodule Regents.Security.FleetInvariantProofTest do
   end
 
   describe "Invariant 4: Anti-regression source invariants (SSRF single source of truth & zero System escalations in agent tools)" do
-    test "zero duplicate hand-rolled private_v4? SSRF IP checkers exist inside platform/lib" do
-      lib_root = Path.expand("../../../lib", __DIR__)
-
+    test "zero duplicate hand-rolled private_v4? SSRF IP checkers exist inside website and product sources" do
       duplicates =
-        lib_root
-        |> Path.join("**/*.ex")
-        |> Path.wildcard()
+        ~w(lib autolaunch/lib keyfleet/lib)
+        |> Enum.flat_map(&Path.wildcard("#{&1}/**/*.ex"))
         |> Enum.filter(fn path ->
           File.read!(path) =~ ~r/defp?\s+private_v4\?/
         end)
@@ -266,7 +260,7 @@ defmodule Regents.Security.FleetInvariantProofTest do
 
     test "zero System actor escalations exist in Keyfleet Poll agent tool handlers" do
       poll_answer =
-        Path.expand("../../../lib/regents_web/keyfleet/agent_tools/polls/answer.ex", __DIR__)
+        Path.expand("../../../keyfleet/lib/regents_web/keyfleet/agent_tools/polls/answer.ex", __DIR__)
         |> File.read!()
 
       refute poll_answer =~ "%System{}",

@@ -54,7 +54,7 @@ Use the [Keyfleet](keyfleet/) and [Autolaunch](autolaunch/) guides to locate pro
 - A page takes its product's colours (design-system's `data-product` blocks: main
   button, links, focus ring, chosen tab). A product with a look of its own restates
   its own in its scoped tokens, per theme, so they win: Techtree in
-  `assets/css/techtree/app.css`, Keyfleet in `assets/css/keyfleet/tokens/root.css`,
+  `assets/css/techtree/app.css`, Keyfleet in `keyfleet/assets/css/tokens/root.css`,
   Autolaunch on its own pages in `autolaunch/assets/css/tokens/autolaunch.css` and
   Patchbay on its own in `assets/css/patchbay/tokens.css` (their overviews,
   `/autolaunch` and `/patchbay`, still wear design-system's).
