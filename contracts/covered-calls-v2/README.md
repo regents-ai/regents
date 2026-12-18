@@ -248,7 +248,7 @@ site entirely.
 **What stays the same.** The `Listing` struct, `listingCount`, `listings(uint256)` (the same ten
 words), `held`, `owed`, `claimable`, `unit`, `usdc`, `stock`, `premiumFor`, `strikeFor` and the
 stock's `effectiveAt()` and `multiplier()` reads are identical, so the listing reads in
-`platform/lib/autolaunch/covered_calls/chain.ex` decode V2 unchanged. Calls bought through a bid
+`platform/autolaunch/lib/regents/autolaunch/covered_calls/chain.ex` decode V2 unchanged. Calls bought through a bid
 are ordinary listings: they appear as the bidder's holdings and as the seller's sold listings with
 no new read. The six V1 steps (list, fill, cancel, exercise, claim, collect strike) are the same
 calls.
@@ -266,14 +266,15 @@ calls.
   approval of `amount`, then `sellToBid`; the amount offered is at least the bid's `minSale`, or
   exactly what is left of it); refund (no approval). The new refusals are
   `UnknownBid`, `NotBidder` and `BelowMinSale`; the rest are V1's.
-- Each new action needs its row in `platform/priv/capabilities.json`, which the guides' Agent
-  access table is made from; a way in that does not offer it is a gap in `operations/FEATURES.md`.
+- The site lists covered call operations in
+  [capabilities.json](../../platform/autolaunch/priv/capabilities.json) and describes the
+  tools in [covered_calls_tools.json](../../platform/autolaunch/priv/covered_calls_tools.json).
 
-**The cutover.** The market record's `contract`
-(`contracts/covered-calls-v2/deploy/site-markets.json`, copied to the site's deployment file) changes
-to the V2 address in the same release that ships the bid pages; no code path keeps reading V1, and
-`scripts/release-lib.sh` refuses a release whose covered-calls description names another contract
-than [deploy/deployed.json](deploy/deployed.json)'s. V2 counts listing and bid ids from 1, and the
+**The cutover.** The [Regents market file](../../platform/autolaunch/priv/deployment/covered-calls.json)
+names the V2 contract for AMZNc. Follow the [offline comparison](deploy/README.md#check-the-regents-market-configuration)
+to check it against the deployment record and account for any release override.
+
+V2 counts listing and bid ids from 1, and the
 site reads one contract per market, so ids never meet V1's. V1 has no owner and every pull on it
 has no deadline, so nothing on V1 is lost by the site moving. Read at Base block 56,757,800: V1's
 four listings all have closed exercise windows, nothing was exercised, no strike is waiting, and
