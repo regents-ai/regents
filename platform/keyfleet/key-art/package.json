@@ -1,0 +1,21 @@
+{
+  "name": "keyfleet-key-art",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server.mjs",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "playwright-core": "1.61.1"
+  },
+  "devDependencies": {
+    "@noble/hashes": "2.4.0",
+    "@vgpu/wgsl": "0.6.0",
+    "@webgpu/types": "0.1.74",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "vgpu": "0.6.0"
+  }
+}
