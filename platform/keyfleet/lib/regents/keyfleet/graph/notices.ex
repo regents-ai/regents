@@ -1,14 +1,10 @@
 defmodule Regents.Keyfleet.Graph.Notices do
   @moduledoc """
-  The projectors' two notices, carried from the graph machine to the site
-  through the database. A projector sends each with `pg_notify` once what it
-  announces is committed (`head/3`, `notable/1`), and this process, on the site
-  machine, hears them on the site's own `Regents.Notifications` connection
-  and repeats each on this machine's PubSub, on the topic and in the shape the
-  pages already wait for: `{:graph_head, fleet_id, run_id, watermark}` on
-  `Regents.Keyfleet.Graph.head_topic/1` and `{:graph_notable, fleet_id}` on
-  `Regents.Keyfleet.Graph.notable_topic/1`. It starts after that connection, under
-  `Regents.SharedChanges`, as `RegentAgents.Listener` does.
+  The graph projectors and Git gateway notify the website after their changes
+  commit. Each website listens on `Regents.Notifications` under
+  `Regents.SharedChanges` and forwards the notice to the relevant fleet topic.
+  Graph changes carry the head or notable activity. A push carries just the
+  fleet ID so open pages can read the new records.
 
   A notice is only a hint to read again, so one that cannot be sent is logged
   and skipped. Every site shares the database, so the channels carry
@@ -24,6 +20,7 @@ defmodule Regents.Keyfleet.Graph.Notices do
 
   @head "keyfleet_graph_head"
   @notable "keyfleet_graph_notable"
+  @pushed "keyfleet_code_pushed"
 
   @doc "Says that the fleet's read tables reached `watermark` in the log `run_id`."
   @spec head(String.t(), String.t(), non_neg_integer()) :: :ok
@@ -34,13 +31,19 @@ defmodule Regents.Keyfleet.Graph.Notices do
   @spec notable(String.t()) :: :ok
   def notable(fleet_id), do: notify(@notable, fleet_id)
 
+  @doc "Tells the fleet's open pages to refresh after the gateway records a push."
+  @spec code_pushed(String.t()) :: :ok
+  def code_pushed(fleet_id), do: notify(@pushed, fleet_id)
+
   defp notify(channel, payload) do
     case Ecto.Adapters.SQL.query(Regents.Repo, "SELECT pg_notify($1, $2)", [channel, payload]) do
       {:ok, _result} ->
         :ok
 
       {:error, error} ->
-        Logger.warning("a graph notice on #{channel} was not sent: " <> Exception.message(error))
+        Logger.warning(
+          "a Keyfleet notice on #{channel} was not sent: " <> Exception.message(error)
+        )
     end
   end
 
@@ -49,7 +52,7 @@ defmodule Regents.Keyfleet.Graph.Notices do
   @impl true
   def init(nil) do
     # Listening starts now, or as soon as the connection is up.
-    for channel <- [@head, @notable],
+    for channel <- [@head, @notable, @pushed],
         do:
           {_now_or_on_connect, _ref} =
             Postgrex.Notifications.listen(Regents.Notifications, channel)
@@ -77,6 +80,13 @@ defmodule Regents.Keyfleet.Graph.Notices do
 
   def handle_info({:notification, _connection, _ref, @notable, fleet_id}, state) do
     broadcast(Graph.notable_topic(fleet_id), {:graph_notable, fleet_id})
+    {:noreply, state}
+  end
+
+  def handle_info({:notification, _connection, _ref, @pushed, fleet_id}, state) do
+    # Each website instance receives the database notice independently.
+    topic = Regents.Keyfleet.Code.topic(fleet_id)
+    Phoenix.PubSub.local_broadcast(Regents.PubSub, topic, {:code_pushed, fleet_id})
     {:noreply, state}
   end
 

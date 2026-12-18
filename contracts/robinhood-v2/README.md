@@ -197,8 +197,13 @@ uv run --no-project python bin/local-robinhood-lab.py migrate ID
 uv run --no-project python bin/local-robinhood-lab.py stop
 ```
 
-`start` writes `reports/generated/local-robinhood-lab/site-config.json` for the platform
-(`AUTOLAUNCH_ROBINHOOD_LAB_CONFIG`): `rpc_url`, `chain_id`, `run_id`, `addresses` (`stocks_launchpad`,
+`start` writes `reports/generated/local-robinhood-lab/site-config.json` for this lab.
+The original site used `AUTOLAUNCH_ROBINHOOD_LAB_CONFIG`. Regents reads
+`AUTOLAUNCH_ROBINHOOD_DEPLOYMENT` in [runtime.exs](../../platform/config/runtime.exs).
+The V2 launchpad exposes the interface the current website expects. The website
+also validates the deployment addresses, network and RPC configuration before accepting a file.
+
+The lab file contains `rpc_url`, `chain_id`, `run_id`, `addresses` (`stocks_launchpad`,
 `stocks_hook`, `stocks_locker`, `stocks_splitter_implementation`, `bid_adapter`, `usdg`, `inbox`, `hook_factory`,
 `pool_manager`, `position_manager`, `cca_factory`, `uerc20_factory`, `permit2`, `admin_safe`)
 and `abis` (`stocks_launchpad`, `stocks_hook`,
