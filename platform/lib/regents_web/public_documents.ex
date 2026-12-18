@@ -700,7 +700,7 @@ defmodule RegentsWeb.PublicDocuments do
 
           ### Additional documentation pages (Markdown)
 
-          #{Enum.map_join(indexed, "\n", fn page -> "- [#{String.trim_trailing(page.title, " · Docs")}](#{origin}#{page.path}.md) — #{page.description}" end)}
+          #{docs_index(indexed, origin)}
           """
 
         body = llms() <> "\n\n---\n\n" <> docs_sections <> "\n\n---\n\n" <> reference_index
@@ -710,6 +710,19 @@ defmodule RegentsWeb.PublicDocuments do
       body ->
         body
     end
+  end
+
+  defp docs_index(pages, origin) do
+    pages
+    |> Enum.chunk_by(& &1.product)
+    |> Enum.map_join("\n\n", fn [first | _] = group ->
+      links =
+        Enum.map_join(group, "\n", fn page ->
+          "- [#{page.name}](#{origin}#{page.path}.md) — #{page.description}"
+        end)
+
+      "#### #{first.product_name}\n\n" <> links
+    end)
   end
 
   def agents, do: source("agents")

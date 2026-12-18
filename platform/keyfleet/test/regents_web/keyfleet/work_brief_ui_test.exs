@@ -305,6 +305,7 @@ defmodule RegentsWeb.Keyfleet.WorkBriefUiTest do
 
     brief =
       SwarmObservatory.build(%{
+        today: DateTime.to_date(now),
         fleet_id: "fleet_tech_classic",
         filter: filter,
         counts: %{
