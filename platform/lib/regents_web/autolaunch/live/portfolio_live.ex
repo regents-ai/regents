@@ -123,6 +123,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
        |> clear_wallet_state()
        |> assign_figure_rates()
        |> read_holdings()
+       |> read_option_deadlines()
        |> maybe_scan_xray(initial_wallet)}
     end
   end
@@ -249,6 +250,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
       {:noreply,
        socket
        |> request_reads()
+       |> read_option_deadlines()
        |> maybe_scan_xray(socket.assigns.xray_query, true)}
     end
   end
@@ -441,6 +443,17 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
           </p>
         </div>
       </header>
+      <div :if={
+        @human_id && assigns[:option_deadlines] && Regents.Autolaunch.Options.Config.enabled?()
+      }>
+        <.async_result :let={result} assign={@option_deadlines}>
+          <:failed :let={_reason}>Unable to verify option deadlines. Refresh to try again.</:failed>
+          <p :if={result.partial}>
+            Some option deadlines could not be verified. Refresh to try again.
+          </p>
+          <RegentsWeb.Autolaunch.OptionsLive.deadline_summary warnings={result.deadline_warnings} />
+        </.async_result>
+      </div>
       <.summary
         :if={@account_control.kind != :sign_in}
         holdings={@token_holdings}
@@ -665,6 +678,26 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             session_lease={@session_lease}
             current_human_id={@human_id}
           />
+          <section
+            :if={Regents.Autolaunch.Options.Config.enabled?()}
+            id="portfolio-options-link"
+            class="portfolio__section"
+            aria-labelledby="portfolio-options-title"
+          >
+            <h2 id="portfolio-options-title" class="portfolio__title">Options &amp; deadlines</h2>
+            <p class="portfolio__hint">
+              Track options positions and exercise deadlines across venues. Covered Calls V2
+              balances stay listed above and are never double-counted.
+            </p>
+            <div class="portfolio__buttons">
+              <.link
+                navigate="/autolaunch/options?tab=positions"
+                class="rg-button rg-button--secondary"
+              >
+                Open Options positions
+              </.link>
+            </div>
+          </section>
           <.live_component
             :if={Regents.Autolaunch.Exposure.Deployment.enabled?()}
             module={RegentsWeb.Autolaunch.ExposurePortfolioComponent}
@@ -1155,6 +1188,22 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
       queued?: false,
       dialog: nil
     )
+  end
+
+  defp read_option_deadlines(socket) do
+    actor = human_actor(socket.assigns.access_context)
+
+    if actor && Regents.Autolaunch.Options.Config.enabled?() do
+      assign_async(socket, :option_deadlines, fn -> option_deadlines(actor) end)
+    else
+      socket
+    end
+  end
+
+  defp option_deadlines(actor) do
+    with {:ok, data} <- Regents.Autolaunch.Options.options_positions(%{}, actor: actor) do
+      {:ok, %{option_deadlines: Map.take(data, [:deadline_warnings, :partial])}}
+    end
   end
 
   defp read_holdings(socket) do

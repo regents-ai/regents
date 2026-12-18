@@ -7,27 +7,26 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
 
   import RegentsWeb.Components.ValueCards
   alias Regents.Autolaunch.Lab
+  alias Regents.Autolaunch.Stocks.MarketData
   alias RegentsWeb.Autolaunch.{BreakUiFixtures, LiveListings, Paths, PublicDocuments}
-  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, HomeProducts}
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, HomeProducts, HomeStocks}
   alias RegentsWeb.Components.Tour
 
   @page_size 24
+  @price_chains [:base, :robinhood]
 
   @tour [
     %{
-      target: "#autolaunch-card-trade",
-      title: "Trade",
-      text: "Compare Uniswap V3 and Aerodrome routes on Base in one quote, signed by your wallet."
+      target: "#autolaunch-explore-title",
+      title: "Onchain stocks",
+      text:
+        "Choose Trade stocks to find a company by name or ticker. Filter by network, then open a trade or inspect the stock."
     },
     %{
-      target: "#autolaunch-card-earn",
-      title: "Earn",
-      text: "Compare live Aave V3, Morpho, Compound III, and Spark lending yields on Base."
-    },
-    %{
-      target: "#autolaunch-card-wallet",
-      title: "Wallet X-Ray",
-      text: "Paste any 0x or .eth address to inspect balances, Aave health, and token approvals."
+      target: "#home-stocks",
+      title: "Choose a stock",
+      text:
+        "Select a ticker to see its issuer and pools. Trade opens a quote for that stock on the listed network."
     },
     %{
       target: "#autolaunch-mcp-bar",
@@ -61,7 +60,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
          backed_limit: @page_size,
          break_ui_mode: break_mode
        )
-       |> assign(BreakUiFixtures.home(break_mode))}
+       |> assign_stock_fixtures(break_mode)}
     else
       socket =
         socket
@@ -76,10 +75,13 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
           coming_limit: @page_size,
           backed_limit: @page_size,
           earn_leader: nil,
-          spread_leader: HomeProducts.cached_spread_leader(),
+          stocks: HomeStocks.list(),
+          spread_leader: HomeStocks.spread_leader(),
+          stock_prices: Map.new(@price_chains, &{Atom.to_string(&1), :loading}),
           values: HomeProducts.principles(),
           break_ui_mode: :demo
         )
+        |> load_stock_prices()
         |> start_async(:earn_leader, &HomeProducts.cached_earn_leader/0)
 
       socket =
@@ -104,10 +106,28 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
          coming_limit: @page_size,
          backed_limit: @page_size
        )
-       |> assign(BreakUiFixtures.home(break_mode))}
+       |> assign_stock_fixtures(break_mode)}
     else
       {:noreply, socket}
     end
+  end
+
+  defp assign_stock_fixtures(socket, mode) do
+    socket
+    |> assign(BreakUiFixtures.home(mode))
+    |> assign(stocks: BreakUiFixtures.upcoming(mode).stocks, stock_prices: %{})
+  end
+
+  defp load_stock_prices(socket) do
+    Enum.reduce(@price_chains, socket, &load_stock_prices/2)
+  end
+
+  defp load_stock_prices(chain, socket) do
+    start_async(socket, {:stock_prices, chain}, fn -> MarketData.spot_prices(chain) end)
+  end
+
+  def handle_info({:refresh_stock_prices, chain}, socket) do
+    {:noreply, load_stock_prices(chain, socket)}
   end
 
   def handle_info({:autolaunch_listings_changed, _id}, socket),
@@ -138,6 +158,16 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
 
   def handle_event(_, _, socket), do: {:noreply, socket}
 
+  def handle_async({:stock_prices, chain}, result, socket) do
+    Process.send_after(self(), {:refresh_stock_prices, chain}, :timer.seconds(30))
+    prices = HomeStocks.prices(result)
+
+    {:noreply,
+     socket
+     |> update(:stock_prices, &Map.put(&1, Atom.to_string(chain), prices))
+     |> assign(:spread_leader, HomeStocks.spread_leader())}
+  end
+
   def handle_async(:earn_leader, {:ok, %{expires_at: d} = leader}, s) when is_integer(d) do
     if d > System.monotonic_time(:millisecond) do
       Process.send_after(self(), :expire_earn_leader, d, abs: true)
@@ -157,6 +187,8 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   def render(assigns) do
     assigns =
       assign(assigns,
+        stocks: Map.get_lazy(assigns, :stocks, &HomeStocks.list/0),
+        stock_prices: assigns[:stock_prices] || %{},
         earn_leader: assigns[:earn_leader],
         spread_leader: assigns[:spread_leader],
         local_lab: assigns[:local_lab] || false,
@@ -172,35 +204,39 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
     <div class="home-page home-explore-page" id="home-explore">
       <section class="home-hero" aria-labelledby="autolaunch-explore-title">
         <header class="home-intro">
-          <div class="home-intro__copy">
+          <div class="home-intro__meta">
             <p class="home-intro__kicker">
-              Autolaunch · Base DeFi &amp; AiFi<span :if={@local_lab}> · {Lab.label()} test assets</span>
+              Autolaunch<span :if={@local_lab}> · {Lab.label()} test assets</span>
             </p>
-            <h1 id="autolaunch-explore-title">Base swaps, lending yield, and wallet X-Ray</h1>
-            <p class="home-intro__lede">
-              Compare live Base DEX routes and lending yields, inspect any Base wallet without signing in, or plug AI agents straight into zero-auth MCP — your wallet signs every transaction.
-            </p>
-          </div>
-          <div class="home-intro__actions">
-            <.link
-              :if={Regents.Autolaunch.Trade.Catalog.enabled?()}
-              navigate="/autolaunch/trade"
-              class="rg-button"
-            >Trade on Base</.link>
-            <a href="/autolaunch/stocks" class="rg-button rg-button--secondary">Stocks</a>
-            <.link
-              :if={Regents.Autolaunch.CoveredCalls.Deployment.enabled?()}
-              navigate="/autolaunch/stock/covered-call"
-              class="rg-button rg-button--secondary"
-            >Covered calls</.link>
-            <.link
-              :if={Regents.Autolaunch.Exposure.Deployment.enabled?()}
-              navigate="/autolaunch/stock/isolated-afters"
-              class="rg-button rg-button--secondary"
-            >After-hours</.link>
             <Tour.start_button for="autolaunch-tour" />
           </div>
+          <div class="home-intro__copy">
+            <h1 id="autolaunch-explore-title">
+              The AiFi home for all onchain stocks on Base and Robinhood
+            </h1>
+          </div>
+          <div class="home-intro__actions">
+            <a href="#home-stock-search" class="rg-button">
+              {if Enum.any?(@stocks, & &1.trade_url), do: "Trade stocks", else: "Find stocks"}
+            </a>
+            <.link
+              :if={Regents.Autolaunch.CoveredCalls.Deployment.enabled?()}
+              href="/autolaunch/stock/covered-call"
+              class="rg-button rg-button--secondary"
+            >Sell covered calls</.link>
+            <.link
+              :if={Regents.Autolaunch.Options.Config.enabled?()}
+              href="/autolaunch/options"
+              class="rg-button rg-button--secondary"
+            >Explore options</.link>
+            <.link
+              :if={Regents.Autolaunch.Trade.Catalog.enabled?()}
+              href="/autolaunch/trade?tab=spreads"
+              class="rg-button rg-button--secondary"
+            >Compare markets</.link>
+          </div>
         </header>
+        <HomeStocks.picker stocks={@stocks} prices={@stock_prices} />
         <HomeProducts.command_strip earn_leader={@earn_leader} spread_leader={@spread_leader} />
       </section>
       <section id="home-launches" class="home-launches-quiet" aria-label="Live launches">
