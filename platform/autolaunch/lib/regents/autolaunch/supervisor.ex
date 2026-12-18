@@ -41,6 +41,9 @@ defmodule Regents.Autolaunch.Supervisor do
         Stocks.MarketData,
         RegentFacts,
         CoveredCalls.Book,
+        Supervisor.child_spec({Cachex, name: Regents.Autolaunch.Options.Adapters.GreekHoldings},
+          id: Regents.Autolaunch.Options.Adapters.GreekHoldings
+        ),
         Supervisor.child_spec({Cachex, name: Stocks.Assets.cache()},
           id: Stocks.Assets.cache()
         ),

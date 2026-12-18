@@ -8,7 +8,7 @@ defmodule RegentsWeb.Components.AppSidebar do
   @regents_paths ~w(/app /account /stake /redeem /pair /regents /docs /agents /start /siwa /admin)
   @autolaunch_paths ~w(/autolaunch/app /autolaunch/auctions /autolaunch/tokens
     /autolaunch/portfolio /autolaunch/create /autolaunch/earn /autolaunch/trade
-    /autolaunch/agent-business /autolaunch/stock /autolaunch/convert /autolaunch/stocks
+    /autolaunch/agent-business /autolaunch/stock /autolaunch/options /autolaunch/convert /autolaunch/stocks
     /autolaunch/regent /autolaunch/agents /autolaunch/how-it-works)
   @techtree_paths ~w(/techtree/app /techtree/environments /techtree/failures /techtree/results /techtree/wallet-bench /techtree/train
     /techtree/climbs /techtree/account/orders /techtree/account/projects /techtree/track
@@ -514,27 +514,9 @@ defmodule RegentsWeb.Components.AppSidebar do
 
   def submenu_sections("autolaunch", href)
       when href in ["/autolaunch/trade", "/autolaunch/stocks"] do
-    market_links =
-      if(Regents.Autolaunch.Trade.Catalog.enabled?(),
-        do: [{"Swap & Spreads", "/autolaunch/trade"}],
-        else: []
-      ) ++ [{"Stocks Directory", "/autolaunch/stocks"}]
-
-    strategy_sections =
-      case stock_product_links() do
-        [] -> []
-        links -> [%{title: "Stock strategies", links: links}]
-      end
-
-    launchpad_links =
-      [
-        {"Auctions", "/autolaunch/auctions"},
-        {"Launched Tokens", "/autolaunch/tokens"}
-      ] ++ create_links()
-
-    [%{title: "Markets", links: market_links}] ++
-      strategy_sections ++
-      [%{title: "Launchpad", links: launchpad_links}]
+    for {title, products} <- RegentsWeb.Components.TradeGallery.sections() do
+      %{title: title, links: Enum.map(products, &{&1.title, &1.path})}
+    end
   end
 
   def submenu_sections("autolaunch", "/autolaunch/portfolio") do
@@ -594,25 +576,6 @@ defmodule RegentsWeb.Components.AppSidebar do
     if Regents.Autolaunch.Trade.Catalog.enabled?(),
       do: {"Trade", "/autolaunch/trade"},
       else: {"Stocks", "/autolaunch/stocks"}
-  end
-
-  defp stock_product_links do
-    for {true, link} <- [
-          {Regents.Autolaunch.CoveredCalls.Deployment.enabled?(),
-           {"Covered Calls", "/autolaunch/stock/covered-call"}},
-          {Regents.Autolaunch.Exposure.Deployment.enabled?(),
-           {"After-hours", "/autolaunch/stock/isolated-afters"}}
-        ],
-        do: link
-  end
-
-  defp create_links do
-    if Regents.Autolaunch.Prelaunch.read_only?(),
-      do: [],
-      else: [
-        {"Launch Memestock", "/autolaunch/create"},
-        {"Launch Revstake", "/autolaunch/agent-business"}
-      ]
   end
 
   defp earn_links do
@@ -715,6 +678,7 @@ defmodule RegentsWeb.Components.AppSidebar do
 
   defp inferred_section_path("/autolaunch/stocks" <> _), do: autolaunch_trade_root()
   defp inferred_section_path("/autolaunch/stock" <> _), do: autolaunch_trade_root()
+  defp inferred_section_path("/autolaunch/options" <> _), do: autolaunch_trade_root()
   defp inferred_section_path("/autolaunch/auctions" <> _), do: autolaunch_trade_root()
   defp inferred_section_path("/autolaunch/tokens" <> _), do: autolaunch_trade_root()
   defp inferred_section_path("/autolaunch/create" <> _), do: autolaunch_trade_root()

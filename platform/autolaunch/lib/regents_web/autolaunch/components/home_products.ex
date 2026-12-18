@@ -9,17 +9,6 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
     if Catalog.enabled?(), do: cached_shared_earn_leader() || cached_intelligence_earn_leader()
   end
 
-  def cached_spread_leader do
-    snapshot = MarketIntelligence.snapshot(live?: false)
-
-    snapshot
-    |> Map.get(:spreads, [])
-    |> Enum.filter(&is_integer(&1[:spread_bps]))
-    |> Enum.max_by(&abs(&1.spread_bps), fn -> nil end)
-  rescue
-    _ -> nil
-  end
-
   defp cached_shared_earn_leader do
     cache = SharedTerms.cache()
 
@@ -85,16 +74,30 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
             glyph: :triad,
             countable?: false,
             navigate: "/autolaunch/trade",
+            icon: "layers",
+            kicker: "Trade",
+            title: "Stock trading tools",
+            detail: "Explore the strategies and markets available for your stock.",
+            action: "Explore trade products"
+          },
+        Regents.Autolaunch.Trade.Catalog.enabled?() &&
+          %{
+            id: "spreads",
+            primary?: false,
+            tone: 3,
+            glyph: :matrix,
+            countable?: false,
+            navigate: "/autolaunch/trade?tab=spreads",
             icon: "arrow-left-right",
-            kicker: "DEX router",
-            title: "Swap ETH, stables & stocks",
+            kicker: "Cross-chain",
+            title: "Compare stock prices",
             detail:
               if(assigns.spread_leader,
                 do:
-                  "Widest stock spread: #{assigns.spread_leader.ticker} (#{if assigns.spread_leader.spread_bps > 0, do: "+"}#{RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(assigns.spread_leader.spread_bps)} bps)",
-                else: "Uniswap V3, Aerodrome Slipstream & V2 in one Multicall3 quote"
+                  "Widest stock spread · #{assigns.spread_leader.ticker} (#{if assigns.spread_leader.spread_bps > 0, do: "+"}#{RegentsWeb.Autolaunch.Components.AutolaunchHelpers.grouped_int(assigns.spread_leader.spread_bps)} bps)",
+                else: "See how much the same stock costs on Base and Robinhood."
               ),
-            action: "Open router"
+            action: "View spreads"
           },
         Catalog.enabled?() &&
           %{
@@ -114,28 +117,14 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
               ),
             detail: "Aave V3, Morpho, Compound III & Spark — direct wallet deposits",
             action: "Compare yields"
-          },
-        %{
-          id: "wallet",
-          primary?: false,
-          tone: 3,
-          glyph: :matrix,
-          countable?: false,
-          navigate: "/autolaunch/portfolio",
-          icon: "wallet",
-          kicker: "Wallet scanner",
-          title: "Base Wallet X-Ray",
-          detail:
-            "Paste any 0x, .base.eth, or .eth address for balances, Health Factor & approvals",
-          action: "Inspect wallet"
-        }
+          }
       ]
       |> Enum.filter(& &1)
 
     assigns = assign(assigns, :cards, cards)
 
     ~H"""
-    <section class="home-command" aria-label="Base DeFi command bar">
+    <section class="home-command" aria-label="Stock and market tools">
       <div
         id="autolaunch-command-deck"
         class="home-command__cards"

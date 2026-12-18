@@ -6,6 +6,7 @@ defmodule RegentsWeb.McpInputCheck do
     Autolaunch.AgentTools,
     Regents.Autolaunch,
     Regents.Autolaunch.CoveredCalls,
+    Regents.Autolaunch.Options,
     Regents.Autolaunch.Earn
   ]
 

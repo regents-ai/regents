@@ -1,0 +1,291 @@
+{
+  "_comment": "Autolaunch Options R1 browser, MCP, HTTP, and CLI tools. Added to tool_manifest.json only while Autolaunch Options is enabled. A public tool's `request` is the HTTP request it makes: `path` with each {field} filled from its input, and `body` the input fields it posts.",
+  "tools": [
+    {
+      "name": "autolaunch_options_markets",
+      "title": "List Base options markets across venues",
+      "description": "List Base (chain 8453) covered-call and cash-secured-put markets across active venues (greek and covered_calls_v2), keeping venue rows and distinct contract terms separate rather than blending different exercise windows. Excludes retired factory rows by default unless include_retired is true. Supports filtering by chain_id, token_address, side, expiry_s, and venue, plus cursor and limit pagination. Read-only R1 discovery (executable is always false); returns no firm quotes, signatures, or executable steps. Reads only; needs no sign-in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "chain_id": {
+            "type": "integer",
+            "default": 8453,
+            "enum": [
+              8453
+            ],
+            "description": "Chain ID filter. Only Base (8453) is supported (default 8453)."
+          },
+          "token_address": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$",
+            "description": "Optional underlying ERC-20 token contract address on Base (0x and 40 hex characters)."
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "call",
+              "put"
+            ],
+            "description": "Optional option side filter: call or put."
+          },
+          "expiry_s": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional expiration timestamp filter in Unix seconds."
+          },
+          "venue": {
+            "type": "string",
+            "enum": [
+              "all",
+              "greek",
+              "covered_calls_v2"
+            ],
+            "description": "Optional venue filter: all, greek, or covered_calls_v2."
+          },
+          "include_retired": {
+            "type": "boolean",
+            "description": "Set true to include retired factory markets for read-only inspection of existing series. Defaults to false."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque pagination cursor returned by a previous markets response."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Maximum number of market rows to return (1 to 200)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false,
+        "consequentialHint": false
+      },
+      "requires": "none",
+      "state_changing": false,
+      "payment": "none",
+      "route": "GET /api/v1/autolaunch/options/markets",
+      "scope": "site",
+      "authentication": "public",
+      "availability": "available",
+      "pairing_required": false,
+      "effect": "read",
+      "interfaces": {
+        "webmcp": "autolaunch_options_markets",
+        "mcp": "autolaunch_options_markets",
+        "http": "GET /api/v1/autolaunch/options/markets",
+        "cli": {
+          "command": "options markets"
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/autolaunch/options/markets",
+        "accept": "application/json"
+      },
+      "request": {
+        "path": "/api/v1/autolaunch/options/markets"
+      }
+    },
+    {
+      "name": "autolaunch_options_preview",
+      "title": "Preview a Base covered call or cash-secured put",
+      "description": "Preview collateral requirements, collateral-denominated units, strike scaling, exercise windows, and fee breakdowns for a sell_covered_call or sell_cash_secured_put intent on Base across eligible venues without creating orders, requesting approvals, or preparing transactions. Always returns executable: false (read-only R1 preview; indicative inputs are not firm quotes). Reads only; needs no sign-in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "intent": {
+            "type": "string",
+            "enum": [
+              "sell_covered_call",
+              "sell_cash_secured_put"
+            ],
+            "description": "Option writing intent: sell_covered_call or sell_cash_secured_put."
+          },
+          "underlying": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Underlying asset symbol or Base 0x contract address."
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]+(?:\\.[0-9]+)?$",
+            "description": "Underlying quantity as a plain non-negative decimal string (for example \"0.01\")."
+          },
+          "strike_usdc_per_underlying": {
+            "type": "string",
+            "pattern": "^[0-9]+(?:\\.[0-9]+)?$",
+            "description": "Strike price in USDC per whole underlying unit as a plain decimal string (for example \"45000\")."
+          },
+          "chain_id": {
+            "type": "integer",
+            "description": "Optional chain ID (Base is 8453)."
+          },
+          "underlying_decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 18,
+            "description": "Optional underlying token decimals (0 to 18) when not inferred from catalog metadata."
+          },
+          "expiry_s": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional expiration timestamp in Unix seconds."
+          },
+          "exercise_deadline_s": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional exercise window deadline in Unix seconds."
+          },
+          "redemption_fee_bps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Optional hypothetical or venue redemption fee in basis points (0 to 10000)."
+          },
+          "venue": {
+            "type": "string",
+            "enum": [
+              "all",
+              "greek",
+              "covered_calls_v2"
+            ],
+            "description": "Optional venue filter: all, greek, or covered_calls_v2."
+          },
+          "indication_per_collateral_unit": {
+            "type": "string",
+            "pattern": "^[0-9]+(?:\\.[0-9]+)?$",
+            "description": "Optional indicative premium per collateral unit as a plain decimal string (for example \"0.04\")."
+          },
+          "gross_premium_usdc": {
+            "type": "string",
+            "pattern": "^[0-9]+(?:\\.[0-9]+)?$",
+            "description": "Optional gross premium in USDC as a plain decimal string."
+          },
+          "multiplier": {
+            "type": "string",
+            "pattern": "^[0-9]+(?:\\.[0-9]+)?$",
+            "description": "Optional stock multiplier as a plain decimal string."
+          }
+        },
+        "required": [
+          "intent",
+          "underlying",
+          "amount",
+          "strike_usdc_per_underlying"
+        ],
+        "additionalProperties": false
+      },
+      "sample_input": {
+        "intent": "sell_cash_secured_put",
+        "underlying": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+        "underlying_decimals": 8,
+        "amount": "0.01",
+        "strike_usdc_per_underlying": "45000",
+        "indication_per_collateral_unit": "0.04"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false,
+        "consequentialHint": false
+      },
+      "requires": "none",
+      "state_changing": false,
+      "payment": "none",
+      "route": "POST /api/v1/autolaunch/options/preview",
+      "scope": "site",
+      "authentication": "public",
+      "availability": "available",
+      "pairing_required": false,
+      "effect": "read",
+      "interfaces": {
+        "webmcp": "autolaunch_options_preview",
+        "mcp": "autolaunch_options_preview",
+        "http": "POST /api/v1/autolaunch/options/preview",
+        "cli": {
+          "command": "options preview"
+        }
+      },
+      "http": {
+        "method": "POST",
+        "path": "/api/v1/autolaunch/options/preview",
+        "accept": "application/json"
+      },
+      "request": {
+        "path": "/api/v1/autolaunch/options/preview",
+        "body": [
+          "intent",
+          "underlying",
+          "amount",
+          "strike_usdc_per_underlying",
+          "chain_id",
+          "underlying_decimals",
+          "expiry_s",
+          "exercise_deadline_s",
+          "redemption_fee_bps",
+          "venue",
+          "indication_per_collateral_unit",
+          "gross_premium_usdc",
+          "multiplier"
+        ]
+      }
+    },
+    {
+      "name": "autolaunch_options_positions",
+      "title": "Read my Base options positions across venues",
+      "description": "Read the paired person's existing Base options positions, receipts, listings, bids, and exercise deadlines across venues (greek and covered_calls_v2) for one of their own verified wallets (wallet when given, otherwise their sign-in wallet; any other wallet is rejected with wrong_wallet). Optionally filter by venue or set include_retired to inspect retired factory holdings. Read-only R1 view (executable is always false); changes nothing. Signed: your browser host signs it with your own agent key, as regents browser does. Browser sign-in is not agent authority.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "wallet": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$",
+            "description": "Optional verified wallet address owned by the paired account (0x and 40 hex characters). Omit to use the sign-in wallet."
+          },
+          "venue": {
+            "type": "string",
+            "enum": [
+              "all",
+              "greek",
+              "covered_calls_v2"
+            ],
+            "description": "Optional venue filter: all, greek, or covered_calls_v2."
+          },
+          "include_retired": {
+            "type": "boolean",
+            "description": "Set true to include existing positions on retired factories for read-only inspection."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false,
+        "consequentialHint": false
+      },
+      "requires": "siwa_and_pairing",
+      "state_changing": false,
+      "payment": "none",
+      "route": "GET /api/agent/v1/autolaunch/options/positions",
+      "scope": "site",
+      "authentication": "siwa_per_request",
+      "pairing_required": true,
+      "availability": "available",
+      "effect": "read",
+      "interfaces": {
+        "webmcp": "autolaunch_options_positions",
+        "mcp": "autolaunch_options_positions",
+        "http": "GET /api/agent/v1/autolaunch/options/positions",
+        "cli": {
+          "command": "options positions"
+        }
+      }
+    }
+  ]
+}
