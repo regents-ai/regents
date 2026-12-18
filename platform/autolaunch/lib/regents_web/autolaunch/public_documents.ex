@@ -42,7 +42,7 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
        "Onchain stock offerings and AI finance on Base and Robinhood Chain: Memestock and Revstake auctions, Covered Calls, Isolated After-Hours Exposure, Multi-Protocol Earn, and Base to Robinhood stock trading."},
     "/autolaunch/app" =>
       {"App",
-       "Explore live Base and Robinhood Chain tokenized stocks, covered calls, multi-protocol Earn vaults, cross-chain spreads, and Uniswap v4 token auctions on Regents Autolaunch."},
+       "The AiFi home for all onchain stocks on Base and Robinhood. Browse stocks, compare prices and explore stock strategies."},
     "/autolaunch/how-it-works" =>
       {"How it works",
        "How the auction works, and the supply, trading fees and staking rewards for every Autolaunch token."},
@@ -82,7 +82,11 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
        "Compare live DeFi yield (base + reward APR) across 23 Base vaults (Aave V3, Morpho, Spark, Compound III, Fluid) and Robinhood Chain Morpho vaults."},
     "/autolaunch/trade" =>
       {"Trade",
-       "Aggregate live Base DEX routes (native ETH, 1-hop & 2-hop Uniswap V3, Aerodrome Slipstream & V2, any ERC-20) and 24/7 tokenized stocks on Robinhood Chain."},
+       "Explore stock strategies, swaps, cross-chain spreads, automations and launches on Base and Robinhood Chain."},
+    "/autolaunch/options" =>
+      {"Options",
+       "Compare Base covered calls and cash-secured puts across venues and inspect existing " <>
+         "positions and deadlines in a read-only preview."},
     "/autolaunch/blog" => {"Blog", "Articles and announcements from Autolaunch."},
     "/autolaunch/unavailable" =>
       {"Unavailable", "Autolaunch is not available in this jurisdiction."},
@@ -276,7 +280,13 @@ defmodule RegentsWeb.Autolaunch.PublicDocuments do
           "| Earn vaults (23 Base vaults: Aave V3, Morpho, Spark, Compound III, Fluid + Robinhood) | #{o}/autolaunch/earn | `GET /api/v1/autolaunch/earn/products` |\n",
         else: ""
 
-    render_page("app", [{"{{trade}}", trade}, {"{{earn}}", earn}])
+    options =
+      if Regents.Autolaunch.Options.Config.enabled?(),
+        do:
+          "| Compare options and track positions | #{o}/autolaunch/options | `GET /api/v1/autolaunch/options/markets` |\n",
+        else: ""
+
+    render_page("app", [{"{{trade}}", trade}, {"{{earn}}", earn}, {"{{options}}", options}])
   end
 
   defp render_blog_index do
