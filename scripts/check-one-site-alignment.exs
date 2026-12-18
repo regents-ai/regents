@@ -33,11 +33,15 @@ end
 
 check_product = fn p ->
   mod = Macro.camelize(p)
+  moved? = File.dir?(Path.join(platform, "#{p}/lib"))
+  prefix = if moved?, do: "#{p}/", else: ""
+  css = if moved?, do: "#{p}/assets/css", else: "assets/css/#{p}"
+  priv = if moved?, do: "#{p}/priv", else: "priv/#{p}"
 
   # 1. Code
   boundaries_ok =
-    exists?.("platform/lib/regents/#{p}.ex") and
-      exists?.("platform/lib/regents_web/#{p}.ex") and
+    exists?.("platform/#{prefix}lib/regents/#{p}.ex") and
+      exists?.("platform/#{prefix}lib/regents_web/#{p}.ex") and
       String.contains?(products_ex, ~s(name: "#{p}"))
 
   product_scopes =
@@ -52,37 +56,37 @@ check_product = fn p ->
       not Enum.any?(product_scopes, &Regex.match?(~r/pipe_through[^\n]*:[a-z_]+_paired_agent\b/, &1))
 
   actors_agent_ok =
-    length(grep_files.("lib/{regents,regents_web}/#{p}/**/*.ex", ~r/Actors\.Agent/)) > 0
+    length(grep_files.("#{prefix}lib/{regents,regents_web}/#{p}/**/*.ex", ~r/Actors\.Agent/)) > 0
 
   ash_policies_ok =
     length(
       grep_files.(
-        "lib/{regents,regents_web}/#{p}/**/*.ex",
+        "#{prefix}lib/{regents,regents_web}/#{p}/**/*.ex",
         ~r/RegentAgents\.(Checks\.Paired|RequirePairing)/
       )
     ) > 0
 
-  agent_tools_file = "platform/lib/regents_web/#{p}/agent_tools.ex"
+  agent_tools_file = "platform/#{prefix}lib/regents_web/#{p}/agent_tools.ex"
   agent_tools_ok =
     exists?.(agent_tools_file) and
       String.contains?(config, "RegentsWeb.#{mod}.AgentTools")
 
   # 2. UI
-  layouts_file = "platform/lib/regents_web/#{p}/layouts.ex"
+  layouts_file = "platform/#{prefix}lib/regents_web/#{p}/layouts.ex"
   layouts_src = if exists?.(layouts_file), do: read!.(layouts_file), else: ""
 
   shell_frame_ok =
     (String.contains?(layouts_src, ~s(Shell.site_bar)) or
-       length(grep_files.("lib/regents_web/#{p}/**/*.ex", ~r/Shell\.site_bar/)) > 0) and
+       length(grep_files.("#{prefix}lib/regents_web/#{p}/**/*.ex", ~r/Shell\.site_bar/)) > 0) and
       (String.contains?(layouts_src, "Regent.Structure.frame") or
-         length(grep_files.("lib/regents_web/#{p}/**/*.ex", ~r/Regent\.Structure\.frame/)) > 0)
+         length(grep_files.("#{prefix}lib/regents_web/#{p}/**/*.ex", ~r/Regent\.Structure\.frame/)) > 0)
 
   on_mount_page_ok =
     String.contains?(layouts_src, "def on_mount(:page") or
       String.contains?(router, "{RegentsWeb.Layouts, :page}") or
       String.contains?(router, "{RegentsWeb.#{mod}.Layouts, :page}")
 
-  css_files = Path.wildcard(Path.join(platform, "assets/css/#{p}/**/*.css"))
+  css_files = Path.wildcard(Path.join(platform, "#{css}/**/*.css"))
   expected_scope = "@scope (:root[data-product=\"#{p}\"]:not([data-marketing]))"
 
   bad_css =
@@ -93,7 +97,7 @@ check_product = fn p ->
   css_scope_ok = css_files != [] and bad_css == []
 
   # 3. WebMCP & CLI
-  manifest_ok = exists?.("platform/priv/#{p}/tool_manifest.json")
+  manifest_ok = exists?.("platform/#{priv}/tool_manifest.json")
 
   capabilities_route_ok =
     String.contains?(router, ~s("/\#{product}/capabilities")) or
@@ -112,12 +116,12 @@ check_product = fn p ->
 
   # 4. Database
   schema_ok = String.contains?(products_ex, ~s(schema: "#{p}_app"))
-  migrations_ok = File.dir?(Path.join(platform, "priv/#{p}/migrations"))
+  migrations_ok = File.dir?(Path.join(platform, "#{priv}/migrations"))
 
   identity_anchors_ok =
     length(
       grep_files.(
-        "lib/regents/#{p}/**/*.ex",
+        "#{prefix}lib/regents/#{p}/**/*.ex",
         ~r/\b(human_account_id|privy_user_id|pairing_id)\b/
       )
     ) > 0

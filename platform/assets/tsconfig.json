@@ -11,5 +11,9 @@
     "types": ["@webgpu/types"],
     "noEmit": true
   },
-  "include": ["js/**/*.ts", "js/**/*.tsx"]
+  "include": [
+    "js/**/*.ts", "js/**/*.tsx",
+    "../autolaunch/assets/js/**/*.ts", "../autolaunch/assets/js/**/*.tsx",
+    "../keyfleet/assets/js/**/*.ts", "../keyfleet/assets/js/**/*.tsx"
+  ]
 }

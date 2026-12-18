@@ -23,7 +23,7 @@ defmodule Regents.MixProject do
       aliases: aliases(),
       deps: deps(),
       usage_rules: usage_rules(),
-      compilers: [:boundary, :ash_signals, :phoenix_live_view] ++ Mix.compilers(),
+      compilers: [:product_files, :boundary, :ash_signals, :phoenix_live_view] ++ Mix.compilers(),
       listeners: [Phoenix.CodeReloader]
     ]
   end
@@ -203,6 +203,7 @@ defmodule Regents.MixProject do
         "esbuild regents"
       ],
       "assets.deploy": [
+        "compile.product_files",
         "regent_ui.assets",
         "regent_blog.assets",
         "regent_identity.assets",
@@ -225,5 +226,55 @@ defmodule Regents.MixProject do
         "regents.precommit"
       ]
     ]
+  end
+end
+
+defmodule Mix.Tasks.Compile.ProductFiles do
+  use Mix.Task.Compiler
+
+  @moduledoc false
+
+  # Keep the release's priv paths stable. Only the product sources are tracked.
+  # Share the inventory across environments because they use the same priv tree.
+  @impl true
+  def run(_args) do
+    for product <- ~w(autolaunch keyfleet), File.dir?("#{product}/priv") do
+      sync("#{product}/priv", "priv/#{product}")
+      sync("#{product}/static/images/#{product}", "priv/static/images/#{product}")
+    end
+
+    {:ok, []}
+  end
+
+  defp sync(source, target) do
+    manifest = ".product-files/" <> String.replace(target, "/", "-")
+
+    previous =
+      if File.exists?(manifest),
+        do: String.split(File.read!(manifest), "\n", trim: true),
+        else: []
+
+    current =
+      for file <- Path.wildcard("#{source}/**/*", match_dot: true), File.regular?(file) do
+        relative = Path.relative_to(file, source)
+        write_changed(Path.join(target, relative), File.read!(file))
+        relative
+      end
+
+    for stale <- previous -- current do
+      {:ok, path} = Path.safe_relative(stale, target)
+      File.rm(Path.join(target, path))
+    end
+
+    write_changed(manifest, Enum.join(current, "\n"))
+  end
+
+  defp write_changed(path, bytes) do
+    if File.read(path) != {:ok, bytes} do
+      File.mkdir_p!(Path.dirname(path))
+      tmp = path <> ".tmp-" <> System.pid()
+      File.write!(tmp, bytes)
+      File.rename!(tmp, path)
+    end
   end
 end

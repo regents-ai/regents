@@ -3,7 +3,7 @@ defmodule Mix.Tasks.Regents.Codegen do
   `mix ash.codegen`, once for regents.sh's own domains and once for each folded
   product with tables of its own (`Regents.Products.schemas/0`), so each keeps
   its migrations and snapshots in its own folders (`priv/repo/` and
-  `priv/<product>/`). Takes
+  the product’s own priv directory). Takes
   `ash.codegen`'s arguments; `mix ash.codegen` runs this.
   """
   use Boundary, classify_to: Regents.Release
@@ -33,15 +33,17 @@ defmodule Mix.Tasks.Regents.Codegen do
 
     # An empty `--domains` means every domain, so a product with none yet is skipped.
     for {product, [_ | _] = product_domains} <- products do
+      priv = if File.dir?("#{product}/priv"), do: "#{product}/priv", else: "priv/#{product}"
+
       run_codegen_once(
         args ++
           [
             "--domains",
             Enum.map_join(product_domains, ",", &inspect/1),
             "--migration-path",
-            "priv/#{product}/migrations",
+            "#{priv}/migrations",
             "--snapshot-path",
-            "priv/#{product}/resource_snapshots"
+            "#{priv}/resource_snapshots"
           ]
       )
     end

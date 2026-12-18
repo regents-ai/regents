@@ -10,12 +10,19 @@
 //      and [hidden] display rules.
 //   6. Zero inline hex/z-index style= attributes in lib/regents_web/**/*.{ex,heex}.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const platformDir = process.argv[2] || "platform";
-const cssDir = join(platformDir, "assets", "css");
-const webDir = join(platformDir, "lib", "regents_web");
+
+function siteFiles(folder, ...args) {
+  const files = walk(join(platformDir, folder), ...args);
+  for (const product of ["autolaunch", "keyfleet"]) {
+    const dir = join(platformDir, product, folder);
+    if (existsSync(dir)) files.push(...walk(dir, ...args));
+  }
+  return files;
+}
 
 function walk(dir, exts, ignoreDirNames = new Set()) {
   const out = [];
@@ -38,7 +45,7 @@ function stripCssComments(src) {
 
 const failures = [];
 
-for (const file of walk(cssDir, [".css"], new Set(["vendor"]))) {
+for (const file of siteFiles("assets/css", [".css"], new Set(["vendor"]))) {
   const rel = relative(platformDir, file);
   const raw = readFileSync(file, "utf8");
   const clean = stripCssComments(raw);
@@ -127,7 +134,7 @@ for (const file of walk(cssDir, [".css"], new Set(["vendor"]))) {
 }
 
 // Rule 6: Inline style= checks in Elixir/HEEx web templates
-for (const file of walk(webDir, [".ex", ".heex"])) {
+for (const file of siteFiles("lib/regents_web", [".ex", ".heex"])) {
   const rel = relative(platformDir, file);
   const lines = readFileSync(file, "utf8").split("\n");
   for (let i = 0; i < lines.length; i++) {
