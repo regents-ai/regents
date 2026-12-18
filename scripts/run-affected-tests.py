@@ -122,7 +122,8 @@ def is_non_executable_doc(rel_path: str) -> bool:
     normalized = rel_path.strip().lstrip("./")
     if not normalized:
         return True
-    if normalized.startswith("platform/priv/"):
+    if normalized.startswith(("platform/priv/", "platform/autolaunch/priv/", "platform/keyfleet/priv/",
+                              "platform/autolaunch/static/", "platform/keyfleet/static/")):
         return False
     p = Path(normalized)
     suffix = p.suffix.lower()

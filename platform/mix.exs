@@ -10,12 +10,15 @@ defmodule Regents.MixProject do
   @design_system "https://github.com/regents-ai/design-system.git"
   @design_system_ref "9e50f9a51ed54f5402a1b3767dffb780bc160464"
 
+  @lib_paths ~w(lib autolaunch/lib keyfleet/lib)
+
   def project do
     [
       app: :regents,
       version: "0.1.0",
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
+      test_paths: ~w(test autolaunch/test keyfleet/test),
       start_permanent: false,
       aliases: aliases(),
       deps: deps(),
@@ -35,8 +38,8 @@ defmodule Regents.MixProject do
     ]
   end
 
-  defp elixirc_paths(:test), do: ["lib", "test/support"]
-  defp elixirc_paths(_), do: ["lib"]
+  defp elixirc_paths(:test), do: @lib_paths ++ ["test/support"]
+  defp elixirc_paths(_), do: @lib_paths
 
   # Specifies your project dependencies.
   #
@@ -157,6 +160,27 @@ defmodule Regents.MixProject do
     ]
   end
 
+  # Sobelow discovers one lib/ per app. Present all three source trees together
+  # so it can still match product controllers against the shared router.
+  defp sobelow(args) do
+    root = Path.join(Mix.Project.build_path(), "sobelow-site")
+    File.mkdir_p!(Path.join(root, "lib"))
+
+    for path <- ~w(config mix.exs mix.lock .sobelow-conf) ++ @lib_paths, File.exists?(path) do
+      target =
+        case path do
+          "lib" -> "lib/site"
+          product_lib when product_lib in @lib_paths -> "lib/" <> Path.dirname(product_lib)
+          other -> other
+        end
+
+      link = Path.join(root, target)
+      unless File.exists?(link), do: File.ln_s!(Path.expand(path), link)
+    end
+
+    Mix.Task.run("sobelow", ["--root", root | args])
+  end
+
   # Aliases are shortcuts or tasks specific to the current project.
   # For example, to install project dependencies and perform other setup tasks, run:
   #
@@ -196,6 +220,7 @@ defmodule Regents.MixProject do
       "ecto.migrations": ["ecto.migrations --prefix regents_app"],
       # Each folded product's migrations and snapshots go to its own folders.
       "ash.codegen": ["regents.codegen"],
+      sobelow: &sobelow/1,
       precommit: [
         "regents.precommit"
       ]

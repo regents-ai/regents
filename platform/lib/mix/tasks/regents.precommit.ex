@@ -8,7 +8,7 @@ defmodule Mix.Tasks.Regents.Precommit do
   2. Runs three fully isolated concurrent lanes with zero Mix build-lock
      contention and zero working-directory (`File.cd!`) races:
      - Lane 1 (isolated BEAM): `Credo.CLI.main(["--strict"])` with project config loaded
-     - Lane 2 (isolated BEAM): `Mix.Tasks.Sobelow.run(["--exit"])` with `SOBELOW_HOME=_build/sobelow`
+     - Lane 2 (isolated BEAM): `Mix.Task.run("sobelow", ["--exit"])` with `SOBELOW_HOME=_build/sobelow`
      - Lane 3 (parent warm BEAM): `format --check-formatted`, `hex.audit`,
        `deps.unlock --check-unused`, `xref graph --label compile-connected --fail-above`,
        `regents.codegen --check --no-compile`, `usage_rules.sync --check`,
@@ -43,7 +43,7 @@ defmodule Mix.Tasks.Regents.Precommit do
   Code.append_paths(Path.wildcard("_build/dev/lib/*/ebin"))
   Mix.start()
   Mix.Project.in_project(:regents, ".", fn _ ->
-    Mix.Tasks.Sobelow.run(["--exit"])
+    Mix.Task.run("sobelow", ["--exit"])
   end)
   """
 
