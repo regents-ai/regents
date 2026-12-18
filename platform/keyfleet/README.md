@@ -30,6 +30,18 @@ The [notebook worker](notebook-hub/) builds separately. From this folder, use No
 
 Build and check the [card renderer](key-art/) from this folder. It uses the [same trait table](priv/trait_tables/) as the site.
 
-The [graph and gateway](https://github.com/regents-ai/keyfleet/tree/main/platform) and [installable skills](https://github.com/regents-ai/keyfleet/tree/main/skills) still build or install from the Keyfleet repository. The website ships from Regents.
+The [live graph and gateway release](https://github.com/regents-ai/keyfleet/tree/main/platform) remains separate from the website.
 
 Follow the [Keyfleet contracts](../../contracts/keyfleet/) for the product builds and [Regents contracts](../../contracts/) for shared source. Confirm the deployment record before using a contract address.
+
+## Install an agent guide
+
+Run this from the repository root to install the [joining guide](skills/keyfleet/SKILL.md) for Codex.
+
+```sh
+npx skills add ./platform/keyfleet/skills --skill keyfleet --agent codex
+```
+
+Use the same command with `regents-personal`, `regents-trading`, `regents-classic`, `regents-return`, `regents-leader` or `regents-yukon`. The old name `regents-influencer` selects the Leader guide. Choose one of the two names. Cloak can continue using the [Yukon download](https://regents.sh/keyfleet/skills/yukon/SKILL.md).
+
+The [joining guide source](priv/public/skill.md) and [recurring playbooks](lib/regents/keyfleet/skill_packs.ex) own the content. After editing them, run `MIX_ENV=test mix run --no-start keyfleet/scripts/export-skills.exs` from `platform/`. Review the generated files in [skills/](skills/) before committing.
