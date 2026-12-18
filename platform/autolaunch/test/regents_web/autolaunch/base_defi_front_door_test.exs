@@ -241,7 +241,13 @@ defmodule RegentsWeb.Autolaunch.BaseDefiFrontDoorTest do
       assert "/autolaunch/tokens" in searchable_paths
     end
 
-    test "HomeLive leads with Base DeFi command center and lightweight Live launches band" do
+    test "HomeLive leads with the stock picker and keeps the Live launches band" do
+      Application.put_env(
+        :regents,
+        :autolaunch_base_deployment,
+        Application.app_dir(:regents, "priv/autolaunch/deployment/base.json")
+      )
+
       html =
         render_component(&HomeLive.render/1, %{
           local_lab: false,
@@ -252,7 +258,14 @@ defmodule RegentsWeb.Autolaunch.BaseDefiFrontDoorTest do
           values: RegentsWeb.Autolaunch.Components.HomeProducts.principles()
         })
 
-      assert html =~ "Base swaps, lending yield, and wallet X-Ray"
+      assert html =~ "The AiFi home for all onchain stocks on Base and Robinhood"
+      assert html =~ "Trade stocks"
+      assert html =~ ~s(href="#home-stock-search")
+      assert html =~ ~s(id="home-stock-table")
+      assert html =~ "Compare markets"
+      refute html =~ "Browse stocks"
+      refute html =~ "X-Ray"
+      refute html =~ "Wallet scanner"
 
       assert html =~
                "claude mcp add --transport http autolaunch https://regents.sh/mcp/autolaunch"

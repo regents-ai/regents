@@ -127,6 +127,17 @@ defmodule RegentsWeb.Autolaunch.StockLive do
         >
           Write covered call
         </.link>
+        <.link
+          :if={
+            Regents.Autolaunch.Options.Config.enabled?() and @chain == :base and
+              is_binary(@stock.token_address) and @stock.token_address != ""
+          }
+          id="stock-options"
+          navigate={~p"/autolaunch/options?token=#{@stock.token_address}"}
+          class="rg-button rg-button--secondary"
+        >
+          Compare options
+        </.link>
         <.link :if={@stock.sibling} navigate={@stock.sibling.url} class="standalone-link">
           View {@stock.sibling.symbol} on {String.capitalize(@stock.sibling.chain)}
         </.link>
@@ -138,45 +149,33 @@ defmodule RegentsWeb.Autolaunch.StockLive do
           Copy asset evidence JSON
         </Regent.Primitives.copy_button>
       </nav>
-      <dl class="upcoming-details__facts">
-        <dt>Network &amp; Chain ID</dt>
-        <dd>{Catalog.chain_name(@chain)} · Chain ID {chain_id(@chain)}</dd>
-        <dt>Execution status</dt>
-        <dd>
-          {execution_status_label(@stock)}
-          <span class="upcoming-details__note">
-            (Availability to pair does not guarantee pool depth or executable fill; check live quote &amp; minimum receive before signing.)
-          </span>
-        </dd>
-        <dt>Token</dt>
-        <dd>
-          <.stock_identity
-            :if={@stock.token_address}
-            id="stock-token"
-            chain={@chain}
-            address={@stock.token_address}
-          />
-          <span :if={!@stock.token_address}>Not verified</span>
-        </dd>
-        <.address label="Chainlink feed address" value={@stock.feed_address} id="feed" chain={@chain} />
-        <dt>Feed verification</dt><dd>{feed_note(@stock)}</dd>
-        <dt>Company URL</dt>
-        <dd>
-          <.external :if={@stock.company_url} href={@stock.company_url} label={@stock.company_url} />
-          <span :if={!@stock.company_url}>Not available</span>
-        </dd>
-        <dt>Real-world stock</dt>
-        <dd>
-          <.external :if={@stock.view_url} href={@stock.view_url} label="View ↗" />
-          <span :if={!@stock.view_url}>Not available</span>
-        </dd>
-      </dl>
-      <.pool
-        :for={{pool, idx} <- Enum.with_index(@visible_pools, 1)}
-        pool={pool}
-        index={idx}
-        chain={@chain}
-      />
+      <section :if={@total_pools > 0} class="stock-pools" aria-labelledby="stock-pools-title">
+        <h2 id="stock-pools-title">Liquidity pools <span>{grouped_int(@total_pools)}</span></h2>
+        <p :if={Enum.any?(@visible_pools, & &1["historical"])} class="upcoming-details__note">
+          Historical observations show liquidity at the time listed. Current depth is unknown.
+        </p>
+        <table class="market-comparison" id="stock-pools" aria-labelledby="stock-pools-title">
+          <thead>
+            <tr>
+              <th scope="col">Venue</th>
+              <th scope="col" class="market-comparison__amount">Observed liquidity</th>
+              <th scope="col">Observed (UTC)</th>
+              <th scope="col">Pool address or ID</th>
+              <th scope="col" class="market-comparison__amount">
+                <span class="visually-hidden">Pool link</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <.pool
+              :for={{pool, idx} <- Enum.with_index(@visible_pools, 1)}
+              pool={pool}
+              index={idx}
+              chain={@chain}
+            />
+          </tbody>
+        </table>
+      </section>
       <div :if={@total_pools > length(@visible_pools)} class="market-list__more">
         <p class="upcoming-details__note">
           Showing 1–{grouped_int(length(@visible_pools))} of {grouped_int(@total_pools)} pools.
@@ -186,8 +185,45 @@ defmodule RegentsWeb.Autolaunch.StockLive do
         </Regent.Primitives.button>
       </div>
       <p :if={@total_pools == 0} class="upcoming-details__note">
-        Pool 1: address and liquidity not available.
+        No liquidity pools are listed for this stock.
       </p>
+      <section class="stock-reference" aria-labelledby="stock-reference-title">
+        <h2 id="stock-reference-title">Asset details</h2>
+        <dl class="upcoming-details__facts">
+          <dt>Network</dt>
+          <dd>{Catalog.chain_name(@chain)} · Chain ID {chain_id(@chain)}</dd>
+          <dt>Execution status</dt>
+          <dd>
+            {execution_status_label(@stock)}
+            <span class="upcoming-details__note">
+              Check the live quote and minimum you will receive before signing.
+            </span>
+          </dd>
+          <dt>Token</dt>
+          <dd>
+            <.stock_identity
+              :if={@stock.token_address}
+              id="stock-token"
+              chain={@chain}
+              address={@stock.token_address}
+            />
+            <span :if={!@stock.token_address}>Not verified</span>
+          </dd>
+          <dt>Chainlink feed address</dt>
+          <dd><.identifier value={@stock.feed_address} id="feed" chain={@chain} /></dd>
+          <dt>Feed verification</dt><dd>{feed_note(@stock)}</dd>
+          <dt>Company URL</dt>
+          <dd>
+            <.external :if={@stock.company_url} href={@stock.company_url} label={@stock.company_url} />
+            <span :if={!@stock.company_url}>Not available</span>
+          </dd>
+          <dt>Real-world stock</dt>
+          <dd>
+            <.external :if={@stock.view_url} href={@stock.view_url} label="View ↗" />
+            <span :if={!@stock.view_url}>Not available</span>
+          </dd>
+        </dl>
+      </section>
     </article>
     """
   end
@@ -353,66 +389,67 @@ defmodule RegentsWeb.Autolaunch.StockLive do
     assigns = assign(assigns, observed_at: observed_at, valid_observed?: valid_observed?)
 
     ~H"""
-    <section class="upcoming-details__pool" aria-label={"Pool #{grouped_int(@index)}"}>
-      <header>
-        <h2>Pool {grouped_int(@index)}<span :if={@pool["venue"]}> · {@pool["venue"]}</span></h2>
-        <.external
-          :if={@pool["buy_url"] && @pool["identifier"]}
-          href={@pool["buy_url"]}
-          label="View pool ↗"
-        />
-      </header>
-      <dl class="upcoming-details__facts">
-        <.address
-          label={if @pool["kind"] == "v4", do: "Onchain pool ID", else: "Onchain pool address"}
-          value={@pool["identifier"]}
-          id={"pool-#{@index}"}
-          chain={@chain}
-          kind={if @pool["kind"] == "v4", do: "id", else: "address"}
-        />
-        <.address
-          :if={@pool["kind"] == "v4"}
-          label="PoolManager address"
-          value={@pool["manager"]}
-          id={"manager-#{@index}"}
-          chain={@chain}
-        />
-        <dt>Observed liquidity</dt><dd>
-          {format_liquidity(@pool["liquidity_usd"])}
-        </dd>
-        <dt>Observed</dt>
-        <dd>
+    <tr class="upcoming-details__pool">
+      <th scope="row">
+        <span class="stock-pools__rank">{grouped_int(@index)}</span>
+        <span>{@pool["venue"] || "Unknown venue"}</span>
+      </th>
+      <td data-label="Observed liquidity" class="market-comparison__amount">
+        <strong>{format_liquidity(@pool["liquidity_usd"])}</strong>
+      </td>
+      <td data-label="Observed (UTC)">
+        <span>
           <time
             :if={@valid_observed?}
             datetime={@observed_at |> String.replace_suffix(" UTC", "Z") |> String.replace(" ", "T")}
-          >{@observed_at}</time>
+          >{String.replace_suffix(@observed_at, " UTC", "")}</time>
           <span :if={!@valid_observed?}>Date not available</span>
-          <span :if={@pool["historical"]}> · Historical; current depth unknown</span>
-        </dd>
-      </dl>
-    </section>
+          <small :if={@pool["historical"]}>Historical</small>
+        </span>
+      </td>
+      <td data-label={if @pool["kind"] == "v4", do: "Pool ID", else: "Pool address"}>
+        <div class="stock-pools__ids">
+          <.identifier
+            value={@pool["identifier"]}
+            id={"pool-#{@index}"}
+            chain={@chain}
+            kind={if @pool["kind"] == "v4", do: "id", else: "address"}
+          />
+          <div :if={@pool["kind"] == "v4"}>
+            <small>PoolManager address</small>
+            <.identifier value={@pool["manager"]} id={"manager-#{@index}"} chain={@chain} />
+          </div>
+        </div>
+      </td>
+      <td class="market-comparison__action">
+        <a
+          :if={@pool["buy_url"] && @pool["identifier"]}
+          href={@pool["buy_url"]}
+          aria-label={"View pool #{grouped_int(@index)} on #{@pool["venue"] || "external site"}"}
+          target="_blank"
+          rel="noopener noreferrer"
+        >View pool <Regent.Icons.icon name="arrow-up-right" /></a>
+      </td>
+    </tr>
     """
   end
 
-  attr :label, :string, required: true
   attr :value, :string, default: nil
   attr :id, :string, required: true
   attr :chain, :atom, required: true
   attr :kind, :string, default: "address"
 
-  defp address(assigns) do
+  defp identifier(assigns) do
     is_evm_addr? = valid_0x_address?(assigns.value)
 
     assigns =
       assign(assigns,
         display_label: format_identifier(assigns.value),
-        resolved_kind: if(is_evm_addr?, do: assigns.kind, else: "id"),
-        resolved_variant: if(is_evm_addr?, do: "full", else: "compact")
+        resolved_kind: if(is_evm_addr?, do: assigns.kind, else: "id")
       )
 
     ~H"""
-    <dt>{@label}</dt>
-    <dd class="upcoming-details__address">
+    <span class="upcoming-details__address">
       <Regent.Primitives.address
         :if={@value}
         id={"stock-#{@id}"}
@@ -421,10 +458,10 @@ defmodule RegentsWeb.Autolaunch.StockLive do
         title={@value}
         chain={Atom.to_string(@chain)}
         kind={@resolved_kind}
-        variant={@resolved_variant}
+        variant="short"
       />
       <span :if={!@value}>Not verified</span>
-    </dd>
+    </span>
     """
   end
 

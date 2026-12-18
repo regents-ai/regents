@@ -107,12 +107,11 @@ defmodule RegentsWeb.Autolaunch.DiscoveryPagesTest do
   test "historical pool observations render valid UTC timestamps" do
     {:ok, socket} = StockLive.mount(%{"symbol" => "NVDAc"}, %{}, %Socket{})
 
-    dates =
-      Floki.attribute(
-        parse(StockLive.render(socket.assigns)),
-        ".upcoming-details__pool time",
-        "datetime"
-      )
+    page = parse(StockLive.render(socket.assigns))
+    assert length(Floki.find(page, "#stock-pools tbody tr")) == length(socket.assigns.stock.pools)
+    assert Floki.find(page, "#stock-pools thead th[scope=col]") != []
+    assert Floki.text(Floki.find(page, "#stock-pools")) =~ "Historical"
+    dates = Floki.attribute(page, "#stock-pools .upcoming-details__pool time", "datetime")
 
     assert dates != []
     assert Enum.all?(dates, &match?({:ok, _, 0}, DateTime.from_iso8601(&1)))

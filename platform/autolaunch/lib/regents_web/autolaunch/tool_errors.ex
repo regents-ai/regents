@@ -44,6 +44,7 @@ defmodule RegentsWeb.Autolaunch.ToolErrors do
   def input_refusal(resource, action, _), do: refused(resource, action)
 
   defp known_autolaunch_action?(Regents.Autolaunch.Earn.Product, _), do: true
+  defp known_autolaunch_action?(Regents.Autolaunch.Options.Market, _), do: true
   defp known_autolaunch_action?(Regents.Autolaunch.Exposure.Series, _), do: true
   defp known_autolaunch_action?(Market, _), do: true
   defp known_autolaunch_action?(Account, _), do: true
@@ -62,6 +63,17 @@ defmodule RegentsWeb.Autolaunch.ToolErrors do
 
   defp refused(Regents.Autolaunch.Earn.Product, _),
     do: Jason.encode!(EarnAnswer.body(:invalid_request))
+
+  defp refused(Regents.Autolaunch.Options.Market, _),
+    do:
+      Jason.encode!(%{
+        error: %{
+          code: "invalid_request",
+          message: "Check the options tool parameters and value types.",
+          hint: "Inspect the schema at /autolaunch/openapi.json and retry.",
+          retryable: false
+        }
+      })
 
   defp refused(AgentBid, _), do: agent_refusal(:bid)
   defp refused(AgentRobinhoodBid, _), do: agent_refusal(:robinhood_bid)
@@ -116,6 +128,21 @@ end
 defimpl AshAi.ToToolError, for: Regents.Autolaunch.CoveredCalls.Refused do
   def to_tool_error(%{reason: r}),
     do: Jason.encode!(RegentsWeb.Autolaunch.CoveredCallsAnswer.body(r))
+end
+
+defimpl AshAi.ToToolError, for: Regents.Autolaunch.Options.Refused do
+  def to_tool_error(err) do
+    Jason.encode!(%{
+      error: %{
+        code: err.code || "invalid_request",
+        message: err.message,
+        hint: err.hint,
+        field: err.error_field,
+        retryable: err.retryable == true,
+        source_time: err.source_time
+      }
+    })
+  end
 end
 
 defimpl AshAi.ToToolError, for: Regents.Autolaunch.Earn.Refused do
