@@ -372,12 +372,18 @@ defmodule Regents.Autolaunch.Pool do
     }
   end
 
-  def pool_state(pm, pid, t0, t_dec, dec, b, o) do
+  def state_calls(pm, pid) do
     slot = state_slot(pid)
     liq_slot = <<:binary.decode_unsigned(slot) + @liquidity_offset::256>>
 
-    with {:ok, [slot0]} <- extsload(pm, slot, b, o),
-         {:ok, [liq]} <- extsload(pm, liq_slot, b, o) do
+    [{pm, extsload_data(slot)}, {pm, extsload_data(liq_slot)}]
+  end
+
+  def pool_state(pm, pid, t0, t_dec, dec, b, o) do
+    [{_, state}, {_, liquidity}] = state_calls(pm, pid)
+
+    with {:ok, [slot0]} <- Rpc.call_words(pm, state, b, 1, o),
+         {:ok, [liq]} <- Rpc.call_words(pm, liquidity, b, 1, o) do
       sqrt = rem(slot0, Integer.pow(2, 160))
       tick = slot0 |> div(Integer.pow(2, 160)) |> rem(Integer.pow(2, 24)) |> signed(24)
 
@@ -857,8 +863,8 @@ defmodule Regents.Autolaunch.Pool do
     ExKeccak.hash_256(id <> <<@pools_slot::256>>)
   end
 
-  defp extsload(pm, slot, b, o),
-    do: Rpc.call_words(pm, @extsload_selector <> Base.encode16(slot, case: :lower), b, 1, o)
+  defp extsload(pm, slot, b, o), do: Rpc.call_words(pm, extsload_data(slot), b, 1, o)
+  defp extsload_data(slot), do: @extsload_selector <> Base.encode16(slot, case: :lower)
 
   defp owner_of(pm, tid, b, o),
     do: Rpc.call_address(pm, @owner_of_selector <> DefiCodec.hex_pad(tid, 64), b, o)
@@ -922,11 +928,15 @@ defmodule Regents.Autolaunch.Pool do
     end
   end
 
+  def price_ratio(sq, t0?, td, cd) do
+    {s2, up, dn} = {sq * sq, Integer.pow(10, td), Integer.pow(10, cd)}
+    if t0?, do: {s2 * up, @q192 * dn}, else: {@q192 * up, s2 * dn}
+  end
+
   defp currency_per_token(sq, t0?, td, cd)
        when is_integer(sq) and sq in 1..@uint160_max and is_boolean(t0?) and td in 0..255 and
               cd in 0..255 do
-    {s2, up, dn} = {sq * sq, Integer.pow(10, td), Integer.pow(10, cd)}
-    {num, den} = if t0?, do: {s2 * up, @q192 * dn}, else: {@q192 * up, s2 * dn}
+    {num, den} = price_ratio(sq, t0?, td, cd)
     {:ok, rational_decimal(num, den)}
   end
 

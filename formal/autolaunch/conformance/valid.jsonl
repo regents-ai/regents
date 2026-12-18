@@ -1,4 +1,5 @@
 {"state":{"prelaunchReadOnly":true,"launchOpState":"none","auctionState":"none","tokenProjected":false,"bidState":"none"}}
+{"action":"PreviewOptionsReadOnly","state":{"prelaunchReadOnly":true,"launchOpState":"none","auctionState":"none","tokenProjected":false,"bidState":"none"}}
 {"action":"OpenLaunches","state":{"prelaunchReadOnly":false}}
 {"action":"PrepareLaunch","state":{"launchOpState":"prepared"}}
 {"action":"VerifyLaunch","state":{"launchOpState":"chain_verified","auctionState":"created"}}
