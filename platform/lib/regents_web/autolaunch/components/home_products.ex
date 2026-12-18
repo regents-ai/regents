@@ -2,8 +2,114 @@ defmodule RegentsWeb.Autolaunch.Components.HomeProducts do
   @moduledoc false
   use Phoenix.Component
   alias Regents.Autolaunch.Earn.{Answer, Catalog, SharedTerms}
-  alias Regents.Autolaunch.MarketIntelligence
-  alias RegentsWeb.Components.TelemetryCard
+  alias Regents.Autolaunch.{Lab, MarketIntelligence}
+  alias RegentsWeb.Components.{TelemetryCard, Tour}
+
+  attr :active, :atom, required: true
+  attr :local_lab, :boolean, required: true
+  attr :trade?, :boolean, required: true
+
+  slot :inner_block, required: true
+  slot :below
+
+  def workspace(assigns) do
+    tools = [
+      {:show, if(assigns.trade?, do: "Trade stocks", else: "Find stocks"), "/autolaunch/app"},
+      Regents.Autolaunch.CoveredCalls.Deployment.enabled?() &&
+        {:home_calls, "Sell covered calls", "/autolaunch/app/covered-calls"},
+      Regents.Autolaunch.Options.Config.enabled?() &&
+        {:home_options, "Explore options", "/autolaunch/app/options"},
+      Regents.Autolaunch.Trade.Catalog.enabled?() &&
+        {:home_compare, "Compare markets", "/autolaunch/app/compare"}
+    ]
+
+    assigns = assign(assigns, :tools, Enum.filter(tools, &is_tuple/1))
+
+    ~H"""
+    <section class="home-hero" aria-labelledby="autolaunch-explore-title">
+      <header class="home-intro">
+        <div class="home-intro__meta">
+          <p class="home-intro__kicker">
+            Autolaunch<span :if={@local_lab}> · {Lab.label()} test assets</span>
+          </p>
+          <Tour.start_button for={if @active == :show, do: "autolaunch-tour", else: "home-tool-tour"} />
+        </div>
+        <div class="home-intro__copy">
+          <h1 id="autolaunch-explore-title">
+            The AiFi home for all onchain stocks on Base and Robinhood
+          </h1>
+        </div>
+        <nav
+          id="home-tools"
+          class="home-intro__actions"
+          aria-label="Stock tools"
+          phx-hook=".StockTools"
+        >
+          <.link
+            :for={{key, label, path} <- @tools}
+            id={"stock-tool-#{key}"}
+            class={["rg-button", @active != key && "rg-button--secondary"]}
+            aria-current={@active == key && "page"}
+            {tool_link(@active, key, path)}
+          >{label}</.link>
+        </nav>
+      </header>
+      <div id="home-active-tool" tabindex="-1">{render_slot(@inner_block)}</div>
+      {render_slot(@below)}
+      <Tour.tour
+        :if={@active != :show}
+        id="home-tool-tour"
+        name="home-tool"
+        steps={tool_tour(@active)}
+      />
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".StockTools">
+        export default {
+          mounted() {
+            // Live navigation can replace the focused link and scroll the document to the top.
+            this.el.onclick = event => {
+              const link = event.target.closest("a[data-phx-link]")
+              if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+              const {pathname} = link
+              const top = window.scrollY
+              window.addEventListener("phx:navigate", () => requestAnimationFrame(() => {
+                if (location.pathname !== pathname) return
+                window.scrollTo(0, top)
+                document.querySelector("#home-tools [aria-current]")?.focus({preventScroll: true})
+              }), {once: true})
+            }
+          }
+        }
+      </script>
+    </section>
+    """
+  end
+
+  defp tool_tour(active) do
+    {title, text} =
+      case active do
+        :home_calls ->
+          {"Covered calls",
+           "Choose an amount, expiry and strike. Review what you would receive and when your stock could be sold."}
+
+        :home_options ->
+          {"Options",
+           "Try an example to preview the terms, or open My positions to check your holdings."}
+
+        :home_compare ->
+          {"Compare markets",
+           "Compare the same stock on Base and Robinhood. Select a price to inspect that market."}
+      end
+
+    [%{target: "#home-tools", title: title, text: text}]
+  end
+
+  defp tool_link(:show, :show, _path), do: [href: "#home-stock-search"]
+  defp tool_link(active, active, _path), do: [href: "#home-active-tool"]
+
+  defp tool_link(active, key, path)
+       when active in [:show, :home_compare] and key in [:show, :home_compare], do: [patch: path]
+
+  defp tool_link(_, _, path), do: [navigate: path]
 
   def cached_earn_leader do
     if Catalog.enabled?(), do: cached_shared_earn_leader() || cached_intelligence_earn_leader()

@@ -16,7 +16,7 @@ defmodule RegentsWeb.Autolaunch.Components.HomeStocks do
     |> Enum.sort_by(&{is_nil(&1.trade_url), &1.availability != "available", &1.ticker, &1.chain})
     |> Enum.map(fn stock ->
       stock
-      |> Map.take([:symbol, :name, :chain, :url, :trade_url])
+      |> Map.take([:symbol, :ticker, :name, :chain, :url, :trade_url])
       |> Map.put(:has_pool?, stock.pools != [] and is_binary(stock.token_address))
     end)
   end
@@ -57,9 +57,10 @@ defmodule RegentsWeb.Autolaunch.Components.HomeStocks do
 
   defp price_status(_, _), do: {"No price", "No current price from a pool with active liquidity"}
 
-  defp spot_price(price) do
-    UsdValue.dollars(if Decimal.lt?(price, 1), do: price, else: Decimal.round(price, 2))
-  end
+  defp displayed_price(price),
+    do: if(Decimal.lt?(price, 1), do: price, else: Decimal.round(price, 2))
+
+  defp spot_price(price), do: UsdValue.dollars(displayed_price(price))
 
   defp venue("aerodrome" <> _), do: "Aerodrome"
   defp venue("Aerodrome" <> _), do: "Aerodrome"
@@ -204,36 +205,19 @@ defmodule RegentsWeb.Autolaunch.Components.HomeStocks do
       </div>
       <div class="home-stocks__foot">
         <span role="status" aria-live="polite"></span>
-        <div class="home-stocks__sources">
-          <span
-            :for={{key, text} <- [{"base", "Base · USDC"}, {"robinhood", "Robinhood · USDG"}]}
-            :if={@prices[key]}
-            data-source={key}
-          >
-            {text}
-            <%= case @prices[key] do %>
-              <% %{block: block, time: time} -> %>
-                <time
-                  data-block={block.number}
-                  data-hash={block.hash}
-                  datetime={DateTime.to_iso8601(time)}
-                >{Calendar.strftime(
-                  time,
-                  "%H:%M:%S UTC"
-                )}</time>
-              <% :loading -> %>
-                Loading…
-              <% :unavailable -> %>
-                Prices unavailable
-            <% end %>
-          </span>
-        </div>
+        <.sources prices={@prices} />
       </div>
       <script :type={Phoenix.LiveView.ColocatedHook} name=".StockPicker">
+        // Live navigation replaces the picker. Keep the user's place only in this document.
+        let selection
         export default {
           mounted() {
             const form = this.el.querySelector("form")
             const scroll = this.el.querySelector("#home-stock-scroll")
+            if (selection) {
+              form.elements.q.value = selection.query
+              form.elements.chain.value = selection.chain
+            }
             this.filter = () => {
               const query = form.elements.q.value.trim().toLowerCase()
               const chain = form.elements.chain.value
@@ -265,11 +249,148 @@ defmodule RegentsWeb.Autolaunch.Components.HomeStocks do
               this.el.querySelector("tbody tr:not([hidden]) td:last-child a")?.focus()
             }
             this.filter()
+            if (selection) scroll.scrollTop = selection.offset
+            const remember = () => {
+              selection = {query: form.elements.q.value, chain: form.elements.chain.value, offset: scroll.scrollTop}
+            }
+            form.addEventListener("input", remember)
+            scroll.addEventListener("scroll", remember)
           },
           updated() { this.filter() }
         }
       </script>
     </section>
     """
+  end
+
+  defp sources(assigns) do
+    ~H"""
+    <div class="home-stocks__sources">
+      <span
+        :for={{key, text} <- [{"base", "Base · USDC"}, {"robinhood", "Robinhood · USDG"}]}
+        :if={@prices[key]}
+        data-source={key}
+      >
+        {text}
+        <%= case @prices[key] do %>
+          <% %{block: block, time: time} -> %>
+            <time
+              data-block={block.number}
+              data-hash={block.hash}
+              datetime={DateTime.to_iso8601(time)}
+            >{Calendar.strftime(
+              time,
+              "%H:%M:%S UTC"
+            )}</time>
+          <% :loading -> %>
+            Loading…
+          <% :unavailable -> %>
+            Prices unavailable
+        <% end %>
+      </span>
+    </div>
+    """
+  end
+
+  attr :stocks, :list, required: true
+  attr :prices, :map, required: true
+
+  def compare(assigns) do
+    # Pair the directory's matching tickers. Never substitute a quote from the other network.
+    peers =
+      for %{chain: "robinhood", ticker: ticker, has_pool?: true} = stock <- assigns.stocks,
+          into: %{},
+          do: {ticker, stock}
+
+    pairs =
+      for %{chain: "base", ticker: ticker, has_pool?: true} = base <- assigns.stocks,
+          robinhood = peers[ticker] do
+        {base, robinhood, lookup(assigns.prices["base"], base),
+         lookup(assigns.prices["robinhood"], robinhood)}
+      end
+
+    assigns = assign(assigns, :pairs, pairs)
+
+    ~H"""
+    <section class="home-stocks" id="home-compare" aria-labelledby="home-compare-title">
+      <div class="home-stocks__heading">
+        <h2 id="home-compare-title">Spot prices</h2>
+        <a href="/autolaunch/trade?tab=spreads">
+          Scan spreads <Regent.Icons.icon name="arrow-right" />
+        </a>
+      </div>
+      <p class="home-compare__note">
+        Select a price to open that market. Actual trade prices depend on order size and fees.
+      </p>
+      <div
+        :if={@pairs != []}
+        class="home-compare__scroll"
+        role="region"
+        tabindex="0"
+        aria-label="Stock prices by network"
+      >
+        <table class="home-compare__table">
+          <thead>
+            <tr>
+              <th scope="col">Stock</th>
+              <th :for={chain <- [:base, :robinhood]} scope="col">
+                <AutolaunchHelpers.chain_icon chain={chain} />{String.capitalize(to_string(chain))}
+              </th>
+              <th scope="col">Gap</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr :for={{base, rh, b, r} <- @pairs} :key={base.ticker}>
+              <th scope="row">
+                <a href={base.url} class="home-stocks__identity" title={base.name}>
+                  <StockSelect.stock_logo stock={base} />
+                  <span><strong>{base.ticker}</strong><small dir="auto">{base.name}</small></span>
+                </a>
+              </th>
+              <td :for={{stock, price} <- [{base, b}, {rh, r}]}>
+                <%= if price do %>
+                  <a
+                    href={stock.trade_url || stock.url}
+                    title={"#{stock.symbol} · #{venue(price.venue)}"}
+                  >
+                    {spot_price(price.price)}
+                  </a>
+                <% else %>
+                  <% {label, reason} = price_status(stock, @prices[stock.chain]) %>
+                  <span title={reason}>{label}</span>
+                <% end %>
+              </td>
+              <td>{if b && r, do: gap(b.price, r.price), else: "N/A"}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p :if={@pairs == []} class="home-stocks__empty">
+        No stocks have pricing pools on both networks yet.
+      </p>
+      <div class="home-stocks__foot">
+        <span>{length(@pairs)} {AutolaunchHelpers.pluralize(length(@pairs), "stock", "stocks")} on both networks</span>
+        <.sources prices={@prices} />
+      </div>
+    </section>
+    """
+  end
+
+  defp gap(base, robinhood) do
+    difference = Decimal.abs(Decimal.sub(displayed_price(base), displayed_price(robinhood)))
+
+    cond do
+      Decimal.eq?(base, robinhood) ->
+        "$0.00"
+
+      Decimal.lt?(difference, "0.01") ->
+        "<$0.01"
+
+      true ->
+        "$" <>
+          AutolaunchHelpers.grouped_decimal_str(
+            Decimal.to_string(Decimal.round(difference, 2), :normal)
+          )
+    end
   end
 end

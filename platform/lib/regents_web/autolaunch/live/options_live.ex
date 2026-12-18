@@ -141,10 +141,15 @@ defmodule RegentsWeb.Autolaunch.OptionsLive do
       |> maybe_put_query("tab", if(tab == "positions", do: "positions"))
       |> maybe_put_query("token", if(present?(token), do: String.trim(token)))
 
+    path =
+      if socket.assigns[:live_action] == :home_options,
+        do: "/autolaunch/app/options",
+        else: @options_path
+
     target =
       case query do
-        [] -> @options_path
-        pairs -> @options_path <> "?" <> URI.encode_query(pairs)
+        [] -> path
+        pairs -> path <> "?" <> URI.encode_query(pairs)
       end
 
     {:noreply, push_patch(socket, to: target)}
@@ -814,7 +819,7 @@ defmodule RegentsWeb.Autolaunch.OptionsLive do
 
     ~H"""
     <article id="autolaunch-options" class="autolaunch-page options">
-      <.options_header tab={@tab} />
+      <.options_header tab={@tab} in_home?={assigns[:live_action] == :home_options} />
       <p id="options-status" class="visually-hidden" role="status" aria-live="polite">
         {@status_message}
       </p>
@@ -844,17 +849,20 @@ defmodule RegentsWeb.Autolaunch.OptionsLive do
 
   attr :tab, :atom, required: true
 
+  attr :in_home?, :boolean, required: true
+
   defp options_header(assigns) do
     ~H"""
     <header class="options__header">
       <div class="options__intro">
-        <h1>Options</h1>
+        <h2 :if={@in_home?}>Options</h2>
+        <h1 :if={!@in_home?}>Options</h1>
         <p class="options__subtitle">
           Compare covered calls and cash-secured puts on Base. See what you’d lock
           and when you’d need to act. You can preview terms without a wallet.
         </p>
       </div>
-      <div class="options__header-actions">
+      <div :if={!@in_home?} class="options__header-actions">
         <.link navigate="/autolaunch/stock/covered-call" class="rg-button rg-button--secondary">
           Open Covered Calls V2
         </.link>

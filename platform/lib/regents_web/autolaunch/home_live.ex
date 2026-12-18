@@ -187,6 +187,8 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   def render(assigns) do
     assigns =
       assign(assigns,
+        compare?:
+          assigns[:live_action] == :home_compare and Regents.Autolaunch.Trade.Catalog.enabled?(),
         stocks: Map.get_lazy(assigns, :stocks, &HomeStocks.list/0),
         stock_prices: assigns[:stock_prices] || %{},
         earn_leader: assigns[:earn_leader],
@@ -202,43 +204,17 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
 
     ~H"""
     <div class="home-page home-explore-page" id="home-explore">
-      <section class="home-hero" aria-labelledby="autolaunch-explore-title">
-        <header class="home-intro">
-          <div class="home-intro__meta">
-            <p class="home-intro__kicker">
-              Autolaunch<span :if={@local_lab}> · {Lab.label()} test assets</span>
-            </p>
-            <Tour.start_button for="autolaunch-tour" />
-          </div>
-          <div class="home-intro__copy">
-            <h1 id="autolaunch-explore-title">
-              The AiFi home for all onchain stocks on Base and Robinhood
-            </h1>
-          </div>
-          <div class="home-intro__actions">
-            <a href="#home-stock-search" class="rg-button">
-              {if Enum.any?(@stocks, & &1.trade_url), do: "Trade stocks", else: "Find stocks"}
-            </a>
-            <.link
-              :if={Regents.Autolaunch.CoveredCalls.Deployment.enabled?()}
-              href="/autolaunch/stock/covered-call"
-              class="rg-button rg-button--secondary"
-            >Sell covered calls</.link>
-            <.link
-              :if={Regents.Autolaunch.Options.Config.enabled?()}
-              href="/autolaunch/options"
-              class="rg-button rg-button--secondary"
-            >Explore options</.link>
-            <.link
-              :if={Regents.Autolaunch.Trade.Catalog.enabled?()}
-              href="/autolaunch/trade?tab=spreads"
-              class="rg-button rg-button--secondary"
-            >Compare markets</.link>
-          </div>
-        </header>
-        <HomeStocks.picker stocks={@stocks} prices={@stock_prices} />
-        <HomeProducts.command_strip earn_leader={@earn_leader} spread_leader={@spread_leader} />
-      </section>
+      <HomeProducts.workspace
+        active={if @compare?, do: :home_compare, else: :show}
+        local_lab={@local_lab}
+        trade?={Enum.any?(@stocks, & &1.trade_url)}
+      >
+        <HomeStocks.picker :if={!@compare?} stocks={@stocks} prices={@stock_prices} />
+        <HomeStocks.compare :if={@compare?} stocks={@stocks} prices={@stock_prices} />
+        <:below>
+          <HomeProducts.command_strip earn_leader={@earn_leader} spread_leader={@spread_leader} />
+        </:below>
+      </HomeProducts.workspace>
       <section id="home-launches" class="home-launches-quiet" aria-label="Live launches">
         <div>
           <h2>Live launches</h2>
@@ -258,7 +234,7 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
         <h2 id="home-values-title">Principles</h2>
         <.value_cards id="cards-row" label="Principles" cards={@values} />
       </section>
-      <Tour.tour id="autolaunch-tour" name="autolaunch-home" steps={@tour} />
+      <Tour.tour :if={!@compare?} id="autolaunch-tour" name="autolaunch-home" steps={@tour} />
     </div>
     """
   end

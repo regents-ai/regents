@@ -3,6 +3,7 @@ defmodule RegentsWeb.Autolaunch.Layouts do
   use RegentsWeb, :html
   alias Regents.Account.AccessContext.AccountControl
   alias Regents.Account.Accounts
+  alias RegentsWeb.Autolaunch.Components.HomeProducts
   alias RegentsWeb.Components.Shell
 
   attr :current_path, :string, required: true
@@ -21,7 +22,19 @@ defmodule RegentsWeb.Autolaunch.Layouts do
       <Regent.Structure.row class="shell-body" rail={false}>
         <div class="shell-main">
           <main id="shell-content" class="shell-content" tabindex="-1">
-            {@inner_content}
+            <%= if assigns[:live_action] in [:home_calls, :home_options] do %>
+              <div id="home-explore" class="home-page home-explore-page">
+                <HomeProducts.workspace
+                  active={@live_action}
+                  local_lab={Regents.Autolaunch.Lab.test_chain?()}
+                  trade?={Regents.Autolaunch.Trade.Catalog.enabled?()}
+                >
+                  {@inner_content}
+                </HomeProducts.workspace>
+              </div>
+            <% else %>
+              {@inner_content}
+            <% end %>
           </main>
           <.product_links id="shell-footer" />
         </div>

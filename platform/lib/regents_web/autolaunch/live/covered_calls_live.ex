@@ -172,7 +172,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   def handle_event("sale", %{"amount" => a}, s), do: {:noreply, assign(s, sale: a)}
 
   def handle_event("mode", %{"mode" => m}, s) when m in ~w(buy bid),
-    do: {:noreply, push_patch(s, to: ~p"/autolaunch/stock/covered-call?tab=#{m}")}
+    do: {:noreply, push_patch(s, to: calls_path(s.assigns) <> "?tab=" <> m)}
 
   def handle_event("show_more_offers", %{"kind" => "listing"}, s) do
     limit = Map.get(s.assigns, :listings_limit, @offers_page_size)
@@ -493,11 +493,16 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
   defp answers?(nil, _), do: false
   defp answers?(q, asked), do: Enum.all?(asked, fn {k, v} -> q[k] == v end)
 
+  defp calls_path(%{live_action: :home_calls}), do: "/autolaunch/app/covered-calls"
+  defp calls_path(_), do: "/autolaunch/stock/covered-call"
+
   def render(assigns) do
     assigns =
       assigns
       |> assign(render_assigns(assigns))
       |> assign(
+        calls_path: calls_path(assigns),
+        in_home?: assigns[:live_action] == :home_calls,
         listings_limit: Map.get(assigns, :listings_limit, @offers_page_size),
         bids_limit: Map.get(assigns, :bids_limit, @offers_page_size)
       )
@@ -507,7 +512,8 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
       <SwapForm.toast :if={@done} id="covered-call-done" done={@done} portfolio />
       <header class="covered-calls__header">
         <div class="covered-calls__intro">
-          <h1>Covered calls</h1>
+          <h2 :if={@in_home?}>Covered calls</h2>
+          <h1 :if={!@in_home?}>Covered calls</h1>
           <p>
             List stock you own at a strike price and expiry you choose. If a buyer takes the call, you receive a premium. If they exercise, you sell the stock at the strike price.
           </p>
@@ -549,12 +555,12 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           phx-mounted={JS.ignore_attributes(["style"])}
         ></span>
         <.link
-          patch={~p"/autolaunch/stock/covered-call"}
+          patch={@calls_path}
           data-tab="sell"
           aria-current={@tab == :sell && "page"}
         >Sell</.link>
         <.link
-          patch={~p"/autolaunch/stock/covered-call?tab=buy"}
+          patch={@calls_path <> "?tab=buy"}
           data-tab="buy"
           aria-current={@tab in [:buy, :bid] && "page"}
         >
@@ -601,6 +607,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
         <h2 :if={@tab == :buy} id="covered-calls-buy-title" class="covered-calls__title">For sale</h2>
         <.offer_table
           :if={@tab == :buy && @open != []}
+          calls_path={@calls_path}
           offers={@open}
           kind={:listing}
           selected={@selected}
@@ -632,7 +639,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
           class="market-list__scroll market-list__empty"
         >
           <h2>No listings</h2>
-          <.link patch={~p"/autolaunch/stock/covered-call"} class="rg-button rg-button--secondary">Sell calls</.link>
+          <.link patch={@calls_path} class="rg-button rg-button--secondary">Sell calls</.link>
         </div>
         <.waiting :if={@tab == :buy && !@reading && !@book.failed} class="market-list__scroll" />
         <.ticket_panel :if={@bid_spec} s={@bid_spec} />
@@ -658,6 +665,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
         <h2 id="covered-calls-bids-title" class="covered-calls__title">Bids</h2>
         <.offer_table
           :if={@bids != []}
+          calls_path={@calls_path}
           offers={@bids}
           kind={:bid}
           selected={@bid}
@@ -752,7 +760,7 @@ defmodule RegentsWeb.Autolaunch.CoveredCallsLive do
             </td>
             <td class="covered-calls__row-action">
               <.link
-                patch={"/autolaunch/stock/covered-call?#{@param}=#{item.id}"}
+                patch={"#{@calls_path}?#{@param}=#{item.id}"}
                 class="rg-button rg-button--secondary"
                 aria-label={F.offer_label(@act, @sym, item)}
                 aria-expanded={to_string(@selected == item.id)}

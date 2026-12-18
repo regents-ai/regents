@@ -2150,8 +2150,8 @@ defmodule RegentsWeb.Router do
     get "/blog/:slug", BlogController, :show
     get "/unavailable", PublicPagesController, :unavailable
 
-    # The home page's tab title has no " · Autolaunch" ending, so a page
-    # reached from it is loaded fresh, as on autolaunch.sh: its own session.
+    # The overview switches tools within one live session. Each tool keeps its own
+    # event handlers and the same account and prelaunch checks as its full page.
     live_session :autolaunch_home,
       session: {RegentsWeb.Live.Session, :render_context, []},
       layout: {RegentsWeb.Autolaunch.Layouts, :app},
@@ -2163,6 +2163,9 @@ defmodule RegentsWeb.Router do
         {RegentsWeb.Autolaunch.Layouts, :account}
       ] do
       live "/app", HomeLive, :show
+      live "/app/covered-calls", CoveredCallsLive, :home_calls
+      live "/app/options", OptionsLive, :home_options
+      live "/app/compare", HomeLive, :home_compare
     end
 
     live_session :autolaunch,
