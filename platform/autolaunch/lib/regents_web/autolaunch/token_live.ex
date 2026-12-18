@@ -195,6 +195,7 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
             </:pane>
           </.trade_widget>
           <.quote_swap chain={@chain} auction={@view.auction} />
+          <.options_link chain={@chain} auction={@view.auction} />
           <.claim_reading
             pool={@pool}
             auction={@view.auction}
@@ -270,6 +271,34 @@ defmodule RegentsWeb.Autolaunch.TokenLive do
     >Need {@currency}? Swap {@stable} → {@currency}</.link>
     """
   end
+
+  attr :auction, :map, required: true
+  attr :chain, :atom, default: :base
+
+  defp options_link(assigns) do
+    assigns = assign(assigns, :token_addr, admitted_options_token(assigns.chain, assigns.auction))
+
+    ~H"""
+    <.link
+      :if={@token_addr}
+      id="token-options"
+      class="token-page__quote-swap"
+      navigate={~p"/autolaunch/options?token=#{@token_addr}"}
+    >
+      Compare options
+    </.link>
+    """
+  end
+
+  defp admitted_options_token(:base, %{token_address: addr})
+       when is_binary(addr) and addr != "" do
+    if Regents.Autolaunch.Options.Config.enabled?() and
+         Regents.Autolaunch.Options.Config.admitted_asset?(8453, addr) do
+      addr
+    end
+  end
+
+  defp admitted_options_token(_chain, _auction), do: nil
 
   def quote_currency(chain, %{chain_id: cid, quote_token_symbol: sym} = a) do
     with true <- chain in Catalog.active_chains(),

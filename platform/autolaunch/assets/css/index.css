@@ -10,6 +10,7 @@
 @import "./base.css";
 @import "./components/token_heading.css";
 @import "./components/figures.css";
+@import "./components/market_comparison.css";
 @import "./components/surfaces.css";
 @import "./components/stock_identity.css";
 @import "./shell/layout.css";
@@ -40,6 +41,7 @@
 @import "./pages/trade.css";
 @import "./pages/exposure.css";
 @import "./pages/memestock.css";
+@import "./pages/options.css";
 @import "./pages/portfolio.css";
 @import "./pages/regent.css";
 @import "./pages/regent_next.css";
