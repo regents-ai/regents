@@ -192,7 +192,7 @@
                  # Intentional in-memory Ash.DataLayer.Simple form demonstration on the showcase page.
                  "lib/regents_web/live/showcase_live.ex",
                  # Existing single queued-position count in Autolaunch share-video flow (tracked for Autolaunch domain interface move).
-                 "lib/regents_web/autolaunch/share_video.ex"
+                 "autolaunch/lib/regents_web/autolaunch/share_video.ex"
                ]
              }
            ]},
@@ -206,9 +206,9 @@
                excluded: [
                  # Canonical network config, Autolaunch catalog/seed definitions, and static Keyfleet docs examples.
                  "config/config.exs",
-                 "lib/regents/autolaunch/stocks/market_data.ex",
-                 "lib/regents/autolaunch/stocks/stock.ex",
-                 "lib/regents/autolaunch/trade/catalog.ex",
+                 "autolaunch/lib/regents/autolaunch/stocks/market_data.ex",
+                 "autolaunch/lib/regents/autolaunch/stocks/stock.ex",
+                 "autolaunch/lib/regents/autolaunch/trade/catalog.ex",
                  "lib/regents_web/keyfleet/public_documents.ex"
                ]
              }

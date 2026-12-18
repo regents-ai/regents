@@ -286,13 +286,13 @@ test("Patchbay registers commerce tools and sends their exact inputs", async t =
 
 test("Autolaunch WebMCP exposes zero-auth Base DeFi prepare/quote tools without a host signer, suppresses signed writes in prelaunch, and supports 18-decimal WETH amounts", async t => {
   const earnManifest = JSON.parse(
-    readFileSync(new URL("../../priv/autolaunch/earn_tools.json", import.meta.url), "utf8"),
+    readFileSync(new URL("../../autolaunch/priv/earn_tools.json", import.meta.url), "utf8"),
   )
   const tradeManifest = JSON.parse(
-    readFileSync(new URL("../../priv/autolaunch/trade_tools.json", import.meta.url), "utf8"),
+    readFileSync(new URL("../../autolaunch/priv/trade_tools.json", import.meta.url), "utf8"),
   )
   const bidsManifest = JSON.parse(
-    readFileSync(new URL("../../priv/autolaunch/agent_bids_tools.json", import.meta.url), "utf8"),
+    readFileSync(new URL("../../autolaunch/priv/agent_bids_tools.json", import.meta.url), "utf8"),
   )
 
   const basePayload = {

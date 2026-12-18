@@ -25,3 +25,5 @@
 **/.env
 **/.env.*
 **/.envrc
+platform/priv/autolaunch/**
+platform/priv/static/images/autolaunch/**

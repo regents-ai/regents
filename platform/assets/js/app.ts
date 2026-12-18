@@ -111,8 +111,8 @@ import {keyfleetHooks, installKeyfleet} from "./keyfleet"
 import {KeyfleetDemo, KeyfleetJourney} from "./keyfleet/journey"
 import {KeyfleetShell} from "./keyfleet/shell_behavior"
 // Autolaunch's pages (`RegentsWeb.Autolaunch`): the phone menu of its frame and its hooks.
-import {autolaunchHooks} from "./autolaunch"
-import {AutolaunchDemo, AutolaunchJourney} from "./autolaunch/journey"
+import {autolaunchHooks} from "../../autolaunch/assets/js"
+import {AutolaunchDemo, AutolaunchJourney} from "../../autolaunch/assets/js/journey"
 // Patchbay's pages (`RegentsWeb.Patchbay`): Escape closing an open section, the
 // home page's live list, a post's live thread and its counting times, and the
 // WebMCP guide's status line.

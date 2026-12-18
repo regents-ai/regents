@@ -2,15 +2,15 @@
 
 [Open Autolaunch](https://regents.sh/autolaunch) · [Shared setup](../README.md#quickstart) · [Agent instructions](AGENTS.md)
 
-To trace a bid, start with the [auction page](../lib/regents_web/autolaunch/live/auction_live.ex) and [market answers](../lib/regents_web/autolaunch/controllers/market_answer.ex). A quote is an estimate. Follow [transaction steps](../lib/regents_web/autolaunch/onchain_steps.ex) to see what the user reviews in their wallet.
+To trace a bid, start with the [auction page](lib/regents_web/autolaunch/live/auction_live.ex) and [market answers](lib/regents_web/autolaunch/controllers/market_answer.ex). A quote is an estimate. Follow [transaction steps](lib/regents_web/autolaunch/onchain_steps.ex) to see what the user reviews in their wallet.
 
 | Find | Start here |
 | --- | --- |
-| Core and web boundaries | [Regents.Autolaunch](../lib/regents/autolaunch.ex) and [RegentsWeb.Autolaunch](../lib/regents_web/autolaunch.ex) |
-| Markets | [Auction state](../lib/regents/autolaunch/auction.ex) and [trade page](../lib/regents_web/autolaunch/live/trade_live.ex) |
-| Browser | [Scripts](../assets/js/autolaunch/) and [styles](../assets/css/autolaunch/) |
-| Agent access | [Public market tools](../lib/regents_web/autolaunch/agent_tools/market.ex) and [tool registration](../lib/regents_web/autolaunch/agent_tools.ex) for `/mcp/autolaunch` |
-| Product data | [Tool descriptions](../priv/autolaunch/tool_manifest.json), [contract interfaces](../priv/autolaunch/abi/) and [migrations](../priv/autolaunch/migrations/) |
+| Core and web boundaries | [Regents.Autolaunch](lib/regents/autolaunch.ex) and [RegentsWeb.Autolaunch](lib/regents_web/autolaunch.ex) |
+| Markets | [Auction state](lib/regents/autolaunch/auction.ex) and [trade page](lib/regents_web/autolaunch/live/trade_live.ex) |
+| Browser | [Scripts](assets/js/) and [styles](assets/css/) |
+| Agent access | [Public market tools](lib/regents_web/autolaunch/agent_tools/market.ex) and [tool registration](lib/regents_web/autolaunch/agent_tools.ex) for `/mcp/autolaunch` |
+| Product data | [Tool descriptions](priv/tool_manifest.json), [contract interfaces](priv/abi/) and [migrations](priv/migrations/) |
 | Shared setup | [Router](../lib/regents_web/router.ex) and [product registry](../lib/regents/products.ex) |
 
 ## Verify a change
@@ -18,7 +18,7 @@ To trace a bid, start with the [auction page](../lib/regents_web/autolaunch/live
 From the repository root, use the [local setup](../README.md#quickstart) and a disposable PostgreSQL database. Run these checks from `platform/`.
 
 ```sh
-mix test test/regents_web/autolaunch/human_flow_regression_test.exs
+mix test autolaunch/test/regents_web/autolaunch/human_flow_regression_test.exs
 mix test test/golden_paths/autolaunch_clearing_loop_e2e_test.exs
 ```
 

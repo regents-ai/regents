@@ -55,7 +55,7 @@ Use the [Keyfleet](keyfleet/) and [Autolaunch](autolaunch/) guides to locate pro
   button, links, focus ring, chosen tab). A product with a look of its own restates
   its own in its scoped tokens, per theme, so they win: Techtree in
   `assets/css/techtree/app.css`, Keyfleet in `assets/css/keyfleet/tokens/root.css`,
-  Autolaunch on its own pages in `assets/css/autolaunch/tokens/autolaunch.css` and
+  Autolaunch on its own pages in `autolaunch/assets/css/tokens/autolaunch.css` and
   Patchbay on its own in `assets/css/patchbay/tokens.css` (their overviews,
   `/autolaunch` and `/patchbay`, still wear design-system's).
 

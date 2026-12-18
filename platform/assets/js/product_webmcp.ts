@@ -5,7 +5,7 @@
 // with a safe built-in route table so public read tools never drift or vanish
 // offline. Signed tools delegate exclusively to `window.regentsSign` via
 // `signedTools`, so keys, receipts, and signatures never enter the page.
-import tradeManifest from "../../priv/autolaunch/trade_tools.json" with {type: "json"}
+import tradeManifest from "../../autolaunch/priv/trade_tools.json" with {type: "json"}
 import coreManifest from "../../priv/tool_manifest.json" with {type: "json"}
 import {
   Refused,

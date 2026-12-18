@@ -9,7 +9,7 @@ import {effect, frame, surface} from "vgpu"
 
 import type {IslandRenderer} from "../canvas_island"
 import {pageDevice} from "../value_cards/shared_device"
-import {autolaunchJourneyWgsl} from "../autolaunch/journey/shader"
+import {autolaunchJourneyWgsl} from "../../../autolaunch/assets/js/journey/shader"
 import {cloakJourneyWgsl} from "../cloak/journey/shader"
 import {keyfleetJourneyWgsl} from "../keyfleet/journey/shader"
 import {patchbayJourneyWgsl} from "../patchbay/journey/shader"

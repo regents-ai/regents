@@ -43,6 +43,10 @@ COPY platform/config config
 RUN mix deps.compile
 
 COPY platform/lib lib
+COPY platform/autolaunch/lib autolaunch/lib
+COPY platform/autolaunch/assets autolaunch/assets
+COPY platform/autolaunch/priv autolaunch/priv
+COPY platform/autolaunch/static autolaunch/static
 COPY blog /workspace/blog
 COPY cli/regents/commands.json /workspace/cli/regents/commands.json
 COPY platform/priv priv

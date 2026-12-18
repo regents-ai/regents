@@ -100,3 +100,5 @@ Thumbs.db
 
 # Inventory of files staged by the product compiler.
 /.product-files/
+/priv/autolaunch/
+/priv/static/images/autolaunch/
