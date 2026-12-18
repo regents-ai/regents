@@ -6,6 +6,7 @@ defmodule RegentsWeb.Autolaunch.ToolManifest do
 
   @feature_files [
     {"covered_calls", "covered_calls_tools.json"},
+    {"options", "options_tools.json"},
     {"exposure", "exposure_tools.json"},
     {"earn", "earn_tools.json"},
     {"trade", "trade_tools.json"},
@@ -33,6 +34,7 @@ defmodule RegentsWeb.Autolaunch.ToolManifest do
   def features do
     for {name, mod} <- [
           {"covered_calls", Regents.Autolaunch.CoveredCalls.Deployment},
+          {"options", Regents.Autolaunch.Options.Config},
           {"exposure", Regents.Autolaunch.Exposure.Deployment},
           {"earn", Regents.Autolaunch.Earn.Catalog},
           {"trade", Regents.Autolaunch.Trade.Catalog},

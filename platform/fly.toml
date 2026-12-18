@@ -25,6 +25,8 @@ kill_timeout = "60s"
   TECHTREE_BOOTSTRAP_CHANNEL = "stable"
   AUTOLAUNCH_AGENT_SWAPS = "true"
   AUTOLAUNCH_AGENT_PAYMENTS = "true"
+  AUTOLAUNCH_OPTIONS = "true"
+  AUTOLAUNCH_OPTIONS_GREEK = "true"
   PATCHBAY_SHOTS_URL = "http://patchbay-shots.flycast"
 
 [metrics]

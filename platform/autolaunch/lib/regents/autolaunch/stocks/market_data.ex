@@ -27,6 +27,20 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   def child_spec(_), do: Supervisor.child_spec({Cachex, name: @cache}, id: __MODULE__)
   def overview(ch, stk), do: %{prices: prices(ch), venues: venues(ch, stk)}
 
+  def spot_prices(chain) do
+    read = fn ->
+      case Regents.Autolaunch.Stocks.SpotPrices.read(chain) do
+        {:ok, snapshot} -> {:commit, snapshot, expire: 25_000}
+        {:error, _} -> {:commit, :unavailable, expire: 5_000}
+      end
+    end
+
+    case Cachex.fetch(@cache, {:spot_prices, chain}, read) do
+      {status, snapshot} when status in [:ok, :commit] -> snapshot
+      _ -> :unavailable
+    end
+  end
+
   def prices(ch) do
     feeds = feeds_for(ch)
     cached({:prices, ch, feeds}, fn -> read_prices(ch, feeds) end, %{})
