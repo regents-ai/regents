@@ -26,7 +26,7 @@ sends it gets no power over it.
 | `transaction-data.txt` | The transaction's data alone, to paste into a wallet |
 | `build-packet.py` | Builds both files from this repository, offline (`uv run contracts/covered-calls-v2/deploy/build-packet.py`) |
 | `rehearse.sh` | Runs the deploy script with `--broadcast` on a local copy of Base, checks it sent the packet's transaction byte for byte, and runs a whole life on what it leaves |
-| `site-markets.json` | The markets file that switches the site on with this contract (below) |
+| `site-markets.json` | The saved V2 market used to check the website configuration |
 | `../script/DeployCoveredCallsV2AMZNc.s.sol` | The deploy script: sends this packet's one transaction, with checks before and after |
 
 | Item | Value |
@@ -119,21 +119,27 @@ On 13 November 2026 every check matched against Base, on two public endpoints, a
 verified on Basescan with the command above; `deployed.json` records them (address, transaction,
 block, sender, gas, fee, the checks run on Base, the source verification) in the shape of
 `contracts/covered-calls/deploy/deployed.json`.
-`platform/test/autolaunch/covered_calls/deployment_test.exs` reads `deployed.json`.
 
-## Switching the site on
+## Check the Regents market configuration
 
-`site-markets.json` is the markets file the site reads (`Autolaunch.CoveredCalls.Deployment`):
-Base, and for AMZNc its stock, this contract's address and the AMZN price feed
-`0x06A8E4b3aBB3B7543d8396FB2B763d22820cB295` (the AMZNc admission's feed). The site test
-`platform/test/autolaunch/covered_calls/deployment_test.exs` checks it reads as the site reads it
-and names the contract in `deployed.json`.
+The website packages [the market file](../../../platform/autolaunch/priv/deployment/covered-calls.json)
+as `priv/autolaunch/deployment/covered-calls.json`. When covered calls are enabled,
+[the runtime configuration](../../../platform/config/runtime.exs) uses this file by default.
+A nonempty `AUTOLAUNCH_BASE_COVERED_CALLS_DEPLOYMENT` selects another file.
+Check that file separately if the release uses an override.
 
-`platform/fly.toml` points the site at `platform/deployment/covered-calls.json`. The release that
-moves the site to CoveredCallsV2 copies `site-markets.json` to
-`platform/deployment/covered-calls.json`; `scripts/release-lib.sh` refuses a release whose
-covered-calls description names any other contract than `deployed.json`'s. No code path keeps
-reading V1. What happens to the stock still on V1 is in `../README.md` ("The cutover").
+From the Regents root, compare the default file with the saved V2 market.
+
+```sh
+cmp contracts/covered-calls-v2/deploy/site-markets.json platform/autolaunch/priv/deployment/covered-calls.json
+```
+
+A successful comparison confirms that the Base chain ID, AMZNc stock, V2 contract and
+price feed match the saved market. Compare the AMZNc `contract` with the `address` in
+[deployed.json](deployed.json), ignoring letter case. The
+[website loader](../../../platform/autolaunch/lib/regents/autolaunch/covered_calls/deployment.ex)
+validates the file format and addresses. It does not compare them with this deployment record.
+See [the cutover](../README.md#moving-the-site-from-v1-to-v2) for the remaining V1 balances.
 
 ## Evidence (11 November 2026)
 
