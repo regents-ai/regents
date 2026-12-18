@@ -74,7 +74,13 @@ project_gitmodule_paths() {
 
     [ -f "$gitmodules_file" ] || return 0
     git config --file "$gitmodules_file" --get-regexp '\.path$' 2>/dev/null |
-        awk -v prefix="$gitmodules_prefix" 'index($2, prefix) == 1 || prefix == "" {print substr($2, length(prefix) + 1)}'
+        awk -v prefix="$gitmodules_prefix" '
+            index($2, prefix) == 1 || prefix == "" {
+                path = substr($2, length(prefix) + 1)
+                # These projects resolve their own pinned libraries.
+                if (prefix != "" && path ~ /^(v1|keyfleet)\/lib\//) next
+                print path
+            }'
 }
 
 normalize_remappings() {
