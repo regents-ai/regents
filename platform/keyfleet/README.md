@@ -30,7 +30,7 @@ The [notebook worker](notebook-hub/) builds separately. From this folder, use No
 
 Build and check the [card renderer](key-art/) from this folder. It uses the [same trait table](priv/trait_tables/) as the site.
 
-The [graph host](graph_host/) has its own build. The [live graph and gateway release](https://github.com/regents-ai/keyfleet/tree/main/platform) remains separate from the website.
+The [graph and gateway](SERVICES.md) share an independent release. The [existing release](https://github.com/regents-ai/keyfleet/tree/main/platform) still serves live traffic.
 
 Follow the [Keyfleet contracts](../../contracts/keyfleet/) for the product builds and [Regents contracts](../../contracts/) for shared source. Confirm the deployment record before using a contract address.
 

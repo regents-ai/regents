@@ -249,6 +249,12 @@ CommitProfileWrite ==
 RejectNoOp ==
   UNCHANGED vars
 
+\* The gateway reads the committed revocation on a database notice. Closing the
+\* idle connection does not change the authoritative session or its lease.
+GatewayObservesRevocation ==
+  /\ rowState = "revoked"
+  /\ UNCHANGED vars
+
 Next ==
   \/ Bootstrap
   \/ \E acc \in Accounts : Bind(acc)
@@ -258,6 +264,7 @@ Next ==
   \/ ClockLapse
   \/ InvalidateWallet
   \/ Revoke
+  \/ GatewayObservesRevocation
   \/ StartLeaseRead
   \/ FinishLeaseRead
   \/ StartProfileWrite

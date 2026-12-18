@@ -42,6 +42,7 @@ defmodule RegentsWeb.Keyfleet do
       AutomationsLive,
       DirectoryController,
       FeedController,
+      Gateway,
       HarbourSeaLive,
       HomeLive,
       HubJwksController,

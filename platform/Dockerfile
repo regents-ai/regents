@@ -106,7 +106,7 @@ RUN ./configure --disable-everything --disable-autodetect --disable-doc --disabl
   && make -j"$(nproc)" ffmpeg \
   && strip ffmpeg
 
-FROM slim AS app
+FROM slim AS runtime
 
 # The builder image sets this and the slim base does not. Without it the VM
 # runs with latin1 name encoding, which Elixir warns about at boot.
@@ -134,6 +134,21 @@ RUN apt-get update \
 RUN groupadd --system --gid 1001 app \
   && useradd --system --uid 1001 --gid app --home-dir /app app
 
+# Build this target separately, supplying the matching offline Python host as
+# graph-runtime. Neither worker nor its Python interpreter ships in the site.
+FROM build AS keyfleet-build
+RUN LANG=C.UTF-8 ELIXIR_ERL_OPTIONS="+fnu +S 2:2" mix release keyfleet
+
+FROM runtime AS keyfleet
+COPY --from=graph-runtime /opt/ /opt/
+COPY --from=keyfleet-build --chown=app:app /workspace/platform/_build/prod/rel/keyfleet ./
+ARG SOURCE_COMMIT
+RUN test -n "$SOURCE_COMMIT"
+ENV SOURCE_COMMIT=$SOURCE_COMMIT
+USER app
+CMD ["/app/bin/keyfleet", "start"]
+
+FROM runtime AS app
 COPY --from=build --chown=app:app /workspace/platform/_build/prod/rel/regents ./
 
 # The commit this image is built from. scripts/deploy.sh passes it; a build

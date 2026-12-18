@@ -701,6 +701,8 @@ config :regents, :limits,
   # Keyfleet agent picture upload tickets per agent wallet: 20 per 10 minutes.
   keyfleet_avatar_uploads: [limit: 20, window_seconds: 600],
   # Keyfleet notebook run starts per agent wallet in a fleet: 30 per 10 minutes.
+  keyfleet_code_pushes: [limit: 120, window_seconds: 3600],
+  keyfleet_notebook_requests: [limit: 1200, window_seconds: 60],
   keyfleet_notebook_run_starts: [limit: 30, window_seconds: 600],
   # A person's presses of Keyfleet's Treasury refresh: one every 30 seconds
   # (Sean, 20 October 2026).
