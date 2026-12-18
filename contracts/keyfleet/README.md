@@ -602,7 +602,7 @@ seed `seed`:
   be drawn.
 
 The site draws traits with this rule in `platform/keyfleet/lib/regents/keyfleet/traits.ex`.
-The table's file format is in [the historical deployment guide](https://github.com/regents-ai/keyfleet/blob/3abf69675984849b0724856e92e957a28dbd0e29/docs/deployment.md).
+The table's file format is in [the historical deployment guide](docs/deployment.md).
 
 The operator writes a known VRF subscription id into the manifest before deployment.
 Funding, consumer setup and Safe ownership may be deferred while all minted Keys
@@ -1674,7 +1674,7 @@ A manifest holds the Safe, the keeper, REGENT revenue staking, the Autolaunch
 factory, the Regents Club Pass, the collection's name, symbol, metadata base and collection metadata
 address, the VRF coordinator, subscription and gas lane, the trait table hash,
 the REGENT buyer's route, and the deck and profile of each founding fleet.
-[The historical deployment guide](https://github.com/regents-ai/keyfleet/blob/3abf69675984849b0724856e92e957a28dbd0e29/docs/deployment.md) describes the steps and their checks.
+[The historical deployment guide](docs/deployment.md) describes the steps and their checks.
 
 Every step refuses a manifest for another chain (`WrongChain`), a gas lane the
 coordinator does not know (`VrfKeyHashUnknown`) and a subscription it does not
@@ -1797,7 +1797,7 @@ Nothing below can be fixed after the fact unless it says so.
    0.25 ETH. One answer can cost up to about 0.001 ETH at the
    lane's cap, and a key whose one request waits unanswered for 24 hours never
    gets a seed (see "Keeping the subscription funded" in
-   [the historical deployment guide](https://github.com/regents-ai/keyfleet/blob/3abf69675984849b0724856e92e957a28dbd0e29/docs/deployment.md)). The Safe can move the
+   [the historical deployment guide](docs/deployment.md)). The Safe can move the
    collection to another subscription or gas lane later with `setRandomness`,
    and to another coordinator once no key waits for its answer.
 6. **Add the collection as a VRF consumer.** This may wait during fixed-deck

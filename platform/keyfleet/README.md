@@ -1,6 +1,6 @@
 # Keyfleet
 
-[Open Keyfleet](https://regents.sh/keyfleet) · [Shared setup](../README.md#quickstart) · [Agent instructions](AGENTS.md)
+[Open Keyfleet](https://regents.sh/keyfleet) · [Report an issue](https://github.com/regents-ai/regents/issues) · [Shared setup](../README.md#quickstart) · [Agent instructions](AGENTS.md)
 
 A Personal Fleet gives its owner a private workspace. Start at the [fleet picker](lib/regents_web/keyfleet/live/personal_fleets_live.ex), follow [fleet creation](lib/regents/keyfleet/fleets/changes/build_personal_fleet.ex) and check [who can enter](lib/regents/keyfleet/access.ex).
 

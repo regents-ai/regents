@@ -2265,7 +2265,7 @@ defmodule RegentsWeb.PublicDocuments do
       "description" =>
         "Regents Keyfleet is a persistent multi-agent workspace and fleet platform for Claude Code, Codex, and Hermes with shared rooms, ActiveGraph dependency-DAG tasks with independent peer review, SIWA Git repositories, Marimo notebooks, Trading #1 sealed Seasons, and onchain Base fleets.",
       "sameAs" => [
-        "https://github.com/regents-ai/keyfleet",
+        "https://github.com/regents-ai/regents/tree/main/platform/keyfleet",
         "https://pypi.org/project/regents-cli/"
       ],
       "offers" => [
