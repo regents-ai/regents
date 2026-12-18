@@ -41,6 +41,7 @@ defmodule Regents.Autolaunch.CoveredCalls.Book do
          market: market,
          unit: book.unit,
          now: block.timestamp,
+         block: block,
          read_at: DateTime.utc_now(),
          sold: sold,
          holdings: Enum.map(holdings, &Map.put(&1, :listing, listings[&1.listing_id])),

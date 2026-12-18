@@ -537,6 +537,30 @@ if System.get_env("AUTOLAUNCH_EARN") == "true" and not migrating_check? and base
   config :regents, earn: :on
 end
 
+# Autolaunch Options (R1 read-only compare & track). All flags default `:off`.
+for {env_name, key} <- [
+      {"AUTOLAUNCH_OPTIONS", :autolaunch_options},
+      {"AUTOLAUNCH_OPTIONS_GREEK", :autolaunch_options_greek},
+      {"AUTOLAUNCH_OPTIONS_GREEK_WRITES", :autolaunch_options_greek_writes},
+      {"AUTOLAUNCH_OPTIONS_GREEK_BUYBACK", :autolaunch_options_greek_buyback},
+      {"AUTOLAUNCH_OPTIONS_GREEK_SETTLEMENT", :autolaunch_options_greek_settlement},
+      {"AUTOLAUNCH_OPTIONS_GREEK_CREATE", :autolaunch_options_greek_create},
+      {"AUTOLAUNCH_OPTIONS_R3_BOOK", :autolaunch_options_r3_book}
+    ],
+    System.get_env(env_name) == "true" and not migrating_check? do
+  config :regents, key, :on
+end
+
+case String.trim(System.get_env("AUTOLAUNCH_OPTIONS_GREEK_URL", "")) do
+  "" -> :ok
+  url -> config :regents, :autolaunch_options_greek_url, url
+end
+
+case String.trim(System.get_env("AUTOLAUNCH_OPTIONS_FIXTURE_PATH", "")) do
+  "" -> :ok
+  path -> config :regents, :autolaunch_options_fixture_path, path
+end
+
 for {env_name, key, required_dep} <- [
       {"AUTOLAUNCH_AGENT_BIDS", :agent_bids, base_deployment},
       {"AUTOLAUNCH_AGENT_ROBINHOOD_BIDS", :agent_robinhood_bids, robinhood_deployment},
