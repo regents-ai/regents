@@ -11,7 +11,10 @@ defmodule RegentsWeb.Autolaunch.DiscoveryToolsTest do
   defp disabled_tools do
     for {env_key, tool_name} <- [
           agent_finish: "autolaunch_finish_prepare",
-          agent_staking: "autolaunch_stake_prepare"
+          agent_staking: "autolaunch_stake_prepare",
+          autolaunch_options: "autolaunch_options_markets",
+          autolaunch_options: "autolaunch_options_preview",
+          autolaunch_options: "autolaunch_options_positions"
         ],
         Application.get_env(:regents, env_key, :off) != :on,
         into: MapSet.new(),

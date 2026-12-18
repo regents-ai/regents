@@ -2031,6 +2031,216 @@
           "say": "Review the token, spender, and signer before signing approve(spender, 0) with your own wallet."
         }
       ]
+    },
+    {
+      "command": "options markets",
+      "description": "List Base (8453) covered-call and cash-secured-put markets across venues (greek and covered_calls_v2), keeping separate terms and exercise windows unblended. Read-only preview (executable is always false).",
+      "operation_id": "listAutolaunchOptionsMarkets",
+      "webmcp": "autolaunch_options_markets",
+      "method": "GET",
+      "path": "/api/v1/autolaunch/options/markets",
+      "authority": "public",
+      "effect": "read",
+      "flags": [
+        {
+          "name": "chain-id",
+          "type": "integer",
+          "in": "query",
+          "field": "chain_id",
+          "minimum": 8453,
+          "maximum": 8453,
+          "description": "Chain ID filter. Only Base (8453) is supported (default 8453)."
+        },
+        {
+          "name": "token-address",
+          "type": "string",
+          "in": "query",
+          "field": "token_address",
+          "description": "Optional underlying ERC-20 token contract address on Base (0x and 40 hex characters)."
+        },
+        {
+          "name": "side",
+          "type": "string",
+          "in": "query",
+          "field": "side",
+          "enum": [
+            "call",
+            "put"
+          ],
+          "description": "Optional option side filter: call or put."
+        },
+        {
+          "name": "expiry-s",
+          "type": "integer",
+          "in": "query",
+          "field": "expiry_s",
+          "minimum": 1,
+          "description": "Optional expiration timestamp filter in Unix seconds."
+        },
+        {
+          "name": "venue",
+          "type": "string",
+          "in": "query",
+          "field": "venue",
+          "enum": [
+            "all",
+            "greek",
+            "covered_calls_v2"
+          ],
+          "description": "Optional venue filter: all, greek, or covered_calls_v2."
+        },
+        {
+          "name": "include-retired",
+          "type": "boolean",
+          "in": "query",
+          "field": "include_retired",
+          "description": "Include retired factory markets for read-only inspection. Defaults to false."
+        },
+        {
+          "name": "cursor",
+          "type": "string",
+          "in": "query",
+          "field": "cursor",
+          "description": "Opaque pagination cursor returned by a previous markets response."
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "in": "query",
+          "field": "limit",
+          "minimum": 1,
+          "maximum": 200,
+          "description": "Maximum number of market rows to return (1 to 200)."
+        }
+      ]
+    },
+    {
+      "command": "options preview",
+      "description": "Preview collateral, collateral-denominated units, strike scaling, exercise windows, and fee breakdowns for a Base sell_covered_call or sell_cash_secured_put intent from JSON stdin. Read-only preview (executable is always false).",
+      "operation_id": "previewAutolaunchOption",
+      "webmcp": "autolaunch_options_preview",
+      "method": "POST",
+      "path": "/api/v1/autolaunch/options/preview",
+      "authority": "public",
+      "effect": "read",
+      "stdin_fields": [
+        {
+          "field": "intent",
+          "type": "string",
+          "required": true,
+          "description": "Option writing intent; read from JSON stdin. One of: sell_covered_call, sell_cash_secured_put."
+        },
+        {
+          "field": "underlying",
+          "type": "string",
+          "required": true,
+          "description": "Underlying asset symbol or Base 0x contract address."
+        },
+        {
+          "field": "amount",
+          "type": "string",
+          "required": true,
+          "description": "Underlying quantity as a plain non-negative decimal string (for example \"0.01\")."
+        },
+        {
+          "field": "strike_usdc_per_underlying",
+          "type": "string",
+          "required": true,
+          "description": "Strike price in USDC per whole underlying unit as a plain decimal string (for example \"45000\")."
+        },
+        {
+          "field": "chain_id",
+          "type": "integer",
+          "required": false,
+          "description": "Optional chain ID (Base is 8453)."
+        },
+        {
+          "field": "underlying_decimals",
+          "type": "integer",
+          "required": false,
+          "description": "Optional underlying token decimals (0 to 18)."
+        },
+        {
+          "field": "expiry_s",
+          "type": "integer",
+          "required": false,
+          "description": "Optional expiration timestamp in Unix seconds."
+        },
+        {
+          "field": "exercise_deadline_s",
+          "type": "integer",
+          "required": false,
+          "description": "Optional exercise window deadline in Unix seconds."
+        },
+        {
+          "field": "redemption_fee_bps",
+          "type": "integer",
+          "required": false,
+          "description": "Optional hypothetical or venue redemption fee in basis points (0 to 10000)."
+        },
+        {
+          "field": "venue",
+          "type": "string",
+          "required": false,
+          "description": "Optional venue filter. One of: all, greek, covered_calls_v2."
+        },
+        {
+          "field": "indication_per_collateral_unit",
+          "type": "string",
+          "required": false,
+          "description": "Optional indicative premium per collateral unit as a plain decimal string (for example \"0.04\")."
+        },
+        {
+          "field": "gross_premium_usdc",
+          "type": "string",
+          "required": false,
+          "description": "Optional gross premium in USDC as a plain decimal string."
+        },
+        {
+          "field": "multiplier",
+          "type": "string",
+          "required": false,
+          "description": "Optional stock multiplier as a plain decimal string."
+        }
+      ]
+    },
+    {
+      "command": "options positions",
+      "description": "Read the paired account's existing Base options positions and exercise deadlines across venues (greek and covered_calls_v2). Read-only preview (executable is always false).",
+      "operation_id": "listAgentAutolaunchOptionsPositions",
+      "webmcp": "autolaunch_options_positions",
+      "method": "GET",
+      "path": "/api/agent/v1/autolaunch/options/positions",
+      "authority": "paired_agent",
+      "effect": "read",
+      "flags": [
+        {
+          "name": "wallet",
+          "type": "string",
+          "in": "query",
+          "field": "wallet",
+          "description": "Optional verified wallet address owned by the paired account (0x and 40 hex characters). Omit to use the sign-in wallet."
+        },
+        {
+          "name": "venue",
+          "type": "string",
+          "in": "query",
+          "field": "venue",
+          "enum": [
+            "all",
+            "greek",
+            "covered_calls_v2"
+          ],
+          "description": "Optional venue filter: all, greek, or covered_calls_v2."
+        },
+        {
+          "name": "include-retired",
+          "type": "boolean",
+          "in": "query",
+          "field": "include_retired",
+          "description": "Include existing positions on retired factories for read-only inspection."
+        }
+      ]
     }
   ]
 }

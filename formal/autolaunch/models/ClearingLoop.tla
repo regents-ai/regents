@@ -164,6 +164,12 @@ TransitionBid(next) ==
   /\ UNCHANGED <<prelaunchReadOnly, launchOpState, auctionState, tokenProjected,
                  auctionRegressed, prelaunchWriteOccurred>>
 
+\* Public read-only options preview (POST /api/v1/autolaunch/options/preview and
+\* OptionsLive R1 read events); permitted while prelaunchReadOnly holds when
+\* enabled and leaves launch, auction, token, bid, and prelaunch state unchanged.
+PreviewOptionsReadOnly ==
+  UNCHANGED vars
+
 RejectNoOp ==
   UNCHANGED vars
 
@@ -175,6 +181,7 @@ Next ==
   \/ ProjectToken
   \/ PlaceBid
   \/ \E b \in {"returnable", "returned", "awaiting_claim", "claimable", "claimed"} : TransitionBid(b)
+  \/ PreviewOptionsReadOnly
   \/ RejectNoOp
 
 Spec == Init /\ [][Next]_vars

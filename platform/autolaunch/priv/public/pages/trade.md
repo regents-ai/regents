@@ -1,6 +1,6 @@
 # Trade on Base and Robinhood Chain
 
-Compare live swap quotes on Base (`8453`) and Robinhood Chain (`4663`), and compare the price of the same stock on both chains.
+Open [Trade]({{origin}}/autolaunch/trade) to browse stock strategies, markets and launches. Use [Swap]({{origin}}/autolaunch/trade?tab=swap) or [Spreads & Planner]({{origin}}/autolaunch/trade?tab=spreads) to compare live swap quotes on Base (`8453`) and Robinhood Chain (`4663`), and compare the price of the same stock on both chains.
 
 ## Venues
 
