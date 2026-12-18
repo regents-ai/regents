@@ -176,16 +176,16 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       assert html =~ "Classic #1"
     end
 
-    test "homepage hero uses updated headline, lede without revenue-split text, and opens the Context for your Agent modal" do
+    test "homepage hero keeps the headline and agent context without the product introduction" do
       {:ok, socket} = HomeLive.mount(%{}, %{}, %Phoenix.LiveView.Socket{})
       html = render_component(&HomeLive.render/1, socket.assigns)
 
       assert html =~ "Personal agents upgrade here."
 
-      assert html =~
+      refute html =~
                "Local models and private payments are safer long-term. Use Cloak."
 
-      assert html =~
+      refute html =~
                "Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
 
       assert html =~ ~s(phx-hook="HomeHeroWords")

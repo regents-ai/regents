@@ -141,10 +141,10 @@ defmodule RegentsWeb.TrustBoundariesTest do
 
       assert Keyword.fetch!(PublicDocuments.page("/"), :page_title) == "Regents"
 
-      assert home_html =~
+      refute home_html =~
                "Local models and private payments are safer long-term. Use Cloak."
 
-      assert home_html =~
+      refute home_html =~
                "Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
 
       assert home_html =~ "Block leaked secrets from Claude Code &amp; Codex."

@@ -97,9 +97,7 @@ defmodule RegentsWeb.PublicDocuments do
   @pages %{
     # Browser tab title is strictly "Regents" (Sean, 2026-12-08); keep the on-page
     # homepage <h1> hero ("Personal agents upgrade here.") aligned.
-    "/" =>
-      {"Regents",
-       "Local models and private payments are safer long-term. Use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."},
+    "/" => {"Regents", "Try Cloak, explore Techtree, or connect your personal agent to Regents."},
     "/app" =>
       {"Overview",
        "Local models and private payments are safer long-term. Use Cloak. Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree — alongside Keyfleet, Patchbay, Autolaunch, REGENT staking, and SIWA."},

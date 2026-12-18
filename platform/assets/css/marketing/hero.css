@@ -2,7 +2,7 @@
    click-to-reveal center hero area. Scoped to :root[data-marketing]. */
 
 :root[data-marketing]:is([data-hero="closed"], [data-hero="gathering"])
-  :is(.hero__label, .hero__title, .hero__sentence, .hero__actions, .hero__note, .hero__scroll) {
+  :is(.hero__label, .hero__title, .hero__actions, .hero__note, .hero__scroll) {
   opacity: 0;
 }
 :root[data-marketing]:is([data-hero="closed"], [data-hero="gathering"]) .hero__words {
@@ -20,9 +20,6 @@
   }
   :root[data-marketing]:is([data-hero="closed"], [data-hero="gathering"]) .hero__title {
     transform: translateY(12px);
-  }
-  :root[data-marketing]:is([data-hero="closed"], [data-hero="gathering"]) .hero__sentence {
-    transform: translateY(8px);
   }
   :root[data-marketing]:is([data-hero="closed"], [data-hero="gathering"]) .hero__actions {
     transform: translateY(6px);
@@ -46,11 +43,6 @@
     transition:
       opacity 260ms var(--ease-out) 70ms,
       transform 260ms var(--ease-out) 70ms;
-  }
-  :root[data-marketing][data-hero="opening"] .hero__sentence {
-    transition:
-      opacity 240ms var(--ease-out) 110ms,
-      transform 240ms var(--ease-out) 110ms;
   }
   :root[data-marketing][data-hero="opening"] .hero__actions {
     transition:
@@ -239,13 +231,6 @@
     opacity: 0;
     pointer-events: none;
     user-select: none;
-  }
-  .hero__sentence {
-    max-inline-size: 50rem;
-    color: var(--color-fg-muted);
-    font-size: clamp(1rem, 1.35vw, 1.15rem);
-    line-height: 1.45;
-    text-wrap: balance;
   }
   .hero__actions {
     justify-content: center;

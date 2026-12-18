@@ -5,6 +5,17 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "homepage-shortcuts",
+          "date": "2026-12-18",
+          "version": "Website update",
+          "title": "A shorter introduction",
+          "summary": "Open Cloak or Techtree directly below the homepage headline.",
+          "improvements": [
+            "The shorter header keeps both buttons in view on smaller screens."
+          ],
+          "fixes": []
+        },
+        {
           "id": "staking-payment-overview",
           "date": "2026-12-15",
           "version": "Website update",

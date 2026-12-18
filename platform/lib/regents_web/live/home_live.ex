@@ -13,9 +13,6 @@ defmodule RegentsWeb.HomeLive do
   alias RegentsWeb.{PublicDocuments, RegentOpsLive, RouteCatalog}
   alias RegentsWeb.Techtree.Journey, as: TechtreeJourney
 
-  @mission_line_1 "Local models and private payments are safer long-term. Use Cloak."
-  @mission_line_2 "Agents benefit from provably real uplift in their Skills / Models / Evals with Techtree."
-  @mission "#{@mission_line_1} #{@mission_line_2}"
   # LOCKED COPY (Sean, 2026-12-14): Do NOT change this hero title without explicit founder approval.
   @mission_note "Personal agents upgrade here."
 
@@ -113,15 +110,12 @@ defmodule RegentsWeb.HomeLive do
     """
     ---
     title: "Regents Labs"
-    description: #{Jason.encode!(@mission)}
+    description: #{Jason.encode!(PublicDocuments.page("/")[:page_description])}
     canonical: #{Jason.encode!(PublicDocuments.url("/"))}
     ---
     # Regents Labs
 
     #{@mission_note}
-
-    #{@mission_line_1}
-    #{@mission_line_2}
 
     [Try Cloak](#{PublicDocuments.url("/cloak")}) · [Explore Techtree](#{PublicDocuments.url("/techtree")}) · [Connect an Agent](#{PublicDocuments.url("/start")})
 
@@ -267,9 +261,6 @@ defmodule RegentsWeb.HomeLive do
        agent_context: agent_context(),
        agent_prompt: agent_prompt(),
        context_share_harnesses: @context_share_harnesses,
-       mission: @mission,
-       mission_line_1: @mission_line_1,
-       mission_line_2: @mission_line_2,
        mission_note: @mission_note,
        reading_links: @reading_links,
        primary_products: primary_products,
@@ -389,9 +380,6 @@ defmodule RegentsWeb.HomeLive do
                 </span>
               </span>
             </h1>
-            <p class="hero__sentence">
-              {@mission_line_1}<br />{@mission_line_2}
-            </p>
             <div class="hero__actions actions">
               <Marketing.cta_button label="Try Cloak" href="/cloak" />
               <a class="btn btn--secondary" href="/techtree">Explore Techtree</a>
