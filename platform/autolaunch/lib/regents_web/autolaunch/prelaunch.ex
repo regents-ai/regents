@@ -16,9 +16,11 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
       ~w(refresh switch_tab scan_wallet open_revoke close_revoke open_rebalance close_rebalance open_repay close_repay dismiss_done),
     RegentsWeb.Autolaunch.CoveredCallsLive =>
       ~w(refresh sell sell_expiry sell_strike sell_suggested bid bid_expiry bid_strike bid_suggested buy sale mode dismiss_done),
+    RegentsWeb.Autolaunch.OptionsLive => :all,
     RegentsWeb.Autolaunch.ExposureLive => ~w(refresh tab leg dismiss_done),
     RegentsWeb.Autolaunch.EarnLive => :all,
     RegentsWeb.Autolaunch.TradeLive => :all,
+    RegentsWeb.Autolaunch.StockLive => ~w(show_more_pools),
     RegentsWeb.Autolaunch.UpcomingLive => ~w(filter)
   }
 
@@ -47,6 +49,9 @@ defmodule RegentsWeb.Autolaunch.Prelaunch do
 
   defp public_quote?("POST", ["api", "v1", "autolaunch", "covered-calls", _symbol, "quote"]),
     do: Regents.Autolaunch.CoveredCalls.Deployment.enabled?()
+
+  defp public_quote?("POST", ["api", "v1", "autolaunch", "options", "preview"]),
+    do: Regents.Autolaunch.Options.Config.enabled?()
 
   defp public_quote?("POST", ["api", "agent", "v1", "autolaunch", "earn", step])
        when step in ["quote", "steps"],

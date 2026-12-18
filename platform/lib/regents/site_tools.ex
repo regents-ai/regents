@@ -9,6 +9,7 @@ defmodule Regents.SiteTools do
 
   @autolaunch_extra_manifests [
     "priv/autolaunch/covered_calls_tools.json",
+    "priv/autolaunch/options_tools.json",
     "priv/autolaunch/exposure_tools.json",
     "priv/autolaunch/earn_tools.json",
     "priv/autolaunch/trade_tools.json",

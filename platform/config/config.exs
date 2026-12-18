@@ -175,6 +175,7 @@ config :regents,
     Regents.Patchbay.WalletBench,
     Regents.Autolaunch,
     Regents.Autolaunch.CoveredCalls,
+    Regents.Autolaunch.Options,
     Regents.Autolaunch.Exposure,
     Regents.Autolaunch.Earn,
     # Keyfleet's, which Regents.Keyfleet.domains/0 names.

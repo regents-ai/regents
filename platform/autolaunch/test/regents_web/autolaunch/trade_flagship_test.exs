@@ -289,7 +289,7 @@ defmodule RegentsWeb.Autolaunch.TradeFlagshipTest do
     assert [base, rh] = attr(socket, ".trade__board a", "href") |> Enum.map(&query/1)
     assert base == %{"chain" => "base", "sell" => "USDC", "buy" => "NVDAc", "amount" => "100"}
     assert rh["buy"] == "AAPL"
-    assert text(socket, ".trade__board li:last-child") =~ "Same price"
+    assert text(socket, ".trade__board tbody tr:last-child") =~ "Same price"
     assert length(attr(socket, ".trade__board img", "src")) == 3
   end
 
@@ -327,7 +327,8 @@ defmodule RegentsWeb.Autolaunch.TradeFlagshipTest do
   end
 
   test "an invalid or missing preset preserves the chosen plan and form values" do
-    selected = event(trade(%{}), "select_preset", %{"preset" => "best_stock_execution"})
+    selected =
+      event(trade(%{"tab" => "spreads"}), "select_preset", %{"preset" => "best_stock_execution"})
 
     for params <- [%{}, %{"preset" => "other"}, %{"preset" => %{"goal" => "stock_rotation"}}] do
       assert event(selected, "select_preset", params) == selected
@@ -335,7 +336,24 @@ defmodule RegentsWeb.Autolaunch.TradeFlagshipTest do
   end
 
   test "TradeLive switches cleanly across Swap, Spreads & Planner, and Automations & MCP tabs" do
-    swap = trade(%{})
+    overview = trade(%{})
+    assert overview.assigns.active_tab == :overview
+    assert Floki.find(page(overview), "#trade-panel-swap") == []
+    assert Floki.find(page(overview), "#trade-read") == []
+    gallery_links = attr(overview, "#trade-gallery a", "href")
+
+    for section <-
+          RegentsWeb.Components.AppSidebar.submenu_sections("autolaunch", "/autolaunch/trade"),
+        {_, path} <- section.links do
+      assert path in gallery_links
+    end
+
+    assert "/autolaunch/trade?tab=swap" in gallery_links
+    assert "/autolaunch/trade?tab=spreads" in gallery_links
+    assert "/autolaunch/stocks" in gallery_links
+    assert trade(%{"buy" => "NVDAc"}).assigns.active_tab == :swap
+
+    swap = trade(%{"tab" => "swap"})
     assert swap.assigns.active_tab == :swap
     assert Floki.find(page(swap), "#trade-panel-swap") != []
     assert Floki.find(page(swap), "#spreads") == []

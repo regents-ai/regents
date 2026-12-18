@@ -268,7 +268,7 @@ defmodule RegentsWeb.NewUserClarityTest do
         no_connection: %{x: false, ens: false, github: false}
       })
 
-    assert html =~ "Base swaps, lending yield, and wallet X-Ray"
+    assert html =~ "The AiFi home for all onchain stocks on Base and Robinhood"
     assert html =~ "No auction is taking bids right now"
     assert html =~ "Browse live tokens"
     assert html =~ "/autolaunch/stocks"
