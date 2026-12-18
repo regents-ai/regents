@@ -60,6 +60,7 @@ defmodule RegentsWeb do
       Components.SiteFooter,
       Components.TelemetryCard,
       Components.Tour,
+      Components.TradeGallery,
       Components.ValueCardCatalog,
       Components.ValueCards,
       ContentSecurityPolicy,
