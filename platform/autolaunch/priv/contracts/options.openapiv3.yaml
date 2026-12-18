@@ -1,0 +1,947 @@
+openapi: 3.1.0
+info:
+  title: Autolaunch Options API
+  version: 1.0.0
+  description: Read-only R1 Autolaunch Options discovery, preview, and position inspection across Base (chain 8453) venues (greek and covered_calls_v2). Every R1 envelope returns executable=false and emits no firm quotes, signatures, or executable transactions.
+paths:
+  /api/v1/autolaunch/options/markets:
+    get:
+      operationId: listAutolaunchOptionsMarkets
+      summary: List Base options markets across venues
+      description: Lists Base (chain 8453) covered-call and cash-secured-put markets across venues (greek and covered_calls_v2), keeping distinct venue terms and exercise windows separate. Excludes retired factory rows unless include_retired is true. Returns cache-control no-store when partial is true or any venue is stale or unavailable, otherwise public, max-age=15. Needs no account; the page tool autolaunch_options_markets calls it.
+      security: []
+      parameters:
+        - name: chain_id
+          in: query
+          required: false
+          description: Chain ID filter. Only Base (8453) is supported (default 8453).
+          schema:
+            type: integer
+            default: 8453
+            enum:
+              - 8453
+        - name: token_address
+          in: query
+          required: false
+          description: Optional underlying ERC-20 token contract address on Base (0x and 40 hex characters).
+          schema:
+            type: string
+            pattern: '^0x[0-9a-fA-F]{40}$'
+        - name: side
+          in: query
+          required: false
+          description: Optional option side filter (call or put).
+          schema:
+            type: string
+            enum:
+              - call
+              - put
+        - name: expiry_s
+          in: query
+          required: false
+          description: Optional expiration timestamp filter in Unix seconds.
+          schema:
+            type: integer
+            minimum: 1
+        - name: venue
+          in: query
+          required: false
+          description: Optional venue filter (all, greek, or covered_calls_v2).
+          schema:
+            type: string
+            enum:
+              - all
+              - greek
+              - covered_calls_v2
+        - name: include_retired
+          in: query
+          required: false
+          description: Set true to include retired factory markets for read-only inspection. Defaults to false.
+          schema:
+            type: boolean
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque pagination cursor returned by a previous markets response.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of market rows to return (1 to 200).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+      responses:
+        '200':
+          description: Read-only options markets across matching Base venues.
+          headers:
+            Cache-Control:
+              description: no-store when partial is true or any venue is stale or unavailable; otherwise public, max-age=15.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - executable
+                    properties:
+                      executable:
+                        type: boolean
+                        const: false
+                        description: Always false in R1 read-only mode.
+                      partial:
+                        type: boolean
+                        description: True when at least one venue could not be read cleanly.
+                      venues:
+                        description: Per-venue status entries (fresh, stale, or unavailable).
+                      markets:
+                        type: array
+                        items:
+                          type: object
+                      next_cursor:
+                        type:
+                          - string
+                          - 'null'
+        '404':
+          description: Autolaunch Options is disabled (options_disabled).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: object
+                    required:
+                      - code
+                      - message
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - options_disabled
+                      message:
+                        type: string
+                      hint:
+                        type:
+                          - string
+                          - 'null'
+                      field:
+                        type:
+                          - string
+                          - 'null'
+                      retryable:
+                        type: boolean
+                      source_time:
+                        type:
+                          - string
+                          - integer
+                          - 'null'
+        '422':
+          description: Unknown or malformed query parameter, or unsupported chain (invalid_request, unsupported_chain).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: object
+                    required:
+                      - code
+                      - message
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - invalid_request
+                          - unsupported_chain
+                      message:
+                        type: string
+                      hint:
+                        type:
+                          - string
+                          - 'null'
+                      field:
+                        type:
+                          - string
+                          - 'null'
+                      retryable:
+                        type: boolean
+                      source_time:
+                        type:
+                          - string
+                          - integer
+                          - 'null'
+        '429':
+          description: Too many requests. Wait for Retry-After before trying again.
+          content:
+            application/json:
+              schema:
+                type: object
+        '503':
+          description: One or more required sources are stale or unavailable (source_unavailable, stale_source).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: object
+                    required:
+                      - code
+                      - message
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - source_unavailable
+                          - stale_source
+                      message:
+                        type: string
+                      hint:
+                        type:
+                          - string
+                          - 'null'
+                      field:
+                        type:
+                          - string
+                          - 'null'
+                      retryable:
+                        type: boolean
+                      source_time:
+                        type:
+                          - string
+                          - integer
+                          - 'null'
+        default:
+          description: Unexpected error response.
+          content:
+            application/json:
+              schema:
+                type: object
+  /api/v1/autolaunch/options/preview:
+    post:
+      operationId: previewAutolaunchOption
+      summary: Preview a Base covered call or cash-secured put
+      description: Computes a read-only R1 preview of collateral, units, strike scaling, exercise windows, and fee breakdowns for a sell_covered_call or sell_cash_secured_put intent. Always responds with cache-control no-store and executable=false. Never creates orders, approves tokens, or returns executable transaction steps. Needs no account; the page tool autolaunch_options_preview calls it.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OptionsPreviewRequest'
+      responses:
+        '200':
+          description: Read-only option preview envelope (executable is always false).
+          headers:
+            Cache-Control:
+              description: Always no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OptionsPreviewEnvelope'
+        '403':
+          description: Requested venue or action is restricted (restricted).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OptionsError'
+        '404':
+          description: Autolaunch Options is disabled or no matching bid exists (options_disabled, no_bid).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OptionsError'
+        '409':
+          description: Series uses different terms or belongs to a retired market (different_terms, retired_market).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OptionsError'
+        '422':
+          description: Invalid or unknown request body field or unsupported chain (invalid_request, unsupported_chain).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OptionsError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: Required source is stale or unavailable (source_unavailable, stale_source).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OptionsError'
+        default:
+          $ref: '#/components/responses/OtherError'
+  /api/agent/v1/autolaunch/options/positions:
+    get:
+      operationId: listAgentAutolaunchOptionsPositions
+      summary: Read my Base options positions across venues
+      description: Reads the paired person's existing Base options positions and exercise deadlines across venues for one of their own verified wallets (wallet when given, otherwise the sign-in wallet). Always responds with cache-control no-store and executable=false. Changes nothing.
+      security:
+        - SiwaProof: []
+      parameters:
+        - name: wallet
+          in: query
+          required: false
+          description: Optional verified wallet address owned by the paired account (0x and 40 hex characters). Omit to use the sign-in wallet.
+          schema:
+            type: string
+            pattern: '^0x[0-9a-fA-F]{40}$'
+        - name: venue
+          in: query
+          required: false
+          description: Optional venue filter (all, greek, or covered_calls_v2).
+          schema:
+            type: string
+            enum:
+              - all
+              - greek
+              - covered_calls_v2
+        - name: include_retired
+          in: query
+          required: false
+          description: Set true to include existing positions on retired factories for read-only inspection.
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Read-only positions for the paired account's wallet (executable is always false).
+          headers:
+            Cache-Control:
+              description: Always no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - executable
+                    properties:
+                      executable:
+                        type: boolean
+                        const: false
+                        description: Always false in R1 read-only mode.
+                      wallet:
+                        type:
+                          - string
+                          - 'null'
+                      positions:
+                        type: array
+                        items:
+                          type: object
+                      venues:
+                        description: Per-venue status entries.
+        '401':
+          description: Fresh SIWA request proof required.
+          content:
+            application/json:
+              schema:
+                type: object
+        '403':
+          description: Agent is not paired, wallet does not belong to the paired account, or venue is restricted (agent_not_paired, wrong_wallet, restricted).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: object
+                    required:
+                      - code
+                      - message
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - agent_not_paired
+                          - wrong_wallet
+                          - restricted
+                      message:
+                        type: string
+                      hint:
+                        type:
+                          - string
+                          - 'null'
+                      field:
+                        type:
+                          - string
+                          - 'null'
+                      retryable:
+                        type: boolean
+                      source_time:
+                        type:
+                          - string
+                          - integer
+                          - 'null'
+        '404':
+          description: Autolaunch Options is disabled (options_disabled).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: object
+                    required:
+                      - code
+                      - message
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - options_disabled
+                      message:
+                        type: string
+                      hint:
+                        type:
+                          - string
+                          - 'null'
+                      field:
+                        type:
+                          - string
+                          - 'null'
+                      retryable:
+                        type: boolean
+                      source_time:
+                        type:
+                          - string
+                          - integer
+                          - 'null'
+        '422':
+          description: Unknown or malformed query parameter (invalid_request).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: object
+                    required:
+                      - code
+                      - message
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - invalid_request
+                      message:
+                        type: string
+                      hint:
+                        type:
+                          - string
+                          - 'null'
+                      field:
+                        type:
+                          - string
+                          - 'null'
+                      retryable:
+                        type: boolean
+                      source_time:
+                        type:
+                          - string
+                          - integer
+                          - 'null'
+        '503':
+          description: Required source is stale or unavailable (source_unavailable, stale_source).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: object
+                    required:
+                      - code
+                      - message
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - source_unavailable
+                          - stale_source
+                      message:
+                        type: string
+                      hint:
+                        type:
+                          - string
+                          - 'null'
+                      field:
+                        type:
+                          - string
+                          - 'null'
+                      retryable:
+                        type: boolean
+                      source_time:
+                        type:
+                          - string
+                          - integer
+                          - 'null'
+  /api/v1/autolaunch/me/options:
+    get:
+      operationId: listMyAutolaunchOptions
+      summary: List your Base options positions across venues
+      description: Browser-session read of the signed-in person's existing Base options positions and exercise deadlines across venues for one of their own verified wallets (wallet when given, otherwise their sign-in wallet). Always responds with cache-control no-store and executable=false. Reads the browser session; not agent authority.
+      security:
+        - SiteSession: []
+      parameters:
+        - name: wallet
+          in: query
+          required: false
+          description: Optional verified wallet address owned by the signed-in account (0x and 40 hex characters). Omit to use the sign-in wallet.
+          schema:
+            type: string
+            pattern: '^0x[0-9a-fA-F]{40}$'
+        - name: venue
+          in: query
+          required: false
+          description: Optional venue filter (all, greek, or covered_calls_v2).
+          schema:
+            type: string
+            enum:
+              - all
+              - greek
+              - covered_calls_v2
+        - name: include_retired
+          in: query
+          required: false
+          description: Set true to include existing positions on retired factories for read-only inspection.
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Read-only positions for the signed-in account's wallet (executable is always false).
+          headers:
+            Cache-Control:
+              description: Always no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - executable
+                    properties:
+                      executable:
+                        type: boolean
+                        const: false
+                        description: Always false in R1 read-only mode.
+                      wallet:
+                        type:
+                          - string
+                          - 'null'
+                      positions:
+                        type: array
+                        items:
+                          type: object
+                      venues:
+                        description: Per-venue status entries.
+        '401':
+          description: Nobody is signed in on this site in this browser (authentication_required).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: object
+                    required:
+                      - code
+                      - message
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - authentication_required
+                      message:
+                        type: string
+                      hint:
+                        type:
+                          - string
+                          - 'null'
+        '403':
+          description: Requested wallet does not belong to the signed-in account, or venue is restricted (wrong_wallet, restricted).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: object
+                    required:
+                      - code
+                      - message
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - wrong_wallet
+                          - restricted
+                      message:
+                        type: string
+                      hint:
+                        type:
+                          - string
+                          - 'null'
+                      field:
+                        type:
+                          - string
+                          - 'null'
+                      retryable:
+                        type: boolean
+                      source_time:
+                        type:
+                          - string
+                          - integer
+                          - 'null'
+        '404':
+          description: Autolaunch Options is disabled (options_disabled).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: object
+                    required:
+                      - code
+                      - message
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - options_disabled
+                      message:
+                        type: string
+                      hint:
+                        type:
+                          - string
+                          - 'null'
+                      field:
+                        type:
+                          - string
+                          - 'null'
+                      retryable:
+                        type: boolean
+                      source_time:
+                        type:
+                          - string
+                          - integer
+                          - 'null'
+        '422':
+          description: Unknown or malformed query parameter (invalid_request).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: object
+                    required:
+                      - code
+                      - message
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - invalid_request
+                      message:
+                        type: string
+                      hint:
+                        type:
+                          - string
+                          - 'null'
+                      field:
+                        type:
+                          - string
+                          - 'null'
+                      retryable:
+                        type: boolean
+                      source_time:
+                        type:
+                          - string
+                          - integer
+                          - 'null'
+        '429':
+          description: Too many requests. Wait for Retry-After before trying again.
+          content:
+            application/json:
+              schema:
+                type: object
+        '503':
+          description: Required source is stale or unavailable (source_unavailable, stale_source).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    type: object
+                    required:
+                      - code
+                      - message
+                    properties:
+                      code:
+                        type: string
+                        enum:
+                          - source_unavailable
+                          - stale_source
+                      message:
+                        type: string
+                      hint:
+                        type:
+                          - string
+                          - 'null'
+                      field:
+                        type:
+                          - string
+                          - 'null'
+                      retryable:
+                        type: boolean
+                      source_time:
+                        type:
+                          - string
+                          - integer
+                          - 'null'
+        default:
+          description: Unexpected error response.
+          content:
+            application/json:
+              schema:
+                type: object
+components:
+  schemas:
+    OptionsMarketsEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: object
+          required:
+            - executable
+          properties:
+            executable:
+              type: boolean
+              const: false
+              description: Always false in R1 read-only mode.
+            partial:
+              type: boolean
+              description: True when at least one venue could not be read cleanly.
+            venues:
+              description: Per-venue status entries.
+            markets:
+              type: array
+              items:
+                type: object
+            next_cursor:
+              type:
+                - string
+                - 'null'
+    OptionsPreviewRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - intent
+        - underlying
+        - amount
+        - strike_usdc_per_underlying
+      properties:
+        intent:
+          type: string
+          enum:
+            - sell_covered_call
+            - sell_cash_secured_put
+          description: Option writing intent (sell_covered_call or sell_cash_secured_put).
+        underlying:
+          type: string
+          minLength: 1
+          description: Underlying asset symbol or Base 0x contract address.
+        amount:
+          type: string
+          pattern: '^[0-9]+(?:\.[0-9]+)?$'
+          description: Underlying quantity as a plain non-negative decimal string.
+        strike_usdc_per_underlying:
+          type: string
+          pattern: '^[0-9]+(?:\.[0-9]+)?$'
+          description: Strike price in USDC per whole underlying unit as a plain decimal string.
+        chain_id:
+          type: integer
+          description: Optional chain ID (Base is 8453).
+        underlying_decimals:
+          type: integer
+          minimum: 0
+          maximum: 18
+          description: Optional underlying token decimals (0 to 18).
+        expiry_s:
+          type: integer
+          minimum: 1
+          description: Optional expiration timestamp in Unix seconds.
+        exercise_deadline_s:
+          type: integer
+          minimum: 1
+          description: Optional exercise window deadline in Unix seconds.
+        redemption_fee_bps:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          description: Optional hypothetical or venue redemption fee in basis points (0 to 10000).
+        venue:
+          type: string
+          enum:
+            - all
+            - greek
+            - covered_calls_v2
+          description: Optional venue filter (all, greek, or covered_calls_v2).
+        indication_per_collateral_unit:
+          type: string
+          pattern: '^[0-9]+(?:\.[0-9]+)?$'
+          description: Optional indicative premium per collateral unit as a plain decimal string.
+        gross_premium_usdc:
+          type: string
+          pattern: '^[0-9]+(?:\.[0-9]+)?$'
+          description: Optional gross premium in USDC as a plain decimal string.
+        multiplier:
+          type: string
+          pattern: '^[0-9]+(?:\.[0-9]+)?$'
+          description: Optional stock multiplier as a plain decimal string.
+      example:
+        intent: sell_cash_secured_put
+        underlying: '0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf'
+        underlying_decimals: 8
+        amount: '0.01'
+        strike_usdc_per_underlying: '45000'
+        indication_per_collateral_unit: '0.04'
+    OptionsPreviewEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: object
+          required:
+            - executable
+          properties:
+            executable:
+              type: boolean
+              const: false
+              description: Always false in R1 read-only mode.
+    OptionsPositionsEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: object
+          required:
+            - executable
+          properties:
+            executable:
+              type: boolean
+              const: false
+              description: Always false in R1 read-only mode.
+            wallet:
+              type:
+                - string
+                - 'null'
+            positions:
+              type: array
+              items:
+                type: object
+            venues:
+              description: Per-venue status entries.
+    OptionsError:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              enum:
+                - no_bid
+                - stale_source
+                - different_terms
+                - retired_market
+                - restricted
+                - wrong_wallet
+                - approval_required
+                - quote_expired
+                - action_paused
+                - simulation_failed
+                - options_disabled
+                - invalid_request
+                - unsupported_chain
+                - source_unavailable
+            message:
+              type: string
+            hint:
+              type:
+                - string
+                - 'null'
+            field:
+              type:
+                - string
+                - 'null'
+            retryable:
+              type: boolean
+            source_time:
+              type:
+                - string
+                - integer
+                - 'null'

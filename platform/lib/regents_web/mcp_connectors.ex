@@ -387,6 +387,8 @@ defmodule RegentsWeb.McpConnectors do
     autolaunch_automations
     covered_call_book
     covered_call_quote
+    autolaunch_options_markets
+    autolaunch_options_preview
     autolaunch_after_hour_stocks_list
     autolaunch_after_hour_stocks_series
     autolaunch_auctions
@@ -409,7 +411,12 @@ defmodule RegentsWeb.McpConnectors do
   def public_tool_names(:docs), do: @docs_tool_names
   def public_tool_names(:patchbay_chatgpt), do: @patchbay_chatgpt_public_read_names
   def public_tool_names(:keyfleet), do: @keyfleet_public_tools
-  def public_tool_names(:autolaunch), do: @autolaunch_public_tools
+
+  def public_tool_names(:autolaunch) do
+    disabled = MapSet.new(disabled_feature_tools(), &Atom.to_string/1)
+    Enum.reject(@autolaunch_public_tools, &MapSet.member?(disabled, &1))
+  end
+
   def public_tool_names(:unified), do: ["keyfleet_skills_list"]
   def public_tool_names(_connector), do: []
 
@@ -750,9 +757,20 @@ defmodule RegentsWeb.McpConnectors do
         do: disabled,
         else: [:autolaunch_finish_prepare | disabled]
 
-    if Application.get_env(:regents, :agent_staking, :off) == :on,
-      do: disabled,
-      else: [:autolaunch_stake_prepare | disabled]
+    disabled =
+      if Application.get_env(:regents, :agent_staking, :off) == :on,
+        do: disabled,
+        else: [:autolaunch_stake_prepare | disabled]
+
+    if Regents.Autolaunch.Options.Config.enabled?() do
+      disabled
+    else
+      [
+        :autolaunch_options_markets,
+        :autolaunch_options_preview,
+        :autolaunch_options_positions | disabled
+      ]
+    end
   end
 
   defp domain_tool_names(namespace_prefixes) do

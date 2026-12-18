@@ -6562,6 +6562,21 @@
       "label": "Autolaunch",
       "releases": [
         {
+          "id": "autolaunch-options-comparison",
+          "date": "2026-12-17",
+          "version": "Unreleased",
+          "title": "Compare option terms before committing funds",
+          "summary": "The read-only Options preview shows collateral, exercise windows and example costs. Portfolio highlights upcoming deadlines when Options is enabled.",
+          "improvements": [
+            "Compare a covered call with a shorter exercise window or try a cash-secured put without connecting a wallet.",
+            "See which balances and fees are known and when an indicative price expires."
+          ],
+          "fixes": [
+            "Changing terms clears the old preview. Indicative prices expire 15 seconds after the source update.",
+            "Option and Receipt balances now reflect transfers on Base, including holdings from older markets."
+          ]
+        },
+        {
           "id": "autolaunch-home-polish-tours-and-market-resilience",
           "date": "2026-12-07",
           "version": "Web v599–v603",
