@@ -2,9 +2,9 @@
 
 One Base stock token split, for a fixed term, into an **OVERNIGHT** token (shown to customers as
 After-hours) that carries the stock's close-to-open moves and a **SESSION** token (Market-hours) that
-carries its open-to-close moves. Design and site plan: [exposure-design.md](../../platform/docs/exposure-design.md).
+carries its open-to-close moves. Design and site plan: [exposure-design.md](../../platform/autolaunch/docs/exposure-design.md).
 
-Status: **deployed on Base** (oracle and factory, 28 Oct 2026); see [deployments/base-mainnet](deployments/base-mainnet/README.md). Full specification: [after-hours-exposure-spec.md](../../platform/docs/after-hours-exposure-spec.md).
+Status: **deployed on Base** (oracle and factory, 28 Oct 2026); see [deployments/base-mainnet](deployments/base-mainnet/README.md). Full specification: [after-hours-exposure-spec.md](../../platform/autolaunch/docs/after-hours-exposure-spec.md).
 
 ## How it works
 

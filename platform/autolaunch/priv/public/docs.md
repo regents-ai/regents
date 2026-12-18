@@ -39,7 +39,7 @@ currency, floor, minimum and blocks rather than applying one version's constants
 record.
 The [mechanics guide]({{origin}}/how-it-works),
 [published contract ABIs]({{origin}}/autolaunch/contracts/abi), and
-[contract documentation](https://github.com/regents-ai/autolaunch/blob/main/contracts/README.md)
+[contract documentation](https://github.com/regents-ai/regents/blob/main/contracts/AUTOLAUNCH.md)
 explain the versions, pool positions, fee routes and vesting.
 
 Base address: `{{origin}}`. Every JSON endpoint answers with exact decimal strings for monetary amounts. Prices and market caps keep 18 significant digits, rounded up, so a bid at a stated clearing price still reaches it.
@@ -211,7 +211,7 @@ Each request is one JSON-RPC call, POSTed to `{{origin}}/mcp/autolaunch` or `{{o
 - **Feeds and playbooks:** [RSS 2.0]({{origin}}/autolaunch/feed.xml), [JSON Feed 1.1]({{origin}}/api/v1/autolaunch/feed.json), live SSE at `GET {{origin}}/api/v1/autolaunch/stream`, and portable playbooks such as [`cross-chain-stock-spread-watch.md`]({{origin}}/autolaunch/automations/cross-chain-stock-spread-watch.md).
 - [How Autolaunch works]({{origin}}/how-it-works): supply, fees and staking rewards.
 - [API catalog]({{origin}}/.well-known/api-catalog) points to the OpenAPI description and MCP server cards, and [security.txt]({{origin}}/.well-known/security.txt) names where to report a vulnerability.
-- [Source code](https://github.com/regents-ai/autolaunch) and issues on GitHub.
+- [Source code](https://github.com/regents-ai/regents/tree/main/platform/autolaunch) and [issues](https://github.com/regents-ai/regents/issues) on GitHub.
 - [About]({{origin}}/about), [Privacy]({{origin}}/privacy) and [Terms of Use]({{origin}}/terms).
 - Command line: `regents tools --scope autolaunch` and `regents call <tool> --scope autolaunch`, in `regents-cli >= 2.0.1` (`uv tool install --python 3.14 'regents-cli[browser,mcp]'`).
 

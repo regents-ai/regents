@@ -1,6 +1,6 @@
 # Autolaunch
 
-[Open Autolaunch](https://regents.sh/autolaunch) · [Shared setup](../README.md#quickstart) · [Agent instructions](AGENTS.md)
+[Open Autolaunch](https://regents.sh/autolaunch) · [Report an issue](https://github.com/regents-ai/regents/issues) · [Shared setup](../README.md#quickstart) · [Agent instructions](AGENTS.md)
 
 To trace a bid, start with the [auction page](lib/regents_web/autolaunch/live/auction_live.ex) and [market answers](lib/regents_web/autolaunch/controllers/market_answer.ex). A quote is an estimate. Follow [transaction steps](lib/regents_web/autolaunch/onchain_steps.ex) to see what the user reviews in their wallet.
 

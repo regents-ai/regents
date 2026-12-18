@@ -1,8 +1,8 @@
 # Autolaunch Covered Calls
 
 `CoveredCallsV1` sells fully collateralized, physically settled covered calls on one Base stock
-token, paid in USDC. Product spec: [yield-borrow-spec.md](../../platform/docs/yield-borrow-spec.md).
-Design and measurements: [covered-calls-design.md](../../platform/docs/covered-calls-design.md).
+token, paid in USDC. Product spec: [yield-borrow-spec.md](../../platform/autolaunch/docs/yield-borrow-spec.md).
+Design and measurements: [covered-calls-design.md](../../platform/autolaunch/docs/covered-calls-design.md).
 
 Status: **deployed on Base** at [`0x0B2FE2810F9219bDd5e5e304DC8A1A4c84eA553E`](https://basescan.org/address/0x0B2FE2810F9219bDd5e5e304DC8A1A4c84eA553E), 29 October 2026,
 transaction [`0xaa52f5ca…d6ba3a`](https://basescan.org/tx/0xaa52f5ca91f01533779514b78011ba20e65fd1f0bf6477a2d936aa57a4d6ba3a) in block 53,230,752, sent by Sean
