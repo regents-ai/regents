@@ -1,0 +1,451 @@
+{
+  "version": 1,
+  "repository": "autolaunch-contracts",
+  "authority": "SPEC.md",
+  "generated_by": "bin/freeze-artifacts.py",
+  "release_posture": "local implementation and proof only; mainnet remains NO-GO",
+  "chain": {
+    "name": "base-mainnet",
+    "id": 8453
+  },
+  "build": {
+    "solc_identity": "0.8.26+commit.8a97fa7a",
+    "evm_version": "cancun",
+    "optimizer_runs": 200,
+    "via_ir": true,
+    "bytecode_hash": "none",
+    "append_cbor": false
+  },
+  "surface_allowlist": [
+    "RegentsAutolaunchFactoryV1",
+    "RegentLBPStrategy",
+    "RegentFeeHook",
+    "ConditionalVestingEscrowV1",
+    "SubjectSplitterV1",
+    "PaymentReceiverV1",
+    "RevstakeLPLocker"
+  ],
+  "contracts": {
+    "RegentsAutolaunchFactoryV1": {
+      "source": "src/factory/RegentsAutolaunchFactoryV1.sol",
+      "compiler": "0.8.26+commit.8a97fa7a",
+      "runtime_bytes": 6894,
+      "runtime_keccak256": "0x572b1648ea17564826e4a3adb86facbb128e765d99dbf32c63b67d0dedbf341b",
+      "runtime_sha256": "832fec02f2fda9f6bf4de6d204f5d3a35387de83a015354045f7e8b2850d69aa",
+      "runtime_immutable_references": 3,
+      "runtime_keccak256_is_deployed_codehash": false,
+      "creation_bytes": 37567,
+      "creation_keccak256": "0x2d6ff2237a2b68b881b64a9a3b3191263897690a4250ecb81c0ed9b48e6c825b",
+      "creation_sha256": "fc372ce52f0a10be7115a551dd009157c67531a761d96a821ac759ef78ddba19",
+      "constructor": [
+        "address uerc20Factory_",
+        "address escrowImplementation_",
+        "address splitterImplementation_",
+        "address receiverImplementation_",
+        "bytes32 hookSalt"
+      ],
+      "abi_file": "abi/RegentsAutolaunchFactoryV1.json",
+      "deployment": {
+        "address": null,
+        "status": "deployment_pending"
+      }
+    },
+    "RegentLBPStrategy": {
+      "source": "src/strategy/RegentLBPStrategy.sol",
+      "compiler": "0.8.26+commit.8a97fa7a",
+      "runtime_bytes": 19829,
+      "runtime_keccak256": "0xcf235f9c91f19c83f1f16744ada0d64b665738d5d0d33f95bda12281d0f64cca",
+      "runtime_sha256": "9e4b3f2b75f58c3965dea4cf2e1a4546a8d8ac9dfafeb22d23ca13fa7818e0ba",
+      "runtime_immutable_references": 6,
+      "runtime_keccak256_is_deployed_codehash": false,
+      "creation_bytes": 24078,
+      "creation_keccak256": "0x1defb750cf097a6179f42bba4405587c0aa4a2308703873d1d5bfa75f4e82c40",
+      "creation_sha256": "910edf64c72c0ac396f676618cbc52efa40598a9b6a4d7649e133a922d21cfe8",
+      "constructor": [
+        "address factory_",
+        "address escrowImplementation_",
+        "address splitterImplementation_",
+        "address receiverImplementation_"
+      ],
+      "abi_file": "abi/RegentLBPStrategy.json",
+      "deployment": {
+        "address": null,
+        "status": "deployment_pending"
+      }
+    },
+    "RegentFeeHook": {
+      "source": "src/hook/RegentFeeHook.sol",
+      "compiler": "0.8.26+commit.8a97fa7a",
+      "runtime_bytes": 4831,
+      "runtime_keccak256": "0x23b340c11c9e77999062a2605b37e2de5f9a7fc4c7f28ab96c2277646c083d54",
+      "runtime_sha256": "914d0a2d93dfc3f7de68f2a476d026c61015d36f663be9bdc4c45e6bf288f414",
+      "runtime_immutable_references": 2,
+      "runtime_keccak256_is_deployed_codehash": false,
+      "creation_bytes": 5633,
+      "creation_keccak256": "0x6921d24e34f58cbf5ed8aecdfd9a822e614005cda060c1a2868f188bac0ef34a",
+      "creation_sha256": "1a91323b61f052e1f941f2318745b7b10229c46ce66b40d33eb15f1c504da074",
+      "constructor": [
+        "address manager_",
+        "address strategy_"
+      ],
+      "abi_file": "abi/RegentFeeHook.json",
+      "deployment": {
+        "address": null,
+        "status": "deployment_pending"
+      }
+    },
+    "ConditionalVestingEscrowV1": {
+      "source": "src/escrow/ConditionalVestingEscrowV1.sol",
+      "compiler": "0.8.26+commit.8a97fa7a",
+      "runtime_bytes": 4527,
+      "runtime_keccak256": "0x462e3b12b73402b61b3561345880a5b6eeed4f13d2088f156712fe1b293f1545",
+      "runtime_sha256": "caee5d4a60db4a7555d32053f005a01ce9bb2b272369cb164aa1c1de5e880d93",
+      "runtime_immutable_references": 0,
+      "runtime_keccak256_is_deployed_codehash": true,
+      "creation_bytes": 4665,
+      "creation_keccak256": "0xee03dd8f187ee1851edf6543cc11ca8e2e758def3936af8a57e796e76f7c9603",
+      "creation_sha256": "599e171d87264f2b3e0e016684bcc2ae401093d8dd4e355a08c8417a527a317e",
+      "constructor": [],
+      "abi_file": "abi/ConditionalVestingEscrowV1.json",
+      "deployment": {
+        "address": null,
+        "status": "deployment_pending"
+      }
+    },
+    "SubjectSplitterV1": {
+      "source": "src/revenue/SubjectSplitterV1.sol",
+      "compiler": "0.8.26+commit.8a97fa7a",
+      "runtime_bytes": 6289,
+      "runtime_keccak256": "0x51f75aa1524323c76b393e14aa236909badf323187512949d4356163316f749e",
+      "runtime_sha256": "f3cb1ba33a5fec85b358d357c688dcf048bf13510bfcdead1991e463a2f80a86",
+      "runtime_immutable_references": 0,
+      "runtime_keccak256_is_deployed_codehash": true,
+      "creation_bytes": 6427,
+      "creation_keccak256": "0x8ac16aea31f7f4a77262b79709ff8f90d67b001f0b946322c7785bf9cff8acc6",
+      "creation_sha256": "cc0f0abe478a8295fbd0a211a2d95f768a5e9d49fb146b5d340666b7abb991a1",
+      "constructor": [],
+      "abi_file": "abi/SubjectSplitterV1.json",
+      "deployment": {
+        "address": null,
+        "status": "deployment_pending"
+      }
+    },
+    "PaymentReceiverV1": {
+      "source": "src/revenue/PaymentReceiverV1.sol",
+      "compiler": "0.8.26+commit.8a97fa7a",
+      "runtime_bytes": 3804,
+      "runtime_keccak256": "0x98088902bc81f8472949dad00e0670d1427cff0ae1bed025120993c9b0c9dfbc",
+      "runtime_sha256": "2d86306cddf9c70b06d7205b4bd22585477e30bf2f164f79835dc6f00d1cb601",
+      "runtime_immutable_references": 0,
+      "runtime_keccak256_is_deployed_codehash": true,
+      "creation_bytes": 3942,
+      "creation_keccak256": "0x00e9a473f41766885f64f4d62db49a29b0443d2a0a7abc9c9d878645946e83ff",
+      "creation_sha256": "c1ed987bc10a51b3c5927017de756498af8c3edd5d371f347cb78e0211b30667",
+      "constructor": [],
+      "abi_file": "abi/PaymentReceiverV1.json",
+      "deployment": {
+        "address": null,
+        "status": "deployment_pending"
+      }
+    },
+    "RevstakeLPLocker": {
+      "source": "src/revenue/RevstakeLPLocker.sol",
+      "compiler": "0.8.26+commit.8a97fa7a",
+      "runtime_bytes": 3474,
+      "runtime_keccak256": "0x079d3b5464ea14138cf5abb12b26802cca43012e653f47ac07050d5cc2fe8490",
+      "runtime_sha256": "47f9361fb24f66fab4b34062120d3b39b7ea628bd207ac680eb7f2ac76c037a3",
+      "runtime_immutable_references": 1,
+      "runtime_keccak256_is_deployed_codehash": false,
+      "creation_bytes": 3628,
+      "creation_keccak256": "0xfa6b6756061362ff6003f0eca2734df0c4615da380d5d9bf78bb1dbf7f4f41ed",
+      "creation_sha256": "560acf6dde6ca0c49fc5540e6cd2a8cd934f2ce6b3e7b00075c08779a62fb6cb",
+      "constructor": [
+        "address strategy_"
+      ],
+      "abi_file": "abi/RevstakeLPLocker.json",
+      "deployment": {
+        "address": null,
+        "status": "deployment_pending"
+      }
+    },
+    "UERC20Factory": {
+      "source": "lib/uerc20-factory/src/factories/UERC20Factory.sol",
+      "compiler": "0.8.26+commit.8a97fa7a",
+      "runtime_bytes": 12682,
+      "runtime_keccak256": "0x47a5ee559aa5c815a6a350486a1de3beb868d238ba5b2d46e62db5128645195f",
+      "runtime_sha256": "5e49a6fc0a10848eef09b3073587eee1085f90901848d3a494938be7c0eb3dd4",
+      "runtime_immutable_references": 0,
+      "runtime_keccak256_is_deployed_codehash": true,
+      "creation_bytes": 12708,
+      "creation_keccak256": "0x54c692571d99db7b3452841d913179cceddbf9c8422b7e33f99c643b7787d93e",
+      "creation_sha256": "c923a2b1514f97b5eee768478b6b7cddada104c926b6e2e1c6c61e6bb0c72bdd",
+      "constructor": [],
+      "abi_file": null,
+      "role": "the pinned token factory the Autolaunch factory constructor admits by exact runtime code hash and every launch creates its SUBJECT through",
+      "deployment": {
+        "address": null,
+        "status": "deployment_pending"
+      }
+    },
+    "UERC20": {
+      "source": "lib/uerc20-factory/src/tokens/UERC20.sol",
+      "compiler": "0.8.26+commit.8a97fa7a",
+      "runtime_bytes": 5550,
+      "runtime_keccak256": "0x6ad37cfdb261cfb8dd1d15659b9b37b09b26f93c080a03d89bcbb46e2e68af53",
+      "runtime_sha256": "0d3dc847070909e905ec42756b956dc1cd69ab0cc9530ec45d225fea4522f21a",
+      "runtime_immutable_references": 4,
+      "runtime_keccak256_is_deployed_codehash": false,
+      "creation_bytes": 8126,
+      "creation_keccak256": "0xe776f47577d6dcee461a491ea2561ecec3c1851286d04c5cb16a9bd67a857772",
+      "creation_sha256": "de06ef6819c84c30810357e40a6d24b57c8b1a28bbb9acbb5cfac085f45ed4b9",
+      "constructor": [],
+      "abi_file": null,
+      "role": "the per-launch SUBJECT build the pinned factory CREATE2-deploys inside every launch transaction; it is never deployed by the ceremony itself",
+      "deployment": {
+        "address": null,
+        "status": "created_per_launch"
+      }
+    }
+  },
+  "clones": {
+    "ConditionalVestingEscrowV1": {
+      "implementation": {
+        "address": null,
+        "status": "deployment_pending"
+      },
+      "library": "solady/utils/LibClone.sol",
+      "runtime_template": "0x3d3d3d3d363d3d37363d73<20-byte implementation>5af43d3d93803e602a57fd5bf3",
+      "runtime_bytes": 44,
+      "derived_from": "src/strategy/RegentLBPStrategy.sol",
+      "implementation_runtime_keccak256": "0x462e3b12b73402b61b3561345880a5b6eeed4f13d2088f156712fe1b293f1545",
+      "clone_runtime_keccak256": {
+        "value": null,
+        "status": "deployment_pending",
+        "derivation": "keccak256(0x3d3d3d3d363d3d37363d73 ++ <20-byte ConditionalVestingEscrowV1 implementation> ++ 0x5af43d3d93803e602a57fd5bf3); the implementation address is the only unknown, so this identity exists the moment that address does"
+      },
+      "authority": "DEP-060 proves this derivation against a real clone and the frozen artifacts"
+    },
+    "SubjectSplitterV1": {
+      "implementation": {
+        "address": null,
+        "status": "deployment_pending"
+      },
+      "library": "solady/utils/LibClone.sol",
+      "runtime_template": "0x3d3d3d3d363d3d37363d73<20-byte implementation>5af43d3d93803e602a57fd5bf3",
+      "runtime_bytes": 44,
+      "derived_from": "src/strategy/RegentLBPStrategy.sol",
+      "implementation_runtime_keccak256": "0x51f75aa1524323c76b393e14aa236909badf323187512949d4356163316f749e",
+      "clone_runtime_keccak256": {
+        "value": null,
+        "status": "deployment_pending",
+        "derivation": "keccak256(0x3d3d3d3d363d3d37363d73 ++ <20-byte SubjectSplitterV1 implementation> ++ 0x5af43d3d93803e602a57fd5bf3); the implementation address is the only unknown, so this identity exists the moment that address does"
+      },
+      "authority": "DEP-060 proves this derivation against a real clone and the frozen artifacts"
+    },
+    "PaymentReceiverV1": {
+      "implementation": {
+        "address": null,
+        "status": "deployment_pending"
+      },
+      "library": "solady/utils/LibClone.sol",
+      "runtime_template": "0x3d3d3d3d363d3d37363d73<20-byte implementation>5af43d3d93803e602a57fd5bf3",
+      "runtime_bytes": 44,
+      "derived_from": "src/strategy/RegentLBPStrategy.sol",
+      "implementation_runtime_keccak256": "0x98088902bc81f8472949dad00e0670d1427cff0ae1bed025120993c9b0c9dfbc",
+      "clone_runtime_keccak256": {
+        "value": null,
+        "status": "deployment_pending",
+        "derivation": "keccak256(0x3d3d3d3d363d3d37363d73 ++ <20-byte PaymentReceiverV1 implementation> ++ 0x5af43d3d93803e602a57fd5bf3); the implementation address is the only unknown, so this identity exists the moment that address does"
+      },
+      "authority": "DEP-060 proves this derivation against a real clone and the frozen artifacts"
+    }
+  },
+  "bindings": {
+    "regent": {
+      "label": "REGENT",
+      "constant": "REGENT",
+      "address": "0x6f89bcA4eA5931EdFCB09786267b251DeE752b07",
+      "runtime_code_hash": null,
+      "proxy": null,
+      "implementation": null,
+      "implementation_runtime_code_hash": null,
+      "status": "fork_pending"
+    },
+    "usdc": {
+      "label": "USDC",
+      "constant": "USDC",
+      "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "runtime_code_hash": null,
+      "proxy": null,
+      "implementation": null,
+      "implementation_runtime_code_hash": null,
+      "status": "fork_pending"
+    },
+    "cca_factory": {
+      "label": "CCA factory",
+      "constant": "CCA_FACTORY",
+      "address": "0x000000001F26a0044BaA66024e7b6599c61963F8",
+      "runtime_code_hash": "0xa1d2a90564f4f63580b25de42efaff92505c254b00fc666f65ab38126cce5cfa",
+      "proxy": null,
+      "implementation": null,
+      "implementation_runtime_code_hash": null,
+      "status": "frozen_expectation_fork_pending"
+    },
+    "pool_manager": {
+      "label": "PoolManager",
+      "constant": "POOL_MANAGER",
+      "address": "0x498581fF718922c3f8e6A244956aF099B2652b2b",
+      "runtime_code_hash": null,
+      "proxy": null,
+      "implementation": null,
+      "implementation_runtime_code_hash": null,
+      "status": "fork_pending"
+    },
+    "position_manager": {
+      "label": "PositionManager",
+      "constant": "POSITION_MANAGER",
+      "address": "0x7C5f5A4bBd8fD63184577525326123B519429bDc",
+      "runtime_code_hash": null,
+      "proxy": null,
+      "implementation": null,
+      "implementation_runtime_code_hash": null,
+      "status": "fork_pending"
+    },
+    "live_staking": {
+      "label": "Live staking",
+      "constant": "LIVE_STAKING",
+      "address": "0xb027Dc261636E30Cbc0fE25b2F8e1ed273354AB5",
+      "runtime_code_hash": null,
+      "proxy": null,
+      "implementation": null,
+      "implementation_runtime_code_hash": null,
+      "status": "fork_pending"
+    },
+    "governance_and_regent_safe": {
+      "label": "Governance and Regent Safe",
+      "constant": "GOVERNANCE_AND_REGENT_SAFE",
+      "address": "0x9fa152B0EAdbFe9A7c5C0a8e1D11784f22669a3e",
+      "runtime_code_hash": null,
+      "proxy": null,
+      "implementation": null,
+      "implementation_runtime_code_hash": null,
+      "status": "fork_pending"
+    },
+    "dead_address": {
+      "label": "Dead address",
+      "constant": "DEAD_ADDRESS",
+      "address": "0x000000000000000000000000000000000000dEaD",
+      "runtime_code_hash": null,
+      "proxy": null,
+      "implementation": null,
+      "implementation_runtime_code_hash": null,
+      "status": "fork_pending"
+    }
+  },
+  "consumed": {
+    "ContinuousClearingAuction": {
+      "repository": "https://github.com/Uniswap/continuous-clearing-auction",
+      "functions": [
+        "0x083c6323 endBlock()",
+        "0x18160ddd totalSupply()",
+        "0x32a0f2d7 clearingPrice()",
+        "0x331f2f65 onTokensReceived()",
+        "0x36dec5f2 exitPartiallyFilledBid(uint256,uint64,uint64)",
+        "0x37dfbc4b claimBlock()",
+        "0x3b6fd2cf fundsRecipient()",
+        "0x46e04a2f claimTokens(uint256)",
+        "0x48cd4cb1 startBlock()",
+        "0x5dd13ca7 sweepUnsoldTokens()",
+        "0x7c121574 sweepCurrency()",
+        "0x8134f027 validationHook()",
+        "0x8e4deb17 exitBid(uint256)",
+        "0x9363c812 floorPrice()",
+        "0x998ba4fc currencyRaised()",
+        "0x9e5f2602 isGraduated()",
+        "0xa52c8728 submitBid(uint256,uint128,address,uint256,bytes)",
+        "0xc2c4c5c1 checkpoint()",
+        "0xd0c93a7c tickSpacing()",
+        "0xda0239a6 remainingSupply()",
+        "0xe1d97d1f lbpInitializationParams()",
+        "0xe5a6b10f currency()",
+        "0xfc0c546a token()",
+        "0xfd637557 tokensRecipient()"
+      ],
+      "events": [
+        "0x053dfa7183794b221b03c5109dfb5a07b67d719cb3e98262d48bc66b2a132ad3 CurrencySwept(address,uint256) indexed=1",
+        "0x054fe6469466a0b4d2a6ae4b100e5f9c494c958f04b4000f44d470088dd97930 BidExited(uint256,address,uint256,uint256) indexed=2",
+        "0x650baad5cd8ca09b8f580be220fa04ce2ba905a041f764b6a3fe2c848eb70540 BidSubmitted(uint256,address,uint256,uint128) indexed=2",
+        "0x880f2ef2613b092f1a0a819f294155c98667eb294b7e6bf7a3810278142c1a1c TokensClaimed(uint256,address,uint256) indexed=2",
+        "0xdd9a81eb1b5197489c3ccfdab7b542e2e6dbdcf4120324e2688fab56fd23f98b TokensSwept(address,uint256) indexed=1"
+      ],
+      "event_fields": {
+        "BidExited": [
+          "uint256 indexed bidId",
+          "address indexed owner",
+          "uint256 tokensFilled",
+          "uint256 currencyRefunded"
+        ],
+        "BidSubmitted": [
+          "uint256 indexed id",
+          "address indexed owner",
+          "uint256 priceQ96",
+          "uint128 amount"
+        ],
+        "CurrencySwept": [
+          "address indexed fundsRecipient",
+          "uint256 currencyAmount"
+        ],
+        "TokensClaimed": [
+          "uint256 indexed bidId",
+          "address indexed owner",
+          "uint256 tokensFilled"
+        ],
+        "TokensSwept": [
+          "address indexed tokensRecipient",
+          "uint256 tokensAmount"
+        ]
+      }
+    },
+    "ContinuousClearingAuctionFactory": {
+      "repository": "https://github.com/Uniswap/continuous-clearing-auction",
+      "functions": [
+        "0x4aaa5b37 create(address,uint256,bytes,bytes32)",
+        "0xf02de3b2 protocolFeeController()"
+      ],
+      "events": [
+        "0x7ede475fad18ccf0039f2b956c4d43a8b4ed0853de4daaa8ae25299f331ae3b9 AuctionCreated(address,address,uint256,bytes) indexed=2"
+      ],
+      "event_fields": {
+        "AuctionCreated": [
+          "address indexed auction",
+          "address indexed token",
+          "uint256 amount",
+          "bytes configData"
+        ]
+      }
+    },
+    "IAllowanceTransfer": {
+      "repository": "https://github.com/Uniswap/permit2",
+      "functions": [
+        "0x87517c45 approve(address,address,uint160,uint48)",
+        "0x927da105 allowance(address,address,address)"
+      ],
+      "events": [],
+      "event_fields": {}
+    }
+  },
+  "hook_deployment": {
+    "contract": "RegentFeeHook",
+    "create2_deployer": "RegentsAutolaunchFactoryV1",
+    "constructor": [
+      "address manager_",
+      "address strategy_"
+    ],
+    "salt": {
+      "value": null,
+      "status": "deployment_pending"
+    },
+    "permission_authority": "BaseHook.validateHookAddress at construction; HOK-004 proves the mined address carries exactly the declared permission bits"
+  },
+  "deployment_pending_note": "No Regent contract is deployed. Every Regent address in this manifest is null with status deployment_pending, and every external binding's runtime fact is null with status fork_pending until the separately authorized fork gate records it."
+}

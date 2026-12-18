@@ -1,0 +1,239 @@
+{
+  "artifact": "regents-autolaunch-base-mainnet-deployment-packet",
+  "authorization": {
+    "granted_by": null,
+    "instrument": "a founder GO_TO_DEPLOY naming this packet's exact digest",
+    "note": "Nothing in this repository may be signed, broadcast, funded, or deployed until the founder separately approves this exact digest. That approval is a separate decision outside this candidate. The signing method is recorded at that point by name; its credential never appears in this packet or anywhere in this repository.",
+    "signing_method": null,
+    "state": "not authorized"
+  },
+  "build": {
+    "append_cbor": false,
+    "bytecode_hash": "none",
+    "evm_version": "cancun",
+    "optimizer_runs": 200,
+    "solc": "0.8.26+commit.8a97fa7a",
+    "via_ir": true
+  },
+  "chain": {
+    "id": 8453,
+    "name": "base"
+  },
+  "digest": {
+    "algorithm": "sha256",
+    "over": "this document rendered with digest.value set to null, json.dumps(indent=2, sort_keys=True)",
+    "value": "0x5ba245ed0af9de1c1749f0b50cd54919a8084faf580d92282ef0592144f35327"
+  },
+  "external_observation": {
+    "governance_and_regent_safe": {
+      "fallback_handler": "0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99",
+      "guard": "0x0000000000000000000000000000000000000000",
+      "module_next_page": "0x0000000000000000000000000000000000000001",
+      "modules": [],
+      "owners": [
+        "0x8C172cA4b5Dd9449217C636A953727eACD690e37",
+        "0x978BDbECb54C54800D01055Df5A8f6af600BfaCe",
+        "0x1d0dcABAeb941823E51935F795Be184aBeBf76dF"
+      ],
+      "singleton": "0x29fcB43b46531BcA003ddC8FCB67FFE91900C762",
+      "threshold": 2,
+      "version": "1.4.1"
+    },
+    "live_staking": {
+      "owner": "0x9fa152B0EAdbFe9A7c5C0a8e1D11784f22669a3e",
+      "paused": false,
+      "usdc": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+    },
+    "observed_at_block": 51657720
+  },
+  "external_observation_note": "The mutable external state a deployment depends on: the live staking owner, pause state and USDC binding, and the Governance/Regent Safe's exact owners, threshold, guard, modules, module page terminator, fallback handler, singleton and version. Frozen by `bin/deployment-gate.sh --prepare` and compared exactly by `--rehearse`, which also holds every frozen binding's runtime and proxy identity to reports/frozen/fork-observations.json and re-asserts the CCA zero fee controller and the USDC pause and blacklist policy. `observed_at_block` is provenance, not a comparison, because the head moves.",
+  "fork_check_receipt": {
+    "artifact": "regent-fork-check-receipt",
+    "executed_selectors": {
+      "later": 9,
+      "pinned": 18,
+      "total": 27
+    },
+    "reports": {
+      "compiled_test_list": {
+        "path": "reports/generated/fork/forge-test-list.json",
+        "sha256": "21cd56b89a58b16057cb73ca2814125866d519f0589e5cfe6371b9c4c6bdc4e3"
+      },
+      "later": {
+        "path": "reports/generated/fork/forge-test-later.json",
+        "sha256": "4e237fb490a0ea7d1877b6ddae3eeedb27637326516357f4ac39cc6a7a6e124f"
+      },
+      "pinned": {
+        "path": "reports/generated/fork/forge-test-pinned.json",
+        "sha256": "f3287014cddf4ede21f706edbd6f1f8ce6f9c3a00214c52291d89a4591928413"
+      }
+    },
+    "status": "passed",
+    "tested_identity": {
+      "commit": "4451c776f84fa904dd02b0c4360d360a45a945cb",
+      "src_tree": "eeeb1cedb315c97bf1a22658c02a5210a9c517c9",
+      "tree": "95b97d1fb3c9bd594f6494b82c412d934bf68b07"
+    },
+    "version": 1,
+    "worktree": "clean"
+  },
+  "fork_check_receipt_sha256": "84f34fb84e7f8429ee6fc8894d67a4af871304c374184627d8099e2d0549053e",
+  "immutable_identities": {
+    "fork_evidence_commit": "4451c776f84fa904dd02b0c4360d360a45a945cb",
+    "note": "The production authority and the evidence candidate are two different identities that share one src/ tree. The candidate commit this packet was rendered from is proved by bin/deployment-gate.sh at run time and is deliberately not embedded here: a file cannot carry the hash of the commit that contains it.",
+    "production_authority_commit": "7d564cec735c3b1b928ec4e2ede0b244682d105b",
+    "production_authority_tree": "97ea43cbf2e6625889b64deefcea406ea11ccdc5",
+    "shared_src_tree": "eeeb1cedb315c97bf1a22658c02a5210a9c517c9"
+  },
+  "limits": {
+    "code_identity_note": "`creation_code_keccak256` is the frozen build's own deployer-independent identity for the contract. It is not the hash of the initcode a real transaction sends: four of these eight constructors (the factory, the strategy, the locker and the hook) take arguments that are themselves addresses this ceremony produces, so that hash is only knowable once a deployer is selected. `initcode_bytes` is the whole creation code plus those encoded arguments, because that is what EIP-3860 measures.",
+    "eip170_runtime_bytes": 24576,
+    "eip3860_initcode_bytes": 49152,
+    "gas_note": "This packet records no gas figure, and no complete deployment-transaction gas result exists anywhere in this repository for these five creations. DEP-074 proves the EIP-170 and EIP-3860 size margins above; the only gas it measures is each creation's in-EVM cost, held under the guardrail above and printed by the gate. That figure is a floor, not a transaction cost: an in-EVM CREATE excludes the intrinsic cost, the initcode calldata cost and EIP-3860's per-word charge a real creation transaction carries, and it moves with the frame it is taken in. Full per-transaction estimates stay pending the exact selected deployer and salt and an authorized rehearsal. Fund the ceremony from a live estimate against that deployer, not from this packet.",
+    "in_evm_creation_gas_guardrail": 14000000
+  },
+  "selection": {
+    "deployer": "0x9b2C414614aEE294202c1219520955EF3B596031",
+    "hook_salt": "0x0000000000000000000000000000000000000000000000000000000000001bc5",
+    "note": "The founder-selected disposable deployer, its starting nonce read from Base, the hook salt mined once against the predicted factory and strategy, and the eight addresses those three determine. Null until `bin/deployment-gate.sh --prepare <deployer>` derives them and a human installs the packet candidate it writes; while it is null this packet cannot claim the exact ceremony was rehearsed. A completed ceremony moves the deployer five nonces past this one, so this packet is single-use.",
+    "predicted_addresses": {
+      "escrow_implementation": "0xAFa68eEFd0b9c02Be2BC2306AEe50CDE4BC2133d",
+      "factory": "0x635615cCEF2Ef24D0655fC2eBC47a14e005FEF6e",
+      "hook": "0x1F4E9AD63d95531d44eC90A700F21F0bBD40e044",
+      "lp_locker": "0xBdC4b69bfd66aCDb8b794bADbEf3a50a14891159",
+      "receiver_implementation": "0x34636E5Cd649C1BBda2b63676c76F66E60bAe5E2",
+      "splitter_implementation": "0x777b2e0F3c7787DA781c3948651249C2C822e9C3",
+      "strategy": "0x69c13CCd9312e21d66fd162896E39bFC5f886F95",
+      "uerc20_factory": "0x90bA0ef13f7791Dd308bD3e10cd6aD755840d563"
+    },
+    "starting_nonce": 0
+  },
+  "status": "mainnet-NO-GO",
+  "topology": {
+    "creation_order": [
+      {
+        "constructor_args_bytes": 0,
+        "contract": "UERC20Factory",
+        "created_by": "deployer",
+        "creation_code_bytes": 12708,
+        "creation_code_keccak256": "0x54c692571d99db7b3452841d913179cceddbf9c8422b7e33f99c643b7787d93e",
+        "deployer_nonce_offset": 0,
+        "initcode_bytes": 12708,
+        "initcode_margin_bytes": 36444,
+        "mechanism": "transaction",
+        "runtime_bytes": 12682,
+        "runtime_margin_bytes": 11894,
+        "source": "lib/uerc20-factory/src/factories/UERC20Factory.sol",
+        "value_wei": 0
+      },
+      {
+        "constructor_args_bytes": 0,
+        "contract": "ConditionalVestingEscrowV1",
+        "created_by": "deployer",
+        "creation_code_bytes": 4665,
+        "creation_code_keccak256": "0xee03dd8f187ee1851edf6543cc11ca8e2e758def3936af8a57e796e76f7c9603",
+        "deployer_nonce_offset": 1,
+        "initcode_bytes": 4665,
+        "initcode_margin_bytes": 44487,
+        "mechanism": "transaction",
+        "runtime_bytes": 4527,
+        "runtime_margin_bytes": 20049,
+        "source": "src/escrow/ConditionalVestingEscrowV1.sol",
+        "value_wei": 0
+      },
+      {
+        "constructor_args_bytes": 0,
+        "contract": "SubjectSplitterV1",
+        "created_by": "deployer",
+        "creation_code_bytes": 6427,
+        "creation_code_keccak256": "0x8ac16aea31f7f4a77262b79709ff8f90d67b001f0b946322c7785bf9cff8acc6",
+        "deployer_nonce_offset": 2,
+        "initcode_bytes": 6427,
+        "initcode_margin_bytes": 42725,
+        "mechanism": "transaction",
+        "runtime_bytes": 6289,
+        "runtime_margin_bytes": 18287,
+        "source": "src/revenue/SubjectSplitterV1.sol",
+        "value_wei": 0
+      },
+      {
+        "constructor_args_bytes": 0,
+        "contract": "PaymentReceiverV1",
+        "created_by": "deployer",
+        "creation_code_bytes": 3942,
+        "creation_code_keccak256": "0x00e9a473f41766885f64f4d62db49a29b0443d2a0a7abc9c9d878645946e83ff",
+        "deployer_nonce_offset": 3,
+        "initcode_bytes": 3942,
+        "initcode_margin_bytes": 45210,
+        "mechanism": "transaction",
+        "runtime_bytes": 3804,
+        "runtime_margin_bytes": 20772,
+        "source": "src/revenue/PaymentReceiverV1.sol",
+        "value_wei": 0
+      },
+      {
+        "constructor_args_bytes": 160,
+        "contract": "RegentsAutolaunchFactoryV1",
+        "created_by": "deployer",
+        "creation_code_bytes": 37567,
+        "creation_code_keccak256": "0x2d6ff2237a2b68b881b64a9a3b3191263897690a4250ecb81c0ed9b48e6c825b",
+        "deployer_nonce_offset": 4,
+        "initcode_bytes": 37727,
+        "initcode_margin_bytes": 11425,
+        "mechanism": "transaction",
+        "runtime_bytes": 6894,
+        "runtime_margin_bytes": 17682,
+        "source": "src/factory/RegentsAutolaunchFactoryV1.sol",
+        "value_wei": 0
+      }
+    ],
+    "excluded": "no deployment helper, proxy, upgrade path, ownership handoff, role grant, governance transaction, application admission, recovery framework, or post-deployment binding call",
+    "internal_creations": [
+      {
+        "constructor_args_bytes": 128,
+        "contract": "RegentLBPStrategy",
+        "created_by": "RegentsAutolaunchFactoryV1",
+        "creation_code_bytes": 24078,
+        "creation_code_keccak256": "0x1defb750cf097a6179f42bba4405587c0aa4a2308703873d1d5bfa75f4e82c40",
+        "creator_nonce": 1,
+        "initcode_bytes": 24206,
+        "initcode_margin_bytes": 24946,
+        "mechanism": "CREATE",
+        "runtime_bytes": 19829,
+        "runtime_margin_bytes": 4747,
+        "source": "src/strategy/RegentLBPStrategy.sol"
+      },
+      {
+        "constructor_args_bytes": 32,
+        "contract": "RevstakeLPLocker",
+        "created_by": "RegentLBPStrategy",
+        "creation_code_bytes": 3628,
+        "creation_code_keccak256": "0xfa6b6756061362ff6003f0eca2734df0c4615da380d5d9bf78bb1dbf7f4f41ed",
+        "creator_nonce": 1,
+        "initcode_bytes": 3660,
+        "initcode_margin_bytes": 45492,
+        "mechanism": "CREATE",
+        "runtime_bytes": 3474,
+        "runtime_margin_bytes": 21102,
+        "source": "src/revenue/RevstakeLPLocker.sol"
+      },
+      {
+        "constructor_args_bytes": 64,
+        "contract": "RegentFeeHook",
+        "created_by": "RegentsAutolaunchFactoryV1",
+        "creation_code_bytes": 5633,
+        "creation_code_keccak256": "0x6921d24e34f58cbf5ed8aecdfd9a822e614005cda060c1a2868f188bac0ef34a",
+        "initcode_bytes": 5697,
+        "initcode_margin_bytes": 43455,
+        "mechanism": "CREATE2",
+        "required_permission_bits": 8260,
+        "runtime_bytes": 4831,
+        "runtime_margin_bytes": 19745,
+        "salt": "the pre-mined hookSalt this packet pins once a deployer is selected",
+        "source": "src/hook/RegentFeeHook.sol"
+      }
+    ],
+    "top_level_creations": 5
+  },
+  "version": 1
+}
