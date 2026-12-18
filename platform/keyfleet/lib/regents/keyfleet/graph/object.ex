@@ -487,9 +487,9 @@ defmodule Regents.Keyfleet.Graph.Object do
     # review" is the graph host's rule for a review (`_plan_review` in
     # graph_host/src/keyfleet_graph/host.py), and this read keeps to it: a
     # task not archived, in a project that is active, that
-    # neither the Key nor the wallet submitted, that the Key has not joined
-    # at its current ownership, and that the Key did not change or submit
-    # (`sys.worked`, which never lists the task's creator). A task awaiting
+    # neither the Key nor the wallet submitted, and that the Key has
+    # never joined or worked on. Older tasks lost the membership on leave,
+    # so also check their indexed patches before pagination. A task awaiting
     # review has no review of its current version, so the Key has not
     # reviewed it either. A task never submitted has no `submitted` to
     # compare, so it is left out.
@@ -525,6 +525,19 @@ defmodule Regents.Keyfleet.Graph.Object do
                  fragment(
                    "NOT COALESCE(? -> 'worked', '[]'::jsonb) @> jsonb_build_array(jsonb_build_object('key', jsonb_build_object('token_id', ?::bigint)))",
                    sys,
+                   ^arg(:token_id)
+                 ) and
+                 fragment(
+                   """
+                   NOT EXISTS (
+                     SELECT 1 FROM keyfleet_app.graph_events AS e
+                     WHERE e.fleet_id = ? AND (e.payload ->> 'target') = ? AND e.type = 'patch.applied'
+                       AND (e.payload #> '{diff,sys,new,joined}') @>
+                         jsonb_build_array(jsonb_build_object('key', jsonb_build_object('token_id', ?::bigint)))
+                   )
+                   """,
+                   fleet_id,
+                   id,
                    ^arg(:token_id)
                  )
              )

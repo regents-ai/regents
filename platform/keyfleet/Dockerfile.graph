@@ -1,0 +1,32 @@
+FROM docker.io/library/gcc@sha256:9ca91b05c7b07d2979f16413e8b2cd6ec8a7c80ffca4121ccab0aeba33f90460 AS native
+FROM docker.io/library/debian@sha256:7ff6ba31527b9e336162fa061746c366c4b2032f4d2cff2078bea43f78efe3f8 AS slim
+FROM ghcr.io/astral-sh/uv@sha256:95f2aa1fe59274951cfe9b0cbc7972e879ff1004bc8945d130a32eb0dbd85945 AS uv
+# The graph host: a standalone CPython and the packages uv.lock pins, installed
+# from the sealed Python supply in the context without reaching the network.
+# The builder base is used for its git, which uv needs to check the pinned
+# ActiveGraph commit out of the supply's cache. The interpreter is a
+# self-contained build, so the virtual environment runs on the slim base as is.
+FROM native AS graph-host
+
+ENV UV_OFFLINE=1 \
+  UV_CACHE_DIR=/workspace/uv-cache \
+  UV_PYTHON_CACHE_DIR=/workspace/python-cache \
+  UV_PYTHON_INSTALL_DIR=/opt/python \
+  UV_PYTHON_PREFERENCE=only-managed \
+  UV_PROJECT_ENVIRONMENT=/opt/graph_host/.venv \
+  UV_COMPILE_BYTECODE=1 \
+  UV_LINK_MODE=copy
+WORKDIR /workspace/graph_host
+
+COPY --from=uv /uv /usr/local/bin/uv
+COPY --from=supply /uv-cache /workspace/uv-cache
+COPY --from=supply /python-cache /workspace/python-cache
+COPY graph_host/pyproject.toml graph_host/uv.lock graph_host/.python-version ./
+COPY graph_host/src src
+RUN --network=none uv python install && uv sync --frozen --no-dev --no-editable
+
+FROM slim AS graph-runtime
+COPY --from=graph-host /opt/python /opt/python
+COPY --from=graph-host /opt/graph_host/.venv /opt/graph_host/.venv
+COPY graph_host/third_party /opt/graph_host/third_party
+ENTRYPOINT ["/opt/graph_host/.venv/bin/python", "-m", "keyfleet_graph"]
