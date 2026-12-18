@@ -1,0 +1,30 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["lib"]
+
+# Same build identity as the frozen contracts/v1 project: Solidity 0.8.26, Cancun, optimizer 200,
+# via-IR, bytecode metadata disabled. The build is offline: dependencies and the compiler are
+# materialized before Forge runs (bootstrap-deps.py), never by it.
+solc = "0.8.26"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+via_ir = true
+bytecode_hash = "none"
+cbor_metadata = false
+offline = true
+ffi = false
+fs_permissions = []
+
+# The one Base endpoint alias. Its value stays an unresolved environment reference in every
+# committed file; the required offline gate never reads it.
+[rpc_endpoints]
+base = "${REGENT_BASE_RPC_URL}"
+
+# Lint applies to the shipped sources; test doubles and the lab script are exercised, not linted.
+[lint]
+ignore = ["test/**/*.sol", "script/**/*.sol"]
+exclude_lints = ["screaming-snake-case-immutable", "mixed-case-function", "unwrapped-modifier-logic"]
