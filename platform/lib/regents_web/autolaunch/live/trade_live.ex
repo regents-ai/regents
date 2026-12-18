@@ -103,7 +103,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
        |> assign_new(:session_lease, fn -> nil end)
        |> assign(PublicDocuments.page("/autolaunch/trade"))
        |> assign(
-         active_tab: normalize_tab(params["tab"]),
+         active_tab: trade_tab(params),
          wallet: nil,
          picker: nil,
          search: "",
@@ -129,7 +129,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
        |> assign(PublicDocuments.page("/autolaunch/trade"))
        |> assign(pair_from_params(params, chains))
        |> assign(
-         active_tab: normalize_tab(params["tab"]),
+         active_tab: trade_tab(params),
          chains: chains,
          wallet: nil,
          balances: @empty_balances,
@@ -170,23 +170,32 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   def handle_params(params, _uri, socket) do
     break_mode = BreakUiFixtures.resolve_mode(params, socket.assigns)
 
-    if BreakUiFixtures.active?(break_mode) do
-      socket =
-        socket
-        |> assign(active_tab: normalize_tab(params["tab"]), picker: nil)
-        |> maybe_apply_trade_break_mode(break_mode)
+    cond do
+      BreakUiFixtures.active?(break_mode) ->
+        socket =
+          socket
+          |> assign(active_tab: trade_tab(params), picker: nil)
+          |> maybe_apply_trade_break_mode(break_mode)
 
-      {:noreply, socket}
-    else
-      pair = pair_from_params(params, socket.assigns.chains)
-      ticker = if params["buy"] && !params["sell"], do: dual_ticker(pair.chain, pair.buy)
+        {:noreply, socket}
 
-      {:noreply,
-       socket
-       |> assign(active_tab: normalize_tab(params["tab"]), spread_symbol: ticker, picker: nil)
-       |> assign_metadata(pair, params)
-       |> apply_pair(pair)
-       |> schedule_refresh()}
+      trade_tab(params) == :overview ->
+        {:noreply,
+         socket
+         |> assign(PublicDocuments.page("/autolaunch/trade"))
+         |> assign(active_tab: :overview, picker: nil)
+         |> schedule_refresh()}
+
+      true ->
+        pair = pair_from_params(params, socket.assigns.chains)
+        ticker = if params["buy"] && !params["sell"], do: dual_ticker(pair.chain, pair.buy)
+
+        {:noreply,
+         socket
+         |> assign(active_tab: trade_tab(params), spread_symbol: ticker, picker: nil)
+         |> assign_metadata(pair, params)
+         |> apply_pair(pair)
+         |> schedule_refresh()}
     end
   end
 
@@ -403,7 +412,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
   defp schedule_refresh(s) do
     cancel_timer(s.assigns.refresh_timer)
 
-    if connected?(s) and not paused?(s.assigns) do
+    if connected?(s) and s.assigns.active_tab != :overview and not paused?(s.assigns) do
       assign(s,
         refresh_timer: Process.send_after(self(), :auto_refresh_quote, 15_000),
         refresh_at: System.system_time(:millisecond)
@@ -831,6 +840,12 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
         else: Enum.sort([{bps, Rpc.format_units(bps, 2) <> "%"} | @slippage_options])
       )
 
+  defp trade_tab(params) do
+    if Enum.any?(~w(tab chain sell buy amount slippage), &Map.has_key?(params, &1)),
+      do: normalize_tab(params["tab"]),
+      else: :overview
+  end
+
   defp normalize_tab("spreads"), do: :spreads
   defp normalize_tab("automations"), do: :automations
   defp normalize_tab(_), do: :swap
@@ -873,22 +888,38 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
     ~H"""
     <article id="trade-workspace" class="trade" phx-hook=".TradeHashTabs">
       <SwapForm.toast :if={@done} id="trade-done" title={@done.title} lines={[@done.line]} />
-      <header class="trade__header">
+      <RegentsWeb.Components.TradeGallery.gallery :if={@active_tab == :overview} />
+      <header :if={@active_tab != :overview} class="trade__header">
         <div class="trade__intro">
-          <h1>Trade</h1>
-          <p>
+          <.link patch="/autolaunch/trade" class="market-back">← All trade products</.link>
+          <h1>
+            {%{swap: "Swap", spreads: "Spreads & Planner", automations: "Automations & MCP"}[
+              @active_tab
+            ]}
+          </h1>
+          <p :if={@active_tab == :swap}>
             Compare live swap quotes on Base and Robinhood Chain.
             <.link navigate={~p"/autolaunch/stocks"}>Browse stocks</.link>
+            <span :if={Regents.Autolaunch.Options.Config.enabled?()}>
+              · <.link navigate={~p"/autolaunch/options"}>Compare options</.link>
+            </span>
           </p>
         </div>
         <P.last_read
+          :if={@active_tab == :swap}
           id="trade-read"
           at={@quote.ok? && valid_datetime(@quote.result.block.timestamp)}
           phx-click="refresh"
           label="Refresh live quotes"
         />
       </header>
-      <div id="trade-tabs" class="autolaunch-tabs" role="tablist" aria-label="Trade views">
+      <div
+        :if={@active_tab != :overview}
+        id="trade-tabs"
+        class="autolaunch-tabs"
+        role="tablist"
+        aria-label="Trade views"
+      >
         <button
           :for={
             {key, label} <- [
@@ -1240,11 +1271,26 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           <h2>Automations</h2>
           <% auto_limit = section_limit(@section_limits, "automations") %>
           <% shown_autos = Enum.take(@automations, auto_limit) %>
-          <ul>
-            <li :for={i <- shown_autos}>
-              <a href={i.bundle_url} title={i.title}>{i.title}</a> · <code>{i.cron}</code> UTC
-            </li>
-          </ul>
+          <table class="market-comparison" aria-label="Automation schedules" id="automation-schedules">
+            <thead>
+              <tr>
+                <th scope="col">Automation</th><th scope="col" class="market-comparison__amount">
+                  Schedule
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr :for={i <- shown_autos}>
+                <th scope="row">
+                  <a href={i.bundle_url} title={i.title}>{i.title}
+                  <Regent.Icons.icon name="arrow-up-right" /></a>
+                </th>
+                <td data-label="Schedule" class="market-comparison__amount">
+                  <span title={"Cron (UTC) · #{i.cron}"}>{i[:cadence] || i.cron}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
           <div :if={length(@automations) > length(shown_autos)} class="market-list__more">
             <p class="trade__label">
               Showing 1–{grouped_int(length(shown_autos))} of {grouped_int(length(@automations))} {pluralize(
@@ -1286,7 +1332,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
               const target = tabMap[hash]
               if (!target) return
               const btn = this.el.querySelector(`button[data-trade-tab="${target}"]`)
-              if (btn && btn.getAttribute("aria-selected") !== "true") {
+              if (btn?.getAttribute("aria-selected") !== "true") {
                 this.pushEvent("switch_tab", { tab: target }, () => {
                   requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView())
                 })
@@ -1598,25 +1644,58 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           <strong>{spread_freshness_label(@scan, @rows)}</strong> ·
           Reference prices per share for a ${grouped_decimal_str(@board.amount)} buy (not executable depth — scan or open a live quote before trading). Positive spreads mean Base costs more.
         </p>
-        <ol class="trade__board" aria-label="Spreads ranked by size">
-          <% spreads_limit = section_limit(@section_limits, "spreads") %>
-          <% shown_rows = Enum.take(@rows, spreads_limit) %>
-          <li :for={row <- shown_rows}>
-            <strong class="trade__ticker" title={row.ticker}><StockSelect.stock_logo stock={
-              %{symbol: row.ticker}
-            } />{row.ticker}</strong>
-            <span title={row.base_price_usd}><small>Base</small>{board_price(row.base_price_usd)} USDC</span>
-            <span title={row.robinhood_price_usd}><small>Robinhood</small>{board_price(
-              row.robinhood_price_usd
-            )} USDG</span>
-            <b class="trade__badge">{if row.spread_bps > 0, do: "+"}{grouped_int(row.spread_bps)} bps</b>
-            <div :if={t = cheaper_trade(row, @board.amount, @chains)} class="trade__route">
-              <strong>{t.name}</strong>
-              <.link patch={t.url} aria-label={"Trade #{row.ticker} on #{t.name}"}>Trade cheaper chain →</.link>
-            </div>
-            <span :if={row[:cheaper_chain] == "parity"}>Same price</span>
-          </li>
-        </ol>
+        <% spreads_limit = section_limit(@section_limits, "spreads") %>
+        <% shown_rows = Enum.take(@rows, spreads_limit) %>
+        <table
+          :if={shown_rows != []}
+          class="market-comparison trade__board"
+          aria-label="Spreads ranked by size"
+        >
+          <thead>
+            <tr>
+              <th scope="col">Stock</th>
+              <th scope="col" class="market-comparison__amount">Base</th>
+              <th scope="col" class="market-comparison__amount">Robinhood</th>
+              <th scope="col" class="market-comparison__amount">Spread</th>
+              <th scope="col">Lower price</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr :for={row <- shown_rows}>
+              <th scope="row">
+                <span class="trade__ticker" title={row.ticker}><StockSelect.stock_logo stock={
+                  %{symbol: row.ticker}
+                } />{row.ticker}</span>
+              </th>
+              <td data-label="Base" class="market-comparison__amount" title={row.base_price_usd}>
+                {board_price(row.base_price_usd)} USDC
+              </td>
+              <td
+                data-label="Robinhood"
+                class="market-comparison__amount"
+                title={row.robinhood_price_usd}
+              >
+                {board_price(row.robinhood_price_usd)} USDG
+              </td>
+              <td data-label="Spread" class="market-comparison__amount">
+                <b class="trade__badge">{if row.spread_bps > 0, do: "+"}{grouped_int(row.spread_bps)} bps</b>
+              </td>
+              <td data-label="Lower price">
+                <%= if t = cheaper_trade(row, @board.amount, @chains) do %>
+                  <.link patch={t.url} aria-label={"Trade #{row.ticker} on #{t.name}"}>
+                    {t.name} <Regent.Icons.icon name="arrow-right" />
+                  </.link>
+                <% else %>
+                  {Map.get(
+                    %{"base" => "Base", "robinhood" => "Robinhood", "parity" => "Same price"},
+                    row[:cheaper_chain],
+                    "Unavailable"
+                  )}
+                <% end %>
+              </td>
+            </tr>
+          </tbody>
+        </table>
         <div :if={length(@rows) > length(shown_rows)} class="market-list__more">
           <p class="trade__label">
             Showing 1–{grouped_int(length(shown_rows))} of {grouped_int(length(@rows))} {pluralize(
@@ -1784,15 +1863,29 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
           <% candidates = plan.comparison[:candidates] || [] %>
           <% cand_limit = section_limit(@section_limits, "candidates") %>
           <% shown_candidates = Enum.take(candidates, cand_limit) %>
-          <ul :if={candidates != []}>
-            <li :for={row <- shown_candidates}>
-              {row.product} · {if row.uplift_bps,
-                do: "#{grouped_int(row.uplift_bps)} bps uplift",
-                else: "APY needed"}
-              <% breakeven = row.gas_breakeven_days && round_decimal(row.gas_breakeven_days, 2) %>
-              <span :if={breakeven}> · {breakeven} {pluralize(breakeven, "day", "days")} to recover gas</span>
-            </li>
-          </ul>
+          <table :if={candidates != []} class="market-comparison" aria-label="Yield comparison">
+            <thead>
+              <tr>
+                <th scope="col">Product</th>
+                <th scope="col" class="market-comparison__amount">Yield change</th>
+                <th scope="col" class="market-comparison__amount">Time to recover gas</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr :for={row <- shown_candidates}>
+                <th scope="row">{row.product}</th>
+                <td data-label="Yield change" class="market-comparison__amount">
+                  {if row.uplift_bps, do: "#{grouped_int(row.uplift_bps)} bps", else: "APY needed"}
+                </td>
+                <td data-label="Time to recover gas" class="market-comparison__amount">
+                  <% breakeven = row.gas_breakeven_days && round_decimal(row.gas_breakeven_days, 2) %>
+                  {if breakeven,
+                    do: "#{breakeven} #{pluralize(breakeven, "day", "days")}",
+                    else: "Unknown"}
+                </td>
+              </tr>
+            </tbody>
+          </table>
           <div :if={length(candidates) > length(shown_candidates)} class="market-list__more">
             <p class="trade__label">
               Showing 1–{grouped_int(length(shown_candidates))} of {grouped_int(length(candidates))} {pluralize(

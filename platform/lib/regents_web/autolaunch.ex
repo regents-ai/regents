@@ -24,6 +24,8 @@ defmodule RegentsWeb.Autolaunch do
       MarketApiController,
       MarketPageLive,
       OpenApi,
+      OptionsController,
+      OptionsLive,
       PortfolioLive,
       Prelaunch,
       PublicDocuments,
