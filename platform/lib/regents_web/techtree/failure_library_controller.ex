@@ -32,6 +32,7 @@ defmodule RegentsWeb.Techtree.FailureLibraryController do
 
     conn
     |> ExactResponse.put_api_headers()
+    |> put_resp_header("vary", "Authorization, Cookie")
     |> put_resp_header(
       "cache-control",
       if(actor, do: "private, no-store", else: "public, max-age=60")
@@ -57,6 +58,7 @@ defmodule RegentsWeb.Techtree.FailureLibraryController do
 
     conn
     |> ExactResponse.put_api_headers()
+    |> put_resp_header("vary", "Authorization, Cookie")
     |> put_resp_header(
       "cache-control",
       if(actor, do: "private, no-store", else: "public, max-age=60")
@@ -83,7 +85,7 @@ defmodule RegentsWeb.Techtree.FailureLibraryController do
       end
 
     db_mine =
-      case actor do
+      case normalize_human_actor(actor) do
         %Human{} = human ->
           case Outage.read(fn -> Diagnostics.list_my_failure_cards(actor: human) end) do
             {:ok, {:ok, rows}} -> Enum.map(rows, &serialize_card/1)
@@ -96,7 +98,7 @@ defmodule RegentsWeb.Techtree.FailureLibraryController do
 
     (db_mine ++ db_public ++ Ingest.public_showcase_cards())
     |> Enum.uniq_by(& &1.id)
-    |> filter_cards(params)
+    |> filter_cards_list(params)
   end
 
   @doc false
@@ -109,7 +111,7 @@ defmodule RegentsWeb.Techtree.FailureLibraryController do
       end
 
     db_mine =
-      case actor do
+      case normalize_human_actor(actor) do
         %Human{} = human ->
           case Outage.read(fn -> Diagnostics.list_my_failure_detectors(actor: human) end) do
             {:ok, {:ok, rows}} -> Enum.map(rows, &serialize_detector/1)
@@ -122,8 +124,16 @@ defmodule RegentsWeb.Techtree.FailureLibraryController do
 
     (db_mine ++ db_public ++ Ingest.public_showcase_detectors())
     |> Enum.uniq_by(& &1.id)
-    |> filter_detectors(params)
+    |> filter_detectors_list(params)
   end
+
+  @doc false
+  @spec filter_cards_list([map()], map()) :: [map()]
+  def filter_cards_list(cards, params), do: filter_cards(cards, params)
+
+  @doc false
+  @spec filter_detectors_list([map()], map()) :: [map()]
+  def filter_detectors_list(detectors, params), do: filter_detectors(detectors, params)
 
   defp serialize_card(card) do
     %{
@@ -227,13 +237,18 @@ defmodule RegentsWeb.Techtree.FailureLibraryController do
 
   defp clean_filter(_), do: nil
 
-  defp resolve_human_actor(%{actor: %Human{} = human}), do: human
-
-  defp resolve_human_actor(%{actor: %Agent{human_account_id: id}}) when is_integer(id),
-    do: %Human{human_account_id: id}
+  defp resolve_human_actor(%{actor: actor}), do: normalize_human_actor(actor)
 
   defp resolve_human_actor(%{current_human_account: %{id: id}}) when is_integer(id),
     do: %Human{human_account_id: id}
 
   defp resolve_human_actor(_), do: nil
+
+  defp normalize_human_actor(%Human{} = human), do: human
+
+  defp normalize_human_actor(%Agent{pairing: :paired, human_account_id: id})
+       when is_integer(id),
+       do: %Human{human_account_id: id}
+
+  defp normalize_human_actor(_), do: nil
 end

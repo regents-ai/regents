@@ -364,7 +364,9 @@ techtree_stripe_opts =
     webhook_secret: techtree_stripe_webhook,
     skills_price_id: System.get_env("TECHTREE_STRIPE_SKILLS_PRICE_ID"),
     environments_price_id: System.get_env("TECHTREE_STRIPE_ENVIRONMENTS_PRICE_ID"),
-    evals_price_id: System.get_env("TECHTREE_STRIPE_AGENT_BENCH_PRICE_ID"),
+    evals_price_id:
+      System.get_env("TECHTREE_STRIPE_EVALS_PRICE_ID") ||
+        System.get_env("TECHTREE_STRIPE_AGENT_BENCH_PRICE_ID"),
     trace_autofa_price_id: System.get_env("TECHTREE_STRIPE_TRACE_AUTOFA_PRICE_ID"),
     accepted_price_ids:
       (System.get_env("TECHTREE_STRIPE_ACCEPTED_PRICE_IDS") || "")

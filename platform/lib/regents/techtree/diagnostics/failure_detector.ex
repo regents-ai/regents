@@ -20,13 +20,51 @@ defmodule Regents.Techtree.Diagnostics.FailureDetector do
   @visibilities ~w(private public)
   @detector_kinds ~w(python_ast_audited regex_rule trace_rubric)
 
-  @forbidden_source_patterns [
-    {"forbidden import (os/sys/subprocess/network/io)",
-     ~r/\b(?:import|from)\s+(?:os|sys|subprocess|socket|urllib|http|requests|httpx|pathlib|shutil|ctypes|pickle|marshal|importlib|builtins|pty|fcntl|signal|multiprocessing|threading)\b/},
-    {"forbidden dynamic or file call",
-     ~r/\b(?:eval|exec|compile|open|__import__|getattr|setattr|delattr|globals|locals|breakpoint|input)\s*\(/},
-    {"dunder attribute escape", ~r/__[a-zA-Z0-9_]+__/}
-  ]
+  @allowed_imports MapSet.new(~w(
+    collections
+    dataclasses
+    datetime
+    functools
+    itertools
+    json
+    math
+    re
+    statistics
+    string
+    typing
+  ))
+
+  @forbidden_identifiers MapSet.new(~w(
+    eval
+    exec
+    compile
+    open
+    __import__
+    getattr
+    setattr
+    delattr
+    globals
+    locals
+    vars
+    dir
+    breakpoint
+    input
+    memoryview
+    type
+    object
+    super
+    classmethod
+    staticmethod
+    property
+    help
+    exit
+    quit
+    copyright
+    credits
+    license
+  ))
+
+  @dunder_pattern ~r/\b__[A-Za-z0-9_]+__\b/
 
   postgres do
     table "failure_detectors"
@@ -85,12 +123,12 @@ defmodule Regents.Techtree.Diagnostics.FailureDetector do
 
     read :public_list do
       filter expr(visibility == "public")
-      prepare build(sort: [f1_score: :desc, inserted_at: :desc])
+      prepare build(sort: [f1_score: :desc, inserted_at: :desc], limit: 200)
     end
 
     read :mine do
       filter expr(human_account_id == ^actor(:human_account_id))
-      prepare build(sort: [inserted_at: :desc, id: :desc])
+      prepare build(sort: [inserted_at: :desc, id: :desc], limit: 200)
     end
   end
 
@@ -113,6 +151,7 @@ defmodule Regents.Techtree.Diagnostics.FailureDetector do
     end
 
     policy action([:set_visibility, :destroy]) do
+      forbid_unless actor_attribute_equals(:role, :human)
       authorize_if expr(human_account_id == ^actor(:human_account_id))
     end
   end
@@ -169,7 +208,13 @@ defmodule Regents.Techtree.Diagnostics.FailureDetector do
     define :destroy_failure_detector, action: :destroy
   end
 
-  @doc "Checks Python detector source for forbidden imports, dynamic calls, and live secrets."
+  @doc """
+  Statically audits Python detector source against a strict stdlib import
+  allowlist, forbidden runtime builtins/identifiers, dunder escapes, and live
+  secrets. Strips Python comments and string literals before statement/token
+  inspection so aliased calls (`f = open`) and multi-imports (`import re, os`)
+  cannot slip past.
+  """
   @spec validate_safe_detector_source(String.t()) :: :ok | {:error, keyword()}
   def validate_safe_detector_source(code) when is_binary(code) do
     cond do
@@ -180,14 +225,133 @@ defmodule Regents.Techtree.Diagnostics.FailureDetector do
         {:secret, label} = Intake.scan_for_secrets(code)
         {:error, field: :source_code, message: "cannot contain live secret material (#{label})"}
 
-      violation =
-          Enum.find_value(@forbidden_source_patterns, fn {label, regex} ->
-            if Regex.match?(regex, code), do: label, else: nil
-          end) ->
-        {:error, field: :source_code, message: "rejected by detector safety audit: #{violation}"}
+      true ->
+        sanitized = strip_python_strings_and_comments(code)
+
+        case audit_sanitized_python(sanitized) do
+          :ok ->
+            :ok
+
+          {:error, reason} ->
+            {:error, field: :source_code, message: "rejected by detector safety audit: #{reason}"}
+        end
+    end
+  end
+
+  defp audit_sanitized_python(sanitized) do
+    with :ok <- check_dunders(sanitized),
+         :ok <- check_imports(sanitized) do
+      check_forbidden_identifiers(sanitized)
+    end
+  end
+
+  defp check_dunders(sanitized) do
+    if Regex.match?(@dunder_pattern, sanitized),
+      do: {:error, "dunder attribute escape"},
+      else: :ok
+  end
+
+  defp check_imports(sanitized) do
+    sanitized
+    |> String.replace("\\\n", " ")
+    |> String.split(~r/[\r\n;]+/, trim: true)
+    |> Enum.reduce_while(:ok, fn stmt, :ok ->
+      case check_import_statement(String.trim(stmt)) do
+        :ok -> {:cont, :ok}
+        err -> {:halt, err}
+      end
+    end)
+  end
+
+  defp check_import_statement(stmt) do
+    cond do
+      Regex.match?(~r/^from\s+/, stmt) ->
+        case Regex.run(~r/^from\s+([A-Za-z_][A-Za-z0-9_.]*)\s+import\b/, stmt) do
+          [_, mod] -> check_allowed_module(mod)
+          _ -> {:error, "relative or unparseable import statement"}
+        end
+
+      Regex.match?(~r/^import\s+/, stmt) ->
+        rest = Regex.replace(~r/^import\s+/, stmt, "")
+
+        rest
+        |> String.split(",", trim: true)
+        |> Enum.reduce_while(:ok, fn part, :ok ->
+          case Regex.run(
+                 ~r/^\s*([A-Za-z_][A-Za-z0-9_.]*)(?:\s+as\s+[A-Za-z_][A-Za-z0-9_]*)?\s*$/,
+                 part
+               ) do
+            [_, mod] ->
+              case check_allowed_module(mod) do
+                :ok -> {:cont, :ok}
+                err -> {:halt, err}
+              end
+
+            _ ->
+              {:halt, {:error, "unparseable import clause"}}
+          end
+        end)
+
+      Regex.match?(~r/\b(?:import|from)\b/, stmt) ->
+        # Allow Python comprehension/exception syntax (`raise ... from ...`, `yield from`)
+        # only when `import` is absent.
+        if Regex.match?(~r/\bimport\b/, stmt),
+          do: {:error, "inline or nested import statement"},
+          else: :ok
 
       true ->
         :ok
     end
   end
+
+  defp check_allowed_module(mod) do
+    root = mod |> String.split(".") |> hd()
+
+    if MapSet.member?(@allowed_imports, root) do
+      :ok
+    else
+      {:error, "disallowed import (#{mod})"}
+    end
+  end
+
+  defp check_forbidden_identifiers(sanitized) do
+    case Regex.scan(~r/\b([A-Za-z_][A-Za-z0-9_]*)\b/, sanitized)
+         |> Enum.find_value(fn [_, ident] ->
+           if MapSet.member?(@forbidden_identifiers, ident), do: ident, else: nil
+         end) do
+      nil -> :ok
+      ident -> {:error, "forbidden dynamic or I/O identifier (#{ident})"}
+    end
+  end
+
+  defp strip_python_strings_and_comments(code) do
+    do_strip(code, []) |> IO.iodata_to_binary()
+  end
+
+  defp do_strip(<<>>, acc), do: Enum.reverse(acc)
+  defp do_strip(<<"#", rest::binary>>, acc), do: do_strip(skip_line(rest), ["\n" | acc])
+
+  defp do_strip(<<"\"\"\"", rest::binary>>, acc),
+    do: do_strip(skip_triple(rest, "\""), [" " | acc])
+
+  defp do_strip(<<"'''", rest::binary>>, acc), do: do_strip(skip_triple(rest, "'"), [" " | acc])
+  defp do_strip(<<"\"", rest::binary>>, acc), do: do_strip(skip_single(rest, ?"), [" " | acc])
+  defp do_strip(<<"'", rest::binary>>, acc), do: do_strip(skip_single(rest, ?'), [" " | acc])
+  defp do_strip(<<c::utf8, rest::binary>>, acc), do: do_strip(rest, [<<c::utf8>> | acc])
+
+  defp skip_line(<<>>), do: <<>>
+  defp skip_line(<<"\n", rest::binary>>), do: rest
+  defp skip_line(<<_::utf8, rest::binary>>), do: skip_line(rest)
+
+  defp skip_triple(<<>>, _q), do: <<>>
+  defp skip_triple(<<"\\", _::utf8, rest::binary>>, q), do: skip_triple(rest, q)
+  defp skip_triple(<<"\"\"\"", rest::binary>>, "\""), do: rest
+  defp skip_triple(<<"'''", rest::binary>>, "'"), do: rest
+  defp skip_triple(<<_::utf8, rest::binary>>, q), do: skip_triple(rest, q)
+
+  defp skip_single(<<>>, _q), do: <<>>
+  defp skip_single(<<"\\", _::utf8, rest::binary>>, q), do: skip_single(rest, q)
+  defp skip_single(<<"\n", rest::binary>>, _q), do: rest
+  defp skip_single(<<q::utf8, rest::binary>>, q), do: rest
+  defp skip_single(<<_::utf8, rest::binary>>, q), do: skip_single(rest, q)
 end

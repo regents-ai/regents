@@ -67,13 +67,28 @@ defmodule Regents.Autolaunch.Options.Adapters.GreekHoldings do
     end
   end
 
+  @balance_batch_size 64
+
   # A Base node can report a new head before its read replicas know it.
   # Retry once on the same hash, never combine answers from different heads.
+  defp balances([], _block, _rpc), do: {:ok, []}
+
   defp balances(reads, block, rpc) do
-    case Multicall.read(reads, block, rpc) do
+    reads
+    |> Enum.chunk_every(@balance_batch_size)
+    |> Enum.reduce_while({:ok, []}, fn batch, {:ok, acc} ->
+      case read_batch_with_retry(batch, block, rpc) do
+        {:ok, results} -> {:cont, {:ok, acc ++ results}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp read_batch_with_retry(batch, block, rpc) do
+    case Multicall.read(batch, block, rpc) do
       {:error, :chain_unavailable} ->
         Process.sleep(500)
-        with {:ok, true} <- Rpc.canonical?(block, rpc), do: Multicall.read(reads, block, rpc)
+        with {:ok, true} <- Rpc.canonical?(block, rpc), do: Multicall.read(batch, block, rpc)
 
       result ->
         result

@@ -86,12 +86,12 @@ defmodule Regents.Techtree.Diagnostics.FailureCard do
 
     read :public_list do
       filter expr(visibility == "public")
-      prepare build(sort: [inserted_at: :desc, id: :desc])
+      prepare build(sort: [inserted_at: :desc, id: :desc], limit: 200)
     end
 
     read :mine do
       filter expr(human_account_id == ^actor(:human_account_id))
-      prepare build(sort: [inserted_at: :desc, id: :desc])
+      prepare build(sort: [inserted_at: :desc, id: :desc], limit: 200)
     end
   end
 
@@ -114,6 +114,7 @@ defmodule Regents.Techtree.Diagnostics.FailureCard do
     end
 
     policy action([:set_visibility, :destroy]) do
+      forbid_unless actor_attribute_equals(:role, :human)
       authorize_if expr(human_account_id == ^actor(:human_account_id))
     end
   end
@@ -126,7 +127,14 @@ defmodule Regents.Techtree.Diagnostics.FailureCard do
     validate one_of(:recommended_lane, @recommended_lanes)
 
     validate fn changeset, _context ->
-      validate_no_secrets(changeset, [:title, :summary_md, :benchmark, :harness])
+      validate_no_secrets(changeset, [
+        :title,
+        :summary_md,
+        :benchmark,
+        :harness,
+        :model_under_test,
+        :evidence_meta
+      ])
     end
   end
 
@@ -218,6 +226,26 @@ defmodule Regents.Techtree.Diagnostics.FailureCard do
       {:secret, label} ->
         {:halt, {:error, field: field, message: "cannot contain live secret material (#{label})"}}
     end
+  end
+
+  defp check_field_secret(val, field) when is_map(val) do
+    Enum.reduce_while(val, {:cont, :ok}, fn {k, v}, _acc ->
+      with {:cont, :ok} <- check_field_secret(to_string(k), field),
+           {:cont, :ok} <- check_field_secret(v, field) do
+        {:cont, {:cont, :ok}}
+      else
+        {:halt, err} -> {:halt, {:halt, err}}
+      end
+    end)
+  end
+
+  defp check_field_secret(val, field) when is_list(val) do
+    Enum.reduce_while(val, {:cont, :ok}, fn item, _acc ->
+      case check_field_secret(item, field) do
+        {:cont, :ok} -> {:cont, {:cont, :ok}}
+        {:halt, err} -> {:halt, {:halt, err}}
+      end
+    end)
   end
 
   defp check_field_secret(_val, _field), do: {:cont, :ok}

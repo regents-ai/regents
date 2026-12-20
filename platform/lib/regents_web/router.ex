@@ -197,6 +197,13 @@ defmodule RegentsWeb.Router do
     plug :resolve_optional_person_or_agent
   end
 
+  # Optional read-only caller resolution for tenant-aware public feeds such as
+  # Failure Library & Detectors (returns public entries when anonymous, plus
+  # private entries when signed in as a human or paired SIWA agent).
+  pipeline :techtree_optional_read_auth do
+    plug :resolve_optional_person_or_agent
+  end
+
   # The profile API's owner: the person signed in here, with the forms token on a
   # change, or the person a paired agent acts for (RegentsWeb.Account.ProfileOwner).
   pipeline :profile_owner do
@@ -1008,14 +1015,18 @@ defmodule RegentsWeb.Router do
     get "/trace-diagnosis/mpp/:id", SkillsX402Controller, :show
     get "/trace-diagnosis/stripe/:id", SkillsX402Controller, :show
     get "/trace-diagnosis/:id", SkillsX402Controller, :show
-    get "/failures", FailureLibraryController, :index
-    get "/detectors", FailureLibraryController, :detectors
     get "/environments", EnvironmentsController, :api_index
     get "/environments/:id", EnvironmentsController, :api_show
     get "/skills/:root_digest", PublishedSkillController, :show
     get "/formal-proofs", FormalProofsController, :index
     get "/formal-proofs/:digest", FormalProofsController, :show
     post "/upload-preflight", AccountOrdersController, :upload_preflight
+  end
+
+  scope "/api/v1/techtree", RegentsWeb.Techtree do
+    pipe_through [:api, :techtree_optional_read_auth]
+    get "/failures", FailureLibraryController, :index
+    get "/detectors", FailureLibraryController, :detectors
   end
 
   # Binary .tar.gz downloads and live SSE streams for Skill Uplift orders must

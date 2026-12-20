@@ -356,6 +356,108 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
         assert limited_conn.status == 429
         assert Plug.Conn.get_resp_header(limited_conn, "retry-after") == ["60"]
         assert Jason.decode!(limited_conn.resp_body)["error"] == "render_rate_limited"
+
+        # Polling an in-flight async render (both mp4 and gif) from the same IP must
+        # never burn extra rate quota or return HTTP 429 while the render is active.
+        ShareMedia.clear()
+        poll_ip = {10, 249, 5, 42}
+        parent = self()
+
+        defmodule SlowStubRenderer do
+          def render_both(_story) do
+            send(Process.whereis(:share_card_slow_test_owner), {:render_started, self()})
+
+            receive do
+              :release_render ->
+                {:ok, %{mp4: "slow-mp4", gif: "slow-gif", metrics: %{duration_ms: 10}}}
+            after
+              5_000 -> {:error, :timeout}
+            end
+          end
+        end
+
+        Process.register(parent, :share_card_slow_test_owner)
+        Application.put_env(:regents, :share_media_renderer, SlowStubRenderer)
+
+        try do
+          first_mp4 =
+            %{
+              Plug.Test.conn(
+                :get,
+                "/techtree/share/experiment/#{@improved_exp_id}/share.mp4?async=1"
+              )
+              | remote_ip: poll_ip
+            }
+            |> Endpoint.call(Endpoint.init([]))
+
+          assert first_mp4.status == 202
+
+          assert_receive {:render_started, worker_pid}, 2_000
+
+          for _round <- 1..6 do
+            mp4_poll =
+              %{
+                Plug.Test.conn(
+                  :get,
+                  "/techtree/share/experiment/#{@improved_exp_id}/share.mp4?async=1"
+                )
+                | remote_ip: poll_ip
+              }
+              |> Endpoint.call(Endpoint.init([]))
+
+            gif_poll =
+              %{
+                Plug.Test.conn(
+                  :get,
+                  "/techtree/share/experiment/#{@improved_exp_id}/share.gif?async=1"
+                )
+                | remote_ip: poll_ip
+              }
+              |> Endpoint.call(Endpoint.init([]))
+
+            assert mp4_poll.status == 202
+            assert gif_poll.status == 202
+          end
+
+          send(worker_pid, :release_render)
+
+          # Wait briefly for render_done to populate ETS, then verify both hit 200
+          Enum.reduce_while(1..20, nil, fn _, _ ->
+            c =
+              %{
+                Plug.Test.conn(
+                  :get,
+                  "/techtree/share/experiment/#{@improved_exp_id}/share.mp4?async=1"
+                )
+                | remote_ip: poll_ip
+              }
+              |> Endpoint.call(Endpoint.init([]))
+
+            if c.status == 200 do
+              {:halt, assert(c.resp_body == "slow-mp4")}
+            else
+              Process.sleep(15)
+              {:cont, nil}
+            end
+          end)
+
+          gif_done =
+            %{
+              Plug.Test.conn(
+                :get,
+                "/techtree/share/experiment/#{@improved_exp_id}/share.gif?async=1"
+              )
+              | remote_ip: poll_ip
+            }
+            |> Endpoint.call(Endpoint.init([]))
+
+          assert gif_done.status == 200
+          assert gif_done.resp_body == "slow-gif"
+        after
+          if Process.whereis(:share_card_slow_test_owner) == parent do
+            Process.unregister(:share_card_slow_test_owner)
+          end
+        end
       after
         ShareMedia.clear()
 

@@ -26,20 +26,16 @@ defmodule RegentsWeb.Techtree.FailureLibraryLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    actor = safe_human_actor(socket)
-    cards = FailureLibraryController.list_cards(%{}, actor)
-    detectors = FailureLibraryController.list_detectors(%{}, actor)
-
     {:ok,
      assign(socket,
        page_title: "Failure Library & Detectors · Techtree",
        fault_family: "all",
        query: "",
        families: @families,
-       cards: cards,
-       detectors: detectors,
-       total_cards: length(cards),
-       total_detectors: length(detectors)
+       cards: [],
+       detectors: [],
+       total_cards: 0,
+       total_detectors: 0
      )}
   end
 
@@ -49,19 +45,30 @@ defmodule RegentsWeb.Techtree.FailureLibraryLive do
     q = String.trim(params["q"] || "")
     actor = safe_human_actor(socket)
 
+    all_cards = FailureLibraryController.list_cards(%{}, actor)
+    all_detectors = FailureLibraryController.list_detectors(%{}, actor)
+
     cards =
-      FailureLibraryController.list_cards(
-        %{"fault_family" => family, "q" => q},
-        actor
+      FailureLibraryController.filter_cards_list(
+        all_cards,
+        %{"fault_family" => family, "q" => q}
       )
 
     detectors =
-      FailureLibraryController.list_detectors(
-        %{"q" => q},
-        actor
+      FailureLibraryController.filter_detectors_list(
+        all_detectors,
+        %{"q" => q}
       )
 
-    {:noreply, assign(socket, fault_family: family, query: q, cards: cards, detectors: detectors)}
+    {:noreply,
+     assign(socket,
+       fault_family: family,
+       query: q,
+       cards: cards,
+       detectors: detectors,
+       total_cards: length(all_cards),
+       total_detectors: length(all_detectors)
+     )}
   end
 
   @impl true
@@ -121,7 +128,7 @@ defmodule RegentsWeb.Techtree.FailureLibraryLive do
         id="failures-opening"
         eyebrow="Techtree · Automated Failure Analysis (NVIDIA AutoFA)"
         title="Agent Failure Library &amp; Audited Detectors"
-        line="Inspect recurring agent failure modes across Scale AI's 53-leaf Interaction-Centric Taxonomy (Model, Environment, Grader, External) paired with AST-audited Python regression detectors and direct Techtree uplift remediation routes."
+        line="Inspect recurring agent failure modes across Scale AI's 53-leaf Interaction-Centric Taxonomy (Model, Environment, Grader, External) paired with statically audited Python regression detectors and direct Techtree uplift remediation routes."
         more="Diagnose your own Harbor, NeMo Gym, nemo-relay, or Verifiers traces permissionlessly via POST /api/v1/techtree/trace-diagnosis ($1.00 classify / $5.00 discover across Base x402, Tempo MPP, Stripe MPP, and Stripe Checkout)."
         shape={2}
         icon="shield"
@@ -284,10 +291,12 @@ defmodule RegentsWeb.Techtree.FailureLibraryLive do
         class="mk-section proc-section"
         aria-labelledby="failures-detectors-heading"
       >
-        <h2 id="failures-detectors-heading">AST-Audited Python Detectors ({length(@detectors)})</h2>
+        <h2 id="failures-detectors-heading">
+          Statically Audited Python Detectors ({length(@detectors)})
+        </h2>
         <p class="project-note">
-          Every detector is verified free of filesystem, subprocess, network, and dynamic execution
-          primitives before storage and bound by SHA-256.
+          Every stored detector passes a strict stdlib import allowlist and forbidden-builtin
+          static check before storage and is bound by SHA-256.
         </p>
 
         <div class="account-stack">
@@ -296,8 +305,17 @@ defmodule RegentsWeb.Techtree.FailureLibraryLive do
               <h3>
                 <code>{det.leaf_code}</code> · {det.name}
               </h3>
-              <Primitives.status tone="success">
+              <Primitives.status
+                :if={is_number(det.f1_score) and det.f1_score > 0.0}
+                tone="success"
+              >
                 F1 {rate_pct(det.f1_score)}
+              </Primitives.status>
+              <Primitives.status
+                :if={not is_number(det.f1_score) or det.f1_score <= 0.0}
+                tone="neutral"
+              >
+                Unscored
               </Primitives.status>
             </div>
             <p class="project-note">{det.description}</p>

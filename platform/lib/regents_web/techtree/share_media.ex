@@ -6,7 +6,7 @@ defmodule RegentsWeb.Techtree.ShareMedia do
 
   Two callers asking for the same output share one render pass that produces
   both the MP4 and the GIF together, then caches both in ETS (LRU bounded at
-  96 MB, 24h TTL).
+  48 MB, 24h TTL).
 
   - `:sync` mode (used by social preview crawlers and direct download links)
     waits for the single-flight render and returns `{:ok, bytes}` directly.
@@ -28,6 +28,7 @@ defmodule RegentsWeb.Techtree.ShareMedia do
   @max_queue_depth 4
   @rate_window_s 300
   @max_uncached_per_ip 4
+  @max_rate_entries 4_096
 
   @type media_kind :: :mp4 | :gif
 
@@ -72,10 +73,12 @@ defmodule RegentsWeb.Techtree.ShareMedia do
   end
 
   defp fetch_miss(story, kind, opts) do
-    with :ok <- check_miss_policy(opts) do
+    with :ok <- check_crawler_policy(opts) do
+      client_key = Keyword.get(opts, :client_key)
+
       case Keyword.get(opts, :mode, :sync) do
-        :async -> GenServer.call(__MODULE__, {:enqueue_async, story, kind}, 15_000)
-        :sync -> GenServer.call(__MODULE__, {:await, story, kind}, @sync_timeout_ms)
+        :async -> GenServer.call(__MODULE__, {:enqueue_async, story, kind, client_key}, 15_000)
+        :sync -> GenServer.call(__MODULE__, {:await, story, kind, client_key}, @sync_timeout_ms)
       end
     end
   end
@@ -109,38 +112,39 @@ defmodule RegentsWeb.Techtree.ShareMedia do
        active: nil,
        queue: :queue.new(),
        queued_keys: MapSet.new(),
-       waiters: %{}
+       waiters: %{},
+       last_pruned_bucket: nil
      }}
   end
 
   @impl true
-  def handle_call({:enqueue_async, %{cache_key: key} = story, kind}, _from, state) do
+  def handle_call({:enqueue_async, %{cache_key: key} = story, kind, client_key}, _from, state) do
     case lookup({kind, key}) do
       {:ok, bytes} ->
         {:reply, {:ok, bytes}, state}
 
       :miss ->
-        case ensure_scheduled(state, story) do
+        case ensure_scheduled(state, story, client_key) do
           {:ok, next_state, ahead} -> {:reply, {:waiting, ahead}, next_state}
-          {:error, :busy} -> {:reply, {:error, :busy}, state}
+          {:error, reason, next_state} -> {:reply, {:error, reason}, next_state}
         end
     end
   end
 
   @impl true
-  def handle_call({:await, %{cache_key: key} = story, kind}, from, state) do
+  def handle_call({:await, %{cache_key: key} = story, kind, client_key}, from, state) do
     case lookup({kind, key}) do
       {:ok, bytes} ->
         {:reply, {:ok, bytes}, state}
 
       :miss ->
-        case ensure_scheduled(state, story) do
+        case ensure_scheduled(state, story, client_key) do
           {:ok, next_state, _ahead} ->
             waiters = Map.update(next_state.waiters, key, [{from, kind}], &[{from, kind} | &1])
             {:noreply, %{next_state | waiters: waiters}}
 
-          {:error, :busy} ->
-            {:reply, {:error, :busy}, state}
+          {:error, reason, next_state} ->
+            {:reply, {:error, reason}, next_state}
         end
     end
   end
@@ -173,27 +177,34 @@ defmodule RegentsWeb.Techtree.ShareMedia do
 
   # --- Queue & cache internals ------------------------------------------------
 
-  defp ensure_scheduled(%{active: %{key: key}} = state, %{cache_key: key}), do: {:ok, state, 0}
+  defp ensure_scheduled(%{active: %{key: key}} = state, %{cache_key: key}, _client_key),
+    do: {:ok, state, 0}
 
-  defp ensure_scheduled(state, %{cache_key: key} = story) do
+  defp ensure_scheduled(state, %{cache_key: key} = story, client_key) do
     cond do
       MapSet.member?(state.queued_keys, key) ->
         ahead = queue_position(state.queue, key) + if(state.active, do: 1, else: 0)
         {:ok, state, ahead}
 
       :queue.len(state.queue) >= @max_queue_depth ->
-        {:error, :busy}
+        {:error, :busy, state}
 
       true ->
-        ahead = :queue.len(state.queue) + if(state.active, do: 1, else: 0)
+        case check_client_rate(state, client_key) do
+          {:ok, state} ->
+            ahead = :queue.len(state.queue) + if(state.active, do: 1, else: 0)
 
-        state = %{
-          state
-          | queue: :queue.in({key, story}, state.queue),
-            queued_keys: MapSet.put(state.queued_keys, key)
-        }
+            state = %{
+              state
+              | queue: :queue.in({key, story}, state.queue),
+                queued_keys: MapSet.put(state.queued_keys, key)
+            }
 
-        {:ok, maybe_start_next(state), ahead}
+            {:ok, maybe_start_next(state), ahead}
+
+          {:error, :rate_limited, state} ->
+            {:error, :rate_limited, state}
+        end
     end
   end
 
@@ -278,34 +289,38 @@ defmodule RegentsWeb.Techtree.ShareMedia do
     :ok
   end
 
-  defp check_miss_policy(opts) do
-    cond do
-      Keyword.get(opts, :crawler?, false) ->
-        {:error, :crawler_disallowed}
+  defp check_crawler_policy(opts) do
+    if Keyword.get(opts, :crawler?, false), do: {:error, :crawler_disallowed}, else: :ok
+  end
 
-      is_binary(opts[:client_key]) and :ets.whereis(@rate_table) != :undefined ->
-        check_client_rate(opts[:client_key])
+  defp check_client_rate(state, client_key) when is_binary(client_key) do
+    if :ets.whereis(@rate_table) == :undefined do
+      {:ok, state}
+    else
+      now = System.monotonic_time(:second)
+      bucket = Integer.floor_div(now, @rate_window_s)
 
-      true ->
-        :ok
+      state =
+        if state.last_pruned_bucket != bucket do
+          prune_expired_rates(bucket - 1)
+          %{state | last_pruned_bucket: bucket}
+        else
+          state
+        end
+
+      key = {client_key, bucket}
+
+      if :ets.lookup(@rate_table, key) == [] and
+           :ets.info(@rate_table, :size) >= @max_rate_entries do
+        {:error, :rate_limited, state}
+      else
+        count = :ets.update_counter(@rate_table, key, {2, 1}, {key, 0})
+        if count > @max_uncached_per_ip, do: {:error, :rate_limited, state}, else: {:ok, state}
+      end
     end
   end
 
-  defp check_client_rate(client_key) do
-    now = System.monotonic_time(:second)
-    bucket = Integer.floor_div(now, @rate_window_s)
-    prune_expired_rates(bucket - 1)
-
-    count =
-      :ets.update_counter(
-        @rate_table,
-        {client_key, bucket},
-        {2, 1},
-        {{client_key, bucket}, 0}
-      )
-
-    if count > @max_uncached_per_ip, do: {:error, :rate_limited}, else: :ok
-  end
+  defp check_client_rate(state, _client_key), do: {:ok, state}
 
   defp prune_expired_rates(cutoff_bucket) do
     :ets.select_delete(@rate_table, [

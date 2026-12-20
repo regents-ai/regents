@@ -3,6 +3,11 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
 
   alias Regents.Autolaunch.Chain.DeploymentLoader
   alias Regents.Autolaunch.Options.Adapters.GreekHoldings
+  alias Regents.BoundedTask
+
+  @live_snapshot_ttl_ms :timer.seconds(15)
+  @holdings_fresh_ttl_ms :timer.minutes(5)
+  @holdings_stale_ttl_ms :timer.hours(24)
   alias Regents.Autolaunch.Options.{Config, Math}
 
   @default_limit 200
@@ -290,17 +295,55 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
   # ownership must be read again at a canonical block.
   defp holdings_catalog(opts) do
     key = {resolve_base_url(opts), Config.active_factories(), Config.retired_factories()}
-    cache = Process.whereis(GreekHoldings) && !opts[:transport]
+    cache? = cache_enabled?(opts)
 
+    if cache? do
+      fresh_key = {:holdings_fresh, key}
+
+      case Cachex.fetch(GreekHoldings, fresh_key, fn _ ->
+             fetch_holdings_catalog_for_cache(key, opts)
+           end) do
+        {status, {:ok, catalog}} when status in [:ok, :commit] ->
+          {:ok, catalog}
+
+        {:ignore, result} ->
+          result
+
+        {:error, _} ->
+          fetch_holdings_catalog_uncached(key, opts, true)
+      end
+    else
+      fetch_holdings_catalog_uncached(key, opts, false)
+    end
+  end
+
+  defp fetch_holdings_catalog_for_cache(key, opts) do
     case fetch_instruments(Keyword.put(opts, :holdings, true)) do
       {:ok, %{incomplete: false, series: [_ | _]} = catalog} ->
-        if cache, do: Cachex.put(GreekHoldings, key, catalog, expire: :timer.hours(24))
+        Cachex.put(GreekHoldings, key, catalog, expire: @holdings_stale_ttl_ms)
+        {:commit, {:ok, catalog}, expire: @holdings_fresh_ttl_ms}
+
+      other ->
+        cached = Cachex.get(GreekHoldings, key)
+        {:ignore, partial_catalog(other, cached)}
+    end
+  end
+
+  defp fetch_holdings_catalog_uncached(key, opts, cache?) do
+    case fetch_instruments(Keyword.put(opts, :holdings, true)) do
+      {:ok, %{incomplete: false, series: [_ | _]} = catalog} ->
+        if cache?, do: Cachex.put(GreekHoldings, key, catalog, expire: @holdings_stale_ttl_ms)
         {:ok, catalog}
 
       other ->
-        cached = if cache, do: Cachex.get(GreekHoldings, key)
+        cached = if cache?, do: Cachex.get(GreekHoldings, key)
         partial_catalog(other, cached)
     end
+  end
+
+  defp cache_enabled?(opts) do
+    Process.whereis(GreekHoldings) != nil and
+      (Keyword.get(opts, :use_cache, false) or !opts[:transport])
   end
 
   defp partial_catalog(result, {:ok, %{series: previous} = catalog}) do
@@ -426,10 +469,52 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
   end
 
   defp load_live_snapshot(opts) do
-    chains_res = fetch_chains(opts)
-    inst_res = fetch_instruments(opts)
-    assets_res = fetch_assets(opts)
-    maker_res = fetch_maker_options(opts)
+    if cache_enabled?(opts) do
+      key =
+        {:live_snapshot, resolve_base_url(opts), Config.active_factories(),
+         Config.retired_factories()}
+
+      case Cachex.fetch(GreekHoldings, key, fn _ ->
+             case fetch_live_snapshot(opts) do
+               {:ok, snapshot} -> {:commit, {:ok, snapshot}, expire: @live_snapshot_ttl_ms}
+               other -> {:ignore, other}
+             end
+           end) do
+        {status, {:ok, snapshot}} when status in [:ok, :commit] -> {:ok, snapshot}
+        {:ignore, result} -> result
+        {:error, _} -> fetch_live_snapshot(opts)
+      end
+    else
+      fetch_live_snapshot(opts)
+    end
+  end
+
+  defp fetch_live_snapshot(opts) do
+    tasks = [
+      {:chains, fn -> fetch_chains(opts) end},
+      {:instruments, fn -> fetch_instruments(opts) end},
+      {:assets, fn -> fetch_assets(opts) end},
+      {:maker, fn -> fetch_maker_options(opts) end}
+    ]
+
+    results =
+      tasks
+      |> BoundedTask.async_stream(
+        fn {tag, fun} -> {tag, fun.()} end,
+        max_concurrency: 4,
+        timeout: 25_000,
+        on_timeout: :kill_task
+      )
+      |> Enum.zip(tasks)
+      |> Map.new(fn
+        {{:ok, {tag, res}}, _} -> {tag, res}
+        {{:exit, _reason}, {tag, _}} -> {tag, {:error, :source_unavailable}}
+      end)
+
+    chains_res = Map.get(results, :chains, {:error, :source_unavailable})
+    inst_res = Map.get(results, :instruments, {:error, :source_unavailable})
+    assets_res = Map.get(results, :assets, {:error, :source_unavailable})
+    maker_res = Map.get(results, :maker, {:error, :source_unavailable})
 
     if match?({:error, _}, inst_res) do
       {:error, :source_unavailable}

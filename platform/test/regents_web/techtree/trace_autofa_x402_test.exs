@@ -158,7 +158,10 @@ defmodule RegentsWeb.Techtree.TraceAutofaX402Test do
             "reward" => 1.0,
             "prompt" => "Fix CSV parser quoting bug",
             "messages" => [
-              %{"role" => "assistant", "content" => "Applied fix and verified all unit tests pass."}
+              %{
+                "role" => "assistant",
+                "content" => "Applied fix and verified all unit tests pass."
+              }
             ]
           },
           %{
@@ -609,5 +612,108 @@ defmodule RegentsWeb.Techtree.TraceAutofaX402Test do
 
     assert tempo_ch.method == "tempo"
     assert tempo_ch.request["amount"] == @discover_atomic
+  end
+
+  test "FailureDetector blocks multi-import and aliased builtin bypasses; FailureCard enforces human-only mutations and nested secret scan" do
+    owner = %Human{human_account_id: 901_003}
+
+    paired_agent = %Regents.Account.Actors.Agent{
+      wallet_address: "0x4444444444444444444444444444444444444444",
+      chain_id: 8453,
+      verification_method: :erc8004,
+      audience: "regents.sh",
+      role: :agent,
+      pairing: :paired,
+      human_account_id: 901_003
+    }
+
+    for unsafe_code <- [
+          "import re, os\ndef detect(r): return True\n",
+          "import re as rx, subprocess\ndef detect(r): return True\n",
+          "from io import StringIO\ndef detect(r): return True\n",
+          "def detect(r):\n    f = open\n    return bool(f('/etc/passwd'))\n"
+        ] do
+      assert {:error, _} =
+               Regents.Techtree.Diagnostics.FailureDetector.validate_safe_detector_source(
+                 unsafe_code
+               ),
+             "expected unsafe detector to be rejected: #{unsafe_code}"
+    end
+
+    assert :ok =
+             Regents.Techtree.Diagnostics.FailureDetector.validate_safe_detector_source("""
+             import re, json
+             from collections import Counter
+
+             def detect(rollout):
+                 return bool(re.search("loop", json.dumps(rollout)))
+             """)
+
+    # Secret inside model_under_test or evidence_meta must be rejected
+    assert {:error, _} =
+             Diagnostics.create_failure_card(
+               %{
+                 human_account_id: 901_003,
+                 visibility: "private",
+                 leaf_code: "MOD-R01",
+                 fault_family: "model",
+                 title: "Card with secret in metadata",
+                 summary_md: "Clean summary",
+                 harness: "harbor",
+                 benchmark: "suite",
+                 model_under_test: "model-x",
+                 evidence_meta: %{"token" => "sk-ant-api03-1234567890abcdef1234567890"}
+               },
+               actor: %SystemActor{}
+             )
+
+    {:ok, card} =
+      Diagnostics.create_failure_card(
+        %{
+          human_account_id: 901_003,
+          visibility: "private",
+          leaf_code: "MOD-R01",
+          fault_family: "model",
+          title: "Human-owned Private Card",
+          summary_md: "Owned by human 901_003.",
+          harness: "harbor",
+          benchmark: "suite",
+          model_under_test: "gemini-4-neon"
+        },
+        actor: %SystemActor{}
+      )
+
+    # Paired agent cannot mutate visibility or destroy a human's private card
+    assert {:error, %Ash.Error.Forbidden{}} =
+             Diagnostics.set_failure_card_visibility(card, %{visibility: "public"},
+               actor: paired_agent
+             )
+
+    assert {:error, %Ash.Error.Forbidden{}} =
+             Diagnostics.destroy_failure_card(card, actor: paired_agent)
+
+    # HTTP /api/v1/techtree/failures emits Vary containing Authorization and Cookie
+    resp = call_json(:get, "/api/v1/techtree/failures")
+    assert resp.status == 200
+    [vary_header] = get_resp_header(resp, "vary")
+    assert vary_header =~ "Authorization"
+    assert vary_header =~ "Cookie"
+
+    # Rejected $5.00 discover payment returns $5.00 JSON body (not $1.00)
+    bad_discover =
+      call_json(
+        :post,
+        "/api/v1/techtree/trace-diagnosis/x402",
+        sample_traces_payload(%{"mode" => "discover"}),
+        [{"payment-signature", Base.encode64("not-json")}]
+      )
+
+    assert bad_discover.status == 402
+    bad_body = Jason.decode!(bad_discover.resp_body)
+    assert bad_body["error"]["code"] == "payment_rejected"
+    assert bad_body["price_usdc"] == "5.00"
+    assert bad_body["price_atomic"] == @discover_atomic
+
+    assert :ok = Diagnostics.destroy_failure_card(card, actor: owner)
   end
 end

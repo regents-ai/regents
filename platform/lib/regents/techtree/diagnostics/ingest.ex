@@ -20,6 +20,9 @@ defmodule Regents.Techtree.Diagnostics.Ingest do
   """
   @spec ingest_from_package(Order.t(), %{String.t() => binary()}) ::
           {:ok, %{cards: non_neg_integer(), detectors: non_neg_integer()}}
+  def ingest_from_package(%Order{human_account_id: nil}, _files),
+    do: {:ok, %{cards: 0, detectors: 0}}
+
   def ingest_from_package(%Order{offer: "trace-autofa-v1"} = order, files) when is_map(files) do
     with summary_raw when is_binary(summary_raw) <- files["eval/autofa/summary.json"],
          {:ok, %{"schema" => "techtree.autofa_diagnosis.v1"} = summary} <-
@@ -33,7 +36,7 @@ defmodule Regents.Techtree.Diagnostics.Ingest do
       {cards_created, first_card_id} =
         ingest_cards(leaves, order, summary, rollout_count, rec_lane)
 
-      detectors_created = ingest_detectors(order, files, first_card_id)
+      detectors_created = ingest_detectors(order, files, first_card_id, summary)
       {:ok, %{cards: cards_created, detectors: detectors_created}}
     else
       _ -> {:ok, %{cards: 0, detectors: 0}}
@@ -302,7 +305,9 @@ defmodule Regents.Techtree.Diagnostics.Ingest do
     end
   end
 
-  defp ingest_detectors(order, files, first_card_id) do
+  defp ingest_detectors(order, files, first_card_id, summary) do
+    detector_metrics = Map.get(summary, "detector_metrics", %{})
+
     files
     |> Enum.filter(fn {path, _bytes} ->
       String.starts_with?(path, "eval/autofa/detectors/") and String.ends_with?(path, ".py")
@@ -314,6 +319,17 @@ defmodule Regents.Techtree.Diagnostics.Ingest do
         |> String.downcase()
         |> String.replace(~r/[^a-z0-9_-]/, "-")
 
+      metrics =
+        if is_map(detector_metrics) do
+          Map.get(detector_metrics, slug) || Map.get(detector_metrics, Path.basename(path)) || %{}
+        else
+          %{}
+        end
+
+      precision = metric_score(metrics, "precision")
+      recall = metric_score(metrics, "recall")
+      f1 = metric_score(metrics, "f1")
+
       attrs = %{
         failure_card_id: first_card_id,
         human_account_id: order.human_account_id,
@@ -321,13 +337,14 @@ defmodule Regents.Techtree.Diagnostics.Ingest do
         detector_slug: "#{slug}-#{String.slice(order.id, 0, 8)}",
         leaf_code: leaf_code_from_slug(slug),
         name: "AutoFA Detector (#{slug})",
-        description: "AST-audited Python regression detector exported from order #{order.id}.",
+        description:
+          "Statically audited Python regression detector exported from order #{order.id}.",
         detector_kind: "python_ast_audited",
         source_code: bytes,
-        precision_score: 1.0,
-        recall_score: 1.0,
-        f1_score: 1.0,
-        verified_at: DateTime.utc_now()
+        precision_score: precision,
+        recall_score: recall,
+        f1_score: f1,
+        verified_at: if(f1 > 0.0, do: DateTime.utc_now(), else: nil)
       }
 
       case Diagnostics.create_failure_detector(attrs, actor: @sys) do
@@ -336,6 +353,15 @@ defmodule Regents.Techtree.Diagnostics.Ingest do
       end
     end)
   end
+
+  defp metric_score(metrics, key) when is_map(metrics) do
+    case Map.get(metrics, key) do
+      val when is_number(val) and val >= 0.0 and val <= 1.0 -> Float.round(val * 1.0, 4)
+      _ -> 0.0
+    end
+  end
+
+  defp metric_score(_, _), do: 0.0
 
   defp decode_json_file(bytes) when is_binary(bytes) do
     case Jason.decode(bytes) do

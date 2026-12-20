@@ -577,14 +577,14 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         )
 
       error ->
-        send_create_error(conn, error)
+        send_create_error(conn, error, sub.lane)
     end
   end
 
   defp dispatch_arc_tx_submission(conn, raw_hash, sub) do
     case check_promo_slots(sub.lane) do
       {:ok, _promo} -> handle_arc_tx_submission(conn, raw_hash, sub)
-      error -> send_create_error(conn, error)
+      error -> send_create_error(conn, error, sub.lane)
     end
   end
 
@@ -1752,7 +1752,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     else
       case check_promo_slots(sub.lane) do
         {:ok, _promo} -> verify_and_record_mpp_hash(conn, cred, sub)
-        error -> send_create_error(conn, error)
+        error -> send_create_error(conn, error, sub.lane)
       end
     end
   end
@@ -1843,7 +1843,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           })
         else
           :payment_replayed -> send_mpp_tx_already_submitted(conn)
-          error -> send_create_error(conn, error)
+          error -> send_create_error(conn, error, sub.lane)
         end
 
       _ ->
@@ -4165,9 +4165,14 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          mpp_challenges,
          treasury,
          material,
-         reason
+         reason,
+         price_cents \\ nil
        ) do
-    cents = SelfServe.price_cents(lane)
+    cents =
+      price_cents ||
+        infer_challenge_price_cents(payment_required, mpp_challenges) ||
+        SelfServe.price_cents(lane)
+
     stripe? = StripeConfig.configured?()
     stripe_mpp = current_stripe_mpp_config()
     {_d, _x, _m, stripe_url} = lane_endpoint_urls(lane)
@@ -4212,6 +4217,23 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     {:ok, encoded} = PaymentRequired.encode(payment_required)
     put_resp_header(conn, "payment-required", encoded)
   end
+
+  defp infer_challenge_price_cents(%{"accepts" => [%{"amount" => atomic} | _]}, _mpp),
+    do: atomic_usdc_to_cents(atomic)
+
+  defp infer_challenge_price_cents(_pr, [%{request: %{"amount" => atomic}} | _]),
+    do: atomic_usdc_to_cents(atomic)
+
+  defp infer_challenge_price_cents(_, _), do: nil
+
+  defp atomic_usdc_to_cents(atomic) when is_binary(atomic) do
+    case Integer.parse(atomic) do
+      {units, ""} when units > 0 and rem(units, 10_000) == 0 -> div(units, 10_000)
+      _ -> nil
+    end
+  end
+
+  defp atomic_usdc_to_cents(_), do: nil
 
   defp maybe_put_material_digest(body, _lane, nil), do: body
 

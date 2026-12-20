@@ -651,6 +651,56 @@ defmodule Regents.Autolaunch.OptionsR1Test do
 
       assert %{status: 403, code: "wrong_wallet"} = Options.extract_error(err)
     end
+
+    test "Greek.load_snapshot caches live snapshots via single-flight Cachex" do
+      Application.put_env(:regents, :autolaunch_options, :on)
+      Application.put_env(:regents, :autolaunch_options_greek, :on)
+
+      cache_name = Regents.Autolaunch.Options.Adapters.GreekHoldings
+
+      if Process.whereis(cache_name) == nil do
+        start_supervised!({Cachex, name: cache_name})
+      else
+        Cachex.clear(cache_name)
+      end
+
+      calls = :counters.new(1, [:atomics])
+      base_url = "https://cache-test-#{System.unique_integer([:positive])}.greek.local"
+
+      transport = fn url ->
+        :counters.add(calls, 1, 1)
+
+        cond do
+          String.contains?(url, "/chains") ->
+            {:ok, %{"chains" => [%{"chainId" => 8453, "factory" => @active_factory}]}}
+
+          String.contains?(url, "/instruments") ->
+            {:ok, %{"items" => [], "updatedAt" => "2026-12-16T18:10:00Z"}}
+
+          String.contains?(url, "/assets") ->
+            {:ok, %{"assets" => []}}
+
+          String.contains?(url, "/options") ->
+            {:ok, %{"options" => []}}
+        end
+      end
+
+      opts = [
+        base_url: base_url,
+        transport: transport,
+        use_cache: true,
+        active_factories: [@active_factory],
+        retired_factories: [@retired_factory]
+      ]
+
+      assert {:ok, snap1} = Greek.load_snapshot(opts)
+      assert {:ok, snap2} = Greek.load_snapshot(opts)
+      assert {:ok, snap3} = Greek.load_snapshot(opts)
+      assert snap1 == snap2
+      assert snap2 == snap3
+      # Exactly 4 endpoint calls once (not 12 across 3 snapshot loads)
+      assert :counters.get(calls, 1) == 4
+    end
   end
 
   defp sample_instrument(instrument, factory, underlying, symbol, can_sell) do
