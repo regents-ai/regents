@@ -28,6 +28,7 @@ kill_timeout = "60s"
   AUTOLAUNCH_OPTIONS = "true"
   AUTOLAUNCH_OPTIONS_GREEK = "true"
   PATCHBAY_SHOTS_URL = "http://patchbay-shots.flycast"
+  MALLOC_ARENA_MAX = "2"
 
 [metrics]
   port = 9091

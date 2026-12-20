@@ -283,6 +283,88 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
         end
       end
     end
+
+    test "blocks non-social crawlers on uncached share media without rendering and enforces per-IP uncached rate cap" do
+      defmodule StubShareRenderer do
+        def render_both(_story) do
+          {:ok, %{mp4: "0000ftypmp42stub", gif: "GIF89astub", metrics: %{ms: 1}}}
+        end
+      end
+
+      prev = Application.fetch_env(:regents, :share_media_renderer)
+      Application.put_env(:regents, :share_media_renderer, StubShareRenderer)
+      ShareMedia.clear()
+
+      try do
+        bot_conn =
+          %{
+            Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}/share.gif")
+            | remote_ip: {10, 249, 5, 1}
+          }
+          |> Plug.Conn.put_req_header("user-agent", "Mozilla/5.0 (compatible; Bytespider)")
+          |> Endpoint.call(Endpoint.init([]))
+
+        assert bot_conn.status == 403
+        assert Jason.decode!(bot_conn.resp_body)["error"] == "robots_disallowed"
+
+        social_conn =
+          %{
+            Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}/share.mp4")
+            | remote_ip: {10, 249, 5, 2}
+          }
+          |> Plug.Conn.put_req_header("user-agent", "Twitterbot/1.0")
+          |> Endpoint.call(Endpoint.init([]))
+
+        assert social_conn.status == 200
+
+        # Once cached, serving bytes is free even for crawlers.
+        cached_bot =
+          %{
+            Plug.Test.conn(:get, "/techtree/share/experiment/#{@improved_exp_id}/share.gif")
+            | remote_ip: {10, 249, 5, 1}
+          }
+          |> Plug.Conn.put_req_header("user-agent", "Googlebot/2.1")
+          |> Endpoint.call(Endpoint.init([]))
+
+        assert cached_bot.status == 200
+
+        # Exhaust the 4-uncached-render budget per IP across distinct keys, then verify HTTP 429.
+        ShareMedia.clear()
+        ip = {10, 249, 5, 10}
+
+        ip_key = RegentsWeb.ClientAddress.tag(%{Plug.Test.conn(:get, "/") | remote_ip: ip})
+
+        for n <- 1..4 do
+          assert {:ok, _} =
+                   ShareMedia.fetch(%{cache_key: "rl-#{n}", kind: :experiment}, :mp4,
+                     client_key: ip_key
+                   )
+        end
+
+        assert {:error, :rate_limited} =
+                 ShareMedia.fetch(%{cache_key: "rl-5", kind: :experiment}, :mp4,
+                   client_key: ip_key
+                 )
+
+        limited_conn =
+          %{
+            Plug.Test.conn(:get, "/techtree/share/experiment/#{@verified_exp_id}/share.mp4")
+            | remote_ip: ip
+          }
+          |> Endpoint.call(Endpoint.init([]))
+
+        assert limited_conn.status == 429
+        assert Plug.Conn.get_resp_header(limited_conn, "retry-after") == ["60"]
+        assert Jason.decode!(limited_conn.resp_body)["error"] == "render_rate_limited"
+      after
+        ShareMedia.clear()
+
+        case prev do
+          {:ok, old} -> Application.put_env(:regents, :share_media_renderer, old)
+          :error -> Application.delete_env(:regents, :share_media_renderer)
+        end
+      end
+    end
   end
 
   defp sample_result_entry(opts) do

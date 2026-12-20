@@ -16,9 +16,12 @@ defmodule RegentsWeb.Techtree.ShareCardController do
 
   alias Regents.Account.Actors.Human
   alias Regents.Techtree.Projects
-  alias RegentsWeb.{ContentSecurityPolicy, NotFoundError}
+  alias RegentsWeb.{ClientAddress, ContentSecurityPolicy, NotFoundError}
   alias RegentsWeb.Techtree.{Outage, ShareCardHTML, ShareMedia}
   alias RegentsWeb.Techtree.ShareCard.Story
+
+  @social_preview_ua ~r/(?:twitterbot|discordbot|telegrambot|slackbot|whatsapp|linkedinbot|facebookexternalhit|iframely|embedly)/i
+  @disallowed_crawler_ua ~r/(?:googlebot|bingbot|bytespider|gptbot|claudebot|anthropic-ai|ccbot|ahrefsbot|semrushbot|amazonbot|petalbot|yandex|mj12bot|dotbot|meta-externalagent|applebot|baiduspider|duckduckbot|sogou|scrapy|python-requests|python-urllib|go-http-client|wget\/|libwww-perl|headlesschrome|playwright|puppeteer)/i
 
   # --- Public share card endpoints -------------------------------------------
 
@@ -179,60 +182,104 @@ defmodule RegentsWeb.Techtree.ShareCardController do
   defp deliver_media(conn, story, kind, reach, params) do
     mode = if params["async"] == "1", do: :async, else: :sync
     disposition = if params["download"] == "1", do: :attachment, else: :inline
+
+    fetch_opts = [
+      mode: mode,
+      crawler?: disallowed_crawler?(conn),
+      client_key: ClientAddress.tag(conn)
+    ]
+
+    story
+    |> ShareMedia.fetch(kind, fetch_opts)
+    |> respond_media(conn, story, kind, reach, disposition)
+  end
+
+  defp respond_media({:ok, bytes}, conn, story, kind, reach, disposition) do
     {ext, content_type} = media_meta(kind)
 
-    case ShareMedia.fetch(story, kind, mode: mode) do
-      {:ok, bytes} ->
-        conn
-        |> put_resp_header("cache-control", "#{reach}, max-age=86400")
-        |> put_resp_header("x-content-type-options", "nosniff")
-        |> send_download({:binary, bytes},
-          filename: "#{story.filename_base}.#{ext}",
-          content_type: content_type,
-          disposition: disposition,
-          encode: false
-        )
+    conn
+    |> put_resp_header("cache-control", "#{reach}, max-age=86400")
+    |> put_resp_header("x-content-type-options", "nosniff")
+    |> send_download({:binary, bytes},
+      filename: "#{story.filename_base}.#{ext}",
+      content_type: content_type,
+      disposition: disposition,
+      encode: false
+    )
+  end
 
-      {:waiting, ahead} ->
-        conn
-        |> put_resp_header("cache-control", "no-store")
-        |> put_resp_header("retry-after", "2")
-        |> put_status(:accepted)
-        |> json(%{ahead: ahead})
+  defp respond_media({:waiting, ahead}, conn, _story, _kind, _reach, _disposition) do
+    conn
+    |> put_resp_header("cache-control", "no-store")
+    |> put_resp_header("retry-after", "2")
+    |> put_status(:accepted)
+    |> json(%{ahead: ahead})
+  end
 
-      {:error, :busy} ->
-        conn
-        |> put_resp_header("cache-control", "no-store")
-        |> put_resp_header("retry-after", "10")
-        |> put_status(:too_many_requests)
-        |> json(%{
-          error: "render_queue_busy",
-          message: "The share media renderer is busy right now. Try again in a few seconds."
-        })
+  defp respond_media({:error, :crawler_disallowed}, conn, _story, _kind, _reach, _disposition) do
+    media_error(
+      conn,
+      :forbidden,
+      "robots_disallowed",
+      "Automated crawling of on-demand share media is disallowed by robots.txt."
+    )
+  end
 
-      {:error, :render_timeout} ->
-        conn
-        |> put_resp_header("cache-control", "no-store")
-        |> put_resp_header("retry-after", "15")
-        |> put_status(:service_unavailable)
-        |> json(%{
-          error: "render_timeout",
-          message: "Your animated card is still rendering. Try again in a moment."
-        })
+  defp respond_media({:error, :rate_limited}, conn, _story, _kind, _reach, _disposition) do
+    conn
+    |> put_resp_header("retry-after", "60")
+    |> media_error(
+      :too_many_requests,
+      "render_rate_limited",
+      "Too many uncached share media renders requested. Try again shortly."
+    )
+  end
 
-      {:error, _reason} ->
-        conn
-        |> put_resp_header("cache-control", "no-store")
-        |> put_status(:internal_server_error)
-        |> json(%{
-          error: "render_failed",
-          message: "Your animated card couldn't be rendered just now. Try again in a moment."
-        })
-    end
+  defp respond_media({:error, :busy}, conn, _story, _kind, _reach, _disposition) do
+    conn
+    |> put_resp_header("retry-after", "10")
+    |> media_error(
+      :too_many_requests,
+      "render_queue_busy",
+      "The share media renderer is busy right now. Try again in a few seconds."
+    )
+  end
+
+  defp respond_media({:error, :render_timeout}, conn, _story, _kind, _reach, _disposition) do
+    conn
+    |> put_resp_header("retry-after", "15")
+    |> media_error(
+      :service_unavailable,
+      "render_timeout",
+      "Your animated card is still rendering. Try again in a moment."
+    )
+  end
+
+  defp respond_media({:error, _reason}, conn, _story, _kind, _reach, _disposition) do
+    media_error(
+      conn,
+      :internal_server_error,
+      "render_failed",
+      "Your animated card couldn't be rendered just now. Try again in a moment."
+    )
+  end
+
+  defp media_error(conn, status, code, message) do
+    conn
+    |> put_resp_header("cache-control", "no-store")
+    |> put_status(status)
+    |> json(%{error: code, message: message})
   end
 
   defp media_meta(:mp4), do: {"mp4", "video/mp4"}
   defp media_meta(:gif), do: {"gif", "image/gif"}
+
+  defp disallowed_crawler?(conn) do
+    ua = conn |> get_req_header("user-agent") |> List.first("")
+
+    ua != "" and not Regex.match?(@social_preview_ua, ua) and
+      Regex.match?(@disallowed_crawler_ua, ua)
+  end
 
   defp fetch_public!(kind, id) do
     case Story.fetch_public(kind, id) do

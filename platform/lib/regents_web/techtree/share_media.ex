@@ -21,10 +21,13 @@ defmodule RegentsWeb.Techtree.ShareMedia do
   alias RegentsWeb.Techtree.ShareCard.{Film, Poster}
 
   @table __MODULE__.Cache
-  @max_bytes 96 * 1024 * 1024
+  @rate_table __MODULE__.RateLimit
+  @max_bytes 48 * 1024 * 1024
   @ttl_ms 24 * 3600 * 1000
   @sync_timeout_ms 45_000
   @max_queue_depth 4
+  @rate_window_s 300
+  @max_uncached_per_ip 4
 
   @type media_kind :: :mp4 | :gif
 
@@ -61,27 +64,29 @@ defmodule RegentsWeb.Techtree.ShareMedia do
           {:ok, binary()} | {:waiting, non_neg_integer()} | {:error, term()}
   def fetch(%{cache_key: key} = story, kind, opts \\ []) when kind in [:mp4, :gif] do
     case lookup({kind, key}) do
-      {:ok, bytes} ->
-        {:ok, bytes}
-
-      :miss ->
-        case Keyword.get(opts, :mode, :sync) do
-          :async ->
-            GenServer.call(__MODULE__, {:enqueue_async, story, kind}, 15_000)
-
-          :sync ->
-            GenServer.call(__MODULE__, {:await, story, kind}, @sync_timeout_ms)
-        end
+      {:ok, bytes} -> {:ok, bytes}
+      :miss -> fetch_miss(story, kind, opts)
     end
   catch
     :exit, {:timeout, _} -> {:error, :render_timeout}
   end
 
-  @doc "Clears cached entries (intended for tests)."
+  defp fetch_miss(story, kind, opts) do
+    with :ok <- check_miss_policy(opts) do
+      case Keyword.get(opts, :mode, :sync) do
+        :async -> GenServer.call(__MODULE__, {:enqueue_async, story, kind}, 15_000)
+        :sync -> GenServer.call(__MODULE__, {:await, story, kind}, @sync_timeout_ms)
+      end
+    end
+  end
+
+  @doc "Clears cached entries and per-IP render counters (intended for tests)."
   @spec clear() :: :ok
   def clear do
-    if :ets.whereis(@table) != :undefined do
-      :ets.delete_all_objects(@table)
+    for table <- [@table, @rate_table] do
+      if :ets.whereis(table) != :undefined do
+        :ets.delete_all_objects(table)
+      end
     end
 
     :ok
@@ -91,8 +96,12 @@ defmodule RegentsWeb.Techtree.ShareMedia do
 
   @impl true
   def init(_opts) do
-    if :ets.whereis(@table) == :undefined do
-      :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
+    configure_vips()
+
+    for table <- [@table, @rate_table] do
+      if :ets.whereis(table) == :undefined do
+        :ets.new(table, [:named_table, :public, :set, read_concurrency: true])
+      end
     end
 
     {:ok,
@@ -258,6 +267,50 @@ defmodule RegentsWeb.Techtree.ShareMedia do
     |> :queue.to_list()
     |> Enum.find_index(fn {k, _story} -> k == target_key end)
     |> Kernel.||(0)
+  end
+
+  defp configure_vips do
+    # Bound libvips operation cache and native worker concurrency so on-demand
+    # share renders never starve /healthz or accumulate hundreds of MB of C heap.
+    Vix.Vips.cache_set_max(20)
+    Vix.Vips.cache_set_max_mem(24 * 1024 * 1024)
+    Vix.Vips.concurrency_set(1)
+    :ok
+  end
+
+  defp check_miss_policy(opts) do
+    cond do
+      Keyword.get(opts, :crawler?, false) ->
+        {:error, :crawler_disallowed}
+
+      is_binary(opts[:client_key]) and :ets.whereis(@rate_table) != :undefined ->
+        check_client_rate(opts[:client_key])
+
+      true ->
+        :ok
+    end
+  end
+
+  defp check_client_rate(client_key) do
+    now = System.monotonic_time(:second)
+    bucket = Integer.floor_div(now, @rate_window_s)
+    prune_expired_rates(bucket - 1)
+
+    count =
+      :ets.update_counter(
+        @rate_table,
+        {client_key, bucket},
+        {2, 1},
+        {{client_key, bucket}, 0}
+      )
+
+    if count > @max_uncached_per_ip, do: {:error, :rate_limited}, else: :ok
+  end
+
+  defp prune_expired_rates(cutoff_bucket) do
+    :ets.select_delete(@rate_table, [
+      {{{:_, :"$1"}, :_}, [{:"=<", :"$1", cutoff_bucket}], [true]}
+    ])
   end
 
   defp lookup(cache_key) do

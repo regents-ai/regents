@@ -655,10 +655,10 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
 
       {gif_frames_rev, peak} =
         Enum.reduce(0..(@frames - 1), {[], 0}, fn index, {gif_acc, peak} ->
-          img = render_frame(film, index)
-          Port.command(port, rgb_pixels(img))
+          raw = film |> render_frame(index) |> rgb_pixels()
+          Port.command(port, raw)
 
-          {collect_gif_frame(img, index, gif_acc), max(peak, :erlang.memory(:total))}
+          {collect_gif_frame(raw, index, gif_acc), max(peak, :erlang.memory(:total))}
         end)
 
       case await_ffmpeg(port, []) do
@@ -670,10 +670,13 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
     end
   end
 
-  defp collect_gif_frame(img, index, frames) do
+  defp collect_gif_frame(raw_rgb, index, frames) do
     if rem(index, @gif_stride) == 0 do
-      {:ok, small} = Operation.resize(img, @gif_scale)
-      [rgb_image(small) | frames]
+      {:ok, full} = Image.new_from_binary(raw_rgb, @width, @height, 3, :VIPS_FORMAT_UCHAR)
+      {:ok, small} = Operation.resize(full, @gif_scale)
+      {:ok, small} = Operation.cast(small, :VIPS_FORMAT_UCHAR)
+      {:ok, flat} = Image.write_to_binary(small)
+      [flat | frames]
     else
       frames
     end
@@ -682,8 +685,10 @@ defmodule RegentsWeb.Techtree.ShareCard.Film do
   defp encode_gif(frames) do
     count = length(frames)
     delays = List.duplicate(@gif_delay_ms, count)
+    raw_strip = IO.iodata_to_binary(frames)
 
-    with {:ok, strip} <- Operation.arrayjoin(frames, across: 1),
+    with {:ok, strip} <-
+           Image.new_from_binary(raw_strip, 480, @gif_height * count, 3, :VIPS_FORMAT_UCHAR),
          {:ok, strip} <- Operation.copy(strip),
          {:ok, animated} <-
            Image.mutate(strip, fn mut ->
