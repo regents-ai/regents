@@ -21,6 +21,8 @@ defmodule RegentsWeb.Techtree do
       AgentAccountController,
       AgentTools,
       AgentsController,
+      ArchitectureController,
+      ArchitectureLive,
       BlogController,
       BootstrapController,
       BreakUiFixtures,

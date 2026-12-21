@@ -456,6 +456,17 @@ defmodule RegentsWeb.MarketingProductLive do
                     brand
                   />
                   <a
+                    id="techtree-architecture-cta"
+                    class="btn btn--secondary"
+                    href="/techtree/architecture"
+                  >
+                    Architecture Map &amp; Tours
+                    <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
+                      <path class="btn__shaft" d="M3 8h10" />
+                      <path class="btn__head" d="m7 4 4 4-4 4" />
+                    </svg>
+                  </a>
+                  <a
                     id="techtree-procedures-cta"
                     class="btn btn--secondary"
                     href="/techtree/procedures"

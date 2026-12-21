@@ -1521,6 +1521,7 @@ defmodule RegentsWeb.Router do
 
     RegentsWeb.Techtree.live_session :techtree do
       live "/app", HomeLive
+      live "/architecture", ArchitectureLive
       live "/environments", EnvironmentsLive
       live "/environments/:id", EnvironmentShowLive
       live "/failures", FailureLibraryLive
@@ -1605,6 +1606,8 @@ defmodule RegentsWeb.Router do
     get "/procedures.pdf", ProceduresController, :pdf
     get "/procedures.tex", ProceduresController, :latex
     get "/procedures.md", ProceduresController, :markdown
+    get "/architecture.md", ArchitectureController, :markdown
+    get "/architecture.json", ArchitectureController, :json_snapshot
     get "/environments.md", EnvironmentsController, :markdown
     get "/environments/:id/pack.md", EnvironmentsController, :pack_markdown
   end

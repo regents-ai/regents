@@ -21,6 +21,7 @@ defmodule Regents.Techtree do
     top_level?: true,
     deps: [Regents, Regents.Chain],
     exports: [
+      Architecture,
       Billing,
       Billing.FileversePublishWorker,
       Billing.Intake,

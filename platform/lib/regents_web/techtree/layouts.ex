@@ -4,7 +4,7 @@ defmodule RegentsWeb.Techtree.Layouts do
   use RegentsWeb, :html
 
   alias Regents.Account.AccessContext.AccountControl
-  alias Regents.Techtree.PartnerBriefs
+  alias Regents.Techtree.{Architecture, PartnerBriefs}
   alias RegentsWeb.Components.Shell
   alias RegentsWeb.Techtree.AgentGuides
   alias RegentsWeb.Techtree.Components.BookCall
@@ -126,6 +126,9 @@ defmodule RegentsWeb.Techtree.Layouts do
 
   def description("/techtree/procedures"),
     do: ProceduresPaper.description()
+
+  def description("/techtree/architecture"),
+    do: Architecture.description()
 
   def description("/techtree/environments"),
     do: FrontierExchange.description()

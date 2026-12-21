@@ -23,6 +23,7 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
   alias RegentsWeb.NotFoundError
 
   alias RegentsWeb.Techtree.{
+    ArchitectureLive,
     Blog,
     BlogController,
     BuildingOnLive,
@@ -63,6 +64,7 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
     EnvironmentsLive => :environments,
     EnvironmentShowLive => :environment_show,
     ProceduresLive => :procedures,
+    ArchitectureLive => :architecture,
     TddShowcaseLive => :tdd,
     SkillCheckLive => :skill_check,
     TrainLive.Case => :train_case,
@@ -187,6 +189,8 @@ defmodule RegentsWeb.Techtree.Plugs.PageMarkdown do
     do: opts |> Keyword.fetch!(:action) |> BuildingOnLive.markdown()
 
   defp markdown(:procedures, _conn), do: ProceduresLive.markdown()
+
+  defp markdown(:architecture, _conn), do: ArchitectureLive.markdown()
 
   defp markdown(:environments, _conn), do: EnvironmentsLive.markdown()
 

@@ -54,6 +54,7 @@ defmodule RegentsWeb.Techtree.SiteMenu do
         )
       ),
       column("site", "Site", [
+        link("Architecture Map & Tours", ~p"/techtree/architecture"),
         link("Frontier Environment Exchange", ~p"/techtree/environments"),
         link("Experimental Procedures Paper", ~p"/techtree/procedures"),
         link("Pricing", ~p"/techtree/pricing"),

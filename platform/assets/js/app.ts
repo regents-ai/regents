@@ -98,6 +98,7 @@ import {SiwaJourney} from "./siwa/journey"
 // Techtree's pages (`RegentsWeb.Techtree`): the Docs' Copy page control, the
 // Results page's agent-version strip, enquiry focus management, and journey demo.
 import {AgentVersions} from "./techtree/agent_versions"
+import {TechtreeArchitectureMap} from "./techtree/architecture_map"
 import {EnquiryForm} from "./techtree/enquiry_form"
 import {TechtreeAscent} from "./techtree/ascent"
 import {TechtreeGlow} from "./techtree/hero_glow"
@@ -326,6 +327,7 @@ const hooks = {
   SwarmVerifyPlayground,
   TelemetryDeck,
   SemanticGrid,
+  TechtreeArchitectureMap,
   TechtreeAscent,
   TechtreeDemo,
   TechtreeGlow,

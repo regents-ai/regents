@@ -244,7 +244,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
 
     #{pilot_md}
 
-    - [New Article: Three Days of Epistemic Search, $1 Uplift, and What Blind Review Broke](/articles/three-days-inside-techtree-and-uplift-factory) · [Scope a Pilot (15 min)](#{BookCall.address() || "/techtree/app#begin"}) · [Frontier Environment Exchange](/techtree/environments) · [Experimental Procedures Paper](/techtree/procedures) · [See Reproducible Before/After Proof](/techtree#demonstrations) · [Trust boundaries](/docs/trust-boundaries)
+    - [New Article: Three Days of Epistemic Search, $1 Uplift, and What Blind Review Broke](/articles/three-days-inside-techtree-and-uplift-factory) · [Scope a Pilot (15 min)](#{BookCall.address() || "/techtree/app#begin"}) · [Architecture Map & Tours](/techtree/architecture) · [Frontier Environment Exchange](/techtree/environments) · [Experimental Procedures Paper](/techtree/procedures) · [See Reproducible Before/After Proof](/techtree#demonstrations) · [Trust boundaries](/docs/trust-boundaries)
     #{demonstrations_markdown(Comparisons.list())}
     ## Process
 
@@ -398,6 +398,13 @@ defmodule RegentsWeb.Techtree.HomeLive do
               >
                 Scope a Pilot (15 min)
                 <span :if={@pilot_cta_external} class="visually-hidden">, opens in a new tab</span>
+              </a>
+              <a
+                id="techtree-app-architecture-cta"
+                href="/techtree/architecture"
+                class="rg-button rg-button--secondary"
+              >
+                Architecture Map &amp; Tours
               </a>
               <a
                 id="techtree-app-procedures-cta"
