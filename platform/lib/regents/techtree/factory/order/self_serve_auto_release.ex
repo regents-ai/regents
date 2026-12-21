@@ -17,7 +17,8 @@ defmodule Regents.Techtree.Factory.Order.SelfServeAutoRelease do
     "skills-pilot-x402-v1",
     "environments-uplift-v1",
     "personal-agent-bench-v1",
-    "trace-autofa-v1"
+    "trace-autofa-v1",
+    "codebase-rl-v1"
   ]
 
   @impl true

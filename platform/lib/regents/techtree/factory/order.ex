@@ -34,8 +34,15 @@ defmodule Regents.Techtree.Factory.Order do
   @environments_uplift "environments-uplift-v1"
   @agent_bench "personal-agent-bench-v1"
   @trace_autofa "trace-autofa-v1"
-  @self_serve_offers [@skills_x402, @environments_uplift, @agent_bench, @trace_autofa]
-  @managed_offers ~w(skills-pilot-v3 skills-pilot-x402-v1 environments-uplift-v1 personal-agent-bench-v1 trace-autofa-v1 evals-pilot-v3 environments-pilot-v3 models-pilot-v3 forecasting-pilot-v3 model-climb-pilot-v1)
+  @codebase_rl "codebase-rl-v1"
+  @self_serve_offers [
+    @skills_x402,
+    @environments_uplift,
+    @agent_bench,
+    @trace_autofa,
+    @codebase_rl
+  ]
+  @managed_offers ~w(skills-pilot-v3 skills-pilot-x402-v1 environments-uplift-v1 personal-agent-bench-v1 trace-autofa-v1 codebase-rl-v1 evals-pilot-v3 environments-pilot-v3 models-pilot-v3 forecasting-pilot-v3 model-climb-pilot-v1)
   @base_pilots [@pilot | @managed_offers]
   @pilots [@skills_promo | @base_pilots]
   @refund_states [:not_due, :refund_due, :refund_submitted, :refunded, :refund_failed]
@@ -437,7 +444,7 @@ defmodule Regents.Techtree.Factory.Order do
       argument :case_format, :string, allow_nil?: true
 
       argument :lane, :atom,
-        constraints: [one_of: [:skills, :environments, :evals]],
+        constraints: [one_of: [:skills, :environments, :evals, :models]],
         default: :skills
 
       argument :offer, :string, constraints: [max_length: 80], default: @skills_x402
@@ -529,7 +536,7 @@ defmodule Regents.Techtree.Factory.Order do
       argument :case_format, :string, allow_nil?: true
 
       argument :lane, :atom,
-        constraints: [one_of: [:skills, :environments, :evals]],
+        constraints: [one_of: [:skills, :environments, :evals, :models]],
         default: :skills
 
       argument :offer, :string, constraints: [max_length: 80], default: @skills_x402
@@ -587,7 +594,7 @@ defmodule Regents.Techtree.Factory.Order do
       ]
 
       argument :lane, :atom,
-        constraints: [one_of: [:skills, :environments, :evals]],
+        constraints: [one_of: [:skills, :environments, :evals, :models]],
         default: :skills
 
       argument :offer, :string, constraints: [max_length: 80], default: @skills_x402
@@ -626,6 +633,7 @@ defmodule Regents.Techtree.Factory.Order do
           case catalog_lane do
             :environments -> "Environment Uplift"
             :trace_autofa -> "Trace Failure Analysis"
+            :codebase_rl -> "Tier 1 Codebase RL"
             :evals -> "Personal Agent Setup Judgment"
             _ -> "Improve a Skill"
           end
@@ -638,6 +646,9 @@ defmodule Regents.Techtree.Factory.Order do
             :trace_autofa ->
               "Automated Failure Analysis (NVIDIA AutoFA 53-leaf taxonomy, cheating preflight, AST-audited detectors, and Techtree uplift routing)."
 
+            :codebase_rl ->
+              "A verified chronological held-out mean@8 / pass@8 uplift via offline Harbor Repo2RLEnv tasks and inline-audited async Dr.GRPO LoRA."
+
             :evals ->
               "A deterministic Personal Agent Setup Judgment against personal-agent-bench R1-R13 traps."
 
@@ -649,6 +660,7 @@ defmodule Regents.Techtree.Factory.Order do
           case catalog_lane do
             :environments -> "stripe-env-"
             :trace_autofa -> "stripe-trace-autofa-"
+            :codebase_rl -> "stripe-codebase-rl-"
             :evals -> "stripe-agent-bench-"
             _ -> "stripe-skills-"
           end
@@ -2741,6 +2753,9 @@ defmodule Regents.Techtree.Factory.Order do
   defp default_cogs_cap_for_lane(:trace_autofa),
     do: Regents.Techtree.Billing.SelfServe.cogs_cap_cents(:trace_autofa)
 
+  defp default_cogs_cap_for_lane(:codebase_rl),
+    do: Regents.Techtree.Billing.SelfServe.cogs_cap_cents(:codebase_rl)
+
   defp default_cogs_cap_for_lane(:evals),
     do: Regents.Techtree.Billing.SelfServe.cogs_cap_cents(:evals)
 
@@ -2751,6 +2766,9 @@ defmodule Regents.Techtree.Factory.Order do
 
   defp max_cogs_limit_for_lane(:trace_autofa),
     do: Regents.Techtree.Billing.SelfServe.max_cogs_cap_cents(:trace_autofa)
+
+  defp max_cogs_limit_for_lane(:codebase_rl),
+    do: Regents.Techtree.Billing.SelfServe.max_cogs_cap_cents(:codebase_rl)
 
   defp max_cogs_limit_for_lane(:evals),
     do: Regents.Techtree.Billing.SelfServe.max_cogs_cap_cents(:evals)
@@ -2775,6 +2793,17 @@ defmodule Regents.Techtree.Factory.Order do
         "Automated Failure Analysis (NVIDIA AutoFA 53-leaf taxonomy, cheating preflight, AST-audited detectors, and Techtree uplift routing).",
       prefix: "x402-trace-autofa-",
       scope_prefix: "Self-serve Trace Failure Analysis"
+    }
+  end
+
+  defp x402_lane_defaults(:codebase_rl) do
+    %{
+      offer: @codebase_rl,
+      title: "Tier 1 Codebase RL",
+      success:
+        "A verified chronological held-out mean@8 / pass@8 uplift via offline Harbor Repo2RLEnv tasks and inline-audited async Dr.GRPO LoRA.",
+      prefix: "x402-codebase-rl-",
+      scope_prefix: "Self-serve Tier 1 Codebase RL"
     }
   end
 

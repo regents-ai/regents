@@ -143,6 +143,7 @@ defmodule Regents.Techtree.Projects.Package do
              :skills_pilot_synthesized,
              :agent_bench,
              :trace_autofa,
+             :codebase_rl,
              :evals,
              :environments,
              :models,

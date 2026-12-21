@@ -15,6 +15,7 @@ defmodule Regents.Techtree.Billing.SelfServe do
   @environments_offer "environments-uplift-v1"
   @agent_bench_offer "personal-agent-bench-v1"
   @trace_autofa_offer "trace-autofa-v1"
+  @codebase_rl_offer "codebase-rl-v1"
   @default_envs_price_cents 1_000
   @default_envs_diagnostic_fee_cents 0
   @default_envs_cogs_cap_cents 7_500
@@ -31,12 +32,20 @@ defmodule Regents.Techtree.Billing.SelfServe do
   @default_trace_autofa_cogs_cap_cents 500
   @max_trace_autofa_cogs_cap_cents 2_000
   @default_trace_autofa_max_slots 500
+  @default_codebase_rl_price_cents 9_900
+  @default_codebase_rl_moe_price_cents 29_900
+  @default_codebase_rl_diagnostic_fee_cents 4_900
+  @default_codebase_rl_cogs_cap_cents 2_500
+  @default_codebase_rl_moe_cogs_cap_cents 5_000
+  @max_codebase_rl_cogs_cap_cents 10_000
+  @default_codebase_rl_max_slots 20
 
-  @type lane :: :skills | :environments | :evals | :trace_autofa
+  @type lane :: :skills | :environments | :evals | :trace_autofa | :codebase_rl
 
   @doc "Maps a self-serve catalog lane to its canonical Postgres `Order.lane`."
-  @spec db_lane(lane()) :: :skills | :environments | :evals
+  @spec db_lane(lane()) :: :skills | :environments | :evals | :models
   def db_lane(:trace_autofa), do: :evals
+  def db_lane(:codebase_rl), do: :models
   def db_lane(lane) when lane in [:skills, :environments, :evals], do: lane
 
   @doc "Canonical self-serve offer ID for a lane."
@@ -45,15 +54,29 @@ defmodule Regents.Techtree.Billing.SelfServe do
   def offer_for_lane(:environments), do: @environments_offer
   def offer_for_lane(:evals), do: @agent_bench_offer
   def offer_for_lane(:trace_autofa), do: @trace_autofa_offer
+  def offer_for_lane(:codebase_rl), do: @codebase_rl_offer
 
   @doc "All canonical self-serve offer IDs."
   @spec offers() :: [String.t()]
-  def offers, do: [@skills_offer, @environments_offer, @agent_bench_offer, @trace_autofa_offer]
+  def offers,
+    do: [
+      @skills_offer,
+      @environments_offer,
+      @agent_bench_offer,
+      @trace_autofa_offer,
+      @codebase_rl_offer
+    ]
 
   @doc "Whether `offer` is a canonical self-serve 3-rail uplift offer."
   @spec self_serve_offer?(term()) :: boolean()
   def self_serve_offer?(offer)
-      when offer in [@skills_offer, @environments_offer, @agent_bench_offer, @trace_autofa_offer],
+      when offer in [
+             @skills_offer,
+             @environments_offer,
+             @agent_bench_offer,
+             @trace_autofa_offer,
+             @codebase_rl_offer
+           ],
       do: true
 
   def self_serve_offer?(_), do: false
@@ -64,6 +87,7 @@ defmodule Regents.Techtree.Billing.SelfServe do
   def lane_for_offer(@environments_offer), do: :environments
   def lane_for_offer(@agent_bench_offer), do: :evals
   def lane_for_offer(@trace_autofa_offer), do: :trace_autofa
+  def lane_for_offer(@codebase_rl_offer), do: :codebase_rl
   def lane_for_offer(_), do: nil
 
   @doc "Buyer price in USD cents for a self-serve lane."
@@ -103,7 +127,18 @@ defmodule Regents.Techtree.Billing.SelfServe do
     end
   end
 
-  @doc "Buyer price in USD cents for a lane and optional mode (e.g. `discover` tier for `trace-autofa-v1`)."
+  def price_cents(:codebase_rl) do
+    case Application.get_env(
+           :regents,
+           :techtree_codebase_rl_price_cents,
+           @default_codebase_rl_price_cents
+         ) do
+      cents when is_integer(cents) and cents >= 1 and cents <= 149_000 -> cents
+      _ -> @default_codebase_rl_price_cents
+    end
+  end
+
+  @doc "Buyer price in USD cents for a lane and optional mode (e.g. `discover` for `trace-autofa-v1` or `moe` for `codebase-rl-v1`)."
   @spec price_cents_for_mode(lane(), String.t() | nil) :: pos_integer()
   def price_cents_for_mode(:trace_autofa, "discover") do
     case Application.get_env(
@@ -113,6 +148,17 @@ defmodule Regents.Techtree.Billing.SelfServe do
          ) do
       cents when is_integer(cents) and cents >= 1 and cents <= 5_000 -> cents
       _ -> @default_trace_autofa_discover_price_cents
+    end
+  end
+
+  def price_cents_for_mode(:codebase_rl, "moe") do
+    case Application.get_env(
+           :regents,
+           :techtree_codebase_rl_moe_price_cents,
+           @default_codebase_rl_moe_price_cents
+         ) do
+      cents when is_integer(cents) and cents >= 1 and cents <= 299_000 -> cents
+      _ -> @default_codebase_rl_moe_price_cents
     end
   end
 
@@ -170,6 +216,22 @@ defmodule Regents.Techtree.Billing.SelfServe do
     end
   end
 
+  def diagnostic_fee_cents(:codebase_rl) do
+    price = price_cents(:codebase_rl)
+
+    raw =
+      Application.get_env(
+        :regents,
+        :techtree_codebase_rl_diagnostic_fee_cents,
+        @default_codebase_rl_diagnostic_fee_cents
+      )
+
+    case raw do
+      fee when is_integer(fee) and fee >= 0 -> min(fee, price)
+      _ -> min(@default_codebase_rl_diagnostic_fee_cents, price)
+    end
+  end
+
   @doc "Internal factory COGS cap in USD cents (never exposed in public responses)."
   @spec cogs_cap_cents(lane()) :: pos_integer()
   def cogs_cap_cents(:skills), do: SkillsX402Promo.cogs_cap_cents()
@@ -207,9 +269,22 @@ defmodule Regents.Techtree.Billing.SelfServe do
     end
   end
 
+  def cogs_cap_cents(:codebase_rl) do
+    case Application.get_env(
+           :regents,
+           :techtree_codebase_rl_cogs_cap_cents,
+           @default_codebase_rl_cogs_cap_cents
+         ) do
+      cap when is_integer(cap) and cap >= 1 and cap <= @max_codebase_rl_cogs_cap_cents -> cap
+      _ -> @default_codebase_rl_cogs_cap_cents
+    end
+  end
+
   @doc "Internal factory COGS cap for a lane and mode (never exposed publicly)."
   @spec cogs_cap_cents_for_mode(lane(), String.t() | nil) :: pos_integer()
   def cogs_cap_cents_for_mode(:trace_autofa, "discover"), do: @max_trace_autofa_cogs_cap_cents
+
+  def cogs_cap_cents_for_mode(:codebase_rl, "moe"), do: @default_codebase_rl_moe_cogs_cap_cents
   def cogs_cap_cents_for_mode(lane, _mode), do: cogs_cap_cents(lane)
 
   @doc "Hard maximum internal COGS limit in USD cents."
@@ -218,6 +293,7 @@ defmodule Regents.Techtree.Billing.SelfServe do
   def max_cogs_cap_cents(:environments), do: @max_envs_cogs_cap_cents
   def max_cogs_cap_cents(:evals), do: @max_agent_bench_cogs_cap_cents
   def max_cogs_cap_cents(:trace_autofa), do: @max_trace_autofa_cogs_cap_cents
+  def max_cogs_cap_cents(:codebase_rl), do: @max_codebase_rl_cogs_cap_cents
 
   @doc "Maximum concurrent/completed self-serve slots for a lane."
   @spec max_slots(lane()) :: non_neg_integer()
@@ -256,6 +332,17 @@ defmodule Regents.Techtree.Billing.SelfServe do
     end
   end
 
+  def max_slots(:codebase_rl) do
+    case Application.get_env(
+           :regents,
+           :techtree_codebase_rl_max_slots,
+           @default_codebase_rl_max_slots
+         ) do
+      n when is_integer(n) and n >= 0 and n <= 10_000 -> n
+      _ -> @default_codebase_rl_max_slots
+    end
+  end
+
   @doc "Campaign-level aggregate internal COGS ceiling for a self-serve lane."
   @spec campaign_cogs_ceiling_cents(lane()) :: pos_integer()
   def campaign_cogs_ceiling_cents(:skills), do: SkillsX402Promo.campaign_cogs_ceiling_cents()
@@ -282,6 +369,17 @@ defmodule Regents.Techtree.Billing.SelfServe do
          ) do
       cap when is_integer(cap) and cap >= 1 and cap <= 2_000_000 -> cap
       _ -> 100_000
+    end
+  end
+
+  def campaign_cogs_ceiling_cents(:codebase_rl) do
+    case Application.get_env(
+           :regents,
+           :techtree_codebase_rl_campaign_cogs_ceiling_cents,
+           200_000
+         ) do
+      cap when is_integer(cap) and cap >= 1 and cap <= 5_000_000 -> cap
+      _ -> 200_000
     end
   end
 
@@ -347,12 +445,19 @@ defmodule Regents.Techtree.Billing.SelfServe do
     "Techtree Automated Failure Analysis ($#{price} classify / $5.00 discover across Base x402, Tempo MPP, Arc USDC, and Stripe Checkout; powered by NVIDIA AutoFA cheating preflight, 53-leaf Model-vs-Harness-vs-Grader taxonomy, AST-audited Python detectors, and Techtree uplift routing)"
   end
 
+  def description(:codebase_rl, cents) do
+    price = price_usdc(:codebase_rl, cents)
+
+    "Techtree Tier 1 Codebase RL ($#{price} standard 4B-14B / $299.00 MoE 30B-35B across Base x402, Tempo MPP, Arc USDC, and Stripe Checkout; Git-history Repo2RLEnv Harbor tasks, offline Docker verification, inline AutoFA + Nemotron Decision-8B anti-reward-hacking judge, async multi-turn Dr.GRPO LoRA, and unseen chronological mean@8 / pass@8 proof bundle)"
+  end
+
   @doc "Stripe Checkout product title for a lane."
   @spec product_name(lane()) :: String.t()
   def product_name(:skills), do: "Techtree Skill Uplift"
   def product_name(:environments), do: "Techtree Environment Uplift"
   def product_name(:evals), do: "Techtree Personal Agent Setup Judgment"
   def product_name(:trace_autofa), do: "Techtree Automated Failure Analysis (AutoFA)"
+  def product_name(:codebase_rl), do: "Techtree Tier 1 Codebase RL"
 
   @doc "Commercial terms recorded on newly created self-serve orders."
   @spec terms(lane(), pos_integer() | nil, non_neg_integer() | nil) :: String.t()
@@ -392,6 +497,16 @@ defmodule Regents.Techtree.Billing.SelfServe do
     price_str = SkillsX402Promo.format_cents_usdc(price)
 
     "Prepaid self-serve Automated Failure Analysis ($#{price_str}). Runs OS-sandboxed cheating preflight, 53-leaf interaction-centric Model vs. Harness vs. Environment vs. Grader taxonomy classification, trace-only behavioral rubrics, efficiency differentials, AST-audited Python detectors, and next-lane uplift routing (powered by NVIDIA AutoFA, Apache-2.0 / CC-BY-4.0). Failure before a valid diagnosis report earns a full $#{price_str} refund."
+  end
+
+  def terms(:codebase_rl, cents, diag) do
+    price = cents || price_cents(:codebase_rl)
+    fee = min(if(is_nil(diag), do: diagnostic_fee_cents(:codebase_rl), else: diag), price)
+    price_str = SkillsX402Promo.format_cents_usdc(price)
+    fee_str = SkillsX402Promo.format_cents_usdc(fee)
+    refund_str = SkillsX402Promo.format_cents_usdc(max(price - fee, 0))
+
+    "Prepaid self-serve Tier 1 Codebase RL ($#{price_str} maximum). Converts your repository's Git history into offline Docker Harbor tasks, trains a LoRA coding specialist via async multi-turn Dr.GRPO with inline AutoFA + Nemotron Decision-8B anti-reward-hacking auditing, and tests against unseen chronological commits (mean@8 / pass@8). A verified lift keeps $#{price_str}; no verified lift delivers the diagnostic report and Harbor suite, retains $#{fee_str}, and refunds $#{refund_str}. Insufficient sound tasks (<12) or failure before a valid report earns a full $#{price_str} refund."
   end
 
   @doc "Public slot summary map for a lane."
@@ -447,6 +562,25 @@ defmodule Regents.Techtree.Billing.SelfServe do
       discover_price_usdc:
         SkillsX402Promo.format_cents_usdc(price_cents_for_mode(:trace_autofa, "discover")),
       diagnostic_fee_usdc: SkillsX402Promo.format_cents_usdc(diagnostic_fee_cents(:trace_autofa)),
+      max_slots: max_s,
+      slots_used: used,
+      slots_remaining: remaining,
+      open: remaining > 0
+    }
+  end
+
+  def slot_summary(:codebase_rl, used, budget_ok?) do
+    max_s = max_slots(:codebase_rl)
+    remaining = if budget_ok?, do: max(max_s - used, 0), else: 0
+    cents = price_cents(:codebase_rl)
+
+    %{
+      offer: @codebase_rl_offer,
+      lane: "models",
+      price_usdc: SkillsX402Promo.format_cents_usdc(cents),
+      moe_price_usdc:
+        SkillsX402Promo.format_cents_usdc(price_cents_for_mode(:codebase_rl, "moe")),
+      diagnostic_fee_usdc: SkillsX402Promo.format_cents_usdc(diagnostic_fee_cents(:codebase_rl)),
       max_slots: max_s,
       slots_used: used,
       slots_remaining: remaining,

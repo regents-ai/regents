@@ -23,6 +23,15 @@ defmodule Regents.Techtree.Billing.Intake do
   @allowed_agent_packs ~w(quick_5 public_14 full_20)
   @allowed_autofa_modes ~w(screen classify discover)
   @allowed_autofa_harnesses ~w(harbor nemo_gym nemo_relay verifiers claude-code codex pi openclaw hermes cloak custom)
+  @allowed_codebase_rl_tiers ~w(standard moe)
+  @allowed_codebase_rl_exports ~w(peft_lora nvfp4_merged)
+  @allowed_codebase_rl_models ~w(
+    nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
+    Qwen/Qwen3-8B
+    Qwen/Qwen3-14B
+    Qwen/Qwen3-30B-A3B
+    Qwen/Qwen4-35B-A3B
+  )
   @max_inline_rollouts 500
   @sha256_pattern ~r/\A[0-9a-fA-F]{64}\z/
 
@@ -106,6 +115,212 @@ defmodule Regents.Techtree.Billing.Intake do
 
   def extract_trace_autofa_material(_),
     do: {:error, :invalid_material, "Request body must be a JSON object.", "Send valid JSON."}
+
+  @doc """
+  Validates a Tier 1 Codebase RL (`codebase-rl-v1`) intake payload at `$0` cost:
+  requires a valid HTTPS `repo_url` (public repo in v1; `github_installation_id` seam
+  reserved for ephemeral private repo tokens), valid `model_tier` (`standard` | `moe`),
+  supported Tier 1 `preferred_model`, explicit `compute_disclosure_accepted: true` for
+  ephemeral Colab GPU execution, and zero leaked secrets.
+  """
+  @spec extract_codebase_rl_material(map()) ::
+          {:ok, map()} | {:error, atom(), String.t(), String.t()}
+  def extract_codebase_rl_material(params) when is_map(params) do
+    raw_repo = params["repo_url"]
+
+    with {:ok, repo_url} when is_binary(repo_url) and repo_url != "" <-
+           validate_required_codebase_repo(raw_repo),
+         {:ok, tier} <- validate_codebase_rl_tier(params["model_tier"]),
+         {:ok, model} <- validate_codebase_rl_model(params["preferred_model"], tier),
+         {:ok, export_fmt} <- validate_codebase_rl_export(params["export_format"]),
+         :ok <- validate_compute_disclosure(params["compute_disclosure_accepted"]),
+         {:ok, max_turns} <- validate_bounded_int(params["max_turns"], 24, 6, 40, "max_turns"),
+         {:ok, eval_k} <-
+           validate_bounded_int(params["eval_attempts_k"], 8, 2, 16, "eval_attempts_k"),
+         :ok <- scan_codebase_rl_params_for_secrets(params) do
+      branch = optional_trimmed_text(params["branch"]) || "main"
+      install_id = optional_positive_int(params["github_installation_id"])
+      warmstart? = params["include_agents_md_warmstart"] != false
+
+      request_doc = %{
+        "schema" => "techtree.codebase_rl.request.v1",
+        "repo_url" => repo_url,
+        "branch" => branch,
+        "github_installation_id" => install_id,
+        "model_tier" => tier,
+        "preferred_model" => model,
+        "export_format" => export_fmt,
+        "max_turns" => max_turns,
+        "eval_attempts_k" => eval_k,
+        "include_agents_md_warmstart" => warmstart?,
+        "compute_disclosure_accepted" => true
+      }
+
+      json_bytes = Jason.encode!(request_doc) <> "\n"
+      bytes = pack_tgz([{"codebase-rl/request.json", json_bytes}])
+
+      case Package.check_intake_archive(bytes, :codebase_rl) do
+        {:ok, %{sha256: sha, size: size}} ->
+          {:ok,
+           %{
+             bytes: bytes,
+             sha256: sha,
+             size: size,
+             input_mode: "codebase_rl_json",
+             env_mode: "codebase_rl:" <> tier,
+             case_format: export_fmt,
+             model_tier: tier,
+             codebase_rl_model: model,
+             export_format: export_fmt,
+             repo_url: repo_url,
+             cases: [],
+             collateral_files: [],
+             has_collateral_files?: false,
+             paths: ["codebase-rl/request.json"]
+           }}
+
+        {:error, reason} ->
+          {:error, :invalid_codebase_rl_archive, reason,
+           "Provide a valid public HTTPS repo_url and Tier 1 model configuration."}
+      end
+    end
+  end
+
+  def extract_codebase_rl_material(_),
+    do: {:error, :invalid_material, "Request body must be a JSON object.", "Send valid JSON."}
+
+  defp validate_required_codebase_repo(raw) when is_binary(raw) do
+    case SkillsX402Promo.validate_repo_url(raw) do
+      {:ok, url} when is_binary(url) and url != "" ->
+        {:ok, url}
+
+      {:ok, _} ->
+        {:error, :missing_repo_url, "repo_url is required for Codebase RL.",
+         "Pass a public https:// Git repository URL."}
+
+      {:error, code, msg, hint} ->
+        {:error, code, msg, hint}
+    end
+  end
+
+  defp validate_required_codebase_repo(_),
+    do:
+      {:error, :missing_repo_url, "repo_url is required for Codebase RL.",
+       "Pass a public https:// Git repository URL."}
+
+  defp validate_codebase_rl_tier(nil), do: {:ok, "standard"}
+  defp validate_codebase_rl_tier(""), do: {:ok, "standard"}
+
+  defp validate_codebase_rl_tier(raw) when is_binary(raw) do
+    tier = raw |> String.trim() |> String.downcase()
+
+    if tier in @allowed_codebase_rl_tiers,
+      do: {:ok, tier},
+      else:
+        {:error, :invalid_model_tier, "model_tier must be \"standard\" or \"moe\".",
+         "Choose \"standard\" (4B-14B) or \"moe\" (30B-35B MoE)."}
+  end
+
+  defp validate_codebase_rl_tier(_),
+    do:
+      {:error, :invalid_model_tier, "model_tier must be a string.",
+       "Choose \"standard\" or \"moe\"."}
+
+  defp validate_codebase_rl_model(nil, "moe"), do: {:ok, "Qwen/Qwen4-35B-A3B"}
+  defp validate_codebase_rl_model("", "moe"), do: {:ok, "Qwen/Qwen4-35B-A3B"}
+
+  defp validate_codebase_rl_model(nil, _tier),
+    do: {:ok, "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16"}
+
+  defp validate_codebase_rl_model("", _tier),
+    do: {:ok, "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16"}
+
+  defp validate_codebase_rl_model(raw, tier) when is_binary(raw) do
+    trimmed = String.trim(raw)
+
+    cond do
+      trimmed not in @allowed_codebase_rl_models ->
+        {:error, :unsupported_codebase_rl_model,
+         "preferred_model #{inspect(trimmed)} is not in the Tier 1 Codebase RL catalog.",
+         "Choose one of: #{Enum.join(@allowed_codebase_rl_models, ", ")}."}
+
+      tier == "standard" and trimmed in ["Qwen/Qwen3-30B-A3B", "Qwen/Qwen4-35B-A3B"] ->
+        {:error, :model_tier_mismatch, "30B-35B MoE models require model_tier: \"moe\".",
+         "Set model_tier to \"moe\" or choose a 4B-14B standard model."}
+
+      true ->
+        {:ok, trimmed}
+    end
+  end
+
+  defp validate_codebase_rl_model(_, _),
+    do:
+      {:error, :unsupported_codebase_rl_model, "preferred_model must be a string.",
+       "Pass a supported Tier 1 model ID."}
+
+  defp validate_codebase_rl_export(nil), do: {:ok, "peft_lora"}
+  defp validate_codebase_rl_export(""), do: {:ok, "peft_lora"}
+
+  defp validate_codebase_rl_export(raw) when is_binary(raw) do
+    fmt = raw |> String.trim() |> String.downcase()
+
+    if fmt in @allowed_codebase_rl_exports,
+      do: {:ok, fmt},
+      else:
+        {:error, :invalid_export_format,
+         "export_format must be \"peft_lora\" or \"nvfp4_merged\".",
+         "Choose \"peft_lora\" (default) or \"nvfp4_merged\"."}
+  end
+
+  defp validate_codebase_rl_export(_),
+    do:
+      {:error, :invalid_export_format, "export_format must be a string.",
+       "Choose \"peft_lora\" or \"nvfp4_merged\"."}
+
+  defp validate_compute_disclosure(true), do: :ok
+  defp validate_compute_disclosure("true"), do: :ok
+
+  defp validate_compute_disclosure(_) do
+    {:error, :compute_disclosure_required,
+     "Tier 1 Codebase RL requires explicit compute_disclosure_accepted: true.",
+     "Confirm ephemeral Colab GPU execution (zero persistent storage, wiped on completion) by setting compute_disclosure_accepted: true."}
+  end
+
+  defp validate_bounded_int(nil, default, _min, _max, _field), do: {:ok, default}
+
+  defp validate_bounded_int(val, _default, min_v, max_v, _field)
+       when is_integer(val) and val >= min_v and val <= max_v,
+       do: {:ok, val}
+
+  defp validate_bounded_int(_val, _default, min_v, max_v, field) do
+    {:error, :invalid_field, "#{field} must be an integer between #{min_v} and #{max_v}.",
+     "Pass an integer between #{min_v} and #{max_v} or omit #{field}."}
+  end
+
+  defp optional_positive_int(v) when is_integer(v) and v > 0, do: v
+  defp optional_positive_int(_), do: nil
+
+  defp scan_codebase_rl_params_for_secrets(params) do
+    blob =
+      [
+        params["repo_url"],
+        params["branch"],
+        params["title"],
+        params["success"],
+        params["statement"]
+      ]
+      |> Enum.filter(&is_binary/1)
+      |> Enum.join("\n")
+
+    case scan_for_secrets(blob) do
+      :ok ->
+        :ok
+
+      {:secret, label} ->
+        {:error, :secret_detected, "Blocked before payment: detected #{label} in request fields.",
+         "Remove credentials and use a public HTTPS repo_url or github_installation_id."}
+    end
+  end
 
   @doc "Redacts known live secret patterns from UTF-8 text and returns `{redacted, count}`."
   @spec redact_secrets(String.t()) :: {String.t(), non_neg_integer()}
