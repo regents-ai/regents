@@ -253,7 +253,7 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
           | {:error, {:provider_unavailable, String.t()}}
           | {:error, {:order_failed, String.t()}}
   def execute_stripe_spt(lane, %StripeConfig{} = cfg, cred, material, buyer_attrs)
-      when lane in [:skills, :environments, :evals, :trace_autofa] and is_map(cred) do
+      when lane in [:skills, :environments, :evals, :trace_autofa, :codebase_rl] and is_map(cred) do
     offer = SelfServe.offer_for_lane(lane)
     spt_hash = :crypto.hash(:sha256, cred.spt) |> Base.encode16(case: :lower)
     spt_digest = "stripe_spt:" <> spt_hash
@@ -381,11 +381,11 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
   end
 
   defp build_stripe_reserve_attrs(lane, material, buyer_attrs) do
-    autofa_mode = material[:autofa_mode]
-    price_cents = buyer_attrs[:price_cents] || SelfServe.price_cents_for_mode(lane, autofa_mode)
+    mode_or_tier = material[:model_tier] || material[:autofa_mode]
+    price_cents = buyer_attrs[:price_cents] || SelfServe.price_cents_for_mode(lane, mode_or_tier)
 
     cogs_cap =
-      buyer_attrs[:cogs_cap_cents] || SelfServe.cogs_cap_cents_for_mode(lane, autofa_mode)
+      buyer_attrs[:cogs_cap_cents] || SelfServe.cogs_cap_cents_for_mode(lane, mode_or_tier)
 
     expires_dt = DateTime.add(DateTime.utc_now(), @checkout_ttl_seconds, :second)
 
@@ -609,39 +609,16 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
         success_url,
         cancel_url
       )
-      when lane in [:skills, :environments, :evals, :trace_autofa] do
-    offer = SelfServe.offer_for_lane(lane)
-    autofa_mode = material[:autofa_mode]
-    price_cents = buyer_attrs[:price_cents] || SelfServe.price_cents_for_mode(lane, autofa_mode)
-    diag_cents = SelfServe.diagnostic_fee_cents(lane)
-
-    cogs_cap =
-      buyer_attrs[:cogs_cap_cents] || SelfServe.cogs_cap_cents_for_mode(lane, autofa_mode)
-
-    now = DateTime.utc_now()
-    expires_dt = DateTime.add(now, @checkout_ttl_seconds, :second)
+      when lane in [:skills, :environments, :evals, :trace_autofa, :codebase_rl] do
+    expires_dt = DateTime.add(DateTime.utc_now(), @checkout_ttl_seconds, :second)
 
     with {:ok, valid_success} <- validate_return(success_url, cfg),
          {:ok, valid_cancel} <- validate_return(cancel_url, cfg),
          {:ok, slot_status} <- check_lane_slots(lane),
          true <- slot_status.open || {:promo_sold_out, slot_status} do
       reserve_attrs =
-        buyer_attrs
-        |> Map.drop([:price_cents, :cogs_cap_cents])
-        |> Map.merge(%{
-          lane: SelfServe.db_lane(lane),
-          offer: offer,
-          price_cents: price_cents,
-          diagnostic_fee_cents: diag_cents,
-          cogs_cap_cents: cogs_cap,
-          material_archive: material.bytes,
-          material_sha256: material.sha256,
-          material_size: material.size,
-          stripe_expires_at: expires_dt,
-          env_mode: material[:env_mode],
-          repo_url: material[:repo_url] || buyer_attrs[:repo_url],
-          case_format: material[:case_format]
-        })
+        build_stripe_reserve_attrs(lane, material, buyer_attrs)
+        |> Map.put(:stripe_expires_at, expires_dt)
 
       case Factory.prepare_stripe_order(reserve_attrs) do
         {:ok, %Order{} = order} ->
@@ -698,6 +675,11 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
         :trace_autofa ->
           if order.accepted_max_cents == SelfServe.price_cents(:trace_autofa),
             do: cfg.trace_autofa_price_id,
+            else: nil
+
+        :codebase_rl ->
+          if order.accepted_max_cents == SelfServe.price_cents(:codebase_rl),
+            do: cfg.codebase_rl_price_id,
             else: nil
       end
 
@@ -946,7 +928,7 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
 
   defp check_lane_slots(:skills), do: Factory.x402_promo_slot_status()
 
-  defp check_lane_slots(lane) when lane in [:environments, :evals, :trace_autofa],
+  defp check_lane_slots(lane) when lane in [:environments, :evals, :trace_autofa, :codebase_rl],
     do: Factory.self_serve_slot_status(lane)
 
   defp validate_return(url, cfg) when is_binary(url) do

@@ -17,6 +17,7 @@ defmodule Regents.Techtree.Billing.StripeConfig do
     :environments_price_id,
     :evals_price_id,
     :trace_autofa_price_id,
+    :codebase_rl_price_id,
     :accepted_price_ids,
     :return_origins,
     :livemode,
@@ -32,6 +33,7 @@ defmodule Regents.Techtree.Billing.StripeConfig do
           environments_price_id: String.t() | nil,
           evals_price_id: String.t() | nil,
           trace_autofa_price_id: String.t() | nil,
+          codebase_rl_price_id: String.t() | nil,
           accepted_price_ids: [String.t()],
           return_origins: [String.t(), ...],
           livemode: boolean(),
@@ -64,13 +66,20 @@ defmodule Regents.Techtree.Billing.StripeConfig do
     envs_price_id = normalize_binary(raw[:environments_price_id])
     evals_price_id = normalize_binary(raw[:evals_price_id])
     trace_autofa_price_id = normalize_binary(raw[:trace_autofa_price_id])
+    codebase_rl_price_id = normalize_binary(raw[:codebase_rl_price_id])
 
     with {:ok, livemode} <- classify_key_mode(secret_key),
          true <- valid_webhook_secret?(webhook_secret),
          {:ok, [_ | _] = origins} <-
            resolve_and_validate_return_origins(raw[:return_origins], not livemode) do
       accepted =
-        ([skills_price_id, envs_price_id, evals_price_id, trace_autofa_price_id] ++
+        ([
+           skills_price_id,
+           envs_price_id,
+           evals_price_id,
+           trace_autofa_price_id,
+           codebase_rl_price_id
+         ] ++
            List.wrap(raw[:accepted_price_ids]))
         |> Enum.filter(&(is_binary(&1) and String.trim(&1) != ""))
         |> Enum.map(&String.trim/1)
@@ -84,6 +93,7 @@ defmodule Regents.Techtree.Billing.StripeConfig do
          environments_price_id: envs_price_id,
          evals_price_id: evals_price_id,
          trace_autofa_price_id: trace_autofa_price_id,
+         codebase_rl_price_id: codebase_rl_price_id,
          accepted_price_ids: accepted,
          return_origins: origins,
          livemode: livemode,
@@ -270,6 +280,7 @@ defmodule Regents.Techtree.Billing.StripeConfig do
   def lookup_key_for_offer("environments-uplift-v1"), do: "techtree_environments_uplift_v1"
   def lookup_key_for_offer("personal-agent-bench-v1"), do: "techtree_personal_agent_bench_v1"
   def lookup_key_for_offer("trace-autofa-v1"), do: "techtree_trace_autofa_v1"
+  def lookup_key_for_offer("codebase-rl-v1"), do: "techtree_codebase_rl_v1"
   def lookup_key_for_offer(_), do: nil
 
   defp resolve_and_validate_return_origins(origins, allow_local?)

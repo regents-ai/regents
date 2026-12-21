@@ -469,8 +469,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp handle_submission(conn, lane, params, mode, payment_submission) do
     price_cents = resolve_lane_price_cents(lane, params)
-    autofa_mode = autofa_mode_from_params(lane, params)
-    cogs_cap_cents = SelfServe.cogs_cap_cents_for_mode(lane, autofa_mode)
+    mode_or_tier = lane_mode_or_tier_from_params(lane, params)
+    cogs_cap_cents = SelfServe.cogs_cap_cents_for_mode(lane, mode_or_tier)
 
     with :ok <- admit_rate_limit(conn),
          {:ok, treasury, stripe_mpp} <- fetch_rail_config(mode),
@@ -519,25 +519,29 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp resolve_lane_price_cents(:trace_autofa, params) do
-    SelfServe.price_cents_for_mode(:trace_autofa, autofa_mode_from_params(:trace_autofa, params))
+    SelfServe.price_cents_for_mode(
+      :trace_autofa,
+      lane_mode_or_tier_from_params(:trace_autofa, params)
+    )
   end
 
   defp resolve_lane_price_cents(:codebase_rl, params) do
-    tier =
-      case params["model_tier"] do
-        t when is_binary(t) -> t |> String.trim() |> String.downcase()
-        _ -> "standard"
-      end
-
-    SelfServe.price_cents_for_mode(:codebase_rl, tier)
+    SelfServe.price_cents_for_mode(
+      :codebase_rl,
+      lane_mode_or_tier_from_params(:codebase_rl, params)
+    )
   end
 
   defp resolve_lane_price_cents(lane, _params), do: SelfServe.price_cents(lane)
 
-  defp autofa_mode_from_params(:trace_autofa, %{"mode" => mode}) when is_binary(mode),
+  defp lane_mode_or_tier_from_params(:trace_autofa, %{"mode" => mode}) when is_binary(mode),
     do: mode |> String.trim() |> String.downcase()
 
-  defp autofa_mode_from_params(_, _), do: nil
+  defp lane_mode_or_tier_from_params(:codebase_rl, %{"model_tier" => tier}) when is_binary(tier),
+    do: tier |> String.trim() |> String.downcase()
+
+  defp lane_mode_or_tier_from_params(:codebase_rl, _params), do: "standard"
+  defp lane_mode_or_tier_from_params(_, _), do: nil
 
   defp maybe_put_lane_mode_pricing(buyer_attrs, :trace_autofa, material) do
     mode = material[:autofa_mode]
@@ -3460,9 +3464,14 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
     with {:ok, attrs} <- collect_optional_text_fields(params),
          {:ok, attrs} <- validate_optional_request_id(raw_request_id, attrs),
-         {:ok, preferred_model} <- validate_preferred_model(params["preferred_model"]),
+         {:ok, preferred_model} <-
+           validate_preferred_model(lane, params["preferred_model"], material),
          {:ok, target_effort} <-
-           validate_target_effort(params["target_effort"] || params["effort"], preferred_model),
+           validate_target_effort(
+             lane,
+             params["target_effort"] || params["effort"],
+             preferred_model
+           ),
          {:ok, repo_url} <- validate_repo_url(params["repo_url"]),
          {:ok, collateral_urls} <-
            validate_collateral_urls(params["collateral_urls"], material.has_collateral_files?) do
@@ -3495,14 +3504,19 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       else: "supplied_cases"
   end
 
-  defp validate_preferred_model(raw) do
+  defp validate_preferred_model(:codebase_rl, _raw, material),
+    do: {:ok, material[:codebase_rl_model]}
+
+  defp validate_preferred_model(_lane, raw, _material) do
     case SkillsX402Promo.validate_preferred_model(raw) do
       {:ok, model} -> {:ok, model}
       {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
     end
   end
 
-  defp validate_target_effort(raw, model_id) do
+  defp validate_target_effort(:codebase_rl, _raw, _model_id), do: {:ok, nil}
+
+  defp validate_target_effort(_lane, raw, model_id) do
     case SkillsX402Promo.validate_target_effort(raw, model_id) do
       {:ok, effort} -> {:ok, effort}
       {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
