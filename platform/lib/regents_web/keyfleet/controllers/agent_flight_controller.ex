@@ -8,10 +8,17 @@ defmodule RegentsWeb.Keyfleet.AgentFlightController do
   use RegentsWeb, :controller
 
   alias Phoenix.Socket.Broadcast
+  alias Regents.Account.Actors.Agent
   alias Regents.Keyfleet.Flight
   alias RegentsWeb.Keyfleet.AgentTools.Flight.Answer
+  alias RegentsWeb.Keyfleet.Refusal
 
+  @streams RegentsWeb.Keyfleet.FlightStreams
+  @max_open_streams 256
   @keep_alive_ms 15_000
+
+  @doc "The registry that counts this machine's open Flight Control SSE streams."
+  def child_spec(_opts), do: Registry.child_spec(keys: :duplicate, name: @streams)
 
   def radar(conn, params), do: respond(conn, Answer.answer(:radar, params, conn.assigns.actor))
   def spawn(conn, params), do: respond(conn, Answer.answer(:spawn, params, conn.assigns.actor))
@@ -48,23 +55,15 @@ defmodule RegentsWeb.Keyfleet.AgentFlightController do
     topic = Flight.topic(fleet_id)
     max_events = parse_max_events(params["max_events"])
 
-    case Answer.authorize_stream(fleet_id, actor) do
-      {:ok, initial_snapshot} ->
-        :ok = Phoenix.PubSub.subscribe(Regents.PubSub, topic)
-
-        conn =
-          conn
-          |> put_resp_content_type("text/event-stream")
-          |> put_resp_header("cache-control", "no-store")
-          |> send_chunked(200)
-
-        try do
-          run_sse_stream(conn, fleet_id, initial_snapshot, max_events)
-        after
-          Phoenix.PubSub.unsubscribe(Regents.PubSub, topic)
-        end
+    with :ok <- admit_stream(actor),
+         {:ok, initial_snapshot} <- Answer.authorize_stream(fleet_id, actor) do
+      start_sse_stream(conn, fleet_id, actor, topic, initial_snapshot, max_events)
+    else
+      :full ->
+        Refusal.json(conn, 503, "feed_full")
 
       {:error, status, body} ->
+        unregister_stream(actor)
         respond(conn, {status, body})
     end
   end
@@ -102,22 +101,88 @@ defmodule RegentsWeb.Keyfleet.AgentFlightController do
     |> json(body)
   end
 
-  defp run_sse_stream(conn, fleet_id, initial_snapshot, max_events) do
+  defp admit_stream(actor) do
+    if Process.whereis(@streams) do
+      key = stream_key(actor)
+      {:ok, _owner} = Registry.register(@streams, key, nil)
+
+      if Registry.count(@streams) > max_open_streams() do
+        Registry.unregister(@streams, key)
+        :full
+      else
+        :ok
+      end
+    else
+      :ok
+    end
+  end
+
+  defp unregister_stream(actor) do
+    if Process.whereis(@streams), do: Registry.unregister(@streams, stream_key(actor))
+    :ok
+  end
+
+  defp stream_key(%Agent{wallet_address: wallet}) when is_binary(wallet), do: wallet
+  defp stream_key(_actor), do: :stream
+
+  defp max_open_streams do
+    Application.get_env(:regents, :keyfleet_flight_max_streams, @max_open_streams)
+  end
+
+  defp start_sse_stream(conn, fleet_id, actor, topic, initial_snapshot, max_events) do
+    topics = stream_topics(topic, actor)
+    Enum.each(topics, &Phoenix.PubSub.subscribe(Regents.PubSub, &1))
+    sign_in_timer = schedule_sign_in_expiry(actor)
+
+    conn =
+      conn
+      |> put_resp_content_type("text/event-stream")
+      |> put_resp_header("cache-control", "no-store")
+      |> send_chunked(200)
+
+    try do
+      run_sse_stream(conn, fleet_id, actor, initial_snapshot, max_events)
+    after
+      if sign_in_timer, do: Process.cancel_timer(sign_in_timer)
+      Enum.each(topics, &Phoenix.PubSub.unsubscribe(Regents.PubSub, &1))
+      unregister_stream(actor)
+      flush_stream_mailbox()
+    end
+  end
+
+  defp stream_topics(topic, %Agent{privy_user_id: privy_id})
+       when is_binary(privy_id) and privy_id != "" do
+    [topic, RegentAgents.topic(privy_id)]
+  end
+
+  defp stream_topics(topic, _actor), do: [topic]
+
+  defp schedule_sign_in_expiry(%Agent{receipt_expires_at: %DateTime{} = ends_at}) do
+    Process.send_after(
+      self(),
+      :sign_in_ended,
+      max(DateTime.diff(ends_at, DateTime.utc_now(), :millisecond), 0)
+    )
+  end
+
+  defp schedule_sign_in_expiry(_actor), do: nil
+
+  defp run_sse_stream(conn, fleet_id, actor, initial_snapshot, max_events) do
     case send_sse_event(conn, "snapshot", initial_snapshot) do
       {:ok, conn} when max_events == 1 ->
         conn
 
       {:ok, conn} ->
-        sse_loop(conn, fleet_id, decrement_limit(max_events))
+        sse_loop(conn, fleet_id, actor, decrement_limit(max_events))
 
       {:error, _reason} ->
         conn
     end
   end
 
-  defp sse_loop(conn, _fleet_id, 0), do: conn
+  defp sse_loop(conn, _fleet_id, _actor, 0), do: conn
 
-  defp sse_loop(conn, fleet_id, remaining) do
+  defp sse_loop(conn, fleet_id, actor, remaining) do
     receive do
       %Broadcast{event: event, payload: payload} ->
         data = %{
@@ -127,15 +192,54 @@ defmodule RegentsWeb.Keyfleet.AgentFlightController do
           payload: safe_payload(payload)
         }
 
-        continue_sse(send_sse_event(conn, event, data), fleet_id, decrement_limit(remaining))
+        continue_sse(
+          send_sse_event(conn, event, data),
+          conn,
+          fleet_id,
+          actor,
+          decrement_limit(remaining)
+        )
+
+      :agents_changed ->
+        if match?(%Agent{}, actor) and not Agent.valid?(actor) do
+          close_sse(conn, %{kind: "closed", reason: "pairing_changed"})
+        else
+          sse_loop(conn, fleet_id, actor, remaining)
+        end
+
+      :sign_in_ended ->
+        close_sse(conn, %{
+          kind: "closed",
+          reason: "authentication_required",
+          message: "This signed request is no longer valid."
+        })
     after
       @keep_alive_ms ->
-        continue_sse(chunk(conn, ": keep-alive\n\n"), fleet_id, remaining)
+        continue_sse(chunk(conn, ": keep-alive\n\n"), conn, fleet_id, actor, remaining)
     end
   end
 
-  defp continue_sse({:ok, conn}, fleet_id, remaining), do: sse_loop(conn, fleet_id, remaining)
-  defp continue_sse({:error, _reason}, _fleet_id, _remaining), do: %Plug.Conn{}
+  defp continue_sse({:ok, next_conn}, _prev_conn, fleet_id, actor, remaining),
+    do: sse_loop(next_conn, fleet_id, actor, remaining)
+
+  defp continue_sse({:error, _reason}, prev_conn, _fleet_id, _actor, _remaining), do: prev_conn
+
+  defp close_sse(conn, payload) do
+    case send_sse_event(conn, "closed", payload) do
+      {:ok, next_conn} -> next_conn
+      {:error, _reason} -> conn
+    end
+  end
+
+  defp flush_stream_mailbox do
+    receive do
+      %Broadcast{} -> flush_stream_mailbox()
+      :agents_changed -> flush_stream_mailbox()
+      :sign_in_ended -> flush_stream_mailbox()
+    after
+      0 -> :ok
+    end
+  end
 
   defp send_sse_event(conn, event_name, payload) do
     id = Integer.to_string(System.system_time(:microsecond))

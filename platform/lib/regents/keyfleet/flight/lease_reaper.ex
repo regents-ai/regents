@@ -30,7 +30,7 @@ defmodule Regents.Keyfleet.Flight.LeaseReaper do
           auto_resolved_decisions: non_neg_integer()
         }
   def sweep_now do
-    if Regents.Runtime.repo_started?() do
+    if Regents.Runtime.repo_started?() and not Regents.read_only?() do
       %{
         reaped_leases: reap_expired_leases(),
         auto_resolved_decisions: auto_resolve_due_decisions()

@@ -98,8 +98,12 @@
 
 ---
 
-## 7. Bounded Media Rendering (`ShareMedia` / `Vix`) & `/status` Privacy
+## 7. Bounded Media Rendering (`ShareMedia` / `Vix`), Keyfleet Runtime Bounds & `/status` Privacy
 
+- **Keyfleet ETS Bounds, Multi-Node HA & Flight Control Isolation:**
+  - **Bounded & Supervised ETS Ownership:** Every Keyfleet ETS cache is owned by a supervised long-lived process and strictly bounded: `Regents.Keyfleet.YukonScoreboard` (`Regents.EtsOwner`, `256` cap, fixing transient task-owned ETS loss), `Regents.Keyfleet.Onboarding.Guard` (`50,000` cap + shed-on-saturation + cross-node `Regents.PubSub` revocation/abuse-lock sync), `Regents.Keyfleet.AccessCache` (`5,000` cap + synchronous local eviction before `PubSub` broadcast + coalesced trim), `Regents.Keyfleet.Chain.RewardsWaiting` (`5,000` cap + 60s expiry sweep), and `Regents.Keyfleet.Influencer` (`10,000` cap). LiveView background refreshes (`PersonalFleetsLive`, `ShellLive`) use `Regents.BoundedTask.start_child/1`.
+  - **Atomic Flight Leases & HA Wakeups:** `Regents.Keyfleet.Flight.WorkUnit` `:claim` and `:renew` acquire PostgreSQL `FOR UPDATE` row locks inside Ash write transactions so concurrent agents cannot double-claim leases or lose retry/cost deltas. `Flight.spawn_fanout/2` runs inside a single transaction and broadcasts `Flight.WaitBroker` wakeups over `Regents.PubSub` (`@max_waiters = 500`) strictly after commit. `Flight.LeaseReaper` skips writes on read-only venues (`Regents.read_only?/0`).
+  - **Bounded, Expiring Flight SSE Streams (`AgentFlightController.stream/2`):** Enforces a `Registry` max-open stream cap (`256`, `503 feed_full`), disconnects automatically when a SIWA `receipt_expires_at` passes (`authentication_required`) or when an agent is unpaired on `RegentAgents.topic/1` (`pairing_changed`), flushes stale mailbox messages on exit, and returns the real `Plug.Conn` on client disconnect.
 - **Techtree Share Media (`RegentsWeb.Techtree.ShareMedia`):**
   - Renders 1200×630 PNG (`Vix`/`libvips`), 1080×1350 H.264 MP4, and 480×600 animated GIF behind a **concurrency-1 single-flight GenServer queue** (`@max_queue_depth = 4`, `@sync_timeout_ms = 45_000`).
   - ETS cache is strictly bounded at `48 MB` LRU with a `24h` TTL.

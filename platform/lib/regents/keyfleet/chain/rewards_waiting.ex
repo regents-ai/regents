@@ -18,15 +18,28 @@ defmodule Regents.Keyfleet.Chain.RewardsWaiting do
 
   @table __MODULE__
   @kept_ms 30_000
+  @max_entries 5_000
+  @sweep_interval_ms :timer.minutes(1)
   @reward_assets Call.encode("rewardAssets()", [])
 
   def start_link(_opts), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
   @impl true
   def init(nil) do
-    :ets.new(@table, [:named_table, :public, read_concurrency: true])
+    :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
+    schedule_sweep()
     {:ok, nil}
   end
+
+  @impl true
+  def handle_info(:sweep, state) do
+    sweep_expired()
+    trim_to_cap()
+    schedule_sweep()
+    {:noreply, state}
+  end
+
+  def handle_info(_other, state), do: {:noreply, state}
 
   @doc """
   What waits for key `token_id` of `fleet`, which names its `fleet_id`,
@@ -65,8 +78,41 @@ defmodule Regents.Keyfleet.Chain.RewardsWaiting do
          {:ok, [assets]} <- at.(@reward_assets, {:array, :address}, head.hash),
          onchain_token_id = Regents.Keyfleet.Fleets.Fleet.onchain_token_id(fleet, token_id),
          {:ok, waiting} <- each_asset(assets, onchain_token_id, holder, at, head.hash) do
-      :ets.insert(@table, {key, waiting, now})
+      put_bounded(key, waiting, now)
       {:ok, waiting}
+    end
+  end
+
+  defp put_bounded(key, waiting, now) do
+    if :ets.whereis(@table) != :undefined do
+      size = :ets.info(@table, :size)
+
+      if is_integer(size) and size >= @max_entries do
+        sweep_expired(now)
+      end
+
+      if :ets.info(@table, :size) < @max_entries or :ets.member(@table, key) do
+        :ets.insert(@table, {key, waiting, now})
+      end
+    end
+  end
+
+  defp schedule_sweep, do: Process.send_after(self(), :sweep, @sweep_interval_ms)
+
+  defp sweep_expired(now \\ System.monotonic_time(:millisecond)) do
+    cutoff = now - @kept_ms
+    :ets.select_delete(@table, [{{:_, :_, :"$1"}, [{:"=<", :"$1", cutoff}], [true]}])
+  end
+
+  defp trim_to_cap do
+    size = :ets.info(@table, :size)
+
+    if is_integer(size) and size > @max_entries do
+      @table
+      |> :ets.tab2list()
+      |> Enum.sort_by(&elem(&1, 2))
+      |> Enum.take(size - @max_entries)
+      |> Enum.each(fn {key, _, _} -> :ets.delete(@table, key) end)
     end
   end
 

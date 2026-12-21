@@ -112,6 +112,13 @@ defmodule Regents.Keyfleet.Flight do
   Spawns a new `WorkUnit` and appends a Buzz-compatible signed `RelayEvent`.
   """
   def spawn_unit(attrs, opts \\ []) do
+    with {:ok, unit} <- spawn_unit_persisted(attrs, opts) do
+      WaitBroker.notify(unit.fleet_id, unit.id, %{event: "work.spawned", work_unit_id: unit.id})
+      {:ok, unit}
+    end
+  end
+
+  defp spawn_unit_persisted(attrs, opts) do
     actor = Keyword.get(opts, :actor)
     source = Keyword.get(opts, :source, :keyfleet)
 
@@ -128,7 +135,6 @@ defmodule Regents.Keyfleet.Flight do
         }
       )
 
-      WaitBroker.notify(unit.fleet_id, unit.id, %{event: "work.spawned", work_unit_id: unit.id})
       {:ok, unit}
     end
   end
@@ -417,43 +423,64 @@ defmodule Regents.Keyfleet.Flight do
     parent_title = Map.get(params, :title) || (template && template.label) || "Swarm fan-out"
     branches_spec = resolve_fanout_branches(params, template)
 
-    with {:ok, parent} <-
-           spawn_unit(
-             %{
-               fleet_id: fleet_id,
-               project: project,
-               title: parent_title,
-               summary: Map.get(params, :summary) || (template && template.description),
-               mode: :spec,
-               scale: :durable
-             },
-             actor: actor,
-             source: source
-           ),
-         {:ok, branches} <-
-           spawn_fanout_branches(fleet_id, project, parent.id, branches_spec, actor, source),
-         {:ok, verifier} <-
-           maybe_spawn_barrier(
-             fleet_id,
-             project,
-             parent.id,
-             branches,
-             params,
-             template,
-             actor,
-             source
-           ) do
-      record_event(fleet_id, "work.fanout", actor,
-        source: source,
-        work_unit_id: parent.id,
-        content: %{
-          parent_id: parent.id,
-          branch_ids: Enum.map(branches, & &1.id),
-          verifier_id: verifier && verifier.id
-        }
-      )
+    tx_result =
+      Regents.Repo.transaction(fn ->
+        with {:ok, parent} <-
+               spawn_unit_persisted(
+                 %{
+                   fleet_id: fleet_id,
+                   project: project,
+                   title: parent_title,
+                   summary: Map.get(params, :summary) || (template && template.description),
+                   mode: :spec,
+                   scale: :durable
+                 },
+                 actor: actor,
+                 source: source
+               ),
+             {:ok, branches} <-
+               spawn_fanout_branches(fleet_id, project, parent.id, branches_spec, actor, source),
+             {:ok, verifier} <-
+               maybe_spawn_barrier(
+                 fleet_id,
+                 project,
+                 parent.id,
+                 branches,
+                 params,
+                 template,
+                 actor,
+                 source
+               ) do
+          record_event(fleet_id, "work.fanout", actor,
+            source: source,
+            work_unit_id: parent.id,
+            content: %{
+              parent_id: parent.id,
+              branch_ids: Enum.map(branches, & &1.id),
+              verifier_id: verifier && verifier.id
+            }
+          )
 
-      {:ok, %{parent: parent, branches: branches, verifier: verifier}}
+          %{parent: parent, branches: branches, verifier: verifier}
+        else
+          {:error, error} -> Regents.Repo.rollback(error)
+        end
+      end)
+
+    case tx_result do
+      {:ok, %{parent: parent, branches: branches, verifier: verifier} = spawned} ->
+        [parent | branches ++ List.wrap(verifier)]
+        |> Enum.each(fn unit ->
+          WaitBroker.notify(unit.fleet_id, unit.id, %{
+            event: "work.spawned",
+            work_unit_id: unit.id
+          })
+        end)
+
+        {:ok, spawned}
+
+      {:error, error} ->
+        {:error, error}
     end
   end
 
@@ -479,7 +506,7 @@ defmodule Regents.Keyfleet.Flight do
         scale: :durable
       }
 
-      case spawn_unit(attrs, actor: actor, source: source) do
+      case spawn_unit_persisted(attrs, actor: actor, source: source) do
         {:ok, child} -> {:cont, {:ok, acc ++ [child]}}
         {:error, error} -> {:halt, {:error, error}}
       end
@@ -504,7 +531,7 @@ defmodule Regents.Keyfleet.Flight do
           Map.get(params, :verifier_mode) || (template && template.verifier_mode) || :verify
         )
 
-      spawn_unit(
+      spawn_unit_persisted(
         %{
           fleet_id: fleet_id,
           project: project,
@@ -759,28 +786,34 @@ defmodule Regents.Keyfleet.Flight do
   defp check_dependencies(%WorkUnit{depends_on_ids: nil}, _actor), do: :ok
 
   defp check_dependencies(%WorkUnit{id: id, fleet_id: fleet_id, depends_on_ids: dep_ids}, actor) do
-    pending =
-      Enum.filter(dep_ids, fn dep_id ->
-        case get_work_unit(fleet_id, dep_id, actor: actor) do
-          {:ok, %WorkUnit{stage: :shipped}} -> false
-          _other -> true
-        end
-      end)
+    shipped_ids =
+      case list_work_units_by_ids(fleet_id, Enum.uniq(dep_ids), actor: actor) do
+        {:ok, units} ->
+          units
+          |> Enum.filter(&(&1.stage == :shipped))
+          |> MapSet.new(& &1.id)
+
+        _other ->
+          MapSet.new()
+      end
+
+    pending = Enum.reject(dep_ids, &MapSet.member?(shipped_ids, &1))
 
     if pending == [],
       do: :ok,
       else: {:error, DependenciesUnmetError.exception(work_unit_id: id, pending_ids: pending)}
   end
 
+  defp has_open_decision?(fleet_id, work_unit_id, kind) do
+    case list_open_decisions_for_unit_kind(fleet_id, work_unit_id, kind, actor: @sys) do
+      {:ok, [_ | _]} -> true
+      _other -> false
+    end
+  end
+
   defp maybe_open_retry_tripwire(%WorkUnit{retry_count: retries} = unit, actor)
        when retries >= 3 do
-    already_open? =
-      case list_decisions(unit.fleet_id, %{state: :open}, actor: @sys) do
-        {:ok, list} -> Enum.any?(list, &(&1.work_unit_id == unit.id and &1.kind == :tripwire))
-        _ -> false
-      end
-
-    if already_open? do
+    if has_open_decision?(unit.fleet_id, unit.id, :tripwire) do
       nil
     else
       case open_decision(
@@ -826,16 +859,7 @@ defmodule Regents.Keyfleet.Flight do
   defp maybe_open_retry_tripwire(_unit, _actor), do: nil
 
   defp maybe_open_ship_decision(%WorkUnit{} = unit, actor) do
-    already_open? =
-      case list_decisions(unit.fleet_id, %{state: :open}, actor: @sys) do
-        {:ok, list} ->
-          Enum.any?(list, &(&1.work_unit_id == unit.id and &1.kind == :ship_approval))
-
-        _ ->
-          false
-      end
-
-    if already_open? do
+    if has_open_decision?(unit.fleet_id, unit.id, :ship_approval) do
       nil
     else
       case open_decision(
@@ -987,6 +1011,9 @@ defmodule Regents.Keyfleet.Flight do
     {:get_work_unit!, 2},
     {:get_work_unit!, 3},
     {:get_work_unit!, 4},
+    {:list_work_units_by_ids, 2},
+    {:list_work_units_by_ids, 3},
+    {:list_work_units_by_ids, 4},
     {:find_open_work_units_by_external_ref, 2},
     {:find_open_work_units_by_external_ref, 3},
     {:find_open_work_units_by_external_ref, 4},
@@ -1044,6 +1071,8 @@ defmodule Regents.Keyfleet.Flight do
     {:list_open_decisions_in_fleets!, 1},
     {:list_open_decisions_in_fleets!, 2},
     {:list_open_decisions_in_fleets!, 3},
+    {:list_open_decisions_for_unit_kind, 3},
+    {:list_open_decisions_for_unit_kind, 4},
     {:get_decision, 2},
     {:get_decision, 3},
     {:get_decision, 4},

@@ -20,6 +20,7 @@ defmodule Regents.Keyfleet.Onboarding.Guard do
   use GenServer
 
   @table __MODULE__
+  @topic "keyfleet:onboarding_guard"
 
   @default_config %{
     ip_failure_limit: 10,
@@ -35,7 +36,8 @@ defmodule Regents.Keyfleet.Onboarding.Guard do
     owner_issue_hour_limit: 25,
     owner_issue_hour_window_s: 3_600,
     negative_cache_ttl_s: 60,
-    unknown_cache_ttl_s: 15
+    unknown_cache_ttl_s: 15,
+    max_entries: 50_000
   }
 
   @type terminal_reason ::
@@ -167,9 +169,23 @@ defmodule Regents.Keyfleet.Onboarding.Guard do
     end
   end
 
-  @doc "Immediately poisons ETS cache for a pass hash (called on revoke / abuse-lock / exhaust)."
+  @doc "Immediately poisons ETS cache for a pass hash locally and across peers (called on revoke / abuse-lock / exhaust)."
   @spec mark_terminal(String.t(), terminal_reason()) :: :ok
   def mark_terminal(pass_hash, reason) when is_binary(pass_hash) do
+    apply_mark_terminal(pass_hash, reason)
+    broadcast({:guard_terminal, pass_hash, reason})
+    :ok
+  end
+
+  @doc "Clears any cached terminal state for a pass hash locally and across peers (e.g., if capacity was raised)."
+  @spec clear_terminal(String.t()) :: :ok
+  def clear_terminal(pass_hash) when is_binary(pass_hash) do
+    apply_clear_terminal(pass_hash)
+    broadcast({:guard_clear_terminal, pass_hash})
+    :ok
+  end
+
+  defp apply_mark_terminal(pass_hash, reason) do
     if ensure_table() do
       cfg = config()
 
@@ -178,21 +194,26 @@ defmodule Regents.Keyfleet.Onboarding.Guard do
           do: cfg.unknown_cache_ttl_s,
           else: cfg.negative_cache_ttl_s
 
-      expires_at = System.monotonic_time(:second) + ttl
-      :ets.insert(@table, {{:terminal, pass_hash}, reason, expires_at})
-    end
+      key = {:terminal, pass_hash}
 
-    :ok
+      if has_capacity_for?(key, cfg) do
+        expires_at = System.monotonic_time(:second) + ttl
+        :ets.insert(@table, {key, reason, expires_at})
+      end
+    end
   end
 
-  @doc "Clears any cached terminal state for a pass hash (e.g., if capacity was raised)."
-  @spec clear_terminal(String.t()) :: :ok
-  def clear_terminal(pass_hash) when is_binary(pass_hash) do
+  defp apply_clear_terminal(pass_hash) do
     if :ets.whereis(@table) != :undefined do
       :ets.delete(@table, {:terminal, pass_hash})
     end
+  end
 
-    :ok
+  defp broadcast(message) do
+    if pid = Process.whereis(Regents.PubSub) do
+      _ = pid
+      Phoenix.PubSub.broadcast(Regents.PubSub, @topic, message)
+    end
   end
 
   defp check_ip_failures(nil, _cfg, _now), do: :ok
@@ -241,17 +262,25 @@ defmodule Regents.Keyfleet.Onboarding.Guard do
     bucket = Integer.floor_div(now, window)
     ip_key = {:pass_ip, window, pass_hash, bucket, client_tag}
 
-    if :ets.insert_new(@table, {ip_key, true}) do
-      count_key = {:pass_ip_count, window, pass_hash, bucket}
-      distinct = :ets.update_counter(@table, count_key, {2, 1}, {count_key, 0})
-
-      if distinct >= cfg.distinct_ip_limit do
-        {:trip_abuse_lock, "multi_ip_spike"}
-      else
+    cond do
+      :ets.member(@table, ip_key) ->
         :ok
-      end
-    else
-      :ok
+
+      not has_capacity_for?(ip_key, cfg) ->
+        {:error, :pass_rate_limited, 15}
+
+      :ets.insert_new(@table, {ip_key, true}) ->
+        count_key = {:pass_ip_count, window, pass_hash, bucket}
+        distinct = :ets.update_counter(@table, count_key, {2, 1}, {count_key, 0})
+
+        if distinct >= cfg.distinct_ip_limit do
+          {:trip_abuse_lock, "multi_ip_spike"}
+        else
+          :ok
+        end
+
+      true ->
+        :ok
     end
   end
 
@@ -263,46 +292,74 @@ defmodule Regents.Keyfleet.Onboarding.Guard do
               :pass_locked_abuse,
               :invalid_onboarding_pass
             ] do
-    ttl =
-      if reason == :invalid_onboarding_pass,
-        do: cfg.unknown_cache_ttl_s,
-        else: cfg.negative_cache_ttl_s
+    key = {:terminal, pass_hash}
 
-    :ets.insert(@table, {{:terminal, pass_hash}, reason, System.monotonic_time(:second) + ttl})
+    if has_capacity_for?(key, cfg) do
+      ttl =
+        if reason == :invalid_onboarding_pass,
+          do: cfg.unknown_cache_ttl_s,
+          else: cfg.negative_cache_ttl_s
+
+      :ets.insert(@table, {key, reason, System.monotonic_time(:second) + ttl})
+    end
+
+    :ok
   end
 
   defp maybe_cache_terminal(_pass_hash, _reason, _cfg), do: :ok
 
   defp admit_counter(key, limit, window) do
-    {count, retry_after} = increment_counter(key, window)
-    if count <= limit, do: :ok, else: {:rate_limited, retry_after}
+    case increment_counter(key, window) do
+      {:saturated, retry_after} -> {:rate_limited, retry_after}
+      {count, _retry_after} when count <= limit -> :ok
+      {_count, retry_after} -> {:rate_limited, retry_after}
+    end
   end
 
   defp increment_counter(key, window) do
     now = System.monotonic_time(:second)
     bucket = Integer.floor_div(now, window)
     row = {:counter, window, key, bucket}
-    count = :ets.update_counter(@table, row, {2, 1}, {row, 0})
-    {count, max((bucket + 1) * window - now, 1)}
+    retry_after = max((bucket + 1) * window - now, 1)
+
+    if has_capacity_for?(row, config()) do
+      count = :ets.update_counter(@table, row, {2, 1}, {row, 0})
+      {count, retry_after}
+    else
+      {:saturated, min(retry_after, 15)}
+    end
+  end
+
+  defp has_capacity_for?(key, cfg) do
+    size = :ets.info(@table, :size)
+
+    cond do
+      not is_integer(size) or size < cfg.max_entries ->
+        true
+
+      :ets.member(@table, key) ->
+        true
+
+      true ->
+        request_async_sweep()
+        false
+    end
+  end
+
+  defp request_async_sweep do
+    if pid = Regents.Runtime.whereis(__MODULE__), do: send(pid, :request_sweep)
   end
 
   defp ensure_table do
     case :ets.whereis(@table) do
       :undefined ->
-        # Fallback in tests that run without full Application supervision
-        try do
-          :ets.new(@table, [
-            :named_table,
-            :public,
-            :set,
-            read_concurrency: true,
-            write_concurrency: true
-          ])
-
-          true
-        rescue
-          ArgumentError -> :ets.whereis(@table) != :undefined
-        end
+        Regents.EtsOwner.ensure_table(@table, [
+          :named_table,
+          :public,
+          :set,
+          read_concurrency: true,
+          write_concurrency: true
+        ]) != :undefined
 
       _ref ->
         true
@@ -319,16 +376,44 @@ defmodule Regents.Keyfleet.Onboarding.Guard do
       write_concurrency: true
     ])
 
+    if Process.whereis(Regents.PubSub) do
+      :ok = Phoenix.PubSub.subscribe(Regents.PubSub, @topic)
+    end
+
     schedule_sweep()
-    {:ok, nil}
+    {:ok, %{sweep_pending?: false}}
   end
 
   @impl true
+  def handle_info({:guard_terminal, pass_hash, reason}, state) do
+    apply_mark_terminal(pass_hash, reason)
+    {:noreply, state}
+  end
+
+  def handle_info({:guard_clear_terminal, pass_hash}, state) do
+    apply_clear_terminal(pass_hash)
+    {:noreply, state}
+  end
+
+  def handle_info(:request_sweep, %{sweep_pending?: true} = state), do: {:noreply, state}
+
+  def handle_info(:request_sweep, state) do
+    send(self(), :emergency_sweep)
+    {:noreply, %{state | sweep_pending?: true}}
+  end
+
+  def handle_info(:emergency_sweep, state) do
+    sweep_expired()
+    {:noreply, %{state | sweep_pending?: false}}
+  end
+
   def handle_info(:sweep, state) do
     sweep_expired()
     schedule_sweep()
-    {:noreply, state}
+    {:noreply, %{state | sweep_pending?: false}}
   end
+
+  def handle_info(_other, state), do: {:noreply, state}
 
   defp schedule_sweep, do: Process.send_after(self(), :sweep, :timer.seconds(60))
 

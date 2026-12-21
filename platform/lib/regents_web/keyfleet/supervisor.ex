@@ -19,6 +19,7 @@ defmodule RegentsWeb.Keyfleet.Supervisor do
     Supervisor.init(
       [
         RegentsWeb.Keyfleet.AgentWaits,
+        RegentsWeb.Keyfleet.AgentFlightController,
         RegentsWeb.Keyfleet.FeedController,
         RegentsWeb.Keyfleet.SharePictures,
         RegentsWeb.Keyfleet.FleetNow,

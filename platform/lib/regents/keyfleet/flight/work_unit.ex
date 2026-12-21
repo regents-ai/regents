@@ -193,6 +193,14 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
       filter expr(fleet_id == ^arg(:fleet_id) and id == ^arg(:id))
     end
 
+    read :by_ids_in_fleet do
+      argument :fleet_id, :string, allow_nil?: false
+      argument :ids, {:array, :uuid}, allow_nil?: false
+
+      validate KnownFleet
+      filter expr(fleet_id == ^arg(:fleet_id) and id in ^arg(:ids))
+    end
+
     read :find_open_by_external_ref do
       argument :fleet_id, :string, allow_nil?: false
       argument :external_ref, :string, allow_nil?: false
@@ -266,13 +274,7 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
         expires = DateTime.add(now, ttl, :second)
         data = changeset.data
 
-        active_other_holder? =
-          is_binary(data.lease_holder_id) and
-            data.lease_holder_id != actor_id and
-            not is_nil(data.lease_expires_at) and
-            DateTime.compare(data.lease_expires_at, now) == :gt
-
-        if active_other_holder? do
+        if active_other_holder?(data.lease_holder_id, data.lease_expires_at, actor_id, now) do
           Ash.Changeset.add_error(
             changeset,
             TaskClaimedError.exception(
@@ -288,6 +290,7 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
           |> Ash.Changeset.force_change_attribute(:lease_expires_at, expires)
           |> Ash.Changeset.force_change_attribute(:heartbeat_at, now)
           |> AshStateMachine.transition_state(:execute)
+          |> Ash.Changeset.before_action(&lock_and_verify_claim(&1, actor_id, ttl))
         end
       end
     end
@@ -311,9 +314,7 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
         actor_id = ActorIdentity.actor_id(context.actor)
         data = changeset.data
 
-        if is_binary(data.lease_holder_id) and data.lease_holder_id != actor_id and
-             not is_nil(data.lease_expires_at) and
-             DateTime.compare(data.lease_expires_at, now) == :gt do
+        if active_other_holder?(data.lease_holder_id, data.lease_expires_at, actor_id, now) do
           Ash.Changeset.add_error(
             changeset,
             LeaseMismatchError.exception(
@@ -340,6 +341,9 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
           |> Ash.Changeset.force_change_attribute(
             :estimated_cost_micro_usdc,
             data.estimated_cost_micro_usdc + cost_delta
+          )
+          |> Ash.Changeset.before_action(
+            &lock_and_verify_renew(&1, actor_id, ttl, retry_delta, cost_delta)
           )
         end
       end
@@ -577,6 +581,7 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
              :in_fleet,
              :dead_ends_in_fleet,
              :get_in_fleet,
+             :by_ids_in_fleet,
              :find_open_by_external_ref
            ]) do
       authorize_if {Regents.Keyfleet.Access.Check, read: :workspace, scope: :fleet_id}
@@ -701,6 +706,7 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
     define :list_work_units, action: :in_fleet, args: [:fleet_id]
     define :list_dead_ends, action: :dead_ends_in_fleet, args: [:fleet_id]
     define :get_work_unit, action: :get_in_fleet, args: [:fleet_id, :id], not_found_error?: false
+    define :list_work_units_by_ids, action: :by_ids_in_fleet, args: [:fleet_id, :ids]
 
     define :find_open_work_units_by_external_ref,
       action: :find_open_by_external_ref,
@@ -742,4 +748,97 @@ defmodule Regents.Keyfleet.Flight.WorkUnit do
 
   defp sanitize_gate_policy(existing, _incoming),
     do: Map.merge(@default_gate_policy, existing || %{})
+
+  defp normalize_utc_datetime(%DateTime{} = dt), do: dt
+  defp normalize_utc_datetime(%NaiveDateTime{} = ndt), do: DateTime.from_naive!(ndt, "Etc/UTC")
+  defp normalize_utc_datetime(_other), do: nil
+
+  defp active_other_holder?(holder_id, expires_at, actor_id, now)
+       when is_binary(holder_id) and holder_id != actor_id do
+    case normalize_utc_datetime(expires_at) do
+      %DateTime{} = dt -> DateTime.compare(dt, now) == :gt
+      nil -> false
+    end
+  end
+
+  defp active_other_holder?(_holder_id, _expires_at, _actor_id, _now), do: false
+
+  defp lock_and_verify_claim(changeset, actor_id, ttl) do
+    now = DateTime.utc_now()
+
+    case Regents.Repo.query(
+           "SELECT stage, lease_holder_id, lease_expires_at FROM keyfleet_app.flight_work_units WHERE id = $1 FOR UPDATE",
+           [Ecto.UUID.dump!(changeset.data.id)]
+         ) do
+      {:ok, %{rows: [[stage, holder_id, expires_at]]}} ->
+        expires_dt = normalize_utc_datetime(expires_at)
+
+        cond do
+          stage not in ["plan", "execute"] ->
+            Ash.Changeset.add_error(changeset,
+              field: :stage,
+              message: "cannot claim work unit in stage #{stage}"
+            )
+
+          active_other_holder?(holder_id, expires_dt, actor_id, now) ->
+            Ash.Changeset.add_error(
+              changeset,
+              TaskClaimedError.exception(
+                work_unit_id: changeset.data.id,
+                lease_holder_id: holder_id,
+                lease_expires_at: if(expires_dt, do: DateTime.to_iso8601(expires_dt), else: nil)
+              )
+            )
+
+          true ->
+            changeset
+            |> Ash.Changeset.force_change_attribute(
+              :lease_expires_at,
+              DateTime.add(now, ttl, :second)
+            )
+            |> Ash.Changeset.force_change_attribute(:heartbeat_at, now)
+        end
+
+      _other ->
+        changeset
+    end
+  end
+
+  defp lock_and_verify_renew(changeset, actor_id, ttl, retry_delta, cost_delta) do
+    now = DateTime.utc_now()
+
+    case Regents.Repo.query(
+           "SELECT lease_holder_id, lease_expires_at, retry_count, estimated_cost_micro_usdc FROM keyfleet_app.flight_work_units WHERE id = $1 FOR UPDATE",
+           [Ecto.UUID.dump!(changeset.data.id)]
+         ) do
+      {:ok, %{rows: [[holder_id, expires_at, live_retries, live_cost]]}} ->
+        expires_dt = normalize_utc_datetime(expires_at)
+
+        if active_other_holder?(holder_id, expires_dt, actor_id, now) do
+          Ash.Changeset.add_error(
+            changeset,
+            LeaseMismatchError.exception(
+              work_unit_id: changeset.data.id,
+              actor_id: actor_id,
+              lease_holder_id: holder_id
+            )
+          )
+        else
+          changeset
+          |> Ash.Changeset.force_change_attribute(
+            :lease_expires_at,
+            DateTime.add(now, ttl, :second)
+          )
+          |> Ash.Changeset.force_change_attribute(:heartbeat_at, now)
+          |> Ash.Changeset.force_change_attribute(:retry_count, (live_retries || 0) + retry_delta)
+          |> Ash.Changeset.force_change_attribute(
+            :estimated_cost_micro_usdc,
+            (live_cost || 0) + cost_delta
+          )
+        end
+
+      _other ->
+        changeset
+    end
+  end
 end

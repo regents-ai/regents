@@ -46,7 +46,10 @@ defmodule RegentsWeb.Keyfleet.PersonalFleetsLive do
 
     if connected?(socket) do
       pid = self()
-      Task.start(fn -> send(pid, {:yukon_scoreboard, YukonScoreboard.snapshot()}) end)
+
+      Regents.BoundedTask.start_child(fn ->
+        send(pid, {:yukon_scoreboard, YukonScoreboard.snapshot()})
+      end)
     end
 
     if connected?(socket) && account do

@@ -344,50 +344,43 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Flight.Answer do
   end
 
   def answer(:board_post, %{"fleet_id" => fleet_id} = params, actor) do
-    spawn_params = %{
-      "fleet_id" => fleet_id,
-      "project" => non_empty(params["channel"]) || "general",
-      "title" => params["title"] || String.slice(to_string(params["body"] || ""), 0, 120),
-      "summary" => params["body"],
-      "mode" => params["mode"] || "build",
-      "scale" => params["scale"] || "durable",
-      "depends_on_ids" => List.wrap(params["depends_on"] || []),
-      "source" => "board"
+    attrs = %{
+      fleet_id: fleet_id,
+      project: non_empty(params["channel"]) || "general",
+      title: params["title"] || String.slice(to_string(params["body"] || ""), 0, 120),
+      summary: non_empty(params["body"]),
+      mode: Map.get(@modes, to_string(params["mode"] || "build"), :build),
+      scale: Map.get(@scales, to_string(params["scale"] || "durable"), :durable),
+      stage: :plan,
+      depends_on_ids: List.wrap(params["depends_on"] || [])
     }
 
-    case answer(:spawn, spawn_params, actor) do
-      {201, %{work_unit: unit_map}} ->
-        {:ok, unit} = Flight.get_work_unit(fleet_id, unit_map.id, actor: actor)
-        {201, %{fleet_id: fleet_id, thread: Bridges.to_board_thread(unit)}}
-
-      other ->
-        other
+    with {:ok, _fleet} <- ensure_member_fleet(fleet_id, actor),
+         {:ok, unit} <- Flight.spawn_unit(attrs, actor: actor, source: :board) do
+      {201, %{fleet_id: fleet_id, thread: Bridges.to_board_thread(unit)}}
+    else
+      {:error, error} -> error_response(error)
     end
   end
 
   def answer(:board_claim, %{"fleet_id" => fleet_id, "thread_id" => thread_id} = params, actor) do
-    case answer(
-           :claim,
-           Map.merge(params, %{
-             "fleet_id" => fleet_id,
-             "work_unit_id" => thread_id,
-             "source" => "board"
-           }),
-           actor
-         ) do
-      {200, %{work_unit: unit_map, dead_ends: dead_ends, steer_notes: notes}} ->
-        {:ok, unit} = Flight.get_work_unit(fleet_id, unit_map.id, actor: actor)
+    claim_params =
+      %{}
+      |> maybe_put(:ttl_seconds, parse_int(params["ttl_seconds"]))
+      |> maybe_put(:current_step, non_empty(params["current_step"]))
 
-        {200,
-         %{
-           fleet_id: fleet_id,
-           thread: Bridges.to_board_thread(unit),
-           dead_ends: dead_ends,
-           replies: notes
-         }}
-
-      other ->
-        other
+    with {:ok, _fleet} <- ensure_member_fleet(fleet_id, actor),
+         {:ok, unit} <- fetch_unit(fleet_id, thread_id, actor),
+         {:ok, ctx} <- Flight.claim_with_context(unit, claim_params, actor: actor, source: :board) do
+      {200,
+       %{
+         fleet_id: fleet_id,
+         thread: Bridges.to_board_thread(ctx.work_unit),
+         dead_ends: Enum.map(ctx.dead_ends, &Bridges.serialize_work_unit/1),
+         replies: ctx.steer_notes
+       }}
+    else
+      {:error, error} -> error_response(error)
     end
   end
 

@@ -72,6 +72,7 @@ defmodule Regents.Keyfleet.Influencer do
   @max_uint256 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
 
   @cache_table :regents_influencer_keys_cache
+  @max_cache_entries 10_000
   @keys_cache_ttl_ms 30_000
   @factory_code_cache_ttl_ms 60_000
 
@@ -987,8 +988,17 @@ defmodule Regents.Keyfleet.Influencer do
 
   defp put_cached_keys(contract, wallet, count) do
     table = ensure_cache_table()
-    expires_at = System.monotonic_time(:millisecond) + @keys_cache_ttl_ms
-    :ets.insert(table, {{contract, wallet}, count, expires_at})
+    now = System.monotonic_time(:millisecond)
+    key = {contract, wallet}
+
+    if :ets.info(table, :size) >= @max_cache_entries do
+      :ets.select_delete(table, [{{:_, :_, :"$1"}, [{:"=<", :"$1", now}], [true]}])
+    end
+
+    if :ets.info(table, :size) < @max_cache_entries or :ets.member(table, key) do
+      :ets.insert(table, {key, count, now + @keys_cache_ttl_ms})
+    end
+
     :ok
   end
 

@@ -17,6 +17,7 @@ defmodule Regents.Keyfleet.YukonScoreboard do
   @default_benchmark "eigenlabs/mlxfast-inkling2-mini"
   @default_api_origin "https://api.yukon.org"
   @cache_table :regents_keyfleet_yukon_scoreboard
+  @max_cache_entries 256
   @ttl_ms 60_000
   @timeout_ms 2_500
 
@@ -271,17 +272,12 @@ defmodule Regents.Keyfleet.YukonScoreboard do
   defp benchmark_label(other), do: other
 
   defp ensure_table do
-    case :ets.whereis(@cache_table) do
-      :undefined ->
-        try do
-          :ets.new(@cache_table, [:named_table, :public, :set, read_concurrency: true])
-        rescue
-          ArgumentError -> @cache_table
-        end
-
-      tid ->
-        tid
-    end
+    Regents.EtsOwner.ensure_table(@cache_table, [
+      :named_table,
+      :public,
+      :set,
+      read_concurrency: true
+    ])
   end
 
   defp read_cache(key) do
@@ -289,15 +285,33 @@ defmodule Regents.Keyfleet.YukonScoreboard do
     now = System.monotonic_time(:millisecond)
 
     case :ets.lookup(table, key) do
-      [{^key, expires_at, value}] when expires_at > now -> {:ok, value}
-      _other -> :miss
+      [{^key, expires_at, value}] when expires_at > now ->
+        {:ok, value}
+
+      [{^key, _expired, _value}] ->
+        :ets.delete(table, key)
+        :miss
+
+      _other ->
+        :miss
     end
   end
 
   defp write_cache(key, value) do
     table = ensure_table()
-    expires_at = System.monotonic_time(:millisecond) + @ttl_ms
-    :ets.insert(table, {key, expires_at, value})
+    now = System.monotonic_time(:millisecond)
+    maybe_prune_cache(table, now)
+
+    if :ets.info(table, :size) < @max_cache_entries or :ets.member(table, key) do
+      :ets.insert(table, {key, now + @ttl_ms, value})
+    end
+
     :ok
+  end
+
+  defp maybe_prune_cache(table, now) do
+    if :ets.info(table, :size) >= @max_cache_entries do
+      :ets.select_delete(table, [{{:_, :"$1", :_}, [{:"=<", :"$1", now}], [true]}])
+    end
   end
 end

@@ -1042,7 +1042,7 @@ defmodule RegentsWeb.Keyfleet.ShellLive do
     if connected?(socket) and is_nil(socket.assigns.yukon_scoreboard) do
       pid = self()
 
-      Task.start(fn ->
+      Regents.BoundedTask.start_child(fn ->
         send(pid, {:yukon_scoreboard, Regents.Keyfleet.YukonScoreboard.snapshot(top_n: 3)})
       end)
     end

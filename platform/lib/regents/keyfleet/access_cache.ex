@@ -32,25 +32,43 @@ defmodule Regents.Keyfleet.AccessCache do
 
   @doc "Records that `subject` was just let into `place` of the fleet, for `ttl_ms`."
   def admit(place, fleet_id, subject, found, ttl_ms) do
-    :ets.insert(@table, {{place, fleet_id, subject}, now() + ttl_ms, found})
-    maybe_schedule_eviction()
-    :ok
+    key = {place, fleet_id, subject}
+    size = :ets.info(@table, :size)
+
+    if is_integer(size) and size >= @max_entries * 2 and not :ets.member(@table, key) do
+      maybe_schedule_eviction()
+      :ok
+    else
+      :ets.insert(@table, {key, now() + ttl_ms, found})
+      maybe_schedule_eviction()
+      :ok
+    end
   end
 
-  @doc "Ends `subject`'s admission to `place` of the fleet on this machine now."
-  def end_access(place, fleet_id, subject),
-    do: Phoenix.PubSub.broadcast(Regents.PubSub, @topic, {:end_access, place, fleet_id, subject})
+  @doc "Ends `subject`'s admission to `place` of the fleet immediately locally and across peers."
+  def end_access(place, fleet_id, subject) do
+    if :ets.whereis(@table) != :undefined do
+      :ets.delete(@table, {place, fleet_id, subject})
+    end
 
-  @doc "Ends everyone's admission to `place` of the fleet on this machine now."
-  def end_fleet(place, fleet_id),
-    do: Phoenix.PubSub.broadcast(Regents.PubSub, @topic, {:end_fleet, place, fleet_id})
+    Regents.Runtime.broadcast(@topic, {:end_access, place, fleet_id, subject})
+  end
+
+  @doc "Ends everyone's admission to `place` of the fleet immediately locally and across peers."
+  def end_fleet(place, fleet_id) do
+    if :ets.whereis(@table) != :undefined do
+      :ets.match_delete(@table, {{place, fleet_id, :_}, :_, :_})
+    end
+
+    Regents.Runtime.broadcast(@topic, {:end_fleet, place, fleet_id})
+  end
 
   @impl GenServer
   def init(nil) do
     :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
     :ok = Phoenix.PubSub.subscribe(Regents.PubSub, @topic)
     schedule_sweep()
-    {:ok, nil}
+    {:ok, %{trim_scheduled?: false}}
   end
 
   @impl GenServer
@@ -68,20 +86,29 @@ defmodule Regents.Keyfleet.AccessCache do
     sweep_expired()
     trim_to_cap()
     schedule_sweep()
+    {:noreply, %{state | trim_scheduled?: false}}
+  end
+
+  def handle_info(:request_trim, %{trim_scheduled?: true} = state) do
     {:noreply, state}
+  end
+
+  def handle_info(:request_trim, state) do
+    send(self(), :trim)
+    {:noreply, %{state | trim_scheduled?: true}}
   end
 
   def handle_info(:trim, state) do
     sweep_expired()
     trim_to_cap()
-    {:noreply, state}
+    {:noreply, %{state | trim_scheduled?: false}}
   end
 
   defp schedule_sweep, do: Process.send_after(self(), :sweep, @sweep_interval_ms)
 
   defp maybe_schedule_eviction do
     if :ets.info(@table, :size) > @max_entries do
-      if pid = Regents.Runtime.whereis(__MODULE__), do: send(pid, :trim)
+      if pid = Regents.Runtime.whereis(__MODULE__), do: send(pid, :request_trim)
     end
   end
 
