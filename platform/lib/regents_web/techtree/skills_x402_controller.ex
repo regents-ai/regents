@@ -407,7 +407,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       package_download_url: package_url(conn, order.id),
       status_token: status_token,
       promo: current_slot_summary(lane),
-      refund_policy: refund_policy(lane)
+      refund_policy: refund_policy(lane, order.accepted_max_cents)
     })
   end
 
@@ -2681,7 +2681,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp send_order_created(conn, order, settlement, material) do
     lane = order.lane || :skills
-    emit_x402_mpp_settled_telemetry(order, lane)
+    catalog_lane = SelfServe.lane_for_offer(order.offer) || lane
+    emit_x402_mpp_settled_telemetry(order, catalog_lane)
     order = maybe_publish_initial_fileverse(order, material)
     status_token = sign_status_token(order)
     preflight = skill_preflight_for_lane(lane, order, material)
@@ -2732,8 +2733,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       package_download_url: package_url(conn, order.id),
       preflight: preflight,
       progress_summary: LiveTelemetry.summary(order.state, order.live_progress),
-      promo: current_slot_summary(lane),
-      refund_policy: refund_policy(lane)
+      promo: current_slot_summary(catalog_lane),
+      refund_policy: refund_policy(catalog_lane, order.accepted_max_cents)
     })
   end
 
@@ -4262,7 +4263,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         payment_required: payment_required,
         mpp_challenges: serialize_mpp_challenges(mpp_challenges),
         rails: discovery_rails_for_mode(mode, treasury, cents, stripe?, stripe_url, stripe_mpp),
-        refund_policy: refund_policy(lane)
+        refund_policy: refund_policy(lane, cents)
       }
       |> maybe_put_material_digest(lane, material)
 
@@ -4314,7 +4315,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         payment_required: rejected_terms,
         mpp_challenges: serialize_mpp_challenges(mpp_challenges),
         rails: discovery_rails_for_mode(mode, treasury, cents, stripe?, stripe_url, stripe_mpp),
-        refund_policy: refund_policy(lane)
+        refund_policy: refund_policy(lane, cents)
       }
       |> maybe_put_material_digest(lane, material)
 
@@ -4515,7 +4516,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       disputed_at: order.disputed_at,
       delivery: build_delivery_status_map(order, conn),
       refund: refund_map,
-      refund_policy: refund_policy(catalog_lane)
+      refund_policy: refund_policy(catalog_lane, order.accepted_max_cents)
     }
   end
 
@@ -5427,9 +5428,13 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     }
   end
 
-  defp refund_policy(lane) do
-    price_cents = SelfServe.price_cents(lane)
-    diag_cents = SelfServe.diagnostic_fee_cents(lane)
+  defp refund_policy(lane, override_price_cents \\ nil) do
+    price_cents =
+      if is_integer(override_price_cents) and override_price_cents > 0,
+        do: override_price_cents,
+        else: SelfServe.price_cents(lane)
+
+    diag_cents = min(SelfServe.diagnostic_fee_cents(lane), price_cents)
     no_gain_cents = max(price_cents - diag_cents, 0)
 
     %{
@@ -5449,7 +5454,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       manual_founder_refund_supported: true,
       stripe_auto_refund_supported: StripeConfig.configured?(),
       refund_recipient: "payer_wallet_or_original_card",
-      terms: SelfServe.terms(lane)
+      terms: SelfServe.terms(lane, price_cents, diag_cents)
     }
   end
 
