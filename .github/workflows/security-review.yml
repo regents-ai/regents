@@ -1,0 +1,209 @@
+name: Security Review
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  security-review:
+    name: Guards, Threat-Model Drift & Dependency Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Erlang & Elixir
+        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1
+        with:
+          elixir-version: "1.20.5"
+          otp-version: "29.1.2"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "26.13.1"
+
+      - name: Install ast-grep
+        run: npm install -g @ast-grep/cli@0.40.5
+
+      - name: Run ADR-0004 guards & formal drift lock
+        run: make check-guards
+
+      - name: Check threat-model drift on security-sensitive changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+
+          base_ref = f"origin/{os.environ['BASE_REF']}"
+          changed = subprocess.check_output(
+              ["git", "diff", "--name-only", f"{base_ref}...HEAD"],
+              text=True,
+          ).splitlines()
+
+          sensitive_patterns = (
+              re.compile(r"^platform/lib/regents/account/"),
+              re.compile(r"^platform/lib/regents/siwa"),
+              re.compile(r"^platform/lib/regents/oauth"),
+              re.compile(r"^platform/lib/regents/chain/signer"),
+              re.compile(r"^platform/lib/regents/techtree/billing/"),
+              re.compile(r"^platform/lib/regents/patchbay/(?:payments|escrow)"),
+              re.compile(r"^platform/lib/regents_web/(?:account|plugs)/"),
+              re.compile(r"^platform/lib/regents_web/techtree/skills_x402_controller\.ex$"),
+              re.compile(r"^platform/lib/regents_web/patchbay/plugs/"),
+              re.compile(r"^platform/priv/.*/migrations/"),
+              re.compile(r"^shared/(?:ash_components/(?:agents|payments|identity)|privy|oauth)/"),
+              re.compile(r"/policies/"),
+              re.compile(r"^platform/(?:fly\.toml|Dockerfile)$"),
+          )
+
+          touched_sensitive = [
+              path for path in changed
+              if any(pat.search(path) for pat in sensitive_patterns)
+          ]
+
+          if not touched_sensitive:
+              print("No security-sensitive paths modified; threat-model check passed.")
+              sys.exit(0)
+
+          if "THREAT_MODEL.md" in changed:
+              print("THREAT_MODEL.md updated alongside security-sensitive changes.")
+              sys.exit(0)
+
+          pr_body = os.environ.get("PR_BODY", "")
+          commit_log = subprocess.check_output(
+              ["git", "log", "--format=%B", f"{base_ref}..HEAD"],
+              text=True,
+          )
+          reviewed_re = re.compile(r"(?im)^\s*Threat-Model:\s*reviewed\b")
+          if reviewed_re.search(pr_body) or reviewed_re.search(commit_log):
+              print("Threat-Model: reviewed acknowledgement found.")
+              sys.exit(0)
+
+          print("::error::Security-sensitive files changed without updating THREAT_MODEL.md:")
+          for path in touched_sensitive:
+              print(f"  - {path}")
+          print(
+              "\nUpdate THREAT_MODEL.md to reflect any trust-boundary or invariant changes, "
+              "or add `Threat-Model: reviewed` on its own line in the PR description or commit message."
+          )
+          sys.exit(1)
+          PY
+
+      - name: Cache Mix dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: platform/deps
+          key: sec-mix-deps-${{ runner.os }}-${{ hashFiles('platform/mix.lock') }}
+          restore-keys: sec-mix-deps-${{ runner.os }}-
+
+      - name: Audit Elixir & npm dependencies
+        run: |
+          cd platform
+          mix deps.get --check-locked
+          set +e
+          audit_out="$(mix hex.audit 2>&1)"
+          audit_rc=$?
+          set -e
+          echo "$audit_out"
+          if echo "$audit_out" | grep -q "^Advisories:"; then
+            echo "::error::Unpatched Hex security advisory detected in platform/mix.lock."
+            exit 1
+          fi
+          if [ "$audit_rc" -ne 0 ]; then
+            echo "::warning::mix hex.audit reported retired package notice (no active Hex advisories)."
+          fi
+          npm audit --omit=dev --audit-level=high
+
+      - name: Check required security fixes manifest
+        run: make check-required-fixes
+
+      - name: Optional AI security review
+        if: github.event_name == 'pull_request'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+            echo "ANTHROPIC_API_KEY secret is not configured; skipping optional AI security review."
+            exit 0
+          fi
+
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import urllib.request
+
+          base_ref = f"origin/{os.environ['BASE_REF']}"
+          diff = subprocess.check_output(
+              ["git", "diff", f"{base_ref}...HEAD"],
+              text=True,
+          )
+          if not diff.strip():
+              print("Empty diff; skipping AI security review.")
+              raise SystemExit(0)
+
+          with open("THREAT_MODEL.md", "r", encoding="utf-8") as fh:
+              threat_model = fh.read()[:12000]
+
+          prompt = (
+              "Review the following pull request diff for security regressions against the "
+              "repository THREAT_MODEL.md (auth, SIWA PQ forwarding, x402/MPP settlement "
+              "idempotency, SignerPolicy enforcement, Ash policies, MCP/A2A isolation, "
+              "ShareMedia bounds, PII scrubbing, DB isolation). Report concrete findings "
+              "with file paths and severity, or state 'No security findings.'\n\n"
+              "=== THREAT_MODEL.md ===\n"
+              f"{threat_model}\n\n"
+              "=== GIT DIFF (truncated to 30000 chars) ===\n"
+              f"{diff[:30000]}"
+          )
+
+          payload = json.dumps({
+              "model": "claude-sonnet-4-5",
+              "max_tokens": 1200,
+              "messages": [{"role": "user", "content": prompt}],
+          }).encode("utf-8")
+
+          req = urllib.request.Request(
+              "https://api.anthropic.com/v1/messages",
+              data=payload,
+              headers={
+                  "content-type": "application/json",
+                  "x-api-key": os.environ["ANTHROPIC_API_KEY"],
+                  "anthropic-version": "2023-06-01",
+              },
+              method="POST",
+          )
+
+          try:
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  body = json.loads(resp.read().decode("utf-8"))
+              text = "\n".join(
+                  block.get("text", "")
+                  for block in body.get("content", [])
+                  if block.get("type") == "text"
+              )
+              summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+              if summary_path:
+                  with open(summary_path, "a", encoding="utf-8") as fh:
+                      fh.write("## AI Security Review\n\n" + text + "\n")
+              print(text)
+          except Exception as exc:
+              print(f"::warning::Optional AI security review could not complete: {exc}")
+          PY
