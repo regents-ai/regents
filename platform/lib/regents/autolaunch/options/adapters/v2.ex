@@ -4,6 +4,7 @@ defmodule Regents.Autolaunch.Options.Adapters.V2 do
   alias Regents.Autolaunch.CoveredCalls
   alias Regents.Autolaunch.CoveredCalls.{Answer, Chain, Deployment, Terms}
   alias Regents.Autolaunch.Options.{Config, Math}
+  alias Regents.BoundedTask
 
   @manage_url "/autolaunch/stock/covered-call"
   @default_multiplier "1000000000000000000"
@@ -469,7 +470,11 @@ defmodule Regents.Autolaunch.Options.Adapters.V2 do
 
   defp read_concurrently(items, fun) do
     items
-    |> Task.async_stream(fun, max_concurrency: 8, timeout: @read_timeout, on_timeout: :kill_task)
+    |> BoundedTask.async_stream(fun,
+      max_concurrency: 8,
+      timeout: @read_timeout,
+      on_timeout: :kill_task
+    )
     |> Enum.map(fn
       {:ok, result} -> result
       {:exit, _reason} -> {:error, :source_unavailable}

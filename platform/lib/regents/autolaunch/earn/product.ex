@@ -8,6 +8,7 @@ defmodule Regents.Autolaunch.Earn.Product do
   alias Regents.Autolaunch.CoveredCalls.Signer
   alias Regents.Autolaunch.Earn
   alias Regents.Autolaunch.Earn.{Answer, Catalog, Chain, Refused, SharedTerms, Steps}
+  alias Regents.BoundedTask
 
   @kinds [:deposit, :withdraw]
   @amount_max 1_000_000_000_000_000_000_000_000_000_000
@@ -209,7 +210,7 @@ defmodule Regents.Autolaunch.Earn.Product do
 
   def read_concurrently(products, fun) do
     products
-    |> Task.async_stream(fun, max_concurrency: 8, timeout: 15_000, on_timeout: :kill_task)
+    |> BoundedTask.async_stream(fun, max_concurrency: 8, timeout: 15_000, on_timeout: :kill_task)
     |> Enum.map(fn
       {:ok, res} -> res
       {:exit, _} -> {:error, Refused.exception(reason: :chain_unavailable)}

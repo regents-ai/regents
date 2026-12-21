@@ -5,7 +5,7 @@ defmodule Regents.Autolaunch.CoveredCalls.PriceLine do
   alias Regents.Autolaunch.Chain.Rpc
   alias Regents.Autolaunch.CoveredCalls.{Chain, Deployment}
   alias Regents.Autolaunch.SharedPoller
-  alias Regents.SharedReading
+  alias Regents.{BoundedTask, SharedReading}
 
   @every_ms 300_000
   @month 30 * 86_400
@@ -119,7 +119,7 @@ defmodule Regents.Autolaunch.CoveredCalls.PriceLine do
 
   defp rounds(feed, ph, range, blk, opts) do
     range
-    |> Task.async_stream(
+    |> BoundedTask.async_stream(
       &Rpc.call_words(
         feed,
         Call.encode("getRoundData(uint80)", [(ph <<< 64) + &1]),

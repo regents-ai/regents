@@ -61,13 +61,12 @@ defmodule Regents.Autolaunch.Trade.Catalog do
   @moduledoc false
   alias RegentChain.{Address, Call}
   alias Regents.Autolaunch.Chain.{DefiCodec, Multicall}
-  alias Regents.Autolaunch.Lab
+  alias Regents.Autolaunch.{Lab, ReadCache}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
 
   @native_eth_address "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
   @usdc_address "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
   @weth_address "0x4200000000000000000000000000000000000006"
-  @erc20_cache :autolaunch_stocks_assets
   @erc20_ttl_ms :timer.minutes(10)
 
   @robinhood_path Application.app_dir(:regents, "priv/autolaunch/deployment/robinhood.json")
@@ -287,10 +286,9 @@ defmodule Regents.Autolaunch.Trade.Catalog do
   defp resolve_base_erc20(identifier, block, opts) do
     with {:ok, addr} <- Address.normalize(String.trim(identifier)),
          true <- addr != @native_eth_address do
-      case cached_erc20(addr) do
-        {:ok, asset} -> {:ok, asset}
-        :miss -> fetch_base_erc20(addr, block, opts)
-      end
+      ReadCache.fetch({:base_erc20, addr}, @erc20_ttl_ms, [], fn ->
+        fetch_base_erc20(addr, block, opts)
+      end)
     else
       _ -> {:error, :unknown_asset}
     end
@@ -324,7 +322,6 @@ defmodule Regents.Autolaunch.Trade.Catalog do
         route: nil
       }
 
-      put_cached_erc20(addr, asset)
       {:ok, asset}
     else
       _ -> {:error, :unknown_asset}
@@ -361,25 +358,6 @@ defmodule Regents.Autolaunch.Trade.Catalog do
     else
       _ -> :error
     end
-  end
-
-  defp cached_erc20(addr) do
-    if Process.whereis(@erc20_cache) do
-      case Cachex.get(@erc20_cache, {:base_erc20, addr}) do
-        {:ok, %{} = asset} -> {:ok, asset}
-        _ -> :miss
-      end
-    else
-      :miss
-    end
-  end
-
-  defp put_cached_erc20(addr, asset) do
-    if Process.whereis(@erc20_cache) do
-      Cachex.put(@erc20_cache, {:base_erc20, addr}, asset, ttl: @erc20_ttl_ms)
-    end
-
-    :ok
   end
 
   def lab(:base), do: unwrap_lab(Lab.current())

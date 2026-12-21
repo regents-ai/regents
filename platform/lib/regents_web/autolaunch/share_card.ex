@@ -153,7 +153,7 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
   end
 
   def auction_png(auction, now) do
-    Cache.fetch({:auction, auction.id}, auction_version(auction, now), fn ->
+    fetch_picture({:auction, auction.id}, auction_version(auction, now), fn ->
       rate = rate(auction)
 
       clearing =
@@ -176,7 +176,7 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
   end
 
   def token_png(auction, token, now) do
-    Cache.fetch({:token, auction.id}, bucket(now), fn ->
+    fetch_picture({:token, auction.id}, bucket(now), fn ->
       rate = rate(auction)
       price = token.price_quote && Decimal.new(token.price_quote, max_digits: :infinity)
 
@@ -195,7 +195,7 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
   end
 
   def market_png(kind, subject, now) do
-    MarketPictures.fetch({kind, subject}, bucket(now), fn ->
+    fetch_picture({kind, subject}, bucket(now), fn ->
       with {:ok, story} <- MarketStory.read(kind, subject, nil),
            {:ok, logo} <- stock_logo(story.ticker, @logo) do
         draw(
@@ -217,6 +217,14 @@ defmodule RegentsWeb.Autolaunch.ShareCard do
         )
       end
     end)
+  end
+
+  defp fetch_picture(key, version, draw) do
+    if Process.whereis(MarketPictures) do
+      MarketPictures.fetch(key, version, draw)
+    else
+      Cache.fetch(key, version, draw)
+    end
   end
 
   defp creator(auction) do

@@ -4,7 +4,7 @@ defmodule Regents.Autolaunch.Supervisor do
   import Cachex.Spec, only: [expiration: 1, hook: 1]
 
   alias Regents.Autolaunch.{Chain, ChainHead, CoveredCalls, DexScreener, Earn}
-  alias Regents.Autolaunch.{LaunchDiscovery, MarketIntelligence, RegentFacts}
+  alias Regents.Autolaunch.{LaunchDiscovery, MarketIntelligence, ReadCache, RegentFacts}
   alias Regents.Autolaunch.Stocks
 
   alias Regents.Autolaunch.StoredImage.{Resizer, SizeCache}
@@ -20,35 +20,32 @@ defmodule Regents.Autolaunch.Supervisor do
       [
         {SizeCache, max_size: 300, gc_memory_check_interval: :timer.seconds(3)},
         Resizer,
-        Supervisor.child_spec(
-          {Cachex,
-           name: DexScreener.cache(),
-           expiration: expiration(default: :timer.minutes(1), interval: :timer.seconds(10)),
-           hooks: [hook(module: Cachex.Limit.Scheduled, args: {1_000, [], []})]},
-          id: DexScreener.cache()
+        bounded_cache(
+          DexScreener.cache(),
+          1_000,
+          expiration(default: :timer.minutes(1), interval: :timer.seconds(10))
         ),
-        Supervisor.child_spec(
-          {Cachex,
-           name: Chain.CcaLists.cache(),
-           expiration: expiration(default: :timer.minutes(30), interval: :timer.minutes(1)),
-           hooks: [hook(module: Cachex.Limit.Scheduled, args: {10_000, [], []})]},
-          id: Chain.CcaLists.cache()
+        bounded_cache(
+          Chain.CcaLists.cache(),
+          10_000,
+          expiration(default: :timer.minutes(30), interval: :timer.minutes(1))
         ),
-        Supervisor.child_spec({Cachex, name: Earn.SharedTerms.cache()},
-          id: Earn.SharedTerms.cache()
-        ),
+        bounded_cache(Earn.SharedTerms.cache(), 2_000, expiration(interval: :timer.minutes(1))),
+        ReadCache,
         {Task.Supervisor, name: Regents.Autolaunch.TaskSupervisor},
         Stocks.MarketData,
         RegentFacts,
         CoveredCalls.Book,
-        Supervisor.child_spec({Cachex, name: Regents.Autolaunch.Options.Adapters.GreekHoldings},
-          id: Regents.Autolaunch.Options.Adapters.GreekHoldings
+        bounded_cache(
+          Regents.Autolaunch.Options.Adapters.GreekHoldings,
+          500,
+          expiration(interval: :timer.minutes(1))
         ),
-        Supervisor.child_spec({Cachex, name: Stocks.Assets.cache()},
-          id: Stocks.Assets.cache()
-        ),
-        Supervisor.child_spec({Cachex, name: :autolaunch_market_intelligence},
-          id: :autolaunch_market_intelligence
+        bounded_cache(Stocks.Assets.cache(), 200, expiration(interval: :timer.minutes(1))),
+        bounded_cache(
+          :autolaunch_market_intelligence,
+          200,
+          expiration(interval: :timer.minutes(1))
         ),
         chain_reader_children(serving?)
       ]
@@ -56,6 +53,16 @@ defmodule Regents.Autolaunch.Supervisor do
       |> Enum.reject(&is_nil/1)
 
     Supervisor.init(children, strategy: :one_for_one)
+  end
+
+  defp bounded_cache(name, max_entries, exp_spec) do
+    Supervisor.child_spec(
+      {Cachex,
+       name: name,
+       expiration: exp_spec,
+       hooks: [hook(module: Cachex.Limit.Scheduled, args: {max_entries, [], []})]},
+      id: name
+    )
   end
 
   defp chain_reader_children(true) do

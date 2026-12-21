@@ -1,10 +1,12 @@
 defmodule Regents.Autolaunch.Stocks.MarketData do
   @moduledoc false
   require Logger
+  import Cachex.Spec, only: [expiration: 1, hook: 1]
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.{Abi, Rpc}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Stocks.{Assets, Stock}
+  alias Regents.BoundedTask
 
   @cache :autolaunch_stock_market_data
   @tasks Regents.Autolaunch.TaskSupervisor
@@ -24,7 +26,16 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   @venue_floor_usd 10_000
   @venue_limit 2
 
-  def child_spec(_), do: Supervisor.child_spec({Cachex, name: @cache}, id: __MODULE__)
+  def child_spec(_) do
+    Supervisor.child_spec(
+      {Cachex,
+       name: @cache,
+       expiration: expiration(interval: :timer.minutes(1)),
+       hooks: [hook(module: Cachex.Limit.Scheduled, args: {2_000, [], []})]},
+      id: __MODULE__
+    )
+  end
+
   def overview(ch, stk), do: %{prices: prices(ch), venues: venues(ch, stk)}
 
   def spot_prices(chain) do
@@ -278,7 +289,7 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   defp read_prices(ch, feeds) do
     ps =
       feeds
-      |> Task.async_stream(fn {t, f} -> {t, read_price(ch, f)} end,
+      |> BoundedTask.async_stream(fn {t, f} -> {t, read_price(ch, f)} end,
         max_concurrency: 4,
         timeout: 10_000,
         on_timeout: :kill_task

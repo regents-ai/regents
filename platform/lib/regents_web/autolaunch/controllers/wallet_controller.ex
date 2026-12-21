@@ -10,8 +10,15 @@ defmodule RegentsWeb.Autolaunch.WalletController do
 
     case WalletXray.scan(address, fresh: fresh?) do
       {:ok, snapshot} ->
+        cache_control =
+          if fresh? or get_in(snapshot, [:summary, :incomplete_reads]) not in [nil, []] do
+            "no-store"
+          else
+            "public, max-age=15"
+          end
+
         conn
-        |> put_resp_header("cache-control", "public, max-age=15")
+        |> put_resp_header("cache-control", cache_control)
         |> json(%{data: snapshot})
 
       {:error, reason} ->

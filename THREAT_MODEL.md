@@ -98,7 +98,7 @@
 
 ---
 
-## 7. Bounded Media Rendering (`ShareMedia` / `Vix`), Keyfleet & Patchbay Runtime Bounds & `/status` Privacy
+## 7. Bounded Media Rendering (`ShareMedia` / `Vix`), Keyfleet, Patchbay & Autolaunch Runtime Bounds & `/status` Privacy
 
 - **Patchbay Runtime Bounds, State-Machine Locks & Plane Isolation:**
   - **Idempotent Supervision & Bounded ETS:** `Regents.Patchbay.OperatorWallet.attach/0` handles `{:error, :already_exists}` cleanly across `:rest_for_one` restarts. `CatalogStore`, `AgenticMarketStore`, `Catalog`, and `TelemetryBoard` keep ETS tables owned by `Regents.EtsOwner`, and all background cache warmups (`CatalogStore`, `AgenticMarketStore`, `Reviews402Store`, `CveIndex`, `Forum.CatalogSync`) run under `Regents.Patchbay.Commerce.Tasks` with single-flight deduplication so `SIGTERM` drains cleanly before `Regents.Repo` stops. `RegentsWeb.Patchbay.FixCheckLimit` uses O(1) per-visitor miss maps (capped at 4 URLs per visitor), sweeps all three expired tuple shapes, and enforces a bounded `max_entries` cap (`10,000`, shedding load with `{:wait, 60}`).
@@ -113,6 +113,10 @@
   - ETS cache is strictly bounded at `48 MB` LRU with a `24h` TTL.
   - Per-IP uncached render budget (`4` renders per `300s`, `@max_rate_entries = 4,096`) and crawler policy prevent automated bots or uncached traffic spikes from exhausting CPU or RAM.
   - LiveView share dialogs poll via `:async` mode (`{:waiting, ahead}`) and never block sockets on external or CPU-heavy work.
+- **Autolaunch Share Cards, Bounded Read Caches & RPC Isolation (`RegentsWeb.Autolaunch.ShareCard`, `Regents.Autolaunch.ReadCache`):**
+  - `RegentsWeb.Autolaunch.ShareCard.Cache` stores rendered `Vix`/`libvips` PNG binaries in a `:protected` ETS table with lock-free reads and GenServer-serialized writes strictly bounded at `256` entries / `24 MB` (FIFO eviction via `:gb_trees`; single payloads exceeding the byte budget are never stored). `auction_png/2`, `token_png/3`, and `market_png/3` all coalesce concurrent draws single-flight through `ShareCard.MarketPictures`.
+  - Every `Cachex` table supervised by `Regents.Autolaunch.Supervisor` (including `Regents.Autolaunch.ReadCache` `:autolaunch_read_cache`, `DexScreener`, `CcaLists`, `Earn.SharedTerms`, `Stocks.MarketData`, `Options.Adapters.GreekHoldings`, `Stocks.Assets`, and `:autolaunch_market_intelligence`) enforces explicit `Cachex.Limit.Scheduled` caps and expiration sweeps. `ReadCache` coalesces concurrent `WalletXray` and `Trade.Catalog` ERC-20 lookups via `Cachex.fetch/3` with Cachex 4.x `expire:` TTLs and skips caching incomplete scans (`:no_cache`; `WalletController` responds `cache-control: no-store` on `fresh=true` or incomplete reads).
+  - Hot Autolaunch RPC and DeFi fan-outs (`Chain.Multicall`, `Chain.LogScanner`, `Earn.Product`, `Options.Adapters.V2`, `Stocks.MarketData`, `WalletXray.ChainReader`, `CoveredCalls.PriceLine`, and `RegentLive`) run through unlinked `Regents.BoundedTask.async_stream/3` so single-batch RPC crashes return clean degraded errors without crashing the calling controller, LiveView, or GenServer.
 - **Public Status Privacy (`RegentsWeb.StatusFeed` for `regents.sh/status`):**
   - Fetches sanitized aggregate JSON from the independent mirror `https://sentinel.regents.sh/status.json` using SWR caching (`20s` fresh, `10m` stale fallback, non-blocking refresh throttled to `8s`).
   - Validates every field against strict allowlists (`@allowed_statuses`, `@allowed_service_ids`, `@allowed_product_ids`, `@allowed_tones`, 40-char git SHA regex) so upstream anomalies cannot inject HTML, error traces, internal hostnames, or user PII onto `regents.sh/status`.

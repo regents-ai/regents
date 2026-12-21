@@ -10,6 +10,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Stocks.FeeSchedule
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
+  alias Regents.BoundedTask
   alias RegentsWeb.Autolaunch.{BreakUiFixtures, Paths, PublicDocuments, TokenDisplay, UsdValue}
   alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
 
@@ -1074,7 +1075,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
            &"convert-robinhood-#{&1.auction.auction_address}"}
 
     tokens
-    |> Task.async_stream(reader,
+    |> BoundedTask.async_stream(reader,
       max_concurrency: @concurrency,
       timeout: @read_timeout,
       on_timeout: :kill_task
@@ -1082,6 +1083,7 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
     |> Enum.zip_with(tokens, fn
       {:ok, pool}, t -> build_convert_row(chain, key_fn.(t), t, pool)
       {:exit, :timeout}, t -> build_convert_row(chain, key_fn.(t), t, {:error, :timeout})
+      {:exit, _reason}, t -> build_convert_row(chain, key_fn.(t), t, {:error, :unavailable})
     end)
     |> Enum.sort_by(&waiting_amount/1, {:desc, Decimal})
   end

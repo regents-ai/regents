@@ -4,6 +4,7 @@ defmodule Regents.Autolaunch.Pool do
   alias RegentChain.Address
   alias Regents.Autolaunch.Chain.{Abi, DefiCodec, LogScanner, Rpc}
   alias Regents.Autolaunch.{Lab, LabAbi, LabRpc, TokenTrade}
+  alias Regents.Autolaunch.Pool.Math
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Stocks.{Assets, FeeSchedule}
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
@@ -17,38 +18,14 @@ defmodule Regents.Autolaunch.Pool do
   @staker_lane_bps 200
   @pools_slot 6
   @liquidity_offset 3
-  @quote_fraction_digits 18
   @uniswap_pool_url "https://app.uniswap.org/explore/pools/base/"
   @extsload_selector "0x1e2eaeaf"
   @owner_of_selector "0x6352211e"
-  @q96 Integer.pow(2, 96)
-  @q192 Integer.pow(2, 192)
-  @uint160_max Integer.pow(2, 160) - 1
-  @uint256_max Integer.pow(2, 256) - 1
-  @max_tick 887_272
-  @tick_ratios [
-    {0x2, 0xFFF97272373D413259A46990580E213A},
-    {0x4, 0xFFF2E50F5F656932EF12357CF3C7FDCC},
-    {0x8, 0xFFE5CACA7E10E4E61C3624EAA0941CD0},
-    {0x10, 0xFFCB9843D60F6159C9DB58835C926644},
-    {0x20, 0xFF973B41FA98C081472E6896DFB254C0},
-    {0x40, 0xFF2EA16466C96A3843EC78B326B52861},
-    {0x80, 0xFE5DEE046A99A2A811C461F1969C3053},
-    {0x100, 0xFCBE86C7900A88AEDCFFC83B479AA3A4},
-    {0x200, 0xF987A7253AC413176F2B074CF7815E54},
-    {0x400, 0xF3392B0822B70005940C7A398E4B70F3},
-    {0x800, 0xE7159475A2C29B7443B29C7FA6E889D9},
-    {0x1000, 0xD097F3BDFD2022B8845AD8F792AA5825},
-    {0x2000, 0xA9F746462D870FDF8A65DC1F90E061E5},
-    {0x4000, 0x70D869A156D2A1B890BB3DF62BAF32F7},
-    {0x8000, 0x31BE135F97D08FD981231505542FCFA6},
-    {0x10000, 0x9AA508B5B7A84E1C677DE54F3E99BC9},
-    {0x20000, 0x5D6AF8DEDB81196699C329225EE604},
-    {0x40000, 0x2216E584F5FA1EA926041BEDFE98},
-    {0x80000, 0x48A170391F7DC42444E8FA2}
-  ]
   @init_ev "Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)"
   @swap_ev "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)"
+
+  defdelegate cut(value), to: Math
+  defdelegate price_ratio(sq, t0?, td, cd), to: Math
 
   def fee_totals(pool, token) do
     ch = pool.fees.charged
@@ -193,19 +170,6 @@ defmodule Regents.Autolaunch.Pool do
         o
       )
 
-  def cut(value) do
-    case String.split(String.trim_trailing(value, "…"), ".", parts: 2) do
-      [whole] ->
-        whole
-
-      [whole, frac] ->
-        case frac |> String.slice(0, @quote_fraction_digits) |> String.trim_trailing("0") do
-          "" -> whole
-          kept -> whole <> "." <> kept
-        end
-    end
-  end
-
   def uniswap_url(pool_id), do: @uniswap_pool_url <> pool_id
 
   def token_address(%{kind: :agent} = a, c, b, o) do
@@ -305,7 +269,7 @@ defmodule Regents.Autolaunch.Pool do
   def holdings(_range, nil, _t0, _dec), do: nil
 
   def holdings(range, cur, t0, dec) do
-    {a0, a1} = range_amounts(range, cur.sqrt_price_x96)
+    {a0, a1} = Math.range_amounts(range, cur.sqrt_price_x96)
     {t, c} = if t0, do: {a0, a1}, else: {a1, a0}
     in_r? = range.lower <= cur.tick and cur.tick < range.upper
     %{token_amount: fmt(t), currency_amount: Rpc.format_units(c, dec), in_range?: in_r?}
@@ -385,9 +349,9 @@ defmodule Regents.Autolaunch.Pool do
     with {:ok, [slot0]} <- Rpc.call_words(pm, state, b, 1, o),
          {:ok, [liq]} <- Rpc.call_words(pm, liquidity, b, 1, o) do
       sqrt = rem(slot0, Integer.pow(2, 160))
-      tick = slot0 |> div(Integer.pow(2, 160)) |> rem(Integer.pow(2, 24)) |> signed(24)
+      tick = slot0 |> div(Integer.pow(2, 160)) |> rem(Integer.pow(2, 24)) |> Math.signed(24)
 
-      case currency_per_token(sqrt, t0, t_dec, dec) do
+      case Math.currency_per_token(sqrt, t0, t_dec, dec) do
         {:ok, price} -> {:ok, %{sqrt_price_x96: sqrt, price: price, tick: tick, liquidity: liq}}
         {:error, :invalid_sqrt_price} -> {:ok, nil}
       end
@@ -405,7 +369,7 @@ defmodule Regents.Autolaunch.Pool do
            {Lab.address!(c, :regent), Lab.address!(c, :pool_manager), Lab.address!(c, :lp_locker)},
          t0 = currency0?(d.subject, regent),
          {:ok, grad} <-
-           currency_per_token(d.final_sqrt_price_x96, t0, @token_decimals, @regent_decimals),
+           Math.currency_per_token(d.final_sqrt_price_x96, t0, @token_decimals, @regent_decimals),
          {:ok, cur} <- pool_state(pm, d.pool_id, t0, @token_decimals, @regent_decimals, b, o),
          base_pos =
            lp_pos(
@@ -463,7 +427,7 @@ defmodule Regents.Autolaunch.Pool do
     with {:ok, l} <- memestock_record(:base, a, c, b, o),
          dec = a.quote_token_decimals,
          t0 = currency0?(l.new_token, l.stock),
-         {:ok, grad} <- currency_per_token(l.final_sqrt_price_x96, t0, @token_decimals, dec),
+         {:ok, grad} <- Math.currency_per_token(l.final_sqrt_price_x96, t0, @token_decimals, dec),
          m =
            memestock_cfg(
              :base,
@@ -581,7 +545,7 @@ defmodule Regents.Autolaunch.Pool do
 
   defp price_quote(pm, pid, t0, dec, b, o) do
     with {:ok, [slot0]} <- extsload(pm, state_slot(pid), b, o) do
-      case currency_per_token(rem(slot0, Integer.pow(2, 160)), t0, @token_decimals, dec) do
+      case Math.currency_per_token(rem(slot0, Integer.pow(2, 160)), t0, @token_decimals, dec) do
         {:ok, price} -> {:ok, cut(price.value)}
         {:error, :invalid_sqrt_price} -> {:ok, nil}
       end
@@ -897,7 +861,7 @@ defmodule Regents.Autolaunch.Pool do
          {:ok, ts} <- LogScanner.quantity(log["blockTimestamp"]),
          {:ok, ws} <- LogScanner.words(log["data"]) do
       sq = Enum.at(ws, if(topic_at(log, 0) == init_t, do: 3, else: 2))
-      ratio = :math.pow(sq / @q96, 2)
+      ratio = :math.pow(sq / Math.q96(), 2)
       {:ok, {num, ts, if(t0, do: ratio, else: 1 / ratio) * :math.pow(10, @token_decimals - dec)}}
     else
       _ -> {:error, :invalid_chain_response}
@@ -928,73 +892,15 @@ defmodule Regents.Autolaunch.Pool do
     end
   end
 
-  def price_ratio(sq, t0?, td, cd) do
-    {s2, up, dn} = {sq * sq, Integer.pow(10, td), Integer.pow(10, cd)}
-    if t0?, do: {s2 * up, @q192 * dn}, else: {@q192 * up, s2 * dn}
-  end
-
-  defp currency_per_token(sq, t0?, td, cd)
-       when is_integer(sq) and sq in 1..@uint160_max and is_boolean(t0?) and td in 0..255 and
-              cd in 0..255 do
-    {num, den} = price_ratio(sq, t0?, td, cd)
-    {:ok, rational_decimal(num, den)}
-  end
-
-  defp currency_per_token(_, _, _, _), do: {:error, :invalid_sqrt_price}
-
-  defp rational_decimal(num, den) do
-    g = Integer.gcd(num, den)
-    {num, den} = {div(num, g), div(den, g)}
-    twos = factor_count(den, 2, 0)
-    fives = factor_count(div(den, Integer.pow(2, twos)), 5, 0)
-
-    if div(den, Integer.pow(2, twos) * Integer.pow(5, fives)) == 1 do
-      d = max(twos, fives)
-      %{value: Rpc.format_units(num * div(Integer.pow(10, d), den), d), exact?: true}
-    else
-      %{value: Rpc.format_units(div(num * Integer.pow(10, 36), den), 36) <> "…", exact?: false}
-    end
-  end
-
-  defp factor_count(v, p, c),
-    do: if(rem(v, p) == 0, do: factor_count(div(v, p), p, c + 1), else: c)
-
   defp read_range(mgr, tid, b, o) do
     id = DefiCodec.hex_pad(tid, 64)
 
     with {:ok, info} <- Rpc.call_uint(mgr, LabAbi.selector("positionInfo(uint256)") <> id, b, o),
          {:ok, liq} <-
            Rpc.call_uint(mgr, LabAbi.selector("getPositionLiquidity(uint256)") <> id, b, o) do
-      {:ok, %{lower: int24(info, 8), upper: int24(info, 32), liquidity: liq}}
+      {:ok, %{lower: Math.int24(info, 8), upper: Math.int24(info, 32), liquidity: liq}}
     end
   end
-
-  defp range_amounts(%{lower: lo, upper: hi, liquidity: liq}, sq) do
-    {l, h} = {sqrt_at_tick(lo), sqrt_at_tick(hi)}
-    p = sq |> max(l) |> min(h)
-    a0 = if p >= h, do: 0, else: div(div(liq * @q96 * (h - p), h), p)
-    a1 = if l >= p, do: 0, else: div(liq * (p - l), @q96)
-    {a0, a1}
-  end
-
-  defp sqrt_at_tick(tick) when is_integer(tick) and abs(tick) <= @max_tick do
-    m = abs(tick)
-
-    s =
-      if Bitwise.band(m, 1) != 0,
-        do: 0xFFFCB933BD6FAD37AA2D162D1A594001,
-        else: Integer.pow(2, 128)
-
-    r =
-      Enum.reduce(@tick_ratios, s, fn {b, f}, r ->
-        if Bitwise.band(m, b) != 0, do: Bitwise.bsr(r * f, 128), else: r
-      end)
-
-    r = if tick > 0, do: div(@uint256_max, r), else: r
-    Bitwise.bsr(r + Integer.pow(2, 32) - 1, 32)
-  end
-
-  defp int24(w, off), do: w |> Bitwise.bsr(off) |> Bitwise.band(0xFFFFFF) |> signed(24)
 
   defp optional_logs(false, _, _, _, _, _), do: {:ok, []}
 
@@ -1029,7 +935,4 @@ defmodule Regents.Autolaunch.Pool do
     do: with(v when is_binary(v) <- Enum.at(ts, i), do: String.downcase(v))
 
   defp data_words(log), do: with({:ok, ws} <- LogScanner.words(log["data"]), do: ws)
-
-  defp signed(v, bits),
-    do: if(v >= Integer.pow(2, bits - 1), do: v - Integer.pow(2, bits), else: v)
 end

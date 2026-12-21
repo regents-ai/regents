@@ -1,6 +1,7 @@
 defmodule Regents.Autolaunch.Chain.Multicall do
   @moduledoc false
   alias Regents.Autolaunch.Chain.Rpc
+  alias Regents.BoundedTask
 
   @address "0xca11bde05977b3631167028862be2a173976ca11"
   @selector "0x82ad56cb"
@@ -14,7 +15,7 @@ defmodule Regents.Autolaunch.Chain.Multicall do
   def read(reads, block, opts) do
     reads
     |> Enum.chunk_every(@batch)
-    |> Task.async_stream(&aggregate(&1, block, opts),
+    |> BoundedTask.async_stream(&aggregate(&1, block, opts),
       max_concurrency: @concurrency,
       timeout: @timeout,
       on_timeout: :kill_task

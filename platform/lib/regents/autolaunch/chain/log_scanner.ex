@@ -7,6 +7,7 @@ defmodule Regents.Autolaunch.Chain.LogScanner do
   alias Regents.Autolaunch.{ChainWatch, Lab, LabRpc, Prelaunch}
   alias Regents.Autolaunch.Robinhood.Lab, as: RobinhoodLab
   alias Regents.Autolaunch.Stocks.Lab, as: StocksLab
+  alias Regents.BoundedTask
 
   @actor %System{}
 
@@ -67,7 +68,11 @@ defmodule Regents.Autolaunch.Chain.LogScanner do
   def read_each(keys, read, timeout, err) do
     keys
     |> Enum.uniq()
-    |> Task.async_stream(read, max_concurrency: 4, timeout: timeout, on_timeout: :kill_task)
+    |> BoundedTask.async_stream(read,
+      max_concurrency: 4,
+      timeout: timeout,
+      on_timeout: :kill_task
+    )
     |> Enum.reduce_while({:ok, %{}}, fn
       {:ok, {:ok, {k, v}}}, {:ok, acc} -> {:cont, {:ok, Map.put(acc, k, v)}}
       _, _ -> {:halt, {:error, err}}
