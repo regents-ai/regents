@@ -12,9 +12,9 @@
   "repos": {
     "regents": {
       "name": "regents-ai/regents",
-      "sha": "8de3111af",
+      "sha": "6969b5049",
       "date": "2026-12-20",
-      "subject": "Add interactive Techtree + Uplift architecture map and guided lane tours"
+      "subject": "Upgrade Techtree architecture map to real AST/xref extraction, geometry checks, live Ash telemetry, and components"
     },
     "uplift": {
       "name": "regents-ai/uplift-factory",
