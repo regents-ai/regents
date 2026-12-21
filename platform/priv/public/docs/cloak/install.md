@@ -34,15 +34,15 @@ brew install --cask regents-ai/tap/regents-cloak
 
 Download the image and `SHA256SUMS.txt` from the **same [GitHub release](https://github.com/regents-ai/cloak/releases)**. Compare the hash for your exact filename before opening the disk image. If it differs, stop.
 
-**Example for build 1704 only.** These values match [0.11.9-1704](https://github.com/regents-ai/cloak/releases/tag/0.11.9-1704) and its [checksums](https://github.com/regents-ai/cloak/releases/download/0.11.9-1704/SHA256SUMS.txt). For any other build, use its own filename and published values.
+**Example for build 1710 only.** These values match [0.11.10-1710](https://github.com/regents-ai/cloak/releases/tag/0.11.10-1710) and its [checksums](https://github.com/regents-ai/cloak/releases/download/0.11.10-1710/SHA256SUMS.txt). For any other build, use its own filename and published values.
 
-   - **DMG (`Regents-Cloak-0.11.9-1704.dmg`, `114,767,859` bytes / `110 MB`):** SHA-256 `9803d9e9079ed7c4a4e1450e59fcba3e2b2b74589fbbeb407abd64494f2a603e`
-   - **Installed app binary (`Cloak.app/Contents/MacOS/RegentsCloak`):** SHA-256 `284e2033881d5417f4b74a0eace91ff6baaf10361a31dbd20c11bceade175b93`
-   - **Apple Code Signature `CDHash`:** `13b2d760d3efd1aa8a6229166479b51efc24307f` (`Team ID 367G3Z7G3J`; ML-DSA-65 signed checksum sidecars `checksums.json.mldsa65.sig` and `SHA256SUMS.txt.mldsa65.sig` included)
-   - **Four notarized runtime packs:** `Cloak-Runtime-linux-vm-5aa47a83.tar.gz`, `Cloak-Runtime-vmlx-252da56e.tar.gz`, `Cloak-Runtime-anon-funds-ppv2-84e1f071.tar.gz`, `Cloak-Runtime-orbio-incognito-b7a6f31d.tar.gz`
+   - **DMG (`Regents-Cloak-0.11.10-1710.dmg`, `121,201,139` bytes / `116 MB`):** SHA-256 `2e619cce045bb2f015ebca64e49c60d53950bdb63c69ff78d53d6a5d385d254f`
+   - **Installed app binary (`Cloak.app/Contents/MacOS/RegentsCloak`):** SHA-256 `513e0555db777664c98fa5ed6729ae7d178096f9de920f1e280f60f42e5a75e2`
+   - **Apple Code Signature `CDHash`:** `347c5229d9e7bebd2fefa0c09f2e12dd6ba5a5f6` (`Team ID 367G3Z7G3J`; ML-DSA-65 signed checksum sidecars `checksums.json.mldsa65.sig` and `SHA256SUMS.txt.mldsa65.sig` included)
+   - **Four notarized runtime packs:** `Cloak-Runtime-linux-vm-855ff5c7.tar.gz`, `Cloak-Runtime-vmlx-b0acd87c.tar.gz`, `Cloak-Runtime-anon-funds-ppv2-83452498.tar.gz`, `Cloak-Runtime-orbio-incognito-9299ff77.tar.gz`
 
 ```bash
-dmg="$HOME/Downloads/Regents-Cloak-0.11.9-1704.dmg"
+dmg="$HOME/Downloads/Regents-Cloak-0.11.10-1710.dmg"
 shasum -a 256 "$dmg"
 codesign --verify --strict --verbose=2 "$dmg"
 codesign -dvv "$dmg"

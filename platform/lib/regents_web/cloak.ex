@@ -360,30 +360,30 @@ defmodule RegentsWeb.Cloak do
   @download_hub_path "/cloak/download"
   @download_page_path "/cloak/download/mac"
   @mac_beta_release %{
-    version: "0.11.9",
-    build: "1704",
+    version: "0.11.10",
+    build: "1710",
     channel: "Beta",
-    tag: "0.11.9-1704",
-    dmg_filename: "Regents-Cloak-0.11.9-1704.dmg",
-    dmg_size_mb: 109.5,
-    dmg_size_label: "110 MB",
+    tag: "0.11.10-1710",
+    dmg_filename: "Regents-Cloak-0.11.10-1710.dmg",
+    dmg_size_mb: 115.6,
+    dmg_size_label: "116 MB",
     dmg_url:
-      "https://github.com/regents-ai/cloak/releases/download/0.11.9-1704/Regents-Cloak-0.11.9-1704.dmg",
-    dmg_sha256: "9803d9e9079ed7c4a4e1450e59fcba3e2b2b74589fbbeb407abd64494f2a603e",
-    app_binary_sha256: "284e2033881d5417f4b74a0eace91ff6baaf10361a31dbd20c11bceade175b93",
-    cdhash: "13b2d760d3efd1aa8a6229166479b51efc24307f",
+      "https://github.com/regents-ai/cloak/releases/download/0.11.10-1710/Regents-Cloak-0.11.10-1710.dmg",
+    dmg_sha256: "2e619cce045bb2f015ebca64e49c60d53950bdb63c69ff78d53d6a5d385d254f",
+    app_binary_sha256: "513e0555db777664c98fa5ed6729ae7d178096f9de920f1e280f60f42e5a75e2",
+    cdhash: "347c5229d9e7bebd2fefa0c09f2e12dd6ba5a5f6",
     team_id: "367G3Z7G3J",
-    delta_filename: "Cloak1704-1703.delta",
-    delta_size_label: "0.2 MB",
+    delta_filename: "Cloak1710-1704.delta",
+    delta_size_label: "44.2 MB",
     runtime_packs: [
-      "Cloak-Runtime-linux-vm-5aa47a83.tar.gz",
-      "Cloak-Runtime-vmlx-252da56e.tar.gz",
-      "Cloak-Runtime-anon-funds-ppv2-84e1f071.tar.gz",
-      "Cloak-Runtime-orbio-incognito-b7a6f31d.tar.gz"
+      "Cloak-Runtime-linux-vm-855ff5c7.tar.gz",
+      "Cloak-Runtime-vmlx-b0acd87c.tar.gz",
+      "Cloak-Runtime-anon-funds-ppv2-83452498.tar.gz",
+      "Cloak-Runtime-orbio-incognito-9299ff77.tar.gz"
     ],
     feed_url: "https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.11.9-1704",
-    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.11.9-1704/SHA256SUMS.txt"
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.11.10-1710",
+    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.11.10-1710/SHA256SUMS.txt"
   }
   @windows_beta_release %{
     version: "0.11.5",
@@ -1420,23 +1420,23 @@ defmodule RegentsWeb.Cloak do
   # Releases and pinned atomically to one immutable release tag so the DMG URL,
   # SHA256SUMS.txt URL, release page URL, and displayed SHA-256 can never drift.
   @release_checksums %{
-    release: "0.11.9",
+    release: "0.11.10",
     channel: "Stable",
-    tag: "0.11.9-1704",
-    dmg_filename: "Regents-Cloak-0.11.9-1704.dmg",
-    dmg_size_mb: 109.5,
-    dmg_size_label: "110 MB",
+    tag: "0.11.10-1710",
+    dmg_filename: "Regents-Cloak-0.11.10-1710.dmg",
+    dmg_size_mb: 115.6,
+    dmg_size_label: "116 MB",
     dmg_url:
-      "https://github.com/regents-ai/cloak/releases/download/0.11.9-1704/Regents-Cloak-0.11.9-1704.dmg",
-    dmg_sha256: "9803d9e9079ed7c4a4e1450e59fcba3e2b2b74589fbbeb407abd64494f2a603e",
+      "https://github.com/regents-ai/cloak/releases/download/0.11.10-1710/Regents-Cloak-0.11.10-1710.dmg",
+    dmg_sha256: "2e619cce045bb2f015ebca64e49c60d53950bdb63c69ff78d53d6a5d385d254f",
     extra_hashes: [
       {"Installed app binary SHA-256 (Cloak.app/Contents/MacOS/RegentsCloak)",
-       "284e2033881d5417f4b74a0eace91ff6baaf10361a31dbd20c11bceade175b93"},
-      {"Apple Code Signature CDHash", "13b2d760d3efd1aa8a6229166479b51efc24307f"}
+       "513e0555db777664c98fa5ed6729ae7d178096f9de920f1e280f60f42e5a75e2"},
+      {"Apple Code Signature CDHash", "347c5229d9e7bebd2fefa0c09f2e12dd6ba5a5f6"}
     ],
     team_id: "367G3Z7G3J",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.11.9-1704",
-    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.11.9-1704/SHA256SUMS.txt"
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.11.10-1710",
+    sums_url: "https://github.com/regents-ai/cloak/releases/download/0.11.10-1710/SHA256SUMS.txt"
   }
 
   @cache_table :regents_cloak_metadata_cache

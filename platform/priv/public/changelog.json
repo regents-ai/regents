@@ -3280,6 +3280,23 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "mac-0-11-10-stable-1710",
+          "date": "2026-12-21",
+          "version": "Mac 0.11.10 Stable & Beta (1710)",
+          "title": "Mac 0.11.10 Stable & Beta (1710): Multi-Tier Cloud Waterfall, Weighted Round Robin & Cooldowns, Astra Persistent Mode, 1-Click Subagent Delegation, Beginner Mode & Network Leak Alerts",
+          "summary": "Promoted synchronized macOS Stable + Beta 0.11.10 (tag 0.11.10-1710, commit 7d5653a52, 116 MB notarized DMG [121,201,139 bytes], SHA-256 2e619cce045bb2f015ebca64e49c60d53950bdb63c69ff78d53d6a5d385d254f, installed app binary SHA-256 513e0555db777664c98fa5ed6729ae7d178096f9de920f1e280f60f42e5a75e2, Apple Code Signature CDHash 347c5229d9e7bebd2fefa0c09f2e12dd6ba5a5f6, Team 367G3Z7G3J, Sparkle 2.9.6 EdDSA LZFSE delta Cloak1710-1704.delta [44.2 MB], mandatory ML-DSA-65 checksum sidecars, 4 notarized runtime packs, synced Beta app/beta-appcast.xml, and Homebrew Cask 0.11.10,1710 [69e026c]). Windows 11 and Linux installers remain on their published 0.11.5 Beta tracks.",
+          "improvements": [
+            "Multi-Tier Cloud Waterfall, Drag-to-Reorder, Weighted Round Robin & Cooldowns: Replaced flat priority ordering with visual multi-tier routing (Tier 1 -> Tier 2 -> optional Local AI $0 fallback) supporting drag-and-drop across/within tiers, Fill first, Round robin, and Smooth Weighted Round Robin (1x-10x) with live traffic-share badges, per-provider mute (Hide disabled), and exponential cooldowns (15s -> 60s -> 180s) with Reset cooldowns.",
+            "GPT-6.3 Astra Persistent Mode & 1-Click Subagent Delegation: Hardened 9h+ autonomous worker runs with true incremental local SSE streaming, App Nap sleep prevention while connected apps run, 600s timeouts, and multi-turn Responses API schema translation; added 1-click Subagents... config writing [agents] in ~/.codex/config.toml, CLAUDE_CODE_SUBAGENT_MODEL in ~/.claude/settings.json, and worker entries in ~/.pi/agent/models.json with owner-only backups and restore.",
+            "Unified Connected Apps, Clean Menu Bar & 1 USDC Base x402 Default Cap: Combined Coding Agents and Apps into one Connect to Cloak list, displayed up to the top 3 enabled waterfall providers plus a settings gear drawer in the top menu bar, and lowered the default Base x402 per-request cap to 1 USDC.",
+            "Beginner Mode Quickstart Gallery & Network Watcher Leak Alert Toasts: Added an interactive 7-chapter Beginner Mode Table of Contents (Local Models, Private Cloud AI, Nanocode Chat, Connect Agents, P2P Serving, P2P Work, SkyCloak) in the Welcome Tour and Settings -> General with a prominent Exit Beginner Mode button, plus real-time Network Watcher leak alert toasts with pre-filled bug reports across macOS, Windows, and Linux."
+          ],
+          "fixes": [
+            "Fixed 10 Cloud Waterfall & Session Affinity state-machine edge cases: atomic WaterfallPolicy with configEpoch invalidation, subagent-safe conversation-root affinity keys (spreading parallel subagents across Tier 1 while keeping multi-turn threads pinned for prompt caching), strict read-only GET /v1/models, immediate failure eviction into cooldown, and Local AI ($0) fallthrough on exhausted or quarantined spend caps.",
+            "Refreshed signed Mac 0.11.10 Stable (1710) installer & 4 notarized runtime packs: 116 MB Apple-notarized DMG with ML-DSA-65 signed checksums and SHA-256-pinned runtime packs (Cloak-Runtime-linux-vm-855ff5c7.tar.gz, Cloak-Runtime-vmlx-b0acd87c.tar.gz, Cloak-Runtime-anon-funds-ppv2-83452498.tar.gz, Cloak-Runtime-orbio-incognito-9299ff77.tar.gz)."
+          ]
+        },
+        {
           "id": "mac-0-11-9-stable-1704",
           "date": "2026-12-21",
           "version": "Mac 0.11.9 Stable & Beta (1704)",
