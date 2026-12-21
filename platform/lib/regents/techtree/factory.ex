@@ -210,6 +210,8 @@ defmodule Regents.Techtree.Factory do
       )
     end
 
+    _ = Regents.Techtree.Factory.OrderWebhookWorker.enqueue_if_applicable(order)
+
     :ok
   end
 

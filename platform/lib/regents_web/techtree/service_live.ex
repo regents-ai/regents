@@ -33,13 +33,22 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
   alias Regents.Techtree.Billing.{Intake, RailCoordinator, SelfServe, StripeConfig}
   alias Regents.Techtree.Factory
-  alias Regents.Techtree.Factory.{Order, SkillsX402Promo}
+
+  alias Regents.Techtree.Factory.{
+    Order,
+    OrderWebhookWorker,
+    SkillPreview,
+    SkillsX402Promo,
+    WorkerStatus
+  }
+
   alias Regents.Techtree.Train.Comparisons
 
   alias RegentsWeb.Techtree.Components.{
     AgentQuickstart,
     BookCall,
     Enquiry,
+    InstantSkillsStudio,
     SwarmVerifyPlayground,
     UpliftProcess
   }
@@ -80,6 +89,9 @@ defmodule RegentsWeb.Techtree.ServiceLive do
     socket =
       case service.id do
         :skills ->
+          default_sample = List.first(SkillPreview.sample_skills())
+          initial_md = if default_sample, do: default_sample.skill_md, else: ""
+
           socket
           |> assign(
             page_title: service.name,
@@ -95,7 +107,18 @@ defmodule RegentsWeb.Techtree.ServiceLive do
             skills_target_effort: SkillsX402Promo.default_effort(),
             skills_synthesize_env: false,
             skills_repo_url: "",
-            skills_upload_error: nil
+            skills_upload_error: nil,
+            instant_skill_md: initial_md,
+            instant_skill_preview: SkillPreview.analyze(initial_md),
+            instant_preferred_model: SkillsX402Promo.default_model_id(),
+            instant_target_effort: SkillsX402Promo.default_effort(),
+            instant_repo_url: "",
+            instant_webhook_url: "",
+            instant_request_id: Ecto.UUID.generate(),
+            instant_form_error: nil,
+            instant_checkout_result: nil,
+            stripe_configured?: StripeConfig.configured?(),
+            worker_status: WorkerStatus.snapshot()
           )
           |> allow_upload(:skills_materials,
             accept: [".gz"],
@@ -296,7 +319,199 @@ defmodule RegentsWeb.Techtree.ServiceLive do
     end
   end
 
+  def handle_event("instant_skill_change", params, %{assigns: %{live_action: :skills}} = socket) do
+    skill_md = Map.get(params, "skill_md", socket.assigns.instant_skill_md)
+
+    model =
+      case params["preferred_model"] do
+        v when is_binary(v) and v != "" -> v
+        _ -> socket.assigns.instant_preferred_model
+      end
+
+    effort =
+      case params["target_effort"] do
+        v when v in ["low", "medium", "high"] -> v
+        _ -> socket.assigns.instant_target_effort
+      end
+
+    {:noreply,
+     assign(socket,
+       instant_skill_md: skill_md,
+       instant_skill_preview: SkillPreview.analyze(skill_md),
+       instant_preferred_model: model,
+       instant_target_effort: effort,
+       instant_repo_url: String.trim(params["repo_url"] || ""),
+       instant_webhook_url: String.trim(params["webhook_url"] || ""),
+       instant_form_error: nil
+     )}
+  end
+
+  def handle_event(
+        "load_sample_skill",
+        %{"id" => sample_id},
+        %{assigns: %{live_action: :skills}} = socket
+      ) do
+    case Enum.find(SkillPreview.sample_skills(), &(&1.id == sample_id)) do
+      %{skill_md: md} ->
+        {:noreply,
+         assign(socket,
+           instant_skill_md: md,
+           instant_skill_preview: SkillPreview.analyze(md),
+           instant_form_error: nil
+         )}
+
+      nil ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event(
+        "reset_instant_skill_checkout",
+        _params,
+        %{assigns: %{live_action: :skills}} = socket
+      ) do
+    {:noreply,
+     assign(socket,
+       instant_request_id: Ecto.UUID.generate(),
+       instant_checkout_result: nil,
+       instant_form_error: nil
+     )}
+  end
+
+  def handle_event(
+        "submit_instant_skill_stripe",
+        _params,
+        %{assigns: %{live_action: :skills}} = socket
+      ) do
+    with false <- Regents.read_only?(),
+         {:ok, cfg} <- StripeConfig.get(),
+         {:ok, webhook_url} <- validate_instant_webhook(socket.assigns.instant_webhook_url),
+         {:ok, material} <- extract_instant_skill_material(socket),
+         {:ok, checkout} <- start_instant_skill_stripe(socket, cfg, material, webhook_url) do
+      {:noreply, assign(socket, instant_checkout_result: checkout, instant_form_error: nil)}
+    else
+      true ->
+        {:noreply,
+         assign(socket, :instant_form_error, "Self-serve orders are temporarily unavailable.")}
+
+      :error ->
+        {:noreply,
+         assign(
+           socket,
+           :instant_form_error,
+           "Card checkout is not enabled on this host yet. Pay instantly with Base USDC wallet above or `regents uplift pay`."
+         )}
+
+      {:error, message} when is_binary(message) ->
+        {:noreply, assign(socket, :instant_form_error, message)}
+    end
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp validate_instant_webhook(raw) do
+    case OrderWebhookWorker.validate_url(raw) do
+      {:ok, url} -> {:ok, url}
+      {:error, _code, msg, _hint} -> {:error, msg}
+    end
+  end
+
+  defp extract_instant_skill_material(socket) do
+    skill_md = String.trim(socket.assigns.instant_skill_md || "")
+    repo_url = blank_to_nil(socket.assigns.instant_repo_url)
+
+    cond do
+      skill_md == "" ->
+        {:error, "Paste your SKILL.md before starting checkout."}
+
+      byte_size(skill_md) > 524_288 ->
+        {:error, "SKILL.md exceeds the 512 KB inline limit."}
+
+      true ->
+        with :ok <- check_instant_secrets(skill_md),
+             env_req =
+               Jason.encode!(%{
+                 "env_mode" => "synthesized_skill2env",
+                 "repo_url" => repo_url
+               }),
+             {:ok, bytes} <-
+               Intake.pack_tgz([{"SKILL.md", skill_md}, {"env_request.json", env_req}]),
+             {:ok, info} <-
+               Regents.Techtree.Projects.Package.inspect_skills_intake(bytes,
+                 allow_synthesized_env: true
+               ) do
+          {:ok,
+           %{
+             bytes: bytes,
+             sha256: info.sha256,
+             size: info.size,
+             env_mode: "synthesized_skill2env",
+             case_format: "synthesized",
+             repo_url: repo_url
+           }}
+        else
+          {:error, msg} when is_binary(msg) -> {:error, msg}
+          _ -> {:error, "Could not validate your SKILL.md archive. Check the text and try again."}
+        end
+    end
+  end
+
+  defp check_instant_secrets(text) do
+    case Intake.scan_for_secrets(text) do
+      :ok ->
+        :ok
+
+      {:error, _kind} ->
+        {:error,
+         "Possible secret or private key detected in SKILL.md. Remove live credentials before paying."}
+    end
+  end
+
+  defp start_instant_skill_stripe(socket, cfg, material, webhook_url) do
+    default_origin = List.first(cfg.return_origins) || RegentsWeb.Endpoint.url()
+    success_url = "#{default_origin}/techtree/track/{ORDER_ID}?checkout=success"
+    cancel_url = "#{default_origin}/techtree/track/{ORDER_ID}?checkout=cancelled"
+
+    buyer_attrs =
+      %{
+        request_id: socket.assigns.instant_request_id,
+        preferred_model: socket.assigns.instant_preferred_model,
+        target_effort: socket.assigns.instant_target_effort,
+        env_mode: "synthesized_skill2env",
+        repo_url: blank_to_nil(socket.assigns.instant_repo_url),
+        webhook_url: webhook_url
+      }
+      |> maybe_put_env_human_account(Identity.human_actor(socket))
+
+    case Outage.read(fn ->
+           RailCoordinator.start_stripe_checkout(
+             :skills,
+             cfg,
+             material,
+             buyer_attrs,
+             success_url,
+             cancel_url
+           )
+         end) do
+      {:ok, {:ok, order, checkout_url, _resumed?}} ->
+        token = SkillsX402Controller.sign_status_token(order)
+
+        {:ok,
+         %{
+           order_id: order.id,
+           checkout_url: checkout_url,
+           status_token: token,
+           tracking_url: "/techtree/track/#{order.id}#token=#{token}",
+           material_sha256: order.material_sha256
+         }}
+
+      {:ok, {:error, _code, message, _hint}} ->
+        {:error, message}
+
+      :database_down ->
+        {:error, "Self-serve checkout is temporarily unavailable. Try again shortly."}
+    end
+  end
 
   defp open_skills_promo(%{path: path}, socket, actor) do
     result =
@@ -950,141 +1165,168 @@ defmodule RegentsWeb.Techtree.ServiceLive do
         book_call={false}
       >
         <:actions>
-          <a class="rg-button rg-button--primary" href="#service-enquiry-skills">Upload a Skill</a>
+          <a class="rg-button rg-button--primary" href="#skills-instant-checkout">
+            Improve a Skill ($1.00)
+          </a>
           <a class="rg-button rg-button--secondary" href="#skill-experiments">See results</a>
         </:actions>
       </.opening>
+
+      <section class="mk-section">
+        <InstantSkillsStudio.studio
+          skill_md={@instant_skill_md}
+          preview={@instant_skill_preview}
+          preferred_model={@instant_preferred_model}
+          target_effort={@instant_target_effort}
+          repo_url={@instant_repo_url}
+          webhook_url={@instant_webhook_url}
+          stripe_configured?={@stripe_configured?}
+          worker_status={@worker_status}
+          checkout_result={@instant_checkout_result}
+          form_error={@instant_form_error}
+        />
+      </section>
+
+      <section class="mk-section">
+        <InstantSkillsStudio.before_after_aha id="skills-before-after-aha" show_cta={false} />
+      </section>
 
       <section
         id="service-enquiry-skills"
         class="mk-section skills-promo"
         aria-labelledby="skills-upload-title"
       >
-        <header class="mk-section__head">
-          <h2 id="skills-upload-title">Your Skill</h2>
-          <p>{@skills_quote}</p>
-          <p>{@skills_outcome}</p>
-        </header>
-
-        <div :if={Regents.read_only?()} class="skills-promo__upload">
-          <p>Uploads are temporarily unavailable.</p>
-        </div>
-
-        <div :if={!Regents.read_only?() and !@signed_in?} class="skills-promo__upload">
-          <p>{@skills_upload}</p>
-          <Primitives.button type="button" data-account-target="sign-in">Sign in to upload</Primitives.button>
-        </div>
-
-        <form
-          :if={!Regents.read_only?() and @signed_in?}
-          id="skills-promo-upload"
-          class="skills-promo__upload"
-          phx-change="skills_upload_change"
-          phx-submit="submit_skills_materials"
-          phx-drop-target={@uploads.skills_materials.ref}
-        >
-          <label for={@uploads.skills_materials.ref} class="skills-promo__label">Skill and test cases</label>
-          <p id="skills-promo-upload-help">{@skills_upload}</p>
-          <.live_file_input
-            upload={@uploads.skills_materials}
-            aria-describedby="skills-promo-upload-help"
-          />
-          <p :for={error <- upload_errors(@uploads.skills_materials)} role="alert">
-            {skills_upload_message(error)}
-          </p>
-          <div :for={entry <- @uploads.skills_materials.entries} class="skills-promo__entry">
-            <p :for={error <- upload_errors(@uploads.skills_materials, entry)} role="alert">
-              {skills_upload_message(error)}
-            </p>
-            <Primitives.button
-              type="button"
-              variant="secondary"
-              phx-click="skills_upload_remove"
-              phx-value-ref={entry.ref}
-            >
-              Remove file
-            </Primitives.button>
-          </div>
-          <Primitives.notice :if={@skills_upload_error} tone="warning">
-            {@skills_upload_error}
-          </Primitives.notice>
-          <label for="skills-promo-model" class="skills-promo__label">
-            Target production model
-          </label>
-          <select id="skills-promo-model" name="preferred_model">
-            <option
-              :for={model <- SkillsX402Promo.supported_models()}
-              value={model.id}
-              selected={@skills_preferred_model == model.id}
-            >
-              {model.label}
-            </option>
-          </select>
-
-          <label for="skills-promo-effort" class="skills-promo__label">
-            Target reasoning effort
-          </label>
-          <select id="skills-promo-effort" name="target_effort">
-            <option value="high" selected={@skills_target_effort == "high"}>
-              high (recommended for frontier targets)
-            </option>
-            <option value="medium" selected={@skills_target_effort == "medium"}>medium</option>
-            <option value="low" selected={@skills_target_effort == "low"}>low</option>
-          </select>
-
-          <label class="skills-promo__check">
-            <input
-              type="checkbox"
-              name="synthesize_env"
-              value="true"
-              checked={@skills_synthesize_env}
-            /> Auto-synthesize Initial Env via Skill2Env (allows uploading a bare
-            <code>SKILL.md</code>
-            archive without pre-written <code>cases/</code>)
-          </label>
-
-          <label for="skills-promo-repo-url" class="skills-promo__label">
-            Optional GitHub repository URL (Repo2RLEnv)
-          </label>
-          <input
-            id="skills-promo-repo-url"
-            type="url"
-            name="repo_url"
-            maxlength="2048"
-            value={@skills_repo_url}
-            placeholder="https://github.com/org/repo"
-          />
-
-          <details>
-            <summary>Archive contents</summary>
-            <p>
-              Place <code>SKILL.md</code>
-              beside <code>cases/</code>
-              (at least three JSON cases using either classic <code>prompt</code>/<code>answer</code>/<code>wrong</code>
-              or <code>Skill2Env</code> <code>prompt</code>/<code>checks</code>
-              rubrics),
-              or check <em>Auto-synthesize Initial Env via Skill2Env</em>
-              to upload a bare <code>SKILL.md</code>
-              archive.
-              Optional <code>traces/*.jsonl</code>
-              (<code>NeMo-Relay</code>) and <code>references/</code> files are also supported.
-            </p>
-          </details>
-          <Primitives.button
-            type="submit"
-            disabled={@uploads.skills_materials.entries == []}
-            phx-disable-with="Uploading…"
-          >
-            Send files
-          </Primitives.button>
-        </form>
-
         <AgentQuickstart.workbench
           id="skills-x402-callout"
           lane={:skills}
           active_tab={@quickstart_tab}
           show_preview={@show_challenge_preview}
         />
+
+        <details class="skills-promo__legacy">
+          <summary>
+            <strong>Custom test cases (<code>.tar.gz</code>) or manual at-cost quote?</strong>
+            Sign in to upload a packaged archive with custom <code>cases/*.json</code>.
+          </summary>
+          <header class="mk-section__head">
+            <h2 id="skills-upload-title">Upload custom archive (.tar.gz)</h2>
+            <p>{@skills_quote}</p>
+            <p>{@skills_outcome}</p>
+          </header>
+
+          <div :if={Regents.read_only?()} class="skills-promo__upload">
+            <p>Uploads are temporarily unavailable.</p>
+          </div>
+
+          <div :if={!Regents.read_only?() and !@signed_in?} class="skills-promo__upload">
+            <p>{@skills_upload}</p>
+            <Primitives.button type="button" data-account-target="sign-in">Sign in to upload</Primitives.button>
+          </div>
+
+          <form
+            :if={!Regents.read_only?() and @signed_in?}
+            id="skills-promo-upload"
+            class="skills-promo__upload"
+            phx-change="skills_upload_change"
+            phx-submit="submit_skills_materials"
+            phx-drop-target={@uploads.skills_materials.ref}
+          >
+            <label for={@uploads.skills_materials.ref} class="skills-promo__label">Skill and test cases</label>
+            <p id="skills-promo-upload-help">{@skills_upload}</p>
+            <.live_file_input
+              upload={@uploads.skills_materials}
+              aria-describedby="skills-promo-upload-help"
+            />
+            <p :for={error <- upload_errors(@uploads.skills_materials)} role="alert">
+              {skills_upload_message(error)}
+            </p>
+            <div :for={entry <- @uploads.skills_materials.entries} class="skills-promo__entry">
+              <p :for={error <- upload_errors(@uploads.skills_materials, entry)} role="alert">
+                {skills_upload_message(error)}
+              </p>
+              <Primitives.button
+                type="button"
+                variant="secondary"
+                phx-click="skills_upload_remove"
+                phx-value-ref={entry.ref}
+              >
+                Remove file
+              </Primitives.button>
+            </div>
+            <Primitives.notice :if={@skills_upload_error} tone="warning">
+              {@skills_upload_error}
+            </Primitives.notice>
+            <label for="skills-promo-model" class="skills-promo__label">
+              Target production model
+            </label>
+            <select id="skills-promo-model" name="preferred_model">
+              <option
+                :for={model <- SkillsX402Promo.supported_models()}
+                value={model.id}
+                selected={@skills_preferred_model == model.id}
+              >
+                {model.label}
+              </option>
+            </select>
+
+            <label for="skills-promo-effort" class="skills-promo__label">
+              Target reasoning effort
+            </label>
+            <select id="skills-promo-effort" name="target_effort">
+              <option value="high" selected={@skills_target_effort == "high"}>
+                high (recommended for frontier targets)
+              </option>
+              <option value="medium" selected={@skills_target_effort == "medium"}>medium</option>
+              <option value="low" selected={@skills_target_effort == "low"}>low</option>
+            </select>
+
+            <label class="skills-promo__check">
+              <input
+                type="checkbox"
+                name="synthesize_env"
+                value="true"
+                checked={@skills_synthesize_env}
+              /> Auto-synthesize Initial Env via Skill2Env (allows uploading a bare
+              <code>SKILL.md</code>
+              archive without pre-written <code>cases/</code>)
+            </label>
+
+            <label for="skills-promo-repo-url" class="skills-promo__label">
+              Optional GitHub repository URL (Repo2RLEnv)
+            </label>
+            <input
+              id="skills-promo-repo-url"
+              type="url"
+              name="repo_url"
+              maxlength="2048"
+              value={@skills_repo_url}
+              placeholder="https://github.com/org/repo"
+            />
+
+            <details>
+              <summary>Archive contents</summary>
+              <p>
+                Place <code>SKILL.md</code>
+                beside <code>cases/</code>
+                (at least three JSON cases using either classic <code>prompt</code>/<code>answer</code>/<code>wrong</code>
+                or <code>Skill2Env</code> <code>prompt</code>/<code>checks</code>
+                rubrics),
+                or check <em>Auto-synthesize Initial Env via Skill2Env</em>
+                to upload a bare <code>SKILL.md</code>
+                archive.
+                Optional <code>traces/*.jsonl</code>
+                (<code>NeMo-Relay</code>) and <code>references/</code> files are also supported.
+              </p>
+            </details>
+            <Primitives.button
+              type="submit"
+              disabled={@uploads.skills_materials.entries == []}
+              phx-disable-with="Uploading…"
+            >
+              Send files
+            </Primitives.button>
+          </form>
+        </details>
       </section>
 
       <section

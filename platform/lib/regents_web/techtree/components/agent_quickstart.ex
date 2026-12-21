@@ -17,10 +17,11 @@ defmodule RegentsWeb.Techtree.Components.AgentQuickstart do
   alias RegentsWeb.Techtree.Format
 
   @tabs [
+    {"cli", "One-command CLI"},
     {"probe", "$0 Dry-run (curl)"},
-    {"stripe_spt", "Stripe SPT (MPP)"},
-    {"tempo_mpp", "Tempo MPP (mppx)"},
     {"base_x402", "Base x402 (TS)"},
+    {"tempo_mpp", "Tempo MPP (mppx)"},
+    {"stripe_spt", "Stripe SPT (MPP)"},
     {"stripe_checkout", "Stripe Checkout"}
   ]
 
@@ -110,10 +111,10 @@ defmodule RegentsWeb.Techtree.Components.AgentQuickstart do
           <span class="tt-quickstart__pill">Base x402 · USDC</span>
           <span class="tt-quickstart__pill">Tempo MPP · USDC.e</span>
           <span class="tt-quickstart__pill">
-            Stripe MPP · SPT{if @stripe_mpp_enabled?, do: " (live)", else: ""}
+            Stripe MPP · SPT{if @stripe_mpp_enabled?, do: " (live)", else: " (off on host)"}
           </span>
           <span class="tt-quickstart__pill">
-            Stripe Checkout · USD{if @stripe_enabled?, do: " (live)", else: ""}
+            Stripe Checkout · USD{if @stripe_enabled?, do: " (live)", else: " (off on host)"}
           </span>
         </div>
       </div>
@@ -220,6 +221,14 @@ defmodule RegentsWeb.Techtree.Components.AgentQuickstart do
   defp lane_base_path(:evals), do: "/api/v1/techtree/agent-bench"
   defp lane_base_path(_skills), do: "/api/v1/techtree/skills/uplift"
 
+  defp tab_meta(_lane, "cli", _base_path) do
+    %{
+      title: "regents uplift pay (built-in Base x402, Tempo MPP, Stripe & purchase journal)",
+      note:
+        "Handles $0 preflight, price-ceiling check, signing, --wait polling, and SHA-256 package download."
+    }
+  end
+
   defp tab_meta(lane, "probe", base_path) do
     %{
       title: "POST #{base_path} ($0 validation + 402 challenges)",
@@ -267,6 +276,48 @@ defmodule RegentsWeb.Techtree.Components.AgentQuickstart do
       title: "POST #{base_path}/stripe · Hosted USD Checkout Session",
       note: "Returns checkout_url, status_token, and tracking_url for card, Apple Pay, or Link."
     }
+  end
+
+  defp snippet_for(lane, "cli", _origin, _price_usd, _cents) do
+    case lane do
+      :environments ->
+        """
+        # Install stock regents-cli and run a paid Environment Uplift with --wait:
+        uv tool install regents-cli
+        export EVM_PRIVATE_KEY=0x... # funded with Base USDC (or TEMPO_PRIVATE_KEY for --rail mpp)
+        regents uplift pay --lane environments --rail x402 \\
+          --repo-url https://github.com/org/repo --target-harness harbor --wait
+        """
+        |> String.trim()
+
+      :trace_autofa ->
+        """
+        uv tool install regents-cli
+        export EVM_PRIVATE_KEY=0x...
+        regents uplift pay --lane trace-diagnosis --rail x402 \\
+          --archive ./traces.tar.gz --wait
+        """
+        |> String.trim()
+
+      :evals ->
+        """
+        uv tool install regents-cli
+        export EVM_PRIVATE_KEY=0x...
+        regents uplift pay --lane agent-bench --rail x402 \\
+          --skill ./SOUL.md --wait
+        """
+        |> String.trim()
+
+      _skills ->
+        """
+        # Install stock regents-cli and pay $1.00 USDC (no account or .tar.gz needed):
+        uv tool install regents-cli
+        export EVM_PRIVATE_KEY=0x... # funded with Base USDC (or TEMPO_PRIVATE_KEY for --rail mpp)
+        regents uplift pay --lane skills --rail x402 \\
+          --skill ./SKILL.md --synthesize-env --model gemini-4-neon --wait
+        """
+        |> String.trim()
+    end
   end
 
   defp snippet_for(lane, "probe", origin, _price_usd, _cents) do

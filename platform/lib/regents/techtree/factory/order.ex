@@ -443,6 +443,7 @@ defmodule Regents.Techtree.Factory.Order do
       argument :env_mode, :string, allow_nil?: true
       argument :repo_url, :string, allow_nil?: true
       argument :case_format, :string, allow_nil?: true
+      argument :webhook_url, :string, allow_nil?: true
 
       argument :lane, :atom,
         constraints: [one_of: [:skills, :environments, :evals, :models]],
@@ -536,6 +537,7 @@ defmodule Regents.Techtree.Factory.Order do
       argument :env_mode, :string, allow_nil?: true
       argument :repo_url, :string, allow_nil?: true
       argument :case_format, :string, allow_nil?: true
+      argument :webhook_url, :string, allow_nil?: true
 
       argument :lane, :atom,
         constraints: [one_of: [:skills, :environments, :evals, :models]],
@@ -612,6 +614,7 @@ defmodule Regents.Techtree.Factory.Order do
       argument :env_mode, :string, allow_nil?: true
       argument :repo_url, :string, allow_nil?: true
       argument :case_format, :string, allow_nil?: true
+      argument :webhook_url, :string, allow_nil?: true
 
       change fn changeset, _context ->
         now = DateTime.utc_now()
@@ -725,7 +728,8 @@ defmodule Regents.Techtree.Factory.Order do
           target_effort: Ash.Changeset.get_argument(changeset, :target_effort),
           env_mode: Ash.Changeset.get_argument(changeset, :env_mode),
           repo_url: Ash.Changeset.get_argument(changeset, :repo_url),
-          case_format: Ash.Changeset.get_argument(changeset, :case_format)
+          case_format: Ash.Changeset.get_argument(changeset, :case_format),
+          webhook_url: Ash.Changeset.get_argument(changeset, :webhook_url)
         })
         |> Ash.Changeset.force_change_attribute(:material_archive, bytes)
         |> Ash.Changeset.force_change_attribute(:material_sha256, sha)
@@ -2897,7 +2901,8 @@ defmodule Regents.Techtree.Factory.Order do
       target_effort: Ash.Changeset.get_argument(changeset, :target_effort),
       env_mode: Ash.Changeset.get_argument(changeset, :env_mode),
       repo_url: Ash.Changeset.get_argument(changeset, :repo_url),
-      case_format: Ash.Changeset.get_argument(changeset, :case_format)
+      case_format: Ash.Changeset.get_argument(changeset, :case_format),
+      webhook_url: Ash.Changeset.get_argument(changeset, :webhook_url)
     })
     |> Ash.Changeset.force_change_attribute(:payer_wallet, payer)
     |> Ash.Changeset.force_change_attribute(:agent_wallet, agent_wallet)

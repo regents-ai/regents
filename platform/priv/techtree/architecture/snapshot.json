@@ -12,9 +12,9 @@
   "repos": {
     "regents": {
       "name": "regents-ai/regents",
-      "sha": "6969b5049",
+      "sha": "dff048917",
       "date": "2026-12-20",
-      "subject": "Upgrade Techtree architecture map to real AST/xref extraction, geometry checks, live Ash telemetry, and components"
+      "subject": "Add paid Tier 1 Codebase RL (codebase-rl-v1) 3-rail billing and intake (#45)"
     },
     "uplift": {
       "name": "regents-ai/uplift-factory",
@@ -59,9 +59,9 @@
         "Measure.Stats"
       ]
     ],
-    "totalLines": 210255,
-    "totalFiles": 814,
-    "maxModuleLines": 28072
+    "totalLines": 213527,
+    "totalFiles": 820,
+    "maxModuleLines": 29615
   },
   "geometry": {
     "boxCount": 37,
@@ -122,8 +122,8 @@
       "id": "surfaces",
       "name": "Surfaces & entrypoints",
       "count": 8,
-      "lines": 89255,
-      "files": 284
+      "lines": 91599,
+      "files": 287
     },
     {
       "id": "engine",
@@ -157,8 +157,8 @@
       "id": "foundations",
       "name": "Foundations & compute",
       "count": 7,
-      "lines": 55134,
-      "files": 243
+      "lines": 56062,
+      "files": 246
     },
     {
       "id": "diagnostics",
@@ -174,8 +174,8 @@
       "label": "Techtree.Web",
       "group": "surfaces",
       "repo": "regents-ai/regents",
-      "files": 63,
-      "lines": 28072,
+      "files": 66,
+      "lines": 29615,
       "summary": "LiveView storefronts, run inspectors, procedures viewer, architecture map, and interactive Techtree app surfaces on regents.sh/techtree.",
       "sampleFiles": [
         "platform/lib/regents_web/techtree/home_live.ex",
@@ -198,7 +198,7 @@
       "group": "surfaces",
       "repo": "regents-ai/regents",
       "files": 4,
-      "lines": 5897,
+      "lines": 6299,
       "summary": "Paid Skill+Env uplift and AgentBench checkout over Base x402 (EIP-3009) and Tempo MPP pull-mode challenges with idempotent order recovery.",
       "sampleFiles": [
         "platform/lib/regents_web/techtree/skills_x402_controller.ex",
@@ -219,7 +219,7 @@
       "group": "surfaces",
       "repo": "regents-ai/regents",
       "files": 2,
-      "lines": 1684,
+      "lines": 1720,
       "summary": "Privy-authenticated order status, signed tar.gz delivery bundles, and cross-client download endpoints for Cloak, mobile, and web.",
       "sampleFiles": [
         "platform/lib/regents_web/techtree/account_orders_controller.ex",
@@ -238,7 +238,7 @@
       "group": "surfaces",
       "repo": "regents-ai/regents",
       "files": 10,
-      "lines": 5772,
+      "lines": 5783,
       "summary": "WebMCP tool bindings, machine-readable discovery endpoints, share cards, and agent request authentication plugs.",
       "sampleFiles": [
         "platform/lib/regents_web/techtree/agent_tools.ex",
@@ -261,7 +261,7 @@
       "group": "surfaces",
       "repo": "regents-ai/regents",
       "files": 18,
-      "lines": 5968,
+      "lines": 6319,
       "summary": "3-rail payment settlement accounting (Base USDC x402, Tempo MPP, Stripe), single-rail selection, and durable refunds.",
       "sampleFiles": [
         "platform/lib/regents/techtree/billing/fileverse_publish_worker.ex",
@@ -284,7 +284,7 @@
       "group": "surfaces",
       "repo": "regents-ai/regents",
       "files": 47,
-      "lines": 13237,
+      "lines": 13238,
       "summary": "Published Skill+Env releases, contributor network registry, project workspaces, and signed verification records.",
       "sampleFiles": [
         "platform/lib/regents/techtree/catalog/bootstrap_release.ex",
@@ -796,8 +796,8 @@
       "label": "Techtree.Core",
       "group": "foundations",
       "repo": "regents-ai/regents",
-      "files": 58,
-      "lines": 16837,
+      "files": 61,
+      "lines": 17765,
       "summary": "Techtree domain kernel: managed job orders, artifact manifests, release gates, canonical hashing, architecture domain, and Factory RPC bridge.",
       "sampleFiles": [
         "platform/lib/regents/techtree/architecture/snapshot.ex",
@@ -2021,8 +2021,8 @@
       "from": "Techtree.Core",
       "to": "Factory.Core",
       "note": "Cross-repo OrderBridge job dispatch, package release sync, and delivery manifests",
-      "refFiles": 6,
-      "scannedHits": 6,
+      "refFiles": 7,
+      "scannedHits": 7,
       "sources": [
         "cross_repo_contract"
       ],
@@ -2156,8 +2156,8 @@
       "from": "Techtree.Web",
       "to": "Techtree.Catalog",
       "note": "LiveView catalog index, published Skill+Env bundles, project pages, and share-card metadata",
-      "refFiles": 6,
-      "scannedHits": 6,
+      "refFiles": 7,
+      "scannedHits": 7,
       "sources": [
         "elixir_xref"
       ],
@@ -2177,8 +2177,8 @@
       "from": "Techtree.Web",
       "to": "Techtree.Core",
       "note": "Order status views, run telemetry streams, architecture domain, and release inspection",
-      "refFiles": 12,
-      "scannedHits": 12,
+      "refFiles": 13,
+      "scannedHits": 13,
       "sources": [
         "elixir_xref"
       ],

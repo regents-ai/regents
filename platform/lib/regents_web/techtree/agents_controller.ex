@@ -135,12 +135,32 @@ defmodule RegentsWeb.Techtree.AgentsController do
     """
     # Techtree (regents.sh/techtree)
 
-    Test a person's Skill, read verified Climb and Wallet Bench results, or manage
-    Uplift Factory orders and delivered projects on `{{origin}}/techtree`. Local
-    Skill tasks and Climb runs execute on the person's own computer and wait for
-    their explicit yes before calling a model.
+    Improve a Skill, audit an agent setup, diagnose failing rollouts, build sealed
+    RL environments, or run local Forge/Climb comparisons on `{{origin}}/techtree`.
 
-    ## Where this runs
+    ## Instant permissionless uplift ($0.50–$10 · zero account or SIWA pairing needed)
+
+    **Why pay `$1.00` instead of rewriting `SKILL.md` yourself?**
+    Blind prompt rewrites routinely improve visible examples while silently deleting rules needed on unseen edge cases (in our Tempo pilot, working accuracy rose `50% -> 83%` while held-out accuracy fell `33% -> 0%` due to a dropped safety rule). For `$1.00`, Techtree freezes an untouched held-out split by SHA-256, runs protected-rule patch search on your declared target model (`preferred_model`, default `gemini-4-neon` at `high` effort), and delivers `SKILL.md.patch` + a runnable regression test suite — with an automatic full `$1.00` refund if we cannot beat your baseline.
+
+    **Endpoint router (all support Base x402 v2, Tempo MPP via `mppx`, Stripe MPP SPT, and Stripe Checkout when enabled):**
+
+    - **Failing traces (`$1` classify / `$5` discover):** `POST {{origin}}/api/v1/techtree/trace-diagnosis`
+    - **Personal agent trust/money audit (`$0.50`):** `POST {{origin}}/api/v1/techtree/agent-bench`
+    - **Skill uplift (`$1.00`, bare `skill_md` + `synthesize_env: true` supported):** `POST {{origin}}/api/v1/techtree/skills/uplift`
+    - **Sealed RL environment (`$10.00`, `oracle=1.0`, `nop=0.0`):** `POST {{origin}}/api/v1/techtree/environments/uplift`
+    - **Tier 1 Codebase RL LoRA (`$99` std / `$299` MoE):** `POST {{origin}}/api/v1/techtree/codebase-rl`
+
+    Check `GET {{origin}}/api/v1/techtree/skills/uplift` first for live `worker_status` and per-model `live_api` readiness. Pass optional `webhook_url` (public `https://`) to get a signed completion callback instead of polling. One-command stock CLI flow (no `.tar.gz` or plugin needed):
+
+    ```sh
+    uv tool install regents-cli
+    regents uplift preflight --lane skills --skill ./SKILL.md --synthesize-env --model gemini-4-neon
+    regents uplift pay --lane skills --rail x402 --skill ./SKILL.md --synthesize-env --model gemini-4-neon --wait
+    # Or Tempo MPP (`--rail mpp` / `mppx`), Stripe SPT (`--rail stripe-spt`), or Card (`--rail stripe`).
+    ```
+
+    ## Where local tests run
 
     Local Skill tests and Climb runs execute on the person's own computer. A
     browser or web-only agent cannot run local Climb containers directly, though it
@@ -346,9 +366,9 @@ defmodule RegentsWeb.Techtree.AgentsController do
         `techtree_orders_trace`, `techtree_orders_report_adoption`, `techtree_orders_submit_materials`,
         `techtree_orders_authorize_payment`, `techtree_orders_confirm_payment`, `techtree_orders_cancel`).
 
-    **Skills promotion `.tar.gz` archive contract (`<= 5 MiB` on HTTP/CLI/WebMCP; `<= 500,000` base64 chars / `~370 KiB` raw over `/mcp`'s 512 KiB JSON-RPC limit):**
-    - Place `SKILL.md` (non-empty UTF-8) and `cases/<id>.json` (at least 3 `.json` files) either at the archive root (`SKILL.md`, `cases/01.json`) or inside a single top-level directory (`my-skill/SKILL.md`, `my-skill/cases/01.json`). Exclude `.git`, `.env*`, private keys, and `__MACOSX`/`.DS_Store`.
-    - Every `cases/<id>.json` file must contain **only** three string keys: `{"prompt": "<distinct non-empty task prompt>", "answer": "<non-empty expected answer with no leading/trailing whitespace>", "wrong": "<non-empty contrasting wrong answer != answer>"}`.
+    **Skills intake contract (plain JSON OR `.tar.gz` `<= 5 MiB` on HTTP/CLI; `<= 500,000` base64 chars on `/mcp`):**
+    - **Fastest (zero `.tar.gz`, zero pre-written cases):** Send plain JSON `{"skill_md": "...", "synthesize_env": true, "preferred_model": "gemini-4-neon", "target_effort": "high"}` (plus optional `repo_url` and `webhook_url`).
+    - **Archive option:** Place `SKILL.md` (non-empty UTF-8) and either `cases/<id>.json` (at least 3 JSON cases: classic `{prompt, answer, wrong}` or `Skill2Env` `{prompt, checks}`) or `env_request.json` (`{"env_mode": "synthesized_skill2env"}`) at archive root or inside one top-level folder. Exclude `.git`, `.env*`, private keys, and `__MACOSX`/`.DS_Store`.
     - Optional `runbook` object on `orders create` accepts only: `mode` (`"supervised"` | `"auto"`), `auto_deliver` (boolean), `max_gpu_cents` (`0..1000000`), `default_gpu` (`"auto"` | `"L4"` | `"G4"` | `"A100"` | `"H100"`), `default_learning_rate` (`(0, 1]`), and `default_training_mode` (`"sft"` | `"rl"`).
     - Card checkout for a quoted Skills promotion order completes on `order_url` in the owner's browser ($20 diagnostic cap if starting score >= 90%, not improved, or inconclusive). For custom scopes or Security monitoring questions, write to build@regents.sh.
 

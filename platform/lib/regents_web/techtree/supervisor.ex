@@ -14,7 +14,8 @@ defmodule RegentsWeb.Techtree.Supervisor do
     Supervisor.init(
       [
         {Registry, keys: :duplicate, name: RegentsWeb.Techtree.ResultsDownloads},
-        RegentsWeb.Techtree.ShareMedia
+        RegentsWeb.Techtree.ShareMedia,
+        Regents.Techtree.Factory.WorkerStatus
       ],
       strategy: :one_for_one
     )

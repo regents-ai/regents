@@ -99,6 +99,7 @@ import {SiwaJourney} from "./siwa/journey"
 // Results page's agent-version strip, enquiry focus management, and journey demo.
 import {AgentVersions} from "./techtree/agent_versions"
 import {TechtreeArchitectureMap} from "./techtree/architecture_map"
+import {SkillsInstantCheckout} from "./techtree/skills_instant_checkout"
 import {EnquiryForm} from "./techtree/enquiry_form"
 import {TechtreeAscent} from "./techtree/ascent"
 import {TechtreeGlow} from "./techtree/hero_glow"
@@ -328,6 +329,7 @@ const hooks = {
   TelemetryDeck,
   SemanticGrid,
   TechtreeArchitectureMap,
+  SkillsInstantCheckout,
   TechtreeAscent,
   TechtreeDemo,
   TechtreeGlow,

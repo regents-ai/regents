@@ -31,7 +31,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
   alias RegentsWeb.Components.{TelemetryCard, Tour, ValueCardCatalog, ValueCards}
   alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Techtree.{BreakUiFixtures, CoreComponents, Format, Services}
-  alias RegentsWeb.Techtree.Components.{BookCall, Enquiry, UpliftProcess}
+  alias RegentsWeb.Techtree.Components.{BookCall, Enquiry, InstantSkillsStudio, UpliftProcess}
   alias RegentsWeb.Techtree.TrainCopy, as: Copy
 
   @demos_page_size 12
@@ -390,8 +390,15 @@ defmodule RegentsWeb.Techtree.HomeLive do
             </dl>
             <div class="mk-hero__actions">
               <a
-                id="pilot-scope-cta"
+                id="techtree-app-instant-skill-cta"
+                href="/techtree/services/skills#skills-instant-checkout"
                 class="rg-button rg-button--primary"
+              >
+                Improve a Skill ($1 · instant)
+              </a>
+              <a
+                id="pilot-scope-cta"
+                class="rg-button rg-button--secondary"
                 href={@pilot_cta_href}
                 target={if @pilot_cta_external, do: "_blank"}
                 rel={if @pilot_cta_external, do: "noopener"}
@@ -434,6 +441,10 @@ defmodule RegentsWeb.Techtree.HomeLive do
             </p>
           </article>
         </div>
+      </section>
+
+      <section class="mk-section">
+        <InstantSkillsStudio.before_after_aha id="home-before-after-aha" />
       </section>
 
       <section

@@ -22,7 +22,7 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
 
   alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Techtree.Factory
-  alias Regents.Techtree.Factory.{Order, Runbook, SkillsX402Promo}
+  alias Regents.Techtree.Factory.{Order, Runbook, SkillsX402Promo, WorkerStatus}
   alias RegentsWeb.Techtree.{ExactResponse, Outage}
 
   plug :authorize_operator
@@ -31,7 +31,22 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
   @email_pattern ~r/\A[^@\s]+@[^@\s]+\.[^@\s]+\z/
   @sha256_pattern ~r/\A[0-9a-f]{64}\z/
 
+  def heartbeat(conn, params) do
+    attrs = %{
+      worker_id: params["worker_id"] || first_header(conn, "x-worker-id"),
+      providers: params["providers"] || first_header(conn, "x-worker-providers"),
+      gpus: params["gpus"] || first_header(conn, "x-worker-gpus"),
+      host: params["host"] || first_header(conn, "x-worker-host"),
+      version: params["version"] || first_header(conn, "x-worker-version")
+    }
+
+    :ok = WorkerStatus.record_heartbeat(attrs)
+    private_json(conn, %{ok: true, worker_status: WorkerStatus.snapshot()})
+  end
+
   def index(conn, %{"state" => "refund_due"}) do
+    record_poll_heartbeat(conn)
+
     case Outage.read(fn -> Factory.list_pilot_refunds!(actor: %SystemActor{}) end) do
       {:ok, orders} ->
         private_json(conn, %{
@@ -44,6 +59,7 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
   end
 
   def index(conn, params) do
+    record_poll_heartbeat(conn)
     raw_state = Map.get(params, "state", "paid")
 
     with {:ok, state_atom} <- parse_state(raw_state),
@@ -608,6 +624,26 @@ defmodule RegentsWeb.Techtree.FactoryOrdersController do
 
   defp private_json(conn, body),
     do: conn |> put_resp_header("cache-control", "no-store") |> json(body)
+
+  defp record_poll_heartbeat(conn) do
+    _ =
+      WorkerStatus.record_heartbeat(%{
+        worker_id: first_header(conn, "x-worker-id"),
+        providers: first_header(conn, "x-worker-providers"),
+        gpus: first_header(conn, "x-worker-gpus"),
+        host: first_header(conn, "x-worker-host"),
+        version: first_header(conn, "x-worker-version")
+      })
+
+    :ok
+  end
+
+  defp first_header(conn, name) do
+    case Plug.Conn.get_req_header(conn, name) do
+      [val | _] when is_binary(val) -> val
+      _ -> nil
+    end
+  end
 
   defp unavailable(conn) do
     ExactResponse.send_error(

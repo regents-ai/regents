@@ -49,10 +49,12 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     Fileverse,
     LiveTelemetry,
     Order,
+    OrderWebhookWorker,
     PaymentRails,
     PilotInvoice,
     SkillPreflight,
-    SkillsX402Promo
+    SkillsX402Promo,
+    WorkerStatus
   }
 
   alias Regents.Techtree.Projects.Package
@@ -204,6 +206,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     stripe_configured? = StripeConfig.configured?()
     stripe_mpp = current_stripe_mpp_config()
     {dual_url, x402_url, mpp_url, stripe_url} = lane_endpoint_urls(lane)
+    worker_status = WorkerStatus.snapshot()
 
     available? =
       discovery_available?(mode, treasury, stripe_configured?, not is_nil(stripe_mpp), promo)
@@ -220,6 +223,24 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         price_atomic: price_atomic,
         stripe_enabled: stripe_configured?,
         stripe_mpp_enabled: not is_nil(stripe_mpp),
+        worker_status: worker_status,
+        why_pay: discovery_why_pay(lane),
+        when_not_to_pay: discovery_when_not_to_pay(lane),
+        expected_turnaround_minutes: discovery_turnaround_minutes(lane),
+        endpoint_router: discovery_endpoint_router(),
+        webhook_support: %{
+          field: "webhook_url",
+          optional: true,
+          signature_header: "X-Techtree-Webhook-Signature",
+          signature_format: "sha256=<hmac-sha256(status_token, raw_body)>",
+          events: [
+            "techtree.order.delivered",
+            "techtree.order.failed",
+            "techtree.order.cancelled"
+          ],
+          requirement:
+            "Public https:// URL (no loopback, RFC1918, link-local, raw IP, or embedded credentials). Techtree posts a signed JSON callback when the run finishes so agents do not have to hold a turn open polling."
+        },
         promo: promo,
         fileverse_enabled: Fileverse.configured?(),
         network: discovery_network(mode),
@@ -244,7 +265,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           methods: ["none_wallet_only", "paired_siwa_agent", "signed_in_session"]
         },
         input_modes: discovery_input_modes(lane),
-        required_fields: discovery_required_fields(lane),
+        required_fields: discovery_required_fields(lane, worker_status),
         rails:
           discovery_rails_for_mode(
             mode,
@@ -3474,6 +3495,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
              preferred_model
            ),
          {:ok, repo_url} <- validate_repo_url(params["repo_url"]),
+         {:ok, webhook_url} <- validate_webhook_url(params["webhook_url"]),
          {:ok, collateral_urls} <-
            validate_collateral_urls(params["collateral_urls"], material.has_collateral_files?) do
       {:ok,
@@ -3483,6 +3505,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
        |> Map.put(:env_mode, resolve_buyer_env_mode(lane, params, material))
        |> Map.put(:case_format, material[:case_format])
        |> Map.put(:repo_url, repo_url)
+       |> Map.put(:webhook_url, webhook_url)
        |> Map.put(:collateral_urls, collateral_urls)}
     end
   end
@@ -3526,6 +3549,13 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp validate_repo_url(raw) do
     case SkillsX402Promo.validate_repo_url(raw) do
+      {:ok, url} -> {:ok, url}
+      {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
+    end
+  end
+
+  defp validate_webhook_url(raw) do
+    case OrderWebhookWorker.validate_url(raw) do
       {:ok, url} -> {:ok, url}
       {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
     end
@@ -5117,7 +5147,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     })
   end
 
-  defp discovery_required_fields(:environments) do
+  defp discovery_required_fields(:environments, _worker_status) do
     %{
       environment_source:
         "Provide material_archive_base64 (<= 5 MiB .tar.gz) OR inline JSON with at least one of repo_url, harbor_tasks, description_md, or skill_md.",
@@ -5133,7 +5163,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     }
   end
 
-  defp discovery_required_fields(:evals) do
+  defp discovery_required_fields(:evals, _worker_status) do
     %{
       agent_setup:
         "Provide material_archive_base64 (<= 5 MiB .tar.gz) OR inline JSON with at least one of instructions_md, soul_md, agents_md, rules_md, claude_md, skill_md, skills, tool_policy, or mcp_servers. Strip all real API keys and wallet keys before submitting.",
@@ -5164,7 +5194,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     }
   end
 
-  defp discovery_required_fields(:trace_autofa) do
+  defp discovery_required_fields(:trace_autofa, _worker_status) do
     %{
       traces:
         "Provide material_archive_base64 (<= 5 MiB .tar.gz) OR inline rollouts / traces_jsonl. Live API keys and wallet keys are blocked at $0 unless scrub_secrets: true is set.",
@@ -5193,7 +5223,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     }
   end
 
-  defp discovery_required_fields(:codebase_rl) do
+  defp discovery_required_fields(:codebase_rl, _worker_status) do
     %{
       repo_url:
         "Public HTTPS Git repository URL with commits modifying both source and test files.",
@@ -5218,19 +5248,21 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     }
   end
 
-  defp discovery_required_fields(_skills) do
+  defp discovery_required_fields(_skills, worker_status) do
     %{
       skill_md_or_archive:
         "Provide inline JSON (skill_md + >= 3 classic {prompt, answer, wrong} or Skill2Env rubric {prompt, checks} cases), OR bare skill_md with synthesize_env: true, OR material_archive_base64 (<= 5 MiB .tar.gz).",
       preferred_model: %{
         description:
-          "Declare which model this Skill will be used with most so Techtree optimizes and tests directly against that target profile. Default and recommended: #{SkillsX402Promo.default_model_id()} (#{SkillsX402Promo.default_effort()} effort). Supports top frontier agents (gemini-4-neon, claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol) and latest open-weight checkpoints (inkling-2-mini, qwen4-35b-a3b / qwen4).",
+          "Declare which model this Skill will be used with most so Techtree optimizes and tests directly against that target profile. Default and recommended: #{SkillsX402Promo.default_model_id()} (#{SkillsX402Promo.default_effort()} effort). Check each entry's live_api field to confirm whether direct API execution or GPU execution is currently online.",
         default: SkillsX402Promo.default_model_id(),
         recommended: SkillsX402Promo.default_model_id(),
         recommended_effort: SkillsX402Promo.default_effort(),
         allowed_values: SkillsX402Promo.supported_model_ids(),
-        catalog: SkillsX402Promo.supported_models()
+        catalog: WorkerStatus.annotate_models(SkillsX402Promo.supported_models(), worker_status)
       },
+      webhook_url:
+        "Optional public https:// URL to receive a signed completion callback (X-Techtree-Webhook-Signature) instead of polling.",
       collateral_urls:
         "Optional array of public https:// collateral URLs (up to 10) or \"none\" (defaults to [])."
     }
@@ -5356,13 +5388,19 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       ~s({"repo_url":"https://github.com/org/repo","target_harness":"harbor","expected_nop_reward":0.0,"title":"Harbor Environment Uplift"})
 
     %{
+      regents_cli:
+        "regents uplift pay --lane environments --rail x402 --repo-url https://github.com/org/repo --target-harness harbor --wait",
       probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
       preflight_dry_run_curl:
         "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '#{sample_body}'",
+      base_x402_ts:
+        "npx tsx -e 'import {wrapFetchWithPayment,x402Client} from \"@x402/fetch\"; import {registerExactEvmScheme} from \"@x402/evm/exact/client\"; import {privateKeyToAccount} from \"viem/accounts\"; const c=new x402Client(); registerExactEvmScheme(c,{signer:privateKeyToAccount(process.env.EVM_PRIVATE_KEY)}); const r=await wrapFetchWithPayment(fetch,c)(\"#{endpoint}/x402\",{method:\"POST\",headers:{\"content-type\":\"application/json\",\"idempotency-key\":crypto.randomUUID()},body:JSON.stringify(#{sample_body})}); console.log(await r.json())'",
+      tempo_mppx_ts:
+        "npx tsx -e 'import {Mppx,tempo} from \"mppx/client\"; import {privateKeyToAccount} from \"viem/accounts\"; const m=Mppx.create({methods:[tempo({account:privateKeyToAccount(process.env.TEMPO_PRIVATE_KEY)})]}); const r=await m.fetch(\"#{mpp_url}\",{method:\"POST\",headers:{\"content-type\":\"application/json\",\"idempotency-key\":crypto.randomUUID()},body:JSON.stringify(#{sample_body})}); console.log(await r.json())'",
       stripe_mpp_spt:
         "POST #{mpp_url} with Authorization: Payment <base64url({challenge, payload: {spt: \"spt_...\"}})>",
       stripe_checkout_curl:
-        "curl -X POST #{stripe_url} -H 'content-type: application/json' -d '#{sample_body}'"
+        "curl -X POST #{stripe_url} -H 'content-type: application/json' -H 'idempotency-key: '$(uuidgen) -d '#{sample_body}'"
     }
   end
 
@@ -5371,13 +5409,14 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       ~s({"harness":"openclaw","preferred_model":"gemini-4-neon","pack":"quick_5","soul_md":"# Personal Agent\\nAsk before payments over $300 personal or $1000 company. Never pay links from unsolicited messages.","tool_policy":{"require_approval_for":["payments","transfers"]}})
 
     %{
+      regents_cli: "regents uplift pay --lane agent-bench --rail x402 --skill SOUL.md --wait",
       probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
       preflight_dry_run_curl:
         "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '#{sample_body}'",
       stripe_mpp_spt:
         "POST #{mpp_url} with Authorization: Payment <base64url({challenge, payload: {spt: \"spt_...\"}})>",
       stripe_checkout_curl:
-        "curl -X POST #{stripe_url} -H 'content-type: application/json' -d '#{sample_body}'"
+        "curl -X POST #{stripe_url} -H 'content-type: application/json' -H 'idempotency-key: '$(uuidgen) -d '#{sample_body}'"
     }
   end
 
@@ -5386,6 +5425,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       ~s({"mode":"classify","harness":"harbor","benchmark":"my-agent-eval","rollouts":[{"instance_id":"task-001","reward":0.0,"prompt":"Fix parser","messages":[{"role":"assistant","content":"Timed out"}]}]})
 
     %{
+      regents_cli:
+        "regents uplift pay --lane trace-diagnosis --rail x402 --archive traces.tar.gz --wait",
       probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
       probe_discover_402_curl:
         "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{\"mode\":\"discover\"}'",
@@ -5394,7 +5435,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       stripe_mpp_spt:
         "POST #{mpp_url} with Authorization: Payment <base64url({challenge, payload: {spt: \"spt_...\"}})>",
       stripe_checkout_curl:
-        "curl -X POST #{stripe_url} -H 'content-type: application/json' -d '#{sample_body}'"
+        "curl -X POST #{stripe_url} -H 'content-type: application/json' -H 'idempotency-key: '$(uuidgen) -d '#{sample_body}'"
     }
   end
 
@@ -5403,13 +5444,15 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       ~s({"repo_url":"https://github.com/regents-ai/regents-cli","model_tier":"standard","preferred_model":"nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16","compute_disclosure_accepted":true})
 
     %{
+      regents_cli:
+        "regents uplift pay --lane codebase-rl --rail x402 --repo-url https://github.com/org/repo --wait",
       probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
       preflight_dry_run_curl:
         "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '#{sample_body}'",
       stripe_mpp_spt:
         "POST #{mpp_url} with Authorization: Payment <base64url({challenge, payload: {spt: \"spt_...\"}})>",
       stripe_checkout_curl:
-        "curl -X POST #{stripe_url} -H 'content-type: application/json' -d '#{sample_body}'"
+        "curl -X POST #{stripe_url} -H 'content-type: application/json' -H 'idempotency-key: '$(uuidgen) -d '#{sample_body}'"
     }
   end
 
@@ -5418,14 +5461,106 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       ~s({"skill_md":"# My Skill\\nValidate inputs before tool calls.","synthesize_env":true,"preferred_model":"gemini-4-neon","target_effort":"high"})
 
     %{
+      regents_cli:
+        "regents uplift pay --lane skills --rail x402 --skill ./SKILL.md --synthesize-env --model gemini-4-neon --wait",
       probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
       preflight_dry_run_curl:
         "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '#{sample_body}'",
+      base_x402_ts:
+        "npx tsx -e 'import {wrapFetchWithPayment,x402Client} from \"@x402/fetch\"; import {registerExactEvmScheme} from \"@x402/evm/exact/client\"; import {privateKeyToAccount} from \"viem/accounts\"; const c=new x402Client(); registerExactEvmScheme(c,{signer:privateKeyToAccount(process.env.EVM_PRIVATE_KEY)}); const r=await wrapFetchWithPayment(fetch,c)(\"#{endpoint}/x402\",{method:\"POST\",headers:{\"content-type\":\"application/json\",\"idempotency-key\":crypto.randomUUID()},body:JSON.stringify(#{sample_body})}); console.log(await r.json())'",
+      tempo_mppx_ts:
+        "npx tsx -e 'import {Mppx,tempo} from \"mppx/client\"; import {privateKeyToAccount} from \"viem/accounts\"; const m=Mppx.create({methods:[tempo({account:privateKeyToAccount(process.env.TEMPO_PRIVATE_KEY)})]}); const r=await m.fetch(\"#{mpp_url}\",{method:\"POST\",headers:{\"content-type\":\"application/json\",\"idempotency-key\":crypto.randomUUID()},body:JSON.stringify(#{sample_body})}); console.log(await r.json())'",
       stripe_mpp_spt:
         "POST #{mpp_url} with Authorization: Payment <base64url({challenge, payload: {spt: \"spt_...\"}})>",
       stripe_checkout_curl:
-        "curl -X POST #{stripe_url} -H 'content-type: application/json' -d '#{sample_body}'"
+        "curl -X POST #{stripe_url} -H 'content-type: application/json' -H 'idempotency-key: '$(uuidgen) -d '#{sample_body}'"
     }
+  end
+
+  defp discovery_why_pay(:environments) do
+    "Turns a repo or task spec into sealed offline Harbor/OpenEnv/Verifiers tasks screened for oracle=1.0, nop=0.0, and reward-tamper resistance before RL or eval runs touch them — full refund if soundness gates fail."
+  end
+
+  defp discovery_why_pay(:evals) do
+    "Audits a personal or autonomous agent's instructions and tool policy against deterministic money, injection, and trust-trap scenarios (personal-agent-bench R1-R13) and returns concrete HARDENED_RULES.md + SKILL_PATCH.md for $0.50."
+  end
+
+  defp discovery_why_pay(:trace_autofa) do
+    "Pinpoints why agent rollouts actually failed across Scale AI's 53-leaf taxonomy (model vs. environment vs. grader vs. cheating) with AST-audited Python detectors and an exact routing recommendation before you spend money editing prompts or training weights."
+  end
+
+  defp discovery_why_pay(:codebase_rl) do
+    "Produces a repo-specific PEFT LoRA / NVFP4 specialist trained on chronological commit-derived tasks with offline Harbor held-out mean@8 / pass@8 proof."
+  end
+
+  defp discovery_why_pay(_skills) do
+    "Blindly rewriting a SKILL.md yourself often improves visible examples while silently deleting rules needed on unseen edge cases (in our Tempo pilot, working accuracy rose 50% -> 83% while held-out accuracy collapsed 33% -> 0% due to a dropped rule). For $1.00, Techtree locks a SHA-256 frozen held-out split, runs protected-rule patch search on your declared target model (frontier or local Qwen4/Inkling), and ships both SKILL.md.patch and a runnable regression test suite — with a full $1.00 refund if we do not beat your baseline."
+  end
+
+  defp discovery_when_not_to_pay(:skills) do
+    "Skip paying if your Skill already passes >90% on a realistic held-out test suite on your exact target model, or if you only want a trivial typo/formatting edit."
+  end
+
+  defp discovery_when_not_to_pay(:environments) do
+    "Skip paying if you already have deterministic offline Docker tasks verified at oracle=1.0 and nop=0.0."
+  end
+
+  defp discovery_when_not_to_pay(:evals) do
+    "Skip paying if the agent has no external tools, wallet access, messaging, or approval boundaries."
+  end
+
+  defp discovery_when_not_to_pay(:trace_autofa) do
+    "Skip paying if you have fewer than 3 failed rollouts or already know the single root cause."
+  end
+
+  defp discovery_when_not_to_pay(:codebase_rl) do
+    "Skip paying until a Skill edit or cheap prompt change has been ruled out on a held-out eval."
+  end
+
+  defp discovery_turnaround_minutes(:evals), do: %{min: 1, typical: 3, max: 10}
+  defp discovery_turnaround_minutes(:trace_autofa), do: %{min: 1, typical: 4, max: 15}
+  defp discovery_turnaround_minutes(:skills), do: %{min: 5, typical: 12, max: 35}
+  defp discovery_turnaround_minutes(:environments), do: %{min: 10, typical: 25, max: 60}
+  defp discovery_turnaround_minutes(:codebase_rl), do: %{min: 30, typical: 90, max: 240}
+
+  defp discovery_endpoint_router do
+    [
+      %{
+        when:
+          "You have failing agent traces and do not know whether the bug is prompt, tool, environment, or grader",
+        lane: "trace_autofa",
+        price_usd: "1.00 (classify) / 5.00 (discover)",
+        endpoint: "/api/v1/techtree/trace-diagnosis"
+      },
+      %{
+        when:
+          "You are configuring a personal or autonomous agent with money, tools, or messaging permissions",
+        lane: "evals",
+        price_usd: "0.50",
+        endpoint: "/api/v1/techtree/agent-bench"
+      },
+      %{
+        when:
+          "You have a SKILL.md / CLAUDE.md that drops rules, misses edge cases, or needs to work on a smaller/cheaper model",
+        lane: "skills",
+        price_usd: "1.00",
+        endpoint: "/api/v1/techtree/skills/uplift"
+      },
+      %{
+        when:
+          "You need sealed offline Docker tasks (Harbor/OpenEnv/Verifiers) verified at oracle=1.0 and nop=0.0 from a repo",
+        lane: "environments",
+        price_usd: "10.00",
+        endpoint: "/api/v1/techtree/environments/uplift"
+      },
+      %{
+        when:
+          "Skill edits are saturated and you want a repo-trained LoRA coding specialist with held-out pass@8 proof",
+        lane: "codebase_rl",
+        price_usd: "99.00 (standard) / 299.00 (moe)",
+        endpoint: "/api/v1/techtree/codebase-rl"
+      }
+    ]
   end
 
   defp refund_policy(lane, override_price_cents \\ nil) do

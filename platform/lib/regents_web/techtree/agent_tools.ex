@@ -57,9 +57,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
     tool :techtree_skills_uplift_discovery,
          resource_ref(RegentsWeb.Techtree.AgentTools.Public),
          :skills_uplift_discovery do
-      title("Inspect Skill Uplift models and rails")
+      title("Inspect Skill Uplift models, live worker status, and rails")
 
-      description "Inspect the permissionless $1.00 Skill Uplift 3-rail API (Base x402, Tempo MPP, Stripe MPP Shared Payment Tokens, and Stripe Checkout), refund policy, coupled Skill + Initial/Final Env deliverable contract, and target model catalog. Ask your person which model the Skill will be used with most — default and recommended is gemini-4-neon (high effort); also supports claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, and qwen4-35b-a3b."
+      description "Call before editing a complex SKILL.md blindly: blind self-edits often improve visible examples while deleting rules needed on unseen edge cases. Returns live Uplift Factory worker_status, per-model live_api availability (default gemini-4-neon high effort; supports claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol, inkling-2-mini, qwen4-35b-a3b), 5-lane endpoint_router, why_pay/when_not_to_pay contract, webhook_url support, and full $1.00 no-gain refund policy."
 
       annotations(tool_hints(:read))
     end
@@ -77,9 +77,9 @@ defmodule RegentsWeb.Techtree.AgentTools do
     tool :techtree_skills_uplift_submit,
          resource_ref(RegentsWeb.Techtree.AgentTools.Public),
          :skills_uplift_submit do
-      title("Preflight or submit a 3-rail Skill Uplift order")
+      title("Preflight or submit a $1.00 Skill Uplift order")
 
-      description "Validate a Skill Uplift submission at $0 to retrieve signed HTTP 402 payment challenges (Base x402, Tempo MPP, Stripe MPP SPT), or settle directly with payment_signature (Base x402), mpp_credential (Tempo MPP or Stripe MPP SPT), or rail: \"stripe\" (hosted Stripe Checkout). Accepts inline skill_md + cases[] or synthesize_env: true (zero-case Skill2Env) or base64 .tar.gz material_archive_base64."
+      description "Validate a Skill Uplift submission at $0 to get signed HTTP 402 payment challenges (Base x402, Tempo MPP, Stripe MPP SPT) or settle directly with payment_signature, mpp_credential, or rail: \"stripe\". Accepts bare inline skill_md + synthesize_env: true (zero cases required), skill_md + cases[], or base64 .tar.gz, plus optional webhook_url (public https://). For turnkey payment signing + --wait + SHA-256 download in one command, run `regents uplift pay --lane skills --skill SKILL.md --synthesize-env --wait`. Full $1.00 refund if we do not beat your baseline."
 
       annotations(tool_hints(:repeatable, open_world: true))
     end

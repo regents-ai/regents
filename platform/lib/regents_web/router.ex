@@ -937,6 +937,7 @@ defmodule RegentsWeb.Router do
   # (`Authorization: Bearer <token>`, constant-time check inside controller).
   scope "/api/v1/techtree/factory", RegentsWeb.Techtree do
     pipe_through [:api, :read_only]
+    post "/heartbeat", FactoryOrdersController, :heartbeat
     get "/orders", FactoryOrdersController, :index
     post "/orders/:id/progress", FactoryOrdersController, :progress
     post "/orders/:id/deliver", FactoryOrdersController, :deliver

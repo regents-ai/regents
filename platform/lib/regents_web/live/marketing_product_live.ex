@@ -422,38 +422,51 @@ defmodule RegentsWeb.MarketingProductLive do
               >
                 <div class="pilot-card__head">
                   <h2 id="pilot-offer-heading" class="pilot-card__title">
-                    Workflow Uplift Pilot · Fixed Cap Quoted Upfront
+                    Two ways to start: $1 Instant Skill Uplift or Full Workflow Pilot
                   </h2>
-                  <span class="pilot-card__status">5 Founding Pilot Slots · Quote-Only</span>
+                  <span class="pilot-card__status">Self-serve from $0.50 · 5 Pilot Slots</span>
                 </div>
                 <dl class="pilot-card__terms">
                   <div>
-                    <dt>Primary metrics</dt>
+                    <dt>Instant $1 Skill Uplift (no call)</dt>
                     <dd>
-                      Task Success and Cost per Successful Task on a frozen held-out split.
+                      Stop prompt whack-a-mole. Paste one <code>SKILL.md</code> for a free $0 rule
+                      lint, then get a held-out verified patch and frozen regression suite for
+                      $1.00 — refunded automatically if we cannot beat your baseline.
                     </dd>
                   </div>
                   <div>
                     <dt>Honest verdict guarantee</dt>
                     <dd>
-                      If a cheaper model, Skill edit, or your current baseline wins, we report that
-                      verdict directly—never hype.
+                      Every run measures Task Success and Cost per Successful Task on a frozen
+                      held-out split. If your current Skill or a cheaper model wins, we say so
+                      and stop—never hype.
                     </dd>
                   </div>
                   <div>
                     <dt>100% artifact ownership</dt>
                     <dd>
-                      Keep every Skill, Verifiers suite, Dockerfile, PEFT adapter, rollback kit, and
-                      one local rerun command. Fixed cap agreed upfront on the call before work begins.
+                      Keep every patched Skill, frozen eval suite, Dockerfile, LoRA adapter, and
+                      one local rerun command. Or book a 15-min call for a fixed-cap custom pilot.
                     </dd>
                   </div>
                 </dl>
                 <div class="actions">
+                  <a
+                    id="techtree-instant-skill-cta"
+                    class="btn btn--primary btn--brand"
+                    href="/techtree/services/skills#skills-instant-checkout"
+                  >
+                    Improve a Skill ($1 · Instant)
+                    <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
+                      <path class="btn__shaft" d="M3 8h10" />
+                      <path class="btn__head" d="m7 4 4 4-4 4" />
+                    </svg>
+                  </a>
                   <Marketing.cta_button
                     label="Scope a Pilot (15 min)"
                     href={@book_call_url}
                     external
-                    brand
                   />
                   <a
                     id="techtree-architecture-cta"

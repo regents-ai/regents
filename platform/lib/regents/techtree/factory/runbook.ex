@@ -63,6 +63,11 @@ defmodule Regents.Techtree.Factory.Runbook do
       allow_nil?: true,
       public?: true,
       constraints: [match: ~r/\A(binary_exact|rubric_checks|mixed|synthesized)\z/]
+
+    attribute :webhook_url, :string,
+      allow_nil?: true,
+      public?: true,
+      constraints: [max_length: 2048]
   end
 
   @doc "Serializes a Runbook struct to the exact string-keyed map expected by `OrderBridge`."

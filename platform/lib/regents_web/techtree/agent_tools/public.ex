@@ -225,7 +225,15 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
            },
            pay_to: PilotInvoice.treasury(),
            fileverse_enabled: Fileverse.configured?(),
-           supported_models: SkillsX402Promo.supported_models()
+           worker_status: Regents.Techtree.Factory.WorkerStatus.snapshot(),
+           why_pay:
+             "Blindly rewriting a SKILL.md often improves visible examples while silently deleting rules needed on unseen edge cases. Techtree freezes unseen tests by SHA-256 and refunds $1.00 if it cannot beat your baseline.",
+           cli_one_liner:
+             "regents uplift pay --lane skills --rail x402 --skill ./SKILL.md --synthesize-env --model gemini-4-neon --wait",
+           supported_models:
+             Regents.Techtree.Factory.WorkerStatus.annotate_models(
+               SkillsX402Promo.supported_models()
+             )
          }}
       end
     end
@@ -250,6 +258,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
       argument :preferred_model, :string, allow_nil?: true, constraints: [max_length: 120]
       argument :target_effort, :string, allow_nil?: true, constraints: [max_length: 32]
       argument :repo_url, :string, allow_nil?: true, constraints: [max_length: 500]
+      argument :webhook_url, :string, allow_nil?: true, constraints: [max_length: 2048]
       argument :title, :string, allow_nil?: true, constraints: [max_length: 200]
       argument :success, :string, allow_nil?: true, constraints: [max_length: 2000]
       argument :request_id, :string, allow_nil?: true, constraints: [max_length: 128]
@@ -282,6 +291,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
       argument :preferred_model, :string, allow_nil?: true, constraints: [max_length: 120]
       argument :target_effort, :string, allow_nil?: true, constraints: [max_length: 32]
       argument :title, :string, allow_nil?: true, constraints: [max_length: 200]
+      argument :webhook_url, :string, allow_nil?: true, constraints: [max_length: 2048]
       argument :success, :string, allow_nil?: true, constraints: [max_length: 2000]
       argument :request_id, :string, allow_nil?: true, constraints: [max_length: 128]
       argument :payment_signature, :string, allow_nil?: true
@@ -311,6 +321,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
       argument :material_archive_base64, :string, allow_nil?: true
       argument :material_sha256, :string, allow_nil?: true, constraints: [max_length: 64]
       argument :title, :string, allow_nil?: true, constraints: [max_length: 200]
+      argument :webhook_url, :string, allow_nil?: true, constraints: [max_length: 2048]
       argument :request_id, :string, allow_nil?: true, constraints: [max_length: 128]
       argument :payment_signature, :string, allow_nil?: true
       argument :mpp_credential, :string, allow_nil?: true
