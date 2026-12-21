@@ -89,6 +89,7 @@ defmodule Regents.Techtree do
       Projects.ManagedReceipt,
       Projects.Manifest,
       Projects.Package,
+      Projects.SpecializationVerification,
       Release,
       Release.StarterSkill,
       SkillCheck,

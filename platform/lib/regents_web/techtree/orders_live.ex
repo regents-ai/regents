@@ -1057,6 +1057,12 @@ defmodule RegentsWeb.Techtree.OrdersLive do
       env_evolution={(@order.live_progress || %{})["env_evolution"]}
     />
 
+    <SkillInsights.specialization_verification_card
+      :if={is_map((@order.live_progress || %{})["specialization_verification"])}
+      id="order-specialization-verification"
+      verification={(@order.live_progress || %{})["specialization_verification"]}
+    />
+
     <section
       :if={
         @order.input_fileverse_url || @order.input_fileverse_ddoc_id ||

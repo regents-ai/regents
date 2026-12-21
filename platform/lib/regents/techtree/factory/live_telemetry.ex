@@ -56,6 +56,7 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
     "paid" => 5,
     "claimed" => 6,
     "preflight" => 7,
+    "data_hygiene" => 7,
     "skill_check" => 7,
     "skillevaluator" => 7,
     "scoring_check" => 8,
@@ -66,6 +67,7 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
     "initial_env" => 8,
     "baseline" => 9,
     "no_skill_baseline" => 9,
+    "strategy_routing" => 9,
     "skill_colab" => 10,
     "search" => 10,
     "gepa_pareto" => 10,
@@ -79,6 +81,8 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
     "heldout" => 12,
     "final_env" => 13,
     "regression_probes" => 13,
+    "auditor" => 13,
+    "flaw_gate" => 13,
     "packaging" => 13,
     "review" => 14,
     "delivered" => 15
@@ -118,6 +122,10 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
     |> maybe_put_non_empty("rounds", merged_rounds)
     |> maybe_put_map("plateau", plateau)
     |> maybe_put_sanitized_map("env_evolution", field(attrs, :env_evolution))
+    |> maybe_put_sanitized_map(
+      "specialization_verification",
+      field(attrs, :specialization_verification)
+    )
     |> maybe_put_sanitized_map("three_arm_scores", field(attrs, :three_arm_scores))
     |> maybe_put_sanitized_map("stats", field(attrs, :stats))
     |> maybe_put_preflight(field(attrs, :preflight) || field(attrs, :verifier_checks))
@@ -276,6 +284,7 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
       three_arm_scores: lp["three_arm_scores"],
       stats: lp["stats"],
       env_evolution: lp["env_evolution"],
+      specialization_verification: lp["specialization_verification"],
       gpu: lp["gpu"],
       search_mode: lp["search_mode"],
       elapsed_seconds: lp["elapsed_seconds"],

@@ -408,7 +408,7 @@ defmodule Regents.Techtree.Projects.Manifest do
          "verdict" => verdict
        }) do
     paths = Enum.map(files, fn %{"path" => path} -> path end)
-    required = required_files(schema, line)
+    required = required_files(schema, line, verdict, paths)
 
     cond do
       not ordered?(paths) ->
@@ -449,9 +449,22 @@ defmodule Regents.Techtree.Projects.Manifest do
 
   defp in_layout?(_line, _path), do: false
 
-  defp required_files("uplift-package/1", "skills"), do: @required_files
-  defp required_files(_, "models"), do: @service_files ++ @model_adapter_files
-  defp required_files(_, _), do: @service_files
+  defp required_files("uplift-package/1", "skills", _verdict, _paths), do: @required_files
+
+  defp required_files(_, "models", verdict, paths) do
+    if baseline_retention_candidate?(verdict, paths) do
+      @service_files
+    else
+      @service_files ++ @model_adapter_files
+    end
+  end
+
+  defp required_files(_, _, _verdict, _paths), do: @service_files
+
+  defp baseline_retention_candidate?(verdict, paths) do
+    verdict in ["not_improved", "inconclusive"] and
+      ("rerun/specialization_verification.json" in paths or "rerun/test.json" in paths)
+  end
 
   defp service_files("forecasting", _verdict, paths), do: need_files(paths, "data/")
 
@@ -479,12 +492,12 @@ defmodule Regents.Techtree.Projects.Manifest do
   defp service_files("environments", "completed", paths),
     do: need_files(paths, "tasks/")
 
-  defp service_files("models", _verdict, paths) do
+  defp service_files("models", verdict, paths) do
     has_sft = "plan/sft.toml" in paths and "plan/dataset/train.jsonl" in paths
     has_rl = "plan/rl.toml" in paths
 
     with :ok <- need_files(paths, "cases/held-out/") do
-      if has_sft or has_rl do
+      if has_sft or has_rl or baseline_retention_candidate?(verdict, paths) do
         :ok
       else
         {:error,

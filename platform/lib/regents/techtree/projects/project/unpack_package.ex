@@ -32,6 +32,7 @@ defmodule Regents.Techtree.Projects.Project.UnpackPackage do
           |> maybe_put("original_skill_md", unpacked.original_skill_md)
           |> maybe_put("selected_skill_md", unpacked.selected_skill_md)
           |> maybe_put("env_evolution", unpacked.env_evolution)
+          |> maybe_put("specialization_verification", unpacked.specialization_verification)
 
         changeset
         |> Ash.Changeset.force_change_attribute(:title, unpacked.manifest["title"])

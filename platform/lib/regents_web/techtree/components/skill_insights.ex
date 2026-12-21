@@ -1094,6 +1094,227 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
     """
   end
 
+  attr :id, :string, default: "specialization-verification"
+  attr :verification, :map, default: nil
+
+  def specialization_verification_card(assigns) do
+    assigns = assign(assigns, prepare_spec_verification(assigns.verification))
+
+    ~H"""
+    <section
+      :if={@doc}
+      id={@id}
+      class="account-panel account-details specialization-verification"
+      aria-labelledby={"#{@id}-title"}
+    >
+      <div class="project-verdict__head">
+        <h2 id={"#{@id}-title"}>Independent audit &amp; strategy provenance</h2>
+        <Primitives.status tone={spec_status_tone(@vetoed?, @baseline_retained?)}>
+          {spec_status_label(@vetoed?, @baseline_retained?)}
+        </Primitives.status>
+      </div>
+
+      <p :if={@vetoed? and is_binary(@auditor["veto_reason"])} class="project-goal">
+        Blocked by independent auditor: {@auditor["veto_reason"]}
+      </p>
+      <p
+        :if={!@vetoed? and @baseline_retained? and is_binary(@strategy["retention_reason"])}
+        class="project-goal"
+      >
+        Untuned baseline retained: {@strategy["retention_reason"]}
+      </p>
+      <p :if={is_binary(@strategy["routing_rationale"])} class="project-note">
+        {@strategy["routing_rationale"]}
+      </p>
+
+      <dl class="project-facts project-facts--row">
+        <div>
+          <dt>Independent auditor</dt>
+          <dd>
+            {if @vetoed?, do: "Hard veto", else: "Passed"}
+            <span class="project-note">
+              · {Format.plural(length(@receipts), "sandbox receipt", "sandbox receipts")}
+            </span>
+          </dd>
+        </div>
+        <div>
+          <dt>Strategy selected</dt>
+          <dd>
+            {human_strategy_class(@strategy["selected_strategy"])}
+            <span :if={is_binary(@strategy["strategy_method"])} class="project-note">
+              · <code>{@strategy["strategy_method"]}</code>
+            </span>
+          </dd>
+        </div>
+        <div>
+          <dt>Data hygiene &amp; splits</dt>
+          <dd>
+            {human_hygiene_status(@hygiene)}
+          </dd>
+        </div>
+        <div>
+          <dt>Single-flaw gate</dt>
+          <dd>
+            {Format.plural(
+              if(is_integer(@gate["flaw_count"]), do: @gate["flaw_count"], else: 0),
+              "flaw",
+              "flaws"
+            )}
+            <span class="project-note">
+              · {if @gate["status"] == "pass", do: "Passed", else: "Rejected"}
+            </span>
+          </dd>
+        </div>
+        <div :if={is_binary(@imbalance["selected_metric"])}>
+          <dt>Evaluation metric</dt>
+          <dd>
+            <code>{@imbalance["selected_metric"]}</code>
+            <span
+              :if={@imbalance["metric_overridden"] == true}
+              class="project-note"
+            >
+              · imbalance-adjusted
+            </span>
+          </dd>
+        </div>
+        <div :if={is_binary(@node["evaluated_split_sha256"])}>
+          <dt>Evaluated split SHA-256</dt>
+          <dd class="project-checksum">
+            <code id={"#{@id}-split-sha"}>{String.slice(@node["evaluated_split_sha256"], 0, 19)}…</code>
+            <Primitives.copy_icon
+              id={"#{@id}-copy-split-sha"}
+              text={@node["evaluated_split_sha256"]}
+              label="Copy evaluated split SHA-256"
+            />
+          </dd>
+        </div>
+      </dl>
+
+      <p :if={@flaw_codes != []} class="project-note">
+        Flagged flaw codes:
+        <span :for={code <- @flaw_codes}>
+          <code>{code}</code>{" "}
+        </span>
+      </p>
+
+      <details :if={@candidates != []} id={"#{@id}-candidates"} class="skill-chart__details">
+        <summary>
+          Evaluated strategies on this task ({Format.int(length(@candidates))})
+        </summary>
+        <div class="project-table" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Strategy</th>
+                <th scope="col">Method</th>
+                <th scope="col">Primary metric</th>
+                <th scope="col">Selected</th>
+                <th scope="col">Receipt</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr :for={cand <- @candidates}>
+                <th scope="row">{human_strategy_class(cand["strategy_class"])}</th>
+                <td><code>{cand["strategy_method"]}</code></td>
+                <td>{format_metric_number(cand["primary_metric_value"])}</td>
+                <td>{if cand["selected"], do: "Selected", else: "Compared"}</td>
+                <td><code>{short_digest(cand["receipt_sha256"])}</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+    """
+  end
+
+  defp prepare_spec_verification(doc) when is_map(doc) do
+    auditor = map_or_empty(doc["auditor"])
+    hygiene = map_or_empty(doc["data_hygiene"])
+    strategy = map_or_empty(doc["strategy_provenance"])
+    gate = map_or_empty(doc["flaw_gate"])
+
+    %{
+      doc: doc,
+      auditor: auditor,
+      hygiene: hygiene,
+      imbalance: map_or_empty(hygiene["class_imbalance"]),
+      strategy: strategy,
+      gate: gate,
+      node: map_or_empty(doc["node_provenance"]),
+      vetoed?: auditor["verdict"] == "hard_veto" or gate["status"] == "rejected",
+      baseline_retained?: strategy["baseline_retained"] == true,
+      flaw_codes: collect_flaw_codes(auditor, gate),
+      candidates: strategy["candidates_evaluated"] |> list_or_empty() |> Enum.filter(&is_map/1),
+      receipts: list_or_empty(auditor["sandbox_receipt_digests"])
+    }
+  end
+
+  defp prepare_spec_verification(_other) do
+    %{
+      doc: nil,
+      auditor: %{},
+      hygiene: %{},
+      imbalance: %{},
+      strategy: %{},
+      gate: %{},
+      node: %{},
+      vetoed?: false,
+      baseline_retained?: false,
+      flaw_codes: [],
+      candidates: [],
+      receipts: []
+    }
+  end
+
+  defp map_or_empty(val) when is_map(val), do: val
+  defp map_or_empty(_), do: %{}
+
+  defp list_or_empty(val) when is_list(val), do: val
+  defp list_or_empty(_), do: []
+
+  defp collect_flaw_codes(auditor, gate) do
+    (list_or_empty(auditor["flaw_codes"]) ++ list_or_empty(gate["flaw_codes"]))
+    |> Enum.filter(&is_binary/1)
+    |> Enum.uniq()
+  end
+
+  defp spec_status_tone(true, _retained?), do: "error"
+  defp spec_status_tone(false, true), do: "info"
+  defp spec_status_tone(false, false), do: "success"
+
+  defp spec_status_label(true, _retained?), do: "Blocked by Auditor"
+  defp spec_status_label(false, true), do: "Untuned baseline retained"
+  defp spec_status_label(false, false), do: "Auditor verified"
+
+  defp human_strategy_class("baseline"), do: "Untuned baseline"
+  defp human_strategy_class("apo_skill"), do: "Skill optimization (APO)"
+  defp human_strategy_class("sft_weights"), do: "Fine-tuned weights (SFT)"
+  defp human_strategy_class("rl_weights"), do: "RL specialist weights"
+  defp human_strategy_class(other) when is_binary(other), do: other
+  defp human_strategy_class(_), do: "—"
+
+  defp human_hygiene_status(hygiene) when is_map(hygiene) do
+    group = map_or_empty(hygiene["group_split_integrity"])
+    overlaps = group["group_overlap_count"]
+    raw_status = hygiene["status"]
+    status = if is_binary(raw_status) and raw_status != "", do: raw_status, else: "unknown"
+
+    if is_integer(overlaps) do
+      "#{String.capitalize(status)} · #{Format.int(overlaps)} group overlaps"
+    else
+      String.capitalize(status)
+    end
+  end
+
+  defp human_hygiene_status(_), do: "—"
+
+  defp short_digest(val) when is_binary(val) and val != "", do: "#{String.slice(val, 0, 16)}…"
+  defp short_digest(_), do: "—"
+
+  defp format_metric_number(val) when is_number(val), do: Format.number(val * 1.0, 4)
+  defp format_metric_number(_), do: "—"
+
   # ---------------------------------------------------------------------------
   # Helpers
   # ---------------------------------------------------------------------------
@@ -1102,6 +1323,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
     "paid" => "Payment settled · queued for pickup",
     "claimed" => "Claimed by Uplift Factory",
     "preflight" => "Zero-CU preflight checks",
+    "data_hygiene" => "Checking split integrity & data hygiene",
     "skill_check" => "Checking SKILL.md intake",
     "skillevaluator" => "Running NVIDIA SkillEvaluator audit",
     "scoring_check" => "Validating verifier & splits",
@@ -1111,6 +1333,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
     "initial_env" => "Freezing Initial Env & held-out SHA-256",
     "baseline" => "Measuring 3-arm baseline on target model",
     "no_skill_baseline" => "Measuring No-Skill & Original baselines",
+    "strategy_routing" => "Selecting APO vs. SFT vs. RL strategy",
     "skill_colab" => "Running GEPA Pareto + SkillOpt search",
     "gepa_pareto" => "Running GEPA Pareto reflective search",
     "skillopt" => "Running bounded SkillOpt patch search",
@@ -1119,6 +1342,8 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
     "final_test" => "Running blind frozen_final proof",
     "final_env" => "Generating Final Env regression probes",
     "regression_probes" => "Qualifying Final Env boundary probes",
+    "auditor" => "Running independent receipt-grounded auditor",
+    "flaw_gate" => "Enforcing zero-tolerance flaw gate",
     "packaging" => "Assembling SHA-256 Skill + Env package",
     "review" => "Verifying delivery package",
     "delivered" => "Delivered"

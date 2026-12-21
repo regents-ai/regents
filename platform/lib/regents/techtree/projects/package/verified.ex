@@ -14,7 +14,8 @@ defmodule Regents.Techtree.Projects.Package.Verified do
                 original_skill_md: nil,
                 selected_skill_md: nil,
                 final_cases: %{},
-                env_evolution: nil
+                env_evolution: nil,
+                specialization_verification: nil
               ]
 
   @type t :: %__MODULE__{
@@ -30,6 +31,7 @@ defmodule Regents.Techtree.Projects.Package.Verified do
           original_skill_md: String.t() | nil,
           selected_skill_md: String.t() | nil,
           final_cases: %{optional(String.t()) => map()},
-          env_evolution: map() | nil
+          env_evolution: map() | nil,
+          specialization_verification: map() | nil
         }
 end
