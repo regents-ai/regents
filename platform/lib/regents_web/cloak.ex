@@ -983,7 +983,7 @@ defmodule RegentsWeb.Cloak do
       name: "Boundless",
       group: "cloud",
       group_label: "Cloud AI",
-      subtitle: "Pay per message, Tempo USDC.e",
+      subtitle: "Tempo MPP, Base x402 & API key (20% off)",
       href: "https://boundless.network",
       guide_path: "/docs/cloak/cloud/boundless",
       icon: "boundless",

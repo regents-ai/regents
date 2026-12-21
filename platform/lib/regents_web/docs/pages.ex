@@ -316,7 +316,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/cloud/boundless",
              name: "Boundless",
              description:
-               "Tempo USDC.e HTTP 402 MPP payment channels with cooperative close, unilateral withdraw, and frontier Claude/open-weight models over Tor.",
+               "Frontier models over Tempo USDC.e (MPP), Base USDC (x402), or a Boundless API key (20% off with code CLOAK)—with custom 1-hour agent caps, menu bar toggle, and Tor routing.",
              source: {:cloak_file, "cloud/boundless"}
            },
            %{

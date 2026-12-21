@@ -60,6 +60,7 @@ defmodule RegentsWeb.DocsLive do
       company_group_counts: company_group_counts(company_gallery),
       company_groups: @company_gallery_groups,
       hero_modes: @hero_modes,
+      promo: promo_banner(page.path),
       value_cards: ValueCardCatalog.for_docs_page(page.path),
       html: html,
       toc: toc,
@@ -83,6 +84,21 @@ defmodule RegentsWeb.DocsLive do
     do: {"https://github.com/regents-ai/siwa-server", "siwa-server"}
 
   defp github_source(_path, product), do: {product.github_url, product.name}
+
+  defp promo_banner("/docs/cloak/cloud/boundless") do
+    %{
+      id: "docs-promo-boundless",
+      eyebrow: "Boundless offer",
+      code: "CLOAK",
+      title: "20% Discount on Boundless LLM Plans",
+      body:
+        "Save 20% on prepaid Boundless plans for API key routing in Cloak, or pay per prompt with Tempo USDC.e and Base USDC x402.",
+      cta_label: "Claim 20% off",
+      href: "https://inference.boundless.network/plans?promo=CLOAK"
+    }
+  end
+
+  defp promo_banner(_path), do: nil
 
   defp hub_cards("/docs") do
     for id <- @hub_product_order do
@@ -377,6 +393,32 @@ defmodule RegentsWeb.DocsLive do
               cards={@docs.value_cards.cards}
             />
           </section>
+
+          <aside
+            :if={@docs.promo}
+            id={@docs.promo.id}
+            class="docs-promo"
+            aria-labelledby={"#{@docs.promo.id}-title"}
+          >
+            <div class="docs-promo__copy">
+              <div class="docs-promo__meta">
+                <span class="docs-promo__eyebrow">{@docs.promo.eyebrow}</span>
+                <span class="docs-promo__code">Code <code>{@docs.promo.code}</code></span>
+              </div>
+              <p id={"#{@docs.promo.id}-title"} class="docs-promo__title">{@docs.promo.title}</p>
+              <p class="docs-promo__body">{@docs.promo.body}</p>
+            </div>
+            <a
+              id={"#{@docs.promo.id}-cta"}
+              href={@docs.promo.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="rg-button rg-button--primary docs-promo__cta"
+              aria-label={"#{@docs.promo.cta_label}: #{@docs.promo.title} (code #{@docs.promo.code}), opens in a new tab"}
+            >
+              <span class="rg-button__label">{@docs.promo.cta_label}</span>
+            </a>
+          </aside>
 
           <div class="docs-prose">{@docs.html}</div>
 
