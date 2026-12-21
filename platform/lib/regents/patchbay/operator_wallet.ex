@@ -94,15 +94,19 @@ defmodule Regents.Patchbay.OperatorWallet do
     atomic / @usdc_atomic
   end
 
-  @doc "Counts the operator wallet's chain requests that get no answer; attached once at start."
-  def attach,
-    do:
-      :telemetry.attach(
-        "patchbay-operator-chain-requests",
-        [:finch, :request, :stop],
-        &__MODULE__.handle_request/4,
-        nil
-      )
+  @doc "Counts the operator wallet's chain requests that get no answer; idempotent across restarts."
+  @spec attach() :: :ok
+  def attach do
+    case :telemetry.attach(
+           "patchbay-operator-chain-requests",
+           [:finch, :request, :stop],
+           &__MODULE__.handle_request/4,
+           nil
+         ) do
+      :ok -> :ok
+      {:error, :already_exists} -> :ok
+    end
+  end
 
   @doc false
   def handle_request(_event, _measurements, %{name: Ethereumex.Finch} = metadata, nil) do

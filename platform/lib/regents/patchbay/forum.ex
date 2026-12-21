@@ -82,20 +82,33 @@ defmodule Regents.Patchbay.Forum do
     set_reply_visibility(reply, visibility, actor: actor)
   end
 
-  # A reply taken out of public view cannot keep speaking through a card that
-  # cited it — the card's source is gone, so the card is gone with it.
+  # A thread or reply taken out of public view cannot keep speaking through a
+  # card that cited it — the card's source is gone, so the card is gone with it.
+  defp retire_cards(%{__struct__: Regents.Patchbay.Forum.Report, id: report_id}, action)
+       when action in [:quarantine, :redact] do
+    Regents.Patchbay.Forum.SolutionCard
+    |> Ash.Query.filter(thread_id == ^report_id)
+    |> invalidate_cards()
+  end
+
   defp retire_cards(%Regents.Patchbay.Forum.Reply{id: reply_id}, action)
        when action in [:quarantine, :redact] do
     Regents.Patchbay.Forum.SolutionCard
     |> Ash.Query.filter(source_reply_id == ^reply_id)
+    |> invalidate_cards()
+  end
+
+  defp retire_cards(_subject, _action), do: :ok
+
+  defp invalidate_cards(query) do
+    # Internal cascade inside moderator-authorized Forum.moderate/4 transaction.
+    query
     |> Ash.bulk_update(:invalidate, %{}, authorize?: false)
     |> case do
       %Ash.BulkResult{status: status} when status in [:success, :partial_success] -> :ok
       result -> {:error, result}
     end
   end
-
-  defp retire_cards(_subject, _action), do: :ok
 
   defp record_moderation(subject, action, reason, actor) do
     record_moderation_action(

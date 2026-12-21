@@ -13,12 +13,16 @@ defmodule Regents.Patchbay.Commerce.Catalog do
   `/api/v1/patchbay/*`, CLI, WebMCP, and hosted `/mcp`.
   """
 
+  alias Regents.EtsOwner
   alias Regents.Patchbay.Commerce.AgenticMarket
   alias Regents.Patchbay.Commerce.AgenticMarketStore
   alias Regents.Patchbay.Commerce.Reviews402
   alias Regents.Patchbay.Commerce.Reviews402Store
   alias Regents.Patchbay.Forum.Origin
   alias Regents.Patchbay.Probes.CatalogStore
+
+  @merged_cache_table :patchbay_catalog_merged
+  @merged_cache_key :merged
 
   @data_path "priv/patchbay/data/commerce_services.json"
   @external_resource @data_path
@@ -40,6 +44,37 @@ defmodule Regents.Patchbay.Commerce.Catalog do
 
     merged_services()
     |> Enum.map(&attach_live_probe(&1, probes))
+  end
+
+  @doc "All probe-enriched commerce services paired with their aggregate summary in one pass."
+  @spec all_with_summary() :: {[map()], map()}
+  def all_with_summary do
+    all_with_summary(
+      AgenticMarketStore.snapshot(),
+      Reviews402Store.snapshot(),
+      CatalogStore.all_map()
+    )
+  end
+
+  @doc false
+  @spec all_with_summary(map(), map(), map()) :: {[map()], map()}
+  def all_with_summary(am_snap, r402_snap, probes_map) do
+    services = merged_services(am_snap, r402_snap)
+    enriched = Enum.map(services, &attach_live_probe(&1, probes_map))
+    {enriched, build_summary(services, probes_map, am_snap, r402_snap)}
+  end
+
+  @doc "Evicts the memoized merged-services ETS cache."
+  @spec clear_cache() :: :ok
+  def clear_cache do
+    case :ets.whereis(@merged_cache_table) do
+      :undefined -> :ok
+      tid -> :ets.delete_all_objects(tid)
+    end
+
+    :ok
+  rescue
+    ArgumentError -> :ok
   end
 
   @doc "Date string recording when the curated catalog was last refreshed."
@@ -108,6 +143,14 @@ defmodule Regents.Patchbay.Commerce.Catalog do
   @doc "Filter services by query text, protocol, payment rail, category, verification, source, new flag, and sort."
   @spec filter(map()) :: [map()]
   def filter(params \\ %{}) do
+    probes = CatalogStore.all_map()
+
+    params
+    |> filter_merged()
+    |> Enum.map(&attach_live_probe(&1, probes))
+  end
+
+  defp filter_merged(params) do
     q = normalize(params["q"])
     protocol = normalize(params["protocol"])
     rail = normalize(params["rail"])
@@ -116,7 +159,6 @@ defmodule Regents.Patchbay.Commerce.Catalog do
     verified? = params["verified"] in ["true", "1", true]
     new_only? = params["new"] in ["true", "1", true]
     sort = normalize(params["sort"])
-    probes = CatalogStore.all_map()
 
     merged_services()
     |> Enum.filter(fn service ->
@@ -129,7 +171,6 @@ defmodule Regents.Patchbay.Commerce.Catalog do
         (not new_only? or service["is_new"] == true)
     end)
     |> sort_services(sort)
-    |> Enum.map(&attach_live_probe(&1, probes))
   end
 
   @doc "Flattened list of endpoints across matching services."
@@ -141,7 +182,7 @@ defmodule Regents.Patchbay.Commerce.Catalog do
 
     params
     |> Map.drop(["q", "protocol", "rail"])
-    |> filter()
+    |> filter_merged()
     |> Enum.flat_map(fn service ->
       for ep <- service["endpoints"] || [],
           protocol == "" or ep["protocol"] == protocol,
@@ -162,32 +203,25 @@ defmodule Regents.Patchbay.Commerce.Catalog do
   @doc "Aggregate counts by protocol, rail, Agentic Market sync status, and live probe status."
   @spec summary() :: map()
   def summary do
-    services = merged_services()
-    all_endpoints = Enum.flat_map(services, &(&1["endpoints"] || []))
-    probes = CatalogStore.all_map() |> Map.values()
     am_snap = AgenticMarketStore.snapshot()
     r402_snap = Reviews402Store.snapshot()
+    services = merged_services(am_snap, r402_snap)
+    build_summary(services, CatalogStore.all_map(), am_snap, r402_snap)
+  end
 
-    last_probe_at =
-      probes
-      |> Enum.map(& &1[:checked_at])
-      |> Enum.reject(&is_nil/1)
-      |> Enum.max(fn -> nil end)
+  defp build_summary(services, probes_map, am_snap, r402_snap) do
+    probes = Map.values(probes_map)
 
     %{
       services: length(services),
       curated_services: length(@services),
-      endpoints: length(all_endpoints),
-      x402_services: Enum.count(services, &("x402" in (&1["protocols"] || []))),
-      mpp_services: Enum.count(services, &("mpp" in (&1["protocols"] || []))),
-      webmcp_services: Enum.count(services, &("webmcp" in (&1["protocols"] || []))),
-      mcp_services: Enum.count(services, &("mcp" in (&1["protocols"] || []))),
-      tempo_services:
-        Enum.count(services, fn s ->
-          rails = s["rails"] || []
-          "tempo:usdc_e" in rails or "tempo:pathusd" in rails
-        end),
-      base_services: Enum.count(services, &("base:usdc" in (&1["rails"] || []))),
+      endpoints: Enum.reduce(services, 0, &(&2 + length(&1["endpoints"] || []))),
+      x402_services: Enum.count(services, &has_protocol?(&1, "x402")),
+      mpp_services: Enum.count(services, &has_protocol?(&1, "mpp")),
+      webmcp_services: Enum.count(services, &has_protocol?(&1, "webmcp")),
+      mcp_services: Enum.count(services, &has_protocol?(&1, "mcp")),
+      tempo_services: Enum.count(services, &has_tempo_rail?/1),
+      base_services: Enum.count(services, &has_rail?(&1, "base:usdc")),
       new_services: Enum.count(services, &(&1["is_new"] == true)),
       agentic_market_synced: length(am_snap.services),
       agentic_market_total: am_snap.total,
@@ -201,16 +235,50 @@ defmodule Regents.Patchbay.Commerce.Catalog do
       healthy_services: Enum.count(probes, &(&1[:status] == "healthy")),
       degraded_services: Enum.count(probes, &(&1[:status] == "degraded")),
       failing_services: Enum.count(probes, &(&1[:status] == "failing")),
-      last_probe_at: last_probe_at
+      last_probe_at: latest_probe_at(probes)
     }
+  end
+
+  defp has_protocol?(service, protocol), do: protocol in (service["protocols"] || [])
+
+  defp has_rail?(service, rail), do: rail in (service["rails"] || [])
+
+  defp has_tempo_rail?(service) do
+    rails = service["rails"] || []
+    "tempo:usdc_e" in rails or "tempo:pathusd" in rails
+  end
+
+  defp latest_probe_at(probes) do
+    Enum.reduce(probes, nil, fn probe, acc ->
+      case probe[:checked_at] do
+        nil -> acc
+        ts when is_nil(acc) or ts > acc -> ts
+        _older -> acc
+      end
+    end)
   end
 
   # ---- Curated + live Agentic Market merge ----
 
   defp merged_services do
-    live = AgenticMarketStore.services()
-    r402_snap = Reviews402Store.snapshot()
+    merged_services(AgenticMarketStore.snapshot(), Reviews402Store.snapshot())
+  end
 
+  defp merged_services(am_snap, r402_snap) do
+    token = merge_token(am_snap, r402_snap)
+
+    case read_merged_cache(token) do
+      {:ok, merged} ->
+        merged
+
+      :miss ->
+        merged = compute_merged_services(am_snap.services, r402_snap)
+        write_merged_cache(token, merged)
+        merged
+    end
+  end
+
+  defp compute_merged_services(live, r402_snap) do
     base =
       if live == [] do
         Enum.map(@services, &Map.put_new(&1, "source", "curated"))
@@ -221,6 +289,50 @@ defmodule Regents.Patchbay.Commerce.Catalog do
     base
     |> append_reviewed_services(r402_snap.top)
     |> Enum.map(&attach_review_402(&1, r402_snap.by_domain))
+  end
+
+  defp merge_token(am_snap, r402_snap) do
+    {
+      am_snap.synced_at,
+      am_snap.total,
+      am_snap.new_count,
+      length(am_snap.services),
+      r402_snap.synced_at,
+      r402_snap.total_reviews,
+      map_size(r402_snap.by_domain),
+      length(r402_snap.top)
+    }
+  end
+
+  defp read_merged_cache(token) do
+    case :ets.whereis(@merged_cache_table) do
+      :undefined -> :miss
+      tid -> lookup_merged_cache(tid, token)
+    end
+  end
+
+  defp lookup_merged_cache(tid, token) do
+    case :ets.lookup(tid, @merged_cache_key) do
+      [{@merged_cache_key, ^token, merged}] -> {:ok, merged}
+      _other -> :miss
+    end
+  rescue
+    ArgumentError -> :miss
+  end
+
+  defp write_merged_cache(token, merged) do
+    tid =
+      EtsOwner.ensure_table(@merged_cache_table, [
+        :named_table,
+        :public,
+        :set,
+        read_concurrency: true
+      ])
+
+    :ets.insert(tid, {@merged_cache_key, token, merged})
+    :ok
+  rescue
+    ArgumentError -> :ok
   end
 
   defp append_reviewed_services(base, []), do: base

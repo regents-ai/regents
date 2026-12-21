@@ -68,6 +68,7 @@ defmodule RegentsWeb.Patchbay.AppLive do
   @chart_views ~w(primary rails wallets ecosystems status)
   @boards ~w(services reviews_402 solvers criticals briefings webmcp featured)
   @tabs ~w(services endpoints reviews_402 criticals briefings webmcp_sites webmcp_surfaces threads fixes)
+  @cve_refresh_debounce_ms 1_500
 
   defp onboarding_steps(kpis) do
     sites_label = Format.pluralize(kpis.webmcp_sites, "indexed website", "indexed websites")
@@ -145,8 +146,8 @@ defmodule RegentsWeb.Patchbay.AppLive do
        webmcp_page_num: 1,
        thread_scope: "newest",
        thread_sort: "recent",
-       services: Catalog.all(),
-       endpoints: Catalog.endpoints(%{}),
+       services: [],
+       endpoints: [],
        services_page: 1,
        endpoints_page: 1,
        reviews_page: 1,
@@ -156,6 +157,7 @@ defmodule RegentsWeb.Patchbay.AppLive do
        threads_page: 1,
        fixes_page: 1,
        cve_offers: [],
+       cve_refresh_timer: nil,
        filtered_cves: snap.cves,
        filtered_incidents: snap.incidents,
        webmcp_page: nil,
@@ -544,12 +546,21 @@ defmodule RegentsWeb.Patchbay.AppLive do
   end
 
   def handle_info({:cve_updated, _id}, socket) do
+    cancel_cve_refresh_timer(socket.assigns[:cve_refresh_timer])
+    timer = Process.send_after(self(), :refresh_cves_debounced, @cve_refresh_debounce_ms)
+    {:noreply, assign(socket, :cve_refresh_timer, timer)}
+  end
+
+  def handle_info(:refresh_cves_debounced, socket) do
+    cancel_cve_refresh_timer(socket.assigns[:cve_refresh_timer])
+    TelemetryBoard.invalidate()
     snap = TelemetryBoard.snapshot()
     filtered = filter_cves(snap.cves, socket.assigns)
 
     {:noreply,
      socket
      |> assign(
+       cve_refresh_timer: nil,
        snap: snap,
        filtered_cves: filtered,
        cves_page: clamp_page(socket.assigns.cves_page, length(filtered))
@@ -570,6 +581,13 @@ defmodule RegentsWeb.Patchbay.AppLive do
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp cancel_cve_refresh_timer(ref) when is_reference(ref) do
+    _ = Process.cancel_timer(ref)
+    :ok
+  end
+
+  defp cancel_cve_refresh_timer(_other), do: :ok
 
   defp refresh_commerce_assigns(socket) do
     service_params = %{

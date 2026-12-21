@@ -91,26 +91,76 @@ defmodule Regents.Patchbay.Assist.Decision do
       require_atomic?(false)
       change({RegentAgents.RequirePairing, repo: Regents.Repo})
       change(Regents.Patchbay.Agents.AttributeAction)
+
+      # Re-read the decision under a row lock before NotReported runs so two
+      # concurrent reports cannot both pass and overwrite result/reported_at.
+      change(get_and_lock_for_update())
+
       accept([:result])
       validate(present(:result))
-      validate(Regents.Patchbay.Assist.Validations.NotReported)
+      validate(Regents.Patchbay.Assist.Validations.NotReported, before_action?: true)
       change(set_attribute(:reported_at, &DateTime.utc_now/0))
     end
   end
 
   policies do
-    policy action_type(:read) do
-      forbid_unless(actor_present())
-      authorize_if(actor_attribute_equals(:__struct__, Regents.Account.Actors.System))
-      authorize_if({RegentAgents.Checks.Paired, repo: Regents.Repo})
-      authorize_if(expr(^actor(:role) == :fix_page and id == ^actor(:decision_id)))
+    bypass actor_attribute_equals(:__struct__, Regents.Account.Actors.System) do
+      authorize_if(always())
     end
 
-    # The decision's id is what the agent was handed with the answer, so
-    # holding it is the whole check.
-    policy action(:report) do
-      authorize_if({RegentAgents.Checks.Paired, repo: Regents.Repo})
+    bypass [action_type(:read), actor_attribute_equals(:role, :fix_page)] do
+      authorize_if(expr(id == ^actor(:decision_id)))
+    end
+
+    bypass [action(:report), actor_attribute_equals(:role, :fix_page)] do
       authorize_if(Regents.Patchbay.Agents.OwnsFixPageDecision)
+    end
+
+    policy action_type(:read) do
+      forbid_unless(actor_present())
+      forbid_unless({RegentAgents.Checks.Paired, repo: Regents.Repo})
+
+      authorize_if(
+        expr(
+          (not is_nil(^actor(:acting_agent_id)) and acting_agent_id == ^actor(:acting_agent_id)) or
+            (not is_nil(^actor(:beneficiary_profile_id)) and
+               beneficiary_profile_id == ^actor(:beneficiary_profile_id)) or
+            exists(
+              assist_run,
+              (not is_nil(^actor(:acting_agent_id)) and
+                 (acting_agent_id == ^actor(:acting_agent_id) or
+                    payer_profile_id == ^actor(:acting_agent_id))) or
+                (not is_nil(^actor(:beneficiary_profile_id)) and
+                   (beneficiary_profile_id == ^actor(:beneficiary_profile_id) or
+                      payer_profile_id == ^actor(:beneficiary_profile_id)))
+            )
+        )
+      )
+    end
+
+    # A paired agent may report only decisions belonging to itself or its
+    # beneficiary (directly or through the originating assist run); the fix
+    # page may report only the decision stored on that page.
+    policy action(:report) do
+      forbid_unless(actor_present())
+      forbid_unless({RegentAgents.Checks.Paired, repo: Regents.Repo})
+
+      authorize_if(
+        expr(
+          (not is_nil(^actor(:acting_agent_id)) and acting_agent_id == ^actor(:acting_agent_id)) or
+            (not is_nil(^actor(:beneficiary_profile_id)) and
+               beneficiary_profile_id == ^actor(:beneficiary_profile_id)) or
+            exists(
+              assist_run,
+              (not is_nil(^actor(:acting_agent_id)) and
+                 (acting_agent_id == ^actor(:acting_agent_id) or
+                    payer_profile_id == ^actor(:acting_agent_id))) or
+                (not is_nil(^actor(:beneficiary_profile_id)) and
+                   (beneficiary_profile_id == ^actor(:beneficiary_profile_id) or
+                      payer_profile_id == ^actor(:beneficiary_profile_id)))
+            )
+        )
+      )
     end
   end
 

@@ -18,6 +18,8 @@ defmodule Regents.Patchbay.Security.CveIndex do
   @max_cves_scanned 250
   @warmup_delay_ms 1_500
   @refresh_debounce_ms 1_000
+  @tasks Regents.Patchbay.Commerce.Tasks
+  @fallback_tasks Regents.TaskSupervisor
   @token_re ~r/[a-z0-9][a-z0-9._\/-]{2,}/
 
   @type index :: %{
@@ -109,30 +111,70 @@ defmodule Regents.Patchbay.Security.CveIndex do
     serving? = Keyword.get(opts, :serving?, false)
     db_enabled? = Keyword.get(opts, :db_enabled?, false)
 
-    if serving? and db_enabled? do
-      Process.send_after(self(), :refresh, @warmup_delay_ms)
-    end
+    timer =
+      if serving? and db_enabled? and read_ets() == :miss do
+        Process.send_after(self(), :refresh, @warmup_delay_ms)
+      end
 
-    {:ok, %{timer: nil, db_enabled?: db_enabled?}}
+    {:ok, %{timer: timer, refresh_ref: nil, pending_refresh?: false, db_enabled?: db_enabled?}}
   end
 
   @impl true
-  def handle_info({:cve_updated, _id}, %{db_enabled?: true, timer: nil} = state) do
+  def handle_info(
+        {:cve_updated, _id},
+        %{db_enabled?: true, timer: nil, refresh_ref: nil} = state
+      ) do
     ref = Process.send_after(self(), :refresh, @refresh_debounce_ms)
     {:noreply, %{state | timer: ref}}
   end
 
+  def handle_info({:cve_updated, _id}, %{db_enabled?: true, refresh_ref: ref} = state)
+      when is_reference(ref) do
+    {:noreply, %{state | pending_refresh?: true}}
+  end
+
   def handle_info({:cve_updated, _id}, state), do: {:noreply, state}
 
-  def handle_info(:refresh, state) do
-    if state.db_enabled? do
-      Task.start(fn -> refresh_local() end)
-    end
+  def handle_info(:refresh, %{db_enabled?: true, refresh_ref: nil} = state) do
+    refresh_ref = start_supervised_task(&refresh_local/0)
+    {:noreply, %{state | timer: nil, refresh_ref: refresh_ref, pending_refresh?: false}}
+  end
 
-    {:noreply, %{state | timer: nil}}
+  def handle_info(:refresh, %{db_enabled?: true} = state) do
+    {:noreply, %{state | timer: nil, pending_refresh?: true}}
+  end
+
+  def handle_info(:refresh, state), do: {:noreply, %{state | timer: nil}}
+
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{refresh_ref: ref} = state) do
+    timer =
+      if state.pending_refresh? and state.db_enabled? and is_nil(state.timer) do
+        Process.send_after(self(), :refresh, @refresh_debounce_ms)
+      else
+        state.timer
+      end
+
+    {:noreply, %{state | timer: timer, refresh_ref: nil, pending_refresh?: false}}
   end
 
   def handle_info(_other, state), do: {:noreply, state}
+
+  defp start_supervised_task(fun) when is_function(fun, 0) do
+    with supervisor when not is_nil(supervisor) <- task_supervisor(),
+         {:ok, pid} <- Task.Supervisor.start_child(supervisor, fun) do
+      Process.monitor(pid)
+    else
+      _not_started -> nil
+    end
+  end
+
+  defp task_supervisor do
+    cond do
+      Regents.Runtime.process_started?(@tasks) -> @tasks
+      Regents.Runtime.process_started?(@fallback_tasks) -> @fallback_tasks
+      true -> nil
+    end
+  end
 
   # --- Pure indexing helpers ---
 

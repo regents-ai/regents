@@ -8,8 +8,10 @@ defmodule Regents.Patchbay.Payments.CreditEscrowWorker do
   requests never block waiting on chain finality.
   """
 
+  # Serialized on :patchbay_fees (limit: 1) alongside payout, revenue-push, and
+  # fee-forward jobs so async Base operator-wallet txs never race nonces.
   use Oban.Worker,
-    queue: :patchbay_default,
+    queue: :patchbay_fees,
     max_attempts: 5,
     unique: [
       period: :infinity,

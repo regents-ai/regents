@@ -15,6 +15,8 @@ defmodule Regents.Patchbay.Probes.CatalogStore do
   @table :patchbay_catalog_probes
   @topic "patchbay:catalog_probes"
   @warmup_delay_ms 3_500
+  @tasks Regents.Patchbay.Commerce.Tasks
+  @fallback_tasks Regents.TaskSupervisor
   # CatalogWatch runs every 15 minutes; expire readings older than 45 minutes so
   # an outdated healthy reading cannot linger indefinitely.
   @stale_after_seconds 2_700
@@ -105,23 +107,27 @@ defmodule Regents.Patchbay.Probes.CatalogStore do
 
     Regents.Runtime.subscribe(@topic)
 
-    serving? = Keyword.get(opts, :serving?, false)
-
-    if serving? and not Regents.read_only?() and
-         Application.get_env(:regents, :folded_crons_enabled, true) do
+    if warmup_enabled?(opts) and all_map() == %{} do
       Process.send_after(self(), :warmup, @warmup_delay_ms)
     end
 
-    {:ok, %{}}
+    {:ok, %{warmup_ref: nil}}
   end
 
   @impl true
-  def handle_info(:warmup, state) do
-    if all_map() == %{} do
-      Task.start(fn -> Regents.Patchbay.Probes.CatalogWatch.refresh_now() end)
-    end
+  def handle_info(:warmup, %{warmup_ref: nil} = state) do
+    warmup_ref =
+      if all_map() == %{} do
+        start_supervised_task(fn -> Regents.Patchbay.Probes.CatalogWatch.refresh_now() end)
+      end
 
-    {:noreply, state}
+    {:noreply, %{state | warmup_ref: warmup_ref}}
+  end
+
+  def handle_info(:warmup, state), do: {:noreply, state}
+
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{warmup_ref: ref} = state) do
+    {:noreply, %{state | warmup_ref: nil}}
   end
 
   def handle_info({:catalog_probes_updated, snapshots}, state) when is_map(snapshots) do
@@ -131,22 +137,38 @@ defmodule Regents.Patchbay.Probes.CatalogStore do
 
   def handle_info(_other, state), do: {:noreply, state}
 
-  defp ensure_table do
-    case :ets.whereis(@table) do
-      :undefined ->
-        :ets.new(@table, [:named_table, :set, :public, read_concurrency: true])
+  defp warmup_enabled?(opts) do
+    Keyword.get(opts, :serving?, false) and not Regents.read_only?() and
+      Application.get_env(:regents, :folded_crons_enabled, true)
+  end
 
-      tid ->
-        tid
+  defp start_supervised_task(fun) when is_function(fun, 0) do
+    with supervisor when not is_nil(supervisor) <- task_supervisor(),
+         {:ok, pid} <- Task.Supervisor.start_child(supervisor, fun) do
+      Process.monitor(pid)
+    else
+      _not_started -> nil
     end
   end
 
-  # Never create the ETS table from an arbitrary caller process (e.g. a transient
-  # Oban worker); only the supervised `CatalogStore` GenServer owns `@table`.
-  defp write_local(snapshots) do
-    if :ets.whereis(@table) != :undefined do
-      Enum.each(snapshots, &insert_snapshot/1)
+  defp task_supervisor do
+    cond do
+      Regents.Runtime.process_started?(@tasks) -> @tasks
+      Regents.Runtime.process_started?(@fallback_tasks) -> @fallback_tasks
+      true -> nil
     end
+  end
+
+  defp ensure_table do
+    Regents.EtsOwner.ensure_table(@table, [:named_table, :public, :set, read_concurrency: true])
+    :ok
+  end
+
+  # `Regents.EtsOwner` owns `@table` so warm probe snapshots survive GenServer restarts
+  # and Oban workers can safely populate the table.
+  defp write_local(snapshots) do
+    ensure_table()
+    Enum.each(snapshots, &insert_snapshot/1)
   end
 
   defp insert_snapshot({slug, snap}) when is_binary(slug) and is_map(snap),

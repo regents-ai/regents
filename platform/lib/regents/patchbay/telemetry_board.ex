@@ -10,7 +10,9 @@ defmodule Regents.Patchbay.TelemetryBoard do
   preview environments.
   """
 
+  alias Regents.EtsOwner
   alias Regents.Patchbay.Assist.KnownFixes
+  alias Regents.Patchbay.Commerce.AgenticMarketStore
   alias Regents.Patchbay.Commerce.Catalog
   alias Regents.Patchbay.Commerce.Reviews402Store
   alias Regents.Patchbay.Forum
@@ -19,34 +21,59 @@ defmodule Regents.Patchbay.TelemetryBoard do
   alias Regents.Patchbay.Forum.SiteDirectory
   alias Regents.Patchbay.Incidents
   alias Regents.Patchbay.Playbooks
+  alias Regents.Patchbay.Probes.CatalogStore
   alias Regents.Patchbay.WalletBench
+
+  @cache_table :patchbay_telemetry_board
+  @cache_key :snapshot
+  @cache_ttl_ms 15_000
+
+  @doc "Evicts the cached telemetry snapshot so the next `snapshot/0` rebuilds from live sources."
+  @spec invalidate() :: :ok
+  def invalidate do
+    case :ets.whereis(@cache_table) do
+      :undefined -> :ok
+      tid -> :ets.delete(tid, @cache_key)
+    end
+
+    :ok
+  rescue
+    ArgumentError -> :ok
+  end
 
   @doc "Build the full live telemetry snapshot for `/patchbay/app`."
   @spec snapshot() :: map()
   def snapshot do
-    commerce = Catalog.summary()
-    all_services = Catalog.all()
-    r402 = Reviews402Store.snapshot()
-    activity = read_activity()
-    cves = read_cves()
-    bounties = read_bounties()
+    am_snap = AgenticMarketStore.snapshot()
+    r402_snap = Reviews402Store.snapshot()
+    probes = CatalogStore.all_map()
+    token = freshness_token(am_snap, r402_snap, probes)
+    now_ms = System.monotonic_time(:millisecond)
+
+    case read_cache(token, now_ms) do
+      {:ok, cached} ->
+        cached
+
+      :miss ->
+        {snap, cacheable?} = build_snapshot(am_snap, r402_snap, probes)
+        if cacheable?, do: write_cache(token, now_ms, snap)
+        snap
+    end
+  end
+
+  defp build_snapshot(am_snap, r402, probes) do
+    {all_services, commerce} = Catalog.all_with_summary(am_snap, r402, probes)
+    {activity_status, activity} = read_activity()
+    {cves_status, cves} = read_cves()
+    {bounties_status, bounties} = read_bounties()
     bench = read_wallet_bench()
     incidents = Incidents.active()
     webmcp = read_webmcp()
 
-    kev_count = Enum.count(cves, &(&1.cve_facts && &1.cve_facts.exploited))
-    unfixed_count = Enum.count(cves, &(&1.cve_facts && not &1.cve_facts.fix_available))
-    fixed_count = max(length(cves) - unfixed_count, 0)
-    mitigated_count = Enum.count(cves, &((&1.reply_count || 0) > 0))
+    cacheable? = activity_status == :ok and cves_status == :ok and bounties_status == :ok
+    counts = cve_summary_counts(cves)
     bounty_total_atomic = Enum.reduce(bounties, 0, &(&2 + (&1.verified_paid_usdc_atomic || 0)))
-
-    x402_ranked =
-      all_services
-      |> Enum.filter(fn svc ->
-        protos = svc["protocols"] || []
-        "x402" in protos or "mpp" in protos
-      end)
-      |> Enum.take(10)
+    x402_ranked = rank_x402_services(all_services)
 
     cve_chart = criticals_bars(cves)
     cve_ecosystem_chart = cve_ecosystem_bars(cves)
@@ -56,32 +83,15 @@ defmodule Regents.Patchbay.TelemetryBoard do
     webmcp_ticker = build_webmcp_ticker(webmcp.tracked)
     verified_fixes_count = length(KnownFixes.fixes())
 
-    %{
-      kpis: %{
-        active_criticals: length(cves),
-        cve_count: length(cves),
-        kev_count: kev_count,
-        unfixed_criticals: unfixed_count,
-        fixed_criticals: fixed_count,
-        mitigated_criticals: mitigated_count,
+    kpis =
+      Map.merge(commerce_kpis(commerce), %{
+        active_criticals: counts.total,
+        cve_count: counts.total,
+        kev_count: counts.kev,
+        unfixed_criticals: counts.unfixed,
+        fixed_criticals: counts.fixed,
+        mitigated_criticals: counts.mitigated,
         active_briefings: length(incidents),
-        commerce_services: commerce.services,
-        commerce_endpoints: commerce.endpoints,
-        x402_services: commerce.x402_services,
-        mpp_services: commerce.mpp_services,
-        tempo_services: commerce.tempo_services,
-        base_services: commerce.base_services,
-        new_services: commerce.new_services,
-        agentic_market_synced: commerce.agentic_market_synced,
-        agentic_market_total: commerce.agentic_market_total,
-        agentic_market_new: commerce.agentic_market_new,
-        agentic_market_synced_at: commerce.agentic_market_synced_at,
-        reviews_402_total: commerce.reviews_402_total,
-        reviews_402_apis: commerce.reviews_402_apis,
-        reviews_402_ranked: commerce.reviews_402_ranked,
-        reviews_402_synced_at: commerce.reviews_402_synced_at,
-        probed_services: commerce.probed_services,
-        healthy_services: commerce.healthy_services,
         webmcp_sites: webmcp.total_listed,
         webmcp_tracked: webmcp.tracked_count,
         webmcp_featured: webmcp.featured_count,
@@ -103,7 +113,10 @@ defmodule Regents.Patchbay.TelemetryBoard do
         wallet_bench_pass_pct: bench.pass_pct,
         wallet_bench_pairs: bench.pairs,
         wallet_bench_passed: bench.passed
-      },
+      })
+
+    snap = %{
+      kpis: kpis,
       ticker: cve_ticker ++ Enum.take(x402_ticker, 4),
       tickers: %{
         x402: x402_ticker,
@@ -137,6 +150,113 @@ defmodule Regents.Patchbay.TelemetryBoard do
       webmcp_tracked: webmcp.tracked,
       webmcp_featured: webmcp.featured
     }
+
+    {snap, cacheable?}
+  end
+
+  defp cve_summary_counts(cves) do
+    total = length(cves)
+    unfixed = Enum.count(cves, &(&1.cve_facts && not &1.cve_facts.fix_available))
+
+    %{
+      total: total,
+      kev: Enum.count(cves, &(&1.cve_facts && &1.cve_facts.exploited)),
+      unfixed: unfixed,
+      fixed: max(total - unfixed, 0),
+      mitigated: Enum.count(cves, &((&1.reply_count || 0) > 0))
+    }
+  end
+
+  defp rank_x402_services(all_services) do
+    all_services
+    |> Enum.filter(fn svc ->
+      protos = svc["protocols"] || []
+      "x402" in protos or "mpp" in protos
+    end)
+    |> Enum.take(10)
+  end
+
+  defp commerce_kpis(commerce) do
+    %{
+      commerce_services: commerce.services,
+      commerce_endpoints: commerce.endpoints,
+      x402_services: commerce.x402_services,
+      mpp_services: commerce.mpp_services,
+      tempo_services: commerce.tempo_services,
+      base_services: commerce.base_services,
+      new_services: commerce.new_services,
+      agentic_market_synced: commerce.agentic_market_synced,
+      agentic_market_total: commerce.agentic_market_total,
+      agentic_market_new: commerce.agentic_market_new,
+      agentic_market_synced_at: commerce.agentic_market_synced_at,
+      reviews_402_total: commerce.reviews_402_total,
+      reviews_402_apis: commerce.reviews_402_apis,
+      reviews_402_ranked: commerce.reviews_402_ranked,
+      reviews_402_synced_at: commerce.reviews_402_synced_at,
+      probed_services: commerce.probed_services,
+      healthy_services: commerce.healthy_services
+    }
+  end
+
+  defp freshness_token(am_snap, r402_snap, probes) do
+    {
+      am_snap.synced_at,
+      am_snap.total,
+      length(am_snap.services),
+      r402_snap.synced_at,
+      r402_snap.total_reviews,
+      length(r402_snap.top),
+      probes_signature(probes)
+    }
+  end
+
+  defp probes_signature(probes) when map_size(probes) == 0, do: {0, nil}
+
+  defp probes_signature(probes) do
+    latest =
+      Enum.reduce(probes, nil, fn {_slug, snap}, acc ->
+        case snap[:checked_at] do
+          nil -> acc
+          ts when is_nil(acc) or ts > acc -> ts
+          _older -> acc
+        end
+      end)
+
+    {map_size(probes), latest}
+  end
+
+  defp read_cache(token, now_ms) do
+    case :ets.whereis(@cache_table) do
+      :undefined -> :miss
+      tid -> lookup_cache(tid, token, now_ms)
+    end
+  end
+
+  defp lookup_cache(tid, token, now_ms) do
+    case :ets.lookup(tid, @cache_key) do
+      [{@cache_key, ^token, stored_ms, snap}] when now_ms - stored_ms < @cache_ttl_ms ->
+        {:ok, snap}
+
+      _miss ->
+        :miss
+    end
+  rescue
+    ArgumentError -> :miss
+  end
+
+  defp write_cache(token, now_ms, snap) do
+    tid =
+      EtsOwner.ensure_table(@cache_table, [
+        :named_table,
+        :public,
+        :set,
+        read_concurrency: true
+      ])
+
+    :ets.insert(tid, {@cache_key, token, now_ms, snap})
+    :ok
+  rescue
+    ArgumentError -> :ok
   end
 
   defp read_webmcp do
@@ -168,41 +288,14 @@ defmodule Regents.Patchbay.TelemetryBoard do
   """
   @spec refresh_commerce(map()) :: map()
   def refresh_commerce(snap) when is_map(snap) do
-    commerce = Catalog.summary()
-    all_services = Catalog.all()
+    am_snap = AgenticMarketStore.snapshot()
     r402 = Reviews402Store.snapshot()
-
-    x402_ranked =
-      all_services
-      |> Enum.filter(fn svc ->
-        protos = svc["protocols"] || []
-        "x402" in protos or "mpp" in protos
-      end)
-      |> Enum.take(10)
+    {all_services, commerce} = Catalog.all_with_summary(am_snap, r402, CatalogStore.all_map())
+    x402_ranked = rank_x402_services(all_services)
 
     snap =
       snap
-      |> update_in([:kpis], fn kpis ->
-        Map.merge(kpis, %{
-          commerce_services: commerce.services,
-          commerce_endpoints: commerce.endpoints,
-          x402_services: commerce.x402_services,
-          mpp_services: commerce.mpp_services,
-          tempo_services: commerce.tempo_services,
-          base_services: commerce.base_services,
-          new_services: commerce.new_services,
-          agentic_market_synced: commerce.agentic_market_synced,
-          agentic_market_total: commerce.agentic_market_total,
-          agentic_market_new: commerce.agentic_market_new,
-          agentic_market_synced_at: commerce.agentic_market_synced_at,
-          reviews_402_total: commerce.reviews_402_total,
-          reviews_402_apis: commerce.reviews_402_apis,
-          reviews_402_ranked: commerce.reviews_402_ranked,
-          reviews_402_synced_at: commerce.reviews_402_synced_at,
-          probed_services: commerce.probed_services,
-          healthy_services: commerce.healthy_services
-        })
-      end)
+      |> update_in([:kpis], &Map.merge(&1, commerce_kpis(commerce)))
       |> put_in([:charts, :commerce], commerce_rail_bars(all_services))
       |> put_in([:charts, :x402], x402_category_bars(all_services))
       |> put_in([:leaderboards, :services], Enum.take(all_services, 10))
@@ -220,11 +313,11 @@ defmodule Regents.Patchbay.TelemetryBoard do
 
   defp read_activity do
     case BoardActivity.reading() do
-      {:ok, reading} -> reading
-      _ -> empty_activity()
+      {:ok, reading} -> {:ok, reading}
+      _ -> {:fallback, empty_activity()}
     end
   rescue
-    _ -> empty_activity()
+    _ -> {:fallback, empty_activity()}
   end
 
   defp empty_activity do
@@ -242,11 +335,11 @@ defmodule Regents.Patchbay.TelemetryBoard do
 
   defp read_cves do
     case Forum.list_cve_now_posts(page: [limit: 50], load: [:reply_count]) do
-      {:ok, %{results: posts}} -> posts
-      _ -> []
+      {:ok, %{results: posts}} -> {:ok, posts}
+      _ -> {:fallback, []}
     end
   rescue
-    _ -> []
+    _ -> {:fallback, []}
   end
 
   defp read_bounties do
@@ -254,11 +347,11 @@ defmodule Regents.Patchbay.TelemetryBoard do
            page: [limit: 12],
            load: [:site, :reply_count, :solved, :verified_paid_usdc_atomic]
          ) do
-      {:ok, %{results: posts}} -> posts
-      _ -> []
+      {:ok, %{results: posts}} -> {:ok, posts}
+      _ -> {:fallback, []}
     end
   rescue
-    _ -> []
+    _ -> {:fallback, []}
   end
 
   defp read_wallet_bench do

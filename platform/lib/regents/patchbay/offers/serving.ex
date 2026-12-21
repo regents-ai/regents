@@ -157,28 +157,57 @@ defmodule Regents.Patchbay.Offers.Serving do
     do: Map.update(counts, campaign_id, MapSet.new([page]), &MapSet.put(&1, page))
 
   defp deliver({lease, campaign}, request, reader) do
-    delivery =
-      Offers.record_delivery!(
-        %{
-          lease_id: lease.id,
-          campaign_id: campaign.campaign_id,
-          surface: request.surface,
-          viewer_kind: reader.kind,
-          viewer: reader.id,
-          context: request.context
-        },
-        actor: @system
-      )
+    {delivery_id, delivered_on} =
+      if Regents.read_only?() do
+        today = Date.utc_today()
+        {read_only_delivery_id(lease.id, reader, request.context, today), today}
+      else
+        delivery =
+          Offers.record_delivery!(
+            %{
+              lease_id: lease.id,
+              campaign_id: campaign.campaign_id,
+              surface: request.surface,
+              viewer_kind: reader.kind,
+              viewer: reader.id,
+              context: request.context
+            },
+            actor: @system
+          )
+
+        {delivery.id, delivery.delivered_on}
+      end
 
     %{
-      delivery_id: delivery.id,
+      delivery_id: delivery_id,
       surface: request.surface,
       context: request.context,
-      delivered_date: delivery.delivered_on,
+      delivered_date: delivered_on,
       campaign: campaign,
       placement_id: lease.placement_id,
       slot: lease.slot,
       ends_at: lease.ends_at
     }
+  end
+
+  defp read_only_delivery_id(lease_id, reader, context, delivered_on) do
+    digest =
+      :crypto.hash(
+        :sha256,
+        Enum.join(
+          [
+            to_string(lease_id),
+            Atom.to_string(reader.kind),
+            to_string(reader.id),
+            to_string(context),
+            Date.to_iso8601(delivered_on)
+          ],
+          ":"
+        )
+      )
+      |> Base.encode16(case: :lower)
+      |> binary_part(0, 24)
+
+    "ro:" <> digest
   end
 end

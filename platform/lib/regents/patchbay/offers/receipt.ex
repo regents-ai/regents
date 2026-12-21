@@ -42,8 +42,22 @@ defmodule Regents.Patchbay.Offers.Receipt do
   defp key do
     secret =
       Application.get_env(:regents, :patchbay_offer_receipt_secret) ||
-        Application.fetch_env!(:regents, RegentsWeb.Endpoint)[:secret_key_base]
+        Application.get_env(:regents, :secret_key_base) ||
+        endpoint_secret_key_base!()
 
     :crypto.mac(:hmac, :sha256, secret, @domain)
+  end
+
+  defp endpoint_secret_key_base! do
+    endpoint_key = Module.concat(["RegentsWeb", "Endpoint"])
+
+    case Application.get_env(:regents, endpoint_key, [])[:secret_key_base] do
+      secret when is_binary(secret) and secret != "" ->
+        secret
+
+      _missing ->
+        raise ArgumentError,
+              "configure :patchbay_offer_receipt_secret or :secret_key_base under :regents"
+    end
   end
 end

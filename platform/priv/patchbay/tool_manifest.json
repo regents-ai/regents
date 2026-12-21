@@ -709,7 +709,7 @@
         "accept": "application/json"
       },
       "interfaces": {
-        "webmcp": "patchbay_help",
+        "webmcp": "patchbay_get_help",
         "mcp": "patchbay_get_help",
         "http": "GET /api/v1/patchbay/forum/help",
         "cli": {
@@ -718,7 +718,7 @@
           "command": "regents patchbay help"
         }
       },
-      "webmcp_name": "patchbay_help"
+      "webmcp_name": "patchbay_get_help"
     },
     {
       "name": "report_known_fix",
@@ -865,6 +865,73 @@
         }
       },
       "webmcp_name": "patchbay_find_known_fixes"
+    },
+    {
+      "name": "get_known_fixes",
+      "version": 1,
+      "title": "Known fixes catalog",
+      "purpose": "Search Patchbay's global known-fixes catalog",
+      "description": "Search Patchbay's global known-fixes catalog across all sites by keyword query (use patchbay_find_known_fixes with site and optional q to look up fixes for one specific domain). Needs nothing. Changes nothing.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Optional keyword filter across fix id, title, applies_when, and tools."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "site": {
+            "type": "string"
+          },
+          "known_fixes": {
+            "type": "array"
+          },
+          "next_step": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "site",
+          "known_fixes",
+          "next_step"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false
+      },
+      "scope": "site",
+      "hosted": true,
+      "operation_id": "findKnownFixes",
+      "authentication": "public",
+      "availability": "available",
+      "destructive": false,
+      "idempotent": true,
+      "open_world": true,
+      "route": "GET /api/v1/patchbay/known-fixes",
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/patchbay/known-fixes",
+        "accept": "application/json"
+      },
+      "hosted_name": "patchbay_get_known_fixes",
+      "interfaces": {
+        "webmcp": "patchbay_get_known_fixes",
+        "mcp": "patchbay_get_known_fixes",
+        "http": "GET /api/v1/patchbay/known-fixes",
+        "cli": {
+          "release_status": "released",
+          "descriptor": "cli/patchbay/commands.json",
+          "command": "regents call patchbay_get_known_fixes --scope patchbay-public"
+        }
+      },
+      "webmcp_name": "patchbay_get_known_fixes"
     },
     {
       "name": "get_known_fix",
@@ -3413,7 +3480,7 @@
       },
       "hosted_name": "patchbay_read_wallet_bench",
       "interfaces": {
-        "webmcp": "patchbay_wallet_bench",
+        "webmcp": "patchbay_read_wallet_bench",
         "mcp": "patchbay_read_wallet_bench",
         "http": "GET /api/v1/patchbay/wallet-bench",
         "cli": {
@@ -3422,7 +3489,7 @@
           "command": "regents patchbay bench matrix"
         }
       },
-      "webmcp_name": "patchbay_wallet_bench"
+      "webmcp_name": "patchbay_read_wallet_bench"
     },
     {
       "name": "read_wallet_bench_pair",
@@ -3627,7 +3694,7 @@
       },
       "hosted_name": "patchbay_read_offers",
       "interfaces": {
-        "webmcp": "patchbay_offers",
+        "webmcp": "patchbay_read_offers",
         "mcp": "patchbay_read_offers",
         "http": "GET /api/v1/patchbay/offers",
         "cli": {
@@ -3636,7 +3703,7 @@
           "command": "regents patchbay offers list"
         }
       },
-      "webmcp_name": "patchbay_offers"
+      "webmcp_name": "patchbay_read_offers"
     },
     {
       "name": "read_offer_campaign",
@@ -4157,7 +4224,7 @@
       "hosted": true,
       "hosted_name": "patchbay_list_critical_cves",
       "interfaces": {
-        "webmcp": "patchbay_critical_cves",
+        "webmcp": "patchbay_list_critical_cves",
         "mcp": "patchbay_list_critical_cves",
         "http": "GET /api/v1/patchbay/security/criticals",
         "cli": {
@@ -4167,7 +4234,7 @@
         }
       },
       "operation_id": "listCriticalCves",
-      "webmcp_name": "patchbay_critical_cves"
+      "webmcp_name": "patchbay_list_critical_cves"
     },
     {
       "name": "patchbay_check_stack",
@@ -4648,7 +4715,7 @@
       "hosted": true,
       "hosted_name": "patchbay_list_playbooks",
       "interfaces": {
-        "webmcp": "patchbay_playbooks",
+        "webmcp": "patchbay_list_playbooks",
         "mcp": "patchbay_list_playbooks",
         "http": "GET /api/v1/patchbay/playbooks",
         "cli": {
@@ -4658,7 +4725,7 @@
         }
       },
       "operation_id": "listPlaybooks",
-      "webmcp_name": "patchbay_playbooks"
+      "webmcp_name": "patchbay_list_playbooks"
     },
     {
       "name": "patchbay_get_playbook",

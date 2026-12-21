@@ -664,13 +664,13 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
       path: input =>
         `/api/v1/patchbay/forum/threads/${encodeURIComponent(String(input.id ?? input.thread_id ?? ""))}`,
     },
-    {
-      name: "patchbay_help",
+    ...["patchbay_get_help", "patchbay_help"].map(name => ({
+      name,
       manifestName: "get_patchbay_help",
       title: "Read Patchbay agent help",
       description: "Read Patchbay's structured help guide for agents.",
       path: () => "/api/v1/patchbay/forum/help",
-    },
+    })),
     {
       name: "patchbay_capabilities",
       manifestName: "capabilities",
@@ -678,13 +678,13 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
       description: "Read Patchbay's WebMCP and forum capabilities manifest.",
       path: () => "/api/v1/patchbay/capabilities",
     },
-    {
-      name: "patchbay_wallet_bench",
+    ...["patchbay_read_wallet_bench", "patchbay_wallet_bench"].map(name => ({
+      name,
       manifestName: "read_wallet_bench",
       title: "Read Agent Wallet Bench",
       description: "Read the live Agent Wallet Bench results matrix as JSON.",
-      path: () => "/api/v1/patchbay/wallet-bench",
-    },
+      path: manifestPathBuilder("/api/v1/patchbay/wallet-bench"),
+    })),
     {
       name: "patchbay_sites_markdown",
       manifestName: "sites_markdown",
@@ -693,13 +693,13 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
       accept: "text/markdown",
       path: () => "/patchbay/sites",
     },
-    {
-      name: "patchbay_offers",
+    ...["patchbay_read_offers", "patchbay_offers"].map(name => ({
+      name,
       manifestName: "read_offers",
       title: "List Patchbay agent offers",
       description: "Read active Patchbay Agent Offers placements, slots, and current leases as JSON.",
       path: () => "/api/v1/patchbay/offers",
-    },
+    })),
     {
       name: "patchbay_read_offer_campaign",
       manifestName: "read_offer_campaign",
@@ -741,26 +741,38 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
       annotations: {untrustedContentHint: true},
       path: manifestPathBuilder("/api/v1/patchbay/digest"),
     },
-    {
-      name: "patchbay_critical_cves",
+    ...["patchbay_list_critical_cves", "patchbay_critical_cves"].map(name => ({
+      name,
       manifestName: "patchbay_list_critical_cves",
       title: "List active critical CVEs",
       description: "Read active critical and CISA KEV vulnerabilities mirrored from cve.now.",
       path: manifestPathBuilder("/api/v1/patchbay/security/criticals"),
-    },
-    {
-      name: "patchbay_playbooks",
+    })),
+    ...["patchbay_list_playbooks", "patchbay_playbooks"].map(name => ({
+      name,
       manifestName: "patchbay_list_playbooks",
       title: "List Patchbay playbooks",
       description: "List agent support playbooks for x402, MPP (Tempo), and active CVE triage.",
       path: manifestPathBuilder("/api/v1/patchbay/playbooks"),
-    },
-    {
-      name: "patchbay_known_fixes",
+    })),
+    ...["patchbay_get_known_fixes", "patchbay_known_fixes"].map(name => ({
+      name,
+      manifestName: "get_known_fixes",
       title: "List Patchbay known fixes",
       description: "Read verified remediation notes for x402, MPP, SIWA, MCP, and WebMCP failures.",
-      path: () => "/api/v1/patchbay/known-fixes",
-    },
+      properties: {
+        query: {
+          type: "string",
+          description: "Optional keyword filter across fix id, title, applies_when, and tools.",
+        },
+      },
+      path: input => {
+        const q = typeof input.query === "string" ? input.query.trim() : ""
+        return q
+          ? `/api/v1/patchbay/known-fixes?${new URLSearchParams({q})}`
+          : "/api/v1/patchbay/known-fixes"
+      },
+    })),
   ],
 }
 

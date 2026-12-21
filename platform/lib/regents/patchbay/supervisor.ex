@@ -1,9 +1,13 @@
 defmodule Regents.Patchbay.Supervisor do
   @moduledoc """
   Patchbay's domain supervision subtree: payments supervisor, Wallet Bench caches
-  and board, hidden sites reading, site scan task supervisor, Assist Finch pool,
-  hosted address cache, and boot-time WebMCP catalog sync (disabled in read-only
-  mode).
+  and board, hidden sites reading, site scan and commerce task supervisors, Assist
+  Finch pool, ETS-backed probe/commerce/CVE caches, and lazy WebMCP catalog sync
+  (disabled in read-only mode).
+
+  `Regents.Patchbay.Commerce.Tasks` starts ahead of the cache stores and
+  `Forum.CatalogSync` so supervisor shutdown stops task producers first and drains
+  in-flight background tasks cleanly before `Regents.Repo` stops.
   """
   use Supervisor
 

@@ -159,14 +159,36 @@ defmodule RegentsWeb.Patchbay.CurrentProfile do
   end
 
   defp sync_profile_from_access_context(socket) do
-    profile =
-      case socket.assigns[:access_context] do
-        %AccessContext{principal: {:human, account}} -> member_for_account(account)
-        _anonymous -> nil
-      end
+    access_context = socket.assigns[:access_context]
+    current_key = identity_key(access_context)
 
-    assign(socket, :current_profile, profile)
+    if Map.has_key?(socket.assigns, :current_profile) and
+         socket.assigns[:current_profile_synced_key] == current_key do
+      socket
+    else
+      assign(socket,
+        current_profile: profile_for_access_context(access_context),
+        current_profile_synced_key: current_key
+      )
+    end
   end
+
+  defp profile_for_access_context(%AccessContext{principal: {:human, account}}),
+    do: member_for_account(account)
+
+  defp profile_for_access_context(_anonymous), do: nil
+
+  defp identity_key(%AccessContext{principal: {:human, %{} = account}}) do
+    {:human, Map.get(account, :id), Map.get(account, :privy_user_id),
+     Map.get(account, :wallet_address), Map.get(account, :wallet_addresses),
+     Map.get(account, :world_human_id), Map.get(account, :world_verified_at),
+     Map.get(account, :display_name), Map.get(account, :ens_name),
+     Map.get(account, :ens_avatar_url), Map.get(account, :updated_at)}
+  end
+
+  defp identity_key(%AccessContext{principal: :anonymous}), do: :anonymous
+  defp identity_key(nil), do: :nil_context
+  defp identity_key(_other), do: :anonymous
 
   # Standalone embedded LiveViews (live_render children without Live.Session).
   defp mount_standalone(socket, session, mode) do

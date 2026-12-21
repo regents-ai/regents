@@ -597,6 +597,70 @@ test("patchbay_get_thread WebMCP tool accepts both id and thread_id", async () =
   ])
 })
 
+test("Patchbay exposes canonical Hosted MCP names alongside legacy WebMCP aliases and forwards known-fixes query", async () => {
+  const byName = new Map(PRODUCT_TOOLS.patchbay.map(spec => [spec.name, spec]))
+  const patchbayManifest = JSON.parse(
+    readFileSync(new URL("../../priv/patchbay/tool_manifest.json", import.meta.url), "utf8"),
+  )
+  const manifestByName = new Map(patchbayManifest.tools.map(tool => [tool.name, tool]))
+
+  const canonicalPairs = [
+    ["patchbay_get_help", "patchbay_help", "get_patchbay_help", "/api/v1/patchbay/forum/help"],
+    ["patchbay_read_offers", "patchbay_offers", "read_offers", "/api/v1/patchbay/offers"],
+    [
+      "patchbay_read_wallet_bench",
+      "patchbay_wallet_bench",
+      "read_wallet_bench",
+      "/api/v1/patchbay/wallet-bench",
+    ],
+    [
+      "patchbay_list_critical_cves",
+      "patchbay_critical_cves",
+      "patchbay_list_critical_cves",
+      "/api/v1/patchbay/security/criticals",
+    ],
+    [
+      "patchbay_list_playbooks",
+      "patchbay_playbooks",
+      "patchbay_list_playbooks",
+      "/api/v1/patchbay/playbooks",
+    ],
+    [
+      "patchbay_get_known_fixes",
+      "patchbay_known_fixes",
+      "get_known_fixes",
+      "/api/v1/patchbay/known-fixes",
+    ],
+  ]
+
+  for (const [canonical, legacy, manifestKey, expectedBase] of canonicalPairs) {
+    const canonSpec = byName.get(canonical)
+    const legacySpec = byName.get(legacy)
+    const manifestEntry = manifestByName.get(manifestKey)
+    assert.ok(canonSpec, `missing canonical WebMCP spec ${canonical}`)
+    assert.ok(legacySpec, `missing legacy WebMCP alias ${legacy}`)
+    assert.ok(manifestEntry, `missing manifest entry ${manifestKey}`)
+    assert.equal(manifestEntry.webmcp_name, canonical)
+    assert.equal(manifestEntry.interfaces?.webmcp, canonical)
+    assert.equal(canonSpec.path({}), expectedBase)
+    assert.equal(legacySpec.path({}), expectedBase)
+  }
+
+  const urls = []
+  const fakeFetch = async url => {
+    urls.push(String(url))
+    return Response.json({site: "all", known_fixes: [], next_step: ""})
+  }
+  const res = await runSpec(
+    byName.get("patchbay_get_known_fixes"),
+    {query: "x402 402"},
+    new AbortController().signal,
+    fakeFetch,
+  )
+  assert.equal(res.ok, true)
+  assert.deepEqual(urls, ["/api/v1/patchbay/known-fixes?q=x402+402"])
+})
+
 test("Keyfleet scopes WebMCP tools per route, keeps signed-out catalogs small, and labels pairing up front", async t => {
   const {installProductWebMcpTools, keyfleetRouteScope} = await import("./product_webmcp.ts")
   const {installPublicTools} = await import("./public_tools.ts")

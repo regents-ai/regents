@@ -14,6 +14,8 @@ defmodule Regents.Patchbay.Commerce.Reviews402Store do
   @table :patchbay_reviews_402
   @topic "patchbay:reviews_402"
   @warmup_delay_ms 4_000
+  @tasks Regents.Patchbay.Commerce.Tasks
+  @fallback_tasks Regents.TaskSupervisor
 
   @empty_snapshot %{
     by_domain: %{},
@@ -131,23 +133,27 @@ defmodule Regents.Patchbay.Commerce.Reviews402Store do
 
     Regents.Runtime.subscribe(@topic)
 
-    serving? = Keyword.get(opts, :serving?, false)
-
-    if serving? and not Regents.read_only?() and
-         Application.get_env(:regents, :folded_crons_enabled, true) do
+    if warmup_enabled?(opts) and snapshot().synced_at == nil do
       Process.send_after(self(), :warmup, @warmup_delay_ms)
     end
 
-    {:ok, %{}}
+    {:ok, %{warmup_ref: nil}}
   end
 
   @impl true
-  def handle_info(:warmup, state) do
-    if snapshot().synced_at == nil do
-      Task.start(fn -> Regents.Patchbay.Commerce.Reviews402.refresh_now() end)
-    end
+  def handle_info(:warmup, %{warmup_ref: nil} = state) do
+    warmup_ref =
+      if snapshot().synced_at == nil do
+        start_supervised_task(fn -> Regents.Patchbay.Commerce.Reviews402.refresh_now() end)
+      end
 
-    {:noreply, state}
+    {:noreply, %{state | warmup_ref: warmup_ref}}
+  end
+
+  def handle_info(:warmup, state), do: {:noreply, state}
+
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{warmup_ref: ref} = state) do
+    {:noreply, %{state | warmup_ref: nil}}
   end
 
   def handle_info({:reviews_402_updated, snap}, state) when is_map(snap) do
@@ -156,6 +162,28 @@ defmodule Regents.Patchbay.Commerce.Reviews402Store do
   end
 
   def handle_info(_message, state), do: {:noreply, state}
+
+  defp warmup_enabled?(opts) do
+    Keyword.get(opts, :serving?, false) and not Regents.read_only?() and
+      Application.get_env(:regents, :folded_crons_enabled, true)
+  end
+
+  defp start_supervised_task(fun) when is_function(fun, 0) do
+    with supervisor when not is_nil(supervisor) <- task_supervisor(),
+         {:ok, pid} <- Task.Supervisor.start_child(supervisor, fun) do
+      Process.monitor(pid)
+    else
+      _not_started -> nil
+    end
+  end
+
+  defp task_supervisor do
+    cond do
+      Regents.Runtime.process_started?(@tasks) -> @tasks
+      Regents.Runtime.process_started?(@fallback_tasks) -> @fallback_tasks
+      true -> nil
+    end
+  end
 
   defp write_local(snap) do
     ensure_table()

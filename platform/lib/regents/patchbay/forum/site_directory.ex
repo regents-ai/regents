@@ -23,7 +23,8 @@ defmodule Regents.Patchbay.Forum.SiteDirectory do
   require Ash.Query
 
   alias Regents.Patchbay.Forum
-  alias Regents.Patchbay.Forum.{ListedSitePicture, Origin, Site, SiteCheck}
+  alias Regents.Patchbay.Forum.{HiddenSites, ListedSitePicture, Origin, Site, SiteCheck}
+  alias Regents.SharedReading
 
   @external_resource "priv/patchbay/data/site_directory.json"
   @document Jason.decode!(File.read!(@external_resource))
@@ -163,8 +164,23 @@ defmodule Regents.Patchbay.Forum.SiteDirectory do
     |> Enum.take(@most_pages)
   end
 
-  @doc "The listed hosts whose last check read every page and found no WebMCP tool."
-  def read_hidden_hosts, do: hidden_hosts()
+  @doc "The listed hosts whose last check read every page and found no WebMCP tool, read from site checks."
+  def read_hidden_hosts do
+    case Forum.list_site_checks_without_tools() do
+      {:ok, checks} ->
+        hidden =
+          for check <- checks,
+              seed <- Map.get(@by_domain, check.domain, []),
+              Enum.all?(entry_pages(seed), &(&1 in check.read_directory_pages)),
+              into: MapSet.new(),
+              do: seed["host"]
+
+        {:ok, hidden}
+
+      other ->
+        other
+    end
+  end
 
   @doc "Every listed domain whose entries are all hidden."
   def hidden_domains(hosts) do
@@ -188,19 +204,26 @@ defmodule Regents.Patchbay.Forum.SiteDirectory do
   end
 
   # The listed hosts whose last finished check read every one of their pages
-  # and found no WebMCP tool, there or on the site's front page. Every listing
-  # leaves them out until a check finds a tool; their own pages stay open.
-  # Read with each listing: nothing on this site records a check yet.
+  # and found no WebMCP tool, there or on the site's front page. Reads from
+  # `HiddenSites` via `SharedReading` when supervised (0 DB queries on warm
+  # cache, lazy `:ensure_loaded` on cold start); falls back to direct reads
+  # only when `HiddenSites` is not started (e.g. unit tests without the
+  # Patchbay supervisor).
   defp hidden_hosts do
-    with {:ok, checks} <- Forum.list_site_checks_without_tools() do
-      hidden =
-        for check <- checks,
-            seed <- Map.get(@by_domain, check.domain, []),
-            Enum.all?(entry_pages(seed), &(&1 in check.read_directory_pages)),
-            into: MapSet.new(),
-            do: seed["host"]
+    if Process.whereis(HiddenSites) != nil and Process.whereis(SharedReading) != nil do
+      cached_hidden_hosts()
+    else
+      read_hidden_hosts()
+    end
+  end
 
-      {:ok, hidden}
+  defp cached_hidden_hosts do
+    case SharedReading.fetch(HiddenSites.key()) do
+      {:ok, %{reading: %{hosts: hosts}}} when is_list(hosts) ->
+        {:ok, MapSet.new(hosts)}
+
+      _unread ->
+        {:ok, MapSet.new()}
     end
   end
 
