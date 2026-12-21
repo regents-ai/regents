@@ -200,6 +200,14 @@
   background: color-mix(in srgb, var(--color-category-8) 10%, var(--color-surface));
 }
 
+.arch-kpi--link {
+  text-decoration: none;
+}
+
+.arch-kpi--link:hover {
+  text-decoration: none;
+}
+
 .arch-search-wrap {
   position: relative;
   width: min(100%, 11.25rem);
@@ -628,6 +636,38 @@
 .arch-spotlight__modules {
   display: grid;
   gap: 6px;
+}
+
+.arch-step-links {
+  display: grid;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.arch-step-links__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.arch-deep-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-link);
+  font-size: 0.76rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.arch-deep-link:hover {
+  border-color: var(--color-fg);
+  background: var(--color-surface-hover);
+  text-decoration: none;
 }
 
 .arch-spotlight__outcome {
@@ -1378,6 +1418,60 @@
 }
 
 /* Checks view */
+.arch-live-band {
+  gap: var(--space-2);
+}
+
+.arch-live-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-2);
+}
+
+.arch-live-stat {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  text-decoration: none;
+  transition: border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.arch-live-stat:hover {
+  border-color: var(--hairline-strong);
+  background: var(--color-surface-hover);
+  text-decoration: none;
+}
+
+.arch-live-stat__label {
+  color: var(--color-fg-muted);
+  font-family: var(--font-family-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.arch-live-stat__value {
+  color: var(--color-fg);
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.arch-live-stat__value small {
+  color: var(--color-fg-muted);
+  font-size: 0.74rem;
+  font-weight: 400;
+}
+
+.arch-live-stat__meta {
+  color: var(--color-link);
+  font-size: 0.78rem;
+}
+
 .arch-checks-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
@@ -1408,6 +1502,37 @@
   color: var(--color-success);
   font-family: var(--font-family-mono);
   font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.arch-pass-badge--info {
+  background: var(--color-info-tint);
+  color: var(--color-info);
+}
+
+.arch-pass-badge--warn {
+  background: var(--color-warning-tint);
+  color: var(--color-warning);
+}
+
+.arch-scc-list {
+  display: grid;
+  gap: 10px;
+}
+
+.arch-scc-row {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.arch-scc-row__title {
+  color: var(--color-fg);
+  font-family: var(--font-family-mono);
+  font-size: 0.76rem;
   font-weight: 600;
 }
 

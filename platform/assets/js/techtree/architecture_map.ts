@@ -42,6 +42,8 @@ type ArchEdge = {
   note: string
   refFiles: number
   scannedHits: number
+  sources?: string[]
+  sampleRefs?: string[]
   implied: boolean
   impliedBy: string[] | null
   isClient?: boolean
@@ -168,175 +170,147 @@ function curvedImpliedPath(src: ArchModule, dst: ArchModule, idx: number): strin
   return `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${(mx + bend).toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`
 }
 
+function freeBuses(node: ArchModule): [number, number] {
+  const y = node.y
+  if (y < 100) return [28, 119]
+  if (y < 200) return [119, 212]
+  if (y < 290) return [212, 298]
+  if (y < 400) return [298, 418]
+  if (y < 500) return [418, 512]
+  if (y < 600) return [512, 612]
+  return [612, 722]
+}
+
+function validGutters(yA: number, yB: number): number[] {
+  const lo = Math.min(yA, yB)
+  const hi = Math.max(yA, yB)
+  const gutters = [12, 1170]
+  if (lo >= 292 && hi <= 618) gutters.push(414, 799)
+  if (lo >= 208 && hi <= 304) gutters.push(344, 654)
+  return gutters.sort((a, b) => a - b)
+}
+
 function routeDirectEdge(src: ArchModule, dst: ArchModule, edgeIdx: number): string {
-  const jitter = ((edgeIdx % 7) - 3) * 3.2
+  const jitter = ((edgeIdx % 7) - 3) * 2.8
+  const laneOff = ((edgeIdx % 5) - 2) * 2.2
   const sxC = src.x + src.w / 2
   const syC = src.y + src.h / 2
   const dxC = dst.x + dst.w / 2
   const dyC = dst.y + dst.h / 2
+  const srcRightCol = src.x >= 1180
+  const dstRightCol = dst.x >= 1180
 
-  if (Math.abs(syC - dyC) < 18) {
-    const y = syC + ((edgeIdx % 3) - 1) * 4
-    return dxC > sxC
-      ? roundedOrthoPath([[src.x + src.w, y], [dst.x, y]])
-      : roundedOrthoPath([[src.x, y], [dst.x + dst.w, y]])
+  if (srcRightCol && dstRightCol) {
+    const gx = 1170 + laneOff
+    const sy = syC + laneOff
+    const dy = dyC + laneOff
+    return roundedOrthoPath([
+      [src.x, sy],
+      [gx, sy],
+      [gx, dy],
+      [dst.x, dy],
+    ])
   }
 
-  if (dst.x >= 1180 && src.x + src.w < 1180) {
-    const gutterX = 1172 + ((edgeIdx % 5) - 2) * 2.4
-    const startY = src.y + src.h / 2 + ((edgeIdx % 3) - 1) * 4
-    const endY = dst.y + dst.h / 2 + ((edgeIdx % 3) - 1) * 4
-    if (src.y < 210) {
-      const topBusY = 212 + (edgeIdx % 3) * 3
-      return roundedOrthoPath([
-        [sxC + jitter, src.y + src.h],
-        [sxC + jitter, topBusY],
-        [gutterX, topBusY],
-        [gutterX, endY],
-        [dst.x, endY],
-      ])
+  if (Math.abs(syC - dyC) < 12 && !srcRightCol && !dstRightCol) {
+    const gap = dxC > sxC ? dst.x - (src.x + src.w) : src.x - (dst.x + dst.w)
+    if (gap >= 0 && gap <= 32) {
+      const y = syC + ((edgeIdx % 3) - 1) * 3.5
+      return dxC > sxC
+        ? roundedOrthoPath([[src.x + src.w, y], [dst.x, y]])
+        : roundedOrthoPath([[src.x, y], [dst.x + dst.w, y]])
     }
-    if (src.y > 410) {
-      const rowGapY = src.y - 16 - (edgeIdx % 3) * 3
-      const gx = src.x < 410 ? 414 : src.x < 790 ? 799 : 1170
-      const midBusY = 301 + ((edgeIdx % 4) - 1.5) * 2.6
-      return roundedOrthoPath([
-        [sxC + jitter, src.y],
-        [sxC + jitter, rowGapY],
-        [gx, rowGapY],
-        [gx, midBusY],
-        [gutterX, midBusY],
-        [gutterX, endY],
-        [dst.x, endY],
-      ])
-    }
-    if (src.y > 300) {
-      const midBusY = 301 + ((edgeIdx % 4) - 1.5) * 2.6
-      return roundedOrthoPath([
-        [sxC + jitter, src.y],
-        [sxC + jitter, midBusY],
-        [gutterX, midBusY],
-        [gutterX, endY],
-        [dst.x, endY],
-      ])
-    }
+  }
+
+  if (dstRightCol) {
+    const [sTop, sBot] = freeBuses(src)
+    const useTop = syC >= dyC
+    const busY = (useTop ? sTop : sBot) + laneOff
+    const exitY = useTop ? src.y : src.y + src.h
+    const gx = 1170 + laneOff
+    const endY = dyC + ((edgeIdx % 3) - 1) * 3.5
     return roundedOrthoPath([
-      [src.x + src.w, startY],
-      [gutterX, startY],
-      [gutterX, endY],
+      [sxC + jitter, exitY],
+      [sxC + jitter, busY],
+      [gx, busY],
+      [gx, endY],
       [dst.x, endY],
     ])
   }
 
-  if (src.x >= 1180 && dst.x + dst.w < 1180) {
-    const gutterX = 1170 + ((edgeIdx % 3) - 1) * 3
-    const startY = src.y + src.h / 2
-    const laneY = dst.y >= 620 ? 613 + (edgeIdx % 3) * 3 : 299 + (edgeIdx % 3) * 3
+  if (srcRightCol) {
+    const [dTop, dBot] = freeBuses(dst)
+    const useTop = syC <= dyC
+    const busY = (useTop ? dTop : dBot) + laneOff
+    const enterY = useTop ? dst.y : dst.y + dst.h
+    const gx = 1170 + laneOff
+    const startY = syC + ((edgeIdx % 3) - 1) * 3.5
     return roundedOrthoPath([
       [src.x, startY],
-      [gutterX, startY],
-      [gutterX, laneY],
-      [dxC + jitter, laneY],
-      [dxC + jitter, dst.y],
+      [gx, startY],
+      [gx, busY],
+      [dxC + jitter, busY],
+      [dxC + jitter, enterY],
     ])
   }
 
-  if (src.y < 290 && dst.y >= 620) {
-    const topY =
-      src.y < 200 ? 212 + ((edgeIdx % 5) - 2) * 2.6 : 298 + ((edgeIdx % 4) - 1.5) * 2.6
-    const botY = 612 + ((edgeIdx % 5) - 2) * 2.6
-    const gutters = [11, 414, 799, 1168]
-    let bestG = gutters[0]
-    let bestCost = Number.POSITIVE_INFINITY
-    for (const gx of gutters) {
-      const cost = Math.abs(sxC - gx) + Math.abs(dxC - gx)
-      if (cost < bestCost) {
-        bestCost = cost
-        bestG = gx
-      }
-    }
-    const gx = bestG + ((edgeIdx % 3) - 1) * 2.4
+  const [sTop, sBot] = freeBuses(src)
+  const [dTop, dBot] = freeBuses(dst)
+
+  if (Math.abs(syC - dyC) < 12) {
+    const useTop = src.y >= 620
+    const busY = (useTop ? sTop : sBot) + laneOff
+    const sy = useTop ? src.y : src.y + src.h
+    const dy = useTop ? dst.y : dst.y + dst.h
     return roundedOrthoPath([
-      [sxC + jitter, src.y + src.h],
-      [sxC + jitter, topY],
-      [gx, topY],
-      [gx, botY],
-      [dxC + jitter * 0.7, botY],
-      [dxC + jitter * 0.7, dst.y],
+      [sxC + jitter, sy],
+      [sxC + jitter, busY],
+      [dxC + jitter, busY],
+      [dxC + jitter, dy],
     ])
   }
 
-  if (dst.y > src.y + src.h - 4) {
-    const x1 = sxC + jitter
-    const x2 = dxC + jitter * 0.7
-    if (dst.y >= 640 && src.y < 480) {
-      const botY = 612 + ((edgeIdx % 5) - 2) * 2.6
-      const gutters = [11, 414, 799, 1168]
-      let bestG = gutters[0]
-      let bestCost = Number.POSITIVE_INFINITY
-      for (const gx of gutters) {
-        const cost = Math.abs(sxC - gx) + Math.abs(dxC - gx) * 0.6
-        if (cost < bestCost) {
-          bestCost = cost
-          bestG = gx
-        }
-      }
-      const gx = bestG + ((edgeIdx % 3) - 1) * 2.4
-      const outY = src.y + src.h + 12 + (edgeIdx % 3) * 3
-      return roundedOrthoPath([
-        [x1, src.y + src.h],
-        [x1, outY],
-        [gx, outY],
-        [gx, botY],
-        [x2, botY],
-        [x2, dst.y],
-      ])
-    }
-    let midY: number
-    if (src.y < 200 && dst.y >= 220 && dst.y < 300) {
-      midY = 213 + ((edgeIdx % 5) - 2) * 2.8
-    } else if (src.y < 290 && dst.y >= 320 && dst.y < 600) {
-      midY = 298 + ((edgeIdx % 5) - 2) * 2.8
-    } else if (dst.y >= 640) {
-      midY = 612 + ((edgeIdx % 5) - 2) * 2.8
-    } else {
-      midY = (src.y + src.h + dst.y) / 2 + ((edgeIdx % 3) - 1) * 4
-    }
-    if (Math.abs(x1 - x2) < 6) {
-      return roundedOrthoPath([[x1, src.y + src.h], [x1, dst.y]])
-    }
-    return roundedOrthoPath([
-      [x1, src.y + src.h],
-      [x1, midY],
-      [x2, midY],
-      [x2, dst.y],
-    ])
-  }
-
+  const goingDown = dyC > syC
+  const srcBus = goingDown ? sBot : sTop
+  const dstBus = goingDown ? dTop : dBot
+  const srcExitY = goingDown ? src.y + src.h : src.y
+  const dstEnterY = goingDown ? dst.y : dst.y + dst.h
   const x1 = sxC + jitter
-  const x2 = dxC + jitter
-  if (Math.abs(x1 - x2) < 12 && src.y - (dst.y + dst.h) < 120) {
-    return roundedOrthoPath([[x1, src.y], [x1, dst.y + dst.h]])
-  }
-  if (src.y > 410 && dst.y < 410) {
-    const gx = src.x > dst.x ? (dst.x < 410 ? 414 : 799) : src.x < 410 ? 414 : 799
-    const exitY = src.y + src.h / 2
-    const gapY = dst.y + dst.h + 18 + (edgeIdx % 3) * 3
-    const startX = gx < sxC ? src.x : src.x + src.w
+  const x2 = dxC + jitter * 0.7
+
+  if (Math.abs(srcBus - dstBus) < 1) {
+    const busY = srcBus + laneOff
+    if (Math.abs(x1 - x2) < 5) {
+      return roundedOrthoPath([[x1, srcExitY], [x1, dstEnterY]])
+    }
     return roundedOrthoPath([
-      [startX, exitY],
-      [gx, exitY],
-      [gx, gapY],
-      [x2, gapY],
-      [x2, dst.y + dst.h],
+      [x1, srcExitY],
+      [x1, busY],
+      [x2, busY],
+      [x2, dstEnterY],
     ])
   }
-  const midY = (dst.y + dst.h + src.y) / 2 + ((edgeIdx % 3) - 1) * 4
+
+  const gutters = validGutters(srcBus, dstBus)
+  let bestG = gutters[0]
+  let bestCost = Number.POSITIVE_INFINITY
+  for (const gx of gutters) {
+    const cost = Math.abs(x1 - gx) + Math.abs(x2 - gx)
+    if (cost < bestCost) {
+      bestCost = cost
+      bestG = gx
+    }
+  }
+  const gx = bestG + laneOff
+  const sb = srcBus + laneOff
+  const db = dstBus + laneOff
   return roundedOrthoPath([
-    [x1, src.y],
-    [x1, midY],
-    [x2, midY],
-    [x2, dst.y + dst.h],
+    [x1, srcExitY],
+    [x1, sb],
+    [gx, sb],
+    [gx, db],
+    [x2, db],
+    [x2, dstEnterY],
   ])
 }
 
@@ -420,8 +394,9 @@ export const TechtreeArchitectureMap: Hook = {
         ttPath.hidden = true
       }
       const fLabel = edge.refFiles === 1 ? "1 file" : `${edge.refFiles} files`
-      ttFoot.textContent =
-        edge.scannedHits > 0 ? `${fLabel} referencing` : `${fLabel} (contract / RPC boundary)`
+      const srcLabel = edge.sources && edge.sources.length > 0 ? edge.sources.join(" + ") : "extracted"
+      const sample = edge.sampleRefs && edge.sampleRefs.length > 0 ? ` · ${edge.sampleRefs[0]}` : ""
+      ttFoot.textContent = `${srcLabel} · ${fLabel}${sample}`
       tooltipEl.hidden = false
       positionTooltip(clientX, clientY)
     }

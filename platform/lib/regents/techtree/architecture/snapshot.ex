@@ -1,16 +1,20 @@
 defmodule Regents.Techtree.Architecture.Snapshot do
   @moduledoc """
-  Ash resource serving the committed Techtree + Uplift Factory architecture
-  snapshot (`priv/techtree/architecture/snapshot.json`), including the verified
-  35-module dependency DAG, transitive reduction metrics, verification checks,
-  five interactive guided lane tours (featuring the live Yukon #1 submission),
-  and the complete Markdown export.
+  Ash resource serving the machine-extracted Techtree + Uplift Factory
+  architecture snapshot (`priv/techtree/architecture/snapshot.json`, schema
+  `techtree.architecture.v2`), live Ash platform telemetry, guided lane tours,
+  and the complete Markdown/JSON exports.
   """
 
   use Ash.Resource,
     otp_app: :regents,
     domain: Regents.Techtree.Architecture,
     authorizers: [Ash.Policy.Authorizer]
+
+  alias Regents.Techtree.Experiments
+  alias Regents.Techtree.Network.Query, as: NetworkQuery
+  alias Regents.Techtree.PostMath
+  alias Regents.Techtree.Train.Comparisons
 
   @rel_path "priv/techtree/architecture/snapshot.json"
   @compile_path Application.app_dir(:regents, @rel_path)
@@ -50,6 +54,14 @@ defmodule Regents.Techtree.Architecture.Snapshot do
       end
     end
 
+    action :live_telemetry, :map do
+      description "Read live Techtree experiment, comparison, formal bundle, and run-log counts."
+
+      run fn _input, _context ->
+        {:ok, __MODULE__.read_live_telemetry()}
+      end
+    end
+
     action :markdown, :string do
       description "Render the complete Markdown edition of the architecture map and guided tours."
 
@@ -68,7 +80,7 @@ defmodule Regents.Techtree.Architecture.Snapshot do
   end
 
   policies do
-    policy action([:current, :tours, :tour, :markdown, :json]) do
+    policy action([:current, :tours, :tour, :live_telemetry, :markdown, :json]) do
       authorize_if always()
     end
   end
@@ -77,6 +89,7 @@ defmodule Regents.Techtree.Architecture.Snapshot do
     define :current, action: :current
     define :tours, action: :tours
     define :tour, action: :tour, args: [:id]
+    define :live_telemetry, action: :live_telemetry
     define :markdown, action: :markdown
     define :json, action: :json
   end
@@ -120,6 +133,24 @@ defmodule Regents.Techtree.Architecture.Snapshot do
   end
 
   @doc false
+  @spec read_live_telemetry() :: map()
+  def read_live_telemetry do
+    experiments = Experiments.list()
+    exp_summary = Experiments.summarize(experiments)
+    comparisons_count = Comparisons.list() |> length()
+
+    %{
+      experiments_count: exp_summary.count,
+      experiments_proven: exp_summary.proven_count,
+      held_out_trials: exp_summary.held_out_trials,
+      comparisons_count: comparisons_count,
+      formal_bundles_count: safe_db_count(fn -> PostMath.list_bundles!() |> length() end),
+      published_results_count: safe_db_count(fn -> NetworkQuery.count() end),
+      checked_at: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    }
+  end
+
+  @doc false
   @spec render_markdown!() :: String.t()
   def render_markdown! do
     path = snapshot_path()
@@ -136,6 +167,14 @@ defmodule Regents.Techtree.Architecture.Snapshot do
     end
   end
 
+  defp safe_db_count(fun) do
+    fun.()
+  rescue
+    DBConnection.ConnectionError -> nil
+    Postgrex.Error -> nil
+    Ash.Error.Unknown -> nil
+  end
+
   defp read_committed!(path) do
     case :file.read_file(path) do
       {:ok, binary} -> binary
@@ -147,6 +186,7 @@ defmodule Regents.Techtree.Architecture.Snapshot do
     regents = snap["repos"]["regents"]
     uplift = snap["repos"]["uplift"]
     summary = snap["summary"]
+    geometry = snap["geometry"]
     common = snap["common"]
     groups = snap["groups"]
     modules = snap["modules"]
@@ -167,56 +207,19 @@ defmodule Regents.Techtree.Architecture.Snapshot do
         "| `#{m["label"]}` | #{m["group"]} | `#{m["repo"]}` | #{m["files"]} | #{format_int(m["lines"])} | #{escape_pipe(m["summary"])} |"
       end)
 
-    direct_md =
-      Enum.map_join(direct_edges, "\n", fn e ->
-        "- `#{e["from"]}` → `#{e["to"]}` (#{plural(e["refFiles"], "file", "files")}): #{e["note"]}"
-      end)
-
-    implied_md =
-      Enum.map_join(implied_edges, "\n", fn e ->
-        witness = Enum.join(e["impliedBy"] || [], " → ")
-        "- `#{e["from"]}` → `#{e["to"]}` — also implied by `#{witness}`: #{e["note"]}"
-      end)
-
-    checks_md =
-      Enum.map_join(checks, "\n", fn c ->
-        "- **#{c["title"]}** (`#{String.upcase(c["status"])}` · #{c["metric"]}): #{c["detail"]}"
-      end)
-
-    tours_md =
-      Enum.map_join(tours, "\n\n", fn tour ->
-        steps_md =
-          Enum.map_join(tour["steps"], "\n\n", fn st ->
-            mods = Enum.map_join(st["modules"], ", ", &"`#{&1}`")
-
-            """
-            #### #{st["step"]}. #{st["title"]}
-            - **Modules:** #{mods}
-            - **Trace:** `#{st["trace"]}`
-            - **What happens:** #{st["detail"]}
-            - **Verified artifact:** #{st["artifact"]}
-            """
-            |> String.trim()
-          end)
-
-        """
-        ### #{tour["title"]} (#{tour["badge"]})
-
-        #{tour["summary"]}
-
-        - **Outcome:** #{tour["outcome"]}
-
-        #{steps_md}
-        """
-        |> String.trim()
-      end)
+    direct_md = Enum.map_join(direct_edges, "\n", &format_edge_line/1)
+    implied_md = Enum.map_join(implied_edges, "\n", &format_implied_line/1)
+    checks_md = Enum.map_join(checks, "\n", &format_check_line/1)
+    sccs_md = format_sccs_markdown(summary["runtimeSccs"] || [])
+    tours_md = Enum.map_join(tours, "\n\n", &format_tour_markdown/1)
 
     chain_str = Enum.join(summary["longestChain"] || [], " → ")
+    extractors_str = Enum.join(snap["extractors"] || [], ", ")
 
     """
     # Techtree + Uplift Factory Architecture Map
 
-    Interactive dependency map, adjacency matrix, architectural invariant checks, and guided lane tours across `#{regents["name"]}@#{regents["sha"]}` and `#{uplift["name"]}@#{uplift["sha"]}` (scanned #{snap["generatedAt"]}).
+    Machine-extracted dependency map (`#{snap["schemaVersion"]}` via #{extractors_str}), adjacency matrix, geometric layout audit, and guided lane tours across `#{regents["name"]}@#{regents["sha"]}` and `#{uplift["name"]}@#{uplift["sha"]}` (scanned #{snap["generatedAt"]}).
 
     - **Live interactive map:** https://regents.sh/techtree/architecture
     - **Raw JSON snapshot:** https://regents.sh/techtree/architecture.json
@@ -227,11 +230,13 @@ defmodule Regents.Techtree.Architecture.Snapshot do
     | Metric | Value |
     | --- | --- |
     | Source modules | #{summary["sourceProjects"]} (34 modules + Shared Contracts) |
-    | Directed references | #{summary["references"]} |
+    | Extracted references | #{summary["references"]} |
     | Irreducible (not implied) | #{summary["notImplied"]} |
     | Implied (transitive) | #{summary["impliedCount"]} |
     | Longest dependency chain | #{summary["longestChainLen"]} (`#{chain_str}`) |
-    | Dependency cycles | #{summary["cycles"]} |
+    | Elixir compile cycles | #{summary["cycles"]} (verified via `mix xref --label compile-connected`) |
+    | Runtime call-graph SCCs | #{summary["runtimeSccCount"]} (tracked openly below) |
+    | SVG geometry audit | #{geometry["boxOverlaps"]} box overlaps (#{geometry["checkedBoxPairs"]} pairs) · #{geometry["edgeCardCrossings"]} direct edge crossings (#{geometry["checkedDirectEdges"]} edges) |
     | Source lines scanned | #{format_int(summary["totalLines"])} across #{format_int(summary["totalFiles"])} files |
 
     ## Subsystem Groups
@@ -244,9 +249,13 @@ defmodule Regents.Techtree.Architecture.Snapshot do
 
     #{tours_md}
 
-    ## Architecture & Verification Checks
+    ## Architecture & Geometry Checks
 
     #{checks_md}
+
+    ### Runtime Call-Graph SCCs
+
+    #{sccs_md}
 
     ## Module Inventory
 
@@ -265,6 +274,66 @@ defmodule Regents.Techtree.Architecture.Snapshot do
     """
     |> String.trim()
     |> Kernel.<>("\n")
+  end
+
+  defp format_edge_line(e) do
+    srcs = Enum.join(e["sources"] || [], ", ")
+
+    "- `#{e["from"]}` → `#{e["to"]}` (`#{srcs}` · #{plural(e["refFiles"], "file", "files")}): #{e["note"]}"
+  end
+
+  defp format_implied_line(e) do
+    witness = Enum.join(e["impliedBy"] || [], " → ")
+    srcs = Enum.join(e["sources"] || [], ", ")
+    "- `#{e["from"]}` → `#{e["to"]}` (`#{srcs}`) — also implied by `#{witness}`: #{e["note"]}"
+  end
+
+  defp format_check_line(c) do
+    "- **#{c["title"]}** (`#{String.upcase(c["status"])}` · #{c["metric"]}): #{c["detail"]}"
+  end
+
+  defp format_sccs_markdown([]), do: "None detected across extracted edges."
+
+  defp format_sccs_markdown(sccs) do
+    Enum.map_join(sccs, "\n", fn comp ->
+      "- **#{length(comp)}-module runtime SCC:** " <> Enum.map_join(comp, ", ", &"`#{&1}`")
+    end)
+  end
+
+  defp format_tour_markdown(tour) do
+    steps_md = Enum.map_join(tour["steps"], "\n\n", &format_step_markdown/1)
+
+    """
+    ### #{tour["title"]} (#{tour["badge"]})
+
+    #{tour["summary"]}
+
+    - **Outcome:** #{tour["outcome"]}
+
+    #{steps_md}
+    """
+    |> String.trim()
+  end
+
+  defp format_step_markdown(st) do
+    mods = Enum.map_join(st["modules"], ", ", &"`#{&1}`")
+    links_line = format_step_links(st["links"] || [])
+
+    """
+    #### #{st["step"]}. #{st["title"]}
+    - **Modules:** #{mods}
+    - **Trace:** `#{st["trace"]}`
+    - **What happens:** #{st["detail"]}
+    - **Verified artifact:** #{st["artifact"]}#{links_line}
+    """
+    |> String.trim()
+  end
+
+  defp format_step_links([]), do: ""
+
+  defp format_step_links(links) do
+    formatted = Enum.map_join(links, " · ", fn l -> "[#{l["label"]}](#{l["href"]})" end)
+    "\n- **Links:** #{formatted}"
   end
 
   defp format_int(n) when is_integer(n) do

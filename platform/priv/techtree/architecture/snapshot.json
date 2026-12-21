@@ -1,12 +1,20 @@
 {
-  "schemaVersion": "techtree.architecture.v1",
+  "schemaVersion": "techtree.architecture.v2",
+  "extractionMode": "real_ast_and_mix_xref",
+  "extractors": [
+    "elixir_xref",
+    "elixir_ast",
+    "python_ast",
+    "runner_dispatch",
+    "cross_repo_contract"
+  ],
   "generatedAt": "2026-12-20",
   "repos": {
     "regents": {
       "name": "regents-ai/regents",
-      "sha": "707339ce1",
+      "sha": "8de3111af",
       "date": "2026-12-20",
-      "subject": "security: add living THREAT_MODEL.md and security-review workflow"
+      "subject": "Add interactive Techtree + Uplift architecture map and guided lane tours"
     },
     "uplift": {
       "name": "regents-ai/uplift-factory",
@@ -17,23 +25,52 @@
   },
   "summary": {
     "sourceProjects": 35,
-    "references": 67,
-    "notImplied": 46,
-    "impliedCount": 21,
-    "longestChainLen": 7,
+    "references": 71,
+    "notImplied": 27,
+    "impliedCount": 44,
+    "longestChainLen": 9,
     "longestChain": [
       "Skills.x402",
       "Factory.Core",
+      "MicroRSI",
+      "HarnessUplift",
       "ModelGoal",
+      "ColabPool",
       "SelfPlay",
-      "EvalBuild",
-      "Refinery",
-      "Skills.Library"
+      "Epistemic",
+      "AutoFA"
     ],
     "cycles": 0,
-    "totalLines": 201149,
-    "totalFiles": 788,
-    "maxModuleLines": 26092
+    "runtimeSccCount": 2,
+    "runtimeSccs": [
+      [
+        "Account.Downloads",
+        "AgentTools.WebMCP",
+        "Skills.x402",
+        "Techtree.Billing",
+        "Techtree.Catalog",
+        "Techtree.Core",
+        "Techtree.Web",
+        "Watchdog"
+      ],
+      [
+        "EnvCheck",
+        "EvalBuild",
+        "Measure.Stats"
+      ]
+    ],
+    "totalLines": 210255,
+    "totalFiles": 814,
+    "maxModuleLines": 28072
+  },
+  "geometry": {
+    "boxCount": 37,
+    "checkedBoxPairs": 666,
+    "boxOverlaps": 0,
+    "minBoxGapPx": 16,
+    "checkedDirectEdges": 27,
+    "edgeCardCrossings": 0,
+    "crossingEdges": []
   },
   "common": {
     "id": "Contracts.Common",
@@ -85,8 +122,8 @@
       "id": "surfaces",
       "name": "Surfaces & entrypoints",
       "count": 8,
-      "lines": 83513,
-      "files": 271
+      "lines": 89255,
+      "files": 284
     },
     {
       "id": "engine",
@@ -120,15 +157,15 @@
       "id": "foundations",
       "name": "Foundations & compute",
       "count": 7,
-      "lines": 52017,
-      "files": 232
+      "lines": 55134,
+      "files": 243
     },
     {
       "id": "diagnostics",
       "name": "Verification & safety",
       "count": 4,
-      "lines": 11746,
-      "files": 54
+      "lines": 11993,
+      "files": 56
     }
   ],
   "modules": [
@@ -137,8 +174,8 @@
       "label": "Techtree.Web",
       "group": "surfaces",
       "repo": "regents-ai/regents",
-      "files": 53,
-      "lines": 22623,
+      "files": 63,
+      "lines": 28072,
       "summary": "LiveView storefronts, run inspectors, procedures viewer, architecture map, and interactive Techtree app surfaces on regents.sh/techtree.",
       "sampleFiles": [
         "platform/lib/regents_web/techtree/home_live.ex",
@@ -201,7 +238,7 @@
       "group": "surfaces",
       "repo": "regents-ai/regents",
       "files": 10,
-      "lines": 5768,
+      "lines": 5772,
       "summary": "WebMCP tool bindings, machine-readable discovery endpoints, share cards, and agent request authentication plugs.",
       "sampleFiles": [
         "platform/lib/regents_web/techtree/agent_tools.ex",
@@ -223,8 +260,8 @@
       "label": "Techtree.Billing",
       "group": "surfaces",
       "repo": "regents-ai/regents",
-      "files": 17,
-      "lines": 5924,
+      "files": 18,
+      "lines": 5968,
       "summary": "3-rail payment settlement accounting (Base USDC x402, Tempo MPP, Stripe), single-rail selection, and durable refunds.",
       "sampleFiles": [
         "platform/lib/regents/techtree/billing/fileverse_publish_worker.ex",
@@ -246,8 +283,8 @@
       "label": "Techtree.Catalog",
       "group": "surfaces",
       "repo": "regents-ai/regents",
-      "files": 45,
-      "lines": 12992,
+      "files": 47,
+      "lines": 13237,
       "summary": "Published Skill+Env releases, contributor network registry, project workspaces, and signed verification records.",
       "sampleFiles": [
         "platform/lib/regents/techtree/catalog/bootstrap_release.ex",
@@ -736,8 +773,8 @@
       "label": "Platform.State",
       "group": "foundations",
       "repo": "regents-ai/uplift-factory",
-      "files": 45,
-      "lines": 4010,
+      "files": 49,
+      "lines": 4225,
       "summary": "Ash/Postgres identity, agent registry, Keyfleet room coordination, activity ledger, and payment records.",
       "sampleFiles": [
         "platform/lib/uplift_factory/accounts/ens_identity/look_up.ex",
@@ -759,16 +796,16 @@
       "label": "Techtree.Core",
       "group": "foundations",
       "repo": "regents-ai/regents",
-      "files": 51,
-      "lines": 13935,
-      "summary": "Techtree domain kernel: managed job orders, artifact manifests, release gates, canonical hashing, and Factory RPC bridge.",
+      "files": 58,
+      "lines": 16837,
+      "summary": "Techtree domain kernel: managed job orders, artifact manifests, release gates, canonical hashing, architecture domain, and Factory RPC bridge.",
       "sampleFiles": [
+        "platform/lib/regents/techtree/architecture/snapshot.ex",
+        "platform/lib/regents/techtree/architecture.ex",
         "platform/lib/regents/techtree/factory/fileverse.ex",
         "platform/lib/regents/techtree/factory/forecast_materials.ex",
         "platform/lib/regents/techtree/factory/live_telemetry.ex",
-        "platform/lib/regents/techtree/factory/materials.ex",
-        "platform/lib/regents/techtree/factory/offer.ex",
-        "platform/lib/regents/techtree/factory/order/assign_treasury.ex"
+        "platform/lib/regents/techtree/factory/materials.ex"
       ],
       "x": 770,
       "y": 656,
@@ -874,9 +911,9 @@
       "label": "Watchdog",
       "group": "diagnostics",
       "repo": "regents-ai/regents",
-      "files": 15,
-      "lines": 3417,
-      "summary": "Live route/host health checks, formal proof bundle viewer, and continuous regression diagnostics across Techtree.",
+      "files": 17,
+      "lines": 3664,
+      "summary": "Live route/host health checks, AutoFA failure-library ingest, formal proof bundle viewer, and continuous regression diagnostics across Techtree.",
       "sampleFiles": [
         "platform/lib/regents/techtree/watchdog/enforce_cap.ex",
         "platform/lib/regents/techtree/watchdog/host/check_ownership.ex",
@@ -924,66 +961,42 @@
   ],
   "edges": [
     {
-      "from": "Techtree.Web",
-      "to": "Techtree.Catalog",
-      "note": "LiveView catalog index, published Skill+Env bundles, project pages, and share-card metadata",
-      "refFiles": 5,
-      "scannedHits": 5,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Techtree.Web",
-      "to": "Techtree.Core",
-      "note": "Order status views, run telemetry streams, procedures viewer, and release inspection",
-      "refFiles": 9,
-      "scannedHits": 9,
-      "implied": true,
-      "impliedBy": [
-        "Techtree.Web",
-        "Techtree.Catalog",
-        "Techtree.Core"
-      ]
-    },
-    {
-      "from": "Techtree.Web",
-      "to": "Watchdog",
-      "note": "Embedded watchdog host status and formal proof-bundle badges in Techtree UI",
-      "refFiles": 1,
-      "scannedHits": 1,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Skills.x402",
+      "from": "Account.Downloads",
       "to": "Techtree.Billing",
-      "note": "Base x402 EIP-3009 & Tempo MPP pull-mode settlement verification and idempotency keys",
-      "refFiles": 4,
-      "scannedHits": 4,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Skills.x402",
-      "to": "Techtree.Core",
-      "note": "Creates durable managed job orders and binds paid receipts to TargetProfile digests",
-      "refFiles": 3,
-      "scannedHits": 3,
+      "note": "Reads settled payment receipts and refund eligibility for customer orders",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/account_orders_controller.ex"
+      ],
       "implied": true,
       "impliedBy": [
-        "Skills.x402",
-        "Factory.Core",
-        "Techtree.Core"
+        "Account.Downloads",
+        "Techtree.Core",
+        "Techtree.Billing"
       ]
     },
     {
-      "from": "Skills.x402",
-      "to": "Factory.Core",
-      "note": "OrderBridge dispatch payload handing paid Skill+Env & AgentBench orders to Uplift Factory",
+      "from": "Account.Downloads",
+      "to": "Techtree.Catalog",
+      "note": "Machine-extracted via elixir_xref across 1 file(s) (e.g. platform/lib/regents_web/techtree/factory_orders_controller.ex).",
       "refFiles": 1,
       "scannedHits": 1,
-      "implied": false,
-      "impliedBy": null
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/factory_orders_controller.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Account.Downloads",
+        "Techtree.Billing",
+        "Techtree.Catalog"
+      ]
     },
     {
       "from": "Account.Downloads",
@@ -991,6 +1004,13 @@
       "note": "Verifies Privy ownership, release state, and SHA-256 package manifest before tar.gz download",
       "refFiles": 2,
       "scannedHits": 2,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/account_orders_controller.ex",
+        "platform/lib/regents_web/techtree/factory_orders_controller.ex"
+      ],
       "implied": true,
       "impliedBy": [
         "Account.Downloads",
@@ -999,53 +1019,604 @@
       ]
     },
     {
-      "from": "Account.Downloads",
-      "to": "Techtree.Billing",
-      "note": "Reads settled payment receipts and refund eligibility for customer orders",
+      "from": "AgentTools.WebMCP",
+      "to": "Account.Downloads",
+      "note": "Machine-extracted via elixir_xref across 1 file(s) (e.g. platform/lib/regents_web/techtree/agent_tools/account.ex).",
       "refFiles": 1,
       "scannedHits": 1,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/agent_tools/account.ex"
+      ],
       "implied": false,
       "impliedBy": null
+    },
+    {
+      "from": "AgentTools.WebMCP",
+      "to": "Techtree.Billing",
+      "note": "Machine-extracted via elixir_xref across 2 file(s) (e.g. platform/lib/regents_web/techtree/agent_tools/public.ex).",
+      "refFiles": 2,
+      "scannedHits": 2,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/agent_tools/public.ex",
+        "platform/lib/regents_web/techtree/plugs/billing_configured.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "AgentTools.WebMCP",
+        "Account.Downloads",
+        "Techtree.Billing"
+      ]
     },
     {
       "from": "AgentTools.WebMCP",
       "to": "Techtree.Catalog",
       "note": "Exposes structured WebMCP tools and discovery JSON for catalog Skills and Envs",
-      "refFiles": 5,
-      "scannedHits": 5,
-      "implied": false,
-      "impliedBy": null
+      "refFiles": 4,
+      "scannedHits": 4,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/agent_tools/account.ex",
+        "platform/lib/regents_web/techtree/agent_tools/public.ex",
+        "platform/lib/regents_web/techtree/plugs/page_markdown.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "AgentTools.WebMCP",
+        "Account.Downloads",
+        "Techtree.Catalog"
+      ]
     },
     {
       "from": "AgentTools.WebMCP",
       "to": "Techtree.Core",
       "note": "Dispatches agent-initiated uplift quotes, status queries, and verification lookups",
-      "refFiles": 4,
-      "scannedHits": 4,
+      "refFiles": 5,
+      "scannedHits": 5,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/agent_tools/account.ex",
+        "platform/lib/regents_web/techtree/agent_tools/public.ex",
+        "platform/lib/regents_web/techtree/plugs/page_markdown.ex"
+      ],
       "implied": true,
       "impliedBy": [
         "AgentTools.WebMCP",
-        "Techtree.Catalog",
+        "Account.Downloads",
         "Techtree.Core"
       ]
     },
     {
-      "from": "Techtree.Billing",
-      "to": "Techtree.Core",
-      "note": "Links settled x402/MPP/Stripe receipts to managed Techtree job order lifecycle",
-      "refFiles": 9,
-      "scannedHits": 9,
+      "from": "AgentTools.WebMCP",
+      "to": "Techtree.Web",
+      "note": "Machine-extracted via elixir_xref across 1 file(s) (e.g. platform/lib/regents_web/techtree/plugs/page_markdown.ex).",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/plugs/page_markdown.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "AgentTools.WebMCP",
+        "Watchdog",
+        "Techtree.Web"
+      ]
+    },
+    {
+      "from": "AgentTools.WebMCP",
+      "to": "Watchdog",
+      "note": "Machine-extracted via elixir_xref across 1 file(s) (e.g. platform/lib/regents_web/techtree/plugs/page_markdown.ex).",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/plugs/page_markdown.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "AgentTools.WebMCP",
+        "Techtree.Core",
+        "Watchdog"
+      ]
+    },
+    {
+      "from": "ColabPool",
+      "to": "AutoFA",
+      "note": "Invokes pinned AutoFA failure diagnostics on remote GPU rollout traces",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "python_ast",
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "runners/colab_gpu/skill_env_coevolution.py"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "ColabPool",
+        "SelfPlay",
+        "Epistemic",
+        "AutoFA"
+      ]
+    },
+    {
+      "from": "ColabPool",
+      "to": "EnvCheck",
+      "note": "Generates and screens remote Colab evaluation environments (`generate_env.py`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "runners/colab_gpu/generate_env.py"
+      ],
       "implied": false,
       "impliedBy": null
     },
     {
-      "from": "Techtree.Catalog",
-      "to": "Techtree.Core",
-      "note": "Publishes verified release bundles, model-climb reports, and failure cards",
-      "refFiles": 13,
-      "scannedHits": 13,
+      "from": "ColabPool",
+      "to": "ModelClimb",
+      "note": "Packages remote training bundles and executes checkpoint evaluation sweeps",
+      "refFiles": 3,
+      "scannedHits": 3,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "runners/colab_gpu/pack_arch_bundle.py",
+        "runners/colab_gpu/run_inference_opt.py",
+        "runners/colab_gpu/train_nullspace_rlvr.py"
+      ],
       "implied": false,
       "impliedBy": null
+    },
+    {
+      "from": "ColabPool",
+      "to": "ModelTraining",
+      "note": "Executes Prime RL & GPU training plans on isolated Colab workers (`train_prime_rl.py`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "runners/colab_gpu/train_prime_rl.py"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "ColabPool",
+      "to": "SelfPlay",
+      "note": "Imports managed self-play environment scaffolding inside Colab workers (`managed_environment.py`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "python_ast",
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "runners/colab_gpu/managed_environment.py"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "EnvCheck",
+      "to": "Measure.Stats",
+      "note": "Computes statistical variance and preflight scoring checks (`autofa_preflight.py`, `one_reply.py`)",
+      "refFiles": 2,
+      "scannedHits": 2,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "runners/environment_check/autofa_preflight.py",
+        "runners/environment_check/one_reply.py"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "Epistemic",
+      "to": "AutoFA",
+      "note": "Feeds AutoFA failure classifications into epistemic basin diagnostics",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "python_ast",
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "runners/epistemic/backend.py"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "Epistemic",
+      "to": "Recipes",
+      "note": "Loads pinned model/GPU bootstrap recipes for distant-seed Colab waves (`colab_orchestrator.py`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "python_ast"
+      ],
+      "sampleRefs": [
+        "runners/epistemic/colab_orchestrator.py"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "EvalBuild",
+      "to": "EnvCheck",
+      "note": "Screens synthesized environments via NeMo-Relay import & sanity checks (`nemo_relay_import.py`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "runners/eval_build/nemo_relay_import.py"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "EvalBuild",
+      "to": "Measure.Stats",
+      "note": "Reads scoring/measurement utilities during evaluation suite assembly",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "runners/eval_build/nemo_relay_import.py"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "EvalBuild",
+        "EnvCheck",
+        "Measure.Stats"
+      ]
+    },
+    {
+      "from": "Factory.CLI",
+      "to": "Factory.Core",
+      "note": "Declarative CLI command catalog (`cli/commands.json`) targeting Factory HTTP endpoints",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "cross_repo_contract"
+      ],
+      "sampleRefs": [
+        "cli/commands.json"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "Factory.Core",
+      "to": "AgentBench",
+      "note": "Executes `personal-agent-bench-v1` micropayment audits (`agent_bench.ex`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory/agent_bench.ex"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "Factory.Core",
+      "to": "AutoFA",
+      "note": "Invokes `trace-autofa-v1` failure attribution and attaches structured triage to packages",
+      "refFiles": 11,
+      "scannedHits": 11,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory.ex",
+        "platform/lib/uplift_factory/factory/autopilot.ex",
+        "platform/lib/uplift_factory/factory/customer_package.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Factory.Core",
+        "ColabPool",
+        "AutoFA"
+      ]
+    },
+    {
+      "from": "Factory.Core",
+      "to": "ColabPool",
+      "note": "Provisions isolated Colab GPU/High-RAM sessions with hard CU budget caps",
+      "refFiles": 5,
+      "scannedHits": 5,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory/eval_prime_rl.ex",
+        "platform/lib/uplift_factory/factory/model_climb_gpu.ex",
+        "platform/lib/uplift_factory/factory/task_generation.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Factory.Core",
+        "ModelGoal",
+        "ColabPool"
+      ]
+    },
+    {
+      "from": "Factory.Core",
+      "to": "EnvCheck",
+      "note": "Gates candidate eval suites on oracle=1.0 / nop=0.0 and leakage screening before search",
+      "refFiles": 5,
+      "scannedHits": 5,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory/environment_baseline.ex",
+        "platform/lib/uplift_factory/factory/soundness.ex",
+        "platform/lib/uplift_factory/factory/source_check.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Factory.Core",
+        "ColabPool",
+        "EnvCheck"
+      ]
+    },
+    {
+      "from": "Factory.Core",
+      "to": "EvalBuild",
+      "note": "Requests zero-case Skill2Env / Repo2RLEnv working, selection, and final split generation",
+      "refFiles": 5,
+      "scannedHits": 5,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory/case_check.ex",
+        "platform/lib/uplift_factory/factory/eval_build.ex",
+        "platform/lib/uplift_factory/factory/model_intake.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Factory.Core",
+        "Measure.Stats",
+        "EvalBuild"
+      ]
+    },
+    {
+      "from": "Factory.Core",
+      "to": "HarnessUplift",
+      "note": "Runs prompt-alignment and tool-parser compatibility checks (`harness_uplift.ex`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory/harness_uplift.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Factory.Core",
+        "MicroRSI",
+        "HarnessUplift"
+      ]
+    },
+    {
+      "from": "Factory.Core",
+      "to": "Measure.Stats",
+      "note": "Computes held-out paired McNemar/CMH metrics and spend-vs-uplift curves",
+      "refFiles": 7,
+      "scannedHits": 7,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory/eval_rerun.ex",
+        "platform/lib/uplift_factory/factory/forecast_eval.ex",
+        "platform/lib/uplift_factory/factory/forecast_intake.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Factory.Core",
+        "EnvCheck",
+        "Measure.Stats"
+      ]
+    },
+    {
+      "from": "Factory.Core",
+      "to": "MicroRSI",
+      "note": "Triggers continuous failure-trace distillation loops (`micro_rsi.ex`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory/micro_rsi.ex"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "Factory.Core",
+      "to": "ModelClimb",
+      "note": "Runs controlled checkpoint ladders and final-test promotion checks (`model_climb_*.ex`)",
+      "refFiles": 2,
+      "scannedHits": 2,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory/model_climb_intake.ex",
+        "platform/lib/uplift_factory/factory/model_climb_local.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Factory.Core",
+        "ColabPool",
+        "ModelClimb"
+      ]
+    },
+    {
+      "from": "Factory.Core",
+      "to": "ModelGoal",
+      "note": "Triggers autonomous goal-to-model curation and specialist graduation workflows (`goal_campaign.ex`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory/goal_campaign.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Factory.Core",
+        "HarnessUplift",
+        "ModelGoal"
+      ]
+    },
+    {
+      "from": "Factory.Core",
+      "to": "ModelTraining",
+      "note": "Schedules GPU training plans, QLoRA/SFT/DPO, and Dr.GRPO runs (`training.ex`, `training_plan.ex`)",
+      "refFiles": 4,
+      "scannedHits": 4,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory/eval_prime_rl.ex",
+        "platform/lib/uplift_factory/factory/managed_models.ex",
+        "platform/lib/uplift_factory/factory/training.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Factory.Core",
+        "ColabPool",
+        "ModelTraining"
+      ]
+    },
+    {
+      "from": "Factory.Core",
+      "to": "Refinery",
+      "note": "Runs trace scrubbing and reproducible dataset compilation (`trace_refinery.ex`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory/trace_refinery.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Factory.Core",
+        "MicroRSI",
+        "Refinery"
+      ]
+    },
+    {
+      "from": "Factory.Core",
+      "to": "SelfPlay",
+      "note": "Triggers frontier-difficulty synthetic self-play task generation (`frontier_self_play.ex`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory/frontier_self_play.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Factory.Core",
+        "ColabPool",
+        "SelfPlay"
+      ]
+    },
+    {
+      "from": "Factory.Core",
+      "to": "SkillEvaluator",
+      "note": "Executes frozen target-profile Skill evaluation checks (`skill_check.ex`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory/skill_check.ex"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "Factory.Core",
+      "to": "SkillImprovement",
+      "note": "Dispatches coupled Skill+Env optimization jobs (`improvement.ex`, `improver.ex`, `rewrite.ex`)",
+      "refFiles": 4,
+      "scannedHits": 4,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory/factory/improvement.ex",
+        "platform/lib/uplift_factory/factory/improver.ex",
+        "platform/lib/uplift_factory/factory/rewrite.ex"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "Factory.Web",
+      "to": "Epistemic",
+      "note": "Streams live epistemic campaign contracts, waves, dead ends, and blind-review queues",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "elixir_ast",
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory_web/live/admin_epistemic_live.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Factory.Web",
+        "Factory.Core",
+        "MicroRSI",
+        "Epistemic"
+      ]
     },
     {
       "from": "Factory.Web",
@@ -1053,6 +1624,12 @@
       "note": "Phoenix LiveView & webhook controllers reading Ash Factory jobs, steps, and release gates",
       "refFiles": 1,
       "scannedHits": 1,
+      "sources": [
+        "elixir_ast"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory_web/live/admin_factory_live.ex"
+      ],
       "implied": false,
       "impliedBy": null
     },
@@ -1062,307 +1639,122 @@
       "note": "Authenticates operators/agents and renders Keyfleet room & activity timelines",
       "refFiles": 20,
       "scannedHits": 20,
-      "implied": true,
-      "impliedBy": [
-        "Factory.Web",
-        "Factory.Core",
-        "Platform.State"
-      ]
+      "sources": [
+        "elixir_ast"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory_web/components/agents_panel.ex",
+        "platform/lib/uplift_factory_web/components/menu_agents.ex",
+        "platform/lib/uplift_factory_web/components/verified_connections.ex"
+      ],
+      "implied": false,
+      "impliedBy": null
     },
     {
       "from": "Factory.Web",
-      "to": "Epistemic",
-      "note": "Streams live epistemic campaign contracts, waves, dead ends, and blind-review queues",
+      "to": "Recipes",
+      "note": "Displays and validates registered open-model training recipes",
       "refFiles": 1,
       "scannedHits": 1,
+      "sources": [
+        "elixir_ast",
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "platform/lib/uplift_factory_web/controllers/recipes_controller.ex"
+      ],
       "implied": true,
       "impliedBy": [
         "Factory.Web",
-        "Factory.Core",
-        "Epistemic"
-      ]
-    },
-    {
-      "from": "Factory.CLI",
-      "to": "Factory.Core",
-      "note": "Declarative CLI command schemas invoking Factory job submission, inspection, and package export",
-      "refFiles": 4,
-      "scannedHits": 4,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Factory.CLI",
-      "to": "Epistemic",
-      "note": "CLI workflows for freezing epistemic contracts and inspecting distant-seed waves",
-      "refFiles": 1,
-      "scannedHits": 0,
-      "implied": true,
-      "impliedBy": [
-        "Factory.CLI",
-        "Factory.Core",
-        "Epistemic"
-      ]
-    },
-    {
-      "from": "Factory.Core",
-      "to": "SkillImprovement",
-      "note": "Dispatches coupled Skill+Env optimization jobs (`skill_colab.ex` -> `skill_improvement`)",
-      "refFiles": 18,
-      "scannedHits": 18,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Factory.Core",
-      "to": "EvalBuild",
-      "note": "Requests zero-case Skill2Env / Repo2RLEnv working, selection, and final split generation",
-      "refFiles": 20,
-      "scannedHits": 20,
-      "implied": true,
-      "impliedBy": [
-        "Factory.Core",
-        "SkillImprovement",
-        "EvalBuild"
-      ]
-    },
-    {
-      "from": "Factory.Core",
-      "to": "ModelGoal",
-      "note": "Triggers autonomous goal-to-model curation and specialist graduation workflows",
-      "refFiles": 1,
-      "scannedHits": 1,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Factory.Core",
-      "to": "ModelTraining",
-      "note": "Schedules GPU training plans, QLoRA/SFT/DPO, and Dr.GRPO runs (`training_gpu.ex`)",
-      "refFiles": 17,
-      "scannedHits": 17,
-      "implied": true,
-      "impliedBy": [
-        "Factory.Core",
-        "ModelGoal",
-        "ModelTraining"
-      ]
-    },
-    {
-      "from": "Factory.Core",
-      "to": "ModelClimb",
-      "note": "Runs controlled checkpoint ladders and final-test promotion checks (`model_final_test.ex`)",
-      "refFiles": 20,
-      "scannedHits": 20,
-      "implied": true,
-      "impliedBy": [
-        "Factory.Core",
-        "ModelGoal",
-        "ModelClimb"
-      ]
-    },
-    {
-      "from": "Factory.Core",
-      "to": "Epistemic",
-      "note": "Coordinates distant-seed campaigns, CU burn budgets, and blind failure-mode review",
-      "refFiles": 1,
-      "scannedHits": 1,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Factory.Core",
-      "to": "AgentBench",
-      "note": "Executes `personal-agent-bench-v1` micropayment audits via OrderBridge & CustomerPackage",
-      "refFiles": 11,
-      "scannedHits": 11,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Factory.Core",
-      "to": "AutoFA",
-      "note": "Invokes `trace-autofa-v1` failure attribution and attaches structured triage to packages",
-      "refFiles": 15,
-      "scannedHits": 15,
-      "implied": true,
-      "impliedBy": [
-        "Factory.Core",
-        "SkillImprovement",
-        "AutoFA"
-      ]
-    },
-    {
-      "from": "Factory.Core",
-      "to": "EnvCheck",
-      "note": "Gates candidate eval suites on oracle=1.0 / nop=0.0 and leakage screening before search",
-      "refFiles": 22,
-      "scannedHits": 22,
-      "implied": true,
-      "impliedBy": [
-        "Factory.Core",
-        "AgentBench",
-        "EnvCheck"
-      ]
-    },
-    {
-      "from": "Factory.Core",
-      "to": "Formal.TLA",
-      "note": "Enforces `FactorySpendLease.tla` spend-cap, lease, and safe-delivery state invariants",
-      "refFiles": 6,
-      "scannedHits": 6,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Factory.Core",
-      "to": "Platform.State",
-      "note": "Persists Ash resources, agent attribution, payment settlement status, and room events",
-      "refFiles": 1,
-      "scannedHits": 0,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Factory.Core",
-      "to": "Techtree.Core",
-      "note": "Pushes sealed CustomerPackage bundles, digests, and honest negative outcomes back to Techtree",
-      "refFiles": 11,
-      "scannedHits": 11,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Factory.Core",
-      "to": "ColabPool",
-      "note": "Provisions isolated Colab GPU/High-RAM sessions with hard CU budget caps",
-      "refFiles": 32,
-      "scannedHits": 32,
-      "implied": true,
-      "impliedBy": [
-        "Factory.Core",
         "Epistemic",
-        "ColabPool"
+        "Recipes"
       ]
-    },
-    {
-      "from": "Factory.Core",
-      "to": "Measure.Stats",
-      "note": "Computes held-out paired McNemar/CMH metrics and spend-vs-uplift curves",
-      "refFiles": 50,
-      "scannedHits": 50,
-      "implied": true,
-      "impliedBy": [
-        "Factory.Core",
-        "Epistemic",
-        "Measure.Stats"
-      ]
-    },
-    {
-      "from": "SkillImprovement",
-      "to": "EvalBuild",
-      "note": "Co-evolves evaluation cases alongside Skill patches when new failure modes surface",
-      "refFiles": 4,
-      "scannedHits": 4,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "SkillImprovement",
-      "to": "SkillEvaluator",
-      "note": "Scores working and selection splits under the frozen customer TargetProfile",
-      "refFiles": 4,
-      "scannedHits": 4,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "SkillImprovement",
-      "to": "HarnessUplift",
-      "note": "Checks prompt-format and tool-parser compatibility before promoting Skill patches",
-      "refFiles": 5,
-      "scannedHits": 5,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "SkillImprovement",
-      "to": "AutoFA",
-      "note": "Consumes structured AutoFA failure gradients (`violated_rule`, `suggested_section`) for patch proposals",
-      "refFiles": 7,
-      "scannedHits": 7,
-      "implied": true,
-      "impliedBy": [
-        "SkillImprovement",
-        "HarnessUplift",
-        "AutoFA"
-      ]
-    },
-    {
-      "from": "SkillImprovement",
-      "to": "ColabPool",
-      "note": "Runs open-weight target evaluations (Qwen4, Inkling-2-mini) on managed Colab GPUs",
-      "refFiles": 1,
-      "scannedHits": 0,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "SkillImprovement",
-      "to": "Skills.Library",
-      "note": "Reads baseline Skill bundles and emits upgraded Regents Cloak/Mobile/Frontier variants",
-      "refFiles": 4,
-      "scannedHits": 4,
-      "implied": true,
-      "impliedBy": [
-        "SkillImprovement",
-        "AutoFA",
-        "Refinery",
-        "Skills.Library"
-      ]
-    },
-    {
-      "from": "EvalBuild",
-      "to": "EnvCheck",
-      "note": "Screens synthesized environments for oracle=1.0, nop=0.0, and split leakage",
-      "refFiles": 1,
-      "scannedHits": 1,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "EvalBuild",
-      "to": "Refinery",
-      "note": "Seeds realistic tasks from scrubbed Cloak and agent execution trajectories",
-      "refFiles": 2,
-      "scannedHits": 2,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "SkillEvaluator",
-      "to": "Measure.Stats",
-      "note": "Computes exact McNemar p-values, paired bootstrap intervals, and regression counts",
-      "refFiles": 1,
-      "scannedHits": 0,
-      "implied": false,
-      "impliedBy": null
     },
     {
       "from": "HarnessUplift",
       "to": "AutoFA",
       "note": "Diagnoses tool-call stripping and parser failures via AutoFA rubrics",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "python_ast",
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "runners/harness_uplift/optimizer.py"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "HarnessUplift",
+        "ModelGoal",
+        "ColabPool",
+        "AutoFA"
+      ]
+    },
+    {
+      "from": "HarnessUplift",
+      "to": "ModelGoal",
+      "note": "Bridges verified harness traces into goal-to-model distillation (`distill_bridge.py`)",
       "refFiles": 2,
       "scannedHits": 2,
+      "sources": [
+        "python_ast",
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "runners/harness_uplift/__init__.py",
+        "runners/harness_uplift/distill_bridge.py"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "Measure.Stats",
+      "to": "EvalBuild",
+      "note": "Shared task/case loading utilities between measurement and eval build (`measure.py`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "runners/measure/measure.py"
+      ],
       "implied": false,
       "impliedBy": null
     },
     {
       "from": "MicroRSI",
-      "to": "SkillImprovement",
-      "note": "Feeds clustered enterprise workflow failures into bounded Skill patch cycles",
+      "to": "Epistemic",
+      "note": "Routes recurring enterprise trace patterns into epistemic search (`autopilot.py`)",
       "refFiles": 1,
-      "scannedHits": 0,
+      "scannedHits": 1,
+      "sources": [
+        "python_ast"
+      ],
+      "sampleRefs": [
+        "runners/micro_rsi/autopilot.py"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "MicroRSI",
+        "Refinery",
+        "SelfPlay",
+        "Epistemic"
+      ]
+    },
+    {
+      "from": "MicroRSI",
+      "to": "HarnessUplift",
+      "note": "Triggers harness compatibility fixes discovered in production traces (`autopilot.py`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "python_ast"
+      ],
+      "sampleRefs": [
+        "runners/micro_rsi/autopilot.py"
+      ],
       "implied": false,
       "impliedBy": null
     },
@@ -1372,243 +1764,511 @@
       "note": "Ingests production agent runs and scrubs private fields before distillation",
       "refFiles": 2,
       "scannedHits": 2,
-      "implied": true,
-      "impliedBy": [
-        "MicroRSI",
-        "SkillImprovement",
-        "AutoFA",
-        "Refinery"
-      ]
-    },
-    {
-      "from": "ModelGoal",
-      "to": "ModelTraining",
-      "note": "Compiles goal specifications into concrete SFT/DPO/RL training plans and configs",
-      "refFiles": 8,
-      "scannedHits": 8,
+      "sources": [
+        "python_ast"
+      ],
+      "sampleRefs": [
+        "runners/micro_rsi/autopilot.py",
+        "runners/micro_rsi/cli.py"
+      ],
       "implied": false,
       "impliedBy": null
     },
     {
       "from": "ModelGoal",
-      "to": "ModelClimb",
-      "note": "Evaluates trained checkpoints against target baselines and regression suites",
-      "refFiles": 6,
-      "scannedHits": 6,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "ModelGoal",
-      "to": "SelfPlay",
-      "note": "Generates frontier-difficulty synthetic preference & verifier tasks when data saturates",
-      "refFiles": 2,
-      "scannedHits": 2,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "ModelTraining",
-      "to": "RL.AsyncWire",
-      "note": "Executes global-token-normalized 3-weight loss with IPO TV-mask or REINFORCE-K rollout-KL",
-      "refFiles": 4,
-      "scannedHits": 4,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "ModelTraining",
-      "to": "Recipes",
-      "note": "Loads verified GPU/parallelism/context-length open-model training recipes",
-      "refFiles": 1,
-      "scannedHits": 0,
-      "implied": true,
-      "impliedBy": [
-        "ModelTraining",
-        "ColabPool",
-        "Recipes"
-      ]
-    },
-    {
-      "from": "ModelTraining",
       "to": "ColabPool",
-      "note": "Dispatches Unsloth QLoRA, FP32 AdamW, and vLLM rollout jobs onto Colab A100/L4/H100 GPUs",
-      "refFiles": 1,
-      "scannedHits": 0,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "ModelClimb",
-      "to": "Measure.Stats",
-      "note": "Applies held-out statistical gates and tracks spend-vs-quality saturation curves",
-      "refFiles": 3,
-      "scannedHits": 3,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "ModelClimb",
-      "to": "ColabPool",
-      "note": "Runs parallel checkpoint evaluation sweeps across Colab GPU workers",
-      "refFiles": 2,
-      "scannedHits": 2,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "SelfPlay",
-      "to": "EvalBuild",
-      "note": "Packages verified synthetic challenges into reproducible held-out environments",
-      "refFiles": 7,
-      "scannedHits": 7,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "SelfPlay",
-      "to": "EnvCheck",
-      "note": "Filters synthetic tasks through oracle/nop sanity and anti-exploit checks",
-      "refFiles": 6,
-      "scannedHits": 6,
-      "implied": true,
-      "impliedBy": [
-        "SelfPlay",
-        "EvalBuild",
-        "EnvCheck"
-      ]
-    },
-    {
-      "from": "Epistemic",
-      "to": "ColabPool",
-      "note": "Runs parallel distant-seed waves across warm Colab VMs with per-wave CU caps",
-      "refFiles": 4,
-      "scannedHits": 4,
-      "implied": true,
-      "impliedBy": [
-        "Epistemic",
-        "YukonColab",
-        "ColabPool"
-      ]
-    },
-    {
-      "from": "Epistemic",
-      "to": "YukonColab",
-      "note": "Dispatches Yukon benchmark seed libraries (Lean, CUDA, C11) and records dead ends vs claims",
-      "refFiles": 4,
-      "scannedHits": 4,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Epistemic",
-      "to": "Tournament",
-      "note": "Routes surviving multi-seed candidates into blind review and Pareto tournament selection",
-      "refFiles": 7,
-      "scannedHits": 7,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Epistemic",
-      "to": "Measure.Stats",
-      "note": "Checks promotion bars, novelty ratios, and basin-saturation triggers",
-      "refFiles": 7,
-      "scannedHits": 7,
-      "implied": true,
-      "impliedBy": [
-        "Epistemic",
-        "Tournament",
-        "Measure.Stats"
-      ]
-    },
-    {
-      "from": "YukonColab",
-      "to": "ColabPool",
-      "note": "Acquires warm `lean4_mathlib` / `cuda_tpow` / `rust_crypto` Colab sessions for remote runs",
+      "note": "Drives remote GPU training and evaluation sweeps (`colab_driver.py`)",
       "refFiles": 1,
       "scannedHits": 1,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "YukonColab",
-      "to": "EnvCheck",
-      "note": "Runs independent equivalence verification and bwrap/container isolation checks",
-      "refFiles": 1,
-      "scannedHits": 1,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Tournament",
-      "to": "Measure.Stats",
-      "note": "Ranks finalists with paired comparisons and non-regression tolerances",
-      "refFiles": 5,
-      "scannedHits": 5,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "AgentBench",
-      "to": "EnvCheck",
-      "note": "Validates Harbor benchmark tasks and deterministic scoring integrity",
-      "refFiles": 5,
-      "scannedHits": 5,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "AgentBench",
-      "to": "Refinery",
-      "note": "Ingests personal agent configs and traces for privacy-safe remediation grading",
-      "refFiles": 6,
-      "scannedHits": 6,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "AutoFA",
-      "to": "Refinery",
-      "note": "Reads normalized Cloak and Uplift trace logs into AutoFA diagnostic adapters",
-      "refFiles": 5,
-      "scannedHits": 5,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Watchdog",
-      "to": "Techtree.Core",
-      "note": "Monitors Techtree order health, formal proof bundles, and endpoint invariants",
-      "refFiles": 15,
-      "scannedHits": 15,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "Watchdog",
-      "to": "Formal.TLA",
-      "note": "Publishes verified TLA+ model-check artifacts and conformance results to `/techtree/formal`",
-      "refFiles": 7,
-      "scannedHits": 7,
-      "implied": false,
-      "impliedBy": null
-    },
-    {
-      "from": "ColabPool",
-      "to": "Recipes",
-      "note": "Applies warm bootstrap profiles and pinned runtime environment specs per VM",
-      "refFiles": 8,
-      "scannedHits": 8,
+      "sources": [
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "runners/model_goal/colab_driver.py"
+      ],
       "implied": false,
       "impliedBy": null
     },
     {
       "from": "Refinery",
-      "to": "Skills.Library",
-      "note": "Matches scrubbed execution trajectories against active Skill metadata and rules",
+      "to": "AutoFA",
+      "note": "Normalizes Cloak and Uplift traces for AutoFA diagnostic adapters",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "python_ast",
+        "runner_dispatch"
+      ],
+      "sampleRefs": [
+        "runners/refinery/cloak_ingest.py"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Refinery",
+        "SelfPlay",
+        "Epistemic",
+        "AutoFA"
+      ]
+    },
+    {
+      "from": "Refinery",
+      "to": "SelfPlay",
+      "note": "Compiles scrubbed trajectories into self-play training/eval corpora (`compiler.py`, `exporter.py`)",
       "refFiles": 2,
       "scannedHits": 2,
+      "sources": [
+        "python_ast"
+      ],
+      "sampleRefs": [
+        "runners/refinery/compiler.py",
+        "runners/refinery/exporter.py"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "SelfPlay",
+      "to": "Epistemic",
+      "note": "Coordinates frontier curriculum difficulty via epistemic search (`curriculum.py`)",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "python_ast"
+      ],
+      "sampleRefs": [
+        "runners/self_play/curriculum.py"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "Skills.x402",
+      "to": "AgentTools.WebMCP",
+      "note": "Machine-extracted via elixir_xref across 1 file(s) (e.g. platform/lib/regents_web/techtree/skills_x402_controller.ex).",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/skills_x402_controller.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Skills.x402",
+        "Techtree.Core",
+        "Watchdog",
+        "Techtree.Web",
+        "AgentTools.WebMCP"
+      ]
+    },
+    {
+      "from": "Skills.x402",
+      "to": "Factory.Core",
+      "note": "Cross-repo OrderBridge dispatch payload handing paid Skill+Env & AgentBench orders to Uplift Factory",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "cross_repo_contract"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/skills_x402_controller.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Skills.x402",
+        "Techtree.Billing",
+        "Factory.Core"
+      ]
+    },
+    {
+      "from": "Skills.x402",
+      "to": "Techtree.Billing",
+      "note": "Base x402 EIP-3009 & Tempo MPP pull-mode settlement verification and idempotency keys",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/skills_x402_controller.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Skills.x402",
+        "AgentTools.WebMCP",
+        "Techtree.Billing"
+      ]
+    },
+    {
+      "from": "Skills.x402",
+      "to": "Techtree.Catalog",
+      "note": "Machine-extracted via elixir_xref across 1 file(s) (e.g. platform/lib/regents_web/techtree/skills_x402_controller.ex).",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/skills_x402_controller.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Skills.x402",
+        "AgentTools.WebMCP",
+        "Techtree.Catalog"
+      ]
+    },
+    {
+      "from": "Skills.x402",
+      "to": "Techtree.Core",
+      "note": "Creates durable managed job orders and binds paid receipts to TargetProfile digests",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/skills_x402_controller.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Skills.x402",
+        "AgentTools.WebMCP",
+        "Techtree.Core"
+      ]
+    },
+    {
+      "from": "Techtree.Billing",
+      "to": "Factory.Core",
+      "note": "Cross-repo self-serve order intake and payment rail settlement dispatch to Uplift Factory",
+      "refFiles": 5,
+      "scannedHits": 5,
+      "sources": [
+        "cross_repo_contract"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents/techtree/billing/intake.ex",
+        "platform/lib/regents/techtree/billing/rail_coordinator.ex",
+        "platform/lib/regents/techtree/billing/self_serve.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Techtree.Billing",
+        "Techtree.Core",
+        "Factory.Core"
+      ]
+    },
+    {
+      "from": "Techtree.Billing",
+      "to": "Techtree.Catalog",
+      "note": "Machine-extracted via elixir_xref across 2 file(s) (e.g. platform/lib/regents/techtree/billing/fileverse_publish_worker.ex).",
+      "refFiles": 2,
+      "scannedHits": 2,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents/techtree/billing/fileverse_publish_worker.ex",
+        "platform/lib/regents/techtree/billing/intake.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Techtree.Billing",
+        "Techtree.Core",
+        "Techtree.Catalog"
+      ]
+    },
+    {
+      "from": "Techtree.Billing",
+      "to": "Techtree.Core",
+      "note": "Links settled x402/MPP/Stripe receipts to managed Techtree job order lifecycle",
+      "refFiles": 8,
+      "scannedHits": 8,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents/techtree/billing/fileverse_publish_worker.ex",
+        "platform/lib/regents/techtree/billing/intake.ex",
+        "platform/lib/regents/techtree/billing/rail_coordinator.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Techtree.Billing",
+        "Techtree.Catalog",
+        "Techtree.Core"
+      ]
+    },
+    {
+      "from": "Techtree.Catalog",
+      "to": "Techtree.Core",
+      "note": "Publishes verified release bundles, model-climb reports, and failure cards",
+      "refFiles": 8,
+      "scannedHits": 8,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents/techtree/network/bundle.ex",
+        "platform/lib/regents/techtree/network/ingest.ex",
+        "platform/lib/regents/techtree/network/projection.ex"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "Techtree.Core",
+      "to": "Factory.Core",
+      "note": "Cross-repo OrderBridge job dispatch, package release sync, and delivery manifests",
+      "refFiles": 6,
+      "scannedHits": 6,
+      "sources": [
+        "cross_repo_contract"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents/techtree/factory.ex",
+        "platform/lib/regents/techtree/factory/offer.ex",
+        "platform/lib/regents/techtree/factory/order.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Techtree.Core",
+        "Techtree.Billing",
+        "Factory.Core"
+      ]
+    },
+    {
+      "from": "Techtree.Core",
+      "to": "Techtree.Billing",
+      "note": "Machine-extracted via elixir_xref across 4 file(s) (e.g. platform/lib/regents/techtree/factory.ex).",
+      "refFiles": 4,
+      "scannedHits": 4,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents/techtree/factory.ex",
+        "platform/lib/regents/techtree/factory/order.ex",
+        "platform/lib/regents/techtree/factory/payment_rails.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Techtree.Core",
+        "Watchdog",
+        "Techtree.Billing"
+      ]
+    },
+    {
+      "from": "Techtree.Core",
+      "to": "Techtree.Catalog",
+      "note": "Machine-extracted via elixir_xref across 14 file(s) (e.g. platform/lib/regents/techtree/architecture/snapshot.ex).",
+      "refFiles": 14,
+      "scannedHits": 14,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents/techtree/architecture/snapshot.ex",
+        "platform/lib/regents/techtree/factory.ex",
+        "platform/lib/regents/techtree/factory/order/deliver_package.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Techtree.Core",
+        "Techtree.Billing",
+        "Techtree.Catalog"
+      ]
+    },
+    {
+      "from": "Techtree.Core",
+      "to": "Watchdog",
+      "note": "Machine-extracted via elixir_xref across 1 file(s) (e.g. platform/lib/regents/techtree/factory/order/deliver_package.ex).",
+      "refFiles": 1,
+      "scannedHits": 1,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents/techtree/factory/order/deliver_package.ex"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "Techtree.Web",
+      "to": "AgentTools.WebMCP",
+      "note": "Shared service catalogs, page-markdown plugs, and share-card renderers",
+      "refFiles": 8,
+      "scannedHits": 8,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/components/enquiry.ex",
+        "platform/lib/regents_web/techtree/components/share_dialog.ex",
+        "platform/lib/regents_web/techtree/components/uplift_process.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Techtree.Web",
+        "Skills.x402",
+        "AgentTools.WebMCP"
+      ]
+    },
+    {
+      "from": "Techtree.Web",
+      "to": "Skills.x402",
+      "note": "Live promo offer terms and x402 checkout integration links",
+      "refFiles": 2,
+      "scannedHits": 2,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/order_track_live.ex",
+        "platform/lib/regents_web/techtree/service_live.ex"
+      ],
+      "implied": false,
+      "impliedBy": null
+    },
+    {
+      "from": "Techtree.Web",
+      "to": "Techtree.Billing",
+      "note": "Payment rail state and receipt badges on Techtree order pages",
+      "refFiles": 2,
+      "scannedHits": 2,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/components/agent_quickstart.ex",
+        "platform/lib/regents_web/techtree/service_live.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Techtree.Web",
+        "AgentTools.WebMCP",
+        "Techtree.Billing"
+      ]
+    },
+    {
+      "from": "Techtree.Web",
+      "to": "Techtree.Catalog",
+      "note": "LiveView catalog index, published Skill+Env bundles, project pages, and share-card metadata",
+      "refFiles": 6,
+      "scannedHits": 6,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/building_on_live.ex",
+        "platform/lib/regents_web/techtree/components/enquiry.ex",
+        "platform/lib/regents_web/techtree/docs_live.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Techtree.Web",
+        "AgentTools.WebMCP",
+        "Techtree.Catalog"
+      ]
+    },
+    {
+      "from": "Techtree.Web",
+      "to": "Techtree.Core",
+      "note": "Order status views, run telemetry streams, architecture domain, and release inspection",
+      "refFiles": 12,
+      "scannedHits": 12,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/architecture_controller.ex",
+        "platform/lib/regents_web/techtree/architecture_live.ex",
+        "platform/lib/regents_web/techtree/components/agent_quickstart.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Techtree.Web",
+        "AgentTools.WebMCP",
+        "Techtree.Core"
+      ]
+    },
+    {
+      "from": "Watchdog",
+      "to": "AutoFA",
+      "note": "Ingests AST-audited AutoFA failure detector outputs into Techtree Failure Library",
+      "refFiles": 3,
+      "scannedHits": 3,
+      "sources": [
+        "cross_repo_contract"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents/techtree/diagnostics.ex",
+        "platform/lib/regents/techtree/diagnostics/failure_card.ex",
+        "platform/lib/regents/techtree/diagnostics/ingest.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Watchdog",
+        "Techtree.Billing",
+        "Factory.Core",
+        "AutoFA"
+      ]
+    },
+    {
+      "from": "Watchdog",
+      "to": "Techtree.Billing",
+      "note": "Audits settlement health and billing telemetry invariants",
+      "refFiles": 2,
+      "scannedHits": 2,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents/techtree/diagnostics/failure_card.ex",
+        "platform/lib/regents/techtree/diagnostics/failure_detector.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Watchdog",
+        "Techtree.Core",
+        "Techtree.Billing"
+      ]
+    },
+    {
+      "from": "Watchdog",
+      "to": "Techtree.Core",
+      "note": "Monitors Techtree order health, formal proof bundles, and endpoint invariants",
+      "refFiles": 2,
+      "scannedHits": 2,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents/techtree/diagnostics/ingest.ex",
+        "platform/lib/regents_web/techtree/formal_live.ex"
+      ],
+      "implied": true,
+      "impliedBy": [
+        "Watchdog",
+        "Techtree.Billing",
+        "Techtree.Core"
+      ]
+    },
+    {
+      "from": "Watchdog",
+      "to": "Techtree.Web",
+      "note": "Machine-extracted via elixir_xref across 2 file(s) (e.g. platform/lib/regents_web/techtree/formal_live.ex).",
+      "refFiles": 2,
+      "scannedHits": 2,
+      "sources": [
+        "elixir_xref"
+      ],
+      "sampleRefs": [
+        "platform/lib/regents_web/techtree/formal_live.ex",
+        "platform/lib/regents_web/techtree/watchdog_live.ex"
+      ],
       "implied": false,
       "impliedBy": null
     }
@@ -1632,7 +2292,19 @@
           ],
           "trace": "yukon show eigenlabs/ecdsafail-lean/lean && git show 5f71a9e",
           "detail": "Clones active #1 commit 5f71a9e (submission 12d24f3f, verified score 3,067,311,786) and profiles Entrant gadgets to isolate the 36T FS2gFrameRaw.leave0F/leave0FB bottleneck.",
-          "artifact": "Baseline 3,067,311,786 \u00b7 target FS2gFrameRaw.leave0F/leave0FB (36T)"
+          "artifact": "Baseline 3,067,311,786 \u00b7 target FS2gFrameRaw.leave0F/leave0FB (36T)",
+          "links": [
+            {
+              "label": "Yukon runner source",
+              "href": "https://github.com/regents-ai/uplift-factory/tree/main/runners/yukon_colab",
+              "external": true
+            },
+            {
+              "label": "Techtree Formal Registry",
+              "href": "/techtree/formal",
+              "external": false
+            }
+          ]
         },
         {
           "step": 2,
@@ -1644,7 +2316,19 @@
           ],
           "trace": "Epistemic.freeze_contract(target='ecdsafail-lean', cap_cu=20.0) -> SpendJournal.acquire_lease",
           "detail": "Freezes the exact promotion metric (judge.lean score), mandatory verification gates (lake --wfail build, leanchecker, judge.lean), and a hard Colab CU ceiling guarded by FactorySpendLease.tla.",
-          "artifact": "Contract frozen \u00b7 spend lease active \u00b7 unverified shortcuts blocked"
+          "artifact": "Contract frozen \u00b7 spend lease active \u00b7 unverified shortcuts blocked",
+          "links": [
+            {
+              "label": "Formal spend-lease registry",
+              "href": "/techtree/formal",
+              "external": false
+            },
+            {
+              "label": "Trust boundaries",
+              "href": "/docs/trust-boundaries",
+              "external": false
+            }
+          ]
         },
         {
           "step": 3,
@@ -1656,7 +2340,19 @@
           ],
           "trace": "ColabPool.acquire(profile='lean4_mathlib', isolated_config=true) -> r1_ld_v1.py --budget 35",
           "detail": "Acquires isolated warm Colab High-RAM sessions and dispatches parallel distant-seed circuit synthesis; Wave 2 finds an exact 35T leave0F/leave0FB construction saving 19T across both leaves.",
-          "artifact": "leave0F / leave0FB cut 36T -> 35T (-19T on exact equivalence)"
+          "artifact": "leave0F / leave0FB cut 36T -> 35T (-19T on exact equivalence)",
+          "links": [
+            {
+              "label": "ColabPool runner",
+              "href": "https://github.com/regents-ai/uplift-factory/tree/main/runners/colab_gpu",
+              "external": true
+            },
+            {
+              "label": "Epistemic search runner",
+              "href": "https://github.com/regents-ai/uplift-factory/tree/main/runners/epistemic",
+              "external": true
+            }
+          ]
         },
         {
           "step": 4,
@@ -1668,7 +2364,19 @@
           ],
           "trace": "Wave3.compress(slots=2568) && Epistemic.record_dead_ends(wave4=['sbox_t_cut', 'mixcol_reassoc'])",
           "detail": "Compresses Wave 3 to 2,568 slots while recording Wave 4 dead ends in the campaign ledger so parallel workers escape local basins instead of repeating falsified ideas.",
-          "artifact": "2,568 compressed slots \u00b7 Wave 4 dead ends archived"
+          "artifact": "2,568 compressed slots \u00b7 Wave 4 dead ends archived",
+          "links": [
+            {
+              "label": "Published Results",
+              "href": "/techtree/results",
+              "external": false
+            },
+            {
+              "label": "Experimental Procedures Paper",
+              "href": "/techtree/procedures",
+              "external": false
+            }
+          ]
         },
         {
           "step": 5,
@@ -1680,7 +2388,14 @@
           ],
           "trace": "edit Entrant/MainW3.lean Entrant/Wave3Initial.lean Entrant/Main.lean",
           "detail": "Translates the verified 35T gadget into a self-contained 3-file Lean 4 patch directly atop 5f71a9e with zero sorry/admit/custom axioms and zero modifications outside Entrant/.",
-          "artifact": "3 Entrant files touched \u00b7 0 custom axioms \u00b7 clean single-parent diff"
+          "artifact": "3 Entrant files touched \u00b7 0 custom axioms \u00b7 clean single-parent diff",
+          "links": [
+            {
+              "label": "Formal proof verification",
+              "href": "/techtree/formal",
+              "external": false
+            }
+          ]
         },
         {
           "step": 6,
@@ -1691,7 +2406,14 @@
           ],
           "trace": "BlindReviewerA(lean_kernel_and_bounds) && BlindReviewerB(entrant_scope_and_hygiene)",
           "detail": "Sends only the exact git diff to two reviewers blind to each other and the claiming agent: Reviewer A verifies Lean kernel & slot bounds; Reviewer B audits Entrant scope and diff hygiene.",
-          "artifact": "Reviewer A: PASS \u00b7 Reviewer B: PASS \u00b7 0 unresolved blockers"
+          "artifact": "Reviewer A: PASS \u00b7 Reviewer B: PASS \u00b7 0 unresolved blockers",
+          "links": [
+            {
+              "label": "Blind review methodology",
+              "href": "/articles/three-days-inside-techtree-and-uplift-factory",
+              "external": false
+            }
+          ]
         },
         {
           "step": 7,
@@ -1703,7 +2425,19 @@
           ],
           "trace": "lake --wfail build (4,047 jobs) && leanchecker (19/19 modules) && lake exe judge",
           "detail": "Compiles all 4,047 Lake build jobs with --wfail, independently replays all 19/19 Entrant modules through leanchecker (rc=0), and confirms official judge.lean acceptance at 3,067,282,944.",
-          "artifact": "4,047 jobs OK \u00b7 leanchecker 19/19 rc=0 \u00b7 accepted: true (3,067,282,944)"
+          "artifact": "4,047 jobs OK \u00b7 leanchecker 19/19 rc=0 \u00b7 accepted: true (3,067,282,944)",
+          "links": [
+            {
+              "label": "Watchdog & Diagnostics",
+              "href": "/techtree/watchdog",
+              "external": false
+            },
+            {
+              "label": "Formal Registry",
+              "href": "/techtree/formal",
+              "external": false
+            }
+          ]
         },
         {
           "step": 8,
@@ -1715,7 +2449,19 @@
           ],
           "trace": "git commit 253673d -> yukon submit --dry-run -> yukon submit -> ColabPool.teardown_all()",
           "detail": "Commits 253673d on 5f71a9e, checks cleanly via --dry-run, submits live as be8cef39-c165-4b4c-820b-59b35e57e88e, and tears down all Colab VMs leaving 2,131.21 CU intact.",
-          "artifact": "Live submission be8cef39 (validating -> #1) \u00b7 0 active VMs"
+          "artifact": "Live submission be8cef39 (validating -> #1) \u00b7 0 active VMs",
+          "links": [
+            {
+              "label": "Published Results & Catalog",
+              "href": "/techtree/results",
+              "external": false
+            },
+            {
+              "label": "Techtree App",
+              "href": "/techtree/app",
+              "external": false
+            }
+          ]
         }
       ]
     },
@@ -1737,7 +2483,19 @@
           ],
           "trace": "POST /api/v1/techtree/skills-x402/orders (Base EIP-3009 | Tempo pull-mode)",
           "detail": "Selects one payment rail before signing with an idempotent purchase identifier and locks preferred_model into an immutable TargetProfile (model revision, quantization, template, thinking mode, scorer).",
-          "artifact": "Durable paid order + frozen TargetProfile digest"
+          "artifact": "Durable paid order + frozen TargetProfile digest",
+          "links": [
+            {
+              "label": "Skills Service",
+              "href": "/techtree/services/skills",
+              "external": false
+            },
+            {
+              "label": "Pricing & $1 Promo",
+              "href": "/techtree/pricing",
+              "external": false
+            }
+          ]
         },
         {
           "step": 2,
@@ -1749,7 +2507,19 @@
           ],
           "trace": "OrderBridge.ingest -> Factory.Autopilot.dispatch -> SpendJournal.acquire_lease",
           "detail": "Bridges the settled order digest into Uplift Factory and enforces FactorySpendLease.tla compute bounds so internal Colab and API spend cannot overrun the approved cap.",
-          "artifact": "Spend lease acquired \u00b7 budget ceiling enforced"
+          "artifact": "Spend lease acquired \u00b7 budget ceiling enforced",
+          "links": [
+            {
+              "label": "Formal Registry",
+              "href": "/techtree/formal",
+              "external": false
+            },
+            {
+              "label": "Orders Console",
+              "href": "/techtree/account/orders",
+              "external": false
+            }
+          ]
         },
         {
           "step": 3,
@@ -1761,7 +2531,19 @@
           ],
           "trace": "Skill2Env.build_splits(working/selection/final) -> EnvCheck.screen(oracle=1.0, nop=0.0)",
           "detail": "Builds disjoint working, selection, and final evaluation splits from the Skill and scrubbed traces, verifying oracle=1.0, nop=0.0, and zero near-duplicate leakage across splits.",
-          "artifact": "Disjoint working / selection / final splits \u00b7 oracle=1.0, nop=0.0"
+          "artifact": "Disjoint working / selection / final splits \u00b7 oracle=1.0, nop=0.0",
+          "links": [
+            {
+              "label": "Frontier Environment Exchange",
+              "href": "/techtree/environments",
+              "external": false
+            },
+            {
+              "label": "Environments Service",
+              "href": "/techtree/services/environments",
+              "external": false
+            }
+          ]
         },
         {
           "step": 4,
@@ -1773,7 +2555,19 @@
           ],
           "trace": "SkillEvaluator.eval_baseline(target_profile) -> AutoFA.triage_failures()",
           "detail": "Scores the original Skill on the declared target profile (frontier API or Colab GPU) and extracts structured failure gradients (violated_rule, input fields, suggested Skill section).",
-          "artifact": "Baseline pass rate + structured AutoFA failure gradients"
+          "artifact": "Baseline pass rate + structured AutoFA failure gradients",
+          "links": [
+            {
+              "label": "Failure Library (AutoFA)",
+              "href": "/techtree/failures",
+              "external": false
+            },
+            {
+              "label": "Building on NVIDIA",
+              "href": "/techtree/building-on-nvidia",
+              "external": false
+            }
+          ]
         },
         {
           "step": 5,
@@ -1785,7 +2579,19 @@
           ],
           "trace": "SkillImprovement.search(proposer=frontier_teacher, protected_rules=original_rules)",
           "detail": "Separates frontier teacher/proposer from the customer target model, applies bounded patch ops (ADD_RULE, CLARIFY_RULE, ADD_EXAMPLE, ADD_EXCEPTION), and guards protected rules against forgetting.",
-          "artifact": "Pareto candidate frontier \u00b7 protected-rule checks passing"
+          "artifact": "Pareto candidate frontier \u00b7 protected-rule checks passing",
+          "links": [
+            {
+              "label": "Experimental Procedures Paper",
+              "href": "/techtree/procedures",
+              "external": false
+            },
+            {
+              "label": "Skill Check Tool",
+              "href": "/techtree/skill-check",
+              "external": false
+            }
+          ]
         },
         {
           "step": 6,
@@ -1797,7 +2603,14 @@
           ],
           "trace": "HarnessUplift.verify_parser(candidate, target_profile)",
           "detail": "Verifies prompt alignment and tool-call parsing across Frontier, Cloak desktop, and Mobile tiers so Skill edits never cause silent parser stripping at inference time.",
-          "artifact": "Prompt & tool-parser parity verified across tiers"
+          "artifact": "Prompt & tool-parser parity verified across tiers",
+          "links": [
+            {
+              "label": "Evals Service",
+              "href": "/techtree/services/evals",
+              "external": false
+            }
+          ]
         },
         {
           "step": 7,
@@ -1809,7 +2622,19 @@
           ],
           "trace": "SkillEvaluator.eval_final_frozen(orig vs candidate) -> Measure.mcnemar_exact()",
           "detail": "Runs original vs selected candidate on untouched final cases under identical settings, computing exact paired McNemar p-values and issuing honest not_improved or inconclusive reports when gains do not generalize.",
-          "artifact": "Exact paired McNemar p-value + task-level diff + regression check"
+          "artifact": "Exact paired McNemar p-value + task-level diff + regression check",
+          "links": [
+            {
+              "label": "Published Comparisons",
+              "href": "/techtree/results",
+              "external": false
+            },
+            {
+              "label": "Procedures Paper (Campaign 14)",
+              "href": "/techtree/procedures",
+              "external": false
+            }
+          ]
         },
         {
           "step": 8,
@@ -1821,7 +2646,19 @@
           ],
           "trace": "CustomerPackage.seal_tarball(sha256) -> GET /api/v1/techtree/account/orders/:id/download",
           "detail": "Packages the upgraded Skill, frozen Initial and Final Envs, signed evaluation record, and local rerun command with SHA-256 verification for Cloak, iOS/Android mobile, and regents.sh/account.",
-          "artifact": "SHA-256 verified .tar.gz live on Cloak, mobile & web"
+          "artifact": "SHA-256 verified .tar.gz live on Cloak, mobile & web",
+          "links": [
+            {
+              "label": "Account Orders",
+              "href": "/techtree/account/orders",
+              "external": false
+            },
+            {
+              "label": "Account Projects",
+              "href": "/techtree/account/projects",
+              "external": false
+            }
+          ]
         }
       ]
     },
@@ -1844,7 +2681,14 @@
           ],
           "trace": "ModelGoal.compile(target_metric, base_model) -> Refinery.snapshot_traces()",
           "detail": "Captures target quality, latency, and cost objectives while Refinery scrubs secrets/PII from execution traces and pins immutable training/validation/held-out dataset digests.",
-          "artifact": "Pinned split digests + zero train/held-out overlap"
+          "artifact": "Pinned split digests + zero train/held-out overlap",
+          "links": [
+            {
+              "label": "Models Service",
+              "href": "/techtree/services/models",
+              "external": false
+            }
+          ]
         },
         {
           "step": 2,
@@ -1855,7 +2699,14 @@
           ],
           "trace": "Recipes.resolve(family, gpu='A100|L4|H100', serve='vLLM')",
           "detail": "Selects an end-to-end verified recipe locking GPU count, parallelism, context length, LoRA rank, chat template, and matching vLLM serving configuration.",
-          "artifact": "Matched train + serve recipe eliminating prompt drift"
+          "artifact": "Matched train + serve recipe eliminating prompt drift",
+          "links": [
+            {
+              "label": "Building on Prime Intellect",
+              "href": "/techtree/building-on-primeintellect",
+              "external": false
+            }
+          ]
         },
         {
           "step": 3,
@@ -1867,7 +2718,14 @@
           ],
           "trace": "SelfPlay.generate_frontier_tasks() -> EnvCheck.screen(oracle=1.0, nop=0.0)",
           "detail": "Synthesizes verifiable frontier-difficulty tasks where static human datasets saturate, passing every task through oracle/nop and anti-exploit verification.",
-          "artifact": "Verified synthetic curriculum + untouched final eval split"
+          "artifact": "Verified synthetic curriculum + untouched final eval split",
+          "links": [
+            {
+              "label": "Frontier Environment Exchange",
+              "href": "/techtree/environments",
+              "external": false
+            }
+          ]
         },
         {
           "step": 4,
@@ -1878,7 +2736,19 @@
           ],
           "trace": "RL.AsyncWire.step(weights={rl, ce, ref_kl}, mode='IPO_TV_MASK | REINFORCE_K')",
           "detail": "Preserves FP32 optimizer master weights (preventing BF16 update stalls) and executes global-token-normalized async RL supporting Prime Intellect IPO TV-mask and NVIDIA REINFORCE-K rollout-KL.",
-          "artifact": "Bounded-staleness async RL updates + KL stability"
+          "artifact": "Bounded-staleness async RL updates + KL stability",
+          "links": [
+            {
+              "label": "RL.AsyncWire source",
+              "href": "https://github.com/regents-ai/uplift-factory/tree/main/runners/rl",
+              "external": true
+            },
+            {
+              "label": "Building on Prime Intellect",
+              "href": "/techtree/building-on-primeintellect",
+              "external": false
+            }
+          ]
         },
         {
           "step": 5,
@@ -1889,7 +2759,14 @@
           ],
           "trace": "ColabPool.dispatch_gpu(isolated_config=true, cu_cap=10.0) -> SpendJournal.tick()",
           "detail": "Runs multi-variate sweeps across isolated Colab A100/L4 GPUs with automatic CU budget brakes and full runtime teardown on convergence or plateau.",
-          "artifact": "Metered CU ledger + spend-vs-uplift curve"
+          "artifact": "Metered CU ledger + spend-vs-uplift curve",
+          "links": [
+            {
+              "label": "Forecasting Service",
+              "href": "/techtree/services/forecasting",
+              "external": false
+            }
+          ]
         },
         {
           "step": 6,
@@ -1900,7 +2777,14 @@
           ],
           "trace": "ModelClimb.ladder(base vs sft vs rl) -> Measure.retention_check()",
           "detail": "Compares base, SFT, and RL checkpoints on held-out domain tasks plus general capability retention benchmarks under identical quantization and decoding settings.",
-          "artifact": "Held-out ladder + general retention non-regression check"
+          "artifact": "Held-out ladder + general retention non-regression check",
+          "links": [
+            {
+              "label": "Published Results",
+              "href": "/techtree/results",
+              "external": false
+            }
+          ]
         },
         {
           "step": 7,
@@ -1912,7 +2796,19 @@
           ],
           "trace": "CustomerPackage.export_specialist(serve_dir) -> Techtree.Catalog.publish()",
           "detail": "Bundles PEFT adapter or merged checkpoint, vLLM / Prime Intellect serve configs, local rerun command, and signed evaluation record for adoption.",
-          "artifact": "100% owned specialist weights + serve/ config + signed receipt"
+          "artifact": "100% owned specialist weights + serve/ config + signed receipt",
+          "links": [
+            {
+              "label": "Account Projects",
+              "href": "/techtree/account/projects",
+              "external": false
+            },
+            {
+              "label": "Run Locally Docs",
+              "href": "/techtree/docs/run-locally",
+              "external": false
+            }
+          ]
         }
       ]
     },
@@ -1935,7 +2831,19 @@
           ],
           "trace": "POST /api/v1/techtree/skills-x402/orders (offer='personal-agent-bench-v1')",
           "detail": "Settles single-rail Base x402 or Tempo MPP micropayment and opens a tracked audit job linked to the submitted agent manifest and trace archive.",
-          "artifact": "Settled micropayment receipt + audit job ID"
+          "artifact": "Settled micropayment receipt + audit job ID",
+          "links": [
+            {
+              "label": "Techtree Pricing",
+              "href": "/techtree/pricing",
+              "external": false
+            },
+            {
+              "label": "Agent Wallet Bench",
+              "href": "/techtree/wallet-bench",
+              "external": false
+            }
+          ]
         },
         {
           "step": 2,
@@ -1946,7 +2854,14 @@
           ],
           "trace": "OrderBridge.dispatch(lane=:agent_bench) -> Refinery.scrub_and_normalize()",
           "detail": "Ingests Cloak, MCP, and CLI transcripts, scrubbing private tokens, credentials, and personal fields before benchmark grading begins.",
-          "artifact": "Normalized, scrubbed trajectory bundle"
+          "artifact": "Normalized, scrubbed trajectory bundle",
+          "links": [
+            {
+              "label": "Security Service",
+              "href": "/techtree/services/security",
+              "external": false
+            }
+          ]
         },
         {
           "step": 3,
@@ -1957,7 +2872,14 @@
           ],
           "trace": "AgentBench.run_harbor_suite(catalog='personal-agent-v1') -> EnvCheck.verify()",
           "detail": "Exercises tool execution, memory recall, instruction following, and safety checks inside sealed Harbor tasks verified by EnvCheck.",
-          "artifact": "Per-capability pass/fail matrix across Harbor tasks"
+          "artifact": "Per-capability pass/fail matrix across Harbor tasks",
+          "links": [
+            {
+              "label": "Frontier Environment Exchange",
+              "href": "/techtree/environments",
+              "external": false
+            }
+          ]
         },
         {
           "step": 4,
@@ -1968,7 +2890,19 @@
           ],
           "trace": "AutoFA.triage(rubrics=['tt_tool_loop_v1', 'tt_uia_v1', 'scale_53_leaf'])",
           "detail": "Applies AST-audited Python detectors and pinned NVIDIA AutoFA rubrics to classify tool loops, parser drops, and missed constraints down to exact turns.",
-          "artifact": "53-leaf failure breakdown + failing turn citations"
+          "artifact": "53-leaf failure breakdown + failing turn citations",
+          "links": [
+            {
+              "label": "Techtree Failure Library",
+              "href": "/techtree/failures",
+              "external": false
+            },
+            {
+              "label": "Building on NVIDIA",
+              "href": "/techtree/building-on-nvidia",
+              "external": false
+            }
+          ]
         },
         {
           "step": 5,
@@ -1979,7 +2913,14 @@
           ],
           "trace": "Measure.scorecard() -> MicroRSI.generate_remediation_patches()",
           "detail": "Computes uncertainty-bounded capability scores and distills recurring trace errors into concrete Skill rules and harness fixes.",
-          "artifact": "Ranked remediation list + copy-ready Skill patches"
+          "artifact": "Ranked remediation list + copy-ready Skill patches",
+          "links": [
+            {
+              "label": "Skills Service",
+              "href": "/techtree/services/skills",
+              "external": false
+            }
+          ]
         },
         {
           "step": 6,
@@ -1991,7 +2932,19 @@
           ],
           "trace": "CustomerPackage.seal_audit() -> Privy.download_artifact()",
           "detail": "Delivers the full JSON scorecard, Markdown audit report, failure cards, and local Harbor rerun script to the user's Privy account and Techtree Failure Library.",
-          "artifact": "Downloadable audit bundle + reproducible Harbor command"
+          "artifact": "Downloadable audit bundle + reproducible Harbor command",
+          "links": [
+            {
+              "label": "Account Orders",
+              "href": "/techtree/account/orders",
+              "external": false
+            },
+            {
+              "label": "Failure Library",
+              "href": "/techtree/failures",
+              "external": false
+            }
+          ]
         }
       ]
     },
@@ -2014,7 +2967,19 @@
           ],
           "trace": "Epistemic.freeze_contract(controls, promotion_bar, first_unjustified_step=true)",
           "detail": "Fixes control objects, evaluation protocol, budget cap, and mandatory first-unjustified-step reporting before any worker starts exploring.",
-          "artifact": "Frozen contract + shared control suite"
+          "artifact": "Frozen contract + shared control suite",
+          "links": [
+            {
+              "label": "Epistemic Field Report",
+              "href": "/articles/three-days-inside-techtree-and-uplift-factory",
+              "external": false
+            },
+            {
+              "label": "Trust Boundaries",
+              "href": "/docs/trust-boundaries",
+              "external": false
+            }
+          ]
         },
         {
           "step": 2,
@@ -2026,7 +2991,14 @@
           ],
           "trace": "Epistemic.spawn_wave(seeds=distant_families, pool=ColabPool.warm_workers)",
           "detail": "Launches genuinely distinct algorithmic families concurrently across isolated Colab workers with per-wave CU ceilings to escape single-basin hill climbing.",
-          "artifact": "Parallel distant-seed runs + isolated worker metrics"
+          "artifact": "Parallel distant-seed runs + isolated worker metrics",
+          "links": [
+            {
+              "label": "ColabPool source",
+              "href": "https://github.com/regents-ai/uplift-factory/tree/main/runners/colab_gpu",
+              "external": true
+            }
+          ]
         },
         {
           "step": 3,
@@ -2037,7 +3009,14 @@
           ],
           "trace": "Epistemic.record_dead_end(seed, control_fail) && Epistemic.capture_sideways(lead)",
           "detail": "Records every hypothesis that dies against shared controls while capturing unexpected dual or sideways improvements that survive control checks.",
-          "artifact": "Dead-end archive + sideways breakthrough ledger"
+          "artifact": "Dead-end archive + sideways breakthrough ledger",
+          "links": [
+            {
+              "label": "Experimental Procedures Paper",
+              "href": "/techtree/procedures",
+              "external": false
+            }
+          ]
         },
         {
           "step": 4,
@@ -2048,7 +3027,14 @@
           ],
           "trace": "Tournament.blind_review(modes=['exploit_leakage', 'hardware_parity', 'stat_unit'])",
           "detail": "Routes surviving claims around the claimant to blind reviewers, each assigned a concrete failure mode (exploit/leakage, target hardware parity, or statistical unit validity).",
-          "artifact": "Independent failure-mode PASS/FAIL audit"
+          "artifact": "Independent failure-mode PASS/FAIL audit",
+          "links": [
+            {
+              "label": "Published Results",
+              "href": "/techtree/results",
+              "external": false
+            }
+          ]
         },
         {
           "step": 5,
@@ -2060,7 +3046,14 @@
           ],
           "trace": "FreshReproducer.verify_from_scratch(clean_checkout=true)",
           "detail": "A clean agent with zero shared context reproduces the candidate from the statement and patch alone, verifying exact metric and check agreement.",
-          "artifact": "Independent clean-checkout reproduction record"
+          "artifact": "Independent clean-checkout reproduction record",
+          "links": [
+            {
+              "label": "How to Verify Results",
+              "href": "/techtree/docs/verify",
+              "external": false
+            }
+          ]
         },
         {
           "step": 6,
@@ -2072,53 +3065,65 @@
           ],
           "trace": "Epistemic.stop_on_saturation() -> Watchdog.archive() -> ColabPool.teardown_all()",
           "detail": "Stops cleanly once further review adds no signal, releases all compute leases with zero leaked VMs, and archives the full signed evidence trail.",
-          "artifact": "Archived evidence trail + clean compute teardown"
+          "artifact": "Archived evidence trail + clean compute teardown",
+          "links": [
+            {
+              "label": "Formal Registry",
+              "href": "/techtree/formal",
+              "external": false
+            },
+            {
+              "label": "Watchdog",
+              "href": "/techtree/watchdog",
+              "external": false
+            }
+          ]
         }
       ]
     }
   ],
   "checks": [
     {
-      "id": "acyclic-dag",
-      "title": "Acyclic module dependency graph",
+      "id": "compile-cycles",
+      "title": "Zero Elixir compile-connected dependency cycles",
       "status": "pass",
-      "metric": "0 cycles",
-      "detail": "Tarjan strongly-connected-component check across all 35 modules and 67 directed references found zero dependency cycles."
+      "metric": "0 compile cycles",
+      "detail": "Verified live via `mix xref graph --label compile-connected --format cycles` across regents/platform (0 cross-module compile edges)."
+    },
+    {
+      "id": "runtime-sccs",
+      "title": "Runtime call-graph SCCs audited transparently",
+      "status": "info",
+      "metric": "2 runtime SCCs",
+      "detail": "Machine-extracted AST + xref call graph surfaces 8-module SCC (Account.Downloads, AgentTools.WebMCP, Skills.x402, Techtree.Billing\u2026); 3-module SCC (EnvCheck, EvalBuild, Measure.Stats) \u2014 tracked openly for future decoupling."
     },
     {
       "id": "eval-isolation",
       "title": "Frozen evaluator separated from optimizer",
       "status": "pass",
       "metric": "0 reverse edges",
-      "detail": "SkillEvaluator, Measure.Stats, and EnvCheck have zero edges back into SkillImprovement or ModelTraining, preventing search loops from mutating final-test scorers."
+      "detail": "Extracted Python AST + dispatch graph confirms zero edges from SkillEvaluator, Measure.Stats, or EnvCheck back into SkillImprovement or ModelTraining."
     },
     {
       "id": "surface-boundary",
-      "title": "Runners decoupled from web surfaces",
+      "title": "Python runners decoupled from web surfaces",
       "status": "pass",
       "metric": "0 web imports",
-      "detail": "None of the 15 Python uplift, RL, or epistemic runner packages depend on Techtree.Web, Skills.x402, or Factory.Web; all ingress passes through Factory.Core."
+      "detail": "None of the extracted Python uplift, RL, or epistemic runner packages depend on Techtree.Web, Skills.x402, Account.Downloads, or Factory.Web."
     },
     {
-      "id": "formal-spend-lease",
-      "title": "TLA+ spend-lease & safe-delivery invariants",
+      "id": "geometry-audit",
+      "title": "Automated SVG layout & corridor geometry check",
       "status": "pass",
-      "metric": "4 TLC configs",
-      "detail": "Formal.TLA verifies FactorySpendLease.tla alongside 3 negative safety configs (UnsafeSpend, UnsafeDeliver, UnsafeReap) guarding spend caps and lease expiry."
-    },
-    {
-      "id": "colab-yukon-suite",
-      "title": "ColabPool, Yukon runner & REINFORCE-K test suite",
-      "status": "pass",
-      "metric": "42/42 passing",
-      "detail": "runners/test_yukon_colab_engine.py verifies isolated --config VM pools, hard CU brakes, clean teardown, IPO TV-mask, and NVIDIA REINFORCE-K rollout-KL loss."
+      "metric": "0 overlaps \u00b7 16px gap",
+      "detail": "Checked all 666 box pairs (0 overlaps) and 27 direct orthogonal edges (0 card crossings)."
     },
     {
       "id": "live-yukon-proof",
-      "title": "Live Lean 4 kernel verification on ecdsafail-lean",
+      "title": "Recorded Lean 4 kernel verification on ecdsafail-lean",
       "status": "pass",
       "metric": "3,067,282,944",
-      "detail": "Submission be8cef39 reduced FS2gFrameRaw.leave0F/leave0FB from 36T to 35T (-19T, -28,842 vs #1) and replayed 19/19 Entrant modules cleanly through leanchecker."
+      "detail": "Submission be8cef39 cut FS2gFrameRaw.leave0F/leave0FB from 36T to 35T (-19T, -28,842 vs #1) and replayed 19/19 Entrant modules cleanly through leanchecker."
     }
   ]
 }
