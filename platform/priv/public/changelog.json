@@ -3280,6 +3280,65 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "mac-0-11-9-stable-1704",
+          "date": "2026-12-21",
+          "version": "Mac 0.11.9 Stable & Beta (1704)",
+          "title": "Mac 0.11.9 Stable & Beta (1704): Extensible Menu Bar Cloud Routing, 1-Click Coding-Agent Connect, Custom 1-Hour Boundless Caps, Nanocode Boundless Sessions, 20% Off Plans & Sparkle 2.9.6 ML-DSA-65",
+          "summary": "Promoted synchronized macOS Stable + Beta 0.11.9 (tag 0.11.9-1704, commit 647c0c85c, 110 MB notarized DMG [114,767,859 bytes], SHA-256 9803d9e9079ed7c4a4e1450e59fcba3e2b2b74589fbbeb407abd64494f2a603e, installed app binary SHA-256 284e2033881d5417f4b74a0eace91ff6baaf10361a31dbd20c11bceade175b93, Apple Code Signature CDHash 13b2d760d3efd1aa8a6229166479b51efc24307f, Team 367G3Z7G3J, Sparkle 2.9.6 EdDSA delta Cloak1704-1703.delta [0.2 MB], mandatory ML-DSA-65 checksum sidecars, 4 notarized runtime packs, synced Beta app/beta-appcast.xml, and Homebrew Cask 0.11.9,1704 [a430930]). Windows 11 and Linux installers remain on their published 0.11.5 Beta tracks.",
+          "improvements": [
+            "Extensible Mac Menu Bar Cloud Routing, 1-Click Coding-Agent Connect & New Wirers: Added a master Cloud Routing ON/OFF toggle in the Mac top menu bar popover and classic status menu supporting Boundless (Tempo, Base x402, API key) and every cloud provider in Cloak, with inline Tor vs. Cloud Direct switching and per-app spending allowances (Standard, $1/$5/$10/$25, or custom USD); added a 1-click Quick Connect · Coding Agents section in Connected Apps plus native wirers for Claude Desktop (Code tab + cloak mcp-bridge), Oh My Pi (omp), T3 Desktop, and Codex.app alongside Claude Code CLI, Pi, and Antigravity.",
+            "Custom 1-Hour Boundless Caps, Nanocode Boundless Sessions & 20% Off Plans: Replaced fixed sub-dollar Boundless caps with presets plus custom USD 1-hour Base x402 and Tempo per-app budgets bounded by active SpendPolicy limits (lifting hardcoded $0.05/$0.25 per-request ceilings), enabled 1-hour Boundless sessions for Cloak Agent (Nanocode), and added a 20% Discount on Boundless LLM Plans row with posture/Tor-aware Open Web modal (Switch to Cloud Mode, Tor toggle, copy link for Tor Browser).",
+            "Base x402 Confirmation, Refund & Keychain Hardening: Added 4-RPC Base mainnet failover (mainnet.base.org, BlockPI, PublicNode, dRPC), OP Stack safe block confirmation, widened 1,000-block log scanning, automatic single-flight pending receipt and refund reconciliation across restarts with idempotent SpendLedger refund credits, 15s post-[DONE] refund trailer settlement, interactive Keychain unlock on user-approved payments (keeping unattended Connected App sessions non-interactive), and plain-English Keychain errors.",
+            "Dual Human/Agent Settings, OpenFace Hardening, Nemotron Cascade 3 & Security Upgrades: Exposed dual human/agent SettingSpec metadata via /v1/context/capabilities (uiSettings), hardened OpenFace with SafePinnedDnsResolver SSRF checks and Packing Standard v1.1 support, added tiered nvidia/Nemotron-Labs-Cascade-3-30B-A3B local model catalog entries, upgraded Sparkle to 2.9.6 with mandatory ML-DSA-65 verification across all three update stages, and upgraded rustls, time, serde_with, serde_json, katex, and wallet dependencies."
+          ],
+          "fixes": [
+            "Chat, Guarantees, Boundless, Tour, Apps & Settings Truthfulness: Hid the local-model setup pill in Cloud chat when Paranoid Mode is off; updated Guarantees to show amber Direct HTTPS when Tor is off, truthful Account attribution for API-key providers, and no false Rewrite: Review first on Direct Boundless Base; fixed duplicate USDC.e bridge tickers, quote countdown clamping, Chat header truncation, raw template URLs in model pickers, empty API-key section row, duplicate Connected Apps list, offline/Paranoid download readiness states, and Route through Tor copy; added inline Tempo Refresh, Base Export Private Key…, Boundless Tour session preservation, and docs routing through regents.sh/docs/cloak/cloud/boundless.",
+            "Refreshed signed Mac 0.11.9 Stable (1704) installer & 4 notarized runtime packs: 110 MB Apple-notarized DMG with ML-DSA-65 signed checksums and SHA-256-pinned runtime packs (Cloak-Runtime-linux-vm-5aa47a83.tar.gz, Cloak-Runtime-vmlx-252da56e.tar.gz, Cloak-Runtime-anon-funds-ppv2-84e1f071.tar.gz, Cloak-Runtime-orbio-incognito-b7a6f31d.tar.gz)."
+          ]
+        },
+        {
+          "id": "mac-0-11-8-beta-1685",
+          "date": "2026-12-20",
+          "version": "Mac 0.11.8 Beta (1685)",
+          "title": "Mac 0.11.8 Beta (1685): Boundless Base x402 & API Key, Interactive Boundless Tour, Visa Bounty Drafting & 10x Provider Upgrades",
+          "summary": "Published signed, Apple-notarized Mac 0.11.8 Beta (tag 0.11.8-1685, 108 MB DMG [113,098,226 bytes], SHA-256 3fd26da5d6a7888618b9d1b48b46fbc79bccc5fa1165ef364b52a3a0167a682e, app binary SHA-256 58893a514562eb7e1e4716a8574975c2dadc6c2ee0169d0a828454c989487fe7, CDHash f6aecb704e7e9c57063fb2e79bb2d1ba09a40264, Team 367G3Z7G3J, ML-DSA-65 checksum sidecars, and 4 notarized runtime packs) on the Beta Sparkle feed.",
+          "improvements": [
+            "Boundless Base x402, API Key & Interactive Tour: Added pay-per-request native Base USDC (x402) and prepaid Boundless API Key rails alongside Tempo MPP, separate message-review and payment confirmation, side-by-side local vs. Boundless answer comparison, and an interactive hover/click Boundless Spotlight Tour.",
+            "Visa Bounty Drafting, Antseed Verifier & 10x Upgrades: Added Visa bounty cost-vs-reward comparison and net-margin Activity reconciliation (Visa purchases remain off), @antseed/antseed-verifier pin-drift detection with 1-click owner-approved repair, and upgrades across Darkbloom, Yukon, and Pearl."
+          ],
+          "fixes": [
+            "Hardened Sparkle ML-DSA-65 .delta URL verification, POIDH macOS Tor bridge keep-alive, SEAL Sepolia parity, Yukon live MCP tool names, OpenFace worker speed, Taskmarket video upload timeout, local model uncensored filter & mlx-serve support, and unconditional lockdown/quit teardown."
+          ]
+        },
+        {
+          "id": "mac-0-11-7-stable-1636",
+          "date": "2026-12-17",
+          "version": "Mac 0.11.7 Stable (1636)",
+          "title": "Mac 0.11.7 Stable (1636): Sphere Gallery Hover Polish, Work Pinned Notifications & Antseed/Pearl Refinements",
+          "summary": "Published signed, Apple-notarized Mac 0.11.7 Stable (tag 0.11.7-1636, 107 MB DMG [111,793,651 bytes], SHA-256 1d249355843cce139ecd5bcd0c2f68b0cc440bf6e92e75811a730de39db4d9f3, app binary SHA-256 66e4f414261676ebecf345f4bcbdf4902f7e2fb171373102b924bd48ed1ba56d, CDHash a12ef751e27fc09861aa87623663e899536441e0, Team 367G3Z7G3J, ML-DSA-65 checksum sidecars, Sparkle deltas from 1634 and 1632, and 4 notarized runtime packs).",
+          "improvements": [
+            "Sphere Gallery & Work Sidebar Polish: Redesigned Cloud, Work, Private, and Regents gallery cards so Pin, External Link, and Open reveal cleanly on hover with a blue pinned-card corner notch, renamed Work's Pinned & Active section to Pinned, and added blue notification dots jumping straight to pending proposals.",
+            "Antseed, Pearl & Chat Polish: Updated Antseed and Pearl copy and branding, aligned Chat ETH deposit setup card clearance, preserved Anon Inference indicator dots when Tor is paused, and noted Tor-protected runtime pack updates."
+          ],
+          "fixes": [
+            "Ignored cloak-desktop crash logs inside sh.regents.cloak diagnostics and refreshed signed Mac 0.11.7 Stable runtime packs."
+          ]
+        },
+        {
+          "id": "mac-0-11-6-stable-1634",
+          "date": "2026-12-17",
+          "version": "Mac 0.11.6 Stable (1634)",
+          "title": "Mac 0.11.6 Stable (1634): Pearl/Antseed/NEAR/Venice 10x, Arcium Blackthorn & MegaETH Gray.ai, Taskmarket Visa TAP, Monerium & Gnosis VPN, and 21 Lean 4 Theorems",
+          "summary": "Published signed, Apple-notarized Mac 0.11.6 Stable (tag 0.11.6-1634, 106 MB DMG [110,722,546 bytes], SHA-256 949d458f189d3cad7d6cfb8e376881540bd4c31b03d4594931c19b6daff02313, app binary SHA-256 c93592f3cc2e6e47505928d2fe10d3384d8afd52888a55456350a1d74620b571, CDHash 72a0b3128f8563be229100e2be4454e5c4fb8687, Team 367G3Z7G3J, ML-DSA-65 checksum sidecars, and 4 notarized runtime packs), expanding the catalog to 22 routes (20 provider groups), 165 MCP tools across 23 domains, 50 TLA+ models (233 configs), 6 Z3 checks, and 21 Lean 4 CloakPPv2 theorems.",
+          "improvements": [
+            "Flagship Cloud & Work 10x + New Providers: Shipped Pearl 10x, Antseed 10x, NEAR AI 10x, Venice 10x, Malibu 10x, Arkhai SCM 10x, and Bio/Molecule/marimo 10x alongside Arcium Blackthorn (+5 MCP tools), MegaETH Gray.ai (+4 MCP tools), Taskmarket native Visa TAP signing & media bounty studio, and Work → Visa Preview.",
+            "Private Rails, SIWA & Formal Proofs: Added Monerium SEPA Instant ↔ EURe (+4 MCP tools), Gnosis VPN HOPR Mixnet (+4 MCP tools), Tacit/STARFISH 10x (+1 MCP tool), SIWA MCP (+4 MCP tools), Aztec Revolut handoff preview, Privacy Pools v2 ENSIP-10 over Tor, and expanded CloakPPv2 Lean 4 proofs from 13 to 21 theorems (0 sorryAx)."
+          ],
+          "fixes": [
+            "Patched 14 high/critical dependency CVEs, removed rolling/crossfade blur on live macOS download progress text, hardened Darkbloom loopback URL checks and paranoid-mode/lockdown teardowns, and added Uncensored/Abliterated local model filtering."
+          ]
+        },
+        {
           "id": "three-os-0-11-5-1517",
           "date": "2026-12-16",
           "version": "Mac 0.11.5 Stable (1517) · Windows & Linux 0.11.5 Beta",

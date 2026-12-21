@@ -34,15 +34,15 @@ brew install --cask regents-ai/tap/regents-cloak
 
 Download the image and `SHA256SUMS.txt` from the **same [GitHub release](https://github.com/regents-ai/cloak/releases)**. Compare the hash for your exact filename before opening the disk image. If it differs, stop.
 
-**Example for build 1517 only.** These values match [0.11.5-1517](https://github.com/regents-ai/cloak/releases/tag/0.11.5-1517) and its [checksums](https://github.com/regents-ai/cloak/releases/download/0.11.5-1517/SHA256SUMS.txt). For any other build, use its own filename and published values.
+**Example for build 1704 only.** These values match [0.11.9-1704](https://github.com/regents-ai/cloak/releases/tag/0.11.9-1704) and its [checksums](https://github.com/regents-ai/cloak/releases/download/0.11.9-1704/SHA256SUMS.txt). For any other build, use its own filename and published values.
 
-   - **DMG (`Regents-Cloak-0.11.5-1517.dmg`, `106,785,266` bytes / `102 MB`):** SHA-256 `f4672158138fc3907211bee9a31cbf7477a97e3e929dc4b730b422a1d81f7656`
-   - **Installed app binary (`Cloak.app/Contents/MacOS/RegentsCloak`):** SHA-256 `9a6d2317accc5ad1c36fcfce42c813a325b4a2195fde084a4c29bf4377d949c3`
-   - **Apple Code Signature `CDHash`:** `c2034dd91c25d7eef3f272748688031c4e5716b9` (`Team ID 367G3Z7G3J`; optional ML-DSA-65 checksum sidecars await interactive key enrollment)
-   - **Four notarized runtime packs:** `Cloak-Runtime-linux-vm-af4e6bf5.tar.gz`, `Cloak-Runtime-vmlx-1ed514e7.tar.gz`, `Cloak-Runtime-anon-funds-ppv2-f1799ac5.tar.gz`, `Cloak-Runtime-orbio-incognito-3e826557.tar.gz`
+   - **DMG (`Regents-Cloak-0.11.9-1704.dmg`, `114,767,859` bytes / `110 MB`):** SHA-256 `9803d9e9079ed7c4a4e1450e59fcba3e2b2b74589fbbeb407abd64494f2a603e`
+   - **Installed app binary (`Cloak.app/Contents/MacOS/RegentsCloak`):** SHA-256 `284e2033881d5417f4b74a0eace91ff6baaf10361a31dbd20c11bceade175b93`
+   - **Apple Code Signature `CDHash`:** `13b2d760d3efd1aa8a6229166479b51efc24307f` (`Team ID 367G3Z7G3J`; ML-DSA-65 signed checksum sidecars `checksums.json.mldsa65.sig` and `SHA256SUMS.txt.mldsa65.sig` included)
+   - **Four notarized runtime packs:** `Cloak-Runtime-linux-vm-5aa47a83.tar.gz`, `Cloak-Runtime-vmlx-252da56e.tar.gz`, `Cloak-Runtime-anon-funds-ppv2-84e1f071.tar.gz`, `Cloak-Runtime-orbio-incognito-b7a6f31d.tar.gz`
 
 ```bash
-dmg="$HOME/Downloads/Regents-Cloak-0.11.5-1517.dmg"
+dmg="$HOME/Downloads/Regents-Cloak-0.11.9-1704.dmg"
 shasum -a 256 "$dmg"
 codesign --verify --strict --verbose=2 "$dmg"
 codesign -dvv "$dmg"

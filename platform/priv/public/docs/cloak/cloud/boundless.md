@@ -2,7 +2,7 @@
 
 **[Boundless](https://boundless.network)** gives you frontier cloud models—including **Anthropic Claude** and top reasoning models—inside Cloak across three rails: **Tempo `USDC.e` (MPP)**, **Base `USDC` (x402)**, and a **Boundless API Key**. Pay per prompt without a card or subscription, or save **20% on prepaid Boundless LLM plans** with promo code **`CLOAK`** ([claim 20% off](https://inference.boundless.network/plans?promo=CLOAK))—all behind Cloak's automatic secret blocking, local PII masking, and optional Tor routing.
 
-*Base x402, Boundless API Key, custom 1-hour session caps, Cloak Agent (Nanocode) sessions, and the macOS menu bar toggle ship in **Cloak `0.11.9` Beta** on macOS and unify across **macOS, Windows, and Linux in `0.12.0`**.*
+*Base x402, Boundless API Key, custom 1-hour session caps, Cloak Agent (Nanocode) sessions, and the macOS menu bar toggle ship in **Cloak `0.11.9` Stable & Beta** on macOS and unify across **macOS, Windows, and Linux in `0.12.0`**.*
 
 ## Three ways to run Boundless
 
