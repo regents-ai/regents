@@ -3,7 +3,7 @@ defmodule Regents.Siwa.LocalReadVerifierTest do
 
   alias Elixir.Siwa.{HybridRequestAuth, LocalSigner, PostQuantum, RequestAuth}
   alias Regents.Siwa, as: SiwaDomain
-  alias Regents.Siwa.{LocalReadVerifier, SiteLeasePolicy}
+  alias Regents.Siwa.{LeaseStateSync, LocalReadVerifier, SiteLeasePolicy}
 
   setup_all do
     if Process.whereis(LocalReadVerifier) == nil do
@@ -48,11 +48,26 @@ defmodule Regents.Siwa.LocalReadVerifierTest do
     assert schedule.action == :sync_all
     assert schedule.queue == :siwa_leases
     assert schedule.cron == "* * * * *"
+    assert schedule.max_attempts == 3
     assert schedule.worker_module_name == Regents.Siwa.SiteLeasePolicy.Workers.SyncAll
 
     # Authorization denies non-System actors by default
     assert {:error, %Ash.Error.Forbidden{}} =
              SiwaDomain.list_site_lease_policies(actor: %{id: "random-user"})
+  end
+
+  test "LeaseStateSync retries transient transport/5xx errors without retrying auth failures" do
+    opts = LeaseStateSync.default_http_opts("sk_test_secret")
+    retry_fn = Keyword.fetch!(opts, :retry)
+    req = Req.new(url: "https://siwa.regents.sh/api/shared/siwa/lease-state")
+
+    assert Keyword.get(opts, :max_retries) == 2
+    assert Keyword.get(opts, :receive_timeout) == 5_000
+    assert {:delay, 250} = retry_fn.(req, %Req.TransportError{reason: :closed})
+    assert {:delay, 250} = retry_fn.(req, %Req.TransportError{reason: :timeout})
+    assert {:delay, 250} = retry_fn.(req, %Req.Response{status: 503})
+    assert false == retry_fn.(req, %Req.Response{status: 401})
+    assert false == retry_fn.(req, %Req.Response{status: 403})
   end
 
   test "ecc_only: verifies leased reads locally with secp256k1 and blocks 8A forged sigs, path tampers, replays, and POSTs" do

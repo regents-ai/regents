@@ -13,6 +13,9 @@ defmodule Regents.Siwa.LeaseStateSync do
   require Logger
 
   @timeout_ms 5_000
+  @retry_base_ms 250
+  @retry_max_ms 2_000
+  @max_retries 2
 
   @doc """
   AshOban scheduled-action entry point (`SiteLeasePolicy` `:sync_all`).
@@ -62,7 +65,7 @@ defmodule Regents.Siwa.LeaseStateSync do
       {:ok, record}
     else
       {:error, reason} = err ->
-        Logger.warning("SIWA lease-state sync failed: #{inspect(reason)}")
+        Logger.warning("SIWA lease-state sync failed: #{RegentHttp.format_error(reason)}")
         err
 
       other ->
@@ -87,14 +90,7 @@ defmodule Regents.Siwa.LeaseStateSync do
   end
 
   defp default_http_get(url, server_key) do
-    case Req.get(url,
-           headers: [
-             {"authorization", "Bearer " <> server_key},
-             {"accept", "application/json"}
-           ],
-           receive_timeout: @timeout_ms,
-           retry: false
-         ) do
+    case RegentHttp.get(url, default_http_opts(server_key)) do
       {:ok, %Req.Response{status: 200, body: body}} when is_map(body) ->
         {:ok, body}
 
@@ -104,6 +100,21 @@ defmodule Regents.Siwa.LeaseStateSync do
       {:error, reason} ->
         {:error, reason}
     end
+  end
+
+  @doc false
+  @spec default_http_opts(String.t()) :: keyword()
+  def default_http_opts(server_key) when is_binary(server_key) do
+    [
+      headers: [
+        {"authorization", "Bearer " <> server_key},
+        {"accept", "application/json"}
+      ],
+      receive_timeout: @timeout_ms,
+      retry: RegentHttp.transient_retry(base_ms: @retry_base_ms, max_ms: @retry_max_ms),
+      max_retries: @max_retries,
+      retry_log_level: false
+    ]
   end
 
   defp build_attrs(data) do

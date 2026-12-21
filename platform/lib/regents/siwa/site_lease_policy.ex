@@ -34,6 +34,7 @@ defmodule Regents.Siwa.SiteLeasePolicy do
       schedule :sync_all, "* * * * *" do
         action :sync_all
         queue(:siwa_leases)
+        max_attempts(3)
         worker_module_name(__MODULE__.Workers.SyncAll)
       end
     end
