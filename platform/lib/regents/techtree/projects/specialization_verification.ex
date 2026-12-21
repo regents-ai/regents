@@ -38,6 +38,7 @@ defmodule Regents.Techtree.Projects.SpecializationVerification do
   @flaw_gate_schema_version "techtree.flaw-gate.v1"
   @file_path "rerun/specialization_verification.json"
   @max_bytes 262_144
+  @max_rerun_test_bytes 524_288
 
   @strategy_classes ~w(baseline apo_skill sft_weights rl_weights)
   @strategy_methods ~w(
@@ -155,10 +156,10 @@ defmodule Regents.Techtree.Projects.SpecializationVerification do
   @spec extract_and_verify(map(), map() | nil, String.t() | nil) ::
           {:ok, map() | nil} | {:error, String.t()}
   def extract_and_verify(files, rerun_test, verdict) when is_map(files) do
-    embedded = embedded_verification(rerun_test)
-    expected_sha = embedded_sha(rerun_test)
-
-    with {:ok, from_file, file_bytes} <- decode_file(files[@file_path]),
+    with {:ok, resolved_rerun} <- resolve_rerun_test(rerun_test, files),
+         {:ok, embedded} <- embedded_verification(resolved_rerun),
+         expected_sha = embedded_sha(resolved_rerun),
+         {:ok, from_file, file_bytes} <- decode_file(files[@file_path]),
          :ok <- check_sha_binding(expected_sha, file_bytes),
          {:ok, chosen} <- reconcile_sources(from_file, embedded) do
       verify_optional(chosen, verdict, files)
@@ -285,8 +286,37 @@ defmodule Regents.Techtree.Projects.SpecializationVerification do
   # Source extraction & digest binding
   # ---------------------------------------------------------------------------
 
-  defp embedded_verification(%{"specialization_verification" => %{} = map}), do: map
-  defp embedded_verification(_other), do: nil
+  defp resolve_rerun_test(%{} = rerun_test, _files), do: {:ok, rerun_test}
+
+  defp resolve_rerun_test(nil, files) do
+    case Map.get(files, "rerun/test.json") do
+      nil ->
+        {:ok, nil}
+
+      bytes when is_binary(bytes) and byte_size(bytes) > @max_rerun_test_bytes ->
+        {:error, "rerun/test.json is over 512 KB."}
+
+      bytes when is_binary(bytes) ->
+        case Manifest.decode_unique(bytes, "rerun/test.json") do
+          {:ok, %{} = map} -> {:ok, map}
+          {:ok, _other} -> {:error, "rerun/test.json must be a JSON object."}
+          {:error, reason} -> {:error, reason}
+        end
+
+      _other ->
+        {:ok, nil}
+    end
+  end
+
+  defp resolve_rerun_test(_other, _files), do: {:ok, nil}
+
+  defp embedded_verification(%{"specialization_verification" => nil}), do: {:ok, nil}
+  defp embedded_verification(%{"specialization_verification" => %{} = map}), do: {:ok, map}
+
+  defp embedded_verification(%{"specialization_verification" => _other}),
+    do: {:error, "rerun/test.json specialization_verification must be a JSON object."}
+
+  defp embedded_verification(_other), do: {:ok, nil}
 
   defp embedded_sha(%{"specialization_verification_sha256" => sha}) when is_binary(sha), do: sha
   defp embedded_sha(_other), do: nil
