@@ -15,6 +15,7 @@ defmodule Regents.Techtree.ModelClimb.Proof do
 
   alias Regents.Techtree.Canonical
   alias Regents.Techtree.Catalog.Digest
+  alias Regents.Techtree.Projects.SpecializationVerification
 
   @proof_version "techtree.model-climb.proof.v1alpha1"
   @object_version "techtree.model-climb.v1alpha1"
@@ -22,7 +23,8 @@ defmodule Regents.Techtree.ModelClimb.Proof do
   @maximum_objects 64
 
   @kinds ~w(ModelStudySpec DatasetRelease BenchmarkRelease TrainingRecipe ResolvedModelPlan
-            ModelArtifact TrainingAttempt ModelUpliftReport ServiceComparisonReport DeploymentRelease)
+            ModelArtifact TrainingAttempt ModelUpliftReport ServiceComparisonReport DeploymentRelease
+            SpecializationVerification)
 
   @results %{
     "execution" => ~w(succeeded failed cancelled indeterminate),
@@ -37,12 +39,13 @@ defmodule Regents.Techtree.ModelClimb.Proof do
 
   @typedoc "A checked proof: what the site records about it."
   @type t :: %{
-          report_digest: String.t(),
-          signer_key_id: String.t(),
-          request_digest: String.t(),
-          results: map(),
-          paired_outcomes: map(),
-          proof: binary()
+          required(:report_digest) => String.t(),
+          required(:signer_key_id) => String.t(),
+          required(:request_digest) => String.t(),
+          required(:results) => map(),
+          required(:paired_outcomes) => map(),
+          required(:proof) => binary(),
+          optional(:specialization_verification) => map()
         }
 
   @typedoc "The first check that did not hold, and why."
@@ -61,16 +64,18 @@ defmodule Regents.Techtree.ModelClimb.Proof do
          :ok <- carried(payload, objects),
          {:ok, report} <- report(payload, objects),
          :ok <- references(report, objects),
-         :ok <- attestation(report) do
-      {:ok,
-       %{
-         report_digest: report["digest"],
-         signer_key_id: payload["signer"]["key_id"],
-         request_digest: Digest.hash_bytes(canonical),
-         results: report["spec"]["results"],
-         paired_outcomes: report["spec"]["paired_outcomes"],
-         proof: canonical
-       }}
+         :ok <- attestation(report),
+         {:ok, spec_verif} <- specialization_verification(report, objects) do
+      base = %{
+        report_digest: report["digest"],
+        signer_key_id: payload["signer"]["key_id"],
+        request_digest: Digest.hash_bytes(canonical),
+        results: report["spec"]["results"],
+        paired_outcomes: report["spec"]["paired_outcomes"],
+        proof: canonical
+      }
+
+      {:ok, maybe_put_spec_verif(base, spec_verif)}
     end
   end
 
@@ -316,6 +321,82 @@ defmodule Regents.Techtree.ModelClimb.Proof do
         "attestation",
         "an uploaded report's attestation is participant; Techtree gives the other levels itself"
       )
+
+  # 9. Optional signed SpecializationVerification DAG node bound to the report.
+  defp specialization_verification(report, objects) do
+    case Enum.filter(Map.values(objects), &(&1["kind"] == "SpecializationVerification")) do
+      [] ->
+        {:ok, nil}
+
+      [%{"spec" => %{"report" => report_digest} = spec}] ->
+        verify_spec_object(report, report_digest, Map.delete(spec, "report"))
+
+      [_malformed] ->
+        refuse(
+          "specialization_verification",
+          "SpecializationVerification spec must name the report digest it audits"
+        )
+
+      _many ->
+        refuse(
+          "specialization_verification",
+          "a proof may carry at most one SpecializationVerification object"
+        )
+    end
+  end
+
+  defp verify_spec_object(%{"digest" => expected} = report, actual, payload)
+       when expected == actual do
+    verdict = report_to_package_verdict(report["spec"]["results"])
+
+    with :ok <- SpecializationVerification.verify(payload, verdict),
+         :ok <- check_report_veto_alignment(report["spec"]["results"], payload) do
+      {:ok, payload}
+    else
+      {:error, message} when is_binary(message) ->
+        refuse("specialization_verification", message)
+
+      {:error, %{check: _, message: _}} = refusal ->
+        refusal
+    end
+  end
+
+  defp verify_spec_object(_report, _actual, _payload) do
+    refuse(
+      "specialization_verification",
+      "SpecializationVerification report digest does not match the manifest report"
+    )
+  end
+
+  defp check_report_veto_alignment(results, payload) do
+    cond do
+      SpecializationVerification.hard_vetoed?(payload) and
+          (results["release_gate"] == "pass" or results["outcome"] == "uplift") ->
+        refuse(
+          "specialization_verification",
+          "an Auditor hard_veto or rejected flaw gate cannot coexist with uplift or passing release_gate"
+        )
+
+      SpecializationVerification.baseline_retained?(payload) and results["outcome"] == "uplift" ->
+        refuse(
+          "specialization_verification",
+          "baseline_retained cannot coexist with outcome uplift"
+        )
+
+      true ->
+        :ok
+    end
+  end
+
+  defp report_to_package_verdict(%{"outcome" => "uplift", "release_gate" => "pass"}),
+    do: "improved"
+
+  defp report_to_package_verdict(%{"outcome" => "inconclusive"}), do: "inconclusive"
+  defp report_to_package_verdict(%{"release_gate" => "insufficient_evidence"}), do: "inconclusive"
+  defp report_to_package_verdict(_results), do: "not_improved"
+
+  defp maybe_put_spec_verif(map, nil), do: map
+  defp maybe_put_spec_verif(map, verif), do: Map.put(map, :specialization_verification, verif)
 
   # -- Helpers ------------------------------------------------------------
 

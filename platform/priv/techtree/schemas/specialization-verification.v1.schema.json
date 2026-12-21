@@ -1,0 +1,495 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://regents.sh/schemas/techtree/specialization-verification.v1.schema.json",
+  "title": "Techtree Specialization Verification & DAG Provenance (v1)",
+  "description": "Receipt-grounded independent Auditor verdict, automated data-hygiene & group-split integrity attestations, APO vs. SFT vs. RL vs. untuned-baseline strategy provenance, and zero-tolerance single-flaw evaluation gate for Techtree Uplift packages and DAG nodes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "node_provenance",
+    "auditor",
+    "data_hygiene",
+    "strategy_provenance",
+    "flaw_gate"
+  ],
+  "$defs": {
+    "Digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "FlawCode": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9_]{1,63}$"
+    },
+    "StrategyClass": {
+      "type": "string",
+      "enum": ["baseline", "apo_skill", "sft_weights", "rl_weights"]
+    },
+    "StrategyMethod": {
+      "type": "string",
+      "enum": [
+        "untuned_baseline",
+        "apo_skill_opt",
+        "skill_rewrite",
+        "gepa_pareto",
+        "skillopt",
+        "sft_lora",
+        "dpo_lora",
+        "rl_dr_grpo",
+        "ipo_grpo",
+        "codebase_rl",
+        "custom"
+      ]
+    },
+    "RelativePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^(?!\\/)(?!\\.\\.)(?!.*\\/\\.\\.(\\/|$))(?!.*\\\\).+$"
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "techtree.specialization-verification.v1"
+    },
+    "node_provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "node_id",
+        "task_fingerprint",
+        "parent_node_digest",
+        "baseline_node_digest",
+        "evaluated_split_sha256"
+      ],
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "task_fingerprint": {
+          "$ref": "#/$defs/Digest"
+        },
+        "parent_node_digest": {
+          "anyOf": [{ "$ref": "#/$defs/Digest" }, { "type": "null" }]
+        },
+        "baseline_node_digest": {
+          "anyOf": [{ "$ref": "#/$defs/Digest" }, { "type": "null" }]
+        },
+        "evaluated_split_sha256": {
+          "$ref": "#/$defs/Digest"
+        }
+      }
+    },
+    "auditor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "independent",
+        "auditor_id",
+        "auditor_model",
+        "distinct_from_proposer",
+        "verdict",
+        "checked_at",
+        "sandbox_receipt_digests",
+        "claimed_metrics_grounded",
+        "data_hazards_addressed",
+        "flaw_codes",
+        "veto_reason"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "techtree.auditor-receipt.v1"
+        },
+        "independent": {
+          "type": "boolean"
+        },
+        "auditor_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "auditor_model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "distinct_from_proposer": {
+          "type": "boolean"
+        },
+        "verdict": {
+          "type": "string",
+          "enum": ["pass", "hard_veto"]
+        },
+        "checked_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sandbox_receipt_digests": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "sha256", "kind"],
+            "properties": {
+              "path": {
+                "$ref": "#/$defs/RelativePath"
+              },
+              "sha256": {
+                "$ref": "#/$defs/Digest"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "baseline_eval",
+                  "candidate_eval",
+                  "eda_hygiene",
+                  "adversarial_stress",
+                  "oracle_nop"
+                ]
+              }
+            }
+          }
+        },
+        "claimed_metrics_grounded": {
+          "type": "boolean"
+        },
+        "data_hazards_addressed": {
+          "type": "boolean"
+        },
+        "flaw_codes": {
+          "type": "array",
+          "maxItems": 128,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/FlawCode"
+          }
+        },
+        "veto_reason": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 2000 },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "data_hygiene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "status",
+        "split_sha256",
+        "group_split_integrity",
+        "deduplication",
+        "class_imbalance",
+        "context_length_outliers",
+        "hazards_detected"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "techtree.data-hygiene.v1"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pass", "flagged", "fail"]
+        },
+        "split_sha256": {
+          "$ref": "#/$defs/Digest"
+        },
+        "group_split_integrity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "checked",
+            "group_key",
+            "group_overlap_count",
+            "exact_overlap_count",
+            "near_duplicate_overlap_count"
+          ],
+          "properties": {
+            "checked": { "type": "boolean" },
+            "group_key": {
+              "anyOf": [
+                { "type": "string", "minLength": 1, "maxLength": 120 },
+                { "type": "null" }
+              ]
+            },
+            "group_overlap_count": { "type": "integer", "minimum": 0 },
+            "exact_overlap_count": { "type": "integer", "minimum": 0 },
+            "near_duplicate_overlap_count": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "deduplication": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "checked",
+            "raw_rows",
+            "deduped_rows",
+            "exact_duplicates_removed",
+            "near_duplicates_removed"
+          ],
+          "properties": {
+            "checked": { "type": "boolean" },
+            "raw_rows": { "type": "integer", "minimum": 0 },
+            "deduped_rows": { "type": "integer", "minimum": 0 },
+            "exact_duplicates_removed": { "type": "integer", "minimum": 0 },
+            "near_duplicates_removed": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "class_imbalance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "checked",
+            "imbalanced",
+            "minority_class_share",
+            "selected_metric",
+            "metric_overridden",
+            "metric_justification"
+          ],
+          "properties": {
+            "checked": { "type": "boolean" },
+            "imbalanced": { "type": "boolean" },
+            "minority_class_share": {
+              "anyOf": [
+                { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                { "type": "null" }
+              ]
+            },
+            "selected_metric": {
+              "type": "string",
+              "enum": [
+                "accuracy",
+                "macro_f1",
+                "balanced_accuracy",
+                "pr_auc",
+                "pass_rate",
+                "brier",
+                "crps",
+                "mcc",
+                "custom"
+              ]
+            },
+            "metric_overridden": { "type": "boolean" },
+            "metric_justification": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          }
+        },
+        "context_length_outliers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "checked",
+            "max_tokens_observed",
+            "outlier_threshold_tokens",
+            "outlier_count",
+            "action_taken"
+          ],
+          "properties": {
+            "checked": { "type": "boolean" },
+            "max_tokens_observed": { "type": "integer", "minimum": 0 },
+            "outlier_threshold_tokens": { "type": "integer", "minimum": 1 },
+            "outlier_count": { "type": "integer", "minimum": 0 },
+            "action_taken": {
+              "type": "string",
+              "enum": ["none", "flagged", "truncated_blocked", "excluded_audited"]
+            }
+          }
+        },
+        "hazards_detected": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        }
+      }
+    },
+    "strategy_provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "strategy_class",
+        "selected_strategy",
+        "strategy_method",
+        "baseline_retained",
+        "retention_reason",
+        "routing_rationale",
+        "candidates_evaluated"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "techtree.strategy-provenance.v1"
+        },
+        "strategy_class": {
+          "$ref": "#/$defs/StrategyClass"
+        },
+        "selected_strategy": {
+          "$ref": "#/$defs/StrategyClass"
+        },
+        "strategy_method": {
+          "$ref": "#/$defs/StrategyMethod"
+        },
+        "baseline_retained": {
+          "type": "boolean"
+        },
+        "retention_reason": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 1000 },
+            { "type": "null" }
+          ]
+        },
+        "routing_rationale": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "candidates_evaluated": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "strategy_class",
+              "strategy_method",
+              "primary_metric_value",
+              "selected",
+              "receipt_sha256"
+            ],
+            "properties": {
+              "strategy_class": { "$ref": "#/$defs/StrategyClass" },
+              "strategy_method": { "$ref": "#/$defs/StrategyMethod" },
+              "primary_metric_value": { "type": "number" },
+              "selected": { "type": "boolean" },
+              "receipt_sha256": { "$ref": "#/$defs/Digest" }
+            }
+          }
+        }
+      }
+    },
+    "flaw_gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "policy",
+        "status",
+        "flaw_count",
+        "flaw_codes",
+        "deterministic_checks",
+        "calibrated_autorater",
+        "adversarial_stress_test"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "techtree.flaw-gate.v1"
+        },
+        "policy": {
+          "const": "zero_tolerance_single_flaw"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pass", "rejected"]
+        },
+        "flaw_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "flaw_codes": {
+          "type": "array",
+          "maxItems": 128,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/FlawCode"
+          }
+        },
+        "deterministic_checks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "status", "detail"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "status": { "type": "string", "enum": ["pass", "fail"] },
+              "detail": { "type": "string", "minLength": 1, "maxLength": 1000 }
+            }
+          }
+        },
+        "calibrated_autorater": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "status",
+            "judge_family",
+            "calibration_agreement",
+            "flip_rate"
+          ],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "status": { "type": "string", "enum": ["not_applicable", "pass", "fail"] },
+            "judge_family": {
+              "anyOf": [
+                { "type": "string", "minLength": 1, "maxLength": 160 },
+                { "type": "null" }
+              ]
+            },
+            "calibration_agreement": {
+              "anyOf": [
+                { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                { "type": "null" }
+              ]
+            },
+            "flip_rate": {
+              "anyOf": [
+                { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                { "type": "null" }
+              ]
+            }
+          }
+        },
+        "adversarial_stress_test": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "status",
+            "personas_tested",
+            "trial_count",
+            "flaw_count"
+          ],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "status": { "type": "string", "enum": ["not_applicable", "pass", "fail"] },
+            "personas_tested": {
+              "type": "array",
+              "maxItems": 64,
+              "items": { "type": "string", "minLength": 1, "maxLength": 120 }
+            },
+            "trial_count": { "type": "integer", "minimum": 0 },
+            "flaw_count": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    }
+  }
+}

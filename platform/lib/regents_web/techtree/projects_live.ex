@@ -729,6 +729,18 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       env_evolution={@manifest["env_evolution"] || @order_live_progress["env_evolution"]}
     />
 
+    <SkillInsights.specialization_verification_card
+      :if={
+        is_map(@manifest["specialization_verification"]) or
+          is_map(@order_live_progress["specialization_verification"])
+      }
+      id="project-specialization-verification"
+      verification={
+        @manifest["specialization_verification"] ||
+          @order_live_progress["specialization_verification"]
+      }
+    />
+
     <SkillInsights.case_flip_matrix
       :if={@project.line == :skills and is_list(@manifest["cases"])}
       id="project-cases"

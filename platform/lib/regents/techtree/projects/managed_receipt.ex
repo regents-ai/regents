@@ -4,11 +4,40 @@ defmodule Regents.Techtree.Projects.ManagedReceipt do
   and rerun files in its delivery. Previously delivered packages keep their format.
   """
 
+  alias Regents.Techtree.Projects.SpecializationVerification
+
   def check(line, verdict, receipt, files) do
-    if not contains_cost_key?(receipt) and valid?(line, verdict, receipt, files),
-      do: :ok,
-      else:
+    with false <- contains_cost_key?(receipt),
+         {:ok, spec_verif} <-
+           SpecializationVerification.extract_and_verify(files, receipt, verdict),
+         true <- valid?(line, verdict, receipt, files, spec_verif) do
+      :ok
+    else
+      _ ->
         {:error, "The measured #{line} result and rerun files must support the stated verdict."}
+    end
+  end
+
+  defp valid?(line, verdict, receipt, files, spec_verif) do
+    if SpecializationVerification.hard_vetoed?(spec_verif) and
+         verdict in ["improved", "pass_bar_met", "completed"] do
+      false
+    else
+      valid_line?(line, verdict, receipt, files, spec_verif)
+    end
+  end
+
+  defp valid_line?(:models, verdict, %{"kind" => "model"} = receipt, files, spec_verif) do
+    valid_model?(
+      verdict,
+      receipt,
+      files,
+      SpecializationVerification.baseline_retained?(spec_verif)
+    )
+  end
+
+  defp valid_line?(line, verdict, receipt, files, _spec_verif) do
+    valid?(line, verdict, receipt, files)
   end
 
   defp valid?(
@@ -148,44 +177,7 @@ defmodule Regents.Techtree.Projects.ManagedReceipt do
     end
   end
 
-  defp valid?(
-         :models,
-         verdict,
-         %{
-           "kind" => "model",
-           "inference_prompt_mode" => mode,
-           "source_weights" => %{"revision" => revision},
-           "cases" => cases,
-           "repeats" => repeats,
-           "held_out_result" => %{
-             "solved" => scores,
-             "p_value" => p,
-             "level" => level,
-             "training_bar" => bar
-           }
-         } = receipt,
-         files
-       ) do
-    with true <- mode in ["no_skill", "with_skill"] and pinned?(revision),
-         true <- matching_cases?(cases, scores, repeats) and probability?(bar),
-         true <-
-           Enum.all?(scores, fn
-             {_, %{"before" => a, "after" => b}} -> count?(a, repeats) and count?(b, repeats)
-             _ -> false
-           end),
-         true <-
-           present?(files, [
-             "rerun/customer_test.py",
-             "serve/check_prompt_mode.py",
-             "serve/merge_lora.py",
-             "serve/vllm.sh"
-           ]),
-         true <- openshell_valid?(Map.get(receipt, "openshell"), files),
-         true <- Enum.all?(cases, &present?(files, ["cases/held-out/#{&1}.json"])) do
-      gain = Enum.sum(for {_, row} <- scores, do: row["after"] - row["before"])
-      supported?(verdict, gain / (length(cases) * repeats), bar, p, level)
-    end
-  end
+  defp valid?(:models, verdict, receipt, files), do: valid_model?(verdict, receipt, files, false)
 
   defp valid?(
          :forecasting,
@@ -233,6 +225,51 @@ defmodule Regents.Techtree.Projects.ManagedReceipt do
   end
 
   defp valid?(_, _, _, _), do: false
+
+  defp valid_model?(
+         verdict,
+         %{
+           "kind" => "model",
+           "inference_prompt_mode" => mode,
+           "source_weights" => %{"revision" => revision},
+           "cases" => cases,
+           "repeats" => repeats,
+           "held_out_result" => %{
+             "solved" => scores,
+             "p_value" => p,
+             "level" => level,
+             "training_bar" => bar
+           }
+         } = receipt,
+         files,
+         baseline_retained?
+       ) do
+    required_serve =
+      if baseline_retained?,
+        do: ["rerun/customer_test.py", "serve/check_prompt_mode.py", "serve/vllm.sh"],
+        else: [
+          "rerun/customer_test.py",
+          "serve/check_prompt_mode.py",
+          "serve/merge_lora.py",
+          "serve/vllm.sh"
+        ]
+
+    with true <- mode in ["no_skill", "with_skill"] and pinned?(revision),
+         true <- matching_cases?(cases, scores, repeats) and probability?(bar),
+         true <-
+           Enum.all?(scores, fn
+             {_, %{"before" => a, "after" => b}} -> count?(a, repeats) and count?(b, repeats)
+             _ -> false
+           end),
+         true <- present?(files, required_serve),
+         true <- openshell_valid?(Map.get(receipt, "openshell"), files),
+         true <- Enum.all?(cases, &present?(files, ["cases/held-out/#{&1}.json"])) do
+      gain = Enum.sum(for {_, row} <- scores, do: row["after"] - row["before"])
+      supported?(verdict, gain / (length(cases) * repeats), bar, p, level)
+    end
+  end
+
+  defp valid_model?(_, _, _, _), do: false
 
   defp eval_verdict_supported?("exact", verdict, _receipt, solved, cases, repeats, bar) do
     passed = Enum.sum(solved) / (length(cases) * repeats) >= bar

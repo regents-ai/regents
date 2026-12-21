@@ -122,6 +122,7 @@ defmodule RegentsWeb.Techtree.AgentAccountController do
       adoption_md: manifest["adoption_md"],
       skill_patch: manifest["skill_patch"],
       env_evolution: manifest["env_evolution"],
+      specialization_verification: manifest["specialization_verification"],
       deployment_recommendation: deployment_recommendation(project, adoption_rows),
       rerun_test: rerun_test,
       scoring: if(is_map(rerun_test), do: rerun_test["scoring"]),
@@ -138,6 +139,33 @@ defmodule RegentsWeb.Techtree.AgentAccountController do
         browser_download_url: url(~p"/techtree/account/projects/#{project.id}/package")
       }
     })
+  end
+
+  defp deployment_recommendation(
+         %{manifest: %{"specialization_verification" => %{} = sv}} = project,
+         adoption_rows
+       ) do
+    cond do
+      Regents.Techtree.Projects.SpecializationVerification.hard_vetoed?(sv) ->
+        reason = get_in(sv, ["auditor", "veto_reason"]) || "flagged by independent auditor"
+        "Do NOT deploy: blocked by independent auditor (#{reason})."
+
+      Regents.Techtree.Projects.SpecializationVerification.baseline_retained?(sv) ->
+        reason =
+          get_in(sv, ["strategy_provenance", "retention_reason"]) || "did not beat baseline"
+
+        "Keep your untuned baseline: #{reason}."
+
+      true ->
+        deployment_recommendation(
+          Map.put(
+            project,
+            :manifest,
+            Map.delete(project.manifest, "specialization_verification")
+          ),
+          adoption_rows
+        )
+    end
   end
 
   defp deployment_recommendation(%{line: :skills, verdict: verdict}, adoption_rows) do

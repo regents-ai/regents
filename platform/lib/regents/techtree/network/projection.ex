@@ -133,7 +133,24 @@ defmodule Regents.Techtree.Network.Projection do
         "run" => entry.verification_checks_run,
         "passed" => entry.verification_checks_passed
       },
+      "strategy_provenance" => strategy_provenance(entry),
       "claims" => claims(entry)
+    }
+  end
+
+  defp strategy_provenance(%PublicationEntry{} = entry) do
+    verdict = Verdict.of(entry.assessment)
+
+    strategy_class =
+      if is_binary(entry.skill_digest) and entry.skill_digest != "",
+        do: "apo_skill",
+        else: "sft_weights"
+
+    %{
+      "strategy_class" => strategy_class,
+      "selected_strategy" => if(verdict == :improved, do: strategy_class, else: "baseline"),
+      "baseline_retained" => verdict != :improved,
+      "parent_node_digest" => entry.assessment.rerun_of
     }
   end
 end

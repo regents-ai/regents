@@ -351,6 +351,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
     |> maybe_put_map("skill_patch", pkg.skill_patch)
     |> maybe_put_map("adoption_md", pkg.adoption_md)
     |> maybe_put_map("env_evolution", pkg.env_evolution)
+    |> maybe_put_map("specialization_verification", pkg.specialization_verification)
   end
 
   defp build_order_skill_diff(%Order{lane: :skills} = order, manifest, artifacts)
@@ -661,6 +662,18 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                   env_evolution={
                     (@delivered_manifest && @delivered_manifest["env_evolution"]) ||
                       (@order.live_progress || %{})["env_evolution"]
+                  }
+                />
+
+                <SkillInsights.specialization_verification_card
+                  :if={
+                    is_map(@delivered_manifest && @delivered_manifest["specialization_verification"]) or
+                      is_map((@order.live_progress || %{})["specialization_verification"])
+                  }
+                  id="track-specialization-verification"
+                  verification={
+                    (@delivered_manifest && @delivered_manifest["specialization_verification"]) ||
+                      (@order.live_progress || %{})["specialization_verification"]
                   }
                 />
 

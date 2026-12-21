@@ -22,7 +22,7 @@ defmodule Regents.Techtree.Projects.Package do
   """
 
   alias Regents.Techtree.Factory.PilotTrace
-  alias Regents.Techtree.Projects.Manifest
+  alias Regents.Techtree.Projects.{Manifest, SpecializationVerification}
   alias Regents.Techtree.Projects.Package.Verified
 
   # 128 MiB compressed / 256 MiB unpacked for 4B–8B LoRA adapter handovers.
@@ -103,6 +103,9 @@ defmodule Regents.Techtree.Projects.Package do
          final_cases <- extract_final_cases(files),
          {:ok, env_evolution} <- extract_env_evolution(files),
          {:ok, rerun_test} <- rerun_test(manifest, files),
+         {:ok, spec_verif} <-
+           SpecializationVerification.extract_and_verify(files, rerun_test, manifest["verdict"]),
+         :ok <- check_model_adapter_requirement(line, files, spec_verif),
          :ok <- check_receipt(line, rerun_test),
          :ok <- check_managed(line, manifest, rerun_test, files, opts),
          :ok <- check_qualification(manifest, rerun_test, files, opts) do
@@ -120,7 +123,8 @@ defmodule Regents.Techtree.Projects.Package do
          original_skill_md: original_skill_md,
          selected_skill_md: selected_skill_md,
          final_cases: final_cases,
-         env_evolution: env_evolution
+         env_evolution: env_evolution,
+         specialization_verification: spec_verif
        }}
     end
   end
@@ -910,6 +914,21 @@ defmodule Regents.Techtree.Projects.Package do
       _ -> {:error, "The package belongs to a different order or has no matching order receipt."}
     end
   end
+
+  defp check_model_adapter_requirement(:models, files, spec_verif) do
+    has_adapter? =
+      Map.has_key?(files, "adapter/adapter_config.json") and
+        Map.has_key?(files, "adapter/adapter_model.safetensors")
+
+    if has_adapter? or SpecializationVerification.baseline_retained?(spec_verif) do
+      :ok
+    else
+      {:error,
+       "Models packages without adapter weights require verified specialization_verification with baseline_retained: true."}
+    end
+  end
+
+  defp check_model_adapter_requirement(_line, _files, _spec_verif), do: :ok
 
   defp check_managed(:model_climb, manifest, receipt, files, _opts) do
     Regents.Techtree.Projects.ManagedReceipt.check(

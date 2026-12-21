@@ -34,7 +34,7 @@ defmodule Regents.Techtree.Factory do
   }
 
   alias Regents.Techtree.Factory.Order.DeliverPackage
-  alias Regents.Techtree.Projects.Package
+  alias Regents.Techtree.Projects.{Package, SpecializationVerification}
 
   @max_intake_bytes 5_242_880
   @max_intake_base64 4 * div(@max_intake_bytes + 2, 3) + 64
@@ -1408,7 +1408,11 @@ defmodule Regents.Techtree.Factory do
              actor: actor
            ) do
         {:ok, staged} ->
-          staged = maybe_publish_staged_fileverse(staged, verified, sha, actor)
+          staged =
+            staged
+            |> maybe_record_specialization_progress(verified.specialization_verification, actor)
+            |> maybe_publish_staged_fileverse(verified, sha, actor)
+
           final = maybe_auto_release_x402(staged, verified, bytes, sha, job, actor)
           broadcast_order_update(final)
           {:ok, final}
@@ -1422,37 +1426,81 @@ defmodule Regents.Techtree.Factory do
     end
   end
 
-  defp maybe_auto_release_x402(staged, verified, bytes, sha, job, %SystemActor{} = actor) do
-    if Order.self_serve?(staged) and SelfServe.auto_release_enabled?(staged.offer) and
-         is_nil(staged.disputed_at) do
-      verdict = verified.manifest["verdict"]
-      explanation = auto_release_explanation(verdict)
+  defp maybe_record_specialization_progress(order, nil, _actor), do: order
 
-      input = %{
-        handoff_explanation: explanation,
-        include_trace: false,
-        package_bytes: bytes,
-        expected_sha256: sha,
-        external_job_id: job
-      }
+  defp maybe_record_specialization_progress(order, spec_verif, %SystemActor{} = actor) do
+    summary = SpecializationVerification.public_summary(spec_verif)
+    vetoed? = SpecializationVerification.hard_vetoed?(spec_verif)
 
-      case release_pilot(staged, input, actor: actor) do
-        {:ok, delivered} ->
-          enqueue_stripe_refund_if_due(delivered)
+    msg =
+      cond do
+        vetoed? ->
+          reason = summary["veto_reason"] || "Methodological flaw flagged by independent auditor."
+          "Independent auditor held package for review: #{reason}"
 
-          delivered
-          |> maybe_publish_delivered_fileverse(bytes, actor)
-          |> maybe_record_delivered_progress(verdict, actor)
+        summary["baseline_retained"] == true ->
+          "Independent auditor passed: untuned baseline retained (#{summary["retention_reason"]})."
 
-        {:error, reason} ->
-          Logger.warning(
-            "self-serve auto-release failed for order_id=#{staged.id} offer=#{staged.offer}; leaving in :review for founder handoff. reason=#{inspect(reason)}"
-          )
-
-          staged
+        true ->
+          "Independent auditor passed (strategy: #{summary["strategy_class"]}, 0 flaws)."
       end
-    else
-      staged
+
+    attrs = %{
+      stage: if(vetoed?, do: "review", else: "auditor"),
+      message: msg,
+      specialization_verification: spec_verif
+    }
+
+    case push_order_progress(order, attrs, actor: actor) do
+      {:ok, updated} -> updated
+      _ -> order
+    end
+  end
+
+  defp maybe_auto_release_x402(staged, verified, bytes, sha, job, %SystemActor{} = actor) do
+    cond do
+      SpecializationVerification.hard_vetoed?(verified.specialization_verification) ->
+        Logger.warning(
+          "self-serve auto-release blocked by independent auditor hard_veto for order_id=#{staged.id} offer=#{staged.offer}; leaving in :review."
+        )
+
+        staged
+
+      Order.self_serve?(staged) and SelfServe.auto_release_enabled?(staged.offer) and
+          is_nil(staged.disputed_at) ->
+        verdict = verified.manifest["verdict"]
+
+        baseline_retained? =
+          SpecializationVerification.baseline_retained?(verified.specialization_verification)
+
+        explanation = auto_release_explanation(verdict, baseline_retained?)
+
+        input = %{
+          handoff_explanation: explanation,
+          include_trace: false,
+          package_bytes: bytes,
+          expected_sha256: sha,
+          external_job_id: job
+        }
+
+        case release_pilot(staged, input, actor: actor) do
+          {:ok, delivered} ->
+            enqueue_stripe_refund_if_due(delivered)
+
+            delivered
+            |> maybe_publish_delivered_fileverse(bytes, actor)
+            |> maybe_record_delivered_progress(verdict, actor)
+
+          {:error, reason} ->
+            Logger.warning(
+              "self-serve auto-release failed for order_id=#{staged.id} offer=#{staged.offer}; leaving in :review for founder handoff. reason=#{inspect(reason)}"
+            )
+
+            staged
+        end
+
+      true ->
+        staged
     end
   end
 
@@ -1475,19 +1523,23 @@ defmodule Regents.Techtree.Factory do
     end
   end
 
-  defp auto_release_explanation("improved"),
+  defp auto_release_explanation(_verdict, true),
+    do:
+      "Automated verification complete: tuning did not beat the held-out baseline, so the untuned baseline was explicitly retained. Full manual refund eligibility applies under the promo terms."
+
+  defp auto_release_explanation("improved", false),
     do:
       "Automated verification passed: the revised Skill improved held-out accuracy and passed package integrity checks."
 
-  defp auto_release_explanation("not_improved"),
+  defp auto_release_explanation("not_improved", false),
     do:
       "Automated verification complete: the held-out comparison did not confirm an improvement over your original Skill. Full manual refund eligibility applies under the promo terms."
 
-  defp auto_release_explanation("inconclusive"),
+  defp auto_release_explanation("inconclusive", false),
     do:
       "Automated verification complete: the held-out comparison was statistically inconclusive. Full manual refund eligibility applies under the promo terms."
 
-  defp auto_release_explanation(_),
+  defp auto_release_explanation(_, false),
     do:
       "Automated verification complete: your verified Skill Uplift package and report are ready."
 
