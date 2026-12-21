@@ -920,11 +920,24 @@ defmodule Regents.Techtree.Projects.Package do
       Map.has_key?(files, "adapter/adapter_config.json") and
         Map.has_key?(files, "adapter/adapter_model.safetensors")
 
-    if has_adapter? or SpecializationVerification.baseline_retained?(spec_verif) do
-      :ok
-    else
-      {:error,
-       "Models packages without adapter weights require verified specialization_verification with baseline_retained: true."}
+    has_plan? =
+      Map.has_key?(files, "plan/rl.toml") or
+        (Map.has_key?(files, "plan/sft.toml") and Map.has_key?(files, "plan/dataset/train.jsonl"))
+
+    cond do
+      SpecializationVerification.baseline_retained?(spec_verif) ->
+        :ok
+
+      not has_adapter? ->
+        {:error,
+         "Models packages without adapter weights require verified specialization_verification with baseline_retained: true."}
+
+      not has_plan? ->
+        {:error,
+         "In manifest.json, files must list plan/rl.toml or both plan/sft.toml and plan/dataset/train.jsonl."}
+
+      true ->
+        :ok
     end
   end
 

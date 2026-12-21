@@ -463,7 +463,7 @@ defmodule Regents.Techtree.Projects.Manifest do
 
   defp baseline_retention_candidate?(verdict, paths) do
     verdict in ["not_improved", "inconclusive"] and
-      "rerun/specialization_verification.json" in paths
+      ("rerun/specialization_verification.json" in paths or "rerun/test.json" in paths)
   end
 
   defp service_files("forecasting", _verdict, paths), do: need_files(paths, "data/")

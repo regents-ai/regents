@@ -187,7 +187,12 @@ defmodule Regents.Techtree.Projects.SpecializationVerification do
          :ok <- check_data_hygiene(doc["data_hygiene"], doc["node_provenance"]),
          :ok <- check_flaw_gate(doc["flaw_gate"]),
          :ok <- check_auditor(doc["auditor"], doc["data_hygiene"], doc["flaw_gate"], files),
-         :ok <- check_strategy_provenance(doc["strategy_provenance"], verdict) do
+         :ok <-
+           check_strategy_provenance(
+             doc["strategy_provenance"],
+             verdict,
+             get_in(doc, ["data_hygiene", "class_imbalance", "selected_metric"])
+           ) do
       check_verdict_coupling(doc, verdict)
     end
   end
@@ -524,13 +529,29 @@ defmodule Regents.Techtree.Projects.SpecializationVerification do
     do: {:error, "data_hygiene.hazards_detected must be a list of at most 128 strings."}
 
   defp check_hygiene_consistency(hygiene) do
-    if hygiene_blocking_hazard?(hygiene) and hygiene["status"] == "pass" do
-      {:error,
-       "data_hygiene.status cannot be pass when split leakage, unaddressed class imbalance, or unhandled context outliers exist."}
-    else
-      :ok
+    cond do
+      hygiene_blocking_hazard?(hygiene) and hygiene["status"] == "pass" ->
+        {:error,
+         "data_hygiene.status cannot be pass when split leakage, unaddressed class imbalance, or unhandled context outliers exist."}
+
+      not hygiene_all_checked?(hygiene) and hygiene["status"] == "pass" ->
+        {:error,
+         "data_hygiene.status cannot be pass unless group_split_integrity, deduplication, class_imbalance, and context_length_outliers were all checked."}
+
+      true ->
+        :ok
     end
   end
+
+  defp hygiene_all_checked?(%{
+         "group_split_integrity" => %{"checked" => true},
+         "deduplication" => %{"checked" => true},
+         "class_imbalance" => %{"checked" => true},
+         "context_length_outliers" => %{"checked" => true}
+       }),
+       do: true
+
+  defp hygiene_all_checked?(_), do: false
 
   defp hygiene_blocking_hazard?(%{
          "group_split_integrity" => group,
@@ -833,6 +854,7 @@ defmodule Regents.Techtree.Projects.SpecializationVerification do
     gate["status"] == "rejected" or
       hygiene["status"] == "fail" or
       hygiene_blocking_hazard?(hygiene) or
+      not hygiene_all_checked?(hygiene) or
       not auditor_attestations_grounded?(auditor)
   end
 
@@ -848,15 +870,15 @@ defmodule Regents.Techtree.Projects.SpecializationVerification do
     auditor["flaw_codes"] != [] and non_empty_string?(auditor["veto_reason"], 2000)
   end
 
-  defp check_strategy_provenance(%{} = strat, verdict) do
+  defp check_strategy_provenance(%{} = strat, verdict, selected_metric) do
     with :ok <- check_strategy_keys_and_classes(strat),
          :ok <- check_strategy_reasons(strat),
          :ok <- check_candidates_evaluated(strat["candidates_evaluated"]) do
-      check_strategy_invariants(strat, verdict)
+      check_strategy_invariants(strat, verdict, selected_metric)
     end
   end
 
-  defp check_strategy_provenance(_, _), do: {:error, "strategy_provenance must be an object."}
+  defp check_strategy_provenance(_, _, _), do: {:error, "strategy_provenance must be an object."}
 
   defp check_strategy_keys_and_classes(strat) do
     cond do
@@ -918,11 +940,12 @@ defmodule Regents.Techtree.Projects.SpecializationVerification do
 
   defp valid_candidate?(_), do: false
 
-  defp check_strategy_invariants(strat, verdict) do
+  defp check_strategy_invariants(strat, verdict, selected_metric) do
     with :ok <- check_baseline_retention_rules(strat, verdict) do
       check_selected_candidate_alignment(
         strat["candidates_evaluated"],
-        strat["selected_strategy"]
+        strat["selected_strategy"],
+        selected_metric
       )
     end
   end
@@ -945,24 +968,46 @@ defmodule Regents.Techtree.Projects.SpecializationVerification do
     end
   end
 
-  defp check_selected_candidate_alignment(candidates, selected_strategy) do
-    has_baseline? = Enum.any?(candidates, &(&1["strategy_class"] == "baseline"))
+  defp check_selected_candidate_alignment(candidates, selected_strategy, selected_metric) do
+    baseline = Enum.find(candidates, &(&1["strategy_class"] == "baseline"))
     selected = Enum.filter(candidates, &(&1["selected"] == true))
 
-    case {has_baseline?, selected} do
-      {false, _} ->
+    case {baseline, selected} do
+      {nil, _} ->
         {:error, "strategy_provenance.candidates_evaluated must include an evaluated baseline."}
 
-      {true, [%{"strategy_class" => ^selected_strategy}]} ->
-        :ok
+      {%{} = base_entry, [%{"strategy_class" => ^selected_strategy} = sel_entry]} ->
+        check_selected_beats_baseline(selected_strategy, selected_metric, sel_entry, base_entry)
 
-      {true, [_other]} ->
+      {%{}, [_other]} ->
         {:error, "The selected candidate's strategy_class must match selected_strategy."}
 
-      {true, _} ->
+      {%{}, _} ->
         {:error, "strategy_provenance.candidates_evaluated must mark exactly one selected entry."}
     end
   end
+
+  defp check_selected_beats_baseline("baseline", _metric, _sel, _base), do: :ok
+  defp check_selected_beats_baseline(_strategy, "custom", _sel, _base), do: :ok
+
+  defp check_selected_beats_baseline(
+         _strategy,
+         metric,
+         %{"primary_metric_value" => sel_val},
+         %{"primary_metric_value" => base_val}
+       ) do
+    if metric_beats_baseline?(metric, sel_val, base_val) do
+      :ok
+    else
+      {:error,
+       "Selected non-baseline strategy (#{sel_val}) must outperform the evaluated baseline (#{base_val}) on #{metric}."}
+    end
+  end
+
+  defp metric_beats_baseline?(metric, sel_val, base_val) when metric in ["brier", "crps"],
+    do: sel_val < base_val
+
+  defp metric_beats_baseline?(_metric, sel_val, base_val), do: sel_val > base_val
 
   defp check_verdict_coupling(doc, verdict) when is_binary(verdict) do
     if hard_vetoed?(doc) and verdict in @promotion_verdicts do
