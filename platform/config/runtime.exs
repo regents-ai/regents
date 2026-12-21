@@ -368,6 +368,7 @@ techtree_stripe_opts =
       System.get_env("TECHTREE_STRIPE_EVALS_PRICE_ID") ||
         System.get_env("TECHTREE_STRIPE_AGENT_BENCH_PRICE_ID"),
     trace_autofa_price_id: System.get_env("TECHTREE_STRIPE_TRACE_AUTOFA_PRICE_ID"),
+    codebase_rl_price_id: System.get_env("TECHTREE_STRIPE_CODEBASE_RL_PRICE_ID"),
     accepted_price_ids:
       (System.get_env("TECHTREE_STRIPE_ACCEPTED_PRICE_IDS") || "")
       |> String.split(",", trim: true)

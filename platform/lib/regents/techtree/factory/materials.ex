@@ -40,6 +40,19 @@ defmodule Regents.Techtree.Factory.Materials do
          "Include at least one non-empty Harbor, NeMo Gym, nemo-relay/1, Verifiers, or JSONL trace file without submodules, Git LFS pointers, or secrets."}
   end
 
+  def check(:codebase_rl, files) do
+    has_request? =
+      Enum.any?(files, fn {path, bytes} ->
+        Path.basename(path) == "request.json" and byte_size(bytes) > 0 and text?(bytes)
+      end)
+
+    if has_request? and not Enum.any?(files, &external_source?/1),
+      do: :ok,
+      else:
+        {:error,
+         "Include a valid codebase-rl/request.json specifying repo_url, model_tier, and compute_disclosure_accepted: true without submodules, Git LFS pointers, or secrets."}
+  end
+
   def check(lane, files) do
     with {:ok, root} <- material_root(files, "description.md"),
          true <- text?(files[root <> "description.md"]),

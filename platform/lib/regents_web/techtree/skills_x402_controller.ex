@@ -407,7 +407,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       package_download_url: package_url(conn, order.id),
       status_token: status_token,
       promo: current_slot_summary(lane),
-      refund_policy: refund_policy(lane)
+      refund_policy: refund_policy(lane, order.accepted_max_cents)
     })
   end
 
@@ -469,8 +469,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp handle_submission(conn, lane, params, mode, payment_submission) do
     price_cents = resolve_lane_price_cents(lane, params)
-    autofa_mode = autofa_mode_from_params(lane, params)
-    cogs_cap_cents = SelfServe.cogs_cap_cents_for_mode(lane, autofa_mode)
+    mode_or_tier = lane_mode_or_tier_from_params(lane, params)
+    cogs_cap_cents = SelfServe.cogs_cap_cents_for_mode(lane, mode_or_tier)
 
     with :ok <- admit_rate_limit(conn),
          {:ok, treasury, stripe_mpp} <- fetch_rail_config(mode),
@@ -519,15 +519,29 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp resolve_lane_price_cents(:trace_autofa, params) do
-    SelfServe.price_cents_for_mode(:trace_autofa, autofa_mode_from_params(:trace_autofa, params))
+    SelfServe.price_cents_for_mode(
+      :trace_autofa,
+      lane_mode_or_tier_from_params(:trace_autofa, params)
+    )
+  end
+
+  defp resolve_lane_price_cents(:codebase_rl, params) do
+    SelfServe.price_cents_for_mode(
+      :codebase_rl,
+      lane_mode_or_tier_from_params(:codebase_rl, params)
+    )
   end
 
   defp resolve_lane_price_cents(lane, _params), do: SelfServe.price_cents(lane)
 
-  defp autofa_mode_from_params(:trace_autofa, %{"mode" => mode}) when is_binary(mode),
+  defp lane_mode_or_tier_from_params(:trace_autofa, %{"mode" => mode}) when is_binary(mode),
     do: mode |> String.trim() |> String.downcase()
 
-  defp autofa_mode_from_params(_, _), do: nil
+  defp lane_mode_or_tier_from_params(:codebase_rl, %{"model_tier" => tier}) when is_binary(tier),
+    do: tier |> String.trim() |> String.downcase()
+
+  defp lane_mode_or_tier_from_params(:codebase_rl, _params), do: "standard"
+  defp lane_mode_or_tier_from_params(_, _), do: nil
 
   defp maybe_put_lane_mode_pricing(buyer_attrs, :trace_autofa, material) do
     mode = material[:autofa_mode]
@@ -535,6 +549,16 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     buyer_attrs
     |> Map.put(:price_cents, SelfServe.price_cents_for_mode(:trace_autofa, mode))
     |> Map.put(:cogs_cap_cents, SelfServe.cogs_cap_cents_for_mode(:trace_autofa, mode))
+  end
+
+  defp maybe_put_lane_mode_pricing(buyer_attrs, :codebase_rl, material) do
+    tier = material[:model_tier] || "standard"
+
+    buyer_attrs
+    |> Map.put(:model_tier, tier)
+    |> Map.put(:preferred_model, material[:codebase_rl_model] || buyer_attrs[:preferred_model])
+    |> Map.put(:price_cents, SelfServe.price_cents_for_mode(:codebase_rl, tier))
+    |> Map.put(:cogs_cap_cents, SelfServe.cogs_cap_cents_for_mode(:codebase_rl, tier))
   end
 
   defp maybe_put_lane_mode_pricing(buyer_attrs, _lane, _material), do: buyer_attrs
@@ -642,6 +666,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp lane_label(:environments), do: "Environment Uplift"
   defp lane_label(:trace_autofa), do: "Trace Failure Analysis"
+  defp lane_label(:codebase_rl), do: "Tier 1 Codebase RL"
   defp lane_label(:evals), do: "Personal Agent Setup Judgment"
   defp lane_label(_), do: "Skill Uplift"
 
@@ -2656,7 +2681,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp send_order_created(conn, order, settlement, material) do
     lane = order.lane || :skills
-    emit_x402_mpp_settled_telemetry(order, lane)
+    catalog_lane = SelfServe.lane_for_offer(order.offer) || lane
+    emit_x402_mpp_settled_telemetry(order, catalog_lane)
     order = maybe_publish_initial_fileverse(order, material)
     status_token = sign_status_token(order)
     preflight = skill_preflight_for_lane(lane, order, material)
@@ -2707,8 +2733,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       package_download_url: package_url(conn, order.id),
       preflight: preflight,
       progress_summary: LiveTelemetry.summary(order.state, order.live_progress),
-      promo: current_slot_summary(lane),
-      refund_policy: refund_policy(lane)
+      promo: current_slot_summary(catalog_lane),
+      refund_policy: refund_policy(catalog_lane, order.accepted_max_cents)
     })
   end
 
@@ -3022,6 +3048,13 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp validate_archive(:trace_autofa, params) do
     case Intake.extract_trace_autofa_material(params) do
+      {:ok, material} -> {:ok, material}
+      {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
+    end
+  end
+
+  defp validate_archive(:codebase_rl, params) do
+    case Intake.extract_codebase_rl_material(params) do
       {:ok, material} -> {:ok, material}
       {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
     end
@@ -3432,9 +3465,14 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
     with {:ok, attrs} <- collect_optional_text_fields(params),
          {:ok, attrs} <- validate_optional_request_id(raw_request_id, attrs),
-         {:ok, preferred_model} <- validate_preferred_model(params["preferred_model"]),
+         {:ok, preferred_model} <-
+           validate_preferred_model(lane, params["preferred_model"], material),
          {:ok, target_effort} <-
-           validate_target_effort(params["target_effort"] || params["effort"], preferred_model),
+           validate_target_effort(
+             lane,
+             params["target_effort"] || params["effort"],
+             preferred_model
+           ),
          {:ok, repo_url} <- validate_repo_url(params["repo_url"]),
          {:ok, collateral_urls} <-
            validate_collateral_urls(params["collateral_urls"], material.has_collateral_files?) do
@@ -3458,20 +3496,28 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   defp resolve_buyer_env_mode(:trace_autofa, _params, material),
     do: material[:env_mode] || "trace_autofa:classify"
 
+  defp resolve_buyer_env_mode(:codebase_rl, _params, material),
+    do: material[:env_mode] || "codebase_rl:standard"
+
   defp resolve_buyer_env_mode(_skills, params, material) do
     if synthesize_env_requested?(params) or material[:env_mode] == "synthesized_skill2env",
       do: "synthesized_skill2env",
       else: "supplied_cases"
   end
 
-  defp validate_preferred_model(raw) do
+  defp validate_preferred_model(:codebase_rl, _raw, material),
+    do: {:ok, material[:codebase_rl_model]}
+
+  defp validate_preferred_model(_lane, raw, _material) do
     case SkillsX402Promo.validate_preferred_model(raw) do
       {:ok, model} -> {:ok, model}
       {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
     end
   end
 
-  defp validate_target_effort(raw, model_id) do
+  defp validate_target_effort(:codebase_rl, _raw, _model_id), do: {:ok, nil}
+
+  defp validate_target_effort(_lane, raw, model_id) do
     case SkillsX402Promo.validate_target_effort(raw, model_id) do
       {:ok, effort} -> {:ok, effort}
       {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
@@ -3588,7 +3634,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  defp check_promo_slots(lane) when lane in [:environments, :evals, :trace_autofa] do
+  defp check_promo_slots(lane)
+       when lane in [:environments, :evals, :trace_autofa, :codebase_rl] do
     case Outage.read(fn -> Factory.self_serve_slot_status(lane) end) do
       {:ok, {:ok, %{open: true} = promo}} -> {:ok, promo}
       {:ok, {:ok, promo}} -> {:promo_sold_out, promo}
@@ -3604,7 +3651,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
-  defp current_slot_summary(lane) when lane in [:environments, :evals, :trace_autofa] do
+  defp current_slot_summary(lane)
+       when lane in [:environments, :evals, :trace_autofa, :codebase_rl] do
     case Outage.read(fn -> Factory.self_serve_slot_status(lane) end) do
       {:ok, {:ok, promo}} -> promo
       _ -> SelfServe.slot_summary(lane, 0)
@@ -3686,6 +3734,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     cond do
       String.contains?(path, "/environments/uplift") -> :environments
       String.contains?(path, "/trace-diagnosis") -> :trace_autofa
+      String.contains?(path, "/codebase-rl") -> :codebase_rl
       String.contains?(path, "/agent-bench") -> :evals
       true -> :skills
     end
@@ -3695,10 +3744,17 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     path = conn.request_path || ""
 
     cond do
-      Regex.match?(~r{/(?:uplift|agent-bench|trace-diagnosis)/x402(?:/|\z)}, path) -> :x402
-      Regex.match?(~r{/(?:uplift|agent-bench|trace-diagnosis)/mpp(?:/|\z)}, path) -> :mpp
-      Regex.match?(~r{/(?:uplift|agent-bench|trace-diagnosis)/stripe(?:/|\z)}, path) -> :stripe
-      true -> :dual
+      Regex.match?(~r{/(?:uplift|agent-bench|trace-diagnosis|codebase-rl)/x402(?:/|\z)}, path) ->
+        :x402
+
+      Regex.match?(~r{/(?:uplift|agent-bench|trace-diagnosis|codebase-rl)/mpp(?:/|\z)}, path) ->
+        :mpp
+
+      Regex.match?(~r{/(?:uplift|agent-bench|trace-diagnosis|codebase-rl)/stripe(?:/|\z)}, path) ->
+        :stripe
+
+      true ->
+        :dual
     end
   end
 
@@ -3735,6 +3791,15 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       url(~p"/api/v1/techtree/trace-diagnosis/x402"),
       url(~p"/api/v1/techtree/trace-diagnosis/mpp"),
       url(~p"/api/v1/techtree/trace-diagnosis/stripe")
+    }
+  end
+
+  defp lane_endpoint_urls(:codebase_rl) do
+    {
+      url(~p"/api/v1/techtree/codebase-rl"),
+      url(~p"/api/v1/techtree/codebase-rl/x402"),
+      url(~p"/api/v1/techtree/codebase-rl/mpp"),
+      url(~p"/api/v1/techtree/codebase-rl/stripe")
     }
   end
 
@@ -4036,6 +4101,60 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     )
   end
 
+  defp bazaar_extension(:codebase_rl) do
+    Bazaar.build_extension(
+      method: :post,
+      body_type: "json",
+      input: %{
+        "repo_url" => "https://github.com/regents-ai/regents-cli",
+        "branch" => "main",
+        "model_tier" => "standard",
+        "preferred_model" => "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
+        "export_format" => "peft_lora",
+        "compute_disclosure_accepted" => true,
+        "max_turns" => 24,
+        "eval_attempts_k" => 8,
+        "title" => "Tier 1 Codebase RL"
+      },
+      input_schema: %{
+        "type" => "object",
+        "required" => ["repo_url", "compute_disclosure_accepted"],
+        "properties" => %{
+          "repo_url" => %{"type" => "string", "format" => "uri"},
+          "branch" => %{"type" => "string"},
+          "model_tier" => %{"type" => "string", "enum" => ["standard", "moe"]},
+          "preferred_model" => %{
+            "type" => "string",
+            "enum" => [
+              "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
+              "Qwen/Qwen3-8B",
+              "Qwen/Qwen3-14B",
+              "Qwen/Qwen3-30B-A3B",
+              "Qwen/Qwen4-35B-A3B"
+            ]
+          },
+          "export_format" => %{"type" => "string", "enum" => ["peft_lora", "nvfp4_merged"]},
+          "compute_disclosure_accepted" => %{"type" => "boolean", "const" => true},
+          "max_turns" => %{"type" => "integer", "minimum" => 6, "maximum" => 40},
+          "eval_attempts_k" => %{"type" => "integer", "minimum" => 2, "maximum" => 16},
+          "title" => %{"type" => "string"}
+        }
+      },
+      output: [
+        type: "json",
+        example: %{
+          "order_id" => "00000000-0000-4000-8000-000000000000",
+          "offer" => SelfServe.offer_for_lane(:codebase_rl),
+          "lane" => "models",
+          "state" => "paid",
+          "status_url" => "https://regents.sh/api/v1/techtree/codebase-rl/...",
+          "package_download_url" => "https://regents.sh/api/v1/techtree/codebase-rl/.../package",
+          "status_token" => "<signed-token>"
+        }
+      ]
+    )
+  end
+
   defp bazaar_extension(_skills) do
     Bazaar.build_extension(
       method: :post,
@@ -4144,7 +4263,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         payment_required: payment_required,
         mpp_challenges: serialize_mpp_challenges(mpp_challenges),
         rails: discovery_rails_for_mode(mode, treasury, cents, stripe?, stripe_url, stripe_mpp),
-        refund_policy: refund_policy(lane)
+        refund_policy: refund_policy(lane, cents)
       }
       |> maybe_put_material_digest(lane, material)
 
@@ -4165,12 +4284,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          mpp_challenges,
          treasury,
          material,
-         reason,
-         price_cents \\ nil
+         reason
        ) do
     cents =
-      price_cents ||
-        infer_challenge_price_cents(payment_required, mpp_challenges) ||
+      infer_challenge_price_cents(payment_required, mpp_challenges) ||
         SelfServe.price_cents(lane)
 
     stripe? = StripeConfig.configured?()
@@ -4198,7 +4315,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         payment_required: rejected_terms,
         mpp_challenges: serialize_mpp_challenges(mpp_challenges),
         rails: discovery_rails_for_mode(mode, treasury, cents, stripe?, stripe_url, stripe_mpp),
-        refund_policy: refund_policy(lane)
+        refund_policy: refund_policy(lane, cents)
       }
       |> maybe_put_material_digest(lane, material)
 
@@ -4277,6 +4394,21 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       scrub_secrets: material[:scrub_secrets] == true,
       redacted_secret_count: material[:redacted_secret_count] || 0,
       secret_scan: if(material[:scrub_secrets] == true, do: "redacted", else: "passed")
+    })
+  end
+
+  defp maybe_put_material_digest(body, :codebase_rl, %{sha256: sha, size: size} = material) do
+    body
+    |> Map.put(:material_sha256, sha)
+    |> Map.put(:material_size, size)
+    |> Map.put(:preflight, %{
+      lane: "models",
+      offer: "codebase-rl-v1",
+      model_tier: material[:model_tier] || "standard",
+      preferred_model: material[:codebase_rl_model] || "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
+      export_format: material[:export_format] || "peft_lora",
+      repo_url: material[:repo_url],
+      secret_scan: "passed"
     })
   end
 
@@ -4384,7 +4516,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       disputed_at: order.disputed_at,
       delivery: build_delivery_status_map(order, conn),
       refund: refund_map,
-      refund_policy: refund_policy(catalog_lane)
+      refund_policy: refund_policy(catalog_lane, order.accepted_max_cents)
     }
   end
 
@@ -4638,6 +4770,33 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     }
   end
 
+  defp archive_requirements(:codebase_rl) do
+    %{
+      format: "json",
+      allowed_tiers: ["standard", "moe"],
+      default_tier: "standard",
+      pricing_tiers: %{
+        standard:
+          "$99.00 promo (4B-14B coding specialist LoRA on Colab G4/H100 + offline Docker)",
+        moe:
+          "$299.00 promo (30B-35B MoE coding specialist LoRA on decoupled Colab G4s + offline Docker)"
+      },
+      supported_models: [
+        "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
+        "Qwen/Qwen3-8B",
+        "Qwen/Qwen3-14B",
+        "Qwen/Qwen3-30B-A3B",
+        "Qwen/Qwen4-35B-A3B"
+      ],
+      secret_protection:
+        "Automatic preflight secret blocking rejects live credentials at $0 before payment; workspace snapshots strip .git and run strictly offline.",
+      required_fields: [
+        "repo_url (public HTTPS Git repo)",
+        "compute_disclosure_accepted: true (acknowledging ephemeral Colab GPU compute)"
+      ]
+    }
+  end
+
   defp archive_requirements(_skills) do
     %{
       format: "tar.gz",
@@ -4761,6 +4920,26 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "benchmark",
           "model_under_test",
           "scrub_secrets",
+          "title"
+        ]
+      }
+    }
+  end
+
+  defp discovery_input_modes(:codebase_rl) do
+    %{
+      inline_json: %{
+        description:
+          "Inline Tier 1 Codebase RL JSON: POST repo_url (public HTTPS Git repo), compute_disclosure_accepted: true, model_tier (standard $99 | moe $299), preferred_model, and optional export_format (peft_lora | nvfp4_merged), max_turns (6..40), and eval_attempts_k (2..16).",
+        required: ["repo_url", "compute_disclosure_accepted"],
+        optional: [
+          "branch",
+          "model_tier",
+          "preferred_model",
+          "export_format",
+          "max_turns",
+          "eval_attempts_k",
+          "include_agents_md_warmstart",
           "title"
         ]
       }
@@ -4909,6 +5088,26 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     })
   end
 
+  defp put_lane_deliverables(body, :codebase_rl) do
+    body
+    |> Map.put(:pricing_tiers, %{
+      standard: %{price_usdc: "99.00", price_cents: 9_900, models: "4B-14B"},
+      moe: %{price_usdc: "299.00", price_cents: 29_900, models: "30B-35B MoE"}
+    })
+    |> Map.put(:deliverables, %{
+      schema: "techtree.codebase_rl.package.v1",
+      artifacts: [
+        "REPORT.md",
+        "report.json",
+        "adapter/adapter_model.safetensors",
+        "adapter/adapter_config.json",
+        "harbor_eval/ (chronological unseen Harbor 0.28.0 offline Docker tasks)"
+      ],
+      description:
+        "Every completed Tier 1 Codebase RL package delivers a trained PEFT LoRA adapter (plus optional Axolotl NVFP4 config), chronological held-out mean@8 / pass@1 / pass@4 / pass@8 before-vs-after proof, inline AutoFA + Nemotron Decision-8B cheat-audit receipt, and offline Harbor evaluation tasks."
+    })
+  end
+
   defp put_lane_deliverables(body, _skills) do
     Map.put(body, :coupled_env_deliverables, %{
       schema: "techtree.skill-env.v1",
@@ -4989,6 +5188,31 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "hermes",
           "cloak",
           "custom"
+        ]
+      }
+    }
+  end
+
+  defp discovery_required_fields(:codebase_rl) do
+    %{
+      repo_url:
+        "Public HTTPS Git repository URL with commits modifying both source and test files.",
+      compute_disclosure_accepted:
+        "Must be true to acknowledge ephemeral Colab GPU execution (zero persistent storage, wiped on completion).",
+      model_tier: %{
+        description: "Specialist model capacity tier.",
+        default: "standard",
+        allowed_values: ["standard", "moe"]
+      },
+      preferred_model: %{
+        description: "Open-weight coding model to adapt via LoRA RL.",
+        default: "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
+        allowed_values: [
+          "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
+          "Qwen/Qwen3-8B",
+          "Qwen/Qwen3-14B",
+          "Qwen/Qwen3-30B-A3B",
+          "Qwen/Qwen4-35B-A3B"
         ]
       }
     }
@@ -5081,6 +5305,29 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     }
   end
 
+  defp discovery_instructions(:codebase_rl, endpoint, stripe_url, price_usdc) do
+    %{
+      step_1: %{
+        method: "POST",
+        url: endpoint,
+        description:
+          "Send POST {} to inspect HTTP 402 challenges ($#{price_usdc} standard / $299.00 MoE), or POST {repo_url, model_tier, preferred_model, compute_disclosure_accepted: true} without payment headers for $0 preflight validation."
+      },
+      step_2: %{
+        method: "POST",
+        url: endpoint,
+        description:
+          "Retry the same POST with PAYMENT-SIGNATURE (Base x402 v2), Authorization: Payment (Tempo MPP or Stripe MPP SPT), Arc USDC, or POST #{stripe_url} for hosted Stripe Checkout. Include request_id (UUID) for safe lost-response recovery."
+      },
+      step_3: %{
+        method: "GET",
+        url: "#{endpoint}/:id/package",
+        description:
+          "Poll status_url with Authorization: Bearer <status_token>. Once delivered, download the verified .tar.gz package containing adapter_model.safetensors, chronological held-out mean@8 / pass@8 proof report, cheat-audit receipt, and offline Harbor eval tasks."
+      }
+    }
+  end
+
   defp discovery_instructions(_skills, endpoint, stripe_url, price_usdc) do
     %{
       step_1: %{
@@ -5151,6 +5398,21 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     }
   end
 
+  defp discovery_examples(:codebase_rl, endpoint, mpp_url, stripe_url) do
+    sample_body =
+      ~s({"repo_url":"https://github.com/regents-ai/regents-cli","model_tier":"standard","preferred_model":"nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16","compute_disclosure_accepted":true})
+
+    %{
+      probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
+      preflight_dry_run_curl:
+        "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '#{sample_body}'",
+      stripe_mpp_spt:
+        "POST #{mpp_url} with Authorization: Payment <base64url({challenge, payload: {spt: \"spt_...\"}})>",
+      stripe_checkout_curl:
+        "curl -X POST #{stripe_url} -H 'content-type: application/json' -d '#{sample_body}'"
+    }
+  end
+
   defp discovery_examples(_skills, endpoint, mpp_url, stripe_url) do
     sample_body =
       ~s({"skill_md":"# My Skill\\nValidate inputs before tool calls.","synthesize_env":true,"preferred_model":"gemini-4-neon","target_effort":"high"})
@@ -5166,9 +5428,13 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     }
   end
 
-  defp refund_policy(lane) do
-    price_cents = SelfServe.price_cents(lane)
-    diag_cents = SelfServe.diagnostic_fee_cents(lane)
+  defp refund_policy(lane, override_price_cents \\ nil) do
+    price_cents =
+      if is_integer(override_price_cents) and override_price_cents > 0,
+        do: override_price_cents,
+        else: SelfServe.price_cents(lane)
+
+    diag_cents = min(SelfServe.diagnostic_fee_cents(lane), price_cents)
     no_gain_cents = max(price_cents - diag_cents, 0)
 
     %{
@@ -5188,7 +5454,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       manual_founder_refund_supported: true,
       stripe_auto_refund_supported: StripeConfig.configured?(),
       refund_recipient: "payer_wallet_or_original_card",
-      terms: SelfServe.terms(lane)
+      terms: SelfServe.terms(lane, price_cents, diag_cents)
     }
   end
 
@@ -5204,6 +5470,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   defp lane_base_url(:environments, mode), do: mode_url(lane_endpoint_urls(:environments), mode)
   defp lane_base_url(:evals, mode), do: mode_url(lane_endpoint_urls(:evals), mode)
   defp lane_base_url(:trace_autofa, mode), do: mode_url(lane_endpoint_urls(:trace_autofa), mode)
+  defp lane_base_url(:codebase_rl, mode), do: mode_url(lane_endpoint_urls(:codebase_rl), mode)
 
   defp mode_url({dual, _x402, _mpp, _stripe}, :dual), do: dual
   defp mode_url({_dual, x402, _mpp, _stripe}, :x402), do: x402

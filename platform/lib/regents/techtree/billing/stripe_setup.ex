@@ -40,11 +40,17 @@ defmodule Regents.Techtree.Billing.StripeSetup do
       lookup_key: "techtree_trace_autofa_v1",
       product_name: "Techtree Automated Failure Analysis (AutoFA)",
       nickname: "Techtree Automated Failure Analysis (one-time, v1)"
+    },
+    %{
+      lane: :codebase_rl,
+      lookup_key: "techtree_codebase_rl_v1",
+      product_name: "Techtree Tier 1 Codebase RL",
+      nickname: "Techtree Tier 1 Codebase RL (one-time, v1)"
     }
   ]
 
   @type price_result :: %{
-          lane: :skills | :environments | :evals | :trace_autofa,
+          lane: :skills | :environments | :evals | :trace_autofa | :codebase_rl,
           lookup_key: String.t(),
           price_id: String.t(),
           product_id: String.t(),
@@ -62,11 +68,14 @@ defmodule Regents.Techtree.Billing.StripeSetup do
     end
   end
 
-  @doc "Finds or creates the Stripe Price for one lane (`:skills`, `:environments`, `:evals`, or `:trace_autofa`)."
-  @spec ensure_lane_price(:skills | :environments | :evals | :trace_autofa, keyword()) ::
+  @doc "Finds or creates the Stripe Price for one lane (`:skills`, `:environments`, `:evals`, `:trace_autofa`, or `:codebase_rl`)."
+  @spec ensure_lane_price(
+          :skills | :environments | :evals | :trace_autofa | :codebase_rl,
+          keyword()
+        ) ::
           {:ok, price_result()} | {:error, term()}
   def ensure_lane_price(lane, opts \\ [])
-      when lane in [:skills, :environments, :evals, :trace_autofa] do
+      when lane in [:skills, :environments, :evals, :trace_autofa, :codebase_rl] do
     spec = Enum.find(@specs, &(&1.lane == lane))
     expected_cents = Keyword.get(opts, :unit_amount, SelfServe.price_cents(lane))
 
