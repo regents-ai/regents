@@ -539,6 +539,7 @@ defmodule Regents.Techtree.Projects.SpecializationVerification do
        }) do
     group["group_overlap_count"] > 0 or
       group["exact_overlap_count"] > 0 or
+      group["near_duplicate_overlap_count"] > 0 or
       (imb["imbalanced"] == true and imb["selected_metric"] == "accuracy") or
       (ctx["outlier_count"] > 0 and ctx["action_taken"] == "none")
   end

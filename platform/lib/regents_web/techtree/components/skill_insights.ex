@@ -1155,18 +1155,22 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
         <div>
           <dt>Single-flaw gate</dt>
           <dd>
-            {Format.plural(@gate["flaw_count"] || 0, "flaw", "flaws")}
+            {Format.plural(
+              if(is_integer(@gate["flaw_count"]), do: @gate["flaw_count"], else: 0),
+              "flaw",
+              "flaws"
+            )}
             <span class="project-note">
               · {if @gate["status"] == "pass", do: "Passed", else: "Rejected"}
             </span>
           </dd>
         </div>
-        <div :if={is_binary(get_in(@hygiene, ["class_imbalance", "selected_metric"]))}>
+        <div :if={is_binary(@imbalance["selected_metric"])}>
           <dt>Evaluation metric</dt>
           <dd>
-            <code>{get_in(@hygiene, ["class_imbalance", "selected_metric"])}</code>
+            <code>{@imbalance["selected_metric"]}</code>
             <span
-              :if={get_in(@hygiene, ["class_imbalance", "metric_overridden"]) == true}
+              :if={@imbalance["metric_overridden"] == true}
               class="project-note"
             >
               · imbalance-adjusted
@@ -1214,7 +1218,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
                 <td><code>{cand["strategy_method"]}</code></td>
                 <td>{format_metric_number(cand["primary_metric_value"])}</td>
                 <td>{if cand["selected"], do: "Selected", else: "Compared"}</td>
-                <td><code>{String.slice(cand["receipt_sha256"] || "", 0, 16)}…</code></td>
+                <td><code>{short_digest(cand["receipt_sha256"])}</code></td>
               </tr>
             </tbody>
           </table>
@@ -1234,13 +1238,14 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
       doc: doc,
       auditor: auditor,
       hygiene: hygiene,
+      imbalance: map_or_empty(hygiene["class_imbalance"]),
       strategy: strategy,
       gate: gate,
       node: map_or_empty(doc["node_provenance"]),
       vetoed?: auditor["verdict"] == "hard_veto" or gate["status"] == "rejected",
       baseline_retained?: strategy["baseline_retained"] == true,
       flaw_codes: collect_flaw_codes(auditor, gate),
-      candidates: list_or_empty(strategy["candidates_evaluated"]),
+      candidates: strategy["candidates_evaluated"] |> list_or_empty() |> Enum.filter(&is_map/1),
       receipts: list_or_empty(auditor["sandbox_receipt_digests"])
     }
   end
@@ -1250,6 +1255,7 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
       doc: nil,
       auditor: %{},
       hygiene: %{},
+      imbalance: %{},
       strategy: %{},
       gate: %{},
       node: %{},
@@ -1289,8 +1295,10 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   defp human_strategy_class(_), do: "—"
 
   defp human_hygiene_status(hygiene) when is_map(hygiene) do
-    overlaps = get_in(hygiene, ["group_split_integrity", "group_overlap_count"])
-    status = hygiene["status"] || "unknown"
+    group = map_or_empty(hygiene["group_split_integrity"])
+    overlaps = group["group_overlap_count"]
+    raw_status = hygiene["status"]
+    status = if is_binary(raw_status) and raw_status != "", do: raw_status, else: "unknown"
 
     if is_integer(overlaps) do
       "#{String.capitalize(status)} · #{Format.int(overlaps)} group overlaps"
@@ -1300,6 +1308,9 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   end
 
   defp human_hygiene_status(_), do: "—"
+
+  defp short_digest(val) when is_binary(val) and val != "", do: "#{String.slice(val, 0, 16)}…"
+  defp short_digest(_), do: "—"
 
   defp format_metric_number(val) when is_number(val), do: Format.number(val * 1.0, 4)
   defp format_metric_number(_), do: "—"

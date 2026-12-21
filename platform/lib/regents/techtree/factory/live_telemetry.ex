@@ -284,6 +284,7 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
       three_arm_scores: lp["three_arm_scores"],
       stats: lp["stats"],
       env_evolution: lp["env_evolution"],
+      specialization_verification: lp["specialization_verification"],
       gpu: lp["gpu"],
       search_mode: lp["search_mode"],
       elapsed_seconds: lp["elapsed_seconds"],

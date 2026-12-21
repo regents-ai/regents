@@ -1429,7 +1429,7 @@ defmodule Regents.Techtree.Factory do
   defp maybe_record_specialization_progress(order, nil, _actor), do: order
 
   defp maybe_record_specialization_progress(order, spec_verif, %SystemActor{} = actor) do
-    summary = SpecializationVerification.public_summary(spec_verif)
+    summary = SpecializationVerification.public_summary(spec_verif) || %{}
     vetoed? = SpecializationVerification.hard_vetoed?(spec_verif)
 
     msg =
