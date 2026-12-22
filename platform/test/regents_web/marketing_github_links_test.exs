@@ -113,18 +113,22 @@ defmodule RegentsWeb.MarketingGithubLinksTest do
     refute patchbay_html =~ ~s(href="https://github.com/regents-ai/patchbay")
   end
 
-  test "homepage hero renders the Dec 7th Cloak update notice above the centered hero copy" do
+  test "homepage hero renders the New Cloak announcement banner above the centered hero copy" do
     html = get_html("/", 22)
     {:ok, doc} = Floki.parse_document(html)
 
     notice = Floki.find(doc, "#home-cloak-announcement")
     assert length(notice) == 1
-    notice_text = notice |> Floki.text() |> String.replace(~r/\s+/, " ") |> String.trim()
+
+    notice_text =
+      notice |> Floki.text(sep: " ") |> String.replace(~r/\s+/, " ") |> String.trim()
 
     assert notice_text ==
-             "Dec 7th: The Cloak app is updated for local AI and private payments. MacOS, Windows, and Linux now available."
+             "New The Cloak app is updated for local AI and private payments. macOS, Windows, and Linux now available. Explore Cloak →"
 
+    refute notice_text =~ "Dec 7th"
     assert Floki.attribute(Floki.find(notice, "a"), "href") == ["/cloak"]
+    assert length(Floki.find(notice, "[data-hero-announcement-dismiss]")) == 1
 
     {notice_pos, _} = :binary.match(html, ~s(id="home-cloak-announcement"))
     {words_pos, _} = :binary.match(html, ~s(class="hero__words"))

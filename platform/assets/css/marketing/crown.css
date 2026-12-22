@@ -9,19 +9,27 @@
 }
 
 :root[data-marketing][data-hero-mode="crown"] .hero {
-  grid-template-rows: minmax(4.5rem, 33svh) auto;
-  align-content: center;
-  row-gap: var(--space-6);
+  grid-template-rows: auto minmax(0, 1fr) minmax(4.5rem, 33svh) auto minmax(0, 1fr);
+  align-content: stretch;
+  row-gap: 0;
   block-size: 100svh;
   min-block-size: 36rem;
 }
+:root[data-marketing][data-hero-mode="crown"] .hero__announcement {
+  grid-row: 1;
+}
 :root[data-marketing][data-hero-mode="crown"] .hero__mark {
+  grid-row: 3;
   position: relative;
   display: block;
   place-self: stretch center;
   inline-size: min(100%, 40rem);
   container-type: size;
   pointer-events: none;
+}
+:root[data-marketing][data-hero-mode="crown"] .hero__words {
+  grid-row: 4;
+  margin-block-start: var(--space-6);
 }
 :root[data-marketing][data-hero-mode="crown"] .hero__ground {
   display: none;
@@ -32,9 +40,12 @@
 
 @media (max-width: 48rem) {
   :root[data-marketing][data-hero-mode="crown"] .hero {
-    grid-template-rows: minmax(3.5rem, 15svh) auto;
-    row-gap: var(--space-4);
+    grid-template-rows: auto minmax(0, 1fr) minmax(3.5rem, 15svh) auto minmax(0, 1fr);
+    row-gap: 0;
     min-block-size: 32rem;
+  }
+  :root[data-marketing][data-hero-mode="crown"] .hero__words {
+    margin-block-start: var(--space-4);
   }
 }
 

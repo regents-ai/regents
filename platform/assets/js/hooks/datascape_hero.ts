@@ -35,7 +35,7 @@ const ASSEMBLY = 2200
 const FLASH = 0.55
 const STAGGER = 500
 const FIRST_WAVE = 900
-const TUBE_SPEED = 1300
+const TUBE_SPEED = 650
 const REACTION = 320
 const LARGE = 8
 const OPENING_SPARKS = 3
@@ -93,7 +93,11 @@ function writeSession(key: string, value: string): void {
 
 function isInteractiveTarget(target: EventTarget | null, heroEl: HTMLElement): boolean {
   if (!(target instanceof Element)) return false
-  if (target.closest("a, button, input, select, textarea, summary, [role='button'], [role='menuitem'], dialog")) {
+  if (
+    target.closest(
+      "a, button, input, select, textarea, summary, [role='button'], [role='menuitem'], dialog, [data-hero-announcement]",
+    )
+  ) {
     return true
   }
   if (!heroEl.contains(target)) return true
@@ -109,9 +113,16 @@ export const DatascapeHero: Hook = {
     const words = heroEl.querySelector<HTMLElement>(".hero__words")
     const actions = heroEl.querySelector<HTMLElement>(".hero__actions")
     const crownSlot = heroEl.querySelector<HTMLElement>("[data-crown]")
+    const announcement = heroEl.querySelector<HTMLElement>("[data-hero-announcement]")
+    const dismissAnnouncement = announcement?.querySelector<HTMLButtonElement>("[data-hero-announcement-dismiss]")
     const bar = document.querySelector<HTMLElement>("[data-bar]")
 
     if (!stage || !canvas || !words || !actions || !crownSlot || !bar) return
+
+    const ANNOUNCEMENT_DISMISSED_KEY = "regents:home:cloak-announcement:dismissed"
+    if (announcement && readSession(ANNOUNCEMENT_DISMISSED_KEY) === "yes") {
+      announcement.hidden = true
+    }
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)")
     const fine = window.matchMedia("(hover: hover) and (pointer: fine)")
@@ -360,7 +371,8 @@ export const DatascapeHero: Hook = {
       stillArea.right = wordsBox.right + window.scrollX
       stillArea.top = box.top + window.scrollY
       stillArea.bottom = wordsBox.top + window.scrollY
-      quiet.band = bar.offsetHeight + BAND_ROOM
+      const announcementHeight = announcement && !announcement.hidden ? announcement.offsetHeight : 0
+      quiet.band = bar.offsetHeight + announcementHeight + BAND_ROOM
       quiet.x = wordsBox.left + wordsBox.width / 2 - (box.left + box.width / 2)
       quiet.y = wordsBox.top + wordsBox.height / 2 - (box.top + box.height / 2)
       quiet.halfWidth = wordsBox.width / 2 + ROOM
@@ -526,11 +538,11 @@ export const DatascapeHero: Hook = {
       }
       if (event.pointerType === "mouse") {
         scape.field.cameraHeld = inStillArea(event)
-        // Pause steering when interacting with the top nav bar or an open modal dialog.
+        // Pause steering when interacting with the top nav bar, announcement strip, or an open modal dialog.
         if (
           scape.field.cameraHeld ||
           (event.target instanceof Element &&
-            (event.target.closest("[data-bar]") || document.querySelector("dialog[open]")))
+            (event.target.closest("[data-bar], [data-hero-announcement]") || document.querySelector("dialog[open]")))
         ) {
           scape.field.pointer = null
           rest(null)
@@ -622,6 +634,14 @@ export const DatascapeHero: Hook = {
       }
     }
 
+    const onDismissAnnouncement = () => {
+      if (!announcement) return
+      announcement.hidden = true
+      writeSession(ANNOUNCEMENT_DISMISSED_KEY, "yes")
+      measure()
+    }
+    dismissAnnouncement?.addEventListener("click", onDismissAnnouncement)
+
     const resized = new ResizeObserver(measure)
 
     const island: CanvasIslandController = createCanvasIsland<DatascapeRenderer>(
@@ -654,6 +674,7 @@ export const DatascapeHero: Hook = {
           resized.observe(stage)
           resized.observe(words)
           resized.observe(crownSlot)
+          if (announcement) resized.observe(announcement)
           heroEl.addEventListener("pointerdown", onPointerDown)
           heroEl.addEventListener("pointermove", onPointerMove)
           window.addEventListener("pointerup", onPointerUp)
@@ -770,6 +791,7 @@ export const DatascapeHero: Hook = {
         window.removeEventListener(type, onGatherBegin, true)
       }
       readyObserver.disconnect()
+      dismissAnnouncement?.removeEventListener("click", onDismissAnnouncement)
       actions.removeEventListener("transitionend", onActionsTransitionEnd)
       island.destroy()
       scope.revert()

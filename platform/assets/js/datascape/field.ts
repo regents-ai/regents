@@ -13,7 +13,10 @@ import {CELL, KIND, LAYERS, cellContents, type Colour, type PanelSeed, type Tube
 export const SPEED = 3800
 /** A smaller picture flies slower: its longer side this many times a second, so panels still have time to open. */
 const PACE = 2.5
-const PAN_SCALE = 0.67
+/** Halved from 0.67 to cut both pointer-steered pan speed and idle drift by 50%. */
+const PAN_SCALE = 0.335
+/** Scales ambient shader, panel clock, tube flow, spark, and crown shimmer speed by 50%. */
+export const MOTION_SCALE = 0.5
 /** How far ahead of the camera cells are brought in, in seconds of travel, so each is ready before it comes into sight. */
 const LEAD = 0.6
 /** How long the camera takes to answer the pointer, in seconds. */
@@ -257,7 +260,8 @@ export function createField(watcher: Watcher): Field {
     calm: [REST, REST],
     advance(elapsed, width, height) {
       const dt = Math.min(MAX_STEP, elapsed)
-      field.time += dt
+      const motionDt = dt * MOTION_SCALE
+      field.time += motionDt
       const top = topSpeed(width, height)
       const steered: readonly [number, number] | null = field.cameraHeld || !field.pointer
         ? null
@@ -287,7 +291,7 @@ export function createField(watcher: Watcher): Field {
       sync(width, height)
       sight(width, height)
       for (const cell of cells.values()) {
-        for (const panel of cell.panels) panel.clock += dt * (1 + panel.hover * HURRY)
+        for (const panel of cell.panels) panel.clock += motionDt * (1 + panel.hover * HURRY)
       }
       // Sparks are added oldest first, so the spent ones gather at the front; one still waiting behind a
       // longer-lived spark is drawn at no size until its turn comes.

@@ -341,15 +341,57 @@ defmodule RegentsWeb.HomeLive do
               loading="lazy"
             />
           </div>
-          <p class="hero__announcement" id="home-cloak-announcement">
-            <span class="hero__announcement-date">
-              <time datetime="2026-12-07">Dec 7th:</time>
-            </span>
-            <span>
-              The <a href="/cloak">Cloak app</a>
-              is updated for local AI and private payments. MacOS, Windows, and Linux now available.
-            </span>
-          </p>
+          <div
+            class="hero__announcement"
+            id="home-cloak-announcement"
+            data-hero-announcement
+            role="region"
+            aria-label="Cloak announcement"
+            phx-mounted={JS.ignore_attributes(["hidden"])}
+          >
+            <div class="hero__announcement-inner">
+              <span class="hero__announcement-badge">
+                <svg
+                  class="hero__announcement-sparkle"
+                  viewBox="0 0 16 16"
+                  width="12"
+                  height="12"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M8 1.5Q8.6 7.4 14.5 8Q8.6 8.6 8 14.5Q7.4 8.6 1.5 8Q7.4 7.4 8 1.5Z" />
+                </svg>
+                <span>New</span>
+              </span>
+              <span class="hero__announcement-text">
+                The Cloak app is updated for local AI and private payments. macOS, Windows, and Linux now available.
+              </span>
+              <span class="hero__announcement-divider" aria-hidden="true"></span>
+              <a class="hero__announcement-link" href="/cloak">
+                <span>Explore Cloak</span>
+                <span class="hero__announcement-arrow" aria-hidden="true">→</span>
+              </a>
+            </div>
+            <button
+              type="button"
+              class="hero__announcement-close"
+              data-hero-announcement-dismiss
+              aria-label="Dismiss announcement"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M4 4l8 8M12 4l-8 8" />
+              </svg>
+            </button>
+          </div>
           <div class="hero__words">
             <h1
               class="hero__title"

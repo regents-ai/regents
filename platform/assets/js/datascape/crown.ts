@@ -9,7 +9,7 @@
  * Everything here is measured on the page, in CSS pixels from the picture's middle, as the
  * pointer is. The driver animates the numbers; the renderer draws them.
  */
-import {HURRY, type Field, type Panel} from "./field"
+import {HURRY, MOTION_SCALE, type Field, type Panel} from "./field"
 import type {Quiet} from "./renderer"
 import {CELL, KIND, LAYERS, type Colour, type Kind} from "./world"
 
@@ -265,6 +265,7 @@ export function createCrown(field: Field): Crown {
     },
     advance(elapsed) {
       const dt = Math.min(MAX_STEP, elapsed)
+      const motionDt = dt * MOTION_SCALE
       // The turn follows the pointer on a spring: the crown faces it, a few degrees at most.
       const aimYaw = crown.aim ? -crown.aim[0] * YAW : 0
       const aimPitch = crown.aim ? crown.aim[1] * TILT : 0
@@ -272,11 +273,11 @@ export function createCrown(field: Field): Crown {
       speed.pitch += (STIFFNESS * (aimPitch - turn.pitch) - DAMPING * speed.pitch) * dt
       turn.yaw += speed.yaw * dt
       turn.pitch += speed.pitch * dt
-      for (const square of squares) square.clock += dt * (1 + square.hover * HURRY)
+      for (const square of squares) square.clock += motionDt * (1 + square.hover * HURRY)
       // Now and then one square glitches for a moment.
-      glitch.age += dt
+      glitch.age += motionDt
       if (glitch.square >= 0 && glitch.age >= GLITCH_TIME) glitch.square = -1
-      wait -= dt
+      wait -= motionDt
       if (wait <= 0 && squares.length > 0) {
         glitch.square = Math.floor(chance() * squares.length)
         glitch.age = 0
