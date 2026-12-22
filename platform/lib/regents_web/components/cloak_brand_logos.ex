@@ -18,11 +18,13 @@ defmodule RegentsWeb.Components.CloakBrandLogos do
     arkhai.svg
     aztec.svg
     bio.png
+    blackthorn.png
     boundless-dark.svg
     boundless-light.svg
     chutes-dark.svg
     chutes-light.svg
     darkbloom.svg
+    dolphin.png
     engy.svg
     imd.svg
     malibu.png
@@ -50,12 +52,31 @@ defmodule RegentsWeb.Components.CloakBrandLogos do
     techtree.svg
     venice.png
     yukon.png
+    visa.png
     zcash.svg
     zkapi-dark.svg
     zkapi-light.svg
   )
 
   @brand_specs %{
+    "visa" => %{
+      kind: :single,
+      file: "visa.png",
+      surface: :full,
+      label: "Visa CLI"
+    },
+    "dolphin" => %{
+      kind: :single,
+      file: "dolphin.png",
+      surface: :full,
+      label: "Dolphin"
+    },
+    "blackthorn" => %{
+      kind: :single,
+      file: "blackthorn.png",
+      surface: :full,
+      label: "Blackthorn"
+    },
     "darkbloom" => %{
       kind: :single,
       file: "darkbloom.svg",
@@ -793,6 +814,52 @@ defmodule RegentsWeb.Components.CloakBrandLogos do
         stroke-width="2.1"
         stroke-linecap="round"
       />
+    </svg>
+    """
+  end
+
+  defp vector_mark(%{id: "gray"} = assigns) do
+    ~H"""
+    <svg class="cloak-ig-mark" viewBox="0 0 180 180" aria-hidden="true" focusable="false">
+      <rect width="180" height="180" rx="38" fill="#151515" />
+      <path
+        fill="white"
+        d="M40 40H46.25V140H40V40ZM58.75 40H65V140H58.75V40ZM77.5 40H83.75V140H73.3333V73.3333H77.5V40ZM96.25 40H102.5V140H92.0833V73.3333H96.25V40ZM115 40H121.25V106.667H129.583V73.3333H133.75V40H140V140H106.667V106.667H110.833V73.3333H115V40Z"
+      />
+    </svg>
+    """
+  end
+
+  defp vector_mark(%{id: id} = assigns)
+       when id in ["muse-glimmer", "nanocode", "zama", "monerium", "gnosis-vpn", "native-signer"] do
+    ~H"""
+    <svg
+      class="cloak-ig-mark"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <%= case @id do %>
+        <% "muse-glimmer" -> %>
+          <path d="M10 3c.7 6.6 2.4 8.3 9 9-6.6.7-8.3 2.4-9 9-.7-6.6-2.4-8.3-9-9 6.6-.7 8.3-2.4 9-9ZM19 2v5m-2.5-2.5h5" />
+        <% "nanocode" -> %>
+          <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />
+        <% "zama" -> %>
+          <path d="M19 11V8l-6-6H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h3M13 2v6h6M14 16v-2a2.5 2.5 0 0 1 5 0v2" />
+          <rect x="12" y="16" width="9" height="6" rx="1.5" />
+        <% "monerium" -> %>
+          <path d="m2 8 10-6 10 6H2Zm3 3v6m4.7-6v6m4.6-6v6m4.7-6v6M2 21h20" />
+        <% "gnosis-vpn" -> %>
+          <path d="m12 2 8 3v6c0 5-3.2 8.2-8 11-4.8-2.8-8-6-8-11V5l8-3ZM8.5 11.5 11 14l4.5-5" />
+        <% "native-signer" -> %>
+          <path d="M10.5 13.5a6 6 0 1 1 4 2L12 18H9v3H3v-4l7.5-7" />
+          <circle cx="16.5" cy="7.5" r="1" />
+      <% end %>
     </svg>
     """
   end

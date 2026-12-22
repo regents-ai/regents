@@ -688,7 +688,7 @@ function mountIntegrations(root: HTMLElement): () => void {
     for (const card of cards) {
       const cardGroup = card.dataset.igCardGroup ?? ""
       const cardTags = (card.dataset.igCardTags ?? "").split(",").filter(Boolean)
-      const groupMatch = activeGroup === "all" || cardGroup === activeGroup
+      const groupMatch = activeGroup === "all" || cardGroup.split(",").includes(activeGroup)
       const tagMatch =
         !hasTagFilter || Array.from(activeTags).every((tag) => cardTags.includes(tag))
       const visible = groupMatch && tagMatch

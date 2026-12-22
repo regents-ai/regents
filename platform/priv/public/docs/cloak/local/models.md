@@ -2,6 +2,8 @@
 
 Open **Local → Models** to choose a model for **Local Chat**. If you already run a model in Ollama or LM Studio, look under **Local Servers** first. You may be able to use it without downloading another copy.
 
+In Cloak 0.12.0, search for **Muse Glimmer 1.5** in **Local → Models**. Choose a 30B variant that fits the available memory on your device.
+
 **Switching local servers with photos.** Cloak can infer image support from a model’s name—confirm support in the server before attaching photos. On **Windows and Linux `0.11.0-beta.1`**, changing the model or server address leaves earlier photos out of the next request while earlier text can still follow. On **Mac builds 878 and 919** (and older Windows/Linux `0.10.7-beta.1`), a new request after switching servers can still include earlier photos—start a new chat before switching if you want to leave earlier text and photos behind.
 
 See [Photos in Local Chat](/docs/cloak/chat) for server changes and retries.

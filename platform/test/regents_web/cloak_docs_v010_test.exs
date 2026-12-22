@@ -392,8 +392,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert apps_md =~ "DOMAIN_REGISTRY"
 
       cloud_md = DocsLive.read("/docs/cloak/cloud").markdown
-      assert cloud_md =~ "20"
-      assert cloud_md =~ "18"
+      assert cloud_md =~ "20 cloud providers"
+      assert cloud_md =~ "25 provider definitions"
 
       aztec_md = DocsLive.read("/docs/cloak/private/aztec-tacit").markdown
       assert aztec_md =~ "testnet-only"
@@ -546,7 +546,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
       assert docs_conn.resp_body =~ ~s(phx-hook="DocsGalleryInteractive")
 
       items = RegentsWeb.Cloak.integrations_gallery()
-      assert length(items) == 41
+      assert length(items) == 53
 
       for item <- items do
         assert Pages.page(item.guide_path) != nil,

@@ -188,7 +188,7 @@ export function createDocsGalleryMotion(root: HTMLElement): DocsMotionController
           for (const card of cards) {
             const cardGroup = card.dataset.docsGalleryCardGroup ?? ""
             const hay = card.dataset.docsGalleryCardHay ?? ""
-            const groupOk = activeGroup === "all" || cardGroup === activeGroup
+            const groupOk = activeGroup === "all" || cardGroup.split(",").includes(activeGroup)
             const queryOk = normalizedQuery === "" || hay.includes(normalizedQuery)
             const visible = groupOk && queryOk
             card.hidden = !visible

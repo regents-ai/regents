@@ -25,7 +25,7 @@ defmodule RegentsWeb.DocsLive do
     %{id: "local", label: "Local AI"},
     %{id: "cloud", label: "Cloud AI"},
     %{id: "work", label: "Work & Science"},
-    %{id: "private", label: "Private Money"}
+    %{id: "private", label: "Private"}
   ]
 
   @hero_modes [
@@ -57,7 +57,7 @@ defmodule RegentsWeb.DocsLive do
       is_home: page.path == "/docs",
       hub_cards: hub_cards(page.path),
       company_gallery: company_gallery,
-      company_group_counts: company_group_counts(company_gallery),
+      company_group_counts: Cloak.integration_group_counts(company_gallery),
       company_groups: @company_gallery_groups,
       hero_modes: @hero_modes,
       promo: promo_banner(page.path),
@@ -118,26 +118,17 @@ defmodule RegentsWeb.DocsLive do
   defp hub_cards(_path), do: []
 
   defp company_gallery(path) when path in ["/docs", "/docs/cloak"] do
-    Enum.map(Cloak.integrations_gallery(), fn item ->
-      guide_path = Map.fetch!(item, :guide_path)
+    tags = Map.new(Cloak.integration_tags(), &{&1.id, &1.label})
 
-      Map.merge(item, %{
-        guide_path: guide_path,
-        search_hay:
-          String.downcase("#{item.name} #{item.subtitle} #{item.group_label} #{item.id}")
-      })
+    Enum.map(Cloak.integrations_gallery(), fn item ->
+      labels = Enum.map(item.tags, &Map.fetch!(tags, &1))
+
+      fields = [item.name, item.subtitle, item.group_label, item.id] ++ item.tags ++ labels
+      Map.put(item, :search_hay, String.downcase(Enum.join(fields, " ")))
     end)
   end
 
   defp company_gallery(_path), do: []
-
-  defp company_group_counts([]), do: %{}
-
-  defp company_group_counts(items) do
-    Enum.reduce(items, %{"all" => length(items)}, fn item, acc ->
-      Map.update(acc, item.group, 1, &(&1 + 1))
-    end)
-  end
 
   defp page_count_label(1), do: "1 page"
   defp page_count_label(count), do: "#{count} pages"
@@ -526,7 +517,7 @@ defmodule RegentsWeb.DocsLive do
           navigate={item.guide_path}
           class="docs-gallery__card"
           data-docs-gallery-card={item.id}
-          data-docs-gallery-card-group={item.group}
+          data-docs-gallery-card-group={Enum.join(item.groups, ",")}
           data-docs-gallery-card-hay={item.search_hay}
           data-brand-mark={item.icon}
         >

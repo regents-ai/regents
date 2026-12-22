@@ -33,11 +33,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
     route_stories = Cloak.route_stories()
     story_groups = Cloak.story_groups()
 
-    group_counts =
-      Enum.reduce(integrations_gallery, %{"all" => length(integrations_gallery)}, fn item, acc ->
-        Map.update(acc, item.group, 1, &(&1 + 1))
-      end)
-
     story_group_counts =
       Enum.reduce(route_stories, %{"all" => length(route_stories)}, fn item, acc ->
         Map.update(acc, item.group, 1, &(&1 + 1))
@@ -50,7 +45,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         integration_groups: integration_groups,
         integration_tags: integration_tags,
         integration_tags_by_id: integration_tags_by_id,
-        integration_group_counts: group_counts,
+        integration_group_counts: Cloak.integration_group_counts(integrations_gallery),
         route_stories: route_stories,
         story_groups: story_groups,
         story_group_counts: story_group_counts,
@@ -242,7 +237,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
             </span>
           </div>
           <p class="cloak-gallery__sub">
-            Local models, OpenFace Swarm, 14 private cloud providers (+ Pearl &amp; Malibu Beta), P2P work &amp; science workbenches, and shielded payment rails in one app.
+            Cloak 0.12.0 includes {@integration_group_counts["cloud"]} cloud providers, local AI, work tools and private payments.
           </p>
         </div>
 
@@ -304,7 +299,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
             target={if(String.starts_with?(item.href, "http"), do: "_blank")}
             rel={if(String.starts_with?(item.href, "http"), do: "noopener noreferrer")}
             data-ig-card={item.id}
-            data-ig-card-group={item.group}
+            data-ig-card-group={Enum.join(item.groups, ",")}
             data-ig-card-tags={Enum.join(item.tags, ",")}
           >
             <div class="cloak-gallery__card-top">

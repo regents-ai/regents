@@ -531,9 +531,9 @@ defmodule RegentsWeb.Cloak do
     },
     %{
       name: "Private Cloud",
-      tag: "TEE · Tor · 19 defs",
+      tag: "TEE, Tor, ZDR",
       meta: "NEAR · Venice · Phala · Pearl · zkAPI",
-      badge: "16 cloud"
+      badge: "Cloud AI"
     },
     %{
       name: "Private Money",
@@ -766,8 +766,8 @@ defmodule RegentsWeb.Cloak do
     %{id: "all", label: "All"},
     %{id: "local", label: "Local AI"},
     %{id: "cloud", label: "Cloud AI"},
-    %{id: "work", label: "P2P Work"},
-    %{id: "private", label: "Private Money"}
+    %{id: "work", label: "Work"},
+    %{id: "private", label: "Private"}
   ]
 
   @integration_tags [
@@ -778,27 +778,20 @@ defmodule RegentsWeb.Cloak do
         "Runs on your own CPU, GPU, or unified memory with zero bytes sent to a cloud host."
     },
     %{
-      id: "unlinkable",
-      label: "Unlinkable",
-      summary:
-        "Breaks account, API key, or wallet linkage via one-time ZK proofs or shielded pools."
-    },
-    %{
       id: "anon_net",
       label: "Anon Net",
       summary: "Hides your source IP from the remote endpoint via Tor circuits or an OHTTP relay."
     },
     %{
       id: "attested",
-      label: "E2EE + TEE",
-      summary:
-        "Encrypts prompts on-device to hardware-attested Intel TDX and NVIDIA GPU enclaves."
+      label: "E2EE / TEE",
+      summary: "Encrypted requests or hardware attestation are available on supported routes."
     },
     %{
       id: "zdr",
       label: "Zero Retention",
       summary:
-        "Configured strictly for zero prompt and response retention on the serving host (stops instead of downgrading)."
+        "Zero data retention (ZDR) is available on supported models and routes. Billing records may remain."
     },
     %{
       id: "earn",
@@ -809,11 +802,11 @@ defmodule RegentsWeb.Cloak do
   ]
 
   @integrations_gallery [
-    # Local AI (9)
+    # Local AI
     %{
       id: "thinking-machines",
       name: "Thinking Machines",
-      group: "local",
+      groups: ["local"],
       group_label: "Local AI",
       subtitle: "Inkling 2 Mini, Offline Apple MLX",
       href: "https://thinkingmachines.ai",
@@ -825,7 +818,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "qwen",
       name: "Qwen",
-      group: "local",
+      groups: ["local"],
       group_label: "Local AI",
       subtitle: "Qwen 4, 3.8 & 3.5 — Local & Rewriter",
       href: "https://qwen.ai",
@@ -834,9 +827,20 @@ defmodule RegentsWeb.Cloak do
       tags: ["offline"]
     },
     %{
+      id: "muse-glimmer",
+      name: "Muse Glimmer 1.5",
+      groups: ["local"],
+      group_label: "Local AI",
+      subtitle: "Meta’s 30B model for local coding",
+      href: "/docs/cloak/local/models",
+      guide_path: "/docs/cloak/local/models",
+      icon: "muse-glimmer",
+      tags: ["offline"]
+    },
+    %{
       id: "apple-mlx",
       name: "Apple MLX",
-      group: "local",
+      groups: ["local"],
       group_label: "Local AI",
       subtitle: "Native Apple silicon unified RAM",
       href: "https://github.com/ml-explore/mlx-swift",
@@ -847,7 +851,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "llama-cpp",
       name: "llama.cpp",
-      group: "local",
+      groups: ["local"],
       group_label: "Local AI",
       subtitle: "Metal & GPU GGUF inference engine",
       href: "https://github.com/ggml-org/llama.cpp",
@@ -858,7 +862,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "ollama",
       name: "Ollama",
-      group: "local",
+      groups: ["local"],
       group_label: "Local AI",
       subtitle: "Loopback 127.0.0.1 auto-discovery",
       href: "https://ollama.com",
@@ -869,7 +873,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "lm-studio",
       name: "LM Studio",
-      group: "local",
+      groups: ["local"],
       group_label: "Local AI",
       subtitle: "Local model server auto-discovery",
       href: "https://lmstudio.ai",
@@ -880,7 +884,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "openface-swarm",
       name: "OpenFace & Model Swarm",
-      group: "local",
+      groups: ["local"],
       group_label: "Local AI",
       subtitle: "Decentralized HF, Pirate Face & Tor .onion",
       href: "/docs/cloak/local/openface-swarm",
@@ -891,7 +895,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "marimo-notebooks",
       name: "marimo Notebooks",
-      group: "local",
+      groups: ["local"],
       group_label: "Local AI",
       subtitle: "First-class local notebooks & inline diffs",
       href: "/docs/cloak/work/bio-molecule",
@@ -900,9 +904,20 @@ defmodule RegentsWeb.Cloak do
       tags: ["offline"]
     },
     %{
+      id: "nanocode",
+      name: "Nanocode",
+      groups: ["local"],
+      group_label: "Local AI",
+      subtitle: "Review agent tasks and file changes",
+      href: "/docs/cloak/apps",
+      guide_path: "/docs/cloak/apps",
+      icon: "nanocode",
+      tags: ["offline"]
+    },
+    %{
       id: "cloak-benchmarks",
       name: "Cloak Benchmarks",
-      group: "local",
+      groups: ["local"],
       group_label: "Local AI",
       subtitle: "Ed25519 cloak-bench/1 local speed receipts",
       href: "/cloak/benchmarks",
@@ -911,22 +926,22 @@ defmodule RegentsWeb.Cloak do
       tags: ["offline"]
     },
 
-    # Cloud AI (16 providers: 14 core + Pearl Inference & Malibu)
+    # Cloud AI
     %{
       id: "zkapi",
       name: "Anon Inference",
-      group: "cloud",
+      groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "One-time ZK ETH proofs over Tor (macOS)",
       href: "https://zkapi.openanonymity.ai",
       guide_path: "/docs/cloak/cloud/zkapi",
       icon: "zkapi",
-      tags: ["unlinkable", "anon_net"]
+      tags: ["anon_net"]
     },
     %{
       id: "near",
       name: "NEAR AI",
-      group: "cloud",
+      groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Hardware-verified TEE, API key",
       href: "https://cloud.near.ai",
@@ -937,7 +952,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "venice",
       name: "Venice",
-      group: "cloud",
+      groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Base USDC or DIEM, Private ZDR",
       href: "https://venice.ai",
@@ -948,9 +963,9 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "chutes",
       name: "Chutes",
-      group: "cloud",
+      groups: ["cloud"],
       group_label: "Cloud AI",
-      subtitle: "Standard HTTPS (E2EE returns 501 until wired)",
+      subtitle: "Standard HTTPS with an API key",
       href: "https://chutes.ai",
       guide_path: "/docs/cloak/cloud/chutes",
       icon: "chutes",
@@ -959,7 +974,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "orbio",
       name: "Orbio",
-      group: "cloud",
+      groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Attested Incognito & Gateway",
       href: "https://www.orbio.so",
@@ -970,7 +985,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "opengradient",
       name: "OpenGradient",
-      group: "cloud",
+      groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "OHTTP Relay & Base $OPG x402",
       href: "https://opengradient.ai",
@@ -981,18 +996,18 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "boundless",
       name: "Boundless",
-      group: "cloud",
+      groups: ["cloud"],
       group_label: "Cloud AI",
-      subtitle: "Tempo MPP, Base x402 & API key (20% off)",
+      subtitle: "ZDR on eligible models. Base, Tempo or API key",
       href: "https://boundless.network",
       guide_path: "/docs/cloak/cloud/boundless",
       icon: "boundless",
-      tags: []
+      tags: ["zdr"]
     },
     %{
       id: "surplus",
       name: "Surplus",
-      group: "cloud",
+      groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "500+ models, Base USDC x402",
       href: "https://surplusintelligence.ai",
@@ -1003,7 +1018,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "engy",
       name: "Engy",
-      group: "cloud",
+      groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Certified ZDR & TOPLOC, API key",
       href: "https://engy.ai",
@@ -1014,7 +1029,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "openrouter",
       name: "OpenRouter",
-      group: "cloud",
+      groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Hard allowlist & ZDR, API key",
       href: "https://openrouter.ai",
@@ -1025,7 +1040,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "prime",
       name: "Prime",
-      group: "cloud",
+      groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Prime Hosted & Gateway, API key",
       href: "https://www.primeintellect.ai",
@@ -1037,7 +1052,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "deepinfra",
       name: "DeepInfra",
-      group: "cloud",
+      groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Direct OpenAI-compatible host",
       href: "https://deepinfra.com",
@@ -1048,7 +1063,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "akashml",
       name: "AkashML",
-      group: "cloud",
+      groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Direct AkashML host, API key",
       href: "https://akashml.com",
@@ -1059,20 +1074,53 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "phala",
       name: "Phala",
-      group: "cloud",
+      groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Gateway proof & signed receipt, BYO key",
       href: "/docs/cloak/cloud/phala",
       guide_path: "/docs/cloak/cloud/phala",
       icon: "phala",
+      tags: ["attested", "zdr"]
+    },
+    %{
+      id: "blackthorn",
+      name: "Blackthorn",
+      groups: ["cloud"],
+      group_label: "Cloud AI",
+      subtitle: "Prompts encrypted to the GPU via a local bridge",
+      href: "/docs/cloak/cloud",
+      guide_path: "/docs/cloak/cloud",
+      icon: "blackthorn",
       tags: ["attested"]
+    },
+    %{
+      id: "gray",
+      name: "Gray.ai",
+      groups: ["cloud"],
+      group_label: "Cloud AI",
+      subtitle: "Choose a trusted host or browse the open market",
+      href: "/docs/cloak/cloud",
+      guide_path: "/docs/cloak/cloud",
+      icon: "gray",
+      tags: []
+    },
+    %{
+      id: "dolphin",
+      name: "Dolphin",
+      groups: ["cloud"],
+      group_label: "Cloud AI",
+      subtitle: "Lighthouse GPU pool with output checks",
+      href: "/docs/cloak/cloud",
+      guide_path: "/docs/cloak/cloud",
+      icon: "dolphin",
+      tags: []
     },
     %{
       id: "pearl",
       name: "Pearl Inference",
-      group: "cloud",
-      group_label: "Cloud AI",
-      subtitle: "Global / Enterprise EU, Dynamic /models",
+      groups: ["cloud", "work"],
+      group_label: "Cloud & Work",
+      subtitle: "Global or EU inference and model hosting",
       href: "/docs/cloak/cloud/pearl",
       guide_path: "/docs/cloak/cloud/pearl",
       icon: "pearl",
@@ -1081,7 +1129,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "malibu",
       name: "Malibu",
-      group: "cloud",
+      groups: ["cloud", "work"],
       group_label: "Cloud & Work",
       subtitle: "Apple Silicon inference & verified host",
       href: "/docs/cloak/work/malibu",
@@ -1090,11 +1138,11 @@ defmodule RegentsWeb.Cloak do
       tags: []
     },
 
-    # P2P Work & Research (8)
+    # Work
     %{
       id: "darkbloom",
       name: "Darkbloom",
-      group: "work",
+      groups: ["work"],
       group_label: "P2P Work",
       subtitle: "EigenLayer idle Mac serving, 0% cut",
       href: "https://darkbloom.dev",
@@ -1105,7 +1153,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "taskmarket",
       name: "Taskmarket",
-      group: "work",
+      groups: ["work"],
       group_label: "P2P Work",
       subtitle: "USDC bounties, Isolated drafts & preflight",
       href: "https://taskmarket.dev",
@@ -1116,9 +1164,9 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "antseed",
       name: "Antseed",
-      group: "work",
-      group_label: "P2P Work",
-      subtitle: "Antscan offers, Use, Colony & Serve",
+      groups: ["cloud", "work"],
+      group_label: "Cloud & Work",
+      subtitle: "Find a peer or serve a model",
       href: "https://antseed.com",
       guide_path: "/docs/cloak/work/antseed",
       icon: "antseed",
@@ -1127,7 +1175,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "bio-molecule",
       name: "Bio & Molecule",
-      group: "work",
+      groups: ["work"],
       group_label: "Science",
       subtitle: "BioEmu2-MLX, Bio Protocol & non-ZK Molecule",
       href: "/docs/cloak/work/bio-molecule",
@@ -1139,7 +1187,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "yukon",
       name: "Yukon Workbench",
-      group: "work",
+      groups: ["work"],
       group_label: "Research",
       subtitle: "Charts, offline Privacy Shield & ledger",
       href: "/docs/cloak/work/yukon",
@@ -1150,7 +1198,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "arkhai",
       name: "Arkhai SCM",
-      group: "work",
+      groups: ["work"],
       group_label: "P2P Work",
       subtitle: "Alkahest escrow & GPU quote comparison",
       href: "/docs/cloak/work/arkhai",
@@ -1161,7 +1209,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "imd",
       name: "IMD",
-      group: "work",
+      groups: ["work"],
       group_label: "P2P Work",
       subtitle: "Worker/job inspection & offline cache",
       href: "/docs/cloak/work/imd",
@@ -1170,9 +1218,20 @@ defmodule RegentsWeb.Cloak do
       tags: []
     },
     %{
+      id: "visa",
+      name: "Visa CLI",
+      groups: ["work"],
+      group_label: "Work",
+      subtitle: "Review agent budgets and purchase proposals",
+      href: "https://app.visacli.sh/",
+      guide_path: "/docs/cloak/apps",
+      icon: "visa",
+      tags: []
+    },
+    %{
       id: "poidh",
       name: "POIDH",
-      group: "work",
+      groups: ["work"],
       group_label: "P2P Work",
       subtitle: "Proof bounty browser & unsent drafts",
       href: "/docs/cloak/work/poidh",
@@ -1181,66 +1240,132 @@ defmodule RegentsWeb.Cloak do
       tags: []
     },
 
-    # Private Money & Network Privacy (8)
+    # Private
     %{
       id: "railgun",
       name: "RAILGUN",
-      group: "private",
+      groups: ["private"],
       group_label: "Private Money",
       subtitle: "0zk shielded EVM balances over Tor",
       href: "https://railgun.org",
       guide_path: "/docs/cloak/private/railgun",
       icon: "railgun",
-      tags: ["unlinkable", "anon_net"]
+      tags: ["anon_net"]
     },
     %{
       id: "privacy-pools",
       name: "Privacy Pools v2",
-      group: "private",
+      groups: ["private"],
       group_label: "Private Money",
       subtitle: "ASP-free ragequit, Base/L2 Tor ENS",
       href: "https://privacypools.com",
       guide_path: "/docs/cloak/private/privacy-pools-v2",
       icon: "privacy-pools",
-      tags: ["unlinkable", "anon_net"]
+      tags: ["anon_net"]
     },
     %{
       id: "zcash",
       name: "Zcash",
-      group: "private",
+      groups: ["private"],
       group_label: "Private Money (Testnet)",
       subtitle: "Shielded ZEC Orchard balances",
       href: "https://z.cash",
       guide_path: "/docs/cloak/private",
       icon: "zcash",
-      tags: ["unlinkable"]
+      tags: []
     },
     %{
       id: "aztec",
       name: "Aztec Private",
-      group: "private",
-      group_label: "Private (0.11.5 Preview)",
+      groups: ["private"],
+      group_label: "Private (Preview)",
       subtitle: "zk.money preview & on-demand pack",
       href: "/docs/cloak/private/aztec-tacit",
       guide_path: "/docs/cloak/private/aztec-tacit",
       icon: "aztec",
-      tags: ["unlinkable"]
+      tags: []
     },
     %{
       id: "tacit-starfish",
       name: "Tacit & STARFISH",
-      group: "private",
-      group_label: "Private (0.11.5 Preview)",
+      groups: ["private"],
+      group_label: "Private (Preview)",
       subtitle: "Archive verifier & ERC-8810 PQ inspection",
       href: "/docs/cloak/private/aztec-tacit",
       guide_path: "/docs/cloak/private/aztec-tacit",
       icon: "tacit",
-      tags: ["unlinkable"]
+      tags: []
+    },
+    %{
+      id: "pqai-ethereum",
+      name: "PQAI Ethereum",
+      groups: ["private"],
+      group_label: "Private (Preview)",
+      subtitle: "Compare post-quantum Ethereum devnets",
+      href: "/docs/cloak/private/kohaku-pq-ethereum",
+      guide_path: "/docs/cloak/private/kohaku-pq-ethereum",
+      icon: "ethereum",
+      tags: []
+    },
+    %{
+      id: "seal",
+      name: "SEAL",
+      groups: ["private"],
+      group_label: "Private (Testnet)",
+      subtitle: "Shielded transfers on Sepolia",
+      href: "/docs/cloak/private/aztec-tacit",
+      guide_path: "/docs/cloak/private/aztec-tacit",
+      icon: "seal",
+      tags: []
+    },
+    %{
+      id: "zama",
+      name: "Zama",
+      groups: ["private"],
+      group_label: "Private (Testnet)",
+      subtitle: "Confidential tokens and access grants on Sepolia",
+      href: "/docs/cloak/private/aztec-tacit",
+      guide_path: "/docs/cloak/private/aztec-tacit",
+      icon: "zama",
+      tags: []
+    },
+    %{
+      id: "monerium",
+      name: "Monerium",
+      groups: ["private"],
+      group_label: "Private",
+      subtitle: "SEPA transfers between a bank account and EURe",
+      href: "/docs/cloak/private",
+      guide_path: "/docs/cloak/private",
+      icon: "monerium",
+      tags: []
+    },
+    %{
+      id: "gnosis-vpn",
+      name: "Gnosis VPN",
+      groups: ["private"],
+      group_label: "Private",
+      subtitle: "Choose an exit through the HOPR mixnet",
+      href: "/docs/cloak/private",
+      guide_path: "/docs/cloak/private",
+      icon: "gnosis-vpn",
+      tags: []
+    },
+    %{
+      id: "native-signer",
+      name: "Signer & DeFi",
+      groups: ["private"],
+      group_label: "Private",
+      subtitle: "Review transactions and token approvals locally",
+      href: "/docs/cloak/wallets",
+      guide_path: "/docs/cloak/wallets",
+      icon: "native-signer",
+      tags: []
     },
     %{
       id: "tor",
       name: "The Tor Project",
-      group: "private",
+      groups: ["private"],
       group_label: "Private Money",
       subtitle: "Isolated per-chat & per-tx circuits",
       href: "https://www.torproject.org",
@@ -1251,7 +1376,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "base",
       name: "Base (x402)",
-      group: "private",
+      groups: ["private"],
       group_label: "Private Money",
       subtitle: "Gasless USDC pay-per-prompt rail",
       href: "https://base.org",
@@ -1262,7 +1387,7 @@ defmodule RegentsWeb.Cloak do
     %{
       id: "tempo",
       name: "Tempo (MPP)",
-      group: "private",
+      groups: ["private"],
       group_label: "Private Money",
       subtitle: "USDC.e machine payment channels",
       href: "https://tempo.xyz",
@@ -2500,6 +2625,14 @@ defmodule RegentsWeb.Cloak do
   def integration_groups, do: @integration_groups
   def integration_tags, do: @integration_tags
   def integrations_gallery, do: @integrations_gallery
+
+  def integration_group_counts(items) do
+    items
+    |> Enum.flat_map(& &1.groups)
+    |> Enum.frequencies()
+    |> Map.put("all", length(items))
+  end
+
   def story_groups, do: @story_groups
   def route_stories, do: @route_stories
   def modes_title, do: @modes_title

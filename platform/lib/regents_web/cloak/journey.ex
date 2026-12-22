@@ -297,7 +297,7 @@ defmodule RegentsWeb.Cloak.Journey do
               src="/images/cloak/journey/cloud-providers.webp"
               width="1440"
               height="900"
-              alt="Cloak 13 Cloud Providers gallery"
+              alt="Cloak Cloud providers gallery"
               decoding="async"
               loading="lazy"
             />

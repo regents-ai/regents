@@ -2,6 +2,8 @@
 
 **Cloak Incognito** lets a coding assistant use a local model or a cloud provider through `http://127.0.0.1:8742`. It accepts local clients only. An assistant can still contact other services outside Cloak's inference proxy.
 
+In Cloak 0.12.0, use **Nanocode** in Chat to review a local agent’s proposed changes. Open **Work → Visa CLI** to inspect agent budgets and purchase proposals.
+
 ## Connect one tool first
 
 1. Choose a model for the client in **Apps**. Start with a local model and check its connection settings. See the [Claude Code walkthrough](/docs/cloak/claude-code) for a worked example.

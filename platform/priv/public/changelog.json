@@ -5,6 +5,20 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "cloak-integrations-0120",
+          "date": "2026-12-22",
+          "version": "Website update",
+          "title": "Explore Cloak 0.12.0 integrations",
+          "summary": "Browse 20 cloud providers alongside local models, work tools and private payments.",
+          "improvements": [
+            "Find Boundless under Zero Retention and check which models qualify.",
+            "Find Antseed, Malibu and Pearl under both Cloud and Work. Each appears once in All."
+          ],
+          "fixes": [
+            "Removed the unused Unlinkable filter."
+          ]
+        },
+        {
           "id": "cloak-guide-update",
           "date": "2026-12-18",
           "version": "Website update",

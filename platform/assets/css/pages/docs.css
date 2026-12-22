@@ -1380,6 +1380,13 @@
   cursor: pointer;
 }
 
+.docs-gallery__clear[hidden],
+.docs-gallery__empty[hidden],
+.docs-gallery__grid[hidden],
+.docs-gallery__card[hidden] {
+  display: none;
+}
+
 .docs-gallery__grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

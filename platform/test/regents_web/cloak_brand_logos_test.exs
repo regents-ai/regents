@@ -50,7 +50,7 @@ defmodule RegentsWeb.CloakBrandLogosTest do
       on_disk = @logos_dir |> File.ls!() |> Enum.sort()
 
       assert on_disk == canonical
-      assert length(canonical) == 40
+      assert length(canonical) == 43
 
       for filename <- canonical do
         path = Path.join(@logos_dir, filename)

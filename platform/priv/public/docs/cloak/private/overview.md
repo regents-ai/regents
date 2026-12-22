@@ -6,6 +6,12 @@ Open **Private** to check which wallets and networks your build supports. Before
 
 > **Beta, audit & BN254 honesty:** Regents Cloak (`{{cloak_docs_release}}`) is open-source beta software that has **not** completed an independent third-party cryptographic security audit. Both Privacy Pools v2 and RAILGUN use Groth16 proofs over BN254—following the [Ethereum Foundation BN254 security warning ↗](https://blog.ethereum.org/2026/12/06/bn254-security-warning) (December 6, 2026), keep shielded balances modest (`$5–$50`), accept the in-app **Beta Terms** modal before unlocking Private Funds, and back up your recovery vault immediately ([`.cloakvault`](/docs/cloak/wallets)).
 
+In Cloak 0.12.0, open **Private** and choose a tool for the task.
+
+- **Monerium** connects SEPA transfers to EURe.
+- **Gnosis VPN** shows exit destinations on the HOPR mixnet.
+- **Signer & DeFi** lets you review transaction details and token approvals on your device.
+
 ## What can someone else see?
 
 Public funding transfers, deposits and withdrawals can reveal amounts, addresses and timing. Even when a protocol hides activity inside a pool, those public records can still be linked. Paying a provider privately also leaves the contents of a [cloud request](/docs/cloak/cloud) subject to that provider’s terms.
