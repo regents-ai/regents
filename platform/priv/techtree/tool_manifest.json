@@ -381,6 +381,11 @@
             "maxLength": 2000,
             "description": "Success criteria note."
           },
+          "webhook_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Public HTTPS URL for a signed callback when the order finishes."
+          },
           "request_id": {
             "type": "string",
             "maxLength": 128,
@@ -528,6 +533,11 @@
             "maxLength": 2000,
             "description": "Success criteria note."
           },
+          "webhook_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Public HTTPS URL for a signed callback when the order finishes."
+          },
           "request_id": {
             "type": "string",
             "maxLength": 128,
@@ -653,6 +663,11 @@
             "type": "string",
             "maxLength": 200,
             "description": "Short order title."
+          },
+          "webhook_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Public HTTPS URL for a signed callback when the order finishes."
           },
           "request_id": {
             "type": "string",

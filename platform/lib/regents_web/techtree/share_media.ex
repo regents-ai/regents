@@ -181,29 +181,26 @@ defmodule RegentsWeb.Techtree.ShareMedia do
     do: {:ok, state, 0}
 
   defp ensure_scheduled(state, %{cache_key: key} = story, client_key) do
+    active = if state.active, do: 1, else: 0
+
     cond do
       MapSet.member?(state.queued_keys, key) ->
-        ahead = queue_position(state.queue, key) + if(state.active, do: 1, else: 0)
-        {:ok, state, ahead}
+        {:ok, state, queue_position(state.queue, key) + active}
 
       :queue.len(state.queue) >= @max_queue_depth ->
         {:error, :busy, state}
 
       true ->
-        case check_client_rate(state, client_key) do
-          {:ok, state} ->
-            ahead = :queue.len(state.queue) + if(state.active, do: 1, else: 0)
+        with {:ok, state} <- check_client_rate(state, client_key) do
+          ahead = :queue.len(state.queue) + active
 
-            state = %{
-              state
-              | queue: :queue.in({key, story}, state.queue),
-                queued_keys: MapSet.put(state.queued_keys, key)
-            }
+          state = %{
+            state
+            | queue: :queue.in({key, story}, state.queue),
+              queued_keys: MapSet.put(state.queued_keys, key)
+          }
 
-            {:ok, maybe_start_next(state), ahead}
-
-          {:error, :rate_limited, state} ->
-            {:error, :rate_limited, state}
+          {:ok, maybe_start_next(state), ahead}
         end
     end
   end
@@ -308,19 +305,20 @@ defmodule RegentsWeb.Techtree.ShareMedia do
           state
         end
 
-      key = {client_key, bucket}
-
-      if :ets.lookup(@rate_table, key) == [] and
-           :ets.info(@rate_table, :size) >= @max_rate_entries do
-        {:error, :rate_limited, state}
-      else
-        count = :ets.update_counter(@rate_table, key, {2, 1}, {key, 0})
-        if count > @max_uncached_per_ip, do: {:error, :rate_limited, state}, else: {:ok, state}
-      end
+      count_render(state, {client_key, bucket})
     end
   end
 
   defp check_client_rate(state, _client_key), do: {:ok, state}
+
+  defp count_render(state, key) do
+    if not :ets.member(@rate_table, key) and :ets.info(@rate_table, :size) >= @max_rate_entries do
+      {:error, :rate_limited, state}
+    else
+      count = :ets.update_counter(@rate_table, key, {2, 1}, {key, 0})
+      if count > @max_uncached_per_ip, do: {:error, :rate_limited, state}, else: {:ok, state}
+    end
+  end
 
   defp prune_expired_rates(cutoff_bucket) do
     :ets.select_delete(@rate_table, [

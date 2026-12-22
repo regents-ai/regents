@@ -295,14 +295,12 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
   # ownership must be read again at a canonical block.
   defp holdings_catalog(opts) do
     key = {resolve_base_url(opts), Config.active_factories(), Config.retired_factories()}
-    cache? = cache_enabled?(opts)
 
-    if cache? do
+    if cache_enabled?(opts) do
       fresh_key = {:holdings_fresh, key}
+      load = fn _ -> fetch_holdings_catalog_for_cache(key, opts) end
 
-      case Cachex.fetch(GreekHoldings, fresh_key, fn _ ->
-             fetch_holdings_catalog_for_cache(key, opts)
-           end) do
+      case Cachex.fetch(GreekHoldings, fresh_key, load) do
         {status, {:ok, catalog}} when status in [:ok, :commit] ->
           {:ok, catalog}
 
@@ -474,18 +472,22 @@ defmodule Regents.Autolaunch.Options.Adapters.Greek do
         {:live_snapshot, resolve_base_url(opts), Config.active_factories(),
          Config.retired_factories()}
 
-      case Cachex.fetch(GreekHoldings, key, fn _ ->
-             case fetch_live_snapshot(opts) do
-               {:ok, snapshot} -> {:commit, {:ok, snapshot}, expire: @live_snapshot_ttl_ms}
-               other -> {:ignore, other}
-             end
-           end) do
+      load = fn _ -> fetch_live_snapshot_for_cache(opts) end
+
+      case Cachex.fetch(GreekHoldings, key, load) do
         {status, {:ok, snapshot}} when status in [:ok, :commit] -> {:ok, snapshot}
         {:ignore, result} -> result
         {:error, _} -> fetch_live_snapshot(opts)
       end
     else
       fetch_live_snapshot(opts)
+    end
+  end
+
+  defp fetch_live_snapshot_for_cache(opts) do
+    case fetch_live_snapshot(opts) do
+      {:ok, snapshot} -> {:commit, {:ok, snapshot}, expire: @live_snapshot_ttl_ms}
+      other -> {:ignore, other}
     end
   end
 

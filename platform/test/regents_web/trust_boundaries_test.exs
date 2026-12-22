@@ -175,8 +175,8 @@ defmodule RegentsWeb.TrustBoundariesTest do
     end
   end
 
-  describe "/techtree single quote-only pilot offer" do
-    test "serves quote-only Workflow Uplift Pilot above the fold and frames services under the hood on /techtree and /techtree/app" do
+  describe "/techtree pilot and self-serve offers" do
+    test "keeps the custom pilot quote-only alongside instant Skill Uplift on /techtree and /techtree/app" do
       marketing_resp = call_get("/techtree", "text/html", 11)
       assert marketing_resp.status == 200
       marketing_html = marketing_resp.resp_body
@@ -196,8 +196,6 @@ defmodule RegentsWeb.TrustBoundariesTest do
               "Evaluate and improve one agent workflow.",
               "Task Success",
               "Cost per Successful Task",
-              "5 Founding Pilot Slots",
-              "Fixed Cap Quoted Upfront",
               "100% artifact ownership",
               "Scope a Pilot (15 min)",
               "See Reproducible Before/After Proof",
@@ -208,9 +206,14 @@ defmodule RegentsWeb.TrustBoundariesTest do
         end
       end
 
-      # Quote-only surfaces never show hardcoded pilot dollar prices. Positively verify
-      # and exclude only the explicitly labeled published article badge ("$1 Uplift")
-      # and the illustrative Cost-per-Successful-Task accounting ledger.
+      assert marketing_html =~ "fixed-cap custom pilot"
+
+      for body <- [app_html, md] do
+        assert body =~ "5 Founding Pilot Slots"
+        assert body =~ "Fixed Cap Quoted Upfront"
+      end
+
+      # Only the article, accounting example and self-serve offer may name prices.
       article_href = "/articles/three-days-inside-techtree-and-uplift-factory"
 
       article_md_link =
@@ -231,11 +234,27 @@ defmodule RegentsWeb.TrustBoundariesTest do
         |> Floki.filter_out("aside#demonstrations-cost-ledger")
         |> Floki.raw_html()
 
+      self_serve = [
+        "$1 Instant Skill Uplift",
+        "Self-serve from $0.50 · 5 Pilot Slots",
+        "Instant $1 Skill Uplift",
+        "free $0 rule lint",
+        "$1.00 — refunded automatically",
+        "Improve a Skill ($1 · Instant)"
+      ]
+
+      without_self_serve =
+        Enum.reduce(self_serve, String.replace(stripped_marketing_html, ~r/\s+/, " "), fn offer,
+                                                                                          html ->
+          assert html =~ offer
+          String.replace(html, offer, "", global: false)
+        end)
+
       assert String.contains?(md, article_md_link)
       stripped_md = String.replace(md, article_md_link, "", global: false)
 
       for {label, body} <- [
-            {"/techtree", stripped_marketing_html},
+            {"/techtree", without_self_serve},
             {"Techtree.HomeLive.markdown/0", stripped_md}
           ] do
         refute Regex.match?(~r/\$\s?\d/, body),
@@ -243,6 +262,14 @@ defmodule RegentsWeb.TrustBoundariesTest do
       end
 
       {:ok, app_doc} = Floki.parse_document(app_html)
+
+      instant = Floki.find(app_doc, "a#techtree-app-instant-skill-cta")
+
+      assert Floki.attribute(instant, "href") == [
+               "/techtree/services/skills#skills-instant-checkout"
+             ]
+
+      assert String.trim(Floki.text(instant)) == "Improve a Skill ($1 · instant)"
 
       assert_allowed_dollar_elements(
         app_doc,
@@ -258,6 +285,7 @@ defmodule RegentsWeb.TrustBoundariesTest do
           |> Floki.find(section_id)
           |> Floki.filter_out("a#techtree-app-new-article-badge")
           |> Floki.filter_out("aside#demonstration-cost-ledger")
+          |> Floki.filter_out("a#techtree-app-instant-skill-cta")
           |> Floki.text()
 
         refute Regex.match?(~r/\$\s?\d/, section_text),

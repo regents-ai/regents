@@ -272,35 +272,28 @@ defmodule Regents.Techtree.Diagnostics.FailureDetector do
         end
 
       Regex.match?(~r/^import\s+/, stmt) ->
-        rest = Regex.replace(~r/^import\s+/, stmt, "")
-
-        rest
+        Regex.replace(~r/^import\s+/, stmt, "")
         |> String.split(",", trim: true)
-        |> Enum.reduce_while(:ok, fn part, :ok ->
-          case Regex.run(
-                 ~r/^\s*([A-Za-z_][A-Za-z0-9_.]*)(?:\s+as\s+[A-Za-z_][A-Za-z0-9_]*)?\s*$/,
-                 part
-               ) do
-            [_, mod] ->
-              case check_allowed_module(mod) do
-                :ok -> {:cont, :ok}
-                err -> {:halt, err}
-              end
+        |> Enum.reduce_while(:ok, &check_import_clause/2)
 
-            _ ->
-              {:halt, {:error, "unparseable import clause"}}
-          end
-        end)
-
-      Regex.match?(~r/\b(?:import|from)\b/, stmt) ->
-        # Allow Python comprehension/exception syntax (`raise ... from ...`, `yield from`)
-        # only when `import` is absent.
-        if Regex.match?(~r/\bimport\b/, stmt),
-          do: {:error, "inline or nested import statement"},
-          else: :ok
+      # A standalone "from" is valid in Python raise and yield expressions.
+      Regex.match?(~r/\bimport\b/, stmt) ->
+        {:error, "inline or nested import statement"}
 
       true ->
         :ok
+    end
+  end
+
+  defp check_import_clause(part, :ok) do
+    clause = ~r/^\s*([A-Za-z_][A-Za-z0-9_.]*)(?:\s+as\s+[A-Za-z_][A-Za-z0-9_]*)?\s*$/
+
+    with [_, mod] <- Regex.run(clause, part),
+         :ok <- check_allowed_module(mod) do
+      {:cont, :ok}
+    else
+      nil -> {:halt, {:error, "unparseable import clause"}}
+      {:error, _} = error -> {:halt, error}
     end
   end
 
@@ -315,12 +308,11 @@ defmodule Regents.Techtree.Diagnostics.FailureDetector do
   end
 
   defp check_forbidden_identifiers(sanitized) do
-    case Regex.scan(~r/\b([A-Za-z_][A-Za-z0-9_]*)\b/, sanitized)
-         |> Enum.find_value(fn [_, ident] ->
-           if MapSet.member?(@forbidden_identifiers, ident), do: ident, else: nil
-         end) do
+    identifiers = Regex.scan(~r/\b[A-Za-z_][A-Za-z0-9_]*\b/, sanitized)
+
+    case Enum.find(identifiers, fn [ident] -> MapSet.member?(@forbidden_identifiers, ident) end) do
       nil -> :ok
-      ident -> {:error, "forbidden dynamic or I/O identifier (#{ident})"}
+      [ident] -> {:error, "forbidden dynamic or I/O identifier (#{ident})"}
     end
   end
 

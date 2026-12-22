@@ -195,6 +195,12 @@ function stripUpliftHeaderFields(input: Record<string, unknown>): Record<string,
   return copy
 }
 
+const orderWebhook = {
+  type: "string",
+  maxLength: 2048,
+  description: "Public HTTPS URL for a signed callback when the order finishes.",
+}
+
 export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
   techtree: [
     {
@@ -284,6 +290,7 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
         repo_url: {type: "string", description: "Optional public https:// repository URL for Repo2RLEnv context"},
         title: {type: "string", description: "Short order title"},
         success: {type: "string", description: "Success criteria note"},
+        webhook_url: orderWebhook,
         request_id: {type: "string", description: "Idempotency UUID for safe retry and recovery"},
         payment_signature: {type: "string", description: "Base64 x402 v2 PAYMENT-SIGNATURE header (Base USDC)"},
         mpp_credential: {type: "string", description: "MPP Authorization: Payment credential (Tempo pull tx or Stripe MPP SPT)"},
@@ -316,6 +323,7 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
         target_effort: {type: "string", enum: ["low", "medium", "high", "xhigh", "max"], description: "Reasoning effort level"},
         title: {type: "string", description: "Short order title"},
         success: {type: "string", description: "Success criteria note"},
+        webhook_url: orderWebhook,
         request_id: {type: "string", description: "Idempotency UUID for safe retry and recovery"},
         payment_signature: {type: "string", description: "Base64 x402 v2 PAYMENT-SIGNATURE header (Base USDC)"},
         mpp_credential: {type: "string", description: "MPP Authorization: Payment credential (Tempo pull tx or Stripe MPP SPT)"},
@@ -345,6 +353,7 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
         material_archive_base64: {type: "string", description: "Base64-encoded <= 5 MiB .tar.gz trace archive"},
         material_sha256: {type: "string", description: "Optional SHA-256 hex digest of raw archive bytes"},
         title: {type: "string", description: "Short order title"},
+        webhook_url: orderWebhook,
         request_id: {type: "string", description: "Idempotency UUID for safe retry and recovery"},
         payment_signature: {type: "string", description: "Base64 x402 v2 PAYMENT-SIGNATURE header (Base USDC)"},
         mpp_credential: {type: "string", description: "MPP Authorization: Payment credential (Tempo pull tx or Stripe MPP SPT)"},
@@ -755,7 +764,7 @@ export const PRODUCT_TOOLS: Record<string, ToolSpec[]> = {
       description: "List agent support playbooks for x402, MPP (Tempo), and active CVE triage.",
       path: manifestPathBuilder("/api/v1/patchbay/playbooks"),
     })),
-    ...["patchbay_get_known_fixes", "patchbay_known_fixes"].map(name => ({
+    ...["patchbay_get_known_fixes", "patchbay_known_fixes"].map<ToolSpec>(name => ({
       name,
       manifestName: "get_known_fixes",
       title: "List Patchbay known fixes",
