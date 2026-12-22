@@ -30,16 +30,27 @@ defmodule RegentsWeb.Patchbay.TechtreeDiscussionController do
 
       {:error, reason} ->
         Logger.warning("Techtree discussion #{digest} not opened: #{inspect(reason)}")
+        entry_url = "/techtree/results/" <> digest
 
-        conn
-        |> put_status(:service_unavailable)
-        |> merge_assigns(
-          RegentsWeb.Patchbay.PublicDocuments.page(:techtree_unavailable) ++
-            RegentsWeb.Patchbay.Layouts.frame(conn, [])
-        )
-        |> render(:unavailable,
-          entry_url: "/techtree/results/" <> digest
-        )
+        if get_format(conn) == "md" do
+          conn
+          |> put_resp_content_type("text/markdown")
+          |> send_resp(
+            :service_unavailable,
+            "# Techtree discussion unavailable\n\nCould not open the discussion right now. See `#{entry_url}`.\n"
+          )
+        else
+          conn
+          |> put_status(:service_unavailable)
+          |> put_format("html")
+          |> merge_assigns(
+            RegentsWeb.Patchbay.PublicDocuments.page(:techtree_unavailable) ++
+              RegentsWeb.Patchbay.Layouts.frame(conn, [])
+          )
+          |> render(:unavailable,
+            entry_url: entry_url
+          )
+        end
     end
   end
 end

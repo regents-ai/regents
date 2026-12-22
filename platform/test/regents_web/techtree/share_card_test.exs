@@ -204,6 +204,26 @@ defmodule RegentsWeb.Techtree.ShareCardTest do
       assert <<"GIF89a", _::binary>> = gif_conn.resp_body
     end
 
+    test "renders HTML share page and player cleanly when Accept is text/markdown, application/json, or ?_format=md" do
+      cases = [
+        {"/techtree/share/experiment/#{@improved_exp_id}", "text/markdown", 11},
+        {"/techtree/share/experiment/#{@improved_exp_id}", "application/json", 12},
+        {"/techtree/share/experiment/#{@improved_exp_id}?_format=md", nil, 13},
+        {"/techtree/share/experiment/#{@improved_exp_id}/player", "text/markdown", 14},
+        {"/techtree/share/experiment/#{@improved_exp_id}/player?_format=md", nil, 15}
+      ]
+
+      for {path, accept, octet} <- cases do
+        conn = %{Plug.Test.conn(:get, path) | remote_ip: {10, 249, 1, octet}}
+        conn = if accept, do: Plug.Conn.put_req_header(conn, "accept", accept), else: conn
+        resp = Endpoint.call(conn, Endpoint.init([]))
+
+        assert resp.status == 200
+        [content_type] = Plug.Conn.get_resp_header(resp, "content-type")
+        assert content_type =~ "text/html"
+      end
+    end
+
     test "returns 404 for non-successful outputs and tampered project tokens" do
       for path <- [
             "/techtree/share/experiment/#{@mixed_exp_id}",
