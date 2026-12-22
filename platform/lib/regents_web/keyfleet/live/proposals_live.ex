@@ -514,8 +514,17 @@ defmodule RegentsWeb.Keyfleet.ProposalsLive do
 
   # A proposal that can never be carried out any more, as the vote contract
   # says: its carry-out dates no longer mean anything.
-  defp settled?(%{status: status}), do: status in [:rejected, :cancelled, :executed]
+  defp settled?(%{status: status}),
+    do: status in [:rejected, :cancelled, :executed, :execution_expired]
+
   defp settled?(_unread), do: false
+
+  defp voting_ended?(%{status: status}, _proposal) when status != :open, do: true
+
+  defp voting_ended?(_on_chain, %{closes_at: %DateTime{} = closes_at}),
+    do: not DateTime.after?(closes_at, DateTime.utc_now())
+
+  defp voting_ended?(_on_chain, _proposal), do: false
 
   attr :on_chain, :any, required: true, doc: "the proposal as the vote contract says now"
   attr :proposal, :map, required: true
@@ -595,7 +604,7 @@ defmodule RegentsWeb.Keyfleet.ProposalsLive do
       </dl>
       <dl class="proposals-facts">
         <div>
-          <dt>Voting ends</dt>
+          <dt>{if voting_ended?(@on_chain, @proposal), do: "Voting ended", else: "Voting ends"}</dt>
           <dd id="proposal-closes">{at(@proposal.closes_at)}</dd>
         </div>
         <div :if={@proposal.carry_out_from && not settled?(@on_chain)}>

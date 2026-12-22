@@ -1446,6 +1446,8 @@ defmodule Regents.Patchbay.Forum.Report do
       accept([:visibility])
       require_atomic?(true)
 
+      validate(Regents.Patchbay.Forum.Validations.VisibilityCanBeChanged)
+
       emit(Regents.Patchbay.Forum.Signals, :report_moderated,
         fields: [report_id: :id, visibility: :visibility]
       )

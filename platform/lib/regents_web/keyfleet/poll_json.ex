@@ -10,6 +10,8 @@ defmodule RegentsWeb.Keyfleet.PollJSON do
   `totals`.
   """
   def poll(poll) do
+    {open?, totals} = Polls.snapshot(poll)
+
     %{
       id: poll.id,
       question: poll.question,
@@ -18,9 +20,9 @@ defmodule RegentsWeb.Keyfleet.PollJSON do
       started_at: poll.inserted_at,
       closes_at: poll.closes_at,
       ended_at: poll.ended_at,
-      open: Polls.open?(poll),
+      open: open?,
       votes_cast: poll.votes_cast,
-      totals: poll.totals,
+      totals: totals,
       notes: poll.notes
     }
   end

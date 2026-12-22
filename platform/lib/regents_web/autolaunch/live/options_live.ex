@@ -1274,7 +1274,9 @@ defmodule RegentsWeb.Autolaunch.OptionsLive do
       <.different_terms_panel offers={@different} />
       <details
         :if={@matching != [] or @different != [] or not is_nil(@indication)}
+        id="options-venue-differences"
         class="options__details"
+        phx-mounted={JS.ignore_attributes(["open"])}
       >
         <summary>How the venues differ</summary>
         <ul class="options__notes">
@@ -1537,7 +1539,11 @@ defmodule RegentsWeb.Autolaunch.OptionsLive do
       )
 
     ~H"""
-    <details class="options__details">
+    <details
+      id="options-preview-details"
+      class="options__details"
+      phx-mounted={JS.ignore_attributes(["open"])}
+    >
       <summary>Addresses, raw units, and price source</summary>
       <dl class="options__details-list">
         <div :if={Map.get(@preview, :underlying)}>
@@ -2484,7 +2490,11 @@ defmodule RegentsWeb.Autolaunch.OptionsLive do
     <p class="options__muted">
       Observed <.utc_time id={@id <> "-time"} value={@offer.source_time} />
     </p>
-    <details class="options__details">
+    <details
+      id={"#{@id}-details"}
+      class="options__details"
+      phx-mounted={JS.ignore_attributes(["open"])}
+    >
       <summary>Contract and price details</summary>
       <dl class="options__details-list">
         <div>

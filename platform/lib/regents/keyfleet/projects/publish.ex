@@ -143,10 +143,13 @@ defmodule Regents.Keyfleet.Projects.Publish do
     end
   end
 
-  defp step(:withdraw, fleet_id, key, %{id: id}, _actor) do
+  defp step(:withdraw, fleet_id, key, %{id: id}, actor) do
     case Ash.get(Publication, id, actor: @system, not_found_error?: false) do
       {:ok, %{fleet_id: ^fleet_id, key: ^key} = publication} ->
-        {:ok, Ash.Changeset.for_destroy(publication, :remove, %{}, actor: @system)}
+        with {:ok, %{owner_wallet: owner}} <- held(fleet_id, key, actor),
+             :ok <- authored_by_owner(publication, owner) do
+          {:ok, Ash.Changeset.for_destroy(publication, :remove, %{}, actor: @system)}
+        end
 
       {:ok, %{fleet_id: ^fleet_id} = publication} ->
         refuse(
@@ -159,6 +162,35 @@ defmodule Regents.Keyfleet.Projects.Publish do
 
       {:error, error} ->
         {:error, error}
+    end
+  end
+
+  defp authored_by_owner(publication, owner) do
+    if same_owner?(publication.author_wallet, owner) do
+      :ok
+    else
+      refuse(
+        :not_yours,
+        "Key #{publication.key} made this public for an earlier owner. Only that owner takes it back."
+      )
+    end
+  end
+
+  @doc false
+  def same_owner?(author_wallet, owner_wallet)
+      when is_binary(author_wallet) and is_binary(owner_wallet) do
+    String.downcase(author_wallet) == String.downcase(owner_wallet)
+  end
+
+  def same_owner?(_author_wallet, _owner_wallet), do: false
+
+  @doc false
+  def owner_wallet(_fleet_id, nil, _actor), do: nil
+
+  def owner_wallet(fleet_id, key, actor) do
+    case held(fleet_id, key, actor) do
+      {:ok, %{owner_wallet: owner}} -> owner
+      _other -> nil
     end
   end
 

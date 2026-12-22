@@ -326,6 +326,7 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
         />
       </div>
       <script :type={Phoenix.LiveView.ColocatedHook} name=".OpensIn">
+        const MAX_ATTEMPTS = 8
         const pad = (v) => String(v).padStart(2, "0")
         const words = (left) => {
           const s = Math.max(Math.ceil(left / 1000), 0)
@@ -334,17 +335,44 @@ defmodule RegentsWeb.Autolaunch.BidComponent do
           return h > 0 ? `Opens in ${h}:${c}` : `Opens in ${c}`
         }
         export default {
-          mounted() { this.asked = 0; this.tick(); this.timer = setInterval(() => this.tick(), 1000) },
-          updated() { this.tick() },
-          destroyed() { clearInterval(this.timer) },
+          mounted() {
+            this.opensAt = this.el.dataset.opensAt
+            this.attempts = 0
+            this.nextAskAt = 0
+            this.start()
+          },
+          updated() {
+            if (this.el.dataset.opensAt !== this.opensAt) {
+              this.opensAt = this.el.dataset.opensAt
+              this.attempts = 0
+              this.nextAskAt = 0
+            }
+            this.start()
+          },
+          destroyed() { this.stop() },
+          start() {
+            this.stop()
+            if (this.tick()) {
+              this.timer = setInterval(() => { if (!this.tick()) this.stop() }, 1000)
+            }
+          },
+          stop() {
+            if (this.timer) { clearInterval(this.timer); this.timer = null }
+          },
           tick() {
-            const left = Number(this.el.dataset.opensAt) - Date.now()
+            const now = Date.now()
+            const left = Number(this.el.dataset.opensAt) - now
             const text = words(left)
             if (this.el.textContent !== text) this.el.textContent = text
-            if (left <= 0 && Date.now() - this.asked >= 2000) {
-              this.asked = Date.now()
+            if (left > 0) return true
+            if (this.attempts >= MAX_ATTEMPTS) return false
+            if (now >= this.nextAskAt) {
+              const delay = 2000 * (2 ** this.attempts)
+              this.attempts += 1
+              this.nextAskAt = now + delay
               this.pushEventTo(this.el, "opening_due", {})
             }
+            return this.attempts < MAX_ATTEMPTS
           }
         }
       </script>

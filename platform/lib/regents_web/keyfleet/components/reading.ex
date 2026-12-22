@@ -59,14 +59,22 @@ defmodule RegentsWeb.Keyfleet.Components.Reading do
       )
 
     ~H"""
-    <Regent.Primitives.disclosure id="opportunities-how" summary="Overview">
+    <Regent.Primitives.disclosure
+      id="opportunities-how"
+      summary="Overview"
+      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+    >
       {PublicDocuments.html(@how)}
     </Regent.Primitives.disclosure>
     {PublicDocuments.html(@rules)}
     <section :for={opportunity <- @opportunities} aria-labelledby={opportunity.id}>
       <h2 id={opportunity.id}>{opportunity.name}</h2>
       <p>{opportunity.line}</p>
-      <Regent.Primitives.disclosure id={"#{opportunity.id}-details"} summary="Details">
+      <Regent.Primitives.disclosure
+        id={"#{opportunity.id}-details"}
+        summary="Details"
+        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+      >
         {PublicDocuments.html(opportunity.details)}
       </Regent.Primitives.disclosure>
     </section>

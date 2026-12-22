@@ -26,6 +26,7 @@ defmodule Regents.Autolaunch.AuctionMarket do
     if Regents.ProductActivity.active?(:autolaunch) do
       case Ash.get(Auction, id, action: :market, actor: @actor, not_found_error?: false) do
         {:ok, nil} -> {:cancel, :not_found}
+        {:ok, %{state: :failed}} -> :ok
         {:ok, auction} -> auction |> read() |> next(auction)
         {:error, error} -> {:error, error}
       end
@@ -50,7 +51,10 @@ defmodule Regents.Autolaunch.AuctionMarket do
     :ok
   end
 
-  defp next(res, auction) when res in [:ok, {:error, :lab_contract_missing}],
+  defp next({:ok, :failed}, _auction), do: :ok
+  defp next({:ok, state}, auction), do: {:snooze, wait_s(%{auction | state: state})}
+
+  defp next({:error, :lab_contract_missing}, auction),
     do: {:snooze, wait_s(auction)}
 
   defp next({:error, reason}, auction) when reason in @unavailable do
@@ -69,7 +73,7 @@ defmodule Regents.Autolaunch.AuctionMarket do
           Regents.Autolaunch.Robinhood.Lab.test_chain?(chain) ->
         1
 
-      state in [:graduated, :failed] ->
+      state == :graduated ->
         1_200
 
       true ->
@@ -83,7 +87,7 @@ defmodule Regents.Autolaunch.AuctionMarket do
 
     query
     |> Ash.Query.for_read(:market, %{}, actor: @actor)
-    |> Ash.Query.filter(chain_id in ^chains and not is_nil(auction_address))
+    |> Ash.Query.filter(chain_id in ^chains and not is_nil(auction_address) and state != :failed)
     |> Ash.Query.select([:id, :chain_id, :kind])
     |> Ash.read!()
     |> Enum.filter(&({&1.chain_id, &1.kind} in venues))
@@ -95,10 +99,11 @@ defmodule Regents.Autolaunch.AuctionMarket do
          {:ok, held} <- Regents.Autolaunch.get_auction_reading(auction.id, actor: @actor),
          {:ok, disp?} <- displaced?(held, head.block, venue.opts),
          :ok <- newer(held, head.block, disp?),
-         {:ok, snap} <- Read.snapshot(venue, head, auction, ladder(held, disp?)) do
-      write(auction.id, snap, disp?)
+         {:ok, snap} <- Read.snapshot(venue, head, auction, ladder(held, disp?)),
+         :ok <- write(auction.id, snap, disp?) do
+      {:ok, MarketState.join(auction.state, snap.state)}
     else
-      :not_newer -> :ok
+      :not_newer -> {:ok, auction.state}
       {:error, reason} -> {:error, reason}
     end
   end

@@ -3,20 +3,40 @@ defmodule RegentsWeb.Wave2LifecycleCopyHygieneTest do
 
   import Phoenix.LiveViewTest
 
+  alias Regents.Account.Actors.Human
+  alias Regents.Account.Actors.System, as: SystemActor
   alias Regents.Autolaunch.Auction
+  alias Regents.Autolaunch.Chain.LogScanner
   alias Regents.Autolaunch.Stocks.{Assets, MarketData}
-  alias Regents.Keyfleet.Projects.Errors.HoldError
-  alias Regents.Keyfleet.Projects.Project
+  alias Regents.Keyfleet.{Chain, Fleets, Keys, Polls, Projects}
+  alias Regents.Keyfleet.Polls.Calculations.Totals
+  alias Regents.Keyfleet.Polls.Poll
+  alias Regents.Keyfleet.Projects.Errors.{HoldError, PublishError}
+  alias Regents.Keyfleet.Projects.{Project, Publication, Publish}
   alias Regents.Keyfleet.Projects.Validations.NotGeneral
   alias Regents.Keyfleet.Seasons.Coinbase
   alias Regents.Keyfleet.{SkillPacks, Trading}
+  alias Regents.Patchbay.Forum
+  alias Regents.Patchbay.Forum.Report
+  alias Regents.Patchbay.Members
   alias Regents.Patchbay.Security.CryptoGuidance
   alias Regents.Stake.Facts
   alias Regents.Techtree.PartnerBriefs
-  alias RegentsWeb.Autolaunch.Components.AutolaunchHelpers
-  alias RegentsWeb.Components.AppSidebar
-  alias RegentsWeb.Keyfleet.Components.Countdown
-  alias RegentsWeb.Keyfleet.{SeasonJSON, SeasonPanel}
+  alias Regents.Test.GoldenPathDB
+  alias RegentsWeb.Account.PointsLive
+  alias RegentsWeb.Autolaunch.Components.{AutolaunchHelpers, MarketCard}
+  alias RegentsWeb.Components.{AgentReturnKit, AppSidebar}
+  alias RegentsWeb.Keyfleet.Components.{Countdown, Reading}
+
+  alias RegentsWeb.Keyfleet.{
+    PollJSON,
+    PollsLive,
+    ProposalsLive,
+    SeasonJSON,
+    SeasonPanel,
+    WalletPanel
+  }
+
   alias RegentsWeb.Patchbay.OffersLive.{Sandbox, Words}
   alias RegentsWeb.Patchbay.PaidOffers
   alias RegentsWeb.Stake.StakeLive
@@ -537,4 +557,712 @@ defmodule RegentsWeb.Wave2LifecycleCopyHygieneTest do
       assert filter_str =~ "is_nil"
     end
   end
+
+  describe "Section A: Keyfleet polling, proposal labels, polls dual-clock, publish withdraw, and DeckEndCheck" do
+    test "WalletPanel.transient_block?/1 allows transient blocks and rejects terminal or permanent blocks" do
+      now = ~U[2026-12-22 12:00:00Z]
+
+      for transient <- [
+            :no_eth_for_gas,
+            :approve_first,
+            :approve_usdc_first,
+            :not_enough,
+            :clear_first,
+            :reveal_requested,
+            :open,
+            :only_no,
+            :too_new,
+            :sale_running,
+            :not_sold,
+            {:opens_at, now},
+            {:carry_out_from, now},
+            {:expire_from, now}
+          ] do
+        assert WalletPanel.transient_block?(transient),
+               "expected #{inspect(transient)} to be transient"
+      end
+
+      for permanent <- [
+            :rejected,
+            :cancelled,
+            :executed,
+            :execution_expired,
+            :voting_closed,
+            :pass_burned,
+            :not_pass_holder,
+            :nothing_to_claim,
+            :not_your_key,
+            :no_keys,
+            :club_claimed,
+            :revealed,
+            :reveal_expired,
+            :no_draw_waiting,
+            :dealt_by_number,
+            :deck_not_set,
+            :shard_ended,
+            :own_wallet,
+            :advance_returned,
+            :above_outstanding,
+            :sales_not_open,
+            :sold_out,
+            :none_idle,
+            :nothing_owed,
+            :nothing_queued,
+            {:too_big, nil},
+            {:too_big, 50_000_000},
+            :launch_settled,
+            :bound,
+            :launch_failed
+          ] do
+        refute WalletPanel.transient_block?(permanent),
+               "expected #{inspect(permanent)} to stop polling"
+      end
+    end
+
+    test "ProposalsLive hides execution dates on :execution_expired and switches Voting ends to Voting ended" do
+      now = DateTime.utc_now()
+      past = DateTime.add(now, -3600, :second)
+      future = DateTime.add(now, 3600, :second)
+      carry_out_from = DateTime.add(now, 86_400, :second)
+      execution_expiry = DateTime.add(now, 172_800, :second)
+
+      base_page = fn status, closes_at ->
+        %{
+          fleet_id: "fleet_tech_classic",
+          fleet_name: "Classic #1",
+          votes_address: nil,
+          chain_id: 8453,
+          deployed?: false,
+          catching_up?: false,
+          number: 7,
+          on_chain: %{
+            status: status,
+            yes: 4,
+            no: 1,
+            abstain: 0,
+            counted: 5,
+            e0: 5,
+            late: 0
+          },
+          proposal: %{
+            number: 7,
+            kind: "Payment",
+            calls: [],
+            text: "Fund builder grant",
+            author_key: 1,
+            proposer: "0x1111111111111111111111111111111111111111",
+            executor: nil,
+            cancelled_by: nil,
+            closes_at: closes_at,
+            carry_out_from: carry_out_from,
+            execution_expiry: execution_expiry
+          },
+          agents: %{},
+          ballots: %{yes: [1], no: [], abstain: [], silent: []},
+          votes: [],
+          first_votes: nil,
+          more_votes: nil
+        }
+      end
+
+      expired_html =
+        render_component(&ProposalsLive.detail/1,
+          page: base_page.(:execution_expired, past),
+          actor: nil,
+          lease: nil,
+          client_tag: "test-tag"
+        )
+
+      assert expired_html =~ "<dt>Voting ended</dt>"
+      refute expired_html =~ "<dt>Voting ends</dt>"
+      refute expired_html =~ "<dt>Execution opens</dt>"
+      refute expired_html =~ "<dt>Execution expires</dt>"
+
+      open_html =
+        render_component(&ProposalsLive.detail/1,
+          page: base_page.(:open, future),
+          actor: nil,
+          lease: nil,
+          client_tag: "test-tag"
+        )
+
+      assert open_html =~ "<dt>Voting ends</dt>"
+      assert open_html =~ "<dt>Execution opens</dt>"
+      assert open_html =~ "<dt>Execution expires</dt>"
+    end
+
+    test "Polls.Totals, PollJSON, and PollsLive stay consistent across close boundary" do
+      now = ~U[2026-12-22 12:00:00Z]
+      past = DateTime.add(now, -1, :second)
+      future = DateTime.add(now, 60, :second)
+
+      poll_boundary = %Poll{
+        id: Ash.UUID.generate(),
+        question: "Ship Wave 2?",
+        choices: ["Yes", "No"],
+        notes: nil,
+        started_by_key: 1,
+        inserted_at: DateTime.add(now, -3600, :second),
+        closes_at: past,
+        ended_at: nil,
+        votes_cast: 2,
+        vote_choices: ["Yes", "Yes"],
+        totals: nil
+      }
+
+      # Totals.calculate respects shared context clock
+      [calc_open] =
+        Totals.calculate([poll_boundary], [], %{
+          source_context: %{polls_now: DateTime.add(past, -5, :second)}
+        })
+
+      assert is_nil(calc_open)
+
+      [calc_closed] =
+        Totals.calculate([poll_boundary], [], %{source_context: %{polls_now: now}})
+
+      assert calc_closed == [%{choice: "Yes", votes: 2}, %{choice: "No", votes: 0}]
+
+      # Dual-clock race: poll.totals was nil at query time, now >= closes_at at render/JSON time
+      assert {false, [%{choice: "Yes", votes: 2}, %{choice: "No", votes: 0}]} =
+               Polls.snapshot(poll_boundary, now)
+
+      json = PollJSON.poll(poll_boundary)
+      assert json.open == false
+      assert json.totals == [%{choice: "Yes", votes: 2}, %{choice: "No", votes: 0}]
+
+      # Open poll never exposes totals
+      open_poll = %{poll_boundary | closes_at: future, totals: nil}
+      assert {true, nil} = Polls.snapshot(open_poll, now)
+
+      # PollsLive.result handles nil safely
+      assert PollsLive.result(nil) == "No votes"
+    end
+
+    test "transferred Key cannot withdraw prior owner's publication in Postgres" do
+      GoldenPathDB.ensure_started!()
+
+      GoldenPathDB.in_rollback(fn ->
+        sys = %SystemActor{}
+
+        prev_owner =
+          GoldenPathDB.seed_human_account(wallet_address: GoldenPathDB.unique_wallet("11"))
+
+        new_owner =
+          GoldenPathDB.seed_human_account(wallet_address: GoldenPathDB.unique_wallet("22"))
+
+        token_id = 777
+
+        seed_classic_fleet_key!(token_id, prev_owner.wallet_address, 1, 500)
+
+        publication =
+          Publication
+          |> Ash.Changeset.for_create(
+            :record,
+            %{
+              fleet_id: "fleet_tech_classic",
+              project: "general",
+              key: token_id,
+              author_wallet: prev_owner.wallet_address,
+              kind: :item,
+              item: "item-#{System.unique_integer([:positive])}"
+            },
+            actor: sys
+          )
+          |> Ash.create!()
+
+        # Transfer Key #777 to new_owner at epoch 2
+        seed_classic_fleet_key!(token_id, new_owner.wallet_address, 2, 501)
+
+        assert Publish.same_owner?(
+                 String.upcase(prev_owner.wallet_address),
+                 prev_owner.wallet_address
+               )
+
+        refute Publish.same_owner?(prev_owner.wallet_address, new_owner.wallet_address)
+
+        new_human = Human.for_account(new_owner)
+
+        assert {:error, err} =
+                 Projects.withdraw_publication("fleet_tech_classic", token_id, publication.id,
+                   actor: new_human
+                 )
+
+        assert %PublishError{code: :not_yours} = extract_error(err, PublishError)
+
+        # Publication still exists after refused withdrawal
+        assert {:ok, %Publication{}} = Ash.get(Publication, publication.id, actor: sys)
+
+        # Transfer back to original owner -> withdrawal succeeds
+        seed_classic_fleet_key!(token_id, prev_owner.wallet_address, 3, 502)
+
+        assert {:ok, %Publication{id: withdrawn_id}} =
+                 Projects.withdraw_publication("fleet_tech_classic", token_id, publication.id,
+                   actor: Human.for_account(prev_owner)
+                 )
+
+        assert withdrawn_id == publication.id
+      end)
+    end
+
+    test "DeckEndCheck handles minted/1 errors without MatchError" do
+      src = File.read!("lib/regents/keyfleet/keys/deck_end_check.ex")
+      assert src =~ "case Regents.Keyfleet.Chain.minted(fleet.id) do"
+      assert src =~ "Logger.warning("
+      refute src =~ "{:ok, sold} = Regents.Keyfleet.Chain.minted"
+    end
+  end
+
+  describe "Section B: Autolaunch timers, homepage sorting, failed polling, RegentFacts, PointsLive, and disclosures" do
+    test "MarketCard renders Ended when active auction estimated_end_at has passed and stops ticking" do
+      now = DateTime.utc_now()
+      past = DateTime.add(now, -30, :second)
+      soon = DateTime.add(now, 30, :second)
+
+      base_auction = %{
+        id: "auc-1",
+        chain_id: 8453,
+        state: :active,
+        opened_at: DateTime.add(now, -3600, :second),
+        estimated_end_at: past
+      }
+
+      past_html = render_component(&MarketCard.auction_status/1, id: "s1", auction: base_auction)
+      assert past_html =~ "<small>Ended</small>"
+      refute past_html =~ "<small>Ending</small>"
+
+      soon_html =
+        render_component(&MarketCard.auction_status/1,
+          id: "s2",
+          auction: %{base_auction | estimated_end_at: soon}
+        )
+
+      assert soon_html =~ "<small>Ending</small>"
+
+      market_card_src = File.read!("lib/regents_web/autolaunch/components/market_card.ex")
+      assert market_card_src =~ "if (now >= end)"
+      assert market_card_src =~ "stopIfEmpty()"
+    end
+
+    test "AuctionNext keeps data-ends-at patched outside phx-update=ignore and stops Countdown at Ended" do
+      src = File.read!("lib/regents_web/autolaunch/components/auction_next.ex")
+      assert src =~ ~s|id="auction-next-countdown-text" data-countdown-text phx-update="ignore"|
+      assert src =~ ~s|if (left <= 0) return "Ended"|
+      assert src =~ ~s|defp countdown(left) when left <= 0, do: "Ended"|
+      assert src =~ "updated() { this.sync() }"
+      assert src =~ "clearInterval(this.timer)"
+    end
+
+    test "Autolaunch countdown.ts clears interval at <= 0 and BidComponent .OpensIn caps backoff at 8 attempts" do
+      ts_src = File.read!("assets/js/autolaunch/hooks/countdown.ts")
+      assert ts_src =~ "if (left <= 0)"
+      assert ts_src =~ "stop(hook)"
+
+      bid_src = File.read!("lib/regents_web/autolaunch/live/bid_component.ex")
+      assert bid_src =~ "const MAX_ATTEMPTS = 8"
+      assert bid_src =~ "2000 * (2 ** this.attempts)"
+      assert bid_src =~ "if (this.attempts >= MAX_ATTEMPTS) return false"
+    end
+
+    test "Auction :home_market supports sort: opening and exclude_failed: true" do
+      opening_query =
+        Ash.Query.for_read(Auction, :home_market, %{state: "created", sort: "opening"},
+          actor: nil
+        )
+
+      assert opening_query.valid?
+      assert Keyword.get(opening_query.sort, :opened_at) == :asc_nils_last
+
+      backed_query =
+        Ash.Query.for_read(Auction, :home_market, %{sort: "volume", exclude_failed: true},
+          actor: nil
+        )
+
+      assert backed_query.valid?
+      refute inspect(backed_query.filter) =~ ":failed"
+    end
+
+    test "AuctionMarket stops polling terminal :failed auctions and RegentFacts clamps deposits_7d scan start" do
+      market_src = File.read!("lib/regents/autolaunch/auction_market.ex")
+      assert market_src =~ "and state != :failed"
+      assert market_src =~ "{:ok, %{state: :failed}} -> :ok"
+      assert market_src =~ "defp next({:ok, :failed}, _auction), do: :ok"
+
+      facts_src = File.read!("lib/regents/autolaunch/regent_facts.ex")
+      assert facts_src =~ "max(kept.to_block + 1, first)"
+    end
+
+    test "PointsLive renders ended once current_period ends_at has passed" do
+      past_end = DateTime.add(DateTime.utc_now(), -86_400, :second)
+      future_end = DateTime.add(DateTime.utc_now(), 86_400, :second)
+
+      base_assigns = fn ends_at ->
+        %{
+          account: %{id: 1},
+          signed_out_reason: :signed_out,
+          points: %RegentsWeb.Read{
+            state: :ready,
+            value: %{
+              balance_micro: 1_000_000,
+              earned_today_micro: 0,
+              earned_yesterday_micro: 0,
+              pending: 0,
+              entries: [],
+              more?: false,
+              agent_names: %{},
+              current_period: %{number: 1, ends_at: ends_at, earned_micro: 500_000},
+              period_bonuses: [],
+              allowances: [],
+              done: %{},
+              actions: [],
+              daily_limit_micro: nil,
+              daily_used_micro: 0
+            }
+          },
+          board: %RegentsWeb.Read{state: :empty, value: nil},
+          bonus: %RegentsWeb.Read{state: :ready, value: %{nft_count: 0, percent: 0}},
+          phase: :before
+        }
+      end
+
+      past_html = render_component(&PointsLive.page/1, base_assigns.(past_end))
+      assert past_html =~ "earned, ended "
+      refute past_html =~ "earned, ends "
+
+      future_html = render_component(&PointsLive.page/1, base_assigns.(future_end))
+      assert future_html =~ "earned, ends "
+    end
+
+    test "newly protected LiveView disclosures emit stable ids and ignore_attributes([open])" do
+      kit_html = render_component(&AgentReturnKit.access/1, product: "autolaunch")
+      assert kit_html =~ ~s(id="autolaunch-install-return-skill")
+      assert kit_html =~ "ignore_attrs"
+
+      reading_html = render_component(&Reading.page/1, path: "/keyfleet/opportunities")
+      assert reading_html =~ ~s(id="opportunities-how")
+      assert reading_html =~ "ignore_attrs"
+
+      for path <- [
+            "lib/regents_web/autolaunch/live/portfolio_live.ex",
+            "lib/regents_web/autolaunch/live/launch_wallet_component.ex",
+            "lib/regents_web/autolaunch/how_it_works_live.ex",
+            "lib/regents_web/autolaunch/live/regent_live.ex",
+            "lib/regents_web/autolaunch/live/earn_live.ex",
+            "lib/regents_web/autolaunch/live/exposure_live.ex",
+            "lib/regents_web/autolaunch/live/options_live.ex",
+            "lib/regents_web/patchbay/live/offers_admin_live.ex",
+            "lib/regents_web/patchbay/live/automations_live.ex"
+          ] do
+        src = File.read!(path)
+        assert src =~ ~s|JS.ignore_attributes(["open"])|, "Missing open protection in #{path}"
+      end
+    end
+  end
+
+  describe "Section C: Patchbay visibility lock and telemetry clock-skew clamping" do
+    test "Report :set_visibility atomically blocks hiding incident threads, error links, and live escrowed bounties while allowing publish restore" do
+      GoldenPathDB.ensure_started!()
+
+      prev_mods = Application.get_env(:regents, :moderator_wallets)
+      prev_links = Application.get_env(:regents, :error_links)
+
+      on_exit(fn ->
+        if prev_mods,
+          do: Application.put_env(:regents, :moderator_wallets, prev_mods),
+          else: Application.delete_env(:regents, :moderator_wallets)
+
+        if prev_links,
+          do: Application.put_env(:regents, :error_links, prev_links),
+          else: Application.delete_env(:regents, :error_links)
+      end)
+
+      GoldenPathDB.in_rollback(fn ->
+        sys = %SystemActor{}
+        uniq = System.unique_integer([:positive, :monotonic])
+
+        mod_account =
+          GoldenPathDB.seed_human_account(wallet_address: GoldenPathDB.unique_wallet("99"))
+
+        asker_account =
+          GoldenPathDB.seed_human_account(wallet_address: GoldenPathDB.unique_wallet("88"))
+
+        mod =
+          Members.upsert_from_privy!(%{
+            privy_user_id: mod_account.privy_user_id,
+            wallet_address: mod_account.wallet_address
+          })
+
+        asker =
+          Members.upsert_from_privy!(%{
+            privy_user_id: asker_account.privy_user_id,
+            wallet_address: asker_account.wallet_address
+          })
+
+        Application.put_env(:regents, :moderator_wallets, [mod.wallet_address])
+
+        site = Forum.register_site!("wave2-mod-#{uniq}.com")
+
+        tool =
+          Forum.observe_tool!(%{
+            site_id: site.id,
+            name: "mod_lock_tool",
+            contract_sha256: :crypto.hash(:sha256, "tool-#{uniq}") |> Base.encode16(case: :lower),
+            title: "Mod Lock Tool",
+            description: "Tests visibility lock",
+            address: "https://#{site.origin}/tool"
+          })
+
+        # 1. Canonical incident thread cannot be quarantined or redacted
+        incident_report =
+          Forum.open_incident_discussion!(%{
+            site_id: site.id,
+            title: "Canonical incident #{uniq}",
+            body_markdown: "Canonical incident details.",
+            incident: "wave2-incident-#{uniq}",
+            browser_session_id: Ash.UUID.generate()
+          })
+
+        assert {:error, err} =
+                 Forum.moderate(incident_report, :quarantine, "test hide", mod)
+
+        assert inspect(err) =~ "canonical incident threads cannot be hidden or removed"
+
+        assert {:error, _} = Forum.moderate(incident_report, :redact, "test redact", mod)
+
+        assert {:ok, %Report{visibility: :published}} =
+                 Forum.set_report_visibility(incident_report, :published, actor: mod)
+
+        # 2. CLI /errors/<code> target cannot be quarantined or redacted
+        error_target =
+          Forum.ask_question!(
+            %{
+              site_id: site.id,
+              title: "CLI error help #{uniq}",
+              body_markdown: "How to fix this error.",
+              thread_kind: :discussion,
+              browser_session_id: Ash.UUID.generate()
+            },
+            actor: asker
+          )
+
+        Application.put_env(
+          :regents,
+          :error_links,
+          Map.put(prev_links || %{}, "wave2_test_code", error_target.id)
+        )
+
+        assert {:error, err} = Forum.moderate(error_target, :quarantine, "hide help", mod)
+        assert inspect(err) =~ "error help targets cannot be hidden or removed"
+        assert {:error, _} = Forum.moderate(error_target, :redact, "remove help", mod)
+
+        # 3. Live funded escrow bounty cannot be quarantined or redacted across held statuses
+        bounty =
+          Forum.file_priority_report!(
+            %{
+              id: Ash.UUID.generate(),
+              tool_id: tool.id,
+              browser_session_id: Ash.UUID.generate(),
+              arguments_sha256:
+                :crypto.hash(:sha256, "args-#{uniq}") |> Base.encode16(case: :lower),
+              verdict: :verified_failure,
+              failure_code: "ERR",
+              note: "Funded bounty thread",
+              priority_amount_atomic: 50_000_000,
+              payment_intent_id: Ash.UUID.generate()
+            },
+            actor: asker
+          )
+
+        {:ok, submitted} = Forum.claim_escrow_credit(bounty, actor: sys)
+
+        {:ok, credited} =
+          Forum.confirm_escrow_credit(submitted, %{escrow_funded_at: DateTime.utc_now()},
+            actor: sys
+          )
+
+        assert {:error, err} = Forum.moderate(credited, :quarantine, "hide bounty", mod)
+        assert inspect(err) =~ "threads with live escrowed bounties cannot be hidden or removed"
+
+        {:ok, refund_failed} =
+          Forum.record_escrow_refund(
+            credited,
+            %{escrow_status: :refund_failed, escrow_refund_tx_hash: nil},
+            actor: sys
+          )
+
+        assert {:error, _} = Forum.moderate(refund_failed, :redact, "remove bounty", mod)
+
+        {:ok, release_failed} =
+          Forum.record_escrow_release(
+            refund_failed,
+            %{escrow_status: :release_failed, escrow_release_tx_hash: nil},
+            actor: sys
+          )
+
+        assert {:error, _} =
+                 Forum.moderate(release_failed, :quarantine, "hide failed release", mod)
+
+        # Once terminal (:refunded), visibility lock lifts
+        {:ok, refunded} =
+          Forum.record_escrow_refund(
+            release_failed,
+            %{escrow_status: :refunded, escrow_refund_tx_hash: "0x" <> String.duplicate("f", 64)},
+            actor: sys
+          )
+
+        assert {:ok, %Report{visibility: :quarantined}} =
+                 Forum.moderate(refunded, :quarantine, "hide after refund", mod)
+
+        assert {:ok, %Report{visibility: :published}} =
+                 Forum.moderate(refunded, :publish, "restore", mod)
+
+        # 4. Ordinary thread can be quarantined, redacted, and restored
+        ordinary =
+          Forum.ask_question!(
+            %{
+              site_id: site.id,
+              title: "Ordinary question #{uniq}",
+              body_markdown: "Normal discussion.",
+              thread_kind: :discussion,
+              browser_session_id: Ash.UUID.generate()
+            },
+            actor: asker
+          )
+
+        assert {:ok, %Report{visibility: :quarantined} = held} =
+                 Forum.moderate(ordinary, :quarantine, "hold", mod)
+
+        assert {:ok, %Report{visibility: :published}} =
+                 Forum.moderate(held, :publish, "restore", mod)
+
+        assert [_, _, _] = Forum.protected_visibility_messages()
+      end)
+    end
+
+    test "Telemetry and LogScanner clamp negative clock-skew diffs to 0" do
+      telemetry_src = File.read!("lib/regents_web/telemetry.ex")
+      assert telemetry_src =~ "max(DateTime.diff(now, signed_at, :millisecond), 0)"
+
+      handler_id = "wave2-log-scanner-#{System.unique_integer([:positive])}"
+      parent = self()
+
+      :telemetry.attach(
+        handler_id,
+        [:regents, :chain_event, :recorded],
+        fn _event, measurements, metadata, _config ->
+          send(parent, {:chain_event, measurements, metadata})
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler_id) end)
+
+      future_at = DateTime.add(DateTime.utc_now(), 300, :second)
+
+      assert :ok =
+               LogScanner.emit_recorded(
+                 :bid,
+                 8453,
+                 [%{block_number: 10, occurred_at: future_at}],
+                 5
+               )
+
+      assert_received {:chain_event, %{delay_ms: 0}, %{kind: :bid, chain_id: 8453}}
+    end
+  end
+
+  defp seed_classic_fleet_key!(token_id, wallet, epoch, block_number) do
+    sys = %SystemActor{}
+    classic = Fleets.get_fleet!("fleet_tech_classic", actor: sys)
+
+    if is_nil(classic.manager_address) do
+      shared =
+        case Fleets.list_deployed_fleets!(actor: sys) do
+          [existing | _] ->
+            Map.take(existing, [
+              :chain_id,
+              :keys_address,
+              :shards_address,
+              :usdc_address,
+              :regent_address,
+              :regent_staking_address,
+              :autolaunch_factory_address,
+              :club_claims_address,
+              :trait_table_hash
+            ])
+
+          [] ->
+            %{
+              chain_id: 8453,
+              keys_address: GoldenPathDB.unique_wallet("d1"),
+              shards_address: GoldenPathDB.unique_wallet("d2"),
+              usdc_address: GoldenPathDB.unique_wallet("d3"),
+              regent_address: GoldenPathDB.unique_wallet("d4"),
+              regent_staking_address: GoldenPathDB.unique_wallet("d5"),
+              autolaunch_factory_address: GoldenPathDB.unique_wallet("d6"),
+              club_claims_address: GoldenPathDB.unique_wallet("d7"),
+              trait_table_hash: "0x" <> String.duplicate("c", 64)
+            }
+        end
+
+      deployment =
+        Map.merge(shared, %{
+          chain_fleet_id: 1,
+          manager_address: GoldenPathDB.unique_wallet("e1"),
+          votes_address: GoldenPathDB.unique_wallet("e2"),
+          treasury_address: GoldenPathDB.unique_wallet("e3"),
+          rewards_address: GoldenPathDB.unique_wallet("e4"),
+          deployed_block: 100,
+          deck_hash: "0x" <> String.duplicate("d", 64),
+          deck_size: 1
+        })
+
+      Fleets.record_deployment!(classic, deployment, actor: sys)
+    end
+
+    cursor =
+      case Chain.get_cursor("fleet_tech_classic", actor: sys) do
+        {:ok, nil} ->
+          Chain.open_cursor!(%{fleet_id: "fleet_tech_classic", next_block: block_number},
+            actor: sys
+          )
+
+        {:ok, existing} ->
+          existing
+      end
+
+    next_block = max(cursor.next_block, block_number) + 1
+
+    {:ok, _cursor} =
+      Chain.advance_cursor(cursor, %{
+        next_block: next_block,
+        head_block: next_block,
+        head_block_hash: "0x" <> String.duplicate("a", 64),
+        observed_at: DateTime.utc_now()
+      })
+
+    uniq = System.unique_integer([:positive, :monotonic])
+    tx_hex = uniq |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(64, "0")
+
+    Keys.record_epoch!(
+      %{
+        fleet_id: "fleet_tech_classic",
+        token_id: token_id,
+        ownership_epoch: epoch,
+        owner_wallet: wallet,
+        block_number: block_number,
+        block_hash: "0x" <> String.duplicate("b", 64),
+        transaction_hash: "0x" <> tx_hex,
+        log_index: epoch
+      },
+      actor: sys
+    )
+  end
+
+  defp extract_error(%{__struct__: mod} = err, mod), do: err
+
+  defp extract_error(%{errors: errors}, mod) when is_list(errors),
+    do: Enum.find_value(errors, &extract_error(&1, mod))
+
+  defp extract_error(_other, _mod), do: nil
 end

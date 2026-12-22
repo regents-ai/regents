@@ -290,7 +290,11 @@ defmodule RegentsWeb.Autolaunch.HowItWorksLive do
         </p>
       </section>
 
-      <details class="fact-more">
+      <details
+        id="how-it-works-details"
+        class="fact-more"
+        phx-mounted={JS.ignore_attributes(["open"])}
+      >
         <summary>Show details</summary>
         <ul class="fact-more__body">
           <li :for={d <- @more_details}>{d}</li>

@@ -431,7 +431,12 @@ defmodule RegentsWeb.Autolaunch.ExposureLive do
         >
           {@catalog[a] || safe_short_address(a)}
         </.link>
-        <details :if={@overflow_series != []} id="exposure-all-series" class="exposure__more-series">
+        <details
+          :if={@overflow_series != []}
+          id="exposure-all-series"
+          class="exposure__more-series"
+          phx-mounted={JS.ignore_attributes(["open"])}
+        >
           <summary class="exposure__pick">
             All series ({grouped_int(length(@all))})
           </summary>

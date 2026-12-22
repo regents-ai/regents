@@ -361,7 +361,7 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
     shown = shown_project!(projects, params["project"])
 
     fleet_id
-    |> public(shown, projects, nil, params)
+    |> public(shown, projects, nil, nil, params)
     |> Map.merge(%{
       fleet_id: fleet_id,
       fleet_name: name,
@@ -781,9 +781,10 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   # project, and the rooms the member's Key makes its posts public from.
   defp place(fleet, :public, shown, projects, params, opts) do
     you = you(projects, opts[:actor], fleet.id)
+    owner = you && Publish.owner_wallet(fleet.id, you.key, opts[:actor])
 
     fleet.id
-    |> public(shown, projects, you && you.key, params)
+    |> public(shown, projects, you && you.key, owner, params)
     |> Map.put(
       :rooms,
       if(you,
@@ -814,7 +815,7 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   # (`key`) takes it back. A page at a time,
   # `@public_shown` long: `more` reads on from the last one, and `first` goes
   # back to the newest.
-  defp public(fleet_id, shown, projects, key, params) do
+  defp public(fleet_id, shown, projects, key, owner_wallet, params) do
     labels = labels(shown, projects)
     project = shown && shown.name
     from = Map.take(params, ["after"])
@@ -848,7 +849,9 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
                   label: labels[publication.project],
                   key: publication.key,
                   at: publication.inserted_at,
-                  mine?: publication.key == key
+                  mine?:
+                    publication.key == key and
+                      Publish.same_owner?(publication.author_wallet, owner_wallet)
                 })
               ]
           end
@@ -1223,12 +1226,15 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   defp item_public(fleet_id, object, actor) do
     publication = Projects.item_publication!(fleet_id, object.id, actor: actor)
     key = with %{token_id: key} <- Keys.identity(actor, fleet_id), do: key
+    owner_wallet = Publish.owner_wallet(fleet_id, key, actor)
     added_by = get_in(object.sys, ["created_by", "key", "token_id"])
 
     %{
       id: publication && publication.id,
       link: place_path(fleet_id, :public, object.project),
-      take_back?: publication != nil and publication.key == key,
+      take_back?:
+        publication != nil and publication.key == key and
+          Publish.same_owner?(publication.author_wallet, owner_wallet),
       make?:
         is_nil(publication) and is_integer(key) and added_by == key and
           not archived?(object.sys)
@@ -1256,7 +1262,10 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
 
   defp members_only(fleet_id, name, requested_view \\ :project) do
     project_records = Projects.project_titles!(fleet_id)
-    %{public: publications, public_more: more?} = public(fleet_id, nil, project_records, nil, %{})
+
+    %{public: publications, public_more: more?} =
+      public(fleet_id, nil, project_records, nil, nil, %{})
+
     {shown, rest} = Enum.split(publications, 6)
 
     %{
@@ -1490,11 +1499,14 @@ defmodule RegentsWeb.Keyfleet.WorkspacePage do
   defp commit_public(fleet_id, project, repository, hash, actor) do
     publication = Projects.commit_publication!(fleet_id, project.name, hash, actor: actor)
     key = with %{token_id: key} <- Keys.identity(actor, fleet_id), do: key
+    owner_wallet = Publish.owner_wallet(fleet_id, key, actor)
 
     %{
       id: publication && publication.id,
       link: Code.files_path(fleet_id, repository, "", hash),
-      take_back?: publication != nil and publication.key == key,
+      take_back?:
+        publication != nil and publication.key == key and
+          Publish.same_owner?(publication.author_wallet, owner_wallet),
       make?:
         is_nil(publication) and is_integer(key) and project.key == key and
           project.state == :active

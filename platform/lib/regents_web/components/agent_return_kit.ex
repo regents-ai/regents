@@ -74,7 +74,11 @@ defmodule RegentsWeb.Components.AgentReturnKit do
         <h3>Recurring check-in</h3>
         <p>{render_slot(@inner_block)}</p>
       </div>
-      <details :if={!@transport}>
+      <details
+        :if={!@transport}
+        id={"#{@product}-install-return-skill"}
+        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+      >
         <summary>Install return skill</summary>
         <p>
           Install the cross-product playbook in your agent’s skills directory.

@@ -545,7 +545,10 @@ defmodule RegentsWeb.Patchbay.OffersAdminLive do
           id={"pb-oa-placement-#{placement.placement_id}"}
           class="pb-oa-row pb-oa-fold"
         >
-          <details phx-mounted={JS.ignore_attributes(["open"])}>
+          <details
+            id={"pb-oa-placement-#{placement.placement_id}-details"}
+            phx-mounted={JS.ignore_attributes(["open"])}
+          >
             <summary class="pb-oa-row-head">
               <strong class="pb-oa-name">{Source.label(placement.source_origin)}</strong>
               <span class="pb-oa-meta">{facts(placement, @admin.leases)}</span>

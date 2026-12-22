@@ -653,6 +653,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
               id="portfolio-history"
               class="portfolio__history"
               summary={"Past bids · #{ChainDisplay.count(length(@hist_rows))}"}
+              phx-mounted={JS.ignore_attributes(["open"])}
             >
               <% visible_hist_rows =
                 Enum.take(@hist_rows, section_limit(@section_limits, "past_bids")) %>
@@ -1686,6 +1687,7 @@ defmodule RegentsWeb.Autolaunch.PortfolioLive do
             id="wallet-xray-dust"
             class="portfolio__dust"
             summary={"#{ChainDisplay.count(length(dust_spot))} dust #{pluralize(length(dust_spot), "balance", "balances")} (< $0.01)"}
+            phx-mounted={JS.ignore_attributes(["open"])}
           >
             <div class="market-list__scroll">
               <% visible_dust = Enum.take(dust_spot, section_limit(@section_limits, "dust")) %>

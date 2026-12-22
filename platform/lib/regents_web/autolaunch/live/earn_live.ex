@@ -236,7 +236,12 @@ defmodule RegentsWeb.Autolaunch.EarnLive do
           >
             {if asset == "all", do: "All assets", else: asset}
           </.link>
-          <details :if={@overflow_assets != []} id="earn-all-assets" class="earn__more-assets">
+          <details
+            :if={@overflow_assets != []}
+            id="earn-all-assets"
+            class="earn__more-assets"
+            phx-mounted={JS.ignore_attributes(["open"])}
+          >
             <summary class="earn__pill">
               All assets ({grouped_int(length(@assets))})
             </summary>

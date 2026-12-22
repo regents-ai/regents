@@ -160,7 +160,9 @@ defmodule Regents.Autolaunch.Auction do
 
       argument :sort, :string,
         default: "newest",
-        constraints: [match: ~r/\A(newest|ending|volume)\z/]
+        constraints: [match: ~r/\A(newest|ending|opening|volume)\z/]
+
+      argument :exclude_failed, :boolean, default: false
 
       argument :chain, :string, default: "all", constraints: [match: ~r/\A(all|base|robinhood)\z/]
 
@@ -191,9 +193,15 @@ defmodule Regents.Autolaunch.Auction do
               &(st == "all" or "#{&1}" == st or (st == "finished" and &1 in [:graduated, :failed]))
             )
 
+          states =
+            if q.arguments.exclude_failed,
+              do: Enum.reject(states, &(&1 == :failed)),
+              else: states
+
           order =
             case q.arguments.sort do
               "ending" -> [estimated_end_at: :asc_nils_last, id: :asc]
+              "opening" -> [opened_at: :asc_nils_last, id: :asc]
               "volume" -> [bid_volume_usd: :desc_nils_last, id: :asc]
               "newest" -> [inserted_at: :desc, id: :asc]
             end

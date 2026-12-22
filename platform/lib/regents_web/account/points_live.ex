@@ -188,14 +188,16 @@ defmodule RegentsWeb.Account.PointsLive do
   defp signed(micro), do: "+" <> Amount.format(micro)
 
   # The period running now, then the bonuses already added, newest first.
-  defp periods(summary) do
+  defp periods(summary, now \\ DateTime.utc_now()) do
     current =
       case summary.current_period do
         %{number: number, ends_at: ends_at, earned_micro: earned} ->
+          verb = period_verb(ends_at, now)
+
           [
             %{
               label: "Period #{number}",
-              value: "#{Amount.format(earned)} earned, ends #{format_short_date(ends_at)}"
+              value: "#{Amount.format(earned)} earned, #{verb} #{format_short_date(ends_at)}"
             }
           ]
 
@@ -216,6 +218,12 @@ defmodule RegentsWeb.Account.PointsLive do
         }
       end)
   end
+
+  defp period_verb(%DateTime{} = ends_at, now) do
+    if DateTime.after?(ends_at, now), do: "ends", else: "ended"
+  end
+
+  defp period_verb(_ends_at, _now), do: "ends"
 
   defp format_moment(%DateTime{year: year}) when year <= 1970, do: "—"
 

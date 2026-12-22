@@ -173,10 +173,11 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
             id="auction-next-countdown"
             class="auction-next-figure__value"
             phx-hook=".Countdown"
-            phx-update="ignore"
             data-ends-at={@ends_at}
           >
-            {countdown(@ends_at - System.os_time(:millisecond))}
+            <span id="auction-next-countdown-text" data-countdown-text phx-update="ignore">
+              {countdown(@ends_at - System.os_time(:millisecond))}
+            </span>
           </strong>
           <strong :if={!@ends_at} class="auction-next-figure__value">Ended</strong>
           <span class="auction-next-figure__block">Block {grouped(@snapshot.blocks.end)}</span>
@@ -196,15 +197,31 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
     <script :type={Phoenix.LiveView.ColocatedHook} name=".Countdown">
       const pad = (v) => String(v).padStart(2, "0")
       const words = (left) => {
-        if (left <= 0) return "Ending now"
+        if (left <= 0) return "Ended"
         const m = Math.floor(left / 60000); if (m < 1) return "Under 1m"
         const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), r = m % 60
         return d > 0 ? `${d}d ${pad(h)}h ${pad(r)}m` : h > 0 ? `${h}h ${pad(r)}m` : `${r}m`
       }
       export default {
-        mounted() { this.tick(); this.timer = setInterval(() => this.tick(), 1000) },
-        destroyed() { clearInterval(this.timer) },
-        tick() { const t = words(Number(this.el.dataset.endsAt) - Date.now()); if (this.el.textContent !== t) this.el.textContent = t }
+        mounted() { this.sync() },
+        updated() { this.sync() },
+        destroyed() { this.stop() },
+        stop() {
+          if (this.timer) { clearInterval(this.timer); this.timer = null }
+        },
+        sync() {
+          this.stop()
+          if (this.tick()) {
+            this.timer = setInterval(() => { if (!this.tick()) this.stop() }, 1000)
+          }
+        },
+        tick() {
+          const left = Number(this.el.dataset.endsAt) - Date.now()
+          const t = words(left)
+          const target = this.el.querySelector("[data-countdown-text]") || this.el
+          if (target.textContent !== t) target.textContent = t
+          return left > 0
+        }
       }
     </script>
     """
@@ -223,7 +240,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
   defp ends_at(%{clock: c, blocks: %{end: f}}, ch),
     do: System.os_time(:millisecond) + round(LaunchChain.seconds(ch, f - c) * 1000)
 
-  defp countdown(left) when left <= 0, do: "Ending now"
+  defp countdown(left) when left <= 0, do: "Ended"
 
   defp countdown(left) do
     m = div(left, 60_000)

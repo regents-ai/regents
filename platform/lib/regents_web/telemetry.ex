@@ -201,7 +201,7 @@ defmodule RegentsWeb.Telemetry do
   end
 
   defp unconfirmed_age_ms(_now, nil), do: 0
-  defp unconfirmed_age_ms(now, signed_at), do: DateTime.diff(now, signed_at, :millisecond)
+  defp unconfirmed_age_ms(now, signed_at), do: max(DateTime.diff(now, signed_at, :millisecond), 0)
 
   defp patchbay_fees_running? do
     Enum.any?(Oban.check_all_queues(), &(&1.queue == "patchbay_fees" and not &1.paused))

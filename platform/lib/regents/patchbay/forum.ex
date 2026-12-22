@@ -37,6 +37,12 @@ defmodule Regents.Patchbay.Forum do
     register_resource(Regents.Patchbay.Forum.Notification)
   end
 
+  @doc "Visibility refusal messages for threads protected from hiding or removal."
+  @spec protected_visibility_messages() :: [String.t()]
+  defdelegate protected_visibility_messages(),
+    to: Regents.Patchbay.Forum.Validations.VisibilityCanBeChanged,
+    as: :messages
+
   @doc """
   Applies a moderation decision to a thread or reply and writes the audit row
   that makes the decision accountable.

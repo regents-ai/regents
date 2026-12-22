@@ -314,12 +314,16 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
 
   defp time_bar(%{state: :created}, f), do: %{progress: 0, opens_at: nil, label: f.status}
 
-  defp time_bar(%{state: :active} = a, %{ends_at: %DateTime{}} = f),
-    do: %{
-      progress: f.progress,
-      opens_at: a.opened_at,
-      label: if(f.status == "Ending", do: "Live, ending", else: "Live, #{f.status} left")
-    }
+  defp time_bar(%{state: :active} = a, %{ends_at: %DateTime{}} = f) do
+    label =
+      case f.status do
+        "Ended" -> "Ended"
+        "Ending" -> "Live, ending"
+        status -> "Live, #{status} left"
+      end
+
+    %{progress: f.progress, opens_at: a.opened_at, label: label}
+  end
 
   defp time_bar(%{state: :active}, f), do: %{progress: nil, opens_at: nil, label: f.status}
   defp time_bar(_, f), do: %{progress: 100, opens_at: nil, label: f.status}
@@ -794,13 +798,14 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
 
   defp figure_status(%{state: :active, estimated_end_at: %DateTime{} = e}) do
     if AutolaunchHelpers.valid_timestamp?(e),
-      do: time_left(max(DateTime.diff(e, DateTime.utc_now()), 0)),
+      do: time_left(DateTime.diff(e, DateTime.utc_now())),
       else: state_label(:active)
   end
 
   defp figure_status(%{state: :graduated} = a), do: ended("Graduated", a)
   defp figure_status(%{state: :failed} = a), do: ended("Minimum not met", a)
   defp figure_status(%{state: s}), do: state_label(s)
+  defp time_left(s) when s <= 0, do: "Ended"
   defp time_left(s) when s < 60, do: "Ending"
 
   defp time_left(s) do
@@ -857,11 +862,30 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
       const timers = new Set()
       let sharedInterval = null
 
+      function stopIfEmpty() {
+        if (timers.size === 0 && sharedInterval !== null) {
+          clearInterval(sharedInterval)
+          sharedInterval = null
+        }
+      }
+
       function renderTimer(el) {
-        if (!el.dataset.endsAt) return
+        if (!el.dataset.endsAt) return false
         const end = Date.parse(el.dataset.endsAt), open = Date.parse(el.dataset.opensAt)
+        if (Number.isNaN(end)) return false
         const now = Date.now()
-        const mins = Math.max(Math.floor((end - now) / 60000), 0)
+        const fill = el.dataset.mode === "bar" ? el.firstElementChild : el.querySelector(".auction-figures__time > span")
+        if (now >= end) {
+          if (el.dataset.mode === "bar") {
+            el.setAttribute("aria-label", "Ended"); el.title = "Ended"
+          } else {
+            const small = el.querySelector("small")
+            if (small) small.textContent = "Ended"
+          }
+          if (fill && open < end) fill.style.width = "100%"
+          return false
+        }
+        const mins = Math.floor((end - now) / 60000)
         const d = Math.floor(mins / 1440), rest = `${Math.floor((mins % 1440) / 60)}h ${mins % 60}m`
         const span = d > 0 ? `${d.toLocaleString()}d ${rest}` : rest
         if (el.dataset.mode === "bar") {
@@ -871,34 +895,33 @@ defmodule RegentsWeb.Autolaunch.Components.MarketCard do
           const small = el.querySelector("small")
           if (small) small.textContent = mins === 0 ? "Ending" : span
         }
-        const fill = el.dataset.mode === "bar" ? el.firstElementChild : el.querySelector(".auction-figures__time > span")
         if (fill && open < end) fill.style.width = `${Math.min(Math.max((now - open) / (end - open), 0), 1) * 100}%`
+        return true
+      }
+
+      function syncTimer(el) {
+        if (renderTimer(el)) {
+          timers.add(el)
+          if (sharedInterval === null) sharedInterval = setInterval(tickAll, 1000)
+        } else {
+          timers.delete(el)
+          stopIfEmpty()
+        }
       }
 
       function tickAll() {
         for (const el of timers) {
-          if (!el.isConnected) { timers.delete(el); continue }
-          renderTimer(el)
+          if (!el.isConnected || !renderTimer(el)) timers.delete(el)
         }
-        if (timers.size === 0 && sharedInterval !== null) {
-          clearInterval(sharedInterval)
-          sharedInterval = null
-        }
+        stopIfEmpty()
       }
 
       export default {
-        mounted() {
-          timers.add(this.el)
-          renderTimer(this.el)
-          if (sharedInterval === null) sharedInterval = setInterval(tickAll, 1000)
-        },
-        updated() { renderTimer(this.el) },
+        mounted() { syncTimer(this.el) },
+        updated() { syncTimer(this.el) },
         destroyed() {
           timers.delete(this.el)
-          if (timers.size === 0 && sharedInterval !== null) {
-            clearInterval(sharedInterval)
-            sharedInterval = null
-          }
+          stopIfEmpty()
         }
       }
     </script>

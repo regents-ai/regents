@@ -72,6 +72,13 @@ defmodule Regents.Keyfleet.Polls do
   def closed_at(%{ended_at: nil, closes_at: closes_at}), do: closes_at
   def closed_at(%{ended_at: ended_at}), do: ended_at
 
+  @doc """
+  Resolves `{open?, totals}` from one clock instant so open state and totals
+  never disagree across the close boundary.
+  """
+  defdelegate snapshot(poll, now \\ DateTime.utc_now()),
+    to: Regents.Keyfleet.Polls.Calculations.Totals
+
   delegate_interface(Regents.Keyfleet.Polls.Poll, [
     {:can_end_poll, 3},
     {:can_end_poll, 4},

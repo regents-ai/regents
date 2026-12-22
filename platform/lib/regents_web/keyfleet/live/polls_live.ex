@@ -371,7 +371,7 @@ defmodule RegentsWeb.Keyfleet.PollsLive do
             <p class="polls-detail">{result(@poll.totals)}</p>
             <ul class="polls-totals">
               <li
-                :for={total <- @poll.totals}
+                :for={total <- @poll.totals || []}
                 data-winner={to_string(total.choice in leaders(@poll.totals))}
               >
                 <span>{total.choice}</span>
@@ -689,7 +689,7 @@ defmodule RegentsWeb.Keyfleet.PollsLive do
 
   # The polls are read with the class the page already read (`read_as`).
   defp list_page(page, read_as) do
-    listed = Polls.list_polls!(page.fleet_id, read_as)
+    listed = Polls.list_polls!(page.fleet_id, with_polls_now(read_as, page.now))
     agents = WorkspacePage.agent_names(Enum.map(listed, & &1.acting_agent_wallet))
     last = page.voter && Polls.last_started!(page.fleet_id, page.voter.key, read_as)
 
@@ -701,7 +701,7 @@ defmodule RegentsWeb.Keyfleet.PollsLive do
   end
 
   defp poll_page(page, read_as) do
-    case Polls.get_poll!(page.fleet_id, page.poll_id, read_as) do
+    case Polls.get_poll!(page.fleet_id, page.poll_id, with_polls_now(read_as, page.now)) do
       nil ->
         Map.merge(page, %{kind: :poll, poll: nil, my_vote: nil, votes: []})
 
@@ -714,12 +714,18 @@ defmodule RegentsWeb.Keyfleet.PollsLive do
     end
   end
 
+  defp with_polls_now(read_as, now) do
+    Keyword.update(read_as, :context, %{polls_now: now}, &Map.put(&1, :polls_now, now))
+  end
+
   # A poll as the page shows it: its question, choices, the starter's notes,
   # Key and times, how many votes it has drawn, whether it is open at `now`
-  # and, once closed, each choice's count. `now` is taken before the poll is
-  # read, so a poll open at `now` has no result yet and one closed has it. A
+  # and, once closed, each choice's count. `now` is shared with `Totals`, so
+  # `open?` and `totals` stay consistent even across the close boundary. A
   # poll an agent started names the agent beside its Key.
   defp shown(%Poll{} = poll, now, agents) do
+    {open?, totals} = Polls.snapshot(poll, now)
+
     %{
       id: poll.id,
       question: poll.question,
@@ -728,11 +734,11 @@ defmodule RegentsWeb.Keyfleet.PollsLive do
       started_by_key: poll.started_by_key,
       agent: agents[poll.acting_agent_wallet],
       votes_cast: poll.votes_cast,
-      totals: poll.totals,
+      totals: totals,
       closes_at: poll.closes_at,
       ended_at: poll.ended_at,
       inserted_at: poll.inserted_at,
-      open?: Polls.open?(poll, now)
+      open?: open?
     }
   end
 
@@ -1029,6 +1035,8 @@ defmodule RegentsWeb.Keyfleet.PollsLive do
       tied -> "Tied: #{Enum.join(tied, ", ")}"
     end
   end
+
+  defp leaders(nil), do: []
 
   defp leaders(totals) do
     case totals |> Enum.map(& &1.votes) |> Enum.max(fn -> 0 end) do

@@ -20,10 +20,10 @@ defmodule RegentsWeb.Keyfleet.WalletPanel do
   exception is a step the chain's own state, read at the latest block, makes
   certain to fail (`blocked/2`): `step_button/1` keeps it in view, disabled,
   with a few words saying why, and for a signed-in person the steps are built
-  again every few seconds while any is blocked, so it comes back when that
-  state changes. A press that asks for its steps and finds it so is answered
-  with those same words. A visitor's Buy follows the sale as a purchase does,
-  every few minutes.
+  again every few seconds while any is blocked for a state that can clear on
+  its own, so it comes back when that state changes. A press that asks for its
+  steps and finds it so is answered with those same words. A visitor's Buy
+  follows the sale as a purchase does, every few minutes.
 
   The browser's own agent presses with its values over the form's, and its
   steps are built from those for that press alone and judged the same way,
@@ -97,6 +97,21 @@ defmodule RegentsWeb.Keyfleet.WalletPanel do
   @reread_ms 10_000
   # How soon a group with a button the chain's state holds back reads it again.
   @blocked_ms 15_000
+  # Blocked reasons that can clear on their own as blocks, clocks, allowances,
+  # or balances advance; permanent and terminal states stop polling.
+  @transient_blocks [
+    :no_eth_for_gas,
+    :approve_first,
+    :approve_usdc_first,
+    :not_enough,
+    :clear_first,
+    :reveal_requested,
+    :open,
+    :only_no,
+    :too_new,
+    :sale_running,
+    :not_sold
+  ]
   # The groups whose figures a visitor sees.
   @shown_to_visitors [:buy, :run_split, :present, :launch_upkeep]
   # The groups a visitor sees without their buttons: Buy stays, and a press
@@ -632,13 +647,28 @@ defmodule RegentsWeb.Keyfleet.WalletPanel do
 
   defp rebuild_later(%{assigns: %{actor: nil}} = socket, _built), do: socket
 
-  defp rebuild_later(socket, %{figures: %{blocked: blocked}}) when blocked != %{},
-    do: rebuild_in(socket, @blocked_ms)
+  defp rebuild_later(socket, %{figures: %{blocked: blocked}}) when blocked != %{} do
+    if Enum.any?(Map.values(blocked), &transient_block?/1) do
+      rebuild_in(socket, @blocked_ms)
+    else
+      rebuild_buy_later(socket)
+    end
+  end
 
-  defp rebuild_later(%{assigns: %{flow: :buy}} = socket, _built),
+  defp rebuild_later(socket, _built), do: rebuild_buy_later(socket)
+
+  defp rebuild_buy_later(%{assigns: %{flow: :buy}} = socket),
     do: rebuild_in(socket, @rebuild_buy_ms)
 
-  defp rebuild_later(socket, _built), do: socket
+  defp rebuild_buy_later(socket), do: socket
+
+  @doc false
+  def transient_block?(reason) when reason in @transient_blocks, do: true
+
+  def transient_block?({tag, _when}) when tag in [:opens_at, :carry_out_from, :expire_from],
+    do: true
+
+  def transient_block?(_reason), do: false
 
   defp rebuild_in(socket, ms) do
     timer = make_ref()

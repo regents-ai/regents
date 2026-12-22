@@ -335,7 +335,11 @@ defmodule RegentsWeb.Autolaunch.RegentLive do
 
   defp contracts(assigns) do
     ~H"""
-    <details class="fact-more">
+    <details
+      id="regent-contracts-details"
+      class="fact-more"
+      phx-mounted={JS.ignore_attributes(["open"])}
+    >
       <summary>Show details</summary>
       <dl class="fact-more__body regent-contracts">
         <%= for {label, path, addr} <- [{"REGENT token", "token", @facts.token_address}, {"Staking contract", "address", @facts.staking_address}] do %>

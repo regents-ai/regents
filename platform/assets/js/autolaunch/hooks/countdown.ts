@@ -12,18 +12,38 @@ export function closesIn(seconds: number): string {
   return `Closes in ${Math.max(Math.floor(seconds / 60), 1)} min`
 }
 
+function stop(hook: CountdownHook) {
+  if (hook.timer !== undefined) {
+    clearInterval(hook.timer)
+    hook.timer = undefined
+  }
+}
+
 // The time left, from the chain's time at the reading (`data-now`) plus what
 // the reader's clock has counted since, so a device clock set wrong does not
 // move it.
-function tick(hook: CountdownHook) {
+function tick(hook: CountdownHook): boolean {
   const elapsed = (Date.now() - hook.at) / 1000
-  hook.el.textContent = closesIn(Number(hook.el.dataset.closes) - hook.base - elapsed)
+  const left = Number(hook.el.dataset.closes) - hook.base - elapsed
+  hook.el.textContent = closesIn(left)
+  if (left <= 0) {
+    stop(hook)
+    return false
+  }
+  return true
+}
+
+function start(hook: CountdownHook) {
+  stop(hook)
+  if (tick(hook)) {
+    hook.timer = setInterval(() => tick(hook), 30_000)
+  }
 }
 
 function anchor(hook: CountdownHook) {
   hook.base = Number(hook.el.dataset.now)
   hook.at = Date.now()
-  tick(hook)
+  start(hook)
 }
 
 /**
@@ -34,15 +54,19 @@ function anchor(hook: CountdownHook) {
 export const Countdown: Hook = {
   mounted(this: CountdownHook) {
     anchor(this)
-    this.timer = setInterval(() => tick(this), 30_000)
   },
 
   updated(this: CountdownHook) {
-    if (Number(this.el.dataset.now) === this.base) tick(this)
-    else anchor(this)
+    if (Number(this.el.dataset.now) === this.base) {
+      if (tick(this) && this.timer === undefined) {
+        this.timer = setInterval(() => tick(this), 30_000)
+      }
+    } else {
+      anchor(this)
+    }
   },
 
   destroyed(this: CountdownHook) {
-    clearInterval(this.timer)
+    stop(this)
   },
 }

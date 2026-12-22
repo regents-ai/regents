@@ -293,7 +293,8 @@ defmodule Regents.Autolaunch.RegentFacts do
     low = if kept, do: kept.from_block, else: max(blk.number - @most_blocks + 1, 0)
 
     with {:ok, first} <- first_after(low, blk.number, since),
-         {:ok, new} <- new_deposits(st, if(kept, do: kept.to_block + 1, else: first), blk.number) do
+         {:ok, new} <-
+           new_deposits(st, if(kept, do: max(kept.to_block + 1, first), else: first), blk.number) do
       deps = new ++ if(kept, do: Enum.filter(kept.deposits, &(&1.block >= first)), else: [])
       found = deps |> Enum.map(& &1.source) |> Enum.uniq()
       tags = found |> Enum.filter(&match?({:tag, _}, &1)) |> Enum.sort()

@@ -198,7 +198,7 @@ defmodule Regents.Autolaunch.Chain.LogScanner do
     for %{block_number: n, occurred_at: at} <- events, n >= next_blk do
       :telemetry.execute(
         [:regents, :chain_event, :recorded],
-        %{delay_ms: DateTime.diff(now, at, :millisecond)},
+        %{delay_ms: max(DateTime.diff(now, at, :millisecond), 0)},
         %{kind: kind, chain_id: chain_id}
       )
     end

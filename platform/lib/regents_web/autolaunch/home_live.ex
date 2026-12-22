@@ -240,19 +240,22 @@ defmodule RegentsWeb.Autolaunch.HomeLive do
   end
 
   defp read_backed do
-    with {:ok, auctions} <- Regents.Autolaunch.HomeMarket.auctions(%{sort: "volume"}, 6),
+    with {:ok, auctions} <-
+           Regents.Autolaunch.HomeMarket.auctions(%{sort: "volume", exclude_failed: true}, 6),
          do:
            {:ok,
             Enum.filter(
               auctions,
-              &(match?(%Decimal{}, &1.bid_volume_usd) and Decimal.gt?(&1.bid_volume_usd, 0))
+              &(&1.state != :failed and match?(%Decimal{}, &1.bid_volume_usd) and
+                  Decimal.gt?(&1.bid_volume_usd, 0))
             )}
   end
 
   defp read_coming do
     with {:ok, live} <-
            Regents.Autolaunch.HomeMarket.auctions(%{state: "active", sort: "ending"}, 3),
-         {:ok, opening} <- Regents.Autolaunch.HomeMarket.auctions(%{state: "created"}, 3),
+         {:ok, opening} <-
+           Regents.Autolaunch.HomeMarket.auctions(%{state: "created", sort: "opening"}, 3),
          do: {:ok, Enum.take(live ++ opening, 3)}
   end
 

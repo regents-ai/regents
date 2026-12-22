@@ -17,6 +17,8 @@ defmodule Regents.Keyfleet.Keys.DeckEndCheck do
     max_attempts: 1,
     unique: [period: :infinity, states: :incomplete]
 
+  require Logger
+
   alias Regents.Keyfleet.Fleets.{Presets, Rules}
   alias Regents.Keyfleet.Keys.DeckEndingError
 
@@ -37,11 +39,29 @@ defmodule Regents.Keyfleet.Keys.DeckEndCheck do
   end
 
   defp ending do
-    for fleet <- Regents.Keyfleet.Fleets.list_deployed_fleets!(),
-        sells_past_deck?(fleet),
-        {:ok, sold} = Regents.Keyfleet.Chain.minted(fleet.id),
-        sold in (fleet.deck_size - @warning)..fleet.deck_size,
-        do: {fleet, sold}
+    Regents.Keyfleet.Fleets.list_deployed_fleets!()
+    |> Enum.flat_map(&fleet_ending/1)
+  end
+
+  defp fleet_ending(fleet) do
+    if sells_past_deck?(fleet) do
+      case Regents.Keyfleet.Chain.minted(fleet.id) do
+        {:ok, sold} when sold >= fleet.deck_size - @warning and sold <= fleet.deck_size ->
+          [{fleet, sold}]
+
+        {:ok, _sold} ->
+          []
+
+        {:error, reason} ->
+          Logger.warning(
+            "DeckEndCheck skipped fleet #{fleet.id}: could not read minted count (#{inspect(reason)})"
+          )
+
+          []
+      end
+    else
+      []
+    end
   end
 
   defp sells_past_deck?(fleet) do

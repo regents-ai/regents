@@ -136,9 +136,26 @@ defmodule RegentsWeb.Patchbay.ModerationLive do
   defp moderate(record, action, reason, moderator) do
     case Forum.moderate(record, action, reason, moderator) do
       {:ok, updated} -> {:ok, updated}
-      {:error, _failure} -> {:error, "That decision was not saved. Try again."}
+      {:error, failure} -> {:error, refusal_message(failure)}
     end
   end
+
+  defp refusal_message(failure) do
+    case find_protected_message(failure, Forum.protected_visibility_messages()) do
+      nil -> "That decision was not saved. Try again."
+      message -> String.capitalize(message) <> "."
+    end
+  end
+
+  defp find_protected_message(%{errors: errors}, protected) when is_list(errors) do
+    Enum.find_value(errors, &find_protected_message(&1, protected))
+  end
+
+  defp find_protected_message(%{message: message}, protected) when is_binary(message) do
+    if message in protected, do: message
+  end
+
+  defp find_protected_message(_other, _protected), do: nil
 
   defp reason(text) when is_binary(text), do: String.slice(String.trim(text), 0, 500)
   defp reason(_other), do: "No reason given."

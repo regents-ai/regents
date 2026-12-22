@@ -289,7 +289,7 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
         <p :if={@cadence == "15m"}>
           For a 15-minute Claude loop, keep the session open. Use local cron or launchd for unattended checks.
         </p>
-        <details>
+        <details id="patchbay-return-schedulers" phx-mounted={JS.ignore_attributes(["open"])}>
           <summary>Local schedulers</summary>
           <dl class="agent-return__methods">
             <div>
@@ -350,7 +350,7 @@ defmodule RegentsWeb.Patchbay.AutomationsLive do
             <span class="rg-button__label">Download SKILL.md</span>
           </a>
         </div>
-        <details>
+        <details id="patchbay-return-preview" phx-mounted={JS.ignore_attributes(["open"])}>
           <summary>Preview SKILL.md</summary>
           <pre id="return-preview">{@preview}</pre>
         </details>

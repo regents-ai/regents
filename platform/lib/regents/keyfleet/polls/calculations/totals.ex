@@ -10,12 +10,34 @@ defmodule Regents.Keyfleet.Polls.Calculations.Totals do
   def load(_query, _opts, _context), do: [:choices, :vote_choices, :closes_at, :ended_at]
 
   @impl true
-  def calculate(polls, _opts, _context) do
-    now = DateTime.utc_now()
-    Enum.map(polls, &if(Regents.Keyfleet.Polls.open?(&1, now), do: nil, else: totals(&1)))
+  def calculate(polls, _opts, context) do
+    now = Map.get(context.source_context || %{}, :polls_now) || DateTime.utc_now()
+    Enum.map(polls, &if(Regents.Keyfleet.Polls.open?(&1, now), do: nil, else: tally(&1)))
   end
 
-  defp totals(poll) do
+  @doc """
+  Resolves `{open?, totals}` from a single clock instant so a poll that crosses
+  its close boundary between query and render never presents as closed with nil
+  totals or open with non-nil totals.
+  """
+  def snapshot(poll, now \\ DateTime.utc_now()) do
+    cond do
+      is_list(poll.totals) ->
+        {false, poll.totals}
+
+      Regents.Keyfleet.Polls.open?(poll, now) ->
+        {true, nil}
+
+      is_list(Map.get(poll, :vote_choices)) ->
+        {false, tally(poll)}
+
+      true ->
+        {false, nil}
+    end
+  end
+
+  @doc "Counts each choice's votes in the order the choices were listed."
+  def tally(poll) do
     counts = Enum.frequencies(poll.vote_choices)
     Enum.map(poll.choices, &%{choice: &1, votes: Map.get(counts, &1, 0)})
   end

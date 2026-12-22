@@ -328,6 +328,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
             id={"#{@id}-terms"}
             summary="Fixed terms"
             class="launch-wallet-details"
+            phx-mounted={JS.ignore_attributes(["open"])}
           >
             <dl>
               <div :for={[label, value] <- @prepared.facts["terms"]}>
@@ -339,6 +340,7 @@ defmodule RegentsWeb.Autolaunch.LaunchWalletComponent do
             id={"#{@id}-exact-values"}
             summary="Exact values"
             class="launch-wallet-details"
+            phx-mounted={JS.ignore_attributes(["open"])}
           >
             <p :if={@kind == :revstake}>
               Every launch uses these same terms. Bidding, claiming, and pool opening follow fixed block delays.
