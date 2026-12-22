@@ -224,7 +224,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
       <%!-- All company & protocol integrations gallery (Local AI, Cloud AI, P2P Work, Private Money) --%>
       <section
-        id="cloak-integrations"
+        id="integrations"
         class="cloak-gallery"
         phx-hook="CloakIntegrations"
         aria-labelledby="cloak-integrations-heading"

@@ -754,7 +754,7 @@ function mountIntegrations(root: HTMLElement): () => void {
 
 /**
  * Interactive category + privacy-property filter for the `/cloak`
- * all-integrations gallery (`#cloak-integrations`).
+ * all-integrations gallery (`#integrations`).
  */
 export const CloakIntegrations: Hook = {
   mounted(this: CloakIntegrationsHook) {
@@ -769,7 +769,9 @@ export const CloakIntegrations: Hook = {
 export function installCloakIntegrations() {
   const run = () => {
     const roots = new Set<HTMLElement>()
-    const primary = document.getElementById("cloak-integrations")
+    const primary =
+      document.getElementById("integrations") ??
+      document.getElementById("cloak-integrations")
     if (primary) roots.add(primary)
     document
       .querySelectorAll<HTMLElement>("[data-cloak-filter-root]")

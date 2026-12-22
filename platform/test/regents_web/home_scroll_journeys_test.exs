@@ -193,7 +193,7 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
 
     {hero_end_pos, _} = :binary.match(html, "</header>")
     {journey_pos, _} = :binary.match(html, ~s(id="cloak-journey"))
-    {integrations_pos, _} = :binary.match(html, ~s(id="cloak-integrations"))
+    {integrations_pos, _} = :binary.match(html, ~s(id="integrations"))
     {stage_pos, _} = :binary.match(html, ~s(class="cloak-stage"))
     {modes_pos, _} = :binary.match(html, ~s(id="modes"))
     assert hero_end_pos < journey_pos
@@ -201,7 +201,7 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     assert integrations_pos < stage_pos
     assert stage_pos < modes_pos
 
-    integrations = Floki.find(doc, "section#cloak-integrations")
+    integrations = Floki.find(doc, "section#integrations")
     assert Floki.attribute(integrations, "phx-hook") == ["CloakIntegrations"]
 
     integration_cards = Floki.find(integrations, "a[data-ig-card]")
@@ -241,7 +241,7 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
           "The Tor Project"
         ] do
       assert expected in integration_names,
-             "missing integration #{expected} in #cloak-integrations"
+             "missing integration #{expected} in #integrations"
     end
 
     # Stage video must not autoplay off-screen; CloakStage starts it when scrolled into view.
