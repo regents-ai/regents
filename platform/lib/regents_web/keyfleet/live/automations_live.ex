@@ -128,7 +128,11 @@ defmodule RegentsWeb.Keyfleet.AutomationsLive do
           <p :if={@cadence == "15m"}>
             For a 15-minute Claude loop, keep the session open. Use local cron for unattended checks.
           </p>
-          <details class="kf-details">
+          <details
+            id="automations-local-schedulers"
+            class="kf-details"
+            phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+          >
             <summary class="kf-details__summary">
               <Regent.Icons.icon name="chevron-right" class="kf-details__mark" />
               <span>Local schedulers</span>
@@ -181,7 +185,11 @@ defmodule RegentsWeb.Keyfleet.AutomationsLive do
               <span class="rg-button__label">Download SKILL.md</span>
             </a>
           </div>
-          <details class="kf-details">
+          <details
+            id="automations-preview-skill"
+            class="kf-details"
+            phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+          >
             <summary class="kf-details__summary">
               <Regent.Icons.icon name="chevron-right" class="kf-details__mark" />
               <span>Preview SKILL.md</span>

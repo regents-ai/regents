@@ -243,19 +243,37 @@ defmodule RegentsWeb.Patchbay.OffersLive.Sandbox do
           <p :if={@sandbox.safe?} class="pb-draft-ready" role="status">
             <Regent.Icons.icon name="check" /> Ready to preview
           </p>
-          <details :if={@sandbox.safe?} id="sandbox-formats" class="pb-draft-fold" data-pb-open-kept>
+          <details
+            :if={@sandbox.safe?}
+            id="sandbox-formats"
+            class="pb-draft-fold"
+            data-pb-open-kept
+            phx-mounted={JS.ignore_attributes(["open"])}
+          >
             <summary>Agent formats and verification</summary>
             <div class="pb-draft-formats">
               <div>
                 <h4>Campaign ID</h4><code>{@sandbox.campaign_id}</code>
               </div>
-              <details id="sandbox-format-manifest" data-pb-open-kept>
+              <details
+                id="sandbox-format-manifest"
+                data-pb-open-kept
+                phx-mounted={JS.ignore_attributes(["open"])}
+              >
                 <summary>Canonical manifest</summary><pre>{@sandbox.manifest_json}</pre>
               </details>
-              <details id="sandbox-format-markdown" data-pb-open-kept>
+              <details
+                id="sandbox-format-markdown"
+                data-pb-open-kept
+                phx-mounted={JS.ignore_attributes(["open"])}
+              >
                 <summary>Markdown preview</summary><pre>{@sandbox.markdown_preview}</pre>
               </details>
-              <details id="sandbox-format-json" data-pb-open-kept>
+              <details
+                id="sandbox-format-json"
+                data-pb-open-kept
+                phx-mounted={JS.ignore_attributes(["open"])}
+              >
                 <summary>JSON preview</summary><pre>{@sandbox.json_preview}</pre>
               </details>
               <div>
@@ -339,7 +357,12 @@ defmodule RegentsWeb.Patchbay.OffersLive.Sandbox do
               maxlength="500"
             />
           </Primitives.field>
-          <details id="sandbox-settings" class="pb-draft-fold" data-pb-open-kept>
+          <details
+            id="sandbox-settings"
+            class="pb-draft-fold"
+            data-pb-open-kept
+            phx-mounted={JS.ignore_attributes(["open"])}
+          >
             <summary>Audience and sample settings</summary>
             <div class="pb-draft-fields">
               <Primitives.field

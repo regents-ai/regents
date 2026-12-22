@@ -21,7 +21,7 @@ regents call techtree_orders_trace --scope techtree -a id=ORDER_ID --json
 echo '{"id":"PROJECT_ID"}' | regents call techtree_account_project_package --scope techtree --json
 ```
 
-Pass arguments using `-a key=val` (JSON-parsed), `-s key=val` (string), `--input '{"key":"val"}'`, or by piping JSON directly on stdin **without** `--input -`. Stock `regents-cli 2.0.2` also ships `regents yukon run|seed|install-skill|status` for fail-closed Yukon `mlx.fast` competition loops.
+Pass arguments using `-a key=val` (JSON-parsed), `-s key=val` (string), `--input '{"key":"val"}'`, or by piping JSON directly on stdin **without** `--input -`. Stock `regents-cli 2.0.2` also ships `regents yukon run|seed|install-skill|status` for budget-capped Yukon `mlx.fast` competition loops.
 
 ## 2. Optional `regents-cli[techtree]` plugin (Local Forge, Climbs & Proof Checks)
 

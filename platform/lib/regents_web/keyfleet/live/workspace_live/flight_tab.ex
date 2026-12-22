@@ -633,7 +633,11 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.FlightTab do
                 >
                   Ship
                 </button>
-                <details class="kf-flight__row-steer">
+                <details
+                  id={"flight-row-steer-#{unit.id}"}
+                  class="kf-flight__row-steer"
+                  phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+                >
                   <summary class="kf-flight__mini-btn">Steer</summary>
                   <form class="kf-flight__steer-popover" phx-submit="flight_steer_unit">
                     <input type="hidden" name="work_unit_id" value={unit.id} />

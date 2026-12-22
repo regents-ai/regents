@@ -50,8 +50,6 @@ defmodule RegentsWeb.Patchbay.OffersLive do
     if Offers.enabled?() do
       if connected?(socket) do
         :ok = Phoenix.PubSub.subscribe(Regents.PubSub, Offers.topic())
-
-        :timer.send_interval(@tick_ms, :tick)
       end
 
       if connected?(socket) and socket.assigns.current_profile do
@@ -69,11 +67,13 @@ defmodule RegentsWeb.Patchbay.OffersLive do
          sites_page: 1,
          campaigns_page: 1,
          now: DateTime.utc_now(),
+         tick_ref: nil,
          break_ui_mode: :demo
        )
        |> read_board()
        |> read_campaigns()
-       |> new_campaign()}
+       |> new_campaign()
+       |> sync_tick()}
     else
       {:ok,
        socket
@@ -83,6 +83,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
          open?: false,
          chosen: nil,
          now: DateTime.utc_now(),
+         tick_ref: nil,
          board: %{placements: [], fresh?: true},
          own: [],
          sites: [],
@@ -106,6 +107,7 @@ defmodule RegentsWeb.Patchbay.OffersLive do
 
         {:noreply,
          socket
+         |> cancel_tick()
          |> assign(fx)
          |> assign(break_ui_mode: break_ui_mode, sites_page: 1, campaigns_page: 1)
          |> choose(params)}
@@ -122,8 +124,11 @@ defmodule RegentsWeb.Patchbay.OffersLive do
             )
             |> read_board()
             |> choose(params)
+            |> sync_tick()
           else
-            assign(socket,
+            socket
+            |> cancel_tick()
+            |> assign(
               enabled?: false,
               open?: false,
               chosen: nil,
@@ -168,10 +173,23 @@ defmodule RegentsWeb.Patchbay.OffersLive do
   def handle_info(_message, %{assigns: %{break_ui_mode: mode}} = socket) when mode != :demo,
     do: {:noreply, socket}
 
-  def handle_info(:offers_changed, socket),
-    do: {:noreply, socket |> read_board() |> RegentsWeb.TabBadge.notify(reason: "offers_changed")}
+  def handle_info(:offers_changed, socket) do
+    {:noreply,
+     socket
+     |> assign(:open?, Publisher.open?())
+     |> read_board()
+     |> sync_tick()
+     |> RegentsWeb.TabBadge.notify(reason: "offers_changed")}
+  end
 
-  def handle_info(:tick, socket), do: {:noreply, read_board(socket)}
+  def handle_info(:tick, socket) do
+    {:noreply,
+     socket
+     |> assign(:tick_ref, nil)
+     |> assign(:open?, Publisher.open?())
+     |> read_board()
+     |> sync_tick()}
+  end
 
   def handle_info({:offer_review_changed, campaign_id}, socket) do
     if Enum.any?(socket.assigns.campaigns, &(&1.campaign_id == campaign_id)) do
@@ -251,6 +269,43 @@ defmodule RegentsWeb.Patchbay.OffersLive do
     |> assign(board: board, own: own, sites: sites, now: DateTime.utc_now())
     |> then(fn socket -> if socket.assigns.chosen, do: choose_again(socket), else: socket end)
   end
+
+  defp sync_tick(socket) do
+    if needs_tick?(socket) do
+      if is_nil(socket.assigns[:tick_ref]) do
+        assign(socket, :tick_ref, Process.send_after(self(), :tick, @tick_ms))
+      else
+        socket
+      end
+    else
+      cancel_tick(socket)
+    end
+  end
+
+  defp cancel_tick(socket) do
+    if ref = socket.assigns[:tick_ref], do: Process.cancel_timer(ref)
+    assign(socket, :tick_ref, nil)
+  end
+
+  defp needs_tick?(socket) do
+    connected?(socket) and
+      socket.assigns[:enabled?] == true and
+      socket.assigns[:break_ui_mode] == :demo and
+      (socket.assigns[:open?] == true or
+         has_active_leases?(socket.assigns[:board], socket.assigns[:now]))
+  end
+
+  defp has_active_leases?(%{placements: placements}, %DateTime{} = now)
+       when is_list(placements) do
+    Enum.any?(placements, fn %{slots: slots} ->
+      Enum.any?(slots, fn
+        %{lease: %{ends_at: %DateTime{} = ends_at}} -> DateTime.after?(ends_at, now)
+        _ -> false
+      end)
+    end)
+  end
+
+  defp has_active_leases?(_, _), do: false
 
   # A chosen slot whose placement has closed is let go.
   defp choose_again(%{assigns: %{chosen: {placement_id, slot}}} = socket),
@@ -583,7 +638,9 @@ defmodule RegentsWeb.Patchbay.OffersLive do
                 <p class="pb-campaign-body" title={campaign.body}>{campaign.body}</p>
                 <details
                   :if={is_binary(campaign.body) and String.length(campaign.body) > 180}
+                  id={"campaign-#{campaign.id}-more"}
                   class="pb-slot-more"
+                  phx-mounted={JS.ignore_attributes(["open"])}
                 >
                   <summary>Read full text</summary>
                   <p>{campaign.body}</p>
@@ -729,7 +786,9 @@ defmodule RegentsWeb.Patchbay.OffersLive do
               <p class="pb-slot-body" title={slot.offer.body}>{slot.offer.body}</p>
               <details
                 :if={is_binary(slot.offer.body) and String.length(slot.offer.body) > 180}
+                id={"placement-#{@placement.placement_id}-slot-#{slot.slot}-more"}
                 class="pb-slot-more"
+                phx-mounted={JS.ignore_attributes(["open"])}
               >
                 <summary>Read more</summary>
                 <p>{slot.offer.body}</p>

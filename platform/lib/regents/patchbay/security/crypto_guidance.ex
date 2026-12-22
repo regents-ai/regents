@@ -133,7 +133,7 @@ defmodule Regents.Patchbay.Security.CryptoGuidance do
         best_for:
           "CLI tools, agents, and local gateways calling PQ-ready upstreams (such as confidential AI inference APIs) so an active path attacker cannot downgrade to TLS 1.2.",
         action:
-          "Replace ring with aws-lc-rs, promote X25519MLKEM768 to slot 0 in kx_groups, enforce TLS 1.3 minimum, and fail closed on classical fallback for high-sensitivity upstreams.",
+          "Replace ring with aws-lc-rs, promote X25519MLKEM768 to slot 0 in kx_groups, enforce TLS 1.3 minimum, and block classical fallback for high-sensitivity upstreams.",
         tradeoff: "Refuses legacy TLS 1.2-only endpoints unless scoped to known PQ-ready hosts.",
         defend_recipe_ids: ["rustls-pq-kex-preference", "tls-minimum-v13-config"]
       }

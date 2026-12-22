@@ -99,7 +99,7 @@ defmodule RegentsWeb.Keyfleet.AgentTools.Seasons.Answer do
          taking = if(upcoming && Seasons.taking_picks?(upcoming), do: upcoming),
          {:ok, mine} <- mine(taking, actor) do
       settled = running && Seasons.last_settled(fleet_id, running.number, horizon)
-      {200, SeasonJSON.show(fleet_id, running, picks, taking, mine, settled), nil}
+      {200, SeasonJSON.show(fleet_id, running, picks, taking, mine, settled, horizon), nil}
     else
       {:error, error} -> refuse(error)
     end

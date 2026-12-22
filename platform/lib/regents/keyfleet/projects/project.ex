@@ -34,7 +34,7 @@ defmodule Regents.Keyfleet.Projects.Project do
   notebook space and its first repository (`bootstrap_general`): active and held
   by Key 1 in Personal (`pf_*`) and Influencer (`inf_*`) fleets, and archived
   and held by Key 3 (Key 329 in Regents Club, `general_key/1`) in legacy public
-  collectives. No Key ever deletes it (`Regents.Keyfleet.Projects.Validations.NotGeneral`).
+  collectives. No Key ever deletes, takes over, or hides it (`Regents.Keyfleet.Projects.Validations.NotGeneral`).
 
   The Key holding a project chooses whether its page shows anyone its work
   (`show`, `shown_to_everyone`): its goals, its latest work, what it produced
@@ -278,13 +278,14 @@ defmodule Regents.Keyfleet.Projects.Project do
       run fn input, context -> Hold.run(input, [step: :archive], context) end
     end
 
-    # An archived project, any Key's, becomes the acting Key's active one.
+    # An archived project, any Key's, never `general`, becomes the acting Key's active one.
     action :take_over, :struct do
       constraints instance_of: __MODULE__
       argument :fleet_id, :string, allow_nil?: false
       argument :as_key, :integer, allow_nil?: false, constraints: [min: 0, max: @bigint]
       argument :name, :string, allow_nil?: false, constraints: [trim?: false]
       validate KnownFleet
+      validate Regents.Keyfleet.Projects.Validations.NotGeneral, only_when_valid?: true
       validate FreshOwnership, only_when_valid?: true
       run fn input, context -> Hold.run(input, [step: :take_over], context) end
     end
@@ -302,7 +303,7 @@ defmodule Regents.Keyfleet.Projects.Project do
       run fn input, context -> Hold.run(input, [step: :delete], context) end
     end
 
-    # The Key holding a project shows its work to everyone on its page, or to
+    # The Key holding a project, never `general`, shows its work to everyone on its page, or to
     # members only again.
     action :show, :struct do
       constraints instance_of: __MODULE__
@@ -311,6 +312,7 @@ defmodule Regents.Keyfleet.Projects.Project do
       argument :name, :string, allow_nil?: false, constraints: [trim?: false]
       argument :shown_to_everyone, :boolean, allow_nil?: false
       validate KnownFleet
+      validate Regents.Keyfleet.Projects.Validations.NotGeneral, only_when_valid?: true
       validate FreshOwnership, only_when_valid?: true
       run fn input, context -> Hold.run(input, [step: :show], context) end
     end

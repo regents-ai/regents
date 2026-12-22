@@ -204,7 +204,11 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.Shared do
 
   def agent_guide(assigns) do
     ~H"""
-    <Regent.Primitives.disclosure id="workspace-agent-guide" summary="Agent guide">
+    <Regent.Primitives.disclosure
+      id="workspace-agent-guide"
+      summary="Agent guide"
+      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+    >
       <p>
         Pair your agent with your account, then have it check access to this fleet.
       </p>

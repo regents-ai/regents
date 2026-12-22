@@ -94,14 +94,44 @@ defmodule Regents.Stake.Facts do
     :wallet_usdc_residual_raw
   ]
 
-  @doc "USD value of the staked REGENT at the observed price, or nil if either reading is missing."
-  def locked_value(%{regent_price_usd: price, total_staked: amount}) do
-    with %Decimal{} = price <- nonnegative_decimal(price),
-         %Decimal{} = amount <- nonnegative_decimal(amount),
-         do: Decimal.mult(price, amount)
+  @max_price_age_seconds 15 * 60
+  @max_price_future_skew_seconds 60
+
+  @doc "Maximum age in seconds for a cached REGENT USD price before it is treated as stale."
+  def max_price_age_seconds, do: @max_price_age_seconds
+
+  @doc """
+  Returns `true` when `reading`'s REGENT USD price is fresh enough to display as live.
+
+  Snapshots that include `:regent_price_read_at` must carry a `%DateTime{}` within
+  `max_price_age_seconds()` of `now` (allowing up to 60s of clock skew). Maps
+  without `:regent_price_read_at` (pure arithmetic inputs) are treated as current.
+  """
+  def fresh_price?(reading, now \\ DateTime.utc_now())
+
+  def fresh_price?(%{regent_price_read_at: %DateTime{} = read_at}, %DateTime{} = now) do
+    age = DateTime.diff(now, read_at, :second)
+    age >= -@max_price_future_skew_seconds and age <= @max_price_age_seconds
   end
 
-  def locked_value(_), do: nil
+  def fresh_price?(%{regent_price_read_at: _missing_or_invalid}, _now), do: false
+  def fresh_price?(reading, _now) when is_map(reading), do: true
+  def fresh_price?(_reading, _now), do: false
+
+  @doc "USD value of the staked REGENT at a fresh observed price, or nil if missing or stale."
+  def locked_value(reading, now \\ DateTime.utc_now())
+
+  def locked_value(%{regent_price_usd: price, total_staked: amount} = reading, %DateTime{} = now) do
+    with true <- fresh_price?(reading, now),
+         %Decimal{} = price <- nonnegative_decimal(price),
+         %Decimal{} = amount <- nonnegative_decimal(amount) do
+      Decimal.mult(price, amount)
+    else
+      _ -> nil
+    end
+  end
+
+  def locked_value(_, _), do: nil
 
   @doc "A finite, nonnegative reading; zero is a valid observation."
   def nonnegative_decimal(value) do

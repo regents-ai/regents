@@ -198,7 +198,17 @@ defmodule Regents.Autolaunch.Auction do
               "newest" -> [inserted_at: :desc, id: :asc]
             end
 
-          q = if q.arguments.sort == "ending", do: Ash.Query.filter(q, state == :active), else: q
+          q =
+            if q.arguments.sort == "ending" do
+              now = DateTime.utc_now()
+
+              Ash.Query.filter(
+                q,
+                state == :active and (is_nil(estimated_end_at) or estimated_end_at > ^now)
+              )
+            else
+              q
+            end
 
           q
           |> Ash.Query.filter(state in ^states)

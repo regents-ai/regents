@@ -240,7 +240,12 @@ defmodule RegentsWeb.Patchbay.PaidOffers do
           class="pb-paid-offer"
           data-campaign={offer.campaign.campaign_id}
         >
-          <details class="pb-paid-entry" open={@expanded}>
+          <details
+            id={"#{@id}-entry-#{offer.delivery_id}"}
+            class="pb-paid-entry"
+            open={@expanded}
+            phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+          >
             <summary class="pb-paid-summary">
               <span class="pb-paid-mark">Paid</span>
               <strong class="pb-paid-name" title={offer.campaign.title}>{offer.campaign.title}</strong>

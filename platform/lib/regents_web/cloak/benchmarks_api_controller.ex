@@ -4,7 +4,7 @@ defmodule RegentsWeb.Cloak.BenchmarksApiController do
 
   - `GET /api/v1/cloak/benchmarks` — filtered leaderboard, facets, pinned suites,
     and featured machine summaries.
-  - `POST /api/v1/cloak/benchmarks` — fail-closed ingestion of signed or
+  - `POST /api/v1/cloak/benchmarks`: strictly verified ingestion of signed or
     self-reported `cloak-bench/1` envelopes.
   """
 

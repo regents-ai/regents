@@ -1,8 +1,8 @@
 defmodule Regents.Keyfleet.Projects.Validations.NotGeneral do
   @moduledoc """
-  The step names a project other than `general`, which is never deleted, by
-  any Key and in any state: it keeps the fleet's starting goals, its first
-  notebook space and its first repository.
+  The step names a project other than `general`, which is never deleted,
+  taken over, or hidden from public by any Key and in any state: it keeps the
+  fleet's starting goals, its first notebook space and its first repository.
   """
   use Ash.Resource.Validation
 
@@ -20,9 +20,13 @@ defmodule Regents.Keyfleet.Projects.Validations.NotGeneral do
         {:error,
          HoldError.exception(
            code: :general_kept,
-           words: "General can't be deleted.",
+           words: refusal_words(input.action && input.action.name),
            project: general
          )},
       else: :ok
   end
+
+  defp refusal_words(:take_over), do: "General can't be taken over."
+  defp refusal_words(:show), do: "General's visibility can't be changed."
+  defp refusal_words(_action), do: "General can't be deleted."
 end

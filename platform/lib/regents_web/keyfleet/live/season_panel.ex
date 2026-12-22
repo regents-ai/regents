@@ -31,7 +31,7 @@ defmodule RegentsWeb.Keyfleet.SeasonPanel do
   import Phoenix.LiveView, only: [connected?: 1, stream: 4]
 
   alias Phoenix.Socket.Broadcast
-  alias Regents.Keyfleet.Seasons
+  alias Regents.Keyfleet.{Fleets, Seasons}
   alias Regents.Keyfleet.Seasons.CoinList
   alias Regents.Keyfleet.Seasons.Errors
   alias Regents.Keyfleet.Seasons.Validations.Reason
@@ -61,16 +61,19 @@ defmodule RegentsWeb.Keyfleet.SeasonPanel do
   `last`, the season settled as it started, with the holding's result over
   it and whether the crown passed (the holding changed).
   """
-  def face(fleet_id) do
-    case Seasons.running_season!(fleet_id) do
+  def face(fleet_id, horizon \\ nil) do
+    horizon = resolve_horizon(fleet_id, horizon)
+
+    case Seasons.running_season!(fleet_id, horizon) do
       nil ->
         nil
 
       running ->
-        last = Seasons.last_settled(fleet_id, running.number)
+        last = Seasons.last_settled(fleet_id, running.number, horizon)
 
         %{
           number: running.number,
+          horizon: running.horizon,
           ends_at: running.ends_at,
           holding: running.holding,
           open_price: running.holding_open_price,
@@ -93,9 +96,18 @@ defmodule RegentsWeb.Keyfleet.SeasonPanel do
   show is kept as it is. Any other view shows none.
   """
   def show(socket, fleet_id, :hall, %{season: face}) do
+    horizon = resolve_horizon(fleet_id, face && face[:horizon])
+
     socket
     |> listen([])
-    |> assign(:season, %{fleet_id: fleet_id, member?: false, now: now(), face: face, taking: nil})
+    |> assign(:season, %{
+      fleet_id: fleet_id,
+      horizon: horizon,
+      member?: false,
+      now: now(),
+      face: face,
+      taking: nil
+    })
   end
 
   def show(socket, fleet_id, :hall, nil) do
@@ -126,7 +138,7 @@ defmodule RegentsWeb.Keyfleet.SeasonPanel do
       <h2 id="fleet-season-title">
         Season
         <Regent.Primitives.tip id="fleet-season-tip" label="About Seasons">
-          Three-hour asset-picking rounds. Keys pick a Coinbase asset; the fleet tracks the winning pick.
+          {horizon_round_copy(@season)} Keys pick a Coinbase asset; the fleet tracks the winning pick.
         </Regent.Primitives.tip>
       </h2>
       <dl class="fleet-season__facts">
@@ -331,8 +343,9 @@ defmodule RegentsWeb.Keyfleet.SeasonPanel do
       {:noreply, assign(socket, :season, %{season | form: pick_form(typed), note: note})}
     else
       actor = ShellLive.human_actor(socket)
+      horizon = Map.get(season, :horizon, "3h")
 
-      case Seasons.pick(season.fleet_id, number, typed, actor: actor) do
+      case Seasons.pick(season.fleet_id, number, Map.put(typed, "horizon", horizon), actor: actor) do
         {:ok, _pick} ->
           {:noreply, socket |> reread_taking() |> update(:season, &%{&1 | note: :locked})}
 
@@ -349,13 +362,15 @@ defmodule RegentsWeb.Keyfleet.SeasonPanel do
         %{assigns: %{season: %{more: place} = season}} = socket
       )
       when is_integer(place) do
+    horizon = Map.get(season, :horizon, "3h")
+
     {:ok, {picks, _more?} = page} =
       Seasons.picks_page(
         season.fleet_id,
         season.face.number,
         place,
         @picks,
-        ShellLive.reads_as(socket, season.fleet_id)
+        Keyword.put(ShellLive.reads_as(socket, season.fleet_id), :horizon, horizon)
       )
 
     {:noreply,
@@ -433,7 +448,8 @@ defmodule RegentsWeb.Keyfleet.SeasonPanel do
   # reader's own; the page then hears the fleet's turns and that season.
   defp read(socket, fleet_id) do
     opts = ShellLive.reads_as(socket, fleet_id)
-    face = face(fleet_id)
+    horizon = resolve_horizon(fleet_id, nil)
+    face = face(fleet_id, horizon)
 
     {picks, more} =
       case face do
@@ -441,15 +457,24 @@ defmodule RegentsWeb.Keyfleet.SeasonPanel do
           {[], nil}
 
         %{number: number} ->
-          {:ok, {picks, _more?} = page} = Seasons.picks_page(fleet_id, number, nil, @picks, opts)
+          {:ok, {picks, _more?} = page} =
+            Seasons.picks_page(
+              fleet_id,
+              number,
+              nil,
+              @picks,
+              Keyword.put(opts, :horizon, horizon)
+            )
+
           {picks, Seasons.next_after(page)}
       end
 
-    taking = taking(fleet_id, opts)
+    taking = taking(fleet_id, horizon, opts)
 
     socket
     |> assign(:season, %{
       fleet_id: fleet_id,
+      horizon: horizon,
       member?: true,
       now: now(),
       face: face,
@@ -476,7 +501,8 @@ defmodule RegentsWeb.Keyfleet.SeasonPanel do
       )
 
   defp reread_taking(%{assigns: %{season: %{fleet_id: fleet_id} = season}} = socket) do
-    taking = taking(fleet_id, ShellLive.reads_as(socket, fleet_id))
+    horizon = Map.get(season, :horizon) || resolve_horizon(fleet_id, nil)
+    taking = taking(fleet_id, horizon, ShellLive.reads_as(socket, fleet_id))
 
     socket
     |> assign(:season, %{season | taking: taking})
@@ -485,13 +511,14 @@ defmodule RegentsWeb.Keyfleet.SeasonPanel do
 
   # The season taking picks, while it takes them, with how many Keys locked a
   # pick for it and the reader's own Key's pick.
-  defp taking(fleet_id, opts) do
-    with %{} = season <- Seasons.upcoming_season!(fleet_id, "3h", opts),
+  defp taking(fleet_id, horizon, opts) do
+    with %{} = season <- Seasons.upcoming_season!(fleet_id, horizon, opts),
          true <- Seasons.taking_picks?(season) do
-      mine = Seasons.my_pick!(fleet_id, season.number, opts)
+      mine = Seasons.my_pick!(fleet_id, season.number, %{horizon: horizon}, opts)
 
       %{
         id: season.id,
+        horizon: season.horizon,
         number: season.number,
         count: season.keys_locked,
         mine: mine && %{product: mine.product, reason: mine.reason}
@@ -499,6 +526,25 @@ defmodule RegentsWeb.Keyfleet.SeasonPanel do
     else
       _none -> nil
     end
+  end
+
+  defp resolve_horizon(_fleet_id, horizon) when is_binary(horizon),
+    do: Seasons.normalize_horizon(horizon)
+
+  defp resolve_horizon(fleet_id, _nil) do
+    fleet_id
+    |> Fleets.season_horizons()
+    |> List.first()
+    |> Seasons.normalize_horizon()
+  end
+
+  defp horizon_round_copy(season) do
+    horizon =
+      Map.get(season, :horizon) ||
+        get_in(season, [:face, :horizon]) ||
+        "3h"
+
+    "#{Seasons.horizon_label(horizon)} asset-picking rounds."
   end
 
   defp topics(fleet_id, nil), do: [Seasons.topic(fleet_id)]

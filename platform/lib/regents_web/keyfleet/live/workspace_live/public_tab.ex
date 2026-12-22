@@ -186,7 +186,11 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.PublicTab do
   # notebook page the member made, into the project whose notebook made it.
   defp publish_posts(assigns) do
     ~H"""
-    <Regent.Primitives.disclosure id="public-posts" summary="Public posts">
+    <Regent.Primitives.disclosure
+      id="public-posts"
+      summary="Public posts"
+      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+    >
       <form id="public-posts-form" class="workspace-project-form" phx-submit="publish_posts">
         <input type="hidden" name="project" value={@board.project} />
         <label>
@@ -223,7 +227,11 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.PublicTab do
         </Regent.Primitives.button>
       </form>
     </Regent.Primitives.disclosure>
-    <Regent.Primitives.disclosure id="public-page" summary="Public page">
+    <Regent.Primitives.disclosure
+      id="public-page"
+      summary="Public page"
+      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+    >
       <form id="public-page-form" class="workspace-project-form" phx-submit="publish_page">
         <label>
           Page address

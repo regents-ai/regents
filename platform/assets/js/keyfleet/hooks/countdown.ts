@@ -29,6 +29,7 @@ const pad = (n: number) => String(n).padStart(2, "0")
 function left(seconds: number, format: string | undefined) {
   if (format === "hours" && seconds >= 3600) return `${count(Math.floor(seconds / 3600), "hour")} left`
   if (format === "hours" || format === "minutes") {
+    if (seconds <= 0) return "Ended"
     return seconds < 60 ? "Less than a minute left" : `${count(Math.floor(seconds / 60), "minute")} left`
   }
   if (seconds <= 0) return "Closing…"
@@ -40,7 +41,8 @@ const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
 function draw(hook: CountdownHook) {
   window.clearTimeout(hook.timer)
-  const {closesAt, now, format, done} = hook.el.dataset
+  hook.timer = undefined
+  const {closesAt, now, format} = hook.el.dataset
 
   // The gap between this clock and the page's is taken again only when the
   // page sends a new reading of its own clock.
@@ -57,13 +59,17 @@ function draw(hook: CountdownHook) {
   const written = words(seconds, hook.el.dataset)
   if (hook.el.textContent !== written) hook.el.textContent = written
 
-  // Under a minute the words in hours or minutes no longer change until
-  // `done`, if given, takes over, and none change once the time runs out.
-  const unchanging = format !== "seconds" && format !== "clock" && seconds < 60 && done === undefined
-  if (seconds <= 0 || unchanging) return
+  if (seconds <= 0) return
+
+  // Under a minute, `hours` and `minutes` text stays unchanged until expiry,
+  // so wait directly for the boundary instead of ticking every second.
+  const delay =
+    format !== "seconds" && format !== "clock" && seconds < 60
+      ? Math.max(remaining + 1, 1)
+      : (remaining % 1000) + 1
 
   // The next whole second of what is left, when the words may change.
-  hook.timer = window.setTimeout(() => draw(hook), (remaining % 1000) + 1)
+  hook.timer = window.setTimeout(() => draw(hook), delay)
 }
 
 export const Countdown: Hook = {

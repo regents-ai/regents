@@ -59,7 +59,10 @@ defmodule RegentsWeb.Patchbay.OffersLive.Words do
   @spec time_left(DateTime.t() | nil, DateTime.t()) :: String.t()
   def time_left(ends_at, now) do
     if Format.valid_datetime?(ends_at) do
-      ends_at |> DateTime.diff(now) |> max(0) |> div(60) |> format_time_left()
+      case DateTime.diff(ends_at, now) do
+        seconds when seconds <= 0 -> "Ended"
+        seconds -> seconds |> div(60) |> format_time_left()
+      end
     else
       "—"
     end

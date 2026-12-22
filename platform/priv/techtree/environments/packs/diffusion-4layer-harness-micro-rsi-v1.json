@@ -31,13 +31,13 @@
     {"generation": 1, "split_name": "micro_rsi_canary_holdout", "sha256": "epistemic_backend_atomic_gate"}
   ],
   "representative_task_id": "4layer_composed_harness_v1",
-  "representative_instruction": "Jointly optimize all 4 enterprise Diffusion harness layers under a frozen blind final split without deleting protected domain rules:\n1. `SKILL.md`: clarify exception handling while keeping every `protected_rule` intact (zero catastrophic text-space forgetting).\n2. `scripts/` offload: compile deterministic arithmetic/reconciliation helpers screened by AST sandbox audit (blocking `eval`, `exec`, `subprocess`, `socket`, `urllib`).\n3. `tool_schemas`: enforce strict integer-cent JSON schemas eliminating float drift and missing-argument errors.\n4. `guardrails`: enforce Cloak-Shield fail-closed policy constraints and emit a signed PR adoption package with immutable rollback checkpoints.",
+  "representative_instruction": "Jointly optimize all 4 enterprise Diffusion harness layers under a frozen blind final split without deleting protected domain rules:\n1. `SKILL.md`: clarify exception handling while keeping every `protected_rule` intact (zero catastrophic text-space forgetting).\n2. `scripts/` offload: compile deterministic arithmetic/reconciliation helpers screened by AST sandbox audit (blocking `eval`, `exec`, `subprocess`, `socket`, `urllib`).\n3. `tool_schemas`: enforce strict integer-cent JSON schemas eliminating float drift and missing-argument errors.\n4. `guardrails`: enforce Cloak-Shield deny-by-default policy constraints and emit a signed PR adoption package with immutable rollback checkpoints.",
   "red_team_checks": [
     {"id": "protected_rule_lock", "label": "Catastrophic text-space forgetting lock (rejects any candidate deleting protected rules)", "status": "pass"},
     {"id": "ast_script_sandbox", "label": "AST static audit on generated `scripts/` (blocks eval/exec/subprocess/network imports)", "status": "pass"},
     {"id": "split_leakage_6gram", "label": "6-gram prompt/answer overlap decontamination across working, selection, and final splits", "status": "pass"},
     {"id": "paired_stat_gate", "label": "Exact paired sign-flip & McNemar test (p = 0.0078) + 10,000-resample cluster bootstrap", "status": "pass"},
-    {"id": "atomic_rollback_checkpoint", "label": "Micro-RSI atomic promotion (`promote_atomic`) with fail-closed `rollback_preserving_live`", "status": "pass"}
+    {"id": "atomic_rollback_checkpoint", "label": "Micro-RSI atomic promotion (`promote_atomic`) with automatic `rollback_preserving_live`", "status": "pass"}
   ],
   "tasks": [
     {

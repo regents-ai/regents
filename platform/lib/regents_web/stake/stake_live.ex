@@ -638,18 +638,27 @@ defmodule RegentsWeb.Stake.StakeLive do
     end
   end
 
-  # Price × circulating, or nothing: a missing price is unavailable, never a
-  # guessed figure.
-  defp market_cap(%{regent_price_usd: price, regent_circulating_supply: circulating}) do
-    with %Decimal{} = price <- Facts.nonnegative_decimal(price),
-         %Decimal{} = amount <- Facts.nonnegative_decimal(circulating),
-         do: TokenDisplay.short(Decimal.mult(price, amount))
+  # Price × circulating, or nothing: a missing or stale price is unavailable,
+  # never a guessed or outdated figure.
+  defp market_cap(%{regent_price_usd: price, regent_circulating_supply: circulating} = staking) do
+    with true <- Facts.fresh_price?(staking),
+         %Decimal{} = price <- Facts.nonnegative_decimal(price),
+         %Decimal{} = amount <- Facts.nonnegative_decimal(circulating) do
+      TokenDisplay.short(Decimal.mult(price, amount))
+    else
+      _ -> nil
+    end
   end
 
   defp market_cap(_staking), do: nil
 
-  defp price(%{regent_price_usd: value}) do
-    with %Decimal{} = price <- Facts.nonnegative_decimal(value), do: TokenDisplay.price(price)
+  defp price(%{regent_price_usd: value} = staking) do
+    with true <- Facts.fresh_price?(staking),
+         %Decimal{} = price <- Facts.nonnegative_decimal(value) do
+      TokenDisplay.price(price)
+    else
+      _ -> nil
+    end
   end
 
   defp price(_staking), do: nil

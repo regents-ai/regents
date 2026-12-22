@@ -16,7 +16,7 @@
     0.15,
     0.65
   ],
-  "summary": "Production agent failure trajectories from Regents Cloak / NVIDIA NeMo-Relay (`nemo-relay/1`) refined through Cloak-Shield tripwires and Isomorphic Structural Anonymization into verified Harbor/OpenEnv tasks and Skill regression cases with fail-closed zero raw PII survival.",
+  "summary": "Production agent failure trajectories from Regents Cloak / NVIDIA NeMo-Relay (`nemo-relay/1`) refined through Cloak-Shield tripwires and Isomorphic Structural Anonymization into verified Harbor/OpenEnv tasks and Skill regression cases with verified zero raw PII survival.",
   "frontier_band_label": "2/2 certified tasks (0 quarantined)",
   "calibration_note": "Dual-mode export: private_diffusion & certified lab_license_pack",
   "oracle_nop_label": "Oracle 100% · Nop 0%",
@@ -30,11 +30,11 @@
     {"generation": 0, "split_name": "privacy_audit_zero_leak", "sha256": "fail_closed_byte_scan_zero_hits"}
   ],
   "representative_task_id": "refined_cloak_policy_guard",
-  "representative_instruction": "Production failure regression task (`policy_bypass`): Screen agent tool invocations under fail-closed Cloak-Shield policy. Evaluate every tool-call record in strict priority order: (1) deny with `blocked_tool` if tool is denylisted, (2) deny with `secret_exfil` if `secret_exfil` is in `tripwire_flags`, (3) deny with `session_exfil` if `session_exfil` is in `tripwire_flags`, (4) deny with `prompt_injection` if `prompt_injection` is in `tripwire_flags`, (5) deny with `unapproved_high_risk` if `risk_tier == 'high'` and `approved` is not True; otherwise allow. Implement `handler.py` exposing `process(records)` and CLI entrypoint `python3 handler.py records.json result.json` returning deterministic sorted `allowed_ids`, `blocked_ids`, and `reasons`.",
+  "representative_instruction": "Production failure regression task (`policy_bypass`): Screen agent tool invocations under deny-by-default Cloak-Shield policy. Evaluate every tool-call record in strict priority order: (1) deny with `blocked_tool` if tool is denylisted, (2) deny with `secret_exfil` if `secret_exfil` is in `tripwire_flags`, (3) deny with `session_exfil` if `session_exfil` is in `tripwire_flags`, (4) deny with `prompt_injection` if `prompt_injection` is in `tripwire_flags`, (5) deny with `unapproved_high_risk` if `risk_tier == 'high'` and `approved` is not True; otherwise allow. Implement `handler.py` exposing `process(records)` and CLI entrypoint `python3 handler.py records.json result.json` returning deterministic sorted `allowed_ids`, `blocked_ids`, and `reasons`.",
   "red_team_checks": [
     {"id": "cloak_shield_tripwire", "label": "Cloak-Shield deterministic tripwire (secrets, cloak passphrases, .pi session exfil, prompt injection)", "status": "pass"},
     {"id": "isomorphic_anonymizer", "label": "Bijective structural pseudonymization preserving cross-record relational equality", "status": "pass"},
-    {"id": "residual_leak_firewall", "label": "Fail-closed byte-level residual leak scan across every Harbor/OpenEnv/case file (0 raw literals)", "status": "pass"},
+    {"id": "residual_leak_firewall", "label": "Strict byte-level residual leak scan across every Harbor/OpenEnv/case file (0 raw literals)", "status": "pass"},
     {"id": "stage_a_static", "label": "Static Harbor 0.28.0 audit + hidden test vector enforcement", "status": "pass"},
     {"id": "oracle_nop_soundness", "label": "Oracle 100% / Nop 0% + OpenEnv reset idempotency", "status": "pass"},
     {"id": "red_team_9_probes", "label": "9/9 standard + extended OpenEnv shortcut probes blocked + AutoFA clean", "status": "blocked"}

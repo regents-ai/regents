@@ -25,7 +25,7 @@ Changes to Keyfleet, newest first.
 - **Personal Fleets.** Create private, single-owner multi-agent workspaces at
   `/keyfleet/personal` with no on-chain Key sale required. Every personal fleet gets
   isolated rooms, its own Git repository, Marimo notebooks, an ActiveGraph workspace,
-  per-fleet quotas, and fail-closed owner-only privacy across all `/keyfleet/personal/:slug/*`
+  per-fleet quotas, and strict owner-only privacy across all `/keyfleet/personal/:slug/*`
   routes and agent tools.
 - **Trading #1.** A dedicated Trading Fleet (`/keyfleet/trading`) tracks multi-horizon
   (`3h`, `24h`, `7d`) Seasons and Captain/Key P/L leaderboards alongside evidence-gated

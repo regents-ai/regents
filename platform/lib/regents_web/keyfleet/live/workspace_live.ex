@@ -216,12 +216,14 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
         :if={@board.you}
         id="workspace-project-manage"
         summary="Manage projects"
+        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
       >
         <div id="workspace-project-actions" class="workspace-project-actions">
           <Regent.Primitives.disclosure
             :if={is_nil(@board.you.active)}
             id="project-start"
             summary="New project"
+            phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
           >
             <form id="project-start-form" class="workspace-project-form" phx-submit="project_start">
               <label>
@@ -252,7 +254,10 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
             Archive {Shared.title(@board.projects, @board.you.active)}
           </Regent.Primitives.button>
           <Regent.Primitives.button
-            :if={@on_show && @on_show.state == :archived && is_nil(@board.you.active)}
+            :if={
+              @on_show && @on_show.state == :archived && is_nil(@board.you.active) &&
+                @on_show.name != Projects.general()
+            }
             id="project-take-over"
             variant="secondary"
             phx-click="project_take_over"
@@ -272,7 +277,10 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
             Delete {@on_show.title}
           </Regent.Primitives.button>
           <Regent.Primitives.button
-            :if={@on_show && @on_show.key == @board.you.key}
+            :if={
+              @on_show && @on_show.key == @board.you.key &&
+                @on_show.name != Projects.general()
+            }
             id="project-show"
             variant="secondary"
             phx-click="project_show"
@@ -287,6 +295,7 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive do
             :if={@on_show && @on_show.key == @board.you.key}
             id="project-describe"
             summary="Description"
+            phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
           >
             <form
               id="project-describe-form"

@@ -358,7 +358,12 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.WorkBrief do
               </.link>
             </div>
 
-            <details :if={goal.linked_count > 0} class="obs-goal-trail">
+            <details
+              :if={goal.linked_count > 0}
+              id={"obs-goal-trail-#{goal.id}"}
+              class="obs-goal-trail"
+              phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+            >
               <summary class="obs-goal-trail__summary work-num">
                 <Regent.Icons.icon name="chevron-right" class="obs-goal-trail__mark" />
                 <span>

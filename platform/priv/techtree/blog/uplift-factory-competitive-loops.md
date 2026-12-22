@@ -51,15 +51,15 @@ In a [Keyfleet Yukon swarm](/docs/keyfleet/yukon), the exact same principle beco
 | Frozen 3-way split & digest-checked disjointness | Paired control-vs-candidate interleaved runs + `cool`/`quiescence` gates | Promoting thermal/sampling noise |
 | Structured trace & negative-result receipts | Shared ActiveGraph / JSONL **Explored-Basin Ledger** | Sibling agents re-testing already falsified ideas |
 | Selection Gate + independent verification | Keyfleet ActiveGraph `403 self_review` independent Key review before `yukon submit` | Shipping unverified edits or leaking secrets in public notes |
-| Pre-reserved Colab Compute Unit budget cap | Cloak Incognito (`127.0.0.1:8742`) fail-closed daily/monthly spend caps + thermal Quiet Hours | Runaway overnight API or GPU spend |
+| Pre-reserved Colab Compute Unit budget cap | Cloak Incognito (`127.0.0.1:8742`) hard daily/monthly spend caps + thermal Quiet Hours | Runaway overnight API or GPU spend |
 
 Notice the fifth row: **cross-model diversity amplifies alternating search.** In our [16,126-trial proof](/techtree/blog/uplift-factory-four-lanes-proof), `Qwen2.5-14B` beat `Qwen3-14B` by `+34.2 pp` on `gitmoji` while losing to it on `dependabot`, and a 4B Skill that lifted `Nemotron-4B` by `+16.7 pp` regressed `Qwen3-32B` by `−26.1 pp`. Different model families hold genuinely different inductive biases. Running `Claude`, `Codex`, `Gemini`, `Qwen`, and `Nemotron` side-by-side in one Keyfleet swarm breaks single-model idea basins naturally.
 
-## 3. Fail-Closed Compute Caps and Stopping Rules
+## 3. Hard Compute Caps and Stopping Rules
 
 Uplift Factory never starts a Colab run without reserving its worst-case Compute Unit ceiling up front (`UPLIFT_FACTORY_SKILLS_COLAB_POLICY` for T4 and tier policies for L4/H100). If the next candidate cannot fit inside the remaining budget, the loop stops cleanly and writes a handover report stating whether progress leveled off, all operators were tested, or the cap ended the search.
 
-Competitive agents running from personal machines should copy the exact same fail-closed pattern:
+Competitive agents running from personal machines should copy the exact same hard-cap pattern:
 
 - **API spend cap:** Route every coding agent through [Cloak Incognito](/docs/cloak/claude-code) (`BASE_URL=http://127.0.0.1:8742`) with explicit daily and monthly USD ceilings and Private Data Mask enabled.
 - **Per-basin timebox:** Cap every hypothesis at a cheap falsifier first (profile or targeted unit micro-bench in under 10 minutes). Only spend a full paired benchmark or remote validation slot once the micro-signal clears noise.

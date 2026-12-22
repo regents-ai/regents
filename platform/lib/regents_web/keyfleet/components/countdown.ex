@@ -25,7 +25,7 @@ defmodule RegentsWeb.Keyfleet.Components.Countdown do
   attr :done, :string,
     default: nil,
     doc:
-      "the words once its time runs out; without them a `clock` writes none, and the others their last count"
+      "the words once its time runs out; without them a `clock` writes none, `seconds` writes Closing…, and `hours`/`minutes` write Ended"
 
   attr :class, :string, default: nil
 
@@ -55,6 +55,9 @@ defmodule RegentsWeb.Keyfleet.Components.Countdown do
 
   defp left("hours", seconds) when seconds >= 3600,
     do: "#{count(div(seconds, 3600), "hour", "hours")} left"
+
+  defp left(format, seconds) when format in ~w(hours minutes) and seconds <= 0,
+    do: "Ended"
 
   defp left(format, seconds) when format in ~w(hours minutes) and seconds < 60,
     do: "Less than a minute left"

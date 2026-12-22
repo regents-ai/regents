@@ -55,7 +55,7 @@ defmodule RegentsWeb.Plugs.AgentCaller do
   @doc """
   Upgrades a verified OAuth principal to its paired `%Agent{}` with a
   before-send pairing recheck, falls back to `%ConnectedApp{}` when not paired
-  or lacking the agent scope, and fails closed with `:identity_unavailable` on
+  or lacking the agent scope, and refuses with `:identity_unavailable` on
   `HostedAddress` or `Agent.with_pairing` errors.
   """
   @spec resolve_oauth_actor(Plug.Conn.t(), map()) ::

@@ -106,7 +106,12 @@ defmodule RegentsWeb.Components.AppSidebar do
             <Regent.Icons.icon name="user-round" />
             <span class="workspace-sidebar__label">Account</span>
           </.account_link>
-          <details class="workspace-account__sections" open={@account?}>
+          <details
+            id="workspace-account-sections"
+            class="workspace-account__sections"
+            open={@account?}
+            phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+          >
             <summary aria-label="Account sections" title="Account sections">
               <Regent.Icons.icon name="chevron-down" class="workspace-product__chevron" />
             </summary>
@@ -182,7 +187,12 @@ defmodule RegentsWeb.Components.AppSidebar do
 
   defp guide_navigation(assigns) do
     ~H"""
-    <details id="workspace-guides" class="workspace-product workspace-product--current" open>
+    <details
+      id="workspace-guides"
+      class="workspace-product workspace-product--current"
+      open
+      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+    >
       <summary aria-label={@guides.title} title={@guides.title}>
         <Regent.Icons.icon name="book-open" />
         <span class="workspace-sidebar__label">{@guides.title}</span>
@@ -197,9 +207,11 @@ defmodule RegentsWeb.Components.AppSidebar do
           All docs
         </a>
         <details
-          :for={{label, links} <- @guides.groups}
+          :for={{{label, links}, idx} <- Enum.with_index(@guides.groups)}
+          id={"workspace-guide-group-#{idx}"}
           class="workspace-guide-group"
           open
+          phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
         >
           <summary>
             <span>{label}</span>
@@ -248,6 +260,7 @@ defmodule RegentsWeb.Components.AppSidebar do
       class={["workspace-product", @current && "workspace-product--current"]}
       open={@current}
       data-active={@current}
+      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
     >
       <summary aria-label={@label} title={@label}>
         <Regent.Icons.icon name={@icon} />

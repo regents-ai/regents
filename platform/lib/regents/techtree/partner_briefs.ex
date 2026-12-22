@@ -291,7 +291,7 @@ defmodule Regents.Techtree.PartnerBriefs do
               label: "Prompt Alignment Law (5+ benchmarks, 4B–14B)",
               baseline: "Distilled no_skill specialist served with SKILL.md re-attached",
               result: "gitmoji 91.45% → 50.43% (-41.0 pp) · AgentTrust 100% → 66.39% (-33.6 pp)",
-              delta: "p = 2.43e-10 to 5.74e-33 · fail-closed in serve/check_prompt_mode.py"
+              delta: "p = 2.43e-10 to 5.74e-33 · enforced by serve/check_prompt_mode.py"
             }
           ],
           reproduction_hint:
@@ -470,7 +470,7 @@ defmodule Regents.Techtree.PartnerBriefs do
               baseline:
                 "Valid guest vs REST egress, L4 TCP exfil, UID 0 root, wrapper/paydisk writes",
               result:
-                "6/6 Z3 checks pass (within_boundary / exceeds_boundary / fail-closed unsupported)",
+                "6/6 Z3 checks pass (within_boundary / exceeds_boundary / unsupported blocked by default)",
               delta: "Deterministic Z3 counterexamples in 5–118 ms"
             },
             %{
@@ -497,7 +497,7 @@ defmodule Regents.Techtree.PartnerBriefs do
             "AutoFA cheating preflight, standalone NeMo-Relay Cloak-Shield worker, and live PQ proof signing",
           stat_badge: "AutoFA parity · Live PQ sign",
           summary:
-            "We wired NVIDIA/AutoFA's cheating screeners into Uplift Factory's Harbor soundness path with exact upstream parity, shipped a standalone NVIDIA/NeMo-Relay worker plugin (techtree.cloak_shield) enforcing loopback-only neural classification, bridged ATIF/ATOF trajectories directly into signed Techtree Everystate proof bundles, and added fail-closed Hybrid Post-Quantum signing to portable agentskills.io bundles.",
+            "We wired NVIDIA/AutoFA's cheating screeners into Uplift Factory's Harbor soundness path with exact upstream parity, shipped a standalone NVIDIA/NeMo-Relay worker plugin (techtree.cloak_shield) enforcing loopback-only neural classification, bridged ATIF/ATOF trajectories directly into signed Techtree Everystate proof bundles, and added strict Hybrid Post-Quantum signing to portable agentskills.io bundles.",
           evidence_rows: [
             %{
               label: "NVIDIA/AutoFA cheating preflight parity",
@@ -510,9 +510,10 @@ defmodule Regents.Techtree.PartnerBriefs do
             },
             %{
               label: "NeMo-Relay Cloak-Shield plugin (worker.v1)",
-              baseline: "External coding agents lack fail-closed pre-call secret/injection rails",
+              baseline:
+                "External coding agents lack automatic pre-call secret/injection blocking",
               result:
-                "5/5 plugin tests pass (SHA-256 manifest pin, loopback guard, fail-closed on 503/bad JSON)",
+                "5/5 plugin tests pass (SHA-256 manifest pin, loopback guard, blocks requests on 503/bad JSON)",
               delta: "Ships in uplift-factory/plugins/nemo-relay-cloak-shield"
             },
             %{
@@ -528,7 +529,7 @@ defmodule Regents.Techtree.PartnerBriefs do
               baseline: "Unsigned SKILL.md bundles vulnerable to 1-byte tampering",
               result:
                 "Dual ED25519 (64 B) + SLH-DSA-SHA2-128f (17,088 B) detached manifest signatures",
-              delta: "5/5 verify & tamper proofs (refuses single-algorithm forgery fail-closed)"
+              delta: "5/5 verify & tamper proofs (blocks single-algorithm forgery by default)"
             }
           ],
           reproduction_hint:
@@ -634,7 +635,7 @@ defmodule Regents.Techtree.PartnerBriefs do
           role:
             "Z3 SMT verification of filesystem, process UID, and network containment policies for Cloak Pi microVMs.",
           proof_note:
-            "6/6 Cloak policies verified in CI (within_boundary / exceeds_boundary / fail-closed unsupported in 5–118 ms)."
+            "6/6 Cloak policies verified in CI (within_boundary / exceeds_boundary / unsupported blocked by default in 5–118 ms)."
         },
         %{
           name: "OpenShell-Research",

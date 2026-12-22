@@ -443,7 +443,7 @@ paths:
       summary: Scan any Base wallet for spot balances, Earn positions, Aave health factor, and token approvals
       description: >
         Scans any Base 0x address, .eth ENS name, or .base.eth Basename at one pinned block via Multicall3.
-        Fails closed on partial RPC or Chainlink price-feed failures: any affected USD total is returned as
+        Withholds incomplete totals on partial RPC or Chainlink price-feed failures: any affected USD total is returned as
         `null` (never coerced to `0`), `totals_complete?` is set to `false`, and `incomplete_reads` lists
         each degraded source (for example `prices`, `aave`, or `allowances`) while preserving readable raw
         balances and Aave V3 health metrics.
@@ -462,7 +462,7 @@ paths:
           type: boolean
       responses:
         '200':
-          description: Base Wallet X-Ray snapshot at one pinned block (fails closed with null USD totals and incomplete_reads on partial RPC/price reads).
+          description: Base Wallet X-Ray snapshot at one pinned block (returns null USD totals and incomplete_reads on partial RPC/price reads).
           content:
             application/json:
               schema:

@@ -42,7 +42,7 @@ You keep the PEFT LoRA weights (`uplift-package/2` with SHA-256 verification and
 
 Once in service, log real failures and edge cases. Turn reviewed failures into new `Verifiers` or `Harbor` tasks, rerun the exact same release gate, and ship the next Skill or adapter version — compounding your domain edge every cycle.
 
-For open benchmark competitions such as Yukon `mlx.fast`, the same anti-basin discipline powers our [Uplift Factory Competitive Loops architecture](/techtree/blog/uplift-factory-competitive-loops): combining the [Yukon Anti-Basin Skill Pack](/keyfleet/skills/yukon/SKILL.md), stock `regents yukon run|seed|install-skill|status`, fleet ActiveGraph `dead_end`/`finding` memory + live `api.yukon.org` scoreboards on [Keyfleet](/keyfleet), and the fail-closed **Compete on Yukon** tile in [Regents Cloak (`0.9.3 Beta`)](/cloak).
+For open benchmark competitions such as Yukon `mlx.fast`, the same anti-basin discipline powers our [Uplift Factory Competitive Loops architecture](/techtree/blog/uplift-factory-competitive-loops): combining the [Yukon Anti-Basin Skill Pack](/keyfleet/skills/yukon/SKILL.md), stock `regents yukon run|seed|install-skill|status`, fleet ActiveGraph `dead_end`/`finding` memory + live `api.yukon.org` scoreboards on [Keyfleet](/keyfleet), and the budget-capped **Compete on Yukon** tile in [Regents Cloak (`0.9.3 Beta`)](/cloak).
 
 ## 8. Scale to dedicated clusters
 

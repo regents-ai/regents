@@ -46,7 +46,7 @@
       "title": "Privacy Trace Refinery · Billing & Policy Ops",
       "category": "trace_refinery",
       "category_label": "Trace Refinery (Path 2C)",
-      "summary": "Production agent failure trajectories refined through Isomorphic Structural Anonymization into verified Harbor/OpenEnv tasks and Skill regression cases with fail-closed zero raw PII survival.",
+      "summary": "Production agent failure trajectories refined through Isomorphic Structural Anonymization into verified Harbor/OpenEnv tasks and Skill regression cases with verified zero raw PII survival.",
       "frontier_band_label": "2/2 certified tasks (0 quarantined)",
       "calibration_note": "Dual-mode export: private_diffusion & certified lab_license_pack",
       "oracle_nop_label": "Oracle 100% · Nop 0%",

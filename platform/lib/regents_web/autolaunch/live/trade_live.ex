@@ -1183,6 +1183,7 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                   :if={illiquid_quotes != []}
                   id="trade-illiquid-venues"
                   summary={"#{grouped_int(length(illiquid_quotes))} illiquid #{pluralize(length(illiquid_quotes), "pool", "pools")} hidden"}
+                  phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
                 >
                   <% illiquid_limit = section_limit(@section_limits, "illiquid") %>
                   <% shown_illiquid = Enum.take(illiquid_quotes, illiquid_limit) %>
@@ -1749,7 +1750,11 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
             {l}<span aria-hidden="true">→</span>
           </button>
         </div>
-        <details class="trade__customize">
+        <details
+          id="trade-strategy-customize"
+          class="trade__customize"
+          phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+        >
           <summary>Customize parameters</summary>
           <form phx-change="strategy_inputs" phx-submit="preview_strategy" class="rg-field">
             <.select_field
@@ -1780,7 +1785,11 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
                 required
               />
             </div>
-            <details :if={@si["goal"] == "best_stock_execution"}>
+            <details
+              :if={@si["goal"] == "best_stock_execution"}
+              id="trade-strategy-observations"
+              phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+            >
               <summary>Quote observations</summary>
               <p>
                 Compare recent minimum shares and gas for funded venues, or preview the steps to collect quotes.
@@ -1929,7 +1938,10 @@ defmodule RegentsWeb.Autolaunch.TradeLive do
               Show more steps
             </P.button>
           </div>
-          <details>
+          <details
+            id="trade-strategy-full-plan"
+            phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+          >
             <summary>Full plan</summary><pre>{Jason.encode!(plan, pretty: true)}</pre>
           </details>
         </div>

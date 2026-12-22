@@ -65,7 +65,12 @@ defmodule RegentsWeb.Autolaunch.Components.AutolaunchHelpers do
 
   def exact_price(assigns) do
     ~H"""
-    <Regent.Primitives.disclosure :if={present?(@amount)} id={@id} summary={@summary}>
+    <Regent.Primitives.disclosure
+      :if={present?(@amount)}
+      id={@id}
+      summary={@summary}
+      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+    >
       <p class="autolaunch-exact-value">{@amount}{if present?(@unit), do: " #{@unit}"}</p>
     </Regent.Primitives.disclosure>
     """

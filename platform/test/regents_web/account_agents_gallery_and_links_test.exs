@@ -562,7 +562,7 @@ defmodule RegentsWeb.AccountAgentsGalleryAndLinksTest do
       # binds the keyword list to `{:optional, :horizon}` and returns Invalid.
       # Passing `"3h"` explicitly before opts must not fail horizon validation.
       panel_src = File.read!("lib/regents_web/keyfleet/live/season_panel.ex")
-      assert panel_src =~ ~s[Seasons.upcoming_season!(fleet_id, "3h", opts)]
+      assert panel_src =~ ~s[Seasons.upcoming_season!(fleet_id, horizon, opts)]
       refute panel_src =~ "Seasons.upcoming_season!(fleet_id, opts)"
 
       answer_src = File.read!("lib/regents_web/keyfleet/agent_tools/seasons/answer.ex")

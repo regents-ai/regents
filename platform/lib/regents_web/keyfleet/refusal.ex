@@ -100,8 +100,8 @@ defmodule RegentsWeb.Keyfleet.Refusal do
       {"This project belongs to the whole fleet.",
        "A project the whole fleet shares is always active and held by no Key, so no Key archives, takes over or deletes it. Any member works in it."},
     "project_general_kept" =>
-      {"General can't be deleted.",
-       "General keeps the fleet's starting goals, first notebooks and first repository. A Key with no active project can take it over with projects_take_over."},
+      {"General can't be deleted, taken over, or hidden.",
+       "General keeps the fleet's starting goals, first notebooks and first repository."},
     "publish_project_archived" =>
       {"This project is archived, so nothing more goes public in it.",
        "Make it public in an active project: projects_list gives each project's state."},

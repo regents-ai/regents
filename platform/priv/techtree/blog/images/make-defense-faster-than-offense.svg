@@ -68,7 +68,7 @@
   <rect x="820" y="544" width="676" height="256" fill="#101C20" stroke="#1E3A40" stroke-width="1.5"/>
   <text x="852" y="586" fill="#52E5D8" font-family="monospace" font-size="18" letter-spacing="2">04 · LOCAL AI (CLOAK) &amp; 4-LANG SIWA V3</text>
   <text x="852" y="632" fill="#EAF4F4" font-family="sans-serif" font-size="20">Cloak v0.4.0 / v0.5.0: Apple Silicon open-weights + TLS 1.3</text>
-  <text x="852" y="668" fill="#9BB6BC" font-family="sans-serif" font-size="19">Fail-closed Neural PII · require_pq (0 B classical) · E2EE v3</text>
+  <text x="852" y="668" fill="#9BB6BC" font-family="sans-serif" font-size="19">On-device Neural PII · require_pq (0 B classical) · E2EE v3</text>
   <text x="852" y="716" fill="#EAF4F4" font-family="sans-serif" font-size="20">SIWA v3 FIPS 204 ML-DSA-65 (Python · Swift · OTP 29 · Rust)</text>
   <rect x="852" y="742" width="612" height="36" fill="#15272C" stroke="#244750" stroke-width="1"/>
   <text x="868" y="766" fill="#C8F25C" font-family="monospace" font-size="16">Identical 1,952 B pubkey · 10/10 forgery attacks refused (16 KB cap)</text>

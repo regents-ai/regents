@@ -590,6 +590,7 @@ defmodule RegentsWeb.Autolaunch.AuctionLive do
         :if={!@rh? && @reading}
         id="auction-exact-market-amounts"
         summary="Exact market amounts"
+        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
       >
         <dl class="autolaunch-live-market">
           <div :for={

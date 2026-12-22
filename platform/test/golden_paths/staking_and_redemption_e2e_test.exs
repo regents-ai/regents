@@ -442,7 +442,7 @@ defmodule Regents.GoldenPaths.StakingAndRedemptionE2ETest do
       "chain_label" => "Base",
       "block_number" => block_number,
       "block_hash" => "0x" <> String.duplicate("a", 64),
-      "read_at" => "2026-12-06T12:00:00Z",
+      "read_at" => DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601(),
       "contract_address" => Abi.normalize_address!(Abi.staking_address()),
       "stake_token_address" => Abi.normalize_address!(Abi.stake_token_address()),
       "usdc_address" => Abi.normalize_address!(Abi.usdc_address()),
@@ -463,7 +463,8 @@ defmodule Regents.GoldenPaths.StakingAndRedemptionE2ETest do
       "regent_circulating_supply_raw" => "50000000000000000000000000",
       "regent_circulating_supply" => "50000000",
       "regent_price_usd" => "0.5",
-      "regent_price_read_at" => "2026-12-06T12:00:00Z",
+      "regent_price_read_at" =>
+        DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601(),
       "emission_apr_bps" => 1200,
       "emission_apr_percent" => "12.00"
     }

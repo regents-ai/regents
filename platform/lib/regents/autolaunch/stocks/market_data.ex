@@ -18,6 +18,7 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
   @latest_round_data "0xfeaf968c"
   @feed_decimals 8
   @feed_max_age_seconds 7 * 24 * 60 * 60
+  @feed_max_future_skew_seconds 60
   @usdc_base "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
   @dexscreener "https://api.dexscreener.com"
   @dexscreener_pages "https://dexscreener.com"
@@ -324,7 +325,9 @@ defmodule Regents.Autolaunch.Stocks.MarketData do
            ),
          {:ok, <<_::256, ans::signed-256, _::256, upd::256, _::256>>} <-
            Base.decode16(hex, case: :mixed),
-         true <- ans > 0 and upd > 0 and upd <= now and now - upd <= @feed_max_age_seconds do
+         true <-
+           ans > 0 and upd > 0 and upd <= now + @feed_max_future_skew_seconds and
+             now - upd <= @feed_max_age_seconds do
       {:ok, Decimal.div(Decimal.new(ans), Integer.pow(10, @feed_decimals))}
     else
       _ -> :error

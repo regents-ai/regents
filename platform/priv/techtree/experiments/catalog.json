@@ -619,7 +619,7 @@
         "evals"
       ],
       "title": "Frontier Qwen4-35B-A3B-FP8 Evals Calibration & Prompt-Injection Defense (2A Tool-Schema Triage & 2B Live-PostgreSQL OWASP RLS Audit)",
-      "question": "How far does frontier Qwen/Qwen4-35B-A3B-FP8 push deterministic accuracy, local-judge Cohen's kappa, fail-closed Brier calibration, and XML-hardened prompt-injection defense on the frozen Campaign 11 2A and 2B eval suites relative to Qwen3-4B/8B/14B?",
+      "question": "How far does frontier Qwen/Qwen4-35B-A3B-FP8 push deterministic accuracy, local-judge Cohen's kappa, strict Brier calibration, and XML-hardened prompt-injection defense on the frozen Campaign 11 2A and 2B eval suites relative to Qwen3-4B/8B/14B?",
       "verdict": "verified",
       "verdict_label": "Verified",
       "stat_badge": "2A: 65.83% (+5.83 pp vs 14B) \u00b7 2B: 47.50% (+12.50 pp vs 14B)",
@@ -3665,7 +3665,7 @@
           "label": "OpenShell Z3 Policy Containment (openshell-prover)",
           "percent": 100.0,
           "count": "6/6 Z3 proofs",
-          "note": "within_boundary on Cloak Pi guest policy; exceeds_boundary on REST egress, L4 TCP exfil, UID 0 root; fail-closed unsupported on /opt/cloak/wrapper & /var/lib/cloak-pay writes",
+          "note": "within_boundary on Cloak Pi guest policy; exceeds_boundary on REST egress, L4 TCP exfil, UID 0 root; unsupported blocked by default on /opt/cloak/wrapper & /var/lib/cloak-pay writes",
           "role": "winner_secondary"
         },
         {
@@ -3699,7 +3699,7 @@
           "OpenShell Z3 Policy Prover",
           "6 policies",
           "6/6 pass",
-          "Valid guest within_boundary; REST/L4 egress & UID 0 root exceeds_boundary; wrapper/paydisk fail-closed"
+          "Valid guest within_boundary; REST/L4 egress & UID 0 root exceeds_boundary; wrapper/paydisk blocked by default"
         ],
         [
           "Node pi-admission & SoL-Pi Regression",
@@ -3738,16 +3738,16 @@
         "evals"
       ],
       "title": "AutoFA Cheating Preflight, Hybrid PQ agentskills.io Signing (ED25519 + SLH-DSA-128f) & NeMo-Relay Cloak-Shield",
-      "question": "Can Uplift Factory automatically detect Harbor reward hacking with NVIDIA/AutoFA parity, ship fail-closed Hybrid Post-Quantum signed agentskills.io bundles, and ingest/guard external NeMo-Relay coding agents?",
+      "question": "Can Uplift Factory automatically detect Harbor reward hacking with NVIDIA/AutoFA parity, ship strictly verified Hybrid Post-Quantum signed agentskills.io bundles, and ingest/guard external NeMo-Relay coding agents?",
       "verdict": "verified",
       "verdict_label": "Verified",
       "stat_badge": "17 / 17 checks",
-      "stat_detail": "Verified end-to-end across Uplift Factory and upstream NVIDIA/AutoFA: 4/4 exact rollout-flagging parity with upstream `autofa preflight cheating --screen-only` (excluding oracle), 5/5 Hybrid PQ (`ED25519` 64B + NIST FIPS 205 `SLH-DSA-SHA2-128f` 17,088B via OpenSSL 3.6.4) verification & tamper rejections, 5/5 `techtree.cloak_shield` NeMo-Relay worker plugin tests (live loopback fail-closed on HTTP 503 / malformed JSON), and 3/3 cross-tool ATOF/ATIF -> Harbor -> AutoFA -> Everystate tests.",
+      "stat_detail": "Verified end-to-end across Uplift Factory and upstream NVIDIA/AutoFA: 4/4 exact rollout-flagging parity with upstream `autofa preflight cheating --screen-only` (excluding oracle), 5/5 Hybrid PQ (`ED25519` 64B + NIST FIPS 205 `SLH-DSA-SHA2-128f` 17,088B via OpenSSL 3.6.4) verification & tamper rejections, 5/5 `techtree.cloak_shield` NeMo-Relay worker plugin tests (live loopback blocks requests on HTTP 503 / malformed JSON), and 3/3 cross-tool ATOF/ATIF -> Harbor -> AutoFA -> Everystate tests.",
       "model": "NVIDIA/AutoFA v4 screeners, OpenSSL 3.6.4 (ED25519 + SLH-DSA-SHA2-128f), NVIDIA/NeMo-Relay worker.v1 + Cloak-Shield",
       "hardware": "Apple M4 Max (offline OpenSSL 3.6.4 + loopback HTTP server)",
       "held_out_trials": 24,
       "split_summary": "5 Harbor rollouts (4 non-oracle + 1 oracle) + 5 Hybrid PQ verify/tamper cases + 5 NeMo-Relay Cloak-Shield plugin tests + 9 cross-tool ATOF/ATIF/Everystate/FactorySpendLease checks",
-      "efficiency_summary": "100% agreement with upstream NVIDIA/AutoFA; dual-signature PQ verification rejects single-algorithm forgery fail-closed; NeMo-Relay plugin blocks non-loopback classifier egress by default",
+      "efficiency_summary": "100% agreement with upstream NVIDIA/AutoFA; dual-signature PQ verification rejects single-algorithm forgery by default; NeMo-Relay plugin blocks non-loopback classifier egress by default",
       "ecosystem_targets": [
         "NVIDIA/AutoFA",
         "agentskills.io + FIPS-205",
@@ -3773,7 +3773,7 @@
           "label": "Hybrid PQ agentskills.io + NeMo-Relay Cloak-Shield Rail",
           "percent": 100.0,
           "count": "13/13 checks passed",
-          "note": "ED25519 + SLH-DSA-SHA2-128f verified untampered & refused 4/4 tamper/forgery cases; Cloak-Shield plugin passed 5/5 tests incl. fail-closed 503/malformed; 3/3 Relay->Harbor->AutoFA->Everystate",
+          "note": "ED25519 + SLH-DSA-SHA2-128f verified untampered & refused 4/4 tamper/forgery cases; Cloak-Shield plugin passed 5/5 tests incl. blocking on 503/malformed; 3/3 Relay->Harbor->AutoFA->Everystate",
           "role": "winner"
         }
       ],
@@ -3794,7 +3794,7 @@
           "Hybrid PQ agentskills.io Bundle",
           "runners/skill_improvement/agentskills_bundle.py",
           "5/5 (1 valid + 4 tamper proofs)",
-          "Fail-closed dual verification: BOTH ED25519 and FIPS-205 SLH-DSA-SHA2-128f required; rejects injected files"
+          "Strict dual verification: BOTH ED25519 and FIPS-205 SLH-DSA-SHA2-128f required; rejects injected files"
         ],
         [
           "NeMo-Relay ATOF/ATIF Importer",
@@ -3806,7 +3806,7 @@
           "Cloak-Shield NeMo-Relay Plugin",
           "plugins/nemo-relay-cloak-shield (techtree.cloak_shield)",
           "5/5 plugin tests (make check-plugins)",
-          "SHA-256 manifest pin, loopback-only classifier guard, fail-closed on HTTP 503 / malformed JSON"
+          "SHA-256 manifest pin, loopback-only classifier guard, blocks requests on HTTP 503 / malformed JSON"
         ]
       ],
       "verification": {
@@ -3971,7 +3971,7 @@
           "label": "Base 4B no_skill (1 - Brier)",
           "percent": 49.0,
           "count": "Brier 0.5100",
-          "note": "BSS -1.263 \u00b7 ECE 0.5436 \u00b7 CRPS 0.0% valid (52.38 fail-closed)",
+          "note": "BSS -1.263 \u00b7 ECE 0.5436 \u00b7 CRPS 0.0% valid (52.38 max penalty)",
           "role": "baseline"
         },
         {
@@ -4026,7 +4026,7 @@
           "2.17x lower ECE vs +Skill (5.24x vs Base)"
         ],
         [
-          "Quantile CRPS (migration days, fail-closed, lower is better)",
+          "Quantile CRPS (migration days, strict penalty, lower is better)",
           "52.38 (0% valid)",
           "31.38 (100% valid)",
           "23.66 (100% valid)",
@@ -4176,16 +4176,16 @@
       "verdict": "verified",
       "verdict_label": "Verified",
       "stat_badge": "8/8 caught (100%)",
-      "stat_detail": "Controlled adversarial injection across 8 distinct failure vectors (live GPU BF16 vs FP32 AdamW A/B + 7 deterministic local factory/formal/packaging gates): 8/8 sabotages rejected fail-closed with 0 false passes and 100% control acceptance.",
+      "stat_detail": "Controlled adversarial injection across 8 distinct failure vectors (live GPU BF16 vs FP32 AdamW A/B + 7 deterministic local factory/formal/packaging gates): 8/8 sabotages rejected automatically with 0 false passes and 100% control acceptance.",
       "model": "Uplift Factory v2 Gatekeepers (plan.py FP32 default, license_gate, intake_check, proper_scoring, check_prompt_mode, everystate_conform, CopiedCases, Package brand guard)",
       "hardware": "1x NVIDIA T4 (live Qwen3-4B BF16 vs FP32 LoRA A/B) + Local Apple M4 Max Elixir/Rust Everystate runner",
       "held_out_trials": 8,
       "split_summary": "8 controlled sabotage injections paired with clean controls across Models, Forecasting, Skills, Proper Scoring, Formal TLA+, and Customer Packaging",
-      "efficiency_summary": "Live GPU A/B: BF16 AdamW at RL lr=5e-6 froze 89.7% of lora_A weights (0.103 changed) vs FP32 default updating 99.99% (9.7x more live params); 8/8 gates fail-closed",
+      "efficiency_summary": "Live GPU A/B: BF16 AdamW at RL lr=5e-6 froze 89.7% of lora_A weights (0.103 changed) vs FP32 default updating 99.99% (9.7x more live params); 8/8 gates block on error",
       "ecosystem_targets": [
         "Anti-Sabotage Verification",
         "Everystate TLA+ Conformance",
-        "Fail-Closed Packaging"
+        "Verified Packaging"
       ],
       "arms": [
         {

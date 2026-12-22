@@ -1,6 +1,6 @@
 defmodule RegentsWeb.Techtree.Plugs.BillingConfigured do
   @moduledoc """
-  Fail-closed guard plug for Techtree Stripe billing endpoints, modeled 1:1 on
+  Default-deny guard plug for Techtree Stripe billing endpoints, modeled 1:1 on
   `SiwaServerWeb.Plugs.BillingConfigured`.
 
   When Techtree Stripe configuration is absent or invalid (`StripeConfig.get/0`

@@ -826,7 +826,7 @@ defmodule Regents.A2A.Executor do
        artifact_name: "cloak-incognito-guide",
        summary:
          "Cloak Incognito exposes a local Anthropic (/v1/messages) and OpenAI (/v1/chat/completions) " <>
-           "gateway at http://127.0.0.1:8742 with fail-closed Private Data Mask (Rewrite + Rehydration " <>
+           "gateway at http://127.0.0.1:8742 with automatic Private Data Mask (Rewrite + Rehydration " <>
            "& credential catching) and Spend Guardrails.",
        data: %{
          endpoint: "http://127.0.0.1:8742",
@@ -843,7 +843,7 @@ defmodule Regents.A2A.Executor do
            "Private Data Mask (catches keys, tokens, JWTs, .env secrets pre-send; Rewrite + Rehydration for personal details)",
            "Reversible in-memory PII alias masking & optional NewmeanPII",
            "Enforced 3-tier Security Profiles (Local Mac only, zkAPI only, Cloud allowed)",
-           "Daily & monthly fail-closed Spend Guardrails"
+           "Daily & monthly strict Spend Guardrails"
          ],
          docs_url: "/docs/cloak/claude-code",
          reference_url: "/docs/cloak/reference"

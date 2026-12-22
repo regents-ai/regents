@@ -45,7 +45,8 @@ defmodule Regents.Keyfleet.Seasons.Turn do
     asked = starting |> picks() |> Enum.map(& &1.product) |> Enum.uniq()
 
     with {:ok, eligible} <- Coinbase.eligible_among(asked),
-         {:ok, prices} <- prices(priced(ended, scored, eligible), starting.starts_at),
+         {:ok, prices} <-
+           prices(priced(ended, scored, eligible), starting.starts_at, starting.horizon),
          read = %{asked: asked, eligible: eligible, prices: prices},
          {:ok, :ok} <-
            Ash.transact([Season, SeasonPick], fn -> turn_over(starting, ended, scored, read) end),
@@ -111,9 +112,9 @@ defmodule Regents.Keyfleet.Seasons.Turn do
     )
   end
 
-  defp prices(products, boundary) do
+  defp prices(products, boundary, horizon) do
     Enum.reduce_while(products, {:ok, %{}}, fn product, {:ok, prices} ->
-      case Coinbase.price(product, boundary) do
+      case Coinbase.price(product, boundary, horizon) do
         {:ok, price} -> {:cont, {:ok, Map.put(prices, product, price)}}
         {:error, _unread} = error -> {:halt, error}
       end

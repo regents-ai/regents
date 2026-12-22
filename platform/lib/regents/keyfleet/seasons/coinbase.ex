@@ -69,20 +69,44 @@ defmodule Regents.Keyfleet.Seasons.Coinbase do
     end
   end
 
-  @doc "`product_id`'s price at `boundary`, or nil for none."
-  @spec price(String.t(), DateTime.t()) :: {:ok, Decimal.t() | nil} | {:error, term()}
-  def price(@usdc, _boundary), do: {:ok, Decimal.new(1)}
+  # Coinbase answers at most 350 candles per request; cap 1-minute windows at 300 candles (5h)
+  # and fall back to 1-hour candles for the earlier portion of longer horizons (`24h`, `7d`).
+  @max_minute_span 299 * 60
 
-  def price(product_id, %DateTime{} = boundary) do
-    first = boundary |> DateTime.add(-Seasons.season_hours(), :hour) |> DateTime.to_unix()
+  @doc "`product_id`'s price at `boundary` within `horizon`, or nil for none."
+  @spec price(String.t(), DateTime.t(), String.t()) :: {:ok, Decimal.t() | nil} | {:error, term()}
+  def price(product_id, boundary, horizon \\ "3h")
+  def price(@usdc, _boundary, _horizon), do: {:ok, Decimal.new(1)}
+
+  def price(product_id, %DateTime{} = boundary, horizon) do
+    earliest =
+      boundary |> DateTime.add(-Seasons.horizon_hours(horizon), :hour) |> DateTime.to_unix()
+
     last = DateTime.to_unix(boundary) - 60
+    minute_start = max(earliest, last - @max_minute_span)
 
+    with {:ok, nil} <- fetch_candle_close(product_id, minute_start, last, "ONE_MINUTE", 60),
+         true <- minute_start > earliest do
+      hourly_end = minute_start - 3_600
+
+      if hourly_end >= earliest do
+        fetch_candle_close(product_id, earliest, hourly_end, "ONE_HOUR", 3_600)
+      else
+        {:ok, nil}
+      end
+    else
+      false -> {:ok, nil}
+      other -> other
+    end
+  end
+
+  defp fetch_candle_close(product_id, first, last, granularity, step_seconds) do
     case get("/market/products/:product_id/candles",
            path_params: [product_id: product_id],
-           params: [start: first, end: last, granularity: "ONE_MINUTE"]
+           params: [start: first, end: last, granularity: granularity]
          ) do
       {:ok, %Req.Response{status: 200, body: %{"candles" => candles}}} ->
-        {:ok, newest_close(candles, first..last//60)}
+        {:ok, newest_close(candles, first..last//step_seconds)}
 
       {:ok,
        %Req.Response{

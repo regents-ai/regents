@@ -15,6 +15,8 @@ defmodule Regents.Keyfleet.Trading do
   alias Regents.Keyfleet.Trading.{PaperMath, PaperOrder, Take, TakeCritique, TakeVersion}
 
   @compile_env Mix.env()
+  @spot_mark_cache :keyfleet_read_cache
+  @spot_mark_ttl_ms 60_000
   import Regents.AshDomain
 
   resources do
@@ -92,8 +94,10 @@ defmodule Regents.Keyfleet.Trading do
   @doc """
   Fetches live Coinbase spot marks (`%{symbol => %Decimal{}}`) for `symbols`.
 
-  Safely returns `%{}` when offline, on error, or in `:test` unless a custom
-  `:price_fn` option is provided.
+  Caches live Coinbase marks for 60 seconds in `:keyfleet_read_cache` when
+  available (bypassed by default when a custom `:price_fn` is passed in tests,
+  unless `cache?: true` is explicitly set). Safely returns `%{}` when offline,
+  on error, or in `:test` unless a custom `:price_fn` option is provided.
   """
   @spec spot_marks_for_symbols([String.t()], keyword()) :: %{optional(String.t()) => Decimal.t()}
   def spot_marks_for_symbols(symbols, opts \\ [])
@@ -107,12 +111,20 @@ defmodule Regents.Keyfleet.Trading do
       %{}
     else
       fetch_fn = price_fn || (&Coinbase.price/2)
+      use_cache? = Keyword.get(opts, :cache?, is_nil(price_fn))
+      ttl_ms = Keyword.get(opts, :cache_ttl_ms, @spot_mark_ttl_ms)
       boundary = current_minute_boundary()
 
-      symbols
-      |> Enum.uniq()
-      |> Enum.filter(&is_binary/1)
-      |> fetch_marks_concurrently(boundary, fetch_fn)
+      unique_symbols =
+        symbols
+        |> Enum.uniq()
+        |> Enum.filter(&is_binary/1)
+
+      if use_cache? and spot_mark_cache_ready?() do
+        fetch_marks_cached(unique_symbols, boundary, fetch_fn, ttl_ms)
+      else
+        fetch_marks_concurrently(unique_symbols, boundary, fetch_fn)
+      end
     end
   end
 
@@ -174,6 +186,49 @@ defmodule Regents.Keyfleet.Trading do
   defp current_minute_boundary do
     now = DateTime.utc_now()
     %{now | second: 0, microsecond: {0, 0}}
+  end
+
+  defp spot_mark_cache_ready?, do: Regents.Runtime.process_started?(@spot_mark_cache)
+
+  defp fetch_marks_cached(symbols, boundary, fetch_fn, ttl_ms) do
+    {cached, missing} =
+      Enum.reduce(symbols, {%{}, []}, fn symbol, {hits, misses} ->
+        case read_cached_spot_mark(symbol) do
+          {:ok, %Decimal{} = price} -> {Map.put(hits, symbol, price), misses}
+          :miss -> {hits, [symbol | misses]}
+        end
+      end)
+
+    fetched =
+      missing
+      |> Enum.reverse()
+      |> fetch_marks_concurrently(boundary, fetch_fn)
+
+    Enum.each(fetched, fn {symbol, %Decimal{} = price} ->
+      write_cached_spot_mark(symbol, price, ttl_ms)
+    end)
+
+    Map.merge(cached, fetched)
+  end
+
+  defp read_cached_spot_mark(symbol) do
+    case Cachex.get(@spot_mark_cache, {:coinbase_spot_mark, symbol}) do
+      {:ok, %Decimal{} = price} -> {:ok, price}
+      _ -> :miss
+    end
+  rescue
+    _ -> :miss
+  catch
+    :exit, _ -> :miss
+  end
+
+  defp write_cached_spot_mark(symbol, price, ttl_ms) do
+    _ = Cachex.put(@spot_mark_cache, {:coinbase_spot_mark, symbol}, price, expire: ttl_ms)
+    :ok
+  rescue
+    _ -> :ok
+  catch
+    :exit, _ -> :ok
   end
 
   defp fetch_marks_concurrently([], _boundary, _fetch_fn), do: %{}

@@ -463,6 +463,7 @@ defmodule RegentsWeb.Keyfleet.WorkspaceLive.CodeTab do
         id={"workspace-commit-file-#{file.id}"}
         class="code-file"
         open={length(@change.files) <= 5}
+        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
       >
         <summary class="code-file-head">
           <Regent.Icons.icon name="chevron-right" class="code-file-mark" />

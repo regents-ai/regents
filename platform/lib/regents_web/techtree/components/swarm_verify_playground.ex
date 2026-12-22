@@ -85,7 +85,11 @@ defmodule RegentsWeb.Techtree.Components.SwarmVerifyPlayground do
               <textarea id="sv-jsonl" rows="7" wrap="off" spellcheck="false" autocapitalize="off"></textarea>
               <button type="button" class="rg-button" data-run disabled>Check Conformance</button>
             </div>
-            <details class="sv-source">
+            <details
+              id="sv-source"
+              class="sv-source"
+              phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+            >
               <summary>Edit specification and configuration</summary>
               <label for="sv-tla">TLA+ module (.tla)</label>
               <textarea id="sv-tla" rows="12" wrap="off" spellcheck="false" autocapitalize="off">{hd(@specs).tla}</textarea>

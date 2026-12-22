@@ -14,7 +14,7 @@ defmodule Regents.Stake.SnapshotRefresh do
   alias Regents.Account.Actors.System
   alias Regents.ProductActivity
   alias Regents.Stake
-  alias Regents.Stake.{PriceClient, RevenueHistory, RpcClient, SnapshotCache}
+  alias Regents.Stake.{Facts, PriceClient, RevenueHistory, RpcClient, SnapshotCache}
 
   @impl Oban.Worker
   def timeout(_job), do: 70_000
@@ -116,23 +116,31 @@ defmodule Regents.Stake.SnapshotRefresh do
   defp json(snapshot), do: snapshot |> Jason.encode!() |> Jason.decode!()
 
   defp quote_values(previous) do
+    now = DateTime.utc_now()
+    unavailable = %{regent_price_usd: :unavailable, regent_price_read_at: nil}
+
     old =
       if previous,
         do: Map.take(previous, [:regent_price_usd, :regent_price_read_at]),
-        else: %{regent_price_usd: :unavailable, regent_price_read_at: nil}
+        else: unavailable
 
-    read_at = old.regent_price_read_at
-
-    if is_nil(read_at) || DateTime.diff(DateTime.utc_now(), read_at, :second) >= 120 do
-      case PriceClient.quote() do
-        {:ok, price} when is_binary(price) and price != "" ->
-          %{regent_price_usd: price, regent_price_read_at: DateTime.utc_now()}
-
-        _unavailable ->
-          old
-      end
+    if quote_due?(old.regent_price_read_at, now) do
+      refresh_quote(old, now, unavailable)
     else
       old
+    end
+  end
+
+  defp quote_due?(nil, _now), do: true
+  defp quote_due?(read_at, now), do: DateTime.diff(now, read_at, :second) >= 120
+
+  defp refresh_quote(old, now, unavailable) do
+    case PriceClient.quote() do
+      {:ok, price} when is_binary(price) and price != "" ->
+        %{regent_price_usd: price, regent_price_read_at: now}
+
+      _unavailable ->
+        if Facts.fresh_price?(old, now), do: old, else: unavailable
     end
   end
 

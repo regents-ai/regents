@@ -434,7 +434,11 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
           @snapshot.block.number
         )}. No future price is drawn.
       </p>
-      <Regent.Primitives.disclosure id={"#{@id}-table"} summary="Table">
+      <Regent.Primitives.disclosure
+        id={"#{@id}-table"}
+        summary="Table"
+        phx-mounted={JS.ignore_attributes(["open"])}
+      >
         <% visible_points = Enum.take(@points, -50) %>
         <p :if={length(@points) > length(visible_points)} class="auction-next-source">
           Showing latest {grouped(length(visible_points))} of {grouped(length(@points))} recorded prices.
@@ -738,6 +742,7 @@ defmodule RegentsWeb.Autolaunch.Components.AuctionNext do
         :if={@snapshot.ladder.rungs != []}
         id={"#{@id}-table"}
         summary="Table"
+        phx-mounted={JS.ignore_attributes(["open"])}
       >
         <.data_table
           caption="Prices bids are waiting at, lowest first"

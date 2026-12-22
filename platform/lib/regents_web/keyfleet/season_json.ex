@@ -24,19 +24,36 @@ defmodule RegentsWeb.Keyfleet.SeasonJSON do
   picks with the caller's own pick and how many Keys have locked one, the
   season settled last, and the rules.
   """
-  def show(fleet_id, running, running_picks, taking_picks, my_pick, settled) do
+  def show(fleet_id, running, running_picks, taking_picks, my_pick, settled, horizon \\ nil) do
+    effective_horizon = show_horizon(horizon, running, taking_picks, settled)
+
     %{
       fleet_id: fleet_id,
+      horizon: effective_horizon,
       running: running && running(running, running_picks),
       taking_picks: taking_picks && taking_picks(taking_picks, my_pick),
       last_settled: settled && last_settled(settled, running),
       rules: %{
-        season_hours: Seasons.season_hours(),
+        season_hours: Seasons.horizon_hours(effective_horizon),
         switching_margin: decimal(Rules.switching_margin()),
         volume_floor_usd: decimal(Coinbase.volume_floor())
       }
     }
   end
+
+  defp show_horizon(horizon, _running, _taking, _settled) when is_binary(horizon),
+    do: Seasons.normalize_horizon(horizon)
+
+  defp show_horizon(_nil, %{horizon: h}, _taking, _settled) when is_binary(h),
+    do: Seasons.normalize_horizon(h)
+
+  defp show_horizon(_nil, _running, %{horizon: h}, _settled) when is_binary(h),
+    do: Seasons.normalize_horizon(h)
+
+  defp show_horizon(_nil, _running, _taking, %{horizon: h}) when is_binary(h),
+    do: Seasons.normalize_horizon(h)
+
+  defp show_horizon(_nil, _running, _taking, _settled), do: "3h"
 
   @doc "A page of the fleet's settled seasons, its public record."
   def record(fleet_id, seasons, more?, horizon \\ "3h") do

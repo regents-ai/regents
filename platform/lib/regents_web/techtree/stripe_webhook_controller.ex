@@ -5,7 +5,7 @@ defmodule RegentsWeb.Techtree.StripeWebhookController do
   `SiwaServerWeb.StripeWebhookController`.
 
   Security & reliability guarantees:
-  - Fails closed with HTTP 503 when Techtree Stripe billing is unconfigured
+  - Refuses with HTTP 503 when Techtree Stripe billing is unconfigured
     (`RegentsWeb.Techtree.Plugs.BillingConfigured`).
   - Verifies `Stripe-Signature` HMAC-SHA256 (`±300s`, multi-`v1` secret rotation,
     constant-time compare) over exact raw bytes captured by `AgentBodyReader`
