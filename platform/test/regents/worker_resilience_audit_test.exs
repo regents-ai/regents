@@ -62,6 +62,15 @@ defmodule Regents.WorkerResilienceAuditTest do
     assert ^refusal = HubClient.wait_while_away(refusal, %Oban.Job{meta: %{}})
   end
 
+  test "hourly Keyfleet hub readers retry transient hub refusals (e.g. JWKS fetch timeout 401)" do
+    for worker <- [Regents.Keyfleet.Atlas.ReadHub, Regents.Keyfleet.Usage.ReadHub] do
+      opts = worker.__opts__()
+      assert opts[:queue] == :keyfleet_notebook_hubs
+      assert is_integer(opts[:max_attempts]) and opts[:max_attempts] >= 3
+      assert Keyword.has_key?(opts, :unique)
+    end
+  end
+
   test "AuctionFinish.Finish warns and keeps launch running on :chain_unavailable, fails with UnknownError otherwise" do
     [finish_trigger] = AshOban.Info.oban_triggers(AuctionFinish)
     assert finish_trigger.max_attempts == 1

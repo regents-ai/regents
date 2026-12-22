@@ -11,10 +11,11 @@ defmodule Regents.Keyfleet.Usage.ReadHub do
   A hub that does not answer is asked again five minutes later, six times
   at most (`Regents.Keyfleet.Notebooks.HubClient.wait_while_away/2`), saving
   nothing meanwhile, so a hub restarting for a deploy goes unremarked; one
-  still away after that ends the read as a failed job. A hub that answers
-  with a refusal ends it at once. A failed read is not tried again: the
-  next hour's read records everything it would have, as long as the hub
-  still holds it (`Regents.Keyfleet.Usage.Machine`).
+  still away after that ends the read as a failed job. A transient refusal
+  (such as a hub's JWKS refresh timing out and answering 401) is retried up
+  to three attempts before discarding; if all attempts fail, the next hour's
+  read records everything it would have, as long as the hub still holds it
+  (`Regents.Keyfleet.Usage.Machine`).
 
   It waits its turn with the other hub calls (the `keyfleet_notebook_hubs` queue runs
   one job), and a fleet's read is queued again only once the last has run,
@@ -22,7 +23,7 @@ defmodule Regents.Keyfleet.Usage.ReadHub do
   """
   use Oban.Worker,
     queue: :keyfleet_notebook_hubs,
-    max_attempts: 1,
+    max_attempts: 3,
     unique: [keys: [:fleet_id], period: :infinity, states: :incomplete]
 
   alias Regents.Account.Actors.System

@@ -14,8 +14,10 @@ defmodule Regents.Keyfleet.Atlas.ReadHub do
   the last read only just missed is still seen; a project read for the first
   time is read whole. Each project is counted in one transaction that holds
   the project's row, so a project deleted meanwhile is either counted and then
-  forgotten whole, or not counted at all. A read that fails stops the run;
-  the next hour's read finds everything it would have, from the same place.
+  forgotten whole, or not counted at all. Transient hub refusals (such as a
+  hub's JWKS refresh timing out and answering 401) are retried up to three
+  attempts before discarding; if all attempts fail, the next hour's read finds
+  everything it would have, from the same place.
 
   It waits its turn with the other hub calls (the `keyfleet_notebook_hubs` queue runs
   one job), and a fleet's read is queued again only once the last has run.
@@ -23,7 +25,7 @@ defmodule Regents.Keyfleet.Atlas.ReadHub do
   """
   use Oban.Worker,
     queue: :keyfleet_notebook_hubs,
-    max_attempts: 1,
+    max_attempts: 3,
     unique: [keys: [:fleet_id], period: :infinity, states: :incomplete]
 
   alias Regents.Keyfleet.{Atlas, Notebooks, Projects}
