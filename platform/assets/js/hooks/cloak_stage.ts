@@ -1,13 +1,13 @@
 import type {Hook} from "../hook_composition"
 
-type OsKey = "mac" | "windows" | "linux" | "ios" | "android"
+type OsKey = "mac" | "windows" | "linux" | "desktop"
 
 interface OsTarget {
   os: OsKey
   label: string
   href: string
   external: boolean
-  icon: string
+  icon: string | null
   facts: string
 }
 
@@ -24,8 +24,7 @@ export function detectBrowserOs(): OsKey | null {
   const platform = (navigator.platform ?? "").toLowerCase()
 
   if (hint === "windows") return "windows"
-  if (hint === "android") return "android"
-  if (hint === "ios" || hint === "ipados") return "ios"
+  if (hint === "android" || hint === "ios" || hint === "ipados") return "desktop"
   if (hint === "linux" || hint === "chrome os" || hint === "chromeos") return "linux"
 
   // iPadOS 13+ reports Macintosh + touch points
@@ -33,10 +32,10 @@ export function detectBrowserOs(): OsKey | null {
     (platform === "macintel" || (!platform && ua.includes("macintosh"))) &&
     (navigator.maxTouchPoints ?? 0) > 1
   if (isTouchMac || ua.includes("iphone") || ua.includes("ipad") || ua.includes("ipod")) {
-    return "ios"
+    return "desktop"
   }
   if (hint === "macos") return "mac"
-  if (ua.includes("android")) return "android"
+  if (ua.includes("android")) return "desktop"
   if (ua.includes("windows") || platform.includes("win")) return "windows"
   if (ua.includes("linux") || ua.includes("x11") || ua.includes("cros") || platform.includes("linux")) {
     return "linux"
@@ -54,13 +53,7 @@ type CloakOsDownloadHook = Hook & {
 const boundOsDownloads = new WeakMap<HTMLElement, {cleanup: () => void; getSelected: () => OsKey}>()
 
 function isOsKey(value: string | undefined): value is OsKey {
-  return (
-    value === "mac" ||
-    value === "windows" ||
-    value === "linux" ||
-    value === "ios" ||
-    value === "android"
-  )
+  return value === "mac" || value === "windows" || value === "linux" || value === "desktop"
 }
 
 function mountOsDownload(el: HTMLElement, initialSelected?: OsKey): {
@@ -190,7 +183,10 @@ function mountOsDownload(el: HTMLElement, initialSelected?: OsKey): {
  */
 export const CloakOsDownload: Hook = {
   mounted(this: CloakOsDownloadHook) {
-    const binding = mountOsDownload(this.el)
+    // The first LiveView render can replace the choice detected before it connected.
+    const initial = boundOsDownloads.get(this.el)
+    initial?.cleanup()
+    const binding = mountOsDownload(this.el, initial?.getSelected())
     this.selectedOs = binding.getSelected()
     this.cleanup = () => {
       this.selectedOs = binding.getSelected()
@@ -882,11 +878,8 @@ function mountDownloadHub(
       ctaEl.href = target.primary_href
       if (target.primary_external) {
         ctaEl.rel = "noopener noreferrer"
-        ctaEl.target = target.id === "ios" ? "_blank" : ""
-        if (!ctaEl.target) ctaEl.removeAttribute("target")
       } else {
         ctaEl.removeAttribute("rel")
-        ctaEl.removeAttribute("target")
       }
       ctaLabelEl.textContent = target.primary_label
       ctaEl.querySelectorAll<HTMLElement>("[data-hub-cta-icon]").forEach((iconEl) => {

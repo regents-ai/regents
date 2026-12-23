@@ -4992,17 +4992,11 @@
   text-underline-offset: 3px;
 }
 
-/* Desktop & Mobile Platform Grids */
+/* Desktop platforms */
 
 .cloak-hub__desktop-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.cloak-hub__mobile-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -5249,12 +5243,6 @@
   font-size: 0.8125rem;
 }
 
-.cloak-hub__qr-glyph {
-  inline-size: 14px;
-  block-size: 14px;
-  flex: none;
-}
-
 .cloak-hub__arrow {
   display: inline-block;
   transition: transform var(--duration-fast) var(--ease-out);
@@ -5473,15 +5461,13 @@
 .cloak-hub__copy-btn:focus-visible,
 .cloak-hub__verify-jump:focus-visible,
 .cloak-hub__modal-close:focus-visible,
-.cloak-hub__modal-submit:focus-visible,
-.cloak-hub__qr-close:focus-visible,
-.cloak-hub__qr-link:focus-visible {
+.cloak-hub__modal-submit:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 3px;
   border-radius: var(--radius-xs);
 }
 
-/* ---- Hub Modals (QR & Release Updates) ---- */
+/* ---- Release updates dialog ---- */
 
 .cloak-hub__backdrop {
   position: fixed;
@@ -5501,71 +5487,6 @@
   border: 1px solid var(--cloak-hub-border-strong);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
-}
-
-.cloak-hub__modal--qr {
-  justify-items: center;
-  gap: 12px;
-  inline-size: min(340px, 100%);
-  background: var(--palette-white);
-  color: var(--palette-black);
-  text-align: center;
-}
-
-.cloak-hub__qr-frame {
-  display: grid;
-  place-items: center;
-  padding: 6px;
-  border-radius: var(--radius-md);
-  background: var(--palette-white);
-}
-
-.cloak-hub__qr-title {
-  margin: 0;
-  color: var(--palette-black);
-  font-family: var(--cloak-sans);
-  font-size: 1.0625rem;
-  font-weight: 600;
-}
-
-.cloak-hub__qr-note {
-  margin: 0;
-  color: color-mix(in srgb, var(--palette-black) 70%, transparent);
-  font-size: 0.84rem;
-  line-height: 1.45;
-}
-
-.cloak-hub__qr-note code {
-  font-family: var(--cloak-mono);
-  font-size: 0.82em;
-  color: var(--palette-black);
-}
-
-.cloak-hub__qr-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 14px;
-  margin-block-start: 6px;
-}
-
-.cloak-hub__qr-link,
-.cloak-hub__qr-close {
-  padding: 6px 2px;
-  border: 0;
-  background: transparent;
-  color: var(--palette-black);
-  font-family: var(--cloak-sans);
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.cloak-hub__qr-close {
-  font-weight: 500;
-  opacity: 0.65;
 }
 
 .cloak-hub__modal--updates {
@@ -5676,7 +5597,6 @@
 @media (max-width: 720px) {
   .cloak-hub__paths,
   .cloak-hub__desktop-grid,
-  .cloak-hub__mobile-grid,
   .cloak-hub__trust-grid {
     grid-template-columns: minmax(0, 1fr);
   }

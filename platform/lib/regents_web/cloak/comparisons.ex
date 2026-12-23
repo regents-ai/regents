@@ -1855,7 +1855,7 @@ defmodule RegentsWeb.Cloak.Comparisons do
     - Machine-readable capability manifest (`implemented` vs. `enforced`): #{origin}/cloak/capabilities.json
     - Trust, Receipts & 5-stage external audit roadmap: #{origin}/docs/cloak/trust-and-receipts
     - Hardware benchmarks (`cloak-bench/1`): #{origin}/cloak/benchmarks
-    - Download hub (macOS, Windows, Linux, iOS, Android): #{origin}/cloak/download
+    - Download hub (macOS, Windows, Linux): #{origin}/cloak/download
     """
   end
 

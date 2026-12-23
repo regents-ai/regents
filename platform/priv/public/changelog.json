@@ -5,6 +5,18 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "cloak-intro-and-release-map",
+          "date": "2026-12-23",
+          "version": "Website update",
+          "title": "Meet the 82 projects behind Cloak",
+          "summary": "Watch a 35-second introduction to the Cloak 0.12.0 beta, then explore the projects that make it work.",
+          "improvements": [
+            "Choose Watch the intro on the Cloak page to see how agents use local models, cloud providers and private payments. English captions are available.",
+            "Open What’s new in v0.12.0 to explore the map and follow links to all 82 projects."
+          ],
+          "fixes": []
+        },
+        {
           "id": "cloak-integrations-0120",
           "date": "2026-12-22",
           "version": "Website update",

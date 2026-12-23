@@ -6,6 +6,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
   alias RegentsWeb.{Docs, DocsLive, Endpoint, PublicDocuments, RouteCatalog}
   alias RegentsWeb.Docs.Pages
 
+  @release_stamp "Updated for Cloak 0.11.10 (Mac Stable & Beta · 0.11.5 Win/Linux Beta)"
+
   setup_all do
     {:ok, _} = Application.ensure_all_started(:phoenix)
 
@@ -172,21 +174,20 @@ defmodule RegentsWeb.CloakDocsV010Test do
         assert md_conn.status == 200, "expected Markdown 200 for #{path}.md"
         assert get_resp_header(md_conn, "content-type") |> hd() =~ "text/markdown"
 
-        assert md_conn.resp_body =~
-                 "**Updated for Cloak 0.11.5 (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**"
+        assert md_conn.resp_body =~ "**#{@release_stamp}**"
       end
     end
   end
 
   describe "Interactive <details> dropdown rendering, sanitization, and search/TOC exclusion" do
     test "renders the release stamp and intact <details class=\"docs-agent-details\"> dropdown on every Cloak page" do
+      stamp = @release_stamp |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
+
       for path <- @all_cloak_paths do
         read = DocsLive.read(path)
         html = Phoenix.HTML.safe_to_string(read.html)
 
-        assert html =~
-                 "<strong>Updated for Cloak 0.11.5 (Mac Stable &amp; Beta · 0.11.5 Win/Linux Beta)</strong>",
-               "missing rendered 0.11.5 release stamp on #{path}"
+        assert html =~ "<strong>#{stamp}</strong>", "missing rendered release stamp on #{path}"
 
         frag = Floki.parse_fragment!(html)
         assert [detail] = Floki.find(frag, "details.docs-agent-details")
@@ -458,15 +459,13 @@ defmodule RegentsWeb.CloakDocsV010Test do
         assert caps_conn.status == 200
         assert get_resp_header(caps_conn, "content-type") |> hd() =~ "application/json"
         caps_json = Jason.decode!(caps_conn.resp_body)
+        pinned = "priv/cloak/capability-manifest.v1.json" |> File.read!() |> Jason.decode!()
         assert caps_json["schemaVersion"] == 2
-        assert caps_json["sourceTargets"]["macos"] == "0.11.5"
-        assert caps_json["sourceTargets"]["windows"] == "0.11.5"
-        assert caps_json["sourceTargets"]["linux"] == "0.11.5"
-        assert caps_json["releases"]["macos"]["version"] == "0.11.1"
-        assert caps_json["releases"]["macos"]["tag"] == "0.11.1-1277"
+        assert caps_json["sourceTargets"] == pinned["sourceTargets"]
+        assert caps_json["releases"] == pinned["releases"]
         assert caps_json["releases"]["macos"]["channel"] == "stable"
-        assert caps_json["releases"]["linux"]["tag"] == "linux-0.11.1"
-        assert caps_json["releases"]["windows"]["tag"] == "windows-0.11.1"
+        assert caps_json["releases"]["linux"]["channel"] == "beta"
+        assert caps_json["releases"]["windows"]["channel"] == "beta"
         assert caps_json["formalSummary"]["tlaModels"] == 50
         assert caps_json["formalSummary"]["tlaConfigs"] == 233
         assert caps_json["providerSummary"]["totalRouteDefinitions"] >= 20

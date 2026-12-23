@@ -27,7 +27,8 @@ defmodule RegentsWeb.Cloak do
       GuidesController,
       GuidesLive,
       InboxController,
-      Journey
+      Journey,
+      Releases
     ]
 
   # The heading's stacked lines and the subtitle: change their words here.
@@ -39,7 +40,7 @@ defmodule RegentsWeb.Cloak do
     "Cloud power.",
     "Private money."
   ]
-  @subtitle "Run AI locally on Mac, Windows, and Linux. Compare cloud providers, review Taskmarket jobs and check wallet support for privacy coins. Cloak is free and open source. Cloud services and network transactions can cost money."
+  @subtitle "Cloak is a free, MIT-licensed app for Mac, Windows and Linux. Run AI locally, connect agents through Cloak Incognito, compare Antseed offers or serve models on a Mac with Darkbloom. Explore Taskmarket jobs and supported wallets. Cloud and network fees may apply."
 
   @hero_compact [
     {:text,
@@ -699,7 +700,7 @@ defmodule RegentsWeb.Cloak do
                 """
                 |> String.trim()
 
-  @ecosystem_heading "Four pillars on macOS, Windows, and Linux — paired with Regents Mobile on iPhone"
+  @ecosystem_heading "Four pillars on macOS, Windows, and Linux"
   @ecosystem [
     %{
       id: "thinking-machines",
@@ -801,6 +802,11 @@ defmodule RegentsWeb.Cloak do
     }
   ]
 
+  @external_resource Path.expand("../../priv/public/cloak-releases.md", __DIR__)
+  @integration_links ~r/^\[([^\]]+)\]: (https:\S+)$/m
+                     |> Regex.scan(File.read!(@external_resource), capture: :all_but_first)
+                     |> Map.new(fn [name, url] -> {name, url} end)
+
   @integrations_gallery [
     # Local AI
     %{
@@ -809,7 +815,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["local"],
       group_label: "Local AI",
       subtitle: "Inkling 2 Mini, Offline Apple MLX",
-      href: "https://thinkingmachines.ai",
+      href: Map.fetch!(@integration_links, "Thinking Machines"),
       guide_path: "/docs/cloak/local/models",
       icon: "thinking-machines",
       wide_icon: true,
@@ -821,7 +827,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["local"],
       group_label: "Local AI",
       subtitle: "Qwen 4, 3.8 & 3.5 — Local & Rewriter",
-      href: "https://qwen.ai",
+      href: "https://huggingface.co/Qwen/Qwen4-35B-A3B",
       guide_path: "/docs/cloak/local/models",
       icon: "qwen",
       tags: ["offline"]
@@ -832,7 +838,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["local"],
       group_label: "Local AI",
       subtitle: "Meta’s 30B model for local coding",
-      href: "/docs/cloak/local/models",
+      href: Map.fetch!(@integration_links, "Meta"),
       guide_path: "/docs/cloak/local/models",
       icon: "muse-glimmer",
       tags: ["offline"]
@@ -843,7 +849,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["local"],
       group_label: "Local AI",
       subtitle: "Native Apple silicon unified RAM",
-      href: "https://github.com/ml-explore/mlx-swift",
+      href: Map.fetch!(@integration_links, "Apple MLX"),
       guide_path: "/docs/cloak/local/models",
       icon: "apple",
       tags: ["offline"]
@@ -854,7 +860,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["local"],
       group_label: "Local AI",
       subtitle: "Metal & GPU GGUF inference engine",
-      href: "https://github.com/ggml-org/llama.cpp",
+      href: Map.fetch!(@integration_links, "llama.cpp"),
       guide_path: "/docs/cloak/local/models",
       icon: "llama-cpp",
       tags: ["offline"]
@@ -865,7 +871,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["local"],
       group_label: "Local AI",
       subtitle: "Loopback 127.0.0.1 auto-discovery",
-      href: "https://ollama.com",
+      href: "https://docs.ollama.com/quickstart",
       guide_path: "/docs/cloak/local/models",
       icon: "ollama",
       tags: ["offline"]
@@ -876,7 +882,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["local"],
       group_label: "Local AI",
       subtitle: "Local model server auto-discovery",
-      href: "https://lmstudio.ai",
+      href: "https://lmstudio.ai/docs/developer/core/server",
       guide_path: "/docs/cloak/local/models",
       icon: "lm-studio",
       tags: ["offline"]
@@ -887,7 +893,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["local"],
       group_label: "Local AI",
       subtitle: "Decentralized HF, Pirate Face & Tor .onion",
-      href: "/docs/cloak/local/openface-swarm",
+      href: Map.fetch!(@integration_links, "OpenFace"),
       guide_path: "/docs/cloak/local/openface-swarm",
       icon: "openface",
       tags: ["offline", "anon_net"]
@@ -898,7 +904,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["local"],
       group_label: "Local AI",
       subtitle: "First-class local notebooks & inline diffs",
-      href: "/docs/cloak/work/bio-molecule",
+      href: Map.fetch!(@integration_links, "marimo"),
       guide_path: "/docs/cloak/work/bio-molecule",
       icon: "marimo",
       tags: ["offline"]
@@ -909,7 +915,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["local"],
       group_label: "Local AI",
       subtitle: "Review agent tasks and file changes",
-      href: "/docs/cloak/apps",
+      href: Map.fetch!(@integration_links, "Nanocode"),
       guide_path: "/docs/cloak/apps",
       icon: "nanocode",
       tags: ["offline"]
@@ -933,7 +939,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "One-time ZK ETH proofs over Tor (macOS)",
-      href: "https://zkapi.openanonymity.ai",
+      href: Map.fetch!(@integration_links, "Open Anonymity"),
       guide_path: "/docs/cloak/cloud/zkapi",
       icon: "zkapi",
       tags: ["anon_net"]
@@ -944,7 +950,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Hardware-verified TEE, API key",
-      href: "https://cloud.near.ai",
+      href: Map.fetch!(@integration_links, "NEAR AI"),
       guide_path: "/docs/cloak/cloud/near-ai",
       icon: "near",
       tags: ["attested", "zdr"]
@@ -955,7 +961,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Base USDC or DIEM, Private ZDR",
-      href: "https://venice.ai",
+      href: Map.fetch!(@integration_links, "Venice AI"),
       guide_path: "/docs/cloak/cloud/venice",
       icon: "venice",
       tags: ["zdr"]
@@ -966,7 +972,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Standard HTTPS with an API key",
-      href: "https://chutes.ai",
+      href: Map.fetch!(@integration_links, "Chutes"),
       guide_path: "/docs/cloak/cloud/chutes",
       icon: "chutes",
       tags: []
@@ -977,7 +983,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Attested Incognito & Gateway",
-      href: "https://www.orbio.so",
+      href: Map.fetch!(@integration_links, "Orbio"),
       guide_path: "/docs/cloak/cloud/orbio",
       icon: "orbio",
       tags: ["attested", "zdr"]
@@ -988,7 +994,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "OHTTP Relay & Base $OPG x402",
-      href: "https://opengradient.ai",
+      href: Map.fetch!(@integration_links, "OpenGradient"),
       guide_path: "/docs/cloak/cloud/opengradient",
       icon: "opengradient",
       tags: ["anon_net"]
@@ -999,7 +1005,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "ZDR on eligible models. Base, Tempo or API key",
-      href: "https://boundless.network",
+      href: Map.fetch!(@integration_links, "Boundless"),
       guide_path: "/docs/cloak/cloud/boundless",
       icon: "boundless",
       tags: ["zdr"]
@@ -1010,7 +1016,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "500+ models, Base USDC x402",
-      href: "https://surplusintelligence.ai",
+      href: Map.fetch!(@integration_links, "Surplus Intelligence"),
       guide_path: "/docs/cloak/cloud/surplus",
       icon: "surplus",
       tags: ["zdr"]
@@ -1021,7 +1027,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Certified ZDR & TOPLOC, API key",
-      href: "https://engy.ai",
+      href: Map.fetch!(@integration_links, "Engy"),
       guide_path: "/docs/cloak/cloud/engy",
       icon: "engy",
       tags: ["zdr"]
@@ -1032,7 +1038,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Hard allowlist & ZDR, API key",
-      href: "https://openrouter.ai",
+      href: Map.fetch!(@integration_links, "OpenRouter"),
       guide_path: "/docs/cloak/cloud/openrouter",
       icon: "openrouter",
       tags: ["zdr"]
@@ -1043,7 +1049,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Prime Hosted & Gateway, API key",
-      href: "https://www.primeintellect.ai",
+      href: Map.fetch!(@integration_links, "Prime Intellect"),
       guide_path: "/docs/cloak/cloud/prime",
       icon: "prime",
       wide_icon: true,
@@ -1055,7 +1061,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Direct OpenAI-compatible host",
-      href: "https://deepinfra.com",
+      href: Map.fetch!(@integration_links, "DeepInfra"),
       guide_path: "/docs/cloak/cloud/deepinfra",
       icon: "deepinfra",
       tags: []
@@ -1066,7 +1072,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Direct AkashML host, API key",
-      href: "https://akashml.com",
+      href: Map.fetch!(@integration_links, "AkashML"),
       guide_path: "/docs/cloak/cloud/akashml",
       icon: "akashml",
       tags: []
@@ -1077,7 +1083,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Gateway proof & signed receipt, BYO key",
-      href: "/docs/cloak/cloud/phala",
+      href: Map.fetch!(@integration_links, "Phala"),
       guide_path: "/docs/cloak/cloud/phala",
       icon: "phala",
       tags: ["attested", "zdr"]
@@ -1088,7 +1094,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Prompts encrypted to the GPU via a local bridge",
-      href: "/docs/cloak/cloud",
+      href: Map.fetch!(@integration_links, "Arcium Blackthorn"),
       guide_path: "/docs/cloak/cloud",
       icon: "blackthorn",
       tags: ["attested"]
@@ -1099,7 +1105,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Choose a trusted host or browse the open market",
-      href: "/docs/cloak/cloud",
+      href: Map.fetch!(@integration_links, "Gray.ai"),
       guide_path: "/docs/cloak/cloud",
       icon: "gray",
       tags: []
@@ -1110,7 +1116,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud"],
       group_label: "Cloud AI",
       subtitle: "Lighthouse GPU pool with output checks",
-      href: "/docs/cloak/cloud",
+      href: Map.fetch!(@integration_links, "Dolphin"),
       guide_path: "/docs/cloak/cloud",
       icon: "dolphin",
       tags: []
@@ -1121,7 +1127,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud", "work"],
       group_label: "Cloud & Work",
       subtitle: "Global or EU inference and model hosting",
-      href: "/docs/cloak/cloud/pearl",
+      href: Map.fetch!(@integration_links, "Pearl"),
       guide_path: "/docs/cloak/cloud/pearl",
       icon: "pearl",
       tags: []
@@ -1132,7 +1138,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud", "work"],
       group_label: "Cloud & Work",
       subtitle: "Apple Silicon inference & verified host",
-      href: "/docs/cloak/work/malibu",
+      href: Map.fetch!(@integration_links, "Malibu"),
       guide_path: "/docs/cloak/work/malibu",
       icon: "malibu",
       tags: []
@@ -1145,7 +1151,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["work"],
       group_label: "P2P Work",
       subtitle: "EigenLayer idle Mac serving, 0% cut",
-      href: "https://darkbloom.dev",
+      href: Map.fetch!(@integration_links, "Darkbloom"),
       guide_path: "/docs/cloak/work/darkbloom",
       icon: "darkbloom",
       tags: ["earn"]
@@ -1156,7 +1162,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["work"],
       group_label: "P2P Work",
       subtitle: "USDC bounties, Isolated drafts & preflight",
-      href: "https://taskmarket.dev",
+      href: Map.fetch!(@integration_links, "Taskmarket"),
       guide_path: "/docs/cloak/work/taskmarket",
       icon: "taskmarket",
       tags: ["earn"]
@@ -1167,7 +1173,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["cloud", "work"],
       group_label: "Cloud & Work",
       subtitle: "Find a peer or serve a model",
-      href: "https://antseed.com",
+      href: Map.fetch!(@integration_links, "Antseed"),
       guide_path: "/docs/cloak/work/antseed",
       icon: "antseed",
       tags: ["earn"]
@@ -1190,7 +1196,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["work"],
       group_label: "Research",
       subtitle: "Charts, offline Privacy Shield & ledger",
-      href: "/docs/cloak/work/yukon",
+      href: Map.fetch!(@integration_links, "Yukon"),
       guide_path: "/docs/cloak/work/yukon",
       icon: "yukon",
       tags: ["offline"]
@@ -1201,7 +1207,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["work"],
       group_label: "P2P Work",
       subtitle: "Alkahest escrow & GPU quote comparison",
-      href: "/docs/cloak/work/arkhai",
+      href: Map.fetch!(@integration_links, "Arkhai SCM"),
       guide_path: "/docs/cloak/work/arkhai",
       icon: "arkhai",
       tags: []
@@ -1212,7 +1218,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["work"],
       group_label: "P2P Work",
       subtitle: "Worker/job inspection & offline cache",
-      href: "/docs/cloak/work/imd",
+      href: Map.fetch!(@integration_links, "IMD"),
       guide_path: "/docs/cloak/work/imd",
       icon: "imd",
       tags: []
@@ -1223,7 +1229,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["work"],
       group_label: "Work",
       subtitle: "Review agent budgets and purchase proposals",
-      href: "https://app.visacli.sh/",
+      href: Map.fetch!(@integration_links, "Visa CLI"),
       guide_path: "/docs/cloak/apps",
       icon: "visa",
       tags: []
@@ -1234,7 +1240,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["work"],
       group_label: "P2P Work",
       subtitle: "Proof bounty browser & unsent drafts",
-      href: "/docs/cloak/work/poidh",
+      href: Map.fetch!(@integration_links, "POIDH"),
       guide_path: "/docs/cloak/work/poidh",
       icon: "poidh",
       tags: []
@@ -1247,7 +1253,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["private"],
       group_label: "Private Money",
       subtitle: "0zk shielded EVM balances over Tor",
-      href: "https://railgun.org",
+      href: Map.fetch!(@integration_links, "RAILGUN"),
       guide_path: "/docs/cloak/private/railgun",
       icon: "railgun",
       tags: ["anon_net"]
@@ -1258,7 +1264,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["private"],
       group_label: "Private Money",
       subtitle: "ASP-free ragequit, Base/L2 Tor ENS",
-      href: "https://privacypools.com",
+      href: Map.fetch!(@integration_links, "Privacy Pools v2"),
       guide_path: "/docs/cloak/private/privacy-pools-v2",
       icon: "privacy-pools",
       tags: ["anon_net"]
@@ -1269,7 +1275,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["private"],
       group_label: "Private Money (Testnet)",
       subtitle: "Shielded ZEC Orchard balances",
-      href: "https://z.cash",
+      href: "https://zcash.readthedocs.io/en/latest/rtd_pages/addresses.html",
       guide_path: "/docs/cloak/private",
       icon: "zcash",
       tags: []
@@ -1280,7 +1286,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["private"],
       group_label: "Private (Preview)",
       subtitle: "zk.money preview & on-demand pack",
-      href: "/docs/cloak/private/aztec-tacit",
+      href: Map.fetch!(@integration_links, "Aztec"),
       guide_path: "/docs/cloak/private/aztec-tacit",
       icon: "aztec",
       tags: []
@@ -1291,7 +1297,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["private"],
       group_label: "Private (Preview)",
       subtitle: "Archive verifier & ERC-8810 PQ inspection",
-      href: "/docs/cloak/private/aztec-tacit",
+      href: "https://tacit.finance/starfish/",
       guide_path: "/docs/cloak/private/aztec-tacit",
       icon: "tacit",
       tags: []
@@ -1302,7 +1308,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["private"],
       group_label: "Private (Preview)",
       subtitle: "Compare post-quantum Ethereum devnets",
-      href: "/docs/cloak/private/kohaku-pq-ethereum",
+      href: Map.fetch!(@integration_links, "PQAI Ethereum"),
       guide_path: "/docs/cloak/private/kohaku-pq-ethereum",
       icon: "ethereum",
       tags: []
@@ -1313,7 +1319,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["private"],
       group_label: "Private (Testnet)",
       subtitle: "Shielded transfers on Sepolia",
-      href: "/docs/cloak/private/aztec-tacit",
+      href: Map.fetch!(@integration_links, "SEAL Pool"),
       guide_path: "/docs/cloak/private/aztec-tacit",
       icon: "seal",
       tags: []
@@ -1324,7 +1330,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["private"],
       group_label: "Private (Testnet)",
       subtitle: "Confidential tokens and access grants on Sepolia",
-      href: "/docs/cloak/private/aztec-tacit",
+      href: Map.fetch!(@integration_links, "Zama"),
       guide_path: "/docs/cloak/private/aztec-tacit",
       icon: "zama",
       tags: []
@@ -1335,7 +1341,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["private"],
       group_label: "Private",
       subtitle: "SEPA transfers between a bank account and EURe",
-      href: "/docs/cloak/private",
+      href: Map.fetch!(@integration_links, "Monerium"),
       guide_path: "/docs/cloak/private",
       icon: "monerium",
       tags: []
@@ -1346,7 +1352,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["private"],
       group_label: "Private",
       subtitle: "Choose an exit through the HOPR mixnet",
-      href: "/docs/cloak/private",
+      href: Map.fetch!(@integration_links, "Gnosis VPN"),
       guide_path: "/docs/cloak/private",
       icon: "gnosis-vpn",
       tags: []
@@ -1357,7 +1363,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["private"],
       group_label: "Private",
       subtitle: "Review transactions and token approvals locally",
-      href: "/docs/cloak/wallets",
+      href: "/docs/cloak/wallets#before-you-sign",
       guide_path: "/docs/cloak/wallets",
       icon: "native-signer",
       tags: []
@@ -1368,7 +1374,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["private"],
       group_label: "Private Money",
       subtitle: "Isolated per-chat & per-tx circuits",
-      href: "https://www.torproject.org",
+      href: Map.fetch!(@integration_links, "The Tor Project"),
       guide_path: "/docs/cloak/settings/security",
       icon: "tor",
       tags: ["anon_net"]
@@ -1379,7 +1385,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["private"],
       group_label: "Private Money",
       subtitle: "Gasless USDC pay-per-prompt rail",
-      href: "https://base.org",
+      href: "https://docs.cdp.coinbase.com/x402/welcome",
       guide_path: "/docs/cloak/cloud",
       icon: "base",
       tags: []
@@ -1390,7 +1396,7 @@ defmodule RegentsWeb.Cloak do
       groups: ["private"],
       group_label: "Private Money",
       subtitle: "USDC.e machine payment channels",
-      href: "https://tempo.xyz",
+      href: Map.fetch!(@integration_links, "Tempo"),
       guide_path: "/docs/cloak/cloud/boundless",
       icon: "tempo",
       tags: []
@@ -1713,14 +1719,21 @@ defmodule RegentsWeb.Cloak do
 
       _ ->
         refresh_latest_release_async()
-
-        Map.put(
-          @release_checksums,
-          :commands,
-          verification_commands(@release_checksums.dmg_filename, @release_checksums.team_id)
-        )
+        fallback_release(:mac)
     end
   end
+
+  @doc "Release metadata shipped with the site, independent of the live GitHub cache."
+  def fallback_release(:mac) do
+    Map.put(
+      @release_checksums,
+      :commands,
+      verification_commands(@release_checksums.dmg_filename, @release_checksums.team_id)
+    )
+  end
+
+  def fallback_release(:windows), do: @windows_beta_release
+  def fallback_release(:linux), do: @linux_beta_release
 
   def latest_release_fresh? do
     now = System.monotonic_time(:millisecond)
@@ -1995,7 +2008,8 @@ defmodule RegentsWeb.Cloak do
     :ok
   end
 
-  defp live_platform_release(platform_key, fallback) do
+  defp live_platform_release(platform_key) do
+    fallback = fallback_release(platform_key)
     now = System.monotonic_time(:millisecond)
 
     case cache_get(@platform_releases_cache_key) do
@@ -2391,8 +2405,6 @@ defmodule RegentsWeb.Cloak do
     mac_size = Map.get(mac, :dmg_size_label, @release_checksums.dmg_size_label)
     win = (platform_overrides && platform_overrides[:windows]) || windows_beta_release()
     lin = (platform_overrides && platform_overrides[:linux]) || linux_beta_release()
-    ios = @ios_beta_release
-    android = @android_beta_release
 
     %{
       "mac" => %{
@@ -2489,52 +2501,6 @@ defmodule RegentsWeb.Cloak do
             appimage_size: nil
           }
         }
-      },
-      "ios" => %{
-        id: "ios",
-        name: "iPhone & iPad",
-        short: "iOS",
-        channel: ios.channel,
-        version: "v#{ios.version_label}",
-        tag: "iOS #{ios.version_label}",
-        min_os: "#{ios.min_os} · 8 GB+ RAM for offline AI",
-        arch: ios.arch,
-        package_label: "Public TestFlight invite",
-        filename: "TestFlight #{ios.version_label}",
-        signing: ios.signing,
-        primary_label: "Join iOS TestFlight",
-        primary_href: ios.testflight_url,
-        primary_external: true,
-        icon: "apple",
-        sha256: nil,
-        sums_url: ios.source_url,
-        release_url: ios.guide_path,
-        guide_path: ios.guide_path,
-        app_requirements: ios.app_requirements,
-        local_ai_requirements: ios.local_ai_requirements
-      },
-      "android" => %{
-        id: "android",
-        name: "Android",
-        short: "Android",
-        channel: android.channel,
-        version: "v#{android.version}",
-        tag: android.tag,
-        min_os: "#{android.min_os} · #{android.arch}",
-        arch: android.arch,
-        package_label: "#{android.apk_size_label} signed APK",
-        filename: android.apk_filename,
-        signing: android.signing,
-        primary_label: "Download Android APK",
-        primary_href: android.apk_url,
-        primary_external: true,
-        icon: "android",
-        sha256: android.apk_sha256,
-        sums_url: android.sums_url,
-        release_url: android.release_url,
-        guide_path: android.guide_path,
-        app_requirements: android.app_requirements,
-        local_ai_requirements: android.local_ai_requirements
       }
     }
   end
@@ -2543,7 +2509,7 @@ defmodule RegentsWeb.Cloak do
   def download_cta(os, rel \\ nil, platform_overrides \\ nil) do
     checksums = rel || release_checksums()
     ctas = download_ctas(checksums, platform_overrides)
-    Map.get(ctas, normalize_os(os), ctas["mac"])
+    if os in ["ios", "android"], do: ctas["desktop"], else: Map.get(ctas, os, ctas["mac"])
   end
 
   @doc "All supported OS download targets for progressive client-side OS matching."
@@ -2551,8 +2517,6 @@ defmodule RegentsWeb.Cloak do
     checksums = rel || release_checksums()
     win = (platform_overrides && platform_overrides[:windows]) || windows_beta_release()
     lin = (platform_overrides && platform_overrides[:linux]) || linux_beta_release()
-    ios = @ios_beta_release
-    android = @android_beta_release
 
     %{
       "mac" => %{
@@ -2580,28 +2544,17 @@ defmodule RegentsWeb.Cloak do
         facts:
           "v#{lin.version} Beta, Linux (Ubuntu, Debian, Fedora, Arch), x64 & ARM64, Open-source (MIT)"
       },
-      "ios" => %{
-        os: "ios",
-        label: "Download for iPhone",
-        href: "/mobile",
+      "desktop" => %{
+        os: "desktop",
+        label: "Desktop downloads",
+        href: @download_hub_path <> "#platforms",
         external: false,
-        icon: "apple",
-        facts:
-          "iOS #{ios.version_label} Public TestFlight, #{ios.min_os} (8 GB+ RAM for offline AI), Open-source (MIT)"
-      },
-      "android" => %{
-        os: "android",
-        label: "Download for Android",
-        href: android.apk_url,
-        external: true,
-        icon: "android",
-        facts: "Android v#{android.version}, #{android.min_os}, ARM64 APK, Open-source (MIT)"
+        icon: nil,
+        facts: "Available for Mac, Windows, and Linux"
       }
     }
   end
 
-  defp normalize_os(os) when os in ["mac", "windows", "linux", "ios", "android"], do: os
-  defp normalize_os(_), do: "mac"
   def boundaries, do: @boundaries
   def privacy_layers, do: @privacy_layers
   def mode_cards, do: @mode_cards
@@ -2624,6 +2577,7 @@ defmodule RegentsWeb.Cloak do
   def ecosystem, do: @ecosystem
   def integration_groups, do: @integration_groups
   def integration_tags, do: @integration_tags
+  def integration_links, do: @integration_links
   def integrations_gallery, do: @integrations_gallery
 
   def integration_group_counts(items) do
@@ -2647,8 +2601,8 @@ defmodule RegentsWeb.Cloak do
   def install_path, do: @install_path
   def download_hub_path, do: @download_hub_path
   def mac_beta_release, do: @mac_beta_release
-  def windows_beta_release, do: live_platform_release(:windows, @windows_beta_release)
-  def linux_beta_release, do: live_platform_release(:linux, @linux_beta_release)
+  def windows_beta_release, do: live_platform_release(:windows)
+  def linux_beta_release, do: live_platform_release(:linux)
 
   def platform_releases_snapshot do
     %{
@@ -2873,10 +2827,8 @@ defmodule RegentsWeb.Cloak do
     - [Download for Mac (#{Map.get(checksums, :dmg_size_label, @release_checksums.dmg_size_label)}, #{checksums.dmg_filename})](#{dl_url})
     - [Download for macOS, Windows & Linux](#{RegentsWeb.PublicDocuments.url(@download_hub_path)})
     - [Cloak Benchmarks (`cloak-bench/1` signed receipts)](#{RegentsWeb.PublicDocuments.url("/cloak/benchmarks")})
-    - [Regents Mobile (iOS & Android Companion)](#{RegentsWeb.PublicDocuments.url("/mobile")})
     - [Claude Code & Cloak Incognito Quickstart](#{RegentsWeb.PublicDocuments.url(@claude_code_docs_path)})
     - [Trust boundaries & evidence taxonomy](#{RegentsWeb.PublicDocuments.url(@trust_boundaries_path)})
-    - [Install or update the iPhone beta (invited testers)](#{RegentsWeb.PublicDocuments.url("/docs/iphone")})
     - Homebrew Cask (Mac Stable): `#{@brew_command}`
     - [#{@watch_label} (#{@watch_time})](#{film})
     - [Install & checksums](#{RegentsWeb.PublicDocuments.url(@install_path)})
@@ -2973,8 +2925,6 @@ defmodule RegentsWeb.Cloak do
     mac_beta = @mac_beta_release
     win = windows_beta_release()
     lin = linux_beta_release()
-    ios = @ios_beta_release
-    android = @android_beta_release
 
     """
     # Download Regents Cloak
@@ -2996,19 +2946,6 @@ defmodule RegentsWeb.Cloak do
       - x64 (`amd64`): [.deb (#{lin.deb_x64_size_label})](#{lin.deb_x64_url}) (SHA-256 `#{lin.deb_x64_sha256}`) · [.rpm (#{lin.rpm_x64_size_label})](#{lin.rpm_x64_url}) (SHA-256 `#{lin.rpm_x64_sha256}`) · [AppImage (#{lin.appimage_x64_size_label})](#{lin.appimage_x64_url}) (SHA-256 `#{lin.appimage_x64_sha256}`)
       - ARM64 (`aarch64`): [.deb (#{lin.deb_arm64_size_label})](#{lin.deb_arm64_url}) (SHA-256 `#{lin.deb_arm64_sha256}`) · [.rpm (#{lin.rpm_arm64_size_label})](#{lin.rpm_arm64_url}) (SHA-256 `#{lin.rpm_arm64_sha256}`) · *(AppImage is x64 only)*
       - [SHA256SUMS.txt](#{lin.sums_url}) · [Release notes](#{lin.release_url})
-
-    ## Mobile apps (standalone & desktop companion)
-
-    Regents Mobile works standalone for private cloud chat, Base USDC payments, and offline AI — or pairs with desktop Cloak over encrypted LAN/Tailscale.
-
-    - **iPhone & iPad (Beta #{ios.version_label} · Public TestFlight):**
-      - App compatible: #{ios.app_requirements}
-      - Offline Local AI: #{ios.local_ai_requirements}
-      - [Join Public TestFlight](#{ios.testflight_url}) · [iPhone setup guide](#{RegentsWeb.PublicDocuments.url(ios.guide_path)}) · [Overview](#{RegentsWeb.PublicDocuments.url(ios.overview_path)})
-    - **Android (Beta v#{android.version} · #{android.apk_size_label} signed APK):**
-      - App compatible: #{android.app_requirements}
-      - Offline Local AI: #{android.local_ai_requirements}
-      - [Download #{android.apk_filename}](#{android.apk_url}) (SHA-256 `#{android.apk_sha256}`) · [Install guide](#{RegentsWeb.PublicDocuments.url(android.guide_path)}) · [Release notes and SHA-256](#{android.release_url})
 
     ## CLI & Verification
 

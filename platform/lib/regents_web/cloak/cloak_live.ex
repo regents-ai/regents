@@ -17,12 +17,63 @@ defmodule RegentsWeb.Cloak.CloakLive do
   alias RegentsWeb.Cloak.Journey, as: CloakJourney
   alias RegentsWeb.Components.{CloakBrandLogos, ValueCardCatalog, ValueCards}
 
+  attr :download_cta, :map, required: true
+  attr :checksums, :map, required: true
+  attr :platform_releases, :map, required: true
+  slot :inner_block
+
+  def download_actions(assigns) do
+    targets = Cloak.download_ctas(assigns.checksums, assigns.platform_releases)
+    assigns = assign(assigns, :download_ctas_json, Jason.encode!(targets))
+
+    ~H"""
+    <div
+      id="cloak-hero-actions"
+      class="cloak-hero__actions"
+      phx-hook="CloakOsDownload"
+      data-os-initial={@download_cta.os}
+      data-os-targets={@download_ctas_json}
+    >
+      <a
+        id="cloak-download"
+        class="cloak-button cloak-button--main"
+        href={@download_cta.href}
+        rel={if(@download_cta.external, do: "noopener noreferrer")}
+        data-os-cta
+      >
+        <span
+          class="cloak-os-icon"
+          data-os-icon="apple"
+          hidden={@download_cta.icon != "apple"}
+        >
+          <.apple_mark />
+        </span>
+        <span
+          class="cloak-os-icon"
+          data-os-icon="windows"
+          hidden={@download_cta.icon != "windows"}
+        >
+          <.windows_mark />
+        </span>
+        <span
+          class="cloak-os-icon"
+          data-os-icon="linux"
+          hidden={@download_cta.icon != "linux"}
+        >
+          <.linux_mark />
+        </span>
+        <span data-os-label>{@download_cta.label}</span>
+      </a>
+      {render_slot(@inner_block)}
+    </div>
+    """
+  end
+
   def page(assigns) do
     checksums = Map.get(assigns, :checksums) || Cloak.release_checksums()
     platform_releases = Map.get(assigns, :platform_releases)
     visitor_os = Map.get(assigns, :visitor_os, "mac")
     download_cta = Cloak.download_cta(visitor_os, checksums, platform_releases)
-    download_ctas = Cloak.download_ctas(checksums, platform_releases)
 
     stage_areas = Cloak.stage_areas()
     first_stage_area = List.first(stage_areas)
@@ -55,7 +106,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         stage_tour_video: Cloak.stage_tour_video(),
         stage_tour_duration: Cloak.stage_tour_duration(),
         download_cta: download_cta,
-        download_ctas_json: Jason.encode!(download_ctas),
+        platform_releases: platform_releases,
         boundaries: Cloak.boundaries(),
         mode_cards: Cloak.mode_cards(),
         cost_rows: Cloak.cost_rows(),
@@ -82,50 +133,12 @@ defmodule RegentsWeb.Cloak.CloakLive do
           </h1>
         </div>
         <p class="cloak-hero__subtitle"><.inline_parts parts={Cloak.hero_compact()} /></p>
-        <div
-          id="cloak-hero-actions"
-          class="cloak-hero__actions"
-          phx-hook="CloakOsDownload"
-          data-os-initial={@download_cta.os}
-          data-os-targets={@download_ctas_json}
+        <.download_actions
+          download_cta={@download_cta}
+          checksums={@checksums}
+          platform_releases={@platform_releases}
         >
-          <a
-            id="cloak-download"
-            class="cloak-button cloak-button--main"
-            href={@download_cta.href}
-            rel={if(@download_cta.external, do: "noopener noreferrer")}
-            data-os-cta
-          >
-            <span
-              class="cloak-os-icon"
-              data-os-icon="apple"
-              hidden={@download_cta.icon != "apple"}
-            >
-              <.apple_mark />
-            </span>
-            <span
-              class="cloak-os-icon"
-              data-os-icon="windows"
-              hidden={@download_cta.icon != "windows"}
-            >
-              <.windows_mark />
-            </span>
-            <span
-              class="cloak-os-icon"
-              data-os-icon="linux"
-              hidden={@download_cta.icon != "linux"}
-            >
-              <.linux_mark />
-            </span>
-            <span
-              class="cloak-os-icon"
-              data-os-icon="android"
-              hidden={@download_cta.icon != "android"}
-            >
-              <.android_mark />
-            </span>
-            <span data-os-label>{@download_cta.label}</span>
-          </a>
+          <a href={~p"/cloak/releases"} class="cloak-button">What's new in v0.12.0</a>
           <button
             id="cloak-watch"
             class="cloak-button"
@@ -147,7 +160,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
             <span>{Cloak.watch_label()}</span>
             <span class="cloak-button__time">{Cloak.watch_time()}</span>
           </button>
-        </div>
+        </.download_actions>
         <div class="cloak-hero__platform-bar">
           <div
             id="cloak-hero-platforms"
@@ -184,26 +197,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
               aria-label="Linux"
             >
               <.linux_mark />
-            </button>
-            <button
-              type="button"
-              class="cloak-hero__platform"
-              data-os-badge="ios"
-              data-active={to_string(@download_cta.os == "ios")}
-              aria-pressed={to_string(@download_cta.os == "ios")}
-              aria-label="iPhone"
-            >
-              <.iphone_mark />
-            </button>
-            <button
-              type="button"
-              class="cloak-hero__platform"
-              data-os-badge="android"
-              data-active={to_string(@download_cta.os == "android")}
-              aria-pressed={to_string(@download_cta.os == "android")}
-              aria-label="Android"
-            >
-              <.android_mark />
             </button>
           </div>
           <div class="cloak-hero__meta">
@@ -474,7 +467,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
         </div>
         <nav class="cloak-hero__links cloak-stage__links" aria-label="Cloak resources">
           <.link navigate={~p"/cloak/download"}>macOS, Windows &amp; Linux</.link>
-          <.link navigate={~p"/mobile"}>Mobile Companion</.link>
           <.link navigate={~p"/cloak/install"}>Install &amp; checksums</.link>
           <.link navigate={~p"/cloak/benchmarks"}>Benchmarks</.link>
           <.link navigate={~p"/cloak/vs"}>Compare</.link>
@@ -590,9 +582,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <a class="cloak-text-link" href={Cloak.claude_code_docs_path()}>
             Claude Code &amp; coding agents guide →
           </a>
-          <.link class="cloak-text-link" navigate={~p"/mobile"}>
-            Regents Mobile companion →
-          </.link>
           <a class="cloak-text-link" href={Cloak.trust_boundaries_path()}>
             Trust boundaries →
           </a>
@@ -952,7 +941,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
             ~p"/cloak/vs"
           }>Compare</.link>, <a href={Cloak.docs_path()}>Docs</a>, <a href={
             Cloak.trust_boundaries_path()
-          }>Trust boundaries</a>, <a href="/docs/cloak/wallets">Wallet security</a>, <a href="/docs/iphone">iPhone beta</a>, <a
+          }>Trust boundaries</a>, <a href="/docs/cloak/wallets">Wallet security</a>, <a
             href={Cloak.feedback().href}
             target="_blank"
             rel="noopener noreferrer"
@@ -1022,11 +1011,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
     <span phx-no-format><%= for part <- @parts do %><%= case part do %><% {:text, text} -> %>{text}<% {:link, label, href} -> %><a href={href} target="_blank" rel="noopener noreferrer">{label}</a><% end %><% end %></span>
     """
   end
-
-  # Verified ISO/IEC 18004 QR path (29x29 modules + 4-module quiet zone) for https://regents.sh/docs/iphone.
-  # Pre-encoded QR (Version 3-M, 37x37 with 4-module quiet zone) for
-  # https://testflight.apple.com/join/3m3VVGjF (verified round-trip via CoreImage CIDetector).
-  @ios_beta_qr_path "M4,4h1v1h-1zM5,4h1v1h-1zM6,4h1v1h-1zM7,4h1v1h-1zM8,4h1v1h-1zM9,4h1v1h-1zM10,4h1v1h-1zM12,4h1v1h-1zM14,4h1v1h-1zM15,4h1v1h-1zM16,4h1v1h-1zM18,4h1v1h-1zM19,4h1v1h-1zM22,4h1v1h-1zM23,4h1v1h-1zM24,4h1v1h-1zM25,4h1v1h-1zM26,4h1v1h-1zM29,4h1v1h-1zM31,4h1v1h-1zM4,5h1v1h-1zM10,5h1v1h-1zM15,5h1v1h-1zM17,5h1v1h-1zM18,5h1v1h-1zM24,5h1v1h-1zM28,5h1v1h-1zM29,5h1v1h-1zM31,5h1v1h-1zM4,6h1v1h-1zM6,6h1v1h-1zM7,6h1v1h-1zM8,6h1v1h-1zM10,6h1v1h-1zM12,6h1v1h-1zM13,6h1v1h-1zM14,6h1v1h-1zM18,6h1v1h-1zM20,6h1v1h-1zM21,6h1v1h-1zM22,6h1v1h-1zM23,6h1v1h-1zM24,6h1v1h-1zM27,6h1v1h-1zM30,6h1v1h-1zM32,6h1v1h-1zM4,7h1v1h-1zM6,7h1v1h-1zM7,7h1v1h-1zM8,7h1v1h-1zM10,7h1v1h-1zM12,7h1v1h-1zM13,7h1v1h-1zM14,7h1v1h-1zM15,7h1v1h-1zM16,7h1v1h-1zM18,7h1v1h-1zM19,7h1v1h-1zM20,7h1v1h-1zM24,7h1v1h-1zM25,7h1v1h-1zM27,7h1v1h-1zM28,7h1v1h-1zM29,7h1v1h-1zM32,7h1v1h-1zM4,8h1v1h-1zM6,8h1v1h-1zM7,8h1v1h-1zM8,8h1v1h-1zM10,8h1v1h-1zM13,8h1v1h-1zM14,8h1v1h-1zM16,8h1v1h-1zM21,8h1v1h-1zM22,8h1v1h-1zM24,8h1v1h-1zM25,8h1v1h-1zM26,8h1v1h-1zM27,8h1v1h-1zM28,8h1v1h-1zM30,8h1v1h-1zM31,8h1v1h-1zM32,8h1v1h-1zM4,9h1v1h-1zM10,9h1v1h-1zM12,9h1v1h-1zM17,9h1v1h-1zM19,9h1v1h-1zM22,9h1v1h-1zM24,9h1v1h-1zM28,9h1v1h-1zM29,9h1v1h-1zM4,10h1v1h-1zM5,10h1v1h-1zM6,10h1v1h-1zM7,10h1v1h-1zM8,10h1v1h-1zM9,10h1v1h-1zM10,10h1v1h-1zM12,10h1v1h-1zM13,10h1v1h-1zM17,10h1v1h-1zM20,10h1v1h-1zM21,10h1v1h-1zM22,10h1v1h-1zM23,10h1v1h-1zM24,10h1v1h-1zM26,10h1v1h-1zM28,10h1v1h-1zM29,10h1v1h-1zM31,10h1v1h-1zM12,11h1v1h-1zM14,11h1v1h-1zM16,11h1v1h-1zM20,11h1v1h-1zM21,11h1v1h-1zM22,11h1v1h-1zM23,11h1v1h-1zM24,11h1v1h-1zM28,11h1v1h-1zM29,11h1v1h-1zM30,11h1v1h-1zM31,11h1v1h-1zM32,11h1v1h-1zM5,12h1v1h-1zM10,12h1v1h-1zM11,12h1v1h-1zM14,12h1v1h-1zM15,12h1v1h-1zM17,12h1v1h-1zM18,12h1v1h-1zM19,12h1v1h-1zM20,12h1v1h-1zM21,12h1v1h-1zM22,12h1v1h-1zM23,12h1v1h-1zM24,12h1v1h-1zM25,12h1v1h-1zM26,12h1v1h-1zM27,12h1v1h-1zM28,12h1v1h-1zM29,12h1v1h-1zM30,12h1v1h-1zM6,13h1v1h-1zM7,13h1v1h-1zM8,13h1v1h-1zM9,13h1v1h-1zM12,13h1v1h-1zM13,13h1v1h-1zM18,13h1v1h-1zM21,13h1v1h-1zM22,13h1v1h-1zM25,13h1v1h-1zM30,13h1v1h-1zM4,14h1v1h-1zM7,14h1v1h-1zM8,14h1v1h-1zM10,14h1v1h-1zM12,14h1v1h-1zM13,14h1v1h-1zM14,14h1v1h-1zM17,14h1v1h-1zM19,14h1v1h-1zM20,14h1v1h-1zM21,14h1v1h-1zM25,14h1v1h-1zM26,14h1v1h-1zM27,14h1v1h-1zM28,14h1v1h-1zM30,14h1v1h-1zM5,15h1v1h-1zM6,15h1v1h-1zM9,15h1v1h-1zM11,15h1v1h-1zM19,15h1v1h-1zM21,15h1v1h-1zM27,15h1v1h-1zM29,15h1v1h-1zM30,15h1v1h-1zM31,15h1v1h-1zM4,16h1v1h-1zM5,16h1v1h-1zM6,16h1v1h-1zM10,16h1v1h-1zM12,16h1v1h-1zM14,16h1v1h-1zM15,16h1v1h-1zM16,16h1v1h-1zM17,16h1v1h-1zM19,16h1v1h-1zM22,16h1v1h-1zM23,16h1v1h-1zM24,16h1v1h-1zM25,16h1v1h-1zM28,16h1v1h-1zM29,16h1v1h-1zM31,16h1v1h-1zM7,17h1v1h-1zM8,17h1v1h-1zM9,17h1v1h-1zM12,17h1v1h-1zM13,17h1v1h-1zM15,17h1v1h-1zM16,17h1v1h-1zM18,17h1v1h-1zM20,17h1v1h-1zM23,17h1v1h-1zM24,17h1v1h-1zM25,17h1v1h-1zM28,17h1v1h-1zM31,17h1v1h-1zM4,18h1v1h-1zM5,18h1v1h-1zM10,18h1v1h-1zM11,18h1v1h-1zM12,18h1v1h-1zM13,18h1v1h-1zM14,18h1v1h-1zM16,18h1v1h-1zM18,18h1v1h-1zM20,18h1v1h-1zM21,18h1v1h-1zM23,18h1v1h-1zM25,18h1v1h-1zM27,18h1v1h-1zM28,18h1v1h-1zM30,18h1v1h-1zM31,18h1v1h-1zM32,18h1v1h-1zM4,19h1v1h-1zM6,19h1v1h-1zM8,19h1v1h-1zM9,19h1v1h-1zM13,19h1v1h-1zM14,19h1v1h-1zM18,19h1v1h-1zM19,19h1v1h-1zM21,19h1v1h-1zM23,19h1v1h-1zM26,19h1v1h-1zM30,19h1v1h-1zM31,19h1v1h-1zM32,19h1v1h-1zM5,20h1v1h-1zM7,20h1v1h-1zM9,20h1v1h-1zM10,20h1v1h-1zM11,20h1v1h-1zM12,20h1v1h-1zM13,20h1v1h-1zM14,20h1v1h-1zM16,20h1v1h-1zM18,20h1v1h-1zM21,20h1v1h-1zM27,20h1v1h-1zM29,20h1v1h-1zM30,20h1v1h-1zM6,21h1v1h-1zM7,21h1v1h-1zM12,21h1v1h-1zM14,21h1v1h-1zM15,21h1v1h-1zM17,21h1v1h-1zM19,21h1v1h-1zM23,21h1v1h-1zM27,21h1v1h-1zM32,21h1v1h-1zM6,22h1v1h-1zM7,22h1v1h-1zM9,22h1v1h-1zM10,22h1v1h-1zM11,22h1v1h-1zM13,22h1v1h-1zM15,22h1v1h-1zM16,22h1v1h-1zM17,22h1v1h-1zM20,22h1v1h-1zM22,22h1v1h-1zM25,22h1v1h-1zM27,22h1v1h-1zM30,22h1v1h-1zM31,22h1v1h-1zM4,23h1v1h-1zM5,23h1v1h-1zM6,23h1v1h-1zM12,23h1v1h-1zM16,23h1v1h-1zM18,23h1v1h-1zM21,23h1v1h-1zM22,23h1v1h-1zM23,23h1v1h-1zM24,23h1v1h-1zM25,23h1v1h-1zM26,23h1v1h-1zM27,23h1v1h-1zM28,23h1v1h-1zM32,23h1v1h-1zM4,24h1v1h-1zM6,24h1v1h-1zM7,24h1v1h-1zM9,24h1v1h-1zM10,24h1v1h-1zM11,24h1v1h-1zM14,24h1v1h-1zM15,24h1v1h-1zM16,24h1v1h-1zM17,24h1v1h-1zM18,24h1v1h-1zM21,24h1v1h-1zM23,24h1v1h-1zM24,24h1v1h-1zM26,24h1v1h-1zM29,24h1v1h-1zM31,24h1v1h-1zM32,24h1v1h-1zM12,25h1v1h-1zM18,25h1v1h-1zM19,25h1v1h-1zM21,25h1v1h-1zM22,25h1v1h-1zM24,25h1v1h-1zM4,26h1v1h-1zM5,26h1v1h-1zM6,26h1v1h-1zM7,26h1v1h-1zM8,26h1v1h-1zM9,26h1v1h-1zM10,26h1v1h-1zM12,26h1v1h-1zM14,26h1v1h-1zM16,26h1v1h-1zM18,26h1v1h-1zM20,26h1v1h-1zM22,26h1v1h-1zM24,26h1v1h-1zM26,26h1v1h-1zM27,26h1v1h-1zM28,26h1v1h-1zM29,26h1v1h-1zM30,26h1v1h-1zM31,26h1v1h-1zM32,26h1v1h-1zM4,27h1v1h-1zM10,27h1v1h-1zM14,27h1v1h-1zM15,27h1v1h-1zM18,27h1v1h-1zM22,27h1v1h-1zM23,27h1v1h-1zM26,27h1v1h-1zM32,27h1v1h-1zM4,28h1v1h-1zM6,28h1v1h-1zM7,28h1v1h-1zM8,28h1v1h-1zM10,28h1v1h-1zM13,28h1v1h-1zM14,28h1v1h-1zM16,28h1v1h-1zM19,28h1v1h-1zM20,28h1v1h-1zM21,28h1v1h-1zM23,28h1v1h-1zM26,28h1v1h-1zM28,28h1v1h-1zM29,28h1v1h-1zM30,28h1v1h-1zM32,28h1v1h-1zM4,29h1v1h-1zM6,29h1v1h-1zM7,29h1v1h-1zM8,29h1v1h-1zM10,29h1v1h-1zM12,29h1v1h-1zM13,29h1v1h-1zM14,29h1v1h-1zM15,29h1v1h-1zM18,29h1v1h-1zM21,29h1v1h-1zM24,29h1v1h-1zM26,29h1v1h-1zM28,29h1v1h-1zM29,29h1v1h-1zM30,29h1v1h-1zM32,29h1v1h-1zM4,30h1v1h-1zM6,30h1v1h-1zM7,30h1v1h-1zM8,30h1v1h-1zM10,30h1v1h-1zM13,30h1v1h-1zM14,30h1v1h-1zM15,30h1v1h-1zM16,30h1v1h-1zM17,30h1v1h-1zM18,30h1v1h-1zM23,30h1v1h-1zM26,30h1v1h-1zM28,30h1v1h-1zM29,30h1v1h-1zM30,30h1v1h-1zM32,30h1v1h-1zM4,31h1v1h-1zM10,31h1v1h-1zM12,31h1v1h-1zM14,31h1v1h-1zM16,31h1v1h-1zM17,31h1v1h-1zM18,31h1v1h-1zM20,31h1v1h-1zM21,31h1v1h-1zM22,31h1v1h-1zM24,31h1v1h-1zM26,31h1v1h-1zM32,31h1v1h-1zM4,32h1v1h-1zM5,32h1v1h-1zM6,32h1v1h-1zM7,32h1v1h-1zM8,32h1v1h-1zM9,32h1v1h-1zM10,32h1v1h-1zM12,32h1v1h-1zM14,32h1v1h-1zM18,32h1v1h-1zM21,32h1v1h-1zM22,32h1v1h-1zM23,32h1v1h-1zM24,32h1v1h-1zM26,32h1v1h-1zM27,32h1v1h-1zM28,32h1v1h-1zM29,32h1v1h-1zM30,32h1v1h-1zM31,32h1v1h-1zM32,32h1v1h-1z"
 
   attr :active, :string, default: "download"
   attr :stars, :integer, default: 0
@@ -1177,7 +1161,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="sheet__section">
           <p class="sheet__heading label">Parent</p>
           <a class="sheet__link" href="/">Regents Labs</a>
-          <a class="sheet__link" href="/mobile">Regents Mobile</a>
         </div>
       </nav>
     </div>
@@ -1208,8 +1191,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
       (platform_releases && platform_releases[:windows]) || Cloak.windows_beta_release()
 
     linux_beta = (platform_releases && platform_releases[:linux]) || Cloak.linux_beta_release()
-    ios_beta = Cloak.ios_beta_release()
-    android_beta = Cloak.android_beta_release()
     linux_arches = Map.fetch!(releases, "linux").architectures
 
     assigns =
@@ -1221,13 +1202,10 @@ defmodule RegentsWeb.Cloak.CloakLive do
         mac_release: mac_release,
         windows_beta: windows_beta,
         linux_beta: linux_beta,
-        ios_beta: ios_beta,
-        android_beta: android_beta,
         linux_arches: linux_arches,
-        ios_beta_qr_path: @ios_beta_qr_path,
         hub_releases_json: Jason.encode!(releases),
         linux_arches_json: Jason.encode!(linux_arches),
-        os_order: ~w(mac windows linux ios android)
+        os_order: ~w(mac windows linux)
       )
 
     ~H"""
@@ -1274,7 +1252,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
               data-hub-cta
               href={@active_release.primary_href}
               rel={if(@active_release.primary_external, do: "noopener noreferrer")}
-              target={if(@active_release.id == "ios", do: "_blank")}
               class="cloak-hub__cta-primary"
             >
               <span
@@ -1300,14 +1277,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
                 aria-hidden="true"
               >
                 <.linux_mark />
-              </span>
-              <span
-                class="cloak-hub__cta-icon"
-                data-hub-cta-icon="android"
-                hidden={@active_release.icon != "android"}
-                aria-hidden="true"
-              >
-                <.android_mark />
               </span>
               <span data-hub-cta-label>{@active_release.primary_label}</span>
             </a>
@@ -1706,176 +1675,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
         </div>
       </section>
 
-      <section id="mobile" class="cloak-hub__section" aria-labelledby="cloak-hub-mobile-heading">
-        <div class="cloak-hub__section-head">
-          <h2 id="cloak-hub-mobile-heading">Mobile apps</h2>
-          <p>
-            Regents Mobile works on its own for private cloud chat, Base USDC payments, and
-            on-device offline AI — or pairs over encrypted LAN / Tailscale to stream models from
-            your desktop Cloak and approve agent requests.
-          </p>
-        </div>
-
-        <div class="cloak-hub__mobile-grid">
-          <article id="platform-ios" class="cloak-hub__card" data-platform-card="ios">
-            <div class="cloak-hub__card-head">
-              <div class="cloak-hub__platform-icon cloak-hub__platform-icon--ios" aria-hidden="true">
-                <.apple_mark />
-              </div>
-              <div class="cloak-hub__card-title">
-                <h3>
-                  <span>iPhone &amp; iPad</span>
-                  <span class="cloak-hub__pill cloak-hub__pill--filled">Beta</span>
-                </h3>
-                <span class="cloak-hub__card-ver">
-                  {@ios_beta.version_label} · Public TestFlight
-                </span>
-              </div>
-            </div>
-
-            <dl class="cloak-hub__req-list">
-              <div>
-                <dt>App install</dt>
-                <dd>{@ios_beta.app_requirements}</dd>
-              </div>
-              <div>
-                <dt>Offline Local AI</dt>
-                <dd>{@ios_beta.local_ai_requirements}</dd>
-              </div>
-            </dl>
-
-            <div class="cloak-hub__card-footer">
-              <a
-                id="cloak-hub-download-ios"
-                href={@ios_beta.testflight_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="cloak-hub__btn-primary"
-              >
-                <span>Join TestFlight</span>
-                <span class="cloak-hub__arrow cloak-hub__arrow--up-right" aria-hidden="true">↗</span>
-              </a>
-              <div class="cloak-hub__secondary-links">
-                <button
-                  id="cloak-hub-ios-qr"
-                  type="button"
-                  class="cloak-hub__sub-link"
-                  phx-click="open_cloak_hub_modal"
-                  phx-value-modal="qr"
-                >
-                  <svg class="cloak-hub__qr-glyph" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <rect
-                      x="1.75"
-                      y="1.75"
-                      width="4.5"
-                      height="4.5"
-                      rx="0.75"
-                      stroke="currentColor"
-                      stroke-width="1.4"
-                    />
-                    <rect
-                      x="9.75"
-                      y="1.75"
-                      width="4.5"
-                      height="4.5"
-                      rx="0.75"
-                      stroke="currentColor"
-                      stroke-width="1.4"
-                    />
-                    <rect
-                      x="1.75"
-                      y="9.75"
-                      width="4.5"
-                      height="4.5"
-                      rx="0.75"
-                      stroke="currentColor"
-                      stroke-width="1.4"
-                    />
-                    <rect x="9.5" y="9.5" width="2" height="2" fill="currentColor" />
-                    <rect x="12.5" y="9.5" width="2" height="2" fill="currentColor" />
-                    <rect x="9.5" y="12.5" width="2" height="2" fill="currentColor" />
-                    <rect x="12.5" y="12.5" width="2" height="2" fill="currentColor" />
-                  </svg>
-                  <span>QR for iPhone</span>
-                </button>
-                <.link navigate={~p"/docs/iphone"} class="cloak-hub__sub-link">
-                  Setup guide
-                </.link>
-                <.link navigate={~p"/mobile"} class="cloak-hub__sub-link">
-                  Overview
-                </.link>
-              </div>
-            </div>
-          </article>
-
-          <article id="platform-android" class="cloak-hub__card" data-platform-card="android">
-            <div class="cloak-hub__card-head">
-              <div
-                class="cloak-hub__platform-icon cloak-hub__platform-icon--android"
-                aria-hidden="true"
-              >
-                <.android_mark />
-              </div>
-              <div class="cloak-hub__card-title">
-                <h3>
-                  <span>Android</span>
-                  <span class="cloak-hub__pill cloak-hub__pill--filled">Beta</span>
-                </h3>
-                <span class="cloak-hub__card-ver">
-                  {@android_beta.tag} · {@android_beta.apk_size_label} signed APK
-                </span>
-              </div>
-            </div>
-
-            <dl class="cloak-hub__req-list">
-              <div>
-                <dt>App install</dt>
-                <dd>{@android_beta.app_requirements}</dd>
-              </div>
-              <div>
-                <dt>Offline Local AI</dt>
-                <dd>{@android_beta.local_ai_requirements}</dd>
-              </div>
-            </dl>
-
-            <div class="cloak-hub__card-footer">
-              <a
-                id="cloak-hub-download-android"
-                href={@android_beta.apk_url}
-                rel="noopener noreferrer"
-                class="cloak-hub__btn-primary"
-              >
-                <span>Download APK ({@android_beta.apk_size_label})</span>
-                <span class="cloak-hub__arrow cloak-hub__arrow--down" aria-hidden="true">↓</span>
-              </a>
-              <div class="cloak-hub__secondary-links">
-                <.link navigate={~p"/cloak/guides/install-android"} class="cloak-hub__sub-link">
-                  Install guide
-                </.link>
-                <a
-                  href={@android_beta.release_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="cloak-hub__sub-link"
-                >
-                  Release notes ↗
-                </a>
-                <button
-                  id="cloak-hub-updates-android"
-                  type="button"
-                  class="cloak-hub__sub-link"
-                  phx-click="open_cloak_hub_modal"
-                  phx-value-modal="updates"
-                  phx-value-platform="Android"
-                >
-                  Google Play updates →
-                </button>
-              </div>
-            </div>
-          </article>
-        </div>
-      </section>
-
       <section id="cli" class="cloak-hub__cli-strip" aria-labelledby="cloak-hub-cli-heading">
         <div class="cloak-hub__cli-copy">
           <h2 id="cloak-hub-cli-heading">Install via Homebrew &amp; CLI</h2>
@@ -2027,58 +1826,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
           </article>
         </div>
       </section>
-
-      <div
-        :if={@modal == :qr}
-        id="cloak-hub-qr-modal"
-        class="cloak-hub__backdrop"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cloak-hub-qr-title"
-      >
-        <div
-          class="cloak-hub__modal cloak-hub__modal--qr"
-          phx-click-away="close_cloak_hub_modal"
-        >
-          <div class="cloak-hub__qr-frame">
-            <svg
-              viewBox="0 0 37 37"
-              width="216"
-              height="216"
-              role="img"
-              aria-label="QR code for Apple Public TestFlight invite at testflight.apple.com/join/3m3VVGjF"
-              shape-rendering="crispEdges"
-            >
-              <rect width="37" height="37" fill="var(--palette-white)" />
-              <path d={@ios_beta_qr_path} fill="var(--palette-black)" />
-            </svg>
-          </div>
-          <h2 id="cloak-hub-qr-title" class="cloak-hub__qr-title">Scan with iPhone</h2>
-          <p class="cloak-hub__qr-note">
-            Opens Apple Public TestFlight (<code>testflight.apple.com/join/3m3VVGjF</code>). Requires
-            iOS 18+ (8 GB+ RAM &amp; 13 GB free storage for offline Inkling 2 Mini).
-          </p>
-          <div class="cloak-hub__qr-actions">
-            <a
-              href={@ios_beta.testflight_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="cloak-hub__qr-link"
-            >
-              Open TestFlight ↗
-            </a>
-            <.link navigate={~p"/docs/iphone"} class="cloak-hub__qr-link">Setup guide</.link>
-            <button
-              id="cloak-hub-qr-close"
-              type="button"
-              class="cloak-hub__qr-close"
-              phx-click="close_cloak_hub_modal"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      </div>
 
       <div
         :if={@modal == :updates}
@@ -2678,32 +2425,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
     ~H"""
     <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
       <path d="M8 1.4c-1.7 0-2.7 1.3-2.7 3.1 0 .8.1 1.4-.3 2.1-.6 1.1-1.5 2.4-1.6 4.1-.1 1 .3 1.9 1.1 2.4-.4.3-.7.7-.7 1.1 0 .4.4.7 1.3.7.8 0 1.4-.3 1.8-.7.3.1.7.1 1.1.1s.8 0 1.1-.1c.4.4 1 .7 1.8.7.9 0 1.3-.3 1.3-.7 0-.4-.3-.8-.7-1.1.8-.5 1.2-1.4 1.1-2.4-.1-1.7-1-3-1.6-4.1-.4-.7-.3-1.3-.3-2.1 0-1.8-1-3.1-2.7-3.1Zm-.9 2.7a.55.55 0 1 1 0 1.1.55.55 0 0 1 0-1.1Zm1.8 0a.55.55 0 1 1 0 1.1.55.55 0 0 1 0-1.1ZM8 5.5c.6 0 1.1.3 1.1.6 0 .4-.5.7-1.1.7s-1.1-.3-1.1-.7c0-.3.5-.6 1.1-.6Zm0 2.2c1.2 0 2.2 1.3 2.2 3.1 0 1.4-.9 2.3-2.2 2.3s-2.2-.9-2.2-2.3c0-1.8 1-3.1 2.2-3.1Z" />
-    </svg>
-    """
-  end
-
-  defp iphone_mark(assigns) do
-    ~H"""
-    <svg
-      viewBox="0 0 18 18"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.45"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect x="4.75" y="1.5" width="8.5" height="15" rx="2.1" />
-      <rect x="7.4" y="3.1" width="3.2" height="1" rx="0.5" fill="currentColor" stroke="none" />
-      <line x1="7.3" y1="14.6" x2="10.7" y2="14.6" stroke-width="1.25" stroke-linecap="round" />
-    </svg>
-    """
-  end
-
-  defp android_mark(assigns) do
-    ~H"""
-    <svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true" focusable="false">
-      <path d="M12.9 5.5 14 3.6a.45.45 0 1 0-.78-.45l-1.14 1.97a6.6 6.6 0 0 0-6.16 0L4.78 3.15A.45.45 0 1 0 4 3.6l1.1 1.9A6.35 6.35 0 0 0 2.2 10.7h13.6a6.35 6.35 0 0 0-2.9-5.2ZM6.4 8.7a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Zm5.2 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Z" />
-      <rect x="2.2" y="11.8" width="13.6" height="3.2" rx="1.6" />
     </svg>
     """
   end

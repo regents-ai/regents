@@ -110,7 +110,9 @@ defmodule RegentsWeb.SocialShareCardsTest do
       assert String.length(cloak_desc) <= 165
 
       cloak_dl_desc = Keyword.fetch!(PublicDocuments.page("/cloak/download"), :page_description)
-      assert cloak_dl_desc =~ "Mac, Windows, Linux, iOS, and Android"
+      assert cloak_dl_desc =~ "Mac, Windows, and Linux"
+      refute cloak_dl_desc =~ "iOS"
+      refute cloak_dl_desc =~ "Android"
       assert cloak_dl_desc =~ "Taskmarket"
       assert String.length(cloak_dl_desc) <= 165
 

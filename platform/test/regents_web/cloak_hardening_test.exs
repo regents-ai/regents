@@ -39,9 +39,9 @@ defmodule RegentsWeb.CloakHardeningTest do
 
   describe "A1: Immutable release tag & checksums" do
     test "fallback release pins DMG, SHA256SUMS.txt, release page, and hash to one immutable tag" do
-      rel = Cloak.release_checksums()
+      rel = Cloak.fallback_release(:mac)
 
-      assert is_binary(rel.tag) and rel.tag != ""
+      assert Regex.match?(~r/\A\d+\.\d+\.\d+-\d+\z/, rel.tag)
       refute String.contains?(String.downcase(rel.tag), "latest")
 
       assert rel.dmg_url ==
@@ -125,16 +125,16 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, "# Download Regents Cloak")
 
       mac_beta = Cloak.mac_beta_release()
-      assert mac_beta.tag == "0.11.5-1517"
-      assert mac_beta.dmg_size_label == "102 MB"
-      assert mac_beta.delta_size_label == nil
+      assert mac_beta.tag == "#{mac_beta.version}-#{mac_beta.build}"
+      assert mac_beta.dmg_filename == "Regents-Cloak-#{mac_beta.tag}.dmg"
+      assert String.contains?(hub_md, mac_beta.dmg_size_label)
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, mac_beta.dmg_sha256)
       assert String.contains?(hub_md, mac_beta.tag)
       assert String.contains?(hub_md, mac_beta.dmg_sha256)
       assert String.contains?(hub_md, mac_beta.feed_url)
 
       win = Cloak.windows_beta_release()
-      assert win.tag == "windows-0.11.5"
+      assert win.tag == "windows-#{win.version}"
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, win.exe_sha256)
       assert Regex.match?(~r/\A[0-9a-f]{64}\z/, win.msi_sha256)
       assert String.contains?(hub_md, win.tag)
@@ -142,7 +142,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, win.exe_sha256)
 
       lin = Cloak.linux_beta_release()
-      assert lin.tag == "linux-0.11.5"
+      assert lin.tag == "linux-#{lin.version}"
       assert String.contains?(hub_md, lin.tag)
       assert String.contains?(hub_md, lin.deb_x64_url)
       assert String.contains?(hub_md, lin.deb_x64_sha256)
@@ -151,27 +151,15 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(hub_md, lin.deb_arm64_url)
       assert String.contains?(hub_md, lin.rpm_arm64_url)
 
-      android = Cloak.android_beta_release()
-      assert android.tag == "v3.0.0-beta.9"
-      assert Regex.match?(~r/\A[0-9a-f]{64}\z/, android.apk_sha256)
-      assert String.contains?(hub_md, android.tag)
-      assert String.contains?(hub_md, android.apk_url)
-      assert String.contains?(hub_md, android.apk_sha256)
-
-      ios = Cloak.ios_beta_release()
-      assert ios.testflight_url == "https://testflight.apple.com/join/3m3VVGjF"
-      assert String.contains?(hub_md, ios.testflight_url)
-      assert String.contains?(hub_md, "8 GB+ RAM")
-      assert String.contains?(hub_md, "13 GB free storage")
       assert String.contains?(hub_md, "Windows 11")
       refute String.contains?(hub_md, "26 MB")
       refute String.contains?(cloak_md, "26 MB")
       refute String.contains?(install_md, "26 MB")
       refute String.contains?(install_md, "~112 MB")
-      assert String.contains?(install_md, "102 MB")
+      assert String.contains?(install_md, mac_beta.dmg_size_label)
 
       releases = Cloak.platform_releases(rel)
-      assert Map.keys(releases) |> Enum.sort() == ~w(android ios linux mac windows)
+      assert Map.keys(releases) |> Enum.sort() == ~w(linux mac windows)
 
       assert Enum.all?(releases, fn
                {"mac", r} -> r.channel == "Stable"
@@ -200,16 +188,6 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert hub_html =~ lin.rpm_arm64_url
       assert hub_html =~ "AppImage is x64 only"
       assert hub_html =~ lin.release_url
-      assert hub_html =~ "iPhone &amp; iPad"
-      assert hub_html =~ ios.testflight_url
-      assert hub_html =~ "Join TestFlight"
-      assert hub_html =~ "8 GB+ RAM"
-      assert hub_html =~ "13 GB free storage"
-      refute hub_html =~ "iPhone 13+, 16 GB+ Memory Recommended"
-      refute hub_html =~ "Regents iOS · LAN &amp; QR companion"
-      assert hub_html =~ "Android"
-      assert hub_html =~ android.apk_url
-      assert hub_html =~ android.release_url
       refute hub_html =~ "In development"
       assert hub_html =~ "Homebrew"
       assert hub_html =~ "Did I obtain the intended release?"
@@ -219,12 +197,6 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert hub_html =~ "/cloak/download/mac"
       assert hub_html =~ "/cloak/install#verify"
       refute hub_html =~ "/releases/latest/"
-
-      qr_html = render_component(&CloakLive.download_hub/1, checksums: rel, modal: :qr)
-      assert qr_html =~ "cloak-hub-qr-modal"
-      assert qr_html =~ "Scan with iPhone"
-      assert qr_html =~ "testflight.apple.com/join/3m3VVGjF"
-      assert qr_html =~ ~s(viewBox="0 0 37 37")
 
       updates_html =
         render_component(&CloakLive.download_hub/1,
@@ -440,7 +412,7 @@ defmodule RegentsWeb.CloakHardeningTest do
             "Local Voice Notes",
             ".cloakvault",
             "Private AI starts here",
-            ~s(href="/mobile")
+            ~s(href="/cloak/download")
           ] do
         assert String.contains?(page_html, required), "missing #{inspect(required)} on /cloak"
       end
@@ -456,6 +428,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       end
 
       for excluded <- [
+            ~s(href="/mobile"),
             "56–64 tok/s",
             "not yet neural ner",
             "tinfoil",
@@ -726,35 +699,32 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert md_conn.resp_body =~ "Mac 0.7.2 Beta (451)"
     end
 
-    test "fallback Cloak release pin matches 0.11.5-1517 and /server.json links GitHub repository" do
-      rel = Cloak.release_checksums()
-      assert rel.tag == "0.11.5-1517"
-      assert rel.release == "0.11.5"
+    test "fallback Cloak releases match published checksums and /server.json links GitHub repository" do
+      rel = Cloak.fallback_release(:mac)
+      assert rel.tag == "0.11.10-1710"
+      assert rel.release == "0.11.10"
       assert rel.channel == "Stable"
 
       assert rel.dmg_sha256 ==
-               "f4672158138fc3907211bee9a31cbf7477a97e3e929dc4b730b422a1d81f7656"
+               "2e619cce045bb2f015ebca64e49c60d53950bdb63c69ff78d53d6a5d385d254f"
 
       mac_beta = Cloak.mac_beta_release()
-      assert mac_beta.version == "0.11.5"
-      assert mac_beta.build == "1517"
+      assert mac_beta.version == "0.11.10"
+      assert mac_beta.build == "1710"
       assert mac_beta.channel == "Beta"
-      assert mac_beta.tag == "0.11.5-1517"
       assert mac_beta.tag == rel.tag
-
-      assert mac_beta.dmg_sha256 ==
-               "f4672158138fc3907211bee9a31cbf7477a97e3e929dc4b730b422a1d81f7656"
+      assert mac_beta.dmg_sha256 == rel.dmg_sha256
 
       assert mac_beta.app_binary_sha256 ==
-               "9a6d2317accc5ad1c36fcfce42c813a325b4a2195fde084a4c29bf4377d949c3"
+               "513e0555db777664c98fa5ed6729ae7d178096f9de920f1e280f60f42e5a75e2"
 
-      assert mac_beta.cdhash == "c2034dd91c25d7eef3f272748688031c4e5716b9"
-      assert mac_beta.delta_filename == nil
-      assert mac_beta.dmg_size_label == "102 MB"
-      assert mac_beta.delta_size_label == nil
+      assert mac_beta.cdhash == "347c5229d9e7bebd2fefa0c09f2e12dd6ba5a5f6"
+      assert mac_beta.delta_filename == "Cloak1710-1704.delta"
+      assert mac_beta.dmg_size_label == "116 MB"
+      assert mac_beta.delta_size_label == "44.2 MB"
       assert mac_beta.feed_url =~ "beta-appcast.xml"
 
-      win = Cloak.windows_beta_release()
+      win = Cloak.fallback_release(:windows)
       assert win.version == "0.11.5"
       assert win.channel == "Beta"
       assert win.tag == "windows-0.11.5"
@@ -767,7 +737,7 @@ defmodule RegentsWeb.CloakHardeningTest do
 
       assert win.update_feed_url =~ "windows/beta-update.json"
 
-      lin = Cloak.linux_beta_release()
+      lin = Cloak.fallback_release(:linux)
       assert lin.version == "0.11.5"
       assert lin.channel == "Beta"
       assert lin.tag == "linux-0.11.5"
@@ -787,9 +757,10 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert lin.rpm_arm64_sha256 ==
                "b32faa13b087a5f0423cec394e496d5a4efd59aa6d5daf2cf910cd2d102abbe6"
 
+      current = Cloak.release_checksums()
       install_md = Cloak.install_markdown()
-      assert install_md =~ rel.tag
-      assert install_md =~ rel.dmg_sha256
+      assert install_md =~ current.tag
+      assert install_md =~ current.dmg_sha256
       assert install_md =~ mac_beta.tag
       assert install_md =~ mac_beta.dmg_sha256
       assert install_md =~ mac_beta.cdhash
@@ -808,7 +779,35 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert Enum.any?(body["remotes"], &(&1["url"] =~ "/mcp/docs"))
     end
 
-    test "GET /cloak adapts the primary Download CTA and build facts line by OS profile, omits topbar CTA, and renders 5 platform logos + video showcase" do
+    test "Cloak only offers desktop apps on its download page and in Markdown" do
+      android = Cloak.android_beta_release()
+      assert android.tag == "v3.0.0-beta.9"
+      assert Regex.match?(~r/\A[0-9a-f]{64}\z/, android.apk_sha256)
+      ios = Cloak.ios_beta_release()
+      assert ios.testflight_url == "https://testflight.apple.com/join/3m3VVGjF"
+
+      assert Map.keys(Cloak.platform_releases()) |> Enum.sort() == ~w(linux mac windows)
+
+      for os <- ["ios", "android"] do
+        html = render_component(&CloakLive.download_hub/1, visitor_os: os)
+
+        assert Regex.scan(~r/data-hub-os-btn="(\w+)"/, html, capture: :all_but_first) ==
+                 [["mac"], ["windows"], ["linux"]]
+
+        for text <- [html, Cloak.download_hub_markdown(), Cloak.markdown()] do
+          refute text =~ android.apk_url
+          refute text =~ android.apk_sha256
+          refute text =~ android.release_url
+          refute text =~ ios.testflight_url
+          refute text =~ "TestFlight"
+          refute text =~ "cloak-hub-qr"
+          refute text =~ "iPhone"
+          refute text =~ "Android"
+        end
+      end
+    end
+
+    test "GET /cloak offers three desktop platforms and directs phone visitors to the desktop choices" do
       cases = [
         {"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)", nil, "Download for Mac",
          "/cloak/download/mac", "Apple silicon, macOS 26+"},
@@ -816,10 +815,10 @@ defmodule RegentsWeb.CloakHardeningTest do
          Cloak.windows_beta_release().exe_url, "Windows 11 x64"},
         {"Mozilla/5.0 (X11; Linux x86_64)", ~s("Linux"), "Download for Linux", "/cloak/download",
          "Ubuntu, Debian, Fedora, Arch), x64 &amp; ARM64"},
-        {"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", nil, "Download for iPhone",
-         "/mobile", "iOS 2.0.0 (Build 24) Public TestFlight, iOS 18+"},
-        {"Mozilla/5.0 (Linux; Android 15; Pixel 9)", ~s("Android"), "Download for Android",
-         Cloak.android_beta_release().apk_url, "ARM64 APK"}
+        {"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", nil, "Desktop downloads",
+         "/cloak/download#platforms", "Mac, Windows, and Linux"},
+        {"Mozilla/5.0 (Linux; Android 15; Pixel 9)", ~s("Android"), "Desktop downloads",
+         "/cloak/download#platforms", "Mac, Windows, and Linux"}
       ]
 
       for {ua, ch_platform, expected_label, expected_href, expected_facts} <- cases do
@@ -841,6 +840,12 @@ defmodule RegentsWeb.CloakHardeningTest do
         assert resp.resp_body =~ "Other OS Versions"
         refute resp.resp_body =~ "Free macOS, Windows &amp; Linux app · MIT open source"
         assert resp.resp_body =~ ~s(id="cloak-hero-platforms")
+
+        assert Regex.scan(~r/data-os-badge="(\w+)"/, resp.resp_body, capture: :all_but_first) ==
+                 [["mac"], ["windows"], ["linux"]]
+
+        refute resp.resp_body =~ "Download for iPhone"
+        refute resp.resp_body =~ "Download for Android"
         assert resp.resp_body =~ "/images/cloak/cloak-app-tour.mp4"
         assert resp.resp_body =~ "/images/cloak/cloak-app-local.jpg"
         assert resp.resp_body =~ "cloak-stage-tab-local"
@@ -857,8 +862,9 @@ defmodule RegentsWeb.CloakHardeningTest do
 
       assert resp.status == 200
       manifest = Jason.decode!(resp.resp_body)
+      pinned = "priv/cloak/capability-manifest.v1.json" |> File.read!() |> Jason.decode!()
       assert manifest["schemaVersion"] == 2
-      assert manifest["releases"]["macos"]["version"] == "0.11.1"
+      assert manifest["releases"] == pinned["releases"]
       assert manifest["releases"]["macos"]["channel"] == "stable"
       assert manifest["formalSummary"]["tlaModels"] == 50
       assert manifest["formalSummary"]["tlaConfigs"] == 233

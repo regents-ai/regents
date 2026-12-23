@@ -295,10 +295,10 @@ function makeMediaQuery(matches) {
 }
 
 // ---------------------------------------------------------------------------
-// R20: Download hub recommends iOS on desktop-UA touch iPads & sticks on update
+// R20: Download hub only offers desktops, even to an iPad with a Mac user agent
 // ---------------------------------------------------------------------------
 
-test("R20: desktop-UA touch iPad selects ios over server data-hub-os=mac, unknown falls back to server, and user override sticks across updated()", (t) => {
+test("R20: desktop-UA touch iPad gets desktop choices, unknown falls back to server, and user override sticks across updated()", (t) => {
   const releases = {
     mac: {
       id: "mac",
@@ -345,21 +345,6 @@ test("R20: desktop-UA touch iPad selects ios over server data-hub-os=mac, unknow
       primary_external: true,
       icon: "linux",
     },
-    ios: {
-      id: "ios",
-      name: "iPhone & iPad",
-      short: "iOS",
-      channel: "Beta",
-      version: "0.10.10",
-      tag: "ios",
-      min_os: "iOS 18+",
-      package_label: "TestFlight",
-      signing: "Apple TestFlight",
-      primary_label: "Join TestFlight",
-      primary_href: "https://testflight.apple.com/join/example",
-      primary_external: true,
-      icon: "apple",
-    },
   }
 
   function buildHub(serverOs = "mac") {
@@ -403,18 +388,17 @@ test("R20: desktop-UA touch iPad selects ios over server data-hub-os=mac, unknow
       maxTouchPoints: 5,
     },
   })
-  assert.equal(detectBrowserOs(), "ios")
+  assert.equal(detectBrowserOs(), "desktop")
 
   const hub = buildHub("mac")
   const hookCtx = {el: hub.root}
   CloakDownloadHub.mounted.call(hookCtx)
 
-  assert.equal(hub.root.dataset.hubOs, "ios")
-  assert.equal(hub.ctaLabel.textContent, "Join TestFlight")
-  assert.equal(hub.cta.href, "https://testflight.apple.com/join/example")
-  assert.equal(hub.metaOs.textContent, "iPhone & iPad")
-  assert.equal(hub.cards.find((c) => c.dataset.platformCard === "ios").dataset.recommended, "true")
-  assert.equal(hub.cards.find((c) => c.dataset.platformCard === "mac").dataset.recommended, "false")
+  assert.equal(hub.root.dataset.hubOs, "mac")
+  assert.equal(hub.ctaLabel.textContent, "Download for Mac")
+  assert.equal(hub.cta.href, "/cloak/download/mac")
+  assert.equal(hub.metaOs.textContent, "macOS")
+  assert.equal(hub.cards.find((c) => c.dataset.platformCard === "mac").dataset.recommended, "true")
 
   // 2) User explicitly clicks Windows tab, then LiveView patches DOM back to server data-hub-os="mac"
   const winBtn = hub.osBtns.find((b) => b.dataset.hubOsBtn === "windows")

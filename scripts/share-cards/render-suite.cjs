@@ -154,6 +154,8 @@ const PALETTES = {
   }
 };
 
+const CLOAK_HEADLINE = ["Local AI.", "Cloud power.", "Private money."];
+
 const CARDS = [
   {
     key: "home",
@@ -180,11 +182,15 @@ const CARDS = [
     key: "cloak",
     brand: "Cloak",
     route: "regents.sh/cloak",
-    headline: ["Your computer can", "be your AI."],
-    sqHeadline: ["Your computer", "can be", "your AI."],
-    pills: ["Local AI", "Private Cloud", "Private Money"],
-    sqPills: ["Local AI", "Private Cloud"],
+    headline: CLOAK_HEADLINE,
+    pills: ["Mac", "Windows", "Linux", "Mobile"],
+    sqPills: ["Desktop", "Mobile"],
     palette: PALETTES.cloak
+  },
+  {
+    key: "cloak-releases",
+    route: "regents.sh/cloak/releases",
+    headline: CLOAK_HEADLINE
   },
   {
     key: "cloak-download",
@@ -351,7 +357,7 @@ const GITHUB_CARDS = [
     key: "cloak",
     brand: "regents-ai/cloak",
     route: "regents.sh/cloak",
-    headline: ["Your computer can", "be your AI."],
+    headline: CLOAK_HEADLINE,
     pills: ["Local AI", "Cloak Incognito", "TEE & Tor", "MIT"],
     palette: PALETTES.cloak
   },
@@ -468,7 +474,69 @@ const FONT_CSS = `
 @font-face { font-family: "Geist Mono"; src: url("file://${fontDir}/GeistMono-Regular.woff2") format("woff2"); font-weight: 400; }
 `;
 
+function buildCloakReleasesHtml(card, width, height) {
+  const square = width === height;
+  const marks = [
+    "releases/apple.png", "releases/google-deepmind.png", "releases/qwen.png",
+    "logos/openrouter.svg", "logos/aztec.svg", "logos/boundless-light.svg", "logos/chutes-light.svg", "logos/darkbloom.svg",
+    "logos/antseed-light.svg", "logos/tacit-light.svg", "logos/molecule-light.svg", "logos/arkhai.svg", "logos/privacy-pools-light.svg"
+  ];
+  const tiles = marks.map(file =>
+    `<div><img alt="" src="file://${root}/platform/priv/static/images/cloak/${file}"></div>`
+  ).join("");
+  return `<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<style>
+${FONT_CSS}
+* { box-sizing: border-box; }
+body {
+  margin: 0; width: ${width}px; height: ${height}px;
+  color: #122f59; background: #f7f5ed; font: 500 24px "Geist", sans-serif;
+  display: grid; grid-template-rows: auto 1fr auto;
+  padding: ${square ? "28px 34px" : "42px 60px"};
+}
+header, footer { display: flex; justify-content: space-between; align-items: center; }
+header { padding-bottom: 23px; border-bottom: 1px solid #97a5b7; }
+header b { display: flex; align-items: center; gap: .3em; font-size: 45px; font-weight: 660; letter-spacing: -.06em; }
+header svg { width: 1.2em; }
+header span { font: 400 24px "Geist Mono", monospace; letter-spacing: -.045em; }
+main { display: flex; justify-content: space-between; align-items: center; }
+h1 { font: 400 ${height === 800 ? 97 : 93}px/1.015 "Geist Serif", serif; margin: 0; letter-spacing: -.055em; }
+.crown {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 445px;
+  position: relative; isolation: isolate;
+}
+.crown:before {
+  content: ""; position: absolute; inset: -70px -50px; z-index: -1;
+  background: radial-gradient(circle, #224f994f 1.2px, transparent 1.6px) center/12px 12px;
+  mask-image: radial-gradient(ellipse, black 35%, transparent 75%);
+}
+.crown div { display: grid; place-items: center; aspect-ratio: 1; border-radius: 6%; background: #224ba5; }
+.crown div:nth-child(2) { grid-column: 3; }
+.crown div:nth-child(3) { grid-column: 5; }
+.crown div:nth-child(-n+3) { background: #3165ef; }
+.crown div:nth-child(n+9) { background: #173566; }
+.crown img { width: 57%; height: 57%; object-fit: contain; filter: brightness(0) invert(1); }
+footer { padding-top: 22px; border-top: 1px solid #97a5b7; letter-spacing: -.025em; }
+footer span:last-child { font-weight: 600; }
+@media (max-width: 600px) {
+  header { padding-bottom: 12px; }
+  header b { font-size: 34px; }
+  header span, footer { font-size: 18px; }
+  main { flex-direction: column; justify-content: center; gap: 24px; }
+  h1 { font-size: 66px; text-align: center; }
+  .crown { width: 303px; gap: 4px; }
+  .crown:before { inset: -25px -65px; }
+  footer { padding-top: 12px; }
+}
+</style>
+<header><b>${crownSvg("currentColor")} Cloak</b><span>v0.12.0</span></header>
+<main><h1>${card.headline.map(escapeHtml).join("<br>")}</h1><div class="crown">${tiles}</div></main>
+<footer><span>${card.route}</span><span>81 projects</span></footer></html>`;
+}
+
 function buildWideHtml(card, width, height) {
+  if (card.key === "cloak-releases") return buildCloakReleasesHtml(card, width, height);
   const pal = card.palette;
   const isFarcaster = height === 800;
   const isGitHub = width === 1280;
@@ -476,7 +544,7 @@ function buildWideHtml(card, width, height) {
     .map((p) => `<span class="prod">${escapeHtml(p)}</span>`)
     .join(`<span class="pipe"></span>`);
   const longestLine = Math.max(...card.headline.map((l) => l.length));
-  const headlineSize = isFarcaster
+  const headlineSize = card.headline.length === 3 && !isFarcaster ? 94 : isFarcaster
     ? (longestLine > 17 ? 104 : 114)
     : (longestLine > 17 ? 94 : 104);
   const pillFontSize = card.pills.length >= 4 ? 25 : card.pills.length === 3 ? 27 : 30;
@@ -635,6 +703,7 @@ body {
 }
 
 function buildSquareHtml(card) {
+  if (card.key === "cloak-releases") return buildCloakReleasesHtml(card, 600, 600);
   const pal = card.palette;
   const lines = card.sqHeadline || card.headline;
   const pills = card.sqPills || card.pills.slice(0, 3);

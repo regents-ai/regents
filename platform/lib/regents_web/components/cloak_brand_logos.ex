@@ -30,6 +30,7 @@ defmodule RegentsWeb.Components.CloakBrandLogos do
     malibu.png
     molecule-dark.svg
     molecule-light.svg
+    nanocode.png
     near-ai.svg
     opengradient-dark.svg
     opengradient-light.svg
@@ -188,6 +189,12 @@ defmodule RegentsWeb.Components.CloakBrandLogos do
       file: "venice.png",
       surface: :full,
       label: "Venice"
+    },
+    "nanocode" => %{
+      kind: :single,
+      file: "nanocode.png",
+      surface: :full,
+      label: "Nanocode"
     },
     "near" => %{
       kind: :single,
@@ -831,7 +838,7 @@ defmodule RegentsWeb.Components.CloakBrandLogos do
   end
 
   defp vector_mark(%{id: id} = assigns)
-       when id in ["muse-glimmer", "nanocode", "zama", "monerium", "gnosis-vpn", "native-signer"] do
+       when id in ["muse-glimmer", "zama", "monerium", "gnosis-vpn", "native-signer"] do
     ~H"""
     <svg
       class="cloak-ig-mark"
@@ -847,8 +854,6 @@ defmodule RegentsWeb.Components.CloakBrandLogos do
       <%= case @id do %>
         <% "muse-glimmer" -> %>
           <path d="M10 3c.7 6.6 2.4 8.3 9 9-6.6.7-8.3 2.4-9 9-.7-6.6-2.4-8.3-9-9 6.6-.7 8.3-2.4 9-9ZM19 2v5m-2.5-2.5h5" />
-        <% "nanocode" -> %>
-          <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />
         <% "zama" -> %>
           <path d="M19 11V8l-6-6H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h3M13 2v6h6M14 16v-2a2.5 2.5 0 0 1 5 0v2" />
           <rect x="12" y="16" width="9" height="6" rx="1.5" />

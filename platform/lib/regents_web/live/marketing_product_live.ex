@@ -32,7 +32,10 @@ defmodule RegentsWeb.MarketingProductLive do
   @impl true
   def mount(_params, session, socket) do
     product = socket.assigns.live_action
-    cloak_route? = product in [:cloak, :cloak_download_hub, :cloak_download, :cloak_install]
+
+    cloak_route? =
+      product in [:cloak, :cloak_releases, :cloak_download_hub, :cloak_download, :cloak_install]
+
     cloak_checksums = if cloak_route?, do: Cloak.release_checksums(), else: nil
     cloak_platform_releases = if cloak_route?, do: Cloak.platform_releases_snapshot(), else: nil
     ios_route? = product == :ios
@@ -154,6 +157,7 @@ defmodule RegentsWeb.MarketingProductLive do
   defp maybe_assign_product_structured_data(socket, _product, checksums),
     do: assign(socket, :structured_data, Cloak.structured_data(checksums))
 
+  defp product_path(:cloak_releases), do: "/cloak/releases"
   defp product_path(:cloak_download_hub), do: "/cloak/download"
   defp product_path(:cloak_download), do: "/cloak/download/mac"
   defp product_path(:cloak_install), do: "/cloak/install"
@@ -178,7 +182,7 @@ defmodule RegentsWeb.MarketingProductLive do
   # DMG filename, checksum, and `shasum` command always match the exact file
   # `.AutoDownload` started downloading at mount.
   defp maybe_refresh_cloak_release(socket, product)
-       when product in [:cloak, :cloak_download_hub, :cloak_install] do
+       when product in [:cloak, :cloak_releases, :cloak_download_hub, :cloak_install] do
     if connected?(socket) do
       socket
       |> maybe_start_async(:cloak_latest_release, not Cloak.latest_release_fresh?(), fn ->
@@ -238,14 +242,10 @@ defmodule RegentsWeb.MarketingProductLive do
   end
 
   @impl true
-  def handle_event("open_cloak_hub_modal", %{"modal" => "qr"}, socket) do
-    {:noreply, assign(socket, cloak_hub_modal: :qr, cloak_hub_platform: "iPhone & iPad")}
-  end
-
   def handle_event("open_cloak_hub_modal", %{"modal" => "updates"} = params, socket) do
     platform =
       case Map.get(params, "platform") do
-        name when name in ["Windows", "Linux", "Android"] -> name
+        name when name in ["Windows", "Linux"] -> name
         _ -> "Cloak"
       end
 
@@ -2281,49 +2281,8 @@ defmodule RegentsWeb.MarketingProductLive do
     """
   end
 
-  def render(%{product: :cloak} = assigns) do
-    assigns =
-      assign(
-        assigns,
-        :cloak_cta,
-        Cloak.download_cta(
-          assigns.cloak_visitor_os,
-          assigns.cloak_checksums,
-          assigns.cloak_platform_releases
-        )
-      )
-
-    ~H"""
-    <div id="marketing-cloak" data-marketing-page phx-hook="MarketingPage">
-      <Marketing.symbols />
-      <a class="skip" href="#main">Skip to content</a>
-
-      <Marketing.bar current="cloak" show_cta={false}>
-        <:actions>
-          <CloakLive.github_stars_link stars={@cloak_github_stars} />
-        </:actions>
-      </Marketing.bar>
-      <Marketing.sheet
-        cta_label={@cloak_cta.label}
-        cta_href={@cloak_cta.href}
-        cta_brand
-      />
-
-      <main id="main" class="product-main cloak-marketing-main">
-        <CloakLive.page
-          release_tag={@cloak_release_tag}
-          checksums={@cloak_checksums}
-          platform_releases={@cloak_platform_releases}
-          visitor_os={@cloak_visitor_os}
-        />
-        <div class="frame cloak-marketing-footer">
-          <Marketing.footer current="cloak" huge="Cloak" />
-        </div>
-      </main>
-      <div class="visually-hidden" id="announce" role="status"></div>
-    </div>
-    """
-  end
+  def render(%{product: :cloak} = assigns), do: cloak_marketing(assigns)
+  def render(%{product: :cloak_releases} = assigns), do: cloak_marketing(assigns)
 
   def render(%{product: :cloak_download_hub} = assigns) do
     ~H"""
@@ -2480,6 +2439,57 @@ defmodule RegentsWeb.MarketingProductLive do
   def render(%{product: :siwa_pq} = assigns) do
     ~H"""
     <SiwaPq.page account_control={@account_control} />
+    """
+  end
+
+  defp cloak_marketing(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :cloak_cta,
+        Cloak.download_cta(
+          assigns.cloak_visitor_os,
+          assigns.cloak_checksums,
+          assigns.cloak_platform_releases
+        )
+      )
+
+    ~H"""
+    <div id="marketing-cloak" data-marketing-page phx-hook="MarketingPage">
+      <Marketing.symbols />
+      <a class="skip" href="#main">Skip to content</a>
+
+      <Marketing.bar current="cloak" show_cta={false}>
+        <:actions>
+          <CloakLive.github_stars_link stars={@cloak_github_stars} />
+        </:actions>
+      </Marketing.bar>
+      <Marketing.sheet
+        cta_label={@cloak_cta.label}
+        cta_href={@cloak_cta.href}
+        cta_brand
+      />
+
+      <main id="main" class="product-main cloak-marketing-main">
+        <Cloak.Releases.page
+          :if={@product == :cloak_releases}
+          download_cta={@cloak_cta}
+          checksums={@cloak_checksums}
+          platform_releases={@cloak_platform_releases}
+        />
+        <CloakLive.page
+          :if={@product == :cloak}
+          release_tag={@cloak_release_tag}
+          checksums={@cloak_checksums}
+          platform_releases={@cloak_platform_releases}
+          visitor_os={@cloak_visitor_os}
+        />
+        <div class="frame cloak-marketing-footer">
+          <Marketing.footer current="cloak" huge="Cloak" />
+        </div>
+      </main>
+      <div class="visually-hidden" id="announce" role="status"></div>
+    </div>
     """
   end
 

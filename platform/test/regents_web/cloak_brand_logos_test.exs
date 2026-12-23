@@ -50,7 +50,7 @@ defmodule RegentsWeb.CloakBrandLogosTest do
       on_disk = @logos_dir |> File.ls!() |> Enum.sort()
 
       assert on_disk == canonical
-      assert length(canonical) == 43
+      assert length(canonical) == 44
 
       for filename <- canonical do
         path = Path.join(@logos_dir, filename)
@@ -87,6 +87,9 @@ defmodule RegentsWeb.CloakBrandLogosTest do
   describe "/cloak official logos" do
     test "renders all official logo assets in the integrations gallery and partner bar" do
       body = get_html("/cloak")
+
+      assert body =~
+               ~s(id="cloak-ig-nanocode" class="cloak-gallery__card" href="https://github.com/nanocodexyz/nanocode")
 
       expected_files =
         CloakBrandLogos.logo_files()

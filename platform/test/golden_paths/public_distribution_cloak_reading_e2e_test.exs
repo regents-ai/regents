@@ -404,6 +404,59 @@ defmodule Regents.GoldenPaths.PublicDistributionCloakReadingE2ETest do
   end
 
   describe "Health endpoints, Cloak distribution pages, and VisitLog.session/1" do
+    test "the Cloak release map, download and article are public while the apps are closed" do
+      Application.put_env(:regents, :app_surfaces, false)
+      page = call_endpoint(:get, "/cloak/releases", [{"accept", "text/html"}])
+      assert page.status == 200
+      assert vary_has_accept?(page.resp_headers)
+      [hero, article] = String.split(page.resp_body, ~s(<article id="cloak-release"), parts: 2)
+      assert hero =~ ~s(id="cloak-download")
+      assert hero =~ ~s(name="twitter:card" content="summary_large_image")
+
+      assert hero =~
+               ~s(name="twitter:image" content="#{Endpoint.url()}/images/share/cloak-releases.jpg")
+
+      assert hero =~
+               ~s(property="og:image" content="#{Endpoint.url()}/images/share/cloak-releases.jpg")
+
+      assert hero =~ "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B"
+      assert hero =~ "https://huggingface.co/google/gemma-4-12B-it"
+      assert hero =~ "https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B"
+      assert article =~ "Your laptop can buy AI in the morning and sell it at lunch"
+      assert article =~ ~s(data-copy-url="/cloak/releases.md")
+      assert article =~ "Copy Page as Markdown"
+      assert article =~ "<video"
+      assert article =~ "A good first question"
+
+      md = call_endpoint(:get, "/cloak/releases", [{"accept", "text/markdown"}])
+      assert md.status == 200
+      assert content_type(md) =~ "text/markdown"
+      assert md.resp_body =~ "![Cloak v0.12.0 market map]"
+      assert md.resp_body =~ "[Meta](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)"
+      assert md.resp_body =~ "[IMD](https://explorer.imd.fun/)"
+      [directory, _story] = String.split(md.resp_body, "\n---\n", parts: 2)
+
+      rows =
+        Regex.scan(
+          ~r/^- \[([^\]\n]+)\]\((https:\/\/\S+)\)(?: \([^)\n]+\))? — (\S[^\n]+)$/m,
+          directory,
+          capture: :all_but_first
+        )
+
+      assert length(rows) == 82
+      assert length(Enum.uniq_by(rows, &hd/1)) == 82
+      assert directory =~ "[Nanocode](https://github.com/nanocodexyz/nanocode) (1.0.0)"
+      assert directory =~ "[llama.cpp](https://github.com/ggml-org/llama.cpp) (b13595"
+
+      assert directory =~
+               "[Meta](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B) (Muse Glimmer 1.5 30B)"
+
+      assert directory =~ "[Antseed](https://antseed.com/docs/local-ai/) (CLI 0.1.286+)"
+      assert directory =~ "[Ethereum](https://ethereum.org/what-is-ether/) — "
+      assert md.resp_body =~ "A good first question"
+      assert call_endpoint(:get, "/cloak/releases.md").resp_body == md.resp_body
+    end
+
     test "serves /healthz, /api/v1/health, /cloak, and /changelog/cloak with Mac 0.7.0 Beta (425)" do
       healthz = call_endpoint(:get, "/healthz")
       assert healthz.status == 200

@@ -78,7 +78,7 @@ defmodule RegentsWeb.PublicDocuments do
   | --- | --- | --- |
   #{Enum.map_join(@tools, "\n", &"| `#{&1["name"]}` | #{Map.fetch!(@needs, &1["requires"])} | #{&1["description"]} |")}\
   """
-  @documents ~w(/ /app /about /contact /pricing /privacy /privacy/delete-account /terms /start /cloak /cloak/download /cloak/install /cloak/download/mac /cloak/benchmarks /cloak/vs /cloak/vs/llama-app /cloak/vs/unsloth /cloak/vs/hermes-desktop /cloak/vs/official-websites /cloak/vs/company-web-platforms /cloak/vs/railoxide-wallet /cloak/vs/ollama-open-webui /cloak/vs/lm-studio /cloak/vs/openrouter /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/taskmarket /cloak/guides/taskmarket-advanced /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /mobile /techtree /autolaunch /keyfleet /patchbay /siwa /siwa/security /siwa/pq /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
+  @documents ~w(/ /app /about /contact /pricing /privacy /privacy/delete-account /terms /start /cloak /cloak/releases /cloak/download /cloak/install /cloak/download/mac /cloak/benchmarks /cloak/vs /cloak/vs/llama-app /cloak/vs/unsloth /cloak/vs/hermes-desktop /cloak/vs/official-websites /cloak/vs/company-web-platforms /cloak/vs/railoxide-wallet /cloak/vs/ollama-open-webui /cloak/vs/lm-studio /cloak/vs/openrouter /cloak/guides /cloak/guides/anonymous-cloud-ai /cloak/guides/install-android /cloak/guides/earn-idle-darkbloom /cloak/guides/taskmarket /cloak/guides/taskmarket-advanced /cloak/guides/local-ai-and-library /cloak/guides/radial-command-wheel /cloak/guides/privacy-pools-v2-per-tx-tor /mobile /techtree /autolaunch /keyfleet /patchbay /siwa /siwa/security /siwa/pq /articles /paper-pro-daily /literature /stake /redeem /redeem/gallery) ++
                RegentsWeb.Docs.Pages.paths()
   alias RegentsWeb.{AgentGuides, Changelog}
   alias RegentsWeb.Autolaunch.PublicDocuments, as: AutolaunchDocuments
@@ -134,9 +134,12 @@ defmodule RegentsWeb.PublicDocuments do
     "/cloak" =>
       {"Cloak",
        "Run AI locally on Mac, Windows, and Linux. Compare cloud providers, review Taskmarket jobs and check wallet support for privacy coins."},
+    "/cloak/releases" =>
+      {"Cloak releases · v0.12.0",
+       "Explore 82 projects in the Cloak market map. See how one laptop can use local AI, hire cloud helpers and earn money between jobs."},
     "/cloak/download" =>
       {"Cloak · Download",
-       "Download Cloak for Mac, Windows, Linux, iOS, and Android. Check platform support for offline AI, Taskmarket and privacy coins."},
+       "Download Cloak for Mac, Windows, and Linux. Check platform support for offline AI, Taskmarket and privacy coins."},
     "/cloak/download/mac" =>
       {"Cloak · Download Mac",
        "Your download of Regents Cloak for Apple silicon Mac is starting. Drag Cloak to Applications and find it in the menu bar."},
@@ -298,6 +301,7 @@ defmodule RegentsWeb.PublicDocuments do
   def document("/terms"), do: %{markdown: Regents.Legal.markdown(:terms)}
   def document("/start"), do: %{markdown: RegentsWeb.Account.AgentStart.markdown()}
   def document("/cloak"), do: %{markdown: RegentsWeb.Cloak.markdown()}
+  def document("/cloak/releases"), do: %{markdown: RegentsWeb.Cloak.Releases.markdown()}
   def document("/cloak/download"), do: %{markdown: RegentsWeb.Cloak.download_hub_markdown()}
   def document("/cloak/download/mac"), do: %{markdown: RegentsWeb.Cloak.download_markdown()}
   def document("/cloak/install"), do: %{markdown: RegentsWeb.Cloak.install_markdown()}
@@ -1123,6 +1127,7 @@ defmodule RegentsWeb.PublicDocuments do
     "home" => {"Open Regents", "Regents Labs", "regents", "#14213D"},
     "regents" => {"Open Regents", "Regents Labs", "regents", "#15223C"},
     "cloak" => {"Open Cloak", "Regents Cloak", "cloak", "#1E153E"},
+    "cloak-releases" => {"Read about v0.12.0", "Regents Cloak", "cloak", "#1E153E"},
     "cloak-download" => {"Download Cloak", "Regents Cloak", "cloak", "#1E153E"},
     "techtree" => {"Explore Techtree", "Techtree", "techtree", "#102B20"},
     "keyfleet" => {"Open Keyfleet", "Keyfleet", "keyfleet", "#311912"},
@@ -1181,6 +1186,7 @@ defmodule RegentsWeb.PublicDocuments do
   defp share_card_key("/paper-pro-daily"), do: nil
   defp share_card_key("/paper-pro-daily/map"), do: nil
   defp share_card_key("/"), do: "home"
+  defp share_card_key("/cloak/releases"), do: "cloak-releases"
   defp share_card_key("/cloak/download" <> _), do: "cloak-download"
   defp share_card_key("/cloak/install"), do: "cloak-download"
   defp share_card_key("/cloak" <> _), do: "cloak"
@@ -1226,9 +1232,13 @@ defmodule RegentsWeb.PublicDocuments do
     do:
       "Hope for people, hope for machines: science-fiction book covers placed on a chart of how hopeful each is for humanity and for AI"
 
+  defp share_image_alt("/cloak/releases"),
+    do:
+      "Cloak v0.12.0. Local AI. Cloud power. Private money. Thirteen project logos form the Cloak crown."
+
   defp share_image_alt("/cloak/download" <> _),
     do:
-      "Download Cloak for Mac, Windows, Linux, iOS, and Android. Check platform support for offline AI, Taskmarket and privacy coins."
+      "Download Cloak for Mac, Windows, and Linux. Check platform support for offline AI, Taskmarket and privacy coins."
 
   defp share_image_alt("/cloak/install"), do: share_image_alt("/cloak/download")
 
@@ -2070,6 +2080,7 @@ defmodule RegentsWeb.PublicDocuments do
     "/siwa/security" => ~D[2026-12-12],
     "/siwa/pq" => ~D[2026-12-12],
     "/cloak" => ~D[2026-12-14],
+    "/cloak/releases" => ~D[2026-12-23],
     "/cloak/download" => ~D[2026-12-14],
     "/cloak/download/mac" => ~D[2026-12-14],
     "/cloak/install" => ~D[2026-12-14],
