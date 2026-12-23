@@ -4,7 +4,9 @@ defmodule Boruta.Oauth.Revoke do
   """
 
   alias Boruta.Oauth.Authorization
+  alias Boruta.Oauth.Client
   alias Boruta.Oauth.RevokeRequest
+  alias Boruta.Oauth.Token
 
   @doc """
   Revokes token according to the given `Boruta.Oauth.RevokeRequest`
@@ -16,9 +18,7 @@ defmodule Boruta.Oauth.Revoke do
       })
       :ok
   """
-  @spec token(
-          request :: RevokeRequest.t()
-        ) ::
+  @spec token(request :: RevokeRequest.t()) ::
           :ok
           | {:error, error :: Boruta.Oauth.Error.t()}
           | {:error, error :: String.t()}
@@ -28,7 +28,7 @@ defmodule Boruta.Oauth.Revoke do
         token: value,
         token_type_hint: token_type_hint
       }) do
-    with {:ok, _client} <-
+    with {:ok, %Client{id: owner_id}} <-
            Authorization.Client.authorize(
              id: client_id,
              source: client_source,
@@ -36,7 +36,7 @@ defmodule Boruta.Oauth.Revoke do
            ) do
       value
       |> find_token(token_type_hint)
-      |> revoke_token()
+      |> revoke_token(owner_id)
     end
   end
 
@@ -52,12 +52,12 @@ defmodule Boruta.Oauth.Revoke do
     end
   end
 
-  # Return :ok even for unexisting tokens.
-  defp revoke_token(nil), do: :ok
-
-  defp revoke_token(token) do
+  defp revoke_token(%Token{client: %Client{id: id}} = token, id) when not is_nil(id) do
     with {:ok, _token} <- Boruta.AccessTokensAdapter.revoke(token) do
       :ok
     end
   end
+
+  # Unknown tokens and tokens owned by another client have the same response.
+  defp revoke_token(_token, _client_id), do: :ok
 end
