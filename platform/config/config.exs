@@ -135,7 +135,7 @@ config :regents, :policy_adapters, %{
   site: Regents
 }
 
-config :mime, :types, %{"application/yaml" => ["yaml"]}
+config :mime, :types, %{"application/yaml" => ["yaml"], "text/vtt" => ["vtt"]}
 
 config :regents,
   local_showcase: false,

@@ -982,7 +982,9 @@ defmodule RegentsWeb.Cloak.CloakLive do
           controls
           playsinline
           preload="none"
-        ></video>
+        >
+          <track kind="captions" src={~p"/images/cloak/intro.en.vtt"} srclang="en" label="English" />
+        </video>
       </dialog>
       <script :type={Phoenix.LiveView.ColocatedHook} name=".IntroFilm">
         // Watch opens the film's dialog and plays it. Escape, Close or a press
