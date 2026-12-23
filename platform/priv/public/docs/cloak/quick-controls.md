@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
 Cloak is built so you do not have to switch windows or copy sensitive text into a browser every time you have a quick question or want to check your clipboard before pasting. Three lightweight surfaces keep Local AI, Private Cloud AI, Cloak Incognito status, and your active Security Profile one click or keystroke away: the **Menu Bar Popover**, the **Floating Quick Bar**, and the **6-Sector Apps Radial Command Wheel** (upgraded in `0.11.4` across macOS, Windows, and Linux).
 

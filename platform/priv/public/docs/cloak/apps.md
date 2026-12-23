@@ -1,4 +1,6 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
+
+**Mac beta.** In **Apps**, select one connected app. Check its model, permissions and spending limit before approving a request. You can pause just that app and review its activity here. After a port change, use the address shown in Apps. In **MCP Hub**, preview the servers and protected fields before importing.
 
 **Cloak Incognito** lets a coding assistant use a local model or a cloud provider through `http://127.0.0.1:8742`. It accepts local clients only. An assistant can still contact other services outside Cloak's inference proxy.
 

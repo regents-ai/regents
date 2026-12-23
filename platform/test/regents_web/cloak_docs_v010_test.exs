@@ -6,7 +6,8 @@ defmodule RegentsWeb.CloakDocsV010Test do
   alias RegentsWeb.{Docs, DocsLive, Endpoint, PublicDocuments, RouteCatalog}
   alias RegentsWeb.Docs.Pages
 
-  @release_stamp "Updated for Cloak 0.11.10 (Mac Stable & Beta · 0.11.5 Win/Linux Beta)"
+  @release_stamp "Cloak 0.11.x guide"
+  @mac_beta "Mac 0.12.0-beta.1"
 
   setup_all do
     {:ok, _} = Application.ensure_all_started(:phoenix)
@@ -174,22 +175,24 @@ defmodule RegentsWeb.CloakDocsV010Test do
         assert md_conn.status == 200, "expected Markdown 200 for #{path}.md"
         assert get_resp_header(md_conn, "content-type") |> hd() =~ "text/markdown"
 
-        assert md_conn.resp_body =~ "**#{@release_stamp}**"
+        target = PublicDocuments.url("/docs/cloak#mac-beta")
+        assert md_conn.resp_body =~ "**#{@release_stamp}** · [#{@mac_beta}](#{target})"
       end
     end
   end
 
   describe "Interactive <details> dropdown rendering, sanitization, and search/TOC exclusion" do
     test "renders the release stamp and intact <details class=\"docs-agent-details\"> dropdown on every Cloak page" do
-      stamp = @release_stamp |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
-
       for path <- @all_cloak_paths do
         read = DocsLive.read(path)
         html = Phoenix.HTML.safe_to_string(read.html)
 
-        assert html =~ "<strong>#{stamp}</strong>", "missing rendered release stamp on #{path}"
-
         frag = Floki.parse_fragment!(html)
+        stamp = Floki.find(frag, "blockquote:first-child p") |> List.first()
+
+        assert Floki.text(stamp) == "#{@release_stamp} · #{@mac_beta}",
+               "missing rendered release stamp on #{path}"
+
         assert [detail] = Floki.find(frag, "details.docs-agent-details")
 
         summary = Floki.find([detail], "summary") |> Floki.text() |> String.trim()

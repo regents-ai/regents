@@ -1,10 +1,12 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
+
+**Mac beta.** Leaving **Private** clears sensitive details while the rest of Cloak stays open. **Lock** locks the whole app. Check the network and required downloads on the integration page. Zcash requires a verified helper and is unavailable without it.
 
 Open **Private** to check which wallets and networks your build supports. Before funding a wallet, read the [backup guide](/docs/cloak/wallets). The encrypted `.cloakvault` archive excludes shielded recovery phrases.
 
 > **Do NOT Send Funds to `ERC-5564` Stealth (`st:`) Addresses:** Incoming `ERC-5564` Announcement scanning and stealth-address sweeping are **not implemented yet** in Cloak. Never receive or withdraw funds into an `st:` stealth address—use a fresh regular `0x` ephemeral wallet managed by Cloak instead so funds remain recoverable.
 
-> **Beta, audit & BN254 honesty:** Regents Cloak (`{{cloak_docs_release}}`) is open-source beta software that has **not** completed an independent third-party cryptographic security audit. Both Privacy Pools v2 and RAILGUN use Groth16 proofs over BN254—following the [Ethereum Foundation BN254 security warning ↗](https://blog.ethereum.org/2026/12/06/bn254-security-warning) (December 6, 2026), keep shielded balances modest (`$5–$50`), accept the in-app **Beta Terms** modal before unlocking Private Funds, and back up your recovery vault immediately ([`.cloakvault`](/docs/cloak/wallets)).
+> **Beta, audit & BN254 honesty:** Regents Cloak is open-source beta software that has **not** completed an independent third-party cryptographic security audit. Both Privacy Pools v2 and RAILGUN use Groth16 proofs over BN254—following the [Ethereum Foundation BN254 security warning ↗](https://blog.ethereum.org/2026/12/06/bn254-security-warning) (December 6, 2026), keep shielded balances modest (`$5–$50`), accept the in-app **Beta Terms** modal before unlocking Private Funds, and back up your recovery vault immediately ([`.cloakvault`](/docs/cloak/wallets)).
 
 In Cloak 0.12.0, open **Private** and choose a tool for the task.
 

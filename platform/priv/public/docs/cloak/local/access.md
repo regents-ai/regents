@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
 Start with the smallest folder that contains the material you need. In **Local → Offline Packs → Local Access**, approve the folder for a local chat. Check the active [project](/docs/cloak/local/projects) before searching.
 

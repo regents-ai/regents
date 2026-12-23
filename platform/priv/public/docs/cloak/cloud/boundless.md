@@ -1,4 +1,6 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
+
+**Mac beta.** Choose **Base** or **Tempo** before browsing models. Both use the same Boundless address, with separate balances on each network. **Copy** copies the full address. **Export** reveals the private key after verification. If a payment is pending after a restart, check its receipt before sending another request.
 
 **[Boundless](https://boundless.network)** gives you frontier cloud models—including **Anthropic Claude** and top reasoning models—inside Cloak across three rails: **Tempo `USDC.e` (MPP)**, **Base `USDC` (x402)**, and a **Boundless API Key**. Pay per prompt without a card or subscription, or save **20% on prepaid Boundless LLM plans** with promo code **`CLOAK`** ([claim 20% off](https://inference.boundless.network/plans?promo=CLOAK))—all behind Cloak's automatic secret blocking, local PII masking, and optional Tor routing.
 

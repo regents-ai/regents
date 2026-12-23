@@ -1,6 +1,16 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
 Regents Cloak ships native installers for **macOS** (Apple silicon), **Windows** (`x64`), and **Linux** (`x64` and `ARM64`), plus **iOS** and **Android** mobile companions. Choose your platform on the [download page](/cloak/download). Before opening a file, check its exact name and SHA-256 against the matching [release on GitHub](https://github.com/regents-ai/cloak/releases).
+
+## Mac beta
+
+To try **{{cloak_docs_release}}** on Apple silicon, open **Settings → General → Update Channel** in 0.11.x. Choose **Beta**, then **Check for Updates**. **Current Stable** shows the stable release even when you choose Beta. You can also [download the signed beta disk image](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.1-2581).
+
+1. Back up your data and finish any running tasks before updating.
+2. In the beta, open **Local → Archive → Chats from Cloak 0.11.x**. Leave **Source folder** blank for the default location. Choose **Import chats**.
+3. Check the import result and reopen a conversation. Cloak keeps the originals. Keep your backup and check model, privacy and app permissions before resuming work.
+
+The chat import covers messages. Check each provider and wallet separately before using it. The steps below describe the 0.11.x release.
 
 ## Published Desktop Support Matrix & Scope Boundaries
 
@@ -178,7 +188,7 @@ Install Cloak on your Mac Studio (or Windows GPU desktop) for heavy local `Qwen4
 
 **Written for agents:**
 
-- **Docs release target:** `{{cloak_docs_release}}`.
+- **Desktop preview:** `{{cloak_docs_release}}`.
 - **Canonical download & verification endpoints:**
   - Web hub & checksums: `https://regents.sh/cloak/download`, `https://regents.sh/cloak/install`, `https://regents.sh/cloak/download/mac`.
   - Release feed: `https://github.com/regents-ai/cloak/releases/download/<tag>/SHA256SUMS.txt` + `checksums.json` (never floating "latest" mutable download URLs).

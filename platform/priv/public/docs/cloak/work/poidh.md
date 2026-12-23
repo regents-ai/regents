@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
 **POIDH** (**Work → POIDH**) lets you browse open proof bounties, verify them directly against POIDH v3 contracts on Ethereum, Base, and Arbitrum, and scrub metadata and secrets from your proof files on your computer—all with zero wallet custody.
 

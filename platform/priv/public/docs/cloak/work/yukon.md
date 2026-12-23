@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
 **Yukon Research Workbench** (**Work → Yukon** in Cloak `0.11.0` Beta) brings reproducible benchmark analysis, read-only local repository inspection, offline **Privacy Shield** secret scanning, and Cross-Cloak navigation directly into Regents Cloak—without ever auto-executing coding agents or spawning the `yukon` CLI in the background.
 

@@ -1,4 +1,6 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
+
+**Mac beta.** Open the model picker, search by name and choose **Compare** on two models. To try a different model, remove one first. If saving fails, choose **Retry save** to keep the conversation without resending the question.
 
 Open **Chat** with `⌘⌥1` on Mac or `Ctrl+Alt+1` on Windows and Linux. Check the selected model and where it runs before sending a message.
 

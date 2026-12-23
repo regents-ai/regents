@@ -1,4 +1,6 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
+
+**Mac beta.** Search Settings to find a shortcut, theme or privacy control. When changing shortcuts, keep the recording window active. **Quick Bar** opens and closes with the same shortcut.
 
 Open **Settings** with `⌘,` on Mac or `Ctrl+,` on Windows and Linux. Search for the setting that matches your task.
 

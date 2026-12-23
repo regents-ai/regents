@@ -1,4 +1,6 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
+
+**Mac beta.** Start an Agent task on a copy of a file. In **Local → Skycloak**, choose **Pause** and wait for the task to pause. Use **Step Once** to let it continue one step, **Redirect** to change the instructions or **Stop** to end it. Review the proposed edit in the original chat before saving.
 
 **Projects** (**Local → Inbox & Profile → Memory & Projects** and **Settings / Projects**) keeps each client engagement, codebase, or research topic cleanly isolated. Activating a Project switches three things across Cloak at once: which local **folders** are searchable, which **Private Words** Cloak's firewall masks before cloud sends, and which **preferred route & model override** Connected Apps (Cloak Incognito) uses.
 

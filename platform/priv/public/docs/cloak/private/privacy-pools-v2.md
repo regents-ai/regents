@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
 [Privacy Pools v2](https://docs.privacypools.com/introduction/what-is-pp-v2) lets you prove a deposit belongs to an eligible set without naming that deposit in a normal withdrawal. Funding and withdrawal transactions still leave public records.
 

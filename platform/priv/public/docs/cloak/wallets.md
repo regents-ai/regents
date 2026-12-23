@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
 Cloak stores wallet keys on your device. Regents cannot restore them for you. Before you move computers or clear app data, check every wallet you use.
 
@@ -107,7 +107,7 @@ Funding **Anon Inference (`zkAPI`)** is a **two-step** flow:
 
 **Written for agents:**
 
-- **Version & build refs:** `{{cloak_version}}`, tag `{{cloak_tag}}`, release docs `{{cloak_docs_release}}`.
+- **Version & build refs:** `{{cloak_version}}`, tag `{{cloak_tag}}`, desktop preview `{{cloak_docs_release}}`.
 - **Custody stores by OS:** macOS Data Protection Keychain (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, `367G3Z7G3J.sh.regents.cloak`, no iCloud sync); Windows DPAPI; Linux Freedesktop Secret Service (`oo7`) + `systemd --user` expiry timer.
 - **File formats & invariants:** `.cloakvault` encrypted archive (`0o600`), `wallet.seal` non-destructive Taskmarket sealing, Tempo `T14` unused root key retirement, `ArcBridgeJournal` (`5042` Arc Mainnet), `allocated_unfunded` persistence (`EphemeralAllocationAndAck.tla`), isolated Zcash ZIP-32 / SQLCipher (`ZcashWalletLifecycle.tla`).
 - **Critical constraints:** Zero seed export for `pay/disk.img` (zkAPI must withdraw + transfer out); 30-day zkAPI expiry requires running/awake machine; RAILGUN uses `hardware_derived_software` USB custody (spending proofs generated locally, not on hardware screen); native Clear-Signing is `Live scan · preview revoke` on `0.11.0-1188` with zero `mkcert`/`/etc/hosts`/webview and USB HID framing verified on mock vectors only (not yet on real physical Ledger/Trezor hardware); CoW/Across swaps remain preview-only (`isMainnetPreviewOnly`); Zcash mainnet gated.

@@ -3306,6 +3306,49 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "desktop-0-12-0-beta-1",
+          "date": "2026-12-23",
+          "version": "Mac 0.12.0-beta.1 (2581)",
+          "title": "Compare models and steer local agents on Mac",
+          "summary": "Try the new desktop interface on Apple silicon. In Settings → General, choose Beta under Update Channel and select Check for Updates.",
+          "improvements": [
+            "Compare two models in Chat and follow a connected app’s request in Apps.",
+            "Pause a local task, step through it or stop it in Skycloak. Review the proposed changes before saving.",
+            "Copy chat history from 0.11.x in Local → Archive. The original conversations stay in place."
+          ],
+          "fixes": [
+            "Keep each redirect with its own running task.",
+            "Keep the transaction hash when verifying a Boundless receipt after reopening Cloak."
+          ]
+        },
+        {
+          "id": "mac-0-11-12-stable-1772",
+          "date": "2026-12-22",
+          "version": "Mac 0.11.12 Stable (1772)",
+          "title": "Direct Blackthorn access and easier Antseed setup",
+          "summary": "Connect directly to Arcium Blackthorn and see the updated Boundless privacy information for each payment method.",
+          "improvements": [
+            "Go back from an integration with the Back arrow."
+          ],
+          "fixes": [
+            "Import Antseed Colony settings from shell variables or a ZIP file."
+          ]
+        },
+        {
+          "id": "mac-0-11-11-stable-1766",
+          "date": "2026-12-21",
+          "version": "Mac 0.11.11 Stable & Beta (1766)",
+          "title": "Blackthorn, Monerium and more local models",
+          "summary": "Use Arcium Blackthorn for cloud inference, explore Monerium in Private and find shared models in the NostrFace catalog.",
+          "improvements": [
+            "Review structured agent actions and hardware wallet requests.",
+            "Stage media for Taskmarket and browse larger lists in Yukon."
+          ],
+          "fixes": [
+            "Keep controls in view when a window is narrow."
+          ]
+        },
+        {
           "id": "mac-0-11-10-stable-1710",
           "date": "2026-12-21",
           "version": "Mac 0.11.10 Stable & Beta (1710)",

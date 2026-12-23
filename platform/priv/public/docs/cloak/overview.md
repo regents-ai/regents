@@ -1,8 +1,21 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
 Cloak is a free, open-source desktop app for working with AI. Start with a file on your computer. You can check an answer against the original, get a second opinion from a cloud model or prepare a piece of work for someone else.
 
-**New to Cloak?** [Download the app](/cloak/download) and follow the [setup guide](/docs/cloak/install). The version above identifies the guide. Check the download page for the latest build on your platform.
+**New to Cloak?** [Download the app](/cloak/download) and follow the [setup guide](/docs/cloak/install). Check the download page for the latest build on your platform.
+
+## Mac beta
+
+**{{cloak_docs_release}}** brings Chat, Local, Cloud, Apps, Private and Work into one desktop interface. This first beta is for Apple silicon. The rest of this guide describes 0.11.x.
+
+Open **Settings → General**, set **Update Channel** to **Beta**, then select **Check for Updates**. The **Current Stable** number still shows the stable release. You can also [download the Mac beta](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.1-2581).
+
+1. Open **Local** and choose an installed model. Send a short message in **Chat** before connecting a provider.
+2. Try a folder task with a copy of a document. Open **Local → Skycloak** to pause before the next step, redirect the task or stop it. Review the proposed changes in Chat.
+3. In **Apps**, review which tools a connected app can use and set a spending limit before trying paid inference. You can pause access there.
+4. Moving from 0.11.x? Keep your original data. Choose **Local → Archive → Import chats**. Reopen a conversation to check the copy.
+
+See [what changed](/changelog/cloak) and [how to upgrade](/docs/cloak/install#mac-beta). An integration can appear in the gallery before its helper, account or device is ready. Check its setup screen for availability on this computer.
 
 ## Four modes
 
@@ -52,7 +65,7 @@ Cloak’s [connection settings](/docs/cloak/settings/security) were inspired by 
 
 **For connected agents**
 
-- Read the [capability manifest](/cloak/capabilities.json) for platform support and the [technical reference](/docs/cloak/reference) for commands. Compare the installed version with the guide’s {{cloak_docs_release}} baseline.
+- Read the [capability manifest](/cloak/capabilities.json) for platform support and the [technical reference](/docs/cloak/reference) for commands. Check your installed version before following platform-specific instructions.
 - Cloak Incognito listens on `http://127.0.0.1:8742`. [Model requests and context grants](/docs/cloak/apps) carry different permissions. Ask for only the project material needed for the current task.
 - Check the active connection profile. `Local only` limits Cloak to local work. `Anon only` permits supported Tor routes on Mac. `All modes` can include direct provider connections.
 - Report whether a result is a draft, pending approval, submitted or confirmed. For an unknown payment result, keep the original reference and check its status before another attempt. Never ask for recovery words.

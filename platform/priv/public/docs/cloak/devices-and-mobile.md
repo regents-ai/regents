@@ -1,4 +1,6 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
+
+**Mac beta.** Check phone pairing before starting a handoff. Approving a Guardian backup stages an encrypted copy. Confirm delivery on the phone before clearing the staged copy.
 
 Cloak's **Your Devices** architecture connects Cloak Desktop (macOS, Windows, Linux) with **Regents Mobile** (iOS & Android) over direct LAN or Tailscale using strict separation between **device identity pairing**, **short-lived scoped grants**, and **exact-effect approvals (`ApprovalBindingV3`)**.
 

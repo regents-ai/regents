@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
 This quickstart gets **Claude Code**, **Codex**, **OpenCode**, **Goose**, **Hermes 1.0**, **Prime Agent**, **Grok Build**, or any OpenAI/Anthropic SDK running safely through **Cloak Incognito** (`http://127.0.0.1:8742`, `acceptLocalOnly = true`, cross-site browser `Origin` headers rejected) with **Private Data Mask**, per-app **Spend Guardrails**, and all built-in local and cloud routing rails (`Local ($0)`, `NEAR TEE`, `Venice`, `Boundless / Tempo`, `zkAPI Anon`, plus Cloak `0.10.6`'s expanded cloud providers).
 
@@ -20,7 +20,7 @@ Read [Trust Boundaries & Verification]({{origin}}/docs/trust-boundaries) for the
 
 ## 1. Prerequisites & Lifecycle
 
-- **App running & unlocked:** Regents Cloak (`{{cloak_docs_release}}`) must be running with your device keystore unlocked for `http://127.0.0.1:8742` to listen (port configurable under **Settings → Developer**).
+- **App running & unlocked:** Regents Cloak must be running with your device keystore unlocked for `http://127.0.0.1:8742` to listen (port configurable under **Settings → Developer**).
 - **When you do NOT need to press Start Tor:** `Local ($0)`, direct `NEAR TEE`, direct `Venice` HTTPS (Tor off), and direct non-Tor cloud routes work immediately without launching Tor or the Sealed Linux MicroVM.
 - **When you DO need to press Start Tor:** Tor-routed `Venice`, `Boundless (Tempo USDC.e)`, and `zkAPI Anon` require clicking **Start Tor** (menu bar / Settings, or `cloak start`) to boot bundled `tor 0.4.9.16`, the NIC-less Sealed Linux MicroVM (`2048 MiB` boot RAM reclaiming to a `512 MiB` idle balloon floor on macOS), and the local `Qwen 3.5 9B` prompt rewriter.
 - **Security Profile changes take effect immediately:** Switching **Allowed connections** (`Local only` / `Local Mac only`, `Anon only`, or `All modes`) enforces on the very next Cloak Incognito request inside `Supervisor` with zero restart required.

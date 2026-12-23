@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
 **Phala Private AI Gateway** (**Cloud AI → Phala**, #14 in Cloak's 14-Cloud taxonomy) lets you connect your own Phala API key directly through Cloak—verifying the **gateway attestation proof** before sending and checking the **signed reply receipt** before displaying output, completely separate from [Orbio](/docs/cloak/cloud/orbio).
 

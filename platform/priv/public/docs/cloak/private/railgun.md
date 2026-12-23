@@ -1,4 +1,4 @@
-> **Updated for Cloak {{cloak_docs_release}} (Mac Stable & Beta · 0.11.5 Win/Linux Beta)**
+> **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
 [RAILGUN](https://docs.railgun.org) uses a shielded `0zk` address. In the builds covered by this guide, mainnet transactions are disabled. Check the selected test network and use test funds. Cloak cannot scan or sweep `st:` stealth addresses.
 
