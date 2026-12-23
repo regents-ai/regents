@@ -64,7 +64,7 @@ defmodule Regents.MixProject do
       {:mdex, "== 0.15.0"},
       {:floki, "== 0.38.5"},
       {:ens_elixir, path: "../shared/ens"},
-      # idna 8 fixes EEF-CVE-2026-117678; ethers and jsv still ask for idna 7.
+      # idna 8 fixes EEF-CVE-2026-117678. Older dependencies still request idna 7.
       {:idna, "~> 8.0", override: true},
       # ens_elixir and regent_agents name the same siwa pin.
       {:siwa,
@@ -79,8 +79,12 @@ defmodule Regents.MixProject do
       {:regent_ui, git: @design_system, ref: @design_system_ref, sparse: "regent_ui"},
       {:regent_blog, path: "../shared/blog"},
       {:regent_agent_access, path: "../shared/agent_access", override: true},
-      # The shared OAuth library pins the affected Boruta 2.3.8.
-      {:boruta, "== 2.3.9", override: true},
+      # Boruta 2.3.9 with the token ownership fix from upstream PR 87.
+      {:boruta,
+       git: "https://github.com/regents-ai/regents.git",
+       ref: "ac8a06b866b8dd85cf0d199d3d25ae34ff84d2d8",
+       depth: 1,
+       override: true},
       {:regent_oauth,
        git: @elixir_utils, ref: @elixir_utils_ref, sparse: "oauth", override: true},
       {:regent_mcp_agents, git: @elixir_utils, ref: @elixir_utils_ref, sparse: "mcp_agents"},
@@ -92,7 +96,8 @@ defmodule Regents.MixProject do
       {:cachex, "~> 4.1"},
       {:jsv, "~> 0.27"},
       {:x402, "0.9.0"},
-      {:ethers, "0.8.0"},
+      # regent_payments still pins the retired 0.8.0 release.
+      {:ethers, "1.0.2", override: true},
       {:regent_format, path: "../shared/format", override: true},
       # regent_payments names the same regent_chain pin.
       {:regent_chain,
