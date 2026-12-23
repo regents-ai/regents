@@ -72,11 +72,13 @@ defmodule RegentPayments.Operator do
   @doc "What the chain says of the transaction now, read once: `:ok`, `:reverted` or `:not_yet`."
   @spec status(String.t(), String.t()) :: :ok | :reverted | :not_yet
   def status(tx_hash, rpc_url) do
-    case receipt_status(tx_hash, rpc_url) do
-      "0x1" -> :ok
-      status when is_binary(status) -> :reverted
-      nil -> :not_yet
+    case Ethers.get_transaction_receipt(tx_hash, rpc_opts: [url: rpc_url]) do
+      {:ok, %Ethers.Receipt{status: :success}} -> :ok
+      {:ok, %Ethers.Receipt{status: :failure}} -> :reverted
+      _not_yet -> :not_yet
     end
+  rescue
+    _exception -> :not_yet
   end
 
   defp mined(_tx_hash, _rpc_url, 0), do: {:error, :not_mined}
@@ -93,15 +95,5 @@ defmodule RegentPayments.Operator do
         Process.sleep(@receipt_every_ms)
         mined(tx_hash, rpc_url, tries_left - 1)
     end
-  end
-
-  # A read that fails, or raises, counts as not yet.
-  defp receipt_status(tx_hash, rpc_url) do
-    case Ethers.get_transaction_receipt(tx_hash, rpc_opts: [url: rpc_url]) do
-      {:ok, %{"status" => status}} when is_binary(status) -> status
-      _not_yet -> nil
-    end
-  rescue
-    _exception -> nil
   end
 end

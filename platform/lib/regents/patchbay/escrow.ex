@@ -61,7 +61,7 @@ defmodule Regents.Patchbay.Escrow do
 
   @doc """
   Checks once whether Base has put `tx_hash` in a block, without sleeping.
-  Returns `:ok` once a receipt is present, `{:error, :not_landed}` while Base
+  Returns `:ok` for a successful receipt, `{:error, :not_landed}` while Base
   has not included the transaction yet, or another error tuple when the
   operator RPC is unconfigured or unreachable.
   """
@@ -70,14 +70,10 @@ defmodule Regents.Patchbay.Escrow do
   def check_landed(tx_hash) when tx_hash in [nil, ""], do: {:error, :no_transaction}
 
   def check_landed(tx_hash) when is_binary(tx_hash) do
-    with {:ok, operator} <- operator() do
-      case Ethers.get_transaction_receipt(tx_hash, rpc_opts: [url: operator.rpc_url]) do
-        {:ok, %{"status" => "0x1"}} -> :ok
-        {:ok, %{"status" => "0x0"}} -> {:error, :reverted}
-        {:ok, _unreadable} -> {:error, :unreadable_receipt}
-        {:error, :transaction_receipt_not_found} -> {:error, :not_landed}
-        {:error, reason} -> {:error, reason}
-      end
+    case outcome(tx_hash) do
+      {:ok, :succeeded} -> :ok
+      {:ok, :reverted} -> {:error, :reverted}
+      {:error, reason} -> {:error, reason}
     end
   end
 
@@ -95,8 +91,8 @@ defmodule Regents.Patchbay.Escrow do
     end
   end
 
-  defp read_outcome({:ok, %{"status" => "0x1"}}), do: {:ok, :succeeded}
-  defp read_outcome({:ok, %{"status" => "0x0"}}), do: {:ok, :reverted}
+  defp read_outcome({:ok, %Ethers.Receipt{status: :success}}), do: {:ok, :succeeded}
+  defp read_outcome({:ok, %Ethers.Receipt{status: :failure}}), do: {:ok, :reverted}
   defp read_outcome({:ok, _unreadable}), do: {:error, :unreadable_receipt}
   defp read_outcome({:error, :transaction_receipt_not_found}), do: {:error, :not_landed}
   defp read_outcome({:error, reason}), do: {:error, reason}

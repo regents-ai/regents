@@ -30,7 +30,7 @@ defmodule RegentPayments.MixProject do
        override: true},
       {:simple_sat, "~> 0.1"},
       {:x402, "0.9.0"},
-      {:ethers, "0.8.0"},
+      {:ethers, "1.0.2"},
       {:ex_secp256k1, "~> 0.8.0"},
       {:ex_keccak, "~> 0.7.8"},
       {:finch, "~> 0.19"},

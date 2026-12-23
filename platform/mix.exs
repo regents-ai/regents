@@ -96,8 +96,7 @@ defmodule Regents.MixProject do
       {:cachex, "~> 4.1"},
       {:jsv, "~> 0.27"},
       {:x402, "0.9.0"},
-      # regent_payments still pins the retired 0.8.0 release.
-      {:ethers, "1.0.2", override: true},
+      {:ethers, "1.0.2"},
       {:regent_format, path: "../shared/format", override: true},
       # regent_payments names the same regent_chain pin.
       {:regent_chain,
