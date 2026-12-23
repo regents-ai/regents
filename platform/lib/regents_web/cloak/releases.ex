@@ -5,15 +5,13 @@ defmodule RegentsWeb.Cloak.Releases do
   alias RegentsWeb.Cloak.CloakLive
   alias RegentsWeb.PublicDocuments
 
-  @external_resource Path.expand("../../../priv/public/cloak-releases.md", __DIR__)
+  @external_resource Application.app_dir(:regents, "priv/public/cloak-releases.md")
   [title, subtitle, body] = String.split(File.read!(@external_resource), "\n\n", parts: 3)
   @heading title <> "\n\n" <> subtitle
   @body body
   [intro, story] = String.split(@body, ~r/^\[.*?\]\(.*?\.mp4\)$/m)
   @intro intro
   @story story
-
-  @links RegentsWeb.Cloak.integration_links()
 
   # Cloak 0.12.0 beta (c06a40ada). Names also key the article’s link definitions.
   # Each entry contains the name, logo, optional version or model, and purpose.
@@ -280,23 +278,15 @@ defmodule RegentsWeb.Cloak.Releases do
 
   # Keep the grouped links usable even in Markdown readers that hide images.
   def markdown do
-    groups =
-      for column <- @columns, {section, rows} <- column do
-        projects =
-          for row <- rows, {name, _image, version, purpose} <- row do
-            label = if version, do: " (#{version})", else: ""
-            "- [#{name}](#{Map.fetch!(@links, name)})#{label} — #{purpose}"
-          end
-
-        "**#{section}**\n\n#{Enum.join(projects, "\n")}"
-      end
+    links = RegentsWeb.Cloak.integration_links()
+    groups = for column <- @columns, group <- column, do: markdown_group(group, links)
 
     PublicDocuments.fill_origin("""
     #{@heading}
 
     [![Cloak v0.12.0 market map]({{origin}}/images/cloak/releases/v0-12-0-map.png)]({{origin}}/cloak/releases)
 
-    ## #{map_size(@links)} integrations for your local agent to thrive
+    ## #{map_size(links)} integrations for your local agent to thrive
 
     Each label identifies a model, tool or connection used with Cloak v0.12.0. A “+” marks a minimum version.
 
@@ -308,6 +298,16 @@ defmodule RegentsWeb.Cloak.Releases do
     """)
   end
 
+  defp markdown_group({section, rows}, links) do
+    projects =
+      for row <- rows, {name, _image, version, purpose} <- row do
+        label = if version, do: " (#{version})", else: ""
+        "- [#{name}](#{Map.fetch!(links, name)})#{label} — #{purpose}"
+      end
+
+    "**#{section}**\n\n#{Enum.join(projects, "\n")}"
+  end
+
   attr :download_cta, :map, required: true
   attr :checksums, :map, required: true
   attr :platform_releases, :map, required: true
@@ -316,7 +316,7 @@ defmodule RegentsWeb.Cloak.Releases do
     assigns =
       assign(assigns,
         columns: @columns,
-        links: @links,
+        links: RegentsWeb.Cloak.integration_links(),
         heading: @heading,
         intro: @intro,
         story: @story

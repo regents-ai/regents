@@ -802,7 +802,7 @@ defmodule RegentsWeb.Cloak do
     }
   ]
 
-  @external_resource Path.expand("../../priv/public/cloak-releases.md", __DIR__)
+  @external_resource Application.app_dir(:regents, "priv/public/cloak-releases.md")
   @integration_links ~r/^\[([^\]]+)\]: (https:\S+)$/m
                      |> Regex.scan(File.read!(@external_resource), capture: :all_but_first)
                      |> Map.new(fn [name, url] -> {name, url} end)
