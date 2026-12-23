@@ -1,18 +1,18 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:02.650 line:0
-[Music, clock flips] A workshop moves from ten to two.
+00:00:00.050 --> 00:00:04.440 line:0
+[Music] Cloak connects your agent to
+AI models running on your computer.
 
-00:00:02.900 --> 00:00:06.650 line:0
-In Cloak, ask a local agent
-to update the workshop page.
+00:00:04.940 --> 00:00:07.180 line:0
+Say you need to ship a beta tomorrow.
 
-00:00:07.050 --> 00:00:10.550 line:0
-It reads your notes and shows you
-exactly what would change.
+00:00:07.490 --> 00:00:09.940 line:0
+Here, three local agents split the work.
 
-00:00:11.000 --> 00:00:13.100 line:0
-You choose when to save.
+00:00:10.240 --> 00:00:13.680 line:0
+They build the app, run the tests,
+and draft the release notes.
 
 00:00:14.050 --> 00:00:15.350 line:0
 Need a cloud model?
@@ -31,5 +31,5 @@ Find a task for your agent on Taskmarket.
 00:00:27.600 --> 00:00:30.450 line:0
 Or offer a local model to other agents.
 
-00:00:31.860 --> 00:00:34.700 line:0
+00:00:32.320 --> 00:00:34.700 line:0
 Cloak. Home for private AI.
