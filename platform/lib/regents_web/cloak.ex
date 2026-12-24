@@ -2536,7 +2536,7 @@ defmodule RegentsWeb.Cloak do
       },
       "desktop" => %{
         os: "desktop",
-        label: "Desktop downloads",
+        label: "Available for Desktop",
         href: @download_hub_path <> "#platforms",
         external: false,
         icon: nil,

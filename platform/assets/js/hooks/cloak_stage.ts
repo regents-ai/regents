@@ -104,6 +104,13 @@ function mountOsDownload(el: HTMLElement, initialSelected?: OsKey): {
           iconEl.hidden = iconEl.dataset.osIcon !== target.icon
         })
       }
+
+      // An iPad in desktop mode can look like a Mac to the server. Keep the menu in sync.
+      const menuCta = document.querySelector<HTMLAnchorElement>("#marketing-cloak .sheet__top .btn--brand")
+      if (menuCta) {
+        menuCta.href = target.href
+        menuCta.replaceChildren(target.label, ...menuCta.children)
+      }
     }
 
     const factsEl = document.getElementById("cloak-hero-facts")

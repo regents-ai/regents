@@ -809,7 +809,7 @@ defmodule RegentsWeb.CloakHardeningTest do
       end
     end
 
-    test "GET /cloak offers three desktop platforms and directs phone visitors to the desktop choices" do
+    test "Cloak and its release page match the download to the visitor’s OS" do
       cases = [
         {"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)", nil, "Download for Mac",
          "/cloak/download/mac", "Apple silicon, macOS 26+"},
@@ -817,15 +817,18 @@ defmodule RegentsWeb.CloakHardeningTest do
          Cloak.windows_beta_release().exe_url, "Windows 11 x64"},
         {"Mozilla/5.0 (X11; Linux x86_64)", ~s("Linux"), "Download for Linux", "/cloak/download",
          "Ubuntu, Debian, Fedora, Arch), x64 &amp; ARM64"},
-        {"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", nil, "Desktop downloads",
+        {"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", nil, "Available for Desktop",
          "/cloak/download#platforms", "Mac, Windows, and Linux"},
-        {"Mozilla/5.0 (Linux; Android 15; Pixel 9)", ~s("Android"), "Desktop downloads",
+        {"Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)", nil, "Available for Desktop",
+         "/cloak/download#platforms", "Mac, Windows, and Linux"},
+        {"Mozilla/5.0 (Linux; Android 15; Pixel 9)", ~s("Android"), "Available for Desktop",
          "/cloak/download#platforms", "Mac, Windows, and Linux"}
       ]
 
-      for {ua, ch_platform, expected_label, expected_href, expected_facts} <- cases do
+      for {ua, ch_platform, expected_label, expected_href, expected_facts} <- cases,
+          path <- ["/cloak", "/cloak/releases"] do
         req =
-          conn(:get, "/cloak")
+          conn(:get, path)
           |> put_req_header("accept", "text/html")
           |> put_req_header("user-agent", ua)
 
@@ -836,23 +839,31 @@ defmodule RegentsWeb.CloakHardeningTest do
 
         resp = Endpoint.call(req, Endpoint.init([]))
         assert resp.status == 200
-        assert resp.resp_body =~ expected_label
-        assert resp.resp_body =~ expected_href
-        assert resp.resp_body =~ expected_facts
-        assert resp.resp_body =~ "Other OS Versions"
-        refute resp.resp_body =~ "Free macOS, Windows &amp; Linux app · MIT open source"
-        assert resp.resp_body =~ ~s(id="cloak-hero-platforms")
+        {:ok, doc} = Floki.parse_document(resp.resp_body)
 
-        assert Regex.scan(~r/data-os-badge="(\w+)"/, resp.resp_body, capture: :all_but_first) ==
-                 [["mac"], ["windows"], ["linux"]]
+        for selector <- ["#cloak-download", "#sheet .sheet__top .btn--primary"] do
+          [link] = Floki.find(doc, selector)
+          assert Floki.attribute(link, "href") == [expected_href]
+          assert String.trim(Floki.text(link)) == expected_label
+        end
 
-        refute resp.resp_body =~ "Download for iPhone"
-        refute resp.resp_body =~ "Download for Android"
-        assert resp.resp_body =~ "/images/cloak/cloak-app-tour.mp4"
-        assert resp.resp_body =~ "/images/cloak/cloak-app-local.jpg"
-        assert resp.resp_body =~ "cloak-stage-tab-local"
-        assert resp.resp_body =~ "cloak-stage-tab-cloud"
-        assert resp.resp_body =~ "cloak-stage-tab-work"
+        if path == "/cloak" do
+          assert resp.resp_body =~ expected_facts
+          assert resp.resp_body =~ "Other OS Versions"
+          refute resp.resp_body =~ "Free macOS, Windows &amp; Linux app · MIT open source"
+          assert resp.resp_body =~ ~s(id="cloak-hero-platforms")
+
+          assert Regex.scan(~r/data-os-badge="(\w+)"/, resp.resp_body, capture: :all_but_first) ==
+                   [["mac"], ["windows"], ["linux"]]
+
+          refute resp.resp_body =~ "Download for iPhone"
+          refute resp.resp_body =~ "Download for Android"
+          assert resp.resp_body =~ "/images/cloak/cloak-app-tour.mp4"
+          assert resp.resp_body =~ "/images/cloak/cloak-app-local.jpg"
+          assert resp.resp_body =~ "cloak-stage-tab-local"
+          assert resp.resp_body =~ "cloak-stage-tab-cloud"
+          assert resp.resp_body =~ "cloak-stage-tab-work"
+        end
       end
     end
 
