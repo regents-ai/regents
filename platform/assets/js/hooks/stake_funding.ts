@@ -15,6 +15,7 @@ type FundingHook = {
 export const StakeFunding: Hook = {
   mounted(this: FundingHook) {
     const form = this.el.closest("form")!
+    const modes = form.closest("#staking-modes")!
     const open = this.el.querySelector("button")!
     const panel = this.el.querySelector<HTMLElement>("#staking-funding-review")!
     const controller = this.listeners = new AbortController()
@@ -25,7 +26,8 @@ export const StakeFunding: Hook = {
     const lock = (active: boolean) => {
       busy = active
       open.disabled = active
-      for (const row of form.querySelectorAll<HTMLElement>(".stake-submit-row, .stake-amount, .stake-for-other")) {
+      const rows = ".stake-switch, .stake-submit-row, .stake-amount, .stake-for-other"
+      for (const row of modes.querySelectorAll<HTMLElement>(rows)) {
         row.inert = active
       }
     }

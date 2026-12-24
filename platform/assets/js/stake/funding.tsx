@@ -3,7 +3,7 @@ import {
   type Asset, type BuildActionCallsContext, SpiceFlowProvider, assetPositionId,
   getChainIdsByNetwork, relayerService, useSpiceAccount, useSpiceSupply,
 } from "@spicenet-io/spiceflow-ui"
-import React, {useCallback, useEffect, useRef, useState} from "react"
+import React, {useCallback, useLayoutEffect, useRef, useState} from "react"
 import {createRoot} from "react-dom/client"
 import {type Address, type Hash, formatEther, formatUnits, isHash} from "viem"
 import {base} from "viem/chains"
@@ -12,7 +12,7 @@ import {
   type FundingReview, type Order, checkCapacity, confirmCredit, matchesOrder,
   regent, staking, stakingCalls, stakingOrder,
 } from "./order"
-import {quoteRegent} from "./regent_pool"
+import {needsNewQuote, quoteRegent} from "./regent_pool"
 
 const rpc: Record<number, string> = {
   1: "https://ethereum-rpc.publicnode.com",
@@ -75,6 +75,7 @@ function Funding({order, embedded, current, lock, report}: Props & {embedded: Ad
   const [source, select] = useState<Asset | null>(null)
   const [problem, setProblem] = useState("")
   const [credited, setCredited] = useState(false)
+  const [sending, setSending] = useState(false)
   const submitting = useRef(false)
   const {signer, receiver, amount, key} = order
   const paymentAmount = formatUnits(amount, regent.decimals)
@@ -105,6 +106,10 @@ function Funding({order, embedded, current, lock, report}: Props & {embedded: Ad
           !same(flow.assets.embeddedWalletAddress, embedded))
         throw new Error("The wallet or quote changed. Review the updated cost.")
       await preflight()
+      if (needsNewQuote(flow.quote.exactOutputSwap)) {
+        flow.quote.refreshQuote()
+        throw new Error("This swap is expiring. Review the new quote and fees before funding.")
+      }
     },
     async onSuccess(hash) {
       if (!isHash(hash)) throw new Error("Waiting for the Base stake receipt.")
@@ -119,13 +124,12 @@ function Funding({order, embedded, current, lock, report}: Props & {embedded: Ad
     !(a.chainId === base.id && same(a.address, regent.address)))
   const selected = source && choices.find(a => assetPositionId(a) === assetPositionId(source))
   const {sourceSpendCap: cap, preview, externalGasReserve: reserve} = fees
-  const busy = status.isExecuting || status.finalizing || status.refreshingExternalAction
+  const busy = sending || status.isExecuting || status.finalizing || status.refreshingExternalAction
   const resume = status.canResumeExternalAction
   const pending = status.pending || !!status.submissionStatus || status.sourceFundingStopped || resume
-  useEffect(() => {
-    lock(busy || pending || !!status.finalizationError)
-    return () => lock(false)
-  }, [busy, pending, status.finalizationError, lock])
+  const locked = busy || pending || !!status.finalizationError
+  useLayoutEffect(() => lock(locked), [lock, locked])
+  useLayoutEffect(() => () => lock(false), [lock])
   const insufficient = flow.amount.isInsufficientBalance || (selected && cap !== undefined && cap > selected.balance)
   const ready = !!selected && !!preview && fees.ready && cap !== undefined && cap > 0n &&
     fees.destinationAmount === amount && !insufficient && !fees.externalGasUnavailable &&
@@ -139,7 +143,7 @@ function Funding({order, embedded, current, lock, report}: Props & {embedded: Ad
   async function submit() {
     if (submitting.current || busy || !current() || !flow.canExecute || (!resume && (!ready || pending))) return
     submitting.current = true
-    lock(true)
+    setSending(true)
     setProblem("")
     try {
       if (resume) {
@@ -153,7 +157,7 @@ function Funding({order, embedded, current, lock, report}: Props & {embedded: Ad
       setProblem(reason instanceof Error ? reason.message : "Check the transaction status before trying again.")
     } finally {
       submitting.current = false
-      if (current() && !pending) lock(false)
+      setSending(false)
     }
   }
 

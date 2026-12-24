@@ -1,12 +1,15 @@
-import {UNIV4_BASE_CONFIG, type ExactOutputVenue} from "@spicenet-io/spiceflow-ui"
+import {UNIV4_BASE_CONFIG, type ExactOutputVenue, type ResolvedExactOutputSwap} from "@spicenet-io/spiceflow-ui"
 import {
-  type Address, encodeAbiParameters, encodeFunctionData, isAddressEqual, parseAbi, parseAbiParameters, zeroAddress,
+  type Address, decodeFunctionData, encodeAbiParameters, encodeFunctionData, isAddressEqual, parseAbi,
+  parseAbiParameters, zeroAddress,
 } from "viem"
 import {baseClient, regent} from "./order.ts"
 
 const usdc = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
 const weth = "0x4200000000000000000000000000000000000006"
 const {quoter, permit2, universalRouter} = UNIV4_BASE_CONFIG
+const routerAbi = parseAbi(["function execute(bytes,bytes[],uint256) payable"])
+const venue = "REGENT · Uniswap v4"
 const quoterAbi = parseAbi([
   "struct Hop {address intermediateCurrency; uint24 fee; int24 tickSpacing; address hooks; bytes hookData;}",
   "struct Quote {address exactCurrency; Hop[] path; uint128 exactAmount;}",
@@ -17,6 +20,16 @@ const swap = parseAbiParameters([
   "struct ExactOut {address currencyOut; Hop[] path; uint128 amountOut; uint128 amountInMaximum;}",
   "ExactOut params",
 ])
+
+// Before starting new funding, leave five minutes for the route to reach
+// Base. An already funded stake doesn't need a new swap or a new quote.
+export function needsNewQuote(quote: ResolvedExactOutputSwap | null, now = Date.now()) {
+  if (quote?.venue !== venue) return false
+  const router = quote.calls.find(call => isAddressEqual(call.to, universalRouter))
+  if (!router) return true
+  const {args: [, , deadline]} = decodeFunctionData({abi: routerAbi, data: router.data})
+  return deadline <= BigInt(Math.floor(now / 1000) + 300)
+}
 
 // The Base REGENT/WETH pool has a dynamic fee and a hook, outside the
 // standard hookless tiers. The SDK owns source routing and ERC-20 approval.
@@ -49,14 +62,14 @@ export const quoteRegent: ExactOutputVenue["resolve"] = async (intent, chain, re
     encodeAbiParameters(parseAbiParameters("address, address, uint256"), [tokenOut, recipient, 0n]),
   ]])
   return {
-    venue: "REGENT · Uniswap v4", amountIn, amountInMax, amountOut,
+    venue, amountIn, amountInMax, amountOut,
     calls: [
       {to: permit2, value: 0n, data: encodeFunctionData({
         abi: parseAbi(["function approve(address,address,uint160,uint48)"]), functionName: "approve",
         args: [tokenIn, universalRouter, amountInMax, deadline],
       })},
       {to: universalRouter, value: 0n, data: encodeFunctionData({
-        abi: parseAbi(["function execute(bytes,bytes[],uint256) payable"]), functionName: "execute",
+        abi: routerAbi, functionName: "execute",
         args: ["0x10", [actions], BigInt(deadline)],
       })},
     ],

@@ -134,14 +134,20 @@ defmodule RegentsWeb.StakeRedeemOnchainPrepareTest do
       funding = StakeSteps.funding_review(review, snapshot)
       assert funding.stake == Review.find(review, "stake")
       assert funding.signer == @signer
-      assert funding.approval.to == Regents.Chain.Abi.stake_token_address()
       assert funding.approval.data != Review.find(review, "approve").data
 
-      assert funding.approval.data ==
-               RegentChain.Call.encode("approve(address,uint256)", [
-                 Regents.Chain.Abi.staking_address(),
-                 3000 * @one_regent
-               ])
+      approval =
+        RegentChain.Call.encode("approve(address,uint256)", [
+          Regents.Chain.Abi.staking_address(),
+          3000 * @one_regent
+        ])
+
+      assert funding.approval ==
+               Review.step("approve", Regents.Chain.Abi.stake_token_address(), approval)
+
+      html = render_component(&StakeActions.render/1, Map.put(socket.assigns, :myself, nil))
+      assert html =~ ~s(phx-hook="StakeFunding")
+      assert html =~ ~s(data-onchain-step="approve")
 
       refute StakeSteps.funding_review(review, %{snapshot | paused: true})
       refute StakeSteps.funding_review(review, %{snapshot | remaining_capacity_raw: "1"})
@@ -159,7 +165,8 @@ defmodule RegentsWeb.StakeRedeemOnchainPrepareTest do
       {:noreply, socket} = StakeActions.handle_event("change", acknowledged, socket)
       funding = StakeSteps.funding_review(socket.assigns.review, socket.assigns.staking)
       assert funding.stake == Review.find(socket.assigns.review, "stake")
-      assert funding.stake.data == RegentChain.Call.encode("stake(uint256,address)", [10 * @one_regent, other])
+      data = RegentChain.Call.encode("stake(uint256,address)", [10 * @one_regent, other])
+      assert funding.stake == Review.step("stake", Regents.Chain.Abi.staking_address(), data)
 
       changed = %{form | "receiver" => @signer}
       {:noreply, socket} = StakeActions.handle_event("change", changed, socket)
@@ -174,6 +181,7 @@ defmodule RegentsWeb.StakeRedeemOnchainPrepareTest do
 
       assert html =~ ~s(phx-hook="OnchainSteps")
       assert html =~ "data-onchain-prepare"
+      refute html =~ ~s(phx-hook="StakeFunding")
     end
 
     test "prepare_and_send builds a fresh review for updated form values" do

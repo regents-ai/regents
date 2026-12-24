@@ -107,7 +107,18 @@ export function creditedBalance(order: Order, hash: Hash, receipt: TransactionRe
 export async function confirmCredit(order: Order, hash: Hash) {
   const receipt = await baseClient.getTransactionReceipt({hash})
   const credited = creditedBalance(order, hash, receipt)
-  if (!credited || credited !== await baseClient.readContract({
+  const error = new Error("Could not verify the receiver’s stake on Base. Check the receipt before staking again.")
+  if (!credited) throw error
+  const balance = await baseClient.readContract({
     address: staking, abi, functionName: "stakedBalance", args: [order.receiver], blockNumber: receipt.blockNumber,
-  })) throw new Error("Could not verify the receiver’s stake on Base. Check the receipt before staking again.")
+  })
+  if (balance === credited) return
+
+  // A block read includes any later stake, withdrawal or compound for this receiver.
+  const updates = await baseClient.getContractEvents({
+    address: staking, abi, eventName: "StakeUpdated", args: {account: order.receiver},
+    blockHash: receipt.blockHash, strict: true,
+  })
+  const last = updates.at(-1)
+  if (!last || last.transactionIndex <= receipt.transactionIndex || last.args.newStakeBalance !== balance) throw error
 }
