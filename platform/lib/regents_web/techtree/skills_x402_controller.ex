@@ -326,6 +326,166 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
+  @doc """
+  1-call Skill edit checker (`POST /api/v1/techtree/skills/check`).
+
+  Defaults to an instant `$0` static preflight diff + secret scan + contrast
+  check (`dry_run: true`) when no payment header or `dry_run: false` is sent;
+  when `dry_run: false` (or a payment credential / `rail: "stripe"` is passed),
+  delegates directly into the 3-rail paired Skill check workflow.
+  """
+  def check_skill(conn, params) when is_map(params) do
+    payment_submission = extract_payment(conn, params)
+    rail = params |> Map.get("rail") |> to_string() |> String.trim() |> String.downcase()
+    tier = skill_check_tier(params)
+    dry_run? = skill_check_dry_run?(params, payment_submission, rail)
+
+    if dry_run? do
+      render_skill_check_preview(conn, params, tier)
+    else
+      forwarded =
+        params
+        |> Map.put("mode", "adoption_gate")
+        |> Map.put("gate_tier", tier)
+        |> Map.drop(["dry_run", "depth"])
+
+      if rail == "stripe" do
+        create_stripe(conn, forwarded)
+      else
+        create(conn, forwarded)
+      end
+    end
+  end
+
+  defp render_skill_check_preview(conn, params, tier) do
+    preview =
+      AdoptionGate.preview_gate(
+        Map.get(params, "current_skill_md") || Map.get(params, "skill_md"),
+        Map.get(params, "proposed_skill_md"),
+        encode_cases_for_preview(Map.get(params, "cases")),
+        tier
+      )
+
+    price_usdc = tier |> AdoptionGate.price_cents_for_tier() |> SkillsX402Promo.price_usdc()
+    target_model = resolve_skill_check_model(params)
+    target_harness = resolve_skill_check_harness(params)
+
+    conn
+    |> ExactResponse.put_api_headers()
+    |> put_cors_headers()
+    |> put_status(:ok)
+    |> json(%{
+      status: "preview",
+      cost_usd: 0.0,
+      ready: preview.ready?,
+      blocked: preview.blocked?,
+      headline: skill_check_headline(preview, depth_label_for_tier(tier), price_usdc),
+      next_step: skill_check_next_step(preview, price_usdc),
+      target_model: target_model,
+      target_harness: target_harness,
+      depth: depth_label_for_tier(tier),
+      price_usdc: price_usdc,
+      diff: %{
+        current_words: preview.current_words,
+        proposed_words: preview.proposed_words,
+        word_delta: preview.word_delta,
+        added_lines: preview.added_lines,
+        removed_lines: preview.removed_lines
+      },
+      cases: %{
+        total: preview.total_cases,
+        intervene: preview.intervene_count,
+        back_off: preview.back_off_count,
+        error: preview.cases_error
+      },
+      findings: preview.findings,
+      for_agents: %{
+        ready_to_run: preview.ready?,
+        blocked: preview.blocked?,
+        recommended_next_call:
+          if(preview.ready?, do: "techtree_check_skill(dry_run=false)", else: "fix_inputs_first"),
+        cli_command: "regents techtree skills check --stdin"
+      }
+    })
+  end
+
+  defp resolve_skill_check_model(params) do
+    non_empty_trimmed(Map.get(params, "target_model") || Map.get(params, "preferred_model")) ||
+      SkillsX402Promo.default_model_id()
+  end
+
+  defp resolve_skill_check_harness(params) do
+    case AdoptionGate.validate_target_harness(Map.get(params, "target_harness")) do
+      {:ok, harness} -> harness
+      _ -> "claude-code"
+    end
+  end
+
+  defp skill_check_headline(%{blocked?: true, cases_error: err}, _depth, _price)
+       when is_binary(err),
+       do: err
+
+  defp skill_check_headline(%{blocked?: true}, _depth, _price),
+    do: "Blocked at $0 preview: remove detected secrets before running."
+
+  defp skill_check_headline(%{identical?: true}, _depth, _price),
+    do: "Current and proposed Skill match verbatim — edit proposed_skill_md first."
+
+  defp skill_check_headline(%{ready?: true, total_cases: 0}, depth, price),
+    do:
+      "Ready for $#{price} #{depth} Skill check — paired cases will be synthesized automatically."
+
+  defp skill_check_headline(
+         %{ready?: true, total_cases: n, intervene_count: i, back_off_count: b},
+         depth,
+         price
+       ),
+       do:
+         "Ready for $#{price} #{depth} Skill check — #{n} custom case(s) (#{i} intervene, #{b} back-off)."
+
+  defp skill_check_headline(_preview, _depth, _price),
+    do: "Supply both current_skill_md and proposed_skill_md to preview a Skill check."
+
+  defp skill_check_next_step(%{blocked?: true}, _price_usdc),
+    do: "Remove detected secrets or fix the cases JSON, then re-run this $0 preview."
+
+  defp skill_check_next_step(%{ready?: true}, price_usdc),
+    do:
+      "Run with dry_run: false (or pay $#{price_usdc} via Base x402, Tempo MPP, or Stripe) to verify this edit on held-out cases."
+
+  defp skill_check_next_step(_preview, _price_usdc),
+    do: "Supply both current_skill_md and a modified proposed_skill_md to run the check."
+
+  defp skill_check_dry_run?(params, payment_submission, rail) do
+    cond do
+      payment_submission != :none -> false
+      rail == "stripe" and Map.get(params, "dry_run") != true -> false
+      Map.get(params, "dry_run") in [false, "false", "0", 0] -> false
+      true -> true
+    end
+  end
+
+  defp skill_check_tier(params) do
+    raw = params["depth"] || params["gate_tier"]
+
+    case raw && raw |> to_string() |> String.trim() |> String.downcase() do
+      "quick" -> "standard"
+      "standard" -> if(Map.has_key?(params, "depth"), do: "extended", else: "standard")
+      "extended" -> "extended"
+      "deep" -> "deep"
+      _ -> "standard"
+    end
+  end
+
+  defp depth_label_for_tier("extended"), do: "standard"
+  defp depth_label_for_tier("deep"), do: "deep"
+  defp depth_label_for_tier(_), do: "quick"
+
+  defp encode_cases_for_preview(nil), do: nil
+  defp encode_cases_for_preview(raw) when is_binary(raw), do: raw
+  defp encode_cases_for_preview(list) when is_list(list), do: Jason.encode!(list)
+  defp encode_cases_for_preview(_), do: nil
+
   def create_stripe(conn, params) do
     conn =
       conn

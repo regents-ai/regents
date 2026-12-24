@@ -73,6 +73,55 @@ defmodule RegentsWeb.Techtree.McpUpliftDispatch do
   end
 
   @doc """
+  1-call Skill edit check dispatcher for Hosted MCP (`techtree_check_skill`).
+
+  Defaults to a `$0` instant diff/secret/contrast preflight (`dry_run: true`).
+  When `dry_run: false` (or payment credentials / `rail: "stripe"` are supplied),
+  routes directly through the live 3-rail `SkillsX402Controller` pipeline.
+  """
+  @spec check_skill(map(), map()) :: {:ok, map()} | {:error, map()}
+  def check_skill(args, context) when is_map(args) do
+    normalized = stringify_keys(args)
+    params = build_params(normalized)
+    headers = build_headers(normalized)
+    assigns = build_assigns(context)
+    conn = build_conn("POST", "/api/v1/techtree/skills/check", params, headers, assigns, context)
+
+    has_payment? =
+      present_string?(normalized["payment_signature"]) or
+        present_string?(normalized["mpp_credential"])
+
+    rail = normalized |> Map.get("rail") |> to_string() |> String.trim() |> String.downcase()
+
+    dry_run? =
+      normalized["dry_run"] not in [false, "false", "0", 0] and not has_payment? and
+        rail != "stripe"
+
+    if dry_run? do
+      resp = SkillsX402Controller.check_skill(conn, params)
+      format_response(resp, :skills, "preview")
+    else
+      tier =
+        case normalized["depth"] do
+          "standard" -> "extended"
+          "deep" -> "deep"
+          _ -> "standard"
+        end
+
+      forwarded =
+        normalized
+        |> Map.put("mode", "adoption_gate")
+        |> Map.put("gate_tier", tier)
+        |> Map.drop(["dry_run", "depth"])
+
+      submit(:skills, forwarded, context)
+    end
+  end
+
+  defp present_string?(val) when is_binary(val), do: String.trim(val) != ""
+  defp present_string?(_), do: false
+
+  @doc """
   Dispatches a Techtree 3-rail uplift submission from Hosted MCP into
   `SkillsX402Controller.create/2` or `SkillsX402Controller.create_stripe/2`.
 

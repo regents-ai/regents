@@ -293,6 +293,33 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
       end
     end
 
+    action :check_skill, :map do
+      description "Check a proposed SKILL.md edit against your current SKILL.md in one call. Defaults to a $0 instant diff, secret scan, and paired-case preflight (dry_run: true); pass dry_run: false to run a live paired check ($1 quick / $3 standard / $5 deep) over Base x402, Tempo MPP, or Stripe."
+
+      argument :current_skill_md, :string, allow_nil?: false
+      argument :proposed_skill_md, :string, allow_nil?: false
+      argument :cases, {:array, :map}, allow_nil?: true
+      argument :target_model, :string, allow_nil?: true, constraints: [max_length: 120]
+      argument :target_harness, :string, allow_nil?: true, constraints: [max_length: 64]
+      argument :depth, :string, allow_nil?: true, constraints: [max_length: 16]
+      argument :dry_run, :boolean, allow_nil?: true
+      argument :rail, :string, allow_nil?: true, constraints: [max_length: 32]
+      argument :payment_signature, :string, allow_nil?: true
+      argument :mpp_credential, :string, allow_nil?: true
+      argument :repo_url, :string, allow_nil?: true, constraints: [max_length: 500]
+      argument :webhook_url, :string, allow_nil?: true, constraints: [max_length: 2048]
+      argument :request_id, :string, allow_nil?: true, constraints: [max_length: 128]
+      argument :success_url, :string, allow_nil?: true, constraints: [max_length: 1000]
+      argument :cancel_url, :string, allow_nil?: true, constraints: [max_length: 1000]
+
+      run fn %{arguments: args}, context ->
+        case McpUpliftDispatch.check_skill(args, context) do
+          {:ok, result} -> {:ok, result}
+          {:error, %{code: code, message: msg, hint: hint}} -> refused(code, msg, hint)
+        end
+      end
+    end
+
     action :environments_uplift_submit, :map do
       description "Preflight ($0 -> HTTP 402 challenges) or submit a paid 3-rail Environment Uplift order across Base x402, Tempo MPP, Stripe MPP SPT, or Stripe Checkout."
 
