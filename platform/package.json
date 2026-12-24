@@ -32,6 +32,9 @@
     "typescript": "7.0.2"
   },
   "overrides": {
+    "@spicenet-io/spiceflow-ui@5.0.11": {
+      "@spicenet-io/spiceflow-core": "0.11.0"
+    },
     "ws@^8.0.0": "8.23.0",
     "axios": "1.21.0",
     "decode-uri-component": "0.5.1",
