@@ -120,8 +120,20 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
                "POST JSON with skill_md + cases[] (>= 3 classic {prompt, answer, wrong} or Skill2Env rubric {prompt, checks}) + preferred_model + optional target_effort, repo_url (Repo2RLEnv), traces (NeMo-Relay), collateral_urls.",
              skill_only_skill2env:
                "POST JSON with bare skill_md + synthesize_env: true (+ optional repo_url / traces) so Techtree auto-synthesizes and qualifies Initial Env via Skill2Env (oracle=1.0, nop=0.0) and freezes frozen_final before optimization.",
+             adoption_gate_inline:
+               "POST JSON with mode: \"adoption_gate\", gate_tier (standard $1 | extended $3 | deep $5), current_skill_md, proposed_skill_md, target_model, target_harness, and optional cases (with kind: \"intervene\" | \"back_off\"). Returns honest adoption_gate_v1 verdict, worst-case regression beside average gain, rollback command, and decision record.",
              tar_gz_base64:
-               "POST JSON with material_archive_base64 (.tar.gz <= 5 MiB) containing SKILL.md + cases/*.json (or env_request.json with env_mode: synthesized_skill2env) + optional traces/*.jsonl and references/."
+               "POST JSON with material_archive_base64 (.tar.gz <= 5 MiB) containing SKILL.md + cases/*.json (or env_request.json / PROPOSED_SKILL.md + adoption_gate_request.json) + optional traces/*.jsonl and references/."
+           },
+           adoption_gate: %{
+             schema_version: Regents.Techtree.Factory.AdoptionGate.schema_version(),
+             verdicts: Regents.Techtree.Factory.AdoptionGate.valid_verdicts(),
+             pricing_tiers: %{
+               standard: "$1.00",
+               extended: "$3.00",
+               deep: "$5.00"
+             },
+             supported_harnesses: Regents.Techtree.Factory.AdoptionGate.supported_harnesses()
            },
            coupled_env_deliverables: %{
              initial_env:
@@ -247,15 +259,21 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
     end
 
     action :skills_uplift_submit, :map do
-      description "Preflight ($0 -> HTTP 402 challenges) or submit a paid 3-rail Skill Uplift order across Base x402, Tempo MPP, Stripe MPP SPT, or Stripe Checkout."
+      description "Preflight ($0 -> HTTP 402 challenges) or submit a paid 3-rail Skill Uplift or Paired-Contrast Skill Adoption Gate ($1-$5) order across Base x402, Tempo MPP, Stripe MPP SPT, or Stripe Checkout."
 
       argument :rail, :string, allow_nil?: true, constraints: [max_length: 32]
+      argument :mode, :string, allow_nil?: true, constraints: [max_length: 32]
+      argument :gate_tier, :string, allow_nil?: true, constraints: [max_length: 32]
       argument :skill_md, :string, allow_nil?: true
+      argument :current_skill_md, :string, allow_nil?: true
+      argument :proposed_skill_md, :string, allow_nil?: true
       argument :cases, {:array, :map}, allow_nil?: true
       argument :synthesize_env, :boolean, allow_nil?: true
       argument :material_archive_base64, :string, allow_nil?: true
       argument :material_sha256, :string, allow_nil?: true, constraints: [max_length: 64]
       argument :preferred_model, :string, allow_nil?: true, constraints: [max_length: 120]
+      argument :target_model, :string, allow_nil?: true, constraints: [max_length: 120]
+      argument :target_harness, :string, allow_nil?: true, constraints: [max_length: 64]
       argument :target_effort, :string, allow_nil?: true, constraints: [max_length: 32]
       argument :repo_url, :string, allow_nil?: true, constraints: [max_length: 500]
       argument :webhook_url, :string, allow_nil?: true, constraints: [max_length: 2048]

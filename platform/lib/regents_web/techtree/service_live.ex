@@ -35,6 +35,7 @@ defmodule RegentsWeb.Techtree.ServiceLive do
   alias Regents.Techtree.Factory
 
   alias Regents.Techtree.Factory.{
+    AdoptionGate,
     Order,
     OrderWebhookWorker,
     SkillPreview,
@@ -91,6 +92,11 @@ defmodule RegentsWeb.Techtree.ServiceLive do
         :skills ->
           default_sample = List.first(SkillPreview.sample_skills())
           initial_md = if default_sample, do: default_sample.skill_md, else: ""
+          default_gate = List.first(AdoptionGate.sample_gates())
+          initial_curr = if default_gate, do: default_gate.current_skill_md, else: ""
+          initial_prop = if default_gate, do: default_gate.proposed_skill_md, else: ""
+          initial_cases = if default_gate, do: default_gate.cases_json, else: ""
+          initial_harness = if default_gate, do: default_gate.target_harness, else: "claude-code"
 
           socket
           |> assign(
@@ -108,8 +114,16 @@ defmodule RegentsWeb.Techtree.ServiceLive do
             skills_synthesize_env: false,
             skills_repo_url: "",
             skills_upload_error: nil,
+            instant_studio_mode: "adoption_gate",
             instant_skill_md: initial_md,
             instant_skill_preview: SkillPreview.analyze(initial_md),
+            instant_current_skill_md: initial_curr,
+            instant_proposed_skill_md: initial_prop,
+            instant_gate_cases_json: initial_cases,
+            instant_gate_tier: "standard",
+            instant_target_harness: initial_harness,
+            instant_gate_preview:
+              AdoptionGate.preview_gate(initial_curr, initial_prop, initial_cases),
             instant_preferred_model: SkillsX402Promo.default_model_id(),
             instant_target_effort: SkillsX402Promo.default_effort(),
             instant_repo_url: "",
@@ -154,6 +168,8 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
   @impl true
   def handle_params(params, _uri, socket) do
+    socket = maybe_apply_skills_query_mode(socket, params)
+
     if BreakUi.enabled?() do
       case BreakUi.mode(params) do
         :demo ->
@@ -178,6 +194,16 @@ defmodule RegentsWeb.Techtree.ServiceLive do
       {:noreply, socket}
     end
   end
+
+  defp maybe_apply_skills_query_mode(%{assigns: %{live_action: :skills}} = socket, params) do
+    case Map.get(params, "mode") do
+      "adoption_gate" -> assign(socket, :instant_studio_mode, "adoption_gate")
+      "uplift" -> assign(socket, :instant_studio_mode, "uplift")
+      _ -> socket
+    end
+  end
+
+  defp maybe_apply_skills_query_mode(socket, _params), do: socket
 
   @impl true
   def handle_event("comparisons_page", %{"page" => page}, socket) do
@@ -319,6 +345,94 @@ defmodule RegentsWeb.Techtree.ServiceLive do
     end
   end
 
+  def handle_event(
+        "switch_instant_mode",
+        %{"mode" => mode},
+        %{assigns: %{live_action: :skills}} = socket
+      )
+      when mode in ["adoption_gate", "uplift"] do
+    {:noreply,
+     assign(socket,
+       instant_studio_mode: mode,
+       instant_request_id: Ecto.UUID.generate(),
+       instant_checkout_result: nil,
+       instant_form_error: nil
+     )}
+  end
+
+  def handle_event("instant_gate_change", params, %{assigns: %{live_action: :skills}} = socket) do
+    curr = Map.get(params, "current_skill_md", socket.assigns.instant_current_skill_md)
+    prop = Map.get(params, "proposed_skill_md", socket.assigns.instant_proposed_skill_md)
+    cases_json = Map.get(params, "cases_json", socket.assigns.instant_gate_cases_json)
+
+    model =
+      case params["target_model"] do
+        v when is_binary(v) and v != "" -> v
+        _ -> socket.assigns.instant_preferred_model
+      end
+
+    harness =
+      case AdoptionGate.validate_target_harness(params["target_harness"]) do
+        {:ok, h} -> h
+        _ -> socket.assigns.instant_target_harness
+      end
+
+    tier =
+      case AdoptionGate.normalize_tier(params["gate_tier"]) do
+        {:ok, t} -> t
+        _ -> socket.assigns.instant_gate_tier
+      end
+
+    {:noreply,
+     assign(socket,
+       instant_current_skill_md: curr,
+       instant_proposed_skill_md: prop,
+       instant_gate_cases_json: cases_json,
+       instant_preferred_model: model,
+       instant_target_harness: harness,
+       instant_gate_tier: tier,
+       instant_webhook_url: String.trim(params["webhook_url"] || ""),
+       instant_gate_preview: AdoptionGate.preview_gate(curr, prop, cases_json, tier),
+       instant_form_error: nil
+     )}
+  end
+
+  def handle_event(
+        "load_sample_gate",
+        %{"id" => sample_id},
+        %{assigns: %{live_action: :skills}} = socket
+      ) do
+    case Enum.find(AdoptionGate.sample_gates(), &(&1.id == sample_id)) do
+      %{
+        current_skill_md: curr,
+        proposed_skill_md: prop,
+        cases_json: cases_json,
+        target_harness: harness
+      } ->
+        tier = socket.assigns.instant_gate_tier || "standard"
+
+        {:noreply,
+         socket
+         |> assign(
+           instant_current_skill_md: curr,
+           instant_proposed_skill_md: prop,
+           instant_gate_cases_json: cases_json,
+           instant_target_harness: harness,
+           instant_gate_preview: AdoptionGate.preview_gate(curr, prop, cases_json, tier),
+           instant_form_error: nil
+         )
+         |> push_event("sync_instant_studio_inputs", %{
+           current_skill_md: curr,
+           proposed_skill_md: prop,
+           cases_json: cases_json,
+           target_harness: harness
+         })}
+
+      nil ->
+        {:noreply, socket}
+    end
+  end
+
   def handle_event("instant_skill_change", params, %{assigns: %{live_action: :skills}} = socket) do
     skill_md = Map.get(params, "skill_md", socket.assigns.instant_skill_md)
 
@@ -354,11 +468,13 @@ defmodule RegentsWeb.Techtree.ServiceLive do
     case Enum.find(SkillPreview.sample_skills(), &(&1.id == sample_id)) do
       %{skill_md: md} ->
         {:noreply,
-         assign(socket,
+         socket
+         |> assign(
            instant_skill_md: md,
            instant_skill_preview: SkillPreview.analyze(md),
            instant_form_error: nil
-         )}
+         )
+         |> push_event("sync_instant_studio_inputs", %{skill_md: md})}
 
       nil ->
         {:noreply, socket}
@@ -416,6 +532,16 @@ defmodule RegentsWeb.Techtree.ServiceLive do
     end
   end
 
+  defp extract_instant_skill_material(%{assigns: %{instant_studio_mode: "adoption_gate"}} = socket) do
+    curr = String.trim(socket.assigns.instant_current_skill_md || "")
+    prop = String.trim(socket.assigns.instant_proposed_skill_md || "")
+    raw_cases = String.trim(socket.assigns.instant_gate_cases_json || "")
+
+    with :ok <- validate_instant_gate_texts(curr, prop) do
+      pack_instant_gate_bundle(socket, curr, prop, raw_cases)
+    end
+  end
+
   defp extract_instant_skill_material(socket) do
     skill_md = String.trim(socket.assigns.instant_skill_md || "")
     repo_url = blank_to_nil(socket.assigns.instant_repo_url)
@@ -434,7 +560,7 @@ defmodule RegentsWeb.Techtree.ServiceLive do
                  "env_mode" => "synthesized_skill2env",
                  "repo_url" => repo_url
                }),
-             {:ok, bytes} <-
+             bytes =
                Intake.pack_tgz([{"SKILL.md", skill_md}, {"env_request.json", env_req}]),
              {:ok, info} <-
                Regents.Techtree.Projects.Package.inspect_skills_intake(bytes,
@@ -456,31 +582,159 @@ defmodule RegentsWeb.Techtree.ServiceLive do
     end
   end
 
+  defp validate_instant_gate_texts(curr, prop) do
+    cond do
+      curr == "" or prop == "" ->
+        {:error, "Paste both current_skill_md and proposed_skill_md before starting checkout."}
+
+      curr == prop ->
+        {:error, "proposed_skill_md matches current_skill_md; edit the candidate rule first."}
+
+      byte_size(curr) > 524_288 or byte_size(prop) > 524_288 ->
+        {:error, "Skill markdown exceeds the 512 KB inline limit."}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp pack_instant_gate_bundle(socket, curr, prop, raw_cases) do
+    tier = socket.assigns.instant_gate_tier || "standard"
+    harness = socket.assigns.instant_target_harness || AdoptionGate.default_harness()
+    env_mode = AdoptionGate.env_mode_for_tier(tier)
+
+    with :ok <- check_instant_secrets(curr),
+         :ok <- check_instant_secrets(prop),
+         {:ok, case_entries} <- parse_instant_gate_cases(raw_cases),
+         gate_req =
+           Jason.encode!(%{
+             "schema" => "techtree.adoption-gate-request.v1",
+             "output_schema" => AdoptionGate.schema_version(),
+             "mode" => "adoption_gate",
+             "gate_tier" => tier,
+             "env_mode" => env_mode,
+             "target_model" => socket.assigns.instant_preferred_model,
+             "target_harness" => harness
+           }),
+         bytes =
+           Intake.pack_tgz([
+             {"SKILL.md", curr},
+             {"PROPOSED_SKILL.md", prop},
+             {"adoption_gate_request.json", gate_req}
+             | case_entries
+           ]),
+         {:ok, info} <-
+           Regents.Techtree.Projects.Package.inspect_skills_intake(bytes,
+             allow_adoption_gate: true
+           ) do
+      {:ok,
+       %{
+         bytes: bytes,
+         sha256: info.sha256,
+         size: info.size,
+         skill_mode: "adoption_gate",
+         gate_tier: tier,
+         target_harness: harness,
+         env_mode: env_mode,
+         case_format: "paired_contrast",
+         repo_url: nil
+       }}
+    else
+      {:error, msg} when is_binary(msg) -> {:error, msg}
+      _ -> {:error, "Could not validate your Adoption Gate bundle. Check the fields and try again."}
+    end
+  end
+
   defp check_instant_secrets(text) do
     case Intake.scan_for_secrets(text) do
       :ok ->
         :ok
 
-      {:error, _kind} ->
+      {:secret, kind} ->
         {:error,
-         "Possible secret or private key detected in SKILL.md. Remove live credentials before paying."}
+         "Possible #{kind} detected in Skill text. Remove live credentials before paying."}
     end
   end
+
+  defp parse_instant_gate_cases(""), do: {:ok, []}
+
+  defp parse_instant_gate_cases(raw) do
+    case Jason.decode(raw) do
+      {:ok, list} when is_list(list) ->
+        reduce_instant_gate_cases(list)
+
+      _ ->
+        {:error, "Contrast cases must be a valid JSON array (or leave blank to auto-synthesize)."}
+    end
+  end
+
+  defp reduce_instant_gate_cases(list) do
+    list
+    |> Enum.with_index(1)
+    |> Enum.reduce_while({:ok, []}, &accumulate_gate_case/2)
+    |> case do
+      {:ok, entries} -> {:ok, Enum.reverse(entries)}
+      err -> err
+    end
+  end
+
+  defp accumulate_gate_case({item, idx}, {:ok, acc}) do
+    case encode_instant_gate_case(item, idx) do
+      {:ok, entry} -> {:cont, {:ok, [entry | acc]}}
+      {:error, msg} -> {:halt, {:error, msg}}
+    end
+  end
+
+  defp encode_instant_gate_case(
+         %{"prompt" => prompt, "answer" => answer, "wrong" => wrong} = item,
+         idx
+       )
+       when is_binary(prompt) and is_binary(answer) and is_binary(wrong) do
+    with :ok <- check_instant_secrets(prompt),
+         {:ok, kind} <- AdoptionGate.normalize_case_kind(item["kind"]) do
+      body = maybe_put_case_kind(%{"prompt" => prompt, "answer" => answer, "wrong" => wrong}, kind)
+      {:ok, {gate_case_path(idx), Jason.encode!(body)}}
+    end
+  end
+
+  defp encode_instant_gate_case(%{"prompt" => prompt, "checks" => [_ | _] = checks} = item, idx)
+       when is_binary(prompt) do
+    with :ok <- check_instant_secrets(prompt),
+         {:ok, kind} <- AdoptionGate.normalize_case_kind(item["kind"]) do
+      body = maybe_put_case_kind(%{"prompt" => prompt, "checks" => checks}, kind)
+      {:ok, {gate_case_path(idx), Jason.encode!(body)}}
+    end
+  end
+
+  defp encode_instant_gate_case(_, idx) do
+    {:error,
+     ~s[Case #{idx} must contain (prompt, answer, wrong) or (prompt, checks) with optional kind: "intervene" | "back_off".]}
+  end
+
+  defp maybe_put_case_kind(map, nil), do: map
+  defp maybe_put_case_kind(map, kind), do: Map.put(map, "kind", kind)
+
+  defp gate_case_path(idx),
+    do: "cases/case-#{String.pad_leading(Integer.to_string(idx), 3, "0")}.json"
 
   defp start_instant_skill_stripe(socket, cfg, material, webhook_url) do
     default_origin = List.first(cfg.return_origins) || RegentsWeb.Endpoint.url()
     success_url = "#{default_origin}/techtree/track/{ORDER_ID}?checkout=success"
     cancel_url = "#{default_origin}/techtree/track/{ORDER_ID}?checkout=cancelled"
 
+    env_mode = material[:env_mode] || "synthesized_skill2env"
+
     buyer_attrs =
       %{
         request_id: socket.assigns.instant_request_id,
         preferred_model: socket.assigns.instant_preferred_model,
         target_effort: socket.assigns.instant_target_effort,
-        env_mode: "synthesized_skill2env",
+        env_mode: env_mode,
+        case_format: material[:case_format],
         repo_url: blank_to_nil(socket.assigns.instant_repo_url),
         webhook_url: webhook_url
       }
+      |> maybe_put_instant_gate_pricing(material)
       |> maybe_put_env_human_account(Identity.human_actor(socket))
 
     case Outage.read(fn ->
@@ -512,6 +766,14 @@ defmodule RegentsWeb.Techtree.ServiceLive do
         {:error, "Self-serve checkout is temporarily unavailable. Try again shortly."}
     end
   end
+
+  defp maybe_put_instant_gate_pricing(attrs, %{skill_mode: "adoption_gate", gate_tier: tier}) do
+    attrs
+    |> Map.put(:price_cents, SelfServe.price_cents_for_mode(:skills, tier))
+    |> Map.put(:cogs_cap_cents, SelfServe.cogs_cap_cents_for_mode(:skills, tier))
+  end
+
+  defp maybe_put_instant_gate_pricing(attrs, _material), do: attrs
 
   defp open_skills_promo(%{path: path}, socket, actor) do
     result =
@@ -1174,8 +1436,15 @@ defmodule RegentsWeb.Techtree.ServiceLive do
 
       <section class="mk-section">
         <InstantSkillsStudio.studio
+          studio_mode={@instant_studio_mode}
           skill_md={@instant_skill_md}
           preview={@instant_skill_preview}
+          current_skill_md={@instant_current_skill_md}
+          proposed_skill_md={@instant_proposed_skill_md}
+          gate_cases_json={@instant_gate_cases_json}
+          gate_tier={@instant_gate_tier}
+          target_harness={@instant_target_harness}
+          gate_preview={@instant_gate_preview}
           preferred_model={@instant_preferred_model}
           target_effort={@instant_target_effort}
           repo_url={@instant_repo_url}

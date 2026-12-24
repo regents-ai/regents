@@ -11,7 +11,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
   alias Phoenix.LiveView.AsyncResult
   alias Regents.Account.AccessContext
   alias Regents.Techtree.Experiments
-  alias Regents.Techtree.Factory.{Order, Runbook, SkillDiff, SkillPreflight}
+  alias Regents.Techtree.Factory.{AdoptionGate, Order, Runbook, SkillDiff, SkillPreflight}
   alias Regents.Techtree.Network.{Assessment, ResultFilters}
   alias Regents.Techtree.PostMath.Registry
   alias RegentsWeb.Account.Identity
@@ -60,6 +60,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
   def home_assigns(:empty) do
     %{
       comparisons: [],
+      adoption_gate_cards: [],
       uplift_targets: UpliftProcess.home_targets([]),
       uplift_model: UpliftProcess.resolve_home_model(nil, []),
       makers: [],
@@ -73,6 +74,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
 
     %{
       comparisons: comps,
+      adoption_gate_cards: [build_adoption_gate_card(:one, 1)],
       uplift_targets: UpliftProcess.home_targets(comps),
       uplift_model: UpliftProcess.resolve_home_model(nil, comps),
       makers: makers,
@@ -148,6 +150,7 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       services: stressed_services,
       other_services: stressed_others,
       comparisons: comps,
+      adoption_gate_cards: worst_adoption_gate_cards(),
       uplift_targets: UpliftProcess.home_targets(comps),
       uplift_model: UpliftProcess.resolve_home_model(nil, comps),
       makers: worst_makers(),
@@ -160,9 +163,193 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
 
     %{
       comparisons: comps,
+      adoption_gate_cards: Enum.map(1..12, &build_adoption_gate_card(:huge, &1)),
       uplift_targets: UpliftProcess.home_targets(Enum.take(comps, 20)),
       uplift_model: UpliftProcess.resolve_home_model(nil, comps),
       makers: worst_makers()
+    }
+  end
+
+  @doc "Dev-only `/break-ui` fixtures for `/techtree` (`MarketingProductLive`)."
+  @spec marketing_techtree_assigns(:worst | :empty | :one | :huge) :: map()
+  def marketing_techtree_assigns(:empty), do: %{adoption_gate_cards: []}
+  def marketing_techtree_assigns(:one), do: %{adoption_gate_cards: [build_adoption_gate_card(:one, 1)]}
+  def marketing_techtree_assigns(:worst), do: %{adoption_gate_cards: worst_adoption_gate_cards()}
+
+  def marketing_techtree_assigns(:huge) do
+    %{adoption_gate_cards: Enum.map(1..12, &build_adoption_gate_card(:huge, &1))}
+  end
+
+  defp worst_adoption_gate_cards do
+    cat = BreakUi.catalog()
+
+    [
+      %{
+        id: "worst-graduate",
+        slug: "worst-graduate",
+        skill_name: "#{cat.german_compound} · #{cat.rtl_name} · #{cat.xss_literal}",
+        maker: "#{cat.long_name} (#{cat.vietnamese_name})",
+        detail_href: cat.long_url,
+        baseline_rate: 50.5,
+        candidate_rate: 91.0,
+        p_value: 0.00001,
+        repeats: 99,
+        final_cases: 1234,
+        adoption_gate: %{
+          "schema_version" => AdoptionGate.schema_version(),
+          "verdict" => "graduate_to_environment_check",
+          "verdict_label" => "Graduate to Environment Check",
+          "target_model" => "gemini-4-neon",
+          "target_harness" => "claude-code",
+          "transfer_scope" => "#{cat.long_paragraph} #{cat.long_url}",
+          "environment_check_snippet" =>
+            "python3 scripts/check_guard.py --strict --target=#{cat.german_compound} --url=#{cat.long_url}",
+          "headline_metrics" => %{
+            "unattended_verified_jobs_completed" => 9_876_543,
+            "baseline_vs_candidate_mean_gain" => 40.5,
+            "worst_case_regression" => %{
+              "delta_pp" => -100.0,
+              "broken_cases_count" => 42,
+              "healthy_jobs_killed" => 7,
+              "case_id" => "case-#{cat.german_compound}-#{cat.short_handle}",
+              "summary" => "#{cat.xss_literal} · #{cat.long_paragraph}"
+            },
+            "human_rescue_minutes" => 1_234.5,
+            "total_cost_usd" => 12_345_678.90
+          },
+          "rollback_command" =>
+            "git checkout -- skills/#{cat.german_compound}/SKILL.md && curl -sS #{cat.long_url}",
+          "paired_cases" => [
+            %{
+              "case_id" => "intervene-#{cat.german_compound}",
+              "kind" => "intervene",
+              "label" => "Where this Skill helped",
+              "summary" => "#{cat.french_label} · #{cat.cjk_name} · #{cat.zwj_name}",
+              "baseline_outcome" => "0/99 passed",
+              "candidate_outcome" => "99/99 passed",
+              "delta_pp" => 100.0,
+              "status" => "helped"
+            },
+            %{
+              "case_id" => "backoff-#{cat.long_tag}-#{cat.german_compound}",
+              "kind" => "back_off",
+              "label" => "Where it regressed on an existing healthy job",
+              "summary" => "#{cat.xss_literal} #{cat.long_paragraph}",
+              "baseline_outcome" => "99/99 passed",
+              "candidate_outcome" => "0/99 passed",
+              "delta_pp" => -100.0,
+              "status" => "regressed"
+            }
+          ],
+          "decision_record" => %{
+            "pre_experiment_plausible_gain" => cat.long_paragraph,
+            "limiting_assumption_type" => "explicit_bound",
+            "limiting_assumption_note" => "#{cat.xss_literal} · #{cat.long_email}",
+            "reopen_trigger" => cat.long_url
+          }
+        },
+        matrix: [
+          %{
+            model: "Gemini 4 Neon · #{cat.german_compound}",
+            harness: "claude-code",
+            status: "passed",
+            note: "99.9% -> 100.0% (+0.1 pp)"
+          },
+          %{
+            model: "#{cat.rtl_name} / #{cat.cjk_name}",
+            harness: "codex",
+            status: "regressed",
+            note: "50.5% -> 91.0% (42 broken · 7 killed)"
+          },
+          %{
+            model: cat.zwj_name,
+            harness: "openclaw",
+            status: "untested",
+            note: "Not tested yet"
+          }
+        ],
+        runnable_check: "regents uplift verify --comparison #{cat.german_compound} --url #{cat.long_url}",
+        dry_run_curl:
+          "curl -i -X POST #{cat.long_url} -H 'content-type: application/json' -d '{\"mode\":\"adoption_gate\",\"target_model\":\"gemini-4-neon\"}'"
+      },
+      build_adoption_gate_card(:one, 2)
+    ]
+  end
+
+  defp build_adoption_gate_card(mode, idx) do
+    verdict = Enum.at(AdoptionGate.valid_verdicts(), rem(idx - 1, 4))
+    meta = AdoptionGate.verdict_meta(verdict)
+    snippet = if verdict == "graduate_to_environment_check", do: "pytest tests/guard_check.py", else: nil
+
+    %{
+      id: "#{mode}-gate-#{idx}",
+      slug: "#{mode}-gate-#{idx}",
+      skill_name: if(mode == :one, do: "Single Skill Gate", else: "Skill Gate ##{idx}"),
+      maker: "Techtree Fixture",
+      detail_href: "/techtree/services/skills?mode=adoption_gate",
+      baseline_rate: 60.0,
+      candidate_rate: 85.0,
+      p_value: 0.002,
+      repeats: 3,
+      final_cases: 12,
+      adoption_gate: %{
+        "schema_version" => AdoptionGate.schema_version(),
+        "verdict" => verdict,
+        "verdict_label" => meta.label,
+        "target_model" => "gemini-4-neon",
+        "target_harness" => "claude-code",
+        "transfer_scope" => "Measured only on gemini-4-neon in claude-code.",
+        "environment_check_snippet" => snippet,
+        "headline_metrics" => %{
+          "unattended_verified_jobs_completed" => 12 + idx,
+          "baseline_vs_candidate_mean_gain" => 25.0,
+          "worst_case_regression" => %{
+            "delta_pp" => 0.0,
+            "broken_cases_count" => 0,
+            "healthy_jobs_killed" => 0,
+            "case_id" => nil,
+            "summary" => "0 existing cases broke and 0 healthy jobs were killed."
+          },
+          "human_rescue_minutes" => 0.0,
+          "total_cost_usd" => 1.0
+        },
+        "rollback_command" => "git checkout -- SKILL.md",
+        "paired_cases" => [
+          %{
+            "case_id" => "intervene-case-#{idx}",
+            "kind" => "intervene",
+            "label" => "Where this Skill helped",
+            "summary" => "Caught missing validation check on 3/3 repeats.",
+            "baseline_outcome" => "0/3 passed",
+            "candidate_outcome" => "3/3 passed",
+            "delta_pp" => 100.0,
+            "status" => "helped"
+          },
+          %{
+            "case_id" => "backoff-case-#{idx}",
+            "kind" => "back_off",
+            "label" => "Where it backed off cleanly",
+            "summary" => "Left healthy production worker untouched on 3/3 repeats.",
+            "baseline_outcome" => "3/3 passed",
+            "candidate_outcome" => "3/3 passed",
+            "delta_pp" => 0.0,
+            "status" => "backed_off"
+          }
+        ],
+        "decision_record" => %{
+          "pre_experiment_plausible_gain" => "+15 to +25 pp on target validation rules.",
+          "limiting_assumption_type" => "single_machine_measurement",
+          "limiting_assumption_note" => "Measured on one harness only.",
+          "reopen_trigger" => "Re-run when upgrading model or harness."
+        }
+      },
+      matrix: [
+        %{model: "Gemini 4 Neon", harness: "claude-code", status: "passed", note: "60.0% -> 85.0%"},
+        %{model: "Claude Opus 5.5", harness: "codex", status: "untested", note: "Not tested yet"}
+      ],
+      runnable_check: "regents uplift verify --bundle gate-#{idx}.tar.gz",
+      dry_run_curl:
+        ~s(curl -i -X POST https://regents.sh/api/v1/techtree/skills/uplift -H 'content-type: application/json' -d '{"mode":"adoption_gate","current_skill_md":"# Base","proposed_skill_md":"# Candidate"}')
     }
   end
 
@@ -3069,15 +3256,29 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
       comparisons: worst_comparisons()
     }
 
-    if service.id == :environments do
-      Map.merge(base, %{
-        env_repo_url: cat.long_url,
-        env_title: "#{cat.german_compound} · #{cat.rtl_name}",
-        env_contact_email: cat.long_email,
-        env_form_error: "#{cat.xss_literal} · #{cat.long_paragraph}"
-      })
-    else
-      base
+    cond do
+      service.id == :environments ->
+        Map.merge(base, %{
+          env_repo_url: cat.long_url,
+          env_title: "#{cat.german_compound} · #{cat.rtl_name}",
+          env_contact_email: cat.long_email,
+          env_form_error: "#{cat.xss_literal} · #{cat.long_paragraph}"
+        })
+
+      service.id == :skills ->
+        curr = "# #{cat.german_compound}\n#{cat.long_paragraph}\n#{cat.xss_literal}"
+        prop = "# #{cat.rtl_name} / #{cat.cjk_name}\n#{cat.long_paragraph}\n- Added rule: #{cat.long_url}"
+
+        Map.merge(base, %{
+          instant_studio_mode: "adoption_gate",
+          instant_current_skill_md: curr,
+          instant_proposed_skill_md: prop,
+          instant_gate_preview: AdoptionGate.preview_gate(curr, prop, ""),
+          instant_form_error: "#{cat.xss_literal} · #{cat.long_email}"
+        })
+
+      true ->
+        base
     end
   end
 

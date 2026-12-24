@@ -26,12 +26,20 @@ defmodule RegentsWeb.Techtree.HomeLive do
   import RegentsWeb.Techtree.Components.Marketing, only: [field: 1, price: 1]
 
   alias Regents.Techtree.Factory
+  alias Regents.Techtree.Factory.AdoptionGate
   alias Regents.Techtree.Train.Comparisons
   alias RegentsWeb.Account.Identity
   alias RegentsWeb.Components.{TelemetryCard, Tour, ValueCardCatalog, ValueCards}
   alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Techtree.{BreakUiFixtures, CoreComponents, Format, Services}
-  alias RegentsWeb.Techtree.Components.{BookCall, Enquiry, InstantSkillsStudio, UpliftProcess}
+
+  alias RegentsWeb.Techtree.Components.{
+    AdoptionGateEvidence,
+    BookCall,
+    Enquiry,
+    InstantSkillsStudio,
+    UpliftProcess
+  }
   alias RegentsWeb.Techtree.TrainCopy, as: Copy
 
   @demos_page_size 12
@@ -161,6 +169,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
         factory_note: @factory_note,
         model_factory: @model_factory,
         comparisons: comparisons,
+        adoption_gate_cards: AdoptionGate.evidence_cards(comparisons),
         demos_page: 1,
         uplift_targets: UpliftProcess.home_targets(comparisons),
         uplift_model: UpliftProcess.resolve_home_model(nil, comparisons),
@@ -441,6 +450,14 @@ defmodule RegentsWeb.Techtree.HomeLive do
             </p>
           </article>
         </div>
+      </section>
+
+      <section class="mk-section">
+        <AdoptionGateEvidence.evidence_section
+          id="techtree-app-evidence-storefront"
+          surface={:app}
+          cards={@adoption_gate_cards}
+        />
       </section>
 
       <section class="mk-section">

@@ -40,6 +40,7 @@ type InjectedEthereum = EthereumProvider & {
 type InstantCheckoutHook = Hook & {
   el: HTMLElement
   gen: number
+  handleEvent?: (event: string, callback: (payload: Record<string, unknown>) => void) => void
   onClick?: (event: Event) => void
   onFileChange?: (event: Event) => void
 }
@@ -187,16 +188,78 @@ function renderRecentOrders(root: HTMLElement): void {
   }
 }
 
-function readFormPayload(root: HTMLElement, requestId: string): Record<string, unknown> {
-  const skillMd = root.querySelector<HTMLTextAreaElement>("#instant-skill-md")?.value?.trim() || ""
+function readFormPayload(
+  root: HTMLElement,
+  requestId: string,
+): {ok: true; body: Record<string, unknown>} | {ok: false; error: string} {
+  const studioMode = root.dataset.studioMode || "uplift"
   const preferredModel =
     root.querySelector<HTMLSelectElement>("#instant-preferred-model")?.value?.trim() ||
     "gemini-4-neon"
+  const webhookUrl =
+    root.querySelector<HTMLInputElement>("#instant-webhook-url")?.value?.trim() || ""
+
+  if (studioMode === "adoption_gate") {
+    const currentMd =
+      root.querySelector<HTMLTextAreaElement>("#instant-current-skill-md")?.value?.trim() || ""
+    const proposedMd =
+      root.querySelector<HTMLTextAreaElement>("#instant-proposed-skill-md")?.value?.trim() || ""
+    const targetHarness =
+      root.querySelector<HTMLSelectElement>("#instant-target-harness")?.value?.trim() ||
+      "claude-code"
+    const gateTier =
+      root.querySelector<HTMLSelectElement>("#instant-gate-tier")?.value?.trim() || "standard"
+    const rawCases =
+      root.querySelector<HTMLTextAreaElement>("#instant-gate-cases")?.value?.trim() || ""
+
+    if (currentMd.length < 10 || proposedMd.length < 10) {
+      return {
+        ok: false,
+        error: "Paste both current_skill_md and proposed_skill_md before paying.",
+      }
+    }
+    if (currentMd === proposedMd) {
+      return {
+        ok: false,
+        error: "Edit proposed_skill_md so it differs from current_skill_md before running the gate.",
+      }
+    }
+
+    const body: Record<string, unknown> = {
+      mode: "adoption_gate",
+      gate_tier: gateTier,
+      current_skill_md: currentMd,
+      proposed_skill_md: proposedMd,
+      target_model: preferredModel,
+      target_harness: targetHarness,
+      request_id: requestId,
+    }
+    if (rawCases) {
+      try {
+        const parsed = JSON.parse(rawCases)
+        if (!Array.isArray(parsed)) {
+          return {ok: false, error: "Contrast cases must be a JSON array."}
+        }
+        body.cases = parsed
+      } catch {
+        return {ok: false, error: "Contrast cases JSON could not be parsed."}
+      }
+    }
+    if (webhookUrl) body.webhook_url = webhookUrl
+    return {ok: true, body}
+  }
+
+  const skillMd = root.querySelector<HTMLTextAreaElement>("#instant-skill-md")?.value?.trim() || ""
   const targetEffort =
     root.querySelector<HTMLSelectElement>("#instant-target-effort")?.value?.trim() || "high"
   const repoUrl = root.querySelector<HTMLInputElement>("#instant-repo-url")?.value?.trim() || ""
-  const webhookUrl =
-    root.querySelector<HTMLInputElement>("#instant-webhook-url")?.value?.trim() || ""
+
+  if (skillMd.length < 10) {
+    return {
+      ok: false,
+      error: "Paste your SKILL.md (or click a sample Skill) before paying.",
+    }
+  }
 
   const body: Record<string, unknown> = {
     skill_md: skillMd,
@@ -207,13 +270,27 @@ function readFormPayload(root: HTMLElement, requestId: string): Record<string, u
   }
   if (repoUrl) body.repo_url = repoUrl
   if (webhookUrl) body.webhook_url = webhookUrl
-  return body
+  return {ok: true, body}
 }
 
 export const SkillsInstantCheckout: Hook = {
   mounted(this: InstantCheckoutHook) {
     this.gen = 0
     renderRecentOrders(this.el)
+
+    this.handleEvent?.("sync_instant_studio_inputs", payload => {
+      const setField = (selector: string, key: string) => {
+        const val = payload[key]
+        if (typeof val !== "string") return
+        const el = this.el.querySelector<HTMLTextAreaElement | HTMLSelectElement>(selector)
+        if (el) el.value = val
+      }
+      setField("#instant-current-skill-md", "current_skill_md")
+      setField("#instant-proposed-skill-md", "proposed_skill_md")
+      setField("#instant-gate-cases", "cases_json")
+      setField("#instant-target-harness", "target_harness")
+      setField("#instant-skill-md", "skill_md")
+    })
 
     this.onFileChange = async event => {
       const input = (event.target as Element | null)?.closest<HTMLInputElement>(
@@ -249,19 +326,21 @@ export const SkillsInstantCheckout: Hook = {
 
       const endpoint = this.el.dataset.x402Url || "/api/v1/techtree/skills/uplift/x402"
       const maxAtomic = BigInt(this.el.dataset.maxAtomic || "1000000")
+      const priceUsdc = this.el.dataset.priceUsdc || "1.00"
       const myGen = ++this.gen
       const requestId = window.crypto.randomUUID()
-      const payload = readFormPayload(this.el, requestId)
+      const readRes = readFormPayload(this.el, requestId)
 
-      if (!payload.skill_md || typeof payload.skill_md !== "string" || payload.skill_md.length < 10) {
-        setStatus(this.el, "error", "Paste your SKILL.md (or click a sample Skill) before paying.")
+      if (!readRes.ok) {
+        setStatus(this.el, "error", readRes.error)
         return
       }
+      const payload = readRes.body
 
       btn.disabled = true
-      const originalLabel = btn.textContent || "Pay $1.00 USDC with wallet"
+      const originalLabel = btn.textContent || `Pay $${priceUsdc} USDC with wallet`
       btn.textContent = "Validating at $0…"
-      setStatus(this.el, "busy", "Step 1/3: Running $0 preflight check on your SKILL.md…")
+      setStatus(this.el, "busy", "Step 1/3: Running $0 preflight check…")
 
       upsertJournal({
         request_id: requestId,
@@ -306,7 +385,7 @@ export const SkillsInstantCheckout: Hook = {
         const amountAtomic = BigInt(req.amount)
         if (amountAtomic <= 0n || amountAtomic > maxAtomic) {
           throw new Error(
-            `Refused payment: server requested ${req.amount} atomic USDC, above the $1.00 cap.`,
+            `Refused payment: server requested ${req.amount} atomic USDC, above the $${priceUsdc} cap.`,
           )
         }
 
@@ -314,7 +393,7 @@ export const SkillsInstantCheckout: Hook = {
         setStatus(
           this.el,
           "busy",
-          "Step 2/3: Connecting wallet on Base Mainnet for a gasless $1.00 USDC authorization…",
+          `Step 2/3: Connecting wallet on Base Mainnet for a gasless $${priceUsdc} USDC authorization…`,
         )
         upsertJournal({
           request_id: requestId,
@@ -378,8 +457,8 @@ export const SkillsInstantCheckout: Hook = {
           throw new Error("Wallet did not return a valid EIP-712 signature.")
         }
 
-        btn.textContent = "Settling $1.00…"
-        setStatus(this.el, "busy", "Step 3/3: Settling $1.00 USDC on Base and creating your order…")
+        btn.textContent = `Settling $${priceUsdc}…`
+        setStatus(this.el, "busy", `Step 3/3: Settling $${priceUsdc} USDC on Base and creating your order…`)
         upsertJournal({
           request_id: requestId,
           created_at: new Date().toISOString(),

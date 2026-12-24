@@ -8,7 +8,7 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
   - Verifier sanity flags (`oracle`, `no-op`, `split-leakage`) when reported
   """
 
-  alias Regents.Techtree.Factory.{Order, SkillsX402Promo}
+  alias Regents.Techtree.Factory.{AdoptionGate, Order, SkillsX402Promo}
 
   @recommended_min_cases 12
   @smoke_max_cases 5
@@ -47,23 +47,44 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
 
   defp case_summary(opts, progress, saved, setup) do
     env_mode = field(opts, :env_mode) || reported(progress, saved, "env_mode", "supplied_cases")
-    count = field(opts, :case_count) || saved["case_count"] || split_total(setup["split"])
-    split = saved["split"] || setup["split"] || default_split(count)
+    count = resolve_case_count(opts, saved, setup)
+    split = resolve_case_split(count, saved, setup)
     power = power_assessment(count, split, env_mode)
 
     %{
+      skill_mode: skill_mode_for(env_mode),
+      target_harness: field(opts, :target_harness) || reported(progress, saved, "target_harness", nil),
+      intervene_count: field(opts, :intervene_count) || 0,
+      back_off_count: field(opts, :back_off_count) || 0,
       case_count: count,
       recommended_min_cases: @recommended_min_cases,
       split: split,
       env_mode: env_mode,
-      case_format:
-        field(opts, :case_format) || saved["case_format"] ||
-          if(env_mode == "synthesized_skill2env", do: "synthesized", else: "binary_exact"),
+      case_format: resolve_case_format(opts, saved, env_mode),
       power_tier: power.tier,
       power_label: power.label,
       power_note: power.note,
       underpowered: power.tier == "smoke_test"
     }
+  end
+
+  defp resolve_case_count(opts, saved, setup),
+    do: field(opts, :case_count) || saved["case_count"] || split_total(setup["split"])
+
+  defp resolve_case_split(count, saved, setup),
+    do: saved["split"] || setup["split"] || default_split(count)
+
+  defp resolve_case_format(opts, saved, env_mode),
+    do: field(opts, :case_format) || saved["case_format"] || default_case_format(env_mode)
+
+  defp skill_mode_for(env_mode) do
+    if AdoptionGate.adoption_gate_env_mode?(env_mode), do: "adoption_gate", else: "uplift"
+  end
+
+  defp default_case_format("synthesized_skill2env"), do: "synthesized"
+
+  defp default_case_format(env_mode) do
+    if AdoptionGate.adoption_gate_env_mode?(env_mode), do: "paired_contrast", else: "binary_exact"
   end
 
   defp model_summary(opts, progress, saved, setup) do
@@ -101,6 +122,9 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
 
     assess(%{
       case_count: field(intake, :case_count),
+      intervene_count: field(intake, :intervene_count),
+      back_off_count: field(intake, :back_off_count),
+      target_harness: field(intake, :target_harness),
       skill_md: field(intake, :skill_md),
       preferred_model: order.preferred_model,
       target_effort: field(runbook, :target_effort),
@@ -132,6 +156,25 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
 
   def split_preview(n) when is_integer(n) and n > 0,
     do: %{"working" => n, "choosing" => 0, "final" => 0}
+
+  defp power_assessment(n, _split, env_mode)
+       when env_mode in ["adoption_gate", "adoption_gate_extended", "adoption_gate_deep"] do
+    if is_nil(n) or n == 0 do
+      %{
+        tier: "adoption_gate_synthesized",
+        label: "Paired-contrast synthesis",
+        note:
+          "Uplift Factory will synthesize paired intervene and back-off contrast cases around your baseline vs proposed Skill diff and return an adoption_gate_v1 verdict with worst-case regression disclosure."
+      }
+    else
+      %{
+        tier: "adoption_gate_paired",
+        label: "Paired-contrast gate",
+        note:
+          "#{cases_label(n)} supplied for baseline-vs-proposed contrast evaluation; emits adopt_skill_patch, keep_current_skill, graduate_to_environment_check, or inconclusive."
+      }
+    end
+  end
 
   defp power_assessment(n, _split, "synthesized_skill2env") when is_nil(n) or n == 0 do
     %{

@@ -39,7 +39,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
     SkillsX402Controller
   }
 
-  alias RegentsWeb.Techtree.Components.{SkillInsights, UpliftProcess}
+  alias RegentsWeb.Techtree.Components.{AdoptionGateEvidence, SkillInsights, UpliftProcess}
 
   @impl true
   def mount(%{"id" => id} = params, _session, socket) do
@@ -591,6 +591,9 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                       <dt>Preferred model</dt>
                       <dd>
                         <code>{@order.preferred_model || "gemini-4-neon"}</code><span
+                          :if={present?((@order.live_progress || %{})["target_harness"])}
+                          class="project-note"
+                        > · harness <code>{(@order.live_progress || %{})["target_harness"]}</code></span><span
                           :if={@order.runbook && present?(@order.runbook.target_effort)}
                           class="project-note"
                         > · {@order.runbook.target_effort} effort</span>
@@ -644,6 +647,18 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                     </ul>
                   </div>
                 </section>
+
+                <AdoptionGateEvidence.result_card
+                  :if={
+                    is_map(@delivered_manifest && @delivered_manifest["adoption_gate_v1"]) or
+                      is_map((@order.live_progress || %{})["adoption_gate_v1"])
+                  }
+                  id="track-adoption-gate-result"
+                  gate={
+                    (@delivered_manifest && @delivered_manifest["adoption_gate_v1"]) ||
+                      (@order.live_progress || %{})["adoption_gate_v1"]
+                  }
+                />
 
                 <SkillInsights.preflight_contract_card
                   :if={@preflight}

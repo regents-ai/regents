@@ -53,6 +53,7 @@ defmodule Regents.Techtree do
       Enquiries.Enquiry,
       Experiments,
       Factory,
+      Factory.AdoptionGate,
       Factory.Fileverse,
       Factory.LiveTelemetry,
       Factory.Offer,

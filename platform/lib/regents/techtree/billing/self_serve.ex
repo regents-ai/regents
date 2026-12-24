@@ -9,7 +9,7 @@ defmodule Regents.Techtree.Billing.SelfServe do
   auto-release default-closed (`TECHTREE_AUTO_RELEASE_OFFERS=""`).
   """
 
-  alias Regents.Techtree.Factory.SkillsX402Promo
+  alias Regents.Techtree.Factory.{AdoptionGate, SkillsX402Promo}
 
   @skills_offer "skills-pilot-x402-v1"
   @environments_offer "environments-uplift-v1"
@@ -138,8 +138,23 @@ defmodule Regents.Techtree.Billing.SelfServe do
     end
   end
 
-  @doc "Buyer price in USD cents for a lane and optional mode (e.g. `discover` for `trace-autofa-v1` or `moe` for `codebase-rl-v1`)."
+  @doc "Buyer price in USD cents for a lane and optional mode (e.g. `adoption_gate` `$1–$5` tiers, `discover` for `trace-autofa-v1`, or `moe` for `codebase-rl-v1`)."
   @spec price_cents_for_mode(lane(), String.t() | nil) :: pos_integer()
+  def price_cents_for_mode(:skills, mode)
+      when mode in [
+             "adoption_gate",
+             "adoption_gate:standard",
+             "adoption_gate_extended",
+             "adoption_gate:extended",
+             "adoption_gate_deep",
+             "adoption_gate:deep",
+             "standard",
+             "extended",
+             "deep"
+           ] do
+    AdoptionGate.price_cents_for_tier(mode)
+  end
+
   def price_cents_for_mode(:trace_autofa, "discover") do
     case Application.get_env(
            :regents,
@@ -282,6 +297,21 @@ defmodule Regents.Techtree.Billing.SelfServe do
 
   @doc "Internal factory COGS cap for a lane and mode (never exposed publicly)."
   @spec cogs_cap_cents_for_mode(lane(), String.t() | nil) :: pos_integer()
+  def cogs_cap_cents_for_mode(:skills, mode)
+      when mode in [
+             "adoption_gate",
+             "adoption_gate:standard",
+             "adoption_gate_extended",
+             "adoption_gate:extended",
+             "adoption_gate_deep",
+             "adoption_gate:deep",
+             "standard",
+             "extended",
+             "deep"
+           ] do
+    AdoptionGate.cogs_cap_cents_for_tier(mode)
+  end
+
   def cogs_cap_cents_for_mode(:trace_autofa, "discover"), do: @max_trace_autofa_cogs_cap_cents
 
   def cogs_cap_cents_for_mode(:codebase_rl, "moe"), do: @default_codebase_rl_moe_cogs_cap_cents

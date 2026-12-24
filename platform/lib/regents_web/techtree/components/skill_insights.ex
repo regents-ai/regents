@@ -1372,6 +1372,9 @@ defmodule RegentsWeb.Techtree.Components.SkillInsights do
   @spec human_env_mode(String.t() | nil) :: String.t()
   def human_env_mode("synthesized_skill2env"), do: "Skill2Env auto-synthesis"
   def human_env_mode("supplied_cases"), do: "Supplied cases"
+  def human_env_mode("adoption_gate"), do: "Paired-Contrast Adoption Gate ($1)"
+  def human_env_mode("adoption_gate_extended"), do: "Paired-Contrast Adoption Gate ($3 · Extended)"
+  def human_env_mode("adoption_gate_deep"), do: "Paired-Contrast Adoption Gate ($5 · Deep)"
   def human_env_mode("repo2rlenv"), do: "Repo2RLEnv synthesis"
   def human_env_mode("harbor"), do: "Harbor tasks"
   def human_env_mode("openenv"), do: "OpenEnv tasks"

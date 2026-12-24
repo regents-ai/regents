@@ -9,6 +9,7 @@ defmodule RegentsWeb.MarketingProductLive do
   use RegentsWeb, :live_view
 
   alias Phoenix.LiveView.JS
+  alias Regents.Techtree.Factory.AdoptionGate
   alias RegentsWeb.Autolaunch.Journey, as: AutolaunchJourney
   alias RegentsWeb.Cloak
   alias RegentsWeb.Cloak.CloakLive
@@ -24,9 +25,12 @@ defmodule RegentsWeb.MarketingProductLive do
   alias RegentsWeb.Live.Session
   alias RegentsWeb.Patchbay.Journey, as: PatchbayJourney
   alias RegentsWeb.PublicDocuments
+  alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Siwa.Marketing, as: SiwaMarketing
   alias RegentsWeb.Siwa.Pq, as: SiwaPq
   alias RegentsWeb.Siwa.Security, as: SiwaSecurity
+  alias RegentsWeb.Techtree.BreakUiFixtures
+  alias RegentsWeb.Techtree.Components.AdoptionGateEvidence
   alias RegentsWeb.Techtree.Journey, as: TechtreeJourney
 
   @impl true
@@ -41,6 +45,7 @@ defmodule RegentsWeb.MarketingProductLive do
       socket
       |> assign(
         product: product,
+        async_gens: %{},
         account_control: Session.account_control(session),
         book_call_url: book_call_url(),
         client_tag: Map.get(session, "client_tag", "anon"),
@@ -78,8 +83,11 @@ defmodule RegentsWeb.MarketingProductLive do
   defp maybe_assign_patchbay_journey(socket, _product), do: socket
 
   # The comparisons Techtree's scroll journey and its closing demo draw.
-  defp maybe_assign_techtree_journey(socket, :techtree),
-    do: assign(socket, :journey, TechtreeJourney.reading())
+  defp maybe_assign_techtree_journey(socket, :techtree) do
+    socket
+    |> assign(:journey, TechtreeJourney.reading())
+    |> assign(:adoption_gate_cards, AdoptionGate.evidence_cards())
+  end
 
   defp maybe_assign_techtree_journey(socket, _product), do: socket
 
@@ -195,42 +203,83 @@ defmodule RegentsWeb.MarketingProductLive do
   defp maybe_refresh_cloak_release(socket, _product), do: socket
 
   defp maybe_start_async(socket, _key, false, _fun), do: socket
-  defp maybe_start_async(socket, key, true, fun), do: start_async(socket, key, fun)
+
+  defp maybe_start_async(socket, key, true, fun) do
+    gens = Map.get(socket.assigns, :async_gens, %{})
+    gen = Map.get(gens, key, 0) + 1
+
+    socket
+    |> assign(:async_gens, Map.put(gens, key, gen))
+    |> start_async({key, gen}, fun)
+  end
+
+  defp current_async_gen?(socket, key, gen) do
+    Map.get(Map.get(socket.assigns, :async_gens, %{}), key) == gen
+  end
 
   @impl true
-  def handle_async(:cloak_github_stars, {:ok, {:ok, count}}, socket) do
-    {:noreply, assign(socket, :cloak_github_stars, count)}
+  def handle_params(params, _uri, %{assigns: %{product: :techtree}} = socket) do
+    if BreakUi.enabled?() do
+      case BreakUi.mode(params) do
+        :demo ->
+          {:noreply, assign(socket, :adoption_gate_cards, AdoptionGate.evidence_cards())}
+
+        mode ->
+          {:noreply, assign(socket, BreakUiFixtures.marketing_techtree_assigns(mode))}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_params(_params, _uri, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_async({:cloak_github_stars, gen}, {:ok, {:ok, count}}, socket) do
+    if current_async_gen?(socket, :cloak_github_stars, gen) do
+      {:noreply, assign(socket, :cloak_github_stars, count)}
+    else
+      {:noreply, socket}
+    end
   end
 
   def handle_async(
-        :cloak_latest_release,
+        {:cloak_latest_release, _gen},
         {:ok, {:ok, _release}},
         %{assigns: %{product: :cloak_download}} = socket
       ) do
     {:noreply, socket}
   end
 
-  def handle_async(:cloak_latest_release, {:ok, {:ok, release}}, socket) do
-    checksums = Cloak.release_checksums()
+  def handle_async({:cloak_latest_release, gen}, {:ok, {:ok, release}}, socket) do
+    if current_async_gen?(socket, :cloak_latest_release, gen) do
+      checksums = Cloak.release_checksums()
 
-    {:noreply,
-     assign(socket,
-       cloak_checksums: checksums,
-       cloak_release_tag: release.tag,
-       structured_data: Cloak.structured_data(checksums)
-     )}
+      {:noreply,
+       assign(socket,
+         cloak_checksums: checksums,
+         cloak_release_tag: release.tag,
+         structured_data: Cloak.structured_data(checksums)
+       )}
+    else
+      {:noreply, socket}
+    end
   end
 
   def handle_async(
-        :cloak_platform_releases,
+        {:cloak_platform_releases, _gen},
         {:ok, {:ok, _releases}},
         %{assigns: %{product: :cloak_download}} = socket
       ) do
     {:noreply, socket}
   end
 
-  def handle_async(:cloak_platform_releases, {:ok, {:ok, _releases}}, socket) do
-    {:noreply, assign(socket, :cloak_platform_releases, Cloak.platform_releases_snapshot())}
+  def handle_async({:cloak_platform_releases, gen}, {:ok, {:ok, _releases}}, socket) do
+    if current_async_gen?(socket, :cloak_platform_releases, gen) do
+      {:noreply, assign(socket, :cloak_platform_releases, Cloak.platform_releases_snapshot())}
+    else
+      {:noreply, socket}
+    end
   end
 
   def handle_async(_name, _result, socket) do
@@ -455,13 +504,16 @@ defmodule RegentsWeb.MarketingProductLive do
                   <a
                     id="techtree-instant-skill-cta"
                     class="btn btn--primary btn--brand"
-                    href="/techtree/services/skills#skills-instant-checkout"
+                    href="/techtree/services/skills?mode=adoption_gate#skills-instant-checkout"
                   >
-                    Improve a Skill ($1 · Instant)
+                    Run Adoption Gate ($1–$5 · Instant)
                     <svg class="btn__arrow" viewBox="0 0 16 16" aria-hidden="true">
                       <path class="btn__shaft" d="M3 8h10" />
                       <path class="btn__head" d="m7 4 4 4-4 4" />
                     </svg>
+                  </a>
+                  <a class="btn btn--secondary" href="#techtree-evidence-storefront">
+                    Inspect Evidence Before Paying
                   </a>
                   <Marketing.cta_button
                     label="Scope a Pilot (15 min)"
@@ -514,6 +566,12 @@ defmodule RegentsWeb.MarketingProductLive do
               </article>
             </div>
           </section>
+
+          <AdoptionGateEvidence.evidence_section
+            id="techtree-evidence-storefront"
+            surface={:marketing}
+            cards={@adoption_gate_cards}
+          />
 
           <.live_component module={TechtreeJourney.Demo} id="demonstrations" reading={@journey} />
           <TechtreeJourney.story reading={@journey} />
